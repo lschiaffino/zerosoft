@@ -4035,6 +4035,15 @@
     "description": "The pull request review in Track shows existing line comments read-only. Linear Diffs and GitHub let reviewers reply in a thread, resolve it, and propose a suggested change the author applies in one click. First scope: reply and resolve on existing threads (GitHub review comment replies and the resolveReviewThread GraphQL mutation), a suggestion block in line comments, and a split view toggle.\n\nPriority: medium. Effort: M. Compared with Linear.",
     "product": "track",
     "kind": "idea",
+    "parity": "code-review-diffs",
+    "status": "done",
+    "changelog": "2026-12-16-1100-track-pr-review-threads"
+  },
+  {
+    "title": "Track: Split view, syntax highlighting and a review queue for pull requests",
+    "description": "The pull request review in Track (Diffs) shows a unified diff without highlighting, and each pull request is reviewed from its own issue. Linear Diffs has a split view, syntax highlighting, merging from the tracker and a queue of pull requests waiting for your review. First scope: a unified/split toggle that remembers the choice, highlighting for common languages, and a My reviews view listing linked pull requests that request your review.\n\nPriority: medium. Effort: M. Compared with Linear.",
+    "product": "track",
+    "kind": "idea",
     "parity": "code-review-diffs"
   }
 ]

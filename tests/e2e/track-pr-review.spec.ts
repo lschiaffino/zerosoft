@@ -164,6 +164,91 @@ test('revisar el PR desde el issue: diff, comentario en una línea, aprobar; err
   }
 });
 
+test('hilos: responder, resolver y reabrir, cambio sugerido; un token de solo lectura no puede', async ({ browser, baseURL }) => {
+  const page = await freshPage(browser, baseURL!);
+  try {
+    const { issue, linkId } = await issueWithPr(page.request);
+    const readonly = await connectFleet(page.request, `fake-readonly-${uid()}`);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
+    const panel = page.getByTestId('track-issue-github');
+    const dialog = page.getByTestId('track-pr-review');
+    const file = dialog.locator('[data-testid="track-pr-file"][data-path="src/auth/redirect.ts"]');
+    const conv = file.locator('tr[data-line="RIGHT:4"] + tr').getByTestId('track-pr-conv');
+
+    // Solo lectura: el hilo se ve, sin botón de resolver; responder da el error con el link a Fleet.
+    await panel.getByTestId('track-gh-review-open').click();
+    await expect(conv).toHaveCount(1);
+    await expect(conv.getByTestId('track-pr-resolve')).toHaveCount(0);
+    await conv.getByTestId('track-pr-reply-open').click();
+    await conv.getByTestId('track-pr-reply').fill('Yes, it should.');
+    await conv.getByTestId('track-pr-reply-send').click();
+    await expect(conv.getByTestId('track-pr-thread-error')).toHaveAttribute('data-error', 'github_no_write');
+    await expect(conv.locator('a[href$="/app/fleet/settings"]')).toBeVisible();
+    // Esc cierra la respuesta sin cerrar la revisión; con la respuesta vacía, el segundo Esc cierra.
+    await conv.getByTestId('track-pr-reply').fill('');
+    await page.keyboard.press('Escape');
+    await expect(conv.getByTestId('track-pr-reply')).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await ok(page.request.delete(`/api/fleet/connections/${readonly}`));
+    await connectFleet(page.request, `fake-${uid()}`);
+
+    // Responder: sale enseguida y queda en el hilo.
+    await panel.getByTestId('track-gh-review-open').click();
+    await expect(conv.getByTestId('track-pr-comment')).toHaveCount(1);
+    await conv.getByTestId('track-pr-reply-open').click();
+    await expect(conv.getByTestId('track-pr-reply')).toBeFocused();
+    await conv.getByTestId('track-pr-reply').fill('Yes, it should.');
+    await conv.getByTestId('track-pr-reply-send').click();
+    await expect(conv.getByTestId('track-pr-comment')).toHaveCount(2);
+    await expect(conv.getByTestId('track-pr-reply')).toHaveCount(0);
+
+    // Resolver: el hilo se pliega; Mostrar lo abre; Reabrir lo deja abierto.
+    await conv.getByTestId('track-pr-resolve').click();
+    await expect(conv).toHaveAttribute('data-resolved', 'true');
+    await expect(conv.getByTestId('track-pr-comment')).toHaveCount(0);
+    await conv.getByTestId('track-pr-conv-toggle').click();
+    await expect(conv.getByTestId('track-pr-conv-toggle')).toHaveAttribute('aria-expanded', 'true');
+    await expect(conv.getByTestId('track-pr-comment')).toHaveCount(2);
+    await expect(conv.getByTestId('track-pr-resolve')).toHaveAttribute('data-action', 'unresolve');
+    await conv.getByTestId('track-pr-resolve').click();
+    await expect(conv).toHaveAttribute('data-resolved', 'false');
+    await conv.getByTestId('track-pr-resolve').click();
+    await expect(conv).toHaveAttribute('data-resolved', 'true');
+
+    // Cambio sugerido en una línea nueva: el bloque va en el comentario y se ve como sugerencia.
+    const line = file.locator('tr[data-line="RIGHT:6"]');
+    await line.hover();
+    await line.getByTestId('track-pr-line-comment').click();
+    await dialog.getByTestId('track-pr-suggest').click();
+    await expect(dialog.getByTestId('track-pr-composer')).toHaveValue(/^```suggestion\n[\s\S]*\n```$/);
+    await dialog.getByTestId('track-pr-composer-add').click();
+    await expect(dialog.getByTestId('track-pr-draft').getByTestId('track-pr-suggestion')).toHaveCount(1);
+    await dialog.getByTestId('track-pr-submit').click();
+    await expect(dialog).toHaveCount(0);
+
+    // Al abrir de nuevo: la respuesta, el hilo resuelto y la sugerencia enviada siguen ahí (vienen de GitHub).
+    await panel.getByTestId('track-gh-review-open').click();
+    await expect(conv).toHaveAttribute('data-resolved', 'true');
+    await conv.getByTestId('track-pr-conv-toggle').click();
+    await expect(conv.getByTestId('track-pr-comment')).toHaveCount(2);
+    await expect(file.locator('tr[data-line="RIGHT:6"] + tr').getByTestId('track-pr-suggestion')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    // API: un hilo que no es de este PR da 404; cuerpos inválidos, 400.
+    const url = `/api/track/issues/${issue.id}/github/${linkId}/review`;
+    expect((await page.request.patch(url, { data: { action: 'resolve', threadId: 'PRRT_fake999' } })).status()).toBe(404);
+    expect((await page.request.patch(url, { data: { action: 'resolve', threadId: 'not a node' } })).status()).toBe(400);
+    expect((await page.request.patch(url, { data: { action: 'reply', commentId: 2, body: '  ' } })).status()).toBe(400);
+    expect((await page.request.patch(url, { data: { action: 'merge' } })).status()).toBe(400);
+  } finally {
+    await page.context().close();
+  }
+});
+
 test('accesos: otro workspace no ve ni revisa el PR; un vínculo de otro issue da 404; cuerpo inválido da 400', async ({ browser, baseURL }) => {
   const page = await freshPage(browser, baseURL!);
   const other = await freshPage(browser, baseURL!);
@@ -180,6 +265,8 @@ test('accesos: otro workspace no ve ni revisa el PR; un vínculo de otro issue d
     await connectFleet(other.request, `fake-${uid()}`);
     expect((await other.request.get(url)).status()).toBe(404);
     expect((await other.request.post(url, { data: { event: 'APPROVE' } })).status()).toBe(404);
+    expect((await other.request.patch(url, { data: { action: 'reply', commentId: 2, body: 'hi' } })).status()).toBe(404);
+    expect((await other.request.patch(url, { data: { action: 'resolve', threadId: 'PRRT_fake2' } })).status()).toBe(404);
     // Cuerpo inválido: 400.
     expect((await page.request.post(url, { data: { event: 'MERGE' } })).status()).toBe(400);
     expect((await page.request.post(url, { data: { event: 'REQUEST_CHANGES', body: '' } })).status()).toBe(400);
@@ -211,12 +298,22 @@ test('la revisión en los cinco aspectos, claro y oscuro, 1280 y 390, sin scroll
             .getByTestId('track-pr-line-comment')
             .click();
           await expect(dialog.getByTestId('track-pr-composer'), where).toBeVisible();
+          // Y la respuesta abierta en el hilo que ya tenía el PR (línea 4 de redirect.ts).
+          await dialog.getByTestId('track-pr-conv').first().getByTestId('track-pr-reply-open').click();
+          await expect(dialog.getByTestId('track-pr-reply'), where).toBeVisible();
           expect(await sideScroll(page), `${where}: scroll lateral`).toBeLessThanOrEqual(1);
           // El diálogo entra en la pantalla y el botón de enviar se ve.
           const box = await dialog.boundingBox();
           expect(box!.x + box!.width, `${where}: el diálogo se sale`).toBeLessThanOrEqual(size.width + 1);
-          await expect(dialog.getByTestId('track-pr-submit'), where).toBeInViewport();
+          // Con los comentarios abiertos (autofoco), el título, Cerrar y Enviar se ven enteros: solo scrollea el cuerpo.
+          await expect(dialog.getByTestId('track-pr-submit'), where).toBeInViewport({ ratio: 1 });
+          await expect(dialog.getByTestId('track-pr-review-close'), where).toBeInViewport({ ratio: 1 });
+          const head = await dialog.locator('.ui-modal-head').boundingBox();
+          expect(head!.y, `${where}: el título quedó arriba del diálogo`).toBeGreaterThanOrEqual(box!.y - 1);
+          expect(await dialog.evaluate((d) => d.scrollTop), `${where}: el diálogo scrolleó`).toBe(0);
           await page.screenshot({ path: testInfo.outputPath(`${look}-${theme}-${size.width}.png`) });
+          // Esc: el comentario, la respuesta y después la revisión.
+          await page.keyboard.press('Escape');
           await page.keyboard.press('Escape');
           await page.keyboard.press('Escape');
           await expect(dialog, where).toHaveCount(0);

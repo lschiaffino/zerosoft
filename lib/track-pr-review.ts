@@ -16,16 +16,24 @@ import { fleetFake } from './fleet/http';
 import { isRepoName } from './fleet/github';
 import { setReview, type TrackIssueLink } from './track-github';
 import {
+  RESOLVE_MUTATION,
+  THREADS_QUERY,
+  UNRESOLVE_MUTATION,
   clipPatch,
+  graphqlErrorOf,
   linkStateOf,
   parsePrMeta,
   parseReviewComments,
+  parseReviewThreads,
   parseReviews,
+  parseThreadMutation,
   pickConnection,
   reviewPayload,
   type DraftComment,
+  type PrReviewComment,
   type PrReviewData,
   type PrReviewEvent,
+  type PrThreadState,
 } from './track-pr-review-core';
 
 const API = 'https://api.github.com';
@@ -122,15 +130,32 @@ async function ghJson(token: string, path: string): Promise<unknown> {
   return res.json();
 }
 
-/** El PR para revisar: cabecera, diff (cortado si es enorme), reviews y comentarios en líneas. */
+/** GraphQL de GitHub con el token de la persona; los errores (que llegan con 200) se vuelven PrReviewError. */
+async function graphql(token: string, query: string, variables: Record<string, unknown>, writing: boolean): Promise<unknown> {
+  const res = await gh(token, '/graphql', { method: 'POST', body: { query, variables } });
+  if (!res.ok) throw await failOf(res, writing);
+  const body = await res.json().catch(() => ({}));
+  const code = graphqlErrorOf(body);
+  if (code) throw new PrReviewError(code, code === 'github_no_write' ? 403 : code === 'pr_not_found' ? 404 : code === 'github_rate_limited' ? 429 : 502);
+  return body;
+}
+
+async function threadsOf(token: string, link: TrackIssueLink): Promise<Record<string, PrThreadState>> {
+  const [owner, name] = link.repo.split('/');
+  return parseReviewThreads(await graphql(token, THREADS_QUERY, { owner, name, number: Number(link.ref) }, false));
+}
+
+/** El PR para revisar: cabecera, diff (cortado si es enorme), reviews, comentarios en líneas y el estado de los hilos. */
 export async function loadPrReview(ws: string, person: string, link: TrackIssueLink): Promise<PrReviewData> {
   const conn = await connectionFor(ws, person, link.repo);
   const base = `/repos/${link.repo}/pulls/${link.ref}`;
-  const [metaRaw, diffRes, reviewsRaw, commentsRaw] = await Promise.all([
+  const [metaRaw, diffRes, reviewsRaw, commentsRaw, threads] = await Promise.all([
     ghJson(conn.token, base),
     gh(conn.token, base, { accept: 'application/vnd.github.diff' }),
     ghJson(conn.token, `${base}/reviews?per_page=100`),
     ghJson(conn.token, `${base}/comments?per_page=100`),
+    // Sin el estado de los hilos la revisión igual sirve: se ven todos abiertos y sin botón de resolver.
+    threadsOf(conn.token, link).catch(() => ({}) as Record<string, PrThreadState>),
   ]);
   const pr = parsePrMeta(link.repo, metaRaw);
   if (!pr) throw new PrReviewError('pr_not_found', 404);
@@ -140,7 +165,7 @@ export async function loadPrReview(ws: string, person: string, link: TrackIssueL
   if (diffRes.ok) ({ patch, truncated } = clipPatch(await diffRes.text()));
   else if (diffRes.status === 406 || diffRes.status === 422) truncated = true;
   else throw await failOf(diffRes, false);
-  return { pr, patch, truncated, reviews: parseReviews(reviewsRaw), comments: parseReviewComments(commentsRaw), viewer: conn.account };
+  return { pr, patch, truncated, reviews: parseReviews(reviewsRaw), comments: parseReviewComments(commentsRaw), threads, viewer: conn.account };
 }
 
 /** Envía la review como la persona y deja su estado en el vínculo del issue (la insignia cambia sin esperar el webhook). */
@@ -160,4 +185,30 @@ export async function submitPrReview(
   const state = linkStateOf(input.event);
   if (login) await setReview(link.issue_id, link.repo, link.ref, login, state);
   return { state, login };
+}
+
+/** Responde un hilo como la persona: sale enseguida, fuera de la review que esté escribiendo (como "Reply" en GitHub). */
+export async function replyToThread(ws: string, person: string, link: TrackIssueLink, commentId: number, body: string): Promise<PrReviewComment> {
+  const text = body.trim();
+  if (!text) throw new PrReviewError('reply_body_required', 400);
+  const conn = await connectionFor(ws, person, link.repo);
+  const res = await gh(conn.token, `/repos/${link.repo}/pulls/${link.ref}/comments/${commentId}/replies`, { method: 'POST', body: { body: text } });
+  if (!res.ok) throw await failOf(res, true);
+  const [comment] = parseReviewComments([await res.json().catch(() => ({}))]);
+  if (!comment) throw new PrReviewError('github_error', 502);
+  return { ...comment, replyTo: comment.replyTo ?? commentId };
+}
+
+/**
+ * Resuelve o reabre un hilo como la persona. El hilo tiene que ser de este PR (se busca entre los del PR antes de
+ * tocarlo): con el id de un hilo de otro repo la ruta del issue no sirve de atajo.
+ */
+export async function setThreadResolved(ws: string, person: string, link: TrackIssueLink, threadId: string, resolved: boolean): Promise<PrThreadState> {
+  const conn = await connectionFor(ws, person, link.repo);
+  const threads = await threadsOf(conn.token, link);
+  if (!Object.values(threads).some((t) => t.threadId === threadId)) throw new PrReviewError('thread_not_found', 404);
+  const body = await graphql(conn.token, resolved ? RESOLVE_MUTATION : UNRESOLVE_MUTATION, { threadId }, true);
+  const state = parseThreadMutation(body);
+  if (!state) throw new PrReviewError('github_error', 502);
+  return state;
 }

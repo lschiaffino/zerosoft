@@ -143,3 +143,62 @@ test('390 px: la tarjeta de permiso entra sin scroll horizontal y "No permitir" 
   await expect(consent).toHaveAttribute('data-status', 'cancelled', { timeout: 30_000 });
   expect(await sql("SELECT COUNT(*) AS n FROM assistant_chat_grants WHERE person_id IN (SELECT id FROM users WHERE email = 'demo@zerosoft.ai')")).toEqual([{ n: 0 }]);
 });
+
+for (const [width, dark] of [
+  [1280, false],
+  [390, true],
+] as const) {
+  test(`buscar en los mensajes (Ask AI): permiso, respuesta con link y el link abre el mensaje (${width}, ${dark ? 'oscuro' : 'claro'})`, async ({ page, request }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+    const acc = await linkWhatsapp(request);
+    const tag = `vuelo${uid()}`;
+    const res = await request.post(`/api/inbox/webhook/${acc.id}/${acc.secret}`, {
+      data: {
+        events: [
+          {
+            type: 'message',
+            chatId: `54911${Math.floor(10_000_000 + Math.random() * 89_999_999)}@s.whatsapp.net`,
+            isGroup: false,
+            fromMe: false,
+            senderName: `Agencia ${tag}`,
+            providerMessageId: `sr-${uid()}`,
+            body: `Tu ${tag} sale el martes a las 9 desde el aeropuerto`,
+            timestamp: new Date(Date.now() - 3_600_000).toISOString(),
+          },
+        ],
+      },
+    });
+    expect(res.ok()).toBe(true);
+    await sql("DELETE FROM assistant_chat_grants WHERE person_id IN (SELECT id FROM users WHERE email = 'demo@zerosoft.ai')");
+    // El tope de llamadas al modelo por minuto es del workspace demo, compartido con los otros specs del asistente.
+    await sql("DELETE FROM rate_limits WHERE key LIKE 'ai:%'");
+
+    await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
+    await page.keyboard.press('ControlOrMeta+j');
+    const panel = page.getByTestId('assistant-panel');
+    await ask(panel, `search inbox ${tag}`);
+    const consent = panel.locator('[data-testid="assistant-action"][data-kind="consent"]').last();
+    await expect(consent).toHaveAttribute('data-status', 'pending', { timeout: 30_000 });
+    // El paso queda en la charla (plegado dentro de los pasos, como el de leer chats).
+    await expect(panel.locator('[data-testid="assistant-tool-card"][data-tool="inbox_search_messages"]')).not.toHaveCount(0);
+    await consent.getByTestId('assistant-consent-once').click();
+    await expect(consent).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+
+    // Sigue solo: busca y contesta con un link al mensaje.
+    const link = panel.getByTestId('assistant-markdown').locator('a[href*="/app/inbox?t="][href*="&m="]').last();
+    await expect(link).toBeVisible({ timeout: 60_000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'scroll lateral').toBeLessThanOrEqual(0);
+    await page.screenshot({ path: test.info().outputPath(`ask-ai-${width}-${dark ? 'dark' : 'light'}.png`) });
+    // La charla guardada no tiene el resultado de la búsqueda en sus pasos.
+    expect(await sql('SELECT COUNT(*) AS n FROM assistant_messages WHERE parts LIKE ?', ['%sale el martes%'])).toEqual([{ n: 0 }]);
+
+    // El link abre el chat en ese mensaje, resaltado.
+    const href = (await link.getAttribute('href')) ?? '';
+    expect(href).toMatch(/\/app\/inbox\?t=[^&]+&m=/);
+    await page.goto(href, { waitUntil: 'networkidle' });
+    await expect(page.locator('.ib-msg-hit')).toContainText(tag, { timeout: 30_000 });
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+}

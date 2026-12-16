@@ -40,6 +40,16 @@ export interface PrReviewComment {
   side: DiffSide;
   body: string;
   at: string | null;
+  /** El primer comentario del hilo si es una respuesta (GitHub apunta siempre al primero), o null. */
+  replyTo: number | null;
+}
+
+/** Estado de un hilo de comentarios (GraphQL de GitHub: la API REST no dice si está resuelto). */
+export interface PrThreadState {
+  threadId: string;
+  resolved: boolean;
+  canResolve: boolean;
+  canUnresolve: boolean;
 }
 
 export interface PrReviewData {
@@ -48,6 +58,8 @@ export interface PrReviewData {
   truncated: boolean;
   reviews: PrReview[];
   comments: PrReviewComment[];
+  /** Hilos por id del primer comentario. Vacío si GitHub no contestó el GraphQL: se ven, sin resolver desde acá. */
+  threads: Record<string, PrThreadState>;
   /** La cuenta de GitHub con la que la persona revisa (la de Fleet). */
   viewer: string;
 }
@@ -135,8 +147,9 @@ export function parseReviews(body: unknown): PrReview[] {
 }
 
 /**
- * GET /pulls/{n}/comments → comentarios en líneas del diff. Los que quedaron fuera del diff actual (line null:
- * el código cambió después) no tienen dónde ir y se ven en GitHub.
+ * GET /pulls/{n}/comments → comentarios en líneas del diff y sus respuestas. Un hilo que quedó fuera del diff actual
+ * (line null en el primero: el código cambió después) no tiene dónde ir y se ve en GitHub; las respuestas van con su
+ * primer comentario aunque su line venga vacía.
  */
 export function parseReviewComments(body: unknown): PrReviewComment[] {
   if (!Array.isArray(body)) return [];
@@ -145,7 +158,8 @@ export function parseReviewComments(body: unknown): PrReviewComment[] {
     const o = obj(c);
     const line = int(o.line);
     const path = str(o.path, 500);
-    if (!line || !path) continue;
+    const replyTo = int(o.in_reply_to_id) || null;
+    if (!path || (!line && !replyTo)) continue;
     out.push({
       id: int(o.id),
       login: str(obj(o.user).login, 60),
@@ -154,8 +168,99 @@ export function parseReviewComments(body: unknown): PrReviewComment[] {
       side: o.side === 'LEFT' ? 'LEFT' : 'RIGHT',
       body: str(o.body, MAX_COMMENT_CHARS),
       at: iso(o.created_at),
+      replyTo,
     });
   }
+  return out;
+}
+
+/** Los hilos del PR con su estado (los primeros 100, con su primer comentario para cruzarlos con la API REST). */
+export const THREADS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviewThreads(first: 100) {
+        nodes { id isResolved viewerCanResolve viewerCanUnresolve comments(first: 1) { nodes { databaseId } } }
+      }
+    }
+  }
+}`;
+
+export const RESOLVE_MUTATION = `mutation($threadId: ID!) {
+  resolveReviewThread(input: { threadId: $threadId }) { thread { id isResolved viewerCanResolve viewerCanUnresolve } }
+}`;
+
+export const UNRESOLVE_MUTATION = `mutation($threadId: ID!) {
+  unresolveReviewThread(input: { threadId: $threadId }) { thread { id isResolved viewerCanResolve viewerCanUnresolve } }
+}`;
+
+/** Un id de nodo de GitHub (PRRT_…): letras, números y unos pocos signos. */
+export function isThreadId(v: unknown): v is string {
+  return typeof v === 'string' && /^[A-Za-z0-9_=+/-]{4,120}$/.test(v);
+}
+
+function threadStateOf(n: Obj): PrThreadState | null {
+  if (!isThreadId(n.id)) return null;
+  return { threadId: n.id, resolved: n.isResolved === true, canResolve: n.viewerCanResolve === true, canUnresolve: n.viewerCanUnresolve === true };
+}
+
+/** Respuesta de THREADS_QUERY → hilos por id del primer comentario. */
+export function parseReviewThreads(body: unknown): Record<string, PrThreadState> {
+  const nodes = obj(obj(obj(obj(obj(body).data).repository).pullRequest).reviewThreads).nodes;
+  const out: Record<string, PrThreadState> = {};
+  if (!Array.isArray(nodes)) return out;
+  for (const raw of nodes) {
+    const n = obj(raw);
+    const first = obj((obj(n.comments).nodes as unknown[] | undefined)?.[0]);
+    const root = int(first.databaseId);
+    const state = threadStateOf(n);
+    if (root && state) out[String(root)] = state;
+  }
+  return out;
+}
+
+/** Respuesta de RESOLVE_MUTATION o UNRESOLVE_MUTATION → el hilo como quedó. */
+export function parseThreadMutation(body: unknown): PrThreadState | null {
+  const data = obj(obj(body).data);
+  const payload = obj(data.resolveReviewThread ?? data.unresolveReviewThread);
+  return threadStateOf(obj(payload.thread));
+}
+
+/**
+ * Error de GraphQL (GitHub contesta 200 con errors) → código de Track. FORBIDDEN: el token no puede escribir;
+ * NOT_FOUND: no ve el PR o el hilo.
+ */
+export function graphqlErrorOf(body: unknown): 'github_no_write' | 'pr_not_found' | 'github_rate_limited' | 'github_error' | null {
+  const errors = obj(body).errors;
+  if (!Array.isArray(errors) || errors.length === 0) return null;
+  const types = errors.map((e) => String(obj(e).type ?? '').toUpperCase());
+  const text = errors.map((e) => String(obj(e).message ?? '')).join(' ');
+  if (types.includes('FORBIDDEN') || /not accessible|permission/i.test(text)) return 'github_no_write';
+  if (types.includes('NOT_FOUND')) return 'pr_not_found';
+  if (types.includes('RATE_LIMITED')) return 'github_rate_limited';
+  return 'github_error';
+}
+
+/**
+ * Un cambio sugerido como lo escribe GitHub: un bloque ```suggestion con el texto que reemplaza la línea. Quien
+ * abrió el PR lo aplica desde GitHub con un clic.
+ */
+export function suggestionBlock(code: string): string {
+  return '```suggestion\n' + code + '\n```';
+}
+
+/** El cuerpo de un comentario partido en texto y cambios sugeridos, para mostrar la sugerencia como un diff chico. */
+export function splitSuggestions(body: string): Array<{ kind: 'text' | 'suggestion'; text: string }> {
+  const out: Array<{ kind: 'text' | 'suggestion'; text: string }> = [];
+  const re = /^```suggestion[^\S\n]*\n([\s\S]*?)^```[^\S\n]*$/gm;
+  let last = 0;
+  for (let m = re.exec(body); m; m = re.exec(body)) {
+    const before = body.slice(last, m.index).trim();
+    if (before) out.push({ kind: 'text', text: before });
+    out.push({ kind: 'suggestion', text: m[1].replace(/\n$/, '') });
+    last = m.index + m[0].length;
+  }
+  const rest = body.slice(last).trim();
+  if (rest) out.push({ kind: 'text', text: rest });
   return out;
 }
 

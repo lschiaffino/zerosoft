@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { parsePatch } from '@/lib/crew/types';
 import {
+  THREADS_QUERY,
+  RESOLVE_MUTATION,
+  UNRESOLVE_MUTATION,
   clipPatch,
+  graphqlErrorOf,
+  isThreadId,
   lineKey,
   linkStateOf,
   parsePrMeta,
   parseReviewComments,
+  parseReviewThreads,
   parseReviews,
+  parseThreadMutation,
   pickConnection,
   reviewPayload,
   reviewStateOf,
+  splitSuggestions,
+  suggestionBlock,
 } from '@/lib/track-pr-review-core';
 import { fakePrResponse } from '@/lib/track-pr-review-fake';
 
@@ -136,5 +145,97 @@ describe('GitHub falso de la revisión (e2e y modo offline)', () => {
     expect(list.at(-1)).toMatchObject({ login: 'octo-fake', state: 'approved' });
     expect((await fakePrResponse(url, { method: 'POST', ...auth('fake-readonly'), body: '{}' })).status).toBe(403);
     expect((await fakePrResponse(url, auth('fake-bad'))).status).toBe(401);
+  });
+});
+
+describe('hilos: responder, resolver y cambios sugeridos', () => {
+  it('las respuestas van con su primer comentario aunque line venga vacía; un primero fuera del diff no', () => {
+    const comments = parseReviewComments([
+      { id: 1, user: { login: 'a' }, path: 'src/a.ts', line: 4, side: 'RIGHT', body: 'why?' },
+      { id: 2, user: { login: 'b' }, path: 'src/a.ts', line: null, in_reply_to_id: 1, body: 'because' },
+      { id: 3, user: { login: 'a' }, path: 'src/a.ts', line: null, body: 'outdated' },
+    ]);
+    expect(comments.map((c) => [c.id, c.replyTo])).toEqual([
+      [1, null],
+      [2, 1],
+    ]);
+  });
+
+  it('el estado de los hilos por id del primer comentario, y lo que devuelven las mutaciones', () => {
+    const threads = parseReviewThreads({
+      data: {
+        repository: {
+          pullRequest: {
+            reviewThreads: {
+              nodes: [
+                { id: 'PRRT_abc', isResolved: true, viewerCanResolve: false, viewerCanUnresolve: true, comments: { nodes: [{ databaseId: 11 }] } },
+                { id: 'bad id!', isResolved: false, comments: { nodes: [{ databaseId: 12 }] } },
+                { id: 'PRRT_def', isResolved: false, comments: { nodes: [] } },
+              ],
+            },
+          },
+        },
+      },
+    });
+    expect(threads).toEqual({ '11': { threadId: 'PRRT_abc', resolved: true, canResolve: false, canUnresolve: true } });
+    expect(parseReviewThreads({ data: null, errors: [{}] })).toEqual({});
+    expect(parseThreadMutation({ data: { unresolveReviewThread: { thread: { id: 'PRRT_abc', isResolved: false, viewerCanResolve: true } } } })).toEqual({
+      threadId: 'PRRT_abc',
+      resolved: false,
+      canResolve: true,
+      canUnresolve: false,
+    });
+    expect(parseThreadMutation({ errors: [] })).toBeNull();
+    expect(isThreadId('PRRT_kwDOAbc123')).toBe(true);
+    expect(isThreadId('x')).toBe(false);
+    expect(isThreadId('a b c d')).toBe(false);
+  });
+
+  it('errores de GraphQL (llegan con 200) a códigos de Track', () => {
+    expect(graphqlErrorOf({ data: {} })).toBeNull();
+    expect(graphqlErrorOf({ errors: [{ type: 'FORBIDDEN', message: 'x' }] })).toBe('github_no_write');
+    expect(graphqlErrorOf({ errors: [{ message: 'Resource not accessible by personal access token' }] })).toBe('github_no_write');
+    expect(graphqlErrorOf({ errors: [{ type: 'NOT_FOUND' }] })).toBe('pr_not_found');
+    expect(graphqlErrorOf({ errors: [{ type: 'RATE_LIMITED' }] })).toBe('github_rate_limited');
+    expect(graphqlErrorOf({ errors: [{ message: 'boom' }] })).toBe('github_error');
+  });
+
+  it('un cambio sugerido se escribe como GitHub y se parte del texto alrededor', () => {
+    const block = suggestionBlock("  return '/home';");
+    expect(block).toBe("```suggestion\n  return '/home';\n```");
+    expect(splitSuggestions(`Maybe:\n${block}\nThoughts?`)).toEqual([
+      { kind: 'text', text: 'Maybe:' },
+      { kind: 'suggestion', text: "  return '/home';" },
+      { kind: 'text', text: 'Thoughts?' },
+    ]);
+    // Una sugerencia vacía borra la línea; un bloque de otro lenguaje es texto.
+    expect(splitSuggestions('```suggestion\n```')).toEqual([{ kind: 'suggestion', text: '' }]);
+    expect(splitSuggestions('```ts\nx\n```')).toEqual([{ kind: 'text', text: '```ts\nx\n```' }]);
+    expect(splitSuggestions('plain')).toEqual([{ kind: 'text', text: 'plain' }]);
+  });
+
+  it('el GitHub falso: responder, resolver y reabrir; solo lectura recibe 403 y FORBIDDEN', async () => {
+    const base = 'https://api.github.com/repos/acme/e2e/pulls/9';
+    const gql = (token: string, query: string, variables: Record<string, unknown>) =>
+      fakePrResponse('https://api.github.com/graphql', { method: 'POST', ...auth(token), body: JSON.stringify({ query, variables }) }).then((r) => r.json());
+    const vars = { owner: 'acme', name: 'e2e', number: 9 };
+    const threads = parseReviewThreads(await gql('fake-t', THREADS_QUERY, vars));
+    expect(threads['2']).toMatchObject({ resolved: false, canResolve: true });
+    // Responder: queda en la lista como respuesta del primero.
+    const sent = await fakePrResponse(`${base}/comments/2/replies`, { method: 'POST', ...auth('fake-t'), body: JSON.stringify({ body: 'Yes' }) });
+    expect(sent.status).toBe(201);
+    const comments = parseReviewComments(await (await fakePrResponse(`${base}/comments`, auth('fake-t'))).json());
+    expect(comments.find((c) => c.body === 'Yes')).toMatchObject({ replyTo: 2, line: 4, login: 'octo-fake' });
+    expect((await fakePrResponse(`${base}/comments/999/replies`, { method: 'POST', ...auth('fake-t'), body: '{}' })).status).toBe(404);
+    // Resolver y reabrir.
+    expect(parseThreadMutation(await gql('fake-t', RESOLVE_MUTATION, { threadId: threads['2'].threadId }))).toMatchObject({ resolved: true, canUnresolve: true });
+    expect(parseReviewThreads(await gql('fake-t', THREADS_QUERY, vars))['2'].resolved).toBe(true);
+    expect(parseThreadMutation(await gql('fake-t', UNRESOLVE_MUTATION, { threadId: threads['2'].threadId }))).toMatchObject({ resolved: false });
+    // Otro token no ve lo resuelto por este (cada e2e tiene el suyo).
+    expect(parseReviewThreads(await gql('fake-other', THREADS_QUERY, vars))['2'].resolved).toBe(false);
+    // Solo lectura: sin botón (viewerCanResolve false), 403 al responder y FORBIDDEN al resolver.
+    expect(parseReviewThreads(await gql('fake-readonly', THREADS_QUERY, vars))['2'].canResolve).toBe(false);
+    expect((await fakePrResponse(`${base}/comments/2/replies`, { method: 'POST', ...auth('fake-readonly'), body: '{}' })).status).toBe(403);
+    expect(graphqlErrorOf(await gql('fake-readonly', RESOLVE_MUTATION, { threadId: 'PRRT_fake2' }))).toBe('github_no_write');
   });
 });

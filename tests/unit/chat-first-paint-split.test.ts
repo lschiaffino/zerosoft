@@ -69,4 +69,24 @@ describe('lo que no hace falta para pintar un chat va aparte', () => {
     const lines = read('components/groups/lazy-parts.tsx');
     expect(lines).toMatch(/const LazyDetails = dynamic\(loadDetails, \{ ssr: false/);
   });
+
+  // Un CSS que llega después con un pedazo diferido (Next lo agrega como <link precedence>) frena los renders de React
+  // hasta que se baja: en una red lenta, lo escrito en el composer no aparecía y Enter no mandaba nada. Por eso el CSS
+  // de cada módulo diferido lo importa también el módulo que lo difiere, que viaja con el chat.
+  it('el CSS de cada módulo diferido viaja con el chat', () => {
+    const wrappers = ['components/groups/wa/lazy-panels.tsx', 'components/groups/wa/lazy-dialogs.tsx', 'components/groups/lazy-parts.tsx', 'components/inbox/lazy-parts.tsx'];
+    const cssOf = (src: string) => [...src.matchAll(/^import\s+'([^']+\.css)';/gm)].map((m) => m[1]);
+    const missing: string[] = [];
+    for (const wrapper of wrappers) {
+      const src = fs.readFileSync(path.join(process.cwd(), wrapper), 'utf8');
+      const own = new Set(cssOf(src));
+      for (const m of src.matchAll(/import\('(\.{1,2}\/[^']+)'\)/g)) {
+        const base = path.join(path.dirname(wrapper), m[1]);
+        const file = ['.tsx', '.ts'].map((ext) => base + ext).find((f) => fs.existsSync(path.join(process.cwd(), f)));
+        if (!file) continue;
+        for (const css of cssOf(fs.readFileSync(path.join(process.cwd(), file), 'utf8'))) if (!own.has(css)) missing.push(`${wrapper}: ${css} (${file})`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
 });

@@ -755,8 +755,21 @@
         "review_body_required": "Escribí un resumen para pedir cambios, o para comentar sin comentarios en líneas.",
         "github_rate_limited": "GitHub está limitando los pedidos. Probá de nuevo en unos minutos.",
         "rate_limited": "Demasiadas reviews en un minuto. Probá de nuevo en un rato.",
-        "generic": "No se pudo hablar con GitHub. Probá de nuevo."
-      }
+        "generic": "No se pudo hablar con GitHub. Probá de nuevo.",
+        "thread_not_found": "Esta conversación ya no está en el pull request. Cerrá y abrí la revisión de nuevo."
+      },
+      "reply": "Responder",
+      "replyLabel": "Responder a {author}",
+      "replyPlaceholder": "Responder en GitHub",
+      "replySend": "Responder",
+      "resolve": "Resolver conversación",
+      "unresolve": "Reabrir",
+      "resolved": "Resuelta",
+      "commentsCount": "{count, plural, one {# comentario} other {# comentarios}}",
+      "showConversation": "Mostrar",
+      "hideConversation": "Ocultar",
+      "suggest": "Sugerir cambio",
+      "suggestedChange": "Cambio sugerido"
     },
     "appTitle": "GitHub App",
     "appHelp": "Instalá la app en tu organización o cuenta de GitHub y elegí los repos. Los eventos de esos repos llegan sin configurar un webhook a mano.",

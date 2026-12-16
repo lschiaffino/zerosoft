@@ -8,11 +8,14 @@ import { parsePatch, type DiffFile } from '@/lib/crew/types';
 import type { TrackIssueLink } from '@/lib/track-github';
 import {
   lineKey,
+  splitSuggestions,
+  suggestionBlock,
   type DiffSide,
   type DraftComment,
   type PrReviewComment,
   type PrReviewData,
   type PrReviewEvent,
+  type PrThreadState,
 } from '@/lib/track-pr-review-core';
 
 const EVENTS: PrReviewEvent[] = ['COMMENT', 'APPROVE', 'REQUEST_CHANGES'];
@@ -27,9 +30,30 @@ const KNOWN_ERRORS = [
   'review_body_required',
   'github_rate_limited',
   'rate_limited',
+  'thread_not_found',
 ] as const;
 /** Estos se arreglan en Fleet (la cuenta de GitHub de la persona): el error trae el link. */
 const FLEET_ERRORS = new Set(['github_not_connected', 'github_unauthorized', 'github_no_write', 'pr_not_found']);
+
+/** El texto de un comentario; los cambios sugeridos (```suggestion) se ven como un bloque aparte con el código. */
+function CommentBody({ body, label }: { body: string; label: string }) {
+  return (
+    <>
+      {splitSuggestions(body).map((part, i) =>
+        part.kind === 'text' ? (
+          <p key={i} className="track-pr-text">
+            {part.text}
+          </p>
+        ) : (
+          <figure key={i} className="track-pr-suggestion" data-testid="track-pr-suggestion">
+            <figcaption className="track-pr-suggestion-head">{label}</figcaption>
+            <pre className="data">{part.text || ' '}</pre>
+          </figure>
+        ),
+      )}
+    </>
+  );
+}
 
 type DiffLine = DiffFile['lines'][number];
 
@@ -62,7 +86,13 @@ export default function IssuePrReview({
   const [data, setData] = useState<PrReviewData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<DraftComment[]>([]);
-  const [composer, setComposer] = useState<{ path: string; side: DiffSide; line: number; text: string } | null>(null);
+  const [composer, setComposer] = useState<{ path: string; side: DiffSide; line: number; code: string; text: string } | null>(null);
+  /** La respuesta que se está escribiendo en un hilo (por id del primer comentario). */
+  const [reply, setReply] = useState<{ root: number; text: string } | null>(null);
+  const [threadBusy, setThreadBusy] = useState<number | null>(null);
+  const [threadError, setThreadError] = useState<{ root: number; code: string } | null>(null);
+  /** Hilos resueltos que se abrieron para leerlos. */
+  const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
   const [summary, setSummary] = useState('');
   const [event, setEvent] = useState<PrReviewEvent>('COMMENT');
   const [busy, setBusy] = useState(false);
@@ -95,15 +125,66 @@ export default function IssuePrReview({
   }, [issueId, link.id]);
 
   const files = useMemo(() => (data ? parsePatch(data.patch) : []), [data]);
-  const threads = useMemo(() => {
-    const m = new Map<string, PrReviewComment[]>();
+  /** Primeros comentarios de cada hilo por línea, y las respuestas de cada uno (GitHub apunta siempre al primero). */
+  const { roots, replies } = useMemo(() => {
+    const roots = new Map<string, PrReviewComment[]>();
+    const replies = new Map<number, PrReviewComment[]>();
     for (const c of data?.comments ?? []) {
-      const k = lineKey(c.path, c.side, c.line);
-      m.set(k, [...(m.get(k) ?? []), c]);
+      if (c.replyTo) replies.set(c.replyTo, [...(replies.get(c.replyTo) ?? []), c]);
+      else {
+        const k = lineKey(c.path, c.side, c.line);
+        roots.set(k, [...(roots.get(k) ?? []), c]);
+      }
     }
-    return m;
+    return { roots, replies };
   }, [data]);
-  const dirty = drafts.length > 0 || summary.trim().length > 0 || Boolean(composer?.text.trim());
+  const dirty = drafts.length > 0 || summary.trim().length > 0 || Boolean(composer?.text.trim()) || Boolean(reply?.text.trim());
+
+  async function threadAction(root: number, payload: Record<string, unknown>): Promise<Record<string, unknown> | null> {
+    setThreadBusy(root);
+    setThreadError(null);
+    try {
+      const r = await fetch(`/api/track/issues/${issueId}/github/${link.id}/review`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const body = (await r.json().catch(() => ({}))) as Record<string, unknown> & { error?: string };
+      if (!r.ok) {
+        setThreadError({ root, code: body.error ?? 'error' });
+        return null;
+      }
+      return body;
+    } catch {
+      setThreadError({ root, code: 'error' });
+      return null;
+    } finally {
+      setThreadBusy(null);
+    }
+  }
+
+  async function sendReply() {
+    if (!reply || !reply.text.trim() || threadBusy !== null) return;
+    const body = await threadAction(reply.root, { action: 'reply', commentId: reply.root, body: reply.text.trim() });
+    const comment = body?.comment as PrReviewComment | undefined;
+    if (!comment) return;
+    setData((d) => (d ? { ...d, comments: [...d.comments, comment] } : d));
+    setReply(null);
+  }
+
+  async function toggleResolved(root: number, state: PrThreadState) {
+    if (threadBusy !== null) return;
+    const body = await threadAction(root, { action: state.resolved ? 'unresolve' : 'resolve', threadId: state.threadId });
+    const thread = body?.thread as PrThreadState | undefined;
+    if (!thread) return;
+    setData((d) => (d ? { ...d, threads: { ...d.threads, [String(root)]: thread } } : d));
+    setExpanded((e) => {
+      const next = new Set(e);
+      next.delete(root);
+      return next;
+    });
+    if (thread.resolved && reply?.root === root) setReply(null);
+  }
 
   function requestClose() {
     if (busy) return;
@@ -141,6 +222,125 @@ export default function IssuePrReview({
   }
 
   const errorText = (code: string) => t(`errors.${(KNOWN_ERRORS as readonly string[]).includes(code) ? code : 'generic'}`);
+
+  /**
+   * Un hilo en una línea: el primer comentario y sus respuestas; Responder (sale enseguida, fuera de la review) y
+   * Resolver o Reabrir con la cuenta de la persona. Un hilo resuelto queda plegado, como en GitHub.
+   */
+  function conversation(root: PrReviewComment) {
+    const state = data?.threads[String(root.id)];
+    const resolved = Boolean(state?.resolved);
+    const open = !resolved || expanded.has(root.id);
+    const all = [root, ...(replies.get(root.id) ?? [])];
+    const replying = reply?.root === root.id;
+    const err = threadError?.root === root.id ? threadError.code : null;
+    const canToggle = state && (resolved ? state.canUnresolve : state.canResolve);
+    return (
+      <div key={root.id} className={`track-pr-conv${resolved ? ' is-resolved' : ''}`} data-testid="track-pr-conv" data-resolved={resolved ? 'true' : 'false'}>
+        {resolved ? (
+          <div className="track-pr-conv-head">
+            <span className="badge">{t('resolved')}</span>
+            <span className="track-pr-conv-sum">{t('commentsCount', { count: all.length })}</span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              aria-expanded={open}
+              data-testid="track-pr-conv-toggle"
+              onClick={() =>
+                setExpanded((e) => {
+                  const next = new Set(e);
+                  if (next.has(root.id)) next.delete(root.id);
+                  else next.add(root.id);
+                  return next;
+                })
+              }
+            >
+              {open ? t('hideConversation') : t('showConversation')}
+            </button>
+          </div>
+        ) : null}
+        {open
+          ? all.map((c) => (
+              <div key={c.id} className={`track-pr-comment${c.replyTo ? ' is-reply' : ''}`} data-testid="track-pr-comment">
+                <span className="track-pr-who">{c.login}</span>
+                <CommentBody body={c.body} label={t('suggestedChange')} />
+              </div>
+            ))
+          : null}
+        {open && replying && reply ? (
+          <div className="track-pr-composer">
+            <textarea
+              className="input"
+              rows={2}
+              autoFocus
+              maxLength={10000}
+              aria-label={t('replyLabel', { author: root.login })}
+              placeholder={t('replyPlaceholder')}
+              value={reply.text}
+              data-testid="track-pr-reply"
+              onChange={(e) => setReply({ root: root.id, text: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  void sendReply();
+                }
+              }}
+            />
+            <div className="track-pr-composer-actions">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setReply(null)}>
+                {t('cancel')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={!reply.text.trim() || threadBusy !== null}
+                aria-busy={threadBusy === root.id || undefined}
+                onClick={() => void sendReply()}
+                data-testid="track-pr-reply-send"
+              >
+                {t('replySend')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {open && (!replying || canToggle) ? (
+          <div className="track-pr-conv-actions">
+            {!replying ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                data-testid="track-pr-reply-open"
+                onClick={() => {
+                  setThreadError(null);
+                  setReply({ root: root.id, text: '' });
+                }}
+              >
+                {t('reply')}
+              </button>
+            ) : null}
+            {canToggle && state ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                data-testid="track-pr-resolve"
+                data-action={resolved ? 'unresolve' : 'resolve'}
+                disabled={threadBusy !== null}
+                aria-busy={threadBusy === root.id || undefined}
+                onClick={() => void toggleResolved(root.id, state)}
+              >
+                {resolved ? t('unresolve') : t('resolve')}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {err ? (
+          <p className="ui-error" role="alert" data-testid="track-pr-thread-error" data-error={err}>
+            {errorText(err)} {FLEET_ERRORS.has(err) ? <Link href="/app/fleet/settings">{t('openFleet')}</Link> : null}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
   const needsBody = !summary.trim() && (event === 'REQUEST_CHANGES' || (event === 'COMMENT' && drafts.length === 0));
 
   return (
@@ -154,6 +354,7 @@ export default function IssuePrReview({
         // React propaga el cancel del ConfirmDialog anidado hasta acá: ese Esc es solo de la confirmación.
         if (e.target !== e.currentTarget) return;
         if (composer) setComposer(null);
+        else if (reply) setReply(null);
         else requestClose();
       }}
     >
@@ -240,7 +441,7 @@ export default function IssuePrReview({
                             }
                             const at = sideOf(l);
                             const key = at ? lineKey(f.path, at.side, at.line) : '';
-                            const thread = at ? threads.get(key) ?? [] : [];
+                            const thread = at ? roots.get(key) ?? [] : [];
                             const mine = at ? drafts.filter((d) => lineKey(d.path, d.side, d.line) === key) : [];
                             const composing = at && composer && lineKey(composer.path, composer.side, composer.line) === key;
                             return (
@@ -253,7 +454,9 @@ export default function IssuePrReview({
                                         className="track-pr-add-comment"
                                         aria-label={t('commentOnLine', { line: at.line })}
                                         data-testid="track-pr-line-comment"
-                                        onClick={() => setComposer({ path: f.path, side: at.side, line: at.line, text: composer && composing ? composer.text : '' })}
+                                        onClick={() =>
+                                          setComposer({ path: f.path, side: at.side, line: at.line, code: l.text, text: composer && composing ? composer.text : '' })
+                                        }
                                       >
                                         +
                                       </button>
@@ -275,18 +478,13 @@ export default function IssuePrReview({
                                   <tr className="track-pr-thread-row">
                                     <td colSpan={4}>
                                       <div className="track-pr-thread" data-testid="track-pr-thread">
-                                        {thread.map((c) => (
-                                          <div key={c.id} className="track-pr-comment" data-testid="track-pr-comment">
-                                            <span className="track-pr-who">{c.login}</span>
-                                            <p className="track-pr-text">{c.body}</p>
-                                          </div>
-                                        ))}
+                                        {thread.map(conversation)}
                                         {mine.map((d, j) => (
                                           <div key={`d${j}`} className="track-pr-comment is-draft" data-testid="track-pr-draft">
                                             <span className="track-pr-who">
                                               {data.viewer} <span className="badge">{t('pending')}</span>
                                             </span>
-                                            <p className="track-pr-text">{d.body}</p>
+                                            <CommentBody body={d.body} label={t('suggestedChange')} />
                                             <button
                                               type="button"
                                               className="btn btn-ghost btn-sm"
@@ -317,6 +515,19 @@ export default function IssuePrReview({
                                               }}
                                             />
                                             <div className="track-pr-composer-actions">
+                                              {composer.side === 'RIGHT' ? (
+                                                <button
+                                                  type="button"
+                                                  className="btn btn-ghost btn-sm track-pr-suggest"
+                                                  data-testid="track-pr-suggest"
+                                                  onClick={() => {
+                                                    const block = suggestionBlock(composer.code);
+                                                    setComposer({ ...composer, text: composer.text.trim() ? `${composer.text.trimEnd()}\n${block}` : block });
+                                                  }}
+                                                >
+                                                  {t('suggest')}
+                                                </button>
+                                              ) : null}
                                               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setComposer(null)}>
                                                 {t('cancel')}
                                               </button>
