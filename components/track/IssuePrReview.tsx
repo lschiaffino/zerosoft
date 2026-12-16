@@ -570,6 +570,16 @@ export default function IssuePrReview({
                     <div className="track-pr-scroll" tabIndex={0} role="region" aria-label={f.path}>
                       {diffView === 'split' ? (
                         <table className="track-pr-table track-pr-split" data-testid="track-pr-split">
+                          {/* Con table-layout: fixed los anchos salen de la primera fila, que suele ser el @@ de seis
+                              columnas: sin esto los números ocupaban un sexto cada uno y el código quedaba angosto. */}
+                          <colgroup>
+                            <col className="track-pr-col-gutter" />
+                            <col className="track-pr-col-ln" />
+                            <col />
+                            <col className="track-pr-col-gutter" />
+                            <col className="track-pr-col-ln" />
+                            <col />
+                          </colgroup>
                           <tbody>
                             {splitRows(f.lines).map((r, i) => {
                               if (r.kind === 'hunk') {

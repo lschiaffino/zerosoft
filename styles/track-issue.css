@@ -1033,8 +1033,9 @@ dialog.ui-modal.track-pr-review[open] > .track-pr-foot { display: grid; }
 /* Vista dividida: antes a la izquierda, después a la derecha; el color va por celda (cada lado el suyo). */
 .track-pr-view { display: flex; gap: 4px; justify-self: end; }
 .track-pr-split { table-layout: fixed; }
-.track-pr-split td.track-pr-gutter { width: 24px; padding: 0 2px; }
-.track-pr-split td.track-pr-ln { width: 4.5ch; }
+.track-pr-split .track-pr-col-gutter { width: 24px; }
+.track-pr-split .track-pr-col-ln { width: calc(5ch + 16px); }
+.track-pr-split td.track-pr-gutter { padding: 0 2px; }
 .track-pr-split td.track-pr-code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .track-pr-split .track-pr-line.is-pair td:nth-child(4) { border-left: 1px solid var(--line); }
 .track-pr-split td.is-add { background: color-mix(in srgb, var(--ok-ink) 12%, transparent); }
