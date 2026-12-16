@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { TrackIssueLink } from '@/lib/track-github';
+import IssuePrReview from './IssuePrReview';
 
 export interface GithubData {
   branchName: string;
@@ -42,17 +43,37 @@ function reviewsOf(l: TrackIssueLink): Array<[string, (typeof REVIEW_STATES)[num
 }
 
 /** PRs y commits de GitHub vinculados al issue: solo con GitHub conectado o con vínculos. */
-export function IssueGithubPanel({ data }: { data: GithubData | null }) {
+export function IssueGithubPanel({ data, issueId }: { data: GithubData | null; issueId: string }) {
   const t = useTranslations('track');
+  // Reviews enviadas desde acá: se ven al toque, sin esperar el webhook de GitHub.
+  const [sent, setSent] = useState<Record<string, Record<string, string>>>({});
+  const [reviewing, setReviewing] = useState<TrackIssueLink | null>(null);
+  const [notice, setNotice] = useState(false);
   if (!data || (!data.connected && data.rows.length === 0)) return null;
+  const rows = data.rows.map((l) => {
+    const mine = sent[l.id];
+    if (!mine) return l;
+    let base: Record<string, string> = {};
+    try {
+      base = JSON.parse(l.reviews ?? '{}') as Record<string, string>;
+    } catch {
+      base = {};
+    }
+    return { ...l, reviews: JSON.stringify({ ...base, ...mine }) };
+  });
   return (
     <section className="track-detail-section" data-testid="track-issue-github">
       <h2 className="track-section-title">{t('github.linked')}</h2>
-      {data.rows.length === 0 ? (
+      {notice ? (
+        <p className="ui-help" role="status" data-testid="track-pr-review-sent">
+          {t('github.review.submitted')}
+        </p>
+      ) : null}
+      {rows.length === 0 ? (
         <p className="ui-help">{t('github.noLinks')}</p>
       ) : (
         <ul className="track-gh-list">
-          {data.rows.map((l) => (
+          {rows.map((l) => (
             <li key={l.id} className="track-gh-item">
               <span className="track-gh-kind data">{l.kind === 'pr' ? `#${l.ref}` : l.ref.slice(0, 7)}</span>
               <a href={l.url} target="_blank" rel="noreferrer" className="track-gh-title">
@@ -80,10 +101,38 @@ export function IssueGithubPanel({ data }: { data: GithubData | null }) {
                 </span>
               ) : null}
               {l.kind === 'pr' && l.closes === 0 ? <span className="st-muted track-gh-ref">{t('github.refOnly')}</span> : null}
+              {l.kind === 'pr' ? (
+                <span className="track-gh-actions">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setNotice(false);
+                      setReviewing(l);
+                    }}
+                    data-testid="track-gh-review-open"
+                  >
+                    {l.state === 'merged' || l.state === 'closed' ? t('github.review.view') : t('github.review.open')}
+                  </button>
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>
       )}
+      {reviewing ? (
+        <IssuePrReview
+          issueId={issueId}
+          link={reviewing}
+          onClose={() => setReviewing(null)}
+          onSubmitted={({ login, state }) => {
+            const id = reviewing.id;
+            setSent((s) => ({ ...s, [id]: { ...s[id], [login]: state } }));
+            setReviewing(null);
+            setNotice(true);
+          }}
+        />
+      ) : null}
     </section>
   );
 }
