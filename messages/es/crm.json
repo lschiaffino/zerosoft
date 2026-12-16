@@ -6142,6 +6142,7 @@
       "new": "Nuevo envío programado",
       "frequency": "Frecuencia",
       "freq": {
+        "once": "Una vez, ahora",
         "daily": "Diario",
         "weekly": "Semanal",
         "monthly": "Mensual"
@@ -6182,8 +6183,14 @@
       "errors": {
         "recipient_not_allowed": "Uno de los destinatarios ya no ve este dashboard.",
         "too_many": "Este dashboard ya tiene 10 envíos programados.",
-        "generic": "No se pudo guardar. Probá de nuevo."
-      }
+        "generic": "No se pudo guardar. Probá de nuevo.",
+        "rate": "Se mandaron demasiados emails en la última hora. Probá más tarde.",
+        "noneSent": "No le llegó a nadie: revisá que los destinatarios tengan email y sigan viendo este dashboard."
+      },
+      "sendNow": "Mandar ahora",
+      "newOnce": "Mandarlo ahora",
+      "onceHint": "Sale en el momento, una sola vez. No queda programado.",
+      "sent": "{count, plural, one {Enviado a # persona} other {Enviado a # personas}}"
     }
   },
   "layouts": {
