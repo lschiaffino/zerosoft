@@ -26,7 +26,8 @@
     "videos": "Vídeos",
     "crmSettings": "Configurações do CRM",
     "analytics": "Análise",
-    "meetings": "Reuniões"
+    "meetings": "Reuniões",
+    "workspace": "Espaço de vendas"
   },
   "switcher": {
     "product": "Produto",
@@ -6890,6 +6891,50 @@
       "failedSubject": "Não foi possível preparar sua exportação do CRM",
       "failedBody": "Não conseguimos preparar sua exportação do CRM. Abra suas exportações para ver o motivo e tente de novo a partir da visualização.",
       "open": "Abrir suas exportações"
+    }
+  },
+  "workspace": {
+    "title": "Espaço de vendas",
+    "descriptionMine": "Seu dia num lugar só: reuniões, tarefas a fazer, leads abertos e o que seus compradores fizeram.",
+    "descriptionOf": "O dia de {name}: reuniões, tarefas a fazer, leads abertos e o que os compradores fizeram.",
+    "ownerLabel": "Pessoa",
+    "me": "Eu",
+    "privateChat": "Chat privado",
+    "stats": {
+      "meetings": "Reuniões hoje",
+      "tasks": "Tarefas para hoje",
+      "leads": "Leads abertos",
+      "feed": "Atividade dos compradores, {days} dias"
+    },
+    "schedule": {
+      "title": "Agenda de hoje",
+      "all": "Reuniões",
+      "empty": "Nenhuma reunião hoje.",
+      "untitled": "Reunião"
+    },
+    "tasks": {
+      "title": "Tarefas a fazer",
+      "all": "Todas as tarefas",
+      "empty": "Nada atrasado nem para hoje.",
+      "untitled": "Tarefa",
+      "overdue": "Atrasada",
+      "start": "{count, plural, one {Começar # tarefa} other {Começar # tarefas}}"
+    },
+    "feed": {
+      "title": "Atividade dos compradores",
+      "empty": "Nada dos compradores nos últimos {days} dias. Aqui aparecem aberturas e cliques dos emails com rastreamento, formulários enviados e documentos compartilhados que foram abertos.",
+      "opened": "{who} abriu um email",
+      "clicked": "{who} clicou num link",
+      "clickedDetail": "{subject} · {host}",
+      "someone": "Um contato",
+      "noSubject": "(sem assunto)",
+      "submitted": "{who} preencheu um formulário",
+      "viewed": "{who} abriu um documento"
+    },
+    "leads": {
+      "title": "Leads abertos",
+      "all": "Todos os leads",
+      "empty": "Nenhum lead aberto."
     }
   }
 }
