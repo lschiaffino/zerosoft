@@ -777,7 +777,7 @@
     "back": "← All lists",
     "created": "Created",
     "emptyMembers": "No members yet.",
-    "deleteConfirm": "Delete this list? Contacts are kept.",
+    "deleteConfirm": "Delete this list? Its records are kept.",
     "folderUi": {
       "folders": "Folders",
       "allLists": "All lists",
@@ -831,7 +831,19 @@
       "folderDeletedIn": "Folder deleted. Its lists and subfolders are in {parent}.",
       "folderDeletedTree": "Folder deleted. Its lists are in Unfiled lists and its subfolders are at the top level.",
       "selectAllShort": "{count, plural, one {Select the list} other {Select all # lists}}"
-    }
+    },
+    "object": "Object",
+    "objects": {
+      "contacts": "Contacts",
+      "companies": "Companies",
+      "deals": "Deals"
+    },
+    "addCompanies": "Add companies",
+    "addDeals": "Add deals",
+    "company": "Company",
+    "pipeline": "Pipeline",
+    "staticEmptyCompanies": "Search for companies above to add them.",
+    "staticEmptyDeals": "Search for deals above to add them."
   },
   "workflows": {
     "title": "Workflows",
@@ -2774,7 +2786,7 @@
     "createList": "Create list",
     "createTask": "Create task",
     "viewLabel": "View",
-    "listsDesc": "Groups of contacts for sequences, sends and reports.",
+    "listsDesc": "Groups of contacts, companies or deals, built by hand or by filter.",
     "taskBuckets": "Tasks by date",
     "loading": "Loading…",
     "noResults": "No results.",
@@ -5768,7 +5780,9 @@
     "taskAssignMe": "Me",
     "createTasksCta": "{count, plural, one {Create # task} other {Create # tasks}}",
     "tasksCreated": "{count, plural, one {# task created.} other {# tasks created.}}",
-    "tasksFailed": "{count, plural, one {# record was skipped.} other {# records were skipped.}}"
+    "tasksFailed": "{count, plural, one {# record was skipped.} other {# records were skipped.}}",
+    "addedToListCompanies": "{count, plural, one {# company added to the list.} other {# companies added to the list.}}",
+    "addedToListDeals": "{count, plural, one {# deal added to the list.} other {# deals added to the list.}}"
   },
   "propSearch": {
     "placeholder": "Search properties",

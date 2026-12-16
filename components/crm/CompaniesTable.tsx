@@ -67,13 +67,15 @@ interface CompaniesTableProps {
   /** Borrar y exportar en masa: solo admins (el server lo vuelve a chequear). */
   canDelete?: boolean;
   canExport?: boolean;
+  /** Listas estáticas del objeto que la persona ve (Agregar a lista). */
+  lists?: Array<{ id: string; name: string }>;
   /** Cuántos registros muestra el listado (para "Seleccionar todos los que coinciden"). */
   total?: number;
 }
 
 
 /** Tabla de empresas con selección múltiple, bulk bar, selector de columnas, edición inline y preview. */
-export default function CompaniesTable({ rows, sort, locale, allTags = [], bulkFields = [], customColumns = [], owners = [], canDelete = false, canExport = false, total = 0 }: CompaniesTableProps) {
+export default function CompaniesTable({ rows, sort, locale, allTags = [], bulkFields = [], customColumns = [], owners = [], canDelete = false, canExport = false, lists = [], total = 0 }: CompaniesTableProps) {
   const t = useTranslations('crm');
   const crmOpts = useCrmOptions();
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -342,6 +344,7 @@ export default function CompaniesTable({ rows, sort, locale, allTags = [], bulkF
           owners={owners}
           bulkFields={bulkFields}
           allTags={allTags}
+          lists={lists}
           canDelete={canDelete}
           canExport={canExport}
           onClear={() => {
