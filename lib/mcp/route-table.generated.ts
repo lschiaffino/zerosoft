@@ -420,6 +420,7 @@ const PATHS: string[] = [
   "/api/crm/dashboards/schedules",
   "/api/crm/dashboards/send",
   "/api/crm/dashboards/widgets/[widgetId]",
+  "/api/crm/data-quality",
   "/api/crm/deals",
   "/api/crm/deals/[id]",
   "/api/crm/deals/[id]/approvals",

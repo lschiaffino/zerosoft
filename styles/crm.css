@@ -4056,6 +4056,38 @@ section.pb-body, section.pb-qs, section.pb-runs { padding: 0; }
 /* CRM › Exports: exports por mail de las vistas grandes (app/[locale]/app/crm/exports). */
 .crm-exports-table .cell-sub { display: block; }
 .crm-exports-table tr.is-marked td { background: var(--ui-selected); }
+
+/* CRM › Calidad de datos (app/[locale]/app/crm/data-quality). */
+.crm-dq-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-bottom: 28px; }
+.crm-dq-card { color: inherit; text-decoration: none; padding: 20px 22px; }
+.crm-dq-card .stat-num { font-size: clamp(1.8rem, 2.6vw, 2.6rem); }
+.crm-dq-card .stat-label { color: var(--dim); overflow-wrap: anywhere; }
+.crm-dq-card:hover { border-color: var(--ink); }
+.crm-dq-card:focus-visible { outline: 2px solid var(--chrome-focus); outline-offset: 2px; }
+.crm-dq-tabs { margin-bottom: 20px; }
+.crm-dq-tab-count { margin-left: 6px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.crm-dq-section .ui-help { margin: 0 0 16px; max-width: 70ch; }
+.crm-dq-section .cell-sub { display: block; }
+.crm-dq-section tr.is-marked td { background: var(--ui-selected); }
+.crm-dq-subtitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 32px 0 12px; font-size: 1rem; font-weight: 600; }
+.crm-dq-capped { font-size: 0.8125rem; font-weight: 400; }
+.crm-dq-value { font-family: var(--mono); font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--ui-hover); padding: 1px 4px; }
+.crm-dq-value.is-suggestion { color: var(--ok-ink); }
+.crm-dq-issues td, .crm-dq-kinds td { vertical-align: top; }
+.crm-dq-issues .cell-name, .crm-dq-props .cell-name, .crm-dq-imports .cell-name { display: block; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-dq-fix { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.crm-dq-fix-error { max-width: 28ch; text-align: right; }
+.crm-dq-flag { font-size: 0.8125rem; }
+.crm-dq-flag.is-bad { color: var(--bad-ink); }
+.crm-dq-flag.is-warn { color: var(--warn-ink); }
+@media (max-width: 960px) {
+  .crm-dq-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .crm-dq-cards { gap: 10px; }
+  .crm-dq-card { padding: 14px 16px; }
+  .crm-dq-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+}
 .crm-export-status { font-weight: 500; }
 .crm-export-status.is-done { color: var(--ok, var(--ink)); }
 .crm-export-status.is-failed { color: var(--bad-ink, var(--ink)); }

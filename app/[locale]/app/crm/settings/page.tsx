@@ -347,6 +347,14 @@ export default async function CrmSettingsPage(props: {
     body = (
       <>
         <CrmDataSettingsLive />
+        {/* Calidad de datos (formato, duplicados, propiedades sin uso, imports): solo admins. */}
+        {admin && (
+          <FormSection setting="crm-data-quality" title={t('dataQuality.title')} description={t('dataQuality.description')}>
+            <Link href="/app/crm/data-quality" className="btn btn-secondary btn-sm" data-testid="crm-dq-settings-link">
+              {t('dataQuality.settingsLink')}
+            </Link>
+          </FormSection>
+        )}
         <FormSection setting="crm-custom-fields" title={t('settings.customFields')} description={t('settings.customFieldsDesc')}>
           <CustomFieldsPanel initialFields={customFields.filter((f) => !f.entity.startsWith('obj:') && !f.calc)} canEditUnique={admin} />
         </FormSection>
