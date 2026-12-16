@@ -4069,6 +4069,10 @@ section.pb-body, section.pb-qs, section.pb-runs { padding: 0; }
 .crm-dq-section .ui-help { margin: 0 0 16px; max-width: 70ch; }
 .crm-dq-section .cell-sub { display: block; }
 .crm-dq-section tr.is-marked td { background: var(--ui-selected); }
+/* Entre 601 y 640 px la tabla scrollea con la primera columna fija (ui.css): que lleve el color de la fila marcada. */
+@media (min-width: 601px) and (max-width: 640px) {
+  .crm-dq-section .table-wrap > .table.crm-table tbody tr.is-marked:nth-child(n) > td:first-child { background: var(--ui-selected); }
+}
 .crm-dq-subtitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 32px 0 12px; font-size: 1rem; font-weight: 600; }
 .crm-dq-capped { font-size: 0.8125rem; font-weight: 400; }
 .crm-dq-value { font-family: var(--mono); font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--ui-hover); padding: 1px 4px; }
@@ -4100,6 +4104,9 @@ section.pb-body, section.pb-qs, section.pb-runs { padding: 0; }
   .crm-dq-section .crm-table td:first-child { grid-column: 1 / -1; }
   .crm-dq-section .crm-table td.num { text-align: left; }
   .crm-dq-section tr.is-marked { background: var(--ui-selected); }
+  /* La primera celda no es columna fija acá (las filas se apilan): sin el fondo opaco de ui.css, que dejaba una
+     banda de otro color en la fila marcada y sobre el vidrio de Líquido. :nth-child(n) gana en especificidad. */
+  .crm-dq-section .table-wrap > .table.crm-table tbody tr:nth-child(n) > td:first-child { position: static; background: none; }
   .crm-dq-section .crm-table td.cell-actions:empty { display: none; }
   .crm-dq-issues td:nth-child(2), .crm-dq-issues td:nth-child(3), .crm-dq-issues td:nth-child(4) { grid-column: 1; }
   .crm-dq-issues td:nth-child(5) { grid-column: 2; grid-row: 2 / span 3; }
