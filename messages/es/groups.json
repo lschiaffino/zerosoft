@@ -968,6 +968,7 @@
     "waiting": "Esperando respuesta"
   },
   "errors": {
+    "personal_space_hidden": "Tus líneas van en el workspace de tu equipo. Entrá al workspace y agregá la línea ahí.",
     "event_name": "Escribí el nombre del evento.",
     "event_start": "Elegí cuándo empieza el evento.",
     "event_end": "El fin tiene que ser después del inicio.",
@@ -2703,6 +2704,8 @@
     },
     "ownerFixed": "Sos el dueño de esta línea. Solo un admin la puede pasar a otra persona.",
     "scopePersonal": "Tu espacio personal: ves las líneas que agregaste acá. Las de un workspace se ven en ese workspace.",
+    "scopeSolo": "Ves todas las líneas que se agregaron acá.",
+    "strandedPersonal": "{count, plural, one {Tenés # línea en tu espacio personal, que ahora está oculto. Tu equipo no la ve acá.} other {Tenés # líneas en tu espacio personal, que ahora está oculto. Tu equipo no las ve acá.}}",
     "scopeAdmin": "Ves todas las líneas de {workspace}, como admin.",
     "scopeThisWorkspace": "este workspace",
     "scopeMember": "Ves las líneas abiertas a todo {workspace}, las tuyas y las que te compartieron.",

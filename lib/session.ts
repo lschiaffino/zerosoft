@@ -6,6 +6,7 @@ import { API_PATH_HEADER, RETURN_PATH_HEADER, signInPath, WORKSPACE_HEADER } fro
 import { authOptions } from './auth';
 import { getUserByEmail, upsertUser, type TeamRow, type UserRow } from './db';
 import { resolveWorkspace, type TeamRole } from './teams';
+import { personalSpaceEnabled } from './personal-space';
 import { appFromPath, ensureWorkspace, getWorkspace, hasAllApps, userCanUseApp, workspaceTeamId, type AppAccess } from './workspace';
 import type { ProductKey } from './products';
 import type { Capability } from './capabilities';
@@ -178,7 +179,8 @@ async function loadCurrentUser(): Promise<SessionUser | null> {
     ownWorkspace = gate.ownWorkspace;
   }
   if (!real) return null;
-  const { owner, team, workspace, role, apps, caps } = await resolveWorkspace(real, ownWorkspace);
+  // Espacio personal oculto (lib/personal-space.ts): quien es parte de un workspace cae en él.
+  const { owner, team, workspace, role, apps, caps } = await resolveWorkspace(real, ownWorkspace, { hidePersonal: !(await personalSpaceEnabled()) });
   const expected = await requestHeader(WORKSPACE_HEADER);
   // El workspace ajeno exige dos pasos y esta persona no los tiene: no entra a sus datos.
   if (owner.id !== real.id && workspace?.require_mfa && !mfaEnabled(real)) {

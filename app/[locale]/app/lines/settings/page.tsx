@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation';
+import { personalSpaceEnabled } from '@/lib/personal-space';
+import { strandedPersonalLines } from '@/lib/personal-space-data';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { requireUser } from '@/lib/session';
@@ -101,12 +103,17 @@ export default async function GroupsSettingsPage(props: { params: Promise<{ loca
     const workspaceName = user.workspace?.name || t('lines.scopeThisWorkspace');
     const scope: LinesScope =
       (await getWorkspaceMode(user)) === 'personal' || people.length <= 1
-        ? { kind: 'personal' }
+        ? (await personalSpaceEnabled())
+          ? { kind: 'personal' }
+          : { kind: 'solo' }
         : viewer.linesScoped
           ? { kind: 'member', workspace: workspaceName }
           : { kind: 'admin', workspace: workspaceName };
+    // Líneas que la persona dejó en su espacio personal, ahora oculto: solo se lo avisa a ella.
+    const strandedLines = user.actingUser ? await strandedPersonalLines(user.actingUser.id).catch(() => 0) : 0;
     body = (
       <NumbersSettings
+        strandedLines={strandedLines}
         initial={await withNumberStats(user.id, viewer, withManage(manager, await listNumbers(user.id, viewer)))}
         people={people}
         scope={scope}
