@@ -9,7 +9,8 @@ import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { requestLocale } from '@/lib/request-locale';
 import { exportRows, type ExportEntity } from '@/lib/crm';
 import { crmError, unauthorized, forbidden } from '@/lib/crm-http';
-import { EXPORT_VIEW_CAP, resolveMatching } from '@/lib/crm-list-matching';
+import { resolveMatching } from '@/lib/crm-list-matching';
+import { viewExportCap } from '@/lib/crm-export-cap';
 import { fieldAccessFor, redactRowsFor } from '@/lib/crm-field-perms';
 import { crmTranslations } from '@/lib/crm-property-labels';
 import { optionHelpersFor } from '@/lib/crm-property-options';
@@ -46,6 +47,9 @@ const COLUMNS: Record<ExportEntity, string[]> = {
   ],
 };
 
+/** Ids por consulta de exportRows (cada uno es una variable de SQLite). */
+const ID_CHUNK = 5000;
+
 /** RFC 4180: comillas dobles escapadas; quotea si tiene coma, comilla o salto. */
 function csvCell(value: unknown): string {
   if (value === null || value === undefined) return '';
@@ -76,6 +80,7 @@ export async function GET(req: NextRequest) {
     const locale = requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language'));
     const t = await crmTranslations(locale, user.id);
     const [scope, timeZone, options, owners] = await Promise.all([sessionScope(user), getUserTimeZone(), optionHelpersFor(user.id, t), ownerOptions(user)]);
+    const cap = viewExportCap();
     const table = await recordExportTable(entity, {
       workspaceId: user.id,
       viewer: sessionFieldViewer(user),
@@ -84,13 +89,13 @@ export async function GET(req: NextRequest) {
       timeZone,
       options,
       users: new Map(owners.map((o) => [o.value, o.label])),
-    }, listParam !== null ? { list: new URLSearchParams(listParam), cap: EXPORT_VIEW_CAP } : undefined);
+    }, listParam !== null ? { list: new URLSearchParams(listParam), cap } : undefined);
     if (!table) return crmError(404, 'not_found');
     const headers: Record<string, string> = {
       'content-disposition': `attachment; filename="crm-${table.file}-${new Date().toISOString().slice(0, 10)}.${format}"`,
-      // Con tope: el cliente avisa que se exportaron los primeros EXPORT_VIEW_CAP de `total`.
+      // Con tope: el cliente avisa que se exportaron los primeros `cap` de `total` (y ofrece el export por mail).
       ...(table.viewTotal !== undefined
-        ? { 'x-export-total': String(table.viewTotal), 'x-export-count': String(table.rows.length), 'x-export-cap': String(EXPORT_VIEW_CAP) }
+        ? { 'x-export-total': String(table.viewTotal), 'x-export-count': String(table.rows.length), 'x-export-cap': String(cap) }
         : {}),
     };
     if (format === 'xlsx') {
@@ -131,30 +136,37 @@ export async function GET(req: NextRequest) {
   const listQuery = sp.get('list');
   /** "Exportar la vista": cuántos registros tiene la vista (puede pasar el tope) y en qué orden van. */
   let viewTotal: number | null = null;
+  // El tope de la descarga directa; más alto en el export por mail (lib/crm-export-jobs.ts).
+  const cap = viewExportCap();
   if (listQuery !== null) {
     if (entity === 'activities' || ids) return crmError(400, 'invalid_input');
-    const res = await resolveMatching(user, entity, listQuery, EXPORT_VIEW_CAP);
+    const res = await resolveMatching(user, entity, listQuery, cap);
     if ('error' in res) return crmError(400, res.error);
     ids = res.ids;
     viewTotal = res.total;
   }
-  const rawRows = await exportRows(
-    user.id,
-    entity,
-    await sessionScope(user),
-    filter.filters ? { model: filter.filters, customTypes: filter.customTypes, env: filter.filterEnv } : undefined,
-    // Tareas de chats de Lines que quien exporta no ve: sin su texto.
-    await sessionChatReader(user, requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language'))),
-    ids,
-  );
+  const exportScope = await sessionScope(user);
+  const exportFilter = filter.filters ? { model: filter.filters, customTypes: filter.customTypes, env: filter.filterEnv } : undefined;
+  // Tareas de chats de Lines que quien exporta no ve: sin su texto.
+  const chatReader = await sessionChatReader(user, requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language')));
+  // Los ids van en un IN (...): de a tandas, para no pasar el tope de variables de SQLite en una vista grande.
+  let rawRows: Awaited<ReturnType<typeof exportRows>>;
+  if (ids && ids.length > ID_CHUNK) {
+    rawRows = [];
+    for (let i = 0; i < ids.length; i += ID_CHUNK) {
+      rawRows.push(...(await exportRows(user.id, entity, exportScope, exportFilter, chatReader, ids.slice(i, i + ID_CHUNK))));
+    }
+  } else {
+    rawRows = await exportRows(user.id, entity, exportScope, exportFilter, chatReader, ids);
+  }
   // Sin los campos propios ocultos para quien exporta (un member con el permiso de exportar no ve todos).
   const redacted: typeof rawRows = entity === 'activities' ? rawRows : ((await redactRowsFor(sessionFieldViewer(user), entity, rawRows as Array<{ custom: string }>)) as typeof rawRows);
   // La vista exportada sale en el orden de la vista (el de su columna de orden), no por fecha de creación.
   const order = viewTotal !== null && ids ? new Map(ids.map((id, i) => [id, i])) : null;
   const rows = order ? [...redacted].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)) : redacted;
-  // Con tope: el cliente avisa que se exportaron los primeros EXPORT_VIEW_CAP de `total`.
+  // Con tope: el cliente avisa que se exportaron los primeros `cap` de `total` (y ofrece el export por mail).
   const viewHeaders: Record<string, string> =
-    viewTotal !== null ? { 'x-export-total': String(viewTotal), 'x-export-count': String(rows.length), 'x-export-cap': String(EXPORT_VIEW_CAP) } : {};
+    viewTotal !== null ? { 'x-export-total': String(viewTotal), 'x-export-count': String(rows.length), 'x-export-cap': String(cap) } : {};
   const date = new Date().toISOString().slice(0, 10);
   const filename = `crm-${entity}-${date}.${format}`;
 
