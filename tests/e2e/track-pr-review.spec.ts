@@ -337,6 +337,10 @@ test('vista dividida: antes y después lado a lado, comentar el lado de antes, q
     const dialog = page.getByTestId('track-pr-review');
     await page.getByTestId('track-gh-review-open').click();
     await expect(dialog.getByTestId('track-pr-file')).toHaveCount(2);
+    // Resaltado de sintaxis por la extensión: palabras clave y strings del .ts marcados.
+    const ts = dialog.locator('[data-testid="track-pr-file"][data-path="src/auth/redirect.ts"] .track-pr-code');
+    await expect(ts.locator('.tk-k').first()).toBeVisible();
+    await expect(ts.locator('.tk-s').first()).toBeVisible();
     await expect(dialog.getByTestId('track-pr-view-unified')).toHaveAttribute('aria-pressed', 'true');
     await expect(dialog.getByTestId('track-pr-split')).toHaveCount(0);
 

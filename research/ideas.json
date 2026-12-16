@@ -4041,7 +4041,7 @@
   },
   {
     "title": "Track: Split view, syntax highlighting and a review queue for pull requests",
-    "description": "The pull request review in Track (Diffs) shows a unified diff without highlighting, and each pull request is reviewed from its own issue. Linear Diffs has a split view, syntax highlighting, merging from the tracker and a queue of pull requests waiting for your review. The unified/split toggle shipped (2026-12-16-1700-track-pr-split-view). Next scope: highlighting for common languages, and a My reviews view listing linked pull requests that request your review.\n\nPriority: medium. Effort: M. Compared with Linear.",
+    "description": "The pull request review in Track (Diffs) shows a unified diff without highlighting, and each pull request is reviewed from its own issue. Linear Diffs has a split view, syntax highlighting, merging from the tracker and a queue of pull requests waiting for your review. The unified/split toggle shipped (2026-12-16-1700-track-pr-split-view) and syntax highlighting for common languages (2026-12-16-2222-track-pr-syntax). Next scope: a My reviews view listing linked pull requests that request your review.\n\nPriority: medium. Effort: M. Compared with Linear.",
     "product": "track",
     "kind": "idea",
     "parity": "code-review-diffs"

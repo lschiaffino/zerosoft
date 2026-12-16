@@ -1028,6 +1028,12 @@ dialog.ui-modal.track-pr-review[open] > .track-pr-foot { display: grid; }
   border-right: 1px solid var(--line);
 }
 .track-pr-code { white-space: pre; }
+/* Resaltado de sintaxis (lib/track-highlight.ts): la misma paleta que los bloques de código de Track, con los
+   números en azul para no confundirse con el rojo de lo quitado. */
+.track-pr-code .tk-k { color: var(--ink); font-weight: 600; }
+.track-pr-code .tk-s { color: var(--warn-ink); }
+.track-pr-code .tk-n { color: var(--info-ink); }
+.track-pr-code .tk-c { color: var(--brand-gray-2); font-style: italic; }
 .track-pr-line.is-add { background: color-mix(in srgb, var(--ok-ink) 12%, transparent); }
 .track-pr-line.is-del { background: color-mix(in srgb, var(--bad-ink) 12%, transparent); }
 /* Vista dividida: antes a la izquierda, después a la derecha; el color va por celda (cada lado el suyo). */

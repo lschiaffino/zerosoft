@@ -22,6 +22,9 @@ const SH_KW = 'if then else elif fi for while do done case esac in function retu
 const RB_KW = 'def end class module if elsif else unless while until do return yield nil true false self begin rescue ensure require';
 const RS_KW = 'as async await break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref return self static struct super trait true type unsafe use where while';
 const CSS_KW = 'important media import keyframes from to root';
+// Java, Kotlin, Swift, C, C++, C# y PHP: lo común de la familia de C.
+const CLIKE_KW =
+  'abstract auto bool boolean break case catch char class const continue default delete do double else enum extends extern false final finally float for fun func function guard if implements import include int interface internal let long namespace new nil null object override package private protected public return self short signed sizeof static struct super switch template this throw throws true try typedef union unsigned using val var virtual void volatile when where while';
 
 type Lang = { kw: Set<string>; hash: boolean; slash: boolean; caseless?: boolean };
 
@@ -40,6 +43,8 @@ const LANGS: Record<string, Lang> = {
   rust: lang(RS_KW),
   css: lang(CSS_KW),
   json: lang('true false null'),
+  clike: lang(CLIKE_KW),
+  yaml: lang('true false null yes no on off', { hash: true, slash: false }),
   generic: lang(`${JS_KW} ${PY_KW}`, { hash: false }),
 };
 
@@ -47,8 +52,27 @@ const ALIASES: Record<string, string> = {
   javascript: 'js',
   jsx: 'js',
   mjs: 'js',
+  cjs: 'js',
   typescript: 'ts',
   tsx: 'ts',
+  mts: 'ts',
+  cts: 'ts',
+  java: 'clike',
+  kt: 'clike',
+  kts: 'clike',
+  kotlin: 'clike',
+  swift: 'clike',
+  c: 'clike',
+  h: 'clike',
+  cpp: 'clike',
+  cc: 'clike',
+  hpp: 'clike',
+  cs: 'clike',
+  csharp: 'clike',
+  php: 'clike',
+  yml: 'yaml',
+  toml: 'yaml',
+  less: 'css',
   py: 'python',
   bash: 'sh',
   shell: 'sh',
@@ -71,12 +95,29 @@ export function resolveLang(raw: string | undefined): string | null {
   return LANGS[key] ? key : null;
 }
 
+/** Un pedazo de código con su clase: c (comentario), s (string), n (número), k (palabra clave) o texto común. */
+export type CodeToken = { text: string; kind?: 'c' | 's' | 'n' | 'k' };
+
 /** Código → HTML escapado con spans tk-c (comentario), tk-s (string), tk-n (número), tk-k (palabra clave). */
 export function highlightCode(code: string, rawLang?: string): string {
+  if (!resolveLang(rawLang)) return esc(code);
+  return tokenizeCode(code, rawLang)
+    .map((t) => (t.kind ? `<span class="tk-${t.kind}">${esc(t.text)}</span>` : esc(t.text)))
+    .join('');
+}
+
+/** Código → pedazos marcados. Sin lenguaje conocido, un solo pedazo sin marcar. */
+export function tokenizeCode(code: string, rawLang?: string): CodeToken[] {
   const key = resolveLang(rawLang);
-  if (!key) return esc(code);
+  if (!key) return code ? [{ text: code }] : [];
   const L = LANGS[key];
-  const parts: string[] = [];
+  const parts: CodeToken[] = [];
+  const plain = (text: string) => {
+    if (!text) return;
+    const prev = parts[parts.length - 1];
+    if (prev && !prev.kind) prev.text += text;
+    else parts.push({ text });
+  };
   const comment = [
     L.slash ? '\\/\\/[^\\n]*' : null,
     L.slash ? '\\/\\*[\\s\\S]*?\\*\\/' : null,
@@ -92,16 +133,36 @@ export function highlightCode(code: string, rawLang?: string): string {
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(code))) {
-    if (m.index > last) parts.push(esc(code.slice(last, m.index)));
+    if (m.index > last) plain(code.slice(last, m.index));
     const [text, c, s, n, w] = m;
-    if (c) parts.push(`<span class="tk-c">${esc(text)}</span>`);
-    else if (s) parts.push(`<span class="tk-s">${esc(text)}</span>`);
-    else if (n) parts.push(`<span class="tk-n">${esc(text)}</span>`);
-    else if (w && L.kw.has(L.caseless ? w.toLowerCase() : w)) parts.push(`<span class="tk-k">${esc(text)}</span>`);
-    else parts.push(esc(text));
+    if (c) parts.push({ text, kind: 'c' });
+    else if (s) parts.push({ text, kind: 's' });
+    else if (n) parts.push({ text, kind: 'n' });
+    else if (w && L.kw.has(L.caseless ? w.toLowerCase() : w)) parts.push({ text, kind: 'k' });
+    else plain(text);
     last = m.index + text.length;
     if (text.length === 0) re.lastIndex++;
   }
-  if (last < code.length) parts.push(esc(code.slice(last)));
-  return parts.join('');
+  plain(code.slice(last));
+  return parts;
+}
+
+/** Corta los pedazos en renglones: un comentario o un string de varias líneas queda marcado en cada una. */
+export function tokenLines(tokens: CodeToken[]): CodeToken[][] {
+  const lines: CodeToken[][] = [[]];
+  for (const t of tokens) {
+    t.text.split('\n').forEach((part, i) => {
+      if (i > 0) lines.push([]);
+      if (part) lines[lines.length - 1].push(t.kind ? { text: part, kind: t.kind } : { text: part });
+    });
+  }
+  return lines;
+}
+
+/** Archivo → lenguaje del resaltado por su extensión (null si no se conoce: el diff va sin color). */
+export function langFromPath(path: string): string | null {
+  const name = (path.split('/').pop() ?? '').toLowerCase();
+  if (name === 'dockerfile' || name === 'makefile' || name.startsWith('.env')) return 'sh';
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? resolveLang(name.slice(dot + 1)) : null;
 }
