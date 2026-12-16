@@ -314,7 +314,21 @@ export default function InboxShell({
   useEffect(() => {
     if (serverChat && current !== serverChat) setLeftServerChat(serverChat);
   }, [serverChat, current]);
-  const serverChatShown = !current || (current === serverChat && leftServerChat !== serverChat);
+  // El chat que está armando ClientChat: un router.refresh() (p. ej. al marcar a alguien como interno) trae la página
+  // de ese mismo chat, pero no lo cambia por la del servidor (se volvería a montar y se perdería lo abierto, como la
+  // ficha de una persona): ClientChat lo vuelve a pedir y lo actualiza en su lugar.
+  const [clientChat, setClientChat] = useState<string | null>(null);
+  const serverChatShown = !current || (current === serverChat && leftServerChat !== serverChat && clientChat !== current);
+  useEffect(() => {
+    setClientChat(serverChatShown ? null : current);
+  }, [serverChatShown, current]);
+  const [serverTick, setServerTick] = useState(0);
+  const lastChildren = useRef(children);
+  useEffect(() => {
+    if (lastChildren.current === children) return;
+    lastChildren.current = children;
+    setServerTick((n) => n + 1);
+  }, [children]);
   // El código del chat se baja cuando el navegador queda libre después de pintar la lista (abrir uno no lo espera).
   useEffect(() => {
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
@@ -1942,7 +1956,7 @@ export default function InboxShell({
           )}
         </section>
         {/* El chat de la página (la primera carga o una navegación del servidor) o el abierto desde la lista. */}
-        {serverChatShown ? children : <ClientChat key={current} id={current!} />}
+        {serverChatShown ? children : <ClientChat key={current} id={current!} refresh={serverTick} />}
         <PanelSplitters me={me} hasDetails={!detailsHidden} labels={{ list: t('inbox.resizeList'), details: t('inbox.resizeDetails'), hint: t('inbox.resizeHint') }} />
       </div>
       <FilterPanel

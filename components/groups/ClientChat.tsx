@@ -34,7 +34,8 @@ export function preloadChatThread(): Promise<Thread> {
  * al día cuando llega la nueva (ChatThread suma los mensajes y el estado del chat); si no, el esqueleto de siempre
  * hasta que llega. Lo que llega es lo mismo que arma la página del chat (GET /api/groups/chats/[id]?part=page).
  */
-export default function ClientChat({ id }: { id: string }) {
+/** `refresh` cambia cuando la página se vuelve a pedir al servidor (router.refresh()): el chat se relee en su lugar. */
+export default function ClientChat({ id, refresh = 0 }: { id: string; refresh?: number }) {
   const t = useTranslations('groups');
   const [data, setData] = useState<ChatPage | null>(() => cachedChat(id) ?? null);
   const [problem, setProblem] = useState<'gone' | 'error' | null>(null);
@@ -68,7 +69,7 @@ export default function ClientChat({ id }: { id: string }) {
     return () => {
       alive = false;
     };
-  }, [id, attempt]);
+  }, [id, attempt, refresh]);
 
   if (problem === 'gone') {
     return (
