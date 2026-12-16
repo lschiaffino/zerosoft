@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { waitForHydrated } from './helpers/hydration';
 import { ownWorkspace } from './helpers/own-workspace';
 
 /**
@@ -71,6 +72,8 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
       await page.goto('/en/app/crm/contacts');
       const open = page.getByTestId('adv-filters-open');
       // Con el teclado: el botón abre el panel y el foco cae en el buscador de propiedades.
+      // Enter antes de que React hidrate el botón se pierde (pasó a 390 en CI): primero, hidratado.
+      await waitForHydrated(open);
       await open.focus();
       await page.keyboard.press('Enter');
       const panel = panelOf(page);
@@ -181,6 +184,7 @@ test.describe('empresas y deals', () => {
     await ok(request.post('/api/crm/companies', { data: { name: `Big Co ${tag}`, employees: 500 } }));
 
     await page.goto('/en/app/crm/companies');
+    await waitForHydrated(page.getByTestId('adv-filters-open'));
     await page.getByTestId('adv-filters-open').click();
     const panel = panelOf(page);
     const r0 = ruleOf(panel, 0, 0);
@@ -221,6 +225,7 @@ test.describe('empresas y deals', () => {
 
     await page.goto(`/en/app/crm/deals?pipeline=${pipeline.id}&view=table`);
     await expect(page.getByTestId('crm-total')).toHaveAttribute('data-total', '3', NAV);
+    await waitForHydrated(page.getByTestId('adv-filters-open'));
     await page.getByTestId('adv-filters-open').click();
     const panel = panelOf(page);
     const r0 = ruleOf(panel, 0, 0);

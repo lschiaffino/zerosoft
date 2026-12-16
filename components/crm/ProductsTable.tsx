@@ -50,6 +50,8 @@ export default function ProductsTable({ rows, locale, defaultCurrency, canEdit =
               <th>{t('products.table.name')}</th>
               <th className="prod-col-opt">{t('products.table.sku')}</th>
               <th className="num">{t('products.table.price')}</th>
+              <th className="num prod-col-opt">{t('products.table.unitCost')}</th>
+              <th className="num prod-col-opt">{t('products.table.margin')}</th>
               <th className="prod-col-opt">{t('products.table.recurring')}</th>
               <th className="num prod-col-opt">{t('products.table.tax')}</th>
               <th>{t('products.table.status')}</th>
@@ -58,7 +60,7 @@ export default function ProductsTable({ rows, locale, defaultCurrency, canEdit =
           </thead>
           <tbody>
             {rows.map((p) => (
-              <tr key={p.id} className={busyId === p.id ? 'row-busy' : undefined}>
+              <tr key={p.id} className={busyId === p.id ? 'row-busy' : undefined} data-testid="product-row" data-id={p.id}>
                 <td>
                   {canEdit ? (
                     <button type="button" className="prod-name" onClick={() => setEditing(p)}>
@@ -71,6 +73,16 @@ export default function ProductsTable({ rows, locale, defaultCurrency, canEdit =
                 </td>
                 <td className="mono muted prod-col-opt">{p.sku || '—'}</td>
                 <td className="mono num">{formatMoney(p.price, p.currency, locale, true)}</td>
+                <td className="mono num muted prod-col-opt">{p.unit_cost != null ? formatMoney(p.unit_cost, p.currency, locale, true) : '—'}</td>
+                {(() => {
+                  // Margen sobre el precio, como en HubSpot; sin costo cargado, nada.
+                  const pct = p.unit_cost != null && p.price > 0 ? Math.round(((p.price - p.unit_cost) / p.price) * 1000) / 10 : null;
+                  return (
+                    <td className="mono num muted prod-col-opt" data-testid="product-margin" data-pct={pct ?? ''}>
+                      {pct !== null ? `${pct}%` : '—'}
+                    </td>
+                  );
+                })()}
                 <td className="muted prod-col-opt">{t(`enums.recurring.${p.recurring}`)}</td>
                 <td className="mono num muted prod-col-opt">{p.tax_pct ? `${p.tax_pct}%` : '—'}</td>
                 <td>

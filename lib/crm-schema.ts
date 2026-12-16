@@ -611,6 +611,8 @@ export const productCreateSchema = z.object({
   currency: currency.optional(),
   recurring: z.enum(RECURRING_INTERVALS).optional(),
   taxPct: percent.optional(),
+  /** Costo de una unidad, en la moneda del producto; null lo borra. */
+  unitCost: money.nullish(),
   active: z.boolean().optional(),
 });
 
@@ -626,6 +628,8 @@ export const lineItemCreateSchema = z.object({
   unitPrice: money.optional(),
   discountPct: percent.optional(),
   taxPct: percent.optional(),
+  /** Costo de una unidad en la moneda del deal (sin él, el del producto); null lo borra. */
+  unitCost: money.nullish(),
   recurring: z.enum(RECURRING_INTERVALS).optional(),
   position: z.number().int().min(0).optional(),
 });

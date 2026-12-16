@@ -892,6 +892,8 @@ export interface CrmProductRow {
   currency: string;
   recurring: 'none' | 'monthly' | 'yearly';
   tax_pct: number;
+  /** Costo de una unidad en la moneda del producto; NULL = sin cargar (migración 20261216_2200). */
+  unit_cost: number | null;
   active: number;
   created_at: string;
   updated_at: string;
@@ -909,6 +911,8 @@ export interface CrmLineItemRow {
   unit_price: number;
   discount_pct: number;
   tax_pct: number;
+  /** Costo de una unidad en la moneda del deal; NULL = sin cargar. Interno: no va al quote. */
+  unit_cost: number | null;
   recurring: string;
   position: number;
   created_at: string;

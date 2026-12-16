@@ -2122,7 +2122,8 @@
       "recurring": "Facturación",
       "taxPct": "Impuesto %",
       "sku": "SKU",
-      "description": "Descripción"
+      "description": "Descripción",
+      "unitCost": "Costo unitario"
     },
     "table": {
       "name": "Nombre",
@@ -2130,7 +2131,9 @@
       "price": "Precio",
       "recurring": "Facturación",
       "tax": "Impuesto",
-      "status": "Estado"
+      "status": "Estado",
+      "unitCost": "Costo unitario",
+      "margin": "Margen"
     },
     "export": {
       "id": "ID del producto",
@@ -2171,7 +2174,11 @@
     "replaceTitle": "¿Reemplazar el monto del deal?",
     "replaceBody": "Este deal tiene un monto de {amount} cargado a mano. Con line items, el monto pasa a ser su total. También podés dejar {amount} como monto manual.",
     "keepAmount": "Dejar {amount}",
-    "useItems": "Usar el total de los line items"
+    "useItems": "Usar el total de los line items",
+    "unitCost": "Costo unitario",
+    "margin": "Margen",
+    "marginShort": "Margen {amount} · {pct}%",
+    "marginCovered": "({covered} de {count} líneas tienen costo)"
   },
   "quotes": {
     "title": "Cotizaciones",

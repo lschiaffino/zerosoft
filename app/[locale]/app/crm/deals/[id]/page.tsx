@@ -579,12 +579,14 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
             unit_price: i.unit_price,
             discount_pct: i.discount_pct,
             tax_pct: i.tax_pct,
+            unit_cost: i.unit_cost,
             recurring: i.recurring,
             net: i.net,
             total: i.total,
             updated_at: i.updated_at,
           }))}
           totals={lineSummary?.totals ?? { subtotal: 0, discount: 0, net: 0, tax: 0, total: 0 }}
+          margin={lineSummary?.margin ?? null}
           amountOverride={!!deal.amount_override}
           dealAmount={deal.amount}
           products={activeProducts.rows.map((p) => ({

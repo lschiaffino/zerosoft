@@ -2122,7 +2122,8 @@
       "recurring": "Cobrança",
       "taxPct": "Imposto %",
       "sku": "SKU",
-      "description": "Descrição"
+      "description": "Descrição",
+      "unitCost": "Custo unitário"
     },
     "table": {
       "name": "Nome",
@@ -2130,7 +2131,9 @@
       "price": "Preço",
       "recurring": "Cobrança",
       "tax": "Imposto",
-      "status": "Status"
+      "status": "Status",
+      "unitCost": "Custo unitário",
+      "margin": "Margem"
     },
     "export": {
       "id": "ID do produto",
@@ -2171,7 +2174,11 @@
     "replaceTitle": "Substituir o valor do deal?",
     "replaceBody": "Este deal tem um valor de {amount} digitado à mão. Com line items, o valor passa a ser o total deles. Você também pode manter {amount} como valor manual.",
     "keepAmount": "Manter {amount}",
-    "useItems": "Usar o total dos line items"
+    "useItems": "Usar o total dos line items",
+    "unitCost": "Custo unitário",
+    "margin": "Margem",
+    "marginShort": "Margem {amount} · {pct}%",
+    "marginCovered": "({covered} de {count} itens têm custo)"
   },
   "quotes": {
     "title": "Orçamentos",

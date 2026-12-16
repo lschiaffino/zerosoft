@@ -99,6 +99,55 @@ export function sumLines(lines: LineInput[], currency = 'USD'): DocTotals {
   };
 }
 
+export interface MarginInput extends LineInput {
+  /** Costo de una unidad; null o undefined = sin cargar. */
+  unit_cost?: number | null;
+}
+
+export interface Margin {
+  /** Costo total (cantidad × costo unitario) de las líneas con costo. */
+  cost: number;
+  /** Neto (después de descuento, sin impuesto) menos el costo, de las mismas líneas. */
+  margin: number;
+  /** Margen sobre el neto, en %, con un decimal; null si el neto es 0. */
+  pct: number | null;
+}
+
+/**
+ * Margen de una línea como en HubSpot: neto − cantidad × costo unitario.
+ * null si la línea no tiene costo cargado (no se inventa un margen del 100%).
+ */
+export function lineMargin(line: MarginInput, currency = 'USD'): Margin | null {
+  if (line.unit_cost === null || line.unit_cost === undefined || !Number.isFinite(line.unit_cost)) return null;
+  const qty = Number.isFinite(line.quantity) ? line.quantity : 0;
+  const { net } = lineTotals(line, currency);
+  const cost = roundMoney(qty * line.unit_cost, currency);
+  const margin = roundMoney(net - cost, currency);
+  return { cost, margin, pct: net ? Math.round((margin / net) * 1000) / 10 : null };
+}
+
+/**
+ * Margen del documento: solo con las líneas que tienen costo (el % sobre el neto de esas
+ * mismas líneas). null si ninguna tiene costo. `covered` dice cuántas líneas entraron.
+ */
+export function sumMargin(lines: MarginInput[], currency = 'USD'): (Margin & { covered: number }) | null {
+  let cost = 0;
+  let margin = 0;
+  let net = 0;
+  let covered = 0;
+  for (const line of lines) {
+    const m = lineMargin(line, currency);
+    if (!m) continue;
+    covered += 1;
+    cost += m.cost;
+    margin += m.margin;
+    net += lineTotals(line, currency).net;
+  }
+  if (!covered) return null;
+  const marginR = roundMoney(margin, currency);
+  return { cost: roundMoney(cost, currency), margin: marginR, pct: net ? Math.round((marginR / net) * 1000) / 10 : null, covered };
+}
+
 export interface CurrencyContext {
   base: string;
   /** Moneda → unidades de base por 1 unidad. La base no necesita estar. */

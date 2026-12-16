@@ -16,6 +16,8 @@ export interface ProductFormValue {
   currency: string;
   recurring: string;
   tax_pct: number;
+  /** Costo de una unidad en la moneda del producto; null = sin cargar. */
+  unit_cost: number | null;
   active: number;
 }
 
@@ -40,6 +42,7 @@ export function ProductModal({ product, defaultCurrency, onClose }: ProductModal
   const [currency, setCurrency] = useState(product?.currency ?? defaultCurrency);
   const [recurring, setRecurring] = useState(product?.recurring ?? 'none');
   const [taxPct, setTaxPct] = useState(product ? String(product.tax_pct) : '');
+  const [unitCost, setUnitCost] = useState(product?.unit_cost != null ? String(product.unit_cost) : '');
   const [active, setActive] = useState(product ? !!product.active : true);
   const [createMore, setCreateMore] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -59,6 +62,8 @@ export function ProductModal({ product, defaultCurrency, onClose }: ProductModal
       currency,
       recurring,
       taxPct: taxPct ? Number(taxPct) : 0,
+      // Vacío = sin costo (al editar, lo borra).
+      unitCost: unitCost.trim() === '' ? null : Number(unitCost),
       active,
     };
     const res = await fetch(editing ? `/api/crm/products/${product!.id}` : '/api/crm/products', {
@@ -74,6 +79,7 @@ export function ProductModal({ product, defaultCurrency, onClose }: ProductModal
         setSku('');
         setDescription('');
         setPrice('');
+        setUnitCost('');
         document.querySelector<HTMLInputElement>('.qm [data-autofocus]')?.focus();
       } else {
         onClose();
@@ -119,6 +125,7 @@ export function ProductModal({ product, defaultCurrency, onClose }: ProductModal
         placeholder={t('products.form.name')}
         aria-label={t('products.form.name')}
         maxLength={200}
+        data-testid="product-name"
       />
       <div className="qm-row">
         <label className="qm-field">
@@ -130,6 +137,19 @@ export function ProductModal({ product, defaultCurrency, onClose }: ProductModal
             inputMode="decimal"
             value={price}
             onChange={(e) => setPrice(e.target.value)}
+            data-testid="product-price"
+          />
+        </label>
+        <label className="qm-field">
+          <span>{t('products.form.unitCost')}</span>
+          <input
+            type="number"
+            min={0}
+            step="any"
+            inputMode="decimal"
+            value={unitCost}
+            onChange={(e) => setUnitCost(e.target.value)}
+            data-testid="product-unit-cost"
           />
         </label>
         <label className="qm-field">
