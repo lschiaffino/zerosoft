@@ -156,11 +156,18 @@ export async function maskLeadRefs<T extends CrmLeadRow>(workspaceId: string, ro
   return (await maskPrivateRef(workspaceId, row, LEAD_REFS, scope, db)) as T & PrivateRefFlags;
 }
 
+/**
+ * Última actividad del lead. El ORDER BY repite la expresión: `last_activity_at` a secas es ambiguo ahí,
+ * porque contactos, empresas y deals (unidos en LEAD_SELECT) tienen una columna con ese nombre.
+ */
+const LEAD_LAST_ACTIVITY =
+  "(SELECT MAX(CASE WHEN a.type = 'task' THEN a.done_at ELSE a.created_at END) FROM crm_activities a WHERE a.lead_id = l.id)";
+
 const LEAD_SELECT = `
   SELECT l.*, s.name AS stage_name, s.kind AS stage_kind,
     NULLIF(trim(c.first_name || ' ' || c.last_name), '') AS contact_name, c.email AS contact_email,
     co.name AS company_name, co.domain AS company_domain, u.name AS owner_name, d.name AS deal_name,
-    (SELECT MAX(CASE WHEN a.type = 'task' THEN a.done_at ELSE a.created_at END) FROM crm_activities a WHERE a.lead_id = l.id) AS last_activity_at
+    ${LEAD_LAST_ACTIVITY} AS last_activity_at
   FROM crm_leads l
   LEFT JOIN crm_lead_stages s ON s.id = l.stage_id
   LEFT JOIN crm_contacts c ON c.id = l.contact_id
@@ -187,7 +194,7 @@ const LEAD_ORDER: Record<NonNullable<LeadFilter['sort']>, string> = {
   newest: 'l.created_at DESC, l.id',
   oldest: 'l.created_at ASC, l.id',
   name: 'l.name COLLATE NOCASE ASC, l.id',
-  last_activity: 'last_activity_at IS NULL, last_activity_at DESC, l.created_at DESC',
+  last_activity: `${LEAD_LAST_ACTIVITY} IS NULL, ${LEAD_LAST_ACTIVITY} DESC, l.created_at DESC`,
 };
 
 function leadWhere(workspaceId: string, f: LeadFilter): { where: string; args: Array<string | number> } {
