@@ -1030,6 +1030,16 @@ dialog.ui-modal.track-pr-review[open] > .track-pr-foot { display: grid; }
 .track-pr-code { white-space: pre; }
 .track-pr-line.is-add { background: color-mix(in srgb, var(--ok-ink) 12%, transparent); }
 .track-pr-line.is-del { background: color-mix(in srgb, var(--bad-ink) 12%, transparent); }
+/* Vista dividida: antes a la izquierda, después a la derecha; el color va por celda (cada lado el suyo). */
+.track-pr-view { display: flex; gap: 4px; justify-self: end; }
+.track-pr-split { table-layout: fixed; }
+.track-pr-split td.track-pr-gutter { width: 24px; padding: 0 2px; }
+.track-pr-split td.track-pr-ln { width: 4.5ch; }
+.track-pr-split td.track-pr-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.track-pr-split .track-pr-line.is-pair td:nth-child(4) { border-left: 1px solid var(--line); }
+.track-pr-split td.is-add { background: color-mix(in srgb, var(--ok-ink) 12%, transparent); }
+.track-pr-split td.is-del { background: color-mix(in srgb, var(--bad-ink) 12%, transparent); }
+.track-pr-split td.is-empty { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .track-pr-line.is-hunk td {
   padding: 2px 8px;
   color: var(--brand-gray-2);
