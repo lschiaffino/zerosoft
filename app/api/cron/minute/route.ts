@@ -171,6 +171,10 @@ export async function GET(req: NextRequest) {
   // Imports grandes (Track, Cal, Docs) que no entraron en el request de la pestaña.
   const imports = await processImportJobs({ budgetMs: Math.max(5_000, IMPORT_BUDGET_MS - (Date.now() - start)) }).catch(() => null);
   // Imports del CRM con lo que queda de los 300 s (dejando margen).
+  // CRM: exports por mail de vistas grandes que quedaron en cola o trabados, y archivos vencidos (claim por fila).
+  const crmExports = await Promise.all([import('@/lib/crm-export-jobs'), import('../../crm/export/route')])
+    .then(([m, r]) => m.processExportJobs(r.GET, { limit: 3, budgetMs: 60_000 }))
+    .catch(() => null);
   const crmImports = await processCrmImportJobs({ budgetMs: Math.max(0, CRM_IMPORT_BUDGET_MS - (Date.now() - start)) }).catch(() => null);
   // CRM › sync con HubSpot: la vista previa que alguien arrancó y dejó corriendo (solo lee; claim por fila).
   const crmHubspotPreviews = await processHubspotPreviews({ budgetMs: Math.min(20_000, Math.max(0, CRM_IMPORT_BUDGET_MS - (Date.now() - start))) }).catch(() => null);
@@ -189,5 +193,5 @@ export async function GET(req: NextRequest) {
     .then((r) => r?.map(({ job, mode, status }) => ({ job, mode, status })) ?? null)
     .catch(() => null);
   const deployNotify = await deployNotifyRun;
-  return NextResponse.json({ status, deployNotify, maintenance, reminders: await reminders.json(), dueTasks, crmCalc, crmWorkflowWaits, taskReminders, webhookRetries, chatEmails, chatCampaigns, waArchive, waHistory, waMedia, waDelay, noteReminders, noteTasks, noteFiles, noteEmbeddings, docReminders, trackReminders, trackEmails, trackSlackDms, trackSla, trackAgents, trackIntegrations, linearSync, groups, inbox, fleet, crew, voice, crmAiRuns, docsEvents, docsSync, notionSync, rec, shopExpired, talk, talkRecaps, social, agentSitemaps, agentPages, agentSources, agentEmbeddings, flow, imports, crmImports, crmHubspotPreviews, crmHubspotInbound, crmHubspotOutbound });
+  return NextResponse.json({ status, deployNotify, maintenance, reminders: await reminders.json(), dueTasks, crmCalc, crmWorkflowWaits, taskReminders, webhookRetries, chatEmails, chatCampaigns, waArchive, waHistory, waMedia, waDelay, noteReminders, noteTasks, noteFiles, noteEmbeddings, docReminders, trackReminders, trackEmails, trackSlackDms, trackSla, trackAgents, trackIntegrations, linearSync, groups, inbox, fleet, crew, voice, crmAiRuns, docsEvents, docsSync, notionSync, rec, shopExpired, talk, talkRecaps, social, agentSitemaps, agentPages, agentSources, agentEmbeddings, flow, imports, crmExports, crmImports, crmHubspotPreviews, crmHubspotInbound, crmHubspotOutbound });
 }

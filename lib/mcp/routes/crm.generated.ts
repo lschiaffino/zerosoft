@@ -78,6 +78,8 @@ import * as r_crm_emails_d7a823 from "@/app/api/crm/emails/route";
 import * as r_crm_emails_draft_3af3c6 from "@/app/api/crm/emails/draft/route";
 import * as r_crm_exchange_rates_e5e3ee from "@/app/api/crm/exchange-rates/route";
 import * as r_crm_export_033fd1 from "@/app/api/crm/export/route";
+import * as r_crm_export_jobs_a3d2ae from "@/app/api/crm/export/jobs/route";
+import * as r_crm_export_jobs_file_ab5eeb from "@/app/api/crm/export/jobs/file/route";
 import * as r_crm_extension_download_4f308d from "@/app/api/crm/extension/download/route";
 import * as r_crm_field_permissions_63866b from "@/app/api/crm/field-permissions/route";
 import * as r_crm_field_permissions_fieldId_8841b4 from "@/lib/routes/crm/field-permissions/[fieldId]/route";
@@ -288,6 +290,8 @@ export const routes: Record<string, unknown> = {
   "/api/crm/emails/draft": r_crm_emails_draft_3af3c6,
   "/api/crm/exchange-rates": r_crm_exchange_rates_e5e3ee,
   "/api/crm/export": r_crm_export_033fd1,
+  "/api/crm/export/jobs": r_crm_export_jobs_a3d2ae,
+  "/api/crm/export/jobs/file": r_crm_export_jobs_file_ab5eeb,
   "/api/crm/extension/download": r_crm_extension_download_4f308d,
   "/api/crm/field-permissions": r_crm_field_permissions_63866b,
   "/api/crm/field-permissions/[fieldId]": r_crm_field_permissions_fieldId_8841b4,
