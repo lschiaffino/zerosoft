@@ -10,6 +10,9 @@
 import dynamic from 'next/dynamic';
 import { useState, type ComponentType } from 'react';
 import type { StickerItem } from './StickerPanel';
+// El CSS de los cuadros diferidos va con el chat, no con su JS: un CSS que se baja después (con la precarga) frena
+// cada render de React hasta que llega, y lo que se escribe en el composer no aparece (ni sale con Enter).
+import '@/styles/wa-availability.css';
 
 const loadContactPicker = () => import('./ContactPicker');
 const loadPoll = () => import('./PollDialog');
