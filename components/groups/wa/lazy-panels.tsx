@@ -7,6 +7,9 @@
  * (preloadChatPanels) y al acercarse a lo que lo abre, así al tocarlo ya está.
  */
 import dynamic from 'next/dynamic';
+// El CSS de los paneles diferidos va con el chat, no con su JS: un CSS que se baja después (con la precarga) frena
+// cada render de React hasta que llega, y lo que se escribe en el composer no aparece (ni sale con Enter).
+import '@/styles/wa-editor.css';
 
 const loadEmoji = () => import('./EmojiPicker');
 const loadAttach = () => import('./AttachPreview');

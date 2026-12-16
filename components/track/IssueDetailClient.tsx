@@ -1704,7 +1704,7 @@ export default function IssueDetailClient({
             </p>
           )}
 
-          <IssueGithubPanel data={github} />
+          <IssueGithubPanel data={github} issueId={issue.id} />
           {crew && <IssueCrew issueId={issue.id} identifier={issue.identifier} />}
           <IssueLinksPanel issueId={issue.id} hideEmpty addSignal={linksSignal} refreshKey={linksRefresh} />
           <IssueRequesterPanel issueId={issue.id} onSent={() => void refreshActivities()} />

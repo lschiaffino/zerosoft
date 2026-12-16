@@ -838,7 +838,7 @@ async function handlePullRequest(
   return { status: 200, body: { linked: issues.length, moved } };
 }
 
-async function setReview(issueId: string, repo: string, ref: string, login: string, state: string): Promise<void> {
+export async function setReview(issueId: string, repo: string, ref: string, login: string, state: string): Promise<void> {
   const db = getDb();
   const link = (await db
     .prepare("SELECT id, reviews FROM track_issue_links WHERE issue_id = ? AND kind = 'pr' AND repo = ? AND ref = ?")

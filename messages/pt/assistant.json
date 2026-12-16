@@ -402,6 +402,7 @@
     "ok": "Verificou {tool}",
     "attention": "Verificando o que espera no {app}",
     "readChats": "Lendo suas conversas do {app}",
+    "searchMessages": "Buscando nas suas mensagens do {app}",
     "waitingPermission": "Esperando sua permissão para ler o {app}",
     "inboxActions": "Preparando mudanças no Inbox",
     "featureRecorded": "Registrou um pedido para a equipe: {title}",

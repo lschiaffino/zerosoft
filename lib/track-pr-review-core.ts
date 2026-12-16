@@ -1,0 +1,316 @@
+/**
+ * Track › revisión de un pull request desde el issue (como Diffs de Linear): lo puro, sin red ni base. Lo usan el
+ * servidor (lib/track-pr-review.ts) y el cliente (components/track/IssuePrReview.tsx). Los parsers reciben las
+ * respuestas tal cual las da la API REST de GitHub.
+ */
+
+export type PrReviewEvent = 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT';
+export type PrReviewState = 'approved' | 'changes_requested' | 'commented' | 'dismissed';
+export type DiffSide = 'LEFT' | 'RIGHT';
+
+export interface PrMeta {
+  repo: string;
+  number: number;
+  title: string;
+  url: string;
+  state: 'open' | 'closed' | 'merged';
+  draft: boolean;
+  author: string;
+  headSha: string;
+  baseRef: string;
+  headRef: string;
+  additions: number;
+  deletions: number;
+  changedFiles: number;
+}
+
+export interface PrReview {
+  id: number;
+  login: string;
+  state: PrReviewState;
+  body: string;
+  at: string | null;
+}
+
+export interface PrReviewComment {
+  id: number;
+  login: string;
+  path: string;
+  line: number;
+  side: DiffSide;
+  body: string;
+  at: string | null;
+  /** El primer comentario del hilo si es una respuesta (GitHub apunta siempre al primero), o null. */
+  replyTo: number | null;
+}
+
+/** Estado de un hilo de comentarios (GraphQL de GitHub: la API REST no dice si está resuelto). */
+export interface PrThreadState {
+  threadId: string;
+  resolved: boolean;
+  canResolve: boolean;
+  canUnresolve: boolean;
+}
+
+export interface PrReviewData {
+  pr: PrMeta;
+  patch: string;
+  truncated: boolean;
+  reviews: PrReview[];
+  comments: PrReviewComment[];
+  /** Hilos por id del primer comentario. Vacío si GitHub no contestó el GraphQL: se ven, sin resolver desde acá. */
+  threads: Record<string, PrThreadState>;
+  /** La cuenta de GitHub con la que la persona revisa (la de Fleet). */
+  viewer: string;
+}
+
+export interface DraftComment {
+  path: string;
+  line: number;
+  side: DiffSide;
+  body: string;
+}
+
+/** Diffs más largos se cortan en el último archivo entero: el resto se ve en GitHub. */
+export const MAX_PATCH_CHARS = 600_000;
+export const MAX_DRAFT_COMMENTS = 50;
+export const MAX_COMMENT_CHARS = 10_000;
+
+type Obj = Record<string, unknown>;
+
+function obj(v: unknown): Obj {
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {};
+}
+function str(v: unknown, max = 500): string {
+  return typeof v === 'string' ? v.slice(0, max) : '';
+}
+function int(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : 0;
+}
+function iso(v: unknown): string | null {
+  if (typeof v !== 'string' || !v) return null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+}
+
+/** GET /repos/{o}/{r}/pulls/{n} → lo que muestra la cabecera de la revisión. */
+export function parsePrMeta(repo: string, body: unknown): PrMeta | null {
+  const b = obj(body);
+  const number = int(b.number);
+  if (!number) return null;
+  const merged = b.merged === true || Boolean(b.merged_at);
+  return {
+    repo,
+    number,
+    title: str(b.title, 300),
+    url: str(b.html_url, 500),
+    state: merged ? 'merged' : b.state === 'closed' ? 'closed' : 'open',
+    draft: b.draft === true,
+    author: str(obj(b.user).login, 60),
+    headSha: str(obj(b.head).sha, 64),
+    headRef: str(obj(b.head).ref, 255),
+    baseRef: str(obj(b.base).ref, 255),
+    additions: int(b.additions),
+    deletions: int(b.deletions),
+    changedFiles: int(b.changed_files),
+  };
+}
+
+/** Estado de una review de GitHub (APPROVED…) al de Track; PENDING (borrador de otra persona) queda afuera. */
+export function reviewStateOf(raw: unknown): PrReviewState | null {
+  switch (String(raw ?? '').toUpperCase()) {
+    case 'APPROVED':
+      return 'approved';
+    case 'CHANGES_REQUESTED':
+      return 'changes_requested';
+    case 'COMMENTED':
+      return 'commented';
+    case 'DISMISSED':
+      return 'dismissed';
+    default:
+      return null;
+  }
+}
+
+/** GET /pulls/{n}/reviews → reviews enviadas, la más nueva al final (como en GitHub). */
+export function parseReviews(body: unknown): PrReview[] {
+  if (!Array.isArray(body)) return [];
+  const out: PrReview[] = [];
+  for (const r of body) {
+    const o = obj(r);
+    const state = reviewStateOf(o.state);
+    const login = str(obj(o.user).login, 60);
+    if (!state || !login) continue;
+    out.push({ id: int(o.id), login, state, body: str(o.body, MAX_COMMENT_CHARS), at: iso(o.submitted_at) });
+  }
+  return out;
+}
+
+/**
+ * GET /pulls/{n}/comments → comentarios en líneas del diff y sus respuestas. Un hilo que quedó fuera del diff actual
+ * (line null en el primero: el código cambió después) no tiene dónde ir y se ve en GitHub; las respuestas van con su
+ * primer comentario aunque su line venga vacía.
+ */
+export function parseReviewComments(body: unknown): PrReviewComment[] {
+  if (!Array.isArray(body)) return [];
+  const out: PrReviewComment[] = [];
+  for (const c of body) {
+    const o = obj(c);
+    const line = int(o.line);
+    const path = str(o.path, 500);
+    const replyTo = int(o.in_reply_to_id) || null;
+    if (!path || (!line && !replyTo)) continue;
+    out.push({
+      id: int(o.id),
+      login: str(obj(o.user).login, 60),
+      path,
+      line,
+      side: o.side === 'LEFT' ? 'LEFT' : 'RIGHT',
+      body: str(o.body, MAX_COMMENT_CHARS),
+      at: iso(o.created_at),
+      replyTo,
+    });
+  }
+  return out;
+}
+
+/** Los hilos del PR con su estado (los primeros 100, con su primer comentario para cruzarlos con la API REST). */
+export const THREADS_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviewThreads(first: 100) {
+        nodes { id isResolved viewerCanResolve viewerCanUnresolve comments(first: 1) { nodes { databaseId } } }
+      }
+    }
+  }
+}`;
+
+export const RESOLVE_MUTATION = `mutation($threadId: ID!) {
+  resolveReviewThread(input: { threadId: $threadId }) { thread { id isResolved viewerCanResolve viewerCanUnresolve } }
+}`;
+
+export const UNRESOLVE_MUTATION = `mutation($threadId: ID!) {
+  unresolveReviewThread(input: { threadId: $threadId }) { thread { id isResolved viewerCanResolve viewerCanUnresolve } }
+}`;
+
+/** Un id de nodo de GitHub (PRRT_…): letras, números y unos pocos signos. */
+export function isThreadId(v: unknown): v is string {
+  return typeof v === 'string' && /^[A-Za-z0-9_=+/-]{4,120}$/.test(v);
+}
+
+function threadStateOf(n: Obj): PrThreadState | null {
+  if (!isThreadId(n.id)) return null;
+  return { threadId: n.id, resolved: n.isResolved === true, canResolve: n.viewerCanResolve === true, canUnresolve: n.viewerCanUnresolve === true };
+}
+
+/** Respuesta de THREADS_QUERY → hilos por id del primer comentario. */
+export function parseReviewThreads(body: unknown): Record<string, PrThreadState> {
+  const nodes = obj(obj(obj(obj(obj(body).data).repository).pullRequest).reviewThreads).nodes;
+  const out: Record<string, PrThreadState> = {};
+  if (!Array.isArray(nodes)) return out;
+  for (const raw of nodes) {
+    const n = obj(raw);
+    const first = obj((obj(n.comments).nodes as unknown[] | undefined)?.[0]);
+    const root = int(first.databaseId);
+    const state = threadStateOf(n);
+    if (root && state) out[String(root)] = state;
+  }
+  return out;
+}
+
+/** Respuesta de RESOLVE_MUTATION o UNRESOLVE_MUTATION → el hilo como quedó. */
+export function parseThreadMutation(body: unknown): PrThreadState | null {
+  const data = obj(obj(body).data);
+  const payload = obj(data.resolveReviewThread ?? data.unresolveReviewThread);
+  return threadStateOf(obj(payload.thread));
+}
+
+/**
+ * Error de GraphQL (GitHub contesta 200 con errors) → código de Track. FORBIDDEN: el token no puede escribir;
+ * NOT_FOUND: no ve el PR o el hilo.
+ */
+export function graphqlErrorOf(body: unknown): 'github_no_write' | 'pr_not_found' | 'github_rate_limited' | 'github_error' | null {
+  const errors = obj(body).errors;
+  if (!Array.isArray(errors) || errors.length === 0) return null;
+  const types = errors.map((e) => String(obj(e).type ?? '').toUpperCase());
+  const text = errors.map((e) => String(obj(e).message ?? '')).join(' ');
+  if (types.includes('FORBIDDEN') || /not accessible|permission/i.test(text)) return 'github_no_write';
+  if (types.includes('NOT_FOUND')) return 'pr_not_found';
+  if (types.includes('RATE_LIMITED')) return 'github_rate_limited';
+  return 'github_error';
+}
+
+/**
+ * Un cambio sugerido como lo escribe GitHub: un bloque ```suggestion con el texto que reemplaza la línea. Quien
+ * abrió el PR lo aplica desde GitHub con un clic.
+ */
+export function suggestionBlock(code: string): string {
+  return '```suggestion\n' + code + '\n```';
+}
+
+/** El cuerpo de un comentario partido en texto y cambios sugeridos, para mostrar la sugerencia como un diff chico. */
+export function splitSuggestions(body: string): Array<{ kind: 'text' | 'suggestion'; text: string }> {
+  const out: Array<{ kind: 'text' | 'suggestion'; text: string }> = [];
+  const re = /^```suggestion[^\S\n]*\n([\s\S]*?)^```[^\S\n]*$/gm;
+  let last = 0;
+  for (let m = re.exec(body); m; m = re.exec(body)) {
+    const before = body.slice(last, m.index).trim();
+    if (before) out.push({ kind: 'text', text: before });
+    out.push({ kind: 'suggestion', text: m[1].replace(/\n$/, '') });
+    last = m.index + m[0].length;
+  }
+  const rest = body.slice(last).trim();
+  if (rest) out.push({ kind: 'text', text: rest });
+  return out;
+}
+
+/** Corta un diff largo al final del último archivo que entra entero. */
+export function clipPatch(patch: string, max = MAX_PATCH_CHARS): { patch: string; truncated: boolean } {
+  if (patch.length <= max) return { patch, truncated: false };
+  const cut = patch.lastIndexOf('\ndiff --git ', max);
+  return { patch: cut > 0 ? patch.slice(0, cut + 1) : patch.slice(0, max), truncated: true };
+}
+
+/** Clave de una línea del diff para colgarle comentarios: archivo, lado y número. */
+export function lineKey(path: string, side: DiffSide, line: number): string {
+  return `${side}:${line}:${path}`;
+}
+
+/**
+ * Lo que se manda a POST /pulls/{n}/reviews. GitHub pide texto para pedir cambios, y para comentar si no hay
+ * comentarios en líneas; aprobar puede ir sin texto. Devuelve el código de error si falta algo.
+ */
+export function reviewPayload(input: {
+  event: PrReviewEvent;
+  body: string;
+  comments: DraftComment[];
+  commitId: string;
+}): { ok: true; payload: Record<string, unknown> } | { ok: false; error: 'review_body_required' | 'too_many_comments' } {
+  const body = input.body.trim();
+  const comments = input.comments
+    .map((c) => ({ ...c, body: c.body.trim() }))
+    .filter((c) => c.body && c.path && c.line > 0);
+  if (comments.length > MAX_DRAFT_COMMENTS) return { ok: false, error: 'too_many_comments' };
+  if (!body && (input.event === 'REQUEST_CHANGES' || (input.event === 'COMMENT' && comments.length === 0))) {
+    return { ok: false, error: 'review_body_required' };
+  }
+  const payload: Record<string, unknown> = { event: input.event };
+  if (body) payload.body = body;
+  if (input.commitId) payload.commit_id = input.commitId;
+  if (comments.length) payload.comments = comments.map((c) => ({ path: c.path, line: c.line, side: c.side, body: c.body }));
+  return { ok: true, payload };
+}
+
+/** Event de la review → el estado que queda en el vínculo del issue (track_issue_links.reviews). */
+export function linkStateOf(event: PrReviewEvent): 'approved' | 'changes_requested' | 'commented' {
+  return event === 'APPROVE' ? 'approved' : event === 'REQUEST_CHANGES' ? 'changes_requested' : 'commented';
+}
+
+/**
+ * La cuenta de GitHub de Fleet con la que revisar un repo: la que lo tiene elegido; si ninguna, la primera (un token
+ * puede ver repos que no se eligieron en Fleet). null sin cuentas.
+ */
+export function pickConnection<T extends { repos: string[] }>(conns: T[], repo: string): T | null {
+  const r = repo.toLowerCase();
+  return conns.find((c) => c.repos.some((x) => x.toLowerCase() === r)) ?? conns[0] ?? null;
+}

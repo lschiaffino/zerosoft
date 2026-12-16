@@ -361,6 +361,13 @@ const parity: ProductParity = {
         'Pergunte ao assistente (⌘J) o que está atrasado: conversas esperando sua resposta e há quanto tempo, lembretes vencidos, as que voltaram do adiamento e não lidas importantes, só com nomes e horários. Ele lê mensagens só se você permitir (desta vez ou sempre, desligável em Configurações) e sugere rascunhos, adiar, lembretes, arquivar, feito, pastas, uma nota na conversa ou uma mensagem agendada num cartão que mostra o quê, onde e o texto. Nada muda nem sai até você clicar em Confirmar; uma agendada pede o botão vermelho e nunca sai na hora. Também encontra uma conversa por nome ou telefone. Testado com o modelo falso',
       ],
     }),
+    row('ask-ai', 'navigation', ['Ask AI about your email and chats', 'Preguntarle a la IA por tus correos y chats', 'Perguntar à IA sobre seus e-mails e conversas'], 'partial', {
+      detail: [
+        'Ask the assistant (⌘J) things like when your flight is or what someone sent about a contract: it searches the text of every email and message with the same filters as the search field (from:, to:, subject:, has:attachment, is:unread, after: and more) and answers with a link to each message. Like reading chats, it asks your permission first, and what it found is not saved in the conversation. Tested with the fake model',
+        'Preguntale al asistente (⌘J) cosas como cuándo es tu vuelo o qué mandó alguien sobre un contrato: busca en el texto de todos los correos y mensajes con los mismos filtros del campo de búsqueda (from:, to:, subject:, has:attachment, is:unread, after: y más) y contesta con un link a cada mensaje. Como al leer chats, primero pide tu permiso, y lo que encontró no queda guardado en la charla. Probado con el modelo falso',
+        'Pergunte ao assistente (⌘J) coisas como quando é o seu voo ou o que alguém mandou sobre um contrato: ele busca no texto de todos os e-mails e mensagens com os mesmos filtros do campo de busca (from:, to:, subject:, has:attachment, is:unread, after: e mais) e responde com um link para cada mensagem. Como ao ler conversas, primeiro pede sua permissão, e o que encontrou não fica salvo na conversa. Testado com o modelo falso',
+      ],
+    }),
     row('history-import', 'platform', ['Full WhatsApp history', 'Todo el historial de WhatsApp', 'Todo o histórico do WhatsApp'], 'partial', {
       competitorHas: false,
       detail: [
