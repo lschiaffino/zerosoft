@@ -204,6 +204,13 @@ const parity: ProductParity = {
         'Liga-se por conta de e-mail em Configurações: quando chega um e-mail que pergunta algo, a IA deixa um rascunho de resposta na conversa com a sua voz, pronto no campo de escrever. Ele nunca sai sozinho, nunca substitui o que você estava escrevendo, olha cada e-mail uma vez e pula newsletters e e-mails com mais de três dias. Testado com o modelo falso',
       ],
     }),
+    row('drafts-view', 'writing', ['Drafts', 'Borradores', 'Rascunhos'], 'have', {
+      detail: [
+        'A Drafts view in the sidebar (and in the view menu on the phone) lists every chat and email with something written and not sent, also archived or snoozed, including the AI reply drafts. Opening one puts the draft in the composer; sending or clearing it takes it out of the list',
+        'Una vista Borradores en la barra lateral (y en el menú de vistas en el teléfono) lista cada chat y correo con algo escrito sin mandar, también archivado o pospuesto, incluidos los borradores de respuesta de la IA. Abrir uno deja el borrador en el campo de escribir; mandarlo o borrarlo lo saca de la lista',
+        'Uma visão Rascunhos na barra lateral (e no menu de visões no celular) lista cada conversa e e-mail com algo escrito e não enviado, também arquivado ou adiado, incluindo os rascunhos de resposta da IA. Abrir um deixa o rascunho no campo de escrever; enviar ou apagar tira da lista',
+      ],
+    }),
     row('away-reply', 'writing', ['Automatic reply when you are away', 'Respuesta automática cuando no estás', 'Resposta automática quando você está fora'], 'partial', {
       competitorHas: false,
       detail: [
