@@ -331,7 +331,7 @@
     "otherAccounts": "Conectar Gmail ou Outlook",
     "importLink": "ou importe do inbox-zero",
     "searchTitle": "Nada encontrado",
-    "searchBody": "A busca olha nomes, números, e-mails, o texto das mensagens, áudios transcritos e nomes de arquivos, inclusive em Arquivados. Filtros: from:ana, from:me, in:\"Família\", has:media, has:link, before:2026-01-31, after:2025-12-01.",
+    "searchBody": "A busca olha nomes, números, e-mails, o texto das mensagens, áudios transcritos e nomes de arquivos, inclusive em Arquivados. Filtros: from:ana, from:me, in:\"Família\", to:, cc:, subject:, filename:, has:media, has:attachment, has:link, is:unread, is:starred, before:2026-01-31, after:2025-12-01.",
     "zeroBody": "Tudo resolvido. O que chegar aparece aqui.",
     "view": {
       "inbox": "Caixa zerada",
