@@ -16,6 +16,7 @@ import {
 } from '@/lib/crm-import';
 import { crmError, unauthorized, limitAction } from '@/lib/crm-http';
 import { importCompanyRowSchema, importContactRowSchema, importDealRowSchema, importTicketRowSchema } from '@/lib/crm-schema';
+import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -124,6 +125,13 @@ export async function POST(req: NextRequest) {
           : entity === 'deals'
             ? await importDeals(user.id, allowed(sanitizeRows(rows, importDealRowSchema)) as MappedDealRow[], mode, { linkScope, source })
             : await importTickets(user.id, allowed(sanitizeRows(rows, importTicketRowSchema)) as MappedTicketRow[], mode, { linkScope, source });
+    await logCrmAudit(user, 'import.file', {
+      entity,
+      count: result.created + result.updated,
+      target: source.fileName,
+      meta: { created: result.created, updated: result.updated, mode, file: source.fileName },
+      headers: req.headers,
+    });
     return NextResponse.json(result);
   } catch {
     return crmError(500, 'import_failed');

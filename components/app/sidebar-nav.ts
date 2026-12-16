@@ -668,7 +668,8 @@ export function buildNav(
           items: [
             { href: '/app/crm/workflows', label: labels.crm.workflows, active: at('/app/crm/workflows'), icon: 'workflows' },
             { href: '/app/crm/agents', label: labels.crm.agents, active: at('/app/crm/agents'), icon: 'agents' },
-            { href: '/app/crm/settings', label: labels.crm.settings, active: at('/app/crm/settings'), icon: 'settings', tour: 'crm-settings' },
+            // El registro de auditoría vive bajo Ajustes (como en HubSpot): marca Ajustes.
+            { href: '/app/crm/settings', label: labels.crm.settings, active: at('/app/crm/settings') || at('/app/crm/audit'), icon: 'settings', tour: 'crm-settings' },
             { href: '/app/crm/trash', label: labels.crm.trash, active: at('/app/crm/trash'), icon: 'trash' },
           ],
         },

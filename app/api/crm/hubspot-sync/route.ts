@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { connectSync, connectSyncFromLines, disconnectSync, getSyncStatus, recheckSync, type ConnectResult } from '@/lib/crm-hubspot-sync/connection';
 import { syncAdmin } from '@/lib/crm-hubspot-sync/http';
 import { crmError, limitAction, notFound } from '@/lib/crm-http';
+import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -48,8 +49,11 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return crmError(400, 'invalid_input');
   const body = parsed.data;
   try {
-    if ('token' in body) return respond(await connectSync(a.ws, a.me, body.token));
-    if ('useLinesKey' in body) return respond(await connectSyncFromLines(a.ws, a.me));
+    if ('token' in body || 'useLinesKey' in body) {
+      const res = 'token' in body ? await connectSync(a.ws, a.me, body.token) : await connectSyncFromLines(a.ws, a.me);
+      if (res.ok) await logCrmAudit(a.user, 'settings.hubspot_connected', { headers: req.headers });
+      return respond(res);
+    }
     return respond(await recheckSync(a.ws));
   } catch {
     // Sin detalles: un error de acá no debe arrastrar nada de la clave a un log ni a la respuesta.
@@ -61,5 +65,7 @@ export async function POST(req: NextRequest) {
 export async function DELETE() {
   const a = await syncAdmin();
   if (a instanceof NextResponse) return a;
-  return (await disconnectSync(a.ws, a.me)) ? NextResponse.json({ ok: true }) : notFound();
+  if (!(await disconnectSync(a.ws, a.me))) return notFound();
+  await logCrmAudit(a.user, 'settings.hubspot_disconnected');
+  return NextResponse.json({ ok: true });
 }
