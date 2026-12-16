@@ -93,6 +93,8 @@ export interface AccountRow {
   wa_last_inbound_at?: string | null;
   /** Correo: a los cuántos días recordar un correo que pide respuesta si nadie contesta; 0 = apagado (lib/inbox/auto-remind.ts). */
   auto_remind_days?: number;
+  /** Correo: borradores automáticos de la IA (lib/inbox/auto-drafts.ts). */
+  auto_drafts?: number;
 }
 
 /** Credenciales de la cuenta, descifradas. */
@@ -130,7 +132,7 @@ export function accountDto(r: AccountRow): InboxAccountDto {
     backfilling,
     archiveSyncBroken: r.kind === 'whatsapp' && !!r.archive_sync_error,
     ...(r.kind === 'whatsapp' ? { deliveryDelay: delayNotice(r.wa_delay, Date.now(), restartableProvider(r.provider)) } : {}),
-    ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1, autoRemindDays: Number(r.auto_remind_days ?? 0) } : {}),
+    ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1, autoRemindDays: Number(r.auto_remind_days ?? 0), autoDrafts: Number(r.auto_drafts ?? 0) === 1 } : {}),
   };
 }
 

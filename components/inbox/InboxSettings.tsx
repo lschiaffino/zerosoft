@@ -424,6 +424,7 @@ function EmailCard({ provider, accounts, available, onChange }: { provider: 'gma
               <SignatureField account={a} onSaved={onChange} />
               <ReadReceiptsField account={a} onSaved={onChange} />
               <AutoRemindField account={a} onSaved={onChange} />
+              <AutoDraftsField account={a} onSaved={onChange} />
             </li>
           ))}
         </ul>
@@ -826,6 +827,49 @@ function ReadReceiptsField({ account, onSaved }: { account: InboxAccountDto; onS
         <span>{t('readReceipts')}</span>
       </label>
       <p className="ib-help">{t('readReceiptsHelp')}</p>
+      {err && (
+        <p className="ui-error" role="alert">
+          {te('generic')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Borradores automáticos de una cuenta de correo (lib/inbox/auto-drafts.ts): apagados por defecto. Prendidos, un
+ * correo que llega y pide respuesta queda con un borrador de la IA en el hilo, que nunca sale solo.
+ */
+function AutoDraftsField({ account, onSaved }: { account: InboxAccountDto; onSaved: () => void }) {
+  const t = useTranslations('inbox.settings.gmail');
+  const te = useTranslations('inbox.errors');
+  const [on, setOn] = useState(!!account.autoDrafts);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  useEffect(() => setOn(!!account.autoDrafts), [account.autoDrafts]);
+  const toggle = async (next: boolean) => {
+    setOn(next);
+    setBusy(true);
+    setErr(false);
+    const r = await api('/api/inbox/accounts', { method: 'PATCH', json: { id: account.id, autoDrafts: next } });
+    setBusy(false);
+    if (!r.ok) {
+      setOn(!next);
+      setErr(true);
+      return;
+    }
+    onSaved();
+  };
+  const id = `ib-ad-${account.id}`;
+  return (
+    <div className="ib-signature ib-receipts">
+      <label className="ib-row" htmlFor={id}>
+        <span className="ui-switch">
+          <input id={id} type="checkbox" role="switch" checked={on} disabled={busy} onChange={(e) => void toggle(e.target.checked)} data-testid="email-auto-drafts" />
+        </span>
+        <span>{t('autoDrafts')}</span>
+      </label>
+      <p className="ib-help">{t('autoDraftsHelp')}</p>
       {err && (
         <p className="ui-error" role="alert">
           {te('generic')}

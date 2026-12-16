@@ -197,6 +197,13 @@ const parity: ProductParity = {
         'Ao entrar no campo de resposta vazio de um e-mail de outra pessoa aparecem acima três respostas curtas (sim, uma pergunta ou próximo passo, um não educado), no idioma do e-mail. Um clique, ou Shift+Tab e Enter, coloca a resposta no campo para editar antes de enviar. O mesmo nas conversas do WhatsApp quando a última mensagem é da outra pessoa: escritas como mensagens de conversa, num grupo como resposta à última mensagem de outra pessoa, e com a seta para cima a partir do campo vazio. Abrir uma conversa não as pede; tocar no campo sim. Pedidas uma vez por mensagem. Ainda não no Lines. Testado com o modelo falso',
       ],
     }),
+    row('auto-drafts', 'writing', ['Auto drafts', 'Borradores automáticos', 'Rascunhos automáticos'], 'partial', {
+      detail: [
+        'Turn it on per email account in Settings: when an email that asks something arrives, the AI leaves a reply draft in the thread with your voice, ready in the composer. It is never sent on its own, never replaces what you were writing, looks at each email once and skips newsletters and emails older than three days. Tested with the fake model',
+        'Se prende por cuenta de correo en Ajustes: cuando llega un correo que pregunta algo, la IA deja un borrador de respuesta en el hilo con tu voz, listo en el campo de escribir. Nunca sale solo, nunca reemplaza lo que estabas escribiendo, mira cada correo una vez y saltea los boletines y los correos de más de tres días. Probado con el modelo falso',
+        'Liga-se por conta de e-mail em Configurações: quando chega um e-mail que pergunta algo, a IA deixa um rascunho de resposta na conversa com a sua voz, pronto no campo de escrever. Ele nunca sai sozinho, nunca substitui o que você estava escrevendo, olha cada e-mail uma vez e pula newsletters e e-mails com mais de três dias. Testado com o modelo falso',
+      ],
+    }),
     row('dictation', 'writing', ['Dictation', 'Dictado', 'Ditado'], 'better', {
       competitorHas: false,
       detail: ['Voice dictation in any field (Alt+Space) and from the reply field', 'Dictado de Voice en cualquier campo (Alt+Espacio) y desde el campo de respuesta', 'Ditado do Voice em qualquer campo (Alt+Espaço) e pelo campo de resposta'],
