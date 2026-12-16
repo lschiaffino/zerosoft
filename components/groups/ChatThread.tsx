@@ -17,6 +17,7 @@ import { MENTION_ALL, mentionAllWord } from '@/lib/wa-mention-all';
 import { TRANSLATE_LANGS, messageActions } from '@/lib/groups-inbox-rules';
 import { useGroupsInbox } from './InboxShell';
 import { fetchIfChanged, withTimeout } from '@/lib/conditional-fetch';
+import { onPageReturn } from '@/lib/page-return-client';
 import { coalesced, PRESENCE_EXPIRY_MS, useExpiry, useWaLiveChat } from '@/lib/wa-live-client';
 import { syncPinned } from '@/lib/wa-pins';
 import { isOffline, isTempId, localPreviews, mediaKindOf, TEMP_PREFIX, uploadProgress } from '@/lib/optimistic-send';
@@ -816,15 +817,13 @@ export default function ChatThread(props: ThreadProps) {
       }
     };
     const id = setInterval(poll, liveOn ? 20_000 : 4000);
-    // Al volver a la pestaña o a la ventana: lo nuevo en el acto (y queda leído si llegó algo).
-    const onBack = () => poll();
-    document.addEventListener('visibilitychange', onBack);
-    window.addEventListener('focus', onBack);
+    // Al volver a la pestaña o a la ventana: lo nuevo en el acto (y queda leído si llegó algo). Solo después de
+    // haberse ido: el `focus` de la carga de la página no vuelve a pedir lo que la página acaba de traer.
+    const off = onPageReturn(poll);
     return () => {
       clearInterval(id);
       pollNow.current = () => {};
-      document.removeEventListener('visibilitychange', onBack);
-      window.removeEventListener('focus', onBack);
+      off();
     };
   }, [chat.id, merge, refresh, liveOn]);
 

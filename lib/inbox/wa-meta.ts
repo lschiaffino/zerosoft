@@ -404,9 +404,10 @@ export async function waDetails(owner: string, thread: ThreadRow, account: Accou
   const info = parseThreadInfo(thread.info);
   const myPhone = phoneDigits(account.address);
   // Lo que no depende entre sí va junto (en Turso cada consulta es una ida y vuelta).
-  const [participants, common, phone] = await Promise.all([
+  // Los grupos en común no van acá: recorren la info de cada grupo de la cuenta y frenaban abrir un 1:1. El panel
+  // de info los pide aparte (threadCommonGroups, ?part=common).
+  const [participants, phone] = await Promise.all([
     thread.kind === 'group' ? groupParticipants(owner, thread, myPhone).then((l) => l.slice(0, 1000)) : Promise.resolve([]),
-    thread.kind === 'dm' && thread.handle ? commonGroups(owner, thread) : Promise.resolve([]),
     thread.kind === 'dm' ? threadPhone(owner, thread) : Promise.resolve(''),
   ]);
   // Quienes solo se ven por su lid: se mencionan por su nombre, nunca con un teléfono (lib/wa-lid-members.ts).
@@ -424,7 +425,6 @@ export async function waDetails(owner: string, thread: ThreadRow, account: Accou
     ...(lidMembers.length ? { lidMembers } : {}),
     infoAt: thread.info_at ?? null,
     blocked: !!info.blocked,
-    commonGroups: common,
     phone,
     ...(thread.kind === 'group' ? { settings: (await import('./wa-group-members')).groupSettingsOf(thread, account) } : {}),
   };
@@ -435,6 +435,19 @@ async function threadPhone(owner: string, thread: Pick<ThreadRow, 'handle' | 'ex
   const lid = isLidJid(thread.external_id) ? lidDigits(thread.external_id) : '';
   const lidPhone = lid && !thread.handle ? await phoneForLid(inboxScope({ id: thread.account_id, owner_id: owner }), lid).catch(() => '') : '';
   return contactPhone({ phone: thread.handle, chatId: thread.external_id, lidPhone });
+}
+
+/**
+ * Los grupos en común de un chat 1:1 de la persona, para el panel de info (aparte de abrir el chat). Un grupo o
+ * un chat de correo: ninguno. Un chat que no es de la persona: 404.
+ */
+export async function threadCommonGroups(owner: string, threadId: string): Promise<NonNullable<WaDetailsDto['commonGroups']>> {
+  const thread = (await getDb()
+    .prepare('SELECT handle, account_id, kind, channel FROM inbox_threads WHERE id = ? AND owner_id = ? AND removed_at IS NULL')
+    .get(threadId, owner)) as Pick<ThreadRow, 'handle' | 'account_id' | 'kind' | 'channel'> | undefined;
+  if (!thread) throw new InboxError('not_found', 404);
+  if (thread.channel !== 'whatsapp' || thread.kind !== 'dm' || !thread.handle) return [];
+  return commonGroups(owner, thread);
 }
 
 /** Grupos en común: los grupos de la cuenta donde está este teléfono (según los participantes guardados). */
