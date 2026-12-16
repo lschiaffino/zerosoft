@@ -172,7 +172,8 @@ export default async function AppLayout(
   const effective = user.actingUser ? (user.workspace?.id ?? null) : user.team ? (real.active_team_id ?? null) : null;
   // Las lecturas de la base arrancan juntas (en Turso cada query es un RTT): el switcher, el permiso
   // de crear en Docs y la firma del widget de soporte no esperan a las traducciones ni entre sí.
-  const workspacesP = listMyWorkspaces(real).catch(() => []);
+  // El espacio personal oculto no se lista, salvo que la sesión esté en él (lib/personal-space.ts).
+  const workspacesP = listMyWorkspaces(real, undefined, { current: effective }).catch(() => []);
   const docsCanCreateP = canCreateDocPage(user, {}).catch(() => true);
   // Widget de soporte: el email de la persona logueada va firmado (HMAC con el
   // secreto del widget, calculado acá) para que el inbox lo marque verificado.

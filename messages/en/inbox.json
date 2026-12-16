@@ -331,7 +331,7 @@
     "otherAccounts": "Connect Gmail or Outlook",
     "importLink": "or import from inbox-zero",
     "searchTitle": "Nothing found",
-    "searchBody": "Search looks in names, numbers, emails, message text, transcribed audio and file names, including Archived. Filters: from:ana, from:me, in:\"Family\", has:media, has:link, before:2026-01-31, after:2025-12-01.",
+    "searchBody": "Search looks in names, numbers, emails, message text, transcribed audio and file names, including Archived. Filters: from:ana, from:me, in:\"Family\", to:, cc:, subject:, filename:, has:media, has:attachment, has:link, is:unread, is:starred, before:2026-01-31, after:2025-12-01.",
     "zeroBody": "Everything is handled. New messages land here.",
     "view": {
       "inbox": "Inbox zero",

@@ -2,6 +2,7 @@ import { getDb, isWriteBlocked, type TeamInviteRow, type TeamRow, type UserRow }
 import { cleanLine, ensureWorkspace, getMembership, parseApps, serializeApps, teamKeyed, type AppAccess } from './workspace';
 import { describeApps } from './app-access-label';
 import { parseCapabilities, serializeCapabilities, type Capability } from './capabilities';
+import { isE2eTestEnv } from './e2e-env';
 
 /**
  * Teams: el workspace de un owner compartido con su gente (ver lib/workspace.ts).
@@ -71,6 +72,7 @@ export async function setMemberRole(teamId: string, userId: string, role: 'admin
 async function promotedToMember(teamId: string, userId: string, role: string): Promise<void> {
   const team = await getTeamById(teamId);
   if (!team || team.owner_id === userId) return;
+  forgetPersonalSpaceCache(userId);
   const { personJoined } = await import('./workspace-lifecycle');
   await personJoined({ ownerId: team.owner_id, teamId, userId, role });
   // Volver a ser del equipo lo lleva de vuelta, salvo que ya esté trabajando en otro workspace ajeno.
@@ -305,6 +307,7 @@ export async function addMember(
     .prepare('INSERT OR IGNORE INTO team_members (team_id, user_id, role, apps, invited_by) VALUES (?, ?, ?, ?, ?)')
     .run(teamId, userId, role, serializeApps(opts.apps ?? '*'), opts.invitedBy ?? null);
   if (res.changes === 0) return;
+  forgetPersonalSpaceCache(userId);
   // Una ficha vieja de "quitado" ya no vale: lo que manda es lo de ahora.
   await getDb()
     .prepare('DELETE FROM workspace_removed_members WHERE team_id = ? AND user_id = ?')
@@ -736,20 +739,28 @@ export async function resolveWorkspace(
    * de otro, se lee como siempre.
    */
   prefetchedOwn?: Promise<TeamRow | null> | null,
+  opts: {
+    /**
+     * Espacio personal oculto (lib/personal-space.ts): si la persona es parte de otro workspace,
+     * no se queda en su espacio personal sino que va a ese (y queda guardado, una sola escritura).
+     * Solo la sesión del navegador: las API keys y el MCP resuelven su workspace por la credencial.
+     */
+    hidePersonal?: boolean;
+  } = {},
 ): Promise<ResolvedWorkspace> {
   const own = async (): Promise<ResolvedWorkspace> => {
     const pre = prefetchedOwn ? await prefetchedOwn.catch(() => null) : null;
-    return {
-      owner: user,
-      team: null,
-      workspace: pre && pre.owner_id === user.id ? pre : await ensureWorkspace(user.id),
-      role: 'owner',
-      apps: '*',
-      caps: [],
-    };
+    const ficha = pre && pre.owner_id === user.id ? pre : await ensureWorkspace(user.id);
+    if (opts.hidePersonal) {
+      const moved = await leavePersonalSpace(user, ficha);
+      if (moved) return moved;
+    }
+    return { owner: user, team: null, workspace: ficha, role: 'owner', apps: '*', caps: [] };
   };
   if (!user.active_team_id) return own();
   const team = await getTeamById(user.active_team_id);
+  // La ficha propia elegida por id es el mismo espacio que null: pasa por own().
+  if (team && team.owner_id === user.id && opts.hidePersonal && !teamKeyed(team)) return own();
   if (team && team.owner_id === user.id) {
     // Equipo propio: los de antes de 128 siguen con su clave; la ficha nueva es el workspace propio.
     return { owner: user, team: teamKeyed(team) ? team : null, workspace: team, role: 'owner', apps: '*', caps: [] };
@@ -775,4 +786,48 @@ export async function resolveWorkspace(
     apps: membership.apps,
     caps: membership.caps,
   };
+}
+
+/**
+ * Quien se queda en su propio espacio (no es personal, o no es parte de otro workspace): se
+ * recuerda un minuto por instancia, así su request no suma una lectura más cada vez.
+ */
+const STAY_OWN_MS = 60_000;
+const stayOwn = new Map<string, number>();
+
+/** Olvida lo recordado (de una persona, o todo). Sumarse a un workspace lo llama. */
+export function forgetPersonalSpaceCache(userId?: string): void {
+  if (userId) stayOwn.delete(userId);
+  else stayOwn.clear();
+}
+
+/**
+ * La sesión cayó en el espacio personal oculto: la pasa al workspace que la persona usó último
+ * (si no, al primero) y lo guarda en active_team_id solo si cambió. null = se queda en el propio.
+ */
+async function leavePersonalSpace(user: UserRow, ficha: TeamRow): Promise<ResolvedWorkspace | null> {
+  const now = Date.now();
+  if ((stayOwn.get(user.id) ?? 0) > now) return null;
+  const { personalSpaceTarget } = await import('./workspace');
+  const target = await personalSpaceTarget(user.id, ficha).catch(() => null);
+  if (!target) {
+    // En e2e los specs suman gente directo en la base: sin recordar.
+    if (stayOwn.size > 5000) stayOwn.clear();
+    if (!isE2eTestEnv()) stayOwn.set(user.id, now + STAY_OWN_MS);
+    return null;
+  }
+  // Se resuelve como cualquier workspace activo: la membresía se vuelve a mirar acá.
+  const moved = await resolveWorkspace({ ...user, active_team_id: target });
+  if (moved.workspace.id !== target) return null;
+  if (user.active_team_id !== target) {
+    await getDb()
+      .prepare('UPDATE users SET active_team_id = ? WHERE id = ? AND active_team_id IS ?')
+      .run(target, user.id, user.active_team_id ?? null)
+      .catch((err) => {
+        if (!isWriteBlocked(err)) throw err;
+      });
+    // La fila de esta request también: el layout, el switcher y la pantalla de permisos leen active_team_id.
+    user.active_team_id = target;
+  }
+  return moved;
 }

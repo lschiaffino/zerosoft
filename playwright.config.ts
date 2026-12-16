@@ -55,6 +55,8 @@ export default defineConfig({
       // Tope de memoria de next dev: 3072 MB, o E2E_DEV_HEAP_MB si es un número razonable (tests/e2e/dev-heap.ts).
       ...(E2E_DEV ? { E2E_DEV_SERVER: '1', NODE_OPTIONS: `--max-old-space-size=${e2eDevHeapMb(process.env.E2E_DEV_HEAP_MB)}` } : {}),
       DEMO_MODE: 'true',
+      // Espacio personal (lib/personal-space.ts): los specs de siempre lo usan; los del espacio oculto lo apagan con la cookie zs_e2e_personal_space=off.
+      PERSONAL_SPACE_ENABLED: '1',
       ZEROSOFT_LICENSE_PUBLIC_KEY: eeKeys.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
       ZEROSOFT_LICENSE_KEY: eeLicense,
       // SSO SAML: los dominios de ejemplo (.test, .example) cuentan como probados por DNS (ee/saml/config.ts).

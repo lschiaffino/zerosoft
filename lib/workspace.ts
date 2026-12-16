@@ -21,6 +21,7 @@ import { parseCapabilities, type Capability } from './capabilities';
 import { setCapabilitiesOf } from './permission-sets';
 import { normalizeWorkspaceMode, WORKSPACE_SIZES_LIST, type WorkspaceMode } from './workspace-mode';
 import { slugifyName } from './schema/workspace-migrations';
+import { personalSpaceEnabled } from './personal-space';
 
 export type WorkspaceRole = 'owner' | 'admin' | 'member' | 'guest';
 
@@ -478,7 +479,17 @@ export interface WorkspaceEntry {
  * (y los equipos propios de antes de 128, que siguen aparte como siempre),
  * después los ajenos donde es miembro (no guest).
  */
-export async function listMyWorkspaces(real: Pick<UserRow, 'id'>, db: Db = getDb()): Promise<WorkspaceEntry[]> {
+export async function listMyWorkspaces(
+  real: Pick<UserRow, 'id'>,
+  db: Db = getDb(),
+  opts: {
+    /**
+     * Workspace en el que está la sesión ahora (null = el propio). Si es el propio, el espacio
+     * personal se lista aunque esté oculto: la persona está ahí (dos pasos o SSO pendientes del otro).
+     */
+    current?: string | null;
+  } = {},
+): Promise<WorkspaceEntry[]> {
   // Las tres lecturas van juntas (en Turso cada query es un RTT).
   const [ficha, ownRows, foreignRows] = await Promise.all([
     ensureWorkspace(real.id, db),
@@ -526,7 +537,47 @@ export async function listMyWorkspaces(real: Pick<UserRow, 'id'>, db: Db = getDb
       personal: false,
     });
   }
+  // Espacio personal oculto (lib/personal-space.ts): sale de la lista si la persona tiene otro workspace.
+  if (out.length > 1 && out[0].teamId === null && opts.current !== null && !(await personalSpaceEnabled())) {
+    if (await isPersonalSpace(real.id, ficha, db)) out.shift();
+  }
   return out;
+}
+
+// ---------- Espacio personal oculto (lib/personal-space.ts) ----------
+
+/**
+ * ¿El workspace propio es un espacio personal? Lo es si no hay nadie más adentro (guests
+ * aparte) o si es el "Personal" de un owner de antes de 128. Un workspace propio con gente
+ * es un workspace de equipo de verdad y nunca se oculta.
+ */
+export async function isPersonalSpace(userId: string, ficha: TeamRow, db: Db = getDb()): Promise<boolean> {
+  if (teamKeyed(ficha)) return true;
+  const row = await db
+    .prepare("SELECT 1 AS x FROM team_members WHERE team_id = ? AND user_id != ? AND role != 'guest' LIMIT 1")
+    .get(ficha.id, userId);
+  return row === undefined;
+}
+
+/**
+ * Adónde va la sesión en vez del espacio personal oculto: el workspace (no guest) que la persona
+ * usó último, si no el primero al que entró. null = se queda en el propio (no es personal, o no es
+ * parte de otro workspace). Una sola lectura.
+ */
+export async function personalSpaceTarget(userId: string, ficha: TeamRow, db: Db = getDb()): Promise<string | null> {
+  const legacy = teamKeyed(ficha);
+  const row = (await db
+    .prepare(
+      `SELECT
+         EXISTS (SELECT 1 FROM team_members WHERE team_id = ? AND user_id != ? AND role != 'guest') AS has_people,
+         (SELECT t.id FROM team_members m JOIN teams t ON t.id = m.team_id
+          WHERE m.user_id = ? AND m.role != 'guest' AND t.id != ?
+          ORDER BY m.last_active_at IS NULL, m.last_active_at DESC, m.created_at ASC, t.id LIMIT 1) AS target`,
+    )
+    .get(ficha.id, userId, userId, legacy ? '' : ficha.id)) as { has_people: number; target: string | null } | undefined;
+  if (!row?.target) return null;
+  if (!legacy && Number(row.has_people)) return null;
+  return row.target;
 }
 
 /**
