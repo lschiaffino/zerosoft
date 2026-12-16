@@ -34,6 +34,9 @@ type Chat = { id: string; name: string };
 async function writeDraft(page: Page, chat: Chat, text: string) {
   await page.goto(`/en/app/lines/inbox/${chat.id}`, { waitUntil: 'networkidle' });
   const composer = page.getByLabel('WhatsApp', { exact: true });
+  // El chat ya está vivo (hidratado): con el campo vacío, Enviar deja lugar al micrófono, que se decide en el
+  // navegador. Escribir antes deja el texto en la página sin que el chat lo tome.
+  await expect(page.getByTestId('composer-send')).toHaveCount(0);
   await composer.fill(text);
   await expect(page.getByTestId('composer-send')).toBeEnabled();
   await expect
