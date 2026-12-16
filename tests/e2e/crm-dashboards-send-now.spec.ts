@@ -15,7 +15,8 @@ async function openEmailDialog(page: Page) {
   await page.locator('[role="menuitem"][data-key="email"]').click();
   const dialog = page.getByTestId('cdb-email');
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByTestId('cdb-email-recipients')).toBeVisible();
+  // Los envíos y los destinatarios se piden al abrir; en frío (next dev) la primera vez tarda.
+  await expect(dialog.getByTestId('cdb-email-recipients')).toBeVisible({ timeout: 60_000 });
   return dialog;
 }
 
