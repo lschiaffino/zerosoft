@@ -689,6 +689,75 @@
       "requested": "review pedida"
     },
     "refOnly": "Vinculado com ref: o merge não move o issue",
+    "review": {
+      "open": "Revisar mudanças",
+      "view": "Ver mudanças",
+      "close": "Fechar",
+      "loading": "Carregando o pull request…",
+      "prState": {
+        "open": "aberto",
+        "draft": "rascunho",
+        "closed": "fechado",
+        "merged": "mesclado"
+      },
+      "branches": "{head} para {base}",
+      "by": "de {author}",
+      "files": "{count, plural, one {# arquivo} other {# arquivos}}",
+      "openOnGithub": "Abrir no GitHub",
+      "openFleet": "Abrir configurações do Fleet",
+      "reviewsTitle": "Reviews",
+      "noReviews": "Ainda sem reviews.",
+      "states": {
+        "approved": "aprovou",
+        "changes_requested": "pediu mudanças",
+        "commented": "comentou",
+        "dismissed": "descartada"
+      },
+      "truncated": "O diff é grande demais para ver inteiro. O resto está no GitHub.",
+      "noChanges": "Este pull request não muda arquivos.",
+      "binary": "Arquivo binário, não exibido.",
+      "kind": {
+        "added": "novo",
+        "deleted": "excluído",
+        "renamed": "renomeado",
+        "modified": "modificado"
+      },
+      "added": "Adicionada:",
+      "removed": "Removida:",
+      "commentOnLine": "Comentar a linha {line}",
+      "commentPlaceholder": "Comentário sobre esta linha",
+      "addToReview": "Adicionar à review",
+      "cancel": "Cancelar",
+      "remove": "Remover",
+      "pending": "não enviado",
+      "summary": "Resumo da review",
+      "summaryPlaceholder": "Resumo (necessário para pedir mudanças)",
+      "verdict": "Resultado da review",
+      "events": {
+        "COMMENT": "Comentar",
+        "APPROVE": "Aprovar",
+        "REQUEST_CHANGES": "Pedir mudanças"
+      },
+      "draftCount": "{count, plural, =0 {Sem comentários em linhas} one {# comentário em uma linha} other {# comentários em linhas}}",
+      "submit": "Enviar review",
+      "submitted": "Review enviada ao GitHub.",
+      "discardTitle": "Descartar esta review?",
+      "discardBody": "Os comentários em linhas e o resumo ainda não foram enviados ao GitHub.",
+      "discard": "Descartar",
+      "keep": "Continuar revisando",
+      "errors": {
+        "github_not_connected": "Conecte sua conta do GitHub no Fleet para revisar pull requests daqui. As reviews saem no seu nome.",
+        "github_unauthorized": "O GitHub recusou o token da sua conta do GitHub no Fleet. Atualize nas configurações do Fleet.",
+        "pr_not_found": "Sua conta do GitHub no Fleet não vê este pull request.",
+        "github_no_write": "Seu token do GitHub pode ler este pull request mas não revisar. Dê acesso de leitura e escrita em Pull requests e atualize no Fleet.",
+        "own_pull_request": "O GitHub não deixa aprovar nem pedir mudanças no seu próprio pull request. Deixe um comentário.",
+        "comment_outside_diff": "O GitHub recusou um comentário em linha porque o pull request mudou. Feche e abra a review de novo.",
+        "review_body_required": "Escreva um resumo para pedir mudanças, ou para comentar sem comentários em linhas.",
+        "github_rate_limited": "O GitHub está limitando os pedidos. Tente de novo em alguns minutos.",
+        "rate_limited": "Reviews demais em um minuto. Tente de novo daqui a pouco.",
+        "generic": "Não foi possível falar com o GitHub. Tente de novo."
+      }
+    },
     "appTitle": "GitHub App",
     "appHelp": "Instale o app na sua organização ou conta do GitHub e escolha os repos. Os eventos desses repos chegam sem configurar um webhook à mão.",
     "appInstalled": "Instalado em {account}",
@@ -2701,6 +2770,32 @@
       "failed": "Falhou",
       "canceled": "Cancelada"
     },
-    "delegateTo": "Crew · {repo}"
+    "delegateTo": "Crew · {repo}",
+    "session": {
+      "show": "Sessão",
+      "showN": "Sessão · {n} rodadas",
+      "hide": "Ocultar sessão",
+      "loading": "Carregando a sessão…",
+      "request": "Pedido",
+      "followUpN": "Acompanhamento {n}",
+      "output": "Saída do agente",
+      "live": "Ao vivo",
+      "noOutput": "O agente está trabalhando, ainda sem saída.",
+      "waiting": "Esperando uma máquina…",
+      "noLog": "Nenhuma saída salva.",
+      "cancel": "Parar o agente",
+      "openPr": "Abrir pull request",
+      "openingPr": "Abrindo…",
+      "push": "Enviar as mudanças novas ao PR",
+      "pushing": "Enviando…",
+      "openInCrew": "Abrir no Crew",
+      "readOnly": "Compartilhada por {name}. Só essa pessoa responde ao agente.",
+      "replyLabel": "Responder ao agente",
+      "replyPlaceholder": "Peça uma mudança, uma correção ou um teste…",
+      "replyHint": "Continua em {branch} com as mudanças que já fez. ⌘ Enter envia.",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "limit": "Esta tarefa chegou ao limite de acompanhamentos. Comece uma tarefa nova para continuar."
+    }
   }
 }

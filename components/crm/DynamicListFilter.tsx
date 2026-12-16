@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import ListForm, { filterToRules, type ListFilterValue } from './ListForm';
 import type { RuleField } from './listRuleFields';
+import type { ListEntity } from '@/lib/crm-list-shared';
 
 /** Filtro de una lista dinámica: lo que pide, en texto, y su edición en el lugar. */
 export default function DynamicListFilter({
@@ -11,11 +12,14 @@ export default function DynamicListFilter({
   name,
   filter,
   fields,
+  entity = 'contacts',
 }: {
   listId: string;
   name: string;
   filter: ListFilterValue;
+  /** Campos del filtro del objeto de la lista. */
   fields: RuleField[];
+  entity?: ListEntity;
 }) {
   const t = useTranslations('crm');
   const [editing, setEditing] = useState(false);
@@ -32,7 +36,7 @@ export default function DynamicListFilter({
   if (editing) {
     return (
       <div className="record-inline-form">
-        <ListForm fields={fields} edit={{ id: listId, name, filter }} onCancel={() => setEditing(false)} />
+        <ListForm fields={{ [entity]: fields }} edit={{ id: listId, name, filter, entity }} onCancel={() => setEditing(false)} />
       </div>
     );
   }

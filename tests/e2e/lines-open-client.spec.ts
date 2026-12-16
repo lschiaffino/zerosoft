@@ -108,12 +108,15 @@ for (const size of [
     // Sin la red de la apertura todavía: la copia se ve igual, sin esqueleto.
     await page.route('**/api/groups/chats/*?part=page', async (route) => {
       await new Promise((r) => setTimeout(r, 1500));
-      await route.continue();
+      await route.continue().catch(() => {});
     });
+    const fresh = page.waitForResponse((r) => r.url().includes('?part=page'));
     await rowA.click();
     await expect(heading(page, a.name)).toBeVisible({ timeout: 1000 });
     await expect(page.locator('.gr-thread-loading')).toHaveCount(0);
     await expect(page.locator('.gr-thread').getByText(`nuevo de ana ${tag}`)).toBeVisible({ timeout: 30_000 });
+    // La respuesta demorada ya llegó: recién ahí se saca la demora (si no, la respuesta en curso queda sin manejar).
+    await fresh;
     await page.unroute('**/api/groups/chats/*?part=page');
 
     expect(loads, 'abrir desde la lista no pide la página del chat').toEqual([]);

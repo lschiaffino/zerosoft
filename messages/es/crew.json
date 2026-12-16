@@ -137,7 +137,8 @@
       "vm": "Cada tarea tiene su propia VM con un clon nuevo del repositorio. Las tareas nunca comparten archivos, así que varias pueden correr a la vez sobre el mismo repositorio.",
       "branch": "El agente trabaja en su propia rama (crew/…) desde la rama base que elegís, hasta 30 minutos.",
       "pr": "Cuando termina ves el diff, y Abrir pull request crea el commit, sube la rama y abre el PR con tu cuenta de GitHub.",
-      "followUp": "Cuando termina, le podés pedir más en la misma tarea. El agente retoma en la misma rama, en una VM nueva, con sus cambios y los pedidos anteriores. Si el pull request ya está abierto, los cambios nuevos suben como otro commit."
+      "followUp": "Cuando termina, le podés pedir más en la misma tarea. El agente retoma en la misma rama, en una VM nueva, con sus cambios y los pedidos anteriores. Si el pull request ya está abierto, los cambios nuevos suben como otro commit.",
+      "env": "Si el repo tiene un entorno, primero corre su comando de preparación, y la tarea se detiene si falla."
     },
     "privacyTitle": "Privacidad y secretos",
     "privacy": {
@@ -187,7 +188,9 @@
     "too_many_follow_ups": "Esta tarea llegó a 20 seguimientos. Arrancá una tarea nueva para seguir.",
     "branch_moved": "Alguien subió commits a esta rama fuera de Crew, así que Crew no la pisó.",
     "restore_failed": "No se pudieron volver a poner en la VM los cambios de las rondas anteriores.",
-    "issue_not_found": "Ese issue de Track no existe o no lo podés ver."
+    "issue_not_found": "Ese issue de Track no existe o no lo podés ver.",
+    "setup_failed": "Falló el comando de preparación del entorno del repo, así que el agente no corrió. Revisalo en los ajustes de Crew.",
+    "forbidden": "Solo los dueños y admins del workspace pueden hacer esto."
   },
   "follow": {
     "label": "Seguir con el agente",
@@ -196,5 +199,19 @@
     "hintPr": "Cuando termina, subís los cambios nuevos al mismo pull request.",
     "send": "Mandar",
     "sending": "Mandando…"
+  },
+  "envs": {
+    "title": "Entornos de los repos",
+    "desc": "Un comando de preparación por repo corre en la VM antes de que arranque el agente, por ejemplo instalar dependencias. Vale para todas las tareas de este workspace que arranquen después de guardar, por hasta 10 minutos, sin la clave del modelo. Dejalo vacío para quitarlo.",
+    "descReadOnly": "Un comando de preparación por repo corre en la VM antes de que arranque el agente. Lo cambian los dueños y admins del workspace.",
+    "empty": "Elegí repos de tu cuenta de GitHub en Fleet para preparar sus entornos acá.",
+    "none": "Sin preparación",
+    "updated": "Cambiado {when} por {name}",
+    "placeholder": "npm ci",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "saved": "Guardado",
+    "unsaved": "Sin guardar. ⌘ Enter guarda, Esc deshace.",
+    "readLabel": "Comando de preparación de {repo}"
   }
 }

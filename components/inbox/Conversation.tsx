@@ -16,7 +16,7 @@ import { useInboxThreadCommands } from './slash-commands';
 import { useChatCommands } from '@/components/ui/useChatCommands';
 import { Forwarded, Person, Sparkle, UserPlus } from '@/components/groups/wa/icons';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
-import { TEAM_TAB } from './ThreadTeam';
+import { TEAM_TAB } from './team-tab';
 import InviteCard from './InviteCard';
 import MailFrame from './MailFrame';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';

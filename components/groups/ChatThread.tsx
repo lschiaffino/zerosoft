@@ -7,7 +7,6 @@ import { useLocale, useTranslations } from 'next-intl';
 import LeftGroupBar from '@/components/groups/wa/LeftGroupBar';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useKeyShortcut } from '@/components/app/QuickModal';
-import ReportDialog from './wa/ReportDialog';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { ChatDto, ChatPresence, GroupsPerson, LabelDto, MemberDto, MessageDto, PropertyDef, QuickReply } from '@/lib/groups';
 import type { ProviderCaps } from '@/lib/groups-provider';
@@ -22,7 +21,6 @@ import { coalesced, PRESENCE_EXPIRY_MS, useExpiry, useWaLiveChat } from '@/lib/w
 import { syncPinned } from '@/lib/wa-pins';
 import { isOffline, isTempId, localPreviews, mediaKindOf, TEMP_PREFIX, uploadProgress } from '@/lib/optimistic-send';
 import { SEND_TIMEOUT_MS, byArrival, cidOf, discardLinesSend, linesDraftKey, linesQueue, restoreLinesPreviews, sendLinesMedia, sendLinesText, unsentLines, withLocalMedia, withUnsent } from './optimistic';
-import ChatDetails from './ChatDetails';
 import PhoneCopy from './wa/PhoneCopy';
 import { visiblePhone } from '@/lib/wa-contact-phone';
 import { useLinesPersonSheet } from './person-sheet';
@@ -45,7 +43,6 @@ import { linkFromMeta } from './wa/link-preview-data';
 import Transcript from './wa/Transcript';
 import OlderHistoryChip, { useOlderHistory, type OlderReply } from './wa/OlderHistory';
 import RefreshMissingBar, { useRefreshMissing, type RefreshProgress, type RefreshReply } from './wa/RefreshMissing';
-import TaskModal from './TaskModal';
 import { Modal, api, isLeavingChat, useErrorText, useLeavingChat, useLinesMentions, useMediaText, useToast } from './ui';
 import { useNamedLidMembers } from './wa/useNamedLidMembers';
 import WhenDialog from '@/components/ui/WhenDialog';
@@ -69,6 +66,8 @@ import UndoSendBar from '@/components/chat-style/UndoSendBar';
 import { useChatDisplay } from '@/components/chat-style/ChatStyle';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import { AttachPreview, EmojiPicker, MediaViewer, MessageInfo, preloadChatPanels, preloadEmoji } from './wa/lazy-panels';
+import { AvailabilityDialog, ContactPicker, EventDialog, HubspotDock, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from './wa/lazy-dialogs';
+import { ChatDetails, TaskModal, preloadLinesParts } from './lazy-parts';
 import type { GifItem } from './wa/GifPanel';
 import { MAX_TRAY, filesFrom, hasFiles, uploadWithProgress, useAttachTray } from './wa/attachments';
 import { linesVoicePayload, longEnough, recordedSoFar, recordedType } from './wa/voice-later';
@@ -139,7 +138,6 @@ import {
   Note,
   Search as SearchIcon,
 } from './wa/icons';
-import TouchMessageMenu from './wa/TouchMessageMenu';
 import { ChatSearchPanel, useChatSearchShortcut, type ChatSearchFn, type ChatSearchHitView } from './wa/ChatSearch';
 import { useWaShortcuts } from './wa/wa-shortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
@@ -154,16 +152,12 @@ import { swipeAndHold } from '@/components/inbox/wa/gestures';
 import { NewGroupCard } from './wa/GroupEvent';
 import { adminsOnlyFor, parseEvent } from '@/lib/wa-group-events';
 import { keepFocus, tapClosesKeyboard } from './wa/keyboard';
-import ContactPicker from './wa/ContactPicker';
 import AttachMenu, { type AttachMenuHandle } from './wa/AttachMenu';
-import PollDialog, { type PollDraft } from './wa/PollDialog';
-import EventDialog from './wa/EventDialog';
+import type { PollDraft } from './wa/PollDialog';
 import type { EventDraft } from '@/lib/wa-event';
 import type { WaEventResponse } from '@/lib/wa-event-rsvps';
-import AvailabilityDialog from './wa/AvailabilityDialog';
 import { insertBlock } from '@/lib/availability';
 import PollCard from './wa/PollCard';
-import { createSticker } from './wa/StickerPanel';
 import LiveWaveform from './wa/LiveWaveform';
 import { useComposerLinkPreview } from './wa/ComposerLinkPreview';
 import { CHAT_INFO_EVENT, takeChatInfo } from '@/lib/chat-info-request';
@@ -172,7 +166,6 @@ import { notifyChatSent, useOnChatSent } from '@/lib/ui/chat-sent';
 import { forwardedMany } from '@/lib/wa-forward';
 import { groupSubtitle } from '@/lib/wa-group-subtitle';
 import { unreadMarkFor } from '@/lib/wa-unread-mark';
-import HubspotDock from './HubspotDock';
 import { showDetailsTab } from './wa/DetailsTabs';
 import { markStuckDays } from './wa/stuck-days';
 import { speedSinceInput } from '@/lib/speed/client';
@@ -275,7 +268,11 @@ export default function ChatThread(props: ThreadProps) {
   // Velocidad (lib/speed/client.ts): del toque en la lista al chat pintado (el componente se arma de nuevo por chat).
   useEffect(() => speedSinceInput('lines.rum.open'), []);
   // Los paneles que se abren a pedido (./wa/lazy-panels.tsx) se bajan cuando el navegador queda libre.
-  useEffect(() => preloadChatPanels(), []);
+  useEffect(() => {
+    preloadChatPanels();
+    preloadChatDialogs();
+    preloadLinesParts();
+  }, []);
   // Toque largo (teléfono): el mensaje marcado, con la barra de reacciones y la hoja de acciones.
   const [held, setHeld] = useState<{ id: string; el: HTMLElement } | null>(null);
   const [deletingSel, setDeletingSel] = useState(false);
@@ -3439,6 +3436,7 @@ export default function ChatThread(props: ThreadProps) {
           </button>
         </div>
         <ChatDetails
+          shown={detailsShown}
           chat={chat}
           onChange={setChat}
           members={props.members}

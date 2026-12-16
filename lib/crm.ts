@@ -53,6 +53,7 @@ import { ASSOC_FILTER_KEYS, OWNER_UNASSIGNED, type AssocFilterKind } from './crm
 export { ASSOC_FILTER_KEYS, type AssocFilterKind } from './crm-filter-model';
 import { assertUniqueCustom, hasDuplicateValues, isUniqueEntity } from './crm-unique';
 import { trashRecords } from './crm-trash';
+import { listEntityOf, type ListEntity } from './crm-list-shared';
 import { changedFields } from './crm-workflow-rules';
 import { nextRepeatDue, type TaskRepeat } from './crm-task-repeat';
 import { cleanPriority, storeTaskStatus, taskStatusOf, type TaskPriority, type TaskStatus } from './tasks-shared';
@@ -1391,6 +1392,8 @@ export interface CompanyFilter {
   parentId?: string;
   custom?: Record<string, string>;
   filters?: FilterCond[] | FilterModel;
+  /** Lista plana de reglas: todas (AND, por defecto) o cualquiera (las listas dinámicas). */
+  filtersMatch?: 'all' | 'any';
   filterEnv?: FilterEnv & { strictCustom?: boolean };
   customTypes?: Record<string, FilterFieldType>;
   ownerScope?: OwnerScope;
@@ -1460,7 +1463,7 @@ function buildCompanyWhere(userId: string, f: CompanyFilter): { where: string; a
       args.push(value);
     }
   }
-  appendAdvancedFilters(where, args, 'co', scopedFilterFields(CRM_FILTER_FIELDS.companies.fields, f.ownerScope), f.filters, f.customTypes, 'all', f.filterEnv);
+  appendAdvancedFilters(where, args, 'co', scopedFilterFields(CRM_FILTER_FIELDS.companies.fields, f.ownerScope), f.filters, f.customTypes, f.filtersMatch ?? 'all', f.filterEnv);
   appendOwnerScope(where, args, 'co', f.ownerScope);
   return { where: where.join(' AND '), args };
 }
@@ -2013,6 +2016,8 @@ export interface DealFilter {
   stalled?: boolean;
   custom?: Record<string, string>;
   filters?: FilterCond[] | FilterModel;
+  /** Lista plana de reglas: todas (AND, por defecto) o cualquiera (las listas dinámicas). */
+  filtersMatch?: 'all' | 'any';
   filterEnv?: FilterEnv & { strictCustom?: boolean };
   customTypes?: Record<string, FilterFieldType>;
   ownerScope?: OwnerScope;
@@ -2221,7 +2226,7 @@ function appendDealFilters(where: string[], args: Array<string | number>, f: Omi
       args.push(value);
     }
   }
-  appendAdvancedFilters(where, args, 'd', scopedFilterFields(CRM_FILTER_FIELDS.deals.fields, f.ownerScope), f.filters, f.customTypes, 'all', f.filterEnv);
+  appendAdvancedFilters(where, args, 'd', scopedFilterFields(CRM_FILTER_FIELDS.deals.fields, f.ownerScope), f.filters, f.customTypes, f.filtersMatch ?? 'all', f.filterEnv);
   appendOwnerScope(where, args, 'd', f.ownerScope);
 }
 
@@ -3614,10 +3619,28 @@ export async function countDueTasks(userId: string, ownerScope: OwnerScope | und
 // LISTS
 // ============================================================
 
+// El objeto de una lista (contactos, empresas o deals): lib/crm-list-shared.ts.
+export { LIST_ENTITIES, listEntityOf, type ListEntity } from './crm-list-shared';
+
+/** Tabla y alias SQL de los registros de cada objeto de lista. */
+const LIST_RECORD_TABLE = {
+  contacts: { table: 'crm_contacts', alias: 'c' },
+  companies: { table: 'crm_companies', alias: 'co' },
+  deals: { table: 'crm_deals', alias: 'd' },
+} as const satisfies Record<ListEntity, { table: string; alias: string }>;
+
+/** Tabla de los registros de cada objeto de lista (para chequear visibilidad en las rutas). */
+export const LIST_ENTITY_TABLE = {
+  contacts: 'crm_contacts',
+  companies: 'crm_companies',
+  deals: 'crm_deals',
+} as const satisfies Record<ListEntity, string>;
+
 /**
  * Filtro JSON de una lista dinámica: los filtros rápidos de antes (q,
- * lifecycle, leadStatus, source) más reglas del filtro avanzado (campos
- * propios, actividad, tags, listas) combinadas con AND (`match: 'all'`) u OR.
+ * lifecycle, leadStatus, source, solo contactos) más reglas del filtro
+ * avanzado (campos propios, actividad, tags, listas) combinadas con AND
+ * (`match: 'all'`) u OR.
  */
 export interface ListFilterJson {
   q?: string;
@@ -3644,16 +3667,30 @@ export function parseListFilter(json: string): ListFilterJson {
 }
 
 /**
- * ContactFilter de una lista dinámica (con los tipos de los campos propios de
- * contactos). Con `scoreRules` (quien mira tiene campos ocultos), las reglas
- * por score comparan el total que esa persona ve.
+ * WHERE de una lista dinámica sobre el alias de su objeto (c, co o d), con
+ * los tipos de los campos propios de ese objeto y el alcance de quien mira.
+ * Con `scoreRules` (quien mira tiene campos ocultos), las reglas por score
+ * comparan el total que esa persona ve.
  */
-async function dynamicListWhere(userId: string, filter: ListFilterJson, ownerScope?: OwnerScope, scoreRules?: VisibleScoreRules) {
+async function dynamicListWhere(
+  userId: string,
+  entity: ListEntity,
+  filter: ListFilterJson,
+  ownerScope?: OwnerScope,
+  scoreRules?: VisibleScoreRules,
+): Promise<{ where: string; args: Array<string | number> }> {
   const customTypes = filter.filters?.some((r) => r.f.startsWith('custom:'))
-    ? Object.fromEntries(
-        (await listCustomFields(userId, 'contacts')).map((d) => [d.name, filterTypeFor(d.type)]),
-      )
+    ? Object.fromEntries((await listCustomFields(userId, entity)).map((d) => [d.name, filterTypeFor(d.type)]))
     : undefined;
+  if (entity === 'companies') {
+    return buildCompanyWhere(userId, { q: filter.q, filters: filter.filters, filtersMatch: filter.match, customTypes, ownerScope });
+  }
+  if (entity === 'deals') {
+    const where: string[] = ['d.user_id = ?'];
+    const args: Array<string | number> = [userId];
+    appendDealFilters(where, args, { q: filter.q, filters: filter.filters, filtersMatch: filter.match, customTypes, ownerScope });
+    return { where: where.join(' AND '), args };
+  }
   return buildContactWhere(userId, {
     q: filter.q,
     lifecycle: filter.lifecycle,
@@ -3667,46 +3704,76 @@ async function dynamicListWhere(userId: string, filter: ListFilterJson, ownerSco
   });
 }
 
-async function countDynamicList(userId: string, filter: ListFilterJson, ownerScope?: OwnerScope, scoreRules?: VisibleScoreRules): Promise<number> {
-  const { where, args } = await dynamicListWhere(userId, filter, ownerScope, scoreRules);
-  return (
-    (await getDb()
-      .prepare(`SELECT COUNT(*) AS c FROM crm_contacts c WHERE ${where}`)
-      .get(...args)) as { c: number }
-  ).c;
+async function countDynamicList(
+  userId: string,
+  entity: ListEntity,
+  filter: ListFilterJson,
+  ownerScope?: OwnerScope,
+  scoreRules?: VisibleScoreRules,
+): Promise<number> {
+  const { where, args } = await dynamicListWhere(userId, entity, filter, ownerScope, scoreRules);
+  const { table, alias } = LIST_RECORD_TABLE[entity];
+  return ((await getDb().prepare(`SELECT COUNT(*) AS c FROM ${table} ${alias} WHERE ${where}`).get(...args)) as { c: number }).c;
+}
+
+/** Miembros de una lista estática: contactos en crm_list_members, empresas y deals en crm_list_records. */
+function staticMembersFrom(entity: ListEntity): string {
+  const { table, alias } = LIST_RECORD_TABLE[entity];
+  return entity === 'contacts'
+    ? `crm_list_members m JOIN ${table} ${alias} ON ${alias}.id = m.contact_id`
+    : `crm_list_records m JOIN ${table} ${alias} ON ${alias}.id = m.record_id`;
 }
 
 export interface ListWithCount extends CrmListRow {
   memberCount: number;
 }
 
-export async function listLists(userId: string, ownerScope?: OwnerScope, scoreRules?: VisibleScoreRules): Promise<ListWithCount[]> {
+/** Listas del workspace con lo que la persona ve de cada una; con `entity`, solo las de ese objeto. */
+export async function listLists(
+  userId: string,
+  ownerScope?: OwnerScope,
+  scoreRules?: VisibleScoreRules,
+  entity?: ListEntity,
+): Promise<ListWithCount[]> {
   const db = getDb();
-  const lists = (await db
-    .prepare('SELECT * FROM crm_lists WHERE user_id = ? ORDER BY created_at ASC')
-    .all(userId)) as CrmListRow[];
-  // Estáticas: cuenta solo los contactos que la persona ve (como la lista misma).
-  const listScope = scopeAnd('c', ownerScope);
-  const countStmt = db.prepare(
-    `SELECT COUNT(*) AS c FROM crm_list_members m JOIN crm_contacts c ON c.id = m.contact_id
-     WHERE m.list_id = ? AND c.user_id = ?${listScope.sql}`,
-  );
+  const lists = (
+    (await db.prepare('SELECT * FROM crm_lists WHERE user_id = ? ORDER BY created_at ASC').all(userId)) as CrmListRow[]
+  ).filter((l) => !entity || listEntityOf(l) === entity);
   return Promise.all(
-    lists.map(async (list) => ({
-      ...list,
-      memberCount:
-        list.kind === 'dynamic'
-          ? await countDynamicList(userId, parseListFilter(list.filter), ownerScope, scoreRules)
-          : ((await countStmt.get(list.id, userId, ...listScope.args)) as { c: number }).c,
-    })),
+    lists.map(async (list) => {
+      const ent = listEntityOf(list);
+      if (list.kind === 'dynamic') {
+        // Las reglas por score solo existen en contactos.
+        const rules = ent === 'contacts' ? scoreRules : undefined;
+        return { ...list, memberCount: await countDynamicList(userId, ent, parseListFilter(list.filter), ownerScope, rules) };
+      }
+      // Estáticas: cuenta solo los registros que la persona ve (como la lista misma).
+      const { alias } = LIST_RECORD_TABLE[ent];
+      const sc = scopeAnd(alias, ownerScope);
+      const row = (await db
+        .prepare(`SELECT COUNT(*) AS c FROM ${staticMembersFrom(ent)} WHERE m.list_id = ? AND ${alias}.user_id = ?${sc.sql}`)
+        .get(list.id, userId, ...sc.args)) as { c: number };
+      return { ...list, memberCount: row.c };
+    }),
   );
 }
 
+/** Deal de una lista: la fila del índice de deals, con su pipeline por nombre. */
+export type ListDealRow = DealListRow & { pipeline_name: string | null };
+
 export interface ListDetail {
   list: CrmListRow;
+  /** Contactos (vacío en listas de empresas o deals). */
   members: ContactListRow[];
+  /** Empresas de una lista de empresas (vacío en las demás). */
+  companies: CompanyListRow[];
+  /** Deals de una lista de deals (vacío en las demás). */
+  deals: ListDealRow[];
   memberCount: number;
 }
+
+/** Hasta cuántos miembros trae el detalle de una lista (el conteo es el real). */
+const LIST_DETAIL_CAP = 500;
 
 export async function getList(userId: string, id: string, ownerScope?: OwnerScope, scoreRules?: VisibleScoreRules): Promise<ListDetail | null> {
   const db = getDb();
@@ -3714,43 +3781,77 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
     .prepare('SELECT * FROM crm_lists WHERE id = ? AND user_id = ?')
     .get(id, userId)) as CrmListRow | undefined;
   if (!list) return null;
+  const entity = listEntityOf(list);
+  const { table, alias } = LIST_RECORD_TABLE[entity];
+  // Dinámica: evalúa el filtro con el mismo WHERE builder del índice del objeto.
+  // Estática: los miembros que la persona ve.
+  let from: string;
+  let where: string;
+  let args: Array<string | number>;
   if (list.kind === 'dynamic') {
-    // Evalúa el filtro con el mismo WHERE builder de listContacts.
-    const { where, args } = await dynamicListWhere(userId, parseListFilter(list.filter), ownerScope, scoreRules);
-    const members = (await db
-      .prepare(
-        `SELECT c.*, co.name AS company_name
-         FROM crm_contacts c
-         LEFT JOIN crm_companies co ON co.id = c.company_id
-         WHERE ${where}
-         ORDER BY ${CONTACT_ORDER.newest}
-         LIMIT 500`,
-      )
-      .all(...args)) as ContactListRow[];
-    // Se muestran hasta 500, pero el conteo es el real.
-    const count = (await db
-      .prepare(`SELECT COUNT(*) AS n FROM crm_contacts c WHERE ${where}`)
-      .get(...args)) as { n: number };
-    return { list, members: await maskPrivateRefs(userId, members, CONTACT_LIST_REFS, ownerScope, db), memberCount: count.n };
+    const rules = entity === 'contacts' ? scoreRules : undefined;
+    const w = await dynamicListWhere(userId, entity, parseListFilter(list.filter), ownerScope, rules);
+    from = `${table} ${alias}`;
+    where = w.where;
+    args = w.args;
+  } else {
+    const sc = scopeAnd(alias, ownerScope);
+    from = staticMembersFrom(entity);
+    where = `m.list_id = ? AND ${alias}.user_id = ?${sc.sql}`;
+    args = [id, userId, ...sc.args];
   }
-  // Una lista estática también muestra solo los contactos que la persona ve.
-  const scope = scopeAnd('c', ownerScope);
-  const members = (await db
+  const memberCount = ((await db.prepare(`SELECT COUNT(*) AS n FROM ${from} WHERE ${where}`).get(...args)) as { n: number }).n;
+  const empty: ListDetail = { list, members: [], companies: [], deals: [], memberCount };
+  if (entity === 'companies') {
+    // La cantidad de contactos cuenta solo los que la persona ve.
+    const countScope = scopeAnd('xc', ownerScope);
+    const rows = (await db
+      .prepare(
+        `SELECT co.*,
+           (SELECT COUNT(*) FROM crm_contact_companies ct JOIN crm_contacts xc ON xc.id = ct.contact_id
+            WHERE ct.company_id = co.id${countScope.sql}) AS contact_count
+         FROM ${from}
+         WHERE ${where}
+         ORDER BY co.created_at DESC, co.id
+         LIMIT ${LIST_DETAIL_CAP}`,
+      )
+      .all(...countScope.args, ...args)) as CompanyListRow[];
+    return { ...empty, companies: await maskPrivateRefs(userId, rows, [PRIVATE_REFS.parent()], ownerScope, db) };
+  }
+  if (entity === 'deals') {
+    const rows = (await db
+      .prepare(
+        `SELECT d.*, s.name AS stage_name, p.name AS pipeline_name,
+           (SELECT xco.name FROM crm_deal_companies pdc JOIN crm_companies xco ON xco.id = pdc.company_id
+            WHERE pdc.deal_id = d.id AND pdc.is_primary = 1) AS company_name,
+           (SELECT pdc.company_id FROM crm_deal_companies pdc WHERE pdc.deal_id = d.id AND pdc.is_primary = 1) AS company_id
+         FROM ${from}
+         LEFT JOIN crm_stages s ON s.id = d.stage_id
+         LEFT JOIN crm_pipelines p ON p.id = d.pipeline_id
+         WHERE ${where}
+         ORDER BY d.created_at DESC, d.id
+         LIMIT ${LIST_DETAIL_CAP}`,
+      )
+      .all(...args)) as ListDealRow[];
+    // La empresa primaria que la persona no ve sale como "Registro privado".
+    return { ...empty, deals: await maskPrivateRefs(userId, rows, [PRIVATE_REFS.company(['company_name'])], ownerScope, db) };
+  }
+  const rows = (await db
     .prepare(
       `SELECT c.*, co.name AS company_name
-       FROM crm_contacts c
-       JOIN crm_list_members m ON m.contact_id = c.id
+       FROM ${from}
        LEFT JOIN crm_companies co ON co.id = c.company_id
-       WHERE m.list_id = ? AND c.user_id = ?${scope.sql}
-       ORDER BY c.created_at DESC`,
+       WHERE ${where}
+       ORDER BY ${list.kind === 'dynamic' ? CONTACT_ORDER.newest : 'c.created_at DESC'}
+       LIMIT ${LIST_DETAIL_CAP}`,
     )
-    .all(id, userId, ...scope.args)) as ContactListRow[];
-  return { list, members: await maskPrivateRefs(userId, members, CONTACT_LIST_REFS, ownerScope, db), memberCount: members.length };
+    .all(...args)) as ContactListRow[];
+  return { ...empty, members: await maskPrivateRefs(userId, rows, CONTACT_LIST_REFS, ownerScope, db) };
 }
 
 export interface ListInput {
   name?: string;
-  entity?: string;
+  entity?: ListEntity;
   kind?: 'static' | 'dynamic';
   filter?: ListFilterJson;
   /** Carpeta (ya validada contra el workspace); null = sin carpeta. */
@@ -3774,10 +3875,11 @@ export async function createList(userId: string, data: ListInput): Promise<CrmLi
   return (await db.prepare('SELECT * FROM crm_lists WHERE id = ?').get(id)) as CrmListRow;
 }
 
+/** Renombra, mueve o cambia el filtro de una lista. El objeto y el tipo no cambian después de crearla. */
 export async function updateList(
   userId: string,
   id: string,
-  data: ListInput,
+  data: Omit<ListInput, 'entity' | 'kind'>,
 ): Promise<CrmListRow | null> {
   const db = getDb();
   const existing = await db
@@ -3786,8 +3888,6 @@ export async function updateList(
   if (!existing) return null;
   const sets: Array<[string, string | null]> = [];
   if (data.name !== undefined) sets.push(['name', data.name]);
-  if (data.entity !== undefined) sets.push(['entity', data.entity]);
-  if (data.kind !== undefined) sets.push(['kind', data.kind]);
   if (data.filter !== undefined) sets.push(['filter', JSON.stringify(data.filter)]);
   if (data.folderId !== undefined) sets.push(['folder_id', data.folderId]);
   if (sets.length) {
@@ -3805,27 +3905,53 @@ export async function deleteList(userId: string, id: string): Promise<boolean> {
   );
 }
 
-/** Agrega contactos a una lista estática del workspace (ignora ids ajenos). */
+/** Objeto de una lista estática del workspace (null si no existe o es dinámica). */
+export async function staticListEntity(userId: string, listId: string, db: Db = getDb()): Promise<ListEntity | null> {
+  const row = (await db
+    .prepare("SELECT entity FROM crm_lists WHERE id = ? AND user_id = ? AND kind = 'static'")
+    .get(listId, userId)) as { entity: string } | undefined;
+  return row ? listEntityOf(row) : null;
+}
+
+/** De estos ids, los registros del workspace del objeto dado (descarta el resto). */
+async function ownedRecordIds(userId: string, entity: ListEntity, ids: string[], db: Db): Promise<string[]> {
+  if (entity === 'contacts') return ownedContactIds(userId, ids, db);
+  const unique = [...new Set(ids)];
+  if (!unique.length) return [];
+  const { table } = LIST_RECORD_TABLE[entity];
+  const rows = (await db
+    .prepare(`SELECT id FROM ${table} WHERE user_id = ? AND id IN (${unique.map(() => '?').join(',')})`)
+    .all(userId, ...unique)) as Array<{ id: string }>;
+  const ok = new Set(rows.map((r) => r.id));
+  return unique.filter((x) => ok.has(x));
+}
+
+/**
+ * Agrega registros a una lista estática del workspace: contactos a una lista
+ * de contactos, empresas a una de empresas, deals a una de deals. Ignora ids
+ * ajenos o de otro objeto. Devuelve cuántos entraron (los que ya estaban no cuentan).
+ */
 export async function addListMembers(
   userId: string,
   listId: string,
-  contactIds: string[],
+  recordIds: string[],
 ): Promise<number> {
-  const list = await getDb()
-    .prepare("SELECT 1 FROM crm_lists WHERE id = ? AND user_id = ? AND kind = 'static'")
-    .get(listId, userId);
-  if (!list) return 0;
-  contactIds = await ownedContactIds(userId, contactIds);
-  if (!contactIds.length) return 0;
+  const db = getDb();
+  const entity = await staticListEntity(userId, listId, db);
+  if (!entity) return 0;
+  recordIds = await ownedRecordIds(userId, entity, recordIds, db);
+  if (!recordIds.length) return 0;
   await ensureMigrated();
   const tx = await getClient().transaction();
   const tdb = txDb(tx);
   let added = 0;
   try {
     const insert = tdb.prepare(
-      'INSERT OR IGNORE INTO crm_list_members (list_id, contact_id) VALUES (?, ?)',
+      entity === 'contacts'
+        ? 'INSERT OR IGNORE INTO crm_list_members (list_id, contact_id) VALUES (?, ?)'
+        : 'INSERT OR IGNORE INTO crm_list_records (list_id, record_id) VALUES (?, ?)',
     );
-    for (const contactId of contactIds) added += (await insert.run(listId, contactId)).changes;
+    for (const recordId of recordIds) added += (await insert.run(listId, recordId)).changes;
     await tx.commit();
   } catch (e) {
     await tx.rollback();
@@ -3834,18 +3960,23 @@ export async function addListMembers(
   return added;
 }
 
+/** Saca un registro de una lista estática del workspace (de cualquier objeto). */
 export async function removeListMember(
   userId: string,
   listId: string,
-  contactId: string,
+  recordId: string,
 ): Promise<boolean> {
+  const db = getDb();
+  const entity = await staticListEntity(userId, listId, db);
+  if (!entity) return false;
   return (
-    (await getDb()
+    (await db
       .prepare(
-        `DELETE FROM crm_list_members WHERE list_id = ? AND contact_id = ?
-         AND list_id IN (SELECT id FROM crm_lists WHERE user_id = ?)`,
+        entity === 'contacts'
+          ? 'DELETE FROM crm_list_members WHERE list_id = ? AND contact_id = ?'
+          : 'DELETE FROM crm_list_records WHERE list_id = ? AND record_id = ?',
       )
-      .run(listId, contactId, userId)).changes > 0
+      .run(listId, recordId)).changes > 0
   );
 }
 

@@ -331,7 +331,7 @@
     "otherAccounts": "Conectar Gmail u Outlook",
     "importLink": "o importá desde inbox-zero",
     "searchTitle": "No se encontró nada",
-    "searchBody": "La búsqueda mira nombres, números, emails, el texto de los mensajes, audios transcriptos y nombres de archivos, también en Archivados. Filtros: from:ana, from:me, in:\"Familia\", has:media, has:link, before:2026-01-31, after:2025-12-01.",
+    "searchBody": "La búsqueda mira nombres, números, emails, el texto de los mensajes, audios transcriptos y nombres de archivos, también en Archivados. Filtros: from:ana, from:me, in:\"Familia\", to:, cc:, subject:, filename:, has:media, has:attachment, has:link, is:unread, is:starred, before:2026-01-31, after:2025-12-01.",
     "zeroBody": "Está todo resuelto. Lo nuevo llega acá.",
     "view": {
       "inbox": "Bandeja en cero",
@@ -716,6 +716,8 @@
       "signatureSaved": "Firma guardada",
       "readReceipts": "Confirmación de lectura",
       "readReceiptsHelp": "Los correos que mandás desde Inbox con esta cuenta llevan una imagen diminuta. Cuando la app de correo de quien lo recibe la carga, el hilo muestra cuándo se abrió, y la primera apertura te llega como aviso. Algunas apps cargan las imágenes al recibir el correo (Protección de privacidad de Apple Mail), y con las imágenes bloqueadas no se ve la apertura.",
+      "autoDrafts": "Escribir borradores de respuesta con IA",
+      "autoDraftsHelp": "Cuando a esta cuenta llega un correo que pregunta algo, la IA deja un borrador de respuesta en el hilo, con tu voz. Nunca sale solo: lo revisás, lo cambiás o lo borrás. Nunca reemplaza algo que estabas escribiendo, y saltea los boletines y los correos viejos.",
       "autoRemind": "Recordarme si no contestan",
       "autoRemindHelp": "Cuando un correo que mandás desde Inbox con esta cuenta pregunta algo (una pregunta, o \"avisame\"), el hilo queda con un recordatorio. Si nadie contesta para entonces, vuelve arriba de la bandeja. Una respuesta lo borra, y un recordatorio que pusiste a mano queda.",
       "autoRemindOff": "Apagado",

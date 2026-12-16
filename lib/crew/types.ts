@@ -47,6 +47,10 @@ export const LIMITS = {
   followUps: 20,
   /** Salida que se guarda de cada ronda anterior (el final), en caracteres. */
   turnLog: 20_000,
+  /** El comando de preparación del entorno de un repo, en caracteres. */
+  setup: 4000,
+  /** Minutos que puede tardar la preparación del entorno antes de que se corte. */
+  setupMinutes: 10,
 } as const;
 
 /** Una ronda anterior de una tarea: el pedido original o un seguimiento, ya terminada. */
@@ -91,6 +95,14 @@ export interface TaskDto {
   finishedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** El entorno de un repo: el comando que prepara la VM antes del agente (instalar dependencias, generar archivos). */
+export interface RepoEnvDto {
+  repo: string;
+  setup: string;
+  updatedAt: string | null;
+  updatedBy: string;
 }
 
 export interface RepoOption {

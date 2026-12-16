@@ -14,6 +14,7 @@
  *   del esquema (se leen de SQLite, no hay que mantener una lista a mano), y
  *   las columnas que el DELETE pone en NULL (ON DELETE SET NULL);
  * - los tags del registro (los borra un trigger, no una FK);
+ * - en empresas y deals, sus listas estáticas (crm_list_records, también por trigger);
  * - las actividades propias: las que solo apuntan a registros que se borran
  *   en la misma operación (las que además apuntan a otro registro vivo se
  *   quedan con él);
@@ -222,6 +223,13 @@ export async function trashRecords(
         .prepare('SELECT * FROM crm_record_tags WHERE user_id = ? AND entity = ? AND record_id = ?')
         .all(userId, entity, id)) as Row[];
       if (tags.length) snap.tables.push({ table: 'crm_record_tags', rows: tags.map(encodeRow) });
+      // Las listas estáticas de empresas y deals (las borra un trigger, no una FK; las de contactos van por su FK).
+      if (entity === 'company' || entity === 'deal') {
+        const inLists = (await db
+          .prepare('SELECT r.* FROM crm_list_records r JOIN crm_lists l ON l.id = r.list_id WHERE r.record_id = ? AND l.user_id = ?')
+          .all(id, userId)) as Row[];
+        if (inLists.length) snap.tables.push({ table: 'crm_list_records', rows: inLists.map(encodeRow) });
+      }
       // Actividades propias de este registro (las de la operación que lo nombran).
       const mine = ownActs.length
         ? ((await db

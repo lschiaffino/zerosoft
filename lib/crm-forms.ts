@@ -213,7 +213,7 @@ async function cleanSettings(workspaceId: string, patch: Partial<FormSettings>, 
   const out = { ...patch };
   if (out.ownerId && !(await isWorkspacePerson(workspaceId, out.ownerId, db))) throw new FormError('invalid_owner');
   if (out.listId) {
-    const ok = await db.prepare("SELECT 1 FROM crm_lists WHERE id = ? AND user_id = ? AND kind = 'static'").get(out.listId, workspaceId);
+    const ok = await db.prepare("SELECT 1 FROM crm_lists WHERE id = ? AND user_id = ? AND kind = 'static' AND entity NOT IN ('companies', 'deals')").get(out.listId, workspaceId);
     if (!ok) throw new FormError('invalid_list');
   }
   if (out.sequenceId) {
