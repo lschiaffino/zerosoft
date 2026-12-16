@@ -4074,6 +4074,7 @@ section.pb-body, section.pb-qs, section.pb-runs { padding: 0; }
 .crm-dq-value { font-family: var(--mono); font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--ui-hover); padding: 1px 4px; }
 .crm-dq-value.is-suggestion { color: var(--ok-ink); }
 .crm-dq-issues td, .crm-dq-kinds td { vertical-align: top; }
+.crm-dq-kinds .cell-sub { white-space: normal; overflow: visible; text-overflow: clip; }
 .crm-dq-issues .cell-name, .crm-dq-props .cell-name, .crm-dq-imports .cell-name { display: block; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crm-dq-fix { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .crm-dq-fix-error { max-width: 28ch; text-align: right; }
@@ -4087,6 +4088,23 @@ section.pb-body, section.pb-qs, section.pb-runs { padding: 0; }
   .crm-dq-cards { gap: 10px; }
   .crm-dq-card { padding: 14px 16px; }
   .crm-dq-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .crm-dq-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  /* A 390 las tablas pasan a filas apiladas: todo a la vista (y el botón) sin scroll. */
+  .crm-dq-section .crm-table { display: block; min-width: 0; width: 100%; }
+  .crm-dq-section .crm-table thead { display: none; }
+  .crm-dq-section .crm-table tbody { display: block; }
+  .crm-dq-section .crm-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px; align-items: center; }
+  .crm-dq-section .crm-table tr + tr { border-top: var(--stroke-rule) solid var(--line); }
+  .crm-dq-section .crm-table td { display: block; height: auto; padding: 0; border: 0; min-width: 0; background: none; }
+  .crm-dq-section .crm-table tbody tr:hover { background: var(--brand-enamel); }
+  .crm-dq-section .crm-table td:first-child { grid-column: 1 / -1; }
+  .crm-dq-section .crm-table td.num { text-align: left; }
+  .crm-dq-section tr.is-marked { background: var(--ui-selected); }
+  .crm-dq-section .crm-table td.cell-actions:empty { display: none; }
+  .crm-dq-issues td:nth-child(2), .crm-dq-issues td:nth-child(3), .crm-dq-issues td:nth-child(4) { grid-column: 1; }
+  .crm-dq-issues td:nth-child(5) { grid-column: 2; grid-row: 2 / span 3; }
+  .crm-dq-issues td:nth-child(4)::before { content: '\2192\00a0'; color: var(--dim); }
+  .crm-dq-section .cell-name { max-width: 100%; }
 }
 .crm-export-status { font-weight: 500; }
 .crm-export-status.is-done { color: var(--ok, var(--ink)); }
