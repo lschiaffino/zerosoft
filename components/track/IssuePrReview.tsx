@@ -4,7 +4,7 @@ import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import { parsePatch, type DiffFile, type DiffLine } from '@/lib/crew/types';
+import { parsePatch, type DiffFile } from '@/lib/crew/types';
 import type { TrackIssueLink } from '@/lib/track-github';
 import {
   DIFF_VIEW_STORAGE,
