@@ -140,10 +140,12 @@ describe('respuesta automática', () => {
 
   it('con el Gmail de prueba: sale solo a quien escribió, marcada, y el hilo sigue en Para responder', async () => {
     const w = await world('Vuelvo el lunes.');
-    const t = await w.incoming('sofia@example.test');
+    // El correo llegó hace un momento (después de prenderla): la respuesta automática es lo más nuevo del hilo.
+    await getDb().prepare('UPDATE inbox_accounts SET away_since = ? WHERE id = ?').run(new Date(Date.now() - 60_000).toISOString(), w.mail.id);
+    const t = await w.incoming('sofia@example.test', { at: new Date(Date.now() - 30_000).toISOString() });
     const before = await getThreadRow(w.owner, t.id);
     expect(before.last_from_me).toBe(0);
-    await runAwayReplies(later(2000));
+    await runAwayReplies(new Date());
     const rows = (await getDb().prepare('SELECT from_me, body, email_to, meta FROM inbox_messages WHERE thread_id = ? ORDER BY sent_at').all(t.id)) as Array<{ from_me: number; body: string; email_to: string; meta: string | null }>;
     const reply = rows.find((r) => r.from_me === 1);
     expect(reply?.body).toContain('Vuelvo el lunes.');

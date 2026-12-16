@@ -126,8 +126,10 @@ export async function runAwayReplies(now = new Date(), deadline = Date.now() + 2
       out.skipped++;
       continue;
     }
+    // Lo que la lista muestra del hilo, antes de mandar (guardar el mensaje cambia también la fila que se pasa).
+    const keep = [thread.last_from_me, thread.preview, thread.last_sender ?? '', thread.last_kind ?? '', thread.last_status ?? '', thread.unread] as const;
     try {
-      await send(account, thread, (account.away_text ?? '').trim());
+      await send(account, { ...thread }, (account.away_text ?? '').trim());
     } catch {
       await releaseSender(account.id, c.sender, held.prev).catch(() => null);
       out.failed++;
@@ -136,7 +138,7 @@ export async function runAwayReplies(now = new Date(), deadline = Date.now() + 2
     // El hilo queda como estaba antes de la respuesta automática: la persona todavía tiene que contestar.
     await db
       .prepare('UPDATE inbox_threads SET last_from_me = ?, preview = ?, last_sender = ?, last_kind = ?, last_status = ?, unread = ? WHERE id = ?')
-      .run(thread.last_from_me, thread.preview, thread.last_sender ?? '', thread.last_kind ?? '', thread.last_status ?? '', thread.unread, thread.id);
+      .run(...keep, thread.id);
     out.sent++;
   }
   return out;

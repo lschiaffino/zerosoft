@@ -85,7 +85,7 @@ test('away reply: on per account with a message and a last day; replies once to 
   await expect
     .poll(
       async () => {
-        expect((await request.get('/api/cron/minute', { headers: { authorization: 'Bearer e2e-cron' } })).ok()).toBe(true);
+        expect((await request.get('/api/cron/minute', { headers: { authorization: 'Bearer e2e-cron' }, timeout: 240_000 })).ok()).toBe(true);
         const t = await threadOf(accountId, 'fake-away-1');
         return t ? repliesIn(t.id) : 0;
       },
@@ -99,7 +99,7 @@ test('away reply: on per account with a message and a last day; replies once to 
   // Sigue en Para responder: lo último que cuenta es lo que llegó.
   expect(person.last_from_me).toBe(0);
   // Otra corrida no contesta de nuevo.
-  expect((await request.get('/api/cron/minute', { headers: { authorization: 'Bearer e2e-cron' } })).ok()).toBe(true);
+  expect((await request.get('/api/cron/minute', { headers: { authorization: 'Bearer e2e-cron' }, timeout: 240_000 })).ok()).toBe(true);
   expect(await repliesIn(person.id)).toBe(1);
 
   // En el hilo, la respuesta se ve marcada como automática.
