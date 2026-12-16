@@ -26,7 +26,8 @@
     "videos": "Videos",
     "crmSettings": "CRM settings",
     "analytics": "Analytics",
-    "meetings": "Meetings"
+    "meetings": "Meetings",
+    "workspace": "Sales workspace"
   },
   "switcher": {
     "product": "Product",
@@ -6988,6 +6989,50 @@
       "whatsappOutcomes": "WhatsApp outcomes",
       "lifecycleAuto": "Automatic lifecycle stage",
       "autoCreateCompany": "Create companies from email domains"
+    }
+  },
+  "workspace": {
+    "title": "Sales workspace",
+    "descriptionMine": "Your day in one place: meetings, tasks to do, open leads and what your buyers did.",
+    "descriptionOf": "The day of {name}: meetings, tasks to do, open leads and what their buyers did.",
+    "ownerLabel": "Person",
+    "me": "Me",
+    "privateChat": "Private chat",
+    "stats": {
+      "meetings": "Meetings today",
+      "tasks": "Tasks due",
+      "leads": "Open leads",
+      "feed": "Buyer activity, {days} days"
+    },
+    "schedule": {
+      "title": "Today's schedule",
+      "all": "Meetings",
+      "empty": "No meetings today.",
+      "untitled": "Meeting"
+    },
+    "tasks": {
+      "title": "Tasks to do",
+      "all": "All tasks",
+      "empty": "Nothing overdue or due today.",
+      "untitled": "Task",
+      "overdue": "Overdue",
+      "start": "{count, plural, one {Start # task} other {Start # tasks}}"
+    },
+    "feed": {
+      "title": "Buyer activity",
+      "empty": "Nothing from buyers in the last {days} days. Opens and clicks of tracked emails, forms sent and shared documents that were opened show up here.",
+      "opened": "{who} opened an email",
+      "clicked": "{who} clicked a link",
+      "clickedDetail": "{subject} · {host}",
+      "someone": "A contact",
+      "noSubject": "(no subject)",
+      "submitted": "{who} filled out a form",
+      "viewed": "{who} opened a document"
+    },
+    "leads": {
+      "title": "Open leads",
+      "all": "All leads",
+      "empty": "No open leads."
     }
   },
   "dataQuality": {

@@ -318,6 +318,7 @@ export default async function AppLayout(
                 { href: '/app/time/settings', label: tSide('appSettings') },
                 { href: '/app/crew/settings', label: tSide('appSettings') },
                 { href: '/app/crm', label: tCrm('tabs.overview') },
+                { href: '/app/crm/workspace', label: tCrm('workspace.title') },
                 { href: '/app/crm/contacts', label: tCrm('tabs.contacts') },
                 { href: '/app/crm/contacts/duplicates', label: tCrm('contacts.dupes.title') },
                 { href: '/app/crm/companies', label: tCrm('tabs.companies') },
@@ -602,6 +603,7 @@ export default async function AppLayout(
             },
             crm: {
               overview: tCrm('tabs.overview'),
+              workspace: tCrm('tabs.workspace'),
               contacts: tCrm('tabs.contacts'),
               companies: tCrm('tabs.companies'),
               deals: tCrm('tabs.deals'),

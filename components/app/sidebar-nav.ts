@@ -78,6 +78,7 @@ export interface SidebarLabels {
   link: { overview: string; links: string; new: string; bio: string; analytics: string; bulk: string; domains: string };
   crm: {
     overview: string;
+    workspace: string;
     contacts: string;
     companies: string;
     deals: string;
@@ -618,7 +619,13 @@ export function buildNav(
 
     case 'crm':
       return [
-        { items: [{ href: '/app/crm', label: labels.crm.overview, active: pathname === '/app/crm', icon: 'overview' }] },
+        {
+          items: [
+            { href: '/app/crm', label: labels.crm.overview, active: pathname === '/app/crm', icon: 'overview' },
+            // El día del vendedor (Sales Workspace de HubSpot): reuniones, tareas, leads y aperturas.
+            { href: '/app/crm/workspace', label: labels.crm.workspace, active: at('/app/crm/workspace'), icon: 'myTasks' },
+          ],
+        },
         {
           section: labels.records,
           tour: 'crm-records',

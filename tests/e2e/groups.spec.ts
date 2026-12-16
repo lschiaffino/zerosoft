@@ -104,6 +104,9 @@ test('bandeja: llega un mensaje, se responde, nota interna y ticket desde el men
   // Responder con Enter.
   const composer = page.getByLabel('WhatsApp', { exact: true });
   await composer.fill('Hi Ana, resending it now.');
+  // El campo ya tomó el texto (aparece Enviar): recién ahí Enter lo manda. Con el CI cargado, el estado del campo
+  // puede llegar un instante después del fill y un Enter en ese hueco no manda nada (el texto queda como borrador).
+  await expect(page.getByTestId('composer-send')).toBeEnabled();
   await composer.press('Enter');
   await expect(page.locator('.gr-msg-out', { hasText: 'Hi Ana, resending it now.' }).getByText('Sent')).toBeVisible();
   // Ya no espera respuesta.
