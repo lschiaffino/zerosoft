@@ -3,7 +3,8 @@
  *
  * Una página para admins con lo que conviene limpiar:
  * - Problemas de formato en contactos y empresas: espacios de más, nombres
- *   todo en minúsculas o mayúsculas, emails con mayúsculas o inválidos y
+ *   todo en minúsculas o mayúsculas, emails con mayúsculas o inválidos,
+ *   teléfonos que no son un número (letras, muy cortos o muy largos) y
  *   dominios con protocolo, www o ruta. Cada uno trae una sugerencia (salvo el
  *   email inválido, que se corrige a mano) que se aplica de a uno o todos.
  * - Duplicados de contactos y empresas (cuentan los grupos de las páginas de
@@ -22,10 +23,10 @@ import { listCustomFields, parseCustom, updateCompany, updateContact } from './c
 export const DQ_ENTITIES = ['contact', 'company'] as const;
 export type DqEntity = (typeof DQ_ENTITIES)[number];
 
-export const DQ_FIELDS = { contact: ['first_name', 'last_name', 'email'], company: ['name', 'domain'] } as const;
+export const DQ_FIELDS = { contact: ['first_name', 'last_name', 'email', 'phone'], company: ['name', 'domain', 'phone'] } as const;
 export type DqField = (typeof DQ_FIELDS)[DqEntity][number];
 
-export const DQ_KINDS = ['whitespace', 'capitalization', 'email_case', 'email_invalid', 'domain_format'] as const;
+export const DQ_KINDS = ['whitespace', 'capitalization', 'email_case', 'email_invalid', 'phone_invalid', 'domain_format'] as const;
 export type DqKind = (typeof DQ_KINDS)[number];
 
 /** Registros que se revisan por objeto (los más nuevos). */
@@ -48,6 +49,21 @@ export interface DqIssue {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
+
+/** Una extensión al final: "ext. 12", "ext 12", "x12", "#12" (no cuenta para los dígitos del número). */
+const PHONE_EXT_RE = /\s*(?:ext\.?|x|#)\s*\d{1,6}$/i;
+
+/**
+ * ¿Un teléfono es un número? Solo dígitos, espacios, +, guiones, puntos, barras y
+ * paréntesis (más una extensión al final), un + solo al principio y entre 7 y 15
+ * dígitos (el largo de E.164). Sin libreta de países: no se corrige solo.
+ */
+export function validPhone(v: string): boolean {
+  const main = v.trim().replace(PHONE_EXT_RE, '');
+  if (!/^\+?[\d\s\-./()]+$/.test(main)) return false;
+  const digits = main.replace(/\D/g, '').length;
+  return digits >= 7 && digits <= 15;
+}
 
 /** Espacios alrededor fuera y uno solo entre palabras. */
 export function collapseSpaces(v: string): string {
@@ -80,6 +96,12 @@ export function checkField(entity: DqEntity, field: DqField, raw: string): { kin
     if (clean !== clean.toLowerCase()) return { kind: 'email_case', suggestion: clean.toLowerCase() };
     return null;
   }
+  if (field === 'phone') {
+    if (!validPhone(value)) return { kind: 'phone_invalid', suggestion: null };
+    const spaced = collapseSpaces(value);
+    if (spaced !== value) return { kind: 'whitespace', suggestion: spaced };
+    return null;
+  }
   if (entity === 'company' && field === 'domain') {
     const clean = cleanDomain(value);
     if (clean && clean !== value) return { kind: 'domain_format', suggestion: clean };
@@ -98,11 +120,13 @@ interface ContactScanRow {
   first_name: string;
   last_name: string;
   email: string;
+  phone: string;
 }
 interface CompanyScanRow {
   id: string;
   name: string;
   domain: string;
+  phone: string;
 }
 
 const contactName = (r: ContactScanRow) => collapseSpaces(`${r.first_name} ${r.last_name}`) || r.email.trim();
@@ -110,14 +134,14 @@ const contactName = (r: ContactScanRow) => collapseSpaces(`${r.first_name} ${r.l
 async function scanContacts(userId: string, db: Db, ids?: string[]): Promise<ContactScanRow[]> {
   const only = ids ? ` AND id IN (${ids.map(() => '?').join(',')})` : '';
   return (await db
-    .prepare(`SELECT id, first_name, last_name, email FROM crm_contacts WHERE user_id = ?${only} ORDER BY created_at DESC, id DESC LIMIT ${DQ_SCAN_MAX}`)
+    .prepare(`SELECT id, first_name, last_name, email, phone FROM crm_contacts WHERE user_id = ?${only} ORDER BY created_at DESC, id DESC LIMIT ${DQ_SCAN_MAX}`)
     .all(userId, ...(ids ?? []))) as ContactScanRow[];
 }
 
 async function scanCompanies(userId: string, db: Db, ids?: string[]): Promise<CompanyScanRow[]> {
   const only = ids ? ` AND id IN (${ids.map(() => '?').join(',')})` : '';
   return (await db
-    .prepare(`SELECT id, name, domain FROM crm_companies WHERE user_id = ?${only} ORDER BY created_at DESC, id DESC LIMIT ${DQ_SCAN_MAX}`)
+    .prepare(`SELECT id, name, domain, phone FROM crm_companies WHERE user_id = ?${only} ORDER BY created_at DESC, id DESC LIMIT ${DQ_SCAN_MAX}`)
     .all(userId, ...(ids ?? []))) as CompanyScanRow[];
 }
 
@@ -125,13 +149,13 @@ function issuesOf(contacts: ContactScanRow[], companies: CompanyScanRow[]): DqIs
   const out: DqIssue[] = [];
   for (const r of contacts) {
     for (const field of DQ_FIELDS.contact) {
-      const hit = checkField('contact', field, r[field]);
+      const hit = checkField('contact', field, r[field] ?? '');
       if (hit) out.push({ entity: 'contact', id: r.id, name: contactName(r), field, value: r[field], ...hit });
     }
   }
   for (const r of companies) {
     for (const field of DQ_FIELDS.company) {
-      const hit = checkField('company', field, r[field]);
+      const hit = checkField('company', field, r[field] ?? '');
       if (hit) out.push({ entity: 'company', id: r.id, name: collapseSpaces(r.name) || r.domain.trim(), field, value: r[field], ...hit });
     }
   }
@@ -150,8 +174,8 @@ export interface DqFixTarget {
   field: DqField;
 }
 
-const CONTACT_INPUT = { first_name: 'firstName', last_name: 'lastName', email: 'email' } as const;
-const COMPANY_INPUT = { name: 'name', domain: 'domain' } as const;
+const CONTACT_INPUT = { first_name: 'firstName', last_name: 'lastName', email: 'email', phone: 'phone' } as const;
+const COMPANY_INPUT = { name: 'name', domain: 'domain', phone: 'phone' } as const;
 
 /**
  * Aplica la sugerencia a cada campo pedido (o a todos los del tipo `kind`, de

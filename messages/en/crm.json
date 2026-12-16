@@ -7028,6 +7028,7 @@
       "capitalization": "Capitalization",
       "email_case": "Email in capitals",
       "email_invalid": "Invalid email",
+      "phone_invalid": "Invalid phone",
       "domain_format": "Domain format"
     },
     "kindHelp": {
@@ -7035,6 +7036,7 @@
       "capitalization": "First or last names written all in lowercase or all in capitals.",
       "email_case": "Emails with capital letters. They are stored in lowercase.",
       "email_invalid": "Emails without a valid address. They have to be fixed by hand.",
+      "phone_invalid": "Phone numbers with letters, or too short or too long to be a number (7 to 15 digits). They have to be fixed by hand.",
       "domain_format": "Company domains with http://, www or a path."
     },
     "field": {
@@ -7042,7 +7044,8 @@
       "last_name": "Last name",
       "email": "Email",
       "name": "Company name",
-      "domain": "Domain"
+      "domain": "Domain",
+      "phone": "Phone"
     },
     "entity": {
       "contact": "Contact",
