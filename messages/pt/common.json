@@ -1279,6 +1279,7 @@
     "count": "{n, plural, =0 {Sem resultados} one {# resultado} other {# resultados}}",
     "checked": "ativo",
     "placeholder": "{base} ou / para comandos",
+    "fieldsHelp": "Uma palavra entre chaves, como '{data}', é um campo para preencher: fica selecionada ao inserir a resposta e Tab passa para a próxima.",
     "menuItem": "Comandos",
     "aiCommands": {
       "write": {

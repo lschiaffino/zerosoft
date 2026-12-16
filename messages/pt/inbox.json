@@ -757,7 +757,7 @@
       "shortcut": "Atalho",
       "shortcutHelp": "Letras e números, sem espaços. Digitar ;atalho encontra o snippet.",
       "body": "Texto",
-      "variables": "'{nome}' e '{primeiro_nome}' são trocados pelo nome da conversa.",
+      "variables": "'{nome}', '{primeiro_nome}' e '{sobrenome}' são trocados pelo nome da conversa. Qualquer outra palavra entre chaves, como '{data}', é um campo para preencher: fica selecionado ao inserir o snippet e Tab passa para o próximo.",
       "cancel": "Cancelar",
       "save": "Salvar",
       "mineLabel": "Seus snippets",
