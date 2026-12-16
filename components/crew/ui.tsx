@@ -59,6 +59,8 @@ const KNOWN_ERRORS = new Set([
   'too_many_follow_ups',
   'branch_moved',
   'restore_failed',
+  'setup_failed',
+  'forbidden',
 ]);
 
 /** Texto de un código de error de Crew en el idioma de la UI. */
