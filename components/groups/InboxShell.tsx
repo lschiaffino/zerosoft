@@ -3,7 +3,7 @@
 import { matchesChatName } from '@/lib/chat-search-rank';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useSelectedLayoutSegment } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useKeyShortcut } from '@/components/app/QuickModal';
@@ -71,6 +71,8 @@ import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
 import { useWaLive } from '@/lib/wa-live-client';
 import { linesDraftKey, linesOutbox, unsentLines } from './optimistic';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
+import ClientChat, { preloadChatThread } from './ClientChat';
+import { prefetchChat } from './chat-cache';
 import { useNearEnd } from '@/components/app/useNearEnd';
 import DebouncedInput from '@/components/app/DebouncedInput';
 // Registra el último clic del mouse antes de abrir un chat (el campo se enfoca al abrirlo: lib/ui/focus-on-open).
@@ -164,8 +166,10 @@ interface CachedList {
 interface InboxCtx {
   rows: ChatDto[];
   refresh: () => void;
+  /** Abre un chat sin pedir la página al servidor (ver `openChat` en InboxShell). null fuera de la bandeja. */
+  openChat: ((id: string) => void) | null;
 }
-const Ctx = createContext<InboxCtx>({ rows: [], refresh: () => {} });
+const Ctx = createContext<InboxCtx>({ rows: [], refresh: () => {}, openChat: null });
 
 interface DroppedNumber {
   id: string;
@@ -196,6 +200,14 @@ function chatIdFromPath(pathname: string): string | null {
   const m = /\/app\/lines\/inbox\/([^/?#]+)/.exec(pathname);
   return m ? decodeURIComponent(m[1]) : null;
 }
+
+/** La raíz de la bandeja en la URL de esta página (con el idioma), o null fuera de ella. */
+function inboxRoot(pathname: string): string | null {
+  return /^(.*\/app\/lines\/inbox)(?:\/[^/]+)?\/?$/.exec(pathname)?.[1] ?? null;
+}
+
+/** Cuánto se apoya el mouse sobre una fila antes de adelantar el pedido de su chat. */
+const INTENT_DWELL_MS = 70;
 
 /**
  * Bandeja de Groups: la lista con filtros y búsqueda (esta columna) y el
@@ -294,6 +306,25 @@ export default function InboxShell({
   const params = useSearchParams();
   const listId = params.get('list');
   const current = chatIdFromPath(pathname);
+  // El chat que armó el servidor (la página hija) y si sigue siendo el de la URL. Abrir otro desde la lista cambia
+  // solo la URL (openChat): ese chat lo arma ClientChat. Volver al del servidor después de haberlo dejado también
+  // va por ClientChat (con su copia al día), no con lo que el servidor mandó al cargar la página.
+  const serverChat = useSelectedLayoutSegment();
+  const [leftServerChat, setLeftServerChat] = useState<string | null>(null);
+  useEffect(() => {
+    if (serverChat && current !== serverChat) setLeftServerChat(serverChat);
+  }, [serverChat, current]);
+  const serverChatShown = !current || (current === serverChat && leftServerChat !== serverChat);
+  // El código del chat se baja cuando el navegador queda libre después de pintar la lista (abrir uno no lo espera).
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(() => void preloadChatThread().catch(() => null), { timeout: 4000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(() => void preloadChatThread().catch(() => null), 1500);
+    return () => window.clearTimeout(id);
+  }, []);
   const switchingTo = useSwitchingTo();
   const [line, setLine] = useState(
     numbers.some((n) => n.id === initialLine) || (lineGroupOf(initialLine) && numbers.some((n) => n.groupId === lineGroupOf(initialLine))) ? initialLine : 'all',
@@ -689,11 +720,15 @@ export default function InboxShell({
   // servidor: la URL cambia con pushState (atrás y adelante funcionan) y solo se vuelve a pedir la lista. El chat
   // abierto y lo escrito en el composer quedan como están. Un link a la bandeja con ?list= o ?folder= (el sidebar)
   // se aplica sobre el chat abierto.
-  useShallowLinks((url) => {
+  useShallowLinks((url, link) => {
     const here = window.location.pathname;
     if (url.pathname === here) return `${here}${url.search}`;
     const root = /^(.*\/app\/lines\/inbox)(?:\/[^/]+)?$/.exec(here)?.[1];
     if (root && url.pathname === root && (url.searchParams.has('list') || url.searchParams.has('folder'))) return `${here}${url.search}`;
+    // Un link a un chat de la bandeja (desde otra parte de la pantalla): se abre acá, sin pedir la página. Las filas de
+    // la lista lo hacen en su propio clic (con la selección y el aviso de cambio de chat).
+    if (link.hasAttribute('data-open-chat')) return null;
+    if (root && url.pathname.startsWith(`${root}/`) && /^[^/]+$/.test(url.pathname.slice(root.length + 1))) return `${url.pathname}${url.search}`;
     return null;
   });
 
@@ -791,17 +826,32 @@ export default function InboxShell({
 
   const refresh = useCallback(() => void load(true), [load]);
 
+  /**
+   * Abrir un chat: sin ir al servidor por la página. La URL cambia con pushState (atrás, adelante y el link andan) y
+   * el chat se arma acá (./ClientChat.tsx): con la copia de la pestaña si ya se vio, si no apenas llega. Con la lista,
+   * carpeta y filtros de la URL. Fuera de la bandeja (no debería pasar), la navegación de siempre.
+   */
+  const openChat = useCallback(
+    (id: string) => {
+      const suffix = inboxQuery(listId, folderSel);
+      const root = inboxRoot(window.location.pathname);
+      if (!root) return router.push(`/app/lines/inbox/${id}${suffix}`);
+      pushUrl(`${root}/${encodeURIComponent(id)}${suffix}`);
+    },
+    [listId, folderSel, router],
+  );
+
   const go = useCallback(
     (delta: number) => {
       if (rows.length === 0) return;
       const i = rows.findIndex((r) => r.id === current);
       const next = rows[Math.min(rows.length - 1, Math.max(0, i < 0 ? 0 : i + delta))];
-      if (next) {
+      if (next && next.id !== current) {
         markChatSwitch(next.id);
-        router.push(`/app/lines/inbox/${next.id}${inboxQuery(listId, folderSel)}`);
+        openChat(next.id);
       }
     },
-    [rows, current, router, listId, folderSel],
+    [rows, current, openChat],
   );
   useKeyShortcut('/', () => searchRef.current?.focus());
   useKeyShortcut('j', () => go(1));
@@ -858,7 +908,7 @@ export default function InboxShell({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const value = useMemo(() => ({ rows, refresh }), [rows, refresh]);
+  const value = useMemo(() => ({ rows, refresh, openChat }), [rows, refresh, openChat]);
   const unreadChats = unreadTotal ?? rows.filter((r) => r.unread > 0 && !r.muted).length;
   useEffect(() => {
     const prev = document.title;
@@ -1019,7 +1069,7 @@ export default function InboxShell({
         divider: true,
         onSelect: () => {
           requestChatInfo(c.id);
-          if (current !== c.id) router.push(`/app/lines/inbox/${c.id}${listSuffix}`);
+          if (current !== c.id) openChat(c.id);
         },
       },
       // Exportar mensajes: solo admins (el servidor también lo frena).
@@ -1118,6 +1168,20 @@ export default function InboxShell({
         )}
         <Link
           href={`/app/lines/inbox/${c.id}${listSuffix}`}
+          // Abrir no pide la página (openChat): precargarla para cada fila a la vista era trabajo de más en el celular.
+          prefetch={false}
+          data-open-chat
+          onPointerEnter={(e) => {
+            if (e.pointerType !== 'mouse' || showCheck || c.id === current) return;
+            void preloadChatThread().catch(() => null);
+            const el = e.currentTarget;
+            const timer = window.setTimeout(() => prefetchChat(c.id), INTENT_DWELL_MS);
+            el.addEventListener('pointerleave', () => window.clearTimeout(timer), { once: true });
+          }}
+          onPointerDown={(e) => {
+            // Mouse o lápiz: entre apretar y soltar ya sale el pedido. Con el dedo, tocar también es empezar a deslizar.
+            if (e.pointerType !== 'touch' && e.button === 0 && !showCheck && c.id !== current) prefetchChat(c.id);
+          }}
           onClick={(e) => {
             if (showCheck) {
               e.preventDefault();
@@ -1125,10 +1189,14 @@ export default function InboxShell({
               return;
             }
             // Abrir en otra pestaña no cambia el chat de esta.
-            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
+            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+              if (e.defaultPrevented) return;
+              e.preventDefault();
               // Volver al chat abierto mientras se abría otro cancela ese cambio.
-              if (c.id !== current) markChatSwitch(c.id);
-              else if (switchingTo) markChatSwitch(null);
+              if (c.id !== current) {
+                markChatSwitch(c.id);
+                openChat(c.id);
+              } else if (switchingTo) markChatSwitch(null);
             }
           }}
           className={`gr-row${isOpen ? ' is-active' : ''}${c.unread > 0 ? ' is-unread' : ''}`}
@@ -1500,9 +1568,9 @@ export default function InboxShell({
           else if (kind === 'groups') setFilters({ waiting: 'yes', kinds: ['group'], assignees: [NONE] });
           else if (kind === 'sla' || kind === 'tickets') router.push('/app/lines/tickets');
           else if (kind === 'tasks') router.push('/app/lines/tasks');
-          else if (chats[0]) router.push(`/app/lines/inbox/${chats[0].id}${listSuffix}`);
+          else if (chats[0]) openChat(chats[0].id);
         }}
-        onOpenChat={(id) => router.push(`/app/lines/inbox/${id}${listSuffix}`)}
+        onOpenChat={(id) => openChat(id)}
       />
     ) : null;
 
@@ -1873,7 +1941,8 @@ export default function InboxShell({
             </ul>
           )}
         </section>
-        {children}
+        {/* El chat de la página (la primera carga o una navegación del servidor) o el abierto desde la lista. */}
+        {serverChatShown ? children : <ClientChat key={current} id={current!} />}
         <PanelSplitters me={me} hasDetails={!detailsHidden} labels={{ list: t('inbox.resizeList'), details: t('inbox.resizeDetails'), hint: t('inbox.resizeHint') }} />
       </div>
       <FilterPanel

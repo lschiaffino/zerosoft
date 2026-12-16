@@ -15,6 +15,8 @@ const SHARED = ['media', 'docs', 'links', 'starred', 'notes'] as const;
  * El chat y sus miembros. Para el panel del chat: ?shared=media|docs|links|starred|notes (lo compartido, los
  * destacados y las notas internas, como la info de WhatsApp) y ?part=deals (los negocios del CRM del contacto o la
  * empresa vinculados, con la visibilidad del CRM de quien mira) y ?part=ai (si hay IA para la pestaña AI).
+ * ?part=page: todo lo que muestra el chat abierto, lo mismo que la página /app/lines/inbox/[id] (lib/groups-page.ts),
+ * para abrirlo desde la lista sin pedir la página entera (components/groups/ClientChat.tsx).
  */
 export async function GET(req: Request, ctx: Ctx) {
   const s = await groupsSession();
@@ -33,6 +35,13 @@ export async function GET(req: Request, ctx: Ctx) {
     } catch (err) {
       return handleGroupsError(err);
     }
+  }
+  if (params.get('part') === 'page') {
+    const [{ loadChatPage }, { timeServer }] = await Promise.all([import('@/lib/groups-page'), import('@/lib/speed/collector')]);
+    // La misma medida que la página del chat (sección Velocidad de status.zerosoft.ai).
+    const data = await timeServer('lines.open', () => loadChatPage(s.user, id));
+    if (!data) return groupsError(404, 'not_found');
+    return NextResponse.json(data, { headers: { 'cache-control': 'private, no-store' } });
   }
   // La pestaña AI: si hay IA (sin llamar a ningún modelo). La pide quien ve el chat.
   if (params.get('part') === 'ai') {
