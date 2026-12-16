@@ -82,7 +82,7 @@ async function graphSend(token: string, input: { to: string; cc?: string; bcc?: 
   return { id: draft.id, conversationId: draft.conversationId ?? '' };
 }
 
-async function sendOutlook(account: AccountRow, input: { to: string; cc?: string; bcc?: string; subject: string; text: string; replyToId: string; uploads?: EmailUpload[]; files?: OutFile[]; receipts: boolean; quoted?: QuotedEmail }, thread: ThreadRow | null): Promise<ThreadRow> {
+async function sendOutlook(account: AccountRow, input: { to: string; cc?: string; bcc?: string; subject: string; text: string; replyToId: string; uploads?: EmailUpload[]; files?: OutFile[]; receipts: boolean; quoted?: QuotedEmail; autoReply?: boolean }, thread: ThreadRow | null): Promise<ThreadRow> {
   if (account.status !== 'connected') throw new InboxError('not_connected', 409);
   const files = await outgoingFiles(account.owner_id, input.files, input.uploads);
   const receipts = input.receipts ? await import('./read-receipts') : null;
@@ -134,7 +134,7 @@ async function sendOutlook(account: AccountRow, input: { to: string; cc?: string
   // También un reenvío con el HTML del original (se ve como lo vio quien lo recibe).
   const ownHtml = inline.length > 0 || !!input.quoted;
   // La copia oculta queda en el mensaje (solo en el nuestro: a los demás no les llega), como en Enviados de Gmail.
-  const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}), ...(input.bcc ? { bcc: input.bcc } : {}) };
+  const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}), ...(input.bcc ? { bcc: input.bcc } : {}), ...(input.autoReply ? { away: true } : {}) };
   await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(Object.keys(stored).length ? { meta: JSON.stringify(stored) } : {}) });
   await afterInlineSend(account.owner_id, t.id, sent.id, parts.html ?? '', inline, parts.images.map((i) => i.url), !!input.quoted);
   if (receipts && parts.html) {
@@ -161,7 +161,7 @@ export async function sendOutlookReply(account: AccountRow, thread: ThreadRow, t
   const rcpt = moveToBcc(replyRecipients(last ? { fromMe: !!last.from_me, senderHandle: last.sender_handle, emailTo: last.email_to, emailCc: last.email_cc ?? '' } : null, account.address, opts.replyAll !== false, thread.handle), opts.toBcc);
   if (!rcpt?.to.length) throw new InboxError('invalid_input', 400);
   const subject = last?.subject ? (/^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject}`) : '';
-  await sendOutlook(account, { to: rcpt.to.join(', '), cc: rcpt.cc.join(', '), ...(rcpt.bcc.length ? { bcc: rcpt.bcc.join(', ') } : {}), subject, text, replyToId: last?.external_id ?? '', uploads, receipts: wantsReceipts(account, opts) }, thread);
+  await sendOutlook(account, { to: rcpt.to.join(', '), cc: rcpt.cc.join(', '), ...(rcpt.bcc.length ? { bcc: rcpt.bcc.join(', ') } : {}), subject, text, replyToId: last?.external_id ?? '', uploads, receipts: !opts.autoReply && wantsReceipts(account, opts), ...(opts.autoReply ? { autoReply: true } : {}) }, thread);
   return thread.external_id;
 }
 

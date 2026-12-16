@@ -17,6 +17,7 @@ import {
   pickConnection,
   reviewPayload,
   reviewStateOf,
+  splitRows,
   splitSuggestions,
   suggestionBlock,
 } from '@/lib/track-pr-review-core';
@@ -237,5 +238,50 @@ describe('hilos: responder, resolver y cambios sugeridos', () => {
     expect(parseReviewThreads(await gql('fake-readonly', THREADS_QUERY, vars))['2'].canResolve).toBe(false);
     expect((await fakePrResponse(`${base}/comments/2/replies`, { method: 'POST', ...auth('fake-readonly'), body: '{}' })).status).toBe(403);
     expect(graphqlErrorOf(await gql('fake-readonly', RESOLVE_MUTATION, { threadId: 'PRRT_fake2' }))).toBe('github_no_write');
+  });
+});
+
+describe('vista dividida del diff', () => {
+  const patch = [
+    'diff --git a/a.ts b/a.ts',
+    '--- a/a.ts',
+    '+++ b/a.ts',
+    '@@ -1,6 +1,6 @@',
+    ' uno',
+    '-dos',
+    '-tres',
+    '+DOS',
+    ' cuatro',
+    '+nueva',
+    ' cinco',
+    '-seis',
+    '+SEIS',
+    '+siete',
+    '',
+  ].join('\n');
+  const rows = splitRows(parsePatch(patch)[0].lines);
+  const show = (l: { text: string; oldNo: number | null; newNo: number | null } | null) => (l ? `${l.text}@${l.oldNo ?? '-'}/${l.newNo ?? '-'}` : '·');
+
+  it('el contexto va a los dos lados y las quitadas se aparean con las agregadas que siguen', () => {
+    expect(rows.map((r) => (r.kind === 'hunk' ? 'hunk' : `${show(r.left)} | ${show(r.right)}`))).toEqual([
+      'hunk',
+      'uno@1/1 | uno@1/1',
+      'dos@2/- | DOS@-/2',
+      'tres@3/- | ·',
+      'cuatro@4/3 | cuatro@4/3',
+      '· | nueva@-/4',
+      'cinco@5/5 | cinco@5/5',
+      'seis@6/- | SEIS@-/6',
+      '· | siete@-/7',
+    ]);
+  });
+
+  it('una quitada después de agregadas empieza otra tanda', () => {
+    const lines = [
+      { kind: 'add' as const, text: 'a', oldNo: null, newNo: 1 },
+      { kind: 'del' as const, text: 'b', oldNo: 1, newNo: null },
+      { kind: 'add' as const, text: 'c', oldNo: null, newNo: 2 },
+    ];
+    expect(splitRows(lines).map((r) => (r.kind === 'pair' ? `${r.left?.text ?? '·'}|${r.right?.text ?? '·'}` : 'hunk'))).toEqual(['·|a', 'b|c']);
   });
 });

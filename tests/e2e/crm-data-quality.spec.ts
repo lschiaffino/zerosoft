@@ -1,0 +1,126 @@
+import { expect, test, type Browser } from '@playwright/test';
+import { PHONE, check, setTheme, settle } from './responsive-audit';
+
+/**
+ * CRM › Calidad de datos (lib/crm-data-quality.ts): un admin llega desde
+ * Ajustes › Datos, ve los problemas de formato de sus contactos, corrige uno y
+ * después todos los de un tipo, mira las propiedades sin uso y los imports.
+ * Después la página en los cinco aspectos: el aspecto por defecto a 1280 en
+ * claro y oscuro, y los cinco a 390 (claro y oscuro alternados), sin scroll
+ * lateral ni nada fuera de pantalla. Un workspace propio; datos inventados.
+ */
+
+const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+const uid = () => Math.random().toString(36).slice(2, 8);
+
+async function ok<T>(res: Promise<import('@playwright/test').APIResponse>): Promise<T> {
+  const r = await res;
+  expect(r.ok(), `${r.url()} → ${r.status()} ${await r.text().catch(() => '')}`).toBe(true);
+  return (await r.json()) as T;
+}
+
+async function contextFor(browser: Browser, baseURL: string, email: string, phone: boolean, theme: 'light' | 'dark') {
+  const ctx = await browser.newContext({ baseURL, viewport: phone ? PHONE : { width: 1280, height: 860 }, ...(phone ? { hasTouch: true, isMobile: true } : {}) });
+  await ctx.addCookies([{ name: 'zs_e2e_as', value: email, url: baseURL }]);
+  await setTheme(ctx, baseURL, theme);
+  return ctx;
+}
+
+test('calidad de datos: desde Ajustes, corregir uno y todos, propiedades e imports; cinco aspectos a 1280 y 390', async ({ browser, baseURL }) => {
+  test.setTimeout(480_000);
+  const tag = uid();
+  const email = `dq-${tag}@crm-dq-e2e.test`;
+  const setup = await contextFor(browser, baseURL!, email, false, 'light');
+  await ok(setup.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'Data quality', locale: 'en', apps: ['crm'] } }));
+  await setup.request.post('/api/tours', { data: { kind: 'off', off: true } });
+  await ok(setup.request.post('/api/crm/custom-fields', { data: { entity: 'contacts', name: 'shoe_size', label: 'Shoe size', type: 'number' } }));
+  type Contact = { id: string };
+  const lucia = await ok<Contact>(setup.request.post('/api/crm/contacts', { data: { firstName: 'lucía', lastName: 'romero', email: `Lucia.${tag}@Example.test` } }));
+  const pedro = await ok<Contact>(setup.request.post('/api/crm/contacts', { data: { firstName: 'PEDRO', lastName: 'Ruiz', email: `pedro.${tag}@example.test` } }));
+
+  const page = await setup.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
+  page.on('response', (r) => {
+    if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`);
+  });
+
+  // Desde Ajustes › Datos.
+  await page.goto('/en/app/crm/settings?tab=data', { waitUntil: 'domcontentloaded' });
+  await page.getByTestId('crm-dq-settings-link').click();
+  await expect(page).toHaveURL(/\/app\/crm\/data-quality$/, { timeout: 60_000 });
+  await expect(page.getByTestId('crm-dq-summary')).toBeVisible();
+  await expect(page.getByTestId('crm-dq-tab-formatting')).toHaveAttribute('aria-current', 'page');
+
+  const kinds = page.getByTestId('crm-dq-kind');
+  await expect(kinds.and(page.locator('[data-kind="capitalization"]'))).toBeVisible();
+  await expect(kinds.and(page.locator('[data-kind="email_case"]'))).toBeVisible();
+
+  // Mayúsculas: el primero de la lista marcado, con su sugerencia.
+  await kinds.and(page.locator('[data-kind="capitalization"]')).getByTestId('crm-dq-kind-link').click();
+  await expect(page).toHaveURL(/kind=capitalization/);
+  const issue = (id: string, field: string) => page.locator(`[data-testid="crm-dq-issue"][data-id="${id}"][data-field="${field}"]`);
+  await expect(issue(lucia.id, 'first_name').getByTestId('crm-dq-suggestion')).toHaveText('Lucía');
+  await expect(issue(pedro.id, 'first_name').getByTestId('crm-dq-suggestion')).toHaveText('Pedro');
+
+  // Corregir uno.
+  await issue(lucia.id, 'first_name').getByTestId('crm-dq-fix').click();
+  await expect(issue(lucia.id, 'first_name')).toHaveCount(0);
+  await expect(issue(lucia.id, 'last_name')).toBeVisible();
+
+  // Corregir todos los del tipo: la fila del tipo se va.
+  await kinds.and(page.locator('[data-kind="capitalization"]')).getByTestId('crm-dq-fix-all').click();
+  await expect(kinds.and(page.locator('[data-kind="capitalization"]'))).toHaveCount(0);
+  await kinds.and(page.locator('[data-kind="email_case"]')).getByTestId('crm-dq-fix-all').click();
+  await expect(page.getByTestId('crm-dq-kinds')).toHaveCount(0);
+
+  const saved = await ok<{ contact?: { first_name: string; last_name: string; email: string } } & { first_name?: string; last_name?: string; email?: string }>(
+    setup.request.get(`/api/crm/contacts/${lucia.id}`),
+  );
+  const row = saved.contact ?? saved;
+  expect([row.first_name, row.last_name, row.email]).toEqual(['Lucía', 'Romero', `lucia.${tag}@example.test`]);
+
+  // Propiedades: la que nadie completó figura sin uso.
+  await page.getByTestId('crm-dq-tab-properties').click();
+  await expect(page.getByTestId('crm-dq-tab-properties')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('[data-testid="crm-dq-property"][data-name="shoe_size"]')).toHaveAttribute('data-state', 'unused');
+
+  // Imports: sin imports con errores, el vacío lleva al historial.
+  await page.getByTestId('crm-dq-tab-imports').click();
+  await expect(page.getByTestId('crm-dq-tab-imports')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('crm-dq-imports')).toHaveCount(0);
+  await page.close();
+
+  // Para las capturas: un problema de cada tipo que se corrige solo, con valores largos.
+  await ok(setup.request.post('/api/crm/contacts', { data: { firstName: 'maría josefina de los ángeles', lastName: 'FERNÁNDEZ-ITURRASPE', email: `Maria.Josefina.De.Los.Angeles.${tag}@Una-Empresa-Con-Nombre-Largo.example` } }));
+  await setup.close();
+
+  const combos: Array<{ look: (typeof LOOKS)[number]; theme: 'light' | 'dark'; phone: boolean }> = [
+    { look: 'current', theme: 'light', phone: false },
+    { look: 'current', theme: 'dark', phone: false },
+    ...LOOKS.map((look, i) => ({ look, theme: i % 2 ? ('dark' as const) : ('light' as const), phone: true })),
+  ];
+  const urls = ['/en/app/crm/data-quality?kind=capitalization', '/en/app/crm/data-quality?tab=properties'];
+  for (const { look, theme, phone } of combos) {
+    const ctx = await contextFor(browser, baseURL!, email, phone, theme);
+    try {
+      await ok(ctx.request.put('/api/profile/look', { data: { look } }));
+      const p = await ctx.newPage();
+      p.on('pageerror', (e) => errors.push(`${p.url()} pageerror ${e.message}`));
+      p.on('response', (r) => {
+        if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`);
+      });
+      for (const url of urls) {
+        await p.goto(url, { waitUntil: 'domcontentloaded' });
+        await settle(p);
+        await expect(p.locator('html')).toHaveAttribute('data-look', look);
+        if (url.includes('kind=')) await expect(p.getByTestId('crm-dq-issue').first()).toBeVisible();
+        else await expect(p.getByTestId('crm-dq-properties')).toBeVisible();
+        await check(p, `crm data quality ${look} ${theme} ${phone ? 390 : 1280} ${url}`, { tap: phone });
+      }
+    } finally {
+      await ctx.close();
+    }
+  }
+  expect(errors, errors.join('\n')).toEqual([]);
+});

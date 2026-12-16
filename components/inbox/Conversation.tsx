@@ -199,6 +199,12 @@ function Bubble({
         <header className="ib-mail-head">
           <strong>{m.fromMe ? t('me') : m.senderName || m.senderHandle}</strong>
           {!m.fromMe && m.senderHandle && m.senderName && <span className="ib-dim"> {m.senderHandle}</span>}
+          {/* La respuesta automática de ausencia (lib/inbox/away.ts): no la escribió la persona. */}
+          {m.fromMe && m.meta?.away && (
+            <span className="ib-dim ib-mail-away" data-testid="mail-away">
+              {t('autoReply')}
+            </span>
+          )}
           {/* Un correo de una lista (List-Unsubscribe): darse de baja al lado de quien lo manda, como Gmail. */}
           {/* Sigue escribiendo después de la baja: Bloquear (sus correos van directo a Hecho), o "Bloqueado". */}
           {!m.fromMe && late && (blocked ? (

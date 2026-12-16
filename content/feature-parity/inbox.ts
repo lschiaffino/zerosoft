@@ -211,6 +211,14 @@ const parity: ProductParity = {
         'Uma visão Rascunhos na barra lateral (e no menu de visões no celular) lista cada conversa e e-mail com algo escrito e não enviado, também arquivado ou adiado, incluindo os rascunhos de resposta da IA. Abrir um deixa o rascunho no campo de escrever; enviar ou apagar tira da lista',
       ],
     }),
+    row('away-reply', 'writing', ['Automatic reply when you are away', 'Respuesta automática cuando no estás', 'Resposta automática quando você está fora'], 'partial', {
+      competitorHas: false,
+      detail: [
+        'Turn it on per email account in Settings, with your message and optional first and last day. It replies once in the thread to each person who writes, and again only 4 days later; never to newsletters, automated emails (Auto-Submitted, Precedence bulk), no-reply addresses, blocked senders, spam or your own address. The reply goes only to the sender, marked as automatic, and the email stays in To reply. A notice above the list says it is on, with Turn off. Tested with the fake Gmail account',
+        'Se prende por cuenta de correo en Ajustes, con tu mensaje y, si querés, primer y último día. Contesta una vez en el hilo a cada persona que escribe, y de nuevo solo 4 días después; nunca a boletines, correos automáticos (Auto-Submitted, Precedence bulk), direcciones no-reply, remitentes bloqueados, spam ni a tu propia dirección. La respuesta va solo a quien escribió, marcada como automática, y el correo sigue en Para responder. Un aviso arriba de la lista dice que está prendida, con Apagar. Probado con la cuenta de Gmail de prueba',
+        'Liga-se por conta de e-mail em Configurações, com a sua mensagem e, se quiser, primeiro e último dia. Responde uma vez na conversa a cada pessoa que escreve, e de novo só 4 dias depois; nunca a newsletters, e-mails automáticos (Auto-Submitted, Precedence bulk), endereços no-reply, remetentes bloqueados, spam ou ao seu próprio endereço. A resposta vai só para quem escreveu, marcada como automática, e o e-mail continua em Para responder. Um aviso acima da lista diz que está ligada, com Desligar. Testado com a conta de Gmail de teste',
+      ],
+    }),
     row('dictation', 'writing', ['Dictation', 'Dictado', 'Ditado'], 'better', {
       competitorHas: false,
       detail: ['Voice dictation in any field (Alt+Space) and from the reply field', 'Dictado de Voice en cualquier campo (Alt+Espacio) y desde el campo de respuesta', 'Ditado do Voice em qualquer campo (Alt+Espaço) e pelo campo de resposta'],
