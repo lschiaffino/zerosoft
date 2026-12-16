@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-15',
+  lastReviewed: '2026-12-16',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -755,8 +755,12 @@ const parity: ProductParity = {
       id: 'code-review-diffs',
       area: 'integrations',
       label: { en: 'Code review inside the tracker (Diffs)', es: 'Revisión de código dentro del tracker (Diffs)', pt: 'Revisão de código dentro do tracker (Diffs)' },
-      detail: { en: 'Out of scope: pull requests link to issues and move their status, the review happens on GitHub', es: 'Fuera de alcance: los pull requests se vinculan a los issues y mueven su estado, la revisión se hace en GitHub', pt: 'Fora do escopo: os pull requests se vinculam aos issues e mudam o status, a revisão acontece no GitHub' },
-      status: 'missing',
+      detail: {
+        en: 'Review changes on a pull request linked to an issue opens its diff file by file, with the reviews and line comments it already has; comment on lines and send one review (comment, approve or request changes) to GitHub under your name, with the GitHub account connected in Fleet. Missing against Linear: replying to and resolving existing threads, suggested changes, a split view, syntax highlighting, merging from the tracker and a review queue across pull requests; tested against a simulated GitHub so far',
+        es: 'Revisar cambios en un pull request vinculado a un issue abre su diff archivo por archivo, con las reviews y los comentarios en líneas que ya tiene; se comentan líneas y se manda una review (comentar, aprobar o pedir cambios) a GitHub a tu nombre, con la cuenta de GitHub conectada en Fleet. Falta frente a Linear: responder y resolver hilos existentes, cambios sugeridos, vista dividida, resaltado de sintaxis, mergear desde el tracker y una cola de reviews de todos los pull requests; por ahora probado contra un GitHub simulado',
+        pt: 'Revisar mudanças num pull request vinculado a um issue abre o diff arquivo por arquivo, com as reviews e os comentários em linhas que ele já tem; você comenta linhas e manda uma review (comentar, aprovar ou pedir mudanças) ao GitHub no seu nome, com a conta do GitHub conectada no Fleet. Falta em relação ao Linear: responder e resolver threads existentes, mudanças sugeridas, visão dividida, destaque de sintaxe, fazer merge pelo tracker e uma fila de reviews de todos os pull requests; por enquanto testado contra um GitHub simulado',
+      },
+      status: 'partial',
       competitorHas: true,
     },
     {
