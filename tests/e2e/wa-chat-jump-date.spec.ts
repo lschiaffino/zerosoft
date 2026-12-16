@@ -123,6 +123,14 @@ for (const size of [
     // Más de lo que carga el chat al abrirse: el día viejo hay que traerlo.
     const { numberId, chatId, tag } = await linesChat(request, 400);
     try {
+      // Lo que pide el calendario: los mensajes de antes del día siguiente; el día viejo está ahí.
+      const end = new Date(daysAgo(5).noon);
+      end.setHours(24, 0, 0, 0);
+      const probe = await request.get(`/api/groups/chats/${chatId}/messages?limit=500&before=${encodeURIComponent(end.toISOString())}`);
+      expect(probe.ok(), await probe.text()).toBe(true);
+      const old = ((await probe.json()) as { messages: Array<{ body: string }> }).messages;
+      expect(old.map((m) => m.body)).toContain(`Primero del día ${tag}`);
+      expect(old.some((m) => m.body.startsWith('Reciente'))).toBe(false);
       await page.goto(`/en/app/lines/inbox/${chatId}`, { waitUntil: 'networkidle' });
       const thread = page.locator('.wa-thread');
       await expect(thread.locator('.gr-msg', { hasText: `Reciente 399 ${tag}` })).toBeVisible({ timeout: 45_000 });
