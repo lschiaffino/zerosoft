@@ -6,10 +6,15 @@
  * - fmt.cjs: pasa el stream-json de Claude Code a líneas legibles (texto del agente y "$ herramienta …").
  * - restore.cjs (solo en seguimientos): pone en el árbol los archivos que dejaron las rondas anteriores, sin commit,
  *   así el agente los ve como cambios suyos (`git diff`) y collect.cjs junta todo contra el mismo commit base.
+ * - setup.sh (si el repo tiene un entorno en Ajustes de Crew): el comando de preparación del repo (instalar
+ *   dependencias, generar archivos), después de restaurar y antes del agente, sin la clave del modelo y con tope de
+ *   tiempo. Si falla, la tarea termina con setup_failed sin correr el agente.
  * - collect.cjs: `git add -A` y, contra el commit base, la lista de archivos cambiados con su contenido (para el PR,
  *   que arma el servidor con la API de GitHub) y el diff para mirar. Nunca hace push: el token de GitHub no entra a
  *   la VM después del clon.
  */
+
+import { LIMITS } from './types';
 
 export const CREW_DIR = '/tmp/crew';
 export const TOOLS_DIR = '/tmp/crew-tools';
@@ -53,6 +58,16 @@ if ! ${install}; then echo "▸ Could not install ${agent}"; exit 90; fi
 cd ${REPO_DIR}
 if [ -f ${CREW_DIR}/restore.json ]; then
   if ! node ${CREW_DIR}/restore.cjs ${CREW_DIR}/restore.json; then echo "▸ Could not restore the earlier changes"; exit 91; fi
+fi
+if [ -f ${CREW_DIR}/setup.sh ]; then
+  echo "▸ Setting up the environment"
+  if ! env -u ANTHROPIC_API_KEY -u OPENAI_API_KEY timeout ${LIMITS.setupMinutes * 60} bash ${CREW_DIR}/setup.sh < /dev/null 2>&1; then
+    echo "▸ The environment setup failed"
+    # Sin correr el agente, pero con los cambios de las rondas anteriores (un seguimiento no los pierde).
+    node ${CREW_DIR}/collect.cjs "$BASE_SHA" ${CREW_DIR}/result.json >/dev/null 2>&1 || true
+    exit 92
+  fi
+  echo "▸ Environment ready"
 fi
 echo "▸ Working on $(git rev-parse --abbrev-ref HEAD)"
 ${run}

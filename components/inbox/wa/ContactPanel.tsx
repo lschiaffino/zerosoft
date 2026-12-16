@@ -122,6 +122,21 @@ export default function ContactPanel({
   // Un participante abre su ficha (como en WhatsApp), con Mensaje para ir a su chat 1:1.
   const personSheet = useInboxPersonSheet(thread.id, { onOpenThread, onStartChat: async (phone) => onStartChat(phone), onError, onToast, onChanged });
 
+  // Los grupos en común de un 1:1: aparte de abrir el chat (recorren la info de cada grupo de la cuenta), recién
+  // cuando se ve el panel. Mientras llegan, la tarjeta no está (como antes sin grupos en común).
+  const [common, setCommon] = useState<NonNullable<WaDetailsDto['commonGroups']>>([]);
+  useEffect(() => {
+    setCommon([]);
+    if (group || thread.channel !== 'whatsapp') return;
+    let alive = true;
+    void api<{ commonGroups: NonNullable<WaDetailsDto['commonGroups']> }>(`/api/inbox/threads/${thread.id}/wa?part=common`).then((r) => {
+      if (alive && r.ok) setCommon(r.data.commonGroups);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [thread.id, thread.channel, group]);
+
   // Lo compartido y los destacados, para la pestaña Archivos (components/groups/wa/SharedMedia.tsx).
   const loadShared = useCallback(
     async (kind: SharedKind): Promise<SheetSharedItem[] | null> => {
@@ -343,11 +358,11 @@ export default function ContactPanel({
 
 
                   {!group && (
-          (wa?.commonGroups?.length ?? 0) > 0 && (
-            <section className="ib-wa-card">
-              <h3 className="ib-wa-card-title">{w('commonGroups', { n: wa!.commonGroups!.length })}</h3>
+          common.length > 0 && (
+            <section className="ib-wa-card" data-testid="ib-common-groups">
+              <h3 className="ib-wa-card-title">{w('commonGroups', { n: common.length })}</h3>
               <ul className="ib-wa-rows">
-                {wa!.commonGroups!.map((g) => (
+                {common.map((g) => (
                   <li key={g.id}>
                     <button type="button" className="ib-wa-row" onClick={() => onOpenThread(g.id)}>
                       <Avatar name={g.title || w('group')} kind="group" src={g.avatar || undefined} seed={g.id} size={40} />

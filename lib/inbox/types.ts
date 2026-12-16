@@ -62,6 +62,8 @@ export interface InboxAccountDto {
   readReceipts?: boolean;
   /** Correo: recordatorios automáticos, a los cuántos días (0 = apagados; lib/inbox/auto-remind.ts). */
   autoRemindDays?: number;
+  /** Correo: la IA deja un borrador de respuesta en los correos que piden respuesta (lib/inbox/auto-drafts.ts). */
+  autoDrafts?: boolean;
 }
 
 export interface ThreadDto {

@@ -6,7 +6,7 @@ import { sessionFieldViewer } from '@/lib/crm-field-perms';
 import { sessionScope } from '@/lib/crm-visibility';
 import { formatDate } from '@/lib/utils';
 import ListsIndex, { type ListRow } from '@/components/crm/ListsIndex';
-import { listFieldsFor } from '@/components/crm/listFieldsData';
+import { listFieldsByEntity } from '@/components/crm/listFieldsData';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +17,7 @@ export default async function ListsPage(props: { params: Promise<{ locale: strin
   const scope = await sessionScope(user);
   const [lists, fields, folders] = await Promise.all([
     listsForViewer(sessionFieldViewer(user), scope),
-    listFieldsFor(user, locale),
+    listFieldsByEntity(user, locale),
     listFolders(user.id),
   ]);
 

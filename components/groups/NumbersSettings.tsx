@@ -76,7 +76,7 @@ function statusTone(n: NumberDto): 'ok' | 'bad' | 'warn' | 'none' {
  * borrar. Las credenciales se escriben y no se vuelven a mostrar.
  */
 /** Qué líneas lista la tabla: lo decide el servidor, la lista no cambia por esto. */
-export type LinesScope = { kind: 'personal' } | { kind: 'admin'; workspace: string } | { kind: 'member'; workspace: string };
+export type LinesScope = { kind: 'personal' } | { kind: 'solo' } | { kind: 'admin'; workspace: string } | { kind: 'member'; workspace: string };
 
 export default function NumbersSettings({
   initial,
@@ -91,7 +91,10 @@ export default function NumbersSettings({
   me = '',
   initialGroups = [],
   scope = null,
+  strandedLines = 0,
 }: {
+  /** Líneas que quien mira dejó en su espacio personal, ahora oculto (lib/personal-space.ts). */
+  strandedLines?: number;
   /** Qué líneas ve quien mira, decidido en el servidor (espacio personal, admin o member del workspace). */
   scope?: LinesScope | null;
   /** Grupos de líneas: todos para un admin; para los demás, los que tienen alguna línea que ven. */
@@ -154,7 +157,8 @@ export default function NumbersSettings({
   // orden se aplican dentro de cada grupo.
   const sections = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const digits = q.replace(/\D/g, '');
+    // Por número solo si lo escrito parece un teléfono: "Ventas 2" no trae cada línea con un 2 en el número.
+    const digits = /^[\d\s()+.-]+$/.test(q) ? q.replace(/\D/g, '') : '';
     const matches = (n: NumberDto) =>
       !q ||
       n.name.toLowerCase().includes(q) ||
@@ -340,13 +344,20 @@ export default function NumbersSettings({
       <p className="ui-help" data-testid="lines-owner-help">
         {t(isAdmin ? 'lines.ownerExplainAdmin' : 'lines.ownerExplain')}
       </p>
+      {strandedLines > 0 && (
+        <p className="ui-help gr-lines-stranded" role="note" data-testid="lines-stranded-personal">
+          {t('lines.strandedPersonal', { count: strandedLines })}
+        </p>
+      )}
       {scope && (
         <p className="gr-lines-scope" data-testid="lines-scope" data-scope={scope.kind}>
           {scope.kind === 'personal'
             ? t('lines.scopePersonal')
-            : scope.kind === 'admin'
-              ? t('lines.scopeAdmin', { workspace: scope.workspace })
-              : t('lines.scopeMember', { workspace: scope.workspace })}
+            : scope.kind === 'solo'
+              ? t('lines.scopeSolo')
+              : scope.kind === 'admin'
+                ? t('lines.scopeAdmin', { workspace: scope.workspace })
+                : t('lines.scopeMember', { workspace: scope.workspace })}
         </p>
       )}
       {isAdmin && unowned.length > 0 && people.length > 1 && (

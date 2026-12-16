@@ -331,7 +331,7 @@
     "otherAccounts": "Conectar Gmail ou Outlook",
     "importLink": "ou importe do inbox-zero",
     "searchTitle": "Nada encontrado",
-    "searchBody": "A busca olha nomes, números, e-mails, o texto das mensagens, áudios transcritos e nomes de arquivos, inclusive em Arquivados. Filtros: from:ana, from:me, in:\"Família\", has:media, has:link, before:2026-01-31, after:2025-12-01.",
+    "searchBody": "A busca olha nomes, números, e-mails, o texto das mensagens, áudios transcritos e nomes de arquivos, inclusive em Arquivados. Filtros: from:ana, from:me, in:\"Família\", to:, cc:, subject:, filename:, has:media, has:attachment, has:link, is:unread, is:starred, before:2026-01-31, after:2025-12-01.",
     "zeroBody": "Tudo resolvido. O que chegar aparece aqui.",
     "view": {
       "inbox": "Caixa zerada",
@@ -716,6 +716,8 @@
       "signatureSaved": "Assinatura salva",
       "readReceipts": "Confirmação de leitura",
       "readReceiptsHelp": "Os e-mails que você envia pelo Inbox com esta conta levam uma imagem minúscula. Quando o app de e-mail de quem recebe a carrega, a conversa mostra quando foi aberto, e a primeira abertura chega como aviso. Alguns apps carregam as imagens ao receber o e-mail (Proteção de Privacidade do Apple Mail), e com as imagens bloqueadas a abertura não aparece.",
+      "autoDrafts": "Escrever rascunhos de resposta com IA",
+      "autoDraftsHelp": "Quando chega a esta conta um e-mail que pergunta algo, a IA deixa um rascunho de resposta na conversa, com a sua voz. Ele nunca sai sozinho: você revisa, muda ou apaga. Nunca substitui algo que você estava escrevendo, e pula newsletters e e-mails antigos.",
       "autoRemind": "Lembrar se não responderem",
       "autoRemindHelp": "Quando um e-mail que você envia pelo Inbox com esta conta pergunta algo (uma pergunta, ou \"me avise\"), a conversa fica com um lembrete. Se ninguém responder até lá, ela volta para o topo da caixa. Uma resposta apaga o lembrete, e um lembrete que você pôs à mão fica.",
       "autoRemindOff": "Desligado",

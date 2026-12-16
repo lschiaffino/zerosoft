@@ -4,7 +4,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { requireUser } from '@/lib/session';
 import { userCanUseApp } from '@/lib/workspace';
 import { crewActorOf } from '@/lib/crew/http';
-import { getTask, listRepos, listTasks, settleTask } from '@/lib/crew/core';
+import { getTask, listRepoEnvs, listRepos, listTasks, settleTask } from '@/lib/crew/core';
 import { runnerState } from '@/lib/crew/runner';
 import { crewIssueFor } from '@/lib/crew-track';
 import CrewHome from '@/components/crew/CrewHome';
@@ -58,8 +58,8 @@ export default async function CrewPage(props: Props) {
       return <CrewTask key={task.id} initial={task} trackIssue={issue ? { id: issue.issueId, identifier: issue.identifier } : null} />;
     }
     case 'settings': {
-      const { repos, connections } = await listRepos(actor);
-      return <CrewSettings runner={runnerState()} connections={connections} repos={repos.length} />;
+      const [{ repos, connections }, { envs, canEdit }] = await Promise.all([listRepos(actor), listRepoEnvs(actor)]);
+      return <CrewSettings runner={runnerState()} connections={connections} repos={repos.length} envs={envs} canEditEnvs={canEdit} />;
     }
     default:
       notFound();

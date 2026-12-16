@@ -56,6 +56,7 @@ import * as r_crm_dashboards_id_widgets_c9fcaf from "@/lib/routes/crm/dashboards
 import * as r_crm_dashboards_data_8d1f04 from "@/app/api/crm/dashboards/data/route";
 import * as r_crm_dashboards_drill_9a8d27 from "@/app/api/crm/dashboards/drill/route";
 import * as r_crm_dashboards_schedules_98ce05 from "@/app/api/crm/dashboards/schedules/route";
+import * as r_crm_dashboards_send_aabc5b from "@/app/api/crm/dashboards/send/route";
 import * as r_crm_dashboards_widgets_widgetId_9728fc from "@/lib/routes/crm/dashboards/widgets/[widgetId]/route";
 import * as r_crm_deals_1de6fe from "@/app/api/crm/deals/route";
 import * as r_crm_deals_id_1b15b6 from "@/lib/routes/crm/deals/[id]/route";
@@ -269,6 +270,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/dashboards/data": r_crm_dashboards_data_8d1f04,
   "/api/crm/dashboards/drill": r_crm_dashboards_drill_9a8d27,
   "/api/crm/dashboards/schedules": r_crm_dashboards_schedules_98ce05,
+  "/api/crm/dashboards/send": r_crm_dashboards_send_aabc5b,
   "/api/crm/dashboards/widgets/[widgetId]": r_crm_dashboards_widgets_widgetId_9728fc,
   "/api/crm/deals": r_crm_deals_1de6fe,
   "/api/crm/deals/[id]": r_crm_deals_id_1b15b6,

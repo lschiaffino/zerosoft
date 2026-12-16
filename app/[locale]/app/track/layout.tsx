@@ -24,7 +24,7 @@ import '@/styles/flow-run-chat.css';
 export default async function TrackLayout(props: { children: ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await props.params;
   return (
-    <ClientMessages locale={locale} namespaces={['track', 'trackPlanning', 'trackTriage', 'trackList', 'flow.runChat', 'flow.nodes', 'flow.stepStatus', 'flow.runs.status', 'flow.stepErrors']}>
+    <ClientMessages locale={locale} namespaces={['track', 'trackPlanning', 'trackTriage', 'trackList', 'crew.errors', 'crew.status', 'crew.time','flow.runChat', 'flow.nodes', 'flow.stepStatus', 'flow.runs.status', 'flow.stepErrors']}>
       {props.children}
       <Suspense fallback={null}>
         <TrackShortcuts />

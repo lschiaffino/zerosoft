@@ -777,7 +777,7 @@
     "back": "← Todas las listas",
     "created": "Creada",
     "emptyMembers": "Sin miembros todavía.",
-    "deleteConfirm": "¿Eliminar esta lista? Los contactos se conservan.",
+    "deleteConfirm": "¿Eliminar esta lista? Los registros se conservan.",
     "folderUi": {
       "folders": "Carpetas",
       "allLists": "Todas las listas",
@@ -831,7 +831,19 @@
       "folderDeletedIn": "Carpeta borrada. Sus listas y subcarpetas están en {parent}.",
       "folderDeletedTree": "Carpeta borrada. Sus listas están en Listas sin carpeta y sus subcarpetas, en el primer nivel.",
       "selectAllShort": "{count, plural, one {Seleccionar la lista} other {Seleccionar las # listas}}"
-    }
+    },
+    "object": "Objeto",
+    "objects": {
+      "contacts": "Contactos",
+      "companies": "Empresas",
+      "deals": "Deals"
+    },
+    "addCompanies": "Agregar empresas",
+    "addDeals": "Agregar deals",
+    "company": "Empresa",
+    "pipeline": "Pipeline",
+    "staticEmptyCompanies": "Buscá empresas arriba para agregarlas.",
+    "staticEmptyDeals": "Buscá deals arriba para agregarlos."
   },
   "workflows": {
     "title": "Workflows",
@@ -2775,7 +2787,7 @@
     "createList": "Crear lista",
     "createTask": "Crear tarea",
     "viewLabel": "Vista",
-    "listsDesc": "Grupos de contactos para secuencias, envíos y reportes.",
+    "listsDesc": "Grupos de contactos, empresas o deals, armados a mano o con un filtro.",
     "taskBuckets": "Tareas por fecha",
     "loading": "Cargando…",
     "noResults": "Sin resultados.",
@@ -5769,7 +5781,9 @@
     "taskAssignMe": "Yo",
     "createTasksCta": "{count, plural, one {Crear # tarea} other {Crear # tareas}}",
     "tasksCreated": "{count, plural, one {Se creó # tarea.} other {Se crearon # tareas.}}",
-    "tasksFailed": "{count, plural, one {Se salteó # registro.} other {Se saltearon # registros.}}"
+    "tasksFailed": "{count, plural, one {Se salteó # registro.} other {Se saltearon # registros.}}",
+    "addedToListCompanies": "{count, plural, one {# empresa agregada a la lista.} other {# empresas agregadas a la lista.}}",
+    "addedToListDeals": "{count, plural, one {# deal agregado a la lista.} other {# deals agregados a la lista.}}"
   },
   "propSearch": {
     "placeholder": "Buscar propiedades",
@@ -6129,6 +6143,7 @@
       "new": "Nuevo envío programado",
       "frequency": "Frecuencia",
       "freq": {
+        "once": "Una vez, ahora",
         "daily": "Diario",
         "weekly": "Semanal",
         "monthly": "Mensual"
@@ -6169,8 +6184,14 @@
       "errors": {
         "recipient_not_allowed": "Uno de los destinatarios ya no ve este dashboard.",
         "too_many": "Este dashboard ya tiene 10 envíos programados.",
-        "generic": "No se pudo guardar. Probá de nuevo."
-      }
+        "generic": "No se pudo guardar. Probá de nuevo.",
+        "rate": "Se mandaron demasiados emails en la última hora. Probá más tarde.",
+        "noneSent": "No le llegó a nadie: revisá que los destinatarios tengan email y sigan viendo este dashboard."
+      },
+      "sendNow": "Mandar ahora",
+      "newOnce": "Mandarlo ahora",
+      "onceHint": "Sale en el momento, una sola vez. No queda programado.",
+      "sent": "{count, plural, one {Enviado a # persona} other {Enviado a # personas}}"
     }
   },
   "layouts": {

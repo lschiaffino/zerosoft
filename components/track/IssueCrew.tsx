@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { isActive, type TaskDto } from '@/lib/crew/types';
+import IssueCrewSession from './IssueCrewSession';
 
 const POLL_MS = 5000;
 
@@ -88,6 +89,18 @@ export function useIssueCrewTasks(issueId: string, enabled = true): TaskDto[] {
 export default function IssueCrew({ issueId, identifier }: { issueId: string; identifier: string }) {
   const t = useTranslations('track.crew');
   const tasks = useIssueCrewTasks(issueId);
+  // Sesiones abiertas (una por tarea): la conversación con el agente se lee y se sigue desde el issue.
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const toggles = useRef(new Map<string, HTMLButtonElement | null>());
+  const toggle = (id: string, focus = false) => {
+    setOpen((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    if (focus) toggles.current.get(id)?.focus();
+  };
 
   if (tasks.length === 0) return null;
   return (
@@ -99,25 +112,49 @@ export default function IssueCrew({ issueId, identifier }: { issueId: string; id
         </Link>
       </h2>
       <ul className="track-crew-list">
-        {tasks.map((x) => (
-          <li key={x.id} className="track-crew-item" data-testid="track-crew-task" data-status={x.status}>
-            <Link href={`/app/crew/t/${x.id}`} className="track-crew-title">
-              {x.title}
-            </Link>
-            <span className="track-crew-status" data-status={x.status} data-testid="track-crew-status">
-              <i aria-hidden="true" />
-              {t(`status.${x.status}`)}
-            </span>
-            <span className="track-crew-meta data">
-              {x.repo} · {x.branch}
-            </span>
-            {x.prUrl ? (
-              <a href={x.prUrl} target="_blank" rel="noopener noreferrer" className="track-crew-pr" data-testid="track-crew-pr">
-                {t('pr', { n: x.prNumber ?? 0 })}
-              </a>
-            ) : null}
-          </li>
-        ))}
+        {tasks.map((x) => {
+          const expanded = open.has(x.id);
+          const sessionId = `track-crew-session-${x.id}`;
+          return (
+            <li key={x.id} className="track-crew-item" data-testid="track-crew-task" data-status={x.status}>
+              <Link href={`/app/crew/t/${x.id}`} className="track-crew-title">
+                {x.title}
+              </Link>
+              <span className="track-crew-status" data-status={x.status} data-testid="track-crew-status">
+                <i aria-hidden="true" />
+                {t(`status.${x.status}`)}
+              </span>
+              <span className="track-crew-meta data">
+                {x.repo} · {x.branch}
+              </span>
+              <span className="track-crew-links">
+                {x.prUrl ? (
+                  <a href={x.prUrl} target="_blank" rel="noopener noreferrer" className="track-crew-pr" data-testid="track-crew-pr">
+                    {t('pr', { n: x.prNumber ?? 0 })}
+                  </a>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm track-crew-session-toggle"
+                  aria-expanded={expanded}
+                  aria-controls={expanded ? sessionId : undefined}
+                  ref={(el) => {
+                    toggles.current.set(x.id, el);
+                  }}
+                  onClick={() => toggle(x.id)}
+                  data-testid="track-crew-session-toggle"
+                >
+                  {expanded ? t('session.hide') : x.round > 0 ? t('session.showN', { n: x.round + 1 }) : t('session.show')}
+                </button>
+              </span>
+              {expanded ? (
+                <div id={sessionId} className="track-crew-session-slot">
+                  <IssueCrewSession issueId={issueId} task={x} onClose={() => toggle(x.id, true)} />
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

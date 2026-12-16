@@ -21,6 +21,7 @@ export default defineConfig({
     fileParallelism: false,
     // Las que corren todas las migraciones sobre una base vacía tardan más de 5 s en un runner cargado.
     testTimeout: 20_000,
-    env: { TURSO_DATABASE_URL: `file:${dbFile}`, NEXTAUTH_SECRET: 'test-secret' },
+    // PERSONAL_SPACE_ENABLED: los tests de siempre usan el espacio personal; tests/unit/personal-space.test.ts lo apaga.
+    env: { TURSO_DATABASE_URL: `file:${dbFile}`, NEXTAUTH_SECRET: 'test-secret', PERSONAL_SPACE_ENABLED: '1' },
   },
 });

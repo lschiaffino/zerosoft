@@ -35,6 +35,9 @@ export default defineConfig({
       CRON_SECRET: 'e2e-cron',
       // Las cuentas de prueba abren las apps "Próximamente" (lib/workspace-apps.ts, solo CI y tests); las -e2e.io no.
       E2E_COMING_SOON_OPEN: '1',
+      // Espacio personal visible (lib/personal-space.ts): roles.spec cambia al espacio propio en otra pestaña para probar el aviso de
+      // pestaña vieja. Con el switch apagado lo cubre tests/e2e/personal-space-hidden.spec.ts.
+      PERSONAL_SPACE_ENABLED: '1',
     },
   },
 });

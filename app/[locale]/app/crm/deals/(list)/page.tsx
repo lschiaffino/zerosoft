@@ -29,6 +29,7 @@ import { associatedFilterSets, dealFilterFields, filterFieldShapes } from '@/com
 import { countFilterRules, serializeFilterModel } from '@/lib/crm-filter-model';
 import { listFilterModel } from '@/lib/crm-filter-http';
 import { getUserTimeZone } from '@/lib/user-tz';
+import { listsForViewer } from '@/lib/crm-list-access';
 import PipelineMenu from '@/components/crm/PipelineMenu';
 
 import CrmQuickCreate from '@/components/crm/CrmQuickCreate';
@@ -195,7 +196,10 @@ export default async function DealsPage(props: DealsPageProps) {
   const customTypes = customFilterTypes(customFieldDefs);
 
   // Propiedades del panel de filtros avanzados: propiedades del deal + las propias.
+  // Listas estáticas de deals que la persona ve: "Agregar a lista" y el filtro "Miembro de la lista".
+  const staticLists = (await listsForViewer(sessionFieldViewer(user), scope, 'deals')).filter((l) => l.kind === 'static');
   const filterFields = dealFilterFields({
+    staticLists: staticLists.map((l) => ({ value: l.id, label: l.name })),
     t: (k) => t(k),
     owners,
     tags: allTags.map((x) => ({ value: x.id, label: x.name })),
@@ -559,6 +563,7 @@ export default async function DealsPage(props: DealsPageProps) {
               owners={owners}
               canDelete={isWorkspaceAdmin(user)}
               canExport={canExportCrm(user)}
+              lists={staticLists.map((l) => ({ id: l.id, name: l.name }))}
               total={total}
             />
             <CrmPager pathname="/app/crm/deals" query={query} page={currentPage} pages={pages} total={total} locale={locale} />

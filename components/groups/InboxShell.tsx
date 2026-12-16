@@ -68,6 +68,7 @@ import NewChatDialog from './NewChatDialog';
 import { useDetailsHidden } from './details-hidden';
 import { useConversationZoom } from './wa/useConversationZoom';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
+import { onPageReturn } from '@/lib/page-return-client';
 import { useWaLive } from '@/lib/wa-live-client';
 import { linesDraftKey, linesOutbox, unsentLines } from './optimistic';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
@@ -712,20 +713,12 @@ export default function InboxShell({
     const id = setInterval(() => {
       if (document.visibilityState === 'visible') void load(true);
     }, liveOn ? 60_000 : 5000);
-    // Al volver a la pestaña (o a la ventana), al día en el acto: sin esperar al próximo intervalo.
-    // visibilitychange y focus llegan juntos al volver: una sola carga.
-    let lastBack = 0;
-    const onBack = () => {
-      if (document.visibilityState !== 'visible' || Date.now() - lastBack < 1000) return;
-      lastBack = Date.now();
-      void load(true);
-    };
-    document.addEventListener('visibilitychange', onBack);
-    window.addEventListener('focus', onBack);
+    // Al volver a la pestaña (o a la ventana), al día en el acto: sin esperar al próximo intervalo. Solo después de
+    // haberse ido: el `focus` de la carga de la página pedía la lista dos veces al entrar (lib/page-return-client.ts).
+    const off = onPageReturn(() => void load(true));
     return () => {
       clearInterval(id);
-      document.removeEventListener('visibilitychange', onBack);
-      window.removeEventListener('focus', onBack);
+      off();
     };
   }, [load, liveOn]);
 

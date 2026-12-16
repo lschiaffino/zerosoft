@@ -118,6 +118,23 @@
 .cw-section-title { font-size: 1rem; margin: 0 0 8px; }
 .cw-bullets { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 
+/* Entornos de los repos (components/crew/RepoEnvs.tsx). */
+.cw-envs-desc { margin: 0 0 10px; }
+.cw-envs { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.cw-env { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.cw-env-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; min-width: 0; }
+.cw-env-repo { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.cw-env-meta { min-width: 0; }
+.cw-env-form { display: grid; gap: 6px; min-width: 0; }
+.cw-env-input { resize: vertical; min-height: 64px; font-family: var(--font-data); font-size: 0.8125rem; }
+.cw-env-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; }
+.cw-env-foot .ui-help { flex: 1 1 160px; min-width: 0; }
+.cw-env-read {
+  margin: 0; padding: 8px 10px; max-height: 180px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-1, 3px);
+  font-family: var(--font-data); font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.cw-env-read:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
 @media (max-width: 640px) {
   .cw-field-row { grid-template-columns: minmax(0, 1fr); }
   .cw-step { grid-template-columns: 24px minmax(0, 1fr); }
