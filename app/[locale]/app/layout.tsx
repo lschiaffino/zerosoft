@@ -30,6 +30,7 @@ import DictationHost from '@/components/voice/DictationHost';
 import MeetingReminders from '@/components/voice/MeetingReminders';
 import RecorderProvider from '@/components/voice/RecorderProvider';
 import TimezoneCookie from '@/components/app/TimezoneCookie';
+import SpeedBeacon from '@/components/app/SpeedBeacon';
 import ActiveTabIntoView from '@/components/app/ActiveTabIntoView';
 import { SupportIdentify } from '@/components/SupportWidget';
 import WorkspaceGuard from '@/components/app/WorkspaceGuard';
@@ -928,6 +929,7 @@ export default async function AppLayout(
           </>
         )}
         <TimezoneCookie serverTz={serverTz} />
+        <SpeedBeacon />
         <Suspense fallback={null}>
           <ActiveTabIntoView />
         </Suspense>

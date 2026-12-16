@@ -206,7 +206,8 @@
         "h": "Cookies and local storage",
         "p": [
           "We use only what is needed for the service to work: a session cookie that keeps you signed in, a language-preference cookie, a short-lived cookie that remembers you unlocked a password-protected link (up to 7 days), and browser local storage for interface preferences such as a collapsed sidebar. We also set a time-zone cookie so dates show in your local time, and a cookie with a hash of the signed-in account so pages saved for offline use are only shown to the person who saved them.",
-          "The Chat widget, when a business installs it on its website, stores a random visitor identifier in that website's local storage. It does not track the visitor on other sites. Because these are strictly necessary for features people asked for, we do not show a cookie banner; businesses that install the widget should mention it in their own privacy notice."
+          "The Chat widget, when a business installs it on its website, stores a random visitor identifier in that website's local storage. It does not track the visitor on other sites. Because these are strictly necessary for features people asked for, we do not show a cookie banner; businesses that install the widget should mention it in their own privacy notice.",
+          "Speed measurements: in one in ten app sessions, the browser sends us how long some actions took (opening a chat, sending a message, loading the page) and whether it is a phone or a computer. It does not send the page address, ids, text or anything that identifies you, and it is added right away to daily counters that we publish at status.zerosoft.ai. With Do Not Track or Global Privacy Control turned on in your browser, nothing is measured."
         ]
       },
       "s06": {

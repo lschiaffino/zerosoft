@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/session';
 import { loadChatPage } from '@/lib/groups-page';
+import { timeServer } from '@/lib/speed/collector';
 import ChatThread from '@/components/groups/ChatThread';
 
 export const dynamic = 'force-dynamic';
@@ -9,7 +10,8 @@ export const dynamic = 'force-dynamic';
 export default async function GroupsChatPage(props: { params: Promise<{ locale: string; id: string }> }) {
   const { locale, id } = await props.params;
   const user = await requireUser(locale);
-  const data = await loadChatPage(user, id);
+  // Lo que tarda, en la sección Velocidad de status.zerosoft.ai (lib/speed/).
+  const data = await timeServer('lines.open', () => loadChatPage(user, id));
   if (!data) notFound();
   return <ChatThread key={id} {...data} />;
 }

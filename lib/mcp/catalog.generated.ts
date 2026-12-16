@@ -2914,6 +2914,7 @@ export const CATALOG_EXCLUDED: string[] = [
   "{\"path\":\"/api/status/incidents\",\"method\":\"GET\",\"reason\":\"status watcher API (docs/status.md), authenticated by STATUS_AGENT_TOKEN, not by a person\"}",
   "{\"path\":\"/api/status/incidents/[id]/notes\",\"method\":\"POST\",\"reason\":\"status watcher API (docs/status.md), authenticated by STATUS_AGENT_TOKEN, not by a person\"}",
   "{\"path\":\"/api/status/report\",\"method\":\"POST\",\"reason\":\"status watcher API (docs/status.md), authenticated by STATUS_AGENT_TOKEN, not by a person\"}",
+  "{\"path\":\"/api/status/speed\",\"method\":\"POST\",\"reason\":\"speed beacon from the browser (status page speed section): timings only, nothing a person would ask for\"}",
   "{\"path\":\"/api/status/summary\",\"method\":\"GET\",\"reason\":\"status watcher API (docs/status.md), authenticated by STATUS_AGENT_TOKEN, not by a person\"}",
   "{\"path\":\"/api/talk/channels/[id]/hooks\",\"method\":\"DELETE\",\"reason\":\"creates a credential or a capability URL, or stores third-party keys: it outlives the connection, so it is done in the web app (Talk, channel settings)\"}",
   "{\"path\":\"/api/talk/channels/[id]/hooks\",\"method\":\"GET\",\"reason\":\"creates a credential or a capability URL, or stores third-party keys: it outlives the connection, so it is done in the web app (Talk, channel settings)\"}",

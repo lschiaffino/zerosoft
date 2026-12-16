@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { initialDraft, useDraftAutosave } from '@/components/ui/useDraft';
 import { isOffline, newClientId } from '@/lib/optimistic-send';
 import { withTimeout } from '@/lib/conditional-fetch';
+import { speedSinceInput } from '@/lib/speed/client';
 import { inboxQueue, pendingSends, tempInboxMessage } from './pending';
 import { hasQueued, queueInboxText } from './outbox';
 import { fillSnippet, type MessageDto, type SnippetDto, type ThreadDto } from '@/lib/inbox/types';
@@ -273,6 +274,8 @@ const WaComposer = forwardRef<
       const temp = tempInboxMessage(clientId, body, noPreview);
       const threadId = thread.id;
       pendingSends.emit({ type: 'add', threadId, message: temp });
+      // Velocidad (lib/speed/client.ts): de Enter (o el botón) a la burbuja a la vista.
+      speedSinceInput('inbox.rum.send', 2000);
       draft.sending();
       picked.current.clear();
       setText('');

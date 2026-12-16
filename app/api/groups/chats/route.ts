@@ -7,6 +7,7 @@ import { invalidInput, limitWrites } from '@/lib/write-limit';
 import { conditionalJson } from '@/lib/etag';
 import { parseHubspotFilterParam } from '@/lib/groups-hubspot-shared';
 import { linesFiltersFromParam, parseLinesFilters } from '@/lib/groups-filters';
+import { speedTimer } from '@/lib/speed/collector';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -51,79 +52,83 @@ function parseProps(raw: string | null): PropertyFilter[] {
  * caídas). Con If-None-Match y sin cambios responde 304.
  */
 export async function GET(req: Request) {
-  const s = await groupsSession();
-  if (s instanceof NextResponse) return s;
-  const p = new URL(req.url).searchParams;
-  let base: ChatQuery = {};
-  const listId = p.get('list');
-  if (listId) {
-    const list = await getSavedList(s.ws, s.me, listId);
-    if (!list) return groupsError(404, 'not_found');
-    base = listQuery(list.filters);
-  }
-  const filter = (CHAT_FILTERS as readonly string[]).includes(p.get('filter') ?? '') ? (p.get('filter') as ChatFilter) : undefined;
-  const kind = p.get('kind') === 'group' || p.get('kind') === 'dm' ? (p.get('kind') as 'group' | 'dm') : undefined;
-  const props = parseProps(p.get('props'));
-  const labels = (p.get('labels') ?? '').split(',').filter(Boolean);
-  const hubspot = p.get('hubspot') === 'linked' || p.get('hubspot') === 'unlinked' ? (p.get('hubspot') as 'linked' | 'unlinked') : undefined;
-  // Los filtros del panel de la bandeja (?f=) se suman a los de la lista guardada; los parámetros sueltos de siempre siguen valiendo.
-  const panel = p.get('f') ? linesFiltersFromParam(p.get('f')) : null;
-  const filters = panel || base.filters ? parseLinesFilters({ ...base.filters, ...panel }) : undefined;
-  const tz = Number(p.get('tz'));
-  const paged = p.has('cursor');
-  const viewer = await sessionViewer(s);
-  const withMeta = p.get('meta') !== '0';
-  const { activeImports, kickImport } = await import('@/lib/groups-import');
-  const { countUnreadChats, countArchivedChats, countHiddenChats, droppedNumbers, delayedNumbers } = await import('@/lib/groups');
-  const { hubspotConnected } = await import('@/lib/groups-hubspot');
-  // La lista y lo que la acompaña van juntos: ninguna consulta espera a la otra.
-  const [res, imports, unreadChats, archived, dropped, hubspotOn, hidden, delayed] = await Promise.all([
-    listChats(s.ws, s.me, {
-      ...base,
-      locale: pageLocale(req),
-      filter: filter && filter !== 'all' ? filter : (base.filter ?? 'all'),
-      q: p.get('q') || panel?.q || base.q || '',
-      filters,
-      tzOffsetMin: Number.isFinite(tz) ? tz : 0,
-      labelId: p.get('label') || undefined,
-      labelIds: labels.length ? labels : base.labelIds,
-      assignee: p.get('assignee') || base.assignee,
-      props: [...(base.props ?? []), ...props],
-      teamId: p.get('team') || base.teamId,
-      numberId: p.get('number') || base.numberId,
-      lineGroupId: p.get('linegroup')?.slice(0, 100) || undefined,
-      folderId: p.get('folder') || base.folderId,
-      ownerId: p.get('owner') || base.ownerId,
-      kind: kind ?? base.kind,
-      hubspot: hubspot ?? panel?.hubspot ?? base.hubspot,
-      hsProps: [...(panel?.hsProps ?? base.hsProps ?? []), ...parseHubspotFilterParam(p.get('hs'))],
-      limit: Number(p.get('limit')) || 50,
-      offset: Number(p.get('offset')) || 0,
-      viewer,
-      archived: p.get('archived') === '1',
-      hidden: p.get('hidden') === '1',
-      ...(paged ? { cursor: p.get('cursor') ?? '', count: false } : {}),
-    }),
-    // Importación en curso al conectar un número: la bandeja muestra el progreso.
-    withMeta ? activeImports(s.ws, viewer).catch(() => []) : Promise.resolve([]),
-    withMeta ? countUnreadChats(s.ws, viewer).catch(() => 0) : Promise.resolve(0),
-    withMeta ? countArchivedChats(s.ws, viewer).catch(() => ({ total: 0, unread: 0 })) : Promise.resolve({ total: 0, unread: 0 }),
-    // Líneas que se cayeron (tenían chats y ya no están conectadas): aviso para reconectar.
-    withMeta ? droppedNumbers(s.ws, viewer).catch(() => []) : Promise.resolve([]),
-    // Con HubSpot conectado, la bandeja ofrece el filtro "Vinculados a HubSpot".
-    withMeta ? hubspotConnected(s.ws).catch(() => false) : Promise.resolve(false),
-    // Eliminados con "Eliminar chat" (la fila "Eliminados" dentro de Archivados).
-    withMeta ? countHiddenChats(s.ws, viewer).catch(() => 0) : Promise.resolve(0),
-    // Líneas conectadas que reciben en tandas atrasadas y no se curaron solas: aviso para volver a vincularlas.
-    withMeta ? delayedNumbers(s.ws, viewer).catch(() => []) : Promise.resolve([]),
-  ]);
-  // Mientras alguien mira la bandeja, la importación avanza sin esperar al cron (cada tanda reclama su fila).
-  for (const im of imports) if (im.status === 'queued' || im.status === 'running') await kickImport(im.numberId);
-  if (paged) {
-    const page = { rows: res.rows, next: res.next ?? null, pinned: res.pinned ?? 0 };
-    return conditionalJson(req, withMeta ? { ...page, imports, unreadChats, archived, hidden, dropped, delayed, hubspot: hubspotOn } : page);
-  }
-  return conditionalJson(req, withMeta ? { ...res, imports, unreadChats, archived, hidden, dropped, delayed, hubspot: hubspotOn } : res);
+  // Lo que tarda, en la sección Velocidad de status.zerosoft.ai (lib/speed/).
+  const speed = speedTimer('lines.list');
+  return (async () => {
+    const s = await groupsSession();
+    if (s instanceof NextResponse) return s;
+    const p = new URL(req.url).searchParams;
+    let base: ChatQuery = {};
+    const listId = p.get('list');
+    if (listId) {
+      const list = await getSavedList(s.ws, s.me, listId);
+      if (!list) return groupsError(404, 'not_found');
+      base = listQuery(list.filters);
+    }
+    const filter = (CHAT_FILTERS as readonly string[]).includes(p.get('filter') ?? '') ? (p.get('filter') as ChatFilter) : undefined;
+    const kind = p.get('kind') === 'group' || p.get('kind') === 'dm' ? (p.get('kind') as 'group' | 'dm') : undefined;
+    const props = parseProps(p.get('props'));
+    const labels = (p.get('labels') ?? '').split(',').filter(Boolean);
+    const hubspot = p.get('hubspot') === 'linked' || p.get('hubspot') === 'unlinked' ? (p.get('hubspot') as 'linked' | 'unlinked') : undefined;
+    // Los filtros del panel de la bandeja (?f=) se suman a los de la lista guardada; los parámetros sueltos de siempre siguen valiendo.
+    const panel = p.get('f') ? linesFiltersFromParam(p.get('f')) : null;
+    const filters = panel || base.filters ? parseLinesFilters({ ...base.filters, ...panel }) : undefined;
+    const tz = Number(p.get('tz'));
+    const paged = p.has('cursor');
+    const viewer = await sessionViewer(s);
+    const withMeta = p.get('meta') !== '0';
+    const { activeImports, kickImport } = await import('@/lib/groups-import');
+    const { countUnreadChats, countArchivedChats, countHiddenChats, droppedNumbers, delayedNumbers } = await import('@/lib/groups');
+    const { hubspotConnected } = await import('@/lib/groups-hubspot');
+    // La lista y lo que la acompaña van juntos: ninguna consulta espera a la otra.
+    const [res, imports, unreadChats, archived, dropped, hubspotOn, hidden, delayed] = await Promise.all([
+      listChats(s.ws, s.me, {
+        ...base,
+        locale: pageLocale(req),
+        filter: filter && filter !== 'all' ? filter : (base.filter ?? 'all'),
+        q: p.get('q') || panel?.q || base.q || '',
+        filters,
+        tzOffsetMin: Number.isFinite(tz) ? tz : 0,
+        labelId: p.get('label') || undefined,
+        labelIds: labels.length ? labels : base.labelIds,
+        assignee: p.get('assignee') || base.assignee,
+        props: [...(base.props ?? []), ...props],
+        teamId: p.get('team') || base.teamId,
+        numberId: p.get('number') || base.numberId,
+        lineGroupId: p.get('linegroup')?.slice(0, 100) || undefined,
+        folderId: p.get('folder') || base.folderId,
+        ownerId: p.get('owner') || base.ownerId,
+        kind: kind ?? base.kind,
+        hubspot: hubspot ?? panel?.hubspot ?? base.hubspot,
+        hsProps: [...(panel?.hsProps ?? base.hsProps ?? []), ...parseHubspotFilterParam(p.get('hs'))],
+        limit: Number(p.get('limit')) || 50,
+        offset: Number(p.get('offset')) || 0,
+        viewer,
+        archived: p.get('archived') === '1',
+        hidden: p.get('hidden') === '1',
+        ...(paged ? { cursor: p.get('cursor') ?? '', count: false } : {}),
+      }),
+      // Importación en curso al conectar un número: la bandeja muestra el progreso.
+      withMeta ? activeImports(s.ws, viewer).catch(() => []) : Promise.resolve([]),
+      withMeta ? countUnreadChats(s.ws, viewer).catch(() => 0) : Promise.resolve(0),
+      withMeta ? countArchivedChats(s.ws, viewer).catch(() => ({ total: 0, unread: 0 })) : Promise.resolve({ total: 0, unread: 0 }),
+      // Líneas que se cayeron (tenían chats y ya no están conectadas): aviso para reconectar.
+      withMeta ? droppedNumbers(s.ws, viewer).catch(() => []) : Promise.resolve([]),
+      // Con HubSpot conectado, la bandeja ofrece el filtro "Vinculados a HubSpot".
+      withMeta ? hubspotConnected(s.ws).catch(() => false) : Promise.resolve(false),
+      // Eliminados con "Eliminar chat" (la fila "Eliminados" dentro de Archivados).
+      withMeta ? countHiddenChats(s.ws, viewer).catch(() => 0) : Promise.resolve(0),
+      // Líneas conectadas que reciben en tandas atrasadas y no se curaron solas: aviso para volver a vincularlas.
+      withMeta ? delayedNumbers(s.ws, viewer).catch(() => []) : Promise.resolve([]),
+    ]);
+    // Mientras alguien mira la bandeja, la importación avanza sin esperar al cron (cada tanda reclama su fila).
+    for (const im of imports) if (im.status === 'queued' || im.status === 'running') await kickImport(im.numberId);
+    if (paged) {
+      const page = { rows: res.rows, next: res.next ?? null, pinned: res.pinned ?? 0 };
+      return conditionalJson(req, withMeta ? { ...page, imports, unreadChats, archived, hidden, dropped, delayed, hubspot: hubspotOn } : page);
+    }
+    return conditionalJson(req, withMeta ? { ...res, imports, unreadChats, archived, hidden, dropped, delayed, hubspot: hubspotOn } : res);
+  })().finally(speed);
 }
 
 const startSchema = z

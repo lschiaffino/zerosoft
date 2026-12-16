@@ -8,6 +8,8 @@ import { surfaceForHost } from '@/lib/host-rewrite';
 import { PUBLIC_COMPONENTS, type ComponentStatus } from '@/lib/status/components';
 import { publicStatus, type PublicIncident, type PublicStatus } from '@/lib/status/store';
 import { dayBars, durationParts, overallStatus, uptimePct } from '@/lib/status/view';
+import { publicSpeed, type PublicSpeed } from '@/lib/speed/store';
+import SpeedSection from '@/components/status/SpeedSection';
 import '@/styles/status.css';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +25,17 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
  * más no es una lectura más en Turso. STATUS_PAGE_NO_CACHE=1 (e2e) lo saltea.
  */
 const cachedStatus = unstable_cache(() => publicStatus(), ['status-public-v1'], { revalidate: 30 });
+
+/** Velocidad (lib/speed/store.ts): hasta 30 filas, cacheadas 5 minutos entre instancias (cambian cada 15 min). */
+const cachedSpeed = unstable_cache(() => publicSpeed(), ['status-speed-v1'], { revalidate: 300 });
+
+async function loadSpeed(): Promise<PublicSpeed | null> {
+  try {
+    return process.env.STATUS_PAGE_NO_CACHE === '1' ? await publicSpeed() : await cachedSpeed();
+  } catch {
+    return null;
+  }
+}
 
 async function loadStatus(): Promise<PublicStatus | null> {
   try {
@@ -46,7 +59,7 @@ export default async function StatusPage(props: { params: Promise<{ locale: stri
   const onSurface = surfaceForHost((await headers()).get('host')) === 'status';
   const site = onSurface ? `${siteUrl()}/${locale}` : `/${locale}`;
 
-  const data = await loadStatus();
+  const [data, speed] = await Promise.all([loadStatus(), loadSpeed()]);
   const now = data ? Date.parse(data.generatedAt) : Date.now();
   const today = Math.floor(now / 86_400_000);
   // Si la base no contesta, la página no tiene historial, pero sí sabe algo: las apps no pueden leer sus datos.
@@ -170,6 +183,8 @@ export default async function StatusPage(props: { params: Promise<{ locale: stri
             })}
           </ul>
         </section>
+
+        <SpeedSection data={speed} locale={locale} />
 
         <section className="st-section" aria-labelledby="st-past" data-testid="status-past">
           <h2 id="st-past" className="st-h2">

@@ -13,6 +13,7 @@ import { ownerRev, versionTag, versioned } from '@/lib/inbox/revisions';
 import { purgeThreads, removeThreads, restoreThreads } from '@/lib/inbox/removed';
 import { InboxError } from '@/lib/inbox/types';
 import { SAME_CHAT_ACTIONS, withInboxSameChatIds } from '@/lib/inbox/same-chat';
+import { speedTimer } from '@/lib/speed/collector';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,14 +26,18 @@ export const dynamic = 'force-dynamic';
  * Sin ?cursor=, los primeros ?limit= (300). Con If-None-Match y sin cambios responde 304.
  */
 export async function GET(req: Request) {
-  return withOwnerWs(async (owner, { ws }) => {
-    const sp = new URL(req.url).searchParams;
-    // Sin cambios de la persona desde la última vez (una fila): 304 sin armar la lista. Quién es interno es del
-    // workspace (lib/internal-contacts.ts): su versión va primero (el resto se corta si es largo) y lo interno se lee
-    // solo si hay que armar la lista.
-    const iv = await internalVersion(ws, { inboxOwner: owner });
-    return versioned(req, versionTag('l', await ownerRev(owner), `${iv}|${sp.toString()}`), async () => buildList(owner, sp, await loadInternalSet(ws, { inboxOwner: owner })));
-  });
+  // Lo que tarda, en la sección Velocidad de status.zerosoft.ai (lib/speed/).
+  const speed = speedTimer('inbox.list');
+  return (async () => {
+    return withOwnerWs(async (owner, { ws }) => {
+      const sp = new URL(req.url).searchParams;
+      // Sin cambios de la persona desde la última vez (una fila): 304 sin armar la lista. Quién es interno es del
+      // workspace (lib/internal-contacts.ts): su versión va primero (el resto se corta si es largo) y lo interno se lee
+      // solo si hay que armar la lista.
+      const iv = await internalVersion(ws, { inboxOwner: owner });
+      return versioned(req, versionTag('l', await ownerRev(owner), `${iv}|${sp.toString()}`), async () => buildList(owner, sp, await loadInternalSet(ws, { inboxOwner: owner })));
+    });
+  })().finally(speed);
 }
 
 async function buildList(owner: string, sp: URLSearchParams, internal: InternalSet) {
