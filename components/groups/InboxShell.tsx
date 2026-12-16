@@ -80,6 +80,7 @@ import AgentsRow, { type AgentsRowProps } from '@/components/fleet/AgentsRow';
 import { KanbanToggle, useKanbanView } from './KanbanToggle';
 import InboxKanban from './InboxKanban';
 import { useScrollEdges } from './wa/useScrollEdges';
+import { speedSinceLoad } from '@/lib/speed/client';
 
 /** El color de cada etiqueta (los de .gr-label-* en styles/groups.css), para el punto de la opción en el panel de filtros. */
 const LABEL_HEX: Record<string, string> = {
@@ -339,6 +340,10 @@ export default function InboxShell({
   const [shownKey, setShownKey] = useState('');
   const [loadingMore, setLoadingMore] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // Velocidad (lib/speed/client.ts): la lista a la vista en la primera carga de la pestaña.
+  useEffect(() => {
+    if (loaded) speedSinceLoad('lines.rum.list');
+  }, [loaded]);
   const [error, setError] = useState(false);
   const [lists, setLists] = useState<SavedListDto[]>(initialLists);
   const [saving, setSaving] = useState<'new' | 'rename' | null>(null);
