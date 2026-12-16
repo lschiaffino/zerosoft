@@ -485,12 +485,15 @@ const WaComposer = forwardRef<
     const caret = el?.selectionStart ?? text.length;
     const before = text.slice(0, caret).replace(/;[\w-]*$/, '');
     const filled = fillSnippet(s.body, thread.title);
-    setText(before + filled + text.slice(caret));
+    const next = before + filled + text.slice(caret);
+    // Un campo para completar ("{fecha}") queda marcado para escribir encima; Tab pasa al siguiente.
+    const field = slash.fieldsAfterInsert(next, before.length, before.length + filled.length);
+    setText(next);
     setSnipQ(null);
     requestAnimationFrame(() => {
       el?.focus();
       const pos = before.length + filled.length;
-      el?.setSelectionRange(pos, pos);
+      el?.setSelectionRange(field?.start ?? pos, field?.end ?? pos);
     });
   };
 

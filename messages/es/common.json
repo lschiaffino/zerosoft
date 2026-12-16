@@ -1279,6 +1279,7 @@
     "count": "{n, plural, =0 {Sin resultados} one {# resultado} other {# resultados}}",
     "checked": "puesto",
     "placeholder": "{base} o / para comandos",
+    "fieldsHelp": "Una palabra entre llaves, como '{fecha}', es un campo para completar: queda marcado al insertar la respuesta y Tab pasa al siguiente.",
     "menuItem": "Comandos",
     "aiCommands": {
       "write": {

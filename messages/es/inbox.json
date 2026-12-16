@@ -757,7 +757,7 @@
       "shortcut": "Atajo",
       "shortcutHelp": "Letras y números, sin espacios. Escribir ;atajo lo encuentra.",
       "body": "Texto",
-      "variables": "'{nombre}' y '{primer_nombre}' se reemplazan por el nombre del chat.",
+      "variables": "'{nombre}', '{primer_nombre}' y '{apellido}' se reemplazan por el nombre del chat. Cualquier otra palabra entre llaves, como '{fecha}', es un campo para completar: queda marcado al insertar el snippet y Tab pasa al siguiente.",
       "cancel": "Cancelar",
       "save": "Guardar",
       "mineLabel": "Tus snippets",
