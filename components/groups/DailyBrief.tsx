@@ -46,10 +46,12 @@ const WAIT_MS = 3000;
  * así lo que queda en el servidor es lo último que se tocó. `initial`: la que
  * armó la página (Inbox), así está al pintar. `settled`: ya llegó (o no vale la
  * pena seguir esperándola) y la lista se puede mostrar sin que después se corra.
+ * `enabled`: la persona prendió la tarjeta (arranca apagada, Ajustes › Avisos ›
+ * Resumen del día › Avanzado); apagada no se pide nada y la lista no la espera.
  */
-export function useDailyBrief(endpoint: '/api/groups/brief' | '/api/inbox/brief', initial?: BriefPayload | null) {
-  const [data, setData] = useState<BriefPayload | null>(initial ?? null);
-  const [settled, setSettled] = useState(!!initial);
+export function useDailyBrief(endpoint: '/api/groups/brief' | '/api/inbox/brief', initial: BriefPayload | null | undefined, enabled: boolean) {
+  const [data, setData] = useState<BriefPayload | null>(enabled ? (initial ?? null) : null);
+  const [settled, setSettled] = useState(!enabled || !!initial);
   const [state, setState] = useState<'shown' | 'undo' | 'hidden'>('shown');
   const [error, setError] = useState<'' | 'dismiss' | 'restore'>('');
   const [digest, setDigest] = useState<DigestState>(NO_DIGEST);
@@ -60,6 +62,7 @@ export function useDailyBrief(endpoint: '/api/groups/brief' | '/api/inbox/brief'
   // Se pide al montar (si la página no la trajo para este día) y, al volver a la pestaña, de nuevo si cambió el día
   // o pasó un rato: la tarjeta vive en el layout y si no quedaría con las cuentas de la mañana (o con la de ayer).
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
     let at = first.current ? Date.now() : 0;
     let shownDay = first.current?.day ?? '';
@@ -96,7 +99,7 @@ export function useDailyBrief(endpoint: '/api/groups/brief' | '/api/inbox/brief'
       document.removeEventListener('visibilitychange', back);
       window.removeEventListener('focus', back);
     };
-  }, [endpoint]);
+  }, [endpoint, enabled]);
 
   useEffect(() => {
     if (state !== 'undo') return;

@@ -1,7 +1,8 @@
 import { after } from 'next/server';
 import { listThreadsPage } from '@/lib/inbox/core';
 import { refreshVisible } from '@/lib/inbox/wa-meta';
-import { bulkActionSchema, removedActionSchema, zeroSchema } from '@/lib/inbox/schemas';
+import { bulkActionSchema, emailBinSchema, removedActionSchema, zeroSchema } from '@/lib/inbox/schemas';
+import { binEmailThreads, unbinRestored } from '@/lib/inbox/email-bin';
 import { getToZero, zeroCandidates } from '@/lib/inbox/zero';
 import { ZERO_VIEWS } from '@/lib/inbox/zero-rules';
 import { iJson, withOwnerWs } from '@/lib/inbox/http';
@@ -12,6 +13,7 @@ import { ownerRev, versionTag, versioned } from '@/lib/inbox/revisions';
 import { purgeThreads, removeThreads, restoreThreads } from '@/lib/inbox/removed';
 import { InboxError } from '@/lib/inbox/types';
 import { SAME_CHAT_ACTIONS, withInboxSameChatIds } from '@/lib/inbox/same-chat';
+import { speedTimer } from '@/lib/speed/collector';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,14 +26,18 @@ export const dynamic = 'force-dynamic';
  * Sin ?cursor=, los primeros ?limit= (300). Con If-None-Match y sin cambios responde 304.
  */
 export async function GET(req: Request) {
-  return withOwnerWs(async (owner, { ws }) => {
-    const sp = new URL(req.url).searchParams;
-    // Sin cambios de la persona desde la última vez (una fila): 304 sin armar la lista. Quién es interno es del
-    // workspace (lib/internal-contacts.ts): su versión va primero (el resto se corta si es largo) y lo interno se lee
-    // solo si hay que armar la lista.
-    const iv = await internalVersion(ws, { inboxOwner: owner });
-    return versioned(req, versionTag('l', await ownerRev(owner), `${iv}|${sp.toString()}`), async () => buildList(owner, sp, await loadInternalSet(ws, { inboxOwner: owner })));
-  });
+  // Lo que tarda, en la sección Velocidad de status.zerosoft.ai (lib/speed/).
+  const speed = speedTimer('inbox.list');
+  return (async () => {
+    return withOwnerWs(async (owner, { ws }) => {
+      const sp = new URL(req.url).searchParams;
+      // Sin cambios de la persona desde la última vez (una fila): 304 sin armar la lista. Quién es interno es del
+      // workspace (lib/internal-contacts.ts): su versión va primero (el resto se corta si es largo) y lo interno se lee
+      // solo si hay que armar la lista.
+      const iv = await internalVersion(ws, { inboxOwner: owner });
+      return versioned(req, versionTag('l', await ownerRev(owner), `${iv}|${sp.toString()}`), async () => buildList(owner, sp, await loadInternalSet(ws, { inboxOwner: owner })));
+    });
+  })().finally(speed);
 }
 
 async function buildList(owner: string, sp: URLSearchParams, internal: InternalSet) {
@@ -86,8 +92,14 @@ export async function POST(req: Request) {
     if (removed.success) {
       const { ids, action } = removed.data;
       const run = action === 'remove' ? removeThreads : action === 'restore' ? restoreThreads : purgeThreads;
-      return iJson({ changed: await run(owner, action === 'remove' ? await withInboxSameChatIds(owner, ids) : ids) });
+      const changed = await run(owner, action === 'remove' ? await withInboxSameChatIds(owner, ids) : ids);
+      // Un correo que había ido a la papelera o al spam sale de ahí también en Gmail u Outlook.
+      if (action === 'restore') await unbinRestored(owner, changed);
+      return iJson({ changed });
     }
+    // Papelera y spam de correo (# y !): sale de Inbox y se mueve en Gmail u Outlook; los chats de WhatsApp no cambian.
+    const bin = emailBinSchema.safeParse(raw);
+    if (bin.success) return iJson({ changed: await binEmailThreads(owner, bin.data.ids, bin.data.action) });
     const parsed = bulkActionSchema.safeParse(raw);
     if (!parsed.success) throw new InboxError('invalid_input', 400);
     const { ids, ...action } = parsed.data;

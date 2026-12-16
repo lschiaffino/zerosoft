@@ -52,6 +52,22 @@ const MAX_VALUE_LENGTH = 500;
 
 export const EMPTY_FILTER: FilterModel = { v: 1, groups: [] };
 
+export type AssocFilterKind = 'company' | 'contact' | 'deal';
+
+/**
+ * Propiedades de fábrica de un registro asociado que admite el filtro
+ * avanzado (`assoc.<objeto>.<propiedad>`), como "Filtrar por propiedades de
+ * registros asociados" de HubSpot: la industria de la empresa de un contacto,
+ * la etapa de los deals de una empresa, el cargo de los contactos de un deal.
+ * Sin recuentos ni actividad (no se cruzan dos asociaciones). El SQL lo arma
+ * lib/crm.ts (ASSOC_LINKS).
+ */
+export const ASSOC_FILTER_KEYS: Record<AssocFilterKind, readonly string[]> = {
+  company: ['name', 'domain', 'industry', 'lifecycle', 'companyType', 'city', 'country', 'employees', 'annualRevenue', 'owner', 'created'],
+  contact: ['name', 'email', 'jobTitle', 'lifecycle', 'leadStatus', 'source', 'city', 'country', 'owner', 'created'],
+  deal: ['name', 'amount', 'pipeline', 'stage', 'status', 'priority', 'closeDate', 'owner', 'created'],
+};
+
 /** Valores especiales de una propiedad de owner: quien mira y los registros sin owner. */
 export const OWNER_ME = 'me';
 export const OWNER_UNASSIGNED = 'unassigned';

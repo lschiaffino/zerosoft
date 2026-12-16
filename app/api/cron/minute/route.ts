@@ -107,6 +107,9 @@ export async function GET(req: NextRequest) {
   // Inbox y Lines: los archivos de WhatsApp que no se pudieron bajar al llegar (reintentos espaciados, claim por fila).
   const waMedia = await import('@/lib/wa-media-jobs').then((m) => m.runMediaJobs({ limit: 8, deadline: Date.now() + 20_000 })).catch(() => null);
   await import('@/lib/wa-live').then((m) => m.pruneLiveEvents()).catch(() => null);
+  // Inbox y Lines: líneas que reciben en tandas atrasadas. Reinicio del socket con espera y tope, y recuperación de lo
+  // que se pudo perder (claim por fila con compare-and-set; lib/wa-delivery-delay.ts).
+  const waDelay = await import('@/lib/wa-delivery-delay').then((m) => m.runDelayHealing({ deadline: Date.now() + 20_000 })).catch(() => null);
   const noteReminders = await fireNoteReminders({ limit: 200 }).catch(() => null);
   const noteTasks = await fireNoteTasksDue({ limit: 200 }).catch(() => null);
   const noteEmbeddings = await warmNoteEmbeddings().catch(() => null);
@@ -186,5 +189,5 @@ export async function GET(req: NextRequest) {
     .then((r) => r?.map(({ job, mode, status }) => ({ job, mode, status })) ?? null)
     .catch(() => null);
   const deployNotify = await deployNotifyRun;
-  return NextResponse.json({ status, deployNotify, maintenance, reminders: await reminders.json(), dueTasks, crmCalc, crmWorkflowWaits, taskReminders, webhookRetries, chatEmails, chatCampaigns, waArchive, waHistory, waMedia, noteReminders, noteTasks, noteFiles, noteEmbeddings, docReminders, trackReminders, trackEmails, trackSlackDms, trackSla, trackAgents, trackIntegrations, linearSync, groups, inbox, fleet, crew, voice, crmAiRuns, docsEvents, docsSync, notionSync, rec, shopExpired, talk, talkRecaps, social, agentSitemaps, agentPages, agentSources, agentEmbeddings, flow, imports, crmImports, crmHubspotPreviews, crmHubspotInbound, crmHubspotOutbound });
+  return NextResponse.json({ status, deployNotify, maintenance, reminders: await reminders.json(), dueTasks, crmCalc, crmWorkflowWaits, taskReminders, webhookRetries, chatEmails, chatCampaigns, waArchive, waHistory, waMedia, waDelay, noteReminders, noteTasks, noteFiles, noteEmbeddings, docReminders, trackReminders, trackEmails, trackSlackDms, trackSla, trackAgents, trackIntegrations, linearSync, groups, inbox, fleet, crew, voice, crmAiRuns, docsEvents, docsSync, notionSync, rec, shopExpired, talk, talkRecaps, social, agentSitemaps, agentPages, agentSources, agentEmbeddings, flow, imports, crmImports, crmHubspotPreviews, crmHubspotInbound, crmHubspotOutbound });
 }

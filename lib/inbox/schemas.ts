@@ -38,6 +38,9 @@ export const zeroSchema = z.object({
 /** Sacar de Inbox, recuperar o borrar del todo uno sacado (lib/inbox/removed.ts). */
 export const removedActionSchema = z.object({ ids: z.array(id).min(1).max(500), action: z.enum(['remove', 'restore', 'purge']) });
 
+/** Correo a la papelera o reportado como spam (lib/inbox/email-bin.ts). Recuperar es 'restore' de removedActionSchema. */
+export const emailBinSchema = z.object({ ids: z.array(id).min(1).max(500), action: z.enum(['trash', 'spam']) });
+
 export const threadPatchSchema = z.union([
   actionSchema,
   z.object({ draft: z.string().max(LIMITS.draft) }),

@@ -85,6 +85,7 @@ export default function NumbersSettings({
   isAdmin = canEdit,
   openNew,
   reconnect = null,
+  focus = null,
   people = [],
   teams = [],
   me = '',
@@ -108,6 +109,8 @@ export default function NumbersSettings({
   openNew: boolean;
   /** Llega desde el aviso "se cayó la línea" de la bandeja: abre la conexión (QR) de ese número. */
   reconnect?: string | null;
+  /** Línea a abrir en la lista (el aviso de "recibe con demora" de la bandeja: desconectar y volver a vincular). */
+  focus?: string | null;
 }) {
   const t = useTranslations('groups');
   const errText = useErrorText();
@@ -139,7 +142,7 @@ export default function NumbersSettings({
   // Buscar, ordenar y abrir el detalle de una línea: estado de la pantalla, sin pedidos al servidor.
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
-  const [openId, setOpenId] = useState<string | null>(reconnect);
+  const [openId, setOpenId] = useState<string | null>(reconnect ?? focus);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
@@ -452,7 +455,7 @@ export default function NumbersSettings({
                 )}
                 {section.lines.map((n) => {
                   const open = openId === n.id;
-                  const warnings = [n.lastError ? errText(n.lastError) : '', n.archiveSyncBroken && n.provider !== 'sample' ? t('wa.archiveBroken') : ''].filter(Boolean);
+                  const warnings = [n.lastError ? errText(n.lastError) : '', n.archiveSyncBroken && n.provider !== 'sample' ? t('wa.archiveBroken') : '', n.deliveryDelay ? t('wa.lineDelayedHere') : ''].filter(Boolean);
                   const tone = statusTone(n);
                   const tabbable = tabId === n.id;
                   return (
@@ -639,6 +642,11 @@ export default function NumbersSettings({
                                   {t('wa.archiveBroken')}
                                 </p>
                               )}
+                              {n.deliveryDelay && (
+                                <p className="gr-banner is-warn" role="status" data-testid="line-delivery-delayed">
+                                  {t('wa.lineDelayedHere')}
+                                </p>
+                              )}
                               {/* Línea recién vinculada: cuántos mensajes masivos por día sugerimos mientras se calienta. */}
                               {(() => {
                                 const w = mounted && n.status === 'connected' ? lineWarmup(n) : null;
@@ -769,7 +777,8 @@ export default function NumbersSettings({
         }}
       />
       <LineAccess
-        isOwner={Boolean(accessFor?.ownerId) && accessFor?.ownerId === me}
+        // "Solo un admin la pasa a otra persona" es para un member dueño; un admin dueño ve la nota común (con su nombre).
+        isOwner={!isAdmin && Boolean(accessFor?.ownerId) && accessFor?.ownerId === me}
         groupName={groups.find((g) => g.id === accessFor?.groupId)?.name ?? ''}
         number={accessFor}
         people={people}

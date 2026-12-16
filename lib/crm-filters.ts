@@ -49,6 +49,15 @@ export interface AdvancedFieldDef {
   date?: 'utc' | 'day';
   /** Propiedad de owner: admite los valores "me" y "unassigned". */
   owner?: boolean;
+  /**
+   * Propiedad de un registro asociado (`assoc.<objeto>.<propiedad>`): `expr` es
+   * la del otro objeto y `exists` abre la subconsulta que lo une al registro
+   * del listado, `EXISTS (SELECT 1 FROM … WHERE <vínculo>` sin cerrar. La regla
+   * se cumple si al menos un asociado la cumple.
+   */
+  exists?: string;
+  /** Alias del registro asociado dentro de `exists` (para sumarle el alcance de quien mira). */
+  existsAlias?: string;
 }
 
 /** Quién mira y en qué zona horaria (para "yo" y para las fechas relativas). */
@@ -350,6 +359,12 @@ export function compileRule(ctx: FilterContext, rule: FilterCond): SqlCondition 
   }
 
   let def: AdvancedFieldDef | undefined = Object.prototype.hasOwnProperty.call(ctx.fields, rule.f) ? ctx.fields[rule.f] : undefined;
+  // Propiedad de un asociado: la misma regla sobre el otro objeto, dentro de su EXISTS.
+  if (def?.exists) {
+    const inner: AdvancedFieldDef = { expr: def.expr, type: def.type, date: def.date, owner: def.owner };
+    const cond = compileRule({ ...ctx, fields: { [rule.f]: inner } }, rule);
+    return cond ? { sql: `${def.exists} AND (${cond.sql}))`, args: cond.args } : null;
+  }
   // El score principal de un contacto, con lo que ve quien filtra.
   if (def && alias === 'c' && rule.f === 'score' && ctx.scoreRules) def = { ...def, expr: visibleScoreSql('c.score', 'c.score_breakdown', ctx.scoreRules) };
   let customName = '';

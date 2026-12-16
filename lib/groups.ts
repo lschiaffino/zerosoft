@@ -82,6 +82,7 @@ import { cleanEvent, type WaEventInfo } from './wa-event';
 import { EMPTY_INTERNAL_SET, internalPhoneSql, internalPhonesJson, isInternalHandle, lidOf, loadInternalSet } from './internal-contacts';
 import { PRESENCE_CHANGED_SQL, presenceRefreshCutoff } from './wa-presence-write';
 import { reactorName } from './wa-reactions';
+import { delayNotice, restartableProvider } from './wa-delivery-delay';
 
 export { mediaKind, propertyText };
 
@@ -130,6 +131,10 @@ export interface NumberRow {
   status_since?: string | null;
   /** Grupo de líneas (lib/groups-line-groups.ts); null = sin grupo. */
   line_group_id?: string | null;
+  /** Episodio de recepción con demora en curso, JSON ('' = recibe bien; lib/wa-delivery-delay.ts). */
+  wa_delay?: string;
+  /** Último mensaje recibido en vivo, con 15 minutos de resolución (lib/wa-delivery-delay.ts). */
+  wa_last_inbound_at?: string | null;
 }
 
 export interface NumberDto {
@@ -141,6 +146,8 @@ export interface NumberDto {
   lastError: string;
   /** La línea no puede sincronizar el archivado con WhatsApp: hay que volver a vincularla (lib/wa-archive-sync.ts). */
   archiveSyncBroken: boolean;
+  /** Recibe en tandas atrasadas y reiniciar la conexión no lo arregló (lib/wa-delivery-delay.ts); null si recibe bien. */
+  deliveryDelay?: { maxMin: number } | null;
   caps: (typeof PROVIDER_CAPS)[ProviderKind];
   /** Campos de configuración cargados (los secretos nunca se devuelven). */
   configured: Record<string, boolean>;
@@ -194,6 +201,7 @@ export function toNumberDto(row: NumberRow): NumberDto {
     status: row.status,
     lastError: row.last_error,
     archiveSyncBroken: !!row.archive_sync_error,
+    deliveryDelay: row.status === 'connected' ? delayNotice(row.wa_delay, Date.now(), restartableProvider(row.provider)) : null,
     caps: PROVIDER_CAPS[row.provider],
     configured,
     // La instancia administrada es nuestra: su servidor y su nombre no se muestran.
@@ -312,6 +320,26 @@ export async function droppedNumbers(ws: string, viewer?: GroupsViewer): Promise
     )
     .all(ws, ...(access?.args ?? []))) as Array<{ id: string; name: string; phone: string; status: string; provider: ProviderKind }>;
   return rows.map((r) => ({ id: r.id, name: r.name, phone: r.phone, status: r.status, qr: PROVIDER_CAPS[r.provider]?.qr ?? false }));
+}
+
+/**
+ * Líneas conectadas que reciben en tandas atrasadas y no se curaron solas (lib/wa-delivery-delay.ts): la bandeja
+ * pide volver a vincularlas. Lee solo las filas con un episodio abierto (índice parcial sobre wa_delay).
+ */
+export async function delayedNumbers(ws: string, viewer?: GroupsViewer): Promise<Array<{ id: string; name: string; phone: string; maxMin: number }>> {
+  const access = numberAccessSql(viewer, 'n');
+  const rows = (await getDb()
+    .prepare(
+      `SELECT n.id, n.name, n.phone, n.provider, n.wa_delay FROM groups_numbers n
+       WHERE n.wa_delay <> '' AND n.user_id = ? AND n.status = 'connected'${access ? ` AND ${access.sql}` : ''} ORDER BY n.created_at`,
+    )
+    .all(ws, ...(access?.args ?? []))) as Array<{ id: string; name: string; phone: string; provider: string; wa_delay: string }>;
+  const { delayNotice, restartableProvider } = await import('./wa-delivery-delay');
+  const now = Date.now();
+  return rows.flatMap((r) => {
+    const d = delayNotice(r.wa_delay, now, restartableProvider(r.provider));
+    return d ? [{ id: r.id, name: r.name, phone: r.phone, maxMin: d.maxMin }] : [];
+  });
 }
 
 export async function getNumberRow(ws: string, id: string): Promise<NumberRow | null> {
@@ -552,6 +580,8 @@ export async function disconnectNumber(ws: string, id: string): Promise<void> {
   await saveState(row, { status: 'disconnected' });
   const { clearArchiveSyncError } = await import('./wa-archive-sync');
   await clearArchiveSyncError('lines', row.id).catch(() => null);
+  const { clearDelay } = await import('./wa-delivery-delay');
+  await clearDelay('lines', row.id).catch(() => null);
 }
 
 async function safeDisconnect(row: NumberRow): Promise<void> {

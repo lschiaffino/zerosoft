@@ -3535,7 +3535,67 @@
       "note": "Atualização"
     },
     "timeline": "Linha do tempo",
-    "contact": "Algo quebrado que não aparece aqui? Escreva para hola@zerosoft.ai."
+    "contact": "Algo quebrado que não aparece aqui? Escreva para hola@zerosoft.ai.",
+    "speed": {
+      "title": "Velocidade",
+      "intro": "Quanto tempo Lines, Inbox e o app levam: no servidor, e no navegador de uma amostra de quem usa, com celular e computador separados. Percentis dos últimos 7 dias contra o orçamento de cada interação.",
+      "apps": {
+        "lines": "Lines",
+        "inbox": "Inbox",
+        "shell": "O app (todos)"
+      },
+      "groups": {
+        "server": "No servidor",
+        "mobile": "No navegador, celular",
+        "desktop": "No navegador, computador"
+      },
+      "kinds": {
+        "server": "Servidor"
+      },
+      "devices": {
+        "mobile": "Celular",
+        "desktop": "Computador"
+      },
+      "budget": "orçamento {value}",
+      "state": {
+        "ok": "Dentro do orçamento",
+        "over": "Acima do orçamento",
+        "none": "Sem dados"
+      },
+      "noData": "Ainda não há medições suficientes.",
+      "unavailable": "As medições não estão disponíveis agora.",
+      "trend": "p75 de cada um dos últimos 30 dias",
+      "trendDay": "p75: {value}",
+      "trendNone": "Sem medições suficientes nesse dia",
+      "ms": "{n} ms",
+      "s": "{n} s",
+      "overMax": "mais de 15 s",
+      "logTitle": "Melhorias de velocidade",
+      "beforeAfter": "{before} → {after}",
+      "pr": "PR #{n}",
+      "how": "Como medimos: o servidor registra quanto tempo cada pedido leva, e em uma de cada dez sessões o navegador envia quanto tempo levou o que aparece na tela (sem o endereço da página, sem ids e sem textos). Com Do Not Track ou Global Privacy Control ligados, nada é medido. Tudo é somado em faixas por dia; um número com menos de 20 medições não é publicado.",
+      "metrics": {
+        "lines_list": "Carregar a lista de conversas",
+        "lines_open": "Abrir uma conversa",
+        "lines_poll": "Buscar mensagens novas da conversa aberta",
+        "lines_send": "Enviar uma mensagem",
+        "lines_folders": "Pastas e contadores",
+        "inbox_list": "Carregar a caixa de entrada",
+        "inbox_open": "Abrir uma conversa",
+        "inbox_state": "Contas, pastas e contadores",
+        "inbox_send": "Enviar uma mensagem",
+        "lines_rum_list": "Lista na tela ao entrar",
+        "lines_rum_open": "Do toque à conversa aberta",
+        "lines_rum_send": "Do Enter à mensagem na tela",
+        "lines_rum_inp": "Resposta à interação mais lenta",
+        "inbox_rum_list": "Lista na tela ao entrar",
+        "inbox_rum_open": "Do toque à conversa aberta",
+        "inbox_rum_send": "Do Enter à mensagem na tela",
+        "inbox_rum_inp": "Resposta à interação mais lenta",
+        "shell_rum_ttfb": "Primeiro byte da página",
+        "shell_rum_fcp": "Primeiro conteúdo na tela"
+      }
+    }
   },
   "docs": {
     "meta": {
@@ -3646,7 +3706,7 @@
     "paramPage": "Número da página.",
     "paramPageSize": "Items por página (máx 100).",
     "paramSearch": "Query de busca.",
-    "paramCrmFilters": "Filtros avançados em JSON: o valor que o app coloca no parâmetro filters da URL de uma listagem filtrada. Tem grupos de regras, cada regra com f (propriedade), o (operador) e v (valor). As regras de um grupo se unem com E e os grupos com OU (até 5). Uma propriedade ou um operador desconhecido retorna 400 invalid_filter.",
+    "paramCrmFilters": "Filtros avançados em JSON: o valor que o app coloca no parâmetro filters da URL de uma listagem filtrada. Tem grupos de regras, cada regra com f (propriedade), o (operador) e v (valor). As regras de um grupo se unem com E e os grupos com OU (até 5). Uma propriedade ou um operador desconhecido retorna 400 invalid_filter. Uma propriedade de um registro associado vai como assoc.company., assoc.contact. ou assoc.deal. seguido do nome dela (por exemplo assoc.company.industry) e se cumpre quando pelo menos um associado que você pode ver a cumpre.",
     "paramCrmFiltersTz": "Fuso horário IANA para as datas relativas dos filtros (today, this_week, last_days). Por padrão, UTC.",
     "paramFirstName": "Nome.",
     "paramLastName": "Sobrenome.",

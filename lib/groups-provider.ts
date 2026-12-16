@@ -546,6 +546,17 @@ export interface GroupsProvider {
   /** Presencia propia en un chat (escribiendo, grabando) y suscribirse a la del otro (escribiendo, en línea). */
   sendPresence?(chatId: string, state: 'composing' | 'recording' | 'paused', ms: number): Promise<void>;
   readonly caps: ProviderCaps;
+  /**
+   * Cierra y vuelve a abrir el socket de WhatsApp de la sesión, sin desvincularla (Evolution: /instance/restart).
+   * Al reconectar, WhatsApp entrega lo que tenía retenido. Lo usa lib/wa-delivery-delay.ts con una línea que recibe
+   * en tandas.
+   */
+  restart?(): Promise<void>;
+  /**
+   * Mensajes que el gateway guardó entre dos horas (segundos Unix), del más viejo al más nuevo, hasta `limit`, como
+   * eventos en vivo. Para recuperar lo que no llegó por el webhook mientras una línea recibía con demora.
+   */
+  recentMessages?(fromSec: number, toSec: number, limit: number): Promise<InboundEvent[]>;
   /** Historial guardado en el gateway (solo Evolution y el QR administrado). */
   history?: HistorySource;
   /**

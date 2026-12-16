@@ -633,7 +633,7 @@ const Conversation = forwardRef<
               <Person size={18} />
             </button>
           )}
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAction('more')} aria-label={t('actions.more')} title={t('actions.more')}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAction('more')} aria-label={t('actions.more')} title={t('actions.more')} data-testid="inbox-convo-more">
             ⋯
           </button>
         </div>

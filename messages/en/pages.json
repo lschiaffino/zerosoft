@@ -3535,7 +3535,67 @@
       "note": "Update"
     },
     "timeline": "Timeline",
-    "contact": "Something broken that is not listed here? Write to hola@zerosoft.ai."
+    "contact": "Something broken that is not listed here? Write to hola@zerosoft.ai.",
+    "speed": {
+      "title": "Speed",
+      "intro": "How long Lines, Inbox and the app take: on the server, and in the browser of a sample of the people using it, with phones and computers shown apart. Percentiles over the last 7 days against each interaction's budget.",
+      "apps": {
+        "lines": "Lines",
+        "inbox": "Inbox",
+        "shell": "The app (all apps)"
+      },
+      "groups": {
+        "server": "On the server",
+        "mobile": "In the browser, phone",
+        "desktop": "In the browser, computer"
+      },
+      "kinds": {
+        "server": "Server"
+      },
+      "devices": {
+        "mobile": "Phone",
+        "desktop": "Computer"
+      },
+      "budget": "budget {value}",
+      "state": {
+        "ok": "Within budget",
+        "over": "Over budget",
+        "none": "No data"
+      },
+      "noData": "Not enough measurements yet.",
+      "unavailable": "Measurements are not available right now.",
+      "trend": "p75 for each of the last 30 days",
+      "trendDay": "p75: {value}",
+      "trendNone": "Not enough measurements that day",
+      "ms": "{n} ms",
+      "s": "{n} s",
+      "overMax": "over 15 s",
+      "logTitle": "Speed improvements",
+      "beforeAfter": "{before} → {after}",
+      "pr": "PR #{n}",
+      "how": "How we measure: the server records how long each request takes, and in one in ten sessions the browser sends how long what you see took (without the page address, ids or text). With Do Not Track or Global Privacy Control on, nothing is measured. Everything is added up in buckets per day; a number with fewer than 20 measurements is not published.",
+      "metrics": {
+        "lines_list": "Load the chat list",
+        "lines_open": "Open a chat",
+        "lines_poll": "Check the open chat for new messages",
+        "lines_send": "Send a message",
+        "lines_folders": "Folders and counters",
+        "inbox_list": "Load the inbox",
+        "inbox_open": "Open a chat",
+        "inbox_state": "Accounts, folders and counters",
+        "inbox_send": "Send a message",
+        "lines_rum_list": "List on screen on arrival",
+        "lines_rum_open": "From tap to open chat",
+        "lines_rum_send": "From Enter to message on screen",
+        "lines_rum_inp": "Response to the slowest interaction",
+        "inbox_rum_list": "List on screen on arrival",
+        "inbox_rum_open": "From tap to open chat",
+        "inbox_rum_send": "From Enter to message on screen",
+        "inbox_rum_inp": "Response to the slowest interaction",
+        "shell_rum_ttfb": "First byte of the page",
+        "shell_rum_fcp": "First content on screen"
+      }
+    }
   },
   "docs": {
     "meta": {
@@ -3646,7 +3706,7 @@
     "paramPage": "Page number.",
     "paramPageSize": "Items per page (max 100).",
     "paramSearch": "Search query.",
-    "paramCrmFilters": "Advanced filters as JSON: the value the app puts in the filters parameter of a filtered list's URL. It holds groups of rules, each rule with f (property), o (operator) and v (value). Rules in a group are joined with AND, groups with OR (up to 5). An unknown property or operator returns 400 invalid_filter.",
+    "paramCrmFilters": "Advanced filters as JSON: the value the app puts in the filters parameter of a filtered list's URL. It holds groups of rules, each rule with f (property), o (operator) and v (value). Rules in a group are joined with AND, groups with OR (up to 5). An unknown property or operator returns 400 invalid_filter. A property of an associated record goes as assoc.company., assoc.contact. or assoc.deal. followed by its name (for example assoc.company.industry) and matches when at least one associated record you can see matches.",
     "paramCrmFiltersTz": "IANA time zone for relative dates in filters (today, this_week, last_days). Defaults to UTC.",
     "paramFirstName": "First name.",
     "paramLastName": "Last name.",

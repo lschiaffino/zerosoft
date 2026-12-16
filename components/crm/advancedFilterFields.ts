@@ -2,7 +2,7 @@ import type { CrmCustomFieldRow } from '@/lib/schema/types';
 import { fieldOptions, filterTypeFor } from '@/lib/crm-custom-fields';
 import { DEAL_TYPES } from '@/lib/crm-constants';
 import { COMPANY_TYPES } from '@/lib/crm-company-props';
-import { OWNER_ME, OWNER_UNASSIGNED, type FilterFieldShape, type FilterFieldType } from '@/lib/crm-filter-model';
+import { ASSOC_FILTER_KEYS, OWNER_ME, OWNER_UNASSIGNED, type AssocFilterKind, type FilterFieldShape, type FilterFieldType } from '@/lib/crm-filter-model';
 
 /**
  * Propiedades que ofrece el panel de filtros avanzados de cada listado
@@ -196,6 +196,8 @@ export function dealFilterFields(
     dealTypes?: AdvFilterOption[];
     /** Listas estáticas de deals ("Miembro de la lista"). */
     staticLists?: AdvFilterOption[];
+    /** Pipelines (solo para los deals asociados: el listado de deals ya está dentro de uno). */
+    pipelines?: AdvFilterOption[];
   },
 ): AdvFilterField[] {
   const { t } = opts;
@@ -203,6 +205,7 @@ export function dealFilterFields(
   return [
     { key: 'name', label: t('deals.form.name'), type: 'text', group },
     { key: 'amount', label: t('deals.form.amount'), type: 'number', group },
+    ...(opts.pipelines ? [{ key: 'pipeline', label: t('filters.field.pipeline'), type: 'select' as const, group, options: opts.pipelines }] : []),
     { key: 'stage', label: t('deals.form.stage'), type: 'select', group, options: opts.stages },
     {
       key: 'status',
@@ -239,6 +242,62 @@ export function dealFilterFields(
     ...activityFields(t),
     ...listField(t, opts.staticLists),
   ];
+}
+
+/**
+ * Las propiedades de un objeto asociado (`assoc.<objeto>.<key>`), tomadas de
+ * las del propio objeto (`fields`, con sus opciones) y limitadas a las que el
+ * server sabe cruzar (ASSOC_FILTER_KEYS). El nombre lleva el objeto adelante
+ * ("Empresa asociada: Industria") así el chip se entiende solo.
+ */
+export function associatedFilterFields(t: T, kind: AssocFilterKind, fields: AdvFilterField[]): AdvFilterField[] {
+  const prefix = t(`filters.assoc.${kind}`);
+  const group = t(`filters.groupAssoc.${kind}`);
+  const byKey = new Map(fields.map((f) => [f.key, f]));
+  return ASSOC_FILTER_KEYS[kind].flatMap((key): AdvFilterField[] => {
+    const f = byKey.get(key);
+    return f ? [{ ...f, key: `assoc.${kind}.${key}`, label: `${prefix}: ${f.label}`, group }] : [];
+  });
+}
+
+/** Etapas de todos los pipelines para un select ("Pipeline › Etapa"). */
+export function stageOptionsOf(pipelines: Array<{ name: string; stages: Array<{ id: string; name: string }> }>): AdvFilterOption[] {
+  return pipelines.flatMap((p) => p.stages.map((s) => ({ value: s.id, label: pipelines.length > 1 ? `${p.name} › ${s.name}` : s.name })));
+}
+
+/** Lo que necesitan las propiedades de los objetos asociados para sus selects. */
+export interface AssocFilterSources {
+  owners: AdvFilterOption[];
+  /** Lifecycle, lead status, fuente y prioridad: las opciones del workspace. */
+  lifecycles: AdvFilterOption[];
+  leadStatuses: AdvFilterOption[];
+  sources: AdvFilterOption[];
+  priorities: AdvFilterOption[];
+  /** Industrias presentes en las empresas que ve quien mira. */
+  industries: AdvFilterOption[];
+  /** Pipelines que ve quien mira, con sus etapas. */
+  pipelines: Array<{ id: string; name: string; stages: Array<{ id: string; name: string }> }>;
+}
+
+/** Las propiedades de los objetos asociados de un listado, en el orden de `kinds`. */
+export function associatedFilterSets(t: T, kinds: AssocFilterKind[], o: AssocFilterSources): AdvFilterField[] {
+  const common: Common = { t, owners: o.owners, tags: [], customDefs: [] };
+  const source: Record<AssocFilterKind, () => AdvFilterField[]> = {
+    company: () => companyFilterFields({ ...common, industries: o.industries, lifecycles: o.lifecycles }),
+    contact: () =>
+      contactFilterFields({ ...common, companies: [], lifecycles: o.lifecycles, leadStatuses: o.leadStatuses, sources: o.sources, scores: [] }),
+    deal: () =>
+      dealFilterFields({
+        ...common,
+        stages: stageOptionsOf(o.pipelines),
+        priorities: o.priorities,
+        sources: o.sources,
+        currencies: [],
+        forecastCategories: [],
+        pipelines: o.pipelines.map((p) => ({ value: p.id, label: p.name })),
+      }),
+  };
+  return kinds.flatMap((kind) => associatedFilterFields(t, kind, source[kind]()));
 }
 
 /** key → tipo y operadores, para validar el filtro de la URL contra lo que el panel ofrece. */
