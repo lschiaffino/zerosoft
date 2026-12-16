@@ -2691,7 +2691,8 @@
     "errors": {
       "invalid_parent": "Un equipo no puede quedar dentro de sí mismo ni de uno de sus subequipos.",
       "too_deep": "Los equipos se pueden anidar hasta 5 niveles."
-    }
+    },
+    "auditLink": "Registro de auditoría: exports, imports, borrados masivos y cambios de ajustes"
   },
   "assignment": {
     "title": "Asignación de leads",
@@ -6891,6 +6892,103 @@
       "failedSubject": "No se pudo armar tu export del CRM",
       "failedBody": "No pudimos armar tu export del CRM. Abrí tus exports para ver por qué y probá de nuevo desde la vista.",
       "open": "Abrir tus exports"
+    }
+  },
+  "audit": {
+    "title": "Registro de auditoría",
+    "description": "Quién exportó, importó, borró en masa o cambió un ajuste del CRM, y cuándo. Se guarda un año. Solo lo ven los admins.",
+    "empty": "Todavía no hay nada registrado",
+    "emptyBody": "Acá aparecen los exports, imports, borrados masivos y cambios en los ajustes del CRM.",
+    "emptyFiltered": "Nada coincide con estos filtros",
+    "forbidden": "Solo los admins del workspace ven el registro de auditoría.",
+    "filters": {
+      "label": "Filtrar el registro",
+      "category": "Categoría",
+      "allCategories": "Todas las categorías",
+      "person": "Persona",
+      "allPeople": "Todos",
+      "from": "Desde",
+      "to": "Hasta",
+      "apply": "Aplicar",
+      "clear": "Sacar filtros"
+    },
+    "exportCsv": "Exportar CSV",
+    "loadOlder": "Eventos anteriores",
+    "newest": "Volver a los más nuevos",
+    "col": {
+      "when": "Fecha",
+      "who": "Persona",
+      "category": "Categoría",
+      "action": "Acción",
+      "records": "Registros",
+      "details": "Detalle"
+    },
+    "category": {
+      "export": "Exportar",
+      "import": "Importar",
+      "delete": "Borrar",
+      "settings": "Ajustes"
+    },
+    "entity": {
+      "contacts": "contactos",
+      "companies": "empresas",
+      "deals": "deals",
+      "activities": "actividades",
+      "leads": "leads",
+      "tickets": "tickets",
+      "products": "productos",
+      "quotes": "cotizaciones",
+      "meetings": "reuniones",
+      "object": "registros de un objeto propio",
+      "records": "registros"
+    },
+    "action": {
+      "export_file": "Exportó {what}",
+      "export_emailed": "Pidió por mail un export de {what}",
+      "import_file": "Importó {what}",
+      "import_api": "Arrancó un import desde {source}",
+      "import_undone": "Deshizo un import",
+      "delete_bulk": "Borró {what} en masa",
+      "delete_purged": "Borró registros de la papelera para siempre",
+      "settings_general": "Cambió ajustes del CRM",
+      "settings_visibility": "Cambió qué registros ven los members",
+      "settings_field_permissions": "Cambió quién ve o edita la propiedad {target}",
+      "settings_pipeline_created": "Creó el pipeline {target}",
+      "settings_pipeline_updated": "Editó el pipeline {target}",
+      "settings_pipeline_deleted": "Borró el pipeline {target}",
+      "settings_property_created": "Creó la propiedad {target}",
+      "settings_property_updated": "Editó la propiedad {target}",
+      "settings_property_deleted": "Borró la propiedad {target}",
+      "settings_team_created": "Creó el equipo de ventas {target}",
+      "settings_team_updated": "Editó el equipo de ventas {target}",
+      "settings_team_deleted": "Borró el equipo de ventas {target}",
+      "settings_hubspot_connected": "Conectó el sync con HubSpot",
+      "settings_hubspot_disconnected": "Desconectó el sync con HubSpot"
+    },
+    "kind": {
+      "all": "Todo",
+      "view": "Una vista",
+      "selection": "Registros elegidos"
+    },
+    "mode": {
+      "skip": "Duplicados salteados",
+      "update": "Duplicados actualizados"
+    },
+    "purgedAll": "Vació la papelera",
+    "importCounts": "{created} creados, {updated} actualizados",
+    "rules": "{count, plural, =0 {Sin reglas} one {# regla} other {# reglas}}",
+    "visibility": {
+      "all": "Los members ven todos los registros",
+      "mine": "Los members ven sus registros",
+      "team": "Los members ven los registros de su equipo"
+    },
+    "setting": {
+      "baseCurrency": "Moneda base",
+      "quoteAcceptMovesDeal": "Una cotización aceptada mueve el deal",
+      "callOutcomes": "Resultados de llamada",
+      "whatsappOutcomes": "Resultados de WhatsApp",
+      "lifecycleAuto": "Lifecycle stage automático",
+      "autoCreateCompany": "Crear empresas desde el dominio del email"
     }
   },
   "workspace": {

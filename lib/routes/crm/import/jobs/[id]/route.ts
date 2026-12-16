@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { cancelImportJob, getImportJob, startImportJob } from '@/lib/crm-import-jobs';
 import { crmError, forbidden, notFound, unauthorized } from '@/lib/crm-http';
+import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -40,6 +41,7 @@ export async function PATCH(req: NextRequest, props: Props) {
   if (!parsed.success) return crmError(400, 'invalid_input');
   const res = await startImportJob(a.user.id, id, parsed.data);
   if (!res.ok) return res.code === 'not_found' ? notFound() : crmError(400, res.code);
+  await logCrmAudit(a.user, 'import.api', { target: res.job.provider, meta: { provider: res.job.provider, groups: parsed.data.groups.join(',') }, headers: req.headers });
   return NextResponse.json(res.job);
 }
 

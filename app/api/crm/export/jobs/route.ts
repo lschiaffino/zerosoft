@@ -5,6 +5,7 @@ import { requestLocale } from '@/lib/request-locale';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { createExportJob, ExportJobError, getExportJob, listExportJobs, runExportJob } from '@/lib/crm-export-jobs';
 import { GET as exportHandler } from '../route';
+import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,6 +40,11 @@ export async function POST(req: NextRequest) {
       { entity: body.entity, format: body.format, list: body.list, columns: body.columns },
       { locale: requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language')), timeZone: await getUserTimeZone() },
     );
+    await logCrmAudit(user, 'export.emailed', {
+      entity: job.entity.startsWith('obj:') ? 'object' : job.entity,
+      meta: { format: job.format, kind: 'view' },
+      headers: req.headers,
+    });
     // Sin esperar al cron: si esta corrida se corta, el cron de cada minuto lo retoma.
     after(() => runExportJob(job.id, exportHandler).catch(() => null));
     return NextResponse.json({ job }, { status: 201 });
