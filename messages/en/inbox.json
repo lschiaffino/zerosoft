@@ -1,7 +1,7 @@
 {
   "panels": { "list": "Resize the chat list", "details": "Resize the contact info", "hint": "Drag to change the width. Double-click to go back to the original." },
   "rowMenu": { "label": "Options for {name}", "newWindow": "Open in new window", "archive": "Archive chat", "unarchive": "Unarchive chat", "snooze": "Snooze…", "unsnooze": "Cancel snooze", "pin": "Pin chat", "unpin": "Unpin chat", "favorite": "Add to Favorites", "unfavorite": "Remove from Favorites", "vip": "Mark as VIP", "unvip": "Remove from VIP", "mute": "Mute notifications", "unmute": "Unmute notifications", "move": "Add to folder", "contactInfo": "Contact info", "keepArchived": "Keep archived", "keepArchivedOff": "Stop keeping archived", "groupInfo": "Group info" },
-  "nav": { "inbox": "Inbox", "reply": "To reply", "waiting": "Waiting", "internal": "Internal", "snoozed": "Snoozed", "scheduled": "Scheduled", "done": "Archived", "removed": "Removed from Inbox", "compose": "New message", "analytics": "Analytics", "contacts": "Contacts", "shared": "Shared with me" },
+  "nav": { "inbox": "Inbox", "reply": "To reply", "waiting": "Waiting", "internal": "Internal", "snoozed": "Snoozed", "scheduled": "Scheduled", "drafts": "Drafts", "done": "Archived", "removed": "Removed from Inbox", "compose": "New message", "analytics": "Analytics", "contacts": "Contacts", "shared": "Shared with me" },
   "views": {
     "inbox": "Inbox",
     "unread": "Unread",
@@ -18,6 +18,7 @@
     "pinned": "Pinned",
     "snoozed": "Snoozed",
     "scheduled": "Scheduled",
+    "drafts": "Drafts",
     "done": "Archived",
     "archived": "Archived",
     "nofolder": "No folder",
@@ -349,6 +350,7 @@
       "pinned": "Nothing pinned. Press P on a chat to pin it.",
       "snoozed": "Nothing snoozed. Press H on a chat to snooze it.",
       "scheduled": "Nothing scheduled. Use Later next to Send.",
+      "drafts": "No drafts. What you write and do not send, and the AI reply drafts, show up here.",
       "done": "Nothing archived yet",
       "archived": "Nothing archived. Archive a chat from its menu.",
       "nofolder": "Every chat is in a folder",

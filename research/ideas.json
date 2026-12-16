@@ -4045,5 +4045,14 @@
     "product": "track",
     "kind": "idea",
     "parity": "code-review-diffs"
+  },
+  {
+    "title": "Inbox: A Drafts view for chats and emails with unsent text",
+    "description": "Superhuman and Gmail have a Drafts list (https://help.superhuman.com). Inbox saves a draft per thread (and Auto Drafts now leaves AI reply drafts), but there was no place to see them all: a draft in an archived or snoozed thread was easy to forget. First scope: a Drafts view in the sidebar and the phone view menu, listing every thread with a non-empty draft in any channel and state; sending or clearing the draft takes it out.",
+    "product": "inbox",
+    "kind": "idea",
+    "parity": "drafts-view",
+    "status": "done",
+    "changelog": "2026-12-16-1733-inbox-drafts-view"
   }
 ]
