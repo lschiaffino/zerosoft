@@ -179,7 +179,8 @@ for (const [width, dark] of [
     await ask(panel, `search inbox ${tag}`);
     const consent = panel.locator('[data-testid="assistant-action"][data-kind="consent"]').last();
     await expect(consent).toHaveAttribute('data-status', 'pending', { timeout: 30_000 });
-    await expect(panel.locator('[data-testid="assistant-tool-card"][data-tool="inbox_search_messages"]').last()).toBeVisible();
+    // El paso queda en la charla (plegado dentro de los pasos, como el de leer chats).
+    await expect(panel.locator('[data-testid="assistant-tool-card"][data-tool="inbox_search_messages"]')).not.toHaveCount(0);
     await consent.getByTestId('assistant-consent-once').click();
     await expect(consent).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
 
