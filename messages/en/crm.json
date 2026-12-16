@@ -6128,6 +6128,7 @@
       "new": "New scheduled email",
       "frequency": "Frequency",
       "freq": {
+        "once": "Once, now",
         "daily": "Daily",
         "weekly": "Weekly",
         "monthly": "Monthly"
@@ -6168,8 +6169,14 @@
       "errors": {
         "recipient_not_allowed": "One of the recipients can no longer see this dashboard.",
         "too_many": "This dashboard already has 10 scheduled emails.",
-        "generic": "Couldn’t save. Try again."
-      }
+        "generic": "Couldn’t save. Try again.",
+        "rate": "Too many emails sent in the last hour. Try again later.",
+        "noneSent": "Nobody could get it: check that the recipients still have an email and can see this dashboard."
+      },
+      "sendNow": "Send now",
+      "newOnce": "Send it now",
+      "onceHint": "It goes out right away, once. Nothing stays scheduled.",
+      "sent": "{count, plural, one {Sent to # person} other {Sent to # people}}"
     }
   },
   "layouts": {
