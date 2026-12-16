@@ -192,7 +192,10 @@ for (const [width, dark] of [
     // La charla guardada no tiene el resultado de la búsqueda en sus pasos.
     expect(await sql('SELECT COUNT(*) AS n FROM assistant_messages WHERE parts LIKE ?', ['%sale el martes%'])).toEqual([{ n: 0 }]);
 
-    await link.click();
+    // El link abre el chat en ese mensaje, resaltado.
+    const href = (await link.getAttribute('href')) ?? '';
+    expect(href).toMatch(/\/app\/inbox\?t=[^&]+&m=/);
+    await page.goto(href, { waitUntil: 'networkidle' });
     await expect(page.locator('.ib-msg-hit')).toContainText(tag, { timeout: 30_000 });
     expect(errors, errors.join('\n')).toEqual([]);
   });
