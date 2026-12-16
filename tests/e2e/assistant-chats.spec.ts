@@ -172,6 +172,8 @@ for (const [width, dark] of [
     });
     expect(res.ok()).toBe(true);
     await sql("DELETE FROM assistant_chat_grants WHERE person_id IN (SELECT id FROM users WHERE email = 'demo@zerosoft.ai')");
+    // El tope de llamadas al modelo por minuto es del workspace demo, compartido con los otros specs del asistente.
+    await sql("DELETE FROM rate_limits WHERE key LIKE 'ai:%'");
 
     await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
     await page.keyboard.press('ControlOrMeta+j');
