@@ -90,7 +90,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
   const membersP = workspaceTeamId(user) ? listMembers(workspaceTeamId(user)!) : null;
   const sequencesP = listSequences(user.id);
   // "Agregar a lista": las estáticas que la persona ve.
-  const listsP = scopeP.then((scope) => listsForViewer(sessionFieldViewer(user), scope));
+  const listsP = scopeP.then((scope) => listsForViewer(sessionFieldViewer(user), scope, 'contacts'));
   // Para filtrar por la empresa y los deals asociados: industrias y pipelines que ve quien mira.
   const industriesP = scopeP.then((scope) => listIndustries(user.id, scope));
   const pipelinesP = scopeP.then((scope) => listPipelinesWithStages(user.id, scope));

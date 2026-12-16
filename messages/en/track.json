@@ -2770,6 +2770,32 @@
       "failed": "Failed",
       "canceled": "Canceled"
     },
-    "delegateTo": "Crew · {repo}"
+    "delegateTo": "Crew · {repo}",
+    "session": {
+      "show": "Session",
+      "showN": "Session · {n} rounds",
+      "hide": "Hide session",
+      "loading": "Loading the session…",
+      "request": "Request",
+      "followUpN": "Follow-up {n}",
+      "output": "Agent output",
+      "live": "Live",
+      "noOutput": "The agent is working, no output yet.",
+      "waiting": "Waiting for a machine…",
+      "noLog": "No output saved.",
+      "cancel": "Stop the agent",
+      "openPr": "Open pull request",
+      "openingPr": "Opening…",
+      "push": "Push new changes to the PR",
+      "pushing": "Pushing…",
+      "openInCrew": "Open in Crew",
+      "readOnly": "Shared by {name}. Only they can reply to the agent.",
+      "replyLabel": "Reply to the agent",
+      "replyPlaceholder": "Ask for a change, a fix or a test…",
+      "replyHint": "It continues on {branch} with the changes it already made. ⌘ Enter sends.",
+      "send": "Send",
+      "sending": "Sending…",
+      "limit": "This task reached its limit of follow-ups. Start a new task to keep going."
+    }
   }
 }

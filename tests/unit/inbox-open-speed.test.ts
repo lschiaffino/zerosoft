@@ -217,7 +217,12 @@ describe('abrir un chat de Inbox', () => {
         expect(body.messages.some((m: { reply: unknown }) => m.reply)).toBe(true);
       } else {
         expect(body.messages.some((m: { reply?: { chat?: unknown } }) => m.reply?.chat)).toBe(true);
-        expect(body.wa.commonGroups.length).toBeGreaterThan(0);
+        // Los grupos en común no van en la apertura: el panel los pide aparte (?part=common).
+        expect(body.wa.commonGroups).toBeUndefined();
+        const { GET } = await import('@/lib/routes/inbox/threads/[id]/wa/route');
+        const common = await GET(new Request(`http://zerosoft.test/api/inbox/threads/${id}/wa?part=common`), { params: Promise.resolve({ id }) });
+        expect(common.status).toBe(200);
+        expect((await common.json()).commonGroups.length).toBeGreaterThan(0);
       }
     }
   });
@@ -278,8 +283,9 @@ describe('abrir un chat de Inbox', () => {
     const { group, dm } = await inboxSetup('inbox-open-plans');
     for (const id of [group, dm]) {
       const seen = await recording(() => open(id));
-      // Grupos en común: busca el teléfono dentro de los integrantes guardados (no hay índice para eso); va en paralelo.
-      expect(await wideReads(seen, [/info LIKE \?/])).toEqual([]);
+      // Ni los grupos en común (buscan el teléfono dentro de la info de cada grupo): van aparte, con el panel.
+      expect(seen.some((q) => /info LIKE/.test(q.sql))).toBe(false);
+      expect(await wideReads(seen)).toEqual([]);
     }
   });
 

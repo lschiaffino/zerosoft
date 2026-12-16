@@ -12,8 +12,9 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useVisiblePoll } from '@/lib/use-visible-poll';
 import { api } from './api';
 
-/** Abre la pestaña Equipo del panel del hilo (components/groups/wa/DetailsTabs.tsx). */
-export const TEAM_TAB = 'team';
+import { TEAM_TAB } from './team-tab';
+
+export { TEAM_TAB };
 
 /** Cada cuánto se releen los comentarios y la gente con la pestaña a la vista. */
 export const LIVE_MS = 10_000;

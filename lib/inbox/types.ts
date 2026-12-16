@@ -62,6 +62,8 @@ export interface InboxAccountDto {
   readReceipts?: boolean;
   /** Correo: recordatorios automáticos, a los cuántos días (0 = apagados; lib/inbox/auto-remind.ts). */
   autoRemindDays?: number;
+  /** Correo: la IA deja un borrador de respuesta en los correos que piden respuesta (lib/inbox/auto-drafts.ts). */
+  autoDrafts?: boolean;
 }
 
 export interface ThreadDto {
@@ -514,10 +516,12 @@ export function cleanShortcut(raw: string): string {
  */
 export function fillSnippet(body: string, chatTitle: string): string {
   const name = chatTitle.trim();
-  const first = name.split(/\s+/)[0] ?? '';
+  const [first = '', ...rest] = name.split(/\s+/);
+  // Las demás llaves ("{fecha}") quedan: son campos para completar al insertarlo (lib/snippet-fields.ts).
   return body
     .replace(/\{(nombre|name|nome)\}/gi, name)
-    .replace(/\{(primer_nombre|first_name|primeiro_nome)\}/gi, first);
+    .replace(/\{(primer_nombre|first_name|primeiro_nome)\}/gi, first)
+    .replace(/\{(apellido|last_name|sobrenome)\}/gi, rest.join(' '));
 }
 
 // Los presets de "cuándo" (posponer, recordar, enviar más tarde) son comunes a

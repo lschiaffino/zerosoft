@@ -777,7 +777,7 @@
     "back": "← Todas las listas",
     "created": "Creada",
     "emptyMembers": "Sin miembros todavía.",
-    "deleteConfirm": "¿Eliminar esta lista? Los contactos se conservan.",
+    "deleteConfirm": "¿Eliminar esta lista? Los registros se conservan.",
     "folderUi": {
       "folders": "Carpetas",
       "allLists": "Todas las listas",
@@ -831,7 +831,19 @@
       "folderDeletedIn": "Carpeta borrada. Sus listas y subcarpetas están en {parent}.",
       "folderDeletedTree": "Carpeta borrada. Sus listas están en Listas sin carpeta y sus subcarpetas, en el primer nivel.",
       "selectAllShort": "{count, plural, one {Seleccionar la lista} other {Seleccionar las # listas}}"
-    }
+    },
+    "object": "Objeto",
+    "objects": {
+      "contacts": "Contactos",
+      "companies": "Empresas",
+      "deals": "Deals"
+    },
+    "addCompanies": "Agregar empresas",
+    "addDeals": "Agregar deals",
+    "company": "Empresa",
+    "pipeline": "Pipeline",
+    "staticEmptyCompanies": "Buscá empresas arriba para agregarlas.",
+    "staticEmptyDeals": "Buscá deals arriba para agregarlos."
   },
   "workflows": {
     "title": "Workflows",
@@ -1504,7 +1516,8 @@
     "exportXlsx": "Excel",
     "exportCsv": "CSV",
     "exportJson": "JSON",
-    "exportNoPermission": "Solo exportan los admins y las personas a las que un admin les dio el permiso de exportar (Ajustes › Miembros)."
+    "exportNoPermission": "Solo exportan los admins y las personas a las que un admin les dio el permiso de exportar (Ajustes › Miembros).",
+    "exportJobsLink": "Exports de vistas grandes enviados por mail"
   },
   "importP": {
     "title": "Importar {entity}",
@@ -2773,7 +2786,7 @@
     "createList": "Crear lista",
     "createTask": "Crear tarea",
     "viewLabel": "Vista",
-    "listsDesc": "Grupos de contactos para secuencias, envíos y reportes.",
+    "listsDesc": "Grupos de contactos, empresas o deals, armados a mano o con un filtro.",
     "taskBuckets": "Tareas por fecha",
     "loading": "Cargando…",
     "noResults": "Sin resultados.",
@@ -5740,7 +5753,13 @@
     "exportCsv": "CSV",
     "exportCsvHint": "Se abre en cualquier planilla",
     "exportXlsx": "Excel (.xlsx)",
-    "exportXlsxHint": "Fechas y números listos para ordenar y sumar"
+    "exportXlsxHint": "Fechas y números listos para ordenar y sumar",
+    "exportTruncatedMail": "Se bajaron los primeros {cap} de {total} registros. Podés recibirlos todos por mail.",
+    "exportEmailAll": "Mandarme los {total} por mail",
+    "exportQueued": "Preparando los {total} registros. Te mandamos un mail con el link cuando el archivo esté listo.",
+    "exportQueuedOpen": "Ver exports",
+    "exportQueueError": "No se pudo empezar el export. Probá de nuevo en un rato.",
+    "exportQueueTooMany": "Ya tenés 3 exports en curso. Esperá a que termine uno."
   },
   "bulkBar": {
     "label": "Acciones en masa",
@@ -5761,7 +5780,9 @@
     "taskAssignMe": "Yo",
     "createTasksCta": "{count, plural, one {Crear # tarea} other {Crear # tareas}}",
     "tasksCreated": "{count, plural, one {Se creó # tarea.} other {Se crearon # tareas.}}",
-    "tasksFailed": "{count, plural, one {Se salteó # registro.} other {Se saltearon # registros.}}"
+    "tasksFailed": "{count, plural, one {Se salteó # registro.} other {Se saltearon # registros.}}",
+    "addedToListCompanies": "{count, plural, one {# empresa agregada a la lista.} other {# empresas agregadas a la lista.}}",
+    "addedToListDeals": "{count, plural, one {# deal agregado a la lista.} other {# deals agregados a la lista.}}"
   },
   "propSearch": {
     "placeholder": "Buscar propiedades",
@@ -6121,6 +6142,7 @@
       "new": "Nuevo envío programado",
       "frequency": "Frecuencia",
       "freq": {
+        "once": "Una vez, ahora",
         "daily": "Diario",
         "weekly": "Semanal",
         "monthly": "Mensual"
@@ -6161,8 +6183,14 @@
       "errors": {
         "recipient_not_allowed": "Uno de los destinatarios ya no ve este dashboard.",
         "too_many": "Este dashboard ya tiene 10 envíos programados.",
-        "generic": "No se pudo guardar. Probá de nuevo."
-      }
+        "generic": "No se pudo guardar. Probá de nuevo.",
+        "rate": "Se mandaron demasiados emails en la última hora. Probá más tarde.",
+        "noneSent": "No le llegó a nadie: revisá que los destinatarios tengan email y sigan viendo este dashboard."
+      },
+      "sendNow": "Mandar ahora",
+      "newOnce": "Mandarlo ahora",
+      "onceHint": "Sale en el momento, una sola vez. No queda programado.",
+      "sent": "{count, plural, one {Enviado a # persona} other {Enviado a # personas}}"
     }
   },
   "layouts": {
@@ -6815,5 +6843,53 @@
     "empty": "No hay nada para atribuir en este período.",
     "truncated": "Solo se cuentan las 5.000 conversiones más recientes.",
     "howItWorks": "Los puntos de contacto son los envíos de formularios de cada contacto, con sus parámetros UTM y el referrer. Una conversión sin ninguno cuenta una vez con la fuente cargada en el registro."
+  },
+  "exportJobs": {
+    "title": "Exports",
+    "description": "Las vistas de más de {cap} registros se arman en segundo plano y te llegan por mail. Los archivos quedan acá {days} días.",
+    "empty": "Todavía no hay exports",
+    "emptyBody": "Cuando una vista tiene más de {cap} registros, Exportar vista ofrece mandártelos todos por mail. También aparecen acá.",
+    "col": {
+      "file": "Archivo",
+      "records": "Registros",
+      "status": "Estado",
+      "requested": "Pedido",
+      "actions": "Acciones"
+    },
+    "status": {
+      "queued": "En espera",
+      "running": "Preparando…",
+      "done": "Listo",
+      "failed": "Falló",
+      "expired": "Vencido"
+    },
+    "rows": "{rows, plural, one {# registro} other {# registros}}",
+    "capped": "Primeros {rows} de {total}",
+    "download": "Bajar",
+    "expiresOn": "Disponible hasta el {date}",
+    "error": {
+      "forbidden": "Ya no podés exportar del CRM.",
+      "invalid_view": "La vista cambió y sus filtros ya no son válidos.",
+      "not_found": "El objeto de esta vista ya no existe.",
+      "storage_unavailable": "No hubo dónde guardar el archivo. Probá más tarde.",
+      "failed": "El export falló. Probá de nuevo desde la vista."
+    },
+    "entity": {
+      "contacts": "Contactos",
+      "companies": "Empresas",
+      "deals": "Deals",
+      "leads": "Leads",
+      "object": "Objeto propio"
+    },
+    "mail": {
+      "readySubject": "Tu export del CRM está listo",
+      "readyBody": "Tu export {file} está listo, con {rows, plural, one {# registro} other {# registros}}.",
+      "capped": "La vista tenía {total} registros; el archivo tiene los primeros {rows}. Acotá los filtros para exportar el resto.",
+      "expires": "El link sirve {days} días, solo para vos.",
+      "download": "Bajarlo",
+      "failedSubject": "No se pudo armar tu export del CRM",
+      "failedBody": "No pudimos armar tu export del CRM. Abrí tus exports para ver por qué y probá de nuevo desde la vista.",
+      "open": "Abrir tus exports"
+    }
   }
 }

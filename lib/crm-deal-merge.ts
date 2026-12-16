@@ -90,6 +90,8 @@ export async function mergeDeals(
     await tdb
       .prepare("UPDATE OR IGNORE crm_record_tags SET record_id = ? WHERE entity = 'deal' AND record_id = ?")
       .run(keepId, dropId);
+    // Sus listas estáticas pasan al que queda (las repetidas las borra el trigger al borrar el otro).
+    await tdb.prepare('UPDATE OR IGNORE crm_list_records SET record_id = ? WHERE record_id = ?').run(keepId, dropId);
     await tdb
       .prepare("UPDATE crm_property_events SET entity_id = ? WHERE user_id = ? AND entity = 'deal' AND entity_id = ?")
       .run(keepId, userId, dropId);

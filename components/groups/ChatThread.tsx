@@ -7,7 +7,6 @@ import { useLocale, useTranslations } from 'next-intl';
 import LeftGroupBar from '@/components/groups/wa/LeftGroupBar';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useKeyShortcut } from '@/components/app/QuickModal';
-import ReportDialog from './wa/ReportDialog';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { ChatDto, ChatPresence, GroupsPerson, LabelDto, MemberDto, MessageDto, PropertyDef, QuickReply } from '@/lib/groups';
 import type { ProviderCaps } from '@/lib/groups-provider';
@@ -17,11 +16,11 @@ import { MENTION_ALL, mentionAllWord } from '@/lib/wa-mention-all';
 import { TRANSLATE_LANGS, messageActions } from '@/lib/groups-inbox-rules';
 import { useGroupsInbox } from './InboxShell';
 import { fetchIfChanged, withTimeout } from '@/lib/conditional-fetch';
+import { onPageReturn } from '@/lib/page-return-client';
 import { coalesced, PRESENCE_EXPIRY_MS, useExpiry, useWaLiveChat } from '@/lib/wa-live-client';
 import { syncPinned } from '@/lib/wa-pins';
 import { isOffline, isTempId, localPreviews, mediaKindOf, TEMP_PREFIX, uploadProgress } from '@/lib/optimistic-send';
 import { SEND_TIMEOUT_MS, byArrival, cidOf, discardLinesSend, linesDraftKey, linesQueue, restoreLinesPreviews, sendLinesMedia, sendLinesText, unsentLines, withLocalMedia, withUnsent } from './optimistic';
-import ChatDetails from './ChatDetails';
 import PhoneCopy from './wa/PhoneCopy';
 import { visiblePhone } from '@/lib/wa-contact-phone';
 import { useLinesPersonSheet } from './person-sheet';
@@ -44,7 +43,6 @@ import { linkFromMeta } from './wa/link-preview-data';
 import Transcript from './wa/Transcript';
 import OlderHistoryChip, { useOlderHistory, type OlderReply } from './wa/OlderHistory';
 import RefreshMissingBar, { useRefreshMissing, type RefreshProgress, type RefreshReply } from './wa/RefreshMissing';
-import TaskModal from './TaskModal';
 import { Modal, api, isLeavingChat, useErrorText, useLeavingChat, useLinesMentions, useMediaText, useToast } from './ui';
 import { useNamedLidMembers } from './wa/useNamedLidMembers';
 import WhenDialog from '@/components/ui/WhenDialog';
@@ -68,6 +66,8 @@ import UndoSendBar from '@/components/chat-style/UndoSendBar';
 import { useChatDisplay } from '@/components/chat-style/ChatStyle';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import { AttachPreview, EmojiPicker, MediaViewer, MessageInfo, preloadChatPanels, preloadEmoji } from './wa/lazy-panels';
+import { AvailabilityDialog, ContactPicker, EventDialog, HubspotDock, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from './wa/lazy-dialogs';
+import { ChatDetails, TaskModal, preloadLinesParts } from './lazy-parts';
 import type { GifItem } from './wa/GifPanel';
 import { MAX_TRAY, filesFrom, hasFiles, uploadWithProgress, useAttachTray } from './wa/attachments';
 import { linesVoicePayload, longEnough, recordedSoFar, recordedType } from './wa/voice-later';
@@ -138,7 +138,6 @@ import {
   Note,
   Search as SearchIcon,
 } from './wa/icons';
-import TouchMessageMenu from './wa/TouchMessageMenu';
 import { ChatSearchPanel, useChatSearchShortcut, type ChatSearchFn, type ChatSearchHitView } from './wa/ChatSearch';
 import { useWaShortcuts } from './wa/wa-shortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
@@ -153,16 +152,12 @@ import { swipeAndHold } from '@/components/inbox/wa/gestures';
 import { NewGroupCard } from './wa/GroupEvent';
 import { adminsOnlyFor, parseEvent } from '@/lib/wa-group-events';
 import { keepFocus, tapClosesKeyboard } from './wa/keyboard';
-import ContactPicker from './wa/ContactPicker';
 import AttachMenu, { type AttachMenuHandle } from './wa/AttachMenu';
-import PollDialog, { type PollDraft } from './wa/PollDialog';
-import EventDialog from './wa/EventDialog';
+import type { PollDraft } from './wa/PollDialog';
 import type { EventDraft } from '@/lib/wa-event';
 import type { WaEventResponse } from '@/lib/wa-event-rsvps';
-import AvailabilityDialog from './wa/AvailabilityDialog';
 import { insertBlock } from '@/lib/availability';
 import PollCard from './wa/PollCard';
-import { createSticker } from './wa/StickerPanel';
 import LiveWaveform from './wa/LiveWaveform';
 import { useComposerLinkPreview } from './wa/ComposerLinkPreview';
 import { CHAT_INFO_EVENT, takeChatInfo } from '@/lib/chat-info-request';
@@ -171,10 +166,11 @@ import { notifyChatSent, useOnChatSent } from '@/lib/ui/chat-sent';
 import { forwardedMany } from '@/lib/wa-forward';
 import { groupSubtitle } from '@/lib/wa-group-subtitle';
 import { unreadMarkFor } from '@/lib/wa-unread-mark';
-import HubspotDock from './HubspotDock';
 import { showDetailsTab } from './wa/DetailsTabs';
 import { markStuckDays } from './wa/stuck-days';
 import { speedSinceInput } from '@/lib/speed/client';
+import { rememberChat } from './chat-cache';
+import { setLoadedThread } from './thread-loaded';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const TRANSLATE_STORE = 'zs-groups-translate';
@@ -263,13 +259,20 @@ export default function ChatThread(props: ThreadProps) {
   const locale = useLocale();
   const errText = useErrorText();
   const mediaText = useMediaText();
-  const { refresh } = useGroupsInbox();
+  const inbox = useGroupsInbox();
+  const { refresh } = inbox;
   const [toast, showToast] = useToast();
   const router = useRouter();
+  // Otro chat: en la bandeja, sin pedir la página (InboxShell); fuera de ella, la navegación de siempre.
+  const openChat = (id: string) => (inbox.openChat ? inbox.openChat(id) : router.push(`/app/lines/inbox/${id}${window.location.search}`));
   // Velocidad (lib/speed/client.ts): del toque en la lista al chat pintado (el componente se arma de nuevo por chat).
   useEffect(() => speedSinceInput('lines.rum.open'), []);
   // Los paneles que se abren a pedido (./wa/lazy-panels.tsx) se bajan cuando el navegador queda libre.
-  useEffect(() => preloadChatPanels(), []);
+  useEffect(() => {
+    preloadChatPanels();
+    preloadChatDialogs();
+    preloadLinesParts();
+  }, []);
   // Toque largo (teléfono): el mensaje marcado, con la barra de reacciones y la hoja de acciones.
   const [held, setHeld] = useState<{ id: string; el: HTMLElement } | null>(null);
   const [deletingSel, setDeletingSel] = useState(false);
@@ -652,6 +655,27 @@ export default function ChatThread(props: ThreadProps) {
     });
   }, [props.chat.id, props.me]);
 
+  // Abierto desde la copia de la pestaña (./ClientChat.tsx): cuando llega el chat al día, sus mensajes se suman a los
+  // que se ven y el estado del chat (asignado, cerrado, no leídos...) se actualiza, sin volver a armar el hilo.
+  const shownProps = useRef(props);
+  useEffect(() => {
+    const was = shownProps.current;
+    shownProps.current = props;
+    if (props.messages !== was.messages) merge(props.messages);
+    if (props.chat !== was.chat) setChat(props.chat);
+    if (props.pinned !== was.pinned) setPinned(props.pinned);
+  }, [props, merge]);
+  // Al cerrarlo queda su copia (con lo que llegó mientras estaba abierto): volver a abrirlo es instantáneo.
+  const latest = useRef({ chat, messages, pinned });
+  latest.current = { chat, messages, pinned };
+  useEffect(
+    () => () => {
+      const now = latest.current;
+      rememberChat({ ...shownProps.current, chat: now.chat, messages: now.messages, pinned: now.pinned }, isTempId);
+    },
+    [],
+  );
+
   /** Cursor para pedir los anteriores a `first`: con su orden de llegada no se saltea ningún mensaje de la misma hora. */
   const olderCursor = (first: MessageDto) => (typeof first.seq === 'number' ? `${first.createdAt}~${first.seq}` : first.createdAt);
   // "Cargar mensajes anteriores": cuando lo guardado se terminó, se le piden al teléfono los anteriores
@@ -790,15 +814,13 @@ export default function ChatThread(props: ThreadProps) {
       }
     };
     const id = setInterval(poll, liveOn ? 20_000 : 4000);
-    // Al volver a la pestaña o a la ventana: lo nuevo en el acto (y queda leído si llegó algo).
-    const onBack = () => poll();
-    document.addEventListener('visibilitychange', onBack);
-    window.addEventListener('focus', onBack);
+    // Al volver a la pestaña o a la ventana: lo nuevo en el acto (y queda leído si llegó algo). Solo después de
+    // haberse ido: el `focus` de la carga de la página no vuelve a pedir lo que la página acaba de traer.
+    const off = onPageReturn(poll);
     return () => {
       clearInterval(id);
       pollNow.current = () => {};
-      document.removeEventListener('visibilitychange', onBack);
-      window.removeEventListener('focus', onBack);
+      off();
     };
   }, [chat.id, merge, refresh, liveOn]);
 
@@ -1896,7 +1918,7 @@ export default function ChatThread(props: ThreadProps) {
   async function openCardChat(m: MessageDto, card: number) {
     const res = await api<{ id: string }>(`/api/groups/chats/${chat.id}/members`, { body: { action: 'message', messageId: m.id, card } });
     if (!res.data) return showToast(errText(res.error), true);
-    router.push(`/app/lines/inbox/${res.data.id}${window.location.search}`);
+    openChat(res.data.id);
   }
 
   /**
@@ -1913,7 +1935,7 @@ export default function ChatThread(props: ThreadProps) {
         const res = await api<{ id: string; name?: string }>('/api/groups/join', { body: { numberId, invite: url } });
         return res.data ? { ok: true, id: res.data.id, name: res.data.name } : { ok: false, code: res.error };
       },
-      onOpen: (id) => router.push(`/app/lines/inbox/${id}${window.location.search}`),
+      onOpen: (id) => openChat(id),
     };
   }
 
@@ -1922,7 +1944,7 @@ export default function ChatThread(props: ThreadProps) {
     const res = await api<{ id: string }>(`/api/groups/chats/${chat.id}/members`, { body: { action: 'message', messageId: m.id } });
     if (!res.data) return showToast(errText(res.error), true);
     if (quote) setPendingPrivateReply(res.data.id, m, { id: chat.id, name: chat.name });
-    router.push(`/app/lines/inbox/${res.data.id}${window.location.search}`);
+    openChat(res.data.id);
   }
 
   async function favoriteSticker(messageId: string) {
@@ -3414,6 +3436,7 @@ export default function ChatThread(props: ThreadProps) {
           </button>
         </div>
         <ChatDetails
+          shown={detailsShown}
           chat={chat}
           onChange={setChat}
           members={props.members}
@@ -3725,3 +3748,5 @@ export default function ChatThread(props: ThreadProps) {
   );
 }
 
+// Ya está en la página: abrir otro chat desde la lista no vuelve a bajar este código (./ClientChat.tsx).
+setLoadedThread(ChatThread);

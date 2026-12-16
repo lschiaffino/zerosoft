@@ -29,17 +29,15 @@ import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/
 import { orderMessageMenu } from '@/components/groups/wa/message-menu-order';
 import { colorIndex, dayLabel, firstUrl, localDayKey, onlyEmoji } from '@/components/groups/wa/format';
 import { ArrowDown, ArrowLeft, Ban, Bell, CheckCircle, Chevron, ClockIcon, CopyIcon, FolderIcon, Forwarded, InfoIcon, Note, FlagIcon, PinIcon, Plus, Retry, Search as SearchIcon, Smiley, StarIcon, Ticks, Trash, UserPlus } from '@/components/groups/wa/icons';
-import { TEAM_TAB } from '../ThreadTeam';
+import { TEAM_TAB } from '../team-tab';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
 import { ChatSearchPanel, useChatSearchShortcut, type ChatSearchFn } from '@/components/groups/wa/ChatSearch';
 import type { MessageHit } from '@/lib/inbox/message-search';
-import TouchMessageMenu from '@/components/groups/wa/TouchMessageMenu';
 import SelectionBar from '@/components/groups/wa/SelectionBar';
 import PinnedBar from '@/components/groups/wa/PinnedBar';
 import LeftGroupBar from '@/components/groups/wa/LeftGroupBar';
 import { SelectCheck, useMessageSelection } from '@/components/groups/wa/useMessageSelection';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import ReportDialog from '@/components/groups/wa/ReportDialog';
 import { tapClosesKeyboard } from '@/components/groups/wa/keyboard';
 import { api, longWhen } from '../api';
 import { Modal } from '../InboxDialogs';
@@ -67,14 +65,13 @@ import { isTempId, localPreviews, TEMP_PREFIX } from '@/lib/optimistic-send';
 import UploadRing from '@/components/groups/wa/UploadRing';
 import { AttachPreview, EmojiPicker, MediaViewer, MessageInfo, preloadChatPanels } from '@/components/groups/wa/lazy-panels';
 import type { AttachMenuHandle } from '@/components/groups/wa/AttachMenu';
-import ContactPicker, { type ContactSource } from '@/components/groups/wa/ContactPicker';
-import PollDialog, { type PollDraft } from '@/components/groups/wa/PollDialog';
-import EventDialog from '@/components/groups/wa/EventDialog';
+import type { ContactSource } from '@/components/groups/wa/ContactPicker';
+import type { PollDraft } from '@/components/groups/wa/PollDialog';
+import { ContactPicker, EventDialog, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from '@/components/groups/wa/lazy-dialogs';
 import type { EventDraft } from '@/lib/wa-event';
 import type { WaEventResponse } from '@/lib/wa-event-rsvps';
 import PollCard from '@/components/groups/wa/PollCard';
 import { pollWithVotes } from '@/lib/groups-polls';
-import { createSticker } from '@/components/groups/wa/StickerPanel';
 import { newClientId } from '@/lib/optimistic-send';
 import { filesFrom, hasFiles } from '@/components/groups/wa/attachments';
 import ScheduledList from '../ScheduledList';
@@ -310,7 +307,10 @@ const WaConversation = forwardRef<
   // Al dejar el chat, lo ya guardado que se mandó desde acá suelta su copia local (lo que sigue saliendo la conserva).
   useEffect(() => () => localPreviews.releaseScope(`inbox:${thread.id}`), [thread.id]);
   // Los paneles que se abren a pedido (components/groups/wa/lazy-panels.tsx) se bajan cuando el navegador queda libre.
-  useEffect(() => preloadChatPanels(), []);
+  useEffect(() => {
+    preloadChatPanels();
+    preloadChatDialogs();
+  }, []);
   // El texto que se acaba de mandar aparece ya (burbuja provisoria, ./pending.ts): la conversación va abajo de todo.
   useEffect(() => pendingSends.subscribe((e) => void (e.type === 'add' && e.threadId === thread.id && anchor.toBottom())), [thread.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Presencia: al abrir se suscribe a la del otro; escribiendo y grabando salen cada 4 s como mucho.

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { buildSlashView, removalEnd, replaceRange, slashTokenAt, type SlashCommand, type SlashInsert, type SlashOption } from '@/lib/slash-commands';
+import { fieldsIn, firstFieldIn, nextField, type FieldRange } from '@/lib/snippet-fields';
 import SlashMenu from './SlashMenu';
 
 /** Desde este ancho del campo entra el aviso de "/" en el placeholder sin cortarse. */
@@ -27,6 +28,12 @@ export interface SlashMenuApi {
   openFromButton: () => void;
   /** El placeholder con el aviso de "/" si el campo tiene lugar; si no, el de siempre. */
   placeholder: (base: string) => string;
+  /**
+   * Para un snippet que el composer inserta por su cuenta (";atajo" en Inbox): `text` es el campo ya con el
+   * snippet en [start, end). Devuelve el primer campo para completar que trae ("{fecha}"), para marcarlo, y
+   * deja Tab yendo de campo en campo; null si no trae ninguno.
+   */
+  fieldsAfterInsert: (text: string, start: number, end: number) => FieldRange | null;
 }
 
 /**
@@ -63,12 +70,18 @@ export function useSlashMenu(opts: {
   // Lo último de cada render, para ejecutar el comando con el campo ya actualizado.
   const live = useRef(opts);
   live.current = opts;
-  // Dónde dejar el cursor después de cambiar el texto.
-  const wantCaret = useRef<number | null>(null);
-  const change = (next: string, at: number) => {
+  // Dónde dejar el cursor (o qué marcar: un campo del snippet) después de cambiar el texto.
+  const wantCaret = useRef<number | FieldRange | null>(null);
+  const change = (next: string, at: number | FieldRange) => {
     wantCaret.current = at;
-    live.current.apply(next, at);
+    live.current.apply(next, typeof at === 'number' ? at : at.end);
   };
+  // Se insertó un snippet con campos para completar ("{fecha}"): Tab y Shift+Tab van de uno a otro
+  // hasta que no queda ninguno (o el campo se vacía, al mandar).
+  const filling = useRef(false);
+  useEffect(() => {
+    if (filling.current && !fieldsIn(text).length) filling.current = false;
+  }, [text]);
   // El foco y el cursor vuelven al campo al pintar el texto nuevo, antes de que corra el comando:
   // si el comando abre algo que toma el foco (la barra de AI, un diálogo), se lo queda.
   useLayoutEffect(() => {
@@ -78,7 +91,8 @@ export function useSlashMenu(opts: {
     const el = inputRef.current;
     if (!el) return;
     el.focus();
-    el.setSelectionRange(at, at);
+    if (typeof at === 'number') el.setSelectionRange(at, at);
+    else el.setSelectionRange(at.start, at.end);
   }, [text, inputRef]);
 
   const found = disabled ? null : slashTokenAt(text, caret);
@@ -156,7 +170,9 @@ export function useSlashMenu(opts: {
     if (!it) return;
     if (it.kind === 'insert') {
       const next = replaceRange(text, view.start, view.end, it.insert.body);
-      change(next.text, next.caret);
+      const field = firstFieldIn(next.text, view.start, next.caret);
+      filling.current = !!field;
+      change(next.text, field ?? next.caret);
       return;
     }
     if (it.command.args) {
@@ -172,7 +188,23 @@ export function useSlashMenu(opts: {
     setPending({ commandId: it.command.id });
   };
 
+  /** Tab con campos de un snippet por completar: marca el siguiente (Shift+Tab, el anterior). */
+  const jumpField = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    if (e.key !== 'Tab' || e.altKey || e.metaKey || e.ctrlKey) return false;
+    const el = e.currentTarget;
+    const to = nextField(el.value, el.selectionStart, el.selectionEnd, e.shiftKey);
+    if (!to) {
+      if (!fieldsIn(el.value).length) filling.current = false;
+      return false;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    el.setSelectionRange(to.start, to.end);
+    return true;
+  };
+
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    if (!open && filling.current && !e.nativeEvent.isComposing) return jumpField(e);
     if (!open || e.nativeEvent.isComposing || e.keyCode === 229) return false;
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -242,6 +274,11 @@ export function useSlashMenu(opts: {
       ...(activeId ? { 'aria-activedescendant': activeId } : {}),
     },
     openFromButton,
+    fieldsAfterInsert: (full, from, to) => {
+      const field = firstFieldIn(full, from, to);
+      filling.current = !!field;
+      return field;
+    },
     placeholder: (base) => (roomy && !disabled ? t('placeholder', { base }) : base),
   };
 }

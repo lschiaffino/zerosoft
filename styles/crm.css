@@ -4052,3 +4052,13 @@ section.pb-body, section.pb-qs, section.pb-runs { padding: 0; }
   :is(.dr-filter-actions, .pipe-menu-add) .btn { min-height: 40px; }
   .pipe-menu-add .chip-add-input, .pipe-menu-add .chip-add-input :is(input, button) { min-height: 40px; }
 }
+
+/* CRM › Exports: exports por mail de las vistas grandes (app/[locale]/app/crm/exports). */
+.crm-exports-table .cell-sub { display: block; }
+.crm-exports-table tr.is-marked td { background: var(--ui-selected); }
+.crm-export-status { font-weight: 500; }
+.crm-export-status.is-done { color: var(--ok, var(--ink)); }
+.crm-export-status.is-failed { color: var(--bad-ink, var(--ink)); }
+.crm-export-status.is-expired,
+.crm-export-status.is-queued { color: var(--dim); }
+.exp-jobs { margin-top: 12px; }

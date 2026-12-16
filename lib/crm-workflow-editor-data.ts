@@ -13,8 +13,8 @@ import { workspaceTeamId } from './workspace';
 /** Todo lo que el editor de workflows necesita para sus selects, en paralelo. */
 export async function loadWorkflowEditorData(user: SessionUser) {
   const [lists, sequences, forms, flows, pipelines, members, scores] = await Promise.all([
-    // Las listas y sus conteos como los ve la persona.
-    sessionScope(user).then((scope) => listsForViewer(sessionFieldViewer(user), scope)),
+    // Las listas de contactos y sus conteos como los ve la persona (las acciones de lista son de contactos).
+    sessionScope(user).then((scope) => listsForViewer(sessionFieldViewer(user), scope, 'contacts')),
     listSequences(user.id),
     listForms(user.id),
     listFlows(user.id),

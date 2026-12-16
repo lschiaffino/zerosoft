@@ -2,6 +2,7 @@ import { accountDto, deleteAccountRow, getAccount, listAccounts, setAccountAutoR
 import { emailProvider } from '@/lib/inbox/email-provider';
 import { iJson, withOwner } from '@/lib/inbox/http';
 import { disconnectWhatsapp } from '@/lib/inbox/whatsapp';
+import { InboxError } from '@/lib/inbox/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,16 +26,21 @@ export async function DELETE(req: Request) {
 /**
  * Una cuenta de Gmail de la persona: { id, signature } guarda la firma; { id, readReceipts } prende o apaga la
  * confirmación de lectura de lo que se manda (lib/inbox/read-receipts.ts); { id, autoRemindDays } los recordatorios
- * automáticos (lib/inbox/auto-remind.ts).
+ * automáticos (lib/inbox/auto-remind.ts); { id, autoDrafts } los borradores automáticos de la IA (lib/inbox/auto-drafts.ts).
  */
 export async function PATCH(req: Request) {
-  const body = (await req.json().catch(() => null)) as { id?: unknown; signature?: unknown; readReceipts?: unknown; autoRemindDays?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { id?: unknown; signature?: unknown; readReceipts?: unknown; autoRemindDays?: unknown; autoDrafts?: unknown } | null;
   return withOwner(async (owner) => {
     const id = typeof body?.id === 'string' ? body.id : '';
     const remind = body?.autoRemindDays !== undefined;
     if (remind) await setAccountAutoRemind(owner, id, body?.autoRemindDays);
+    const drafts = typeof body?.autoDrafts === 'boolean';
+    if (drafts) {
+      const { setAccountAutoDrafts } = await import('@/lib/inbox/auto-drafts');
+      if (!(await setAccountAutoDrafts(owner, id, body.autoDrafts as boolean))) throw new InboxError('invalid_account', 400);
+    }
     if (typeof body?.readReceipts === 'boolean') await setAccountReadReceipts(owner, id, body.readReceipts);
-    if (body?.signature !== undefined || (typeof body?.readReceipts !== 'boolean' && !remind)) await setAccountSignature(owner, id, body?.signature);
+    if (body?.signature !== undefined || (typeof body?.readReceipts !== 'boolean' && !remind && !drafts)) await setAccountSignature(owner, id, body?.signature);
     return iJson({ accounts: (await listAccounts(owner)).map(accountDto) });
   });
 }

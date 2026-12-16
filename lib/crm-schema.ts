@@ -428,14 +428,16 @@ export const listFilterSchema = z.object({
 
 export const listCreateSchema = z.object({
   name,
-  entity: z.enum(['contacts']).optional(),
+  /** Objeto de la lista (como los segmentos de HubSpot); no cambia después de crearla. */
+  entity: z.enum(['contacts', 'companies', 'deals']).optional(),
   kind: z.enum(['static', 'dynamic']).optional(),
   filter: listFilterSchema.optional(),
   /** Carpeta de la lista (lib/crm-list-folders.ts); null = sin carpeta. */
   folderId: id.nullable().optional(),
 });
 
-export const listUpdateSchema = listCreateSchema.partial();
+/** Nombre, filtro o carpeta: el objeto y el tipo de una lista no cambian después de crearla. */
+export const listUpdateSchema = listCreateSchema.omit({ entity: true, kind: true }).partial();
 
 /** Mover varias listas a una carpeta (PATCH /api/crm/lists). folderId null = sin carpeta. */
 export const listMoveSchema = z.object({
@@ -458,9 +460,25 @@ export const listFolderRenameSchema = z
   })
   .refine((v) => v.name !== undefined || v.parentId !== undefined, { message: 'name or parentId' });
 
-export const listMembersSchema = z.object({
-  contactIds: z.array(id).min(1).max(1000),
+/**
+ * Registros para una lista estática: `recordIds` (contactos, empresas o deals,
+ * según el objeto de la lista) o `contactIds`, el nombre de antes.
+ */
+export const listMembersFields = z.object({
+  recordIds: z.array(id).min(1).max(1000).optional(),
+  contactIds: z.array(id).min(1).max(1000).optional(),
 });
+const hasMemberIds = (b: { recordIds?: string[]; contactIds?: string[] }) => !!(b.recordIds ?? b.contactIds);
+export const listMembersSchema = listMembersFields.refine(hasMemberIds, { message: 'recordIds is required', path: ['recordIds'] });
+/** Lo mismo con la acción de la API v1 (agregar o sacar). */
+export const listMembersActionSchema = listMembersFields
+  .extend({ action: z.enum(['add', 'remove']).default('add') })
+  .refine(hasMemberIds, { message: 'recordIds is required', path: ['recordIds'] });
+
+/** Los ids del cuerpo de listMembersSchema. */
+export function listMemberIds(b: { recordIds?: string[]; contactIds?: string[] }): string[] {
+  return b.recordIds ?? b.contactIds ?? [];
+}
 
 // ---------- Saved reports ----------
 

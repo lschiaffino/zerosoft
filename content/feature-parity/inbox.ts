@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-15',
+  lastReviewed: '2026-12-16',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -177,9 +177,9 @@ const parity: ProductParity = {
     }),
     row('snippets', 'writing', ['Snippets', 'Snippets', 'Snippets'], 'have', {
       detail: [
-        '; and the shortcut (or / and the shortcut), with the chat name as a variable. Share one with the team from Settings: everyone in the workspace uses it in their Inbox, and only the person who made it edits or deletes it',
-        '; y el atajo (o / y el atajo), con el nombre del chat como variable. Uno se comparte con el equipo desde Ajustes: todas las personas del workspace lo usan en su Inbox, y solo quien lo creó lo edita o lo borra',
-        '; e o atalho (ou / e o atalho), com o nome da conversa como variável. Compartilhe um com a equipe em Ajustes: todas as pessoas do workspace usam no Inbox delas, e só quem criou edita ou apaga',
+        '; and the shortcut (or / and the shortcut), with the chat name as a variable ({name}, {first_name}, {last_name}). Any other word in braces is a field to fill in, like Superhuman: inserting the snippet selects the first one and Tab goes to the next (Shift+Tab to the previous), also in the quick replies of Lines. Share one with the team from Settings: everyone in the workspace uses it in their Inbox, and only the person who made it edits or deletes it',
+        '; y el atajo (o / y el atajo), con el nombre del chat como variable ({nombre}, {primer_nombre}, {apellido}). Cualquier otra palabra entre llaves es un campo para completar, como en Superhuman: al insertar el snippet queda marcado el primero y Tab pasa al siguiente (Shift+Tab, al anterior), también en las respuestas rápidas de Lines. Uno se comparte con el equipo desde Ajustes: todas las personas del workspace lo usan en su Inbox, y solo quien lo creó lo edita o lo borra',
+        '; e o atalho (ou / e o atalho), com o nome da conversa como variável ({nome}, {primeiro_nome}, {sobrenome}). Qualquer outra palavra entre chaves é um campo para preencher, como no Superhuman: ao inserir o snippet o primeiro fica selecionado e Tab passa para o próximo (Shift+Tab, para o anterior), também nas respostas rápidas do Lines. Compartilhe um com a equipe em Ajustes: todas as pessoas do workspace usam no Inbox delas, e só quem criou edita ou apaga',
       ],
     }),
     row('ai-write', 'writing', ['Write with AI', 'Escribir con IA', 'Escrever com IA'], 'partial', {
@@ -195,6 +195,13 @@ const parity: ProductParity = {
         'Click into the empty reply field of an email from someone else and three short replies show above it (yes, a question or next step, a polite no), in the language of the email. One click, or Shift+Tab and Enter, puts it in the field to edit before sending. The same in WhatsApp chats when the last message is from the other person: written as chat messages, in a group as an answer to the last message someone else wrote, and reached with the up arrow from the empty field. Opening a chat does not ask for them; touching the field does. Asked once per message. Not yet in Lines. Tested with the fake model',
         'Al entrar al campo de respuesta vacío de un correo de otra persona aparecen arriba tres respuestas cortas (sí, una pregunta o un paso siguiente, un no amable), en el idioma del correo. Un clic, o Shift+Tab y Enter, la pone en el campo para editarla antes de mandar. Lo mismo en los chats de WhatsApp cuando el último mensaje es de la otra persona: escritas como mensajes de chat, en un grupo como respuesta al último mensaje de otra persona, y con la flecha arriba desde el campo vacío. Abrir un chat no las pide; tocar el campo sí. Se piden una vez por mensaje. Todavía no en Lines. Probado con el modelo falso',
         'Ao entrar no campo de resposta vazio de um e-mail de outra pessoa aparecem acima três respostas curtas (sim, uma pergunta ou próximo passo, um não educado), no idioma do e-mail. Um clique, ou Shift+Tab e Enter, coloca a resposta no campo para editar antes de enviar. O mesmo nas conversas do WhatsApp quando a última mensagem é da outra pessoa: escritas como mensagens de conversa, num grupo como resposta à última mensagem de outra pessoa, e com a seta para cima a partir do campo vazio. Abrir uma conversa não as pede; tocar no campo sim. Pedidas uma vez por mensagem. Ainda não no Lines. Testado com o modelo falso',
+      ],
+    }),
+    row('auto-drafts', 'writing', ['Auto drafts', 'Borradores automáticos', 'Rascunhos automáticos'], 'partial', {
+      detail: [
+        'Turn it on per email account in Settings: when an email that asks something arrives, the AI leaves a reply draft in the thread with your voice, ready in the composer. It is never sent on its own, never replaces what you were writing, looks at each email once and skips newsletters and emails older than three days. Tested with the fake model',
+        'Se prende por cuenta de correo en Ajustes: cuando llega un correo que pregunta algo, la IA deja un borrador de respuesta en el hilo con tu voz, listo en el campo de escribir. Nunca sale solo, nunca reemplaza lo que estabas escribiendo, mira cada correo una vez y saltea los boletines y los correos de más de tres días. Probado con el modelo falso',
+        'Liga-se por conta de e-mail em Configurações: quando chega um e-mail que pergunta algo, a IA deixa um rascunho de resposta na conversa com a sua voz, pronto no campo de escrever. Ele nunca sai sozinho, nunca substitui o que você estava escrevendo, olha cada e-mail uma vez e pula newsletters e e-mails com mais de três dias. Testado com o modelo falso',
       ],
     }),
     row('dictation', 'writing', ['Dictation', 'Dictado', 'Ditado'], 'better', {
@@ -262,9 +269,9 @@ const parity: ProductParity = {
     }),
     row('search', 'navigation', ['Search', 'Búsqueda', 'Busca'], 'have', {
       detail: [
-        'Full-text search over every message (text, transcribed audio, file names and senders) with highlighted results that jump to the message, plus from:, in:, has:, before: and after: filters. Also from Cmd+K. The field has the magnifier on the left, like WhatsApp Web and Lines. Search messages inside a chat opens on the side when there is room, so the conversation and the message field stay in view',
-        'Texto completo en todos los mensajes (texto, audios transcriptos, nombres de archivo y quién escribió), con resultados resaltados que llevan al mensaje y filtros from:, in:, has:, before: y after:. También desde Cmd+K. El campo lleva la lupa a la izquierda, como WhatsApp Web y Lines. Buscar mensajes dentro de un chat se abre al costado cuando hay lugar, así la conversación y el campo de escribir siguen a la vista',
-        'Texto completo em todas as mensagens (texto, áudios transcritos, nomes de arquivo e quem escreveu), com resultados destacados que levam à mensagem e filtros from:, in:, has:, before: e after:. Também pelo Cmd+K. O campo tem a lupa à esquerda, como o WhatsApp Web e o Lines. Buscar mensagens dentro de uma conversa abre ao lado quando há espaço, assim a conversa e o campo de escrever continuam à vista',
+        'Full-text search over every message (text, transcribed audio, file names and senders) with highlighted results that jump to the message, plus from:, in:, has:, before: and after: filters and the email ones of Superhuman: to:, cc:, subject:, filename:, has:attachment, is:unread and is:starred. The chat list applies the filters too. Also from Cmd+K. The field has the magnifier on the left, like WhatsApp Web and Lines. Search messages inside a chat opens on the side when there is room, so the conversation and the message field stay in view',
+        'Texto completo en todos los mensajes (texto, audios transcriptos, nombres de archivo y quién escribió), con resultados resaltados que llevan al mensaje y filtros from:, in:, has:, before: y after:, más los de correo de Superhuman: to:, cc:, subject:, filename:, has:attachment, is:unread e is:starred. La lista de chats también aplica los filtros. También desde Cmd+K. El campo lleva la lupa a la izquierda, como WhatsApp Web y Lines. Buscar mensajes dentro de un chat se abre al costado cuando hay lugar, así la conversación y el campo de escribir siguen a la vista',
+        'Texto completo em todas as mensagens (texto, áudios transcritos, nomes de arquivo e quem escreveu), com resultados destacados que levam à mensagem e filtros from:, in:, has:, before: e after:, mais os de e-mail do Superhuman: to:, cc:, subject:, filename:, has:attachment, is:unread e is:starred. A lista de conversas também aplica os filtros. Também pelo Cmd+K. O campo tem a lupa à esquerda, como o WhatsApp Web e o Lines. Buscar mensagens dentro de uma conversa abre ao lado quando há espaço, assim a conversa e o campo de escrever continuam à vista',
       ],
     }),
     row('contact-context', 'navigation', ['Context about the person', 'Contexto de la persona', 'Contexto da pessoa'], 'have', {

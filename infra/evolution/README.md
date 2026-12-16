@@ -313,6 +313,18 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
   que recibe en tandas, la reinicia sola (`/instance/restart`, hasta 3 veces) y si no alcanza pide volver a
   vincularla.
 
+- `0024-offline-queue-survives-bad-node.patch` (sobre el `Dockerfile`): la tanda offline (lo que WhatsApp guardó
+  mientras el socket estaba caído) se procesa en una cola de a un nodo, y en Baileys 7.0.0-rc.9 un nodo que tira error
+  la traba para siempre (`isProcessing` queda en `true`): nada de lo que viene detrás se confirma, WhatsApp retiene
+  todo, a los 50 minutos corta el stream (`stream errored out` con `<ack class="notification" type="encrypt">`), al
+  reconectar manda la misma tanda y se vuelve a trabar. Mismo síntoma que 0023, otra causa. El nodo que lo disparó el
+  16/12 (con `zs31`): un "cambió de número" en un grupo (notificación `modify`), que Baileys arma con los JID crudos en
+  `messageStubParameters` y después lee con `JSON.parse` (`Unexpected non-whitespace character after JSON at position
+  15`, en `process-message.js`). Reiniciar no lo arregla: la tanda vuelve igual. Acá un error en un nodo offline se
+  anota (`unexpected error in 'processing offline node <tipo>'`, cuenta en `globalThis.__zsOfflineNodeErrors`) y la
+  cola sigue, y los parámetros que no son JSON se leen como el JID que son (`{ id, phoneNumber }`). El build falla si
+  cambian las líneas de referencia. Se saca al pasar a una versión de Evolution con un Baileys que lo resuelva.
+
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
 después de publicarse `zs6`. Para ver cuál corre: `railway deployment list -p <proyecto> -s evolution --json`

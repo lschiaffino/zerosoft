@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
           write(sseFrame('reset', {}));
           let buf = '';
           let last = Date.now();
-          for await (const chunk of runLogs({ branch: row.branch, prompt: row.follow_up || row.prompt, round: Number(row.round) || 0, sandboxName: row.sandbox_name, commandId: row.command_id }, abort.signal)) {
+          for await (const chunk of runLogs({ branch: row.branch, prompt: row.follow_up || row.prompt, round: Number(row.round) || 0, setup: row.setup ?? '', sandboxName: row.sandbox_name, commandId: row.command_id }, abort.signal)) {
             buf += chunk.data;
             if (buf.length > 4000 || Date.now() - last > 250) {
               write(sseFrame('out', { text: buf }));

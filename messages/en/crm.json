@@ -777,7 +777,7 @@
     "back": "← All lists",
     "created": "Created",
     "emptyMembers": "No members yet.",
-    "deleteConfirm": "Delete this list? Contacts are kept.",
+    "deleteConfirm": "Delete this list? Its records are kept.",
     "folderUi": {
       "folders": "Folders",
       "allLists": "All lists",
@@ -831,7 +831,19 @@
       "folderDeletedIn": "Folder deleted. Its lists and subfolders are in {parent}.",
       "folderDeletedTree": "Folder deleted. Its lists are in Unfiled lists and its subfolders are at the top level.",
       "selectAllShort": "{count, plural, one {Select the list} other {Select all # lists}}"
-    }
+    },
+    "object": "Object",
+    "objects": {
+      "contacts": "Contacts",
+      "companies": "Companies",
+      "deals": "Deals"
+    },
+    "addCompanies": "Add companies",
+    "addDeals": "Add deals",
+    "company": "Company",
+    "pipeline": "Pipeline",
+    "staticEmptyCompanies": "Search for companies above to add them.",
+    "staticEmptyDeals": "Search for deals above to add them."
   },
   "workflows": {
     "title": "Workflows",
@@ -1504,7 +1516,8 @@
     "exportXlsx": "Excel",
     "exportCsv": "CSV",
     "exportJson": "JSON",
-    "exportNoPermission": "Only admins and people an admin gave the export permission to (Settings › Members) can export."
+    "exportNoPermission": "Only admins and people an admin gave the export permission to (Settings › Members) can export.",
+    "exportJobsLink": "Exports of large views sent by email"
   },
   "importP": {
     "title": "Import {entity}",
@@ -2773,7 +2786,7 @@
     "createList": "Create list",
     "createTask": "Create task",
     "viewLabel": "View",
-    "listsDesc": "Groups of contacts for sequences, sends and reports.",
+    "listsDesc": "Groups of contacts, companies or deals, built by hand or by filter.",
     "taskBuckets": "Tasks by date",
     "loading": "Loading…",
     "noResults": "No results.",
@@ -5740,7 +5753,13 @@
     "exportCsv": "CSV",
     "exportCsvHint": "Opens in any spreadsheet",
     "exportXlsx": "Excel (.xlsx)",
-    "exportXlsxHint": "Dates and numbers ready to sort and add up"
+    "exportXlsxHint": "Dates and numbers ready to sort and add up",
+    "exportTruncatedMail": "Downloaded the first {cap} of {total} records. You can get all of them by email.",
+    "exportEmailAll": "Email me all {total}",
+    "exportQueued": "Preparing all {total} records. We will email you a link when the file is ready.",
+    "exportQueuedOpen": "See exports",
+    "exportQueueError": "Couldn't start the export. Try again in a moment.",
+    "exportQueueTooMany": "You already have 3 exports in progress. Wait for one to finish."
   },
   "bulkBar": {
     "label": "Bulk actions",
@@ -5761,7 +5780,9 @@
     "taskAssignMe": "Me",
     "createTasksCta": "{count, plural, one {Create # task} other {Create # tasks}}",
     "tasksCreated": "{count, plural, one {# task created.} other {# tasks created.}}",
-    "tasksFailed": "{count, plural, one {# record was skipped.} other {# records were skipped.}}"
+    "tasksFailed": "{count, plural, one {# record was skipped.} other {# records were skipped.}}",
+    "addedToListCompanies": "{count, plural, one {# company added to the list.} other {# companies added to the list.}}",
+    "addedToListDeals": "{count, plural, one {# deal added to the list.} other {# deals added to the list.}}"
   },
   "propSearch": {
     "placeholder": "Search properties",
@@ -6121,6 +6142,7 @@
       "new": "New scheduled email",
       "frequency": "Frequency",
       "freq": {
+        "once": "Once, now",
         "daily": "Daily",
         "weekly": "Weekly",
         "monthly": "Monthly"
@@ -6161,8 +6183,14 @@
       "errors": {
         "recipient_not_allowed": "One of the recipients can no longer see this dashboard.",
         "too_many": "This dashboard already has 10 scheduled emails.",
-        "generic": "Couldn’t save. Try again."
-      }
+        "generic": "Couldn’t save. Try again.",
+        "rate": "Too many emails sent in the last hour. Try again later.",
+        "noneSent": "Nobody could get it: check that the recipients still have an email and can see this dashboard."
+      },
+      "sendNow": "Send now",
+      "newOnce": "Send it now",
+      "onceHint": "It goes out right away, once. Nothing stays scheduled.",
+      "sent": "{count, plural, one {Sent to # person} other {Sent to # people}}"
     }
   },
   "layouts": {
@@ -6815,5 +6843,53 @@
     "empty": "Nothing to attribute in this period.",
     "truncated": "Only the 5,000 most recent conversions are counted.",
     "howItWorks": "Touchpoints are the form submissions of each contact, with their UTM parameters and referrer. A conversion without any counts once with the source set on the record."
+  },
+  "exportJobs": {
+    "title": "Exports",
+    "description": "Views with more than {cap} records are prepared in the background and emailed to you. Files stay here for {days} days.",
+    "empty": "No exports yet",
+    "emptyBody": "When a view has more than {cap} records, Export view offers to email you all of them. They show up here too.",
+    "col": {
+      "file": "File",
+      "records": "Records",
+      "status": "Status",
+      "requested": "Requested",
+      "actions": "Actions"
+    },
+    "status": {
+      "queued": "Waiting",
+      "running": "Preparing…",
+      "done": "Ready",
+      "failed": "Failed",
+      "expired": "Expired"
+    },
+    "rows": "{rows, plural, one {# record} other {# records}}",
+    "capped": "First {rows} of {total}",
+    "download": "Download",
+    "expiresOn": "Available until {date}",
+    "error": {
+      "forbidden": "You can no longer export from the CRM.",
+      "invalid_view": "The view changed and its filters are no longer valid.",
+      "not_found": "The object of this view no longer exists.",
+      "storage_unavailable": "There was nowhere to save the file. Try again later.",
+      "failed": "The export failed. Try again from the view."
+    },
+    "entity": {
+      "contacts": "Contacts",
+      "companies": "Companies",
+      "deals": "Deals",
+      "leads": "Leads",
+      "object": "Custom object"
+    },
+    "mail": {
+      "readySubject": "Your CRM export is ready",
+      "readyBody": "Your export {file} is ready, with {rows, plural, one {# record} other {# records}}.",
+      "capped": "The view had {total} records; the file has the first {rows}. Narrow the filters to export the rest.",
+      "expires": "The link works for {days} days, only for you.",
+      "download": "Download it",
+      "failedSubject": "Your CRM export could not be prepared",
+      "failedBody": "We couldn't prepare your CRM export. Open your exports to see why, and try again from the view.",
+      "open": "Open your exports"
+    }
   }
 }

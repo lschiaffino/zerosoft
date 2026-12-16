@@ -13,7 +13,7 @@ const NO_STORE = { 'cache-control': 'private, no-store', 'x-robots-tag': 'noinde
 
 export function crewActorOf(user: SessionUser): CrewActor {
   const person = user.actingUser ?? user;
-  return { ws: user.id, person: person.id, email: (person.email ?? '').toLowerCase(), name: person.name ?? person.email ?? '' };
+  return { ws: user.id, person: person.id, email: (person.email ?? '').toLowerCase(), name: person.name ?? person.email ?? '', admin: user.role === 'owner' || user.role === 'admin' };
 }
 
 export function cJson<T>(body: T, status = 200, headers?: Record<string, string>) {

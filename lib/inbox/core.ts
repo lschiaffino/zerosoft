@@ -11,7 +11,7 @@ import { collapseSameChats, dedupeLineMessages, firstBy, mergedUnread } from '..
 import { inboxLineRefs, inboxSiblingsByKey, threadKey, threadWithSiblings } from './same-chat';
 import { open, seal } from '../secret-box';
 import { chatNameHit, chatNameRank, isNameHit, type SearchRank } from '../chat-search-rank';
-import { parseSearch, threadIdsMatching } from './message-search';
+import { hasFilters, parseSearch, threadIdsMatching } from './message-search';
 import { reArchiveKept, sendUnarchiveMark, snoozeWakeMark } from '../wa-archive-sync';
 import { readHiddenInWhatsapp } from '../wa-privacy';
 import { publicLink } from '../wa-link-thumb';
@@ -93,6 +93,8 @@ export interface AccountRow {
   wa_last_inbound_at?: string | null;
   /** Correo: a los cuántos días recordar un correo que pide respuesta si nadie contesta; 0 = apagado (lib/inbox/auto-remind.ts). */
   auto_remind_days?: number;
+  /** Correo: borradores automáticos de la IA (lib/inbox/auto-drafts.ts). */
+  auto_drafts?: number;
 }
 
 /** Credenciales de la cuenta, descifradas. */
@@ -130,7 +132,7 @@ export function accountDto(r: AccountRow): InboxAccountDto {
     backfilling,
     archiveSyncBroken: r.kind === 'whatsapp' && !!r.archive_sync_error,
     ...(r.kind === 'whatsapp' ? { deliveryDelay: delayNotice(r.wa_delay, Date.now(), restartableProvider(r.provider)) } : {}),
-    ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1, autoRemindDays: Number(r.auto_remind_days ?? 0) } : {}),
+    ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1, autoRemindDays: Number(r.auto_remind_days ?? 0), autoDrafts: Number(r.auto_drafts ?? 0) === 1 } : {}),
   };
 }
 
@@ -766,7 +768,11 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
     rank = chatNameRank('t.title', 't.handle', text);
     const byName = chatNameHit('t.title', 't.handle', text);
     const hits = await threadIdsMatching(owner, q);
-    if (hits === null) {
+    if (hasFilters(parsed)) {
+      // Con filtros (from:, to:, is:unread...) solo los chats con algún mensaje que los cumple, como en Gmail.
+      where.push(hits?.length ? `t.id IN (${hits.map(() => '?').join(', ')})` : '0');
+      if (hits?.length) args.push(...hits);
+    } else if (hits === null) {
       where.push(
         `(${byName.sql} OR t.preview LIKE ? ESCAPE '\\'
           OR EXISTS (SELECT 1 FROM inbox_messages m WHERE m.thread_id = t.id AND (m.body LIKE ? ESCAPE '\\' OR m.subject LIKE ? ESCAPE '\\')))`,
