@@ -21,8 +21,15 @@ async function seed(request: APIRequestContext) {
 }
 
 async function noSideScroll(page: Page) {
-  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(over, 'sin scroll lateral').toBeLessThanOrEqual(0);
+  const { over, offenders } = await page.evaluate(() => {
+    const w = document.documentElement.clientWidth;
+    const offenders = [...document.querySelectorAll('body *')]
+      .filter((el) => el.getBoundingClientRect().right > w + 0.5)
+      .slice(0, 5)
+      .map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')} [${(el as HTMLElement).dataset.testid ?? ''}] ${Math.round(el.getBoundingClientRect().right)}`);
+    return { over: document.documentElement.scrollWidth - w, offenders };
+  });
+  expect(over, `sin scroll lateral: ${offenders.join(' | ')}`).toBeLessThanOrEqual(0);
 }
 
 for (const [name, viewport, colorScheme] of [
