@@ -23,6 +23,7 @@ import { fireNoteReminders } from '@/lib/notes-reminders';
 import { fireDocReminders } from '@/lib/docs-reminders';
 import { fireVerificationExpiry } from '@/lib/docs-verify';
 import { pruneDocsAudit } from '@/lib/docs-audit';
+import { pruneCrmAudit } from '@/lib/crm-audit';
 import { pruneEvents as pruneDocsLiveEvents } from '@/lib/docs-coedit';
 import { runAutoCycles } from '@/lib/track-auto-cycles';
 import { runRecurringIssues } from '@/lib/track-recurring';
@@ -118,6 +119,8 @@ export async function GET(req: NextRequest) {
   // (claim por fila en verify_notified_at) y poda la auditoría de más de un año.
   const docVerify = await fireVerificationExpiry({ limit: 500 }).catch(() => null);
   const docAuditPruned = await pruneDocsAudit().catch(() => null);
+  // CRM: el registro de auditoría guarda un año.
+  await pruneCrmAudit().catch(() => null);
   // Feed en vivo de Docs: operaciones de más de una hora y el resto (cursores, avisos) de más de dos minutos.
   await pruneDocsLiveEvents().catch(() => null);
   // Inbox: copias de archivos de WhatsApp cuyo mensaje ya no existe o se borró para todos.

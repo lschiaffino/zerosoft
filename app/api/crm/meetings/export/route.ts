@@ -13,6 +13,7 @@ import { parseMeetingFilter } from '@/lib/crm-meetings-shared';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { workspaceTeamId } from '@/lib/workspace';
 import { listMembers } from '@/lib/teams';
+import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -92,6 +93,7 @@ export async function GET(req: NextRequest) {
     lines.push(COLUMNS.map((c) => csvCell(cells[c])).join(','));
   }
   const date = new Date().toISOString().slice(0, 10);
+  await logCrmAudit(user, 'export.file', { entity: 'meetings', count: rows.length, meta: { format: 'csv', kind: ids ? 'selection' : 'view' }, headers: req.headers });
   return new NextResponse(`${lines.join('\r\n')}\r\n`, {
     headers: {
       'content-type': 'text/csv; charset=utf-8',

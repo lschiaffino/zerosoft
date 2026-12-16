@@ -18,6 +18,7 @@ import { localDateTime, readableCsv } from '@/lib/crm-export-readable';
 import { formatCustomFieldValue } from '@/lib/crm-custom-fields';
 import { buildXlsx, XLSX_MIME, type XlsxCell } from '@/lib/xlsx-writer';
 import { getUserTimeZone } from '@/lib/user-tz';
+import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -143,6 +144,7 @@ export async function GET(req: NextRequest) {
     'x-export-count': String(rows.length),
     'x-export-cap': String(EXPORT_VIEW_CAP),
   };
+  await logCrmAudit(user, 'export.file', { entity: 'tickets', count: rows.length, meta: { format, kind: ids ? 'selection' : sp.has('list') ? 'view' : 'all' }, headers: req.headers });
   if (format === 'xlsx') {
     return new NextResponse(Buffer.from(buildXlsx({ name: t('tickets.title'), ...table })), { headers: { 'content-type': XLSX_MIME, ...headers } });
   }

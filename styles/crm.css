@@ -4112,3 +4112,28 @@ section.pb-body, section.pb-qs, section.pb-runs { padding: 0; }
 .crm-export-status.is-expired,
 .crm-export-status.is-queued { color: var(--dim); }
 .exp-jobs { margin-top: 12px; }
+
+/* CRM › Registro de auditoría (app/[locale]/app/crm/audit). */
+.crm-audit-filters { align-items: flex-end; }
+.crm-audit-field { min-width: 140px; }
+.crm-audit-field .select { min-width: 160px; }
+.crm-audit-filter-actions { display: flex; gap: 8px; align-items: center; }
+.crm-audit-table .cell-sub { display: block; }
+.crm-audit-table .crm-audit-action { color: var(--ink); }
+.crm-audit-details { max-width: 360px; overflow-wrap: anywhere; }
+.crm-audit-pager { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+/* Teléfono: filtros en grilla (persona arriba, fechas de a dos); la tabla pasa a tarjetas con .table-stack. */
+@media (max-width: 640px) {
+  .crm-audit-page .crm-audit-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; }
+  .crm-audit-page .crm-audit-field { min-width: 0; }
+  .crm-audit-page .crm-audit-field:first-of-type, .crm-audit-page .crm-audit-filter-actions { grid-column: 1 / -1; }
+  .crm-audit-page .crm-audit-field :is(.select, .input) { width: 100%; min-width: 0; min-height: 40px; }
+  .crm-audit-page .crm-audit-filter-actions .btn { min-height: 40px; flex: 1; justify-content: center; }
+  .crm-audit-table .crm-audit-details { max-width: none; }
+}
+.crm-audit-link-line { display: block; margin-top: 6px; }
+/* Pestañas arriba y filtros abajo, siempre: el formulario no salta de fila al aparecer "Sacar filtros".
+   Sin wrap: en una columna con wrap la línea mide lo que la pestaña más ancha y la fila de pestañas se sale
+   de la página en vez de scrollear en su caja (a 390, con fuentes un poco más anchas, 1px de scroll lateral). */
+.crm-audit-page .task-controls { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 10px; border-bottom: 0; }
+.crm-audit-page .task-controls .ui-tabs { border-bottom: 1px solid var(--line); min-width: 0; }

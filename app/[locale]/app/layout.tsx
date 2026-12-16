@@ -350,6 +350,7 @@ export default async function AppLayout(
                 { href: '/app/crm/trash', label: tCrm('tabs.trash') },
                 { href: '/app/crm/data-quality', label: tCrm('dataQuality.title') },
                 { href: '/app/crm/exports', label: tCrm('exportJobs.title') },
+                { href: '/app/crm/audit', label: tCrm('audit.title') },
                 { href: '/app/crm/views', label: tCrm('views.all.title') },
                 { href: '/app/docs', label: tDocs('sidebar.pages') },
                 { href: '/app/docs/import', label: tDocs('notionImport.title') },

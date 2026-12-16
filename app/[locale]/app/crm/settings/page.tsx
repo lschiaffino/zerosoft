@@ -136,6 +136,14 @@ export default async function CrmSettingsPage(props: {
               members: (chunks) => <Link href="/app/settings/members">{chunks}</Link>,
               teams: (chunks) => <Link href="/app/settings/teams">{chunks}</Link>,
             })}
+            {/* Registro de auditoría del CRM (exports, imports, borrados masivos, ajustes): solo admins. */}
+            {admin && (
+              <span className="crm-audit-link-line">
+                <Link href="/app/crm/audit" data-testid="crm-audit-link">
+                  {t('access.auditLink')}
+                </Link>
+              </span>
+            )}
           </p>
         }
       >
