@@ -2701,6 +2701,32 @@
       "failed": "Falhou",
       "canceled": "Cancelada"
     },
-    "delegateTo": "Crew · {repo}"
+    "delegateTo": "Crew · {repo}",
+    "session": {
+      "show": "Sessão",
+      "showN": "Sessão · {n} rodadas",
+      "hide": "Ocultar sessão",
+      "loading": "Carregando a sessão…",
+      "request": "Pedido",
+      "followUpN": "Acompanhamento {n}",
+      "output": "Saída do agente",
+      "live": "Ao vivo",
+      "noOutput": "O agente está trabalhando, ainda sem saída.",
+      "waiting": "Esperando uma máquina…",
+      "noLog": "Nenhuma saída salva.",
+      "cancel": "Parar o agente",
+      "openPr": "Abrir pull request",
+      "openingPr": "Abrindo…",
+      "push": "Enviar as mudanças novas ao PR",
+      "pushing": "Enviando…",
+      "openInCrew": "Abrir no Crew",
+      "readOnly": "Compartilhada por {name}. Só essa pessoa responde ao agente.",
+      "replyLabel": "Responder ao agente",
+      "replyPlaceholder": "Peça uma mudança, uma correção ou um teste…",
+      "replyHint": "Continua em {branch} com as mudanças que já fez. ⌘ Enter envia.",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "limit": "Esta tarefa chegou ao limite de acompanhamentos. Comece uma tarefa nova para continuar."
+    }
   }
 }
