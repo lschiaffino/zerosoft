@@ -710,6 +710,7 @@ export default async function AppLayout(
               broadcasts: tGroups('sidebar.broadcasts'),
               analytics: tGroups('sidebar.analytics'),
               settings: tGroups('sidebar.settings'),
+              drafts: tGroups('sidebar.drafts'),
             },
             voice: { meetings: tVoice('nav.meetings'), dictation: tVoice('nav.dictation'), newMeeting: tVoice('meetings.new'), analytics: tVoice('report.nav') },
             rec: { home: tRec('sidebar.home'), workspace: tRec('sidebar.workspace'), newVideo: tRec('sidebar.newVideo'), later: tRec('sidebar.later'), archive: tRec('sidebar.archive') },
