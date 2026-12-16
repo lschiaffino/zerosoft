@@ -206,7 +206,10 @@ test('la revisión en los cinco aspectos, claro y oscuro, 1280 y 390, sin scroll
           await page.getByTestId('track-gh-review-open').click();
           const dialog = page.getByTestId('track-pr-review');
           await expect(dialog.getByTestId('track-pr-file'), where).toHaveCount(2);
-          await dialog.locator('tr[data-line="RIGHT:4"]').getByTestId('track-pr-line-comment').click();
+          await dialog
+            .locator('[data-testid="track-pr-file"][data-path="src/auth/redirect.ts"] tr[data-line="RIGHT:4"]')
+            .getByTestId('track-pr-line-comment')
+            .click();
           await expect(dialog.getByTestId('track-pr-composer'), where).toBeVisible();
           expect(await sideScroll(page), `${where}: scroll lateral`).toBeLessThanOrEqual(1);
           // El diálogo entra en la pantalla y el botón de enviar se ve.

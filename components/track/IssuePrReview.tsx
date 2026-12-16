@@ -151,6 +151,8 @@ export default function IssuePrReview({
       data-testid="track-pr-review"
       onCancel={(e) => {
         e.preventDefault();
+        // React propaga el cancel del ConfirmDialog anidado hasta acá: ese Esc es solo de la confirmación.
+        if (e.target !== e.currentTarget) return;
         if (composer) setComposer(null);
         else requestClose();
       }}
