@@ -63,7 +63,7 @@ test('auto drafts: off by default, on per account; the cron leaves an AI draft i
   const saved = page.waitForResponse((r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname === '/api/inbox/accounts');
   await toggle.check();
   expect((await saved).ok()).toBe(true);
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.goto('/en/app/inbox/settings', { waitUntil: 'networkidle' });
   await expect(toggle).toBeChecked({ timeout: 60_000 });
 
   // El cron deja el borrador en el correo que pregunta; el aviso de la lista queda sin borrador.
