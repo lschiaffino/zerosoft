@@ -38,7 +38,8 @@ for (const [name, viewport, colorScheme] of [
 
       await page.goto('/en/app/crm/settings?tab=access', { waitUntil: 'networkidle' });
       await page.getByTestId('crm-audit-link').click();
-      await expect(page).toHaveURL(/\/app\/crm\/audit/);
+      // La primera vez la página se compila (next dev) o se carga en frío: más margen que el de un expect.
+      await expect(page).toHaveURL(/\/app\/crm\/audit/, { timeout: 60_000 });
       const table = page.getByTestId('crm-audit');
       await expect(table).toBeVisible();
       await expect(table.locator('[data-testid="crm-audit-row"][data-action="export.file"]').first()).toBeVisible();
