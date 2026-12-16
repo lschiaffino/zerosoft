@@ -5,6 +5,7 @@
  */
 
 import type { DiffLine } from '@/lib/crew/types';
+import { langFromPath, tokenLines, tokenizeCode, type CodeToken } from '@/lib/track-highlight';
 
 export type PrReviewEvent = 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT';
 export type PrReviewState = 'approved' | 'changes_requested' | 'commented' | 'dismissed';
@@ -308,6 +309,37 @@ export function splitRows(lines: DiffLine[]): SplitRow[] {
   }
   flush();
   return rows;
+}
+
+/**
+ * El resaltado de sintaxis de un archivo del diff, alineado con sus líneas (null en los encabezados @@). Cada lado
+ * se lee seguido dentro de su bloque (antes: contexto y quitadas; después: contexto y agregadas), así un comentario
+ * o un string de varias líneas queda marcado entero; el contexto toma el de después. Sin lenguaje conocido, null.
+ */
+export function diffTokens(path: string, lines: DiffLine[]): Array<CodeToken[] | null> | null {
+  const lang = langFromPath(path);
+  if (!lang) return null;
+  const out: Array<CodeToken[] | null> = lines.map(() => null);
+  const sideOf = (keep: (l: DiffLine) => boolean) => {
+    let idx: number[] = [];
+    const flush = () => {
+      if (!idx.length) return;
+      const rows = tokenLines(tokenizeCode(idx.map((i) => lines[i].text).join('\n'), lang));
+      idx.forEach((i, n) => {
+        out[i] = rows[n] ?? [];
+      });
+      idx = [];
+    };
+    lines.forEach((l, i) => {
+      if (l.kind === 'hunk') flush();
+      else if (keep(l)) idx.push(i);
+    });
+    flush();
+  };
+  sideOf((l) => l.kind === 'del' || l.kind === 'ctx');
+  // El de después pisa el contexto que también pasó por el de antes.
+  sideOf((l) => l.kind === 'add' || l.kind === 'ctx');
+  return out;
 }
 
 /** Clave de una línea del diff para colgarle comentarios: archivo, lado y número. */
