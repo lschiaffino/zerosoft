@@ -157,7 +157,8 @@ export default function NumbersSettings({
   // orden se aplican dentro de cada grupo.
   const sections = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const digits = q.replace(/\D/g, '');
+    // Por número solo si lo escrito parece un teléfono: "Ventas 2" no trae cada línea con un 2 en el número.
+    const digits = /^[\d\s()+.-]+$/.test(q) ? q.replace(/\D/g, '') : '';
     const matches = (n: NumberDto) =>
       !q ||
       n.name.toLowerCase().includes(q) ||
