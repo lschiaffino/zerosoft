@@ -12,7 +12,7 @@ import { linkPreviewOf } from '@/lib/groups-provider-bridge';
 import { isInboxBlobUrl, sendWhatsappMedia } from '@/lib/inbox/wa-media';
 import { fakeSent } from '@/lib/groups-provider-fake';
 import { getThreadRow } from '@/lib/inbox/core';
-import { setBlocked, sharedContent, waDetails } from '@/lib/inbox/wa-meta';
+import { setBlocked, sharedContent, threadCommonGroups, waDetails } from '@/lib/inbox/wa-meta';
 import { makeSummary, readSummary } from '@/lib/inbox/wa-summary';
 import { swipeAndHold } from '@/components/inbox/wa/gestures';
 import { withMentions } from '@/components/inbox/wa/util';
@@ -228,7 +228,12 @@ describe('info del contacto y del grupo', () => {
     await getDb().prepare('UPDATE inbox_threads SET info = ? WHERE id = ?').run(JSON.stringify({ about: '', participants: [{ phone, role: 'member' }], size: 2 }), g.id);
     const row = await getThreadRow(owner, th.id);
     let wa = await waDetails(owner, row, account);
-    expect(wa.commonGroups).toEqual([{ id: g.id, title: 'Cocina', avatar: '' }]);
+    // Fuera de abrir el chat: el panel los pide aparte (?part=common).
+    expect(wa.commonGroups).toBeUndefined();
+    expect(await threadCommonGroups(owner, th.id)).toEqual([{ id: g.id, title: 'Cocina', avatar: '' }]);
+    // Un grupo no tiene grupos en común; un chat de otra persona no existe.
+    expect(await threadCommonGroups(owner, g.id)).toEqual([]);
+    await expect(threadCommonGroups('otra-persona', th.id)).rejects.toMatchObject({ code: 'not_found' });
 
     await setBlocked(owner, th.id, true);
     wa = await waDetails(owner, await getThreadRow(owner, th.id), account);
