@@ -1,9 +1,10 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
 /**
- * Entrar a Lines pide la primera página de la lista una sola vez. Antes el `focus` que manda el navegador al cargar
- * la página encolaba una segunda lectura de la lista apenas llegaba la primera (lib/page-return-client.ts); volver a
- * la pestaña sí la relee. Proveedor falso; nombres inventados.
+ * Entrar a Lines arma la lista una sola vez. Antes el `focus` que manda el navegador al cargar la página encolaba
+ * otra lectura de la lista apenas llegaba la primera (lib/page-return-client.ts). Queda la puesta al día del aviso en
+ * vivo al conectarse (lib/wa-live-client.ts): va con ETag y, sin cambios, responde 304 sin armar nada. Volver a la
+ * pestaña sí la relee. Proveedor falso; nombres inventados.
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -30,15 +31,23 @@ test('Lines: entrar pide la lista una vez; volver a la pestaña la relee', async
   expect(res.ok(), await res.text()).toBe(true);
 
   const firstPage: string[] = [];
+  const statuses: number[] = [];
   page.on('request', (r) => {
     const u = new URL(r.url());
     if (u.pathname === '/api/groups/chats' && u.searchParams.get('cursor') === '') firstPage.push(u.search);
   });
+  page.on('response', (r) => {
+    const u = new URL(r.url());
+    if (u.pathname === '/api/groups/chats' && u.searchParams.get('cursor') === '') statuses.push(r.status());
+  });
   await page.goto('/en/app/lines/inbox');
   await expect(page.locator('.gr-row', { hasText: name })).toBeVisible({ timeout: 30_000 });
-  // Lo que la página pide al entrar ya salió: la lista, una vez.
+  // Lo que la página pide al entrar ya salió: la lista se arma una vez; a lo sumo la puesta al día del aviso en vivo, sin cambios (304).
   await page.waitForLoadState('networkidle');
-  expect(firstPage).toHaveLength(1);
+  console.log(`PERF lines entry list requests: ${firstPage.length} (${statuses.join(', ')})`);
+  expect(statuses.filter((s) => s === 200)).toHaveLength(1);
+  expect(statuses.filter((s) => s !== 200 && s !== 304)).toEqual([]);
+  expect(firstPage.length).toBeLessThanOrEqual(2);
 
   // Volver a la pestaña después de irse: la lista se relee en el acto.
   const again = page.waitForRequest((r) => {
