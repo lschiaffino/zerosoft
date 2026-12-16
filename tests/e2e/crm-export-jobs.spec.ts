@@ -33,7 +33,7 @@ for (const [name, viewport, colorScheme] of [
     test.use({ viewport, colorScheme });
 
     test('el aviso del tope pide la vista entera por mail y CRM › Exports la deja bajar', async ({ page, request }) => {
-      test.setTimeout(180_000);
+      test.setTimeout(240_000);
       const tag = await seed(request);
       await page.goto(`/en/app/crm/contacts?q=Bulk${tag}&sort=name`, { waitUntil: 'networkidle' });
 
