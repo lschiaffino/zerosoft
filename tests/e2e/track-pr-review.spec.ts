@@ -13,6 +13,8 @@ test.setTimeout(240_000);
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+/** Capturas de la vista dividida para mirarlas (en el CI van al artefacto e2e-results). */
+const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
 
 async function ok<T = Record<string, unknown>>(res: Promise<import('@playwright/test').APIResponse>): Promise<T> {
   const r = await res;
@@ -318,6 +320,85 @@ test('la revisión en los cinco aspectos, claro y oscuro, 1280 y 390, sin scroll
           await page.keyboard.press('Escape');
           await expect(dialog, where).toHaveCount(0);
         }
+      }
+    }
+  } finally {
+    await page.context().close();
+  }
+});
+
+test('vista dividida: antes y después lado a lado, comentar el lado de antes, queda elegida; en el teléfono, unificada', async ({ browser, baseURL }, testInfo) => {
+  const page = await freshPage(browser, baseURL!);
+  try {
+    await connectFleet(page.request, `fake-${uid()}`);
+    const { issue } = await issueWithPr(page.request);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
+    const dialog = page.getByTestId('track-pr-review');
+    await page.getByTestId('track-gh-review-open').click();
+    await expect(dialog.getByTestId('track-pr-file')).toHaveCount(2);
+    await expect(dialog.getByTestId('track-pr-view-unified')).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog.getByTestId('track-pr-split')).toHaveCount(0);
+
+    await dialog.getByTestId('track-pr-view-split').click();
+    await expect(dialog.getByTestId('track-pr-view-split')).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog.getByTestId('track-pr-split')).toHaveCount(2);
+    const file = dialog.locator('[data-testid="track-pr-file"][data-path="src/auth/redirect.ts"]');
+    // La línea quitada y la que la reemplaza en la misma fila; el hilo que ya tenía el PR sigue ahí.
+    const row = file.locator('tr', { has: page.locator('td[data-line="LEFT:4"]') });
+    await expect(row.locator('td[data-line="RIGHT:4"]')).toHaveCount(1);
+    await expect(dialog.getByTestId('track-pr-conv')).toHaveCount(1);
+    // El contexto es una sola línea: un solo + en la fila.
+    await expect(file.locator('tr', { has: page.locator('td[data-line="RIGHT:1"]') }).getByTestId('track-pr-line-comment')).toHaveCount(1);
+    // Comentar el lado de antes: el + de la izquierda.
+    await row.hover();
+    await expect(row.getByTestId('track-pr-line-comment')).toHaveCount(2);
+    await row.getByTestId('track-pr-line-comment').first().click();
+    await expect(dialog.getByTestId('track-pr-composer')).toBeFocused();
+    await expect(dialog.getByTestId('track-pr-suggest')).toHaveCount(0);
+    await dialog.getByTestId('track-pr-composer').fill('Why was this fallback removed?');
+    await dialog.getByTestId('track-pr-composer-add').click();
+    await expect(dialog.getByTestId('track-pr-draft')).toHaveCount(1);
+    expect(await sideScroll(page)).toBeLessThanOrEqual(1);
+    await dialog.getByTestId('track-pr-draft-remove').click();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    // La elección queda: al volver a abrir, dividida.
+    await page.getByTestId('track-gh-review-open').click();
+    await expect(dialog.getByTestId('track-pr-split')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    // En el teléfono no entra lado a lado: unificada y sin el selector.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId('track-gh-review-open').click();
+    await expect(dialog.getByTestId('track-pr-file')).toHaveCount(2);
+    await expect(dialog.getByTestId('track-pr-view')).toHaveCount(0);
+    await expect(dialog.getByTestId('track-pr-split')).toHaveCount(0);
+    await expect(dialog.locator('tr[data-line="RIGHT:4"]').first()).toBeAttached();
+    expect(await sideScroll(page)).toBeLessThanOrEqual(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    // Los cinco aspectos, claro y oscuro, a 1280: sin scroll lateral y el diff dentro del diálogo.
+    await page.setViewportSize({ width: 1280, height: 860 });
+    for (const look of LOOKS) {
+      await ok(page.request.put('/api/profile/look', { data: { look } }));
+      for (const theme of ['light', 'dark'] as const) {
+        const where = `${look} ${theme}`;
+        await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
+        await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
+        await expect(page.locator('html'), where).toHaveAttribute('data-look', look);
+        await page.getByTestId('track-gh-review-open').click();
+        await expect(dialog.getByTestId('track-pr-split'), where).toHaveCount(2);
+        const box = await dialog.boundingBox();
+        const table = await dialog.getByTestId('track-pr-split').first().boundingBox();
+        expect(table!.x + table!.width, `${where}: la tabla se sale del diálogo`).toBeLessThanOrEqual(box!.x + box!.width + 1);
+        expect(await sideScroll(page), `${where}: scroll lateral`).toBeLessThanOrEqual(1);
+        await page.screenshot({ path: SHOTS ? `${SHOTS}/track-pr-split-${look}-${theme}.png` : testInfo.outputPath(`split-${look}-${theme}.png`) });
+        await page.keyboard.press('Escape');
+        await expect(dialog, where).toHaveCount(0);
       }
     }
   } finally {

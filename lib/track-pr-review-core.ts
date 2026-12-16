@@ -4,6 +4,8 @@
  * respuestas tal cual las da la API REST de GitHub.
  */
 
+import type { DiffLine } from '@/lib/crew/types';
+
 export type PrReviewEvent = 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT';
 export type PrReviewState = 'approved' | 'changes_requested' | 'commented' | 'dismissed';
 export type DiffSide = 'LEFT' | 'RIGHT';
@@ -269,6 +271,43 @@ export function clipPatch(patch: string, max = MAX_PATCH_CHARS): { patch: string
   if (patch.length <= max) return { patch, truncated: false };
   const cut = patch.lastIndexOf('\ndiff --git ', max);
   return { patch: cut > 0 ? patch.slice(0, cut + 1) : patch.slice(0, max), truncated: true };
+}
+
+/** Una fila de la vista dividida: el encabezado de un bloque, o la línea de antes (izquierda) y la de después (derecha). */
+export type SplitRow = { kind: 'hunk'; text: string } | { kind: 'pair'; left: DiffLine | null; right: DiffLine | null };
+
+/** Las dos vistas del diff (como GitHub y Linear); la elegida queda guardada en el navegador. */
+export type DiffView = 'unified' | 'split';
+export const DIFF_VIEW_STORAGE = 'zs:track-pr-diff-view';
+
+/**
+ * El diff unificado en filas de la vista dividida: el contexto va a los dos lados; una tanda de líneas quitadas
+ * seguida de una de agregadas se aparea de a una (la quitada a la izquierda, la agregada a la derecha) y lo que
+ * sobra de la más larga queda solo, con el otro lado vacío.
+ */
+export function splitRows(lines: DiffLine[]): SplitRow[] {
+  const rows: SplitRow[] = [];
+  let dels: DiffLine[] = [];
+  let adds: DiffLine[] = [];
+  const flush = () => {
+    for (let i = 0; i < Math.max(dels.length, adds.length); i++) rows.push({ kind: 'pair', left: dels[i] ?? null, right: adds[i] ?? null });
+    dels = [];
+    adds = [];
+  };
+  for (const l of lines) {
+    if (l.kind === 'del') {
+      // Una quitada después de agregadas empieza otra tanda.
+      if (adds.length) flush();
+      dels.push(l);
+    } else if (l.kind === 'add') {
+      adds.push(l);
+    } else {
+      flush();
+      rows.push(l.kind === 'hunk' ? { kind: 'hunk', text: l.text } : { kind: 'pair', left: l, right: l });
+    }
+  }
+  flush();
+  return rows;
 }
 
 /** Clave de una línea del diff para colgarle comentarios: archivo, lado y número. */

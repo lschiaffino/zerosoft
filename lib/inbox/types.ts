@@ -64,6 +64,11 @@ export interface InboxAccountDto {
   autoRemindDays?: number;
   /** Correo: la IA deja un borrador de respuesta en los correos que piden respuesta (lib/inbox/auto-drafts.ts). */
   autoDrafts?: boolean;
+  /**
+   * Correo: la respuesta automática de ausencia (lib/inbox/away.ts). `active`: contestando ahora (prendida y dentro de
+   * las fechas).
+   */
+  away?: { on: boolean; text: string; from: string | null; until: string | null; active: boolean };
 }
 
 export interface ThreadDto {
@@ -157,6 +162,10 @@ export interface WaMessageMeta {
   bcc?: string;
   /** Correo recibido de una lista: cómo darse de baja y si ya se pidió (List-Unsubscribe; lib/inbox/unsubscribe.ts). */
   unsub?: PublicUnsub;
+  /** Correo mío: la respuesta automática de ausencia (lib/inbox/away.ts), no una escrita por la persona. */
+  away?: boolean;
+  /** Correo recibido que mandó una máquina (Auto-Submitted, Precedence bulk; lib/inbox/away-rules.ts). */
+  auto?: boolean;
   /** Aviso del grupo (media_type 'system'; lib/wa-group-events.ts): "Creaste el grupo", "Ana te agregó". */
   sys?: unknown;
   width?: number;

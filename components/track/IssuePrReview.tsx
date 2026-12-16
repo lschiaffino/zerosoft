@@ -7,10 +7,13 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { parsePatch, type DiffFile } from '@/lib/crew/types';
 import type { TrackIssueLink } from '@/lib/track-github';
 import {
+  DIFF_VIEW_STORAGE,
   lineKey,
+  splitRows,
   splitSuggestions,
   suggestionBlock,
   type DiffSide,
+  type DiffView,
   type DraftComment,
   type PrReviewComment,
   type PrReviewData,
@@ -98,6 +101,31 @@ export default function IssuePrReview({
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  /** Unificada o dividida, la que quedó elegida en este navegador. En pantallas angostas, siempre unificada. */
+  const [view, setView] = useState<DiffView>(() => {
+    try {
+      return localStorage.getItem(DIFF_VIEW_STORAGE) === 'split' ? 'split' : 'unified';
+    } catch {
+      return 'unified';
+    }
+  });
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 760px)');
+    const sync = () => setNarrow(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  const diffView: DiffView = narrow ? 'unified' : view;
+  function chooseView(next: DiffView) {
+    setView(next);
+    try {
+      localStorage.setItem(DIFF_VIEW_STORAGE, next);
+    } catch {
+      // Sin almacenamiento: vale para esta vez.
+    }
+  }
 
   useEffect(() => {
     const dialog = ref.current;
@@ -341,6 +369,101 @@ export default function IssuePrReview({
       </div>
     );
   }
+  /** El + del margen de una línea: abre el comentario (en un PR mergeado no se comenta). */
+  function gutterButton(path: string, at: { side: DiffSide; line: number }, l: DiffLine) {
+    if (data?.pr.state === 'merged') return null;
+    const composing = composer && lineKey(composer.path, composer.side, composer.line) === lineKey(path, at.side, at.line);
+    return (
+      <button
+        type="button"
+        className="track-pr-add-comment"
+        aria-label={t('commentOnLine', { line: at.line })}
+        data-testid="track-pr-line-comment"
+        onClick={() => setComposer({ path, side: at.side, line: at.line, code: l.text, text: composer && composing ? composer.text : '' })}
+      >
+        +
+      </button>
+    );
+  }
+
+  /** Lo que cuelga de una línea: sus hilos, los comentarios propios sin enviar y el que se está escribiendo. */
+  function threadBlock(path: string, at: { side: DiffSide; line: number }) {
+    const key = lineKey(path, at.side, at.line);
+    const thread = roots.get(key) ?? [];
+    const mine = drafts.filter((d) => lineKey(d.path, d.side, d.line) === key);
+    const composing = composer && lineKey(composer.path, composer.side, composer.line) === key;
+    if (!thread.length && !mine.length && !composing) return null;
+    return (
+      <div key={key} className="track-pr-thread" data-testid="track-pr-thread">
+        {thread.map(conversation)}
+        {mine.map((d, j) => (
+          <div key={`d${j}`} className="track-pr-comment is-draft" data-testid="track-pr-draft">
+            <span className="track-pr-who">
+              {data?.viewer} <span className="badge">{t('pending')}</span>
+            </span>
+            <CommentBody body={d.body} label={t('suggestedChange')} />
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              data-testid="track-pr-draft-remove"
+              onClick={() => setDrafts((all) => all.filter((x) => x !== d))}
+            >
+              {t('remove')}
+            </button>
+          </div>
+        ))}
+        {composing && composer ? (
+          <div className="track-pr-composer">
+            <textarea
+              className="input"
+              rows={3}
+              autoFocus
+              maxLength={10000}
+              aria-label={t('commentOnLine', { line: composer.line })}
+              placeholder={t('commentPlaceholder')}
+              value={composer.text}
+              data-testid="track-pr-composer"
+              onChange={(e) => setComposer({ ...composer, text: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  addDraft();
+                }
+              }}
+            />
+            <div className="track-pr-composer-actions">
+              {composer.side === 'RIGHT' ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm track-pr-suggest"
+                  data-testid="track-pr-suggest"
+                  onClick={() => {
+                    const block = suggestionBlock(composer.code);
+                    setComposer({ ...composer, text: composer.text.trim() ? `${composer.text.trimEnd()}\n${block}` : block });
+                  }}
+                >
+                  {t('suggest')}
+                </button>
+              ) : null}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setComposer(null)}>
+                {t('cancel')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={!composer.text.trim()}
+                onClick={addDraft}
+                data-testid="track-pr-composer-add"
+              >
+                {t('addToReview')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   const needsBody = !summary.trim() && (event === 'REQUEST_CHANGES' || (event === 'COMMENT' && drafts.length === 0));
 
   return (
@@ -413,6 +536,22 @@ export default function IssuePrReview({
               )}
             </section>
 
+            {files.length > 0 && !narrow ? (
+              <div className="track-pr-view" role="group" aria-label={t('diffView')} data-testid="track-pr-view">
+                {(['unified', 'split'] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    className={`btn btn-sm ${view === v ? 'btn-secondary' : 'btn-ghost'}`}
+                    aria-pressed={view === v}
+                    data-testid={`track-pr-view-${v}`}
+                    onClick={() => chooseView(v)}
+                  >
+                    {t(v)}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             {data.truncated ? <p className="ui-help">{t('truncated')}</p> : null}
             {files.length === 0 && !data.truncated ? <p className="ui-help">{t('noChanges')}</p> : null}
             <div className="track-pr-diff" data-testid="track-pr-diff">
@@ -429,129 +568,95 @@ export default function IssuePrReview({
                     <p className="track-pr-note">{t('binary')}</p>
                   ) : (
                     <div className="track-pr-scroll" tabIndex={0} role="region" aria-label={f.path}>
-                      <table className="track-pr-table">
-                        <tbody>
-                          {f.lines.map((l, i) => {
-                            if (l.kind === 'hunk') {
-                              return (
-                                <tr key={i} className="track-pr-line is-hunk">
-                                  <td colSpan={4}>{l.text}</td>
-                                </tr>
-                              );
-                            }
-                            const at = sideOf(l);
-                            const key = at ? lineKey(f.path, at.side, at.line) : '';
-                            const thread = at ? roots.get(key) ?? [] : [];
-                            const mine = at ? drafts.filter((d) => lineKey(d.path, d.side, d.line) === key) : [];
-                            const composing = at && composer && lineKey(composer.path, composer.side, composer.line) === key;
-                            return (
-                              <Fragment key={i}>
-                                <tr className={`track-pr-line is-${l.kind}`} data-line={at ? `${at.side}:${at.line}` : undefined}>
-                                  <td className="track-pr-gutter">
-                                    {at && data.pr.state !== 'merged' ? (
-                                      <button
-                                        type="button"
-                                        className="track-pr-add-comment"
-                                        aria-label={t('commentOnLine', { line: at.line })}
-                                        data-testid="track-pr-line-comment"
-                                        onClick={() =>
-                                          setComposer({ path: f.path, side: at.side, line: at.line, code: l.text, text: composer && composing ? composer.text : '' })
-                                        }
-                                      >
-                                        +
-                                      </button>
+                      {diffView === 'split' ? (
+                        <table className="track-pr-table track-pr-split" data-testid="track-pr-split">
+                          <tbody>
+                            {splitRows(f.lines).map((r, i) => {
+                              if (r.kind === 'hunk') {
+                                return (
+                                  <tr key={i} className="track-pr-line is-hunk">
+                                    <td colSpan={6}>{r.text}</td>
+                                  </tr>
+                                );
+                              }
+                              // El contexto es la misma línea a los dos lados: se comenta (y se cuelga el hilo) en el de después.
+                              const same = r.left === r.right;
+                              const leftAt = r.left && !same ? sideOf(r.left) : null;
+                              const rightAt = r.right ? sideOf(r.right) : null;
+                              const half = (l: DiffLine | null, at: { side: DiffSide; line: number } | null, no: number | null) => (
+                                <>
+                                  <td className={`track-pr-gutter${l ? ` is-${l.kind}` : ' is-empty'}`}>{l && at ? gutterButton(f.path, at, l) : null}</td>
+                                  <td className={`track-pr-ln data${l ? ` is-${l.kind}` : ' is-empty'}`} aria-hidden="true">
+                                    {no ?? ''}
+                                  </td>
+                                  <td className={`track-pr-code${l ? ` is-${l.kind}` : ' is-empty'}`} data-line={at ? `${at.side}:${at.line}` : undefined}>
+                                    {l ? (
+                                      <>
+                                        <span className="sr-only">{l.kind === 'add' ? t('added') : l.kind === 'del' ? t('removed') : ''}</span>
+                                        <span aria-hidden="true">{l.kind === 'add' ? '+' : l.kind === 'del' ? '−' : ' '}</span>
+                                        {l.text}
+                                      </>
                                     ) : null}
                                   </td>
-                                  <td className="track-pr-ln data" aria-hidden="true">
-                                    {l.oldNo ?? ''}
-                                  </td>
-                                  <td className="track-pr-ln data" aria-hidden="true">
-                                    {l.newNo ?? ''}
-                                  </td>
-                                  <td className="track-pr-code">
-                                    <span className="sr-only">{l.kind === 'add' ? t('added') : l.kind === 'del' ? t('removed') : ''}</span>
-                                    <span aria-hidden="true">{l.kind === 'add' ? '+' : l.kind === 'del' ? '−' : ' '}</span>
-                                    {l.text}
-                                  </td>
-                                </tr>
-                                {thread.length > 0 || mine.length > 0 || composing ? (
-                                  <tr className="track-pr-thread-row">
-                                    <td colSpan={4}>
-                                      <div className="track-pr-thread" data-testid="track-pr-thread">
-                                        {thread.map(conversation)}
-                                        {mine.map((d, j) => (
-                                          <div key={`d${j}`} className="track-pr-comment is-draft" data-testid="track-pr-draft">
-                                            <span className="track-pr-who">
-                                              {data.viewer} <span className="badge">{t('pending')}</span>
-                                            </span>
-                                            <CommentBody body={d.body} label={t('suggestedChange')} />
-                                            <button
-                                              type="button"
-                                              className="btn btn-ghost btn-sm"
-                                              data-testid="track-pr-draft-remove"
-                                              onClick={() => setDrafts((all) => all.filter((x) => x !== d))}
-                                            >
-                                              {t('remove')}
-                                            </button>
-                                          </div>
-                                        ))}
-                                        {composing && composer ? (
-                                          <div className="track-pr-composer">
-                                            <textarea
-                                              className="input"
-                                              rows={3}
-                                              autoFocus
-                                              maxLength={10000}
-                                              aria-label={t('commentOnLine', { line: composer.line })}
-                                              placeholder={t('commentPlaceholder')}
-                                              value={composer.text}
-                                              data-testid="track-pr-composer"
-                                              onChange={(e) => setComposer({ ...composer, text: e.target.value })}
-                                              onKeyDown={(e) => {
-                                                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                                                  e.preventDefault();
-                                                  addDraft();
-                                                }
-                                              }}
-                                            />
-                                            <div className="track-pr-composer-actions">
-                                              {composer.side === 'RIGHT' ? (
-                                                <button
-                                                  type="button"
-                                                  className="btn btn-ghost btn-sm track-pr-suggest"
-                                                  data-testid="track-pr-suggest"
-                                                  onClick={() => {
-                                                    const block = suggestionBlock(composer.code);
-                                                    setComposer({ ...composer, text: composer.text.trim() ? `${composer.text.trimEnd()}\n${block}` : block });
-                                                  }}
-                                                >
-                                                  {t('suggest')}
-                                                </button>
-                                              ) : null}
-                                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setComposer(null)}>
-                                                {t('cancel')}
-                                              </button>
-                                              <button
-                                                type="button"
-                                                className="btn btn-sm"
-                                                disabled={!composer.text.trim()}
-                                                onClick={addDraft}
-                                                data-testid="track-pr-composer-add"
-                                              >
-                                                {t('addToReview')}
-                                              </button>
-                                            </div>
-                                          </div>
-                                        ) : null}
-                                      </div>
+                                </>
+                              );
+                              const blocks = [leftAt ? threadBlock(f.path, leftAt) : null, rightAt ? threadBlock(f.path, rightAt) : null].filter(Boolean);
+                              return (
+                                <Fragment key={i}>
+                                  <tr className="track-pr-line is-pair">
+                                    {half(r.left, same ? null : leftAt, r.left?.oldNo ?? null)}
+                                    {half(r.right, rightAt, r.right?.newNo ?? null)}
+                                  </tr>
+                                  {blocks.length ? (
+                                    <tr className="track-pr-thread-row">
+                                      <td colSpan={6}>{blocks}</td>
+                                    </tr>
+                                  ) : null}
+                                </Fragment>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      ) : (
+                        <table className="track-pr-table">
+                          <tbody>
+                            {f.lines.map((l, i) => {
+                              if (l.kind === 'hunk') {
+                                return (
+                                  <tr key={i} className="track-pr-line is-hunk">
+                                    <td colSpan={4}>{l.text}</td>
+                                  </tr>
+                                );
+                              }
+                              const at = sideOf(l);
+                              const block = at ? threadBlock(f.path, at) : null;
+                              return (
+                                <Fragment key={i}>
+                                  <tr className={`track-pr-line is-${l.kind}`} data-line={at ? `${at.side}:${at.line}` : undefined}>
+                                    <td className="track-pr-gutter">{at ? gutterButton(f.path, at, l) : null}</td>
+                                    <td className="track-pr-ln data" aria-hidden="true">
+                                      {l.oldNo ?? ''}
+                                    </td>
+                                    <td className="track-pr-ln data" aria-hidden="true">
+                                      {l.newNo ?? ''}
+                                    </td>
+                                    <td className="track-pr-code">
+                                      <span className="sr-only">{l.kind === 'add' ? t('added') : l.kind === 'del' ? t('removed') : ''}</span>
+                                      <span aria-hidden="true">{l.kind === 'add' ? '+' : l.kind === 'del' ? '−' : ' '}</span>
+                                      {l.text}
                                     </td>
                                   </tr>
-                                ) : null}
-                              </Fragment>
-                            );
-                          })}
-                        </tbody>
-                      </table>
+                                  {block ? (
+                                    <tr className="track-pr-thread-row">
+                                      <td colSpan={4}>{block}</td>
+                                    </tr>
+                                  ) : null}
+                                </Fragment>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      )}
                     </div>
                   )}
                 </details>

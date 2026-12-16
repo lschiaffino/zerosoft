@@ -7034,5 +7034,100 @@
       "all": "Todos os leads",
       "empty": "Nenhum lead aberto."
     }
+  },
+  "dataQuality": {
+    "title": "Qualidade de dados",
+    "description": "Problemas de formatação, duplicados, propriedades sem uso e importações para revisar, em todo o workspace.",
+    "forbidden": "Só os admins veem a qualidade de dados.",
+    "settingsLink": "Abrir qualidade de dados",
+    "cards": {
+      "formatting": "Problemas de formatação",
+      "dupContacts": "Contatos duplicados",
+      "dupCompanies": "Empresas duplicadas",
+      "unused": "Propriedades sem uso",
+      "imports": "Importações com erros"
+    },
+    "tabs": {
+      "formatting": "Formatação",
+      "properties": "Propriedades",
+      "imports": "Importações"
+    },
+    "col": {
+      "issue": "Problema",
+      "count": "Registros",
+      "actions": "Ações",
+      "record": "Registro",
+      "property": "Propriedade",
+      "current": "Valor atual",
+      "suggestion": "Correção sugerida",
+      "object": "Objeto",
+      "filled": "Registros com valor",
+      "status": "Status",
+      "file": "Arquivo",
+      "imported": "Importados",
+      "failed": "Não importados",
+      "when": "Importado em"
+    },
+    "kind": {
+      "whitespace": "Espaços a mais",
+      "capitalization": "Maiúsculas",
+      "email_case": "Email com maiúsculas",
+      "email_invalid": "Email inválido",
+      "domain_format": "Formato do domínio"
+    },
+    "kindHelp": {
+      "whitespace": "Espaços no início ou no fim, ou dois seguidos.",
+      "capitalization": "Nomes ou sobrenomes todo em minúsculas ou todo em maiúsculas.",
+      "email_case": "Emails com maiúsculas. São salvos em minúsculas.",
+      "email_invalid": "Emails sem um endereço válido. São corrigidos à mão.",
+      "domain_format": "Domínios de empresa com http://, www ou um caminho."
+    },
+    "field": {
+      "first_name": "Nome",
+      "last_name": "Sobrenome",
+      "email": "Email",
+      "name": "Nome da empresa",
+      "domain": "Domínio"
+    },
+    "entity": {
+      "contact": "Contato",
+      "company": "Empresa"
+    },
+    "objects": {
+      "contacts": "Contatos",
+      "companies": "Empresas",
+      "deals": "Negócios"
+    },
+    "fix": "Corrigir",
+    "fixAll": "Corrigir todos",
+    "edit": "Editar",
+    "manual": "Corrigir à mão",
+    "unnamed": "(sem nome)",
+    "capped": "Mostrando {shown} de {total}. Corrija estes para ver o resto.",
+    "fixError": "Não foi possível aplicar a correção. Tente de novo.",
+    "fixFailed": "Não foi possível aplicar a correção: outro registro já tem esse valor.",
+    "formatting": {
+      "empty": "Sem problemas de formatação",
+      "emptyBody": "Os nomes, emails e domínios dos seus contatos e empresas estão limpos."
+    },
+    "properties": {
+      "empty": "Ainda não há propriedades próprias",
+      "emptyBody": "As propriedades próprias de contatos, empresas e negócios aparecem aqui com quantos registros as usam.",
+      "create": "Criar uma propriedade",
+      "help": "Propriedades próprias de contatos, empresas e negócios, as menos usadas primeiro. Uma propriedade que ninguém preenche pode ser arquivada ou apagada em Configurações › Dados."
+    },
+    "unused": "Sem uso",
+    "low": "Pouco uso",
+    "ok": "Em uso",
+    "filled": "{filled} de {total} ({pct}%)",
+    "imports": {
+      "empty": "Sem importações com erros",
+      "emptyBody": "Suas últimas importações trouxeram todas as linhas.",
+      "history": "Ver o histórico de importações",
+      "help": "Importações recentes com linhas que não entraram ou com avisos. Desfaça ou tente de novo pelo <link>histórico de importações</link>.",
+      "noName": "Importação",
+      "failed": "{rows} linhas, {errors} mensagens",
+      "errorFile": "Arquivo de erros"
+    }
   }
 }

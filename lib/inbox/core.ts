@@ -21,6 +21,7 @@ import { EMPTY_INTERNAL_SET, internalHandleSql, isInternalHandle, type InternalS
 import { canMoveFolder, depthOf, descendantIds, MAX_FOLDER_DEPTH, rollupUnread, siblingOrder } from './folder-tree';
 import { quoteKind, quoteSnippet } from '../wa-quote';
 import { publicUnsub, type UnsubInfo } from './unsubscribe-header';
+import { awayActive } from './away-rules';
 import {
   InboxError,
   LIMITS,
@@ -95,6 +96,12 @@ export interface AccountRow {
   auto_remind_days?: number;
   /** Correo: borradores automáticos de la IA (lib/inbox/auto-drafts.ts). */
   auto_drafts?: number;
+  /** Correo: respuesta automática de ausencia (lib/inbox/away.ts): prendida, texto, fechas y cuándo se guardó. */
+  away_on?: number;
+  away_text?: string;
+  away_from?: string | null;
+  away_until?: string | null;
+  away_since?: string | null;
 }
 
 /** Credenciales de la cuenta, descifradas. */
@@ -111,6 +118,12 @@ export function readAccountConfig<T extends Record<string, unknown>>(row: Pick<A
 
 export async function writeAccountConfig(id: string, config: Record<string, unknown>): Promise<void> {
   await getDb().prepare('UPDATE inbox_accounts SET config = ?, updated_at = ? WHERE id = ?').run(seal(JSON.stringify(config)), nowIso(), id);
+}
+
+/** La respuesta automática de ausencia de una cuenta de correo, para el navegador (lib/inbox/away.ts). */
+function awayDto(r: AccountRow): NonNullable<InboxAccountDto['away']> {
+  const away = { on: Number(r.away_on ?? 0) === 1, text: r.away_text ?? '', from: r.away_from ?? null, until: r.away_until ?? null };
+  return { ...away, active: awayActive(away, new Date()) };
 }
 
 export function accountDto(r: AccountRow): InboxAccountDto {
@@ -132,7 +145,7 @@ export function accountDto(r: AccountRow): InboxAccountDto {
     backfilling,
     archiveSyncBroken: r.kind === 'whatsapp' && !!r.archive_sync_error,
     ...(r.kind === 'whatsapp' ? { deliveryDelay: delayNotice(r.wa_delay, Date.now(), restartableProvider(r.provider)) } : {}),
-    ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1, autoRemindDays: Number(r.auto_remind_days ?? 0), autoDrafts: Number(r.auto_drafts ?? 0) === 1 } : {}),
+    ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1, autoRemindDays: Number(r.auto_remind_days ?? 0), autoDrafts: Number(r.auto_drafts ?? 0) === 1, away: awayDto(r) } : {}),
   };
 }
 
@@ -207,6 +220,8 @@ export async function deleteAccountRow(owner: string, id: string): Promise<void>
   if (r.changes > 0) await import('../wa-contacts').then((m) => m.forgetContacts('inbox', id)).catch(() => null);
   // Y las respuestas a eventos que esperaban a su evento (lib/wa-event-waiting.ts).
   if (r.changes > 0) await import('../wa-event-waiting').then((m) => m.forgetWaitingResponses('inbox', id)).catch(() => null);
+  // Y a quién contestó la respuesta automática de ausencia (lib/inbox/away.ts).
+  if (r.changes > 0) await getDb().prepare('DELETE FROM inbox_away_replies WHERE account_id = ?').run(id).catch(() => null);
 }
 
 // ---------------------------------------------------------------------------

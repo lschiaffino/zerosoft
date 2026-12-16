@@ -349,6 +349,7 @@ export default async function AppLayout(
                 { href: '/app/crm/agents', label: tCrm('tabs.agents') },
                 { href: '/app/crm/settings', label: tCrm('tabs.crmSettings') },
                 { href: '/app/crm/trash', label: tCrm('tabs.trash') },
+                { href: '/app/crm/data-quality', label: tCrm('dataQuality.title') },
                 { href: '/app/crm/exports', label: tCrm('exportJobs.title') },
                 { href: '/app/crm/audit', label: tCrm('audit.title') },
                 { href: '/app/crm/views', label: tCrm('views.all.title') },

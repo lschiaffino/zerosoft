@@ -17,12 +17,14 @@ import type { Page } from '@playwright/test';
  */
 export async function recordHydration(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const w = window as unknown as { __zsHydration?: () => unknown; __zsFrontier?: () => string[] };
+    const w = window as unknown as { __zsHydration?: () => unknown; __zsFrontier?: () => string[]; __zsTimeline?: () => string[] };
     if (w.__zsHydration) return;
     const t0 = performance.now();
     type Entry = { at: number; parent: string; removed: string[]; added: string[] };
     const log: Entry[] = [];
     const frontiers: string[] = [];
+    const timeline: string[] = [];
+    const atError: string[] = [];
     // Lo de head al final: React 19 no le pone fiber a meta, title ni link (los hoistables), así que ahí
     // siempre sale "[-]" y, primero en la lista, tapaba lo de body (CI 2026-12-10: solo se veía head).
     const headLine = (l: string) => l.startsWith('hijos de head');
@@ -123,6 +125,18 @@ export async function recordHydration(page: Page): Promise<void> {
         b.added.push(...added);
       }
       for (const [parent, b] of byParent) {
+        // Cronología: también lo que solo entró (un nodo puesto por otro script antes de que React
+        // hidrate deja el árbol distinto del HTML sin sacar nada). Sin los chunks de webpack en head.
+        const isHeadAsset = (el: Element) => parent === document.head && (el.tagName === 'SCRIPT' || el.tagName === 'LINK');
+        const addedShown = b.added.filter((el) => !isHeadAsset(el));
+        // Las últimas 40 hasta el error (las primeras son el parser armando la página).
+        if (!atError.length && (b.removed.length || addedShown.length)) {
+          if (timeline.length >= 40) timeline.shift();
+          timeline.push(
+            `@${Math.round(performance.now() - t0)}ms ${path(parent)}: -${b.removed.length} +${addedShown.length}` +
+              (addedShown.length && !b.removed.length ? ` (${addedShown.slice(0, 4).map(label).join(' ')})` : ''),
+          );
+        }
         if (!b.removed.length) continue;
         const removed: string[] = [];
         const added: string[] = [];
@@ -132,7 +146,38 @@ export async function recordHydration(page: Page): Promise<void> {
       }
     });
     observer.observe(document, { childList: true, subtree: true });
+    // Cuando React se rinde en la raíz rehace body y head, pero se queda con los <script>, los <style>
+    // y los stylesheets del servidor (clearSingleton). Si esos tienen fiber, React pasó por ahí antes
+    // de rendirse: el primero sin fiber acota dónde dejó de coincidir (CI 2026-12-16, hiring-looks:
+    // todo lo sacado venía sin fiber y no se sabía si había llegado a entrar a body).
+    window.addEventListener(
+      'error',
+      (ev) => {
+        try {
+          snapshotAtError(ev);
+        } catch {
+          // El instrumento nunca suma un error propio a la página.
+        }
+      },
+      true,
+    );
+    function snapshotAtError(ev: ErrorEvent) {
+      if (!/#418|#423|Hydration/i.test(String(ev.message ?? (ev.error as Error | undefined)?.message ?? ''))) return;
+      if (atError.length) return;
+      atError.push(`error @${Math.round(performance.now() - t0)}ms, readyState ${document.readyState}`);
+      for (const root of [document.head, document.body]) {
+        if (!root) continue;
+        const kept = Array.from(root.children)
+          .filter((el) => el.tagName !== 'LINK' || (el as HTMLLinkElement).rel === 'stylesheet')
+          .slice(0, 30)
+          .map((el) => `${label(el)}${el.tagName === 'SCRIPT' && (el as HTMLScriptElement).src ? '(src)' : ''}[${keyed(el) ? 'H' : '-'}]`);
+        atError.push(`hijos de ${root.tagName.toLowerCase()} al momento del error (H con fiber): ${kept.join(' ')}`);
+      }
+      const frame = document.querySelector('.app-frame');
+      if (frame) atError.push(`hijos de .app-frame al momento del error: ${Array.from(frame.children).slice(0, 12).map((el) => `${label(el)}[${keyed(el) ? 'H' : '-'}]`).join(' ')}`);
+    }
     w.__zsHydration = () => log;
+    w.__zsTimeline = () => [...atError, '--- cronología de tandas (- sacó, + puso) ---', ...timeline];
   });
 }
 
@@ -162,6 +207,8 @@ export async function hydrationReport(page: Page): Promise<string> {
     lines.push(...c.added.slice(0, 14).map((l) => `  + ${l}`));
   }
   if (frontier.length) lines.push('--- dónde dejó de coincidir (nodos del servidor que React alcanzó a hidratar) ---', ...frontier);
+  const timeline = (await page.evaluate(() => (window as unknown as { __zsTimeline?: () => string[] }).__zsTimeline?.() ?? []).catch(() => [])) as string[];
+  if (timeline.length) lines.push('--- lo que React se quedó del servidor y la cronología ---', ...timeline);
   return lines.join('\n');
 }
 
