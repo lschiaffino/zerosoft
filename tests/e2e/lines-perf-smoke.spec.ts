@@ -38,7 +38,7 @@ async function slowPhone(page: Page) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 }
 
-async function measure(page: Page, label: string, limits: { list: number; open: number; send: number }, name: string) {
+async function measure(page: Page, label: string, limits: { list: number; open: number; send: number }, name: string, otherName: string) {
   // La muestra de velocidad forzada en esta pestaña (lib/speed/client.ts).
   await page.addInitScript(() => window.localStorage.setItem('zs.speed.sample', '1'));
   const t0 = Date.now();
@@ -59,29 +59,42 @@ async function measure(page: Page, label: string, limits: { list: number; open: 
   await expect(page.getByText(text).first()).toBeVisible({ timeout: limits.send });
   const send = Date.now() - t2;
 
-  const line = `PERF lines ${label}: list ${list} ms, open ${open} ms, send ${send} ms`;
+  // Volver a un chat ya visto: con la copia de la pestaña (components/groups/chat-cache.ts), sin esperar al servidor.
+  if (page.viewportSize()!.width < 720) await page.goBack();
+  await page.locator('.gr-row', { hasText: otherName }).click();
+  await expect(page.getByRole('heading', { level: 2, name: otherName })).toBeVisible({ timeout: limits.open });
+  if (page.viewportSize()!.width < 720) await page.goBack();
+  const t3 = Date.now();
+  await page.locator('.gr-row', { hasText: name }).click();
+  await expect(page.getByRole('heading', { level: 2, name })).toBeVisible({ timeout: limits.open });
+  const reopen = Date.now() - t3;
+
+  const line = `PERF lines ${label}: list ${list} ms, open ${open} ms, send ${send} ms, reopen ${reopen} ms`;
   console.log(line);
   test.info().annotations.push({ type: 'perf', description: line });
   expect(list).toBeLessThan(limits.list);
   expect(open).toBeLessThan(limits.open);
   expect(send).toBeLessThan(limits.send);
+  expect(reopen).toBeLessThan(limits.open);
 }
 
 test.describe('Lines: velocidad', () => {
   test('computadora: lista, abrir un chat y mandar dentro de los topes', async ({ page, request }) => {
     const n = await fakeNumber(request);
     const name = `Perf Desk ${uid()}`;
-    await seedChats(request, n, [name, `Otro ${uid()}`, `Otro ${uid()}`]);
-    await measure(page, 'desktop', { list: 15_000, open: 6_000, send: 2_000 }, name);
+    const other = `Otro ${uid()}`;
+    await seedChats(request, n, [name, other, `Otro ${uid()}`]);
+    await measure(page, 'desktop', { list: 15_000, open: 6_000, send: 2_000 }, name, other);
   });
 
   test('celular lento (390 px, CPU 4x): lista, abrir un chat y mandar dentro de los topes', async ({ page, request, browserName }) => {
     test.skip(browserName !== 'chromium', 'CPU throttling por CDP');
     const n = await fakeNumber(request);
     const name = `Perf Phone ${uid()}`;
-    await seedChats(request, n, [name, `Otro ${uid()}`]);
+    const other = `Otro ${uid()}`;
+    await seedChats(request, n, [name, other]);
     await slowPhone(page);
-    await measure(page, 'phone', { list: 25_000, open: 10_000, send: 3_000 }, name);
+    await measure(page, 'phone', { list: 25_000, open: 10_000, send: 3_000 }, name, other);
   });
 
   test('el navegador manda sus tiempos sin ids ni URLs, y la página de estado muestra Velocidad', async ({ page, request }) => {

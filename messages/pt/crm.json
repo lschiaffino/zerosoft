@@ -1516,7 +1516,8 @@
     "exportXlsx": "Excel",
     "exportCsv": "CSV",
     "exportJson": "JSON",
-    "exportNoPermission": "Só exportam os admins e as pessoas a quem um admin deu a permissão de exportar (Configurações › Membros)."
+    "exportNoPermission": "Só exportam os admins e as pessoas a quem um admin deu a permissão de exportar (Configurações › Membros).",
+    "exportJobsLink": "Exportações de visualizações grandes enviadas por email"
   },
   "importP": {
     "title": "Importar {entity}",
@@ -5752,7 +5753,13 @@
     "exportCsv": "CSV",
     "exportCsvHint": "Abre em qualquer planilha",
     "exportXlsx": "Excel (.xlsx)",
-    "exportXlsxHint": "Datas e números prontos para ordenar e somar"
+    "exportXlsxHint": "Datas e números prontos para ordenar e somar",
+    "exportTruncatedMail": "Baixamos os primeiros {cap} de {total} registros. Você pode receber todos por email.",
+    "exportEmailAll": "Enviar os {total} por email",
+    "exportQueued": "Preparando os {total} registros. Enviamos um email com o link quando o arquivo estiver pronto.",
+    "exportQueuedOpen": "Ver exportações",
+    "exportQueueError": "Não foi possível iniciar a exportação. Tente de novo em instantes.",
+    "exportQueueTooMany": "Você já tem 3 exportações em andamento. Espere uma terminar."
   },
   "bulkBar": {
     "label": "Ações em massa",
@@ -6829,5 +6836,53 @@
     "empty": "Não há nada para atribuir neste período.",
     "truncated": "Só as 5.000 conversões mais recentes são contadas.",
     "howItWorks": "Os pontos de contato são os envios de formulários de cada contato, com seus parâmetros UTM e o referrer. Uma conversão sem nenhum conta uma vez com a fonte definida no registro."
+  },
+  "exportJobs": {
+    "title": "Exportações",
+    "description": "Visualizações com mais de {cap} registros são preparadas em segundo plano e enviadas por email. Os arquivos ficam aqui por {days} dias.",
+    "empty": "Ainda não há exportações",
+    "emptyBody": "Quando uma visualização tem mais de {cap} registros, Exportar visualização oferece enviar todos por email. Eles também aparecem aqui.",
+    "col": {
+      "file": "Arquivo",
+      "records": "Registros",
+      "status": "Status",
+      "requested": "Pedido",
+      "actions": "Ações"
+    },
+    "status": {
+      "queued": "Na fila",
+      "running": "Preparando…",
+      "done": "Pronto",
+      "failed": "Falhou",
+      "expired": "Expirado"
+    },
+    "rows": "{rows, plural, one {# registro} other {# registros}}",
+    "capped": "Primeiros {rows} de {total}",
+    "download": "Baixar",
+    "expiresOn": "Disponível até {date}",
+    "error": {
+      "forbidden": "Você não pode mais exportar do CRM.",
+      "invalid_view": "A visualização mudou e seus filtros não são mais válidos.",
+      "not_found": "O objeto desta visualização não existe mais.",
+      "storage_unavailable": "Não havia onde salvar o arquivo. Tente mais tarde.",
+      "failed": "A exportação falhou. Tente de novo a partir da visualização."
+    },
+    "entity": {
+      "contacts": "Contatos",
+      "companies": "Empresas",
+      "deals": "Negócios",
+      "leads": "Leads",
+      "object": "Objeto personalizado"
+    },
+    "mail": {
+      "readySubject": "Sua exportação do CRM está pronta",
+      "readyBody": "Sua exportação {file} está pronta, com {rows, plural, one {# registro} other {# registros}}.",
+      "capped": "A visualização tinha {total} registros; o arquivo tem os primeiros {rows}. Restrinja os filtros para exportar o resto.",
+      "expires": "O link funciona por {days} dias, só para você.",
+      "download": "Baixar",
+      "failedSubject": "Não foi possível preparar sua exportação do CRM",
+      "failedBody": "Não conseguimos preparar sua exportação do CRM. Abra suas exportações para ver o motivo e tente de novo a partir da visualização.",
+      "open": "Abrir suas exportações"
+    }
   }
 }

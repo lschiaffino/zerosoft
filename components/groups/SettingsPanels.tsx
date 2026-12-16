@@ -97,6 +97,7 @@ export function LabelsPanel({ initial }: { initial: Array<LabelDto & { count: nu
 
 export function QuickRepliesPanel({ initial }: { initial: QuickReply[] }) {
   const t = useTranslations('groups');
+  const ts = useTranslations('common.slash');
   const errText = useErrorText();
   const [toast, showToast] = useToast();
   const [list, setList] = useState(initial);
@@ -133,7 +134,10 @@ export function QuickRepliesPanel({ initial }: { initial: QuickReply[] }) {
         </label>
         <label className="ui-field">
           <span className="label">{t('quick.body')}</span>
-          <textarea className="textarea" rows={3} value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} />
+          <textarea className="textarea" rows={3} value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} aria-describedby="gr-quick-fields" />
+          <span className="ui-help" id="gr-quick-fields">
+            {ts('fieldsHelp')}
+          </span>
         </label>
         <div className="gr-inline-form">
           <button type="submit" className="btn btn-primary btn-sm" disabled={!shortcut.trim() || !body.trim()}>
