@@ -68,6 +68,7 @@ import NewChatDialog from './NewChatDialog';
 import { useDetailsHidden } from './details-hidden';
 import { useConversationZoom } from './wa/useConversationZoom';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
+import { optimisticChatPatch } from '@/lib/groups-optimistic-patch';
 import { useWaLive } from '@/lib/wa-live-client';
 import { linesDraftKey, linesOutbox, unsentLines } from './optimistic';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
@@ -869,6 +870,10 @@ export default function InboxShell({
   }, [unreadChats, activeList, t]);
 
   async function rowAction(c: ChatDto, body: Record<string, unknown>): Promise<boolean> {
+    // La fila cambia en el acto (fijar, silenciar, favorito, leído...); la relectura de abajo la confirma o la deja
+    // como está en el servidor si no se pudo.
+    const ahead = optimisticChatPatch(body);
+    if (ahead) setRows((rs) => rs.map((r) => (r.id === c.id ? { ...r, ...ahead } : r)));
     const res = await api(`/api/groups/chats/${c.id}`, { method: 'PATCH', body });
     if (!res.data) showToast(errText(res.error), true);
     void load(true);
