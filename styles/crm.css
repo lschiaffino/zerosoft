@@ -4081,7 +4081,6 @@ section.pb-body, section.pb-qs, section.pb-runs { padding: 0; }
   .crm-audit-page .crm-audit-filter-actions .btn { min-height: 40px; flex: 1; justify-content: center; }
   .crm-audit-table .crm-audit-details { max-width: none; }
 }
-}
 .crm-audit-link-line { display: block; margin-top: 6px; }
 /* Pestañas arriba y filtros abajo, siempre: el formulario no salta de fila al aparecer "Sacar filtros". */
 .crm-audit-page .task-controls { flex-direction: column; align-items: stretch; gap: 10px; border-bottom: 0; }
