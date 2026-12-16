@@ -2192,7 +2192,13 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 }
 .wa-chat-search-head { display: flex; align-items: center; gap: 12px; min-height: var(--wa-head-h); padding: 6px 12px; background: var(--wa-panel-header); border-bottom: 1px solid var(--wa-border); }
 .wa-chat-search-head h3 { margin: 0; font-size: 1rem; font-weight: 500; color: var(--wa-text); }
-.wa-chat-search-field { padding: 8px 12px; border-bottom: 1px solid var(--wa-border); }
+.wa-chat-search-field { display: flex; align-items: center; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--wa-border); }
+.wa-chat-search-field > .wa-search { flex: 1; min-width: 0; }
+/* Ir a una fecha (el calendario al lado del campo): la fecha y Ir, y debajo si ese día no hay mensajes. */
+.wa-chat-search-date { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 8px 12px 10px; border-bottom: 1px solid var(--wa-border); }
+.wa-chat-search-date-field { flex: 1 1 160px; min-width: 0; display: grid; gap: 4px; font-size: 0.75rem; color: var(--wa-text-2); }
+.wa-chat-search-date-field .input { width: 100%; min-width: 0; }
+.wa-chat-search-date .wa-chat-search-note { flex-basis: 100%; padding: 2px 0 0; text-align: left; }
 .wa-chat-search .gr-search { width: 100%; height: var(--wa-search-h, 36px); padding-left: 40px; font-size: var(--wa-fs-ui); color: var(--wa-text); background: var(--wa-search-bg); border: 0; border-radius: 8px; }
 .wa-chat-search .gr-search::placeholder { color: var(--wa-text-2); }
 .wa-chat-search .gr-search:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 0; }
