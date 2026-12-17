@@ -330,6 +330,8 @@ section.board-templates { padding: 0; }
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
+  /* Sin esto el SVG de una plantilla alta (SWOT, Priority matrix) estiraba la caja y los títulos de una fila quedaban desparejos. */
+  overflow: hidden;
   margin-bottom: 6px;
   padding: 10px;
   border-bottom: 1px solid var(--line);
