@@ -352,6 +352,22 @@ test('vista dividida: antes y después lado a lado, comentar el lado de antes, q
     const row = file.locator('tr', { has: page.locator('td[data-line="LEFT:4"]') });
     await expect(row.locator('td[data-line="RIGHT:4"]')).toHaveCount(1);
     await expect(dialog.getByTestId('track-pr-conv')).toHaveCount(1);
+    // Una línea larga que no entra sigue debajo del código, no debajo del + (sangría colgante).
+    const wraps = await file.locator('td.track-pr-code.is-add').evaluateAll((cells) =>
+      cells.flatMap((td) => {
+        const mark = td.querySelector('span[aria-hidden="true"]');
+        if (!mark) return [];
+        const range = document.createRange();
+        range.selectNodeContents(td);
+        const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0);
+        const top = Math.min(...rects.map((r) => r.top));
+        const next = rects.filter((r) => r.top > top + 4);
+        if (!next.length) return [];
+        return [Math.abs(Math.min(...next.map((r) => r.left)) - mark.getBoundingClientRect().right)];
+      }),
+    );
+    expect(wraps.length, 'alguna línea agregada parte en dos a 1280').toBeGreaterThan(0);
+    for (const gap of wraps) expect(gap).toBeLessThanOrEqual(1.5);
     // El contexto es una sola línea: un solo + en la fila.
     await expect(file.locator('tr', { has: page.locator('td[data-line="RIGHT:1"]') }).getByTestId('track-pr-line-comment')).toHaveCount(1);
     // Comentar el lado de antes: el + de la izquierda.
@@ -405,7 +421,8 @@ test('vista dividida: antes y después lado a lado, comentar el lado de antes, q
         const ln = await row.locator('td.track-pr-ln').first().boundingBox();
         const code = await row.locator('td.track-pr-code').first().boundingBox();
         expect(code!.width, `${where}: columna de código angosta`).toBeGreaterThan(table!.width * 0.35);
-        expect(ln!.width, `${where}: columna de números ancha`).toBeLessThan(80);
+        // Números de una o dos cifras: la columna mide eso, sin franja vacía antes del código.
+        expect(ln!.width, `${where}: columna de números ancha`).toBeLessThan(48);
         await page.screenshot({ animations: 'disabled', path: SHOTS ? `${SHOTS}/track-pr-split-${look}-${theme}.png` : testInfo.outputPath(`split-${look}-${theme}.png`) });
         await page.keyboard.press('Escape');
         await expect(dialog, where).toHaveCount(0);
