@@ -5,6 +5,7 @@ import { requireUser } from '@/lib/session';
 import { isAdminEmail } from '@/lib/feedback';
 import { listSuspendedAccounts } from '@/lib/account-suspension';
 import { listPausedWorkspaces, outboundLimits } from '@/lib/outbound-guard';
+import { abuseReportPauseAt, listAbuseReports } from '@/lib/abuse-reports';
 import AdminNav from '@/components/app/AdminNav';
 import EmptyState from '@/components/ui/EmptyState';
 import { resumeOutboundAction, signAccessAction, suspendAction, trustAction, unsuspendAction } from './actions';
@@ -32,7 +33,7 @@ export default async function AbuseAdminPage(props: { params: Promise<{ locale: 
   const me = user.actingUser ?? user;
   if (!isAdminEmail(me.email)) notFound();
   const t = await getTranslations({ locale, namespace: 'settings.admin.abuse' });
-  const [suspended, paused] = await Promise.all([listSuspendedAccounts(), listPausedWorkspaces()]);
+  const [suspended, paused, reports] = await Promise.all([listSuspendedAccounts(), listPausedWorkspaces(), listAbuseReports()]);
   const limits = outboundLimits();
   const fmt = new Intl.DateTimeFormat(locale === 'es' ? 'es-AR' : locale === 'pt' ? 'pt-BR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
   const error = (ERRORS as readonly string[]).includes(sp.error ?? '') ? sp.error : null;
@@ -122,6 +123,29 @@ export default async function AbuseAdminPage(props: { params: Promise<{ locale: 
             </button>
           </div>
         </form>
+      </section>
+      <section className="st-abuse-section" aria-labelledby="abuse-reports-h">
+        <h2 id="abuse-reports-h" className="st-abuse-h">
+          {t('reportsTitle')}
+        </h2>
+        <p className="ui-help">{t('reportsHelp', { n: abuseReportPauseAt() })}</p>
+        {reports.length === 0 ? (
+          <EmptyState quiet compact title={t('reportsEmptyTitle')} body={t('reportsEmptyBody')} />
+        ) : (
+          <ul className="st-abuse-list" data-testid="abuse-reports-list">
+            {reports.map((r) => (
+              <li key={r.ownerId} className="st-abuse-item" data-testid="abuse-report-item">
+                <div className="st-abuse-who">
+                  <span className="st-abuse-email">{r.email}</span>
+                  <span className="ui-help">
+                    {t('reportsLine', { n: r.reports, date: fmt.format(new Date(r.lastAt)), app: r.source })}
+                    {r.lastReason ? ` · ${r.lastReason.slice(0, 140)}` : ''}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       <section className="st-abuse-section" aria-labelledby="abuse-sign-h">
         <h2 id="abuse-sign-h" className="st-abuse-h">

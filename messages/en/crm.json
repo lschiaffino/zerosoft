@@ -891,7 +891,8 @@
       "delay": "Delay",
       "rotate_owner": "Rotate owner",
       "create_deal": "Create a deal",
-      "remove_from_list": "Remove from list"
+      "remove_from_list": "Remove from list",
+      "copy_property": "Copy property value"
     },
     "addTrigger": "Add trigger",
     "addAction": "Add action",
@@ -1249,6 +1250,13 @@
         "timedOut": "Time ran out",
         "passed": "Date already passed, continued"
       }
+    },
+    "copy": {
+      "fromEntity": "Copy from",
+      "fromField": "Property to copy",
+      "toEntity": "Copy to",
+      "toField": "Property to update",
+      "help": "If the record in the workflow is of the type you copy to, its own property changes. Otherwise every associated record of that type gets the value (a contact's companies and deals, a company's contacts and deals, a deal's contacts and companies), up to 500. An empty value clears the property."
     }
   },
   "history": {
