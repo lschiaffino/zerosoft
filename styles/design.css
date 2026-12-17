@@ -169,6 +169,9 @@ body:has(.dz-editor) .fl-root { display: none; }
 .dz-pop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
 .dz-pop-grid .btn { justify-content: flex-start; }
 .dz-pop-h { grid-column: 1 / -1; margin: 6px 0 2px; font-size: 0.75rem; color: var(--dim); text-transform: uppercase; letter-spacing: 0.04em; }
+.dz-pos-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.8125rem; }
+.dz-pos-field .dz-tb-num { width: 72px; }
+.dz-pos-lock { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; margin-top: 4px; }
 .dz-range { display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; }
 .dz-range input[type='range'] { flex: 1; min-width: 80px; accent-color: var(--c-design); }
 

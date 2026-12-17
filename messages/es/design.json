@@ -401,6 +401,15 @@
       "blur": "Desenfoque",
       "color": "Color de la sombra"
     },
+    "geometry": {
+      "title": "Tamaño y posición",
+      "x": "X",
+      "y": "Y",
+      "w": "Ancho",
+      "h": "Alto",
+      "rotation": "Giro",
+      "lock": "Mantener proporciones"
+    },
     "position": "Posición",
     "arrange": "Orden",
     "z": {
