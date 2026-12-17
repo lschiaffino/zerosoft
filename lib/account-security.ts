@@ -449,6 +449,8 @@ export const SECURITY_ACTIONS = [
   'outbound.resumed',
   'outbound.trusted',
   'outbound.untrusted',
+  'platform_app.on',
+  'platform_app.off',
 ] as const;
 export type SecurityAction = (typeof SECURITY_ACTIONS)[number];
 

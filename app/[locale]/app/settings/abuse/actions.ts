@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { isAdminEmail } from '@/lib/feedback';
 import { findAccount, suspendAccount, unsuspendAccount } from '@/lib/account-suspension';
 import { resumeOutbound, setOutboundTrusted } from '@/lib/outbound-guard';
+import { setPlatformApp } from '@/lib/workspace-apps';
 import { recordSecurityEvent } from '@/lib/account-security';
 import { requireUser } from '@/lib/session';
 
@@ -54,4 +55,15 @@ export async function trustAction(formData: FormData): Promise<void> {
   await setOutboundTrusted(account.id, trusted);
   await recordSecurityEvent({ userId: staffId, action: trusted ? 'outbound.trusted' : 'outbound.untrusted', target: account.id });
   back(locale, { done: trusted ? 'trusted' : 'untrusted' });
+}
+
+/** Habilita Sign (en pausa) para un workspace, o lo vuelve a cerrar. */
+export async function signAccessAction(formData: FormData): Promise<void> {
+  const { locale, staffId } = await staff(formData);
+  const account = await findAccount(String(formData.get('target') ?? ''));
+  if (!account) back(locale, { error: 'not_found' });
+  const on = formData.get('on') !== '0';
+  await setPlatformApp(account.id, 'sign', on, staffId);
+  await recordSecurityEvent({ userId: staffId, action: on ? 'platform_app.on' : 'platform_app.off', target: account.id, meta: { app: 'sign' } });
+  back(locale, { done: on ? 'signOn' : 'signOff' });
 }

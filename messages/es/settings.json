@@ -434,8 +434,15 @@
         "unsuspended": "Cuenta reactivada. Tiene que volver a entrar.",
         "resumed": "Correo de salida reanudado.",
         "trusted": "El workspace quedó de confianza.",
-        "untrusted": "El workspace ya no es de confianza."
-      }
+        "untrusted": "El workspace ya no es de confianza.",
+        "signOn": "Sign quedó habilitado para ese workspace.",
+        "signOff": "Sign quedó deshabilitado para ese workspace."
+      },
+      "signTitle": "Acceso a Sign",
+      "signHelp": "Sign está en pausa: solo lo abren los workspaces que ya lo usaban y los que habilites acá.",
+      "signTarget": "Email o id del owner del workspace",
+      "signOn": "Habilitar Sign",
+      "signOff": "Deshabilitar Sign"
     }
   },
   "groups": {
@@ -1261,7 +1268,9 @@
     "guardClose": "Cerrar",
     "offTitle": "{app} está apagada en tu workspace",
     "offBody": "Un admin de {workspace} apagó {app}. Pedile que la vuelva a prender si la necesitás.",
-    "offBodyAdmin": "{app} está apagada en {workspace}. Volvé a prenderla en Ajustes › Workspace › Apps."
+    "offBodyAdmin": "{app} está apagada en {workspace}. Volvé a prenderla en Ajustes › Workspace › Apps.",
+    "pausedTitle": "{app} no está disponible en este workspace",
+    "pausedBody": "{app} está en pausa y solo lo tienen los workspaces que ya lo usaban. Si lo necesitás, escribile a soporte."
   },
   "invite": {
     "metaTitle": "Invitación",
@@ -1978,7 +1987,9 @@
         "account_unsuspended": "Cuenta reactivada",
         "outbound_resumed": "Correo de salida reanudado",
         "outbound_trusted": "Workspace de confianza",
-        "outbound_untrusted": "Se sacó la confianza al workspace"
+        "outbound_untrusted": "Se sacó la confianza al workspace",
+        "platform_app_on": "App en pausa habilitada",
+        "platform_app_off": "App en pausa deshabilitada"
       }
     },
     "errors": {
