@@ -2232,5 +2232,14 @@
         "body": "Você pode refazer este tour pelo menu da sua conta."
       }
     }
+  },
+  "reportAbuse": {
+    "title": "Denunciar abuso",
+    "lead": "Conte para a gente se você não esperava este e-mail, se ele parece phishing ou se pede senhas ou pagamentos. Revisamos cada denúncia, e quem enviou deixa de mandar e-mails se várias pessoas denunciarem.",
+    "reason": "O que aconteceu? (opcional)",
+    "submit": "Enviar denúncia",
+    "done": "Obrigado. Recebemos a sua denúncia e vamos revisá-la. Você pode ignorar o e-mail que recebeu.",
+    "invalid": "Este link não é válido. Use o link no rodapé do e-mail que você recebeu.",
+    "rateLimited": "Muitas denúncias enviadas desta rede. Tente de novo em uma hora."
   }
 }

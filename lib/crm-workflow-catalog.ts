@@ -28,6 +28,7 @@ export const ACTION_GROUPS: Array<{ key: 'basic' | 'advanced'; types: ActionType
       'notify_user',
       'delay',
       'update_field',
+      'copy_property',
       'rotate_owner',
       'create_deal',
       'add_to_list',
@@ -95,6 +96,8 @@ export function defaultActionConfig(type: ActionType): Record<string, unknown> {
     case 'update_field':
     case 'branch':
       return { entity: 'contact' };
+    case 'copy_property':
+      return { fromEntity: 'contact', entity: 'contact' };
     case 'webhook':
       return { method: 'POST' };
     case 'create_activity':
@@ -171,6 +174,8 @@ export function actionMissing(type: ActionType, config: Record<string, unknown> 
     case 'update_field':
     case 'branch':
       return need('field');
+    case 'copy_property':
+      return need('fromField', 'field');
     case 'add_to_list':
     case 'remove_from_list':
       return need('listId');

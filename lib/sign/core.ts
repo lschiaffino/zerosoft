@@ -15,6 +15,7 @@ import { randomBytes } from 'crypto';
 import { getDb } from '../db';
 import { appSender, emailAccepted, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail, type SendEmailResult } from '../email';
 import { EMAIL_THREW } from '../email-retry';
+import { abuseFooter } from '../abuse-reports';
 import { createNotification } from '../notifications';
 import { sha256Hex } from '../esign';
 import { deleteSignFiles, readSignFile, storeSignFile } from './files';
@@ -619,8 +620,10 @@ async function deliverResult(
   const paragraphs = lines.map((l) => escapeHtml(l));
   if (extra.link) paragraphs.push(`<a href="${escapeHtml(extra.link)}" style="color:#000000;font-weight:500;">${escapeHtml(extra.linkLabel ?? extra.link)}</a>`);
   paragraphs.push(`<span style="color:#888888;font-size:12px;">${escapeHtml(signCopy(locale, 'legal'))}</span>`);
-  const text = [...lines, ...(extra.link ? [extra.link] : []), '', signCopy(locale, 'legal')].join('\n');
-  const html = renderBrandedHtml({ heading: subject, paragraphs, eyebrow: signCopy(locale, 'eyebrow') });
+  // "Reportar abuso" en el pie (lib/abuse-reports.ts): quien no esperaba el email lo puede decir sin cuenta.
+  const abuse = abuseFooter(locale, { ownerId: env.workspace_id, source: 'sign', ref: env.id });
+  const text = [...lines, ...(extra.link ? [extra.link] : []), '', signCopy(locale, 'legal'), ...(abuse ? ['', abuse.text] : [])].join('\n');
+  const html = renderBrandedHtml({ heading: subject, paragraphs, eyebrow: signCopy(locale, 'eyebrow'), note: abuse?.html ?? null });
   return sendEmail({
     to,
     from: appSender(),

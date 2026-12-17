@@ -1232,6 +1232,70 @@ function ActionConfig({
           </Field>
         </div>
       );
+    case 'copy_property':
+      return (
+        <div className="wf-config">
+          <div className="ui-fields-2">
+            <Field id={id('cfrom')} label={t('copy.fromEntity')}>
+              <select
+                id={id('cfrom')}
+                className="select"
+                value={safeString(config.fromEntity) || 'contact'}
+                onChange={(e) => onChange({ fromEntity: e.target.value })}
+                disabled={dis}
+                data-testid="workflow-copy-from-entity"
+              >
+                {ENTITIES.map((en) => (
+                  <option key={en} value={en}>
+                    {t(`entities.${en}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field id={id('cfromfield')} label={t('copy.fromField')} help={t('fieldHint')} error={reqMsg('fromField')}>
+              <input
+                id={id('cfromfield')}
+                className="input data"
+                {...req('fromField', id('cfromfield'))}
+                value={safeString(config.fromField)}
+                onChange={(e) => onChange({ fromField: e.target.value })}
+                disabled={dis}
+                data-testid="workflow-copy-from-field"
+              />
+            </Field>
+          </div>
+          <div className="ui-fields-2">
+            <Field id={id('cto')} label={t('copy.toEntity')}>
+              <select
+                id={id('cto')}
+                className="select"
+                value={safeString(config.entity) || 'contact'}
+                onChange={(e) => onChange({ entity: e.target.value })}
+                disabled={dis}
+                data-testid="workflow-copy-to-entity"
+              >
+                {ENTITIES.map((en) => (
+                  <option key={en} value={en}>
+                    {t(`entities.${en}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field id={id('ctofield')} label={t('copy.toField')} error={reqMsg('field')}>
+              <input
+                id={id('ctofield')}
+                className="input data"
+                {...req('field', id('ctofield'))}
+                value={safeString(config.field)}
+                onChange={(e) => onChange({ field: e.target.value })}
+                disabled={dis}
+                data-testid="workflow-copy-to-field"
+              />
+            </Field>
+          </div>
+          <p className="ui-help">{t('copy.help')}</p>
+        </div>
+      );
     case 'add_to_list':
       return (
         <div className="wf-config">
