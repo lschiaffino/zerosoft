@@ -7,7 +7,7 @@ import { listSuspendedAccounts } from '@/lib/account-suspension';
 import { listPausedWorkspaces, outboundLimits } from '@/lib/outbound-guard';
 import AdminNav from '@/components/app/AdminNav';
 import EmptyState from '@/components/ui/EmptyState';
-import { resumeOutboundAction, suspendAction, trustAction, unsuspendAction } from './actions';
+import { resumeOutboundAction, signAccessAction, suspendAction, trustAction, unsuspendAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +20,7 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
 }
 
 const ERRORS = ['not_found', 'self', 'already', 'not_suspended', 'not_paused'] as const;
-const DONE = ['suspended', 'unsuspended', 'resumed', 'trusted', 'untrusted'] as const;
+const DONE = ['suspended', 'unsuspended', 'resumed', 'trusted', 'untrusted', 'signOn', 'signOff'] as const;
 
 /**
  * Admin › Abuso: suspender y reactivar cuentas (lib/account-suspension.ts). Solo ADMIN_EMAILS; para el resto, 404.
@@ -119,6 +119,29 @@ export default async function AbuseAdminPage(props: { params: Promise<{ locale: 
             </button>
             <button type="submit" name="trusted" value="0" className="btn btn-ghost">
               {t('untrust')}
+            </button>
+          </div>
+        </form>
+      </section>
+      <section className="st-abuse-section" aria-labelledby="abuse-sign-h">
+        <h2 id="abuse-sign-h" className="st-abuse-h">
+          {t('signTitle')}
+        </h2>
+        <form action={signAccessAction} className="st-abuse-form" data-testid="abuse-sign-form">
+          <input type="hidden" name="locale" value={locale} />
+          <div className="ui-field">
+            <label className="label" htmlFor="abuse-sign-target">
+              {t('signTarget')}
+            </label>
+            <input id="abuse-sign-target" name="target" className="input" required autoComplete="off" spellCheck={false} maxLength={320} />
+            <p className="ui-help">{t('signHelp')}</p>
+          </div>
+          <div className="st-abuse-actions">
+            <button type="submit" name="on" value="1" className="btn btn-secondary" data-testid="abuse-sign-on">
+              {t('signOn')}
+            </button>
+            <button type="submit" name="on" value="0" className="btn btn-ghost">
+              {t('signOff')}
             </button>
           </div>
         </form>

@@ -434,8 +434,15 @@
         "unsuspended": "Account reactivated. It has to sign in again.",
         "resumed": "Outbound mail resumed.",
         "trusted": "Workspace marked as trusted.",
-        "untrusted": "Workspace is no longer trusted."
-      }
+        "untrusted": "Workspace is no longer trusted.",
+        "signOn": "Sign enabled for that workspace.",
+        "signOff": "Sign disabled for that workspace."
+      },
+      "signTitle": "Sign access",
+      "signHelp": "Sign is paused: only workspaces that already used it, and the ones you enable here, can open it.",
+      "signTarget": "Workspace owner email or id",
+      "signOn": "Enable Sign",
+      "signOff": "Disable Sign"
     }
   },
   "groups": {
@@ -1261,7 +1268,9 @@
     "guardClose": "Dismiss",
     "offTitle": "{app} is turned off in this workspace",
     "offBody": "An admin of {workspace} turned {app} off. Ask them if you need it back.",
-    "offBodyAdmin": "{app} is off for {workspace}. Turn it back on in Settings › Workspace › Apps."
+    "offBodyAdmin": "{app} is off for {workspace}. Turn it back on in Settings › Workspace › Apps.",
+    "pausedTitle": "{app} isn't available in this workspace",
+    "pausedBody": "{app} is paused and only open to workspaces that already used it. If you need it, contact support."
   },
   "invite": {
     "metaTitle": "Invitation",
@@ -1978,7 +1987,9 @@
         "account_unsuspended": "Account reactivated",
         "outbound_resumed": "Outbound mail resumed",
         "outbound_trusted": "Workspace trusted",
-        "outbound_untrusted": "Workspace trust removed"
+        "outbound_untrusted": "Workspace trust removed",
+        "platform_app_on": "Paused app enabled",
+        "platform_app_off": "Paused app disabled"
       }
     },
     "errors": {

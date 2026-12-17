@@ -434,8 +434,15 @@
         "unsuspended": "Conta reativada. Ela precisa entrar de novo.",
         "resumed": "E-mail de saída retomado.",
         "trusted": "O workspace ficou como confiável.",
-        "untrusted": "O workspace não é mais confiável."
-      }
+        "untrusted": "O workspace não é mais confiável.",
+        "signOn": "O Sign ficou habilitado para esse workspace.",
+        "signOff": "O Sign ficou desabilitado para esse workspace."
+      },
+      "signTitle": "Acesso ao Sign",
+      "signHelp": "O Sign está pausado: só abrem os workspaces que já o usavam e os que você habilitar aqui.",
+      "signTarget": "E-mail ou id do dono do workspace",
+      "signOn": "Habilitar Sign",
+      "signOff": "Desabilitar Sign"
     }
   },
   "groups": {
@@ -1261,7 +1268,9 @@
     "guardClose": "Fechar",
     "offTitle": "{app} está desativado no seu workspace",
     "offBody": "Um admin de {workspace} desativou {app}. Peça para reativar se precisar.",
-    "offBodyAdmin": "{app} está desativado em {workspace}. Reative em Ajustes › Workspace › Apps."
+    "offBodyAdmin": "{app} está desativado em {workspace}. Reative em Ajustes › Workspace › Apps.",
+    "pausedTitle": "{app} não está disponível neste workspace",
+    "pausedBody": "{app} está pausado e só está aberto para os workspaces que já o usavam. Se você precisar, fale com o suporte."
   },
   "invite": {
     "metaTitle": "Convite",
@@ -1978,7 +1987,9 @@
         "account_unsuspended": "Conta reativada",
         "outbound_resumed": "E-mail de saída retomado",
         "outbound_trusted": "Workspace confiável",
-        "outbound_untrusted": "Confiança do workspace removida"
+        "outbound_untrusted": "Confiança do workspace removida",
+        "platform_app_on": "App pausado habilitado",
+        "platform_app_off": "App pausado desabilitado"
       }
     },
     "errors": {

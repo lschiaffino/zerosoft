@@ -5,7 +5,7 @@ import { dayPart, getWorkspaceMode, homeCanUse } from '@/lib/home';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { featuredApps, moreAppsByCategory } from '@/lib/workspace-mode';
 import { APP_SWITCHER_ORDER, comingSoonHref, isComingSoon, PRODUCT_CONFIG, type ProductKey } from '@/lib/products';
-import { isStaff, loadWorkspaceAppRules, loadWorkspaceFeaturedApps } from '@/lib/workspace-apps';
+import { isStaff, loadWorkspaceAppAccess, loadWorkspaceFeaturedApps, platformGatedFor } from '@/lib/workspace-apps';
 import { appDenial } from '@/lib/app-access';
 import { worksOffline } from '@/lib/offline-apps';
 import ProductGlyph from '@/components/brand/ProductGlyph';
@@ -65,10 +65,11 @@ export default async function PlatformHomePage(props: {
   const blocked = typeof blockedKey === 'string' && blockedKey in PRODUCT_CONFIG && !userCanUseApp(user, blockedKey as ProductKey) ? (blockedKey as ProductKey) : null;
   const tAccess = blocked ? await getTranslations({ locale, namespace: 'settings.access' }) : null;
   // Apagada o restringida por el workspace (Ajustes › Workspace › Apps) y no por los toggles de la persona: otro aviso, sin pedir acceso.
-  const wsDenial = blocked
-    ? appDenial({ role: user.role, personId: person.id, teamIds: [], staff: isStaff(person.email) }, blocked, await loadWorkspaceAppRules(user.id))
-    : null;
-  const wsOff = wsDenial === 'workspace_off';
+  const access = blocked ? await loadWorkspaceAppAccess(user.id) : null;
+  const wsDenial = blocked && access ? appDenial({ role: user.role, personId: person.id, teamIds: [], staff: isStaff(person.email) }, blocked, access.rules) : null;
+  // App en pausa de la plataforma (Sign) que este workspace no tiene habilitada: otro aviso, sin pedir acceso.
+  const paused = Boolean(blocked && access && platformGatedFor(access.grants, isStaff(person.email)).includes(blocked));
+  const wsOff = wsDenial === 'workspace_off' || paused;
   // "Pedido enviado" sigue al recargar: sale de la base, no del estado del botón.
   const alreadyAsked = Boolean(blocked && user.actingUser && user.workspace && (await isRequestPending(user.workspace.id, person.id, blocked)));
   const [lost, onboarding] = await Promise.all([
@@ -81,9 +82,11 @@ export default async function PlatformHomePage(props: {
       <PageHeader title={greeting} description={t('homeLeadApps')} />
       {blocked && tAccess && (
         <div className="home-blocked" role="status" data-testid="home-blocked">
-          <p className="home-blocked-title">{tAccess(wsOff ? 'offTitle' : 'title', { app: PRODUCT_CONFIG[blocked].name })}</p>
+          <p className="home-blocked-title">{tAccess(paused ? 'pausedTitle' : wsOff ? 'offTitle' : 'title', { app: PRODUCT_CONFIG[blocked].name })}</p>
           <p className="home-blocked-body">
-            {wsOff
+            {paused
+              ? tAccess('pausedBody', { app: PRODUCT_CONFIG[blocked].name })
+              : wsOff
               ? tAccess(admin ? 'offBodyAdmin' : 'offBody', { app: PRODUCT_CONFIG[blocked].name, workspace: user.workspace?.name ?? '' })
               : tAccess(user.role === 'admin' ? 'bodyAdmin' : 'body', { app: PRODUCT_CONFIG[blocked].name, workspace: user.workspace?.name ?? '' })}
           </p>
