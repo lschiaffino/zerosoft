@@ -7,6 +7,9 @@
  * con un token del workspace, así la review queda a nombre de quien la escribe. Para leer alcanza el token de solo
  * lectura que pide Fleet (Pull requests y Contents); para enviar hace falta Pull requests con escritura.
  *
+ * Aplicar un cambio sugerido: un commit en la rama del PR con el archivo cambiado (API de contenidos), como "Commit
+ * suggestion" en GitHub; hace falta Contents con escritura en el repo de la rama. Después resuelve el hilo.
+ *
  * Mergear: con el mismo token (hace falta Contents con escritura en el repo). El issue no se mueve desde acá: lo
  * mueve el webhook de GitHub cuando llega el merge, con las reglas del proyecto, igual que un merge hecho en GitHub.
  *
@@ -20,6 +23,7 @@ import { isRepoName } from './fleet/github';
 import { setReview, type TrackIssueLink } from './track-github';
 import {
   RESOLVE_MUTATION,
+  applySuggestionText,
   THREADS_QUERY,
   UNRESOLVE_MUTATION,
   clipPatch,
@@ -34,6 +38,7 @@ import {
   parseThreadMutation,
   pickConnection,
   reviewPayload,
+  suggestionOf,
   type DraftComment,
   type PrReviewComment,
   type PrReviewData,
@@ -269,4 +274,74 @@ export async function setThreadResolved(ws: string, person: string, link: TrackI
   const state = parseThreadMutation(body);
   if (!state) throw new PrReviewError('github_error', 502);
   return state;
+}
+
+/** Errores de la API de contenidos al aplicar: 409/422 el archivo cambió en la rama, 403/404 sin permiso de escritura. */
+async function applyFailOf(res: Response): Promise<PrReviewError> {
+  if (res.status === 409) return new PrReviewError('suggestion_head_changed', 409);
+  if (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0') return new PrReviewError('github_rate_limited', 429);
+  if (res.status === 403 || res.status === 404) return new PrReviewError('github_no_write', 403);
+  if (res.status === 422) return new PrReviewError('suggestion_head_changed', 409);
+  return failOf(res, true);
+}
+
+/**
+ * Aplica el cambio sugerido de un comentario como la persona: un commit en la rama del PR que reemplaza las líneas
+ * comentadas por la sugerencia, y después resuelve el hilo (si no se puede, el commit igual quedó). Solo si el PR
+ * sigue abierto, la cabeza es la que vio (sha) y el comentario es de este PR, del lado nuevo y no quedó viejo.
+ */
+export async function applySuggestion(
+  ws: string,
+  person: string,
+  link: TrackIssueLink,
+  input: { commentId: number; sha: string },
+): Promise<{ applied: true; sha: string; thread: PrThreadState | null }> {
+  const conn = await connectionFor(ws, person, link.repo);
+  const base = `/repos/${link.repo}/pulls/${link.ref}`;
+  const pr = parsePrMeta(link.repo, await ghJson(conn.token, base));
+  if (!pr) throw new PrReviewError('pr_not_found', 404);
+  if (pr.state !== 'open') throw new PrReviewError('merge_closed', 409);
+  if (pr.headSha && input.sha && pr.headSha !== input.sha) throw new PrReviewError('suggestion_head_changed', 409);
+  if (!isRepoName(pr.headRepo) || !pr.headRef) throw new PrReviewError('pr_not_found', 404);
+  // El comentario se busca entre los del PR: un id de otro PR o repo no sirve de atajo.
+  const comments = parseReviewComments(await ghJson(conn.token, `${base}/comments?per_page=100`));
+  const comment = comments.find((c) => c.id === input.commentId);
+  if (!comment) throw new PrReviewError('thread_not_found', 404);
+  const suggestion = suggestionOf(comment.body);
+  if (suggestion === null || comment.side !== 'RIGHT') throw new PrReviewError('suggestion_invalid', 400);
+  // Una respuesta comenta la línea de su hilo: GitHub la trae con la línea del primero.
+  if (!comment.line) throw new PrReviewError('suggestion_outdated', 409);
+  const path = comment.path.split('/').map(encodeURIComponent).join('/');
+  const fileRes = await gh(conn.token, `/repos/${pr.headRepo}/contents/${path}?ref=${encodeURIComponent(pr.headRef)}`);
+  if (!fileRes.ok) throw fileRes.status === 404 ? new PrReviewError('suggestion_outdated', 409) : await failOf(fileRes, false);
+  const file = (await fileRes.json().catch(() => ({}))) as { content?: unknown; encoding?: unknown; sha?: unknown };
+  // Más de 1 MB la API no trae el contenido: eso se aplica en GitHub.
+  if (file.encoding !== 'base64' || typeof file.content !== 'string' || typeof file.sha !== 'string') {
+    throw new PrReviewError('suggestion_file_too_large', 422);
+  }
+  const text = Buffer.from(file.content, 'base64').toString('utf8');
+  const next = applySuggestionText(text, comment.startLine ?? comment.line, comment.line, suggestion);
+  if (next === null) throw new PrReviewError('suggestion_outdated', 409);
+  const res = await gh(conn.token, `/repos/${pr.headRepo}/contents/${path}`, {
+    method: 'PUT',
+    body: {
+      message: `Apply suggestion from code review${comment.login ? ` by @${comment.login}` : ''}`,
+      content: Buffer.from(next, 'utf8').toString('base64'),
+      sha: file.sha,
+      branch: pr.headRef,
+    },
+  });
+  if (!res.ok) throw await applyFailOf(res);
+  const body = (await res.json().catch(() => ({}))) as { commit?: { sha?: unknown } };
+  const sha = typeof body.commit?.sha === 'string' ? body.commit.sha.slice(0, 64) : '';
+  // Resolver el hilo es un extra: si el token no puede o GitHub falla, el commit ya quedó.
+  let thread: PrThreadState | null = null;
+  try {
+    const root = comment.replyTo ?? comment.id;
+    const state = (await threadsOf(conn.token, link))[String(root)];
+    if (state && !state.resolved && state.canResolve) thread = parseThreadMutation(await graphql(conn.token, RESOLVE_MUTATION, { threadId: state.threadId }, true));
+  } catch {
+    thread = null;
+  }
+  return { applied: true, sha, thread };
 }

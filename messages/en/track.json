@@ -772,7 +772,11 @@
         "merge_head_changed": "Someone pushed to this pull request while you were reviewing. Close and open the review again before merging.",
         "merge_not_mergeable": "GitHub did not merge this pull request: the base branch rules are not met or it changed. Check it on GitHub.",
         "merge_method_not_allowed": "This repository does not allow that merge method. Choose another one.",
-        "github_no_merge": "Your GitHub token cannot merge in this repository. Give it Contents read and write access, then update it in Fleet."
+        "github_no_merge": "Your GitHub token cannot merge in this repository. Give it Contents read and write access, then update it in Fleet.",
+        "suggestion_head_changed": "The branch changed while you were reviewing. Close and open the review again, then apply the suggestion.",
+        "suggestion_outdated": "The lines of this suggestion changed in the branch. Apply it on GitHub or write a new one.",
+        "suggestion_invalid": "Only a comment with one suggested change on the new code can be applied.",
+        "suggestion_file_too_large": "This file is too large to change from here. Apply the suggestion on GitHub."
       },
       "reply": "Reply",
       "replyLabel": "Reply to {author}",
@@ -806,6 +810,13 @@
         "closed": "This pull request is closed.",
         "blocked": "The base branch rules are not met yet (required reviews or checks). GitHub only merges it if your account can bypass them.",
         "behind": "This branch is behind the base branch. If the repository requires it to be up to date, GitHub will refuse the merge."
+      },
+      "apply": {
+        "button": "Commit suggestion",
+        "confirmTitle": "Commit this suggestion to {branch}?",
+        "confirmBody": "Changes {path} on the pull request branch with your GitHub account {account} and resolves the conversation.",
+        "confirm": "Commit suggestion",
+        "done": "Suggestion committed"
       }
     },
     "appTitle": "GitHub App",
