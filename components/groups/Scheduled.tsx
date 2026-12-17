@@ -92,6 +92,8 @@ function ScheduledList({
   const [retime, setRetime] = useState<ScheduledMessageDto | null>(null);
   const [edit, setEdit] = useState<{ item: ScheduledMessageDto; body: string; error: string } | null>(null);
   const [cancel, setCancel] = useState<ScheduledMessageDto | null>(null);
+  /** "Cancelar si responde" tildado o destildado recién: se ve en el acto, sin esperar a que vuelva la lista. */
+  const [stopNow, setStopNow] = useState<Record<string, boolean>>({});
   const voiceLabels = useMemo(() => ({ tag: (time: string) => t('voiceTag', { time }), play: t('voicePlay'), pause: t('voiceStop'), failed: t('voicePlayFailed') }), [t]);
   const isVoice = (s: ScheduledMessageDto) => s.media?.kind === 'voice';
 
@@ -159,9 +161,22 @@ function ScheduledList({
                     type="checkbox"
                     className="ui-check"
                     data-testid="lines-scheduled-stop-on-reply"
-                    checked={s.stopOnReply}
+                    checked={stopNow[s.id] ?? s.stopOnReply}
                     disabled={off}
-                    onChange={(e) => void run(s.id, { stopOnReply: e.target.checked }, e.target.checked ? t('stopOnReplyOn') : t('stopOnReplyOff'))}
+                    onChange={(e) => {
+                      const on = e.target.checked;
+                      setStopNow((m) => ({ ...m, [s.id]: on }));
+                      void patch(s.id, { stopOnReply: on }, on ? t('stopOnReplyOn') : t('stopOnReplyOff')).then((error) => {
+                        // No se guardó: vuelve a lo que dice el servidor.
+                        if (!error) return;
+                        setStopNow((m) => {
+                          const next = { ...m };
+                          delete next[s.id];
+                          return next;
+                        });
+                        onToast(errText(error), true);
+                      });
+                    }}
                   />
                   {t('stopOnReply')}
                 </label>
