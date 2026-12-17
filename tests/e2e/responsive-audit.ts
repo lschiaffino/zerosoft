@@ -148,6 +148,8 @@ export async function auditView(page: Page, opts: { tap?: boolean } = {}): Promi
           if (hit && !target.contains(hit) && !hit.contains(target)) {
             if (hit.closest('[role="menu"], [role="dialog"], .dash-add-menu, .record-more-menu, .book-meeting-menu')) continue;
             if (hit.closest('.bulk-bar') && !target.closest('.bulk-bar')) continue;
+            // Debajo de la banda fija de arriba (la página scrolleó y quedó tapado): no se toca ahí.
+            if (hit.closest('.app-band') && !target.closest('.app-band')) continue;
           }
         }
         const field = el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || (isInput && !['checkbox', 'radio', 'range', 'color', 'submit', 'button', 'reset', 'image'].includes(type));
@@ -167,7 +169,12 @@ export async function auditView(page: Page, opts: { tap?: boolean } = {}): Promi
         }
         if (r.height >= 39.5 && r.width >= 39.5) continue;
         // La pestaña flotante de feedback se corre al hacer scroll: no cuenta como vecina del contenido.
-        const crowd = targets.find((o) => o !== x && !o.t.contains(x.t) && !x.t.contains(o.t) && !o.el.closest('.fl-root') && near(r, o.r));
+        // La banda fija de arriba tampoco: el contenido pasa por debajo al scrollear y quedar pegado
+        // a ella depende de dónde quedó el scroll, no del diseño.
+        const inBand = !!x.el.closest('.app-band');
+        const crowd = targets.find(
+          (o) => o !== x && !o.t.contains(x.t) && !x.t.contains(o.t) && !o.el.closest('.fl-root') && !!o.el.closest('.app-band') === inBand && near(r, o.r),
+        );
         if (crowd) issues.push({ kind: 'tap', what: describe(x.el), detail: `${Math.round(r.width)}x${Math.round(r.height)} junto a ${describe(crowd.el).slice(0, 40)}` });
       }
     }

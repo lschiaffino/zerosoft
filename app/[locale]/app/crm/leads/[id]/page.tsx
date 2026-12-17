@@ -352,6 +352,7 @@ export default async function LeadPage(props: {
     customCardNodes(recordLayout, {
       prefix: 'lead',
       endpoint: `/api/crm/leads/${lead.id}`,
+      record: { entity: 'leads', id: lead.id },
       fieldByKey,
       custom,
       locale,

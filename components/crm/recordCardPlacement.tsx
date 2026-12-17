@@ -7,6 +7,7 @@ import type { CustomTabPanel } from './RecordShell';
 import RecordCard from './RecordCard';
 import PropertiesPanel, { type PropField } from './PropertiesPanel';
 import RecordReportCard from './RecordReportCard';
+import RecordAppCard from './RecordAppCard';
 
 /** Tarjetas de la ficha por id del catálogo (lib/crm-record-layout-shared.ts); una entrada puede dibujar varias. */
 export type RecordCardNodes = Partial<Record<string, ReactNode>>;
@@ -44,7 +45,9 @@ export function customTabPanels(tabs: readonly RecordCustomTab[], cards: RecordC
  *   viene sin las ocultas por permisos), editables en línea como "Acerca de";
  *   sin ninguna visible, un vacío calmo;
  * - de reporte: el reporte propio filtrado al registro (`reports`, de
- *   lib/crm-record-report-cards.ts).
+ *   lib/crm-record-report-cards.ts);
+ * - de app: lo que sirve la app del workspace para este registro, que la
+ *   tarjeta pide al abrirse (`record`: objeto e id; lib/crm-app-cards.ts).
  */
 export function customCardNodes(
   layout: Pick<RecordLayout, 'customCards' | 'left' | 'right' | 'customTabs'>,
@@ -59,6 +62,8 @@ export function customCardNodes(
     locale: string;
     baseCurrency: string;
     emptyLabel: string;
+    /** Objeto (`deals`, `obj:<id>`...) e id del registro abierto: las tarjetas de app los mandan a la app. */
+    record?: { entity: string; id: string };
   },
 ): RecordCardNodes {
   const out: RecordCardNodes = {};
@@ -74,6 +79,13 @@ export function customCardNodes(
               {opts.emptyLabel}
             </p>
           )}
+        </RecordCard>
+      );
+    } else if (card.type === 'app') {
+      if (!opts.record) continue;
+      out[card.id] = (
+        <RecordCard id={`${opts.prefix}.${card.id}`} label={card.name} testId={`record-custom-card-${card.id}`} className="rec-custom-card">
+          <RecordAppCard entity={opts.record.entity} recordId={opts.record.id} cardId={card.id} />
         </RecordCard>
       );
     } else if (opts.reports) {

@@ -816,6 +816,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
   const ownCards = customCardNodes(recordLayout, {
     prefix: 'deal',
     endpoint: `/api/crm/deals/${deal.id}`,
+    record: { entity: 'deals', id: deal.id },
     fieldByKey,
     custom,
     conditions,

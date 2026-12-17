@@ -19,6 +19,8 @@ import * as r_crm_ai_runs_id_items_itemId_apply_2bb511 from "@/lib/routes/crm/ai
 import * as r_crm_ai_runs_id_items_itemId_send_59f8d6 from "@/lib/routes/crm/ai/runs/[id]/items/[itemId]/send/route";
 import * as r_crm_ai_runs_id_step_89d7db from "@/app/api/crm/ai/runs/[id]/step/route";
 import * as r_crm_ai_summary_4be0a3 from "@/app/api/crm/ai/summary/route";
+import * as r_crm_app_cards_b09af7 from "@/app/api/crm/app-cards/route";
+import * as r_crm_app_cards_secret_12a77b from "@/app/api/crm/app-cards/secret/route";
 import * as r_crm_approval_rules_aa75d7 from "@/app/api/crm/approval-rules/route";
 import * as r_crm_approval_rules_id_c6ea93 from "@/lib/routes/crm/approval-rules/[id]/route";
 import * as r_crm_approvals_id_ad2a91 from "@/lib/routes/crm/approvals/[id]/route";
@@ -234,6 +236,8 @@ export const routes: Record<string, unknown> = {
   "/api/crm/ai/runs/[id]/items/[itemId]/send": r_crm_ai_runs_id_items_itemId_send_59f8d6,
   "/api/crm/ai/runs/[id]/step": r_crm_ai_runs_id_step_89d7db,
   "/api/crm/ai/summary": r_crm_ai_summary_4be0a3,
+  "/api/crm/app-cards": r_crm_app_cards_b09af7,
+  "/api/crm/app-cards/secret": r_crm_app_cards_secret_12a77b,
   "/api/crm/approval-rules": r_crm_approval_rules_aa75d7,
   "/api/crm/approval-rules/[id]": r_crm_approval_rules_id_c6ea93,
   "/api/crm/approvals/[id]": r_crm_approvals_id_ad2a91,
