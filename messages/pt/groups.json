@@ -1484,7 +1484,11 @@
       "high": "Alta"
     },
     "fromCrm": "Do CRM",
-    "fromCrmHint": "Tarefa do contato ou da empresa deste chat no CRM"
+    "fromCrmHint": "Tarefa do contato ou da empresa deste chat no CRM",
+    "unlessReply": "Só se não responder",
+    "unlessReplyHint": "Se a conversa escrever antes desse horário, a tarefa fica concluída e ninguém recebe o aviso. Num grupo, vale a mensagem de qualquer membro.",
+    "ifNoReply": "Se não responder",
+    "replied": "Concluída: respondeu"
   },
   "ticketFields": {
     "filter": "Filtrar por campo",

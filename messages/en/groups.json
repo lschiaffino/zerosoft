@@ -1484,7 +1484,11 @@
       "high": "High"
     },
     "fromCrm": "From the CRM",
-    "fromCrmHint": "Task on this chat’s contact or company in the CRM"
+    "fromCrmHint": "Task on this chat’s contact or company in the CRM",
+    "unlessReply": "Only if they don't reply",
+    "unlessReplyHint": "If the chat writes before that time, the task is marked done and nobody gets a reminder. In a group, any member's message counts.",
+    "ifNoReply": "If no reply",
+    "replied": "Done: they replied"
   },
   "ticketFields": {
     "filter": "Filter by field",
