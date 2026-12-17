@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
-import { formatMoney } from '@/lib/crm-money';
+import { formatMoney, lineMargin, type Margin } from '@/lib/crm-money';
 import CrmIcon from './CrmIcon';
 
 export interface LineItemView {
@@ -15,6 +15,8 @@ export interface LineItemView {
   unit_price: number;
   discount_pct: number;
   tax_pct: number;
+  /** Costo de una unidad en la moneda del deal; null = sin cargar. */
+  unit_cost: number | null;
   recurring: string;
   net: number;
   total: number;
@@ -27,17 +29,30 @@ interface LineItemsPanelProps {
   locale: string;
   items: LineItemView[];
   totals: { subtotal: number; discount: number; net: number; tax: number; total: number };
+  /** Margen de las líneas con costo (null si ninguna tiene). Interno: no va al quote. */
+  margin: (Margin & { covered: number }) | null;
   amountOverride: boolean;
   dealAmount: number;
   products: Array<{ id: string; name: string; price: number; currency: string; recurring: string }>;
 }
 
-type NumField = 'quantity' | 'unit_price' | 'discount_pct' | 'tax_pct';
+type NumField = 'quantity' | 'unit_price' | 'discount_pct' | 'tax_pct' | 'unit_cost';
 
 const API_FIELD: Record<NumField | 'name', string> = {
   name: 'name',
   quantity: 'quantity',
   unit_price: 'unitPrice',
+  discount_pct: 'discountPct',
+  tax_pct: 'taxPct',
+  unit_cost: 'unitCost',
+};
+
+const NUM_FIELDS = ['quantity', 'unit_price', 'unit_cost', 'discount_pct', 'tax_pct'] as const;
+
+const FIELD_LABEL: Record<NumField, string> = {
+  quantity: 'qty',
+  unit_price: 'unitPrice',
+  unit_cost: 'unitCost',
   discount_pct: 'discountPct',
   tax_pct: 'taxPct',
 };
@@ -52,6 +67,7 @@ export default function LineItemsPanel({
   locale,
   items,
   totals,
+  margin,
   amountOverride,
   dealAmount,
   products,
@@ -142,8 +158,13 @@ export default function LineItemsPanel({
       void call(`${base}/${item.id}`, 'PATCH', { name: v });
       return;
     }
+    // El costo se puede vaciar: vuelve a "sin cargar" y la línea sale del margen.
+    if (field === 'unit_cost' && raw.trim() === '') {
+      if (item.unit_cost !== null) void call(`${base}/${item.id}`, 'PATCH', { unitCost: null });
+      return;
+    }
     const n = Number(raw);
-    if (raw.trim() === '' || !Number.isFinite(n) || n === item[field]) return;
+    if (raw.trim() === '' || !Number.isFinite(n) || n < 0 || n === item[field]) return;
     if (field === 'quantity' && n <= 0) return;
     void call(`${base}/${item.id}`, 'PATCH', { [API_FIELD[field]]: n });
   }
@@ -162,6 +183,7 @@ export default function LineItemsPanel({
                 <th>{t('lineItems.item')}</th>
                 <th className="num">{t('lineItems.qty')}</th>
                 <th className="num">{t('lineItems.unitPrice')}</th>
+                <th className="num">{t('lineItems.unitCost')}</th>
                 <th className="num">{t('lineItems.discountPct')}</th>
                 <th className="num">{t('lineItems.taxPct')}</th>
                 <th className="num">{t('lineItems.amount')}</th>
@@ -170,7 +192,7 @@ export default function LineItemsPanel({
             </thead>
             <tbody>
               {items.map((item) => (
-                <tr key={`${item.id}-${item.updated_at}`} className={busy ? 'li-busy' : undefined}>
+                <tr key={`${item.id}-${item.updated_at}`} className={busy ? 'li-busy' : undefined} data-testid="li-row" data-id={item.id}>
                   <td>
                     <input
                       className="li-input li-name"
@@ -185,7 +207,7 @@ export default function LineItemsPanel({
                         .join(' · ')}
                     </span>
                   </td>
-                  {(['quantity', 'unit_price', 'discount_pct', 'tax_pct'] as const).map((f) => (
+                  {NUM_FIELDS.map((f) => (
                     <td key={f} className="num">
                       <input
                         className="li-input li-num mono"
@@ -194,8 +216,10 @@ export default function LineItemsPanel({
                         max={f === 'discount_pct' || f === 'tax_pct' ? 100 : undefined}
                         step="any"
                         inputMode="decimal"
-                        defaultValue={item[f]}
-                        aria-label={t(`lineItems.${f === 'quantity' ? 'qty' : f === 'unit_price' ? 'unitPrice' : f === 'discount_pct' ? 'discountPct' : 'taxPct'}`)}
+                        defaultValue={item[f] ?? ''}
+                        placeholder={f === 'unit_cost' ? '—' : undefined}
+                        data-testid={`li-${f.replace('_', '-')}`}
+                        aria-label={t(`lineItems.${FIELD_LABEL[f]}` as 'lineItems.qty')}
                         onBlur={(e) => save(item, f, e.target.value)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
@@ -205,6 +229,14 @@ export default function LineItemsPanel({
                   ))}
                   <td className="num mono li-amount" title={`${t('lineItems.total')}: ${money(item.total)}`}>
                     {money(item.net)}
+                    {(() => {
+                      const m = lineMargin(item, currency);
+                      return m ? (
+                        <span className={`li-sub li-margin${m.margin < 0 ? ' is-neg' : ''}`} data-testid="li-line-margin" data-margin={m.margin}>
+                          {t('lineItems.marginShort', { amount: money(m.margin), pct: m.pct ?? 0 })}
+                        </span>
+                      ) : null;
+                    })()}
                   </td>
                   <td className="li-actions">
                     <button
@@ -242,6 +274,20 @@ export default function LineItemsPanel({
           )}
           <dt className="li-grand">{t('lineItems.total')}</dt>
           <dd className="li-grand">{money(totals.total)}</dd>
+          {margin && (
+            <>
+              <dt className="li-margin-row">
+                {t('lineItems.margin')}
+                {margin.covered < items.length && (
+                  <span className="li-margin-note"> {t('lineItems.marginCovered', { covered: margin.covered, count: items.length })}</span>
+                )}
+              </dt>
+              <dd className={`li-margin-row${margin.margin < 0 ? ' is-neg' : ''}`} data-testid="li-margin" data-margin={margin.margin}>
+                {money(margin.margin)}
+                {margin.pct !== null && <span className="li-margin-pct"> · {margin.pct}%</span>}
+              </dd>
+            </>
+          )}
         </dl>
       )}
 
@@ -251,6 +297,7 @@ export default function LineItemsPanel({
           value=""
           disabled={busy}
           aria-label={t('lineItems.addProduct')}
+          data-testid="li-add-product"
           onChange={(e) => {
             const v = e.target.value;
             e.target.value = '';
