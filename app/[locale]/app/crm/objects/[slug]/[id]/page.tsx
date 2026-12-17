@@ -286,6 +286,7 @@ export default async function ObjectRecordPage(props: {
     customCardNodes(recordLayout, {
       prefix: 'object',
       endpoint: `/api/crm/records/${record.id}`,
+      record: { entity, id: record.id },
       fieldByKey,
       custom,
       locale,

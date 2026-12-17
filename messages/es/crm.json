@@ -6734,7 +6734,8 @@
     "cardType": "Tipo de tarjeta",
     "cardTypes": {
       "properties": "Propiedades",
-      "report": "Reporte"
+      "report": "Reporte",
+      "app": "App"
     },
     "deleteCard": "Borrar tarjeta",
     "deleteCardConfirm": "¿Borrar la tarjeta \"{name}\"? Sale de la ficha y de las pestañas donde esté.",
@@ -6756,6 +6757,33 @@
         "report_missing": "El reporte de esta tarjeta ya no existe.",
         "hidden_field": "Este reporte usa propiedades que no tenés permiso para ver.",
         "report_failed": "No se pudo cargar el reporte. Probá de nuevo más tarde."
+      }
+    },
+    "cardUrl": "URL de datos",
+    "cardUrlInvalid": "Poné una dirección completa con http o https.",
+    "appCardsHelp": "Una tarjeta de app muestra lo que devuelve tu propio sistema para el registro abierto: cuando alguien lo abre, el CRM le pide a la URL de datos y dibuja los ítems, propiedades y links que vuelven.",
+    "appCardUrlHelp": "Recibe un GET firmado con el tipo y el id del registro, el workspace, la persona y algunas propiedades, y contesta JSON con el formato de las CRM cards de HubSpot. Quien abre Ajustes ve esta dirección: no pongas claves en ella, verificá la firma.",
+    "appCardSecret": "Secreto de firma",
+    "appCardSecretShow": "Ver secreto",
+    "appCardSecretRotate": "Cambiar secreto",
+    "appCardSecretRotateConfirm": "El secreto actual deja de andar en el acto.",
+    "appCardSecretHelp": "Cada pedido lleva Zerosoft-Signature: t=(hora unix),v1=(HMAC-SHA256 en hex de \"t.url\" con este secreto).",
+    "appCard": {
+      "loading": "Cargando desde la app...",
+      "retry": "Probar de nuevo",
+      "empty": "La app no tiene nada para este registro.",
+      "seeAll": "Ver todo en la app",
+      "seeAllCount": "Ver los {count} en la app",
+      "yes": "Sí",
+      "no": "No",
+      "errors": {
+        "not_configured": "Un admin tiene que cargar la URL de datos de esta tarjeta en Ajustes.",
+        "unsafe_url": "La URL de datos de esta tarjeta apunta a una dirección a la que el CRM no llama.",
+        "timeout": "La app tardó demasiado en contestar.",
+        "http_error": "La app contestó con un error ({status}).",
+        "bad_response": "La app contestó en un formato que la tarjeta no entiende.",
+        "unreachable": "No se pudo llegar a la app.",
+        "failed": "No se pudo cargar esta tarjeta."
       }
     }
   },

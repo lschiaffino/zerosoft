@@ -782,6 +782,7 @@ export default async function ContactDetailPage(props: {
   const ownCards = customCardNodes(recordLayout, {
     prefix: 'contact',
     endpoint: `/api/crm/contacts/${contact.id}`,
+    record: { entity: 'contacts', id: contact.id },
     fieldByKey,
     custom,
     conditions,

@@ -6734,7 +6734,8 @@
     "cardType": "Card type",
     "cardTypes": {
       "properties": "Properties",
-      "report": "Report"
+      "report": "Report",
+      "app": "App"
     },
     "deleteCard": "Delete card",
     "deleteCardConfirm": "Delete the card \"{name}\"? It leaves the record and any tabs it is in.",
@@ -6756,6 +6757,33 @@
         "report_missing": "The report for this card no longer exists.",
         "hidden_field": "This report uses properties you do not have permission to see.",
         "report_failed": "The report could not be loaded. Try again later."
+      }
+    },
+    "cardUrl": "Data URL",
+    "cardUrlInvalid": "Enter a full http or https address.",
+    "appCardsHelp": "An app card shows what your own system returns for the open record: when someone opens it, the CRM asks the data URL and draws the items, properties and links it sends back.",
+    "appCardUrlHelp": "It gets a signed GET with the record type and id, the workspace, the person and a few properties, and answers JSON in the HubSpot CRM card format. Anyone who opens Settings can see this address: do not put keys in it, check the signature instead.",
+    "appCardSecret": "Signing secret",
+    "appCardSecretShow": "Show secret",
+    "appCardSecretRotate": "Change secret",
+    "appCardSecretRotateConfirm": "The current secret stops working right away.",
+    "appCardSecretHelp": "Each request carries Zerosoft-Signature: t=(unix time),v1=(hex HMAC-SHA256 of \"t.url\" with this secret).",
+    "appCard": {
+      "loading": "Loading from the app...",
+      "retry": "Try again",
+      "empty": "The app has nothing for this record.",
+      "seeAll": "See all in the app",
+      "seeAllCount": "See all {count} in the app",
+      "yes": "Yes",
+      "no": "No",
+      "errors": {
+        "not_configured": "An admin has to add the data URL of this card in Settings.",
+        "unsafe_url": "The data URL of this card points to an address the CRM does not call.",
+        "timeout": "The app took too long to answer.",
+        "http_error": "The app answered with an error ({status}).",
+        "bad_response": "The app answered in a format the card does not understand.",
+        "unreachable": "Could not reach the app.",
+        "failed": "Could not load this card."
       }
     }
   },

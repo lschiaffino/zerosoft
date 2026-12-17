@@ -91,10 +91,13 @@ export function newCustomTabId(): CustomTabId {
  *   en línea igual que en "Acerca de";
  * - `report`: un reporte propio del CRM (Reportes › Propios) filtrado al
  *   registro abierto (solo contactos, empresas y negocios: los objetos que
- *   conocen los reportes).
+ *   conocen los reportes);
+ * - `app`: una tarjeta cuyo contenido sirve una app propia (las app cards de
+ *   HubSpot): al abrir la ficha, el servidor pide `url` firmada con el
+ *   registro y dibuja lo que la app devuelve (lib/crm-app-cards.ts).
  */
 export type CustomCardId = `card_${string}`;
-export const CUSTOM_CARD_TYPES = ['properties', 'report'] as const;
+export const CUSTOM_CARD_TYPES = ['properties', 'report', 'app'] as const;
 export type CustomCardType = (typeof CUSTOM_CARD_TYPES)[number];
 export interface RecordCustomCard {
   id: CustomCardId;
@@ -104,6 +107,24 @@ export interface RecordCustomCard {
   properties: string[];
   /** Reporte propio de la tarjeta de reporte; null si se borró o falta elegirlo. */
   reportId: string | null;
+  /** URL que sirve el contenido de la tarjeta de app (http/https); null si falta. Las demás no la llevan. */
+  url?: string | null;
+}
+
+export const MAX_CARD_URL = 500;
+
+/** URL de una tarjeta de app: http(s), sin usuario ni contraseña, hasta MAX_CARD_URL caracteres. null si no sirve. */
+export function cleanAppCardUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const v = raw.trim();
+  if (!v || v.length > MAX_CARD_URL) return null;
+  try {
+    const u = new URL(v);
+    if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.username || u.password) return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
 }
 
 export const MAX_CUSTOM_CARDS = 10;
@@ -330,8 +351,8 @@ export interface SanitizeOptions {
 /**
  * Tarjetas armadas limpias: id válido y sin repetir, nombre de 1 a
  * MAX_CARD_NAME caracteres, tipo conocido (las de reporte solo en contactos,
- * empresas y negocios), propiedades que existen y sin repetir, como mucho
- * MAX_CUSTOM_CARDS.
+ * empresas y negocios), propiedades que existen y sin repetir, la URL de las
+ * de app (http/https o null), como mucho MAX_CUSTOM_CARDS.
  */
 export function sanitizeCustomCards(
   entity: RecordLayoutEntity,
@@ -353,7 +374,8 @@ export function sanitizeCustomCards(
       type === 'properties' ? sanitizeKeys(strings(card.properties), ABOUT_PROPERTIES[kind], customNames, MAX_CARD_PROPERTIES) : [];
     let reportId = type === 'report' && typeof card.reportId === 'string' && REPORT_ID_RE.test(card.reportId) ? card.reportId : null;
     if (reportId && reportIds && !reportIds.has(reportId)) reportId = null;
-    out.push({ id: card.id, name, type, properties, reportId });
+    if (type === 'app') out.push({ id: card.id, name, type, properties, reportId, url: cleanAppCardUrl(card.url) });
+    else out.push({ id: card.id, name, type, properties, reportId });
     if (out.length >= MAX_CUSTOM_CARDS) break;
   }
   return out;
