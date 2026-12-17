@@ -24,6 +24,8 @@ import {
   branchFor,
   clip,
   cleanFiles,
+  cleanNotes,
+  followUpPrompt,
   isActive,
   isBranchName,
   isRepoName,
@@ -35,6 +37,7 @@ import {
   type ChangedFile,
   type CrewAgent,
   type CrewStatus,
+  type DiffNote,
   type RepoEnvDto,
   type RepoOption,
   type TaskDto,
@@ -559,13 +562,15 @@ export async function updateTask(actor: CrewActor, id: string, input: { title?: 
  * VM nueva en el mismo commit base, le pone los archivos que dejó el agente y le pasa los pedidos anteriores.
  * Una escritura (compare-and-set sobre el estado y la ronda: dos clics no arrancan dos rondas).
  */
-export async function followUpTask(actor: CrewActor, id: string, input: { prompt: string }): Promise<TaskDto & { log: string; turns: TurnDto[] }> {
+export async function followUpTask(actor: CrewActor, id: string, input: { prompt: string; notes?: DiffNote[] }): Promise<TaskDto & { log: string; turns: TurnDto[] }> {
   const row = await readable(actor, id, true);
   if (isActive(row.status)) throw new CrewError('still_running', 409);
   const round = Number(row.round) || 0;
   if (round >= LIMITS.followUps) throw new CrewError('too_many_follow_ups', 409);
-  const prompt = clip(input.prompt.trim(), LIMITS.prompt);
+  // Las notas del diff van dentro del pedido; si no entran, se avisa en vez de cortar notas sin decir nada.
+  const prompt = followUpPrompt(input.prompt, cleanNotes(input.notes));
   if (!prompt) throw new CrewError('prompt_required', 400);
+  if (prompt.length > LIMITS.prompt) throw new CrewError('notes_too_long', 400);
   const runner = runnerState();
   if (!runner.ready) throw new CrewError('runner_not_configured', 503);
   if (!runner.agents.includes(agentOf(row.agent))) throw new CrewError('agent_not_available', 400);

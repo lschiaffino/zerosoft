@@ -63,14 +63,22 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   subida, nada por tick. Diferencia con Orca: Orca sigue la misma sesión viva del agente; acá el agente no recuerda su
   razonamiento, solo los pedidos y el árbol. Falta: VM persistente o guardar la sesión de Claude Code para `--resume`.
 
+- **2026-12-17 · Notas en líneas del diff.** En Cambios, la dueña de una tarea terminada toca el + de cualquier línea
+  (agregada, borrada o de contexto) y deja una nota; queda debajo de la línea, se edita y se borra. Las notas salen con
+  el próximo seguimiento, con o sin texto: el servidor las arma dentro del pedido (archivo, línea, la línea de código y
+  la nota, en inglés como el resto de las instrucciones del agente). Hasta 30 notas de 1000 caracteres; si no entran en
+  un pedido, avisa en vez de cortarlas. Mientras no salen son un borrador de ese navegador (`localStorage` por tarea y
+  ronda): cero escrituras en la base hasta el seguimiento, que ya escribía una. Quien la ve compartida no ve el +.
+  Diferencia con Orca: Orca guarda las notas en el workspace y se le pueden mandar al agente que sigue vivo; acá
+  viajan con una ronda nueva. Falta: notas sobre un rango de líneas y verlas en otro dispositivo antes de mandarlas.
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
    sesión de Claude Code (`--resume`) para que recuerde su razonamiento.
-2. **Notas en líneas del diff que vuelven al agente** (el corazón de la revisión de Orca), con un pedido de
-   seguimiento armado con las notas.
+2. ~~Notas en líneas del diff que vuelven al agente~~ (hecho el 2026-12-17). Pendiente: rangos de líneas.
 3. **Checks en rojo y comentarios del review al agente**: leer el PR (Fleet ya trae checks) y arrancar un seguimiento.
-4. **Arrancar una tarea desde un issue** de GitHub o de Track (el Linear de la suite), con el issue en el pedido.
+4. **Arrancar una tarea desde un issue** de GitHub (desde Track ya se puede: Empezar en Crew y delegar al agente).
 5. **Aviso cuando termina o te necesita**: notificación de la suite y, como Fleet, WhatsApp a vos mismo.
 6. **Más agentes** (OpenCode, Gemini CLI, Cursor CLI, Amp) y elegir modelo por tarea.
 7. **Mensaje de commit y descripción del PR redactados desde el diff** con el modelo.

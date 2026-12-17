@@ -7,7 +7,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import { canFollowUp, canPushPr, isActive, LIMITS, type TaskDto, type TurnDto } from '@/lib/crew/types';
+import { canFollowUp, canPushPr, cleanNotes, isActive, LIMITS, type DiffNote, type TaskDto, type TurnDto } from '@/lib/crew/types';
 import { api, StatusMark, useAgo, useErrorText } from './ui';
 import DiffView from './DiffView';
 
@@ -19,7 +19,8 @@ type FullTask = TaskDto & { log: string; turns: TurnDto[] };
  * Una tarea: la terminal (la salida del agente en vivo mientras corre, la cola guardada cuando terminó), los cambios
  * (diff contra la rama base) y las acciones de quien la creó: abrir el PR, cancelar, compartir, renombrar y borrar.
  * Cuando termina, quien la creó le manda un pedido de seguimiento: retoma en la misma rama con los cambios que ya hizo,
- * y las rondas anteriores quedan arriba, con su pedido y su salida. Quien la ve compartida la lee, nada más.
+ * y las rondas anteriores quedan arriba, con su pedido y su salida. En los cambios deja notas en líneas del diff que
+ * salen con ese seguimiento (mientras tanto son un borrador en este navegador). Quien la ve compartida la lee, nada más.
  */
 /** El issue de Track del que salió la tarea, si quien mira lo ve en Track (lo resuelve la página). */
 export interface CrewTrackIssue {
@@ -45,6 +46,8 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [turns, setTurns] = useState<TurnDto[]>(initial.turns);
   const [followUp, setFollowUp] = useState('');
+  const [notes, setNotes] = useState<DiffNote[]>([]);
+  const followRef = useRef<HTMLTextAreaElement>(null);
   const termRef = useRef<HTMLPreElement>(null);
   const stick = useRef(true);
 
@@ -83,6 +86,28 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
     es.onerror = () => setLive(false);
     return () => es.close();
   }, [active, initial.id, reload]);
+
+  // Las notas del diff son un borrador de este navegador hasta que salen con un seguimiento (nada en la base).
+  // Van atadas a la ronda: un seguimiento cambia el diff y las notas viejas ya no apuntan a nada.
+  const notesKey = `crew-notes:${initial.id}:${task.round}`;
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(notesKey);
+      setNotes(raw ? cleanNotes(JSON.parse(raw) as DiffNote[]) : []);
+    } catch {
+      setNotes([]);
+    }
+  }, [notesKey]);
+  const changeNotes = (next: DiffNote[]) => {
+    const clean = cleanNotes(next);
+    setNotes(clean);
+    try {
+      if (clean.length) window.localStorage.setItem(notesKey, JSON.stringify(clean));
+      else window.localStorage.removeItem(notesKey);
+    } catch {
+      // Sin almacenamiento (ventana privada): las notas viven mientras la página está abierta.
+    }
+  };
 
   // La terminal sigue el final mientras quien mira no subió.
   useEffect(() => {
@@ -135,10 +160,11 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
   // Seguimiento: la tarea vuelve a la cola en la misma rama; la terminal arranca de cero y el diff se vuelve a pedir.
   const sendFollowUp = async () => {
     const prompt = followUp.trim();
-    if (!prompt || busy !== null) return;
-    const r = await act('followUp', `/api/crew/tasks/${task.id}/follow-up`, { method: 'POST', json: { prompt } });
+    if ((!prompt && !notes.length) || busy !== null) return;
+    const r = await act('followUp', `/api/crew/tasks/${task.id}/follow-up`, { method: 'POST', json: { prompt, notes } });
     const next = (r?.data as { task?: FullTask } | undefined)?.task;
     if (!next) return;
+    changeNotes([]);
     setTurns(next.turns);
     setLog('');
     setDiff(null);
@@ -148,6 +174,7 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
     stick.current = true;
   };
 
+  const notesOn = canFollowUp(task);
   const canPr = task.mine && task.status === 'done' && task.filesChanged > 0 && !task.prUrl;
   const canPush = canPushPr(task);
   const actions = task.mine ? (
@@ -375,7 +402,27 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
               {t('task.loadingDiff')}
             </p>
           ) : diff.patch ? (
-            <DiffView patch={diff.patch} truncated={diff.truncated} />
+            <>
+              {notesOn && (
+                <div className="cw-notes-bar" role="status" data-testid="crew-notes-bar">
+                  <span className="ui-help">{notes.length ? t('notes.pending', { n: notes.length }) : t('notes.hint')}</span>
+                  {notes.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => {
+                        followRef.current?.scrollIntoView({ block: 'center' });
+                        followRef.current?.focus({ preventScroll: true });
+                      }}
+                      data-testid="crew-notes-write"
+                    >
+                      {t('notes.write')}
+                    </button>
+                  )}
+                </div>
+              )}
+              <DiffView patch={diff.patch} truncated={diff.truncated} notes={notesOn ? notes : []} onNotes={notesOn ? changeNotes : undefined} />
+            </>
           ) : (
             <EmptyState compact body={t('task.noChanges')} />
           )}
@@ -393,6 +440,7 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
           <label className="ui-field">
             <span className="label">{t('follow.label')}</span>
             <textarea
+              ref={followRef}
               className="input cw-follow-input"
               rows={3}
               maxLength={LIMITS.prompt}
@@ -414,8 +462,18 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
             </span>
           </label>
           <div className="cw-follow-foot">
-            <button type="submit" className="btn btn-primary" disabled={busy !== null || !followUp.trim()} data-testid="crew-follow-up-send">
-              {busy === 'followUp' ? t('follow.sending') : t('follow.send')}
+            {notes.length > 0 && (
+              <>
+                <span className="ui-help cw-follow-notes" data-testid="crew-follow-up-notes" data-count={notes.length}>
+                  {t('notes.pending', { n: notes.length })}
+                </span>
+                <button type="button" className="btn" disabled={busy !== null} onClick={() => changeNotes([])} data-testid="crew-notes-discard">
+                  {t('notes.discard')}
+                </button>
+              </>
+            )}
+            <button type="submit" className="btn btn-primary" disabled={busy !== null || (!followUp.trim() && !notes.length)} data-testid="crew-follow-up-send">
+              {busy === 'followUp' ? t('follow.sending') : notes.length && !followUp.trim() ? t('follow.sendNotes') : t('follow.send')}
             </button>
           </div>
         </form>

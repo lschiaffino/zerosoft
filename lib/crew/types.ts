@@ -51,6 +51,12 @@ export const LIMITS = {
   setup: 4000,
   /** Minutos que puede tardar la preparación del entorno antes de que se corte. */
   setupMinutes: 10,
+  /** Notas en líneas del diff que viajan con un seguimiento. */
+  notes: 30,
+  /** Texto de una nota, en caracteres. */
+  note: 1000,
+  /** La línea de código que se copia en la nota, en caracteres. */
+  noteCode: 200,
 } as const;
 
 /** Una ronda anterior de una tarea: el pedido original o un seguimiento, ya terminada. */
@@ -313,6 +319,61 @@ export function parsePatch(patch: string): DiffFile[] {
     }
   }
   return files;
+}
+
+// ---------- Notas en el diff ----------
+
+/**
+ * Una nota de quien revisa sobre una línea del diff. Vive en el navegador (borrador) hasta que sale con un seguimiento:
+ * ahí se vuelve parte del pedido al agente. Las líneas agregadas y de contexto se cuentan con la numeración nueva; las
+ * borradas, con la vieja.
+ */
+export interface DiffNote {
+  path: string;
+  kind: 'add' | 'del' | 'ctx';
+  line: number;
+  code: string;
+  text: string;
+}
+
+/** La identidad de una línea del diff: archivo, lado y número. Una nota por línea. */
+export function noteKey(n: Pick<DiffNote, 'path' | 'kind' | 'line'>): string {
+  return `${n.path}\n${n.kind === 'del' ? 'o' : 'n'}${n.line}`;
+}
+
+/** Las notas que mandó el navegador, limpias: sin vacías, sin repetidas por línea, recortadas y en orden de archivo y línea. */
+export function cleanNotes(raw: readonly DiffNote[] | undefined): DiffNote[] {
+  const byKey = new Map<string, DiffNote>();
+  for (const n of raw ?? []) {
+    const text = clip(String(n.text ?? '').trim(), LIMITS.note);
+    const path = String(n.path ?? '').trim();
+    const line = Math.trunc(Number(n.line));
+    if (!text || !path || !Number.isFinite(line) || line < 1) continue;
+    const kind = n.kind === 'add' || n.kind === 'del' ? n.kind : 'ctx';
+    const note: DiffNote = { path, kind, line, code: clip(String(n.code ?? '').replace(/\s+$/, ''), LIMITS.noteCode), text };
+    byKey.set(noteKey(note), note);
+  }
+  return [...byKey.values()]
+    .sort((a, b) => (a.path === b.path ? a.line - b.line : a.path < b.path ? -1 : 1))
+    .slice(0, LIMITS.notes);
+}
+
+/**
+ * El pedido de seguimiento con las notas del diff. El texto para el agente va en inglés, como el resto de sus
+ * instrucciones; cada nota dice archivo, línea, la línea de código y lo que pidió la persona.
+ */
+export function followUpPrompt(prompt: string, notes: readonly DiffNote[]): string {
+  const text = prompt.trim();
+  if (!notes.length) return text;
+  const lead = text
+    ? 'Also address these review notes on the current diff. Each one points at a line of the changes:'
+    : 'Address these review notes on the current diff. Each one points at a line of the changes:';
+  const items = notes.map((n, i) => {
+    const where = n.kind === 'del' ? `removed line ${n.line} (old numbering)` : n.kind === 'add' ? `added line ${n.line}` : `line ${n.line}`;
+    const code = n.code.trim() ? [`   > ${n.code}`] : [];
+    return [`${i + 1}. ${n.path}, ${where}:`, ...code, `   ${n.text.replace(/\n/g, '\n   ')}`].join('\n');
+  });
+  return [...(text ? [text, ''] : []), lead, ...items].join('\n');
 }
 
 // ---------- Seguimientos ----------

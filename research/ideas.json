@@ -3946,7 +3946,9 @@
     "description": "Orca lets you comment on lines of the agent's diff and sends those notes back to the agent as its next request (https://orca.dev/docs). Our Changes tab shows the diff file by file with line numbers but is read only (components/crew/DiffView.tsx). Without notes, a reviewer has to retype which file and line each correction is about. First scope: click a line number to write a note, list the notes in a panel, and a button that builds a follow-up prompt from them (path, line, text). It depends on follow-up prompts on the same branch.",
     "product": "crew",
     "kind": "idea",
-    "parity": "diff-notes"
+    "parity": "diff-notes",
+    "status": "done",
+    "changelog": "2026-12-17-2246-crew-diff-notes"
   },
   {
     "title": "Crew: Send failing checks and review comments from the PR back to the agent",

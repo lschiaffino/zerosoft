@@ -60,6 +60,7 @@ const KNOWN_ERRORS = new Set([
   'branch_moved',
   'restore_failed',
   'setup_failed',
+  'notes_too_long',
   'forbidden',
 ]);
 

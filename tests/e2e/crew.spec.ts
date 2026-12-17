@@ -216,6 +216,78 @@ test('seguir con el agente: misma rama, las rondas arriba y los cambios nuevos a
   await check(page, 'crew follow-up 390', { tap: true });
 });
 
+test('notas en líneas del diff: se guardan, se editan y salen al agente con el seguimiento', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const task = await createTask(page.request, { title: `Crew notes ${uid()}`, prompt: 'Add a getting started section to the README.' });
+  await waitDone(page.request, task.id);
+  await page.goto(`/en/app/crew/t/${task.id}`, { waitUntil: 'networkidle' });
+  await page.getByTestId('crew-tab-changes').click();
+  await expect(page.getByTestId('crew-diff')).toBeVisible();
+  await expect(page.getByTestId('crew-notes-bar')).toBeVisible();
+
+  // Esc cierra la nota sin guardar y el foco vuelve al botón de la línea.
+  const add = page.getByTestId('crew-note-add').nth(2);
+  await add.click();
+  await expect(page.getByTestId('crew-note-input')).toBeFocused();
+  await page.getByTestId('crew-note-input').fill('never saved');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('crew-note-form')).toHaveCount(0);
+  await expect(add).toBeFocused();
+  await expect(page.getByTestId('crew-note')).toHaveCount(0);
+
+  // Ctrl + Enter la guarda debajo de la línea; el seguimiento la cuenta.
+  await add.click();
+  await page.getByTestId('crew-note-input').fill('Say which Node version.');
+  await page.getByTestId('crew-note-input').press('Control+Enter');
+  await expect(page.getByTestId('crew-note')).toHaveCount(1);
+  await expect(page.getByTestId('crew-follow-up-notes')).toHaveAttribute('data-count', '1');
+  await expect(page.getByTestId('crew-follow-up-send')).toBeEnabled();
+
+  // Es un borrador del navegador: sigue ahí al recargar. Editar cambia la misma nota.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByTestId('crew-tab-changes').click();
+  await expect(page.getByTestId('crew-note')).toHaveCount(1);
+  await page.getByTestId('crew-note-edit').click();
+  await page.getByTestId('crew-note-input').fill('Say which Node version, and link the docs.');
+  await page.getByTestId('crew-note-save').click();
+  await expect(page.getByTestId('crew-note')).toHaveCount(1);
+
+  // Otra nota y la borra.
+  await page.getByTestId('crew-note-add').nth(3).click();
+  await page.getByTestId('crew-note-input').fill('Remove me');
+  await page.getByTestId('crew-note-save').click();
+  await expect(page.getByTestId('crew-note')).toHaveCount(2);
+  await page.getByTestId('crew-note-delete').nth(1).click();
+  await expect(page.getByTestId('crew-note')).toHaveCount(1);
+
+  // A 390 con la nota abierta, sin scroll lateral.
+  await page.setViewportSize(PHONE);
+  await page.getByTestId('crew-note-edit').click();
+  await settle(page);
+  await check(page, 'crew diff note 390');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 860 });
+
+  // "Escribir el pedido" lleva al seguimiento; se manda solo con las notas.
+  await page.getByTestId('crew-notes-write').click();
+  await expect(page.getByTestId('crew-follow-up-input')).toBeFocused();
+  await page.getByTestId('crew-follow-up-send').click();
+  await expect(page.getByTestId('crew-follow-up')).toHaveCount(0);
+  const sent = await ok<{ task: { round: number; currentPrompt: string } }>(page.request.get(`/api/crew/tasks/${task.id}`));
+  expect(sent.task.round).toBe(1);
+  expect(sent.task.currentPrompt).toContain('README.md');
+  expect(sent.task.currentPrompt).toContain('Say which Node version, and link the docs.');
+  expect(sent.task.currentPrompt).not.toContain('Remove me');
+  await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+
+  // Las notas salieron: el diff nuevo empieza sin notas.
+  await page.getByTestId('crew-tab-changes').click();
+  await expect(page.getByTestId('crew-diff')).toBeVisible();
+  await expect(page.getByTestId('crew-note')).toHaveCount(0);
+  await expect(page.getByTestId('crew-follow-up-notes')).toHaveCount(0);
+});
+
 test('seguimientos: solo la dueña, y nunca mientras trabaja', async ({ page, browser, baseURL }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);
@@ -232,6 +304,10 @@ test('seguimientos: solo la dueña, y nunca mientras trabaja', async ({ page, br
     await other.goto(`/en/app/crew/t/${task.id}`, { waitUntil: 'networkidle' });
     await expect(other.getByTestId('crew-title')).toBeVisible();
     await expect(other.getByTestId('crew-follow-up')).toHaveCount(0);
+    // Quien la ve compartida lee el diff sin poder dejar notas.
+    await other.getByTestId('crew-tab-changes').click();
+    await expect(other.getByTestId('crew-diff')).toBeVisible();
+    await expect(other.getByTestId('crew-note-add')).toHaveCount(0);
   } finally {
     await ctx.close();
   }
