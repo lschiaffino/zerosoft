@@ -401,6 +401,15 @@
       "blur": "Blur",
       "color": "Shadow color"
     },
+    "geometry": {
+      "title": "Size and position",
+      "x": "X",
+      "y": "Y",
+      "w": "Width",
+      "h": "Height",
+      "rotation": "Rotation",
+      "lock": "Keep proportions"
+    },
     "position": "Position",
     "arrange": "Arrange",
     "z": {

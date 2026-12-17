@@ -4063,5 +4063,49 @@
     "parity": "drafts-view",
     "status": "done",
     "changelog": "2026-12-16-1733-inbox-drafts-view"
+  },
+  {
+    "title": "Design: Add numeric X, Y, size and rotation fields to Position",
+    "description": "Canva's Position panel lets you type exact values for the selected element. Design only had drag handles and 1 px arrow nudges, so placing two logos at the same offset or sizing to 1200 px was guesswork (components/design/Toolbar.tsx). A small team making social posts needs repeatable placement. First scope: X, Y, width, height and rotation fields with a keep proportions switch in the Position popover.",
+    "product": "design",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-17-1230-design-position-fields"
+  },
+  {
+    "title": "Design: Copy style from one element and paste it onto others",
+    "description": "Canva has a Copy style button in the toolbar that copies an element's look (https://www.canva.com/help/copy-style/), plus Cmd+Alt+C and Cmd+Alt+V for text. Design has copy, paste and duplicate of whole elements (components/design/useEditor.ts) but no way to move only the fill, stroke, font or shadow to another element. Restyling ten headings to match one is repetitive for a small team. First scope: a Copy style and Paste style pair in the toolbar and the shortcuts, applying the shared properties of the same element type.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Add gradient fills for shapes and page backgrounds",
+    "description": "Canva lets you switch a color from Solid to Gradient on shapes and backgrounds (https://www.canva.com/help/creating-using-gradients/), with several color stops. Design fills are a single hex color (ShapeEl.fill and DesignPage.background.color in lib/design-model.ts), so a hero banner needs a stock image. Gradients are the cheapest way to make a flat post look finished. First scope: two stops and an angle, rendered in the SVG stage, the public view and the PNG, JPG and PDF exports.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Add alt text and a decorative flag to images and shapes",
+    "description": "Canva lets you set alternative text of up to 250 characters, or mark an element as decorative, and carries it into PDF, HTML and share links (https://www.canva.com/help/using-alt-text/). Design images have no description field in lib/design-model.ts, so the public view at components/design/DesignPublicView.tsx renders them without text for screen readers. Teams that publish designs publicly need this for accessibility. First scope: an alt text field in the toolbar for images, written to the public view and the exported PDF.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Add presenter notes to each page",
+    "description": "Canva keeps notes per page that show in Presenter View, and they can be written by hand or generated (https://www.canva.com/design-school/resources/remote-control-notes). Design has Present mode (components/design/Present.tsx) with page counter and arrows but no place for speaker notes. A founder presenting a deck from Design has to keep a second document open. First scope: a notes field per page stored in the design JSON and a notes strip in the presentation view, visible only to editors.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Add a QR code element that points to a URL",
+    "description": "Canva has a QR code app that inserts a code for a link into the design. Design has shapes, icons, text and images but no generated code element (lib/design-factories.ts), so a flyer needs a QR made elsewhere and uploaded. Small teams print flyers, menus and event posters all the time. First scope: a QR element with a URL field, foreground and background colors, rendered as vector paths so it exports sharp in PNG, SVG and PDF.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Show the colors already used in a design in every color picker",
+    "description": "Canva shows the colors already used in the design at the top of the color picker, so you can reuse them in one click. In Design the color field (components/design/ui.tsx) offers the brand kit colors and a native picker, so matching a color used on another page means retyping the hex. First scope: a Document colors row in every color popover, built from the fills, strokes, text colors and backgrounds on all pages, sorted by use.",
+    "product": "design",
+    "kind": "idea"
   }
 ]
