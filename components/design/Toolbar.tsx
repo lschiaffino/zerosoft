@@ -1,8 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { DESIGN_FONTS, FONT_WEIGHTS } from '@/lib/design-fonts';
-import { DEFAULT_SHADOW, FONT_KEYS, SHAPES, zoomCrop, type DesignElement, type DesignShadow, type FontKey, type ImageEl, type Mask, type ShapeKind } from '@/lib/design-model';
+import { boxPatch, DEFAULT_SHADOW, FONT_KEYS, SHAPES, zoomCrop, type DesignElement, type DesignShadow, type FontKey, type BoxField, type ImageEl, type Mask, type ShapeKind } from '@/lib/design-model';
 import { ColorField, G, Glyph, Popover } from './ui';
 import type { Editor, Patch } from './useEditor';
 
@@ -225,6 +226,7 @@ export default function Toolbar({
       <Popover label={t('position')} button={<span>{t('position')}</span>} align="right" testId="design-position">
         {(close) => (
           <div className="dz-pop-grid">
+            {one && <PositionFields el={one} ed={ed} />}
             <p className="dz-pop-h">{t('arrange')}</p>
             {(['forward', 'backward', 'front', 'back'] as const).map((m) => (
               <button key={m} type="button" className="btn btn-ghost btn-sm" onClick={() => ed.zorder(m)}>
@@ -371,5 +373,47 @@ function ShadowControl({ sel, patch, label, t }: { sel: DesignElement[]; patch: 
         </div>
       )}
     </Popover>
+  );
+}
+
+/** Campos numéricos de posición, tamaño y giro del elemento elegido. */
+function PositionFields({ el, ed }: { el: DesignElement; ed: Editor }) {
+  const t = useTranslations('design.toolbar');
+  const [lock, setLock] = useState(true);
+  const fields: BoxField[] = ['x', 'y', 'w', ...(el.type === 'text' || el.type === 'line' ? [] : (['h'] as BoxField[])), 'rotation'];
+  const ratioable = el.type !== 'text' && el.type !== 'line';
+  const commit = (field: BoxField, raw: string) => {
+    if (raw.trim() === '') return;
+    const p = boxPatch(el, field, Number(raw), lock);
+    if (p) ed.patchSelected(p as Patch);
+  };
+  return (
+    <>
+      <p className="dz-pop-h">{t('geometry.title')}</p>
+      {fields.map((f) => (
+        <label key={f} className="dz-pos-field">
+          <span>{t(`geometry.${f}`)}</span>
+          <input
+            key={`${el.id}-${f}-${el[f]}`}
+            className="input dz-tb-num"
+            type="number"
+            step={f === 'rotation' ? 1 : 0.1}
+            defaultValue={Math.round(el[f] * 10) / 10}
+            disabled={el.locked}
+            onBlur={(e) => commit(f, e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            }}
+            data-testid={`design-pos-${f}`}
+          />
+        </label>
+      ))}
+      {ratioable && (
+        <label className="dz-pos-lock">
+          <input type="checkbox" checked={lock} onChange={(e) => setLock(e.target.checked)} data-testid="design-pos-lock" />
+          <span>{t('geometry.lock')}</span>
+        </label>
+      )}
+    </>
   );
 }

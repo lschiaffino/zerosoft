@@ -261,6 +261,7 @@
   "scheduled": {
     "onlySender": "Só para quem escreveu",
     "bcc": "Cco: {list}",
+    "stopOnReply": "Cancela se responderem",
     "title": "Mensagens agendadas",
     "at": "Sai {when}",
     "status": { "pending": "Pendente", "sending": "Enviando", "sent": "Enviada", "failed": "Não saiu", "missed": "Passou do horário", "cancelled": "Cancelada" },
@@ -891,6 +892,9 @@
     "uploadFailed": "Não foi possível enviar o arquivo. Tente de novo.",
     "emptyPart": "Cada mensagem precisa de texto ou de um arquivo.",
     "whenFirst": "Quando sai a primeira",
+    "stopOnReply": "Cancelar se responder",
+    "stopOnReplyHint": "Se a pessoa escrever antes de uma mensagem sair, ela e as seguintes não saem.",
+    "stopOnReplyHintWa": "Se a conversa escrever antes de uma mensagem sair, ela e as seguintes não saem. Num grupo, vale a mensagem de qualquer membro.",
     "schedule": "Programar",
     "save": "Salvar",
     "edit": "Editar",

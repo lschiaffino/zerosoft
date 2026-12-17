@@ -1484,7 +1484,11 @@
       "high": "Alta"
     },
     "fromCrm": "Do CRM",
-    "fromCrmHint": "Tarefa do contato ou da empresa deste chat no CRM"
+    "fromCrmHint": "Tarefa do contato ou da empresa deste chat no CRM",
+    "unlessReply": "Só se não responder",
+    "unlessReplyHint": "Se a conversa escrever antes desse horário, a tarefa fica concluída e ninguém recebe o aviso. Num grupo, vale a mensagem de qualquer membro.",
+    "ifNoReply": "Se não responder",
+    "replied": "Concluída: respondeu"
   },
   "ticketFields": {
     "filter": "Filtrar por campo",
@@ -1834,7 +1838,11 @@
     "voicePlay": "Ouvir a mensagem de voz",
     "voiceStop": "Pausar",
     "voicePlayFailed": "Não foi possível reproduzir o áudio.",
-    "voiceTooShort": "Grave pelo menos um segundo para agendar."
+    "voiceTooShort": "Grave pelo menos um segundo para agendar.",
+    "stopOnReply": "Cancelar se responder",
+    "stopOnReplyHint": "Se a conversa escrever antes do horário agendado, esta mensagem não sai. Num grupo, vale a mensagem de qualquer membro.",
+    "stopOnReplyOn": "Será cancelada se responderem antes.",
+    "stopOnReplyOff": "Sai mesmo se responderem."
   },
   "polls": {
     "button": "Enquete",

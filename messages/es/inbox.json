@@ -261,6 +261,7 @@
   "scheduled": {
     "onlySender": "Solo a quien escribió",
     "bcc": "Cco: {list}",
+    "stopOnReply": "Se cancela si responde",
     "title": "Mensajes programados",
     "at": "Sale {when}",
     "status": { "pending": "Pendiente", "sending": "Enviando", "sent": "Enviado", "failed": "No salió", "missed": "Se pasó la hora", "cancelled": "Cancelado" },
@@ -891,6 +892,9 @@
     "uploadFailed": "No se pudo subir el archivo. Probá de nuevo.",
     "emptyPart": "Cada mensaje necesita texto o un archivo.",
     "whenFirst": "Cuándo sale el primero",
+    "stopOnReply": "Cancelar si responde",
+    "stopOnReplyHint": "Si escribe antes de que salga un mensaje, ese y los siguientes no salen.",
+    "stopOnReplyHintWa": "Si el chat escribe antes de que salga un mensaje, ese y los siguientes no salen. En un grupo cuenta el mensaje de cualquier miembro.",
     "schedule": "Programar",
     "save": "Guardar",
     "edit": "Editar",

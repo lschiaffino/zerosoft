@@ -1484,7 +1484,11 @@
       "high": "High"
     },
     "fromCrm": "From the CRM",
-    "fromCrmHint": "Task on this chat’s contact or company in the CRM"
+    "fromCrmHint": "Task on this chat’s contact or company in the CRM",
+    "unlessReply": "Only if they don't reply",
+    "unlessReplyHint": "If the chat writes before that time, the task is marked done and nobody gets a reminder. In a group, any member's message counts.",
+    "ifNoReply": "If no reply",
+    "replied": "Done: they replied"
   },
   "ticketFields": {
     "filter": "Filter by field",
@@ -1834,7 +1838,11 @@
     "voicePlay": "Listen to the voice note",
     "voiceStop": "Pause",
     "voicePlayFailed": "The audio could not be played.",
-    "voiceTooShort": "Record at least one second to schedule it."
+    "voiceTooShort": "Record at least one second to schedule it.",
+    "stopOnReply": "Cancel if they reply",
+    "stopOnReplyHint": "If the chat writes before the scheduled time, this message is not sent. In a group, any member's message counts.",
+    "stopOnReplyOn": "It will be cancelled if they reply first.",
+    "stopOnReplyOff": "It will be sent even if they reply."
   },
   "polls": {
     "button": "Poll",

@@ -17,6 +17,7 @@ import { iJson, parseBody, withOwner, withOwnerWs } from '@/lib/inbox/http';
 import { internalVersion, isInternalHandle, loadInternalSet } from '@/lib/internal-contacts';
 import { threadPatchSchema } from '@/lib/inbox/schemas';
 import { threadAction } from '@/lib/inbox/send';
+import { stopReplied } from '@/lib/inbox/schedule';
 import { markChatReadOnWhatsapp } from '@/lib/inbox/wa-actions';
 import { noteThreadPicture, refreshStaleInfo, waDetails } from '@/lib/inbox/wa-meta';
 import { waProviderFor } from '@/lib/inbox/whatsapp';
@@ -129,7 +130,8 @@ async function buildDetail(owner: string, ws: string, key: ThreadKey, lines: Cha
     internalP,
     timer.step('thread', getThread(owner, id, internalP)),
     timer.step('messages', listMessages(owner, id, { around })),
-    timer.step('scheduled', listScheduled(owner, id)),
+    // "Cancelar si responde": si ya respondió, lo que se cancela no aparece abajo de la conversación.
+    timer.step('scheduled', stopReplied(new Date(), { owner, threadId: id }).catch(() => 0).then(() => listScheduled(owner, id))),
     timer.step(
       'wa',
       Promise.all([rowP, accountP]).then(([r, a]) => (a ? waDetails(owner, r, a) : null)),
