@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
-import { BOARD_MAX_SCENE_BYTES, type BoardDetail, type BoardScene } from '@/lib/boards-types';
+import { BOARD_MAX_SCENE_BYTES, SCHEMATIC_THUMB_MARK, type BoardDetail, type BoardScene } from '@/lib/boards-types';
 import { isDataUrl, swapUploadedFiles } from '@/lib/board-file-refs';
 import type { BoardSnapshotSummary } from '@/lib/board-history';
 import type { CanvasApi, CanvasMenuItem, TtdTexts } from './ExcalidrawCanvas';
@@ -856,9 +856,11 @@ export default function BoardEditor({
   }, [canvasApi, readOnly]);
 
   // Pizarra creada desde una plantilla (o restaurada sin miniatura): la grilla
-  // muestra la miniatura sin esperar a la primera edición.
+  // muestra la miniatura sin esperar a la primera edición. La esquemática que
+  // pone el servidor al crearla también se cambia por la real.
   useEffect(() => {
-    if (!canvasApi || guest || readOnly || board.thumbnail || board.scene.elements.length === 0) return;
+    const hasRealThumb = !!board.thumbnail && !board.thumbnail.includes(SCHEMATIC_THUMB_MARK);
+    if (!canvasApi || guest || readOnly || hasRealThumb || board.scene.elements.length === 0) return;
     let cancelled = false;
     void (async () => {
       const { sceneThumbnail } = await import('./ExcalidrawCanvas');
