@@ -63,7 +63,7 @@ export default async function CrmDataQualityPage(props: DataQualityPageProps) {
   const kind: DqKind | null = kinds.includes(kindParam as DqKind) ? (kindParam as DqKind) : (kinds[0] ?? null);
   const shown: DqIssue[] = kind ? issues.filter((i) => i.kind === kind).slice(0, DQ_LIST_MAX) : [];
   const kindTotal = kind ? (counts.get(kind) ?? 0) : 0;
-  const fixable = (k: DqKind) => k !== 'email_invalid';
+  const fixable = (k: DqKind) => k !== 'email_invalid' && k !== 'phone_invalid';
 
   const recordHref = (i: DqIssue) => (i.entity === 'contact' ? `/app/crm/contacts/${i.id}` : `/app/crm/companies/${i.id}`);
   const when = (db: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(`${db.replace(' ', 'T')}Z`));

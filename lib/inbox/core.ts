@@ -901,6 +901,11 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
       case 'scheduled':
         where.push("EXISTS (SELECT 1 FROM inbox_scheduled s WHERE s.thread_id = t.id AND s.status IN ('pending','failed','missed'))");
         break;
+      // Borradores (como los de Superhuman y Gmail): los chats con algo escrito sin mandar, también archivados o
+      // pospuestos. Incluye los que dejó la IA (lib/inbox/auto-drafts.ts).
+      case 'drafts':
+        where.push("TRIM(t.draft) <> ''");
+        break;
       case 'nofolder': {
         // Lo de la bandeja que no está en ninguna carpeta: ni puesto a mano (clave primaria thread_id, folder_id de
         // inbox_thread_folders) ni por la regla de alguna. Mismo filtro que los contadores (matchesRuleSql).

@@ -26,7 +26,8 @@
     "videos": "Videos",
     "crmSettings": "CRM settings",
     "analytics": "Analytics",
-    "meetings": "Meetings"
+    "meetings": "Meetings",
+    "workspace": "Sales workspace"
   },
   "switcher": {
     "product": "Product",
@@ -6990,6 +6991,50 @@
       "autoCreateCompany": "Create companies from email domains"
     }
   },
+  "workspace": {
+    "title": "Sales workspace",
+    "descriptionMine": "Your day in one place: meetings, tasks to do, open leads and what your buyers did.",
+    "descriptionOf": "The day of {name}: meetings, tasks to do, open leads and what their buyers did.",
+    "ownerLabel": "Person",
+    "me": "Me",
+    "privateChat": "Private chat",
+    "stats": {
+      "meetings": "Meetings today",
+      "tasks": "Tasks due",
+      "leads": "Open leads",
+      "feed": "Buyer activity, {days} days"
+    },
+    "schedule": {
+      "title": "Today's schedule",
+      "all": "Meetings",
+      "empty": "No meetings today.",
+      "untitled": "Meeting"
+    },
+    "tasks": {
+      "title": "Tasks to do",
+      "all": "All tasks",
+      "empty": "Nothing overdue or due today.",
+      "untitled": "Task",
+      "overdue": "Overdue",
+      "start": "{count, plural, one {Start # task} other {Start # tasks}}"
+    },
+    "feed": {
+      "title": "Buyer activity",
+      "empty": "Nothing from buyers in the last {days} days. Opens and clicks of tracked emails, forms sent and shared documents that were opened show up here.",
+      "opened": "{who} opened an email",
+      "clicked": "{who} clicked a link",
+      "clickedDetail": "{subject} · {host}",
+      "someone": "A contact",
+      "noSubject": "(no subject)",
+      "submitted": "{who} filled out a form",
+      "viewed": "{who} opened a document"
+    },
+    "leads": {
+      "title": "Open leads",
+      "all": "All leads",
+      "empty": "No open leads."
+    }
+  },
   "dataQuality": {
     "title": "Data quality",
     "description": "Formatting issues, duplicates, unused properties and imports that need a look, across the whole workspace.",
@@ -7028,6 +7073,7 @@
       "capitalization": "Capitalization",
       "email_case": "Email in capitals",
       "email_invalid": "Invalid email",
+      "phone_invalid": "Invalid phone",
       "domain_format": "Domain format"
     },
     "kindHelp": {
@@ -7035,6 +7081,7 @@
       "capitalization": "First or last names written all in lowercase or all in capitals.",
       "email_case": "Emails with capital letters. They are stored in lowercase.",
       "email_invalid": "Emails without a valid address. They have to be fixed by hand.",
+      "phone_invalid": "Phone numbers with letters, or too short or too long to be a number (7 to 15 digits). They have to be fixed by hand.",
       "domain_format": "Company domains with http://, www or a path."
     },
     "field": {
@@ -7042,7 +7089,8 @@
       "last_name": "Last name",
       "email": "Email",
       "name": "Company name",
-      "domain": "Domain"
+      "domain": "Domain",
+      "phone": "Phone"
     },
     "entity": {
       "contact": "Contact",

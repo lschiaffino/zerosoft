@@ -114,7 +114,17 @@ test('calidad de datos: desde Ajustes, corregir uno y todos, propiedades e impor
         await p.goto(url, { waitUntil: 'domcontentloaded' });
         await settle(p);
         await expect(p.locator('html')).toHaveAttribute('data-look', look);
-        if (url.includes('kind=')) await expect(p.getByTestId('crm-dq-issue').first()).toBeVisible();
+        if (url.includes('kind=')) {
+          await expect(p.getByTestId('crm-dq-issue').first()).toBeVisible();
+          // La fila marcada se ve pareja: su primera celda sin un fondo propio (a 390 era el de la columna fija
+          // de ui.css, una banda de otro color, más fuerte sobre el vidrio de Líquido).
+          const marked = p.locator('[data-testid="crm-dq-kind"][aria-current="true"]');
+          if (phone) {
+            await expect(marked).toHaveCount(1);
+            const bg = await marked.locator('td').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+            expect(bg, `${look} ${theme}`).toBe('rgba(0, 0, 0, 0)');
+          }
+        }
         else await expect(p.getByTestId('crm-dq-properties')).toBeVisible();
         await check(p, `crm data quality ${look} ${theme} ${phone ? 390 : 1280} ${url}`, { tap: phone });
       }
