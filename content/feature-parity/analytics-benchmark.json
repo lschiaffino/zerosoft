@@ -283,8 +283,13 @@
         "es": "Eventos de rage click",
         "pt": "Eventos de rage click"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "With autocapture on, $rageclick after 3 clicks within 1 second, each under 30 px from the one before, once per burst. init takes rageclick: false or threshold_px, timeout_ms, click_count and css_selector_ignorelist (by default .zs-no-rageclick and .ph-no-rageclick)",
+        "es": "Con autocapture prendido, $rageclick después de 3 clics en menos de 1 segundo, cada uno a menos de 30 px del anterior, uno por ráfaga. init acepta rageclick: false o threshold_px, timeout_ms, click_count y css_selector_ignorelist (por defecto .zs-no-rageclick y .ph-no-rageclick)",
+        "pt": "Com o autocapture ligado, $rageclick depois de 3 cliques em menos de 1 segundo, cada um a menos de 30 px do anterior, um por sequência. O init aceita rageclick: false ou threshold_px, timeout_ms, click_count e css_selector_ignorelist (por padrão .zs-no-rageclick e .ph-no-rageclick)"
+      }
     },
     {
       "id": "dead-clicks",
@@ -10104,9 +10109,9 @@
       "status": "partial",
       "competitorHas": true,
       "detail": {
-        "en": "Clicks are painted over the real page in a sandboxed frame with a table of elements; rage clicks and dead clicks are not separated",
-        "es": "Los clics se pintan sobre la página real en un frame aislado con una tabla de elementos; no se separan rage clicks ni dead clicks",
-        "pt": "Os cliques são pintados sobre a página real em um frame isolado com uma tabela de elementos; rage clicks e dead clicks não são separados"
+        "en": "Clicks are painted over the real page in a sandboxed frame with a table of elements, and the map can show only rage clicks; dead clicks are not captured",
+        "es": "Los clics se pintan sobre la página real en un frame aislado con una tabla de elementos, y el mapa puede mostrar solo los rage clicks; los dead clicks no se capturan",
+        "pt": "Os cliques são pintados sobre a página real em um frame isolado com uma tabela de elementos, e o mapa pode mostrar só os rage clicks; os dead clicks não são capturados"
       }
     },
     {

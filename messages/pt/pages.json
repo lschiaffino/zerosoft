@@ -1592,7 +1592,7 @@
         },
         "f3": {
           "q": "O que o autocapture coleta?",
-          "a": "Cliques em links e botões com o texto, qual campo mudou (nunca o que foi digitado) e envios de formulários. Campos de senha e tudo com a classe zs-no-capture ficam de fora, e textos que parecem um email ou um número longo são descartados."
+          "a": "Cliques em links e botões com o texto, qual campo mudou (nunca o que foi digitado), envios de formulários e rage clicks (3 cliques rápidos no mesmo lugar). Campos de senha e tudo com a classe zs-no-capture ficam de fora, e textos que parecem um email ou um número longo são descartados."
         },
         "f4": {
           "q": "Quanto tráfego ele aguenta?",

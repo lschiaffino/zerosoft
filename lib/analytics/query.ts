@@ -998,7 +998,7 @@ export async function runPaths(project: ProjectRow, q: PathsQuery, now = Date.no
   const rows = (await all(
     source === 'all'
       ? `SELECT e.session_id AS session, e.pathname AS path, e.event AS event, e.ts AS ts${owner} FROM analytics_events e ${ownerJoin}
-         WHERE e.project_id = ? AND e.event NOT IN ('$autocapture', '$identify', '$set', '$groupidentify', '$create_alias', '$pageleave', '$feature_flag_called', '$web_vitals') AND e.ts >= ? AND e.ts <= ? AND e.session_id IS NOT NULL
+         WHERE e.project_id = ? AND e.event NOT IN ('$autocapture', '$rageclick', '$identify', '$set', '$groupidentify', '$create_alias', '$pageleave', '$feature_flag_called', '$web_vitals') AND e.ts >= ? AND e.ts <= ? AND e.session_id IS NOT NULL
          ORDER BY e.ts LIMIT ?`
       : `SELECT e.session_id AS session, e.pathname AS path, e.event AS event, e.ts AS ts${owner} FROM analytics_events e ${ownerJoin}
          WHERE e.project_id = ? AND e.event = '$pageview' AND e.ts >= ? AND e.ts <= ? AND e.session_id IS NOT NULL AND e.pathname IS NOT NULL

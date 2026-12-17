@@ -1592,7 +1592,7 @@
         },
         "f3": {
           "q": "What does autocapture collect?",
-          "a": "Clicks on links and buttons with their text, which field changed (never what was typed) and form submits. Password fields and anything with the class zs-no-capture are skipped, and text that looks like an email or a long number is dropped."
+          "a": "Clicks on links and buttons with their text, which field changed (never what was typed), form submits and rage clicks (3 quick clicks on the same spot). Password fields and anything with the class zs-no-capture are skipped, and text that looks like an email or a long number is dropped."
         },
         "f4": {
           "q": "How much traffic can it take?",

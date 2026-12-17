@@ -1592,7 +1592,7 @@
         },
         "f3": {
           "q": "¿Qué junta el autocapture?",
-          "a": "Clicks en links y botones con su texto, qué campo cambió (nunca lo que se escribió) y envíos de formularios. Se saltean los campos de contraseña y todo lo que tenga la clase zs-no-capture, y se descarta el texto que parece un email o un número largo."
+          "a": "Clicks en links y botones con su texto, qué campo cambió (nunca lo que se escribió), envíos de formularios y rage clicks (3 clics rápidos en el mismo lugar). Se saltean los campos de contraseña y todo lo que tenga la clase zs-no-capture, y se descarta el texto que parece un email o un número largo."
         },
         "f4": {
           "q": "¿Cuánto tráfico aguanta?",
