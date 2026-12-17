@@ -337,6 +337,10 @@ test('vista dividida: antes y después lado a lado, comentar el lado de antes, q
     const dialog = page.getByTestId('track-pr-review');
     await page.getByTestId('track-gh-review-open').click();
     await expect(dialog.getByTestId('track-pr-file')).toHaveCount(2);
+    // Resaltado de sintaxis por la extensión: palabras clave y strings del .ts marcados.
+    const ts = dialog.locator('[data-testid="track-pr-file"][data-path="src/auth/redirect.ts"] .track-pr-code');
+    await expect(ts.locator('.tk-k').first()).toBeVisible();
+    await expect(ts.locator('.tk-s').first()).toBeVisible();
     await expect(dialog.getByTestId('track-pr-view-unified')).toHaveAttribute('aria-pressed', 'true');
     await expect(dialog.getByTestId('track-pr-split')).toHaveCount(0);
 
@@ -396,7 +400,13 @@ test('vista dividida: antes y después lado a lado, comentar el lado de antes, q
         const table = await dialog.getByTestId('track-pr-split').first().boundingBox();
         expect(table!.x + table!.width, `${where}: la tabla se sale del diálogo`).toBeLessThanOrEqual(box!.x + box!.width + 1);
         expect(await sideScroll(page), `${where}: scroll lateral`).toBeLessThanOrEqual(1);
-        await page.screenshot({ path: SHOTS ? `${SHOTS}/track-pr-split-${look}-${theme}.png` : testInfo.outputPath(`split-${look}-${theme}.png`) });
+        // El código se lleva casi todo el ancho de cada lado: los números de línea son una columna angosta.
+        const row = dialog.getByTestId('track-pr-split').first().locator('tr.is-pair').first();
+        const ln = await row.locator('td.track-pr-ln').first().boundingBox();
+        const code = await row.locator('td.track-pr-code').first().boundingBox();
+        expect(code!.width, `${where}: columna de código angosta`).toBeGreaterThan(table!.width * 0.35);
+        expect(ln!.width, `${where}: columna de números ancha`).toBeLessThan(80);
+        await page.screenshot({ animations: 'disabled', path: SHOTS ? `${SHOTS}/track-pr-split-${look}-${theme}.png` : testInfo.outputPath(`split-${look}-${theme}.png`) });
         await page.keyboard.press('Escape');
         await expect(dialog, where).toHaveCount(0);
       }

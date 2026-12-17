@@ -78,6 +78,7 @@ export interface SidebarLabels {
   link: { overview: string; links: string; new: string; bio: string; analytics: string; bulk: string; domains: string };
   crm: {
     overview: string;
+    workspace: string;
     contacts: string;
     companies: string;
     deals: string;
@@ -294,7 +295,7 @@ export interface SidebarLabels {
   /** Send (DocSend): documentos con links y espacios. */
   send: { documents: string; spaces: string; newDocument: string; analytics: string };
   /** Inbox (personal): WhatsApp y Gmail. */
-  inbox: { inbox: string; reply: string; waiting: string; internal?: string; shared?: string; snoozed: string; scheduled: string; done: string; compose: string; analytics: string; contacts: string };
+  inbox: { inbox: string; reply: string; waiting: string; internal?: string; shared?: string; snoozed: string; scheduled: string; drafts?: string; done: string; compose: string; analytics: string; contacts: string };
   /** Calls (Gong): biblioteca, próximas, deals, preguntas. */
   calls: { library: string; upcoming: string; deals: string; ask: string; newCall: string; analytics: string };
   /** Time (Harvest): hoja de horas, proyectos y reportes. */
@@ -620,7 +621,13 @@ export function buildNav(
 
     case 'crm':
       return [
-        { items: [{ href: '/app/crm', label: labels.crm.overview, active: pathname === '/app/crm', icon: 'overview' }] },
+        {
+          items: [
+            { href: '/app/crm', label: labels.crm.overview, active: pathname === '/app/crm', icon: 'overview' },
+            // El día del vendedor (Sales Workspace de HubSpot): reuniones, tareas, leads y aperturas.
+            { href: '/app/crm/workspace', label: labels.crm.workspace, active: at('/app/crm/workspace'), icon: 'myTasks' },
+          ],
+        },
         {
           section: labels.records,
           tour: 'crm-records',
@@ -1137,6 +1144,8 @@ export function buildNav(
             ...(l.internal ? [{ href: '/app/inbox/v/internal', label: l.internal, active: view('internal'), icon: 'people' as const }] : []),
             { href: '/app/inbox/v/snoozed', label: l.snoozed, active: view('snoozed'), icon: 'clock' },
             { href: '/app/inbox/v/scheduled', label: l.scheduled, active: view('scheduled'), icon: 'send' },
+            // Los chats con un borrador sin mandar (también los de la IA).
+            ...(l.drafts ? [{ href: '/app/inbox/v/drafts', label: l.drafts, active: view('drafts'), icon: 'notes' as const }] : []),
             // Sacados de Inbox vive adentro de Archivados (components/inbox/RemovedList.tsx).
             { href: '/app/inbox/v/archived', label: l.done, active: view('done') || view('archived') || view('removed'), icon: 'archive' },
             { href: '/app/inbox/contacts', label: l.contacts, active: at('/app/inbox/contacts'), icon: 'contacts' },

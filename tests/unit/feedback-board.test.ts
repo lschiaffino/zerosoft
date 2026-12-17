@@ -1,8 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createClient } from '@libsql/client';
-import os from 'os';
 import path from 'path';
-import { getDb } from '@/lib/db';
+import { ensureMigrated, getDb } from '@/lib/db';
 import type { ChangelogEntryRow, RoadmapItemRow } from '@/lib/db';
 import { MIGRATIONS, runMigrations } from '@/lib/schema/migrations';
 import { getRoadmapItem, updateRoadmapItem } from '@/lib/roadmap';
@@ -44,6 +43,10 @@ const { POST: changelogRoute } = await import('@/app/api/changelog-entries/route
 
 const ENV_KEYS = ['ADMIN_EMAILS', 'RESEND_API_KEY', 'FEEDBACK_HOST', 'BRANDING_HOST', 'NEXTAUTH_URL', 'SESSION_COOKIE_DOMAIN', 'APP_HOSTS', 'RATE_LIMIT_DISABLED'];
 const saved: Record<string, string | undefined> = {};
+
+// La base compartida de la corrida se migra una vez, acá y con tiempo: si no, la primera
+// prueba que toca getDb() pagaba esas migraciones dentro de sus 20 s.
+beforeAll(() => ensureMigrated(), 120_000);
 
 beforeEach(() => {
   for (const k of ENV_KEYS) {
@@ -96,11 +99,13 @@ const params = (id: string) => ({ params: Promise.resolve({ id }) });
 // ---------------------------------------------------------------------------
 
 describe('board: estados y migración 034', () => {
+  // En memoria y con tiempo propio: correr todas las migraciones sobre un archivo en el tmp
+  // tardaba 6 s en la Mac (4 s en memoria) y pasaba los 20 s en un runner cargado del CI.
   function freshClient() {
-    return createClient({ url: `file:${path.join(os.tmpdir(), `mig-board-${crypto.randomUUID()}.db`)}` });
+    return createClient({ url: ':memory:' });
   }
 
-  it('reconstruye el CHECK de status sin perder ítems, señales ni votos por IP', async () => {
+  it('reconstruye el CHECK de status sin perder ítems, señales ni votos por IP', { timeout: 60_000 }, async () => {
     const client = freshClient();
     const idx = MIGRATIONS.findIndex((m) => m.id === '034_feedback_board');
     expect(idx).toBeGreaterThan(0);
