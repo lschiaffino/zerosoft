@@ -1771,7 +1771,8 @@
     "last_ticket_stage": "Cada pipeline de tickets necesita al menos una etapa.",
     "invalid_ticket_pipeline": "Ese pipeline de tickets no existe.",
     "invalid_match_field": "Esa propiedad no sirve para encontrar registros. Elegí una propiedad única que puedas editar.",
-    "too_many_unique": "Un objeto puede tener hasta 10 propiedades de valor único. Sacale la regla a otra primero."
+    "too_many_unique": "Un objeto puede tener hasta 10 propiedades de valor único. Sacale la regla a otra primero.",
+    "invalid_folder": "Esa carpeta de productos ya no existe. Recargá y elegí otra."
   },
   "filters": {
     "advanced": "Filtros avanzados",
@@ -2146,7 +2147,8 @@
       "taxPct": "Impuesto %",
       "sku": "SKU",
       "description": "Descripción",
-      "unitCost": "Costo unitario"
+      "unitCost": "Costo unitario",
+      "folder": "Carpeta"
     },
     "table": {
       "name": "Nombre",
@@ -2156,7 +2158,8 @@
       "tax": "Impuesto",
       "status": "Estado",
       "unitCost": "Costo unitario",
-      "margin": "Margen"
+      "margin": "Margen",
+      "folder": "Carpeta"
     },
     "export": {
       "id": "ID del producto",
@@ -2169,7 +2172,26 @@
       "tax": "Impuesto %",
       "status": "Estado",
       "created": "Creado",
-      "updated": "Última modificación"
+      "updated": "Última modificación",
+      "folder": "Carpeta"
+    },
+    "folders": {
+      "title": "Carpetas",
+      "all": "Todos los productos",
+      "unfiled": "Sin carpeta",
+      "noFolder": "Sin carpeta",
+      "name": "Nombre de la carpeta",
+      "create": "Crear carpeta",
+      "new": "Nueva carpeta",
+      "rename": "Renombrar",
+      "delete": "Borrar carpeta",
+      "deleteTitle": "¿Borrar la carpeta {name}?",
+      "deleteBody": "Sus productos siguen en el catálogo sin carpeta, y los deals conservan sus line items.",
+      "exists": "Ya hay una carpeta de productos con ese nombre.",
+      "tooMany": "Este workspace llegó a 200 carpetas de productos.",
+      "emptyTitle": "No hay productos acá",
+      "emptyBody": "Creá un producto con esta carpeta abierta, o editá un producto y elegí esta carpeta.",
+      "emptyBodyView": "Los productos de otras carpetas están en Todos los productos."
     }
   },
   "lineItems": {

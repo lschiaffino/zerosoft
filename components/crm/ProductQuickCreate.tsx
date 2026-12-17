@@ -18,20 +18,31 @@ export interface ProductFormValue {
   tax_pct: number;
   /** Costo de una unidad en la moneda del producto; null = sin cargar. */
   unit_cost: number | null;
+  /** Carpeta del catálogo; null = sin carpeta. */
+  folder_id?: string | null;
   active: number;
+}
+
+export interface ProductFolderOption {
+  id: string;
+  name: string;
 }
 
 interface ProductModalProps {
   /** Producto a editar; sin él, el modal crea uno nuevo. */
   product?: ProductFormValue | null;
   defaultCurrency: string;
+  /** Carpetas del catálogo para el selector (sin carpetas, no se muestra). */
+  folders?: ProductFolderOption[];
+  /** Carpeta de un producto nuevo: la que está abierta en el catálogo. */
+  defaultFolderId?: string | null;
   onClose: () => void;
 }
 
-const KNOWN_ERRORS = new Set(['missing_name', 'invalid_input', 'rate_limited']);
+const KNOWN_ERRORS = new Set(['missing_name', 'invalid_input', 'rate_limited', 'invalid_folder']);
 
 /** Alta/edición de producto del catálogo en un QuickModal. */
-export function ProductModal({ product, defaultCurrency, onClose }: ProductModalProps) {
+export function ProductModal({ product, defaultCurrency, folders = [], defaultFolderId = null, onClose }: ProductModalProps) {
   const t = useTranslations('crm');
   const router = useRouter();
   const editing = !!product?.id;
@@ -43,6 +54,7 @@ export function ProductModal({ product, defaultCurrency, onClose }: ProductModal
   const [recurring, setRecurring] = useState(product?.recurring ?? 'none');
   const [taxPct, setTaxPct] = useState(product ? String(product.tax_pct) : '');
   const [unitCost, setUnitCost] = useState(product?.unit_cost != null ? String(product.unit_cost) : '');
+  const [folderId, setFolderId] = useState(product ? (product.folder_id ?? '') : (defaultFolderId ?? ''));
   const [active, setActive] = useState(product ? !!product.active : true);
   const [createMore, setCreateMore] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -64,6 +76,8 @@ export function ProductModal({ product, defaultCurrency, onClose }: ProductModal
       taxPct: taxPct ? Number(taxPct) : 0,
       // Vacío = sin costo (al editar, lo borra).
       unitCost: unitCost.trim() === '' ? null : Number(unitCost),
+      // Sin carpetas en el workspace no se manda (no toca la de un producto).
+      ...(folders.length ? { folderId: folderId || null } : {}),
       active,
     };
     const res = await fetch(editing ? `/api/crm/products/${product!.id}` : '/api/crm/products', {
@@ -191,6 +205,19 @@ export function ProductModal({ product, defaultCurrency, onClose }: ProductModal
           <input value={sku} onChange={(e) => setSku(e.target.value)} maxLength={100} />
         </label>
       </div>
+      {folders.length > 0 && (
+        <label className="qm-field">
+          <span>{t('products.form.folder')}</span>
+          <select value={folderId} onChange={(e) => setFolderId(e.target.value)} data-testid="product-folder">
+            <option value="">{t('products.folders.noFolder')}</option>
+            {folders.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="qm-field">
         <span>{t('products.form.description')}</span>
         <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={5000} />
@@ -200,7 +227,15 @@ export function ProductModal({ product, defaultCurrency, onClose }: ProductModal
 }
 
 /** CTA "New product" del catálogo: tecla C y `?new=1` abren el modal. */
-export default function ProductQuickCreate({ defaultCurrency }: { defaultCurrency: string }) {
+export default function ProductQuickCreate({
+  defaultCurrency,
+  folders = [],
+  defaultFolderId = null,
+}: {
+  defaultCurrency: string;
+  folders?: ProductFolderOption[];
+  defaultFolderId?: string | null;
+}) {
   const t = useTranslations('crm');
   const router = useRouter();
   const pathname = usePathname();
@@ -232,7 +267,14 @@ export default function ProductQuickCreate({ defaultCurrency }: { defaultCurrenc
           C
         </span>
       </button>
-      {open && <ProductModal defaultCurrency={defaultCurrency} onClose={() => setOpen(false)} />}
+      {open && (
+        <ProductModal
+          defaultCurrency={defaultCurrency}
+          folders={folders}
+          defaultFolderId={defaultFolderId}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }

@@ -1156,6 +1156,7 @@ button.cell-quick:focus-visible { outline: 2px solid var(--ink); outline-offset:
   transition: background var(--ui-dur) var(--ease);
 }
 .crm-lf-item:hover { background: var(--ui-hover); }
+a.crm-lf-item { text-decoration: none; }
 .crm-lf-item.is-active { background: var(--ui-selected); font-weight: 600; }
 .crm-lf-item svg { flex: none; color: var(--brand-gray-2); }
 .crm-lf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -4041,10 +4041,12 @@
   },
   {
     "title": "Track: Split view, syntax highlighting and a review queue for pull requests",
-    "description": "The pull request review in Track (Diffs) shows a unified diff without highlighting, and each pull request is reviewed from its own issue. Linear Diffs has a split view, syntax highlighting, merging from the tracker and a queue of pull requests waiting for your review. The unified/split toggle shipped (2026-12-16-1700-track-pr-split-view) and syntax highlighting for common languages (2026-12-16-2222-track-pr-syntax). Next scope: a My reviews view listing linked pull requests that request your review.\n\nPriority: medium. Effort: M. Compared with Linear.",
+    "description": "The pull request review in Track (Diffs) shows a unified diff without highlighting, and each pull request is reviewed from its own issue. Linear Diffs has a split view, syntax highlighting, merging from the tracker and a queue of pull requests waiting for your review. The unified/split toggle shipped (2026-12-16-1700-track-pr-split-view) and syntax highlighting for common languages (2026-12-16-2222-track-pr-syntax). Next scope: a My reviews view listing linked pull requests that request your review (shipped as the Reviews tab in My issues, 2026-12-17-1426-track-my-reviews). Pull requests not linked to any issue still don't show up there.\n\nPriority: medium. Effort: M. Compared with Linear.",
     "product": "track",
     "kind": "idea",
-    "parity": "code-review-diffs"
+    "parity": "code-review-diffs",
+    "status": "done",
+    "changelog": "2026-12-17-1426-track-my-reviews"
   },
   {
     "title": "Track: Commit a suggested change from the pull request review",
@@ -4054,6 +4056,15 @@
     "parity": "code-review-diffs",
     "status": "done",
     "changelog": "2026-12-17-1342-track-pr-apply-suggestion"
+  },
+  {
+    "title": "Track: Commit several suggestions in one commit from the pull request review",
+    "description": "GitHub lets you add suggestions to a batch and commit them together (https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/incorporating-feedback-in-your-pull-request#applying-suggested-changes). Track committed one suggestion per commit, so a review with five small suggestions left five commits on the branch. First scope: Add to batch on each suggestion, a batch bar with the count and Commit suggestions, one commit across files through the git data API (tree, commit, ref update without force) keeping each file's mode, only at the reviewed head, rejecting overlapping lines, and resolving every thread.\n\nPriority: medium. Effort: S. Compared with Linear and GitHub.",
+    "product": "track",
+    "kind": "idea",
+    "parity": "code-review-diffs",
+    "status": "done",
+    "changelog": "2026-12-17-1915-track-pr-batch-suggestions"
   },
   {
     "title": "Inbox: Automatic reply when you are away (out of office)",

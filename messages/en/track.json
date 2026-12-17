@@ -776,7 +776,8 @@
         "suggestion_head_changed": "The branch changed while you were reviewing. Close and open the review again, then apply the suggestion.",
         "suggestion_outdated": "The lines of this suggestion changed in the branch. Apply it on GitHub or write a new one.",
         "suggestion_invalid": "Only a comment with one suggested change on the new code can be applied.",
-        "suggestion_file_too_large": "This file is too large to change from here. Apply the suggestion on GitHub."
+        "suggestion_file_too_large": "This file is too large to change from here. Apply the suggestion on GitHub.",
+        "suggestion_overlap": "Two suggestions in the batch change the same lines. Commit one of them on its own."
       },
       "reply": "Reply",
       "replyLabel": "Reply to {author}",
@@ -817,6 +818,17 @@
         "confirmBody": "Changes {path} on the pull request branch with your GitHub account {account} and resolves the conversation.",
         "confirm": "Commit suggestion",
         "done": "Suggestion committed"
+      },
+      "batch": {
+        "add": "Add to batch",
+        "remove": "Remove from batch",
+        "overlap": "It changes lines of a suggestion already in the batch",
+        "full": "Up to {max} suggestions per commit",
+        "count": "{count, plural, one {# suggestion} other {# suggestions}} in the batch, {files, plural, one {# file} other {# files}}",
+        "clear": "Clear batch",
+        "commit": "{count, plural, one {Commit suggestion} other {Commit # suggestions}}",
+        "confirmTitle": "{count, plural, one {Commit # suggestion} other {Commit # suggestions}} to {branch}?",
+        "confirmBody": "One commit on the pull request branch with the changes in {files, plural, one {# file} other {# files}}, with your GitHub account {account}. Their conversations are resolved."
       }
     },
     "appTitle": "GitHub App",

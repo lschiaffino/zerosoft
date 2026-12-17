@@ -1771,7 +1771,8 @@
     "last_ticket_stage": "Cada pipeline de tickets precisa de pelo menos uma etapa.",
     "invalid_ticket_pipeline": "Esse pipeline de tickets não existe.",
     "invalid_match_field": "Essa propriedade não serve para encontrar registros. Escolha uma propriedade única que você possa editar.",
-    "too_many_unique": "Um objeto pode ter até 10 propriedades de valor único. Tire a regra de outra primeiro."
+    "too_many_unique": "Um objeto pode ter até 10 propriedades de valor único. Tire a regra de outra primeiro.",
+    "invalid_folder": "Essa pasta de produtos não existe mais. Recarregue e escolha outra."
   },
   "filters": {
     "advanced": "Filtros avançados",
@@ -2146,7 +2147,8 @@
       "taxPct": "Imposto %",
       "sku": "SKU",
       "description": "Descrição",
-      "unitCost": "Custo unitário"
+      "unitCost": "Custo unitário",
+      "folder": "Pasta"
     },
     "table": {
       "name": "Nome",
@@ -2156,7 +2158,8 @@
       "tax": "Imposto",
       "status": "Status",
       "unitCost": "Custo unitário",
-      "margin": "Margem"
+      "margin": "Margem",
+      "folder": "Pasta"
     },
     "export": {
       "id": "ID do produto",
@@ -2169,7 +2172,26 @@
       "tax": "Imposto %",
       "status": "Status",
       "created": "Criado",
-      "updated": "Última modificação"
+      "updated": "Última modificação",
+      "folder": "Pasta"
+    },
+    "folders": {
+      "title": "Pastas",
+      "all": "Todos os produtos",
+      "unfiled": "Sem pasta",
+      "noFolder": "Sem pasta",
+      "name": "Nome da pasta",
+      "create": "Criar pasta",
+      "new": "Nova pasta",
+      "rename": "Renomear",
+      "delete": "Excluir pasta",
+      "deleteTitle": "Excluir a pasta {name}?",
+      "deleteBody": "Os produtos continuam no catálogo sem pasta, e os negócios mantêm seus itens.",
+      "exists": "Já existe uma pasta de produtos com esse nome.",
+      "tooMany": "Este workspace chegou a 200 pastas de produtos.",
+      "emptyTitle": "Nenhum produto aqui",
+      "emptyBody": "Crie um produto com esta pasta aberta, ou edite um produto e escolha esta pasta.",
+      "emptyBodyView": "Os produtos de outras pastas estão em Todos os produtos."
     }
   },
   "lineItems": {

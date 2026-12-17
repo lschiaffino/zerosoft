@@ -168,6 +168,7 @@ export async function recordExportTable(entity: RecordExportEntity, ctx: RecordE
       { label: L('id'), value: (r) => r.id },
       { label: L('name'), value: (r) => r.name },
       { label: L('sku'), value: (r) => r.sku },
+      { label: L('folder'), value: (r) => r.folder_name ?? '' },
       { label: L('description'), value: (r) => r.description },
       { label: L('price'), value: (r) => r.price },
       { label: L('currency'), value: (r) => r.currency },

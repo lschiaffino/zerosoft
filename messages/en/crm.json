@@ -1771,7 +1771,8 @@
     "last_ticket_stage": "Each ticket pipeline needs at least one stage.",
     "invalid_ticket_pipeline": "That ticket pipeline doesn't exist.",
     "invalid_match_field": "That property can’t be used to find records. Pick a unique property you can edit.",
-    "too_many_unique": "An object can have up to 10 unique-value properties. Turn the rule off on another one first."
+    "too_many_unique": "An object can have up to 10 unique-value properties. Turn the rule off on another one first.",
+    "invalid_folder": "That product folder no longer exists. Reload and pick another."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -2146,7 +2147,8 @@
       "taxPct": "Tax %",
       "sku": "SKU",
       "description": "Description",
-      "unitCost": "Unit cost"
+      "unitCost": "Unit cost",
+      "folder": "Folder"
     },
     "table": {
       "name": "Name",
@@ -2156,7 +2158,8 @@
       "tax": "Tax",
       "status": "Status",
       "unitCost": "Unit cost",
-      "margin": "Margin"
+      "margin": "Margin",
+      "folder": "Folder"
     },
     "export": {
       "id": "Product ID",
@@ -2169,7 +2172,26 @@
       "tax": "Tax %",
       "status": "Status",
       "created": "Created",
-      "updated": "Last modified"
+      "updated": "Last modified",
+      "folder": "Folder"
+    },
+    "folders": {
+      "title": "Folders",
+      "all": "All products",
+      "unfiled": "No folder",
+      "noFolder": "No folder",
+      "name": "Folder name",
+      "create": "Create folder",
+      "new": "New folder",
+      "rename": "Rename",
+      "delete": "Delete folder",
+      "deleteTitle": "Delete the folder {name}?",
+      "deleteBody": "Its products stay in the catalog with no folder, and deals keep their line items.",
+      "exists": "A product folder with that name already exists.",
+      "tooMany": "This workspace reached 200 product folders.",
+      "emptyTitle": "No products here",
+      "emptyBody": "Create a product while this folder is open, or edit a product and pick this folder.",
+      "emptyBodyView": "Products from other folders are under All products."
     }
   },
   "lineItems": {
