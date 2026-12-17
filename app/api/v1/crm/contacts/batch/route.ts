@@ -11,5 +11,5 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: NextRequest) {
   const auth = await requireApiUser(req, 'crm:read');
   if ('res' in auth) return auth.res;
-  return handleBatch(req, auth, { path: 'contacts', create: collection.POST, read: record.GET, update: record.PATCH, delete: record.DELETE });
+  return handleBatch(req, auth, { path: 'contacts', entity: 'contacts', create: collection.POST, read: record.GET, update: record.PATCH, delete: record.DELETE });
 }

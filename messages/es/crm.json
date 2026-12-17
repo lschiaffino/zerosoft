@@ -1634,6 +1634,13 @@
       "too_many_rows": "Tiene más de 5.000 filas. Dividilo en archivos de hasta 5.000 filas.",
       "too_many_cols": "Tiene datos más allá de la columna 500. Sacá las columnas de más y probá de nuevo.",
       "empty": "La hoja necesita una fila de encabezados y al menos una fila de datos."
+    },
+    "matchBy": "Encontrar registros existentes por",
+    "matchHint": "Una columna de Record ID siempre gana. Las filas sin este valor usan la coincidencia de siempre.",
+    "matchDefault": {
+      "contacts": "Email",
+      "companies": "Dominio de la empresa",
+      "deals": "Nombre del deal (al actualizar)"
     }
   },
   "importHistory": {
@@ -1762,7 +1769,9 @@
     "last_ticket_pipeline": "Tiene que quedar al menos un pipeline de tickets.",
     "ticket_stage_not_empty": "Esta etapa tiene tickets. Movelos primero.",
     "last_ticket_stage": "Cada pipeline de tickets necesita al menos una etapa.",
-    "invalid_ticket_pipeline": "Ese pipeline de tickets no existe."
+    "invalid_ticket_pipeline": "Ese pipeline de tickets no existe.",
+    "invalid_match_field": "Esa propiedad no sirve para encontrar registros. Elegí una propiedad única que puedas editar.",
+    "too_many_unique": "Un objeto puede tener hasta 10 propiedades de valor único. Sacale la regla a otra primero."
   },
   "filters": {
     "advanced": "Filtros avanzados",

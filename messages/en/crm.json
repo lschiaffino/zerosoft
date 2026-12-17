@@ -1634,6 +1634,13 @@
       "too_many_rows": "That has more than 5,000 rows. Split it into files of up to 5,000 rows.",
       "too_many_cols": "That has data beyond column 500. Remove the extra columns and try again.",
       "empty": "That sheet needs a header row and at least one row of data."
+    },
+    "matchBy": "Find existing records by",
+    "matchHint": "A Record ID column always wins. Rows without this value use the usual match.",
+    "matchDefault": {
+      "contacts": "Email",
+      "companies": "Company domain",
+      "deals": "Deal name (when updating)"
     }
   },
   "importHistory": {
@@ -1762,7 +1769,9 @@
     "last_ticket_pipeline": "You need at least one ticket pipeline.",
     "ticket_stage_not_empty": "This stage has tickets. Move them first.",
     "last_ticket_stage": "Each ticket pipeline needs at least one stage.",
-    "invalid_ticket_pipeline": "That ticket pipeline doesn't exist."
+    "invalid_ticket_pipeline": "That ticket pipeline doesn't exist.",
+    "invalid_match_field": "That property can’t be used to find records. Pick a unique property you can edit.",
+    "too_many_unique": "An object can have up to 10 unique-value properties. Turn the rule off on another one first."
   },
   "filters": {
     "advanced": "Advanced filters",

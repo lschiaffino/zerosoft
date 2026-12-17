@@ -1254,9 +1254,18 @@ tr:hover .cell-quick { opacity: 0.8; }
 .imp-map-row:last-child { border-bottom: none; }
 .imp-map-head { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .imp-map-sample { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* En el teléfono la fila de 540 px quedaba en un scroll interno y el selector, fuera de la vista:
+   la columna y su ejemplo arriba, el selector debajo a todo el ancho. */
+@media (max-width: 640px) {
+  .imp-map-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; min-width: 0; }
+  .imp-map-row select { grid-column: 1 / -1; width: 100%; min-width: 0; }
+}
 
 .imp-mode { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .imp-radio { font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.imp-match { gap: 8px 12px; }
+.imp-match .filter-select { max-width: 100%; }
+.imp-match-hint { flex-basis: 100%; font-size: 12px; }
 
 .imp-done { font-weight: 500; }
 .imp-result-cards { grid-template-columns: repeat(3, 1fr); }

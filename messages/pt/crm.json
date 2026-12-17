@@ -1634,6 +1634,13 @@
       "too_many_rows": "Tem mais de 5.000 linhas. Divida em arquivos de até 5.000 linhas.",
       "too_many_cols": "Tem dados além da coluna 500. Remova as colunas a mais e tente de novo.",
       "empty": "A planilha precisa de uma linha de cabeçalhos e pelo menos uma linha de dados."
+    },
+    "matchBy": "Encontrar registros existentes por",
+    "matchHint": "Uma coluna de Record ID sempre vence. As linhas sem este valor usam a correspondência de sempre.",
+    "matchDefault": {
+      "contacts": "Email",
+      "companies": "Domínio da empresa",
+      "deals": "Nome do negócio (ao atualizar)"
     }
   },
   "importHistory": {
@@ -1762,7 +1769,9 @@
     "last_ticket_pipeline": "É preciso ter pelo menos um pipeline de tickets.",
     "ticket_stage_not_empty": "Esta etapa tem tickets. Mova-os primeiro.",
     "last_ticket_stage": "Cada pipeline de tickets precisa de pelo menos uma etapa.",
-    "invalid_ticket_pipeline": "Esse pipeline de tickets não existe."
+    "invalid_ticket_pipeline": "Esse pipeline de tickets não existe.",
+    "invalid_match_field": "Essa propriedade não serve para encontrar registros. Escolha uma propriedade única que você possa editar.",
+    "too_many_unique": "Um objeto pode ter até 10 propriedades de valor único. Tire a regra de outra primeiro."
   },
   "filters": {
     "advanced": "Filtros avançados",

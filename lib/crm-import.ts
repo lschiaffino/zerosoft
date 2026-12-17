@@ -17,7 +17,8 @@ import { coerceCustomFieldValue, customDateTime } from './crm-custom-fields';
 import { CrmRefError } from './crm-refs';
 import { isAllowedOption, isBuiltinValue, listOptionSets, matchOption, type OptionSets } from './crm-property-options';
 import { catchEmailTaken, ContactEmailTakenError, hasEmailSql } from './crm-contact-email';
-import { assertUniqueCustom, CrmUniqueValueError } from './crm-unique';
+import { assertUniqueCustom, CrmUniqueValueError, findByUniqueValue, type UniqueEntity } from './crm-unique';
+import { UNIQUE_FIELD_TYPES } from './crm-custom-fields';
 import { setParentCompany } from './crm-assoc';
 import { getCrmSettings } from './crm-currency';
 import { DEAL_TYPES, type DealType } from './crm-constants';
@@ -289,6 +290,14 @@ export interface ImportSource {
 
 export interface ImportOpts extends ContactWriteOpts {
   source?: ImportSource;
+  /**
+   * Propiedad de valor único (custom field con is_unique) que encuentra el
+   * registro a actualizar, como elegir un "unique identifier" en el import de
+   * HubSpot. El Record ID gana; una fila sin ese valor, o con uno que ningún
+   * registro tiene, sigue con la clave de siempre (email, dominio o nombre del
+   * deal). La ruta valida que sea única y que la persona la edite.
+   */
+  matchField?: string;
 }
 
 /** Fila con errores o avisos, con sus celdas originales (para el archivo de errores). */
@@ -686,6 +695,33 @@ async function findByRecordId<T extends { id: string }>(
   return (await db.prepare(`SELECT ${cols} FROM ${table} WHERE user_id = ? AND id = ?${c.sql}`).get(userId, recordId, ...c.args)) as T | undefined;
 }
 
+/** El campo de `matchField` si es una propiedad única de la entidad (texto, número, url o teléfono). */
+function matchDefOf(defs: CrmCustomFieldRow[], matchField: string | undefined): { name: string; type: string } | null {
+  if (!matchField) return null;
+  const def = defs.find((d) => d.name === matchField && !!d.is_unique && UNIQUE_FIELD_TYPES.has(d.type));
+  return def ? { name: def.name, type: def.type } : null;
+}
+
+/**
+ * Registro por el valor de la propiedad única elegida como clave (solo uno
+ * que quien importa ve). Sin clave o sin valor en la fila: undefined.
+ */
+async function findByMatchValue<T extends { id: string }>(
+  db: Db,
+  entity: UniqueEntity,
+  userId: string,
+  def: { name: string; type: string } | null,
+  rawCustom: Record<string, string> | undefined,
+  scope: OwnerScope | undefined,
+  cols = 'id',
+): Promise<T | undefined> {
+  if (!def) return undefined;
+  const value = rawCustom?.[def.name];
+  if (value === undefined) return undefined;
+  const table = entity === 'contacts' ? 'crm_contacts' : entity === 'companies' ? 'crm_companies' : 'crm_deals';
+  return (await findByUniqueValue<T>(userId, entity, def, value, { scope: ownerScopeSql(table, scope), cols }, db)) ?? undefined;
+}
+
 function recordIdNotFound(rowNo: number, recordId: string): string {
   return `Row ${rowNo}: record ID "${recordId}" not found, skipped`;
 }
@@ -756,6 +792,7 @@ export async function importContacts(
   const writeOpts: ContactWriteOpts = { linkScope: opts.linkScope, onCompanyCreated: (id) => log.add('company', id) };
   const people = await workspacePeople(userId, getDb());
   const defs = await listCustomFields(userId, 'contacts');
+  const matchDef = matchDefOf(defs, opts.matchField);
   const optionSets = await listOptionSets(userId);
   const unowned: string[] = [];
   await ensureMigrated();
@@ -778,10 +815,14 @@ export async function importContacts(
         result.errors.push(`Row ${rowNo}: invalid email "${email}"`);
         continue;
       }
-      // Con Record ID la fila va a ese contacto (aunque traiga otro email); sin él, por email.
+      // Con Record ID la fila va a ese contacto (aunque traiga otro email); sin él, por la propiedad única
+      // elegida como clave y, si no, por email.
+      const byMatch = recordId ? undefined : await findByMatchValue<{ id: string }>(tdb, 'contacts', userId, matchDef, rawCustom, opts.linkScope);
       const existing = recordId
         ? await findByRecordId<{ id: string }>(tdb, 'crm_contacts', userId, recordId, opts.linkScope)
-        : email
+        : byMatch
+          ? byMatch
+          : email
           ? ((await findByEmail.get(userId, email, email, ...contactScope.args, email)) as { id: string } | undefined)
           : undefined;
       if (recordId && !existing) {
@@ -818,7 +859,7 @@ export async function importContacts(
         ...rowFields,
         // Una fila por Record ID sin email no borra el del contacto. Encontrado por email no se
         // reescribe: puede ser uno adicional y pasaría a principal.
-        ...(!existing || (recordId && email) ? { email } : {}),
+        ...(!existing || ((recordId || byMatch) && email) ? { email } : {}),
         ...(ownerId ? { ownerId } : {}),
         ...(company ? { companyId: company.id } : {}),
       };
@@ -883,6 +924,7 @@ export async function importCompanies(
   const log = new ImportLog();
   const people = await workspacePeople(userId, getDb());
   const defs = await listCustomFields(userId, 'companies');
+  const matchDef = matchDefOf(defs, opts.matchField);
   const optionSets = await listOptionSets(userId);
   const parents: Array<{ id: string; rowNo: number; name?: string; domain?: string }> = [];
   await ensureMigrated();
@@ -903,10 +945,13 @@ export async function importCompanies(
         continue;
       }
       const domain = cleanDomain(row.domain);
-      // Con Record ID la fila va a esa empresa; sin él, por dominio.
+      // Con Record ID la fila va a esa empresa; sin él, por la propiedad única elegida como clave y, si no, por dominio.
+      const byMatch = recordId ? undefined : await findByMatchValue<{ id: string }>(tdb, 'companies', userId, matchDef, rawCustom, opts.linkScope);
       const existing = recordId
         ? await findByRecordId<{ id: string }>(tdb, 'crm_companies', userId, recordId, opts.linkScope)
-        : domain
+        : byMatch
+          ? byMatch
+          : domain
           ? ((await findByDomain.get(userId, domain, ...companyScope.args)) as { id: string } | undefined)
           : undefined;
       if (recordId && !existing) {
@@ -992,6 +1037,7 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
   const db = getDb();
   const people = await workspacePeople(userId, db);
   const defs = await listCustomFields(userId, 'deals');
+  const matchDef = matchDefOf(defs, opts.matchField);
   const pipelines = await listPipelinesWithStages(userId);
   const { baseCurrency } = await getCrmSettings(userId, db);
   const optionSets = await listOptionSets(userId, db);
@@ -1004,9 +1050,10 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
         continue;
       }
       const recordId = (raw.recordId ?? '').trim();
+      // Por Record ID o, sin él, por la propiedad única elegida como clave: la fila va a ese deal.
       const byId = recordId
         ? await findByRecordId<{ id: string; stage_id: string; pipeline_id: string }>(db, 'crm_deals', userId, recordId, opts.linkScope, 'id, stage_id, pipeline_id')
-        : undefined;
+        : await findByMatchValue<{ id: string; stage_id: string; pipeline_id: string }>(db, 'deals', userId, matchDef, raw.custom, opts.linkScope, 'id, stage_id, pipeline_id');
       if (recordId && !byId) {
         result.errors.push(recordIdNotFound(rowNo, recordId));
         continue;

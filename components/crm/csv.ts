@@ -362,6 +362,8 @@ const ENTITY_ALIASES: Record<ImportEntity, Record<string, string>> = {
 export interface MappableCustomField {
   name: string;
   label: string;
+  /** Propiedad de valor único (texto, número, url o teléfono): puede ser la clave del import. */
+  unique?: boolean;
 }
 
 /** Campos destino válidos de una entidad, incluidos sus custom fields. */

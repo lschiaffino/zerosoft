@@ -3886,6 +3886,8 @@
     "crmBatchDesc": "Corre hasta 100 operaciones del mismo tipo en una llamada, en orden, con las mismas reglas que una llamada por registro: visibilidad, propiedades de solo lectura, valores únicos, webhooks y workflows. Si una entrada falla, las demás siguen: cada resultado trae su índice, su status y su error. Responde 200 si todas salieron bien y 207 si alguna falló. El lote cuenta como un solo pedido para el límite por minuto. Leer pide crm:read; lo demás, crm:write.",
     "paramBatchAction": "create, read, update o delete.",
     "paramBatchInputs": "De 1 a 100 objetos. Para crear, el mismo cuerpo que un alta suelta. Para leer, editar o borrar, un id y, para editar, las propiedades a cambiar.",
+    "paramBatchActionUpsert": "create, read, update, delete o upsert (con idProperty: edita el registro con ese valor o lo crea).",
+    "paramBatchIdProperty": "Opcional. Una propiedad de valor único de contactos, empresas o deals. El id de cada entrada pasa a ser el valor de esa propiedad en vez del id del registro.",
     "listsListTitle": "Listar listas",
     "listsListDesc": "Las listas que ve la key, con cuántos de sus contactos ve.",
     "listsCreateTitle": "Crear una lista",

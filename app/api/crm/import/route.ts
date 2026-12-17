@@ -17,6 +17,7 @@ import {
 import { crmError, unauthorized, limitAction } from '@/lib/crm-http';
 import { importCompanyRowSchema, importContactRowSchema, importDealRowSchema, importTicketRowSchema } from '@/lib/crm-schema';
 import { logCrmAudit } from '@/lib/crm-audit';
+import { isUniqueEntity, uniqueFieldDef } from '@/lib/crm-unique';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,11 @@ export const dynamic = 'force-dynamic';
 const importSchema = z.object({
   entity: z.enum(['contacts', 'companies', 'deals', 'tickets']),
   mode: z.enum(['skip', 'update']),
+  /**
+   * Propiedad de valor único que encuentra el registro a actualizar (como el
+   * "unique identifier" del import de HubSpot): contactos, empresas y deals.
+   */
+  matchField: z.string().regex(/^[a-z][a-z0-9_]*$/).max(64).optional(),
   rows: z.array(z.record(z.string(), z.string())).min(1).max(5000),
   /**
    * El archivo tal cual (para el historial y su archivo de errores): nombre,
@@ -97,7 +103,7 @@ export async function POST(req: NextRequest) {
   const parsed = importSchema.safeParse(body);
   if (!parsed.success) return crmError(400, 'invalid_input');
 
-  const { entity, mode, rows, source: rawSource } = parsed.data;
+  const { entity, mode, rows, matchField, source: rawSource } = parsed.data;
   // Las celdas originales valen solo si vienen alineadas con las filas.
   const source = {
     actorId: realUserId(user),
@@ -114,22 +120,27 @@ export async function POST(req: NextRequest) {
           return custom ? { ...r, custom: Object.fromEntries(Object.entries(custom).filter(([k]) => !restricted.has(k))) } : r;
         })
       : list;
+  // La clave tiene que ser una propiedad única de ese objeto que la persona edita (si no la ve, buscar
+  // por ella diría qué valores existen).
+  if (matchField && (!isUniqueEntity(entity) || !(await uniqueFieldDef(user.id, entity, matchField)) || restricted.has(matchField))) {
+    return crmError(400, 'invalid_match_field');
+  }
   // Quien importa solo actualiza y vincula registros que ve (la empresa por dominio, incluida).
   const linkScope = await sessionScope(user);
   try {
     const result =
       entity === 'contacts'
-        ? await importContacts(user.id, allowed(sanitizeRows(rows, importContactRowSchema)) as MappedContactRow[], mode, { linkScope, source })
+        ? await importContacts(user.id, allowed(sanitizeRows(rows, importContactRowSchema)) as MappedContactRow[], mode, { linkScope, source, matchField })
         : entity === 'companies'
-          ? await importCompanies(user.id, allowed(sanitizeRows(rows, importCompanyRowSchema)) as MappedCompanyRow[], mode, { linkScope, source })
+          ? await importCompanies(user.id, allowed(sanitizeRows(rows, importCompanyRowSchema)) as MappedCompanyRow[], mode, { linkScope, source, matchField })
           : entity === 'deals'
-            ? await importDeals(user.id, allowed(sanitizeRows(rows, importDealRowSchema)) as MappedDealRow[], mode, { linkScope, source })
+            ? await importDeals(user.id, allowed(sanitizeRows(rows, importDealRowSchema)) as MappedDealRow[], mode, { linkScope, source, matchField })
             : await importTickets(user.id, allowed(sanitizeRows(rows, importTicketRowSchema)) as MappedTicketRow[], mode, { linkScope, source });
     await logCrmAudit(user, 'import.file', {
       entity,
       count: result.created + result.updated,
       target: source.fileName,
-      meta: { created: result.created, updated: result.updated, mode, file: source.fileName },
+      meta: { created: result.created, updated: result.updated, mode, file: source.fileName, ...(matchField ? { matchField } : {}) },
       headers: req.headers,
     });
     return NextResponse.json(result);

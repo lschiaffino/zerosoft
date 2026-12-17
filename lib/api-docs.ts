@@ -1582,8 +1582,9 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     titleKey: 'crmBatchTitle',
     descKey: 'crmBatchDesc',
     params: [
-      { name: 'action', type: 'create | read | update | delete', required: true, descriptionKey: 'paramBatchAction' },
+      { name: 'action', type: 'create | read | update | delete | upsert', required: true, descriptionKey: 'paramBatchActionUpsert' },
       { name: 'inputs', type: 'object[]', required: true, descriptionKey: 'paramBatchInputs' },
+      { name: 'idProperty', type: 'string', required: false, descriptionKey: 'paramBatchIdProperty' },
     ],
     request: { action: 'update', inputs: [{ id: '{contact_id}', lifecycleStage: 'customer' }, { id: '{other_contact_id}', ownerId: '{owner_id}' }] },
     response: { action: 'update', results: [{ index: 0, status: 200, id: '{record_id}', record: { id: '{record_id}' } }], succeeded: 1, failed: 0 },
@@ -1597,8 +1598,9 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     titleKey: 'crmBatchTitle',
     descKey: 'crmBatchDesc',
     params: [
-      { name: 'action', type: 'create | read | update | delete', required: true, descriptionKey: 'paramBatchAction' },
+      { name: 'action', type: 'create | read | update | delete | upsert', required: true, descriptionKey: 'paramBatchActionUpsert' },
       { name: 'inputs', type: 'object[]', required: true, descriptionKey: 'paramBatchInputs' },
+      { name: 'idProperty', type: 'string', required: false, descriptionKey: 'paramBatchIdProperty' },
     ],
     request: { action: 'create', inputs: [{ name: 'Kallpa', domain: 'kallpa.co' }, { name: 'Andes Labs', domain: 'andeslabs.io' }] },
     response: { action: 'create', results: [{ index: 0, status: 201, id: '{record_id}', record: { id: '{record_id}' } }], succeeded: 1, failed: 0 },
@@ -1612,8 +1614,9 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     titleKey: 'crmBatchTitle',
     descKey: 'crmBatchDesc',
     params: [
-      { name: 'action', type: 'create | read | update | delete', required: true, descriptionKey: 'paramBatchAction' },
+      { name: 'action', type: 'create | read | update | delete | upsert', required: true, descriptionKey: 'paramBatchActionUpsert' },
       { name: 'inputs', type: 'object[]', required: true, descriptionKey: 'paramBatchInputs' },
+      { name: 'idProperty', type: 'string', required: false, descriptionKey: 'paramBatchIdProperty' },
     ],
     request: { action: 'read', inputs: [{ id: '{deal_id}' }, { id: '{other_deal_id}' }] },
     response: { action: 'read', results: [{ index: 0, status: 200, id: '{record_id}', record: { id: '{record_id}' } }], succeeded: 1, failed: 0 },

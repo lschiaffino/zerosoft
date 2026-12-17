@@ -4079,8 +4079,18 @@ async function assertCanBeUnique(
   checkValues = true,
 ): Promise<void> {
   if (!isUniqueEntity(field.entity) || !UNIQUE_FIELD_TYPES.has(field.type)) throw new CrmRefError('invalid_unique');
+  if (checkValues) {
+    // Como HubSpot: hasta MAX_UNIQUE_PER_OBJECT propiedades de valor único por objeto (cada una es una búsqueda más en cada guardado).
+    const count = ((await getDb()
+      .prepare('SELECT COUNT(DISTINCT name) AS c FROM crm_custom_fields WHERE user_id = ? AND entity = ? AND is_unique = 1 AND name != ?')
+      .get(userId, field.entity, field.name)) as { c: number }).c;
+    if (count >= MAX_UNIQUE_PER_OBJECT) throw new CrmRefError('too_many_unique');
+  }
   if (checkValues && (await hasDuplicateValues(userId, field.entity, field))) throw new CrmRefError('not_unique');
 }
+
+/** Propiedades de valor único por objeto (el mismo tope que HubSpot). */
+export const MAX_UNIQUE_PER_OBJECT = 10;
 
 export async function createCustomField(
   userId: string,

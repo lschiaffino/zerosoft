@@ -24,6 +24,9 @@ import type { XlsxBook, XlsxError } from '@/lib/crm-xlsx';
 /** Filas de datos que acepta el import (app/api/crm/import). */
 const MAX_IMPORT_ROWS = 5000;
 
+/** Tipos que admiten valor único (lib/crm-custom-fields.ts, UNIQUE_FIELD_TYPES). */
+const UNIQUE_TYPES: ReadonlySet<string> = new Set(['text', 'number', 'url', 'phone']);
+
 interface SavedPreset {
   id: string;
   name: string;
@@ -46,6 +49,8 @@ export default function ImportPanel() {
   const [rows, setRows] = useState<string[][]>([]);
   const [mapping, setMapping] = useState<string[]>([]);
   const [mode, setMode] = useState<'skip' | 'update'>('skip');
+  // Propiedad única que encuentra el registro a actualizar ('' = la clave de siempre).
+  const [matchField, setMatchField] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,9 +72,14 @@ export default function ImportPanel() {
     let cancelled = false;
     fetch(`/api/crm/custom-fields?entity=${entity}`)
       .then((r) => (r.ok ? r.json() : { rows: [] }))
-      .then((d: { rows: Array<{ name: string; label: string; access?: string }> }) => {
+      .then((d: { rows: Array<{ name: string; label: string; type?: string; is_unique?: number; access?: string }> }) => {
         // Solo las que la persona edita: las de solo lectura y las calculadas no se importan.
-        if (!cancelled) setCustomFields(d.rows.filter((f) => !f.access || f.access === 'edit').map((f) => ({ name: f.name, label: f.label })));
+        if (!cancelled)
+          setCustomFields(
+            d.rows
+              .filter((f) => !f.access || f.access === 'edit')
+              .map((f) => ({ name: f.name, label: f.label, unique: !!f.is_unique && UNIQUE_TYPES.has(f.type ?? '') })),
+          );
       })
       .catch(() => null);
     fetch(`/api/crm/import/presets?entity=${entity}`)
@@ -88,6 +98,10 @@ export default function ImportPanel() {
     if (step === 1 && headers.length) setMapping(mappingFor(preset, headers));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entity, customFields]);
+
+  // Las propiedades únicas mapeadas a alguna columna pueden ser la clave (no en tickets: no tienen únicas).
+  const matchOptions = entity === 'tickets' ? [] : customFields.filter((f) => f.unique && mapping.includes(`custom.${f.name}`));
+  const activeMatch = matchOptions.some((f) => f.name === matchField) ? matchField : '';
 
   function mappingFor(choice: PresetChoice, hdrs: string[]): string[] {
     if ((CSV_PRESETS as readonly string[]).includes(choice)) {
@@ -269,7 +283,7 @@ export default function ImportPanel() {
     const res = await fetch('/api/crm/import', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ entity, mode, rows: payload, source: { fileName, headers, rows: original } }),
+      body: JSON.stringify({ entity, mode, ...(activeMatch ? { matchField: activeMatch } : {}), rows: payload, source: { fileName, headers, rows: original } }),
     }).catch(() => null);
     if (res && res.status === 200) {
       setResult((await res.json()) as ImportResult);
@@ -299,6 +313,7 @@ export default function ImportPanel() {
     setError(null);
     setPreset('auto');
     setPresetNotice(null);
+    setMatchField('');
     closeBook();
   }
 
@@ -518,6 +533,9 @@ export default function ImportPanel() {
                 </span>
                 <select
                   className="filter-select"
+                  aria-label={h}
+                  data-testid="imp-map-select"
+                  data-col={i}
                   value={mapping[i] ?? ''}
                   onChange={(e) =>
                     setMapping((prev) => prev.map((m, mi) => (mi === i ? e.target.value : m)))
@@ -533,6 +551,29 @@ export default function ImportPanel() {
               </div>
             ))}
           </div>
+
+          {matchOptions.length > 0 && (
+            <div className="imp-mode imp-match">
+              <label className="label" htmlFor="imp-match-field">
+                {t('importP.matchBy')}
+              </label>
+              <select
+                id="imp-match-field"
+                className="filter-select"
+                value={activeMatch}
+                onChange={(e) => setMatchField(e.target.value)}
+                data-testid="imp-match-field"
+              >
+                <option value="">{t(`importP.matchDefault.${entity}`)}</option>
+                {matchOptions.map((f) => (
+                  <option key={f.name} value={f.name}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+              <span className="muted imp-match-hint">{t('importP.matchHint')}</span>
+            </div>
+          )}
 
           <div className="imp-mode">
             <span className="label">{t('importP.mode')}</span>
@@ -551,6 +592,7 @@ export default function ImportPanel() {
                 name="imp-mode"
                 checked={mode === 'update'}
                 onChange={() => setMode('update')}
+                data-testid="imp-mode-update"
               />{' '}
               {t('importP.modeUpdate')}
             </label>
@@ -580,11 +622,11 @@ export default function ImportPanel() {
           <p className="imp-done">{t('importP.done')}</p>
           <div className="stat-cards imp-result-cards">
             <div className="panel stat-card">
-              <span className="stat-num">{result.created}</span>
+              <span className="stat-num" data-testid="imp-created">{result.created}</span>
               <span className="stat-label">{t('importP.created')}</span>
             </div>
             <div className="panel stat-card">
-              <span className="stat-num">{result.updated}</span>
+              <span className="stat-num" data-testid="imp-updated">{result.updated}</span>
               <span className="stat-label">{t('importP.updated')}</span>
             </div>
             <div className="panel stat-card">
