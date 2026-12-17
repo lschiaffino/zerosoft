@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
-import { useRouter } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import dynamic from 'next/dynamic';
 import type { TrackCycleRow, TrackIssueTemplateRow, TrackStatusRow } from '@/lib/db';
 import type { TrackIssueWithStatus, TrackProjectMeta } from '@/lib/track-data';
@@ -111,7 +111,8 @@ export interface TrackIssueListProps {
   milestones?: Array<{ id: string; name: string }>;
   /** Pestañas de la página, a la izquierda de Filter y Display (cabecera compacta de Linear). */
   tabs?: ReactNode;
-  empty: { title: string; body?: string };
+  /** action: un link en lugar de "Nuevo issue" (null, ninguno), para listas donde crear un issue no tiene sentido. */
+  empty: { title: string; body?: string; action?: { label: string; href: string; testId?: string } | null };
   /** Cantidad de issues (contadores de pestañas). */
   onCount?: (n: number) => void;
   testId?: string;
@@ -1000,7 +1001,11 @@ export default function TrackIssueList({
           title={empty.title}
           body={empty.body}
           action={
-            projects.length ? (
+            empty.action ? (
+              <Link href={empty.action.href} className="btn btn-sm" data-testid={empty.action.testId}>
+                {empty.action.label}
+              </Link>
+            ) : empty.action === undefined && projects.length ? (
               <button type="button" className="btn btn-sm" onClick={() => openComposer()} data-testid="track-list-new">
                 {t('project.newIssue')}
               </button>
