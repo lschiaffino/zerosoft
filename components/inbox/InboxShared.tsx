@@ -11,6 +11,7 @@ import { pushUrl } from '@/components/app/shallowNav';
 import { api, shortWhen } from './api';
 import { phoneLabel } from './wa/util';
 import ThreadTeam, { LIVE_MS } from './ThreadTeam';
+import ChatViewers from '@/components/groups/wa/ChatViewers';
 import SharedMedia from './SharedMedia';
 import { useVisiblePoll } from '@/lib/use-visible-poll';
 
@@ -211,6 +212,8 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
                   </li>
                 ))}
               </ol>
+              {/* Quién más tiene el hilo abierto (la dueña u otra persona del equipo) o está respondiendo. */}
+              <ChatViewers target={{ app: 'inbox', threadId: view.thread.id }} input={() => document.getElementById(`ib-team-draft-input-${view.thread.id}`) as HTMLTextAreaElement | null} />
               <ThreadTeam
                 key={view.thread.id}
                 threadId={view.thread.id}

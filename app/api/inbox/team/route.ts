@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { iJson, parseBody, withOwnerWs } from '@/lib/inbox/http';
-import { addComment, deleteComment, MAX_COMMENT, MAX_SHARES, setShareReply, shareThread, sharedThreadView, sharedWithMe, threadTeam, unshareThread } from '@/lib/inbox/team';
+import { addComment, deleteComment, MAX_COMMENT, MAX_SHARES, setShareReply, shareThread, sharedThreadView, sharedWithMe, threadTeam, threadViewersBeat, unshareThread } from '@/lib/inbox/team';
 import { discardTeamDraft, saveTeamDraft, sendTeamDraft, teamReply } from '@/lib/inbox/team-drafts';
 import { LIMITS } from '@/lib/inbox/types';
 import { limitWrites } from '@/lib/write-limit';
@@ -22,6 +22,9 @@ export const dynamic = 'force-dynamic';
  *    | { op: 'draft', thread, body }            quien recibió guarda su borrador de respuesta ('' lo descarta)
  *    | { op: 'discardDraft', id }               quien lo escribió o la dueña lo descartan
  *    | { op: 'sendDraft', id, body?, clientId? } la dueña lo manda desde su cuenta (con su edición)
+ *    | { op: 'viewing', thread, typing }       latido de quien tiene el hilo abierto: devuelve quién más lo mira y si
+ *                                              escribe una respuesta ({ others, shared }); sin límite de escrituras
+ *    | { op: 'leave', thread }                 cerró el hilo: deja de figurar en el acto
  * Las operaciones de borradores devuelven lo del equipo actualizado (lib/inbox/team-drafts.ts).
  *
  * Siempre la persona real de la sesión; nunca con un token delegado (MCP): withOwnerWs responde 401.
@@ -51,13 +54,18 @@ const bodySchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('draft'), thread: id, body: z.string().max(LIMITS.draft) }),
   z.object({ op: z.literal('discardDraft'), id }),
   z.object({ op: z.literal('sendDraft'), id, body: z.string().min(1).max(LIMITS.message).optional(), clientId: z.string().min(1).max(100).optional() }),
+  z.object({ op: z.literal('viewing'), thread: id, typing: z.boolean().optional() }),
+  z.object({ op: z.literal('leave'), thread: id }),
 ]);
 
 export async function POST(req: Request) {
   return withOwnerWs(async (me, { ws }) => {
+    const body = await parseBody(req, bodySchema);
+    // El latido de "quién más mira" llega cada pocos segundos desde cada hilo abierto: no gasta el límite de escrituras.
+    if (body.op === 'viewing') return iJson(await threadViewersBeat(me, body.thread, body.typing === true));
+    if (body.op === 'leave') return iJson(await threadViewersBeat(me, body.thread, null));
     const limited = await limitWrites('inbox', me);
     if (limited) return limited;
-    const body = await parseBody(req, bodySchema);
     switch (body.op) {
       case 'share':
         return iJson({ team: await shareThread(me, ws, body.thread, body.userIds, { canReply: body.canReply }) });

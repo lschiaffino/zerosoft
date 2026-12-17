@@ -2340,6 +2340,13 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 .wa-undo-send-actions { display: flex; flex: none; gap: 6px; }
 @media (max-width: 640px) { .wa-undo-send-actions > .btn { min-height: 40px; } }
 
+/* Quién más tiene el chat abierto o está respondiendo (components/groups/wa/ChatViewers.tsx), arriba del campo de
+   Lines y de Inbox. Una línea que se corta con puntos suspensivos; escribiendo, con el color de aviso. */
+.wa-viewers { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; padding: 5px 12px; font-size: 0.8125rem; line-height: 1.35; color: var(--wa-text-2, var(--ink-2)); background: var(--wa-panel-header, var(--ui-field)); border-top: 1px solid var(--wa-border, var(--chrome-line)); }
+.wa-viewers[data-typing] { color: var(--warn-ink); background: var(--warn-soft); }
+.wa-viewers-icon { display: inline-flex; flex: none; }
+.wa-viewers-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Atajos de WhatsApp Web (components/groups/wa/wa-shortcuts.tsx): Lines sin chat elegido y la ayuda de Inbox. */
 .wa-shortcuts { display: grid; gap: 8px; margin: 0; }
 .wa-shortcuts-title { margin: 8px 0 0; font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); }
