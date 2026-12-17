@@ -148,6 +148,8 @@ export async function auditView(page: Page, opts: { tap?: boolean } = {}): Promi
           if (hit && !target.contains(hit) && !hit.contains(target)) {
             if (hit.closest('[role="menu"], [role="dialog"], .dash-add-menu, .record-more-menu, .book-meeting-menu')) continue;
             if (hit.closest('.bulk-bar') && !target.closest('.bulk-bar')) continue;
+            // Debajo de la banda fija de arriba (la página scrolleó y quedó tapado): no se toca ahí.
+            if (hit.closest('.app-band') && !target.closest('.app-band')) continue;
           }
         }
         const field = el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || (isInput && !['checkbox', 'radio', 'range', 'color', 'submit', 'button', 'reset', 'image'].includes(type));
