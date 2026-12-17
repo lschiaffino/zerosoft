@@ -1834,7 +1834,11 @@
     "voicePlay": "Ouvir a mensagem de voz",
     "voiceStop": "Pausar",
     "voicePlayFailed": "Não foi possível reproduzir o áudio.",
-    "voiceTooShort": "Grave pelo menos um segundo para agendar."
+    "voiceTooShort": "Grave pelo menos um segundo para agendar.",
+    "stopOnReply": "Cancelar se responder",
+    "stopOnReplyHint": "Se a conversa escrever antes do horário agendado, esta mensagem não sai. Num grupo, vale a mensagem de qualquer membro.",
+    "stopOnReplyOn": "Será cancelada se responderem antes.",
+    "stopOnReplyOff": "Sai mesmo se responderem."
   },
   "polls": {
     "button": "Enquete",

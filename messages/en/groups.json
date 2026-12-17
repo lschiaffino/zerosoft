@@ -1834,7 +1834,11 @@
     "voicePlay": "Listen to the voice note",
     "voiceStop": "Pause",
     "voicePlayFailed": "The audio could not be played.",
-    "voiceTooShort": "Record at least one second to schedule it."
+    "voiceTooShort": "Record at least one second to schedule it.",
+    "stopOnReply": "Cancel if they reply",
+    "stopOnReplyHint": "If the chat writes before the scheduled time, this message is not sent. In a group, any member's message counts.",
+    "stopOnReplyOn": "It will be cancelled if they reply first.",
+    "stopOnReplyOff": "It will be sent even if they reply."
   },
   "polls": {
     "button": "Poll",

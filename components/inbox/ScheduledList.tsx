@@ -79,6 +79,12 @@ export default function ScheduledList({
                     {t('onlySender')}
                   </span>
                 )}
+                {/* "Cancelar si responde": si la otra persona escribe antes, no sale. */}
+                {head.stopOnReply && (
+                  <span className="ib-sched-count" data-testid="scheduled-stop-on-reply">
+                    {t('stopOnReply')}
+                  </span>
+                )}
                 {/* Quienes van en Cco (se eligieron en el campo de respuesta). */}
                 {thread.channel === 'gmail' && head.bcc.length > 0 && (
                   <span className="ib-sched-count" data-testid="scheduled-bcc" title={head.bcc.join(', ')}>

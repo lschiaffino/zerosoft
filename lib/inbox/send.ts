@@ -8,7 +8,7 @@ import { deleteOwnedUploads } from '../uploads';
 import { addMessage, applyThreadAction, sentWithClientId, claimScheduled, finishScheduled, getAccount, getMessageRow, getThreadRow, saveDraft, scheduledBcc, type AccountRow, type ScheduledRow, type ThreadAction, type ThreadRow } from './core';
 import type { EmailUpload } from './gmail';
 import { emailProvider, type EmailSendOpts } from './email-provider';
-import { BLOCKED_SQL, readInboxMedia, scheduleNextPart } from './schedule';
+import { BLOCKED_SQL, readInboxMedia, scheduleNextPart, stopReplied } from './schedule';
 import { sendWhatsappText, waProviderFor } from './whatsapp';
 import { InboxError, LIMITS, type WaMessageMeta } from './types';
 import { onceInFlight } from '../send-once';
@@ -172,6 +172,14 @@ async function sendScheduledPart(id: string, now: Date, force: boolean): Promise
   if (!row) return { result: 'skipped', next: null };
   try {
     const thread = await getThreadRow(row.owner_id, row.thread_id);
+    // "Cancelar si responde": contestó desde que se programó. "Enviar ya" (force) lo manda igual: lo pidió la persona.
+    if (!force && row.stop_on_reply_since && thread.last_inbound_at && thread.last_inbound_at > row.stop_on_reply_since) {
+      await getDb().prepare("UPDATE inbox_scheduled SET status = 'cancelled', error = 'replied', claimed_until = NULL, updated_at = ? WHERE id = ? AND status = 'sending'").run(now.toISOString(), row.id);
+      if (row.media_url) await deleteOwnedUploads({ userId: row.owner_id }, [row.media_url], { folder: 'inbox' }).catch(() => undefined);
+      // Lo que falta de la secuencia tampoco sale.
+      await stopReplied(now, { threadId: row.thread_id });
+      return { result: 'skipped', next: null };
+    }
     const account = await getAccount(row.owner_id, thread.account_id);
     if (row.media_url) await deliverMedia(account, thread, row);
     else {
@@ -246,6 +254,8 @@ export async function sendDueScheduled(now = new Date(), deadline = Date.now() +
   const late = new Date(now.getTime() - 12 * 3600_000).toISOString();
   const missed = await db.prepare(`UPDATE inbox_scheduled AS s SET status = 'missed', updated_at = ? WHERE s.status = 'pending' AND s.send_at < ? AND NOT ${BLOCKED_SQL}`).run(nowS, late);
   out.missed = missed.changes;
+  // Los que piden cancelarse si responden y ya respondieron: fuera antes de mandar nada (también los que no vencen).
+  await stopReplied(now).catch(() => 0);
   const due = (await db
     // Los de un chat sacado de Inbox esperan: si lo recuperan a tiempo salen; si no, quedan como no enviados.
     .prepare(
