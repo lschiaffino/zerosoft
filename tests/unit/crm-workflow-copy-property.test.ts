@@ -11,7 +11,7 @@ import { actionMissing, defaultActionConfig } from '@/lib/crm-workflow-catalog';
 import { getDb } from '@/lib/db';
 import { makeUser } from './helpers';
 
-const one = async <T>(sql: string, ...args: unknown[]) => (await getDb().prepare(sql).get(...args)) as T;
+const one = async <T>(sql: string, ...args: string[]) => (await getDb().prepare(sql).get(...args)) as T;
 
 describe('workflows: copiar valor de propiedad', () => {
   it('pide la propiedad de origen y la de destino', () => {
