@@ -312,6 +312,16 @@ export function splitRows(lines: DiffLine[]): SplitRow[] {
 }
 
 /**
+ * Cuántas cifras tiene el número de línea más largo del archivo (mínimo 2): la vista dividida le da a la columna
+ * de números ese ancho y no uno fijo, así un archivo corto no deja una franja vacía entre el margen y el código.
+ */
+export function lineNoDigits(lines: DiffLine[]): number {
+  let max = 0;
+  for (const l of lines) max = Math.max(max, l.oldNo ?? 0, l.newNo ?? 0);
+  return Math.max(2, String(max).length);
+}
+
+/**
  * El resaltado de sintaxis de un archivo del diff, alineado con sus líneas (null en los encabezados @@). Cada lado
  * se lee seguido dentro de su bloque (antes: contexto y quitadas; después: contexto y agregadas), así un comentario
  * o un string de varias líneas queda marcado entero; el contexto toma el de después. Sin lenguaje conocido, null.
