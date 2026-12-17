@@ -442,7 +442,12 @@
       "signHelp": "O Sign está pausado: só abrem os workspaces que já o usavam e os que você habilitar aqui.",
       "signTarget": "E-mail ou id do dono do workspace",
       "signOn": "Habilitar Sign",
-      "signOff": "Desabilitar Sign"
+      "signOff": "Desabilitar Sign",
+      "reportsTitle": "Denúncias de abuso",
+      "reportsHelp": "Quem recebe e-mails do Sign e do Send pode denunciá-los pelo link no rodapé. Com {n} denúncias de pessoas diferentes, o e-mail de saída do workspace fica pausado e a equipe recebe um e-mail.",
+      "reportsEmptyTitle": "Nenhuma denúncia",
+      "reportsEmptyBody": "Os workspaces denunciados pelos destinatários aparecem aqui.",
+      "reportsLine": "{n, plural, one {# denúncia} other {# denúncias}} · última em {date} · {app}"
     }
   },
   "groups": {

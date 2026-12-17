@@ -442,7 +442,12 @@
       "signHelp": "Sign is paused: only workspaces that already used it, and the ones you enable here, can open it.",
       "signTarget": "Workspace owner email or id",
       "signOn": "Enable Sign",
-      "signOff": "Disable Sign"
+      "signOff": "Disable Sign",
+      "reportsTitle": "Abuse reports",
+      "reportsHelp": "Recipients of Sign and Send emails can report them from the link at the bottom. After {n} reports from different people, the workspace's outbound mail pauses and staff get an email.",
+      "reportsEmptyTitle": "No reports",
+      "reportsEmptyBody": "Workspaces that recipients report show up here.",
+      "reportsLine": "{n, plural, one {# report} other {# reports}} · last {date} · {app}"
     }
   },
   "groups": {
