@@ -451,6 +451,9 @@ test('mergear desde el issue: elegir la forma, confirmar, queda mergeado; confli
     // Las tres formas, la primera elegida; se elige squash.
     const method = dialog.getByTestId('track-pr-merge-method');
     await expect(method).toHaveValue('merge');
+    // La forma y el botón, del mismo alto en la fila.
+    const [mBox, bBox] = [await method.boundingBox(), await dialog.getByTestId('track-pr-merge-open').boundingBox()];
+    expect(Math.abs(mBox!.height - bBox!.height)).toBeLessThanOrEqual(1);
     await method.selectOption('squash');
     // Esc en la confirmación no mergea nada y deja la revisión abierta.
     await dialog.getByTestId('track-pr-merge-open').click();

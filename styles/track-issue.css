@@ -961,6 +961,12 @@ dialog.ui-modal.track-pr-review[open] > .track-pr-foot { display: grid; }
 .track-pr-merge > .ui-help { margin: 0; }
 .track-pr-merge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .track-pr-merge-method { width: auto; max-width: 100%; min-width: 0; }
+/* Con mouse, la forma de mergear tiene el alto del botón chico de al lado (el campo de 40px quedaba más alto);
+   con el dedo los dos quedan en 40px. */
+@media (pointer: fine) {
+  .track-pr-merge-method { min-height: var(--btn-h, 28px); height: var(--btn-h, 28px); padding-block: 0; font-size: 0.8125rem; }
+  .track-pr-merge-row { --btn-h: 28px; }
+}
 .track-pr-stat {
   font-family: var(--font-data);
   font-size: 0.8125rem;
