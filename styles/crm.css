@@ -2511,6 +2511,9 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 @media (max-width: 640px) {
   .table.crm-table.prod-table { min-width: 0; width: 100%; }
   .prod-table .prod-col-opt { display: none; }
+  /* Entra entera en 390, no scrollea: la primera columna no necesita quedar fija con fondo
+     opaco (sobre el vidrio de Líquido quedaba una banda de otro color). */
+  .table-wrap:not(.table-stack) > .table.prod-table :is(th, td):first-child { position: static; background: transparent; }
   /* Nombre, precio y acciones entran en 390: el estado va debajo del nombre (solo si está archivado). */
   .prod-table .prod-status-cell { display: none; }
   .prod-table td.prod-name-cell { min-width: 0; }
@@ -2555,7 +2558,9 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 }
 .li-input:hover { border-color: var(--line); }
 .li-input:focus { outline: none; border-color: var(--ink); background: var(--bg); }
-.li-name { font-weight: 500; min-width: 140px; }
+/* Un nombre largo no entra en el campo: termina en "…" (completo al enfocarlo y en el title). */
+.li-name { font-weight: 500; min-width: 140px; text-overflow: ellipsis; }
+.li-name:focus { text-overflow: clip; }
 .li-num { width: 84px; text-align: right; }
 .li-sub { display: block; padding: 0 7px; font-size: 10px; color: var(--dim); }
 .li-sub:empty { display: none; }
@@ -2614,13 +2619,14 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .li-totals {
   display: grid;
   grid-template-columns: auto minmax(110px, auto);
-  gap: 4px 20px;
+  /* Sin hueco entre columnas: el filete del total y el del margen corren de punta a punta. */
+  gap: 4px 0;
   justify-content: end;
   margin: 0;
   font-size: 12px;
 }
 .li-totals dt { color: var(--dim); text-align: right; }
-.li-totals dd { margin: 0; text-align: right; }
+.li-totals dd { margin: 0; padding-left: 20px; text-align: right; }
 .li-totals .li-grand { padding-top: 6px; border-top: 1px solid var(--line); color: var(--ink); font-weight: 500; font-size: 13px; }
 .li-add { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .li-add .filter-select { max-width: 280px; }

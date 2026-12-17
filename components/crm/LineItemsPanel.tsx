@@ -229,6 +229,7 @@ export default function LineItemsPanel({
                     <input
                       className="li-input li-name"
                       defaultValue={item.name}
+                      title={item.name}
                       aria-label={t('lineItems.item')}
                       maxLength={500}
                       onBlur={(e) => save(item, 'name', e.target.value)}
