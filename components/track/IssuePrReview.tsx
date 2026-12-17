@@ -8,6 +8,7 @@ import { parsePatch, type DiffFile } from '@/lib/crew/types';
 import type { TrackIssueLink } from '@/lib/track-github';
 import {
   DIFF_VIEW_STORAGE,
+  diffTokens,
   lineKey,
   splitRows,
   splitSuggestions,
@@ -20,6 +21,7 @@ import {
   type PrReviewEvent,
   type PrThreadState,
 } from '@/lib/track-pr-review-core';
+import type { CodeToken } from '@/lib/track-highlight';
 
 const EVENTS: PrReviewEvent[] = ['COMMENT', 'APPROVE', 'REQUEST_CHANGES'];
 /** Errores con texto propio; el resto dice "no se pudo hablar con GitHub". */
@@ -153,6 +155,20 @@ export default function IssuePrReview({
   }, [issueId, link.id]);
 
   const files = useMemo(() => (data ? parsePatch(data.patch) : []), [data]);
+  // Resaltado de sintaxis por línea (por la extensión del archivo), una vez por diff.
+  const tokens = useMemo(() => {
+    const byLine = new Map<DiffLine, CodeToken[]>();
+    for (const f of files) {
+      const t = diffTokens(f.path, f.lines);
+      if (t) f.lines.forEach((l, i) => t[i] && byLine.set(l, t[i]));
+    }
+    return byLine;
+  }, [files]);
+  const codeOf = (l: DiffLine) => {
+    const t = tokens.get(l);
+    if (!t) return l.text;
+    return t.map((p, i) => (p.kind ? <span key={i} className={`tk-${p.kind}`}>{p.text}</span> : <Fragment key={i}>{p.text}</Fragment>));
+  };
   /** Primeros comentarios de cada hilo por línea, y las respuestas de cada uno (GitHub apunta siempre al primero). */
   const { roots, replies } = useMemo(() => {
     const roots = new Map<string, PrReviewComment[]>();
@@ -570,6 +586,16 @@ export default function IssuePrReview({
                     <div className="track-pr-scroll" tabIndex={0} role="region" aria-label={f.path}>
                       {diffView === 'split' ? (
                         <table className="track-pr-table track-pr-split" data-testid="track-pr-split">
+                          {/* Con table-layout: fixed los anchos salen de la primera fila, que suele ser el @@ de seis
+                              columnas: sin esto los números ocupaban un sexto cada uno y el código quedaba angosto. */}
+                          <colgroup>
+                            <col className="track-pr-col-gutter" />
+                            <col className="track-pr-col-ln" />
+                            <col />
+                            <col className="track-pr-col-gutter" />
+                            <col className="track-pr-col-ln" />
+                            <col />
+                          </colgroup>
                           <tbody>
                             {splitRows(f.lines).map((r, i) => {
                               if (r.kind === 'hunk') {
@@ -594,7 +620,7 @@ export default function IssuePrReview({
                                       <>
                                         <span className="sr-only">{l.kind === 'add' ? t('added') : l.kind === 'del' ? t('removed') : ''}</span>
                                         <span aria-hidden="true">{l.kind === 'add' ? '+' : l.kind === 'del' ? '−' : ' '}</span>
-                                        {l.text}
+                                        {codeOf(l)}
                                       </>
                                     ) : null}
                                   </td>
@@ -643,7 +669,7 @@ export default function IssuePrReview({
                                     <td className="track-pr-code">
                                       <span className="sr-only">{l.kind === 'add' ? t('added') : l.kind === 'del' ? t('removed') : ''}</span>
                                       <span aria-hidden="true">{l.kind === 'add' ? '+' : l.kind === 'del' ? '−' : ' '}</span>
-                                      {l.text}
+                                      {codeOf(l)}
                                     </td>
                                   </tr>
                                   {block ? (

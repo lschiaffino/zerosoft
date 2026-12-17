@@ -59,6 +59,9 @@ test('datos de ejemplo: cargar, responder sin salir a WhatsApp y borrar todo', a
     await expect(page.getByText(/Sample number: the message is saved as sent/)).toBeVisible();
     const composer = page.getByLabel('WhatsApp', { exact: true });
     await composer.fill('Hi Lucía, resending the confirmation now.');
+    // El campo ya tomó el texto (aparece Enviar): recién ahí Enter lo manda. Con el CI cargado, el estado del campo
+    // puede llegar un instante después del fill y un Enter en ese hueco no manda nada (el texto queda como borrador).
+    await expect(page.getByTestId('composer-send')).toBeEnabled();
     await composer.press('Enter');
     await expect(page.locator('.gr-msg-out', { hasText: 'resending the confirmation' }).getByText('Sent')).toBeVisible();
     await expect(page.locator('.gr-row', { hasText: 'Lucía Fernández' }).getByRole('img', { name: /Waiting/ })).toHaveCount(0, { timeout: 10_000 });
@@ -179,6 +182,9 @@ test('QR administrado: escanear, traer grupos solo, recibir y responder, borrar 
     await row.click();
     const composer = page.getByLabel('WhatsApp', { exact: true });
     await composer.fill('Sí, confirmado.');
+    // El campo ya tomó el texto (aparece Enviar): recién ahí Enter lo manda. Con el CI cargado, el estado del campo
+    // puede llegar un instante después del fill y un Enter en ese hueco no manda nada (el texto queda como borrador).
+    await expect(page.getByTestId('composer-send')).toBeEnabled();
     await composer.press('Enter');
     await expect(page.locator('.gr-msg-out', { hasText: 'Sí, confirmado.' }).getByText('Sent')).toBeVisible();
     const send = hits.find((h) => h.path === `/message/sendText/${instance}`)!;

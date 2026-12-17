@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createCompany, createContact, createCustomField } from '@/lib/crm';
-import { applyFixes, badCase, checkField, formattingIssues, propertyUsage, titleCase } from '@/lib/crm-data-quality';
+import { applyFixes, badCase, checkField, formattingIssues, propertyUsage, titleCase, validPhone } from '@/lib/crm-data-quality';
 import { getDb } from '@/lib/db';
 import type { SessionUser } from '@/lib/session';
 import { asMember, asOwner, workspaceWithMember } from './access-helpers';
@@ -75,6 +75,19 @@ describe('checkField', () => {
     expect(checkField('company', 'domain', 'acme.io')).toBeNull();
   });
 
+  it('teléfonos: letras, muy cortos o muy largos son inválidos; espacios de más se colapsan', () => {
+    for (const ok of ['+54 9 11 5555-1234', '(011) 4555-1234', '+1 415.555.0100', '011/4555-1234', '+44 20 7946 0958 ext. 12', '555-0100 x99', '5551234']) {
+      expect(validPhone(ok), ok).toBe(true);
+      expect(checkField('contact', 'phone', ok), ok).toBeNull();
+    }
+    for (const bad of ['llamar a la tarde', '12345', '+54 11 5555 1234 5678 99', 'N/A', '11-5555-12a4', '54+11 5555 1234']) {
+      expect(validPhone(bad), bad).toBe(false);
+      expect(checkField('contact', 'phone', bad), bad).toEqual({ kind: 'phone_invalid', suggestion: null });
+    }
+    expect(checkField('company', 'phone', ' +54  11 5555-1234 ')).toEqual({ kind: 'whitespace', suggestion: '+54 11 5555-1234' });
+    expect(checkField('company', 'phone', '')).toBeNull();
+  });
+
   it('titleCase y badCase', () => {
     expect(titleCase('ana maría')).toBe('Ana María');
     expect(badCase('ab')).toBe(true);
@@ -124,6 +137,25 @@ describe('formattingIssues y applyFixes', () => {
     expect(left).toEqual([`${a.id}:email_case`, `${a.id}:whitespace`, `${b.id}:email_invalid`].sort());
     const company = (await getDb().prepare('SELECT domain FROM crm_companies WHERE id = ?').get(c.id)) as { domain: string };
     expect(company.domain).toBe('acme-dq.test');
+  });
+});
+
+describe('teléfonos en formattingIssues y applyFixes', () => {
+  it('lista los teléfonos inválidos de contactos y empresas; los espacios se corrigen, lo inválido no', async () => {
+    const owner = await makeUser('dq-phone');
+    const a = await createContact(owner.id, { firstName: 'Ana', lastName: 'Paz', email: 'a-ph@dq.test' });
+    const b = await createContact(owner.id, { firstName: 'Bea', lastName: 'Sol', email: 'b-ph@dq.test' });
+    const c = await createCompany(owner.id, { name: 'Phone Co', domain: 'phone-dq.test' });
+    await dirty('crm_contacts', a.id, { phone: 'call after 5' });
+    await dirty('crm_contacts', b.id, { phone: '+1  415 555 0100' });
+    await dirty('crm_companies', c.id, { phone: '123' });
+    const key = (i: { id: string; field: string; kind: string }) => `${i.id}:${i.field}:${i.kind}`;
+    const issues = (await formattingIssues(owner.id)).map(key).sort();
+    expect(issues).toEqual([`${a.id}:phone:phone_invalid`, `${b.id}:phone:whitespace`, `${c.id}:phone:phone_invalid`].sort());
+    expect(await applyFixes(owner.id, { kind: 'phone_invalid' }, 'admin@dq.test')).toEqual({ fixed: 0, failed: 0 });
+    expect(await applyFixes(owner.id, { targets: [{ entity: 'contact', id: b.id, field: 'phone' }] }, 'admin@dq.test')).toEqual({ fixed: 1, failed: 0 });
+    const row = (await getDb().prepare('SELECT phone FROM crm_contacts WHERE id = ?').get(b.id)) as { phone: string };
+    expect(row.phone).toBe('+1 415 555 0100');
   });
 });
 

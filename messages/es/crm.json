@@ -26,7 +26,8 @@
     "videos": "Videos",
     "crmSettings": "Ajustes del CRM",
     "analytics": "Analítica",
-    "meetings": "Reuniones"
+    "meetings": "Reuniones",
+    "workspace": "Espacio de ventas"
   },
   "switcher": {
     "product": "Producto",
@@ -6997,6 +6998,50 @@
       "autoCreateCompany": "Crear empresas desde el dominio del email"
     }
   },
+  "workspace": {
+    "title": "Espacio de ventas",
+    "descriptionMine": "Tu día en un lugar: reuniones, tareas por hacer, leads abiertos y lo que hicieron tus compradores.",
+    "descriptionOf": "El día de {name}: reuniones, tareas por hacer, leads abiertos y lo que hicieron sus compradores.",
+    "ownerLabel": "Persona",
+    "me": "Yo",
+    "privateChat": "Chat privado",
+    "stats": {
+      "meetings": "Reuniones hoy",
+      "tasks": "Tareas para hoy",
+      "leads": "Leads abiertos",
+      "feed": "Actividad de compradores, {days} días"
+    },
+    "schedule": {
+      "title": "Agenda de hoy",
+      "all": "Reuniones",
+      "empty": "No hay reuniones hoy.",
+      "untitled": "Reunión"
+    },
+    "tasks": {
+      "title": "Tareas por hacer",
+      "all": "Todas las tareas",
+      "empty": "Nada vencido ni para hoy.",
+      "untitled": "Tarea",
+      "overdue": "Vencida",
+      "start": "{count, plural, one {Empezar # tarea} other {Empezar # tareas}}"
+    },
+    "feed": {
+      "title": "Actividad de compradores",
+      "empty": "Nada de los compradores en los últimos {days} días. Acá aparecen las aperturas y clicks de los emails con seguimiento, los formularios enviados y los documentos compartidos que se abrieron.",
+      "opened": "{who} abrió un email",
+      "clicked": "{who} hizo click en un link",
+      "clickedDetail": "{subject} · {host}",
+      "someone": "Un contacto",
+      "noSubject": "(sin asunto)",
+      "submitted": "{who} completó un formulario",
+      "viewed": "{who} abrió un documento"
+    },
+    "leads": {
+      "title": "Leads abiertos",
+      "all": "Todos los leads",
+      "empty": "No hay leads abiertos."
+    }
+  },
   "dataQuality": {
     "title": "Calidad de datos",
     "description": "Problemas de formato, duplicados, propiedades sin uso e imports para revisar, en todo el workspace.",
@@ -7035,6 +7080,7 @@
       "capitalization": "Mayúsculas",
       "email_case": "Email con mayúsculas",
       "email_invalid": "Email inválido",
+      "phone_invalid": "Teléfono inválido",
       "domain_format": "Formato del dominio"
     },
     "kindHelp": {
@@ -7042,6 +7088,7 @@
       "capitalization": "Nombres o apellidos todo en minúsculas o todo en mayúsculas.",
       "email_case": "Emails con mayúsculas. Se guardan en minúsculas.",
       "email_invalid": "Emails sin una dirección válida. Se corrigen a mano.",
+      "phone_invalid": "Teléfonos con letras, o muy cortos o muy largos para ser un número (de 7 a 15 dígitos). Se corrigen a mano.",
       "domain_format": "Dominios de empresa con http://, www o una ruta."
     },
     "field": {
@@ -7049,7 +7096,8 @@
       "last_name": "Apellido",
       "email": "Email",
       "name": "Nombre de la empresa",
-      "domain": "Dominio"
+      "domain": "Dominio",
+      "phone": "Teléfono"
     },
     "entity": {
       "contact": "Contacto",

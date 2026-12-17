@@ -4069,6 +4069,10 @@ section.pb-body, section.pb-qs, section.pb-runs { padding: 0; }
 .crm-dq-section .ui-help { margin: 0 0 16px; max-width: 70ch; }
 .crm-dq-section .cell-sub { display: block; }
 .crm-dq-section tr.is-marked td { background: var(--ui-selected); }
+/* Entre 601 y 640 px la tabla scrollea con la primera columna fija (ui.css): que lleve el color de la fila marcada. */
+@media (min-width: 601px) and (max-width: 640px) {
+  .crm-dq-section .table-wrap > .table.crm-table tbody tr.is-marked:nth-child(n) > td:first-child { background: var(--ui-selected); }
+}
 .crm-dq-subtitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 32px 0 12px; font-size: 1rem; font-weight: 600; }
 .crm-dq-capped { font-size: 0.8125rem; font-weight: 400; }
 .crm-dq-value { font-family: var(--mono); font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--ui-hover); padding: 1px 4px; }
@@ -4100,6 +4104,9 @@ section.pb-body, section.pb-qs, section.pb-runs { padding: 0; }
   .crm-dq-section .crm-table td:first-child { grid-column: 1 / -1; }
   .crm-dq-section .crm-table td.num { text-align: left; }
   .crm-dq-section tr.is-marked { background: var(--ui-selected); }
+  /* La primera celda no es columna fija acá (las filas se apilan): sin el fondo opaco de ui.css, que dejaba una
+     banda de otro color en la fila marcada y sobre el vidrio de Líquido. :nth-child(n) gana en especificidad. */
+  .crm-dq-section .table-wrap > .table.crm-table tbody tr:nth-child(n) > td:first-child { position: static; background: none; }
   .crm-dq-section .crm-table td.cell-actions:empty { display: none; }
   .crm-dq-issues td:nth-child(2), .crm-dq-issues td:nth-child(3), .crm-dq-issues td:nth-child(4) { grid-column: 1; }
   .crm-dq-issues td:nth-child(5) { grid-column: 2; grid-row: 2 / span 3; }
@@ -4113,6 +4120,31 @@ section.pb-body, section.pb-qs, section.pb-runs { padding: 0; }
 .crm-export-status.is-queued { color: var(--dim); }
 .exp-jobs { margin-top: 12px; }
 
+/* CRM › Espacio de ventas (app/[locale]/app/crm/workspace): cifras arriba y cuatro paneles. */
+.crm-ws-stat { color: inherit; text-decoration: none; }
+.crm-ws-stat:hover .stat-label { color: var(--ink); }
+.crm-ws-stat:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 2px; }
+.crm-ws-panel { min-width: 0; }
+.crm-ws-panel .section-label { margin: 0; }
+.crm-ws-panel .panel-head { margin-bottom: 12px; }
+.crm-ws-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; padding: 10px 0; align-items: baseline; }
+.crm-ws-time { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crm-ws-time.crm-ws-overdue { color: var(--bad-ink, var(--ink)); }
+.crm-ws-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.crm-ws-name { color: var(--ink); overflow-wrap: anywhere; }
+.crm-ws-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.crm-ws-meta { font-size: 13px; overflow-wrap: anywhere; }
+a.crm-ws-meta:hover { color: var(--ink); }
+.crm-ws-empty { margin: 0; }
+.crm-ws-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.crm-ws-owner { min-width: 180px; }
+@media (max-width: 640px) {
+  .crm-ws-page .ui-page-actions, .crm-ws-owner, .crm-ws-owner .select { width: 100%; }
+  .crm-ws-row { grid-template-columns: 64px minmax(0, 1fr); }
+  .crm-ws-stats .stat-card { padding: 16px; }
+  .crm-ws-stats .stat-num { font-size: 1.75rem; }
+  .crm-ws-foot .btn { --btn-h: 40px; }
+}
 /* CRM › Registro de auditoría (app/[locale]/app/crm/audit). */
 .crm-audit-filters { align-items: flex-end; }
 .crm-audit-field { min-width: 140px; }

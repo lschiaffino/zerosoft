@@ -21,7 +21,7 @@ export async function GET() {
 const fixSchema = z.union([
   z.object({
     targets: z
-      .array(z.object({ entity: z.enum(DQ_ENTITIES), id: z.string().min(1).max(80), field: z.enum(['first_name', 'last_name', 'email', 'name', 'domain']) }))
+      .array(z.object({ entity: z.enum(DQ_ENTITIES), id: z.string().min(1).max(80), field: z.enum(['first_name', 'last_name', 'email', 'name', 'domain', 'phone']) }))
       .min(1)
       .max(500),
   }),
