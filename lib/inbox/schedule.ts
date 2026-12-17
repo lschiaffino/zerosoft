@@ -145,7 +145,7 @@ async function batchRows(owner: string, batchId: string): Promise<ScheduledRow[]
   return (await getDb().prepare('SELECT * FROM inbox_scheduled WHERE owner_id = ? AND batch_id = ? ORDER BY seq').all(owner, batchId)) as unknown as ScheduledRow[];
 }
 
-async function insertParts(owner: string, threadId: string, batchId: string, firstSeq: number, sendAt: string, parts: ReturnType<typeof cleanParts>, now: Date, replyAll = true, bcc: string[] = []) {
+async function insertParts(owner: string, threadId: string, batchId: string, firstSeq: number, sendAt: string, parts: ReturnType<typeof cleanParts>, now: Date, replyAll = true, bcc: string[] = [], stopSince: string | null = null) {
   const db = getDb();
   const times = plannedTimes(new Date(sendAt), parts.map((p) => p.delaySec));
   const nowS = nowIso(now);
@@ -153,8 +153,8 @@ async function insertParts(owner: string, threadId: string, batchId: string, fir
     const p = parts[i];
     await db
       .prepare(
-        `INSERT INTO inbox_scheduled (id, owner_id, thread_id, body, send_at, status, batch_id, seq, delay_s, media_url, media_name, media_type, media_kind, media_duration, reply_to, created_at, updated_at, mentions, reply_all, reply_bcc)
-         VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO inbox_scheduled (id, owner_id, thread_id, body, send_at, status, batch_id, seq, delay_s, media_url, media_name, media_type, media_kind, media_duration, reply_to, created_at, updated_at, mentions, reply_all, reply_bcc, stop_on_reply_since)
+         VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         newId('ibq'),
@@ -176,6 +176,7 @@ async function insertParts(owner: string, threadId: string, batchId: string, fir
         p.mentions.length ? JSON.stringify(p.mentions) : '',
         replyAll ? 1 : 0,
         bcc.join(','),
+        stopSince,
       );
   }
 }
@@ -185,9 +186,10 @@ async function insertParts(owner: string, threadId: string, batchId: string, fir
  * idempotente: el mismo pedido dos veces (doble clic, reintento) no duplica.
  * `replyAll: false` (correo): cada parte sale solo a quien escribió, como se
  * eligió en el campo de respuesta; sin él, a todos. `bcc` (correo): quienes
- * salen en Cco.
+ * salen en Cco. `stopOnReply`: si la otra persona escribe desde ahora, lo que
+ * falte de la secuencia no sale (como las secuencias de Front).
  */
-export async function createBatch(owner: string, input: { threadId: string; sendAt: string; parts: PartInput[]; key?: string; replyAll?: boolean; bcc?: string[] }, now = new Date()): Promise<ScheduledDto[]> {
+export async function createBatch(owner: string, input: { threadId: string; sendAt: string; parts: PartInput[]; key?: string; replyAll?: boolean; bcc?: string[]; stopOnReply?: boolean }, now = new Date()): Promise<ScheduledDto[]> {
   const thread = await getThreadRow(owner, input.threadId);
   const parts = cleanParts(input.parts, thread.channel);
   await assertOwnedMedia(owner, parts);
@@ -202,7 +204,7 @@ export async function createBatch(owner: string, input: { threadId: string; send
   const pending = (await getDb().prepare("SELECT COUNT(*) AS n FROM inbox_scheduled WHERE owner_id = ? AND status = 'pending'").get(owner)) as { n: number };
   if (Number(pending.n) + parts.length > 2000) throw new InboxError('too_many', 400);
   const bcc = thread.channel === 'gmail' ? scheduledBcc((input.bcc ?? []).join(',')) : [];
-  await insertParts(owner, thread.id, key, 0, at, parts, now, !(thread.channel === 'gmail' && input.replyAll === false), bcc);
+  await insertParts(owner, thread.id, key, 0, at, parts, now, !(thread.channel === 'gmail' && input.replyAll === false), bcc, input.stopOnReply ? nowIso(now) : null);
   return (await listScheduled(owner, thread.id)).filter((s) => s.batchId === key);
 }
 
@@ -219,7 +221,7 @@ const OPEN = new Set(['pending', 'failed', 'missed']);
  * reemplazan por `parts` desde `sendAt`. Lo que ya salió queda. Los archivos
  * que dejan de usarse se borran.
  */
-export async function replaceBatch(owner: string, id: string, input: { sendAt: string; parts: PartInput[]; replyAll?: boolean; bcc?: string[] }, now = new Date()): Promise<ScheduledDto[]> {
+export async function replaceBatch(owner: string, id: string, input: { sendAt: string; parts: PartInput[]; replyAll?: boolean; bcc?: string[]; stopOnReply?: boolean }, now = new Date()): Promise<ScheduledDto[]> {
   const { row, rows } = await batchOf(owner, id);
   if (rows.some((r) => r.status === 'sending')) throw new InboxError('busy', 409);
   const thread = await getThreadRow(owner, row.thread_id);
@@ -239,7 +241,10 @@ export async function replaceBatch(owner: string, id: string, input: { sendAt: s
   // Sin elección nueva, sigue la que tenía lo que faltaba (editar el texto no la cambia).
   const keepAll = typeof input.replyAll === 'boolean' ? input.replyAll : Number(open[0].reply_all ?? 1) !== 0;
   const keepBcc = thread.channel !== 'gmail' ? [] : input.bcc ? scheduledBcc(input.bcc.join(',')) : scheduledBcc(open[0].reply_bcc);
-  await insertParts(owner, thread.id, batchId, row.batch_id ? nextSeq : 0, at, parts, now, thread.channel !== 'gmail' || keepAll, keepBcc);
+  // "Cancelar si responde": sigue contando desde cuando se pidió (editar el texto no lo reinicia); activarlo ahora cuenta desde ahora.
+  const had = open[0].stop_on_reply_since ?? null;
+  const stopSince = input.stopOnReply === undefined ? had : input.stopOnReply ? (had ?? nowS) : null;
+  await insertParts(owner, thread.id, batchId, row.batch_id ? nextSeq : 0, at, parts, now, thread.channel !== 'gmail' || keepAll, keepBcc, stopSince);
   return (await listScheduled(owner, thread.id)).filter((s) => s.batchId === batchId);
 }
 
@@ -280,6 +285,35 @@ export async function scheduleNextPart(row: ScheduledRow, now: Date): Promise<Sc
     next.send_at = at;
   }
   return next;
+}
+
+/**
+ * "Cancelar si responde": los programados (y lo que falta de sus secuencias) de los hilos donde la otra persona
+ * escribió después de pedirlo quedan cancelados con error 'replied'; sus archivos se borran. Cada fila se cancela
+ * con su condición (compare-and-set), así dos corridas a la vez no se pisan. `threadId` mira solo ese hilo y
+ * `owner` solo los de esa persona (las listas lo corren antes de responder, así no muestran uno que ya no sale).
+ * Devuelve cuántos mensajes no van a salir.
+ */
+export async function stopReplied(now = new Date(), scope: { threadId?: string; owner?: string } = {}): Promise<number> {
+  const db = getDb();
+  const rows = (await db
+    .prepare(
+      `SELECT s.id, s.owner_id, s.media_url FROM inbox_scheduled s JOIN inbox_threads t ON t.id = s.thread_id
+       WHERE s.status IN ('pending','failed','missed') AND s.stop_on_reply_since IS NOT NULL
+         AND t.last_inbound_at IS NOT NULL AND t.last_inbound_at > s.stop_on_reply_since
+         ${scope.threadId ? 'AND s.thread_id = ?' : ''} ${scope.owner ? 'AND s.owner_id = ?' : ''} LIMIT 500`,
+    )
+    .all(...(scope.threadId ? [scope.threadId] : []), ...(scope.owner ? [scope.owner] : []))) as Array<{ id: string; owner_id: string; media_url: string }>;
+  let n = 0;
+  for (const r of rows) {
+    const res = await db
+      .prepare("UPDATE inbox_scheduled SET status = 'cancelled', error = 'replied', updated_at = ? WHERE id = ? AND status IN ('pending','failed','missed')")
+      .run(nowIso(now), r.id);
+    if (res.changes === 0) continue;
+    n++;
+    if (r.media_url) await deleteOwnedUploads({ userId: r.owner_id }, [r.media_url], { folder: 'inbox' }).catch(() => undefined);
+  }
+  return n;
 }
 
 /**

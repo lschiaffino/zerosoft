@@ -232,12 +232,14 @@ const parts = z.array(part).min(1).max(10);
 const scheduledReplyAll = z.boolean().optional();
 /** Correo: direcciones de la respuesta que salen en Cco (moveToBcc). */
 const replyBcc = z.array(z.string().trim().email().max(320)).max(20).optional();
+/** "Cancelar si responde": si la otra persona escribe antes, lo que falta no sale (sin el campo al editar, sigue como estaba). */
+const stopOnReply = z.boolean().optional();
 export const scheduledCreateSchema = z.union([
-  z.object({ threadId: id, sendAt: iso, parts, key: z.string().max(64).optional(), replyAll: scheduledReplyAll, bcc: replyBcc }),
-  z.object({ threadId: id, body: z.string().min(1).max(LIMITS.message), sendAt: iso, replyAll: scheduledReplyAll, bcc: replyBcc }),
+  z.object({ threadId: id, sendAt: iso, parts, key: z.string().max(64).optional(), replyAll: scheduledReplyAll, bcc: replyBcc, stopOnReply }),
+  z.object({ threadId: id, body: z.string().min(1).max(LIMITS.message), sendAt: iso, replyAll: scheduledReplyAll, bcc: replyBcc, stopOnReply }),
 ]);
 /** Sin replyAll ni bcc, lo que falta de la secuencia sigue con la elección que tenía. */
-export const scheduledReplaceSchema = z.object({ sendAt: iso, parts, replyAll: scheduledReplyAll, bcc: replyBcc });
+export const scheduledReplaceSchema = z.object({ sendAt: iso, parts, replyAll: scheduledReplyAll, bcc: replyBcc, stopOnReply });
 export const scheduledPatchSchema = z.object({ body: z.string().min(1).max(LIMITS.message).optional(), sendAt: iso.optional() });
 
 export const composeSchema = z.discriminatedUnion('channel', [

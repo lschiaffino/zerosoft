@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-16',
+  lastReviewed: '2026-12-17',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -173,6 +173,13 @@ const parity: ProductParity = {
         'From the reply field, one message or a sequence where each one is its own bubble, with waits between them and a file (WhatsApp). Edit, send now or cancel. Sent by the server even with the tab closed. A voice note can be scheduled from the recording bar: it shows with its length and a play button, and goes out as a voice note (tested with the fake provider)',
         'Desde el campo, un mensaje o una secuencia donde cada uno es su burbuja, con esperas entre ellos y un archivo (WhatsApp). Editar, enviar ya o cancelar. Lo manda el servidor aunque cierres la pestaña. Una nota de voz se programa desde la barra de grabación: se ve con su duración y un botón para escucharla, y sale como nota de voz (probado con el proveedor falso)',
         'Pelo campo, uma mensagem ou uma sequência em que cada uma é sua bolha, com esperas entre elas e um arquivo (WhatsApp). Editar, enviar agora ou cancelar. O servidor envia mesmo com a aba fechada. Uma mensagem de voz pode ser agendada pela barra de gravação: aparece com a duração e um botão para ouvir, e sai como mensagem de voz (testado com o provedor falso)',
+      ],
+    }),
+    row('stop-on-reply', 'writing', ['Cancel a scheduled message if they reply', 'Cancelar un programado si responden', 'Cancelar uma agendada se responderem'], 'have', {
+      detail: [
+        'Like sequences in Front: Cancel if they reply when scheduling one message or a sequence. If the other person writes before a message goes out, it and the ones after it are not sent (in a WhatsApp group, any member counts). It shows on the scheduled message and can be changed when editing; Send now still sends. Tested with the fake providers',
+        'Como las secuencias de Front: Cancelar si responde al programar un mensaje o una secuencia. Si la otra persona escribe antes de que salga un mensaje, ese y los siguientes no salen (en un grupo de WhatsApp cuenta cualquier miembro). Se ve en el programado y se cambia al editarlo; Enviar ya lo manda igual. Probado con los proveedores falsos',
+        'Como as sequências do Front: Cancelar se responder ao agendar uma mensagem ou uma sequência. Se a outra pessoa escrever antes de uma mensagem sair, ela e as seguintes não saem (num grupo de WhatsApp vale qualquer membro). Aparece na agendada e muda ao editar; Enviar já envia mesmo assim. Testado com os provedores falsos',
       ],
     }),
     row('snippets', 'writing', ['Snippets', 'Snippets', 'Snippets'], 'have', {

@@ -26,7 +26,11 @@
 }
 .gr-later-strip .gr-later-body, .gr-later-strip .gr-later-tag { color: var(--wa-text-2, var(--ink-2)); }
 .gr-later-strip .gr-later-tag { border-color: var(--wa-border-strong, var(--line)); }
-.gr-later-actions { display: flex; flex-wrap: wrap; gap: 2px; margin-left: auto; }
+.gr-later-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-left: auto; }
+/* "Cancelar si responde": casilla chica al lado de las acciones. */
+.gr-later-stop { gap: 6px; padding: 2px 6px; font-size: 0.8125rem; color: var(--ink-2); white-space: nowrap; }
+.gr-later-strip .gr-later-stop { font-size: 0.75rem; color: var(--wa-text-2, var(--ink-2)); }
+.gr-later-stop .ui-check { margin: 0; }
 
 /* El mensaje dentro de un diálogo (elegir hora, cancelar): hasta tres renglones. */
 .gr-later-preview {
@@ -42,7 +46,7 @@
   .gr-later-strip { max-height: 38vh; margin: 6px 8px 0; padding: 4px 12px; }
   .gr-later-actions { width: 100%; margin-left: 0; }
   .gr-later-actions .btn, .gr-later-all .btn { min-height: 40px; }
-  .gr-later-chat, .gr-later-all .gr-check-label { display: inline-flex; align-items: center; min-height: 40px; }
+  .gr-later-chat, .gr-later-all .gr-check-label, .gr-later-stop { display: inline-flex; align-items: center; min-height: 40px; }
   /* "Deshacer" del aviso: que el dedo lo agarre. */
   .ui-toast .ui-toast-action { min-height: 40px; padding: 4px 12px; }
 }

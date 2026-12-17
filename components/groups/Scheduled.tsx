@@ -68,7 +68,7 @@ function useScheduled(query: string) {
 
 /**
  * La lista de programados con sus acciones: enviar ahora, cambiar la hora,
- * editar el texto y cancelar. `showChat` suma el chat de cada uno (la vista
+ * editar el texto, cancelar y "cancelar si responde". `showChat` suma el chat de cada uno (la vista
  * de todos los chats).
  */
 function ScheduledList({
@@ -153,6 +153,18 @@ function ScheduledList({
                 <button type="button" className="btn btn-ghost btn-sm" disabled={off} onClick={() => setCancel(s)}>
                   {t('cancelItem')}
                 </button>
+                {/* Como las secuencias de Front: si el chat escribe antes de la hora, no sale. */}
+                <label className="gr-check-label gr-later-stop" title={t('stopOnReplyHint')}>
+                  <input
+                    type="checkbox"
+                    className="ui-check"
+                    data-testid="lines-scheduled-stop-on-reply"
+                    checked={s.stopOnReply}
+                    disabled={off}
+                    onChange={(e) => void run(s.id, { stopOnReply: e.target.checked }, e.target.checked ? t('stopOnReplyOn') : t('stopOnReplyOff'))}
+                  />
+                  {t('stopOnReply')}
+                </label>
               </div>
             </li>
           );
