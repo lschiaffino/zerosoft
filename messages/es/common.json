@@ -2232,5 +2232,14 @@
         "body": "Podés volver a hacer este tour desde el menú de tu cuenta."
       }
     }
+  },
+  "reportAbuse": {
+    "title": "Reportar abuso",
+    "lead": "Contanos si este email no lo esperabas, parece phishing o te pide contraseñas o pagos. Revisamos cada reporte, y quien lo mandó deja de mandar emails si lo reportan varias personas.",
+    "reason": "¿Qué pasó? (opcional)",
+    "submit": "Mandar reporte",
+    "done": "Gracias. Recibimos tu reporte y lo vamos a revisar. Podés ignorar el email que te llegó.",
+    "invalid": "Este link no es válido. Usá el link del pie del email que te llegó.",
+    "rateLimited": "Se mandaron demasiados reportes desde esta red. Probá de nuevo en una hora."
   }
 }
