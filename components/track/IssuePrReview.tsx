@@ -729,7 +729,7 @@ export default function IssuePrReview({
           {t('close')}
         </button>
       </div>
-      <div className="ui-modal-body track-pr-body">
+      <div className="ui-modal-body track-pr-body" data-testid="track-pr-body">
         {loadError ? (
           <div className="track-pr-error" role="alert" data-testid="track-pr-review-error" data-error={loadError}>
             <p>{errorText(loadError)}</p>
