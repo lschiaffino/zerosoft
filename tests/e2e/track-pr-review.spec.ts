@@ -806,6 +806,12 @@ test('tanda de sugerencias: sumar de dos archivos, un solo commit, hilos resuelt
           await expect(bar, where).toBeVisible();
           await conv(c.id).scrollIntoViewIfNeeded();
           await expect(dialog.getByTestId('track-pr-batch-commit'), where).toBeInViewport({ ratio: 1 });
+          // Al bajar del todo, la tanda queda pegada al borde de arriba del cuerpo: sin franja por donde pase el diff.
+          const body = dialog.getByTestId('track-pr-body');
+          await body.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+          await expect
+            .poll(async () => Math.abs((await bar.boundingBox())!.y - (await body.boundingBox())!.y), { message: `${where}: franja arriba de la tanda` })
+            .toBeLessThanOrEqual(1);
           expect(await sideScroll(page), `${where}: scroll lateral`).toBeLessThanOrEqual(1);
           const bBox = await bar.boundingBox();
           const dBox = await dialog.boundingBox();
