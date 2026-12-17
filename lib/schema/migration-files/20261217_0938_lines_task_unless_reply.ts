@@ -8,6 +8,8 @@ import type { Migration } from '../migrations';
  * - `groups_tasks.unless_reply`: 1 = la tarea se cierra sola si el chat responde.
  * - `groups_tasks.replied_at`: cuándo se cerró por la respuesta (NULL = no se cerró así). También es el claim:
  *   el UPDATE compara contra NULL, así dos corridas no la cierran dos veces.
+ * - `idx_groups_tasks_unless_reply`: el cron de cada minuto busca solo las abiertas que esperan respuesta, sin
+ *   recorrer la tabla (tests/unit/fewer-reads.test.ts).
  *
  * Idempotente y tolera correr en paralelo: columnas con addColumn.
  */
@@ -24,5 +26,6 @@ export default {
   up: async (c) => {
     await addColumn(c, 'ALTER TABLE groups_tasks ADD COLUMN unless_reply INTEGER NOT NULL DEFAULT 0');
     await addColumn(c, 'ALTER TABLE groups_tasks ADD COLUMN replied_at TEXT');
+    await c.execute('CREATE INDEX IF NOT EXISTS idx_groups_tasks_unless_reply ON groups_tasks(chat_id) WHERE unless_reply = 1 AND replied_at IS NULL');
   },
 } satisfies Migration;
