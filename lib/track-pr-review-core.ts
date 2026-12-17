@@ -466,3 +466,51 @@ export function applySuggestionText(file: string, start: number, end: number, su
   if (!next.length) return '';
   return next.join(eol) + (trailing ? eol : '');
 }
+
+/** Cuántas sugerencias entran en un solo commit desde la revisión. */
+export const MAX_BATCH_SUGGESTIONS = 25;
+
+/** Un cambio sugerido listo para aplicar: el archivo, las líneas que reemplaza (desde 1) y el texto nuevo. */
+export interface SuggestionEdit {
+  path: string;
+  start: number;
+  end: number;
+  text: string;
+}
+
+/**
+ * Agrupa los cambios de una tanda por archivo, cada grupo de abajo hacia arriba (así aplicar uno no corre las líneas
+ * de los demás). null si dos cambios del mismo archivo tocan alguna línea en común: GitHub tampoco los junta.
+ */
+export function groupSuggestionEdits(edits: SuggestionEdit[]): Map<string, SuggestionEdit[]> | null {
+  const byPath = new Map<string, SuggestionEdit[]>();
+  for (const e of edits) byPath.set(e.path, [...(byPath.get(e.path) ?? []), e]);
+  for (const [path, list] of byPath) {
+    const sorted = [...list].sort((a, b) => b.start - a.start);
+    for (let i = 1; i < sorted.length; i++) if (sorted[i].end >= sorted[i - 1].start) return null;
+    byPath.set(path, sorted);
+  }
+  return byPath;
+}
+
+/** Aplica los cambios de un archivo (ya ordenados de abajo hacia arriba), o null si alguno ya no tiene sus líneas. */
+export function applySuggestionEdits(file: string, edits: SuggestionEdit[]): string | null {
+  let text: string | null = file;
+  for (const e of edits) {
+    text = applySuggestionText(text, e.start, e.end, e.text);
+    if (text === null) return null;
+  }
+  return text;
+}
+
+/** El modo de git de un archivo que se puede cambiar desde acá (normal o ejecutable); otro (symlink, submódulo) no. */
+export function blobModeOf(mode: unknown): '100644' | '100755' | null {
+  return mode === '100644' || mode === '100755' ? mode : null;
+}
+
+/** El mensaje del commit de una tanda, como el de GitHub: cuántas y de quién. */
+export function batchCommitMessage(count: number, logins: string[]): string {
+  const who = [...new Set(logins.filter(Boolean))];
+  const head = count === 1 ? 'Apply suggestion from code review' : `Apply ${count} suggestions from code review`;
+  return who.length ? `${head}\n\nSuggested by ${who.map((l) => `@${l}`).join(', ')}` : head;
+}

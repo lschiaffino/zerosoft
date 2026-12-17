@@ -776,7 +776,8 @@
         "suggestion_head_changed": "O branch mudou enquanto você revisava. Feche e abra a revisão de novo e aplique a sugestão.",
         "suggestion_outdated": "As linhas desta sugestão mudaram no branch. Aplique no GitHub ou escreva uma nova.",
         "suggestion_invalid": "Só dá para aplicar um comentário com uma alteração sugerida no código novo.",
-        "suggestion_file_too_large": "Este arquivo é grande demais para alterar daqui. Aplique a sugestão no GitHub."
+        "suggestion_file_too_large": "Este arquivo é grande demais para alterar daqui. Aplique a sugestão no GitHub.",
+        "suggestion_overlap": "Duas sugestões do lote mudam as mesmas linhas. Aplique uma delas sozinha."
       },
       "reply": "Responder",
       "replyLabel": "Responder a {author}",
@@ -817,6 +818,17 @@
         "confirmBody": "Altera {path} no branch do pull request com sua conta do GitHub {account} e resolve a conversa.",
         "confirm": "Aplicar sugestão",
         "done": "Sugestão aplicada"
+      },
+      "batch": {
+        "add": "Adicionar ao lote",
+        "remove": "Tirar do lote",
+        "overlap": "Muda linhas de uma sugestão que já está no lote",
+        "full": "Até {max} sugestões por commit",
+        "count": "{count, plural, one {# sugestão} other {# sugestões}} no lote, {files, plural, one {# arquivo} other {# arquivos}}",
+        "clear": "Esvaziar o lote",
+        "commit": "{count, plural, one {Aplicar sugestão} other {Aplicar # sugestões}}",
+        "confirmTitle": "{count, plural, one {Aplicar # sugestão} other {Aplicar # sugestões}} em {branch}?",
+        "confirmBody": "Um só commit no branch do pull request com as mudanças em {files, plural, one {# arquivo} other {# arquivos}}, com a sua conta do GitHub {account}. As threads ficam resolvidas."
       }
     },
     "appTitle": "GitHub App",

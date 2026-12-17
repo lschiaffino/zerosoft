@@ -26,6 +26,10 @@ import {
   mergeMethodsOf,
   suggestionOf,
   applySuggestionText,
+  applySuggestionEdits,
+  batchCommitMessage,
+  blobModeOf,
+  groupSuggestionEdits,
 } from '@/lib/track-pr-review-core';
 import { fakePrResponse } from '@/lib/track-pr-review-fake';
 import { langFromPath, tokenizeCode, highlightCode } from '@/lib/track-highlight';
@@ -427,5 +431,69 @@ describe('mergear el PR desde el tracker', () => {
     expect(((await res.json()) as { commit: { sha: string } }).commit.sha).toBe(after?.headSha);
     // El mismo blob sha ya no sirve: el archivo cambió.
     expect((await put(got.sha)).status).toBe(409);
+  });
+
+  it('una tanda de sugerencias: por archivo de abajo hacia arriba, sin líneas pisadas, en un solo texto', () => {
+    const e = (path: string, start: number, end: number, text: string) => ({ path, start, end, text });
+    const groups = groupSuggestionEdits([e('a.ts', 1, 1, 'A'), e('b.ts', 2, 2, 'B'), e('a.ts', 3, 4, 'CD')])!;
+    expect([...groups.keys()]).toEqual(['a.ts', 'b.ts']);
+    expect(groups.get('a.ts')!.map((x) => x.start)).toEqual([3, 1]);
+    expect(applySuggestionEdits('a\nb\nc\nd\ne\n', groups.get('a.ts')!)).toBe('A\nb\nCD\ne\n');
+    // Dos que tocan la misma línea (o rangos que se cruzan) no van juntas; pegadas sí.
+    expect(groupSuggestionEdits([e('a.ts', 2, 3, 'x'), e('a.ts', 3, 3, 'y')])).toBeNull();
+    expect(groupSuggestionEdits([e('a.ts', 2, 2, 'x'), e('a.ts', 2, 2, 'y')])).toBeNull();
+    expect(groupSuggestionEdits([e('a.ts', 2, 2, 'x'), e('a.ts', 3, 3, 'y')])).not.toBeNull();
+    // Una que agrega líneas no corre a la de arriba.
+    const grown = groupSuggestionEdits([e('a.ts', 1, 1, 'A'), e('a.ts', 2, 2, 'B1\nB2\nB3')])!.get('a.ts')!;
+    expect(applySuggestionEdits('a\nb\nc\n', grown)).toBe('A\nB1\nB2\nB3\nc\n');
+    expect(applySuggestionEdits('a\n', [e('a.ts', 4, 4, 'x')])).toBeNull();
+    expect(blobModeOf('100644')).toBe('100644');
+    expect(blobModeOf('100755')).toBe('100755');
+    expect(blobModeOf('120000')).toBeNull();
+    expect(blobModeOf(undefined)).toBeNull();
+    expect(batchCommitMessage(3, ['hubot', 'octo', 'hubot'])).toBe('Apply 3 suggestions from code review\n\nSuggested by @hubot, @octo');
+    expect(batchCommitMessage(1, [''])).toBe('Apply suggestion from code review');
+  });
+
+  it('el GitHub falso: una tanda arma árbol y commit, conserva el modo y solo avanza la rama desde la cabeza', async () => {
+    const api = 'https://api.github.com/repos/acme/e2e';
+    const token = 'fake-batch';
+    const call = async (path: string, method = 'GET', body?: unknown) => {
+      const res = await fakePrResponse(`${api}${path}`, { method, ...auth(token), body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+    };
+    const head = parsePrMeta('acme/e2e', (await call('/pulls/5')).body)!.headSha;
+    const commit = await call(`/git/commits/${head}`);
+    const root = (commit.body.tree as { sha: string }).sha;
+    const rootTree = (await call(`/git/trees/${root}`)).body.tree as Array<{ path: string; sha: string; type: string }>;
+    expect(rootTree.map((x) => [x.path, x.type])).toEqual([['src', 'tree']]);
+    const auth2 = (await call(`/git/trees/${rootTree[0].sha}`)).body.tree as Array<{ path: string; sha: string }>;
+    const files = (await call(`/git/trees/${auth2[0].sha}`)).body.tree as Array<{ path: string; mode: string }>;
+    expect(Object.fromEntries(files.map((f) => [f.path, f.mode]))).toEqual({ 'redirect.ts': '100644', 'redirect.test.ts': '100755' });
+    // Un modo distinto del que tenía el archivo no pasa (el fake lo exige para probar que se conserva).
+    expect((await call('/git/trees', 'POST', { base_tree: root, tree: [{ path: 'src/auth/redirect.test.ts', mode: '100644', type: 'blob', content: 'x' }] })).status).toBe(422);
+    const tree = await call('/git/trees', 'POST', {
+      base_tree: root,
+      tree: [
+        { path: 'src/auth/redirect.ts', mode: '100644', type: 'blob', content: 'one\n' },
+        { path: 'src/auth/redirect.test.ts', mode: '100755', type: 'blob', content: 'two\n' },
+      ],
+    });
+    expect(tree.status).toBe(201);
+    const made = await call('/git/commits', 'POST', { message: 'Apply 2 suggestions from code review', tree: tree.body.sha, parents: [head] });
+    expect(made.status).toBe(201);
+    const sha = String(made.body.sha);
+    expect((await call('/git/refs/heads/octocat/fix-login', 'PATCH', { sha: '0'.repeat(40), force: false })).status).toBe(422);
+    expect((await call('/git/refs/heads/octocat/fix-login', 'PATCH', { sha, force: false })).status).toBe(200);
+    expect(parsePrMeta('acme/e2e', (await call('/pulls/5')).body)!.headSha).toBe(sha);
+    const read = async (path: string) => Buffer.from(String((await call(`/contents/${path}`)).body.content), 'base64').toString('utf8');
+    expect(await read('src/auth/redirect.ts')).toBe('one\n');
+    expect(await read('src/auth/redirect.test.ts')).toBe('two\n');
+    // Otro commit desde la cabeza vieja ya no avanza la rama: no es fast-forward.
+    const stale = await call('/git/commits', 'POST', { message: 'x', tree: tree.body.sha, parents: [head] });
+    expect((await call('/git/refs/heads/octocat/fix-login', 'PATCH', { sha: stale.body.sha, force: false })).status).toBe(422);
+    // Sin escritura, el árbol no se crea.
+    const ro = await fakePrResponse(`${api}/git/trees`, { method: 'POST', ...auth('fake-readonly-batch'), body: JSON.stringify({ base_tree: 'tree.', tree: [] }) });
+    expect(ro.status).toBe(403);
   });
 });

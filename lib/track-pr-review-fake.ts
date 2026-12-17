@@ -12,6 +12,11 @@
  * Aplicar sugerencias (GET y PUT …/contents/{path}): los archivos de la rama del PR salen del diff; un PUT con el
  * blob sha de ahora guarda el archivo nuevo y mueve la cabeza del PR (otro sha), por token y repo. Un blob sha viejo
  * responde 409, como GitHub.
+ *
+ * Tandas de sugerencias (API de datos de git): GET …/git/commits/{sha} da el árbol de la cabeza, GET …/git/trees/{sha}
+ * las carpetas y archivos del diff (el test es ejecutable, 100755, para ver que el modo se conserva: un árbol nuevo con
+ * otro modo responde 422), POST …/git/trees y …/git/commits arman el commit y PATCH …/git/refs/heads/{rama} lo pone
+ * en la rama solo si su padre es la cabeza de ahora (si no, 422 como un push que no es fast-forward).
  */
 
 const SHA = '6dcb09b5b57875f334f61aebed695e2e4193db5e';
@@ -57,6 +62,13 @@ const mergedPrs = new Map<string, string>();
 /** Archivos de la rama cambiados por sugerencias aplicadas, por token y repo (y path), y cuántos commits van. */
 const branchFiles = new Map<string, string>();
 const branchCommits = new Map<string, number>();
+const branchHeads = new Map<string, string>();
+/** Modo de git de los archivos del diff en la rama. */
+const FILE_MODES: Record<string, string> = { 'src/auth/redirect.ts': '100644', 'src/auth/redirect.test.ts': '100755' };
+/** Árboles y commits armados por una tanda y todavía sin rama (por token y repo), con los archivos que cambian. */
+const pendingTrees = new Map<string, Record<string, string>>();
+const pendingCommits = new Map<string, { parent: string; files: Record<string, string>; message: string }>();
+let pendingSeq = 0;
 
 /** El archivo como queda en la rama del PR según el diff (contexto y líneas agregadas), o null si no está. */
 function headFileOf(path: string): string | null {
@@ -82,8 +94,17 @@ function blobSha(text: string): string {
 
 /** La cabeza del PR: la de siempre, o una nueva por cada sugerencia aplicada en ese repo con ese token. */
 function headShaOf(token: string, repo: string): string {
-  const n = branchCommits.get(`${token}|${repo}`) ?? 0;
-  return n ? `${String(n).padStart(2, '0')}${SHA.slice(2)}` : SHA;
+  return branchHeads.get(`${token}|${repo}`) ?? SHA;
+}
+
+/** Un commit nuevo en la rama: cuenta uno más y la cabeza pasa a ser el sha dado (o uno armado con la cuenta). */
+function moveHead(token: string, repo: string, sha?: string): string {
+  const key = `${token}|${repo}`;
+  const n = (branchCommits.get(key) ?? 0) + 1;
+  branchCommits.set(key, n);
+  const head = sha ?? `${String(n).padStart(2, '0')}${SHA.slice(2)}`;
+  branchHeads.set(key, head);
+  return head;
 }
 
 function fakeContents(token: string, repo: string, path: string, init: RequestInit, readonly: boolean): Response {
@@ -100,8 +121,66 @@ function fakeContents(token: string, repo: string, path: string, init: RequestIn
   if (!body.message || !body.branch || typeof body.content !== 'string') return json({ message: 'Invalid request' }, 422);
   const next = Buffer.from(body.content, 'base64').toString('utf8');
   branchFiles.set(fileKey, next);
-  branchCommits.set(`${token}|${repo}`, (branchCommits.get(`${token}|${repo}`) ?? 0) + 1);
-  return json({ content: { path, sha: blobSha(next) }, commit: { sha: headShaOf(token, repo), message: body.message } }, 200);
+  return json({ content: { path, sha: blobSha(next) }, commit: { sha: moveHead(token, repo), message: body.message } }, 200);
+}
+
+/** El árbol de una carpeta de la rama: sus subcarpetas y archivos (con su modo), salidos de los paths del diff. */
+function treeEntries(dir: string): Obj[] {
+  const prefix = dir ? `${dir}/` : '';
+  const seen = new Map<string, Obj>();
+  for (const path of Object.keys(FILE_MODES)) {
+    if (!path.startsWith(prefix)) continue;
+    const rest = path.slice(prefix.length);
+    const name = rest.split('/')[0];
+    const sub = `${prefix}${name}`;
+    if (rest.includes('/')) seen.set(name, { path: name, mode: '040000', type: 'tree', sha: `tree.${Buffer.from(sub).toString('hex')}` });
+    else seen.set(name, { path: name, mode: FILE_MODES[path], type: 'blob', sha: blobSha(path) });
+  }
+  return [...seen.values()];
+}
+
+function fakeGitData(token: string, repo: string, tail: string, init: RequestInit, readonly: boolean): Response {
+  const method = init.method ?? 'GET';
+  const body = method === 'GET' ? {} : (JSON.parse(String(init.body ?? '{}')) as Obj);
+  const key = `${token}|${repo}`;
+  const commit = /^commits\/([0-9a-f]+)$/.exec(tail);
+  if (commit && method === 'GET') {
+    return commit[1] === headShaOf(token, repo) ? json({ sha: commit[1], tree: { sha: 'tree.' } }) : json({ message: 'Not Found' }, 404);
+  }
+  const tree = /^trees\/tree\.([0-9a-f]*)$/.exec(tail);
+  if (tree && method === 'GET') return json({ sha: `tree.${tree[1]}`, tree: treeEntries(Buffer.from(tree[1], 'hex').toString('utf8')), truncated: false });
+  if (readonly && method !== 'GET') return json({ message: 'Resource not accessible by personal access token' }, 403);
+  if (tail === 'trees' && method === 'POST') {
+    const entries = Array.isArray(body.tree) ? (body.tree as Obj[]) : [];
+    if (body.base_tree !== 'tree.' || !entries.length) return json({ message: 'Invalid tree' }, 422);
+    const files: Record<string, string> = {};
+    for (const e of entries) {
+      const path = String(e.path ?? '');
+      if (e.type !== 'blob' || typeof e.content !== 'string' || FILE_MODES[path] !== e.mode) return json({ message: `Invalid tree entry ${path}` }, 422);
+      files[path] = e.content;
+    }
+    const sha = `ptree${++pendingSeq}`;
+    pendingTrees.set(`${key}|${sha}`, files);
+    return json({ sha }, 201);
+  }
+  if (tail === 'commits' && method === 'POST') {
+    const files = pendingTrees.get(`${key}|${String(body.tree)}`);
+    const parents = Array.isArray(body.parents) ? body.parents : [];
+    if (!files || parents.length !== 1 || typeof body.message !== 'string' || !body.message) return json({ message: 'Invalid commit' }, 422);
+    const sha = `${String(++pendingSeq).padStart(6, '0')}${SHA.slice(6)}`;
+    pendingCommits.set(`${key}|${sha}`, { parent: String(parents[0]), files, message: body.message });
+    return json({ sha, tree: { sha: body.tree } }, 201);
+  }
+  const ref = /^refs\/heads\/(.+)$/.exec(tail);
+  if (ref && method === 'PATCH') {
+    const c = pendingCommits.get(`${key}|${String(body.sha)}`);
+    if (!c) return json({ message: 'Object does not exist' }, 422);
+    if (c.parent !== headShaOf(token, repo) || body.force) return json({ message: 'Update is not a fast forward' }, 422);
+    for (const [path, text] of Object.entries(c.files)) branchFiles.set(`${key}|${path}`, text);
+    pendingCommits.delete(`${key}|${String(body.sha)}`);
+    return json({ ref: `refs/heads/${decodeURIComponent(ref[1])}`, object: { sha: moveHead(token, repo, String(body.sha)), type: 'commit' } });
+  }
+  return json({ message: 'Not Found' }, 404);
 }
 
 function json(body: unknown, status = 200): Response {
@@ -162,6 +241,8 @@ export async function fakePrResponse(url: string, init: RequestInit): Promise<Re
   const viewer = token.includes('org') ? 'acme-bot' : 'octo-fake';
   const u = new URL(url);
   if (u.hostname === 'api.github.com' && u.pathname === '/graphql' && init.method === 'POST') return fakeGraphql(token, init, readonly);
+  const git = /^\/repos\/([^/]+)\/([^/]+)\/git\/(.+)$/.exec(u.pathname);
+  if (u.hostname === 'api.github.com' && git) return fakeGitData(token, `${git[1]}/${git[2]}`, git[3], init, readonly);
   const contents = /^\/repos\/([^/]+)\/([^/]+)\/contents\/(.+)$/.exec(u.pathname);
   if (u.hostname === 'api.github.com' && contents) {
     return fakeContents(token, `${contents[1]}/${contents[2]}`, decodeURIComponent(contents[3]), init, readonly);
