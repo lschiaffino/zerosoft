@@ -14,6 +14,8 @@ import { PHONE, check, setTheme, settle } from './responsive-audit';
  */
 
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+// Capturas de la tarjeta y del editor: LOOKS_SHOTS local; en CI quedan en test-results (artefacto del job).
+const SHOTS = process.env.LOOKS_SHOTS || (process.env.CI ? 'test-results/app-card-shots' : '');
 const uid = () => Math.random().toString(36).slice(2, 8);
 
 async function ok<T = Record<string, unknown>>(res: Promise<APIResponse>): Promise<T> {
@@ -177,7 +179,7 @@ test('tarjeta de app: se arma en Ajustes, la ficha muestra lo que sirve la app; 
           await check(p, label, { tap: phone });
           const [sw, cw] = await cardEl.evaluate((el) => [el.scrollWidth, el.clientWidth]);
           expect(sw, label).toBeLessThanOrEqual(cw + 1);
-          if (process.env.LOOKS_SHOTS) await cardEl.screenshot({ path: `${process.env.LOOKS_SHOTS}/${label.replace(/ /g, '-')}.png` });
+          if (SHOTS) await cardEl.screenshot({ path: `${SHOTS}/${label.replace(/ /g, '-')}.png` });
 
           await p.goto('/en/app/crm/settings?tab=data#record-layout', { waitUntil: 'networkidle' });
           const pn = p.getByTestId('record-layout-panel');
@@ -192,7 +194,7 @@ test('tarjeta de app: se arma en Ajustes, la ficha muestra lo que sirve la app; 
           await check(p, `${label} settings`, { tap: phone });
           const [esw, ecw] = await editor.evaluate((el) => [el.scrollWidth, el.clientWidth]);
           expect(esw, `${label} settings`).toBeLessThanOrEqual(ecw + 1);
-          if (process.env.LOOKS_SHOTS) await editor.screenshot({ path: `${process.env.LOOKS_SHOTS}/${label.replace(/ /g, '-')}-settings.png` });
+          if (SHOTS) await editor.screenshot({ path: `${SHOTS}/${label.replace(/ /g, '-')}-settings.png` });
           await c.close();
         }
       }
