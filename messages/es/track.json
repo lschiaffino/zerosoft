@@ -776,7 +776,8 @@
         "suggestion_head_changed": "La rama cambió mientras revisabas. Cerrá y abrí la revisión de nuevo, y aplicá la sugerencia.",
         "suggestion_outdated": "Las líneas de esta sugerencia cambiaron en la rama. Aplicala en GitHub o escribí una nueva.",
         "suggestion_invalid": "Solo se puede aplicar un comentario con un cambio sugerido sobre el código nuevo.",
-        "suggestion_file_too_large": "Este archivo es muy grande para cambiarlo desde acá. Aplicá la sugerencia en GitHub."
+        "suggestion_file_too_large": "Este archivo es muy grande para cambiarlo desde acá. Aplicá la sugerencia en GitHub.",
+        "suggestion_overlap": "Dos sugerencias de la tanda cambian las mismas líneas. Aplicá una de ellas sola."
       },
       "reply": "Responder",
       "replyLabel": "Responder a {author}",
@@ -817,6 +818,17 @@
         "confirmBody": "Cambia {path} en la rama del pull request con tu cuenta de GitHub {account} y resuelve la conversación.",
         "confirm": "Aplicar sugerencia",
         "done": "Sugerencia aplicada"
+      },
+      "batch": {
+        "add": "Sumar a la tanda",
+        "remove": "Sacar de la tanda",
+        "overlap": "Cambia líneas de una sugerencia que ya está en la tanda",
+        "full": "Hasta {max} sugerencias por commit",
+        "count": "{count, plural, one {# sugerencia} other {# sugerencias}} en la tanda, {files, plural, one {# archivo} other {# archivos}}",
+        "clear": "Vaciar la tanda",
+        "commit": "{count, plural, one {Aplicar sugerencia} other {Aplicar # sugerencias}}",
+        "confirmTitle": "¿{count, plural, one {Aplicar # sugerencia} other {Aplicar # sugerencias}} en {branch}?",
+        "confirmBody": "Un solo commit en la rama del pull request con los cambios en {files, plural, one {# archivo} other {# archivos}}, con tu cuenta de GitHub {account}. Sus hilos quedan resueltos."
       }
     },
     "appTitle": "GitHub App",

@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { issueAccess } from '@/lib/track-triage-http';
 import { invalidBody, trackError } from '@/lib/track-http';
 import { rateLimit } from '@/lib/rate-limit';
-import { PrReviewError, applySuggestion, loadPrReview, mergePr, prLinkOf, replyToThread, setThreadResolved, submitPrReview } from '@/lib/track-pr-review';
-import { MAX_COMMENT_CHARS, MAX_DRAFT_COMMENTS, isThreadId } from '@/lib/track-pr-review-core';
+import { PrReviewError, applySuggestion, applySuggestionBatch, loadPrReview, mergePr, prLinkOf, replyToThread, setThreadResolved, submitPrReview } from '@/lib/track-pr-review';
+import { MAX_BATCH_SUGGESTIONS, MAX_COMMENT_CHARS, MAX_DRAFT_COMMENTS, isThreadId } from '@/lib/track-pr-review-core';
 import type { SessionUser } from '@/lib/session';
 
 export const runtime = 'nodejs';
@@ -84,12 +84,18 @@ const threadSchema = z.discriminatedUnion('action', [
     commentId: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
     sha: z.string().regex(/^[0-9a-f]{7,64}$/i).or(z.literal('')).default(''),
   }),
+  z.object({
+    action: z.literal('apply-batch'),
+    commentIds: z.array(z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)).min(1).max(MAX_BATCH_SUGGESTIONS),
+    // La cabeza revisada es obligatoria: el commit de la tanda sale de ella.
+    sha: z.string().regex(/^[0-9a-f]{7,64}$/i),
+  }),
 ]);
 
 /**
  * Un hilo de comentarios del PR, como la persona: responderlo (sale enseguida) o resolverlo y reabrirlo. También
  * mergear el PR (action merge) con la forma elegida, solo si la cabeza sigue siendo la que se revisó, y aplicar el
- * cambio sugerido de un comentario (action apply): un commit en la rama del PR.
+ * cambio sugerido de un comentario (action apply) o una tanda de varios (action apply-batch): un commit en la rama del PR.
  */
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string; linkId: string }> }) {
   const { id, linkId } = await props.params;
@@ -105,6 +111,9 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     const input = parsed.data;
     if (input.action === 'merge') {
       return NextResponse.json(await mergePr(ws, person, link, { method: input.method, sha: input.sha }));
+    }
+    if (input.action === 'apply-batch') {
+      return NextResponse.json(await applySuggestionBatch(ws, person, link, { commentIds: input.commentIds, sha: input.sha }));
     }
     if (input.action === 'apply') {
       return NextResponse.json(await applySuggestion(ws, person, link, { commentId: input.commentId, sha: input.sha }));

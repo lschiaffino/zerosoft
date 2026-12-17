@@ -8,7 +8,9 @@ import { parsePatch, type DiffFile } from '@/lib/crew/types';
 import type { TrackIssueLink } from '@/lib/track-github';
 import {
   DIFF_VIEW_STORAGE,
+  MAX_BATCH_SUGGESTIONS,
   MERGE_METHOD_STORAGE,
+  groupSuggestionEdits,
   diffTokens,
   mergeBlockOf,
   lineKey,
@@ -52,6 +54,7 @@ const KNOWN_ERRORS = [
   'suggestion_outdated',
   'suggestion_invalid',
   'suggestion_file_too_large',
+  'suggestion_overlap',
 ] as const;
 /** Estos se arreglan en Fleet (la cuenta de GitHub de la persona): el error trae el link. */
 const FLEET_ERRORS = new Set(['github_not_connected', 'github_unauthorized', 'github_no_write', 'github_no_merge', 'pr_not_found']);
@@ -134,6 +137,11 @@ export default function IssuePrReview({
   /** Aplicar un cambio sugerido: el comentario a confirmar y los que ya quedaron aplicados desde acá. */
   const [confirmApply, setConfirmApply] = useState<{ root: number; comment: PrReviewComment } | null>(null);
   const [applied, setApplied] = useState<Set<number>>(() => new Set());
+  /** La tanda: sugerencias elegidas para ir juntas en un solo commit (ids de comentario), y su confirmación. */
+  const [batch, setBatch] = useState<number[]>([]);
+  const [confirmBatch, setConfirmBatch] = useState(false);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchError, setBatchError] = useState<string | null>(null);
   /** Sube para traer el PR de nuevo (después de aplicar, el diff cambió). */
   const [reload, setReload] = useState(0);
   /** Unificada o dividida, la que quedó elegida en este navegador. En pantallas angostas, siempre unificada. */
@@ -215,7 +223,23 @@ export default function IssuePrReview({
     }
     return { roots, replies };
   }, [data]);
-  const dirty = drafts.length > 0 || summary.trim().length > 0 || Boolean(composer?.text.trim()) || Boolean(reply?.text.trim());
+  /**
+   * Los comentarios de la tanda que todavía se pueden aplicar: siguen en el PR (después de traerlo de nuevo alguno
+   * puede faltar o quedar viejo) y su hilo no se resolvió ni se aplicó mientras tanto.
+   */
+  const batchComments = useMemo(
+    () =>
+      batch
+        .map((id) => data?.comments.find((c) => c.id === id))
+        .filter((c): c is PrReviewComment => Boolean(c && c.line && !applied.has(c.id) && !data?.threads[String(c.replyTo ?? c.id)]?.resolved)),
+    [batch, data, applied],
+  );
+  const batchFiles = new Set(batchComments.map((c) => c.path)).size;
+  const editOf = (c: PrReviewComment) => ({ path: c.path, start: c.startLine ?? c.line, end: c.line, text: '' });
+  /** Si sumar este comentario a la tanda pisaría líneas de otro ya elegido (GitHub tampoco los junta). */
+  const overlapsBatch = (c: PrReviewComment) => groupSuggestionEdits([...batchComments, c].map(editOf)) === null;
+  const dirty =
+    drafts.length > 0 || summary.trim().length > 0 || Boolean(composer?.text.trim()) || Boolean(reply?.text.trim()) || batchComments.length > 0;
 
   async function threadAction(root: number, payload: Record<string, unknown>): Promise<Record<string, unknown> | null> {
     setThreadBusy(root);
@@ -283,6 +307,42 @@ export default function IssuePrReview({
     setReload((n) => n + 1);
   }
 
+  /** Commit de la tanda en la rama del PR (uno solo para todas); sus hilos quedan resueltos y el diff se trae de nuevo. */
+  async function commitBatch() {
+    if (!data || batchBusy || !batchComments.length) return;
+    setBatchBusy(true);
+    setBatchError(null);
+    try {
+      const r = await fetch(`/api/track/issues/${issueId}/github/${link.id}/review`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'apply-batch', commentIds: batchComments.map((c) => c.id), sha: data.pr.headSha }),
+      });
+      const body = (await r.json().catch(() => ({}))) as {
+        error?: string;
+        applied?: boolean;
+        sha?: string;
+        commentIds?: number[];
+        threads?: Record<string, PrThreadState>;
+      };
+      if (!r.ok || !body.applied) {
+        setBatchError(body.error ?? 'error');
+        return;
+      }
+      const ids = body.commentIds ?? batchComments.map((c) => c.id);
+      setApplied((a) => new Set([...a, ...ids]));
+      setData((d) =>
+        d ? { ...d, pr: { ...d.pr, headSha: body.sha || d.pr.headSha }, threads: { ...d.threads, ...(body.threads ?? {}) } } : d,
+      );
+      setBatch([]);
+      setReload((n) => n + 1);
+    } catch {
+      setBatchError('error');
+    } finally {
+      setBatchBusy(false);
+    }
+  }
+
   // La forma de mergear: la que quedó elegida si el repo la permite; si no, la primera que permite.
   const methods = data?.mergeMethods ?? [];
   const method: PrMergeMethod | null = mergeMethod && methods.includes(mergeMethod) ? mergeMethod : (() => {
@@ -331,7 +391,7 @@ export default function IssuePrReview({
   }
 
   function requestClose() {
-    if (busy || merging) return;
+    if (busy || merging || batchBusy) return;
     if (dirty) setConfirmDiscard(true);
     else onClose();
   }
@@ -380,25 +440,66 @@ export default function IssuePrReview({
     const err = threadError?.root === root.id ? threadError.code : null;
     const canToggle = state && (resolved ? state.canUnresolve : state.canResolve);
     const appliedHere = all.some((c) => applied.has(c.id));
-    /** El botón de aplicar: en un PR abierto, un hilo sin resolver, del lado nuevo y con una sola sugerencia. */
-    const applyButton = (c: PrReviewComment) =>
-      data?.pr.state === 'open' && !resolved && !applied.has(c.id) && c.side === 'RIGHT' && c.line && suggestionOf(c.body) !== null ? (
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          data-testid="track-pr-apply"
-          disabled={threadBusy !== null}
-          aria-busy={threadBusy === root.id || undefined}
-          onClick={() => {
-            setThreadError(null);
-            setConfirmApply({ root: root.id, comment: c });
-          }}
-        >
-          {t('apply.button')}
-        </button>
-      ) : null;
+    /**
+     * Aplicar: en un PR abierto, un hilo sin resolver, del lado nuevo y con una sola sugerencia. Sola (Commit
+     * suggestion) o sumada a la tanda para un solo commit; con la tanda empezada, como en GitHub, solo se suma o se saca.
+     */
+    const applyButton = (c: PrReviewComment) => {
+      if (!(data?.pr.state === 'open' && !resolved && !applied.has(c.id) && c.side === 'RIGHT' && c.line && suggestionOf(c.body) !== null)) return null;
+      const inBatch = batch.includes(c.id);
+      const full = batchComments.length >= MAX_BATCH_SUGGESTIONS;
+      return (
+        <span className="track-pr-suggestion-actions">
+          {!inBatch && batchComments.length === 0 ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              data-testid="track-pr-apply"
+              disabled={threadBusy !== null || batchBusy}
+              aria-busy={threadBusy === root.id || undefined}
+              onClick={() => {
+                setThreadError(null);
+                setConfirmApply({ root: root.id, comment: c });
+              }}
+            >
+              {t('apply.button')}
+            </button>
+          ) : null}
+          {inBatch ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              data-testid="track-pr-batch-remove"
+              aria-pressed="true"
+              disabled={batchBusy}
+              onClick={() => {
+                setBatchError(null);
+                setBatch((b) => b.filter((id) => id !== c.id));
+              }}
+            >
+              {t('batch.remove')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              data-testid="track-pr-batch-add"
+              aria-pressed="false"
+              disabled={full || overlapsBatch(c) || threadBusy !== null || batchBusy}
+              title={overlapsBatch(c) ? t('batch.overlap') : full ? t('batch.full', { max: MAX_BATCH_SUGGESTIONS }) : undefined}
+              onClick={() => {
+                setBatchError(null);
+                setBatch((b) => [...b, c.id]);
+              }}
+            >
+              {t('batch.add')}
+            </button>
+          )}
+        </span>
+      );
+    };
     return (
-      <div key={root.id} className={`track-pr-conv${resolved ? ' is-resolved' : ''}`} data-testid="track-pr-conv" data-resolved={resolved ? 'true' : 'false'}>
+      <div key={root.id} className={`track-pr-conv${resolved ? ' is-resolved' : ''}`} data-testid="track-pr-conv" data-root={root.id} data-resolved={resolved ? 'true' : 'false'}>
         {resolved ? (
           <div className="track-pr-conv-head">
             <span className="badge">{t('resolved')}</span>
@@ -717,6 +818,46 @@ export default function IssuePrReview({
               </div>
             ) : null}
 
+            {data.pr.state === 'open' && batchComments.length > 0 ? (
+              <div className="track-pr-batch" data-testid="track-pr-batch">
+                <span className="track-pr-batch-count" role="status" data-testid="track-pr-batch-count" data-count={batchComments.length}>
+                  {t('batch.count', { count: batchComments.length, files: batchFiles })}
+                </span>
+                <span className="track-pr-batch-actions">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={batchBusy}
+                    onClick={() => {
+                      setBatch([]);
+                      setBatchError(null);
+                    }}
+                    data-testid="track-pr-batch-clear"
+                  >
+                    {t('batch.clear')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={batchBusy || threadBusy !== null}
+                    aria-busy={batchBusy || undefined}
+                    onClick={() => {
+                      setBatchError(null);
+                      setConfirmBatch(true);
+                    }}
+                    data-testid="track-pr-batch-commit"
+                  >
+                    {t('batch.commit', { count: batchComments.length })}
+                  </button>
+                </span>
+                {batchError ? (
+                  <p className="ui-error" role="alert" data-testid="track-pr-batch-error" data-error={batchError}>
+                    {errorText(batchError)} {FLEET_ERRORS.has(batchError) ? <Link href="/app/fleet/settings">{t('openFleet')}</Link> : null}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
             <section className="track-pr-reviews" aria-label={t('reviewsTitle')} data-testid="track-pr-reviews">
               <h3 className="track-pr-h">{t('reviewsTitle')}</h3>
               {data.reviews.length === 0 ? (
@@ -955,6 +1096,18 @@ export default function IssuePrReview({
           if (target) void applyComment(target.root, target.comment);
         }}
         onCancel={() => setConfirmApply(null)}
+      />
+      <ConfirmDialog
+        open={confirmBatch}
+        title={t('batch.confirmTitle', { count: batchComments.length, branch: data?.pr.headRef ?? '' })}
+        body={t('batch.confirmBody', { files: batchFiles, account: data?.viewer ?? '' })}
+        confirmLabel={t('batch.commit', { count: batchComments.length })}
+        cancelLabel={t('cancel')}
+        onConfirm={() => {
+          setConfirmBatch(false);
+          void commitBatch();
+        }}
+        onCancel={() => setConfirmBatch(false)}
       />
     </dialog>
   );

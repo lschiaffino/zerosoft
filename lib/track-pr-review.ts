@@ -8,7 +8,9 @@
  * lectura que pide Fleet (Pull requests y Contents); para enviar hace falta Pull requests con escritura.
  *
  * Aplicar un cambio sugerido: un commit en la rama del PR con el archivo cambiado (API de contenidos), como "Commit
- * suggestion" en GitHub; hace falta Contents con escritura en el repo de la rama. Después resuelve el hilo.
+ * suggestion" en GitHub; hace falta Contents con escritura en el repo de la rama. Después resuelve el hilo. Una tanda
+ * de sugerencias (de uno o varios archivos) va en un solo commit con la API de datos de git (árbol, commit y mover la
+ * rama sin forzar), con el modo de cada archivo como estaba.
  *
  * Mergear: con el mismo token (hace falta Contents con escritura en el repo). El issue no se mueve desde acá: lo
  * mueve el webhook de GitHub cuando llega el merge, con las reglas del proyecto, igual que un merge hecho en GitHub.
@@ -23,7 +25,11 @@ import { isRepoName } from './fleet/github';
 import { setReview, type TrackIssueLink } from './track-github';
 import {
   RESOLVE_MUTATION,
+  applySuggestionEdits,
   applySuggestionText,
+  batchCommitMessage,
+  blobModeOf,
+  groupSuggestionEdits,
   THREADS_QUERY,
   UNRESOLVE_MUTATION,
   clipPatch,
@@ -45,6 +51,7 @@ import {
   type PrMergeMethod,
   type PrReviewEvent,
   type PrThreadState,
+  type SuggestionEdit,
 } from './track-pr-review-core';
 
 const API = 'https://api.github.com';
@@ -344,4 +351,124 @@ export async function applySuggestion(
     thread = null;
   }
   return { applied: true, sha, thread };
+}
+
+/** El modo de git de cada archivo en el árbol del commit, bajando carpeta por carpeta (con lo ya leído a mano). */
+async function modesOf(token: string, repo: string, rootTree: string, paths: string[]): Promise<Map<string, string>> {
+  const trees = new Map<string, Promise<Array<{ path?: unknown; mode?: unknown; type?: unknown; sha?: unknown }>>>();
+  const treeOf = (sha: string) => {
+    let p = trees.get(sha);
+    if (!p) {
+      p = (async () => {
+        const res = await gh(token, `/repos/${repo}/git/trees/${encodeURIComponent(sha)}`);
+        if (!res.ok) throw await failOf(res, false);
+        const body = (await res.json().catch(() => ({}))) as { tree?: unknown };
+        return Array.isArray(body.tree) ? (body.tree as Array<{ path?: unknown; mode?: unknown; type?: unknown; sha?: unknown }>) : [];
+      })();
+      trees.set(sha, p);
+    }
+    return p;
+  };
+  const modes = new Map<string, string>();
+  for (const path of paths) {
+    const parts = path.split('/');
+    let sha = rootTree;
+    let mode: unknown = null;
+    for (let i = 0; i < parts.length; i++) {
+      const entry = (await treeOf(sha)).find((e) => e.path === parts[i]);
+      if (!entry || typeof entry.sha !== 'string') throw new PrReviewError('suggestion_outdated', 409);
+      if (i === parts.length - 1) mode = entry.mode;
+      else if (entry.type !== 'tree') throw new PrReviewError('suggestion_outdated', 409);
+      sha = entry.sha;
+    }
+    const blob = blobModeOf(mode);
+    if (!blob) throw new PrReviewError('suggestion_invalid', 400);
+    modes.set(path, blob);
+  }
+  return modes;
+}
+
+/**
+ * Aplica una tanda de cambios sugeridos como la persona, en un solo commit sobre la rama del PR (como "Commit
+ * suggestions" de GitHub): lee cada archivo en la cabeza que se revisó, aplica sus cambios de abajo hacia arriba, arma
+ * el árbol con el modo que tenía cada archivo, crea el commit y mueve la rama sin forzar (si alguien empujó entre
+ * medio, GitHub dice que no y no queda nada). Después resuelve los hilos (si no se puede, el commit igual quedó).
+ */
+export async function applySuggestionBatch(
+  ws: string,
+  person: string,
+  link: TrackIssueLink,
+  input: { commentIds: number[]; sha: string },
+): Promise<{ applied: true; sha: string; commentIds: number[]; threads: Record<string, PrThreadState> }> {
+  const ids = [...new Set(input.commentIds)];
+  const conn = await connectionFor(ws, person, link.repo);
+  const base = `/repos/${link.repo}/pulls/${link.ref}`;
+  const pr = parsePrMeta(link.repo, await ghJson(conn.token, base));
+  if (!pr) throw new PrReviewError('pr_not_found', 404);
+  if (pr.state !== 'open') throw new PrReviewError('merge_closed', 409);
+  if (!pr.headSha || (input.sha && pr.headSha !== input.sha)) throw new PrReviewError('suggestion_head_changed', 409);
+  if (!isRepoName(pr.headRepo) || !pr.headRef) throw new PrReviewError('pr_not_found', 404);
+  const comments = parseReviewComments(await ghJson(conn.token, `${base}/comments?per_page=100`));
+  const picked: PrReviewComment[] = [];
+  const edits: SuggestionEdit[] = [];
+  for (const id of ids) {
+    const comment = comments.find((c) => c.id === id);
+    if (!comment) throw new PrReviewError('thread_not_found', 404);
+    const suggestion = suggestionOf(comment.body);
+    if (suggestion === null || comment.side !== 'RIGHT') throw new PrReviewError('suggestion_invalid', 400);
+    if (!comment.line) throw new PrReviewError('suggestion_outdated', 409);
+    picked.push(comment);
+    edits.push({ path: comment.path, start: comment.startLine ?? comment.line, end: comment.line, text: suggestion });
+  }
+  const groups = groupSuggestionEdits(edits);
+  if (!groups) throw new PrReviewError('suggestion_overlap', 400);
+  const repo = pr.headRepo;
+  const enc = (p: string) => p.split('/').map(encodeURIComponent).join('/');
+  // Cada archivo como está en la cabeza revisada, con sus cambios aplicados.
+  const changed = await Promise.all(
+    [...groups].map(async ([path, list]) => {
+      const res = await gh(conn.token, `/repos/${repo}/contents/${enc(path)}?ref=${encodeURIComponent(pr.headSha)}`);
+      if (!res.ok) throw res.status === 404 ? new PrReviewError('suggestion_outdated', 409) : await failOf(res, false);
+      const file = (await res.json().catch(() => ({}))) as { content?: unknown; encoding?: unknown };
+      if (file.encoding !== 'base64' || typeof file.content !== 'string') throw new PrReviewError('suggestion_file_too_large', 422);
+      const next = applySuggestionEdits(Buffer.from(file.content, 'base64').toString('utf8'), list);
+      if (next === null) throw new PrReviewError('suggestion_outdated', 409);
+      return { path, content: next };
+    }),
+  );
+  const commitRes = await gh(conn.token, `/repos/${repo}/git/commits/${pr.headSha}`);
+  if (!commitRes.ok) throw await failOf(commitRes, false);
+  const rootTree = ((await commitRes.json().catch(() => ({}))) as { tree?: { sha?: unknown } }).tree?.sha;
+  if (typeof rootTree !== 'string' || !rootTree) throw new PrReviewError('github_error', 502);
+  const modes = await modesOf(conn.token, repo, rootTree, changed.map((c) => c.path));
+  const treeRes = await gh(conn.token, `/repos/${repo}/git/trees`, {
+    method: 'POST',
+    body: { base_tree: rootTree, tree: changed.map((c) => ({ path: c.path, mode: modes.get(c.path), type: 'blob', content: c.content })) },
+  });
+  if (!treeRes.ok) throw await applyFailOf(treeRes);
+  const tree = ((await treeRes.json().catch(() => ({}))) as { sha?: unknown }).sha;
+  if (typeof tree !== 'string' || !tree) throw new PrReviewError('github_error', 502);
+  const newRes = await gh(conn.token, `/repos/${repo}/git/commits`, {
+    method: 'POST',
+    body: { message: batchCommitMessage(picked.length, picked.map((c) => c.login)), tree, parents: [pr.headSha] },
+  });
+  if (!newRes.ok) throw await applyFailOf(newRes);
+  const sha = ((await newRes.json().catch(() => ({}))) as { sha?: unknown }).sha;
+  if (typeof sha !== 'string' || !sha) throw new PrReviewError('github_error', 502);
+  // Sin forzar: si la rama se movió desde la cabeza revisada, GitHub responde 422 y el commit queda suelto.
+  const refRes = await gh(conn.token, `/repos/${repo}/git/refs/heads/${enc(pr.headRef)}`, { method: 'PATCH', body: { sha, force: false } });
+  if (!refRes.ok) throw await applyFailOf(refRes);
+  const threads: Record<string, PrThreadState> = {};
+  try {
+    const states = await threadsOf(conn.token, link);
+    for (const root of new Set(picked.map((c) => c.replyTo ?? c.id))) {
+      const state = states[String(root)];
+      if (!state || state.resolved || !state.canResolve) continue;
+      const done = parseThreadMutation(await graphql(conn.token, RESOLVE_MUTATION, { threadId: state.threadId }, true));
+      if (done) threads[String(root)] = done;
+    }
+  } catch {
+    // Resolver es un extra: el commit ya quedó.
+  }
+  return { applied: true, sha: sha.slice(0, 64), commentIds: picked.map((c) => c.id), threads };
 }

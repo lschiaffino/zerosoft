@@ -703,3 +703,124 @@ test('aplicar un cambio sugerido: confirmar, commit en la rama, hilo resuelto; e
     await page.context().close();
   }
 });
+
+test('tanda de sugerencias: sumar de dos archivos, un solo commit, hilos resueltos; líneas pisadas no; en los cinco aspectos', async ({ browser, baseURL }, testInfo) => {
+  const page = await freshPage(browser, baseURL!);
+  try {
+    await connectFleet(page.request, `fake-${uid()}`);
+    const { issue, linkId } = await issueWithPr(page.request);
+    const url = `/api/track/issues/${issue.id}/github/${linkId}/review`;
+    // Tres sugerencias enviadas como review: dos en redirect.ts (la segunda pisa la línea de la primera) y una en el test.
+    await ok(
+      page.request.post(url, {
+        data: {
+          event: 'COMMENT',
+          comments: [
+            { path: 'src/auth/redirect.ts', line: 6, side: 'RIGHT', body: '```suggestion\n  return from || HOME;\n```' },
+            { path: 'src/auth/redirect.test.ts', line: 4, side: 'RIGHT', body: "```suggestion\n  expect(nextUrl('/login')).toBe('/home');\n```" },
+            { path: 'src/auth/redirect.ts', line: 6, side: 'RIGHT', body: '```suggestion\n  return from;\n```' },
+          ],
+        },
+      }),
+    );
+    const before = await ok<{ pr: { headSha: string }; comments: Array<{ id: number; path: string; body: string }> }>(page.request.get(url));
+    const mine = before.comments.filter((c) => c.body.includes('```suggestion'));
+    expect(mine).toHaveLength(3);
+    const [a, b, c] = mine;
+
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
+    await page.getByTestId('track-gh-review-open').click();
+    const dialog = page.getByTestId('track-pr-review');
+    const conv = (id: number) => dialog.locator(`[data-testid="track-pr-conv"][data-root="${id}"]`);
+    await expect(conv(a.id).getByTestId('track-pr-apply')).toHaveCount(1);
+    await expect(dialog.getByTestId('track-pr-batch')).toHaveCount(0);
+
+    // Sumar la primera: aparece la tanda y, como en GitHub, ya no se aplica de a una.
+    await conv(a.id).getByTestId('track-pr-batch-add').click();
+    await expect(dialog.getByTestId('track-pr-batch-count')).toHaveAttribute('data-count', '1');
+    await expect(dialog.getByTestId('track-pr-apply')).toHaveCount(0);
+    await expect(conv(a.id).getByTestId('track-pr-batch-remove')).toHaveAttribute('aria-pressed', 'true');
+    // La que pisa sus líneas no se puede sumar.
+    await expect(conv(c.id).getByTestId('track-pr-batch-add')).toBeDisabled();
+    await conv(b.id).getByTestId('track-pr-batch-add').click();
+    await expect(dialog.getByTestId('track-pr-batch-count')).toHaveAttribute('data-count', '2');
+
+    // Sacar una y volver a sumarla.
+    await conv(b.id).getByTestId('track-pr-batch-remove').click();
+    await expect(dialog.getByTestId('track-pr-batch-count')).toHaveAttribute('data-count', '1');
+    await conv(b.id).getByTestId('track-pr-batch-add').click();
+
+    // Con la tanda armada, Esc pregunta antes de descartarla; Esc en esa pregunta solo la cierra.
+    await page.keyboard.press('Escape');
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(confirm).toBeHidden();
+    await expect(dialog.getByTestId('track-pr-batch-count')).toHaveAttribute('data-count', '2');
+
+    // La barra de la tanda queda a la vista al bajar por el diff.
+    await dialog.locator('[data-testid="track-pr-file"][data-path="src/auth/redirect.test.ts"]').scrollIntoViewIfNeeded();
+    await expect(dialog.getByTestId('track-pr-batch-commit')).toBeInViewport({ ratio: 1 });
+
+    // Aplicar: un solo commit, las dos marcadas como aplicadas y resueltas, la tanda vacía.
+    await dialog.getByTestId('track-pr-batch-commit').click();
+    await expect(confirm).toBeVisible();
+    await confirm.getByTestId('confirm-dialog-confirm').click();
+    await expect(conv(a.id)).toHaveAttribute('data-resolved', 'true');
+    await expect(conv(b.id)).toHaveAttribute('data-resolved', 'true');
+    await expect(dialog.getByTestId('track-pr-applied')).toHaveCount(2);
+    await expect(dialog.getByTestId('track-pr-batch')).toHaveCount(0);
+    // La que quedó afuera se puede aplicar sola otra vez.
+    await expect(conv(c.id).getByTestId('track-pr-apply')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    const after = await ok<{ pr: { headSha: string } }>(page.request.get(url));
+    expect(after.pr.headSha).not.toBe(before.pr.headSha);
+
+    // API: cabeza vieja 409; líneas pisadas 400; sin sugerencia 400; de otro PR 404; sin ids o sin cabeza, 400.
+    const err = async (data: Record<string, unknown>) => {
+      const r = await page.request.patch(url, { data });
+      return [r.status(), ((await r.json()) as { error?: string }).error];
+    };
+    expect(await err({ action: 'apply-batch', commentIds: [c.id], sha: before.pr.headSha })).toEqual([409, 'suggestion_head_changed']);
+    expect(await err({ action: 'apply-batch', commentIds: [a.id, c.id], sha: after.pr.headSha })).toEqual([400, 'suggestion_overlap']);
+    expect(await err({ action: 'apply-batch', commentIds: [2], sha: after.pr.headSha })).toEqual([400, 'suggestion_invalid']);
+    expect(await err({ action: 'apply-batch', commentIds: [999999], sha: after.pr.headSha })).toEqual([404, 'thread_not_found']);
+    expect((await page.request.patch(url, { data: { action: 'apply-batch', commentIds: [], sha: after.pr.headSha } })).status()).toBe(400);
+    expect((await page.request.patch(url, { data: { action: 'apply-batch', commentIds: [c.id] } })).status()).toBe(400);
+
+    // La barra de la tanda en los cinco aspectos, claro y oscuro, 1280 y 390, sin scroll lateral.
+    for (const look of LOOKS) {
+      await ok(page.request.put('/api/profile/look', { data: { look } }));
+      for (const theme of ['light', 'dark'] as const) {
+        await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
+        for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+          const where = `${look} ${theme} ${size.width}`;
+          await page.setViewportSize(size);
+          await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
+          await expect(page.locator('html'), where).toHaveAttribute('data-look', look);
+          await page.getByTestId('track-gh-review-open').click();
+          await conv(c.id).getByTestId('track-pr-batch-add').click();
+          const bar = dialog.getByTestId('track-pr-batch');
+          await expect(bar, where).toBeVisible();
+          await conv(c.id).scrollIntoViewIfNeeded();
+          await expect(dialog.getByTestId('track-pr-batch-commit'), where).toBeInViewport({ ratio: 1 });
+          expect(await sideScroll(page), `${where}: scroll lateral`).toBeLessThanOrEqual(1);
+          const bBox = await bar.boundingBox();
+          const dBox = await dialog.boundingBox();
+          expect(bBox!.x + bBox!.width, `${where}: la tanda se sale del diálogo`).toBeLessThanOrEqual(dBox!.x + dBox!.width + 1);
+          await page.screenshot({
+            animations: 'disabled',
+            path: SHOTS ? `${SHOTS}/track-pr-batch-${look}-${theme}-${size.width}.png` : testInfo.outputPath(`batch-${look}-${theme}-${size.width}.png`),
+          });
+          await dialog.getByTestId('track-pr-batch-clear').click();
+          await page.keyboard.press('Escape');
+          await expect(dialog, where).toHaveCount(0);
+        }
+      }
+    }
+  } finally {
+    await page.context().close();
+  }
+});

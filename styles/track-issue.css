@@ -1157,8 +1157,35 @@ dialog.ui-modal.track-pr-review[open] > .track-pr-foot { display: grid; }
   color: var(--brand-gray-2);
   border-bottom: 1px solid var(--line);
 }
-/* Aplicar el cambio: el botón chico a la derecha de "Cambio sugerido", sin agrandar la cabecera. */
-.track-pr-suggestion-head .btn { margin: -2px -6px -2px auto; }
+/* Aplicar el cambio: los botones chicos a la derecha de "Cambio sugerido", sin agrandar la cabecera. */
+.track-pr-suggestion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  margin: -2px -6px -2px auto;
+}
+/* La tanda de sugerencias: cuántas y de cuántos archivos, vaciarla y aplicarla en un commit. Queda pegada arriba
+   del cuerpo mientras se baja por el diff eligiendo más. */
+.track-pr-batch {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1, 3px);
+  background: var(--brand-enamel);
+  font-size: 0.8125rem;
+}
+.track-pr-batch-count { min-width: 0; }
+.track-pr-batch-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.track-pr-batch .ui-error { margin: 0; flex-basis: 100%; }
 .track-pr-suggestion pre {
   margin: 0;
   padding: 4px 8px;
@@ -1206,5 +1233,6 @@ dialog.ui-modal.track-pr-review[open] > .track-pr-foot { display: grid; }
   .track-pr-foot-row .btn-primary { flex: 1 1 100%; }
   .track-pr-conv-actions .btn,
   .track-pr-conv-head .btn,
+  .track-pr-batch-actions .btn,
   .track-pr-composer-actions .btn { min-height: 40px; }
 }
