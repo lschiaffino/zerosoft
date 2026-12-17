@@ -6,6 +6,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { LabelDto, PropertyDef, QuickReply } from '@/lib/groups';
 import type { GroupsSettings } from '@/lib/groups-rules';
 import { LabelTag, Modal, api, useErrorText, useToast } from './ui';
+import AutoRepliesPanel from './AutoRepliesPanel';
 
 const COLORS = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
 
@@ -188,6 +189,8 @@ export function QuickRepliesPanel({ initial }: { initial: QuickReply[] }) {
         </ul>
       )}
       {toast}
+      {/* Bienvenida y ausencia de cada línea, como en WhatsApp Business (junto a las respuestas rápidas, como allá). */}
+      <AutoRepliesPanel />
     </div>
   );
 }
