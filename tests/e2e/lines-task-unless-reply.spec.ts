@@ -91,8 +91,9 @@ test('una tarea "Solo si no responde" se completa sola cuando el chat escribe', 
   const box = dialog.getByTestId('lines-task-unless-reply');
   await expect(box).not.toBeChecked();
   await box.check();
-  await dialog.locator('button[type="submit"]').click();
-  await expect(dialog).toBeHidden();
+  await dialog.getByTestId('lines-task-create').click();
+  // Con next dev, la primera vez se compila la ruta de tareas.
+  await expect(dialog).toBeHidden({ timeout: FIRST_MS });
 
   const item = section.getByTestId('lines-chat-task');
   await expect(item).toHaveCount(1);

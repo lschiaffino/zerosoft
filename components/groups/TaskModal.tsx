@@ -129,7 +129,7 @@ export default function TaskModal({
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             {t('common.cancel')}
           </button>
-          <button type="submit" className="btn btn-primary" disabled={!title.trim()} aria-busy={busy || undefined}>
+          <button type="submit" className="btn btn-primary" disabled={!title.trim()} aria-busy={busy || undefined} data-testid="lines-task-create">
             {t('tasks.create')}
           </button>
         </>
