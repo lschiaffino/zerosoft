@@ -2501,6 +2501,7 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .prod-table .prod-name { overflow-wrap: anywhere; }
 .prod-status-inline { display: none; }
 .prod-table td.prod-sku { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prod-table td.prod-folder { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prod-name-static { cursor: default; }
 .prod-name-static:hover { text-decoration: none; }
 .prod-desc { display: block; font-size: 12px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

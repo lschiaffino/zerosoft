@@ -139,6 +139,7 @@ import * as r_crm_pipelines_id_stages_reorder_c5bed2 from "@/lib/routes/crm/pipe
 import * as r_crm_playbooks_254f75 from "@/app/api/crm/playbooks/route";
 import * as r_crm_playbooks_id_9073eb from "@/lib/routes/crm/playbooks/[id]/route";
 import * as r_crm_playbooks_id_runs_6068ad from "@/lib/routes/crm/playbooks/[id]/runs/route";
+import * as r_crm_product_folders_5e1779 from "@/app/api/crm/product-folders/route";
 import * as r_crm_products_64273a from "@/app/api/crm/products/route";
 import * as r_crm_products_id_117a2c from "@/lib/routes/crm/products/[id]/route";
 import * as r_crm_property_conditions_75982b from "@/app/api/crm/property-conditions/route";
@@ -356,6 +357,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/playbooks": r_crm_playbooks_254f75,
   "/api/crm/playbooks/[id]": r_crm_playbooks_id_9073eb,
   "/api/crm/playbooks/[id]/runs": r_crm_playbooks_id_runs_6068ad,
+  "/api/crm/product-folders": r_crm_product_folders_5e1779,
   "/api/crm/products": r_crm_products_64273a,
   "/api/crm/products/[id]": r_crm_products_id_117a2c,
   "/api/crm/property-conditions": r_crm_property_conditions_75982b,

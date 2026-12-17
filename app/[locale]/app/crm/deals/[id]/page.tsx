@@ -38,6 +38,7 @@ import { editRuleOf, pipelineRulesOf } from '@/lib/crm-pipeline-rules';
 import LineItemsPanel from '@/components/crm/LineItemsPanel';
 import DealQuotesPanel from '@/components/crm/DealQuotesPanel';
 import { listLineItems, listProducts, listQuotes } from '@/lib/crm-products';
+import { listProductFolders } from '@/lib/crm-product-folders';
 import BookMeetingMenu from '@/components/crm/BookMeetingMenu';
 import PlaybookLauncher from '@/components/crm/PlaybookLauncher';
 import { listEventTypes } from '@/lib/calendar';
@@ -389,7 +390,11 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     listRecordFiles(user.id, 'deal', deal.id),
     fieldAccessFor(sessionFieldViewer(user), 'deals'),
     listLineItems(user.id, id),
-    listProducts(user.id, { active: true, pageSize: 200 }),
+    // Con la carpeta de cada producto: el selector de line items los agrupa por carpeta.
+    Promise.all([listProducts(user.id, { active: true, pageSize: 200 }), listProductFolders(user.id)]).then(([p, folders]) => {
+      const names = new Map(folders.map((f) => [f.id, f.name]));
+      return { ...p, rows: p.rows.map((r) => ({ ...r, folder_name: (r.folder_id && names.get(r.folder_id)) || null })) };
+    }),
     listQuotes(user.id, { dealId: id, pageSize: 50 }),
     getDb()
       .prepare(
@@ -597,6 +602,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
             price: p.price,
             currency: p.currency,
             recurring: p.recurring,
+            folder: p.folder_name,
           }))}
         />
       </section>

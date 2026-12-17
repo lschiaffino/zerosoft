@@ -15,6 +15,7 @@ import { localized } from './notification-copy';
 import { dealScopeSql, getMemberVisibility, scopeAnd, type OwnerScope } from './crm-visibility';
 import { createHmac, randomBytes } from 'node:crypto';
 import { CrmRefError } from './crm-refs';
+import { productFolderExists } from './crm-product-folders';
 import { cleanSignatureImage, getQuoteSignature, quoteContentHash } from './crm-quote-sign';
 import { getCurrencyContext, getCrmSettings } from './crm-currency';
 import { convertAmount, lineMargin, lineTotals, roundMoney, sumLines, sumMargin, type DocTotals, type LineTotals, type Margin } from './crm-money';
@@ -59,11 +60,15 @@ export interface ProductInput {
   taxPct?: number;
   /** Costo de una unidad en la moneda del producto; null lo borra. */
   unitCost?: number | null;
+  /** Carpeta del catálogo (una del workspace); null lo saca de su carpeta. */
+  folderId?: string | null;
   active?: boolean;
 }
 
 export interface ProductFilter {
   q?: string;
+  /** undefined = todas; 'none' = sin carpeta; si no, el id de una carpeta. */
+  folder?: string;
   /** undefined = todos; true = activos; false = archivados. */
   active?: boolean;
   page?: number;
@@ -85,6 +90,14 @@ export async function listProducts(
   if (f.active !== undefined) {
     where.push('active = ?');
     args.push(f.active ? 1 : 0);
+  }
+  if (f.folder === 'none') {
+    // Un folder_id de una carpeta que ya no está cuenta como sin carpeta.
+    where.push('(folder_id IS NULL OR folder_id NOT IN (SELECT id FROM crm_product_folders WHERE user_id = ?))');
+    args.push(userId);
+  } else if (f.folder) {
+    where.push('folder_id = ?');
+    args.push(f.folder);
   }
   const whereSql = where.join(' AND ');
   const total = ((await db.prepare(`SELECT COUNT(*) AS c FROM crm_products WHERE ${whereSql}`).get(...args)) as {
@@ -110,13 +123,19 @@ export async function getProduct(userId: string, id: string, db: Db = getDb()): 
   );
 }
 
+/** La carpeta pedida tiene que ser del workspace; si no, CrmRefError('invalid_folder'). */
+async function checkFolder(userId: string, folderId: string | null | undefined, db: Db): Promise<void> {
+  if (folderId && !(await productFolderExists(userId, folderId, db))) throw new CrmRefError('invalid_folder');
+}
+
 export async function createProduct(userId: string, data: ProductInput, db: Db = getDb()): Promise<CrmProductRow> {
+  await checkFolder(userId, data.folderId, db);
   const id = crypto.randomUUID();
   const currency = (data.currency || (await getCrmSettings(userId, db)).baseCurrency).toUpperCase();
   await db
     .prepare(
-      `INSERT INTO crm_products (id, user_id, name, sku, description, price, currency, recurring, tax_pct, unit_cost, active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO crm_products (id, user_id, name, sku, description, price, currency, recurring, tax_pct, unit_cost, folder_id, active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -129,6 +148,7 @@ export async function createProduct(userId: string, data: ProductInput, db: Db =
       normRecurring(data.recurring),
       data.taxPct ?? 0,
       data.unitCost === null || data.unitCost === undefined ? null : roundMoney(data.unitCost, currency),
+      data.folderId ?? null,
       data.active === false ? 0 : 1,
       nowDb(),
       nowDb(),
@@ -145,6 +165,7 @@ const PRODUCT_COLS: Record<keyof ProductInput, string> = {
   recurring: 'recurring',
   taxPct: 'tax_pct',
   unitCost: 'unit_cost',
+  folderId: 'folder_id',
   active: 'active',
 };
 
@@ -156,11 +177,13 @@ export async function updateProduct(
 ): Promise<CrmProductRow | null> {
   const existing = await getProduct(userId, id, db);
   if (!existing) return null;
+  await checkFolder(userId, data.folderId, db);
   const sets: Array<[string, string | number | null]> = [];
   for (const [key, col] of Object.entries(PRODUCT_COLS) as Array<[keyof ProductInput, string]>) {
     const v = data[key];
     if (v === undefined) continue;
-    if (key === 'unitCost') sets.push([col, v === null ? null : roundMoney(Number(v), String(data.currency ?? existing.currency))]);
+    if (key === 'folderId') sets.push([col, v === null ? null : String(v)]);
+    else if (key === 'unitCost') sets.push([col, v === null ? null : roundMoney(Number(v), String(data.currency ?? existing.currency))]);
     else if (key === 'active') sets.push([col, v ? 1 : 0]);
     else if (key === 'currency') sets.push([col, String(v).toUpperCase()]);
     else if (key === 'recurring') sets.push([col, normRecurring(String(v))]);
@@ -622,10 +645,17 @@ export async function listQuotes(
 }
 
 /** Todo el catálogo para el export (lib/crm-export-records.ts): activos primero, por nombre. */
-export async function listProductsForExport(userId: string, db: Db = getDb()): Promise<CrmProductRow[]> {
+export async function listProductsForExport(
+  userId: string,
+  db: Db = getDb(),
+): Promise<Array<CrmProductRow & { folder_name: string | null }>> {
   return (await db
-    .prepare('SELECT * FROM crm_products WHERE user_id = ? ORDER BY active DESC, name COLLATE NOCASE ASC, id')
-    .all(userId)) as CrmProductRow[];
+    .prepare(
+      `SELECT p.*, f.name AS folder_name FROM crm_products p
+       LEFT JOIN crm_product_folders f ON f.id = p.folder_id AND f.user_id = p.user_id
+       WHERE p.user_id = ? ORDER BY p.active DESC, p.name COLLATE NOCASE ASC, p.id`,
+    )
+    .all(userId)) as Array<CrmProductRow & { folder_name: string | null }>;
 }
 
 /** Todos los quotes de deals que la persona ve, para el export, del más nuevo al más viejo. */

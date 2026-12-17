@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { formatMoney, lineMargin, type Margin } from '@/lib/crm-money';
 import CrmIcon from './CrmIcon';
+import { groupProductsByFolder } from './productFolderGroups';
 
 export interface LineItemView {
   id: string;
@@ -37,7 +38,8 @@ interface LineItemsPanelProps {
   margin: (Margin & { covered: number }) | null;
   amountOverride: boolean;
   dealAmount: number;
-  products: Array<{ id: string; name: string; price: number; currency: string; recurring: string }>;
+  /** Productos activos; `folder` es el nombre de su carpeta del catálogo (null = sin carpeta). */
+  products: Array<{ id: string; name: string; price: number; currency: string; recurring: string; folder?: string | null }>;
 }
 
 type NumField = 'quantity' | 'unit_price' | 'discount_pct' | 'tax_pct' | 'unit_cost' | 'term_months';
@@ -89,6 +91,14 @@ export default function LineItemsPanel({
   const [discModes, setDiscModes] = useState<Record<string, DiscountMode>>({});
   const [pendingAdd, setPendingAdd] = useState<(() => Promise<boolean>) | null>(null);
   const confirmRef = useRef<HTMLDialogElement>(null);
+  // Con carpetas en el catálogo, el selector las muestra como grupos (sin carpetas, la lista de siempre).
+  const productGroups = groupProductsByFolder(products);
+  const productOption = (p: LineItemsPanelProps['products'][number]) => (
+    <option key={p.id} value={p.id}>
+      {p.name} · {formatMoney(p.price, p.currency, locale, true)}
+      {p.recurring !== 'none' ? ` / ${t(`enums.recurring.${p.recurring}`)}` : ''}
+    </option>
+  );
 
   useEffect(() => {
     const d = confirmRef.current;
@@ -412,12 +422,15 @@ export default function LineItemsPanel({
           }}
         >
           <option value="">{products.length ? t('lineItems.addProduct') : t('lineItems.noProducts')}</option>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name} · {formatMoney(p.price, p.currency, locale, true)}
-              {p.recurring !== 'none' ? ` / ${t(`enums.recurring.${p.recurring}`)}` : ''}
-            </option>
-          ))}
+          {productGroups.map((g) =>
+            g.folder === null && productGroups.length === 1 ? (
+              g.items.map(productOption)
+            ) : (
+              <optgroup key={g.folder ?? ''} label={g.folder ?? t('products.folders.noFolder')} data-testid="li-product-group">
+                {g.items.map(productOption)}
+              </optgroup>
+            ),
+          )}
         </select>
         {!adding ? (
           <button type="button" className="link-btn" onClick={() => setAdding(true)} data-testid="li-add-custom">
