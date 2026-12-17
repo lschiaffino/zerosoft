@@ -503,6 +503,8 @@ test('My issues › Reviews: los PRs que piden review a tu GitHub de Fleet; sin 
         await page.goto('/en/app/track/my-tasks?tab=reviews', { waitUntil: 'networkidle' });
         await expect(row.first()).toBeVisible();
         expect(await sideScroll(page), `${theme} ${size.width}: scroll lateral`).toBeLessThanOrEqual(1);
+        // La pestaña elegida (la última) se ve entera aunque la fila no entre en el teléfono.
+        await expect(page.getByTestId('track-my-tab-reviews'), `${theme} ${size.width}`).toBeInViewport({ ratio: 1 });
         await page.screenshot({
           animations: 'disabled',
           path: SHOTS ? `${SHOTS}/track-my-reviews-${theme}-${size.width}.png` : testInfo.outputPath(`my-reviews-${theme}-${size.width}.png`),
