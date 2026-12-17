@@ -101,7 +101,7 @@ test('una cuenta suspendida no entra con el código por email ni con su sesión'
     const code = /\b(\d{6})\b/.exec(mailsTo(email).pop()!.text)![1];
     await page.getByLabel('Code', { exact: true }).fill(code);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('suspended');
+    await expect(page.locator('.ui-error[role=alert]')).toContainText('suspended');
     await expect(page).toHaveURL(/\/auth\/signin/);
 
     // Google y SSO vuelven con ?error=suspended: el aviso arriba.
