@@ -774,6 +774,7 @@ dialog.st-kb-drawer { width: min(560px, 100vw); }
 .st-abuse-email { overflow-wrap: anywhere; }
 /* Botones de 40 px también dentro de la app (que los achica a 36 en escritorio): se tocan en el teléfono. */
 .st-abuse-section .btn { min-height: 40px; }
+.st-abuse-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 560px) {
   .st-abuse-item { flex-direction: column; align-items: stretch; }
 }

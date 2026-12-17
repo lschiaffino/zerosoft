@@ -413,6 +413,8 @@ export async function sendEmailCode(link: LinkRow, session: SessionRow, locale: 
     subject,
     text: `${code}\n\n${line}`,
     html: renderBrandedHtml({ eyebrow: brand.name || 'zerosoft', heading: code, paragraphs: [escapeHtml(line)] }),
+    // A nombre del workspace del link: los límites de email a personas de afuera (lib/outbound-guard.ts).
+    outbound: { ownerId: link.workspace_id, source: 'send' },
   }).catch(() => EMAIL_THREW);
   if (!res.ok) {
     // No salió: el código nuevo se va y los anteriores siguen valiendo.

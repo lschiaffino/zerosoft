@@ -24,6 +24,7 @@ import { fireDocReminders } from '@/lib/docs-reminders';
 import { fireVerificationExpiry } from '@/lib/docs-verify';
 import { pruneDocsAudit } from '@/lib/docs-audit';
 import { pruneCrmAudit } from '@/lib/crm-audit';
+import { pruneOutboundLog } from '@/lib/outbound-guard';
 import { pruneEvents as pruneDocsLiveEvents } from '@/lib/docs-coedit';
 import { runAutoCycles } from '@/lib/track-auto-cycles';
 import { runRecurringIssues } from '@/lib/track-recurring';
@@ -121,6 +122,8 @@ export async function GET(req: NextRequest) {
   const docAuditPruned = await pruneDocsAudit().catch(() => null);
   // CRM: el registro de auditoría guarda un año.
   await pruneCrmAudit().catch(() => null);
+  // Límites de email de salida (lib/outbound-guard.ts): las filas de más de 30 días.
+  await pruneOutboundLog().catch(() => null);
   // Feed en vivo de Docs: operaciones de más de una hora y el resto (cursores, avisos) de más de dos minutos.
   await pruneDocsLiveEvents().catch(() => null);
   // Inbox: copias de archivos de WhatsApp cuyo mensaje ya no existe o se borró para todos.

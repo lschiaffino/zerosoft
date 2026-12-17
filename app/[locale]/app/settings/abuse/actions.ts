@@ -2,7 +2,9 @@
 
 import { redirect } from 'next/navigation';
 import { isAdminEmail } from '@/lib/feedback';
-import { suspendAccount, unsuspendAccount } from '@/lib/account-suspension';
+import { findAccount, suspendAccount, unsuspendAccount } from '@/lib/account-suspension';
+import { resumeOutbound, setOutboundTrusted } from '@/lib/outbound-guard';
+import { recordSecurityEvent } from '@/lib/account-security';
 import { requireUser } from '@/lib/session';
 
 /** Staff (ADMIN_EMAILS) o fuera. Devuelve el locale y el id real de quien actúa. */
@@ -31,4 +33,25 @@ export async function unsuspendAction(formData: FormData): Promise<void> {
   const res = await unsuspendAccount({ target: String(formData.get('target') ?? ''), staffId });
   if (!res.ok) back(locale, { error: res.error });
   back(locale, { done: 'unsuspended' });
+}
+
+/** Reanuda el correo de salida de un workspace en pausa (por volumen raro o por reportes). */
+export async function resumeOutboundAction(formData: FormData): Promise<void> {
+  const { locale, staffId } = await staff(formData);
+  const account = await findAccount(String(formData.get('target') ?? ''));
+  if (!account) back(locale, { error: 'not_found' });
+  if (!(await resumeOutbound(account.id))) back(locale, { error: 'not_paused' });
+  await recordSecurityEvent({ userId: staffId, action: 'outbound.resumed', target: account.id });
+  back(locale, { done: 'resumed' });
+}
+
+/** Marca un workspace de confianza (sin el tope de los nuevos) o se lo saca. */
+export async function trustAction(formData: FormData): Promise<void> {
+  const { locale, staffId } = await staff(formData);
+  const account = await findAccount(String(formData.get('target') ?? ''));
+  if (!account) back(locale, { error: 'not_found' });
+  const trusted = formData.get('trusted') !== '0';
+  await setOutboundTrusted(account.id, trusted);
+  await recordSecurityEvent({ userId: staffId, action: trusted ? 'outbound.trusted' : 'outbound.untrusted', target: account.id });
+  back(locale, { done: trusted ? 'trusted' : 'untrusted' });
 }

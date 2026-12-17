@@ -408,12 +408,33 @@
       "unsuspend": "Reactivate",
       "unsuspendFor": "Reactivate {email}",
       "doneSuspended": "Account suspended. {voided, plural, =0 {No envelopes to void.} one {# envelope voided.} other {# envelopes voided.}}",
-      "doneUnsuspended": "Account reactivated. It has to sign in again.",
       "errors": {
         "not_found": "There is no account with that email or id.",
         "self": "You can't suspend your own account.",
         "already": "That account is already suspended.",
-        "not_suspended": "That account is not suspended."
+        "not_suspended": "That account is not suspended.",
+        "not_paused": "That workspace's mail is not paused."
+      },
+      "pausedTitle": "Outbound mail",
+      "pausedHelp": "Email a workspace sends to people outside it has a daily limit: {newCap} recipients in its first {newDays} days, {cap} after that. Unusual volume, or several abuse reports, pauses it and emails the address in COST_REPORT_EMAIL.",
+      "pausedEmptyTitle": "No paused workspaces",
+      "pausedEmptyBody": "Workspaces whose outbound mail was paused show up here, with a button to resume it.",
+      "pausedReason": {
+        "volume_domains": "Many recipient domains in a short time",
+        "volume_same_document": "Same document to many domains",
+        "abuse_reports": "Abuse reports from recipients"
+      },
+      "resume": "Resume",
+      "resumeFor": "Resume mail for {email}",
+      "trustTarget": "Trust a workspace (owner email or id)",
+      "trustHelp": "A trusted workspace skips the new-workspace limit and can bulk send.",
+      "trust": "Trust",
+      "untrust": "Remove trust",
+      "done": {
+        "unsuspended": "Account reactivated. It has to sign in again.",
+        "resumed": "Outbound mail resumed.",
+        "trusted": "Workspace marked as trusted.",
+        "untrusted": "Workspace is no longer trusted."
       }
     }
   },
@@ -1954,7 +1975,10 @@
         "saml_domain_verify": "Domain verified for SSO",
         "saml_domain_lost": "Domain verified by another workspace",
         "account_suspended": "Account suspended",
-        "account_unsuspended": "Account reactivated"
+        "account_unsuspended": "Account reactivated",
+        "outbound_resumed": "Outbound mail resumed",
+        "outbound_trusted": "Workspace trusted",
+        "outbound_untrusted": "Workspace trust removed"
       }
     },
     "errors": {

@@ -712,7 +712,8 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
     fromEmail = gmail.email;
   } else {
     if (input.requireGmail) return { ok: false, error: 'gmail_not_connected' };
-    const sent = await sendEmail({ to, subject: input.subject, text: input.body, html });
+    // Por el remitente del sistema, a nombre del workspace: los límites de email a personas de afuera (lib/outbound-guard.ts).
+    const sent = await sendEmail({ to, subject: input.subject, text: input.body, html, outbound: { ownerId: userId, source: 'crm' } });
     if (!sent.ok) return { ok: false, error: sent.error ?? 'send_failed' };
     via = 'system';
     threadId = threadId || `zs-${emailId}`;

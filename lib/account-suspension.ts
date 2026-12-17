@@ -54,7 +54,8 @@ export interface SuspendedAccount {
 
 export type SuspendError = 'not_found' | 'self' | 'already' | 'not_suspended';
 
-async function findTarget(target: string): Promise<{ id: string; email: string; suspended_at: string | null } | undefined> {
+/** Una cuenta por email (normalizado) o id. */
+export async function findAccount(target: string): Promise<{ id: string; email: string; suspended_at: string | null } | undefined> {
   const clean = target.trim();
   if (!clean) return undefined;
   const db = getDb();
@@ -72,7 +73,7 @@ async function findTarget(target: string): Promise<{ id: string; email: string; 
  * de Sign que su workspace o ella tenían enviados. Queda en el registro de seguridad con quién lo hizo.
  */
 export async function suspendAccount(input: { target: string; reason: string; staffId: string }, now = new Date()): Promise<{ ok: true; userId: string; voided: number } | { ok: false; error: SuspendError }> {
-  const user = await findTarget(input.target);
+  const user = await findAccount(input.target);
   if (!user) return { ok: false, error: 'not_found' };
   if (user.id === input.staffId) return { ok: false, error: 'self' };
   if (user.suspended_at) return { ok: false, error: 'already' };
@@ -93,7 +94,7 @@ export async function suspendAccount(input: { target: string; reason: string; st
 
 /** Reactiva una cuenta. Sus sesiones siguen cerradas (vuelve a entrar) y los sobres anulados no vuelven. */
 export async function unsuspendAccount(input: { target: string; staffId: string }): Promise<{ ok: true; userId: string } | { ok: false; error: SuspendError }> {
-  const user = await findTarget(input.target);
+  const user = await findAccount(input.target);
   if (!user) return { ok: false, error: 'not_found' };
   if (!user.suspended_at) return { ok: false, error: 'not_suspended' };
   await getDb().prepare('UPDATE users SET suspended_at = NULL, suspended_reason = NULL WHERE id = ?').run(user.id);

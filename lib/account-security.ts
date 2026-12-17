@@ -446,6 +446,9 @@ export const SECURITY_ACTIONS = [
   'workspace.deleted',
   'account.suspended',
   'account.unsuspended',
+  'outbound.resumed',
+  'outbound.trusted',
+  'outbound.untrusted',
 ] as const;
 export type SecurityAction = (typeof SECURITY_ACTIONS)[number];
 

@@ -408,12 +408,33 @@
       "unsuspend": "Reativar",
       "unsuspendFor": "Reativar {email}",
       "doneSuspended": "Conta suspensa. {voided, plural, =0 {Não havia envelopes para anular.} one {# envelope anulado.} other {# envelopes anulados.}}",
-      "doneUnsuspended": "Conta reativada. Ela precisa entrar de novo.",
       "errors": {
         "not_found": "Não há nenhuma conta com esse e-mail ou id.",
         "self": "Você não pode suspender a sua própria conta.",
         "already": "Essa conta já está suspensa.",
-        "not_suspended": "Essa conta não está suspensa."
+        "not_suspended": "Essa conta não está suspensa.",
+        "not_paused": "O e-mail desse workspace não está pausado."
+      },
+      "pausedTitle": "E-mail de saída",
+      "pausedHelp": "Os e-mails que um workspace envia para pessoas de fora têm um limite por dia: {newCap} destinatários nos primeiros {newDays} dias e {cap} depois. Um volume incomum, ou várias denúncias de abuso, pausa o envio e manda um e-mail para o endereço de COST_REPORT_EMAIL.",
+      "pausedEmptyTitle": "Nenhum workspace pausado",
+      "pausedEmptyBody": "Os workspaces com o e-mail de saída pausado aparecem aqui, com um botão para retomar.",
+      "pausedReason": {
+        "volume_domains": "Muitos domínios em pouco tempo",
+        "volume_same_document": "O mesmo documento para muitos domínios",
+        "abuse_reports": "Denúncias de abuso de destinatários"
+      },
+      "resume": "Retomar",
+      "resumeFor": "Retomar o e-mail de {email}",
+      "trustTarget": "Marcar um workspace como confiável (e-mail ou id do dono)",
+      "trustHelp": "Um workspace confiável não tem o limite dos novos e pode fazer envios em massa.",
+      "trust": "Marcar como confiável",
+      "untrust": "Tirar confiança",
+      "done": {
+        "unsuspended": "Conta reativada. Ela precisa entrar de novo.",
+        "resumed": "E-mail de saída retomado.",
+        "trusted": "O workspace ficou como confiável.",
+        "untrusted": "O workspace não é mais confiável."
       }
     }
   },
@@ -1954,7 +1975,10 @@
         "saml_domain_verify": "Domínio verificado para SSO",
         "saml_domain_lost": "Outro workspace verificou o domínio",
         "account_suspended": "Conta suspensa",
-        "account_unsuspended": "Conta reativada"
+        "account_unsuspended": "Conta reativada",
+        "outbound_resumed": "E-mail de saída retomado",
+        "outbound_trusted": "Workspace confiável",
+        "outbound_untrusted": "Confiança do workspace removida"
       }
     },
     "errors": {
