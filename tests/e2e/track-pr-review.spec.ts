@@ -516,3 +516,99 @@ test('mergear desde el issue: elegir la forma, confirmar, queda mergeado; confli
     await readonly.context().close();
   }
 });
+
+test('aplicar un cambio sugerido: confirmar, commit en la rama, hilo resuelto; en los cinco aspectos; errores de la API', async ({ browser, baseURL }, testInfo) => {
+  const page = await freshPage(browser, baseURL!);
+  try {
+    await connectFleet(page.request, `fake-${uid()}`);
+    const { issue, linkId } = await issueWithPr(page.request);
+    const url = `/api/track/issues/${issue.id}/github/${linkId}/review`;
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
+    const dialog = page.getByTestId('track-pr-review');
+    await page.getByTestId('track-gh-review-open').click();
+    const file = dialog.locator('[data-testid="track-pr-file"][data-path="src/auth/redirect.ts"]');
+    // Una sugerencia propia en la línea 6 (nueva), enviada como review.
+    const line = file.locator('tr[data-line="RIGHT:6"]');
+    await line.hover();
+    await line.getByTestId('track-pr-line-comment').click();
+    await dialog.getByTestId('track-pr-suggest').click();
+    await dialog.getByTestId('track-pr-composer').fill('Shorter:\n```suggestion\n  return from || HOME;\n```');
+    await dialog.getByTestId('track-pr-composer-add').click();
+    // Un borrador sin enviar no se aplica: todavía no está en GitHub.
+    await expect(dialog.getByTestId('track-pr-draft')).toHaveCount(1);
+    await expect(dialog.getByTestId('track-pr-apply')).toHaveCount(0);
+    await dialog.getByTestId('track-pr-submit').click();
+    await expect(dialog).toHaveCount(0);
+
+    const before = await ok<{ pr: { headSha: string }; comments: Array<{ id: number; body: string }> }>(page.request.get(url));
+    const mine = before.comments.find((c) => c.body.includes('```suggestion'))!;
+    // El comentario de hubot (sin sugerencia) no tiene botón; el propio sí.
+    await page.getByTestId('track-gh-review-open').click();
+    const conv = file.locator('[data-testid="track-pr-conv"]', { has: page.getByTestId('track-pr-apply') });
+    await expect(conv).toHaveCount(1);
+    await expect(file.getByTestId('track-pr-apply')).toHaveCount(1);
+    // Esc en la confirmación no aplica nada.
+    await conv.getByTestId('track-pr-apply').click();
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(confirm).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId('track-pr-applied')).toHaveCount(0);
+    // Confirmar: el hilo queda resuelto con la marca de aplicada y sin el botón.
+    await conv.getByTestId('track-pr-apply').click();
+    await confirm.getByTestId('confirm-dialog-confirm').click();
+    const done = file.locator('[data-testid="track-pr-conv"]', { has: page.getByTestId('track-pr-applied') });
+    await expect(done).toHaveAttribute('data-resolved', 'true');
+    await expect(file.getByTestId('track-pr-apply')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    // La cabeza del PR se movió (hubo un commit en la rama).
+    const after = await ok<{ pr: { headSha: string } }>(page.request.get(url));
+    expect(after.pr.headSha).not.toBe(before.pr.headSha);
+
+    // API: con la cabeza vieja, 409; un comentario sin sugerencia, 400; uno que no es del PR, 404; cuerpo raro, 400.
+    const err = async (data: Record<string, unknown>) => {
+      const r = await page.request.patch(url, { data });
+      return [r.status(), ((await r.json()) as { error?: string }).error];
+    };
+    expect(await err({ action: 'apply', commentId: mine.id, sha: before.pr.headSha })).toEqual([409, 'suggestion_head_changed']);
+    expect(await err({ action: 'apply', commentId: 2, sha: after.pr.headSha })).toEqual([400, 'suggestion_invalid']);
+    expect(await err({ action: 'apply', commentId: 999999, sha: after.pr.headSha })).toEqual([404, 'thread_not_found']);
+    expect((await page.request.patch(url, { data: { action: 'apply', commentId: 'x' } })).status()).toBe(400);
+
+    // Otra sugerencia sin aplicar, para ver el botón en los cinco aspectos, claro y oscuro, 1280 y 390.
+    await ok(page.request.post(url, { data: { event: 'COMMENT', comments: [{ path: 'src/auth/redirect.ts', line: 7, side: 'RIGHT', body: '```suggestion\n}\n```' }] } }));
+    for (const look of LOOKS) {
+      await ok(page.request.put('/api/profile/look', { data: { look } }));
+      for (const theme of ['light', 'dark'] as const) {
+        await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
+        for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+          const where = `${look} ${theme} ${size.width}`;
+          await page.setViewportSize(size);
+          await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
+          await expect(page.locator('html'), where).toHaveAttribute('data-look', look);
+          await page.getByTestId('track-gh-review-open').click();
+          const apply = dialog.getByTestId('track-pr-apply');
+          await expect(apply, where).toHaveCount(1);
+          await apply.scrollIntoViewIfNeeded();
+          await expect(apply, where).toBeInViewport({ ratio: 1 });
+          expect(await sideScroll(page), `${where}: scroll lateral`).toBeLessThanOrEqual(1);
+          const figure = dialog.getByTestId('track-pr-suggestion').filter({ has: apply });
+          const fBox = await figure.boundingBox();
+          const aBox = await apply.boundingBox();
+          expect(aBox!.x + aBox!.width, `${where}: el botón se sale de la sugerencia`).toBeLessThanOrEqual(fBox!.x + fBox!.width + 1);
+          await page.screenshot({
+            animations: 'disabled',
+            path: SHOTS ? `${SHOTS}/track-pr-apply-${look}-${theme}-${size.width}.png` : testInfo.outputPath(`apply-${look}-${theme}-${size.width}.png`),
+          });
+          await page.keyboard.press('Escape');
+          await expect(dialog, where).toHaveCount(0);
+        }
+      }
+    }
+  } finally {
+    await page.context().close();
+  }
+});

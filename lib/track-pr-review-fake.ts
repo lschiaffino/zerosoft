@@ -8,6 +8,10 @@
  * Mergear (PUT …/merge): queda mergeado para ese token. Con "conflict" en el token el PR tiene conflictos
  * (mergeable_state dirty, y el merge responde 405); con "squashonly" el repo solo permite squash (y un merge de
  * otra forma responde 405, como GitHub); un sha que no es el de la cabeza responde 409.
+ *
+ * Aplicar sugerencias (GET y PUT …/contents/{path}): los archivos de la rama del PR salen del diff; un PUT con el
+ * blob sha de ahora guarda el archivo nuevo y mueve la cabeza del PR (otro sha), por token y repo. Un blob sha viejo
+ * responde 409, como GitHub.
  */
 
 const SHA = '6dcb09b5b57875f334f61aebed695e2e4193db5e';
@@ -50,6 +54,55 @@ const submittedComments = new Map<string, Obj[]>();
 const resolvedThreads = new Map<string, Set<number>>();
 /** PRs mergeados desde el tracker, por token y PR: el método con el que se mergearon. */
 const mergedPrs = new Map<string, string>();
+/** Archivos de la rama cambiados por sugerencias aplicadas, por token y repo (y path), y cuántos commits van. */
+const branchFiles = new Map<string, string>();
+const branchCommits = new Map<string, number>();
+
+/** El archivo como queda en la rama del PR según el diff (contexto y líneas agregadas), o null si no está. */
+function headFileOf(path: string): string | null {
+  const lines: string[] = [];
+  let inFile = false;
+  let found = false;
+  for (const l of DIFF.split('\n')) {
+    if (l.startsWith('diff --git ')) {
+      inFile = l.endsWith(` b/${path}`);
+      found ||= inFile;
+    } else if (!inFile || l.startsWith('+++') || l.startsWith('---') || l.startsWith('@@') || l.startsWith('index ') || l.startsWith('new file')) continue;
+    else if (l.startsWith('+') || l.startsWith(' ')) lines.push(l.slice(1));
+  }
+  return found ? `${lines.join('\n')}\n` : null;
+}
+
+/** Un blob sha de mentira que cambia con el contenido (40 hex, como los de git). */
+function blobSha(text: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+  return h.toString(16).padStart(8, '0').repeat(5);
+}
+
+/** La cabeza del PR: la de siempre, o una nueva por cada sugerencia aplicada en ese repo con ese token. */
+function headShaOf(token: string, repo: string): string {
+  const n = branchCommits.get(`${token}|${repo}`) ?? 0;
+  return n ? `${String(n).padStart(2, '0')}${SHA.slice(2)}` : SHA;
+}
+
+function fakeContents(token: string, repo: string, path: string, init: RequestInit, readonly: boolean): Response {
+  const fileKey = `${token}|${repo}|${path}`;
+  const current = branchFiles.get(fileKey) ?? headFileOf(path);
+  if (current === null) return json({ message: 'Not Found' }, 404);
+  if ((init.method ?? 'GET') === 'GET') {
+    return json({ type: 'file', path, encoding: 'base64', content: Buffer.from(current).toString('base64'), sha: blobSha(current) });
+  }
+  if (init.method !== 'PUT') return json({ message: 'Not Found' }, 404);
+  if (readonly) return json({ message: 'Resource not accessible by personal access token' }, 403);
+  const body = JSON.parse(String(init.body ?? '{}')) as { content?: string; sha?: string; message?: string; branch?: string };
+  if (body.sha !== blobSha(current)) return json({ message: `${path} does not match ${body.sha ?? ''}` }, 409);
+  if (!body.message || !body.branch || typeof body.content !== 'string') return json({ message: 'Invalid request' }, 422);
+  const next = Buffer.from(body.content, 'base64').toString('utf8');
+  branchFiles.set(fileKey, next);
+  branchCommits.set(`${token}|${repo}`, (branchCommits.get(`${token}|${repo}`) ?? 0) + 1);
+  return json({ content: { path, sha: blobSha(next) }, commit: { sha: headShaOf(token, repo), message: body.message } }, 200);
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'x-ratelimit-remaining': '4999' } });
@@ -109,6 +162,10 @@ export async function fakePrResponse(url: string, init: RequestInit): Promise<Re
   const viewer = token.includes('org') ? 'acme-bot' : 'octo-fake';
   const u = new URL(url);
   if (u.hostname === 'api.github.com' && u.pathname === '/graphql' && init.method === 'POST') return fakeGraphql(token, init, readonly);
+  const contents = /^\/repos\/([^/]+)\/([^/]+)\/contents\/(.+)$/.exec(u.pathname);
+  if (u.hostname === 'api.github.com' && contents) {
+    return fakeContents(token, `${contents[1]}/${contents[2]}`, decodeURIComponent(contents[3]), init, readonly);
+  }
   const squashOnly = token.includes('squashonly');
   const repoOnly = /^\/repos\/([^/]+)\/([^/]+)$/.exec(u.pathname);
   if (u.hostname === 'api.github.com' && repoOnly) {
@@ -123,7 +180,7 @@ export async function fakePrResponse(url: string, init: RequestInit): Promise<Re
     const body = JSON.parse(String(init.body ?? '{}')) as { merge_method?: string; sha?: string };
     const method = body.merge_method ?? 'merge';
     if (squashOnly && method !== 'squash') return json({ message: 'Merge commits are not allowed on this repository.' }, 405);
-    if (body.sha && body.sha !== SHA) return json({ message: 'Head branch was modified. Review and try the merge again.' }, 409);
+    if (body.sha && body.sha !== headShaOf(token, `${mm[1]}/${mm[2]}`)) return json({ message: 'Head branch was modified. Review and try the merge again.' }, 409);
     mergedPrs.set(key, method);
     return json({ sha: 'e5bd3914e2e596debea16f433f57875b5b90bcd6', merged: true, message: 'Pull Request successfully merged' });
   }
@@ -144,7 +201,7 @@ export async function fakePrResponse(url: string, init: RequestInit): Promise<Re
       mergeable: !token.includes('conflict'),
       mergeable_state: token.includes('conflict') ? 'dirty' : 'clean',
       user: { login: 'octocat' },
-      head: { sha: SHA, ref: 'octocat/fix-login' },
+      head: { sha: headShaOf(token, repo), ref: 'octocat/fix-login', repo: { full_name: repo } },
       base: { ref: 'main' },
       additions: 9,
       deletions: 1,

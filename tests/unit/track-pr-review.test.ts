@@ -24,6 +24,8 @@ import {
   suggestionBlock,
   mergeBlockOf,
   mergeMethodsOf,
+  suggestionOf,
+  applySuggestionText,
 } from '@/lib/track-pr-review-core';
 import { fakePrResponse } from '@/lib/track-pr-review-fake';
 import { langFromPath, tokenizeCode, highlightCode } from '@/lib/track-highlight';
@@ -385,5 +387,45 @@ describe('mergear el PR desde el tracker', () => {
     expect((await put('fake-squashonly', 21, { merge_method: 'merge' })).status).toBe(405);
     const repo = await (await fakePrResponse('https://api.github.com/repos/acme/e2e', auth('fake-squashonly'))).json();
     expect(mergeMethodsOf(repo)).toEqual(['squash']);
+  });
+
+  it('aplicar una sugerencia: una sola por comentario, las líneas comentadas, con los fines de línea del archivo', () => {
+    expect(suggestionOf('Try:\n```suggestion\nreturn x;\n```')).toBe('return x;');
+    expect(suggestionOf('```suggestion\n```')).toBe('');
+    expect(suggestionOf('no code')).toBeNull();
+    expect(suggestionOf('```suggestion\na\n```\n```suggestion\nb\n```')).toBeNull();
+    const file = 'a\nb\nc\nd\n';
+    expect(applySuggestionText(file, 2, 2, 'B')).toBe('a\nB\nc\nd\n');
+    expect(applySuggestionText(file, 2, 3, 'X\nY\nZ')).toBe('a\nX\nY\nZ\nd\n');
+    expect(applySuggestionText(file, 1, 1, '')).toBe('b\nc\nd\n');
+    expect(applySuggestionText('a\r\nb\r\n', 2, 2, 'B')).toBe('a\r\nB\r\n');
+    expect(applySuggestionText('a\nb', 2, 2, 'B')).toBe('a\nB');
+    expect(applySuggestionText(file, 5, 5, 'x')).toBeNull();
+    expect(applySuggestionText(file, 3, 2, 'x')).toBeNull();
+    const [multi] = parseReviewComments([{ id: 1, path: 'a.ts', line: 6, start_line: 4, side: 'RIGHT', body: 'x' }]);
+    expect(multi.startLine).toBe(4);
+    const [single] = parseReviewComments([{ id: 1, path: 'a.ts', line: 6, start_line: null, side: 'RIGHT', body: 'x' }]);
+    expect(single.startLine).toBeNull();
+  });
+
+  it('el GitHub falso: la rama del PR se lee y se cambia con el blob sha de ahora, y la cabeza se mueve', async () => {
+    const url = 'https://api.github.com/repos/acme/e2e/contents/src/auth/redirect.ts';
+    const got = (await (await fakePrResponse(`${url}?ref=octocat/fix-login`, auth('fake-apply'))).json()) as { content: string; sha: string };
+    const text = Buffer.from(got.content, 'base64').toString('utf8');
+    expect(text.split('\n')[3]).toBe("  if (!from || from.startsWith('/login')) return '/home';");
+    const next = applySuggestionText(text, 4, 4, "  if (!from) return '/home';")!;
+    const put = (sha: string, token = 'fake-apply') =>
+      fakePrResponse(url, { method: 'PUT', ...auth(token), body: JSON.stringify({ message: 'Apply', content: Buffer.from(next).toString('base64'), sha, branch: 'octocat/fix-login' }) });
+    expect((await put(got.sha, 'fake-readonly')).status).toBe(403);
+    expect((await put('0'.repeat(40))).status).toBe(409);
+    const before = parsePrMeta('acme/e2e', await (await fakePrResponse('https://api.github.com/repos/acme/e2e/pulls/5', auth('fake-apply'))).json());
+    const res = await put(got.sha);
+    expect(res.status).toBe(200);
+    const after = parsePrMeta('acme/e2e', await (await fakePrResponse('https://api.github.com/repos/acme/e2e/pulls/5', auth('fake-apply'))).json());
+    expect(after?.headSha).not.toBe(before?.headSha);
+    expect(after?.headRepo).toBe('acme/e2e');
+    expect(((await res.json()) as { commit: { sha: string } }).commit.sha).toBe(after?.headSha);
+    // El mismo blob sha ya no sirve: el archivo cambió.
+    expect((await put(got.sha)).status).toBe(409);
   });
 });

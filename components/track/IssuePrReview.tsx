@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -16,6 +16,7 @@ import {
   lineNoDigits,
   splitSuggestions,
   suggestionBlock,
+  suggestionOf,
   type DiffSide,
   type DiffView,
   type DraftComment,
@@ -47,12 +48,16 @@ const KNOWN_ERRORS = [
   'merge_not_mergeable',
   'merge_method_not_allowed',
   'github_no_merge',
+  'suggestion_head_changed',
+  'suggestion_outdated',
+  'suggestion_invalid',
+  'suggestion_file_too_large',
 ] as const;
 /** Estos se arreglan en Fleet (la cuenta de GitHub de la persona): el error trae el link. */
 const FLEET_ERRORS = new Set(['github_not_connected', 'github_unauthorized', 'github_no_write', 'github_no_merge', 'pr_not_found']);
 
 /** El texto de un comentario; los cambios sugeridos (```suggestion) se ven como un bloque aparte con el código. */
-function CommentBody({ body, label }: { body: string; label: string }) {
+function CommentBody({ body, label, action }: { body: string; label: string; action?: ReactNode }) {
   return (
     <>
       {splitSuggestions(body).map((part, i) =>
@@ -62,7 +67,10 @@ function CommentBody({ body, label }: { body: string; label: string }) {
           </p>
         ) : (
           <figure key={i} className="track-pr-suggestion" data-testid="track-pr-suggestion">
-            <figcaption className="track-pr-suggestion-head">{label}</figcaption>
+            <figcaption className="track-pr-suggestion-head">
+              <span>{label}</span>
+              {action}
+            </figcaption>
             <pre className="data">{part.text || ' '}</pre>
           </figure>
         ),
@@ -123,6 +131,11 @@ export default function IssuePrReview({
   const [merging, setMerging] = useState(false);
   const [mergeError, setMergeError] = useState<string | null>(null);
   const [mergedHere, setMergedHere] = useState(false);
+  /** Aplicar un cambio sugerido: el comentario a confirmar y los que ya quedaron aplicados desde acá. */
+  const [confirmApply, setConfirmApply] = useState<{ root: number; comment: PrReviewComment } | null>(null);
+  const [applied, setApplied] = useState<Set<number>>(() => new Set());
+  /** Sube para traer el PR de nuevo (después de aplicar, el diff cambió). */
+  const [reload, setReload] = useState(0);
   /** Unificada o dividida, la que quedó elegida en este navegador. En pantallas angostas, siempre unificada. */
   const [view, setView] = useState<DiffView>(() => {
     try {
@@ -172,7 +185,7 @@ export default function IssuePrReview({
     return () => {
       alive = false;
     };
-  }, [issueId, link.id]);
+  }, [issueId, link.id, reload]);
 
   const files = useMemo(() => (data ? parsePatch(data.patch) : []), [data]);
   // Resaltado de sintaxis por línea (por la extensión del archivo), una vez por diff.
@@ -248,6 +261,26 @@ export default function IssuePrReview({
       return next;
     });
     if (thread.resolved && reply?.root === root) setReply(null);
+  }
+
+  /** Commit del cambio sugerido en la rama del PR; el hilo queda resuelto y el diff se trae de nuevo. */
+  async function applyComment(root: number, comment: PrReviewComment) {
+    if (!data || threadBusy !== null) return;
+    const body = await threadAction(root, { action: 'apply', commentId: comment.id, sha: data.pr.headSha });
+    if (!body?.applied) return;
+    const thread = body.thread as PrThreadState | null;
+    setApplied((a) => new Set(a).add(comment.id));
+    setData((d) =>
+      d
+        ? {
+            ...d,
+            pr: { ...d.pr, headSha: typeof body.sha === 'string' && body.sha ? body.sha : d.pr.headSha },
+            threads: thread ? { ...d.threads, [String(root)]: thread } : d.threads,
+          }
+        : d,
+    );
+    if (reply?.root === root) setReply(null);
+    setReload((n) => n + 1);
   }
 
   // La forma de mergear: la que quedó elegida si el repo la permite; si no, la primera que permite.
@@ -346,11 +379,34 @@ export default function IssuePrReview({
     const replying = reply?.root === root.id;
     const err = threadError?.root === root.id ? threadError.code : null;
     const canToggle = state && (resolved ? state.canUnresolve : state.canResolve);
+    const appliedHere = all.some((c) => applied.has(c.id));
+    /** El botón de aplicar: en un PR abierto, un hilo sin resolver, del lado nuevo y con una sola sugerencia. */
+    const applyButton = (c: PrReviewComment) =>
+      data?.pr.state === 'open' && !resolved && !applied.has(c.id) && c.side === 'RIGHT' && c.line && suggestionOf(c.body) !== null ? (
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          data-testid="track-pr-apply"
+          disabled={threadBusy !== null}
+          aria-busy={threadBusy === root.id || undefined}
+          onClick={() => {
+            setThreadError(null);
+            setConfirmApply({ root: root.id, comment: c });
+          }}
+        >
+          {t('apply.button')}
+        </button>
+      ) : null;
     return (
       <div key={root.id} className={`track-pr-conv${resolved ? ' is-resolved' : ''}`} data-testid="track-pr-conv" data-resolved={resolved ? 'true' : 'false'}>
         {resolved ? (
           <div className="track-pr-conv-head">
             <span className="badge">{t('resolved')}</span>
+            {appliedHere ? (
+              <span className="badge" role="status" data-testid="track-pr-applied">
+                {t('apply.done')}
+              </span>
+            ) : null}
             <span className="track-pr-conv-sum">{t('commentsCount', { count: all.length })}</span>
             <button
               type="button"
@@ -374,7 +430,7 @@ export default function IssuePrReview({
           ? all.map((c) => (
               <div key={c.id} className={`track-pr-comment${c.replyTo ? ' is-reply' : ''}`} data-testid="track-pr-comment">
                 <span className="track-pr-who">{c.login}</span>
-                <CommentBody body={c.body} label={t('suggestedChange')} />
+                <CommentBody body={c.body} label={t('suggestedChange')} action={applyButton(c)} />
               </div>
             ))
           : null}
@@ -886,6 +942,19 @@ export default function IssuePrReview({
           void merge();
         }}
         onCancel={() => setConfirmMerge(false)}
+      />
+      <ConfirmDialog
+        open={confirmApply !== null}
+        title={t('apply.confirmTitle', { branch: data?.pr.headRef ?? '' })}
+        body={t('apply.confirmBody', { path: confirmApply?.comment.path ?? '', account: data?.viewer ?? '' })}
+        confirmLabel={t('apply.confirm')}
+        cancelLabel={t('cancel')}
+        onConfirm={() => {
+          const target = confirmApply;
+          setConfirmApply(null);
+          if (target) void applyComment(target.root, target.comment);
+        }}
+        onCancel={() => setConfirmApply(null)}
       />
     </dialog>
   );

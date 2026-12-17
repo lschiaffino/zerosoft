@@ -1137,11 +1137,19 @@ dialog.ui-modal.track-pr-review[open] > .track-pr-foot { display: grid; }
   overflow: hidden;
 }
 .track-pr-suggestion-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-height: 24px;
   padding: 2px 8px;
   font-size: 0.75rem;
   color: var(--brand-gray-2);
   border-bottom: 1px solid var(--line);
 }
+/* Aplicar el cambio: el botón chico a la derecha de "Cambio sugerido", sin agrandar la cabecera. */
+.track-pr-suggestion-head .btn { margin: -2px -6px -2px auto; }
 .track-pr-suggestion pre {
   margin: 0;
   padding: 4px 8px;

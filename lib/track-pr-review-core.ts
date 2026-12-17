@@ -22,6 +22,8 @@ export interface PrMeta {
   headSha: string;
   baseRef: string;
   headRef: string;
+  /** El repo de la rama del PR (owner/name): el mismo, o el fork de quien lo abrió. Ahí se aplican las sugerencias. */
+  headRepo: string;
   additions: number;
   deletions: number;
   changedFiles: number;
@@ -78,6 +80,8 @@ export interface PrReviewComment {
   login: string;
   path: string;
   line: number;
+  /** La primera línea si el comentario abarca varias (start_line de GitHub), o null. */
+  startLine: number | null;
   side: DiffSide;
   body: string;
   at: string | null;
@@ -152,6 +156,7 @@ export function parsePrMeta(repo: string, body: unknown): PrMeta | null {
     author: str(obj(b.user).login, 60),
     headSha: str(obj(b.head).sha, 64),
     headRef: str(obj(b.head).ref, 255),
+    headRepo: str(obj(obj(b.head).repo).full_name, 200) || repo,
     baseRef: str(obj(b.base).ref, 255),
     additions: int(b.additions),
     deletions: int(b.deletions),
@@ -209,6 +214,7 @@ export function parseReviewComments(body: unknown): PrReviewComment[] {
       login: str(obj(o.user).login, 60),
       path,
       line,
+      startLine: int(o.start_line) && int(o.start_line) < line ? int(o.start_line) : null,
       side: o.side === 'LEFT' ? 'LEFT' : 'RIGHT',
       body: str(o.body, MAX_COMMENT_CHARS),
       at: iso(o.created_at),
@@ -435,4 +441,28 @@ export function linkStateOf(event: PrReviewEvent): 'approved' | 'changes_request
 export function pickConnection<T extends { repos: string[] }>(conns: T[], repo: string): T | null {
   const r = repo.toLowerCase();
   return conns.find((c) => c.repos.some((x) => x.toLowerCase() === r)) ?? conns[0] ?? null;
+}
+
+/**
+ * El cambio sugerido que se puede aplicar de un comentario: el texto de su único bloque ```suggestion (vacío borra
+ * las líneas), o null si no tiene ninguno o tiene más de uno (GitHub tampoco aplica esos).
+ */
+export function suggestionOf(body: string): string | null {
+  const parts = splitSuggestions(body).filter((p) => p.kind === 'suggestion');
+  return parts.length === 1 ? parts[0].text : null;
+}
+
+/**
+ * Aplica un cambio sugerido al archivo de la rama: reemplaza las líneas start..end (desde 1) por el texto sugerido,
+ * con los fines de línea del archivo (\r\n si los usa) y su salto final. null si las líneas ya no están.
+ */
+export function applySuggestionText(file: string, start: number, end: number, suggestion: string): string | null {
+  const eol = file.includes('\r\n') ? '\r\n' : '\n';
+  const trailing = file.endsWith('\n');
+  const lines = (trailing ? file.slice(0, file.endsWith('\r\n') ? -2 : -1) : file).split(/\r?\n/);
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start || end > lines.length) return null;
+  const replacement = suggestion === '' ? [] : suggestion.split(/\r?\n/);
+  const next = [...lines.slice(0, start - 1), ...replacement, ...lines.slice(end)];
+  if (!next.length) return '';
+  return next.join(eol) + (trailing ? eol : '');
 }
