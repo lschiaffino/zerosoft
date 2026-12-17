@@ -436,6 +436,91 @@ test('vista dividida: antes y después lado a lado, comentar el lado de antes, q
   }
 });
 
+/** Un evento pull_request más del PR #7 (como lo manda GitHub), con la firma del webhook del workspace. */
+async function prWebhook(request: APIRequestContext, identifier: string, action: string, extra: Record<string, unknown>) {
+  const conf = await ok<{ secret: string; config: { id: string } }>(request.put('/api/track/github', { data: { repos: ['acme/e2e'], regenerateSecret: true } }));
+  const repo = { name: 'e2e', full_name: 'acme/e2e', private: true, owner: { login: 'acme' } };
+  const raw = JSON.stringify({
+    action,
+    number: 7,
+    pull_request: {
+      number: 7,
+      html_url: 'https://github.com/acme/e2e/pull/7',
+      state: 'open',
+      title: 'Fix login redirect loop',
+      body: '',
+      draft: false,
+      merged: false,
+      head: { ref: `octocat/${identifier.toLowerCase()}-fix-login`, sha: '6dcb09b5b57875f334f61aebed695e2e4193db5e', repo },
+      base: { ref: 'main', repo },
+      user: { login: 'octocat' },
+      author_association: 'MEMBER',
+    },
+    repository: repo,
+    sender: { login: 'octocat' },
+    ...extra,
+  });
+  await ok(
+    request.post(`/api/track/github/webhook/${conf.config.id}`, {
+      headers: {
+        'content-type': 'application/json',
+        'x-github-event': 'pull_request',
+        'x-github-delivery': uid(),
+        'x-hub-signature-256': `sha256=${createHmac('sha256', conf.secret).update(raw).digest('hex')}`,
+      },
+      data: raw,
+    }),
+  );
+}
+
+test('My issues › Reviews: los PRs que piden review a tu GitHub de Fleet; sin GitHub, el link a Fleet; al revisar, sale', async ({ browser, baseURL }, testInfo) => {
+  const page = await freshPage(browser, baseURL!);
+  try {
+    const { issue, linkId } = await issueWithPr(page.request);
+    const row = page.locator(`[data-issue-id="${issue.id}"]`);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    // Sin GitHub en Fleet: el vacío lo dice y lleva a conectarlo.
+    await page.goto('/en/app/track/my-tasks?tab=reviews', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('track-my-tab-reviews')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('track-my-reviews-connect')).toHaveAttribute('href', /\/app\/fleet\/settings$/);
+    await expect(page.getByTestId('track-list-new')).toHaveCount(0);
+    // Con GitHub (octo-fake) pero sin pedido: vacío, sin el link.
+    await connectFleet(page.request, `fake-${uid()}`);
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByTestId('track-my-reviews-connect')).toHaveCount(0);
+    await expect(row).toHaveCount(0);
+    // Un pedido para otra persona no aparece; uno para la cuenta de Fleet, sí.
+    await prWebhook(page.request, issue.identifier, 'review_requested', { requested_reviewer: { login: 'someone-else' } });
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(row).toHaveCount(0);
+    await prWebhook(page.request, issue.identifier, 'review_requested', { requested_reviewer: { login: 'octo-fake' } });
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(row).toHaveCount(1);
+    for (const theme of ['light', 'dark'] as const) {
+      await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
+      for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+        await page.setViewportSize(size);
+        await page.goto('/en/app/track/my-tasks?tab=reviews', { waitUntil: 'networkidle' });
+        await expect(row.first()).toBeVisible();
+        expect(await sideScroll(page), `${theme} ${size.width}: scroll lateral`).toBeLessThanOrEqual(1);
+        await page.screenshot({
+          animations: 'disabled',
+          path: SHOTS ? `${SHOTS}/track-my-reviews-${theme}-${size.width}.png` : testInfo.outputPath(`my-reviews-${theme}-${size.width}.png`),
+        });
+      }
+    }
+    // Aprobado desde Track: deja de pedir review y sale de la pestaña.
+    await ok(page.request.post(`/api/track/issues/${issue.id}/github/${linkId}/review`, { data: { event: 'APPROVE' } }));
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(row).toHaveCount(0);
+    // Por la API de la lista también (?mine=reviews).
+    const list = await ok<{ rows: Array<{ id: string }> }>(page.request.get('/api/track/issues?mine=reviews'));
+    expect(list.rows.some((r) => r.id === issue.id)).toBe(false);
+  } finally {
+    await page.context().close();
+  }
+});
+
 test('mergear desde el issue: elegir la forma, confirmar, queda mergeado; conflictos y token sin permiso', async ({ browser, baseURL }) => {
   const page = await freshPage(browser, baseURL!);
   const conflict = await freshPage(browser, baseURL!);

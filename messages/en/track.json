@@ -556,14 +556,20 @@
       "created": "Created",
       "subscribed": "Subscribed",
       "activity": "Activity",
+      "reviews": "Reviews",
       "label": "My issues"
     },
     "emptyTab": {
       "assigned": "Nothing assigned to you",
       "created": "You have not created issues yet",
       "subscribed": "You are not subscribed to any issue",
-      "activity": "No activity from you yet"
-    }
+      "activity": "No activity from you yet",
+      "reviews": "No pull requests waiting for your review"
+    },
+    "reviewsBody": "Issues whose linked pull request asks your GitHub account in Fleet for a review show up here, until you review it or it closes.",
+    "reviewsNoGithub": "Connect GitHub to see your reviews",
+    "reviewsNoGithubBody": "This tab lists the issues whose linked pull request asks you for a review. Track finds you by the GitHub account you connect in Fleet.",
+    "reviewsConnect": "Connect GitHub in Fleet"
   },
   "cmdk": {
     "newIssue": "New issue",

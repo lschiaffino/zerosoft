@@ -1173,6 +1173,10 @@ export async function allIssuesWhere(
           AND NOT EXISTS (SELECT 1 FROM track_issue_subscriptions sx WHERE sx.issue_id = i.id AND sx.user_id = ? AND sx.subscribed = 0))`,
       );
       args.push(me, me, me, me);
+    } else if (options.mine.tab === 'reviews') {
+      // La conexión de Fleet es del workspace de la sesión (el mismo userId que el alcance de arriba).
+      where.push(REVIEWS_SQL);
+      args.push(userId, me);
     } else {
       where.push('EXISTS (SELECT 1 FROM track_issue_activities ma WHERE ma.issue_id = i.id AND ma.user_id = ?)');
       args.push(me);
@@ -1320,8 +1324,29 @@ export async function listMyIssues(
     .all(...scope.args, assigneeId, limit)) as TrackIssueWithStatus[];
 }
 
-export type MyIssuesTab = 'assigned' | 'created' | 'subscribed' | 'activity';
-export const MY_ISSUES_TABS: readonly MyIssuesTab[] = ['assigned', 'created', 'subscribed', 'activity'];
+export type MyIssuesTab = 'assigned' | 'created' | 'subscribed' | 'activity' | 'reviews';
+export const MY_ISSUES_TABS: readonly MyIssuesTab[] = ['assigned', 'created', 'subscribed', 'activity', 'reviews'];
+
+/**
+ * Reviews: issues con un pull request vinculado abierto (o borrador) que le pide review a una cuenta de GitHub que la
+ * persona conectó en Fleet en este workspace. Track sabe del pedido por el webhook (review_requested deja "requested"
+ * en track_issue_links.reviews); el login sale de la conexión de Fleet, así que no hay que preguntarle a nadie su
+ * usuario de GitHub. Sin GitHub en Fleet la pestaña queda vacía y lo dice.
+ */
+const REVIEWS_SQL = `EXISTS (
+  SELECT 1 FROM track_issue_links rl
+  JOIN json_each(CASE WHEN json_valid(rl.reviews) THEN rl.reviews ELSE '{}' END) rj
+  JOIN fleet_connections fc ON fc.workspace_id = ? AND fc.person_id = ? AND fc.kind = 'github' AND lower(fc.account) = lower(rj.key)
+  WHERE rl.issue_id = i.id AND rl.kind = 'pr' AND rl.state IN ('open', 'draft') AND rj.value = 'requested'
+)`;
+
+/** Si la persona conectó una cuenta de GitHub en Fleet en este workspace (de ahí sale la pestaña Reviews). */
+export async function hasFleetGithub(workspaceId: string, personId: string): Promise<boolean> {
+  const row = await getDb()
+    .prepare("SELECT 1 AS ok FROM fleet_connections WHERE workspace_id = ? AND person_id = ? AND kind = 'github' LIMIT 1")
+    .get(workspaceId, personId);
+  return Boolean(row);
+}
 
 /**
  * My issues como en Linear: asignados, creados, suscriptos (explícitos, más
@@ -1348,6 +1373,9 @@ export async function listMyIssuesTab(
   if (tab === 'created') {
     where.push('i.creator_id = ?');
     args.push(me);
+  } else if (tab === 'reviews') {
+    where.push(REVIEWS_SQL);
+    args.push(ownerId, me);
   } else if (tab === 'subscribed') {
     where.push(
       `((i.creator_id = ? OR i.assignee_id = ? OR EXISTS (SELECT 1 FROM track_issue_subscriptions su WHERE su.issue_id = i.id AND su.user_id = ? AND su.subscribed = 1))

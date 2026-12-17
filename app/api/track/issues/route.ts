@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     filter: decodeFilter(sp.get('filter')),
     today: dayParam(sp.get('today')),
     topLevel: sp.get('topLevel') === '1',
-    // Lista compartida: ?mine=assigned|created|subscribed|activity (Mis issues), ?planId= (project), ?projectId= (team).
+    // Lista compartida: ?mine=assigned|created|subscribed|activity|reviews (Mis issues), ?planId= (project), ?projectId= (team).
     mine: (MY_ISSUES_TABS as readonly string[]).includes(sp.get('mine') ?? '') ? { userId: realUserId(user), tab: sp.get('mine') as MyIssuesTab } : undefined,
     planId: sp.get('planId') ?? undefined,
     projectId: sp.get('projectId') ?? undefined,

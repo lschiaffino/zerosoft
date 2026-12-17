@@ -556,14 +556,20 @@
       "created": "Criados",
       "subscribed": "Inscrito",
       "activity": "Atividade",
+      "reviews": "Reviews",
       "label": "Meus issues"
     },
     "emptyTab": {
       "assigned": "Nada atribuído a você",
       "created": "Você ainda não criou issues",
       "subscribed": "Você não segue nenhum issue",
-      "activity": "Ainda não há atividade sua"
-    }
+      "activity": "Ainda não há atividade sua",
+      "reviews": "Nenhum pull request esperando sua review"
+    },
+    "reviewsBody": "Aqui aparecem os issues cujo pull request vinculado pede review à sua conta do GitHub no Fleet, até você revisar ou ele ser fechado.",
+    "reviewsNoGithub": "Conecte o GitHub para ver suas reviews",
+    "reviewsNoGithubBody": "Esta aba lista os issues cujo pull request vinculado pede uma review a você. O Track encontra você pela conta do GitHub que você conecta no Fleet.",
+    "reviewsConnect": "Conectar GitHub no Fleet"
   },
   "cmdk": {
     "newIssue": "Novo issue",
