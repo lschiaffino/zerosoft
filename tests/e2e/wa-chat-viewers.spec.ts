@@ -72,7 +72,12 @@ async function fakeLineChat(ctx: BrowserContext, ws: string, contact: string): P
   const ev = { type: 'message', chatId: jid, isGroup: false, fromMe: false, senderPhone: jid.replace(/@.*/, ''), senderName: contact, providerMessageId: `cv-${uid()}`, body: `hola ${uid()}` };
   const res = await ctx.request.post(new URL(info.webhookUrl).pathname, { data: { events: [ev] } });
   expect(res.ok(), await res.text()).toBe(true);
-  return String((await sql('SELECT id FROM groups_chats WHERE user_id = ? AND provider_chat_id = ?', [ws, jid]))[0].id);
+  // La línea es nueva: su único chat es este.
+  let chatId = '';
+  await expect
+    .poll(async () => (chatId = String((await sql('SELECT id FROM groups_chats WHERE user_id = ? AND number_id = ? LIMIT 1', [ws, id]))[0]?.id ?? '')), { timeout: 30_000 })
+    .not.toBe('');
+  return chatId;
 }
 
 async function shot(target: Locator, name: string) {
