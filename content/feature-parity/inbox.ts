@@ -226,6 +226,14 @@ const parity: ProductParity = {
         'Liga-se por conta de e-mail em Configurações, com a sua mensagem e, se quiser, primeiro e último dia. Responde uma vez na conversa a cada pessoa que escreve, e de novo só 4 dias depois; nunca a newsletters, e-mails automáticos (Auto-Submitted, Precedence bulk), endereços no-reply, remetentes bloqueados, spam ou ao seu próprio endereço. A resposta vai só para quem escreveu, marcada como automática, e o e-mail continua em Para responder. Um aviso acima da lista diz que está ligada, com Desligar. Testado com a conta de Gmail de teste',
       ],
     }),
+    row('wa-auto-messages', 'writing', ['WhatsApp greeting and away messages', 'Mensajes de bienvenida y ausencia en WhatsApp', 'Mensagens de saudação e ausência no WhatsApp'], 'have', {
+      competitorHas: true,
+      detail: [
+        'As in WhatsApp Business, per connected WhatsApp number in Settings: a greeting for a first message or one after 14 days of silence, and an away message always, outside business hours (days, hours and time zone) or between two dates, at most once every 12 hours per chat. Only in one-to-one chats, never to groups, your team, blocked chats or a chat you already answered. The message is marked Automatic greeting or Automatic away message in the chat, and the chat stays in To reply and unread. The same in Lines. Tested with the fake WhatsApp',
+        'Como en WhatsApp Business, por número de WhatsApp conectado en Ajustes: una bienvenida al primer mensaje o después de 14 días sin hablar, y un mensaje de ausencia siempre, fuera del horario (días, horas y zona horaria) o entre dos fechas, como mucho una vez cada 12 horas por chat. Solo en chats de a dos, nunca a grupos, a tu equipo, a chats bloqueados ni a un chat que ya contestaste. El mensaje queda marcado Bienvenida automática o Ausencia automática en el chat, y el chat sigue en Por responder y sin leer. Lo mismo en Lines. Probado con el WhatsApp de prueba',
+        'Como no WhatsApp Business, por número de WhatsApp conectado em Configurações: uma saudação na primeira mensagem ou depois de 14 dias sem conversa, e uma mensagem de ausência sempre, fora do horário (dias, horas e fuso horário) ou entre duas datas, no máximo uma vez a cada 12 horas por conversa. Só em conversas individuais, nunca para grupos, a sua equipe, conversas bloqueadas ou uma conversa que você já respondeu. A mensagem fica marcada Saudação automática ou Ausência automática na conversa, e a conversa continua em Para responder e não lida. O mesmo no Lines. Testado com o WhatsApp de teste',
+      ],
+    }),
     row('dictation', 'writing', ['Dictation', 'Dictado', 'Ditado'], 'better', {
       competitorHas: false,
       detail: ['Voice dictation in any field (Alt+Space) and from the reply field', 'Dictado de Voice en cualquier campo (Alt+Espacio) y desde el campo de respuesta', 'Ditado do Voice em qualquer campo (Alt+Espaço) e pelo campo de resposta'],

@@ -17,6 +17,7 @@ import type { InboxStateDto } from './InboxApp';
 import ChatStyleSection from '@/components/chat-style/ChatStyleSection';
 import DisplaySection from '@/components/chat-style/DisplaySection';
 import { useRefetchOnReturn } from '@/lib/use-refetch-on-return';
+import AutoRepliesPanel from '@/components/groups/AutoRepliesPanel';
 
 interface ConnectState {
   status: 'pending' | 'qr' | 'connected' | 'disconnected' | 'error';
@@ -754,6 +755,8 @@ export default function InboxSettings({
       <DisplaySection variant="inbox" />
       <FoldersSection folders={state.folders} onChange={() => void reload()} />
       <SnippetsSection snippets={state.snippets} onChange={() => void reload()} />
+      {/* Bienvenida y ausencia de cada número de WhatsApp, como en WhatsApp Business (y en Lines, por línea). */}
+      <AutoRepliesPanel inbox />
       <ImportPanel
         whatsappConnected={state.accounts.some((a) => a.kind === 'whatsapp' && a.status === 'connected')}
         gmailConnected={state.accounts.some((a) => a.kind === 'gmail' && a.mail !== 'outlook' && a.status === 'connected')}

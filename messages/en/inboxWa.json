@@ -493,6 +493,11 @@
       "sat": "Saturday"
     },
     "historyAway": "Away message, sent automatically",
-    "historyGreeting": "Greeting message, sent automatically"
+    "historyGreeting": "Greeting message, sent automatically",
+    "introInbox": "Like WhatsApp Business: each of your WhatsApp numbers can greet people who write for the first time and tell them when you are away. Only in 1:1 chats, never in groups or to internal contacts.",
+    "noNumbers": "Link a WhatsApp number to set up its automatic messages.",
+    "rulesInbox": "It goes out within a minute of the message arriving, unless you reply first. The chat stays in To reply.",
+    "tagGreeting": "Automatic greeting",
+    "tagAway": "Automatic away message"
   }
 }

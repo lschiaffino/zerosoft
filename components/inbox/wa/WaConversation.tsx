@@ -1152,6 +1152,12 @@ const WaConversation = forwardRef<
               {m.senderHandle && author !== formatPhone(m.senderHandle) && <span className="wa-phone">{formatPhone(m.senderHandle)}</span>}
             </p>
           )}
+          {/* El mensaje automático del número (lib/inbox/wa-auto-replies.ts): no lo escribió la persona. */}
+          {m.fromMe && m.meta?.autoReply && !hidden && (
+            <p className="gr-forwarded wa-auto-tag" data-testid="wa-auto-tag" data-kind={m.meta.autoReply}>
+              {w(m.meta.autoReply === 'away' ? 'autoReplies.tagAway' : 'autoReplies.tagGreeting')}
+            </p>
+          )}
           {m.forwarded && !hidden && (
             <p className="gr-forwarded" data-forwarded={forwardedMany(m.forwarded, m.meta) ? 'many' : 'once'}>
               <Forwarded size={13} /> {forwardedMany(m.forwarded, m.meta) ? w('forwardedMany') : w('forwarded')}

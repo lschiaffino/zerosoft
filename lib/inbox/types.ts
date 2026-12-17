@@ -168,6 +168,8 @@ export interface WaMessageMeta {
   away?: boolean;
   /** Correo recibido que mandó una máquina (Auto-Submitted, Precedence bulk; lib/inbox/away-rules.ts). */
   auto?: boolean;
+  /** WhatsApp mío: el mensaje automático de bienvenida o de ausencia del número (lib/inbox/wa-auto-replies.ts). */
+  autoReply?: 'greeting' | 'away';
   /** Aviso del grupo (media_type 'system'; lib/wa-group-events.ts): "Creaste el grupo", "Ana te agregó". */
   sys?: unknown;
   width?: number;

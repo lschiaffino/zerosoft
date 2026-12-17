@@ -119,6 +119,10 @@ export async function runInboxCron(now = new Date(), budgetMs = 40_000): Promise
   // Sacados de Inbox hace más de 30 días: se borran del todo (lib/inbox/removed.ts).
   const purged = await purgeExpiredRemoved(now).catch(() => 0);
   const scheduled = await sendDueScheduled(now, deadline);
+  // Bienvenida y ausencia de los números de WhatsApp (lib/inbox/wa-auto-replies.ts), como en Lines. Antes del sync de
+  // Gmail y con su propio tope: solo cuentan los mensajes de los últimos 10 minutos, así que no espera a que sobre tiempo.
+  const { runInboxAutoReplies } = await import('./wa-auto-replies');
+  const waAuto = await runInboxAutoReplies(now, Date.now() + 10_000).catch(() => ({ sent: 0, skipped: 0, failed: 0 }));
   const gmail = await syncStaleGmail(now, deadline).catch(() => 0);
   // Etiquetas por IA de los correos que entraron (lib/inbox/ai-labels.ts): en tanda, con tope y falla cerrado.
   const { processAiLabelQueue } = await import('./ai-labels');
@@ -135,5 +139,5 @@ export async function runInboxCron(now = new Date(), budgetMs = 40_000): Promise
   const chatInfo = await refreshAllStaleInfo(now, Math.min(deadline, Date.now() + 15_000)).catch(() => 0);
   // Repaso diario de cada cuenta de WhatsApp: contactos, nombres, info, asuntos y fotos (despacio, retoma donde quedó).
   const daily = await refreshInboxDaily(now, Math.min(deadline, Date.now() + 10_000)).catch(() => 0);
-  return { woke, followUps, purged, sent: scheduled.sent, failed: scheduled.failed, missed: scheduled.missed, gmail, aiLabeled: aiLabels.labeled, aiLabelFailed: aiLabels.failed, autoDrafted: autoDrafts.drafted, awaySent: away.sent, backfill, imports, chatInfo, daily };
+  return { woke, followUps, purged, sent: scheduled.sent, failed: scheduled.failed, missed: scheduled.missed, gmail, aiLabeled: aiLabels.labeled, aiLabelFailed: aiLabels.failed, autoDrafted: autoDrafts.drafted, awaySent: away.sent, waAutoSent: waAuto.sent, backfill, imports, chatInfo, daily };
 }
