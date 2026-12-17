@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-12-16',
+  lastReviewed: '2026-12-17',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -501,6 +501,13 @@ const parity: ProductParity = {
         'Same field types as chats, required to close, filters and CSV export',
         'Los mismos tipos que en los chats, obligatorios al cerrar, filtros y export CSV',
         'Os mesmos tipos dos chats, obrigatórios para fechar, filtros e exportação CSV',
+      ],
+    }),
+    row('remind-if-no-reply', 'tickets', ['Remind me if there is no reply', 'Recordame si no responde', 'Lembrar se não responder'], 'have', {
+      detail: [
+        'Like Front and the reminder of Inbox: a task from a chat or a message can be Only if they do not reply. If the chat writes after it was created, the task is marked done (Done: they replied) and nobody gets the reminder; in a group any member counts. Also from the API (unlessReply). Tested with the fake provider',
+        'Como Front y el recordatorio de Inbox: una tarea desde un chat o un mensaje puede ser Solo si no responde. Si el chat escribe después de crearla, la tarea queda hecha (Hecha: respondió) y nadie recibe el aviso; en un grupo cuenta cualquier miembro. También desde la API (unlessReply). Probado con el proveedor falso',
+        'Como o Front e o lembrete do Inbox: uma tarefa de uma conversa ou mensagem pode ser Só se não responder. Se a conversa escrever depois de criada, a tarefa fica concluída (Concluída: respondeu) e ninguém recebe o aviso; num grupo vale qualquer membro. Também pela API (unlessReply). Testado com o provedor falso',
       ],
     }),
     row('tasks-reminders', 'tickets', ['Tasks and reminders from a chat', 'Tareas y recordatorios desde el chat', 'Tarefas e lembretes pelo chat'], 'have', {
