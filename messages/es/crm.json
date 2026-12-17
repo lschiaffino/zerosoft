@@ -7073,6 +7073,7 @@
       "capitalization": "Mayúsculas",
       "email_case": "Email con mayúsculas",
       "email_invalid": "Email inválido",
+      "phone_invalid": "Teléfono inválido",
       "domain_format": "Formato del dominio"
     },
     "kindHelp": {
@@ -7080,6 +7081,7 @@
       "capitalization": "Nombres o apellidos todo en minúsculas o todo en mayúsculas.",
       "email_case": "Emails con mayúsculas. Se guardan en minúsculas.",
       "email_invalid": "Emails sin una dirección válida. Se corrigen a mano.",
+      "phone_invalid": "Teléfonos con letras, o muy cortos o muy largos para ser un número (de 7 a 15 dígitos). Se corrigen a mano.",
       "domain_format": "Dominios de empresa con http://, www o una ruta."
     },
     "field": {
@@ -7087,7 +7089,8 @@
       "last_name": "Apellido",
       "email": "Email",
       "name": "Nombre de la empresa",
-      "domain": "Dominio"
+      "domain": "Dominio",
+      "phone": "Teléfono"
     },
     "entity": {
       "contact": "Contacto",

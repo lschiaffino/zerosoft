@@ -5,6 +5,7 @@ import {
   RESOLVE_MUTATION,
   UNRESOLVE_MUTATION,
   clipPatch,
+  diffTokens,
   graphqlErrorOf,
   isThreadId,
   lineKey,
@@ -22,6 +23,7 @@ import {
   suggestionBlock,
 } from '@/lib/track-pr-review-core';
 import { fakePrResponse } from '@/lib/track-pr-review-fake';
+import { langFromPath, tokenizeCode, highlightCode } from '@/lib/track-highlight';
 
 const auth = (token: string, extra: Record<string, string> = {}) => ({ headers: { authorization: `Bearer ${token}`, ...extra } });
 
@@ -283,5 +285,54 @@ describe('vista dividida del diff', () => {
       { kind: 'add' as const, text: 'c', oldNo: null, newNo: 2 },
     ];
     expect(splitRows(lines).map((r) => (r.kind === 'pair' ? `${r.left?.text ?? '·'}|${r.right?.text ?? '·'}` : 'hunk'))).toEqual(['·|a', 'b|c']);
+  });
+});
+
+describe('resaltado de sintaxis del diff', () => {
+  it('el lenguaje sale de la extensión; lo desconocido va sin color', () => {
+    expect(langFromPath('src/auth/redirect.ts')).toBe('ts');
+    expect(langFromPath('app/Page.TSX')).toBe('ts');
+    expect(langFromPath('scripts/build.py')).toBe('python');
+    expect(langFromPath('android/Main.kt')).toBe('clike');
+    expect(langFromPath('.github/workflows/ci.yml')).toBe('yaml');
+    expect(langFromPath('Dockerfile')).toBe('sh');
+    expect(langFromPath('README')).toBeNull();
+    expect(langFromPath('notes.txt')).toBeNull();
+    expect(diffTokens('notes.txt', parsePatch('diff --git a/notes.txt b/notes.txt\n@@ -1 +1 @@\n-a\n+b\n')[0].lines)).toBeNull();
+  });
+
+  it('marca palabras clave, strings, números y comentarios sin cambiar el texto', () => {
+    const src = "const n = 42; // hola\nreturn '/home';";
+    const toks = tokenizeCode(src, 'ts');
+    expect(toks.map((t) => t.text).join('')).toBe(src);
+    expect(toks.filter((t) => t.kind).map((t) => `${t.kind}:${t.text}`)).toEqual(['k:const', 'n:42', 'c:// hola', 'k:return', "s:'/home'"]);
+    // El HTML de los bloques de código de Track sigue igual.
+    expect(highlightCode('if (a < 1) x', 'js')).toBe('<span class="tk-k">if</span> (a &lt; <span class="tk-n">1</span>) x');
+  });
+
+  it('un comentario de varias líneas queda marcado en cada línea, por lado y por bloque', () => {
+    const patch = [
+      'diff --git a/src/a.ts b/src/a.ts',
+      '--- a/src/a.ts',
+      '+++ b/src/a.ts',
+      '@@ -1,3 +1,4 @@',
+      ' /* empieza',
+      '-   viejo */',
+      '+   nuevo',
+      '+   fin */',
+      ' const x = 1;',
+      '@@ -10,1 +11,1 @@',
+      '-let y = 2;',
+      '+let y = 3;',
+      '',
+    ].join('\n');
+    const lines = parsePatch(patch)[0].lines;
+    const toks = diffTokens('src/a.ts', lines)!;
+    const kinds = lines.map((l, i) => `${l.kind}:${(toks[i] ?? []).map((t) => t.kind ?? '-').join('')}`);
+    expect(kinds).toEqual(['hunk:', 'ctx:c', 'del:c', 'add:c', 'add:c', 'ctx:k-n-', 'hunk:', 'del:k-n-', 'add:k-n-']);
+    // Cada línea conserva su texto exacto.
+    lines.forEach((l, i) => {
+      if (toks[i]) expect(toks[i]!.map((t) => t.text).join('')).toBe(l.text);
+    });
   });
 });
