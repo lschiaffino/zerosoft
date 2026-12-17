@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { issueAccess } from '@/lib/track-triage-http';
 import { invalidBody, trackError } from '@/lib/track-http';
 import { rateLimit } from '@/lib/rate-limit';
-import { PrReviewError, loadPrReview, prLinkOf, replyToThread, setThreadResolved, submitPrReview } from '@/lib/track-pr-review';
+import { PrReviewError, loadPrReview, mergePr, prLinkOf, replyToThread, setThreadResolved, submitPrReview } from '@/lib/track-pr-review';
 import { MAX_COMMENT_CHARS, MAX_DRAFT_COMMENTS, isThreadId } from '@/lib/track-pr-review-core';
 import type { SessionUser } from '@/lib/session';
 
@@ -74,9 +74,17 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
 const threadSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('reply'), commentId: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER), body: z.string().trim().min(1).max(MAX_COMMENT_CHARS) }),
   z.object({ action: z.enum(['resolve', 'unresolve']), threadId: z.string().refine(isThreadId) }),
+  z.object({
+    action: z.literal('merge'),
+    method: z.enum(['merge', 'squash', 'rebase']),
+    sha: z.string().regex(/^[0-9a-f]{7,64}$/i).or(z.literal('')).default(''),
+  }),
 ]);
 
-/** Un hilo de comentarios del PR, como la persona: responderlo (sale enseguida) o resolverlo y reabrirlo. */
+/**
+ * Un hilo de comentarios del PR, como la persona: responderlo (sale enseguida) o resolverlo y reabrirlo. También
+ * mergear el PR (action merge) con la forma elegida, solo si la cabeza sigue siendo la que se revisó.
+ */
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string; linkId: string }> }) {
   const { id, linkId } = await props.params;
   const a = await issueAccess(id);
@@ -89,6 +97,9 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   try {
     const link = await prLinkOf(a.issue.id, linkId);
     const input = parsed.data;
+    if (input.action === 'merge') {
+      return NextResponse.json(await mergePr(ws, person, link, { method: input.method, sha: input.sha }));
+    }
     if (input.action === 'reply') {
       return NextResponse.json({ comment: await replyToThread(ws, person, link, input.commentId, input.body) }, { status: 201 });
     }

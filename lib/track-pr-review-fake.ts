@@ -4,6 +4,10 @@
  * las reviews, las respuestas y los hilos resueltos quedan en memoria del proceso, por token (cada e2e conecta el
  * suyo, así los tests en paralelo no se pisan). "fake-bad" responde 401; un token con "readonly" no puede enviar
  * reviews, responder ni resolver (403, o FORBIDDEN en GraphQL, como un token fine-grained sin escritura). Server-only.
+ *
+ * Mergear (PUT …/merge): queda mergeado para ese token. Con "conflict" en el token el PR tiene conflictos
+ * (mergeable_state dirty, y el merge responde 405); con "squashonly" el repo solo permite squash (y un merge de
+ * otra forma responde 405, como GitHub); un sha que no es el de la cabeza responde 409.
  */
 
 const SHA = '6dcb09b5b57875f334f61aebed695e2e4193db5e';
@@ -44,6 +48,8 @@ const submitted = new Map<string, Obj[]>();
 const submittedComments = new Map<string, Obj[]>();
 /** Hilos resueltos por token (la mutación de GraphQL no dice de qué PR es el hilo). */
 const resolvedThreads = new Map<string, Set<number>>();
+/** PRs mergeados desde el tracker, por token y PR: el método con el que se mergearon. */
+const mergedPrs = new Map<string, string>();
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'x-ratelimit-remaining': '4999' } });
@@ -103,6 +109,24 @@ export async function fakePrResponse(url: string, init: RequestInit): Promise<Re
   const viewer = token.includes('org') ? 'acme-bot' : 'octo-fake';
   const u = new URL(url);
   if (u.hostname === 'api.github.com' && u.pathname === '/graphql' && init.method === 'POST') return fakeGraphql(token, init, readonly);
+  const squashOnly = token.includes('squashonly');
+  const repoOnly = /^\/repos\/([^/]+)\/([^/]+)$/.exec(u.pathname);
+  if (u.hostname === 'api.github.com' && repoOnly) {
+    return json({ full_name: `${repoOnly[1]}/${repoOnly[2]}`, allow_merge_commit: !squashOnly, allow_squash_merge: true, allow_rebase_merge: !squashOnly });
+  }
+  const mm = /^\/repos\/([^/]+)\/([^/]+)\/pulls\/(\d+)\/merge$/.exec(u.pathname);
+  if (u.hostname === 'api.github.com' && mm && init.method === 'PUT') {
+    if (readonly) return json({ message: 'Resource not accessible by personal access token' }, 403);
+    const key = `${token}|${mm[1]}/${mm[2]}#${mm[3]}`;
+    if (mergedPrs.has(key)) return json({ message: 'Pull Request is not mergeable' }, 405);
+    if (token.includes('conflict')) return json({ message: 'Pull Request is not mergeable' }, 405);
+    const body = JSON.parse(String(init.body ?? '{}')) as { merge_method?: string; sha?: string };
+    const method = body.merge_method ?? 'merge';
+    if (squashOnly && method !== 'squash') return json({ message: 'Merge commits are not allowed on this repository.' }, 405);
+    if (body.sha && body.sha !== SHA) return json({ message: 'Head branch was modified. Review and try the merge again.' }, 409);
+    mergedPrs.set(key, method);
+    return json({ sha: 'e5bd3914e2e596debea16f433f57875b5b90bcd6', merged: true, message: 'Pull Request successfully merged' });
+  }
   const m = /^\/repos\/([^/]+)\/([^/]+)\/pulls\/(\d+)(\/reviews|\/comments|\/comments\/(\d+)\/replies)?$/.exec(u.pathname);
   if (u.hostname !== 'api.github.com' || !m) return json({ message: 'Not Found' }, 404);
   const [, owner, name, num, tail, replyTo] = m;
@@ -114,9 +138,11 @@ export async function fakePrResponse(url: string, init: RequestInit): Promise<Re
       number: Number(num),
       title: 'Fix login redirect loop',
       html_url: `https://github.com/${repo}/pull/${num}`,
-      state: 'open',
+      state: mergedPrs.has(key) ? 'closed' : 'open',
       draft: false,
-      merged: false,
+      merged: mergedPrs.has(key),
+      mergeable: !token.includes('conflict'),
+      mergeable_state: token.includes('conflict') ? 'dirty' : 'clean',
       user: { login: 'octocat' },
       head: { sha: SHA, ref: 'octocat/fix-login' },
       base: { ref: 'main' },

@@ -432,3 +432,84 @@ test('vista dividida: antes y después lado a lado, comentar el lado de antes, q
     await page.context().close();
   }
 });
+
+test('mergear desde el issue: elegir la forma, confirmar, queda mergeado; conflictos y token sin permiso', async ({ browser, baseURL }) => {
+  const page = await freshPage(browser, baseURL!);
+  const conflict = await freshPage(browser, baseURL!);
+  const readonly = await freshPage(browser, baseURL!);
+  try {
+    await connectFleet(page.request, `fake-${uid()}`);
+    const { issue, linkId } = await issueWithPr(page.request);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
+    const dialog = page.getByTestId('track-pr-review');
+    await page.getByTestId('track-gh-review-open').click();
+    await expect(dialog.getByTestId('track-pr-merge')).toBeVisible();
+    // Las tres formas, la primera elegida; se elige squash.
+    const method = dialog.getByTestId('track-pr-merge-method');
+    await expect(method).toHaveValue('merge');
+    await method.selectOption('squash');
+    // Esc en la confirmación no mergea nada y deja la revisión abierta.
+    await dialog.getByTestId('track-pr-merge-open').click();
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(confirm).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId('track-pr-merged')).toHaveCount(0);
+    // Confirmar: mergeado, sin el formulario de la review y sin el + de las líneas.
+    await dialog.getByTestId('track-pr-merge-open').click();
+    await expect(confirm).toBeVisible();
+    await confirm.getByTestId('confirm-dialog-confirm').click();
+    await expect(dialog.getByTestId('track-pr-merged')).toBeVisible();
+    await expect(dialog.getByTestId('track-pr-merge')).toHaveCount(0);
+    await expect(dialog.getByTestId('track-pr-submit')).toHaveCount(0);
+    await expect(dialog.getByTestId('track-pr-line-comment')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    // El vínculo del issue se ve mergeado sin recargar; al volver a abrir, GitHub ya lo da por mergeado.
+    await expect(page.locator('[data-testid="track-issue-github"] .track-gh-state.is-merged')).toHaveCount(1);
+    await page.getByTestId('track-gh-review-open').click();
+    await expect(dialog.getByTestId('track-pr-meta')).toBeVisible();
+    await expect(dialog.getByTestId('track-pr-merge')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    // La forma elegida queda guardada en el navegador para la próxima.
+    expect(await page.evaluate(() => localStorage.getItem('zs:track-pr-merge-method'))).toBe('squash');
+    // API: una forma desconocida o un sha raro, 400; mergear de nuevo, 409.
+    const url = `/api/track/issues/${issue.id}/github/${linkId}/review`;
+    expect((await page.request.patch(url, { data: { action: 'merge', method: 'octopus' } })).status()).toBe(400);
+    expect((await page.request.patch(url, { data: { action: 'merge', method: 'squash', sha: 'zz' } })).status()).toBe(400);
+    expect((await page.request.patch(url, { data: { action: 'merge', method: 'squash' } })).status()).toBe(409);
+
+    // Con conflictos: el aviso y sin botón; a 390, sin scroll lateral.
+    await connectFleet(conflict.request, `fake-conflict-${uid()}`);
+    const c = await issueWithPr(conflict.request);
+    await conflict.setViewportSize({ width: 390, height: 844 });
+    await conflict.goto(`/en/app/track/issues/${c.issue.id}`, { waitUntil: 'networkidle' });
+    await conflict.getByTestId('track-gh-review-open').click();
+    const cDialog = conflict.getByTestId('track-pr-review');
+    await expect(cDialog.getByTestId('track-pr-merge-blocked')).toHaveAttribute('data-reason', 'conflicts');
+    await expect(cDialog.getByTestId('track-pr-merge-open')).toHaveCount(0);
+    expect(await sideScroll(conflict)).toBeLessThanOrEqual(1);
+    const cUrl = `/api/track/issues/${c.issue.id}/github/${c.linkId}/review`;
+    expect((await conflict.request.patch(cUrl, { data: { action: 'merge', method: 'merge' } })).status()).toBe(409);
+
+    // Un token sin escritura: el error lo dice y lleva a Fleet; el botón sigue ahí.
+    await connectFleet(readonly.request, `fake-readonly-${uid()}`);
+    const r = await issueWithPr(readonly.request);
+    await readonly.goto(`/en/app/track/issues/${r.issue.id}`, { waitUntil: 'networkidle' });
+    await readonly.getByTestId('track-gh-review-open').click();
+    const rDialog = readonly.getByTestId('track-pr-review');
+    await rDialog.getByTestId('track-pr-merge-open').click();
+    await readonly.getByRole('alertdialog').getByTestId('confirm-dialog-confirm').click();
+    const err = rDialog.getByTestId('track-pr-merge-error');
+    await expect(err).toHaveAttribute('data-error', 'github_no_merge');
+    await expect(err.getByRole('link')).toHaveAttribute('href', /\/app\/fleet\/settings$/);
+    await expect(rDialog.getByTestId('track-pr-merge-open')).toBeEnabled();
+  } finally {
+    await page.context().close();
+    await conflict.context().close();
+    await readonly.context().close();
+  }
+});

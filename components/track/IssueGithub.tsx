@@ -49,8 +49,11 @@ export function IssueGithubPanel({ data, issueId }: { data: GithubData | null; i
   const [sent, setSent] = useState<Record<string, Record<string, string>>>({});
   const [reviewing, setReviewing] = useState<TrackIssueLink | null>(null);
   const [notice, setNotice] = useState(false);
+  // PRs mergeados desde la revisión: se ven mergeados al toque; el issue lo mueve el webhook cuando llega.
+  const [merged, setMerged] = useState<Set<string>>(() => new Set());
   if (!data || (!data.connected && data.rows.length === 0)) return null;
-  const rows = data.rows.map((l) => {
+  const rows = data.rows.map((row) => {
+    const l = merged.has(row.id) ? { ...row, state: 'merged' as const } : row;
     const mine = sent[l.id];
     if (!mine) return l;
     let base: Record<string, string> = {};
@@ -130,6 +133,10 @@ export function IssueGithubPanel({ data, issueId }: { data: GithubData | null; i
             setSent((s) => ({ ...s, [id]: { ...s[id], [login]: state } }));
             setReviewing(null);
             setNotice(true);
+          }}
+          onMerged={() => {
+            const id = reviewing.id;
+            setMerged((m) => new Set(m).add(id));
           }}
         />
       ) : null}

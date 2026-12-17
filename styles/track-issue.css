@@ -953,6 +953,11 @@ dialog.ui-modal.track-pr-review[open] > .track-pr-foot { display: grid; }
 .track-pr-branch {
   overflow-wrap: anywhere;
 }
+/* Mergear desde la revisión: la forma y el botón en una fila; el aviso (conflictos, reglas de la rama) arriba. */
+.track-pr-merge { display: grid; gap: 8px; min-width: 0; }
+.track-pr-merge > .ui-help { margin: 0; }
+.track-pr-merge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.track-pr-merge-method { width: auto; max-width: 100%; min-width: 0; }
 .track-pr-stat {
   font-family: var(--font-data);
   font-size: 0.8125rem;

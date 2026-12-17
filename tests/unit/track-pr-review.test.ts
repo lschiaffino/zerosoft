@@ -22,6 +22,8 @@ import {
   lineNoDigits,
   splitSuggestions,
   suggestionBlock,
+  mergeBlockOf,
+  mergeMethodsOf,
 } from '@/lib/track-pr-review-core';
 import { fakePrResponse } from '@/lib/track-pr-review-fake';
 import { langFromPath, tokenizeCode, highlightCode } from '@/lib/track-highlight';
@@ -343,5 +345,45 @@ describe('resaltado de sintaxis del diff', () => {
     lines.forEach((l, i) => {
       if (toks[i]) expect(toks[i]!.map((t) => t.text).join('')).toBe(l.text);
     });
+  });
+});
+
+describe('mergear el PR desde el tracker', () => {
+  it('el estado de merge de GitHub y por qué no se puede', () => {
+    expect(parsePrMeta('acme/web', { number: 1, state: 'open', mergeable_state: 'dirty' })?.mergeState).toBe('dirty');
+    expect(parsePrMeta('acme/web', { number: 1, state: 'open', mergeable_state: 'raro' })?.mergeState).toBe('unknown');
+    expect(parsePrMeta('acme/web', { number: 1, state: 'open' })?.mergeState).toBe('unknown');
+    const open = { state: 'open' as const, draft: false };
+    expect(mergeBlockOf({ ...open, mergeState: 'clean' })).toBeNull();
+    expect(mergeBlockOf({ ...open, mergeState: 'blocked' })).toBeNull();
+    expect(mergeBlockOf({ ...open, mergeState: 'unknown' })).toBeNull();
+    expect(mergeBlockOf({ ...open, mergeState: 'dirty' })).toBe('conflicts');
+    expect(mergeBlockOf({ ...open, draft: true, mergeState: 'clean' })).toBe('draft');
+    expect(mergeBlockOf({ state: 'merged', draft: false, mergeState: 'clean' })).toBe('closed');
+  });
+
+  it('las formas que permite el repo; sin datos, las tres', () => {
+    expect(mergeMethodsOf({ allow_merge_commit: false, allow_squash_merge: true, allow_rebase_merge: false })).toEqual(['squash']);
+    expect(mergeMethodsOf({ allow_merge_commit: true, allow_squash_merge: true })).toEqual(['merge', 'squash', 'rebase']);
+    expect(mergeMethodsOf(null)).toEqual(['merge', 'squash', 'rebase']);
+    expect(mergeMethodsOf({ allow_merge_commit: false, allow_squash_merge: false, allow_rebase_merge: false })).toEqual(['merge', 'squash', 'rebase']);
+  });
+
+  it('el GitHub falso: mergea una vez, respeta la forma, el sha, los conflictos y el solo lectura', async () => {
+    const put = (token: string, num: number, body: Record<string, unknown>) =>
+      fakePrResponse(`https://api.github.com/repos/acme/e2e/pulls/${num}/merge`, { method: 'PUT', ...auth(token), body: JSON.stringify(body) });
+    const meta = async (token: string, num: number) => parsePrMeta('acme/e2e', await (await fakePrResponse(`https://api.github.com/repos/acme/e2e/pulls/${num}`, auth(token))).json());
+    expect((await meta('fake-m', 20))?.mergeState).toBe('clean');
+    expect((await put('fake-m', 20, { merge_method: 'squash', sha: 'f'.repeat(40) })).status).toBe(409);
+    expect((await put('fake-m', 20, { merge_method: 'squash' })).status).toBe(200);
+    expect((await meta('fake-m', 20))?.state).toBe('merged');
+    expect((await put('fake-m', 20, { merge_method: 'squash' })).status).toBe(405);
+    expect((await meta('fake-other-m', 20))?.state).toBe('open');
+    expect((await put('fake-readonly', 20, {})).status).toBe(403);
+    expect((await meta('fake-conflict', 20))?.mergeState).toBe('dirty');
+    expect((await put('fake-conflict', 20, {})).status).toBe(405);
+    expect((await put('fake-squashonly', 21, { merge_method: 'merge' })).status).toBe(405);
+    const repo = await (await fakePrResponse('https://api.github.com/repos/acme/e2e', auth('fake-squashonly'))).json();
+    expect(mergeMethodsOf(repo)).toEqual(['squash']);
   });
 });

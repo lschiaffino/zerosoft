@@ -25,6 +25,44 @@ export interface PrMeta {
   additions: number;
   deletions: number;
   changedFiles: number;
+  /**
+   * Si GitHub deja mergear (mergeable_state): clean, unstable (checks no obligatorios en rojo) y has_hooks se
+   * mergean; dirty son conflictos; blocked, lo que pide la protección de la rama; behind, la rama está atrás;
+   * unknown, GitHub todavía lo está calculando (se puede intentar).
+   */
+  mergeState: PrMergeState;
+}
+
+export type PrMergeState = 'clean' | 'unstable' | 'has_hooks' | 'dirty' | 'blocked' | 'behind' | 'draft' | 'unknown';
+const MERGE_STATES: readonly PrMergeState[] = ['clean', 'unstable', 'has_hooks', 'dirty', 'blocked', 'behind', 'draft', 'unknown'];
+
+/** Las tres formas de mergear de GitHub, en el orden de su botón. */
+export type PrMergeMethod = 'merge' | 'squash' | 'rebase';
+export const MERGE_METHODS: readonly PrMergeMethod[] = ['merge', 'squash', 'rebase'];
+export const MERGE_METHOD_STORAGE = 'zs:track-pr-merge-method';
+
+/**
+ * Las formas de mergear que permite el repo (GET /repos/{o}/{r}: allow_merge_commit, allow_squash_merge,
+ * allow_rebase_merge). Sin esos campos (un token que no los ve) o sin ninguna, las tres: GitHub dice que no si no.
+ */
+export function mergeMethodsOf(repo: unknown): PrMergeMethod[] {
+  const r = obj(repo);
+  const flags: Record<PrMergeMethod, unknown> = { merge: r.allow_merge_commit, squash: r.allow_squash_merge, rebase: r.allow_rebase_merge };
+  const allowed = MERGE_METHODS.filter((m) => flags[m] !== false);
+  return allowed.length ? allowed : [...MERGE_METHODS];
+}
+
+/**
+ * Por qué no se puede mergear desde el tracker, o null si se puede (o se puede intentar). Un PR cerrado, mergeado o
+ * en borrador no se mergea; con conflictos tampoco (se arreglan en GitHub o en la rama). Lo que pide la protección
+ * de la rama (blocked) o una rama atrás (behind) se avisa pero se deja intentar: quien administra el repo puede
+ * mergear igual, y si no, GitHub dice por qué.
+ */
+export function mergeBlockOf(pr: Pick<PrMeta, 'state' | 'draft' | 'mergeState'>): 'closed' | 'draft' | 'conflicts' | null {
+  if (pr.state !== 'open') return 'closed';
+  if (pr.draft || pr.mergeState === 'draft') return 'draft';
+  if (pr.mergeState === 'dirty') return 'conflicts';
+  return null;
 }
 
 export interface PrReview {
@@ -65,6 +103,8 @@ export interface PrReviewData {
   threads: Record<string, PrThreadState>;
   /** La cuenta de GitHub con la que la persona revisa (la de Fleet). */
   viewer: string;
+  /** Las formas de mergear que permite el repo. */
+  mergeMethods: PrMergeMethod[];
 }
 
 export interface DraftComment {
@@ -116,6 +156,7 @@ export function parsePrMeta(repo: string, body: unknown): PrMeta | null {
     additions: int(b.additions),
     deletions: int(b.deletions),
     changedFiles: int(b.changed_files),
+    mergeState: (MERGE_STATES as readonly string[]).includes(String(b.mergeable_state)) ? (b.mergeable_state as PrMergeState) : 'unknown',
   };
 }
 
