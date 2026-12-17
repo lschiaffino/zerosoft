@@ -60,7 +60,7 @@ export default function AutoRepliesPanel() {
   }
 
   return (
-    <section className="ui-section" aria-labelledby="gr-auto-h" data-testid="auto-replies">
+    <section className="ui-section" aria-labelledby="gr-auto-h" data-testid="auto-replies" data-setting="lines-auto-replies">
       <div className="ui-section-body">
         <div className="ui-section-head">
           <h2 className="ui-section-title" id="gr-auto-h">
