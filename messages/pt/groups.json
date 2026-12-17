@@ -1922,6 +1922,11 @@
       "partial": "Mensagem denunciada. {error}",
       "reported": "Denunciada"
     },
+    "viewers": {
+      "replying": "{names} {count, plural, one {está} other {estão}} respondendo",
+      "viewing": "{names} também {count, plural, one {está} other {estão}} com este chat aberto",
+      "more": "mais {n}"
+    },
     "chatSearch": {
       "open": "Pesquisar mensagens",
       "shortcut": "Ctrl+Shift+F",

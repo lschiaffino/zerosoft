@@ -1922,6 +1922,11 @@
       "partial": "Mensaje reportado. {error}",
       "reported": "Reportado"
     },
+    "viewers": {
+      "replying": "{names} {count, plural, one {está} other {están}} respondiendo",
+      "viewing": "{names} también {count, plural, one {tiene} other {tienen}} este chat abierto",
+      "more": "{n} más"
+    },
     "chatSearch": {
       "open": "Buscar mensajes",
       "shortcut": "Ctrl+Mayús+F",

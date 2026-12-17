@@ -63,6 +63,7 @@ import RichText from './wa/RichText';
 import LongText, { openReadMore } from './wa/LongText';
 import { useEmojiSuggest } from './wa/useEmojiSuggest';
 import UndoSendBar from '@/components/chat-style/UndoSendBar';
+import ChatViewers from './wa/ChatViewers';
 import { useChatDisplay } from '@/components/chat-style/ChatStyle';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import { AttachPreview, EmojiPicker, MediaViewer, MessageInfo, preloadChatPanels, preloadEmoji } from './wa/lazy-panels';
@@ -3035,6 +3036,8 @@ export default function ChatThread(props: ThreadProps) {
           )}
         </div>
 
+        {/* Quién más del equipo tiene el chat abierto o está respondiendo (detección de colisiones). */}
+        {!props.sample && <ChatViewers target={{ app: 'lines', chatId: chat.id }} input={() => inputRef.current} replying={mode === 'reply'} />}
         <ScheduledStrip chatId={chat.id} onToast={showToast} />
         <UndoSendBar scope={`lines:${chat.id}`} onUndone={() => inputRef.current?.focus()} />
         {searchOpen && (

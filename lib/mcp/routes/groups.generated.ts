@@ -15,6 +15,7 @@ import * as r_groups_chats_id_members_7bb1c4 from "@/lib/routes/groups/chats/[id
 import * as r_groups_chats_id_messages_98009b from "@/lib/routes/groups/chats/[id]/messages/route";
 import * as r_groups_chats_id_summary_af733f from "@/app/api/groups/chats/[id]/summary/route";
 import * as r_groups_chats_id_translate_a5b7ef from "@/app/api/groups/chats/[id]/translate/route";
+import * as r_groups_chats_id_viewers_3c4d09 from "@/lib/routes/groups/chats/[id]/viewers/route";
 import * as r_groups_chats_bulk_c964fc from "@/app/api/groups/chats/bulk/route";
 import * as r_groups_contacts_9f4855 from "@/app/api/groups/contacts/route";
 import * as r_groups_create_d5726a from "@/app/api/groups/create/route";
@@ -92,6 +93,7 @@ export const routes: Record<string, unknown> = {
   "/api/groups/chats/[id]/messages": r_groups_chats_id_messages_98009b,
   "/api/groups/chats/[id]/summary": r_groups_chats_id_summary_af733f,
   "/api/groups/chats/[id]/translate": r_groups_chats_id_translate_a5b7ef,
+  "/api/groups/chats/[id]/viewers": r_groups_chats_id_viewers_3c4d09,
   "/api/groups/chats/bulk": r_groups_chats_bulk_c964fc,
   "/api/groups/contacts": r_groups_contacts_9f4855,
   "/api/groups/create": r_groups_create_d5726a,

@@ -25,6 +25,7 @@ import { findMentions, type Mentionable } from '../crm-mentions';
 import { createNotification } from '../notifications';
 import { localized } from '../notification-copy';
 import { InboxError, type WaMessageMeta } from './types';
+import { inboxViewerScope, leaveViewer, listViewers, touchViewer, type ChatViewer } from '../chat-viewers';
 
 export const MAX_COMMENT = 4000;
 export const MAX_SHARES = 50;
@@ -594,4 +595,23 @@ export async function sharedThreadView(
     thread: { id: thread.id, title: thread.title, channel: thread.channel, kind: thread.kind, handle: thread.handle, owner: await userPerson(thread.owner_id) },
     messages,
   };
+}
+
+/**
+ * Detección de colisiones de un hilo compartido (lib/chat-viewers.ts): el latido de quien lo tiene abierto, la dueña
+ * o alguien con quien está compartido hoy. `typing: null` es salir (cerró el hilo). Un hilo sin compartir no deja
+ * marca (no hay a quién avisarle) y responde `shared: false`, así la pantalla late menos seguido. Solo vuelven
+ * quienes tienen acceso hoy: dejar de compartir saca a esa persona de la lista en el acto.
+ */
+export async function threadViewersBeat(viewer: string, threadId: string, typing: boolean | null): Promise<{ others: ChatViewer[]; shared: boolean }> {
+  const { thread, shares } = await access(viewer, threadId, new Map());
+  const scope = inboxViewerScope(thread.id);
+  if (typing === null) {
+    await leaveViewer(scope, viewer);
+    return { others: [], shared: shares.length > 0 };
+  }
+  if (!shares.length) return { others: [], shared: false };
+  await touchViewer(scope, viewer, typing);
+  const allowed = new Set([thread.owner_id, ...shares.map((s) => s.user_id)]);
+  return { others: await listViewers(scope, viewer, (id) => allowed.has(id)), shared: true };
 }

@@ -34,6 +34,7 @@ import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
 import { ChatSearchPanel, useChatSearchShortcut, type ChatSearchFn } from '@/components/groups/wa/ChatSearch';
 import type { MessageHit } from '@/lib/inbox/message-search';
 import SelectionBar from '@/components/groups/wa/SelectionBar';
+import ChatViewers from '@/components/groups/wa/ChatViewers';
 import PinnedBar from '@/components/groups/wa/PinnedBar';
 import LeftGroupBar from '@/components/groups/wa/LeftGroupBar';
 import { SelectCheck, useMessageSelection } from '@/components/groups/wa/useMessageSelection';
@@ -1539,6 +1540,8 @@ const WaConversation = forwardRef<
         )}
       </div>
       <ScheduledList thread={thread} scheduled={scheduled} connected={connected} onChange={props.onScheduledChange} onError={onError} />
+      {/* Un hilo compartido con el equipo: quién más lo tiene abierto o está respondiendo (detección de colisiones). */}
+      <ChatViewers target={{ app: 'inbox', threadId: thread.id }} input={() => document.querySelector<HTMLTextAreaElement>('.ib-wa-thread [data-testid="composer-input"]')} />
       {selecting ? (
         <div className="wa-composer ib-wa-composer">
           <SelectionBar

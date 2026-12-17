@@ -1922,6 +1922,11 @@
       "partial": "Message reported. {error}",
       "reported": "Reported"
     },
+    "viewers": {
+      "replying": "{names} {count, plural, one {is} other {are}} replying",
+      "viewing": "{names} {count, plural, one {is} other {are}} also viewing",
+      "more": "{n} more"
+    },
     "chatSearch": {
       "open": "Search messages",
       "shortcut": "Ctrl+Shift+F",
