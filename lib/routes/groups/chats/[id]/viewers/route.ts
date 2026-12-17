@@ -35,7 +35,13 @@ export async function GET(_req: Request, ctx: Ctx) {
 export async function POST(req: Request, ctx: Ctx) {
   const r = await scopeFor((await ctx.params).id);
   if (r instanceof NextResponse) return r;
-  const { typing } = parseBeat(await readJson(req));
+  const body = await readJson(req);
+  // { leave: true }: lo mismo que DELETE, para el aviso al cerrar la página (sendBeacon solo hace POST).
+  if (body.leave === true) {
+    await leaveViewer(r.scope, r.me);
+    return NextResponse.json({ ok: true }, { headers: NO_STORE });
+  }
+  const { typing } = parseBeat(body);
   await touchViewer(r.scope, r.me, typing);
   return NextResponse.json({ others: await listViewers(r.scope, r.me) }, { headers: NO_STORE });
 }
