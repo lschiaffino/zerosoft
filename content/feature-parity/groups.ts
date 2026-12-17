@@ -61,6 +61,14 @@ const parity: ProductParity = {
         'Uma conversa que está em várias linhas mostra Responder de no campo de escrever, por padrão na linha da última mensagem. Tudo o que você manda sai pela linha escolhida, e não dá para escolher linhas desconectadas ou que saíram do grupo. Uma conversa 1:1 só é respondida por linhas que já têm essa conversa',
       ],
     }),
+    row('drafts-view', 'inbox', ['Drafts', 'Borradores', 'Rascunhos'], 'have', {
+      competitorHas: false,
+      detail: [
+        'Drafts in the sidebar lists every chat where you wrote something and did not send it in this tab, with the text and the chat. Open puts you in the chat with the text in the field; Discard removes it (with Undo); sending it or clearing the field takes it off the list. Drafts stay in the browser tab, like the draft in each chat',
+        'Borradores en la barra lateral lista cada chat donde escribiste algo y no lo mandaste en esta pestaña, con el texto y el chat. Abrir te lleva al chat con el texto en el campo; Descartar lo borra (con Deshacer); mandarlo o vaciar el campo lo saca de la lista. Los borradores quedan en la pestaña del navegador, como el borrador de cada chat',
+        'Rascunhos na barra lateral lista cada conversa em que você escreveu algo e não enviou nesta aba, com o texto e a conversa. Abrir leva para a conversa com o texto no campo; Descartar apaga (com Desfazer); enviar ou apagar o campo tira da lista. Os rascunhos ficam na aba do navegador, como o rascunho de cada conversa',
+      ],
+    }),
     row('line-colors', 'inbox', ['Color per line', 'Color por línea', 'Cor por linha'], 'have', {
       detail: [
         'Each line can have a color, picked in Settings › Numbers from a short palette. The chat list shows a dot in that color on each chat, one per line when a chat is on several lines, and so do the line selector and Reply from',

@@ -8,7 +8,22 @@
     "settings": "Configurações",
     "tasks": "Tarefas",
     "templates": "Modelos",
-    "contacts": "Contatos"
+    "contacts": "Contatos",
+    "drafts": "Rascunhos"
+  },
+  "drafts": {
+    "pageTitle": "Rascunhos",
+    "desc": "As conversas em que você escreveu algo e não enviou, nesta aba. Enviar ou apagar o campo tira da lista.",
+    "open": "Abrir",
+    "openLabel": "Abrir a conversa com {name}",
+    "discard": "Descartar",
+    "discardLabel": "Descartar o rascunho de {name}",
+    "discarded": "Rascunho descartado",
+    "undo": "Desfazer",
+    "error": "Não foi possível carregar seus rascunhos.",
+    "emptyTitle": "Nenhum rascunho",
+    "emptyBody": "O que você escreve em uma conversa e não envia aparece aqui, para retomar depois.",
+    "emptyAction": "Ir para as conversas"
   },
   "common": {
     "retry": "Tente de novo",
