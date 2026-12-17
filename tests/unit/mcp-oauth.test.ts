@@ -38,6 +38,7 @@ import {
 import { sameSiteRequest } from '@/lib/oauth/consent';
 import { getCurrentUser } from '@/lib/session';
 import { createTeam } from '@/lib/teams';
+import { setPlatformApp } from '@/lib/workspace-apps';
 
 // Sin cookie de sesión: en estas pruebas nadie está logueado en el navegador.
 vi.mock('next-auth', async (orig) => ({ ...(await orig<object>()), getServerSession: async () => null }));
@@ -443,6 +444,8 @@ describe('permisos sobre operaciones reales', () => {
 
   it('el link de firma no se pide por acá, y mandar pide confirm', async () => {
     const u = await person('sign');
+    // Sign está en pausa para los workspaces nuevos (lib/workspace-apps.ts): el staff se lo habilita.
+    await setPlatformApp(u.id, 'sign', true, u.id);
     const { tokens } = await connect(u.id);
     const send = await callTool(tokens.access_token, 'invoke_operation', { operation: 'sign.envelopes.actions.create', args: { path: { id: 'x' }, body: { action: 'send' } } });
     expect(JSON.parse(send.content[0].text).error).toBe('confirmation_required');

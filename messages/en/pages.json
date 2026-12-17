@@ -3982,6 +3982,8 @@
     "paramQuantity": "Quantity (can be fractional).",
     "paramUnitPrice": "Unit price in the deal currency.",
     "paramDiscountPct": "Discount percentage (0-100).",
+    "paramDiscountAmount": "Fixed discount per unit, in the deal currency. A line uses the percentage or the fixed amount: send the other as 0.",
+    "paramTermMonths": "Term in months for a recurring line (1-120); null means one billing period. The line total covers every period in the term.",
     "paramQuoteDealFilter": "Only quotes of this deal.",
     "paramQuoteStatus": "Filter by status.",
     "paramQuoteDealId": "Deal whose line items become the quote.",

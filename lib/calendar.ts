@@ -294,7 +294,7 @@ export async function getEventTypeByHandle(
   const row = (await getDb()
     .prepare(
       `SELECT e.* FROM calendar_event_types e JOIN users u ON u.id = e.user_id
-       WHERE u.handle = ? AND e.slug = ? AND e.active = 1`,
+       WHERE u.handle = ? AND e.slug = ? AND e.active = 1 AND u.suspended_at IS NULL`,
     )
     .get(handle.toLowerCase(), slug)) as CalendarEventTypeRow | undefined;
   return row ? decorateEventType(row) : undefined;
@@ -317,7 +317,7 @@ export async function getPublicProfile(
   members: Array<{ id: string; name: string; eventTypeIds: string[] }>;
 } | null> {
   const user = (await getDb()
-    .prepare('SELECT id, name, email, handle FROM users WHERE handle = ?')
+    .prepare('SELECT id, name, email, handle FROM users WHERE handle = ? AND suspended_at IS NULL')
     .get(handle.toLowerCase())) as { id: string; name: string | null; email: string; handle: string } | undefined;
   if (!user) return null;
   const brand = await getWorkspaceBrand(user.id);

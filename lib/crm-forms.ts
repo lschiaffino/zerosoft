@@ -9,6 +9,7 @@
  * lista/tags/secuencia, avisa al owner y a los emails configurados y dispara
  * el trigger de workflows `form_submitted` y el evento de Flow `form.submitted`.
  */
+import { ownerSuspended } from './account-suspension';
 import { localized } from './notification-copy';
 import { typedCustomValues } from './crm-custom-fields';
 import { dropTakenUniqueValues } from './crm-unique';
@@ -110,7 +111,8 @@ export async function getPublicForm(key: string, db: Db = getDb()): Promise<CrmF
   const row = (await db
     .prepare("SELECT * FROM crm_forms WHERE (token = ? OR slug = ?) AND status != 'archived' LIMIT 1")
     .get(key, key.toLowerCase())) as CrmFormRow | undefined;
-  return row ? toForm(row) : null;
+  // Workspace suspendido (lib/account-suspension.ts): el form no existe.
+  return row && !(await ownerSuspended(row.user_id)) ? toForm(row) : null;
 }
 
 /** Lo que ve un visitante: sin owner, lista, tags ni emails de aviso. */

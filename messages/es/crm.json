@@ -891,7 +891,8 @@
       "delay": "Esperar",
       "rotate_owner": "Rotar owner",
       "create_deal": "Crear un deal",
-      "remove_from_list": "Quitar de una lista"
+      "remove_from_list": "Quitar de una lista",
+      "copy_property": "Copiar valor de propiedad"
     },
     "addTrigger": "Agregar disparador",
     "addAction": "Agregar acción",
@@ -1249,6 +1250,13 @@
         "timedOut": "Se venció el tiempo",
         "passed": "La fecha ya había pasado, siguió"
       }
+    },
+    "copy": {
+      "fromEntity": "Copiar de",
+      "fromField": "Propiedad a copiar",
+      "toEntity": "Copiar a",
+      "toField": "Propiedad a actualizar",
+      "help": "Si el registro del workflow es del tipo al que copiás, cambia su propia propiedad. Si no, todos sus registros asociados de ese tipo reciben el valor (las empresas y deals de un contacto, los contactos y deals de una empresa, los contactos y empresas de un deal), hasta 500. Un valor vacío borra la propiedad."
     }
   },
   "history": {
@@ -2123,7 +2131,8 @@
       "recurring": "Facturación",
       "taxPct": "Impuesto %",
       "sku": "SKU",
-      "description": "Descripción"
+      "description": "Descripción",
+      "unitCost": "Costo unitario"
     },
     "table": {
       "name": "Nombre",
@@ -2131,7 +2140,9 @@
       "price": "Precio",
       "recurring": "Facturación",
       "tax": "Impuesto",
-      "status": "Estado"
+      "status": "Estado",
+      "unitCost": "Costo unitario",
+      "margin": "Margen"
     },
     "export": {
       "id": "ID del producto",
@@ -2172,7 +2183,17 @@
     "replaceTitle": "¿Reemplazar el monto del deal?",
     "replaceBody": "Este deal tiene un monto de {amount} cargado a mano. Con line items, el monto pasa a ser su total. También podés dejar {amount} como monto manual.",
     "keepAmount": "Dejar {amount}",
-    "useItems": "Usar el total de los line items"
+    "useItems": "Usar el total de los line items",
+    "unitCost": "Costo unitario",
+    "margin": "Margen",
+    "marginShort": "Margen {amount} · {pct}%",
+    "marginCovered": "({covered} de {count} líneas tienen costo)",
+    "discountType": "Tipo de descuento",
+    "discountTypePct": "%",
+    "discountTypeAmount": "{currency} por unidad",
+    "termMonths": "Plazo (meses)",
+    "termOneTime": "Pago único",
+    "periodsNote": "Plazo de {months} meses"
   },
   "quotes": {
     "title": "Cotizaciones",

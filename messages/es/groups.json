@@ -8,7 +8,22 @@
     "settings": "Ajustes",
     "tasks": "Tareas",
     "templates": "Plantillas",
-    "contacts": "Contactos"
+    "contacts": "Contactos",
+    "drafts": "Borradores"
+  },
+  "drafts": {
+    "pageTitle": "Borradores",
+    "desc": "Los chats donde escribiste algo y no lo mandaste, en esta pestaña. Mandarlo o vaciar el campo lo saca de la lista.",
+    "open": "Abrir",
+    "openLabel": "Abrir el chat con {name}",
+    "discard": "Descartar",
+    "discardLabel": "Descartar el borrador de {name}",
+    "discarded": "Borrador descartado",
+    "undo": "Deshacer",
+    "error": "No se pudieron cargar tus borradores.",
+    "emptyTitle": "No hay borradores",
+    "emptyBody": "Lo que escribís en un chat y no mandás aparece acá, para retomarlo después.",
+    "emptyAction": "Ir a los chats"
   },
   "common": {
     "retry": "Probá de nuevo",
@@ -1921,6 +1936,11 @@
       "doneLeft": "Mensaje reportado y saliste del grupo",
       "partial": "Mensaje reportado. {error}",
       "reported": "Reportado"
+    },
+    "viewers": {
+      "replying": "{names} {count, plural, one {está} other {están}} respondiendo",
+      "viewing": "{names} también {count, plural, one {tiene} other {tienen}} este chat abierto",
+      "more": "{n} más"
     },
     "chatSearch": {
       "open": "Buscar mensajes",

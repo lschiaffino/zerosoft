@@ -891,7 +891,8 @@
       "delay": "Delay",
       "rotate_owner": "Rotate owner",
       "create_deal": "Create a deal",
-      "remove_from_list": "Remove from list"
+      "remove_from_list": "Remove from list",
+      "copy_property": "Copy property value"
     },
     "addTrigger": "Add trigger",
     "addAction": "Add action",
@@ -1249,6 +1250,13 @@
         "timedOut": "Time ran out",
         "passed": "Date already passed, continued"
       }
+    },
+    "copy": {
+      "fromEntity": "Copy from",
+      "fromField": "Property to copy",
+      "toEntity": "Copy to",
+      "toField": "Property to update",
+      "help": "If the record in the workflow is of the type you copy to, its own property changes. Otherwise every associated record of that type gets the value (a contact's companies and deals, a company's contacts and deals, a deal's contacts and companies), up to 500. An empty value clears the property."
     }
   },
   "history": {
@@ -2123,7 +2131,8 @@
       "recurring": "Billing",
       "taxPct": "Tax %",
       "sku": "SKU",
-      "description": "Description"
+      "description": "Description",
+      "unitCost": "Unit cost"
     },
     "table": {
       "name": "Name",
@@ -2131,7 +2140,9 @@
       "price": "Price",
       "recurring": "Billing",
       "tax": "Tax",
-      "status": "Status"
+      "status": "Status",
+      "unitCost": "Unit cost",
+      "margin": "Margin"
     },
     "export": {
       "id": "Product ID",
@@ -2172,7 +2183,17 @@
     "replaceTitle": "Replace the deal amount?",
     "replaceBody": "This deal has an amount of {amount} entered by hand. With line items, the amount becomes their total. You can keep {amount} as a manual amount instead.",
     "keepAmount": "Keep {amount}",
-    "useItems": "Use the line items total"
+    "useItems": "Use the line items total",
+    "unitCost": "Unit cost",
+    "margin": "Margin",
+    "marginShort": "Margin {amount} · {pct}%",
+    "marginCovered": "({covered} of {count} items have a cost)",
+    "discountType": "Discount type",
+    "discountTypePct": "%",
+    "discountTypeAmount": "{currency} per unit",
+    "termMonths": "Term (months)",
+    "termOneTime": "One-time",
+    "periodsNote": "{months}-month term"
   },
   "quotes": {
     "title": "Quotes",

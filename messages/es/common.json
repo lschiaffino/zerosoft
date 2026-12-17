@@ -416,7 +416,8 @@
         "bad_code": "El código no es correcto o venció. Mirá el último email o pedí otro.",
         "daily_limit": "Demasiados intentos con este email hoy. Entrá con Google o probá de nuevo mañana.",
         "verify_rate_limited": "Se probaron demasiados códigos desde esta red. Esperá 15 minutos y probá de nuevo.",
-        "sso_required": "Tu workspace exige entrar con SSO. Usá Seguir con SSO."
+        "sso_required": "Tu workspace exige entrar con SSO. Usá Seguir con SSO.",
+        "suspended": "Esta cuenta está suspendida. Si creés que es un error, escribile a soporte."
       },
       "ssoFound": "Tu empresa entra a zerosoft con su proveedor de identidad.",
       "ssoContinue": "Seguir con SSO",
@@ -463,7 +464,8 @@
         "rate_limited": "Demasiados intentos. Esperá un minuto y probá de nuevo.",
         "generic": "Algo salió mal. Probá de nuevo."
       }
-    }
+    },
+    "suspended": "Esta cuenta está suspendida. Si creés que es un error, escribile a soporte."
   },
   "blog": {
     "label": "Blog",
@@ -2230,5 +2232,14 @@
         "body": "Podés volver a hacer este tour desde el menú de tu cuenta."
       }
     }
+  },
+  "reportAbuse": {
+    "title": "Reportar abuso",
+    "lead": "Contanos si este email no lo esperabas, parece phishing o te pide contraseñas o pagos. Revisamos cada reporte, y quien lo mandó deja de mandar emails si lo reportan varias personas.",
+    "reason": "¿Qué pasó? (opcional)",
+    "submit": "Mandar reporte",
+    "done": "Gracias. Recibimos tu reporte y lo vamos a revisar. Podés ignorar el email que te llegó.",
+    "invalid": "Este link no es válido. Usá el link del pie del email que te llegó.",
+    "rateLimited": "Se mandaron demasiados reportes desde esta red. Probá de nuevo en una hora."
   }
 }

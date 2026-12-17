@@ -8,7 +8,22 @@
     "settings": "Settings",
     "tasks": "Tasks",
     "templates": "Templates",
-    "contacts": "Contacts"
+    "contacts": "Contacts",
+    "drafts": "Drafts"
+  },
+  "drafts": {
+    "pageTitle": "Drafts",
+    "desc": "Chats where you wrote something and did not send it, in this tab. Sending it or clearing the field takes it off the list.",
+    "open": "Open",
+    "openLabel": "Open the chat with {name}",
+    "discard": "Discard",
+    "discardLabel": "Discard the draft for {name}",
+    "discarded": "Draft discarded",
+    "undo": "Undo",
+    "error": "Could not load your drafts.",
+    "emptyTitle": "No drafts",
+    "emptyBody": "What you write in a chat and do not send shows up here, so you can pick it up later.",
+    "emptyAction": "Go to chats"
   },
   "common": {
     "retry": "Try again",
@@ -1921,6 +1936,11 @@
       "doneLeft": "Message reported and you exited the group",
       "partial": "Message reported. {error}",
       "reported": "Reported"
+    },
+    "viewers": {
+      "replying": "{names} {count, plural, one {is} other {are}} replying",
+      "viewing": "{names} {count, plural, one {is} other {are}} also viewing",
+      "more": "{n} more"
     },
     "chatSearch": {
       "open": "Search messages",

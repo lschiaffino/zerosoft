@@ -483,3 +483,9 @@ body:has(.cal-hide-powered) .powered-by {
   overflow-x: auto;
   text-align: center;
 }
+
+/* Reportar abuso (app/[locale]/report-abuse): el formulario dentro de .auth-card, alineado a la izquierda. */
+.report-abuse-form { display: flex; flex-direction: column; gap: 14px; text-align: left; }
+@media (max-width: 480px) {
+  .auth-card.report-abuse { padding: 32px 20px; }
+}

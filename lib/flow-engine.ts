@@ -977,7 +977,7 @@ async function approvalNode(
     const mail = buildApprovalEmail({ locale, flowName: state.flow.name, subject, message, approveUrl, rejectUrl, expiresAt });
     for (const addr of to) {
       if (!(await allowFlowEmail(ws))) throw new StepError('email_quota');
-      const res = await sendEmail({ to: addr, subject: mail.subject, text: mail.text, html: mail.html });
+      const res = await sendEmail({ to: addr, subject: mail.subject, text: mail.text, html: mail.html, outbound: { ownerId: ws, source: 'flow' } });
       if (res.ok) sent.push(addr);
     }
     if (sent.length === 0) throw new StepError('send_failed', true);
@@ -1107,7 +1107,14 @@ async function runNodeLogic(state: RunState, node: FlowNode, loop?: LoopScope): 
       const text = renderString(cfg.body ?? '', tctx);
       if (!(await allowFlowEmail(ws))) throw new StepError('email_quota');
       // Un reintento del paso (tras un envío lento que salió igual) con lo mismo no lo repite.
-      const res = await sendEmail({ to, subject, text, idempotencyKey: emailContentKey('flow-email', [state.run.id, node.id, String(loop?.index ?? '')], { to, subject, text }) });
+      const res = await sendEmail({
+        to,
+        subject,
+        text,
+        idempotencyKey: emailContentKey('flow-email', [state.run.id, node.id, String(loop?.index ?? '')], { to, subject, text }),
+        // A nombre del workspace: los límites de email a personas de afuera (lib/outbound-guard.ts).
+        outbound: { ownerId: ws, source: 'flow' },
+      });
       if (!res.ok) throw new StepError(res.error ?? 'send_failed', true);
       return { kind: 'ok', output: { sent: true, to, subject, provider: res.provider ?? null }, handles: ['out'] };
     }

@@ -61,6 +61,14 @@ const parity: ProductParity = {
         'Uma conversa que está em várias linhas mostra Responder de no campo de escrever, por padrão na linha da última mensagem. Tudo o que você manda sai pela linha escolhida, e não dá para escolher linhas desconectadas ou que saíram do grupo. Uma conversa 1:1 só é respondida por linhas que já têm essa conversa',
       ],
     }),
+    row('drafts-view', 'inbox', ['Drafts', 'Borradores', 'Rascunhos'], 'have', {
+      competitorHas: false,
+      detail: [
+        'Drafts in the sidebar lists every chat where you wrote something and did not send it in this tab, with the text and the chat. Open puts you in the chat with the text in the field; Discard removes it (with Undo); sending it or clearing the field takes it off the list. Drafts stay in the browser tab, like the draft in each chat',
+        'Borradores en la barra lateral lista cada chat donde escribiste algo y no lo mandaste en esta pestaña, con el texto y el chat. Abrir te lleva al chat con el texto en el campo; Descartar lo borra (con Deshacer); mandarlo o vaciar el campo lo saca de la lista. Los borradores quedan en la pestaña del navegador, como el borrador de cada chat',
+        'Rascunhos na barra lateral lista cada conversa em que você escreveu algo e não enviou nesta aba, com o texto e a conversa. Abrir leva para a conversa com o texto no campo; Descartar apaga (com Desfazer); enviar ou apagar o campo tira da lista. Os rascunhos ficam na aba do navegador, como o rascunho de cada conversa',
+      ],
+    }),
     row('line-colors', 'inbox', ['Color per line', 'Color por línea', 'Cor por linha'], 'have', {
       detail: [
         'Each line can have a color, picked in Settings › Numbers from a short palette. The chat list shows a dot in that color on each chat, one per line when a chat is on several lines, and so do the line selector and Reply from',
@@ -194,6 +202,13 @@ const parity: ProductParity = {
         '@mentions with autocomplete and a notification, edit and delete, marked as internal in the thread',
         '@menciones con autocompletado y aviso, editar y borrar, marcadas como internas en el hilo',
         '@menções com autocompletar e aviso, editar e apagar, marcadas como internas no fio',
+      ],
+    }),
+    row('collision-detection', 'inbox', ['See who else has a chat open and who is replying', 'Ver quién más tiene un chat abierto y quién está respondiendo', 'Ver quem mais está com uma conversa aberta e quem está respondendo'], 'have', {
+      detail: [
+        'Like Front and Missive: above the composer, who else on the team has the chat open, and a warning when one of them is writing a reply. An internal note counts as viewing, and the same chat on another line counts as the same chat',
+        'Como Front y Missive: arriba del campo, quién más del equipo tiene el chat abierto, y un aviso cuando alguien está escribiendo una respuesta. Una nota interna cuenta como mirar, y el mismo chat en otra línea cuenta como el mismo chat',
+        'Como Front e Missive: acima do campo, quem mais da equipe está com a conversa aberta, e um aviso quando alguém está escrevendo uma resposta. Uma nota interna conta como ver, e a mesma conversa em outra linha conta como a mesma conversa',
       ],
     }),
     row('whatsapp-look', 'inbox', ['Looks and works like WhatsApp Web (bubbles, ticks, media, voice notes, drag and drop)', 'Se ve y se usa como WhatsApp Web (burbujas, tildes, media, notas de voz, arrastrar y soltar)', 'Parece e funciona como o WhatsApp Web (balões, tiques, mídia, mensagens de voz, arrastar e soltar)'], 'have', {

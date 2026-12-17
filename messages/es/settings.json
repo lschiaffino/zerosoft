@@ -392,6 +392,62 @@
       "soon": "Próximamente",
       "live": "Salió: avisadas {notified} de {total}",
       "csv": "CSV"
+    },
+    "abuse": {
+      "nav": "Abuso",
+      "desc": "Suspendé cuentas que usan mal zerosoft. Una cuenta suspendida no puede entrar, sus keys y conexiones dejan de andar, sus páginas públicas no cargan y sus sobres de Sign enviados se anulan sin mandarle un email a nadie. Solo lo ven los ADMIN_EMAILS.",
+      "suspendTitle": "Suspender una cuenta",
+      "suspendHelp": "Por email o id de usuario. Queda en el registro de seguridad con tu nombre.",
+      "target": "Email o id de usuario",
+      "reason": "Nota interna",
+      "suspend": "Suspender",
+      "listTitle": "Cuentas suspendidas",
+      "emptyTitle": "No hay cuentas suspendidas",
+      "emptyBody": "Las cuentas que suspendas aparecen acá, con un botón para reactivarlas.",
+      "since": "Desde el {date}",
+      "unsuspend": "Reactivar",
+      "unsuspendFor": "Reactivar {email}",
+      "doneSuspended": "Cuenta suspendida. {voided, plural, =0 {No había sobres para anular.} one {Se anuló # sobre.} other {Se anularon # sobres.}}",
+      "errors": {
+        "not_found": "No hay ninguna cuenta con ese email o id.",
+        "self": "No podés suspender tu propia cuenta.",
+        "already": "Esa cuenta ya está suspendida.",
+        "not_suspended": "Esa cuenta no está suspendida.",
+        "not_paused": "El correo de ese workspace no está en pausa."
+      },
+      "pausedTitle": "Correo de salida",
+      "pausedHelp": "Los emails que un workspace manda a personas de afuera tienen un límite por día: {newCap} destinatarios en sus primeros {newDays} días y {cap} después. Un volumen raro, o varios reportes de abuso, lo pausa y manda un email a la dirección de COST_REPORT_EMAIL.",
+      "pausedEmptyTitle": "No hay workspaces en pausa",
+      "pausedEmptyBody": "Los workspaces con el correo de salida en pausa aparecen acá, con un botón para reanudarlo.",
+      "pausedReason": {
+        "volume_domains": "Muchos dominios en poco tiempo",
+        "volume_same_document": "El mismo documento a muchos dominios",
+        "abuse_reports": "Reportes de abuso de destinatarios"
+      },
+      "resume": "Reanudar",
+      "resumeFor": "Reanudar el correo de {email}",
+      "trustTarget": "Marcar un workspace de confianza (email o id del owner)",
+      "trustHelp": "Un workspace de confianza no tiene el límite de los nuevos y puede hacer envíos masivos.",
+      "trust": "Marcar de confianza",
+      "untrust": "Sacar confianza",
+      "done": {
+        "unsuspended": "Cuenta reactivada. Tiene que volver a entrar.",
+        "resumed": "Correo de salida reanudado.",
+        "trusted": "El workspace quedó de confianza.",
+        "untrusted": "El workspace ya no es de confianza.",
+        "signOn": "Sign quedó habilitado para ese workspace.",
+        "signOff": "Sign quedó deshabilitado para ese workspace."
+      },
+      "signTitle": "Acceso a Sign",
+      "signHelp": "Sign está en pausa: solo lo abren los workspaces que ya lo usaban y los que habilites acá.",
+      "signTarget": "Email o id del owner del workspace",
+      "signOn": "Habilitar Sign",
+      "signOff": "Deshabilitar Sign",
+      "reportsTitle": "Reportes de abuso",
+      "reportsHelp": "Quienes reciben emails de Sign y de Send los pueden reportar desde el link del pie. Con {n} reportes de personas distintas, el correo de salida del workspace queda en pausa y el staff recibe un email.",
+      "reportsEmptyTitle": "No hay reportes",
+      "reportsEmptyBody": "Los workspaces que reportan los destinatarios aparecen acá.",
+      "reportsLine": "{n, plural, one {# reporte} other {# reportes}} · último el {date} · {app}"
     }
   },
   "groups": {
@@ -1217,7 +1273,9 @@
     "guardClose": "Cerrar",
     "offTitle": "{app} está apagada en tu workspace",
     "offBody": "Un admin de {workspace} apagó {app}. Pedile que la vuelva a prender si la necesitás.",
-    "offBodyAdmin": "{app} está apagada en {workspace}. Volvé a prenderla en Ajustes › Workspace › Apps."
+    "offBodyAdmin": "{app} está apagada en {workspace}. Volvé a prenderla en Ajustes › Workspace › Apps.",
+    "pausedTitle": "{app} no está disponible en este workspace",
+    "pausedBody": "{app} está en pausa y solo lo tienen los workspaces que ya lo usaban. Si lo necesitás, escribile a soporte."
   },
   "invite": {
     "metaTitle": "Invitación",
@@ -1929,7 +1987,14 @@
         "saml_blocked": "Bloqueo de SSO",
         "saml_config": "Cambió la configuración de SSO",
         "saml_domain_verify": "Dominio verificado para SSO",
-        "saml_domain_lost": "Otro workspace verificó el dominio"
+        "saml_domain_lost": "Otro workspace verificó el dominio",
+        "account_suspended": "Cuenta suspendida",
+        "account_unsuspended": "Cuenta reactivada",
+        "outbound_resumed": "Correo de salida reanudado",
+        "outbound_trusted": "Workspace de confianza",
+        "outbound_untrusted": "Se sacó la confianza al workspace",
+        "platform_app_on": "App en pausa habilitada",
+        "platform_app_off": "App en pausa deshabilitada"
       }
     },
     "errors": {

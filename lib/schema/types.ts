@@ -25,6 +25,9 @@ export interface UserRow {
   sessions_revoked_at?: string | null;
   /** Aspecto de la interfaz (lib/look.ts, 20261117_0610_user_ui_look). Sin valor, el default. */
   ui_look?: string | null;
+  /** Suspendida por el staff (20261217_0407_account_suspension): no entra ni sirve sus páginas públicas. */
+  suspended_at?: string | null;
+  suspended_reason?: string | null;
   created_at: string;
 }
 
@@ -892,6 +895,8 @@ export interface CrmProductRow {
   currency: string;
   recurring: 'none' | 'monthly' | 'yearly';
   tax_pct: number;
+  /** Costo de una unidad en la moneda del producto; NULL = sin cargar (migración 20261216_2200). */
+  unit_cost: number | null;
   active: number;
   created_at: string;
   updated_at: string;
@@ -909,6 +914,12 @@ export interface CrmLineItemRow {
   unit_price: number;
   discount_pct: number;
   tax_pct: number;
+  /** Costo de una unidad en la moneda del deal; NULL = sin cargar. Interno: no va al quote. */
+  unit_cost: number | null;
+  /** Descuento fijo por unidad (y por período) en la moneda del deal; 0 = sin descuento fijo. */
+  discount_amount: number;
+  /** Plazo en meses de una línea recurrente; NULL = un período. */
+  term_months: number | null;
   recurring: string;
   position: number;
   created_at: string;

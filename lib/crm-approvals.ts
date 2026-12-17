@@ -15,7 +15,7 @@ import { localized } from './notification-copy';
 import { getDb, type CrmApprovalRuleRow, type CrmDealApprovalRow, type CrmDealRow, type Db } from './db';
 import { isWorkspacePerson } from './crm-refs';
 import { getCurrencyContext } from './crm-currency';
-import { toBase } from './crm-money';
+import { sumLines, toBase, type LineInput } from './crm-money';
 import { z } from 'zod';
 
 /** Cuerpo de alta/edición de una regla (rutas de Ajustes). */
@@ -157,15 +157,14 @@ export async function deleteApprovalRule(workspaceId: string, id: string, db: Db
 
 /** Descuento total de los line items del deal, en % del subtotal (0 sin items). */
 export async function dealDiscountPct(dealId: string, db: Db = getDb()): Promise<number> {
-  const row = (await db
+  const rows = (await db
     .prepare(
-      `SELECT COALESCE(SUM(quantity * unit_price), 0) AS sub,
-         COALESCE(SUM(quantity * unit_price * discount_pct / 100.0), 0) AS disc
-       FROM crm_line_items WHERE deal_id = ?`,
+      'SELECT quantity, unit_price, discount_pct, discount_amount, term_months, recurring, tax_pct FROM crm_line_items WHERE deal_id = ?',
     )
-    .get(dealId)) as { sub: number; disc: number } | undefined;
-  const sub = Number(row?.sub ?? 0);
-  return sub > 0 ? Math.round((Number(row?.disc ?? 0) / sub) * 10000) / 100 : 0;
+    .all(dealId)) as LineInput[];
+  // Las mismas cuentas que el panel: porcentaje, descuento fijo y plazo.
+  const t = sumLines(rows);
+  return t.subtotal > 0 ? Math.round((t.discount / t.subtotal) * 10000) / 100 : 0;
 }
 
 /** ¿La regla aplica a este deal? Sin condiciones aplica siempre; con varias, todas. */
