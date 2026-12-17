@@ -175,7 +175,8 @@ describe('selector de line items agrupado por carpeta', () => {
       ['Services', ['a', 'd']],
       [null, ['b', 'e']],
     ]);
-    expect(groupProductsByFolder([{ id: 'x' }])).toEqual([{ folder: null, items: [{ id: 'x' }] }]);
+    const single: Array<{ id: string; folder?: string | null }> = [{ id: 'x' }];
+    expect(groupProductsByFolder(single)).toEqual([{ folder: null, items: [{ id: 'x' }] }]);
     expect(groupProductsByFolder([])).toEqual([]);
   });
 });
