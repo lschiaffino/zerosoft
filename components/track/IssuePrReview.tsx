@@ -8,7 +8,9 @@ import { parsePatch, type DiffFile } from '@/lib/crew/types';
 import type { TrackIssueLink } from '@/lib/track-github';
 import {
   DIFF_VIEW_STORAGE,
+  MERGE_METHOD_STORAGE,
   diffTokens,
+  mergeBlockOf,
   lineKey,
   splitRows,
   lineNoDigits,
@@ -17,6 +19,7 @@ import {
   type DiffSide,
   type DiffView,
   type DraftComment,
+  type PrMergeMethod,
   type PrReviewComment,
   type PrReviewData,
   type PrReviewEvent,
@@ -37,9 +40,16 @@ const KNOWN_ERRORS = [
   'github_rate_limited',
   'rate_limited',
   'thread_not_found',
+  'merge_conflicts',
+  'merge_draft',
+  'merge_closed',
+  'merge_head_changed',
+  'merge_not_mergeable',
+  'merge_method_not_allowed',
+  'github_no_merge',
 ] as const;
 /** Estos se arreglan en Fleet (la cuenta de GitHub de la persona): el error trae el link. */
-const FLEET_ERRORS = new Set(['github_not_connected', 'github_unauthorized', 'github_no_write', 'pr_not_found']);
+const FLEET_ERRORS = new Set(['github_not_connected', 'github_unauthorized', 'github_no_write', 'github_no_merge', 'pr_not_found']);
 
 /** El texto de un comentario; los cambios sugeridos (```suggestion) se ven como un bloque aparte con el código. */
 function CommentBody({ body, label }: { body: string; label: string }) {
@@ -80,11 +90,14 @@ export default function IssuePrReview({
   link,
   onClose,
   onSubmitted,
+  onMerged,
 }: {
   issueId: string;
   link: TrackIssueLink;
   onClose: () => void;
   onSubmitted: (r: { login: string; state: 'approved' | 'changes_requested' | 'commented' }) => void;
+  /** El PR quedó mergeado desde acá: el vínculo se ve mergeado sin esperar el webhook. */
+  onMerged?: () => void;
 }) {
   const t = useTranslations('track.github.review');
   const ref = useRef<HTMLDialogElement>(null);
@@ -104,6 +117,12 @@ export default function IssuePrReview({
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  /** Mergear desde acá: la forma elegida (recordada en el navegador), la confirmación y el resultado. */
+  const [mergeMethod, setMergeMethod] = useState<PrMergeMethod | null>(null);
+  const [confirmMerge, setConfirmMerge] = useState(false);
+  const [merging, setMerging] = useState(false);
+  const [mergeError, setMergeError] = useState<string | null>(null);
+  const [mergedHere, setMergedHere] = useState(false);
   /** Unificada o dividida, la que quedó elegida en este navegador. En pantallas angostas, siempre unificada. */
   const [view, setView] = useState<DiffView>(() => {
     try {
@@ -231,8 +250,55 @@ export default function IssuePrReview({
     if (thread.resolved && reply?.root === root) setReply(null);
   }
 
+  // La forma de mergear: la que quedó elegida si el repo la permite; si no, la primera que permite.
+  const methods = data?.mergeMethods ?? [];
+  const method: PrMergeMethod | null = mergeMethod && methods.includes(mergeMethod) ? mergeMethod : (() => {
+    try {
+      const saved = localStorage.getItem(MERGE_METHOD_STORAGE) as PrMergeMethod | null;
+      if (saved && methods.includes(saved)) return saved;
+    } catch {
+      // Sin almacenamiento: la primera.
+    }
+    return methods[0] ?? null;
+  })();
+  function chooseMethod(next: PrMergeMethod) {
+    setMergeMethod(next);
+    try {
+      localStorage.setItem(MERGE_METHOD_STORAGE, next);
+    } catch {
+      // Sin almacenamiento: vale para esta vez.
+    }
+  }
+
+  async function merge() {
+    if (!data || !method || merging) return;
+    setMerging(true);
+    setMergeError(null);
+    try {
+      const r = await fetch(`/api/track/issues/${issueId}/github/${link.id}/review`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'merge', method, sha: data.pr.headSha }),
+      });
+      const body = (await r.json().catch(() => ({}))) as { error?: string; merged?: boolean };
+      if (!r.ok || !body.merged) {
+        setMergeError(body.error ?? 'error');
+        return;
+      }
+      setData((d) => (d ? { ...d, pr: { ...d.pr, state: 'merged' } } : d));
+      setComposer(null);
+      setReply(null);
+      setMergedHere(true);
+      onMerged?.();
+    } catch {
+      setMergeError('error');
+    } finally {
+      setMerging(false);
+    }
+  }
+
   function requestClose() {
-    if (busy) return;
+    if (busy || merging) return;
     if (dirty) setConfirmDiscard(true);
     else onClose();
   }
@@ -537,6 +603,64 @@ export default function IssuePrReview({
               ) : null}
             </div>
 
+            {mergedHere ? (
+              <p className="ui-help track-pr-merge" role="status" data-testid="track-pr-merged">
+                {t('merge.done', { base: data.pr.baseRef })}
+              </p>
+            ) : data.pr.state === 'open' ? (
+              <div className="track-pr-merge" data-testid="track-pr-merge">
+                {mergeBlockOf(data.pr) ? (
+                  <p className="ui-help" data-testid="track-pr-merge-blocked" data-reason={mergeBlockOf(data.pr)}>
+                    {t(`merge.${mergeBlockOf(data.pr)}`)}
+                  </p>
+                ) : (
+                  <>
+                    {data.pr.mergeState === 'blocked' || data.pr.mergeState === 'behind' ? (
+                      <p className="ui-help track-pr-merge-note" data-testid="track-pr-merge-note">
+                        {t(`merge.${data.pr.mergeState}`)}
+                      </p>
+                    ) : null}
+                    <div className="track-pr-merge-row">
+                      {methods.length > 1 ? (
+                        <select
+                          className="input track-pr-merge-method"
+                          aria-label={t('merge.method')}
+                          value={method ?? ''}
+                          disabled={merging}
+                          onChange={(e) => chooseMethod(e.target.value as PrMergeMethod)}
+                          data-testid="track-pr-merge-method"
+                        >
+                          {methods.map((m) => (
+                            <option key={m} value={m}>
+                              {t(`merge.methods.${m}`)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={!method || merging}
+                        aria-busy={merging || undefined}
+                        onClick={() => {
+                          setMergeError(null);
+                          setConfirmMerge(true);
+                        }}
+                        data-testid="track-pr-merge-open"
+                      >
+                        {t(`merge.buttons.${method ?? 'merge'}`)}
+                      </button>
+                    </div>
+                  </>
+                )}
+                {mergeError ? (
+                  <p className="ui-error" role="alert" data-testid="track-pr-merge-error" data-error={mergeError}>
+                    {errorText(mergeError)} {FLEET_ERRORS.has(mergeError) ? <Link href="/app/fleet/settings">{t('openFleet')}</Link> : null}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
             <section className="track-pr-reviews" aria-label={t('reviewsTitle')} data-testid="track-pr-reviews">
               <h3 className="track-pr-h">{t('reviewsTitle')}</h3>
               {data.reviews.length === 0 ? (
@@ -750,6 +874,18 @@ export default function IssuePrReview({
           onClose();
         }}
         onCancel={() => setConfirmDiscard(false)}
+      />
+      <ConfirmDialog
+        open={confirmMerge}
+        title={t('merge.confirmTitle', { number: link.ref, base: data?.pr.baseRef ?? '' })}
+        body={t('merge.confirmBody', { method: method ? t(`merge.methods.${method}`) : '', account: data?.viewer ?? '' })}
+        confirmLabel={t(`merge.buttons.${method ?? 'merge'}`)}
+        cancelLabel={t('cancel')}
+        onConfirm={() => {
+          setConfirmMerge(false);
+          void merge();
+        }}
+        onCancel={() => setConfirmMerge(false)}
       />
     </dialog>
   );

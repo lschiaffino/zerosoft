@@ -759,7 +759,14 @@
         "github_rate_limited": "GitHub está limitando los pedidos. Probá de nuevo en unos minutos.",
         "rate_limited": "Demasiadas reviews en un minuto. Probá de nuevo en un rato.",
         "generic": "No se pudo hablar con GitHub. Probá de nuevo.",
-        "thread_not_found": "Esta conversación ya no está en el pull request. Cerrá y abrí la revisión de nuevo."
+        "thread_not_found": "Esta conversación ya no está en el pull request. Cerrá y abrí la revisión de nuevo.",
+        "merge_conflicts": "Esta rama tiene conflictos con la rama base. Resolvelos antes de mergear.",
+        "merge_draft": "Un pull request en borrador no se puede mergear. Primero marcalo listo para revisar en GitHub.",
+        "merge_closed": "Este pull request ya está cerrado o mergeado.",
+        "merge_head_changed": "Alguien subió cambios a este pull request mientras lo revisabas. Cerrá y abrí la revisión de nuevo antes de mergear.",
+        "merge_not_mergeable": "GitHub no mergeó este pull request: no se cumplen las reglas de la rama base o cambió. Fijate en GitHub.",
+        "merge_method_not_allowed": "Este repositorio no permite esa forma de mergear. Elegí otra.",
+        "github_no_merge": "Tu token de GitHub no puede mergear en este repositorio. Dale acceso de lectura y escritura a Contents y actualizalo en Fleet."
       },
       "reply": "Responder",
       "replyLabel": "Responder a {author}",
@@ -772,7 +779,28 @@
       "showConversation": "Mostrar",
       "hideConversation": "Ocultar",
       "suggest": "Sugerir cambio",
-      "suggestedChange": "Cambio sugerido"
+      "suggestedChange": "Cambio sugerido",
+      "merge": {
+        "method": "Forma de mergear",
+        "methods": {
+          "merge": "Crear un commit de merge",
+          "squash": "Squash y merge",
+          "rebase": "Rebase y merge"
+        },
+        "buttons": {
+          "merge": "Mergear pull request",
+          "squash": "Squash y merge",
+          "rebase": "Rebase y merge"
+        },
+        "confirmTitle": "¿Mergear #{number} en {base}?",
+        "confirmBody": "{method} en GitHub con tu cuenta {account}. El issue se mueve cuando GitHub avisa del merge, con las reglas del proyecto.",
+        "done": "Mergeado en {base}. El issue se mueve cuando GitHub avisa del merge.",
+        "conflicts": "Esta rama tiene conflictos con la rama base. Resolvelos en GitHub o en la rama para mergear.",
+        "draft": "Este pull request es un borrador. Marcalo listo para revisar en GitHub para mergearlo.",
+        "closed": "Este pull request está cerrado.",
+        "blocked": "Todavía no se cumplen las reglas de la rama base (reviews o checks obligatorios). GitHub solo lo mergea si tu cuenta puede saltearlas.",
+        "behind": "Esta rama está atrás de la rama base. Si el repositorio pide que esté al día, GitHub va a rechazar el merge."
+      }
     },
     "appTitle": "GitHub App",
     "appHelp": "Instalá la app en tu organización o cuenta de GitHub y elegí los repos. Los eventos de esos repos llegan sin configurar un webhook a mano.",

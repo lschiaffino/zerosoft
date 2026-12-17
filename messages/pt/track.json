@@ -759,7 +759,14 @@
         "github_rate_limited": "O GitHub está limitando os pedidos. Tente de novo em alguns minutos.",
         "rate_limited": "Reviews demais em um minuto. Tente de novo daqui a pouco.",
         "generic": "Não foi possível falar com o GitHub. Tente de novo.",
-        "thread_not_found": "Esta conversa não está mais no pull request. Feche e abra a revisão de novo."
+        "thread_not_found": "Esta conversa não está mais no pull request. Feche e abra a revisão de novo.",
+        "merge_conflicts": "Este branch tem conflitos com o branch base. Resolva antes de fazer o merge.",
+        "merge_draft": "Um pull request em rascunho não pode receber merge. Marque como pronto para revisão no GitHub primeiro.",
+        "merge_closed": "Este pull request já está fechado ou com merge feito.",
+        "merge_head_changed": "Alguém enviou mudanças para este pull request enquanto você revisava. Feche e abra a revisão de novo antes do merge.",
+        "merge_not_mergeable": "O GitHub não fez o merge deste pull request: as regras do branch base não foram cumpridas ou ele mudou. Confira no GitHub.",
+        "merge_method_not_allowed": "Este repositório não permite essa forma de merge. Escolha outra.",
+        "github_no_merge": "O seu token do GitHub não pode fazer merge neste repositório. Dê acesso de leitura e escrita a Contents e atualize no Fleet."
       },
       "reply": "Responder",
       "replyLabel": "Responder a {author}",
@@ -772,7 +779,28 @@
       "showConversation": "Mostrar",
       "hideConversation": "Ocultar",
       "suggest": "Sugerir mudança",
-      "suggestedChange": "Mudança sugerida"
+      "suggestedChange": "Mudança sugerida",
+      "merge": {
+        "method": "Forma de merge",
+        "methods": {
+          "merge": "Criar um commit de merge",
+          "squash": "Squash e merge",
+          "rebase": "Rebase e merge"
+        },
+        "buttons": {
+          "merge": "Fazer merge do pull request",
+          "squash": "Squash e merge",
+          "rebase": "Rebase e merge"
+        },
+        "confirmTitle": "Fazer merge de #{number} em {base}?",
+        "confirmBody": "{method} no GitHub com a sua conta {account}. O issue se move quando o GitHub avisa do merge, com as regras do projeto.",
+        "done": "Merge feito em {base}. O issue se move quando o GitHub avisa do merge.",
+        "conflicts": "Este branch tem conflitos com o branch base. Resolva no GitHub ou no branch para fazer o merge.",
+        "draft": "Este pull request é um rascunho. Marque como pronto para revisão no GitHub para fazer o merge.",
+        "closed": "Este pull request está fechado.",
+        "blocked": "As regras do branch base ainda não foram cumpridas (reviews ou checks obrigatórios). O GitHub só faz o merge se a sua conta puder ignorá-las.",
+        "behind": "Este branch está atrás do branch base. Se o repositório exigir que esteja atualizado, o GitHub vai recusar o merge."
+      }
     },
     "appTitle": "GitHub App",
     "appHelp": "Instale o app na sua organização ou conta do GitHub e escolha os repos. Os eventos desses repos chegam sem configurar um webhook à mão.",

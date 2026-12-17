@@ -759,7 +759,14 @@
         "github_rate_limited": "GitHub is limiting requests right now. Try again in a few minutes.",
         "rate_limited": "Too many reviews in a minute. Try again shortly.",
         "generic": "Could not reach GitHub. Try again.",
-        "thread_not_found": "This conversation is no longer on the pull request. Close and open the review again."
+        "thread_not_found": "This conversation is no longer on the pull request. Close and open the review again.",
+        "merge_conflicts": "This branch has conflicts with the base branch. Resolve them before merging.",
+        "merge_draft": "A draft pull request cannot be merged. Mark it ready for review on GitHub first.",
+        "merge_closed": "This pull request is already closed or merged.",
+        "merge_head_changed": "Someone pushed to this pull request while you were reviewing. Close and open the review again before merging.",
+        "merge_not_mergeable": "GitHub did not merge this pull request: the base branch rules are not met or it changed. Check it on GitHub.",
+        "merge_method_not_allowed": "This repository does not allow that merge method. Choose another one.",
+        "github_no_merge": "Your GitHub token cannot merge in this repository. Give it Contents read and write access, then update it in Fleet."
       },
       "reply": "Reply",
       "replyLabel": "Reply to {author}",
@@ -772,7 +779,28 @@
       "showConversation": "Show",
       "hideConversation": "Hide",
       "suggest": "Suggest change",
-      "suggestedChange": "Suggested change"
+      "suggestedChange": "Suggested change",
+      "merge": {
+        "method": "Merge method",
+        "methods": {
+          "merge": "Create a merge commit",
+          "squash": "Squash and merge",
+          "rebase": "Rebase and merge"
+        },
+        "buttons": {
+          "merge": "Merge pull request",
+          "squash": "Squash and merge",
+          "rebase": "Rebase and merge"
+        },
+        "confirmTitle": "Merge #{number} into {base}?",
+        "confirmBody": "{method} on GitHub with your account {account}. The issue moves when GitHub reports the merge, following the project rules.",
+        "done": "Merged into {base}. The issue moves when GitHub reports the merge.",
+        "conflicts": "This branch has conflicts with the base branch. Resolve them on GitHub or in the branch to merge.",
+        "draft": "This pull request is a draft. Mark it ready for review on GitHub to merge it.",
+        "closed": "This pull request is closed.",
+        "blocked": "The base branch rules are not met yet (required reviews or checks). GitHub only merges it if your account can bypass them.",
+        "behind": "This branch is behind the base branch. If the repository requires it to be up to date, GitHub will refuse the merge."
+      }
     },
     "appTitle": "GitHub App",
     "appHelp": "Install the app on your GitHub organization or account and pick the repos. Events from those repos arrive without setting up a webhook by hand.",

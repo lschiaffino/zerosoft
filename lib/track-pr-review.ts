@@ -7,6 +7,9 @@
  * con un token del workspace, así la review queda a nombre de quien la escribe. Para leer alcanza el token de solo
  * lectura que pide Fleet (Pull requests y Contents); para enviar hace falta Pull requests con escritura.
  *
+ * Mergear: con el mismo token (hace falta Contents con escritura en el repo). El issue no se mueve desde acá: lo
+ * mueve el webhook de GitHub cuando llega el merge, con las reglas del proyecto, igual que un merge hecho en GitHub.
+ *
  * Permisos: hace falta ver el issue en Track (issueAccess en la ruta) y que el vínculo sea un PR de ese issue.
  * FLEET_FAKE=1 y un token "fake…": lib/track-pr-review-fake.ts, sin red (e2e y modo offline). Server-only.
  */
@@ -22,6 +25,8 @@ import {
   clipPatch,
   graphqlErrorOf,
   linkStateOf,
+  mergeBlockOf,
+  mergeMethodsOf,
   parsePrMeta,
   parseReviewComments,
   parseReviewThreads,
@@ -32,6 +37,7 @@ import {
   type DraftComment,
   type PrReviewComment,
   type PrReviewData,
+  type PrMergeMethod,
   type PrReviewEvent,
   type PrThreadState,
 } from './track-pr-review-core';
@@ -149,13 +155,15 @@ async function threadsOf(token: string, link: TrackIssueLink): Promise<Record<st
 export async function loadPrReview(ws: string, person: string, link: TrackIssueLink): Promise<PrReviewData> {
   const conn = await connectionFor(ws, person, link.repo);
   const base = `/repos/${link.repo}/pulls/${link.ref}`;
-  const [metaRaw, diffRes, reviewsRaw, commentsRaw, threads] = await Promise.all([
+  const [metaRaw, diffRes, reviewsRaw, commentsRaw, threads, repoRaw] = await Promise.all([
     ghJson(conn.token, base),
     gh(conn.token, base, { accept: 'application/vnd.github.diff' }),
     ghJson(conn.token, `${base}/reviews?per_page=100`),
     ghJson(conn.token, `${base}/comments?per_page=100`),
     // Sin el estado de los hilos la revisión igual sirve: se ven todos abiertos y sin botón de resolver.
     threadsOf(conn.token, link).catch(() => ({}) as Record<string, PrThreadState>),
+    // Las formas de mergear del repo; sin ellas se ofrecen las tres y GitHub dice que no si alguna no va.
+    ghJson(conn.token, `/repos/${link.repo}`).catch(() => null),
   ]);
   const pr = parsePrMeta(link.repo, metaRaw);
   if (!pr) throw new PrReviewError('pr_not_found', 404);
@@ -165,7 +173,57 @@ export async function loadPrReview(ws: string, person: string, link: TrackIssueL
   if (diffRes.ok) ({ patch, truncated } = clipPatch(await diffRes.text()));
   else if (diffRes.status === 406 || diffRes.status === 422) truncated = true;
   else throw await failOf(diffRes, false);
-  return { pr, patch, truncated, reviews: parseReviews(reviewsRaw), comments: parseReviewComments(commentsRaw), threads, viewer: conn.account };
+  return {
+    pr,
+    patch,
+    truncated,
+    reviews: parseReviews(reviewsRaw),
+    comments: parseReviewComments(commentsRaw),
+    threads,
+    viewer: conn.account,
+    mergeMethods: mergeMethodsOf(repoRaw),
+  };
+}
+
+/**
+ * Mergea el PR como la persona, con la forma elegida y solo si la cabeza sigue siendo la que vio (sha): si alguien
+ * empujó algo mientras tanto, GitHub responde 409 y no se mergea nada que no se revisó.
+ */
+export async function mergePr(
+  ws: string,
+  person: string,
+  link: TrackIssueLink,
+  input: { method: PrMergeMethod; sha: string },
+): Promise<{ merged: true; sha: string }> {
+  const conn = await connectionFor(ws, person, link.repo);
+  const pr = parsePrMeta(link.repo, await ghJson(conn.token, `/repos/${link.repo}/pulls/${link.ref}`));
+  if (!pr) throw new PrReviewError('pr_not_found', 404);
+  const block = mergeBlockOf(pr);
+  if (block) throw new PrReviewError(block === 'conflicts' ? 'merge_conflicts' : block === 'draft' ? 'merge_draft' : 'merge_closed', 409);
+  if (pr.headSha && input.sha && pr.headSha !== input.sha) throw new PrReviewError('merge_head_changed', 409);
+  const res = await gh(conn.token, `/repos/${link.repo}/pulls/${link.ref}/merge`, {
+    method: 'PUT',
+    body: { merge_method: input.method, ...(input.sha ? { sha: input.sha } : {}) },
+  });
+  if (!res.ok) throw await mergeFailOf(res);
+  const body = (await res.json().catch(() => ({}))) as { sha?: unknown; merged?: unknown };
+  if (body.merged === false) throw new PrReviewError('merge_not_mergeable', 409);
+  return { merged: true, sha: typeof body.sha === 'string' ? body.sha.slice(0, 64) : '' };
+}
+
+/** Errores del merge: 405 no se puede (o la forma no está permitida), 409 la cabeza cambió, 403/404 sin permiso. */
+async function mergeFailOf(res: Response): Promise<PrReviewError> {
+  if (res.status === 405) {
+    const body = (await res.json().catch(() => ({}))) as { message?: string };
+    if (/not allowed/i.test(body.message ?? '')) return new PrReviewError('merge_method_not_allowed', 409);
+    return new PrReviewError('merge_not_mergeable', 409);
+  }
+  if (res.status === 409) return new PrReviewError('merge_head_changed', 409);
+  if (res.status === 403 || res.status === 404) {
+    if (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0') return new PrReviewError('github_rate_limited', 429);
+    return new PrReviewError('github_no_merge', 403);
+  }
+  return failOf(res, true);
 }
 
 /** Envía la review como la persona y deja su estado en el vínculo del issue (la insignia cambia sin esperar el webhook). */

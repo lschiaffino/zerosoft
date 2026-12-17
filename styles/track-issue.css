@@ -917,8 +917,11 @@ dialog.ui-modal.track-pr-review {
 dialog.ui-modal.track-pr-review[open] {
   display: flex;
   flex-direction: column;
-  /* Solo scrollea el cuerpo: el autofoco de un comentario no corre el título ni el pie fuera del diálogo. */
+  /* Solo scrollea el cuerpo: el autofoco de un comentario no corre el título ni el pie fuera del diálogo.
+     clip y no hidden: un overflow hidden igual se puede scrollear por código, y el foco de un textarea cerca del
+     borde lo corría (el título y Cerrar quedaban arriba, afuera). */
   overflow: hidden;
+  overflow: clip;
 }
 /* Más específico que dialog.ui-modal[open] > form de ui.css (en el teléfono deja que el form se achique): el pie
    es un <form> y achicado tapaba Enviar abajo y corría el título arriba. */
@@ -953,6 +956,11 @@ dialog.ui-modal.track-pr-review[open] > .track-pr-foot { display: grid; }
 .track-pr-branch {
   overflow-wrap: anywhere;
 }
+/* Mergear desde la revisión: la forma y el botón en una fila; el aviso (conflictos, reglas de la rama) arriba. */
+.track-pr-merge { display: grid; gap: 8px; min-width: 0; }
+.track-pr-merge > .ui-help { margin: 0; }
+.track-pr-merge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.track-pr-merge-method { width: auto; max-width: 100%; min-width: 0; }
 .track-pr-stat {
   font-family: var(--font-data);
   font-size: 0.8125rem;
