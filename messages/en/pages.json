@@ -3886,6 +3886,8 @@
     "crmBatchDesc": "Runs up to 100 operations of one kind in a single call, in order, with the same rules as one call each: visibility, read-only properties, unique values, webhooks and workflows. One failed input does not stop the others: each result has its index, status and error. Responds 200 when every input worked and 207 when any failed. The batch counts as one request for the rate limit. Reading needs crm:read; the other actions need crm:write.",
     "paramBatchAction": "create, read, update or delete.",
     "paramBatchInputs": "1 to 100 objects. To create, the same body as a single create. To read, update or delete, an id plus, to update, the properties to change.",
+    "paramBatchActionUpsert": "create, read, update, delete, or upsert (with idProperty: updates the record with that value, or creates it).",
+    "paramBatchIdProperty": "Optional. A unique value property of contacts, companies or deals. Each input’s id is then that property’s value instead of the record id.",
     "listsListTitle": "List lists",
     "listsListDesc": "The lists the key sees, with how many of their contacts it sees.",
     "listsCreateTitle": "Create a list",
