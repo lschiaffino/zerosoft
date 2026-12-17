@@ -598,7 +598,8 @@ test('aplicar un cambio sugerido: confirmar, commit en la rama, hilo resuelto; e
           await apply.scrollIntoViewIfNeeded();
           await expect(apply, where).toBeInViewport({ ratio: 1 });
           expect(await sideScroll(page), `${where}: scroll lateral`).toBeLessThanOrEqual(1);
-          const figure = dialog.getByTestId('track-pr-suggestion').filter({ has: apply });
+          // has: un locator relativo (el de apply arranca en el diálogo y adentro de la figura no lo encuentra).
+          const figure = dialog.getByTestId('track-pr-suggestion').filter({ has: page.getByTestId('track-pr-apply') });
           const fBox = await figure.boundingBox();
           const aBox = await apply.boundingBox();
           expect(aBox!.x + aBox!.width, `${where}: el botón se sale de la sugerencia`).toBeLessThanOrEqual(fBox!.x + fBox!.width + 1);
