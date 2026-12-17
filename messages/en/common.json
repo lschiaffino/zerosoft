@@ -416,7 +416,8 @@
         "bad_code": "That code is wrong or expired. Check the latest email or ask for another.",
         "daily_limit": "Too many tries for this email today. Use Google or try again tomorrow.",
         "verify_rate_limited": "Too many codes checked from this network. Wait 15 minutes and try again.",
-        "sso_required": "Your workspace requires signing in with SSO. Use Continue with SSO."
+        "sso_required": "Your workspace requires signing in with SSO. Use Continue with SSO.",
+        "suspended": "This account is suspended. If you think this is a mistake, contact support."
       },
       "ssoFound": "Your company signs in to zerosoft through its identity provider.",
       "ssoContinue": "Continue with SSO",
@@ -463,7 +464,8 @@
         "rate_limited": "Too many attempts. Wait a minute and try again.",
         "generic": "Something went wrong. Try again."
       }
-    }
+    },
+    "suspended": "This account is suspended. If you think this is a mistake, contact support."
   },
   "blog": {
     "label": "Blog",

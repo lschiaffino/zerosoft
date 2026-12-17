@@ -14,6 +14,7 @@
  */
 import { randomBytes, randomInt } from 'crypto';
 import { getDb } from '../db';
+import { ownerSuspended } from '../account-suspension';
 import { rateLimit } from '../rate-limit';
 import { cleanSignatureImage, sha256Hex } from '../esign';
 import { emitEventSoon } from '../events';
@@ -77,7 +78,8 @@ export async function resolveToken(token: string): Promise<Resolved | null> {
   const recipient = (await getDb().prepare('SELECT * FROM sign_recipients WHERE token_hash = ?').get(hashToken(token))) as RecipientRow | undefined;
   if (!recipient) return null;
   let env = await envelopeById(recipient.envelope_id);
-  if (!env) return null;
+  // Workspace suspendido (lib/account-suspension.ts): el link no existe.
+  if (!env || (await ownerSuspended(env.workspace_id))) return null;
   // Vencido: se marca al tocarlo (el cron también lo hace).
   if (env.status === 'sent' && env.expires_at && new Date(env.expires_at).getTime() < Date.now()) {
     await expireEnvelope(env);
@@ -456,6 +458,15 @@ export async function emitSign(env: EnvelopeRow, type: 'sign.envelope.completed'
  */
 export async function runSignCron(now = new Date()): Promise<{ expired: number; reminded: number; finalized: number }> {
   const db = getDb();
+  // Una vez por workspace en la corrida: ¿suspendido o con el correo de salida en pausa (lib/outbound-guard.ts)?
+  const stopped = new Map<string, boolean>();
+  const outboundStopped = async (ws: string): Promise<boolean> => {
+    if (!stopped.has(ws)) {
+      const { outboundStanding } = await import('../outbound-guard');
+      stopped.set(ws, (await outboundStanding(ws, now.getTime()).catch(() => null))?.blocked != null);
+    }
+    return stopped.get(ws)!;
+  };
   const iso = now.toISOString();
   let expired = 0;
   for (const env of (await db.prepare("SELECT * FROM sign_envelopes WHERE status = 'sent' AND expires_at IS NOT NULL AND expires_at < ? LIMIT 200").all(iso)) as EnvelopeRow[]) {
@@ -476,7 +487,8 @@ export async function runSignCron(now = new Date()): Promise<{ expired: number; 
     .all(new Date(now.getTime() - 2 * 60_000).toISOString())) as Array<{ id: string; envelope_id: string; invite_failed_at: string }>;
   for (const u of unsent) {
     const env = (await db.prepare("SELECT * FROM sign_envelopes WHERE id = ? AND status = 'sent'").get(u.envelope_id)) as EnvelopeRow | undefined;
-    if (!env) continue;
+    // Workspace suspendido o con el correo en pausa: no sale nada más a nombre suyo.
+    if (!env || (await outboundStopped(env.workspace_id))) continue;
     const r = activeRecipients(await listRecipients(env.id), env.signing_order).find((x) => x.id === u.id);
     if (!r || r.status !== 'created' || r.notified_at || r.reminded_at) continue;
     const claim = await db.prepare("UPDATE sign_recipients SET reminded_at = ? WHERE id = ? AND status = 'created' AND notified_at IS NULL AND reminded_at IS NULL").run(iso, r.id);
@@ -496,6 +508,8 @@ export async function runSignCron(now = new Date()): Promise<{ expired: number; 
   }
   const due = (await db.prepare("SELECT * FROM sign_envelopes WHERE status = 'sent' AND reminder_days > 0 LIMIT 500").all()) as EnvelopeRow[];
   for (const env of due) {
+    // Workspace suspendido o en pausa: los recordatorios paran (sin tocar el claim; si se reanuda, siguen).
+    if (await outboundStopped(env.workspace_id)) continue;
     if (emailDown) break;
     const recipients = await listRecipients(env.id);
     for (const r of activeRecipients(recipients, env.signing_order)) {

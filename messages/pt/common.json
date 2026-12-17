@@ -416,7 +416,8 @@
         "bad_code": "O código está errado ou venceu. Veja o último email ou peça outro.",
         "daily_limit": "Tentativas demais com este email hoje. Entre com o Google ou tente de novo amanhã.",
         "verify_rate_limited": "Muitos códigos testados a partir desta rede. Espere 15 minutos e tente de novo.",
-        "sso_required": "Seu workspace exige entrar com SSO. Use Continuar com SSO."
+        "sso_required": "Seu workspace exige entrar com SSO. Use Continuar com SSO.",
+        "suspended": "Esta conta está suspensa. Se você acha que é um erro, fale com o suporte."
       },
       "ssoFound": "Sua empresa entra no zerosoft pelo provedor de identidade dela.",
       "ssoContinue": "Continuar com SSO",
@@ -463,7 +464,8 @@
         "rate_limited": "Tentativas demais. Espere um minuto e tente de novo.",
         "generic": "Algo deu errado. Tente de novo."
       }
-    }
+    },
+    "suspended": "Esta conta está suspensa. Se você acha que é um erro, fale com o suporte."
   },
   "blog": {
     "label": "Blog",

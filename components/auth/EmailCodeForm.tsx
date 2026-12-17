@@ -87,7 +87,9 @@ export default function EmailCodeForm({
             ? t('errors.verify_rate_limited')
             : res?.error === 'sso_required'
               ? t('errors.sso_required')
-              : t('errors.bad_code'),
+              : res?.error === 'suspended'
+                ? t('errors.suspended')
+                : t('errors.bad_code'),
       );
       return;
     }

@@ -25,6 +25,9 @@ export interface UserRow {
   sessions_revoked_at?: string | null;
   /** Aspecto de la interfaz (lib/look.ts, 20261117_0610_user_ui_look). Sin valor, el default. */
   ui_look?: string | null;
+  /** Suspendida por el staff (20261217_0407_account_suspension): no entra ni sirve sus páginas públicas. */
+  suspended_at?: string | null;
+  suspended_reason?: string | null;
   created_at: string;
 }
 
