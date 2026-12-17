@@ -442,7 +442,12 @@
       "signHelp": "Sign está en pausa: solo lo abren los workspaces que ya lo usaban y los que habilites acá.",
       "signTarget": "Email o id del owner del workspace",
       "signOn": "Habilitar Sign",
-      "signOff": "Deshabilitar Sign"
+      "signOff": "Deshabilitar Sign",
+      "reportsTitle": "Reportes de abuso",
+      "reportsHelp": "Quienes reciben emails de Sign y de Send los pueden reportar desde el link del pie. Con {n} reportes de personas distintas, el correo de salida del workspace queda en pausa y el staff recibe un email.",
+      "reportsEmptyTitle": "No hay reportes",
+      "reportsEmptyBody": "Los workspaces que reportan los destinatarios aparecen acá.",
+      "reportsLine": "{n, plural, one {# reporte} other {# reportes}} · último el {date} · {app}"
     }
   },
   "groups": {

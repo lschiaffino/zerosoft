@@ -2232,5 +2232,14 @@
         "body": "You can take it again from your account menu."
       }
     }
+  },
+  "reportAbuse": {
+    "title": "Report abuse",
+    "lead": "Tell us if this email was unexpected, looks like phishing or asks you for passwords or payments. We review every report, and the sender stops emailing if several people report it.",
+    "reason": "What happened? (optional)",
+    "submit": "Send report",
+    "done": "Thanks. We got your report and will review it. You can ignore the email you received.",
+    "invalid": "This link is not valid. Use the link at the bottom of the email you received.",
+    "rateLimited": "Too many reports from this network. Try again in an hour."
   }
 }

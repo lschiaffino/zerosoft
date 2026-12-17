@@ -891,7 +891,8 @@
       "delay": "Esperar",
       "rotate_owner": "Revezar responsável",
       "create_deal": "Criar um negócio",
-      "remove_from_list": "Remover de uma lista"
+      "remove_from_list": "Remover de uma lista",
+      "copy_property": "Copiar valor de propriedade"
     },
     "addTrigger": "Adicionar gatilho",
     "addAction": "Adicionar ação",
@@ -1249,6 +1250,13 @@
         "timedOut": "O tempo acabou",
         "passed": "A data já tinha passado, continuou"
       }
+    },
+    "copy": {
+      "fromEntity": "Copiar de",
+      "fromField": "Propriedade a copiar",
+      "toEntity": "Copiar para",
+      "toField": "Propriedade a atualizar",
+      "help": "Se o registro do workflow é do tipo para o qual você copia, a própria propriedade dele muda. Se não, todos os registros associados desse tipo recebem o valor (as empresas e negócios de um contato, os contatos e negócios de uma empresa, os contatos e empresas de um negócio), até 500. Um valor vazio apaga a propriedade."
     }
   },
   "history": {
