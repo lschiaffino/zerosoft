@@ -4,7 +4,7 @@
  * títulos), armada con los textos del idioma de quien la crea. Puro: el
  * servidor la usa para crear la pizarra y el cliente para la vista previa.
  */
-import type { BoardScene } from './boards-types';
+import { SCHEMATIC_THUMB_MARK, type BoardScene } from './boards-types';
 import { STICKY_TEXT_INK } from './board-stickies';
 
 export const BOARD_TEMPLATES = [
@@ -538,4 +538,49 @@ export function templatePreview(scene: BoardScene): { viewBox: string; shapes: P
   if (!Number.isFinite(minX)) return { viewBox: '0 0 10 10', shapes: [] };
   const pad = 20;
   return { viewBox: `${minX - pad} ${minY - pad} ${maxX - minX + pad * 2} ${maxY - minY + pad * 2}`, shapes };
+}
+
+// ---------- Miniatura esquemática (servidor) ----------
+
+const SAFE_FILL = /^(#[0-9a-f]{3,8}|[a-z]{3,20})$/i;
+const MAX_SCHEMATIC_SHAPES = 400;
+
+function fmt(v: number): string {
+  return String(Math.round(v * 10) / 10);
+}
+
+/**
+ * Miniatura SVG de una escena sin abrir el editor (la del editor necesita
+ * Excalidraw en el navegador). Sin esto, una pizarra creada desde una
+ * plantilla, la API o un import que nadie abrió quedaba con la placa vacía en
+ * la lista. Las mismas formas que la galería de plantillas, con colores fijos
+ * porque como <img> no ve las variables del tema. null si no hay qué dibujar.
+ */
+export function schematicThumbnail(scene: BoardScene): string | null {
+  type Raw = { isDeleted?: boolean; type?: unknown; x?: unknown; y?: unknown; width?: unknown; height?: unknown; points?: unknown };
+  const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+  const live = (scene.elements as Raw[]).filter(
+    (e) =>
+      e &&
+      !e.isDeleted &&
+      finite(e.x) &&
+      finite(e.y) &&
+      finite(e.width) &&
+      finite(e.height) &&
+      (e.type !== 'arrow' || (Array.isArray(e.points) && (e.points as unknown[]).every((p) => Array.isArray(p) && finite(p[0]) && finite(p[1])))),
+  );
+  const { viewBox, shapes } = templatePreview({ ...scene, elements: live as BoardScene['elements'] });
+  if (!shapes.length) return null;
+  const body = shapes.slice(0, MAX_SCHEMATIC_SHAPES).map((s) => {
+    if (s.kind === 'line') return `<polyline points="${s.points.map(([x, y]) => `${fmt(x)},${fmt(y)}`).join(' ')}" fill="none" stroke="#1e1e1e" stroke-opacity="0.55" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+    if (s.kind === 'text') return `<rect x="${fmt(s.x)}" y="${fmt(s.y)}" width="${fmt(s.w)}" height="${fmt(s.h)}" fill="#1e1e1e" fill-opacity="0.35"/>`;
+    const fill = s.fill !== 'transparent' && SAFE_FILL.test(s.fill) ? s.fill : 'none';
+    const paint = `fill="${fill}" fill-opacity="0.7" stroke="#1e1e1e" stroke-opacity="0.55" stroke-width="2" vector-effect="non-scaling-stroke"`;
+    if (s.kind === 'ellipse') return `<ellipse cx="${fmt(s.x + s.w / 2)}" cy="${fmt(s.y + s.h / 2)}" rx="${fmt(s.w / 2)}" ry="${fmt(s.h / 2)}" ${paint}/>`;
+    if (s.kind === 'diamond')
+      return `<polygon points="${fmt(s.x + s.w / 2)},${fmt(s.y)} ${fmt(s.x + s.w)},${fmt(s.y + s.h / 2)} ${fmt(s.x + s.w / 2)},${fmt(s.y + s.h)} ${fmt(s.x)},${fmt(s.y + s.h / 2)}" ${paint}/>`;
+    return `<rect x="${fmt(s.x)}" y="${fmt(s.y)}" width="${fmt(s.w)}" height="${fmt(s.h)}" rx="6" ${paint}/>`;
+  });
+  const vb = viewBox.split(' ').map(Number).map(fmt).join(' ');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" ${SCHEMATIC_THUMB_MARK}="1">${body.join('')}</svg>`;
 }
