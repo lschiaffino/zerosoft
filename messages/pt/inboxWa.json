@@ -493,6 +493,11 @@
       "sat": "Sábado"
     },
     "historyAway": "Mensagem de ausência, enviada automaticamente",
-    "historyGreeting": "Mensagem de saudação, enviada automaticamente"
+    "historyGreeting": "Mensagem de saudação, enviada automaticamente",
+    "introInbox": "Como no WhatsApp Business: cada um dos seus números do WhatsApp pode cumprimentar quem escreve pela primeira vez e avisar quando você não está. Só em conversas 1:1, nunca em grupos nem para contatos internos.",
+    "noNumbers": "Vincule um número do WhatsApp para configurar as mensagens automáticas dele.",
+    "rulesInbox": "Sai em até um minuto depois que a mensagem chega, a menos que você responda antes. A conversa continua em Para responder.",
+    "tagGreeting": "Saudação automática",
+    "tagAway": "Ausência automática"
   }
 }

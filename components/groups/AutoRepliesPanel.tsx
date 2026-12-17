@@ -31,9 +31,11 @@ function browserZone(): string {
 
 /**
  * Lines › Ajustes › Respuestas rápidas: los mensajes automáticos de cada línea, como en WhatsApp Business (bienvenida y
- * ausencia; lib/groups-auto-replies.ts). Quien administra la línea los cambia; el resto ve cómo están.
+ * ausencia; lib/groups-auto-replies.ts). Quien administra la línea los cambia; el resto ve cómo están. `inbox`: la
+ * misma pantalla en los Ajustes de Inbox, por número de WhatsApp de la persona (lib/inbox/wa-auto-replies.ts).
  */
-export default function AutoRepliesPanel() {
+export default function AutoRepliesPanel({ inbox = false }: { inbox?: boolean }) {
+  const endpoint = inbox ? '/api/inbox/auto-replies' : '/api/groups/auto-replies';
   const t = useTranslations('inboxWa.autoReplies');
   const errText = useErrorText();
   const [lines, setLines] = useState<AutoReplyLine[] | null>(null);
@@ -42,7 +44,7 @@ export default function AutoRepliesPanel() {
 
   async function load() {
     setError('');
-    const res = await api<{ lines: AutoReplyLine[] }>('/api/groups/auto-replies');
+    const res = await api<{ lines: AutoReplyLine[] }>(endpoint);
     if (!res.data) return setError(errText(res.error));
     setLines(res.data.lines);
   }
@@ -59,6 +61,67 @@ export default function AutoRepliesPanel() {
     return parts.length ? parts.join(' · ') : t('off');
   }
 
+  const body = (
+    <>
+      {error ? (
+        <p className="ui-error" role="alert">
+          {error}{' '}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()}>
+            {t('retry')}
+          </button>
+        </p>
+      ) : lines === null ? (
+        <p className="ui-help" aria-busy="true">
+          {t('loading')}
+        </p>
+      ) : lines.length === 0 ? (
+        <p className="ui-help">{t(inbox ? 'noNumbers' : 'noLines')}</p>
+      ) : (
+        <ul className="gr-mini-list gr-auto-list">
+          {lines.map((l) => (
+            <li key={l.id} data-testid="auto-reply-line" data-line={l.id}>
+              <span className="gr-auto-line">
+                <strong className="gr-auto-name">{l.name || t('unnamed')}</strong>
+                {l.phone && <span className="ui-help gr-mono">…{l.phone.slice(-4)}</span>}
+                <span className="ui-help gr-auto-state" data-on={l.active || undefined} data-testid="auto-reply-state">
+                  {summary(l)}
+                </span>
+              </span>
+              {l.canManage && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(l)} data-testid="auto-reply-edit" aria-label={t('editFor', { line: l.name || t('unnamed') })}>
+                  {t('edit')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {editing && (
+        <AutoReplyDialog
+          endpoint={endpoint}
+          inbox={inbox}
+          line={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(saved) => {
+            setLines((list) => (list ?? []).map((x) => (x.id === saved.id ? saved : x)));
+            setEditing(null);
+          }}
+        />
+      )}
+    </>
+  );
+
+  // En Inbox, una sección más de sus Ajustes (como Respuestas rápidas o Carpetas).
+  if (inbox)
+    return (
+      <section className="ib-section" id="auto-replies" aria-labelledby="ib-auto-h" data-testid="auto-replies" data-setting="inbox-auto-replies">
+        <h2 className="ib-h2" id="ib-auto-h">
+          {t('title')}
+        </h2>
+        <p className="ib-help">{t('introInbox')}</p>
+        {body}
+      </section>
+    );
   return (
     <section className="ui-section" aria-labelledby="gr-auto-h" data-testid="auto-replies" data-setting="lines-auto-replies">
       <div className="ui-section-body">
@@ -68,55 +131,25 @@ export default function AutoRepliesPanel() {
           </h2>
         </div>
         <p className="ui-help">{t('intro')}</p>
-        {error ? (
-          <p className="ui-error" role="alert">
-            {error}{' '}
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()}>
-              {t('retry')}
-            </button>
-          </p>
-        ) : lines === null ? (
-          <p className="ui-help" aria-busy="true">
-            {t('loading')}
-          </p>
-        ) : lines.length === 0 ? (
-          <p className="ui-help">{t('noLines')}</p>
-        ) : (
-          <ul className="gr-mini-list gr-auto-list">
-            {lines.map((l) => (
-              <li key={l.id} data-testid="auto-reply-line" data-line={l.id}>
-                <span className="gr-auto-line">
-                  <strong className="gr-auto-name">{l.name || t('unnamed')}</strong>
-                  {l.phone && <span className="ui-help gr-mono">…{l.phone.slice(-4)}</span>}
-                  <span className="ui-help gr-auto-state" data-on={l.active || undefined} data-testid="auto-reply-state">
-                    {summary(l)}
-                  </span>
-                </span>
-                {l.canManage && (
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(l)} data-testid="auto-reply-edit" aria-label={t('editFor', { line: l.name || t('unnamed') })}>
-                    {t('edit')}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+        {body}
       </div>
-      {editing && (
-        <AutoReplyDialog
-          line={editing}
-          onClose={() => setEditing(null)}
-          onSaved={(saved) => {
-            setLines((list) => (list ?? []).map((x) => (x.id === saved.id ? saved : x)));
-            setEditing(null);
-          }}
-        />
-      )}
     </section>
   );
 }
 
-function AutoReplyDialog({ line, onClose, onSaved }: { line: AutoReplyLine; onClose: () => void; onSaved: (l: AutoReplyLine) => void }) {
+function AutoReplyDialog({
+  endpoint,
+  inbox,
+  line,
+  onClose,
+  onSaved,
+}: {
+  endpoint: string;
+  inbox: boolean;
+  line: AutoReplyLine;
+  onClose: () => void;
+  onSaved: (l: AutoReplyLine) => void;
+}) {
   const t = useTranslations('inboxWa.autoReplies');
   const tc = useTranslations('groups.common');
   const errText = useErrorText();
@@ -162,7 +195,7 @@ function AutoReplyDialog({ line, onClose, onSaved }: { line: AutoReplyLine; onCl
       from: from ? dayToIso(from) : null,
       until: until ? dayToIso(until, true) : null,
     };
-    const res = await api<{ settings: AutoReplySettings; active: boolean }>('/api/groups/auto-replies', { method: 'PUT', body });
+    const res = await api<{ settings: AutoReplySettings; active: boolean }>(endpoint, { method: 'PUT', body });
     setBusy(false);
     if (!res.data) return setError(errText(res.error));
     onSaved({ ...line, settings: res.data.settings, active: res.data.active });
@@ -293,7 +326,7 @@ function AutoReplyDialog({ line, onClose, onSaved }: { line: AutoReplyLine; onCl
             </>
           )}
         </fieldset>
-        <p className="ui-help">{t('rules')}</p>
+        <p className="ui-help">{t(inbox ? 'rulesInbox' : 'rules')}</p>
         {error && (
           <p className="ui-error" role="alert">
             {error}
