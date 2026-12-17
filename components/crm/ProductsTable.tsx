@@ -54,14 +54,14 @@ export default function ProductsTable({ rows, locale, defaultCurrency, canEdit =
               <th className="num prod-col-opt">{t('products.table.margin')}</th>
               <th className="prod-col-opt">{t('products.table.recurring')}</th>
               <th className="num prod-col-opt">{t('products.table.tax')}</th>
-              <th>{t('products.table.status')}</th>
+              <th className="prod-status-cell">{t('products.table.status')}</th>
               {canEdit && <th aria-label={t('common.actions')} />}
             </tr>
           </thead>
           <tbody>
             {rows.map((p) => (
               <tr key={p.id} className={busyId === p.id ? 'row-busy' : undefined} data-testid="product-row" data-id={p.id}>
-                <td>
+                <td className="prod-name-cell">
                   {canEdit ? (
                     <button type="button" className="prod-name" onClick={() => setEditing(p)}>
                       {p.name}
@@ -70,8 +70,9 @@ export default function ProductsTable({ rows, locale, defaultCurrency, canEdit =
                     <span className="prod-name prod-name-static">{p.name}</span>
                   )}
                   {p.description && <span className="muted prod-desc">{p.description}</span>}
+                  {!p.active && <span className="crm-dot-status is-dim prod-status-inline">{t('products.archived')}</span>}
                 </td>
-                <td className="mono muted prod-col-opt">{p.sku || '—'}</td>
+                <td className="mono muted prod-col-opt prod-sku" title={p.sku || undefined}>{p.sku || '—'}</td>
                 <td className="mono num">{formatMoney(p.price, p.currency, locale, true)}</td>
                 <td className="mono num muted prod-col-opt">{p.unit_cost != null ? formatMoney(p.unit_cost, p.currency, locale, true) : '—'}</td>
                 {(() => {
@@ -85,7 +86,7 @@ export default function ProductsTable({ rows, locale, defaultCurrency, canEdit =
                 })()}
                 <td className="muted prod-col-opt">{t(`enums.recurring.${p.recurring}`)}</td>
                 <td className="mono num muted prod-col-opt">{p.tax_pct ? `${p.tax_pct}%` : '—'}</td>
-                <td>
+                <td className="prod-status-cell">
                   <span className={`crm-dot-status ${p.active ? 'is-ok' : 'is-dim'}`}>
                     {p.active ? t('products.active') : t('products.archived')}
                   </span>

@@ -54,6 +54,8 @@
   justify-content: space-between;
   gap: 16px;
 }
+/* El botón de la cabecera no se achica: en el teléfono el texto se salía del botón (Productos). */
+.page-head > .btn { flex: none; white-space: nowrap; }
 
 /* ---------- Breakdown bars ---------- */
 
@@ -2494,6 +2496,11 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .prod-table .num, .li-table .num, .crm-table .num { text-align: right; white-space: nowrap; }
 .prod-name { border: none; background: none; padding: 0; font: inherit; font-weight: 500; color: var(--ink); cursor: pointer; text-align: left; }
 .prod-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* Un nombre o un SKU largo no empuja el impuesto, el estado y las acciones fuera de la tabla. */
+.prod-table td.prod-name-cell { min-width: 180px; max-width: 340px; white-space: normal; }
+.prod-table .prod-name { overflow-wrap: anywhere; }
+.prod-status-inline { display: none; }
+.prod-table td.prod-sku { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prod-name-static { cursor: default; }
 .prod-name-static:hover { text-decoration: none; }
 .prod-desc { display: block; font-size: 12px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2504,6 +2511,10 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 @media (max-width: 640px) {
   .table.crm-table.prod-table { min-width: 0; width: 100%; }
   .prod-table .prod-col-opt { display: none; }
+  /* Nombre, precio y acciones entran en 390: el estado va debajo del nombre (solo si está archivado). */
+  .prod-table .prod-status-cell { display: none; }
+  .prod-table td.prod-name-cell { min-width: 0; }
+  .prod-table .prod-status-inline { display: inline-flex; margin-top: 2px; font-size: 12px; }
   .prod-actions { flex-direction: column; align-items: flex-end; gap: 0; }
   /* Archivar y borrar, uno sobre otro: cada uno con su área de toque de 40 px. */
   .prod-actions .link-btn { min-height: 40px; min-width: 40px; padding: 0 4px; }
@@ -2515,7 +2526,7 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 }
 
 /* Line items del deal */
-.li-panel { display: flex; flex-direction: column; gap: 14px; }
+.li-panel { display: flex; flex-direction: column; gap: 14px; container-type: inline-size; }
 .li-empty { font-size: 13px; }
 .li-table-wrap { overflow-x: auto; }
 .li-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -2550,6 +2561,33 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .li-sub:empty { display: none; }
 .li-amount { padding-right: 8px !important; }
 .li-actions { width: 28px; text-align: right; }
+/* Line items en una columna angosta (la del medio de la ficha, o el teléfono): la tabla
+   necesita ~720px. Por ancho del panel: el nombre arriba y las cifras en una grilla con
+   su rótulo, sin scroll de costado ni columnas cortadas. */
+@container (max-width: 720px) {
+  .li-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .li-table, .li-table tbody { display: block; width: 100%; }
+  .li-table tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .li-table td { display: block; min-width: 0; padding: 0; border: 0; }
+  .li-table td:first-child { grid-column: 1 / -1; padding-right: 36px; }
+  .li-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; padding: 0 7px; font-family: var(--font-ui); font-size: 11px; color: var(--dim); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .li-table td.num { text-align: left; }
+  .li-table .li-num { width: 100%; text-align: left; }
+  .li-table .li-name { min-width: 0; }
+  .li-table .li-amount { padding: 0 7px !important; align-self: start; }
+  .li-table .li-amount::before { padding: 0 !important; }
+  .li-table td.li-amount { white-space: normal; }
+  .li-table .li-amount .li-margin { text-align: left; }
+  .li-table .li-actions { position: absolute; top: 8px; right: 0; width: auto; }
+  .li-totals { justify-content: stretch; grid-template-columns: minmax(0, 1fr) auto; }
+}
 .li-totals {
   display: grid;
   grid-template-columns: auto minmax(110px, auto);

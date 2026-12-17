@@ -208,7 +208,7 @@ export default function LineItemsPanel({
                     </span>
                   </td>
                   {NUM_FIELDS.map((f) => (
-                    <td key={f} className="num">
+                    <td key={f} className="num" data-label={t(`lineItems.${FIELD_LABEL[f]}` as 'lineItems.qty')}>
                       <input
                         className="li-input li-num mono"
                         type="number"
@@ -227,7 +227,7 @@ export default function LineItemsPanel({
                       />
                     </td>
                   ))}
-                  <td className="num mono li-amount" title={`${t('lineItems.total')}: ${money(item.total)}`}>
+                  <td className="num mono li-amount" data-label={t('lineItems.amount')} title={`${t('lineItems.total')}: ${money(item.total)}`}>
                     {money(item.net)}
                     {(() => {
                       const m = lineMargin(item, currency);
