@@ -31,7 +31,8 @@ import { colorIndex, dayLabel, firstUrl, localDayKey, onlyEmoji } from '@/compon
 import { ArrowDown, ArrowLeft, Ban, Bell, CheckCircle, Chevron, ClockIcon, CopyIcon, FolderIcon, Forwarded, InfoIcon, Note, FlagIcon, PinIcon, Plus, Retry, Search as SearchIcon, Smiley, StarIcon, Ticks, Trash, UserPlus } from '@/components/groups/wa/icons';
 import { TEAM_TAB } from '../team-tab';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
-import { ChatSearchPanel, useChatSearchShortcut, type ChatSearchFn } from '@/components/groups/wa/ChatSearch';
+import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, type JumpToDateFn } from '@/components/groups/wa/ChatSearch';
+import { parseDbUtc } from '@/lib/utils';
 import type { MessageHit } from '@/lib/inbox/message-search';
 import SelectionBar from '@/components/groups/wa/SelectionBar';
 import PinnedBar from '@/components/groups/wa/PinnedBar';
@@ -919,6 +920,34 @@ const WaConversation = forwardRef<
     [searchThreads],
   );
 
+  /**
+   * Ir a una fecha (el calendario de la búsqueda, como en WhatsApp Web): el primer mensaje de ese día. Se piden los de
+   * antes del día siguiente y, si el día no entra en una página, los anteriores; después se abre la conversación
+   * alrededor de ese mensaje, como un resultado viejo de la búsqueda.
+   */
+  const jumpToDate: JumpToDateFn = async (day, covering) => {
+    const bounds = dayBounds(day);
+    if (!bounds) return 'error';
+    const start = Date.parse(bounds.start);
+    let target: string | null = null;
+    let before = bounds.end;
+    for (let page = 0; page < 6; page++) {
+      const r = await api<{ messages: Array<{ id: string; sentAt: string }>; more: boolean; cursor: string | null }>(`/api/inbox/threads/${thread.id}/messages?before=${encodeURIComponent(before)}`);
+      if (!r.ok) return 'error';
+      const list = r.data.messages ?? [];
+      const inDay = list.filter((m) => parseDbUtc(m.sentAt).getTime() >= start);
+      if (inDay.length) target = inDay[0].id;
+      // El día sigue antes de esta página: se piden los anteriores.
+      if (!r.data.more || !r.data.cursor || inDay.length < list.length) break;
+      before = r.data.cursor;
+    }
+    if (!target) return 'none';
+    const id = target;
+    if (covering) setSearchOpen(false);
+    window.setTimeout(() => jumpTo(id, true, !covering), covering ? 60 : 0);
+    return 'ok';
+  };
+
   const mo = useTranslations('inbox.more');
   const headMenu: MenuItem[] = [
     { key: 'info', label: group ? w('groupInfo') : w('contactInfo'), onSelect: props.onToggleInfo },
@@ -1475,6 +1504,7 @@ const WaConversation = forwardRef<
             if (covering) setSearchOpen(false);
             window.setTimeout(() => jumpTo(h.id, true, !covering), covering ? 60 : 0);
           }}
+          onJumpToDate={jumpToDate}
           onClose={() => setSearchOpen(false)}
         />
       )}
