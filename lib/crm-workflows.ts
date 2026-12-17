@@ -130,6 +130,7 @@ export const ACTION_TYPES = [
   'rotate_owner',
   'create_deal',
   'remove_from_list',
+  'copy_property',
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
@@ -1100,6 +1101,66 @@ interface ActionResult {
   position?: number;
 }
 
+/** Tope de registros asociados que una acción "copiar valor" escribe de una vez. */
+export const COPY_MAX_TARGETS = 500;
+
+/**
+ * Registros de `entity` que escribe "copiar valor": el registro inscripto si es
+ * de ese tipo; si no, todos sus asociados de ese tipo (como en HubSpot), hasta
+ * COPY_MAX_TARGETS. Un evento de tarea o email no tiene asociados acá.
+ */
+async function copyTargets(userId: string, event: WorkflowEvent, entity: RecordEntity): Promise<string[]> {
+  if (event.entity === entity) return event.entityId ? [event.entityId] : [];
+  if (!isRecordEntity(event.entity) || !event.entityId) return [];
+  const id = event.entityId;
+  const ids = async (sql: string, ...args: string[]) =>
+    ((await getDb().prepare(`${sql} LIMIT ${COPY_MAX_TARGETS}`).all(...args)) as Array<{ id: string }>).map((r) => r.id);
+  const from = event.entity;
+  if (from === 'contact' && entity === 'company')
+    return ids(
+      `SELECT c.id FROM crm_companies c WHERE c.user_id = ? AND (c.id = (SELECT company_id FROM crm_contacts WHERE id = ? AND user_id = ?)
+         OR c.id IN (SELECT company_id FROM crm_contact_companies WHERE contact_id = ?))`,
+      userId, id, userId, id,
+    );
+  if (from === 'contact' && entity === 'deal')
+    return ids('SELECT d.id FROM crm_deals d JOIN crm_deal_contacts dc ON dc.deal_id = d.id WHERE d.user_id = ? AND dc.contact_id = ?', userId, id);
+  if (from === 'company' && entity === 'contact')
+    return ids(
+      'SELECT c.id FROM crm_contacts c WHERE c.user_id = ? AND (c.company_id = ? OR c.id IN (SELECT contact_id FROM crm_contact_companies WHERE company_id = ?))',
+      userId, id, id,
+    );
+  if (from === 'company' && entity === 'deal')
+    return ids('SELECT d.id FROM crm_deals d JOIN crm_deal_companies dc ON dc.deal_id = d.id WHERE d.user_id = ? AND dc.company_id = ?', userId, id);
+  if (from === 'deal' && entity === 'contact')
+    return ids('SELECT c.id FROM crm_contacts c JOIN crm_deal_contacts dc ON dc.contact_id = c.id WHERE c.user_id = ? AND dc.deal_id = ?', userId, id);
+  if (from === 'deal' && entity === 'company')
+    return ids('SELECT c.id FROM crm_companies c JOIN crm_deal_companies dc ON dc.company_id = c.id WHERE c.user_id = ? AND dc.deal_id = ?', userId, id);
+  return [];
+}
+
+/**
+ * Escribe una propiedad de un contacto, empresa o deal desde un workflow (de fábrica o `custom.<key>`)
+ * con los updaters de siempre: el cambio queda en el historial y puede disparar otros workflows.
+ */
+async function writeRecordField(userId: string, entity: RecordEntity, targetId: string, field: string, value: unknown): Promise<void> {
+  const updater = entity === 'contact' ? updateContact : entity === 'company' ? updateCompany : updateDeal;
+  if (field.startsWith('custom.')) {
+    const customKey = field.slice(7);
+    const row = (await getDb().prepare(`SELECT custom FROM ${RECORD_TABLE[entity]} WHERE id = ? AND user_id = ?`).get(targetId, userId)) as
+      | { custom: string }
+      | undefined;
+    const custom = parseJsonObject(row?.custom ?? '{}');
+    custom[customKey] = value;
+    await updater(userId, targetId, { custom }, undefined, '');
+    return;
+  }
+  const apiKey = apiFieldKey(field);
+  // Propiedades con opciones: la del workspace por clave o nombre (lib/crm-property-options.ts).
+  const { optionPropertyOf, resolveOptionInput } = await import('./crm-property-options');
+  const resolved = typeof value === 'string' && optionPropertyOf(apiKey) ? await resolveOptionInput(userId, apiKey, value) : value;
+  await updater(userId, targetId, { [apiKey]: resolved }, undefined, '');
+}
+
 /**
  * Registro principal del evento: el del evento si es contacto, empresa o
  * deal; para tareas y emails, el deal, el contacto o la empresa asociados.
@@ -1336,36 +1397,31 @@ async function executeAction(
                   ? ctx.deal?.id
                   : undefined;
         if (!targetId) return { ok: false, type: action.type, error: 'missing_target' };
-
-        if (field.startsWith('custom.')) {
-          const customKey = field.slice(7);
-          const row = (await getDb()
-            .prepare(`SELECT custom FROM crm_${entity === 'company' ? 'companies' : `${entity}s`} WHERE id = ? AND user_id = ?`)
-            .get(targetId, userId)) as { custom: string } | undefined;
-          const custom = parseJsonObject(row?.custom ?? '{}');
-          custom[customKey] = value;
-          const updater =
-            entity === 'contact'
-              ? updateContact
-              : entity === 'company'
-                ? updateCompany
-                : updateDeal;
-          await updater(userId, targetId, { custom }, undefined, '');
-        } else {
-          const apiKey = apiFieldKey(field);
-          // Propiedades con opciones: la del workspace por clave o nombre (lib/crm-property-options.ts).
-          const { optionPropertyOf, resolveOptionInput } = await import('./crm-property-options');
-          const resolved = typeof value === 'string' && optionPropertyOf(apiKey) ? await resolveOptionInput(userId, apiKey, value) : value;
-          const payload: Record<string, unknown> = { [apiKey]: resolved };
-          const updater =
-            entity === 'contact'
-              ? updateContact
-              : entity === 'company'
-                ? updateCompany
-                : updateDeal;
-          await updater(userId, targetId, payload, undefined, '');
-        }
+        await writeRecordField(userId, entity, targetId, field, value);
         return { ok: true, type: action.type, result: { entity, field, value } };
+      }
+      case 'copy_property': {
+        // Como "Copy property value" de HubSpot: el valor de una propiedad del registro (o de su
+        // contacto, empresa o deal) a otra del registro, o de todos sus asociados de un tipo.
+        const fromEntity = safeString(cfg.fromEntity) || event.entity;
+        const fromField = safeString(cfg.fromField);
+        const entity = safeString(cfg.entity);
+        const field = safeString(cfg.field);
+        if (!fromField || !field) return { ok: false, type: action.type, error: 'missing_field' };
+        if (!isRecordEntity(fromEntity) || !isRecordEntity(entity)) return { ok: false, type: action.type, error: 'missing_target' };
+        const source = primaryRecord(event, ctx, fromEntity);
+        if (!source || source.entity !== fromEntity) return { ok: false, type: action.type, error: 'missing_source' };
+        const row = (await getDb().prepare(`SELECT * FROM ${RECORD_TABLE[source.entity]} WHERE id = ? AND user_id = ?`).get(source.id, userId)) as
+          | Record<string, unknown>
+          | undefined;
+        if (!row) return { ok: false, type: action.type, error: 'missing_source' };
+        const raw = rowValue(row, fromField);
+        const value = raw === undefined ? null : raw;
+        // La misma propiedad del mismo registro: nada que copiar.
+        const targets = (await copyTargets(userId, event, entity)).filter((id) => !(id === source.id && entity === source.entity && field === fromField));
+        if (!targets.length) return { ok: true, type: action.type, result: { entity, field, copied: 0, skipped: 'no_targets' } };
+        for (const id of targets) await writeRecordField(userId, entity, id, field, value);
+        return { ok: true, type: action.type, result: { entity, field, copied: targets.length } };
       }
       case 'add_to_list': {
         const listId = safeString(cfg.listId);
