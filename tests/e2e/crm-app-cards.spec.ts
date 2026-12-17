@@ -173,8 +173,10 @@ test('tarjeta de app: se arma en Ajustes, la ficha muestra lo que sirve la app; 
           await p.goto(`/en/app/crm/deals/${deal.id}${phone ? '?tab=related' : ''}`, { waitUntil: 'domcontentloaded' });
           await expect(p.locator('html')).toHaveAttribute('data-look', look);
           const cardEl = p.getByTestId(`record-custom-card-${card.id}`);
-          await cardEl.scrollIntoViewIfNeeded();
           await expect(cardEl.getByTestId('record-app-card-body')).toBeVisible({ timeout: 90_000 });
+          // Al centro, no al borde: pegada arriba, la tarjeta anterior queda debajo de la banda fija
+          // y el chequeo de toque la ve encimada con el botón de menú (no se puede tocar ahí).
+          await cardEl.evaluate((el) => el.scrollIntoView({ block: 'center' }));
           await settle(p);
           await check(p, label, { tap: phone });
           const [sw, cw] = await cardEl.evaluate((el) => [el.scrollWidth, el.clientWidth]);
