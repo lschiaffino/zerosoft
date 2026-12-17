@@ -35,7 +35,7 @@ const BASE_AREAS = new Set(['ingest', 'privacy', 'insights', 'people', 'flags', 
 
 const parity: ProductParity = {
   competitor: 'PostHog',
-  lastReviewed: '2026-12-15',
+  lastReviewed: '2026-12-17',
   percentHidden: {
     note: loc([
       'This comparison goes through the full PostHog docs, feature by feature, so it has many more rows than the other apps and its numbers are not comparable with their percentages. That is why there is no overall percentage here.',
@@ -270,9 +270,9 @@ const parity: ProductParity = {
     }),
     row('heatmaps', 'web', ['Heatmaps', 'Mapas de calor', 'Mapas de calor'], 'partial', {
       detail: [
-        'Clicks painted over the real page in a sandboxed frame, most clicked elements and scroll depth per page and viewport, opt-in per project. No rage or dead clicks',
-        'Clics pintados sobre la página real en un marco aislado, elementos más clicados y profundidad de scroll por página y ancho, a elección por proyecto. Sin clics de bronca ni clics muertos',
-        'Cliques pintados sobre a página real em um quadro isolado, elementos mais clicados e profundidade de scroll por página e largura, opcional por projeto. Sem cliques de raiva nem cliques mortos',
+        'Clicks or only rage clicks painted over the real page in a sandboxed frame, most clicked elements and scroll depth per page and viewport, opt-in per project. No dead clicks',
+        'Clics o solo rage clicks pintados sobre la página real en un marco aislado, elementos más clicados y profundidad de scroll por página y ancho, a elección por proyecto. Sin dead clicks',
+        'Cliques ou só rage clicks pintados sobre a página real em um quadro isolado, elementos mais clicados e profundidade de scroll por página e largura, opcional por projeto. Sem dead clicks',
       ],
     }),
     row('toolbar', 'web', ['Toolbar on your site', 'Toolbar en tu sitio', 'Toolbar no seu site'], 'missing'),

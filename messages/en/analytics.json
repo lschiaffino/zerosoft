@@ -834,7 +834,7 @@
     "publicKey": "Public project key (safe to put in your site)",
     "snippetTitle": "Script tag",
     "moduleTitle": "As a module",
-    "apiHelp": "API: zs.capture(event, properties), zs.identify(id, properties), zs.alias(id), zs.group(type, key, properties), zs.register(properties), zs.reset(), zs.isFeatureEnabled(key), zs.getFeatureFlag(key), zs.onFeatureFlags(callback). Add the class zs-no-capture to an element to skip it.",
+    "apiHelp": "API: zs.capture(event, properties), zs.identify(id, properties), zs.alias(id), zs.group(type, key, properties), zs.register(properties), zs.reset(), zs.isFeatureEnabled(key), zs.getFeatureFlag(key), zs.onFeatureFlags(callback). Add the class zs-no-capture to an element to skip it, or zs-no-rageclick to skip only rage clicks.",
     "serverTitle": "Send events from your server",
     "serverDesc": "The same endpoint takes batches of up to 200 events with the secret key. The secret key skips the allowed-domains check: never put it in a browser.",
     "eraseTitle": "Delete a person",

@@ -12,11 +12,12 @@
  * init acepta cookieless_mode: 'always' | 'on_reject' (el proyecto tiene que tenerlo prendido) y
  * opt_out_capturing_by_default: true.
  * init acepta disable_session_recording: true para no grabar nunca en esta página.
+ * init acepta rageclick: false o { threshold_px, timeout_ms, click_count, css_selector_ignorelist }.
  *
  * Captura sola: $pageview (también en apps de una página), y si el proyecto
  * tiene autocapture, clicks en links y botones, cambios en campos (nunca su
- * valor) y envíos de formularios. Nada de inputs de contraseña ni elementos
- * con la clase zs-no-capture. Guarda un id anónimo en localStorage.
+ * valor), envíos de formularios y rage clicks ($rageclick). Nada de inputs
+ * de contraseña ni elementos con la clase zs-no-capture. Guarda un id anónimo en localStorage.
  *
  * Session replay y heatmaps quedan apagados salvo que un admin los prenda en el
  * proyecto; recién ahí se carga zs-replay.js. En un iframe con sandbox sin
@@ -350,12 +351,73 @@
     }
     return null;
   }
+  // Rage clicks ($rageclick): por defecto 3 clics en menos de 1 s desde el primero, cada uno a menos
+  // de 30 px del anterior. Uno por ráfaga. Como en PostHog, init acepta rageclick: false o
+  // { threshold_px, timeout_ms, click_count, css_selector_ignorelist } (por defecto se saltean
+  // .zs-no-rageclick y .ph-no-rageclick; una lista vacía no saltea nada). zs-no-capture siempre afuera.
+  var RAGE = { on: true, px: 30, ms: 1000, count: 3, ignore: ['.zs-no-rageclick', '.ph-no-rageclick'] };
+  var rage = [];
+  function clampNum(v, min, max, def) {
+    var n = typeof v === 'number' && isFinite(v) ? Math.round(v) : def;
+    return Math.min(max, Math.max(min, n));
+  }
+  function setRage(o) {
+    if (o === false) {
+      RAGE.on = false;
+      return;
+    }
+    if (!o || typeof o !== 'object') return;
+    RAGE.px = clampNum(o.threshold_px, 1, 500, RAGE.px);
+    RAGE.ms = clampNum(o.timeout_ms, 100, 10000, RAGE.ms);
+    RAGE.count = clampNum(o.click_count, 2, 20, RAGE.count);
+    if (Array.isArray(o.css_selector_ignorelist)) {
+      RAGE.ignore = o.css_selector_ignorelist.filter(function (x) {
+        return typeof x === 'string' && x;
+      }).slice(0, 50);
+    }
+  }
+  function isRageClick(x, y, t) {
+    var last = rage[rage.length - 1];
+    if (last && Math.abs(x - last.x) + Math.abs(y - last.y) < RAGE.px && t - rage[0].t < RAGE.ms) {
+      rage.push({ x: x, y: y, t: t });
+      return rage.length === RAGE.count;
+    }
+    rage = [{ x: x, y: y, t: t }];
+    return false;
+  }
+  function noRage(el) {
+    for (var i = 0; i < RAGE.ignore.length; i++) {
+      try {
+        if (el.closest && el.closest(RAGE.ignore[i])) return true;
+      } catch (e) {
+        /* selector inválido del sitio: se ignora */
+      }
+    }
+    return false;
+  }
+  function rageCheck(e) {
+    var target = e.target;
+    // Un clic de teclado no tiene posición: no cuenta.
+    if (!RAGE.on || !target || !target.tagName || (!e.detail && !e.clientX && !e.clientY)) return;
+    if (skip(target) || noRage(target)) return;
+    if (!isRageClick(e.clientX || 0, e.clientY || 0, Date.now())) return;
+    var el = clickable(target);
+    var p = describe(el || target);
+    p.$event_type = 'click';
+    if (el && el.tagName !== 'INPUT') {
+      var text = safeText(el);
+      if (text) p.$el_text = text;
+    }
+    if (state.heatmaps) assign(p, clickCoords(e));
+    capture('$rageclick', p);
+  }
   function startAutocapture() {
     if (autoStarted || !cfg.autocapture) return;
     autoStarted = true;
     d.addEventListener(
       'click',
       function (e) {
+        rageCheck(e);
         var el = clickable(e.target);
         // Con heatmaps también cuentan los clics fuera de links y botones (sin su texto).
         var plain = !el && state.heatmaps && e.target && e.target.tagName;
@@ -1220,6 +1282,7 @@
     cfg.host = String(opts.api_host || opts.host || guess || 'https://zerosoft.ai').replace(/\/$/, '');
     if (opts.autocapture === false) cfg.autocapture = false;
     if (opts.capture_pageview === false) cfg.pageviews = false;
+    setRage(opts.rageclick);
     cfg.debug = !!opts.debug;
     cfg.noReplay = opts.disable_session_recording === true;
     cfg.mode = opts.cookieless_mode === 'always' || opts.cookieless_mode === 'on_reject' ? opts.cookieless_mode : 'never';

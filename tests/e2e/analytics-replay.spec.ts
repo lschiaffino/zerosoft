@@ -600,6 +600,71 @@ test('heatmaps sobre la página real, con valores hostiles ignorados', async ({ 
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
+test('rage clicks: el snippet los manda y el heatmap los separa de los clics', async ({ page, baseURL }) => {
+  test.setTimeout(180_000);
+  const errors = watchErrors(page);
+  const site = await page.context().newPage();
+  await site.setViewportSize({ width: 1280, height: 720 });
+  const decided = site.waitForResponse((r) => r.url().includes('/api/ingest/decide'), { timeout: 20_000 }).catch(() => null);
+  await site.goto(`http://127.0.0.1:${sitePort}/rage`);
+  await decided;
+  await site.waitForTimeout(800);
+  // Tres clics seguidos en el mismo botón: una ráfaga, un $rageclick. Un clic suelto en otro lado no.
+  await site.locator('#buy').click({ clickCount: 3 });
+  await site.waitForTimeout(1200);
+  await site.locator('#docs').click({ modifiers: ['ControlOrMeta'] });
+  await site.evaluate(() => (window as unknown as { zs: { flush: () => void } }).zs.flush());
+  const rageRows = () => sql("SELECT properties FROM analytics_events WHERE project_id = ? AND pathname = '/rage' AND event = '$rageclick'", [projectId]);
+  await expect.poll(async () => (await rageRows()).length, { timeout: 15_000 }).toBe(1);
+  const props = JSON.parse(String((await rageRows())[0].properties));
+  expect(props).toMatchObject({ $el_tag: 'button', $el_id: 'buy', $el_text: 'Buy now' });
+  expect(props.$click_x).toBeGreaterThan(0);
+  await site.close();
+
+  await page.goto('/en/app/pulse/heatmaps', { waitUntil: 'networkidle' });
+  await page.getByTestId('an-heat-path').selectOption('/rage');
+  const elements = page.getByTestId('an-heat-elements');
+  // Todos los clics: los 3 del botón y el del link.
+  await expect(elements.locator('tbody tr')).toHaveCount(2);
+  await expect(elements.locator('tr', { hasText: 'Buy now' }).locator('td').last()).toHaveText('3');
+
+  await page.getByTestId('an-heat-kind').selectOption('rage');
+  await expect(elements.locator('tbody tr')).toHaveCount(1);
+  await expect(elements.locator('tr', { hasText: 'Buy now' }).locator('td').last()).toHaveText('1');
+  await expect(page.getByTestId('an-heat-canvas')).toBeVisible();
+  const painted = await page.getByTestId('an-heat-canvas').evaluate((c: HTMLCanvasElement) => {
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+    return n;
+  });
+  expect(painted).toBeGreaterThan(100);
+  await shot(page, 'heatmap-rage');
+
+  // Otro tamaño de pantalla sin rage clicks: lo dice.
+  await page.getByTestId('an-heat-viewport').selectOption('mobile');
+  await expect(page.getByTestId('an-heat-noclicks')).toBeVisible();
+  await expect(page.getByTestId('an-heat-elements')).toHaveCount(0);
+  await page.getByTestId('an-heat-viewport').selectOption('desktop');
+  await expect(elements.locator('tbody tr')).toHaveCount(1);
+
+  // 390 px, claro y oscuro, sin scroll horizontal.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await noHorizontalScroll(page);
+  await shot(page, 'heatmap-rage-390');
+  await page.context().addCookies([{ name: 'zs_theme', value: 'dark', url: baseURL! }]);
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByTestId('an-heat-path').selectOption('/rage');
+  await page.getByTestId('an-heat-kind').selectOption('rage');
+  await expect(elements.locator('tbody tr')).toHaveCount(1);
+  await noHorizontalScroll(page);
+  await shot(page, 'heatmap-rage-390-dark');
+  await page.context().clearCookies({ name: 'zs_theme' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
 test('claro y oscuro; borrar actualiza la lista sin recargar; borrar la persona se lleva sus grabaciones', async ({ page, request, baseURL }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);

@@ -834,7 +834,7 @@
     "publicKey": "Key pública do projeto (pode ir no seu site)",
     "snippetTitle": "Tag script",
     "moduleTitle": "Como módulo",
-    "apiHelp": "API: zs.capture(evento, propriedades), zs.identify(id, propriedades), zs.alias(id), zs.group(tipo, chave, propriedades), zs.register(propriedades), zs.reset(), zs.isFeatureEnabled(chave), zs.getFeatureFlag(chave), zs.onFeatureFlags(callback). Adicione a classe zs-no-capture a um elemento para não capturá-lo.",
+    "apiHelp": "API: zs.capture(evento, propriedades), zs.identify(id, propriedades), zs.alias(id), zs.group(tipo, chave, propriedades), zs.register(propriedades), zs.reset(), zs.isFeatureEnabled(chave), zs.getFeatureFlag(chave), zs.onFeatureFlags(callback). Adicione a classe zs-no-capture a um elemento para não capturá-lo, ou zs-no-rageclick para deixar de fora só os rage clicks.",
     "serverTitle": "Enviar eventos do seu servidor",
     "serverDesc": "O mesmo endpoint aceita lotes de até 200 eventos com a key secreta. A key secreta não passa pela lista de domínios: nunca a coloque em um navegador.",
     "eraseTitle": "Excluir uma pessoa",
