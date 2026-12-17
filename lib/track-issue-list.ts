@@ -7,7 +7,7 @@
 import { encodeFilter, normalizeFilter, type FilterRule, type FilterState } from './track-filter';
 import { DISPLAY_PROPS, ISSUE_SORTS, TEAM_SCOPES, parseGroupOrder, type DisplayProp, type GroupOrder, type IssueGroupBy, type IssueSort, type TeamScope } from './track-views';
 
-export type MyIssuesTabKey = 'assigned' | 'created' | 'subscribed' | 'activity';
+export type MyIssuesTabKey = 'assigned' | 'created' | 'subscribed' | 'activity' | 'reviews';
 
 export interface ListScope {
   /** Issues de un project (track_plans). */
