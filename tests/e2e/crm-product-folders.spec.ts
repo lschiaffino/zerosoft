@@ -127,7 +127,9 @@ test('carpetas de productos: crear, abrir, crear adentro, Todos y Sin carpeta, r
   await expect(add.getByTestId('li-product-group')).toHaveCount(2);
   await expect(add.getByTestId('li-product-group').first().locator(`option[value="${pro.id}"]`)).toHaveCount(1);
   await expect(add.getByTestId('li-product-group').last().locator(`option[value="${loose.id}"]`)).toHaveCount(1);
+  const added = page.waitForResponse((r) => r.url().endsWith(`/api/crm/deals/${deal.id}/line-items`) && r.request().method() === 'POST', { timeout: 90_000 });
   await add.selectOption(pro.id);
+  expect((await added).status()).toBe(201);
   await expect(page.getByTestId('li-row')).toHaveCount(1, { timeout: 90_000 });
 
   // La carpeta en los cinco aspectos, antes de borrarla.

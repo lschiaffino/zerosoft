@@ -60,12 +60,12 @@ export default function ProductsTable({
             <tr>
               <th>{t('products.table.name')}</th>
               {showFolder && folders.length > 0 && <th className="prod-col-opt">{t('products.table.folder')}</th>}
-              <th className="prod-col-opt">{t('products.table.sku')}</th>
+              <th className="prod-col-opt prod-col-narrow">{t('products.table.sku')}</th>
               <th className="num">{t('products.table.price')}</th>
-              <th className="num prod-col-opt">{t('products.table.unitCost')}</th>
+              <th className="num prod-col-opt prod-col-narrow">{t('products.table.unitCost')}</th>
               <th className="num prod-col-opt">{t('products.table.margin')}</th>
               <th className="prod-col-opt">{t('products.table.recurring')}</th>
-              <th className="num prod-col-opt">{t('products.table.tax')}</th>
+              <th className="num prod-col-opt prod-col-narrow">{t('products.table.tax')}</th>
               <th className="prod-status-cell">{t('products.table.status')}</th>
               {canEdit && <th aria-label={t('common.actions')} />}
             </tr>
@@ -89,9 +89,9 @@ export default function ProductsTable({
                     {p.folder_name || '—'}
                   </td>
                 )}
-                <td className="mono muted prod-col-opt prod-sku" title={p.sku || undefined}>{p.sku || '—'}</td>
+                <td className="mono muted prod-col-opt prod-col-narrow prod-sku" title={p.sku || undefined}>{p.sku || '—'}</td>
                 <td className="mono num">{formatMoney(p.price, p.currency, locale, true)}</td>
-                <td className="mono num muted prod-col-opt">{p.unit_cost != null ? formatMoney(p.unit_cost, p.currency, locale, true) : '—'}</td>
+                <td className="mono num muted prod-col-opt prod-col-narrow">{p.unit_cost != null ? formatMoney(p.unit_cost, p.currency, locale, true) : '—'}</td>
                 {(() => {
                   // Margen sobre el precio, como en HubSpot; sin costo cargado, nada.
                   const pct = p.unit_cost != null && p.price > 0 ? Math.round(((p.price - p.unit_cost) / p.price) * 1000) / 10 : null;
@@ -102,7 +102,7 @@ export default function ProductsTable({
                   );
                 })()}
                 <td className="muted prod-col-opt">{t(`enums.recurring.${p.recurring}`)}</td>
-                <td className="mono num muted prod-col-opt">{p.tax_pct ? `${p.tax_pct}%` : '—'}</td>
+                <td className="mono num muted prod-col-opt prod-col-narrow">{p.tax_pct ? `${p.tax_pct}%` : '—'}</td>
                 <td className="prod-status-cell">
                   <span className={`crm-dot-status ${p.active ? 'is-ok' : 'is-dim'}`}>
                     {p.active ? t('products.active') : t('products.archived')}

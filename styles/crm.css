@@ -2507,6 +2507,19 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .prod-desc { display: block; font-size: 12px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prod-actions-cell { text-align: right; }
 .prod-actions { display: flex; gap: 12px; justify-content: flex-end; white-space: nowrap; }
+/* Junto a la columna de carpetas (crm-lists-main es el contenedor): SKU, costo e impuesto
+   quedan en el producto (se abre tocando el nombre) y el estado va debajo del nombre, así
+   la tabla entra sin scroll y se ven Archivar y Borrar. */
+@container (max-width: 1000px) {
+  .table.crm-table.prod-table { min-width: 0; width: 100%; }
+  .prod-table .prod-col-narrow,
+  .prod-table .prod-status-cell { display: none; }
+  .prod-table .prod-status-inline { display: inline-flex; margin-top: 2px; font-size: 12px; }
+}
+/* Más angosto (una tablet con el menú abierto): nombre, precio y acciones, como en el teléfono. */
+@container (max-width: 700px) {
+  .prod-table .prod-col-opt { display: none; }
+}
 /* En el teléfono: nombre, precio, estado y acciones; SKU, recurrencia e
    impuesto quedan en el detalle del producto (se abre tocando el nombre). */
 @media (max-width: 640px) {
