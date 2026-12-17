@@ -578,6 +578,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
             quantity: i.quantity,
             unit_price: i.unit_price,
             discount_pct: i.discount_pct,
+            discount_amount: i.discount_amount ?? 0,
+            term_months: i.term_months ?? null,
             tax_pct: i.tax_pct,
             unit_cost: i.unit_cost,
             recurring: i.recurring,

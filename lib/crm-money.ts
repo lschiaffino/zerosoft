@@ -3,8 +3,11 @@
  *
  * - Redondeo por línea a los decimales de la moneda (USD 2, JPY/CLP 0…),
  *   half away from zero, así los totales de la UI, la API y el quote coinciden.
- * - Línea: subtotal = qty × precio; descuento = subtotal × d%; neto = subtotal − descuento;
+ * - Línea: subtotal = qty × precio × períodos; descuento = subtotal × d% + qty × descuento
+ *   fijo por unidad × períodos (nunca más que el subtotal); neto = subtotal − descuento;
  *   impuesto = neto × t%; total = neto + impuesto.
+ * - Períodos: una línea recurrente con plazo cubre plazo ÷ intervalo cobros (12 meses de algo
+ *   mensual = 12; 24 meses de algo anual = 2), como el "Term" de HubSpot. Sin plazo, uno.
  * - El amount del deal calculado desde line items es la suma de los NETOS
  *   (después de descuento, antes de impuestos): el valor del negocio no incluye tax.
  * - Tipos de cambio: `rates[c]` = unidades de la moneda base por 1 unidad de c.
@@ -15,6 +18,23 @@ export interface LineInput {
   unit_price: number;
   discount_pct: number;
   tax_pct: number;
+  /** Descuento fijo por unidad (y por período), en la moneda del documento. */
+  discount_amount?: number | null;
+  /** Plazo en meses de una línea recurrente; null o 0 = un período. */
+  term_months?: number | null;
+  /** 'none' | 'monthly' | 'yearly': el plazo solo cuenta en las recurrentes. */
+  recurring?: string | null;
+}
+
+/** Meses de cada intervalo de cobro recurrente. */
+const INTERVAL_MONTHS: Record<string, number> = { monthly: 1, yearly: 12 };
+
+/** Cuántos cobros cubre la línea: plazo ÷ intervalo en las recurrentes con plazo; si no, 1. */
+export function linePeriods(line: Pick<LineInput, 'term_months' | 'recurring'>): number {
+  const months = INTERVAL_MONTHS[line.recurring ?? ''];
+  const term = Number(line.term_months);
+  if (!months || !Number.isFinite(term) || term <= 0) return 1;
+  return term / months;
 }
 
 export interface LineTotals {
@@ -71,8 +91,12 @@ function clampPct(p: number): number {
 export function lineTotals(line: LineInput, currency = 'USD'): LineTotals {
   const qty = Number.isFinite(line.quantity) ? line.quantity : 0;
   const price = Number.isFinite(line.unit_price) ? line.unit_price : 0;
-  const subtotal = roundMoney(qty * price, currency);
-  const discount = roundMoney((subtotal * clampPct(line.discount_pct)) / 100, currency);
+  const periods = linePeriods(line);
+  const subtotal = roundMoney(qty * price * periods, currency);
+  const fixed = Number(line.discount_amount);
+  const perUnit = Number.isFinite(fixed) && fixed > 0 ? fixed : 0;
+  const rawDiscount = (subtotal * clampPct(line.discount_pct)) / 100 + qty * perUnit * periods;
+  const discount = roundMoney(Math.min(Math.max(rawDiscount, 0), Math.max(subtotal, 0)), currency);
   const net = roundMoney(subtotal - discount, currency);
   const tax = roundMoney((net * clampPct(line.tax_pct)) / 100, currency);
   const total = roundMoney(net + tax, currency);
@@ -121,7 +145,7 @@ export function lineMargin(line: MarginInput, currency = 'USD'): Margin | null {
   if (line.unit_cost === null || line.unit_cost === undefined || !Number.isFinite(line.unit_cost)) return null;
   const qty = Number.isFinite(line.quantity) ? line.quantity : 0;
   const { net } = lineTotals(line, currency);
-  const cost = roundMoney(qty * line.unit_cost, currency);
+  const cost = roundMoney(qty * line.unit_cost * linePeriods(line), currency);
   const margin = roundMoney(net - cost, currency);
   return { cost, margin, pct: net ? Math.round((margin / net) * 1000) / 10 : null };
 }

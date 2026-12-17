@@ -627,6 +627,10 @@ export const lineItemCreateSchema = z.object({
   quantity: z.number().positive().max(1e9).optional(),
   unitPrice: money.optional(),
   discountPct: percent.optional(),
+  /** Descuento fijo por unidad en la moneda del deal (como el "Unit discount" de HubSpot); 0 lo saca. */
+  discountAmount: money.optional(),
+  /** Plazo en meses de una línea recurrente (1 a 120); null = un período. */
+  termMonths: z.number().int().min(1).max(120).nullish(),
   taxPct: percent.optional(),
   /** Costo de una unidad en la moneda del deal (sin él, el del producto); null lo borra. */
   unitCost: money.nullish(),

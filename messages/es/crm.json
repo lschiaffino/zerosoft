@@ -2179,7 +2179,13 @@
     "unitCost": "Costo unitario",
     "margin": "Margen",
     "marginShort": "Margen {amount} · {pct}%",
-    "marginCovered": "({covered} de {count} líneas tienen costo)"
+    "marginCovered": "({covered} de {count} líneas tienen costo)",
+    "discountType": "Tipo de descuento",
+    "discountTypePct": "%",
+    "discountTypeAmount": "{currency} por unidad",
+    "termMonths": "Plazo (meses)",
+    "termOneTime": "Pago único",
+    "periodsNote": "Plazo de {months} meses"
   },
   "quotes": {
     "title": "Cotizaciones",

@@ -35,7 +35,7 @@ import {
   setExchangeRate,
   updateCrmSettings,
 } from '@/lib/crm-currency';
-import { convertAmount, currencyDigits, lineMargin, lineTotals, roundMoney, sumLines, sumMargin, toBase } from '@/lib/crm-money';
+import { convertAmount, currencyDigits, lineMargin, linePeriods, lineTotals, roundMoney, sumLines, sumMargin, toBase } from '@/lib/crm-money';
 import {
   acceptQuote,
   addLineItem,
@@ -412,6 +412,55 @@ describe('CRM modelo: dinero (line items)', () => {
     if (quote.ok) {
       expect(quote.quote.items).not.toMatch(/unit_cost|margin/);
       for (const line of quote.quote.parsed_items) expect(line).not.toHaveProperty('unit_cost');
+    }
+  });
+
+  it('descuento fijo por unidad y plazo: las cuentas de la línea', () => {
+    // Descuento fijo: cantidad × monto; nunca más que el subtotal.
+    expect(lineTotals({ quantity: 3, unit_price: 100, discount_pct: 0, discount_amount: 15, tax_pct: 10 })).toEqual({
+      subtotal: 300,
+      discount: 45,
+      net: 255,
+      tax: 25.5,
+      total: 280.5,
+    });
+    expect(lineTotals({ quantity: 2, unit_price: 10, discount_pct: 0, discount_amount: 50, tax_pct: 0 }).net).toBe(0);
+    // Plazo: 12 meses de algo mensual son 12 cobros; 24 meses de algo anual, 2.
+    expect(linePeriods({ recurring: 'monthly', term_months: 12 })).toBe(12);
+    expect(linePeriods({ recurring: 'yearly', term_months: 24 })).toBe(2);
+    expect(linePeriods({ recurring: 'yearly', term_months: 18 })).toBe(1.5);
+    // Sin plazo, o en una línea de pago único, un período.
+    expect(linePeriods({ recurring: 'monthly', term_months: null })).toBe(1);
+    expect(linePeriods({ recurring: 'none', term_months: 12 })).toBe(1);
+    const termed = { quantity: 2, unit_price: 50, discount_pct: 0, discount_amount: 5, tax_pct: 0, recurring: 'monthly', term_months: 12 };
+    expect(lineTotals(termed)).toMatchObject({ subtotal: 1200, discount: 120, net: 1080 });
+    // El costo también cubre el plazo: el % de margen no cambia con él.
+    expect(lineMargin({ ...termed, unit_cost: 20 })).toEqual({ cost: 480, margin: 600, pct: 55.6 });
+    expect(lineMargin({ ...termed, term_months: null, unit_cost: 20 })?.pct).toBe(55.6);
+  });
+
+  it('descuento fijo y plazo: se guardan, mueven el amount del deal y van al quote', async () => {
+    const u = await makeUser('term');
+    const { deal } = await dealFor(u.id, { currency: 'USD' });
+    const seat = await addLineItem(u.id, deal.id, { name: 'Seat', unitPrice: 30, quantity: 10, recurring: 'monthly', termMonths: 12 });
+    expect(seat).toMatchObject({ term_months: 12, discount_amount: 0, subtotal: 3600, net: 3600 });
+    // Un descuento fijo de 5 por unidad: 10 × 5 × 12 = 600.
+    const fixed = await updateLineItem(u.id, deal.id, seat.id, { discountAmount: 5.004, discountPct: 0 });
+    expect(fixed).toMatchObject({ discount_amount: 5, discount: 600, net: 3000 });
+    let summary = await listLineItems(u.id, deal.id);
+    expect(summary?.totals.net).toBe(3000);
+    expect((await getDeal(u.id, deal.id))?.deal.amount).toBe(3000);
+    // Sacar el plazo vuelve a un período.
+    expect((await updateLineItem(u.id, deal.id, seat.id, { termMonths: null }))).toMatchObject({ term_months: null, net: 250 });
+    await updateLineItem(u.id, deal.id, seat.id, { termMonths: 24 });
+    summary = await listLineItems(u.id, deal.id);
+    expect(summary?.totals.net).toBe(6000);
+    // El quote lleva el descuento fijo y el plazo, con los mismos totales.
+    const quote = await createQuote(u.id, deal.id, { title: 'Q' });
+    expect(quote.ok).toBe(true);
+    if (quote.ok) {
+      expect(quote.quote.parsed_items[0]).toMatchObject({ discount_amount: 5, term_months: 24, net: 6000 });
+      expect(quote.quote.subtotal).toBe(7200);
     }
   });
 

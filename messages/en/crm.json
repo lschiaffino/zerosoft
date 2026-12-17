@@ -2179,7 +2179,13 @@
     "unitCost": "Unit cost",
     "margin": "Margin",
     "marginShort": "Margin {amount} · {pct}%",
-    "marginCovered": "({covered} of {count} items have a cost)"
+    "marginCovered": "({covered} of {count} items have a cost)",
+    "discountType": "Discount type",
+    "discountTypePct": "%",
+    "discountTypeAmount": "{currency} per unit",
+    "termMonths": "Term (months)",
+    "termOneTime": "One-time",
+    "periodsNote": "{months}-month term"
   },
   "quotes": {
     "title": "Quotes",
