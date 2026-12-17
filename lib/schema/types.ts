@@ -913,6 +913,10 @@ export interface CrmLineItemRow {
   tax_pct: number;
   /** Costo de una unidad en la moneda del deal; NULL = sin cargar. Interno: no va al quote. */
   unit_cost: number | null;
+  /** Descuento fijo por unidad (y por período) en la moneda del deal; 0 = sin descuento fijo. */
+  discount_amount: number;
+  /** Plazo en meses de una línea recurrente; NULL = un período. */
+  term_months: number | null;
   recurring: string;
   position: number;
   created_at: string;

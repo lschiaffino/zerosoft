@@ -2179,7 +2179,13 @@
     "unitCost": "Custo unitário",
     "margin": "Margem",
     "marginShort": "Margem {amount} · {pct}%",
-    "marginCovered": "({covered} de {count} itens têm custo)"
+    "marginCovered": "({covered} de {count} itens têm custo)",
+    "discountType": "Tipo de desconto",
+    "discountTypePct": "%",
+    "discountTypeAmount": "{currency} por unidade",
+    "termMonths": "Prazo (meses)",
+    "termOneTime": "Pagamento único",
+    "periodsNote": "Prazo de {months} meses"
   },
   "quotes": {
     "title": "Orçamentos",

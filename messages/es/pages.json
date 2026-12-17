@@ -3982,6 +3982,8 @@
     "paramQuantity": "Cantidad (puede tener decimales).",
     "paramUnitPrice": "Precio unitario en la moneda del deal.",
     "paramDiscountPct": "Porcentaje de descuento (0-100).",
+    "paramDiscountAmount": "Descuento fijo por unidad, en la moneda del deal. Una línea usa el porcentaje o el monto fijo: mandá el otro en 0.",
+    "paramTermMonths": "Plazo en meses de una línea recurrente (1-120); null es un solo período. El total de la línea cubre todos los períodos del plazo.",
     "paramQuoteDealFilter": "Solo las cotizaciones de este deal.",
     "paramQuoteStatus": "Filtrar por estado.",
     "paramQuoteDealId": "Deal cuyos line items arman la cotización.",

@@ -3982,6 +3982,8 @@
     "paramQuantity": "Quantidade (pode ter decimais).",
     "paramUnitPrice": "Preço unitário na moeda do deal.",
     "paramDiscountPct": "Percentual de desconto (0-100).",
+    "paramDiscountAmount": "Desconto fixo por unidade, na moeda do negócio. Um item usa o percentual ou o valor fixo: envie o outro como 0.",
+    "paramTermMonths": "Prazo em meses de um item recorrente (1-120); null é um único período. O total do item cobre todos os períodos do prazo.",
     "paramQuoteDealFilter": "Só os orçamentos deste deal.",
     "paramQuoteStatus": "Filtrar por status.",
     "paramQuoteDealId": "Deal cujos line items formam o orçamento.",
