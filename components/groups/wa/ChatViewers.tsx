@@ -32,6 +32,25 @@ function beatRequest(target: ViewersTarget, typing: boolean | null): { url: stri
   return { url: '/api/inbox/team', init: { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: typing === null } };
 }
 
+/**
+ * Avisar que se salió del chat. Al cerrar la pestaña o navegar a otra página (`unloading`), con sendBeacon: el
+ * navegador lo entrega aunque la página ya no exista (un fetch con keepalive en `pagehide` a veces no llega, y la
+ * marca quedaba hasta vencer). Lines lo recibe como POST { leave: true } (sendBeacon solo hace POST).
+ */
+function sendLeave(target: ViewersTarget, unloading: boolean): void {
+  if (unloading && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+    const url = target.app === 'lines' ? `/api/groups/chats/${encodeURIComponent(target.chatId)}/viewers` : '/api/inbox/team';
+    const body = target.app === 'lines' ? { leave: true } : { op: 'leave', thread: target.threadId };
+    try {
+      if (navigator.sendBeacon(url, new Blob([JSON.stringify(body)], { type: 'application/json' }))) return;
+    } catch {
+      // Sin beacon: el fetch de abajo.
+    }
+  }
+  const { url, init } = beatRequest(target, null);
+  void fetch(url, init).catch(() => {});
+}
+
 export default function ChatViewers({ target, input, replying = true }: { target: ViewersTarget; input: () => HTMLTextAreaElement | null | undefined; replying?: boolean }) {
   const t = useTranslations('groups.wa.viewers');
   const locale = useLocale();
@@ -85,14 +104,11 @@ export default function ChatViewers({ target, input, replying = true }: { target
     typedAt.current = 0;
     sentTyping.current = false;
     const leaving = targetRef.current;
-    const onHide = () => {
-      const { url, init } = beatRequest(leaving, null);
-      void fetch(url, init).catch(() => {});
-    };
+    const onHide = () => sendLeave(leaving, true);
     window.addEventListener('pagehide', onHide);
     return () => {
       window.removeEventListener('pagehide', onHide);
-      onHide();
+      sendLeave(leaving, false);
     };
   }, [key]);
 

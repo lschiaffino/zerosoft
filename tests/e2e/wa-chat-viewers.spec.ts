@@ -19,6 +19,12 @@ const uid = () => Math.random().toString(36).slice(2, 8);
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 /** Un latido son 8 s; con margen para next dev. */
 const BEAT = 25_000;
+/**
+ * Salir del chat cerrando o cambiando de página: el aviso de salida (sendBeacon) lo borra en el acto, pero si el
+ * navegador no lo entrega la marca vence sola (VIEWER_TTL_MS, 25 s desde el último latido) y la otra persona lo ve en
+ * su latido siguiente (8 s). Se espera ese peor caso, con margen: lo que se prueba es que se va.
+ */
+const LEAVE = 45_000;
 
 async function sql(statement: string, args: Array<string | number | null> = []) {
   const db = e2eDb();
@@ -165,9 +171,9 @@ test('Lines: quién más tiene el chat abierto y quién está respondiendo, en l
       }
     }
 
-    // Bruno se va del chat: a Olga se le va el aviso.
+    // Bruno se va del chat (otra página): a Olga se le va el aviso.
     await bp.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
-    await expect(aNotice).toHaveCount(0, { timeout: BEAT });
+    await expect(aNotice).toHaveCount(0, { timeout: LEAVE });
     expect(errors, errors.join('\n')).toEqual([]);
   } finally {
     await a.ctx.close();
