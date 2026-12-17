@@ -179,6 +179,7 @@ test('home: create from a preset, rename, star, folder, trash and restore', asyn
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.getByTestId('design-page').locator('g[data-el]')).toHaveCount(1);
   // Posición: escribir un ancho exacto en el panel.
+  await page.getByTestId('design-page').locator('g[data-el]').first().click();
   await page.getByTestId('design-position').click();
   const posW = page.getByTestId('design-pos-w');
   await posW.fill('321');
