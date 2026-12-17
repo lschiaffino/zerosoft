@@ -357,10 +357,13 @@ test('vista dividida: antes y después lado a lado, comentar el lado de antes, q
       cells.flatMap((td) => {
         const mark = td.querySelector('span[aria-hidden="true"]');
         if (!mark) return [];
+        // Solo el código que sigue a la marca: el "Added:" para lectores de pantalla es un recuadro absoluto
+        // recortado que en Linux queda unos px más arriba que la línea y se confundía con la primera fila.
         const range = document.createRange();
-        range.selectNodeContents(td);
+        range.setStartAfter(mark);
+        range.setEnd(td, td.childNodes.length);
         const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0);
-        const top = Math.min(...rects.map((r) => r.top));
+        const top = mark.getBoundingClientRect().top;
         const next = rects.filter((r) => r.top > top + 4);
         if (!next.length) return [];
         return [Math.abs(Math.min(...next.map((r) => r.left)) - mark.getBoundingClientRect().right)];
