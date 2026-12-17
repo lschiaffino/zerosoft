@@ -3,6 +3,7 @@ import * as r_groups_access_93aa29 from "@/app/api/groups/access/route";
 import * as r_groups_analytics_c1c04f from "@/app/api/groups/analytics/route";
 import * as r_groups_assignments_47dac0 from "@/app/api/groups/assignments/route";
 import * as r_groups_audit_a56d7c from "@/app/api/groups/audit/route";
+import * as r_groups_auto_replies_c29d51 from "@/app/api/groups/auto-replies/route";
 import * as r_groups_availability_4bd541 from "@/app/api/groups/availability/route";
 import * as r_groups_brief_30d29a from "@/app/api/groups/brief/route";
 import * as r_groups_broadcasts_0dfc18 from "@/app/api/groups/broadcasts/route";
@@ -81,6 +82,7 @@ export const routes: Record<string, unknown> = {
   "/api/groups/analytics": r_groups_analytics_c1c04f,
   "/api/groups/assignments": r_groups_assignments_47dac0,
   "/api/groups/audit": r_groups_audit_a56d7c,
+  "/api/groups/auto-replies": r_groups_auto_replies_c29d51,
   "/api/groups/availability": r_groups_availability_4bd541,
   "/api/groups/brief": r_groups_brief_30d29a,
   "/api/groups/broadcasts": r_groups_broadcasts_0dfc18,

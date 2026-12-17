@@ -576,6 +576,13 @@ const parity: ProductParity = {
       detail: ['Flow triggers for message received and ticket created or updated, with no rule cap', 'Disparadores de Flow para mensaje recibido y ticket creado o actualizado, sin tope de reglas', 'Gatilhos do Flow para mensagem recebida e ticket criado ou atualizado, sem limite de regras'],
     }),
     row('send-action', 'automation', ['Send a WhatsApp message from an automation', 'Mandar un WhatsApp desde una automatización', 'Enviar um WhatsApp por uma automação'], 'have'),
+    row('auto-messages', 'automation', ['Greeting and away messages per line', 'Mensajes de bienvenida y ausencia por línea', 'Mensagens de saudação e ausência por linha'], 'have', {
+      detail: [
+        'Like WhatsApp Business, in Settings › Quick replies: a greeting for people who write to the line for the first time or after 14 days without messages, and an away message always, outside business hours (per day, in your time zone) or between two dates, once per chat every 12 hours. Only 1:1 chats, never groups, internal contacts or blocked chats, and not if someone on the team already replied. The chat keeps waiting for the team, and the thread marks the message as automatic. Tested with the fake WhatsApp',
+        'Como en WhatsApp Business, en Ajustes › Respuestas rápidas: una bienvenida para quien escribe a la línea por primera vez o después de 14 días sin mensajes, y un mensaje de ausencia siempre, fuera del horario de atención (por día, en tu zona horaria) o entre dos fechas, una vez por chat cada 12 horas. Solo chats 1:1, nunca grupos, contactos internos ni chats bloqueados, y no si alguien del equipo ya contestó. El chat sigue esperando al equipo y el hilo marca el mensaje como automático. Probado con el WhatsApp falso',
+        'Como no WhatsApp Business, em Configurações › Respostas rápidas: uma saudação para quem escreve para a linha pela primeira vez ou depois de 14 dias sem mensagens, e uma mensagem de ausência sempre, fora do horário de atendimento (por dia, no seu fuso horário) ou entre duas datas, uma vez por conversa a cada 12 horas. Só conversas 1:1, nunca grupos, contatos internos nem conversas bloqueadas, e não se alguém da equipe já respondeu. A conversa continua esperando a equipe e o histórico marca a mensagem como automática. Testado com o WhatsApp falso',
+      ],
+    }),
     row('auto-assign', 'automation', ['Round-robin auto assignment', 'Asignación automática round-robin', 'Atribuição automática round-robin'], 'have', {
       detail: [
         'Rules by number, label or chat type that rotate among a team or some people who are online (online, away or offline status). A rule can hand the open chats of someone who goes offline to the people online',
