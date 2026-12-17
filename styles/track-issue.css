@@ -1040,9 +1040,17 @@ dialog.ui-modal.track-pr-review[open] > .track-pr-foot { display: grid; }
 .track-pr-view { display: flex; gap: 4px; justify-self: end; }
 .track-pr-split { table-layout: fixed; }
 .track-pr-split .track-pr-col-gutter { width: 24px; }
-.track-pr-split .track-pr-col-ln { width: calc(5ch + 16px); }
+/* Los números miden lo que el más largo del archivo (--track-pr-ln-ch, lineNoDigits): sin franja vacía antes del código. */
+.track-pr-split .track-pr-col-ln { width: calc(var(--track-pr-ln-ch, 4) * 1ch + 12px); }
 .track-pr-split td.track-pr-gutter { padding: 0 2px; }
-.track-pr-split td.track-pr-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.track-pr-split td.track-pr-ln { padding: 0 6px; }
+/* Una línea larga sigue debajo del código y no debajo del + o el −: sangría colgante del ancho de la marca. */
+.track-pr-split td.track-pr-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-left: calc(8px + 1ch);
+  text-indent: -1ch;
+}
 .track-pr-split .track-pr-line.is-pair td:nth-child(4) { border-left: 1px solid var(--line); }
 .track-pr-split td.is-add { background: color-mix(in srgb, var(--ok-ink) 12%, transparent); }
 .track-pr-split td.is-del { background: color-mix(in srgb, var(--bad-ink) 12%, transparent); }

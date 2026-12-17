@@ -54,3 +54,11 @@
   .gr-later-strip .gr-later-actions .btn { min-height: 0; height: auto; padding: 2px 6px; font-size: 0.75rem; font-weight: 400; color: var(--wa-text-2, var(--ink-2)); }
   .gr-later-strip .gr-later-actions .btn:hover:not(:disabled), .gr-later-strip .gr-later-actions .btn:focus-visible { color: var(--wa-text, var(--ink)); background: var(--ui-hover); }
 }
+
+/* Borradores (/app/lines/drafts, components/groups/LinesDrafts.tsx): la misma fila que los programados. */
+.gr-drafts-list { max-width: 880px; }
+.gr-drafts-list .gr-later-item { padding: 10px 0; font-size: 0.875rem; }
+.gr-drafts-when { color: var(--ink-3); font-size: 0.75rem; white-space: nowrap; }
+.gr-drafts-text .gr-row-draft { font-weight: 600; color: var(--ok-ink, var(--ink)); }
+.gr-drafts-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gr-drafts-error .ui-error { margin: 0; }

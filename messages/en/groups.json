@@ -8,7 +8,22 @@
     "settings": "Settings",
     "tasks": "Tasks",
     "templates": "Templates",
-    "contacts": "Contacts"
+    "contacts": "Contacts",
+    "drafts": "Drafts"
+  },
+  "drafts": {
+    "pageTitle": "Drafts",
+    "desc": "Chats where you wrote something and did not send it, in this tab. Sending it or clearing the field takes it off the list.",
+    "open": "Open",
+    "openLabel": "Open the chat with {name}",
+    "discard": "Discard",
+    "discardLabel": "Discard the draft for {name}",
+    "discarded": "Draft discarded",
+    "undo": "Undo",
+    "error": "Could not load your drafts.",
+    "emptyTitle": "No drafts",
+    "emptyBody": "What you write in a chat and do not send shows up here, so you can pick it up later.",
+    "emptyAction": "Go to chats"
   },
   "common": {
     "retry": "Try again",
@@ -1922,6 +1937,11 @@
       "partial": "Message reported. {error}",
       "reported": "Reported"
     },
+    "viewers": {
+      "replying": "{names} {count, plural, one {is} other {are}} replying",
+      "viewing": "{names} {count, plural, one {is} other {are}} also viewing",
+      "more": "{n} more"
+    },
     "chatSearch": {
       "open": "Search messages",
       "shortcut": "Ctrl+Shift+F",
@@ -1937,7 +1957,12 @@
       "countMore": "{n} messages or more",
       "more": "Show older results",
       "you": "You",
-      "note": "Note"
+      "note": "Note",
+      "dateOpen": "Go to a date",
+      "dateLabel": "Date",
+      "dateGo": "Go",
+      "dateNone": "No messages on that day.",
+      "dateError": "Could not go to that date. Try again."
     },
     "info": {"title": "Message info", "close": "Close", "readBy": "Read by", "deliveredTo": "Delivered to", "playedBy": "Played by", "read": "Read", "delivered": "Delivered", "played": "Played", "sent": "Sent", "by": "Sent by", "notYet": "Not yet", "noTime": "Time not reported", "more": "{count} more", "less": "Show less", "nobody": "Not delivered to anyone yet.", "unavailable": "This line doesn't report who received or read group messages yet.", "loading": "Loading message info", "error": "Couldn't load message info.", "retry": "Try again", "today": "Today", "yesterday": "Yesterday", "at": "{day}, {time}"},
     "events": {"someone": "Someone", "createdMe": "You created group “{subject}”", "created": "{by} created group “{subject}”", "createdUnknown": "Group “{subject}” was created", "createdMeNoName": "You created this group", "createdNoName": "{by} created this group", "createdUnknownNoName": "This group was created", "addedYou": "{by} added you", "addedYouUnknown": "You were added", "addedMe": "You added {who}", "added": "{by} added {who}", "addedUnknown": "{who} was added", "removedYou": "{by} removed you", "removedYouUnknown": "You were removed", "removedMe": "You removed {who}", "removed": "{by} removed {who}", "removedUnknown": "{who} was removed", "leftMe": "You left", "left": "{who} left", "joinedMe": "You joined using this group's invite link", "joined": "{who} joined using this group's invite link", "promotedYou": "You're now an admin", "promoted": "{who} is now an admin", "demotedYou": "You're no longer an admin", "demoted": "{who} is no longer an admin", "subjectMe": "You changed the group name to “{subject}”", "subject": "{by} changed the group name to “{subject}”", "subjectUnknown": "The group name changed to “{subject}”", "descriptionMe": "You changed the group description", "description": "{by} changed the group description", "descriptionUnknown": "The group description changed", "iconMe": "You changed this group's icon", "icon": "{by} changed this group's icon", "iconUnknown": "This group's icon changed", "announceOnMe": "You changed this group's settings to allow only admins to send messages", "announceOn": "{by} changed this group's settings to allow only admins to send messages", "announceOnUnknown": "Only admins can send messages to this group now", "announceOffMe": "You changed this group's settings to allow all members to send messages", "announceOff": "{by} changed this group's settings to allow all members to send messages", "announceOffUnknown": "All members can send messages to this group now", "lockedOnMe": "You changed this group's settings to allow only admins to edit the group info", "lockedOn": "{by} changed this group's settings to allow only admins to edit the group info", "lockedOnUnknown": "Only admins can edit the group info now", "lockedOffMe": "You changed this group's settings to allow all members to edit the group info", "lockedOff": "{by} changed this group's settings to allow all members to edit the group info", "lockedOffUnknown": "All members can edit the group info now", "ephemeralOnMe": "You turned on disappearing messages. New messages will disappear from this chat {span, select, day {24 hours after they are sent} week {7 days after they are sent} quarter {90 days after they are sent} other {after the time set}}.", "ephemeralOn": "{by} turned on disappearing messages. New messages will disappear from this chat {span, select, day {24 hours after they are sent} week {7 days after they are sent} quarter {90 days after they are sent} other {after the time set}}.", "ephemeralOnUnknown": "Disappearing messages were turned on. New messages will disappear from this chat {span, select, day {24 hours after they are sent} week {7 days after they are sent} quarter {90 days after they are sent} other {after the time set}}.", "ephemeralOffMe": "You turned off disappearing messages.", "ephemeralOff": "{by} turned off disappearing messages.", "ephemeralOffUnknown": "Disappearing messages were turned off."},

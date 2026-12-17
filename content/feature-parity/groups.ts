@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-12-14',
+  lastReviewed: '2026-12-16',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -59,6 +59,14 @@ const parity: ProductParity = {
         'A chat that is on several lines shows Reply from in the composer, on the line of the last message by default. Everything you send goes out on the line you pick, and lines that are disconnected or left the group can not be picked. A 1:1 can only be answered from lines that already have that chat',
         'Un chat que está en varias líneas muestra Responder desde en el campo de escribir, por defecto en la línea del último mensaje. Todo lo que mandes sale por la línea elegida, y no se pueden elegir líneas desconectadas o que salieron del grupo. Un 1:1 solo se responde por líneas que ya tienen ese chat',
         'Uma conversa que está em várias linhas mostra Responder de no campo de escrever, por padrão na linha da última mensagem. Tudo o que você manda sai pela linha escolhida, e não dá para escolher linhas desconectadas ou que saíram do grupo. Uma conversa 1:1 só é respondida por linhas que já têm essa conversa',
+      ],
+    }),
+    row('drafts-view', 'inbox', ['Drafts', 'Borradores', 'Rascunhos'], 'have', {
+      competitorHas: false,
+      detail: [
+        'Drafts in the sidebar lists every chat where you wrote something and did not send it in this tab, with the text and the chat. Open puts you in the chat with the text in the field; Discard removes it (with Undo); sending it or clearing the field takes it off the list. Drafts stay in the browser tab, like the draft in each chat',
+        'Borradores en la barra lateral lista cada chat donde escribiste algo y no lo mandaste en esta pestaña, con el texto y el chat. Abrir te lleva al chat con el texto en el campo; Descartar lo borra (con Deshacer); mandarlo o vaciar el campo lo saca de la lista. Los borradores quedan en la pestaña del navegador, como el borrador de cada chat',
+        'Rascunhos na barra lateral lista cada conversa em que você escreveu algo e não enviou nesta aba, com o texto e a conversa. Abrir leva para a conversa com o texto no campo; Descartar apaga (com Desfazer); enviar ou apagar o campo tira da lista. Os rascunhos ficam na aba do navegador, como o rascunho de cada conversa',
       ],
     }),
     row('line-colors', 'inbox', ['Color per line', 'Color por línea', 'Cor por linha'], 'have', {
@@ -196,6 +204,13 @@ const parity: ProductParity = {
         '@menções com autocompletar e aviso, editar e apagar, marcadas como internas no fio',
       ],
     }),
+    row('collision-detection', 'inbox', ['See who else has a chat open and who is replying', 'Ver quién más tiene un chat abierto y quién está respondiendo', 'Ver quem mais está com uma conversa aberta e quem está respondendo'], 'have', {
+      detail: [
+        'Like Front and Missive: above the composer, who else on the team has the chat open, and a warning when one of them is writing a reply. An internal note counts as viewing, and the same chat on another line counts as the same chat',
+        'Como Front y Missive: arriba del campo, quién más del equipo tiene el chat abierto, y un aviso cuando alguien está escribiendo una respuesta. Una nota interna cuenta como mirar, y el mismo chat en otra línea cuenta como el mismo chat',
+        'Como Front e Missive: acima do campo, quem mais da equipe está com a conversa aberta, e um aviso quando alguém está escrevendo uma resposta. Uma nota interna conta como ver, e a mesma conversa em outra linha conta como a mesma conversa',
+      ],
+    }),
     row('whatsapp-look', 'inbox', ['Looks and works like WhatsApp Web (bubbles, ticks, media, voice notes, drag and drop)', 'Se ve y se usa como WhatsApp Web (burbujas, tildes, media, notas de voz, arrastrar y soltar)', 'Parece e funciona como o WhatsApp Web (balões, tiques, mídia, mensagens de voz, arrastar e soltar)'], 'have', {
       detail: [
         'WhatsApp events show as a card (name, when, where, call link, description; struck through if canceled) with Add to calendar (.ics), and the chat list shows them with the calendar icon; who is going (going, maybe, not going, with names) shows on the card once our WhatsApp server runs patch 0019, answers that arrive with the history after linking or relinking count too, even when the event comes in a later part of the history or after the answer (the newest answer of each person wins), and Going, Maybe and Not going on the card answer from here, with your answer marked (needs patch 0020; without it the buttons stay disabled with a note to answer from the phone; tested with the fake provider and the encryption checked against Baileys, not yet with a real phone); an event changed or canceled on the phone after sending updates its card here too (new name, time or place, struck through if canceled) once our WhatsApp server runs patch 0021 (tested with the fake provider and the decryption checked against the whatsmeow scheme, not yet with a real phone). The quote of a reply shows up to 3 lines and ends in … when the message goes on. Photos and videos sent together show as one album. Voice notes and files show in the chat as soon as you send them and upload in the background. Any file type can be sent, like WhatsApp (a .gs, code, an .exe): it goes out as a document with its name, and what we cannot preview always downloads. Link previews like WhatsApp (large image, compact, while typing) and a personal Display setting (text size, list density, media size, previews) with a live preview, opened from the chat menu. Search messages inside a chat from the magnifier in the header (or Ctrl+Shift+F), on every line the chat is on: the results show the date, who wrote it and the text with the match marked, and a click takes you to the message even when it is older than what is loaded. A very long message shows cut with Read more, like WhatsApp Web, and opens whole when a search, quote or pin takes you to it. Phone numbers in international format, as on WhatsApp Web (+54 9 11 5555-0000). The chat follows the look chosen in Settings › Appearance (Current, Lines, Classic, Liquid or Retro), in light and dark mode: list, bubbles, panels, emoji panel and menus. A quote starts with the icon of what it quotes (photo, video, voice note, document, sticker, location, contact, poll) and shows the thumbnail of a photo, video or sticker on the right, also in the reply bar. Opening a chat with unread messages shows "N unread messages" before the first one and, when they do not fit on the screen, starts there; while you read further up, the button to go to the latest message counts what arrives. A link in a message wraps like WhatsApp: when it fits on a line it moves whole to the next one, and only a link longer than the bubble is cut.',
@@ -295,6 +310,13 @@ const parity: ProductParity = {
       ],
     }),
     row('filters', 'inbox', ['Filters: unread, unanswered, mine, label', 'Filtros: sin leer, sin responder, míos, etiqueta', 'Filtros: não lidas, sem resposta, minhas, etiqueta'], 'have'),
+    row('jump-to-date', 'inbox', ['Go to a date in a chat', 'Ir a una fecha en un chat', 'Ir para uma data numa conversa'], 'have', {
+      detail: [
+        'The calendar next to the field in Search messages (as in WhatsApp Web) takes you to the first message of the day you pick, loading older messages if needed. A day with no messages says so. On a phone the panel closes when you get there. Tested with the fake WhatsApp',
+        'El calendario al lado del campo en Buscar mensajes (como en WhatsApp Web) lleva al primer mensaje del día que elegís, trayendo los anteriores si hace falta. Un día sin mensajes lo dice. En el teléfono el panel se cierra al llegar. Probado con el WhatsApp de prueba',
+        'O calendário ao lado do campo em Buscar mensagens (como no WhatsApp Web) leva à primeira mensagem do dia que você escolhe, trazendo as anteriores se for preciso. Um dia sem mensagens avisa. No celular o painel fecha ao chegar. Testado com o WhatsApp de teste',
+      ],
+    }),
     row('message-search', 'inbox', ['Search chats and message text', 'Buscar chats y texto de mensajes', 'Buscar chats e texto das mensagens'], 'have', {
       detail: [
         'Search messages inside a chat opens on the side like WhatsApp Web when there is room: the conversation narrows and you can keep reading and typing. On a phone it covers the chat and closes when you pick a result',

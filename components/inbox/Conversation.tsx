@@ -11,6 +11,7 @@ import { EMAIL_ATTACHMENT_MAX_BYTES } from '@/lib/inbox/attachments-shared';
 import { chatName, phoneLabel } from './wa/util';
 import { parseRecipients, recipientLabel, recipientLine } from './email-recipients';
 import ScheduledList from './ScheduledList';
+import ChatViewers from '@/components/groups/wa/ChatViewers';
 import Composer, { type ComposerHandle, type ReplyContext } from './Composer';
 import { useInboxThreadCommands } from './slash-commands';
 import { useChatCommands } from '@/components/ui/useChatCommands';
@@ -725,6 +726,8 @@ const Conversation = forwardRef<
         onCancel={() => setBlockOf(null)}
       />
       <ScheduledList thread={thread} scheduled={scheduled} connected={connected} onChange={onScheduledChange} onError={onError} />
+      {/* Un hilo compartido con el equipo: quién más lo tiene abierto o está respondiendo (detección de colisiones). */}
+      <ChatViewers target={{ app: 'inbox', threadId: thread.id }} input={() => document.querySelector<HTMLTextAreaElement>('[data-testid="ib-composer-input"]')} />
       <Composer
         key={thread.id}
         ref={composerRef}

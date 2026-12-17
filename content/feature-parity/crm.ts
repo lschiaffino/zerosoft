@@ -9,7 +9,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'HubSpot',
   alsoCompared: ['Pipedrive', 'Attio'],
-  lastReviewed: '2026-12-16',
+  lastReviewed: '2026-12-17',
   areas: [
     { id: 'objects', label: { en: 'Objects and records', es: 'Objetos y registros', pt: 'Objetos e registros' } },
     { id: 'properties', label: { en: 'Properties', es: 'Propiedades', pt: 'Propriedades' } },
@@ -62,7 +62,7 @@ const parity: ProductParity = {
       id: 'products-line-items',
       area: 'objects',
       label: { en: 'Product library and deal line items', es: 'Catálogo de productos y líneas en el deal', pt: 'Catálogo de produtos e itens no negócio' },
-      detail: { en: 'Products with name, SKU, description, one price and currency, monthly or yearly billing and tax; line items with quantity, percent discount and tax. Missing: unit cost and margin, a price per currency, term length, fixed-amount discounts and product folders', es: 'Productos con nombre, SKU, descripción, un precio y moneda, cobro mensual o anual e impuesto; líneas con cantidad, descuento porcentual e impuesto. Falta: costo unitario y margen, un precio por moneda, plazo, descuentos de monto fijo y carpetas de productos', pt: 'Produtos com nome, SKU, descrição, um preço e moeda, cobrança mensal ou anual e imposto; itens com quantidade, desconto percentual e imposto. Falta: custo unitário e margem, um preço por moeda, prazo, descontos de valor fixo e pastas de produtos' },
+      detail: { en: 'Products with name, SKU, description, one price and currency, unit cost (with its margin in the catalog), monthly or yearly billing and tax; line items with quantity, a percent or fixed per-unit discount, tax, unit cost and a term in months for recurring lines (the line total covers every billing period of the term) (copied from the product in the deal currency, editable), with the margin of each line and of the deal from the lines that have a cost, kept out of quotes. Missing: a price per currency and product folders', es: 'Productos con nombre, SKU, descripción, un precio y moneda, costo unitario (con su margen en el catálogo), cobro mensual o anual e impuesto; líneas con cantidad, descuento porcentual o de monto fijo por unidad, impuesto, costo unitario y plazo en meses para las recurrentes (el total de la línea cubre todos los cobros del plazo) (copiado del producto en la moneda del deal, editable), con el margen de cada línea y del deal según las líneas que tienen costo, fuera de los quotes. Falta: un precio por moneda y carpetas de productos', pt: 'Produtos com nome, SKU, descrição, um preço e moeda, custo unitário (com sua margem no catálogo), cobrança mensal ou anual e imposto; itens com quantidade, desconto percentual ou de valor fixo por unidade, imposto, custo unitário e prazo em meses para os recorrentes (o total do item cobre todas as cobranças do prazo) (copiado do produto na moeda do negócio, editável), com a margem de cada item e do negócio pelos itens que têm custo, fora das cotações. Falta: um preço por moeda e pastas de produtos' },
       status: 'partial',
       competitorHas: true,
     },

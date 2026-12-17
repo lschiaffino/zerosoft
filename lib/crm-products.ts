@@ -17,7 +17,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { CrmRefError } from './crm-refs';
 import { cleanSignatureImage, getQuoteSignature, quoteContentHash } from './crm-quote-sign';
 import { getCurrencyContext, getCrmSettings } from './crm-currency';
-import { convertAmount, lineTotals, roundMoney, sumLines, type DocTotals, type LineTotals } from './crm-money';
+import { convertAmount, lineMargin, lineTotals, roundMoney, sumLines, sumMargin, type DocTotals, type LineTotals, type Margin } from './crm-money';
 import { RECURRING_INTERVALS, type RecurringInterval } from './crm-constants';
 import {
   getDb,
@@ -57,6 +57,8 @@ export interface ProductInput {
   currency?: string;
   recurring?: RecurringInterval;
   taxPct?: number;
+  /** Costo de una unidad en la moneda del producto; null lo borra. */
+  unitCost?: number | null;
   active?: boolean;
 }
 
@@ -113,8 +115,8 @@ export async function createProduct(userId: string, data: ProductInput, db: Db =
   const currency = (data.currency || (await getCrmSettings(userId, db)).baseCurrency).toUpperCase();
   await db
     .prepare(
-      `INSERT INTO crm_products (id, user_id, name, sku, description, price, currency, recurring, tax_pct, active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO crm_products (id, user_id, name, sku, description, price, currency, recurring, tax_pct, unit_cost, active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -126,6 +128,7 @@ export async function createProduct(userId: string, data: ProductInput, db: Db =
       currency,
       normRecurring(data.recurring),
       data.taxPct ?? 0,
+      data.unitCost === null || data.unitCost === undefined ? null : roundMoney(data.unitCost, currency),
       data.active === false ? 0 : 1,
       nowDb(),
       nowDb(),
@@ -141,6 +144,7 @@ const PRODUCT_COLS: Record<keyof ProductInput, string> = {
   currency: 'currency',
   recurring: 'recurring',
   taxPct: 'tax_pct',
+  unitCost: 'unit_cost',
   active: 'active',
 };
 
@@ -152,11 +156,12 @@ export async function updateProduct(
 ): Promise<CrmProductRow | null> {
   const existing = await getProduct(userId, id, db);
   if (!existing) return null;
-  const sets: Array<[string, string | number]> = [];
+  const sets: Array<[string, string | number | null]> = [];
   for (const [key, col] of Object.entries(PRODUCT_COLS) as Array<[keyof ProductInput, string]>) {
     const v = data[key];
     if (v === undefined) continue;
-    if (key === 'active') sets.push([col, v ? 1 : 0]);
+    if (key === 'unitCost') sets.push([col, v === null ? null : roundMoney(Number(v), String(data.currency ?? existing.currency))]);
+    else if (key === 'active') sets.push([col, v ? 1 : 0]);
     else if (key === 'currency') sets.push([col, String(v).toUpperCase()]);
     else if (key === 'recurring') sets.push([col, normRecurring(String(v))]);
     else if (typeof v === 'string') sets.push([col, key === 'description' ? v : v.trim()]);
@@ -187,17 +192,30 @@ export interface LineItemInput {
   quantity?: number;
   unitPrice?: number;
   discountPct?: number;
+  /** Descuento fijo por unidad en la moneda del deal; 0 lo saca. */
+  discountAmount?: number;
+  /** Plazo en meses de una línea recurrente; null lo saca (un período). */
+  termMonths?: number | null;
   taxPct?: number;
+  /** Costo de una unidad en la moneda del deal; null lo borra. */
+  unitCost?: number | null;
   recurring?: RecurringInterval;
   position?: number;
 }
 
-export type LineItemWithTotals = CrmLineItemRow & LineTotals;
+/** La línea con sus totales y, si tiene costo, su margen (null si no). */
+export type LineItemWithTotals = CrmLineItemRow & LineTotals & { margin: Margin | null };
+
+function withTotals(row: CrmLineItemRow, currency: string): LineItemWithTotals {
+  return { ...row, ...lineTotals(row, currency), margin: lineMargin(row, currency) };
+}
 
 export interface DealLineSummary {
   currency: string;
   items: LineItemWithTotals[];
   totals: DocTotals;
+  /** Margen de las líneas con costo; null si ninguna lo tiene. Interno: no va al quote. */
+  margin: (Margin & { covered: number }) | null;
   amountOverride: boolean;
 }
 
@@ -217,11 +235,12 @@ export async function listLineItems(userId: string, dealId: string, db: Db = get
   const rows = (await db
     .prepare('SELECT * FROM crm_line_items WHERE deal_id = ? AND user_id = ? ORDER BY position ASC, created_at ASC')
     .all(dealId, userId)) as CrmLineItemRow[];
-  const items = rows.map((r) => ({ ...r, ...lineTotals(r, deal.currency) }));
+  const items = rows.map((r) => withTotals(r, deal.currency));
   return {
     currency: deal.currency,
     items,
     totals: sumLines(rows, deal.currency),
+    margin: sumMargin(rows, deal.currency),
     amountOverride: !!deal.amount_override,
   };
 }
@@ -233,7 +252,7 @@ export async function listLineItems(userId: string, dealId: string, db: Db = get
 export async function recalcDealAmount(userId: string, dealId: string, db: Db = getDb()): Promise<number> {
   const deal = await ownedDeal(userId, dealId, db);
   const rows = (await db
-    .prepare('SELECT quantity, unit_price, discount_pct, tax_pct FROM crm_line_items WHERE deal_id = ?')
+    .prepare('SELECT quantity, unit_price, discount_pct, discount_amount, term_months, recurring, tax_pct FROM crm_line_items WHERE deal_id = ?')
     .all(dealId)) as CrmLineItemRow[];
   if (!rows.length || deal.amount_override) return deal.amount;
   const amount = sumLines(rows, deal.currency).net;
@@ -256,6 +275,7 @@ export async function addLineItem(
   let unitPrice = data.unitPrice;
   let taxPct = data.taxPct;
   let recurring = data.recurring;
+  let unitCost = data.unitCost;
   if (data.productId) {
     const product = await getProduct(userId, data.productId, db);
     if (!product) throw new CrmRefError('invalid_product');
@@ -264,9 +284,13 @@ export async function addLineItem(
     description ||= product.description;
     taxPct ??= product.tax_pct;
     recurring ??= product.recurring;
-    if (unitPrice === undefined) {
+    if (unitPrice === undefined || (unitCost === undefined && product.unit_cost !== null)) {
       const ctx = await getCurrencyContext(userId, db);
-      unitPrice = convertAmount(product.price, product.currency, deal.currency, ctx) ?? product.price;
+      if (unitPrice === undefined) unitPrice = convertAmount(product.price, product.currency, deal.currency, ctx) ?? product.price;
+      // El costo sigue al precio: sin tipo de cambio queda el número del producto, como el precio.
+      if (unitCost === undefined && product.unit_cost !== null) {
+        unitCost = convertAmount(product.unit_cost, product.currency, deal.currency, ctx) ?? product.unit_cost;
+      }
     }
   }
   if (!name) throw new CrmRefError('missing_name');
@@ -278,8 +302,8 @@ export async function addLineItem(
   await db
     .prepare(
       `INSERT INTO crm_line_items (id, user_id, deal_id, product_id, name, sku, description, quantity, unit_price,
-         discount_pct, tax_pct, recurring, position, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         discount_pct, discount_amount, term_months, tax_pct, unit_cost, recurring, position, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -292,7 +316,10 @@ export async function addLineItem(
       data.quantity ?? 1,
       roundMoney(unitPrice ?? 0, deal.currency),
       data.discountPct ?? 0,
+      roundMoney(data.discountAmount ?? 0, deal.currency),
+      data.termMonths ?? null,
       taxPct ?? 0,
+      unitCost === null || unitCost === undefined ? null : roundMoney(unitCost, deal.currency),
       normRecurring(recurring),
       data.position ?? maxPos + 1,
       ts,
@@ -300,7 +327,7 @@ export async function addLineItem(
     );
   await recalcDealAmount(userId, dealId, db);
   const row = (await db.prepare('SELECT * FROM crm_line_items WHERE id = ?').get(id)) as CrmLineItemRow;
-  return { ...row, ...lineTotals(row, deal.currency) };
+  return withTotals(row, deal.currency);
 }
 
 const LINE_COLS: Record<string, string> = {
@@ -310,7 +337,10 @@ const LINE_COLS: Record<string, string> = {
   quantity: 'quantity',
   unitPrice: 'unit_price',
   discountPct: 'discount_pct',
+  discountAmount: 'discount_amount',
+  termMonths: 'term_months',
   taxPct: 'tax_pct',
+  unitCost: 'unit_cost',
   recurring: 'recurring',
   position: 'position',
 };
@@ -327,12 +357,14 @@ export async function updateLineItem(
     .prepare('SELECT * FROM crm_line_items WHERE id = ? AND deal_id = ? AND user_id = ?')
     .get(itemId, dealId, userId)) as CrmLineItemRow | undefined;
   if (!existing) return null;
-  const sets: Array<[string, string | number]> = [];
+  const sets: Array<[string, string | number | null]> = [];
   for (const [key, col] of Object.entries(LINE_COLS)) {
     const v = (data as Record<string, unknown>)[key];
     if (v === undefined) continue;
     if (key === 'name' && !String(v).trim()) throw new CrmRefError('missing_name');
-    if (key === 'unitPrice') sets.push([col, roundMoney(Number(v), deal.currency)]);
+    if (key === 'unitCost') sets.push([col, v === null ? null : roundMoney(Number(v), deal.currency)]);
+    else if (key === 'unitPrice' || key === 'discountAmount') sets.push([col, roundMoney(Number(v), deal.currency)]);
+    else if (key === 'termMonths') sets.push([col, v === null ? null : Number(v)]);
     else if (key === 'recurring') sets.push([col, normRecurring(String(v))]);
     else sets.push([col, typeof v === 'string' && key !== 'description' ? v.trim() : (v as string | number)]);
   }
@@ -343,7 +375,7 @@ export async function updateLineItem(
     await recalcDealAmount(userId, dealId, db);
   }
   const row = (await db.prepare('SELECT * FROM crm_line_items WHERE id = ?').get(itemId)) as CrmLineItemRow;
-  return { ...row, ...lineTotals(row, deal.currency) };
+  return withTotals(row, deal.currency);
 }
 
 export async function deleteLineItem(userId: string, dealId: string, itemId: string, db: Db = getDb()): Promise<boolean> {
@@ -366,6 +398,10 @@ export interface QuoteItemSnapshot {
   quantity: number;
   unit_price: number;
   discount_pct: number;
+  /** Descuento fijo por unidad; ausente en los quotes anteriores. */
+  discount_amount?: number;
+  /** Plazo en meses; ausente o null = un período. */
+  term_months?: number | null;
   tax_pct: number;
   recurring: string;
   subtotal: number;
@@ -429,6 +465,8 @@ async function snapshotItems(userId: string, dealId: string, db: Db): Promise<{ 
     quantity: i.quantity,
     unit_price: i.unit_price,
     discount_pct: i.discount_pct,
+    discount_amount: i.discount_amount ?? 0,
+    term_months: i.term_months ?? null,
     tax_pct: i.tax_pct,
     recurring: i.recurring,
     subtotal: i.subtotal,

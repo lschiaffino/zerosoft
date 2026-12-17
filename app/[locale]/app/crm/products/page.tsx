@@ -83,6 +83,7 @@ export default async function ProductsPage(props: ProductsPageProps) {
             currency: p.currency,
             recurring: p.recurring,
             tax_pct: p.tax_pct,
+            unit_cost: p.unit_cost,
             active: p.active,
           }))}
           locale={locale}

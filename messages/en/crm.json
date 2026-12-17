@@ -2123,7 +2123,8 @@
       "recurring": "Billing",
       "taxPct": "Tax %",
       "sku": "SKU",
-      "description": "Description"
+      "description": "Description",
+      "unitCost": "Unit cost"
     },
     "table": {
       "name": "Name",
@@ -2131,7 +2132,9 @@
       "price": "Price",
       "recurring": "Billing",
       "tax": "Tax",
-      "status": "Status"
+      "status": "Status",
+      "unitCost": "Unit cost",
+      "margin": "Margin"
     },
     "export": {
       "id": "Product ID",
@@ -2172,7 +2175,17 @@
     "replaceTitle": "Replace the deal amount?",
     "replaceBody": "This deal has an amount of {amount} entered by hand. With line items, the amount becomes their total. You can keep {amount} as a manual amount instead.",
     "keepAmount": "Keep {amount}",
-    "useItems": "Use the line items total"
+    "useItems": "Use the line items total",
+    "unitCost": "Unit cost",
+    "margin": "Margin",
+    "marginShort": "Margin {amount} · {pct}%",
+    "marginCovered": "({covered} of {count} items have a cost)",
+    "discountType": "Discount type",
+    "discountTypePct": "%",
+    "discountTypeAmount": "{currency} per unit",
+    "termMonths": "Term (months)",
+    "termOneTime": "One-time",
+    "periodsNote": "{months}-month term"
   },
   "quotes": {
     "title": "Quotes",

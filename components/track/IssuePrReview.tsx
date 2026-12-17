@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -11,6 +11,7 @@ import {
   diffTokens,
   lineKey,
   splitRows,
+  lineNoDigits,
   splitSuggestions,
   suggestionBlock,
   type DiffSide,
@@ -585,7 +586,7 @@ export default function IssuePrReview({
                   ) : (
                     <div className="track-pr-scroll" tabIndex={0} role="region" aria-label={f.path}>
                       {diffView === 'split' ? (
-                        <table className="track-pr-table track-pr-split" data-testid="track-pr-split">
+                        <table className="track-pr-table track-pr-split" data-testid="track-pr-split" style={{ '--track-pr-ln-ch': lineNoDigits(f.lines) } as CSSProperties}>
                           {/* Con table-layout: fixed los anchos salen de la primera fila, que suele ser el @@ de seis
                               columnas: sin esto los números ocupaban un sexto cada uno y el código quedaba angosto. */}
                           <colgroup>

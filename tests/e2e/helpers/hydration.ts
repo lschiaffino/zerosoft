@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /**
  * Para cazar un error #418 de hidratación ("HTML": el árbol del servidor no es
@@ -216,6 +216,26 @@ export async function hydrationReport(page: Page): Promise<string> {
  * Para el handler de pageerror: devuelve el mensaje y, si es un #418, le suma
  * el resumen apenas lo tiene (en el mismo lugar del arreglo de errores).
  */
+/**
+ * Espera a que React haya hidratado este elemento (le puso sus props, con los
+ * handlers). Antes de eso el HTML del servidor ya se ve y se puede enfocar,
+ * pero un Enter o un clic no hace nada: se pierde. Es la señal que hay que
+ * esperar antes de usar el teclado sobre un control recién cargado
+ * (crm-advanced-filters a 390 en CI, 2026-12-16: Enter sobre el botón antes de
+ * hidratar y el panel nunca abrió, en los dos intentos).
+ */
+export async function waitForHydrated(locator: Locator): Promise<void> {
+  await locator.waitFor();
+  await locator.evaluate(
+    (el) =>
+      new Promise<void>((resolve) => {
+        const ready = () => Object.keys(el).some((k) => k.startsWith('__reactProps$'));
+        const tick = () => (ready() ? resolve() : requestAnimationFrame(tick));
+        tick();
+      }),
+  );
+}
+
 export function withHydrationReport(page: Page, errors: string[], message: string): string {
   if (/#418|#423|Hydration/i.test(message)) {
     const at = errors.length;

@@ -63,6 +63,7 @@ import RichText from './wa/RichText';
 import LongText, { openReadMore } from './wa/LongText';
 import { useEmojiSuggest } from './wa/useEmojiSuggest';
 import UndoSendBar from '@/components/chat-style/UndoSendBar';
+import ChatViewers from './wa/ChatViewers';
 import { useChatDisplay } from '@/components/chat-style/ChatStyle';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import { AttachPreview, EmojiPicker, MediaViewer, MessageInfo, preloadChatPanels, preloadEmoji } from './wa/lazy-panels';
@@ -138,7 +139,7 @@ import {
   Note,
   Search as SearchIcon,
 } from './wa/icons';
-import { ChatSearchPanel, useChatSearchShortcut, type ChatSearchFn, type ChatSearchHitView } from './wa/ChatSearch';
+import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, type ChatSearchHitView, type JumpToDateFn } from './wa/ChatSearch';
 import { useWaShortcuts } from './wa/wa-shortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
 import { orderMessageMenu } from './wa/message-menu-order';
@@ -1620,6 +1621,32 @@ export default function ChatThread(props: ThreadProps) {
     requestAnimationFrame(go);
   }
 
+  /**
+   * Ir a una fecha (el calendario de la búsqueda, como en WhatsApp Web): el primer mensaje de ese día. Se piden los de
+   * antes del día siguiente y, si el día no entra en una página, los anteriores hasta su comienzo; después se va como
+   * a un resultado de la búsqueda (se cargan los anteriores hasta llegar).
+   */
+  const jumpToDate: JumpToDateFn = async (day, covering) => {
+    const bounds = dayBounds(day);
+    if (!bounds) return 'error';
+    let target: MessageDto | null = null;
+    let before = bounds.end;
+    for (let page = 0; page < 6; page++) {
+      const res = await api<{ messages: MessageDto[] }>(`/api/groups/chats/${chat.id}/messages?limit=500&before=${encodeURIComponent(before)}`);
+      if (!res.data) return 'error';
+      const list = res.data.messages;
+      const inDay = list.filter((m) => parseDbUtc(m.createdAt).getTime() >= Date.parse(bounds.start));
+      if (inDay.length) target = inDay[0];
+      // El día sigue antes de esta página: se piden los anteriores.
+      if (list.length < 500 || inDay.length < list.length) break;
+      before = olderCursor(list[0]);
+    }
+    if (!target) return 'none';
+    const found = target;
+    await jumpToHit({ id: found.id, sentAt: found.createdAt, fromMe: false, senderName: '', snippet: '' }, covering);
+    return 'ok';
+  };
+
   async function copyText(m: MessageDto) {
     try {
       await navigator.clipboard.writeText(waText(m));
@@ -3035,10 +3062,12 @@ export default function ChatThread(props: ThreadProps) {
           )}
         </div>
 
+        {/* Quién más del equipo tiene el chat abierto o está respondiendo (detección de colisiones). */}
+        {!props.sample && <ChatViewers target={{ app: 'lines', chatId: chat.id }} input={() => inputRef.current} replying={mode === 'reply'} />}
         <ScheduledStrip chatId={chat.id} onToast={showToast} />
         <UndoSendBar scope={`lines:${chat.id}`} onUndone={() => inputRef.current?.focus()} />
         {searchOpen && (
-          <ChatSearchPanel chatKey={chat.id} chatName={chat.name} group={chat.kind === 'group'} search={searchChat} onPick={(h, covering) => void jumpToHit(h, covering)} onClose={() => setSearchOpen(false)} />
+          <ChatSearchPanel chatKey={chat.id} chatName={chat.name} group={chat.kind === 'group'} search={searchChat} onPick={(h, covering) => void jumpToHit(h, covering)} onJumpToDate={jumpToDate} onClose={() => setSearchOpen(false)} />
         )}
 
         <div

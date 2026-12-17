@@ -19,6 +19,7 @@ import {
   reviewPayload,
   reviewStateOf,
   splitRows,
+  lineNoDigits,
   splitSuggestions,
   suggestionBlock,
 } from '@/lib/track-pr-review-core';
@@ -285,6 +286,14 @@ describe('vista dividida del diff', () => {
       { kind: 'add' as const, text: 'c', oldNo: null, newNo: 2 },
     ];
     expect(splitRows(lines).map((r) => (r.kind === 'pair' ? `${r.left?.text ?? '·'}|${r.right?.text ?? '·'}` : 'hunk'))).toEqual(['·|a', 'b|c']);
+  });
+
+  it('la columna de números mide las cifras del número más largo, con un mínimo de dos', () => {
+    const at = (oldNo: number | null, newNo: number | null) => ({ kind: 'ctx' as const, text: '', oldNo, newNo });
+    expect(lineNoDigits([at(1, 1), at(2, 2)])).toBe(2);
+    expect(lineNoDigits([{ kind: 'hunk' as const, text: '@@', oldNo: null, newNo: null }, at(98, 1203)])).toBe(4);
+    expect(lineNoDigits([at(10450, null)])).toBe(5);
+    expect(lineNoDigits([])).toBe(2);
   });
 });
 
