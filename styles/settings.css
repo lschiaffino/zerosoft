@@ -763,3 +763,15 @@ dialog.st-kb-drawer { width: min(560px, 100vw); }
   .st-req-row { grid-template-columns: minmax(0, 1fr); }
   .st-req-meta { justify-content: flex-start; }
 }
+/* Admin › Abuso: suspender cuentas (y el resto de las herramientas contra el mal uso). */
+.st-abuse-section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.st-abuse-h { margin: 0; font-size: 1rem; font-weight: 600; }
+.st-abuse-form { display: flex; flex-direction: column; gap: 12px; max-width: 520px; }
+.st-abuse-note { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-1); }
+.st-abuse-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.st-abuse-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.st-abuse-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.st-abuse-email { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .st-abuse-item { flex-direction: column; align-items: stretch; }
+}

@@ -57,7 +57,8 @@ export async function validateApiKeyAuth(rawKey: string): Promise<ApiKeyAuth | n
   if (!row) return null;
   await db.prepare(`UPDATE api_keys SET last_used_at = datetime('now') WHERE id = ?`).run(row.id);
   const user = (await db.prepare('SELECT * FROM users WHERE id = ?').get(row.user_id)) as UserRow | undefined;
-  if (!user) return null;
+  // Workspace suspendido (lib/account-suspension.ts): sus keys no sirven.
+  if (!user || user.suspended_at) return null;
   const personId = row.created_by ?? row.user_id;
   const scopes = parseScopes(row.scopes);
   if (personId === row.user_id) {
@@ -68,7 +69,10 @@ export async function validateApiKeyAuth(rawKey: string): Promise<ApiKeyAuth | n
   // salió (o es guest) no sirve, y solo conserva los scopes de sus apps.
   const access = await personAppAccess(row.user_id, personId);
   if (!access) return null;
-  const blocked = await blockedAppsFor({ ownerId: user.id, personId, role: access.role, email: await personEmail(personId) });
+  const person = await personRow(personId);
+  // La persona que creó la key está suspendida: tampoco sirve.
+  if (!person || person.suspended_at) return null;
+  const blocked = await blockedAppsFor({ ownerId: user.id, personId, role: access.role, email: person.email });
   return { user, personId, role: access.role, scopes: scopesWithoutApps(scopesForApps(scopes, access.apps), blocked) };
 }
 
@@ -99,9 +103,8 @@ export async function personAppAccess(ownerId: string, personId: string): Promis
   return { role, apps: [...new Set(lists.flatMap((l) => (l === '*' ? [] : l)))] };
 }
 
-async function personEmail(personId: string): Promise<string | null> {
-  const row = (await getDb().prepare('SELECT email FROM users WHERE id = ?').get(personId)) as { email: string } | undefined;
-  return row?.email ?? null;
+async function personRow(personId: string): Promise<{ email: string; suspended_at: string | null } | undefined> {
+  return (await getDb().prepare('SELECT email, suspended_at FROM users WHERE id = ?').get(personId)) as { email: string; suspended_at: string | null } | undefined;
 }
 
 /** Compat: solo el dueño del workspace. */
@@ -171,6 +174,7 @@ export async function requireApiUser(req: Request, scope: ApiScope): Promise<Api
 
 /** Una operación v1 invocada desde el MCP: la persona vale lo mismo que con una key suya en ese workspace. */
 async function delegatedApiAuth(d: NonNullable<ReturnType<typeof delegatedIdentity>>, scope: ApiScope): Promise<ApiAuth> {
+  if (d.real.suspended_at) return { res: apiError(401, 'invalid_key', 'Invalid or revoked API key.') };
   const { owner, workspace } = await resolveWorkspace(d.real);
   const denied = (): ApiAuth => ({ res: apiError(403, 'insufficient_scope', `This connection is missing the "${scope}" scope.`) });
   if (d.pinnedTeamId && workspace.id !== d.pinnedTeamId) return denied();

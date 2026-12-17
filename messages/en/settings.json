@@ -392,6 +392,29 @@
       "soon": "Coming soon",
       "live": "Shipped: {notified} of {total} notified",
       "csv": "CSV"
+    },
+    "abuse": {
+      "nav": "Abuse",
+      "desc": "Suspend accounts that misuse zerosoft. A suspended account can't sign in, its keys and connections stop working, its public pages stop loading and its sent Sign envelopes are voided without emailing anyone. Only ADMIN_EMAILS see this.",
+      "suspendTitle": "Suspend an account",
+      "suspendHelp": "By email or user id. It is recorded in the security log with your name.",
+      "target": "Email or user id",
+      "reason": "Internal note",
+      "suspend": "Suspend",
+      "listTitle": "Suspended accounts",
+      "emptyTitle": "No suspended accounts",
+      "emptyBody": "Accounts you suspend show up here, with a button to reactivate them.",
+      "since": "Since {date}",
+      "unsuspend": "Reactivate",
+      "unsuspendFor": "Reactivate {email}",
+      "doneSuspended": "Account suspended. {voided, plural, =0 {No envelopes to void.} one {# envelope voided.} other {# envelopes voided.}}",
+      "doneUnsuspended": "Account reactivated. It has to sign in again.",
+      "errors": {
+        "not_found": "There is no account with that email or id.",
+        "self": "You can't suspend your own account.",
+        "already": "That account is already suspended.",
+        "not_suspended": "That account is not suspended."
+      }
     }
   },
   "groups": {
@@ -1929,7 +1952,9 @@
         "saml_blocked": "Blocked by SSO",
         "saml_config": "SSO settings changed",
         "saml_domain_verify": "Domain verified for SSO",
-        "saml_domain_lost": "Domain verified by another workspace"
+        "saml_domain_lost": "Domain verified by another workspace",
+        "account_suspended": "Account suspended",
+        "account_unsuspended": "Account reactivated"
       }
     },
     "errors": {

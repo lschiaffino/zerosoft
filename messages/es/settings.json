@@ -392,6 +392,29 @@
       "soon": "Próximamente",
       "live": "Salió: avisadas {notified} de {total}",
       "csv": "CSV"
+    },
+    "abuse": {
+      "nav": "Abuso",
+      "desc": "Suspendé cuentas que usan mal zerosoft. Una cuenta suspendida no puede entrar, sus keys y conexiones dejan de andar, sus páginas públicas no cargan y sus sobres de Sign enviados se anulan sin mandarle un email a nadie. Solo lo ven los ADMIN_EMAILS.",
+      "suspendTitle": "Suspender una cuenta",
+      "suspendHelp": "Por email o id de usuario. Queda en el registro de seguridad con tu nombre.",
+      "target": "Email o id de usuario",
+      "reason": "Nota interna",
+      "suspend": "Suspender",
+      "listTitle": "Cuentas suspendidas",
+      "emptyTitle": "No hay cuentas suspendidas",
+      "emptyBody": "Las cuentas que suspendas aparecen acá, con un botón para reactivarlas.",
+      "since": "Desde el {date}",
+      "unsuspend": "Reactivar",
+      "unsuspendFor": "Reactivar {email}",
+      "doneSuspended": "Cuenta suspendida. {voided, plural, =0 {No había sobres para anular.} one {Se anuló # sobre.} other {Se anularon # sobres.}}",
+      "doneUnsuspended": "Cuenta reactivada. Tiene que volver a entrar.",
+      "errors": {
+        "not_found": "No hay ninguna cuenta con ese email o id.",
+        "self": "No podés suspender tu propia cuenta.",
+        "already": "Esa cuenta ya está suspendida.",
+        "not_suspended": "Esa cuenta no está suspendida."
+      }
     }
   },
   "groups": {
@@ -1929,7 +1952,9 @@
         "saml_blocked": "Bloqueo de SSO",
         "saml_config": "Cambió la configuración de SSO",
         "saml_domain_verify": "Dominio verificado para SSO",
-        "saml_domain_lost": "Otro workspace verificó el dominio"
+        "saml_domain_lost": "Otro workspace verificó el dominio",
+        "account_suspended": "Cuenta suspendida",
+        "account_unsuspended": "Cuenta reactivada"
       }
     },
     "errors": {

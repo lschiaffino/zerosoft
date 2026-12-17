@@ -9,6 +9,7 @@ import { isValidSlug, SLUG_REGEX } from './reserved';
 import { isValidUrl, normalizeUrl, shortDomain, shortUrl } from './utils';
 import { appHosts, isAppHost, isOwnDeploymentHost, normalizeHost } from './hosts';
 import { getVerifiedDomainByHost } from './link-domains';
+import { ownerSuspended } from './account-suspension';
 import { emitEvent } from './events';
 import type { BulkResultItem, BulkRow } from './link-bulk-csv';
 import {
@@ -82,9 +83,12 @@ export async function getLinkBySlug(slug: string, domainId: string | null = null
  * dominio propio verificado, ese dominio. Hosts desconocidos no resuelven nada.
  */
 export async function getLinkForHost(host: string | null, slug: string): Promise<LinkWithDomain | undefined> {
-  if (isAppHost(host)) return getLinkBySlug(slug, null);
-  const domain = await getVerifiedDomainByHost(host ?? '');
-  return domain ? getLinkBySlug(slug, domain.id) : undefined;
+  const domain = isAppHost(host) ? null : await getVerifiedDomainByHost(host ?? '');
+  if (!isAppHost(host) && !domain) return undefined;
+  const link = await getLinkBySlug(slug, domain?.id ?? null);
+  // Workspace suspendido (lib/account-suspension.ts): el link corto no redirige.
+  if (link && (await ownerSuspended(link.user_id))) return undefined;
+  return link;
 }
 
 export async function getUserLink(userId: string, id: string): Promise<LinkWithDomain | undefined> {

@@ -122,6 +122,8 @@ export function mfaEnabled(user: Pick<UserRow, 'mfa_enabled_at'>): boolean {
  * todas o tenga dos pasos).
  */
 export function sessionState(user: UserRow, sid: string | null, row: SessionRow | null, now = Date.now()): SessionState {
+  // Cuenta suspendida por el staff (lib/account-suspension.ts): ninguna sesión vale.
+  if (user.suspended_at) return 'invalid';
   if (!sid) {
     if (user.sessions_revoked_at || mfaEnabled(user)) return 'invalid';
     return 'ok';
@@ -442,6 +444,8 @@ export const SECURITY_ACTIONS = [
   'workspace.delete_requested',
   'workspace.delete_cancelled',
   'workspace.deleted',
+  'account.suspended',
+  'account.unsuspended',
 ] as const;
 export type SecurityAction = (typeof SECURITY_ACTIONS)[number];
 

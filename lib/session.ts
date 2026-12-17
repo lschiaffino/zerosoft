@@ -178,7 +178,8 @@ async function loadCurrentUser(): Promise<SessionUser | null> {
     ssoTeamId = gate.ssoTeamId;
     ownWorkspace = gate.ownWorkspace;
   }
-  if (!real) return null;
+  // Suspendida (también por la identidad de prueba o el MCP): como sin sesión.
+  if (!real || real.suspended_at) return null;
   // Espacio personal oculto (lib/personal-space.ts): quien es parte de un workspace cae en él.
   const { owner, team, workspace, role, apps, caps } = await resolveWorkspace(real, ownWorkspace, { hidePersonal: !(await personalSpaceEnabled()) });
   const expected = await requestHeader(WORKSPACE_HEADER);
@@ -255,6 +256,7 @@ export const sessionGate = cache(async (): Promise<SessionGate> => {
 });
 
 async function delegatedUser(d: NonNullable<ReturnType<typeof delegatedIdentity>>): Promise<SessionUser | null> {
+  if (d.real.suspended_at) return null;
   const { owner, team, workspace, role, apps, caps } = await resolveWorkspace(d.real);
   // Fijado a un workspace del que ya no es parte: sin acceso, nunca cae al propio.
   if (d.pinnedTeamId && workspace.id !== d.pinnedTeamId) return null;

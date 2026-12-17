@@ -11,6 +11,7 @@
 import { createHash, randomBytes } from 'crypto';
 import UAParser from 'ua-parser-js';
 import { getDb } from '../db';
+import { ownerSuspended } from '../account-suspension';
 import { verifyPassword } from '../links';
 import { contextFromHeaders } from '../track';
 import { isBotUserAgent } from '../analytics/bots';
@@ -84,7 +85,8 @@ export async function resolveLink(token: string): Promise<LinkRow | null> {
   if (!TOKEN_RE.test(token)) return null;
   const db = getDb();
   const link = (await db.prepare('SELECT * FROM send_links WHERE token_hash = ? AND deleted_at IS NULL').get(hashToken(token))) as LinkRow | undefined;
-  if (!link) return null;
+  // Workspace suspendido (lib/account-suspension.ts): el link no existe.
+  if (!link || (await ownerSuspended(link.workspace_id))) return null;
   if (link.document_id) {
     const d = (await db.prepare('SELECT id FROM send_documents WHERE id = ? AND deleted_at IS NULL').get(link.document_id)) as { id: string } | undefined;
     if (!d) return null;
