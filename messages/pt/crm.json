@@ -1092,7 +1092,11 @@
       "filtersHint": "Um registro se inscreve só se cumpre todos os filtros.",
       "addFilter": "Adicionar filtro",
       "remove": "Remover",
-      "removeFilter": "Remover o filtro {n}"
+      "removeFilter": "Remover o filtro {n}",
+      "group": "Grupo {n}",
+      "or": "ou",
+      "addGroup": "Adicionar grupo OU",
+      "groupsHint": "Um registro é inscrito quando cumpre todos os filtros de pelo menos um grupo."
     },
     "notify": {
       "recipients": "Avisar",
@@ -1205,7 +1209,8 @@
       "none": "Adicione pelo menos um critério. Os registros que cumprem todos se inscrevem.",
       "filtersHint": "Um registro se inscreve quando cumpre todos os critérios.",
       "add": "Adicionar critério",
-      "reenrollOn": "Um registro se inscreve de novo quando uma propriedade dos critérios muda e ele volta a cumpri-los, até 10 vezes por dia, e nunca enquanto ainda está neste workflow."
+      "reenrollOn": "Um registro se inscreve de novo quando uma propriedade dos critérios muda e ele volta a cumpri-los, até 10 vezes por dia, e nunca enquanto ainda está neste workflow.",
+      "groupsHint": "Um registro é inscrito quando cumpre todos os critérios de pelo menos um grupo."
     },
     "backfill": {
       "button": "Inscrever os registros que já cumprem os critérios",

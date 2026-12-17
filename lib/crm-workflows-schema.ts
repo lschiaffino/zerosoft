@@ -3,7 +3,7 @@
  */
 import { z } from 'zod';
 import { TRIGGER_TYPES, ACTION_TYPES } from './crm-workflows';
-import { BRANCH_OPS, CONDITION_ENTITIES, CRITERIA_TRIGGER, MAX_FILTERS } from './crm-workflow-rules';
+import { BRANCH_OPS, CONDITION_ENTITIES, CRITERIA_TRIGGER, MAX_FILTERS, MAX_FILTER_GROUPS } from './crm-workflow-rules';
 
 const id = z.string().min(1).max(64);
 const shortText = z.string().trim().max(500);
@@ -33,6 +33,8 @@ const conditionSchema = z.object({
   field: z.string().trim().min(1).max(100),
   op: z.enum(BRANCH_OPS),
   value: z.string().max(500).optional(),
+  /** Grupo O (0 = el primero): todas las de un grupo, alcanza con un grupo. */
+  group: z.number().int().min(0).max(MAX_FILTER_GROUPS - 1).optional(),
 });
 
 /**
@@ -44,7 +46,7 @@ function criteriaHaveFilters(w: { triggers?: Array<{ type: string }>; settings?:
   return (w.settings?.filters?.length ?? 0) > 0;
 }
 
-/** Inscripción: reinscripción y filtros (todos se cumplen). */
+/** Inscripción: reinscripción y filtros (todos los de un grupo; alcanza con un grupo). */
 const settingsSchema = z.object({
   reenroll: z.boolean().optional(),
   filters: z.array(conditionSchema).max(MAX_FILTERS).optional(),

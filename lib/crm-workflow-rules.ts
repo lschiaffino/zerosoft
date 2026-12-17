@@ -18,12 +18,18 @@ export interface EnrollCondition {
   field: string;
   op: BranchOp;
   value?: string;
+  /**
+   * Grupo de la condición (filtros de inscripción), como los grupos de HubSpot:
+   * dentro de un grupo se cumplen todas (AND) y alcanza con un grupo (OR).
+   * Sin grupo es el 0, así los workflows de antes son un solo grupo.
+   */
+  group?: number;
 }
 
 export interface WorkflowSettings {
   /** Un registro puede volver a entrar cuando se cumple de nuevo el disparador. */
   reenroll: boolean;
-  /** Todas se tienen que cumplir para inscribir (AND). */
+  /** Todas las de un grupo se tienen que cumplir para inscribir (AND); alcanza con un grupo (OR). */
   filters: EnrollCondition[];
 }
 
@@ -38,6 +44,8 @@ export const STUCK_RUN_MINUTES = 60;
 /** Espera más larga: 30 días. */
 export const MAX_DELAY_MINUTES = 60 * 24 * 30;
 export const MAX_FILTERS = 10;
+/** Grupos de filtros unidos por O. */
+export const MAX_FILTER_GROUPS = 5;
 
 export const DELAY_UNITS = ['minutes', 'hours', 'days'] as const;
 export type DelayUnit = (typeof DELAY_UNITS)[number];
@@ -59,7 +67,76 @@ export function parseCondition(v: unknown): EnrollCondition | null {
   if (!field) return null;
   const op = (BRANCH_OPS as readonly string[]).includes(str(v.op)) ? (str(v.op) as BranchOp) : 'equals';
   const value = str(v.value).slice(0, 500);
-  return op === 'is_set' || op === 'is_not_set' ? { entity, field, op } : { entity, field, op, value };
+  const base: EnrollCondition = op === 'is_set' || op === 'is_not_set' ? { entity, field, op } : { entity, field, op, value };
+  const group = Number(v.group);
+  if (Number.isInteger(group) && group > 0 && group < MAX_FILTER_GROUPS) base.group = group;
+  return base;
+}
+
+/** Grupo de una condición (0 si no tiene). */
+export function conditionGroup(c: Pick<EnrollCondition, 'group'>): number {
+  const g = Number(c.group ?? 0);
+  return Number.isInteger(g) && g > 0 && g < MAX_FILTER_GROUPS ? g : 0;
+}
+
+/**
+ * Las condiciones partidas en sus grupos, en el orden del primer uso de cada
+ * grupo. Sin condiciones, ningún grupo.
+ */
+export function filterGroups<T extends Pick<EnrollCondition, 'group'>>(filters: readonly T[]): T[][] {
+  const byGroup = new Map<number, T[]>();
+  for (const f of filters) {
+    const g = conditionGroup(f);
+    const list = byGroup.get(g);
+    if (list) list.push(f);
+    else byGroup.set(g, [f]);
+  }
+  return [...byGroup.values()];
+}
+
+/**
+ * ¿Se cumplen los filtros? Alcanza con que se cumplan todas las condiciones
+ * de un grupo. Sin filtros, sí. `test` evalúa una condición.
+ */
+export async function matchesFilterGroups<T extends Pick<EnrollCondition, 'group'>>(
+  filters: readonly T[],
+  test: (c: T) => boolean | Promise<boolean>,
+): Promise<boolean> {
+  const groups = filterGroups(filters);
+  if (!groups.length) return true;
+  for (const g of groups) {
+    let all = true;
+    for (const c of g) {
+      if (!(await test(c))) {
+        all = false;
+        break;
+      }
+    }
+    if (all) return true;
+  }
+  return false;
+}
+
+/**
+ * Grupos renumerados 0, 1, 2… por orden de aparición (al borrar el último
+ * filtro de un grupo quedan huecos), y el grupo 0 sin la clave. Para guardar.
+ */
+export function normalizeFilterGroups<T extends EnrollCondition>(filters: readonly T[]): T[] {
+  const ids = new Map<number, number>();
+  for (const f of filters) if (!ids.has(conditionGroup(f))) ids.set(conditionGroup(f), ids.size);
+  return filters.map((f) => {
+    const out = { ...f };
+    const g = ids.get(conditionGroup(f)) ?? 0;
+    if (g) out.group = g;
+    else delete out.group;
+    return out;
+  });
+}
+
+/** Igual que matchesFilterGroups, sin promesas (lo que se evalúa en memoria). */
+export function matchesFilterGroupsSync<T extends Pick<EnrollCondition, 'group'>>(filters: readonly T[], test: (c: T) => boolean): boolean {
+  const groups = filterGroups(filters);
+  return !groups.length || groups.some((g) => g.every(test));
 }
 
 /**

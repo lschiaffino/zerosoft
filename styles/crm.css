@@ -3105,6 +3105,13 @@ td.crm-row-actions > * + * { margin-left: 4px; }
 .wf-enroll-title { margin: 0; font-size: 0.875rem; font-weight: 600; }
 .wf-enroll > .btn { align-self: flex-start; }
 .wf-filters { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+/* Grupos de filtros unidos por O (como los grupos de HubSpot): cada grupo con su lista y su botón. */
+.wf-filter-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wf-filter-group > .btn { align-self: flex-start; }
+.wf-filter-group-title { margin: 0; font-size: 0.75rem; font-weight: 500; color: var(--dim); }
+.wf-filter-or { display: flex; align-items: center; gap: 12px; margin: 4px 0; font-size: 0.75rem; color: var(--dim); }
+.wf-filter-or::before,
+.wf-filter-or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
 .wf-filter { align-items: end; }
 .wf-filter .wf-filter-remove { justify-self: start; }
 .wf-config-branch.wf-filter { grid-template-columns: 140px minmax(0, 1fr) 160px minmax(0, 1fr) auto; }

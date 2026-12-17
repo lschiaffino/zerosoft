@@ -30,6 +30,8 @@ import {
   conditionsReachOtherEntity,
   criteriaChanged,
   criteriaEntity,
+  matchesFilterGroups,
+  matchesFilterGroupsSync,
   criteriaEventTypes,
   dbTime,
   eventChangedFields,
@@ -735,8 +737,7 @@ export async function enrollExistingRecords(
         entity,
         MAX_BACKFILL_SCAN - checked + 1,
       )) as Array<Record<string, unknown> & { id: string; created_at: string }>;
-    const own = filters.filter((f) => f.entity === entity);
-    const other = filters.length > own.length;
+    const other = filters.some((f) => f.entity !== entity);
     for (const row of rows) {
       if (checked >= MAX_BACKFILL_SCAN || enrolled >= Math.min(MAX_BACKFILL_ENROLL, room)) {
         // Sigue desde el registro anterior (este todavía no se revisó).
@@ -744,8 +745,9 @@ export async function enrollExistingRecords(
       }
       checked++;
       lastCursor = { entity, createdAt: row.created_at, id: row.id };
-      // Las condiciones de la propia entidad, en memoria; las de otra (la empresa del contacto), con el contexto.
-      if (!own.every((f) => compareCondition(rowValue(row, f.field), f.op, f.value))) continue;
+      // Las condiciones de la propia entidad, en memoria (alcanza con un grupo); las de otra (la empresa
+      // del contacto), con el contexto.
+      if (!matchesFilterGroupsSync(filters, (f) => f.entity !== entity || compareCondition(rowValue(row, f.field), f.op, f.value))) continue;
       const event: WorkflowEvent = { type: CRITERIA_TRIGGER, entity, entityId: row.id, payload: { existing: true } };
       if (other && !(await meetsConditions(workspaceId, filters, event, await loadContext(workspaceId, event)))) continue;
       const state: RunState = { event, branch: null, results: [], chain: { depth: 1, seen: [workflowId] } };
@@ -1723,10 +1725,8 @@ interface RunState {
  * del disparador)? Las condiciones se evalúan con las mismas reglas que si/si no.
  */
 async function meetsConditions(userId: string, conditions: EnrollCondition[], event: WorkflowEvent, ctx: ActionContext): Promise<boolean> {
-  for (const c of conditions) {
-    if (!(await evaluateBranch(userId, c as unknown as Record<string, unknown>, event, ctx).catch(() => false))) return false;
-  }
-  return true;
+  // Todas las de un grupo; alcanza con un grupo (los grupos van unidos por O).
+  return matchesFilterGroups(conditions, (c) => evaluateBranch(userId, c as unknown as Record<string, unknown>, event, ctx).catch(() => false));
 }
 
 /** Flag reaches_other de una inscripción nueva, con la config del workflow de ahora. */

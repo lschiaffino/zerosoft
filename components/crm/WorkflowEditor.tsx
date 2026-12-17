@@ -13,9 +13,12 @@ import {
   MAX_BACKFILL_ENROLL,
   MAX_DATE_OFFSET_DAYS,
   MAX_FILTERS,
+  MAX_FILTER_GROUPS,
   WAIT_EVENTS,
+  conditionGroup,
   delayMode,
   isWaitEvent,
+  normalizeFilterGroups,
   waitEventTakesField,
   waitTime,
   waitTimeZone,
@@ -201,7 +204,7 @@ export default function WorkflowEditor({
     const payload = {
       name: effectiveName.trim(),
       enabled,
-      settings: { reenroll: settings.reenroll, filters: settings.filters.filter((f) => f.field.trim()) },
+      settings: { reenroll: settings.reenroll, filters: normalizeFilterGroups(settings.filters.filter((f) => f.field.trim())) },
       triggers: triggers.map((x, i) => ({ ...x, position: i })),
       actions: actions.map((a, i) => ({ ...a, config: normalizeActionConfig(a.type, a.config ?? {}), position: i })),
     };
@@ -898,6 +901,14 @@ function EnrollmentSettings({
   const setFilter = (i: number, patch: Partial<EnrollCondition>) =>
     onChange({ ...settings, filters: settings.filters.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
   const missingCriteria = !!criteriaEntity && !settings.filters.some((f) => f.field.trim());
+  // Grupos unidos por O, en el orden en que aparecen; un grupo nuevo toma el primer número libre.
+  const groups = [...new Set(settings.filters.map(conditionGroup))];
+  const freeGroup = Array.from({ length: MAX_FILTER_GROUPS }, (_, n) => n).find((n) => !groups.includes(n)) ?? 0;
+  const addFilter = (group: number) => {
+    const next: EnrollCondition = { entity: criteriaEntity ?? 'contact', field: '', op: 'equals', value: '' };
+    if (group) next.group = group;
+    onChange({ ...settings, filters: [...settings.filters, next] });
+  };
   return (
     <div className="wf-enroll" data-testid="workflow-enrollment">
       <h3 className="wf-enroll-title">{criteriaEntity ? t('criteria.title') : t('enrollment.title')}</h3>
@@ -920,65 +931,78 @@ function EnrollmentSettings({
       </div>
       {criteriaEntity ? (
         <p className={missingCriteria && ctx.showErrors ? 'ui-error' : 'ui-help'} id={id('criteria-help')}>
-          {settings.filters.length ? t('criteria.filtersHint') : t('criteria.none')}
+          {groups.length > 1 ? t('criteria.groupsHint') : settings.filters.length ? t('criteria.filtersHint') : t('criteria.none')}
         </p>
       ) : (
-        <p className="ui-help">{settings.filters.length ? t('enrollment.filtersHint') : t('enrollment.noFilters')}</p>
+        <p className="ui-help">{groups.length > 1 ? t('enrollment.groupsHint') : settings.filters.length ? t('enrollment.filtersHint') : t('enrollment.noFilters')}</p>
       )}
-      {settings.filters.length > 0 && (
-        <ul className="wf-filters">
-          {settings.filters.map((f, i) => (
-            <li key={i} className="wf-config-branch wf-filter" data-testid="workflow-filter">
-              <Field id={id(`e${i}`)} label={t('entity')}>
-                <select id={id(`e${i}`)} className="select" value={f.entity} onChange={(e) => setFilter(i, { entity: e.target.value as EnrollCondition['entity'] })} disabled={dis}>
-                  {ENTITIES.map((en) => (
-                    <option key={en} value={en}>
-                      {t(`entities.${en}`)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field id={id(`f${i}`)} label={t('field')}>
-                <input id={id(`f${i}`)} className="input data" value={f.field} onChange={(e) => setFilter(i, { field: e.target.value })} disabled={dis} />
-              </Field>
-              <Field id={id(`o${i}`)} label={t('condition')}>
-                <select id={id(`o${i}`)} className="select" value={f.op} onChange={(e) => setFilter(i, { op: e.target.value as EnrollCondition['op'] })} disabled={dis}>
-                  {BRANCH_OPS.map((op) => (
-                    <option key={op} value={op}>
-                      {tc(`scoring.ops.${op}`)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              {f.op !== 'is_set' && f.op !== 'is_not_set' && (
-                <Field id={id(`v${i}`)} label={t('value')}>
-                  <input id={id(`v${i}`)} className="input" value={f.value ?? ''} onChange={(e) => setFilter(i, { value: e.target.value })} disabled={dis} />
-                </Field>
-              )}
-              {!dis && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-danger btn-sm wf-filter-remove"
-                  onClick={() => onChange({ ...settings, filters: settings.filters.filter((_, j) => j !== i) })}
-                  aria-label={t('enrollment.removeFilter', { n: i + 1 })}
-                >
-                  {t('enrollment.remove')}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {!dis && settings.filters.length < MAX_FILTERS && (
+      {groups.map((g, gi) => (
+        <div key={g} className="wf-filter-group" role="group" aria-label={t('enrollment.group', { n: gi + 1 })} data-testid="workflow-filter-group">
+          {gi > 0 && (
+            <p className="wf-filter-or" data-testid="workflow-filter-or">
+              {t('enrollment.or')}
+            </p>
+          )}
+          {groups.length > 1 && <h4 className="wf-filter-group-title">{t('enrollment.group', { n: gi + 1 })}</h4>}
+          <ul className="wf-filters">
+            {settings.filters.map((f, i) =>
+              conditionGroup(f) !== g ? null : (
+                <li key={i} className="wf-config-branch wf-filter" data-testid="workflow-filter">
+                  <Field id={id(`e${i}`)} label={t('entity')}>
+                    <select id={id(`e${i}`)} className="select" value={f.entity} onChange={(e) => setFilter(i, { entity: e.target.value as EnrollCondition['entity'] })} disabled={dis}>
+                      {ENTITIES.map((en) => (
+                        <option key={en} value={en}>
+                          {t(`entities.${en}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field id={id(`f${i}`)} label={t('field')}>
+                    <input id={id(`f${i}`)} className="input data" value={f.field} onChange={(e) => setFilter(i, { field: e.target.value })} disabled={dis} />
+                  </Field>
+                  <Field id={id(`o${i}`)} label={t('condition')}>
+                    <select id={id(`o${i}`)} className="select" value={f.op} onChange={(e) => setFilter(i, { op: e.target.value as EnrollCondition['op'] })} disabled={dis}>
+                      {BRANCH_OPS.map((op) => (
+                        <option key={op} value={op}>
+                          {tc(`scoring.ops.${op}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  {f.op !== 'is_set' && f.op !== 'is_not_set' && (
+                    <Field id={id(`v${i}`)} label={t('value')}>
+                      <input id={id(`v${i}`)} className="input" value={f.value ?? ''} onChange={(e) => setFilter(i, { value: e.target.value })} disabled={dis} />
+                    </Field>
+                  )}
+                  {!dis && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-danger btn-sm wf-filter-remove"
+                      onClick={() => onChange({ ...settings, filters: settings.filters.filter((_, j) => j !== i) })}
+                      aria-label={t('enrollment.removeFilter', { n: i + 1 })}
+                    >
+                      {t('enrollment.remove')}
+                    </button>
+                  )}
+                </li>
+              ),
+            )}
+          </ul>
+          {!dis && settings.filters.length < MAX_FILTERS && (
+            <button type="button" className="btn btn-ghost btn-sm wf-filter-add" onClick={() => addFilter(g)} data-testid="workflow-add-filter">
+              {criteriaEntity ? t('criteria.add') : t('enrollment.addFilter')}
+            </button>
+          )}
+        </div>
+      ))}
+      {!dis && settings.filters.length < MAX_FILTERS && (!groups.length || groups.length < MAX_FILTER_GROUPS) && (
         <button
           type="button"
           className="btn btn-ghost btn-sm"
-          onClick={() =>
-            onChange({ ...settings, filters: [...settings.filters, { entity: criteriaEntity ?? 'contact', field: '', op: 'equals', value: '' }] })
-          }
-          data-testid="workflow-add-filter"
+          onClick={() => addFilter(groups.length ? freeGroup : 0)}
+          data-testid={groups.length ? 'workflow-add-filter-group' : 'workflow-add-filter'}
         >
-          {criteriaEntity ? t('criteria.add') : t('enrollment.addFilter')}
+          {groups.length ? t('enrollment.addGroup') : criteriaEntity ? t('criteria.add') : t('enrollment.addFilter')}
         </button>
       )}
       {backfill}
