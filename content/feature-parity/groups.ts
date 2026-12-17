@@ -177,9 +177,9 @@ const parity: ProductParity = {
     }),
     row('reactions', 'inbox', ['Reactions', 'Reacciones', 'Reações'], 'partial', {
       detail: [
-        'Any emoji, and a click on the reactions shows who reacted (photo, name, number hidden for people who cannot see numbers) and removes your own. Tested against a simulated gateway; not yet tried with real WhatsApp',
-        'Cualquier emoji, y un clic en las reacciones muestra quién reaccionó (foto, nombre, número oculto para quien no puede ver números) y saca la propia. Probado contra un gateway simulado; falta probarlo con WhatsApp real',
-        'Qualquer emoji, e um clique nas reações mostra quem reagiu (foto, nome, número oculto para quem não pode ver números) e remove a sua. Testado contra um gateway simulado; falta testar com WhatsApp real',
+        'Any emoji, and a click on the reactions shows who reacted (photo, name, number hidden for people who cannot see numbers) and removes your own; the box and the phone sheet follow the five looks (glass in Liquid, a square window in Retro). Tested against a simulated gateway; not yet tried with real WhatsApp',
+        'Cualquier emoji, y un clic en las reacciones muestra quién reaccionó (foto, nombre, número oculto para quien no puede ver números) y saca la propia; el cuadro y la hoja del teléfono siguen los cinco aspectos (vidrio en Líquido, ventana cuadrada en Retro). Probado contra un gateway simulado; falta probarlo con WhatsApp real',
+        'Qualquer emoji, e um clique nas reações mostra quem reagiu (foto, nome, número oculto para quem não pode ver números) e remove a sua; o quadro e a folha do celular seguem os cinco visuais (vidro no Líquido, janela quadrada no Retrô). Testado contra um gateway simulado; falta testar com WhatsApp real',
       ],
     }),
     row('edit-delete-forward', 'inbox', ['Edit, delete, forward and pin messages', 'Editar, borrar, reenviar y fijar mensajes', 'Editar, apagar, encaminhar e fixar mensagens'], 'partial', {
