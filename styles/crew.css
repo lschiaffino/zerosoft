@@ -126,7 +126,6 @@
   .cw-diff-table.has-notes .cw-dl:not(.is-hunk) td { height: 40px; vertical-align: middle; }
   .cw-diff-table.has-notes .cw-note-add { width: 40px; height: 40px; }
 }
-.cw-dl.has-note .cw-code { box-shadow: inset 3px 0 0 var(--ink); }
 .cw-note-row > td { padding: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg-soft); }
 .cw-note { position: sticky; left: 0; box-sizing: border-box; width: min(640px, calc(100vw - 48px)); max-width: 100%; padding: 10px 12px; display: grid; gap: 8px; font-family: var(--font-ui); white-space: normal; }
 .cw-note-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
