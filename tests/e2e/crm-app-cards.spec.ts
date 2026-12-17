@@ -120,7 +120,8 @@ test('tarjeta de app: se arma en Ajustes, la ficha muestra lo que sirve la app; 
     await expect(appBox.getByTestId(`record-layout-ccard-url-${card.id}`)).toHaveValue(appUrl);
     await appBox.getByTestId(`record-layout-ccard-secret-show-${card.id}`).click();
     const secretBox = appBox.getByTestId(`record-layout-ccard-secret-${card.id}`);
-    await expect(secretBox).toHaveValue(/^zsac_/);
+    // La primera llamada a la ruta puede tardar (next dev la compila).
+    await expect(secretBox).toHaveValue(/^zsac_/, { timeout: 90_000 });
     const first = await secretBox.inputValue();
     await appBox.getByTestId(`record-layout-ccard-secret-rotate-${card.id}`).click();
     await expect(appBox.getByTestId(`record-layout-ccard-secret-rotate-confirm-${card.id}`)).toBeFocused();
