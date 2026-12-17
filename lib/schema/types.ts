@@ -897,6 +897,8 @@ export interface CrmProductRow {
   tax_pct: number;
   /** Costo de una unidad en la moneda del producto; NULL = sin cargar (migración 20261216_2200). */
   unit_cost: number | null;
+  /** Carpeta del catálogo (crm_product_folders); NULL = sin carpeta (migración 20261217_1906). */
+  folder_id: string | null;
   active: number;
   created_at: string;
   updated_at: string;

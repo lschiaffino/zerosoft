@@ -613,8 +613,16 @@ export const productCreateSchema = z.object({
   taxPct: percent.optional(),
   /** Costo de una unidad, en la moneda del producto; null lo borra. */
   unitCost: money.nullish(),
+  /** Carpeta del catálogo (una del workspace); null lo saca de su carpeta. */
+  folderId: id.nullish(),
   active: z.boolean().optional(),
 });
+
+/** Carpeta del catálogo de productos: { name }. */
+export const productFolderCreateSchema = z.object({ name: z.string().trim().min(1).max(80) });
+
+/** Renombrar una carpeta del catálogo: { id, name }. */
+export const productFolderRenameSchema = z.object({ id, name: z.string().trim().min(1).max(80) });
 
 export const productUpdateSchema = productCreateSchema.partial();
 
