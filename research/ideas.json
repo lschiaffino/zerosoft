@@ -4129,5 +4129,41 @@
     "description": "Canva shows the colors already used in the design at the top of the color picker, so you can reuse them in one click. In Design the color field (components/design/ui.tsx) offers the brand kit colors and a native picker, so matching a color used on another page means retyping the hex. First scope: a Document colors row in every color popover, built from the fills, strokes, text colors and backgrounds on all pages, sorted by use.",
     "product": "design",
     "kind": "idea"
+  },
+  {
+    "title": "Fleet: Show labels on each pull request and filter by them",
+    "description": "GitHub shows the labels of every pull request and lets you filter the list by label (https://docs.github.com/en/issues/using-labels-and-milestones-to-track-work/managing-labels). Fleet reads title, author, branch and checks in PULLS_QUERY (lib/fleet/github.ts) and has no label data, so 'needs-review' or 'blocked' cannot be seen on /app/fleet/prs. First scope: add labels(first: 5) { nodes { name color } } to the query, store the names in the item data, show them as small tags in components/fleet/FleetPrs.tsx and add a label filter next to the checks filter.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
+  },
+  {
+    "title": "Fleet: Filter pull requests by author and show only mine",
+    "description": "GitHub's pull request list filters by author and has the shortcuts 'author:@me' and 'review-requested:@me' (https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests). Fleet's filters in components/fleet/FleetPrs.tsx are checks, repo and free text, so with several accounts connected you cannot narrow the list to your own pull requests or to a teammate's. First scope: an author select built from the logins on the board, remembered per person, plus a 'Mine' option that matches the logins of the connected GitHub accounts.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
+  },
+  {
+    "title": "Fleet: List pull requests that ask you for a review",
+    "description": "GitHub has a 'Review requests' view and the search qualifier review-requested:@me (https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests), and the GraphQL PullRequest object exposes reviewRequests (https://docs.github.com/en/graphql/reference/objects#pullrequest). Fleet shows every open pull request equally and does not read reviewers (lib/fleet/github.ts), so a small team cannot see which ones are waiting on them. First scope: read reviewRequests(first: 5) with the requested login, mark the pull requests that name a connected account and add a 'Waiting on me' filter and a count tile on the Fleet board.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
+  },
+  {
+    "title": "Fleet: Show merged and closed pull requests of the last week",
+    "description": "GitHub keeps a Closed tab with merged and closed pull requests and the date each one landed (https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests). Fleet queries only states: OPEN (PULLS_QUERY in lib/fleet/github.ts), so a pull request disappears from /app/fleet/prs the moment it merges and there is no record of what shipped. First scope: also ask for MERGED pull requests updated in the last 7 days, keep state and mergedAt in the item data and add a 'Recently merged' section under the open ones in components/fleet/FleetPrs.tsx.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
+  },
+  {
+    "title": "Fleet: Show how long each Vercel deploy took to build",
+    "description": "Vercel lists the build duration of each deployment in the dashboard, and the deployments API returns the timestamps to compute it: created, buildingAt and ready (https://vercel.com/docs/rest-api/reference/endpoints/deployments/list-deployments). Fleet already parses created and ready in lib/fleet/vercel.ts (ParsedDeploy.readyAt) but components/fleet/FleetDeploys.tsx only shows the state and how long ago it happened. A build that takes twice as long as last week goes unnoticed. First scope: show 'Built in 1m 42s' on ready deploys using buildingAt and ready, and flag a deploy whose time is more than double the median of the last ten for that project.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
+  },
+  {
+    "title": "Fleet: Warn when the latest run on the default branch fails",
+    "description": "GitHub lets you subscribe to failed workflow runs of a repository and sends an email or web notification when one fails (https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/notifications-for-workflow-runs). Fleet lists the last 10 runs per repository in the Pull requests page (lib/fleet/github.ts, parseRuns) but its notifications only cover agent sessions, so a red main goes unseen until someone opens the page. First scope: when a sync sees a completed run with conclusion failure on the default branch that was not failing before, send the same WhatsApp message Fleet uses for agents and show a red banner on the Fleet board until a later run passes.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
   }
 ]

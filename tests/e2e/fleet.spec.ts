@@ -121,6 +121,7 @@ test('tablero: las sesiones del hook aparecen como tarjetas y cambian en vivo', 
   await shot(page, 'now');
 
   await page.goto('/en/app/fleet/prs', { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('fleet-pr-size').first()).toBeVisible();
   await shot(page, 'prs');
   await page.goto('/en/app/fleet/deploys', { waitUntil: 'networkidle' });
   await shot(page, 'deploys');

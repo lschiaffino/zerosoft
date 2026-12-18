@@ -28,7 +28,7 @@ describe('Fleet: cuentas de GitHub y Vercel', () => {
     await syncNow(actor);
     const prs = await listPulls(actor);
     expect(prs.map((p) => `${p.repo}#${p.number}`).sort()).toEqual(['acme/api#7', 'acme/web#41', 'acme/web#42']);
-    expect(prs.find((p) => p.number === 42)).toMatchObject({ checks: 'pending', autoMerge: true, branch: 'agent/fix-login' });
+    expect(prs.find((p) => p.number === 42)).toMatchObject({ checks: 'pending', autoMerge: true, branch: 'agent/fix-login', additions: 120, deletions: 8, changedFiles: 5 });
     expect(prs.find((p) => p.number === 41)).toMatchObject({ checks: 'failure', mergeable: 'CONFLICTING' });
     expect((await listRuns(actor)).length).toBeGreaterThan(0);
     expect((await listReleases(actor)).map((r) => r.tag)).toEqual(['v1.4.0']);
