@@ -38,6 +38,6 @@ export async function DELETE(_req: NextRequest, props: Ctx) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!isWorkspaceAdmin(user)) return forbidden();
-  if (!(await deleteProduct(user.id, id))) return notFound();
+  if (!(await deleteProduct(user.id, id, user.actingUser?.email ?? user.email))) return notFound();
   return new NextResponse(null, { status: 204 });
 }

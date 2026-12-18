@@ -2163,7 +2163,7 @@
     "archived": "Arquivado",
     "archive": "Arquivar",
     "unarchive": "Restaurar",
-    "confirmDelete": "Excluir definitivamente",
+    "confirmDelete": "Mover para a lixeira",
     "form": {
       "name": "Nome do produto",
       "price": "Preço",
@@ -2274,7 +2274,7 @@
     "openPublic": "Abrir página pública",
     "print": "Imprimir / PDF",
     "refreshItems": "Atualizar itens do deal",
-    "confirmDelete": "Excluir definitivamente",
+    "confirmDelete": "Mover para a lixeira",
     "draftHint": "Rascunho: só você vê. Marque como enviado para ativar o link público que seu cliente pode aceitar.",
     "backToDeal": "Voltar ao deal",
     "table": {
@@ -2960,7 +2960,7 @@
   },
   "trash": {
     "title": "Lixeira",
-    "description": "Contatos, empresas, negócios, leads, tickets e atividades excluídos ficam aqui por {days} dias. Ao restaurar, voltam com suas associações, tags e atividades.",
+    "description": "Contatos, empresas, negócios, leads, tickets, atividades, produtos, cotações e registros de objetos próprios excluídos ficam aqui por {days} dias. Ao restaurar, voltam com suas associações, tags e atividades.",
     "movedNotice": "Movido para a lixeira. Você pode restaurar por 90 dias.",
     "moveButton": "Mover para a lixeira",
     "empty": "A lixeira está vazia",
@@ -2974,7 +2974,10 @@
       "deal": "Negócio",
       "lead": "Lead",
       "ticket": "Ticket",
-      "activity": "Atividade"
+      "activity": "Atividade",
+      "product": "Produto",
+      "quote": "Cotação",
+      "object_record": "Objeto próprio"
     },
     "col": {
       "name": "Nome",
@@ -3546,7 +3549,7 @@
     "sortNameDesc": "Nome de Z a A",
     "allOwners": "Todos os responsáveis",
     "recordDeleteTitle": "Excluir este registro",
-    "recordDeleteDesc": "Exclui o registro com suas notas e tarefas.",
+    "recordDeleteDesc": "Move o registro para a lixeira com suas notas e tarefas. Pode ser restaurado por 90 dias.",
     "recordDeleteButton": "Excluir registro",
     "emptyTimeline": "Ainda não há notas nem tarefas.",
     "aboutSection": "Dados",

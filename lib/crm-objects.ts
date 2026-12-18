@@ -14,6 +14,7 @@ import { assertRefs, CrmRefError } from './crm-refs';
 import { filterByScope, ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { deleteFieldPermissions } from './crm-field-perms';
 import { coerceCustomFieldValue } from './crm-custom-fields';
+import { purgeObjectTrash, trashRecords } from './crm-trash';
 
 export const OBJECT_LINK_ENTITIES = ['contact', 'company', 'deal'] as const;
 export type ObjectLinkEntity = (typeof OBJECT_LINK_ENTITIES)[number];
@@ -144,6 +145,8 @@ export async function deleteObject(workspaceId: string, id: string, db: Db = get
   await db.prepare('DELETE FROM crm_custom_fields WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
   // Y sus propiedades archivadas (lib/crm-property-archive.ts): sin objeto no hay dónde restaurarlas.
   await db.prepare('DELETE FROM crm_custom_fields_archived WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
+  // Sus registros en la papelera se descartan: sin objeto no tienen dónde volver.
+  await purgeObjectTrash(workspaceId, id, db);
   // La ficha configurada para el objeto (Ajustes › Datos › Ficha de registro) se va con él.
   await db.prepare('DELETE FROM crm_record_layouts WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
   await db
@@ -332,11 +335,11 @@ export async function updateRecord(
   return getRecord(workspaceId, id, db);
 }
 
-export async function deleteRecord(workspaceId: string, id: string, db: Db = getDb()): Promise<boolean> {
+/** Manda el registro a la papelera (lib/crm-trash.ts) con sus vínculos y actividades. */
+export async function deleteRecord(workspaceId: string, id: string, db: Db = getDb(), actorEmail = ''): Promise<boolean> {
   const existing = await getRecord(workspaceId, id, db);
   if (!existing) return false;
-  await db.prepare('DELETE FROM crm_activities WHERE user_id = ? AND object_record_id = ?').run(workspaceId, id);
-  await db.prepare('DELETE FROM crm_object_records WHERE id = ? AND user_id = ?').run(id, workspaceId);
+  await trashRecords(workspaceId, 'object_record', [id], actorEmail, db);
   return true;
 }
 
