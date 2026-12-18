@@ -148,6 +148,7 @@
 .cw-env-repo { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
 .cw-env-meta { min-width: 0; }
 .cw-env-form { display: grid; gap: 6px; min-width: 0; }
+.cw-key-input { width: 100%; font-family: var(--font-data); font-size: 0.8125rem; }
 .cw-env-input { resize: vertical; min-height: 64px; font-family: var(--font-data); font-size: 0.8125rem; }
 .cw-env-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; }
 .cw-env-foot .ui-help { flex: 1 1 160px; min-width: 0; }

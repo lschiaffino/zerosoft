@@ -8,8 +8,9 @@
  * - El token de GitHub de la persona solo se usa para el clon (lo hace la plataforma) y para abrir el PR desde el
  *   servidor. Antes de que corra el agente se borra todo rastro de credenciales en la VM, y si el token sigue
  *   apareciendo en la config de git la tarea falla sin correr el agente (falla cerrado).
- * - La clave del modelo es una dedicada a Crew (CREW_ANTHROPIC_API_KEY / CREW_OPENAI_API_KEY), nunca la del resto
- *   de la app: el agente la puede leer dentro de su VM. Toda salida pasa por redact() antes de mostrarse o guardarse.
+ * - La clave del modelo es la propia del workspace si guardó una (Ajustes de Crew, lib/crew/keys.ts), o una dedicada
+ *   a Crew del servidor (CREW_ANTHROPIC_API_KEY / CREW_OPENAI_API_KEY), nunca la del resto de la app: el agente la
+ *   puede leer dentro de su VM. Toda salida pasa por redact() (con esas claves) antes de mostrarse o guardarse.
  * - Red: la VM sale a internet (el modelo, npm) pero no a rangos privados; si el SDK no acepta la política, no corre.
  *
  * Base de datos: el corredor no escribe nada. La salida en vivo se lee de la VM (Command.logs) y el estado se
@@ -20,7 +21,7 @@
  * comando de preparación termina con setup_failed (código 92) sin correr el agente.
  */
 import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, REPO_DIR, RESTORE_SCRIPT, runScript, SETUP_SCRIPT } from './runner-scripts';
-import { CREW_AGENTS, CrewError, LIMITS, redact, type ChangedFile, type CrewAgent, type RunnerMissing, type RunnerState } from './types';
+import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunnerMissing, type RunnerState } from './types';
 
 type SandboxModule = typeof import('@vercel/sandbox');
 type SandboxInstance = Awaited<ReturnType<SandboxModule['Sandbox']['get']>>;
@@ -39,36 +40,62 @@ function sandboxCredentials(): Record<string, string> | null {
   return token && teamId && projectId ? { token, teamId, projectId } : null;
 }
 
-function agentEnv(agent: CrewAgent): Record<string, string> | null {
+/**
+ * La clave del modelo para un agente: la propia del workspace si guardó una (Ajustes de Crew), si no la del servidor
+ * (CREW_*_API_KEY). Con la del workspace no se usa la URL base del servidor: la clave es del proveedor de verdad.
+ */
+function agentKey(agent: CrewAgent, keys: ModelKeys = {}): { key: string; source: Exclude<KeySource, ''> } | null {
+  const own = keys[PROVIDER_OF[agent]];
+  if (own) return { key: own, source: 'workspace' };
+  const server = agent === 'codex' ? process.env.CREW_OPENAI_API_KEY : process.env.CREW_ANTHROPIC_API_KEY;
+  return server ? { key: server, source: 'server' } : null;
+}
+
+function agentEnv(agent: CrewAgent, keys: ModelKeys = {}): Record<string, string> | null {
+  const k = agentKey(agent, keys);
+  if (!k) return null;
+  const server = k.source === 'server';
   if (agent === 'codex') {
-    const key = process.env.CREW_OPENAI_API_KEY;
-    if (!key) return null;
-    return { OPENAI_API_KEY: key, ...(process.env.CREW_OPENAI_BASE_URL ? { OPENAI_BASE_URL: process.env.CREW_OPENAI_BASE_URL } : {}) };
+    return { OPENAI_API_KEY: k.key, ...(server && process.env.CREW_OPENAI_BASE_URL ? { OPENAI_BASE_URL: process.env.CREW_OPENAI_BASE_URL } : {}) };
   }
-  const key = process.env.CREW_ANTHROPIC_API_KEY;
-  if (!key) return null;
   return {
-    ANTHROPIC_API_KEY: key,
-    ...(process.env.CREW_ANTHROPIC_BASE_URL ? { ANTHROPIC_BASE_URL: process.env.CREW_ANTHROPIC_BASE_URL } : {}),
+    ANTHROPIC_API_KEY: k.key,
+    ...(server && process.env.CREW_ANTHROPIC_BASE_URL ? { ANTHROPIC_BASE_URL: process.env.CREW_ANTHROPIC_BASE_URL } : {}),
     ...(process.env.CREW_CLAUDE_MODEL ? { ANTHROPIC_MODEL: process.env.CREW_CLAUDE_MODEL } : {}),
     DISABLE_AUTOUPDATER: '1',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
   };
 }
 
-/** Secretos que nunca pueden salir en la salida de una tarea. */
-export function knownSecrets(extra: readonly string[] = []): string[] {
-  return [process.env.CREW_ANTHROPIC_API_KEY ?? '', process.env.CREW_OPENAI_API_KEY ?? '', process.env.VERCEL_TOKEN ?? '', process.env.VERCEL_OIDC_TOKEN ?? '', ...extra].filter(Boolean);
+/** Con qué clave correría un agente ahora ('' si con ninguna). */
+export function keySourceFor(agent: CrewAgent, keys: ModelKeys = {}): KeySource {
+  return agentKey(agent, keys)?.source ?? '';
 }
 
-/** Qué agentes se pueden correr y, si ninguno, qué falta (sin decir nunca el valor de una variable). */
-export function runnerState(): RunnerState {
-  if (crewFake()) return { ready: true, fake: true, missing: [], agents: [...CREW_AGENTS] };
+/** Secretos que nunca pueden salir en la salida de una tarea (también las claves propias del workspace). */
+export function knownSecrets(extra: readonly string[] = [], keys: ModelKeys = {}): string[] {
+  return [
+    process.env.CREW_ANTHROPIC_API_KEY ?? '',
+    process.env.CREW_OPENAI_API_KEY ?? '',
+    process.env.VERCEL_TOKEN ?? '',
+    process.env.VERCEL_OIDC_TOKEN ?? '',
+    ...MODEL_PROVIDERS.map((p) => keys[p] ?? ''),
+    ...extra,
+  ].filter(Boolean);
+}
+
+/**
+ * Qué agentes se pueden correr en un workspace y, si ninguno, qué falta (sin decir nunca el valor de una clave). Un
+ * agente corre con la clave propia del workspace o, si no tiene, con la del servidor.
+ */
+export function runnerState(keys: ModelKeys = {}): RunnerState {
+  const workspaceKeys = MODEL_PROVIDERS.filter((p) => Boolean(keys[p]));
+  if (crewFake()) return { ready: true, fake: true, missing: [], agents: [...CREW_AGENTS], workspaceKeys };
   const missing: RunnerMissing[] = [];
   if (!sandboxCredentials()) missing.push('sandbox');
-  const agents = CREW_AGENTS.filter((a) => agentEnv(a));
+  const agents = CREW_AGENTS.filter((a) => agentEnv(a, keys));
   if (!agents.length) missing.push('agent_key');
-  return { ready: missing.length === 0, fake: false, missing, agents: missing.length ? [] : agents };
+  return { ready: missing.length === 0, fake: false, missing, agents: missing.length ? [] : agents, workspaceKeys };
 }
 
 export interface RunHandle {
@@ -111,9 +138,9 @@ async function getSandbox(name: string): Promise<SandboxInstance> {
 }
 
 /** Crea la VM, clona, limpia credenciales, crea la rama y arranca el agente (sin esperarlo). */
-export async function startRun(task: RunTask, githubToken: string): Promise<RunHandle> {
+export async function startRun(task: RunTask, githubToken: string, keys: ModelKeys = {}): Promise<RunHandle> {
   if (crewFake()) return { sandboxName: `fake-${task.id}`, commandId: `fake:${Date.now()}`, baseSha: 'f'.repeat(40) };
-  const env = agentEnv(task.agent);
+  const env = agentEnv(task.agent, keys);
   const creds = sandboxCredentials();
   if (!env || !creds) throw new CrewError('runner_not_configured', 503);
   const { Sandbox } = await sdk();
@@ -205,10 +232,12 @@ function fakeExit(task: Pick<RunTask, 'prompt' | 'setup'>): number {
   return fakeSetupFailed(task.setup) ? 92 : fakeFailed(task.prompt) ? 1 : 0;
 }
 
-type FakeTask = Pick<RunTask, 'branch' | 'prompt' | 'round' | 'setup'>;
+/** keySource: con qué clave arrancó la ronda (el corredor de prueba lo dice); keys: las del workspace, para sacarlas de la salida. */
+type FakeTask = Pick<RunTask, 'branch' | 'prompt' | 'round' | 'setup'> & { keySource?: KeySource; keys?: ModelKeys };
 
 function fakeLines(task: FakeTask): string[] {
   const lines = FAKE_LINES.map((l) => l.replace('{branch}', task.branch));
+  if (task.keySource === 'workspace') lines.splice(1, 0, "▸ Using the workspace's model key");
   if (task.round) lines.splice(1, 0, '▸ Restored 1 changed file from earlier rounds');
   const setup = task.setup?.trim() ?? '';
   if (setup) {
@@ -289,7 +318,7 @@ export async function* runLogs(
     }
     return;
   }
-  const secrets = knownSecrets();
+  const secrets = knownSecrets([], task.keys);
   const sbx = await getSandbox(task.sandboxName);
   const cmd = await sbx.getCommand(task.commandId);
   const it = cmd.logs({ signal });
@@ -324,7 +353,7 @@ export async function collectRun(task: FakeTask & { sandboxName: string; command
     const content = Buffer.from(['# Project', '', 'A small example project.', '', ...readme, ''].join('\n')).toString('base64');
     return { patch: fakePatch(round), truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [], additions: readme.length + 1, deletions: 0, filesChanged: 1, logTail };
   }
-  const secrets = knownSecrets();
+  const secrets = knownSecrets([], task.keys);
   const sbx = await getSandbox(task.sandboxName);
   let logTail = '';
   try {

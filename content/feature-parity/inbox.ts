@@ -234,6 +234,14 @@ const parity: ProductParity = {
         'Como no WhatsApp Business, por número de WhatsApp conectado em Configurações: uma saudação na primeira mensagem ou depois de 14 dias sem conversa, e uma mensagem de ausência sempre, fora do horário (dias, horas e fuso horário) ou entre duas datas, no máximo uma vez a cada 12 horas por conversa. Só em conversas individuais, nunca para grupos, a sua equipe, conversas bloqueadas ou uma conversa que você já respondeu. A mensagem fica marcada Saudação automática ou Ausência automática na conversa, e a conversa continua em Para responder e não lida. O mesmo no Lines. Testado com o WhatsApp de teste',
       ],
     }),
+    row('wa-chat-link', 'writing', ['WhatsApp chat link and QR code', 'Link y código QR para chatear por WhatsApp', 'Link e código QR para conversar no WhatsApp'], 'have', {
+      competitorHas: true,
+      detail: [
+        'Like the short link in WhatsApp Business, per connected WhatsApp number in Settings: a wa.me link with an optional message that shows up already written (saved on the device), to copy or open, and a QR code to download as PNG. The same in Lines',
+        'Como el link corto de WhatsApp Business, por número de WhatsApp conectado en Ajustes: un link wa.me con un mensaje opcional que ya aparece escrito (guardado en el dispositivo), para copiar o abrir, y un código QR para descargar en PNG. Lo mismo en Lines',
+        'Como o link curto do WhatsApp Business, por número de WhatsApp conectado em Configurações: um link wa.me com uma mensagem opcional que já aparece escrita (salva no dispositivo), para copiar ou abrir, e um código QR para baixar em PNG. O mesmo no Lines',
+      ],
+    }),
     row('dictation', 'writing', ['Dictation', 'Dictado', 'Ditado'], 'better', {
       competitorHas: false,
       detail: ['Voice dictation in any field (Alt+Space) and from the reply field', 'Dictado de Voice en cualquier campo (Alt+Espacio) y desde el campo de respuesta', 'Ditado do Voice em qualquer campo (Alt+Espaço) e pelo campo de resposta'],

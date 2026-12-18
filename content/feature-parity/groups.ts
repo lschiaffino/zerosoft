@@ -590,6 +590,13 @@ const parity: ProductParity = {
         'Como no WhatsApp Business, em Configurações › Respostas rápidas: uma saudação para quem escreve para a linha pela primeira vez ou depois de 14 dias sem mensagens, e uma mensagem de ausência sempre, fora do horário de atendimento (por dia, no seu fuso horário) ou entre duas datas, uma vez por conversa a cada 12 horas. Só conversas 1:1, nunca grupos, contatos internos nem conversas bloqueadas, e não se alguém da equipe já respondeu. A conversa continua esperando a equipe e o histórico marca a mensagem como automática. Testado com o WhatsApp falso',
       ],
     }),
+    row('chat-link', 'automation', ['Chat link and QR code per line', 'Link y código QR para chatear por línea', 'Link e código QR para conversar por linha'], 'have', {
+      detail: [
+        'Like the short link in WhatsApp Business, in Settings › Quick replies: each line has its wa.me link, with an optional message that shows up already written (saved on the device), to copy or open, and a QR code to download as PNG',
+        'Como el link corto de WhatsApp Business, en Ajustes › Respuestas rápidas: cada línea tiene su link wa.me, con un mensaje opcional que ya aparece escrito (guardado en el dispositivo), para copiar o abrir, y un código QR para descargar en PNG',
+        'Como o link curto do WhatsApp Business, em Configurações › Respostas rápidas: cada linha tem o seu link wa.me, com uma mensagem opcional que já aparece escrita (salva no dispositivo), para copiar ou abrir, e um código QR para baixar em PNG',
+      ],
+    }),
     row('auto-assign', 'automation', ['Round-robin auto assignment', 'Asignación automática round-robin', 'Atribuição automática round-robin'], 'have', {
       detail: [
         'Rules by number, label or chat type that rotate among a team or some people who are online (online, away or offline status). A rule can hand the open chats of someone who goes offline to the people online',

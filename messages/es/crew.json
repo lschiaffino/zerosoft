@@ -73,7 +73,8 @@
       "ok": "Este servidor puede arrancar una VM por tarea.",
       "fake": "Modo de prueba: las tareas corren un agente de ejemplo que edita el README, sin red.",
       "sandbox": "Este servidor no tiene acceso a Vercel Sandbox (tiene que correr en Vercel, o tener VERCEL_TOKEN, VERCEL_TEAM_ID y VERCEL_PROJECT_ID).",
-      "agent_key": "Todavía no hay una clave de modelo para los agentes. Quien administra el servidor configura CREW_ANTHROPIC_API_KEY (Claude Code) o CREW_OPENAI_API_KEY (Codex), una clave solo para Crew."
+      "agent_key": "Todavía no hay clave del modelo para los agentes. Dueñas y admins pueden guardar la clave propia del workspace abajo, o quien corre el servidor configura CREW_ANTHROPIC_API_KEY (Claude Code) o CREW_OPENAI_API_KEY (Codex), una clave solo para Crew.",
+      "ownKey": "Las tareas usan la clave propia del modelo de este workspace."
     }
   },
   "task": {
@@ -115,7 +116,8 @@
     "roundOutput": "Salida de esta ronda",
     "pushPr": "Subir cambios al PR",
     "pushingPr": "Subiendo…",
-    "trackIssue": "Issue de Track"
+    "trackIssue": "Issue de Track",
+    "workspaceKey": "clave del workspace"
   },
   "diff": {
     "truncated": "El diff es demasiado largo para mostrarlo entero: esto es el principio.",
@@ -145,7 +147,7 @@
       "private": "Una tarea es solo tuya. Tampoco la ven los dueños ni los admins del workspace.",
       "shared": "Si la compartís, la puede leer la gente del workspace que también tiene ese repositorio en Fleet. Nadie más.",
       "token": "Tu token de GitHub se usa para clonar y para abrir el pull request, desde el servidor. Se borra de la VM antes de que arranque el agente: si sigue ahí, la tarea se corta.",
-      "key": "El agente usa una clave de modelo solo para Crew. Las claves y los tokens se sacan de la salida antes de mostrarla o guardarla.",
+      "key": "El agente usa la clave propia del modelo del workspace si hay una, si no una clave solo para Crew del servidor. El agente la puede leer dentro de su VM. Las claves y los tokens se sacan de la salida antes de mostrarla o guardarla.",
       "stored": "Crew guarda los pedidos, el final de la salida de cada ronda, el diff y los archivos cambiados hasta que borrás la tarea."
     }
   },
@@ -191,7 +193,8 @@
     "issue_not_found": "Ese issue de Track no existe o no lo podés ver.",
     "setup_failed": "Falló el comando de preparación del entorno del repo, así que el agente no corrió. Revisalo en los ajustes de Crew.",
     "forbidden": "Solo los dueños y admins del workspace pueden hacer esto.",
-    "notes_too_long": "Estas notas no entran en un pedido. Mandá menos o más cortas."
+    "notes_too_long": "Estas notas no entran en un pedido. Mandá menos o más cortas.",
+    "invalid_key": "Eso no parece una clave de este proveedor. Las de Anthropic empiezan con sk-ant-, las de OpenAI con sk-."
   },
   "follow": {
     "label": "Seguir con el agente",
@@ -230,5 +233,26 @@
     "write": "Escribir el pedido",
     "discard": "Descartar notas",
     "hint": "Dejá notas en líneas del diff: van al agente con tu próximo pedido, y las podés mandar sin texto."
+  },
+  "keys": {
+    "title": "Claves del modelo",
+    "desc": "Guardá la clave propia del workspace y todas las tareas del workspace que arranquen después corren con ella, cobradas a esa cuenta. La clave se guarda cifrada y no se vuelve a mostrar, solo sus últimos 4 caracteres. El agente la puede leer dentro de su VM: usá una clave solo para Crew y ponele un límite de gasto en el proveedor. Sin clave acá, las tareas usan la del servidor.",
+    "descReadOnly": "Dueñas y admins del workspace pueden guardar su clave propia del modelo. Las tareas pasan a correr con ella en lugar de la del servidor.",
+    "provider": {
+      "anthropic": "Anthropic (Claude Code)",
+      "openai": "OpenAI (Codex)"
+    },
+    "none": "Sin clave: las tareas usan la del servidor",
+    "set": "Clave terminada en {hint}, guardada {when} por {name}",
+    "placeholder": "Pegá una clave ({prefix}…)",
+    "replacePlaceholder": "Pegá una clave nueva para reemplazarla",
+    "save": "Guardar",
+    "replace": "Reemplazar",
+    "saving": "Guardando…",
+    "saved": "Guardada",
+    "remove": "Borrar",
+    "cancel": "Cancelar",
+    "removeTitle": "¿Borrar la clave de {provider}?",
+    "removeBody": "Las tareas que arranquen después usan la clave del servidor, o no pueden correr si el servidor no tiene. Las que están corriendo siguen."
   }
 }

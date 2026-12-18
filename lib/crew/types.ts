@@ -97,6 +97,8 @@ export interface TaskDto {
   prRound: number;
   /** El issue de Track del que salió la tarea ('' si no salió de uno). */
   trackIssueId: string;
+  /** Con qué clave del modelo arrancó la última ronda. */
+  keySource: KeySource;
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string;
@@ -118,6 +120,43 @@ export interface RepoOption {
 }
 
 /** Lo que falta para correr agentes de verdad en este servidor. */
+/** Proveedores de la clave del modelo: Anthropic para Claude Code, OpenAI para Codex. */
+export const MODEL_PROVIDERS = ['anthropic', 'openai'] as const;
+export type ModelProvider = (typeof MODEL_PROVIDERS)[number];
+export const PROVIDER_OF: Record<CrewAgent, ModelProvider> = { 'claude-code': 'anthropic', codex: 'openai' };
+
+/** Las claves propias de un workspace, ya descifradas (server-only en la práctica). */
+export type ModelKeys = Partial<Record<ModelProvider, string>>;
+
+/** Con qué clave corrió una ronda: la del workspace o la del servidor ('' en tareas viejas). */
+export type KeySource = 'workspace' | 'server' | '';
+
+/** La clave del workspace para un proveedor, sin el valor: si hay una, sus últimos caracteres, quién y cuándo. */
+export interface ModelKeyDto {
+  provider: ModelProvider;
+  set: boolean;
+  hint: string;
+  updatedAt: string | null;
+  updatedBy: string;
+}
+
+/**
+ * Normaliza y valida una clave pegada: sin espacios, con la forma de cada proveedor (sk-ant-… para Anthropic; sk-…
+ * para OpenAI, que no sea de Anthropic) y largo razonable. null si no sirve.
+ */
+export function cleanModelKey(provider: ModelProvider, raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const key = raw.trim();
+  if (key.length < 20 || key.length > 300 || /\s/.test(key) || !/^[A-Za-z0-9_\-]+$/.test(key)) return null;
+  if (provider === 'anthropic') return key.startsWith('sk-ant-') ? key : null;
+  return key.startsWith('sk-') && !key.startsWith('sk-ant-') ? key : null;
+}
+
+/** Los últimos 4 caracteres, para reconocer la clave sin mostrarla. */
+export function keyHint(key: string): string {
+  return key.slice(-4);
+}
+
 export type RunnerMissing = 'sandbox' | 'agent_key';
 
 export interface RunnerState {
@@ -126,6 +165,8 @@ export interface RunnerState {
   fake: boolean;
   missing: RunnerMissing[];
   agents: CrewAgent[];
+  /** Proveedores que usan la clave propia del workspace (en lugar de la del servidor). */
+  workspaceKeys?: ModelProvider[];
 }
 
 export function clip(text: unknown, max: number): string {

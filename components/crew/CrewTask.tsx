@@ -271,7 +271,15 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
         </div>
         <div>
           <dt>{t('task.agent')}</dt>
-          <dd>{t(`agent.${task.agent}`)}</dd>
+          <dd>
+            {t(`agent.${task.agent}`)}
+            {task.keySource === 'workspace' ? (
+              <span className="ui-help" data-testid="crew-task-key-source">
+                {' · '}
+                {t('task.workspaceKey')}
+              </span>
+            ) : null}
+          </dd>
         </div>
         <div>
           <dt>{t('task.created')}</dt>
