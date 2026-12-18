@@ -10,7 +10,7 @@ import { bulkSetProperty } from '@/lib/crm-bulk';
 import { lifecycleAllowedIds } from '@/lib/crm-object-rules';
 import { BULK_TASKS_CAP, bulkCreateTasks, bulkTargetFields, bulkTargetIds, bulkTaskFields } from '@/lib/crm-bulk-target';
 import { getUserTimeZone } from '@/lib/user-tz';
-import { logCrmAudit } from '@/lib/crm-audit';
+import { logBulkEdit, logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -64,6 +64,7 @@ export async function POST(req: NextRequest) {
     // Las reglas del lifecycle las cumplen las personas sin rol de admin (los que no pueden cambiar cuentan como bloqueados).
     const res = await bulkSetProperty(user.id, 'company', ids, field, value, user.actingUser?.email ?? user.email, null, { pipelineRules: !isWorkspaceAdmin(user) });
     if (!res.ok) return crmError(400, res.code);
+    await logBulkEdit(user, 'companies', field, res.count, req.headers);
     return NextResponse.json({ count: res.count, failed: res.failed, blocked: res.blocked });
   }
   if (action === 'set_lifecycle') {
@@ -73,6 +74,7 @@ export async function POST(req: NextRequest) {
     const allowed = isWorkspaceAdmin(user) ? ids : await lifecycleAllowedIds(user.id, 'company', ids, value);
     const count = await catchRef(bulkUpdateCompanies(user.id, allowed, { lifecycleStage: value }));
     if (count instanceof CrmRefError) return crmError(400, count.code);
+    await logBulkEdit(user, 'companies', 'lifecycleStage', count, req.headers);
     return NextResponse.json({ count, blocked: ids.length - allowed.length });
   }
   // Borrar en masa es solo para admins.

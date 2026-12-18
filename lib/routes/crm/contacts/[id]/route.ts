@@ -9,6 +9,7 @@ import { catchContactWrite, catchRef, crmError, CrmRefError, emailTakenResponse,
 import { ContactEmailTakenError } from '@/lib/crm-contact-email';
 import { sessionScope, scopeContactDetail, assertVisibleRefs } from '@/lib/crm-visibility';
 import { maskDetailRefs, maskPrivateRef, PRIVATE_REFS } from '@/lib/crm-record-scope';
+import { auditRecordName, logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -65,13 +66,15 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   return NextResponse.json(redactRow(shown, await hiddenFieldsFor(fieldViewer, 'contacts')));
 }
 
-export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   const scope = await sessionScope(user);
   const hidden = await guardRecord(user.id, 'contact', params.id, scope);
   if (hidden) return hidden;
+  const name = await auditRecordName(user.id, 'contact', params.id);
   if (!(await deleteContact(user.id, params.id, user.actingUser?.email ?? user.email))) return notFound();
+  await logCrmAudit(user, 'delete.record', { entity: 'contacts', count: 1, target: name, headers: req.headers });
   return new NextResponse(null, { status: 204 });
 }

@@ -7,6 +7,7 @@ import { apiEmailTakenResponse, catchContactWrite, catchRef, cleanRow, CrmRefErr
 import { ContactEmailTakenError } from '@/lib/crm-contact-email';
 import { apiScope, assertVisibleRefs } from '@/lib/crm-visibility';
 import { maskPrivateRef, PRIVATE_REFS } from '@/lib/crm-record-scope';
+import { auditRecordName, logCrmAuditApi } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -61,6 +62,8 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ id: st
   if ('res' in auth) return auth.res;
   const hidden = await apiGuardRecord(auth.user.id, 'contact', params.id, await apiScope(auth));
   if (hidden) return hidden;
+  const name = await auditRecordName(auth.user.id, 'contact', params.id);
   if (!(await deleteContact(auth.user.id, params.id, auth.user.email))) return apiError(404, 'not_found', 'Contact not found.');
+  await logCrmAuditApi(auth, 'delete.record', { entity: 'contacts', count: 1, target: name, headers: req.headers });
   return new NextResponse(null, { status: 204 });
 }

@@ -7,6 +7,7 @@ import { dealUpdateSchema } from '@/lib/crm-schema';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized, guardRecord } from '@/lib/crm-http';
 import { sessionScope, scopeDealDetail, assertVisibleRefs } from '@/lib/crm-visibility';
 import { maskDetailRefs } from '@/lib/crm-record-scope';
+import { auditRecordName, logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -57,7 +58,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   return NextResponse.json(redactRow(deal, await hiddenFieldsFor(fieldViewer, 'deals')));
 }
 
-export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const user = await getCurrentUser();
   if (!user) return unauthorized();
@@ -65,6 +66,8 @@ export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: s
   const hidden = await guardRecord(user.id, 'deal', params.id, scope);
   if (hidden) return hidden;
   if (!isWorkspaceAdmin(user) && (await dealIdStageLocked(user.id, params.id, realUserId(user)))) return crmError(403, 'stage_locked');
+  const name = await auditRecordName(user.id, 'deal', params.id);
   if (!(await deleteDeal(user.id, params.id, user.actingUser?.email ?? user.email))) return notFound();
+  await logCrmAudit(user, 'delete.record', { entity: 'deals', count: 1, target: name, headers: req.headers });
   return new NextResponse(null, { status: 204 });
 }

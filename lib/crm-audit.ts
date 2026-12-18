@@ -1,14 +1,16 @@
 /**
  * CRM: registro de auditoría del workspace, como el de HubSpot (Settings ›
- * Audit logs): quién exportó, importó, borró en masa o cambió un ajuste del CRM
- * y cuándo. Lo ven y exportan los admins en CRM › Audit log. Una fila por
+ * Audit logs): quién exportó, importó, borró (en masa o de a uno), editó en
+ * masa, fusionó o cambió un ajuste o un workflow del CRM y cuándo, desde la app
+ * o por la API (`meta.source`). Lo ven y exportan los admins en CRM › Audit log. Una fila por
  * evento; escribir nunca frena la acción original. El historial de cada
  * propiedad sigue en la ficha del registro, y la papelera dice quién borró qué.
  */
 import { getDb } from './db';
 import type { SessionUser } from './session';
+import type { ApiKeyAuth } from './api-auth';
 
-export const CRM_AUDIT_CATEGORIES = ['export', 'import', 'delete', 'settings'] as const;
+export const CRM_AUDIT_CATEGORIES = ['export', 'import', 'records', 'delete', 'settings'] as const;
 export type CrmAuditCategory = (typeof CRM_AUDIT_CATEGORIES)[number];
 
 export const CRM_AUDIT_ACTIONS = [
@@ -20,8 +22,15 @@ export const CRM_AUDIT_ACTIONS = [
   'import.file',
   'import.api',
   'import.undone',
-  // Borrado masivo (a la papelera) y borrado definitivo desde la papelera.
+  // Registros: edición en masa (una propiedad para muchos), fusión de dos, un lote de la API
+  // (crear, editar o upsert) y los registros que un workflow inscribió de una vez.
+  'records.bulk_edited',
+  'records.merged',
+  'records.api_batch',
+  'records.workflow_enrolled',
+  // Borrado masivo (a la papelera), borrado de un registro y borrado definitivo desde la papelera.
   'delete.bulk',
+  'delete.record',
   'delete.purged',
   'settings.general',
   'settings.visibility',
@@ -37,6 +46,11 @@ export const CRM_AUDIT_ACTIONS = [
   'settings.team_created',
   'settings.team_updated',
   'settings.team_deleted',
+  'settings.workflow_created',
+  'settings.workflow_updated',
+  'settings.workflow_deleted',
+  'settings.workflow_enabled',
+  'settings.workflow_disabled',
   'settings.hubspot_connected',
   'settings.hubspot_disconnected',
 ] as const;
@@ -84,17 +98,10 @@ export function auditIp(headers: Headers | null | undefined): string | null {
 
 export type AuditMeta = Record<string, string | number | boolean | null | undefined>;
 
-/**
- * Anota un evento. `user` es la sesión (el workspace es `user.id`, la persona
- * `actingUser` si está en uno ajeno). Nunca tira: la auditoría no frena la acción.
- */
-export async function logCrmAudit(
-  user: SessionUser,
-  action: CrmAuditAction,
-  args: { entity?: string | null; count?: number | null; target?: string | null; meta?: AuditMeta; headers?: Headers | null } = {},
-): Promise<void> {
+type AuditArgs = { entity?: string | null; count?: number | null; target?: string | null; meta?: AuditMeta; headers?: Headers | null };
+
+async function insertAudit(workspaceId: string, actor: { id: string; label: string }, action: CrmAuditAction, args: AuditArgs): Promise<void> {
   try {
-    const actor = user.actingUser ?? user;
     const meta = Object.fromEntries(Object.entries(args.meta ?? {}).filter(([, v]) => v !== undefined && v !== null && v !== ''));
     const ip = auditIp(args.headers);
     await getDb()
@@ -104,9 +111,9 @@ export async function logCrmAudit(
       )
       .run(
         crypto.randomUUID(),
-        user.id,
+        workspaceId,
         actor.id,
-        (actor.name?.trim() || actor.email || '').slice(0, 200),
+        actor.label.slice(0, 200),
         action,
         args.entity ? args.entity.slice(0, 60) : null,
         typeof args.count === 'number' && Number.isFinite(args.count) ? Math.max(0, Math.round(args.count)) : null,
@@ -118,6 +125,76 @@ export async function logCrmAudit(
   } catch {
     /* la auditoría no frena la acción */
   }
+}
+
+/**
+ * Anota un evento. `user` es la sesión (el workspace es `user.id`, la persona
+ * `actingUser` si está en uno ajeno). Nunca tira: la auditoría no frena la acción.
+ */
+export async function logCrmAudit(user: SessionUser, action: CrmAuditAction, args: AuditArgs = {}): Promise<void> {
+  const actor = user.actingUser ?? user;
+  await insertAudit(user.id, { id: actor.id, label: actor.name?.trim() || actor.email || '' }, action, args);
+}
+
+/**
+ * Lo mismo para un cambio hecho con una API key: la persona es quien creó la key
+ * (la key actúa como ella) y el evento queda marcado como de la API (`meta.source`).
+ */
+export async function logCrmAuditApi(auth: ApiKeyAuth, action: CrmAuditAction, args: AuditArgs = {}): Promise<void> {
+  let label = '';
+  try {
+    const row = (await getDb().prepare('SELECT name, email FROM users WHERE id = ?').get(auth.personId)) as { name: string | null; email: string } | undefined;
+    label = row?.name?.trim() || row?.email || '';
+  } catch {
+    /* sin nombre: queda el id */
+  }
+  await insertAudit(auth.user.id, { id: auth.personId, label }, action, { ...args, meta: { ...args.meta, source: 'api' } });
+}
+
+const NAME_SQL: Record<AuditRecordKind, string> = {
+  contact: "SELECT COALESCE(NULLIF(TRIM(COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')), ''), email, '') AS name FROM crm_contacts WHERE id = ? AND user_id = ?",
+  company: 'SELECT name FROM crm_companies WHERE id = ? AND user_id = ?',
+  deal: 'SELECT name FROM crm_deals WHERE id = ? AND user_id = ?',
+  lead: 'SELECT name FROM crm_leads WHERE id = ? AND user_id = ?',
+  ticket: 'SELECT name FROM crm_tickets WHERE id = ? AND user_id = ?',
+  workflow: 'SELECT name FROM crm_workflows WHERE id = ? AND user_id = ?',
+};
+export type AuditRecordKind = 'contact' | 'company' | 'deal' | 'lead' | 'ticket' | 'workflow';
+
+/** Nombre de un registro del workspace para el evento (se lee antes de borrarlo); '' si no está. */
+export async function auditRecordName(workspaceId: string, kind: AuditRecordKind, id: string): Promise<string> {
+  try {
+    const row = (await getDb().prepare(NAME_SQL[kind]).get(id, workspaceId)) as { name: string | null } | undefined;
+    return row?.name ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Edición en masa de una propiedad: la de fábrica va en `meta.field` (el registro la nombra
+ * traducida) y la propia, además, con su nombre de hoy en `target`. Sin registros tocados, nada.
+ */
+export async function logBulkEdit(
+  user: SessionUser,
+  entity: 'contacts' | 'companies' | 'deals',
+  field: string,
+  count: number,
+  headers?: Headers | null,
+): Promise<void> {
+  if (!count) return;
+  let target = '';
+  if (field.startsWith('custom:')) {
+    try {
+      const row = (await getDb()
+        .prepare('SELECT label, name FROM crm_custom_fields WHERE user_id = ? AND entity = ? AND name = ?')
+        .get(user.id, entity, field.slice(7))) as { label: string | null; name: string } | undefined;
+      target = row?.label || row?.name || field.slice(7);
+    } catch {
+      target = field.slice(7);
+    }
+  }
+  await logCrmAudit(user, 'records.bulk_edited', { entity, count, target, meta: { field }, headers });
 }
 
 export interface CrmAuditFilters {

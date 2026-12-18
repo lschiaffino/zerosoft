@@ -4295,6 +4295,13 @@ a.crm-ws-meta:hover { color: var(--ink); }
 .crm-audit-filter-actions { display: flex; gap: 8px; align-items: center; }
 .crm-audit-table .cell-sub { display: block; }
 .crm-audit-table .crm-audit-action { color: var(--ink); }
+/* La acción lleva nombres de registros y workflows: parte en líneas para que Personas, Fecha,
+   Registros y Detalle entren a 1280 en vez de quedar cortados a la derecha. */
+@media (min-width: 641px) {
+  /* En la celda la tabla ignora max-width: el ancho lo pone el texto, como bloque. */
+  .crm-audit-table td.crm-audit-what { white-space: normal; min-width: 240px; }
+  .crm-audit-table .crm-audit-what .crm-audit-action { display: block; max-width: 420px; white-space: normal; overflow-wrap: anywhere; }
+}
 .crm-audit-details { max-width: 360px; overflow-wrap: anywhere; }
 .crm-audit-pager { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 /* Teléfono: filtros en grilla (persona arriba, fechas de a dos); la tabla pasa a tarjetas con .table-stack. */

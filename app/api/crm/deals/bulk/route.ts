@@ -9,7 +9,7 @@ import { crmError, forbidden, unauthorized } from '@/lib/crm-http';
 import { bulkSetProperty } from '@/lib/crm-bulk';
 import { BULK_TASKS_CAP, bulkCreateTasks, bulkTargetFields, bulkTargetIds, bulkTaskFields } from '@/lib/crm-bulk-target';
 import { getUserTimeZone } from '@/lib/user-tz';
-import { logCrmAudit } from '@/lib/crm-audit';
+import { logBulkEdit, logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -66,6 +66,7 @@ export async function POST(req: NextRequest) {
       ...(isWorkspaceAdmin(user) ? {} : { lockedFor: realUserId(user) }),
     });
     if (!res.ok) return crmError(400, res.code);
+    await logBulkEdit(user, 'deals', field, res.count, req.headers);
     return NextResponse.json({ count: res.count, failed: res.failed, blocked: res.blocked });
   }
   // Borrar en masa es solo para admins.

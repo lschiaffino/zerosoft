@@ -5,6 +5,7 @@ import { deleteTicket, getTicket, maskTicketRefs, updateTicket } from '@/lib/crm
 import { ticketUpdateSchema } from '@/lib/crm-schema';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 import { guardCustomWrite, hiddenFieldsFor, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
+import { auditRecordName, logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -47,11 +48,13 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   return NextResponse.json(redactRow(await maskTicketRefs(user.id, updated, scope), await hiddenFieldsFor(viewer, 'tickets')));
 }
 
-export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
   const { id } = await props.params;
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!(await visibleTicket(user, id))) return notFound();
+  const name = await auditRecordName(user.id, 'ticket', id);
   await deleteTicket(user.id, id, user.actingUser?.email ?? user.email);
+  await logCrmAudit(user, 'delete.record', { entity: 'tickets', count: 1, target: name, headers: req.headers });
   return new NextResponse(null, { status: 204 });
 }

@@ -6,6 +6,7 @@ import { hiddenFieldsFor, redactRow, sessionFieldViewer } from '@/lib/crm-field-
 import { mergeContacts } from '@/lib/crm';
 import { contactMergeSchema } from '@/lib/crm-schema';
 import { crmError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
+import { auditRecordName, logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,8 +26,11 @@ export async function POST(req: NextRequest) {
   }
   if (keepId === dropId) return crmError(400, 'invalid_input');
 
+  // Los nombres antes de fusionar: el que se descarta va a la papelera.
+  const [keepName, dropName] = await Promise.all([auditRecordName(user.id, 'contact', keepId), auditRecordName(user.id, 'contact', dropId)]);
   const merged = await mergeContacts(user.id, keepId, dropId);
   if (!merged) return notFound();
+  await logCrmAudit(user, 'records.merged', { entity: 'contacts', count: 2, target: keepName, meta: { dropped: dropName }, headers: req.headers });
   // La fusión junta los campos propios de los dos: sin los que la persona tiene ocultos. La empresa
   // principal puede quedar una del contacto que se borró que la persona no ve: sale como privada.
   const shown = (await maskPrivateRef(user.id, merged, [PRIVATE_REFS.company([])], scope)) ?? merged;
