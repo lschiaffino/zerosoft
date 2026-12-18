@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useSearchParams } from 'next/navigation';
@@ -9,6 +9,7 @@ import type { PlanSummary } from '@/lib/track-plans';
 import type { InitiativeSummary } from '@/lib/track-initiatives';
 import { api, fmtDay, HealthDot, LoadingRows, PlanStatusIcon } from './shared';
 import { projectPath } from '@/lib/track-routes';
+import { dependencyConflict, type PlanDependencyEdge } from '@/lib/track-plan-dependency-core';
 
 type Zoom = 'week' | 'month' | 'quarter';
 type Mode = 'plans' | 'initiatives';
@@ -64,7 +65,9 @@ interface Drag {
 /**
  * Roadmap: timeline de plans (o de initiatives) con barras de inicio a fecha
  * objetivo que se arrastran o estiran para cambiar fechas, milestones como
- * rombos, línea de hoy y zoom por semanas, meses o trimestres.
+ * rombos, línea de hoy y zoom por semanas, meses o trimestres. Las
+ * dependencias entre projects van como líneas del final del que bloquea al
+ * inicio del bloqueado, en rojo cuando las fechas no las respetan.
  */
 export default function Roadmap() {
   const t = useTranslations('trackPlanning');
@@ -75,6 +78,10 @@ export default function Roadmap() {
   const mode = (sp.get('mode') === 'initiatives' ? 'initiatives' : 'plans') as Mode;
   const groupBy = (['initiative', 'status', 'lead'].includes(sp.get('group') ?? '') ? sp.get('group') : 'none') as GroupBy;
   const [plans, setPlans] = useState<PlanSummary[] | null>(null);
+  const [deps, setDeps] = useState<PlanDependencyEdge[]>([]);
+  /** Centro vertical de la barra de cada project en el lienzo (la primera vez que aparece). */
+  const [barY, setBarY] = useState<Record<string, number>>({});
+  const canvasRef = useRef<HTMLDivElement>(null);
   const [initiatives, setInitiatives] = useState<InitiativeSummary[]>([]);
   const [failed, setFailed] = useState(false);
   const [preview, setPreview] = useState<{ id: string; start: Date; end: Date } | null>(null);
@@ -84,9 +91,13 @@ export default function Roadmap() {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
-    const [p, i] = await Promise.all([api<{ rows: PlanSummary[] }>('/api/track/plans'), api<{ rows: InitiativeSummary[] }>('/api/track/initiatives')]);
+    const [p, i] = await Promise.all([
+      api<{ rows: PlanSummary[]; dependencies?: PlanDependencyEdge[] }>('/api/track/plans?deps=1'),
+      api<{ rows: InitiativeSummary[] }>('/api/track/initiatives'),
+    ]);
     setFailed(!p.ok);
     setPlans(p.ok ? p.data.rows : []);
+    setDeps(p.ok ? (p.data.dependencies ?? []) : []);
     setInitiatives(i.ok ? i.data.rows : []);
   }, []);
   useEffect(() => {
@@ -204,6 +215,50 @@ export default function Roadmap() {
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range, zoom, dayPx]);
+
+  // Altura de cada barra medida en el DOM (cada aspecto tiene su alto de fila).
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || mode !== 'plans') return;
+    const top = canvas.getBoundingClientRect().top;
+    const next: Record<string, number> = {};
+    canvas.querySelectorAll<HTMLElement>('[data-bar-id]').forEach((el) => {
+      const id = el.dataset.barId as string;
+      if (next[id] !== undefined) return;
+      const r = el.getBoundingClientRect();
+      next[id] = Math.round(r.top - top + r.height / 2);
+    });
+    setBarY((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+  }, [groups, mode, zoom]);
+
+  /** Líneas de dependencia entre barras dibujadas (en vivo mientras se arrastra una). */
+  const depLines = useMemo(() => {
+    if (mode !== 'plans') return [];
+    const byId = new Map(scheduled.map((r) => [r.id, r]));
+    const datesOf = (r: Row) => (preview && preview.id === r.id ? { s: preview.start, e: preview.end } : { s: r.start as Date, e: r.end as Date });
+    return deps.flatMap((d) => {
+      const a = byId.get(d.blocker_id);
+      const b = byId.get(d.blocked_id);
+      const y1 = barY[d.blocker_id];
+      const y2 = barY[d.blocked_id];
+      if (!a || !b || y1 === undefined || y2 === undefined) return [];
+      const da = datesOf(a);
+      const db = datesOf(b);
+      const x1 = xOf(addDays(da.e, 1));
+      const x2 = xOf(db.s);
+      const bend = Math.max(16, Math.min(48, Math.abs(x2 - x1) / 2));
+      return [
+        {
+          key: `${d.blocker_id}-${d.blocked_id}`,
+          d: `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`,
+          conflict: dependencyConflict(ymd(da.e), ymd(db.s)),
+          from: a.name,
+          to: b.name,
+        },
+      ];
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, deps, scheduled, barY, preview, range, dayPx]);
 
   const todayX = xOf(today0());
   const scrollToToday = useCallback(() => {
@@ -371,7 +426,7 @@ export default function Roadmap() {
               ))}
             </div>
             <div className="tp-tl-scroll" ref={scrollRef}>
-              <div className="tp-tl-canvas" style={{ width }}>
+              <div className="tp-tl-canvas" style={{ width }} ref={canvasRef}>
                 <div className="tp-tl-head">
                   {ticks.map((m) => (
                     <span key={m.key} className="tp-tl-tick" style={{ left: m.x, width: m.w }}>
@@ -390,6 +445,31 @@ export default function Roadmap() {
                 <div className="tp-tl-today" style={{ left: todayX }} aria-hidden="true">
                   <span>{t('common.today')}</span>
                 </div>
+                {depLines.length > 0 && (
+                  <svg className="tp-tl-deps" width={width} aria-hidden="true" data-testid="tp-dep-lines">
+                    <defs>
+                      <marker id="tp-dep-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M 0 0 L 8 4 L 0 8 z" className="tp-tl-dep-head" />
+                      </marker>
+                      <marker id="tp-dep-arrow-bad" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M 0 0 L 8 4 L 0 8 z" className="tp-tl-dep-head is-conflict" />
+                      </marker>
+                    </defs>
+                    {depLines.map((l) => (
+                      <path
+                        key={l.key}
+                        d={l.d}
+                        className={`tp-tl-dep${l.conflict ? ' is-conflict' : ''}`}
+                        markerEnd={`url(#${l.conflict ? 'tp-dep-arrow-bad' : 'tp-dep-arrow'})`}
+                        data-testid="tp-dep-line"
+                        data-dep-key={l.key}
+                        data-conflict={l.conflict ? '1' : '0'}
+                      >
+                        <title>{t(l.conflict ? 'roadmap.depLineConflict' : 'roadmap.depLine', { from: l.from, to: l.to })}</title>
+                      </path>
+                    ))}
+                  </svg>
+                )}
                 {groups.map((g) => (
                   <div key={g.key}>
                     {g.label && <div className="tp-tl-group tp-tl-group-canvas" aria-hidden="true" />}
@@ -423,6 +503,7 @@ export default function Roadmap() {
                             }}
                             onKeyDown={(e) => void onKey(e, r)}
                             data-testid="tp-bar"
+                            data-bar-id={r.id}
                           >
                             <span className="tp-bar-fill" style={{ width: `${r.percent}%` }} aria-hidden="true" />
                             <span className="tp-bar-label">{r.name}</span>

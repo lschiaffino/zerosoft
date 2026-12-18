@@ -303,7 +303,23 @@
       "points": "{done} of {total} points completed · {percent}%"
     },
     "leadTeam": "Lead team",
-    "workspaceLabels": "Workspace"
+    "workspaceLabels": "Workspace",
+    "dependencies": "Dependencies",
+    "depsEmpty": "Mark which projects have to finish before this one can start.",
+    "blockedBy": "Blocked by",
+    "blocking": "Blocking",
+    "addBlockedByLabel": "Add a project that blocks this one",
+    "addBlockingLabel": "Add a project this one blocks",
+    "depSearch": "Find a project…",
+    "depNoProjects": "No other projects",
+    "removeDependency": "Remove the dependency with {name}",
+    "depConflictBlockedBy": "Ends after this project starts",
+    "depConflictBlocking": "Starts before this project ends",
+    "depEnds": "Ends {date}",
+    "depStarts": "Starts {date}",
+    "depExists": "These projects already depend on each other.",
+    "depCycle": "That would make a loop: the other project already waits on this one.",
+    "depLoading": "Loading projects…"
   },
   "updates": {
     "composerTitle": "New update",
@@ -332,7 +348,10 @@
       "archived": "{actor} archived the project",
       "unarchived": "{actor} unarchived the project",
       "leadTeam": "{actor} set the lead team to {team}",
-      "leadTeamRemoved": "{actor} removed the lead team"
+      "leadTeamRemoved": "{actor} removed the lead team",
+      "depBlockedBy": "{actor} marked this project as blocked by {name}",
+      "depBlocking": "{actor} marked this project as blocking {name}",
+      "depRemoved": "{actor} removed the dependency with {name}"
     },
     "reactions": "Reactions",
     "you": "You",
@@ -394,7 +413,9 @@
     "unscheduledHelp": "Set a target date to place it on the roadmap.",
     "emptyTitle": "Nothing on the roadmap yet",
     "emptyBody": "Projects with a target date show up here as bars you can drag.",
-    "updateError": "Could not change the dates. Try again."
+    "updateError": "Could not change the dates. Try again.",
+    "depLine": "{from} blocks {to}",
+    "depLineConflict": "{from} blocks {to}, but ends after it starts"
   },
   "cycles": {
     "title": "Cycles",

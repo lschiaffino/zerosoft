@@ -303,7 +303,23 @@
       "points": "{done} de {total} pontos concluídos · {percent}%"
     },
     "leadTeam": "Time líder",
-    "workspaceLabels": "Workspace"
+    "workspaceLabels": "Workspace",
+    "dependencies": "Dependências",
+    "depsEmpty": "Marque quais projects precisam terminar antes que este comece.",
+    "blockedBy": "Bloqueado por",
+    "blocking": "Bloqueia",
+    "addBlockedByLabel": "Adicionar um project que bloqueia este",
+    "addBlockingLabel": "Adicionar um project que este bloqueia",
+    "depSearch": "Buscar um project…",
+    "depNoProjects": "Não há outros projects",
+    "removeDependency": "Remover a dependência com {name}",
+    "depConflictBlockedBy": "Termina depois que este project começa",
+    "depConflictBlocking": "Começa antes que este project termine",
+    "depEnds": "Termina em {date}",
+    "depStarts": "Começa em {date}",
+    "depExists": "Estes projects já dependem um do outro.",
+    "depCycle": "Isso formaria um ciclo: o outro project já espera por este.",
+    "depLoading": "Carregando projects…"
   },
   "updates": {
     "composerTitle": "Novo update",
@@ -332,7 +348,10 @@
       "archived": "{actor} arquivou o projeto",
       "unarchived": "{actor} desarquivou o projeto",
       "leadTeam": "{actor} definiu {team} como time líder",
-      "leadTeamRemoved": "{actor} removeu o time líder"
+      "leadTeamRemoved": "{actor} removeu o time líder",
+      "depBlockedBy": "{actor} marcou este project como bloqueado por {name}",
+      "depBlocking": "{actor} marcou que este project bloqueia {name}",
+      "depRemoved": "{actor} removeu a dependência com {name}"
     },
     "reactions": "Reações",
     "you": "Você",
@@ -394,7 +413,9 @@
     "unscheduledHelp": "Defina uma data-alvo para colocá-lo no roadmap.",
     "emptyTitle": "O roadmap está vazio",
     "emptyBody": "Os projetos com data-alvo aparecem aqui como barras que dá para arrastar.",
-    "updateError": "Não foi possível mudar as datas. Tente de novo."
+    "updateError": "Não foi possível mudar as datas. Tente de novo.",
+    "depLine": "{from} bloqueia {to}",
+    "depLineConflict": "{from} bloqueia {to}, mas termina depois que ele começa"
   },
   "cycles": {
     "title": "Cycles",
