@@ -558,5 +558,12 @@
       "document": "Document",
       "sticker": "Sticker"
     }
+  },
+  "markAllRead": {
+    "button": "Mark all as read",
+    "busy": "Marking as read…",
+    "done": "{n, plural, =0 {Nothing left unread} one {# chat marked as read} other {# chats marked as read}}",
+    "more": "{n} chats marked as read. There are more: run it again.",
+    "error": "Some chats could not be marked as read. Try again."
   }
 }

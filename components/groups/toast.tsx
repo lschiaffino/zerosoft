@@ -25,6 +25,7 @@ export function useToast(): [ReactNode, (msg: string, bad?: boolean, action?: To
             <button
               type="button"
               className="ui-toast-action"
+              data-testid="toast-action"
               onClick={() => {
                 const act = toast.action;
                 setToast(null);

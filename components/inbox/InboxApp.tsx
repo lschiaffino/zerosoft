@@ -19,6 +19,8 @@ import ChatRow from './wa/ChatRow';
 import WaConversation, { type WaThreadDetail } from './wa/WaConversation';
 import InboxAgenda, { AgendaButton } from './InboxAgenda';
 import { StarredAllButton } from '@/components/groups/wa/StarredAll';
+import { MarkAllReadBar } from '@/components/groups/wa/MarkAllRead';
+import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
 import { ArchiveIcon, ArrowLeft, Chevron, Search, Trash } from '@/components/groups/wa/icons';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
@@ -905,6 +907,40 @@ export default function InboxApp(props: {
     [q, folder, view, threads, openId, toast, errText, t, reloadList, reloadState, loadDetail],
   );
 
+  /**
+   * "Marcar todo como leído" en No leídos (como el menú de la lista de WhatsApp Web, y lo mismo que en Lines): toda la
+   * vista, no solo lo cargado, en tandas de 500 (app/api/inbox/threads). Deshacer los vuelve a dejar sin leer.
+   */
+  const markAllRead = useCallback(async () => {
+    const base = listBase;
+    const res = await markAllUnreadRead<ThreadDto>({
+      fetchPage: async (cursor) => {
+        const r = await api<{ threads: ThreadDto[]; next?: string | null }>(`${base}&cursor=${encodeURIComponent(cursor)}&limit=200`);
+        return r.ok && Array.isArray(r.data.threads) ? { rows: r.data.threads, next: r.data.next ?? null } : null;
+      },
+      isUnread: (th) => th.unread > 0,
+      mark: async (ids) => (await api('/api/inbox/threads', { method: 'POST', json: { ids, action: 'read' } })).ok,
+      batch: 500,
+    });
+    const refresh = () => {
+      void reloadList();
+      void reloadState();
+      notifyInboxChanged();
+    };
+    refresh();
+    const ids = res.marked;
+    if (res.error) return toast(w('markAllRead.error'), { bad: true });
+    const undo = ids.length
+      ? () => {
+          void (async () => {
+            for (const part of inBatches(ids, 500)) await api('/api/inbox/threads', { method: 'POST', json: { ids: part, action: 'unread' } });
+            refresh();
+          })();
+        }
+      : undefined;
+    toast(res.complete ? w('markAllRead.done', { n: ids.length }) : w('markAllRead.more', { n: ids.length }), { undo });
+  }, [listBase, reloadList, reloadState, toast, w]);
+
   /** "Mantener archivado": prenderlo archiva el chat (sale de la bandeja); el aviso deja deshacerlo. */
   const keepArchived = useCallback(
     async (ids: string[], on: boolean) => {
@@ -1752,6 +1788,8 @@ export default function InboxApp(props: {
               ))}
             </select>
           </div>
+          {/* En No leídos: "Marcar todo como leído", como el menú de la lista de WhatsApp Web (y en Lines). */}
+          {view === 'unread' && !folder && !q && threads.some((th) => th.unread > 0) && <MarkAllReadBar onRun={markAllRead} />}
           {/* Boletines: la lista de suscripciones (darse de baja, bloquear a quien sigue escribiendo). */}
           {view === 'newsletters' && !folder && !q && hasGmail && (
             <div className="ib-news-bar">
@@ -2331,6 +2369,7 @@ export default function InboxApp(props: {
               <button
                 type="button"
                 className="ib-link-btn"
+                data-testid="toast-action"
                 onClick={() => {
                   x.undo?.();
                   lastUndo.current = null;

@@ -558,5 +558,12 @@
       "document": "Documento",
       "sticker": "Figurinha"
     }
+  },
+  "markAllRead": {
+    "button": "Marcar tudo como lido",
+    "busy": "Marcando como lido…",
+    "done": "{n, plural, =0 {Nada ficou sem ler} one {# conversa marcada como lida} other {# conversas marcadas como lidas}}",
+    "more": "{n} conversas marcadas como lidas. Há mais: toque de novo.",
+    "error": "Algumas conversas não puderam ser marcadas como lidas. Tente de novo."
   }
 }
