@@ -1,16 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import LocalText from '@/components/ui/LocalText';
 import type { SpendDto } from '@/lib/crew/types';
-import { api, useAgo, useErrorText } from './ui';
-
-/** Dólares con centavos en el idioma de la UI. */
-export function useUsd() {
-  const f = useFormatter();
-  return (usd: number) => f.number(usd, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+import { api, useAgo, useErrorText, useUsd } from './ui';
 
 /**
  * Lo que gastaron los agentes del workspace este mes y el tope mensual. Dueñas y admins lo ponen, lo cambian o lo

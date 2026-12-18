@@ -8,9 +8,8 @@ import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { canFollowUp, canPushPr, cleanNotes, isActive, LIMITS, type DiffNote, type TaskCost, type TaskDto, type TurnDto } from '@/lib/crew/types';
-import { api, StatusMark, useAgo, useErrorText } from './ui';
+import { api, StatusMark, useAgo, useErrorText, useUsd } from './ui';
 import DiffView from './DiffView';
-import { useUsd } from './SpendLimit';
 
 type Tab = 'terminal' | 'changes';
 type Diff = { patch: string; truncated: boolean; files: Array<{ path: string; status: string }> };

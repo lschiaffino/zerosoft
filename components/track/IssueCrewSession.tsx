@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import { api, useErrorText } from '@/components/crew/ui';
+import { api, useErrorText, useUsd } from '@/components/crew/ui';
 import { canFollowUp, canPushPr, isActive, LIMITS, type CrewStatus, type TaskCost, type TaskDto, type TurnDto } from '@/lib/crew/types';
-import { useUsd } from '@/components/crew/SpendLimit';
 import { reloadIssueCrew } from './IssueCrew';
 
 type FullTask = TaskDto & { log: string; turns: TurnDto[]; cost?: TaskCost };
