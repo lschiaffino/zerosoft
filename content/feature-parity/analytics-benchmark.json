@@ -715,9 +715,9 @@
       "status": "partial",
       "competitorHas": true,
       "detail": {
-        "en": "Saved insights are listed with open, rename and delete; there is no filtering by type, creator or tags",
-        "es": "Los insights guardados se listan con abrir, renombrar y borrar; sin filtros por tipo, autor ni etiquetas",
-        "pt": "Os insights salvos são listados com abrir, renomear e apagar; sem filtros por tipo, autor nem tags"
+        "en": "Saved insights are listed with search by name, filters by type and creator, who created each one and when it was last modified, plus open, rename and delete; no tags or favorites",
+        "es": "Los insights guardados se listan con búsqueda por nombre, filtros por tipo y autor, quién creó cada uno y cuándo se editó, más abrir, renombrar y borrar; sin etiquetas ni favoritos",
+        "pt": "Os insights salvos são listados com busca pelo nome, filtros por tipo e autor, quem criou cada um e quando foi editado, além de abrir, renomear e apagar; sem tags nem favoritos"
       }
     },
     {

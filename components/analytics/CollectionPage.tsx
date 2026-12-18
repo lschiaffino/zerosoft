@@ -66,6 +66,8 @@ export default function CollectionPage({
   canEdit,
   description,
   extra,
+  columns,
+  noMatch,
 }: {
   kind: CollectionKind;
   projectId: string | null;
@@ -74,6 +76,10 @@ export default function CollectionPage({
   canEdit: boolean;
   description?: string;
   extra?: ReactNode;
+  /** Columnas además de nombre y tipo (los ítems traen sus `cells`). */
+  columns?: string[];
+  /** Hay filtros puestos: una lista vacía dice que nada coincide en lugar del estado vacío. */
+  noMatch?: ReactNode;
 }) {
   const t = useTranslations(`analytics.${kind}`);
   const tc = useTranslations('analytics.common');
@@ -147,7 +153,9 @@ export default function CollectionPage({
     <div className="app-page ui-page an-page">
       <PageHeader title={t('title')} description={description ?? t('description')} actions={createButton} />
       {extra}
-      {items.length === 0 ? (
+      {items.length === 0 && noMatch ? (
+        noMatch
+      ) : items.length === 0 ? (
         <EmptyState
           product="pulse"
           title={t('emptyTitle')}
@@ -172,6 +180,7 @@ export default function CollectionPage({
           labels={{
             name: t('name'),
             meta: t.has('meta') ? t('meta') : undefined,
+            columns,
             rename: tc('rename'),
             delete: tc('delete'),
             deleteTitle: (name) => t('deleteTitle', { name }),
