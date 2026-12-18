@@ -684,7 +684,7 @@
 @media (max-width: 767px), (pointer: coarse) {
   .tp-title-input { min-height: 40px; }
   .tp-dep { padding-block: 0; }
-  .tp-dep-name { display: block; line-height: 40px; }
+  .tp-dep-name { display: block; line-height: 40px; flex-basis: calc(100% - 96px); }
   .tp-tl-side-row, .tp-tl-row { height: 44px; }
   .tp-tl-name { display: block; min-width: 0; line-height: 40px; }
   .tp-bar { top: 2px; height: 40px; }
