@@ -499,5 +499,31 @@
     "rulesInbox": "Sai em até um minuto depois que a mensagem chega, a menos que você responda antes. A conversa continua em Para responder.",
     "tagGreeting": "Saudação automática",
     "tagAway": "Ausência automática"
+  },
+  "chatLink": {
+    "title": "Link e código QR para conversar",
+    "intro": "Como o link curto do WhatsApp Business: compartilhe um link ou um código QR que abre uma conversa no WhatsApp com uma linha. Você pode incluir uma mensagem que já aparece escrita.",
+    "introInbox": "Como o link curto do WhatsApp Business: compartilhe um link ou um código QR que abre uma conversa no WhatsApp com o seu número. Você pode incluir uma mensagem que já aparece escrita.",
+    "loading": "Carregando linhas",
+    "noLines": "Ainda não há linhas. Conecte uma em Números para ter o link dela.",
+    "noNumbers": "Conecte um número de WhatsApp acima para ter o link dele.",
+    "noPhone": "Sem número ainda",
+    "unnamed": "Linha sem nome",
+    "open": "Link e QR",
+    "openFor": "Link e código QR de {line}",
+    "dialogTitle": "Link para conversar com {line}",
+    "message": "Mensagem já escrita (opcional)",
+    "messagePlaceholder": "Olá, quero saber mais sobre os planos",
+    "messageHelp": "Quem abre o link encontra este texto na caixa e envia com um toque. Fica salvo neste dispositivo.",
+    "link": "Link",
+    "copy": "Copiar link",
+    "copied": "Copiado",
+    "copiedHelp": "Link copiado.",
+    "copyFailed": "Não foi possível copiar. Selecione o link e copie manualmente.",
+    "qrAlt": "Código QR que abre uma conversa no WhatsApp com {line}",
+    "download": "Baixar QR",
+    "test": "Abrir link",
+    "close": "Fechar",
+    "retry": "Tentar de novo"
   }
 }
