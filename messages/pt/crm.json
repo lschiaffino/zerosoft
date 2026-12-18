@@ -7009,9 +7009,9 @@
   },
   "audit": {
     "title": "Registro de auditoria",
-    "description": "Quem exportou, importou, excluiu em massa ou mudou uma configuração do CRM, e quando. Fica guardado por um ano. Só os admins veem.",
+    "description": "Quem exportou, importou, excluiu, editou em massa, mesclou ou mudou uma configuração ou um workflow do CRM, e quando, pelo app ou pela API. Fica guardado por um ano. Só os admins veem.",
     "empty": "Nada registrado ainda",
-    "emptyBody": "Aqui aparecem as exportações, importações, exclusões em massa e mudanças nas configurações do CRM.",
+    "emptyBody": "Aqui aparecem as exportações, importações, exclusões, edições em massa, mesclagens e mudanças nas configurações e workflows do CRM.",
     "emptyFiltered": "Nada corresponde a esses filtros",
     "forbidden": "Só os admins do workspace veem o registro de auditoria.",
     "filters": {
@@ -7040,7 +7040,8 @@
       "export": "Exportar",
       "import": "Importar",
       "delete": "Excluir",
-      "settings": "Configurações"
+      "settings": "Configurações",
+      "records": "Registros"
     },
     "entity": {
       "contacts": "contatos",
@@ -7078,7 +7079,17 @@
       "settings_team_updated": "Editou a equipe de vendas {target}",
       "settings_team_deleted": "Excluiu a equipe de vendas {target}",
       "settings_hubspot_connected": "Conectou a sincronização com o HubSpot",
-      "settings_hubspot_disconnected": "Desconectou a sincronização com o HubSpot"
+      "settings_hubspot_disconnected": "Desconectou a sincronização com o HubSpot",
+      "records_bulk_edited": "Editou {property} em {what} em massa",
+      "records_merged": "Mesclou {dropped} em {target} ({one})",
+      "records_api_batch": "Rodou um lote em {what}",
+      "records_workflow_enrolled": "Inscreveu registros existentes no workflow {target}",
+      "delete_record": "Excluiu {target} ({one})",
+      "settings_workflow_created": "Criou o workflow {target}",
+      "settings_workflow_updated": "Editou o workflow {target}",
+      "settings_workflow_deleted": "Excluiu o workflow {target}",
+      "settings_workflow_enabled": "Ligou o workflow {target}",
+      "settings_workflow_disabled": "Desligou o workflow {target}"
     },
     "kind": {
       "all": "Tudo",
@@ -7104,6 +7115,42 @@
       "whatsappOutcomes": "Resultados de WhatsApp",
       "lifecycleAuto": "Lifecycle stage automático",
       "autoCreateCompany": "Criar empresas pelo domínio do email"
+    },
+    "entityOne": {
+      "contacts": "contato",
+      "companies": "empresa",
+      "deals": "negócio",
+      "leads": "lead",
+      "tickets": "ticket",
+      "record": "registro"
+    },
+    "batch": {
+      "create": "Criar",
+      "update": "Editar",
+      "upsert": "Criar ou editar",
+      "delete": "Excluir"
+    },
+    "source": {
+      "api": "Pela API"
+    },
+    "field": {
+      "ownerId": "responsável",
+      "lifecycleStage": "lifecycle stage",
+      "leadStatus": "status do lead",
+      "source": "origem",
+      "companyId": "empresa",
+      "jobTitle": "cargo",
+      "city": "cidade",
+      "country": "país",
+      "industry": "setor",
+      "employees": "funcionários",
+      "stageId": "etapa",
+      "priority": "prioridade",
+      "closeDate": "data de fechamento",
+      "currency": "moeda",
+      "dealType": "tipo de negócio",
+      "nextStep": "próximo passo",
+      "wonReason": "motivo de ganho"
     }
   },
   "workspace": {

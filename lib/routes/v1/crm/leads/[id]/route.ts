@@ -5,6 +5,7 @@ import { deleteLead, getLead, maskLeadRefs, updateLead } from '@/lib/crm-leads';
 import { leadUpdateSchema } from '@/lib/crm-schema';
 import { catchRef, cleanRow, CrmRefError, zodErrorCode } from '@/lib/crm-http';
 import { apiFieldViewer, guardCustomWrite, hiddenFieldsFor, redactRow } from '@/lib/crm-field-perms';
+import { auditRecordName, logCrmAuditApi } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -56,6 +57,8 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ id: st
   const auth = await requireApiUser(req, 'crm:write');
   if ('res' in auth) return auth.res;
   if (!(await visibleLead(auth, id))) return notFound();
+  const name = await auditRecordName(auth.user.id, 'lead', id);
   await deleteLead(auth.user.id, id, auth.user.email);
+  await logCrmAuditApi(auth, 'delete.record', { entity: 'leads', count: 1, target: name, headers: req.headers });
   return new NextResponse(null, { status: 204 });
 }

@@ -14,6 +14,21 @@ export const SETTING_KEYS = ['baseCurrency', 'quoteAcceptMovesDeal', 'callOutcom
 
 const ENTITIES = ['contacts', 'companies', 'deals', 'activities', 'leads', 'tickets', 'products', 'quotes', 'meetings', 'object'] as const;
 
+/** Objetos con nombre en singular ("el contacto Ana"): los que se borran o fusionan de a uno. */
+const ONE = ['contacts', 'companies', 'deals', 'leads', 'tickets'] as const;
+
+/** Propiedades de fábrica que se editan en masa (lib/crm-bulk-fields.ts), con su nombre en `crm.audit.field`. */
+export const AUDIT_FIELDS = [
+  'ownerId', 'lifecycleStage', 'leadStatus', 'source', 'companyId', 'jobTitle', 'city', 'country', 'industry', 'employees',
+  'stageId', 'priority', 'closeDate', 'currency', 'dealType', 'nextStep', 'wonReason',
+] as const;
+
+/** Nombre de la propiedad de una edición en masa: la de fábrica traducida, la propia con el nombre que se guardó. */
+function auditProperty(t: T, r: Pick<CrmAuditEntry, 'target' | 'meta'>): string {
+  const field = String(parseAuditMeta(r.meta).field ?? '');
+  return (AUDIT_FIELDS as readonly string[]).includes(field) ? t(`field.${field}`) : r.target || field;
+}
+
 /** Nombre del objeto ("contactos", "deals"…); en objetos propios, su nombre. */
 export function auditEntityLabel(t: T, r: Pick<CrmAuditEntry, 'entity' | 'target' | 'meta'>): string {
   const meta = parseAuditMeta(r.meta);
@@ -31,8 +46,11 @@ export function describeAudit(t: T, r: CrmAuditEntry): string {
   const meta = parseAuditMeta(r.meta);
   return t(`action.${r.action.replace('.', '_')}`, {
     what: auditEntityLabel(t, r),
+    one: r.entity && (ONE as readonly string[]).includes(r.entity) ? t(`entityOne.${r.entity}`) : t('entityOne.record'),
     target: r.target || '',
     source: PROVIDERS[String(meta.provider ?? '')] ?? r.target ?? '',
+    property: auditProperty(t, r),
+    dropped: typeof meta.dropped === 'string' ? meta.dropped : '',
   });
 }
 
@@ -50,6 +68,8 @@ export function auditDetails(t: T, r: CrmAuditEntry): string[] {
     for (const k of meta.keys.split(',')) if ((SETTING_KEYS as readonly string[]).includes(k)) out.push(t(`setting.${k}`));
   }
   if (typeof meta.rules === 'number') out.push(t('rules', { count: meta.rules }));
+  if (typeof meta.batch === 'string' && ['create', 'update', 'upsert', 'delete'].includes(meta.batch)) out.push(t(`batch.${meta.batch}`));
+  if (meta.source === 'api') out.push(t('source.api'));
   if (r.action === 'import.file') out.push(t('importCounts', { created: Number(meta.created ?? 0), updated: Number(meta.updated ?? 0) }));
   return out;
 }

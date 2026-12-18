@@ -8,6 +8,7 @@ import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized } 
 import { guardCustomWrite, hiddenFieldsFor, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { notifyFollowers } from '@/lib/crm-follows';
 import { requestLocale } from '@/lib/request-locale';
+import { auditRecordName, logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -63,7 +64,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   return NextResponse.json(redactRow(await maskLeadRefs(user.id, updated, scope), await hiddenFieldsFor(viewer, 'leads')));
 }
 
-export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
   const { id } = await props.params;
   const user = await getCurrentUser();
   if (!user) return unauthorized();
@@ -71,6 +72,8 @@ export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: s
   if (!lead) return notFound();
   // "Limitar quién edita leads en estas etapas": tampoco los borra.
   if (!isWorkspaceAdmin(user) && (await leadChangeBlock(user.id, lead.stage_id, null, realUserId(user)))) return crmError(403, 'lead_stage_locked');
+  const name = await auditRecordName(user.id, 'lead', id);
   await deleteLead(user.id, id, user.actingUser?.email ?? user.email);
+  await logCrmAudit(user, 'delete.record', { entity: 'leads', count: 1, target: name, headers: req.headers });
   return new NextResponse(null, { status: 204 });
 }

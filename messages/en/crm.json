@@ -7009,9 +7009,9 @@
   },
   "audit": {
     "title": "Audit log",
-    "description": "Who exported, imported, deleted in bulk or changed a CRM setting, and when. Kept for a year. Only admins see it.",
+    "description": "Who exported, imported, deleted, edited in bulk, merged or changed a CRM setting or workflow, and when, in the app or through the API. Kept for a year. Only admins see it.",
     "empty": "Nothing logged yet",
-    "emptyBody": "Exports, imports, bulk deletes and changes to CRM settings will show up here.",
+    "emptyBody": "Exports, imports, deletes, bulk edits, merges and changes to CRM settings and workflows will show up here.",
     "emptyFiltered": "Nothing matches these filters",
     "forbidden": "Only workspace admins can see the audit log.",
     "filters": {
@@ -7040,7 +7040,8 @@
       "export": "Export",
       "import": "Import",
       "delete": "Delete",
-      "settings": "Settings"
+      "settings": "Settings",
+      "records": "Records"
     },
     "entity": {
       "contacts": "contacts",
@@ -7078,7 +7079,17 @@
       "settings_team_updated": "Edited the sales team {target}",
       "settings_team_deleted": "Deleted the sales team {target}",
       "settings_hubspot_connected": "Connected the HubSpot sync",
-      "settings_hubspot_disconnected": "Disconnected the HubSpot sync"
+      "settings_hubspot_disconnected": "Disconnected the HubSpot sync",
+      "records_bulk_edited": "Edited {property} on {what} in bulk",
+      "records_merged": "Merged {dropped} into the {one} {target}",
+      "records_api_batch": "Ran a batch on {what}",
+      "records_workflow_enrolled": "Enrolled existing records in the workflow {target}",
+      "delete_record": "Deleted the {one} {target}",
+      "settings_workflow_created": "Created the workflow {target}",
+      "settings_workflow_updated": "Edited the workflow {target}",
+      "settings_workflow_deleted": "Deleted the workflow {target}",
+      "settings_workflow_enabled": "Turned on the workflow {target}",
+      "settings_workflow_disabled": "Turned off the workflow {target}"
     },
     "kind": {
       "all": "Everything",
@@ -7104,6 +7115,42 @@
       "whatsappOutcomes": "WhatsApp outcomes",
       "lifecycleAuto": "Automatic lifecycle stage",
       "autoCreateCompany": "Create companies from email domains"
+    },
+    "entityOne": {
+      "contacts": "contact",
+      "companies": "company",
+      "deals": "deal",
+      "leads": "lead",
+      "tickets": "ticket",
+      "record": "record"
+    },
+    "batch": {
+      "create": "Create",
+      "update": "Update",
+      "upsert": "Create or update",
+      "delete": "Delete"
+    },
+    "source": {
+      "api": "Through the API"
+    },
+    "field": {
+      "ownerId": "owner",
+      "lifecycleStage": "lifecycle stage",
+      "leadStatus": "lead status",
+      "source": "source",
+      "companyId": "company",
+      "jobTitle": "job title",
+      "city": "city",
+      "country": "country",
+      "industry": "industry",
+      "employees": "employees",
+      "stageId": "stage",
+      "priority": "priority",
+      "closeDate": "close date",
+      "currency": "currency",
+      "dealType": "deal type",
+      "nextStep": "next step",
+      "wonReason": "won reason"
     }
   },
   "workspace": {

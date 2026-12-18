@@ -5,6 +5,7 @@ import { getDeal, updateDeal, deleteDeal } from '@/lib/crm';
 import { dealUpdateSchema } from '@/lib/crm-schema';
 import { catchRef, cleanRow, CrmRefError, refErrorMessage, zodErrorCode, apiGuardRecord } from '@/lib/crm-http';
 import { apiScope, assertVisibleRefs } from '@/lib/crm-visibility';
+import { auditRecordName, logCrmAuditApi } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -52,6 +53,8 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ id: st
   if ('res' in auth) return auth.res;
   const hidden = await apiGuardRecord(auth.user.id, 'deal', params.id, await apiScope(auth));
   if (hidden) return hidden;
+  const name = await auditRecordName(auth.user.id, 'deal', params.id);
   if (!(await deleteDeal(auth.user.id, params.id, auth.user.email))) return apiError(404, 'not_found', 'Deal not found.');
+  await logCrmAuditApi(auth, 'delete.record', { entity: 'deals', count: 1, target: name, headers: req.headers });
   return new NextResponse(null, { status: 204 });
 }

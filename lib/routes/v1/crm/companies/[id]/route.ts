@@ -6,6 +6,7 @@ import { companyUpdateSchema } from '@/lib/crm-schema';
 import { catchRef, cleanRow, CrmRefError, refErrorMessage, zodErrorCode, apiGuardRecord } from '@/lib/crm-http';
 import { apiScope, assertVisibleRefs } from '@/lib/crm-visibility';
 import { maskPrivateRef, PRIVATE_REFS } from '@/lib/crm-record-scope';
+import { auditRecordName, logCrmAuditApi } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -57,6 +58,8 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ id: st
   if ('res' in auth) return auth.res;
   const hidden = await apiGuardRecord(auth.user.id, 'company', params.id, await apiScope(auth));
   if (hidden) return hidden;
+  const name = await auditRecordName(auth.user.id, 'company', params.id);
   if (!(await deleteCompany(auth.user.id, params.id, auth.user.email))) return apiError(404, 'not_found', 'Company not found.');
+  await logCrmAuditApi(auth, 'delete.record', { entity: 'companies', count: 1, target: name, headers: req.headers });
   return new NextResponse(null, { status: 204 });
 }

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
 import { enrollExistingRecords } from '@/lib/crm-workflows';
 import { invalidBody, notFound, unauthorized, forbidden, limitAction } from '@/lib/crm-http';
+import { auditRecordName, logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -44,5 +45,8 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
   if (limited) return limited;
   const result = await enrollExistingRecords(user.id, params.id, parsed.data?.after);
   if (!result) return notFound();
+  if (result.enrolled > 0) {
+    await logCrmAudit(user, 'records.workflow_enrolled', { count: result.enrolled, target: await auditRecordName(user.id, 'workflow', params.id), headers: req.headers });
+  }
   return NextResponse.json(result);
 }

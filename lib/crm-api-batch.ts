@@ -22,6 +22,7 @@ import { hasScope } from './api-scopes';
 import { apiFieldViewer, hiddenFieldsFor } from './crm-field-perms';
 import { findByUniqueValue, uniqueFieldDef, type UniqueEntity } from './crm-unique';
 import { apiScope, ownerScopeSql } from './crm-visibility';
+import { logCrmAuditApi } from './crm-audit';
 
 export const BATCH_MAX = 100;
 export const BATCH_ACTIONS = ['create', 'read', 'update', 'delete', 'upsert'] as const;
@@ -185,5 +186,9 @@ export async function handleBatch(req: NextRequest, auth: ApiKeyAuth, h: BatchHa
     for (let i = 0; i < inputs.length; i++) results.push(await runOne(h, action, inputs[i], i, byValue));
   });
   const failed = results.filter((r) => r.status >= 400).length;
+  // Registro de auditoría: un evento por lote que escribe (los borrados ya quedan uno por registro).
+  if (action !== 'read' && action !== 'delete' && results.length > failed) {
+    await logCrmAuditApi(auth, 'records.api_batch', { entity: h.path, count: results.length - failed, meta: { batch: action }, headers: req.headers });
+  }
   return NextResponse.json({ action, results, succeeded: results.length - failed, failed }, { status: failed ? 207 : 200 });
 }
