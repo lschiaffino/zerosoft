@@ -6,6 +6,7 @@ import { userCanUseApp } from '@/lib/workspace';
 import { crewActorOf } from '@/lib/crew/http';
 import { getTask, listRepoEnvs, listRepos, listTasks, settleTask } from '@/lib/crew/core';
 import { runnerState } from '@/lib/crew/runner';
+import { listModelKeys, workspaceModelKeys } from '@/lib/crew/keys';
 import { crewIssueFor } from '@/lib/crew-track';
 import CrewHome from '@/components/crew/CrewHome';
 import CrewTask from '@/components/crew/CrewTask';
@@ -36,13 +37,18 @@ export default async function CrewPage(props: Props) {
 
   switch (section) {
     case undefined: {
-      const [tasks, { repos, connections }, fromIssue] = await Promise.all([listTasks(actor), listRepos(actor), sp.issue ? crewIssueFor(user, sp.issue) : null]);
+      const [tasks, { repos, connections }, fromIssue, keys] = await Promise.all([
+        listTasks(actor),
+        listRepos(actor),
+        sp.issue ? crewIssueFor(user, sp.issue) : null,
+        workspaceModelKeys(actor.ws),
+      ]);
       return (
         <CrewHome
           initialTasks={tasks}
           repos={repos}
           connections={connections}
-          runner={runnerState()}
+          runner={runnerState(keys)}
           openNew={sp.new === '1' || !!fromIssue}
           fromIssue={fromIssue}
         />
@@ -58,8 +64,23 @@ export default async function CrewPage(props: Props) {
       return <CrewTask key={task.id} initial={task} trackIssue={issue ? { id: issue.issueId, identifier: issue.identifier } : null} />;
     }
     case 'settings': {
-      const [{ repos, connections }, { envs, canEdit }] = await Promise.all([listRepos(actor), listRepoEnvs(actor)]);
-      return <CrewSettings runner={runnerState()} connections={connections} repos={repos.length} envs={envs} canEditEnvs={canEdit} />;
+      const [{ repos, connections }, { envs, canEdit }, modelKeys, keys] = await Promise.all([
+        listRepos(actor),
+        listRepoEnvs(actor),
+        listModelKeys(actor),
+        workspaceModelKeys(actor.ws),
+      ]);
+      return (
+        <CrewSettings
+          runner={runnerState(keys)}
+          connections={connections}
+          repos={repos.length}
+          envs={envs}
+          canEditEnvs={canEdit}
+          modelKeys={modelKeys.keys}
+          canEditKeys={modelKeys.canEdit}
+        />
+      );
     }
     default:
       notFound();
