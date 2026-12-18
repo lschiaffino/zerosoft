@@ -146,7 +146,9 @@ test('El menú del issue con "Convertir en project" en los cinco aspectos, a 390
         await expect(page.locator('html')).toHaveAttribute('data-look', look);
         await page.locator('.track-detail-more').click();
         await expect(page.getByTestId('track-convert-project')).toBeVisible();
-        await check(page, `track convert ${look} ${phone ? 390 : 1280} menu`, { tap: phone });
+        // El menú: sin scroll lateral ni cortes, y sus ítems se tocan con el dedo (lo de atrás es la página del issue).
+        await check(page, `track convert ${look} ${phone ? 390 : 1280} menu`, { tap: phone, ignore: /^(tap|hover) (?!button\.track-menu-item)/ });
+        if (phone) expect((await page.getByTestId('track-convert-project').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(39.5);
         // Esc cierra el menú sin convertir nada.
         await page.keyboard.press('Escape');
         await expect(page.getByTestId('track-convert-project')).toHaveCount(0);

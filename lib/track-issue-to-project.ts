@@ -9,7 +9,7 @@ import type { PlanCreatePayload } from '@/lib/track-planning-schema';
  * ser un project. El project toma el título, la descripción, el responsable
  * (como lead), la prioridad, las fechas y el team del issue; el issue y sus
  * sub-issues quedan dentro del project como issues sueltos (se corta la
- * relación padre-hijo) y cada cambio queda en la actividad de cada issue.
+ * relación padre-hijo, también la del issue con su propio padre) y cada cambio queda en la actividad de cada issue.
  */
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -73,7 +73,8 @@ export async function convertIssueToProject(issue: TrackIssueWithStatus, scope: 
   };
 
   let moved = 0;
-  if (await updateIssue(issue.id, { planId: plan.id }, actorId)) moved++;
+  // El issue también queda suelto: si era sub-issue de otro, deja de serlo (como en Linear).
+  if (await updateIssue(issue.id, { planId: plan.id, parentId: null }, actorId)) moved++;
   for (const child of children) {
     if (!(await visible(child.project_id))) continue;
     if (await updateIssue(child.id, { planId: plan.id, parentId: null }, actorId)) moved++;
