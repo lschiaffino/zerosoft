@@ -3,6 +3,7 @@ import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
 import { hasFleetGithub, listProjectMetas, MY_ISSUES_TABS, type MyIssuesTab } from '@/lib/track-data';
 import TrackIssueList from '@/components/track/TrackIssueList';
+import TrackReviewRequests from '@/components/track/TrackReviewRequests';
 import EmptyState from '@/components/ui/EmptyState';
 import { WORKSPACE_ISSUE_GROUPS } from '@/lib/track-views';
 
@@ -88,6 +89,8 @@ export default async function MyTasksPage(props: {
           testId="track-my-issues"
         />
       )}
+      {/* Reviews: también los PRs que piden tu review en GitHub y no salen como issue (sin issue, o sin el pedido registrado). */}
+      {tab === 'reviews' && github ? <TrackReviewRequests /> : null}
     </div>
   );
 }

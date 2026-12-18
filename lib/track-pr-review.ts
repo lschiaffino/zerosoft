@@ -23,8 +23,12 @@ import { open } from './secret-box';
 import { fleetFake } from './fleet/http';
 import { isRepoName } from './fleet/github';
 import { setReview, type TrackIssueLink } from './track-github';
+import { allIssuesWhere } from './track-data';
 import {
+  MAX_REVIEW_REQUESTS,
   RESOLVE_MUTATION,
+  REVIEW_REQUESTS_QUERY,
+  parseReviewRequests,
   applySuggestionEdits,
   applySuggestionText,
   batchCommitMessage,
@@ -48,6 +52,7 @@ import {
   type DraftComment,
   type PrReviewComment,
   type PrReviewData,
+  type PrReviewRequest,
   type PrMergeMethod,
   type PrReviewEvent,
   type PrThreadState,
@@ -93,6 +98,107 @@ async function connectionFor(ws: string, person: string, repo: string): Promise<
   const token = open(conn.token);
   if (!token) throw new PrReviewError('github_unauthorized', 400);
   return { ...conn, token };
+}
+
+/**
+ * Un PR suelto (de la cola de Reviews, sin issue) con la forma de un vínculo, para revisarlo con las mismas funciones.
+ * Sin issue_id: setReview no encuentra vínculo y no toca nada (el estado lo trae el webhook a los issues que lo tengan).
+ */
+export function looseLink(repo: string, number: number): TrackIssueLink {
+  if (!isRepoName(repo) || !Number.isInteger(number) || number < 1) throw new PrReviewError('not_found', 404);
+  const now = new Date().toISOString();
+  return {
+    id: `${repo}#${number}`,
+    issue_id: '',
+    kind: 'pr',
+    repo,
+    ref: String(number),
+    url: `https://github.com/${repo}/pull/${number}`,
+    title: '',
+    state: 'open',
+    branch: null,
+    author: null,
+    created_at: now,
+    updated_at: now,
+  };
+}
+
+/**
+ * La cola de Reviews (como la de Linear): los PRs abiertos que le piden review a la persona en GitHub, con cada
+ * cuenta que conectó en Fleet en este workspace (búsqueda review-requested:@me con su token: los pedidos a un equipo
+ * suyo también cuentan). Quedan afuera los que ya salen arriba como issue (vinculados a un issue visible con el pedido
+ * registrado para esa cuenta); los vinculados a un issue sin el pedido registrado salen con el issue al lado.
+ * Si una cuenta falla y otra no, se ven los de la que anduvo; si fallan todas, el error de la primera.
+ */
+export async function listReviewRequests(
+  teamId: string | null,
+  ws: string,
+  person: string,
+): Promise<{ connected: boolean; rows: PrReviewRequest[]; error: string | null }> {
+  const conns = (await getDb()
+    .prepare("SELECT account, token FROM fleet_connections WHERE workspace_id = ? AND person_id = ? AND kind = 'github' ORDER BY created_at")
+    .all(ws, person)) as Array<{ account: string; token: string }>;
+  if (!conns.length) return { connected: false, rows: [], error: null };
+  const byAccount = new Map<string, string>();
+  for (const c of conns) {
+    const key = (c.account || c.token).toLowerCase();
+    if (!byAccount.has(key)) byAccount.set(key, c.token);
+  }
+  const q = encodeURIComponent(REVIEW_REQUESTS_QUERY);
+  const results = await Promise.all(
+    [...byAccount.values()].map(async (sealed) => {
+      const token = open(sealed);
+      if (!token) return { rows: [] as PrReviewRequest[], error: 'github_unauthorized' };
+      try {
+        return { rows: parseReviewRequests(await ghJson(token, `/search/issues?q=${q}&sort=updated&order=desc&per_page=${MAX_REVIEW_REQUESTS}`)), error: null };
+      } catch (err) {
+        return { rows: [] as PrReviewRequest[], error: err instanceof PrReviewError ? err.code : 'github_error' };
+      }
+    }),
+  );
+  const seen = new Set<string>();
+  const found: PrReviewRequest[] = [];
+  for (const r of results) {
+    for (const pr of r.rows) {
+      const key = `${pr.repo.toLowerCase()}#${pr.number}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      found.push(pr);
+    }
+  }
+  const failed = results.find((r) => r.error);
+  if (!found.length && failed && results.every((r) => r.error)) return { connected: true, rows: [], error: failed.error };
+  if (!found.length) return { connected: true, rows: [], error: null };
+
+  // Los vínculos de esos PRs en issues que la persona ve en este workspace.
+  const { whereSql, args } = await allIssuesWhere(teamId, ws);
+  const keys = found.map((pr) => `${pr.repo.toLowerCase()}#${pr.number}`);
+  const links = (await getDb()
+    .prepare(
+      `SELECT lower(l.repo) || '#' || l.ref AS k, l.state, l.reviews, i.id, i.identifier FROM track_issue_links l
+       JOIN track_issues i ON i.id = l.issue_id
+       WHERE l.kind = 'pr' AND lower(l.repo) || '#' || l.ref IN (${keys.map(() => '?').join(', ')}) AND ${whereSql}
+       ORDER BY l.created_at`,
+    )
+    .all(...keys, ...args)) as Array<{ k: string; state: string; reviews: string | null; id: string; identifier: string }>;
+  const logins = new Set(conns.map((c) => c.account.toLowerCase()).filter(Boolean));
+  const listed = new Set<string>();
+  const issueOf = new Map<string, { id: string; identifier: string }>();
+  for (const l of links) {
+    let reviews: Record<string, unknown> = {};
+    try {
+      reviews = JSON.parse(l.reviews || '{}') as Record<string, unknown>;
+    } catch {
+      reviews = {};
+    }
+    const requested = Object.entries(reviews).some(([login, st]) => st === 'requested' && logins.has(login.toLowerCase()));
+    if (requested && (l.state === 'open' || l.state === 'draft')) listed.add(l.k);
+    if (!issueOf.has(l.k)) issueOf.set(l.k, { id: l.id, identifier: l.identifier });
+  }
+  const rows = found
+    .filter((pr) => !listed.has(`${pr.repo.toLowerCase()}#${pr.number}`))
+    .map((pr) => ({ ...pr, issue: issueOf.get(`${pr.repo.toLowerCase()}#${pr.number}`) ?? null }));
+  return { connected: true, rows, error: null };
 }
 
 /** El PR vinculado al issue, o 404 (otro issue, un commit, o un repo con forma rara). */

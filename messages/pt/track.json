@@ -564,12 +564,27 @@
       "created": "Você ainda não criou issues",
       "subscribed": "Você não segue nenhum issue",
       "activity": "Ainda não há atividade sua",
-      "reviews": "Nenhum pull request esperando sua review"
+      "reviews": "Nenhum issue esperando a sua review"
     },
-    "reviewsBody": "Aqui aparecem os issues cujo pull request vinculado pede review à sua conta do GitHub no Fleet, até você revisar ou ele ser fechado.",
+    "reviewsBody": "Aqui aparecem os issues cujo pull request vinculado pede review à sua conta do GitHub no Fleet, até você revisar ou ele fechar. Os pull requests sem issue aparecem abaixo.",
     "reviewsNoGithub": "Conecte o GitHub para ver suas reviews",
     "reviewsNoGithubBody": "Esta aba lista os issues cujo pull request vinculado pede uma review a você. O Track encontra você pela conta do GitHub que você conecta no Fleet.",
-    "reviewsConnect": "Conectar GitHub no Fleet"
+    "reviewsConnect": "Conectar GitHub no Fleet",
+    "reviewPrs": {
+      "title": "Pull requests",
+      "hint": "Pull requests abertos que pedem a sua review no GitHub e não aparecem acima como issue.",
+      "draft": "Rascunho",
+      "untitled": "Pull request sem título",
+      "openGithub": "Abrir {ref} no GitHub",
+      "retry": "Tentar de novo",
+      "fleet": "Verificar o GitHub no Fleet",
+      "errors": {
+        "github_unauthorized": "O GitHub não aceitou a conta conectada no Fleet.",
+        "github_rate_limited": "O GitHub está limitando as requisições. Tente de novo em um minuto.",
+        "rate_limited": "Muitas atualizações em um minuto. Tente de novo daqui a pouco.",
+        "generic": "Não foi possível trazer os seus pull requests do GitHub."
+      }
+    }
   },
   "cmdk": {
     "newIssue": "Novo issue",
