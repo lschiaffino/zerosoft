@@ -61,6 +61,7 @@ export function useInboxThreadCommands(ctx: {
         args: () => [
           { id: 'mute8h', label: t('mute.hours8'), keywords: ['8', '8h', 'hours', ...words(t('mute.hours8Keys'))] },
           { id: 'muteWeek', label: t('mute.week'), keywords: ['7', 'week', ...words(t('mute.weekKeys'))] },
+          { id: 'muteAlways', label: t('mute.always'), keywords: ['always', ...words(t('mute.alwaysKeys'))] },
         ],
       }),
     );

@@ -67,7 +67,8 @@ import ChatViewers from './wa/ChatViewers';
 import { useChatDisplay } from '@/components/chat-style/ChatStyle';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import { AttachPreview, EmojiPicker, MediaViewer, MessageInfo, preloadChatPanels, preloadEmoji } from './wa/lazy-panels';
-import { AvailabilityDialog, ContactPicker, EventDialog, HubspotDock, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from './wa/lazy-dialogs';
+import { AvailabilityDialog, ContactPicker, EventDialog, HubspotDock, MuteDialog, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from './wa/lazy-dialogs';
+import { muteUntil, type MuteChoice } from '@/lib/mute';
 import { ChatDetails, TaskModal, preloadLinesParts } from './lazy-parts';
 import type { GifItem } from './wa/GifPanel';
 import { MAX_TRAY, filesFrom, hasFiles, uploadWithProgress, useAttachTray } from './wa/attachments';
@@ -399,6 +400,8 @@ export default function ChatThread(props: ThreadProps) {
   const [deleting, setDeleting] = useState<MessageDto | null>(null);
   // "Reportar" (menú de un mensaje recibido): el mensaje y si está en curso.
   const [reporting, setReporting] = useState<MessageDto | null>(null);
+  // Silenciar, como WhatsApp Web: un chat con avisos abre el cuadro de 8 horas, 1 semana o siempre.
+  const [muteOpen, setMuteOpen] = useState(false);
   const [reportBusy, setReportBusy] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [forwarding, setForwarding] = useState<MessageDto | MessageDto[] | null>(null);
@@ -1825,8 +1828,15 @@ export default function ChatThread(props: ThreadProps) {
   }
 
   async function toggleMute() {
-    const res = await patchChat({ muted: !chat.muted });
-    if (res) showToast(res.muted ? t('wa.muted') : t('wa.unmuted'));
+    if (!chat.muted) return setMuteOpen(true);
+    const res = await patchChat({ mutedUntil: null });
+    if (res) showToast(t('wa.unmuted'));
+  }
+
+  async function muteFor(choice: MuteChoice) {
+    setMuteOpen(false);
+    const res = await patchChat({ mutedUntil: muteUntil(choice) });
+    if (res) showToast(t(choice === '8h' ? 'wa.muteDialog.done8h' : choice === 'week' ? 'wa.muteDialog.doneWeek' : 'wa.muteDialog.doneAlways'));
   }
 
   useKeyShortcut('r', () => {
@@ -3642,6 +3652,8 @@ export default function ChatThread(props: ThreadProps) {
         onConfirm={() => void confirmDelete()}
         onCancel={() => setDeleting(null)}
       />
+
+      <MuteDialog open={muteOpen} onConfirm={(choice) => void muteFor(choice)} onCancel={() => setMuteOpen(false)} />
 
       <ReportDialog
         open={!!reporting}

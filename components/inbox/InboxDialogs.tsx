@@ -123,7 +123,7 @@ export function MoveDialog({
   );
 }
 
-export type MoreAction = 'unread' | 'pin' | 'mute8h' | 'muteWeek' | 'unmute' | 'clearFollowUp' | 'unsnooze' | 'aiDraft' | 'trash' | 'spam' | 'delete';
+export type MoreAction = 'unread' | 'pin' | 'mute8h' | 'muteWeek' | 'muteAlways' | 'unmute' | 'clearFollowUp' | 'unsnooze' | 'aiDraft' | 'trash' | 'spam' | 'delete';
 
 /** Más acciones del chat: leído, fijar, silenciar, quitar recordatorio, papelera y spam (correo), sacar de Inbox. */
 export function MoreDialog({ open, thread, onClose, onAction, startConfirm = false }: { open: boolean; thread: ThreadDto | null; onClose: () => void; onAction: (a: MoreAction) => void; startConfirm?: boolean }) {
@@ -137,7 +137,7 @@ export function MoreDialog({ open, thread, onClose, onAction, startConfirm = fal
     'unread',
     'pin',
     'aiDraft',
-    ...(thread.mutedUntil ? (['unmute'] as const) : (['mute8h', 'muteWeek'] as const)),
+    ...(thread.mutedUntil ? (['unmute'] as const) : (['mute8h', 'muteWeek', 'muteAlways'] as const)),
     ...(thread.followUpAt ? (['clearFollowUp'] as const) : []),
     ...(thread.snoozedUntil ? (['unsnooze'] as const) : []),
   ];

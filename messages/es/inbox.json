@@ -544,6 +544,7 @@
     "unread": "Marcar no leído",
     "mute8h": "Silenciar 8 horas",
     "muteWeek": "Silenciar una semana",
+    "muteAlways": "Silenciar siempre",
     "unmute": "Quitar silencio",
     "clearFollowUp": "Quitar recordatorio",
     "unsnooze": "Dejar de posponer",
@@ -990,11 +991,13 @@
       "name": "silenciar",
       "desc": "Dejar de recibir avisos de este chat por un rato",
       "keys": "avisos notificaciones",
-      "empty": "Elegí 8 horas o una semana. Apretá Esc para dejarlo como texto.",
+      "empty": "Elegí 8 horas, una semana o siempre. Apretá Esc para dejarlo como texto.",
       "hours8": "8 horas",
       "week": "Una semana",
       "hours8Keys": "8h horas día",
-      "weekKeys": "7 días semana"
+      "weekKeys": "7 días semana",
+      "always": "Siempre",
+      "alwaysKeys": "siempre"
     },
     "unmute": {
       "name": "activar-avisos",

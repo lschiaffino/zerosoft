@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MUTE_ALWAYS, isMutedForever } from '@/lib/mute';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ThreadDto, WaDetailsDto } from '@/lib/inbox/types';
 import Avatar from '@/components/groups/wa/Avatar';
@@ -381,12 +382,13 @@ export default function ContactPanel({
             type="button"
             className="ib-wa-row ib-wa-action"
             aria-expanded={muted ? undefined : muteOpen}
+            data-testid="ib-mute-row"
             onClick={() => (muted ? onMute(null) : setMuteOpen((v) => !v))}
           >
             <MuteIcon size={20} />
             <span className="ib-wa-row-main">
               <span className="ib-wa-row-name">{muted ? w('unmuteNotifications') : w('muteNotifications')}</span>
-              {muted && thread.mutedUntil && <span className="ib-wa-muted">{w('mutedUntil', { when: longWhen(thread.mutedUntil, locale) })}</span>}
+              {muted && thread.mutedUntil && !isMutedForever(thread.mutedUntil) && <span className="ib-wa-muted" data-testid="ib-muted-until">{w('mutedUntil', { when: longWhen(thread.mutedUntil, locale) })}</span>}
             </span>
           </button>
           {onKeepArchived && (
@@ -407,7 +409,7 @@ export default function ContactPanel({
                 [
                   ['mute8h', 8 * 3600_000],
                   ['muteWeek', 7 * 86_400_000],
-                  ['muteAlways', 1000 * 86_400_000],
+                  ['muteAlways', 0],
                 ] as const
               ).map(([key, ms], i) => (
                 <button
@@ -417,7 +419,8 @@ export default function ContactPanel({
                   autoFocus={i === 0}
                   onClick={() => {
                     setMuteOpen(false);
-                    onMute(new Date(Date.now() + ms).toISOString());
+                    // "Siempre" es la misma fecha que en Lines (lib/mute.ts): sin "hasta" debajo.
+                    onMute(ms ? new Date(Date.now() + ms).toISOString() : MUTE_ALWAYS);
                   }}
                 >
                   {w(key)}

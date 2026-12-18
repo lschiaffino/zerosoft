@@ -168,7 +168,14 @@ const parity: ProductParity = {
         'Os admins do workspace marcam as pessoas da equipe e os números da empresa (a mesma lista do Lines, também pelos dados de um contato ou em Ajustes do Inbox), e os e-mails dos domínios da empresa também contam. As conversas com eles continuam na caixa mas não em Por responder nem em Esperando, têm sua vista Internos, mostram Interno ao lado do nome nos grupos e ficam fora da Análise. Também com ou sem o 9 (Argentina) ou o 1 (México), e a lista de conversas para responder do assistente também os deixa de fora.',
       ],
     }),
-    row('pin-mute', 'triage', ['Pin and mute', 'Fijar y silenciar', 'Fixar e silenciar'], 'have', { competitorHas: false }),
+    row('pin-mute', 'triage', ['Pin and mute', 'Fijar y silenciar', 'Fixar e silenciar'], 'have', {
+      competitorHas: false,
+      detail: [
+        'Mute for 8 hours, 1 week or always, as on WhatsApp, from the chat menu, the list and /mute; the contact info says until when',
+        'Silenciar 8 horas, 1 semana o siempre, como en WhatsApp, desde el menú del chat, la lista y /mute; la info del contacto dice hasta cuándo',
+        'Silenciar por 8 horas, 1 semana ou sempre, como no WhatsApp, pelo menu da conversa, pela lista e por /mute; a info do contato diz até quando',
+      ],
+    }),
 
     // Escribir
     row('send-later', 'writing', ['Send later', 'Enviar más tarde', 'Enviar mais tarde'], 'have', {

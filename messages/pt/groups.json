@@ -2010,6 +2010,18 @@
     "unmuted": "Avisos ativados",
     "mute": "Silenciar avisos",
     "unmute": "Ativar avisos",
+    "mutedUntil": "Silenciado até {when}",
+    "muteDialog": {
+      "title": "Silenciar avisos",
+      "body": "Esta conversa não envia avisos até lá. Ninguém na conversa vê que ela está silenciada.",
+      "8h": "8 horas",
+      "week": "1 semana",
+      "always": "Sempre",
+      "action": "Silenciar",
+      "done8h": "Silenciado por 8 horas",
+      "doneWeek": "Silenciado por 1 semana",
+      "doneAlways": "Silenciado"
+    },
     "createTicket": "Criar ticket",
     "someone": "Alguém",
     "clickGroupInfo": "toque aqui para ver os dados do grupo",

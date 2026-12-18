@@ -22,6 +22,7 @@ import { canMoveFolder, depthOf, descendantIds, MAX_FOLDER_DEPTH, rollupUnread, 
 import { quoteKind, quoteSnippet } from '../wa-quote';
 import { publicUnsub, type UnsubInfo } from './unsubscribe-header';
 import { awayActive } from './away-rules';
+import { MUTE_ALWAYS } from '../mute';
 import {
   InboxError,
   LIMITS,
@@ -1695,7 +1696,8 @@ export async function applyThreadAction(owner: string, ids: string[], a: ThreadA
       break;
     case 'mute':
       sql = 'muted_until = ?';
-      extra = [a.until === null ? null : futureIso(a.until, now)];
+      // "Siempre" es la misma fecha lejana que en Lines (lib/mute.ts); lo demás, una fecha en el futuro.
+      extra = [a.until === null ? null : a.until === MUTE_ALWAYS ? MUTE_ALWAYS : futureIso(a.until, now)];
       break;
     case 'seen':
       sql = "woke_at = NULL, woke_reason = '', unread = 0";

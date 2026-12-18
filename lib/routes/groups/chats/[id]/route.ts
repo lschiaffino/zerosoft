@@ -97,6 +97,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
   if (typeof b.read === 'boolean') patch.read = b.read;
   if (typeof b.flagged === 'boolean') patch.flagged = b.flagged;
   if (typeof b.muted === 'boolean') patch.muted = b.muted;
+  if (b.mutedUntil === null || typeof b.mutedUntil === 'string') patch.mutedUntil = b.mutedUntil as string | null;
   if (typeof b.archived === 'boolean') patch.archived = b.archived;
   if (typeof b.keepArchived === 'boolean') patch.keepArchived = b.keepArchived;
   if (b.snoozedUntil === null || typeof b.snoozedUntil === 'string') patch.snoozedUntil = (b.snoozedUntil as string | null) || null;

@@ -83,6 +83,7 @@ import { EMPTY_INTERNAL_SET, internalPhoneSql, internalPhonesJson, isInternalHan
 import { PRESENCE_CHANGED_SQL, presenceRefreshCutoff } from './wa-presence-write';
 import { reactorName } from './wa-reactions';
 import { delayNotice, restartableProvider } from './wa-delivery-delay';
+import { MUTE_ALWAYS, parseMuteUntil } from './mute';
 
 export { mediaKind, propertyText };
 
@@ -707,6 +708,8 @@ export interface ChatDto {
   selfRole?: MemberRole | null;
   /** Silenciado (sin avisos push), como en WhatsApp. */
   muted: boolean;
+  /** Hasta cuándo está silenciado (MUTE_ALWAYS de lib/mute.ts: siempre). null si no lo está. */
+  mutedUntil: string | null;
   /** Marcado como no leído a mano (WhatsApp muestra un punto, sin número). */
   markedUnread: boolean;
   /** Archivado: fuera de la lista principal, en "Archivados". */
@@ -844,6 +847,7 @@ export function toChatDto(row: ChatRow, labels: LabelDto[] = [], locale?: string
     ephemeral: Number(row.ephemeral ?? 0),
     leftAt: row.left_at ?? null,
     muted: Boolean(row.muted_until && row.muted_until > new Date().toISOString()),
+    mutedUntil: row.muted_until && row.muted_until > new Date().toISOString() ? row.muted_until : null,
     markedUnread: Boolean(row.marked_unread),
     archived: Boolean(row.archived_at),
     keepArchived: Boolean(row.keep_archived),
@@ -1574,8 +1578,10 @@ export interface ChatPatch {
   properties?: Record<string, unknown>;
   labelIds?: string[];
   flagged?: boolean;
-  /** Silenciar (sin push) o volver a avisar. */
+  /** Silenciar para siempre (sin push) o volver a avisar. */
   muted?: boolean;
+  /** Silenciar hasta esa fecha (8 horas, 1 semana, o MUTE_ALWAYS); null vuelve a avisar. Gana sobre `muted`. */
+  mutedUntil?: string | null;
   /** Archivar o desarchivar (como WhatsApp). Desarchivar cancela el pospuesto. */
   archived?: boolean;
   /** "Mantener archivado": prenderlo archiva el chat; desarchivar lo apaga. */
@@ -1655,7 +1661,11 @@ export async function updateChat(ws: string, id: string, patch: ChatPatch, actor
   if (patch.pinned !== undefined) set('pinned_at', patch.pinned ? row.pinned_at || nowIso() : null);
   if (patch.favorite !== undefined) set('favorite_at', patch.favorite ? row.favorite_at || nowIso() : null);
   if (patch.status) set('status', patch.status);
-  if (patch.muted !== undefined) set('muted_until', patch.muted ? '9999-12-31T00:00:00.000Z' : null);
+  if (patch.mutedUntil !== undefined) {
+    const until = patch.mutedUntil === null ? null : parseMuteUntil(patch.mutedUntil);
+    if (patch.mutedUntil !== null && !until) throw new GroupsError('invalid_input');
+    set('muted_until', until);
+  } else if (patch.muted !== undefined) set('muted_until', patch.muted ? MUTE_ALWAYS : null);
   // "Mantener archivado" implica archivado; desarchivar a mano lo apaga (en el mismo UPDATE: el trigger lo deja pasar).
   if (patch.keepArchived === true) patch = { ...patch, archived: patch.archived ?? true };
   if (patch.keepArchived !== undefined && patch.archived !== false) set('keep_archived', patch.keepArchived ? 1 : 0);

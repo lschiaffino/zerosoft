@@ -2010,6 +2010,18 @@
     "unmuted": "Notifications on",
     "mute": "Mute notifications",
     "unmute": "Unmute notifications",
+    "mutedUntil": "Muted until {when}",
+    "muteDialog": {
+      "title": "Mute notifications",
+      "body": "This chat sends no notifications until then. No one in the chat sees that it is muted.",
+      "8h": "8 hours",
+      "week": "1 week",
+      "always": "Always",
+      "action": "Mute",
+      "done8h": "Muted for 8 hours",
+      "doneWeek": "Muted for 1 week",
+      "doneAlways": "Muted"
+    },
     "createTicket": "Create ticket",
     "someone": "Someone",
     "clickGroupInfo": "click here for group info",
