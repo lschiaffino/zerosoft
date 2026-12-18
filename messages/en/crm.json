@@ -2173,7 +2173,12 @@
       "sku": "SKU",
       "description": "Description",
       "unitCost": "Unit cost",
-      "folder": "Folder"
+      "folder": "Folder",
+      "otherPrices": "Prices in other currencies",
+      "otherPricesHelp": "A deal in one of these currencies uses this price instead of converting the main one.",
+      "addCurrency": "Add currency",
+      "removeCurrency": "Remove the price in {currency}",
+      "priceIn": "Price in {currency}"
     },
     "table": {
       "name": "Name",
@@ -2198,7 +2203,8 @@
       "status": "Status",
       "created": "Created",
       "updated": "Last modified",
-      "folder": "Folder"
+      "folder": "Folder",
+      "otherPrices": "Prices in other currencies"
     },
     "folders": {
       "title": "Folders",

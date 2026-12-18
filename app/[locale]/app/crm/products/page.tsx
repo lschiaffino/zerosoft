@@ -145,6 +145,7 @@ export default async function ProductsPage(props: ProductsPageProps) {
                 description: p.description,
                 price: p.price,
                 currency: p.currency,
+                prices: p.prices,
                 recurring: p.recurring,
                 tax_pct: p.tax_pct,
                 unit_cost: p.unit_cost,

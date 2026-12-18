@@ -2173,7 +2173,12 @@
       "sku": "SKU",
       "description": "Descrição",
       "unitCost": "Custo unitário",
-      "folder": "Pasta"
+      "folder": "Pasta",
+      "otherPrices": "Preços em outras moedas",
+      "otherPricesHelp": "Um negócio em uma destas moedas usa este preço em vez de converter o principal.",
+      "addCurrency": "Adicionar moeda",
+      "removeCurrency": "Remover o preço em {currency}",
+      "priceIn": "Preço em {currency}"
     },
     "table": {
       "name": "Nome",
@@ -2198,7 +2203,8 @@
       "status": "Status",
       "created": "Criado",
       "updated": "Última modificação",
-      "folder": "Pasta"
+      "folder": "Pasta",
+      "otherPrices": "Preços em outras moedas"
     },
     "folders": {
       "title": "Pastas",

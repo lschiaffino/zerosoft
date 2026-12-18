@@ -2543,6 +2543,12 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .prod-name-static { cursor: default; }
 .prod-name-static:hover { text-decoration: none; }
 .prod-desc { display: block; font-size: 12px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Precios en otras monedas, debajo del principal y más chicos. */
+.prod-other-prices { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; margin-top: 2px; font-size: 12px; }
+/* Editor de precios por moneda del modal de producto: moneda, monto y quitar en una fila. */
+.prod-prices { display: flex; flex-direction: column; gap: 6px; }
+.prod-prices-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.prod-prices-add { align-self: flex-start; }
 .prod-actions-cell { text-align: right; }
 .prod-actions { display: flex; gap: 12px; justify-content: flex-end; white-space: nowrap; }
 /* Junto a la columna de carpetas (crm-lists-main es el contenedor): SKU, costo e impuesto
