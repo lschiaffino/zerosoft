@@ -679,3 +679,14 @@
 .tp-tl-dep.is-conflict { stroke: var(--bad-ink); }
 .tp-tl-dep-head { fill: var(--brand-gray-2); }
 .tp-tl-dep-head.is-conflict { fill: var(--bad-ink); }
+/* Con el dedo (o en el teléfono) cada objetivo mide 40px: el título del project, el nombre de una
+   dependencia junto a su ✕, y las filas del roadmap (nombre a la izquierda, barra a la derecha). */
+@media (max-width: 767px), (pointer: coarse) {
+  .tp-title-input { min-height: 40px; }
+  .tp-dep { padding-block: 0; }
+  .tp-dep-name { display: block; line-height: 40px; }
+  .tp-tl-side-row, .tp-tl-row { height: 44px; }
+  .tp-tl-name { display: block; min-width: 0; line-height: 40px; }
+  .tp-bar { top: 2px; height: 40px; }
+  .tp-tl-ms { top: 17px; }
+}
