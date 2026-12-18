@@ -884,17 +884,11 @@ test('Reviews: los PRs que piden tu review sin issue, revisarlos desde ahí; los
     const review = await ok<{ reviews: Array<{ state: string; login: string }> }>(page.request.get('/api/track/reviews/acme/web/42'));
     expect(review.reviews.some((r) => r.state === 'approved' && r.login === 'octo-fake')).toBe(true);
 
-    // Rutas: un repo o número con otra forma da 404, un cuerpo inválido 400, y sin sesión 401.
+    // Rutas: un repo o número con otra forma da 404 y un cuerpo inválido 400 (la sesión la exige la guardia de la ruta:
+    // tests/unit/api-route-guards.test.ts; en e2e un contexto sin cookie entra como la persona demo).
     expect((await page.request.get('/api/track/reviews/acme/web/abc')).status()).toBe(404);
     expect((await page.request.get('/api/track/reviews/ac.me/web/1')).status()).toBe(404);
     expect((await page.request.post('/api/track/reviews/acme/web/42', { data: { event: 'NOPE' } })).status()).toBe(400);
-    const anon = await browser.newContext({ baseURL });
-    try {
-      expect((await anon.request.get('/api/track/reviews')).status()).toBe(401);
-      expect((await anon.request.get('/api/track/reviews/acme/web/42')).status()).toBe(401);
-    } finally {
-      await anon.close();
-    }
   } finally {
     await page.context().close();
   }
