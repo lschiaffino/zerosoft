@@ -769,7 +769,7 @@ export function buildIssueActions(
       id: 'convert-project',
       label: t('convertToProject'),
       keywords: 'convert project convertir proyecto converter projeto',
-      icon: { kind: 'glyph', name: 'plans' },
+      icon: { kind: 'glyph', name: 'project' },
       run: () => convert(one),
     });
   }

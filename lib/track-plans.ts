@@ -241,7 +241,7 @@ export async function getAccessiblePlan(id: string, scope: WorkspaceScope): Prom
   return (await planningClosed(scope)) ? undefined : plan;
 }
 
-async function logEvent(planId: string, userId: string | null, type: string, meta: Record<string, unknown>): Promise<void> {
+export async function logEvent(planId: string, userId: string | null, type: string, meta: Record<string, unknown>): Promise<void> {
   await getDb()
     .prepare('INSERT INTO track_plan_events (id, plan_id, user_id, type, meta, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .run(crypto.randomUUID(), planId, userId, type, JSON.stringify(meta), nowIso());
