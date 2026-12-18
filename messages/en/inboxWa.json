@@ -321,6 +321,17 @@
   },
   "fetchMissing": "Fetch missing messages",
   "replyPrivately": "Reply privately",
+  "composeFormat": {
+    "label": "Format text",
+    "bold": "Bold",
+    "italic": "Italic",
+    "strike": "Strikethrough",
+    "mono": "Monospace",
+    "code": "Inline code",
+    "bullets": "Bulleted list",
+    "numbers": "Numbered list",
+    "quote": "Quote"
+  },
   "messageName": "Message {name}",
   "download": "Download",
   "voicePause": "Pause",
