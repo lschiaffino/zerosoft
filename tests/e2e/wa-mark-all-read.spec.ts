@@ -1,4 +1,5 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import path from 'node:path';
+import { expect, test, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { waLinkIp } from './helpers/wa-link';
@@ -25,6 +26,10 @@ async function sql(statement: string, args: Array<string | number> = []): Promis
     db.close();
   }
 }
+
+/** Las capturas de los aspectos: en CI quedan en el artefacto e2e-results (para mirarlas), en local en test-results. */
+const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
+const shotPath = (testInfo: TestInfo, name: string) => (SHOTS ? path.join(SHOTS, name) : testInfo.outputPath(name));
 
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -103,7 +108,7 @@ test('Lines: marcar todo como leído en No leídos, deshacer y los cinco aspecto
             await expect(page.locator('html')).toHaveAttribute('data-look', look);
             await expect(button).toBeInViewport({ ratio: 1, timeout: 30_000 });
             expect(await noSideScroll(page)).toBeLessThanOrEqual(1);
-            await page.screenshot({ path: testInfo.outputPath(`lines-mark-all-read-${look}-${theme}-${width}.png`) });
+            await page.screenshot({ path: shotPath(testInfo, `lines-mark-all-read-${look}-${theme}-${width}.png`) });
           });
         }
       }
@@ -169,7 +174,7 @@ test('Inbox: marcar todo como leído en No leídos, deshacer y los cinco aspecto
           await expect(page.locator('html')).toHaveAttribute('data-look', look);
           await expect(button).toBeInViewport({ ratio: 1, timeout: 30_000 });
           expect(await noSideScroll(page)).toBeLessThanOrEqual(1);
-          await page.screenshot({ path: testInfo.outputPath(`inbox-mark-all-read-${look}-${theme}-${width}.png`) });
+          await page.screenshot({ path: shotPath(testInfo, `inbox-mark-all-read-${look}-${theme}-${width}.png`) });
         });
       }
     }
