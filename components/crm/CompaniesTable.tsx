@@ -146,7 +146,7 @@ export default function CompaniesTable({ rows, sort, locale, allTags = [], bulkF
     tags: H('tags', t('tags.column')),
     owner: H('owner', t('companies.form.owner'), { asc: 'owner', desc: 'owner_desc' }),
     parent: H('parent', t('companies.detail.parent')),
-    created: H('created', t('companies.table.created'), { asc: 'oldest', desc: 'newest' }),
+    created: H('created', t('companies.table.created'), { asc: 'oldest', desc: 'newest', className: 'num cell-date' }),
     lastActivity: H('lastActivity', t('activityDates.lastActivity'), { asc: 'last_activity_asc', desc: 'last_activity', className: 'num cell-date' }),
     lastContacted: H('lastContacted', t('activityDates.lastContacted'), { asc: 'last_contacted_asc', desc: 'last_contacted', className: 'num cell-date' }),
     nextActivity: H('nextActivity', t('activityDates.nextActivity'), { asc: 'next_activity', desc: 'next_activity_desc', className: 'num cell-date' }),
