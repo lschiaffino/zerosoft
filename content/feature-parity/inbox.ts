@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-17',
+  lastReviewed: '2026-12-18',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -232,6 +232,14 @@ const parity: ProductParity = {
         'As in WhatsApp Business, per connected WhatsApp number in Settings: a greeting for a first message or one after 14 days of silence, and an away message always, outside business hours (days, hours and time zone) or between two dates, at most once every 12 hours per chat. Only in one-to-one chats, never to groups, your team, blocked chats or a chat you already answered. The message is marked Automatic greeting or Automatic away message in the chat, and the chat stays in To reply and unread. The same in Lines. Tested with the fake WhatsApp',
         'Como en WhatsApp Business, por número de WhatsApp conectado en Ajustes: una bienvenida al primer mensaje o después de 14 días sin hablar, y un mensaje de ausencia siempre, fuera del horario (días, horas y zona horaria) o entre dos fechas, como mucho una vez cada 12 horas por chat. Solo en chats de a dos, nunca a grupos, a tu equipo, a chats bloqueados ni a un chat que ya contestaste. El mensaje queda marcado Bienvenida automática o Ausencia automática en el chat, y el chat sigue en Por responder y sin leer. Lo mismo en Lines. Probado con el WhatsApp de prueba',
         'Como no WhatsApp Business, por número de WhatsApp conectado em Configurações: uma saudação na primeira mensagem ou depois de 14 dias sem conversa, e uma mensagem de ausência sempre, fora do horário (dias, horas e fuso horário) ou entre duas datas, no máximo uma vez a cada 12 horas por conversa. Só em conversas individuais, nunca para grupos, a sua equipe, conversas bloqueadas ou uma conversa que você já respondeu. A mensagem fica marcada Saudação automática ou Ausência automática na conversa, e a conversa continua em Para responder e não lida. O mesmo no Lines. Testado com o WhatsApp de teste',
+      ],
+    }),
+    row('wa-chat-link', 'writing', ['WhatsApp chat link and QR code', 'Link y código QR para chatear por WhatsApp', 'Link e código QR para conversar no WhatsApp'], 'have', {
+      competitorHas: true,
+      detail: [
+        'Like the short link in WhatsApp Business, per connected WhatsApp number in Settings: a wa.me link with an optional message that shows up already written (saved on the device), to copy or open, and a QR code to download as PNG. The same in Lines',
+        'Como el link corto de WhatsApp Business, por número de WhatsApp conectado en Ajustes: un link wa.me con un mensaje opcional que ya aparece escrito (guardado en el dispositivo), para copiar o abrir, y un código QR para descargar en PNG. Lo mismo en Lines',
+        'Como o link curto do WhatsApp Business, por número de WhatsApp conectado em Configurações: um link wa.me com uma mensagem opcional que já aparece escrita (salva no dispositivo), para copiar ou abrir, e um código QR para baixar em PNG. O mesmo no Lines',
       ],
     }),
     row('dictation', 'writing', ['Dictation', 'Dictado', 'Ditado'], 'better', {

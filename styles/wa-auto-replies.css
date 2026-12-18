@@ -1,4 +1,4 @@
-/* Mensajes automáticos de WhatsApp (bienvenida y ausencia, components/groups/AutoRepliesPanel.tsx). Hoja aparte de
+/* Mensajes automáticos de WhatsApp (bienvenida y ausencia, components/groups/AutoRepliesPanel.tsx) y link para chatear. Hoja aparte de
    groups.css; la carga app/[locale]/app/lines/layout.tsx. */
 
 .gr-auto-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
@@ -30,3 +30,24 @@
   .gr-auto-day input[type='time'] { padding-right: 6px; min-width: 0; }
   .gr-auto-day input[type='time']::-webkit-calendar-picker-indicator { display: none; }
 }
+
+/* Link y QR para chatear (components/groups/ChatLinkPanel.tsx): la misma hoja, que ya cargan Lines e Inbox. */
+.gr-chatlink-row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.gr-chatlink-row > .input { flex: 1 1 auto; min-width: 0; text-overflow: ellipsis; }
+.gr-chatlink-row > .btn { flex: none; }
+.gr-chatlink-qr { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+/* Blanco también en modo oscuro: la cámara lee el QR oscuro sobre claro. */
+.gr-chatlink-qrbox {
+  width: 200px;
+  height: 200px;
+  flex: none;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.gr-chatlink-qrbox > img { display: block; width: 100%; height: 100%; }
+.gr-chatlink-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.gr-chatlink-actions > .btn[aria-disabled] { pointer-events: none; opacity: 0.5; }
