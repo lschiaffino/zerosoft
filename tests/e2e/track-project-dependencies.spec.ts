@@ -113,7 +113,7 @@ test('Dependencias de project: sumar con mouse y teclado, conflicto de fechas, r
 
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 
-test('Dependencias de project en los cinco aspectos: página y roadmap, claro y oscuro, 1280 y 390', async ({ browser, request, baseURL }) => {
+test('Dependencias de project en los cinco aspectos: página y roadmap, claro y oscuro, 1280 y 390', async ({ page, request, baseURL }) => {
   test.setTimeout(600_000);
   const tag = uid();
   const blocker = await ok<{ id: string }>(
@@ -132,9 +132,8 @@ test('Dependencias de project en los cinco aspectos: página y roadmap, claro y 
   try {
     for (const { look, theme, phone } of combos) {
       await ok(request.put('/api/profile/look', { data: { look } }));
-      const ctx = await browser.newContext({ baseURL, viewport: phone ? PHONE : { width: 1280, height: 860 }, ...(phone ? { hasTouch: true, isMobile: true } : {}) });
-      await setTheme(ctx, baseURL!, theme);
-      const page = await ctx.newPage();
+      await page.setViewportSize(phone ? PHONE : { width: 1280, height: 860 });
+      await setTheme(page.context(), baseURL!, theme);
       await page.goto(`/en/app/track/projects/${blocked.id}`, { waitUntil: 'domcontentloaded' });
       await settle(page);
       await expect(page.locator('html')).toHaveAttribute('data-look', look);
@@ -151,7 +150,6 @@ test('Dependencias de project en los cinco aspectos: página y roadmap, claro y 
       await expect(page.locator(`[data-testid="tp-dep-line"][data-dep-key="${blocker.id}-${blocked.id}"]`)).toHaveCount(1);
       await page.getByTestId('tp-bar').filter({ hasText: `Looks blocked ${tag}` }).scrollIntoViewIfNeeded();
       await check(page, `track deps ${look} ${theme} ${phone ? 390 : 1280} roadmap`, { tap: phone });
-      await ctx.close();
     }
   } finally {
     await request.put('/api/profile/look', { data: { look: 'current' } });
