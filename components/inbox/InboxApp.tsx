@@ -18,6 +18,7 @@ import { ASSISTANT_APPLIED_EVENT } from '@/components/assistant/client';
 import ChatRow from './wa/ChatRow';
 import WaConversation, { type WaThreadDetail } from './wa/WaConversation';
 import InboxAgenda, { AgendaButton } from './InboxAgenda';
+import { StarredAllButton } from '@/components/groups/wa/StarredAll';
 import { ArchiveIcon, ArrowLeft, Chevron, Search, Trash } from '@/components/groups/wa/icons';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
@@ -708,7 +709,7 @@ export default function InboxApp(props: {
     [q, msgHits],
   );
 
-  const openHit = (h: MessageHit) => {
+  const openHit = (h: Pick<MessageHit, 'threadId' | 'id'>) => {
     focusRef.current = { threadId: h.threadId, messageId: h.id };
     if (openId === h.threadId) void loadDetail(h.threadId);
     else {
@@ -1700,6 +1701,15 @@ export default function InboxApp(props: {
             )}
             {/* La agenda del día (los calendarios conectados en Cal): components/inbox/InboxAgenda.tsx. */}
             <AgendaButton />
+            {/* Los destacados de todos los chats, como "Mensajes destacados" de WhatsApp Web (lo mismo que en Lines). */}
+            <StarredAllButton
+              endpoint="/api/inbox/starred"
+              buttonClassName="btn btn-ghost btn-sm ib-agenda-btn"
+              openClass="is-open"
+              iconSize={18}
+              onOpen={(it) => openHit({ threadId: it.chatId, id: it.id })}
+              unstar={async (it) => (await api(`/api/inbox/messages/${encodeURIComponent(it.id)}`, { method: 'PATCH', json: { action: 'unstar' } })).ok}
+            />
             </div>
           )}
           {tabView && !q && (

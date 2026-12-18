@@ -499,5 +499,27 @@
     "rulesInbox": "Sai em até um minuto depois que a mensagem chega, a menos que você responda antes. A conversa continua em Para responder.",
     "tagGreeting": "Saudação automática",
     "tagAway": "Ausência automática"
+  },
+  "starredAll": {
+    "title": "Mensagens favoritas",
+    "search": "Buscar nas favoritas",
+    "loading": "Carregando mensagens favoritas",
+    "loadError": "Não foi possível carregar suas mensagens favoritas.",
+    "retry": "Tentar de novo",
+    "empty": "Ainda não há mensagens favoritas. Favorite uma mensagem pelo menu dela para encontrá-la aqui depois, de qualquer conversa.",
+    "noMatch": "Nenhuma mensagem favorita corresponde à busca.",
+    "you": "Você",
+    "unstar": "Desfavoritar",
+    "unstarFrom": "Desfavoritar a mensagem em {chat}",
+    "unstarred": "Mensagem desfavoritada.",
+    "unstarFailed": "Não foi possível desfavoritar a mensagem. Tente de novo.",
+    "close": "Fechar",
+    "media": {
+      "image": "Foto",
+      "video": "Vídeo",
+      "audio": "Áudio",
+      "document": "Documento",
+      "sticker": "Figurinha"
+    }
   }
 }

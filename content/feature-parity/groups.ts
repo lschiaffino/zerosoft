@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-12-17',
+  lastReviewed: '2026-12-18',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -315,6 +315,13 @@ const parity: ProductParity = {
         'The calendar next to the field in Search messages (as in WhatsApp Web) takes you to the first message of the day you pick, loading older messages if needed. A day with no messages says so. On a phone the panel closes when you get there. Tested with the fake WhatsApp',
         'El calendario al lado del campo en Buscar mensajes (como en WhatsApp Web) lleva al primer mensaje del día que elegís, trayendo los anteriores si hace falta. Un día sin mensajes lo dice. En el teléfono el panel se cierra al llegar. Probado con el WhatsApp de prueba',
         'O calendário ao lado do campo em Buscar mensagens (como no WhatsApp Web) leva à primeira mensagem do dia que você escolhe, trazendo as anteriores se for preciso. Um dia sem mensagens avisa. No celular o painel fecha ao chegar. Testado com o WhatsApp de teste',
+      ],
+    }),
+    row('starred-all', 'inbox', ['Starred messages from every chat', 'Mensajes destacados de todos los chats', 'Mensagens favoritas de todas as conversas'], 'have', {
+      detail: [
+        'Like Starred messages in WhatsApp Web: the star next to the list search opens the starred messages of every chat you can see, newest first, with a filter. A click opens the chat at that message; the star on each row unstars it. The same in Inbox',
+        'Como Mensajes destacados de WhatsApp Web: la estrella junto al buscador de la lista abre los destacados de todos los chats que ves, lo más nuevo primero, con un filtro. Un clic abre el chat en ese mensaje; la estrella de cada fila le quita el destacado. Lo mismo en Inbox',
+        'Como Mensagens favoritas do WhatsApp Web: a estrela ao lado da busca da lista abre as favoritas de todas as conversas que você vê, as mais novas primeiro, com um filtro. Um clique abre a conversa nessa mensagem; a estrela de cada linha desfavorita. O mesmo no Inbox',
       ],
     }),
     row('message-search', 'inbox', ['Search chats and message text', 'Buscar chats y texto de mensajes', 'Buscar chats e texto das mensagens'], 'have', {

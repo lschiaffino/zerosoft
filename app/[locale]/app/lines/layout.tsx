@@ -23,6 +23,7 @@ import '@/styles/groups-later.css';
 import '@/styles/groups-hubspot.css';
 import '@/styles/lines-groups-table.css';
 import '@/styles/wa-auto-replies.css';
+import '@/styles/wa-starred.css';
 
 /** Instalable en iOS desde "Agregar a inicio" (el manifest de la suite sale de app/manifest.ts). */
 export const metadata: Metadata = {

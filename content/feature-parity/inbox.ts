@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-17',
+  lastReviewed: '2026-12-18',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -463,6 +463,14 @@ const parity: ProductParity = {
         'The calendar next to the field in Search messages (as in WhatsApp Web) takes you to the first message of the day you pick, loading older messages if needed. A day with no messages says so. On a phone the panel closes when you get there. Tested with the fake WhatsApp',
         'El calendario al lado del campo en Buscar mensajes (como en WhatsApp Web) lleva al primer mensaje del día que elegís, trayendo los anteriores si hace falta. Un día sin mensajes lo dice. En el teléfono el panel se cierra al llegar. Probado con el WhatsApp de prueba',
         'O calendário ao lado do campo em Buscar mensagens (como no WhatsApp Web) leva à primeira mensagem do dia que você escolhe, trazendo as anteriores se for preciso. Um dia sem mensagens avisa. No celular o painel fecha ao chegar. Testado com o WhatsApp de teste',
+      ],
+    }),
+    row('wa-starred-all', 'whatsapp', ['Starred messages from every chat', 'Mensajes destacados de todos los chats', 'Mensagens favoritas de todas as conversas'], 'have', {
+      competitorHas: true,
+      detail: [
+        'Like Starred messages in WhatsApp Web: the star next to the search opens the starred messages of every chat, the last starred first, with a filter. A click opens the chat at that message; the star on each row unstars it. The same in Lines',
+        'Como Mensajes destacados de WhatsApp Web: la estrella junto al buscador abre los destacados de todos los chats, lo último destacado primero, con un filtro. Un clic abre el chat en ese mensaje; la estrella de cada fila le quita el destacado. Lo mismo en Lines',
+        'Como Mensagens favoritas do WhatsApp Web: a estrela ao lado da busca abre as favoritas de todas as conversas, a última favoritada primeiro, com um filtro. Um clique abre a conversa nessa mensagem; a estrela de cada linha desfavorita. O mesmo no Lines',
       ],
     }),
     row('wa-message-actions', 'whatsapp', ['Reply, react, forward, copy, edit, delete, star, pin, select, report', 'Responder, reaccionar, reenviar, copiar, editar, borrar, destacar, fijar, seleccionar, reportar', 'Responder, reagir, encaminhar, copiar, editar, apagar, favoritar, fixar, selecionar, denunciar'], 'partial', {

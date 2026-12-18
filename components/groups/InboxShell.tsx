@@ -40,6 +40,7 @@ import { filterOptions } from './PropertyInput';
 import WhenDialog from '@/components/ui/WhenDialog';
 import { longWhen } from '@/lib/when-presets';
 import { ScheduledAllButton, useWhenLabels } from './Scheduled';
+import { StarredAllButton, jumpToLoadedMessage, unstarLinesMessage } from './wa/StarredAll';
 import { LabelTag, Modal, api, markChatSwitch, useErrorText, useMediaText, useRelativeTime, useSwitchingTo, useToast } from './ui';
 import Avatar from './wa/Avatar';
 import { useGroupEventText } from './wa/GroupEvent';
@@ -839,8 +840,9 @@ export default function InboxShell({
    * carpeta y filtros de la URL. Fuera de la bandeja (no debería pasar), la navegación de siempre.
    */
   const openChat = useCallback(
-    (id: string) => {
-      const suffix = inboxQuery(listId, folderSel);
+    (id: string, messageId?: string) => {
+      // Con `messageId` (mensajes destacados): el chat abre en ese mensaje (#m-<id>, components/groups/ChatThread.tsx).
+      const suffix = `${inboxQuery(listId, folderSel)}${messageId ? `#m-${messageId}` : ''}`;
       const root = inboxRoot(window.location.pathname);
       if (!root) return router.push(`/app/lines/inbox/${id}${suffix}`);
       pushUrl(`${root}/${encodeURIComponent(id)}${suffix}`);
@@ -1714,6 +1716,8 @@ export default function InboxShell({
               )}
             </button>
             <ScheduledAllButton />
+            {/* Los destacados de todos los chats, como "Mensajes destacados" de WhatsApp Web. */}
+            <StarredAllButton endpoint="/api/groups/starred" buttonClassName="wa-icon-btn wa-filter-btn" onOpen={(it) => jumpToLoadedMessage(it.id) || openChat(it.chatId, it.id)} unstar={unstarLinesMessage} />
             <button
               type="button"
               className={`wa-icon-btn wa-filter-btn${selectMode ? ' is-on' : ''}`}
