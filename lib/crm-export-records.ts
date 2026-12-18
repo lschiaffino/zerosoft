@@ -172,6 +172,8 @@ export async function recordExportTable(entity: RecordExportEntity, ctx: RecordE
       { label: L('description'), value: (r) => r.description },
       { label: L('price'), value: (r) => r.price },
       { label: L('currency'), value: (r) => r.currency },
+      // "EUR 90; BRL 500": el precio cargado para cada moneda extra.
+      { label: L('otherPrices'), value: (r) => Object.entries(r.prices ?? {}).map(([c, v]) => `${c} ${v}`).join('; ') },
       { label: L('recurring'), value: (r) => enumLabel(t, 'recurring', r.recurring) },
       { label: L('tax'), value: (r) => r.tax_pct },
       { label: L('status'), value: (r) => (r.active ? t('products.active') : t('products.archived')) },

@@ -37,7 +37,7 @@ import DealStagePanel from '@/components/crm/DealStagePanel';
 import { editRuleOf, pipelineRulesOf } from '@/lib/crm-pipeline-rules';
 import LineItemsPanel from '@/components/crm/LineItemsPanel';
 import DealQuotesPanel from '@/components/crm/DealQuotesPanel';
-import { listLineItems, listProducts, listQuotes } from '@/lib/crm-products';
+import { listLineItems, listProducts, listQuotes, productPriceIn } from '@/lib/crm-products';
 import { listProductFolders } from '@/lib/crm-product-folders';
 import BookMeetingMenu from '@/components/crm/BookMeetingMenu';
 import PlaybookLauncher from '@/components/crm/PlaybookLauncher';
@@ -599,8 +599,9 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
           products={activeProducts.rows.map((p) => ({
             id: p.id,
             name: p.name,
-            price: p.price,
-            currency: p.currency,
+            // Con precio cargado en la moneda del deal, el selector muestra ese (el que va a usar la línea).
+            price: productPriceIn(p, deal.currency) ?? p.price,
+            currency: productPriceIn(p, deal.currency) === null ? p.currency : deal.currency,
             recurring: p.recurring,
             folder: p.folder_name,
           }))}
