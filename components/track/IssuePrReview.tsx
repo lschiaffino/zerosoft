@@ -99,18 +99,22 @@ function sideOf(l: DiffLine): { side: DiffSide; line: number } | null {
 export default function IssuePrReview({
   issueId,
   link,
+  endpoint,
   onClose,
   onSubmitted,
   onMerged,
 }: {
-  issueId: string;
-  link: TrackIssueLink;
+  issueId?: string;
+  link: Pick<TrackIssueLink, 'id' | 'ref' | 'title'>;
+  /** La ruta de la revisión; por defecto, la del PR vinculado al issue. Un PR suelto de la cola de Reviews trae la suya. */
+  endpoint?: string;
   onClose: () => void;
   onSubmitted: (r: { login: string; state: 'approved' | 'changes_requested' | 'commented' }) => void;
   /** El PR quedó mergeado desde acá: el vínculo se ve mergeado sin esperar el webhook. */
   onMerged?: () => void;
 }) {
   const t = useTranslations('track.github.review');
+  const api = endpoint ?? `/api/track/issues/${issueId}/github/${link.id}/review`;
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [data, setData] = useState<PrReviewData | null>(null);
@@ -182,7 +186,7 @@ export default function IssuePrReview({
 
   useEffect(() => {
     let alive = true;
-    void fetch(`/api/track/issues/${issueId}/github/${link.id}/review`, { cache: 'no-store' })
+    void fetch(api, { cache: 'no-store' })
       .then(async (r) => {
         const body = (await r.json().catch(() => ({}))) as PrReviewData & { error?: string };
         if (!alive) return;
@@ -193,7 +197,7 @@ export default function IssuePrReview({
     return () => {
       alive = false;
     };
-  }, [issueId, link.id, reload]);
+  }, [api, reload]);
 
   const files = useMemo(() => (data ? parsePatch(data.patch) : []), [data]);
   // Resaltado de sintaxis por línea (por la extensión del archivo), una vez por diff.
@@ -245,7 +249,7 @@ export default function IssuePrReview({
     setThreadBusy(root);
     setThreadError(null);
     try {
-      const r = await fetch(`/api/track/issues/${issueId}/github/${link.id}/review`, {
+      const r = await fetch(api, {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload),
@@ -313,7 +317,7 @@ export default function IssuePrReview({
     setBatchBusy(true);
     setBatchError(null);
     try {
-      const r = await fetch(`/api/track/issues/${issueId}/github/${link.id}/review`, {
+      const r = await fetch(api, {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'apply-batch', commentIds: batchComments.map((c) => c.id), sha: data.pr.headSha }),
@@ -368,7 +372,7 @@ export default function IssuePrReview({
     setMerging(true);
     setMergeError(null);
     try {
-      const r = await fetch(`/api/track/issues/${issueId}/github/${link.id}/review`, {
+      const r = await fetch(api, {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action: 'merge', method, sha: data.pr.headSha }),
@@ -407,7 +411,7 @@ export default function IssuePrReview({
     setBusy(true);
     setSubmitError(null);
     try {
-      const r = await fetch(`/api/track/issues/${issueId}/github/${link.id}/review`, {
+      const r = await fetch(api, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ event, body: summary, comments: drafts, commitId: data.pr.headSha }),

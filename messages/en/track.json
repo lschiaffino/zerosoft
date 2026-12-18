@@ -564,12 +564,27 @@
       "created": "You have not created issues yet",
       "subscribed": "You are not subscribed to any issue",
       "activity": "No activity from you yet",
-      "reviews": "No pull requests waiting for your review"
+      "reviews": "No issues waiting for your review"
     },
-    "reviewsBody": "Issues whose linked pull request asks your GitHub account in Fleet for a review show up here, until you review it or it closes.",
+    "reviewsBody": "Issues whose linked pull request asks your GitHub account in Fleet for a review show up here, until you review it or it closes. Pull requests without an issue show up below.",
     "reviewsNoGithub": "Connect GitHub to see your reviews",
     "reviewsNoGithubBody": "This tab lists the issues whose linked pull request asks you for a review. Track finds you by the GitHub account you connect in Fleet.",
-    "reviewsConnect": "Connect GitHub in Fleet"
+    "reviewsConnect": "Connect GitHub in Fleet",
+    "reviewPrs": {
+      "title": "Pull requests",
+      "hint": "Open pull requests that ask you for a review on GitHub and are not listed above as an issue.",
+      "draft": "Draft",
+      "untitled": "Untitled pull request",
+      "openGithub": "Open {ref} on GitHub",
+      "retry": "Try again",
+      "fleet": "Check GitHub in Fleet",
+      "errors": {
+        "github_unauthorized": "GitHub did not accept the account connected in Fleet.",
+        "github_rate_limited": "GitHub is limiting requests right now. Try again in a minute.",
+        "rate_limited": "Too many refreshes in a minute. Try again shortly.",
+        "generic": "Could not load your pull requests from GitHub."
+      }
+    }
   },
   "cmdk": {
     "newIssue": "New issue",

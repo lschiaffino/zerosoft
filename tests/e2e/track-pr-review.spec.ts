@@ -830,3 +830,107 @@ test('tanda de sugerencias: sumar de dos archivos, un solo commit, hilos resuelt
     await page.context().close();
   }
 });
+
+test('Reviews: los PRs que piden tu review sin issue, revisarlos desde ahí; los que ya son issue no se repiten; accesos', async ({ browser, baseURL }) => {
+  const page = await freshPage(browser, baseURL!);
+  try {
+    // Un team para que My issues muestre la lista (sin teams muestra el vacío de bienvenida).
+    await ok(page.request.post('/api/track/projects', { data: { name: `Queue ${uid()}` } }));
+    await page.setViewportSize({ width: 1280, height: 860 });
+    const section = page.getByTestId('track-review-prs');
+    const pr = (ref: string) => section.locator(`[data-testid="track-review-pr"][data-pr="${ref}"]`);
+
+    // Sin GitHub en Fleet: no hay sección (el vacío de arriba lleva a Fleet) y la API dice que no está conectado.
+    await page.goto('/en/app/track/my-tasks?tab=reviews', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('track-my-reviews-connect')).toBeVisible();
+    await expect(section).toHaveCount(0);
+    expect(await ok(page.request.get('/api/track/reviews'))).toMatchObject({ connected: false, rows: [] });
+    expect((await page.request.get('/api/track/reviews/acme/web/42')).status()).toBe(409);
+
+    // Con GitHub: los dos PRs que piden review (el GitHub falso tiene acme/e2e#7 y el borrador acme/web#42).
+    await connectFleet(page.request, `fake-${uid()}`);
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(section.getByTestId('track-review-pr')).toHaveCount(2);
+    await expect(pr('acme/web#42')).toBeVisible();
+
+    // acme/e2e#7 vinculado a un issue con el pedido registrado: sale arriba como issue y no se repite abajo.
+    const { issue } = await issueWithPr(page.request);
+    await prWebhook(page.request, issue.identifier, 'review_requested', { requested_reviewer: { login: 'octo-fake' } });
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.locator(`[data-issue-id="${issue.id}"]`)).toHaveCount(1);
+    await expect(section.getByTestId('track-review-pr')).toHaveCount(1);
+    await expect(pr('acme/e2e#7')).toHaveCount(0);
+
+    // Abrir el PR sin issue desde el teclado: la misma revisión (diff, reviews); Esc la cierra y el foco vuelve a la fila.
+    const open = pr('acme/web#42').getByTestId('track-review-pr-open');
+    await open.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByTestId('track-pr-review');
+    await expect(dialog.getByTestId('track-pr-file')).toHaveCount(2);
+    await expect(dialog.getByTestId('track-pr-review-item')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(open).toBeFocused();
+
+    // Aprobar: la review sale a GitHub con tu cuenta y el PR deja la cola (también para la API).
+    await open.click();
+    await expect(dialog.getByTestId('track-pr-file')).toHaveCount(2);
+    await dialog.getByTestId('track-pr-event-APPROVE').check();
+    await dialog.getByTestId('track-pr-submit').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(section).toHaveCount(0);
+    const after = await ok<{ rows: Array<{ repo: string; number: number }> }>(page.request.get('/api/track/reviews'));
+    expect(after.rows.some((r) => r.repo === 'acme/web' && r.number === 42)).toBe(false);
+    const review = await ok<{ reviews: Array<{ state: string; login: string }> }>(page.request.get('/api/track/reviews/acme/web/42'));
+    expect(review.reviews.some((r) => r.state === 'approved' && r.login === 'octo-fake')).toBe(true);
+
+    // Rutas: un repo o número con otra forma da 404, un cuerpo inválido 400, y sin sesión 401.
+    expect((await page.request.get('/api/track/reviews/acme/web/abc')).status()).toBe(404);
+    expect((await page.request.get('/api/track/reviews/ac.me/web/1')).status()).toBe(404);
+    expect((await page.request.post('/api/track/reviews/acme/web/42', { data: { event: 'NOPE' } })).status()).toBe(400);
+    const anon = await browser.newContext({ baseURL });
+    try {
+      expect((await anon.request.get('/api/track/reviews')).status()).toBe(401);
+      expect((await anon.request.get('/api/track/reviews/acme/web/42')).status()).toBe(401);
+    } finally {
+      await anon.close();
+    }
+  } finally {
+    await page.context().close();
+  }
+});
+
+test('Reviews: la lista de PRs sin issue en los cinco aspectos, claro y oscuro, 1280 y 390, sin scroll lateral', async ({ browser, baseURL }, testInfo) => {
+  const page = await freshPage(browser, baseURL!);
+  try {
+    await ok(page.request.post('/api/track/projects', { data: { name: `Queue ${uid()}` } }));
+    await connectFleet(page.request, `fake-${uid()}`);
+    const section = page.getByTestId('track-review-prs');
+    for (const look of LOOKS) {
+      await ok(page.request.put('/api/profile/look', { data: { look } }));
+      for (const theme of ['light', 'dark'] as const) {
+        await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
+        for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+          const where = `${look} ${theme} ${size.width}`;
+          await page.setViewportSize(size);
+          await page.goto('/en/app/track/my-tasks?tab=reviews', { waitUntil: 'networkidle' });
+          await expect(page.locator('html'), where).toHaveAttribute('data-look', look);
+          await expect(section.getByTestId('track-review-pr'), where).toHaveCount(2);
+          expect(await sideScroll(page), `${where}: scroll lateral`).toBeLessThanOrEqual(1);
+          // Cada fila entra entera en el ancho de la pantalla.
+          for (const row of await section.getByTestId('track-review-pr').all()) {
+            const box = await row.boundingBox();
+            expect(box!.x + box!.width, `${where}: la fila se sale`).toBeLessThanOrEqual(size.width + 1);
+          }
+          await page.screenshot({
+            animations: 'disabled',
+            fullPage: true,
+            path: SHOTS ? `${SHOTS}/track-review-prs-${look}-${theme}-${size.width}.png` : testInfo.outputPath(`review-prs-${look}-${theme}-${size.width}.png`),
+          });
+        }
+      }
+    }
+  } finally {
+    await page.context().close();
+  }
+});

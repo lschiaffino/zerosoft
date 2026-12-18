@@ -233,6 +233,41 @@ function fakeGraphql(token: string, init: RequestInit, readonly: boolean): Respo
   return json({ data: { repository: { pullRequest: { reviewThreads: { nodes: roots.map((id) => threadNode(token, !readonly, id)) } } } } });
 }
 
+/**
+ * Los PRs que piden review al dueño del token (GET /search/issues?q=…review-requested:@me): acme/e2e#7 (el que los
+ * e2e vinculan a un issue) y acme/web#42, un borrador sin issue. Como en GitHub, una review enviada con ese token o un
+ * merge sacan al PR de la lista; un token con "noreviews" no tiene pedidos.
+ */
+const REVIEW_REQUESTS = [
+  { repo: 'acme/e2e', number: 7, title: 'Fix login redirect loop', author: 'octocat', draft: false, minutes: 40 },
+  { repo: 'acme/web', number: 42, title: 'Rate limit the CSV export endpoint', author: 'hubot', draft: true, minutes: 90 },
+];
+
+function fakeReviewRequests(token: string, q: string): Response {
+  if (!/review-requested:@me/.test(q) || !/is:pr/.test(q)) return json({ total_count: 0, incomplete_results: false, items: [] });
+  const open = token.includes('noreviews')
+    ? []
+    : REVIEW_REQUESTS.filter((pr) => {
+        const key = `${token}|${pr.repo}#${pr.number}`;
+        return !mergedPrs.has(key) && !(submitted.get(key) ?? []).length;
+      });
+  return json({
+    total_count: open.length,
+    incomplete_results: false,
+    items: open.map((pr) => ({
+      number: pr.number,
+      title: pr.title,
+      html_url: `https://github.com/${pr.repo}/pull/${pr.number}`,
+      repository_url: `https://api.github.com/repos/${pr.repo}`,
+      state: 'open',
+      draft: pr.draft,
+      user: { login: pr.author },
+      updated_at: at(pr.minutes),
+      pull_request: { url: `https://api.github.com/repos/${pr.repo}/pulls/${pr.number}` },
+    })),
+  });
+}
+
 export async function fakePrResponse(url: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers);
   const token = (headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
@@ -240,6 +275,7 @@ export async function fakePrResponse(url: string, init: RequestInit): Promise<Re
   const readonly = token.includes('readonly');
   const viewer = token.includes('org') ? 'acme-bot' : 'octo-fake';
   const u = new URL(url);
+  if (u.hostname === 'api.github.com' && u.pathname === '/search/issues') return fakeReviewRequests(token, u.searchParams.get('q') ?? '');
   if (u.hostname === 'api.github.com' && u.pathname === '/graphql' && init.method === 'POST') return fakeGraphql(token, init, readonly);
   const git = /^\/repos\/([^/]+)\/([^/]+)\/git\/(.+)$/.exec(u.pathname);
   if (u.hostname === 'api.github.com' && git) return fakeGitData(token, `${git[1]}/${git[2]}`, git[3], init, readonly);
@@ -272,16 +308,17 @@ export async function fakePrResponse(url: string, init: RequestInit): Promise<Re
   const key = `${token}|${repo}#${num}`;
   if (!tail) {
     if ((headers.get('accept') ?? '').includes('diff')) return new Response(DIFF, { status: 200, headers: { 'content-type': 'text/plain' } });
+    const listed = REVIEW_REQUESTS.find((pr) => pr.repo === repo && pr.number === Number(num));
     return json({
       number: Number(num),
-      title: 'Fix login redirect loop',
+      title: listed?.title ?? 'Fix login redirect loop',
       html_url: `https://github.com/${repo}/pull/${num}`,
       state: mergedPrs.has(key) ? 'closed' : 'open',
-      draft: false,
+      draft: listed?.draft ?? false,
       merged: mergedPrs.has(key),
       mergeable: !token.includes('conflict'),
       mergeable_state: token.includes('conflict') ? 'dirty' : 'clean',
-      user: { login: 'octocat' },
+      user: { login: listed?.author ?? 'octocat' },
       head: { sha: headShaOf(token, repo), ref: 'octocat/fix-login', repo: { full_name: repo } },
       base: { ref: 'main' },
       additions: 9,
