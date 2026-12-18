@@ -555,16 +555,20 @@ export default function InboxApp(props: {
     }
     detailEtag.current = { id, etag: r.etag };
     setDetail((d) => {
+      // Abierto en un mensaje (link, búsqueda): otra lectura del mismo chat que llega después (la de siempre al abrirlo,
+      // la de cada pocos segundos) no se lleva la marca ni la página de alrededor del mensaje.
+      const focused = d && d.thread.id === id && d.focus ? d.focus : undefined;
       // Con mensajes anteriores ya cargados: quedan los de antes de esta página y lo reciente se actualiza
       // (reacciones, tildes, borrados). Si no, la página nueva tal cual. Lo que se está mandando sigue a la vista.
       // También cuando la página nueva arranca después de lo que se ve (llegó uno nuevo a un chat largo): el más viejo
       // a la vista no se va de abajo de quien lo está leyendo (abrir en el primer sin leer deja la lectura arriba).
       // Solo si hay anteriores en el servidor (data.more): si la página trae todo, lo que falta se borró ("borrar para mí").
       const shifted = !!d && !!data.more && d.messages.length > 0 && data.messages.length > 0 && d.messages[0].sentAt < data.messages[0].sentAt;
-      if (!(quiet && d && d.thread.id === id && (d.extended || shifted))) return keepPending(d, data);
+      if (!((quiet || focused) && d && d.thread.id === id && (d.extended || shifted))) return keepPending(d, data);
       const first = data.messages[0]?.sentAt;
       const older = first ? d.messages.filter((m) => m.sentAt < first && !isTempId(m.id)) : d.messages.filter((m) => !isTempId(m.id));
-      return keepPending(d, { ...data, messages: [...older, ...data.messages], more: d.more, cursor: d.cursor, extended: true });
+      const merged = keepPending(d, { ...data, messages: [...older, ...data.messages], more: d.more, cursor: d.cursor, extended: true });
+      return focused && merged ? { ...merged, focus: focused } : merged;
     });
   }, []);
   // El texto que se acaba de mandar aparece ya en la conversación, y lo que vuelve del servidor al terminar un envío
