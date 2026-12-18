@@ -242,6 +242,14 @@ const parity: ProductParity = {
         'Como o link curto do WhatsApp Business, por número de WhatsApp conectado em Configurações: um link wa.me com uma mensagem opcional que já aparece escrita (salva no dispositivo), para copiar ou abrir, e um código QR para baixar em PNG. O mesmo no Lines',
       ],
     }),
+    row('wa-compose-format', 'writing', ['Format text while writing a WhatsApp message', 'Dar formato al escribir un mensaje de WhatsApp', 'Formatar o texto ao escrever uma mensagem do WhatsApp'], 'have', {
+      competitorHas: true,
+      detail: [
+        'Like WhatsApp Web: selecting text in the field shows a bar with bold, italic, strikethrough, monospace, inline code, bulleted and numbered lists and quote, and applying one again removes it. Ctrl/⌘+B, I, Shift+X and Shift+M from the keyboard, Ctrl/⌘+Z undoes. It writes WhatsApp formatting, so the phone shows it the same. The same in Lines',
+        'Como WhatsApp Web: al elegir texto en el campo aparece una barra con negrita, cursiva, tachado, monoespaciado, código, viñetas, lista numerada y cita, y aplicar lo mismo otra vez lo saca. Ctrl/⌘+B, I, Shift+X y Shift+M desde el teclado, Ctrl/⌘+Z lo deshace. Escribe el formato de WhatsApp, así el teléfono lo muestra igual. Lo mismo en Lines',
+        'Como no WhatsApp Web: ao selecionar texto no campo aparece uma barra com negrito, itálico, tachado, monoespaçado, código, lista com marcadores, lista numerada e citação, e aplicar o mesmo de novo remove. Ctrl/⌘+B, I, Shift+X e Shift+M pelo teclado, Ctrl/⌘+Z desfaz. Escreve a formatação do WhatsApp, então o celular mostra igual. O mesmo no Lines',
+      ],
+    }),
     row('dictation', 'writing', ['Dictation', 'Dictado', 'Ditado'], 'better', {
       competitorHas: false,
       detail: ['Voice dictation in any field (Alt+Space) and from the reply field', 'Dictado de Voice en cualquier campo (Alt+Espacio) y desde el campo de respuesta', 'Ditado do Voice em qualquer campo (Alt+Espaço) e pelo campo de resposta'],

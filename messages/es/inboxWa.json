@@ -321,6 +321,17 @@
   },
   "fetchMissing": "Traer mensajes que faltan",
   "replyPrivately": "Responder en privado",
+  "composeFormat": {
+    "label": "Dar formato al texto",
+    "bold": "Negrita",
+    "italic": "Cursiva",
+    "strike": "Tachado",
+    "mono": "Monoespaciado",
+    "code": "Código",
+    "bullets": "Viñetas",
+    "numbers": "Lista numerada",
+    "quote": "Cita"
+  },
   "messageName": "Enviar mensaje a {name}",
   "download": "Descargar",
   "voicePause": "Pausar",
