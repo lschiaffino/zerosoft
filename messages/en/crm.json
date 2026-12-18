@@ -2138,7 +2138,7 @@
     "archived": "Archived",
     "archive": "Archive",
     "unarchive": "Restore",
-    "confirmDelete": "Delete for good",
+    "confirmDelete": "Move to recycle bin",
     "form": {
       "name": "Product name",
       "price": "Price",
@@ -2249,7 +2249,7 @@
     "openPublic": "Open public page",
     "print": "Print / PDF",
     "refreshItems": "Refresh items from deal",
-    "confirmDelete": "Delete for good",
+    "confirmDelete": "Move to recycle bin",
     "draftHint": "Draft: only you can see it. Mark it as sent to activate the public link your customer can accept.",
     "backToDeal": "Back to deal",
     "table": {
@@ -2935,7 +2935,7 @@
   },
   "trash": {
     "title": "Recycle bin",
-    "description": "Deleted contacts, companies, deals, leads, tickets and activities stay here for {days} days. Restoring brings back their associations, tags and activities.",
+    "description": "Deleted contacts, companies, deals, leads, tickets, activities, products, quotes and custom object records stay here for {days} days. Restoring brings back their associations, tags and activities.",
     "movedNotice": "Moved to the recycle bin. You can restore it for 90 days.",
     "moveButton": "Move to recycle bin",
     "empty": "The recycle bin is empty",
@@ -2949,7 +2949,10 @@
       "deal": "Deal",
       "lead": "Lead",
       "ticket": "Ticket",
-      "activity": "Activity"
+      "activity": "Activity",
+      "product": "Product",
+      "quote": "Quote",
+      "object_record": "Custom object"
     },
     "col": {
       "name": "Name",
@@ -3521,7 +3524,7 @@
     "sortNameDesc": "Name Z to A",
     "allOwners": "All owners",
     "recordDeleteTitle": "Delete this record",
-    "recordDeleteDesc": "Deletes the record with its notes and tasks.",
+    "recordDeleteDesc": "Moves the record to the recycle bin with its notes and tasks. You can restore it for 90 days.",
     "recordDeleteButton": "Delete record",
     "emptyTimeline": "No notes or tasks yet.",
     "aboutSection": "About",

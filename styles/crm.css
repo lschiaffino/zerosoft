@@ -3426,6 +3426,23 @@ td.crm-row-actions > * + * { margin-left: 4px; }
 .trash-bar p { margin: 0; font-size: 13px; }
 .trash-confirm { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .crm-table td.trash-actions { gap: 8px; white-space: nowrap; font-size: 12px; }
+/* Quién borró: un email largo no empuja las acciones fuera de la tabla. */
+/* En el teléfono la papelera es una lista de bloques (.crm-stack): sin el ancho mínimo de las tablas del CRM. */
+@media (max-width: 900px) {
+  .crm-table.trash-table { min-width: 0; }
+  /* Cada dato en su línea, el valor contra el borde derecho (sin los anchos fijos de la tabla). */
+  .crm-table.trash-table td,
+  .crm-table.trash-table td.cell-sub,
+  .crm-table.trash-table td.cell-date { width: auto; max-width: none; margin-top: 0; overflow: visible; text-align: right; }
+  .crm-table.trash-table td.crm-stack-main { text-align: left; }
+  /* Sin la primera columna fija de las tablas anchas (como en Calidad de datos). */
+  .table-wrap > .table.crm-table.trash-table tbody tr:nth-child(n) > td:first-child { position: static; background: none; }
+  .trash-table td.trash-by { overflow-wrap: anywhere; }
+  .trash-table td.trash-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; }
+}
+@media (min-width: 901px) {
+  .trash-table td.trash-by { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 
 /* Adjuntos dentro de una nota o tarea del timeline: lista corta y "Adjuntar" discreto. */
 .task-files-compact { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 6px; }

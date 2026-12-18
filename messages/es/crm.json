@@ -2138,7 +2138,7 @@
     "archived": "Archivado",
     "archive": "Archivar",
     "unarchive": "Restaurar",
-    "confirmDelete": "Borrar definitivamente",
+    "confirmDelete": "Mover a la papelera",
     "form": {
       "name": "Nombre del producto",
       "price": "Precio",
@@ -2249,7 +2249,7 @@
     "openPublic": "Abrir página pública",
     "print": "Imprimir / PDF",
     "refreshItems": "Actualizar líneas desde el deal",
-    "confirmDelete": "Borrar definitivamente",
+    "confirmDelete": "Mover a la papelera",
     "draftHint": "Borrador: solo vos lo ves. Marcala como enviada para activar el link público que tu cliente puede aceptar.",
     "backToDeal": "Volver al deal",
     "table": {
@@ -2935,7 +2935,7 @@
   },
   "trash": {
     "title": "Papelera",
-    "description": "Los contactos, empresas, deals, leads, tickets y actividades borrados quedan acá {days} días. Al restaurarlos vuelven con sus asociaciones, tags y actividades.",
+    "description": "Los contactos, empresas, deals, leads, tickets, actividades, productos, cotizaciones y registros de objetos propios borrados quedan acá {days} días. Al restaurarlos vuelven con sus asociaciones, tags y actividades.",
     "movedNotice": "Movido a la papelera. Podés restaurarlo durante 90 días.",
     "moveButton": "Mover a la papelera",
     "empty": "La papelera está vacía",
@@ -2949,7 +2949,10 @@
       "deal": "Deal",
       "lead": "Lead",
       "ticket": "Ticket",
-      "activity": "Actividad"
+      "activity": "Actividad",
+      "product": "Producto",
+      "quote": "Cotización",
+      "object_record": "Objeto propio"
     },
     "col": {
       "name": "Nombre",
@@ -3521,7 +3524,7 @@
     "sortNameDesc": "Nombre de la Z a la A",
     "allOwners": "Todos los owners",
     "recordDeleteTitle": "Borrar este registro",
-    "recordDeleteDesc": "Borra el registro con sus notas y tareas.",
+    "recordDeleteDesc": "Manda el registro a la papelera con sus notas y tareas. Se puede restaurar durante 90 días.",
     "recordDeleteButton": "Borrar registro",
     "emptyTimeline": "Todavía no hay notas ni tareas.",
     "aboutSection": "Datos",

@@ -113,7 +113,7 @@ export default function ProductsTable({
                   <div className="prod-actions">
                   {confirmId === p.id ? (
                     <>
-                      <button type="button" className="link-btn danger" onClick={() => remove(p.id)}>
+                      <button type="button" className="link-btn danger" onClick={() => remove(p.id)} data-testid="product-delete-confirm">
                         {t('products.confirmDelete')}
                       </button>
                       <button type="button" className="link-btn" onClick={() => setConfirmId(null)}>
@@ -125,7 +125,7 @@ export default function ProductsTable({
                       <button type="button" className="link-btn" onClick={() => patch(p.id, { active: !p.active })}>
                         {p.active ? t('products.archive') : t('products.unarchive')}
                       </button>
-                      <button type="button" className="link-btn" onClick={() => setConfirmId(p.id)}>
+                      <button type="button" className="link-btn" onClick={() => setConfirmId(p.id)} data-testid="product-delete">
                         {t('common.delete')}
                       </button>
                     </>

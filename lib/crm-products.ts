@@ -15,6 +15,7 @@ import { localized } from './notification-copy';
 import { dealScopeSql, getMemberVisibility, scopeAnd, type OwnerScope } from './crm-visibility';
 import { createHmac, randomBytes } from 'node:crypto';
 import { CrmRefError } from './crm-refs';
+import { trashRecords } from './crm-trash';
 import { productFolderExists } from './crm-product-folders';
 import { cleanSignatureImage, getQuoteSignature, quoteContentHash } from './crm-quote-sign';
 import { getCurrencyContext, getCrmSettings } from './crm-currency';
@@ -198,9 +199,12 @@ export async function updateProduct(
   return getProduct(userId, id, db);
 }
 
-/** Borra el producto. Los line items que lo usaban quedan como custom (FK SET NULL). */
-export async function deleteProduct(userId: string, id: string): Promise<boolean> {
-  return (await getDb().prepare('DELETE FROM crm_products WHERE id = ? AND user_id = ?').run(id, userId)).changes > 0;
+/**
+ * Manda el producto a la papelera (lib/crm-trash.ts). Los line items que lo
+ * usaban quedan como custom (FK SET NULL) y vuelven a apuntarle si se restaura.
+ */
+export async function deleteProduct(userId: string, id: string, actorEmail = ''): Promise<boolean> {
+  return (await trashRecords(userId, 'product', [id], actorEmail)) > 0;
 }
 
 // ============================================================
@@ -747,8 +751,9 @@ export async function markQuoteSent(userId: string, id: string, db: Db = getDb()
   return { ok: true, quote: (await getQuote(userId, id, db))! };
 }
 
-export async function deleteQuote(userId: string, id: string): Promise<boolean> {
-  return (await getDb().prepare('DELETE FROM crm_quotes WHERE id = ? AND user_id = ?').run(id, userId)).changes > 0;
+/** Manda la cotización a la papelera (lib/crm-trash.ts), con su firma si la tiene. */
+export async function deleteQuote(userId: string, id: string, actorEmail = ''): Promise<boolean> {
+  return (await trashRecords(userId, 'quote', [id], actorEmail)) > 0;
 }
 
 // ---------- Página pública /q/<token> ----------
