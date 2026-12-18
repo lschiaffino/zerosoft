@@ -134,7 +134,7 @@ export default function ManageBooking({
             <dl className="bk-summary">
               <div>
                 <dt>{t('booking.when')}</dt>
-                <dd className={cancelled ? 'bk-struck' : undefined}>
+                <dd className={`bk-summary-when${cancelled ? ' bk-struck' : ''}`}>
                   {date}
                   <br />
                   <span className="data">{range}</span> <span className="bk-muted">{tz}</span>

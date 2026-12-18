@@ -477,7 +477,7 @@ export default function PublicBookingPage({
               <dl className="bk-summary">
                 <div>
                   <dt>{t('booking.when')}</dt>
-                  <dd>
+                  <dd className="bk-summary-when" data-testid="bk-summary-when">
                     {when.date}
                     <br />
                     <span className="data">{when.time}</span> <span className="bk-muted">{formatTimezone(timezone, locale)}</span>
@@ -485,7 +485,7 @@ export default function PublicBookingPage({
                 </div>
                 <div>
                   <dt>{t('booking.who')}</dt>
-                  <dd>
+                  <dd data-testid="bk-summary-who">
                     {name}
                     <br />
                     <span className="bk-muted">{email}</span>
@@ -494,8 +494,16 @@ export default function PublicBookingPage({
                 {(chosenLocation || eventType.location) && (
                   <div>
                     <dt>{t('booking.where')}</dt>
-                    <dd>
-                      {chosenLocation ? locationLabel(chosenLocation) : eventType.location}
+                    <dd data-testid="bk-summary-where">
+                      {chosenLocation ? (
+                        locationLabel(chosenLocation)
+                      ) : isJoinableLocation(eventType.location ?? '') ? (
+                        <a className="bk-link data" href={eventType.location ?? undefined} target="_blank" rel="noopener noreferrer">
+                          {eventType.location}
+                        </a>
+                      ) : (
+                        eventType.location
+                      )}
                       {chosenLocation && bookedLocation && !(chosenLocation.kind === 'in_person' && bookedLocation === chosenLocation.value) && (
                         <>
                           <br />
@@ -646,7 +654,7 @@ export default function PublicBookingPage({
                 <button type="button" className="btn btn-ghost" onClick={() => setStep('date')}>
                   {t('booking.back')}
                 </button>
-                <button type="submit" className="btn bk-cta" aria-busy={busy || undefined} disabled={!!checkoutUrl}>
+                <button type="submit" className="btn bk-cta" data-testid="bk-confirm" aria-busy={busy || undefined} disabled={!!checkoutUrl}>
                   {busy && priceLabel
                     ? t('booking.redirecting')
                     : reschedule
