@@ -3,6 +3,7 @@ import {
   applyFilters,
   groupTimeline,
   matchesQuery,
+  pickAutoAssociations,
   tabCounts,
   timelineAuthors,
   TIMELINE_TYPES,
@@ -77,5 +78,23 @@ describe('timeline model', () => {
     expect(g[2].items.map((i) => i.id)).toEqual(['doneFuture', 'now1']);
     expect(g[3].month?.getMonth()).toBe(9);
     expect(g[4].items.map((i) => i.id)).toEqual(['aug']);
+  });
+});
+
+describe('pickAutoAssociations', () => {
+  const deals = [
+    { id: 'd-won', name: 'Won', stage_id: 's-won' },
+    { id: 'd-open-new', name: 'Open new', stage_id: 's-open' },
+    { id: 'd-open-old', name: 'Open old', stage_id: 's-open' },
+  ];
+  it('the primary company and the most recent open deal, skipping closed ones', () => {
+    expect(pickAutoAssociations({ id: 'c1', name: 'Acme' }, deals, new Set(['s-open']))).toEqual([
+      { kind: 'company', id: 'c1', name: 'Acme' },
+      { kind: 'deal', id: 'd-open-new', name: 'Open new' },
+    ]);
+  });
+  it('nothing without a company or an open deal the person sees', () => {
+    expect(pickAutoAssociations(null, deals, new Set())).toEqual([]);
+    expect(pickAutoAssociations(null, [], new Set(['s-open']))).toEqual([]);
   });
 });

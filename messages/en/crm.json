@@ -5642,6 +5642,7 @@
     "actions": "Actions for this activity",
     "associations": "Associations",
     "saveAssociations": "Save associations",
+    "alsoAssociate": "Also associate with",
     "searchRecords": "Type to search",
     "noRecord": "None",
     "deleteConfirm": "Delete this activity?",
