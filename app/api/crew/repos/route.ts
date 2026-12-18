@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { cJson, crewLimit, parseBody, withCrew } from '@/lib/crew/http';
 import { listRepoEnvs, listRepos, saveRepoEnv } from '@/lib/crew/core';
 import { runnerState } from '@/lib/crew/runner';
+import { workspaceModelKeys } from '@/lib/crew/keys';
 import { LIMITS } from '@/lib/crew/types';
 
 export const runtime = 'nodejs';
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
       return cJson({ envs, canEdit });
     }
     const { repos, connections } = await listRepos(actor);
-    return cJson({ repos, connections, runner: runnerState() });
+    return cJson({ repos, connections, runner: runnerState(await workspaceModelKeys(actor.ws)) });
   });
 }
 

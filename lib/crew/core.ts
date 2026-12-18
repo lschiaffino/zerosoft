@@ -15,7 +15,8 @@ import { randomUUID } from 'crypto';
 import { getDb } from '../db';
 import { open } from '../secret-box';
 import { branchExists, openPullRequest, pushToBranch, repoInfo } from './github';
-import { collectRun, knownSecrets, runStatus, runnerState, startRun, stopRun } from './runner';
+import { collectRun, keySourceFor, knownSecrets, runStatus, runnerState, startRun, stopRun } from './runner';
+import { workspaceModelKeys } from './keys';
 import {
   ACTIVE_STATUSES,
   CREW_AGENTS,
@@ -38,6 +39,7 @@ import {
   type CrewAgent,
   type CrewStatus,
   type DiffNote,
+  type KeySource,
   type RepoEnvDto,
   type RepoOption,
   type TaskDto,
@@ -90,6 +92,7 @@ interface TaskRow {
   pr_sha: string;
   track_issue_id?: string;
   setup?: string;
+  key_source?: string;
   claimed_at: string | null;
   started_at: string | null;
   finished_at: string | null;
@@ -101,7 +104,7 @@ interface TaskRow {
 
 const COLS = `t.id, t.workspace_id, t.person_id, t.connection_id, t.repo, t.base_branch, t.base_sha, t.branch, t.title, t.prompt, t.agent,
   t.status, t.shared, t.sandbox_name, t.command_id, t.exit_code, t.error, t.files_changed, t.additions, t.deletions, t.pr_url,
-  t.pr_number, t.round, t.follow_up, t.pr_round, t.pr_sha, t.track_issue_id, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
+  t.pr_number, t.round, t.follow_up, t.pr_round, t.pr_sha, t.track_issue_id, t.key_source, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
 
 function agentOf(v: string): CrewAgent {
   return (CREW_AGENTS as readonly string[]).includes(v) ? (v as CrewAgent) : 'claude-code';
@@ -134,6 +137,7 @@ export function taskDto(r: TaskRow, actor: Pick<CrewActor, 'person'>): TaskDto {
     currentPrompt: r.follow_up || r.prompt,
     prRound: Number(r.pr_round) || 0,
     trackIssueId: r.track_issue_id ?? '',
+    keySource: (r.key_source === 'workspace' || r.key_source === 'server' ? r.key_source : '') as KeySource,
     startedAt: r.started_at,
     finishedAt: r.finished_at,
     createdAt: r.created_at,
@@ -342,7 +346,7 @@ export interface CreateInput {
 }
 
 export async function createTask(actor: CrewActor, input: CreateInput): Promise<TaskDto> {
-  const runner = runnerState();
+  const runner = runnerState(await workspaceModelKeys(actor.ws));
   if (!runner.ready) throw new CrewError('runner_not_configured', 503);
   const agent = input.agent ?? runner.agents[0];
   if (!runner.agents.includes(agent)) throw new CrewError('agent_not_available', 400);
@@ -391,7 +395,10 @@ export async function startTask(id: string): Promise<void> {
   const row = (await db().prepare('SELECT * FROM crew_tasks WHERE id = ?').get(id)) as TaskRow | undefined;
   if (!row) return;
   let token = '';
+  let keys: Awaited<ReturnType<typeof workspaceModelKeys>> = {};
   try {
+    // La clave propia del workspace (si guardó una) se lee en cada arranque: un seguimiento usa la de ahora.
+    keys = await workspaceModelKeys(row.workspace_id);
     const conn = (await db()
       .prepare("SELECT id, account, token, config FROM fleet_connections WHERE id = ? AND workspace_id = ? AND person_id = ? AND kind = 'github'")
       .get(row.connection_id, row.workspace_id, row.person_id)) as ConnRow | undefined;
@@ -418,18 +425,19 @@ export async function startTask(id: string): Promise<void> {
         setup,
       },
       token,
+      keys,
     );
     const done = nowIso();
     const up = await db()
       .prepare(
-        `UPDATE crew_tasks SET status = 'running', sandbox_name = ?, command_id = ?, base_sha = ?, setup = ?, started_at = ?, claimed_at = NULL, updated_at = ?
+        `UPDATE crew_tasks SET status = 'running', sandbox_name = ?, command_id = ?, base_sha = ?, setup = ?, key_source = ?, started_at = ?, claimed_at = NULL, updated_at = ?
          WHERE id = ? AND status = 'starting'`,
       )
-      .run(handle.sandboxName, handle.commandId, handle.baseSha, setup, done, done, id);
+      .run(handle.sandboxName, handle.commandId, handle.baseSha, setup, keySourceFor(agentOf(row.agent), keys), done, done, id);
     if (!up.changes) await stopRun(handle);
   } catch (err) {
     const code = err instanceof CrewError ? err.code : 'sandbox_error';
-    if (!(err instanceof CrewError)) console.error('[crew] start', redact(String(err), knownSecrets([token])));
+    if (!(err instanceof CrewError)) console.error('[crew] start', redact(String(err), knownSecrets([token], keys)));
     const done = nowIso();
     await db()
       .prepare("UPDATE crew_tasks SET status = 'failed', error = ?, claimed_at = NULL, finished_at = ?, updated_at = ? WHERE id = ? AND status = 'starting'")
@@ -463,7 +471,9 @@ export async function settleTask(id: string): Promise<boolean> {
     .prepare("UPDATE crew_tasks SET claimed_at = ? WHERE id = ? AND status = 'running' AND (claimed_at IS NULL OR claimed_at < ?)")
     .run(ts, id, stale);
   if (!claim.changes) return false;
-  const task = { branch: row.branch, prompt, round, setup: row.setup ?? '', sandboxName: row.sandbox_name, commandId: row.command_id };
+  const keys = await workspaceModelKeys(row.workspace_id).catch(() => ({}));
+  const keySource = (row.key_source === 'workspace' || row.key_source === 'server' ? row.key_source : '') as KeySource;
+  const task = { branch: row.branch, prompt, round, setup: row.setup ?? '', keySource, keys, sandboxName: row.sandbox_name, commandId: row.command_id };
   const result = status.gone ? null : await collectRun(task).catch(() => null);
   const { files, dropped } = cleanFiles(result?.files);
   const incomplete = dropped > 0 || (result?.skipped.length ?? 0) > 0;
@@ -571,7 +581,7 @@ export async function followUpTask(actor: CrewActor, id: string, input: { prompt
   const prompt = followUpPrompt(input.prompt, cleanNotes(input.notes));
   if (!prompt) throw new CrewError('prompt_required', 400);
   if (prompt.length > LIMITS.prompt) throw new CrewError('notes_too_long', 400);
-  const runner = runnerState();
+  const runner = runnerState(await workspaceModelKeys(actor.ws));
   if (!runner.ready) throw new CrewError('runner_not_configured', 503);
   if (!runner.agents.includes(agentOf(row.agent))) throw new CrewError('agent_not_available', 400);
   if ((await activeCount(actor)) >= (runner.fake ? 50 : LIMITS.activePerPerson)) throw new CrewError('too_many_active', 429);
