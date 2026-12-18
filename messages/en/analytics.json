@@ -574,7 +574,21 @@
     "name": "Name",
     "meta": "Type",
     "deleteTitle": "Delete {name}?",
-    "deleteBody": "The insight is deleted and leaves every dashboard it's on. The events stay."
+    "deleteBody": "The insight is deleted and leaves every dashboard it's on. The events stay.",
+    "filtersLabel": "Filter insights",
+    "search": "Search by name",
+    "typeLabel": "Type",
+    "allTypes": "All types",
+    "creatorLabel": "Created by",
+    "anyone": "Anyone",
+    "me": "{name} (you)",
+    "clearFilters": "Clear filters",
+    "count": "{total, plural, one {# insight} other {# insights}}",
+    "countFiltered": "{shown} of {total}",
+    "createdBy": "Created by",
+    "updated": "Last modified",
+    "noMatch": "No insights match these filters.",
+    "unknownCreator": "Former member"
   },
   "dashboards": {
     "title": "Dashboards",

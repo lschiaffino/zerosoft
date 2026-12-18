@@ -574,7 +574,21 @@
     "name": "Nome",
     "meta": "Tipo",
     "deleteTitle": "Excluir {name}?",
-    "deleteBody": "O insight é excluído e sai de todos os painéis onde está. Os eventos ficam."
+    "deleteBody": "O insight é excluído e sai de todos os painéis onde está. Os eventos ficam.",
+    "filtersLabel": "Filtrar insights",
+    "search": "Buscar pelo nome",
+    "typeLabel": "Tipo",
+    "allTypes": "Todos os tipos",
+    "creatorLabel": "Criado por",
+    "anyone": "Qualquer pessoa",
+    "me": "{name} (você)",
+    "clearFilters": "Limpar filtros",
+    "count": "{total, plural, one {# insight} other {# insights}}",
+    "countFiltered": "{shown} de {total}",
+    "createdBy": "Criado por",
+    "updated": "Última edição",
+    "noMatch": "Nenhum insight corresponde a estes filtros.",
+    "unknownCreator": "Ex-membro"
   },
   "dashboards": {
     "title": "Painéis",

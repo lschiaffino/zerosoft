@@ -77,6 +77,42 @@ export async function listInsights(projectId: string, q?: string): Promise<Insig
   return (rows as unknown as InsightRow[]).map(toInsight);
 }
 
+/** Un insight en la lista de guardados: lo justo para buscar y filtrar por tipo y autor. */
+export interface InsightLibraryItem {
+  id: string;
+  name: string;
+  kind: InsightQuery['kind'];
+  createdBy: string | null;
+  creatorName: string | null;
+  updatedAt: string;
+}
+
+/**
+ * Insights guardados del proyecto con el nombre de quien los creó (o su email si
+ * no tiene nombre), los más recientes primero. El tipo sale de la consulta
+ * guardada, igual que en `toInsight`.
+ */
+export async function listInsightLibrary(projectId: string): Promise<InsightLibraryItem[]> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT i.id, i.name, i.query, i.created_by, i.updated_at, COALESCE(NULLIF(u.name, ''), u.email) AS creator_name
+       FROM analytics_insights i LEFT JOIN users u ON u.id = i.created_by
+       WHERE i.project_id = ? ORDER BY i.updated_at DESC LIMIT 500`,
+    )
+    .all(projectId)) as Array<{ id: string; name: string; query: string; created_by: string | null; updated_at: string; creator_name: string | null }>;
+  return rows.map((r) => {
+    const parsed = insightQuerySchema.safeParse(parseJson(r.query, {}));
+    return {
+      id: r.id,
+      name: r.name,
+      kind: parsed.success ? parsed.data.kind : 'trends',
+      createdBy: r.created_by,
+      creatorName: r.created_by ? (r.creator_name ?? null) : null,
+      updatedAt: r.updated_at,
+    };
+  });
+}
+
 export async function getInsight(projectId: string, id: string): Promise<InsightDto | null> {
   const r = (await getDb().prepare('SELECT * FROM analytics_insights WHERE id = ? AND project_id = ?').get(id, projectId)) as InsightRow | undefined;
   return r ? toInsight(r) : null;

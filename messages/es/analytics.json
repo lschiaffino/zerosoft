@@ -574,7 +574,21 @@
     "name": "Nombre",
     "meta": "Tipo",
     "deleteTitle": "¿Borrar {name}?",
-    "deleteBody": "El insight se borra y sale de todos los tableros donde está. Los eventos quedan."
+    "deleteBody": "El insight se borra y sale de todos los tableros donde está. Los eventos quedan.",
+    "filtersLabel": "Filtrar insights",
+    "search": "Buscar por nombre",
+    "typeLabel": "Tipo",
+    "allTypes": "Todos los tipos",
+    "creatorLabel": "Creado por",
+    "anyone": "Cualquiera",
+    "me": "{name} (vos)",
+    "clearFilters": "Quitar filtros",
+    "count": "{total, plural, one {# insight} other {# insights}}",
+    "countFiltered": "{shown} de {total}",
+    "createdBy": "Creado por",
+    "updated": "Última edición",
+    "noMatch": "Ningún insight coincide con estos filtros.",
+    "unknownCreator": "Ex miembro"
   },
   "dashboards": {
     "title": "Tableros",

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import NoProject from '@/components/analytics/NoProject';
-import CollectionPage from '@/components/analytics/CollectionPage';
+import InsightLibrary from '@/components/analytics/InsightLibrary';
 import { analyticsPage } from '@/lib/analytics/page';
-import { listInsights } from '@/lib/analytics/records';
+import { listInsightLibrary } from '@/lib/analytics/records';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,23 +13,11 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
   return { title: `${t('sidebar.insights')} · Pulse` };
 }
 
-/** Insights guardados del proyecto. */
+/** Insights guardados del proyecto, con búsqueda y filtros por tipo y autor. */
 export default async function AnalyticsInsightsPage(props: { params: Promise<{ locale: string }> }) {
   const { locale } = await props.params;
-  const [ctx, t, te] = await Promise.all([
-    analyticsPage(locale),
-    getTranslations({ locale, namespace: 'analytics.insights' }),
-    getTranslations({ locale, namespace: 'analytics.editor.kinds' }),
-  ]);
+  const [ctx, t] = await Promise.all([analyticsPage(locale), getTranslations({ locale, namespace: 'analytics.insights' })]);
   if (!ctx.project) return <NoProject title={t('title')} canManage={ctx.canManage} />;
-  const insights = await listInsights(ctx.project.id);
-  return (
-    <CollectionPage
-      kind="insights"
-      projectId={ctx.project.id}
-      canCreate
-      canEdit
-      items={insights.map((i) => ({ id: i.id, name: i.name, meta: te(i.kind), href: `/app/pulse/insights/${i.id}` }))}
-    />
-  );
+  const items = await listInsightLibrary(ctx.project.id);
+  return <InsightLibrary projectId={ctx.project.id} items={items} me={ctx.personId} />;
 }
