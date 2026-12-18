@@ -26,6 +26,17 @@ export function preloadEmoji(): void {
   void loadEmoji().catch(() => null);
 }
 
+/**
+ * Al acercarse al "+" de adjuntar (hover, foco o el primer toque): la vista previa queda bajada aunque la red se vaya
+ * enseguida (un archivo elegido sin red va a la cola, y para eso la vista previa tiene que poder abrirse).
+ */
+export function preloadAttach(): Promise<boolean> {
+  return loadAttach().then(
+    () => true,
+    () => false,
+  );
+}
+
 let preloaded = false;
 /** Todo, cuando el navegador está libre (después de pintar el chat). Una vez por pestaña. */
 export function preloadChatPanels(): void {
