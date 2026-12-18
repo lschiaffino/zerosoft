@@ -96,14 +96,15 @@ import * as m90 from '@/lib/routes/track/pulse-feeds/[id]/route';
 import * as m91 from '@/lib/routes/track/recurring/[id]/route';
 import * as m92 from '@/lib/routes/track/releases/[id]/route';
 import * as m93 from '@/lib/routes/track/releases/[id]/issues/route';
-import * as m94 from '@/lib/routes/track/sentry/webhook/[id]/route';
-import * as m95 from '@/lib/routes/track/statuses/[id]/route';
-import * as m96 from '@/lib/routes/track/templates/[id]/route';
-import * as m97 from '@/lib/routes/track/templates/[id]/submit/route';
-import * as m98 from '@/lib/routes/track/triage-rules/[id]/route';
-import * as m99 from '@/lib/routes/track/views/[id]/route';
-import * as m100 from '@/lib/routes/track/views/[id]/default/route';
-import * as m101 from '@/lib/routes/track/views/[id]/favorite/route';
+import * as m94 from '@/lib/routes/track/reviews/[owner]/[repo]/[number]/route';
+import * as m95 from '@/lib/routes/track/sentry/webhook/[id]/route';
+import * as m96 from '@/lib/routes/track/statuses/[id]/route';
+import * as m97 from '@/lib/routes/track/templates/[id]/route';
+import * as m98 from '@/lib/routes/track/templates/[id]/submit/route';
+import * as m99 from '@/lib/routes/track/triage-rules/[id]/route';
+import * as m100 from '@/lib/routes/track/views/[id]/route';
+import * as m101 from '@/lib/routes/track/views/[id]/default/route';
+import * as m102 from '@/lib/routes/track/views/[id]/favorite/route';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -203,14 +204,15 @@ const d = createDispatcher('zsPath', [
   { pattern: 'recurring/[id]', mod: m91 }, // lib/routes/track/recurring/[id]
   { pattern: 'releases/[id]', mod: m92 }, // lib/routes/track/releases/[id]
   { pattern: 'releases/[id]/issues', mod: m93 }, // lib/routes/track/releases/[id]/issues
-  { pattern: 'sentry/webhook/[id]', mod: m94 }, // lib/routes/track/sentry/webhook/[id]
-  { pattern: 'statuses/[id]', mod: m95 }, // lib/routes/track/statuses/[id]
-  { pattern: 'templates/[id]', mod: m96 }, // lib/routes/track/templates/[id]
-  { pattern: 'templates/[id]/submit', mod: m97 }, // lib/routes/track/templates/[id]/submit
-  { pattern: 'triage-rules/[id]', mod: m98 }, // lib/routes/track/triage-rules/[id]
-  { pattern: 'views/[id]', mod: m99 }, // lib/routes/track/views/[id]
-  { pattern: 'views/[id]/default', mod: m100 }, // lib/routes/track/views/[id]/default
-  { pattern: 'views/[id]/favorite', mod: m101 }, // lib/routes/track/views/[id]/favorite
+  { pattern: 'reviews/[owner]/[repo]/[number]', mod: m94 }, // lib/routes/track/reviews/[owner]/[repo]/[number]
+  { pattern: 'sentry/webhook/[id]', mod: m95 }, // lib/routes/track/sentry/webhook/[id]
+  { pattern: 'statuses/[id]', mod: m96 }, // lib/routes/track/statuses/[id]
+  { pattern: 'templates/[id]', mod: m97 }, // lib/routes/track/templates/[id]
+  { pattern: 'templates/[id]/submit', mod: m98 }, // lib/routes/track/templates/[id]/submit
+  { pattern: 'triage-rules/[id]', mod: m99 }, // lib/routes/track/triage-rules/[id]
+  { pattern: 'views/[id]', mod: m100 }, // lib/routes/track/views/[id]
+  { pattern: 'views/[id]/default', mod: m101 }, // lib/routes/track/views/[id]/default
+  { pattern: 'views/[id]/favorite', mod: m102 }, // lib/routes/track/views/[id]/favorite
 ]);
 
 export const GET = d.GET;

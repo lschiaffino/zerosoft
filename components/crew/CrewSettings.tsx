@@ -1,34 +1,50 @@
 'use client';
 
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import PageHeader from '@/components/ui/PageHeader';
-import type { RepoEnvDto, RunnerState } from '@/lib/crew/types';
+import type { ModelKeyDto, RepoEnvDto, RunnerState } from '@/lib/crew/types';
 import SetupChecklist from './SetupChecklist';
 import RepoEnvs from './RepoEnvs';
+import ModelKeys from './ModelKeys';
 
 const PRIVACY = ['private', 'shared', 'token', 'key', 'stored'] as const;
 const HOW = ['vm', 'env', 'branch', 'pr', 'followUp'] as const;
 
-/** Ajustes de Crew: qué falta para correr agentes, los entornos de los repos, cómo funciona y qué se guarda. */
+/** Ajustes de Crew: qué falta para correr agentes, la clave propia del modelo, los entornos de los repos, cómo funciona y qué se guarda. */
 export default function CrewSettings({
-  runner,
+  runner: initialRunner,
   connections,
   repos,
   envs,
   canEditEnvs,
+  modelKeys,
+  canEditKeys,
 }: {
   runner: RunnerState;
   connections: number;
   repos: number;
   envs: RepoEnvDto[];
   canEditEnvs: boolean;
+  modelKeys: ModelKeyDto[];
+  canEditKeys: boolean;
 }) {
+  // Guardar o borrar una clave cambia qué agentes corren: la lista de arriba se actualiza sin recargar.
+  const [runner, setRunner] = useState(initialRunner);
+  const tk = useTranslations('crew.keys');
   const te = useTranslations('crew.envs');
   const t = useTranslations('crew.settings');
   return (
     <div className="app-page ui-page cw-page cw-narrow">
       <PageHeader title={t('title')} description={t('desc')} />
       <SetupChecklist runner={runner} connections={connections} repos={repos} />
+      <section className="cw-section" aria-labelledby="cw-keys" data-testid="crew-keys-section">
+        <h2 id="cw-keys" className="cw-section-title">
+          {tk('title')}
+        </h2>
+        <p className="ui-help cw-envs-desc">{canEditKeys ? tk('desc') : tk('descReadOnly')}</p>
+        <ModelKeys initial={modelKeys} canEdit={canEditKeys} onRunner={setRunner} />
+      </section>
       <section className="cw-section" aria-labelledby="cw-envs" data-testid="crew-envs-section">
         <h2 id="cw-envs" className="cw-section-title">
           {te('title')}

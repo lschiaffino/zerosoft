@@ -471,3 +471,90 @@ test('Crew en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser,
   }
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('clave propia del modelo: guardar desde ajustes, la tarea corre con ella, solo lectura para miembros, borrar', async ({ page, browser, baseURL }, testInfo) => {
+  const KEY = `sk-ant-api03-e2e-${uid()}-workspacekey-9z9z`;
+  const shots = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  try {
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/en/app/crew/settings', { waitUntil: 'networkidle' });
+    const row = page.locator('[data-testid="crew-model-key"][data-provider="anthropic"]');
+    await expect(row).toHaveAttribute('data-set', 'false');
+    const input = row.getByTestId('crew-model-key-input');
+    const save = row.getByTestId('crew-model-key-save');
+    await expect(input).toHaveAttribute('type', 'password');
+    await expect(save).toBeDisabled();
+
+    // Una clave de otro proveedor: el error lo dice y no se guarda. Esc vacía el campo.
+    await input.fill('sk-proj-not-an-anthropic-key-123456');
+    await input.press('Enter');
+    await expect(row.getByTestId('crew-model-key-error')).toBeVisible();
+    await expect(row).toHaveAttribute('data-set', 'false');
+    await input.press('Escape');
+    await expect(input).toHaveValue('');
+
+    // Enter guarda: se ve el final de la clave, nunca la clave, y la lista de arriba dice que corre con la del workspace.
+    await input.fill(KEY);
+    await input.press('Enter');
+    await expect(row).toHaveAttribute('data-set', 'true');
+    await expect(row.getByTestId('crew-model-key-meta')).toContainText('9z9z');
+    await expect(input).toHaveValue('');
+    expect(await page.content()).not.toContain(KEY);
+    const api = await ok<{ keys: Array<{ provider: string; set: boolean }>; runner: { workspaceKeys: string[] } }>(page.request.get('/api/crew/model-keys'));
+    expect(api.runner.workspaceKeys).toEqual(['anthropic']);
+    expect(JSON.stringify(api)).not.toContain(KEY);
+    for (const theme of ['light', 'dark'] as const) {
+      await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
+      for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+        await page.setViewportSize(size);
+        await page.goto('/en/app/crew/settings', { waitUntil: 'networkidle' });
+        await expect(row).toHaveAttribute('data-set', 'true');
+        const side = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(side, `${theme} ${size.width}: scroll lateral`).toBeLessThanOrEqual(1);
+        await row.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: shots ? `${shots}/crew-model-keys-${theme}-${size.width}.png` : testInfo.outputPath(`model-keys-${theme}-${size.width}.png`) });
+      }
+    }
+    await page.context().addCookies([{ name: 'zs_theme', value: 'light', url: baseURL! }]);
+    await page.setViewportSize({ width: 1280, height: 860 });
+
+    // La tarea corre con la clave del workspace: lo dice su salida y la ficha, y la clave no aparece.
+    const task = await createTask(page.request, { prompt: 'Add docs' });
+    await waitDone(page.request, task.id);
+    const { task: done } = await ok<{ task: { log: string; keySource: string } }>(page.request.get(`/api/crew/tasks/${task.id}`));
+    expect(done.keySource).toBe('workspace');
+    expect(done.log).toContain("workspace's model key");
+    expect(done.log).not.toContain(KEY);
+    await page.goto(`/en/app/crew/t/${task.id}`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('crew-task-key-source')).toBeVisible();
+
+    // Un miembro ve que hay una clave y no la cambia (ni por la API).
+    const ctx = await member(browser, baseURL!);
+    try {
+      const other = await ctx.newPage();
+      await other.goto('/en/app/crew/settings', { waitUntil: 'networkidle' });
+      const theirs = other.locator('[data-testid="crew-model-key"][data-provider="anthropic"]');
+      await expect(theirs).toHaveAttribute('data-set', 'true');
+      await expect(theirs.getByTestId('crew-model-key-input')).toHaveCount(0);
+      expect((await other.request.put('/api/crew/model-keys', { data: { provider: 'anthropic', key: KEY } })).status()).toBe(403);
+      expect((await other.request.delete('/api/crew/model-keys?provider=anthropic')).status()).toBe(403);
+    } finally {
+      await ctx.close();
+    }
+    expect((await page.request.put('/api/crew/model-keys', { data: { provider: 'nope', key: KEY } })).status()).toBe(400);
+
+    // Borrar pide confirmación (Esc cancela) y vuelve a la clave del servidor.
+    await page.goto('/en/app/crew/settings', { waitUntil: 'networkidle' });
+    await row.getByTestId('crew-model-key-remove').click();
+    await page.keyboard.press('Escape');
+    await expect(row).toHaveAttribute('data-set', 'true');
+    await row.getByTestId('crew-model-key-remove').click();
+    await page.locator('dialog[open]').getByTestId('confirm-dialog-confirm').click();
+    await expect(row).toHaveAttribute('data-set', 'false');
+    expect((await ok<{ runner: { workspaceKeys: string[] } }>(page.request.get('/api/crew/model-keys'))).runner.workspaceKeys).toEqual([]);
+  } finally {
+    await page.request.delete('/api/crew/model-keys?provider=anthropic');
+  }
+});

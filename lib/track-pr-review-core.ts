@@ -514,3 +514,69 @@ export function batchCommitMessage(count: number, logins: string[]): string {
   const head = count === 1 ? 'Apply suggestion from code review' : `Apply ${count} suggestions from code review`;
   return who.length ? `${head}\n\nSuggested by ${who.map((l) => `@${l}`).join(', ')}` : head;
 }
+
+/**
+ * Un pull request que le pide review a la persona en GitHub (la cola de Reviews de My issues), aunque no esté
+ * vinculado a ningún issue. issue: el issue visible del workspace al que ya está vinculado, si hay uno.
+ */
+export interface PrReviewRequest {
+  repo: string;
+  number: number;
+  title: string;
+  url: string;
+  author: string;
+  draft: boolean;
+  updatedAt: string | null;
+  issue?: { id: string; identifier: string } | null;
+}
+
+/** La búsqueda de GitHub de esa cola: PRs abiertos con un pedido de review para el dueño del token (o un equipo suyo). */
+export const REVIEW_REQUESTS_QUERY = 'is:pr is:open archived:false review-requested:@me';
+export const MAX_REVIEW_REQUESTS = 50;
+
+/** Owner/name como los acepta GitHub (el dueño sin puntos; el repo sin ser '.' ni '..'), igual que isRepoName de Fleet. */
+const REPO_RE = /^[A-Za-z0-9-]{1,39}\/(?!\.\.?$)[A-Za-z0-9_.-]{1,100}$/;
+
+/** El repo de una URL de la API (https://api.github.com/repos/owner/name) → owner/name, o '' si tiene otra forma. */
+function repoOfApiUrl(url: string): string {
+  const m = /^https:\/\/api\.github\.com\/repos\/([^/]+)\/([^/]+)$/.exec(url);
+  const repo = m ? `${m[1]}/${m[2]}` : '';
+  return REPO_RE.test(repo) ? repo : '';
+}
+
+/** GET /search/issues?q=… → los pull requests abiertos (los issues comunes y las formas raras quedan afuera), sin repetir. */
+export function parseReviewRequests(body: unknown): PrReviewRequest[] {
+  const items = obj(body).items;
+  if (!Array.isArray(items)) return [];
+  const out: PrReviewRequest[] = [];
+  const seen = new Set<string>();
+  for (const raw of items) {
+    const it = obj(raw);
+    if (!it.pull_request || it.state === 'closed') continue;
+    const repo = repoOfApiUrl(str(it.repository_url, 300));
+    const number = int(it.number);
+    if (!repo || number < 1) continue;
+    const key = `${repo.toLowerCase()}#${number}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      repo,
+      number,
+      title: str(it.title, 300),
+      url: str(it.html_url, 500),
+      author: str(obj(it.user).login, 60),
+      draft: it.draft === true,
+      updatedAt: iso(it.updated_at),
+    });
+    if (out.length >= MAX_REVIEW_REQUESTS) break;
+  }
+  return out;
+}
+
+/** El repo y el número de una revisión suelta (/api/track/reviews/{owner}/{repo}/{n}), o null si no tienen forma de PR. */
+export function reviewTargetOf(owner: string, repo: string, number: string): { repo: string; number: number } | null {
+  const full = `${owner}/${repo}`;
+  if (!REPO_RE.test(full)) return null;
+  if (!/^\d{1,9}$/.test(number) || Number(number) < 1) return null;
+  return { repo: full, number: Number(number) };
+}

@@ -73,7 +73,8 @@
       "ok": "Este servidor pode iniciar uma VM por tarefa.",
       "fake": "Modo de teste: as tarefas rodam um agente de exemplo que edita o README, sem rede.",
       "sandbox": "Este servidor não tem acesso ao Vercel Sandbox (precisa rodar na Vercel, ou ter VERCEL_TOKEN, VERCEL_TEAM_ID e VERCEL_PROJECT_ID).",
-      "agent_key": "Ainda não há uma chave de modelo para os agentes. Quem administra o servidor configura CREW_ANTHROPIC_API_KEY (Claude Code) ou CREW_OPENAI_API_KEY (Codex), uma chave só para o Crew."
+      "agent_key": "Ainda não há chave do modelo para os agentes. Donas e admins podem salvar a chave própria do workspace abaixo, ou quem roda o servidor configura CREW_ANTHROPIC_API_KEY (Claude Code) ou CREW_OPENAI_API_KEY (Codex), uma chave só para o Crew.",
+      "ownKey": "As tarefas usam a chave própria do modelo deste workspace."
     }
   },
   "task": {
@@ -115,7 +116,8 @@
     "roundOutput": "Saída desta rodada",
     "pushPr": "Enviar mudanças ao PR",
     "pushingPr": "Enviando…",
-    "trackIssue": "Issue do Track"
+    "trackIssue": "Issue do Track",
+    "workspaceKey": "chave do workspace"
   },
   "diff": {
     "truncated": "O diff é longo demais para mostrar inteiro: este é o começo.",
@@ -145,7 +147,7 @@
       "private": "Uma tarefa é só sua. Os donos e admins do workspace também não a veem.",
       "shared": "Se você compartilhar, as pessoas do workspace que também têm esse repositório no Fleet podem lê-la. Mais ninguém.",
       "token": "Seu token do GitHub é usado para clonar e para abrir o pull request, a partir do servidor. Ele sai da VM antes de o agente começar: se continuar lá, a tarefa para.",
-      "key": "O agente usa uma chave de modelo só para o Crew. Chaves e tokens são removidos da saída antes de ela ser mostrada ou salva.",
+      "key": "O agente usa a chave própria do modelo do workspace se houver uma, senão uma chave só para o Crew do servidor. O agente pode lê-la dentro da sua VM. Chaves e tokens são removidos da saída antes de mostrá-la ou salvá-la.",
       "stored": "O Crew guarda os pedidos, o final da saída de cada rodada, o diff e os arquivos alterados até você apagar a tarefa."
     }
   },
@@ -191,7 +193,8 @@
     "issue_not_found": "Esse issue do Track não existe ou você não pode vê-lo.",
     "setup_failed": "O comando de preparação do ambiente do repositório falhou, então o agente não rodou. Confira nas configurações do Crew.",
     "forbidden": "Só donos e admins do workspace podem fazer isso.",
-    "notes_too_long": "Estas notas não cabem em um pedido. Mande menos ou mais curtas."
+    "notes_too_long": "Estas notas não cabem em um pedido. Mande menos ou mais curtas.",
+    "invalid_key": "Isso não parece uma chave deste provedor. As da Anthropic começam com sk-ant-, as da OpenAI com sk-."
   },
   "follow": {
     "label": "Continuar com o agente",
@@ -230,5 +233,26 @@
     "write": "Escrever o pedido",
     "discard": "Descartar notas",
     "hint": "Deixe notas em linhas do diff: elas vão para o agente com seu próximo pedido, e dá para mandar sem texto."
+  },
+  "keys": {
+    "title": "Chaves do modelo",
+    "desc": "Salve a chave própria do workspace e todas as tarefas do workspace que começarem depois rodam com ela, cobradas nessa conta. A chave fica cifrada e não é mostrada de novo, só os últimos 4 caracteres. O agente pode lê-la dentro da sua VM: use uma chave só para o Crew e defina um limite de gasto no provedor. Sem chave aqui, as tarefas usam a do servidor.",
+    "descReadOnly": "Donas e admins do workspace podem salvar a chave própria do modelo. As tarefas passam a rodar com ela em vez da do servidor.",
+    "provider": {
+      "anthropic": "Anthropic (Claude Code)",
+      "openai": "OpenAI (Codex)"
+    },
+    "none": "Sem chave: as tarefas usam a do servidor",
+    "set": "Chave terminada em {hint}, salva {when} por {name}",
+    "placeholder": "Cole uma chave ({prefix}…)",
+    "replacePlaceholder": "Cole uma chave nova para substituí-la",
+    "save": "Salvar",
+    "replace": "Substituir",
+    "saving": "Salvando…",
+    "saved": "Salva",
+    "remove": "Remover",
+    "cancel": "Cancelar",
+    "removeTitle": "Remover a chave da {provider}?",
+    "removeBody": "As tarefas que começarem depois usam a chave do servidor, ou não podem rodar se o servidor não tiver. As que estão rodando continuam."
   }
 }

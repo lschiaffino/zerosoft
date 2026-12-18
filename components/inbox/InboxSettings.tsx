@@ -18,6 +18,7 @@ import ChatStyleSection from '@/components/chat-style/ChatStyleSection';
 import DisplaySection from '@/components/chat-style/DisplaySection';
 import { useRefetchOnReturn } from '@/lib/use-refetch-on-return';
 import AutoRepliesPanel from '@/components/groups/AutoRepliesPanel';
+import ChatLinkPanel from '@/components/groups/ChatLinkPanel';
 
 interface ConnectState {
   status: 'pending' | 'qr' | 'connected' | 'disconnected' | 'error';
@@ -757,6 +758,8 @@ export default function InboxSettings({
       <SnippetsSection snippets={state.snippets} onChange={() => void reload()} />
       {/* Bienvenida y ausencia de cada número de WhatsApp, como en WhatsApp Business (y en Lines, por línea). */}
       <AutoRepliesPanel inbox />
+      {/* Link y QR para chatear con cada número de WhatsApp, como el link corto de WhatsApp Business. */}
+      <ChatLinkPanel lines={was.filter((a) => a.status === 'connected' || a.address).map((a) => ({ id: a.id, name: a.label || 'WhatsApp', phone: a.address }))} />
       <ImportPanel
         whatsappConnected={state.accounts.some((a) => a.kind === 'whatsapp' && a.status === 'connected')}
         gmailConnected={state.accounts.some((a) => a.kind === 'gmail' && a.mail !== 'outlook' && a.status === 'connected')}

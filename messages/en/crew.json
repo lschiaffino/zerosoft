@@ -73,7 +73,8 @@
       "ok": "This server can start a VM per task.",
       "fake": "Test mode: tasks run a sample agent that edits the README, with no network.",
       "sandbox": "This server has no access to Vercel Sandbox (it needs to run on Vercel, or VERCEL_TOKEN, VERCEL_TEAM_ID and VERCEL_PROJECT_ID).",
-      "agent_key": "There is no model key for the agents yet. Whoever runs the server sets CREW_ANTHROPIC_API_KEY (Claude Code) or CREW_OPENAI_API_KEY (Codex), a key only for Crew."
+      "agent_key": "There is no model key for the agents yet. Owners and admins can save the workspace's own key below, or whoever runs the server sets CREW_ANTHROPIC_API_KEY (Claude Code) or CREW_OPENAI_API_KEY (Codex), a key only for Crew.",
+      "ownKey": "Tasks use this workspace's own model key."
     }
   },
   "task": {
@@ -115,7 +116,8 @@
     "roundOutput": "Output of this round",
     "pushPr": "Push changes to PR",
     "pushingPr": "Pushing…",
-    "trackIssue": "Track issue"
+    "trackIssue": "Track issue",
+    "workspaceKey": "workspace key"
   },
   "diff": {
     "truncated": "The diff is too long to show whole: this is the start.",
@@ -145,7 +147,7 @@
       "private": "A task is only yours. Owners and admins of the workspace do not see it either.",
       "shared": "If you share it, people in the workspace who also have that repository in Fleet can read it. Nobody else.",
       "token": "Your GitHub token is used to clone and to open the pull request, from the server. It is removed from the VM before the agent starts: if it is still there, the task stops.",
-      "key": "The agent uses a model key only for Crew. Keys and tokens are removed from the output before it is shown or saved.",
+      "key": "The agent uses the workspace's own model key if there is one, otherwise a key only for Crew from the server. The agent can read it inside its VM. Keys and tokens are removed from the output before it is shown or saved.",
       "stored": "Crew keeps the requests, the end of the output of each round, the diff and the changed files until you delete the task."
     }
   },
@@ -191,7 +193,8 @@
     "issue_not_found": "That Track issue does not exist or you cannot see it.",
     "setup_failed": "The environment setup command of the repository failed, so the agent did not run. Check it in Crew settings.",
     "forbidden": "Only owners and admins of the workspace can do this.",
-    "notes_too_long": "These notes don't fit in one request. Send fewer or shorter ones."
+    "notes_too_long": "These notes don't fit in one request. Send fewer or shorter ones.",
+    "invalid_key": "That does not look like a key for this provider. Anthropic keys start with sk-ant-, OpenAI keys with sk-."
   },
   "follow": {
     "label": "Keep going",
@@ -230,5 +233,26 @@
     "write": "Write the request",
     "discard": "Discard notes",
     "hint": "Add notes on lines of the diff: they go to the agent with your next request, and you can send them without text."
+  },
+  "keys": {
+    "title": "Model keys",
+    "desc": "Save the workspace's own key and every task in this workspace that starts afterwards runs with it, billed to that account. The key is stored encrypted and is never shown again, only its last 4 characters. The agent can read it inside its VM, so use a key only for Crew and set a spend limit for it with the provider. Without a key here, tasks use the server's key.",
+    "descReadOnly": "Owners and admins of the workspace can save its own model key. Tasks then run with it instead of the server's key.",
+    "provider": {
+      "anthropic": "Anthropic (Claude Code)",
+      "openai": "OpenAI (Codex)"
+    },
+    "none": "No key: tasks use the server's key",
+    "set": "Key ending in {hint}, saved {when} by {name}",
+    "placeholder": "Paste a key ({prefix}…)",
+    "replacePlaceholder": "Paste a new key to replace it",
+    "save": "Save",
+    "replace": "Replace",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "remove": "Remove",
+    "cancel": "Cancel",
+    "removeTitle": "Remove the {provider} key?",
+    "removeBody": "Tasks that start afterwards use the server's key, or cannot run if the server has none. Running tasks keep going."
   }
 }

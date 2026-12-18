@@ -4220,3 +4220,34 @@ body:has(.track-bulk-bar) .track-undo-toasts { bottom: 72px; }
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* ---------- My issues › Reviews: pull requests que piden tu review sin issue ---------- */
+
+.track-review-prs { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin-top: 16px; }
+.track-review-prs-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.track-review-prs-title { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 0.875rem; font-weight: 600; }
+.track-review-prs-count { font-size: 0.75rem; font-weight: 400; color: var(--brand-gray-2); }
+.track-review-prs-hint { margin: 0; font-size: 0.8125rem; color: var(--brand-gray-2); min-width: 0; }
+.track-review-prs-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 8px 0; font-size: 0.875rem; color: var(--ink); }
+.track-review-prs-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.track-review-pr { display: flex; align-items: center; gap: 4px 16px; min-width: 0; min-height: 40px; padding: 2px 0; border-bottom: 1px solid var(--line); font-size: 0.875rem; }
+.track-review-pr-open {
+  display: flex; flex: 1 1 auto; align-self: stretch; align-items: center; gap: 10px; min-width: 0; min-height: 36px; padding: 0 4px;
+  color: var(--ink); text-align: left; background: none; border: 0; border-radius: var(--radius-1); cursor: pointer; font: inherit;
+}
+.track-review-pr-open:hover { background: var(--ui-hover); }
+.track-review-pr-open:hover .track-review-pr-name { text-decoration: underline; text-underline-offset: 3px; }
+.track-review-pr-open:focus-visible, .track-review-pr-meta a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.track-review-pr-ref { flex: none; font-size: 0.75rem; color: var(--brand-gray-2); white-space: nowrap; }
+.track-review-pr-name { min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.track-review-pr-meta { display: flex; flex: none; align-items: center; gap: 10px; font-size: 0.75rem; color: var(--brand-gray-2); white-space: nowrap; }
+.track-review-pr-meta a { color: var(--brand-gray-2); text-decoration: none; }
+.track-review-pr-meta a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.track-review-pr-draft { padding: 0 6px; line-height: 18px; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-1); }
+/* En el teléfono: el repo y el título arriba, los datos abajo (sin scroll lateral). */
+@media (max-width: 640px) {
+  .track-review-pr { flex-direction: column; align-items: stretch; gap: 0; padding: 6px 0; }
+  .track-review-pr-open { flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px; }
+  .track-review-pr-name { white-space: normal; overflow-wrap: anywhere; }
+  .track-review-pr-meta { flex-wrap: wrap; padding: 0 4px 2px; white-space: normal; }
+}

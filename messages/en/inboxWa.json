@@ -499,5 +499,31 @@
     "rulesInbox": "It goes out within a minute of the message arriving, unless you reply first. The chat stays in To reply.",
     "tagGreeting": "Automatic greeting",
     "tagAway": "Automatic away message"
+  },
+  "chatLink": {
+    "title": "Chat link and QR code",
+    "intro": "Like the short link in WhatsApp Business: share a link or a QR code that opens a WhatsApp chat with a line. You can add a message that shows up already written.",
+    "introInbox": "Like the short link in WhatsApp Business: share a link or a QR code that opens a WhatsApp chat with your number. You can add a message that shows up already written.",
+    "loading": "Loading lines",
+    "noLines": "No lines yet. Connect one in Numbers to get its link.",
+    "noNumbers": "Connect a WhatsApp number above to get its link.",
+    "noPhone": "No number yet",
+    "unnamed": "Unnamed line",
+    "open": "Link and QR",
+    "openFor": "Link and QR code for {line}",
+    "dialogTitle": "Chat link for {line}",
+    "message": "Message already written (optional)",
+    "messagePlaceholder": "Hi, I would like to know more about your plans",
+    "messageHelp": "Whoever opens the link finds this text in the box and sends it with one tap. It stays saved on this device.",
+    "link": "Link",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "copiedHelp": "Link copied.",
+    "copyFailed": "Could not copy. Select the link and copy it by hand.",
+    "qrAlt": "QR code that opens a WhatsApp chat with {line}",
+    "download": "Download QR",
+    "test": "Open link",
+    "close": "Close",
+    "retry": "Try again"
   }
 }

@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-12-17',
+  lastReviewed: '2026-12-18',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -581,6 +581,13 @@ const parity: ProductParity = {
         'Like WhatsApp Business, in Settings › Quick replies: a greeting for people who write to the line for the first time or after 14 days without messages, and an away message always, outside business hours (per day, in your time zone) or between two dates, once per chat every 12 hours. Only 1:1 chats, never groups, internal contacts or blocked chats, and not if someone on the team already replied. The chat keeps waiting for the team, and the thread marks the message as automatic. Tested with the fake WhatsApp',
         'Como en WhatsApp Business, en Ajustes › Respuestas rápidas: una bienvenida para quien escribe a la línea por primera vez o después de 14 días sin mensajes, y un mensaje de ausencia siempre, fuera del horario de atención (por día, en tu zona horaria) o entre dos fechas, una vez por chat cada 12 horas. Solo chats 1:1, nunca grupos, contactos internos ni chats bloqueados, y no si alguien del equipo ya contestó. El chat sigue esperando al equipo y el hilo marca el mensaje como automático. Probado con el WhatsApp falso',
         'Como no WhatsApp Business, em Configurações › Respostas rápidas: uma saudação para quem escreve para a linha pela primeira vez ou depois de 14 dias sem mensagens, e uma mensagem de ausência sempre, fora do horário de atendimento (por dia, no seu fuso horário) ou entre duas datas, uma vez por conversa a cada 12 horas. Só conversas 1:1, nunca grupos, contatos internos nem conversas bloqueadas, e não se alguém da equipe já respondeu. A conversa continua esperando a equipe e o histórico marca a mensagem como automática. Testado com o WhatsApp falso',
+      ],
+    }),
+    row('chat-link', 'automation', ['Chat link and QR code per line', 'Link y código QR para chatear por línea', 'Link e código QR para conversar por linha'], 'have', {
+      detail: [
+        'Like the short link in WhatsApp Business, in Settings › Quick replies: each line has its wa.me link, with an optional message that shows up already written (saved on the device), to copy or open, and a QR code to download as PNG',
+        'Como el link corto de WhatsApp Business, en Ajustes › Respuestas rápidas: cada línea tiene su link wa.me, con un mensaje opcional que ya aparece escrito (guardado en el dispositivo), para copiar o abrir, y un código QR para descargar en PNG',
+        'Como o link curto do WhatsApp Business, em Configurações › Respostas rápidas: cada linha tem o seu link wa.me, com uma mensagem opcional que já aparece escrita (salva no dispositivo), para copiar ou abrir, e um código QR para baixar em PNG',
       ],
     }),
     row('auto-assign', 'automation', ['Round-robin auto assignment', 'Asignación automática round-robin', 'Atribuição automática round-robin'], 'have', {

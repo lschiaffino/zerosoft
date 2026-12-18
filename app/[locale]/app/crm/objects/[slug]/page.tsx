@@ -26,6 +26,7 @@ import DangerDelete from '@/components/crm/DangerDelete';
 import { ObjectDefinitionForm, ObjectImport } from '@/components/crm/ObjectSettings';
 import { customBuilderFields, customCells, customFilterTypes } from '@/components/crm/customFieldViews';
 import { listCustomFields } from '@/lib/crm';
+import { customFieldUsage, listArchivedProperties } from '@/lib/crm-property-archive';
 
 export const dynamic = 'force-dynamic';
 
@@ -124,6 +125,11 @@ export default async function ObjectRecordsPage(props: {
   let settings: React.ReactNode = null;
   if (settingsOpen) {
     const allFields = await listCustomFields(user.id, entity);
+    // Ajustes del objeto: solo admins (settingsOpen), que ven el uso y el archivo de propiedades.
+    const [fieldUsage, archivedFields] = await Promise.all([
+      customFieldUsage(user.id, allFields),
+      listArchivedProperties(user.id).then((rows) => rows.filter((r) => r.entity === entity)),
+    ]);
     settings = (
       <div role="region" className="obj-settings" aria-label={t('objects.settingsTitle', { plural: object.plural })} data-testid="object-settings">
         <FormSection title={t('objects.settingsTitle', { plural: object.plural })} description={object.description || undefined}>
@@ -138,7 +144,13 @@ export default async function ObjectRecordsPage(props: {
           />
         </FormSection>
         <FormSection title={t('objects.propertiesTitle')} description={t('objects.propertiesDesc', { singular: object.singular })}>
-          <CustomFieldsPanel initialFields={allFields} entities={[{ value: entity, label: object.plural }]} />
+          <CustomFieldsPanel
+            initialFields={allFields}
+            entities={[{ value: entity, label: object.plural }]}
+            canArchive={admin}
+            usage={fieldUsage}
+            archived={archivedFields}
+          />
         </FormSection>
         <FormSection title={t('objects.import.title')}>
           <ObjectImport

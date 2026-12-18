@@ -58,6 +58,7 @@ import ApprovalRulesPanel from '@/components/crm/ApprovalRulesPanel';
 import { listApprovalRules } from '@/lib/crm-approvals';
 import LegacySettingsAnchor from '@/components/crm/LegacySettingsAnchor';
 import LeadStagesEditor from '@/components/crm/LeadStagesEditor';
+import { customFieldUsage, listArchivedProperties } from '@/lib/crm-property-archive';
 import TicketPipelinesEditor from '@/components/crm/TicketPipelinesEditor';
 import FieldPermissionsPanel from '@/components/crm/FieldPermissionsPanel';
 import PropertyConditionsPanel from '@/components/crm/PropertyConditionsPanel';
@@ -329,6 +330,12 @@ export default async function CrmSettingsPage(props: {
       resolveCreateForm(viewer, 'companies'),
       resolveCreateForm(viewer, 'deals'),
     ]);
+    // Uso de cada propiedad y propiedades archivadas: cuentan todo el workspace, solo para owners y admins.
+    const listedFields = customFields.filter((f) => !f.entity.startsWith('obj:') && !f.calc);
+    const [fieldUsage, archivedFields] = await Promise.all([
+      admin ? customFieldUsage(user.id, listedFields) : Promise.resolve(undefined),
+      admin ? listArchivedProperties(user.id).then((rows) => rows.filter((r) => !r.entity.startsWith('obj:'))) : Promise.resolve([]),
+    ]);
     const [contactPreview, companyPreview, dealPreview, leadPreview] = await Promise.all(
       // La vista previa por defecto (las de equipo las pide el panel al elegirlas).
       LAYOUT_ENTITIES.map((e) => previewLayoutFor(viewer, e).then((r) => r.layout)),
@@ -364,7 +371,7 @@ export default async function CrmSettingsPage(props: {
           </FormSection>
         )}
         <FormSection setting="crm-custom-fields" title={t('settings.customFields')} description={t('settings.customFieldsDesc')}>
-          <CustomFieldsPanel initialFields={customFields.filter((f) => !f.entity.startsWith('obj:') && !f.calc)} canEditUnique={admin} />
+          <CustomFieldsPanel initialFields={listedFields} canEditUnique={admin} canArchive={admin} usage={fieldUsage} archived={archivedFields} />
         </FormSection>
         <FormSection setting="crm-calc-properties" title={t('calcProps.title')} description={t('calcProps.desc')}>
           <CalcPropertiesPanel

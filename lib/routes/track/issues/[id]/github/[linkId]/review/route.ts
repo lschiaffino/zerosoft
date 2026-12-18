@@ -1,128 +1,34 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
+import { NextRequest } from 'next/server';
 import { issueAccess } from '@/lib/track-triage-http';
-import { invalidBody, trackError } from '@/lib/track-http';
-import { rateLimit } from '@/lib/rate-limit';
-import { PrReviewError, applySuggestion, applySuggestionBatch, loadPrReview, mergePr, prLinkOf, replyToThread, setThreadResolved, submitPrReview } from '@/lib/track-pr-review';
-import { MAX_BATCH_SUGGESTIONS, MAX_COMMENT_CHARS, MAX_DRAFT_COMMENTS, isThreadId } from '@/lib/track-pr-review-core';
-import type { SessionUser } from '@/lib/session';
+import { prLinkOf } from '@/lib/track-pr-review';
+import { reviewGet, reviewPatch, reviewPost } from '@/lib/track-pr-review-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-const NO_STORE = { 'cache-control': 'private, no-store' };
-
-/** Workspace y persona dueña de la cuenta de GitHub en Fleet (la que actúa, si es una sesión "como"). */
-function owner(user: SessionUser): { ws: string; person: string } {
-  return { ws: user.id, person: (user.actingUser ?? user).id };
-}
-
-function fail(err: unknown): NextResponse {
-  if (err instanceof PrReviewError) return trackError(err.status, err.code);
-  throw err;
-}
 
 /** El PR vinculado para revisar: cabecera, diff, reviews y comentarios en líneas (código privado: nunca se cachea). */
 export async function GET(_req: NextRequest, props: { params: Promise<{ id: string; linkId: string }> }) {
   const { id, linkId } = await props.params;
   const a = await issueAccess(id);
   if (!a.ok) return a.res;
-  try {
-    const link = await prLinkOf(a.issue.id, linkId);
-    const { ws, person } = owner(a.user);
-    return NextResponse.json(await loadPrReview(ws, person, link), { headers: NO_STORE });
-  } catch (err) {
-    return fail(err);
-  }
+  return reviewGet(a.user, () => prLinkOf(a.issue.id, linkId));
 }
-
-const schema = z.object({
-  event: z.enum(['APPROVE', 'REQUEST_CHANGES', 'COMMENT']),
-  body: z.string().max(MAX_COMMENT_CHARS).default(''),
-  commitId: z.string().regex(/^[0-9a-f]{7,64}$/i).or(z.literal('')).default(''),
-  comments: z
-    .array(
-      z.object({
-        path: z.string().min(1).max(500),
-        line: z.number().int().min(1).max(10_000_000),
-        side: z.enum(['LEFT', 'RIGHT']),
-        body: z.string().min(1).max(MAX_COMMENT_CHARS),
-      }),
-    )
-    .max(MAX_DRAFT_COMMENTS)
-    .default([]),
-});
 
 /** Envía la review a GitHub como la persona (su cuenta de Fleet): aprobar, pedir cambios o comentar, con comentarios en líneas. */
 export async function POST(req: NextRequest, props: { params: Promise<{ id: string; linkId: string }> }) {
   const { id, linkId } = await props.params;
   const a = await issueAccess(id);
   if (!a.ok) return a.res;
-  const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return invalidBody(parsed.error);
-  const { ws, person } = owner(a.user);
-  const limited = await rateLimit(`track-pr-review:${person}`, 30, 60);
-  if (!limited.ok) return trackError(429, 'rate_limited');
-  try {
-    const link = await prLinkOf(a.issue.id, linkId);
-    return NextResponse.json(await submitPrReview(ws, person, link, parsed.data), { status: 201 });
-  } catch (err) {
-    return fail(err);
-  }
+  return reviewPost(req, a.user, () => prLinkOf(a.issue.id, linkId));
 }
 
-const threadSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('reply'), commentId: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER), body: z.string().trim().min(1).max(MAX_COMMENT_CHARS) }),
-  z.object({ action: z.enum(['resolve', 'unresolve']), threadId: z.string().refine(isThreadId) }),
-  z.object({
-    action: z.literal('merge'),
-    method: z.enum(['merge', 'squash', 'rebase']),
-    sha: z.string().regex(/^[0-9a-f]{7,64}$/i).or(z.literal('')).default(''),
-  }),
-  z.object({
-    action: z.literal('apply'),
-    commentId: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
-    sha: z.string().regex(/^[0-9a-f]{7,64}$/i).or(z.literal('')).default(''),
-  }),
-  z.object({
-    action: z.literal('apply-batch'),
-    commentIds: z.array(z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)).min(1).max(MAX_BATCH_SUGGESTIONS),
-    // La cabeza revisada es obligatoria: el commit de la tanda sale de ella.
-    sha: z.string().regex(/^[0-9a-f]{7,64}$/i),
-  }),
-]);
-
 /**
- * Un hilo de comentarios del PR, como la persona: responderlo (sale enseguida) o resolverlo y reabrirlo. También
- * mergear el PR (action merge) con la forma elegida, solo si la cabeza sigue siendo la que se revisó, y aplicar el
- * cambio sugerido de un comentario (action apply) o una tanda de varios (action apply-batch): un commit en la rama del PR.
+ * Un hilo de comentarios del PR, como la persona: responderlo o resolverlo y reabrirlo; mergear el PR y aplicar
+ * cambios sugeridos (uno o una tanda). Ver reviewPatch.
  */
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string; linkId: string }> }) {
   const { id, linkId } = await props.params;
   const a = await issueAccess(id);
   if (!a.ok) return a.res;
-  const parsed = threadSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return invalidBody(parsed.error);
-  const { ws, person } = owner(a.user);
-  const limited = await rateLimit(`track-pr-review:${person}`, 30, 60);
-  if (!limited.ok) return trackError(429, 'rate_limited');
-  try {
-    const link = await prLinkOf(a.issue.id, linkId);
-    const input = parsed.data;
-    if (input.action === 'merge') {
-      return NextResponse.json(await mergePr(ws, person, link, { method: input.method, sha: input.sha }));
-    }
-    if (input.action === 'apply-batch') {
-      return NextResponse.json(await applySuggestionBatch(ws, person, link, { commentIds: input.commentIds, sha: input.sha }));
-    }
-    if (input.action === 'apply') {
-      return NextResponse.json(await applySuggestion(ws, person, link, { commentId: input.commentId, sha: input.sha }));
-    }
-    if (input.action === 'reply') {
-      return NextResponse.json({ comment: await replyToThread(ws, person, link, input.commentId, input.body) }, { status: 201 });
-    }
-    return NextResponse.json({ thread: await setThreadResolved(ws, person, link, input.threadId, input.action === 'resolve') });
-  } catch (err) {
-    return fail(err);
-  }
+  return reviewPatch(req, a.user, () => prLinkOf(a.issue.id, linkId));
 }

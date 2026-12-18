@@ -62,6 +62,7 @@ const KNOWN_ERRORS = new Set([
   'setup_failed',
   'notes_too_long',
   'forbidden',
+  'invalid_key',
 ]);
 
 /** Texto de un código de error de Crew en el idioma de la UI. */

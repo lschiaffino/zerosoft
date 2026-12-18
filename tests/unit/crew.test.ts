@@ -139,11 +139,11 @@ describe('Crew: corredor', () => {
     vi.stubEnv('VERCEL', '');
     vi.stubEnv('VERCEL_OIDC_TOKEN', '');
     vi.stubEnv('VERCEL_TOKEN', '');
-    expect(runnerState()).toEqual({ ready: false, fake: false, missing: ['sandbox', 'agent_key'], agents: [] });
+    expect(runnerState()).toEqual({ ready: false, fake: false, missing: ['sandbox', 'agent_key'], agents: [], workspaceKeys: [] });
     vi.stubEnv('VERCEL', '1');
     vi.stubEnv('CREW_ANTHROPIC_API_KEY', 'sk-ant-secret-value-123456');
     const s = runnerState();
-    expect(s).toEqual({ ready: true, fake: false, missing: [], agents: ['claude-code'] });
+    expect(s).toEqual({ ready: true, fake: false, missing: [], agents: ['claude-code'], workspaceKeys: [] });
     expect(JSON.stringify(s)).not.toContain('secret');
   });
 });

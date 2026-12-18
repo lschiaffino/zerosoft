@@ -411,6 +411,8 @@ const PATHS: string[] = [
   "/api/crm/create-form",
   "/api/crm/custom-fields",
   "/api/crm/custom-fields/[id]",
+  "/api/crm/custom-fields/[id]/archive",
+  "/api/crm/custom-fields/archived/[id]",
   "/api/crm/custom-reports",
   "/api/crm/custom-reports/[id]",
   "/api/crm/custom-reports/drill",
