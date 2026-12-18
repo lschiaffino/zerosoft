@@ -679,6 +679,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
         recordId={deal.id}
         items={timeline}
         hasMore={timelinePage.hasMore}
+        paging={{ nextOffset: timelinePage.nextOffset, nextEmailOffset: timelinePage.nextEmailOffset, totals: timelinePage.totals }}
         currentPersonId={user.actingUser?.id ?? user.id}
         changeLabels={{ fields: historyFields, values: historyValues }}
         emptyLabel={t('deals.detail.emptyTimeline')}

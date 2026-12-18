@@ -5,7 +5,7 @@
  *   empresa ve las de sus contactos y deals; un deal, las de sus contactos y su empresa. Cada fila dice si
  *   es propia (`rollup` 0) o viene de un asociado (1); la ficha deja esconder las asociadas.
  * - Paginado sin tope (`offset`): la ficha trae 100 y "Ver más" pide las siguientes.
- * - Emails (threads de Gmail/Outlook/CRM) y, en contactos y empresas, los chats de Lines vinculados.
+ * - Emails (threads de Gmail/Outlook/CRM, de a 50 threads enteros con `emailOffset`) y, en contactos y empresas, los chats de Lines vinculados.
  *
  * Privacidad: todo pasa por la visibilidad por owner (activityScopeSql: cada registro vinculado a la
  * actividad tiene que verse), por la regla de tareas de chats de Lines (#593: sin el texto para quien no
@@ -16,6 +16,7 @@ import { getDb } from './db';
 import { activityScopeSql, canSeeOwner, canSeeRecord, ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { redactChatTasks, type ChatReader } from './crm-chat-privacy';
 import type { ActivityListRow } from './crm';
+import type { TimelineTotals } from '@/components/crm/timelineModel';
 
 export type TimelineRecordKind = 'contact' | 'company' | 'deal';
 
@@ -130,6 +131,57 @@ export async function listRecordActivities(
     reminder_sent_at: null,
   })) as RecordActivityRow[];
   return { rows: await redactChatTasks(ws, page, opts.chatReader), hasMore };
+}
+
+/** Totales del timeline por tipo: propias y de asociados, más los threads de email. */
+export type { TimelineTotals };
+
+/**
+ * Cuántas actividades tiene el timeline de un registro por tipo (propias y de asociados), con la misma
+ * visibilidad que la lista y sin las que registran un email (salen dentro de su thread). Los contadores de las
+ * pestañas cuentan así todo el historial, no solo lo cargado.
+ */
+export async function countRecordActivities(
+  ws: string,
+  rec: TimelineRecordRef,
+  opts: { ownerScope?: OwnerScope; emailContactIds?: string[] } = {},
+): Promise<{ own: Record<string, number>; assoc: Record<string, number> }> {
+  const cond = recordConditions(ws, rec);
+  const scope = activityScopeSql('a', opts.ownerScope);
+  const contacts = (opts.emailContactIds ?? []).slice(0, 2000);
+  const notEmail = contacts.length
+    ? `NOT EXISTS (SELECT 1 FROM crm_emails e JOIN crm_email_contacts ec ON ec.email_id = e.id
+         WHERE e.activity_id = a.id AND ec.user_id = ? AND ec.contact_id IN (${contacts.map(() => '?').join(',')}))`
+    : null;
+  const where = [
+    'a.user_id = ?',
+    cond.assoc !== null ? `(${cond.own} OR ${cond.assoc})` : cond.own,
+    ...(scope.sql ? [scope.sql] : []),
+    ...(notEmail ? [notEmail] : []),
+  ];
+  const args: Array<string | number> = [
+    ...cond.ownArgs, // el CASE de rollup
+    ws,
+    ...cond.ownArgs,
+    ...(cond.assoc !== null ? cond.assocArgs : []),
+    ...scope.args,
+    ...(notEmail ? [ws, ...contacts] : []),
+  ];
+  const rows = (await getDb()
+    .prepare(
+      `SELECT a.type AS type, CASE WHEN ${cond.own} THEN 0 ELSE 1 END AS rollup, COUNT(*) AS n
+       FROM crm_activities a
+       WHERE ${where.join(' AND ')}
+       GROUP BY a.type, rollup`,
+    )
+    .all(...args)) as Array<{ type: string; rollup: number; n: number }>;
+  const own: Record<string, number> = {};
+  const assoc: Record<string, number> = {};
+  for (const r of rows) {
+    const into = Number(r.rollup) ? assoc : own;
+    into[r.type] = (into[r.type] ?? 0) + Number(r.n);
+  }
+  return { own, assoc };
 }
 
 /**
@@ -460,23 +512,31 @@ export async function pinOnRecord(ws: string, activityId: string, rec: TimelineR
 export async function buildRecordTimeline(
   user: import('./session').SessionUser,
   rec: TimelineRecordRef,
-  opts: { ownerScope: OwnerScope; chatReader: ChatReader | null; offset?: number },
+  opts: { ownerScope: OwnerScope; chatReader: ChatReader | null; offset?: number | null; emailOffset?: number | null },
 ) {
   const offset = Math.max(opts.offset ?? 0, 0);
-  const { listEmailThreads, mergeTimelineWithThreads } = await import('./crm-email');
+  const first = offset === 0 && opts.emailOffset === undefined;
+  // Threads: la primera página trae los primeros; "Cargar más" pide los siguientes con emailOffset (null: ya
+  // están todos). Sin emailOffset en una página siguiente, ninguno.
+  const emailOffset = first ? 0 : (opts.emailOffset ?? null);
+  const { listEmailThreadPage, emailTimelineIndex, mergeTimelineWithThreads } = await import('./crm-email');
   const { withActivityFiles } = await import('./crm-files');
   const { withCallDetails } = await import('./crm-voice');
   const { withCallSummaries } = await import('./crm-ai');
   const { withTaskSources } = await import('./tasks');
-  const first = offset === 0;
   const { listAppEventItems } = await import('./crm-app-events');
-  const [acts, threads, chats, changes, appEvents] = await Promise.all([
-    listRecordActivities(user.id, rec, { ownerScope: opts.ownerScope, chatReader: opts.chatReader, offset }),
-    // Los threads van en la primera página; en las siguientes solo se usan sus ids para no repetir como
-    // tarjeta suelta un email que ya está dentro de un thread.
-    visibleEmailContacts(user.id, rec, opts.ownerScope)
-      .then((contactIds) => listEmailThreads(user.id, { contactIds, limit: 100 }))
-      .then((t) => (first ? t : { threads: [], activityIds: t.activityIds })),
+  const emailContacts = await visibleEmailContacts(user.id, rec, opts.ownerScope);
+  const [acts, emailPage, emailIndex, totals, chats, changes, appEvents] = await Promise.all([
+    opts.offset === null
+      ? Promise.resolve({ rows: [] as RecordActivityRow[], hasMore: false })
+      : listRecordActivities(user.id, rec, { ownerScope: opts.ownerScope, chatReader: opts.chatReader, offset }),
+    emailOffset === null
+      ? Promise.resolve({ threads: [], hasMore: false, nextOffset: 0 })
+      : listEmailThreadPage(user.id, emailContacts, { offset: emailOffset }),
+    // Las actividades que registran un email no van como tarjeta suelta: salen dentro de su thread, cargado o
+    // por cargar.
+    emailTimelineIndex(user.id, emailContacts),
+    first ? countRecordActivities(user.id, rec, { ownerScope: opts.ownerScope, emailContactIds: emailContacts }) : Promise.resolve(null),
     first
       ? listRecordChats(user.id, rec, { personId: user.actingUser?.id ?? user.id, role: user.role }, opts.chatReader).catch(() => [])
       : Promise.resolve([] as WhatsappTimelineItem[]),
@@ -485,7 +545,9 @@ export async function buildRecordTimeline(
     first ? listAppEventItems(user.id, rec.kind, rec.id).catch(() => []) : Promise.resolve([]),
   ]);
   // Los emails de los contactos cuentan como propios de su empresa y su deal (HubSpot los asocia solo).
-  const merged = mergeTimelineWithThreads(acts.rows, threads).map((i) => ('thread' in i && i.thread ? { ...i, rollup: 0 as const } : i));
+  const merged = mergeTimelineWithThreads(acts.rows, { threads: emailPage.threads, activityIds: emailIndex.activityIds }).map((i) =>
+    'thread' in i && i.thread ? { ...i, rollup: 0 as const } : i,
+  );
   const extra = [...chats, ...changes, ...appEvents];
   const withChats = extra.length ? mergeTimelineWithThreads([...merged, ...extra], { threads: [], activityIds: [] }) : merged;
   const { withCommentCounts } = await import('./crm-activity-comments');
@@ -494,5 +556,13 @@ export async function buildRecordTimeline(
     await withCallSummaries(user.id, await withCallDetails(user.id, await withTaskSources(user, await withActivityFiles(withChats)))),
     opts.ownerScope,
   );
-  return { items, hasMore: acts.hasMore, nextOffset: offset + TIMELINE_PAGE };
+  return {
+    items,
+    hasMore: acts.hasMore || emailPage.hasMore,
+    /** Siguiente página de actividades; null: no quedan. */
+    nextOffset: acts.hasMore ? offset + TIMELINE_PAGE : null,
+    /** Siguiente página de threads de email; null: no quedan. */
+    nextEmailOffset: emailPage.hasMore ? emailPage.nextOffset : null,
+    totals: totals ? ({ ...totals, threads: emailIndex.threadCount } satisfies TimelineTotals) : null,
+  };
 }
