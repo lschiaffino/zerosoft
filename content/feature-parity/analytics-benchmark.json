@@ -938,12 +938,12 @@
         "es": "Operadores de presencia",
         "pt": "Operadores de presença"
       },
-      "status": "partial",
+      "status": "have",
       "competitorHas": true,
       "detail": {
-        "en": "Is set and is not set exist as property operators",
-        "es": "Existen es y no es definido como operadores de propiedad",
-        "pt": "Existem definido e não definido como operadores de propriedade"
+        "en": "Is set and is not set work in insights, cohorts, flags and surveys",
+        "es": "Está definido y no está definido andan en insights, cohortes, flags y encuestas",
+        "pt": "Definido e não definido funcionam em insights, coortes, flags e pesquisas"
       }
     },
     {
@@ -979,9 +979,9 @@
       "status": "partial",
       "competitorHas": true,
       "detail": {
-        "en": "Insights can filter to people in one cohort; there is no not-in operator or multiple cohorts",
-        "es": "Los insights filtran a la gente de una cohorte; no hay operador de no pertenece ni varias cohortes",
-        "pt": "Os insights filtram as pessoas de uma coorte; não há operador de não pertence nem várias coortes"
+        "en": "Insights filter to people in one cohort or to everyone outside it (in and not in); only one cohort per insight",
+        "es": "Los insights filtran a la gente de una cohorte o a todos los que están fuera de ella (en y fuera de); una sola cohorte por insight",
+        "pt": "Os insights filtram as pessoas de uma coorte ou todos que estão fora dela (em e fora de); uma só coorte por insight"
       }
     },
     {

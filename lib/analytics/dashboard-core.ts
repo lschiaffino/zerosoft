@@ -36,7 +36,7 @@ export function applyDashboard(q: InsightQuery, settings: DashboardSettings | nu
     const extra = [...(board ? s.filters : []), ...(tile?.filters ?? [])];
     if (extra.length) (out as { filters: unknown[] }).filters = [...q.filters, ...extra];
   }
-  if (board && s.cohortId && q.kind !== 'paths') (out as { cohortId: unknown }).cohortId = s.cohortId;
+  if (board && s.cohortId && q.kind !== 'paths') Object.assign(out, { cohortId: s.cohortId, cohortNegate: false });
   if (board && s.internal && s.internal !== 'inherit' && q.kind !== 'paths') (out as { excludeInternal: unknown }).excludeInternal = s.internal === 'on';
   if (q.kind === 'trends' && tile?.options) (out as { options: unknown }).options = { ...q.options, ...tile.options };
   return out;

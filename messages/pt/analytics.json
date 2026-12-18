@@ -261,6 +261,9 @@
   },
   "editor": {
     "cohort": "Coorte",
+    "cohortOperator": "Condição da coorte",
+    "cohortIn": "Em",
+    "cohortNotIn": "Fora de",
     "everyone": "Todas as pessoas",
     "seriesN": "Série {n}",
     "event": "Evento",

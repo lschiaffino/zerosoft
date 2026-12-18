@@ -86,11 +86,17 @@ export class QueryError extends Error {
 const offAt = (p: ProjectRow, at: number) => offsetMsAt(projectTz(p), at);
 const shiftFor = (p: ProjectRow, range: { from: number; to: number }, col = 'e.ts') => tzShiftSql(projectTz(p), range.from, range.to, col);
 
-async function cohortFrag(project: ProjectRow, cohortId: string | null | undefined, now: number): Promise<Frag | null> {
+/**
+ * Condición de cohorte de un insight: la gente de la cohorte o, con `negate`,
+ * todos menos ella. El NOT va sobre COALESCE para que un NULL en la subconsulta
+ * no deje afuera a todos, y los eventos sin persona cuentan como fuera de la cohorte.
+ */
+export async function cohortFrag(project: ProjectRow, cohortId: string | null | undefined, now: number, negate?: boolean | null): Promise<Frag | null> {
   if (!cohortId) return null;
   const c = await getCohort(project.id, cohortId);
   if (!c) throw new QueryError('cohort_not_found');
   const sub = cohortSql(project.id, c.definition, now, c.id);
+  if (negate) return { sql: `NOT COALESCE(${PERSON_KEY} IN (${sub.sql}), 0)`, args: sub.args };
   return { sql: `${PERSON_KEY} IN (${sub.sql})`, args: sub.args };
 }
 
@@ -446,7 +452,7 @@ async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: num
     for (const id of q.breakdownCohorts) {
       const c = await getCohort(project.id, id);
       if (!c) throw new QueryError('cohort_not_found');
-      const r = await trendOnce(project, { ...q, breakdownCohorts: null, breakdown: null, breakdownsMore: [], cohortId: id }, range, now, bins);
+      const r = await trendOnce(project, { ...q, breakdownCohorts: null, breakdown: null, breakdownsMore: [], cohortId: id, cohortNegate: false }, range, now, bins);
       runs.push(...r.series.map((x) => ({ ...x, breakdownValue: c.name })));
     }
     return { buckets: bucketList(range.from, range.to, q.interval, projectTz(project)), series: runs, usedRollup: false };
@@ -456,7 +462,7 @@ async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: num
   const tz = projectTz(project);
   const buckets = bucketList(range.from, range.to, q.interval, tz);
   const hideWeekends = q.interval === 'day' && Boolean(q.options?.hideWeekends);
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const actions = await loadActions(project.id, q.series.flatMap((s) => [s.event, ...(s.orEvents ?? [])]));
   let usedRollup = false;
   const out: Array<{ label: string; index?: number; breakdownValue: string | null; data: number[]; total: number; latest?: boolean }> = [];
@@ -596,13 +602,13 @@ async function trendDrill(project: ProjectRow, query: TrendsQuery, now: number):
       }
     }
     if (!id) throw new QueryError('cohort_not_found');
-    q = { ...q, breakdownCohorts: null, breakdown: null, breakdownsMore: [], cohortId: id };
+    q = { ...q, breakdownCohorts: null, breakdown: null, breakdownsMore: [], cohortId: id, cohortNegate: false };
     value = undefined;
   }
   const range = resolveRange(q.dateRange, now, projectTz(project));
   const off = offAt(project, range.from);
   const shift = shiftFor(project, range);
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const actions = await loadActions(project.id, [s.event, ...(s.orEvents ?? [])]);
   const filters = [...internalFilters(project, q.excludeInternal), ...q.filters, ...s.filters];
   const withPerson = needsPerson(filters) || q.breakdown?.type === 'person' || Boolean(q.breakdownsMore?.some((b) => b.type === 'person'));
@@ -668,7 +674,7 @@ export async function runTrends(project: ProjectRow, q: TrendsQuery, now = Date.
 
 /** Filas de un embudo (persona, sesión o grupo, ts, qué pasos y exclusiones cumple). La fecha rige en todos los pasos. */
 async function funnelRows(project: ProjectRow, q: FunnelQuery, range: { from: number; to: number }, now: number): Promise<{ list: FunnelRow[]; truncated: boolean; actions: ActionMap; exclusions: Array<{ fromStep: number; toStep: number }> }> {
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const stepEvents = q.steps.map((s) => [s.event, ...(s.orEvents ?? [])]);
   const allStepEvents = new Set(stepEvents.flat());
   const n = q.steps.length;
@@ -849,7 +855,7 @@ export async function runStickiness(project: ProjectRow, q: StickinessQuery, now
   const tz = projectTz(project);
   const range = resolveRange(q.dateRange, now, tz);
   const intervals = Math.max(bucketList(range.from, range.to, q.interval, tz).length, 1);
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const actions = await loadActions(project.id, q.series.map((s) => s.event));
   let truncated = false;
   const series: StickinessResult['series'] = [];
@@ -877,7 +883,7 @@ export async function runLifecycle(project: ProjectRow, q: LifecycleQuery, now =
   const before = bucketBefore(range.from, q.interval, tz);
   const off = offAt(project, before);
   const buckets = bucketList(before, range.to, q.interval, tz);
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const actions = await loadActions(project.id, [q.event]);
   const filters = [...internalFilters(project, q.excludeInternal), ...q.filters, ...q.eventFilters];
   const joins = personJoins(needsPerson(filters));
@@ -907,7 +913,7 @@ export async function runRetention(project: ProjectRow, q: RetentionQuery, now =
   const from = fromLocal(periodStartLocal(firstPeriod, q.period), tz);
   const off = offAt(project, from);
   const shift = shiftFor(project, { from, to: now });
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const filters = [...internalFilters(project, q.excludeInternal), ...q.filters];
   const actions = await loadActions(project.id, [q.startEvent, q.returnEvent]);
   const withPerson = needsPerson(filters) || q.breakdown?.type === 'person';
