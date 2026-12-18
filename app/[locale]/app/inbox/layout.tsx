@@ -11,6 +11,7 @@ import '@/styles/inbox.css';
 import '@/styles/groups.css';
 import '@/styles/groups-wa.css';
 import '@/styles/wa-auto-replies.css';
+import '@/styles/wa-starred.css';
 // HubSpot en la info del chat y el panel con todas las propiedades (el mismo de Lines).
 import '@/styles/groups-hubspot.css';
 import '@/styles/wa-newchat.css';

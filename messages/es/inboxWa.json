@@ -525,5 +525,27 @@
     "test": "Abrir link",
     "close": "Cerrar",
     "retry": "Reintentar"
+  },
+  "starredAll": {
+    "title": "Mensajes destacados",
+    "search": "Buscar en destacados",
+    "loading": "Cargando mensajes destacados",
+    "loadError": "No se pudieron cargar tus mensajes destacados.",
+    "retry": "Reintentar",
+    "empty": "Todavía no hay mensajes destacados. Destacá un mensaje desde su menú para encontrarlo acá después, de cualquier chat.",
+    "noMatch": "Ningún mensaje destacado coincide con la búsqueda.",
+    "you": "Vos",
+    "unstar": "Quitar destacado",
+    "unstarFrom": "Quitar el destacado del mensaje en {chat}",
+    "unstarred": "Mensaje sin destacar.",
+    "unstarFailed": "No se pudo quitar el destacado. Probá de nuevo.",
+    "close": "Cerrar",
+    "media": {
+      "image": "Foto",
+      "video": "Video",
+      "audio": "Audio",
+      "document": "Documento",
+      "sticker": "Sticker"
+    }
   }
 }

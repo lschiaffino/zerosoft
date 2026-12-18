@@ -317,6 +317,13 @@ const parity: ProductParity = {
         'O calendário ao lado do campo em Buscar mensagens (como no WhatsApp Web) leva à primeira mensagem do dia que você escolhe, trazendo as anteriores se for preciso. Um dia sem mensagens avisa. No celular o painel fecha ao chegar. Testado com o WhatsApp de teste',
       ],
     }),
+    row('starred-all', 'inbox', ['Starred messages from every chat', 'Mensajes destacados de todos los chats', 'Mensagens favoritas de todas as conversas'], 'have', {
+      detail: [
+        'Like Starred messages in WhatsApp Web: the star next to the list search opens the starred messages of every chat you can see, newest first, with a filter. A click opens the chat at that message; the star on each row unstars it. The same in Inbox',
+        'Como Mensajes destacados de WhatsApp Web: la estrella junto al buscador de la lista abre los destacados de todos los chats que ves, lo más nuevo primero, con un filtro. Un clic abre el chat en ese mensaje; la estrella de cada fila le quita el destacado. Lo mismo en Inbox',
+        'Como Mensagens favoritas do WhatsApp Web: a estrela ao lado da busca da lista abre as favoritas de todas as conversas que você vê, as mais novas primeiro, com um filtro. Um clique abre a conversa nessa mensagem; a estrela de cada linha desfavorita. O mesmo no Inbox',
+      ],
+    }),
     row('message-search', 'inbox', ['Search chats and message text', 'Buscar chats y texto de mensajes', 'Buscar chats e texto das mensagens'], 'have', {
       detail: [
         'Search messages inside a chat opens on the side like WhatsApp Web when there is room: the conversation narrows and you can keep reading and typing. On a phone it covers the chat and closes when you pick a result',

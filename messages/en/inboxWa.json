@@ -525,5 +525,27 @@
     "test": "Open link",
     "close": "Close",
     "retry": "Try again"
+  },
+  "starredAll": {
+    "title": "Starred messages",
+    "search": "Search starred messages",
+    "loading": "Loading starred messages",
+    "loadError": "Could not load your starred messages.",
+    "retry": "Try again",
+    "empty": "No starred messages yet. Star a message from its menu to find it here later, from any chat.",
+    "noMatch": "No starred message matches your search.",
+    "you": "You",
+    "unstar": "Unstar",
+    "unstarFrom": "Unstar the message in {chat}",
+    "unstarred": "Message unstarred.",
+    "unstarFailed": "Could not unstar the message. Try again.",
+    "close": "Close",
+    "media": {
+      "image": "Photo",
+      "video": "Video",
+      "audio": "Audio",
+      "document": "Document",
+      "sticker": "Sticker"
+    }
   }
 }
