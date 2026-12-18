@@ -110,6 +110,8 @@ export default function PlanUpdates({
     switch (e.type) {
       case 'created':
         return t('updates.events.created', { actor });
+      case 'converted_from_issue':
+        return t('updates.events.convertedFromIssue', { actor, id: String(m.identifier ?? '') });
       case 'renamed':
         return t('updates.events.renamed', { actor, to: String(m.to ?? '') });
       case 'status':

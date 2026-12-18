@@ -1187,6 +1187,7 @@ const PATHS: string[] = [
   "/api/track/issues/[id]/comments/[commentId]",
   "/api/track/issues/[id]/comments/[commentId]/reactions",
   "/api/track/issues/[id]/comments/[commentId]/resolve",
+  "/api/track/issues/[id]/convert-to-project",
   "/api/track/issues/[id]/customer-requests",
   "/api/track/issues/[id]/customer-requests/reply",
   "/api/track/issues/[id]/duplicate-of",

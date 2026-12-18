@@ -332,7 +332,8 @@
       "archived": "{actor} arquivou o projeto",
       "unarchived": "{actor} desarquivou o projeto",
       "leadTeam": "{actor} definiu {team} como time líder",
-      "leadTeamRemoved": "{actor} removeu o time líder"
+      "leadTeamRemoved": "{actor} removeu o time líder",
+      "convertedFromIssue": "{actor} criou o project a partir de {id}"
     },
     "reactions": "Reações",
     "you": "Você",

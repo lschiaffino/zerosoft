@@ -644,6 +644,18 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'convert-issue-to-project',
+      area: 'issues',
+      label: { en: 'Convert an issue into a project', es: 'Convertir un issue en project', pt: 'Converter um issue em project' },
+      detail: {
+        en: 'Convert to project, from the issue menu or ⌘K: the project takes the title, description, priority, dates and team of the issue, with the assignee as lead; the issue and its sub-issues move into it as separate issues, and the project history says which issue it came from',
+        es: 'Convertir en project, desde el menú del issue o ⌘K: el project toma el título, la descripción, la prioridad, las fechas y el team del issue, con el responsable como lead; el issue y sus sub-issues pasan a él como issues sueltos, y el historial del project dice de qué issue salió',
+        pt: 'Converter em project, pelo menu do issue ou ⌘K: o project leva o título, a descrição, a prioridade, as datas e o team do issue, com o responsável como lead; o issue e os sub-issues vão para ele como issues soltos, e o histórico do project diz de qual issue ele veio',
+      },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
       id: 'reorder-groups-drag',
       area: 'views',
       label: { en: 'Reorder groups and board columns by dragging', es: 'Reordenar grupos y columnas arrastrando', pt: 'Reordenar grupos e colunas arrastando' },

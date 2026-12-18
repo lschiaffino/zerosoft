@@ -2000,7 +2000,8 @@
       "runFlowSkipped": "{count, plural, one {# issue quedó} other {# issues quedaron}} afuera.",
       "runFlowLimited": "El workspace llegó al tope de corridas por hora. Probá más tarde.",
       "runFlowLimitedSome": "El resto chocó con el tope de corridas por hora.",
-      "runFlowError": "No se pudo correr el flow. Probá de nuevo."
+      "runFlowError": "No se pudo correr el flow. Probá de nuevo.",
+      "convertToProject": "Convertir en project"
     },
     "editor": {
       "todo": "Lista de tareas",
@@ -2422,7 +2423,8 @@
     },
     "created": {
       "offscreen": "{id} creado. El orden de esta lista lo ubica en otro lugar; puede quedar fuera de la pantalla."
-    }
+    },
+    "convertError": "No se pudo convertir el issue en project. Probá de nuevo."
   },
   "teamSettings": {
     "adminOnly": "Solo un admin puede cambiar esto.",

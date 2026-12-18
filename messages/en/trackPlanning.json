@@ -332,7 +332,8 @@
       "archived": "{actor} archived the project",
       "unarchived": "{actor} unarchived the project",
       "leadTeam": "{actor} set the lead team to {team}",
-      "leadTeamRemoved": "{actor} removed the lead team"
+      "leadTeamRemoved": "{actor} removed the lead team",
+      "convertedFromIssue": "{actor} created the project from {id}"
     },
     "reactions": "Reactions",
     "you": "You",
