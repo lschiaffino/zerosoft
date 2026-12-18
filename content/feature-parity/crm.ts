@@ -9,7 +9,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'HubSpot',
   alsoCompared: ['Pipedrive', 'Attio'],
-  lastReviewed: '2026-12-17',
+  lastReviewed: '2026-12-18',
   areas: [
     { id: 'objects', label: { en: 'Objects and records', es: 'Objetos y registros', pt: 'Objetos e registros' } },
     { id: 'properties', label: { en: 'Properties', es: 'Propiedades', pt: 'Propriedades' } },
@@ -164,8 +164,8 @@ const parity: ProductParity = {
       id: 'trash-restore',
       area: 'objects',
       label: { en: 'Recycle bin with restore', es: 'Papelera con restauración', pt: 'Lixeira com restauração' },
-      detail: { en: 'Deleted contacts, companies, deals, leads, tickets and activities are kept for 90 days and can be restored with their notes, tasks, associations and tags (admins can delete for good or empty the bin). Products, quotes and custom object records are deleted for good', es: 'Los contactos, empresas, deals, leads, tickets y actividades borrados se guardan 90 días y se pueden restaurar con sus notas, tareas, asociaciones y tags (los admins pueden borrarlos definitivamente o vaciar la papelera). Los productos, cotizaciones y registros de objetos propios se borran del todo', pt: 'Contatos, empresas, negócios, leads, tickets e atividades excluídos ficam guardados 90 dias e podem ser restaurados com suas notas, tarefas, associações e tags (os admins podem excluir de vez ou esvaziar a lixeira). Produtos, cotações e registros de objetos próprios são excluídos de vez' },
-      status: 'partial',
+      detail: { en: 'Deleted contacts, companies, deals, leads, tickets, activities, products, quotes and custom object records are kept for 90 days and can be restored with their notes, tasks, associations and tags (a product goes back to the deal line items that used it). Admins can delete for good or empty the bin. Deleting a whole custom object removes its records for good', es: 'Los contactos, empresas, deals, leads, tickets, actividades, productos, cotizaciones y registros de objetos propios borrados se guardan 90 días y se pueden restaurar con sus notas, tareas, asociaciones y tags (un producto vuelve a las líneas de los deals que lo usaban). Los admins pueden borrarlos definitivamente o vaciar la papelera. Borrar un objeto propio entero borra sus registros del todo', pt: 'Contatos, empresas, negócios, leads, tickets, atividades, produtos, cotações e registros de objetos próprios excluídos ficam guardados 90 dias e podem ser restaurados com suas notas, tarefas, associações e tags (um produto volta às linhas dos negócios que o usavam). Os admins podem excluir de vez ou esvaziar a lixeira. Excluir um objeto próprio inteiro exclui seus registros de vez' },
+      status: 'have',
       competitorHas: true,
     },
     {
@@ -319,7 +319,7 @@ const parity: ProductParity = {
       id: 'property-settings-page',
       area: 'properties',
       label: { en: 'Property settings: search, filter by group and type, archive and restore', es: 'Ajustes de propiedades: buscar, filtrar por grupo y tipo, archivar y restaurar', pt: 'Configurações de propriedades: buscar, filtrar por grupo e tipo, arquivar e restaurar' },
-      detail: { en: 'Settings › Data lists custom properties per object with create, edit, reorder and delete. Built-in properties are not listed there, and there is no search, usage count, archive or export of the property list', es: 'Ajustes › Datos lista las propiedades propias por objeto con alta, edición, orden y borrado. Las de fábrica no aparecen ahí, y no hay búsqueda, conteo de uso, archivo ni export de la lista', pt: 'Configurações › Dados lista as propriedades próprias por objeto com criação, edição, ordem e exclusão. As de fábrica não aparecem ali, e não há busca, contagem de uso, arquivamento nem exportação da lista' },
+      detail: { en: 'Settings › Data lists custom properties per object with create and edit, search by label, internal name, group or description, filters by object, type and group, export of the list to CSV and, for owners and admins, how many records use each one. Properties are archived instead of deleted: their values are kept and they come back with their field permissions and conditional logic, or are deleted for good from the archive. Built-in properties are not in that list, and there is no 90-day automatic purge of the archive', es: 'Ajustes › Datos lista las propiedades propias por objeto con alta y edición, búsqueda por etiqueta, nombre interno, grupo o descripción, filtros por objeto, tipo y grupo, export de la lista a CSV y, para el dueño y los admins, en cuántos registros se usa cada una. Las propiedades se archivan en vez de borrarse: sus valores se guardan y vuelven con sus permisos por campo y su lógica condicional, o se borran definitivamente desde el archivo. Las de fábrica no están en esa lista, y el archivo no se vacía solo a los 90 días', pt: 'Configurações › Dados lista as propriedades próprias por objeto com criação e edição, busca por rótulo, nome interno, grupo ou descrição, filtros por objeto, tipo e grupo, exportação da lista para CSV e, para o dono e os admins, em quantos registros cada uma é usada. As propriedades são arquivadas em vez de excluídas: os valores ficam guardados e elas voltam com suas permissões por campo e lógica condicional, ou são excluídas de vez a partir do arquivo. As de fábrica não estão nessa lista, e o arquivo não se esvazia sozinho após 90 dias' },
       status: 'partial',
       competitorHas: true,
     },

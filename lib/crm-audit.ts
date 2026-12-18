@@ -32,6 +32,8 @@ export const CRM_AUDIT_ACTIONS = [
   'settings.property_created',
   'settings.property_updated',
   'settings.property_deleted',
+  'settings.property_archived',
+  'settings.property_restored',
   'settings.team_created',
   'settings.team_updated',
   'settings.team_deleted',

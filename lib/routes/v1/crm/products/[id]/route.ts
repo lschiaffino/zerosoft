@@ -41,6 +41,6 @@ export async function DELETE(req: NextRequest, props: Ctx) {
   if ('res' in auth) return auth.res;
   const notAdmin = apiAdminOnly(auth);
   if (notAdmin) return notAdmin;
-  if (!(await deleteProduct(auth.user.id, id))) return apiError(404, 'not_found', 'Product not found.');
+  if (!(await deleteProduct(auth.user.id, id, auth.user.email))) return apiError(404, 'not_found', 'Product not found.');
   return new NextResponse(null, { status: 204 });
 }

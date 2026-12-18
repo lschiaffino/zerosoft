@@ -1,11 +1,12 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { CRM_CUSTOM_FIELD_TYPES, type CrmCustomFieldRow } from '@/lib/schema/types';
 import { fieldCurrency, fieldSlug, UNIQUE_FIELD_ENTITIES, UNIQUE_FIELD_TYPES } from '@/lib/crm-custom-fields';
-import { RemoveIcon } from './RowTools';
+import { matchesPropertyFilter, NO_GROUP, propertiesCsv, propertyGroups } from '@/lib/crm-property-list';
+import type { ArchivedProperty } from '@/lib/crm-property-archive';
 import { useSyncedState } from './useSyncedState';
 
 interface CustomFieldsPanelProps {
@@ -17,6 +18,12 @@ interface CustomFieldsPanelProps {
   entities?: Array<{ value: string; label: string }>;
   /** Owner/admin: puede pedir valor único (regla de todo el workspace). */
   canEditUnique?: boolean;
+  /** Owner/admin: archiva, restaura y borra del archivo. */
+  canArchive?: boolean;
+  /** Registros con valor por id de propiedad (solo owner/admin: cuenta todo el workspace). */
+  usage?: Record<string, number>;
+  /** Propiedades archivadas de estos objetos (solo owner/admin). */
+  archived?: ArchivedProperty[];
 }
 
 const FIXED_ENTITIES = ['contacts', 'companies', 'deals', 'leads', 'tickets'] as const;
@@ -43,7 +50,14 @@ function uniqueAllowed(f: Pick<CrmCustomFieldRow, 'entity' | 'type'>): boolean {
   return (UNIQUE_FIELD_ENTITIES as readonly string[]).includes(f.entity) && UNIQUE_FIELD_TYPES.has(f.type);
 }
 
-export default function CustomFieldsPanel({ initialFields, entities, canEditUnique = false }: CustomFieldsPanelProps) {
+export default function CustomFieldsPanel({
+  initialFields,
+  entities,
+  canEditUnique = false,
+  canArchive = false,
+  usage,
+  archived: initialArchived = [],
+}: CustomFieldsPanelProps) {
   const t = useTranslations('crm');
   const router = useRouter();
   const ENTITIES = entities ?? FIXED_ENTITIES.map((value) => ({ value, label: t(`settings.entities.${value}`) }));
@@ -61,6 +75,13 @@ export default function CustomFieldsPanel({ initialFields, entities, canEditUniq
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [archived, setArchived] = useSyncedState<ArchivedProperty[]>(initialArchived);
+  const [showArchived, setShowArchived] = useState(false);
+  const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [fEntity, setFEntity] = useState('');
+  const [fType, setFType] = useState('');
+  const [fGroup, setFGroup] = useState('');
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function flashSaved() {
@@ -147,19 +168,106 @@ export default function CustomFieldsPanel({ initialFields, entities, canEditUniq
     setBusy(false);
   }
 
-  async function onDelete(id: string) {
+  /** Archivar: la propiedad sale de fichas y formularios; sus valores se guardan para restaurarla. */
+  async function onArchive(id: string) {
     if (busy) return;
     setBusy(true);
-    const { status, data } = await api(`/api/crm/custom-fields/${id}`, { method: 'DELETE' });
+    const field = fields.find((f) => f.id === id);
+    const { status, data } = await api(`/api/crm/custom-fields/${id}/archive`, { method: 'POST' });
     setConfirmId(null);
-    if (status === 204) {
+    if (status === 200) {
       setFields((prev) => prev.filter((f) => f.id !== id));
+      if (field) {
+        setArchived((prev) => [
+          { id, entity: field.entity, name: field.name, label: field.label, type: field.type, group: field.group_name ?? '', archivedAt: new Date().toISOString() },
+          ...prev.filter((a) => a.id !== id),
+        ]);
+      }
       flashSaved();
       router.refresh();
     } else {
       setError(errorText(data));
     }
     setBusy(false);
+  }
+
+  async function onRestore(id: string) {
+    if (busy) return;
+    setBusy(true);
+    const { status, data } = await api(`/api/crm/custom-fields/archived/${id}`, { method: 'POST' });
+    if (status === 200 && data) {
+      setArchived((prev) => prev.filter((a) => a.id !== id));
+      setFields((prev) => [...prev.filter((f) => f.id !== id), data as CrmCustomFieldRow]);
+      setError(null);
+      flashSaved();
+      router.refresh();
+    } else {
+      setError(errorText(data));
+    }
+    setBusy(false);
+  }
+
+  async function onPurge(id: string) {
+    if (busy) return;
+    setBusy(true);
+    const { status, data } = await api(`/api/crm/custom-fields/archived/${id}`, { method: 'DELETE' });
+    setConfirmPurgeId(null);
+    if (status === 204) {
+      setArchived((prev) => prev.filter((a) => a.id !== id));
+      flashSaved();
+      router.refresh();
+    } else {
+      setError(errorText(data));
+    }
+    setBusy(false);
+  }
+
+  const entityLabel = (value: string) => ENTITIES.find((en) => en.value === value)?.label ?? value;
+  const typeLabel = (ty: string) => (t.has(`settings.types.${ty}`) ? t(`settings.types.${ty}`) : ty);
+  const ownFields = fields.filter((f) => ENTITIES.some((en) => en.value === f.entity));
+  const ownArchived = archived.filter((a) => ENTITIES.some((en) => en.value === a.entity));
+  const allGroups = useMemo(() => propertyGroups(ownFields), [ownFields]);
+  const usedTypes = TYPES.filter((ty) => ownFields.some((f) => f.type === ty));
+  const filtering = !!(query.trim() || fEntity || fType || fGroup);
+  const shown = ownFields.filter((f) => matchesPropertyFilter(f, { query, entity: fEntity, type: fType, group: fGroup }));
+
+  function clearFilters() {
+    setQuery('');
+    setFEntity('');
+    setFType('');
+    setFGroup('');
+  }
+
+  function onExport() {
+    const csv = propertiesCsv(
+      shown,
+      {
+        headers: [
+          t('settings.fieldLabel'),
+          t('settings.fieldName'),
+          t('settings.propList.object'),
+          t('settings.fieldType'),
+          t('settings.fieldGroup'),
+          t('settings.fieldDescription'),
+          t('settings.propList.options'),
+          t('settings.fieldUnique'),
+          t('settings.propList.records'),
+        ],
+        entity: entityLabel,
+        type: typeLabel,
+        yes: t('common.yes'),
+        no: t('common.no'),
+      },
+      usage,
+    );
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'properties.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   /** Grupos ya usados en cada objeto (sugerencias del campo Grupo). */
@@ -277,11 +385,95 @@ export default function CustomFieldsPanel({ initialFields, entities, canEditUniq
         {error && <p className="form-error">{error}</p>}
       </div>
 
-      {fields.filter((f) => ENTITIES.some((en) => en.value === f.entity)).length === 0 ? (
+      {ownFields.length > 0 && (
+        <div className="cf-toolbar" data-testid="cf-toolbar">
+          <div className="cf-toolbar-row">
+            <input
+              className="input cf-search"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && query) {
+                  e.stopPropagation();
+                  setQuery('');
+                }
+              }}
+              placeholder={t('settings.propList.search')}
+              aria-label={t('settings.propList.search')}
+              data-testid="cf-search"
+            />
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onExport} disabled={shown.length === 0} data-testid="cf-export">
+              {t('settings.propList.export')}
+            </button>
+          </div>
+          <div className="cf-toolbar-row">
+            {ENTITIES.length > 1 && (
+              <select
+                className="filter-select"
+                value={fEntity}
+                onChange={(e) => setFEntity(e.target.value)}
+                aria-label={t('settings.propList.object')}
+                data-testid="cf-filter-entity"
+              >
+                <option value="">{t('settings.propList.allObjects')}</option>
+                {ENTITIES.map((en) => (
+                  <option key={en.value} value={en.value}>
+                    {en.label}
+                  </option>
+                ))}
+              </select>
+            )}
+            <select
+              className="filter-select"
+              value={fType}
+              onChange={(e) => setFType(e.target.value)}
+              aria-label={t('settings.fieldType')}
+              data-testid="cf-filter-type"
+            >
+              <option value="">{t('settings.propList.allTypes')}</option>
+              {usedTypes.map((ty) => (
+                <option key={ty} value={ty}>
+                  {typeLabel(ty)}
+                </option>
+              ))}
+            </select>
+            <select
+              className="filter-select"
+              value={fGroup}
+              onChange={(e) => setFGroup(e.target.value)}
+              aria-label={t('settings.fieldGroup')}
+              data-testid="cf-filter-group"
+            >
+              <option value="">{t('settings.propList.allGroups')}</option>
+              <option value={NO_GROUP}>{t('settings.propList.noGroup')}</option>
+              {allGroups.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+            <span className="cf-count muted" data-testid="cf-count" aria-live="polite">
+              {filtering
+                ? t('settings.propList.countOf', { shown: shown.length, total: ownFields.length })
+                : t('settings.propList.count', { count: ownFields.length })}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {ownFields.length === 0 ? (
         <p className="muted">{t('settings.noFields')}</p>
+      ) : shown.length === 0 ? (
+        <p className="muted cf-no-match" data-testid="cf-no-match">
+          {t('settings.propList.noMatch')}{' '}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={clearFilters}>
+            {t('settings.propList.clear')}
+          </button>
+        </p>
       ) : (
         ENTITIES.map((en) => {
-          const rows = fields.filter((f) => f.entity === en.value);
+          const rows = shown.filter((f) => f.entity === en.value);
           if (rows.length === 0) return null;
           return (
             <div className="cf-group" key={en.value}>
@@ -341,14 +533,17 @@ export default function CustomFieldsPanel({ initialFields, entities, canEditUniq
                   ) : (
                     <span className="cf-options-empty" aria-hidden />
                   )}
-                  {confirmId === f.id ? (
-                    <span className="cell-actions confirm">
-                      <span className="confirm-label">{t('settings.confirmDelete')}</span>
+                  {!canArchive ? (
+                    <span aria-hidden />
+                  ) : confirmId === f.id ? (
+                    <span className="cell-actions confirm" data-testid="cf-archive-confirm">
+                      <span className="confirm-label">{t('settings.propList.confirmArchive')}</span>
                       <button
                         type="button"
                         className="icon-btn danger"
-                        onClick={() => onDelete(f.id)}
+                        onClick={() => onArchive(f.id)}
                         disabled={busy}
+                        data-testid="cf-archive-yes"
                       >
                         {t('common.yes')}
                       </button>
@@ -356,6 +551,9 @@ export default function CustomFieldsPanel({ initialFields, entities, canEditUniq
                         type="button"
                         className="icon-btn"
                         onClick={() => setConfirmId(null)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') setConfirmId(null);
+                        }}
                         disabled={busy}
                       >
                         {t('common.no')}
@@ -364,13 +562,14 @@ export default function CustomFieldsPanel({ initialFields, entities, canEditUniq
                   ) : (
                     <button
                       type="button"
-                      className="btn btn-ghost btn-danger btn-sm btn-icon"
+                      className="btn btn-ghost btn-sm btn-icon"
                       onClick={() => setConfirmId(f.id)}
                       disabled={busy}
-                      title={t('common.delete')}
-                      aria-label={`${t('common.delete')}: ${f.label}`}
+                      title={t('settings.propList.archive')}
+                      aria-label={`${t('settings.propList.archive')}: ${f.label}`}
+                      data-testid="cf-archive"
                     >
-                      <RemoveIcon />
+                      <ArchiveIcon />
                     </button>
                   )}
                 </div>
@@ -425,6 +624,11 @@ export default function CustomFieldsPanel({ initialFields, entities, canEditUniq
                       <span>{t('settings.fieldUnique')}</span>
                     </label>
                   )}
+                  {usage && (
+                    <span className="cf-usage" title={t('settings.propList.recordsHelp')} data-testid="cf-usage" data-count={usage[f.id] ?? 0}>
+                      {t('settings.propList.usage', { count: usage[f.id] ?? 0 })}
+                    </span>
+                  )}
                 </div>
                 </div>
               ))}
@@ -432,6 +636,75 @@ export default function CustomFieldsPanel({ initialFields, entities, canEditUniq
           );
         })
       )}
+
+      {canArchive && ownArchived.length > 0 && (
+        <div className="cf-archived" data-testid="cf-archived">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm cf-archived-toggle"
+            aria-expanded={showArchived}
+            aria-controls="cf-archived-list"
+            onClick={() => setShowArchived((v) => !v)}
+            data-testid="cf-archived-toggle"
+          >
+            <span aria-hidden className="cf-archived-caret">{showArchived ? '▾' : '▸'}</span>
+            {t('settings.propList.archived', { count: ownArchived.length })}
+          </button>
+          {showArchived && (
+            <div id="cf-archived-list" className="cf-archived-list">
+              <p className="muted cf-archived-help">{t('settings.propList.archivedHelp')}</p>
+              {ownArchived.map((a) => (
+                <div className="cf-archived-row" key={a.id} data-testid="cf-archived-item" data-field={a.name}>
+                  <span className="cf-archived-label">{a.label}</span>
+                  <span className="mono cf-name" title={a.name}>
+                    {a.name}
+                  </span>
+                  <span className="badge">{typeLabel(a.type)}</span>
+                  <span className="muted cf-archived-meta">
+                    {ENTITIES.length > 1 ? `${entityLabel(a.entity)} · ` : ''}
+                    {t('settings.propList.archivedOn', { date: new Date(a.archivedAt.includes('T') ? a.archivedAt : `${a.archivedAt.replace(' ', 'T')}Z`) })}
+                  </span>
+                  {confirmPurgeId === a.id ? (
+                    <span className="cell-actions confirm">
+                      <span className="confirm-label">{t('settings.propList.confirmPurge')}</span>
+                      <button type="button" className="icon-btn danger" onClick={() => onPurge(a.id)} disabled={busy} data-testid="cf-purge-yes">
+                        {t('common.yes')}
+                      </button>
+                      <button type="button" className="icon-btn" onClick={() => setConfirmPurgeId(null)} disabled={busy}>
+                        {t('common.no')}
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="cf-archived-actions">
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => onRestore(a.id)} disabled={busy} data-testid="cf-restore">
+                        {t('settings.propList.restore')}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-danger btn-sm"
+                        onClick={() => setConfirmPurgeId(a.id)}
+                        disabled={busy}
+                        data-testid="cf-purge"
+                      >
+                        {t('settings.propList.purge')}
+                      </button>
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
+  );
+}
+
+function ArchiveIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
+      <rect x="1.75" y="2.5" width="12.5" height="3.25" />
+      <path d="M2.75 5.75v7.75h10.5V5.75M6.25 8.5h3.5" />
+    </svg>
   );
 }

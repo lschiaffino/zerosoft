@@ -21,6 +21,12 @@
  * - en empresas, las hijas que pierden su empresa madre;
  * - los adjuntos (crm_task_files, crm_record_files) entran por sus FKs: el
  *   archivo se conserva hasta que la entrada se purga, y ahí se borra.
+ *
+ * Productos, cotizaciones y registros de objetos propios también pasan por
+ * acá (como en HubSpot): un producto vuelve a los line items que lo usaban
+ * (su product_id queda en NULL al borrarlo y el snapshot lo repone), una
+ * cotización con su firma, y un registro de objeto propio con sus vínculos y
+ * sus actividades (que lo nombran por object_record_id, sin FK).
  */
 import { getDb, type Db } from './db';
 import { syncContactPrimary, syncDealPrimary } from './crm-assoc';
@@ -44,7 +50,7 @@ import {
 
 export const TRASH_RETENTION_DAYS = 90;
 
-export const TRASH_ENTITIES = ['contact', 'company', 'deal', 'lead', 'ticket', 'activity'] as const;
+export const TRASH_ENTITIES = ['contact', 'company', 'deal', 'lead', 'ticket', 'activity', 'product', 'quote', 'object_record'] as const;
 export type TrashEntity = (typeof TRASH_ENTITIES)[number];
 
 const ENTITY_TABLE: Record<TrashEntity, string> = {
@@ -54,22 +60,30 @@ const ENTITY_TABLE: Record<TrashEntity, string> = {
   lead: 'crm_leads',
   ticket: 'crm_tickets',
   activity: 'crm_activities',
+  product: 'crm_products',
+  quote: 'crm_quotes',
+  object_record: 'crm_object_records',
 };
 
-const ACTIVITY_REF: Record<Exclude<TrashEntity, 'activity'>, string> = {
+/** Columna de crm_activities que nombra al registro (productos y cotizaciones no tienen actividades). */
+const ACTIVITY_REF: Partial<Record<TrashEntity, string>> = {
   contact: 'contact_id',
   company: 'company_id',
   deal: 'deal_id',
   lead: 'lead_id',
   ticket: 'ticket_id',
+  object_record: 'object_record_id',
 };
+
+/** Registros con tags (crm_record_tags). */
+const HAS_TAGS: Partial<Record<TrashEntity, true>> = { contact: true, company: true, deal: true, lead: true, ticket: true };
 
 /**
  * Leads y tickets: sus notas, tareas y llamadas se van todas con ellos (como
  * cuando se borraban sin papelera), aunque además nombren un contacto o una
  * empresa. Los otros registros se llevan solo las actividades propias.
  */
-const TAKES_ALL_ACTIVITIES: Partial<Record<TrashEntity, true>> = { lead: true, ticket: true };
+const TAKES_ALL_ACTIVITIES: Partial<Record<TrashEntity, true>> = { lead: true, ticket: true, object_record: true };
 
 /** Registros con etapa propia: al restaurar, si su etapa ya no existe, van a la primera abierta. */
 const STAGE_TABLE: Partial<Record<TrashEntity, string>> = { lead: 'crm_lead_stages', ticket: 'crm_ticket_stages' };
@@ -152,11 +166,19 @@ function labelOf(entity: TrashEntity, row: Row): string {
   const s = (v: unknown) => (typeof v === 'string' ? v : '');
   if (entity === 'contact') return `${s(row.first_name)} ${s(row.last_name)}`.trim() || s(row.email);
   if (entity === 'activity') return s(row.subject) || s(row.type);
+  if (entity === 'quote') return [s(row.number), s(row.title)].filter(Boolean).join(' · ');
   return s(row.name);
 }
 
 /** Owner que decide quién ve la entrada en la papelera. */
 async function trashOwner(db: Db, entity: TrashEntity, row: Row): Promise<string | null> {
+  // Una cotización la ve quien ve su deal (lib/crm-products.ts canSeeQuote): va con el owner del deal.
+  if (entity === 'quote' && row.deal_id) {
+    const deal = (await db.prepare('SELECT owner_id, user_id FROM crm_deals WHERE id = ?').get(row.deal_id as string)) as
+      | { owner_id: string | null; user_id: string }
+      | undefined;
+    return deal ? (deal.owner_id ?? deal.user_id) : null;
+  }
   if (entity !== 'activity') return (row.owner_id as string | null) ?? null;
   for (const [col, table] of [
     ['contact_id', 'crm_contacts'],
@@ -201,16 +223,17 @@ export async function trashRecords(
   if (!present.length) return 0;
   const presentIds = present.map((r) => String(r.id));
   let ownActs: string[] = [];
-  if (entity !== 'activity' && TAKES_ALL_ACTIVITIES[entity]) {
-    const col = ACTIVITY_REF[entity];
+  const actRef = ACTIVITY_REF[entity];
+  if (actRef && TAKES_ALL_ACTIVITIES[entity]) {
+    const col = actRef;
     for (const part of chunks(presentIds)) {
       const rows = (await db
         .prepare(`SELECT id FROM crm_activities WHERE user_id = ? AND ${col} IN (${part.map(() => '?').join(',')})`)
         .all(userId, ...part)) as Array<{ id: string }>;
       ownActs.push(...rows.map((r) => r.id));
     }
-  } else if (entity !== 'activity') {
-    ownActs = await ownActivityIds(db, userId, { [ACTIVITY_REF[entity]]: presentIds });
+  } else if (actRef) {
+    ownActs = await ownActivityIds(db, userId, { [actRef]: presentIds });
   }
   const ts = nowDb();
 
@@ -218,11 +241,13 @@ export async function trashRecords(
     const id = String(row.id);
     const snap: TrashSnapshot = { v: 1, tables: [], nulls: [] };
     await collect(db, info, snap, table, 'id', [id], 0);
-    if (entity !== 'activity') {
+    if (HAS_TAGS[entity]) {
       const tags = (await db
         .prepare('SELECT * FROM crm_record_tags WHERE user_id = ? AND entity = ? AND record_id = ?')
         .all(userId, entity, id)) as Row[];
       if (tags.length) snap.tables.push({ table: 'crm_record_tags', rows: tags.map(encodeRow) });
+    }
+    if (actRef) {
       // Las listas estáticas de empresas y deals (las borra un trigger, no una FK; las de contactos van por su FK).
       if (entity === 'company' || entity === 'deal') {
         const inLists = (await db
@@ -233,9 +258,7 @@ export async function trashRecords(
       // Actividades propias de este registro (las de la operación que lo nombran).
       const mine = ownActs.length
         ? ((await db
-            .prepare(
-              `SELECT id FROM crm_activities WHERE ${ACTIVITY_REF[entity]} = ? AND id IN (${ownActs.map(() => '?').join(',')})`,
-            )
+            .prepare(`SELECT id FROM crm_activities WHERE ${actRef} = ? AND id IN (${ownActs.map(() => '?').join(',')})`)
             .all(id, ...ownActs)) as Array<{ id: string }>)
         : [];
       await collect(db, info, snap, 'crm_activities', 'id', mine.map((r) => r.id), 0);
@@ -317,7 +340,8 @@ async function insertRow(db: Db, info: SchemaInfo, table: string, row: Row): Pro
 }
 
 export type RestoreResult =
-  | { ok: true; entity: TrashEntity; recordId: string }
+  /** objectSlug: el objeto propio de un registro restaurado (para abrirlo). */
+  | { ok: true; entity: TrashEntity; recordId: string; objectSlug?: string }
   | { ok: false; reason: 'not_found' | 'conflict' }
   /** El email del contacto en la papelera ya es de un contacto vivo (lib/crm-contact-email.ts). */
   | { ok: false; reason: 'email_taken'; existing: CrmContactRow };
@@ -417,6 +441,8 @@ export async function restoreTrash(
       if (t === 'crm_contacts' || t === 'crm_companies' || t === 'crm_deals') dated[t].add(String(row.id));
     }
   }
+  // El registro no volvió (su deal o su objeto ya no existen): no hay nada que abrir.
+  if (!(await db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(entry.record_id))) return { ok: false, reason: 'not_found' };
   await restoreNulls(db, snap.nulls);
   for (const id of contacts) await syncContactPrimary(id, db);
   for (const id of deals) await syncDealPrimary(id, db);
@@ -457,6 +483,12 @@ export async function restoreTrash(
     for (const part of chunks([...ids])) {
       await db.prepare(activityDatesUpdateSql(t, `id IN (${part.map(() => '?').join(',')})`)).run(...part);
     }
+  }
+  if (entry.entity === 'object_record') {
+    const obj = (await db
+      .prepare('SELECT o.slug FROM crm_object_records r JOIN crm_objects o ON o.id = r.object_id WHERE r.id = ? AND r.user_id = ?')
+      .get(entry.record_id, userId)) as { slug: string } | undefined;
+    return { ok: true, entity: entry.entity, recordId: entry.record_id, objectSlug: obj?.slug };
   }
   return { ok: true, entity: entry.entity, recordId: entry.record_id };
 }
@@ -554,6 +586,17 @@ export async function purgeTrash(userId: string, ids: string[] | 'all', db: Db =
     n += await purgeWhere(db, `user_id = ? AND id IN (${part.map(() => '?').join(',')})`, [userId, ...part]);
   }
   return n;
+}
+
+/** Borrar un objeto propio descarta sus registros de la papelera (ya no tienen dónde volver). */
+export async function purgeObjectTrash(userId: string, objectId: string, db: Db = getDb()): Promise<number> {
+  return purgeWhere(
+    db,
+    `user_id = ? AND entity = 'object_record' AND EXISTS (
+       SELECT 1 FROM json_each(snapshot, '$.tables') zt, json_each(zt.value, '$.rows') zr
+       WHERE json_extract(zt.value, '$.table') = 'crm_object_records' AND json_extract(zr.value, '$.object_id') = ?)`,
+    [userId, objectId],
+  );
 }
 
 /** Cron: descarta lo que lleva más de TRASH_RETENTION_DAYS días en la papelera. */
