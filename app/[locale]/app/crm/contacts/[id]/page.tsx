@@ -29,6 +29,7 @@ import { conditionsForViewer } from '@/lib/crm-property-conditions';
 import PropertiesPanel, { type PropField, type PropSection } from '@/components/crm/PropertiesPanel';
 import ContactEmailsControl from '@/components/crm/ContactEmailsControl';
 import Timeline from '@/components/crm/Timeline';
+import { pickAutoAssociations } from '@/components/crm/timelineModel';
 import FilesPanel from '@/components/crm/FilesPanel';
 import { listRecordFiles, toView } from '@/lib/crm-files';
 import AiSummaryCard from '@/components/crm/AiSummaryCard';
@@ -576,6 +577,10 @@ export default async function ContactDetailPage(props: {
     </>
   );
 
+  // Como HubSpot: lo que se registra acá también va a la empresa principal y al deal abierto más reciente.
+  const openStageIds = new Set(pipelines.flatMap((p) => p.stages.filter((st) => !st.is_won && !st.is_lost).map((st) => st.id)));
+  const autoAssociations = pickAutoAssociations(company ? { id: company.id, name: company.name } : null, deals, openStageIds);
+
   const activity = (
     <>
       {nextTaskBanner}
@@ -585,6 +590,7 @@ export default async function ContactDetailPage(props: {
         items={timelineItems}
         hasMore={timelinePage.hasMore}
         paging={{ nextOffset: timelinePage.nextOffset, nextEmailOffset: timelinePage.nextEmailOffset, totals: timelinePage.totals }}
+        autoAssociations={autoAssociations}
         currentPersonId={user.actingUser?.id ?? user.id}
         changeLabels={{ fields: historyFields, values: historyValues }}
         emptyLabel={t('contacts.detail.emptyTimeline')}

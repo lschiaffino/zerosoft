@@ -32,6 +32,7 @@ import {
   tabCountsWithTotals,
   timelineAuthors,
   TIMELINE_TYPES,
+  type AutoAssociation,
   type TimelineTab,
   type TimelineTotals,
   type TimelineType,
@@ -155,6 +156,11 @@ interface TimelineProps {
    * threads de email de a 50; null = no quedan. Sin el dato, "Cargar más" pide solo actividades.
    */
   paging?: { nextOffset: number | null; nextEmailOffset: number | null; totals: TimelineTotals | null };
+  /**
+   * Registros a los que se asocia sola la actividad nueva (en un contacto: su empresa principal y su deal abierto
+   * más reciente), tildados en el composer; destildar uno lo deja afuera.
+   */
+  autoAssociations?: AutoAssociation[];
   /** Nombres para los cambios de propiedades; sin ellos, solo se ven los de campos propios y el lifecycle automático. */
   changeLabels?: ChangeLabels;
 }
@@ -277,6 +283,7 @@ export default function Timeline({
   currentPersonId,
   hasMore = false,
   paging,
+  autoAssociations = [],
   changeLabels,
 }: TimelineProps) {
   const t = useTranslations('crm');
@@ -499,6 +506,8 @@ export default function Timeline({
 
   // ---------- Composer ----------
   const [composing, setComposing] = useState<ComposerKind | null>(null);
+  /** Asociaciones automáticas que la persona destildó en el composer (por id). */
+  const [assocSkipped, setAssocSkipped] = useState<string[]>([]);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [emailTo, setEmailTo] = useState(defaultEmail);
@@ -673,6 +682,7 @@ export default function Timeline({
         : subject.trim() !== '' || body.trim() !== '' || (composing === 'call' && outcome !== ''));
 
   function resetComposer() {
+    setAssocSkipped([]);
     setSubject('');
     setBody('');
     setDueAt('');
@@ -718,6 +728,9 @@ export default function Timeline({
       body: body.trim() || undefined,
       [`${recordType}Id`]: recordId,
     };
+    for (const a of autoAssociations) {
+      if (!assocSkipped.includes(a.id)) payload[a.kind === 'company' ? 'companyId' : 'dealId'] = a.id;
+    }
     if (composing === 'note' && richNotes) payload.bodyFormat = 'md';
     const owner = composing === 'task' ? assignee : currentPersonId;
     if (owner) payload.ownerId = owner;
@@ -1050,6 +1063,23 @@ export default function Timeline({
           </div>
         )}
         {composing === 'email' && missing.length > 0 && <p className="em-warn mono">{t('email.missingVars', { vars: missing.join(', ') })}</p>}
+        {composing !== 'email' && autoAssociations.length > 0 && (
+          <div className="atl-autoassoc" role="group" aria-label={tl('alsoAssociate')} data-testid="timeline-auto-assoc">
+            <span className="atl-autoassoc-title" aria-hidden>{tl('alsoAssociate')}</span>
+            {autoAssociations.map((a) => (
+              <label key={a.id} className="em-check atl-autoassoc-item" title={a.name}>
+                <input
+                  type="checkbox"
+                  checked={!assocSkipped.includes(a.id)}
+                  onChange={(e) => setAssocSkipped((s) => (e.target.checked ? s.filter((x) => x !== a.id) : [...s, a.id]))}
+                  data-testid={`timeline-auto-assoc-${a.kind}`}
+                />
+                <span className="atl-autoassoc-kind">{t(a.kind === 'company' ? 'tasks.form.company' : 'tasks.form.deal')}</span>
+                <span className="atl-autoassoc-name">{a.name}</span>
+              </label>
+            ))}
+          </div>
+        )}
         <div className="tl-composer-actions">
           <div className="tl-composer-extras atl-fields">
             {(composing === 'call' || composing === 'meeting' || composing === 'logEmail') && (

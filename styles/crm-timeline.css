@@ -116,6 +116,12 @@
 .atl-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--brand-gray-2); min-width: 0; }
 .atl-field .input, .atl-field .filter-select { font-size: 0.8125rem; }
 .atl-field .tl-duration { width: 110px; }
+/* Asociar también a: la empresa principal y el deal abierto del contacto, tildados por defecto. */
+.atl-autoassoc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
+.atl-autoassoc-title { font-size: 11px; color: var(--brand-gray-2); }
+.atl-autoassoc-item { min-width: 0; max-width: 100%; }
+.atl-autoassoc-kind { color: var(--brand-gray-2); flex: none; }
+.atl-autoassoc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Grupos y tarjetas. */
 .atl-list { gap: 8px; }

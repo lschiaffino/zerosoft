@@ -132,6 +132,30 @@ export function tabCountsWithTotals(
   return out;
 }
 
+/** Un registro al que se asocia sola la actividad que se registra en un contacto (tildado por defecto en el composer). */
+export interface AutoAssociation {
+  kind: 'company' | 'deal';
+  id: string;
+  name: string;
+}
+
+/**
+ * Como HubSpot: lo que se registra en un contacto también queda en su empresa principal y en su deal abierto más
+ * reciente (una actividad lleva una empresa y un deal). Los deals vienen del más nuevo al más viejo; uno en una
+ * etapa ganada o perdida, o de una etapa que la persona no ve, no cuenta.
+ */
+export function pickAutoAssociations(
+  company: { id: string; name: string } | null,
+  deals: ReadonlyArray<{ id: string; name: string; stage_id: string }>,
+  openStageIds: ReadonlySet<string>,
+): AutoAssociation[] {
+  const out: AutoAssociation[] = [];
+  if (company) out.push({ kind: 'company', id: company.id, name: company.name });
+  const deal = deals.find((d) => openStageIds.has(d.stage_id));
+  if (deal) out.push({ kind: 'deal', id: deal.id, name: deal.name });
+  return out;
+}
+
 /** Personas que registraron algo en el timeline, por nombre. */
 export function timelineAuthors(items: ModelItem[]): Array<{ id: string; name: string }> {
   const seen = new Map<string, string>();
