@@ -25,6 +25,8 @@ async function newPerson(browser: Browser, baseURL: string): Promise<BrowserCont
   } finally {
     db.close();
   }
+  // Una cuenta nueva ve el tour de Lines la primera vez que abre la bandeja (lib/tours): acá no se prueba eso.
+  expect((await ctx.request.post('/api/tours', { data: { kind: 'off', off: true } })).ok()).toBe(true);
   return ctx;
 }
 
