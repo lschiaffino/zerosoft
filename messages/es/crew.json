@@ -197,7 +197,12 @@
     "notes_too_long": "Estas notas no entran en un pedido. Mandá menos o más cortas.",
     "invalid_key": "Eso no parece una clave de este proveedor. Las de Anthropic empiezan con sk-ant-, las de OpenAI con sk-.",
     "spend_limit_reached": "Este workspace llegó a su tope de gasto mensual en agentes. Una dueña o admin lo puede subir en los ajustes de Crew.",
-    "invalid_limit": "Escribí un monto en dólares, como 50 o 12.50, hasta 100000."
+    "invalid_limit": "Escribí un monto en dólares, como 50 o 12.50, hasta 100000.",
+    "no_pr": "Esta tarea todavía no tiene pull request.",
+    "pr_not_found": "GitHub no encontró el pull request de esta tarea con tu token.",
+    "github_no_read": "Tu token de GitHub no puede leer esto del pull request. Dale lectura en Actions, Commit statuses, Pull requests e Issues.",
+    "feedback_gone": "Lo que elegiste del pull request ya no está. Volvé a leerlo.",
+    "feedback_too_long": "Lo que elegiste del pull request no entra en un pedido. Elegí menos cosas."
   },
   "follow": {
     "label": "Seguir con el agente",
@@ -206,7 +211,8 @@
     "hintPr": "Cuando termina, subís los cambios nuevos al mismo pull request.",
     "send": "Mandar",
     "sending": "Mandando…",
-    "sendNotes": "Mandar al agente"
+    "sendNotes": "Mandar al agente",
+    "sendFeedback": "Mandar al agente"
   },
   "envs": {
     "title": "Entornos de los repos",
@@ -276,5 +282,27 @@
     "saving": "Guardando…",
     "saved": "Guardado",
     "remove": "Sacar el tope"
+  },
+  "prfb": {
+    "title": "Del pull request",
+    "hint": "Traé los checks en rojo y los comentarios del PR para que el agente los arregle en la misma rama.",
+    "load": "Traer checks y comentarios",
+    "loading": "Leyendo el pull request…",
+    "reload": "Volver a leer",
+    "empty": "El pull request no tiene checks en rojo ni comentarios.",
+    "checks": "Checks en rojo",
+    "comments": "Comentarios",
+    "failedStep": "Falló en: {steps}",
+    "log": "El final del log",
+    "at": "{path}, línea {line}",
+    "atFile": "{path}",
+    "review": "Review",
+    "conversation": "Conversación",
+    "someone": "Alguien",
+    "open": "Abrir en GitHub",
+    "pending": "{n, plural, one {# cosa del PR va con tu próximo pedido.} other {# cosas del PR van con tu próximo pedido.}}",
+    "unavailableChecks": "Tu token no puede leer los checks. Dale lectura en Actions y Commit statuses en GitHub.",
+    "unavailableComments": "Tu token no puede leer los comentarios. Dale lectura en Pull requests e Issues en GitHub.",
+    "untrusted": "El pedido le avisa al agente que este texto viene de GitHub y que lo use solo para arreglar el código."
   }
 }

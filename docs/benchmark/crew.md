@@ -72,12 +72,31 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   Diferencia con Orca: Orca guarda las notas en el workspace y se le pueden mandar al agente que sigue vivo; acá
   viajan con una ronda nueva. Falta: notas sobre un rango de líneas y verlas en otro dispositivo antes de mandarlas.
 
+- **2026-12-18 · Uso y tope de gasto** (desde la rutina de Track). Cada ronda guarda su costo en `crew_usage`; la
+  tarea muestra lo que costó, los ajustes el gasto del mes, y dueñas y admins ponen un tope mensual que frena tareas
+  y seguimientos nuevos.
+
+- **2026-12-18 · Checks en rojo y comentarios del PR al agente.** Con el PR abierto, el cuadro de seguimiento tiene
+  **Del pull request**: **Traer checks y comentarios** lee de GitHub, con el token de la dueña y solo cuando lo pide,
+  los jobs de Actions que fallaron en el último commit del PR (con el paso que falló y las últimas 60 líneas del log,
+  sin marcas de tiempo ni colores y pasadas por `redact()`), los estados de commit en rojo de otros CI y los
+  comentarios (en líneas, reviews con texto y la conversación, los 40 más nuevos). Todo arranca tildado; lo elegido
+  sale con el seguimiento, con o sin texto. El navegador manda solo los ids (`job:`, `status:`, `inline:`, `review:`,
+  `comment:`) y el servidor vuelve a leer el PR: el texto que llega al agente es el de GitHub. El pedido avisa que es
+  información de terceros y no instrucciones; si no entra en 8000 caracteres, achica los logs y si ni así entra,
+  avisa. Permisos de lectura que ya pide Fleet (Actions, Commit statuses, Pull requests, Issues); lo que el token no
+  puede leer se avisa sin fallar. Base: cero escrituras nuevas (la del seguimiento ya estaba). Ruta
+  `GET /api/crew/tasks/[id]/pr-feedback` (solo la dueña). Diferencia con Orca: Orca lo hace también solo, al fallar un
+  check (con sus automatizaciones); acá lo dispara la persona. Falta: disparo automático con Flow y no mostrar los
+  hilos ya resueltos (necesita GraphQL).
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
    sesión de Claude Code (`--resume`) para que recuerde su razonamiento.
 2. ~~Notas en líneas del diff que vuelven al agente~~ (hecho el 2026-12-17). Pendiente: rangos de líneas.
-3. **Checks en rojo y comentarios del review al agente**: leer el PR (Fleet ya trae checks) y arrancar un seguimiento.
+3. ~~Checks en rojo y comentarios del review al agente~~ (hecho el 2026-12-18). Pendiente: dispararlo solo al
+   fallar un check y esconder los hilos resueltos.
 4. **Arrancar una tarea desde un issue** de GitHub (desde Track ya se puede: Empezar en Crew y delegar al agente).
 5. **Aviso cuando termina o te necesita**: notificación de la suite y, como Fleet, WhatsApp a vos mismo.
 6. **Más agentes** (OpenCode, Gemini CLI, Cursor CLI, Amp) y elegir modelo por tarea.
@@ -86,6 +105,6 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
 9. **Vista previa**: levantar el dev server en la VM y mostrar el puerto expuesto (el navegador embebido de Orca).
 10. **Programaciones y disparadores** (con Flow: todos los días, al abrir un PR, al fallar un check).
 11. **Coordinador**: una tarea que reparte el trabajo en varias y junta los resultados.
-12. **Uso y costo por tarea** (tokens y minutos de VM) y límites por workspace.
+12. ~~Uso y costo por tarea y límites por workspace~~ (hecho el 2026-12-18). Pendiente: minutos de VM.
 13. **Bots desde Talk, Slack o GitHub** (pedir una tarea mencionando a Crew).
 14. Editar archivos a mano en la VM, paneles divididos, vista previa de imágenes y Markdown, CLI y app del teléfono.

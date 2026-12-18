@@ -197,7 +197,12 @@
     "notes_too_long": "These notes don't fit in one request. Send fewer or shorter ones.",
     "invalid_key": "That does not look like a key for this provider. Anthropic keys start with sk-ant-, OpenAI keys with sk-.",
     "spend_limit_reached": "This workspace reached its monthly spend limit for agents. An owner or admin can raise it in Crew settings.",
-    "invalid_limit": "Write an amount in dollars, like 50 or 12.50, up to 100000."
+    "invalid_limit": "Write an amount in dollars, like 50 or 12.50, up to 100000.",
+    "no_pr": "This task has no pull request yet.",
+    "pr_not_found": "GitHub could not find this task's pull request with your token.",
+    "github_no_read": "Your GitHub token cannot read this from the pull request. Give it read access to Actions, Commit statuses, Pull requests and Issues.",
+    "feedback_gone": "What you picked from the pull request is no longer there. Read it again.",
+    "feedback_too_long": "What you picked from the pull request does not fit in one request. Pick fewer items."
   },
   "follow": {
     "label": "Keep going",
@@ -206,7 +211,8 @@
     "hintPr": "When it finishes, you push the new changes to the same pull request.",
     "send": "Send",
     "sending": "Sending…",
-    "sendNotes": "Send to the agent"
+    "sendNotes": "Send to the agent",
+    "sendFeedback": "Send to the agent"
   },
   "envs": {
     "title": "Repository environments",
@@ -276,5 +282,27 @@
     "saving": "Saving…",
     "saved": "Saved",
     "remove": "Remove limit"
+  },
+  "prfb": {
+    "title": "From the pull request",
+    "hint": "Bring in the failing checks and the comments on the PR so the agent fixes them on the same branch.",
+    "load": "Get checks and comments",
+    "loading": "Reading the pull request…",
+    "reload": "Read again",
+    "empty": "The pull request has no failing checks and no comments.",
+    "checks": "Failing checks",
+    "comments": "Comments",
+    "failedStep": "Failed at: {steps}",
+    "log": "End of the log",
+    "at": "{path}, line {line}",
+    "atFile": "{path}",
+    "review": "Review",
+    "conversation": "Conversation",
+    "someone": "Someone",
+    "open": "Open on GitHub",
+    "pending": "{n, plural, one {# item from the PR goes with your next request.} other {# items from the PR go with your next request.}}",
+    "unavailableChecks": "Your token cannot read the checks. Give it read access to Actions and Commit statuses on GitHub.",
+    "unavailableComments": "Your token cannot read the comments. Give it read access to Pull requests and Issues on GitHub.",
+    "untrusted": "The request tells the agent this text comes from GitHub and is only for fixing the code."
   }
 }

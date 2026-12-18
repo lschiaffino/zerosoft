@@ -18,6 +18,7 @@ import { branchExists, openPullRequest, pushToBranch, repoInfo } from './github'
 import { collectRun, keySourceFor, knownSecrets, runStatus, runnerState, startRun, stopRun } from './runner';
 import { workspaceModelKeys } from './keys';
 import { assertBudget, recordUsage, taskCost } from './spend';
+import { readPrFeedback } from './pr-feedback';
 import {
   ACTIVE_STATUSES,
   CREW_AGENTS,
@@ -27,6 +28,7 @@ import {
   clip,
   cleanFiles,
   cleanNotes,
+  feedbackPrompt,
   followUpPrompt,
   isActive,
   isBranchName,
@@ -40,6 +42,7 @@ import {
   type CrewAgent,
   type CrewStatus,
   type DiffNote,
+  type PrFeedback,
   type KeySource,
   type RepoEnvDto,
   type RepoOption,
@@ -586,20 +589,58 @@ export async function updateTask(actor: CrewActor, id: string, input: { title?: 
  * VM nueva en el mismo commit base, le pone los archivos que dejó el agente y le pasa los pedidos anteriores.
  * Una escritura (compare-and-set sobre el estado y la ronda: dos clics no arrancan dos rondas).
  */
-export async function followUpTask(actor: CrewActor, id: string, input: { prompt: string; notes?: DiffNote[] }): Promise<TaskDto & { log: string; turns: TurnDto[] }> {
+/** La cuenta de GitHub de Fleet con la que quien creó la tarea la abrió, si todavía tiene el repo. */
+async function ownConnection(actor: CrewActor, row: TaskRow): Promise<ConnRow> {
+  const conn = (await db()
+    .prepare("SELECT id, account, token, config FROM fleet_connections WHERE id = ? AND workspace_id = ? AND person_id = ? AND kind = 'github'")
+    .get(row.connection_id, actor.ws, actor.person)) as ConnRow | undefined;
+  if (!conn || !reposOf(conn).some((r) => r.toLowerCase() === row.repo.toLowerCase())) throw new CrewError('repo_not_connected', 400);
+  return conn;
+}
+
+/**
+ * Los checks en rojo y los comentarios del PR de una tarea, leídos de GitHub con el token de quien la creó (solo ella).
+ * Solo lectura: nada en la base ni en GitHub.
+ */
+export async function taskPrFeedback(actor: CrewActor, id: string): Promise<PrFeedback> {
+  const row = await readable(actor, id, true);
+  if (!row.pr_url || !row.pr_number) throw new CrewError('no_pr', 409);
+  const conn = await ownConnection(actor, row);
+  const token = open(conn.token);
+  return readPrFeedback(token, row.repo, Number(row.pr_number), knownSecrets([token]));
+}
+
+export async function followUpTask(
+  actor: CrewActor,
+  id: string,
+  input: { prompt: string; notes?: DiffNote[]; feedback?: string[] },
+): Promise<TaskDto & { log: string; turns: TurnDto[] }> {
   const row = await readable(actor, id, true);
   if (isActive(row.status)) throw new CrewError('still_running', 409);
   const round = Number(row.round) || 0;
   if (round >= LIMITS.followUps) throw new CrewError('too_many_follow_ups', 409);
   // Las notas del diff van dentro del pedido; si no entran, se avisa en vez de cortar notas sin decir nada.
-  const prompt = followUpPrompt(input.prompt, cleanNotes(input.notes));
-  if (!prompt) throw new CrewError('prompt_required', 400);
+  let prompt = followUpPrompt(input.prompt, cleanNotes(input.notes));
   if (prompt.length > LIMITS.prompt) throw new CrewError('notes_too_long', 400);
+  const wanted = new Set(input.feedback ?? []);
+  if (!prompt && !wanted.size) throw new CrewError('prompt_required', 400);
   const runner = runnerState(await workspaceModelKeys(actor.ws));
   if (!runner.ready) throw new CrewError('runner_not_configured', 503);
   if (!runner.agents.includes(agentOf(row.agent))) throw new CrewError('agent_not_available', 400);
   if ((await activeCount(actor)) >= (runner.fake ? 50 : LIMITS.activePerPerson)) throw new CrewError('too_many_active', 429);
   await assertBudget(actor.ws);
+  // Lo que eligió del PR: el navegador manda solo los ids y el servidor lo vuelve a leer de GitHub (el texto que
+  // llega al agente es el de GitHub, no el que diga el navegador). Si ya no está (se resolvió, se borró), avisa.
+  if (wanted.size) {
+    const fb = await taskPrFeedback(actor, id);
+    const checks = fb.checks.filter((c) => wanted.has(c.id));
+    const comments = fb.comments.filter((c) => wanted.has(c.id));
+    if (!checks.length && !comments.length) throw new CrewError('feedback_gone', 409);
+    const room = LIMITS.prompt - (prompt ? prompt.length + 2 : 0);
+    const part = feedbackPrompt(checks, comments, room);
+    if (part.length > room) throw new CrewError('feedback_too_long', 400);
+    prompt = prompt ? `${prompt}\n\n${part}` : part;
+  }
   const turns: TurnDto[] = [
     ...parseTurns(row.turns),
     {
@@ -658,10 +699,7 @@ export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: b
   if (!/^[0-9a-f]{40}$/.test(row.base_sha)) throw new CrewError('no_changes', 400);
   const files = await savedFiles(id, actor.ws);
   if (!files.length) throw new CrewError('no_changes', 400);
-  const conn = (await db()
-    .prepare("SELECT id, account, token, config FROM fleet_connections WHERE id = ? AND workspace_id = ? AND person_id = ? AND kind = 'github'")
-    .get(row.connection_id, actor.ws, actor.person)) as ConnRow | undefined;
-  if (!conn || !reposOf(conn).some((r) => r.toLowerCase() === row.repo.toLowerCase())) throw new CrewError('repo_not_connected', 400);
+  const conn = await ownConnection(actor, row);
   // Desde un issue de Track: "Fixes <id>" para que la integración de GitHub de Track lo vincule y lo cierre al mergear.
   const issue = row.track_issue_id
     ? ((await db().prepare('SELECT identifier FROM track_issues WHERE id = ?').get(row.track_issue_id)) as { identifier: string } | undefined)

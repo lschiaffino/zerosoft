@@ -7,9 +7,10 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import { canFollowUp, canPushPr, cleanNotes, isActive, LIMITS, type DiffNote, type TaskCost, type TaskDto, type TurnDto } from '@/lib/crew/types';
+import { canFollowUp, canPushPr, cleanNotes, isActive, LIMITS, type DiffNote, type PrFeedback as Feedback, type TaskCost, type TaskDto, type TurnDto } from '@/lib/crew/types';
 import { api, StatusMark, useAgo, useErrorText, useUsd } from './ui';
 import DiffView from './DiffView';
+import PrFeedback from './PrFeedback';
 
 type Tab = 'terminal' | 'changes';
 type Diff = { patch: string; truncated: boolean; files: Array<{ path: string; status: string }> };
@@ -20,7 +21,8 @@ type FullTask = TaskDto & { log: string; turns: TurnDto[]; cost?: TaskCost };
  * (diff contra la rama base) y las acciones de quien la creó: abrir el PR, cancelar, compartir, renombrar y borrar.
  * Cuando termina, quien la creó le manda un pedido de seguimiento: retoma en la misma rama con los cambios que ya hizo,
  * y las rondas anteriores quedan arriba, con su pedido y su salida. En los cambios deja notas en líneas del diff que
- * salen con ese seguimiento (mientras tanto son un borrador en este navegador). Quien la ve compartida la lee, nada más.
+ * salen con ese seguimiento (mientras tanto son un borrador en este navegador). Con el PR abierto, trae sus checks en rojo
+ * y sus comentarios y elige cuáles salen con el seguimiento. Quien la ve compartida la lee, nada más.
  */
 /** El issue de Track del que salió la tarea, si quien mira lo ve en Track (lo resuelve la página). */
 export interface CrewTrackIssue {
@@ -48,6 +50,8 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
   const [turns, setTurns] = useState<TurnDto[]>(initial.turns);
   const [followUp, setFollowUp] = useState('');
   const [notes, setNotes] = useState<DiffNote[]>([]);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const followRef = useRef<HTMLTextAreaElement>(null);
   const termRef = useRef<HTMLPreElement>(null);
   const stick = useRef(true);
@@ -158,14 +162,33 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
     if (next) router.push(`/app/crew/t/${next.id}`);
   };
 
+  // Lo que dice el PR: se lee de GitHub solo cuando se pide. Arranca con todo elegido (para eso se trajo).
+  const loadFeedback = async () => {
+    const r = await act('feedback', `/api/crew/tasks/${task.id}/pr-feedback`, { method: 'GET' });
+    const fb = (r?.data as { feedback?: Feedback } | undefined)?.feedback;
+    if (!fb) return;
+    setFeedback(fb);
+    setPicked(new Set([...fb.checks.map((c) => c.id), ...fb.comments.map((c) => c.id)]));
+  };
+  const pick = (id: string, on: boolean) =>
+    setPicked((cur) => {
+      const next = new Set(cur);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
   // Seguimiento: la tarea vuelve a la cola en la misma rama; la terminal arranca de cero y el diff se vuelve a pedir.
   const sendFollowUp = async () => {
     const prompt = followUp.trim();
-    if ((!prompt && !notes.length) || busy !== null) return;
-    const r = await act('followUp', `/api/crew/tasks/${task.id}/follow-up`, { method: 'POST', json: { prompt, notes } });
+    const fromPr = [...picked];
+    if ((!prompt && !notes.length && !fromPr.length) || busy !== null) return;
+    const r = await act('followUp', `/api/crew/tasks/${task.id}/follow-up`, { method: 'POST', json: { prompt, notes, feedback: fromPr } });
     const next = (r?.data as { task?: FullTask } | undefined)?.task;
     if (!next) return;
     changeNotes([]);
+    setFeedback(null);
+    setPicked(new Set());
     setTurns(next.turns);
     setLog('');
     setDiff(null);
@@ -484,7 +507,13 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
               {task.prUrl ? ` ${t('follow.hintPr')}` : ''}
             </span>
           </label>
+          {task.prUrl && <PrFeedback feedback={feedback} loading={busy === 'feedback'} picked={picked} onLoad={() => void loadFeedback()} onPick={pick} />}
           <div className="cw-follow-foot">
+            {picked.size > 0 && (
+              <span className="ui-help cw-follow-notes" data-testid="crew-follow-up-feedback" data-count={picked.size}>
+                {t('prfb.pending', { n: picked.size })}
+              </span>
+            )}
             {notes.length > 0 && (
               <>
                 <span className="ui-help cw-follow-notes" data-testid="crew-follow-up-notes" data-count={notes.length}>
@@ -495,8 +524,16 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
                 </button>
               </>
             )}
-            <button type="submit" className="btn btn-primary" disabled={busy !== null || (!followUp.trim() && !notes.length)} data-testid="crew-follow-up-send">
-              {busy === 'followUp' ? t('follow.sending') : notes.length && !followUp.trim() ? t('follow.sendNotes') : t('follow.send')}
+            <button type="submit" className="btn btn-primary" disabled={busy !== null || (!followUp.trim() && !notes.length && !picked.size)} data-testid="crew-follow-up-send">
+              {busy === 'followUp'
+                ? t('follow.sending')
+                : followUp.trim()
+                  ? t('follow.send')
+                  : picked.size
+                    ? t('follow.sendFeedback')
+                    : notes.length
+                      ? t('follow.sendNotes')
+                      : t('follow.send')}
             </button>
           </div>
         </form>
