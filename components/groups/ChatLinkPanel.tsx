@@ -213,7 +213,13 @@ function ChatLinkDialog({ line, onClose }: { line: ChatLinkLine; onClose: () => 
         </div>
         <div className="gr-chatlink-qr">
           <div className="gr-chatlink-qrbox" data-testid="chat-link-qr" data-ready={qr ? 'true' : undefined}>
-            {qr ? <img src={qr} alt={t('qrAlt', { line: name })} width={200} height={200} /> : <span className="ui-help" aria-busy="true" />}
+            {qr ? (
+              // Un data: URL armado en el navegador: next/image no suma nada.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={qr} alt={t('qrAlt', { line: name })} width={200} height={200} />
+            ) : (
+              <span className="ui-help" aria-busy="true" />
+            )}
           </div>
           <div className="gr-chatlink-actions">
             <a className="btn btn-secondary btn-sm" href={qr || undefined} download={chatLinkFileName(line.name, line.phone)} aria-disabled={!qr || undefined} data-testid="chat-link-download">
