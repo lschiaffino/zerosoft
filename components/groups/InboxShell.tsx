@@ -41,6 +41,8 @@ import WhenDialog from '@/components/ui/WhenDialog';
 import { longWhen } from '@/lib/when-presets';
 import { ScheduledAllButton, useWhenLabels } from './Scheduled';
 import { StarredAllButton, jumpToLoadedMessage, unstarLinesMessage } from './wa/StarredAll';
+import { MarkAllReadBar } from './wa/MarkAllRead';
+import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
 import { LabelTag, Modal, api, markChatSwitch, useErrorText, useMediaText, useRelativeTime, useSwitchingTo, useToast } from './ui';
 import Avatar from './wa/Avatar';
 import { useGroupEventText } from './wa/GroupEvent';
@@ -274,6 +276,7 @@ export default function InboxShell({
 }) {
   const t = useTranslations('groups');
   const tf = useTranslations('common.ui.filter');
+  const tAll = useTranslations('inboxWa.markAllRead');
   // Las pestañas de filtro se deslizan de costado: el borde con más para ver se esfuma.
   const filtersEdges = useScrollEdges<HTMLDivElement>();
   const { style: chatStyle } = useChatStyle();
@@ -906,6 +909,31 @@ export default function InboxShell({
     showToast(t('bulkInbox.done', { n: res.data.updated }), res.data.failed > 0);
     setSelected(new Set());
     void load(true);
+  }
+
+  /**
+   * "Marcar todo como leído" (pestaña No leídos, como WhatsApp Web): toda la lista con sus filtros, no solo lo cargado,
+   * en tandas de 200 (app/api/groups/chats/bulk). Deshacer los vuelve a dejar sin leer.
+   */
+  async function markAllRead() {
+    const key = query;
+    const res = await markAllUnreadRead<ChatDto>({
+      fetchPage: async (cursor) => {
+        const r = await api<ListData>(`/api/groups/chats?${key}&cursor=${encodeURIComponent(cursor)}&limit=200&meta=0`);
+        return r.data ? { rows: r.data.rows, next: r.data.next } : null;
+      },
+      isUnread: (c) => c.unread > 0 || c.markedUnread,
+      mark: async (ids) => Boolean((await api('/api/groups/chats/bulk', { body: { ids, action: 'read' } })).data),
+      batch: 200,
+    });
+    void load(true);
+    const ids = res.marked;
+    if (res.error) return showToast(tAll('error'), true);
+    const undo = async () => {
+      for (const part of inBatches(ids, 200)) await api('/api/groups/chats/bulk', { body: { ids: part, action: 'unread' } });
+      void load(true);
+    };
+    showToast(res.complete ? tAll('done', { n: ids.length }) : tAll('more', { n: ids.length }), false, ids.length ? { label: t('swipe.undo'), onClick: () => void undo() } : undefined);
   }
 
 
@@ -1748,6 +1776,8 @@ export default function InboxShell({
                 );
               })}
             </div>
+            {/* En No leídos: "Marcar todo como leído", como el menú de la lista de WhatsApp Web. */}
+            {filters.unread === 'yes' && !archivedView && !deletedView && rows.some((r) => r.unread > 0 || r.markedUnread) && <MarkAllReadBar onRun={markAllRead} />}
           </div>
           {visibleSelected.length > 0 && (
             <div className="gr-bulkbar" role="toolbar" aria-label={t('bulkInbox.label')}>

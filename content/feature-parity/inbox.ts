@@ -132,7 +132,11 @@ const parity: ProductParity = {
       detail: ['Z or the toast button undoes the last action', 'Z o el botón del aviso deshace lo último', 'Z ou o botão do aviso desfaz a última ação'],
     }),
     row('read-state', 'triage', ['Read and unread', 'Leído y no leído', 'Lido e não lido'], 'have', {
-      detail: ['U. Mirrored in Gmail; on WhatsApp it stays in Inbox', 'U. Se refleja en Gmail; en WhatsApp queda en Inbox', 'U. Espelhado no Gmail; no WhatsApp fica no Inbox'],
+      detail: [
+        'U. Mirrored in Gmail; on WhatsApp it stays in Inbox. Mark all as read in the Unread view, like WhatsApp Web, with Undo',
+        'U. Se refleja en Gmail; en WhatsApp queda en Inbox. Marcar todo como leído en la vista No leídos, como WhatsApp Web, con Deshacer',
+        'U. Espelhado no Gmail; no WhatsApp fica no Inbox. Marcar tudo como lido na visão Não lidos, como o WhatsApp Web, com Desfazer',
+      ],
     }),
     row('unsubscribe', 'triage', ['Unsubscribe from newsletters', 'Darse de baja de boletines', 'Cancelar inscrição em newsletters'], 'have', {
       detail: [
