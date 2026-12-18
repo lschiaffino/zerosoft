@@ -14,13 +14,23 @@ export interface ColumnSpec {
   defaultVisible: boolean;
 }
 
+/*
+ * El orden de cada lista es el de la tabla cuando nadie eligió columnas, y las
+ * que se ven por defecto son las de HubSpot, en su orden (fila `default-columns`
+ * de content/feature-parity/crm.ts): quien viene de HubSpot abre el listado y
+ * encuentra lo mismo. El resto se suma desde "Editar columnas".
+ */
 export const CONTACT_COLUMNS: readonly ColumnSpec[] = [
+  // HubSpot: Name, Email, Phone number, Contact owner, Primary company, Last activity date, Lead status, Create date.
   { id: 'name', labelKey: 'contacts.table.name', defaultVisible: true },
   { id: 'email', labelKey: 'contacts.table.email', defaultVisible: true },
   { id: 'phone', labelKey: 'contacts.table.phone', defaultVisible: true },
+  { id: 'owner', labelKey: 'contacts.form.owner', defaultVisible: true },
   { id: 'company', labelKey: 'contacts.table.company', defaultVisible: true },
-  { id: 'lifecycle', labelKey: 'contacts.table.lifecycle', defaultVisible: true },
-  { id: 'leadStatus', labelKey: 'contacts.table.leadStatus', defaultVisible: false },
+  { id: 'lastActivity', labelKey: 'activityDates.lastActivity', defaultVisible: true },
+  { id: 'leadStatus', labelKey: 'contacts.table.leadStatus', defaultVisible: true },
+  { id: 'created', labelKey: 'contacts.table.created', defaultVisible: true },
+  { id: 'lifecycle', labelKey: 'contacts.table.lifecycle', defaultVisible: false },
   { id: 'source', labelKey: 'contacts.table.source', defaultVisible: false },
   // Propiedades de fábrica de C8 (ocultas por defecto; con el nombre propio si lo tienen).
   { id: 'mobilePhone', labelKey: 'contacts.form.mobilePhone', defaultVisible: false },
@@ -30,47 +40,47 @@ export const CONTACT_COLUMNS: readonly ColumnSpec[] = [
   { id: 'timeZone', labelKey: 'contacts.form.timeZone', defaultVisible: false },
   { id: 'linkedinUrl', labelKey: 'contacts.form.linkedinUrl', defaultVisible: false },
   { id: 'score', labelKey: 'scoring.column', defaultVisible: false },
-  { id: 'tags', labelKey: 'tags.column', defaultVisible: true },
-  { id: 'owner', labelKey: 'contacts.form.owner', defaultVisible: true },
-  { id: 'created', labelKey: 'contacts.table.created', defaultVisible: true },
-  { id: 'lastActivity', labelKey: 'activityDates.lastActivity', defaultVisible: false },
+  { id: 'tags', labelKey: 'tags.column', defaultVisible: false },
   { id: 'lastContacted', labelKey: 'activityDates.lastContacted', defaultVisible: false },
   { id: 'nextActivity', labelKey: 'activityDates.nextActivity', defaultVisible: false },
   { id: 'recordId', labelKey: 'recordId.label', defaultVisible: false },
 ];
 
 export const COMPANY_COLUMNS: readonly ColumnSpec[] = [
+  // HubSpot: Company name, Company owner, Create date, Phone number, Last activity date, City, Country/Region, Industry
+  // (ciudad y país van juntos en Ubicación).
   { id: 'name', labelKey: 'companies.table.name', defaultVisible: true },
-  { id: 'domain', labelKey: 'companies.table.domain', defaultVisible: true },
-  { id: 'industry', labelKey: 'companies.table.industry', defaultVisible: true },
-  { id: 'phone', labelKey: 'companies.table.phone', defaultVisible: false },
-  { id: 'location', labelKey: 'companies.table.location', defaultVisible: true },
-  { id: 'contacts', labelKey: 'companies.table.contacts', defaultVisible: true },
-  { id: 'deals', labelKey: 'deals.title', defaultVisible: true },
-  { id: 'lifecycle', labelKey: 'companies.table.lifecycle', defaultVisible: true },
-  { id: 'tags', labelKey: 'tags.column', defaultVisible: true },
   { id: 'owner', labelKey: 'companies.form.owner', defaultVisible: true },
+  { id: 'created', labelKey: 'companies.table.created', defaultVisible: true },
+  { id: 'phone', labelKey: 'companies.table.phone', defaultVisible: true },
+  { id: 'lastActivity', labelKey: 'activityDates.lastActivity', defaultVisible: true },
+  { id: 'location', labelKey: 'companies.table.location', defaultVisible: true },
+  { id: 'industry', labelKey: 'companies.table.industry', defaultVisible: true },
+  { id: 'domain', labelKey: 'companies.table.domain', defaultVisible: false },
+  { id: 'contacts', labelKey: 'companies.table.contacts', defaultVisible: false },
+  { id: 'deals', labelKey: 'deals.title', defaultVisible: false },
+  { id: 'lifecycle', labelKey: 'companies.table.lifecycle', defaultVisible: false },
+  { id: 'tags', labelKey: 'tags.column', defaultVisible: false },
   { id: 'parent', labelKey: 'companies.detail.parent', defaultVisible: false },
-  { id: 'created', labelKey: 'companies.table.created', defaultVisible: false },
-  { id: 'lastActivity', labelKey: 'activityDates.lastActivity', defaultVisible: false },
   { id: 'lastContacted', labelKey: 'activityDates.lastContacted', defaultVisible: false },
   { id: 'nextActivity', labelKey: 'activityDates.nextActivity', defaultVisible: false },
   { id: 'recordId', labelKey: 'recordId.label', defaultVisible: false },
 ];
 
 export const DEAL_COLUMNS: readonly ColumnSpec[] = [
+  // HubSpot: Deal name, Deal stage, Close date, Deal owner, Amount.
   { id: 'name', labelKey: 'deals.table.name', defaultVisible: true },
-  { id: 'amount', labelKey: 'deals.table.amount', defaultVisible: true },
   { id: 'stage', labelKey: 'deals.table.stage', defaultVisible: true },
-  { id: 'priority', labelKey: 'deals.table.priority', defaultVisible: true },
-  { id: 'source', labelKey: 'deals.table.source', defaultVisible: false },
   { id: 'closeDate', labelKey: 'deals.table.closeDate', defaultVisible: true },
+  { id: 'owner', labelKey: 'deals.form.owner', defaultVisible: true },
+  { id: 'amount', labelKey: 'deals.table.amount', defaultVisible: true },
+  { id: 'priority', labelKey: 'deals.table.priority', defaultVisible: false },
+  { id: 'source', labelKey: 'deals.table.source', defaultVisible: false },
   { id: 'age', labelKey: 'deals.table.age', defaultVisible: false },
   { id: 'contacts', labelKey: 'deals.table.contacts', defaultVisible: false },
-  { id: 'company', labelKey: 'deals.detail.company', defaultVisible: true },
-  { id: 'tags', labelKey: 'tags.column', defaultVisible: true },
-  { id: 'owner', labelKey: 'deals.form.owner', defaultVisible: true },
-  { id: 'created', labelKey: 'deals.table.created', defaultVisible: true },
+  { id: 'company', labelKey: 'deals.detail.company', defaultVisible: false },
+  { id: 'tags', labelKey: 'tags.column', defaultVisible: false },
+  { id: 'created', labelKey: 'deals.table.created', defaultVisible: false },
   { id: 'lastActivity', labelKey: 'activityDates.lastActivity', defaultVisible: false },
   { id: 'lastContacted', labelKey: 'activityDates.lastContacted', defaultVisible: false },
   { id: 'nextActivity', labelKey: 'activityDates.nextActivity', defaultVisible: false },

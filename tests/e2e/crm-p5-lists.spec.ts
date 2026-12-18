@@ -93,7 +93,7 @@ test.describe('select all matching and bulk tasks', () => {
     const p = pipelines[0];
     const stage = p.stages.find((s) => !s.is_won && !s.is_lost)!;
     await json(request.post('/api/crm/deals', { data: { name: `P5 deal ${tag}`, pipelineId: p.id, stageId: stage.id, amount: 100 } }));
-    await page.goto(`/en/app/crm/deals?pipeline=${p.id}&view=table&q=${tag}`, { waitUntil: 'networkidle' });
+    await page.goto(`/en/app/crm/deals?pipeline=${p.id}&view=table&q=${tag}&cols=name,stage,amount,priority`, { waitUntil: 'networkidle' });
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first().getByTestId('record-name')).toHaveText(`P5 deal ${tag}`);
     await rows(page).first().locator('input.row-check').check();
