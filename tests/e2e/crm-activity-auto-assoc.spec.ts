@@ -22,18 +22,18 @@ async function ok<T = Record<string, unknown>>(res: Promise<APIResponse>): Promi
 type Stage = { id: string; is_won: number; is_lost: number };
 
 /** Una empresa, un contacto con esa empresa principal, un deal abierto y uno ganado más nuevo (que no cuenta). */
-async function seed(request: APIRequestContext, tag: string) {
+async function seed(request: APIRequestContext, tag: string, long = '') {
   // Un pipeline propio con una etapa abierta y una ganada.
   const pipeline = await ok<{ id: string }>(request.post('/api/crm/pipelines', { data: { name: `Auto ${tag}`.slice(0, 120) } }));
   const open = await ok<Stage>(request.post(`/api/crm/pipelines/${pipeline.id}/stages`, { data: { name: 'Open' } }));
   const won = await ok<Stage>(request.post(`/api/crm/pipelines/${pipeline.id}/stages`, { data: { name: 'Won' } }));
   await ok(request.patch(`/api/crm/stages/${won.id}`, { data: { isWon: true } }));
-  const company = await ok<{ id: string }>(request.post('/api/crm/companies', { data: { name: `Auto Co ${tag}` } }));
+  const company = await ok<{ id: string }>(request.post('/api/crm/companies', { data: { name: `Auto Co ${tag}${long}` } }));
   const contact = await ok<{ id: string }>(
     request.post('/api/crm/contacts', { data: { firstName: 'Ada', lastName: `Assoc ${tag}`, email: `aa-${tag}@auto-assoc-e2e.io`, companyId: company.id } }),
   );
   const openDeal = await ok<{ id: string }>(
-    request.post('/api/crm/deals', { data: { name: `Open deal ${tag}`, pipelineId: pipeline.id, stageId: open.id, contactIds: [contact.id], amount: 10 } }),
+    request.post('/api/crm/deals', { data: { name: `Open deal ${tag}${long}`, pipelineId: pipeline.id, stageId: open.id, contactIds: [contact.id], amount: 10 } }),
   );
   await ok(request.post('/api/crm/deals', { data: { name: `Won deal ${tag}`, pipelineId: pipeline.id, stageId: won.id, contactIds: [contact.id], amount: 10 } }));
   return { company, contact, openDeal };
@@ -118,7 +118,7 @@ test('el composer con "Asociar también a" en los cinco aspectos, claro y oscuro
   await ok(setup.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'Looks', locale: 'en', apps: ['crm'] } }));
   await setup.request.post('/api/tours', { data: { kind: 'off', off: true } });
   // Nombres largos: tienen que cortarse con puntos suspensivos, sin empujar el composer.
-  const s = await seed(setup.request, `${tag} with a very long name for the regional enterprise expansion`);
+  const s = await seed(setup.request, tag, ' with a very long name for the regional enterprise expansion');
   await setup.close();
 
   for (const look of LOOKS) {
