@@ -1699,9 +1699,7 @@ export default function InboxApp(props: {
                 </svg>
               </button>
             )}
-            {/* La agenda del día (los calendarios conectados en Cal): components/inbox/InboxAgenda.tsx. */}
-            <AgendaButton />
-            {/* Los destacados de todos los chats, como "Mensajes destacados" de WhatsApp Web (lo mismo que en Lines). */}
+            {/* Los destacados de todos los chats, como "Mensajes destacados" de WhatsApp Web (lo mismo que en Lines). Antes de la agenda: su panel se abre alineado a ese botón, al final de la fila. */}
             <StarredAllButton
               endpoint="/api/inbox/starred"
               buttonClassName="btn btn-ghost btn-sm ib-agenda-btn"
@@ -1710,6 +1708,8 @@ export default function InboxApp(props: {
               onOpen={(it) => openHit({ threadId: it.chatId, id: it.id })}
               unstar={async (it) => (await api(`/api/inbox/messages/${encodeURIComponent(it.id)}`, { method: 'PATCH', json: { action: 'unstar' } })).ok}
             />
+            {/* La agenda del día (los calendarios conectados en Cal): components/inbox/InboxAgenda.tsx. */}
+            <AgendaButton />
             </div>
           )}
           {tabView && !q && (
