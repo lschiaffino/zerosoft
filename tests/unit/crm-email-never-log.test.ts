@@ -4,11 +4,14 @@ import { getDb } from '@/lib/db';
 import type { ParsedGmailMessage } from '@/lib/gmail';
 import {
   getNeverLog,
+  getNeverLogFor,
+  getPersonalNeverLog,
   isNeverLogged,
   neverLogFilter,
   normalizeNeverLog,
   parseNeverLogEntry,
   setNeverLog,
+  setPersonalNeverLog,
 } from '@/lib/crm-email-never-log';
 import { storeGmailMessage } from '@/lib/crm-email-sync';
 import { logExtensionEmail, trackExtensionEmail } from '@/lib/crm-extension';
@@ -164,5 +167,54 @@ describe('lista "Nunca registrar" al registrar emails', () => {
     expect(tracked.ok && tracked.createdContact).toBe(false);
     // Sin destinatarios sigue siendo "falta destinatario", no la lista.
     expect(await trackExtensionEmail(actor, { to: ws.email })).toEqual({ ok: false, error: 'missing_recipient' });
+  });
+});
+
+describe('lista "Nunca registrar" personal', () => {
+  it('se guarda por persona y workspace, y se suma a la del workspace solo para esa persona', async () => {
+    const ws = await makeUser('nl');
+    const ana = await makeUser('nl');
+    const beto = await makeUser('nl');
+    const other = await makeUser('nl');
+    expect(await getPersonalNeverLog(ws.id, ana.id)).toEqual([]);
+    await setNeverLog(ws.id, ['cliente.test']);
+    await setPersonalNeverLog(ws.id, ana.id, ['amigo.test', 'cliente.test']);
+    expect(await getPersonalNeverLog(ws.id, ana.id)).toEqual(['amigo.test', 'cliente.test']);
+    // Otra persona y otro workspace no la ven.
+    expect(await getPersonalNeverLog(ws.id, beto.id)).toEqual([]);
+    expect(await getPersonalNeverLog(other.id, ana.id)).toEqual([]);
+    // Unión sin repetidos para Ana; Beto tiene solo la del workspace.
+    expect(await getNeverLogFor(ws.id, ana.id)).toEqual(['cliente.test', 'amigo.test']);
+    expect(await getNeverLogFor(ws.id, beto.id)).toEqual(['cliente.test']);
+    // Se reemplaza entera.
+    await setPersonalNeverLog(ws.id, ana.id, []);
+    expect(await getNeverLogFor(ws.id, ana.id)).toEqual(['cliente.test']);
+  });
+
+  it('sync de Gmail/Outlook: el buzón de la persona saltea su lista; el de otra persona no', async () => {
+    const ws = await makeUser('nl');
+    const ana = await makeUser('nl');
+    const beto = await makeUser('nl');
+    const friend = await createContact(ws.id, { firstName: 'Amiga', email: 'eva@amigo.test' });
+    await setPersonalNeverLog(ws.id, ana.id, ['amigo.test']);
+
+    const fromAna = gmailMsg({ from: 'ana@mio.test', to: 'eva@amigo.test', labelIds: ['SENT'] });
+    expect(await storeGmailMessage(ws.id, ana.id, 'ana@mio.test', fromAna)).toBe(false);
+    expect(await emailContacts(ws.id, fromAna.id)).toEqual([]);
+
+    const fromBeto = gmailMsg({ from: 'beto@mio.test', to: 'eva@amigo.test', labelIds: ['SENT'] });
+    expect(await storeGmailMessage(ws.id, beto.id, 'beto@mio.test', fromBeto)).toBe(true);
+    expect(await emailContacts(ws.id, fromBeto.id)).toEqual([friend.id]);
+  });
+
+  it('extensión: respeta la lista personal de quien registra', async () => {
+    const ws = await makeUser('nl');
+    const ana = await makeUser('nl');
+    await createContact(ws.id, { firstName: 'Amiga', email: 'eva@amigo.test' });
+    await setPersonalNeverLog(ws.id, ana.id, ['eva@amigo.test']);
+    const asAna = { workspaceId: ws.id, personId: ana.id, scope: undefined };
+    expect(await trackExtensionEmail(asAna, { to: 'eva@amigo.test' })).toEqual({ ok: false, error: 'never_log' });
+    const asOwner = { workspaceId: ws.id, personId: ws.id, scope: undefined };
+    expect((await trackExtensionEmail(asOwner, { to: 'eva@amigo.test' })).ok).toBe(true);
   });
 });

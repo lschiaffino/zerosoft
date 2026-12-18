@@ -1502,6 +1502,8 @@
     "neverLogInvalid": "Estas líneas no son una dirección ni un dominio: {list}",
     "neverLogTooMany": "La lista puede tener hasta {max} entradas.",
     "neverLogCount": "{count, plural, =0 {La lista está vacía.} one {# entrada} other {# entradas}}",
+    "neverLogPersonalTitle": "Tu lista de nunca registrar",
+    "neverLogPersonalDesc": "Solo para tus emails: tu sync de Gmail u Outlook, la extensión de Gmail y tu dirección BCC también saltean estas direcciones y dominios, además de la lista del workspace. No cambia lo que se registra de los emails de los demás.",
     "bccTitle": "Dirección BCC y de reenvío",
     "bccDesc": "Registrá emails desde cualquier cliente de correo. Poné tu dirección en CCO al mandar un email, o reenviale un email que recibiste. El email aparece en el timeline de los contactos que están en él, y de sus empresas y negocios.",
     "bccAddressLabel": "Tu dirección BCC",

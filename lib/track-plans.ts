@@ -526,6 +526,8 @@ export async function deletePlan(id: string): Promise<boolean> {
   await db.prepare("DELETE FROM track_documents WHERE entity_type = 'plan' AND entity_id = ?").run(id);
   // Su canal de Slack deja de estar vinculado (el canal sigue en Slack).
   await db.prepare('DELETE FROM track_plan_slack_channels WHERE plan_id = ?').run(id);
+  // Sus dependencias con otros projects se van con él.
+  await db.prepare('DELETE FROM track_plan_dependencies WHERE blocker_id = ? OR blocked_id = ?').run(id, id);
   const res = await db.prepare('DELETE FROM track_plans WHERE id = ?').run(id);
   return res.changes > 0;
 }

@@ -126,6 +126,14 @@ export const planUpdateReactionSchema = z.object({
 export const planFollowSchema = z.object({ following: z.boolean() });
 
 /**
+ * Dependencia con otro project (como Linear): `blocked_by` = el otro bloquea a
+ * este; `blocking` = este bloquea al otro.
+ */
+export const PLAN_DEPENDENCY_TYPES = ['blocked_by', 'blocking'] as const;
+export type PlanDependencyType = (typeof PLAN_DEPENDENCY_TYPES)[number];
+export const planDependencySchema = z.object({ otherId: id, type: z.enum(PLAN_DEPENDENCY_TYPES) });
+
+/**
  * Documento de un project o iniciativa: `pageId` suma una página de Docs que
  * ya existe; sin `pageId`, crea una nueva con `title` (puede ir vacío).
  */

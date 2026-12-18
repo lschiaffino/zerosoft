@@ -78,6 +78,7 @@ import * as r_crm_documents_id_444a97 from "@/lib/routes/crm/documents/[id]/rout
 import * as r_crm_documents_id_file_183bb4 from "@/lib/routes/crm/documents/[id]/file/route";
 import * as r_crm_documents_id_links_ebe6e3 from "@/lib/routes/crm/documents/[id]/links/route";
 import * as r_crm_email_settings_cf1795 from "@/app/api/crm/email-settings/route";
+import * as r_crm_email_settings_personal_063977 from "@/app/api/crm/email-settings/personal/route";
 import * as r_crm_email_templates_2f72b2 from "@/app/api/crm/email-templates/route";
 import * as r_crm_email_templates_id_f189f8 from "@/lib/routes/crm/email-templates/[id]/route";
 import * as r_crm_email_templates_preview_86a0df from "@/app/api/crm/email-templates/preview/route";
@@ -298,6 +299,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/documents/[id]/file": r_crm_documents_id_file_183bb4,
   "/api/crm/documents/[id]/links": r_crm_documents_id_links_ebe6e3,
   "/api/crm/email-settings": r_crm_email_settings_cf1795,
+  "/api/crm/email-settings/personal": r_crm_email_settings_personal_063977,
   "/api/crm/email-templates": r_crm_email_templates_2f72b2,
   "/api/crm/email-templates/[id]": r_crm_email_templates_id_f189f8,
   "/api/crm/email-templates/preview": r_crm_email_templates_preview_86a0df,

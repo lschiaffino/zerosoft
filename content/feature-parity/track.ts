@@ -278,6 +278,18 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'project-dependencies',
+      area: 'planning',
+      label: { en: 'Dependencies between projects', es: 'Dependencias entre projects', pt: 'Dependências entre projects' },
+      detail: {
+        en: 'Blocked by and blocking on the project page, with a warning when the blocking project ends after the blocked one starts; lines between bars on the roadmap, red when the dates do not fit, that follow a bar while it is dragged; no loops. Missing next to Linear: dependencies anchored to a milestone, and the Linear importer does not bring them yet',
+        es: 'Bloqueado por y bloquea a en la página del project, con aviso cuando el que bloquea termina después de que empieza el bloqueado; líneas entre barras en el roadmap, en rojo cuando las fechas no cierran, que siguen a la barra mientras se arrastra; sin círculos. Falta frente a Linear: dependencias ancladas a un milestone, y el importador de Linear todavía no las trae',
+        pt: 'Bloqueado por e bloqueia na página do project, com aviso quando o que bloqueia termina depois que o bloqueado começa; linhas entre barras no roadmap, em vermelho quando as datas não batem, que acompanham a barra enquanto é arrastada; sem ciclos. Falta em relação ao Linear: dependências ancoradas a um milestone, e o importador do Linear ainda não as traz',
+      },
+      status: 'partial',
+      competitorHas: true,
+    },
+    {
       id: 'triage',
       area: 'planning',
       label: { en: 'Triage: accept, decline, mark duplicate', es: 'Triage: aceptar, rechazar, marcar duplicado', pt: 'Triage: aceitar, recusar, marcar duplicado' },

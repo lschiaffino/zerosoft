@@ -86,6 +86,7 @@ import * as r_track_plans_id_comments_f24dc3 from "@/lib/routes/track/plans/[id]
 import * as r_track_plans_id_comments_commentId_6d7f97 from "@/lib/routes/track/plans/[id]/comments/[commentId]/route";
 import * as r_track_plans_id_comments_commentId_reactions_77b7ae from "@/lib/routes/track/plans/[id]/comments/[commentId]/reactions/route";
 import * as r_track_plans_id_comments_commentId_resolve_2b95da from "@/lib/routes/track/plans/[id]/comments/[commentId]/resolve/route";
+import * as r_track_plans_id_dependencies_630174 from "@/lib/routes/track/plans/[id]/dependencies/route";
 import * as r_track_plans_id_documents_fe43cf from "@/lib/routes/track/plans/[id]/documents/route";
 import * as r_track_plans_id_documents_pageId_574a8e from "@/lib/routes/track/plans/[id]/documents/[pageId]/route";
 import * as r_track_plans_id_follow_9d4061 from "@/lib/routes/track/plans/[id]/follow/route";
@@ -219,6 +220,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/plans/[id]/comments/[commentId]": r_track_plans_id_comments_commentId_6d7f97,
   "/api/track/plans/[id]/comments/[commentId]/reactions": r_track_plans_id_comments_commentId_reactions_77b7ae,
   "/api/track/plans/[id]/comments/[commentId]/resolve": r_track_plans_id_comments_commentId_resolve_2b95da,
+  "/api/track/plans/[id]/dependencies": r_track_plans_id_dependencies_630174,
   "/api/track/plans/[id]/documents": r_track_plans_id_documents_fe43cf,
   "/api/track/plans/[id]/documents/[pageId]": r_track_plans_id_documents_pageId_574a8e,
   "/api/track/plans/[id]/follow": r_track_plans_id_follow_9d4061,

@@ -24,7 +24,7 @@ import {
 import { BODY_TEXT_MAX, dbNow, htmlToText, sanitizeEmailHtml } from './crm-email';
 import { emitEvent } from './events';
 import { parseBounce } from './crm-email-bounce';
-import { getNeverLog, neverLogFilter } from './crm-email-never-log';
+import { getNeverLogFor, neverLogFilter } from './crm-email-never-log';
 import { contactsByEmails } from './crm-contact-email';
 
 const LOCK_MS = 10 * 60_000;
@@ -149,10 +149,10 @@ export async function storeGmailMessage(
     }
   }
 
-  // Lista "Nunca registrar" del workspace: sin esas direcciones (o nada, si el remitente está).
+  // Lista "Nunca registrar" del workspace y la de la dueña del buzón: sin esas direcciones (o nada, si el remitente está).
   const participants = neverLogFilter(
     { from: from[0], outbound, participants: [...new Set([...from, ...to, ...cc])].filter((e) => e !== mailbox) },
-    await getNeverLog(userId),
+    await getNeverLogFor(userId, personId),
   );
   if (!participants) return false;
   const contacts = await contactsByEmail(userId, participants);
