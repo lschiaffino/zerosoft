@@ -181,6 +181,8 @@ export const trendsQuerySchema = z.object({
   compare: z.boolean().default(false),
   filters: filtersSchema,
   cohortId: z.string().max(64).nullable().optional(),
+  /** Excluir a la gente de la cohorte en lugar de quedarse solo con ella. */
+  cohortNegate: z.boolean().optional(),
   display: z.enum(TREND_DISPLAYS).default('line'),
   /** Fórmula sobre las series por letra: 'A / B * 100'. */
   formula: z.string().trim().max(200).nullable().optional(),
@@ -242,6 +244,8 @@ export const funnelQuerySchema = z.object({
   dateRange: dateRangeSchema.default({ from: '-30d' }),
   filters: filtersSchema,
   cohortId: z.string().max(64).nullable().optional(),
+  /** Excluir a la gente de la cohorte en lugar de quedarse solo con ella. */
+  cohortNegate: z.boolean().optional(),
   /** Contar grupos (empresa, equipo) en lugar de personas. */
   groupType: propertyKeySchema.nullable().optional(),
   /** Contar sesiones en lugar de personas. */
@@ -266,6 +270,8 @@ export const retentionQuerySchema = z.object({
   periods: z.number().int().min(2).max(24).default(8),
   filters: filtersSchema,
   cohortId: z.string().max(64).nullable().optional(),
+  /** Excluir a la gente de la cohorte en lugar de quedarse solo con ella. */
+  cohortNegate: z.boolean().optional(),
   excludeInternal: z.boolean().optional(),
   /** Quién entra en una cohorte. Sin valor: la primera vez dentro del rango. */
   type: z.enum(RETENTION_TYPES).optional(),
@@ -315,6 +321,8 @@ export const stickinessQuerySchema = z.object({
   dateRange: dateRangeSchema.default({ from: '-30d' }),
   filters: filtersSchema,
   cohortId: z.string().max(64).nullable().optional(),
+  /** Excluir a la gente de la cohorte en lugar de quedarse solo con ella. */
+  cohortNegate: z.boolean().optional(),
   excludeInternal: z.boolean().optional(),
 });
 export type StickinessQuery = z.infer<typeof stickinessQuerySchema>;
@@ -327,6 +335,8 @@ export const lifecycleQuerySchema = z.object({
   dateRange: dateRangeSchema.default({ from: '-30d' }),
   filters: filtersSchema,
   cohortId: z.string().max(64).nullable().optional(),
+  /** Excluir a la gente de la cohorte en lugar de quedarse solo con ella. */
+  cohortNegate: z.boolean().optional(),
   excludeInternal: z.boolean().optional(),
 });
 export type LifecycleQuery = z.infer<typeof lifecycleQuerySchema>;
