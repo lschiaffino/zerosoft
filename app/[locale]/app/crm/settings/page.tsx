@@ -41,7 +41,7 @@ import OutlookPanel from '@/components/crm/OutlookPanel';
 import VoicePanel from '@/components/crm/VoicePanel';
 import EmailTrackingSetting from '@/components/crm/EmailTrackingSetting';
 import NeverLogSetting from '@/components/crm/NeverLogSetting';
-import { getNeverLog } from '@/lib/crm-email-never-log';
+import { getNeverLog, getPersonalNeverLog } from '@/lib/crm-email-never-log';
 import BccAddressSetting from '@/components/crm/BccAddressSetting';
 import { getBccDeal, getBccUnknown, getCrmBccAddress } from '@/lib/crm-bcc';
 import ExtensionPanel from '@/components/crm/ExtensionPanel';
@@ -520,13 +520,15 @@ export default async function CrmSettingsPage(props: {
     // Gmail es personal: el de la persona logueada (no el del dueño del workspace).
     const gmail = await getIntegration(realUserId(user), 'gmail');
     const outlook = await getIntegration(realUserId(user), OUTLOOK_PROVIDER);
-    const [mailbox, emailSettings, apps, outlookSync, voiceSettings, neverLog, bcc, bccUnknown, bccDeal] = await Promise.all([
+    const [mailbox, emailSettings, apps, outlookSync, voiceSettings, neverLog, myNeverLog, bcc, bccUnknown, bccDeal] = await Promise.all([
       gmail ? getMailboxSync(user.id, realUserId(user)) : Promise.resolve(null),
       getEmailSettings(user.id),
       listApps(user.id),
       outlook ? getOutlookSync(user.id, realUserId(user)) : Promise.resolve(null),
       getVoiceSettings(user.id),
       getNeverLog(user.id),
+      // La lista personal es de quien está logueado, como su Gmail.
+      getPersonalNeverLog(user.id, realUserId(user)),
       // La dirección BCC es personal, como Gmail: la de la persona logueada.
       getCrmBccAddress(user.id, realUserId(user)),
       getBccUnknown(user.id),
@@ -579,6 +581,9 @@ export default async function CrmSettingsPage(props: {
         </FormSection>
         <FormSection setting="crm-never-log" title={t('settings.neverLogTitle')} description={t('settings.neverLogDesc')}>
           <NeverLogSetting initial={neverLog} canEdit={admin} />
+        </FormSection>
+        <FormSection setting="crm-never-log-personal" title={t('settings.neverLogPersonalTitle')} description={t('settings.neverLogPersonalDesc')}>
+          <NeverLogSetting initial={myNeverLog} canEdit scope="personal" />
         </FormSection>
         <FormSection setting="crm-bcc" title={t('settings.bccTitle')} description={t('settings.bccDesc')}>
           <BccAddressSetting address={bcc.address} unknown={bccUnknown} deal={bccDeal} canEdit={admin} />
