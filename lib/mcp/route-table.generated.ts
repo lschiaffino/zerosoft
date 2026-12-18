@@ -442,6 +442,7 @@ const PATHS: string[] = [
   "/api/crm/documents/[id]/file",
   "/api/crm/documents/[id]/links",
   "/api/crm/email-settings",
+  "/api/crm/email-settings/personal",
   "/api/crm/email-templates",
   "/api/crm/email-templates/[id]",
   "/api/crm/email-templates/preview",

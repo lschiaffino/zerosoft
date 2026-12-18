@@ -5,7 +5,8 @@ import { e2eDb } from './helpers/db';
  * CRM › Ajustes › Integraciones › Nunca registrar (como el "Never log" de
  * HubSpot): el admin guarda direcciones y dominios, una por línea; una línea
  * que no es dirección ni dominio se avisa y no se guarda. Un miembro la ve sin
- * poder editarla. A 1280 y 390, sin scroll lateral. Los dominios son únicos de
+ * poder editarla, y guarda la suya personal sin tocar la del workspace ni la
+ * de otros. A 1280 y 390, sin scroll lateral. Los dominios son únicos de
  * cada corrida y la lista del workspace demo vuelve a como estaba.
  */
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -102,6 +103,55 @@ for (const width of [1280, 390] as const) {
     await expect(page.locator('[data-setting="crm-never-log"]').getByTestId('crm-never-log-input')).toHaveValue(
       `nl-${tag}.test\nana@nl-${tag}.example`,
     );
+  });
+}
+
+for (const width of [1280, 390] as const) {
+  test(`miembro: guarda su lista personal, que no toca la del workspace ni la de otros (${width})`, async ({ browser, request }) => {
+    const tag = uid();
+    const ownerBefore = ((await (await request.get('/api/crm/email-settings/personal')).json()) as { neverLog: string[] }).neverLog;
+    const workspaceBefore = await neverLog(request);
+    const ctx = await member(browser, request);
+    try {
+      const page = await ctx.newPage();
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/en/app/crm/settings?tab=integrations', { waitUntil: 'networkidle' });
+      const section = page.locator('[data-setting="crm-never-log-personal"]');
+      await section.scrollIntoViewIfNeeded();
+      await expect(section.getByRole('heading').first()).toBeVisible();
+      const input = section.getByTestId('crm-never-log-personal-input');
+      await expect(input).toBeEditable();
+      await expect(input).toHaveValue('');
+      const personalSaved = () =>
+        page.waitForResponse((r) => r.url().endsWith('/api/crm/email-settings/personal') && r.request().method() === 'PATCH');
+
+      // Una línea inválida: aviso y no se guarda.
+      await input.fill(`mine-${tag}.test\nno es un dominio`);
+      let res = personalSaved();
+      await section.getByTestId('crm-never-log-personal-save').click();
+      expect((await res).status()).toBe(400);
+      await expect(section.getByTestId('crm-never-log-personal-error')).toBeVisible();
+      await expect(input).toHaveAttribute('aria-invalid', 'true');
+
+      // Válidas: se guardan normalizadas.
+      await input.fill(`*@Mine-${tag}.test\nYo@mine-${tag}.example`);
+      res = personalSaved();
+      await section.getByTestId('crm-never-log-personal-save').click();
+      expect((await res).status()).toBe(200);
+      await expect(section.getByTestId('crm-never-log-personal-error')).toHaveCount(0);
+      await expect(section.getByTestId('crm-never-log-personal').getByRole('status')).toBeVisible();
+      await expect(input).toHaveValue(`mine-${tag}.test\nyo@mine-${tag}.example`);
+      expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
+
+      // Sigue ahí al volver; la del workspace sigue igual y la del owner también.
+      await page.reload({ waitUntil: 'networkidle' });
+      await expect(page.getByTestId('crm-never-log-personal-input')).toHaveValue(`mine-${tag}.test\nyo@mine-${tag}.example`);
+      expect(await neverLog(request)).toEqual(workspaceBefore);
+      const ownerAfter = ((await (await request.get('/api/crm/email-settings/personal')).json()) as { neverLog: string[] }).neverLog;
+      expect(ownerAfter).toEqual(ownerBefore);
+    } finally {
+      await ctx.close();
+    }
   });
 }
 
