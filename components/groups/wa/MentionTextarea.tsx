@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import ComposeFormatBar from './ComposeFormatBar';
 import { formatForKey, formatSelection, type WaFormat } from '@/lib/wa-compose-format';
 
@@ -91,11 +91,26 @@ const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionT
   // `left`: dónde empieza lo elegido (la barra se alinea ahí). Esc la cierra hasta la próxima selección.
   const [bar, setBar] = useState<{ start: number; end: number; left: number } | null>(null);
   const editable = !rest.disabled && !rest.readOnly;
-  const readSelection = (el: HTMLTextAreaElement) => {
+  const readSelection = useCallback((el: HTMLTextAreaElement) => {
     const { selectionStart: s, selectionEnd: e } = el;
-    if (!editable || s === e || document.activeElement !== el) return setBar(null);
+    if (el.disabled || el.readOnly || s === e || document.activeElement !== el) return setBar(null);
     setBar((b) => (b && b.start === s && b.end === e ? b : { start: s, end: e, left: caretLeft(el, s) }));
-  };
+  }, []);
+  // Toda forma de elegir texto: mouse, teclado, "seleccionar todo" del menú, doble toque. El onSelect de React no se
+  // entera de todas (Chrome avisa el cambio de selección de un campo en el campo mismo, no en el documento).
+  useEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    const read = () => readSelection(el);
+    el.addEventListener('select', read);
+    el.addEventListener('selectionchange', read);
+    document.addEventListener('selectionchange', read);
+    return () => {
+      el.removeEventListener('select', read);
+      el.removeEventListener('selectionchange', read);
+      document.removeEventListener('selectionchange', read);
+    };
+  }, [readSelection]);
   const applyFormat = (kind: WaFormat) => {
     const el = area.current;
     if (!el || !editable) return false;
