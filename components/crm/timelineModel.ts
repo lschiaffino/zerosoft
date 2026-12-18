@@ -97,6 +97,41 @@ export function tabCounts(items: ModelItem[], associated: boolean): Record<Timel
   return out;
 }
 
+/** Totales del historial completo que manda el server con la primera página (lib/crm-timeline.ts). */
+export interface TimelineTotals {
+  /** Actividades propias por tipo (sin las que registran un email: esas van dentro de su thread). */
+  own: Record<string, number>;
+  /** Actividades de registros asociados por tipo. */
+  assoc: Record<string, number>;
+  /** Threads de email (cuentan como propios). */
+  threads: number;
+}
+
+/** Tipos cuyos totales manda el server; WhatsApp (chats de Lines) llega entero en la primera página. */
+const TOTAL_TYPES = ['note', 'email', 'call', 'task', 'meeting'] as const;
+
+/**
+ * Contadores de las pestañas con todo el historial, no solo lo cargado: por tipo, el mayor entre lo cargado y
+ * el total del server (lo recién creado puede no estar en el total hasta refrescar), y "Actividad" suma la
+ * diferencia.
+ */
+export function tabCountsWithTotals(
+  items: ModelItem[],
+  associated: boolean,
+  totals: TimelineTotals | null | undefined,
+): Record<TimelineTab, number> {
+  const out = tabCounts(items, associated);
+  if (!totals) return out;
+  for (const t of TOTAL_TYPES) {
+    const total = (totals.own[t] ?? 0) + (associated ? (totals.assoc[t] ?? 0) : 0) + (t === 'email' ? totals.threads : 0);
+    if (total > out[t]) {
+      out.all += total - out[t];
+      out[t] = total;
+    }
+  }
+  return out;
+}
+
 /** Personas que registraron algo en el timeline, por nombre. */
 export function timelineAuthors(items: ModelItem[]): Array<{ id: string; name: string }> {
   const seen = new Map<string, string>();

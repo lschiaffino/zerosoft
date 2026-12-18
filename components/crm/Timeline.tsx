@@ -29,10 +29,11 @@ import {
   applyFilters,
   groupTimeline,
   relativeTime,
-  tabCounts,
+  tabCountsWithTotals,
   timelineAuthors,
   TIMELINE_TYPES,
   type TimelineTab,
+  type TimelineTotals,
   type TimelineType,
 } from './timelineModel';
 import { parseDbUtc } from '@/lib/utils';
@@ -149,8 +150,22 @@ interface TimelineProps {
   currentPersonId?: string;
   /** Hay más actividad que la primera página (GET /api/crm/timeline). */
   hasMore?: boolean;
+  /**
+   * Dónde sigue cada lista y los totales del historial (buildRecordTimeline): las actividades de a 100 y los
+   * threads de email de a 50; null = no quedan. Sin el dato, "Cargar más" pide solo actividades.
+   */
+  paging?: { nextOffset: number | null; nextEmailOffset: number | null; totals: TimelineTotals | null };
   /** Nombres para los cambios de propiedades; sin ellos, solo se ven los de campos propios y el lifecycle automático. */
   changeLabels?: ChangeLabels;
+}
+
+/** Lo que falta cargar con "Cargar más": la siguiente página de actividades y la de threads (null: no quedan). */
+interface MoreState {
+  hasMore: boolean;
+  offset: number | null;
+  emailOffset: number | null;
+  /** Ya se cargó algo aparte de la primera página. */
+  loaded: boolean;
 }
 
 /** Tipos donde el texto acepta @menciones (y avisan). */
@@ -261,6 +276,7 @@ export default function Timeline({
   compose = null,
   currentPersonId,
   hasMore = false,
+  paging,
   changeLabels,
 }: TimelineProps) {
   const t = useTranslations('crm');
@@ -277,20 +293,27 @@ export default function Timeline({
 
   // ---------- Lista y filtros ----------
   const [more, setMore] = useState<TimelineItem[]>([]);
-  const [moreState, setMoreState] = useState<{ hasMore: boolean; offset: number }>({ hasMore, offset: 100 });
+  // Dónde sigue cada lista después de la primera página: actividades (offset) y threads de email (emailOffset).
+  const firstPage = (): MoreState => ({
+    hasMore,
+    offset: paging ? paging.nextOffset : 100,
+    emailOffset: paging ? paging.nextEmailOffset : null,
+    loaded: false,
+  });
+  const [moreState, setMoreState] = useState<MoreState>(firstPage);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState(false);
   useEffect(() => {
     // La primera página volvió del server (router.refresh): lo cargado aparte sigue, sin repetir.
-    setMoreState((s) => (s.offset === 100 ? { hasMore, offset: 100 } : s));
-  }, [hasMore]);
+    setMoreState((s) => (s.loaded ? s : firstPage()));
+  }, [hasMore, paging?.nextOffset, paging?.nextEmailOffset]); // eslint-disable-line react-hooks/exhaustive-deps
   /**
    * Después de un cambio: la primera página vuelve del server y lo cargado con "Cargar más" se descarta
    * (se vuelve a pedir), así nada queda viejo, repetido o salteado por un offset corrido.
    */
   function refresh() {
     setMore([]);
-    setMoreState({ hasMore, offset: 100 });
+    setMoreState(firstPage());
     router.refresh();
   }
   /** Nombre de la propiedad de un cambio; null si la ficha no la nombra (no se muestra). */
@@ -384,7 +407,7 @@ export default function Timeline({
   }
 
   const showAssociated = hasAssociated ? associated : true;
-  const counts = tabCounts(all, showAssociated);
+  const counts = tabCountsWithTotals(all, showAssociated, paging?.totals);
   const hasWhatsapp = all.some((i) => i.type === 'whatsapp');
   const visibleTabs = hasWhatsapp ? [...tabs, 'whatsapp' as const] : tabs;
   const filtered = applyFilters(all, { tab, types, users, query, associated: showAssociated, changes: showChanges, apps: showApps });
@@ -426,23 +449,53 @@ export default function Timeline({
     if (!showApps) chooseApps(true);
   }
 
-  async function loadMore() {
+  /**
+   * "Cargar más": la página siguiente de actividades y de threads. Con `all`, sigue hasta el final del historial
+   * (la búsqueda y el filtro de personas lo piden para encontrar también lo que todavía no se cargó).
+   */
+  async function loadMore(all = false) {
     if (!recordKind || loadingMore) return;
     setLoadingMore(true);
     setMoreError(false);
-    const res = await fetch(`/api/crm/timeline?kind=${recordKind}&id=${encodeURIComponent(recordId)}&offset=${moreState.offset}`).catch(() => null);
-    const data = (await res?.json().catch(() => null)) as { items?: TimelineItem[]; hasMore?: boolean; nextOffset?: number } | null;
-    setLoadingMore(false);
-    if (!res?.ok || !data?.items) {
-      setMoreError(true);
-      return;
+    let state = moreState;
+    const fetched: TimelineItem[] = [];
+    let failed = false;
+    for (let pages = 0; state.hasMore && pages < (all ? 100 : 1); pages++) {
+      const q = new URLSearchParams({ kind: recordKind, id: recordId, offset: state.offset === null ? 'none' : String(state.offset) });
+      if (paging) q.set('emailOffset', state.emailOffset === null ? 'none' : String(state.emailOffset));
+      const res = await fetch(`/api/crm/timeline?${q}`).catch(() => null);
+      const data = (await res?.json().catch(() => null)) as {
+        items?: TimelineItem[];
+        hasMore?: boolean;
+        nextOffset?: number | null;
+        nextEmailOffset?: number | null;
+      } | null;
+      if (!res?.ok || !data?.items) {
+        failed = true;
+        break;
+      }
+      fetched.push(...data.items);
+      state = {
+        hasMore: !!data.hasMore,
+        offset: data.nextOffset === undefined ? (state.offset ?? 0) + 100 : data.nextOffset,
+        emailOffset: data.nextEmailOffset ?? null,
+        loaded: true,
+      };
     }
+    setLoadingMore(false);
+    if (failed) setMoreError(true);
+    if (!fetched.length && !state.loaded) return;
     setMore((m) => {
       const seen = new Set(m.map((x) => x.id));
-      return [...m, ...data.items!.filter((x) => !seen.has(x.id))];
+      return [...m, ...fetched.filter((x) => !seen.has(x.id) && !!seen.add(x.id))];
     });
-    setMoreState({ hasMore: !!data.hasMore, offset: data.nextOffset ?? moreState.offset + 100 });
+    setMoreState(state);
   }
+  // Buscar o filtrar por persona mira todo el historial: trae lo que falta (una vez; si falla, queda el botón).
+  const searching = query.trim() !== '' || users !== null;
+  useEffect(() => {
+    if (searching && moreState.hasMore && !loadingMore && !moreError) void loadMore(true);
+  }, [searching, moreState.hasMore, loadingMore, moreError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- Composer ----------
   const [composing, setComposing] = useState<ComposerKind | null>(null);
@@ -1677,7 +1730,7 @@ export default function Timeline({
 
       {recordKind && moreState.hasMore && (
         <div className="atl-more-row">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={loadMore} disabled={loadingMore} data-testid="timeline-load-more">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadMore()} disabled={loadingMore} data-testid="timeline-load-more">
             {loadingMore ? tl('loading') : tl('loadMore')}
           </button>
           {moreError && <p className="form-error">{tl('loadError')}</p>}

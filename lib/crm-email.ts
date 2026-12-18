@@ -911,7 +911,91 @@ export async function listEmailThreads(
     )
     .all(userId, ...(Array.isArray(arg) ? arg : [arg]), limit)) as CrmEmailRow[];
   if (!rows.length) return { threads: [], activityIds: [] };
+  const threads = await threadsFromRows(rows);
+  return { threads, activityIds: rows.map((r) => r.activity_id).filter((v): v is string => Boolean(v)) };
+}
 
+/** Clave del thread de un email: su thread_id o, si no tiene, el propio email. */
+const THREAD_KEY = "COALESCE(NULLIF(e.thread_id, ''), e.id)";
+
+/** Threads por página en el timeline de la ficha (los mensajes de cada thread vienen enteros). */
+export const EMAIL_THREAD_PAGE = 50;
+
+/**
+ * Una página de threads de los contactos dados (ya filtrados por quien mira), del más reciente al más
+ * viejo, con todos sus mensajes: "Cargar más" del timeline pide la siguiente y llega a todo el historial
+ * sin partir un thread entre dos páginas.
+ */
+export async function listEmailThreadPage(
+  userId: string,
+  contactIds: string[],
+  opts: { offset?: number; limit?: number } = {},
+): Promise<{ threads: EmailThreadView[]; hasMore: boolean; nextOffset: number }> {
+  const offset = Math.max(opts.offset ?? 0, 0);
+  const limit = Math.min(Math.max(opts.limit ?? EMAIL_THREAD_PAGE, 1), 200);
+  const ids = contactIds.slice(0, 2000);
+  if (!ids.length) return { threads: [], hasMore: false, nextOffset: offset };
+  const db = getDb();
+  const marks = ids.map(() => '?').join(',');
+  const keys = (await db
+    .prepare(
+      `SELECT ${THREAD_KEY} AS tk, MAX(e.sent_at) AS last_at FROM crm_emails e
+       JOIN crm_email_contacts ec ON ec.email_id = e.id
+       WHERE ec.user_id = ? AND ec.contact_id IN (${marks})
+       GROUP BY tk ORDER BY last_at DESC, tk DESC LIMIT ? OFFSET ?`,
+    )
+    .all(userId, ...ids, limit + 1, offset)) as Array<{ tk: string }>;
+  const hasMore = keys.length > limit;
+  const page = keys.slice(0, limit).map((k) => k.tk);
+  if (!page.length) return { threads: [], hasMore: false, nextOffset: offset };
+  const rows = (await db
+    .prepare(
+      `SELECT DISTINCT e.* FROM crm_emails e
+       JOIN crm_email_contacts ec ON ec.email_id = e.id
+       WHERE ec.user_id = ? AND ec.contact_id IN (${marks}) AND ${THREAD_KEY} IN (${page.map(() => '?').join(',')})
+       ORDER BY e.sent_at DESC, e.id DESC LIMIT 5000`,
+    )
+    .all(userId, ...ids, ...page)) as CrmEmailRow[];
+  const threads = await threadsFromRows(rows);
+  // El orden de la página (último mensaje primero), aunque dos threads compartan la misma hora.
+  const order = new Map(page.map((k, i) => [k, i]));
+  threads.sort((a, b) => (order.get(a.threadId) ?? 0) - (order.get(b.threadId) ?? 0));
+  return { threads, hasMore, nextOffset: offset + page.length };
+}
+
+/**
+ * Totales del timeline para los contactos dados: cuántos threads hay y los ids de las actividades que
+ * registran sus emails (esas tarjetas no van sueltas: el email sale dentro de su thread).
+ */
+export async function emailTimelineIndex(userId: string, contactIds: string[]): Promise<{ threadCount: number; activityIds: string[] }> {
+  const ids = contactIds.slice(0, 2000);
+  if (!ids.length) return { threadCount: 0, activityIds: [] };
+  const db = getDb();
+  const marks = ids.map(() => '?').join(',');
+  const [count, acts] = await Promise.all([
+    db
+      .prepare(
+        `SELECT COUNT(DISTINCT ${THREAD_KEY}) AS n FROM crm_emails e
+         JOIN crm_email_contacts ec ON ec.email_id = e.id
+         WHERE ec.user_id = ? AND ec.contact_id IN (${marks})`,
+      )
+      .get(userId, ...ids) as Promise<{ n: number } | undefined>,
+    db
+      .prepare(
+        `SELECT DISTINCT e.activity_id AS id FROM crm_emails e
+         JOIN crm_email_contacts ec ON ec.email_id = e.id
+         WHERE ec.user_id = ? AND ec.contact_id IN (${marks}) AND e.activity_id IS NOT NULL AND e.activity_id <> ''
+         LIMIT 20000`,
+      )
+      .all(userId, ...ids) as Promise<Array<{ id: string }>>,
+  ]);
+  return { threadCount: Number(count?.n ?? 0), activityIds: acts.map((r) => r.id) };
+}
+
+/** Los emails (del más nuevo al más viejo) agrupados por thread, con clics y adjuntos. */
+async function threadsFromRows(rows: CrmEmailRow[]): Promise<EmailThreadView[]> {
+  if (!rows.length) return [];
+  const db = getDb();
   const clickRows = (await db
     .prepare(
       `SELECT email_id, url, COUNT(*) AS n FROM crm_email_events
@@ -966,7 +1050,7 @@ export async function listEmailThreads(
     ...t,
     messages: t.messages.sort((a, b) => a.sentAt.localeCompare(b.sentAt)),
   }));
-  return { threads, activityIds: rows.map((r) => r.activity_id).filter((v): v is string => Boolean(v)) };
+  return threads;
 }
 
 /** Item de timeline con un thread de emails. */

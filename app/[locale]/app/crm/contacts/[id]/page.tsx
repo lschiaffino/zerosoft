@@ -584,6 +584,7 @@ export default async function ContactDetailPage(props: {
         recordId={contact.id}
         items={timelineItems}
         hasMore={timelinePage.hasMore}
+        paging={{ nextOffset: timelinePage.nextOffset, nextEmailOffset: timelinePage.nextEmailOffset, totals: timelinePage.totals }}
         currentPersonId={user.actingUser?.id ?? user.id}
         changeLabels={{ fields: historyFields, values: historyValues }}
         emptyLabel={t('contacts.detail.emptyTimeline')}
