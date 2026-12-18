@@ -117,7 +117,8 @@
     "pushPr": "Subir cambios al PR",
     "pushingPr": "Subiendo…",
     "trackIssue": "Issue de Track",
-    "workspaceKey": "clave del workspace"
+    "workspaceKey": "clave del workspace",
+    "cost": "Costo"
   },
   "diff": {
     "truncated": "El diff es demasiado largo para mostrarlo entero: esto es el principio.",
@@ -194,7 +195,9 @@
     "setup_failed": "Falló el comando de preparación del entorno del repo, así que el agente no corrió. Revisalo en los ajustes de Crew.",
     "forbidden": "Solo los dueños y admins del workspace pueden hacer esto.",
     "notes_too_long": "Estas notas no entran en un pedido. Mandá menos o más cortas.",
-    "invalid_key": "Eso no parece una clave de este proveedor. Las de Anthropic empiezan con sk-ant-, las de OpenAI con sk-."
+    "invalid_key": "Eso no parece una clave de este proveedor. Las de Anthropic empiezan con sk-ant-, las de OpenAI con sk-.",
+    "spend_limit_reached": "Este workspace llegó a su tope de gasto mensual en agentes. Una dueña o admin lo puede subir en los ajustes de Crew.",
+    "invalid_limit": "Escribí un monto en dólares, como 50 o 12.50, hasta 100000."
   },
   "follow": {
     "label": "Seguir con el agente",
@@ -254,5 +257,24 @@
     "cancel": "Cancelar",
     "removeTitle": "¿Borrar la clave de {provider}?",
     "removeBody": "Las tareas que arranquen después usan la clave del servidor, o no pueden correr si el servidor no tiene. Las que están corriendo siguen."
+  },
+  "spend": {
+    "title": "Tope de gasto",
+    "desc": "Lo que gastaron los agentes de este workspace este mes, contando cada tarea y cada seguimiento. Con un tope mensual, al llegar no arranca ninguna tarea ni seguimiento nuevo, y una corrida de Claude Code se corta cuando usa lo que queda. Codex solo informa tokens, así que su costo es una estimación.",
+    "descReadOnly": "Lo que gastaron los agentes de este workspace este mes. Dueñas y admins pueden poner un tope mensual.",
+    "month": "Este mes (UTC)",
+    "spentNoLimit": "{spent} gastados, sin tope",
+    "spentOf": "{spent} de {limit}",
+    "estimated": "incluye estimaciones",
+    "reached": "Tope alcanzado: no arrancan tareas ni seguimientos nuevos hasta el mes que viene o hasta que lo subas.",
+    "reachedReadOnly": "Tope alcanzado: no arrancan tareas ni seguimientos nuevos hasta el mes que viene o hasta que una dueña o admin lo suba.",
+    "setBy": "Tope puesto {when} por {name}",
+    "limitLabel": "Tope mensual en dólares",
+    "placeholder": "Sin tope",
+    "hint": "Vacío, sin tope. Cuenta desde el primer día del mes, en UTC.",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "saved": "Guardado",
+    "remove": "Sacar el tope"
   }
 }

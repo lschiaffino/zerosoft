@@ -17,6 +17,7 @@ import { open } from '../secret-box';
 import { branchExists, openPullRequest, pushToBranch, repoInfo } from './github';
 import { collectRun, keySourceFor, knownSecrets, runStatus, runnerState, startRun, stopRun } from './runner';
 import { workspaceModelKeys } from './keys';
+import { assertBudget, recordUsage, taskCost } from './spend';
 import {
   ACTIVE_STATUSES,
   CREW_AGENTS,
@@ -42,6 +43,7 @@ import {
   type KeySource,
   type RepoEnvDto,
   type RepoOption,
+  type TaskCost,
   type TaskDto,
   type TurnDto,
 } from './types';
@@ -276,10 +278,14 @@ async function readable(actor: CrewActor, id: string, own = false): Promise<Task
   return row;
 }
 
-export async function getTask(actor: CrewActor, id: string): Promise<(TaskDto & { log: string; turns: TurnDto[] }) | null> {
+export async function getTask(actor: CrewActor, id: string): Promise<(TaskDto & { log: string; turns: TurnDto[]; cost: TaskCost }) | null> {
   try {
     const row = await readable(actor, id);
-    return { ...taskDto(row, actor), log: row.log_tail ?? '', turns: parseTurns(row.turns) };
+    // Lo que gastó cada ronda (las rondas anteriores están en orden: la i es la ronda i).
+    const { rounds, ...cost } = await taskCost(actor.ws, row.id);
+    const turns = parseTurns(row.turns).map((turn, i) => (rounds.has(i) ? { ...turn, costUsd: rounds.get(i) } : turn));
+    const current = rounds.get(Number(row.round) || 0);
+    return { ...taskDto(row, actor), log: row.log_tail ?? '', turns, cost: current === undefined ? cost : { ...cost, currentUsd: current } };
   } catch (err) {
     if (err instanceof CrewError && err.code === 'not_found') return null;
     throw err;
@@ -357,6 +363,8 @@ export async function createTask(actor: CrewActor, input: CreateInput): Promise<
   const conn = conns.find((c) => reposOf(c).some((r) => r.toLowerCase() === input.repo.toLowerCase()));
   // Solo repos elegidos en una cuenta propia: el acceso sigue a la integración de GitHub.
   if (!conn) throw new CrewError('repo_not_connected', 400);
+  // Con el tope del mes alcanzado no se crean tareas.
+  await assertBudget(actor.ws);
   // El corredor de prueba (e2e) termina solo en segundos: el tope de tareas a la vez es el de producción solo con VMs.
   if ((await activeCount(actor)) >= (runner.fake ? 50 : LIMITS.activePerPerson)) throw new CrewError('too_many_active', 429);
   const token = open(conn.token);
@@ -410,6 +418,9 @@ export async function startTask(id: string): Promise<void> {
     const history = followUp ? parseTurns(row.turns).map((x) => x.prompt) : [];
     // El entorno del repo se lee en cada arranque (un seguimiento usa el de ahora) y queda en la tarea.
     const setup = await repoSetup(row.workspace_id, row.repo);
+    // El tope del mes se mira de nuevo al arrancar (una tarea en cola pudo quedar atrás de otras que lo gastaron), y lo
+    // que queda es el tope de esta ronda para Claude Code.
+    const budgetUsd = await assertBudget(row.workspace_id);
     const handle = await startRun(
       {
         id: row.id,
@@ -423,6 +434,7 @@ export async function startTask(id: string): Promise<void> {
         history,
         restore,
         setup,
+        budgetUsd,
       },
       token,
       keys,
@@ -473,8 +485,10 @@ export async function settleTask(id: string): Promise<boolean> {
   if (!claim.changes) return false;
   const keys = await workspaceModelKeys(row.workspace_id).catch(() => ({}));
   const keySource = (row.key_source === 'workspace' || row.key_source === 'server' ? row.key_source : '') as KeySource;
-  const task = { branch: row.branch, prompt, round, setup: row.setup ?? '', keySource, keys, sandboxName: row.sandbox_name, commandId: row.command_id };
+  const task = { branch: row.branch, prompt, round, setup: row.setup ?? '', keySource, keys, agent: agentOf(row.agent), sandboxName: row.sandbox_name, commandId: row.command_id };
   const result = status.gone ? null : await collectRun(task).catch(() => null);
+  // El gasto de la ronda cuenta para el tope del mes aunque la ronda haya fallado.
+  if (result?.usage) await recordUsage(row, round, result.usage).catch((err) => console.error('[crew] usage', String(err)));
   const { files, dropped } = cleanFiles(result?.files);
   const incomplete = dropped > 0 || (result?.skipped.length ?? 0) > 0;
   const error = status.gone
@@ -585,6 +599,7 @@ export async function followUpTask(actor: CrewActor, id: string, input: { prompt
   if (!runner.ready) throw new CrewError('runner_not_configured', 503);
   if (!runner.agents.includes(agentOf(row.agent))) throw new CrewError('agent_not_available', 400);
   if ((await activeCount(actor)) >= (runner.fake ? 50 : LIMITS.activePerPerson)) throw new CrewError('too_many_active', 429);
+  await assertBudget(actor.ws);
   const turns: TurnDto[] = [
     ...parseTurns(row.turns),
     {

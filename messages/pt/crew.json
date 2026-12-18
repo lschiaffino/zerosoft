@@ -117,7 +117,8 @@
     "pushPr": "Enviar mudanças ao PR",
     "pushingPr": "Enviando…",
     "trackIssue": "Issue do Track",
-    "workspaceKey": "chave do workspace"
+    "workspaceKey": "chave do workspace",
+    "cost": "Custo"
   },
   "diff": {
     "truncated": "O diff é longo demais para mostrar inteiro: este é o começo.",
@@ -194,7 +195,9 @@
     "setup_failed": "O comando de preparação do ambiente do repositório falhou, então o agente não rodou. Confira nas configurações do Crew.",
     "forbidden": "Só donos e admins do workspace podem fazer isso.",
     "notes_too_long": "Estas notas não cabem em um pedido. Mande menos ou mais curtas.",
-    "invalid_key": "Isso não parece uma chave deste provedor. As da Anthropic começam com sk-ant-, as da OpenAI com sk-."
+    "invalid_key": "Isso não parece uma chave deste provedor. As da Anthropic começam com sk-ant-, as da OpenAI com sk-.",
+    "spend_limit_reached": "Este workspace chegou ao limite de gasto mensal com agentes. Uma dona ou admin pode aumentá-lo nas configurações do Crew.",
+    "invalid_limit": "Escreva um valor em dólares, como 50 ou 12.50, até 100000."
   },
   "follow": {
     "label": "Continuar com o agente",
@@ -254,5 +257,24 @@
     "cancel": "Cancelar",
     "removeTitle": "Remover a chave da {provider}?",
     "removeBody": "As tarefas que começarem depois usam a chave do servidor, ou não podem rodar se o servidor não tiver. As que estão rodando continuam."
+  },
+  "spend": {
+    "title": "Limite de gasto",
+    "desc": "O que os agentes deste workspace gastaram este mês, contando cada tarefa e cada acompanhamento. Com um limite mensal, ao chegar nele nenhuma tarefa ou acompanhamento novo começa, e uma execução do Claude Code para quando usa o que resta. O Codex informa só tokens, então o custo dele é uma estimativa.",
+    "descReadOnly": "O que os agentes deste workspace gastaram este mês. Donas e admins podem definir um limite mensal.",
+    "month": "Este mês (UTC)",
+    "spentNoLimit": "{spent} gastos, sem limite",
+    "spentOf": "{spent} de {limit}",
+    "estimated": "inclui estimativas",
+    "reached": "Limite atingido: nenhuma tarefa ou acompanhamento novo começa até o mês que vem ou até você aumentá-lo.",
+    "reachedReadOnly": "Limite atingido: nenhuma tarefa ou acompanhamento novo começa até o mês que vem ou até uma dona ou admin aumentá-lo.",
+    "setBy": "Limite definido {when} por {name}",
+    "limitLabel": "Limite mensal em dólares",
+    "placeholder": "Sem limite",
+    "hint": "Vazio, sem limite. Conta a partir do primeiro dia do mês, em UTC.",
+    "save": "Salvar",
+    "saving": "Salvando…",
+    "saved": "Salvo",
+    "remove": "Tirar o limite"
   }
 }

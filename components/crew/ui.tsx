@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import type { CrewStatus } from '@/lib/crew/types';
 
 export async function api<T = Record<string, unknown>>(url: string, init: RequestInit & { json?: unknown } = {}): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
@@ -63,7 +63,15 @@ const KNOWN_ERRORS = new Set([
   'notes_too_long',
   'forbidden',
   'invalid_key',
+  'spend_limit_reached',
+  'invalid_limit',
 ]);
+
+/** Dólares con centavos en el idioma de la UI (lo que costó una tarea, el gasto del mes). */
+export function useUsd() {
+  const f = useFormatter();
+  return useCallback((usd: number) => f.number(usd, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }), [f]);
+}
 
 /** Texto de un código de error de Crew en el idioma de la UI. */
 export function useErrorText() {

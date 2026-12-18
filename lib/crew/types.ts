@@ -68,6 +68,8 @@ export interface TurnDto {
   log: string;
   startedAt: string | null;
   finishedAt: string | null;
+  /** Lo que gastó esa ronda en dólares (rondas viejas o sin agente: sin dato). */
+  costUsd?: number;
 }
 
 export interface TaskDto {
@@ -465,4 +467,112 @@ export function canPushPr(task: Pick<TaskDto, 'mine' | 'status' | 'round' | 'prR
 export function crewShouldStart(category: string, triage: boolean): boolean {
   if (category === 'done' || category === 'cancelled' || category === 'in_progress') return false;
   return triage || category === 'backlog' || category === 'todo' || !category;
+}
+
+// ---------- Gasto ----------
+
+/**
+ * Lo que gastó una ronda del agente. Claude Code informa el costo al terminar (total_cost_usd); Codex solo informa
+ * los tokens, y el costo se estima con CODEX_USD_PER_MTOK (estimated: true).
+ */
+export interface RunUsage {
+  costUsd: number;
+  inputTokens: number;
+  outputTokens: number;
+  estimated: boolean;
+}
+
+/** Precio de referencia para estimar lo que gasta Codex: dólares por millón de tokens (entrada y salida juntas). */
+export const CODEX_USD_PER_MTOK = 5;
+
+/** Tope mensual más alto que se acepta, en dólares. */
+export const SPEND_LIMIT_MAX_USD = 100_000;
+
+/** El tope del mes y lo gastado, para los ajustes de Crew. */
+export interface SpendDto {
+  /** Tope del mes en dólares, null sin tope. */
+  limitUsd: number | null;
+  /** Lo gastado desde el primer día del mes (UTC), en dólares. */
+  spentUsd: number;
+  /** Parte de lo gastado es una estimación (rondas de Codex). */
+  estimated: boolean;
+  /** Llegó al tope: no arrancan tareas ni seguimientos nuevos hasta el mes que viene o hasta subirlo. */
+  reached: boolean;
+  /** Desde cuándo cuenta (ISO, primer día del mes en UTC). */
+  since: string;
+  updatedAt: string | null;
+  updatedBy: string;
+}
+
+/** Lo que gastó una tarea en todas sus rondas. */
+export interface TaskCost {
+  usd: number;
+  estimated: boolean;
+  /** Lo que gastó la ronda actual (sin dato mientras corre o si el agente no lo informó). */
+  currentUsd?: number;
+}
+
+const nonNeg = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+
+/** El uso que dejó Claude Code (usage.json, escrito por fmt.cjs). null si no tiene la forma esperada. */
+export function cleanUsage(raw: unknown): RunUsage | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.costUsd !== 'number' || !Number.isFinite(r.costUsd) || r.costUsd < 0) return null;
+  return {
+    costUsd: Math.min(r.costUsd, SPEND_LIMIT_MAX_USD),
+    inputTokens: Math.floor(nonNeg(r.inputTokens)),
+    outputTokens: Math.floor(nonNeg(r.outputTokens)),
+    estimated: false,
+  };
+}
+
+/**
+ * Los tokens que informa Codex al terminar ("tokens used: 12,345", o "tokens used" y el número en la línea de abajo),
+ * con el costo estimado. Toma la última vez que aparece. null si no lo dijo.
+ */
+export function codexUsage(log: string): RunUsage | null {
+  const re = /tokens used[:\s]*\n?\s*(\d[\d,.]*)/gi;
+  let last: string | null = null;
+  for (let m = re.exec(log); m; m = re.exec(log)) last = m[1];
+  if (!last) return null;
+  const tokens = Number(last.replace(/[,.]/g, ''));
+  if (!Number.isFinite(tokens) || tokens <= 0) return null;
+  return { costUsd: (tokens * CODEX_USD_PER_MTOK) / 1_000_000, inputTokens: tokens, outputTokens: 0, estimated: true };
+}
+
+/** Dólares a micro-dólares (como se guarda el costo de cada ronda). */
+export function toMicros(usd: number): number {
+  return Math.max(0, Math.round(usd * 1_000_000));
+}
+
+/** El primer instante del mes en UTC (ISO), desde donde cuenta el gasto. */
+export function monthStart(now = new Date()): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+}
+
+/**
+ * Un tope escrito por una persona ("25", "12.50", "12,50", "$40") a centavos. null = sin tope ('' o null); undefined =
+ * no sirve (cero, negativo, más de SPEND_LIMIT_MAX_USD, más de dos decimales o texto).
+ */
+export function parseLimitCents(raw: unknown): number | null | undefined {
+  if (raw === null || raw === '') return null;
+  let n: number;
+  if (typeof raw === 'number') n = raw;
+  else if (typeof raw === 'string') {
+    const s = raw.trim().replace(/^\$\s*/, '').replace(',', '.');
+    if (!s) return null;
+    if (!/^\d+(\.\d{1,2})?$/.test(s)) return undefined;
+    n = Number(s);
+  } else return undefined;
+  if (!Number.isFinite(n) || n <= 0 || n > SPEND_LIMIT_MAX_USD) return undefined;
+  const cents = Math.round(n * 100);
+  if (Math.abs(cents - n * 100) > 1e-6) return undefined;
+  return cents;
+}
+
+/** Lo que queda del tope en dólares, redondeado hacia abajo al centavo (null sin tope; 0 si ya se pasó). */
+export function budgetLeft(limitUsd: number | null, spentUsd: number): number | null {
+  if (limitUsd === null) return null;
+  return Math.max(0, Math.floor((limitUsd - spentUsd) * 100 + 1e-9) / 100);
 }

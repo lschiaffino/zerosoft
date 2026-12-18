@@ -558,3 +558,112 @@ test('clave propia del modelo: guardar desde ajustes, la tarea corre con ella, s
     await page.request.delete('/api/crew/model-keys?provider=anthropic');
   }
 });
+
+test('gasto del mes y tope: el costo de cada tarea, el tope frena tareas y seguimientos, solo lectura para miembros', async ({ page, browser, baseURL }, testInfo) => {
+  test.setTimeout(600_000);
+  const shots = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
+  const spendApi = async () => (await ok<{ spend: { limitUsd: number | null; spentUsd: number; reached: boolean } }>(page.request.get('/api/crew/spend'))).spend;
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  await page.request.put('/api/crew/spend', { data: { limitUsd: null } });
+  try {
+    // Cada tarea suma lo que gastó (el corredor de prueba: 0,42 por ronda) y la ficha lo muestra.
+    const before = (await spendApi()).spentUsd;
+    const task = await createTask(page.request, { prompt: 'Add docs' });
+    await waitDone(page.request, task.id);
+    const { task: done } = await ok<{ task: { cost: { usd: number; estimated: boolean } } }>(page.request.get(`/api/crew/tasks/${task.id}`));
+    expect(done.cost).toMatchObject({ usd: 0.42, estimated: false });
+    expect((await spendApi()).spentUsd).toBeCloseTo(before + 0.42, 6);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto(`/en/app/crew/t/${task.id}`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('crew-task-cost')).toBeVisible();
+
+    // Ajustes: un monto que no sirve da error y no se guarda; Esc lo descarta.
+    await page.goto('/en/app/crew/settings', { waitUntil: 'networkidle' });
+    const spend = page.getByTestId('crew-spend');
+    const input = page.getByTestId('crew-spend-input');
+    await expect(spend).toHaveAttribute('data-limited', 'false');
+    await expect(page.getByTestId('crew-spend-save')).toBeDisabled();
+    await input.fill('ten dollars');
+    await input.press('Enter');
+    await expect(page.getByTestId('crew-spend-error')).toBeVisible();
+    await expect(spend).toHaveAttribute('data-limited', 'false');
+    await input.press('Escape');
+    await expect(input).toHaveValue('');
+
+    // Un tope por debajo de lo gastado: alcanzado, con la barra llena y el aviso.
+    await input.fill('0.01');
+    await input.press('Enter');
+    await expect(spend).toHaveAttribute('data-reached', 'true');
+    await expect(spend).toHaveAttribute('data-limited', 'true');
+    await expect(page.getByTestId('crew-spend-reached')).toBeVisible();
+    await expect(spend.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
+    expect((await spendApi()).limitUsd).toBe(0.01);
+
+    // Con el tope alcanzado no arrancan tareas (tampoco desde el diálogo) ni seguimientos.
+    const blocked = await page.request.post('/api/crew/tasks', { data: { repo: 'acme/web', prompt: 'Over the limit' } });
+    expect(blocked.status()).toBe(402);
+    expect(((await blocked.json()) as { error: string }).error).toBe('spend_limit_reached');
+    const blockedFollow = await page.request.post(`/api/crew/tasks/${task.id}/follow-up`, { data: { prompt: 'More' } });
+    expect(blockedFollow.status()).toBe(402);
+    await page.goto('/en/app/crew?new=1', { waitUntil: 'networkidle' });
+    await page.getByTestId('crew-repo').selectOption('acme/web');
+    await page.getByTestId('crew-prompt').fill('Over the limit from the dialog.');
+    await page.getByTestId('crew-start').click();
+    await expect(page.getByTestId('crew-form-error')).toBeVisible();
+    await expect(page).not.toHaveURL(/\/app\/crew\/t\//);
+    await page.keyboard.press('Escape');
+
+    // El estado alcanzado en los cinco aspectos, claro y oscuro, 1280 y 390, sin scroll lateral.
+    const combos: Array<{ look: (typeof LOOKS)[number]; theme: 'light' | 'dark'; phone: boolean }> = [
+      { look: 'current', theme: 'light', phone: false },
+      { look: 'current', theme: 'dark', phone: false },
+      ...LOOKS.map((look, i) => ({ look, theme: i % 2 ? ('dark' as const) : ('light' as const), phone: true })),
+    ];
+    try {
+      for (const { look, theme, phone } of combos) {
+        await ok(page.request.put('/api/profile/look', { data: { look } }));
+        const ctx = await browser.newContext({ baseURL, viewport: phone ? PHONE : { width: 1280, height: 860 }, ...(phone ? { hasTouch: true, isMobile: true } : {}) });
+        await setTheme(ctx, baseURL!, theme);
+        const p = await ctx.newPage();
+        await p.goto('/en/app/crew/settings', { waitUntil: 'domcontentloaded' });
+        await settle(p);
+        await expect(p.locator('html')).toHaveAttribute('data-look', look);
+        await expect(p.getByTestId('crew-spend')).toHaveAttribute('data-reached', 'true');
+        await check(p, `crew spend ${look} ${theme} ${phone ? 390 : 1280}`, { tap: phone });
+        await p.getByTestId('crew-spend-section').scrollIntoViewIfNeeded();
+        const name = `crew-spend-${look}-${theme}-${phone ? 390 : 1280}.png`;
+        await p.screenshot({ path: shots ? `${shots}/${name}` : testInfo.outputPath(name) });
+        await ctx.close();
+      }
+    } finally {
+      await page.request.put('/api/profile/look', { data: { look: 'current' } });
+    }
+
+    // Un miembro ve el gasto y el tope, y no lo cambia (ni por la API).
+    const ctx = await member(browser, baseURL!);
+    try {
+      const other = await ctx.newPage();
+      await other.goto('/en/app/crew/settings', { waitUntil: 'networkidle' });
+      await expect(other.getByTestId('crew-spend')).toHaveAttribute('data-reached', 'true');
+      await expect(other.getByTestId('crew-spend-input')).toHaveCount(0);
+      expect((await other.request.put('/api/crew/spend', { data: { limitUsd: 1000 } })).status()).toBe(403);
+    } finally {
+      await ctx.close();
+    }
+
+    // Subirlo deja seguir; sacarlo vuelve a sin tope.
+    await page.goto('/en/app/crew/settings', { waitUntil: 'networkidle' });
+    await input.fill('1000');
+    await input.press('Enter');
+    await expect(spend).toHaveAttribute('data-reached', 'false');
+    await expect(page.getByTestId('crew-spend-meta')).toBeVisible();
+    const again = await createTask(page.request, { prompt: 'Under the limit again' });
+    await waitDone(page.request, again.id);
+    await page.getByTestId('crew-spend-remove').click();
+    await expect(spend).toHaveAttribute('data-limited', 'false');
+    expect((await spendApi()).limitUsd).toBeNull();
+  } finally {
+    await page.request.put('/api/crew/spend', { data: { limitUsd: null } });
+  }
+});
