@@ -7,13 +7,14 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import { canFollowUp, canPushPr, cleanNotes, isActive, LIMITS, type DiffNote, type TaskDto, type TurnDto } from '@/lib/crew/types';
+import { canFollowUp, canPushPr, cleanNotes, isActive, LIMITS, type DiffNote, type TaskCost, type TaskDto, type TurnDto } from '@/lib/crew/types';
 import { api, StatusMark, useAgo, useErrorText } from './ui';
 import DiffView from './DiffView';
+import { useUsd } from './SpendLimit';
 
 type Tab = 'terminal' | 'changes';
 type Diff = { patch: string; truncated: boolean; files: Array<{ path: string; status: string }> };
-type FullTask = TaskDto & { log: string; turns: TurnDto[] };
+type FullTask = TaskDto & { log: string; turns: TurnDto[]; cost?: TaskCost };
 
 /**
  * Una tarea: la terminal (la salida del agente en vivo mientras corre, la cola guardada cuando terminó), los cambios
@@ -30,6 +31,7 @@ export interface CrewTrackIssue {
 
 export default function CrewTask({ initial, trackIssue = null }: { initial: FullTask; trackIssue?: CrewTrackIssue | null }) {
   const t = useTranslations('crew');
+  const usd = useUsd();
   const router = useRouter();
   const errorText = useErrorText();
   const ago = useAgo();
@@ -298,6 +300,15 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
             </dd>
           </div>
         )}
+        {task.cost && task.cost.usd > 0 ? (
+          <div>
+            <dt>{t('task.cost')}</dt>
+            <dd className="num" data-testid="crew-task-cost">
+              {usd(task.cost.usd)}
+              {task.cost.estimated ? <span className="ui-help">{` · ${t('spend.estimated')}`}</span> : null}
+            </dd>
+          </div>
+        ) : null}
         {task.filesChanged > 0 && (
           <div>
             <dt>{t('task.changes')}</dt>
@@ -346,6 +357,11 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
                 <div className="cw-turn-head">
                   <span className="cw-turn-name">{i === 0 ? t('task.original') : t('task.followUpN', { n: i })}</span>
                   <StatusMark status={turn.status} />
+                  {turn.costUsd ? (
+                    <span className="ui-help num" data-testid="crew-turn-cost">
+                      {usd(turn.costUsd)}
+                    </span>
+                  ) : null}
                 </div>
                 <p className="cw-prompt-text">{turn.prompt}</p>
                 {turn.error && <p className="cw-turn-error">{errorText(turn.error)}</p>}

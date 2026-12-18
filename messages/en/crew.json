@@ -117,7 +117,8 @@
     "pushPr": "Push changes to PR",
     "pushingPr": "Pushing…",
     "trackIssue": "Track issue",
-    "workspaceKey": "workspace key"
+    "workspaceKey": "workspace key",
+    "cost": "Cost"
   },
   "diff": {
     "truncated": "The diff is too long to show whole: this is the start.",
@@ -194,7 +195,9 @@
     "setup_failed": "The environment setup command of the repository failed, so the agent did not run. Check it in Crew settings.",
     "forbidden": "Only owners and admins of the workspace can do this.",
     "notes_too_long": "These notes don't fit in one request. Send fewer or shorter ones.",
-    "invalid_key": "That does not look like a key for this provider. Anthropic keys start with sk-ant-, OpenAI keys with sk-."
+    "invalid_key": "That does not look like a key for this provider. Anthropic keys start with sk-ant-, OpenAI keys with sk-.",
+    "spend_limit_reached": "This workspace reached its monthly spend limit for agents. An owner or admin can raise it in Crew settings.",
+    "invalid_limit": "Write an amount in dollars, like 50 or 12.50, up to 100000."
   },
   "follow": {
     "label": "Keep going",
@@ -254,5 +257,24 @@
     "cancel": "Cancel",
     "removeTitle": "Remove the {provider} key?",
     "removeBody": "Tasks that start afterwards use the server's key, or cannot run if the server has none. Running tasks keep going."
+  },
+  "spend": {
+    "title": "Spend limit",
+    "desc": "What the agents of this workspace spent this month, counting every task and follow-up. With a monthly limit, no new task or follow-up starts once it is reached, and a Claude Code run stops when it uses up what is left. Codex reports only tokens, so its cost is an estimate.",
+    "descReadOnly": "What the agents of this workspace spent this month. Owners and admins can set a monthly limit.",
+    "month": "This month (UTC)",
+    "spentNoLimit": "{spent} spent, no limit",
+    "spentOf": "{spent} of {limit}",
+    "estimated": "includes estimates",
+    "reached": "Limit reached: no new tasks or follow-ups start until next month or until you raise it.",
+    "reachedReadOnly": "Limit reached: no new tasks or follow-ups start until next month or until an owner or admin raises it.",
+    "setBy": "Limit set {when} by {name}",
+    "limitLabel": "Monthly limit in US dollars",
+    "placeholder": "No limit",
+    "hint": "Leave it empty for no limit. It counts from the first day of the month, in UTC.",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "remove": "Remove limit"
   }
 }

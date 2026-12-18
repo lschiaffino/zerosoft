@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { api, useErrorText } from '@/components/crew/ui';
-import { canFollowUp, canPushPr, isActive, LIMITS, type CrewStatus, type TaskDto, type TurnDto } from '@/lib/crew/types';
+import { canFollowUp, canPushPr, isActive, LIMITS, type CrewStatus, type TaskCost, type TaskDto, type TurnDto } from '@/lib/crew/types';
+import { useUsd } from '@/components/crew/SpendLimit';
 import { reloadIssueCrew } from './IssueCrew';
 
-type FullTask = TaskDto & { log: string; turns: TurnDto[] };
+type FullTask = TaskDto & { log: string; turns: TurnDto[]; cost?: TaskCost };
 
 function Mark({ status }: { status: CrewStatus }) {
   const t = useTranslations('track.crew');
@@ -27,6 +28,7 @@ function Mark({ status }: { status: CrewStatus }) {
  */
 export default function IssueCrewSession({ issueId, task: summary, onClose }: { issueId: string; task: TaskDto; onClose: () => void }) {
   const t = useTranslations('track.crew.session');
+  const usd = useUsd();
   const errorText = useErrorText();
   const [task, setTask] = useState<FullTask | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -128,9 +130,9 @@ export default function IssueCrewSession({ issueId, task: summary, onClose }: { 
     );
   }
 
-  const rounds: Array<{ prompt: string; status: CrewStatus; error: string; log: string; current: boolean }> = [
+  const rounds: Array<{ prompt: string; status: CrewStatus; error: string; log: string; current: boolean; costUsd?: number }> = [
     ...task.turns.map((x) => ({ ...x, current: false })),
-    { prompt: task.currentPrompt, status: task.status, error: task.error, log, current: true },
+    { prompt: task.currentPrompt, status: task.status, error: task.error, log, current: true, costUsd: task.cost?.currentUsd },
   ];
   const canPr = task.mine && task.status === 'done' && task.filesChanged > 0 && !task.prUrl;
   const canPush = canPushPr(task);
@@ -155,6 +157,11 @@ export default function IssueCrewSession({ issueId, task: summary, onClose }: { 
             <div className="track-crew-turn-head">
               <span className="track-crew-turn-name">{i === 0 ? t('request') : t('followUpN', { n: i })}</span>
               <Mark status={r.status} />
+              {r.costUsd ? (
+                <span className="ui-help num" data-testid="track-crew-turn-cost">
+                  {usd(r.costUsd)}
+                </span>
+              ) : null}
             </div>
             <p className="track-crew-turn-prompt">{r.prompt}</p>
             {r.error && !(r.current && isActive(r.status)) ? <p className="track-crew-turn-error">{errorText(r.error)}</p> : null}

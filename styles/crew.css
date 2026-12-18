@@ -158,6 +158,20 @@
 }
 .cw-env-read:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
+/* Gasto y tope del mes (components/crew/SpendLimit.tsx). */
+.cw-spend { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
+.cw-spend-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; min-width: 0; }
+.cw-spend-amount { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.cw-spend-bar { height: 4px; background: var(--subtle); overflow: hidden; }
+.cw-spend-bar > span { display: block; height: 100%; background: var(--accent); }
+.cw-spend-bar[data-reached='true'] > span { background: var(--bad); }
+.cw-spend-reached { margin: 0; }
+.cw-spend-meta { margin: 0; }
+.cw-spend-row { display: flex; align-items: center; gap: 6px; max-width: 220px; }
+.cw-spend-currency { color: var(--muted); font-family: var(--font-data); }
+.cw-spend-input { width: 100%; min-width: 0; font-family: var(--font-data); font-size: 0.8125rem; }
+.cw-spend-hint { margin: 0; }
+
 @media (max-width: 640px) {
   .cw-field-row { grid-template-columns: minmax(0, 1fr); }
   .cw-step { grid-template-columns: 24px minmax(0, 1fr); }

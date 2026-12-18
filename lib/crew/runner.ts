@@ -18,10 +18,11 @@
  *
  * CREW_RUNNER_FAKE=1 (e2e y modo offline): un corredor de mentira, sin red, que "trabaja" unos segundos, imprime
  * unas líneas y deja un cambio en README.md. Un prompt con "[fail]" termina con error; un entorno con "[fail]" en su
- * comando de preparación termina con setup_failed (código 92) sin correr el agente.
+ * comando de preparación termina con setup_failed (código 92) sin correr el agente. Cada ronda que llega a correr el
+ * agente gasta FAKE_COST_USD (con Codex, como estimación por tokens), para probar el gasto y el tope del mes.
  */
 import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, REPO_DIR, RESTORE_SCRIPT, runScript, SETUP_SCRIPT } from './runner-scripts';
-import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunnerMissing, type RunnerState } from './types';
+import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, cleanUsage, codexUsage, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState } from './types';
 
 type SandboxModule = typeof import('@vercel/sandbox');
 type SandboxInstance = Awaited<ReturnType<SandboxModule['Sandbox']['get']>>;
@@ -122,6 +123,8 @@ export interface RunTask {
   restore?: ChangedFile[];
   /** El comando de preparación del entorno del repo (Ajustes de Crew), '' si no tiene. */
   setup?: string;
+  /** Lo que queda del tope mensual del workspace en dólares (null o sin dato: sin tope). */
+  budgetUsd?: number | null;
 }
 
 async function sdk(): Promise<SandboxModule> {
@@ -173,7 +176,7 @@ export async function startRun(task: RunTask, githubToken: string, keys: ModelKe
     if (task.baseSha && baseSha !== task.baseSha) throw new CrewError('branch_failed', 400);
     const restore = task.restore ?? [];
     await sbx.writeFiles([
-      { path: `${CREW_DIR}/run.sh`, content: Buffer.from(runScript(task.agent)) },
+      { path: `${CREW_DIR}/run.sh`, content: Buffer.from(runScript(task.agent, task.budgetUsd ?? null)) },
       { path: `${CREW_DIR}/fmt.cjs`, content: Buffer.from(FMT_SCRIPT) },
       { path: `${CREW_DIR}/collect.cjs`, content: Buffer.from(COLLECT_SCRIPT) },
       { path: `${CREW_DIR}/prompt.txt`, content: Buffer.from(agentPrompt(task.prompt, task.branch, task.history ?? [])) },
@@ -214,6 +217,9 @@ const FAKE_LINES = [
   '▸ Collecting changes',
 ];
 const FAKE_MS = 2500;
+/** Lo que "gasta" cada ronda del corredor de prueba que llega a correr el agente. */
+export const FAKE_COST_USD = 0.42;
+const FAKE_TOKENS = 84_000;
 
 function fakeStarted(commandId: string): number {
   return Number(commandId.split(':')[1]) || 0;
@@ -233,7 +239,14 @@ function fakeExit(task: Pick<RunTask, 'prompt' | 'setup'>): number {
 }
 
 /** keySource: con qué clave arrancó la ronda (el corredor de prueba lo dice); keys: las del workspace, para sacarlas de la salida. */
-type FakeTask = Pick<RunTask, 'branch' | 'prompt' | 'round' | 'setup'> & { keySource?: KeySource; keys?: ModelKeys };
+type FakeTask = Pick<RunTask, 'branch' | 'prompt' | 'round' | 'setup'> & { keySource?: KeySource; keys?: ModelKeys; agent?: CrewAgent };
+
+/** El gasto del corredor de prueba: nada si el entorno falló (el agente no corrió); con Codex, estimado por tokens. */
+function fakeUsage(task: FakeTask): RunUsage | null {
+  if (fakeSetupFailed(task.setup)) return null;
+  if (task.agent === 'codex') return codexUsage(`tokens used: ${FAKE_TOKENS}`);
+  return { costUsd: FAKE_COST_USD, inputTokens: 12_000, outputTokens: 800, estimated: false };
+}
 
 function fakeLines(task: FakeTask): string[] {
   const lines = FAKE_LINES.map((l) => l.replace('{branch}', task.branch));
@@ -341,17 +354,20 @@ export interface RunResult {
   deletions: number;
   filesChanged: number;
   logTail: string;
+  /** Lo que gastó la ronda (null si el agente no llegó a informarlo). */
+  usage: RunUsage | null;
 }
 
 /** Lo que dejó el agente (result.json) y la cola de su salida. Null si no dejó nada. */
 export async function collectRun(task: FakeTask & { sandboxName: string; commandId: string }): Promise<RunResult | null> {
   if (crewFake() || task.sandboxName.startsWith('fake-')) {
     const logTail = fakeLines(task).join('\n');
-    if (fakeExit(task) !== 0) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail };
+    const usage = fakeUsage(task);
+    if (fakeExit(task) !== 0) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage };
     const round = task.round ?? 0;
     const readme = fakeReadme(round);
     const content = Buffer.from(['# Project', '', 'A small example project.', '', ...readme, ''].join('\n')).toString('base64');
-    return { patch: fakePatch(round), truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [], additions: readme.length + 1, deletions: 0, filesChanged: 1, logTail };
+    return { patch: fakePatch(round), truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [], additions: readme.length + 1, deletions: 0, filesChanged: 1, logTail, usage };
   }
   const secrets = knownSecrets([], task.keys);
   const sbx = await getSandbox(task.sandboxName);
@@ -362,8 +378,16 @@ export async function collectRun(task: FakeTask & { sandboxName: string; command
   } catch {
     logTail = '';
   }
+  // Claude Code deja usage.json (fmt.cjs); Codex dice los tokens al final de su salida.
+  const usageBuf = task.agent === 'codex' ? null : await sbx.readFileToBuffer({ path: `${CREW_DIR}/usage.json` }).catch(() => null);
+  let usage: RunUsage | null = null;
+  try {
+    usage = usageBuf ? cleanUsage(JSON.parse(usageBuf.toString('utf8'))) : task.agent === 'codex' ? codexUsage(logTail) : null;
+  } catch {
+    usage = null;
+  }
   const buf = await sbx.readFileToBuffer({ path: `${CREW_DIR}/result.json` }).catch(() => null);
-  if (!buf) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail };
+  if (!buf) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage };
   try {
     const r = JSON.parse(buf.toString('utf8')) as Record<string, unknown>;
     const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
@@ -376,9 +400,10 @@ export async function collectRun(task: FakeTask & { sandboxName: string; command
       deletions: n(r.deletions),
       filesChanged: n(r.filesChanged),
       logTail,
+      usage,
     };
   } catch {
-    return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail };
+    return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage };
   }
 }
 

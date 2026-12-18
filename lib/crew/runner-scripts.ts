@@ -3,7 +3,8 @@
  *
  * - run.sh: instala el agente fuera del repo, lo corre con el prompt (leído de un archivo, nunca interpolado en el
  *   shell) y al final junta los cambios. Sale con el código del agente.
- * - fmt.cjs: pasa el stream-json de Claude Code a líneas legibles (texto del agente y "$ herramienta …").
+ * - fmt.cjs: pasa el stream-json de Claude Code a líneas legibles (texto del agente y "$ herramienta …") y, al
+ *   terminar, deja en usage.json lo que gastó (costo y tokens) para el gasto del mes del workspace.
  * - restore.cjs (solo en seguimientos): pone en el árbol los archivos que dejaron las rondas anteriores, sin commit,
  *   así el agente los ve como cambios suyos (`git diff`) y collect.cjs junta todo contra el mismo commit base.
  * - setup.sh (si el repo tiene un entorno en Ajustes de Crew): el comando de preparación del repo (instalar
@@ -40,7 +41,12 @@ cat ~/.git-credentials 2>/dev/null
 exit 0
 `;
 
-export function runScript(agent: 'claude-code' | 'codex'): string {
+/**
+ * budgetUsd: lo que queda del tope mensual del workspace (null sin tope). Claude Code se corta solo al llegar
+ * (--max-budget-usd); Codex no tiene un tope así y se controla entre rondas.
+ */
+export function runScript(agent: 'claude-code' | 'codex', budgetUsd: number | null = null): string {
+  const budget = agent === 'claude-code' && budgetUsd !== null && Number.isFinite(budgetUsd) ? ` --max-budget-usd ${Math.max(0.01, budgetUsd).toFixed(2)}` : '';
   const install =
     agent === 'codex'
       ? `npm install --prefix ${TOOLS_DIR} --no-audit --no-fund --loglevel=error @openai/codex@latest >/dev/null 2>&1`
@@ -48,7 +54,7 @@ export function runScript(agent: 'claude-code' | 'codex'): string {
   const run =
     agent === 'codex'
       ? `${TOOLS_DIR}/node_modules/.bin/codex exec --full-auto --skip-git-repo-check "$(cat ${CREW_DIR}/prompt.txt)" 2>&1`
-      : `${TOOLS_DIR}/node_modules/.bin/claude -p "$(cat ${CREW_DIR}/prompt.txt)" --dangerously-skip-permissions --output-format stream-json --verbose 2>&1 | node ${CREW_DIR}/fmt.cjs`;
+      : `${TOOLS_DIR}/node_modules/.bin/claude -p "$(cat ${CREW_DIR}/prompt.txt)" --dangerously-skip-permissions --output-format stream-json --verbose${budget} 2>&1 | node ${CREW_DIR}/fmt.cjs`;
   return `#!/bin/bash
 set -uo pipefail
 BASE_SHA="$1"
@@ -80,6 +86,7 @@ exit $code
 }
 
 export const FMT_SCRIPT = `'use strict';
+const fs = require('fs');
 const rl = require('readline').createInterface({ input: process.stdin });
 const short = (v) => String(v == null ? '' : v).replace(/\\s+/g, ' ').slice(0, 160);
 rl.on('line', (line) => {
@@ -94,7 +101,13 @@ rl.on('line', (line) => {
       }
     }
   } else if (ev.type === 'result') {
-    console.log('▸ Agent finished' + (ev.num_turns ? ' after ' + ev.num_turns + ' turns' : '') + (ev.is_error ? ' with an error' : ''));
+    const cost = typeof ev.total_cost_usd === 'number' && isFinite(ev.total_cost_usd) ? ev.total_cost_usd : null;
+    if (cost !== null) {
+      const u = ev.usage || {};
+      const input = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
+      try { fs.writeFileSync('${CREW_DIR}/usage.json', JSON.stringify({ costUsd: cost, inputTokens: input, outputTokens: u.output_tokens || 0 })); } catch {}
+    }
+    console.log('▸ Agent finished' + (ev.num_turns ? ' after ' + ev.num_turns + ' turns' : '') + (ev.is_error ? ' with an error' : '') + (cost !== null ? ' ($' + cost.toFixed(2) + ')' : ''));
   }
 });
 `;

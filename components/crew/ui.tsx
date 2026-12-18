@@ -63,6 +63,8 @@ const KNOWN_ERRORS = new Set([
   'notes_too_long',
   'forbidden',
   'invalid_key',
+  'spend_limit_reached',
+  'invalid_limit',
 ]);
 
 /** Texto de un código de error de Crew en el idioma de la UI. */
