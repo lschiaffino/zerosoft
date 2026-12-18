@@ -190,7 +190,8 @@
     "restore_failed": "Could not put the changes from earlier rounds back in the VM.",
     "issue_not_found": "That Track issue does not exist or you cannot see it.",
     "setup_failed": "The environment setup command of the repository failed, so the agent did not run. Check it in Crew settings.",
-    "forbidden": "Only owners and admins of the workspace can do this."
+    "forbidden": "Only owners and admins of the workspace can do this.",
+    "notes_too_long": "These notes don't fit in one request. Send fewer or shorter ones."
   },
   "follow": {
     "label": "Keep going",
@@ -198,7 +199,8 @@
     "hint": "The agent picks up on {branch} with the changes it already made. Ctrl or ⌘ + Enter sends it.",
     "hintPr": "When it finishes, you push the new changes to the same pull request.",
     "send": "Send",
-    "sending": "Sending…"
+    "sending": "Sending…",
+    "sendNotes": "Send to the agent"
   },
   "envs": {
     "title": "Repository environments",
@@ -213,5 +215,20 @@
     "saved": "Saved",
     "unsaved": "Not saved. ⌘ Enter saves, Esc undoes.",
     "readLabel": "Setup command of {repo}"
+  },
+  "notes": {
+    "add": "Add a note on line {line}",
+    "label": "Note for the agent",
+    "placeholder": "What should change here?",
+    "keys": "Ctrl or ⌘ + Enter saves it. Esc cancels.",
+    "save": "Save note",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "mine": "Your note",
+    "pending": "{n, plural, one {# note on the diff goes with your next request.} other {# notes on the diff go with your next request.}}",
+    "write": "Write the request",
+    "discard": "Discard notes",
+    "hint": "Add notes on lines of the diff: they go to the agent with your next request, and you can send them without text."
   }
 }

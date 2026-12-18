@@ -19,12 +19,12 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
  * Crew contra Orca (Stably AI, github.com/stablyai/orca, MIT), el IDE de escritorio para correr muchos agentes de
  * código en paralelo, cada uno en su worktree. También se miraron Conductor (Mac, agentes en worktrees) y los
  * background agents de Cursor (agentes en VMs en la nube que abren PRs), que es lo más cercano a Crew por correr en
- * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-14.
+ * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-17.
  */
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-14',
+  lastReviewed: '2026-12-17',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -70,7 +70,14 @@ const parity: ProductParity = {
       weight: 2,
       detail: ['Commit, branch and PR created with your GitHub account from the server', 'Commit, rama y PR creados con tu cuenta de GitHub desde el servidor', 'Commit, branch e PR criados com sua conta do GitHub a partir do servidor'],
     }),
-    row('diff-notes', 'review', ['Notes on diff lines sent back to the agent', 'Notas en líneas del diff que vuelven al agente', 'Notas em linhas do diff enviadas de volta ao agente'], 'missing', { weight: 2 }),
+    row('diff-notes', 'review', ['Notes on diff lines sent back to the agent', 'Notas en líneas del diff que vuelven al agente', 'Notas em linhas do diff enviadas de volta ao agente'], 'have', {
+      weight: 2,
+      detail: [
+        'A note on any line of the diff, sent with the next follow-up on the same branch, with or without text',
+        'Una nota en cualquier línea del diff, que sale con el próximo seguimiento en la misma rama, con o sin texto',
+        'Uma nota em qualquer linha do diff, enviada com o próximo acompanhamento no mesmo branch, com ou sem texto',
+      ],
+    }),
     row('commit-message', 'review', ['Drafted commit message and PR description', 'Mensaje de commit y descripción del PR redactados', 'Mensagem de commit e descrição do PR redigidas'], 'partial', {
       detail: ['The PR uses the task title and the prompt. Nothing is drafted from the diff yet', 'El PR usa el título de la tarea y el pedido. Todavía no se redacta desde el diff', 'O PR usa o título da tarefa e o pedido. Ainda não é redigido a partir do diff'],
     }),
@@ -80,7 +87,9 @@ const parity: ProductParity = {
     // Espacio de trabajo
     row('browser', 'workspace', ['Embedded browser and design mode', 'Navegador embebido y modo diseño', 'Navegador embutido e modo design'], 'missing'),
     row('splits', 'workspace', ['Split panes for agents, terminals, browser and diffs', 'Paneles divididos para agentes, terminales, navegador y diffs', 'Painéis divididos para agentes, terminais, navegador e diffs'], 'missing'),
-    row('issues', 'workspace', ['Start a task from a GitHub or Linear issue', 'Arrancar una tarea desde un issue de GitHub o Linear', 'Iniciar uma tarefa a partir de uma issue do GitHub ou Linear'], 'missing'),
+    row('issues', 'workspace', ['Start a task from a GitHub or Linear issue', 'Arrancar una tarea desde un issue de GitHub o Linear', 'Iniciar uma tarefa a partir de uma issue do GitHub ou Linear'], 'partial', {
+      detail: ['From a Track issue (the suite\'s Linear). Not from GitHub issues yet', 'Desde un issue de Track (el Linear de la suite). Desde issues de GitHub, todavía no', 'A partir de uma issue do Track (o Linear da suíte). De issues do GitHub, ainda não'],
+    }),
     row('quick-open', 'workspace', ['Jump to any task', 'Saltar a cualquier tarea', 'Pular para qualquer tarefa'], 'have', { detail: ['With Cmd+K', 'Con Cmd+K', 'Com Cmd+K'] }),
     row('previews', 'workspace', ['Previews of images, PDFs and Markdown', 'Vistas previas de imágenes, PDFs y Markdown', 'Pré-visualização de imagens, PDFs e Markdown'], 'missing'),
     row('remote', 'workspace', ['Runs when your laptop sleeps', 'Sigue corriendo con la laptop dormida', 'Continua rodando com o laptop dormindo'], 'better', {

@@ -190,7 +190,8 @@
     "restore_failed": "No se pudieron volver a poner en la VM los cambios de las rondas anteriores.",
     "issue_not_found": "Ese issue de Track no existe o no lo podés ver.",
     "setup_failed": "Falló el comando de preparación del entorno del repo, así que el agente no corrió. Revisalo en los ajustes de Crew.",
-    "forbidden": "Solo los dueños y admins del workspace pueden hacer esto."
+    "forbidden": "Solo los dueños y admins del workspace pueden hacer esto.",
+    "notes_too_long": "Estas notas no entran en un pedido. Mandá menos o más cortas."
   },
   "follow": {
     "label": "Seguir con el agente",
@@ -198,7 +199,8 @@
     "hint": "El agente retoma en {branch} con los cambios que ya hizo. Ctrl o ⌘ + Enter lo manda.",
     "hintPr": "Cuando termina, subís los cambios nuevos al mismo pull request.",
     "send": "Mandar",
-    "sending": "Mandando…"
+    "sending": "Mandando…",
+    "sendNotes": "Mandar al agente"
   },
   "envs": {
     "title": "Entornos de los repos",
@@ -213,5 +215,20 @@
     "saved": "Guardado",
     "unsaved": "Sin guardar. ⌘ Enter guarda, Esc deshace.",
     "readLabel": "Comando de preparación de {repo}"
+  },
+  "notes": {
+    "add": "Agregar una nota en la línea {line}",
+    "label": "Nota para el agente",
+    "placeholder": "¿Qué tiene que cambiar acá?",
+    "keys": "Ctrl o ⌘ + Enter la guarda. Esc cancela.",
+    "save": "Guardar nota",
+    "cancel": "Cancelar",
+    "edit": "Editar",
+    "delete": "Borrar",
+    "mine": "Tu nota",
+    "pending": "{n, plural, one {# nota en el diff va con tu próximo pedido.} other {# notas en el diff van con tu próximo pedido.}}",
+    "write": "Escribir el pedido",
+    "discard": "Descartar notas",
+    "hint": "Dejá notas en líneas del diff: van al agente con tu próximo pedido, y las podés mandar sin texto."
   }
 }

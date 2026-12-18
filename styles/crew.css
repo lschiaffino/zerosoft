@@ -80,7 +80,8 @@
 .cw-term-small { min-height: 0; max-height: 240px; border-radius: var(--radius-1, 3px); }
 .cw-follow { display: grid; gap: 8px; margin: 16px 0 0; }
 .cw-follow-input { resize: vertical; min-height: 80px; font: inherit; }
-.cw-follow-foot { display: flex; justify-content: flex-end; }
+.cw-follow-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }
+.cw-follow-notes { flex: 1 1 200px; min-width: 0; }
 .cw-follow-limit { margin: 16px 0 0; }
 
 /* Terminal: siempre oscura, como una terminal, en los dos temas. */
@@ -111,6 +112,27 @@
 .cw-code { white-space: pre; }
 .cw-dl.is-add { background: color-mix(in srgb, var(--ok-ink) 12%, transparent); }
 .cw-dl.is-del { background: color-mix(in srgb, var(--bad-ink) 12%, transparent); }
+/* Notas en líneas del diff: un botón + en la primera columna (aparece al pasar el puntero; con el dedo, siempre),
+   y la nota debajo de su línea, pegada a la izquierda aunque el código haga scroll lateral. */
+.cw-dl .cw-note-gutter { width: 1%; padding: 0; vertical-align: top; }
+.cw-note-add { display: flex; align-items: center; justify-content: center; width: 24px; height: 1.5em; padding: 0; border: 0; border-radius: var(--radius-1, 3px); background: transparent; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
+.cw-note-add:hover, .cw-note-add[aria-expanded="true"] { background: var(--ink); color: var(--bg); }
+.cw-note-add:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  .cw-dl .cw-note-add { opacity: 0; }
+  .cw-dl:hover .cw-note-add, .cw-note-add:focus-visible, .cw-note-add[aria-expanded="true"], .cw-dl.has-note .cw-note-add { opacity: 1; }
+}
+@media (hover: none), (pointer: coarse) {
+  .cw-diff-table.has-notes .cw-dl:not(.is-hunk) td { height: 40px; vertical-align: middle; }
+  .cw-diff-table.has-notes .cw-note-add { width: 40px; height: 40px; }
+}
+.cw-note-row > td { padding: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg-soft); }
+.cw-note { position: sticky; left: 0; box-sizing: border-box; width: min(640px, calc(100vw - 48px)); max-width: 100%; padding: 10px 12px; display: grid; gap: 8px; font-family: var(--font-ui); white-space: normal; }
+.cw-note-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cw-note-input { resize: vertical; min-height: 64px; font: inherit; }
+.cw-note-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.cw-notes-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+.cw-notes-bar .ui-help { flex: 1 1 220px; min-width: 0; margin: 0; }
 .cw-dl.is-hunk td { color: var(--muted); background: color-mix(in srgb, var(--ink) 5%, transparent); padding: 2px 8px; white-space: pre; }
 
 /* Ajustes */
