@@ -6,6 +6,7 @@ import { MessageMenu, type MenuItem } from './Menu';
 import { Plus } from './icons';
 import { AttachAudioIcon, AttachCameraIcon, AttachContactIcon, AttachDocIcon, AttachEventIcon, AttachMediaIcon, AttachPollIcon, AttachStickerIcon } from './attach-icons';
 import CameraCapture from './CameraCapture';
+import { preloadAttach } from './lazy-panels';
 import '@/styles/wa-attach.css';
 
 export interface AttachMenuHandle {
@@ -48,6 +49,11 @@ const AttachMenu = forwardRef<
   const sticker = useRef<HTMLInputElement>(null);
   const [cam, setCam] = useState<'' | 'native' | 'live'>('');
   const [liveOpen, setLiveOpen] = useState(false);
+  // La vista previa de adjuntos ya está bajada (se baja al acercarse al "+"): así abre aunque se corte la red.
+  const [ready, setReady] = useState(false);
+  const warm = () => {
+    if (!ready) void preloadAttach().then((ok) => ok && setReady(true));
+  };
 
   useEffect(() => {
     // Teléfono o tableta: la cámara del sistema. Computadora con cámara posible: la cámara en vivo.
@@ -82,7 +88,7 @@ const AttachMenu = forwardRef<
   };
 
   return (
-    <span className={`wa-attach-wrap${className ? ` ${className}` : ''}`}>
+    <span className={`wa-attach-wrap${className ? ` ${className}` : ''}`} data-ready={ready ? '1' : undefined} onPointerEnter={warm} onPointerDown={warm} onFocus={warm}>
       {disabled ? (
         <button type="button" className="wa-icon-btn" disabled aria-label={tt('attach')}>
           <Plus size={24} />
