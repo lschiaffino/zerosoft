@@ -1,4 +1,5 @@
 import { expect, test, type APIResponse } from '@playwright/test';
+import { PHONE, check, setTheme, settle } from './responsive-audit';
 
 /**
  * Dependencias entre projects (como Linear): en el Overview se suman
@@ -107,5 +108,53 @@ test('Dependencias de project: sumar con mouse y teclado, conflicto de fechas, r
     expect(events.events.map((e) => e.type)).toEqual(expect.arrayContaining(['dependency_added', 'dependency_removed']));
   } finally {
     for (const p of [api, app, docs]) await request.delete(`/api/track/plans/${p.id}`);
+  }
+});
+
+const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+
+test('Dependencias de project en los cinco aspectos: página y roadmap, claro y oscuro, 1280 y 390', async ({ browser, request, baseURL }) => {
+  test.setTimeout(600_000);
+  const tag = uid();
+  const blocker = await ok<{ id: string }>(
+    request.post('/api/track/plans', { data: { name: `Looks blocker with a fairly long project name ${tag}`, status: 'in_progress', startDate: day(-2), targetDate: day(10) } }),
+  );
+  const blocked = await ok<{ id: string }>(request.post('/api/track/plans', { data: { name: `Looks blocked ${tag}`, status: 'planned', startDate: day(4), targetDate: day(18) } }));
+  const after = await ok<{ id: string }>(request.post('/api/track/plans', { data: { name: `Looks after ${tag}`, startDate: day(20), targetDate: day(30) } }));
+  await ok(request.post(`/api/track/plans/${blocked.id}/dependencies`, { data: { otherId: blocker.id, type: 'blocked_by' } }));
+  await ok(request.post(`/api/track/plans/${blocked.id}/dependencies`, { data: { otherId: after.id, type: 'blocking' } }));
+  const combos: Array<{ look: (typeof LOOKS)[number]; theme: 'light' | 'dark'; phone: boolean }> = [
+    { look: 'current', theme: 'light', phone: false },
+    { look: 'current', theme: 'dark', phone: false },
+    ...LOOKS.map((look, i) => ({ look, theme: i % 2 ? ('dark' as const) : ('light' as const), phone: true })),
+    ...LOOKS.slice(1).map((look, i) => ({ look, theme: i % 2 ? ('light' as const) : ('dark' as const), phone: false })),
+  ];
+  try {
+    for (const { look, theme, phone } of combos) {
+      await ok(request.put('/api/profile/look', { data: { look } }));
+      const ctx = await browser.newContext({ baseURL, viewport: phone ? PHONE : { width: 1280, height: 860 }, ...(phone ? { hasTouch: true, isMobile: true } : {}) });
+      await setTheme(ctx, baseURL!, theme);
+      const page = await ctx.newPage();
+      await page.goto(`/en/app/track/projects/${blocked.id}`, { waitUntil: 'domcontentloaded' });
+      await settle(page);
+      await expect(page.locator('html')).toHaveAttribute('data-look', look);
+      const card = page.getByTestId('tp-dependencies');
+      await expect(card.getByTestId('tp-dep')).toHaveCount(2);
+      await card.scrollIntoViewIfNeeded();
+      await check(page, `track deps ${look} ${theme} ${phone ? 390 : 1280} project`, { tap: phone });
+      await card.getByTestId('tp-dep-add-blocking').click();
+      await expect(page.getByTestId('tp-dep-add-blocking-menu')).toBeVisible();
+      await check(page, `track deps ${look} ${theme} ${phone ? 390 : 1280} picker`, { tap: phone });
+      await page.keyboard.press('Escape');
+      await page.goto('/en/app/track/roadmap?zoom=week', { waitUntil: 'domcontentloaded' });
+      await settle(page);
+      await expect(page.locator(`[data-testid="tp-dep-line"][data-dep-key="${blocker.id}-${blocked.id}"]`)).toHaveCount(1);
+      await page.getByTestId('tp-bar').filter({ hasText: `Looks blocked ${tag}` }).scrollIntoViewIfNeeded();
+      await check(page, `track deps ${look} ${theme} ${phone ? 390 : 1280} roadmap`, { tap: phone });
+      await ctx.close();
+    }
+  } finally {
+    await request.put('/api/profile/look', { data: { look: 'current' } });
+    for (const p of [blocker, blocked, after]) await request.delete(`/api/track/plans/${p.id}`);
   }
 });

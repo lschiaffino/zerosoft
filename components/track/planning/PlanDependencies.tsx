@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import KeyPicker from '@/components/track/KeyPicker';
@@ -35,11 +35,26 @@ export default function PlanDependencies({ plan }: { plan: PlanSummary }) {
     void load();
   }, [load, plan.start_date, plan.target_date]);
 
-  const loadOthers = async () => {
-    if (others) return;
-    const res = await api<{ rows: PlanSummary[] }>('/api/track/plans');
-    setOthers(res.ok ? res.data.rows : []);
-  };
+  // Búsqueda en el servidor (un workspace puede tener cientos de projects): lo tipeado, con una pausa corta.
+  const seq = useRef(0);
+  const timer = useRef<number | null>(null);
+  const search = useCallback((q: string) => {
+    if (timer.current) window.clearTimeout(timer.current);
+    const n = ++seq.current;
+    timer.current = window.setTimeout(
+      async () => {
+        const res = await api<{ rows: PlanSummary[] }>(`/api/track/plans${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
+        if (n === seq.current) setOthers(res.ok ? res.data.rows : []);
+      },
+      q ? 150 : 0,
+    );
+  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) window.clearTimeout(timer.current);
+    },
+    [],
+  );
 
   const linked = new Set([...(deps?.blockedBy ?? []), ...(deps?.blocking ?? [])].map((d) => d.id));
   const options = (others ?? [])
@@ -64,7 +79,7 @@ export default function PlanDependencies({ plan }: { plan: PlanSummary }) {
       testId={`tp-dep-add-${type}`}
       options={options}
       emptyLabel={others === null ? t('plan.depLoading') : t('plan.depNoProjects')}
-      onOpenChange={(open) => open && void loadOthers()}
+      onQueryChange={search}
       onSelect={(id) => void change('POST', id, type)}
       trigger={
         <>
