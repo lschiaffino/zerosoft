@@ -49,13 +49,15 @@ async function noSideScroll(page: Page) {
   expect(over).toBeLessThanOrEqual(0);
 }
 
+/** El cuadro entero en la pantalla, ya quieto (en el teléfono sube desde abajo como hoja); 1px de redondeo. */
 async function insideViewport(page: Page, el: Locator) {
+  await el.evaluate((node) => Promise.all(node.closest('dialog')!.getAnimations({ subtree: true }).map((a) => a.finished)));
   const b = (await el.boundingBox())!;
   const vp = page.viewportSize()!;
-  expect(b.x).toBeGreaterThanOrEqual(0);
-  expect(b.y).toBeGreaterThanOrEqual(0);
-  expect(b.x + b.width).toBeLessThanOrEqual(vp.width + 0.5);
-  expect(b.y + b.height).toBeLessThanOrEqual(vp.height + 0.5);
+  expect(b.x).toBeGreaterThanOrEqual(-1);
+  expect(b.y).toBeGreaterThanOrEqual(-1);
+  expect(b.x + b.width).toBeLessThanOrEqual(vp.width + 1);
+  expect(b.y + b.height).toBeLessThanOrEqual(vp.height + 1);
 }
 
 async function shot(page: Page, name: string) {
@@ -97,7 +99,7 @@ for (const width of [1280, 390]) {
       await page.goto(`/en/app/lines/inbox/${chatId}`, { waitUntil: 'networkidle' });
       await expect(page.getByRole('heading', { level: 2, name })).toBeVisible({ timeout: FIRST_MS });
       const more = page.getByRole('button', { name: 'More chat actions' });
-      const dialog = page.getByTestId('mute-dialog');
+      const dialog = page.locator('dialog[data-testid="mute-dialog"][open]');
 
       // El ⋯ abre el cuadro con 8 horas elegido y el foco ahí; Esc lo cierra sin silenciar.
       await more.click();
@@ -242,7 +244,7 @@ test('Lines: el cuadro de silenciar entra entero en los cinco aspectos, claro a 
         await expect(page.getByRole('heading', { level: 2, name })).toBeVisible({ timeout: FIRST_MS });
         await page.getByRole('button', { name: 'More chat actions' }).click();
         await page.getByTestId('menu-mute').click();
-        const dialog = page.getByTestId('mute-dialog');
+        const dialog = page.locator('dialog[data-testid="mute-dialog"][open]');
         await expect(dialog).toBeVisible({ timeout: FIRST_MS });
         await insideViewport(page, dialog.locator('form'));
         await noSideScroll(page);
