@@ -3971,7 +3971,9 @@
     "description": "Orca marks the workspaces that need you and notifies you, including from its phone app (https://orca.dev/docs). Crew tasks can run for up to 30 minutes, and the only way to know one ended is to keep the list open (components/crew/CrewHome.tsx polls it; nothing in lib/crew sends a notification). Someone running several tasks at once should be able to leave and come back when something is ready. First scope: an in-app notification and an optional email when a task of yours ends, with its status and a link, sent once per task from settleTask in lib/crew/core.ts.",
     "product": "crew",
     "kind": "idea",
-    "parity": "needs-you"
+    "parity": "needs-you",
+    "status": "done",
+    "changelog": "2026-12-19-2234-crew-task-notices"
   },
   {
     "title": "Crew: Draft the commit message and PR description from the diff",

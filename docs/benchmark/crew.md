@@ -90,6 +90,18 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   check (con sus automatizaciones); acá lo dispara la persona. Falta: disparo automático con Flow y no mostrar los
   hilos ya resueltos (necesita GraphQL).
 
+- **2026-12-19 · Aviso cuando una tarea termina.** Cuando una tarea cierra (lista o falló, también si falla al
+  arrancar, por ejemplo por el tope de gasto), a la dueña le llega un aviso a la bandeja de la suite (`crew_task`, con
+  el título de la tarea, el repo y el link `/app/crew/t/<id>`) y, si prendió los avisos del navegador en Lines, Talk o
+  Inbox, un push con el mismo service worker (`notifyPersonLink`: el push va vacío y el texto lo pide el navegador con
+  la sesión). Sale una vez por ronda, en el mismo compare-and-set que cierra la tarea; cancelar no avisa. Solo a quien
+  la creó, aunque esté compartida, y nunca con la salida del agente ni el pedido. En Ajustes de Crew › Avisos cada
+  persona elige: lista o falla (por defecto), solo falla, o nunca (`crew_prefs`, una escritura cuando la cambia;
+  `GET/PUT /api/crew/prefs`). Ajustes › Avisos de la suite lleva ahí. Base: una escritura de aviso por ronda terminada,
+  nada por tick. Diferencia con Orca: Orca avisa también cuando el agente se queda esperando una respuesta (en Crew el
+  agente corre sin preguntar, así que "te necesita" es lista o falló). Falta: WhatsApp a vos mismo como Fleet y avisar
+  si el agente pide permiso cuando haya terminal interactiva.
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
@@ -98,7 +110,8 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
 3. ~~Checks en rojo y comentarios del review al agente~~ (hecho el 2026-12-18). Pendiente: dispararlo solo al
    fallar un check y esconder los hilos resueltos.
 4. **Arrancar una tarea desde un issue** de GitHub (desde Track ya se puede: Empezar en Crew y delegar al agente).
-5. **Aviso cuando termina o te necesita**: notificación de la suite y, como Fleet, WhatsApp a vos mismo.
+5. ~~Aviso cuando termina o te necesita~~ (hecho el 2026-12-19: bandeja de la suite y push del navegador).
+   Pendiente: WhatsApp a vos mismo como Fleet.
 6. **Más agentes** (OpenCode, Gemini CLI, Cursor CLI, Amp) y elegir modelo por tarea.
 7. **Mensaje de commit y descripción del PR redactados desde el diff** con el modelo.
 8. **Terminal interactiva** (escribirle al agente o correr comandos en la VM mientras vive).

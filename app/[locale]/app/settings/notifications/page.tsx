@@ -55,6 +55,13 @@ export default async function NotificationsSettingsPage(props: { params: Promise
               </Link>
             </li>
           )}
+          {userCanUseApp(user, 'crew') && user.role !== 'guest' && (
+            <li>
+              <Link href="/app/crew/settings" className="st-link" prefetch={false} data-testid="notifications-crew-link">
+                {t('crew')}
+              </Link>
+            </li>
+          )}
         </ul>
       </FormSection>
     </div>

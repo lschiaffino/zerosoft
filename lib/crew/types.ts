@@ -123,6 +123,10 @@ export interface RepoOption {
 
 /** Lo que falta para correr agentes de verdad en este servidor. */
 /** Proveedores de la clave del modelo: Anthropic para Claude Code, OpenAI para Codex. */
+/** Cuándo avisarle a la dueña que una tarea suya terminó: lista o falló, solo si falló, o nunca (lib/crew/notify.ts). */
+export const CREW_NOTIFY = ['all', 'failed', 'off'] as const;
+export type CrewNotify = (typeof CREW_NOTIFY)[number];
+
 export const MODEL_PROVIDERS = ['anthropic', 'openai'] as const;
 export type ModelProvider = (typeof MODEL_PROVIDERS)[number];
 export const PROVIDER_OF: Record<CrewAgent, ModelProvider> = { 'claude-code': 'anthropic', codex: 'openai' };

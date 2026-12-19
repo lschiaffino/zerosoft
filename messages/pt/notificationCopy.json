@@ -129,5 +129,7 @@
   "crmFollowActivity": "{actor} registrou uma atividade em {record}",
   "crmFollowComment": "{actor} comentou uma atividade de {record}",
   "crmFollowStage": "{actor} moveu {record} para {stage}",
-  "viewEnteredTitle": "{identifier} entrou na visualização {view}"
+  "viewEnteredTitle": "{identifier} entrou na visualização {view}",
+  "crewTaskDone": "{title} está pronta para revisar",
+  "crewTaskFailed": "{title} falhou"
 }
