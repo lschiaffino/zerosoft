@@ -139,10 +139,13 @@ export interface AutoAssociation {
   name: string;
 }
 
+/** Deals abiertos que se asocian solos a lo que se registra en un contacto (como en HubSpot). */
+export const AUTO_ASSOC_DEALS = 5;
+
 /**
- * Como HubSpot: lo que se registra en un contacto también queda en su empresa principal y en su deal abierto más
- * reciente (una actividad lleva una empresa y un deal). Los deals vienen del más nuevo al más viejo; uno en una
- * etapa ganada o perdida, o de una etapa que la persona no ve, no cuenta.
+ * Como HubSpot: lo que se registra en un contacto también queda en su empresa principal y en sus cinco deals
+ * abiertos más recientes. Los deals vienen del más nuevo al más viejo; uno en una etapa ganada o perdida, o de
+ * una etapa que la persona no ve, no cuenta.
  */
 export function pickAutoAssociations(
   company: { id: string; name: string } | null,
@@ -151,8 +154,9 @@ export function pickAutoAssociations(
 ): AutoAssociation[] {
   const out: AutoAssociation[] = [];
   if (company) out.push({ kind: 'company', id: company.id, name: company.name });
-  const deal = deals.find((d) => openStageIds.has(d.stage_id));
-  if (deal) out.push({ kind: 'deal', id: deal.id, name: deal.name });
+  for (const d of deals.filter((x) => openStageIds.has(x.stage_id)).slice(0, AUTO_ASSOC_DEALS)) {
+    out.push({ kind: 'deal', id: d.id, name: d.name });
+  }
   return out;
 }
 
@@ -247,4 +251,49 @@ export function relativeTime(d: Date, now: Date, locale: string): string {
   if (abs < 86400 * 30) return rtf.format(Math.round(diff / 86400), 'day');
   if (abs < 86400 * 365) return rtf.format(Math.round(diff / (86400 * 30)), 'month');
   return rtf.format(Math.round(diff / (86400 * 365)), 'year');
+}
+
+// ---------- Asociaciones de una actividad (timeline › Asociaciones) ----------
+
+export const ASSOC_KINDS = ['contact', 'company', 'deal'] as const;
+export type AssocKind = (typeof ASSOC_KINDS)[number];
+
+/** Registros extra por tipo además del principal (lib/crm-activity-links.ts MAX_ACTIVITY_LINKS). */
+export const ASSOC_MAX = 20;
+
+export const ASSOC_PATH: Record<AssocKind, 'contacts' | 'companies' | 'deals'> = {
+  contact: 'contacts',
+  company: 'companies',
+  deal: 'deals',
+};
+
+/** Lo que se edita: por tipo, la lista de registros; el primero es el principal. */
+export type AssocDraft = Record<AssocKind, Array<{ id: string; name: string }>>;
+
+export const EMPTY_ASSOC: AssocDraft = { contact: [], company: [], deal: [] };
+
+/** Los registros de una actividad por tipo, el principal primero y después los extra (sin repetir). */
+export function assocDraftOf(item: {
+  contact_id?: string | null;
+  contact_name?: string | null;
+  company_id?: string | null;
+  company_name?: string | null;
+  deal_id?: string | null;
+  deal_name?: string | null;
+  links?: ReadonlyArray<{ kind: AssocKind; id: string; name: string }>;
+}): AssocDraft {
+  const out: AssocDraft = { contact: [], company: [], deal: [] };
+  const primary: Record<AssocKind, [string | null | undefined, string | null | undefined]> = {
+    contact: [item.contact_id, item.contact_name],
+    company: [item.company_id, item.company_name],
+    deal: [item.deal_id, item.deal_name],
+  };
+  for (const kind of ASSOC_KINDS) {
+    const [id, name] = primary[kind];
+    if (id) out[kind].push({ id, name: name || id });
+  }
+  for (const l of item.links ?? []) {
+    if (!out[l.kind].some((r) => r.id === l.id)) out[l.kind].push({ id: l.id, name: l.name || l.id });
+  }
+  return out;
 }
