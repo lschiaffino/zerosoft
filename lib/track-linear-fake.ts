@@ -281,6 +281,11 @@ export function linearFakeWorkspace(token: string, now = Date.now()): Record<str
     teams: [eng, des],
     issueLabels: [bug, feature, perf],
     projects,
+    // Dependencias entre projects: Mobile bloquea a Billing, y otra anclada al milestone Beta entre los mismos dos (en Track queda una sola).
+    projectRelations: [
+      { id: 'prel-1', type: 'dependency', anchorType: 'end', relatedAnchorType: 'start', createdAt: day(-8, base), project: { id: 'p-mobile' }, relatedProject: { id: 'p-billing' }, projectMilestone: null, relatedProjectMilestone: null },
+      { id: 'prel-2', type: 'dependency', anchorType: 'milestone', relatedAnchorType: 'start', createdAt: day(-7, base), project: { id: 'p-mobile' }, relatedProject: { id: 'p-billing' }, projectMilestone: { id: 'pm-beta' }, relatedProjectMilestone: null },
+    ],
     cycles,
     issues,
     comments,

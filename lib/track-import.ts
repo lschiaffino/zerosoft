@@ -21,6 +21,9 @@
  * - Adjuntos de Linear (links): un PR de GitHub va a la sección GitHub del
  *   issue; el resto a sus links.
  * - Relaciones: bloquea, duplicado y relacionado (similar de Linear).
+ * - Dependencias entre projects de Linear: el de origen bloquea al
+ *   relacionado (las ancladas a un milestone quedan entre los projects
+ *   enteros); sin ciclos ni repetidas.
  * - Labels de Linear (aunque no los use ningún issue) y sus vistas guardadas:
  *   las de un team en ese team, las del workspace en Issues, con el filtro
  *   traducido por lib/track-linear-views.
@@ -46,7 +49,8 @@ import {
 import { createCycle, createProject, createStatus, DEFAULT_STATUS_NAMES, getProject, getProjectBySlug, listStatuses, nextIdentifier } from './track-data';
 import { projectSlug, shortProjectKey } from './track-tasks';
 import { normalizeIssueLabels, trackWorkspaceId, listLabels } from './track-labels';
-import { createPlan, createPlanMilestone, type WorkspaceScope } from './track-plans';
+import { createPlan, createPlanMilestone, logEvent, scopeWhere, type WorkspaceScope } from './track-plans';
+import { wouldCycle, type PlanDependencyEdge } from './track-plan-dependency-core';
 import { createInitiative } from './track-initiatives';
 import { upsertExternalRef } from './track-integrations';
 import type { NormalizedComment, NormalizedIssue, TrackImportSource } from './track-import-map';
@@ -57,7 +61,7 @@ import { sanitizeDocsHtml } from './docs-sanitize';
 import { stringifyBlocks } from './docs-types';
 import { planStatusForName } from './track-plan-statuses';
 import { linkImportedDocument } from './track-documents';
-import type { ImportPerson, LinearDocumentItem, LinearInitiativeItem, LinearAttachmentItem, LinearCycleItem, LinearLabelItem, LinearPlanItem, LinearRelationItem, LinearTeamItem, LinearUserItem } from './track-linear-import';
+import type { ImportPerson, LinearDocumentItem, LinearInitiativeItem, LinearAttachmentItem, LinearCycleItem, LinearLabelItem, LinearPlanDependencyItem, LinearPlanItem, LinearRelationItem, LinearTeamItem, LinearUserItem } from './track-linear-import';
 import { convertLinearFilter, linearLayout, linearOrdering, linearTypeCategory, linearViewFilters, type LinearViewItem, type LinearViewResolver } from './track-linear-views';
 import { createLabel } from './track-labels';
 
@@ -162,6 +166,8 @@ export interface TrackImportPreview {
   milestones: number;
   estimates: number;
   relations: number;
+  /** Dependencias entre projects (Linear). */
+  planDependencies: number;
   attachments: number;
   initiatives: number;
   documents: number;
@@ -317,6 +323,7 @@ export async function trackPreview(job: ImportJob, items: StagedItem[]): Promise
     milestones: milestones.size + plansIn.reduce((n, p) => n + p.milestones.length, 0),
     estimates,
     relations: items.filter((i) => i.kind === 'relation').length,
+    planDependencies: items.filter((i) => i.kind === 'plan_dependency').length,
     attachments: items.filter((i) => i.kind === 'attachment').length,
     initiatives: items.filter((i) => i.kind === 'initiative').length,
     documents: items.filter((i) => i.kind === 'document').length,
@@ -355,6 +362,8 @@ export interface TrackImportReport {
   viewsPartial: number;
   planUpdates: number;
   relations: number;
+  /** Dependencias entre projects creadas. */
+  planDependencies: number;
   attachments: number;
   /** Archivos subidos a Linear copiados a Track (y los que no se pudieron copiar). */
   uploads: number;
@@ -384,6 +393,7 @@ export function emptyTrackReport(): TrackImportReport {
     viewsPartial: 0,
     planUpdates: 0,
     relations: 0,
+    planDependencies: 0,
     attachments: 0,
     uploads: 0,
     uploadsFailed: 0,
@@ -1019,6 +1029,53 @@ async function insertRelation(ctx: WriteCtx, r: LinearRelationItem): Promise<voi
   }
 }
 
+/** Id en Track de un project importado (por id externo), si sigue en el workspace del import. */
+async function importedPlanId(ctx: WriteCtx, extId: string): Promise<string | null> {
+  const id = ctx.plans.get(extId) ?? (await getExternalId(ctx.ws, ctx.src, 'plan', extId));
+  if (!id) return null;
+  const s = scopeWhere(scopeOf(ctx.job));
+  const row = await getDb().prepare(`SELECT id FROM track_plans WHERE id = ? AND ${s.where}`).get(id, s.arg);
+  return row ? id : null;
+}
+
+/**
+ * Dependencia entre projects de Linear → track_plan_dependencies, con las
+ * mismas reglas que al sumarla a mano (lib/track-plan-dependencies): ni
+ * repetida (en cualquier sentido) ni cerrando un ciclo. Va en el historial de
+ * los dos projects solo si la crea este import.
+ */
+async function insertPlanDependency(ctx: WriteCtx, d: LinearPlanDependencyItem): Promise<void> {
+  if (await getExternalId(ctx.ws, ctx.src, 'plan_dependency', d.extId)) return;
+  const [blocker, blocked] = await Promise.all([importedPlanId(ctx, d.blockerExtId), importedPlanId(ctx, d.blockedExtId)]);
+  if (!blocker || !blocked || blocker === blocked) return;
+  const db = getDb();
+  const a = scopeWhere(scopeOf(ctx.job), 'a');
+  const b = scopeWhere(scopeOf(ctx.job), 'b');
+  const edges = (await db
+    .prepare(
+      `SELECT d.blocker_id, d.blocked_id FROM track_plan_dependencies d
+       JOIN track_plans a ON a.id = d.blocker_id JOIN track_plans b ON b.id = d.blocked_id
+       WHERE ${a.where} AND ${b.where}`,
+    )
+    .all(a.arg, b.arg)) as PlanDependencyEdge[];
+  const exists = edges.some((e) => (e.blocker_id === blocker && e.blocked_id === blocked) || (e.blocker_id === blocked && e.blocked_id === blocker));
+  if (!exists && !wouldCycle(edges, blocker, blocked)) {
+    const res = await db
+      .prepare('INSERT OR IGNORE INTO track_plan_dependencies (blocker_id, blocked_id, created_by, created_at) VALUES (?, ?, ?, ?)')
+      .run(blocker, blocked, ctx.job.user_id, d.createdAt ?? new Date().toISOString());
+    if (res.changes) {
+      ctx.report.planDependencies += 1;
+      const names = new Map(
+        ((await db.prepare('SELECT id, name FROM track_plans WHERE id IN (?, ?)').all(blocker, blocked)) as Array<{ id: string; name: string }>).map((r) => [r.id, r.name]),
+      );
+      await logEvent(blocked, ctx.job.user_id, 'dependency_added', { type: 'blocked_by', name: names.get(blocker) ?? '' });
+      await logEvent(blocker, ctx.job.user_id, 'dependency_added', { type: 'blocking', name: names.get(blocked) ?? '' });
+    }
+  }
+  // Repetida o con ciclo: queda anotada igual, así reimportar no la vuelve a evaluar.
+  await setExternalId(ctx.ws, ctx.src, 'plan_dependency', d.extId, blocker);
+}
+
 /** Initiative de Linear → initiative de Track con sus projects (por id externo o por nombre). */
 async function ensureInitiative(ctx: WriteCtx, it: LinearInitiativeItem): Promise<void> {
   const db = getDb();
@@ -1348,6 +1405,9 @@ export async function trackWriteStep(job: ImportJob, stage: string, items: Stage
           break;
         case 'relation':
           await insertRelation(ctx, item.data as unknown as LinearRelationItem);
+          break;
+        case 'plan_dependency':
+          await insertPlanDependency(ctx, item.data as unknown as LinearPlanDependencyItem);
           break;
         case 'label':
           await ensureLabel(ctx, item.data as unknown as LinearLabelItem);

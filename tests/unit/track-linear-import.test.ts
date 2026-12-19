@@ -83,7 +83,7 @@ describe('track import de Linear: workspace entero', () => {
     // La key se guarda cifrada y se borra al terminar de leer.
     expect((await getImportJobRow(job.id))?.secret).toBeNull();
     const p = preview.preview as Record<string, unknown>;
-    expect(p).toMatchObject({ sourceName: 'Acme', issues: 11, comments: 4, relations: 4, attachments: 4, initiatives: 1, documents: 2, triage: 1, archived: 1, cycles: 3 });
+    expect(p).toMatchObject({ sourceName: 'Acme', issues: 11, comments: 4, relations: 4, planDependencies: 2, attachments: 4, initiatives: 1, documents: 2, triage: 1, archived: 1, cycles: 3 });
     expect((p.projects as Array<{ name: string }>).map((t) => t.name).sort()).toEqual(['Design', 'Engineering']);
     expect((p.plans as Array<{ name: string }>).map((x) => x.name)).toEqual(['Mobile app v2', 'Billing revamp']);
     const people = p.people as Array<{ label: string; member: string | null }>;
@@ -91,7 +91,7 @@ describe('track import de Linear: workspace entero', () => {
     expect(people.find((x) => x.label === 'bo@acme-linear.test')?.member).toBeNull();
 
     expect(done.status).toBe('done');
-    expect(done.report).toMatchObject({ issues: 11, updated: 0, projectsCreated: 2, plansCreated: 2, initiativesCreated: 1, planUpdates: 2, relations: 4, attachments: 4, parents: 2, comments: 4 });
+    expect(done.report).toMatchObject({ issues: 11, updated: 0, projectsCreated: 2, plansCreated: 2, initiativesCreated: 1, planUpdates: 2, relations: 4, planDependencies: 1, attachments: 4, parents: 2, comments: 4 });
 
     const teams = (await db.prepare('SELECT id, slug, triage_enabled FROM track_projects WHERE owner_id = ? ORDER BY slug').all(u.id)) as Array<{ id: string; slug: string; triage_enabled: number }>;
     expect(teams.map((t) => t.slug.toUpperCase())).toEqual(['DES', 'ENG']);
@@ -139,6 +139,14 @@ describe('track import de Linear: workspace entero', () => {
     const metaRow = (await db.prepare("SELECT meta FROM track_plan_updates WHERE plan_id = ? AND body LIKE 'Kickoff%'").get(plan.id)) as { meta: string };
     expect(JSON.parse(metaRow.meta).importedAuthor).toMatchObject({ name: 'Bo Lindqvist' });
 
+    // Dependencias entre projects: Mobile bloquea a Billing; la anclada al milestone Beta entre los mismos dos no se repite.
+    const deps = (await db
+      .prepare('SELECT a.name AS blocker, b.name AS blocked, d.created_by FROM track_plan_dependencies d JOIN track_plans a ON a.id = d.blocker_id JOIN track_plans b ON b.id = d.blocked_id WHERE a.owner_id = ?')
+      .all(u.id)) as Row[];
+    expect(deps).toEqual([{ blocker: 'Mobile app v2', blocked: 'Billing revamp', created_by: u.id }]);
+    const depEvents = (await db.prepare("SELECT meta FROM track_plan_events WHERE plan_id = ? AND type = 'dependency_added'").all(plan.id)) as Array<{ meta: string }>;
+    expect(depEvents.map((e) => JSON.parse(e.meta))).toEqual([{ type: 'blocking', name: 'Billing revamp' }]);
+
     // Initiative de Linear con sus dos projects.
     const init = (await db.prepare('SELECT id, status, lead_id FROM track_initiatives WHERE owner_id = ? AND name = ?').get(u.id, 'Mobile launch')) as Row;
     expect(init).toMatchObject({ status: 'active', lead_id: u.id });
@@ -178,7 +186,7 @@ describe('track import de Linear: workspace entero', () => {
     // Reimportar lo mismo: nada nuevo, nada duplicado.
     const again = await importLinear(u.id, 'lin_api_fake');
     expect((again.preview.preview as Record<string, unknown>).alreadyImported).toBe(11);
-    expect(again.done.report).toMatchObject({ issues: 0, updated: 0, skipped: 11, comments: 0, projectsCreated: 0, plansCreated: 0, initiativesCreated: 0, relations: 0, attachments: 0, planUpdates: 0 });
+    expect(again.done.report).toMatchObject({ issues: 0, updated: 0, skipped: 11, comments: 0, projectsCreated: 0, plansCreated: 0, initiativesCreated: 0, relations: 0, planDependencies: 0, attachments: 0, planUpdates: 0 });
 
     // Una edición hecha en Track después del import se respeta.
     await db.prepare("UPDATE track_issues SET title = 'Edited in Track', updated_at = ? WHERE id = ?").run(new Date().toISOString(), (await issue('Resolve conflicts on reconnect')).id);

@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-18',
+  lastReviewed: '2026-12-19',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -282,9 +282,9 @@ const parity: ProductParity = {
       area: 'planning',
       label: { en: 'Dependencies between projects', es: 'Dependencias entre projects', pt: 'Dependências entre projects' },
       detail: {
-        en: 'Blocked by and blocking on the project page, with a warning when the blocking project ends after the blocked one starts; lines between bars on the roadmap, red when the dates do not fit, that follow a bar while it is dragged; no loops. Missing next to Linear: dependencies anchored to a milestone, and the Linear importer does not bring them yet',
-        es: 'Bloqueado por y bloquea a en la página del project, con aviso cuando el que bloquea termina después de que empieza el bloqueado; líneas entre barras en el roadmap, en rojo cuando las fechas no cierran, que siguen a la barra mientras se arrastra; sin círculos. Falta frente a Linear: dependencias ancladas a un milestone, y el importador de Linear todavía no las trae',
-        pt: 'Bloqueado por e bloqueia na página do project, com aviso quando o que bloqueia termina depois que o bloqueado começa; linhas entre barras no roadmap, em vermelho quando as datas não batem, que acompanham a barra enquanto é arrastada; sem ciclos. Falta em relação ao Linear: dependências ancoradas a um milestone, e o importador do Linear ainda não as traz',
+        en: 'Blocked by and blocking on the project page, with a warning when the blocking project ends after the blocked one starts; lines between bars on the roadmap, red when the dates do not fit, that follow a bar while it is dragged; no loops. The Linear importer brings them (one anchored to a milestone stays between the whole projects). Missing next to Linear: dependencies anchored to a milestone',
+        es: 'Bloqueado por y bloquea a en la página del project, con aviso cuando el que bloquea termina después de que empieza el bloqueado; líneas entre barras en el roadmap, en rojo cuando las fechas no cierran, que siguen a la barra mientras se arrastra; sin círculos. El importador de Linear las trae (una anclada a un milestone queda entre los projects enteros). Falta frente a Linear: dependencias ancladas a un milestone',
+        pt: 'Bloqueado por e bloqueia na página do project, com aviso quando o que bloqueia termina depois que o bloqueado começa; linhas entre barras no roadmap, em vermelho quando as datas não batem, que acompanham a barra enquanto é arrastada; sem ciclos. O importador do Linear as traz (uma ancorada a um milestone fica entre os projects inteiros). Falta em relação ao Linear: dependências ancoradas a um milestone',
       },
       status: 'partial',
       competitorHas: true,

@@ -8,7 +8,7 @@
  * tests/unit/track-linear-import.test.ts):
  *
  *   viewer → users → teams (con sus workflow states) → labels → projects
- *   (con milestones y updates) → cycles → issues → comments → attachments →
+ *   (con milestones y updates) → dependencias entre projects → cycles → issues → comments → attachments →
  *   issueRelations → customViews (vistas guardadas, lib/track-linear-views)
  *
  * Cada fase deja items normalizados en import_job_items; el writer
@@ -72,6 +72,12 @@ export const LINEAR_QUERIES = {
     }
   }
 }`,
+  projectRelations: `query ProjectRelations($after: String) {
+  projectRelations(first: 100, after: $after) {
+    ${PAGE}
+    nodes { id type anchorType relatedAnchorType createdAt project { id } relatedProject { id } projectMilestone { id } relatedProjectMilestone { id } }
+  }
+}`,
   initiatives: `query Initiatives($after: String) {
   initiatives(first: 50, after: $after) {
     ${PAGE}
@@ -130,11 +136,12 @@ export const LINEAR_QUERIES = {
 } as const;
 
 export type LinearPhase = keyof typeof LINEAR_QUERIES;
-export const LINEAR_PHASES: LinearPhase[] = ['viewer', 'users', 'teams', 'labels', 'projects', 'initiatives', 'documents', 'cycles', 'issues', 'comments', 'attachments', 'relations', 'views'];
+export const LINEAR_PHASES: LinearPhase[] = ['viewer', 'users', 'teams', 'labels', 'projects', 'projectRelations', 'initiatives', 'documents', 'cycles', 'issues', 'comments', 'attachments', 'relations', 'views'];
 const ROOT_FIELD: Record<Exclude<LinearPhase, 'viewer'>, string> = {
   users: 'users',
   teams: 'teams',
   projects: 'projects',
+  projectRelations: 'projectRelations',
   initiatives: 'initiatives',
   documents: 'documents',
   cycles: 'cycles',
@@ -245,6 +252,20 @@ export interface LinearRelationItem {
   issueExtId: string;
   relatedExtId: string;
   type: ImportRelationType;
+}
+
+/**
+ * Dependencia entre projects de Linear (ProjectRelation): el project de
+ * origen bloquea al relacionado. Linear la puede anclar a un milestone de
+ * cualquiera de los dos; Track la guarda entre los projects enteros.
+ */
+export interface LinearPlanDependencyItem {
+  extId: string;
+  blockerExtId: string;
+  blockedExtId: string;
+  /** Estaba anclada a un milestone en Linear (en Track queda entre los projects). */
+  milestoneAnchored: boolean;
+  createdAt: string | null;
 }
 
 export interface LinearUserItem {
@@ -410,6 +431,22 @@ function nodeToItems(phase: LinearPhase, n: any): Array<{ kind: string; data: un
       return [{ kind: 'team', data: linearTeamToItem(n) }];
     case 'projects':
       return [{ kind: 'plan', data: linearProjectToItem(n) }];
+    case 'projectRelations': {
+      // "Currently always dependency" en el schema; otro tipo futuro no se importa.
+      if (String(n.type ?? 'dependency') !== 'dependency' || !n.project?.id || !n.relatedProject?.id || n.project.id === n.relatedProject.id) return [];
+      return [
+        {
+          kind: 'plan_dependency',
+          data: {
+            extId: String(n.id),
+            blockerExtId: String(n.project.id),
+            blockedExtId: String(n.relatedProject.id),
+            milestoneAnchored: !!(n.projectMilestone?.id || n.relatedProjectMilestone?.id),
+            createdAt: normalizeDate(n.createdAt),
+          } satisfies LinearPlanDependencyItem,
+        },
+      ];
+    }
     case 'initiatives': {
       const status = String(n.status ?? '').toLowerCase();
       return [
