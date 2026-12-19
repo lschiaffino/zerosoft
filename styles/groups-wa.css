@@ -1498,6 +1498,9 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .wa-display-label { font-size: 0.875rem; color: var(--ink); }
 .wa-display-seg { flex-wrap: wrap; }
 .wa-display-check { margin-top: 2px; }
+/* Firma: el nombre, debajo de No / Con mi nombre. */
+.wa-display-signature { display: grid; gap: 4px; margin-top: 4px; min-width: 0; }
+.wa-display-signature-input { width: 100%; max-width: 260px; min-width: 0; }
 /* Color del fondo del chat: muestras redondas (el color claro o el oscuro, según el tema), la elegida con un anillo. */
 .wa-wall-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .wa-wall-swatch {

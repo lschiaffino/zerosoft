@@ -263,6 +263,14 @@
       "30": "30 s",
       "help": "Después de apretar enviar, el mensaje espera este tiempo con Deshacer arriba del campo. Para mensajes de WhatsApp y emails."
     },
+    "signature": {
+      "label": "Firmar mis mensajes",
+      "off": "No",
+      "on": "Con mi nombre",
+      "help": "Tu nombre va en negrita en la primera línea de lo que mandás por WhatsApp, así el cliente sabe quién del equipo le responde. Las notas internas no se firman.",
+      "name": "Nombre de la firma",
+      "nameHelp": "Si lo dejás vacío, usa tu primer nombre."
+    },
     "groupAvatars": "Mostrar las fotos al lado de los mensajes en grupos",
     "sample": {
       "author": "Ana",

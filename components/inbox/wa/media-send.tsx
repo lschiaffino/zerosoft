@@ -16,6 +16,8 @@ import { discardInboxText, queueInboxMedia, retryInboxText } from './outbox';
 import { TEMP_PREFIX, isOffline, localPreviews, mediaKindOf, newClientId, uploadProgress, type UnsentMedia, type UnsentMediaKind } from '@/lib/optimistic-send';
 import { duration } from '@/components/groups/wa/format';
 import LiveWaveform from '@/components/groups/wa/LiveWaveform';
+import { useChatDisplay } from '@/components/chat-style/ChatStyle';
+import { signBody, signatureOf } from '@/lib/chat-display';
 
 const MAX_FILES = 30;
 let seq = 0;
@@ -138,6 +140,8 @@ export function useSendTray(threadId: string, onError?: (code: string) => void, 
   const [items, setItems] = useState<TrayItem[]>([]);
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  const signatureRef = useRef('');
+  signatureRef.current = signatureOf(useChatDisplay());
 
   const patch = (key: string, p: Partial<TrayItem>) => setItems((l) => l.map((x) => (x.key === key ? { ...x, ...p } : x)));
 
@@ -183,6 +187,8 @@ export function useSendTray(threadId: string, onError?: (code: string) => void, 
   const sendAll = useCallback(
     (replyTo?: string) => {
       const list = itemsRef.current;
+      // Firma (Ajustes › Visualización): el pie de cada archivo lleva el nombre arriba, como un texto.
+      const sign = signatureRef.current;
       // Sin red cada archivo queda en la cola sin conexión (sendInboxMedia), como los textos.
       list.forEach((it, i) => {
         // En un grupo, "@Ana" del pie sale como "@<teléfono>" con la lista de mencionados (como un texto).
@@ -192,7 +198,7 @@ export function useSendTray(threadId: string, onError?: (code: string) => void, 
           ...(via ? { via } : {}),
           file: it.file,
           name: it.name,
-          caption: (out ? out.body : it.caption)?.trim(),
+          caption: signBody((out ? out.body : it.caption)?.trim() ?? '', sign) || undefined,
           ...(out ? { mentions: out.mentions } : {}),
           width: it.width,
           height: it.height,

@@ -21,6 +21,8 @@ export const DISPLAY_OPTIONS = {
   wallpaperColor: ['default', 'teal', 'green', 'blue', 'purple', 'pink', 'peach', 'yellow', 'gray'],
   /** Deshacer envío: segundos que espera lo que se manda antes de salir (lib/undo-send.ts). */
   undoSend: ['off', '5', '10', '20', '30'],
+  /** Firma: lo que la persona manda sale con su nombre arriba, en negrita ("*Ana:*"), para que el cliente sepa quién responde. */
+  signature: ['off', 'on'],
 } as const;
 
 type Options = typeof DISPLAY_OPTIONS;
@@ -29,6 +31,8 @@ export type DisplayChoice = keyof Options;
 export type ChatDisplay = { [K in DisplayChoice]: Options[K][number] } & {
   /** Foto de quien escribe al lado de sus mensajes en los grupos. */
   groupAvatars: boolean;
+  /** El nombre de la firma (cleanSignatureName); vacío hasta que la persona prende la firma. */
+  signatureName: string;
 };
 
 export const DEFAULT_DISPLAY: ChatDisplay = {
@@ -40,7 +44,9 @@ export const DEFAULT_DISPLAY: ChatDisplay = {
   wallpaper: 'pattern',
   wallpaperColor: 'default',
   undoSend: 'off',
+  signature: 'off',
   groupAvatars: true,
+  signatureName: '',
 };
 
 /** Lo guardado o lo que manda el cliente → un ajuste válido (lo desconocido vuelve al valor por defecto). */
@@ -60,7 +66,54 @@ export function cleanDisplay(raw: unknown): ChatDisplay {
     if (typeof v === 'string' && (DISPLAY_OPTIONS[key] as readonly string[]).includes(v)) out[key] = v;
   }
   if (typeof o.groupAvatars === 'boolean') out.groupAvatars = o.groupAvatars;
+  if (typeof o.signatureName === 'string') out.signatureName = cleanSignatureName(o.signatureName);
   return out as ChatDisplay;
+}
+
+// ---------------------------------------------------------------------------
+// Firma: "*Ana:*" en la primera línea de lo que manda la persona
+// ---------------------------------------------------------------------------
+
+export const SIGNATURE_MAX = 40;
+
+/**
+ * El nombre de la firma: una línea, sin los signos de formato de WhatsApp
+ * (romperían la negrita) y hasta SIGNATURE_MAX caracteres.
+ */
+export function cleanSignatureName(raw: string): string {
+  return Array.from(
+    raw
+      .replace(/[*_~`]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  )
+    .slice(0, SIGNATURE_MAX)
+    .join('')
+    .trim();
+}
+
+/** El primer nombre de la cuenta (o lo que va antes de la @ del correo): con lo que arranca la firma. */
+export function defaultSignatureName(name: string | null | undefined, email?: string | null): string {
+  const first = cleanSignatureName(name ?? '').split(' ')[0] ?? '';
+  if (first) return first;
+  return cleanSignatureName((email ?? '').split('@')[0] ?? '');
+}
+
+/** La firma que lleva lo que manda la persona, o '' si la tiene apagada. */
+export function signatureOf(d: Pick<ChatDisplay, 'signature' | 'signatureName'>): string {
+  return d.signature === 'on' ? cleanSignatureName(d.signatureName) : '';
+}
+
+/**
+ * Firma un texto que sale a WhatsApp: "*Ana:*" y el texto en la línea de
+ * abajo, como lo hacen las bandejas compartidas. Sin firma, vacío o ya
+ * firmado (un reintento, lo que vuelve de deshacer), queda igual.
+ */
+export function signBody(body: string, signature: string): string {
+  if (!signature || !body.trim()) return body;
+  const head = `*${signature}:*`;
+  if (body === head || body.startsWith(`${head}\n`)) return body;
+  return `${head}\n${body}`;
 }
 
 /** Aplica un cambio parcial (solo claves conocidas y valores válidos). */

@@ -263,6 +263,14 @@
       "30": "30 s",
       "help": "After you press send, the message waits this long with Undo above the field. For WhatsApp messages and emails."
     },
+    "signature": {
+      "label": "Sign my messages",
+      "off": "Off",
+      "on": "With my name",
+      "help": "Your name goes in bold on the first line of what you send on WhatsApp, so the customer knows who on the team is answering. Internal notes are not signed.",
+      "name": "Name in the signature",
+      "nameHelp": "Left empty, it uses your first name."
+    },
     "groupAvatars": "Show photos next to messages in groups",
     "sample": {
       "author": "Ana",
