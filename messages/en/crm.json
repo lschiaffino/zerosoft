@@ -1537,7 +1537,7 @@
     },
     "subtitle": "Team, pipelines, fields and automations for the CRM. Each block saves on its own.",
     "gmailTitle": "Gmail",
-    "importDesc": "Upload a CSV of contacts, companies or deals.",
+    "importDesc": "Upload a CSV or Excel file of contacts, companies, deals, tickets or activities.",
     "quotesTitle": "Quotes",
     "quotesDesc": "What happens to the deal when the customer accepts.",
     "fieldCurrency": "Currency",
@@ -1625,7 +1625,19 @@
       "wonReason": "Closed won reason",
       "recordId": "Record ID (this CRM)",
       "annualRevenue": "Annual revenue",
-      "companyType": "Company type"
+      "companyType": "Company type",
+      "activityType": "Activity type",
+      "subject": "Subject",
+      "body": "Body",
+      "activityDate": "Activity date",
+      "taskStatus": "Task status",
+      "direction": "Direction",
+      "outcome": "Outcome",
+      "duration": "Duration",
+      "contactRecordId": "Contact record ID",
+      "companyRecordId": "Company record ID",
+      "dealRecordId": "Deal record ID",
+      "dealName": "Deal name"
     },
     "preset": "Mapping preset",
     "presetAuto": "Auto-detect",
@@ -1641,7 +1653,8 @@
       "contacts": "Contacts are matched by email. A company column links (or creates) the company as primary; owner accepts a teammate's email or full name.",
       "companies": "Companies are matched by domain. A parent company column links an existing company as parent.",
       "deals": "Pipeline and stage are matched by name (defaults to the first pipeline and stage). Companies are linked or created; contacts are matched by email and created if missing.",
-      "tickets": "Each row creates a ticket; a Record ID updates that ticket instead. The pipeline is matched by name and the stage by name within it (defaults to its first open stage), and priority and source by name. The contact is matched by email and created if missing; the company is linked or created."
+      "tickets": "Each row creates a ticket; a Record ID updates that ticket instead. The pipeline is matched by name and the stage by name within it (defaults to its first open stage), and priority and source by name. The contact is matched by email and created if missing; the company is linked or created.",
+      "activities": "Each row creates a note, call, meeting, task or email (from the type column, or a note if there is none); a Record ID updates that activity instead. It is associated with a contact (record ID or email), a company (record ID, domain or name) and a deal (record ID or name) that already exist. A row with none of them is skipped, except tasks. The date is when it happened, when the meeting starts or when the task is due."
     },
     "stepsLabel": "Import steps",
     "presets": {

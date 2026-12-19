@@ -2513,7 +2513,7 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .imp-preset-notice { font-size: 12px; }
 @media (max-width: 640px) {
   .imp-preset-save { margin-left: 0; width: 100%; }
-  .imp-preset-save .input { flex: 1; width: auto; }
+  .imp-preset-save .input { flex: 1; width: auto; min-width: 0; }
 }
 
 /* ---- CRM modelo: productos, line items, quotes (fork B) ---- */

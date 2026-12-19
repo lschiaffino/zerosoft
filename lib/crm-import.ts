@@ -260,7 +260,7 @@ export interface MappedTicketRow {
 }
 
 export type ImportMode = 'skip' | 'update';
-export type ImportEntityName = 'contacts' | 'companies' | 'deals' | 'tickets';
+export type ImportEntityName = 'contacts' | 'companies' | 'deals' | 'tickets' | 'activities';
 
 export interface ImportResult {
   total: number;
@@ -273,7 +273,7 @@ export interface ImportResult {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EMAIL_FIND_RE = /[^\s@<>()"';,]+@[^\s@<>()"';,]+\.[^\s@<>()"';,]+/g;
 
-function emptyResult(total: number): ImportResult {
+export function emptyResult(total: number): ImportResult {
   return { total, created: 0, updated: 0, skipped: 0, errors: [] };
 }
 
@@ -309,10 +309,10 @@ export interface ImportErrorRow {
   messages: string[];
 }
 
-export type ImportRecordEntity = 'contact' | 'company' | 'deal' | 'ticket';
+export type ImportRecordEntity = 'contact' | 'company' | 'deal' | 'ticket' | 'activity';
 
 /** Lo que el import anota mientras corre: filas que entraron y registros que creó. */
-class ImportLog {
+export class ImportLog {
   readonly done = new Set<number>();
   readonly created: Array<{ entity: ImportRecordEntity; id: string }> = [];
   add(entity: ImportRecordEntity, id: string): void {
@@ -347,7 +347,7 @@ export function importErrorRows(errors: string[], done: ReadonlySet<number>, sou
     }));
 }
 
-async function recordImport(
+export async function recordImport(
   userId: string,
   entity: string,
   mode: ImportMode,
@@ -434,7 +434,7 @@ const HUBSPOT_SOURCE: Record<string, string> = {
   other: 'other',
 };
 
-const norm = (v: string) =>
+export const norm = (v: string) =>
   v
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -549,7 +549,7 @@ export async function workspacePeople(userId: string, db: Db = getDb()): Promise
     .all(userId, userId)) as Person[];
 }
 
-function resolveOwner(
+export function resolveOwner(
   people: Person[],
   value: string | undefined,
   rowNo: number,
@@ -666,7 +666,7 @@ export function coerceCustom(
 }
 
 /** ' AND <cond>' de alcance sobre crm_companies/crm_contacts/crm_deals sin alias ('' sin alcance). */
-function inScope(table: 'crm_companies' | 'crm_contacts' | 'crm_deals', scope: OwnerScope | undefined): { sql: string; args: string[] } {
+export function inScope(table: 'crm_companies' | 'crm_contacts' | 'crm_deals', scope: OwnerScope | undefined): { sql: string; args: string[] } {
   const c = ownerScopeSql(table, scope);
   return c.sql ? { sql: ` AND ${c.sql}`, args: c.args } : { sql: '', args: [] };
 }
@@ -683,7 +683,7 @@ function inScope(table: 'crm_companies' | 'crm_contacts' | 'crm_deals', scope: O
  * importa ve. Un id que no existe y uno que la persona no ve dan lo mismo:
  * la fila sale con "not found".
  */
-async function findByRecordId<T extends { id: string }>(
+export async function findByRecordId<T extends { id: string }>(
   db: Db,
   table: 'crm_companies' | 'crm_contacts' | 'crm_deals',
   userId: string,
@@ -722,11 +722,11 @@ async function findByMatchValue<T extends { id: string }>(
   return (await findByUniqueValue<T>(userId, entity, def, value, { scope: ownerScopeSql(table, scope), cols }, db)) ?? undefined;
 }
 
-function recordIdNotFound(rowNo: number, recordId: string): string {
+export function recordIdNotFound(rowNo: number, recordId: string): string {
   return `Row ${rowNo}: record ID "${recordId}" not found, skipped`;
 }
 
-async function findCompany(
+export async function findCompany(
   userId: string,
   q: { name?: string; domain?: string },
   db: Db,
@@ -1396,7 +1396,7 @@ export async function importTickets(userId: string, rows: MappedTicketRow[], mod
 
 // ---------- Presets de mapeo ----------
 
-export const IMPORT_ENTITIES: readonly ImportEntityName[] = ['contacts', 'companies', 'deals', 'tickets'];
+export const IMPORT_ENTITIES: readonly ImportEntityName[] = ['contacts', 'companies', 'deals', 'tickets', 'activities'];
 
 export interface ImportPreset {
   id: string;
