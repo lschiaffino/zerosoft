@@ -55,6 +55,7 @@ test('Linear: workspace entero con vista previa, import y reimport que actualiza
   const done = page.getByTestId('track-import-done');
   await expect(done).toBeVisible({ timeout: 120_000 });
   await expect(done.getByRole('link', { name: 'Open project Mobile app v2' })).toBeVisible();
+  const planHref = await done.getByRole('link', { name: 'Open project Mobile app v2' }).getAttribute('href');
 
   // El issue en Track: proyecto, milestone, links, PR y comentarios en hilo.
   await done.getByRole('link', { name: 'Open Engineering' }).click();
@@ -65,6 +66,12 @@ test('Linear: workspace entero con vista previa, import y reimport que actualiza
   await expect(page.getByText('Mobile app v2').first()).toBeVisible();
   await expect(page.getByText('Can we keep the queue under 5 MB?')).toBeVisible();
   await expect(page.getByTestId('track-issue-links').getByText(/Spec/)).toBeVisible();
+
+  // La dependencia entre projects de Linear: Mobile app v2 bloquea a Billing revamp (una sola, aunque Linear tenga dos entre ellos).
+  await page.goto(planHref!);
+  const deps = page.getByTestId('tp-dependencies');
+  await expect(deps.getByTestId('tp-deps-blocking').getByTestId('tp-dep')).toHaveCount(1, { timeout: 60_000 });
+  await expect(deps.getByTestId('tp-deps-blocked_by')).toHaveCount(0);
 
   // Un día después en Linear: reimportar actualiza lo que cambió y suma lo nuevo.
   await openImporter(page);

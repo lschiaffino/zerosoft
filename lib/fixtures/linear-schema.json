@@ -3197,6 +3197,56 @@
    "type": "PageInfo"
   }
  },
+ "ProjectRelation": {
+  "anchorType": {
+   "args": [],
+   "type": "String"
+  },
+  "archivedAt": {
+   "args": [],
+   "type": "DateTime"
+  },
+  "createdAt": {
+   "args": [],
+   "type": "DateTime"
+  },
+  "id": {
+   "args": [],
+   "type": "ID"
+  },
+  "project": {
+   "args": [],
+   "type": "Project"
+  },
+  "projectMilestone": {
+   "args": [],
+   "type": "ProjectMilestone"
+  },
+  "relatedAnchorType": {
+   "args": [],
+   "type": "String"
+  },
+  "relatedProject": {
+   "args": [],
+   "type": "Project"
+  },
+  "relatedProjectMilestone": {
+   "args": [],
+   "type": "ProjectMilestone"
+  },
+  "type": {
+   "args": [],
+   "type": "String"
+  },
+  "updatedAt": {
+   "args": [],
+   "type": "DateTime"
+  },
+  "user": {
+   "args": [],
+   "type": "User"
+  }
+ },
  "ProjectRelationConnection": {
   "edges": {
    "args": [],
@@ -3516,6 +3566,17 @@
     "orderBy"
    ],
    "type": "ProjectMilestoneConnection"
+  },
+  "projectRelations": {
+   "args": [
+    "after",
+    "before",
+    "first",
+    "includeArchived",
+    "last",
+    "orderBy"
+   ],
+   "type": "ProjectRelationConnection"
   },
   "projectUpdates": {
    "args": [
