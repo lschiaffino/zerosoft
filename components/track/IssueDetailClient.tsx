@@ -54,7 +54,8 @@ import type {
   TrackIssueRelationWithTarget,
   TrackIssueWithStatus,
 } from '@/lib/track-data';
-import { teamKeyOf, teamPath } from '@/lib/track-routes';
+import { projectPath, teamKeyOf, teamPath } from '@/lib/track-routes';
+import { requestConvertToProject } from './convertToProjectApi';
 import { TRACK_MARKDOWN_MAX } from '@/lib/track-markdown';
 import { offlineFetch, offlineOwner, pendingWrites } from '@/lib/offline-fetch';
 
@@ -1014,6 +1015,24 @@ export default function IssueDetailClient({
     [afterDuplicateChange, tc, tx],
   );
 
+  // "Convert to project" (Linear): crea el project con lo del issue y abre su página.
+  const converting = useRef(false);
+  const convertToProject = useCallback(
+    async (target: { id: string }) => {
+      if (converting.current) return;
+      converting.current = true;
+      setSaveError(null);
+      const res = await requestConvertToProject(target.id);
+      converting.current = false;
+      if (!res.ok) {
+        setSaveError(tx('convertError'));
+        return;
+      }
+      router.push(projectPath(res.plan.id));
+    },
+    [router, tx],
+  );
+
   const relationActions = useCallback((): CommandAction[] => {
     const search = async (q: string) => {
       const sp = new URLSearchParams({ pageSize: '12' });
@@ -1113,6 +1132,7 @@ export default function IssueDetailClient({
       moveToTeam: (targets, teamId) => void moveToTeam(targets, teamId),
       archive: (targets) => void setArchived(targets.map((x) => x.id), true),
       markDuplicate: (target, canonical) => void markDuplicate(target, canonical),
+      convertToProject: (target) => void convertToProject(target),
       subscription: {
         subscribed: () => subscriptionApi.current?.subscribed ?? false,
         toggle: () => subscriptionApi.current?.toggle(),
@@ -1396,6 +1416,11 @@ export default function IssueDetailClient({
                     close();
                     window.setTimeout(() => openCommandMenu('move-team', { targetId: issue.id }), 0);
                   }, mac ? '⌘⇧M' : 'Ctrl+Shift+M')}
+                  {!issue.archived_at &&
+                    moreItem('convert-project', tc('convertToProject'), () => {
+                      close();
+                      void convertToProject(issue);
+                    }, undefined, { testId: 'track-convert-project' })}
                   <div className="track-menu-sep" role="separator" />
                   {moreItem('copy-id', tc('copyId'), () => {
                     void navigator.clipboard?.writeText(issue.identifier).catch(() => undefined);

@@ -59,6 +59,8 @@ import { pushNotice, pushUndo, scheduleDelete } from './trackUndo';
 import { requestRename } from './InlineTitleEdit';
 import { revealIssue } from './revealIssue';
 import { requestMarkDuplicate, undoMarkDuplicate } from './duplicateApi';
+import { requestConvertToProject } from './convertToProjectApi';
+import { projectPath } from '@/lib/track-routes';
 import { TRACK_ISSUES_CHANGED } from './trackEvents';
 import { useTrackLive } from './useTrackLive';
 import { releaseLabel, useReleases } from './useReleases';
@@ -743,6 +745,16 @@ export default function TrackIssueList({
               await reload();
             },
           );
+        })(),
+      // "Convert to project" (Linear): crea el project con lo del issue y abre su página.
+      convertToProject: (target) =>
+        void (async () => {
+          const res = await requestConvertToProject(target.id);
+          if (!res.ok) {
+            setNotice(tx('convertError'));
+            return;
+          }
+          router.push(projectPath(res.plan.id));
         })(),
     },
     t: (k, v) => tc(k, v),

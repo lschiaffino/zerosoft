@@ -54,6 +54,8 @@ export interface CommandHandlers {
   open?: (issue: TrackIssueWithStatus) => void;
   /** "Mark as duplicate": relación duplicates con el canónico y estado cancelado. */
   markDuplicate?: (issue: TrackIssueWithStatus, canonical: TrackIssueWithStatus) => void;
+  /** "Convert to project" (Linear): el issue pasa a ser un project con sus sub-issues adentro. */
+  convertToProject?: (issue: TrackIssueWithStatus) => void;
   /** Suscripción a los avisos del issue abierto. */
   subscription?: { subscribed: () => boolean; toggle: () => void };
 }
@@ -759,6 +761,16 @@ export function buildIssueActions(
           icon: { kind: 'status' as const, color: r.status_color ?? null, category: r.status_category ?? null },
           run: () => mark(one, r),
         })),
+    });
+  }
+  if (one && handlers.convertToProject && !one.archived_at) {
+    const convert = handlers.convertToProject;
+    actions.push({
+      id: 'convert-project',
+      label: t('convertToProject'),
+      keywords: 'convert project convertir proyecto converter projeto',
+      icon: { kind: 'glyph', name: 'project' },
+      run: () => convert(one),
     });
   }
   if (one && handlers.subscription) {

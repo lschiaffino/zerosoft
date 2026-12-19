@@ -351,7 +351,8 @@
       "leadTeamRemoved": "{actor} removeu o time líder",
       "depBlockedBy": "{actor} marcou este project como bloqueado por {name}",
       "depBlocking": "{actor} marcou que este project bloqueia {name}",
-      "depRemoved": "{actor} removeu a dependência com {name}"
+      "depRemoved": "{actor} removeu a dependência com {name}",
+      "convertedFromIssue": "{actor} criou o project a partir de {id}"
     },
     "reactions": "Reações",
     "you": "Você",
