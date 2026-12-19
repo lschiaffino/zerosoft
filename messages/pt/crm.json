@@ -1537,7 +1537,7 @@
     },
     "subtitle": "Equipe, pipelines, campos e automações do CRM. Cada bloco salva sozinho.",
     "gmailTitle": "Gmail",
-    "importDesc": "Envie um CSV de contatos, empresas ou deals.",
+    "importDesc": "Envie um CSV ou Excel de contatos, empresas, negócios, tickets ou atividades.",
     "quotesTitle": "Cotações",
     "quotesDesc": "O que acontece com o deal quando o cliente aceita.",
     "fieldCurrency": "Moeda",
@@ -1625,7 +1625,19 @@
       "wonReason": "Motivo de ganho",
       "recordId": "Record ID (deste CRM)",
       "annualRevenue": "Receita anual",
-      "companyType": "Tipo de empresa"
+      "companyType": "Tipo de empresa",
+      "activityType": "Tipo de atividade",
+      "subject": "Assunto",
+      "body": "Corpo",
+      "activityDate": "Data da atividade",
+      "taskStatus": "Status da tarefa",
+      "direction": "Direção",
+      "outcome": "Resultado",
+      "duration": "Duração",
+      "contactRecordId": "Record ID do contato",
+      "companyRecordId": "Record ID da empresa",
+      "dealRecordId": "Record ID do negócio",
+      "dealName": "Nome do negócio"
     },
     "preset": "Mapeamento salvo",
     "presetAuto": "Detecção automática",
@@ -1641,7 +1653,8 @@
       "contacts": "Os contatos são cruzados pelo email. Uma coluna de empresa a vincula (ou cria) como principal; o responsável aceita o email ou o nome completo de alguém da equipe.",
       "companies": "As empresas são cruzadas pelo domínio. Uma coluna de empresa-mãe a vincula a uma empresa que já exista.",
       "deals": "O pipeline e a etapa são buscados pelo nome (senão, o primeiro pipeline e sua primeira etapa). As empresas são vinculadas ou criadas; os contatos são buscados pelo email e criados se faltarem.",
-      "tickets": "Cada linha cria um ticket; com Record ID atualiza esse ticket. O pipeline é buscado pelo nome e a etapa pelo nome dentro dele (senão, sua primeira etapa aberta), e a prioridade e a origem pelo nome. O contato é buscado pelo email e criado se faltar; a empresa é vinculada ou criada."
+      "tickets": "Cada linha cria um ticket; com Record ID atualiza esse ticket. O pipeline é buscado pelo nome e a etapa pelo nome dentro dele (senão, sua primeira etapa aberta), e a prioridade e a origem pelo nome. O contato é buscado pelo email e criado se faltar; a empresa é vinculada ou criada.",
+      "activities": "Cada linha cria uma nota, ligação, reunião, tarefa ou email (pela coluna de tipo, ou uma nota se não houver); um Record ID atualiza essa atividade. Ela é associada a um contato (Record ID ou email), uma empresa (Record ID, domínio ou nome) e um negócio (Record ID ou nome) que já existem. Uma linha sem nenhum deles é pulada, exceto as tarefas. A data é quando aconteceu, quando a reunião começa ou quando a tarefa vence."
     },
     "stepsLabel": "Etapas da importação",
     "presets": {

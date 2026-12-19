@@ -14,8 +14,15 @@ import {
   type MappedDealRow,
   type MappedTicketRow,
 } from '@/lib/crm-import';
+import { importActivities, type MappedActivityRow } from '@/lib/crm-import-activities';
 import { crmError, unauthorized, limitAction } from '@/lib/crm-http';
-import { importCompanyRowSchema, importContactRowSchema, importDealRowSchema, importTicketRowSchema } from '@/lib/crm-schema';
+import {
+  importActivityRowSchema,
+  importCompanyRowSchema,
+  importContactRowSchema,
+  importDealRowSchema,
+  importTicketRowSchema,
+} from '@/lib/crm-schema';
 import { logCrmAudit } from '@/lib/crm-audit';
 import { isUniqueEntity, uniqueFieldDef } from '@/lib/crm-unique';
 
@@ -30,7 +37,7 @@ export const dynamic = 'force-dynamic';
 // Qualified Lead", "In Progress"…) se traducen antes de validar, y las claves
 // `custom.<name>` pasan como texto: la lib las convierte según el tipo.
 const importSchema = z.object({
-  entity: z.enum(['contacts', 'companies', 'deals', 'tickets']),
+  entity: z.enum(['contacts', 'companies', 'deals', 'tickets', 'activities']),
   mode: z.enum(['skip', 'update']),
   /**
    * Propiedad de valor único que encuentra el registro a actualizar (como el
@@ -51,7 +58,12 @@ const importSchema = z.object({
     .optional(),
 });
 
-type RowSchema = typeof importContactRowSchema | typeof importCompanyRowSchema | typeof importDealRowSchema | typeof importTicketRowSchema;
+type RowSchema =
+  | typeof importContactRowSchema
+  | typeof importCompanyRowSchema
+  | typeof importDealRowSchema
+  | typeof importTicketRowSchema
+  | typeof importActivityRowSchema;
 
 const CUSTOM_KEY = /^custom\.([A-Za-z0-9_-]{1,64})$/;
 
@@ -135,7 +147,10 @@ export async function POST(req: NextRequest) {
           ? await importCompanies(user.id, allowed(sanitizeRows(rows, importCompanyRowSchema)) as MappedCompanyRow[], mode, { linkScope, source, matchField })
           : entity === 'deals'
             ? await importDeals(user.id, allowed(sanitizeRows(rows, importDealRowSchema)) as MappedDealRow[], mode, { linkScope, source, matchField })
-            : await importTickets(user.id, allowed(sanitizeRows(rows, importTicketRowSchema)) as MappedTicketRow[], mode, { linkScope, source });
+            : entity === 'tickets'
+              ? await importTickets(user.id, allowed(sanitizeRows(rows, importTicketRowSchema)) as MappedTicketRow[], mode, { linkScope, source })
+              : // Actividades: sin propiedades propias; solo se asocian a registros que quien importa ve.
+                await importActivities(user.id, sanitizeRows(rows, importActivityRowSchema) as MappedActivityRow[], mode, { linkScope, source });
     await logCrmAudit(user, 'import.file', {
       entity,
       count: result.created + result.updated,

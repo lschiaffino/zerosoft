@@ -790,8 +790,32 @@ export const importTicketRowSchema = z.object({
   companyDomain: shortText.optional(),
 });
 
+/**
+ * Fila de actividades del import CSV (lib/crm-import-activities.ts): texto; la lib interpreta el tipo, la
+ * fecha, la dirección, el resultado, la duración y el estado, y busca los registros a asociar.
+ */
+export const importActivityRowSchema = z.object({
+  recordId: z.string().trim().max(64).optional(),
+  activityType: z.string().trim().max(80).optional(),
+  subject: shortText.optional(),
+  body: z.string().trim().max(20_000).optional(),
+  activityDate: z.string().trim().max(80).optional(),
+  taskStatus: z.string().trim().max(80).optional(),
+  direction: z.string().trim().max(80).optional(),
+  outcome: z.string().trim().max(80).optional(),
+  duration: z.string().trim().max(80).optional(),
+  ownerEmail: shortText.optional(),
+  contactRecordId: z.string().trim().max(64).optional(),
+  contactEmail: shortText.optional(),
+  companyRecordId: z.string().trim().max(64).optional(),
+  companyName: shortText.optional(),
+  companyDomain: shortText.optional(),
+  dealRecordId: z.string().trim().max(64).optional(),
+  dealName: shortText.optional(),
+});
+
 export const importPresetCreateSchema = z.object({
-  entity: z.enum(['contacts', 'companies', 'deals', 'tickets']),
+  entity: z.enum(['contacts', 'companies', 'deals', 'tickets', 'activities']),
   name: z.string().trim().min(1).max(100),
   mapping: z.record(z.string().max(200), z.string().max(120)),
 });

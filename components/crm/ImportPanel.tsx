@@ -70,6 +70,7 @@ export default function ImportPanel() {
   // Custom fields y presets guardados de la entidad elegida.
   useEffect(() => {
     let cancelled = false;
+    // Las actividades no tienen propiedades propias: la ruta responde 400 y la lista queda vacía.
     fetch(`/api/crm/custom-fields?entity=${entity}`)
       .then((r) => (r.ok ? r.json() : { rows: [] }))
       .then((d: { rows: Array<{ name: string; label: string; type?: string; is_unique?: number; access?: string }> }) => {
@@ -99,8 +100,8 @@ export default function ImportPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entity, customFields]);
 
-  // Las propiedades únicas mapeadas a alguna columna pueden ser la clave (no en tickets: no tienen únicas).
-  const matchOptions = entity === 'tickets' ? [] : customFields.filter((f) => f.unique && mapping.includes(`custom.${f.name}`));
+  // Las propiedades únicas mapeadas a alguna columna pueden ser la clave (no en tickets ni actividades: no tienen únicas).
+  const matchOptions = entity === 'tickets' || entity === 'activities' ? [] : customFields.filter((f) => f.unique && mapping.includes(`custom.${f.name}`));
   const activeMatch = matchOptions.some((f) => f.name === matchField) ? matchField : '';
 
   function mappingFor(choice: PresetChoice, hdrs: string[]): string[] {
@@ -353,6 +354,7 @@ export default function ImportPanel() {
               <option value="companies">{t('settings.entities.companies')}</option>
               <option value="deals">{t('settings.entities.deals')}</option>
               <option value="tickets">{t('settings.entities.tickets')}</option>
+              <option value="activities">{t('settings.entities.activities')}</option>
             </select>
           </div>
 
