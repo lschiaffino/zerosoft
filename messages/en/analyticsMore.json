@@ -355,6 +355,14 @@
       "empty": "No custom events or actions yet. Send an event with zs.capture() or create an action to use it as a goal.",
       "rateHint": "Share of this period's visitors who completed the goal"
     },
+    "outbound": {
+      "tab": "Outbound clicks",
+      "title": "Outbound clicks",
+      "url": "Link",
+      "clicks": "Clicks",
+      "open": "Open {url} in a new tab",
+      "empty": "No clicks on links to other sites in this period. Autocapture records them from the snippet."
+    },
     "timeOnPage": {
       "label": "Avg. time",
       "none": "–",

@@ -547,6 +547,8 @@ export interface WebResult {
   entries: Array<{ key: string; visitors: number; views: number }>;
   /** Última página de cada visita (end paths de PostHog). */
   exits: Array<{ key: string; visitors: number; views: number }>;
+  /** Links a otros sitios que se clickearon (outbound clicks de PostHog): `views` son los clics. */
+  outboundClicks: Array<{ key: string; visitors: number; views: number }>;
   referrers: Array<{ key: string; visitors: number; views: number }>;
   utmSources: Array<{ key: string; visitors: number; views: number }>;
   countries: Array<{ key: string; visitors: number; views: number }>;

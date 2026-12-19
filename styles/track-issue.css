@@ -595,6 +595,13 @@
     border: 1px solid var(--line);
   }
 
+  /* Un valor largo (el nombre de un project) se corta con puntos dentro del ancho de la pantalla:
+     antes el chip medía lo que el texto y la página se iba ~120px de costado. */
+  .track-issue-page .track-side > * {
+    max-width: 100%;
+    min-width: 0;
+  }
+
   .track-issue-page .track-prop-group {
     padding: 0;
   }
@@ -697,6 +704,9 @@
     padding: 8px 0;
     border-top: 0;
     border-bottom: 1px solid var(--line);
+    /* El panel medía lo que el chip más largo (un project de nombre largo) y la página se iba de costado. */
+    min-width: 0;
+    max-width: 100%;
   }
 }
 

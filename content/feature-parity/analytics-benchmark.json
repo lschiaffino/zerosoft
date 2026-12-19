@@ -9634,8 +9634,13 @@
         "es": "Clics salientes",
         "pt": "Cliques de saída"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "A tab next to entry and end pages lists the links to other sites that visitors clicked, with visitors and clicks, and follows the page filters",
+        "es": "Una pestaña junto a las páginas de entrada y de salida lista los links a otros sitios que se clickearon, con visitantes y clics, y sigue los filtros de la página",
+        "pt": "Uma aba ao lado das páginas de entrada e de saída lista os links para outros sites que foram clicados, com visitantes e cliques, e segue os filtros da página"
+      }
     },
     {
       "id": "web-time-on-page",

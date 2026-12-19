@@ -2469,6 +2469,8 @@ dialog.tp-modal:has(.track-attach-preview-img, .track-attach-preview-pdf) {
   line-height: 1.35;
   color: var(--ink);
   text-decoration: none;
+  /* Una palabra larga sin espacios (un identificador, una URL) se corta dentro de la tarjeta, no se sale. */
+  overflow-wrap: anywhere;
 }
 
 a.track-board-card-title:hover {
