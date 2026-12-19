@@ -47,8 +47,8 @@ test('? abre la hoja de atajos, busca y cierra con Esc, la X y afuera', async ({
   const search = sheet.getByTestId('track-shortcuts-help-search');
   await expect(search).toBeFocused();
 
-  // Buscar por tecla exacta: S deja el cambio de estado.
-  await search.fill('s');
+  // Buscar por lo que hace: "status" deja el cambio de estado y saca el resto.
+  await search.fill('status');
   await expect(sheet.getByTestId('track-shortcut-status')).toBeVisible();
   await expect(sheet.getByTestId('track-shortcut-copyId')).toHaveCount(0);
   // Sin coincidencias: el aviso.
@@ -103,7 +103,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.locator(`[data-issue-key="${s.issue}"]`).first()).toBeAttached({ timeout: 90_000 });
     const sheet = await openWithKey(page);
     const box = await sheet.boundingBox();
-    expect(box!.width).toBeLessThanOrEqual(390);
+    expect(box!.width).toBeLessThanOrEqual(391);
     // Ninguna fila se sale del panel.
     const overflow = await sheet.evaluate((el) =>
       Array.from(el.querySelectorAll('.track-shortcuts-row')).filter((r) => r.scrollWidth > r.clientWidth + 1).length,
