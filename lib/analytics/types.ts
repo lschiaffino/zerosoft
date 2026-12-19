@@ -542,6 +542,8 @@ export interface WebResult {
     avgDurationSec: WebStat;
   };
   pages: Array<{ key: string; visitors: number; views: number }>;
+  /** Segundos promedio en cada página de `pages` (hasta el pageview siguiente de la visita); sin dato, no está. */
+  timeOnPage?: Record<string, number>;
   entries: Array<{ key: string; visitors: number; views: number }>;
   /** Última página de cada visita (end paths de PostHog). */
   exits: Array<{ key: string; visitors: number; views: number }>;

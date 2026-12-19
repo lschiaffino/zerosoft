@@ -354,6 +354,11 @@
       "rate": "Tasa de conversión",
       "empty": "Todavía no hay eventos propios ni acciones. Mandá un evento con zs.capture() o creá una acción para usarla como objetivo.",
       "rateHint": "Parte de los visitantes del período que cumplió el objetivo"
+    },
+    "timeOnPage": {
+      "label": "Tiempo prom.",
+      "none": "–",
+      "hint": "El tiempo de una página a la siguiente en la misma visita. La última página de una visita no tiene siguiente y no cuenta."
     }
   }
 }

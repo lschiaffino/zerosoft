@@ -82,6 +82,7 @@ function TopTable({
   filters,
   onToggle,
   display,
+  extra,
 }: {
   title: string;
   rows: WebResult['pages'];
@@ -91,6 +92,8 @@ function TopTable({
   filters: WebFilter[];
   onToggle: (key: WebFilterKey, value: string) => void;
   display?: (key: string) => string;
+  /** Una columna más al final (el tiempo promedio en Páginas principales). */
+  extra?: { label: string; hint: string; value: (key: string) => string; testId: string };
 }) {
   const t = useTranslations('analytics.web');
   const more = useTranslations('analyticsMore.web');
@@ -103,7 +106,7 @@ function TopTable({
       {rows.length === 0 ? (
         <p className="an-muted an-small">{empty}</p>
       ) : (
-        <table className="table table-compact an-top-table">
+        <table className={`table table-compact an-top-table${extra ? ' has-extra' : ''}`}>
           <thead>
             <tr>
               <th scope="col">{keyLabel}</th>
@@ -113,6 +116,11 @@ function TopTable({
               <th scope="col" className="num">
                 {t('views')}
               </th>
+              {extra && (
+                <th scope="col" className="num" title={extra.hint}>
+                  {extra.label}
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -129,6 +137,11 @@ function TopTable({
                   </td>
                   <td className="num">{fmtNumber(r.visitors, locale)}</td>
                   <td className="num">{fmtNumber(r.views, locale)}</td>
+                  {extra && (
+                    <td className="num" data-testid={extra.testId}>
+                      {extra.value(r.key)}
+                    </td>
+                  )}
                 </tr>
               );
             })}
@@ -368,7 +381,19 @@ export default function WebOverview({ projectId, webVitals = false, canManage = 
                 ))}
               </div>
               {tabs.pages === 'pages' ? (
-                <TopTable title={t('pages')} rows={data.pages} keyLabel={t('path')} kind="pages" {...tableProps} />
+                <TopTable
+                  title={t('pages')}
+                  rows={data.pages}
+                  keyLabel={t('path')}
+                  kind="pages"
+                  extra={{
+                    label: more('timeOnPage.label'),
+                    hint: more('timeOnPage.hint'),
+                    value: (k) => (data.timeOnPage?.[k] === undefined ? more('timeOnPage.none') : secs(data.timeOnPage[k])),
+                    testId: 'an-time-on-page',
+                  }}
+                  {...tableProps}
+                />
               ) : (
                 <TopTable title={more('hosts')} rows={data.hosts} keyLabel={more('host')} kind="hosts" {...tableProps} />
               )}
