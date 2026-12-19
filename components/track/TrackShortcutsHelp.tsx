@@ -101,6 +101,13 @@ export default function TrackShortcutsHelp() {
               className="input"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                // Esc con texto borra la búsqueda (como Linear); con la búsqueda vacía cierra la hoja.
+                if (e.key !== 'Escape') return;
+                e.preventDefault();
+                if (query) setQuery('');
+                else setOpen(false);
+              }}
               placeholder={t('search')}
               aria-label={t('search')}
               ref={searchRef}

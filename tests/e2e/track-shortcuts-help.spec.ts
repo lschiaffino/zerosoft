@@ -55,12 +55,21 @@ test('? abre la hoja de atajos, busca y cierra con Esc, la X y afuera', async ({
   await search.fill('zzzzqq');
   await expect(sheet.getByTestId('track-shortcuts-help-empty')).toBeVisible();
 
+  // Esc con texto borra la búsqueda y la hoja sigue abierta; Esc otra vez la cierra.
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect(sheet.getByTestId('track-shortcut-copyId')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
-  // Al volver a abrir, la búsqueda está vacía.
+
+  // La X cierra; al volver a abrir, la búsqueda está vacía.
+  await openWithKey(page);
+  await sheet.getByTestId('track-shortcuts-help-search').fill('status');
+  await sheet.getByTestId('track-shortcuts-help-close').click();
+  await expect(sheet).toBeHidden();
   await openWithKey(page);
   await expect(sheet.getByTestId('track-shortcuts-help-search')).toHaveValue('');
-  await sheet.getByTestId('track-shortcuts-help-close').click();
+  await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
 
   // Clic en el telón (a la izquierda del panel).
