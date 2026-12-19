@@ -327,7 +327,6 @@
     "depAnchorStart": "Its start",
     "depAnchorEndShort": "end",
     "depAnchorStartShort": "start",
-    "depAnchorSummary": "{from} → {to}",
     "depAnchorNoMilestones": "Neither project has milestones yet. Add them under Milestones to anchor this dependency.",
     "depThisProject": "This project",
     "depMilestoneOption": "{name} · {date}",
