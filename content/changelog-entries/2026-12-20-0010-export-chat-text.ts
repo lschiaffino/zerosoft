@@ -17,9 +17,9 @@ export default {
     },
     {
       product: 'groups',
-      en: 'Export chat in the menu of a chat in the list now gives the same WhatsApp .txt, without internal notes and with hidden numbers kept hidden. The CSV with every message is still in the chat details. Only admins export, and it stays in the audit log.',
-      es: 'Exportar chat en el menú de un chat de la lista ahora da el mismo .txt de WhatsApp, sin las notas internas y con los números ocultos todavía ocultos. El CSV con todos los mensajes sigue en los detalles del chat. Solo exportan los admins, y queda en el registro de auditoría.',
-      pt: 'Exportar conversa no menu de uma conversa da lista agora gera o mesmo .txt do WhatsApp, sem as notas internas e com os números ocultos ainda ocultos. O CSV com todas as mensagens continua nos detalhes da conversa. Só admins exportam, e isso fica no registro de auditoria.',
+      en: 'Export chat, in the menu of the open chat and of a chat in the list, gives the same WhatsApp .txt, without internal notes and with hidden numbers kept hidden. The CSV with every message is still in the chat details. Only admins export, and it stays in the audit log.',
+      es: 'Exportar chat, en el menú del chat abierto y en el de un chat de la lista, da el mismo .txt de WhatsApp, sin las notas internas y con los números ocultos todavía ocultos. El CSV con todos los mensajes sigue en los detalles del chat. Solo exportan los admins, y queda en el registro de auditoría.',
+      pt: 'Exportar conversa, no menu da conversa aberta e no de uma conversa da lista, gera o mesmo .txt do WhatsApp, sem as notas internas e com os números ocultos ainda ocultos. O CSV com todas as mensagens continua nos detalhes da conversa. Só admins exportam, e isso fica no registro de auditoria.',
     },
   ],
 } satisfies ChangelogEntry;
