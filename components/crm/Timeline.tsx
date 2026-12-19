@@ -33,6 +33,13 @@ import {
   timelineAuthors,
   TIMELINE_TYPES,
   type AutoAssociation,
+  ASSOC_KINDS,
+  ASSOC_MAX,
+  ASSOC_PATH,
+  assocDraftOf,
+  EMPTY_ASSOC,
+  type AssocDraft,
+  type AssocKind,
   type TimelineTab,
   type TimelineTotals,
   type TimelineType,
@@ -86,6 +93,8 @@ export interface TimelineItem {
   contact_id?: string | null;
   company_id?: string | null;
   deal_id?: string | null;
+  /** Más contactos, empresas y deals que el principal de cada tipo (lib/crm-activity-links.ts). */
+  links?: Array<{ kind: AssocKind; id: string; name: string }>;
   /** Llamadas y reuniones: resumen con IA guardado. */
   ai_summary?: CallSummaryState | null;
   /** Llamada desde el navegador: grabación, transcripción y resumen. */
@@ -732,9 +741,15 @@ export default function Timeline({
       body: body.trim() || undefined,
       [`${recordType}Id`]: recordId,
     };
+    // La empresa y los deals tildados: el primer deal queda como principal y los demás como extra.
+    const autoDeals: string[] = [];
     for (const a of autoAssociations) {
-      if (!assocSkipped.includes(a.id)) payload[a.kind === 'company' ? 'companyId' : 'dealId'] = a.id;
+      if (assocSkipped.includes(a.id)) continue;
+      if (a.kind === 'company') payload.companyId = a.id;
+      else autoDeals.push(a.id);
     }
+    if (autoDeals.length) payload.dealId = autoDeals[0];
+    if (autoDeals.length > 1) payload.extraDealIds = autoDeals.slice(1);
     if (composing === 'note' && richNotes) payload.bodyFormat = 'md';
     const owner = composing === 'task' ? assignee : currentPersonId;
     if (owner) payload.ownerId = owner;
@@ -803,7 +818,7 @@ export default function Timeline({
   const [editSubject, setEditSubject] = useState('');
   const [editBody, setEditBody] = useState('');
   const [assocId, setAssocId] = useState<string | null>(null);
-  const [assoc, setAssoc] = useState<{ contactId: string; companyId: string; dealId: string }>({ contactId: '', companyId: '', dealId: '' });
+  const [assoc, setAssoc] = useState<AssocDraft>(EMPTY_ASSOC);
   const [assocError, setAssocError] = useState<string | null>(null);
 
   async function patch(id: string, data: Record<string, unknown>): Promise<Response | null> {
@@ -867,14 +882,28 @@ export default function Timeline({
     setEditingId(null);
     setAssocError(null);
     setAssocId(item.id);
-    setAssoc({ contactId: item.contact_id ?? '', companyId: item.company_id ?? '', dealId: item.deal_id ?? '' });
+    setAssoc(assocDraftOf(item));
+  }
+
+  function addAssoc(kind: AssocKind, id: string) {
+    const name = assocNames.current.get(id);
+    if (!id || !name) return;
+    setAssoc((a) => (a[kind].some((r) => r.id === id) || a[kind].length > ASSOC_MAX ? a : { ...a, [kind]: [...a[kind], { id, name }] }));
+  }
+
+  function removeAssoc(kind: AssocKind, id: string) {
+    setAssoc((a) => ({ ...a, [kind]: a[kind].filter((r) => r.id !== id) }));
   }
 
   async function saveAssoc(item: TimelineItem) {
+    // El primero de cada tipo queda como principal; los demás, como extra.
     const res = await patch(item.id, {
-      contactId: assoc.contactId || null,
-      companyId: assoc.companyId || null,
-      dealId: assoc.dealId || null,
+      contactId: assoc.contact[0]?.id ?? null,
+      companyId: assoc.company[0]?.id ?? null,
+      dealId: assoc.deal[0]?.id ?? null,
+      extraContactIds: assoc.contact.slice(1).map((r) => r.id),
+      extraCompanyIds: assoc.company.slice(1).map((r) => r.id),
+      extraDealIds: assoc.deal.slice(1).map((r) => r.id),
     });
     if (res && res.ok) {
       setAssocId(null);
@@ -893,8 +922,13 @@ export default function Timeline({
     refresh();
   }
 
+  /** Nombres de lo que devolvió la búsqueda, para sumar el elegido a la lista del editor de asociaciones. */
+  const assocNames = useRef(new Map<string, string>());
+
   async function searchRecords(kind: 'contacts' | 'companies' | 'deals', q: string): Promise<ComboOption[]> {
-    return (await searchAssociable(kind, q)).map((h) => ({ value: h.id, label: h.name || h.id }));
+    const out = (await searchAssociable(kind, q)).map((h) => ({ value: h.id, label: h.name || h.id }));
+    for (const o of out) assocNames.current.set(o.value, o.label);
+    return out;
   }
 
   // ---------- Textos ----------
@@ -940,6 +974,10 @@ export default function Timeline({
     }
     if (item.deal_id && item.deal_name && !(recordType === 'deal' && item.deal_id === recordId)) {
       out.push({ key: 'd', href: `/app/crm/deals/${item.deal_id}`, label: item.deal_name });
+    }
+    for (const l of item.links ?? []) {
+      if (!l.name || (recordType === l.kind && l.id === recordId)) continue;
+      out.push({ key: `${l.kind}:${l.id}`, href: `/app/crm/${ASSOC_PATH[l.kind]}/${l.id}`, label: l.name });
     }
     return out;
   }
@@ -1365,36 +1403,49 @@ export default function Timeline({
         )}
         {assocId === item.id && (
           <div className="atl-assoc-edit" data-testid="timeline-assoc-edit">
-            <RecordCombobox
-              inputClassName="input"
-              options={item.contact_id && item.contact_name ? [{ value: item.contact_id, label: item.contact_name }] : []}
-              value={assoc.contactId}
-              onChange={(v) => setAssoc((a) => ({ ...a, contactId: v }))}
-              noneLabel={tl('noRecord')}
-              placeholder={tl('searchRecords')}
-              ariaLabel={t('tasks.form.contact')}
-              search={(q) => searchRecords('contacts', q)}
-            />
-            <RecordCombobox
-              inputClassName="input"
-              options={item.company_id && item.company_name ? [{ value: item.company_id, label: item.company_name }] : []}
-              value={assoc.companyId}
-              onChange={(v) => setAssoc((a) => ({ ...a, companyId: v }))}
-              noneLabel={tl('noRecord')}
-              placeholder={tl('searchRecords')}
-              ariaLabel={t('tasks.form.company')}
-              search={(q) => searchRecords('companies', q)}
-            />
-            <RecordCombobox
-              inputClassName="input"
-              options={item.deal_id && item.deal_name ? [{ value: item.deal_id, label: item.deal_name }] : []}
-              value={assoc.dealId}
-              onChange={(v) => setAssoc((a) => ({ ...a, dealId: v }))}
-              noneLabel={tl('noRecord')}
-              placeholder={tl('searchRecords')}
-              ariaLabel={t('tasks.form.deal')}
-              search={(q) => searchRecords('deals', q)}
-            />
+            {ASSOC_KINDS.map((kind) => {
+              const list = assoc[kind];
+              return (
+                <div key={kind} className="atl-assoc-group" role="group" aria-label={tl(`assocKinds.${kind}`)} data-testid={`timeline-assoc-${kind}`}>
+                  <span className="atl-assoc-group-title" aria-hidden>
+                    {tl(`assocKinds.${kind}`)}
+                  </span>
+                  {list.length > 0 && (
+                    <ul className="atl-assoc-list">
+                      {list.map((r, i) => (
+                        <li key={r.id} className="atl-assoc-row" data-testid="timeline-assoc-record" data-id={r.id}>
+                          <span className="atl-assoc-name" title={r.name}>
+                            {r.name}
+                          </span>
+                          {i === 0 && list.length > 1 && <span className="atl-assoc-primary">{tl('assocPrimary')}</span>}
+                          <button
+                            type="button"
+                            className="icon-btn atl-assoc-remove"
+                            aria-label={tl('assocRemove', { name: r.name })}
+                            data-testid="timeline-assoc-remove"
+                            onClick={() => removeAssoc(kind, r.id)}
+                          >
+                            <CrmIcon name="x" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {list.length <= ASSOC_MAX && (
+                    <RecordCombobox
+                      inputClassName="input"
+                      options={[]}
+                      value=""
+                      onChange={(v) => addAssoc(kind, v)}
+                      noneLabel={tl('noRecord')}
+                      placeholder={tl('searchRecords')}
+                      ariaLabel={tl(`assocAdd.${kind}`)}
+                      search={(q) => searchRecords(ASSOC_PATH[kind], q)}
+                    />
+                  )}
+                </div>
+              );
+            })}
             <div className="form-actions">
               <button type="button" className="btn btn-solid btn-small" disabled={busyId === item.id} onClick={() => saveAssoc(item)}>
                 {tl('saveAssociations')}
@@ -1523,7 +1574,7 @@ export default function Timeline({
                     </button>
                   )}
                   {canEmail && (
-                    <button type="button" role="menuitem" className="atl-menu-item" onClick={() => { close(); if (!open) toggleOne(item.id); startAssoc(item); }}>
+                    <button type="button" role="menuitem" className="atl-menu-item" onClick={() => { close(); if (!open) toggleOne(item.id); startAssoc(item); }} data-testid="timeline-item-associations">
                       {tl('associations')}
                     </button>
                   )}

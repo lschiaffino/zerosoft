@@ -8,6 +8,7 @@ import { mentionablePeople, mentionsNotNotified, notifyMentionsDetailed } from '
 import { requestLocale } from '@/lib/request-locale';
 import { canChangeTaskQueue, getQueue, maskQueueRefs, sessionQueueViewer } from '@/lib/crm-task-queues';
 import { activityUpdateSchema } from '@/lib/crm-schema';
+import { setActivityLinks } from '@/lib/crm-activity-links';
 import { bodyTooLong } from '@/lib/crm-note-format';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 
@@ -57,6 +58,10 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const updated = await catchRef(updateActivity(user.id, params.id, await unmaskChatTaskEdit(user.id, params.id, reader, parsed.data)));
   if (updated instanceof CrmRefError) return crmError(400, updated.code);
   if (!updated) return notFound();
+  // Más contactos, empresas y deals (timeline › Asociaciones): los que la persona no ve se conservan.
+  if (parsed.data.extraContactIds !== undefined || parsed.data.extraCompanyIds !== undefined || parsed.data.extraDealIds !== undefined) {
+    await setActivityLinks(user.id, params.id, parsed.data, { scope });
+  }
   const [activity] = await maskQueueRefs(sessionQueueViewer(user), [(await redactChatTask(user.id, updated, reader)) ?? updated]);
   // Solo se avisa a quienes la edición suma como mencionados (y pueden ver la actividad).
   if (before && textEdit) {

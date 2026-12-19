@@ -1236,6 +1236,7 @@ export async function mergeContacts(
     await tdb
       .prepare('UPDATE crm_activities SET contact_id = ?, updated_at = ? WHERE contact_id = ?')
       .run(keepId, now(), dropId);
+    await (await import('./crm-activity-links')).moveActivityLinks(userId, 'contact', dropId, keepId, tdb);
     // Emails (Gmail y enviados desde el CRM). El timeline lee por
     // crm_email_contacts: si no se re-apunta, el CASCADE del DELETE final se
     // lleva los emails del descartado.
@@ -2885,6 +2886,10 @@ export interface ActivityInput {
   contactId?: string | null;
   companyId?: string | null;
   dealId?: string | null;
+  /** Más contactos, empresas y deals además del principal (lib/crm-activity-links.ts); undefined no los cambia. */
+  extraContactIds?: string[] | null;
+  extraCompanyIds?: string[] | null;
+  extraDealIds?: string[] | null;
   /** Lead (lib/crm-leads.ts) o registro de un objeto propio (lib/crm-objects.ts). */
   leadId?: string | null;
   /** Ticket del CRM (lib/crm-tickets.ts). */
@@ -2964,6 +2969,10 @@ async function assertActivityRefs(userId: string, data: ActivityInput, db: Db): 
     { contactId: data.contactId, companyId: data.companyId, dealId: data.dealId, ownerId: data.ownerId },
     db,
   );
+  if (data.extraContactIds?.length || data.extraCompanyIds?.length || data.extraDealIds?.length) {
+    const { assertExtraLinks } = await import('./crm-activity-links');
+    await assertExtraLinks(userId, data, undefined, db);
+  }
   if (data.leadId && !(await db.prepare('SELECT 1 FROM crm_leads WHERE id = ? AND user_id = ?').get(data.leadId, userId))) {
     throw new CrmRefError('invalid_lead');
   }
@@ -3114,6 +3123,11 @@ export async function createActivity(
   if (data.contactId) {
     const { recalcContactScoreSafe } = await import('./crm-scoring');
     await recalcContactScoreSafe(userId, data.contactId);
+  }
+  // Más contactos, empresas y deals que el principal de cada tipo.
+  if (data.extraContactIds?.length || data.extraCompanyIds?.length || data.extraDealIds?.length) {
+    const { setActivityLinks } = await import('./crm-activity-links');
+    await setActivityLinks(userId, id, data, { db });
   }
   const created = (await db.prepare('SELECT * FROM crm_activities WHERE id = ?').get(id)) as CrmActivityRow;
   if (opts.beforeEvent) await opts.beforeEvent(created);
@@ -3440,18 +3454,14 @@ export async function listTimeline(
   const db = getDb();
   const where: string[] = ['a.user_id = ?'];
   const args: Array<string | number> = [userId];
-  if (f.contactId) {
-    where.push('a.contact_id = ?');
-    args.push(f.contactId);
-  }
-  if (f.companyId) {
-    where.push('a.company_id = ?');
-    args.push(f.companyId);
-  }
-  if (f.dealId) {
-    where.push('a.deal_id = ?');
-    args.push(f.dealId);
-  }
+  // El registro principal de su tipo o uno de los extra (lib/crm-activity-links.ts).
+  const ofRecord = (kind: 'contact' | 'company' | 'deal', id: string) => {
+    where.push(`(a.${kind}_id = ? OR a.id IN (SELECT al.activity_id FROM crm_activity_links al WHERE al.user_id = ? AND al.kind = '${kind}' AND al.record_id = ?))`);
+    args.push(id, userId, id);
+  };
+  if (f.contactId) ofRecord('contact', f.contactId);
+  if (f.companyId) ofRecord('company', f.companyId);
+  if (f.dealId) ofRecord('deal', f.dealId);
   if (f.leadId) {
     where.push('a.lead_id = ?');
     args.push(f.leadId);

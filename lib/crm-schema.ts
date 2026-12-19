@@ -344,6 +344,10 @@ export const activityCreateSchema = z.object({
   contactId: id.nullish(),
   companyId: id.nullish(),
   dealId: id.nullish(),
+  /** Más contactos, empresas y deals además del principal (lib/crm-activity-links.ts). En la edición reemplazan los de ese tipo. */
+  extraContactIds: z.array(id).max(20).nullish(),
+  extraCompanyIds: z.array(id).max(20).nullish(),
+  extraDealIds: z.array(id).max(20).nullish(),
   leadId: id.nullish(),
   ticketId: id.nullish(),
   objectRecordId: id.nullish(),

@@ -5703,7 +5703,19 @@
       "sms": "SMS",
       "linkedin": "Mensagem do LinkedIn",
       "postal": "Correio"
-    }
+    },
+    "assocKinds": {
+      "contact": "Contatos",
+      "company": "Empresas",
+      "deal": "Negócios"
+    },
+    "assocAdd": {
+      "contact": "Adicionar um contato",
+      "company": "Adicionar uma empresa",
+      "deal": "Adicionar um negócio"
+    },
+    "assocPrimary": "Principal",
+    "assocRemove": "Remover {name}"
   },
   "assocLabels": {
     "title": "Rótulos de associação",

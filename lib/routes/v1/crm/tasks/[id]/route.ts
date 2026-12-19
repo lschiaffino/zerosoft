@@ -3,6 +3,7 @@ import { requireApiUser, apiError } from '@/lib/api-auth';
 import { getDb } from '@/lib/db';
 import { updateActivity } from '@/lib/crm';
 import { activityUpdateSchema } from '@/lib/crm-schema';
+import { setActivityLinks } from '@/lib/crm-activity-links';
 import { catchRef, cleanRow, CrmRefError, zodErrorCode } from '@/lib/crm-http';
 import { apiScope, canSeeActivity, assertVisibleRefs } from '@/lib/crm-visibility';
 import { apiChatReader, isChatHidden, redactChatTask, unmaskChatTaskEdit } from '@/lib/crm-chat-privacy';
@@ -52,6 +53,10 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const task = await catchRef(updateActivity(auth.user.id, params.id, await unmaskChatTaskEdit(auth.user.id, params.id, reader, parsed.data)));
   if (task instanceof CrmRefError) return apiError(400, task.code, 'A referenced record does not exist.');
   if (!task) return apiError(404, 'not_found', 'Task not found.');
+  // Más contactos, empresas y deals: los que la key no ve se conservan.
+  if (parsed.data.extraContactIds !== undefined || parsed.data.extraCompanyIds !== undefined || parsed.data.extraDealIds !== undefined) {
+    await setActivityLinks(auth.user.id, params.id, parsed.data, { scope: await apiScope(auth) });
+  }
   const [shown] = await maskQueueRefs(apiQueueViewer(auth), [(await redactChatTask(auth.user.id, task, reader)) ?? task]);
   return NextResponse.json({ ...cleanRow(shown), status: taskStatusOf(shown) });
 }
