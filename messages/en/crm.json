@@ -5695,7 +5695,15 @@
       "set": "{field} set to {to}",
       "cleared": "{field} cleared (was {from})"
     },
-    "viaBcc": "BCC"
+    "viaBcc": "BCC",
+    "channel": "Channel",
+    "channels": {
+      "phone": "Phone call",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "linkedin": "LinkedIn message",
+      "postal": "Postal mail"
+    }
   },
   "assocLabels": {
     "title": "Association labels",
