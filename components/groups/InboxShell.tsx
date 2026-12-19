@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { createPortal } from 'react-dom';
 import { useSearchParams, useSelectedLayoutSegment } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
+import { exportQuery } from '@/lib/chat-export-text';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useKeyShortcut } from '@/components/app/QuickModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -1129,8 +1130,8 @@ export default function InboxShell({
           if (current !== c.id) openChat(c.id);
         },
       },
-      // Exportar mensajes: solo admins (el servidor también lo frena).
-      ...(canExport ? [{ key: 'export', icon: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&chat=${encodeURIComponent(c.id)}`) }] : []),
+      // Exportar chat como WhatsApp (.txt, lib/chat-export-text.ts): solo admins (el servidor también lo frena). El CSV, en Detalles.
+      ...(canExport ? [{ key: 'export', icon: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&format=txt&chat=${encodeURIComponent(c.id)}&${exportQuery(locale)}`) }] : []),
       ...from('hide', { divider: true }),
     ];
   }

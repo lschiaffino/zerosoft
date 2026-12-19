@@ -2,6 +2,7 @@
 
 import { type MouseEvent as ReactMouseEvent, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { exportQuery } from '@/lib/chat-export-text';
 import ReplyFromSelect from '@/components/groups/ReplyFromSelect';
 import { defaultReplyLine } from '@/lib/same-chat';
 import { useRouter } from '@/i18n/navigation';
@@ -966,6 +967,8 @@ const WaConversation = forwardRef<
     ...(thread.archived ? [{ key: 'keepArchived', label: thread.keepArchived ? w('keepArchivedOff') : w('keepArchived'), onSelect: () => onAction('keepArchived') }] : []),
     { key: 'aiDraft', label: mo('aiDraft'), onSelect: () => onAction('aiDraft') },
     { key: 'fetchMissing', label: w('fetchMissing'), onSelect: () => void refreshMissing.run() },
+    // Exportar chat, como en WhatsApp: un .txt con todo el chat (lib/chat-export-text.ts).
+    { key: 'export', label: w('exportChat'), onSelect: () => window.location.assign(`/api/inbox/threads/${encodeURIComponent(thread.id)}/messages?export=txt&${exportQuery(locale)}`) },
     ...(thread.mutedUntil
       ? [{ key: 'unmute', label: mo('unmute'), onSelect: () => onAction('unmute') }]
       : [

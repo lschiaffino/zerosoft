@@ -4207,5 +4207,13 @@
     "description": "n8n lets a workflow name an Error Workflow that starts with the failed run's data (https://docs.n8n.io/flow-logic/error-handling/), and Zapier offers error handling paths. Flow emails the owner and can replay (lib/flow-alerts.ts), and each step can branch on error, but there is no flow-level handler. A team wants one flow that posts every failure to Slack or opens a Track issue. First scope: a setting on a flow that picks another flow to run with flow name, run id, failed step and error message as the trigger data.",
     "product": "flow",
     "kind": "idea"
+  },
+  {
+    "title": "Lines and Inbox: Export chat as a WhatsApp-format text file",
+    "description": "WhatsApp's own Export chat gives a .txt with one line per message (https://faq.whatsapp.com/1180414079177245), which other tools and people already read. Inbox had no export at all and Lines only a CSV for admins. First scope: Export chat in the chat menu of both apps, the whole chat in the WhatsApp format in the viewer's language and time zone, mentions by name, files as placeholders, Lines without internal notes and with masked numbers.",
+    "product": "groups",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-20-0010-export-chat-text"
   }
 ]

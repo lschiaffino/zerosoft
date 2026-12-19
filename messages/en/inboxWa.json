@@ -340,6 +340,7 @@
     "createGroup": "Create group"
   },
   "fetchMissing": "Fetch missing messages",
+  "exportChat": "Export chat",
   "replyPrivately": "Reply privately",
   "composeFormat": {
     "label": "Format text",

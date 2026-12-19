@@ -802,6 +802,13 @@ const parity: ProductParity = {
       ],
     }),
     row('csv-export', 'reports', ['CSV export of chats, messages, tickets and each report tab', 'Export CSV de chats, mensajes, tickets y cada pestaña de los reportes', 'Exportar CSV de chats, mensagens, tickets e cada aba dos relatórios'], 'have'),
+    row('export-chat', 'reports', ['Export a chat as text, like WhatsApp', 'Exportar un chat como texto, como WhatsApp', 'Exportar uma conversa como texto, como o WhatsApp'], 'have', {
+      detail: [
+        'Export chat in the menu of a chat: a .txt in the WhatsApp format, without internal notes and with hidden numbers kept hidden. Admins only, recorded in the audit log. The same in Inbox',
+        'Exportar chat en el menú de un chat: un .txt con el formato de WhatsApp, sin las notas internas y con los números ocultos todavía ocultos. Solo admins, queda en el registro de auditoría. Lo mismo en Inbox',
+        'Exportar conversa no menu de uma conversa: um .txt no formato do WhatsApp, sem as notas internas e com os números ocultos ainda ocultos. Só admins, fica no registro de auditoria. O mesmo no Inbox',
+      ],
+    }),
 
     // Apps
     row('mobile-app', 'apps', ['Mobile app', 'App mobile', 'App mobile'], 'partial', {
