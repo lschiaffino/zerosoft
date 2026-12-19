@@ -12,6 +12,8 @@ import { PHONE, check, setTheme, settle } from './responsive-audit';
 
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 const uid = () => Math.random().toString(36).slice(2, 8);
+// Capturas: LOOKS_SHOTS local; en CI quedan en e2e-results/shots (artefacto e2e-results del job).
+const SHOTS = process.env.LOOKS_SHOTS || (process.env.CI ? 'e2e-results/shots' : '');
 
 async function ok<T>(res: Promise<import('@playwright/test').APIResponse>): Promise<T> {
   const r = await res;
@@ -37,6 +39,10 @@ test('calidad de datos: desde Ajustes, corregir uno y todos, propiedades e impor
   type Contact = { id: string };
   const lucia = await ok<Contact>(setup.request.post('/api/crm/contacts', { data: { firstName: 'lucía', lastName: 'romero', email: `Lucia.${tag}@Example.test` } }));
   const pedro = await ok<Contact>(setup.request.post('/api/crm/contacts', { data: { firstName: 'PEDRO', lastName: 'Ruiz', email: `pedro.${tag}@example.test` } }));
+  // Un teléfono sin código de país, con el país cargado: la corrección lo pasa a internacional.
+  const ana = await ok<Contact>(
+    setup.request.post('/api/crm/contacts', { data: { firstName: 'Ana', lastName: 'Paz', email: `ana.${tag}@example.test`, phone: '011 4555-1234', country: 'Argentina' } }),
+  );
 
   const page = await setup.newPage();
   const errors: string[] = [];
@@ -71,6 +77,12 @@ test('calidad de datos: desde Ajustes, corregir uno y todos, propiedades e impor
   // Corregir todos los del tipo: la fila del tipo se va.
   await kinds.and(page.locator('[data-kind="capitalization"]')).getByTestId('crm-dq-fix-all').click();
   await expect(kinds.and(page.locator('[data-kind="capitalization"]'))).toHaveCount(0);
+  // Teléfono sin código de país: la sugerencia suma +54 y saca el 0.
+  await kinds.and(page.locator('[data-kind="phone_format"]')).getByTestId('crm-dq-kind-link').click();
+  await expect(page).toHaveURL(/kind=phone_format/);
+  await expect(issue(ana.id, 'phone').getByTestId('crm-dq-suggestion')).toHaveText('+54 1145551234');
+  await issue(ana.id, 'phone').getByTestId('crm-dq-fix').click();
+  await expect(kinds.and(page.locator('[data-kind="phone_format"]'))).toHaveCount(0);
   await kinds.and(page.locator('[data-kind="email_case"]')).getByTestId('crm-dq-fix-all').click();
   await expect(page.getByTestId('crm-dq-kinds')).toHaveCount(0);
 
@@ -79,6 +91,8 @@ test('calidad de datos: desde Ajustes, corregir uno y todos, propiedades e impor
   );
   const row = saved.contact ?? saved;
   expect([row.first_name, row.last_name, row.email]).toEqual(['Lucía', 'Romero', `lucia.${tag}@example.test`]);
+  const anaSaved = await ok<{ contact?: { phone: string }; phone?: string }>(setup.request.get(`/api/crm/contacts/${ana.id}`));
+  expect((anaSaved.contact ?? anaSaved).phone).toBe('+54 1145551234');
 
   // Propiedades: la que nadie completó figura sin uso.
   await page.getByTestId('crm-dq-tab-properties').click();
@@ -93,6 +107,11 @@ test('calidad de datos: desde Ajustes, corregir uno y todos, propiedades e impor
 
   // Para las capturas: un problema de cada tipo que se corrige solo, con valores largos.
   await ok(setup.request.post('/api/crm/contacts', { data: { firstName: 'maría josefina de los ángeles', lastName: 'FERNÁNDEZ-ITURRASPE', email: `Maria.Josefina.De.Los.Angeles.${tag}@Una-Empresa-Con-Nombre-Largo.example` } }));
+  await ok(
+    setup.request.post('/api/crm/contacts', {
+      data: { firstName: 'Bea', lastName: 'Sol', email: `bea.${tag}@example.test`, phone: '(11) 91234-5678 ext. 123456', country: 'Brasil' },
+    }),
+  );
   await setup.close();
 
   const combos: Array<{ look: (typeof LOOKS)[number]; theme: 'light' | 'dark'; phone: boolean }> = [
@@ -100,7 +119,7 @@ test('calidad de datos: desde Ajustes, corregir uno y todos, propiedades e impor
     { look: 'current', theme: 'dark', phone: false },
     ...LOOKS.map((look, i) => ({ look, theme: i % 2 ? ('dark' as const) : ('light' as const), phone: true })),
   ];
-  const urls = ['/en/app/crm/data-quality?kind=capitalization', '/en/app/crm/data-quality?tab=properties'];
+  const urls = ['/en/app/crm/data-quality?kind=capitalization', '/en/app/crm/data-quality?kind=phone_format', '/en/app/crm/data-quality?tab=properties'];
   for (const { look, theme, phone } of combos) {
     const ctx = await contextFor(browser, baseURL!, email, phone, theme);
     try {
@@ -127,6 +146,7 @@ test('calidad de datos: desde Ajustes, corregir uno y todos, propiedades e impor
         }
         else await expect(p.getByTestId('crm-dq-properties')).toBeVisible();
         await check(p, `crm data quality ${look} ${theme} ${phone ? 390 : 1280} ${url}`, { tap: phone });
+        if (SHOTS && url.includes('phone_format')) await p.screenshot({ path: `${SHOTS}/crm-dq-phone-format-${look}-${theme}-${phone ? 390 : 1280}.png`, fullPage: true });
       }
     } finally {
       await ctx.close();
