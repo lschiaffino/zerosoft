@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   escapeLike,
+  groupDropTarget,
   groupIssues,
   groupPreset,
+  parseGroupOrder,
   issueOrderBy,
   parseIssueGroup,
   parseIssueSort,
@@ -137,5 +139,37 @@ describe('track-views', () => {
     expect(groupPreset('cycle', 'c1')).toEqual({ cycleId: 'c1' });
     expect(groupPreset('cycle', 'c1', { movable: true })).toBeNull();
     expect(groupPreset('label', 'l1')).toBeNull();
+  });
+
+  it('agrupa el tablero por issue padre: una columna por padre, en orden de identificador, y "sin padre" al final', () => {
+    const groups = groupIssues(
+      [
+        issue({ id: 'a', parent_id: 'p10', parent_identifier: 'ENG-10', parent_title: 'Sync' }),
+        issue({ id: 'b', parent_id: null }),
+        issue({ id: 'c', parent_id: 'p2', parent_identifier: 'ENG-2', parent_title: 'Import' }),
+        issue({ id: 'd', parent_id: 'p10', parent_identifier: 'ENG-10', parent_title: 'Sync' }),
+        // Padre de un team privado: llega sin identificador ni título, pero es su propia columna.
+        issue({ id: 'e', parent_id: 'hidden' }),
+      ],
+      'parent',
+    );
+    expect(groups.map((g) => [g.key, g.name, g.issues.map((i) => i.id)])).toEqual([
+      ['hidden', '', ['e']],
+      ['p2', 'ENG-2 Import', ['c']],
+      ['p10', 'ENG-10 Sync', ['a', 'd']],
+      ['', '', ['b']],
+    ]);
+  });
+
+  it('el padre se asigna al crear y al soltar en su columna; "sin padre" lo saca', () => {
+    expect(groupPreset('parent', 'p1')).toEqual({ parentId: 'p1' });
+    expect(groupPreset('parent', 'p1', { movable: true })).toEqual({ parentId: 'p1' });
+    expect(groupPreset('parent', '')).toEqual({ parentId: null });
+    expect(groupDropTarget('parent', 'p1')).toBe('parent:p1');
+    expect(groupDropTarget('parent', '')).toBe('parent:none');
+  });
+
+  it('el orden guardado de columnas por padre sobrevive al parseo', () => {
+    expect(parseGroupOrder({ parent: ['p2', 'p1'], bogus: ['x'] })).toEqual({ parent: ['p2', 'p1'] });
   });
 });

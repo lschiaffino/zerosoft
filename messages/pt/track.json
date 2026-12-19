@@ -974,7 +974,8 @@
       "project": "Equipe",
       "planMilestone": "Milestone",
       "plan": "Project",
-      "release": "Release"
+      "release": "Release",
+      "parent": "Issue pai"
     },
     "sorts": {
       "manual": "Manual",
@@ -989,7 +990,8 @@
       "estimate": "Estimativa",
       "status_time": "Tempo no status"
     },
-    "noRelease": "Sem release"
+    "noRelease": "Sem release",
+    "noParent": "Sem issue pai"
   },
   "subscription": {
     "subscribe": "Inscrever-me",
