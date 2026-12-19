@@ -120,7 +120,9 @@ test('Convertir en project con ⌘K; un issue archivado no se convierte', async 
     expect(parent.plan_id).toBeNull();
 
     // Archivado: la API lo rechaza.
-    await ok(request.post('/api/track/archive', { data: { issueIds: [s.subs[1].id] } }));
+    // Sin archive: true la misma ruta restaura en lugar de archivar.
+    const archived = await ok<{ archived: number }>(request.post('/api/track/archive', { data: { issueIds: [s.subs[1].id], archive: true } }));
+    expect(archived.archived).toBe(1);
     const res = await request.post(`/api/track/issues/${s.subs[1].id}/convert-to-project`);
     expect(res.status()).toBe(400);
     // Un issue de otro lado (o que no existe) no se encuentra.
