@@ -159,7 +159,7 @@ for (const width of [1280, 390]) {
 
       // Desde la fila de la lista (en el teléfono, la lista es otra pantalla): volver a avisar y silenciar 8 horas.
       await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
-      const row = page.locator('.gr-rows .gr-row', { hasText: name });
+      const row = page.locator(`[data-testid="chat-row"][data-chat-id="${chatId}"]`);
       await expect(row).toHaveClass(/is-muted/, { timeout: FIRST_MS });
       await page.getByRole('button', { name: `Options for ${name}` }).click();
       await page.getByTestId('menu-mute').click();
