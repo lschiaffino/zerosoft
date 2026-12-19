@@ -9,8 +9,8 @@ import { PHONE, check, setTheme, settle } from './responsive-audit';
  */
 
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
-// Capturas: LOOKS_SHOTS local; en CI quedan en test-results (artefacto del job).
-const SHOTS = process.env.LOOKS_SHOTS || (process.env.CI ? 'test-results/activity-links-shots' : '');
+// Capturas: LOOKS_SHOTS local; en CI quedan en e2e-results/shots (artefacto e2e-results del job).
+const SHOTS = process.env.LOOKS_SHOTS || (process.env.CI ? 'e2e-results/shots' : '');
 const DESKTOP = { width: 1280, height: 900 };
 const uid = () => Math.random().toString(36).slice(2, 8);
 
