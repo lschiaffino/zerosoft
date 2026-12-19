@@ -173,10 +173,12 @@ export default function PlanDependencies({ plan }: { plan: PlanSummary }) {
     const open = openAnchor === `${type}:${d.id}`;
     const anchored = !!(d.blocker_milestone || d.blocked_milestone);
     const info = dateInfo(d, type);
+    const anchorFrom = d.blocker_milestone?.name ?? t('plan.depAnchorEndShort');
+    const anchorTo = d.blocked_milestone?.name ?? t('plan.depAnchorStartShort');
     return (
       <li
         key={d.id}
-        className={`tp-dep${d.conflict ? ' is-conflict' : ''}${open ? ' is-open' : ''}`}
+        className={`tp-dep${d.conflict ? ' is-conflict' : ''}${open ? ' is-open' : ''}${anchored ? ' is-anchored' : ''}`}
         data-testid="tp-dep"
         data-dep-type={type}
         data-conflict={d.conflict ? '1' : '0'}
@@ -200,12 +202,14 @@ export default function PlanDependencies({ plan }: { plan: PlanSummary }) {
           {d.name}
         </Link>
         {anchored && (
-          <span className="tp-dep-anchor" data-testid="tp-dep-anchor">
+          // Debajo del nombre: de qué punto del que bloquea a qué punto del bloqueado (el primero se corta si es largo).
+          <span className="tp-dep-anchor" data-testid="tp-dep-anchor" title={`${anchorFrom} → ${anchorTo}`}>
             <TrackIcon name="milestone" size={12} />
-            {t('plan.depAnchorSummary', {
-              from: d.blocker_milestone?.name ?? t('plan.depAnchorEndShort'),
-              to: d.blocked_milestone?.name ?? t('plan.depAnchorStartShort'),
-            })}
+            <span className="tp-dep-anchor-from">{anchorFrom}</span>
+            <span className="tp-dep-anchor-arrow" aria-hidden="true">
+              →
+            </span>
+            <span className="tp-dep-anchor-to">{anchorTo}</span>
           </span>
         )}
         {d.conflict ? (
