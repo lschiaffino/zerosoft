@@ -1451,10 +1451,14 @@ a.track-issue-link .track-status-glyph {
    (antes pasaban a dos renglones, la fila crecía y el título se cortaba con lugar libre). */
 .track-table-wrap.is-linear .track-title-labels {
   flex: 0 10 auto;
-  flex-wrap: nowrap;
-  min-width: 0;
+  /* Al menos la etiqueta más ancha entera (con wrap, min-content es eso): antes cede el título. */
+  min-width: min-content;
   margin-left: auto;
   overflow: hidden;
+  /* Las que no entran pasan a un segundo renglón que no se ve: se van enteras, en vez de quedar
+     cortadas por la mitad (la etiqueta sin su borde derecho). Las etiquetas miden 20px. */
+  flex-wrap: wrap;
+  height: 20px;
 }
 
 .track-table-wrap.is-linear .track-title-labels > * {
@@ -1482,7 +1486,10 @@ a.track-issue-link .track-status-glyph {
 
 .track-table-wrap.is-linear .track-col-cycle {
   order: 6;
+  /* No se encoge: con un título largo el cycle quedaba cortado ("Sprint 1") y corrido respecto de las otras filas. */
+  flex: 0 0 auto;
   max-width: 120px;
+  overflow: hidden;
 }
 
 .track-table-wrap.is-linear .track-col-due {
@@ -2587,6 +2594,12 @@ tr.is-drop-after {
   flex: none;
   color: var(--brand-gray-2);
   opacity: 0;
+}
+
+/* Sin el margen negativo de lado de .track-inline-trigger: al pasar el mouse, el "…" tapaba el conteo
+   de la columna (el 0 se veía como una C) y se salía 6px del encabezado. */
+.track-group-menu.track-inline-trigger {
+  margin-inline: 0;
 }
 
 .track-group-title:hover .track-group-menu,
