@@ -42,6 +42,8 @@
 .an-top-filter:hover { text-decoration: underline; text-underline-offset: 3px; }
 .an-top-filter:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .an-top-filter[aria-pressed='true'] { font-weight: 600; }
+/* Clics salientes: la fila es un link al sitio, no un filtro. */
+.an-top-out { text-decoration: none; }
 
 .an-web-live { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--dim); }
 .an-web-live i { display: inline-block; width: 8px; height: 8px; background: var(--dim); opacity: 0.5; }

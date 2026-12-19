@@ -32,7 +32,7 @@ import { fromLocal, offsetMsAt, projectTz, tzShiftSql } from './tz';
 import { checkSql, SQL_MAX_ROWS, wrapSql } from './sql-safe';
 import { runReadOnly, SqlRunError } from './sql-run';
 import { getCohort, loadActions, type ActionMap } from './records';
-import { activeHoursGrid, channelSql, conversionRate, referrerSql, webColumnSql, webFiltersSql, type ActiveHourRow } from './web-core';
+import { activeHoursGrid, channelSql, conversionRate, outboundSql, referrerSql, webColumnSql, webFiltersSql, type ActiveHourRow } from './web-core';
 import { WEB_SOURCE_FILTER_KEYS, type WebFilter } from './more-types';
 import { groupPropText } from './sql-build';
 import type { ProjectRow } from './projects';
@@ -1124,7 +1124,8 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
          ) w ON a.session_id = w.sid AND a.ts = w.t
          WHERE a.project_id = ? AND a.event = '$pageview' AND ${srcA.sql}) END)`
     : '';
-  const pv = `e.project_id = ? AND e.event = '$pageview' AND e.ts >= ? AND e.ts <= ?${filter.sql ? ` AND ${filter.sql}` : ''}${sourceSql}`;
+  const where = (event: string) => `e.project_id = ? AND e.event = '${event}' AND e.ts >= ? AND e.ts <= ?${filter.sql ? ` AND ${filter.sql}` : ''}${sourceSql}`;
+  const pv = where('$pageview');
   const pvArgs = (r: { from: number; to: number }): Arg[] => [
     project.id,
     r.from,
@@ -1217,10 +1218,23 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
     };
   };
 
+  /**
+   * Clics salientes (outbound clicks de PostHog): clics del autocapture en un link a otro dominio.
+   * Los filtros valen como en el resto: la página del clic y la fuente de su visita.
+   */
+  const outbound = (): Promise<Top> =>
+    all(
+      `SELECT url AS key, COUNT(DISTINCT person) AS visitors, COUNT(*) AS views FROM (${outboundSql(
+        `SELECT json_extract(e.properties, '$."$el_href"') AS href, e.host AS site, ${PERSON_KEY} AS person FROM analytics_events e ${join}
+         WHERE ${where('$autocapture')} AND json_extract(e.properties, '$."$event_type"') = 'click' AND json_extract(e.properties, '$."$el_href"') IS NOT NULL`,
+      )}) WHERE outbound = 1 GROUP BY 1 ORDER BY visitors DESC, views DESC, key LIMIT 10`,
+      pvArgs(range),
+    ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) })));
+
   // Horas activas: día y hora locales del proyecto (con el cambio de hora dentro del rango, como el gráfico).
   const local = `((e.ts + CAST(? AS INTEGER)${shiftFor(project, range)}) / 1000)`;
 
-  const [cur, before, chart, pages, entries, exits, referrers, utmSources, countries, devices, browsers, os, hosts, channels, utmMediums, utmCampaigns, utmContents, utmTerms, hours] = await Promise.all([
+  const [cur, before, chart, pages, entries, exits, referrers, utmSources, countries, devices, browsers, os, hosts, channels, utmMediums, utmCampaigns, utmContents, utmTerms, hours, outboundClicks] = await Promise.all([
     stats(range),
     q.compare ? stats(prev) : Promise.resolve(null),
     all(
@@ -1248,6 +1262,7 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
          COUNT(DISTINCT ${PERSON_KEY}) AS visitors, COUNT(*) AS views FROM analytics_events e ${join} WHERE ${pv} GROUP BY 1, 2`,
       [off, off, ...pvArgs(range)],
     ),
+    outbound(),
   ]);
   const [goalCur, goalBefore] = await Promise.all([goalStats(range, cur.visitors), before ? goalStats(prev, before.visitors) : Promise.resolve(null)]);
   const goalStat = (k: 'conversions' | 'uniqueConversions' | 'conversionRate') => ({ value: goalCur ? goalCur[k] : 0, previous: goalBefore ? goalBefore[k] : null });
@@ -1272,6 +1287,7 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
     pages,
     entries,
     exits,
+    outboundClicks,
     referrers,
     utmSources: withUtm(utmSources),
     countries,
