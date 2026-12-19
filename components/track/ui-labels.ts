@@ -57,7 +57,7 @@ export interface TrackUiLabels {
     rename: string;
   };
   markdown: MarkdownLabels;
-  display: DisplayLabels & { noCycle: string; noLabel: string; noRelease: string };
+  display: DisplayLabels & { noCycle: string; noLabel: string; noRelease: string; noParent: string };
 }
 
 type T = (key: string) => string;
@@ -136,6 +136,7 @@ export function buildTrackUiLabels(t: T): TrackUiLabels {
       noCycle: t('display.noCycle'),
       noLabel: t('display.noLabel'),
       noRelease: t('display.noRelease'),
+      noParent: t('display.noParent'),
       groups: {
         none: t('display.groups.none'),
         status: t('display.groups.status'),
@@ -147,6 +148,7 @@ export function buildTrackUiLabels(t: T): TrackUiLabels {
         planMilestone: t('display.groups.planMilestone'),
         plan: t('display.groups.plan'),
         release: t('display.groups.release'),
+        parent: t('display.groups.parent'),
       },
       sorts: {
         manual: t('display.sorts.manual'),

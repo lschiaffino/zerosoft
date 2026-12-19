@@ -974,7 +974,8 @@
       "project": "Equipo",
       "planMilestone": "Milestone",
       "plan": "Project",
-      "release": "Release"
+      "release": "Release",
+      "parent": "Issue padre"
     },
     "sorts": {
       "manual": "Manual",
@@ -989,7 +990,8 @@
       "estimate": "Estimación",
       "status_time": "Tiempo en el estado"
     },
-    "noRelease": "Sin release"
+    "noRelease": "Sin release",
+    "noParent": "Sin issue padre"
   },
   "subscription": {
     "subscribe": "Suscribirme",
