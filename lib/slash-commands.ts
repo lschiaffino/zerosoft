@@ -74,6 +74,8 @@ export interface SlashInsert {
   title?: string;
   /** El texto que entra en el campo (ya con sus variables resueltas). */
   body: string;
+  /** Un archivo que sale con el texto (respuestas rápidas y snippets con foto, video o documento). */
+  media?: { name: string };
 }
 
 export interface SlashToken {

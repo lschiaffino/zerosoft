@@ -4169,5 +4169,14 @@
     "description": "GitHub lets you subscribe to failed workflow runs of a repository and sends an email or web notification when one fails (https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/notifications-for-workflow-runs). Fleet lists the last 10 runs per repository in the Pull requests page (lib/fleet/github.ts, parseRuns) but its notifications only cover agent sessions, so a red main goes unseen until someone opens the page. First scope: when a sync sees a completed run with conclusion failure on the default branch that was not failing before, send the same WhatsApp message Fleet uses for agents and show a red banner on the Fleet board until a later run passes.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
     "product": "fleet",
     "kind": "idea"
+  },
+  {
+    "title": "Lines and Inbox: Quick replies and snippets with a photo, video or document",
+    "description": "WhatsApp Business quick replies can carry media, and Superhuman snippets can carry attachments. Lines quick replies and Inbox snippets were text only, so sending the same price list or menu meant attaching it by hand every time. First scope: one file per saved reply (up to 4 MB), chosen in Settings; using the reply puts the file in the attachment preview with the text as caption (in an Inbox email, in the attachments). Shared snippets bring their file for the team.",
+    "product": "groups",
+    "kind": "idea",
+    "parity": "quick-replies",
+    "status": "done",
+    "changelog": "2026-12-19-1203-saved-reply-media"
   }
 ]
