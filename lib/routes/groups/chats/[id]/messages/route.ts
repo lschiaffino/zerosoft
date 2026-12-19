@@ -55,7 +55,12 @@ export async function GET(req: Request, ctx: Ctx) {
       // Escribiendo, grabando o en línea (llega por webhook; dura unos segundos).
       presenceWithName(chat).catch(() => null),
     ]);
-    return conditionalJson(req, { messages: messages.map((m) => maskMessage(guard.viewer, m)), presence: maskPresence(guard.viewer, presence) });
+    return conditionalJson(req, {
+      messages: messages.map((m) => maskMessage(guard.viewer, m)),
+      presence: maskPresence(guard.viewer, presence),
+      // 1:1: "últ. vez" (llega con el aviso de que se fue, que también despierta al hilo abierto).
+      ...(chat.kind === 'dm' && chat.last_seen_at ? { lastSeenAt: chat.last_seen_at } : {}),
+    });
   })().finally(speed);
 }
 

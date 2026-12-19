@@ -120,6 +120,13 @@ test('mandar un contacto desde el menú + y ver "escribiendo…"', async ({ page
   await events(request, n, [{ type: 'presence', chatId, who: '', state: 'composing' }]);
   await expect(page.locator('.wa-head-sub')).toHaveText('typing…', { timeout: 10_000 });
   await expect(page.locator('.gr-row', { hasText: name }).locator('.gr-row-typing')).toHaveText('typing…', { timeout: 10_000 });
+  // Se va de WhatsApp: la cabecera pasa a "últ. vez hoy a las…", como WhatsApp Web, y sobrevive a la recarga.
+  const sub = page.getByTestId('wa-head-sub');
+  await expect(sub).not.toHaveAttribute('data-last-seen', 'true');
+  await events(request, n, [{ type: 'presence', chatId, who: '', state: 'unavailable' }]);
+  await expect(sub).toHaveAttribute('data-last-seen', 'true', { timeout: 25_000 });
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByTestId('wa-head-sub')).toHaveAttribute('data-last-seen', 'true');
   expect(errors).toEqual([]);
 });
 

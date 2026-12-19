@@ -52,6 +52,23 @@ export function dayLabel(iso: string, locale: string, now = new Date()): string 
   return d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
 }
 
+export type LastSeenKey = 'today' | 'yesterday' | 'on';
+
+/**
+ * "últ. vez hoy a las 14:05" / "ayer a las…" / "el 3 dic a las…", como WhatsApp Web (Lines e Inbox). `say` arma la
+ * frase con la clave de cada app. Una hora que no se puede leer da ''.
+ */
+export function lastSeenText(iso: string, locale: string, say: (key: LastSeenKey, values: { time: string; date: string }) => string, now = new Date()): string {
+  const d = parseDbUtc(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const time = d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+  const days = Math.round((startOfDay(now) - startOfDay(d)) / DAY);
+  if (days <= 0) return say('today', { time, date: '' });
+  if (days === 1) return say('yesterday', { time, date: '' });
+  const date = d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+  return say('on', { time, date });
+}
+
 /** Clave del día local (para agrupar mensajes por día en la zona de quien mira). */
 export function localDayKey(iso: string): string {
   const d = parseDbUtc(iso);
