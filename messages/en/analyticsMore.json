@@ -362,6 +362,11 @@
       "clicks": "Clicks",
       "open": "Open {url} in a new tab",
       "empty": "No clicks on links to other sites in this period. Autocapture records them from the snippet."
+    },
+    "timeOnPage": {
+      "label": "Avg. time",
+      "none": "–",
+      "hint": "Time from a page to the next one in the same visit. The last page of a visit has no next page and does not count."
     }
   }
 }

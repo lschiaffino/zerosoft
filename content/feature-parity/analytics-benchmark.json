@@ -9650,8 +9650,13 @@
         "es": "Tiempo promedio en la página",
         "pt": "Tempo médio na página"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "Top pages show the average time from each page to the next one in the same visit, capped at 30 minutes; the last page of a visit has no time",
+        "es": "Las páginas principales muestran el tiempo promedio de cada página a la siguiente en la misma visita, con tope de 30 minutos; la última página de una visita no tiene tiempo",
+        "pt": "As páginas principais mostram o tempo médio de cada página até a seguinte na mesma visita, com limite de 30 minutos; a última página de uma visita não tem tempo"
+      }
     },
     {
       "id": "web-referrers",

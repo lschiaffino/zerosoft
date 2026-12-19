@@ -1102,6 +1102,9 @@ export async function runInsight(project: ProjectRow, q: InsightQuery, now = Dat
 
 type Top = Array<{ key: string; visitors: number; views: number }>;
 
+/** Tope del tiempo en una página: lo que dura una visita sin actividad (una pestaña olvidada no suma horas). */
+export const TIME_ON_PAGE_CAP_MS = 30 * 60_000;
+
 export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now()): Promise<WebResult> {
   const tz = projectTz(project);
   const range = resolveRange(q.dateRange, now, tz);
@@ -1219,6 +1222,24 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
   };
 
   /**
+   * Tiempo promedio en cada página (average time on page de PostHog): de un pageview al siguiente de la
+   * misma visita, con tope en TIME_ON_PAGE_CAP_MS. La última página de una visita no tiene siguiente y no
+   * cuenta. Solo para las páginas de la tabla; con filtros, las visitas que los cumplen.
+   */
+  const averageTimeOnPage = async (paths: string[]): Promise<Record<string, number>> => {
+    const known = paths.filter((p) => p !== '(none)');
+    if (!known.length) return {};
+    const rows = await all(
+      `SELECT path, AVG(MIN(next - ts, ${TIME_ON_PAGE_CAP_MS})) AS avg FROM (
+         SELECT e.pathname AS path, e.ts AS ts, LEAD(e.ts) OVER (PARTITION BY e.session_id ORDER BY e.ts, e.id) AS next FROM analytics_events e
+         WHERE e.project_id = ? AND e.event = '$pageview' AND e.session_id IN (SELECT e.session_id FROM analytics_events e WHERE ${pv} AND e.session_id IS NOT NULL)
+       ) WHERE next IS NOT NULL AND ts >= ? AND ts <= ? AND path IN (${known.map(() => '?').join(',')}) GROUP BY path`,
+      [project.id, ...pvArgs(range), range.from, range.to, ...known],
+    );
+    return Object.fromEntries(rows.map((r) => [String(r.path), Math.round(Number(r.avg) / 1000)]));
+  };
+
+  /**
    * Clics salientes (outbound clicks de PostHog): clics del autocapture en un link a otro dominio.
    * Los filtros valen como en el resto: la página del clic y la fuente de su visita.
    */
@@ -1264,7 +1285,7 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
     ),
     outbound(),
   ]);
-  const [goalCur, goalBefore] = await Promise.all([goalStats(range, cur.visitors), before ? goalStats(prev, before.visitors) : Promise.resolve(null)]);
+  const [goalCur, goalBefore, timeOnPage] = await Promise.all([goalStats(range, cur.visitors), before ? goalStats(prev, before.visitors) : Promise.resolve(null), averageTimeOnPage(pages.map((p) => p.key))]);
   const goalStat = (k: 'conversions' | 'uniqueConversions' | 'conversionRate') => ({ value: goalCur ? goalCur[k] : 0, previous: goalBefore ? goalBefore[k] : null });
   const withUtm = (rows: Top) => rows.filter((u) => u.key !== '(none)');
   // Sin pageviews en el período: ¿el proyecto recibió alguno alguna vez? Cambia lo que se le dice a la persona.
@@ -1285,6 +1306,7 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       avgDurationSec: stat('avgDurationSec'),
     },
     pages,
+    timeOnPage,
     entries,
     exits,
     outboundClicks,

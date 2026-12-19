@@ -362,6 +362,11 @@
       "clicks": "Clics",
       "open": "Abrir {url} en otra pestaña",
       "empty": "No hubo clics en links a otros sitios en este período. El autocapture del snippet los registra."
+    },
+    "timeOnPage": {
+      "label": "Tiempo prom.",
+      "none": "–",
+      "hint": "El tiempo de una página a la siguiente en la misma visita. La última página de una visita no tiene siguiente y no cuenta."
     }
   }
 }
