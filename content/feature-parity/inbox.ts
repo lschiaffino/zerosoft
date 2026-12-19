@@ -66,9 +66,9 @@ const parity: ProductParity = {
     row('whatsapp', 'channels', ['Personal WhatsApp by QR', 'WhatsApp personal por QR', 'WhatsApp pessoal por QR'], 'partial', {
       competitorHas: false,
       detail: [
-        'Linked like WhatsApp Web on our WhatsApp server: text, photos, audio, documents of any type, groups, delivery ticks and recent history. Tested with the fake provider and in use with a real account',
-        'Vinculado como WhatsApp Web en nuestro servidor de WhatsApp: texto, fotos, audios, documentos de cualquier tipo, grupos, tildes de entrega e historial reciente. Probado con el proveedor falso y en uso con una cuenta real',
-        'Vinculado como o WhatsApp Web no nosso servidor de WhatsApp: texto, fotos, áudios, documentos de qualquer tipo, grupos, confirmações de entrega e histórico recente. Testado com o provedor falso e em uso com uma conta real',
+        'Linked like WhatsApp Web on our WhatsApp server: text, photos, audio, documents of any type, groups, delivery ticks and recent history. With chats in the list, the empty pane asks you to pick one even while WhatsApp is linking or disconnected, like Lines and WhatsApp Web. Tested with the fake provider and in use with a real account',
+        'Vinculado como WhatsApp Web en nuestro servidor de WhatsApp: texto, fotos, audios, documentos de cualquier tipo, grupos, tildes de entrega e historial reciente. Con chats en la lista, el panel vacío pide elegir uno aunque el WhatsApp se esté vinculando o esté desconectado, como Lines y WhatsApp Web. Probado con el proveedor falso y en uso con una cuenta real',
+        'Vinculado como o WhatsApp Web no nosso servidor de WhatsApp: texto, fotos, áudios, documentos de qualquer tipo, grupos, confirmações de entrega e histórico recente. Com conversas na lista, o painel vazio pede para escolher uma mesmo com o WhatsApp vinculando ou desconectado, como no Lines e no WhatsApp Web. Testado com o provedor falso e em uso com uma conta real',
       ],
     }),
 
