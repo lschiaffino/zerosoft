@@ -14,6 +14,7 @@ import MenuSelect from '@/components/ui/MenuSelect';
 import type { MessageHit } from '@/lib/inbox/message-search';
 import { api, INBOX_CHANGED, longWhen, notifyInboxChanged, shortWhen, typingIn } from './api';
 import { aheadWhen } from '@/lib/when-presets';
+import { MUTE_ALWAYS, muteUntil } from '@/lib/mute';
 import { ASSISTANT_APPLIED_EVENT } from '@/components/assistant/client';
 import ChatRow from './wa/ChatRow';
 import WaConversation, { type WaThreadDetail } from './wa/WaConversation';
@@ -1034,6 +1035,7 @@ export default function InboxApp(props: {
         case 'aiDraft':
         case 'mute8h':
         case 'muteWeek':
+        case 'muteAlways':
         case 'unmute':
         case 'clearFollowUp':
         case 'unsnooze':
@@ -1156,8 +1158,8 @@ export default function InboxApp(props: {
       await binThreads([th.id], a);
       return;
     }
-    if (a === 'mute8h' || a === 'muteWeek' || a === 'unmute') {
-      const until = a === 'unmute' ? null : new Date(Date.now() + (a === 'mute8h' ? 8 : 168) * 3600_000).toISOString();
+    if (a === 'mute8h' || a === 'muteWeek' || a === 'muteAlways' || a === 'unmute') {
+      const until = a === 'unmute' ? null : muteUntil(a === 'mute8h' ? '8h' : a === 'muteWeek' ? 'week' : 'always');
       await runAction([th.id], { action: 'mute', until });
       return;
     }
@@ -1465,6 +1467,7 @@ export default function InboxApp(props: {
             submenu: [
               { key: 'mute8h', label: t('more.mute8h'), onSelect: () => mute(hours(8)) },
               { key: 'muteWeek', label: t('more.muteWeek'), onSelect: () => mute(hours(168)) },
+              { key: 'muteAlways', label: t('more.muteAlways'), onSelect: () => mute(MUTE_ALWAYS) },
             ],
           },
       // Como WhatsApp: Favoritos al lado de las listas (acá, las carpetas).

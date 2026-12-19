@@ -2230,6 +2230,11 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 .wa-report-body { display: grid; gap: 12px; }
 .wa-report-body p { margin: 0; }
 
+/* Silenciar notificaciones (components/groups/wa/MuteDialog.tsx, Lines): 8 horas, 1 semana o siempre, como WhatsApp Web. */
+.wa-mute-body { display: grid; gap: 12px; }
+.wa-mute-body p { margin: 0; color: var(--brand-gray-2); }
+.wa-mute-options { display: grid; gap: 10px; }
+
 /* ---------- Panel del chat con pestañas (components/groups/wa/DetailsTabs.tsx, Lines e Inbox) ---------- */
 /* Una fila de pestañas con ícono y nombre, pegada arriba mientras se desplaza el panel (como Periskope). */
 .wa-dtabs-wrap { display: flex; flex-direction: column; min-width: 0; }

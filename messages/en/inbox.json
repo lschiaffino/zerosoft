@@ -544,6 +544,7 @@
     "unread": "Mark unread",
     "mute8h": "Mute for 8 hours",
     "muteWeek": "Mute for a week",
+    "muteAlways": "Mute always",
     "unmute": "Unmute",
     "clearFollowUp": "Remove reminder",
     "unsnooze": "Unsnooze",
@@ -990,11 +991,13 @@
       "name": "mute",
       "desc": "Stop notifications for this chat for a while",
       "keys": "silence notifications",
-      "empty": "Pick 8 hours or a week. Press Esc to keep it as text.",
+      "empty": "Pick 8 hours, a week or always. Press Esc to keep it as text.",
       "hours8": "8 hours",
       "week": "A week",
       "hours8Keys": "8h hours day",
-      "weekKeys": "7 days week"
+      "weekKeys": "7 days week",
+      "always": "Always",
+      "alwaysKeys": "always forever"
     },
     "unmute": {
       "name": "unmute",

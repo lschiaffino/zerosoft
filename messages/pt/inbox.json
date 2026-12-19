@@ -544,6 +544,7 @@
     "unread": "Marcar como não lida",
     "mute8h": "Silenciar por 8 horas",
     "muteWeek": "Silenciar por uma semana",
+    "muteAlways": "Silenciar sempre",
     "unmute": "Tirar o silêncio",
     "clearFollowUp": "Remover lembrete",
     "unsnooze": "Parar de adiar",
@@ -990,11 +991,13 @@
       "name": "silenciar",
       "desc": "Parar de receber avisos desta conversa por um tempo",
       "keys": "avisos notificações",
-      "empty": "Escolha 8 horas ou uma semana. Pressione Esc para deixar como texto.",
+      "empty": "Escolha 8 horas, uma semana ou sempre. Pressione Esc para deixar como texto.",
       "hours8": "8 horas",
       "week": "Uma semana",
       "hours8Keys": "8h horas dia",
-      "weekKeys": "7 dias semana"
+      "weekKeys": "7 dias semana",
+      "always": "Sempre",
+      "alwaysKeys": "sempre"
     },
     "unmute": {
       "name": "ativar-avisos",

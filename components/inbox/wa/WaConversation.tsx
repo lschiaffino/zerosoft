@@ -972,6 +972,7 @@ const WaConversation = forwardRef<
       : [
           { key: 'mute8h', label: mo('mute8h'), onSelect: () => onAction('mute8h') },
           { key: 'muteWeek', label: mo('muteWeek'), onSelect: () => onAction('muteWeek') },
+          { key: 'muteAlways', label: mo('muteAlways'), onSelect: () => onAction('muteAlways') },
         ]),
     ...(thread.followUpAt ? [{ key: 'clearFollowUp', label: mo('clearFollowUp'), onSelect: () => onAction('clearFollowUp') }] : []),
     ...(thread.snoozedUntil ? [{ key: 'unsnooze', label: mo('unsnooze'), onSelect: () => onAction('unsnooze') }] : []),

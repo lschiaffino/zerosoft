@@ -18,6 +18,7 @@ const loadContactPicker = () => import('./ContactPicker');
 const loadPoll = () => import('./PollDialog');
 const loadEvent = () => import('./EventDialog');
 const loadReport = () => import('./ReportDialog');
+const loadMute = () => import('./MuteDialog');
 const loadAvailability = () => import('./AvailabilityDialog');
 const loadHubspotDock = () => import('../HubspotDock');
 const loadStickers = () => import('./StickerPanel');
@@ -45,6 +46,7 @@ export const ContactPicker = whenShown(loadContactPicker, isOpen);
 export const PollDialog = whenShown(loadPoll, isOpen);
 export const EventDialog = whenShown(loadEvent, isOpen);
 export const ReportDialog = whenShown(loadReport, isOpen);
+export const MuteDialog = whenShown(loadMute, isOpen);
 export const AvailabilityDialog = whenShown(loadAvailability, isOpen);
 /** La ficha de una persona y el menú del toque largo: se montan solo al abrirlos. */
 export const ContactSheet = dynamic(loadSheet, { ssr: false, loading: () => null });
@@ -63,7 +65,7 @@ export function preloadChatDialogs(): void {
   if (preloaded || typeof window === 'undefined') return;
   preloaded = true;
   const run = () => {
-    for (const load of [loadHubspotDock, loadTouchMenu, loadSheet, loadContactPicker, loadPoll, loadEvent, loadReport, loadAvailability]) void load().catch(() => null);
+    for (const load of [loadHubspotDock, loadTouchMenu, loadSheet, loadContactPicker, loadPoll, loadEvent, loadReport, loadMute, loadAvailability]) void load().catch(() => null);
   };
   const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
   if (w.requestIdleCallback) w.requestIdleCallback(run, { timeout: 6000 });

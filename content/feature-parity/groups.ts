@@ -282,6 +282,13 @@ const parity: ProductParity = {
         'Pelo menu da conversa, com opções conforme o momento ou um dia e hora do calendário. A conversa espera em Arquivadas (no celular também) e volta na hora ou quando chega uma mensagem',
       ],
     }),
+    row('mute-durations', 'inbox', ['Mute a chat for 8 hours, 1 week or always', 'Silenciar un chat 8 horas, 1 semana o siempre', 'Silenciar uma conversa por 8 horas, 1 semana ou sempre'], 'have', {
+      detail: [
+        'The WhatsApp Web choice, from the chat menu, the list, the shortcut, /mute and a switch in the chat details that says until when. Notifications come back on their own when the time is up. Muting stays in zerosoft: it does not reach the phone',
+        'La elección de WhatsApp Web, desde el menú del chat, la lista, el atajo, /mute y una llave en los detalles del chat que dice hasta cuándo. Los avisos vuelven solos al cumplirse el plazo. El silencio queda en zerosoft: no llega al teléfono',
+        'A escolha do WhatsApp Web, pelo menu da conversa, pela lista, pelo atalho, por /mute e por uma chave nos detalhes da conversa que diz até quando. Os avisos voltam sozinhos quando o prazo acaba. O silêncio fica no zerosoft: não chega ao celular',
+      ],
+    }),
     row('presence', 'inbox', ['Typing, recording and online indicators', 'Indicadores de escribiendo, grabando y en línea', 'Indicadores de digitando, gravando e online'], 'have', {
       detail: ['QR lines (Evolution); 1:1 chats that WhatsApp identifies only by a hidden id do not show it', 'Líneas por QR (Evolution); los 1 a 1 que WhatsApp identifica solo con un id oculto no lo muestran', 'Linhas por QR (Evolution); conversas 1 a 1 que o WhatsApp identifica só por um id oculto não mostram'],
     }),

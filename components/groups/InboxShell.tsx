@@ -39,6 +39,8 @@ import { LISTS_CHANGED, notifyListsChanged } from './GroupsListsBranch';
 import { filterOptions } from './PropertyInput';
 import WhenDialog from '@/components/ui/WhenDialog';
 import { longWhen } from '@/lib/when-presets';
+import { isMutedForever, muteUntil, type MuteChoice } from '@/lib/mute';
+import { MuteDialog } from './wa/lazy-dialogs';
 import { ScheduledAllButton, useWhenLabels } from './Scheduled';
 import { StarredAllButton, jumpToLoadedMessage, unstarLinesMessage } from './wa/StarredAll';
 import { MarkAllReadBar } from './wa/MarkAllRead';
@@ -299,6 +301,8 @@ export default function InboxShell({
   const [dropped, setDropped] = useState<DroppedNumber[]>([]);
   const [delayed, setDelayed] = useState<DelayedNumber[]>([]);
   const [hiding, setHiding] = useState<ChatDto | null>(null);
+  // Silenciar: el cuadro de WhatsApp Web (8 horas, 1 semana o siempre) para este chat.
+  const [muting, setMuting] = useState<ChatDto | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
   const [unreadTotal, setUnreadTotal] = useState<number | null>(null);
@@ -995,6 +999,17 @@ export default function InboxShell({
     showToast(t('snooze.done', { when: longWhen(iso, locale) }), false, { label: t('swipe.undo'), onClick: () => void rowAction(c, { snoozedUntil: null }) });
   }
 
+  /** Silenciar por lo elegido en el cuadro, con Deshacer (vuelve a como estaba). */
+  async function muteChat(c: ChatDto, choice: MuteChoice) {
+    if (await rowAction(c, { mutedUntil: muteUntil(choice) }))
+      showToast(t(choice === '8h' ? 'wa.muteDialog.done8h' : choice === 'week' ? 'wa.muteDialog.doneWeek' : 'wa.muteDialog.doneAlways'), false, { label: t('swipe.undo'), onClick: () => void rowAction(c, { mutedUntil: null }) });
+  }
+
+  function unmuteChat(c: ChatDto) {
+    const before = c.mutedUntil;
+    void rowAction(c, { mutedUntil: null }).then((ok) => ok && showToast(t('wa.unmuted'), false, before ? { label: t('swipe.undo'), onClick: () => void rowAction(c, { mutedUntil: before }) } : undefined));
+  }
+
   function cancelSnooze(c: ChatDto) {
     void rowAction(c, { snoozedUntil: null }).then(() => showToast(t('snooze.cancelled'), false, { label: t('swipe.undo'), onClick: () => void rowAction(c, { snoozedUntil: c.snoozedUntil }) }));
   }
@@ -1064,7 +1079,7 @@ export default function InboxShell({
         : []),
       { key: 'snooze', glyph: <ClockIcon size={18} />, label: c.snoozedUntil ? t('snooze.cancel') : t('snooze.action'), onSelect: () => (c.snoozedUntil ? cancelSnooze(c) : setSnoozeFor(c)) },
       { key: 'close', glyph: c.status === 'open' ? <CheckCircle size={18} /> : <Retry size={18} />, label: c.status === 'open' ? t('wa.closeChat') : t('thread.reopen'), onSelect: () => void rowAction(c, { status: c.status === 'open' ? 'closed' : 'open' }) },
-      { key: 'mute', glyph: c.muted ? <Bell size={18} /> : <MuteIcon size={18} />, label: c.muted ? t('wa.unmute') : t('wa.mute'), onSelect: () => void rowAction(c, { muted: !c.muted }) },
+      { key: 'mute', glyph: c.muted ? <Bell size={18} /> : <MuteIcon size={18} />, label: c.muted ? t('wa.unmute') : t('wa.mute'), onSelect: () => (c.muted ? unmuteChat(c) : setMuting(c)) },
       { key: 'pin', glyph: <PinIcon size={18} />, label: c.pinned ? t('thread.unpinChat') : t('thread.pinChat'), onSelect: () => void rowAction(c, { pinned: !c.pinned }) },
       { key: 'favorite', glyph: <HeartIcon size={18} />, label: c.favorite ? t('favorites.remove') : t('favorites.add'), onSelect: () => void toggleFavorite(c) },
       ...(c.kind === 'dm' && c.phone ? [{ key: 'vip', glyph: <VipIcon size={18} />, label: c.vip ? t('vip.remove') : t('vip.add'), onSelect: () => void toggleVip(c) }] : []),
@@ -1324,7 +1339,7 @@ export default function InboxShell({
                     {t('wa.archivedTag')}
                   </span>
                 )}
-                {c.muted && <MuteIcon size={16} label={t('wa.muted')} />}
+                {c.muted && <MuteIcon size={16} label={c.mutedUntil && !isMutedForever(c.mutedUntil) ? t('wa.mutedUntil', { when: longWhen(c.mutedUntil, locale) }) : t('wa.muted')} />}
                 {/* Como WhatsApp: "@" si un no leído te menciona o responde a un mensaje tuyo (verde aunque esté silenciado). */}
                 {c.unread > 0 && c.mentioned && (
                   <span className="wa-mention-badge" role="img" aria-label={t('wa.unreadMention')} title={t('wa.unreadMention')} data-testid="row-unread-mention">
@@ -2023,6 +2038,15 @@ export default function InboxShell({
           notifyListsChanged();
           pushUrl(`${window.location.pathname}?list=${l.id}`);
         }}
+      />
+      <MuteDialog
+        open={!!muting}
+        onConfirm={(choice) => {
+          const c = muting;
+          setMuting(null);
+          if (c) void muteChat(c, choice);
+        }}
+        onCancel={() => setMuting(null)}
       />
       <ConfirmDialog
         open={!!hiding}

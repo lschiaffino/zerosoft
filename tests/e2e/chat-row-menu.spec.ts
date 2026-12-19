@@ -109,7 +109,7 @@ test('Inbox: clic derecho en un chat abre el menú de WhatsApp en el puntero, co
   // Silenciar abre su submenú (con el mouse encima o con →); elegir 8 horas lo silencia.
   await menu(page).getByRole('menuitem', { name: 'Mute notifications' }).hover();
   const sub = page.getByTestId('context-submenu');
-  await expect(sub.getByRole('menuitem')).toHaveText(['Mute for 8 hours', 'Mute for a week']);
+  await expect(sub.getByRole('menuitem')).toHaveText(['Mute for 8 hours', 'Mute for a week', 'Mute always']);
   await insideViewport(page, sub);
   await page.screenshot({ path: info.outputPath('inbox-submenu-1280-light.png') });
   await sub.getByRole('menuitem', { name: 'Mute for 8 hours' }).click();
@@ -398,9 +398,11 @@ test('Lines: clic derecho en un chat abre su menú en el puntero, con exportar, 
   const [download] = await Promise.all([page.waitForEvent('download'), menu(page).getByRole('menuitem', { name: 'Export chat' }).click()]);
   expect(download.suggestedFilename()).toMatch(/\.csv$/);
 
-  // Silenciar desde el menú.
+  // Silenciar desde el menú: el cuadro de WhatsApp Web (8 horas, 1 semana o siempre).
   await rightClick(page, row);
   await menu(page).getByRole('menuitem', { name: 'Mute notifications' }).click();
+  await expect(page.getByTestId('mute-dialog')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('mute-confirm').click();
   // La primera acción sobre el chat compila su ruta en `next dev`.
   await expect(row).toHaveClass(/is-muted/, { timeout: 30_000 });
   await rightClick(page, row);

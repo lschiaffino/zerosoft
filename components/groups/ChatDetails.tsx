@@ -31,6 +31,9 @@ import AssignmentHistory from './AssignmentHistory';
 import { parseDbUtc } from '@/lib/utils';
 import { phoneLabel } from '@/components/inbox/wa/util';
 import { chatLabel } from './wa/format';
+import { MuteDialog } from './wa/lazy-dialogs';
+import { isMutedForever, muteUntil, type MuteChoice } from '@/lib/mute';
+import { longWhen } from '@/lib/when-presets';
 
 interface CrmRef {
   id: string;
@@ -124,6 +127,7 @@ export default function ChatDetails({
   const locale = useLocale();
   const inbox = useGroupsInbox();
   const [toast, showToast] = useToast();
+  const [muteOpen, setMuteOpen] = useState(false);
   const [members, setMembers] = useState(initialMembers);
   // Un miembro abre su ficha (como en WhatsApp), con Mensaje para ir a su chat 1:1 en la línea.
   const personSheet = useLinesPersonSheet(chat.id, (code) => showToast(errText(code), true), (text) => showToast(text));
@@ -418,6 +422,38 @@ export default function ChatDetails({
           </form>
         </section>
       )}
+
+      <section className="gr-detail-section">
+        {/* Silenciar, como en la info del contacto de WhatsApp: prenderlo abre el cuadro (8 horas, 1 semana o siempre). */}
+        <label className="ui-switch">
+          <input
+            type="checkbox"
+            role="switch"
+            data-testid="details-mute"
+            checked={chat.muted}
+            onChange={(e) => {
+              if (e.target.checked) return setMuteOpen(true);
+              void patch({ mutedUntil: null }).then((r) => r && showToast(t('wa.unmuted')));
+            }}
+          />
+          {t('wa.mute')}
+        </label>
+        {chat.muted && chat.mutedUntil && !isMutedForever(chat.mutedUntil) && (
+          <p className="ui-help" data-testid="details-muted-until">
+            {t('wa.mutedUntil', { when: longWhen(chat.mutedUntil, locale) })}
+          </p>
+        )}
+        <MuteDialog
+          open={muteOpen}
+          onConfirm={(choice: MuteChoice) => {
+            setMuteOpen(false);
+            void patch({ mutedUntil: muteUntil(choice) }).then(
+              (r) => r && showToast(t(choice === '8h' ? 'wa.muteDialog.done8h' : choice === 'week' ? 'wa.muteDialog.doneWeek' : 'wa.muteDialog.doneAlways')),
+            );
+          }}
+          onCancel={() => setMuteOpen(false)}
+        />
+      </section>
 
       <section className="gr-detail-section">
         <label className="ui-switch">
