@@ -56,6 +56,11 @@ export function useSlashMenu(opts: {
   inserts?: SlashInsert[];
   /** Título de esa sección ("Respuestas rápidas", "Snippets"). */
   insertsLabel?: string;
+  /**
+   * Se eligió una respuesta guardada (ya está en el campo, que queda como `text`): el composer suma su archivo, si
+   * trae uno, a los adjuntos.
+   */
+  onInsert?: (insert: SlashInsert, text: string) => void;
   disabled?: boolean;
   inputRef: RefObject<HTMLTextAreaElement | null>;
 }): SlashMenuApi {
@@ -173,6 +178,7 @@ export function useSlashMenu(opts: {
       const field = firstFieldIn(next.text, view.start, next.caret);
       filling.current = !!field;
       change(next.text, field ?? next.caret);
+      live.current.onInsert?.(it.insert, next.text);
       return;
     }
     if (it.command.args) {

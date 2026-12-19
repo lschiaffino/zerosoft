@@ -42,6 +42,10 @@
 .slash-main strong { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; font-weight: 600; }
 .slash-desc { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--slash-ink-2); }
 .slash-kbd { flex: none; }
+/* El archivo de una respuesta guardada: el clip y el nombre, que se corta antes de empujar el texto. */
+.slash-file { flex: 0 1 auto; min-width: 0; max-width: 40%; display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; color: var(--slash-ink-2); }
+.slash-file svg { flex: none; }
+.slash-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slash-check { flex: none; font-size: 0.875rem; color: var(--slash-ink-2); }
 .slash-dot { display: inline-flex; }
 .slash-dot i { display: block; width: 10px; height: 10px; border-radius: 1px; }
@@ -61,5 +65,6 @@
   .slash-main { flex-direction: column; align-items: stretch; gap: 0; }
   .slash-main strong { max-width: 100%; font-size: 0.9375rem; }
   .slash-foot, .slash-kbd { display: none; }
+  .slash-file { max-width: 34%; }
   .ib-composer > .slash-anchor { left: 10px; right: 10px; }
 }

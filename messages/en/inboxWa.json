@@ -111,7 +111,8 @@
     "group_left": "You already left this group.",
     "invalid_contact": "That contact is not in your CRM.",
     "invalid_company": "That company is not in your CRM.",
-    "invalid_image": "Use a PNG, JPG or WebP image."
+    "invalid_image": "Use a PNG, JPG or WebP image.",
+    "snippet_media": "Could not attach the file of that snippet. Try again."
   },
   "groupEdit": {
     "editName": "Edit group name",
