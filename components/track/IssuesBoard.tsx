@@ -367,7 +367,8 @@ export default function IssuesBoard({
                             </span>
                           )}
                         </div>
-                        {issue.parent_identifier && (
+                        {/* Por padre, la columna ya dice cuál es: la tarjeta no lo repite. */}
+                        {issue.parent_identifier && groupBy !== 'parent' && (
                           <p className="track-board-card-parent" title={issue.parent_title ?? undefined}>
                             <TrackIcon name="parent" size={11} />
                             <span className="track-identifier">{issue.parent_identifier}</span>

@@ -213,11 +213,20 @@ export default function TrackIssueDnd() {
         const relTeam = relNext ? await releaseTeamOf(relNext) : null;
         const relFor = (b: IssueSnapshot | undefined) =>
           relNext === undefined || !b || (b.release_id ?? null) === relNext || (relNext && b.project_id !== relTeam) ? {} : { releaseId: relNext };
+        // Igual con una columna de issue padre: soltar sobre una tarjeta de otro padre la pasa a ese padre.
+        const parDrop = row?.closest<HTMLElement>('[data-track-drop^="parent:"]')?.dataset.trackDrop?.slice(7);
+        const parNext = parDrop === undefined ? undefined : parDrop === 'none' ? null : parDrop;
+        const parFor = (b: IssueSnapshot | undefined) =>
+          parNext === undefined || !b || (b.parent_id ?? null) === parNext || b.id === parNext ? {} : { parentId: parNext };
         const byId = new Map(before.map((b) => [b.id, b]));
         const skipped = relNext ? before.some((b) => (b.release_id ?? null) !== relNext && b.project_id !== relTeam) : false;
         await Promise.all(
           patches.map(([id, subOrder]) =>
-            patchIssue(id, { subOrder, ...(group && ids.includes(id) ? { statusId: group } : {}), ...(ids.includes(id) ? relFor(byId.get(id)) : {}) }),
+            patchIssue(id, {
+              subOrder,
+              ...(group && ids.includes(id) ? { statusId: group } : {}),
+              ...(ids.includes(id) ? { ...relFor(byId.get(id)), ...parFor(byId.get(id)) } : {}),
+            }),
           ),
         );
         changed();
@@ -225,7 +234,12 @@ export default function TrackIssueDnd() {
         pushUndo(skipped ? `${moved} ${t('releaseOtherTeam')}` : moved, async () => {
           await Promise.all(
             before.map((b) =>
-              patchIssue(b.id, { subOrder: b.sub_order ?? null, statusId: b.status_id, ...(relDrop !== undefined ? { releaseId: b.release_id ?? null } : {}) }),
+              patchIssue(b.id, {
+                subOrder: b.sub_order ?? null,
+                statusId: b.status_id,
+                ...(relDrop !== undefined ? { releaseId: b.release_id ?? null } : {}),
+                ...('parentId' in parFor(b) ? { parentId: b.parent_id ?? null } : {}),
+              }),
             ),
           );
           changed();

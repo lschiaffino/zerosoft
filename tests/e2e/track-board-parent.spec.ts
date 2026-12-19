@@ -96,14 +96,11 @@ test('crear al pie de la columna de un padre crea su sub-issue; la lista no ofre
   const title = `Refund flow ${s.tag}`;
   await parentCol.getByRole('textbox').first().fill(title);
   await parentCol.getByRole('textbox').first().press('Enter');
-  await expect(parentCol.locator('.track-board-card')).toHaveCount(3);
-  await expect
-    .poll(async () => {
-      const list = (await (await request.get(`/api/track/projects/${s.team}/issues`)).json()) as Issue[] | { issues: Issue[] };
-      const rows = Array.isArray(list) ? list : list.issues;
-      return rows.find((i) => i.title === title)?.parent_id ?? null;
-    })
-    .toBe(s.parent.id);
+  // La tarjeta nueva (ya guardada, con su id) queda en la columna del padre, y el servidor la tiene como sub-issue.
+  const created = parentCol.locator(`.track-board-card[data-issue-key]:not([data-issue-key="${s.one.id}"]):not([data-issue-key="${s.two.id}"])`);
+  await expect(created).toHaveCount(1);
+  const createdId = (await created.getAttribute('data-issue-key'))!;
+  await expect.poll(() => parentOf(request, createdId)).toBe(s.parent.id);
 
   // En la lista el agrupado por padre no está (Linear lo deja solo en el tablero) y la lista no se rompe.
   await page.goto(`/en/app/track/team/${s.team}?group=parent&view=list`, { waitUntil: 'networkidle' });
