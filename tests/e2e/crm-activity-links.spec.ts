@@ -115,7 +115,8 @@ for (const [name, viewport] of [
     await expect(links).toContainText(`Links Co ${tag}`);
     await expect(links).not.toContainText(`Older deal ${tag}`);
 
-    // Bea y la empresa la ven como propia; el deal más viejo ya no la tiene.
+    // Bea y la empresa la ven como propia; el deal más viejo ya no la tiene como propia: le llega
+    // como asociada por Ada, que sigue siendo contacto del deal (rollup).
     for (const path of [`contacts/${s.bea.id}`, `companies/${s.company.id}`]) {
       await page.goto(`/en/app/crm/${path}?tab=activity`, { waitUntil: 'networkidle' });
       await expect(items(page).filter({ hasText: note })).toBeVisible();
@@ -123,8 +124,7 @@ for (const [name, viewport] of [
       await noSideScroll(page);
     }
     await page.goto(`/en/app/crm/deals/${s.older.id}?tab=activity`, { waitUntil: 'networkidle' });
-    await expect(panel(page)).toBeVisible();
-    await expect(items(page).filter({ hasText: note })).toHaveCount(0);
+    await expect(items(page).filter({ hasText: note })).toHaveAttribute('data-rollup', 'true');
 
     // Desde Bea, el editor muestra a Ada como principal y a Bea; Esc en la búsqueda no cierra nada más.
     await page.goto(`/en/app/crm/contacts/${s.bea.id}?tab=activity`, { waitUntil: 'networkidle' });

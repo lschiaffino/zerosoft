@@ -108,6 +108,11 @@
 }
 @media (pointer: coarse) {
   .atl-menu-item { min-height: 44px; }
+  /* Con letra ancha (Retro) las pestañas bajan a una segunda fila: cada una mide 40px para el dedo. */
+  .atl-tab { padding: 11px 0 12px; }
+  /* Asociados: un renglón por nombre y aire entre filas para que dos links no queden pegados. */
+  .atl-assoc { gap: 14px 16px; }
+  .atl-assoc .atl-link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* Composer: se abre desde los botones, con su título y cerrar. */
