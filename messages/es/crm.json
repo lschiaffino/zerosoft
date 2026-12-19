@@ -2175,7 +2175,12 @@
       "sku": "SKU",
       "description": "Descripción",
       "unitCost": "Costo unitario",
-      "folder": "Carpeta"
+      "folder": "Carpeta",
+      "otherPrices": "Precios en otras monedas",
+      "otherPricesHelp": "Un deal en una de estas monedas usa este precio en vez de convertir el principal.",
+      "addCurrency": "Agregar moneda",
+      "removeCurrency": "Quitar el precio en {currency}",
+      "priceIn": "Precio en {currency}"
     },
     "table": {
       "name": "Nombre",
@@ -2200,7 +2205,8 @@
       "status": "Estado",
       "created": "Creado",
       "updated": "Última modificación",
-      "folder": "Carpeta"
+      "folder": "Carpeta",
+      "otherPrices": "Precios en otras monedas"
     },
     "folders": {
       "title": "Carpetas",

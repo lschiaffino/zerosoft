@@ -90,7 +90,16 @@ export default function ProductsTable({
                   </td>
                 )}
                 <td className="mono muted prod-col-opt prod-col-narrow prod-sku" title={p.sku || undefined}>{p.sku || '—'}</td>
-                <td className="mono num">{formatMoney(p.price, p.currency, locale, true)}</td>
+                <td className="mono num">
+                  {formatMoney(p.price, p.currency, locale, true)}
+                  {p.prices && Object.keys(p.prices).length > 0 && (
+                    <span className="prod-other-prices muted" data-testid="product-other-prices">
+                      {Object.entries(p.prices).map(([c, v]) => (
+                        <span key={c}>{formatMoney(v, c, locale, true)}</span>
+                      ))}
+                    </span>
+                  )}
+                </td>
                 <td className="mono num muted prod-col-opt prod-col-narrow">{p.unit_cost != null ? formatMoney(p.unit_cost, p.currency, locale, true) : '—'}</td>
                 {(() => {
                   // Margen sobre el precio, como en HubSpot; sin costo cargado, nada.

@@ -615,6 +615,11 @@ export const productCreateSchema = z.object({
   unitCost: money.nullish(),
   /** Carpeta del catálogo (una del workspace); null lo saca de su carpeta. */
   folderId: id.nullish(),
+  /** Precio en otras monedas, { "EUR": 90 } (hasta 20); reemplaza la lista. La moneda principal se ignora. */
+  prices: z
+    .record(z.string().regex(/^[A-Za-z]{3}$/, { message: 'invalid_currency' }), money)
+    .refine((v) => Object.keys(v).length <= 20, { message: 'too_many_prices' })
+    .optional(),
   active: z.boolean().optional(),
 });
 

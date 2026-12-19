@@ -18,7 +18,7 @@ import { CrmRefError } from './crm-refs';
 import { trashRecords } from './crm-trash';
 import { productFolderExists } from './crm-product-folders';
 import { cleanSignatureImage, getQuoteSignature, quoteContentHash } from './crm-quote-sign';
-import { getCurrencyContext, getCrmSettings } from './crm-currency';
+import { CURRENCY_RE, getCurrencyContext, getCrmSettings } from './crm-currency';
 import { convertAmount, lineMargin, lineTotals, roundMoney, sumLines, sumMargin, type DocTotals, type LineTotals, type Margin } from './crm-money';
 import { RECURRING_INTERVALS, type RecurringInterval } from './crm-constants';
 import {
@@ -63,7 +63,55 @@ export interface ProductInput {
   unitCost?: number | null;
   /** Carpeta del catálogo (una del workspace); null lo saca de su carpeta. */
   folderId?: string | null;
+  /** Precio en otras monedas ({ EUR: 90 }); reemplaza la lista entera. La moneda principal se ignora. */
+  prices?: Record<string, number>;
   active?: boolean;
+}
+
+/** Hasta cuántas monedas extra lleva un producto. */
+export const PRODUCT_PRICES_MAX = 20;
+
+/**
+ * Precios por moneda limpios: códigos de 3 letras en mayúsculas, montos >= 0
+ * redondeados a la moneda, sin la principal del producto y como mucho
+ * PRODUCT_PRICES_MAX, en orden alfabético.
+ */
+export function cleanProductPrices(raw: unknown, mainCurrency: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const main = mainCurrency.toUpperCase();
+  const entries = Object.entries(raw as Record<string, unknown>)
+    .map(([k, v]) => [k.trim().toUpperCase(), typeof v === 'number' ? v : Number(v)] as const)
+    .filter(([k, v]) => CURRENCY_RE.test(k) && k !== main && Number.isFinite(v) && v >= 0)
+    .sort(([a], [b]) => a.localeCompare(b));
+  for (const [k, v] of entries.slice(0, PRODUCT_PRICES_MAX)) out[k] = roundMoney(v, k);
+  return out;
+}
+
+/** Lo que guarda la base (JSON) leído; un JSON roto cuenta como sin precios extra. */
+function readPrices(raw: unknown, mainCurrency: string): Record<string, number> {
+  if (raw && typeof raw === 'object') return cleanProductPrices(raw, mainCurrency);
+  if (typeof raw !== 'string' || !raw) return {};
+  try {
+    return cleanProductPrices(JSON.parse(raw), mainCurrency);
+  } catch {
+    return {};
+  }
+}
+
+function hydrateProduct<T extends CrmProductRow>(row: T): T {
+  return { ...row, prices: readPrices(row.prices as unknown, row.currency) };
+}
+
+/**
+ * El precio del producto en una moneda, sin convertir: el principal si es su
+ * moneda, el cargado para esa moneda si lo hay, o null (quien llama convierte).
+ */
+export function productPriceIn(product: Pick<CrmProductRow, 'price' | 'currency' | 'prices'>, currency: string): number | null {
+  const c = currency.toUpperCase();
+  if (c === product.currency.toUpperCase()) return product.price;
+  const v = product.prices?.[c];
+  return typeof v === 'number' ? v : null;
 }
 
 export interface ProductFilter {
@@ -113,15 +161,14 @@ export async function listProducts(
        ORDER BY active DESC, name COLLATE NOCASE ASC, id LIMIT ? OFFSET ?`,
     )
     .all(...args, pageSize, (page - 1) * pageSize)) as CrmProductRow[];
-  return { rows, total };
+  return { rows: rows.map(hydrateProduct), total };
 }
 
 export async function getProduct(userId: string, id: string, db: Db = getDb()): Promise<CrmProductRow | null> {
-  return (
-    ((await db.prepare('SELECT * FROM crm_products WHERE id = ? AND user_id = ?').get(id, userId)) as
-      | CrmProductRow
-      | undefined) ?? null
-  );
+  const row = (await db.prepare('SELECT * FROM crm_products WHERE id = ? AND user_id = ?').get(id, userId)) as
+    | CrmProductRow
+    | undefined;
+  return row ? hydrateProduct(row) : null;
 }
 
 /** La carpeta pedida tiene que ser del workspace; si no, CrmRefError('invalid_folder'). */
@@ -135,8 +182,8 @@ export async function createProduct(userId: string, data: ProductInput, db: Db =
   const currency = (data.currency || (await getCrmSettings(userId, db)).baseCurrency).toUpperCase();
   await db
     .prepare(
-      `INSERT INTO crm_products (id, user_id, name, sku, description, price, currency, recurring, tax_pct, unit_cost, folder_id, active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO crm_products (id, user_id, name, sku, description, price, currency, recurring, tax_pct, unit_cost, folder_id, prices, active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -150,6 +197,7 @@ export async function createProduct(userId: string, data: ProductInput, db: Db =
       data.taxPct ?? 0,
       data.unitCost === null || data.unitCost === undefined ? null : roundMoney(data.unitCost, currency),
       data.folderId ?? null,
+      JSON.stringify(cleanProductPrices(data.prices, currency)),
       data.active === false ? 0 : 1,
       nowDb(),
       nowDb(),
@@ -167,6 +215,7 @@ const PRODUCT_COLS: Record<keyof ProductInput, string> = {
   taxPct: 'tax_pct',
   unitCost: 'unit_cost',
   folderId: 'folder_id',
+  prices: 'prices',
   active: 'active',
 };
 
@@ -183,6 +232,7 @@ export async function updateProduct(
   for (const [key, col] of Object.entries(PRODUCT_COLS) as Array<[keyof ProductInput, string]>) {
     const v = data[key];
     if (v === undefined) continue;
+    if (key === 'prices') continue; // va abajo, con la moneda final
     if (key === 'folderId') sets.push([col, v === null ? null : String(v)]);
     else if (key === 'unitCost') sets.push([col, v === null ? null : roundMoney(Number(v), String(data.currency ?? existing.currency))]);
     else if (key === 'active') sets.push([col, v ? 1 : 0]);
@@ -190,6 +240,12 @@ export async function updateProduct(
     else if (key === 'recurring') sets.push([col, normRecurring(String(v))]);
     else if (typeof v === 'string') sets.push([col, key === 'description' ? v : v.trim()]);
     else sets.push([col, v as number]);
+  }
+  // Precios por moneda: los nuevos o los de antes, siempre sin la moneda principal final
+  // (si la principal pasa a ser EUR, el precio en EUR que había se descarta).
+  if (data.prices !== undefined || data.currency !== undefined) {
+    const main = String(data.currency ?? existing.currency).toUpperCase();
+    sets.push(['prices', JSON.stringify(cleanProductPrices(data.prices ?? existing.prices, main))]);
   }
   if (sets.length) {
     await db
@@ -313,7 +369,10 @@ export async function addLineItem(
     recurring ??= product.recurring;
     if (unitPrice === undefined || (unitCost === undefined && product.unit_cost !== null)) {
       const ctx = await getCurrencyContext(userId, db);
-      if (unitPrice === undefined) unitPrice = convertAmount(product.price, product.currency, deal.currency, ctx) ?? product.price;
+      // El precio cargado para la moneda del deal gana; si no hay, se convierte el principal.
+      if (unitPrice === undefined) {
+        unitPrice = productPriceIn(product, deal.currency) ?? convertAmount(product.price, product.currency, deal.currency, ctx) ?? product.price;
+      }
       // El costo sigue al precio: sin tipo de cambio queda el número del producto, como el precio.
       if (unitCost === undefined && product.unit_cost !== null) {
         unitCost = convertAmount(product.unit_cost, product.currency, deal.currency, ctx) ?? product.unit_cost;
@@ -653,13 +712,13 @@ export async function listProductsForExport(
   userId: string,
   db: Db = getDb(),
 ): Promise<Array<CrmProductRow & { folder_name: string | null }>> {
-  return (await db
+  return ((await db
     .prepare(
       `SELECT p.*, f.name AS folder_name FROM crm_products p
        LEFT JOIN crm_product_folders f ON f.id = p.folder_id AND f.user_id = p.user_id
        WHERE p.user_id = ? ORDER BY p.active DESC, p.name COLLATE NOCASE ASC, p.id`,
     )
-    .all(userId)) as Array<CrmProductRow & { folder_name: string | null }>;
+    .all(userId)) as Array<CrmProductRow & { folder_name: string | null }>).map(hydrateProduct);
 }
 
 /** Todos los quotes de deals que la persona ve, para el export, del más nuevo al más viejo. */
