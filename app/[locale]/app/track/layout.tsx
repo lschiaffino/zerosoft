@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from 'react';
 import ClientMessages from '@/components/i18n/ClientMessages';
 import TrackShortcuts from '@/components/track/TrackShortcuts';
+import TrackShortcutsHelp from '@/components/track/TrackShortcutsHelp';
 import TrackBranch from '@/components/track/TrackBranch';
 import TrackUndoToast from '@/components/track/TrackUndoToast';
 import IssuePeek from '@/components/track/IssuePeek';
@@ -28,6 +29,7 @@ export default async function TrackLayout(props: { children: ReactNode; params: 
       {props.children}
       <Suspense fallback={null}>
         <TrackShortcuts />
+        <TrackShortcutsHelp />
       </Suspense>
       <Suspense fallback={null}>
         <TrackBranch />
