@@ -128,6 +128,14 @@ test('Lines: exportar chat desde la lista baja el .txt de WhatsApp y el CSV sigu
       expect(line).toContain(`: consulta ${tag}`);
       await noSideScroll(page);
 
+      // También desde el ⋯ de la cabecera del chat abierto.
+      await page.goto(`/en/app/lines/inbox/${chatId}`, { waitUntil: 'domcontentloaded' });
+      const head = page.locator('.wa-head').getByRole('button', { name: 'More chat actions', exact: true });
+      await expect(head).toBeVisible({ timeout: 60_000 });
+      const fromHead = await exportFrom(page, () => head.click());
+      expect(fromHead.text.split('\n').find((l) => l.endsWith(`consulta ${tag}`))).toMatch(LINE);
+      await noSideScroll(page);
+
       const csv = await request.get(`/api/groups/export?type=messages&chat=${chatId}`);
       expect(csv.headers()['content-type']).toContain('text/csv');
       expect(await csv.text()).toContain(`consulta ${tag}`);
