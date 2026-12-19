@@ -193,7 +193,7 @@
     "condOp": "Operator",
     "condRight": "Compare with",
     "canvasHint": "Add a step from the palette. To connect two nodes, drag from an output to the next node.",
-    "templateHelp": "Use '{{trigger.x}}' for trigger data and '{{nodes.<id>.output.x}}' for the output of an earlier node. Filters: json, join, lines, map:field, default:value, upper, lower, length, urlencode, replace:\"a\",\"b\", split:\",\", date:\"DD/MM/YYYY HH:mm\",America/New_York, add_time:2,days, timezone:Europe/Madrid.",
+    "templateHelp": "Use '{{trigger.x}}' for trigger data and '{{nodes.<id>.output.x}}' for the output of an earlier node. Filters: json, join, lines, map:field, default:value, upper, lower, length, urlencode, replace:\"a\",\"b\", split:\",\", date:\"DD/MM/YYYY HH:mm\",America/New_York, add_time:2,days, timezone:Europe/Madrid. Numbers: round:2, add:5, subtract:5, multiply:2, divide:2, abs, floor, ceil, currency:USD. Text: capitalize, title, truncate:80, slugify.",
     "everySummary": "Every {n} {unit}",
     "dailySummary": "Daily at {time} ({tz})",
     "conditionsCount": "{n, plural, one {# condition} other {# conditions}}",
