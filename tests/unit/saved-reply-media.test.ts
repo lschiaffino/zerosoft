@@ -57,7 +57,7 @@ describe('Respuestas guardadas con archivo', () => {
   });
 
   it('Lines: una respuesta rápida lleva un archivo, el texto puede quedar vacío y al borrarla se borra el archivo', async () => {
-    const ws = `ws-qr-${rand()}`;
+    const ws = (await makeUser('Quick Media')).id;
     // Sin texto ni archivo no se crea; con archivo, sí.
     await expect(groups.createQuickReply(ws, { shortcut: 'menu', body: '' })).rejects.toMatchObject({ code: 'empty_message' });
     const q = await groups.createQuickReply(ws, { shortcut: 'menu', body: '' }, true);
