@@ -7331,5 +7331,16 @@
       "failed": "{rows} rows, {errors} messages",
       "errorFile": "Error file"
     }
+  },
+  "meetingInvite": {
+    "toggle": "Send a calendar invitation",
+    "guests": "Guests",
+    "guestsHint": "Emails, separated by commas",
+    "hint": "Each guest gets an email with the invitation to add to their calendar, and you get a copy. Changing the time later sends the update.",
+    "needsGuests": "Add at least one guest email.",
+    "needsDate": "Pick the date and time of the meeting to send the invitation.",
+    "sent": "Invitation sent.",
+    "notSent": "The meeting was saved, but the invitation could not be sent.",
+    "invited": "Invited: {to}"
   }
 }

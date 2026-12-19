@@ -7331,5 +7331,16 @@
       "failed": "{rows} linhas, {errors} mensagens",
       "errorFile": "Arquivo de erros"
     }
+  },
+  "meetingInvite": {
+    "toggle": "Enviar convite de calendário",
+    "guests": "Convidados",
+    "guestsHint": "E-mails separados por vírgula",
+    "hint": "Cada convidado recebe um e-mail com o convite para adicionar à agenda, e você recebe uma cópia. Se depois mudar o horário, a atualização é enviada.",
+    "needsGuests": "Adicione pelo menos um e-mail de convidado.",
+    "needsDate": "Escolha a data e a hora da reunião para enviar o convite.",
+    "sent": "Convite enviado.",
+    "notSent": "A reunião foi salva, mas o convite não pôde ser enviado.",
+    "invited": "Convidados: {to}"
   }
 }

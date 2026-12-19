@@ -8,6 +8,7 @@ import { mentionablePeople, mentionsNotNotified, notifyMentionsDetailed } from '
 import { requestLocale } from '@/lib/request-locale';
 import { canChangeTaskQueue, getQueue, maskQueueRefs, sessionQueueViewer } from '@/lib/crm-task-queues';
 import { activityUpdateSchema } from '@/lib/crm-schema';
+import { cleanInvitees, inviteAfterUpdate, meetingStart, readInvite, sendMeetingInvite } from '@/lib/crm-meeting-invite';
 import { bodyTooLong } from '@/lib/crm-note-format';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 
@@ -25,6 +26,13 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const parsed = activityUpdateSchema.safeParse(body);
   if (!parsed.success) return invalidBody(parsed.error);
   if (bodyTooLong(parsed.data, (await getActivity(user.id, params.id))?.type)) return crmError(400, 'invalid_input');
+  if (parsed.data.inviteTo?.length) {
+    if (cleanInvitees(parsed.data.inviteTo) === null) return crmError(400, 'invalid_email');
+    // Solo una reunión con fecha se invita.
+    const cur = await getActivity(user.id, params.id);
+    const due = parsed.data.dueAt !== undefined ? parsed.data.dueAt : cur?.due_at;
+    if ((parsed.data.type ?? cur?.type) !== 'meeting' || !due) return crmError(400, 'invalid_input');
+  }
   // Asociar a otro registro (timeline › Asociaciones): solo a registros que la persona ve.
   const { contactId, companyId, dealId } = parsed.data;
   if (
@@ -57,6 +65,16 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const updated = await catchRef(updateActivity(user.id, params.id, await unmaskChatTaskEdit(user.id, params.id, reader, parsed.data)));
   if (updated instanceof CrmRefError) return crmError(400, updated.code);
   if (!updated) return notFound();
+  // Invitación de calendario: invitar, cambiar invitados o mandar el horario nuevo; vacío la cancela.
+  if (before && updated.type === 'meeting' && (parsed.data.inviteTo !== undefined || before.invite_to)) {
+    const person = user.actingUser ?? user;
+    await inviteAfterUpdate(user.id, before, updated, {
+      inviteTo: parsed.data.inviteTo,
+      timeZone: parsed.data.inviteTimeZone,
+      organizer: { name: person.name ?? '', email: person.email },
+      locale,
+    }).catch(() => 0);
+  }
   const [activity] = await maskQueueRefs(sessionQueueViewer(user), [(await redactChatTask(user.id, updated, reader)) ?? updated]);
   // Solo se avisa a quienes la edición suma como mencionados (y pueden ver la actividad).
   if (before && textEdit) {
@@ -79,6 +97,18 @@ export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: s
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!(await canSeeActivity(user.id, params.id, await sessionScope(user)))) return notFound();
+  const before = await getActivity(user.id, params.id);
   if (!(await deleteActivity(user.id, params.id, user.actingUser?.email ?? user.email))) return notFound();
+  // Una reunión por venir con invitación: los invitados reciben la cancelación.
+  const invite = before ? readInvite(before) : null;
+  if (before && invite && before.due_at && meetingStart(before.due_at).getTime() > Date.now()) {
+    const person = user.actingUser ?? user;
+    await sendMeetingInvite(user.id, before, {
+      kind: 'cancelled',
+      invite,
+      organizer: { name: person.name ?? '', email: person.email },
+      locale: requestLocale(_req.cookies.get('NEXT_LOCALE')?.value, _req.headers.get('accept-language')),
+    }).catch(() => 0);
+  }
   return new NextResponse(null, { status: 204 });
 }
