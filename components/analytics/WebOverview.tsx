@@ -14,16 +14,17 @@ import RangeSelect, { RANGES } from './RangeSelect';
 import WebActiveHours from './WebActiveHours';
 import { LiveVisitors, WebVitalsPanel } from './WebExtras';
 
-type TopKey = 'pages' | 'entries' | 'exits' | 'hosts' | 'referrers' | 'countries' | 'devices' | 'browsers' | 'os' | 'channels' | UtmKey;
+type TopKey = 'pages' | 'entries' | 'exits' | 'outbound' | 'hosts' | 'referrers' | 'countries' | 'devices' | 'browsers' | 'os' | 'channels' | UtmKey;
 /** Las pestañas del tile UTM, en el orden de PostHog. */
 const UTM_TABS = ['utmSources', 'utmMediums', 'utmCampaigns', 'utmContents', 'utmTerms'] as const;
 type UtmKey = (typeof UTM_TABS)[number];
 
-/** Cada tabla, a qué filtro de la página lleva su fila. */
-const FILTER_OF: Record<TopKey, WebFilterKey> = {
+/** Cada tabla, a qué filtro de la página lleva su fila (los clics salientes abren el link). */
+const FILTER_OF: Record<TopKey, WebFilterKey | null> = {
   pages: 'path',
   entries: 'path',
   exits: 'path',
+  outbound: null,
   hosts: 'host',
   referrers: 'referrer',
   utmSources: 'utm',
@@ -82,6 +83,7 @@ function TopTable({
   filters,
   onToggle,
   display,
+  countLabel,
 }: {
   title: string;
   rows: WebResult['pages'];
@@ -91,6 +93,8 @@ function TopTable({
   filters: WebFilter[];
   onToggle: (key: WebFilterKey, value: string) => void;
   display?: (key: string) => string;
+  /** Título de la segunda columna (Vistas por defecto). */
+  countLabel?: string;
 }) {
   const t = useTranslations('analytics.web');
   const more = useTranslations('analyticsMore.web');
@@ -111,21 +115,27 @@ function TopTable({
                 {t('visitors')}
               </th>
               <th scope="col" className="num">
-                {t('views')}
+                {countLabel ?? t('views')}
               </th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => {
               const text = display ? display(r.key) : r.key === '(none)' ? t('none') : r.key === '$direct' ? t('direct') : r.key;
-              const active = filters.some((f) => f.key === filterKey && f.value === r.key);
+              const active = filterKey !== null && filters.some((f) => f.key === filterKey && f.value === r.key);
               return (
                 <tr key={r.key}>
                   <td className="an-top-key">
                     <span className="an-top-bar" style={{ width: `${(r.visitors / max) * 100}%` }} aria-hidden="true" />
-                    <button type="button" className="an-top-filter" aria-pressed={active} title={more('filterBy', { value: text })} onClick={() => onToggle(filterKey, r.key)}>
-                      {text}
-                    </button>
+                    {filterKey ? (
+                      <button type="button" className="an-top-filter" aria-pressed={active} title={more('filterBy', { value: text })} onClick={() => onToggle(filterKey, r.key)}>
+                        {text}
+                      </button>
+                    ) : (
+                      <a className="an-top-filter an-top-out" href={r.key} target="_blank" rel="noopener noreferrer nofollow" title={more('outbound.open', { url: r.key })}>
+                        {text}
+                      </a>
+                    )}
                   </td>
                   <td className="num">{fmtNumber(r.visitors, locale)}</td>
                   <td className="num">{fmtNumber(r.views, locale)}</td>
@@ -210,7 +220,7 @@ export default function WebOverview({ projectId, webVitals = false, canManage = 
   const [data, setData] = useState<WebResult | null>(null);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [tabs, setTabs] = useState<{ pages: 'pages' | 'hosts'; paths: 'entries' | 'exits'; utm: UtmKey; devices: 'devices' | 'browsers' | 'os' }>({ pages: 'pages', paths: 'entries', utm: 'utmSources', devices: 'devices' });
+  const [tabs, setTabs] = useState<{ pages: 'pages' | 'hosts'; paths: 'entries' | 'exits' | 'outbound'; utm: UtmKey; devices: 'devices' | 'browsers' | 'os' }>({ pages: 'pages', paths: 'entries', utm: 'utmSources', devices: 'devices' });
 
   const setParams = useCallback(
     (change: (sp: URLSearchParams) => void) => {
@@ -375,7 +385,7 @@ export default function WebOverview({ projectId, webVitals = false, canManage = 
             </div>
             <div className="an-top-tabs" data-testid="an-web-paths">
               <div className="ui-tabs" role="tablist" aria-label={more('pathsLabel')}>
-                {(['entries', 'exits'] as const).map((k) => (
+                {(['entries', 'exits', 'outbound'] as const).map((k) => (
                   <button
                     key={k}
                     type="button"
@@ -385,14 +395,25 @@ export default function WebOverview({ projectId, webVitals = false, canManage = 
                     data-testid={`an-paths-tab-${k}`}
                     onClick={() => setTabs((x) => ({ ...x, paths: k }))}
                   >
-                    {k === 'entries' ? t('entries') : more('exits')}
+                    {k === 'entries' ? t('entries') : k === 'exits' ? more('exits') : more('outbound.tab')}
                   </button>
                 ))}
               </div>
               {tabs.paths === 'entries' ? (
                 <TopTable title={t('entries')} rows={data.entries} keyLabel={t('path')} kind="entries" {...tableProps} />
-              ) : (
+              ) : tabs.paths === 'exits' ? (
                 <TopTable title={more('exits')} rows={data.exits ?? []} keyLabel={t('path')} kind="exits" {...tableProps} />
+              ) : (
+                <TopTable
+                  title={more('outbound.title')}
+                  rows={data.outboundClicks ?? []}
+                  keyLabel={more('outbound.url')}
+                  countLabel={more('outbound.clicks')}
+                  kind="outbound"
+                  display={(k) => k.replace(/^https?:\/\//i, '')}
+                  {...tableProps}
+                  empty={filters.length ? more('emptyFiltered') : more('outbound.empty')}
+                />
               )}
             </div>
             <TopTable title={more('channelsTitle')} rows={data.channels} keyLabel={more('channel')} kind="channels" display={channelLabel} {...tableProps} />
