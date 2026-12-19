@@ -77,7 +77,7 @@
 .cw-turn-error { margin: 0; color: var(--bad-ink); overflow-wrap: anywhere; }
 .cw-turn-log > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; color: var(--muted); }
 .cw-turn-log > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.cw-term-small { min-height: 0; max-height: 240px; border-radius: var(--radius-1, 3px); }
+.cw-term.cw-term-small { min-height: 0; max-height: 240px; border-radius: var(--radius-1, 3px); }
 .cw-follow { display: grid; gap: 8px; margin: 16px 0 0; }
 .cw-follow-input { resize: vertical; min-height: 80px; font: inherit; }
 .cw-follow-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }
@@ -178,3 +178,22 @@
   .cw-step > .btn { grid-column: 2; justify-self: start; }
   .cw-search { flex: 1 1 100%; }
 }
+
+/* Lo que dice el PR (checks en rojo y comentarios) dentro del seguimiento. */
+.cw-prfb { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-1, 3px); min-width: 0; }
+.cw-prfb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.cw-prfb-title { margin: 0; font-size: 0.95rem; font-weight: 600; }
+.cw-prfb-group { border: 0; margin: 0; padding: 0; min-width: 0; }
+.cw-prfb-legend { padding: 0; margin: 0 0 4px; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.cw-prfb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.cw-prfb-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 8px; padding: 4px 0; border-top: 1px solid var(--line); min-width: 0; }
+.cw-prfb-item:first-child { border-top: 0; }
+.cw-prfb-check { min-height: 40px; align-items: flex-start; min-width: 0; }
+.cw-prfb-check input { margin-top: 3px; }
+.cw-prfb-text { display: grid; gap: 2px; min-width: 0; }
+.cw-prfb-meta { display: flex; flex-wrap: wrap; gap: 0 8px; min-width: 0; }
+.cw-prfb-meta .cw-mono { overflow-wrap: anywhere; }
+.cw-prfb-name { font-weight: 600; overflow-wrap: anywhere; }
+.cw-prfb-body { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.cw-prfb-link { display: inline-flex; align-items: center; align-self: start; min-height: 40px; padding: 0 4px; font-size: 0.85rem; white-space: nowrap; }
+.cw-prfb-log { grid-column: 1 / -1; min-width: 0; }

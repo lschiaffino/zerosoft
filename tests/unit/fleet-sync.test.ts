@@ -48,7 +48,9 @@ describe('Fleet: cuentas de GitHub y Vercel', () => {
     const actor = await actorOf('fleet-vc');
     await createConnection(actor, { kind: 'vercel', token: 'fake-vc-1', teamId: 'team_acme' });
     await createConnection(actor, { kind: 'github', token: 'fake-gh-org', repos: ['acme/web'] });
-    await syncDueConnections({ now: new Date(Date.now() + 10 * 60_000) });
+    // La base de los tests es compartida: con el tope de 20 por pasada, las conexiones de otros archivos (más viejas,
+    // van primero) dejaban afuera a estas. Un tope alto las incluye siempre (los tokens falsos no salen a la red).
+    await syncDueConnections({ now: new Date(Date.now() + 10 * 60_000), limit: 10_000 });
     const deploys = await listDeploys(actor);
     expect(deploys.find((d) => d.id && d.project === 'web' && d.state === 'building')).toMatchObject({ branch: 'agent/fix-login', prNumber: 42 });
     expect(deploys.filter((d) => d.serving).map((d) => d.project).sort()).toEqual(['docs', 'web']);

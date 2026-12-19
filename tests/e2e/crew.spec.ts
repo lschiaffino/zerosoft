@@ -288,6 +288,57 @@ test('notas en líneas del diff: se guardan, se editan y salen al agente con el 
   await expect(page.getByTestId('crew-follow-up-notes')).toHaveCount(0);
 });
 
+test('checks en rojo y comentarios del PR: se traen, se eligen y salen al agente con el seguimiento', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const task = await createTask(page.request, { title: `Crew PR feedback ${uid()}`, prompt: 'Add a getting started section to the README.' });
+  await waitDone(page.request, task.id);
+  await page.goto(`/en/app/crew/t/${task.id}`, { waitUntil: 'networkidle' });
+  // Sin PR no hay nada que traer.
+  await expect(page.getByTestId('crew-pr-feedback')).toHaveCount(0);
+  await page.getByTestId('crew-open-pr').click();
+  await expect(page.getByTestId('crew-pr-link')).toBeVisible();
+
+  // Se lee de GitHub solo al pedirlo; arranca con todo elegido.
+  const box = page.getByTestId('crew-pr-feedback');
+  await expect(box).toBeVisible();
+  await expect(box.getByTestId('crew-pr-check')).toHaveCount(0);
+  await page.getByTestId('crew-pr-feedback-load').click();
+  await expect(box.getByTestId('crew-pr-check')).toHaveCount(1);
+  await expect(box.getByTestId('crew-pr-comment')).toHaveCount(2);
+  await expect(page.getByTestId('crew-follow-up-feedback')).toHaveAttribute('data-count', '3');
+  await expect(page.getByTestId('crew-follow-up-send')).toBeEnabled();
+
+  // El final del log se abre y se cierra; destildar uno lo saca del pedido.
+  await box.getByTestId('crew-pr-check').locator('summary').click();
+  await expect(box.getByTestId('crew-pr-check').locator('pre')).toBeVisible();
+  await box.getByTestId('crew-pr-comment').nth(1).getByTestId('crew-pr-feedback-pick').uncheck();
+  await expect(page.getByTestId('crew-follow-up-feedback')).toHaveAttribute('data-count', '2');
+
+  // A 390 con todo abierto, sin scroll lateral y con áreas táctiles grandes.
+  await page.setViewportSize(PHONE);
+  await settle(page);
+  await check(page, 'crew pr feedback 390', { tap: true });
+  await page.setViewportSize({ width: 1280, height: 860 });
+
+  // Se manda sin texto: el pedido lleva el log y el comentario elegido, no el que se destildó.
+  await page.getByTestId('crew-follow-up-send').click();
+  await expect(page.getByTestId('crew-follow-up')).toHaveCount(0);
+  const sent = await ok<{ task: { round: number; currentPrompt: string } }>(page.request.get(`/api/crew/tasks/${task.id}`));
+  expect(sent.task.round).toBe(1);
+  expect(sent.task.currentPrompt).toContain('AssertionError: expected 4 to be 3');
+  expect(sent.task.currentPrompt).toContain('src/sum.ts, line 2');
+  expect(sent.task.currentPrompt).not.toContain('negative numbers');
+  await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+  // La ronda nueva empieza sin nada traído del PR.
+  await expect(page.getByTestId('crew-pr-check')).toHaveCount(0);
+  await expect(page.getByTestId('crew-follow-up-feedback')).toHaveCount(0);
+
+  // Ids inventados no pasan.
+  const bad = await page.request.post(`/api/crew/tasks/${task.id}/follow-up`, { data: { feedback: ['job:1'] } });
+  expect(bad.status()).toBe(409);
+});
+
 test('seguimientos: solo la dueña, y nunca mientras trabaja', async ({ page, browser, baseURL }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);
@@ -424,6 +475,8 @@ test('Crew en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser,
   await waitDone(request, done.id);
   await ok(request.post(`/api/crew/tasks/${done.id}/follow-up`, { data: { prompt: 'Also mention how to run the tests.' } }));
   await waitDone(request, done.id);
+  // Con el PR abierto: la tarea muestra lo que dice el PR (se trae al tocar el botón).
+  await ok(request.post(`/api/crew/tasks/${done.id}/pr`, { data: {} }));
   const pages: Array<{ url: string; tab?: string }> = [
     { url: '/en/app/crew' },
     { url: `/en/app/crew/t/${done.id}` },
@@ -452,6 +505,10 @@ test('Crew en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser,
         if (tab) {
           await page.getByTestId(`crew-tab-${tab}`).click();
           await expect(page.getByTestId('crew-diff')).toBeVisible();
+          await settle(page);
+        } else if (url.includes('/t/')) {
+          await page.getByTestId('crew-pr-feedback-load').click();
+          await expect(page.getByTestId('crew-pr-check')).toHaveCount(1);
           await settle(page);
         }
         await expect(page.locator('html')).toHaveAttribute('data-look', look);

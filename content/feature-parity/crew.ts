@@ -62,7 +62,13 @@ const parity: ProductParity = {
     }),
     row('orchestration', 'tasks', ['A coordinator agent that splits work into workers', 'Un agente coordinador que reparte el trabajo en otros', 'Um agente coordenador que divide o trabalho em outros'], 'missing'),
     row('needs-you', 'tasks', ['Notice when an agent needs you', 'Aviso cuando un agente te necesita', 'Aviso quando um agente precisa de você'], 'missing'),
-    row('usage', 'tasks', ['Agent usage and limits per account', 'Uso y límites del agente por cuenta', 'Uso e limites do agente por conta'], 'missing'),
+    row('usage', 'tasks', ['Agent usage and limits per account', 'Uso y límites del agente por cuenta', 'Uso e limites do agente por conta'], 'have', {
+      detail: [
+        'What each task and round cost, the month total and a monthly spend limit for the workspace',
+        'Lo que costó cada tarea y cada ronda, el total del mes y un tope de gasto mensual del workspace',
+        'O que cada tarefa e cada rodada custou, o total do mês e um limite de gasto mensal do workspace',
+      ],
+    }),
 
     // Revisión y git
     row('diff', 'review', ['Diff of the changes, file by file', 'Diff de los cambios, archivo por archivo', 'Diff das alterações, arquivo por arquivo'], 'have', { weight: 2 }),
@@ -81,7 +87,14 @@ const parity: ProductParity = {
     row('commit-message', 'review', ['Drafted commit message and PR description', 'Mensaje de commit y descripción del PR redactados', 'Mensagem de commit e descrição do PR redigidas'], 'partial', {
       detail: ['The PR uses the task title and the prompt. Nothing is drafted from the diff yet', 'El PR usa el título de la tarea y el pedido. Todavía no se redacta desde el diff', 'O PR usa o título da tarefa e o pedido. Ainda não é redigido a partir do diff'],
     }),
-    row('ci-feedback', 'review', ['Send failing checks or review comments back to the agent', 'Mandar checks en rojo o comentarios del review al agente', 'Enviar checks falhando ou comentários do review ao agente'], 'missing'),
+    row('ci-feedback', 'review', ['Send failing checks or review comments back to the agent', 'Mandar checks en rojo o comentarios del review al agente', 'Enviar checks falhando ou comentários do review ao agente'], 'have', {
+      weight: 2,
+      detail: [
+        'Failing Actions jobs with the end of their log, other failing checks and the PR comments; you pick which go with the next follow-up on the same branch',
+        'Jobs de Actions en rojo con el final del log, otros checks en rojo y los comentarios del PR; elegís cuáles salen con el próximo seguimiento en la misma rama',
+        'Jobs do Actions falhando com o final do log, outros checks falhando e os comentários do PR; você escolhe quais vão com o próximo acompanhamento no mesmo branch',
+      ],
+    }),
     row('edit-files', 'review', ['Edit files yourself in the workspace', 'Editar archivos vos mismo en el espacio', 'Editar arquivos você mesmo no espaço'], 'missing'),
 
     // Espacio de trabajo
