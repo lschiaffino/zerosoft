@@ -1,7 +1,8 @@
 /**
  * "Visualización" de los chats de WhatsApp (Inbox y Lines), por persona:
  * tamaño del texto, densidad de la lista, vista previa de links, tamaño de
- * fotos y videos, avatares en grupos, ancho de las burbujas y fondo del chat.
+ * fotos y videos, avatares en grupos, ancho de las burbujas, fondo del chat
+ * (con dibujo o liso) y su color.
  * Puro (lo usan el servidor, que lo guarda en users.chat_display, y el
  * cliente, que lo aplica al instante con displayCss).
  *
@@ -16,6 +17,8 @@ export const DISPLAY_OPTIONS = {
   mediaSize: ['small', 'default', 'large'],
   bubbleWidth: ['default', 'wide'],
   wallpaper: ['pattern', 'plain'],
+  /** Color del fondo del chat, como los colores lisos de WhatsApp Web (Ajustes › Chats › Fondo de pantalla). */
+  wallpaperColor: ['default', 'teal', 'green', 'blue', 'purple', 'pink', 'peach', 'yellow', 'gray'],
   /** Deshacer envío: segundos que espera lo que se manda antes de salir (lib/undo-send.ts). */
   undoSend: ['off', '5', '10', '20', '30'],
 } as const;
@@ -35,6 +38,7 @@ export const DEFAULT_DISPLAY: ChatDisplay = {
   mediaSize: 'default',
   bubbleWidth: 'default',
   wallpaper: 'pattern',
+  wallpaperColor: 'default',
   undoSend: 'off',
   groupAvatars: true,
 };
@@ -80,6 +84,23 @@ const FS_BASE: Record<string, number> = {
   '--wa-fs-meta': 0.6875,
   '--wa-fs-tiny': 0.65625,
 };
+/**
+ * Colores del fondo del chat: [claro, oscuro]. Claros apagados, ninguno igual al verde de la burbuja que sale
+ * (#d9fdd3) ni al blanco de la que entra; oscuros hondos, para que la burbuja verde oscura y la gris se lean.
+ * 'default' es el beige (o el casi negro) de siempre, el de --wa-conv-bg.
+ */
+export const WALLPAPER_COLORS: Record<ChatDisplay['wallpaperColor'], readonly [light: string, dark: string]> = {
+  default: ['#efeae2', '#0b141a'],
+  teal: ['#c8e2df', '#0c2a2b'],
+  green: ['#c9dfc0', '#10261a'],
+  blue: ['#cddcee', '#0f1f36'],
+  purple: ['#dcd3ec', '#1f1833'],
+  pink: ['#efd3dc', '#301824'],
+  peach: ['#f2d9c4', '#302117'],
+  yellow: ['#ebe1b4', '#2b2713'],
+  gray: ['#d8dde0', '#1a2125'],
+};
+
 const MEDIA_W: Record<ChatDisplay['mediaSize'], number> = { small: 220, default: 300, large: 400 };
 
 /**
@@ -108,6 +129,15 @@ export function displayCss(d: ChatDisplay): string {
   }
   if (d.bubbleWidth === 'wide') rules.push('@media (min-width:1024px){.gr-inbox .gr-msg{max-width:82%}}');
   if (d.wallpaper === 'plain') rules.push('.gr-inbox .wa-messages,.gr-inbox .wa-mode{background-image:none}');
+  if (d.wallpaperColor !== 'default') {
+    // Gana sobre el fondo del estilo y de los aspectos (lo eligió la persona); el oscuro, con el tema oscuro.
+    const [light, dark] = WALLPAPER_COLORS[d.wallpaperColor];
+    rules.push(
+      `.gr-inbox{--wa-conv-bg:${light}!important}`,
+      `:root[data-theme='dark'] .gr-inbox{--wa-conv-bg:${dark}!important}`,
+      `@media (prefers-color-scheme:dark){:root:not([data-theme='light']) .gr-inbox{--wa-conv-bg:${dark}!important}}`,
+    );
+  }
   return [vars.length ? `:root{${vars.join(';')}}` : '', ...rules].filter(Boolean).join('\n');
 }
 

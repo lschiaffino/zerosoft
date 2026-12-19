@@ -1498,6 +1498,20 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .wa-display-label { font-size: 0.875rem; color: var(--ink); }
 .wa-display-seg { flex-wrap: wrap; }
 .wa-display-check { margin-top: 2px; }
+/* Color del fondo del chat: muestras redondas (el color claro o el oscuro, según el tema), la elegida con un anillo. */
+.wa-wall-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.wa-wall-swatch {
+  width: 32px; height: 32px; padding: 0; border-radius: 50%; cursor: pointer;
+  background: var(--sw-light); border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  transition: box-shadow 0.12s ease;
+}
+.wa-wall-swatch:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 25%, transparent); }
+.wa-wall-swatch[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--app-btn, var(--ink)); }
+.wa-wall-swatch:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+:root[data-theme='dark'] .wa-wall-swatch { background: var(--sw-dark); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .wa-wall-swatch { background: var(--sw-dark); }
+}
 .wa-display-preview { position: sticky; top: calc(var(--band-h, 48px) + 16px); display: grid; gap: 6px; min-width: 0; }
 .wa-display-preview-label { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--brand-gray-2); }
 .wa-display-sample.gr-inbox { display: block; height: auto; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius-1); overflow: hidden; }
@@ -1521,6 +1535,7 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 }
 @media (max-width: 1023px) {
   .wa-display-seg > .btn { min-height: 40px; }
+  .wa-wall-swatch { width: 40px; height: 40px; }
 }
 
 /* Transcripción de un audio debajo del reproductor (plegada en tres líneas). */

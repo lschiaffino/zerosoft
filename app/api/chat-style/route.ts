@@ -17,7 +17,7 @@ export async function GET() {
 }
 
 /**
- * { style?: 'whatsapp' | 'zerosoft', display?: { textSize?, density?, linkPreviews?, mediaSize?, bubbleWidth?, wallpaper?, groupAvatars? } }.
+ * { style?: 'whatsapp' | 'zerosoft', display?: { textSize?, density?, linkPreviews?, mediaSize?, bubbleWidth?, wallpaper?, wallpaperColor?, undoSend?, groupAvatars? } }.
  * `display` es un cambio parcial: lo que no viene queda como estaba y lo que no es válido se ignora.
  */
 export async function PUT(req: Request) {

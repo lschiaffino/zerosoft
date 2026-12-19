@@ -242,6 +242,18 @@
       "pattern": "Con dibujo",
       "plain": "Liso"
     },
+    "wallpaperColor": {
+      "label": "Color del fondo",
+      "default": "El de siempre",
+      "teal": "Verde azulado",
+      "green": "Verde",
+      "blue": "Azul",
+      "purple": "Violeta",
+      "pink": "Rosa",
+      "peach": "Durazno",
+      "yellow": "Amarillo",
+      "gray": "Gris"
+    },
     "undoSend": {
       "label": "Deshacer envío",
       "off": "No",
