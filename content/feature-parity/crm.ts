@@ -9,7 +9,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'HubSpot',
   alsoCompared: ['Pipedrive', 'Attio'],
-  lastReviewed: '2026-12-18',
+  lastReviewed: '2026-12-19',
   areas: [
     { id: 'objects', label: { en: 'Objects and records', es: 'Objetos y registros', pt: 'Objetos e registros' } },
     { id: 'properties', label: { en: 'Properties', es: 'Propiedades', pt: 'Propriedades' } },
@@ -483,8 +483,8 @@ const parity: ProductParity = {
       id: 'log-other-channels',
       area: 'record',
       label: { en: 'Log SMS, WhatsApp, LinkedIn messages and postal mail', es: 'Registrar SMS, WhatsApp, mensajes de LinkedIn y correo postal', pt: 'Registrar SMS, WhatsApp, mensagens do LinkedIn e correio' },
-      detail: { en: 'WhatsApp touches are logged with an outcome (as a call channel), and the WhatsApp chats from Lines linked to a contact or company have their own WhatsApp tab in its timeline, with the latest messages and only for people who see that line. SMS, LinkedIn messages and postal mail have no activity type', es: 'Los toques por WhatsApp se registran con un resultado (como canal de llamada), y los chats de WhatsApp de Lines vinculados a un contacto o una empresa tienen su pestaña WhatsApp en el timeline, con los últimos mensajes y solo para quien ve esa línea. SMS, mensajes de LinkedIn y correo postal no tienen tipo de actividad', pt: 'Os toques por WhatsApp são registrados com um resultado (como canal de chamada), e os chats de WhatsApp do Lines vinculados a um contato ou empresa têm sua aba WhatsApp no timeline, com as últimas mensagens e só para quem vê essa linha. SMS, mensagens do LinkedIn e correio não têm tipo de atividade' },
-      status: 'partial',
+      detail: { en: 'The log call composer on the timeline has a channel: phone call, WhatsApp, SMS, LinkedIn message or postal mail, each with its own outcomes (none for postal mail) and a duration only for calls. They show on the timeline with their channel and icon, count as contact like a call, and the API takes the same channel. The WhatsApp chats from Lines linked to a contact or company also have their own WhatsApp tab in its timeline, only for people who see that line. Reports count these touches as calls', es: 'El composer de llamada del timeline tiene un canal: llamada, WhatsApp, SMS, mensaje de LinkedIn o correo postal, cada uno con sus resultados (ninguno en el correo postal) y duración solo en las llamadas. Quedan en el timeline con su canal e ícono, cuentan como contacto igual que una llamada, y la API acepta el mismo canal. Los chats de WhatsApp de Lines vinculados a un contacto o una empresa además tienen su pestaña WhatsApp en el timeline, solo para quien ve esa línea. Los reportes cuentan estos toques como llamadas', pt: 'O composer de ligação do timeline tem um canal: ligação, WhatsApp, SMS, mensagem do LinkedIn ou correio, cada um com seus resultados (nenhum no correio) e duração só nas ligações. Ficam no timeline com o canal e o ícone, contam como contato igual a uma ligação, e a API aceita o mesmo canal. Os chats de WhatsApp do Lines vinculados a um contato ou empresa também têm sua aba WhatsApp no timeline, só para quem vê essa linha. Os relatórios contam esses toques como ligações' },
+      status: 'have',
       competitorHas: true,
     },
     {

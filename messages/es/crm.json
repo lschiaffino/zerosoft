@@ -5682,7 +5682,15 @@
       "set": "{field} pasó a {to}",
       "cleared": "{field} quedó vacío (era {from})"
     },
-    "viaBcc": "CCO"
+    "viaBcc": "CCO",
+    "channel": "Canal",
+    "channels": {
+      "phone": "Llamada",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "linkedin": "Mensaje de LinkedIn",
+      "postal": "Correo postal"
+    }
   },
   "assocLabels": {
     "title": "Labels de asociación",

@@ -181,8 +181,18 @@
   cursor: pointer;
 }
 .atl-title:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.atl-title .tl-type { flex: none; font-weight: 500; color: var(--ink); font-size: 0.8125rem; }
-.atl-preview { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--brand-gray-2); }
+/* Tipo y autor ("Mensaje de LinkedIn de …"): se corta con puntos antes de pisar la hora en una ficha angosta. */
+.atl-title .tl-type {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--ink);
+  font-size: 0.8125rem;
+}
+.atl-preview { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--brand-gray-2); }
 .atl-from { font-size: 11px; color: var(--brand-gray-2); max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .atl-when { margin-left: 0; }
 .atl-done, .atl-more { flex: none; }

@@ -2,7 +2,7 @@
 
 import LocalText from '@/components/ui/LocalText';
 import { useMounted } from '@/components/ui/useMounted';
-import { DEFAULT_CALL_OUTCOMES, formatCallDuration, isDefaultOutcome } from '@/lib/crm-calls';
+import { CALL_CHANNELS, channelHasDuration, channelIcon, channelOutcomes, formatCallDuration, isDefaultOutcome } from '@/lib/crm-calls';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { COMPOSE_EVENT, type ComposeType } from './recordLayout';
 import { useTranslations } from 'next-intl';
@@ -516,6 +516,8 @@ export default function Timeline({
   const [direction, setDirection] = useState('');
   const [outcome, setOutcome] = useState('');
   const [durationMin, setDurationMin] = useState('');
+  /** Llamadas: por dónde fue el toque ('' = teléfono, WhatsApp, SMS, LinkedIn o correo postal). */
+  const [channel, setChannel] = useState<string>('');
   const [taskKind, setTaskKind] = useState<'' | 'call' | 'email'>('');
   const [priority, setPriority] = useState<'' | 'low' | 'medium' | 'high'>('');
   const [assignee, setAssignee] = useState(currentPersonId ?? '');
@@ -544,6 +546,7 @@ export default function Timeline({
     if ((kind === 'email' || kind === 'logEmail') && !canEmail) return;
     if (composing !== kind) {
       setOutcome('');
+      setChannel('');
       setDirection(kind === 'email' ? '' : direction);
       if (kind === 'call' || kind === 'meeting' || kind === 'logEmail') setOccurredAt(nowLocalInput());
     }
@@ -689,6 +692,7 @@ export default function Timeline({
     setDirection('');
     setOutcome('');
     setDurationMin('');
+    setChannel('');
     setTaskKind('');
     setPriority('');
     setAssignee(currentPersonId ?? '');
@@ -745,7 +749,8 @@ export default function Timeline({
     }
     if ((composing === 'call' || composing === 'logEmail') && direction) payload.direction = direction;
     if ((composing === 'call' || composing === 'meeting') && outcome) payload.outcome = outcome;
-    if ((composing === 'call' || composing === 'meeting') && durationMin) payload.durationMin = Number(durationMin);
+    if ((composing === 'meeting' || (composing === 'call' && channelHasDuration(channel))) && durationMin) payload.durationMin = Number(durationMin);
+    if (composing === 'call' && channel) payload.channel = channel;
     const res = await fetch('/api/crm/activities', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -896,7 +901,9 @@ export default function Timeline({
   function typeLabel(item: TimelineItem): string {
     if (item.type === 'whatsapp') return item.wa?.group ? tl('waGroup') : tl('waChat');
     if (item.type === 'app') return item.app_event?.app ?? tl('appEvents');
-    if (item.type === 'call' && item.channel === 'whatsapp') return t('calls.whatsapp');
+    if (item.type === 'call' && item.channel && item.channel !== 'browser' && (CALL_CHANNELS as readonly string[]).includes(item.channel)) {
+      return tl(`channels.${item.channel as 'whatsapp'}`);
+    }
     if (item.type === 'call' && item.channel === 'browser') return t('voice.timelineType');
     if (item.type === 'task' && item.task_kind) return `${t('enums.activityType.task')} · ${t(`enums.activityType.${item.task_kind}`)}`;
     return t(`enums.activityType.${item.type as 'note'}`);
@@ -977,6 +984,7 @@ export default function Timeline({
             placeholder={composing === 'email' || composing === 'logEmail' ? t('common.subject') : tl('title')}
             aria-label={composing === 'email' || composing === 'logEmail' ? t('common.subject') : tl('title')}
             maxLength={500}
+            data-testid="timeline-subject"
           />
         )}
         {composing === 'note' && richNotes ? (
@@ -1090,11 +1098,32 @@ export default function Timeline({
             )}
             {composing === 'call' && (
               <label className="atl-field">
+                <span>{tl('channel')}</span>
+                <select
+                  className="filter-select"
+                  value={channel}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setChannel(next);
+                    // Lo elegido que no existe en el canal nuevo (un "No contestó" en un correo postal) se va.
+                    if (outcome && !channelOutcomes(next).includes(outcome)) setOutcome('');
+                    if (!channelHasDuration(next)) setDurationMin('');
+                  }}
+                  data-testid="timeline-call-channel"
+                >
+                  {CALL_CHANNELS.map((c) => (
+                    <option key={c || 'phone'} value={c}>{tl(`channels.${c || 'phone'}`)}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {composing === 'call' && channelOutcomes(channel).length > 0 && (
+              <label className="atl-field">
                 <span>{tl('outcome')}</span>
                 <select className="filter-select" value={outcome} onChange={(e) => setOutcome(e.target.value)} data-testid="timeline-outcome">
                   <option value="">{tl('noOutcome')}</option>
-                  {DEFAULT_CALL_OUTCOMES.map((o) => (
-                    <option key={o} value={o}>{t(`calls.outcomes.${o}`)}</option>
+                  {channelOutcomes(channel).map((o) => (
+                    <option key={o} value={o}>{t(`calls.outcomes.${o as 'connected'}`)}</option>
                   ))}
                 </select>
               </label>
@@ -1120,7 +1149,7 @@ export default function Timeline({
                 </select>
               </label>
             )}
-            {(composing === 'call' || composing === 'meeting') && (
+            {(composing === 'meeting' || (composing === 'call' && channelHasDuration(channel))) && (
               <label className="atl-field">
                 <span>{t('common.durationMin')}</span>
                 <input className="input tl-duration" type="number" min={0} value={durationMin} onChange={(e) => setDurationMin(e.target.value)} />
@@ -1163,7 +1192,7 @@ export default function Timeline({
               </>
             )}
           </div>
-          <button type="submit" aria-keyshortcuts="Meta+Enter Control+Enter" className="btn btn-solid btn-small" disabled={!canSubmit}>
+          <button type="submit" aria-keyshortcuts="Meta+Enter Control+Enter" className="btn btn-solid btn-small" disabled={!canSubmit} data-testid="timeline-composer-submit">
             {posting
               ? t('common.creating')
               : composing === 'note'
@@ -1435,12 +1464,13 @@ export default function Timeline({
         className={`tl-item atl-card${item.done ? ' tl-done' : ''}${item.pinned ? ' tl-pinned' : ''}${busyId === item.id ? ' row-busy' : ''}`}
         data-testid="crm-timeline-item"
         data-type={item.type}
+        data-channel={item.type === 'call' && item.channel ? item.channel : undefined}
         data-rollup={item.rollup ? 'true' : undefined}
         data-chat-private={item.chat_private ? 'true' : undefined}
       >
         <div className="atl-card-head">
           <span className="atl-icon" data-type={item.type} aria-hidden>
-            <CrmIcon name={item.type === 'call' && item.channel === 'whatsapp' ? 'message' : (TYPE_ICON[item.type] ?? 'note')} />
+            <CrmIcon name={item.type === 'call' ? channelIcon(item.channel ?? '') : (TYPE_ICON[item.type] ?? 'note')} />
           </span>
           <button
             type="button"
