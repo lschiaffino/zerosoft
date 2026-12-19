@@ -7343,5 +7343,16 @@
       "failed": "{rows} filas, {errors} mensajes",
       "errorFile": "Archivo de errores"
     }
+  },
+  "meetingInvite": {
+    "toggle": "Mandar invitación de calendario",
+    "guests": "Invitados",
+    "guestsHint": "Emails separados por coma",
+    "hint": "Cada invitado recibe un email con la invitación para sumar a su calendario, y a vos te llega una copia. Si después cambiás el horario, se manda la actualización.",
+    "needsGuests": "Agregá al menos un email de invitado.",
+    "needsDate": "Elegí la fecha y la hora de la reunión para mandar la invitación.",
+    "sent": "Invitación enviada.",
+    "notSent": "La reunión se guardó, pero la invitación no se pudo mandar.",
+    "invited": "Invitados: {to}"
   }
 }

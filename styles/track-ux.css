@@ -1451,10 +1451,14 @@ a.track-issue-link .track-status-glyph {
    (antes pasaban a dos renglones, la fila crecía y el título se cortaba con lugar libre). */
 .track-table-wrap.is-linear .track-title-labels {
   flex: 0 10 auto;
-  flex-wrap: nowrap;
-  min-width: 0;
+  /* Al menos la etiqueta más ancha entera (con wrap, min-content es eso): antes cede el título. */
+  min-width: min-content;
   margin-left: auto;
   overflow: hidden;
+  /* Las que no entran pasan a un segundo renglón que no se ve: se van enteras, en vez de quedar
+     cortadas por la mitad (la etiqueta sin su borde derecho). Las etiquetas miden 20px. */
+  flex-wrap: wrap;
+  height: 20px;
 }
 
 .track-table-wrap.is-linear .track-title-labels > * {
@@ -1482,7 +1486,10 @@ a.track-issue-link .track-status-glyph {
 
 .track-table-wrap.is-linear .track-col-cycle {
   order: 6;
+  /* No se encoge: con un título largo el cycle quedaba cortado ("Sprint 1") y corrido respecto de las otras filas. */
+  flex: 0 0 auto;
   max-width: 120px;
+  overflow: hidden;
 }
 
 .track-table-wrap.is-linear .track-col-due {
@@ -2589,6 +2596,12 @@ tr.is-drop-after {
   opacity: 0;
 }
 
+/* Sin el margen negativo de lado de .track-inline-trigger: al pasar el mouse, el "…" tapaba el conteo
+   de la columna (el 0 se veía como una C) y se salía 6px del encabezado. */
+.track-group-menu.track-inline-trigger {
+  margin-inline: 0;
+}
+
 .track-group-title:hover .track-group-menu,
 .track-group-title:focus-within .track-group-menu,
 .track-board-header:hover .track-group-menu,
@@ -2699,3 +2712,40 @@ tr.is-drop-after {
 .track-branch-loading .docs-tree-row:nth-child(2) .track-branch-skeleton { width: 42%; }
 .track-branch-loading .docs-tree-row:nth-child(3) .track-branch-skeleton { width: 48%; }
 .track-branch-error { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+
+/* ---------- Hoja de atajos (?) ---------- */
+
+dialog.ui-drawer.track-drawer.track-shortcuts-help { width: min(420px, 100vw); }
+.track-shortcuts-search { padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.track-shortcuts-search .input { width: 100%; }
+.track-shortcuts-body { padding-top: 8px; }
+.track-shortcuts-group + .track-shortcuts-group { margin-top: 16px; }
+.track-shortcuts-label { margin: 0 0 2px; font-size: 0.75rem; font-weight: 600; color: var(--brand-gray-2); }
+.track-shortcuts-list { margin: 0; display: grid; }
+.track-shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+.track-shortcuts-row:last-child { border-bottom: 0; }
+.track-shortcuts-row dt { min-width: 0; color: var(--ink); }
+.track-shortcuts-row dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; flex-shrink: 0; }
+.track-kbd-alt { display: inline-flex; align-items: center; gap: 4px; }
+.track-kbd-combo { display: inline-flex; gap: 3px; }
+.track-kbd-combo kbd {
+  min-width: 22px;
+  padding: 1px 6px;
+  text-align: center;
+  font-family: var(--font-data);
+  font-size: 0.75rem;
+  color: var(--ink);
+  background: var(--brand-enamel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+}
+.track-kbd-sep { font-size: 0.75rem; color: var(--brand-gray-2); }
+.track-shortcuts-empty { margin: 8px 0; color: var(--brand-gray-2); font-size: 0.875rem; }

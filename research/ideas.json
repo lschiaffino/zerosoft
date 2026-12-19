@@ -4169,5 +4169,43 @@
     "description": "GitHub lets you subscribe to failed workflow runs of a repository and sends an email or web notification when one fails (https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/notifications-for-workflow-runs). Fleet lists the last 10 runs per repository in the Pull requests page (lib/fleet/github.ts, parseRuns) but its notifications only cover agent sessions, so a red main goes unseen until someone opens the page. First scope: when a sync sees a completed run with conclusion failure on the default branch that was not failing before, send the same WhatsApp message Fleet uses for agents and show a red banner on the Fleet board until a later run passes.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
     "product": "fleet",
     "kind": "idea"
+  },
+  {
+    "title": "Flow: Add number and text filters (round, math, currency, title case, slugify)",
+    "description": "Zapier's Formatter has number and text transforms such as math, currency, capitalize, truncate and slugify (https://help.zapier.com/hc/en-us/articles/8496276332557-Format-numbers-in-Zaps), and n8n has equivalent string and number functions (https://docs.n8n.io/code/builtin/data-transformation-functions/). Flow only had json, join, upper, lower, default and the date filters in lib/flow-template.ts. A small team needs to turn 19.995 into $20.00 or a name into Title Case without a Code step. First scope: round, add, subtract, multiply, divide, abs, floor, ceil, currency, capitalize, title, truncate and slugify as template filters.",
+    "product": "flow",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-19-1220-flow-number-text-filters"
+  },
+  {
+    "title": "Flow: Add list filters to sort, sum, dedupe and slice an array inline",
+    "description": "Zapier Formatter and n8n expressions can sort, total and slice lists inside a field (https://docs.n8n.io/code/builtin/data-transformation-functions/arrays/). Flow has the Sort, limit and remove duplicates step (lib/flow-engine.ts) but template filters in lib/flow-template.ts only cover first, last, map, join and length. A team summing line items for a Slack message has to add a whole step. First scope: sum, min, max, sort, unique and slice filters that work on arrays of numbers or strings, with map:field before them.",
+    "product": "flow",
+    "kind": "idea"
+  },
+  {
+    "title": "Flow: Add extract filters for emails, URLs and numbers from free text",
+    "description": "Zapier's Formatter text transforms include Extract Email, Extract URL, Extract Number and Extract Phone Number (https://help.zapier.com/hc/en-us/articles/8496247637517-Format-text-in-Zaps). Flow can run an AI extract step (lib/flow-ai.ts) but that costs a model call for something a regex does. Inbound emails and form messages often hide the one value a flow needs. First scope: extract_email, extract_url and extract_number filters that return the first match or an empty value.",
+    "product": "flow",
+    "kind": "idea"
+  },
+  {
+    "title": "Flow: Add base64, SHA-256 and HMAC filters for signing requests",
+    "description": "n8n ships a Crypto node for hashes, HMAC and random strings (https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.crypto/), and Zapier's Code step is often used for the same job. Flow has a Code step (lib/flow-code.ts) but no template filters for encoding or signing, so calling an API that wants a signed header means writing code. Small teams hit this with payment, shipping and webhook APIs. First scope: base64, base64_decode, sha256 and hmac_sha256 with a variable as the secret, never printed in the run log.",
+    "product": "flow",
+    "kind": "idea"
+  },
+  {
+    "title": "Flow: Verify HMAC signatures on incoming webhooks",
+    "description": "n8n webhooks and Zapier Catch Hook can sit behind header auth, and most services (GitHub, Shopify, Typeform) sign the body with HMAC instead (https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries). The Flow webhook trigger in lib/flow-schema.ts accepts only an API key or basic auth credential, and Stripe is the only provider with a signature check. Without it a team must trust the URL secret alone. First scope: an HMAC credential type with header name and algorithm that rejects deliveries with a bad signature before a run starts.",
+    "product": "flow",
+    "kind": "idea"
+  },
+  {
+    "title": "Flow: Run an error flow when another flow fails",
+    "description": "n8n lets a workflow name an Error Workflow that starts with the failed run's data (https://docs.n8n.io/flow-logic/error-handling/), and Zapier offers error handling paths. Flow emails the owner and can replay (lib/flow-alerts.ts), and each step can branch on error, but there is no flow-level handler. A team wants one flow that posts every failure to Slack or opens a Track issue. First scope: a setting on a flow that picks another flow to run with flow name, run id, failed step and error message as the trigger data.",
+    "product": "flow",
+    "kind": "idea"
   }
 ]

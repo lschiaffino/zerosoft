@@ -9634,8 +9634,13 @@
         "es": "Clics salientes",
         "pt": "Cliques de saída"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "A tab next to entry and end pages lists the links to other sites that visitors clicked, with visitors and clicks, and follows the page filters",
+        "es": "Una pestaña junto a las páginas de entrada y de salida lista los links a otros sitios que se clickearon, con visitantes y clics, y sigue los filtros de la página",
+        "pt": "Uma aba ao lado das páginas de entrada e de saída lista os links para outros sites que foram clicados, com visitantes e cliques, e segue os filtros da página"
+      }
     },
     {
       "id": "web-time-on-page",
@@ -9645,8 +9650,13 @@
         "es": "Tiempo promedio en la página",
         "pt": "Tempo médio na página"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "Top pages show the average time from each page to the next one in the same visit, capped at 30 minutes; the last page of a visit has no time",
+        "es": "Las páginas principales muestran el tiempo promedio de cada página a la siguiente en la misma visita, con tope de 30 minutos; la última página de una visita no tiene tiempo",
+        "pt": "As páginas principais mostram o tempo médio de cada página até a seguinte na mesma visita, com limite de 30 minutos; a última página de uma visita não tem tempo"
+      }
     },
     {
       "id": "web-referrers",

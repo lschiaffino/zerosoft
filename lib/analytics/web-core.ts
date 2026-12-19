@@ -218,3 +218,43 @@ export function conversionRate(converted: number, visitors: number): number {
   if (!(visitors > 0) || !(converted > 0)) return 0;
   return Math.min(1, converted / visitors);
 }
+
+/** Nombre de un sitio para comparar: sin puerto, sin www. y en minúscula. */
+function siteName(host: string): string {
+  const h = host.trim().toLowerCase().replace(/:\d*$/, '');
+  return h.startsWith('www.') ? h.slice(4) : h;
+}
+
+/**
+ * El link de un clic, si sale del sitio (outbound clicks de PostHog): una URL http(s) a otro
+ * dominio que el de la página. Vuelve la URL sin el #fragmento, o null. Tiene que dar lo mismo que outboundSql.
+ */
+export function outboundHref(href: string | null | undefined, pageHost: string | null | undefined): string | null {
+  if (typeof href !== 'string') return null;
+  const lower = href.slice(0, 8).toLowerCase();
+  if (!lower.startsWith('http://') && !lower.startsWith('https://')) return null;
+  const hash = href.indexOf('#');
+  const url = hash >= 0 ? href.slice(0, hash) : href;
+  const rest = url.slice(url.indexOf('://') + 3);
+  const slash = rest.indexOf('/');
+  const target = siteName(slash >= 0 ? rest.slice(0, slash) : rest);
+  if (!target) return null;
+  return target === siteName(pageHost ?? '') ? null : url;
+}
+
+/**
+ * La misma cuenta que outboundHref en SQL, sobre un FROM que ya trae `href` y `site`: devuelve
+ * el SELECT con `url` (la URL sin #) y `outbound` (1 si sale del sitio). En capas para no repetir expresiones.
+ */
+export function outboundSql(from: string): string {
+  const cut = (x: string, ch: string) => `(CASE WHEN instr(${x}, '${ch}') > 0 THEN substr(${x}, 1, instr(${x}, '${ch}') - 1) ELSE ${x} END)`;
+  const name = (x: string) => `(CASE WHEN ${x} LIKE 'www.%' THEN substr(${x}, 5) ELSE ${x} END)`;
+  return `SELECT o3.*, CASE WHEN o3.target != '' AND o3.target != ${name('o3.site_host')} THEN 1 ELSE 0 END AS outbound FROM (
+    SELECT o2.*, ${name(`lower(${cut('o2.target_raw', ':')})`)} AS target, lower(${cut("trim(COALESCE(o2.site, ''))", ':')}) AS site_host FROM (
+      SELECT o1.*, ${cut("substr(o1.url, instr(o1.url, '://') + 3)", '/')} AS target_raw FROM (
+        SELECT o0.*, ${cut('o0.href', '#')} AS url FROM (${from}) o0
+        WHERE lower(substr(o0.href, 1, 7)) = 'http://' OR lower(substr(o0.href, 1, 8)) = 'https://'
+      ) o1
+    ) o2
+  ) o3`;
+}
