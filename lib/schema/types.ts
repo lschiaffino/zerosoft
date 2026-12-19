@@ -899,6 +899,11 @@ export interface CrmProductRow {
   unit_cost: number | null;
   /** Carpeta del catálogo (crm_product_folders); NULL = sin carpeta (migración 20261217_1906). */
   folder_id: string | null;
+  /**
+   * Precio en otras monedas, sin la principal ({ EUR: 90 }). En la base es JSON (migración
+   * 20261218_1915); lib/crm-products.ts lo devuelve ya leído.
+   */
+  prices: Record<string, number>;
   active: number;
   created_at: string;
   updated_at: string;

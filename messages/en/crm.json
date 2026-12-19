@@ -1502,6 +1502,8 @@
     "neverLogInvalid": "These lines are not an address or a domain: {list}",
     "neverLogTooMany": "The list can have up to {max} entries.",
     "neverLogCount": "{count, plural, =0 {The list is empty.} one {# entry} other {# entries}}",
+    "neverLogPersonalTitle": "Your never-log list",
+    "neverLogPersonalDesc": "Only for your emails: your Gmail or Outlook sync, the Gmail extension and your BCC address also skip these addresses and domains, on top of the workspace list. It does not change what is logged from other people's emails.",
     "bccTitle": "BCC and forwarding address",
     "bccDesc": "Log emails from any email client. Put your address in BCC when you send an email, or forward an email you received to it. The email shows on the timeline of the contacts on it, and of their companies and deals.",
     "bccAddressLabel": "Your BCC address",
@@ -2173,7 +2175,12 @@
       "sku": "SKU",
       "description": "Description",
       "unitCost": "Unit cost",
-      "folder": "Folder"
+      "folder": "Folder",
+      "otherPrices": "Prices in other currencies",
+      "otherPricesHelp": "A deal in one of these currencies uses this price instead of converting the main one.",
+      "addCurrency": "Add currency",
+      "removeCurrency": "Remove the price in {currency}",
+      "priceIn": "Price in {currency}"
     },
     "table": {
       "name": "Name",
@@ -2198,7 +2205,8 @@
       "status": "Status",
       "created": "Created",
       "updated": "Last modified",
-      "folder": "Folder"
+      "folder": "Folder",
+      "otherPrices": "Prices in other currencies"
     },
     "folders": {
       "title": "Folders",

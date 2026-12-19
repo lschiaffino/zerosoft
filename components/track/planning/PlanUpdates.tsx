@@ -133,6 +133,10 @@ export default function PlanUpdates({
         return t('updates.events.unarchived', { actor });
       case 'milestone_added':
         return t('updates.events.milestone', { actor, name: String(m.name ?? '') });
+      case 'dependency_added':
+        return t(m.type === 'blocking' ? 'updates.events.depBlocking' : 'updates.events.depBlockedBy', { actor, name: String(m.name ?? '') });
+      case 'dependency_removed':
+        return t('updates.events.depRemoved', { actor, name: String(m.name ?? '') });
       default:
         return actor;
     }

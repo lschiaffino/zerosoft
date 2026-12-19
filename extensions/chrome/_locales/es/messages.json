@@ -66,7 +66,7 @@
     "message": "Primero creá el contacto para registrar este email."
   },
   "logNeverLog": {
-    "message": "Esta dirección está en la lista de nunca registrar del workspace."
+    "message": "Esta dirección está en la lista de nunca registrar del workspace o en la tuya."
   },
   "firstName": {
     "message": "Nombre"

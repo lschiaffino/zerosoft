@@ -36,7 +36,7 @@ import { rateLimit } from './rate-limit';
 import { createContact } from './crm';
 import { catchEmailTaken, ContactEmailTakenError } from './crm-contact-email';
 import { BODY_TEXT_MAX, dbNow } from './crm-email';
-import { getNeverLog, neverLogFilter } from './crm-email-never-log';
+import { getNeverLogFor, neverLogFilter } from './crm-email-never-log';
 import { linkActivity, usableThreadId, visibleContactsByEmail, type ExtensionActor } from './crm-extension';
 import { ownerScopeFor, scopeAnd, type OwnerScope } from './crm-visibility';
 import { emitEvent } from './events';
@@ -342,7 +342,7 @@ export async function processCrmBccInbound(token: string, email: CrmBccInboundEm
   // Lista "Nunca registrar": esas direcciones no se asocian; si el remitente de un recibido está, nada.
   const allowed = neverLogFilter(
     { from: msg.fromEmail, outbound: msg.outbound, participants: msg.people.map((p) => p.email) },
-    await getNeverLog(workspaceId),
+    await getNeverLogFor(workspaceId, personId),
   );
   if (!allowed || !allowed.length) return { status: 'skipped', reason: 'never_log' };
 

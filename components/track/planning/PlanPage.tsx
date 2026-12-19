@@ -31,6 +31,7 @@ import { SaveTemplateDialog } from './PlanTemplates';
 import TitleInput from '@/components/ui/TitleInput';
 import EntityComments from '../EntityComments';
 import EntityDocuments, { createEntityDoc } from './EntityDocuments';
+import PlanDependencies from './PlanDependencies';
 
 type Tab = 'overview' | 'issues' | 'updates';
 
@@ -881,6 +882,8 @@ function Overview({
       </section>
 
       <Milestones planId={plan.id} milestones={milestones} locale={locale} onChanged={onReload} />
+
+      <PlanDependencies plan={plan} />
 
       <EntityComments type="plan" id={plan.id} />
     </div>

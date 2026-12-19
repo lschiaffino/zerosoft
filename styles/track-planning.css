@@ -654,3 +654,39 @@
 .tp-status-swatch-default { display: inline-flex; align-items: center; justify-content: center; padding: 0; background: var(--bg); border-color: var(--line); }
 .app-frame .tp-statuses .track-status-name { flex: 1 1 100px; min-width: 0; }
 .tp-statuses .track-status-tools { flex: none; }
+
+/* Dependencias del project (PlanDependencies): bloqueado por / bloquea a, con aviso de fechas. */
+.tp-dep-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.tp-dep-group { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tp-dep-group + .tp-dep-group { margin-top: 8px; }
+.tp-dep-label { margin: 0; font-size: 0.75rem; font-weight: 600; color: var(--brand-gray-2); }
+.tp-deps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.tp-dep { display: flex; align-items: center; gap: 8px; min-height: 34px; border-bottom: 1px solid var(--line); min-width: 0; }
+.tp-dep:last-child { border-bottom: 0; }
+.tp-dep-name { flex: 1; min-width: 0; font-size: 0.875rem; color: var(--ink); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-dep-name:hover { text-decoration: underline; }
+.tp-dep-name:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tp-dep-date { flex: none; font-size: 0.75rem; color: var(--brand-gray-2); white-space: nowrap; }
+.tp-dep-conflict { flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 55%; font-size: 0.75rem; color: var(--bad-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .tp-dep { flex-wrap: wrap; row-gap: 0; padding: 4px 0; }
+  .tp-dep-name { flex-basis: calc(100% - 70px); }
+  .tp-dep-conflict, .tp-dep-date { order: 3; max-width: none; padding-left: 26px; flex-basis: 100%; }
+}
+/* Roadmap: líneas de dependencia entre barras (Roadmap.tsx). Debajo de las barras. */
+.tp-tl-deps { position: absolute; top: 0; left: 0; height: 100%; overflow: visible; pointer-events: none; z-index: 0; }
+.tp-tl-dep { fill: none; stroke: var(--brand-gray-2); stroke-width: 1.5; }
+.tp-tl-dep.is-conflict { stroke: var(--bad-ink); }
+.tp-tl-dep-head { fill: var(--brand-gray-2); }
+.tp-tl-dep-head.is-conflict { fill: var(--bad-ink); }
+/* Con el dedo (o en el teléfono) cada objetivo mide 40px: el título del project, el nombre de una
+   dependencia junto a su ✕, y las filas del roadmap (nombre a la izquierda, barra a la derecha). */
+@media (max-width: 767px), (pointer: coarse) {
+  .tp-title-input { min-height: 40px; }
+  .tp-dep { padding-block: 0; }
+  .tp-dep-name { display: block; line-height: 40px; flex-basis: calc(100% - 96px); }
+  .tp-tl-side-row, .tp-tl-row { height: 44px; }
+  .tp-tl-name { display: block; min-width: 0; line-height: 40px; }
+  .tp-bar { top: 2px; height: 40px; }
+  .tp-tl-ms { top: 17px; }
+}
