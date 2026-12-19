@@ -10,6 +10,7 @@
  */
 import { ensureMigrated, getClient, getDb, txDb, type CrmDealRow, type Db } from './db';
 import { syncDealPrimary } from './crm-assoc';
+import { moveActivityLinks } from './crm-activity-links';
 import { trashRecords } from './crm-trash';
 import { recalcDealAmount } from './crm-products';
 import { parseCustom } from './crm';
@@ -84,6 +85,7 @@ export async function mergeDeals(
 
     // 4) Actividades, line items, cotizaciones, archivos, llamadas, leads, tags e historial.
     await tdb.prepare('UPDATE crm_activities SET deal_id = ?, updated_at = ? WHERE deal_id = ?').run(keepId, ts, dropId);
+    await moveActivityLinks(userId, 'deal', dropId, keepId, tdb);
     for (const table of ['crm_line_items', 'crm_quotes', 'crm_record_files', 'crm_calls', 'calls', 'crm_leads']) {
       await tdb.prepare(`UPDATE ${table} SET deal_id = ? WHERE deal_id = ?`).run(keepId, dropId);
     }

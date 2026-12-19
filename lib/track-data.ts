@@ -185,6 +185,7 @@ const GROUP_COLUMNS: Record<string, string> = {
   plan: 'i.plan_id',
   planMilestone: 'i.plan_milestone_id',
   release: 'i.release_id',
+  parent: 'i.parent_id',
 };
 
 export const COUNTABLE_GROUPS = [...Object.keys(GROUP_COLUMNS), 'label'] as const;

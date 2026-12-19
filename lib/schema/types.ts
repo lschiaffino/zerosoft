@@ -333,6 +333,10 @@ export interface CrmActivityRow {
   /** Recordatorio a quien tiene la tarea (A3, lib/crm-task-reminders.ts), en UTC. */
   reminder_at?: string | null;
   reminder_sent_at?: string | null;
+  /** Reunión agendada con invitación (lib/crm-meeting-invite.ts): JSON de emails ('' = sin invitación), SEQUENCE y último envío. */
+  invite_to?: string;
+  invite_seq?: number;
+  invite_sent_at?: string | null;
   created_at: string;
   updated_at: string;
 }

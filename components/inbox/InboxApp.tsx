@@ -1647,6 +1647,9 @@ export default function InboxApp(props: {
   };
 
   const anyConnected = accounts.some((a) => a.status === 'connected');
+  // Sin nada abierto, como Lines y WhatsApp Web: "Elegí un chat" si hay chats en la lista, aunque el WhatsApp se esté
+  // vinculando o se haya desconectado (el aviso de reconectar va aparte). "Conectá una cuenta" solo con la lista vacía.
+  const blankNoAccount = !anyConnected && threads.length === 0;
   // El panel de al lado: la info del chat de WhatsApp, o la persona de un hilo de correo (components/inbox/EmailPersonPanel.tsx).
   const showInfo = infoOpen && !!openId && !!detail && detail.thread.id === openId && (detail.thread.channel === 'whatsapp' || (detail.thread.channel === 'gmail' && detail.thread.kind !== 'group'));
 
@@ -2128,8 +2131,8 @@ export default function InboxApp(props: {
             }}
           />
         ) : (
-          <div className="ib-convo-blank">
-            <p className="ib-dim">{anyConnected ? t('convo.pick') : t('convo.pickNoAccount')}</p>
+          <div className="ib-convo-blank" data-testid="inbox-blank" data-state={blankNoAccount ? 'no-account' : 'pick'}>
+            <p className="ib-dim">{blankNoAccount ? t('convo.pickNoAccount') : t('convo.pick')}</p>
             <p className="ib-dim ib-keys-inline">
               <span className="kbd">J</span> <span className="kbd">K</span> {t('convo.keysMove')} · <span className="kbd">E</span> {t('convo.keysDone')} · <span className="kbd">H</span> {t('convo.keysSnooze')} · <span className="kbd">?</span>
             </p>

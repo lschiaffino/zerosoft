@@ -354,6 +354,19 @@
       "rate": "Taxa de conversão",
       "empty": "Ainda não há eventos próprios nem ações. Envie um evento com zs.capture() ou crie uma ação para usá-la como meta.",
       "rateHint": "Parte dos visitantes do período que cumpriu a meta"
+    },
+    "outbound": {
+      "tab": "Cliques de saída",
+      "title": "Cliques de saída",
+      "url": "Link",
+      "clicks": "Cliques",
+      "open": "Abrir {url} em outra aba",
+      "empty": "Nenhum clique em links para outros sites neste período. O autocapture do snippet registra esses cliques."
+    },
+    "timeOnPage": {
+      "label": "Tempo médio",
+      "none": "–",
+      "hint": "O tempo de uma página até a seguinte na mesma visita. A última página de uma visita não tem seguinte e não conta."
     }
   }
 }

@@ -75,7 +75,7 @@ import { ChatDetails, TaskModal, preloadLinesParts } from './lazy-parts';
 import type { GifItem } from './wa/GifPanel';
 import { MAX_TRAY, filesFrom, hasFiles, uploadWithProgress, useAttachTray } from './wa/attachments';
 import { linesVoicePayload, longEnough, recordedSoFar, recordedType } from './wa/voice-later';
-import { chatLabel, colorIndex, dayLabel, extensionOf, linkify, localDayKey, onlyEmoji, previewUrl } from './wa/format';
+import { chatLabel, colorIndex, dayLabel, extensionOf, lastSeenText, linkify, localDayKey, onlyEmoji, previewUrl } from './wa/format';
 import { phoneLabel } from '@/components/inbox/wa/util';
 import { groupSenderName } from '@/lib/wa-sender-name';
 import { ContactCards, DocCard, GifView, ImageView, LocationCard, MissingMedia, StickerMissing, VideoView, VoicePlayer, type MediaRetryResult } from './wa/MediaParts';
@@ -208,6 +208,8 @@ export interface ThreadProps {
   pinned: MessageDto[];
   teams: Array<{ id: string; name: string }>;
 }
+
+const LAST_SEEN_KEYS = { today: 'wa.lastSeenToday', yesterday: 'wa.lastSeenYesterday', on: 'wa.lastSeenOn' } as const;
 
 function readTranslatePref(chatId: string): boolean {
   try {
@@ -389,6 +391,8 @@ export default function ChatThread(props: ThreadProps) {
   const [availOpen, setAvailOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [presence, setPresence] = useState<ChatPresence | null>(props.chat.presence ?? null);
+  // 1:1: "últ. vez" (como WhatsApp Web), cuando WhatsApp avisó que el contacto se fue.
+  const [lastSeenAt, setLastSeenAt] = useState<string | null>(props.chat.lastSeenAt ?? null);
   // "Escribiendo…" no queda pegado si la otra persona deja de escribir sin más avisos.
   useExpiry(presence?.state === 'composing' || presence?.state === 'recording', presence?.at, PRESENCE_EXPIRY_MS, () => setPresence(null));
   const [repeat, setRepeat] = useState(false);
@@ -809,11 +813,12 @@ export default function ChatThread(props: ThreadProps) {
     let etag = '';
     const pollOnce = async () => {
       // Con ETag: si no cambió nada desde la última consulta, no se vuelve a armar ni a dibujar el hilo.
-      const r = await fetchIfChanged<{ messages: MessageDto[]; presence?: ChatPresence | null }>(`/api/groups/chats/${chat.id}/messages?limit=60`, etag);
+      const r = await fetchIfChanged<{ messages: MessageDto[]; presence?: ChatPresence | null; lastSeenAt?: string | null }>(`/api/groups/chats/${chat.id}/messages?limit=60`, etag);
       if (r.state !== 'fresh') return;
       etag = r.etag;
       const res = { data: r.data };
       setPresence(res.data.presence ?? null);
+      setLastSeenAt(res.data.lastSeenAt ?? null);
       const fresh = res.data.messages.filter((m) => !knownIds.current.has(m.id));
       merge(res.data.messages);
       // Un pin hecho en el teléfono o por otra persona del chat: la franja de arriba también (lib/wa-pins.ts).
@@ -2230,7 +2235,7 @@ export default function ChatThread(props: ThreadProps) {
     chat.kind === 'group'
       ? // Sin nadie a quien nombrar: cuántos son, o lo de WhatsApp Web (nunca "0 miembros").
         memberLine || (chat.memberCount > 0 ? t('thread.groupMeta', { n: chat.memberCount }) : t('wa.clickGroupInfo'))
-      : phoneLabel(chat.phone) || t('wa.whatsappContact');
+      : (lastSeenAt && lastSeenText(lastSeenAt, locale, (key, values) => t(LAST_SEEN_KEYS[key], values))) || phoneLabel(chat.phone) || t('wa.whatsappContact');
 
   // "Responder desde": por defecto, la línea del último mensaje que entró o salió (si puede mandar), si no la del chat
   // abierto. Elegir otra queda hasta cambiar de chat.
@@ -2899,7 +2904,7 @@ export default function ChatThread(props: ThreadProps) {
             </button>
             <div className="gr-thread-title" onClick={toggleDetails}>
               <h2>{chatLabel(chat)}</h2>
-              <span className={`wa-head-sub${presenceText && presence?.state !== 'available' ? ' is-typing' : ''}`} aria-live="polite" data-testid="wa-head-sub">
+              <span className={`wa-head-sub${presenceText && presence?.state !== 'available' ? ' is-typing' : ''}`} aria-live="polite" data-testid="wa-head-sub" data-last-seen={!presenceText && chat.kind === 'dm' && lastSeenAt ? 'true' : undefined}>
                 {presenceText || subtitle}
               </span>
             </div>

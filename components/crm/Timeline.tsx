@@ -33,6 +33,13 @@ import {
   timelineAuthors,
   TIMELINE_TYPES,
   type AutoAssociation,
+  ASSOC_KINDS,
+  ASSOC_MAX,
+  ASSOC_PATH,
+  assocDraftOf,
+  EMPTY_ASSOC,
+  type AssocDraft,
+  type AssocKind,
   type TimelineTab,
   type TimelineTotals,
   type TimelineType,
@@ -82,10 +89,14 @@ export interface TimelineItem {
   thread?: EmailThreadView;
   /** Adjuntos de la actividad. */
   files?: FileItem[];
+  /** Reunión con invitación de calendario (lib/crm-meeting-invite.ts): JSON { to, tz }; '' = sin invitación. */
+  invite_to?: string;
   /** Registros de la actividad. */
   contact_id?: string | null;
   company_id?: string | null;
   deal_id?: string | null;
+  /** Más contactos, empresas y deals que el principal de cada tipo (lib/crm-activity-links.ts). */
+  links?: Array<{ kind: AssocKind; id: string; name: string }>;
   /** Llamadas y reuniones: resumen con IA guardado. */
   ai_summary?: CallSummaryState | null;
   /** Llamada desde el navegador: grabación, transcripción y resumen. */
@@ -288,6 +299,7 @@ export default function Timeline({
 }: TimelineProps) {
   const t = useTranslations('crm');
   const tl = useTranslations('crm.timeline');
+  const ti = useTranslations('crm.meetingInvite');
   const crmOpts = useCrmOptions();
   const router = useRouter();
   const mounted = useMounted();
@@ -523,6 +535,9 @@ export default function Timeline({
   const [assignee, setAssignee] = useState(currentPersonId ?? '');
   const [posting, setPosting] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
+  /** Reunión: mandar la invitación de calendario y a quiénes (emails separados por coma). */
+  const [invite, setInvite] = useState(false);
+  const [invitees, setInvitees] = useState(defaultEmail);
   const [replyTo, setReplyTo] = useState<EmailThreadView | null>(null);
   const [tracking, setTracking] = useState(emailTools?.trackingDefault ?? true);
   const [missing, setMissing] = useState<string[]>([]);
@@ -697,6 +712,8 @@ export default function Timeline({
     setPriority('');
     setAssignee(currentPersonId ?? '');
     setMissing([]);
+    setInvite(false);
+    setInvitees(defaultEmail);
   }
 
   async function submit(e: React.FormEvent) {
@@ -732,9 +749,15 @@ export default function Timeline({
       body: body.trim() || undefined,
       [`${recordType}Id`]: recordId,
     };
+    // La empresa y los deals tildados: el primer deal queda como principal y los demás como extra.
+    const autoDeals: string[] = [];
     for (const a of autoAssociations) {
-      if (!assocSkipped.includes(a.id)) payload[a.kind === 'company' ? 'companyId' : 'dealId'] = a.id;
+      if (assocSkipped.includes(a.id)) continue;
+      if (a.kind === 'company') payload.companyId = a.id;
+      else autoDeals.push(a.id);
     }
+    if (autoDeals.length) payload.dealId = autoDeals[0];
+    if (autoDeals.length > 1) payload.extraDealIds = autoDeals.slice(1);
     if (composing === 'note' && richNotes) payload.bodyFormat = 'md';
     const owner = composing === 'task' ? assignee : currentPersonId;
     if (owner) payload.ownerId = owner;
@@ -751,6 +774,16 @@ export default function Timeline({
     if ((composing === 'call' || composing === 'meeting') && outcome) payload.outcome = outcome;
     if ((composing === 'meeting' || (composing === 'call' && channelHasDuration(channel))) && durationMin) payload.durationMin = Number(durationMin);
     if (composing === 'call' && channel) payload.channel = channel;
+    if (composing === 'meeting' && invite) {
+      const to = invitees.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+      if (!to.length || !payload.dueAt) {
+        setPosting(false);
+        setEmailError(ti(!to.length ? 'needsGuests' : 'needsDate'));
+        return;
+      }
+      payload.inviteTo = to;
+      payload.inviteTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    }
     const res = await fetch('/api/crm/activities', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -770,10 +803,11 @@ export default function Timeline({
       setEmailError(errorText(data?.error));
       return;
     }
-    const saved = (await res.json().catch(() => null)) as MentionsReply | null;
+    const saved = (await res.json().catch(() => null)) as (MentionsReply & { invites_sent?: number }) | null;
     resetComposer();
     setComposing(null);
     refresh();
+    if (saved?.invites_sent !== undefined) setNotice(saved.invites_sent > 0 ? ti('sent') : ti('notSent'));
     noticeNotNotified(saved);
   }
 
@@ -803,7 +837,7 @@ export default function Timeline({
   const [editSubject, setEditSubject] = useState('');
   const [editBody, setEditBody] = useState('');
   const [assocId, setAssocId] = useState<string | null>(null);
-  const [assoc, setAssoc] = useState<{ contactId: string; companyId: string; dealId: string }>({ contactId: '', companyId: '', dealId: '' });
+  const [assoc, setAssoc] = useState<AssocDraft>(EMPTY_ASSOC);
   const [assocError, setAssocError] = useState<string | null>(null);
 
   async function patch(id: string, data: Record<string, unknown>): Promise<Response | null> {
@@ -867,14 +901,28 @@ export default function Timeline({
     setEditingId(null);
     setAssocError(null);
     setAssocId(item.id);
-    setAssoc({ contactId: item.contact_id ?? '', companyId: item.company_id ?? '', dealId: item.deal_id ?? '' });
+    setAssoc(assocDraftOf(item));
+  }
+
+  function addAssoc(kind: AssocKind, id: string) {
+    const name = assocNames.current.get(id);
+    if (!id || !name) return;
+    setAssoc((a) => (a[kind].some((r) => r.id === id) || a[kind].length > ASSOC_MAX ? a : { ...a, [kind]: [...a[kind], { id, name }] }));
+  }
+
+  function removeAssoc(kind: AssocKind, id: string) {
+    setAssoc((a) => ({ ...a, [kind]: a[kind].filter((r) => r.id !== id) }));
   }
 
   async function saveAssoc(item: TimelineItem) {
+    // El primero de cada tipo queda como principal; los demás, como extra.
     const res = await patch(item.id, {
-      contactId: assoc.contactId || null,
-      companyId: assoc.companyId || null,
-      dealId: assoc.dealId || null,
+      contactId: assoc.contact[0]?.id ?? null,
+      companyId: assoc.company[0]?.id ?? null,
+      dealId: assoc.deal[0]?.id ?? null,
+      extraContactIds: assoc.contact.slice(1).map((r) => r.id),
+      extraCompanyIds: assoc.company.slice(1).map((r) => r.id),
+      extraDealIds: assoc.deal.slice(1).map((r) => r.id),
     });
     if (res && res.ok) {
       setAssocId(null);
@@ -893,8 +941,13 @@ export default function Timeline({
     refresh();
   }
 
+  /** Nombres de lo que devolvió la búsqueda, para sumar el elegido a la lista del editor de asociaciones. */
+  const assocNames = useRef(new Map<string, string>());
+
   async function searchRecords(kind: 'contacts' | 'companies' | 'deals', q: string): Promise<ComboOption[]> {
-    return (await searchAssociable(kind, q)).map((h) => ({ value: h.id, label: h.name || h.id }));
+    const out = (await searchAssociable(kind, q)).map((h) => ({ value: h.id, label: h.name || h.id }));
+    for (const o of out) assocNames.current.set(o.value, o.label);
+    return out;
   }
 
   // ---------- Textos ----------
@@ -941,7 +994,22 @@ export default function Timeline({
     if (item.deal_id && item.deal_name && !(recordType === 'deal' && item.deal_id === recordId)) {
       out.push({ key: 'd', href: `/app/crm/deals/${item.deal_id}`, label: item.deal_name });
     }
+    for (const l of item.links ?? []) {
+      if (!l.name || (recordType === l.kind && l.id === recordId)) continue;
+      out.push({ key: `${l.kind}:${l.id}`, href: `/app/crm/${ASSOC_PATH[l.kind]}/${l.id}`, label: l.name });
+    }
     return out;
+  }
+
+  /** Emails invitados a una reunión (vacío si no tiene invitación). */
+  function invitedTo(item: TimelineItem): string[] {
+    if (!item.invite_to) return [];
+    try {
+      const v = JSON.parse(item.invite_to) as { to?: unknown };
+      return Array.isArray(v.to) ? v.to.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
   }
 
   // ---------- Render ----------
@@ -1088,12 +1156,35 @@ export default function Timeline({
             ))}
           </div>
         )}
+        {composing === 'meeting' && (
+          <div className="atl-invite" data-testid="timeline-meeting-invite-box">
+            <label className="em-check atl-invite-toggle">
+              <input type="checkbox" checked={invite} onChange={(e) => setInvite(e.target.checked)} data-testid="timeline-meeting-invite" />
+              <span>{ti('toggle')}</span>
+            </label>
+            {invite && (
+              <label className="atl-field atl-invite-guests">
+                <span>{ti('guests')}</span>
+                <input
+                  className="input"
+                  type="text"
+                  inputMode="email"
+                  value={invitees}
+                  onChange={(e) => setInvitees(e.target.value)}
+                  placeholder={ti('guestsHint')}
+                  data-testid="timeline-meeting-invitees"
+                />
+              </label>
+            )}
+            {invite && <p className="atl-invite-hint">{ti('hint')}</p>}
+          </div>
+        )}
         <div className="tl-composer-actions">
           <div className="tl-composer-extras atl-fields">
             {(composing === 'call' || composing === 'meeting' || composing === 'logEmail') && (
               <label className="atl-field">
                 <span>{tl('occurredAt')}</span>
-                <input className="input" type="datetime-local" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} />
+                <input className="input" type="datetime-local" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} data-testid="timeline-occurred-at" />
               </label>
             )}
             {composing === 'call' && (
@@ -1347,6 +1438,11 @@ export default function Timeline({
             item.duration_min != null && <span>{item.duration_min} min</span>
           )}
           {item.outcome && <span data-testid="timeline-item-outcome">{outcomeLabel(item)}</span>}
+          {item.type === 'meeting' && invitedTo(item).length > 0 && (
+            <span className="atl-invited" data-testid="timeline-meeting-invited" title={invitedTo(item).join(', ')}>
+              {ti('invited', { to: invitedTo(item).join(', ') })}
+            </span>
+          )}
           {item.external && item.from_email && <span className="tl-from">{item.from_email}</span>}
           {!item.external && item.type === 'meeting' && zoomOn && !/zoom\.us\//.test(item.body) && (
             <button type="button" className="icon-btn" onClick={() => createZoom(item.id)} disabled={zoomBusy !== null} aria-busy={zoomBusy === item.id || undefined}>
@@ -1365,36 +1461,49 @@ export default function Timeline({
         )}
         {assocId === item.id && (
           <div className="atl-assoc-edit" data-testid="timeline-assoc-edit">
-            <RecordCombobox
-              inputClassName="input"
-              options={item.contact_id && item.contact_name ? [{ value: item.contact_id, label: item.contact_name }] : []}
-              value={assoc.contactId}
-              onChange={(v) => setAssoc((a) => ({ ...a, contactId: v }))}
-              noneLabel={tl('noRecord')}
-              placeholder={tl('searchRecords')}
-              ariaLabel={t('tasks.form.contact')}
-              search={(q) => searchRecords('contacts', q)}
-            />
-            <RecordCombobox
-              inputClassName="input"
-              options={item.company_id && item.company_name ? [{ value: item.company_id, label: item.company_name }] : []}
-              value={assoc.companyId}
-              onChange={(v) => setAssoc((a) => ({ ...a, companyId: v }))}
-              noneLabel={tl('noRecord')}
-              placeholder={tl('searchRecords')}
-              ariaLabel={t('tasks.form.company')}
-              search={(q) => searchRecords('companies', q)}
-            />
-            <RecordCombobox
-              inputClassName="input"
-              options={item.deal_id && item.deal_name ? [{ value: item.deal_id, label: item.deal_name }] : []}
-              value={assoc.dealId}
-              onChange={(v) => setAssoc((a) => ({ ...a, dealId: v }))}
-              noneLabel={tl('noRecord')}
-              placeholder={tl('searchRecords')}
-              ariaLabel={t('tasks.form.deal')}
-              search={(q) => searchRecords('deals', q)}
-            />
+            {ASSOC_KINDS.map((kind) => {
+              const list = assoc[kind];
+              return (
+                <div key={kind} className="atl-assoc-group" role="group" aria-label={tl(`assocKinds.${kind}`)} data-testid={`timeline-assoc-${kind}`}>
+                  <span className="atl-assoc-group-title" aria-hidden>
+                    {tl(`assocKinds.${kind}`)}
+                  </span>
+                  {list.length > 0 && (
+                    <ul className="atl-assoc-list">
+                      {list.map((r, i) => (
+                        <li key={r.id} className="atl-assoc-row" data-testid="timeline-assoc-record" data-id={r.id}>
+                          <span className="atl-assoc-name" title={r.name}>
+                            {r.name}
+                          </span>
+                          {i === 0 && list.length > 1 && <span className="atl-assoc-primary">{tl('assocPrimary')}</span>}
+                          <button
+                            type="button"
+                            className="icon-btn atl-assoc-remove"
+                            aria-label={tl('assocRemove', { name: r.name })}
+                            data-testid="timeline-assoc-remove"
+                            onClick={() => removeAssoc(kind, r.id)}
+                          >
+                            <CrmIcon name="x" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {list.length <= ASSOC_MAX && (
+                    <RecordCombobox
+                      inputClassName="input"
+                      options={[]}
+                      value=""
+                      onChange={(v) => addAssoc(kind, v)}
+                      noneLabel={tl('noRecord')}
+                      placeholder={tl('searchRecords')}
+                      ariaLabel={tl(`assocAdd.${kind}`)}
+                      search={(q) => searchRecords(ASSOC_PATH[kind], q)}
+                    />
+                  )}
+                </div>
+              );
+            })}
             <div className="form-actions">
               <button type="button" className="btn btn-solid btn-small" disabled={busyId === item.id} onClick={() => saveAssoc(item)}>
                 {tl('saveAssociations')}
@@ -1523,7 +1632,7 @@ export default function Timeline({
                     </button>
                   )}
                   {canEmail && (
-                    <button type="button" role="menuitem" className="atl-menu-item" onClick={() => { close(); if (!open) toggleOne(item.id); startAssoc(item); }}>
+                    <button type="button" role="menuitem" className="atl-menu-item" onClick={() => { close(); if (!open) toggleOne(item.id); startAssoc(item); }} data-testid="timeline-item-associations">
                       {tl('associations')}
                     </button>
                   )}

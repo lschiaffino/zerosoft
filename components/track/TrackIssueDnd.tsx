@@ -10,7 +10,7 @@
  * - Destinos: data-track-drop="team:<id>" (mover de team: identificador nuevo,
  *   el viejo sigue resolviendo, estado equivalente, sin cycle ni labels del
  *   team anterior), "plan:<id>" (project), "status:", "priority:", "cycle:",
- *   "assignee:", "planMilestone:", "release:" (grupos de la lista; a un release solo
+ *   "assignee:", "planMilestone:", "release:", "parent:" (grupos de la lista; a un release solo
  *   entran los issues de su team) y, con orden Manual, otra fila (reordenar).
  * - Cada cambio deja Deshacer en el toast (y ⌘Z). Mover de team deshace con el
  *   mismo identificador de antes.
@@ -43,6 +43,7 @@ type IssueSnapshot = {
   plan_id: string | null;
   plan_milestone_id?: string | null;
   release_id?: string | null;
+  parent_id?: string | null;
   sub_order?: number | null;
   labels: string;
 };
@@ -212,11 +213,20 @@ export default function TrackIssueDnd() {
         const relTeam = relNext ? await releaseTeamOf(relNext) : null;
         const relFor = (b: IssueSnapshot | undefined) =>
           relNext === undefined || !b || (b.release_id ?? null) === relNext || (relNext && b.project_id !== relTeam) ? {} : { releaseId: relNext };
+        // Igual con una columna de issue padre: soltar sobre una tarjeta de otro padre la pasa a ese padre.
+        const parDrop = row?.closest<HTMLElement>('[data-track-drop^="parent:"]')?.dataset.trackDrop?.slice(7);
+        const parNext = parDrop === undefined ? undefined : parDrop === 'none' ? null : parDrop;
+        const parFor = (b: IssueSnapshot | undefined) =>
+          parNext === undefined || !b || (b.parent_id ?? null) === parNext || b.id === parNext ? {} : { parentId: parNext };
         const byId = new Map(before.map((b) => [b.id, b]));
         const skipped = relNext ? before.some((b) => (b.release_id ?? null) !== relNext && b.project_id !== relTeam) : false;
         await Promise.all(
           patches.map(([id, subOrder]) =>
-            patchIssue(id, { subOrder, ...(group && ids.includes(id) ? { statusId: group } : {}), ...(ids.includes(id) ? relFor(byId.get(id)) : {}) }),
+            patchIssue(id, {
+              subOrder,
+              ...(group && ids.includes(id) ? { statusId: group } : {}),
+              ...(ids.includes(id) ? { ...relFor(byId.get(id)), ...parFor(byId.get(id)) } : {}),
+            }),
           ),
         );
         changed();
@@ -224,7 +234,12 @@ export default function TrackIssueDnd() {
         pushUndo(skipped ? `${moved} ${t('releaseOtherTeam')}` : moved, async () => {
           await Promise.all(
             before.map((b) =>
-              patchIssue(b.id, { subOrder: b.sub_order ?? null, statusId: b.status_id, ...(relDrop !== undefined ? { releaseId: b.release_id ?? null } : {}) }),
+              patchIssue(b.id, {
+                subOrder: b.sub_order ?? null,
+                statusId: b.status_id,
+                ...(relDrop !== undefined ? { releaseId: b.release_id ?? null } : {}),
+                ...('parentId' in parFor(b) ? { parentId: b.parent_id ?? null } : {}),
+              }),
             ),
           );
           changed();
@@ -240,6 +255,7 @@ export default function TrackIssueDnd() {
         cycle: ['cycleId', (b) => b.cycle_id],
         assignee: ['assigneeId', (b) => b.assignee_id],
         release: ['releaseId', (b) => b.release_id ?? null],
+        parent: ['parentId', (b) => b.parent_id ?? null],
       };
       const f = field[kind];
       if (!f) return;
@@ -250,7 +266,8 @@ export default function TrackIssueDnd() {
         pushNotice(t('updateFailed'));
         return;
       }
-      const wanted = before.filter((b) => f[1](b) !== next);
+      // Un issue no es su propio padre: soltar el padre en su propia columna no lo cambia.
+      const wanted = before.filter((b) => f[1](b) !== next && !(kind === 'parent' && b.id === next));
       const todo = wanted.filter((b) => !releaseTeam || b.project_id === releaseTeam);
       const skipped = wanted.length > todo.length;
       if (!todo.length) {

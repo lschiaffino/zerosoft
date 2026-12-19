@@ -649,6 +649,8 @@ export interface ChatRow {
   presence?: string | null;
   presence_who?: string | null;
   presence_at?: string | null;
+  /** 1:1: cuándo llegó el último aviso de que el contacto se fue de WhatsApp ("últ. vez"). */
+  last_seen_at?: string | null;
   /** Desde cuándo le falta un mensaje que WhatsApp no pudo entregar (lib/wa-history-gaps.ts). */
   history_gap_at?: string | null;
   /** 1:1 bloqueado en WhatsApp desde Lines (lib/groups-block.ts): cuándo. */
@@ -724,6 +726,8 @@ export interface ChatDto {
   hiddenAt?: string | null;
   /** Lo que hace el contacto ahora (escribiendo, grabando, en línea), si es reciente. */
   presence?: ChatPresence | null;
+  /** 1:1: la última vez que el contacto estuvo en WhatsApp ("últ. vez hoy a las 14:05"), si WhatsApp la mandó. */
+  lastSeenAt?: string | null;
   /** El último mensaje (para la vista previa con tildes): dirección y estado. */
   lastDirection?: string | null;
   lastStatus?: string | null;
@@ -856,6 +860,7 @@ export function toChatDto(row: ChatRow, labels: LabelDto[] = [], locale?: string
     snoozedUntil: row.snoozed_until && row.snoozed_until > new Date().toISOString() ? row.snoozed_until : null,
     ...(row.hidden_at ? { hiddenAt: row.hidden_at } : {}),
     presence: chatPresence(row),
+    ...(row.kind === 'dm' && row.last_seen_at ? { lastSeenAt: row.last_seen_at } : {}),
     ...(row.history_gap_at ? { historyGap: true } : {}),
     ...(row.kind === 'dm' && row.blocked_at ? { blocked: true } : {}),
   };
@@ -3535,6 +3540,18 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         const state = ev.state === 'paused' || ev.state === 'unavailable' ? null : ev.state;
         const who = ev.who.slice(0, 30);
         const now = new Date();
+        if (ev.state === 'unavailable' && !who) {
+          // Un 1:1 que se fue: además guarda la hora para "últ. vez", como Inbox (lib/inbox/wa-meta.ts). El mismo aviso
+          // repetido dentro del minuto no se reescribe.
+          const at = now.toISOString();
+          await getDb()
+            .prepare(
+              `UPDATE groups_chats SET presence = NULL, presence_who = '', presence_at = ?, last_seen_at = ?
+               WHERE number_id = ? AND provider_chat_id = ? AND kind = 'dm' AND (presence IS NOT NULL OR last_seen_at IS NULL OR last_seen_at < ?)`,
+            )
+            .run(at, at, number.id, ev.chatId, presenceRefreshCutoff('unavailable', now));
+          continue;
+        }
         await getDb()
           .prepare(`UPDATE groups_chats SET presence = ?, presence_who = ?, presence_at = ? WHERE number_id = ? AND provider_chat_id = ? AND ${PRESENCE_CHANGED_SQL}`)
           .run(state, who, now.toISOString(), number.id, ev.chatId, state, who, presenceRefreshCutoff(state, now));

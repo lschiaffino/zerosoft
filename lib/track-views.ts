@@ -205,13 +205,19 @@ export const ISSUE_GROUPS = ['none', 'status', 'assignee', 'priority', 'cycle', 
 export const PLAN_ISSUE_GROUPS = ['none', 'status', 'assignee', 'priority', 'planMilestone', 'label', 'project'] as const;
 /** Listas de varios teams (Issues, My issues): también por project (track_plans). */
 export const WORKSPACE_ISSUE_GROUPS = ['none', 'status', 'assignee', 'priority', 'plan', 'project', 'cycle', 'label', 'release'] as const;
+/**
+ * Agrupados que solo tiene el tablero (como Linear): por issue padre, una
+ * columna por padre con sus sub-issues. En la lista se usa "Show sub-issues".
+ */
+export const BOARD_ONLY_GROUPS = ['parent'] as const;
 export type IssueGroupBy =
   | (typeof ISSUE_GROUPS)[number]
   | (typeof PLAN_ISSUE_GROUPS)[number]
-  | (typeof WORKSPACE_ISSUE_GROUPS)[number];
+  | (typeof WORKSPACE_ISSUE_GROUPS)[number]
+  | (typeof BOARD_ONLY_GROUPS)[number];
 
 /** Agrupados disponibles en el tablero (las columnas): sin "ninguno". */
-export const BOARD_GROUPS = ['status', 'assignee', 'priority', 'cycle', 'label', 'project', 'plan', 'planMilestone', 'release'] as const;
+export const BOARD_GROUPS = ['status', 'assignee', 'priority', 'cycle', 'label', 'project', 'plan', 'planMilestone', 'release', 'parent'] as const;
 export type BoardGroupBy = (typeof BOARD_GROUPS)[number];
 
 export function parseIssueGroup(value: unknown, allowed: readonly IssueGroupBy[] = ISSUE_GROUPS): IssueGroupBy {
@@ -244,6 +250,9 @@ type GroupableIssue = Pick<
   | 'cycle_name'
   | 'labels'
 > & {
+  parent_id?: string | null;
+  parent_identifier?: string | null;
+  parent_title?: string | null;
   plan_milestone_id?: string | null;
   plan_milestone_name?: string | null;
   plan_id?: string | null;
@@ -371,6 +380,9 @@ export function groupIssues<T extends GroupableIssue>(
           issue,
         );
         break;
+      case 'parent':
+        add(issue.parent_id ?? '', { name: [issue.parent_identifier, issue.parent_title].filter(Boolean).join(' ') }, issue);
+        break;
       case 'label': {
         const list = parseLabelList(issue.labels);
         if (list.length === 0) add('', { name: '' }, issue);
@@ -394,7 +406,7 @@ export function groupIssues<T extends GroupableIssue>(
     // El orden de los milestones del project (como Linear), no el alfabético.
   } else if (groupBy !== 'status' || !ctx.statuses) {
     // Por nombre; status sin lista de referencia también. Las versiones de los releases, en orden (1.9 antes que 1.10).
-    const opts = groupBy === 'release' ? { numeric: true } : undefined;
+    const opts = groupBy === 'release' || groupBy === 'parent' ? { numeric: true } : undefined;
     out.sort((a, b) => (a.key === '' ? 1 : b.key === '' ? -1 : a.name.localeCompare(b.name, undefined, opts)));
   }
   if (groupBy === 'status' && ctx.activeFirst) {
@@ -453,7 +465,7 @@ export function mergeGroupOrder(visible: readonly string[], saved: readonly stri
 export function parseGroupOrder(raw: unknown): GroupOrder {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const out: GroupOrder = {};
-  const fields = new Set<string>([...ISSUE_GROUPS, ...PLAN_ISSUE_GROUPS, ...WORKSPACE_ISSUE_GROUPS]);
+  const fields = new Set<string>([...ISSUE_GROUPS, ...PLAN_ISSUE_GROUPS, ...WORKSPACE_ISSUE_GROUPS, ...BOARD_ONLY_GROUPS]);
   for (const [field, list] of Object.entries(raw as Record<string, unknown>)) {
     if (!fields.has(field) || field === 'none' || !Array.isArray(list)) continue;
     const keys = [...new Set(list.filter((k): k is string => typeof k === 'string' && k.length <= 200))].slice(0, GROUP_ORDER_MAX);
@@ -473,6 +485,8 @@ export interface GroupPreset {
   planId?: string | null;
   /** Varios teams agrupados por nombre de status: el status se elige en el team del alta. */
   statusName?: string;
+  /** Issue padre (tablero agrupado por padre). */
+  parentId?: string | null;
 }
 
 /**
@@ -495,6 +509,8 @@ export function groupPreset(groupBy: IssueGroupBy, key: string, opts: { movable?
       return { planMilestoneId: key || null };
     case 'plan':
       return opts.movable ? null : { planId: key || null };
+    case 'parent':
+      return { parentId: key || null };
     default:
       return null;
   }
@@ -516,6 +532,8 @@ export function groupDropTarget(groupBy: IssueGroupBy, key: string, byName = fal
   if (groupBy === 'plan') return `plan:${key || 'none'}`;
   // Release: solo issues de su team (TrackIssueDnd lo mira en la lista de releases); "Sin release" los saca.
   if (groupBy === 'release') return `release:${key || 'none'}`;
+  // Padre: soltar en su columna lo vuelve sub-issue de ese padre; "Sin padre" lo saca.
+  if (groupBy === 'parent') return `parent:${key || 'none'}`;
   return undefined;
 }
 

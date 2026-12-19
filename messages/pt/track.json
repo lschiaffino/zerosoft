@@ -597,7 +597,8 @@
     "access": "Track: equipes privadas e convidados",
     "audit": "Track: audit log",
     "releases": "Releases",
-    "newRelease": "Novo release"
+    "newRelease": "Novo release",
+    "shortcuts": "Track: atalhos de teclado"
   },
   "statusSettings": {
     "title": "Status do workflow",
@@ -973,7 +974,8 @@
       "project": "Equipe",
       "planMilestone": "Milestone",
       "plan": "Project",
-      "release": "Release"
+      "release": "Release",
+      "parent": "Issue pai"
     },
     "sorts": {
       "manual": "Manual",
@@ -988,7 +990,8 @@
       "estimate": "Estimativa",
       "status_time": "Tempo no status"
     },
-    "noRelease": "Sem release"
+    "noRelease": "Sem release",
+    "noParent": "Sem issue pai"
   },
   "subscription": {
     "subscribe": "Inscrever-me",
@@ -2889,6 +2892,70 @@
       "send": "Enviar",
       "sending": "Enviando…",
       "limit": "Esta tarefa chegou ao limite de acompanhamentos. Comece uma tarefa nova para continuar."
+    }
+  },
+  "shortcutsHelp": {
+    "title": "Atalhos de teclado",
+    "close": "Fechar",
+    "search": "Buscar atalhos",
+    "empty": "Nenhum atalho corresponde.",
+    "or": "ou",
+    "then": "e depois",
+    "groups": {
+      "general": "Geral",
+      "navigation": "Navegação",
+      "list": "Listas",
+      "properties": "Propriedades do issue",
+      "relations": "Pai e relações",
+      "copy": "Copiar"
+    },
+    "items": {
+      "commandMenu": "Abrir o menu de comandos",
+      "newIssue": "Criar um issue",
+      "search": "Buscar na lista",
+      "filter": "Adicionar um filtro",
+      "toggleBoard": "Alternar entre lista e quadro",
+      "undo": "Desfazer",
+      "redo": "Refazer",
+      "help": "Ver os atalhos de teclado",
+      "close": "Fechar um menu, diálogo ou issue",
+      "goInbox": "Ir para a caixa de entrada",
+      "goMyIssues": "Ir para Meus issues",
+      "goIssues": "Ir para todos os issues",
+      "goProjects": "Ir para Projects",
+      "goCycles": "Ir para Cycles",
+      "goTriage": "Ir para Triage",
+      "goOverview": "Ir para o resumo",
+      "goSettings": "Ir para Configurações",
+      "moveDown": "Próximo issue",
+      "moveUp": "Issue anterior",
+      "open": "Abrir o issue",
+      "select": "Selecionar issues",
+      "rename": "Renomear",
+      "delete": "Excluir",
+      "status": "Mudar status",
+      "priority": "Mudar prioridade",
+      "priorityDirect": "Definir prioridade (0 sem, 1 urgente a 4 baixa)",
+      "assignee": "Atribuir",
+      "assignMe": "Atribuir a mim",
+      "labels": "Adicionar labels",
+      "removeLabels": "Remover labels",
+      "estimate": "Definir estimativa",
+      "dueDate": "Definir prazo",
+      "clearDueDate": "Remover prazo",
+      "cycle": "Mover para um cycle",
+      "project": "Mover para um project",
+      "subscribe": "Inscrever ou cancelar inscrição",
+      "moveTeam": "Mover para outro team",
+      "parent": "Escolher issue pai",
+      "subIssue": "Criar um sub-issue",
+      "duplicate": "Marcar como duplicado de",
+      "blockedBy": "Marcar como bloqueado por",
+      "blocks": "Marcar que bloqueia",
+      "related": "Marcar como relacionado a",
+      "copyId": "Copiar o ID do issue",
+      "copyBranch": "Copiar o nome da branch",
+      "copyLink": "Copiar o link do issue"
     }
   }
 }

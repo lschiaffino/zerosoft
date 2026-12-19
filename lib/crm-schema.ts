@@ -344,6 +344,10 @@ export const activityCreateSchema = z.object({
   contactId: id.nullish(),
   companyId: id.nullish(),
   dealId: id.nullish(),
+  /** Más contactos, empresas y deals además del principal (lib/crm-activity-links.ts). En la edición reemplazan los de ese tipo. */
+  extraContactIds: z.array(id).max(20).nullish(),
+  extraCompanyIds: z.array(id).max(20).nullish(),
+  extraDealIds: z.array(id).max(20).nullish(),
   leadId: id.nullish(),
   ticketId: id.nullish(),
   objectRecordId: id.nullish(),
@@ -361,6 +365,10 @@ export const activityCreateSchema = z.object({
   queueId: id.nullish(),
   /** Solo tareas: cuándo recordarle a quien la tiene (UTC). */
   reminderAt: isoDate.nullish(),
+  /** Solo reuniones con fecha: emails a los que se manda la invitación de calendario (lib/crm-meeting-invite.ts); en la edición, vacío la cancela. */
+  inviteTo: z.array(z.string().max(254)).max(10).nullish(),
+  /** Zona horaria IANA con la que se escribe la fecha en el email de la invitación. */
+  inviteTimeZone: z.string().max(64).nullish(),
 });
 
 export const activityUpdateSchema = activityCreateSchema.partial().extend({

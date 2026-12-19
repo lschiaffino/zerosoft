@@ -27,7 +27,7 @@ import MediaAlbum from '@/components/groups/wa/MediaAlbum';
 import { groupAlbums } from '@/lib/wa-albums';
 import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/groups/wa/Menu';
 import { orderMessageMenu } from '@/components/groups/wa/message-menu-order';
-import { colorIndex, dayLabel, firstUrl, localDayKey, onlyEmoji } from '@/components/groups/wa/format';
+import { colorIndex, dayLabel, firstUrl, lastSeenText, localDayKey, onlyEmoji } from '@/components/groups/wa/format';
 import { ArrowDown, ArrowLeft, Ban, Bell, CheckCircle, Chevron, ClockIcon, CopyIcon, FolderIcon, Forwarded, InfoIcon, Note, FlagIcon, PinIcon, Plus, Retry, Search as SearchIcon, Smiley, StarIcon, Ticks, Trash, UserPlus } from '@/components/groups/wa/icons';
 import { TEAM_TAB } from '../team-tab';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
@@ -109,18 +109,14 @@ function senderKey(m: MessageDto): string {
   return m.fromMe ? 'me' : m.senderHandle || m.senderName || 'them';
 }
 
-/** "últ. vez hoy a las 14:05" / "ayer" / la fecha. */
 /** Acciones del "/" que viven en el campo de texto y no van en ⌘K. */
 const INBOX_CMDK_SKIP = ['emoji', 'dictate'];
 
+const LAST_SEEN_KEYS = { today: 'lastSeenToday', yesterday: 'lastSeenYesterday', on: 'lastSeenOn' } as const;
+
+/** "últ. vez hoy a las 14:05" / "ayer" / la fecha (lo mismo que Lines, components/groups/wa/format.ts). */
 function lastSeen(iso: string, locale: string, w: ReturnType<typeof useTranslations>): string {
-  const d = new Date(iso);
-  const time = d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
-  const today = new Date();
-  const y = new Date(today.getTime() - 86_400_000);
-  if (d.toDateString() === today.toDateString()) return w('lastSeenToday', { time });
-  if (d.toDateString() === y.toDateString()) return w('lastSeenYesterday', { time });
-  return w('lastSeenOn', { date: d.toLocaleDateString(locale, { day: 'numeric', month: 'short' }), time });
+  return lastSeenText(iso, locale, (key, values) => w(LAST_SEEN_KEYS[key], values));
 }
 
 /**
@@ -1105,6 +1101,8 @@ const WaConversation = forwardRef<
         data-status={m.fromMe ? m.status : undefined}
         data-unsent={isTempId(m.id) ? 'true' : undefined}
         data-line={lineNames.size > 1 ? lineOf(m) : undefined}
+        // El mensaje al que llevó el link (?m=): el resaltado se va a los 3 s, esta marca queda mientras el chat esté abierto ahí.
+        data-focus-target={detail.focus && has(detail.focus) ? 'true' : undefined}
         className={`gr-msg gr-msg-${dir}${m.revoked ? ' is-deleted' : ''}${cont ? ' is-cont' : ' has-tail'}${bigEmoji || sticker ? ' is-bare' : ''}${reactions.length ? ' has-reactions' : ''}${groupIn ? ' has-avatar' : ''}${has(flash) ? ' is-target' : ''}${has(hitId) ? ' ib-msg-hit' : ''}${selected ? ' is-selected' : ''}${selecting && !canPickMsg(m, selection.forwardOnly) ? ' is-unpickable' : ''}`}
         onContextMenu={(e) => {
           // Un enlace guarda su menú del navegador; el de una burbuja que todavía no salió (la copia local de un

@@ -16,6 +16,7 @@ import { getDb } from './db';
 import { activityScopeSql, canSeeOwner, canSeeRecord, ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { redactChatTasks, type ChatReader } from './crm-chat-privacy';
 import type { ActivityListRow } from './crm';
+import { activityOfRecordArgs, activityOfRecordSql, listActivityLinks, type ActivityLink } from './crm-activity-links';
 import type { TimelineTotals } from '@/components/crm/timelineModel';
 
 export type TimelineRecordKind = 'contact' | 'company' | 'deal';
@@ -33,6 +34,8 @@ export type RecordActivityRow = ActivityListRow & {
   /** Quién la registró o la tiene asignada (owner; sin owner, el dueño del workspace). */
   author_id: string;
   author_name: string | null;
+  /** Más contactos, empresas y deals que el principal de cada tipo, solo los que la persona ve. */
+  links?: ActivityLink[];
 };
 
 const SELECT = `
@@ -56,11 +59,14 @@ const SELECT = `
 
 /** Condición de "propia" y de "asociada" para el registro, con sus args (en el orden del SQL). */
 function recordConditions(ws: string, rec: TimelineRecordRef): { own: string; ownArgs: string[]; assoc: string | null; assocArgs: string[] } {
-  if (rec.kind === 'contact') return { own: 'a.contact_id = ?', ownArgs: [rec.id], assoc: null, assocArgs: [] };
+  // Propia: el registro es el principal de su tipo o uno de los extra (lib/crm-activity-links.ts).
+  const own = activityOfRecordSql('a', rec.kind);
+  const ownArgs = activityOfRecordArgs(ws, rec.id);
+  if (rec.kind === 'contact') return { own, ownArgs, assoc: null, assocArgs: [] };
   if (rec.kind === 'company') {
     return {
-      own: 'a.company_id = ?',
-      ownArgs: [rec.id],
+      own,
+      ownArgs,
       assoc: `(a.contact_id IN (SELECT cc.contact_id FROM crm_contact_companies cc WHERE cc.user_id = ? AND cc.company_id = ?)
         OR a.contact_id IN (SELECT pc.id FROM crm_contacts pc WHERE pc.user_id = ? AND pc.company_id = ?)
         OR a.deal_id IN (SELECT dc.deal_id FROM crm_deal_companies dc WHERE dc.user_id = ? AND dc.company_id = ?))`,
@@ -68,8 +74,8 @@ function recordConditions(ws: string, rec: TimelineRecordRef): { own: string; ow
     };
   }
   return {
-    own: 'a.deal_id = ?',
-    ownArgs: [rec.id],
+    own,
+    ownArgs,
     assoc: `(a.contact_id IN (SELECT dct.contact_id FROM crm_deal_contacts dct JOIN crm_deals dd ON dd.id = dct.deal_id WHERE dd.user_id = ? AND dct.deal_id = ?)
       OR a.company_id IN (SELECT dco.company_id FROM crm_deal_companies dco WHERE dco.user_id = ? AND dco.deal_id = ?))`,
     assocArgs: [ws, rec.id, ws, rec.id],
@@ -130,6 +136,15 @@ export async function listRecordActivities(
     reminder_at: null,
     reminder_sent_at: null,
   })) as RecordActivityRow[];
+  const links = await listActivityLinks(
+    ws,
+    page.map((r) => r.id),
+    opts.ownerScope,
+  );
+  for (const r of page) {
+    const l = links.get(r.id);
+    if (l?.length) r.links = l;
+  }
   return { rows: await redactChatTasks(ws, page, opts.chatReader), hasMore };
 }
 
@@ -483,19 +498,30 @@ export async function unpinSiblings(ws: string, activityId: string): Promise<voi
     .prepare('SELECT contact_id, company_id, deal_id FROM crm_activities WHERE id = ? AND user_id = ?')
     .get(activityId, ws)) as { contact_id: string | null; company_id: string | null; deal_id: string | null } | undefined;
   if (!row) return;
-  for (const [col, val] of [['contact_id', row.contact_id], ['company_id', row.company_id], ['deal_id', row.deal_id]] as const) {
-    if (!val) continue;
+  const extra = (await db
+    .prepare('SELECT kind, record_id FROM crm_activity_links WHERE user_id = ? AND activity_id = ?')
+    .all(ws, activityId)) as Array<{ kind: 'contact' | 'company' | 'deal'; record_id: string }>;
+  const records: Array<[TimelineRecordKind, string]> = [
+    ...(row.contact_id ? [['contact', row.contact_id] as [TimelineRecordKind, string]] : []),
+    ...(row.company_id ? [['company', row.company_id] as [TimelineRecordKind, string]] : []),
+    ...(row.deal_id ? [['deal', row.deal_id] as [TimelineRecordKind, string]] : []),
+    ...extra.map((e) => [e.kind, e.record_id] as [TimelineRecordKind, string]),
+  ];
+  for (const [kind, val] of records) {
     await db
-      .prepare(`UPDATE crm_activities SET pinned = 0, updated_at = datetime('now') WHERE user_id = ? AND ${col} = ? AND pinned = 1 AND id <> ?`)
-      .run(ws, val, activityId);
+      .prepare(
+        `UPDATE crm_activities SET pinned = 0, updated_at = datetime('now') WHERE user_id = ? AND ${activityOfRecordSql('crm_activities', kind)} AND pinned = 1 AND id <> ?`,
+      )
+      .run(ws, ...activityOfRecordArgs(ws, val), activityId);
   }
 }
 
 /** Fija (o desfija) una actividad propia del registro. false si la actividad no es propia del registro. */
 export async function pinOnRecord(ws: string, activityId: string, rec: TimelineRecordRef, pinned: boolean): Promise<boolean> {
   const db = getDb();
-  const col = rec.kind === 'contact' ? 'contact_id' : rec.kind === 'company' ? 'company_id' : 'deal_id';
-  const own = await db.prepare(`SELECT 1 FROM crm_activities WHERE id = ? AND user_id = ? AND ${col} = ?`).get(activityId, ws, rec.id);
+  const own = await db
+    .prepare(`SELECT 1 FROM crm_activities a WHERE a.id = ? AND a.user_id = ? AND ${activityOfRecordSql('a', rec.kind)}`)
+    .get(activityId, ws, ...activityOfRecordArgs(ws, rec.id));
   if (!own) return false;
   if (pinned) await unpinSiblings(ws, activityId);
   await db

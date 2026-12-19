@@ -131,6 +131,11 @@
 .an-top-tabs .ui-tabs { margin-bottom: 8px; }
 .an-top-table { width: 100%; table-layout: fixed; }
 .an-top-table th:first-child { width: 60%; }
+.an-top-table.has-extra th:first-child { width: 46%; }
+.an-top-table.has-extra .num { white-space: nowrap; }
+@media (max-width: 480px) {
+  .an-top-table.has-extra th:first-child { width: 36%; }
+}
 .an-top-key { position: relative; overflow: hidden; }
 .an-top-bar { position: absolute; inset: 3px auto 3px 0; background: color-mix(in srgb, var(--c-pulse) 12%, transparent); }
 .an-top-text { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

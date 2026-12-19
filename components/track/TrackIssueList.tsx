@@ -12,6 +12,7 @@ import { EMPTY_FILTERS, normalizeFilter } from '@/lib/track-filter';
 import { formatDay, inversePatch, parseQuickTitle, type IssuePatch } from '@/lib/track-tasks';
 import {
   BOARD_GROUPS,
+  BOARD_ONLY_GROUPS,
   ISSUE_SORTS,
   STATUS_NAME_KEY,
   TEAM_SCOPES,
@@ -194,6 +195,9 @@ export default function TrackIssueList({
 
   // ---------- Preferencias (filtros y display) y vista guardada activa ----------
 
+  // Lo que se recuerda y se guarda en una vista: los agrupados de la lista y los que solo tiene el tablero.
+  const savedGroups = useMemo<readonly IssueGroupBy[]>(() => [...groups, ...BOARD_ONLY_GROUPS.filter((g) => !groups.includes(g))], [groups]);
+
   const fallback: ListPrefs = useMemo(
     () => ({
       filters: EMPTY_FILTERS,
@@ -258,10 +262,10 @@ export default function TrackIssueList({
   });
   const applyView = useCallback(
     (base: ListPrefs, view: TrackSavedView): ListPrefs => {
-      const s = viewToState(view, groups, fallback.group);
+      const s = viewToState(view, savedGroups, fallback.group);
       return { ...base, ...s, layout: layouts.includes(s.layout) ? s.layout : 'list' };
     },
-    [groups, fallback.group, layouts],
+    [savedGroups, fallback.group, layouts],
   );
 
   // Al abrir: ?savedView= (link compartido o favorita) › estado en la URL (team) › vista por defecto (team) › lo recordado.
@@ -270,12 +274,12 @@ export default function TrackIssueList({
     const sp = initialParams.current;
     const linked = sp.get('savedView');
     if ((linked || team) && !lv.ready) return;
-    let next = readListPrefs(viewKey, fallback, groups);
+    let next = readListPrefs(viewKey, fallback, savedGroups);
     if (!layouts.includes(next.layout)) next = { ...next, layout: 'list' };
     let nextScope: TeamScope = 'all';
     let active: string | undefined;
     const linkedView = linked ? lv.views.find((v) => v.id === linked) : undefined;
-    const fromUrl = team ? stateFromParams(sp, groups) : null;
+    const fromUrl = team ? stateFromParams(sp, savedGroups) : null;
     if (linkedView) {
       next = applyView(next, linkedView);
       active = linkedView.id;
@@ -295,7 +299,7 @@ export default function TrackIssueList({
     setTeamScope(nextScope);
     setActiveViewId(active);
     setPrefsReady(true);
-  }, [prefsReady, lv.ready, lv.views, viewKey, fallback, groups, layouts, team, applyView]);
+  }, [prefsReady, lv.ready, lv.views, viewKey, fallback, savedGroups, layouts, team, applyView]);
 
   const activeView = lv.views.find((v) => v.id === activeViewId);
   const viewDirty = activeView ? viewSignature(stateOf(prefs)) !== viewSignature(stateOf(applyView(prefs, activeView))) : false;
@@ -362,8 +366,10 @@ export default function TrackIssueList({
   // ---------- Agrupado y consulta ----------
 
   const listGroup: IssueGroupBy = groups.includes(prefs.group) ? prefs.group : groups[0];
-  const boardGroups = groups.filter((g) => (BOARD_GROUPS as readonly string[]).includes(g)) as BoardGroupBy[];
-  const boardGroup: BoardGroupBy = (boardGroups as readonly string[]).includes(listGroup) ? (listGroup as BoardGroupBy) : 'status';
+  const boardGroups = savedGroups.filter((g) => (BOARD_GROUPS as readonly string[]).includes(g)) as BoardGroupBy[];
+  const boardGroup: BoardGroupBy = (boardGroups as readonly string[]).includes(prefs.group) ? (prefs.group as BoardGroupBy) : 'status';
+  // Tablero por padre: trae los sub-issues aunque Display los oculte (son lo que llena cada columna).
+  const withSub = prefs.showSub || (prefs.layout === 'board' && boardGroup === 'parent');
   const subGroup: IssueGroupBy =
     prefs.layout === 'list' && listGroup !== 'none' && prefs.subGroup && prefs.subGroup !== listGroup && groups.includes(prefs.subGroup) ? prefs.subGroup : 'none';
   const countGroup: IssueGroupBy = prefs.layout === 'list' ? listGroup : prefs.layout === 'board' ? boardGroup : 'none';
@@ -416,12 +422,12 @@ export default function TrackIssueList({
     () =>
       listQuery(listScope, { ...prefs.filters, rules: expandStatusFilter(prefs.filters.rules, allStatuses) }, prefs.sort, today, {
         statusIds: scopeKey ? scopeKey.split(',') : null,
-        topLevel: !prefs.showSub,
+        topLevel: !withSub,
         groupBy: countGroup,
         subGroupBy: subGroup,
         completed: prefs.completed,
       }),
-    [listScope, prefs.filters, prefs.sort, prefs.showSub, prefs.completed, allStatuses, today, scopeKey, countGroup, subGroup],
+    [listScope, prefs.filters, prefs.sort, withSub, prefs.completed, allStatuses, today, scopeKey, countGroup, subGroup],
   );
   const issuesRef = useRef(store.issues);
   issuesRef.current = store.issues;
@@ -1083,6 +1089,7 @@ export default function TrackIssueList({
             noMilestone: tl('noMilestone'),
             noProject: tl('noProject'),
             noRelease: ui.display.noRelease,
+            noParent: ui.display.noParent,
             loadMore: t('project.loadMore'),
           }}
           editing={{ ...editing, members }}

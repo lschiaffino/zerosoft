@@ -5703,7 +5703,19 @@
       "sms": "SMS",
       "linkedin": "LinkedIn message",
       "postal": "Postal mail"
-    }
+    },
+    "assocKinds": {
+      "contact": "Contacts",
+      "company": "Companies",
+      "deal": "Deals"
+    },
+    "assocAdd": {
+      "contact": "Add a contact",
+      "company": "Add a company",
+      "deal": "Add a deal"
+    },
+    "assocPrimary": "Primary",
+    "assocRemove": "Remove {name}"
   },
   "assocLabels": {
     "title": "Association labels",
@@ -7273,6 +7285,7 @@
       "email_case": "Email in capitals",
       "email_invalid": "Invalid email",
       "phone_invalid": "Invalid phone",
+      "phone_format": "Phone without country code",
       "domain_format": "Domain format"
     },
     "kindHelp": {
@@ -7281,6 +7294,7 @@
       "email_case": "Emails with capital letters. They are stored in lowercase.",
       "email_invalid": "Emails without a valid address. They have to be fixed by hand.",
       "phone_invalid": "Phone numbers with letters, or too short or too long to be a number (7 to 15 digits). They have to be fixed by hand.",
+      "phone_format": "Phone numbers written without the country code, on contacts and companies whose country is known (from the record or, for a contact, from its company). The fix adds the code and drops the leading 0: 011 4555-1234 in Argentina becomes +54 1145551234.",
       "domain_format": "Company domains with http://, www or a path."
     },
     "field": {
@@ -7331,5 +7345,16 @@
       "failed": "{rows} rows, {errors} messages",
       "errorFile": "Error file"
     }
+  },
+  "meetingInvite": {
+    "toggle": "Send a calendar invitation",
+    "guests": "Guests",
+    "guestsHint": "Emails, separated by commas",
+    "hint": "Each guest gets an email with the invitation to add to their calendar, and you get a copy. Changing the time later sends the update.",
+    "needsGuests": "Add at least one guest email.",
+    "needsDate": "Pick the date and time of the meeting to send the invitation.",
+    "sent": "Invitation sent.",
+    "notSent": "The meeting was saved, but the invitation could not be sent.",
+    "invited": "Invited: {to}"
   }
 }

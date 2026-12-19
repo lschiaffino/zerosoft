@@ -597,7 +597,8 @@
     "access": "Track: private teams and guests",
     "audit": "Track: audit log",
     "releases": "Releases",
-    "newRelease": "New release"
+    "newRelease": "New release",
+    "shortcuts": "Track: keyboard shortcuts"
   },
   "statusSettings": {
     "title": "Workflow statuses",
@@ -973,7 +974,8 @@
       "project": "Team",
       "planMilestone": "Milestone",
       "plan": "Project",
-      "release": "Release"
+      "release": "Release",
+      "parent": "Parent issue"
     },
     "sorts": {
       "manual": "Manual",
@@ -988,7 +990,8 @@
       "estimate": "Estimate",
       "status_time": "Time in status"
     },
-    "noRelease": "No release"
+    "noRelease": "No release",
+    "noParent": "No parent issue"
   },
   "subscription": {
     "subscribe": "Subscribe",
@@ -2889,6 +2892,70 @@
       "send": "Send",
       "sending": "Sending…",
       "limit": "This task reached its limit of follow-ups. Start a new task to keep going."
+    }
+  },
+  "shortcutsHelp": {
+    "title": "Keyboard shortcuts",
+    "close": "Close",
+    "search": "Search shortcuts",
+    "empty": "No shortcuts match.",
+    "or": "or",
+    "then": "then",
+    "groups": {
+      "general": "General",
+      "navigation": "Navigation",
+      "list": "Lists",
+      "properties": "Issue properties",
+      "relations": "Parent and relations",
+      "copy": "Copy"
+    },
+    "items": {
+      "commandMenu": "Open the command menu",
+      "newIssue": "Create an issue",
+      "search": "Search the list",
+      "filter": "Add a filter",
+      "toggleBoard": "Switch between list and board",
+      "undo": "Undo",
+      "redo": "Redo",
+      "help": "Show keyboard shortcuts",
+      "close": "Close a menu, dialog or issue",
+      "goInbox": "Go to Inbox",
+      "goMyIssues": "Go to My issues",
+      "goIssues": "Go to all issues",
+      "goProjects": "Go to Projects",
+      "goCycles": "Go to Cycles",
+      "goTriage": "Go to Triage",
+      "goOverview": "Go to the overview",
+      "goSettings": "Go to Settings",
+      "moveDown": "Next issue",
+      "moveUp": "Previous issue",
+      "open": "Open the issue",
+      "select": "Select issues",
+      "rename": "Rename",
+      "delete": "Delete",
+      "status": "Change status",
+      "priority": "Change priority",
+      "priorityDirect": "Set priority (0 none, 1 urgent to 4 low)",
+      "assignee": "Assign",
+      "assignMe": "Assign to me",
+      "labels": "Add labels",
+      "removeLabels": "Remove labels",
+      "estimate": "Set estimate",
+      "dueDate": "Set due date",
+      "clearDueDate": "Remove due date",
+      "cycle": "Move to a cycle",
+      "project": "Move to a project",
+      "subscribe": "Subscribe or unsubscribe",
+      "moveTeam": "Move to another team",
+      "parent": "Set parent issue",
+      "subIssue": "Create a sub-issue",
+      "duplicate": "Mark as duplicate of",
+      "blockedBy": "Mark as blocked by",
+      "blocks": "Mark as blocking",
+      "related": "Mark as related to",
+      "copyId": "Copy issue ID",
+      "copyBranch": "Copy git branch name",
+      "copyLink": "Copy issue link"
     }
   }
 }

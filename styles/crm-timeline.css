@@ -108,6 +108,8 @@
 }
 @media (pointer: coarse) {
   .atl-menu-item { min-height: 44px; }
+  /* Con letra ancha (Retro) las pestañas bajan a una segunda fila: cada una mide 40px para el dedo. */
+  .atl-tab { padding: 11px 0 12px; }
 }
 
 /* Composer: se abre desde los botones, con su título y cerrar. */
@@ -122,6 +124,14 @@
 .atl-autoassoc-item { min-width: 0; max-width: 100%; }
 .atl-autoassoc-kind { color: var(--brand-gray-2); flex: none; }
 .atl-autoassoc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Reunión: invitación de calendario. */
+.atl-invite { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.atl-invite-toggle { align-self: flex-start; }
+.atl-invite-guests { max-width: 440px; }
+.atl-invite-guests .input { width: 100%; min-width: 0; }
+.atl-invite-hint { margin: 0; font-size: 12px; color: var(--brand-gray-2); max-width: 60ch; }
+.atl-invited { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Grupos y tarjetas. */
 .atl-list { gap: 8px; }
@@ -203,7 +213,20 @@
 .atl-assoc { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; font-size: 12px; }
 .atl-link { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .atl-link:hover { text-decoration-color: currentColor; }
-.atl-assoc-edit { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-width: 420px; }
+/* En pantallas táctiles, asociados en un renglón por nombre y con aire entre filas para que dos links no
+   queden pegados (va después de .atl-assoc para ganarle al gap de base). */
+@media (pointer: coarse) {
+  .atl-assoc { gap: 14px 16px; }
+  .atl-assoc .atl-link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.atl-assoc-edit { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; max-width: 440px; min-width: 0; }
+.atl-assoc-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.atl-assoc-group-title { font-size: 11px; color: var(--brand-gray-2); }
+.atl-assoc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.atl-assoc-row { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; padding: 2px 0 2px 2px; border-bottom: 1px solid var(--line); font-size: 0.8125rem; }
+.atl-assoc-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atl-assoc-primary { flex: none; font-size: 11px; color: var(--brand-gray-2); }
+.atl-assoc-remove { flex: none; }
 .atl-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0 32px; font-size: 0.8125rem; }
 .atl-wa { display: flex; flex-direction: column; gap: 6px; }
 .atl-wa-messages { list-style: none; margin: 0; padding: 0 0 0 10px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; overflow-wrap: anywhere; }

@@ -5703,7 +5703,19 @@
       "sms": "SMS",
       "linkedin": "Mensagem do LinkedIn",
       "postal": "Correio"
-    }
+    },
+    "assocKinds": {
+      "contact": "Contatos",
+      "company": "Empresas",
+      "deal": "Negócios"
+    },
+    "assocAdd": {
+      "contact": "Adicionar um contato",
+      "company": "Adicionar uma empresa",
+      "deal": "Adicionar um negócio"
+    },
+    "assocPrimary": "Principal",
+    "assocRemove": "Remover {name}"
   },
   "assocLabels": {
     "title": "Rótulos de associação",
@@ -7273,6 +7285,7 @@
       "email_case": "Email com maiúsculas",
       "email_invalid": "Email inválido",
       "phone_invalid": "Telefone inválido",
+      "phone_format": "Telefone sem código do país",
       "domain_format": "Formato do domínio"
     },
     "kindHelp": {
@@ -7281,6 +7294,7 @@
       "email_case": "Emails com maiúsculas. São salvos em minúsculas.",
       "email_invalid": "Emails sem um endereço válido. São corrigidos à mão.",
       "phone_invalid": "Telefones com letras, ou curtos ou longos demais para serem um número (de 7 a 15 dígitos). São corrigidos à mão.",
+      "phone_format": "Telefones escritos sem o código do país, em contatos e empresas com o país preenchido (no registro ou, para um contato, na empresa dele). A correção adiciona o código e tira o 0 da frente: 011 4555-1234 na Argentina fica +54 1145551234.",
       "domain_format": "Domínios de empresa com http://, www ou um caminho."
     },
     "field": {
@@ -7331,5 +7345,16 @@
       "failed": "{rows} linhas, {errors} mensagens",
       "errorFile": "Arquivo de erros"
     }
+  },
+  "meetingInvite": {
+    "toggle": "Enviar convite de calendário",
+    "guests": "Convidados",
+    "guestsHint": "E-mails separados por vírgula",
+    "hint": "Cada convidado recebe um e-mail com o convite para adicionar à agenda, e você recebe uma cópia. Se depois mudar o horário, a atualização é enviada.",
+    "needsGuests": "Adicione pelo menos um e-mail de convidado.",
+    "needsDate": "Escolha a data e a hora da reunião para enviar o convite.",
+    "sent": "Convite enviado.",
+    "notSent": "A reunião foi salva, mas o convite não pôde ser enviado.",
+    "invited": "Convidados: {to}"
   }
 }

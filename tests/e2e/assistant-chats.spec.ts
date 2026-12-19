@@ -198,7 +198,10 @@ for (const [width, dark] of [
     const href = (await link.getAttribute('href')) ?? '';
     expect(href).toMatch(/\/app\/inbox\?t=[^&]+&m=/);
     await page.goto(href, { waitUntil: 'networkidle' });
-    await expect(page.locator('.ib-msg-hit')).toContainText(tag, { timeout: 30_000 });
+    // La marca que queda (data-focus-target), no el resaltado: ese se va a los 3 s y networkidle puede tardar más.
+    const target = page.locator('[data-focus-target="true"]');
+    await expect(target).toContainText(tag, { timeout: 30_000 });
+    await expect(target).toBeInViewport();
     expect(errors, errors.join('\n')).toEqual([]);
   });
 }

@@ -350,6 +350,8 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
       { group: 'track', label: tTrack('cmdk.apiMcp'), meta: '', href: '/app/track/settings?tab=api' },
       { group: 'track', label: tTrack('cmdk.access'), meta: '', href: '/app/track/settings?tab=access' },
       { group: 'track', label: tTrack('cmdk.audit'), meta: '', href: '/app/track/settings?tab=audit' },
+      // La hoja de atajos (components/track/TrackShortcutsHelp) vive en el layout de Track: solo ahí.
+      ...(inTrack ? [{ group: 'track', label: tTrack('cmdk.shortcuts'), meta: '?', href: '/app/track', event: 'zs:track-shortcuts-help', keywords: 'keyboard shortcuts hotkeys keys help atajos teclado atalhos' }] : []),
     ];
     const rest: ResultItem[] = [
       { group, label: t('newContact'), meta: '', href: '/app/crm/contacts/new' },
@@ -854,6 +856,7 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
                     tabIndex={-1}
                     className={`cmdk-item${i === sel ? ' sel' : ''}`}
                     data-action={item.action?.id}
+                    data-event={item.event}
                     // Solo con el mouse en movimiento: una lista que cambia debajo del puntero quieto no cambia la elegida.
                     onMouseMove={() => (i === sel ? undefined : setSel(i))}
                     onClick={() => go(item)}

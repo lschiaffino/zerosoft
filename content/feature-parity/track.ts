@@ -156,7 +156,7 @@ const parity: ProductParity = {
       id: 'group-sort',
       area: 'views',
       label: { en: 'Grouping and sorting', es: 'Agrupar y ordenar', pt: 'Agrupar e ordenar' },
-      detail: { en: 'Group by status, assignee, priority, cycle, label, team, project or project milestone; order by manual (drag rows), priority, updated, created, due date or estimate; sub-grouping inside each group', es: 'Agrupa por estado, asignado, prioridad, cycle, label, equipo, project o milestone del project; ordena manual (arrastrando filas), por prioridad, actualización, creación, vencimiento o estimación; sub-agrupado dentro de cada grupo', pt: 'Agrupa por status, responsável, prioridade, cycle, label, equipe, project ou milestone do project; ordena manual (arrastando linhas), por prioridade, atualização, criação, prazo ou estimativa; subagrupamento dentro de cada grupo' },
+      detail: { en: 'Group by status, assignee, priority, cycle, label, team, project or project milestone; order by manual (drag rows), priority, updated, created, due date or estimate; sub-grouping inside each group. The board also groups by parent issue (a column per parent with its sub-issues; dropping a card there makes it a sub-issue)', es: 'Agrupa por estado, asignado, prioridad, cycle, label, equipo, project o milestone del project; ordena manual (arrastrando filas), por prioridad, actualización, creación, vencimiento o estimación; sub-agrupado dentro de cada grupo. El tablero también agrupa por issue padre (una columna por padre con sus sub-issues; soltar una tarjeta ahí la vuelve sub-issue)', pt: 'Agrupa por status, responsável, prioridade, cycle, label, equipe, project ou milestone do project; ordena manual (arrastando linhas), por prioridade, atualização, criação, prazo ou estimativa; subagrupamento dentro de cada grupo. O quadro também agrupa por issue pai (uma coluna por pai com os seus sub-issues; soltar um cartão ali o torna sub-issue)' },
       status: 'have',
       competitorHas: true,
     },
@@ -594,6 +594,14 @@ const parity: ProductParity = {
       status: 'have',
       competitorHas: true,
       weight: 2,
+    },
+    {
+      id: 'shortcuts-help',
+      area: 'ux',
+      label: { en: 'Keyboard shortcuts sheet (?)', es: 'Hoja de atajos de teclado (?)', pt: 'Folha de atalhos de teclado (?)' },
+      detail: { en: '? (or ⌘K › Keyboard shortcuts) opens a side panel with every Track shortcut by group, with a search box; ⌘ and ⇧ on Mac, Ctrl and Shift elsewhere', es: '? (o ⌘K › Atajos de teclado) abre un panel al costado con todos los atajos de Track por grupo y una búsqueda; ⌘ y ⇧ en Mac, Ctrl y Shift en el resto', pt: '? (ou ⌘K › Atalhos de teclado) abre um painel lateral com todos os atalhos do Track por grupo e uma busca; ⌘ e ⇧ no Mac, Ctrl e Shift nos outros' },
+      status: 'have',
+      competitorHas: true,
     },
     {
       id: 'cmdk-actions',

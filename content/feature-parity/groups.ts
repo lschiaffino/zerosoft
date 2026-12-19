@@ -296,8 +296,12 @@ const parity: ProductParity = {
         'A escolha do WhatsApp Web, pelo menu da conversa, pela lista, pelo atalho, por /mute e por uma chave nos detalhes da conversa que diz até quando. Os avisos voltam sozinhos quando o prazo acaba. O silêncio fica no zerosoft: não chega ao celular',
       ],
     }),
-    row('presence', 'inbox', ['Typing, recording and online indicators', 'Indicadores de escribiendo, grabando y en línea', 'Indicadores de digitando, gravando e online'], 'have', {
-      detail: ['QR lines (Evolution); 1:1 chats that WhatsApp identifies only by a hidden id do not show it', 'Líneas por QR (Evolution); los 1 a 1 que WhatsApp identifica solo con un id oculto no lo muestran', 'Linhas por QR (Evolution); conversas 1 a 1 que o WhatsApp identifica só por um id oculto não mostram'],
+    row('presence', 'inbox', ['Typing, recording, online and last seen', 'Escribiendo, grabando, en línea y últ. vez', 'Digitando, gravando, online e visto por último'], 'have', {
+      detail: [
+        'QR lines (Evolution). A 1:1 shows "last seen today at 14:05" in the header once WhatsApp says the contact went offline, like WhatsApp Web and Inbox. 1:1 chats that WhatsApp identifies only by a hidden id do not show it',
+        'Líneas por QR (Evolution). Un 1 a 1 muestra "últ. vez hoy a las 14:05" en la cabecera cuando WhatsApp avisa que el contacto se fue, como WhatsApp Web e Inbox. Los 1 a 1 que WhatsApp identifica solo con un id oculto no lo muestran',
+        'Linhas por QR (Evolution). Uma conversa 1 a 1 mostra "visto por último hoje às 14:05" no cabeçalho quando o WhatsApp avisa que o contato saiu, como no WhatsApp Web e no Inbox. Conversas 1 a 1 que o WhatsApp identifica só por um id oculto não mostram',
+      ],
     }),
     row('read-receipts', 'inbox', ['Mark chats as read on WhatsApp when the team reads them (optional)', 'Marcar leído en WhatsApp cuando el equipo lee (opcional)', 'Marcar como lida no WhatsApp quando a equipe lê (opcional)'], 'have'),
     row('send-contact', 'inbox', ['Send contact cards', 'Mandar tarjetas de contacto', 'Enviar cartões de contato'], 'have'),

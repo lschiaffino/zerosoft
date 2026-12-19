@@ -678,7 +678,7 @@ const Conversation = forwardRef<
           const sep = day !== prevDay;
           prevDay = day;
           return (
-            <div key={m.id} data-msg={m.id}>
+            <div key={m.id} data-msg={m.id} data-focus-target={detail.focus === m.id ? 'true' : undefined}>
               {sep && (
                 <div className="ib-day" role="separator">
                   <span>{dayLabel(m.sentAt, locale, t('message.today'), t('message.yesterday'))}</span>
