@@ -32,6 +32,15 @@ async function query<T>(sql: string, args: string[]): Promise<T[]> {
 
 const sideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/** Lo que se pasa del ancho de la ventana (para el mensaje de un fallo): etiqueta, clases y borde derecho. */
+const overflowing = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('body *')]
+      .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 && el.getBoundingClientRect().width > 0)
+      .slice(0, 12)
+      .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ').join('.')}:${Math.round(el.getBoundingClientRect().left)}-${Math.round(el.getBoundingClientRect().right)}`),
+  );
+
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
@@ -213,10 +222,10 @@ test('the file in the editors and lists, five looks, light and dark, 1280 and 39
         await row.getByTestId('quick-reply-edit').click();
         const fileRow = page.getByTestId('quick-reply-media-file');
         await expect(fileRow).toContainText(long.slice(0, 10));
-        // El nombre largo se corta con puntos: ni la fila ni la página se pasan del ancho.
-        const box = (await fileRow.boundingBox())!;
-        expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
         if (SHOTS) await page.screenshot({ path: `${SHOTS}/reply-media-lines-${look}-${theme}-${width}.png`, fullPage: true, animations: 'disabled' });
+        // El nombre largo se corta con puntos: ni la fila ni la página se pasan del ancho (si no, qué se pasa).
+        const box = (await fileRow.boundingBox())!;
+        expect(box.x + box.width, (await overflowing(page)).join(' | ')).toBeLessThanOrEqual(width + 1);
         expect(await sideScroll(page)).toBeLessThanOrEqual(1);
 
         await page.goto('/en/app/inbox/settings', { waitUntil: 'networkidle' });
