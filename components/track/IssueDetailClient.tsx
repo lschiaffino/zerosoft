@@ -227,14 +227,46 @@ function parseDescription(raw: string): string {
   }
 }
 
-/** Textarea que crece con el contenido (título y descripción editables en línea). */
+/**
+ * Textarea que crece con el contenido (el título editable en línea). Se vuelve
+ * a medir cuando cambia su ancho o terminan de cargar las fuentes: medido una
+ * sola vez, un título de dos renglones quedaba cortado en uno si la fuente del
+ * aspecto llegaba después o el panel cambiaba de ancho.
+ */
 function useAutosize(value: string) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
+    const fit = () => {
+      el.style.height = 'auto';
+      const cs = getComputedStyle(el);
+      // scrollHeight incluye el padding; con content-box la altura no, con border-box suma el borde.
+      const adjust =
+        cs.boxSizing === 'border-box'
+          ? parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
+          : -(parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom));
+      el.style.height = `${el.scrollHeight + (adjust || 0)}px`;
+    };
+    fit();
+    let width = el.clientWidth;
+    const ro =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            if (el.clientWidth === width) return;
+            width = el.clientWidth;
+            fit();
+          });
+    ro?.observe(el);
+    let alive = true;
+    void document.fonts?.ready.then(() => {
+      if (alive) fit();
+    });
+    return () => {
+      alive = false;
+      ro?.disconnect();
+    };
   }, [value]);
   return ref;
 }
