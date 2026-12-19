@@ -319,9 +319,71 @@ function applyFilter(value: unknown, filter: string): unknown {
       const [tz] = filterArgs(rawArg);
       return inTimezone(value, tz) ?? value;
     }
+    // Números: si el valor no es un número, sigue igual (se ve en el paso).
+    case 'round': {
+      const n = toNumber(value);
+      if (n === null) return value;
+      const digits = Math.min(10, Math.max(0, Math.trunc(Number(unquoted ?? 0)) || 0));
+      const f = 10 ** digits;
+      return Math.round((n + Number.EPSILON * Math.sign(n)) * f) / f;
+    }
+    case 'floor':
+    case 'ceil':
+    case 'abs': {
+      const n = toNumber(value);
+      return n === null ? value : Math[name](n);
+    }
+    case 'add':
+    case 'subtract':
+    case 'multiply':
+    case 'divide': {
+      const n = toNumber(value);
+      const m = toNumber(unquoted);
+      if (n === null || m === null) return value;
+      if (name === 'divide') return m === 0 ? value : n / m;
+      return name === 'add' ? n + m : name === 'subtract' ? n - m : n * m;
+    }
+    case 'currency': {
+      const n = toNumber(value);
+      if (n === null) return value;
+      const [code = 'USD', locale = 'en-US'] = filterArgs(rawArg);
+      try {
+        return new Intl.NumberFormat(locale, { style: 'currency', currency: code.toUpperCase() }).format(n);
+      } catch {
+        return value;
+      }
+    }
+    // Texto.
+    case 'capitalize': {
+      const t = stringify(value);
+      return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+    }
+    case 'title':
+      return stringify(value)
+        .toLowerCase()
+        .replace(/(^|[\s\-'])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase());
+    case 'truncate': {
+      const t = stringify(value);
+      const max = Math.max(1, Math.trunc(Number(unquoted)) || 100);
+      return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+    }
+    case 'slugify':
+      return stringify(value)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
     default:
       return value;
   }
+}
+
+function toNumber(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v !== 'string' || !v.trim()) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
 }
 
 /** Evalúa `path | filtro | filtro:arg`. `now` es la fecha ISO actual. */

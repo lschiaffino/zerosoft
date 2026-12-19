@@ -193,7 +193,7 @@
     "condOp": "Operador",
     "condRight": "Comparar con",
     "canvasHint": "Agregá un paso desde la paleta. Para conectar dos nodos, arrastrá desde una salida hasta el nodo siguiente.",
-    "templateHelp": "Usá '{{trigger.x}}' para los datos del disparador y '{{nodes.<id>.output.x}}' para la salida de un nodo anterior. Filtros: json, join, lines, map:campo, default:valor, upper, lower, length, urlencode, replace:\"a\",\"b\", split:\",\", date:\"DD/MM/YYYY HH:mm\",America/Argentina/Buenos_Aires, add_time:2,days, timezone:Europe/Madrid.",
+    "templateHelp": "Usá '{{trigger.x}}' para los datos del disparador y '{{nodes.<id>.output.x}}' para la salida de un nodo anterior. Filtros: json, join, lines, map:campo, default:valor, upper, lower, length, urlencode, replace:\"a\",\"b\", split:\",\", date:\"DD/MM/YYYY HH:mm\",America/Argentina/Buenos_Aires, add_time:2,days, timezone:Europe/Madrid. Números: round:2, add:5, subtract:5, multiply:2, divide:2, abs, floor, ceil, currency:USD. Texto: capitalize, title, truncate:80, slugify.",
     "everySummary": "Cada {n} {unit}",
     "dailySummary": "Todos los días a las {time} ({tz})",
     "conditionsCount": "{n, plural, one {# condición} other {# condiciones}}",
