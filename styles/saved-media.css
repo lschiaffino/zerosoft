@@ -3,7 +3,8 @@
    Lines, snippets de Inbox). components/ui/SavedMediaField.tsx.
    ============================================================ */
 
-.saved-media { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; max-width: 100%; }
+/* contain: un nombre largo (sin cortes) no ensancha la grilla del formulario; se corta con puntos dentro del ancho. */
+.saved-media { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; min-width: 0; max-width: 100%; contain: inline-size; }
 .saved-media-row {
   display: flex;
   align-items: center;

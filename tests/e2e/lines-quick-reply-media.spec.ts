@@ -79,6 +79,8 @@ test('Lines: a quick reply with a photo, saved in Settings, goes to the preview 
   const text = 'Here is our menu for today.';
   const file = `menu-${uid()}.png`;
 
+  // Con next dev (E2E_DEV) las rutas compilan en el primer pedido: que no sea el de guardar.
+  for (const url of ['/api/groups/quick-replies', '/api/groups/quick-replies/none/media']) await request.get(url, { timeout: 180_000 });
   await page.goto('/en/app/lines/settings?tab=quick', { waitUntil: 'networkidle' });
   const form = page.getByTestId('quick-reply-form');
   await expect(form).toBeVisible({ timeout: 120_000 });
@@ -88,7 +90,7 @@ test('Lines: a quick reply with a photo, saved in Settings, goes to the preview 
   await expect(form.getByTestId('quick-reply-media-file')).toContainText(file);
   await form.getByTestId('quick-reply-save').click();
   const row = page.getByTestId('quick-reply-row').filter({ hasText: `/${shortcut}` });
-  await expect(row.getByTestId('saved-media-tag')).toContainText(file);
+  await expect(row.getByTestId('saved-media-tag')).toContainText(file, { timeout: 60_000 });
   // El formulario queda vacío para la próxima.
   await expect(form.getByTestId('quick-reply-media-add')).toBeVisible();
 
@@ -130,6 +132,7 @@ test('Inbox: a snippet with a document goes to the preview with its text and sen
   const title = `Prices ${uid()}`;
   const file = `price-list-${uid()}.txt`;
 
+  for (const url of ['/api/inbox/snippets', '/api/inbox/state', '/api/inbox/snippets/none/media']) await request.get(url, { timeout: 180_000 });
   await page.goto('/en/app/inbox/settings', { waitUntil: 'networkidle' });
   const section = page.locator('[data-setting="inbox-snippets"]');
   await expect(section).toBeVisible({ timeout: 120_000 });
@@ -144,7 +147,7 @@ test('Inbox: a snippet with a document goes to the preview with its text and sen
   await dialog.getByTestId('inbox-snippet-save').click();
   await expect(dialog).toBeHidden();
   const row = section.getByTestId('inbox-snippet-row').filter({ hasText: title });
-  await expect(row.getByTestId('saved-media-tag')).toContainText(file);
+  await expect(row.getByTestId('saved-media-tag')).toContainText(file, { timeout: 60_000 });
 
   const threadId = await inboxChat(request, `Nora ${uid()}`);
   for (const url of [`/api/inbox/threads/${threadId}`, '/api/inbox/state']) expect((await request.get(url, { timeout: 180_000 })).ok(), url).toBe(true);
