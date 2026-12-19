@@ -5864,7 +5864,6 @@
     "exportView": "Export view",
     "exportViewHint": "Download every record in this view with its columns, not only this page",
     "exportPreparing": "Preparing export…",
-    "exportTruncated": "Exported the first {cap} of {total} records. Narrow the filters to export the rest.",
     "exportError": "Couldn't export this view. Check the filters and try again.",
     "exportNoticeClose": "Close",
     "exportCsv": "CSV",
@@ -7029,6 +7028,8 @@
       "contacts": "Contacts",
       "companies": "Companies",
       "deals": "Deals",
+      "tickets": "Tickets",
+      "meetings": "Meetings",
       "leads": "Leads",
       "object": "Custom object"
     },

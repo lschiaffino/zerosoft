@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import type { UserRow } from '@/lib/db';
 import { getDb } from '@/lib/db';
-import { createContact } from '@/lib/crm';
+import { createActivity, createContact } from '@/lib/crm';
+import { createTicket, ensureTicketStages } from '@/lib/crm-tickets';
 import { addMember, createTeam } from '@/lib/teams';
 import { setMemberVisibility } from '@/lib/crm-visibility';
 import { runWithExportCap, viewExportCap, BACKGROUND_EXPORT_CAP } from '@/lib/crm-export-cap';
@@ -38,6 +39,9 @@ function enT() {
 vi.mock('next-intl/server', () => ({ getTranslations: async () => enT() }));
 
 const exportRoute = await import('@/app/api/crm/export/route');
+const ticketsRoute = await import('@/app/api/crm/tickets/export/route');
+const meetingsRoute = await import('@/app/api/crm/meetings/export/route');
+const handlers = { view: exportRoute.GET, tickets: ticketsRoute.GET, meetings: meetingsRoute.GET };
 const jobs = await import('@/lib/crm-export-jobs');
 
 beforeEach(() => {
@@ -96,7 +100,7 @@ describe('export por mail', () => {
     actAs(owner, owner, 'owner');
     const bad = [
       { entity: 'activities', format: 'csv', list: '' },
-      { entity: 'tickets', format: 'csv', list: '' },
+      { entity: 'tasks', format: 'csv', list: '' },
       { entity: 'contacts', format: 'json', list: '' },
       { entity: 'contacts', format: 'csv', list: 5 },
       { entity: 'contacts', format: 'csv', list: '', columns: 'name' },
@@ -170,6 +174,45 @@ describe('export por mail', () => {
     expect(await jobs.readExportFile(me(), ok.id)).toBeNull();
     const row = (await getDb().prepare('SELECT file_ref FROM crm_export_jobs WHERE id = ?').get(ok.id)) as { file_ref: string | null };
     expect(row.file_ref).toBeNull();
+  });
+
+  it('tickets y reuniones también salen por mail, con su export propio y el tope del segundo plano', async () => {
+    const { owner } = await workspace('tkm');
+    await ensureTicketStages(owner.id);
+    await createTicket(owner.id, { name: 'Urgent one', priority: 'urgent', source: 'chat' });
+    await createTicket(owner.id, { name: 'Calm one', priority: 'low' });
+    await createActivity(owner.id, { type: 'meeting', subject: 'Kickoff', dueAt: '2030-01-10 15:00', durationMin: 30 });
+    actAs(owner, owner, 'owner');
+    // La descarga directa de los dos usa el tope de 10.000; en segundo plano sube.
+    expect((await ticketsRoute.GET(get('http://x/api/crm/tickets/export'))).headers.get('x-export-cap')).toBe(String(EXPORT_VIEW_CAP));
+    const meetingsCapped = await runWithExportCap(BACKGROUND_EXPORT_CAP, () => meetingsRoute.GET(get('http://x/api/crm/meetings/export?list=')));
+    expect(meetingsCapped.headers.get('x-export-cap')).toBe(String(BACKGROUND_EXPORT_CAP));
+
+    const tickets = await jobs.createExportJob(
+      me(),
+      { entity: 'tickets', format: 'csv', list: 'sv=all&m=1&priority=urgent', columns: ['name', 'source', 'priority'] },
+      { locale: 'en', timeZone: 'UTC' },
+    );
+    // Reuniones salen en CSV aunque se pida Excel, como su descarga directa.
+    const meetings = await jobs.createExportJob(me(), { entity: 'meetings', format: 'xlsx', list: '' }, { locale: 'en', timeZone: 'UTC' });
+    expect(meetings.format).toBe('csv');
+    // Con solo el handler de /api/crm/export, un pedido de tickets no se corre ni gasta intentos.
+    expect(await jobs.runExportJob(tickets.id, exportRoute.GET)).toBe('queued');
+    expect(await jobs.getExportJob(me(), tickets.id)).toMatchObject({ status: 'queued' });
+
+    expect(await jobs.runExportJob(tickets.id, handlers)).toBe('done');
+    expect(await jobs.runExportJob(meetings.id, handlers)).toBe('done');
+    const t = (await jobs.readExportFile(me(), tickets.id))!;
+    expect(t.filename).toMatch(/^crm-tickets-\d{4}-\d{2}-\d{2}\.csv$/);
+    const tRows = t.data.toString('utf8').replace(/^\uFEFF/, '').trim().split(/\r\n/).map((l) => l.split(','));
+    expect(tRows[0]).toEqual(['Ticket ID', 'Ticket name', 'Description', 'Source', 'Priority']);
+    expect(tRows.slice(1).map((r) => r[1])).toEqual(['Urgent one']);
+    const m = (await jobs.readExportFile(me(), meetings.id))!;
+    expect(m.filename).toMatch(/^crm-meetings-.*\.csv$/);
+    const mText = m.data.toString('utf8');
+    expect(mText.split(/\r\n/)[0]).toContain('subject');
+    expect(mText).toContain('Kickoff');
+    expect(await jobs.getExportJob(me(), meetings.id)).toMatchObject({ status: 'done', rows: 1, total: 1 });
   });
 
   it('una corrida trabada se retoma cuando vence su reserva', async () => {

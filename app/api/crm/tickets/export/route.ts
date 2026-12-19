@@ -5,7 +5,7 @@ import { canExportCrm } from '@/lib/crm-export-access';
 import { sessionScope } from '@/lib/crm-visibility';
 import { requestLocale } from '@/lib/request-locale';
 import { crmError, forbidden, unauthorized } from '@/lib/crm-http';
-import { EXPORT_VIEW_CAP } from '@/lib/crm-list-matching';
+import { viewExportCap } from '@/lib/crm-export-cap';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { listViewContext, sessionViewViewer } from '@/lib/crm-views';
 import { resolveViewState, SAVED_VIEW_PARAM } from '@/lib/crm-views-shared';
@@ -47,6 +47,8 @@ export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!canExportCrm(user)) return forbidden();
+  // 10.000 en la descarga directa; más alto solo en el export por mail (lib/crm-export-jobs.ts).
+  const cap = viewExportCap();
   const sp = req.nextUrl.searchParams;
   const format = sp.get('format') ?? 'csv';
   if (format !== 'csv' && format !== 'xlsx') return crmError(400, 'invalid_input');
@@ -66,7 +68,7 @@ export async function GET(req: NextRequest) {
   const locale = requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language'));
   const [scope, timeZone, owners, t] = await Promise.all([sessionScope(user), getUserTimeZone(), ownerOptions(user), getTranslations({ locale, namespace: 'crm' })]);
   const filter = ticketFilterFromState(state, realUserId(user));
-  const { rows, total } = await listTicketsForExport(user.id, { ...filter, ownerScope: scope }, EXPORT_VIEW_CAP, ids);
+  const { rows, total } = await listTicketsForExport(user.id, { ...filter, ownerScope: scope }, cap, ids);
 
   // Columnas: las de la tabla en su orden (más el id y la descripción con el nombre), o todas.
   const visibleCustom = access.visible;
@@ -142,7 +144,7 @@ export async function GET(req: NextRequest) {
     'content-disposition': `attachment; filename="crm-tickets-${date}.${format}"`,
     'x-export-total': String(total),
     'x-export-count': String(rows.length),
-    'x-export-cap': String(EXPORT_VIEW_CAP),
+    'x-export-cap': String(cap),
   };
   await logCrmAudit(user, 'export.file', { entity: 'tickets', count: rows.length, meta: { format, kind: ids ? 'selection' : sp.has('list') ? 'view' : 'all' }, headers: req.headers });
   if (format === 'xlsx') {

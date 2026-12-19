@@ -4,7 +4,8 @@
  * más, quien exporta pide el archivo completo y le llega un mail con el link
  * cuando está listo (también lo ve en CRM › Exports). Server-only.
  *
- * El archivo lo arma el mismo handler de /api/crm/export, corrido en segundo
+ * El archivo lo arma el mismo handler de /api/crm/export (o el de tickets o
+ * el de reuniones, que tienen su export propio), corrido en segundo
  * plano como la persona que lo pidió (identidad delegada fijada a su
  * workspace, lib/mcp/identity.ts), con su idioma, su zona horaria y un tope
  * más alto (lib/crm-export-cap.ts). Así sale exactamente lo que la persona ve
@@ -61,7 +62,7 @@ export class ExportJobError extends Error {
 }
 
 export type ExportJobStatus = 'queued' | 'running' | 'done' | 'failed' | 'expired';
-export type ExportJobEntity = 'contacts' | 'companies' | 'deals' | 'leads' | `obj:${string}`;
+export type ExportJobEntity = 'contacts' | 'companies' | 'deals' | 'tickets' | 'meetings' | 'leads' | `obj:${string}`;
 
 interface JobRow {
   id: string;
@@ -108,6 +109,28 @@ export interface ExportJobDto {
 /** El handler de /api/crm/export (se inyecta: lib no importa rutas de app/). */
 export type ExportHandler = (req: NextRequest) => Promise<Response>;
 
+/**
+ * Los handlers de export que puede correr un pedido: el de /api/crm/export
+ * (contactos, empresas, deals, leads y objetos propios) y los propios de
+ * tickets y reuniones, que arman sus columnas aparte. Un handler solo (los
+ * tests de siempre) vale para el primero.
+ */
+export type ExportHandlers = ExportHandler | { view: ExportHandler; tickets?: ExportHandler; meetings?: ExportHandler };
+
+/** Path de la API que arma el archivo de cada entidad. */
+export function exportPathFor(entity: string): string {
+  if (entity === 'tickets') return '/api/crm/tickets/export';
+  if (entity === 'meetings') return '/api/crm/meetings/export';
+  return '/api/crm/export';
+}
+
+function handlerFor(entity: string, handlers: ExportHandlers): ExportHandler | null {
+  if (typeof handlers === 'function') return entity === 'tickets' || entity === 'meetings' ? null : handlers;
+  if (entity === 'tickets') return handlers.tickets ?? null;
+  if (entity === 'meetings') return handlers.meetings ?? null;
+  return handlers.view;
+}
+
 export interface CreateExportJobInput {
   entity: unknown;
   format: unknown;
@@ -137,7 +160,7 @@ function toDto(r: JobRow): ExportJobDto {
 }
 
 function isEntity(v: unknown): v is ExportJobEntity {
-  if (v === 'contacts' || v === 'companies' || v === 'deals') return true;
+  if (v === 'contacts' || v === 'companies' || v === 'deals' || v === 'tickets' || v === 'meetings') return true;
   return typeof v === 'string' && isRecordExportEntity(v) && hasRecordViewExport(v);
 }
 
@@ -146,6 +169,14 @@ function isEntity(v: unknown): v is ExportJobEntity {
  * vista" en el cliente (components/crm/ExportViewButton.tsx).
  */
 export function exportQuery(entity: ExportJobEntity, format: 'csv' | 'xlsx', list: string, columns: string[]): string {
+  // Reuniones: un CSV con sus columnas, solo con el estado del listado.
+  if (entity === 'meetings') return new URLSearchParams({ list }).toString();
+  // Tickets: su export propio, con las columnas de la tabla en su orden.
+  if (entity === 'tickets') {
+    const p = new URLSearchParams({ format, list });
+    if (columns.length) p.set('columns', columns.join(','));
+    return p.toString();
+  }
   const p = new URLSearchParams({ entity, format, list });
   if (entity === 'leads' || entity.startsWith('obj:')) return p.toString();
   if (columns.length) p.set('columns', columns.join(','));
@@ -161,8 +192,10 @@ export async function createExportJob(
   db: Db = getDb(),
 ): Promise<ExportJobDto> {
   if (!canExportCrm(user)) throw new ExportJobError('forbidden', 403);
-  const { entity, format, list } = input;
-  if (!isEntity(entity) || (format !== 'csv' && format !== 'xlsx')) throw new ExportJobError('invalid_input', 400);
+  const { entity, list } = input;
+  if (!isEntity(entity) || (input.format !== 'csv' && input.format !== 'xlsx')) throw new ExportJobError('invalid_input', 400);
+  // Reuniones solo salen en CSV (como su descarga directa).
+  const format: 'csv' | 'xlsx' = entity === 'meetings' ? 'csv' : input.format;
   if (typeof list !== 'string' || list.length > MAX_LIST) throw new ExportJobError('invalid_input', 400);
   let columns: string[] = [];
   if (input.columns !== undefined && input.columns !== null) {
@@ -260,7 +293,7 @@ function errorFor(status: number): string {
 }
 
 /** Corre un pedido (si lo puede tomar). Devuelve el estado en que quedó, o null si no lo tomó. */
-export async function runExportJob(id: string, handler: ExportHandler, opts: { now?: Date } = {}, db: Db = getDb()): Promise<ExportJobStatus | null> {
+export async function runExportJob(id: string, handlers: ExportHandlers, opts: { now?: Date } = {}, db: Db = getDb()): Promise<ExportJobStatus | null> {
   const now = opts.now ?? new Date();
   if (!(await claim(id, now, db))) return null;
   const job = (await db.prepare('SELECT * FROM crm_export_jobs WHERE id = ?').get(id)) as JobRow | undefined;
@@ -270,14 +303,21 @@ export async function runExportJob(id: string, handler: ExportHandler, opts: { n
     await finish(id, { status: 'failed', error: 'forbidden' }, db);
     return 'failed';
   }
+  const handler = handlerFor(job.entity, handlers);
+  if (!handler) {
+    // Sin handler para esta entidad en esta corrida: vuelve a la cola sin gastar el intento.
+    await db.prepare(`UPDATE crm_export_jobs SET status = 'queued', attempts = attempts - 1, locked_until = NULL WHERE id = ?`).run(id);
+    return 'queued';
+  }
+  const path = exportPathFor(job.entity);
   let res: Response;
   try {
-    const req = new NextRequest(new URL(`/api/crm/export?${job.query}`, siteUrl()), {
+    const req = new NextRequest(new URL(`${path}?${job.query}`, siteUrl()), {
       headers: { 'accept-language': job.locale, cookie: `NEXT_LOCALE=${job.locale}` },
     });
     res = await runWithTimeZone(job.time_zone, () =>
       runWithExportCap(BACKGROUND_EXPORT_CAP, () =>
-        runAsDelegated({ real: { ...person, active_team_id: job.team_id }, pinnedTeamId: job.team_id, apiPath: '/api/crm/export' }, () => handler(req)),
+        runAsDelegated({ real: { ...person, active_team_id: job.team_id }, pinnedTeamId: job.team_id, apiPath: path }, () => handler(req)),
       ),
     );
   } catch (err) {
@@ -356,7 +396,7 @@ async function notify(job: JobRow, ok: { filename: string; rows: number | null; 
  * Cada pedido se toma con un claim por fila: dos corridas no lo arman dos veces.
  */
 export async function processExportJobs(
-  handler: ExportHandler,
+  handlers: ExportHandlers,
   opts: { now?: Date; limit?: number; budgetMs?: number } = {},
   db: Db = getDb(),
 ): Promise<{ ran: number; expired: number }> {
@@ -372,7 +412,7 @@ export async function processExportJobs(
   let ran = 0;
   for (const { id } of due) {
     if (opts.budgetMs !== undefined && Date.now() - start > opts.budgetMs) break;
-    if ((await runExportJob(id, handler, { now }, db)) !== null) ran++;
+    if ((await runExportJob(id, handlers, { now }, db)) !== null) ran++;
   }
   // Trabados sin intentos que queden: fallados (y avisados).
   const stuck = (await db

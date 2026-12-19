@@ -34,7 +34,9 @@ export default async function CrmExportsPage(props: ExportsPageProps) {
   const when = (db: string, withTime: boolean) =>
     new Intl.DateTimeFormat(locale, { dateStyle: 'medium', ...(withTime ? { timeStyle: 'short' } : {}), timeZone }).format(new Date(`${db.replace(' ', 'T')}Z`));
   const entityLabel = (j: ExportJobDto) =>
-    j.entity === 'contacts' || j.entity === 'companies' || j.entity === 'deals' || j.entity === 'leads' ? t(`entity.${j.entity}`) : t('entity.object');
+    j.entity === 'contacts' || j.entity === 'companies' || j.entity === 'deals' || j.entity === 'tickets' || j.entity === 'meetings' || j.entity === 'leads'
+      ? t(`entity.${j.entity}`)
+      : t('entity.object');
   const errorText = (j: ExportJobDto) => t(`error.${(ERRORS as readonly string[]).includes(j.error ?? '') ? (j.error as (typeof ERRORS)[number]) : 'failed'}`);
 
   return (

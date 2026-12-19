@@ -172,8 +172,13 @@ export async function GET(req: NextRequest) {
   const imports = await processImportJobs({ budgetMs: Math.max(5_000, IMPORT_BUDGET_MS - (Date.now() - start)) }).catch(() => null);
   // Imports del CRM con lo que queda de los 300 s (dejando margen).
   // CRM: exports por mail de vistas grandes que quedaron en cola o trabados, y archivos vencidos (claim por fila).
-  const crmExports = await Promise.all([import('@/lib/crm-export-jobs'), import('../../crm/export/route')])
-    .then(([m, r]) => m.processExportJobs(r.GET, { limit: 3, budgetMs: 60_000 }))
+  const crmExports = await Promise.all([
+    import('@/lib/crm-export-jobs'),
+    import('../../crm/export/route'),
+    import('../../crm/tickets/export/route'),
+    import('../../crm/meetings/export/route'),
+  ])
+    .then(([m, view, tickets, meetings]) => m.processExportJobs({ view: view.GET, tickets: tickets.GET, meetings: meetings.GET }, { limit: 3, budgetMs: 60_000 }))
     .catch(() => null);
   const crmImports = await processCrmImportJobs({ budgetMs: Math.max(0, CRM_IMPORT_BUDGET_MS - (Date.now() - start)) }).catch(() => null);
   // CRM › sync con HubSpot: la vista previa que alguien arrancó y dejó corriendo (solo lee; claim por fila).
