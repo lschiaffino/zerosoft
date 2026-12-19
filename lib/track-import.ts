@@ -22,8 +22,8 @@
  *   issue; el resto a sus links.
  * - Relaciones: bloquea, duplicado y relacionado (similar de Linear).
  * - Dependencias entre projects de Linear: el de origen bloquea al
- *   relacionado (las ancladas a un milestone quedan entre los projects
- *   enteros); sin ciclos ni repetidas.
+ *   relacionado (las ancladas a un milestone quedan ancladas al mismo
+ *   milestone importado); sin ciclos ni repetidas.
  * - Labels de Linear (aunque no los use ningún issue) y sus vistas guardadas:
  *   las de un team en ese team, las del workspace en Issues, con el filtro
  *   traducido por lib/track-linear-views.
@@ -1038,11 +1038,20 @@ async function importedPlanId(ctx: WriteCtx, extId: string): Promise<string | nu
   return row ? id : null;
 }
 
+/** Id en Track de un milestone de project importado (por id externo), si es de ese project. */
+async function importedPlanMilestoneId(ctx: WriteCtx, extId: string | null | undefined, planId: string): Promise<string | null> {
+  if (!extId) return null;
+  const id = await getExternalId(ctx.ws, ctx.src, 'plan_milestone', extId);
+  if (!id) return null;
+  return (await getDb().prepare('SELECT 1 FROM track_plan_milestones WHERE id = ? AND plan_id = ?').get(id, planId)) ? id : null;
+}
+
 /**
  * Dependencia entre projects de Linear → track_plan_dependencies, con las
  * mismas reglas que al sumarla a mano (lib/track-plan-dependencies): ni
- * repetida (en cualquier sentido) ni cerrando un ciclo. Va en el historial de
- * los dos projects solo si la crea este import.
+ * repetida (en cualquier sentido) ni cerrando un ciclo, y anclada al mismo
+ * milestone que en Linear. Va en el historial de los dos projects solo si la
+ * crea este import.
  */
 async function insertPlanDependency(ctx: WriteCtx, d: LinearPlanDependencyItem): Promise<void> {
   if (await getExternalId(ctx.ws, ctx.src, 'plan_dependency', d.extId)) return;
@@ -1060,9 +1069,16 @@ async function insertPlanDependency(ctx: WriteCtx, d: LinearPlanDependencyItem):
     .all(a.arg, b.arg)) as PlanDependencyEdge[];
   const exists = edges.some((e) => (e.blocker_id === blocker && e.blocked_id === blocked) || (e.blocker_id === blocked && e.blocked_id === blocker));
   if (!exists && !wouldCycle(edges, blocker, blocked)) {
+    // Anclada a un milestone en Linear: al mismo milestone importado (si es de ese project; si no, el project entero).
+    const [blockerMs, blockedMs] = await Promise.all([
+      importedPlanMilestoneId(ctx, d.blockerMilestoneExtId, blocker),
+      importedPlanMilestoneId(ctx, d.blockedMilestoneExtId, blocked),
+    ]);
     const res = await db
-      .prepare('INSERT OR IGNORE INTO track_plan_dependencies (blocker_id, blocked_id, created_by, created_at) VALUES (?, ?, ?, ?)')
-      .run(blocker, blocked, ctx.job.user_id, d.createdAt ?? new Date().toISOString());
+      .prepare(
+        'INSERT OR IGNORE INTO track_plan_dependencies (blocker_id, blocked_id, created_by, created_at, blocker_milestone_id, blocked_milestone_id) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run(blocker, blocked, ctx.job.user_id, d.createdAt ?? new Date().toISOString(), blockerMs, blockedMs);
     if (res.changes) {
       ctx.report.planDependencies += 1;
       const names = new Map(

@@ -668,10 +668,21 @@
 .tp-dep-name:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .tp-dep-date { flex: none; font-size: 0.75rem; color: var(--brand-gray-2); white-space: nowrap; }
 .tp-dep-conflict { flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 55%; font-size: 0.75rem; color: var(--bad-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Anclas a un milestone: el resumen junto al nombre, el rombo que abre los dos selectores debajo de la fila. */
+.tp-dep-anchor { flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 40%; font-size: 0.75rem; color: var(--brand-gray-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-dep-tools { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.tp-dep-tools .is-active { color: var(--ink); }
+.tp-dep.is-open { flex-wrap: wrap; }
+.tp-dep-anchors { order: 4; flex-basis: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 4px 0 10px 26px; }
+.tp-dep-anchor-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tp-dep-anchor-label { font-size: 0.75rem; color: var(--brand-gray-2); overflow-wrap: anywhere; }
+.tp-dep-anchor-field .select { width: 100%; min-width: 0; }
+.tp-dep-anchors .ui-help { grid-column: 1 / -1; margin: 0; }
 @media (max-width: 640px) {
   .tp-dep { flex-wrap: wrap; row-gap: 0; padding: 4px 0; }
-  .tp-dep-name { flex-basis: calc(100% - 70px); }
-  .tp-dep-conflict, .tp-dep-date { order: 3; max-width: none; padding-left: 26px; flex-basis: 100%; }
+  .tp-dep-name { flex-basis: calc(100% - 100px); }
+  .tp-dep-anchor, .tp-dep-conflict, .tp-dep-date { order: 3; max-width: none; padding-left: 26px; flex-basis: 100%; }
+  .tp-dep-anchors { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
 }
 /* Roadmap: líneas de dependencia entre barras (Roadmap.tsx). Debajo de las barras. */
 .tp-tl-deps { position: absolute; top: 0; left: 0; height: 100%; overflow: visible; pointer-events: none; z-index: 0; }
@@ -684,7 +695,8 @@
 @media (max-width: 767px), (pointer: coarse) {
   .tp-title-input { min-height: 40px; }
   .tp-dep { padding-block: 0; }
-  .tp-dep-name { display: block; line-height: 40px; flex-basis: calc(100% - 96px); }
+  .tp-dep-name { display: block; line-height: 40px; flex-basis: calc(100% - 136px); }
+  .tp-dep-anchor-field .select { min-height: 40px; }
   .tp-tl-side-row, .tp-tl-row { height: 44px; }
   .tp-tl-name { display: block; min-width: 0; line-height: 40px; }
   .tp-bar { top: 2px; height: 40px; }
