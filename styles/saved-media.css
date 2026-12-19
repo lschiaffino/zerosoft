@@ -17,17 +17,20 @@
   background: var(--bg);
 }
 .saved-media-clip { flex: none; color: var(--brand-gray-2); }
-.saved-media-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; }
+.saved-media-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; }
 .saved-media-size { flex: none; font-size: 0.75rem; color: var(--brand-gray-2); font-variant-numeric: tabular-nums; }
 .saved-media-actions { flex: none; display: inline-flex; gap: 2px; margin-left: auto; }
 
-/* La fila de la lista: el clip y el nombre del archivo al lado del texto. */
-.saved-media-tag { display: inline-flex; align-items: center; gap: 4px; max-width: min(100%, 260px); margin-inline-start: 6px; min-width: 0; font-size: 0.75rem; color: var(--brand-gray-2); vertical-align: middle; }
+/*
+ * La fila de la lista: el clip y el nombre del archivo al lado del texto. El tope es fijo (no un %): al medir el ancho
+ * mínimo de la lista un % no cuenta, y un nombre largo ensanchaba todo el panel en el teléfono.
+ */
+.saved-media-tag { display: inline-flex; align-items: center; gap: 4px; max-width: 260px; margin-inline-start: 6px; min-width: 0; font-size: 0.75rem; color: var(--brand-gray-2); vertical-align: middle; }
 .saved-media-tag svg { flex: none; }
 .saved-media-tag span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 720px) {
   .saved-media-row { flex-wrap: wrap; padding: 6px 6px 6px 10px; }
-  .saved-media-name { flex: 1 1 0; }
   .saved-media-actions { width: 100%; justify-content: flex-end; margin-left: 0; }
+  .saved-media-tag { max-width: 200px; }
 }

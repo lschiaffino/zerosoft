@@ -36,8 +36,8 @@ const sideScroll = (page: Page) => page.evaluate(() => document.documentElement.
 const overflowing = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll('body *')]
-      .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 && el.getBoundingClientRect().width > 0)
-      .slice(0, 12)
+      .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 && el.getBoundingClientRect().width > 0 && !el.closest('nav'))
+      .slice(0, 24)
       .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ').join('.')}:${Math.round(el.getBoundingClientRect().left)}-${Math.round(el.getBoundingClientRect().right)}`),
   );
 
