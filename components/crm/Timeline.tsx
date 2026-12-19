@@ -82,6 +82,8 @@ export interface TimelineItem {
   thread?: EmailThreadView;
   /** Adjuntos de la actividad. */
   files?: FileItem[];
+  /** Reunión con invitación de calendario (lib/crm-meeting-invite.ts): JSON { to, tz }; '' = sin invitación. */
+  invite_to?: string;
   /** Registros de la actividad. */
   contact_id?: string | null;
   company_id?: string | null;
@@ -288,6 +290,7 @@ export default function Timeline({
 }: TimelineProps) {
   const t = useTranslations('crm');
   const tl = useTranslations('crm.timeline');
+  const ti = useTranslations('crm.meetingInvite');
   const crmOpts = useCrmOptions();
   const router = useRouter();
   const mounted = useMounted();
@@ -523,6 +526,9 @@ export default function Timeline({
   const [assignee, setAssignee] = useState(currentPersonId ?? '');
   const [posting, setPosting] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
+  /** Reunión: mandar la invitación de calendario y a quiénes (emails separados por coma). */
+  const [invite, setInvite] = useState(false);
+  const [invitees, setInvitees] = useState(defaultEmail);
   const [replyTo, setReplyTo] = useState<EmailThreadView | null>(null);
   const [tracking, setTracking] = useState(emailTools?.trackingDefault ?? true);
   const [missing, setMissing] = useState<string[]>([]);
@@ -697,6 +703,8 @@ export default function Timeline({
     setPriority('');
     setAssignee(currentPersonId ?? '');
     setMissing([]);
+    setInvite(false);
+    setInvitees(defaultEmail);
   }
 
   async function submit(e: React.FormEvent) {
@@ -751,6 +759,16 @@ export default function Timeline({
     if ((composing === 'call' || composing === 'meeting') && outcome) payload.outcome = outcome;
     if ((composing === 'meeting' || (composing === 'call' && channelHasDuration(channel))) && durationMin) payload.durationMin = Number(durationMin);
     if (composing === 'call' && channel) payload.channel = channel;
+    if (composing === 'meeting' && invite) {
+      const to = invitees.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+      if (!to.length || !payload.dueAt) {
+        setPosting(false);
+        setEmailError(ti(!to.length ? 'needsGuests' : 'needsDate'));
+        return;
+      }
+      payload.inviteTo = to;
+      payload.inviteTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    }
     const res = await fetch('/api/crm/activities', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -770,10 +788,11 @@ export default function Timeline({
       setEmailError(errorText(data?.error));
       return;
     }
-    const saved = (await res.json().catch(() => null)) as MentionsReply | null;
+    const saved = (await res.json().catch(() => null)) as (MentionsReply & { invites_sent?: number }) | null;
     resetComposer();
     setComposing(null);
     refresh();
+    if (saved?.invites_sent !== undefined) setNotice(saved.invites_sent > 0 ? ti('sent') : ti('notSent'));
     noticeNotNotified(saved);
   }
 
@@ -944,6 +963,17 @@ export default function Timeline({
     return out;
   }
 
+  /** Emails invitados a una reunión (vacío si no tiene invitación). */
+  function invitedTo(item: TimelineItem): string[] {
+    if (!item.invite_to) return [];
+    try {
+      const v = JSON.parse(item.invite_to) as { to?: unknown };
+      return Array.isArray(v.to) ? v.to.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+
   // ---------- Render ----------
   const createKinds = CREATE_BY_TAB[tab].filter((k) => canEmail || (k !== 'email' && k !== 'logEmail'));
 
@@ -1088,12 +1118,35 @@ export default function Timeline({
             ))}
           </div>
         )}
+        {composing === 'meeting' && (
+          <div className="atl-invite" data-testid="timeline-meeting-invite-box">
+            <label className="em-check atl-invite-toggle">
+              <input type="checkbox" checked={invite} onChange={(e) => setInvite(e.target.checked)} data-testid="timeline-meeting-invite" />
+              <span>{ti('toggle')}</span>
+            </label>
+            {invite && (
+              <label className="atl-field atl-invite-guests">
+                <span>{ti('guests')}</span>
+                <input
+                  className="input"
+                  type="text"
+                  inputMode="email"
+                  value={invitees}
+                  onChange={(e) => setInvitees(e.target.value)}
+                  placeholder={ti('guestsHint')}
+                  data-testid="timeline-meeting-invitees"
+                />
+              </label>
+            )}
+            {invite && <p className="atl-invite-hint">{ti('hint')}</p>}
+          </div>
+        )}
         <div className="tl-composer-actions">
           <div className="tl-composer-extras atl-fields">
             {(composing === 'call' || composing === 'meeting' || composing === 'logEmail') && (
               <label className="atl-field">
                 <span>{tl('occurredAt')}</span>
-                <input className="input" type="datetime-local" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} />
+                <input className="input" type="datetime-local" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} data-testid="timeline-occurred-at" />
               </label>
             )}
             {composing === 'call' && (
@@ -1347,6 +1400,11 @@ export default function Timeline({
             item.duration_min != null && <span>{item.duration_min} min</span>
           )}
           {item.outcome && <span data-testid="timeline-item-outcome">{outcomeLabel(item)}</span>}
+          {item.type === 'meeting' && invitedTo(item).length > 0 && (
+            <span className="atl-invited" data-testid="timeline-meeting-invited" title={invitedTo(item).join(', ')}>
+              {ti('invited', { to: invitedTo(item).join(', ') })}
+            </span>
+          )}
           {item.external && item.from_email && <span className="tl-from">{item.from_email}</span>}
           {!item.external && item.type === 'meeting' && zoomOn && !/zoom\.us\//.test(item.body) && (
             <button type="button" className="icon-btn" onClick={() => createZoom(item.id)} disabled={zoomBusy !== null} aria-busy={zoomBusy === item.id || undefined}>

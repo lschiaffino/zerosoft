@@ -123,6 +123,14 @@
 .atl-autoassoc-kind { color: var(--brand-gray-2); flex: none; }
 .atl-autoassoc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* Reunión: invitación de calendario. */
+.atl-invite { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.atl-invite-toggle { align-self: flex-start; }
+.atl-invite-guests { max-width: 440px; }
+.atl-invite-guests .input { width: 100%; min-width: 0; }
+.atl-invite-hint { margin: 0; font-size: 12px; color: var(--brand-gray-2); max-width: 60ch; }
+.atl-invited { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Grupos y tarjetas. */
 .atl-list { gap: 8px; }
 .atl-group-title { margin: 0; font-family: var(--font-data); font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--brand-gray-2); }
