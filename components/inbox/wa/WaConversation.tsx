@@ -1105,6 +1105,8 @@ const WaConversation = forwardRef<
         data-status={m.fromMe ? m.status : undefined}
         data-unsent={isTempId(m.id) ? 'true' : undefined}
         data-line={lineNames.size > 1 ? lineOf(m) : undefined}
+        // El mensaje al que llevó el link (?m=): el resaltado se va a los 3 s, esta marca queda mientras el chat esté abierto ahí.
+        data-focus-target={detail.focus && has(detail.focus) ? 'true' : undefined}
         className={`gr-msg gr-msg-${dir}${m.revoked ? ' is-deleted' : ''}${cont ? ' is-cont' : ' has-tail'}${bigEmoji || sticker ? ' is-bare' : ''}${reactions.length ? ' has-reactions' : ''}${groupIn ? ' has-avatar' : ''}${has(flash) ? ' is-target' : ''}${has(hitId) ? ' ib-msg-hit' : ''}${selected ? ' is-selected' : ''}${selecting && !canPickMsg(m, selection.forwardOnly) ? ' is-unpickable' : ''}`}
         onContextMenu={(e) => {
           // Un enlace guarda su menú del navegador; el de una burbuja que todavía no salió (la copia local de un
