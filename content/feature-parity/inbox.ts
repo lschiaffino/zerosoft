@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-18',
+  lastReviewed: '2026-12-19',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -251,6 +251,14 @@ const parity: ProductParity = {
         'Like the short link in WhatsApp Business, per connected WhatsApp number in Settings: a wa.me link with an optional message that shows up already written (saved on the device), to copy or open, and a QR code to download as PNG. The same in Lines',
         'Como el link corto de WhatsApp Business, por número de WhatsApp conectado en Ajustes: un link wa.me con un mensaje opcional que ya aparece escrito (guardado en el dispositivo), para copiar o abrir, y un código QR para descargar en PNG. Lo mismo en Lines',
         'Como o link curto do WhatsApp Business, por número de WhatsApp conectado em Configurações: um link wa.me com uma mensagem opcional que já aparece escrita (salva no dispositivo), para copiar ou abrir, e um código QR para baixar em PNG. O mesmo no Lines',
+      ],
+    }),
+    row('wa-signature', 'writing', ['Sign WhatsApp messages with your name', 'Firmar los mensajes de WhatsApp con tu nombre', 'Assinar as mensagens do WhatsApp com seu nome'], 'have', {
+      competitorHas: false,
+      detail: [
+        'Off by default; turn it on in Settings › Display (per person, the same in Lines). Texts, captions and scheduled messages go out with your name in bold on the first line ("*Ana:*"), useful on a number the team shares. The name starts as your first name and can be changed there. Undo send gives back the text without the signature',
+        'Apagada por defecto; se prende en Ajustes › Visualización (por persona, la misma en Lines). Textos, pies de archivos y mensajes programados salen con tu nombre en negrita en la primera línea ("*Ana:*"), útil en un número que comparte el equipo. El nombre arranca con tu primer nombre y se cambia ahí. Deshacer envío devuelve el texto sin la firma',
+        'Desligada por padrão; ative em Configurações › Visualização (por pessoa, a mesma no Lines). Textos, legendas de arquivos e mensagens agendadas saem com seu nome em negrito na primeira linha ("*Ana:*"), útil em um número que a equipe compartilha. O nome começa com seu primeiro nome e pode ser mudado ali. Desfazer envio devolve o texto sem a assinatura',
       ],
     }),
     row('wa-compose-format', 'writing', ['Format text while writing a WhatsApp message', 'Dar formato al escribir un mensaje de WhatsApp', 'Formatar o texto ao escrever uma mensagem do WhatsApp'], 'have', {

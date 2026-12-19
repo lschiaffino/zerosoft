@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-12-18',
+  lastReviewed: '2026-12-19',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -165,6 +165,13 @@ const parity: ProductParity = {
         'Share availability in the + menu of a chat or with /availability: the free times of your next working days, from 9:00 to 18:00 without what is busy in the calendars you connected in Cal and your Cal bookings. Pick some, see the text, and Insert puts it in the field with your time zone; nothing is sent on its own. The same in Inbox. Tested with Cal blocks and a simulated Google Calendar',
         'Compartir disponibilidad en el menú + de un chat o con /disponibilidad: los horarios libres de tus próximos días hábiles, de 9 a 18 sin lo ocupado en los calendarios que conectaste en Cal ni tus reservas de Cal. Elegís algunos, mirás el texto e Insertar lo pone en el campo con tu zona horaria; no sale nada solo. Lo mismo en Inbox. Probado con bloqueos de Cal y un Google Calendar simulado',
         'Compartilhar disponibilidade no menu + de uma conversa ou com /disponibilidade: os horários livres dos seus próximos dias úteis, das 9 às 18 sem o que está ocupado nas agendas que você conectou no Cal nem suas reservas do Cal. Você escolhe alguns, vê o texto e Inserir coloca no campo com o seu fuso horário; nada sai sozinho. O mesmo no Inbox. Testado com bloqueios do Cal e um Google Agenda simulado',
+      ],
+    }),
+    row('sign-messages', 'inbox', ['Sign messages with your name', 'Firmar los mensajes con tu nombre', 'Assinar as mensagens com seu nome'], 'have', {
+      detail: [
+        'Off by default; turn it on in Settings › Appearance › Display (per person, the same in Inbox). What you send on WhatsApp goes out with your name in bold on the first line ("*Ana:*"), so the customer knows who on the team is answering: texts, captions of files and scheduled messages. The name starts as your first name and can be changed there; internal notes, stickers and voice notes are not signed. Undo send gives back the text without the signature',
+        'Apagada por defecto; se prende en Ajustes › Apariencia › Visualización (por persona, la misma en Inbox). Lo que mandás por WhatsApp sale con tu nombre en negrita en la primera línea ("*Ana:*"), así el cliente sabe quién del equipo le responde: textos, pies de archivos y mensajes programados. El nombre arranca con tu primer nombre y se cambia ahí; las notas internas, los stickers y las notas de voz no se firman. Deshacer envío devuelve el texto sin la firma',
+        'Desligada por padrão; ative em Configurações › Aparência › Visualização (por pessoa, a mesma no Inbox). O que você envia pelo WhatsApp sai com seu nome em negrito na primeira linha ("*Ana:*"), assim o cliente sabe quem da equipe está respondendo: textos, legendas de arquivos e mensagens agendadas. O nome começa com seu primeiro nome e pode ser mudado ali; notas internas, figurinhas e notas de voz não são assinadas. Desfazer envio devolve o texto sem a assinatura',
       ],
     }),
     row('undo-send', 'inbox', ['Undo send', 'Deshacer envío', 'Desfazer envio'], 'better', {

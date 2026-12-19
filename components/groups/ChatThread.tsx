@@ -65,6 +65,7 @@ import { useEmojiSuggest } from './wa/useEmojiSuggest';
 import UndoSendBar from '@/components/chat-style/UndoSendBar';
 import ChatViewers from './wa/ChatViewers';
 import { useChatDisplay } from '@/components/chat-style/ChatStyle';
+import { signBody, signatureOf } from '@/lib/chat-display';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import { AttachPreview, EmojiPicker, MediaViewer, MessageInfo, preloadChatPanels, preloadEmoji } from './wa/lazy-panels';
 import { AvailabilityDialog, ContactPicker, EventDialog, HubspotDock, MuteDialog, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from './wa/lazy-dialogs';
@@ -447,8 +448,11 @@ export default function ChatThread(props: ThreadProps) {
   const [voiceLater, setVoiceLater] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const draftKey = linesDraftKey(props.me, props.chat.id);
-  // Deshacer envío (Ajustes › Visualización): cuánto espera un texto antes de salir.
-  const undoMs = undoSendMs(useChatDisplay().undoSend);
+  // Deshacer envío (Ajustes › Visualización): cuánto espera un texto antes de salir. Firma: el nombre en negrita arriba
+  // de lo que sale a WhatsApp (textos, pies de archivos y programados; las notas internas no).
+  const chatDisplay = useChatDisplay();
+  const undoMs = undoSendMs(chatDisplay.undoSend);
+  const signature = signatureOf(chatDisplay);
   const openChatId = useRef(props.chat.id);
   openChatId.current = props.chat.id;
   // Desde el clic en otro chat hasta que se abre, este composer queda en pausa.
@@ -1061,7 +1065,7 @@ export default function ChatThread(props: ThreadProps) {
           chatId: chat.id,
           ...(via ? { via } : {}),
           replyToId: i === 0 ? base.replyToId : null,
-          body: withCaption ? caption : '',
+          body: withCaption ? signBody(caption, signature) : '',
           ...(withCaption && out ? { mentions: out.mentions } : {}),
           file: f.file,
           preview: f.preview,
@@ -1105,7 +1109,7 @@ export default function ChatThread(props: ThreadProps) {
    * componente (./optimistic.ts): si falla cuando ya se abrió otro chat, al volver a este la burbuja sigue acá.
    */
   function sendTextNow(body: string, replyToId: string | null, mentions: string[] = [], noPreview = false, undoable?: string) {
-    const cid = unsentLines.add({ chatId: chat.id, body, replyToId, ...(mentions.length ? { mentions } : {}), ...(noPreview ? { noPreview: true } : {}), ...(via ? { via } : {}) }).clientId;
+    const cid = unsentLines.add({ chatId: chat.id, body: signBody(body, signature), replyToId, ...(mentions.length ? { mentions } : {}), ...(noPreview ? { noPreview: true } : {}), ...(via ? { via } : {}) }).clientId;
     // Deshacer envío: la burbuja ya está; sale cuando se cumple el tiempo. Sin red va directo a la cola de siempre.
     if (undoable === undefined || undoMs <= 0 || isOffline()) return void sendLinesText(cid);
     const chatId = chat.id;
@@ -1751,7 +1755,7 @@ export default function ChatThread(props: ThreadProps) {
     const quote = replyTo;
     const mentions = d.mentions;
     const res = await api<{ id: string }>('/api/groups/broadcasts', {
-      body: { chatIds: [chat.id], body: d.body, media: d.media, scheduledAt: iso, kind: 'scheduled', replyToId: quote?.id ?? null, ...(mentions.length ? { mentions } : {}) },
+      body: { chatIds: [chat.id], body: signBody(d.body, signature), media: d.media, scheduledAt: iso, kind: 'scheduled', replyToId: quote?.id ?? null, ...(mentions.length ? { mentions } : {}) },
     });
     if (!res.data) return showToast(errText(res.error), true);
     const id = res.data.id;

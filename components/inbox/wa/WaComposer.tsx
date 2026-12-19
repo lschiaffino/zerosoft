@@ -39,6 +39,7 @@ import { keepFocus } from '@/components/groups/wa/keyboard';
 import { phoneLabel } from './util';
 import UndoSendBar from '@/components/chat-style/UndoSendBar';
 import { useChatDisplay } from '@/components/chat-style/ChatStyle';
+import { signBody, signatureOf } from '@/lib/chat-display';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import InstantReplies from '../InstantReplies';
 
@@ -175,7 +176,10 @@ const WaComposer = forwardRef<
   latest.current.text = text;
   latest.current.threadId = thread.id;
   // Deshacer envío (Ajustes › Visualización): cuánto espera lo que se manda antes de salir.
-  const undoMs = undoSendMs(useChatDisplay().undoSend);
+  const chatDisplay = useChatDisplay();
+  const undoMs = undoSendMs(chatDisplay.undoSend);
+  // Firma (Ajustes › Visualización): el nombre en negrita arriba de lo que sale a WhatsApp.
+  const signature = signatureOf(chatDisplay);
   useEffect(() => {
     const l = latest.current;
     l.mounted = true;
@@ -205,7 +209,7 @@ const WaComposer = forwardRef<
   /** Programar lo escrito: en un grupo, con las menciones (al salir "@Nombre" pasa a "@<teléfono>", como al mandar ya). */
   const later = () => {
     const out = text.trim();
-    onSendLater(out, mentionPool ? waMentionPicks(out, mentionPool) : []);
+    onSendLater(signBody(out, signature), mentionPool ? waMentionPicks(out, mentionPool) : []);
   };
   const mentionHits = useMemo(() => (mentionPool && !editing ? findMentionHits(text, mentionPool) : []), [text, mentionPool, editing]);
   const mentionQuery = mentionPool && !editing ? mentionQueryAt(text, caret) : null;
@@ -249,7 +253,10 @@ const WaComposer = forwardRef<
     // Mandado: la lista sale de la búsqueda, como WhatsApp (lib/ui/chat-sent.ts).
     notifyChatSent(thread.id);
     // Menciones: "@Ana" sale como "@5491…" con la lista de teléfonos (WhatsApp la muestra con el nombre).
-    const { body: out, mentions } = mentionPool ? serializeWaMentions(body, mentionPool) : { body, mentions: [] as string[] };
+    const plain = mentionPool ? serializeWaMentions(body, mentionPool) : { body, mentions: [] as string[] };
+    // Con firma, lo que sale (y la burbuja que aparece ya) lleva el nombre arriba; lo que vuelve al campo, no.
+    const out = signBody(plain.body, signature);
+    const mentions = plain.mentions;
     // La vista previa del link que la persona sacó antes de mandar no sale.
     const noPreview = !linkPv.linkPreview;
     // Texto solo (sin responder a otro): la burbuja aparece ya y el envío sigue por detrás, en orden; el campo queda
@@ -271,7 +278,7 @@ const WaComposer = forwardRef<
       // El mismo texto que no salió, mandado de nuevo: el mismo clientId (si en verdad había salido, no se duplica).
       const clientId = retryIds.current.get(out) ?? newClientId();
       retryIds.current.delete(out);
-      const temp = tempInboxMessage(clientId, body, noPreview);
+      const temp = tempInboxMessage(clientId, signBody(body, signature), noPreview);
       const threadId = thread.id;
       pendingSends.emit({ type: 'add', threadId, message: temp });
       // Velocidad (lib/speed/client.ts): de Enter (o el botón) a la burbuja a la vista.
@@ -364,7 +371,7 @@ const WaComposer = forwardRef<
     ai.clearUndo();
     if (replyToId) onCancelBanner();
     onSent(r.data.messages);
-  }, [text, busy, disabled, editing, thread.id, via, replyToId, onSaveEdit, onCancelBanner, onSent, onError, ai.clearUndo, linkPv.linkPreview, linkPv.reset, mentionPool, undoMs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text, busy, disabled, editing, thread.id, via, replyToId, onSaveEdit, onCancelBanner, onSent, onError, ai.clearUndo, linkPv.linkPreview, linkPv.reset, mentionPool, undoMs, signature]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Un sticker del panel de emojis (pestaña Stickers): sale por la cola del chat, como respuesta si hay una cita. */
   const sendSticker = async (stickerId: string): Promise<boolean> => {

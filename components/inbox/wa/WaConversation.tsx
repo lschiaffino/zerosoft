@@ -51,6 +51,7 @@ import { mentionLabels, replaceMentions } from '@/lib/wa-mentions';
 import type { MentionLabels } from '@/components/groups/wa/RichText';
 import { swipeAndHold } from './gestures';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
+import { signBody, signatureOf } from '@/lib/chat-display';
 import LinkPreview from '@/components/groups/wa/LinkPreview';
 import type { InviteJoin } from '@/components/groups/wa/InviteCard';
 import { inviteLinks } from '@/lib/wa-invite';
@@ -180,7 +181,9 @@ const WaConversation = forwardRef<
   const tsheet = useTranslations('groups.wa.contactSheet');
   const gt = useTranslations('groups.thread');
   const router = useRouter();
-  const { style: chatStyle, setStyle: setChatStyle } = useChatStyle();
+  const { style: chatStyle, setStyle: setChatStyle, display: chatDisplay } = useChatStyle();
+  // Firma (Ajustes › Visualización): el pie del archivo programado la lleva, como lo que sale ya.
+  const signature = signatureOf(chatDisplay);
   const locale = useLocale();
   const { thread, messages, scheduled } = detail;
   const wa = detail.wa ?? null;
@@ -1701,7 +1704,7 @@ const WaConversation = forwardRef<
                   // Un archivo, con su pie (y sus menciones en un grupo): se programa como el primer mensaje.
                   const it = tray.items.length === 1 ? tray.items[0] : null;
                   if (!it) return;
-                  props.onSendLater((it.caption ?? '').trim(), it.captionOut?.picks ?? [], { file: it.file, onScheduled: tray.clear });
+                  props.onSendLater(signBody((it.caption ?? '').trim(), signature), it.captionOut?.picks ?? [], { file: it.file, onScheduled: tray.clear });
                 }
           }
         />
