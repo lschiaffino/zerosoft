@@ -577,7 +577,7 @@ export default async function ContactDetailPage(props: {
     </>
   );
 
-  // Como HubSpot: lo que se registra acá también va a la empresa principal y al deal abierto más reciente.
+  // Como HubSpot: lo que se registra acá también va a la empresa principal y a los cinco deals abiertos más recientes.
   const openStageIds = new Set(pipelines.flatMap((p) => p.stages.filter((st) => !st.is_won && !st.is_lost).map((st) => st.id)));
   const autoAssociations = pickAutoAssociations(company ? { id: company.id, name: company.name } : null, deals, openStageIds);
 

@@ -30,7 +30,7 @@
  */
 import { getDb, type Db } from './db';
 import { syncContactPrimary, syncDealPrimary } from './crm-assoc';
-import { activityDatesUpdateSql, type ActivityDateTable } from './crm-activity-dates';
+import { ACTIVITY_DATES_CURRENT, activityDatesUpdateSql, type ActivityDateTable } from './crm-activity-dates';
 import { hiddenPipelinesOf, ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { privateChatMarker } from './crm-chat-privacy';
 import { emailFreeSql, findContactByEmail } from './crm-contact-email';
@@ -481,7 +481,7 @@ export async function restoreTrash(
   // Las fechas de actividad guardadas pueden haber quedado viejas.
   for (const [t, ids] of Object.entries(dated) as Array<[ActivityDateTable, Set<string>]>) {
     for (const part of chunks([...ids])) {
-      await db.prepare(activityDatesUpdateSql(t, `id IN (${part.map(() => '?').join(',')})`)).run(...part);
+      await db.prepare(activityDatesUpdateSql(t, `id IN (${part.map(() => '?').join(',')})`, ACTIVITY_DATES_CURRENT)).run(...part);
     }
   }
   if (entry.entity === 'object_record') {

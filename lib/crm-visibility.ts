@@ -678,6 +678,10 @@ export interface WriteRefs {
   companyIds?: readonly string[] | null;
   parentCompanyId?: string | null;
   dealId?: string | null;
+  /** Actividades: más contactos, empresas y deals (lib/crm-activity-links.ts). */
+  extraContactIds?: readonly string[] | null;
+  extraCompanyIds?: readonly string[] | null;
+  extraDealIds?: readonly string[] | null;
   leadId?: string | null;
   ticketId?: string | null;
   objectRecordId?: string | null;
@@ -743,6 +747,9 @@ export async function assertVisibleRefs(
   await all('crm_companies', [refs.companyId, ...(refs.companyIds ?? [])], 'invalid_company');
   await all('crm_companies', [refs.parentCompanyId], 'invalid_company');
   await all('crm_deals', [refs.dealId], 'invalid_deal');
+  await all('crm_contacts', [...(refs.extraContactIds ?? [])], 'invalid_contact');
+  await all('crm_companies', [...(refs.extraCompanyIds ?? [])], 'invalid_company');
+  await all('crm_deals', [...(refs.extraDealIds ?? [])], 'invalid_deal');
   if (refs.leadId && !(await canSeeOwnedRow(workspaceId, 'crm_leads', refs.leadId, scope, db))) throw new CrmRefError('invalid_lead');
   if (refs.ticketId && !(await canSeeOwnedRow(workspaceId, 'crm_tickets', refs.ticketId, scope, db))) throw new CrmRefError('invalid_ticket');
   if (refs.objectRecordId && !(await canSeeOwnedRow(workspaceId, 'crm_object_records', refs.objectRecordId, scope, db))) {
