@@ -67,7 +67,8 @@ interface Drag {
  * objetivo que se arrastran o estiran para cambiar fechas, milestones como
  * rombos, línea de hoy y zoom por semanas, meses o trimestres. Las
  * dependencias entre projects van como líneas del final del que bloquea al
- * inicio del bloqueado, en rojo cuando las fechas no las respetan.
+ * inicio del bloqueado (o desde/hasta el rombo del milestone al que esté
+ * anclada), en rojo cuando las fechas no las respetan.
  */
 export default function Roadmap() {
   const t = useTranslations('trackPlanning');
@@ -244,16 +245,22 @@ export default function Roadmap() {
       if (!a || !b || y1 === undefined || y2 === undefined) return [];
       const da = datesOf(a);
       const db = datesOf(b);
-      const x1 = xOf(addDays(da.e, 1));
-      const x2 = xOf(db.s);
+      // Anclada a un milestone con fecha: la punta sale de (o llega a) su rombo en lugar del final (o inicio) de la barra.
+      const ma = d.blocker_milestone_id ? a.milestones.find((m) => m.id === d.blocker_milestone_id && m.date) : undefined;
+      const mb = d.blocked_milestone_id ? b.milestones.find((m) => m.id === d.blocked_milestone_id && m.date) : undefined;
+      const fromDate = ma ? (ma.date as Date) : da.e;
+      const toDate = mb ? (mb.date as Date) : db.s;
+      const x1 = ma ? xOf(fromDate) + dayPx / 2 : xOf(addDays(da.e, 1));
+      const x2 = mb ? xOf(toDate) + dayPx / 2 : xOf(db.s);
       const bend = Math.max(16, Math.min(48, Math.abs(x2 - x1) / 2));
       return [
         {
           key: `${d.blocker_id}-${d.blocked_id}`,
           d: `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`,
-          conflict: dependencyConflict(ymd(da.e), ymd(db.s)),
-          from: a.name,
-          to: b.name,
+          conflict: dependencyConflict(ymd(fromDate), ymd(toDate)),
+          anchored: !!(ma || mb),
+          from: ma ? `${a.name} · ${ma.name}` : a.name,
+          to: mb ? `${b.name} · ${mb.name}` : b.name,
         },
       ];
     });
@@ -464,6 +471,7 @@ export default function Roadmap() {
                         data-testid="tp-dep-line"
                         data-dep-key={l.key}
                         data-conflict={l.conflict ? '1' : '0'}
+                        data-anchored={l.anchored ? '1' : '0'}
                       >
                         <title>{t(l.conflict ? 'roadmap.depLineConflict' : 'roadmap.depLine', { from: l.from, to: l.to })}</title>
                       </path>

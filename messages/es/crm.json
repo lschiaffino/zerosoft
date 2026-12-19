@@ -6949,6 +6949,8 @@
       "last": "Último toque",
       "linear": "Lineal",
       "u_shaped": "En U",
+      "w_shaped": "En W",
+      "full_path": "Recorrido completo",
       "time_decay": "Decaimiento temporal"
     },
     "modelsShort": {
@@ -6956,6 +6958,8 @@
       "last": "Último",
       "linear": "Lineal",
       "u_shaped": "En U",
+      "w_shaped": "En W",
+      "full_path": "Completo",
       "time_decay": "Decaim."
     },
     "modelDesc": {
@@ -6963,6 +6967,8 @@
       "last": "Todo el crédito va al último punto de contacto antes de la conversión.",
       "linear": "Cada punto de contacto recibe la misma parte del crédito.",
       "u_shaped": "40% al primer punto de contacto, 40% al último y 20% repartido entre los del medio.",
+      "w_shaped": "30% al primer punto de contacto, 30% al último antes de crearse el contacto, 30% al último antes de crearse el deal y 10% repartido entre el resto.",
+      "full_path": "22,5% al primer punto de contacto y a los últimos antes de crearse el contacto, de crearse el deal y de ganarse, y 10% repartido entre el resto.",
       "time_decay": "Los puntos de contacto más cercanos a la conversión reciben más crédito: la mitad por cada 7 días antes."
     },
     "dimensions": {

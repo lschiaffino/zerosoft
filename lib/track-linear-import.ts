@@ -257,14 +257,18 @@ export interface LinearRelationItem {
 /**
  * Dependencia entre projects de Linear (ProjectRelation): el project de
  * origen bloquea al relacionado. Linear la puede anclar a un milestone de
- * cualquiera de los dos; Track la guarda entre los projects enteros.
+ * cualquiera de los dos, y Track la ancla igual (al milestone importado).
  */
 export interface LinearPlanDependencyItem {
   extId: string;
   blockerExtId: string;
   blockedExtId: string;
-  /** Estaba anclada a un milestone en Linear (en Track queda entre los projects). */
+  /** Estaba anclada a un milestone en Linear. */
   milestoneAnchored: boolean;
+  /** Milestone de Linear del que bloquea donde se ancla (en lugar de su final). */
+  blockerMilestoneExtId?: string | null;
+  /** Milestone de Linear del bloqueado donde se ancla (en lugar de su inicio). */
+  blockedMilestoneExtId?: string | null;
   createdAt: string | null;
 }
 
@@ -442,6 +446,8 @@ function nodeToItems(phase: LinearPhase, n: any): Array<{ kind: string; data: un
             blockerExtId: String(n.project.id),
             blockedExtId: String(n.relatedProject.id),
             milestoneAnchored: !!(n.projectMilestone?.id || n.relatedProjectMilestone?.id),
+            blockerMilestoneExtId: n.projectMilestone?.id ? String(n.projectMilestone.id) : null,
+            blockedMilestoneExtId: n.relatedProjectMilestone?.id ? String(n.relatedProjectMilestone.id) : null,
             createdAt: normalizeDate(n.createdAt),
           } satisfies LinearPlanDependencyItem,
         },

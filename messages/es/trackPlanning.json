@@ -319,7 +319,20 @@
     "depStarts": "Empieza el {date}",
     "depExists": "Estos projects ya dependen uno del otro.",
     "depCycle": "Eso armaría un círculo: el otro project ya espera a este.",
-    "depLoading": "Cargando projects…"
+    "depLoading": "Cargando projects…",
+    "depAnchorButton": "Anclar a un milestone la dependencia con {name}",
+    "depAnchorBlocker": "{name} tiene que llegar a",
+    "depAnchorBlocked": "antes de que {name} llegue a",
+    "depAnchorEnd": "Su final",
+    "depAnchorStart": "Su inicio",
+    "depAnchorEndShort": "final",
+    "depAnchorStartShort": "inicio",
+    "depAnchorSummary": "{from} → {to}",
+    "depAnchorNoMilestones": "Ninguno de los dos projects tiene milestones todavía. Sumalos en Milestones para anclar esta dependencia.",
+    "depThisProject": "Este project",
+    "depMilestoneOption": "{name} · {date}",
+    "depMilestoneOn": "{name} · {date}",
+    "depConflictAnchored": "Las fechas no cierran"
   },
   "updates": {
     "composerTitle": "Nuevo update",

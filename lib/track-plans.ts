@@ -862,6 +862,9 @@ export async function updatePlanMilestone(
 export async function deletePlanMilestone(id: string): Promise<void> {
   const db = getDb();
   await db.prepare('UPDATE track_issues SET plan_milestone_id = NULL WHERE plan_milestone_id = ?').run(id);
+  // Una dependencia anclada a este milestone vuelve al project entero.
+  await db.prepare('UPDATE track_plan_dependencies SET blocker_milestone_id = NULL WHERE blocker_milestone_id = ?').run(id);
+  await db.prepare('UPDATE track_plan_dependencies SET blocked_milestone_id = NULL WHERE blocked_milestone_id = ?').run(id);
   await db.prepare('DELETE FROM track_plan_milestones WHERE id = ?').run(id);
 }
 

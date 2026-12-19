@@ -139,11 +139,15 @@ describe('track import de Linear: workspace entero', () => {
     const metaRow = (await db.prepare("SELECT meta FROM track_plan_updates WHERE plan_id = ? AND body LIKE 'Kickoff%'").get(plan.id)) as { meta: string };
     expect(JSON.parse(metaRow.meta).importedAuthor).toMatchObject({ name: 'Bo Lindqvist' });
 
-    // Dependencias entre projects: Mobile bloquea a Billing; la anclada al milestone Beta entre los mismos dos no se repite.
+    // Dependencias entre projects: el milestone Beta de Mobile bloquea a Billing (anclada como en Linear); la otra entre los mismos dos no se repite.
     const deps = (await db
-      .prepare('SELECT a.name AS blocker, b.name AS blocked, d.created_by FROM track_plan_dependencies d JOIN track_plans a ON a.id = d.blocker_id JOIN track_plans b ON b.id = d.blocked_id WHERE a.owner_id = ?')
+      .prepare(
+        `SELECT a.name AS blocker, b.name AS blocked, d.created_by, m.name AS blocker_milestone, d.blocked_milestone_id FROM track_plan_dependencies d
+         JOIN track_plans a ON a.id = d.blocker_id JOIN track_plans b ON b.id = d.blocked_id
+         LEFT JOIN track_plan_milestones m ON m.id = d.blocker_milestone_id AND m.plan_id = d.blocker_id WHERE a.owner_id = ?`,
+      )
       .all(u.id)) as Row[];
-    expect(deps).toEqual([{ blocker: 'Mobile app v2', blocked: 'Billing revamp', created_by: u.id }]);
+    expect(deps).toEqual([{ blocker: 'Mobile app v2', blocked: 'Billing revamp', created_by: u.id, blocker_milestone: 'Beta', blocked_milestone_id: null }]);
     const depEvents = (await db.prepare("SELECT meta FROM track_plan_events WHERE plan_id = ? AND type = 'dependency_added'").all(plan.id)) as Array<{ meta: string }>;
     expect(depEvents.map((e) => JSON.parse(e.meta))).toEqual([{ type: 'blocking', name: 'Billing revamp' }]);
 

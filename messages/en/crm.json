@@ -6949,6 +6949,8 @@
       "last": "Last touch",
       "linear": "Linear",
       "u_shaped": "U-shaped",
+      "w_shaped": "W-shaped",
+      "full_path": "Full path",
       "time_decay": "Time decay"
     },
     "modelsShort": {
@@ -6956,6 +6958,8 @@
       "last": "Last",
       "linear": "Linear",
       "u_shaped": "U-shaped",
+      "w_shaped": "W-shaped",
+      "full_path": "Full path",
       "time_decay": "Decay"
     },
     "modelDesc": {
@@ -6963,6 +6967,8 @@
       "last": "All the credit goes to the last touchpoint before the conversion.",
       "linear": "Every touchpoint gets the same share of the credit.",
       "u_shaped": "40% to the first touchpoint, 40% to the last and 20% split across the ones in between.",
+      "w_shaped": "30% to the first touchpoint, 30% to the last one before the contact was created, 30% to the last one before the deal was created and 10% split across the rest.",
+      "full_path": "22.5% each to the first touchpoint and to the last ones before the contact was created, before the deal was created and before it was won, and 10% split across the rest.",
       "time_decay": "Touchpoints closer to the conversion get more credit: half as much for every 7 days earlier."
     },
     "dimensions": {

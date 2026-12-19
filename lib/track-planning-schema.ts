@@ -131,7 +131,14 @@ export const planFollowSchema = z.object({ following: z.boolean() });
  */
 export const PLAN_DEPENDENCY_TYPES = ['blocked_by', 'blocking'] as const;
 export type PlanDependencyType = (typeof PLAN_DEPENDENCY_TYPES)[number];
-export const planDependencySchema = z.object({ otherId: id, type: z.enum(PLAN_DEPENDENCY_TYPES) });
+export const planDependencySchema = z.object({
+  otherId: id,
+  type: z.enum(PLAN_DEPENDENCY_TYPES),
+  /** Ancla del lado del que bloquea: un milestone suyo en lugar de su final (null = el project entero). */
+  blockerMilestoneId: id.nullish(),
+  /** Ancla del lado del bloqueado: un milestone suyo en lugar de su inicio (null = el project entero). */
+  blockedMilestoneId: id.nullish(),
+});
 
 /**
  * Documento de un project o iniciativa: `pageId` suma una página de Docs que

@@ -282,11 +282,11 @@ const parity: ProductParity = {
       area: 'planning',
       label: { en: 'Dependencies between projects', es: 'Dependencias entre projects', pt: 'Dependências entre projects' },
       detail: {
-        en: 'Blocked by and blocking on the project page, with a warning when the blocking project ends after the blocked one starts; lines between bars on the roadmap, red when the dates do not fit, that follow a bar while it is dragged; no loops. The Linear importer brings them (one anchored to a milestone stays between the whole projects). Missing next to Linear: dependencies anchored to a milestone',
-        es: 'Bloqueado por y bloquea a en la página del project, con aviso cuando el que bloquea termina después de que empieza el bloqueado; líneas entre barras en el roadmap, en rojo cuando las fechas no cierran, que siguen a la barra mientras se arrastra; sin círculos. El importador de Linear las trae (una anclada a un milestone queda entre los projects enteros). Falta frente a Linear: dependencias ancladas a un milestone',
-        pt: 'Bloqueado por e bloqueia na página do project, com aviso quando o que bloqueia termina depois que o bloqueado começa; linhas entre barras no roadmap, em vermelho quando as datas não batem, que acompanham a barra enquanto é arrastada; sem ciclos. O importador do Linear as traz (uma ancorada a um milestone fica entre os projects inteiros). Falta em relação ao Linear: dependências ancoradas a um milestone',
+        en: 'Blocked by and blocking on the project page, with a warning when the blocking project ends after the blocked one starts; lines between bars on the roadmap, red when the dates do not fit, that follow a bar while it is dragged; no loops. Either side can be anchored to a milestone (the blocking project reaching a milestone instead of its end, the blocked one before a milestone instead of its start), and the warning and the roadmap line use those dates. The Linear importer brings them with their milestone anchors',
+        es: 'Bloqueado por y bloquea a en la página del project, con aviso cuando el que bloquea termina después de que empieza el bloqueado; líneas entre barras en el roadmap, en rojo cuando las fechas no cierran, que siguen a la barra mientras se arrastra; sin círculos. Cada punta se puede anclar a un milestone (el que bloquea llegando a un milestone en lugar de su final, el bloqueado antes de un milestone en lugar de su inicio), y el aviso y la línea del roadmap usan esas fechas. El importador de Linear las trae con sus anclas a milestones',
+        pt: 'Bloqueado por e bloqueia na página do project, com aviso quando o que bloqueia termina depois que o bloqueado começa; linhas entre barras no roadmap, em vermelho quando as datas não batem, que acompanham a barra enquanto é arrastada; sem ciclos. Cada ponta pode ser ancorada a um milestone (o que bloqueia chegando a um milestone em vez do seu fim, o bloqueado antes de um milestone em vez do seu início), e o aviso e a linha do roadmap usam essas datas. O importador do Linear as traz com as âncoras em milestones',
       },
-      status: 'partial',
+      status: 'have',
       competitorHas: true,
     },
     {

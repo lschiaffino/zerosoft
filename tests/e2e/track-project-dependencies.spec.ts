@@ -111,7 +111,87 @@ test('Dependencias de project: sumar con mouse y teclado, conflicto de fechas, r
   }
 });
 
+test('Dependencias ancladas a un milestone: elegir con mouse y teclado, conflicto por esas fechas, roadmap y Esc', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tag = uid();
+  const blocker = await ok<{ id: string }>(request.post('/api/track/plans', { data: { name: `Anchor API ${tag}`, status: 'in_progress', startDate: day(-2), targetDate: day(20) } }));
+  const blocked = await ok<{ id: string }>(request.post('/api/track/plans', { data: { name: `Anchor App ${tag}`, status: 'planned', startDate: day(8), targetDate: day(30) } }));
+  try {
+    const beta = await ok<{ id: string }>(request.post(`/api/track/plans/${blocker.id}/milestones`, { data: { name: `Beta ${tag}`, targetDate: day(5) } }));
+    const launch = await ok<{ id: string }>(request.post(`/api/track/plans/${blocked.id}/milestones`, { data: { name: `Launch ${tag}`, targetDate: day(15) } }));
+    await ok(request.post(`/api/track/plans/${blocked.id}/dependencies`, { data: { otherId: blocker.id, type: 'blocked_by' } }));
+
+    await page.goto(`/en/app/track/projects/${blocked.id}`, { waitUntil: 'networkidle' });
+    const card = page.getByTestId('tp-dependencies');
+    const row = card.getByTestId('tp-deps-blocked_by').getByTestId('tp-dep');
+    // Entera: API termina (día 20) después de que empieza App (día 8).
+    await expect(row).toHaveAttribute('data-conflict', '1');
+    await expect(row).toHaveAttribute('data-anchored', '0');
+    await expect(row.getByTestId('tp-dep-anchor')).toHaveCount(0);
+
+    // 1) Con el mouse: el rombo abre las anclas; Beta (día 5) del lado de API → sin conflicto.
+    const toggle = row.getByTestId('tp-dep-anchor-toggle');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const editor = row.getByTestId('tp-dep-anchors');
+    await expect(editor).toBeVisible();
+    const saved = page.waitForResponse((r) => r.url().endsWith(`/api/track/plans/${blocked.id}/dependencies`) && r.request().method() === 'PATCH');
+    await editor.getByTestId('tp-dep-anchor-blocker').selectOption(beta.id);
+    expect((await saved).ok()).toBe(true);
+    await expect(row).toHaveAttribute('data-anchored', '1');
+    await expect(row).toHaveAttribute('data-conflict', '0');
+    await expect(row.getByTestId('tp-dep-anchor')).toBeVisible();
+
+    // 2) Con el teclado: el lado de App a Launch (día 15); Beta (día 5) llega antes → sin conflicto. Esc cierra y vuelve el foco al rombo.
+    const blockedSelect = editor.getByTestId('tp-dep-anchor-blocked');
+    await blockedSelect.focus();
+    const saved2 = page.waitForResponse((r) => r.url().endsWith(`/api/track/plans/${blocked.id}/dependencies`) && r.request().method() === 'PATCH');
+    await blockedSelect.selectOption(launch.id);
+    expect((await saved2).ok()).toBe(true);
+    await expect(blockedSelect).toHaveValue(launch.id);
+    await blockedSelect.focus();
+    await page.keyboard.press('Escape');
+    await expect(editor).toHaveCount(0);
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const deps = await ok<{ blockedBy: Array<{ blocker_milestone: { id: string } | null; blocked_milestone: { id: string } | null; conflict: boolean }> }>(
+      request.get(`/api/track/plans/${blocked.id}/dependencies`),
+    );
+    expect(deps.blockedBy[0]).toMatchObject({ blocker_milestone: { id: beta.id }, blocked_milestone: { id: launch.id }, conflict: false });
+
+    // 3) Desde el otro project se ve la misma ancla (bloquea a App).
+    await page.goto(`/en/app/track/projects/${blocker.id}`, { waitUntil: 'networkidle' });
+    const other = card.getByTestId('tp-deps-blocking').getByTestId('tp-dep');
+    await expect(other).toHaveAttribute('data-anchored', '1');
+
+    // 4) Roadmap: la línea sale del rombo de Beta y llega al de Launch, sin conflicto.
+    await page.goto('/en/app/track/roadmap?zoom=week', { waitUntil: 'networkidle' });
+    const line = page.locator(`[data-testid="tp-dep-line"][data-dep-key="${blocker.id}-${blocked.id}"]`);
+    await expect(line).toHaveAttribute('data-anchored', '1');
+    await expect(line).toHaveAttribute('data-conflict', '0');
+
+    // 5) Beta se corre al día 18, después de Launch (15): conflicto en la línea y en la página.
+    await ok(request.patch(`/api/track/plan-milestones/${beta.id}`, { data: { targetDate: day(18) } }));
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(line).toHaveAttribute('data-conflict', '1');
+    await page.goto(`/en/app/track/projects/${blocked.id}`, { waitUntil: 'networkidle' });
+    await expect(row).toHaveAttribute('data-conflict', '1');
+    await expect(row.getByTestId('tp-dep-conflict')).toBeVisible();
+
+    // 6) Volver al project entero desde el selector (opción vacía).
+    await row.getByTestId('tp-dep-anchor-toggle').click();
+    const saved3 = page.waitForResponse((r) => r.url().endsWith(`/api/track/plans/${blocked.id}/dependencies`) && r.request().method() === 'PATCH');
+    await row.getByTestId('tp-dep-anchor-blocker').selectOption('');
+    expect((await saved3).ok()).toBe(true);
+    await expect(row.getByTestId('tp-dep-anchor-blocker')).toHaveValue('');
+  } finally {
+    for (const p of [blocker, blocked]) await request.delete(`/api/track/plans/${p.id}`);
+  }
+});
+
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
 
 test('Dependencias de project en los cinco aspectos: página y roadmap, claro y oscuro, 1280 y 390', async ({ browser, request, baseURL }) => {
   test.setTimeout(600_000);
@@ -122,7 +202,9 @@ test('Dependencias de project en los cinco aspectos: página y roadmap, claro y 
   const blocked = await ok<{ id: string }>(request.post('/api/track/plans', { data: { name: `Looks blocked ${tag}`, status: 'planned', startDate: day(4), targetDate: day(18) } }));
   const after = await ok<{ id: string }>(request.post('/api/track/plans', { data: { name: `Looks after ${tag}`, startDate: day(20), targetDate: day(30) } }));
   await ok(request.post(`/api/track/plans/${blocked.id}/dependencies`, { data: { otherId: blocker.id, type: 'blocked_by' } }));
-  await ok(request.post(`/api/track/plans/${blocked.id}/dependencies`, { data: { otherId: after.id, type: 'blocking' } }));
+  // La de "after" anclada al milestone de Blocked (un nombre largo, para ver cómo se corta).
+  const ms = await ok<{ id: string }>(request.post(`/api/track/plans/${blocked.id}/milestones`, { data: { name: `Public beta with a long milestone name ${tag}`, targetDate: day(12) } }));
+  await ok(request.post(`/api/track/plans/${blocked.id}/dependencies`, { data: { otherId: after.id, type: 'blocking', blockerMilestoneId: ms.id } }));
   const combos: Array<{ look: (typeof LOOKS)[number]; theme: 'light' | 'dark'; phone: boolean }> = [
     { look: 'current', theme: 'light', phone: false },
     { look: 'current', theme: 'dark', phone: false },
@@ -142,7 +224,21 @@ test('Dependencias de project en los cinco aspectos: página y roadmap, claro y 
       const card = page.getByTestId('tp-dependencies');
       await expect(card.getByTestId('tp-dep')).toHaveCount(2);
       await card.scrollIntoViewIfNeeded();
+      const shot = `${look}-${theme}-${phone ? 390 : 1280}`;
       await check(page, `track deps ${look} ${theme} ${phone ? 390 : 1280} project`, { tap: phone });
+      // La anclada muestra su resumen; el rombo abre los dos selectores.
+      const anchoredRow = card.getByTestId('tp-deps-blocking').getByTestId('tp-dep');
+      await expect(anchoredRow).toHaveAttribute('data-anchored', '1');
+      await expect(anchoredRow.getByTestId('tp-dep-anchor')).toBeVisible();
+      await anchoredRow.getByTestId('tp-dep-anchor-toggle').click();
+      await expect(anchoredRow.getByTestId('tp-dep-anchors')).toBeVisible();
+      await expect(anchoredRow.getByTestId('tp-dep-anchor-blocker')).toHaveValue(ms.id);
+      await card.scrollIntoViewIfNeeded();
+      await check(page, `track deps ${look} ${theme} ${phone ? 390 : 1280} anchors`, { tap: phone });
+      if (SHOTS) await card.screenshot({ path: `${SHOTS}/track-deps-anchors-${shot}.png` });
+      // Esc con el foco en el rombo (recién tocado) también cierra.
+      await page.keyboard.press('Escape');
+      await expect(anchoredRow.getByTestId('tp-dep-anchors')).toHaveCount(0);
       await card.getByTestId('tp-dep-add-blocking').click();
       await expect(page.getByTestId('tp-dep-add-blocking-menu')).toBeVisible();
       await check(page, `track deps ${look} ${theme} ${phone ? 390 : 1280} picker`, { tap: phone });
@@ -152,6 +248,8 @@ test('Dependencias de project en los cinco aspectos: página y roadmap, claro y 
       await expect(page.locator(`[data-testid="tp-dep-line"][data-dep-key="${blocker.id}-${blocked.id}"]`)).toHaveCount(1);
       await page.getByTestId('tp-bar').filter({ hasText: `Looks blocked ${tag}` }).scrollIntoViewIfNeeded();
       await check(page, `track deps ${look} ${theme} ${phone ? 390 : 1280} roadmap`, { tap: phone });
+      await expect(page.locator(`[data-testid="tp-dep-line"][data-dep-key="${blocked.id}-${after.id}"]`)).toHaveAttribute('data-anchored', '1');
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/track-deps-roadmap-${shot}.png` });
       await ctx.close();
     }
   } finally {
