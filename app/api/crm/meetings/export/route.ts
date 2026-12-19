@@ -5,7 +5,7 @@ import { sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { requestLocale } from '@/lib/request-locale';
 import { crmError, forbidden, unauthorized } from '@/lib/crm-http';
-import { EXPORT_VIEW_CAP } from '@/lib/crm-list-matching';
+import { viewExportCap } from '@/lib/crm-export-cap';
 import { listViewContext, sessionViewViewer } from '@/lib/crm-views';
 import { isDefaultViewKey, resolveViewState, SAVED_VIEW_PARAM } from '@/lib/crm-views-shared';
 import { listMeetingsForExport } from '@/lib/crm-meetings-index';
@@ -49,6 +49,8 @@ export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!canExportCrm(user)) return forbidden();
+  // 10.000 en la descarga directa; más alto solo en el export por mail (lib/crm-export-jobs.ts).
+  const cap = viewExportCap();
 
   const sp = req.nextUrl.searchParams;
   const idsParam = sp.get('ids');
@@ -69,7 +71,7 @@ export async function GET(req: NextRequest) {
   const ctx = { workspaceId: user.id, personId: realUserId(user), ownerScope: scope, chatReader, timeZone };
   const teamId = workspaceTeamId(user);
   const [{ rows, total }, members] = await Promise.all([
-    listMeetingsForExport(filter, ctx, EXPORT_VIEW_CAP, ids),
+    listMeetingsForExport(filter, ctx, cap, ids),
     teamId ? listMembers(teamId) : Promise.resolve([{ user_id: user.id, email: user.email }]),
   ]);
   const emails = new Map(members.map((m) => [m.user_id, m.email]));
@@ -100,7 +102,7 @@ export async function GET(req: NextRequest) {
       'content-disposition': `attachment; filename="crm-meetings-${date}.csv"`,
       'x-export-total': String(total),
       'x-export-count': String(rows.length),
-      'x-export-cap': String(EXPORT_VIEW_CAP),
+      'x-export-cap': String(cap),
     },
   });
 }

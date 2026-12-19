@@ -16,7 +16,8 @@ import { useIndexColumns } from './EditColumns';
  * vuelve a evaluar con el alcance y los permisos de quien exporta. La descarga
  * pasa por fetch para leer si la vista pasó el tope (10.000 filas) y avisarlo;
  * sin JavaScript, el link baja el archivo igual. Reuniones tienen su propio
- * export (un CSV con sus columnas) y tickets el suyo (CSV o Excel). Leads y
+ * export (un CSV con sus columnas) y tickets el suyo (CSV o Excel); los dos
+ * también ofrecen la vista entera por mail. Leads y
  * objetos propios (`obj:<id>`) bajan sus columnas de export con los filtros,
  * la búsqueda y el orden del listado (lib/crm-export-records.ts).
  *
@@ -66,7 +67,6 @@ export default function ExportViewButton({
     };
   }, [notice]);
   const cols = useIndexColumns();
-  const mailable = entity === 'contacts' || entity === 'companies' || entity === 'deals' || entity === 'leads' || entity.startsWith('obj:');
   const list = new URLSearchParams(params.toString());
   list.delete('page');
   list.delete('per');
@@ -113,9 +113,8 @@ export default function ExportViewButton({
     const count = Number(res.headers.get('x-export-count') ?? '');
     if (Number.isFinite(total) && Number.isFinite(count) && total > count) {
       const values = { cap: count.toLocaleString(), total: total.toLocaleString() };
-      // Contactos, empresas, deals, leads y objetos propios: el resto, por mail.
-      if (mailable) setNotice({ kind: 'info', text: t('exportTruncatedMail', values), mailTotal: total });
-      else setNotice({ kind: 'info', text: t('exportTruncated', values) });
+      // Todas las vistas (también tickets y reuniones): el resto, por mail.
+      setNotice({ kind: 'info', text: t('exportTruncatedMail', values), mailTotal: total });
     }
   }
 
@@ -127,7 +126,14 @@ export default function ExportViewButton({
       entity,
       format: lastFormat.current,
       list: list.toString(),
-      ...(entity !== 'leads' && !entity.startsWith('obj:') && cols?.order.length ? { columns: cols.order } : {}),
+      // Tickets mandan las columnas de su tabla; reuniones, leads y objetos propios salen con las suyas.
+      ...(entity === 'tickets'
+        ? columns?.length
+          ? { columns }
+          : {}
+        : entity !== 'meetings' && entity !== 'leads' && !entity.startsWith('obj:') && cols?.order.length
+          ? { columns: cols.order }
+          : {}),
     };
     const res = await fetch('/api/crm/export/jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
     setQueueing(false);

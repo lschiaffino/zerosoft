@@ -5864,7 +5864,6 @@
     "exportView": "Exportar vista",
     "exportViewHint": "Bajá todos los registros de esta vista con sus columnas, no solo esta página",
     "exportPreparing": "Preparando el export…",
-    "exportTruncated": "Se exportaron los primeros {cap} de {total} registros. Acotá los filtros para exportar el resto.",
     "exportError": "No se pudo exportar esta vista. Revisá los filtros y probá de nuevo.",
     "exportNoticeClose": "Cerrar",
     "exportCsv": "CSV",
@@ -7023,6 +7022,8 @@
       "contacts": "Contactos",
       "companies": "Empresas",
       "deals": "Deals",
+      "tickets": "Tickets",
+      "meetings": "Reuniones",
       "leads": "Leads",
       "object": "Objeto propio"
     },

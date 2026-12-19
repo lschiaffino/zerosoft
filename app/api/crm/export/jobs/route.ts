@@ -4,7 +4,9 @@ import { crmError, unauthorized } from '@/lib/crm-http';
 import { requestLocale } from '@/lib/request-locale';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { createExportJob, ExportJobError, getExportJob, listExportJobs, runExportJob } from '@/lib/crm-export-jobs';
-import { GET as exportHandler } from '../route';
+import { GET as viewHandler } from '../route';
+import { GET as ticketsHandler } from '../../tickets/export/route';
+import { GET as meetingsHandler } from '../../meetings/export/route';
 import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
@@ -46,7 +48,7 @@ export async function POST(req: NextRequest) {
       headers: req.headers,
     });
     // Sin esperar al cron: si esta corrida se corta, el cron de cada minuto lo retoma.
-    after(() => runExportJob(job.id, exportHandler).catch(() => null));
+    after(() => runExportJob(job.id, { view: viewHandler, tickets: ticketsHandler, meetings: meetingsHandler }).catch(() => null));
     return NextResponse.json({ job }, { status: 201 });
   } catch (err) {
     if (err instanceof ExportJobError) return crmError(err.status, err.code);
