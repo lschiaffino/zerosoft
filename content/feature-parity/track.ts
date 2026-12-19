@@ -596,6 +596,14 @@ const parity: ProductParity = {
       weight: 2,
     },
     {
+      id: 'shortcuts-help',
+      area: 'ux',
+      label: { en: 'Keyboard shortcuts sheet (?)', es: 'Hoja de atajos de teclado (?)', pt: 'Folha de atalhos de teclado (?)' },
+      detail: { en: '? (or ⌘K › Keyboard shortcuts) opens a side panel with every Track shortcut by group, with a search box; ⌘ and ⇧ on Mac, Ctrl and Shift elsewhere', es: '? (o ⌘K › Atajos de teclado) abre un panel al costado con todos los atajos de Track por grupo y una búsqueda; ⌘ y ⇧ en Mac, Ctrl y Shift en el resto', pt: '? (ou ⌘K › Atalhos de teclado) abre um painel lateral com todos os atalhos do Track por grupo e uma busca; ⌘ e ⇧ no Mac, Ctrl e Shift nos outros' },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
       id: 'cmdk-actions',
       area: 'ux',
       label: { en: 'Actions in Cmd+K', es: 'Acciones en Cmd+K', pt: 'Ações no Cmd+K' },

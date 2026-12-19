@@ -2699,3 +2699,40 @@ tr.is-drop-after {
 .track-branch-loading .docs-tree-row:nth-child(2) .track-branch-skeleton { width: 42%; }
 .track-branch-loading .docs-tree-row:nth-child(3) .track-branch-skeleton { width: 48%; }
 .track-branch-error { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+
+/* ---------- Hoja de atajos (?) ---------- */
+
+dialog.ui-drawer.track-drawer.track-shortcuts-help { width: min(420px, 100vw); }
+.track-shortcuts-search { padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.track-shortcuts-search .input { width: 100%; }
+.track-shortcuts-body { padding-top: 8px; }
+.track-shortcuts-group + .track-shortcuts-group { margin-top: 16px; }
+.track-shortcuts-label { margin: 0 0 2px; font-size: 0.75rem; font-weight: 600; color: var(--brand-gray-2); }
+.track-shortcuts-list { margin: 0; display: grid; }
+.track-shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+.track-shortcuts-row:last-child { border-bottom: 0; }
+.track-shortcuts-row dt { min-width: 0; color: var(--ink); }
+.track-shortcuts-row dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; flex-shrink: 0; }
+.track-kbd-alt { display: inline-flex; align-items: center; gap: 4px; }
+.track-kbd-combo { display: inline-flex; gap: 3px; }
+.track-kbd-combo kbd {
+  min-width: 22px;
+  padding: 1px 6px;
+  text-align: center;
+  font-family: var(--font-data);
+  font-size: 0.75rem;
+  color: var(--ink);
+  background: var(--brand-enamel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+}
+.track-kbd-sep { font-size: 0.75rem; color: var(--brand-gray-2); }
+.track-shortcuts-empty { margin: 8px 0; color: var(--brand-gray-2); font-size: 0.875rem; }
