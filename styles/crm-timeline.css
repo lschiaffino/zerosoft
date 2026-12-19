@@ -110,9 +110,6 @@
   .atl-menu-item { min-height: 44px; }
   /* Con letra ancha (Retro) las pestañas bajan a una segunda fila: cada una mide 40px para el dedo. */
   .atl-tab { padding: 11px 0 12px; }
-  /* Asociados: un renglón por nombre y aire entre filas para que dos links no queden pegados. */
-  .atl-assoc { gap: 14px 16px; }
-  .atl-assoc .atl-link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* Composer: se abre desde los botones, con su título y cerrar. */
@@ -216,6 +213,12 @@
 .atl-assoc { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; font-size: 12px; }
 .atl-link { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .atl-link:hover { text-decoration-color: currentColor; }
+/* En pantallas táctiles, asociados en un renglón por nombre y con aire entre filas para que dos links no
+   queden pegados (va después de .atl-assoc para ganarle al gap de base). */
+@media (pointer: coarse) {
+  .atl-assoc { gap: 14px 16px; }
+  .atl-assoc .atl-link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 .atl-assoc-edit { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; max-width: 440px; min-width: 0; }
 .atl-assoc-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .atl-assoc-group-title { font-size: 11px; color: var(--brand-gray-2); }
