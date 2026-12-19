@@ -10,7 +10,7 @@
  * - Destinos: data-track-drop="team:<id>" (mover de team: identificador nuevo,
  *   el viejo sigue resolviendo, estado equivalente, sin cycle ni labels del
  *   team anterior), "plan:<id>" (project), "status:", "priority:", "cycle:",
- *   "assignee:", "planMilestone:", "release:" (grupos de la lista; a un release solo
+ *   "assignee:", "planMilestone:", "release:", "parent:" (grupos de la lista; a un release solo
  *   entran los issues de su team) y, con orden Manual, otra fila (reordenar).
  * - Cada cambio deja Deshacer en el toast (y ⌘Z). Mover de team deshace con el
  *   mismo identificador de antes.
@@ -43,6 +43,7 @@ type IssueSnapshot = {
   plan_id: string | null;
   plan_milestone_id?: string | null;
   release_id?: string | null;
+  parent_id?: string | null;
   sub_order?: number | null;
   labels: string;
 };
@@ -240,6 +241,7 @@ export default function TrackIssueDnd() {
         cycle: ['cycleId', (b) => b.cycle_id],
         assignee: ['assigneeId', (b) => b.assignee_id],
         release: ['releaseId', (b) => b.release_id ?? null],
+        parent: ['parentId', (b) => b.parent_id ?? null],
       };
       const f = field[kind];
       if (!f) return;
@@ -250,7 +252,8 @@ export default function TrackIssueDnd() {
         pushNotice(t('updateFailed'));
         return;
       }
-      const wanted = before.filter((b) => f[1](b) !== next);
+      // Un issue no es su propio padre: soltar el padre en su propia columna no lo cambia.
+      const wanted = before.filter((b) => f[1](b) !== next && !(kind === 'parent' && b.id === next));
       const todo = wanted.filter((b) => !releaseTeam || b.project_id === releaseTeam);
       const skipped = wanted.length > todo.length;
       if (!todo.length) {

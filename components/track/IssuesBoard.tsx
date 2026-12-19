@@ -61,6 +61,7 @@ interface IssuesBoardProps {
     noMilestone?: string;
     noProject?: string;
     noRelease?: string;
+    noParent?: string;
   };
   /** Edición inline en las cards (checkbox, prioridad, asignado, fecha). */
   editing?: {
@@ -163,6 +164,8 @@ export default function IssuesBoard({
   const priorityName = (key: string) => editing?.ui.priorities.find((p) => p.value === key)?.label ?? key;
   const columnName = (key: string, name: string) => {
     if (groupBy === 'priority') return priorityName(key);
+    // Un padre de un team privado que no ves llega sin identificador: la columna dice "Issue padre".
+    if (key && groupBy === 'parent') return name || t('display.groups.parent');
     if (key) return name || projectNames?.[key] || key;
     if (groupBy === 'assignee') return labels.noAssignee;
     if (groupBy === 'cycle') return labels.noCycle ?? '';
@@ -170,6 +173,7 @@ export default function IssuesBoard({
     if (groupBy === 'planMilestone') return labels.noMilestone ?? '';
     if (groupBy === 'plan') return labels.noProject ?? '';
     if (groupBy === 'release') return labels.noRelease ?? '';
+    if (groupBy === 'parent') return labels.noParent ?? '';
     return name;
   };
   const selected = (id: string) => Boolean(selection?.selected.has(id));
@@ -245,6 +249,7 @@ export default function IssuesBoard({
                   {groupBy === 'planMilestone' && <span className="tp-ms-diamond" aria-hidden />}
                   {groupBy === 'plan' && <TrackIcon name="plans" size={13} />}
                   {groupBy === 'release' && <TrackIcon name="release" size={13} />}
+                  {groupBy === 'parent' && <TrackIcon name="parent" size={13} />}
                   {title}
                 </span>
               )}
