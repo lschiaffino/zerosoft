@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { DEFAULT_DISPLAY, DISPLAY_OPTIONS, isDefaultDisplay, type ChatDisplay, type DisplayChoice } from '@/lib/chat-display';
+import { DEFAULT_DISPLAY, DISPLAY_OPTIONS, WALLPAPER_COLORS, isDefaultDisplay, type ChatDisplay, type DisplayChoice } from '@/lib/chat-display';
 import Avatar from '@/components/groups/wa/Avatar';
 import LinkPreview from '@/components/groups/wa/LinkPreview';
 import { ImageView } from '@/components/groups/wa/MediaParts';
@@ -114,7 +114,7 @@ function scrollToTop(el: HTMLElement) {
 /**
  * Ajuste "Visualización" de los chats (Inbox y Lines), por persona: tamaño
  * del texto, vista previa de links, fotos y videos, densidad de la lista,
- * ancho de los mensajes, fondo y avatares en grupos. Cada opción se ve en la
+ * ancho de los mensajes, fondo (con dibujo o liso, y su color) y avatares en grupos. Cada opción se ve en la
  * vista previa (una lista y un chat de grupo con las mismas clases que los
  * chats) y en los chats al instante, y se guarda sola. Se llega también desde
  * el menú ⋯ de un chat (#chat-display).
@@ -153,7 +153,8 @@ export default function DisplaySection({ variant = 'ui' }: { variant?: 'ui' | 'i
         <div className="wa-display-grid">
           <div className="wa-display-options">
             {CHOICES.map((key) => (
-              <div key={key} className="wa-display-row" role="group" aria-labelledby={`wa-display-${key}`}>
+              <Fragment key={key}>
+              <div className="wa-display-row" role="group" aria-labelledby={`wa-display-${key}`}>
                 <span className="wa-display-label" id={`wa-display-${key}`}>
                   {t(`${key}.label`)}
                 </span>
@@ -173,6 +174,30 @@ export default function DisplaySection({ variant = 'ui' }: { variant?: 'ui' | 'i
                 </span>
                 {key === 'undoSend' && <span className={c.help}>{t('undoSend.help')}</span>}
               </div>
+              {/* El color del fondo, debajo de "con dibujo o liso": muestras redondas como las de WhatsApp Web. */}
+              {key === 'wallpaper' && (
+                <div className="wa-display-row" role="group" aria-labelledby="wa-display-wallpaperColor">
+                  <span className="wa-display-label" id="wa-display-wallpaperColor">
+                    {t('wallpaperColor.label')}
+                  </span>
+                  <span className="wa-wall-swatches">
+                    {DISPLAY_OPTIONS.wallpaperColor.map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        className="wa-wall-swatch"
+                        style={{ '--sw-light': WALLPAPER_COLORS[v][0], '--sw-dark': WALLPAPER_COLORS[v][1] } as CSSProperties}
+                        aria-pressed={display.wallpaperColor === v}
+                        aria-label={t(`wallpaperColor.${v}`)}
+                        title={t(`wallpaperColor.${v}`)}
+                        data-option={`wallpaperColor-${v}`}
+                        onClick={() => display.wallpaperColor !== v && void pick({ wallpaperColor: v })}
+                      />
+                    ))}
+                  </span>
+                </div>
+              )}
+              </Fragment>
             ))}
             <label className="ui-check wa-display-check">
               <input type="checkbox" checked={display.groupAvatars} onChange={(e) => void pick({ groupAvatars: e.target.checked })} />
@@ -194,6 +219,7 @@ export default function DisplaySection({ variant = 'ui' }: { variant?: 'ui' | 'i
               data-media-size={display.mediaSize}
               data-bubble-width={display.bubbleWidth}
               data-wallpaper={display.wallpaper}
+              data-wallpaper-color={display.wallpaperColor}
               data-group-avatars={display.groupAvatars ? 'on' : 'off'}
               aria-hidden="true"
               inert

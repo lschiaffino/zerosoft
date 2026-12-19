@@ -242,6 +242,18 @@
       "pattern": "Pattern",
       "plain": "Plain"
     },
+    "wallpaperColor": {
+      "label": "Background color",
+      "default": "Default",
+      "teal": "Teal",
+      "green": "Green",
+      "blue": "Blue",
+      "purple": "Purple",
+      "pink": "Pink",
+      "peach": "Peach",
+      "yellow": "Yellow",
+      "gray": "Gray"
+    },
     "undoSend": {
       "label": "Undo send",
       "off": "Off",

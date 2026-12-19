@@ -177,7 +177,14 @@ describe('visualización por persona', () => {
     expect(displayCss({ ...DEFAULT_DISPLAY, groupAvatars: false })).toContain('.wa-sender-avatar{display:none}');
     expect(displayCss({ ...DEFAULT_DISPLAY, wallpaper: 'plain' })).toContain('background-image:none');
     expect(displayCss({ ...DEFAULT_DISPLAY, bubbleWidth: 'wide' })).toContain('max-width:82%');
+    // Color del fondo: el claro y el oscuro (con el tema elegido y con el del sistema).
+    const blue = displayCss({ ...DEFAULT_DISPLAY, wallpaperColor: 'blue' });
+    expect(blue).toContain('.gr-inbox{--wa-conv-bg:#cddcee!important}');
+    expect(blue).toContain(":root[data-theme='dark'] .gr-inbox{--wa-conv-bg:#0f1f36!important}");
+    expect(blue).toContain('prefers-color-scheme:dark');
+    expect(cleanDisplay({ wallpaperColor: 'teal' }).wallpaperColor).toBe('teal');
     // Un valor que no está en la tabla nunca llega al CSS.
     expect(displayCss(cleanDisplay({ textSize: '}</style><script>' }))).toBe('');
+    expect(displayCss(cleanDisplay({ wallpaperColor: 'red;}body{display:none' }))).toBe('');
   });
 });
