@@ -675,7 +675,8 @@
 .tp-dep-anchor { order: 4; flex: 1 0 100%; display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: -4px; padding-left: 26px; font-size: 0.75rem; color: var(--brand-gray-2); white-space: nowrap; }
 .tp-dep-anchor > svg, .tp-dep-anchor-arrow { flex: none; }
 .tp-dep-anchor-from { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tp-dep-anchor-to { flex: 0 1 auto; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; }
+/* La otra punta no se achica ("inicio" entero); un milestone largo se corta recién pasada la mitad. */
+.tp-dep-anchor-to { flex: 0 0 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 .tp-dep-tools { flex: none; display: inline-flex; align-items: center; gap: 2px; }
 .tp-dep-tools .is-active { color: var(--ink); }
 .tp-dep-anchors { order: 5; flex-basis: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 4px 0 10px 26px; }
