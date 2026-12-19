@@ -7273,6 +7273,7 @@
       "email_case": "Email con mayúsculas",
       "email_invalid": "Email inválido",
       "phone_invalid": "Teléfono inválido",
+      "phone_format": "Teléfono sin código de país",
       "domain_format": "Formato del dominio"
     },
     "kindHelp": {
@@ -7281,6 +7282,7 @@
       "email_case": "Emails con mayúsculas. Se guardan en minúsculas.",
       "email_invalid": "Emails sin una dirección válida. Se corrigen a mano.",
       "phone_invalid": "Teléfonos con letras, o muy cortos o muy largos para ser un número (de 7 a 15 dígitos). Se corrigen a mano.",
+      "phone_format": "Teléfonos escritos sin el código de país, en contactos y empresas con el país cargado (en el registro o, para un contacto, en su empresa). La corrección suma el código y saca el 0 de adelante: 011 4555-1234 en Argentina queda +54 1145551234.",
       "domain_format": "Dominios de empresa con http://, www o una ruta."
     },
     "field": {
