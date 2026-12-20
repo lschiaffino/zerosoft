@@ -104,9 +104,9 @@ test('calidad de datos: desde Ajustes, corregir uno y todos, propiedades e impor
 
   // Deals y propiedades propias: un deal abierto con la fecha de cierre pasada y sin contactos ni
   // empresas, un número de orden con espacios de más y una opción que se sacó de la lista.
-  type Pipeline = { id: string; stages: Array<{ id: string; is_won: number; is_lost: number }> };
-  const pipe = (await ok<{ rows: Pipeline[] }>(setup.request.get('/api/crm/pipelines'))).rows[0];
-  const stage = pipe.stages.find((s) => !s.is_won && !s.is_lost)!;
+  // Un workspace nuevo no trae pipeline: se crea uno con una etapa abierta.
+  const pipe = await ok<{ id: string }>(setup.request.post('/api/crm/pipelines', { data: { name: `Sales ${tag}` } }));
+  const stage = await ok<{ id: string }>(setup.request.post(`/api/crm/pipelines/${pipe.id}/stages`, { data: { name: 'Demo' } }));
   const tier = await ok<{ id: string }>(setup.request.post('/api/crm/custom-fields', { data: { entity: 'deals', name: 'tier', label: 'Tier', type: 'select', options: ['Gold', 'Bronze'] } }));
   await ok(setup.request.post('/api/crm/custom-fields', { data: { entity: 'deals', name: 'po_number', label: 'PO number', type: 'text' } }));
   // Una fecha fija de hace años: pasada sea la hora que sea.
