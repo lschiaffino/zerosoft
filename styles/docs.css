@@ -835,10 +835,13 @@
 .docs-prose ::selection { background: color-mix(in srgb, var(--accent) 26%, var(--bg)); color: var(--ink); }
 
 /* Tabla simple y base de datos. */
-.docs-table-wrap { width: 100%; min-width: 0; }
+.docs-table-wrap { position: relative; width: 100%; min-width: 0; }
 .docs-table-scroll { display: flex; align-items: stretch; gap: 4px; min-width: 0; overflow-x: auto; }
 .docs-table-scroll > .docs-table { flex: 1; }
-.docs-table-wrap.has-header .docs-table th .docs-table-cell { font-weight: 600; }
+/* Con anchos propios la tabla mide lo que suman sus columnas (si no entra, se desplaza dentro del bloque). */
+.docs-table-wrap.has-widths .docs-table-scroll > .docs-table { flex: none; table-layout: fixed; }
+/* El peso va en el contenedor: lo heredan el texto y su copia que mide el alto (si no, medirían distinto). */
+.docs-table-wrap.has-header .docs-table th .docs-table-cellwrap { font-weight: 600; }
 .docs-table-addcol {
   flex-shrink: 0;
   width: 20px;
@@ -856,22 +859,129 @@
 .docs-table-addcol:hover { color: var(--ink); border-color: var(--ink); }
 .docs-table-addcol:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 @media (hover: none) { .docs-table-addcol { opacity: 1; } }
-.docs-table-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
-.docs-table-header-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--brand-gray-1); cursor: pointer; }
-.docs-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-.docs-table td,
-.docs-table th { padding: 0; border: 1px solid var(--line); vertical-align: top; }
-.docs-table th { background: var(--brand-enamel); }
-.docs-table-cell {
-  width: 100%;
-  min-height: 36px;
-  padding: 8px 10px;
-  border: 0;
+/* Pie de la tabla: "+" agrega una fila al final y "···" abre las opciones. Aparecen al pasar el mouse
+   o al editar, como el "+" de columnas: una tabla que solo se lee no muestra botones. */
+.docs-table-foot { position: relative; display: flex; align-items: stretch; gap: 4px; margin-top: 4px; }
+.docs-table-addrow,
+.docs-table-more {
+  height: 20px;
+  padding: 0;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-1);
   background: transparent;
   font: inherit;
+  line-height: 1;
+  color: var(--brand-gray-2);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--ui-dur, 160ms) ease;
+}
+.docs-table-addrow { flex: 1; min-width: 0; }
+.docs-table-more { display: inline-flex; flex: 0 0 20px; align-items: center; justify-content: center; border-style: solid; }
+.docs-table-wrap:hover .docs-table-addrow,
+.docs-table-wrap:hover .docs-table-more,
+.docs-table-wrap:focus-within .docs-table-addrow,
+.docs-table-wrap:focus-within .docs-table-more,
+.docs-table-more[aria-expanded='true'] { opacity: 1; }
+.docs-table-addrow:hover,
+.docs-table-more:hover,
+.docs-table-more[aria-expanded='true'] { color: var(--ink); border-color: var(--ink); }
+.docs-table-addrow:focus-visible,
+.docs-table-more:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; opacity: 1; }
+.docs-table-addrow:disabled { cursor: default; }
+.docs-table-menu { position: absolute; top: calc(100% + 4px); right: 0; width: 220px; max-width: calc(100vw - 32px); }
+.docs-table-menu-where { margin: 0; padding: 6px 10px 4px; font-size: 0.75rem; font-weight: 600; color: var(--brand-gray-2); }
+.docs-table-menu-check { display: inline-flex; flex: 0 0 14px; justify-content: center; }
+@media (hover: none) {
+  .docs-table-addrow,
+  .docs-table-more { height: 40px; opacity: 1; }
+  .docs-table-more { flex-basis: 40px; }
+  .docs-table-addcol { width: 40px; }
+  .docs-table-menu .docs-menu-item { min-height: 40px; }
+}
+/* En pantallas anchas la tabla ocupa todo el ancho del texto, alineada con los demás bloques: el "+" de
+   columnas y el "···" quedan afuera, en el margen. Dentro de columnas o embebida (Notes) no hay margen
+   libre y siguen adentro, igual que en pantallas chicas. */
+@media (min-width: 1024px) and (hover: hover) {
+  /* 14px de ancho, pegados a la tabla: el botón de comentar del bloque queda más afuera y no se pisan. */
+  .docs-editor:not(.docs-editor-embedded) .docs-table-wrap:not(.docs-column .docs-table-wrap) .docs-table-addcol {
+    position: absolute;
+    top: 0;
+    right: -16px;
+    bottom: 24px;
+    width: 14px;
+    padding: 0;
+  }
+  .docs-editor:not(.docs-editor-embedded) .docs-table-wrap:not(.docs-column .docs-table-wrap) .docs-table-more {
+    position: absolute;
+    top: 0;
+    right: -16px;
+    width: 14px;
+  }
+}
+/* Columnas parejas (o con su ancho propio): escribir en una celda no mueve las demás. */
+.docs-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.875rem; }
+.docs-table td,
+.docs-table th { position: relative; height: 1px; padding: 0; border: 1px solid var(--line); vertical-align: top; cursor: text; }
+.docs-table th { background: var(--brand-enamel); }
+/* La celda crece con el texto: el contenedor lo copia (::after, invisible) y el textarea ocupa ese mismo lugar. */
+.docs-table-cellwrap { display: grid; min-width: 0; height: 100%; }
+.docs-table-cellwrap::after,
+.docs-table-cell {
+  grid-area: 1 / 1;
+  /* La copia (::after) no hereda el box-sizing del reset: sin esto medía el relleno dos veces y la fila quedaba más alta. */
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  font: inherit;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.docs-table-cellwrap::after { content: attr(data-value); visibility: hidden; }
+.docs-table-cell {
+  display: block;
+  width: 100%;
+  background: transparent;
   color: var(--ink);
   outline: none;
+  resize: none;
+  overflow: hidden;
 }
+/* Borde derecho de cada columna: se arrastra para cambiarle el ancho. */
+.docs-table-resize {
+  position: absolute;
+  top: 0;
+  right: -5px;
+  bottom: 0;
+  z-index: 1;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.docs-table-resize::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: 3px;
+  width: 3px;
+  background: transparent;
+  transition: background var(--ui-dur, 160ms) ease;
+}
+.docs-table-resize:hover::after,
+.docs-table-resize.dragging::after,
+.docs-table-resize:focus-visible::after { background: var(--ink); }
+.docs-table-resize:focus-visible { outline: none; }
+.docs-table td:last-child .docs-table-resize,
+.docs-table th:last-child .docs-table-resize { right: 0; width: 6px; }
+.docs-table td:last-child .docs-table-resize::after,
+.docs-table th:last-child .docs-table-resize::after { left: auto; right: -1px; }
+/* En pantallas táctiles el borde ocupa más para poder agarrarlo. */
+@media (hover: none) { .docs-table-resize { right: -10px; width: 20px; } .docs-table-resize::after { left: 8px; } }
 .docs-table-cell:focus-visible,
 .docs-db-cell-select:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
 .docs-db-actions { display: flex; gap: 8px; margin-top: 8px; }

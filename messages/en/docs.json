@@ -66,7 +66,6 @@
     "headingPlaceholder": "Heading",
     "quotePlaceholder": "Empty quote",
     "languagePlaceholder": "Plain text",
-    "addRow": "+ row",
     "addColumn": "+ column",
     "format": {
       "bold": "Bold",
@@ -377,6 +376,7 @@
     "table": {
       "cell": "Row {row}, column {col}",
       "addColumn": "Add column",
+      "addRow": "Add row",
       "headerRow": "Header row",
       "headerColumn": "Header column",
       "actions": "Table actions",
@@ -385,7 +385,9 @@
       "colLeft": "Column left",
       "colRight": "Column right",
       "deleteRow": "Delete row",
-      "deleteColumn": "Delete column"
+      "deleteColumn": "Delete column",
+      "resizeColumn": "Resize column {col}",
+      "resizeHint": "Drag to resize. Double-click to fit the page again."
     }
   },
   "database": {
