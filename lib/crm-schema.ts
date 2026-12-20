@@ -194,6 +194,8 @@ const stageRule = z.object({
 const stageEditRule = z.object({
   stageIds: z.array(id).max(100).default([]),
   people: z.array(id).max(200).default([]),
+  /** Equipos de venta: sus miembros también editan en las etapas elegidas. */
+  teams: z.array(id).max(200).default([]),
 });
 
 /** Quién ve el pipeline (lib/crm-pipeline-rules.ts): null = todos; si no, las personas y equipos de venta elegidos. */

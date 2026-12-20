@@ -37,7 +37,7 @@ interface PipelineRulesPanelProps {
   objects?: RulesPipeline[];
   /** Personas del workspace, para "quién edita deals en estas etapas". */
   people?: Array<{ id: string; label: string }>;
-  /** Equipos de venta, para "quién ve este pipeline" (solo los recibe un admin). */
+  /** Equipos de venta, para "quién ve este pipeline" y "quién edita en estas etapas" (solo los recibe un admin). */
   teams?: Array<{ id: string; name: string }>;
   canEdit: boolean;
 }
@@ -66,7 +66,7 @@ export default function PipelineRulesPanel({ pipelines: dealPipelines, objects =
   const [pipelineId, setPipelineId] = useState(pipelines[0]?.id ?? '');
   const [rules, setRules] = useState<Record<string, Rules>>(() => Object.fromEntries(pipelines.map((p) => [p.id, rulesOf(p)])));
   const [editRules, setEditRules] = useState<Record<string, StageEditRule>>(() =>
-    Object.fromEntries(pipelines.map((p) => [p.id, editRuleOf(p) ?? { stageIds: [], people: [] }])),
+    Object.fromEntries(pipelines.map((p) => [p.id, editRuleOf(p) ?? { stageIds: [], people: [], teams: [] }])),
   );
   const [accessRules, setAccessRules] = useState<Record<string, PipelineAccessRule | null>>(() =>
     Object.fromEntries(dealPipelines.map((p) => [p.id, accessRuleOf(p)])),
@@ -250,9 +250,9 @@ export default function PipelineRulesPanel({ pipelines: dealPipelines, objects =
     );
   }
 
-  /** Quién edita en las etapas elegidas: dos listas de casillas (etapas y personas). */
+  /** Quién edita en las etapas elegidas: listas de casillas (etapas, personas y equipos de venta). */
   function editBlock() {
-    const rule = editRules[pipeline!.id] ?? { stageIds: [], people: [] };
+    const rule = editRules[pipeline!.id] ?? { stageIds: [], people: [], teams: [] };
     const label = text('edit');
     const toggle = (list: string[], id: string, on: boolean) => (on ? [...list, id] : list.filter((x) => x !== id));
     return (
@@ -292,7 +292,34 @@ export default function PipelineRulesPanel({ pipelines: dealPipelines, objects =
                 </label>
               ))}
             </div>
-            {rule.people.length === 0 && <p className="ui-help">{text('editAdminsOnly')}</p>}
+            {/* Como en HubSpot ("Specific users and teams"): los miembros de los equipos elegidos editan igual que las personas. */}
+            {canEdit && (
+              <>
+                <p className="prop-label">{text('editTeams')}</p>
+                {teams.length ? (
+                  <div className="stage-rules-grid" role="group" aria-label={text('editTeams')}>
+                    {teams.map((team) => (
+                      <label key={team.id} className="ui-check">
+                        <input
+                          type="checkbox"
+                          checked={rule.teams.includes(team.id)}
+                          disabled={busy}
+                          data-testid="pipeline-rule-edit-team"
+                          data-team-id={team.id}
+                          onChange={(e) => void save('edit', { ...rule, teams: toggle(rule.teams, team.id, e.target.checked) })}
+                        />{' '}
+                        {team.name}
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="ui-help" data-testid="pipeline-rule-edit-no-teams">{t('pipelineRules.accessNoTeams')}</p>
+                )}
+              </>
+            )}
+            {rule.people.length === 0 && rule.teams.length === 0 && (
+              <p className="ui-help" data-testid="pipeline-rule-edit-admins-only">{text('editAdminsOnly')}</p>
+            )}
           </>
         )}
       </fieldset>

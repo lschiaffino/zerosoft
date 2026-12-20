@@ -146,16 +146,20 @@ export function canCreateInStage(stages: Array<{ id: string }>, rule: StageRule,
 }
 
 /**
- * "Limitar quién edita deals en estas etapas" (como los permisos de edición
- * por etapa de HubSpot): en las etapas elegidas, solo las personas elegidas
- * (y owners y admins, que no cumplen las reglas) editan, mueven o borran los
- * deals; los demás los ven. Guardada en crm_pipelines.edit_rule como JSON
- * {stageIds, people}; '' = sin regla. Sin etapas elegidas no hay regla; sin
- * personas, solo owners y admins.
+ * "Limitar quién edita deals en estas etapas" (como "Control editing access"
+ * de HubSpot): en las etapas elegidas, solo las personas y los miembros de
+ * los equipos de venta elegidos (y owners y admins, que no cumplen las
+ * reglas) editan, mueven o borran los deals; los demás los ven. Guardada en
+ * crm_pipelines.edit_rule como JSON {stageIds, people, teams}; '' = sin
+ * regla. Sin etapas elegidas no hay regla; sin personas ni equipos, solo
+ * owners y admins (el "Only super admins" de HubSpot). Como en HubSpot, una
+ * sola lista vale para todas las etapas elegidas.
  */
 export interface StageEditRule {
   stageIds: string[];
   people: string[];
+  /** Equipos de venta (crm_sales_teams): sus miembros editan como las personas elegidas. */
+  teams: string[];
 }
 
 const cleanIds = (v: unknown): string[] =>
@@ -164,23 +168,54 @@ const cleanIds = (v: unknown): string[] =>
 export function editRuleOf(p: { edit_rule?: string | null } | null | undefined): StageEditRule | null {
   if (!p?.edit_rule) return null;
   try {
-    const raw = JSON.parse(p.edit_rule) as { stageIds?: unknown; people?: unknown } | null;
+    const raw = JSON.parse(p.edit_rule) as { stageIds?: unknown; people?: unknown; teams?: unknown } | null;
     const stageIds = cleanIds(raw?.stageIds);
-    return stageIds.length ? { stageIds, people: cleanIds(raw?.people) } : null;
+    return stageIds.length ? { stageIds, people: cleanIds(raw?.people), teams: cleanIds(raw?.teams) } : null;
   } catch {
     return null;
   }
 }
 
-export function serializeEditRule(rule: StageEditRule | null): string {
+/** Lo que se guarda: los equipos son opcionales (sin ellos, solo personas). */
+export type StageEditRuleInput = Omit<StageEditRule, 'teams'> & { teams?: string[] };
+
+export function serializeEditRule(rule: StageEditRuleInput | null): string {
   const stageIds = cleanIds(rule?.stageIds);
-  return stageIds.length ? JSON.stringify({ stageIds, people: cleanIds(rule?.people) }) : '';
+  if (!stageIds.length) return '';
+  const people = cleanIds(rule?.people);
+  const teams = cleanIds(rule?.teams);
+  // Sin equipos se guarda como antes de que existieran ({stageIds, people}).
+  return JSON.stringify(teams.length ? { stageIds, people, teams } : { stageIds, people });
 }
 
-/** ¿`personId` (sin rol de admin) no puede editar deals que están en `stageId` (o entrar a ella)? */
-export function stageLockedFor(rule: StageEditRule | null, stageId: string | null | undefined, personId: string): boolean {
+/** ¿La persona (con sus equipos de venta) está entre quienes editan en las etapas elegidas? */
+export function editsInLockedStages(rule: StageEditRule, personId: string, teamIds: readonly string[] = []): boolean {
+  return rule.people.includes(personId) || rule.teams.some((t) => teamIds.includes(t));
+}
+
+/**
+ * ¿`personId` (sin rol de admin), miembro de los equipos `teamIds`, no puede
+ * editar deals que están en `stageId` (o entrar a ella)?
+ */
+export function stageLockedFor(
+  rule: StageEditRule | null,
+  stageId: string | null | undefined,
+  personId: string,
+  teamIds: readonly string[] = [],
+): boolean {
   if (!rule || !stageId || !rule.stageIds.includes(stageId)) return false;
-  return !rule.people.includes(personId);
+  return !editsInLockedStages(rule, personId, teamIds);
+}
+
+/**
+ * La regla vista por una persona, para mandarla al cliente: si edita por un
+ * equipo, figura entre las personas (así el cliente no necesita sus equipos),
+ * y los equipos no viajan.
+ */
+export function editRuleForViewer(rule: StageEditRule | null, personId: string, teamIds: readonly string[]): StageEditRule | null {
+  if (!rule) return null;
+  const people = editsInLockedStages(rule, personId, teamIds) && !rule.people.includes(personId) ? [...rule.people, personId] : rule.people;
+  return { stageIds: rule.stageIds, people, teams: [] };
 }
 
 /** Etapas a las que la persona puede mover el deal desde `fromId` (para atenuar las otras en la UI). */

@@ -3055,9 +3055,10 @@
     "back": "Não deixar os deals voltarem",
     "backHint": "Quando um deal chega a uma destas etapas, não pode voltar para uma anterior.",
     "edit": "Limitar quem edita deals nestas etapas",
-    "editHint": "Nas etapas que você escolher, só as pessoas que você escolher (além de owners e admins) podem editar, mover ou apagar deals. Os demais continuam vendo.",
+    "editHint": "Nas etapas que você escolher, só as pessoas e as equipes de vendas escolhidas (além de owners e admins) podem editar, mover ou apagar deals. Os demais continuam vendo.",
     "editPeople": "Pessoas que podem editar deals nessas etapas",
-    "editAdminsOnly": "Ninguém escolhido: só owners e admins editam deals nessas etapas.",
+    "editTeams": "Equipes de vendas que podem editar deals nessas etapas",
+    "editAdminsOnly": "Nenhuma pessoa ou equipe escolhida: só owners e admins editam deals nessas etapas.",
     "locked": "Só algumas pessoas podem editar deals nesta etapa.",
     "create": "Criar deals só nestas etapas",
     "createHint": "Os membros criam deals novos só nas etapas escolhidas: pelo quadro, pelo formulário de criação, ao converter um lead e com o assistente.",
@@ -3088,9 +3089,10 @@
       "createHint": "Os membros criam leads novos só nas etapas escolhidas, pelo quadro e pelo formulário de criação.",
       "pickCreateStages": "Escolha pelo menos uma etapa; se não, os leads são criados em qualquer uma.",
       "edit": "Limitar quem edita leads nestas etapas",
-      "editHint": "Nas etapas que você escolher, só as pessoas escolhidas (além de owners e admins) podem editar, mover, converter ou apagar leads. Os demais continuam vendo.",
+      "editHint": "Nas etapas que você escolher, só as pessoas e as equipes de vendas escolhidas (além de owners e admins) podem editar, mover, converter ou apagar leads. Os demais continuam vendo.",
       "editPeople": "Pessoas que podem editar leads nessas etapas",
-      "editAdminsOnly": "Ninguém escolhido: só owners e admins editam leads nessas etapas."
+      "editTeams": "Equipes de vendas que podem editar leads nessas etapas",
+      "editAdminsOnly": "Nenhuma pessoa ou equipe escolhida: só owners e admins editam leads nessas etapas."
     },
     "lifecycle": {
       "name": "Etapa do ciclo de vida",

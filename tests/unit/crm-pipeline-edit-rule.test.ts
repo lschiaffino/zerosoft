@@ -40,18 +40,18 @@ describe('regla de edición (puro)', () => {
     expect(editRuleOf(null)).toBeNull();
     expect(editRuleOf({ edit_rule: 'nope' })).toBeNull();
     expect(editRuleOf({ edit_rule: JSON.stringify({ stageIds: [], people: ['p'] }) })).toBeNull();
-    expect(editRuleOf({ edit_rule: JSON.stringify({ stageIds: ['s', 's', 3], people: 'x' }) })).toEqual({ stageIds: ['s'], people: [] });
+    expect(editRuleOf({ edit_rule: JSON.stringify({ stageIds: ['s', 's', 3], people: 'x' }) })).toEqual({ stageIds: ['s'], people: [], teams: [] });
     expect(serializeEditRule({ stageIds: [], people: ['p'] })).toBe('');
     expect(serializeEditRule(null)).toBe('');
   });
 
   it('cerrada solo en las etapas elegidas y para quien no está en la lista', () => {
-    const rule = { stageIds: ['contract'], people: ['ana'] };
+    const rule = { stageIds: ['contract'], people: ['ana'], teams: [] };
     expect(stageLockedFor(rule, 'contract', 'bob')).toBe(true);
     expect(stageLockedFor(rule, 'contract', 'ana')).toBe(false);
     expect(stageLockedFor(rule, 'demo', 'bob')).toBe(false);
     expect(stageLockedFor(null, 'contract', 'bob')).toBe(false);
-    expect(stageLockedFor({ stageIds: ['contract'], people: [] }, 'contract', 'ana')).toBe(true);
+    expect(stageLockedFor({ stageIds: ['contract'], people: [], teams: [] }, 'contract', 'ana')).toBe(true);
   });
 });
 

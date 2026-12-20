@@ -29,6 +29,18 @@ export async function isWorkspacePerson(userId: string, personId: string, db: Db
     .get(userId, personId));
 }
 
+/** De `ids`, los equipos de venta (crm_sales_teams) del workspace, sin repetir y en el mismo orden. */
+export async function workspaceSalesTeamIds(userId: string, ids: readonly string[], db: Db = getDb()): Promise<string[]> {
+  const uniq = [...new Set(ids)].slice(0, 200);
+  if (!uniq.length) return [];
+  const own = new Set(
+    ((await db
+      .prepare(`SELECT id FROM crm_sales_teams WHERE user_id = ? AND id IN (${uniq.map(() => '?').join(',')})`)
+      .all(userId, ...uniq)) as Array<{ id: string }>).map((r) => r.id),
+  );
+  return uniq.filter((t) => own.has(t));
+}
+
 /** Valida las referencias presentes (undefined/null no se validan). Lanza CrmRefError. */
 export async function assertRefs(
   userId: string,
