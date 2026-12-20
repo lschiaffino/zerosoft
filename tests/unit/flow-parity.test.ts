@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getDb, type FlowRunRow } from '@/lib/db';
 import { addMember, createTeam } from '@/lib/teams';
 import {
@@ -404,6 +404,11 @@ describe('Flow: formulario hospedado', () => {
     });
     await updateFlow(ws, flow.id, { enabled: true }, ws);
     const token = (await listFlowWebhooks(ws, flow.id))[0].token;
+    // Los cupos son de ventana fija de un minuto (lib/rate-limit.ts): con el reloj quieto al principio de una
+    // ventana, los 12 envíos caen en la misma aunque la máquina esté lenta (si no, cruzaban el minuto y entraban 12).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Math.floor(Date.now() / 60_000) * 60_000 + 1_000);
+    onTestFinished(() => vi.useRealTimers());
     let k = 0;
     const base = Date.now() - 5000;
     const send = (ip: string) =>
