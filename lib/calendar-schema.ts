@@ -3,6 +3,7 @@
  */
 import { z } from 'zod';
 import { MAX_PERIOD_LIMIT, SLOT_INTERVAL_MAX, SLOT_INTERVAL_MIN } from './calendar-limits';
+import { DURATION_OPTION_MAX, DURATION_OPTION_MIN, MAX_DURATION_OPTIONS } from './calendar-durations';
 import { isValidRedirectUrl } from './calendar-redirect';
 import { LOCATION_KINDS, MAX_LOCATIONS, locationProblem } from './calendar-locations';
 import { GA4_ID, META_PIXEL_ID } from './calendar-tracking';
@@ -56,6 +57,8 @@ const bookingRules = z
     allowGuests: z.boolean().optional(),
     /** Con allowGuests: cuántos invitados extra puede sumar (sin el campo: MAX_GUESTS). */
     maxGuests: z.number().int().min(1).max(MAX_GUESTS).optional(),
+    /** Duraciones extra que puede elegir el invitado (la principal es durationMin). */
+    durationOptions: z.array(z.number().int().min(DURATION_OPTION_MIN).max(DURATION_OPTION_MAX)).max(MAX_DURATION_OPTIONS).optional(),
     /** Cada cuánto se ofrece un inicio (sin el campo: la duración). */
     slotIntervalMin: z.number().int().min(SLOT_INTERVAL_MIN).max(SLOT_INTERVAL_MAX).optional(),
     /** Topes del tipo de evento (todas sus reservas) y de cada host (las suyas de este evento). */
@@ -274,6 +277,8 @@ export const bookingCreateSchema = z.object({
   routingSubmissionId: id.optional(),
   /** Reservar con una persona puntual del pool: token opaco (lib/calendar-host-token.ts). */
   hostId: z.string().trim().max(400).optional(),
+  /** Duración elegida (minutos) si el evento ofrece varias; sin el campo, la principal. */
+  durationMin: z.number().int().min(DURATION_OPTION_MIN).max(DURATION_OPTION_MAX).optional(),
   /** Ubicación elegida (clave de lib/calendar-locations.ts) y teléfono si el anfitrión llama. */
   location: z
     .object({ key: z.string().trim().max(40).optional(), phone: z.string().trim().max(40).optional() })
