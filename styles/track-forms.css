@@ -59,6 +59,27 @@
   gap: 4px;
 }
 
+/* Sub-issues de la plantilla: una fila por sub-issue (título, prioridad, asignado, quitar). */
+.track-template-sub-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.track-template-sub {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 130px) minmax(0, 160px) auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.track-template-sub-add {
+  justify-self: start;
+}
+
 /* Página del formulario */
 .track-request-form,
 .track-request-sent {
@@ -132,5 +153,16 @@
 @media (max-width: 640px) {
   .track-form-field-main {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* En el teléfono: el título arriba a lo ancho, prioridad y asignado debajo. */
+  .track-template-sub {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .track-template-sub-title {
+    grid-column: 1 / -1;
   }
 }

@@ -6,7 +6,9 @@
  */
 import type { TrackIssueTemplateRow, TrackProjectRow } from './db';
 import { validateIssueRefs } from './track-bulk';
+import { createIssue, type TrackIssueSource, type TrackIssueWithStatus } from './track-data';
 import type { IssueCreatePayload } from './track-schema';
+import { subIssuePayloads } from './track-template-sub-issues';
 
 export type TemplateIssueProps = Pick<IssueCreatePayload, 'statusId' | 'priority' | 'assigneeId' | 'estimate' | 'labels'>;
 
@@ -37,4 +39,47 @@ export async function templateIssueProps(template: TrackIssueTemplateRow, projec
     if (await validateIssueRefs(project, { assigneeId: props.assigneeId }, { ownerId })) props.assigneeId = null;
   }
   return props;
+}
+
+/** Al guardar la plantilla: cada asignado de sus sub-issues tiene que poder ser asignado en el team. */
+export async function invalidSubIssueRefs(
+  project: TrackProjectRow,
+  subIssues: Array<{ assigneeId?: string | null }> | undefined,
+  ownerId: string,
+): ReturnType<typeof validateIssueRefs> {
+  for (const s of subIssues ?? []) {
+    if (!s.assigneeId) continue;
+    const invalid = await validateIssueRefs(project, { assigneeId: s.assigneeId }, { ownerId });
+    if (invalid) return invalid;
+  }
+  return null;
+}
+
+/**
+ * Crea los sub-issues de la plantilla bajo `parent` (lib/track-template-sub-issues.ts).
+ * Un asignado que ya no está en el team queda sin asignar. Devuelve los creados.
+ */
+export async function createTemplateSubIssues(args: {
+  template: TrackIssueTemplateRow;
+  project: TrackProjectRow;
+  parent: TrackIssueWithStatus;
+  creatorId: string;
+  ownerId: string;
+  source?: TrackIssueSource;
+}): Promise<TrackIssueWithStatus[]> {
+  const { template, project, parent, creatorId, ownerId } = args;
+  const payloads = subIssuePayloads(template, {
+    id: parent.id,
+    plan_id: parent.plan_id ?? null,
+    // Un padre en triage todavía no está planificado: sus sub-issues tampoco.
+    cycle_id: parent.triage ? null : parent.cycle_id,
+    milestone_id: parent.milestone_id ?? null,
+    plan_milestone_id: parent.plan_milestone_id ?? null,
+  });
+  const created: TrackIssueWithStatus[] = [];
+  for (const payload of payloads) {
+    if (payload.assigneeId && (await validateIssueRefs(project, { assigneeId: payload.assigneeId }, { ownerId }))) payload.assigneeId = null;
+    created.push(await createIssue(project.id, creatorId, payload, { source: args.source ?? 'app' }));
+  }
+  return created;
 }

@@ -58,7 +58,11 @@ const parity: ProductParity = {
       id: 'issue-templates',
       area: 'issues',
       label: { en: 'Issue templates', es: 'Templates de issue', pt: 'Templates de issue' },
-      detail: { en: 'Per project, with one default template that quick create fills in', es: 'Por proyecto, con una plantilla por defecto que el alta rápida precarga', pt: 'Por projeto, com um template padrão que a criação rápida preenche' },
+      detail: {
+        en: 'Per team, with one default template that quick create fills in; a template can carry sub-issues (title, priority, assignee) that are created under the new issue in its project, cycle and milestone, and quick create lists them before you create',
+        es: 'Por team, con una plantilla por defecto que el alta rápida precarga; una plantilla puede traer sub-issues (título, prioridad, asignado) que se crean debajo del issue nuevo en su project, cycle y milestone, y el alta rápida los muestra antes de crear',
+        pt: 'Por team, com um template padrão que a criação rápida preenche; um template pode trazer sub-issues (título, prioridade, responsável) que são criados abaixo do issue novo no seu project, cycle e milestone, e a criação rápida os mostra antes de criar',
+      },
       status: 'have',
       competitorHas: true,
     },

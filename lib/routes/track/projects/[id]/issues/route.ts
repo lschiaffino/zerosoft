@@ -4,7 +4,10 @@ import { withIdempotency } from '@/lib/offline-idempotency';
 import { getCurrentUser, realUserId } from '@/lib/session';
 import { validateIssueRefs } from '@/lib/track-bulk';
 import { trackEventAudience } from '@/lib/track-access';
-import { createIssue, getProject, listIssues, canAccessTrackProject } from '@/lib/track-data';
+import { createIssue, getIssue, getProject, listIssues, canAccessTrackProject } from '@/lib/track-data';
+import { isFormTemplate } from '@/lib/track-forms';
+import { createTemplateSubIssues } from '@/lib/track-template-apply';
+import { getTemplate } from '@/lib/track-templates';
 import { issueCreateSchema } from '@/lib/track-schema';
 import { ISSUE_SORTS } from '@/lib/track-views';
 import { decodeFilter } from '@/lib/track-filter';
@@ -67,20 +70,31 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     const invalid = await validateIssueRefs(project, parsed.data, { ownerId: user.id });
     if (invalid) return trackError(400, invalid);
 
-    const issue = await createIssue(params.id, realUserId(user), parsed.data, { source: 'app' });
-    after(() =>
-      emitEvent(user.id, 'issue.created', {
-        issue: {
-          id: issue.id,
-          identifier: issue.identifier,
-          title: issue.title,
-          priority: issue.priority,
-          status: issue.status_name ?? null,
-          assigneeId: issue.assignee_id,
-        },
-        project: { id: project.id, name: project.name },
-      }, { audience: trackEventAudience(project) }),
-    );
+    // Plantilla del mismo team (no un formulario): sus sub-issues se crean con el issue.
+    const { templateId, ...payload } = parsed.data;
+    const template = templateId ? await getTemplate(templateId) : undefined;
+    if (templateId && (!template || template.project_id !== project.id || isFormTemplate(template))) return trackError(400, 'invalid_template');
+
+    let issue = await createIssue(params.id, realUserId(user), payload, { source: 'app' });
+    const subIssues = template
+      ? await createTemplateSubIssues({ template, project, parent: issue, creatorId: realUserId(user), ownerId: user.id })
+      : [];
+    if (subIssues.length) issue = (await getIssue(issue.id)) ?? issue;
+    after(async () => {
+      for (const created of [issue, ...subIssues]) {
+        await emitEvent(user.id, 'issue.created', {
+          issue: {
+            id: created.id,
+            identifier: created.identifier,
+            title: created.title,
+            priority: created.priority,
+            status: created.status_name ?? null,
+            assigneeId: created.assignee_id,
+          },
+          project: { id: project.id, name: project.name },
+        }, { audience: trackEventAudience(project) });
+      }
+    });
     return NextResponse.json(issue, { status: 201 });
   });
 }
