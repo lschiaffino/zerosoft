@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Notion',
   alsoCompared: ['Confluence'],
-  lastReviewed: '2026-12-05',
+  lastReviewed: '2026-12-20',
   areas: [
     { id: 'editing', label: { en: 'Editing', es: 'Edición', pt: 'Edição' } },
     { id: 'databases', label: { en: 'Databases', es: 'Bases de datos', pt: 'Bancos de dados' } },
@@ -111,6 +111,14 @@ const parity: ProductParity = {
       label: { en: 'Date mentions and reminders', es: 'Menciones de fecha y recordatorios', pt: 'Menções de data e lembretes' },
       detail: { en: '@today, @tomorrow, weekdays and dates; @remind tomorrow 9am notifies in the app and by email at that time', es: '@hoy, @mañana, días y fechas; @recordar mañana 9am avisa en la app y por email a esa hora', pt: '@hoje, @amanhã, dias e datas; @lembrar amanhã 9am avisa no app e por email nesse horário' },
       status: 'have',
+      competitorHas: true,
+    },
+    {
+      id: 'subpages-in-page',
+      area: 'editing',
+      label: { en: 'Subpages created and listed inside the page', es: 'Subpáginas creadas y listadas dentro de la página', pt: 'Subpáginas criadas e listadas dentro da página' },
+      detail: { en: '/page creates a subpage and leaves its link on the line; [[ offers to create a page that does not exist; subpages without a link in the text are listed at the end of the parent. The link is a line of text, not a block of its own: deleting it does not delete the subpage, and moving a page does not move its link', es: '/página crea una subpágina y deja su link en la línea; [[ ofrece crear una página que no existe; las subpáginas sin link en el texto se listan al final de la página madre. El link es una línea de texto, no un bloque propio: borrarlo no borra la subpágina, y mover una página no mueve su link', pt: '/página cria uma subpágina e deixa o link na linha; [[ oferece criar uma página que não existe; as subpáginas sem link no texto são listadas no fim da página mãe. O link é uma linha de texto, não um bloco próprio: apagá-lo não apaga a subpágina, e mover uma página não move o link' },
+      status: 'partial',
       competitorHas: true,
     },
     {
