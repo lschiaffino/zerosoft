@@ -408,7 +408,9 @@ describe('Flow: formulario hospedado', () => {
     // ventana, los 12 envíos caen en la misma aunque la máquina esté lenta (si no, cruzaban el minuto y entraban 12).
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Math.floor(Date.now() / 60_000) * 60_000 + 1_000);
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     let k = 0;
     const base = Date.now() - 5000;
     const send = (ip: string) =>
