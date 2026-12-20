@@ -9,6 +9,8 @@ import { useTranslations } from 'next-intl';
 import { announceQueued, isQueuedResponse } from '@/lib/offline-queue';
 import { Link, useRouter } from '@/i18n/navigation';
 import type { EmailThreadView } from '@/lib/crm-email';
+import { replyRecipients, resolveRecipients } from '@/lib/crm-email-recipients';
+import { FOLLOW_UP_DEFAULT, FOLLOW_UP_OPTIONS, followUpDueDate, isFollowUpOption, type FollowUpOption } from '@/lib/crm-followup';
 import EmailThread from './EmailThread';
 import CrmIcon, { type CrmIconName } from './CrmIcon';
 import { useCrmOptions } from './CrmViewer';
@@ -239,6 +241,26 @@ function writeStore(key: string, value: string): void {
 }
 
 /** Cmd+Enter (Mac) o Ctrl+Enter, sin una sugerencia de @mención abierta que ya lo usó. */
+/** "Crear una tarea de seguimiento": lo último elegido, en este navegador (una comodidad, no un dato). */
+const FOLLOW_UP_PREF = 'zs:crm:follow-up';
+function readFollowUpPref(): { on: boolean; when: FollowUpOption } | null {
+  try {
+    const raw = window.localStorage.getItem(FOLLOW_UP_PREF);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as { on?: unknown; when?: unknown };
+    return { on: v.on === true, when: isFollowUpOption(v.when) ? v.when : FOLLOW_UP_DEFAULT };
+  } catch {
+    return null;
+  }
+}
+function writeFollowUpPref(v: { on: boolean; when: FollowUpOption }): void {
+  try {
+    window.localStorage.setItem(FOLLOW_UP_PREF, JSON.stringify(v));
+  } catch {
+    /* sin almacenamiento (ventana privada): se elige de nuevo la próxima vez */
+  }
+}
+
 function isModEnter(e: { key: string; metaKey: boolean; ctrlKey: boolean; defaultPrevented: boolean; nativeEvent: { isComposing?: boolean } }): boolean {
   return e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented && !e.nativeEvent.isComposing;
 }
@@ -523,6 +545,17 @@ export default function Timeline({
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [emailTo, setEmailTo] = useState(defaultEmail);
+  /** Email: con copia y con copia oculta. Los campos aparecen al pedirlos (o si ya tienen algo). */
+  const [emailCc, setEmailCc] = useState('');
+  const [emailBcc, setEmailBcc] = useState('');
+  const [showCc, setShowCc] = useState(false);
+  const [showBcc, setShowBcc] = useState(false);
+  /** Firma de quien escribe: se pide la primera vez que abre el composer de email (null = todavía no llegó). */
+  const [signature, setSignature] = useState<string | null>(null);
+  const [useSignature, setUseSignature] = useState(true);
+  /** Tarea de seguimiento al guardar (como el tilde de HubSpot): lo último elegido queda para la próxima. */
+  const [followUp, setFollowUp] = useState(false);
+  const [followUpWhen, setFollowUpWhen] = useState<FollowUpOption>(FOLLOW_UP_DEFAULT);
   const [dueAt, setDueAt] = useState('');
   const [occurredAt, setOccurredAt] = useState('');
   const [direction, setDirection] = useState('');
@@ -547,6 +580,36 @@ export default function Timeline({
   const [notice, setNotice] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const type = composing ? ACTIVITY_OF[composing] : 'note';
+
+  useEffect(() => {
+    const saved = readFollowUpPref();
+    if (!saved) return;
+    setFollowUp(saved.on);
+    setFollowUpWhen(saved.when);
+  }, []);
+  function changeFollowUp(on: boolean, when: FollowUpOption) {
+    setFollowUp(on);
+    setFollowUpWhen(when);
+    writeFollowUpPref({ on, when });
+  }
+
+  // La firma se trae recién cuando hace falta (la primera vez que se abre el composer de email): las fichas no la
+  // leen en cada carga. Si el efecto se corta antes de que llegue (se cerró el composer), la próxima vez se pide de nuevo.
+  useEffect(() => {
+    if (composing !== 'email' || signature !== null) return;
+    let alive = true;
+    fetch('/api/crm/email-settings/personal')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { signature?: string } | null) => {
+        if (alive) setSignature(typeof d?.signature === 'string' ? d.signature : '');
+      })
+      .catch(() => {
+        if (alive) setSignature('');
+      });
+    return () => {
+      alive = false;
+    };
+  }, [composing, signature]);
 
   function focusComposer() {
     window.setTimeout(() => {
@@ -685,9 +748,18 @@ export default function Timeline({
     setComposing('email');
     const base = thread.subject || thread.messages[thread.messages.length - 1]?.subject || '';
     setSubject(/^re:/i.test(base) ? base : `Re: ${base}`);
-    const lastIn = [...thread.messages].reverse().find((m) => m.direction === 'in');
-    const addr = lastIn ? /[^\s<>"]+@[^\s<>"]+/.exec(lastIn.from)?.[0] : null;
-    if (addr) setEmailTo(addr);
+    // Como "Responder a todos": a quien escribió último, con las copias de ese email a la vista para sacarlas.
+    const who = replyRecipients(thread.messages);
+    if (who) {
+      setEmailTo(who.to);
+      setEmailCc(who.cc);
+      setShowCc(who.cc !== '');
+    } else {
+      setEmailCc('');
+      setShowCc(false);
+    }
+    setEmailBcc('');
+    setShowBcc(false);
     focusComposer();
   }
 
@@ -701,6 +773,10 @@ export default function Timeline({
 
   function resetComposer() {
     setAssocSkipped([]);
+    setEmailCc('');
+    setEmailBcc('');
+    setShowCc(false);
+    setShowBcc(false);
     setSubject('');
     setBody('');
     setDueAt('');
@@ -721,20 +797,41 @@ export default function Timeline({
     if (!composing || !canSubmit) return;
     setEmailError(null);
     if (composing === 'email') {
+      // Lo que no es una dirección se avisa antes de mandar nada.
+      const who = resolveRecipients({ to: emailTo, cc: emailCc, bcc: emailBcc });
+      if (!who.ok) {
+        setEmailError(errorText(who.error));
+        return;
+      }
       setPosting(true);
+      const sentSubject = subject.trim();
       const res = await fetch('/api/crm/emails', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ recordType, recordId, to: emailTo.trim(), subject: subject.trim(), body: body.trim(), tracking, threadId: replyTo?.threadId }),
+        body: JSON.stringify({
+          recordType,
+          recordId,
+          to: who.to.join(', '),
+          ...(who.cc.length ? { cc: who.cc.join(', ') } : {}),
+          ...(who.bcc.length ? { bcc: who.bcc.join(', ') } : {}),
+          subject: sentSubject,
+          body: body.trim(),
+          tracking,
+          threadId: replyTo?.threadId,
+          signature: useSignature && !!signature,
+        }),
       }).catch(() => null);
-      setPosting(false);
       const data = (await res?.json().catch(() => ({}))) as { error?: string; via?: 'gmail' | 'outlook' | 'system' } | undefined;
+      // La tarea de seguimiento se crea con el email ya enviado; si falla, el email salió igual y se avisa.
+      const taskFailed = res && res.ok && followUp ? !(await createFollowUpTask('email', sentSubject, {})) : false;
+      setPosting(false);
       if (res && res.ok) {
         resetComposer();
         setEmailTo(defaultEmail);
         setReplyTo(null);
         setComposing(null);
-        setNotice(data?.via === 'system' ? t('email.sentSystem') : data?.via === 'outlook' ? t('email.sentOutlook') : t('email.sentGmail'));
+        const sentNote = data?.via === 'system' ? t('email.sentSystem') : data?.via === 'outlook' ? t('email.sentOutlook') : t('email.sentGmail');
+        setNotice(taskFailed ? `${sentNote} ${tl('followUp.failed')}` : sentNote);
         refresh();
       } else {
         setEmailError(errorText(data?.error));
@@ -804,11 +901,51 @@ export default function Timeline({
       return;
     }
     const saved = (await res.json().catch(() => null)) as (MentionsReply & { invites_sent?: number }) | null;
+    // Seguimiento: una tarea sobre los mismos registros que la actividad recién guardada. Mientras se crea, el
+    // composer sigue ocupado (un segundo Cmd+Enter no guarda la actividad dos veces).
+    let taskFailed = false;
+    if (followUp && composing !== 'task') {
+      setPosting(true);
+      taskFailed = !(await createFollowUpTask(composing, composing === 'note' ? '' : subject.trim(), {
+        companyId: payload.companyId as string | undefined,
+        dealId: payload.dealId as string | undefined,
+        extraDealIds: payload.extraDealIds as string[] | undefined,
+      }));
+      setPosting(false);
+    }
     resetComposer();
     setComposing(null);
     refresh();
     if (saved?.invites_sent !== undefined) setNotice(saved.invites_sent > 0 ? ti('sent') : ti('notSent'));
+    if (taskFailed) setNotice(tl('followUp.failed'));
     noticeNotNotified(saved);
+  }
+
+  /**
+   * La tarea de seguimiento de lo que se acaba de guardar: de quien escribe, con el vencimiento elegido y sobre el
+   * mismo registro (y la empresa y los deals que se asociaron). Devuelve si se creó.
+   */
+  async function createFollowUpTask(
+    kind: ComposerKind,
+    about: string,
+    assoc: { companyId?: string; dealId?: string; extraDealIds?: string[] },
+  ): Promise<boolean> {
+    const task: Record<string, unknown> = {
+      type: 'task',
+      subject: (about ? tl('followUp.subjectWith', { subject: about }) : tl('followUp.subjectPlain')).slice(0, 500),
+      dueAt: followUpDueDate(followUpWhen),
+      [`${recordType}Id`]: recordId,
+      ...assoc,
+    };
+    if (currentPersonId) task.ownerId = currentPersonId;
+    if (kind === 'email' || kind === 'logEmail') task.taskKind = 'email';
+    else if (kind === 'call') task.taskKind = 'call';
+    const res = await fetch('/api/crm/activities', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(task),
+    }).catch(() => null);
+    return !!res && (res.ok || isQueuedResponse(res));
   }
 
   /** Mencionados que no ven el registro: no recibieron nada, y se le dice a quien escribe. */
@@ -1042,7 +1179,67 @@ export default function Timeline({
           </div>
         )}
         {composing === 'email' && (
-          <input className="input" type="email" value={emailTo} onChange={(e) => setEmailTo(e.target.value)} placeholder={t('common.to')} aria-label={t('common.to')} required />
+          <div className="em-recipients" data-testid="timeline-email-recipients">
+            <div className="em-to-row">
+              <input
+                className="input"
+                type="text"
+                inputMode="email"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                value={emailTo}
+                onChange={(e) => setEmailTo(e.target.value)}
+                placeholder={t('common.to')}
+                aria-label={t('common.to')}
+                title={t('email.severalHint')}
+                required
+                data-testid="timeline-email-to"
+              />
+              {!showCc && (
+                <button type="button" className="link-btn em-copy-toggle" onClick={() => setShowCc(true)} aria-label={t('email.addCc')} data-testid="timeline-email-add-cc">
+                  {t('email.cc')}
+                </button>
+              )}
+              {!showBcc && (
+                <button type="button" className="link-btn em-copy-toggle" onClick={() => setShowBcc(true)} aria-label={t('email.addBcc')} data-testid="timeline-email-add-bcc">
+                  {t('email.bcc')}
+                </button>
+              )}
+            </div>
+            {showCc && (
+              <input
+                className="input"
+                type="text"
+                inputMode="email"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                value={emailCc}
+                onChange={(e) => setEmailCc(e.target.value)}
+                placeholder={t('email.ccPlaceholder')}
+                aria-label={t('email.cc')}
+                autoFocus
+                data-testid="timeline-email-cc"
+              />
+            )}
+            {showBcc && (
+              <input
+                className="input"
+                type="text"
+                inputMode="email"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                value={emailBcc}
+                onChange={(e) => setEmailBcc(e.target.value)}
+                placeholder={t('email.bccPlaceholder')}
+                aria-label={t('email.bcc')}
+                autoFocus
+                data-testid="timeline-email-bcc"
+              />
+            )}
+          </div>
         )}
         {composing !== 'note' && (
           <input
@@ -1088,6 +1285,23 @@ export default function Timeline({
             aria-label={composing === 'email' ? t('common.body') : composing === 'note' ? t('enums.activityType.note') : tl('description')}
             maxLength={composing === 'email' ? 20000 : 5000}
           />
+        )}
+        {composing === 'email' && signature !== null && (
+          <div className="em-signature" data-testid="timeline-email-signature">
+            {signature ? (
+              <>
+                <label className="em-check">
+                  <input type="checkbox" checked={useSignature} onChange={(e) => setUseSignature(e.target.checked)} data-testid="timeline-email-signature-toggle" />
+                  {t('email.signatureInclude')}
+                </label>
+                {useSignature && <p className="em-signature-text">{signature}</p>}
+              </>
+            ) : (
+              <Link href="/app/crm/settings?tab=integrations#crm-email-signature" className="link-btn em-signature-add">
+                {t('email.signatureAdd')}
+              </Link>
+            )}
+          </div>
         )}
         {composing === 'email' && emailTools && (
           <div className="em-tools">
@@ -1177,6 +1391,27 @@ export default function Timeline({
               </label>
             )}
             {invite && <p className="atl-invite-hint">{ti('hint')}</p>}
+          </div>
+        )}
+        {composing !== 'task' && (
+          <div className="atl-followup" data-testid="timeline-follow-up">
+            <label className="em-check">
+              <input type="checkbox" checked={followUp} onChange={(e) => changeFollowUp(e.target.checked, followUpWhen)} data-testid="timeline-follow-up-toggle" />
+              {tl('followUp.toggle')}
+            </label>
+            {followUp && (
+              <select
+                className="filter-select"
+                value={followUpWhen}
+                onChange={(e) => changeFollowUp(true, isFollowUpOption(e.target.value) ? e.target.value : FOLLOW_UP_DEFAULT)}
+                aria-label={tl('followUp.when')}
+                data-testid="timeline-follow-up-when"
+              >
+                {FOLLOW_UP_OPTIONS.map((o) => (
+                  <option key={o} value={o}>{tl(`followUp.options.${o}`)}</option>
+                ))}
+              </select>
+            )}
           </div>
         )}
         <div className="tl-composer-actions">

@@ -644,6 +644,8 @@ export interface CrmEmailRow {
   message_id: string;
   in_reply_to: string;
   cc_emails: string;
+  /** Copia oculta de un email mandado desde el CRM (vacío en los sincronizados). */
+  bcc_emails: string;
   /** Persona dueña del buzón (sync) o que envió el email desde el CRM. */
   person_id: string | null;
   activity_id: string | null;

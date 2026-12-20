@@ -65,6 +65,20 @@ export default function EmailThread({
               <span className="em-to muted">{displayName(m.to)}</span>
               {open && count > 1 && <span className="em-date muted"><LocalText>{when(m.sentAt, locale)}</LocalText></span>}
             </div>
+            {(m.cc || m.bcc) && (
+              <p className="em-copies muted" data-testid="email-copies">
+                {m.cc && (
+                  <span className="em-copy" title={m.cc}>
+                    {t('email.cc')}: {m.cc}
+                  </span>
+                )}
+                {m.bcc && (
+                  <span className="em-copy" title={m.bcc}>
+                    {t('email.bcc')}: {m.bcc}
+                  </span>
+                )}
+              </p>
+            )}
             <p className={`em-body${open ? '' : ' clamp'}`}>{open ? m.body : m.snippet || m.body}</p>
             {m.files && m.files.length > 0 && (
               <ul className="file-list em-files" aria-label={t('email.attachments')} data-testid="email-attachments">
