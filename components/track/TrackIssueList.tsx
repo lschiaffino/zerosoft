@@ -650,6 +650,7 @@ export default function TrackIssueList({
       planId: extra.planId ?? createDefaults?.planId,
       planName: createDefaults?.planName,
       planMilestoneId: extra.planMilestoneId ?? null,
+      cycleId: extra.cycleId ?? createDefaults?.cycleId,
       ...more,
     });
   };

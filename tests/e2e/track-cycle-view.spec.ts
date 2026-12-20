@@ -32,9 +32,7 @@ async function seed(request: APIRequestContext) {
   const done = await issue('Hecho en el cycle', { cycleId: cycle.id, statusId: status('done') });
   const doing = await issue('En curso en el cycle', { cycleId: cycle.id, statusId: status('in_progress') });
   const todo = await issue('Por hacer en el cycle', { cycleId: cycle.id, statusId: status('todo') });
-  const outside = await issue('Fuera del cycle', { statusId: status('todo'), cycleId: null });
-  // El composer pone el cycle en curso por defecto: el de afuera se saca a mano si lo heredó.
-  await ok(request.patch(`/api/track/issues/${outside.id}`, { data: { cycleId: null } }));
+  const outside = await issue('Fuera del cycle', { statusId: status('todo') });
   return { team, cycle, past, done, doing, todo, outside };
 }
 
@@ -130,6 +128,37 @@ test.describe('Track: el cycle es una vista de trabajo', () => {
     const empty = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Sin cycles ${uid()}` } }));
     await page.goto(`/en/app/track/team/${empty.id}/cycles/current`);
     await expect(page).toHaveURL(/\/app\/track\/cycles\?team=/);
+  });
+
+  test('C: desde un cycle el issue queda en ese cycle; desde el team, en ninguno', async ({ page, request }) => {
+    const s = await seed(request);
+    const upcoming = await ok<{ id: string }>(request.post(`/api/track/projects/${s.team.id}/cycles`, { data: { name: 'Sprint tres', startAt: day(11), endAt: day(24) } }));
+    const composer = page.getByRole('dialog', { name: /New issue/ });
+    const create = async (title: string) => {
+      await expect(async () => {
+        await page.locator('body').click({ position: { x: 5, y: 5 } });
+        await page.keyboard.press('c');
+        await expect(composer).toBeVisible({ timeout: 1500 });
+      }).toPass({ timeout: 15_000 });
+      await page.keyboard.type(title);
+      const created = page.waitForResponse((r) => r.url().includes(`/api/track/projects/${s.team.id}/issues`) && r.request().method() === 'POST');
+      await page.keyboard.press('ControlOrMeta+Enter');
+      return (await (await created).json()) as Issue;
+    };
+
+    // Un cycle que todavía no empezó: el composer lo trae puesto (no el cycle en curso).
+    await page.goto(`/en/app/track/cycles/${upcoming.id}`);
+    await expect(page.getByTestId('tp-cycle-issues')).toBeVisible();
+    await expect(page.getByTestId('tp-cycle-state')).toBeVisible();
+    const inCycle = await create(`Planeado ${uid()}`);
+    expect(inCycle.cycle_id).toBe(upcoming.id);
+    await expect(page.locator(`[data-issue-key="${inCycle.id}"]`).first()).toBeVisible();
+
+    // Desde la lista del team, con un cycle en curso: el issue nuevo no entra solo a ningún cycle.
+    await page.goto(`/en/app/track/team/${s.team.id}`);
+    await expect(page.locator(`[data-issue-key="${s.todo.id}"]`).first()).toBeVisible();
+    const loose = await create(`Suelto ${uid()}`);
+    expect(loose.cycle_id).toBeNull();
   });
 
   test('a 390 px: sin scroll lateral, pestañas de 40 px y oscuro', async ({ browser, request, baseURL }) => {
