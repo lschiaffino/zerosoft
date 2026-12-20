@@ -1116,7 +1116,7 @@
         "hours": "Horas",
         "days": "Dias"
       },
-      "hint": "As ações seguintes rodam depois desta espera, de até 30 dias. Desligar o workflow pausa os registros que esperam, e eles continuam quando ele é ligado de novo.",
+      "hint": "As ações seguintes rodam depois desta espera, de até 365 dias. Desligar o workflow pausa os registros que esperam, e eles continuam quando ele é ligado de novo.",
       "summary": {
         "minutes": "{n, plural, one {# minuto} other {# minutos}}",
         "hours": "{n, plural, one {# hora} other {# horas}}",
@@ -1179,7 +1179,8 @@
       "eventField": "Propriedade (opcional)",
       "eventFieldHint": "Deixe vazio para qualquer propriedade.",
       "timeout": "Parar de esperar depois de",
-      "eventHint": "As ações abaixo podem rodar só se aconteceu ou só se o tempo acabou. O evento tem que acontecer no registro inscrito ou no seu contato, empresa ou negócio. Até 30 dias."
+      "eventHint": "As ações abaixo podem rodar só se aconteceu ou só se o tempo acabou. O evento tem que acontecer no registro inscrito ou no seu contato, empresa ou negócio. Até 365 dias.",
+      "tooLong": "Até {days} dias; vai esperar {days}."
     },
     "rotate": {
       "eventRecord": "O registro inscrito",
