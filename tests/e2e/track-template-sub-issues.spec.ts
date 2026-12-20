@@ -14,8 +14,11 @@ async function ok<T = Record<string, unknown>>(res: Promise<APIResponse>): Promi
 async function openTemplates(page: Page, projectId: string) {
   await page.goto(`/en/app/track/team/${projectId}`, { waitUntil: 'networkidle' });
   await page.getByTestId('track-project-settings').click();
-  await page.getByTestId('track-settings-tab-templates').click();
-  await expect(page.getByTestId('track-templates')).toBeVisible();
+  // El panel de ajustes carga aparte: el clic en la pestaña cuenta cuando ya está listo.
+  await expect(async () => {
+    await page.getByTestId('track-settings-tab-templates').click();
+    await expect(page.getByTestId('track-templates')).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 45_000 });
 }
 
 async function noSideScroll(page: Page) {
