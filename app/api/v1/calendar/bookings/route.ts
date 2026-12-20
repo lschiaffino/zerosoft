@@ -44,6 +44,8 @@ const createSchema = z.object({
   name: personName.min(1),
   email: z.string().trim().email().max(254),
   timezone: ianaTimezone.optional(),
+  /** Una de las duraciones que ofrece el evento; sin el campo, la principal. */
+  durationMin: z.number().int().min(5).max(720).optional(),
 });
 
 /** Crea una reserva en nombre de un invitado (mismas reglas que la página pública). */
@@ -56,7 +58,7 @@ export async function POST(req: NextRequest) {
   if (!eventType) return apiError(404, 'not_found', 'Event type not found.');
 
   const tz = parsed.data.timezone ?? 'UTC';
-  const slot = await findOfferedSlot(eventType.id, new Date(parsed.data.start), tz);
+  const slot = await findOfferedSlot(eventType.id, new Date(parsed.data.start), tz, { durationMin: parsed.data.durationMin });
   if (!slot) return apiError(409, 'slot_unavailable', 'That time is not available.');
   try {
     const booking = await createBooking({
@@ -65,6 +67,7 @@ export async function POST(req: NextRequest) {
       name: parsed.data.name,
       email: parsed.data.email,
       timezone: tz,
+      durationMin: parsed.data.durationMin,
     });
     const synced = await afterBookingCreated(booking);
     return NextResponse.json(bookingPayload(synced, eventType), { status: 201 });

@@ -48,3 +48,10 @@ html[data-keyboard='open'] .gr-inbox .wa-composer { padding-bottom: 8px; }
   html[data-keyboard='open']:has(.gr-inbox .gr-thread) .app-band { display: none; }
   html[data-keyboard='open'] .gr-inbox .gr-thread > .gr-banner.wa-strip:not(.is-bad) { display: none; }
 }
+
+/* Teléfono, escribiendo: el botón de emojis deja su lugar al campo (los emojis están en el teclado del teléfono) y
+   vuelve al vaciarlo; con el panel abierto no se esconde. Antes entraban unas veinte letras por renglón. El "+" se
+   queda: desde ahí se suma al texto la disponibilidad, una respuesta rápida o un archivo. */
+@media (max-width: 640px) and (pointer: coarse) {
+  .gr-inbox .wa-bar:has(.wa-input:not(:placeholder-shown)) > .wa-emoji-wrap:not(:has([aria-expanded='true'])) { display: none; }
+}

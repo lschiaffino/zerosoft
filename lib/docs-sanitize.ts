@@ -6,6 +6,7 @@ import { DB_MAX_BODY_BLOCKS, isComputedType, isOptionType, isTextType, normalize
 import { cleanFileName, isDocsUploadUrl, sanitizeFileFields } from './docs-files';
 import { cleanExternalUrl } from './docs-embeds';
 import { DAY_RE as DATE_DAY_RE, RID_RE, TIME_RE } from './docs-dates';
+import { normalizeColWidths } from './docs-table-ops';
 
 /**
  * Sanitización de Docs en el servidor. El editor ya sanitiza en el navegador
@@ -96,8 +97,22 @@ export function unwrapBareSpans(html: string): string {
   });
 }
 
+const CELL_TAG_RE = /<\/?[a-zA-Z!?][^>]*>/g;
+const CELL_OPEN_TAG_RE = /<(?:[!?][^>]*|\/?[a-zA-Z][a-zA-Z0-9:-]*(?:[\s/][^>]*)?)$/;
+
 function plainCell(cell: unknown): string {
-  return String(cell ?? '').replace(/<[^>]*>?/g, '').slice(0, 5000);
+  // Solo lo que tiene forma de etiqueta: un "<" suelto ("a < b", "<3", "p<0.05", "f(a<b)") es texto y se
+  // queda (antes se borraba desde el "<" hasta el final de la celda). Se sacan las etiquetas cerradas y
+  // la que queda abierta al final ("<img src=x onerror=..." sin ">").
+  let out = String(cell ?? '');
+  // Se repite hasta que no cambie: sacar una etiqueta puede armar otra ("<<b>script>").
+  for (let pass = 0; pass < 8; pass++) {
+    const next = out.replace(CELL_TAG_RE, '').replace(CELL_OPEN_TAG_RE, '');
+    if (next === out) return out.slice(0, 5000);
+    out = next;
+  }
+  // Demasiado anidado para ser texto de verdad: se corta en cada "<", como antes.
+  return out.replace(/<[^>]*>?/g, '').slice(0, 5000);
 }
 
 /** Id de pizarra aceptable en un bloque board (UUID o id corto, sin otros caracteres). */
@@ -529,6 +544,10 @@ export function sanitizeBlocks(blocks: DocsBlock[]): DocsBlock[] {
     // y lo duplicaba en cada guardado.
     // Igual se sacan las etiquetas (defensa por si algún cliente de la API las renderiza).
     ...(b.rows ? { rows: b.rows.map((row) => row.map(plainCell)) } : {}),
+    // Anchos de columna: solo en tablas, uno por columna y dentro de los topes.
+    ...(b.col_widths !== undefined
+      ? { col_widths: b.type === 'table' ? normalizeColWidths(b.col_widths, Math.max(1, ...(b.rows ?? []).map((r) => r.length))) : undefined }
+      : {}),
     // La base solo vive en bloques database.
     ...(b.db ? { db: b.type === 'database' ? sanitizeDatabase(b.db) : undefined } : {}),
     ...(b.linked ? { linked: b.type === 'database' ? sanitizeLinked(b.linked) : undefined } : {}),

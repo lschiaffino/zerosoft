@@ -1132,7 +1132,15 @@
     "create": "Criar modelo",
     "error": "Não foi possível salvar o modelo. Tente de novo.",
     "pick": "Modelo",
-    "none": "Sem modelo"
+    "none": "Sem modelo",
+    "subIssues": "Sub-issues",
+    "subIssuesHelp": "Criados com cada issue feito com este template, abaixo dele, no mesmo project e cycle.",
+    "subIssueTitle": "Título do sub-issue",
+    "subIssueTitlePlaceholder": "Escrever os testes",
+    "addSubIssue": "Adicionar sub-issue",
+    "removeSubIssue": "Remover o sub-issue {name}",
+    "subIssueCount": "{count, plural, one {# sub-issue} other {# sub-issues}}",
+    "subIssuesPreview": "Também cria {count, plural, one {# sub-issue} other {# sub-issues}}"
   },
   "forms": {
     "fieldsTitle": "Campos do formulário",

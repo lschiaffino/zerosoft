@@ -32,6 +32,8 @@ body:has(:is(.ib-composer, .ib-wa-composer)) #zs-chat-root { display: none !impo
 .ib-error { margin: 0; color: var(--bad-ink); font-size: 0.875rem; }
 .ib-ok { margin: 0; color: var(--ok-ink, var(--ink)); font-size: 0.875rem; }
 .ib-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* Ajustes › Notificaciones: el segundo interruptor (el sonido) no va pegado a la ayuda del primero. */
+[data-setting='inbox-notifications'] .ib-help + .ib-row { margin-top: 12px; }
 .ib-danger { color: var(--bad-ink); }
 .ib-link-btn { background: none; border: 0; padding: 0 0 0 8px; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; cursor: pointer; }
 .ib-h1 { margin: 0; font-size: 1.125rem; font-weight: 700; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

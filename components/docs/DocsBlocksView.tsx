@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { DocsBlock, DocsDatabase } from '@/lib/docs-types';
+import { normalizeColWidths, TABLE_DEFAULT_COL_WIDTH } from '@/lib/docs-table-ops';
 import { normalizeDatabase } from '@/lib/docs-database';
 import { dbKey } from '@/lib/docs-db-compute';
 import { buildToc } from '@/lib/docs-toc';
@@ -229,9 +230,18 @@ export default function DocsBlocksView({
         // La vista activa de la base (filtro, orden, agrupado), en lectura.
         return <DbReadOnly key={b.id} block={b} people={people} locale={locale} pageId={pageId} foreign={foreign} defaultView={dbDefaultView} />;
       case 'table': {
+        // Anchos de columna puestos en el editor: la tabla mide lo que suman (si no entra, se desplaza adentro).
+        const tw = normalizeColWidths(b.col_widths, Math.max(1, ...(b.rows ?? []).map((row) => row.length)));
         return (
           <div key={b.id} className="dbv-table">
-            <table>
+            <table style={tw ? { width: tw.reduce((sum, w) => sum + (w || TABLE_DEFAULT_COL_WIDTH), 0), tableLayout: 'fixed' } : undefined}>
+              {tw && (
+                <colgroup>
+                  {tw.map((w, c) => (
+                    <col key={c} style={{ width: w || TABLE_DEFAULT_COL_WIDTH }} />
+                  ))}
+                </colgroup>
+              )}
               <tbody>
                 {(b.rows ?? []).map((row, r) => (
                   <tr key={r}>

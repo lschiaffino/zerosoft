@@ -345,6 +345,7 @@ const maskField = (phone: string) => maskPhone(phone).replace(/^\+/, '');
 export function maskChat<
   T extends Pick<ChatDto, 'phone' | 'name'> & {
     match?: string;
+    matches?: Array<{ text: string; sender: string }>;
     lastMessagePreview?: string;
     lastSender?: string | null;
     lastDirection?: string | null;
@@ -362,6 +363,8 @@ export function maskChat<
     phone: phone ? maskField(phone) : '',
     name,
     ...(chat.match ? { match: maskPhoneText(chat.match) } : {}),
+    // Cada mensaje encontrado por la búsqueda: sin los teléfonos del texto ni el de quien lo mandó.
+    ...(chat.matches ? { matches: chat.matches.map((m) => ({ ...m, text: maskPhoneText(m.text), sender: maskPhoneText(m.sender) })) } : {}),
     // Quien mandó el último mensaje de un grupo, si solo se sabe su teléfono ("+<teléfono>").
     ...(chat.lastSender ? { lastSender: maskPhoneText(chat.lastSender) } : {}),
     // Una mención de la que solo se sabe el teléfono ("@+<teléfono>" en la vista previa): el teléfono va oculto.

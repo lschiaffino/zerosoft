@@ -8,6 +8,7 @@ import type { GroupsSettings } from '@/lib/groups-rules';
 import { LabelTag, Modal, api, useErrorText, useToast } from './ui';
 import AutoRepliesPanel from './AutoRepliesPanel';
 import ChatLinkPanel from './ChatLinkPanel';
+import SavedMediaField, { SavedMediaTag, appendSavedMedia, type SavedMediaValue } from '@/components/ui/SavedMediaField';
 
 const COLORS = ['gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
 
@@ -100,20 +101,54 @@ export function LabelsPanel({ initial }: { initial: Array<LabelDto & { count: nu
 export function QuickRepliesPanel({ initial }: { initial: QuickReply[] }) {
   const t = useTranslations('groups');
   const ts = useTranslations('common.slash');
+  const tm = useTranslations('common.savedMedia');
   const errText = useErrorText();
   const [toast, showToast] = useToast();
   const [list, setList] = useState(initial);
   const [shortcut, setShortcut] = useState('');
   const [body, setBody] = useState('');
   const [editId, setEditId] = useState<string | null>(null);
+  // El archivo que sale con el texto (como WhatsApp Business): el guardado y, si se eligió otro, ese.
+  const [media, setMedia] = useState<SavedMediaValue>({ current: null, picked: null });
+  const [saving, setSaving] = useState(false);
+  const editing = editId ? list.find((x) => x.id === editId) : undefined;
+  const hasMedia = !!(media.picked || media.current);
+  const canSave = !!shortcut.trim() && (!!body.trim() || hasMedia) && !saving;
 
-  async function save() {
-    const res = await api<QuickReply>('/api/groups/quick-replies', { body: { id: editId ?? undefined, shortcut, body } });
-    if (!res.data) return showToast(errText(res.error), true);
-    setList((l) => [...l.filter((x) => x.id !== res.data!.id), res.data!].sort((a, b) => a.shortcut.localeCompare(b.shortcut)));
+  function reset() {
+    setEditId(null);
     setShortcut('');
     setBody('');
-    setEditId(null);
+    setMedia({ current: null, picked: null });
+  }
+
+  async function save() {
+    setSaving(true);
+    const had = !!editing?.media;
+    // Sin cambios en el archivo, como siempre (JSON); con un archivo nuevo o sacado, multipart.
+    const res =
+      media.picked || (had && !media.current)
+        ? await saveWithMedia()
+        : await api<QuickReply>('/api/groups/quick-replies', { body: { id: editId ?? undefined, shortcut, body } });
+    setSaving(false);
+    if (!res.data) return showToast(res.error === 'file_too_large' ? tm('tooLarge') : errText(res.error), true);
+    setList((l) => [...l.filter((x) => x.id !== res.data!.id), res.data!].sort((a, b) => a.shortcut.localeCompare(b.shortcut)));
+    reset();
+
+    async function saveWithMedia(): Promise<{ data: QuickReply; error: null } | { data: null; error: string }> {
+      const form = new FormData();
+      if (editId) form.append('id', editId);
+      form.append('shortcut', shortcut);
+      form.append('body', body);
+      appendSavedMedia(form, media, had);
+      try {
+        const r = await fetch('/api/groups/quick-replies', { method: 'POST', body: form });
+        const json = (await r.json().catch(() => ({}))) as QuickReply & { error?: string };
+        return r.ok ? { data: json, error: null } : { data: null, error: typeof json.error === 'string' ? json.error : 'server_error' };
+      } catch {
+        return { data: null, error: 'network_error' };
+      }
+    }
   }
   async function remove(id: string) {
     const res = await api(`/api/groups/quick-replies?id=${id}`, { method: 'DELETE' });
@@ -125,36 +160,30 @@ export function QuickRepliesPanel({ initial }: { initial: QuickReply[] }) {
       <p className="ui-help">{t('quick.intro')}</p>
       <form
         className="ui-fields"
+        data-testid="quick-reply-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (shortcut.trim() && body.trim()) void save();
+          if (canSave) void save();
         }}
       >
         <label className="ui-field">
           <span className="label">{t('quick.shortcut')}</span>
-          <input className="input gr-narrow" value={shortcut} onChange={(e) => setShortcut(e.target.value)} placeholder={t('quick.shortcutPlaceholder')} maxLength={30} />
+          <input className="input gr-narrow" value={shortcut} onChange={(e) => setShortcut(e.target.value)} placeholder={t('quick.shortcutPlaceholder')} maxLength={30} data-testid="quick-reply-shortcut" />
         </label>
         <label className="ui-field">
           <span className="label">{t('quick.body')}</span>
-          <textarea className="textarea" rows={3} value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} aria-describedby="gr-quick-fields" />
+          <textarea className="textarea" rows={3} value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} aria-describedby="gr-quick-fields" data-testid="quick-reply-body" />
           <span className="ui-help" id="gr-quick-fields">
             {ts('fieldsHelp')}
           </span>
         </label>
+        <SavedMediaField value={media} onChange={setMedia} onError={(m) => showToast(m, true)} testId="quick-reply-media" />
         <div className="gr-inline-form">
-          <button type="submit" className="btn btn-primary btn-sm" disabled={!shortcut.trim() || !body.trim()}>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={!canSave} data-testid="quick-reply-save">
             {editId ? t('common.save') : t('quick.add')}
           </button>
           {editId && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                setEditId(null);
-                setShortcut('');
-                setBody('');
-              }}
-            >
+            <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>
               {t('common.cancel')}
             </button>
           )}
@@ -163,20 +192,23 @@ export function QuickRepliesPanel({ initial }: { initial: QuickReply[] }) {
       {list.length === 0 ? (
         <p className="ui-help">{t('quick.empty')}</p>
       ) : (
-        <ul className="gr-mini-list">
+        <ul className="gr-mini-list" data-testid="quick-reply-list">
           {list.map((q) => (
-            <li key={q.id}>
-              <span>
+            <li key={q.id} data-testid="quick-reply-row">
+              <span className="gr-quick-main">
                 <strong className="gr-mono">/{q.shortcut}</strong> {q.body.slice(0, 120)}
+                {q.media && <SavedMediaTag name={q.media.name} />}
               </span>
               <span className="gr-inline-form">
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
+                  data-testid="quick-reply-edit"
                   onClick={() => {
                     setEditId(q.id);
                     setShortcut(q.shortcut);
                     setBody(q.body);
+                    setMedia({ current: q.media ? { name: q.media.name, size: q.media.size } : null, picked: null });
                   }}
                 >
                   {t('numbers.edit')}

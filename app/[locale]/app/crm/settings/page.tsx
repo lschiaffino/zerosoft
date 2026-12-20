@@ -41,6 +41,8 @@ import OutlookPanel from '@/components/crm/OutlookPanel';
 import VoicePanel from '@/components/crm/VoicePanel';
 import EmailTrackingSetting from '@/components/crm/EmailTrackingSetting';
 import NeverLogSetting from '@/components/crm/NeverLogSetting';
+import EmailSignatureSetting from '@/components/crm/EmailSignatureSetting';
+import { getEmailSignature } from '@/lib/crm-email-signature';
 import { getNeverLog, getPersonalNeverLog } from '@/lib/crm-email-never-log';
 import BccAddressSetting from '@/components/crm/BccAddressSetting';
 import { getBccDeal, getBccUnknown, getCrmBccAddress } from '@/lib/crm-bcc';
@@ -520,7 +522,7 @@ export default async function CrmSettingsPage(props: {
     // Gmail es personal: el de la persona logueada (no el del dueño del workspace).
     const gmail = await getIntegration(realUserId(user), 'gmail');
     const outlook = await getIntegration(realUserId(user), OUTLOOK_PROVIDER);
-    const [mailbox, emailSettings, apps, outlookSync, voiceSettings, neverLog, myNeverLog, bcc, bccUnknown, bccDeal] = await Promise.all([
+    const [mailbox, emailSettings, apps, outlookSync, voiceSettings, neverLog, myNeverLog, bcc, bccUnknown, bccDeal, mySignature] = await Promise.all([
       gmail ? getMailboxSync(user.id, realUserId(user)) : Promise.resolve(null),
       getEmailSettings(user.id),
       listApps(user.id),
@@ -533,6 +535,8 @@ export default async function CrmSettingsPage(props: {
       getCrmBccAddress(user.id, realUserId(user)),
       getBccUnknown(user.id),
       getBccDeal(user.id),
+      // La firma también es de quien está logueado.
+      getEmailSignature(user.id, realUserId(user)),
     ]);
     const voiceMissing = missingVoiceEnv();
     const formatSync = (raw: string | null | undefined) =>
@@ -575,6 +579,9 @@ export default async function CrmSettingsPage(props: {
             notice={sp.outlook ?? null}
             redirectUri={outlookRedirectUri()}
           />
+        </FormSection>
+        <FormSection setting="crm-email-signature" title={t('settings.signatureTitle')} description={t('settings.signatureDesc')}>
+          <EmailSignatureSetting initial={mySignature} />
         </FormSection>
         <FormSection setting="crm-email-tracking" title={t('settings.trackingTitle')} description={t('settings.trackingDesc')}>
           <EmailTrackingSetting enabled={emailSettings.trackingEnabled} canEdit={admin} />

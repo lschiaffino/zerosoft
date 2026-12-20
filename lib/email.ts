@@ -22,7 +22,11 @@ export interface EmailAttachment {
 }
 
 interface SendOptions {
+  /** Una dirección, o varias separadas por coma (CRM: un 1:1 a más de una persona). */
   to: string;
+  /** Con copia y con copia oculta (CRM: email 1:1 desde una ficha). */
+  cc?: string[];
+  bcc?: string[];
   subject: string;
   text: string;
   html?: string;
@@ -167,7 +171,9 @@ async function sendResend(opts: SendOptions): Promise<{ id?: string; ok: boolean
       },
       body: JSON.stringify({
         from: opts.from ?? fromEmail(),
-        to: opts.to,
+        to: opts.to.includes(',') ? opts.to.split(',').map((a) => a.trim()).filter(Boolean) : opts.to,
+        ...(opts.cc?.length ? { cc: opts.cc } : {}),
+        ...(opts.bcc?.length ? { bcc: opts.bcc } : {}),
         subject: opts.subject,
         text: opts.text,
         html: opts.html,
@@ -235,7 +241,17 @@ function captureEmail(opts: SendOptions): void {
   const file = process.env.EMAIL_CAPTURE_FILE;
   if (!file || process.env.VERCEL) return;
   try {
-    const line = { to: opts.to, from: opts.from ?? fromEmail(), replyTo: opts.replyTo ?? null, subject: opts.subject, text: opts.text, attachments: (opts.attachments ?? []).map((a) => a.filename), at: new Date().toISOString() };
+    const line = {
+      to: opts.to,
+      ...(opts.cc?.length ? { cc: opts.cc } : {}),
+      ...(opts.bcc?.length ? { bcc: opts.bcc } : {}),
+      from: opts.from ?? fromEmail(),
+      replyTo: opts.replyTo ?? null,
+      subject: opts.subject,
+      text: opts.text,
+      attachments: (opts.attachments ?? []).map((a) => a.filename),
+      at: new Date().toISOString(),
+    };
     appendFileSync(file, `${JSON.stringify(line)}\n`);
   } catch {
     /* best effort */

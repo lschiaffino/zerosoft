@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-19',
+  lastReviewed: '2026-12-20',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -58,7 +58,11 @@ const parity: ProductParity = {
       id: 'issue-templates',
       area: 'issues',
       label: { en: 'Issue templates', es: 'Templates de issue', pt: 'Templates de issue' },
-      detail: { en: 'Per project, with one default template that quick create fills in', es: 'Por proyecto, con una plantilla por defecto que el alta rápida precarga', pt: 'Por projeto, com um template padrão que a criação rápida preenche' },
+      detail: {
+        en: 'Per team, with one default template that quick create fills in; a template can carry sub-issues (title, priority, assignee) that are created under the new issue in its project, cycle and milestone, and quick create lists them before you create',
+        es: 'Por team, con una plantilla por defecto que el alta rápida precarga; una plantilla puede traer sub-issues (título, prioridad, asignado) que se crean debajo del issue nuevo en su project, cycle y milestone, y el alta rápida los muestra antes de crear',
+        pt: 'Por team, com um template padrão que a criação rápida preenche; um template pode trazer sub-issues (título, prioridade, responsável) que são criados abaixo do issue novo no seu project, cycle e milestone, e a criação rápida os mostra antes de criar',
+      },
       status: 'have',
       competitorHas: true,
     },
@@ -195,6 +199,18 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'search-issue-text',
+      area: 'views',
+      label: { en: 'Search the text of descriptions and comments', es: 'Buscar en el texto de descripciones y comentarios', pt: 'Buscar no texto de descrições e comentários' },
+      detail: {
+        en: 'Track › Search (/ on a page without a list, or from Cmd+K) finds issues by ID, title, description or comments across the teams the person can see, and shows the matching text with the words marked and where it matched; J and K move through the results. The search box of every list matches the same fields within that list. It matches the exact text: no similar words and no ordering by relevance, which Linear has',
+        es: 'Track › Buscar (/ en una página sin lista, o desde ⌘K) encuentra issues por ID, título, descripción o comentarios en los teams que la persona ve, y muestra el texto que coincide con las palabras marcadas y dónde coincidió; J y K recorren los resultados. La búsqueda de cada lista encuentra por los mismos campos dentro de esa lista. Busca el texto tal cual: sin palabras parecidas ni orden por relevancia, que Linear sí tiene',
+        pt: 'Track › Buscar (/ em uma página sem lista, ou pelo Cmd+K) encontra issues por ID, título, descrição ou comentários nos teams que a pessoa vê, e mostra o texto que corresponde com as palavras marcadas e onde correspondeu; J e K percorrem os resultados. A busca de cada lista encontra pelos mesmos campos dentro dessa lista. Busca o texto exato: sem palavras parecidas nem ordem por relevância, que o Linear tem',
+      },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
       id: 'roadmap',
       area: 'views',
       label: { en: 'Roadmap across projects', es: 'Roadmap entre proyectos', pt: 'Roadmap entre projetos' },
@@ -266,6 +282,19 @@ const parity: ProductParity = {
       id: 'cycles',
       area: 'planning',
       label: { en: 'Cycles with automatic cadence and rollover', es: 'Cycles con cadencia automática y rollover', pt: 'Cycles com cadência automática e rollover' },
+      status: 'have',
+      competitorHas: true,
+      weight: 2,
+    },
+    {
+      id: 'cycle-view',
+      area: 'planning',
+      label: { en: 'A cycle opens as its list of issues', es: 'Un cycle se abre como su lista de issues', pt: 'Um cycle abre como a sua lista de issues' },
+      detail: {
+        en: 'Opening a cycle shows its issues with the same list as a team (filters, Display, board, keyboard, multi-select); an issue created there joins the cycle. Dates, days left and progress on top; burn-up, scope, velocity, capacity and each person\'s load in a Progress tab; arrows to the previous and next cycle; G C from a team opens its current cycle. Linear shows the graph in a side panel next to the list, here it is a tab',
+        es: 'Al abrir un cycle se ven sus issues con la misma lista que un team (filtros, Display, tablero, teclado, selección múltiple); un issue creado ahí queda en el cycle. Arriba, fechas, días que quedan y avance; burn-up, alcance, velocidad, capacidad y la carga de cada persona en la pestaña Avance; flechas al cycle anterior y al siguiente; G C desde un team abre su cycle en curso. Linear muestra el gráfico en un panel al lado de la lista, acá es una pestaña',
+        pt: 'Ao abrir um cycle aparecem os issues dele com a mesma lista de um team (filtros, Display, quadro, teclado, seleção múltipla); um issue criado ali entra no cycle. No topo, datas, dias que faltam e progresso; burn-up, escopo, velocidade, capacidade e a carga de cada pessoa na aba Progresso; setas para o cycle anterior e o próximo; G C a partir de um team abre o cycle em andamento. O Linear mostra o gráfico em um painel ao lado da lista, aqui é uma aba',
+      },
       status: 'have',
       competitorHas: true,
       weight: 2,

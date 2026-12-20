@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Notion',
   alsoCompared: ['Confluence'],
-  lastReviewed: '2026-12-05',
+  lastReviewed: '2026-12-20',
   areas: [
     { id: 'editing', label: { en: 'Editing', es: 'Edición', pt: 'Edição' } },
     { id: 'databases', label: { en: 'Databases', es: 'Bases de datos', pt: 'Bancos de dados' } },
@@ -58,8 +58,8 @@ const parity: ProductParity = {
       id: 'simple-table',
       area: 'editing',
       label: { en: 'Simple table', es: 'Tabla simple', pt: 'Tabela simples' },
-      detail: { en: 'Enter and Tab move between cells and add rows, + adds columns, optional header row and column; insert or delete a row or column at the active cell', es: 'Enter y Tab pasan de celda y agregan filas, + agrega columnas, fila y columna de encabezado opcionales; insertar o borrar una fila o columna en la celda activa', pt: 'Enter e Tab passam de célula e adicionam linhas, + adiciona colunas, linha e coluna de cabeçalho opcionais; inserir ou apagar uma linha ou coluna na célula ativa' },
-      status: 'have',
+      detail: { en: 'Cells wrap their text and grow with it, with line breaks inside a cell; drag a column border to set its width; paste cells from a spreadsheet or a copied table to fill the grid; Enter and Tab move between cells and add rows; optional header row and column; insert or delete a row or column at the active cell from the table options menu. Cells hold plain text: no bold, links or colors inside a cell, no merged cells, and rows and columns are not reordered by dragging', es: 'Las celdas ajustan el texto y crecen con él, con saltos de línea dentro de la celda; el borde de una columna se arrastra para darle ancho; pegar celdas de una planilla o una tabla copiada llena la grilla; Enter y Tab pasan de celda y agregan filas; fila y columna de encabezado opcionales; insertar o borrar una fila o columna en la celda activa desde el menú de opciones de la tabla. Las celdas son texto plano: sin negrita, links ni colores dentro de una celda, sin celdas combinadas, y las filas y columnas no se reordenan arrastrando', pt: 'As células quebram o texto e crescem com ele, com quebras de linha dentro da célula; a borda de uma coluna é arrastada para definir a largura; colar células de uma planilha ou de uma tabela copiada preenche a grade; Enter e Tab passam de célula e adicionam linhas; linha e coluna de cabeçalho opcionais; inserir ou apagar uma linha ou coluna na célula ativa pelo menu de opções da tabela. As células são texto simples: sem negrito, links nem cores dentro de uma célula, sem células mescladas, e linhas e colunas não são reordenadas arrastando' },
+      status: 'partial',
       competitorHas: true,
     },
     {
@@ -111,6 +111,14 @@ const parity: ProductParity = {
       label: { en: 'Date mentions and reminders', es: 'Menciones de fecha y recordatorios', pt: 'Menções de data e lembretes' },
       detail: { en: '@today, @tomorrow, weekdays and dates; @remind tomorrow 9am notifies in the app and by email at that time', es: '@hoy, @mañana, días y fechas; @recordar mañana 9am avisa en la app y por email a esa hora', pt: '@hoje, @amanhã, dias e datas; @lembrar amanhã 9am avisa no app e por email nesse horário' },
       status: 'have',
+      competitorHas: true,
+    },
+    {
+      id: 'subpages-in-page',
+      area: 'editing',
+      label: { en: 'Subpages created and listed inside the page', es: 'Subpáginas creadas y listadas dentro de la página', pt: 'Subpáginas criadas e listadas dentro da página' },
+      detail: { en: '/page creates a subpage and leaves its link on the line; [[ offers to create a page that does not exist; subpages without a link in the text are listed at the end of the parent. The link is a line of text, not a block of its own: deleting it does not delete the subpage, and moving a page does not move its link', es: '/página crea una subpágina y deja su link en la línea; [[ ofrece crear una página que no existe; las subpáginas sin link en el texto se listan al final de la página madre. El link es una línea de texto, no un bloque propio: borrarlo no borra la subpágina, y mover una página no mueve su link', pt: '/página cria uma subpágina e deixa o link na linha; [[ oferece criar uma página que não existe; as subpáginas sem link no texto são listadas no fim da página mãe. O link é uma linha de texto, não um bloco próprio: apagá-lo não apaga a subpágina, e mover uma página não move o link' },
+      status: 'partial',
       competitorHas: true,
     },
     {

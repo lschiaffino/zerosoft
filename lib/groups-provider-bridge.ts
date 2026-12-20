@@ -1383,11 +1383,16 @@ export function parseEvolutionWebhook(body: unknown): InboundEvent[] {
       return evolutionContactEvents(Array.isArray(d) ? (d as Json[]) : [d]);
     case 'chats.update': {
       // Archivar o desarchivar desde el teléfono: la fila trae `archived` (o `archive`).
+      // Marcar como leído o no leído desde el teléfono: `unreadCount` 0 o -1 (lib/wa-phone-read.ts). Un número
+      // positivo es la cuenta que WhatsApp lleva por cada mensaje que llega: esa la llevamos acá.
       const rows = Array.isArray(d) ? (d as Json[]) : [d];
       return rows.flatMap((c): InboundEvent[] => {
         const jid = String(c.remoteJid ?? c.id ?? '');
+        if (!jid || /@(broadcast|newsletter)$/.test(jid)) return [];
         const flag = typeof c.archived === 'boolean' ? c.archived : typeof c.archive === 'boolean' ? c.archive : null;
-        return jid && flag !== null && !/@(broadcast|newsletter)$/.test(jid) ? [{ type: 'archive', chatId: jid, archived: flag }] : [];
+        const out: InboundEvent[] = flag !== null ? [{ type: 'archive', chatId: jid, archived: flag }] : [];
+        if (typeof c.unreadCount === 'number' && c.unreadCount <= 0) out.push({ type: 'read', chatId: jid, read: c.unreadCount === 0 });
+        return out;
       });
     }
     case 'chats.set':

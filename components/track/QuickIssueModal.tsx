@@ -6,7 +6,6 @@ import type { TrackIssueTemplateRow } from '@/lib/db';
 import type { TrackIssueWithStatus } from '@/lib/track-data';
 import { openCommandMenu, setCommandContext, type CommandAction } from '@/lib/cmdk-context';
 import {
-  activeCycle,
   defaultIssueStatus,
   formatDay,
   parseQuickTitle,
@@ -20,6 +19,7 @@ import RichEditor from './RichEditor';
 import TrackIcon from './TrackIcon';
 import { pickDefaultTemplate } from '@/lib/track-template-default';
 import { isFormTemplate } from '@/lib/track-forms';
+import { parseTemplateSubIssues } from '@/lib/track-template-sub-issues';
 import { useRouter } from '@/i18n/navigation';
 import { buildIssueActions } from './trackCommands';
 import { pushNotice } from './trackUndo';
@@ -45,6 +45,8 @@ export interface QuickIssueDefaults {
   planName?: string;
   /** Milestone del project (alta desde un grupo de milestone). */
   planMilestoneId?: string | null;
+  /** Cycle ya elegido: alta desde la vista de un cycle. */
+  cycleId?: string | null;
   /** Borrador guardado en el servidor que se abre (lista de borradores, lib/track-drafts). */
   draft?: { id: string; data: Record<string, unknown> };
 }
@@ -176,8 +178,9 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
       assigneeId: defaults?.assigneeId ?? '',
       dueDate: defaults?.dueDate ?? '',
       startDate: '',
-      // El ciclo arranca en el activo del proyecto (si hay), como en Linear.
-      cycleId: fixedParent ? '' : p?.cycles ? (activeCycle(p.cycles, today)?.id ?? '') : '',
+      // Como Linear: sin cycle, salvo que se cree desde la vista de un cycle (entonces, ese). Antes todo issue nuevo
+      // entraba solo al cycle en curso y le inflaba el alcance.
+      cycleId: !fixedParent && defaults?.cycleId && p?.cycles?.some((c) => c.id === defaults.cycleId) ? defaults.cycleId : '',
       milestoneId: '',
       estimate: null,
       labels: [],
@@ -185,7 +188,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
       planName: defaults?.planName ?? '',
       parentLabel: defaults?.parentLabel ?? '',
     }),
-    [defaults, fixedParent, today],
+    [defaults, fixedParent],
   );
 
   const initialProject = projects.find((p) => p.id === defaults?.projectId) ?? projects[0];
@@ -559,6 +562,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
       planMilestoneId: d.planId && d.planId === defaults?.planId ? (defaults?.planMilestoneId ?? null) : null,
       labels: d.labels.map((l) => ({ id: l.id })),
       triage: d.triage || undefined,
+      templateId: templateId || undefined,
     });
     // Adjuntos elegidos con el clip: se suben al issue cuando existe.
     if (files.length && created && typeof (created as Promise<unknown>).then === 'function') {
@@ -640,6 +644,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   const milestone = project?.milestones?.find((m) => m.id === d.milestoneId);
   const prioLabel = d.priority === 'none' ? labels.modal.priority : (labels.priorities.find((p) => p.value === d.priority)?.label ?? d.priority);
   const template = templates.find((x) => x.id === templateId);
+  const templateSubs = parseTemplateSubIssues(template?.sub_issues);
 
   return (
     <div className="track-dialog-overlay track-qc-overlay" onMouseDown={close}>
@@ -745,6 +750,20 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
             onSubmit={() => submit()}
             onEscape={close}
           />
+
+          {templateSubs.length > 0 && (
+            <div className="track-qc-template-subs" data-testid="track-qc-template-subs">
+              <p className="track-qc-template-subs-head">{t('templates.subIssuesPreview', { count: templateSubs.length })}</p>
+              <ul>
+                {templateSubs.map((s, i) => (
+                  <li key={i} data-testid="track-qc-template-sub">
+                    <StatusDot color={null} category="todo" />
+                    <span className="track-qc-template-sub-title">{s.title}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="track-qc-chips" role="group" aria-label={tq('properties')} data-testid="track-qc-chips">
             {d.triage

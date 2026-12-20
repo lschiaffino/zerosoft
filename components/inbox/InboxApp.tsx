@@ -60,9 +60,13 @@ import { useConversationZoom } from '@/components/groups/wa/useConversationZoom'
 import { useScrollEdges } from '@/components/groups/wa/useScrollEdges';
 import { useWaShortcuts } from '@/components/groups/wa/wa-shortcuts';
 import { unreadMarkFor, type UnreadMark } from '@/lib/wa-unread-mark';
+import { titleWithUnread } from '@/lib/wa-message-cue';
+import { prefetchThread, takePrefetched, threadUrl } from './thread-prefetch';
+import { useMessageCue } from '@/components/groups/wa/useMessageCue';
 import { speedSinceInput, speedSinceLoad } from '@/lib/speed/client';
 import { Conversation, ContactPanel, EmailPersonPanel, InboxNewChat, SubscriptionsDialog, ZeroDialog, preloadInboxParts } from './lazy-parts';
 import { HubspotDock, preloadChatDialogs } from '@/components/groups/wa/lazy-dialogs';
+import { inboxThreadUrl } from '@/lib/chat-link';
 
 export interface InboxStateDto {
   accounts: InboxAccountDto[];
@@ -540,7 +544,11 @@ export default function InboxApp(props: {
     const focus = !quiet && focusRef.current?.threadId === id ? focusRef.current.messageId : '';
     if (focus) focusRef.current = null;
     // Lo que se consulta cada pocos segundos va con ETag: sin cambios no se vuelve a dibujar la conversación.
-    const r = await fetchIfChanged<Detail>(`/api/inbox/threads/${id}${focus ? `?around=${encodeURIComponent(focus)}` : ''}`, quiet && detailEtag.current.id === id ? detailEtag.current.etag : null);
+    const etag = quiet && detailEtag.current.id === id ? detailEtag.current.etag : null;
+    // Al abrir: el pedido que salió al apretar la fila (components/inbox/thread-prefetch.ts), si llegó bien; si no, uno nuevo.
+    const early = !focus && !etag ? takePrefetched<Detail>(id) : null;
+    const ahead = early ? await early : null;
+    const r = ahead?.state === 'fresh' ? ahead : await fetchIfChanged<Detail>(`${threadUrl(id)}${focus ? `?around=${encodeURIComponent(focus)}` : ''}`, etag);
     // Se abrió otro chat mientras llegaba la respuesta: no es para este.
     if (openRef.current !== id || r.state === 'aborted') return;
     if (r.state === 'error') {
@@ -1399,9 +1407,17 @@ export default function InboxApp(props: {
   const loading = switching;
   // El título de la pestaña sigue a la vista (la página no se vuelve a pedir al cambiarla).
   const tabTitle = folder ? folder.name : t(`views.${view}`);
+  // Con la cuenta de no leídos adelante, como "(3) WhatsApp": se ve con la pestaña atrás.
+  const unreadThreads = state.counts.inbox ?? 0;
   useEffect(() => {
-    document.title = `${tabTitle} · Inbox`;
-  }, [tabTitle]);
+    document.title = titleWithUnread(unreadThreads, `${tabTitle} · Inbox`);
+  }, [tabTitle, unreadThreads]);
+  // La cuenta también en el ícono, y un sonido cuando llega un WhatsApp (components/groups/wa/useMessageCue.ts). El correo no suena.
+  const cueRows = useMemo(
+    () => threads.filter((th) => th.channel === 'whatsapp').map((th) => ({ id: th.id, unread: th.unread, muted: Boolean(th.mutedUntil && Date.parse(th.mutedUntil) > Date.now()), at: th.lastMessageAt })),
+    [threads],
+  );
+  useMessageCue({ rows: cueRows, unread: unreadThreads, openId });
 
   /**
    * Deslizar una fila, como WhatsApp (y como Lines): a la derecha, leído o no
@@ -1433,6 +1449,10 @@ export default function InboxApp(props: {
    * mismas acciones de "Más", del deslizado y de los atajos, en el puntero.
    */
   const rowMenu = useRowContextMenu();
+  const copyInboxLink = async (id: string) => {
+    const ok = await navigator.clipboard?.writeText(inboxThreadUrl(id)).then(() => true, () => false);
+    toast(ok ? t('rowMenu.linkCopied') : t('errors.generic'), { bad: !ok });
+  };
   const rowMenuItems = (id: string): ContextMenuItem[] => {
     const th = threads.find((x) => x.id === id);
     if (!th) return [];
@@ -1447,6 +1467,12 @@ export default function InboxApp(props: {
           url.searchParams.set('t', id);
           openInNewWindow(url.pathname + url.search);
         },
+      },
+      // Como "Copiar link" de Front y Missive: la dirección de este chat (o correo) en Inbox.
+      {
+        key: 'copyLink',
+        label: t('rowMenu.copyLink'),
+        onSelect: () => void copyInboxLink(id),
       },
       { key: 'unread', label: th.unread > 0 ? t('more.read') : t('more.unread'), onSelect: () => void runAction([id], { action: th.unread > 0 ? 'read' : 'unread' }) },
       // En Archivados están los archivados y los "hechos": los dos llevan la etiqueta Archivado y los dos se desarchivan.
@@ -1578,6 +1604,10 @@ export default function InboxApp(props: {
           data-tour="inbox-chat-row"
           aria-current={isOpen ? 'true' : undefined}
           title={th.lines?.length ? th.lines.map((l) => l.name).join(' · ') : undefined}
+          onPointerDown={(e) => {
+            // Mouse o lápiz: entre apretar y soltar ya sale el pedido, como en Lines. Con el dedo, tocar también es empezar a deslizar.
+            if (e.pointerType !== 'touch' && e.button === 0 && !e.shiftKey && !e.metaKey && !isOpen) prefetchThread(th.id);
+          }}
           onClick={(e) => {
             if (e.shiftKey || e.metaKey) {
               setSelected((s) => new Set(s).add(th.id));
