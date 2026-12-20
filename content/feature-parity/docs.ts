@@ -55,6 +55,14 @@ const parity: ProductParity = {
       weight: 2,
     },
     {
+      id: 'keyboard-shortcuts',
+      area: 'editing',
+      label: { en: 'Keyboard shortcuts for formatting and block types, and emoji by name', es: 'Atajos de teclado para formato y tipos de bloque, y emojis por nombre', pt: 'Atalhos de teclado para formatação e tipos de bloco, e emojis pelo nome' },
+      detail: { en: 'Cmd/Ctrl+B, I, U, E (code), Shift+S (strikethrough), Shift+H (highlight) and K (link); Cmd+Option+0 to 9 (Ctrl+Shift on Windows and Linux) turns the block into text, a heading, a to-do, a list, a toggle or code, and 9 creates a subpage; :name lists emoji and :name: writes one, from a set of about 200 with names in English, Spanish and Portuguese. Notion has the full emoji set', es: 'Cmd/Ctrl+B, I, U, E (código), Shift+S (tachado), Shift+H (resaltado) y K (link); Cmd+Opción+0 a 9 (Ctrl+Shift en Windows y Linux) convierte el bloque en texto, un título, un to-do, una lista, un toggle o código, y el 9 crea una subpágina; :nombre lista emojis y :nombre: escribe uno, de un conjunto de unos 200 con nombres en español, inglés y portugués. Notion tiene todos los emojis', pt: 'Cmd/Ctrl+B, I, U, E (código), Shift+S (riscado), Shift+H (destaque) e K (link); Cmd+Option+0 a 9 (Ctrl+Shift no Windows e no Linux) converte o bloco em texto, um título, um to-do, uma lista, um toggle ou código, e o 9 cria uma subpágina; :nome lista emojis e :nome: escreve um, de um conjunto de uns 200 com nomes em português, espanhol e inglês. O Notion tem todos os emojis' },
+      status: 'partial',
+      competitorHas: true,
+    },
+    {
       id: 'simple-table',
       area: 'editing',
       label: { en: 'Simple table', es: 'Tabla simple', pt: 'Tabela simples' },

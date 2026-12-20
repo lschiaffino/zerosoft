@@ -1209,6 +1209,11 @@
 /* Menciones [[página]] y @persona. */
 .docs-mention-popover { position: fixed; display: flex; flex-direction: column; width: 280px; max-height: 300px; overflow-y: auto; }
 .docs-mention-icon { flex-shrink: 0; font-size: 0.875rem; }
+/* Emojis por nombre (`:nombre`): la misma lista que las menciones, con el emoji adelante. */
+.docs-mention-popover.docs-emoji-popover { width: 240px; }
+.docs-emoji-popover-glyph { flex: 0 0 22px; font-size: 1.125rem; line-height: 1; text-align: center; }
+.docs-emoji-popover .docs-mention-title { color: var(--brand-gray-1); font-family: var(--font-data); font-size: 0.8125rem; }
+@media (hover: none) { .docs-emoji-popover .docs-mention-item { min-height: 40px; } }
 .docs-mention-page { display: inline-flex; flex: 0 0 16px; color: var(--dim); }
 .docs-mention-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .docs-mention-avatar,
