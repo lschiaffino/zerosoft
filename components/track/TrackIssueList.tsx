@@ -109,7 +109,7 @@ export interface TrackIssueListProps {
   /** Teams donde se crea por defecto (p. ej. los del project); el primero es el elegido. */
   createTeamIds?: string[];
   /** Valores que lleva todo lo creado acá (project, asignado). */
-  createDefaults?: { planId?: string; planName?: string; assigneeId?: string };
+  createDefaults?: { planId?: string; planName?: string; assigneeId?: string; cycleId?: string };
   /** Milestones del project: agrupar y filtrar por milestone. */
   milestones?: Array<{ id: string; name: string }>;
   /** Pestañas de la página, a la izquierda de Filter y Display (cabecera compacta de Linear). */
@@ -137,6 +137,8 @@ export interface TrackIssueListProps {
   extraParams?: Record<string, string>;
   /** Cambios de otros (en vivo): la página recarga lo suyo. */
   onLiveChange?: () => void;
+  /** Los issues cargados cambiaron (alta, edición, carga): para resúmenes de la página que salen de la lista. */
+  onIssuesChange?: (issues: TrackIssueWithStatus[]) => void;
   /** C abre el composer (no con un panel encima). */
   createEnabled?: boolean;
 }
@@ -177,6 +179,7 @@ export default function TrackIssueList({
   onListTab,
   extraParams,
   onLiveChange,
+  onIssuesChange,
   createEnabled = true,
 }: TrackIssueListProps) {
   const t = useTranslations('track');
@@ -431,6 +434,11 @@ export default function TrackIssueList({
   );
   const issuesRef = useRef(store.issues);
   issuesRef.current = store.issues;
+  const issuesChangeRef = useRef(onIssuesChange);
+  issuesChangeRef.current = onIssuesChange;
+  useEffect(() => {
+    issuesChangeRef.current?.(store.issues);
+  }, [store.issues]);
   const pages = useIssuePages(query, setIssues, { enabled: prefsReady && projects !== null, loaded: () => issuesRef.current.length });
   const { reload } = pages;
 
@@ -605,7 +613,7 @@ export default function TrackIssueList({
     return (projects ?? []).filter((p) => ids.includes(p.id)).map((p) => ({ id: p.id, name: p.name }));
   }, [createTeamIds, scope.projectId, projects]);
   const create = (projectId: string, draft: IssueDraft) =>
-    store.create(projectId, { planId: createDefaults?.planId, assigneeId: createDefaults?.assigneeId, ...draft }, prefs.sort).then((created) => {
+    store.create(projectId, { planId: createDefaults?.planId, assigneeId: createDefaults?.assigneeId, cycleId: createDefaults?.cycleId, ...draft }, prefs.sort).then((created) => {
       if (created) {
         pages.adjustTotal(1);
         // Queda donde lo pone el orden de la vista (Manual: abajo de su grupo); se lo trae a la vista y se marca.

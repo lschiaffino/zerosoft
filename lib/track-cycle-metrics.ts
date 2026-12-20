@@ -26,6 +26,49 @@ export interface CycleMetricsResult extends CycleMetrics {
   capacityPercent: number | null;
   /** Lo terminado en cada uno de los cycles cerrados anteriores (más viejo primero). */
   history: Array<{ id: string; name: string; completed: number; scope: number }>;
+  /** Lo que tiene hoy cada persona en el cycle (sin asignar al final), como la pestaña Assignees del cycle en Linear. */
+  byAssignee: CycleAssigneeLoad[];
+  /** El cycle anterior y el siguiente del team, para pasar de uno a otro. */
+  previous: { id: string; name: string } | null;
+  next: { id: string; name: string } | null;
+}
+
+export interface CycleAssigneeLoad {
+  id: string | null;
+  name: string | null;
+  total: number;
+  started: number;
+  done: number;
+}
+
+/** Carga por persona: los issues que el cycle tiene hoy (sin triage ni cancelados), los que más tienen primero. */
+export async function cycleAssigneeLoad(cycleId: string): Promise<CycleAssigneeLoad[]> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT i.assignee_id AS id, u.name AS name, COUNT(*) AS total,
+         SUM(CASE WHEN s.category = 'in_progress' THEN 1 ELSE 0 END) AS started,
+         SUM(CASE WHEN s.category = 'done' THEN 1 ELSE 0 END) AS done
+       FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id LEFT JOIN users u ON u.id = i.assignee_id
+       WHERE i.cycle_id = ? AND i.triage = 0 AND (s.category IS NULL OR s.category != 'cancelled')
+       GROUP BY i.assignee_id, u.name`,
+    )
+    .all(cycleId)) as Array<{ id: string | null; name: string | null; total: number; started: number | null; done: number | null }>;
+  return sortAssigneeLoad(rows.map((r) => ({ id: r.id, name: r.name, total: Number(r.total), started: Number(r.started ?? 0), done: Number(r.done ?? 0) })));
+}
+
+/** Orden de la carga por persona: más issues primero, a igualdad por nombre, y "sin asignar" siempre al final. */
+export function sortAssigneeLoad(rows: CycleAssigneeLoad[]): CycleAssigneeLoad[] {
+  return [...rows].sort((a, b) => Number(a.id === null) - Number(b.id === null) || b.total - a.total || (a.name ?? '').localeCompare(b.name ?? ''));
+}
+
+/** Vecinos de un cycle en su team, por fecha de inicio. */
+async function cycleNeighbours(cycle: TrackCycleRow): Promise<Pick<CycleMetricsResult, 'previous' | 'next'>> {
+  const db = getDb();
+  const [previous, next] = (await Promise.all([
+    db.prepare('SELECT id, name FROM track_cycles WHERE project_id = ? AND start_at < ? ORDER BY start_at DESC LIMIT 1').get(cycle.project_id, cycle.start_at),
+    db.prepare('SELECT id, name FROM track_cycles WHERE project_id = ? AND start_at > ? ORDER BY start_at ASC LIMIT 1').get(cycle.project_id, cycle.start_at),
+  ])) as Array<{ id: string; name: string } | undefined>;
+  return { previous: previous ?? null, next: next ?? null };
 }
 
 function inClause(n: number): string {
@@ -127,6 +170,7 @@ export async function cycleMetrics(cycle: TrackCycleRow, today: string): Promise
   const state = stateOf(cycle, today);
   // Cycle por empezar: el alcance es lo cargado hoy (el burn-up todavía no tiene días).
   const scope = state === 'upcoming' ? metrics.scope || (await upcomingScope(cycle, metrics.byPoints)) : metrics.scope;
+  const [byAssignee, neighbours] = await Promise.all([cycleAssigneeLoad(cycle.id), cycleNeighbours(cycle)]);
   return {
     ...metrics,
     scope,
@@ -135,6 +179,8 @@ export async function cycleMetrics(cycle: TrackCycleRow, today: string): Promise
     velocity: vel,
     capacityPercent: capacityPercent(scope, vel),
     history,
+    byAssignee,
+    ...neighbours,
   };
 }
 

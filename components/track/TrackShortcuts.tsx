@@ -104,7 +104,8 @@ export default function TrackShortcuts() {
           // G T: el triage del team que se está mirando (la página resuelve el primero si no hay).
           const team = document.querySelector<HTMLElement>('[data-track-project-id]')?.dataset.trackProjectId;
           if (key === 't' && team) target = `${target}?team=${encodeURIComponent(team)}`;
-          if (key === 'c' && team) target = `${target}?team=${encodeURIComponent(team)}`;
+          // G C: el cycle en curso del team que se está mirando (como Linear); sin uno, sus cycles.
+          if (key === 'c' && team) target = `/app/track/team/${encodeURIComponent(team)}/cycles/current`;
           router.push(target);
         }
         return;

@@ -245,6 +245,28 @@
 .tp-cycle { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .tp-cycle-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .tp-cycle-title { margin: 0; font-size: 1.25rem; font-weight: 700; }
+/* El cycle como vista de trabajo: migas con anterior/siguiente, estado en texto, resumen del avance y la lista. */
+.tp-cycle-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.tp-cycle-top .tp-crumbs { min-width: 0; flex: 1 1 auto; }
+.tp-cycle-navs { display: flex; gap: 2px; flex: none; }
+.tp-cycle-nav { min-width: 40px; min-height: 40px; font-size: 1.125rem; line-height: 1; text-decoration: none; }
+.tp-cycle-nav.is-off { opacity: 0.35; pointer-events: none; }
+.tp-cycle-state { font-size: 0.8125rem; font-weight: 600; color: var(--brand-gray-1); }
+.tp-cycle-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; font-size: 0.8125rem; color: var(--brand-gray-1); min-width: 0; }
+.tp-cycle-summary .tp-progress { flex: 0 1 220px; min-width: 120px; }
+.track-team-meta-link { text-decoration: none; }
+.track-team-meta-link:hover { color: var(--ink); text-decoration: underline; }
+.track-team-meta-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tp-cycle-progress { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding-top: 12px; }
+.tp-cycle-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.tp-cycle-person { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(96px, 180px); align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 0.8125rem; }
+.tp-cycle-person:first-child { border-top: 0; }
+.tp-cycle-person-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-cycle-person-count { color: var(--brand-gray-1); white-space: nowrap; }
+@media (max-width: 640px) {
+  .tp-cycle-person { grid-template-columns: minmax(0, 1fr) minmax(88px, 120px); }
+  .tp-cycle-person-count { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
+}
 .tp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
 .tp-stat { display: flex; flex-direction: column; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-1); min-width: 0; }
 .tp-stat-label { font-size: 0.75rem; color: var(--brand-gray-2); }
