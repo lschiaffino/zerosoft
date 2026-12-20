@@ -45,6 +45,8 @@ export default function EmailThread({
   const last = thread.messages[thread.messages.length - 1];
   const count = thread.messages.length;
   const shown = open ? thread.messages : [last];
+  /** Un solo mensaje corto (pocas líneas): se muestra entero con sus saltos de línea; no hay nada que desplegar. */
+  const short = count === 1 && last.body.length <= 600 && last.body.split('\n').length <= 12;
 
   return (
     <div className="em-thread">
@@ -79,7 +81,7 @@ export default function EmailThread({
                 )}
               </p>
             )}
-            <p className={`em-body${open ? '' : ' clamp'}`}>{open ? m.body : m.snippet || m.body}</p>
+            <p className={`em-body${open ? '' : short ? ' em-body-short' : ' clamp'}`}>{open || short ? m.body : m.snippet || m.body}</p>
             {m.files && m.files.length > 0 && (
               <ul className="file-list em-files" aria-label={t('email.attachments')} data-testid="email-attachments">
                 {m.files.map((f) => (
@@ -113,7 +115,7 @@ export default function EmailThread({
             {open ? t('email.collapse') : t('email.expand')}
           </button>
         )}
-        {count === 1 && last.body.length > (last.snippet || '').length + 20 && (
+        {count === 1 && !short && last.body.length > (last.snippet || '').length + 20 && (
           <button type="button" className="link-btn" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
             {open ? t('email.collapse') : t('email.expand')}
           </button>

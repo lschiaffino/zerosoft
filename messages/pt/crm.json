@@ -2173,8 +2173,8 @@
     "bcc": "Cco",
     "addCc": "Adicionar destinatários em cópia",
     "addBcc": "Adicionar destinatários em cópia oculta",
-    "ccPlaceholder": "Cc: endereços separados por vírgula",
-    "bccPlaceholder": "Cco: endereços separados por vírgula",
+    "ccPlaceholder": "Endereços separados por vírgula",
+    "bccPlaceholder": "Cópia oculta: endereços separados por vírgula",
     "severalHint": "Separe vários endereços com vírgulas",
     "signatureInclude": "Adicionar minha assinatura",
     "signatureAdd": "Adicionar uma assinatura de email"

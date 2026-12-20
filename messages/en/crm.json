@@ -2173,8 +2173,8 @@
     "bcc": "Bcc",
     "addCc": "Add Cc recipients",
     "addBcc": "Add Bcc recipients",
-    "ccPlaceholder": "Cc: addresses separated by commas",
-    "bccPlaceholder": "Bcc: addresses separated by commas",
+    "ccPlaceholder": "Addresses separated by commas",
+    "bccPlaceholder": "Hidden copy: addresses separated by commas",
     "severalHint": "Separate several addresses with commas",
     "signatureInclude": "Add my signature",
     "signatureAdd": "Add an email signature"

@@ -1181,6 +1181,7 @@ export default function Timeline({
         {composing === 'email' && (
           <div className="em-recipients" data-testid="timeline-email-recipients">
             <div className="em-to-row">
+              <span className="em-rcpt-label" aria-hidden>{t('common.to')}</span>
               <input
                 className="input"
                 type="text"
@@ -1190,7 +1191,7 @@ export default function Timeline({
                 spellCheck={false}
                 value={emailTo}
                 onChange={(e) => setEmailTo(e.target.value)}
-                placeholder={t('common.to')}
+                placeholder={t('email.severalHint')}
                 aria-label={t('common.to')}
                 title={t('email.severalHint')}
                 required
@@ -1208,36 +1209,42 @@ export default function Timeline({
               )}
             </div>
             {showCc && (
-              <input
-                className="input"
-                type="text"
-                inputMode="email"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                value={emailCc}
-                onChange={(e) => setEmailCc(e.target.value)}
-                placeholder={t('email.ccPlaceholder')}
-                aria-label={t('email.cc')}
-                autoFocus
-                data-testid="timeline-email-cc"
-              />
+              <div className="em-to-row">
+                <span className="em-rcpt-label" aria-hidden>{t('email.cc')}</span>
+                <input
+                  className="input"
+                  type="text"
+                  inputMode="email"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={emailCc}
+                  onChange={(e) => setEmailCc(e.target.value)}
+                  placeholder={t('email.ccPlaceholder')}
+                  aria-label={t('email.cc')}
+                  autoFocus
+                  data-testid="timeline-email-cc"
+                />
+              </div>
             )}
             {showBcc && (
-              <input
-                className="input"
-                type="text"
-                inputMode="email"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-                value={emailBcc}
-                onChange={(e) => setEmailBcc(e.target.value)}
-                placeholder={t('email.bccPlaceholder')}
-                aria-label={t('email.bcc')}
-                autoFocus
-                data-testid="timeline-email-bcc"
-              />
+              <div className="em-to-row">
+                <span className="em-rcpt-label" aria-hidden>{t('email.bcc')}</span>
+                <input
+                  className="input"
+                  type="text"
+                  inputMode="email"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={emailBcc}
+                  onChange={(e) => setEmailBcc(e.target.value)}
+                  placeholder={t('email.bccPlaceholder')}
+                  aria-label={t('email.bcc')}
+                  autoFocus
+                  data-testid="timeline-email-bcc"
+                />
+              </div>
             )}
           </div>
         )}
@@ -1829,7 +1836,8 @@ export default function Timeline({
             </span>
             {!open && preview && <span className="atl-preview">{preview}</span>}
           </button>
-          {item.external && item.thread ? (
+          {/* De dónde salió el hilo. Lo mandado por el remitente de zerosoft (sin Gmail ni Outlook) no lleva etiqueta: no es de Gmail. */}
+          {item.external && item.thread && item.thread.messages[0]?.source !== 'zerosoft' ? (
             <span className="badge" data-testid="timeline-email-source" data-source={item.thread.messages[0]?.source ?? ''}>
               {item.thread.messages[0]?.source === 'outlook' ? 'Outlook' : item.thread.messages[0]?.source === 'bcc' ? tl('viaBcc') : 'Gmail'}
             </span>

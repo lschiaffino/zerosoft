@@ -2173,8 +2173,8 @@
     "bcc": "CCO",
     "addCc": "Agregar destinatarios con copia",
     "addBcc": "Agregar destinatarios con copia oculta",
-    "ccPlaceholder": "CC: direcciones separadas por coma",
-    "bccPlaceholder": "CCO: direcciones separadas por coma",
+    "ccPlaceholder": "Direcciones separadas por coma",
+    "bccPlaceholder": "Copia oculta: direcciones separadas por coma",
     "severalHint": "Separá varias direcciones con comas",
     "signatureInclude": "Agregar mi firma",
     "signatureAdd": "Agregar una firma de email"
