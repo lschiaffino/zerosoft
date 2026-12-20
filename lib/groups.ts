@@ -740,6 +740,8 @@ export interface ChatDto {
   lastKind?: string | null;
   /** Fragmento del mensaje que coincide con la búsqueda. */
   match?: string;
+  /** Los mensajes del chat que coinciden con la búsqueda, del más nuevo al más viejo (hasta SEARCH_HITS_PER_CHAT). */
+  matches?: ChatMatch[];
   /** Empresa (o, si no hay, negocio) de HubSpot vinculada al chat (lib/groups-hubspot.ts). */
   hubspotName?: string;
   /** 1:1 con el contacto bloqueado en WhatsApp (desde Lines). */
@@ -1054,31 +1056,72 @@ export function chatSearchMatch(q: string): string {
 /** Tope de mensajes que se miran por búsqueda (los más recientes que coinciden). */
 const SEARCH_HITS = 400;
 
+/** Un mensaje que coincide con la búsqueda de la bandeja: la lista lo muestra y, al elegirlo, el chat se abre en él. */
+export interface ChatMatch {
+  id: string;
+  /** Fecha del mensaje (ISO). */
+  at: string;
+  /** Lo mandó la línea. */
+  out: boolean;
+  /** Es una nota interna del equipo. */
+  note: boolean;
+  /** Quién lo escribió, en un grupo ('' en un 1:1 y en los propios). */
+  sender: string;
+  /** El texto alrededor de lo encontrado. */
+  text: string;
+}
+
+/** Mensajes que se listan por chat en la búsqueda de la bandeja (los más nuevos que coinciden). */
+export const SEARCH_HITS_PER_CHAT = 5;
+
+/** Un mensaje que coincide con la búsqueda, como sale de la base. */
+interface RawSearchHit {
+  id: string;
+  body: string;
+  at: string;
+  direction: string;
+  sender: string;
+}
+
+/** Lo que encontró la búsqueda en los mensajes: por chat, el texto más nuevo y sus mensajes (del más nuevo al más viejo). */
+type MessageSearch = Map<string, { body: string; hits: RawSearchHit[] }>;
+
 /**
- * Chats con algún mensaje que coincide con la búsqueda y el fragmento más
- * nuevo de cada uno. null: sin índice de texto completo (se busca con LIKE).
+ * Chats con algún mensaje que coincide con la búsqueda, con el fragmento más
+ * nuevo de cada uno y sus mensajes (hasta SEARCH_HITS_PER_CHAT, la misma
+ * consulta de antes con tres columnas más). null: sin índice de texto
+ * completo (se busca con LIKE).
  * Siempre dentro del workspace; el acceso por línea y etiqueta lo aplica la
- * lista, que solo usa estos ids para filtrar.
+ * lista, que solo usa estos ids para filtrar: un mensaje de un chat que la
+ * lista no devuelve no llega a nadie.
  */
-async function chatsMatchingMessages(ws: string, q: string): Promise<Map<string, string> | null> {
+async function chatsMatchingMessages(ws: string, q: string): Promise<MessageSearch | null> {
   const match = chatSearchMatch(q);
   if (!match || !(await hasMessagesFts())) return null;
   try {
     const rows = (await getDb()
       .prepare(
-        `SELECT m.chat_id, m.body, m.created_at FROM groups_messages_fts f JOIN groups_messages m ON m.rowid = f.rowid
+        `SELECT m.id, m.chat_id, m.body, m.created_at, m.direction, m.sender_name, m.deleted_at FROM groups_messages_fts f JOIN groups_messages m ON m.rowid = f.rowid
          WHERE groups_messages_fts MATCH ? AND m.user_id = ? ORDER BY f.rowid DESC LIMIT ${SEARCH_HITS}`,
       )
-      .all(match, ws)) as Array<{ chat_id: string; body: string; created_at: string }>;
-    const latest = new Map<string, { body: string; at: string }>();
-    for (const r of rows) {
-      const prev = latest.get(r.chat_id);
-      if (!prev || r.created_at > prev.at) latest.set(r.chat_id, { body: r.body, at: r.created_at });
-    }
-    return new Map([...latest].map(([id, v]) => [id, v.body]));
+      .all(match, ws)) as Array<{ id: string; chat_id: string; body: string; created_at: string; direction: string; sender_name: string | null; deleted_at: string | null }>;
+    return groupSearchHits(rows);
   } catch {
     return null;
   }
+}
+
+/** Junta por chat los mensajes encontrados: el texto más nuevo (el fragmento de la fila) y hasta SEARCH_HITS_PER_CHAT mensajes sin borrar. */
+export function groupSearchHits(
+  rows: ReadonlyArray<{ id: string; chat_id: string; body: string; created_at: string; direction: string; sender_name: string | null; deleted_at: string | null }>,
+): MessageSearch {
+  const out: MessageSearch = new Map();
+  for (const r of [...rows].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0))) {
+    const entry = out.get(r.chat_id) ?? { body: r.body, hits: [] };
+    if (!out.has(r.chat_id)) out.set(r.chat_id, entry);
+    if (!r.deleted_at && entry.hits.length < SEARCH_HITS_PER_CHAT) entry.hits.push({ id: r.id, body: r.body, at: r.created_at, direction: r.direction, sender: r.sender_name ?? '' });
+  }
+  return out;
 }
 
 /** El chat tiene un vínculo con HubSpot y el workspace sigue conectado (alias c de groups_chats). */
@@ -1202,7 +1245,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
   let matchSelect = 'NULL AS match';
   const matchArgs: string[] = [];
   // Fragmento del mensaje que coincide, por chat (cuando la búsqueda usa el índice de texto completo).
-  let snippets: Map<string, string> | null = null;
+  let snippets: MessageSearch | null = null;
   // Con búsqueda, como en WhatsApp: primero los chats que coinciden por nombre o teléfono, después los que coinciden
   // por mensajes; los fijados no van adelante.
   let rank: SearchRank | null = null;
@@ -1342,7 +1385,10 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
     import('./groups-lines'),
     import('./wa-unread-mentions'),
   ]);
-  const texts = rows.flatMap((r) => [r.last_message_preview ?? '', r.match ?? snippets?.get(r.id) ?? '']);
+  const texts = rows.flatMap((r) => [r.last_message_preview ?? '', r.match ?? snippets?.get(r.id)?.body ?? '']);
+  // Cada mensaje encontrado de los chats de la página (solo esos: el resto no pasó los filtros de acceso de la lista).
+  const hitRows = rows.flatMap((r) => (snippets?.get(r.id)?.hits ?? []).map((h) => ({ chat: r, hit: h })));
+  const hitTexts = hitRows.map(({ chat, hit }) => ({ accountId: hit.body.includes('@') ? chat.number_id : '', text: hit.body }));
   const [labels, presences, receiptsOff, named, myFolders, teamFolders, locale, internal, mentioned] = await Promise.all([
     labelsFor(ids),
     presenceNames(rows),
@@ -1354,9 +1400,9 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
     // "@<dígitos>" (teléfono o lid) → "@Nombre" en la vista previa y en el fragmento de la búsqueda, con la libreta de cada número.
     resolveTextMentions(
       'lines',
-      texts.map((text, i) => ({ accountId: text.includes('@') ? rows[Math.floor(i / 2)].number_id : '', text })),
+      [...texts.map((text, i) => ({ accountId: text.includes('@') ? rows[Math.floor(i / 2)].number_id : '', text })), ...hitTexts],
       { someone: () => someoneWord(ws), self: mentionSelf('lines', ws) },
-    ).catch(() => texts),
+    ).catch(() => [...texts, ...hitTexts.map((h) => h.text)]),
     // En qué carpeta tiene cada chat quien pide (nunca la de otra persona) y en cuál del equipo está.
     rows.length ? chatFoldersFor(ws, me, ids) : Promise.resolve(new Map<string, string>()),
     rows.length ? teamFoldersFor(ws, ids) : Promise.resolve(new Map<string, string>()),
@@ -1375,7 +1421,10 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
       r.last_message_preview = named[i * 2];
       const [dir, st, dur, lastKind, ...rest] = (r.last_info ?? '').split('|');
       const sender = rest.join('|');
-      const match = (r.match ?? snippets?.get(r.id)) ? named[i * 2 + 1] : null;
+      const match = (r.match ?? snippets?.get(r.id)?.body) ? named[i * 2 + 1] : null;
+      const matches = hitRows.flatMap(({ chat, hit }, k): ChatMatch[] =>
+        chat.id === r.id ? [{ id: hit.id, at: hit.at, out: hit.direction === 'out', note: hit.direction === 'note', sender: hit.direction === 'in' && r.kind === 'group' ? hit.sender : '', text: matchExcerpt(named[texts.length + k], q) }] : [],
+      );
       return maskChat(query.viewer, {
         ...toChatDto(r, labels.get(r.id) ?? [], locale),
         folderId: myFolders.get(r.id) ?? null,
@@ -1388,6 +1437,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
         lastKind: lastKind || null,
         ...(presences.has(r.id) ? { presence: presences.get(r.id) } : {}),
         ...(match ? { match: matchExcerpt(match, q) } : {}),
+        ...(matches.length ? { matches } : {}),
         ...(r.hubspot_name ? { hubspotName: r.hubspot_name } : {}),
         ...(r.kind === 'dm' && isInternalHandle(internal, r.phone || r.provider_chat_id) ? { internal: true } : {}),
         ...sameChatFields(r.kind, sameChat.get(chatKey(r)), query.viewer),
@@ -2137,8 +2187,11 @@ export function previewOf(body: string, mediaType: string, mediaName = '', meta:
   if (meta.media?.kind === 'voice' || meta.media?.ptt) return '[voice]';
   if (meta.media?.kind === 'sticker') return '[sticker]';
   if (meta.media?.kind === 'video' && meta.media.animated) return '[gif]';
-  if (mediaName.trim()) return mediaName.trim().slice(0, 140);
-  if (mediaType) return `[${mediaKind(mediaType)}]`;
+  // Una foto o un video sin texto: "Foto" / "Video" con su ícono, como WhatsApp e Inbox. El nombre del archivo
+  // ("IMG_2231.jpg") no dice nada; el de un documento o un audio sí.
+  const kind = mediaType ? mediaKind(mediaType) : '';
+  if (mediaName.trim() && kind !== 'image' && kind !== 'video') return mediaName.trim().slice(0, 140);
+  if (mediaType) return `[${kind}]`;
   if (meta.location) return '[location]';
   if (meta.contacts?.length) return '[contact]';
   return '';

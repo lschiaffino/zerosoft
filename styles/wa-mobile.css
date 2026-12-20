@@ -48,3 +48,10 @@ html[data-keyboard='open'] .gr-inbox .wa-composer { padding-bottom: 8px; }
   html[data-keyboard='open']:has(.gr-inbox .gr-thread) .app-band { display: none; }
   html[data-keyboard='open'] .gr-inbox .gr-thread > .gr-banner.wa-strip:not(.is-bad) { display: none; }
 }
+
+/* Teléfono, escribiendo: el campo se queda con el ancho, como en WhatsApp (que al escribir saca la cámara y el
+   micrófono). Antes entraban unas veinte letras por renglón. Los emojis están en el teclado del teléfono y adjuntar
+   vuelve al vaciar el campo; con el panel de emojis o el menú de adjuntar abierto, no se esconden. */
+@media (max-width: 640px) and (pointer: coarse) {
+  .gr-inbox .wa-bar:has(.wa-input:not(:placeholder-shown)) > :is(.wa-emoji-wrap, .wa-attach-wrap, .gr-menu:has(> .wa-attach)):not(:has([aria-expanded='true'])) { display: none; }
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import { lastOwnEditable } from '@/lib/wa-edit-last';
 import { type MouseEvent as ReactMouseEvent, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import ReplyFromSelect from '@/components/groups/ReplyFromSelect';
@@ -246,7 +247,10 @@ const WaConversation = forwardRef<
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
   // Lo que mando desde acá: la conversación va abajo de todo (aunque estuviera leyendo más arriba).
+  // Al responder, el separador de "N mensajes sin leer" se va, como en WhatsApp: ya los leíste.
+  const [answered, setAnswered] = useState('');
   const sentHere = (msgs: MessageDto[]) => {
+    setAnswered(thread.id);
     anchor.toBottom();
     props.onSent(msgs);
   };
@@ -454,7 +458,7 @@ const WaConversation = forwardRef<
 
   // Lo sin leer al abrir (props.unreadMark): el separador va antes del primero y, si lo sin leer no entra entero en
   // pantalla, la conversación arranca ahí (como WhatsApp y Lines). Una vez por chat, y solo si no se movió de abajo.
-  const unreadMark = props.unreadMark ?? null;
+  const unreadMark = answered === thread.id ? null : (props.unreadMark ?? null);
   const unreadJumped = useRef('');
   useLayoutEffect(() => {
     const box = scroller.current;
@@ -703,6 +707,17 @@ const WaConversation = forwardRef<
   };
 
   const canEdit = (m: MessageDto) => m.fromMe && !m.revoked && !m.mediaType && Date.now() - Date.parse(m.sentAt) < 15 * 60_000;
+  /** Flecha arriba con el campo vacío: el último mensaje propio, si todavía se puede editar (lib/wa-edit-last.ts). */
+  const editLast = () => {
+    if (readOnly) return false;
+    const last = lastOwnEditable(
+      messages,
+      (m) => m.fromMe && m.mediaType !== 'system',
+      (m) => canEdit(m) && !isTempId(m.id),
+    );
+    if (last) startEdit(last);
+    return Boolean(last);
+  };
   const canDeleteAll = (m: MessageDto) => m.fromMe && !m.revoked && Date.now() - Date.parse(m.sentAt) < 60 * 3600_000;
 
   const menuFor = (m: MessageDto): MenuItem[] => {
@@ -1633,6 +1648,7 @@ const WaConversation = forwardRef<
           snippets={props.snippets}
           disabled={!connected}
           paused={props.paused}
+          onEditLast={editLast}
           banner={banner}
           above={
             !editing && sameLines.length > 1 ? (
