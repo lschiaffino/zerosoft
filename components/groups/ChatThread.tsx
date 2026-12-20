@@ -4,6 +4,7 @@ import LocalText from '@/components/ui/LocalText';
 import { shouldFollowEnd } from '@/lib/scroll-anchor';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { exportQuery } from '@/lib/chat-export-text';
 import LeftGroupBar from '@/components/groups/wa/LeftGroupBar';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useKeyShortcut } from '@/components/app/QuickModal';
@@ -140,6 +141,7 @@ import {
   ArrowLeft,
   LinkIcon,
   Note,
+  Download,
   Search as SearchIcon,
 } from './wa/icons';
 import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, type ChatSearchHitView, type JumpToDateFn } from './wa/ChatSearch';
@@ -2959,6 +2961,7 @@ export default function ChatThread(props: ThreadProps) {
               label={t('thread.chatMenu')}
               className="wa-icon-btn"
               align="right"
+              hang
               items={[
                 // Como el ⋯ de WhatsApp: info, seleccionar, silenciar, fijar, leído; después lo del equipo (IA) y, en el teléfono, asignar y cerrar.
                 { key: 'details', glyph: <InfoIcon size={18} />, label: chat.kind === 'group' ? t('wa.groupInfo') : t('wa.contactInfo'), onSelect: toggleDetails },
@@ -3006,6 +3009,10 @@ export default function ChatThread(props: ThreadProps) {
                 { key: 'summary', glyph: <Sparkle size={18} />, label: t('thread.summary'), divider: true, onSelect: () => void summarize() },
                 { key: 'translate', glyph: <TranslateIcon size={18} />, label: translateOn ? t('thread.translateOff') : t('thread.translate'), onSelect: toggleTranslate },
                 ...(props.caps.fetchHistory ? [{ key: 'fetchMissing', glyph: <Retry size={18} />, label: t('thread.fetchMissing'), onSelect: () => void refreshMissing.run() }] : []),
+                // Exportar chat como WhatsApp (.txt, lib/chat-export-text.ts): solo admins, como en el menú de la fila.
+                ...(props.isAdmin && !props.sample
+                  ? [{ key: 'export', glyph: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&format=txt&chat=${encodeURIComponent(chat.id)}&${exportQuery(locale)}`) }]
+                  : []),
                 ...(narrow
                   ? [
                       { key: 'assign', glyph: <UserPlus size={18} />, label: chat.assignedTo === props.me ? t('wa.unassignMe') : t('wa.assignMe'), divider: true, onSelect: () => void patchChat({ assignedTo: chat.assignedTo === props.me ? null : props.me }) },

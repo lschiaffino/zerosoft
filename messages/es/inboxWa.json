@@ -341,6 +341,7 @@
     "createGroup": "Crear grupo"
   },
   "fetchMissing": "Traer mensajes que faltan",
+  "exportChat": "Exportar chat",
   "replyPrivately": "Responder en privado",
   "composeFormat": {
     "label": "Dar formato al texto",

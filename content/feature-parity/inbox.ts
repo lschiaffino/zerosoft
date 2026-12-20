@@ -679,6 +679,13 @@ const parity: ProductParity = {
         'Com a conversa aberta, uma reação do WhatsApp aparece na mensagem assim que chega, sem recarregar (pelo canal ao vivo que a lista de conversas usa), e uma removida pelo celular some do mesmo jeito. Um clique nas reações mostra quem reagiu e com o quê (foto, nome, número) e remove a sua, como no WhatsApp; esse quadro e a folha do celular seguem os cinco visuais (vidro no Líquido, janela quadrada no Retrô). "Digitando" aparece quando o WhatsApp envia a presença do contato, como no WhatsApp Web. O mesmo no Lines. Testado com o provedor falso',
       ],
     }),
+    row('wa-export-chat', 'whatsapp', ['Export chat', 'Exportar chat', 'Exportar conversa'], 'have', {
+      detail: [
+        'In the chat menu, like WhatsApp: the whole chat as a .txt in the WhatsApp format ("[19/12/26, 14:05:33] Name: text"), in your language and time zone, with mentions by name and files as "<attached: name>" (without the files themselves). The same in Lines',
+        'En el menú del chat, como WhatsApp: todo el chat en un .txt con el formato de WhatsApp ("[19/12/26, 14:05:33] Nombre: texto"), en tu idioma y zona horaria, con las menciones por nombre y los archivos como "<adjunto: nombre>" (sin los archivos). Lo mismo en Lines',
+        'No menu da conversa, como no WhatsApp: a conversa inteira num .txt no formato do WhatsApp ("[19/12/26, 14:05:33] Nome: texto"), no seu idioma e fuso horário, com as menções pelo nome e os arquivos como "<anexado: nome>" (sem os arquivos). O mesmo no Lines',
+      ],
+    }),
   ],
 };
 

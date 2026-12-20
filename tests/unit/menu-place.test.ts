@@ -61,6 +61,17 @@ describe('menuPlaceNear (la flecha de un mensaje)', () => {
     expect(inside(at, 260, 500, 390, 700)).toBe(true);
   });
 
+  it('colgado de la cabecera (hang): si abajo no entra entero, queda debajo y se corre por dentro, sin tapar la cabecera', () => {
+    // El ⋯ del chat en un teléfono de 360x740: la lista mide 700 y abajo quedan ~620.
+    const b = { left: 300, right: 340, top: 60, bottom: 100 };
+    expect(menuPlaceNear(b, 260, 700, 360, 740, { gap: 4, hang: true })).toEqual({ top: 104, left: 80, maxHeight: 628 });
+    // Sin hang, sube y tapa la cabecera (para la flecha de un mensaje es lo mejor).
+    expect(menuPlaceNear(b, 260, 700, 360, 740, { gap: 4 }).top).toBeLessThan(60);
+    // Abajo casi no hay lugar: sigue abriendo arriba.
+    const low = { left: 300, right: 340, top: 600, bottom: 640 };
+    expect(menuPlaceNear(low, 260, 300, 360, 740, { gap: 4, hang: true }).top).toBe(296);
+  });
+
   it('más alto que la ventana: ocupa la ventana, al costado del botón, y se corre por dentro', () => {
     expect(menuPlaceNear(btn(600, 300), 220, 900, 1280, 600)).toEqual({ top: 8, left: 378, maxHeight: 584 });
   });
