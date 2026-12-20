@@ -24,13 +24,13 @@ export default function ImportClient({ widgets, canManage }: { widgets: Array<{ 
       form.set('widgetId', widgetId);
       form.set('file', file);
       const res = await fetch('/api/chat/import', { method: 'POST', body: form });
-      const data = (await res.json().catch(() => ({}))) as { error?: string; imported?: number; skipped?: number; failed?: number; messages?: number };
+      const data = (await res.json().catch(() => ({}))) as { error?: string; imported?: number; skipped?: number; failed?: number; messages?: number; notes?: number };
       if (!res.ok) {
         const known = ['invalid_file', 'nothing_to_import', 'file_too_large'];
         setResult({ tone: 'error', text: known.includes(data.error ?? '') ? t(`importer.${data.error}`) : t('errors.generic') });
         return;
       }
-      setResult({ tone: 'ok', text: `${t('importer.done', { imported: data.imported ?? 0, skipped: data.skipped ?? 0, messages: data.messages ?? 0 })}${data.failed ? ` ${t('importer.failed', { count: data.failed })}` : ''} ${t('importer.noCampaigns')}` });
+      setResult({ tone: 'ok', text: `${t('importer.done', { imported: data.imported ?? 0, skipped: data.skipped ?? 0, messages: data.messages ?? 0 })}${data.notes ? ` ${t('importer.notes', { count: data.notes })}` : ''}${data.failed ? ` ${t('importer.failed', { count: data.failed })}` : ''} ${t('importer.noCampaigns')}` });
     } catch {
       setResult({ tone: 'error', text: t('errors.generic') });
     } finally {
@@ -64,11 +64,11 @@ export default function ImportClient({ widgets, canManage }: { widgets: Array<{ 
           <p className="ui-help">{t('importer.fileHelp')}</p>
         </div>
         <div>
-          <button type="button" className="btn btn-primary" disabled={!file || busy} aria-busy={busy || undefined} onClick={() => void submit()}>
+          <button type="button" className="btn btn-primary" data-testid="chat-import-submit" disabled={!file || busy} aria-busy={busy || undefined} onClick={() => void submit()}>
             {t('importer.submit')}
           </button>
         </div>
-        <p className={result?.tone === 'error' ? 'ui-error' : 'ui-help chat-ok'} role="status" aria-live="polite">
+        <p className={result?.tone === 'error' ? 'ui-error' : 'ui-help chat-ok'} role="status" data-testid="chat-import-result" aria-live="polite">
           {result?.text ?? ''}
         </p>
       </div>

@@ -15,6 +15,7 @@ import { normalizeRole, roleAtLeast, type TeamRole } from './teams';
 import { ownerScopeFor, canSeeEntity, type OwnerScope } from './crm-visibility';
 import { hiddenFieldSets, hiddenFieldsFor, isUnrestricted, redactCustomJson, type FieldViewer } from './crm-field-perms';
 import { visibleRecordIds } from './crm-record-scope';
+import { editedProperties, logWorkflowEdit, recordBeforeEdit } from './crm-audit';
 import {
   BACKFILL_BATCH,
   BRANCH_OPS,
@@ -1144,23 +1145,28 @@ async function copyTargets(userId: string, event: WorkflowEvent, entity: RecordE
  * Escribe una propiedad de un contacto, empresa o deal desde un workflow (de fábrica o `custom.<key>`)
  * con los updaters de siempre: el cambio queda en el historial y puede disparar otros workflows.
  */
-async function writeRecordField(userId: string, entity: RecordEntity, targetId: string, field: string, value: unknown): Promise<void> {
+/** Escribe una propiedad de un registro; true si el valor cambió (para el registro de auditoría). */
+async function writeRecordField(userId: string, entity: RecordEntity, targetId: string, field: string, value: unknown): Promise<boolean> {
   const updater = entity === 'contact' ? updateContact : entity === 'company' ? updateCompany : updateDeal;
+  const before = await recordBeforeEdit(userId, entity, targetId);
   if (field.startsWith('custom.')) {
     const customKey = field.slice(7);
-    const row = (await getDb().prepare(`SELECT custom FROM ${RECORD_TABLE[entity]} WHERE id = ? AND user_id = ?`).get(targetId, userId)) as
-      | { custom: string }
-      | undefined;
-    const custom = parseJsonObject(row?.custom ?? '{}');
+    const custom = parseJsonObject(typeof before?.custom === 'string' ? before.custom : '{}');
     custom[customKey] = value;
-    await updater(userId, targetId, { custom }, undefined, '');
-    return;
+    const after = await updater(userId, targetId, { custom }, undefined, '');
+    return Boolean(before && after && editedProperties(before, after as object as Record<string, unknown>, ['custom']).length);
   }
   const apiKey = apiFieldKey(field);
   // Propiedades con opciones: la del workspace por clave o nombre (lib/crm-property-options.ts).
   const { optionPropertyOf, resolveOptionInput } = await import('./crm-property-options');
   const resolved = typeof value === 'string' && optionPropertyOf(apiKey) ? await resolveOptionInput(userId, apiKey, value) : value;
-  await updater(userId, targetId, { [apiKey]: resolved }, undefined, '');
+  const after = await updater(userId, targetId, { [apiKey]: resolved }, undefined, '');
+  return Boolean(before && after && editedProperties(before, after as object as Record<string, unknown>, [apiKey]).length);
+}
+
+/** Clave de la propiedad para el registro de auditoría: la de la API o `custom.<nombre>`. */
+function auditFieldKey(field: string): string {
+  return field.startsWith('custom.') ? field : apiFieldKey(field);
 }
 
 /**
@@ -1399,7 +1405,7 @@ async function executeAction(
                   ? ctx.deal?.id
                   : undefined;
         if (!targetId) return { ok: false, type: action.type, error: 'missing_target' };
-        await writeRecordField(userId, entity, targetId, field, value);
+        if (await writeRecordField(userId, entity, targetId, field, value)) await logWorkflowEdit(userId, workflowId, entity, auditFieldKey(field), [targetId]);
         return { ok: true, type: action.type, result: { entity, field, value } };
       }
       case 'copy_property': {
@@ -1422,7 +1428,9 @@ async function executeAction(
         // La misma propiedad del mismo registro: nada que copiar.
         const targets = (await copyTargets(userId, event, entity)).filter((id) => !(id === source.id && entity === source.entity && field === fromField));
         if (!targets.length) return { ok: true, type: action.type, result: { entity, field, copied: 0, skipped: 'no_targets' } };
-        for (const id of targets) await writeRecordField(userId, entity, id, field, value);
+        const changed: string[] = [];
+        for (const id of targets) if (await writeRecordField(userId, entity, id, field, value)) changed.push(id);
+        await logWorkflowEdit(userId, workflowId, entity, auditFieldKey(field), changed);
         return { ok: true, type: action.type, result: { entity, field, copied: targets.length } };
       }
       case 'add_to_list': {
@@ -1495,6 +1503,7 @@ async function executeAction(
         if (!owner) return { ok: false, type: action.type, error: 'busy' };
         const updater = target.entity === 'contact' ? updateContact : target.entity === 'company' ? updateCompany : updateDeal;
         await updater(userId, target.id, { ownerId: owner }, undefined, '');
+        if (owner !== current.owner_id) await logWorkflowEdit(userId, workflowId, target.entity, 'ownerId', [target.id]);
         return { ok: true, type: action.type, result: { entity: target.entity, ownerId: owner } };
       }
       case 'create_deal': {
@@ -2272,7 +2281,15 @@ async function senderScope(workspaceId: string, senderId: string): Promise<Owner
 
 export async function sendCrmEmailAndSave(
   userId: string,
-  input: SendCrmEmailInput & { senderId: string; tracking?: boolean; threadId?: string | null; inReplyTo?: string | null },
+  input: SendCrmEmailInput & {
+    senderId: string;
+    tracking?: boolean;
+    threadId?: string | null;
+    inReplyTo?: string | null;
+    cc?: string | null;
+    bcc?: string | null;
+    signature?: boolean;
+  },
 ): Promise<{ ok: boolean; email?: CrmEmailRow; via?: 'gmail' | 'outlook' | 'system'; error?: string }> {
   const { recordType, recordId, to, subject, body, fromEmail } = input;
   if (!to) return { ok: false, error: 'missing_recipient' };
@@ -2296,6 +2313,9 @@ export async function sendCrmEmailAndSave(
     senderEmail: fromEmail,
     contactId,
     to,
+    cc: input.cc ?? null,
+    bcc: input.bcc ?? null,
+    signature: input.signature === true,
     subject,
     body,
     tracking: input.tracking,

@@ -367,7 +367,7 @@ async function ingestMessage(account: AccountRow, e: MessageEvent, history: bool
 
 /** ¿La tanda trae a alguien solo con su lid, o contactos? Entonces la libreta va antes de guardar los mensajes. */
 function needsBookFirst(e: InboundEvent): boolean {
-  if (e.type !== 'message') return e.type === 'contact' || e.type === 'archive';
+  if (e.type !== 'message') return e.type === 'contact' || e.type === 'archive' || e.type === 'read';
   const m = e as { chatId: string; senderPhone?: string; senderLid?: string; chatLid?: string };
   return isLidJid(m.chatId) || Boolean(m.chatLid) || (Boolean(m.senderLid) && !m.senderPhone);
 }
@@ -475,6 +475,14 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
         case 'archive':
           await applyPhoneArchive(account, e.chatId, e.archived);
           break;
+        case 'read': {
+          // Marcado como leído o no leído en el teléfono (lib/wa-phone-read.ts). No crea chats.
+          const t = await findPhoneThread(account, e.chatId);
+          if (!t) break;
+          const { inboxPhoneRead } = await import('../wa-phone-read');
+          await inboxPhoneRead(t.id, e.read);
+          break;
+        }
         case 'participants':
         case 'group': {
           // Avisos del grupo (lo crearon, me agregaron, salió alguien): fila de sistema y, si es nuevo para mí, el chat (lib/wa-group-system.ts).
@@ -496,12 +504,18 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
           const next = { sent: 1, delivered: 2, read: 3, failed: 0 }[e.status] ?? 0;
           const guard = e.status === 'failed' ? "status IN ('', 'sent')" : `${rank} < ${next}`;
           // La hora de cada estado queda en meta.ack, en la misma escritura (Info del mensaje de un 1:1, lib/inbox/wa-receipts.ts).
-          await db
+          const ticked = await db
             .prepare(
               `UPDATE inbox_messages SET status = ?, meta = json_set(CASE WHEN json_valid(meta) THEN meta ELSE '{}' END, '$.ack.' || ?, ?)
                WHERE external_id = ? AND from_me = 1 AND ${guard} AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ?)`,
             )
             .run(e.status, e.status, nowIso(), e.providerMessageId, account.id);
+          // Un "leído" que no era de un mensaje propio: puede ser de uno recibido que se leyó en el teléfono. La
+          // conversación queda leída hasta ahí (lib/wa-phone-read.ts). Con las tildes de siempre no se consulta nada más.
+          if (e.status === 'read' && ticked.changes === 0) {
+            const { inboxPhoneReadUpTo } = await import('../wa-phone-read');
+            await inboxPhoneReadUpTo(account, e.providerMessageId);
+          }
           // Un audio escuchado (llega como 'read' después de "leído"): su hora, una sola vez.
           if (e.played) {
             await db

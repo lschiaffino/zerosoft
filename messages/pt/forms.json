@@ -218,6 +218,8 @@
     "minChoices": "Mínimo de opções",
     "maxChoices": "Máximo de opções",
     "minDate": "Data mais cedo",
+    "blockedDays": "Dias não aceitos",
+    "blockedDaysHint": "Quem responde não poderá escolher estes dias da semana.",
     "maxDate": "Data mais tarde",
     "options": "Opções",
     "rows": "Linhas",
@@ -582,6 +584,7 @@
       "too_large": "Este valor é alto demais.",
       "too_few": "Escolha mais opções.",
       "too_many": "Escolha menos opções.",
+      "day_blocked": "Esse dia não está disponível. Escolha outra data.",
       "invalid_date": "Informe uma data válida.",
       "invalid_option": "Escolha uma das opções."
     },

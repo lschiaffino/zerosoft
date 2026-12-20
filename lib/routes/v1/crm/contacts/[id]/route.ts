@@ -7,7 +7,7 @@ import { apiEmailTakenResponse, catchContactWrite, catchRef, cleanRow, CrmRefErr
 import { ContactEmailTakenError } from '@/lib/crm-contact-email';
 import { apiScope, assertVisibleRefs } from '@/lib/crm-visibility';
 import { maskPrivateRef, PRIVATE_REFS } from '@/lib/crm-record-scope';
-import { auditRecordName, logCrmAuditApi } from '@/lib/crm-audit';
+import { auditRecordName, logCrmAuditApi, logRecordEditApi, recordBeforeEdit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -48,10 +48,12 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   // No se vincula un registro que la key no ve (mismo error que un id que no existe).
   const refsHidden = await catchRef(assertVisibleRefs(auth.user.id, parsed.data, await apiScope(auth)));
   if (refsHidden instanceof CrmRefError) return apiError(400, refsHidden.code, refErrorMessage(refsHidden.code));
+  const before = await recordBeforeEdit(auth.user.id, 'contact', params.id);
   const contact = await catchContactWrite(updateContact(auth.user.id, params.id, { ...parsed.data, custom: fp.custom }, undefined, auth.user.email, { linkScope: scope }));
   if (contact instanceof CrmRefError) return apiError(400, contact.code, refErrorMessage(contact.code));
   if (contact instanceof ContactEmailTakenError) return apiEmailTakenResponse(contact, scope);
   if (!contact) return apiError(404, 'not_found', 'Contact not found.');
+  if (before) await logRecordEditApi(auth, 'contact', before, contact, Object.keys(parsed.data), req.headers);
   const shown = (await maskPrivateRef(auth.user.id, contact, [PRIVATE_REFS.company([])], scope))!;
   return NextResponse.json(cleanRow(redactRow(shown, await hiddenFieldsFor(fieldViewer, 'contacts'))));
 }

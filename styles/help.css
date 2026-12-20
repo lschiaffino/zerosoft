@@ -400,7 +400,7 @@
 .dbv-table { overflow-x: auto; }
 .dbv-table table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.45; }
 .dbv-table th,
-.dbv-table td { padding: 8px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.dbv-table td { padding: 8px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dbv-table th { background: var(--brand-enamel); font-weight: 600; }
 .dbv-table tbody tr:first-child td { font-weight: 600; }
 .dbv-table thead + tbody tr:first-child td { font-weight: 400; }

@@ -111,7 +111,8 @@
     "group_left": "Você já saiu deste grupo.",
     "invalid_contact": "Esse contato não está no seu CRM.",
     "invalid_company": "Essa empresa não está no seu CRM.",
-    "invalid_image": "Use uma imagem PNG, JPG ou WebP."
+    "invalid_image": "Use uma imagem PNG, JPG ou WebP.",
+    "snippet_media": "Não foi possível anexar o arquivo desse snippet. Tente de novo."
   },
   "groupEdit": {
     "editName": "Editar o nome do grupo",
@@ -340,6 +341,7 @@
     "createGroup": "Criar grupo"
   },
   "fetchMissing": "Buscar mensagens que faltam",
+  "exportChat": "Exportar conversa",
   "replyPrivately": "Responder em particular",
   "composeFormat": {
     "label": "Formatar texto",

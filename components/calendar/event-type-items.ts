@@ -1,5 +1,6 @@
 import type { EventTypeWithRules } from '@/lib/calendar';
 import type { EventTypeListItem } from './EventTypesView';
+import { durationOptionsOf } from '@/lib/calendar-durations';
 
 /** Filas livianas para la lista de event types (server → client). */
 export function toListItems(rows: EventTypeWithRules[]): EventTypeListItem[] {
@@ -8,6 +9,7 @@ export function toListItems(rows: EventTypeWithRules[]): EventTypeListItem[] {
     title: et.title,
     slug: et.slug,
     durationMin: et.duration_min,
+    durations: durationOptionsOf(et),
     color: et.color,
     active: et.active === 1,
     hidden: et.hidden === 1,

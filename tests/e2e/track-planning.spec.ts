@@ -147,7 +147,7 @@ test('cycle: métricas con burn-up, scope creep y capacidad', async ({ page, req
   const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
   const cycle = await ok<{ id: string }>(request.post(`/api/track/projects/${t.id}/cycles`, { data: { name: `Sprint ${uid()}`, startAt: day(-4), endAt: day(9) } }));
   await ok(request.post(`/api/track/projects/${t.id}/issues`, { data: { title: 'en el cycle', cycleId: cycle.id, statusId: t.status('done') } }));
-  await page.goto(`/en/app/track/cycles/${cycle.id}`, { waitUntil: 'networkidle' });
+  await page.goto(`/en/app/track/cycles/${cycle.id}?tab=progress`, { waitUntil: 'networkidle' });
   await expect(page.getByTestId('tp-cycle-detail')).toBeVisible();
   await expect(page.getByTestId('tp-stat-completed')).toContainText('1');
   await expect(page.getByRole('img', { name: 'Burn-up' })).toBeVisible();

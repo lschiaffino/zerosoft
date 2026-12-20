@@ -1,3 +1,19 @@
 {
-  "subGrouping": "Subagrupar"
+  "subGrouping": "Subagrupar",
+  "search": {
+    "title": "Buscar",
+    "label": "Buscar issues",
+    "placeholder": "Busque issues por ID, título, descrição ou comentários…",
+    "submit": "Buscar",
+    "searching": "Buscando…",
+    "hint": "Digite o que você lembra e aperte Enter. A busca olha o ID, o título, a descrição e os comentários de todos os issues que você pode ver.",
+    "tooShort": "Digite pelo menos 2 caracteres.",
+    "emptyTitle": "Nenhum issue corresponde a “{query}”",
+    "emptyBody": "Tente menos palavras ou outras. A busca encontra o texto exato, não palavras parecidas.",
+    "count": "{count, plural, one {# issue} other {# issues}}",
+    "countCapped": "Mostrando os {shown} atualizados mais recentemente de {total} issues. Acrescente uma palavra para refinar.",
+    "inDescription": "Descrição",
+    "inComment": "Comentário",
+    "updated": "Atualizado {date}"
+  }
 }

@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { getPublicProfile, legacyBookPath } from '@/lib/calendar';
 import CalIcon from '@/components/calendar/cal-icons';
+import { durationListLabel, durationOptionsOf } from '@/lib/calendar-durations';
 import { resolveBrand } from '@/components/calendar/cal-utils';
 import PublicPageExtras from '@/components/calendar/PublicPageExtras';
 import { hostToken, parseHostToken } from '@/lib/calendar-host-token';
@@ -85,7 +86,7 @@ export default async function BookHandlePage(props: {
                   </span>
                   <span className="bk-profile-dur">
                     <CalIcon name="clock" />
-                    {t('minutes', { n: et.duration_min })}
+                    {t('minutes', { n: durationListLabel(durationOptionsOf(et), locale) })}
                   </span>
                   <CalIcon name="next" size={16} />
                 </Link>

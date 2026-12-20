@@ -24,7 +24,7 @@ import { sanitizeBlocks } from '@/lib/docs-sanitize';
 import { ICON_IMAGE_PREFIX, stripFileUrls } from '@/lib/docs-files';
 import { visibleBlocks } from '@/lib/docs-visible';
 import { listDocFavorites } from '@/lib/docs-favorites';
-import { pageLinkHref, resolveBlocksPageLinks } from '@/lib/docs-page-links';
+import { pageLinkHref, resolveBlocksPageLinks, unlinkedSubpages } from '@/lib/docs-page-links';
 import {
   createDocPageAction,
   moveDocPageAction,
@@ -32,7 +32,7 @@ import {
   moveDocPageToTeamspaceAction,
   reorderDocPageAction,
 } from '@/lib/docs-actions';
-import { canShareAccess, coeditEnvOverride, getDocsSettings, getTeamspace, listTeamspaces } from '@/lib/docs-access';
+import { canShareAccess, canWriteAccess, coeditEnvOverride, getDocsSettings, getTeamspace, listTeamspaces } from '@/lib/docs-access';
 import { canCreateDocPage, docsAdmin, docsHidden, editorBlocks } from '@/lib/docs-guard';
 import { listPageInvites } from '@/lib/docs-guests';
 import { cleanForReaders } from '@/lib/docs-marks';
@@ -150,6 +150,15 @@ export default async function DocsPageEditor(
   // Lectura: nombres de las personas de las bases (solo si la página tiene una).
   const dbPeople = access === 'view' && page.content.some((b) => b.type === 'database') ? people : undefined;
   const sharedBy = owner ? owner.name || owner.email : null;
+  // Pie "Subpáginas": a un invitado, las que puede abrir; a un miembro, las que el texto todavía no
+  // linkea (las creadas desde el árbol), para que la página madre funcione de índice como en Notion.
+  type ChildPage = { id: string; title: string; icon: string | null };
+  // Todas las hijas directas: el editor saca de la lista las que el texto ya linkea, mientras se escribe.
+  const directChildren: ChildPage[] = inWorkspace
+    ? allPages.filter((p) => p.parent_id === id).map((p) => ({ id: p.id, title: p.title, icon: p.icon }))
+    : subpages;
+  // Solo lectura: la lista la arma el servidor, debajo del contenido.
+  const childPages: ChildPage[] = access !== 'view' ? [] : inWorkspace ? unlinkedSubpages(allPages, id, page.content) : subpages;
 
   return (
     <div className="docs-layout">
@@ -209,6 +218,8 @@ export default async function DocsPageEditor(
               memberRoleDefault={memberRoleDefault}
               offlineOwner={`${user.actingUser?.id ?? user.id}:${user.id}`}
               coedit={coedit}
+              canCreateSubpage={inWorkspace && canWriteAccess(access)}
+              subpages={directChildren}
               commentsLabels={{
                 title: t('comments.title'),
                 empty: t('comments.empty'),
@@ -225,14 +236,14 @@ export default async function DocsPageEditor(
             />
           </>
         )}
-        {subpages.length > 0 && (
-          <nav className="docs-subpages" aria-label={t('share.subpages')}>
+        {childPages.length > 0 && (
+          <nav className="docs-subpages" aria-label={t('share.subpages')} data-testid="docs-subpages">
             <p className="docs-subpages-label">{t('share.subpages')}</p>
             <ul>
-              {subpages.map((p) => (
+              {childPages.map((p) => (
                 <li key={p.id}>
                   <Link href={`/app/docs/${p.id}`} className="docs-subpages-link">
-                    <DocsPageIcon icon={p.icon} pageId={p.id} size={14} />
+                    <DocsPageIcon icon={p.icon} pageId={p.id} size={14} fallback />
                     <span>{p.title || t('untitled')}</span>
                   </Link>
                 </li>

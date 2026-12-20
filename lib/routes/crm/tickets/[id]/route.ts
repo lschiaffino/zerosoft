@@ -5,7 +5,7 @@ import { deleteTicket, getTicket, maskTicketRefs, updateTicket } from '@/lib/crm
 import { ticketUpdateSchema } from '@/lib/crm-schema';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 import { guardCustomWrite, hiddenFieldsFor, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
-import { auditRecordName, logCrmAudit } from '@/lib/crm-audit';
+import { auditRecordName, logCrmAudit, logRecordEdit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,6 +45,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const updated = await catchRef(updateTicket(user.id, id, { ...parsed.data, custom: guard.custom }));
   if (updated instanceof CrmRefError) return crmError(400, updated.code);
   if (!updated) return notFound();
+  await logRecordEdit(user, 'ticket', ticket, updated, Object.keys(parsed.data), req.headers);
   return NextResponse.json(redactRow(await maskTicketRefs(user.id, updated, scope), await hiddenFieldsFor(viewer, 'tickets')));
 }
 

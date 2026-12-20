@@ -199,7 +199,8 @@
     "addAnotherGuest": "Sumar otro invitado",
     "guestsHelp": "Reciben la invitación por email. Hasta {max}.",
     "seatsPerSlot": "{n, plural, one {# lugar por horario} other {# lugares por horario}}",
-    "seatsLeft": "{n, plural, one {Queda # lugar} other {Quedan # lugares}}"
+    "seatsLeft": "{n, plural, one {Queda # lugar} other {Quedan # lugares}}",
+    "durationLabel": "Duración"
   },
   "routing": {
     "title": "Formularios de routing",
@@ -325,7 +326,8 @@
     "payment_required": "Este tipo de evento cobra: se reserva desde su página.",
     "poll_email_taken": "Ya votó alguien con este email. Para cambiar ese voto, usá el navegador desde el que votaste.",
     "invalid_calendar": "Ese calendario no está en tu cuenta conectada.",
-    "invalid_host": "Esa persona no atiende este tipo de evento."
+    "invalid_host": "Esa persona no atiende este tipo de evento.",
+    "invalid_duration": "Esa duración no está disponible. Elegí otra."
   },
   "settings": {
     "title": "Configuración",
@@ -686,7 +688,11 @@
     "schedulingRoundRobin": "Round-robin",
     "schedulingCollective": "Colectivo",
     "schedulingCollectiveHelp": "Participan todos los anfitriones elegidos: solo se ofrece un horario si todos están libres.",
-    "hostsFromTeam": "Sumar un equipo entero:"
+    "hostsFromTeam": "Sumar un equipo entero:",
+    "durationOptions": "Otras duraciones que puede elegir el invitado",
+    "durationOptionsHelp": "Ofrecé más de un largo en el mismo link, como 15, 30 o 60 minutos.",
+    "durationOptionsOn": "El invitado elige el largo en tu página de reservas. Arranca elegida la de {n} min.",
+    "durationOptionsSeats": "Los eventos grupales con cupos usan una sola duración."
   },
   "errorPage": {
     "title": "No se pudo cargar esta pantalla",

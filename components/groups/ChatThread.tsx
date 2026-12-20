@@ -4,6 +4,7 @@ import LocalText from '@/components/ui/LocalText';
 import { shouldFollowEnd } from '@/lib/scroll-anchor';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { exportQuery } from '@/lib/chat-export-text';
 import LeftGroupBar from '@/components/groups/wa/LeftGroupBar';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useKeyShortcut } from '@/components/app/QuickModal';
@@ -34,6 +35,7 @@ import { useComposeInsert } from '@/components/ai/compose-insert';
 import { useAiCompose, type ComposeAdapter } from '@/components/ai/useAiCompose';
 import { linesCompose } from './ai-compose';
 import { useSlashMenu } from '@/components/ui/useSlashMenu';
+import { fetchSavedMedia } from '@/lib/saved-reply-media-client';
 import { SlashIcon } from '@/components/ui/SlashMenu';
 import { useLinesSlashCommands } from './slash-commands';
 import { useChatCommands } from '@/components/ui/useChatCommands';
@@ -139,6 +141,7 @@ import {
   ArrowLeft,
   LinkIcon,
   Note,
+  Download,
   Search as SearchIcon,
 } from './wa/icons';
 import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, type ChatSearchHitView, type JumpToDateFn } from './wa/ChatSearch';
@@ -168,12 +171,15 @@ import { useFocusOnOpen } from '@/lib/ui/focus-on-open';
 import { notifyChatSent, useOnChatSent } from '@/lib/ui/chat-sent';
 import { forwardedMany } from '@/lib/wa-forward';
 import { groupSubtitle } from '@/lib/wa-group-subtitle';
-import { unreadMarkFor } from '@/lib/wa-unread-mark';
+import { unreadMarkFor, unreadMarkShown } from '@/lib/wa-unread-mark';
 import { showDetailsTab } from './wa/DetailsTabs';
 import { markStuckDays } from './wa/stuck-days';
 import { speedSinceInput } from '@/lib/speed/client';
 import { rememberChat } from './chat-cache';
+import { LINES_JUMP_EVENT } from '@/lib/lines-search-hits';
+import { isPlainArrowUp, lastOwnEditable } from '@/lib/wa-edit-last';
 import { setLoadedThread } from './thread-loaded';
+import { linesChatUrl } from '@/lib/chat-link';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const TRANSLATE_STORE = 'zs-groups-translate';
@@ -267,6 +273,7 @@ export default function ChatThread(props: ThreadProps) {
   const inbox = useGroupsInbox();
   const { refresh } = inbox;
   const [toast, showToast] = useToast();
+  const tsm = useTranslations('common.savedMedia');
   const router = useRouter();
   // Otro chat: en la bandeja, sin pedir la página (InboxShell); fuera de ella, la navegación de siempre.
   const openChat = (id: string) => (inbox.openChat ? inbox.openChat(id) : router.push(`/app/lines/inbox/${id}${window.location.search}`));
@@ -315,7 +322,10 @@ export default function ChatThread(props: ThreadProps) {
     return () => mq.removeEventListener('change', on);
   }, []);
   // Separador "N mensajes sin leer" antes del primero sin leer (solo al abrir, como WhatsApp).
-  const [unreadMark] = useState(() => unreadMarkFor(props.messages, props.chat.unread, (m) => m.direction === 'in'));
+  // El separador de lo sin leer al abrir (el que se muestra, más abajo, se va al responder).
+  const [openUnreadMark] = useState(() => unreadMarkFor(props.messages, props.chat.unread, (m) => m.direction === 'in'));
+  // Al responder se va, como en WhatsApp: ya los leíste (lib/wa-unread-mark.ts).
+  const unreadMark = useMemo(() => unreadMarkShown(openUnreadMark, messages, (m) => m.direction === 'out'), [openUnreadMark, messages]);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
   // "Responder desde" elegido a mano, por chat (cambiar de chat vuelve a la línea por defecto).
@@ -359,6 +369,11 @@ export default function ChatThread(props: ThreadProps) {
       } else if (tries++ < 30) requestAnimationFrame(focus);
     };
     requestAnimationFrame(focus);
+  }
+  /** "Copiar link al chat" (como Front y Missive): la dirección de este chat en Lines, para el equipo. */
+  async function copyChatLink() {
+    const ok = await navigator.clipboard?.writeText(linesChatUrl(chat.id)).then(() => true, () => false);
+    showToast(ok ? t('wa.chatLinkCopied') : t('errors.generic'), !ok);
   }
   /** "Invitar con link": pide el link a WhatsApp y lo copia. */
   async function copyInvite() {
@@ -584,7 +599,8 @@ export default function ChatThread(props: ThreadProps) {
     jumped.current = true;
     const hash = window.location.hash.slice(1);
     const target = hash.startsWith('m-') ? document.getElementById(hash) : null;
-    const unreadEl = !target && unreadMark ? document.getElementById('wa-unread') : null;
+    // Con un mensaje pedido que todavía no está cargado, no se va a lo sin leer: se va a ese mensaje (más abajo).
+    const unreadEl = !target && !hash.startsWith('m-') && unreadMark ? document.getElementById('wa-unread') : null;
     const box = boxRef.current;
     // Lo sin leer arranca arriba solo si no entra entero en pantalla; si entra, se ve el final (como WhatsApp).
     if (unreadEl && box && box.scrollHeight - unreadEl.offsetTop > box.clientHeight) {
@@ -601,6 +617,9 @@ export default function ChatThread(props: ThreadProps) {
       return;
     }
     scrollToEnd();
+    // Un mensaje más viejo que lo cargado (un resultado de la búsqueda de la bandeja, un destacado): se cargan los
+    // anteriores hasta llegar a él, como al elegir un resultado de la búsqueda del chat.
+    if (hash.startsWith('m-')) void jumpToHitRef.current({ id: hash.slice(2), sentAt: '', fromMe: false, senderName: '', snippet: '' }, false);
   }, [scrollToEnd, unreadMark]);
 
   // Lo nuevo al final: si estábamos abajo se sigue abajo; si no, el botón cuenta lo que llegó.
@@ -997,7 +1016,26 @@ export default function ChatThread(props: ThreadProps) {
     inserts: mode === 'reply' ? props.quickReplies : [],
     insertsLabel: t('thread.quickReplies'),
     commands: linesCommands,
+    onInsert: (ins, next) => attachQuickReplyMedia(ins.id, next),
   });
+
+  /**
+   * Una respuesta rápida con foto, video o documento (como WhatsApp Business): el archivo entra en la bandeja y lo
+   * escrito pasa a ser su pie, como al adjuntar con texto en el campo.
+   */
+  function attachQuickReplyMedia(id: string, next: string) {
+    const q = props.quickReplies.find((x) => x.id === id);
+    if (!q?.media) return;
+    const media = q.media;
+    void fetchSavedMedia(`/api/groups/quick-replies/${encodeURIComponent(id)}/media`, media).then(
+      (file) => {
+        const caption = next.trim() && tray.items.length === 0 ? next : undefined;
+        tray.add([file], caption);
+        if (caption) setText('');
+      },
+      () => showToast(tsm('loadError'), true),
+    );
+  }
 
   function pickMention(i: number) {
     const p = mentionMatches[i];
@@ -1262,6 +1300,20 @@ export default function ChatThread(props: ThreadProps) {
       e.preventDefault();
       openLater();
       return;
+    }
+    // Flecha arriba con el campo vacío: editar tu último mensaje (o tu última nota, en esa pestaña), como en WhatsApp Web.
+    if (isPlainArrowUp({ key: e.key, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey, isComposing: e.nativeEvent.isComposing }) && !text && !editing && !replyTo && !tray.items.length) {
+      const own = mode === 'note' ? 'note' : 'out';
+      const last = lastOwnEditable(
+        messages,
+        (m) => m.direction === own && !m.deletedAt,
+        (m) => messageActions(m, props.caps, viewer).edit,
+      );
+      if (last) {
+        e.preventDefault();
+        startEdit(last);
+        return;
+      }
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -1632,6 +1684,18 @@ export default function ChatThread(props: ThreadProps) {
     };
     requestAnimationFrame(go);
   }
+
+  const jumpToHitRef = useRef(jumpToHit);
+  jumpToHitRef.current = jumpToHit;
+  // La búsqueda de la bandeja, con este chat ya abierto: ir al mensaje elegido (lib/lines-search-hits.ts).
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ chatId?: string; id?: string }>).detail;
+      if (d?.chatId === chat.id && d.id) void jumpToHitRef.current({ id: d.id, sentAt: '', fromMe: false, senderName: '', snippet: '' }, false);
+    };
+    window.addEventListener(LINES_JUMP_EVENT, on);
+    return () => window.removeEventListener(LINES_JUMP_EVENT, on);
+  }, [chat.id]);
 
   /**
    * Ir a una fecha (el calendario de la búsqueda, como en WhatsApp Web): el primer mensaje de ese día. Se piden los de
@@ -2938,11 +3002,13 @@ export default function ChatThread(props: ThreadProps) {
               label={t('thread.chatMenu')}
               className="wa-icon-btn"
               align="right"
+              hang
               items={[
                 // Como el ⋯ de WhatsApp: info, seleccionar, silenciar, fijar, leído; después lo del equipo (IA) y, en el teléfono, asignar y cerrar.
                 { key: 'details', glyph: <InfoIcon size={18} />, label: chat.kind === 'group' ? t('wa.groupInfo') : t('wa.contactInfo'), onSelect: toggleDetails },
                 // También en el menú: en el teléfono la lupa no entra en la cabecera.
                 { key: 'search', glyph: <SearchIcon size={18} />, label: t('wa.chatSearch.open'), onSelect: () => setSearchOpen(true) },
+                ...(props.sample ? [] : [{ key: 'copyLink', glyph: <LinkIcon size={18} />, label: t('wa.copyChatLink'), onSelect: () => void copyChatLink() }]),
                 { key: 'select', glyph: <CheckCircle size={18} />, label: t('wa.selectMessages'), onSelect: () => setSelecting(new Set()) },
                 { key: 'mute', glyph: chat.muted ? <Bell size={18} /> : <MuteIcon size={18} />, label: chat.muted ? t('wa.unmute') : t('wa.mute'), onSelect: () => void toggleMute() },
                 { key: 'pin', glyph: <PinIcon size={18} />, label: chat.pinned ? t('thread.unpinChat') : t('thread.pinChat'), onSelect: () => void patchChat({ pinned: !chat.pinned }) },
@@ -2985,6 +3051,10 @@ export default function ChatThread(props: ThreadProps) {
                 { key: 'summary', glyph: <Sparkle size={18} />, label: t('thread.summary'), divider: true, onSelect: () => void summarize() },
                 { key: 'translate', glyph: <TranslateIcon size={18} />, label: translateOn ? t('thread.translateOff') : t('thread.translate'), onSelect: toggleTranslate },
                 ...(props.caps.fetchHistory ? [{ key: 'fetchMissing', glyph: <Retry size={18} />, label: t('thread.fetchMissing'), onSelect: () => void refreshMissing.run() }] : []),
+                // Exportar chat como WhatsApp (.txt, lib/chat-export-text.ts): solo admins, como en el menú de la fila.
+                ...(props.isAdmin && !props.sample
+                  ? [{ key: 'export', glyph: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&format=txt&chat=${encodeURIComponent(chat.id)}&${exportQuery(locale)}`) }]
+                  : []),
                 ...(narrow
                   ? [
                       { key: 'assign', glyph: <UserPlus size={18} />, label: chat.assignedTo === props.me ? t('wa.unassignMe') : t('wa.assignMe'), divider: true, onSelect: () => void patchChat({ assignedTo: chat.assignedTo === props.me ? null : props.me }) },

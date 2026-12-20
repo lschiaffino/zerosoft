@@ -9,7 +9,7 @@ import { catchContactWrite, catchRef, crmError, CrmRefError, emailTakenResponse,
 import { ContactEmailTakenError } from '@/lib/crm-contact-email';
 import { sessionScope, scopeContactDetail, assertVisibleRefs } from '@/lib/crm-visibility';
 import { maskDetailRefs, maskPrivateRef, PRIVATE_REFS } from '@/lib/crm-record-scope';
-import { auditRecordName, logCrmAudit } from '@/lib/crm-audit';
+import { auditRecordName, logCrmAudit, logRecordEdit, recordBeforeEdit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -54,10 +54,12 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const refsHidden = await catchRef(assertVisibleRefs(user.id, parsed.data, await sessionScope(user)));
   if (refsHidden instanceof CrmRefError) return crmError(400, refsHidden.code);
   const ownerBefore = parsed.data.ownerId !== undefined ? await recordOwner(user.id, 'contact', params.id) : undefined;
+  const before = await recordBeforeEdit(user.id, 'contact', params.id);
   const contact = await catchContactWrite(updateContact(user.id, params.id, { ...parsed.data, custom: fp.custom }, undefined, user.actingUser?.email ?? user.email, { linkScope: scope }));
   if (contact instanceof CrmRefError) return crmError(400, contact.code);
   if (contact instanceof ContactEmailTakenError) return emailTakenResponse(contact, scope);
   if (!contact) return notFound();
+  if (before) await logRecordEdit(user, 'contact', before, contact, Object.keys(parsed.data), req.headers);
   if (parsed.data.ownerId !== undefined) {
     const actor = user.actingUser ?? user;
     await notifyOwnerAssigned({ workspaceId: user.id, entity: 'contact', recordId: params.id, before: ownerBefore, after: parsed.data.ownerId, actor: { id: realUserId(user), name: actor.name, email: actor.email } });

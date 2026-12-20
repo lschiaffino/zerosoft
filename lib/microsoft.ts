@@ -347,6 +347,9 @@ export function graphDate(d: { dateTime?: string; timeZone?: string } | undefine
 
 export interface GraphSendInput {
   to: string;
+  /** Con copia y con copia oculta (listas separadas por coma o punto y coma). */
+  cc?: string | null;
+  bcc?: string | null;
   subject: string;
   html: string;
   /** Responder: id (Graph) del último mensaje del thread. */
@@ -362,11 +365,17 @@ export async function graphSendMail(
   token: string,
   input: GraphSendInput,
 ): Promise<{ id: string; conversationId: string; internetMessageId: string }> {
-  const toRecipients = input.to
-    .split(/[,;]/)
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((address) => ({ emailAddress: { address } }));
+  const recipients = (list: string | null | undefined) =>
+    (list ?? '')
+      .split(/[,;]/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((address) => ({ emailAddress: { address } }));
+  const toRecipients = recipients(input.to);
+  const ccRecipients = recipients(input.cc);
+  const bccRecipients = recipients(input.bcc);
+  // Solo si hay: una respuesta sin CC escrito conserva los que Outlook puso en el borrador.
+  const copies = { ...(ccRecipients.length ? { ccRecipients } : {}), ...(bccRecipients.length ? { bccRecipients } : {}) };
   const body = { contentType: 'HTML', content: input.html };
   let draft: GraphMessage;
   if (input.replyToId) {
@@ -380,14 +389,14 @@ export async function graphSendMail(
       ...(await graphRequest<GraphMessage>(token, `/me/messages/${encodeURIComponent(draft.id)}`, {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ body, toRecipients }),
+        body: JSON.stringify({ body, toRecipients, ...copies }),
       })),
     };
   } else {
     draft = await graphRequest<GraphMessage>(token, '/me/messages', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ subject: input.subject, body, toRecipients }),
+      body: JSON.stringify({ subject: input.subject, body, toRecipients, ...copies }),
     });
   }
   if (!draft.id) throw new GraphApiError(0, 'draft_failed');

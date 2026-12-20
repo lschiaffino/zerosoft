@@ -1,6 +1,6 @@
 {
   "panels": { "list": "Mudar a largura da lista de conversas", "details": "Mudar a largura da info do contato", "hint": "Arraste para mudar a largura. Clique duas vezes para voltar ao original." },
-  "rowMenu": { "label": "Opções de {name}", "newWindow": "Abrir em outra janela", "archive": "Arquivar conversa", "unarchive": "Desarquivar conversa", "snooze": "Adiar…", "unsnooze": "Cancelar adiamento", "pin": "Fixar conversa", "unpin": "Desafixar conversa", "favorite": "Adicionar aos Favoritos", "unfavorite": "Remover dos Favoritos", "vip": "Marcar como VIP", "unvip": "Remover dos VIP", "mute": "Silenciar notificações", "unmute": "Ativar notificações", "move": "Adicionar a uma pasta", "contactInfo": "Dados do contato", "keepArchived": "Manter arquivada", "keepArchivedOff": "Deixar de manter arquivada", "groupInfo": "Dados do grupo" },
+  "rowMenu": { "label": "Opções de {name}", "newWindow": "Abrir em outra janela", "copyLink": "Copiar link da conversa", "linkCopied": "Link da conversa copiado", "archive": "Arquivar conversa", "unarchive": "Desarquivar conversa", "snooze": "Adiar…", "unsnooze": "Cancelar adiamento", "pin": "Fixar conversa", "unpin": "Desafixar conversa", "favorite": "Adicionar aos Favoritos", "unfavorite": "Remover dos Favoritos", "vip": "Marcar como VIP", "unvip": "Remover dos VIP", "mute": "Silenciar notificações", "unmute": "Ativar notificações", "move": "Adicionar a uma pasta", "contactInfo": "Dados do contato", "keepArchived": "Manter arquivada", "keepArchivedOff": "Deixar de manter arquivada", "groupInfo": "Dados do grupo" },
   "nav": { "inbox": "Caixa de entrada", "reply": "Para responder", "waiting": "Aguardando", "internal": "Internos", "snoozed": "Adiados", "scheduled": "Agendados", "drafts": "Rascunhos", "done": "Arquivados", "removed": "Removidos do Inbox", "compose": "Nova mensagem", "analytics": "Análise", "contacts": "Contatos", "shared": "Compartilhados comigo" },
   "views": {
     "inbox": "Caixa de entrada",
@@ -641,6 +641,8 @@
       "title": "Notificações",
       "label": "Avisar das mensagens novas do WhatsApp",
       "help": "Neste navegador e nos outros onde você ligou as notificações, com o nome da conversa e a mensagem. Conversas silenciadas não avisam. Tocar na notificação abre a conversa.",
+      "soundLabel": "Tocar um som quando chega um WhatsApp",
+      "soundHelp": "Neste navegador. Um tom curto quando chega um WhatsApp em uma conversa que não está silenciada, e a contagem de não lidas na aba. Com a conversa aberta e à vista não toca.",
       "serverOff": "Este servidor não tem notificações push configuradas.",
       "denied": "O navegador bloqueou as notificações. Permita para este site e tente de novo.",
       "unsupported": "Este navegador não recebe notificações. No iPhone, adicione o zerosoft à tela de início primeiro.",

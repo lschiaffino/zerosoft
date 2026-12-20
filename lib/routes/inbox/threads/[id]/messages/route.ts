@@ -15,10 +15,55 @@ type Ctx = { params: Promise<{ id: string }> };
 /** Mensajes anteriores a ?before= (el `cursor` de la página que ya se tiene, o una fecha), al subir en la conversación: { messages, more, cursor }. */
 export async function GET(req: Request, ctx: Ctx) {
   const { id } = await ctx.params;
+  const q = new URL(req.url).searchParams;
+  if (q.get('export') === 'txt') return exportChat(id, q);
   return withOwner(async (owner) => {
-    const before = new URL(req.url).searchParams.get('before') ?? undefined;
+    const before = q.get('before') ?? undefined;
     return iJson(await listMessages(owner, id, { before }));
   });
+}
+
+/**
+ * Exportar chat, como el de WhatsApp: todo el chat en un .txt (lib/chat-export-text.ts), de lo más viejo a lo más
+ * nuevo, en la zona horaria (?tz=) y el idioma (?lang=) de la pantalla. Solo los mensajes que la persona tiene acá
+ * (los borrados para mí no salen), con tope de 20 000.
+ */
+async function exportChat(id: string, q: URLSearchParams): Promise<Response> {
+  const a = await inboxOwner();
+  if ('res' in a) return a.res;
+  const owner = a.owner;
+  try {
+    const { getThread } = await import('@/lib/inbox/core');
+    const { chatExportText, exportDisposition, exportLang, exportTimeZone, youLabel } = await import('@/lib/chat-export-text');
+    const thread = await getThread(owner, id);
+    if (thread.channel !== 'whatsapp') throw new InboxError('invalid_input', 400);
+    const lang = exportLang(q.get('lang'));
+    const pages: Awaited<ReturnType<typeof listMessages>>['messages'][] = [];
+    let before: string | undefined;
+    for (let n = 0, total = 0; n < 40 && total < 20000; n++) {
+      const page = await listMessages(owner, id, { before, limit: 500 });
+      pages.unshift(page.messages);
+      total += page.messages.length;
+      if (!page.more || !page.cursor || !page.messages.length) break;
+      before = page.cursor;
+    }
+    const you = youLabel(lang);
+    const lines = pages.flat().map((m) => ({
+      at: m.sentAt,
+      author: m.fromMe ? you : m.senderName || m.senderHandle,
+      // "@<dígitos>" → "@Nombre", como se ve en la conversación.
+      text: m.body.replace(/@(\d{5,})/g, (all, d: string) => (m.mentionNames?.[d]?.name ? `@${m.mentionNames[d].name}` : all)),
+      mediaType: m.mediaType,
+      mediaName: m.mediaName,
+      revoked: m.revoked,
+      system: m.mediaType === 'system',
+    }));
+    return new Response(chatExportText(thread.title, lines, { lang, timeZone: exportTimeZone(q.get('tz')) }), {
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'content-disposition': exportDisposition(thread.title), 'cache-control': 'no-store' },
+    });
+  } catch (err) {
+    return iFail(err);
+  }
 }
 
 /** Manda ya, o programa el envío con sendAt. */
