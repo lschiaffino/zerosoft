@@ -38,6 +38,7 @@
     "saving": "Salvando…",
     "saveTooLong": "Não salvo: um bloco passa de 20.000 caracteres. Divida-o em blocos menores.",
     "saveFailed": "Não foi possível salvar as alterações.",
+    "subpageFailed": "Não foi possível criar a subpágina. Tente de novo.",
     "retrySave": "Tentar novamente",
     "saveConflict": "Não salvo: há alterações mais novas de outra pessoa.",
     "conflict": "Não foi possível combinar suas mudanças com as de outra pessoa depois de várias tentativas.",
@@ -99,6 +100,8 @@
     },
     "commands": {
       "p": "Texto",
+      "subpage": "Página",
+      "linkToPage": "Link para página",
       "h1": "Cabeçalho 1",
       "h2": "Cabeçalho 2",
       "h3": "Cabeçalho 3",
@@ -815,6 +818,7 @@
   },
   "mentions": {
     "noPages": "Sem páginas",
+    "createPage": "Nova subpágina “{title}”",
     "noMembers": "Sem membros",
     "linkedFrom": "Vinculada em",
     "dates": "Datas",

@@ -92,7 +92,7 @@ import {
   wrapLink,
   type DocsMarkTag,
 } from '@/lib/docs-richtext';
-import { pageLinkHref, pageLinkHtml, type PageLinkCandidate, type PageLinkSource } from '@/lib/docs-page-links';
+import { blocksPageLinkIds, pageLinkHref, pageLinkHtml, type PageLinkCandidate, type PageLinkSource } from '@/lib/docs-page-links';
 import { databasePatch, defaultDatabase, normalizeDatabase } from '@/lib/docs-database';
 import {
   blockIndent,
@@ -218,10 +218,19 @@ interface DocsEditorProps {
   currentUserId?: string | null;
   /** Botón "Comentar" de la toolbar de selección. */
   onInlineComment?: (sel: { blockId: string; start: number; end: number; quote: string }) => void;
+  /**
+   * Docs: crea una subpágina de esta página (comando `/página` y "Crear «x»" de `[[`).
+   * null si falló. Sin esto no se ofrece ninguna de las dos.
+   */
+  onCreateSubpage?: (title: string) => Promise<PageLinkCandidate | null>;
+  /** Abre la subpágina recién creada con `/página` (como Notion: se entra a escribirla). */
+  onOpenSubpage?: (id: string) => void;
+  /** Docs: subpáginas directas de esta página. Debajo del texto se listan las que el texto todavía no linkea. */
+  subpages?: Array<{ id: string; title: string; icon: string | null }>;
 }
 
 /** Acciones del menú `/` que no son "convertir este bloque en otro tipo". */
-type CommandSpecial = 'columns' | 'date' | 'reminder' | 'inlineEquation' | 'ai' | 'syncedDatabase';
+type CommandSpecial = 'columns' | 'date' | 'reminder' | 'inlineEquation' | 'ai' | 'syncedDatabase' | 'subpage' | 'linkToPage';
 
 const BLOCK_COMMANDS: {
   key: string;
@@ -239,6 +248,8 @@ const BLOCK_COMMANDS: {
   group?: 'basic' | 'media' | 'advanced' | 'inline';
 }[] = [
   { key: 'p', type: 'paragraph' },
+  // Subpágina dentro de esta página (como `/page` de Notion): la crea, deja el link y entra.
+  { key: 'subpage', type: 'paragraph', special: 'subpage' },
   { key: 'h1', type: 'heading', level: 1, shortcut: '#' },
   { key: 'h2', type: 'heading', level: 2, shortcut: '##' },
   { key: 'h3', type: 'heading', level: 3, shortcut: '###' },
@@ -278,6 +289,7 @@ const BLOCK_COMMANDS: {
   { key: 'toc', type: 'toc', group: 'advanced' },
   { key: 'button', type: 'button', group: 'advanced' },
   { key: 'breadcrumb', type: 'breadcrumb', group: 'advanced' },
+  { key: 'linkToPage', type: 'paragraph', special: 'linkToPage', group: 'inline' },
   { key: 'date', type: 'paragraph', special: 'date', group: 'inline' },
   { key: 'reminder', type: 'paragraph', special: 'reminder', group: 'inline' },
   { key: 'inlineEquation', type: 'equation', special: 'inlineEquation', group: 'inline' },
@@ -300,6 +312,8 @@ const TURN_INTO_COMMANDS = BLOCK_COMMANDS.filter(
 /** Keywords extra para matchear el menú `/` (el label traducido no alcanza: "To-do" ≠ "todo"). */
 const COMMAND_KEYWORDS: Record<string, string[]> = {
   p: ['text', 'plain', 'paragraph', 'p'],
+  subpage: ['page', 'subpage', 'sub-page', 'new page', 'página', 'pagina', 'subpágina', 'subpagina'],
+  linkToPage: ['link to page', 'link', 'page link', 'mention', '[[', 'enlace', 'vincular', 'link para página', 'mencionar'],
   h1: ['h1', 'heading', 'heading 1', 'title', '#'],
   h2: ['h2', 'heading', 'heading 2', 'subtitle', '##'],
   h3: ['h3', 'heading', 'heading 3', '###'],
@@ -381,6 +395,8 @@ function commandIcon(cmd: { type: DocsBlockType; special?: CommandSpecial }): Do
   if (cmd.special === 'reminder') return 'bell';
   if (cmd.special === 'ai') return 'sparkle';
   if (cmd.special === 'syncedDatabase') return 'sync';
+  if (cmd.special === 'subpage') return 'page';
+  if (cmd.special === 'linkToPage') return 'pageLink';
   return BLOCK_ICONS[cmd.type];
 }
 
@@ -539,6 +555,9 @@ export default function DocsEditor({
   apiRef,
   currentUserId = null,
   onInlineComment,
+  onCreateSubpage,
+  onOpenSubpage,
+  subpages,
 }: DocsEditorProps) {
   const t = useTranslations('docs');
   const locale = useLocale();
@@ -711,6 +730,8 @@ export default function DocsEditor({
   const uploadMax = useRef<number | undefined>(undefined);
   const uploadsDisposed = useRef(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  /** `/página` en curso: una subpágina por vez (el pedido tarda). */
+  const creatingSubpage = useRef(false);
   /** Línea de drop (px, relativa a .docs-blocks) al arrastrar archivos del sistema. */
   const [fileDropLine, setFileDropLine] = useState<DropLine | null>(null);
   /**
@@ -2092,6 +2113,57 @@ export default function DocsEditor({
         else pluginRef.current?.openSync(index);
         return;
       }
+      if (cmd.special === 'subpage') {
+        // Se borra el `/query`, se crea la subpágina y su link queda en esta línea (o debajo si tenía texto).
+        updateBlock(index, { content: stripped });
+        closeMenu();
+        if (!onCreateSubpage || creatingSubpage.current) return;
+        creatingSubpage.current = true;
+        setUploadError(null);
+        const anchorId = block.id;
+        void onCreateSubpage('')
+          .catch(() => null)
+          .then((created) => {
+            creatingSubpage.current = false;
+            if (!created) {
+              setUploadError(t('editor.subpageFailed'));
+              return;
+            }
+            const prev = blocksNow.current;
+            const at = prev.findIndex((b) => b.id === anchorId);
+            const target = at >= 0 ? prev[at] : null;
+            const link = pageLinkHtml(created.id, created.title || t('untitled'));
+            const next = [...prev];
+            if (target && target.type === 'paragraph' && !htmlToFlatText(target.content ?? '').trim()) {
+              next[at] = { ...target, content: link };
+            } else {
+              const linkBlock = setIndent({ id: newId(), type: 'paragraph', content: link }, target ? blockIndent(target) : 0);
+              next.splice(target ? subtreeEnd(prev, at) + 1 : prev.length, 0, linkBlock);
+            }
+            setBlocks(next);
+            // El guardado pendiente sale al desmontar (o a los 600 ms si no se navega).
+            triggerSaveRef.current(next);
+            onOpenSubpage?.(created.id);
+          });
+        return;
+      }
+      if (cmd.special === 'linkToPage') {
+        // Lo mismo que tipear `[[`: queda escrito en el caret y se abre el buscador de páginas.
+        const [before, after] = splitHtmlAt(stripped, caret);
+        updateBlock(index, { content: `${before}[[${after}` });
+        closeMenu();
+        pendingCaret.current = { index, offset: caret + 2 };
+        setMention({ index, query: '', start: caret, end: caret + 2 });
+        setUserMention(null);
+        setFocusIndex(index);
+        setFocusTick((v) => v + 1);
+        // El menú se ancla al caret una vez que el DOM tiene el `[[`.
+        requestAnimationFrame(() => {
+          const pos = readCaretMenuPos(index);
+          if (pos) setCaretMenuPos(pos);
+        });
+        return;
+      }
       if (cmd.special === 'columns') {
         place(makeColumnList(cmd.count ?? 2, 0, newId), 2);
         return;
@@ -2204,7 +2276,7 @@ export default function DocsEditor({
       convertBlock(index, cmd.type, cmd.level, stripped, caret, { toggle: cmd.toggle, linked: cmd.linked });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [blocks, slash, convertBlock, triggerSave, setBlocks, updateBlock, locale, readCaretMenuPos, dateHtmlFor],
+    [blocks, slash, convertBlock, triggerSave, setBlocks, updateBlock, locale, readCaretMenuPos, dateHtmlFor, onCreateSubpage, onOpenSubpage],
   );
 
   /** Comandos del menú `/` que coinciden con `query` (tolerante: "3 col", "col 3", "todo"). */
@@ -2217,10 +2289,21 @@ export default function DocsEditor({
         if (embedded && (c.type === 'board' || c.type === 'design' || c.type === 'synced' || c.linked || c.type === 'breadcrumb' || c.special === 'date' || c.special === 'reminder')) return false;
         // IA, notas de reunión y bases sincronizadas: solo en páginas de Docs.
         if (embedded && ((c.special === 'ai' && !aiUrl) || c.type === 'meeting' || c.special === 'syncedDatabase')) return false;
+        // Subpágina: solo donde se pueden crear (una página de Docs con permiso de edición).
+        if (c.special === 'subpage' && !onCreateSubpage) return false;
+        if (c.special === 'linkToPage' && (embedded || !pageLinksEnabled)) return false;
         return commandMatches(c.label, COMMAND_KEYWORDS[c.key] ?? [], query);
       }),
-    [t, uploadsEnabled, embedded, allowDatabase, aiUrl],
+    [t, uploadsEnabled, embedded, allowDatabase, aiUrl, onCreateSubpage, pageLinksEnabled],
   );
+  // Subpáginas sin link en el texto (las creadas desde el árbol): se listan debajo, y salen de la lista
+  // en cuanto el texto las linkea. Así la página madre sirve de índice, como en Notion.
+  const looseSubpages = useMemo(() => {
+    if (!subpages?.length) return [];
+    const linked = blocksPageLinkIds(blocks);
+    return subpages.filter((p) => !linked.has(p.id));
+  }, [subpages, blocks]);
+
   const commandsForRef = useRef(commandsFor);
   commandsForRef.current = commandsFor;
   const filteredCommands = useMemo(() => commandsFor(cmdQuery), [commandsFor, cmdQuery]);
@@ -4807,6 +4890,22 @@ export default function DocsEditor({
         )}
       </div>
 
+      {looseSubpages.length > 0 && (
+        <nav className="docs-subpages docs-subpages-inline" aria-label={t('share.subpages')} data-testid="docs-subpages">
+          <p className="docs-subpages-label">{t('share.subpages')}</p>
+          <ul>
+            {looseSubpages.map((p) => (
+              <li key={p.id}>
+                <Link href={pageLinkHref(p.id)} className="docs-subpages-link">
+                  <DocsPageIcon icon={p.icon} pageId={p.id} size={16} fallback />
+                  <span>{p.title || t('untitled')}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
       {uploadsEnabled && (
         <input
           ref={fileInputRef}
@@ -4904,8 +5003,8 @@ export default function DocsEditor({
           style={caretMenuStyle(caretMenuPos, 260, 280)}
           onSelect={onSelectMention}
           search={pageLinks?.search}
-          create={pageLinks?.create}
-          labels={pageLinks?.labels}
+          create={pageLinks ? pageLinks.create : onCreateSubpage}
+          labels={pageLinks ? pageLinks.labels : { create: (q) => t('mentions.createPage', { title: q }), empty: t('mentions.noPages') }}
           onClose={() => setMention(null)}
         />,
         document.body,
