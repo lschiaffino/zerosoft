@@ -311,6 +311,7 @@
 .docs-page-header,
 .docs-blocks,
 .docs-upload-status,
+.docs-subpages-inline,
 .docs-readonly-body {
   width: min(100% - 96px, var(--measure));
   margin-inline: auto;
@@ -1463,6 +1464,7 @@ dialog.docs-share { width: min(560px, calc(100vw - 32px)); }
   .docs-page-header,
   .docs-blocks,
   .docs-upload-status,
+  .docs-subpages-inline,
   .docs-readonly-body { width: min(100% - 80px, var(--measure)); }
   .docs-block-comment { --docs-rail-gap: 10px; }
 }
@@ -1550,10 +1552,12 @@ dialog.docs-share { width: min(560px, calc(100vw - 32px)); }
   .docs-page-header,
   .docs-blocks,
   .docs-upload-status,
+  .docs-subpages-inline,
   .docs-readonly-body { width: calc(100% - 32px); }
   /* Gutter propio para el asa y el "+" (afuera quedaban fuera de pantalla). */
   .docs-blocks,
   .docs-upload-status { padding-left: 26px; width: calc(100% - 32px); }
+  .docs-subpages-inline { --docs-subpages-gutter: 26px; }
   .docs-editor:not(.docs-readonly) .docs-page-header { padding-left: 26px; }
   .docs-block-grip { left: -26px; }
   .docs-block-grip::after { width: 4px; }
@@ -1829,6 +1833,12 @@ dialog.docs-share { width: min(560px, calc(100vw - 32px)); }
 .docs-subpages li { border-bottom: 1px solid var(--line); }
 .docs-subpages-link { display: flex; align-items: center; gap: 8px; min-height: 40px; color: var(--ink); text-decoration: none; }
 .docs-subpages-link:hover { text-decoration: underline; }
+/* En el editor: debajo del texto, en su misma columna (no al fondo de la pantalla). */
+.docs-subpages.docs-subpages-inline { max-width: none; margin-top: 28px; padding: 0 0 0 var(--docs-subpages-gutter, 0px); }
+.docs-subpages-inline .docs-subpages-link { border-radius: var(--radius-1); }
+.docs-subpages-inline .docs-subpages-link:hover { background: var(--ui-hover, color-mix(in srgb, var(--ink) 6%, transparent)); text-decoration: none; }
+.docs-subpages-inline .docs-subpages-link:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.docs-subpages-link > span { min-width: 0; overflow-wrap: anywhere; }
 
 /* ---------- Bloque /board: pizarra embebida (vista previa en vivo) ---------- */
 
