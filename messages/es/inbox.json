@@ -641,6 +641,8 @@
       "title": "Avisos",
       "label": "Avisarme de los mensajes nuevos de WhatsApp",
       "help": "En este navegador y en los otros donde prendiste los avisos, con el nombre del chat y el mensaje. Los chats silenciados no avisan. Tocar el aviso abre el chat.",
+      "soundLabel": "Sonar cuando llega un WhatsApp",
+      "soundHelp": "En este navegador. Un tono corto cuando llega un WhatsApp a un chat que no está silenciado, y la cuenta de no leídos en la pestaña. Con el chat abierto y a la vista no suena.",
       "serverOff": "Este servidor no tiene los avisos push configurados.",
       "denied": "El navegador bloqueó los avisos. Permitilos para este sitio y probá de nuevo.",
       "unsupported": "Este navegador no puede recibir avisos. En el iPhone, primero agregá zerosoft a la pantalla de inicio.",

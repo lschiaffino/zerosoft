@@ -55,6 +55,28 @@ export function pageLinkIds(html: string): string[] {
   return out;
 }
 
+/** Ids de página linkeados en una lista de bloques (también en el cuerpo de las filas de una base). */
+export function blocksPageLinkIds(blocks: DocsBlock[]): Set<string> {
+  const out = new Set<string>();
+  const walk = (list: DocsBlock[]) => {
+    for (const b of list) {
+      if (b.content) for (const id of pageLinkIds(b.content)) out.add(id);
+      if (b.type === 'database' && b.db?.rows) for (const r of b.db.rows) if (r.body?.length) walk(r.body);
+    }
+  };
+  walk(blocks);
+  return out;
+}
+
+/**
+ * Subpáginas de `parentId` que el cuerpo de la página todavía no linkea: van en
+ * la lista "Subpáginas" del pie (las que ya tienen su link en el texto no se repiten).
+ */
+export function unlinkedSubpages<T extends { id: string; parent_id: string | null }>(pages: T[], parentId: string, blocks: DocsBlock[]): T[] {
+  const linked = blocksPageLinkIds(blocks);
+  return pages.filter((p) => p.parent_id === parentId && !linked.has(p.id));
+}
+
 export interface PageLinkTarget {
   href: string;
   /** Título actual; si falta, queda el guardado. */
