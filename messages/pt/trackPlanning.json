@@ -470,7 +470,22 @@
     "new": "Novo cycle",
     "newName": "Cycle {n}",
     "overlap": "Esse cycle se sobreporia a outro da equipe.",
-    "pickTeam": "Escolha uma equipe…"
+    "pickTeam": "Escolha uma equipe…",
+    "daysLeft": "{count, plural, =0 {Termina hoje} one {Falta # dia} other {Faltam # dias}}",
+    "startsIn": "{count, plural, one {Começa amanhã} other {Começa em # dias}}",
+    "previousCycle": "Cycle anterior: {name}",
+    "nextCycle": "Próximo cycle: {name}",
+    "tabIssues": "Issues",
+    "tabProgress": "Progresso",
+    "summaryDone": "{done} de {total} {unit} concluídos",
+    "summaryStarted": "{count, plural, one {# iniciado} other {# iniciados}}",
+    "summaryAdded": "{count, plural, one {# adicionado depois do início} other {# adicionados depois do início}}",
+    "noIssues": "Este cycle não tem issues",
+    "noIssuesBody": "Aperte C para criar um aqui, ou adicione issues de qualquer lista com ⇧C.",
+    "assignees": "Responsáveis",
+    "unassigned": "Sem responsável",
+    "unknownPerson": "Não está mais na equipe",
+    "personLoad": "{done} de {total} concluídos, {started} iniciados"
   },
   "insights": {
     "title": "Insights",

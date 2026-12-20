@@ -28,6 +28,8 @@ export async function GET(req: NextRequest) {
     projectId: sp.get('projectId') ?? undefined,
     // ?subTeams=1 con projectId: también los issues de sus sub-teams (vista de un team padre).
     subTeams: sp.get('subTeams') === '1',
+    // ?cycleId=: la vista de trabajo de un cycle (los issues que tiene hoy).
+    cycleId: sp.get('cycleId') || undefined,
     // Pestañas del team (All / Active / Backlog): status permitidos.
     statusId: sp.get('statusId')?.split(',').map((v) => v.trim()).filter(Boolean) || undefined,
     // Totales reales por grupo y sub-grupo para los encabezados de la lista.

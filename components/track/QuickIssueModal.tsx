@@ -6,7 +6,6 @@ import type { TrackIssueTemplateRow } from '@/lib/db';
 import type { TrackIssueWithStatus } from '@/lib/track-data';
 import { openCommandMenu, setCommandContext, type CommandAction } from '@/lib/cmdk-context';
 import {
-  activeCycle,
   defaultIssueStatus,
   formatDay,
   parseQuickTitle,
@@ -45,6 +44,8 @@ export interface QuickIssueDefaults {
   planName?: string;
   /** Milestone del project (alta desde un grupo de milestone). */
   planMilestoneId?: string | null;
+  /** Cycle ya elegido: alta desde la vista de un cycle. */
+  cycleId?: string | null;
   /** Borrador guardado en el servidor que se abre (lista de borradores, lib/track-drafts). */
   draft?: { id: string; data: Record<string, unknown> };
 }
@@ -176,8 +177,9 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
       assigneeId: defaults?.assigneeId ?? '',
       dueDate: defaults?.dueDate ?? '',
       startDate: '',
-      // El ciclo arranca en el activo del proyecto (si hay), como en Linear.
-      cycleId: fixedParent ? '' : p?.cycles ? (activeCycle(p.cycles, today)?.id ?? '') : '',
+      // Como Linear: sin cycle, salvo que se cree desde la vista de un cycle (entonces, ese). Antes todo issue nuevo
+      // entraba solo al cycle en curso y le inflaba el alcance.
+      cycleId: !fixedParent && defaults?.cycleId && p?.cycles?.some((c) => c.id === defaults.cycleId) ? defaults.cycleId : '',
       milestoneId: '',
       estimate: null,
       labels: [],
@@ -185,7 +187,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
       planName: defaults?.planName ?? '',
       parentLabel: defaults?.parentLabel ?? '',
     }),
-    [defaults, fixedParent, today],
+    [defaults, fixedParent],
   );
 
   const initialProject = projects.find((p) => p.id === defaults?.projectId) ?? projects[0];
