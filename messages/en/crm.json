@@ -1180,7 +1180,7 @@
       "eventFieldHint": "Leave it empty for any property.",
       "timeout": "Stop waiting after",
       "eventHint": "Actions below can run only if it happened or only if time ran out. The event has to happen on the enrolled record or on its related contact, company or deal. Up to 365 days.",
-      "tooLong": "Waits go up to {days} days. A longer one waits {days} days."
+      "tooLong": "Up to {days} days; it will wait {days}."
     },
     "rotate": {
       "eventRecord": "The enrolled record",

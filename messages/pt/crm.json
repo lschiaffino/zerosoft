@@ -1180,7 +1180,7 @@
       "eventFieldHint": "Deixe vazio para qualquer propriedade.",
       "timeout": "Parar de esperar depois de",
       "eventHint": "As ações abaixo podem rodar só se aconteceu ou só se o tempo acabou. O evento tem que acontecer no registro inscrito ou no seu contato, empresa ou negócio. Até 365 dias.",
-      "tooLong": "As esperas vão até {days} dias. Uma mais longa espera {days} dias."
+      "tooLong": "Até {days} dias; vai esperar {days}."
     },
     "rotate": {
       "eventRecord": "O registro inscrito",
