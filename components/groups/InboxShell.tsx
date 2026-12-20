@@ -56,7 +56,7 @@ import { nameOrPhone } from '@/components/inbox/wa/util';
 import { plainWa } from './wa/rich';
 import { previewKind, withoutPollMark } from './wa/preview-kind';
 import { PREVIEW_KIND_ICON } from './wa/PreviewKindIcon';
-import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
+import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
 import { MessageMenu, type MenuItem } from './ThreadParts';
 import type { ImportStatus } from '@/lib/groups-import';
 import LinesImportNotices from './LinesImportNotices';
@@ -92,6 +92,7 @@ import { KanbanToggle, useKanbanView } from './KanbanToggle';
 import InboxKanban from './InboxKanban';
 import { useScrollEdges } from './wa/useScrollEdges';
 import { speedSinceLoad } from '@/lib/speed/client';
+import { linesChatUrl } from '@/lib/chat-link';
 
 /** El color de cada etiqueta (los de .gr-label-* en styles/groups.css), para el punto de la opción en el panel de filtros. */
 const LABEL_HEX: Record<string, string> = {
@@ -1102,6 +1103,10 @@ export default function InboxShell({
    * ventana, la info del contacto o del grupo y exportar.
    */
   const ctxMenu = useRowContextMenu();
+  const copyText = async (text: string, done: string) => {
+    const ok = await navigator.clipboard?.writeText(text).then(() => true, () => false);
+    showToast(ok ? done : t('errors.generic'), !ok);
+  };
   function ctxItems(id: string): ContextMenuItem[] {
     const c = rowsRef.current.find((r) => r.id === id);
     if (!c) return [];
@@ -1110,6 +1115,8 @@ export default function InboxShell({
     if (deletedView) return [...from('restore'), { key: 'newWindow', icon: <WindowIcon size={18} />, label: t('wa.openNewWindow'), onSelect: () => openInNewWindow(`${window.location.pathname.replace(/\/app\/lines\/inbox.*$/, '')}/app/lines/inbox/${c.id}${listSuffix}`) }];
     return [
       { key: 'newWindow', icon: <WindowIcon size={18} />, label: t('wa.openNewWindow'), onSelect: () => openInNewWindow(`${window.location.pathname.replace(/\/app\/lines\/inbox.*$/, '')}/app/lines/inbox/${c.id}${listSuffix}`) },
+      // Como "Copiar link" de Front y Missive: el link al chat, para pasárselo a alguien del equipo.
+      { key: 'copyLink', icon: <LinkIcon size={18} />, label: t('wa.copyChatLink'), onSelect: () => void copyText(linesChatUrl(c.id), t('wa.chatLinkCopied')) },
       ...from('unread'),
       ...from('archive'),
       ...from('snooze'),

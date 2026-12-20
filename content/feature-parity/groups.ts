@@ -356,6 +356,13 @@ const parity: ProductParity = {
         'Buscar mensagens dentro de uma conversa abre ao lado como no WhatsApp Web quando há espaço: a conversa fica mais estreita e dá para continuar lendo e escrevendo. No celular cobre a conversa e fecha ao escolher um resultado',
       ],
     }),
+    row('copy-chat-link', 'inbox', ['Copy link to a chat for the team', 'Copiar link a un chat para el equipo', 'Copiar link de uma conversa para a equipe'], 'have', {
+      detail: [
+        'Like Front and Missive: Copy link to chat in the right-click menu of a chat and in the menu of the open chat, to paste in a note, a task or another app. Whoever opens it needs access to the chat. The same in Inbox',
+        'Como Front y Missive: Copiar link al chat en el menú de clic derecho de un chat y en el menú del chat abierto, para pegarlo en una nota, una tarea u otra app. Quien lo abre necesita acceso al chat. Lo mismo en Inbox',
+        'Como no Front e no Missive: Copiar link da conversa no menu de clique direito de uma conversa e no menu da conversa aberta, para colar numa nota, numa tarefa ou em outro app. Quem abre precisa ter acesso à conversa. O mesmo no Inbox',
+      ],
+    }),
     row('kanban-inbox', 'inbox', ['Kanban view of the inbox', 'Vista kanban de la bandeja', 'Visualização kanban da caixa'], 'better', {
       competitorHas: false,
       detail: [

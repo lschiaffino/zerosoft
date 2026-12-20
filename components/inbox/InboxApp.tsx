@@ -65,6 +65,7 @@ import { useMessageCue } from '@/components/groups/wa/useMessageCue';
 import { speedSinceInput, speedSinceLoad } from '@/lib/speed/client';
 import { Conversation, ContactPanel, EmailPersonPanel, InboxNewChat, SubscriptionsDialog, ZeroDialog, preloadInboxParts } from './lazy-parts';
 import { HubspotDock, preloadChatDialogs } from '@/components/groups/wa/lazy-dialogs';
+import { inboxThreadUrl } from '@/lib/chat-link';
 
 export interface InboxStateDto {
   accounts: InboxAccountDto[];
@@ -1443,6 +1444,10 @@ export default function InboxApp(props: {
    * mismas acciones de "Más", del deslizado y de los atajos, en el puntero.
    */
   const rowMenu = useRowContextMenu();
+  const copyInboxLink = async (id: string) => {
+    const ok = await navigator.clipboard?.writeText(inboxThreadUrl(id)).then(() => true, () => false);
+    toast(ok ? t('rowMenu.linkCopied') : t('errors.generic'), { bad: !ok });
+  };
   const rowMenuItems = (id: string): ContextMenuItem[] => {
     const th = threads.find((x) => x.id === id);
     if (!th) return [];
@@ -1457,6 +1462,12 @@ export default function InboxApp(props: {
           url.searchParams.set('t', id);
           openInNewWindow(url.pathname + url.search);
         },
+      },
+      // Como "Copiar link" de Front y Missive: la dirección de este chat (o correo) en Inbox.
+      {
+        key: 'copyLink',
+        label: t('rowMenu.copyLink'),
+        onSelect: () => void copyInboxLink(id),
       },
       { key: 'unread', label: th.unread > 0 ? t('more.read') : t('more.unread'), onSelect: () => void runAction([id], { action: th.unread > 0 ? 'read' : 'unread' }) },
       // En Archivados están los archivados y los "hechos": los dos llevan la etiqueta Archivado y los dos se desarchivan.

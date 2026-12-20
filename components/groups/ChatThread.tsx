@@ -176,6 +176,7 @@ import { markStuckDays } from './wa/stuck-days';
 import { speedSinceInput } from '@/lib/speed/client';
 import { rememberChat } from './chat-cache';
 import { setLoadedThread } from './thread-loaded';
+import { linesChatUrl } from '@/lib/chat-link';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const TRANSLATE_STORE = 'zs-groups-translate';
@@ -361,6 +362,11 @@ export default function ChatThread(props: ThreadProps) {
       } else if (tries++ < 30) requestAnimationFrame(focus);
     };
     requestAnimationFrame(focus);
+  }
+  /** "Copiar link al chat" (como Front y Missive): la dirección de este chat en Lines, para el equipo. */
+  async function copyChatLink() {
+    const ok = await navigator.clipboard?.writeText(linesChatUrl(chat.id)).then(() => true, () => false);
+    showToast(ok ? t('wa.chatLinkCopied') : t('errors.generic'), !ok);
   }
   /** "Invitar con link": pide el link a WhatsApp y lo copia. */
   async function copyInvite() {
@@ -2946,6 +2952,7 @@ export default function ChatThread(props: ThreadProps) {
                 { key: 'details', glyph: <InfoIcon size={18} />, label: chat.kind === 'group' ? t('wa.groupInfo') : t('wa.contactInfo'), onSelect: toggleDetails },
                 // También en el menú: en el teléfono la lupa no entra en la cabecera.
                 { key: 'search', glyph: <SearchIcon size={18} />, label: t('wa.chatSearch.open'), onSelect: () => setSearchOpen(true) },
+                ...(props.sample ? [] : [{ key: 'copyLink', glyph: <LinkIcon size={18} />, label: t('wa.copyChatLink'), onSelect: () => void copyChatLink() }]),
                 { key: 'select', glyph: <CheckCircle size={18} />, label: t('wa.selectMessages'), onSelect: () => setSelecting(new Set()) },
                 { key: 'mute', glyph: chat.muted ? <Bell size={18} /> : <MuteIcon size={18} />, label: chat.muted ? t('wa.unmute') : t('wa.mute'), onSelect: () => void toggleMute() },
                 { key: 'pin', glyph: <PinIcon size={18} />, label: chat.pinned ? t('thread.unpinChat') : t('thread.pinChat'), onSelect: () => void patchChat({ pinned: !chat.pinned }) },
