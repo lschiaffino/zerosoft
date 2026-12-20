@@ -249,6 +249,7 @@ export default async function CrmSettingsPage(props: {
               create_rule: p.create_rule ?? '',
               edit_rule: p.edit_rule ?? '',
               access_rule: p.access_rule ?? '',
+              close_date_auto: (p as { close_date_auto?: number | null }).close_date_auto ?? 1,
               stages: p.stages.map((s) => ({ id: s.id, name: s.name, is_won: s.is_won, is_lost: s.is_lost })),
             }))}
             objects={ruleObjects}
