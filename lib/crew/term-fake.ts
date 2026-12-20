@@ -24,6 +24,8 @@ interface Session {
   seq: number;
   line: string;
   inPaste: boolean;
+  /** Lo que se escribió mientras el agente trabajaba: entra cuando termina (como el type-ahead de un agente). */
+  pending: string;
   timers: Array<ReturnType<typeof setTimeout>>;
   cols: number;
   rows: number;
@@ -104,6 +106,7 @@ function session(wsId: string, tab: string, opts: { kind: FakeKind; agent: strin
       seq: 0,
       line: '',
       inPaste: false,
+      pending: '',
       timers: [],
       cols: 80,
       rows: 24,
@@ -167,6 +170,9 @@ function finishLine(s: Session, line: string) {
         const { rounds } = store();
         rounds.set(s.wsId, (rounds.get(s.wsId) ?? 0) + 1);
         emit(s, `${C.bold}${C.green}✓ Done.${C.reset} Changed README.md\r\n\r\n${prompt(s)}`);
+        const queued = s.pending;
+        s.pending = '';
+        if (queued) feed(s, queued);
       }, total),
     );
     return;
@@ -216,8 +222,20 @@ function exit(s: Session) {
 export function fakeInput(wsId: string, tab: string, opts: { kind: FakeKind; agent: string; branch: string; repo: string }, data: string): void {
   const s = session(wsId, tab, opts);
   if (s.exited) return;
+  feed(s, data);
+}
+
+function feed(s: Session, data: string): void {
   let i = 0;
   while (i < data.length) {
+    // Trabajando: todo menos Ctrl+C queda en espera y entra cuando termina.
+    if (s.timers.length && data[i] !== '\x03') {
+      const stop = data.indexOf('\x03', i);
+      s.pending += stop < 0 ? data.slice(i) : data.slice(i, stop);
+      if (stop < 0) return;
+      i = stop;
+      continue;
+    }
     if (data.startsWith('\x1b[200~', i)) {
       s.inPaste = true;
       i += 6;
@@ -241,10 +259,10 @@ export function fakeInput(wsId: string, tab: string, opts: { kind: FakeKind; age
       s.timers.forEach(clearTimeout);
       s.timers = [];
       s.line = '';
+      s.pending = '';
       emit(s, working ? `\r\n${C.red}^C Interrupted${C.reset}\r\n${prompt(s)}` : `^C\r\n${prompt(s)}`);
       continue;
     }
-    if (s.timers.length) continue; // trabajando: lo que se escribe no entra (como un agente ocupado)
     if (ch === '\r' || (ch === '\n' && !s.inPaste)) {
       const line = s.line;
       s.line = '';

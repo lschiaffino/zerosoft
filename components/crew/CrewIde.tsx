@@ -150,7 +150,7 @@ export default function CrewIde({
   }, [live]);
   const order = useMemo(() => groups.flatMap(([, list]) => list.map((w) => w.id)), [groups]);
 
-  const open = useCallback((id: string) => {
+  const open = useCallback((id: string, opts: { url?: boolean } = {}) => {
     setCurrent(id);
     setVisited((v) => (v.includes(id) ? v : [...v, id]));
     setUnread((u) => {
@@ -162,6 +162,8 @@ export default function CrewIde({
     setSwitcherOpen(false);
     try {
       window.localStorage.setItem(LAST_KEY, id);
+      // Al entrar sin ?w= no se toca la URL (no hace falta y evita un pedido de más al router).
+      if (opts.url === false) return;
       const url = new URL(window.location.href);
       url.searchParams.set('w', id);
       url.searchParams.delete('new');
@@ -182,7 +184,7 @@ export default function CrewIde({
     const wantsNew = new URLSearchParams(window.location.search).get('new') === '1';
     const pick = [initialOpen, last].find((id) => id && initialWorkspaces.some((w) => w.id === id && w.status !== 'archived'));
     const first = initialWorkspaces.find((w) => w.status !== 'archived');
-    if (pick || first) open(pick || first!.id);
+    if (pick || first) open(pick || first!.id, { url: !!initialOpen || wantsNew });
     if (wantsNew && ready && repos.length) setNewOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -196,6 +198,8 @@ export default function CrewIde({
         const ws = byId.get(id);
         if (ws && !next[id]) {
           next[id] = loadLayout(ws);
+          // Guardado enseguida: recargar vuelve a las mismas pestañas (y a las mismas sesiones de terminal).
+          saveLayout(id, next[id]);
           changed = true;
         }
       }
@@ -222,10 +226,18 @@ export default function CrewIde({
   }, []);
   useEffect(() => {
     if (!creating) return;
-    const id = window.setInterval(() => {
+    // Cada vez más espaciado (2 s, 3 s, 4,5 s… hasta 15 s) y a los 5 minutos se deja (el cron la termina de armar).
+    let wait = POLL_MS;
+    let timer = 0;
+    const stopAt = Date.now() + 5 * 60_000;
+    const tick = () => {
+      if (Date.now() > stopAt) return;
       if (document.visibilityState === 'visible') void refresh();
-    }, POLL_MS);
-    return () => window.clearInterval(id);
+      wait = Math.min(15_000, Math.round(wait * 1.5));
+      timer = window.setTimeout(tick, wait);
+    };
+    timer = window.setTimeout(tick, wait);
+    return () => window.clearTimeout(timer);
   }, [creating, refresh]);
 
   const onActivity = useCallback((wsId: string, tabId: string, a: Activity) => {

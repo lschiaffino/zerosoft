@@ -42,15 +42,14 @@ interface Sink {
 }
 
 /**
- * Corredor de prueba: la salida se pide con GET desde la posición vista (seguido mientras algo pasa, de a un segundo si
- * no) y lo que se escribe va con POST, en orden.
+ * Corredor de prueba: la salida se pide con GET desde la posición vista (seguido mientras algo pasa, nada si está
+ * quieta) y lo que se escribe va con POST, en orden.
  */
 function fakeTransport(wsId: string, tab: string, kind: 'agent' | 'terminal', sink: Sink): Transport {
   let since = -1;
   let closed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let fastUntil = Date.now() + 3000;
-  let idle = 1000;
   let queue = '';
   let flushing: Promise<void> = Promise.resolve();
   let sendTimer: ReturnType<typeof setTimeout> | null = null;
@@ -60,9 +59,11 @@ function fakeTransport(wsId: string, tab: string, kind: 'agent' | 'terminal', si
       () => undefined,
       () => undefined,
     );
+  let inflight = false;
   const poll = async () => {
     timer = null;
-    if (closed) return;
+    if (closed || inflight) return;
+    inflight = true;
     let got = false;
     try {
       const r = await fetch(`/api/crew/term?w=${encodeURIComponent(wsId)}&tab=${tab}&kind=${kind}&since=${since}`, { cache: 'no-store' });
@@ -83,20 +84,19 @@ function fakeTransport(wsId: string, tab: string, kind: 'agent' | 'terminal', si
     } catch {
       sink.status('error');
     }
+    inflight = false;
     if (closed) return;
-    // Con salida nueva o recién escrito algo, se vuelve a pedir enseguida; si no, de a un segundo.
-    // Quieta, cada vez más espaciado (hasta 5 s): así la red de la página también queda quieta.
+    // La salida de prueba solo llega después de escribir algo: se pide seguido mientras hay movimiento (3 s desde lo
+    // último) y después se deja de pedir hasta que se vuelva a escribir. Sin pedidos de fondo, la red queda quieta.
     if (got) fastUntil = Math.max(fastUntil, Date.now() + 3000);
-    const fast = Date.now() < fastUntil;
-    idle = fast ? 1000 : Math.min(5000, idle * 2);
-    timer = setTimeout(() => void poll(), fast ? 120 : idle);
+    if (Date.now() < fastUntil) timer = setTimeout(() => void poll(), 120);
   };
   const soon = () => {
     fastUntil = Date.now() + 3000;
-    if (timer) {
-      clearTimeout(timer);
-      timer = setTimeout(() => void poll(), 60);
-    }
+    // Con un pedido en curso, al volver se sigue pidiendo (fastUntil ya está al día).
+    if (inflight) return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => void poll(), 60);
   };
   sink.status('connecting');
   void poll();
