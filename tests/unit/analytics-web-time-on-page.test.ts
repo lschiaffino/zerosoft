@@ -61,7 +61,7 @@ describe('time on page', () => {
     // Un evento que no es un pageview en el medio no corta el tiempo.
     await visit(k, 'b', start, [['/pricing', 25_000]], 'clicked');
 
-    const web = await runWeb(project, { kind: 'web', dateRange: { from: '-1d' }, compare: false });
+    const web = await runWeb(project, { kind: 'web', dateRange: { from: '-24h' }, compare: false });
     expect(web.timeOnPage).toEqual({ '/': 15, '/pricing': 30 });
   });
 
@@ -72,7 +72,7 @@ describe('time on page', () => {
       ['/docs', 0],
       ['/docs/api', 3 * 60 * 60_000],
     ]);
-    const web = await runWeb(project, { kind: 'web', dateRange: { from: '-1d' }, compare: false });
+    const web = await runWeb(project, { kind: 'web', dateRange: { from: '-24h' }, compare: false });
     expect(web.timeOnPage).toEqual({ '/docs': TIME_ON_PAGE_CAP_MS / 1000 });
   });
 
@@ -88,7 +88,7 @@ describe('time on page', () => {
       ['/', 0],
       ['/blog', 10_000],
     ]);
-    const web = await runWeb(project, { kind: 'web', dateRange: { from: '-1d' }, compare: false, filters: [{ key: 'utm', value: 'newsletter' }] });
+    const web = await runWeb(project, { kind: 'web', dateRange: { from: '-24h' }, compare: false, filters: [{ key: 'utm', value: 'newsletter' }] });
     expect(web.timeOnPage).toEqual({ '/': 40 });
   });
 });
