@@ -34,6 +34,7 @@ import { useComposeInsert } from '@/components/ai/compose-insert';
 import { useAiCompose, type ComposeAdapter } from '@/components/ai/useAiCompose';
 import { linesCompose } from './ai-compose';
 import { useSlashMenu } from '@/components/ui/useSlashMenu';
+import { fetchSavedMedia } from '@/lib/saved-reply-media-client';
 import { SlashIcon } from '@/components/ui/SlashMenu';
 import { useLinesSlashCommands } from './slash-commands';
 import { useChatCommands } from '@/components/ui/useChatCommands';
@@ -267,6 +268,7 @@ export default function ChatThread(props: ThreadProps) {
   const inbox = useGroupsInbox();
   const { refresh } = inbox;
   const [toast, showToast] = useToast();
+  const tsm = useTranslations('common.savedMedia');
   const router = useRouter();
   // Otro chat: en la bandeja, sin pedir la página (InboxShell); fuera de ella, la navegación de siempre.
   const openChat = (id: string) => (inbox.openChat ? inbox.openChat(id) : router.push(`/app/lines/inbox/${id}${window.location.search}`));
@@ -997,7 +999,26 @@ export default function ChatThread(props: ThreadProps) {
     inserts: mode === 'reply' ? props.quickReplies : [],
     insertsLabel: t('thread.quickReplies'),
     commands: linesCommands,
+    onInsert: (ins, next) => attachQuickReplyMedia(ins.id, next),
   });
+
+  /**
+   * Una respuesta rápida con foto, video o documento (como WhatsApp Business): el archivo entra en la bandeja y lo
+   * escrito pasa a ser su pie, como al adjuntar con texto en el campo.
+   */
+  function attachQuickReplyMedia(id: string, next: string) {
+    const q = props.quickReplies.find((x) => x.id === id);
+    if (!q?.media) return;
+    const media = q.media;
+    void fetchSavedMedia(`/api/groups/quick-replies/${encodeURIComponent(id)}/media`, media).then(
+      (file) => {
+        const caption = next.trim() && tray.items.length === 0 ? next : undefined;
+        tray.add([file], caption);
+        if (caption) setText('');
+      },
+      () => showToast(tsm('loadError'), true),
+    );
+  }
 
   function pickMention(i: number) {
     const p = mentionMatches[i];

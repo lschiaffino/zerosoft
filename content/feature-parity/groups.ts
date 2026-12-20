@@ -329,9 +329,9 @@ const parity: ProductParity = {
     row('line-health', 'numbers', ['Warning when a line disconnects, with QR re-scan', 'Aviso cuando una línea se desconecta, con QR de nuevo', 'Aviso quando uma linha desconecta, com QR de novo'], 'have'),
     row('quick-replies', 'inbox', ['Quick replies with /shortcut', 'Respuestas rápidas con /atajo', 'Respostas rápidas com /atalho'], 'have', {
       detail: [
-        'In the / menu of the message field, next to the commands of the chat (assign, close, label, note, ticket, send later and more)',
-        'En el menú / del campo de mensaje, junto a los comandos del chat (asignar, cerrar, etiqueta, nota, ticket, enviar más tarde y más)',
-        'No menu / do campo de mensagem, junto aos comandos da conversa (atribuir, fechar, etiqueta, nota, ticket, enviar mais tarde e mais)',
+        'In the / menu of the message field, next to the commands of the chat (assign, close, label, note, ticket, send later and more). Like WhatsApp Business, a quick reply can carry a photo, video or document (up to 4 MB) that opens in the attachment preview with the text as caption',
+        'En el menú / del campo de mensaje, junto a los comandos del chat (asignar, cerrar, etiqueta, nota, ticket, enviar más tarde y más). Como en WhatsApp Business, una respuesta rápida puede llevar una foto, un video o un documento (hasta 4 MB) que se abre en la vista previa de adjuntos con el texto como pie',
+        'No menu / do campo de mensagem, junto aos comandos da conversa (atribuir, fechar, etiqueta, nota, ticket, enviar mais tarde e mais). Como no WhatsApp Business, uma resposta rápida pode levar uma foto, um vídeo ou um documento (até 4 MB) que abre na prévia de anexos com o texto como legenda',
       ],
     }),
     row('filters', 'inbox', ['Filters: unread, unanswered, mine, label', 'Filtros: sin leer, sin responder, míos, etiqueta', 'Filtros: não lidas, sem resposta, minhas, etiqueta'], 'have'),

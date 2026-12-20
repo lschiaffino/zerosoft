@@ -57,6 +57,7 @@ import * as r_groups_properties_402189 from "@/app/api/groups/properties/route";
 import * as r_groups_push_d7ad63 from "@/app/api/groups/push/route";
 import * as r_groups_push_test_482441 from "@/app/api/groups/push/test/route";
 import * as r_groups_quick_replies_cbfc7f from "@/app/api/groups/quick-replies/route";
+import * as r_groups_quick_replies_id_media_8f4640 from "@/lib/routes/groups/quick-replies/[id]/media/route";
 import * as r_groups_recurring_f57297 from "@/app/api/groups/recurring/route";
 import * as r_groups_recurring_id_5a1559 from "@/lib/routes/groups/recurring/[id]/route";
 import * as r_groups_rules_cc6d79 from "@/app/api/groups/rules/route";
@@ -137,6 +138,7 @@ export const routes: Record<string, unknown> = {
   "/api/groups/push": r_groups_push_d7ad63,
   "/api/groups/push/test": r_groups_push_test_482441,
   "/api/groups/quick-replies": r_groups_quick_replies_cbfc7f,
+  "/api/groups/quick-replies/[id]/media": r_groups_quick_replies_id_media_8f4640,
   "/api/groups/recurring": r_groups_recurring_f57297,
   "/api/groups/recurring/[id]": r_groups_recurring_id_5a1559,
   "/api/groups/rules": r_groups_rules_cc6d79,
