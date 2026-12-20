@@ -1533,6 +1533,8 @@ export interface TrackIssueTemplateRow {
   is_default: number;
   /** JSON TrackFormField[] (lib/track-forms.ts); '[]' = plantilla sin formulario. */
   fields: string;
+  /** JSON TemplateSubIssue[] (lib/track-template-sub-issues.ts); '[]' = sin sub-issues. */
+  sub_issues: string;
   created_at: string;
   updated_at: string;
 }

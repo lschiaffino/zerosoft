@@ -1,7 +1,7 @@
 /**
  * Track — plantillas de issue por proyecto: un nombre y las propiedades que
  * se precargan al crear (título, descripción, status, prioridad, asignado,
- * estimación y labels). El quick-create las aplica sobre el borrador; nada
+ * estimación y labels) y los sub-issues que se crean con él. El quick-create las aplica sobre el borrador; nada
  * queda atado a la plantilla después de crear el issue.
  */
 import { getDb } from './db';
@@ -10,6 +10,7 @@ import { normalizeIssueLabels, projectWorkspaceId } from './track-labels';
 import type { TemplateCreatePayload, TemplateUpdatePayload } from './track-schema';
 import { normalizeTemplateTitle } from './track-schema';
 import type { TrackFormField } from './track-forms';
+import { subIssuesJson } from './track-template-sub-issues';
 
 function fieldsJson(fields: TrackFormField[] | undefined): string {
   return JSON.stringify(fields ?? []);
@@ -70,8 +71,8 @@ export async function createTemplate(project: TrackProjectRow, payload: Template
   if (isDefault) await clearDefault(project.id);
   await getDb()
     .prepare(
-      `INSERT INTO track_issue_templates (id, project_id, name, title, description, status_id, priority, assignee_id, estimate, labels, is_default, fields, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO track_issue_templates (id, project_id, name, title, description, status_id, priority, assignee_id, estimate, labels, is_default, fields, sub_issues, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -86,6 +87,7 @@ export async function createTemplate(project: TrackProjectRow, payload: Template
       await labelsJson(project, payload.labels),
       isDefault ? 1 : 0,
       fieldsJson(payload.fields),
+      subIssuesJson(payload.subIssues),
       now,
       now,
     );
@@ -112,6 +114,7 @@ export async function updateTemplate(
   if (payload.estimate !== undefined) set('estimate', payload.estimate ?? null);
   if (payload.labels !== undefined) set('labels', await labelsJson(project, payload.labels));
   if (payload.fields !== undefined) set('fields', fieldsJson(payload.fields));
+  if (payload.subIssues !== undefined) set('sub_issues', subIssuesJson(payload.subIssues));
   // Un formulario no es la plantilla predeterminada: el alta rápida no lo precarga.
   if (payload.fields?.length) set('is_default', 0);
   else if (payload.isDefault !== undefined) {

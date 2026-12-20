@@ -20,6 +20,7 @@ import RichEditor from './RichEditor';
 import TrackIcon from './TrackIcon';
 import { pickDefaultTemplate } from '@/lib/track-template-default';
 import { isFormTemplate } from '@/lib/track-forms';
+import { parseTemplateSubIssues } from '@/lib/track-template-sub-issues';
 import { useRouter } from '@/i18n/navigation';
 import { buildIssueActions } from './trackCommands';
 import { pushNotice } from './trackUndo';
@@ -559,6 +560,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
       planMilestoneId: d.planId && d.planId === defaults?.planId ? (defaults?.planMilestoneId ?? null) : null,
       labels: d.labels.map((l) => ({ id: l.id })),
       triage: d.triage || undefined,
+      templateId: templateId || undefined,
     });
     // Adjuntos elegidos con el clip: se suben al issue cuando existe.
     if (files.length && created && typeof (created as Promise<unknown>).then === 'function') {
@@ -640,6 +642,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   const milestone = project?.milestones?.find((m) => m.id === d.milestoneId);
   const prioLabel = d.priority === 'none' ? labels.modal.priority : (labels.priorities.find((p) => p.value === d.priority)?.label ?? d.priority);
   const template = templates.find((x) => x.id === templateId);
+  const templateSubs = parseTemplateSubIssues(template?.sub_issues);
 
   return (
     <div className="track-dialog-overlay track-qc-overlay" onMouseDown={close}>
@@ -745,6 +748,20 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
             onSubmit={() => submit()}
             onEscape={close}
           />
+
+          {templateSubs.length > 0 && (
+            <div className="track-qc-template-subs" data-testid="track-qc-template-subs">
+              <p className="track-qc-template-subs-head">{t('templates.subIssuesPreview', { count: templateSubs.length })}</p>
+              <ul>
+                {templateSubs.map((s, i) => (
+                  <li key={i} data-testid="track-qc-template-sub">
+                    <StatusDot color={null} category="todo" />
+                    <span className="track-qc-template-sub-title">{s.title}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="track-qc-chips" role="group" aria-label={tq('properties')} data-testid="track-qc-chips">
             {d.triage
