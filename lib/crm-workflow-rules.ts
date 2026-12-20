@@ -41,8 +41,9 @@ export const MAX_RUN_STEPS = 25;
 export const MAX_ENROLLMENTS_PER_DAY = 10;
 /** Una corrida 'running' más vieja que esto se considera colgada y no bloquea. */
 export const STUCK_RUN_MINUTES = 60;
-/** Espera más larga: 30 días. */
-export const MAX_DELAY_MINUTES = 60 * 24 * 30;
+/** Espera por tiempo más larga: un año (una espera hasta una fecha llega a dos, MAX_DATE_WAIT_DAYS). */
+export const MAX_DELAY_DAYS = 365;
+export const MAX_DELAY_MINUTES = 60 * 24 * MAX_DELAY_DAYS;
 export const MAX_FILTERS = 10;
 /** Grupos de filtros unidos por O. */
 export const MAX_FILTER_GROUPS = 5;
@@ -166,6 +167,18 @@ export function delayMinutes(cfg: Record<string, unknown>): number | null {
   if (!Number.isFinite(amount) || amount <= 0) return null;
   const minutes = Math.ceil(amount * UNIT_MINUTES[unit]);
   return Math.min(Math.max(minutes, 1), MAX_DELAY_MINUTES);
+}
+
+/** La cantidad más grande que acepta una espera en esa unidad (365 días, 8.760 horas…). */
+export function delayUnitMax(unit: unknown): number {
+  const u = (DELAY_UNITS as readonly string[]).includes(str(unit)) ? (str(unit) as DelayUnit) : 'days';
+  return Math.floor(MAX_DELAY_MINUTES / UNIT_MINUTES[u]);
+}
+
+/** ¿La espera pide más que el tope? Se guarda igual y espera el tope; el editor lo avisa. */
+export function delayTooLong(amount: unknown, unit: unknown): boolean {
+  const n = Number(amount);
+  return Number.isFinite(n) && n > delayUnitMax(unit);
 }
 
 /** Fecha de la DB (UTC, 'YYYY-MM-DD HH:MM:SS'). */
