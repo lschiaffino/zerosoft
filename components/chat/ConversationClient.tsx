@@ -966,7 +966,9 @@ export default function ConversationClient({
                           })()}
                         </p>
                       ) : m.body ? (
-                        <p className="chat-message-text">{m.body}</p>
+                        <p className="chat-message-text" dir="auto">
+                          {m.body}
+                        </p>
                       ) : null}
                       {(isEditing || confirmDeleteId === m.id) && editError && (
                         <p className="ui-error" role="alert">

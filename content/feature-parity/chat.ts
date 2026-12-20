@@ -686,7 +686,7 @@ const parity: ProductParity = {
       id: 'widget-languages',
       area: 'realtime-ux',
       label: { en: 'Messenger in the visitor language', es: 'Messenger en el idioma del visitante', pt: 'Messenger no idioma do visitante' },
-      detail: { en: '15 languages, picked from the browser or fixed per widget. Intercom covers about 45; no right-to-left yet', es: '15 idiomas, según el navegador o fijo por widget. Intercom cubre unos 45; todavía sin escritura de derecha a izquierda', pt: '15 idiomas, conforme o navegador ou fixo por widget. O Intercom cobre cerca de 45; ainda sem escrita da direita para a esquerda' },
+      detail: { en: '17 languages, picked from the page or the browser or fixed per widget. Arabic and Hebrew flip the messenger right to left. Intercom covers about 45', es: '17 idiomas, según la página o el navegador o fijo por widget. En árabe y hebreo el messenger va de derecha a izquierda. Intercom cubre unos 45', pt: '17 idiomas, conforme a página ou o navegador ou fixo por widget. Em árabe e hebraico o messenger vai da direita para a esquerda. O Intercom cobre cerca de 45' },
       status: 'partial',
       competitorHas: true,
     },

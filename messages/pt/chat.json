@@ -97,7 +97,9 @@
       "ja": "Japonês",
       "ko": "Coreano",
       "zh": "Chinês",
-      "id": "Indonésio"
+      "id": "Indonésio",
+      "ar": "Árabe",
+      "he": "Hebraico"
     },
     "attributesTitle": "Atributos da conversa",
     "attributesSub": "Campos que a equipe preenche em cada conversa, como motivo ou plano. Os obrigatórios precisam estar preenchidos para resolver.",
