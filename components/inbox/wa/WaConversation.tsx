@@ -21,7 +21,7 @@ import { FloatingReactPicker, ReactionChip, ReactionDetails } from '@/components
 import type { WaMessageInfo } from '@/lib/wa-receipts';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
 import type { WaReactor } from '@/lib/wa-reactions';
-import { markStuckDays } from '@/components/groups/wa/stuck-days';
+import { markScrollIntent, markStuckDays, personScrolling } from '@/components/groups/wa/stuck-days';
 import { ContactCards, DocCard, GifView, ImageView, LocationCard, MediaUnavailable, StickerMissing, VideoView, VoicePlayer } from '@/components/groups/wa/MediaParts';
 import { LottieSticker } from '@/components/groups/wa/LottieSticker';
 import { stickerView } from '@/lib/wa-lottie';
@@ -506,6 +506,8 @@ const WaConversation = forwardRef<
     anchor.capture();
     setAtBottom(isAtBottom(el));
     markStuckDays(el);
+    // Solo mientras la persona desplaza: abrir el chat abajo de todo no la muestra (components/groups/wa/stuck-days.ts).
+    if (!personScrolling(el)) return;
     el.classList.add('is-scrolling');
     if (scrollIdle.current) clearTimeout(scrollIdle.current);
     // Al quedar quieta se vuelve a mirar (una foto que terminó de cargar corre los días sin scroll) y la pegada se va.
@@ -1559,7 +1561,7 @@ const WaConversation = forwardRef<
       )}
       <RefreshMissingBar state={refreshMissing.state} count={refreshMissing.count} onRetry={() => void refreshMissing.run()} onDismiss={refreshMissing.dismiss} />
       <div className="wa-scroll">
-        <div className={`gr-messages wa-messages${selecting ? ' is-selecting' : ''}`} ref={scroller} onScroll={onScroll} onClick={tapClosesKeyboard} tabIndex={-1}>
+        <div className={`gr-messages wa-messages${selecting ? ' is-selecting' : ''}`} ref={scroller} onScroll={onScroll} onWheel={markScrollIntent} onTouchMove={markScrollIntent} onPointerDown={markScrollIntent} onKeyDown={markScrollIntent} onClick={tapClosesKeyboard} tabIndex={-1}>
           {detail.more && (
             <div className="wa-older">
               <button type="button" className="btn btn-sm" onClick={() => void props.loadOlder()}>
