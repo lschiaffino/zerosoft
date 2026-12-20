@@ -21,7 +21,7 @@ import {
 } from '@/lib/crew/ide';
 import { edgeAt } from '@/components/crew/IdePanes';
 import { fakeAttach, fakeDrop, fakeInput, fakeResize, fakeWorkspacePatch } from '@/lib/crew/term-fake';
-import { workspaceAgentEnv, workspaceEnvFile } from '@/lib/crew/runner';
+import { parseResize, ptyCommand, workspaceAgentEnv, workspaceEnvFile } from '@/lib/crew/runner';
 import {
   createWorkspace,
   deleteWorkspace,
@@ -183,6 +183,29 @@ describe('Crew: terminal de prueba', () => {
     expect(fakeWorkspacePatch(ws).patch).toContain('README.md');
     fakeDrop(ws);
     expect(fakeWorkspacePatch(ws).rounds).toBe(0);
+  });
+});
+
+describe('Crew: la PTY de la VM', () => {
+  it('cada pestaña es una sesión de tmux con su id; el agente corre adentro y deja un shell al salir', () => {
+    const [cmd, flag, script] = ptyCommand('aone', 'agent', 'claude-code');
+    expect([cmd, flag]).toEqual(['bash', '-lc']);
+    expect(script).toContain('. /tmp/crew/agent.env');
+    expect(script).toContain('cd /vercel/sandbox');
+    expect(script).toContain(`exec tmux new-session -A -s aone '/tmp/crew-tools/node_modules/.bin/claude; exec bash -l'`);
+    expect(ptyCommand('tone', 'terminal', 'claude-code')[2]).toMatch(/new-session -A -s tone 'bash -l'$/);
+    expect(ptyCommand('aone', 'agent', 'codex')[2]).toContain('.bin/codex;');
+    expect(ptyCommand('aone', 'agent', 'shell')[2]).toMatch(/'bash -l'$/);
+    // El id de la pestaña llega del navegador: nada que no sea [a-z0-9].
+    expect(() => ptyCommand('a;rm -rf /', 'terminal', 'shell')).toThrow('invalid_input');
+    expect(() => ptyCommand('', 'terminal', 'shell')).toThrow('invalid_input');
+  });
+
+  it('del navegador solo pasa el tamaño, acotado', () => {
+    expect(parseResize('{"type":"resize","cols":120,"rows":40}')).toEqual({ cols: 120, rows: 40 });
+    expect(parseResize('{"type":"start","command":"rm"}')).toBeNull();
+    expect(parseResize('{"type":"resize","cols":99999,"rows":40}')).toBeNull();
+    expect(parseResize('nope')).toBeNull();
   });
 });
 
