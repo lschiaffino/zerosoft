@@ -574,6 +574,11 @@ export default function DocsEditor({
     setBlocksRaw((prev) => normalizeStructure(typeof update === 'function' ? update(prev) : update, newId));
   }, []);
   const [title, setTitle] = useState(page.title);
+  // El título va en el HTML del primer render (también en el del servidor), como el texto de los bloques:
+  // si no, hasta que cargaba el JavaScript la página mostraba "Página sin título" en gris. Queda fijo por
+  // página para que React no reescriba el texto mientras se tipea; los cambios los sincroniza el efecto.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const initialTitleHtml = useMemo(() => ({ __html: escapeHtml(page.title ?? '') }), [page.id]);
   /** IA del editor y bases sincronizadas (components/docs/DocsEditorPlugins.tsx). */
   const pluginRef = useRef<DocsPluginHandle | null>(null);
   const [icon, setIcon] = useState(page.icon ?? '');
@@ -4804,6 +4809,7 @@ export default function DocsEditor({
           aria-multiline="true"
           aria-label={t('editor.pageTitle')}
           data-placeholder={titlePlaceholder ?? t('editor.untitled')}
+          dangerouslySetInnerHTML={initialTitleHtml}
           onInput={(e) => {
             const next = e.currentTarget.textContent ?? '';
             setTitle(next);
