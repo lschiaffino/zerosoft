@@ -1559,7 +1559,13 @@
     "exportCsv": "CSV",
     "exportJson": "JSON",
     "exportNoPermission": "Solo exportan los admins y las personas a las que un admin les dio el permiso de exportar (Ajustes › Miembros).",
-    "exportJobsLink": "Exports de vistas grandes enviados por mail"
+    "exportJobsLink": "Exports de vistas grandes enviados por mail",
+    "signatureTitle": "Firma de email",
+    "signatureDesc": "Tu firma para los emails que mandás desde un contacto, una empresa o un deal. Cada persona tiene la suya. Desde el composer podés sacarla de un email puntual.",
+    "signatureLabel": "Tu firma",
+    "signaturePlaceholder": "Tu nombre\nTu puesto, tu empresa\nTu teléfono",
+    "signatureHelp": "Texto plano. Los links quedan clicables en el email. Los emails de secuencias y de workflows no la agregan.",
+    "signatureTooLong": "La firma puede tener hasta {max} caracteres."
   },
   "importP": {
     "title": "Importar {entity}",
@@ -1813,7 +1819,9 @@
     "invalid_ticket_pipeline": "Ese pipeline de tickets no existe.",
     "invalid_match_field": "Esa propiedad no sirve para encontrar registros. Elegí una propiedad única que puedas editar.",
     "too_many_unique": "Un objeto puede tener hasta 10 propiedades de valor único. Sacale la regla a otra primero.",
-    "invalid_folder": "Esa carpeta de productos ya no existe. Recargá y elegí otra."
+    "invalid_folder": "Esa carpeta de productos ya no existe. Recargá y elegí otra.",
+    "invalid_recipient": "Una de las direcciones no es un email válido. Separá varias direcciones con comas.",
+    "too_many_recipients": "Demasiados destinatarios. Cada campo acepta hasta 20 direcciones."
   },
   "filters": {
     "advanced": "Filtros avanzados",
@@ -2161,7 +2169,16 @@
     "cancelReply": "Cancelar",
     "sentGmail": "Enviado desde tu Gmail.",
     "sentSystem": "Enviado desde zerosoft. Conectá Gmail u Outlook para enviar con tu dirección.",
-    "sentOutlook": "Enviado desde tu Outlook."
+    "sentOutlook": "Enviado desde tu Outlook.",
+    "cc": "CC",
+    "bcc": "CCO",
+    "addCc": "Agregar destinatarios con copia",
+    "addBcc": "Agregar destinatarios con copia oculta",
+    "ccPlaceholder": "Direcciones separadas por coma",
+    "bccPlaceholder": "Copia oculta: direcciones separadas por coma",
+    "severalHint": "Separá varias direcciones con comas",
+    "signatureInclude": "Agregar mi firma",
+    "signatureAdd": "Agregar una firma de email"
   },
   "products": {
     "title": "Productos",
@@ -5716,7 +5733,24 @@
       "deal": "Agregar un deal"
     },
     "assocPrimary": "Principal",
-    "assocRemove": "Quitar {name}"
+    "assocRemove": "Quitar {name}",
+    "followUp": {
+      "toggle": "Crear una tarea de seguimiento",
+      "when": "Cuándo hacer el seguimiento",
+      "subjectWith": "Seguimiento: {subject}",
+      "subjectPlain": "Seguimiento",
+      "failed": "No se pudo crear la tarea de seguimiento.",
+      "options": {
+        "today": "Hoy",
+        "tomorrow": "Mañana",
+        "bd2": "En 2 días hábiles",
+        "bd3": "En 3 días hábiles",
+        "w1": "En 1 semana",
+        "w2": "En 2 semanas",
+        "m1": "En 1 mes",
+        "m3": "En 3 meses"
+      }
+    }
   },
   "assocLabels": {
     "title": "Labels de asociación",

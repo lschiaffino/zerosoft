@@ -57,10 +57,16 @@ export const enrollmentActionSchema = z.object({
   action: z.enum(['pause', 'resume', 'exit']),
 });
 
-/** Tu lista "Nunca registrar" personal (lib/crm-email-never-log.ts): reemplaza la lista entera. */
-export const personalNeverLogSchema = z.object({
-  neverLog: z.array(z.string().max(300)).max(2000),
-});
+/**
+ * Lo que cada persona configura para sus emails: su lista "Nunca registrar" (reemplaza la lista entera) y su firma
+ * (lib/crm-email-signature.ts; vacía la borra). Va lo que cambia.
+ */
+export const personalEmailSettingsSchema = z
+  .object({
+    neverLog: z.array(z.string().max(300)).max(2000).optional(),
+    signature: z.string().max(4000).optional(),
+  })
+  .refine((v) => v.neverLog !== undefined || v.signature !== undefined, { message: 'empty' });
 
 export const emailSettingsSchema = z
   .object({

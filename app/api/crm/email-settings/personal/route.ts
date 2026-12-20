@@ -1,28 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, realUserId } from '@/lib/session';
-import { personalNeverLogSchema } from '@/lib/crm-email-schema';
+import { personalEmailSettingsSchema } from '@/lib/crm-email-schema';
 import { getPersonalNeverLog, NEVER_LOG_MAX, normalizeNeverLog, setPersonalNeverLog } from '@/lib/crm-email-never-log';
+import { getEmailSignature, normalizeSignature, setEmailSignature, SIGNATURE_MAX } from '@/lib/crm-email-signature';
 import { invalidBody, unauthorized } from '@/lib/crm-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Tu lista "Nunca registrar" en este workspace: se suma a la del workspace para tus emails (Gmail, Outlook, extensión, BCC). */
+/**
+ * Lo tuyo en este workspace: tu lista "Nunca registrar" (se suma a la del workspace para tus emails: Gmail, Outlook,
+ * extensión, BCC) y tu firma de email (va al final de los emails que mandás desde una ficha).
+ */
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
-  return NextResponse.json({ neverLog: await getPersonalNeverLog(user.id, realUserId(user)) });
+  const me = realUserId(user);
+  const [neverLog, signature] = await Promise.all([getPersonalNeverLog(user.id, me), getEmailSignature(user.id, me)]);
+  return NextResponse.json({ neverLog, signature });
 }
 
-/** Reemplaza tu lista "Nunca registrar". Es de cada persona: cualquier miembro edita la suya y ninguna otra. */
+/** Cambia tu lista "Nunca registrar", tu firma o las dos. Son de cada persona: cualquier miembro edita las suyas y ninguna otra. */
 export async function PATCH(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
-  const parsed = personalNeverLogSchema.safeParse(await req.json().catch(() => null));
+  const parsed = personalEmailSettingsSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return invalidBody(parsed.error);
-  const { entries, invalid } = normalizeNeverLog(parsed.data.neverLog);
-  if (invalid.length) return NextResponse.json({ error: 'invalid_entries', invalid: invalid.slice(0, 20) }, { status: 400 });
-  if (entries.length > NEVER_LOG_MAX) return NextResponse.json({ error: 'too_many', max: NEVER_LOG_MAX }, { status: 400 });
-  await setPersonalNeverLog(user.id, realUserId(user), entries);
-  return NextResponse.json({ neverLog: entries });
+  const me = realUserId(user);
+  const out: { neverLog?: string[]; signature?: string } = {};
+  // Todo se valida antes de escribir nada: un pedido con una parte inválida no deja la otra a medio guardar.
+  let entries: string[] | null = null;
+  if (parsed.data.neverLog !== undefined) {
+    const normalized = normalizeNeverLog(parsed.data.neverLog);
+    if (normalized.invalid.length) return NextResponse.json({ error: 'invalid_entries', invalid: normalized.invalid.slice(0, 20) }, { status: 400 });
+    if (normalized.entries.length > NEVER_LOG_MAX) return NextResponse.json({ error: 'too_many', max: NEVER_LOG_MAX }, { status: 400 });
+    entries = normalized.entries;
+  }
+  if (parsed.data.signature !== undefined && normalizeSignature(parsed.data.signature).length > SIGNATURE_MAX) {
+    return NextResponse.json({ error: 'signature_too_long', max: SIGNATURE_MAX }, { status: 400 });
+  }
+  if (entries) {
+    await setPersonalNeverLog(user.id, me, entries);
+    out.neverLog = entries;
+  }
+  if (parsed.data.signature !== undefined) out.signature = await setEmailSignature(user.id, me, parsed.data.signature);
+  return NextResponse.json(out);
 }

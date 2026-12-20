@@ -226,6 +226,7 @@ const CRM_DEFS: SettingDef[] = [
   crmDef('crm-apps', 'integrations', 'crm:apps.title', 'crm:apps.desc'),
   crmDef('crm-gmail', 'integrations', 'crm:settings.gmailTitle', 'crm:settings.gmailDesc', { en: 'google mail, email sync', es: 'correo, sincronizar emails', pt: 'e-mail, sincronizar' }),
   crmDef('crm-outlook', 'integrations', 'crm:outlook.title', 'crm:outlook.desc', { en: 'microsoft, office 365', es: 'microsoft, office 365', pt: 'microsoft, office 365' }),
+  crmDef('crm-email-signature', 'integrations', 'crm:settings.signatureTitle', 'crm:settings.signatureDesc', { en: 'email signature, sign off, footer', es: 'firma de email, firma de correo, pie', pt: 'assinatura de email, rodapé' }),
   crmDef('crm-email-tracking', 'integrations', 'crm:settings.trackingTitle', 'crm:settings.trackingDesc', { en: 'opens, clicks', es: 'aperturas, clics', pt: 'aberturas, cliques' }),
   crmDef('crm-never-log', 'integrations', 'crm:settings.neverLogTitle', 'crm:settings.neverLogDesc', { en: 'never log, exclude emails, email logging, domains', es: 'nunca registrar, excluir emails, dominios', pt: 'nunca registrar, excluir emails, domínios' }),
   crmDef('crm-never-log-personal', 'integrations', 'crm:settings.neverLogPersonalTitle', 'crm:settings.neverLogPersonalDesc', { en: 'my never log, personal never log, exclude my emails', es: 'mi lista nunca registrar, excluir mis emails', pt: 'minha lista nunca registrar, excluir meus emails' }),
