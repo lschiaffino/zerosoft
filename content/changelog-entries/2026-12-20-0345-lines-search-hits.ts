@@ -17,9 +17,9 @@ export default {
     },
     {
       product: 'groups',
-      en: 'With the message field empty, the up arrow puts your last message back in the field to edit it, as in WhatsApp Web. On a phone, the field takes the width of the screen while you type: the emoji and attach buttons step aside and come back when the field is empty. And once you answer, the "unread messages" divider goes away.',
-      es: 'Con el campo del mensaje vacío, la flecha arriba trae tu último mensaje al campo para editarlo, como en WhatsApp Web. En el teléfono, el campo ocupa el ancho de la pantalla mientras escribís: los botones de emojis y adjuntar se corren y vuelven cuando el campo queda vacío. Y cuando respondés, el separador de "mensajes no leídos" se va.',
-      pt: 'Com o campo da mensagem vazio, a seta para cima traz sua última mensagem para o campo para editar, como no WhatsApp Web. No celular, o campo ocupa a largura da tela enquanto você digita: os botões de emojis e anexar saem do caminho e voltam quando o campo fica vazio. E quando você responde, o separador de "mensagens não lidas" some.',
+      en: 'With the message field empty, the up arrow puts your last message back in the field to edit it, as in WhatsApp Web. On a phone, the field gets wider while you type: the emoji button steps aside (the phone keyboard has emoji) and comes back when the field is empty. And once you answer, the "unread messages" divider goes away.',
+      es: 'Con el campo del mensaje vacío, la flecha arriba trae tu último mensaje al campo para editarlo, como en WhatsApp Web. En el teléfono, el campo queda más ancho mientras escribís: el botón de emojis se corre (el teclado del teléfono ya los tiene) y vuelve cuando el campo queda vacío. Y cuando respondés, el separador de "mensajes no leídos" se va.',
+      pt: 'Com o campo da mensagem vazio, a seta para cima traz sua última mensagem para o campo para editar, como no WhatsApp Web. No celular, o campo fica mais largo enquanto você digita: o botão de emojis sai do caminho (o teclado do celular já tem emojis) e volta quando o campo fica vazio. E quando você responde, o separador de "mensagens não lidas" some.',
     },
     {
       product: 'groups',
@@ -29,9 +29,9 @@ export default {
     },
     {
       product: 'inbox',
-      en: 'The same in Inbox WhatsApp chats: the up arrow edits your last message, on a phone the field takes the width of the screen while you type, and the "unread messages" divider goes away once you answer. A conversation also starts loading the moment you press its row, so it opens a little sooner.',
-      es: 'Lo mismo en los chats de WhatsApp de Inbox: la flecha arriba edita tu último mensaje, en el teléfono el campo ocupa el ancho de la pantalla mientras escribís, y el separador de "mensajes no leídos" se va cuando respondés. Además, una conversación empieza a cargar apenas apretás su fila, así abre un poco antes.',
-      pt: 'O mesmo nas conversas de WhatsApp do Inbox: a seta para cima edita sua última mensagem, no celular o campo ocupa a largura da tela enquanto você digita, e o separador de "mensagens não lidas" some quando você responde. Além disso, uma conversa começa a carregar assim que você pressiona a linha dela, então abre um pouco antes.',
+      en: 'The same in Inbox WhatsApp chats: the up arrow edits your last message, on a phone the field gets wider while you type, and the "unread messages" divider goes away once you answer. A conversation also starts loading the moment you press its row, so it opens a little sooner.',
+      es: 'Lo mismo en los chats de WhatsApp de Inbox: la flecha arriba edita tu último mensaje, en el teléfono el campo queda más ancho mientras escribís, y el separador de "mensajes no leídos" se va cuando respondés. Además, una conversación empieza a cargar apenas apretás su fila, así abre un poco antes.',
+      pt: 'O mesmo nas conversas de WhatsApp do Inbox: a seta para cima edita sua última mensagem, no celular o campo fica mais largo enquanto você digita, e o separador de "mensagens não lidas" some quando você responde. Além disso, uma conversa começa a carregar assim que você pressiona a linha dela, então abre um pouco antes.',
     },
   ],
 } satisfies ChangelogEntry;

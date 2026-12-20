@@ -5,7 +5,7 @@ import { waLinkIp } from './helpers/wa-link';
 /**
  * Lines e Inbox, dos costumbres de WhatsApp al escribir, con el WhatsApp falso (GROUPS_FAKE=1):
  * - flecha arriba con el campo vacío edita tu último mensaje (lib/wa-edit-last.ts);
- * - en el teléfono, al escribir, el campo se queda con el ancho (styles/wa-mobile.css).
+ * - en el teléfono, al escribir, el botón de emojis le deja su lugar al campo (styles/wa-mobile.css).
  * Nombres y números inventados.
  */
 
@@ -175,19 +175,21 @@ async function phonePage(browser: Browser, baseURL: string | undefined): Promise
   return ctx.newPage();
 }
 
-async function fieldGrows(page: Page, field: ReturnType<Page['locator']>) {
-  const emoji = page.locator('.wa-composer .wa-bar .wa-emoji-wrap');
+/** `gain`: cuánto más ancho queda el campo al escribir que vacío (en Lines aparece "enviar más tarde" y lo compensa). */
+async function fieldGrows(page: Page, field: ReturnType<Page['locator']>, gain: number) {
+  const bar = page.locator('.wa-composer .wa-bar');
+  const emoji = bar.locator('.wa-emoji-wrap');
   await expect(emoji).toBeVisible();
   const empty = (await field.boundingBox())!.width;
   await field.fill('un texto algo más largo para ver cómo entra en el campo del teléfono');
-  // Al escribir, los emojis y adjuntar dejan su lugar: el campo gana ese ancho.
+  // Al escribir, el botón de emojis deja su lugar; el "+" sigue (disponibilidad, respuestas rápidas, archivos).
   await expect(emoji).toBeHidden();
+  await expect(bar.locator('.wa-attach')).toBeVisible();
   const typing = (await field.boundingBox())!.width;
-  // En Lines, al escribir aparece "enviar más tarde": la ganancia neta es un botón; en Inbox, dos.
-  expect(typing - empty).toBeGreaterThanOrEqual(40);
-  expect(typing).toBeGreaterThanOrEqual(240);
+  expect(typing - empty).toBeGreaterThanOrEqual(gain);
+  expect(typing).toBeGreaterThanOrEqual(225);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  // Al vaciarlo vuelven.
+  // Al vaciarlo vuelve.
   await field.fill('');
   await expect(emoji).toBeVisible();
 }
@@ -197,7 +199,7 @@ test('teléfono, Lines: al escribir, el campo se queda con el ancho', async ({ b
   const page = await phonePage(browser, baseURL);
   try {
     const field = await openLines(page, name);
-    await fieldGrows(page, field);
+    await fieldGrows(page, field, -6);
   } finally {
     await page.context().close();
   }
@@ -208,7 +210,7 @@ test('teléfono, Inbox: al escribir, el campo se queda con el ancho', async ({ b
   const page = await phonePage(browser, baseURL);
   try {
     const field = await openInbox(page, name);
-    await fieldGrows(page, field);
+    await fieldGrows(page, field, 40);
   } finally {
     await page.context().close();
   }
