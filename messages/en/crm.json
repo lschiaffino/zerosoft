@@ -7140,7 +7140,8 @@
       "settings_workflow_enabled": "Turned on the workflow {target}",
       "settings_workflow_disabled": "Turned off the workflow {target}",
       "records_edited": "Edited {property} on the {one} {target}",
-      "records_workflow_edited": "Workflow {target} changed {property} on {what}"
+      "records_workflow_edited": "Workflow {target} changed {property} on {what}",
+      "records_workflow_edited_one": "Workflow {target} changed {property} on the {one} {record}"
     },
     "kind": {
       "all": "Everything",

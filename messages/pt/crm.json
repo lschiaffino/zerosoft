@@ -7140,7 +7140,8 @@
       "settings_workflow_enabled": "Ligou o workflow {target}",
       "settings_workflow_disabled": "Desligou o workflow {target}",
       "records_edited": "Editou {property} em {target} ({one})",
-      "records_workflow_edited": "O workflow {target} mudou {property} em {what}"
+      "records_workflow_edited": "O workflow {target} mudou {property} em {what}",
+      "records_workflow_edited_one": "O workflow {target} mudou {property} em {record} ({one})"
     },
     "kind": {
       "all": "Tudo",

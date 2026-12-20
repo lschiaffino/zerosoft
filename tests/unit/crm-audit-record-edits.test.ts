@@ -162,8 +162,12 @@ describe('cambios de un workflow', () => {
     expect(rows).toHaveLength(1);
     const [row] = rows;
     expect(row).toMatchObject({ actor_id: null, actor_label: '', entity: 'contacts', count: 1, target: 'Set city' });
-    expect(describeLib.describeAudit(t, row)).toBe('Workflow Set city changed city on contacts');
-    expect(describeLib.auditDetails(t, row)).toEqual(['Carla wf']);
+    // Un solo registro: se nombra en la línea, como una edición desde la ficha.
+    expect(describeLib.describeAudit(t, row)).toBe('Workflow Set city changed city on the contact Carla wf');
+    expect(describeLib.auditDetails(t, row)).toEqual([]);
+    // Varios registros: el objeto, sin nombres.
+    const many = { ...row, count: 4, meta: JSON.stringify({ field: 'city' }) };
+    expect(describeLib.describeAudit(t, many)).toBe('Workflow Set city changed city on contacts');
     // No aparece como persona en el filtro.
     expect((await audit.listCrmAuditActors(w.owner.id)).map((a) => a.id)).not.toContain(null);
   });

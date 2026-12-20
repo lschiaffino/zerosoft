@@ -86,7 +86,10 @@ export function auditCategoryLabel(t: T, r: Pick<CrmAuditEntry, 'action'>): stri
 /** Una línea legible: "Exportó contactos", "Borró el pipeline Ventas"… La cantidad va en su columna. */
 export function describeAudit(t: T, r: CrmAuditEntry): string {
   const meta = parseAuditMeta(r.meta);
-  return t(`action.${r.action.replace('.', '_')}`, {
+  // Un workflow que cambió un solo registro lo nombra en la línea, como una edición desde la ficha.
+  const record = r.action === 'records.workflow_edited' && typeof meta.record === 'string' && meta.record ? meta.record : '';
+  return t(`action.${r.action.replace('.', '_')}${record ? '_one' : ''}`, {
+    record,
     what: auditEntityLabel(t, r),
     one: r.entity && (ONE as readonly string[]).includes(r.entity) ? t(`entityOne.${r.entity}`) : t('entityOne.record'),
     target: r.target || '',
@@ -121,7 +124,6 @@ export function auditDetails(t: T, r: CrmAuditEntry): string[] {
   }
   if (typeof meta.rules === 'number') out.push(t('rules', { count: meta.rules }));
   if (typeof meta.batch === 'string' && ['create', 'update', 'upsert', 'delete'].includes(meta.batch)) out.push(t(`batch.${meta.batch}`));
-  if (r.action === 'records.workflow_edited' && typeof meta.record === 'string' && meta.record) out.push(meta.record);
   if (meta.source === 'api') out.push(t('source.api'));
   if (r.action === 'import.file') out.push(t('importCounts', { created: Number(meta.created ?? 0), updated: Number(meta.updated ?? 0) }));
   return out;

@@ -7140,7 +7140,8 @@
       "settings_workflow_enabled": "Prendió el workflow {target}",
       "settings_workflow_disabled": "Apagó el workflow {target}",
       "records_edited": "Editó {property} en {target} ({one})",
-      "records_workflow_edited": "El workflow {target} cambió {property} en {what}"
+      "records_workflow_edited": "El workflow {target} cambió {property} en {what}",
+      "records_workflow_edited_one": "El workflow {target} cambió {property} en {record} ({one})"
     },
     "kind": {
       "all": "Todo",
