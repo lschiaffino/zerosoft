@@ -7249,18 +7249,18 @@
   },
   "dataQuality": {
     "title": "Calidad de datos",
-    "description": "Problemas de formato, duplicados, propiedades sin uso e imports para revisar, en todo el workspace.",
+    "description": "Problemas en contactos, empresas y deals, duplicados, propiedades sin uso e imports para revisar, en todo el workspace.",
     "forbidden": "Solo los admins ven la calidad de datos.",
     "settingsLink": "Abrir calidad de datos",
     "cards": {
-      "formatting": "Problemas de formato",
+      "formatting": "Problemas en registros",
       "dupContacts": "Contactos duplicados",
       "dupCompanies": "Empresas duplicadas",
       "unused": "Propiedades sin uso",
       "imports": "Imports con errores"
     },
     "tabs": {
-      "formatting": "Formato",
+      "formatting": "Problemas",
       "properties": "Propiedades",
       "imports": "Imports"
     },
@@ -7287,16 +7287,24 @@
       "email_invalid": "Email inválido",
       "phone_invalid": "Teléfono inválido",
       "phone_format": "Teléfono sin código de país",
-      "domain_format": "Formato del dominio"
+      "domain_format": "Formato del dominio",
+      "option_invalid": "Opción que ya no existe",
+      "value_invalid": "Valor de otro tipo",
+      "deal_close_past": "Fecha de cierre pasada",
+      "deal_no_association": "Deal sin contactos ni empresas"
     },
     "kindHelp": {
-      "whitespace": "Espacios al principio o al final, o dos seguidos.",
+      "whitespace": "Espacios al principio o al final, o dos seguidos, en propiedades del sistema y propias de contactos, empresas y deals.",
       "capitalization": "Nombres o apellidos todo en minúsculas o todo en mayúsculas.",
       "email_case": "Emails con mayúsculas. Se guardan en minúsculas.",
       "email_invalid": "Emails sin una dirección válida. Se corrigen a mano.",
       "phone_invalid": "Teléfonos con letras, o muy cortos o muy largos para ser un número (de 7 a 15 dígitos). Se corrigen a mano.",
       "phone_format": "Teléfonos escritos sin el código de país, en contactos y empresas con el país cargado (en el registro o, para un contacto, en su empresa). La corrección suma el código y saca el 0 de adelante: 011 4555-1234 en Argentina queda +54 1145551234.",
-      "domain_format": "Dominios de empresa con http://, www o una ruta."
+      "domain_format": "Dominios de empresa con http://, www o una ruta.",
+      "option_invalid": "Propiedades propias de lista o de selección múltiple con un valor que no está entre sus opciones, por ejemplo después de sacar una opción. Se corrigen a mano.",
+      "value_invalid": "Propiedades propias con un valor que no es de su tipo: un número, una fecha, una URL o un teléfono que no lo son. Se corrigen a mano.",
+      "deal_close_past": "Deals abiertos con la fecha de cierre ya pasada. Cambiá la fecha o cerrá el deal.",
+      "deal_no_association": "Deals abiertos sin ningún contacto ni empresa. Sumá con quién es el deal."
     },
     "field": {
       "first_name": "Nombre",
@@ -7304,11 +7312,15 @@
       "email": "Email",
       "name": "Nombre de la empresa",
       "domain": "Dominio",
-      "phone": "Teléfono"
+      "phone": "Teléfono",
+      "dealName": "Nombre del deal",
+      "close_date": "Fecha de cierre",
+      "associations": "Contactos y empresas"
     },
     "entity": {
       "contact": "Contacto",
-      "company": "Empresa"
+      "company": "Empresa",
+      "deal": "Deal"
     },
     "objects": {
       "contacts": "Contactos",
@@ -7324,8 +7336,8 @@
     "fixError": "No se pudo aplicar la corrección. Probá de nuevo.",
     "fixFailed": "No se pudo aplicar la corrección: otro registro ya tiene ese valor.",
     "formatting": {
-      "empty": "Sin problemas de formato",
-      "emptyBody": "Los nombres, emails y dominios de tus contactos y empresas están limpios."
+      "empty": "No hay problemas para corregir",
+      "emptyBody": "Los contactos, empresas, deals y sus propiedades propias están prolijos."
     },
     "properties": {
       "empty": "Todavía no hay propiedades propias",
@@ -7345,7 +7357,8 @@
       "noName": "Import",
       "failed": "{rows} filas, {errors} mensajes",
       "errorFile": "Archivo de errores"
-    }
+    },
+    "none": "Ninguno"
   },
   "meetingInvite": {
     "toggle": "Mandar invitación de calendario",

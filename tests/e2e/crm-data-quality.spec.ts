@@ -4,7 +4,10 @@ import { PHONE, check, setTheme, settle } from './responsive-audit';
 /**
  * CRM › Calidad de datos (lib/crm-data-quality.ts): un admin llega desde
  * Ajustes › Datos, ve los problemas de formato de sus contactos, corrige uno y
- * después todos los de un tipo, mira las propiedades sin uso y los imports.
+ * después todos los de un tipo; ve los de sus deals (fecha de cierre pasada, sin
+ * asociaciones) y de sus propiedades propias (una opción que ya no existe,
+ * espacios de más), corrige una propia y va a la ficha del deal; mira las
+ * propiedades sin uso y los imports.
  * Después la página en los cinco aspectos: el aspecto por defecto a 1280 en
  * claro y oscuro, y los cinco a 390 (claro y oscuro alternados), sin scroll
  * lateral ni nada fuera de pantalla. Un workspace propio; datos inventados.
@@ -99,6 +102,44 @@ test('calidad de datos: desde Ajustes, corregir uno y todos, propiedades e impor
   await expect(page.getByTestId('crm-dq-tab-properties')).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('[data-testid="crm-dq-property"][data-name="shoe_size"]')).toHaveAttribute('data-state', 'unused');
 
+  // Deals y propiedades propias: un deal abierto con la fecha de cierre pasada y sin contactos ni
+  // empresas, un número de orden con espacios de más y una opción que se sacó de la lista.
+  type Pipeline = { id: string; stages: Array<{ id: string; is_won: number; is_lost: number }> };
+  const pipe = (await ok<{ rows: Pipeline[] }>(setup.request.get('/api/crm/pipelines'))).rows[0];
+  const stage = pipe.stages.find((s) => !s.is_won && !s.is_lost)!;
+  const tier = await ok<{ id: string }>(setup.request.post('/api/crm/custom-fields', { data: { entity: 'deals', name: 'tier', label: 'Tier', type: 'select', options: ['Gold', 'Bronze'] } }));
+  await ok(setup.request.post('/api/crm/custom-fields', { data: { entity: 'deals', name: 'po_number', label: 'PO number', type: 'text' } }));
+  // Una fecha fija de hace años: pasada sea la hora que sea.
+  const deal = await ok<{ id: string }>(
+    setup.request.post('/api/crm/deals', { data: { name: `Renewal ${tag}`, pipelineId: pipe.id, stageId: stage.id, closeDate: '2020-01-15', custom: { tier: 'Bronze', po_number: 'PO  4471' } } }),
+  );
+  await ok(setup.request.patch(`/api/crm/custom-fields/${tier.id}`, { data: { options: ['Gold', 'Silver'] } }));
+
+  await page.getByTestId('crm-dq-tab-formatting').click();
+  await expect(page.getByTestId('crm-dq-tab-formatting')).toHaveAttribute('aria-current', 'page');
+  for (const k of ['deal_close_past', 'deal_no_association', 'option_invalid', 'whitespace']) await expect(kinds.and(page.locator(`[data-kind="${k}"]`)), k).toBeVisible();
+  // Lo que se corrige a mano no tiene "Corregir todos" y lleva a la ficha del deal.
+  await expect(kinds.and(page.locator('[data-kind="deal_close_past"]')).getByTestId('crm-dq-fix-all')).toHaveCount(0);
+  await kinds.and(page.locator('[data-kind="option_invalid"]')).getByTestId('crm-dq-kind-link').click();
+  await expect(page).toHaveURL(/kind=option_invalid/);
+  await expect(issue(deal.id, 'custom.tier').getByTestId('crm-dq-current')).toHaveText('Bronze');
+  // La propiedad propia con espacios de más se corrige de a una y el resto de las propias queda igual.
+  await kinds.and(page.locator('[data-kind="whitespace"]')).getByTestId('crm-dq-kind-link').click();
+  await expect(page).toHaveURL(/kind=whitespace/);
+  await expect(issue(deal.id, 'custom.po_number').getByTestId('crm-dq-suggestion')).toHaveText('PO 4471');
+  await issue(deal.id, 'custom.po_number').getByTestId('crm-dq-fix').click();
+  await expect(kinds.and(page.locator('[data-kind="whitespace"]'))).toHaveCount(0);
+  const dealSaved = await ok<{ deal?: { custom: string | Record<string, unknown> }; custom?: string | Record<string, unknown> }>(setup.request.get(`/api/crm/deals/${deal.id}`));
+  const rawCustom = (dealSaved.deal ?? dealSaved).custom;
+  expect(typeof rawCustom === 'string' ? JSON.parse(rawCustom) : rawCustom).toMatchObject({ tier: 'Bronze', po_number: 'PO 4471' });
+  // Fecha pasada: el link lleva a la ficha del deal.
+  await kinds.and(page.locator('[data-kind="deal_close_past"]')).getByTestId('crm-dq-kind-link').click();
+  await expect(page).toHaveURL(/kind=deal_close_past/);
+  await expect(issue(deal.id, 'close_date').getByTestId('crm-dq-current')).toHaveText('2020-01-15');
+  await issue(deal.id, 'close_date').getByTestId('crm-dq-edit').click();
+  await expect(page).toHaveURL(new RegExp(`/app/crm/deals/${deal.id}`), { timeout: 60_000 });
+  await page.goto('/en/app/crm/data-quality', { waitUntil: 'domcontentloaded' });
+
   // Imports: sin imports con errores, el vacío lleva al historial.
   await page.getByTestId('crm-dq-tab-imports').click();
   await expect(page.getByTestId('crm-dq-tab-imports')).toHaveAttribute('aria-current', 'page');
@@ -119,7 +160,13 @@ test('calidad de datos: desde Ajustes, corregir uno y todos, propiedades e impor
     { look: 'current', theme: 'dark', phone: false },
     ...LOOKS.map((look, i) => ({ look, theme: i % 2 ? ('dark' as const) : ('light' as const), phone: true })),
   ];
-  const urls = ['/en/app/crm/data-quality?kind=capitalization', '/en/app/crm/data-quality?kind=phone_format', '/en/app/crm/data-quality?tab=properties'];
+  const urls = [
+    '/en/app/crm/data-quality?kind=capitalization',
+    '/en/app/crm/data-quality?kind=phone_format',
+    '/en/app/crm/data-quality?kind=option_invalid',
+    '/en/app/crm/data-quality?kind=deal_no_association',
+    '/en/app/crm/data-quality?tab=properties',
+  ];
   for (const { look, theme, phone } of combos) {
     const ctx = await contextFor(browser, baseURL!, email, phone, theme);
     try {
@@ -146,7 +193,8 @@ test('calidad de datos: desde Ajustes, corregir uno y todos, propiedades e impor
         }
         else await expect(p.getByTestId('crm-dq-properties')).toBeVisible();
         await check(p, `crm data quality ${look} ${theme} ${phone ? 390 : 1280} ${url}`, { tap: phone });
-        if (SHOTS && url.includes('phone_format')) await p.screenshot({ path: `${SHOTS}/crm-dq-phone-format-${look}-${theme}-${phone ? 390 : 1280}.png`, fullPage: true });
+        const shot = url.match(/kind=(phone_format|option_invalid|deal_no_association)/)?.[1];
+        if (SHOTS && shot) await p.screenshot({ path: `${SHOTS}/crm-dq-${shot.replace(/_/g, '-')}-${look}-${theme}-${phone ? 390 : 1280}.png`, fullPage: true });
       }
     } finally {
       await ctx.close();

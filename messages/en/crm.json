@@ -7249,18 +7249,18 @@
   },
   "dataQuality": {
     "title": "Data quality",
-    "description": "Formatting issues, duplicates, unused properties and imports that need a look, across the whole workspace.",
+    "description": "Issues in contacts, companies and deals, duplicates, unused properties and imports that need a look, across the whole workspace.",
     "forbidden": "Only admins can see data quality.",
     "settingsLink": "Open data quality",
     "cards": {
-      "formatting": "Formatting issues",
+      "formatting": "Record issues",
       "dupContacts": "Duplicate contacts",
       "dupCompanies": "Duplicate companies",
       "unused": "Unused properties",
       "imports": "Imports with errors"
     },
     "tabs": {
-      "formatting": "Formatting",
+      "formatting": "Issues",
       "properties": "Properties",
       "imports": "Imports"
     },
@@ -7287,16 +7287,24 @@
       "email_invalid": "Invalid email",
       "phone_invalid": "Invalid phone",
       "phone_format": "Phone without country code",
-      "domain_format": "Domain format"
+      "domain_format": "Domain format",
+      "option_invalid": "Option that no longer exists",
+      "value_invalid": "Value of the wrong type",
+      "deal_close_past": "Close date in the past",
+      "deal_no_association": "Deal without contacts or companies"
     },
     "kindHelp": {
-      "whitespace": "Spaces at the start or end, or two in a row.",
+      "whitespace": "Spaces at the start or end, or two in a row, in standard and custom properties of contacts, companies and deals.",
       "capitalization": "First or last names written all in lowercase or all in capitals.",
       "email_case": "Emails with capital letters. They are stored in lowercase.",
       "email_invalid": "Emails without a valid address. They have to be fixed by hand.",
       "phone_invalid": "Phone numbers with letters, or too short or too long to be a number (7 to 15 digits). They have to be fixed by hand.",
       "phone_format": "Phone numbers written without the country code, on contacts and companies whose country is known (from the record or, for a contact, from its company). The fix adds the code and drops the leading 0: 011 4555-1234 in Argentina becomes +54 1145551234.",
-      "domain_format": "Company domains with http://, www or a path."
+      "domain_format": "Company domains with http://, www or a path.",
+      "option_invalid": "Custom dropdown or multiple checkbox properties with a value that is not one of their options, for example after an option was removed. They have to be fixed by hand.",
+      "value_invalid": "Custom properties whose value does not match their type: a number, date, URL or phone number that is not one. They have to be fixed by hand.",
+      "deal_close_past": "Open deals whose close date has passed. Move the date or close the deal.",
+      "deal_no_association": "Open deals with no contact or company. Add who the deal is with."
     },
     "field": {
       "first_name": "First name",
@@ -7304,11 +7312,15 @@
       "email": "Email",
       "name": "Company name",
       "domain": "Domain",
-      "phone": "Phone"
+      "phone": "Phone",
+      "dealName": "Deal name",
+      "close_date": "Close date",
+      "associations": "Contacts and companies"
     },
     "entity": {
       "contact": "Contact",
-      "company": "Company"
+      "company": "Company",
+      "deal": "Deal"
     },
     "objects": {
       "contacts": "Contacts",
@@ -7324,8 +7336,8 @@
     "fixError": "Couldn't apply the fix. Try again.",
     "fixFailed": "Couldn't apply the fix: another record already has that value.",
     "formatting": {
-      "empty": "No formatting issues",
-      "emptyBody": "Names, emails and domains of your contacts and companies look clean."
+      "empty": "No issues to fix",
+      "emptyBody": "Contacts, companies, deals and their custom properties look clean."
     },
     "properties": {
       "empty": "No custom properties yet",
@@ -7345,7 +7357,8 @@
       "noName": "Import",
       "failed": "{rows} rows, {errors} messages",
       "errorFile": "Error file"
-    }
+    },
+    "none": "None"
   },
   "meetingInvite": {
     "toggle": "Send a calendar invitation",
