@@ -4171,6 +4171,15 @@
     "kind": "idea"
   },
   {
+    "title": "Lines and Inbox: Quick replies and snippets with a photo, video or document",
+    "description": "WhatsApp Business quick replies can carry media, and Superhuman snippets can carry attachments. Lines quick replies and Inbox snippets were text only, so sending the same price list or menu meant attaching it by hand every time. First scope: one file per saved reply (up to 4 MB), chosen in Settings; using the reply puts the file in the attachment preview with the text as caption (in an Inbox email, in the attachments). Shared snippets bring their file for the team.",
+    "product": "groups",
+    "kind": "idea",
+    "parity": "quick-replies",
+    "status": "done",
+    "changelog": "2026-12-19-1203-saved-reply-media"
+  },
+  {
     "title": "Flow: Add number and text filters (round, math, currency, title case, slugify)",
     "description": "Zapier's Formatter has number and text transforms such as math, currency, capitalize, truncate and slugify (https://help.zapier.com/hc/en-us/articles/8496276332557-Format-numbers-in-Zaps), and n8n has equivalent string and number functions (https://docs.n8n.io/code/builtin/data-transformation-functions/). Flow only had json, join, upper, lower, default and the date filters in lib/flow-template.ts. A small team needs to turn 19.995 into $20.00 or a name into Title Case without a Code step. First scope: round, add, subtract, multiply, divide, abs, floor, ceil, currency, capitalize, title, truncate and slugify as template filters.",
     "product": "flow",
@@ -4207,5 +4216,13 @@
     "description": "n8n lets a workflow name an Error Workflow that starts with the failed run's data (https://docs.n8n.io/flow-logic/error-handling/), and Zapier offers error handling paths. Flow emails the owner and can replay (lib/flow-alerts.ts), and each step can branch on error, but there is no flow-level handler. A team wants one flow that posts every failure to Slack or opens a Track issue. First scope: a setting on a flow that picks another flow to run with flow name, run id, failed step and error message as the trigger data.",
     "product": "flow",
     "kind": "idea"
+  },
+  {
+    "title": "Lines and Inbox: Export chat as a WhatsApp-format text file",
+    "description": "WhatsApp's own Export chat gives a .txt with one line per message (https://faq.whatsapp.com/1180414079177245), which other tools and people already read. Inbox had no export at all and Lines only a CSV for admins. First scope: Export chat in the chat menu of both apps, the whole chat in the WhatsApp format in the viewer's language and time zone, mentions by name, files as placeholders, Lines without internal notes and with masked numbers.",
+    "product": "groups",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-20-0010-export-chat-text"
   }
 ]

@@ -195,9 +195,9 @@ const parity: ProductParity = {
     }),
     row('snippets', 'writing', ['Snippets', 'Snippets', 'Snippets'], 'have', {
       detail: [
-        '; and the shortcut (or / and the shortcut), with the chat name as a variable ({name}, {first_name}, {last_name}). Any other word in braces is a field to fill in, like Superhuman: inserting the snippet selects the first one and Tab goes to the next (Shift+Tab to the previous), also in the quick replies of Lines. Share one with the team from Settings: everyone in the workspace uses it in their Inbox, and only the person who made it edits or deletes it',
-        '; y el atajo (o / y el atajo), con el nombre del chat como variable ({nombre}, {primer_nombre}, {apellido}). Cualquier otra palabra entre llaves es un campo para completar, como en Superhuman: al insertar el snippet queda marcado el primero y Tab pasa al siguiente (Shift+Tab, al anterior), también en las respuestas rápidas de Lines. Uno se comparte con el equipo desde Ajustes: todas las personas del workspace lo usan en su Inbox, y solo quien lo creó lo edita o lo borra',
-        '; e o atalho (ou / e o atalho), com o nome da conversa como variável ({nome}, {primeiro_nome}, {sobrenome}). Qualquer outra palavra entre chaves é um campo para preencher, como no Superhuman: ao inserir o snippet o primeiro fica selecionado e Tab passa para o próximo (Shift+Tab, para o anterior), também nas respostas rápidas do Lines. Compartilhe um com a equipe em Ajustes: todas as pessoas do workspace usam no Inbox delas, e só quem criou edita ou apaga',
+        '; and the shortcut (or / and the shortcut), with the chat name as a variable ({name}, {first_name}, {last_name}). Any other word in braces is a field to fill in, like Superhuman: inserting the snippet selects the first one and Tab goes to the next (Shift+Tab to the previous), also in the quick replies of Lines. Share one with the team from Settings: everyone in the workspace uses it in their Inbox, and only the person who made it edits or deletes it. A snippet can carry a photo, video or document (up to 4 MB): in a WhatsApp chat it opens in the attachment preview with the text as caption, in an email it is added to the attachments',
+        '; y el atajo (o / y el atajo), con el nombre del chat como variable ({nombre}, {primer_nombre}, {apellido}). Cualquier otra palabra entre llaves es un campo para completar, como en Superhuman: al insertar el snippet queda marcado el primero y Tab pasa al siguiente (Shift+Tab, al anterior), también en las respuestas rápidas de Lines. Uno se comparte con el equipo desde Ajustes: todas las personas del workspace lo usan en su Inbox, y solo quien lo creó lo edita o lo borra. Un snippet puede llevar una foto, un video o un documento (hasta 4 MB): en un chat de WhatsApp se abre en la vista previa de adjuntos con el texto como pie, en un correo se suma a los adjuntos',
+        '; e o atalho (ou / e o atalho), com o nome da conversa como variável ({nome}, {primeiro_nome}, {sobrenome}). Qualquer outra palavra entre chaves é um campo para preencher, como no Superhuman: ao inserir o snippet o primeiro fica selecionado e Tab passa para o próximo (Shift+Tab, para o anterior), também nas respostas rápidas do Lines. Compartilhe um com a equipe em Ajustes: todas as pessoas do workspace usam no Inbox delas, e só quem criou edita ou apaga. Um snippet pode levar uma foto, um vídeo ou um documento (até 4 MB): numa conversa de WhatsApp abre na prévia de anexos com o texto como legenda, num e-mail entra nos anexos',
       ],
     }),
     row('ai-write', 'writing', ['Write with AI', 'Escribir con IA', 'Escrever com IA'], 'partial', {
@@ -651,6 +651,13 @@ const parity: ProductParity = {
         'Na aba IA do painel de dados: pergunte sobre a conversa (ou toque numa pergunta sugerida) só com as últimas mensagens dela; as respostas ficam na aba e não são salvas. Cada resumo também propõe acompanhamentos que você edita e aprova um a um, para CRM › Tarefas atribuídos a você (se você usa o CRM) ou como issue do Track no time que escolher, com um link para a conversa. Nada é criado nem enviado sozinho. Sob demanda, não automático em cada conversa. Testado com o modelo falso',
       ],
     }),
+    row('tab-unread-sound', 'whatsapp', ['Unread count on the tab and a sound for new messages', 'Cuenta de no leídos en la pestaña y sonido de mensaje nuevo', 'Contagem de não lidas na aba e som de mensagem nova'], 'have', {
+      detail: [
+        'Like WhatsApp Web with the tab in the background: the unread count in the tab title and on its icon, and a short tone when a message arrives in a chat that is not muted. The tone can be turned off per browser (Settings › Notifications). Not yet: a different tone per chat.',
+        'Como WhatsApp Web con la pestaña atrás: la cuenta de no leídos en el título de la pestaña y sobre su ícono, y un tono corto cuando llega un mensaje a un chat que no está silenciado. El tono se apaga por navegador (Ajustes › Notificaciones). Todavía no: un tono distinto por chat.',
+        'Como o WhatsApp Web com a aba em segundo plano: a contagem de não lidas no título da aba e sobre o ícone, e um tom curto quando chega uma mensagem em uma conversa que não está silenciada. O tom se desliga por navegador (Ajustes › Notificações). Ainda não: um tom diferente por conversa.',
+      ],
+    }),
     row('wa-mobile', 'whatsapp', ['Phone gestures', 'Gestos del teléfono', 'Gestos do celular'], 'partial', {
       detail: [
         'Swipe a message right to reply, swipe a chat right for read and pin or left for archive and more (also with the mouse), hold it to drop it on a folder. In the browser, not a native app',
@@ -658,11 +665,25 @@ const parity: ProductParity = {
         'Deslizar uma mensagem para a direita para responder, uma conversa para a direita para lida e fixar ou para a esquerda para arquivar e mais (também com o mouse), segurar para soltar numa pasta. No navegador, não é um app nativo',
       ],
     }),
+    row('phone-read-sync', 'whatsapp', ['Read on the phone, read here', 'Leído en el teléfono, leído acá', 'Lido no celular, lido aqui'], 'partial', {
+      detail: [
+        'Opening a 1:1 chat on the phone clears its unread count here, live, and "Mark as read" or "Mark as unread" on the phone does the same for chats and groups. Not yet: a group you only read on the phone stays unread here until you open or answer it (WhatsApp does not report it to linked devices through the gateway). Tested against a simulated gateway; not yet tried with a real number.',
+        'Abrir un chat 1:1 en el teléfono le saca los no leídos acá, en vivo, y "Marcar como leído" o "Marcar como no leído" en el teléfono hace lo mismo en chats y grupos. Todavía no: un grupo que solo leíste en el teléfono sigue sin leer acá hasta que lo abrís o lo respondés (WhatsApp no lo avisa a los dispositivos vinculados por el gateway). Probado con un gateway simulado; todavía no con un número real.',
+        'Abrir uma conversa 1:1 no celular zera as não lidas aqui, ao vivo, e "Marcar como lida" ou "Marcar como não lida" no celular faz o mesmo em conversas e grupos. Ainda não: um grupo que você só leu no celular continua não lido aqui até abrir ou responder (o WhatsApp não avisa os dispositivos vinculados pelo gateway). Testado com um gateway simulado; ainda não com um número real.',
+      ],
+    }),
     row('wa-reactions-live', 'whatsapp', ['Reactions and typing arrive live', 'Reacciones y "escribiendo" en vivo', 'Reações e "digitando" ao vivo'], 'have', {
       detail: [
         "With the chat open, a reaction from WhatsApp shows on its message as soon as it arrives, without reloading (the live channel the chat list uses), and one removed on the phone goes away the same way. Clicking the reactions shows who reacted with what (photo, name, number) and removes your own, as in WhatsApp; that box and the phone sheet follow the five looks (glass in Liquid, a square window in Retro). Typing shows when WhatsApp sends the contact's presence, as on WhatsApp Web. The same in Lines. Tested with the fake provider",
         'Con el chat abierto, una reacción de WhatsApp aparece en su mensaje apenas llega, sin recargar (por el canal en vivo que usa la lista de chats), y una que se saca desde el teléfono se va igual. Un clic en las reacciones muestra quién reaccionó y con qué (foto, nombre, número) y saca la propia, como en WhatsApp; ese cuadro y la hoja del teléfono siguen los cinco aspectos (vidrio en Líquido, ventana cuadrada en Retro). "Escribiendo" aparece cuando WhatsApp manda la presencia del contacto, como en WhatsApp Web. Lo mismo en Lines. Probado con el proveedor falso',
         'Com a conversa aberta, uma reação do WhatsApp aparece na mensagem assim que chega, sem recarregar (pelo canal ao vivo que a lista de conversas usa), e uma removida pelo celular some do mesmo jeito. Um clique nas reações mostra quem reagiu e com o quê (foto, nome, número) e remove a sua, como no WhatsApp; esse quadro e a folha do celular seguem os cinco visuais (vidro no Líquido, janela quadrada no Retrô). "Digitando" aparece quando o WhatsApp envia a presença do contato, como no WhatsApp Web. O mesmo no Lines. Testado com o provedor falso',
+      ],
+    }),
+    row('wa-export-chat', 'whatsapp', ['Export chat', 'Exportar chat', 'Exportar conversa'], 'have', {
+      detail: [
+        'In the chat menu, like WhatsApp: the whole chat as a .txt in the WhatsApp format ("[19/12/26, 14:05:33] Name: text"), in your language and time zone, with mentions by name and files as "<attached: name>" (without the files themselves). The same in Lines',
+        'En el menú del chat, como WhatsApp: todo el chat en un .txt con el formato de WhatsApp ("[19/12/26, 14:05:33] Nombre: texto"), en tu idioma y zona horaria, con las menciones por nombre y los archivos como "<adjunto: nombre>" (sin los archivos). Lo mismo en Lines',
+        'No menu da conversa, como no WhatsApp: a conversa inteira num .txt no formato do WhatsApp ("[19/12/26, 14:05:33] Nome: texto"), no seu idioma e fuso horário, com as menções pelo nome e os arquivos como "<anexado: nome>" (sem os arquivos). O mesmo no Lines',
       ],
     }),
   ],

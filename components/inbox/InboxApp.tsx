@@ -60,6 +60,8 @@ import { useConversationZoom } from '@/components/groups/wa/useConversationZoom'
 import { useScrollEdges } from '@/components/groups/wa/useScrollEdges';
 import { useWaShortcuts } from '@/components/groups/wa/wa-shortcuts';
 import { unreadMarkFor, type UnreadMark } from '@/lib/wa-unread-mark';
+import { titleWithUnread } from '@/lib/wa-message-cue';
+import { useMessageCue } from '@/components/groups/wa/useMessageCue';
 import { speedSinceInput, speedSinceLoad } from '@/lib/speed/client';
 import { Conversation, ContactPanel, EmailPersonPanel, InboxNewChat, SubscriptionsDialog, ZeroDialog, preloadInboxParts } from './lazy-parts';
 import { HubspotDock, preloadChatDialogs } from '@/components/groups/wa/lazy-dialogs';
@@ -1399,9 +1401,17 @@ export default function InboxApp(props: {
   const loading = switching;
   // El título de la pestaña sigue a la vista (la página no se vuelve a pedir al cambiarla).
   const tabTitle = folder ? folder.name : t(`views.${view}`);
+  // Con la cuenta de no leídos adelante, como "(3) WhatsApp": se ve con la pestaña atrás.
+  const unreadThreads = state.counts.inbox ?? 0;
   useEffect(() => {
-    document.title = `${tabTitle} · Inbox`;
-  }, [tabTitle]);
+    document.title = titleWithUnread(unreadThreads, `${tabTitle} · Inbox`);
+  }, [tabTitle, unreadThreads]);
+  // La cuenta también en el ícono, y un sonido cuando llega un WhatsApp (components/groups/wa/useMessageCue.ts). El correo no suena.
+  const cueRows = useMemo(
+    () => threads.filter((th) => th.channel === 'whatsapp').map((th) => ({ id: th.id, unread: th.unread, muted: Boolean(th.mutedUntil && Date.parse(th.mutedUntil) > Date.now()), at: th.lastMessageAt })),
+    [threads],
+  );
+  useMessageCue({ rows: cueRows, unread: unreadThreads, openId });
 
   /**
    * Deslizar una fila, como WhatsApp (y como Lines): a la derecha, leído o no

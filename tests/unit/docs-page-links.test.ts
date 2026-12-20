@@ -10,6 +10,8 @@ import {
   pageLinkIds,
   resolveBlocksPageLinks,
   resolvePageLinks,
+  blocksPageLinkIds,
+  unlinkedSubpages,
 } from '@/lib/docs-page-links';
 import { makeUser } from './helpers';
 
@@ -160,5 +162,44 @@ describe('Docs: export Markdown de un invitado — títulos actuales', () => {
     // El dueño ve todos los títulos actuales.
     const own = await readableLinkTitles({ id: owner.id }, row, blocks);
     expect(own.get(hidden.id)).toBe('Privada renombrada');
+  });
+});
+
+describe('Docs: subpáginas que el texto no linkea (lista del pie)', () => {
+  const A = 'aaaaaaaa-0000-4000-8000-000000000001';
+  const B = 'aaaaaaaa-0000-4000-8000-000000000002';
+  const C = 'aaaaaaaa-0000-4000-8000-000000000003';
+  const pages = [
+    { id: A, parent_id: ID },
+    { id: B, parent_id: ID },
+    { id: C, parent_id: 'otra' },
+    { id: ID, parent_id: null },
+  ];
+
+  it('lista las hijas directas que el cuerpo no menciona', () => {
+    expect(unlinkedSubpages(pages, ID, para('Sin links')).map((p) => p.id)).toEqual([A, B]);
+  });
+
+  it('una hija con su link en el texto no se repite en el pie', () => {
+    const blocks = para(`Ver ${pageLinkHtml(A, 'Guía')}`);
+    expect(unlinkedSubpages(pages, ID, blocks).map((p) => p.id)).toEqual([B]);
+  });
+
+  it('cuenta los links del cuerpo de las filas de una base', () => {
+    const blocks = [
+      {
+        id: 'db',
+        type: 'database' as const,
+        content: '',
+        db: { rows: [{ id: 'r1', values: {}, body: para(pageLinkHtml(B, 'Hija')) }] },
+      },
+    ] as unknown as Parameters<typeof blocksPageLinkIds>[0];
+    expect([...blocksPageLinkIds(blocks)]).toEqual([B]);
+    expect(unlinkedSubpages(pages, ID, blocks).map((p) => p.id)).toEqual([A]);
+  });
+
+  it('un data-page que no es un id interno no cuenta como link', () => {
+    const blocks = para('<a href="/x" data-page="../otra">x</a>');
+    expect(unlinkedSubpages(pages, ID, blocks).map((p) => p.id)).toEqual([A, B]);
   });
 });

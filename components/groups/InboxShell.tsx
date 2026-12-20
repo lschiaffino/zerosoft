@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { createPortal } from 'react-dom';
 import { useSearchParams, useSelectedLayoutSegment } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
+import { exportQuery } from '@/lib/chat-export-text';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useKeyShortcut } from '@/components/app/QuickModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -44,6 +45,7 @@ import { MuteDialog } from './wa/lazy-dialogs';
 import { ScheduledAllButton, useWhenLabels } from './Scheduled';
 import { StarredAllButton, jumpToLoadedMessage, unstarLinesMessage } from './wa/StarredAll';
 import { MarkAllReadBar } from './wa/MarkAllRead';
+import { useMessageCue } from './wa/useMessageCue';
 import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
 import { LabelTag, Modal, api, markChatSwitch, useErrorText, useMediaText, useRelativeTime, useSwitchingTo, useToast } from './ui';
 import Avatar from './wa/Avatar';
@@ -79,6 +81,7 @@ import { linesDraftKey, linesOutbox, unsentLines } from './optimistic';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
 import ClientChat, { preloadChatThread } from './ClientChat';
 import { prefetchChat } from './chat-cache';
+import { titleWithUnread } from '@/lib/wa-message-cue';
 import { useNearEnd } from '@/components/app/useNearEnd';
 import DebouncedInput from '@/components/app/DebouncedInput';
 // Registra el último clic del mouse antes de abrir un chat (el campo se enfoca al abrirlo: lib/ui/focus-on-open).
@@ -953,11 +956,14 @@ export default function InboxShell({
   const unreadChats = unreadTotal ?? rows.filter((r) => r.unread > 0 && !r.muted).length;
   useEffect(() => {
     const prev = document.title;
-    document.title = `${unreadChats ? `(${unreadChats}) ` : ''}${activeList ? activeList.name : t('inbox.title')} · Lines`;
+    document.title = titleWithUnread(unreadChats, `${activeList ? activeList.name : t('inbox.title')} · Lines`);
     return () => {
       document.title = prev;
     };
   }, [unreadChats, activeList, t]);
+  // Mensaje nuevo con la pestaña atrás, como WhatsApp Web: la cuenta en el ícono y un sonido (components/groups/wa/useMessageCue.ts).
+  const cueRows = useMemo(() => rows.map((r) => ({ id: r.id, unread: r.unread, muted: r.muted, at: r.lastMessageAt })), [rows]);
+  useMessageCue({ rows: cueRows, unread: unreadChats, openId: current });
 
   async function rowAction(c: ChatDto, body: Record<string, unknown>): Promise<boolean> {
     const res = await api(`/api/groups/chats/${c.id}`, { method: 'PATCH', body });
@@ -1124,8 +1130,8 @@ export default function InboxShell({
           if (current !== c.id) openChat(c.id);
         },
       },
-      // Exportar mensajes: solo admins (el servidor también lo frena).
-      ...(canExport ? [{ key: 'export', icon: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&chat=${encodeURIComponent(c.id)}`) }] : []),
+      // Exportar chat como WhatsApp (.txt, lib/chat-export-text.ts): solo admins (el servidor también lo frena). El CSV, en Detalles.
+      ...(canExport ? [{ key: 'export', icon: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&format=txt&chat=${encodeURIComponent(c.id)}&${exportQuery(locale)}`) }] : []),
       ...from('hide', { divider: true }),
     ];
   }

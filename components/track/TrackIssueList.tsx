@@ -109,7 +109,7 @@ export interface TrackIssueListProps {
   /** Teams donde se crea por defecto (p. ej. los del project); el primero es el elegido. */
   createTeamIds?: string[];
   /** Valores que lleva todo lo creado acá (project, asignado). */
-  createDefaults?: { planId?: string; planName?: string; assigneeId?: string };
+  createDefaults?: { planId?: string; planName?: string; assigneeId?: string; cycleId?: string };
   /** Milestones del project: agrupar y filtrar por milestone. */
   milestones?: Array<{ id: string; name: string }>;
   /** Pestañas de la página, a la izquierda de Filter y Display (cabecera compacta de Linear). */
@@ -137,6 +137,13 @@ export interface TrackIssueListProps {
   extraParams?: Record<string, string>;
   /** Cambios de otros (en vivo): la página recarga lo suyo. */
   onLiveChange?: () => void;
+  /**
+   * Cycles de un team cuando la lista no es la de ese team (la vista de un cycle): el composer muestra el cycle,
+   * y ⇧C, el menú de la fila y la barra de selección dejan pasar issues a otro cycle.
+   */
+  teamCycles?: { projectId: string; cycles: Array<{ id: string; name: string; start_at: string; end_at: string }> };
+  /** Los issues cargados cambiaron (alta, edición, carga): para resúmenes de la página que salen de la lista. */
+  onIssuesChange?: (issues: TrackIssueWithStatus[]) => void;
   /** C abre el composer (no con un panel encima). */
   createEnabled?: boolean;
 }
@@ -177,6 +184,8 @@ export default function TrackIssueList({
   onListTab,
   extraParams,
   onLiveChange,
+  onIssuesChange,
+  teamCycles,
   createEnabled = true,
 }: TrackIssueListProps) {
   const t = useTranslations('track');
@@ -344,11 +353,15 @@ export default function TrackIssueList({
           {
             ...p,
             labels: labelsList,
-            ...(team && p.id === team.projectId ? { cycles: team.cycles, milestones: team.milestones, templates: team.templates } : {}),
+            ...(team && p.id === team.projectId
+              ? { cycles: team.cycles, milestones: team.milestones, templates: team.templates }
+              : teamCycles && p.id === teamCycles.projectId
+                ? { cycles: teamCycles.cycles }
+                : {}),
           },
         ]),
       ),
-    [projects, labelsList, team],
+    [projects, labelsList, team, teamCycles],
   );
   const updatedLabel = useCallback(
     (what: string, count: number) => (count === 1 ? tx('undo.updatedOne', { id: what }) : tx('undo.updatedMany', { count })),
@@ -431,6 +444,11 @@ export default function TrackIssueList({
   );
   const issuesRef = useRef(store.issues);
   issuesRef.current = store.issues;
+  const issuesChangeRef = useRef(onIssuesChange);
+  issuesChangeRef.current = onIssuesChange;
+  useEffect(() => {
+    issuesChangeRef.current?.(store.issues);
+  }, [store.issues]);
   const pages = useIssuePages(query, setIssues, { enabled: prefsReady && projects !== null, loaded: () => issuesRef.current.length });
   const { reload } = pages;
 
@@ -452,7 +470,11 @@ export default function TrackIssueList({
     return () => window.removeEventListener(TRACK_ISSUES_CHANGED, onChanged);
   }, [reload]);
 
-  const visible = useMemo(() => filterCompleted(store.issues, prefs.completed, today), [store.issues, prefs.completed, today]);
+  const visible = useMemo(() => {
+    // En la vista de un cycle, un issue que se pasó a otro cycle sale de la lista en el momento (el server ya no lo traería).
+    const inScope = scope.cycleId ? store.issues.filter((i) => i.cycle_id === scope.cycleId) : store.issues;
+    return filterCompleted(inScope, prefs.completed, today);
+  }, [store.issues, prefs.completed, today, scope.cycleId]);
   const shownTotal = pages.hasMore ? pages.total : visible.length;
   useEffect(() => {
     onCount?.(shownTotal);
@@ -478,10 +500,11 @@ export default function TrackIssueList({
   }, [projects]);
   const cycles = useMemo(() => {
     if (team) return team.cycles as unknown as TrackCycleRow[];
+    if (teamCycles) return teamCycles.cycles as unknown as TrackCycleRow[];
     const seen = new Map<string, TrackCycleRow>();
     for (const i of store.issues) if (i.cycle_id && i.cycle_name) seen.set(i.cycle_id, { id: i.cycle_id, name: i.cycle_name } as TrackCycleRow);
     return [...seen.values()];
-  }, [store.issues, team]);
+  }, [store.issues, team, teamCycles]);
   // Projects del workspace para el filtro (no solo los de los issues cargados); en la pestaña de un project no hace falta.
   const [workspacePlans, setWorkspacePlans] = useState<Array<{ id: string; name: string }>>([]);
   useEffect(() => {
@@ -605,7 +628,7 @@ export default function TrackIssueList({
     return (projects ?? []).filter((p) => ids.includes(p.id)).map((p) => ({ id: p.id, name: p.name }));
   }, [createTeamIds, scope.projectId, projects]);
   const create = (projectId: string, draft: IssueDraft) =>
-    store.create(projectId, { planId: createDefaults?.planId, assigneeId: createDefaults?.assigneeId, ...draft }, prefs.sort).then((created) => {
+    store.create(projectId, { planId: createDefaults?.planId, assigneeId: createDefaults?.assigneeId, cycleId: createDefaults?.cycleId, ...draft }, prefs.sort).then((created) => {
       if (created) {
         pages.adjustTotal(1);
         // Queda donde lo pone el orden de la vista (Manual: abajo de su grupo); se lo trae a la vista y se marca.
@@ -642,6 +665,7 @@ export default function TrackIssueList({
       planId: extra.planId ?? createDefaults?.planId,
       planName: createDefaults?.planName,
       planMilestoneId: extra.planMilestoneId ?? null,
+      cycleId: extra.cycleId ?? createDefaults?.cycleId,
       ...more,
     });
   };
@@ -670,7 +694,7 @@ export default function TrackIssueList({
       statuses: allStatuses,
       members,
       labels: cmdLabels,
-      cycles: team ? team.cycles : [],
+      cycles: team ? team.cycles : (teamCycles?.cycles ?? []),
       milestones: team ? team.milestones : [],
       releases,
       priorities: ui.priorities,
@@ -1297,7 +1321,7 @@ export default function TrackIssueList({
           count={selection.selected.size}
           statuses={allStatuses}
           members={members}
-          cycles={team ? team.cycles : []}
+          cycles={team ? team.cycles : (teamCycles?.cycles ?? [])}
           labels={cmdLabels}
           priorities={ui.priorities}
           canDelete={canDelete}

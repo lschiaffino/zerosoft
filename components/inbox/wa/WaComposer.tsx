@@ -42,6 +42,8 @@ import { useChatDisplay } from '@/components/chat-style/ChatStyle';
 import { signBody, signatureOf } from '@/lib/chat-display';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import InstantReplies from '../InstantReplies';
+import { fetchSavedMedia } from '@/lib/saved-reply-media-client';
+import { SavedMediaTag } from '@/components/ui/SavedMediaField';
 
 /**
  * Campo de WhatsApp como en WhatsApp Web: emoji, el campo que crece, y
@@ -81,8 +83,8 @@ const WaComposer = forwardRef<
     onSendLater: (text: string, mentions?: WaMentionPick[]) => void;
     onError: (code: string) => void;
     onMic?: () => void;
-    /** Pegar fotos o archivos en el campo (van a la vista previa). */
-    onPasteFiles?: (files: File[]) => void;
+    /** Pegar fotos o archivos en el campo (van a la vista previa); `caption`, el pie del primero. */
+    onPasteFiles?: (files: File[], caption?: string) => void;
     /** Participantes para mencionar con "@" (grupos). Quien solo se ve por su lid va con `phone: ''` y su `lid`. */
     mentionables?: Array<{ phone: string; name: string; avatar?: string; lid?: string }>;
     /** "@all" en un grupo: la palabra ("all" o "todos"), cuántos avisa y el grupo para el avatar (lib/wa-mention-all.ts). */
@@ -429,9 +431,27 @@ const WaComposer = forwardRef<
       setCaret(at);
     },
     commands: [...(commands ?? []), ...fieldCommands, ...aiCommands],
-    inserts: snippets.map((sn) => ({ id: sn.id, shortcut: sn.shortcut, title: sn.title, body: fillSnippet(sn.body, thread.title) })),
+    inserts: snippets.map((sn) => ({ id: sn.id, shortcut: sn.shortcut, title: sn.title, body: fillSnippet(sn.body, thread.title), ...(sn.media ? { media: sn.media } : {}) })),
     insertsLabel: t('snippets'),
+    onInsert: (ins, next) => attachSnippetMedia(ins.id, next),
   });
+
+  /**
+   * Un snippet con foto, video o documento (como las respuestas rápidas de WhatsApp Business): el archivo va a la
+   * vista previa de adjuntos y lo escrito pasa a ser su pie, como al pegar un archivo con texto en el campo.
+   */
+  const attachSnippetMedia = (id: string, next: string) => {
+    const sn = snippets.find((x) => x.id === id);
+    if (!sn?.media || !onPasteFiles) return;
+    void fetchSavedMedia(`/api/inbox/snippets/${encodeURIComponent(id)}/media`, sn.media).then(
+      (file) => {
+        const caption = next.trim() ? next : undefined;
+        onPasteFiles([file], caption);
+        if (caption) setText('');
+      },
+      () => onError('snippet_media'),
+    );
+  };
 
   /** Abre la lista de snippets (lo mismo que escribir ";"). */
   const openSnippets = () => {
@@ -497,6 +517,7 @@ const WaComposer = forwardRef<
     const field = slash.fieldsAfterInsert(next, before.length, before.length + filled.length);
     setText(next);
     setSnipQ(null);
+    attachSnippetMedia(s.id, next);
     requestAnimationFrame(() => {
       el?.focus();
       const pos = before.length + filled.length;
@@ -579,6 +600,7 @@ const WaComposer = forwardRef<
                 <span className="ib-snippet-title">{s.title}</span>
                 {s.shortcut && <span className="ib-snippet-key">;{s.shortcut}</span>}
                 <span className="ib-snippet-body">{s.body}</span>
+                {s.media && <SavedMediaTag name={s.media.name} />}
               </button>
             </li>
           ))}

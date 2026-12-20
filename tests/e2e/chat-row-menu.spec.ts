@@ -394,9 +394,9 @@ test('Lines: clic derecho en un chat abre su menú en el puntero, con exportar, 
   await expect(page).toHaveURL(/\/app\/lines\/inbox(\?|$)/);
   await page.screenshot({ path: info.outputPath('lines-menu-1280-light.png') });
 
-  // Exportar baja el CSV de ese chat.
+  // Exportar baja ese chat como el .txt de WhatsApp (el CSV queda en Detalles; ver wa-export-chat.spec.ts).
   const [download] = await Promise.all([page.waitForEvent('download'), menu(page).getByRole('menuitem', { name: 'Export chat' }).click()]);
-  expect(download.suggestedFilename()).toMatch(/\.csv$/);
+  expect(download.suggestedFilename()).toMatch(/\.txt$/);
 
   // Silenciar desde el menú: el cuadro de WhatsApp Web (8 horas, 1 semana o siempre).
   await rightClick(page, row);

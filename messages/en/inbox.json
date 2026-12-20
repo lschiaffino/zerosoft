@@ -641,6 +641,8 @@
       "title": "Notifications",
       "label": "Notify me of new WhatsApp messages",
       "help": "On this browser and the others where you turned notifications on, with the chat name and the message. Muted chats do not notify. Tapping a notification opens the chat.",
+      "soundLabel": "Play a sound when a WhatsApp message arrives",
+      "soundHelp": "On this browser. A short tone when a WhatsApp message arrives in a chat that is not muted, and the unread count on the tab. With the chat open in front of you it stays quiet.",
       "serverOff": "This server has no push notifications set up.",
       "denied": "The browser blocked notifications. Allow them for this site and try again.",
       "unsupported": "This browser cannot receive notifications. On iPhone, add zerosoft to the home screen first.",

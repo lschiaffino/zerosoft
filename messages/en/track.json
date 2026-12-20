@@ -1132,7 +1132,15 @@
     "create": "Create template",
     "error": "Could not save the template. Try again.",
     "pick": "Template",
-    "none": "No template"
+    "none": "No template",
+    "subIssues": "Sub-issues",
+    "subIssuesHelp": "Created with every issue made from this template, under it, in the same project and cycle.",
+    "subIssueTitle": "Sub-issue title",
+    "subIssueTitlePlaceholder": "Write tests",
+    "addSubIssue": "Add sub-issue",
+    "removeSubIssue": "Remove sub-issue {name}",
+    "subIssueCount": "{count, plural, one {# sub-issue} other {# sub-issues}}",
+    "subIssuesPreview": "Also creates {count, plural, one {# sub-issue} other {# sub-issues}}"
   },
   "forms": {
     "fieldsTitle": "Form fields",

@@ -1,5 +1,6 @@
 'use client';
 
+import CueSoundToggle from './wa/CueSoundToggle';
 import LocalText from '@/components/ui/LocalText';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -915,6 +916,12 @@ export function AppsPanel() {
             </div>
           </>
         )}
+      </section>
+      <section className="gr-detail-section" aria-labelledby="gr-apps-sound">
+        <h2 className="gr-detail-title" id="gr-apps-sound">
+          {t('apps.soundTitle')}
+        </h2>
+        <CueSoundToggle variant="lines" label={t('apps.soundLabel')} help={t('apps.soundHelp')} />
       </section>
       {toast}
     </div>
