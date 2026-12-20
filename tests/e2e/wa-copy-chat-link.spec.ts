@@ -43,10 +43,13 @@ async function copyFrom(page: Page, openMenu: () => Promise<void>): Promise<stri
   await expect(item).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(item).toBeHidden();
-  await openMenu();
-  await expect(item).toBeVisible();
-  await page.mouse.click(5, (page.viewportSize()?.height ?? 800) - 5);
-  await expect(item).toBeHidden();
+  // Clic afuera, en la computadora (en el teléfono, abajo a la izquierda hay otro chat: lo abriría).
+  if ((page.viewportSize()?.width ?? 0) >= 1000) {
+    await openMenu();
+    await expect(item).toBeVisible();
+    await page.mouse.click(5, (page.viewportSize()?.height ?? 800) - 5);
+    await expect(item).toBeHidden();
+  }
   await page.evaluate(() => navigator.clipboard.writeText(''));
   await openMenu();
   await item.click();
