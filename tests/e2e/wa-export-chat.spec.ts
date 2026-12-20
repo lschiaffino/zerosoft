@@ -43,10 +43,13 @@ async function exportFrom(page: Page, openMenu: () => Promise<void>): Promise<{ 
   await expect(item).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(item).toBeHidden();
-  await openMenu();
-  await expect(item).toBeVisible();
-  await page.mouse.click(5, (page.viewportSize()?.height ?? 800) - 5);
-  await expect(item).toBeHidden();
+  // Clic afuera, en la computadora (en el teléfono, abajo a la izquierda hay otro chat: lo abriría).
+  if ((page.viewportSize()?.width ?? 0) >= 1000) {
+    await openMenu();
+    await expect(item).toBeVisible();
+    await page.mouse.click(5, (page.viewportSize()?.height ?? 800) - 5);
+    await expect(item).toBeHidden();
+  }
   await openMenu();
   const [download] = await Promise.all([page.waitForEvent('download'), item.click()]);
   return { name: download.suggestedFilename(), text: await readFile((await download.path()) as string, 'utf8') };
@@ -91,6 +94,8 @@ test('Inbox: exportar chat baja el .txt de WhatsApp', async ({ page, request }) 
 
   // Un correo no se exporta así, y sin sesión no se exporta nada.
   const anon = await page.context().browser()!.newContext();
+  // DEMO_MODE: sin cookies todo pedido es el usuario demo; zs_e2e_as=session es "sin sesión de verdad".
+  await anon.addCookies([{ name: 'zs_e2e_as', value: 'session', url: new URL(page.url()).origin }]);
   try {
     const r = await anon.request.get(`${new URL(page.url()).origin}/api/inbox/threads/nope/messages?export=txt`);
     expect(r.status()).toBe(401);

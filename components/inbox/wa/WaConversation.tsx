@@ -1503,7 +1503,7 @@ const WaConversation = forwardRef<
           >
             <SearchIcon size={20} />
           </button>
-          <MessageMenu label={t('actions.more')} items={headMenu} className="wa-icon-btn" />
+          <MessageMenu label={t('actions.more')} items={headMenu} className="wa-icon-btn" hang />
         </div>
       </header>
       {searchOpen && (
