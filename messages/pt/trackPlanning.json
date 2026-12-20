@@ -11,6 +11,7 @@
     "dashboards": "Dashboards"
   },
   "cmdk": {
+    "searchIssues": "Buscar em descrições e comentários de issues",
     "newPlan": "Novo projeto",
     "newInitiative": "Nova iniciativa",
     "plans": "Projetos",

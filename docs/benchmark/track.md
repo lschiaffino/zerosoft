@@ -18,6 +18,11 @@ Qué se encontró en Track:
 - **El cycle era un reporte, no una vista de trabajo.** Abrir un cycle mostraba siete cifras, el burn-up y un botón "Ver issues" que llevaba a la lista del team con un filtro. Quien trabaja por cycles entra ahí varias veces por día. La fila `cycles` de la tabla decía "tiene" (cadencia y rollover andan), pero no había fila para la vista.
 - Hecho en esta tanda: el cycle abre con sus issues y la lista compartida (filtros, Display, tablero, teclado, selección múltiple), lo creado ahí queda en el cycle, arriba van fechas, días que quedan y avance, las cifras y el burn-up pasan a la pestaña Progress junto con la carga por persona, flechas al cycle anterior y siguiente, el cycle en curso del encabezado del team es un link y G C desde un team abre su cycle en curso. Fila nueva de paridad `cycle-view`.
 
+- **Buscar por el texto de un issue solo se podía desde la búsqueda de una lista.** ⌘K busca por título e ID. Hecho: Track › Search (/ en una página sin lista, o desde ⌘K) busca por ID, título, descripción y comentarios en los teams que la persona ve, y muestra el extracto que coincide. Se busca al confirmar, no por tecla (una búsqueda son tres lecturas). La fila `search-issue-text` pasa a tiene; sin palabras parecidas ni orden por relevancia.
+- **El composer metía todo issue nuevo en el cycle en curso** (el comentario decía "como en Linear"; Linear no lo hace). Corregido junto con la vista del cycle.
+- Lo que se miró y está bien: lista y tablero del team, composer, vista rápida, página del issue, My issues, todo a 1440 y a 390 px.
+- Pendiente de esta pasada, por impacto: (1) en el teléfono las filas de la lista no muestran prioridad ni ID; (2) My issues agrupa Assigned por estado, no por foco como Linear (urgente, con SLA, bloqueantes, del cycle); (3) el panel del cycle va en una pestaña y no al lado de la lista; (4) el tiempo en estado dice "In In progress for 1m" cuando el estado se llama In progress; (5) el resumen de Track (/app/track) es una tabla de teams, no una vista de trabajo.
+
 ## Revisión 2026-11-29: crear y editar sin abrir el issue
 
 Pedido del dueño después de usar Track: los sub-issues se creaban con un + arriba a la derecha (las listas tienen la fila al pie), el issue nuevo aparecía arriba aunque se escribiera abajo, y la vista rápida no dejaba cambiar título, descripción ni sub-issues.

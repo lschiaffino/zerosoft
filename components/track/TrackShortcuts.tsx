@@ -106,6 +106,14 @@ export default function TrackShortcuts() {
         markGoPending(goPending.current);
         return;
       }
+      // /: la búsqueda de la lista abierta si hay una (la enfoca ella y frena el evento); si no, Track › Search,
+      // que busca en todos los issues por ID, título, descripción y comentarios (como / en Linear).
+      if (e.key === '/' && !e.shiftKey) {
+        window.setTimeout(() => {
+          if (!e.defaultPrevented && !document.querySelector('.track-filters input[type="search"]')) router.push('/app/track/search');
+        }, 0);
+        return;
+      }
       if (key === 'c' && !e.shiftKey) {
         window.setTimeout(() => {
           if (!e.defaultPrevented) void openModal();
