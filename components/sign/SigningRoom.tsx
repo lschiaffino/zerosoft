@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import PdfPages from './PdfPages';
 import AdoptSignature, { initialsOf, type SignatureKind } from './AdoptSignature';
 import { api, SignDialog, useErrorText } from './ui';
+import { FIELD_FONT_FAMILY, fieldFontSize } from '@/lib/sign/field-text';
 
 export interface PublicViewDto {
   state: 'ready' | 'otp' | 'done' | 'waiting' | 'completed' | 'declined' | 'voided' | 'expired';
@@ -49,6 +50,26 @@ export default function SigningRoom({ token, initial }: { token: string; initial
     const r = await api<PublicViewDto>(base);
     if (r.ok) setView(r.data);
   }, [base]);
+
+  // Ancho del texto con la letra del PDF (Helvetica o una de las mismas medidas), en px al tamaño dado.
+  const measure = useMemo(() => {
+    let ctx: CanvasRenderingContext2D | null = null;
+    return (text: string, size: number) => {
+      ctx ??= document.createElement('canvas').getContext('2d');
+      if (!ctx) return 0;
+      ctx.font = `${size}px ${FIELD_FONT_FAMILY}`;
+      return ctx.measureText(text).width;
+    };
+  }, []);
+  // Letra de un campo de texto en pantalla: el tamaño que va a tener en el PDF firmado
+  // (lib/sign/field-text.ts), a la escala de la página. Antes era fijo en 11 px y en un
+  // teléfono la fecha no entraba en su campo.
+  const textStyle = (f: PublicViewDto['fields'][number], text: string, pageWidth: number): CSSProperties => {
+    const p = view.pages[f.page - 1];
+    if (!p || !p.w || !pageWidth) return {};
+    const size = fieldFontSize(text, f.w * p.w, f.h * p.h, measure);
+    return { fontSize: `${(size * pageWidth) / p.w}px` };
+  };
 
   const today = useMemo(() => new Date().toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' }), [locale]);
   const filled = (f: PublicViewDto['fields'][number]) => {
@@ -235,7 +256,7 @@ export default function SigningRoom({ token, initial }: { token: string; initial
         src={`${base}/document`}
         pages={view.pages}
         label={view.title}
-        overlay={(page) =>
+        overlay={(page, pageWidth) =>
           view.fields
             .filter((f) => f.page === page)
             .map((f) => {
@@ -264,7 +285,7 @@ export default function SigningRoom({ token, initial }: { token: string; initial
               }
               if (f.kind === 'dropdown') {
                 return (
-                  <select key={f.id} ref={setRef} className={`${cls} sgp-input`} style={style} aria-label={label} value={(values[f.id] as string) ?? ''} onChange={(e) => setValues((v) => ({ ...v, [f.id]: e.target.value }))}>
+                  <select key={f.id} ref={setRef} className={`${cls} sgp-input`} style={{ ...style, ...textStyle(f, (values[f.id] as string) || label, pageWidth) }} aria-label={label} value={(values[f.id] as string) ?? ''} onChange={(e) => setValues((v) => ({ ...v, [f.id]: e.target.value }))}>
                     <option value="">{label}</option>
                     {f.options.map((o) => (
                       <option key={o} value={o}>
@@ -275,11 +296,11 @@ export default function SigningRoom({ token, initial }: { token: string; initial
                 );
               }
               if (f.kind === 'text') {
-                return <input key={f.id} ref={setRef} className={`${cls} sgp-input`} style={style} aria-label={label} placeholder={label} maxLength={500} value={(values[f.id] as string) ?? ''} onChange={(e) => setValues((v) => ({ ...v, [f.id]: e.target.value }))} />;
+                return <input key={f.id} ref={setRef} className={`${cls} sgp-input`} style={{ ...style, ...textStyle(f, (values[f.id] as string) ?? '', pageWidth) }} aria-label={label} placeholder={label} maxLength={500} value={(values[f.id] as string) ?? ''} onChange={(e) => setValues((v) => ({ ...v, [f.id]: e.target.value }))} />;
               }
               const auto = f.kind === 'date' ? today : f.kind === 'name' ? view.recipient.name : view.recipient.email;
               return (
-                <span key={f.id} ref={setRef} tabIndex={-1} className="sgp-field sgp-auto" style={style} title={t('autoField')}>
+                <span key={f.id} ref={setRef} tabIndex={-1} className="sgp-field sgp-auto" data-testid={`sign-auto-${f.kind}`} style={{ ...style, ...textStyle(f, auto, pageWidth) }} title={t('autoField')}>
                   {auto}
                 </span>
               );

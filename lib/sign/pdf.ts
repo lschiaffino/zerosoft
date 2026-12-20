@@ -34,6 +34,7 @@ import {
 import zlib from 'zlib';
 import { ESIGN_LEGAL_NOTE, signatureBytes, utcStamp } from '../esign';
 import { SignError, type FieldKind } from './types';
+import { fieldFontSize } from './field-text';
 
 /** Tope del PDF subido (el cuerpo de una función de Vercel no pasa de 4,5 MB). */
 export const MAX_PDF_BYTES = 4 * 1024 * 1024;
@@ -405,8 +406,8 @@ export async function flattenFields(original: Buffer, fields: FlattenField[]): P
     }
     const text = safe(f.value ?? '');
     if (!text) continue;
-    let size = Math.max(5, Math.min(12, bh * 0.7));
-    while (size > 5 && font.widthOfTextAtSize(text, size) > bw - 2) size -= 0.5;
+    // El mismo cálculo que la página de firma (lib/sign/field-text.ts): lo que se ve es lo que queda.
+    const size = fieldFontSize(text, bw, bh, (s, at) => font.widthOfTextAtSize(s, at));
     const at = mapPoint(v, bx + 1, by + bh / 2 + size * 0.35);
     page.drawText(text, { x: at.x, y: at.y, size, font, color: rgb(0.07, 0.07, 0.07), rotate });
   }
