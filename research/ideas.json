@@ -3803,6 +3803,14 @@
     "changelog": "2026-10-25-groups-platform"
   },
   {
+    "title": "Lines and Inbox: Copy a link to a chat",
+    "description": "Front and Missive let you copy a link to a conversation to share it with a teammate or paste it in a task. Lines had Open in new window but no way to copy the chat's address, and Inbox neither. First scope: Copy link to chat in the right-click menu and in the menu of the open chat, in both apps, with the language of the screen; access is still checked when the link opens.",
+    "product": "groups",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-20-0040-copy-chat-link"
+  },
+  {
     "title": "Hiring: Put a job on hold without closing it",
     "description": "Workable lets a recruiter put a job on hold, which pauses it on the careers page and in sourcing while keeping the pipeline and the hiring team (https://help.workable.com/hc/en-us/articles/115012760388). Today a job is draft, published, closed or archived (JOB_STATUSES in lib/hiring/types.ts), so pausing a search means closing it and losing the open state of its applications. A small team often freezes a hire for a month and wants candidates to keep their place. First scope: an on_hold status that hides the job from the careers page and the feed, keeps the pipeline editable, and shows a badge in the jobs list.",
     "product": "hiring",

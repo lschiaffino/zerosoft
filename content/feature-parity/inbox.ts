@@ -332,6 +332,13 @@ const parity: ProductParity = {
         'Cmd+K encontra suas conversas e visões do Inbox em toda a suíte. Com uma conversa aberta mostra primeiro as ações dessa conversa, as mesmas do menu / do campo de mensagem (feito, adiar, lembrar, pasta, lida, fixar, arquivar, silenciar com suas opções, dados, renomear, anexar) e Pesquisar mensagens, com seus atalhos',
       ],
     }),
+    row('copy-chat-link', 'navigation', ['Copy link to a conversation', 'Copiar link a una conversación', 'Copiar link de uma conversa'], 'have', {
+      detail: [
+        'Like Front and Missive: Copy link to chat in the right-click menu of a chat or email and in the menu of an open WhatsApp chat. The link opens that conversation in Inbox. The same in Lines',
+        'Como Front y Missive: Copiar link al chat en el menú de clic derecho de un chat o correo y en el menú de un chat de WhatsApp abierto. El link abre esa conversación en Inbox. Lo mismo en Lines',
+        'Como no Front e no Missive: Copiar link da conversa no menu de clique direito de uma conversa ou e-mail e no menu de uma conversa do WhatsApp aberta. O link abre essa conversa no Inbox. O mesmo no Lines',
+      ],
+    }),
     row('search', 'navigation', ['Search', 'Búsqueda', 'Busca'], 'have', {
       detail: [
         'Full-text search over every message (text, transcribed audio, file names and senders) with highlighted results that jump to the message, plus from:, in:, has:, before: and after: filters and the email ones of Superhuman: to:, cc:, subject:, filename:, has:attachment, is:unread and is:starred. The chat list applies the filters too. Also from Cmd+K. The field has the magnifier on the left, like WhatsApp Web and Lines. Search messages inside a chat opens on the side when there is room, so the conversation and the message field stay in view',

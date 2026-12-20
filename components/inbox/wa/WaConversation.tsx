@@ -89,6 +89,7 @@ import { mentionAllWord } from '@/lib/wa-mention-all';
 import { groupSenderName } from '@/lib/wa-sender-name';
 import { unseenAfter, type UnreadMark } from '@/lib/wa-unread-mark';
 import { useChatCommands } from '@/components/ui/useChatCommands';
+import { inboxThreadUrl } from '@/lib/chat-link';
 
 export interface WaThreadDetail {
   thread: ThreadDto;
@@ -954,6 +955,15 @@ const WaConversation = forwardRef<
     { key: 'info', label: group ? w('groupInfo') : w('contactInfo'), onSelect: props.onToggleInfo },
     // También en el menú: en el teléfono la lupa no entra en la cabecera.
     { key: 'search', label: gw('chatSearch.open'), onSelect: () => setSearchOpen(true) },
+    {
+      key: 'copyLink',
+      label: t('rowMenu.copyLink'),
+      onSelect: () =>
+        void navigator.clipboard?.writeText(inboxThreadUrl(thread.id)).then(
+          () => props.onToast(t('rowMenu.linkCopied')),
+          () => onError('generic'),
+        ),
+    },
     { key: 'followUp', label: t('actions.followUp'), onSelect: () => onAction('followUp') },
     { key: 'move', label: t('actions.move'), onSelect: () => onAction('move') },
     { key: 'notes', label: t('actions.notes'), onSelect: openNotes },

@@ -2192,6 +2192,8 @@
     "phoneCopied": "Número copiado",
     "groupInfo": "Dados do grupo",
     "exportChat": "Exportar conversa",
+    "copyChatLink": "Copiar link da conversa",
+    "chatLinkCopied": "Link da conversa copiado",
     "selectMessages": "Selecionar mensagens",
     "stickers": {
       "tab": "Figurinhas",
