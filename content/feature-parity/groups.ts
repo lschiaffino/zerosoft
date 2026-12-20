@@ -372,6 +372,13 @@ const parity: ProductParity = {
         'Também os atalhos do WhatsApp Web (Ctrl+Alt+Shift+U, P, E, M e F, Ctrl+Alt+/, Ctrl+Alt+N e Ctrl+Alt+Tab), também enquanto você digita. J/K, R, N, E, A, T e Cmd+K em toda a suíte. Com uma conversa aberta, o Cmd+K mostra primeiro as ações dessa conversa (atribuir, equipe, fechar, etiqueta, nota, ticket, silenciar, fixar, arquivar, detalhes e mais, com suas opções), as mesmas do menu /, e Pesquisar mensagens',
       ],
     }),
+    row('tab-unread-sound', 'inbox', ['Unread count on the tab and a sound for new messages', 'Cuenta de no leídos en la pestaña y sonido de mensaje nuevo', 'Contagem de não lidas na aba e som de mensagem nova'], 'have', {
+      detail: [
+        'Like WhatsApp Web with the tab in the background: the unread count in the tab title and on its icon, and a short tone when a message arrives in a chat that is not muted. The tone can be turned off per browser (Settings › Apps). Not yet: a different tone per chat.',
+        'Como WhatsApp Web con la pestaña atrás: la cuenta de no leídos en el título de la pestaña y sobre su ícono, y un tono corto cuando llega un mensaje a un chat que no está silenciado. El tono se apaga por navegador (Ajustes › Apps). Todavía no: un tono distinto por chat.',
+        'Como o WhatsApp Web com a aba em segundo plano: a contagem de não lidas no título da aba e sobre o ícone, e um tom curto quando chega uma mensagem em uma conversa que não está silenciada. O tom se desliga por navegador (Ajustes › Apps). Ainda não: um tom diferente por conversa.',
+      ],
+    }),
     row('calls', 'inbox', ['Voice calls with recording', 'Llamadas de voz con grabación', 'Chamadas de voz com gravação'], 'partial', {
       weight: 2,
       detail: [

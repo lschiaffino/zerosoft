@@ -651,6 +651,13 @@ const parity: ProductParity = {
         'Na aba IA do painel de dados: pergunte sobre a conversa (ou toque numa pergunta sugerida) só com as últimas mensagens dela; as respostas ficam na aba e não são salvas. Cada resumo também propõe acompanhamentos que você edita e aprova um a um, para CRM › Tarefas atribuídos a você (se você usa o CRM) ou como issue do Track no time que escolher, com um link para a conversa. Nada é criado nem enviado sozinho. Sob demanda, não automático em cada conversa. Testado com o modelo falso',
       ],
     }),
+    row('tab-unread-sound', 'whatsapp', ['Unread count on the tab and a sound for new messages', 'Cuenta de no leídos en la pestaña y sonido de mensaje nuevo', 'Contagem de não lidas na aba e som de mensagem nova'], 'have', {
+      detail: [
+        'Like WhatsApp Web with the tab in the background: the unread count in the tab title and on its icon, and a short tone when a message arrives in a chat that is not muted. The tone can be turned off per browser (Settings › Notifications). Not yet: a different tone per chat.',
+        'Como WhatsApp Web con la pestaña atrás: la cuenta de no leídos en el título de la pestaña y sobre su ícono, y un tono corto cuando llega un mensaje a un chat que no está silenciado. El tono se apaga por navegador (Ajustes › Notificaciones). Todavía no: un tono distinto por chat.',
+        'Como o WhatsApp Web com a aba em segundo plano: a contagem de não lidas no título da aba e sobre o ícone, e um tom curto quando chega uma mensagem em uma conversa que não está silenciada. O tom se desliga por navegador (Ajustes › Notificações). Ainda não: um tom diferente por conversa.',
+      ],
+    }),
     row('wa-mobile', 'whatsapp', ['Phone gestures', 'Gestos del teléfono', 'Gestos do celular'], 'partial', {
       detail: [
         'Swipe a message right to reply, swipe a chat right for read and pin or left for archive and more (also with the mouse), hold it to drop it on a folder. In the browser, not a native app',
