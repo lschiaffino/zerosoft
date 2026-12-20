@@ -4320,6 +4320,8 @@ a.crm-ws-meta:hover { color: var(--ink); }
   .crm-audit-table .crm-audit-details { max-width: none; }
 }
 .crm-audit-link-line { display: block; margin-top: 6px; }
+/* Link a la ficha de una edición: se lee como link dentro del detalle gris, y no se parte. */
+.crm-audit-details .crm-audit-record { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 /* Pestañas arriba y filtros abajo, siempre: el formulario no salta de fila al aparecer "Sacar filtros".
    Sin wrap: en una columna con wrap la línea mide lo que la pestaña más ancha y la fila de pestañas se sale
    de la página en vez de scrollear en su caja (a 390, con fuentes un poco más anchas, 1px de scroll lateral). */

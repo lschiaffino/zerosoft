@@ -171,15 +171,20 @@ export default async function CrmAuditPage(props: AuditPageProps) {
                       {r.count === null ? null : r.count.toLocaleString(locale)}
                     </td>
                     <td className="muted crm-audit-details" data-label={t('col.details')}>
-                      {details.length ? details.join(' · ') : null}
-                      {recordHref && (
-                        <>
-                          {details.length ? ' · ' : null}
-                          <Link href={recordHref} className="crm-audit-record" data-testid="crm-audit-record">
-                            {t('openRecord')}
-                          </Link>
-                        </>
-                      )}
+                      {details.length || recordHref ? (
+                        // Un solo hijo: en el teléfono la celda apila sus hijos y el link quedaba en otra línea.
+                        <span>
+                          {details.join(' · ')}
+                          {recordHref && (
+                            <>
+                              {details.length ? ' · ' : null}
+                              <Link href={recordHref} className="crm-audit-record" data-testid="crm-audit-record">
+                                {t('openRecord')}
+                              </Link>
+                            </>
+                          )}
+                        </span>
+                      ) : null}
                     </td>
                   </tr>
                 );
