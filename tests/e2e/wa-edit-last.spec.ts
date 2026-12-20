@@ -108,20 +108,23 @@ test('Lines: flecha arriba con el campo vacío edita tu último mensaje', async 
   await expect(field).toHaveValue('a medio escribir');
   await field.fill('');
 
-  // Con el campo vacío: el mensaje vuelve al campo para editarlo.
+  // Con el campo vacío: el mensaje vuelve al campo para editarlo (el campo pasa a llamarse "Editar mensaje").
+  const box = page.locator('.wa-composer textarea.wa-input');
   await page.keyboard.press('ArrowUp');
-  await expect(field).toHaveValue(first);
+  await expect(box).toHaveValue(first);
+  await expect(box).toBeFocused();
   const fixed = `corregido ${uid()}`;
-  await field.fill(fixed);
-  await field.press('Enter');
+  await box.fill(fixed);
+  await box.press('Enter');
   await expect(page.locator('.gr-msg-out', { hasText: fixed })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('.gr-msg-out', { hasText: first })).toHaveCount(0);
-  await expect(field).toHaveValue('');
+  await expect(box).toHaveValue('');
   // Esc sale de editar sin tocar el mensaje.
+  await box.focus();
   await page.keyboard.press('ArrowUp');
-  await expect(field).toHaveValue(fixed);
+  await expect(box).toHaveValue(fixed);
   await page.keyboard.press('Escape');
-  await expect(field).toHaveValue('');
+  await expect(box).toHaveValue('');
   await expect(page.locator('.gr-msg-out', { hasText: fixed })).toHaveCount(1);
   expect(errors).toEqual([]);
 });
@@ -173,15 +176,15 @@ async function phonePage(browser: Browser, baseURL: string | undefined): Promise
 }
 
 async function fieldGrows(page: Page, field: ReturnType<Page['locator']>) {
-  const bar = page.locator('.wa-bar').filter({ has: field });
-  const emoji = bar.locator('.wa-emoji-wrap');
+  const emoji = page.locator('.wa-composer .wa-bar .wa-emoji-wrap');
   await expect(emoji).toBeVisible();
   const empty = (await field.boundingBox())!.width;
   await field.fill('un texto algo más largo para ver cómo entra en el campo del teléfono');
   // Al escribir, los emojis y adjuntar dejan su lugar: el campo gana ese ancho.
   await expect(emoji).toBeHidden();
   const typing = (await field.boundingBox())!.width;
-  expect(typing - empty).toBeGreaterThanOrEqual(70);
+  // En Lines, al escribir aparece "enviar más tarde": la ganancia neta es un botón; en Inbox, dos.
+  expect(typing - empty).toBeGreaterThanOrEqual(40);
   expect(typing).toBeGreaterThanOrEqual(240);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   // Al vaciarlo vuelven.

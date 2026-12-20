@@ -1259,18 +1259,22 @@ export default function InboxShell({
             }
             // Abrir en otra pestaña no cambia el chat de esta.
             if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-              if (e.defaultPrevented) return;
-              e.preventDefault();
               // En la búsqueda, la fila con el fragmento va al mensaje que muestra (el más nuevo que coincide).
               const hit = opts.snippet ? c.matches?.[0]?.id : undefined;
+              // La fila del chat abierto llega con el clic ya atendido: su link tiene la ruta de esta página y lo toma
+              // useShallowLinks antes que este onClick. En la búsqueda igual tiene que ir al mensaje.
+              if (hit && c.id === current) {
+                e.preventDefault();
+                pickSearchHit(c.id, hit);
+                return;
+              }
+              if (e.defaultPrevented) return;
+              e.preventDefault();
               // Volver al chat abierto mientras se abría otro cancela ese cambio.
               if (c.id !== current) {
                 markChatSwitch(c.id);
                 openChat(c.id, hit);
-              } else {
-                if (switchingTo) markChatSwitch(null);
-                if (hit) pickSearchHit(c.id, hit);
-              }
+              } else if (switchingTo) markChatSwitch(null);
             }
           }}
           className={`gr-row${isOpen ? ' is-active' : ''}${c.unread > 0 ? ' is-unread' : ''}`}

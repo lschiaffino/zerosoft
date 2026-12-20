@@ -87,7 +87,7 @@ import { forwardedMany } from '@/lib/wa-forward';
 import type { WaMentionPick } from '@/lib/wa-compose-mentions';
 import { mentionAllWord } from '@/lib/wa-mention-all';
 import { groupSenderName } from '@/lib/wa-sender-name';
-import { unseenAfter, type UnreadMark } from '@/lib/wa-unread-mark';
+import { unreadMarkShown, unseenAfter, type UnreadMark } from '@/lib/wa-unread-mark';
 import { useChatCommands } from '@/components/ui/useChatCommands';
 
 export interface WaThreadDetail {
@@ -247,10 +247,7 @@ const WaConversation = forwardRef<
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
   // Lo que mando desde acá: la conversación va abajo de todo (aunque estuviera leyendo más arriba).
-  // Al responder, el separador de "N mensajes sin leer" se va, como en WhatsApp: ya los leíste.
-  const [answered, setAnswered] = useState('');
   const sentHere = (msgs: MessageDto[]) => {
-    setAnswered(thread.id);
     anchor.toBottom();
     props.onSent(msgs);
   };
@@ -458,7 +455,8 @@ const WaConversation = forwardRef<
 
   // Lo sin leer al abrir (props.unreadMark): el separador va antes del primero y, si lo sin leer no entra entero en
   // pantalla, la conversación arranca ahí (como WhatsApp y Lines). Una vez por chat, y solo si no se movió de abajo.
-  const unreadMark = answered === thread.id ? null : (props.unreadMark ?? null);
+  // Al responder se va, como en WhatsApp: ya los leíste (lib/wa-unread-mark.ts).
+  const unreadMark = unreadMarkShown(props.unreadMark ?? null, messages, (m) => m.fromMe && m.mediaType !== 'system');
   const unreadJumped = useRef('');
   useLayoutEffect(() => {
     const box = scroller.current;

@@ -168,7 +168,7 @@ import { useFocusOnOpen } from '@/lib/ui/focus-on-open';
 import { notifyChatSent, useOnChatSent } from '@/lib/ui/chat-sent';
 import { forwardedMany } from '@/lib/wa-forward';
 import { groupSubtitle } from '@/lib/wa-group-subtitle';
-import { unreadMarkFor } from '@/lib/wa-unread-mark';
+import { unreadMarkFor, unreadMarkShown } from '@/lib/wa-unread-mark';
 import { showDetailsTab } from './wa/DetailsTabs';
 import { markStuckDays } from './wa/stuck-days';
 import { speedSinceInput } from '@/lib/speed/client';
@@ -317,8 +317,10 @@ export default function ChatThread(props: ThreadProps) {
     return () => mq.removeEventListener('change', on);
   }, []);
   // Separador "N mensajes sin leer" antes del primero sin leer (solo al abrir, como WhatsApp).
-  // El separador de lo sin leer al abrir. Al responder se va, como en WhatsApp: ya los leíste.
-  const [unreadMark, setUnreadMark] = useState(() => unreadMarkFor(props.messages, props.chat.unread, (m) => m.direction === 'in'));
+  // El separador de lo sin leer al abrir (el que se muestra, más abajo, se va al responder).
+  const [openUnreadMark] = useState(() => unreadMarkFor(props.messages, props.chat.unread, (m) => m.direction === 'in'));
+  // Al responder se va, como en WhatsApp: ya los leíste (lib/wa-unread-mark.ts).
+  const unreadMark = useMemo(() => unreadMarkShown(openUnreadMark, messages, (m) => m.direction === 'out'), [openUnreadMark, messages]);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
   // "Responder desde" elegido a mano, por chat (cambiar de chat vuelve a la línea por defecto).
@@ -1061,10 +1063,7 @@ export default function ChatThread(props: ThreadProps) {
     if (isLeavingChat(chat.id) || !window.location.pathname.includes(`/${chat.id}`)) return;
     setSendError('');
     // Mandado a WhatsApp (no una nota interna): la lista sale de la búsqueda, como WhatsApp.
-    if (mode !== 'note') {
-      notifyChatSent(chat.id);
-      setUnreadMark(null);
-    }
+    if (mode !== 'note') notifyChatSent(chat.id);
     const base = { note: mode === 'note', replyToId: replyTo?.id ?? null };
     if (files.length) {
       files.forEach((f, i) => {
