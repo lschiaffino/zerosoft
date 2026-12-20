@@ -1116,7 +1116,7 @@
         "hours": "Hours",
         "days": "Days"
       },
-      "hint": "The next actions run after this wait, up to 30 days. Turning the workflow off pauses waiting records, and they continue when it is turned on again.",
+      "hint": "The next actions run after this wait, up to 365 days. Turning the workflow off pauses waiting records, and they continue when it is turned on again.",
       "summary": {
         "minutes": "{n, plural, one {# minute} other {# minutes}}",
         "hours": "{n, plural, one {# hour} other {# hours}}",
@@ -1179,7 +1179,8 @@
       "eventField": "Property (optional)",
       "eventFieldHint": "Leave it empty for any property.",
       "timeout": "Stop waiting after",
-      "eventHint": "Actions below can run only if it happened or only if time ran out. The event has to happen on the enrolled record or on its related contact, company or deal. Up to 30 days."
+      "eventHint": "Actions below can run only if it happened or only if time ran out. The event has to happen on the enrolled record or on its related contact, company or deal. Up to 365 days.",
+      "tooLong": "Waits go up to {days} days. A longer one waits {days} days."
     },
     "rotate": {
       "eventRecord": "The enrolled record",
