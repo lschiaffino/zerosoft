@@ -90,7 +90,13 @@ export default function DocsEditorClient({
   memberRoleDefault = 'full',
   offlineOwner = '',
   coedit: coeditOn = true,
+  canCreateSubpage = false,
+  subpages = [],
 }: {
+  /** Subpáginas directas que la persona puede abrir: el editor lista al pie las que el texto no linkea. */
+  subpages?: Array<{ id: string; title: string; icon: string | null }>;
+  /** Puede crear subpáginas acá (miembro del workspace con permiso de edición): `/página` y "Crear" en `[[`. */
+  canCreateSubpage?: boolean;
   /** Edición simultánea prendida (ajuste del workspace y DOCS_COEDIT). Apagada: guardar y fusionar como antes. */
   coedit?: boolean;
   page: DocsPage;
@@ -441,6 +447,15 @@ export default function DocsEditorClient({
     [page.id, router, locale, adoptServer, pushMerge, t, offlineOwner, neutral, setBase],
   );
 
+  /** Se creó una subpágina: al próximo guardado se refresca lo que arma el servidor (árbol, pie). */
+  const treeStale = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const savePage = useCallback(
     async (patch: Partial<DocsPage>) => {
       // El servidor rechaza el PATCH entero si un bloque pasa el tope: avisar en
@@ -462,8 +477,13 @@ export default function DocsEditorClient({
       const next = saveChain.current.then(() => runSave(item, false));
       saveChain.current = next;
       await next;
+      // Subpágina recién creada: el árbol y la lista del pie se refrescan con su link ya guardado.
+      if (treeStale.current && mounted.current) {
+        treeStale.current = false;
+        router.refresh();
+      }
     },
-    [runSave, page.id, offlineOwner],
+    [runSave, page.id, offlineOwner, router],
   );
 
   /**
@@ -891,6 +911,25 @@ export default function DocsEditorClient({
     router.push(`/app/docs/${duplicated.id}`);
   }, [page.id, router]);
 
+  /** Subpágina de esta página (`/página`, "Crear «x»" en `[[`): null si el servidor no la creó. */
+  const createSubpage = useCallback(
+    async (title: string) => {
+      const res = await fetch('/api/docs/pages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: title.trim(), parent_id: page.id }),
+      }).catch(() => null);
+      if (!res?.ok) return null;
+      const created = (await res.json()) as DocsPage;
+      // El árbol del costado la muestra sin recargar, después de guardar el link (si se entra a la
+      // subpágina, llega con esa navegación).
+      treeStale.current = true;
+      return { id: created.id, title: created.title, icon: created.icon ?? null };
+    },
+    [page.id],
+  );
+  const openSubpage = useCallback((id: string) => router.push(`/app/docs/${id}`), [router]);
+
   const trashPage = useCallback(async () => {
     const res = await fetch(`/api/docs/pages/${page.id}`, {
       method: 'PATCH',
@@ -1245,6 +1284,9 @@ export default function DocsEditorClient({
         coeditStructure={coeditStructure}
         currentUserId={currentUserId}
         onInlineComment={onInlineComment}
+        onCreateSubpage={canCreateSubpage && mode === 'edit' ? createSubpage : undefined}
+        onOpenSubpage={openSubpage}
+        subpages={subpages}
         belowTitle={
           backlinks.length > 0 ? (
             <nav className="docs-backlinks" aria-label={t('mentions.linkedFrom')}>
