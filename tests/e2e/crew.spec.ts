@@ -127,7 +127,7 @@ test('crear desde el diálogo, ver la terminal y el diff, abrir el PR, compartir
   await expect(confirm).toBeHidden();
   await page.getByTestId('crew-delete').click();
   await page.getByTestId('confirm-dialog-confirm').click();
-  await expect(page).toHaveURL(/\/app\/crew$/);
+  await expect(page).toHaveURL(/\/app\/crew\/tasks$/);
   await expect(page.getByTestId('crew-row').filter({ hasText: title })).toHaveCount(0);
   expect((await page.request.get(`/api/crew/tasks/${id}`)).status()).toBe(404);
 });
