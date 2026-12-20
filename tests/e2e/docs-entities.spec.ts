@@ -24,6 +24,39 @@ async function shot(page: Page, name: string) {
 const PARA = 'Precio &lt; 100 &amp; envío &gt; 0';
 const CODE = 'const f = (x) =&gt; x &amp;&amp; x &lt; 10;';
 
+test('Docs: antes de que cargue el JavaScript la página ya muestra su título y su texto', async ({ browser, request }, testInfo) => {
+  const title = `Guía <rápida> & más ${uid()}`;
+  const doc = (await (await request.post('/api/docs/pages', { data: { title } })).json()) as { id: string };
+  const res = await request.patch(`/api/docs/pages/${doc.id}`, {
+    data: { content: [{ id: 'p', type: 'paragraph', content: PARA }, { id: 'c', type: 'code', content: CODE, language: 'JavaScript' }] },
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+
+  // Sin JavaScript se ve lo que manda el servidor: lo mismo que ve una persona mientras la página termina de cargar.
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL: testInfo.project.use.baseURL });
+  const page = await context.newPage();
+  await page.goto(`/en/app/docs/${doc.id}`);
+  // El título está (antes decía "Untitled page" en gris hasta que cargaba el JavaScript)...
+  await expect(page.locator('.docs-title')).toHaveText(title);
+  // ...y el texto, con sus signos.
+  await expect(page.locator('.docs-blocks .docs-editable').nth(0)).toHaveText('Precio < 100 & envío > 0');
+  await expect(page.locator('.docs-blocks .docs-editable').nth(1)).toHaveText('const f = (x) => x && x < 10;');
+  await shot(page, 'no-js');
+  await context.close();
+
+  // Con JavaScript queda igual, y el título se puede seguir editando.
+  const live = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
+  const page2 = await live.newPage();
+  await page2.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
+  await expect(page2.locator('.docs-title')).toHaveText(title);
+  await page2.locator('.docs-title').click();
+  await page2.keyboard.press('End');
+  await page2.keyboard.type(' ok');
+  await expect(page2.locator('.docs-title')).toHaveText(`${title} ok`);
+  await expect.poll(async () => ((await (await request.get(`/api/docs/pages/${doc.id}`)).json()) as { title: string }).title, { timeout: 10_000 }).toBe(`${title} ok`);
+  await live.close();
+});
+
 test('Docs: <, > y & se ven igual después de recargar y de editar la página', async ({ request, page }) => {
   const doc = (await (await request.post('/api/docs/pages', { data: { title: `Signos ${uid()}` } })).json()) as { id: string };
   const res = await request.patch(`/api/docs/pages/${doc.id}`, {
