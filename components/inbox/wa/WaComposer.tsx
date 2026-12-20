@@ -1,5 +1,6 @@
 'use client';
 
+import { isPlainArrowUp } from '@/lib/wa-edit-last';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { initialDraft, useDraftAutosave } from '@/components/ui/useDraft';
@@ -95,8 +96,10 @@ const WaComposer = forwardRef<
     commands?: SlashCommand[];
     /** El último mensaje del chat (sin avisos del grupo): si es de otra persona, el campo vacío ofrece respuestas rápidas. */
     quickLast?: { id: string; fromMe: boolean } | null;
+    /** Flecha arriba con el campo vacío: editar el último mensaje propio (lib/wa-edit-last.ts). true si empezó a editar. */
+    onEditLast?: () => boolean;
   }
->(function WaComposer({ thread, via, stickerLine, snippets, disabled, paused, banner, above, editing, replyToId, attach, onCancelBanner, onSent, onSaveEdit, onSendLater, onError, onMic, onPasteFiles, mentionables, mentionAll, onTyping, commands, quickLast }, ref) {
+>(function WaComposer({ thread, via, stickerLine, snippets, disabled, paused, banner, above, editing, replyToId, attach, onCancelBanner, onSent, onSaveEdit, onSendLater, onError, onMic, onPasteFiles, mentionables, mentionAll, onTyping, commands, quickLast, onEditLast }, ref) {
   const t = useTranslations('inbox.composer');
   const w = useTranslations('inboxWa');
   const tav = useTranslations('groups.wa.availability');
@@ -732,6 +735,11 @@ const WaComposer = forwardRef<
                 first.focus();
                 return;
               }
+            }
+            // Flecha arriba con el campo vacío (y sin respuestas rápidas a la vista): editar tu último mensaje, como en WhatsApp Web.
+            if (isPlainArrowUp({ key: e.key, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey, isComposing: e.nativeEvent.isComposing }) && !text && !editing && onEditLast?.()) {
+              e.preventDefault();
+              return;
             }
             if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
               e.preventDefault();

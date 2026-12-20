@@ -61,6 +61,7 @@ import { useScrollEdges } from '@/components/groups/wa/useScrollEdges';
 import { useWaShortcuts } from '@/components/groups/wa/wa-shortcuts';
 import { unreadMarkFor, type UnreadMark } from '@/lib/wa-unread-mark';
 import { titleWithUnread } from '@/lib/wa-message-cue';
+import { prefetchThread, takePrefetched, threadUrl } from './thread-prefetch';
 import { useMessageCue } from '@/components/groups/wa/useMessageCue';
 import { speedSinceInput, speedSinceLoad } from '@/lib/speed/client';
 import { Conversation, ContactPanel, EmailPersonPanel, InboxNewChat, SubscriptionsDialog, ZeroDialog, preloadInboxParts } from './lazy-parts';
@@ -543,7 +544,11 @@ export default function InboxApp(props: {
     const focus = !quiet && focusRef.current?.threadId === id ? focusRef.current.messageId : '';
     if (focus) focusRef.current = null;
     // Lo que se consulta cada pocos segundos va con ETag: sin cambios no se vuelve a dibujar la conversación.
-    const r = await fetchIfChanged<Detail>(`/api/inbox/threads/${id}${focus ? `?around=${encodeURIComponent(focus)}` : ''}`, quiet && detailEtag.current.id === id ? detailEtag.current.etag : null);
+    const etag = quiet && detailEtag.current.id === id ? detailEtag.current.etag : null;
+    // Al abrir: el pedido que salió al apretar la fila (components/inbox/thread-prefetch.ts), si llegó bien; si no, uno nuevo.
+    const early = !focus && !etag ? takePrefetched<Detail>(id) : null;
+    const ahead = early ? await early : null;
+    const r = ahead?.state === 'fresh' ? ahead : await fetchIfChanged<Detail>(`${threadUrl(id)}${focus ? `?around=${encodeURIComponent(focus)}` : ''}`, etag);
     // Se abrió otro chat mientras llegaba la respuesta: no es para este.
     if (openRef.current !== id || r.state === 'aborted') return;
     if (r.state === 'error') {
@@ -1599,6 +1604,10 @@ export default function InboxApp(props: {
           data-tour="inbox-chat-row"
           aria-current={isOpen ? 'true' : undefined}
           title={th.lines?.length ? th.lines.map((l) => l.name).join(' · ') : undefined}
+          onPointerDown={(e) => {
+            // Mouse o lápiz: entre apretar y soltar ya sale el pedido, como en Lines. Con el dedo, tocar también es empezar a deslizar.
+            if (e.pointerType !== 'touch' && e.button === 0 && !e.shiftKey && !e.metaKey && !isOpen) prefetchThread(th.id);
+          }}
           onClick={(e) => {
             if (e.shiftKey || e.metaKey) {
               setSelected((s) => new Set(s).add(th.id));

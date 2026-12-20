@@ -171,11 +171,13 @@ import { useFocusOnOpen } from '@/lib/ui/focus-on-open';
 import { notifyChatSent, useOnChatSent } from '@/lib/ui/chat-sent';
 import { forwardedMany } from '@/lib/wa-forward';
 import { groupSubtitle } from '@/lib/wa-group-subtitle';
-import { unreadMarkFor } from '@/lib/wa-unread-mark';
+import { unreadMarkFor, unreadMarkShown } from '@/lib/wa-unread-mark';
 import { showDetailsTab } from './wa/DetailsTabs';
 import { markStuckDays } from './wa/stuck-days';
 import { speedSinceInput } from '@/lib/speed/client';
 import { rememberChat } from './chat-cache';
+import { LINES_JUMP_EVENT } from '@/lib/lines-search-hits';
+import { isPlainArrowUp, lastOwnEditable } from '@/lib/wa-edit-last';
 import { setLoadedThread } from './thread-loaded';
 import { linesChatUrl } from '@/lib/chat-link';
 
@@ -320,7 +322,10 @@ export default function ChatThread(props: ThreadProps) {
     return () => mq.removeEventListener('change', on);
   }, []);
   // Separador "N mensajes sin leer" antes del primero sin leer (solo al abrir, como WhatsApp).
-  const [unreadMark] = useState(() => unreadMarkFor(props.messages, props.chat.unread, (m) => m.direction === 'in'));
+  // El separador de lo sin leer al abrir (el que se muestra, más abajo, se va al responder).
+  const [openUnreadMark] = useState(() => unreadMarkFor(props.messages, props.chat.unread, (m) => m.direction === 'in'));
+  // Al responder se va, como en WhatsApp: ya los leíste (lib/wa-unread-mark.ts).
+  const unreadMark = useMemo(() => unreadMarkShown(openUnreadMark, messages, (m) => m.direction === 'out'), [openUnreadMark, messages]);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
   // "Responder desde" elegido a mano, por chat (cambiar de chat vuelve a la línea por defecto).
@@ -594,7 +599,8 @@ export default function ChatThread(props: ThreadProps) {
     jumped.current = true;
     const hash = window.location.hash.slice(1);
     const target = hash.startsWith('m-') ? document.getElementById(hash) : null;
-    const unreadEl = !target && unreadMark ? document.getElementById('wa-unread') : null;
+    // Con un mensaje pedido que todavía no está cargado, no se va a lo sin leer: se va a ese mensaje (más abajo).
+    const unreadEl = !target && !hash.startsWith('m-') && unreadMark ? document.getElementById('wa-unread') : null;
     const box = boxRef.current;
     // Lo sin leer arranca arriba solo si no entra entero en pantalla; si entra, se ve el final (como WhatsApp).
     if (unreadEl && box && box.scrollHeight - unreadEl.offsetTop > box.clientHeight) {
@@ -611,6 +617,9 @@ export default function ChatThread(props: ThreadProps) {
       return;
     }
     scrollToEnd();
+    // Un mensaje más viejo que lo cargado (un resultado de la búsqueda de la bandeja, un destacado): se cargan los
+    // anteriores hasta llegar a él, como al elegir un resultado de la búsqueda del chat.
+    if (hash.startsWith('m-')) void jumpToHitRef.current({ id: hash.slice(2), sentAt: '', fromMe: false, senderName: '', snippet: '' }, false);
   }, [scrollToEnd, unreadMark]);
 
   // Lo nuevo al final: si estábamos abajo se sigue abajo; si no, el botón cuenta lo que llegó.
@@ -1292,6 +1301,20 @@ export default function ChatThread(props: ThreadProps) {
       openLater();
       return;
     }
+    // Flecha arriba con el campo vacío: editar tu último mensaje (o tu última nota, en esa pestaña), como en WhatsApp Web.
+    if (isPlainArrowUp({ key: e.key, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey, isComposing: e.nativeEvent.isComposing }) && !text && !editing && !replyTo && !tray.items.length) {
+      const own = mode === 'note' ? 'note' : 'out';
+      const last = lastOwnEditable(
+        messages,
+        (m) => m.direction === own && !m.deletedAt,
+        (m) => messageActions(m, props.caps, viewer).edit,
+      );
+      if (last) {
+        e.preventDefault();
+        startEdit(last);
+        return;
+      }
+    }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       if (editing) void saveEdit();
@@ -1661,6 +1684,18 @@ export default function ChatThread(props: ThreadProps) {
     };
     requestAnimationFrame(go);
   }
+
+  const jumpToHitRef = useRef(jumpToHit);
+  jumpToHitRef.current = jumpToHit;
+  // La búsqueda de la bandeja, con este chat ya abierto: ir al mensaje elegido (lib/lines-search-hits.ts).
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ chatId?: string; id?: string }>).detail;
+      if (d?.chatId === chat.id && d.id) void jumpToHitRef.current({ id: d.id, sentAt: '', fromMe: false, senderName: '', snippet: '' }, false);
+    };
+    window.addEventListener(LINES_JUMP_EVENT, on);
+    return () => window.removeEventListener(LINES_JUMP_EVENT, on);
+  }, [chat.id]);
 
   /**
    * Ir a una fecha (el calendario de la búsqueda, como en WhatsApp Web): el primer mensaje de ese día. Se piden los de
