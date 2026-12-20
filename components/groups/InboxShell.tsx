@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { createPortal } from 'react-dom';
 import { useSearchParams, useSelectedLayoutSegment } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
+import { exportQuery } from '@/lib/chat-export-text';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useKeyShortcut } from '@/components/app/QuickModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -44,6 +45,7 @@ import { MuteDialog } from './wa/lazy-dialogs';
 import { ScheduledAllButton, useWhenLabels } from './Scheduled';
 import { StarredAllButton, jumpToLoadedMessage, unstarLinesMessage } from './wa/StarredAll';
 import { MarkAllReadBar } from './wa/MarkAllRead';
+import { useMessageCue } from './wa/useMessageCue';
 import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
 import { LabelTag, Modal, api, markChatSwitch, useErrorText, useMediaText, useRelativeTime, useSwitchingTo, useToast } from './ui';
 import Avatar from './wa/Avatar';
@@ -54,7 +56,7 @@ import { nameOrPhone } from '@/components/inbox/wa/util';
 import { plainWa } from './wa/rich';
 import { previewKind, withoutPollMark } from './wa/preview-kind';
 import { PREVIEW_KIND_ICON } from './wa/PreviewKindIcon';
-import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
+import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
 import { MessageMenu, type MenuItem } from './ThreadParts';
 import type { ImportStatus } from '@/lib/groups-import';
 import LinesImportNotices from './LinesImportNotices';
@@ -79,6 +81,7 @@ import { linesDraftKey, linesOutbox, unsentLines } from './optimistic';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
 import ClientChat, { preloadChatThread } from './ClientChat';
 import { prefetchChat } from './chat-cache';
+import { titleWithUnread } from '@/lib/wa-message-cue';
 import { useNearEnd } from '@/components/app/useNearEnd';
 import DebouncedInput from '@/components/app/DebouncedInput';
 // Registra el último clic del mouse antes de abrir un chat (el campo se enfoca al abrirlo: lib/ui/focus-on-open).
@@ -89,6 +92,7 @@ import { KanbanToggle, useKanbanView } from './KanbanToggle';
 import InboxKanban from './InboxKanban';
 import { useScrollEdges } from './wa/useScrollEdges';
 import { speedSinceLoad } from '@/lib/speed/client';
+import { linesChatUrl } from '@/lib/chat-link';
 
 /** El color de cada etiqueta (los de .gr-label-* en styles/groups.css), para el punto de la opción en el panel de filtros. */
 const LABEL_HEX: Record<string, string> = {
@@ -953,11 +957,14 @@ export default function InboxShell({
   const unreadChats = unreadTotal ?? rows.filter((r) => r.unread > 0 && !r.muted).length;
   useEffect(() => {
     const prev = document.title;
-    document.title = `${unreadChats ? `(${unreadChats}) ` : ''}${activeList ? activeList.name : t('inbox.title')} · Lines`;
+    document.title = titleWithUnread(unreadChats, `${activeList ? activeList.name : t('inbox.title')} · Lines`);
     return () => {
       document.title = prev;
     };
   }, [unreadChats, activeList, t]);
+  // Mensaje nuevo con la pestaña atrás, como WhatsApp Web: la cuenta en el ícono y un sonido (components/groups/wa/useMessageCue.ts).
+  const cueRows = useMemo(() => rows.map((r) => ({ id: r.id, unread: r.unread, muted: r.muted, at: r.lastMessageAt })), [rows]);
+  useMessageCue({ rows: cueRows, unread: unreadChats, openId: current });
 
   async function rowAction(c: ChatDto, body: Record<string, unknown>): Promise<boolean> {
     const res = await api(`/api/groups/chats/${c.id}`, { method: 'PATCH', body });
@@ -1096,6 +1103,10 @@ export default function InboxShell({
    * ventana, la info del contacto o del grupo y exportar.
    */
   const ctxMenu = useRowContextMenu();
+  const copyText = async (text: string, done: string) => {
+    const ok = await navigator.clipboard?.writeText(text).then(() => true, () => false);
+    showToast(ok ? done : t('errors.generic'), !ok);
+  };
   function ctxItems(id: string): ContextMenuItem[] {
     const c = rowsRef.current.find((r) => r.id === id);
     if (!c) return [];
@@ -1104,6 +1115,8 @@ export default function InboxShell({
     if (deletedView) return [...from('restore'), { key: 'newWindow', icon: <WindowIcon size={18} />, label: t('wa.openNewWindow'), onSelect: () => openInNewWindow(`${window.location.pathname.replace(/\/app\/lines\/inbox.*$/, '')}/app/lines/inbox/${c.id}${listSuffix}`) }];
     return [
       { key: 'newWindow', icon: <WindowIcon size={18} />, label: t('wa.openNewWindow'), onSelect: () => openInNewWindow(`${window.location.pathname.replace(/\/app\/lines\/inbox.*$/, '')}/app/lines/inbox/${c.id}${listSuffix}`) },
+      // Como "Copiar link" de Front y Missive: el link al chat, para pasárselo a alguien del equipo.
+      { key: 'copyLink', icon: <LinkIcon size={18} />, label: t('wa.copyChatLink'), onSelect: () => void copyText(linesChatUrl(c.id), t('wa.chatLinkCopied')) },
       ...from('unread'),
       ...from('archive'),
       ...from('snooze'),
@@ -1124,8 +1137,8 @@ export default function InboxShell({
           if (current !== c.id) openChat(c.id);
         },
       },
-      // Exportar mensajes: solo admins (el servidor también lo frena).
-      ...(canExport ? [{ key: 'export', icon: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&chat=${encodeURIComponent(c.id)}`) }] : []),
+      // Exportar chat como WhatsApp (.txt, lib/chat-export-text.ts): solo admins (el servidor también lo frena). El CSV, en Detalles.
+      ...(canExport ? [{ key: 'export', icon: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&format=txt&chat=${encodeURIComponent(c.id)}&${exportQuery(locale)}`) }] : []),
       ...from('hide', { divider: true }),
     ];
   }

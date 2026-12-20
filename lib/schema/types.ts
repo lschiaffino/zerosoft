@@ -644,6 +644,8 @@ export interface CrmEmailRow {
   message_id: string;
   in_reply_to: string;
   cc_emails: string;
+  /** Copia oculta de un email mandado desde el CRM (vacío en los sincronizados). */
+  bcc_emails: string;
   /** Persona dueña del buzón (sync) o que envió el email desde el CRM. */
   person_id: string | null;
   activity_id: string | null;
@@ -1533,6 +1535,8 @@ export interface TrackIssueTemplateRow {
   is_default: number;
   /** JSON TrackFormField[] (lib/track-forms.ts); '[]' = plantilla sin formulario. */
   fields: string;
+  /** JSON TemplateSubIssue[] (lib/track-template-sub-issues.ts); '[]' = sin sub-issues. */
+  sub_issues: string;
   created_at: string;
   updated_at: string;
 }

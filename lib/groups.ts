@@ -22,6 +22,8 @@ import { chatKey, lineRefs, siblingsByKey, type SiblingRow } from './groups-same
 import { collapseSameChats, dedupeLineMessages, firstBy, mergedUnread } from './same-chat';
 import { open, seal } from './secret-box';
 import { emitEventSoon } from './events';
+import { mediaOf, storeSavedMedia, type SavedMedia } from './saved-reply-media';
+import { deleteOwnedUploads } from './uploads';
 import {
   PROVIDER_CAPS,
   PROVIDER_KINDS,
@@ -3461,9 +3463,15 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         // Nunca vuelve atrás (read no pasa a delivered).
         const rank: Record<string, number> = { sent: 1, delivered: 2, read: 3, failed: 4 };
         const row = (await getDb()
-          .prepare('SELECT id, status FROM groups_messages WHERE number_id = ? AND provider_message_id = ?')
-          .get(number.id, ev.providerMessageId)) as { id: string; status: string } | undefined;
-        if (row && (rank[ev.status] ?? 0) > (rank[row.status] ?? 0)) {
+          .prepare('SELECT id, status, direction, chat_id, created_at FROM groups_messages WHERE number_id = ? AND provider_message_id = ?')
+          .get(number.id, ev.providerMessageId)) as { id: string; status: string; direction: string; chat_id: string; created_at: string } | undefined;
+        if (row && row.direction === 'in') {
+          // "Leído" de un mensaje recibido: lo leyeron en el teléfono. El chat queda leído hasta ahí (lib/wa-phone-read.ts).
+          if (ev.status === 'read') {
+            const { linesPhoneReadUpTo } = await import('./wa-phone-read');
+            if (!(await linesPhoneReadUpTo(row.chat_id, row.created_at))) res.ignored++;
+          }
+        } else if (row && (rank[ev.status] ?? 0) > (rank[row.status] ?? 0)) {
           // La hora de cada estado queda en meta.ack (Info del mensaje de un 1:1, lib/groups-receipts.ts).
           await getDb()
             .prepare("UPDATE groups_messages SET status = ?, meta = json_set(CASE WHEN json_valid(meta) THEN meta ELSE '{}' END, '$.ack.' || ?, ?) WHERE id = ?")
@@ -3527,6 +3535,11 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         await applyContact(number, ev);
       } else if (ev.type === 'archive') {
         if (!(await applyPhoneArchive(number, ev.chatId, ev.archived))) res.ignored++;
+      } else if (ev.type === 'read') {
+        // Marcado como leído o no leído en el teléfono (lib/wa-phone-read.ts). No crea chats.
+        const chat = await findPhoneChat(number, ev.chatId);
+        const { linesPhoneRead } = await import('./wa-phone-read');
+        if (!chat || chat.hidden_at || !(await linesPhoneRead(chat.id, ev.read))) res.ignored++;
       } else if (ev.type === 'missing') {
         // WhatsApp entregó un mensaje que no se pudo descifrar: hueco en el chat y pedido de historial (lib/wa-history-gaps.ts).
         const chat = await findPhoneChat(number, ev.chatId);
@@ -3598,7 +3611,7 @@ export async function dedupeLinesBatch(
 
 /** ¿La tanda trae a alguien solo con su lid? Entonces la libreta va antes: el mensaje se guarda con el teléfono si ya se conoce. */
 function needsBookFirst(ev: InboundEvent): boolean {
-  if (ev.type !== 'message') return ev.type === 'contact' || ev.type === 'archive';
+  if (ev.type !== 'message') return ev.type === 'contact' || ev.type === 'archive' || ev.type === 'read';
   const m = ev as { chatId: string; senderPhone?: string; senderLid?: string; chatLid?: string };
   return isLidJid(m.chatId) || Boolean(m.chatLid) || (Boolean(m.senderLid) && !m.senderPhone);
 }
@@ -4499,15 +4512,26 @@ export interface QuickReply {
   id: string;
   shortcut: string;
   body: string;
+  /** Foto, video o documento que sale con el texto (como WhatsApp Business). Se baja por /api/groups/quick-replies/<id>/media. */
+  media?: SavedMedia;
+}
+
+type QuickReplyRow = { id: string; shortcut: string; body: string; media_url: string; media_name: string; media_type: string; media_size: number };
+
+function quickReplyDto(r: QuickReplyRow): QuickReply {
+  const media = mediaOf(r);
+  return { id: r.id, shortcut: r.shortcut, body: r.body, ...(media ? { media } : {}) };
 }
 
 export async function listQuickReplies(ws: string): Promise<QuickReply[]> {
-  return (await getDb()
-    .prepare('SELECT id, shortcut, body FROM groups_quick_replies WHERE user_id = ? ORDER BY shortcut')
-    .all(ws)) as QuickReply[];
+  const rows = (await getDb()
+    .prepare('SELECT id, shortcut, body, media_url, media_name, media_type, media_size FROM groups_quick_replies WHERE user_id = ? ORDER BY shortcut')
+    .all(ws)) as unknown as QuickReplyRow[];
+  return rows.map(quickReplyDto);
 }
 
-function cleanQuickReply(input: { shortcut?: string; body?: string }): { shortcut: string; body: string } {
+/** Con archivo el texto puede quedar vacío (sale solo el archivo, como en WhatsApp Business). */
+function cleanQuickReply(input: { shortcut?: string; body?: string }, hasMedia = false): { shortcut: string; body: string } {
   const shortcut = String(input.shortcut ?? '')
     .trim()
     .replace(/^\//, '')
@@ -4516,12 +4540,19 @@ function cleanQuickReply(input: { shortcut?: string; body?: string }): { shortcu
     .slice(0, 30);
   const body = String(input.body ?? '').trim().slice(0, 4000);
   if (!shortcut) throw new GroupsError('invalid_shortcut');
-  if (!body) throw new GroupsError('empty_message');
+  if (!body && !hasMedia) throw new GroupsError('empty_message');
   return { shortcut, body };
 }
 
-export async function createQuickReply(ws: string, input: { shortcut?: string; body?: string }): Promise<QuickReply> {
-  const { shortcut, body } = cleanQuickReply(input);
+async function quickReplyRow(ws: string, id: string): Promise<QuickReplyRow | null> {
+  return ((await getDb()
+    .prepare('SELECT id, shortcut, body, media_url, media_name, media_type, media_size FROM groups_quick_replies WHERE id = ? AND user_id = ?')
+    .get(id, ws)) ?? null) as QuickReplyRow | null;
+}
+
+/** `withMedia`: enseguida se le pone un archivo (el texto puede ir vacío). */
+export async function createQuickReply(ws: string, input: { shortcut?: string; body?: string }, withMedia = false): Promise<QuickReply> {
+  const { shortcut, body } = cleanQuickReply(input, withMedia);
   const id = newId();
   const r = await getDb()
     .prepare('INSERT OR IGNORE INTO groups_quick_replies (id, user_id, shortcut, body, created_at) VALUES (?, ?, ?, ?, ?)')
@@ -4530,8 +4561,11 @@ export async function createQuickReply(ws: string, input: { shortcut?: string; b
   return { id, shortcut, body };
 }
 
-export async function updateQuickReply(ws: string, id: string, input: { shortcut?: string; body?: string }): Promise<QuickReply> {
-  const { shortcut, body } = cleanQuickReply(input);
+/** `media`: qué pasa enseguida con su archivo (para saber si el texto puede quedar vacío). */
+export async function updateQuickReply(ws: string, id: string, input: { shortcut?: string; body?: string }, media: 'keep' | 'set' | 'remove' = 'keep'): Promise<QuickReply> {
+  const before = await quickReplyRow(ws, id);
+  if (!before) throw new GroupsError('not_found', 404);
+  const { shortcut, body } = cleanQuickReply(input, media === 'set' || (media === 'keep' && !!before.media_url));
   try {
     const r = await getDb().prepare('UPDATE groups_quick_replies SET shortcut = ?, body = ? WHERE id = ? AND user_id = ?').run(shortcut, body, id, ws);
     if (r.changes === 0) throw new GroupsError('not_found', 404);
@@ -4539,11 +4573,40 @@ export async function updateQuickReply(ws: string, id: string, input: { shortcut
     if (err instanceof GroupsError) throw err;
     throw new GroupsError('duplicate_shortcut', 409);
   }
-  return { id, shortcut, body };
+  return quickReplyDto({ ...before, shortcut, body });
 }
 
 export async function deleteQuickReply(ws: string, id: string): Promise<boolean> {
-  return (await getDb().prepare('DELETE FROM groups_quick_replies WHERE id = ? AND user_id = ?').run(id, ws)).changes > 0;
+  const before = await quickReplyRow(ws, id);
+  const gone = (await getDb().prepare('DELETE FROM groups_quick_replies WHERE id = ? AND user_id = ?').run(id, ws)).changes > 0;
+  if (gone && before?.media_url) await deleteOwnedUploads({ workspaceId: ws }, [before.media_url], { app: 'groups' }).catch(() => undefined);
+  return gone;
+}
+
+/**
+ * Pone (o cambia) el archivo de una respuesta rápida; el anterior se borra. Con `file` null lo saca (si el texto está
+ * vacío, no: la respuesta quedaría sin nada).
+ */
+export async function setQuickReplyMedia(ws: string, id: string, file: File | null): Promise<QuickReply> {
+  const before = await quickReplyRow(ws, id);
+  if (!before) throw new GroupsError('not_found', 404);
+  if (!file && !before.body.trim()) throw new GroupsError('empty_message');
+  const stored = file ? await storeSavedMedia(file, { app: 'groups', access: 'workspace', workspaceId: ws }) : null;
+  const r = await getDb()
+    .prepare('UPDATE groups_quick_replies SET media_url = ?, media_name = ?, media_type = ?, media_size = ? WHERE id = ? AND user_id = ? AND media_url = ?')
+    .run(stored?.url ?? '', stored?.name ?? '', stored?.type ?? '', stored?.size ?? 0, id, ws, before.media_url);
+  if (r.changes === 0) {
+    // Otro cambio entró antes: lo nuevo no queda colgado.
+    if (stored) await deleteOwnedUploads({ workspaceId: ws }, [stored.url], { app: 'groups' }).catch(() => undefined);
+    throw new GroupsError('conflict', 409);
+  }
+  if (before.media_url) await deleteOwnedUploads({ workspaceId: ws }, [before.media_url], { app: 'groups' }).catch(() => undefined);
+  return quickReplyDto({ ...before, media_url: stored?.url ?? '', media_name: stored?.name ?? '', media_type: stored?.type ?? '', media_size: stored?.size ?? 0 });
+}
+
+/** La URL guardada del archivo de una respuesta rápida del workspace (la ruta lo sirve). */
+export async function quickReplyMediaUrl(ws: string, id: string): Promise<string | null> {
+  return (await quickReplyRow(ws, id))?.media_url || null;
 }
 
 // ======================================================================

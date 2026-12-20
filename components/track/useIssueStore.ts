@@ -57,6 +57,8 @@ export interface IssueDraft {
   startDate?: string | null;
   /** Mandarlo a triage del team (opción "Triage" del composer). */
   triage?: boolean;
+  /** Plantilla elegida en el composer: el servidor crea también sus sub-issues. */
+  templateId?: string;
 }
 
 export interface IssueStore {
@@ -335,6 +337,7 @@ export function useIssueStore(
               planMilestoneId: draft.planId && draft.planMilestoneId ? draft.planMilestoneId : undefined,
               startDate: draft.startDate || undefined,
               triage: draft.triage || undefined,
+              templateId: draft.templateId || undefined,
             }),
             label: temp.title,
           });

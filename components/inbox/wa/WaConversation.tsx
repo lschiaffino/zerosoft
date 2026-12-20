@@ -2,6 +2,7 @@
 
 import { type MouseEvent as ReactMouseEvent, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { exportQuery } from '@/lib/chat-export-text';
 import ReplyFromSelect from '@/components/groups/ReplyFromSelect';
 import { defaultReplyLine } from '@/lib/same-chat';
 import { useRouter } from '@/i18n/navigation';
@@ -88,6 +89,7 @@ import { mentionAllWord } from '@/lib/wa-mention-all';
 import { groupSenderName } from '@/lib/wa-sender-name';
 import { unseenAfter, type UnreadMark } from '@/lib/wa-unread-mark';
 import { useChatCommands } from '@/components/ui/useChatCommands';
+import { inboxThreadUrl } from '@/lib/chat-link';
 
 export interface WaThreadDetail {
   thread: ThreadDto;
@@ -953,6 +955,15 @@ const WaConversation = forwardRef<
     { key: 'info', label: group ? w('groupInfo') : w('contactInfo'), onSelect: props.onToggleInfo },
     // También en el menú: en el teléfono la lupa no entra en la cabecera.
     { key: 'search', label: gw('chatSearch.open'), onSelect: () => setSearchOpen(true) },
+    {
+      key: 'copyLink',
+      label: t('rowMenu.copyLink'),
+      onSelect: () =>
+        void navigator.clipboard?.writeText(inboxThreadUrl(thread.id)).then(
+          () => props.onToast(t('rowMenu.linkCopied')),
+          () => onError('generic'),
+        ),
+    },
     { key: 'followUp', label: t('actions.followUp'), onSelect: () => onAction('followUp') },
     { key: 'move', label: t('actions.move'), onSelect: () => onAction('move') },
     { key: 'notes', label: t('actions.notes'), onSelect: openNotes },
@@ -966,6 +977,8 @@ const WaConversation = forwardRef<
     ...(thread.archived ? [{ key: 'keepArchived', label: thread.keepArchived ? w('keepArchivedOff') : w('keepArchived'), onSelect: () => onAction('keepArchived') }] : []),
     { key: 'aiDraft', label: mo('aiDraft'), onSelect: () => onAction('aiDraft') },
     { key: 'fetchMissing', label: w('fetchMissing'), onSelect: () => void refreshMissing.run() },
+    // Exportar chat, como en WhatsApp: un .txt con todo el chat (lib/chat-export-text.ts).
+    { key: 'export', label: w('exportChat'), onSelect: () => window.location.assign(`/api/inbox/threads/${encodeURIComponent(thread.id)}/messages?export=txt&${exportQuery(locale)}`) },
     ...(thread.mutedUntil
       ? [{ key: 'unmute', label: mo('unmute'), onSelect: () => onAction('unmute') }]
       : [
@@ -1500,7 +1513,7 @@ const WaConversation = forwardRef<
           >
             <SearchIcon size={20} />
           </button>
-          <MessageMenu label={t('actions.more')} items={headMenu} className="wa-icon-btn" />
+          <MessageMenu label={t('actions.more')} items={headMenu} className="wa-icon-btn" hang />
         </div>
       </header>
       {searchOpen && (

@@ -1559,7 +1559,13 @@
     "exportCsv": "CSV",
     "exportJson": "JSON",
     "exportNoPermission": "Only admins and people an admin gave the export permission to (Settings › Members) can export.",
-    "exportJobsLink": "Exports of large views sent by email"
+    "exportJobsLink": "Exports of large views sent by email",
+    "signatureTitle": "Email signature",
+    "signatureDesc": "Your sign-off for emails you send from a contact, company or deal. Each person has their own. You can leave it out of a single email from the composer.",
+    "signatureLabel": "Your signature",
+    "signaturePlaceholder": "Your name\nYour role, your company\nYour phone",
+    "signatureHelp": "Plain text. Links become clickable in the email. Sequences and workflow emails do not add it.",
+    "signatureTooLong": "The signature can have up to {max} characters."
   },
   "importP": {
     "title": "Import {entity}",
@@ -1813,7 +1819,9 @@
     "invalid_ticket_pipeline": "That ticket pipeline doesn't exist.",
     "invalid_match_field": "That property can’t be used to find records. Pick a unique property you can edit.",
     "too_many_unique": "An object can have up to 10 unique-value properties. Turn the rule off on another one first.",
-    "invalid_folder": "That product folder no longer exists. Reload and pick another."
+    "invalid_folder": "That product folder no longer exists. Reload and pick another.",
+    "invalid_recipient": "One of the addresses is not a valid email. Separate several addresses with commas.",
+    "too_many_recipients": "Too many recipients. Each field takes up to 20 addresses."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -2161,7 +2169,16 @@
     "cancelReply": "Cancel",
     "sentGmail": "Sent from your Gmail.",
     "sentSystem": "Sent from zerosoft. Connect Gmail or Outlook to send as yourself.",
-    "sentOutlook": "Sent from your Outlook."
+    "sentOutlook": "Sent from your Outlook.",
+    "cc": "Cc",
+    "bcc": "Bcc",
+    "addCc": "Add Cc recipients",
+    "addBcc": "Add Bcc recipients",
+    "ccPlaceholder": "Addresses separated by commas",
+    "bccPlaceholder": "Hidden copy: addresses separated by commas",
+    "severalHint": "Separate several addresses with commas",
+    "signatureInclude": "Add my signature",
+    "signatureAdd": "Add an email signature"
   },
   "products": {
     "title": "Products",
@@ -5719,7 +5736,24 @@
       "deal": "Add a deal"
     },
     "assocPrimary": "Primary",
-    "assocRemove": "Remove {name}"
+    "assocRemove": "Remove {name}",
+    "followUp": {
+      "toggle": "Create a task to follow up",
+      "when": "When to follow up",
+      "subjectWith": "Follow up: {subject}",
+      "subjectPlain": "Follow up",
+      "failed": "The follow-up task could not be created.",
+      "options": {
+        "today": "Today",
+        "tomorrow": "Tomorrow",
+        "bd2": "In 2 business days",
+        "bd3": "In 3 business days",
+        "w1": "In 1 week",
+        "w2": "In 2 weeks",
+        "m1": "In 1 month",
+        "m3": "In 3 months"
+      }
+    }
   },
   "assocLabels": {
     "title": "Association labels",

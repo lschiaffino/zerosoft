@@ -2241,5 +2241,14 @@
     "done": "Obrigado. Recebemos a sua denúncia e vamos revisá-la. Você pode ignorar o e-mail que recebeu.",
     "invalid": "Este link não é válido. Use o link no rodapé do e-mail que você recebeu.",
     "rateLimited": "Muitas denúncias enviadas desta rede. Tente de novo em uma hora."
+  },
+  "savedMedia": {
+    "attach": "Adicionar foto, vídeo ou documento",
+    "help": "Vai junto com o texto, como as respostas rápidas do WhatsApp Business. Até 4 MB.",
+    "change": "Trocar",
+    "remove": "Remover",
+    "tooLarge": "O arquivo tem mais de 4 MB.",
+    "loadError": "Não foi possível anexar o arquivo dessa resposta. Tente de novo.",
+    "withFile": "Com o arquivo {name}"
   }
 }

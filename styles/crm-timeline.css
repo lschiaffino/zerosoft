@@ -133,6 +133,29 @@
 .atl-invite-hint { margin: 0; font-size: 12px; color: var(--brand-gray-2); max-width: 60ch; }
 .atl-invited { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* Email: Para con CC y CCO a pedido, la firma y la tarea de seguimiento. */
+.em-recipients { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.em-to-row { display: flex; align-items: center; gap: 4px 12px; min-width: 0; }
+.em-to-row .input { flex: 1 1 0; min-width: 0; }
+.em-rcpt-label { flex: none; width: 2.5rem; font-size: 12px; color: var(--brand-gray-2); }
+/* Un email corto se lee entero, con sus saltos de línea (sin "ver más" que no existe para un solo mensaje corto). */
+.em-body.em-body-short { white-space: pre-wrap; }
+.em-copy-toggle { flex: none; min-height: 32px; padding: 0 2px; }
+.em-signature { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.em-signature-text { margin: 0; padding-left: 10px; border-left: 2px solid var(--line); font-size: 12px; line-height: 1.5; color: var(--brand-gray-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 7.5em; overflow: hidden; max-width: 100%; }
+.em-signature-add { font-size: 12px; }
+.atl-followup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; min-height: 32px; }
+.atl-followup .filter-select { font-size: 0.8125rem; max-width: 100%; }
+.em-copies { margin: 2px 0 0; display: flex; flex-direction: column; gap: 1px; font-size: 11px; min-width: 0; }
+.em-copy { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (pointer: coarse) {
+  .em-copy-toggle { min-height: 40px; min-width: 40px; }
+  /* Los tildes del composer (firma, tracking, seguimiento, asociar también a): 40px para el dedo. */
+  .tl-composer .em-check { min-height: 40px; }
+  .em-signature-add { min-height: 40px; display: inline-flex; align-items: center; }
+  .atl-followup .filter-select { min-height: 40px; }
+}
+
 /* Grupos y tarjetas. */
 .atl-list { gap: 8px; }
 .atl-group-title { margin: 0; font-family: var(--font-data); font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--brand-gray-2); }

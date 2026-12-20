@@ -1719,6 +1719,9 @@
     "howIos": "iPhone: Compartilhar no Safari e depois Adicionar à Tela de Início. Os avisos funcionam no app instalado (iOS 16.4 ou mais).",
     "pushTitle": "Notificações",
     "pushIntro": "Um aviso quando chega mensagem em um chat atribuído a você, ou quando atribuem um a você.",
+    "soundTitle": "Som",
+    "soundLabel": "Tocar um som quando chega uma mensagem",
+    "soundHelp": "Neste navegador. Um tom curto quando chega uma mensagem em uma conversa que não está silenciada, e a contagem de não lidas na aba. Com a conversa aberta e à vista não toca.",
     "pushDisabled": "As notificações push não estão configuradas neste servidor (chaves VAPID).",
     "unsupported": "Este navegador não tem notificações push.",
     "onHere": "Ativadas neste navegador",
@@ -2189,6 +2192,8 @@
     "phoneCopied": "Número copiado",
     "groupInfo": "Dados do grupo",
     "exportChat": "Exportar conversa",
+    "copyChatLink": "Copiar link da conversa",
+    "chatLinkCopied": "Link da conversa copiado",
     "selectMessages": "Selecionar mensagens",
     "stickers": {
       "tab": "Figurinhas",

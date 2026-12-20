@@ -66,6 +66,7 @@ export function MessageMenu({
   align,
   onOpenChange,
   listClassName,
+  hang,
 }: {
   label: string;
   items: MenuItem[];
@@ -76,6 +77,8 @@ export function MessageMenu({
   listClassName?: string;
   /** Lado hacia el que abre la lista (por defecto, alineada a la derecha del botón). */
   align?: 'left' | 'right';
+  /** Colgado de una cabecera (el ⋯ del chat): si abajo no entra entero, queda debajo y se corre por dentro (lib/menu-place.ts). */
+  hang?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
   const [open, setOpenState] = useState(false);
@@ -116,8 +119,8 @@ export function MessageMenu({
     l.style.maxHeight = prev;
     const vw = document.documentElement.clientWidth || window.innerWidth;
     const vh = window.innerHeight;
-    setPos(at ? menuPlaceAt(at, w, h, vw, vh) : menuPlaceNear(button.current.getBoundingClientRect(), w, h, vw, vh, { align: align ?? 'right', gap: 4 }));
-  }, [open, at, align, items.length]);
+    setPos(at ? menuPlaceAt(at, w, h, vw, vh) : menuPlaceNear(button.current.getBoundingClientRect(), w, h, vw, vh, { align: align ?? 'right', gap: 4, hang }));
+  }, [open, at, align, hang, items.length]);
 
   // Clic derecho sobre el mensaje (openMenuAt): abre en el puntero; otro clic derecho lo mueve al nuevo punto.
   useEffect(() => {

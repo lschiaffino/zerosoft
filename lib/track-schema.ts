@@ -143,9 +143,11 @@ export const issueCreateSchema = z.object({
   planId: id.nullish(),
   /** Crear en triage (el team tiene triage activo). */
   triage: z.boolean().optional(),
+  /** Plantilla del team usada en el alta: crea también sus sub-issues. */
+  templateId: id.optional(),
 });
 
-export const issueUpdateSchema = issueCreateSchema.omit({ triage: true }).partial().extend({
+export const issueUpdateSchema = issueCreateSchema.omit({ triage: true, templateId: true }).partial().extend({
   title: shortText.optional(),
   /** Release del team (lib/track-releases); null lo saca. */
   releaseId: id.nullish(),
@@ -346,6 +348,18 @@ export function normalizeTemplateTitle(raw: string): string {
 
 const templateTitle = z.string().max(500).transform(normalizeTemplateTitle);
 
+/** Sub-issue de una plantilla: se crea con el issue (como en Linear). */
+export const templateSubIssueSchema = z.object({
+  title: z.string().trim().min(1).max(500),
+  description: z.string().trim().max(20_000).optional(),
+  priority: issuePriority.nullish(),
+  assigneeId: id.nullish(),
+  estimate: z.number().int().min(0).max(1000).nullish(),
+});
+
+/** Tope de sub-issues por plantilla. */
+export const TEMPLATE_SUB_ISSUES_MAX = 25;
+
 export const templateCreateSchema = z.object({
   name,
   title: templateTitle.optional(),
@@ -358,6 +372,8 @@ export const templateCreateSchema = z.object({
   isDefault: z.boolean().optional(),
   /** Campos del formulario de pedidos (vacío = plantilla común). */
   fields: formFieldsSchema.optional(),
+  /** Sub-issues que se crean con el issue. */
+  subIssues: z.array(templateSubIssueSchema).max(TEMPLATE_SUB_ISSUES_MAX).optional(),
 });
 
 export const templateUpdateSchema = templateCreateSchema.partial();

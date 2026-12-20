@@ -233,7 +233,8 @@ export default function ProjectPageClient({
             {project.name}
           </h1>
           {current && (
-            <span className="track-team-meta" data-testid="track-active-cycle">
+            // El cycle en curso abre su vista de trabajo (como Current cycle en Linear).
+            <Link href={`/app/track/cycles/${current.id}`} className="track-team-meta track-team-meta-link" data-testid="track-active-cycle">
               <TrackIcon name="cycle" size={11} />
               {t('project.activeCycleMeta', {
                 name: current.name,
@@ -241,7 +242,7 @@ export default function ProjectPageClient({
                 total: current.total ?? 0,
                 end: formatDay(current.end_at.slice(0, 10), locale, today),
               })}
-            </span>
+            </Link>
           )}
           {nextMilestone && (
             <span className="track-team-meta" data-testid="track-next-milestone">

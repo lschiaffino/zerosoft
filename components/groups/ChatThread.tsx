@@ -4,6 +4,7 @@ import LocalText from '@/components/ui/LocalText';
 import { shouldFollowEnd } from '@/lib/scroll-anchor';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { exportQuery } from '@/lib/chat-export-text';
 import LeftGroupBar from '@/components/groups/wa/LeftGroupBar';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useKeyShortcut } from '@/components/app/QuickModal';
@@ -34,6 +35,7 @@ import { useComposeInsert } from '@/components/ai/compose-insert';
 import { useAiCompose, type ComposeAdapter } from '@/components/ai/useAiCompose';
 import { linesCompose } from './ai-compose';
 import { useSlashMenu } from '@/components/ui/useSlashMenu';
+import { fetchSavedMedia } from '@/lib/saved-reply-media-client';
 import { SlashIcon } from '@/components/ui/SlashMenu';
 import { useLinesSlashCommands } from './slash-commands';
 import { useChatCommands } from '@/components/ui/useChatCommands';
@@ -139,6 +141,7 @@ import {
   ArrowLeft,
   LinkIcon,
   Note,
+  Download,
   Search as SearchIcon,
 } from './wa/icons';
 import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, type ChatSearchHitView, type JumpToDateFn } from './wa/ChatSearch';
@@ -174,6 +177,7 @@ import { markStuckDays } from './wa/stuck-days';
 import { speedSinceInput } from '@/lib/speed/client';
 import { rememberChat } from './chat-cache';
 import { setLoadedThread } from './thread-loaded';
+import { linesChatUrl } from '@/lib/chat-link';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const TRANSLATE_STORE = 'zs-groups-translate';
@@ -267,6 +271,7 @@ export default function ChatThread(props: ThreadProps) {
   const inbox = useGroupsInbox();
   const { refresh } = inbox;
   const [toast, showToast] = useToast();
+  const tsm = useTranslations('common.savedMedia');
   const router = useRouter();
   // Otro chat: en la bandeja, sin pedir la página (InboxShell); fuera de ella, la navegación de siempre.
   const openChat = (id: string) => (inbox.openChat ? inbox.openChat(id) : router.push(`/app/lines/inbox/${id}${window.location.search}`));
@@ -359,6 +364,11 @@ export default function ChatThread(props: ThreadProps) {
       } else if (tries++ < 30) requestAnimationFrame(focus);
     };
     requestAnimationFrame(focus);
+  }
+  /** "Copiar link al chat" (como Front y Missive): la dirección de este chat en Lines, para el equipo. */
+  async function copyChatLink() {
+    const ok = await navigator.clipboard?.writeText(linesChatUrl(chat.id)).then(() => true, () => false);
+    showToast(ok ? t('wa.chatLinkCopied') : t('errors.generic'), !ok);
   }
   /** "Invitar con link": pide el link a WhatsApp y lo copia. */
   async function copyInvite() {
@@ -997,7 +1007,26 @@ export default function ChatThread(props: ThreadProps) {
     inserts: mode === 'reply' ? props.quickReplies : [],
     insertsLabel: t('thread.quickReplies'),
     commands: linesCommands,
+    onInsert: (ins, next) => attachQuickReplyMedia(ins.id, next),
   });
+
+  /**
+   * Una respuesta rápida con foto, video o documento (como WhatsApp Business): el archivo entra en la bandeja y lo
+   * escrito pasa a ser su pie, como al adjuntar con texto en el campo.
+   */
+  function attachQuickReplyMedia(id: string, next: string) {
+    const q = props.quickReplies.find((x) => x.id === id);
+    if (!q?.media) return;
+    const media = q.media;
+    void fetchSavedMedia(`/api/groups/quick-replies/${encodeURIComponent(id)}/media`, media).then(
+      (file) => {
+        const caption = next.trim() && tray.items.length === 0 ? next : undefined;
+        tray.add([file], caption);
+        if (caption) setText('');
+      },
+      () => showToast(tsm('loadError'), true),
+    );
+  }
 
   function pickMention(i: number) {
     const p = mentionMatches[i];
@@ -2938,11 +2967,13 @@ export default function ChatThread(props: ThreadProps) {
               label={t('thread.chatMenu')}
               className="wa-icon-btn"
               align="right"
+              hang
               items={[
                 // Como el ⋯ de WhatsApp: info, seleccionar, silenciar, fijar, leído; después lo del equipo (IA) y, en el teléfono, asignar y cerrar.
                 { key: 'details', glyph: <InfoIcon size={18} />, label: chat.kind === 'group' ? t('wa.groupInfo') : t('wa.contactInfo'), onSelect: toggleDetails },
                 // También en el menú: en el teléfono la lupa no entra en la cabecera.
                 { key: 'search', glyph: <SearchIcon size={18} />, label: t('wa.chatSearch.open'), onSelect: () => setSearchOpen(true) },
+                ...(props.sample ? [] : [{ key: 'copyLink', glyph: <LinkIcon size={18} />, label: t('wa.copyChatLink'), onSelect: () => void copyChatLink() }]),
                 { key: 'select', glyph: <CheckCircle size={18} />, label: t('wa.selectMessages'), onSelect: () => setSelecting(new Set()) },
                 { key: 'mute', glyph: chat.muted ? <Bell size={18} /> : <MuteIcon size={18} />, label: chat.muted ? t('wa.unmute') : t('wa.mute'), onSelect: () => void toggleMute() },
                 { key: 'pin', glyph: <PinIcon size={18} />, label: chat.pinned ? t('thread.unpinChat') : t('thread.pinChat'), onSelect: () => void patchChat({ pinned: !chat.pinned }) },
@@ -2985,6 +3016,10 @@ export default function ChatThread(props: ThreadProps) {
                 { key: 'summary', glyph: <Sparkle size={18} />, label: t('thread.summary'), divider: true, onSelect: () => void summarize() },
                 { key: 'translate', glyph: <TranslateIcon size={18} />, label: translateOn ? t('thread.translateOff') : t('thread.translate'), onSelect: toggleTranslate },
                 ...(props.caps.fetchHistory ? [{ key: 'fetchMissing', glyph: <Retry size={18} />, label: t('thread.fetchMissing'), onSelect: () => void refreshMissing.run() }] : []),
+                // Exportar chat como WhatsApp (.txt, lib/chat-export-text.ts): solo admins, como en el menú de la fila.
+                ...(props.isAdmin && !props.sample
+                  ? [{ key: 'export', glyph: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&format=txt&chat=${encodeURIComponent(chat.id)}&${exportQuery(locale)}`) }]
+                  : []),
                 ...(narrow
                   ? [
                       { key: 'assign', glyph: <UserPlus size={18} />, label: chat.assignedTo === props.me ? t('wa.unassignMe') : t('wa.assignMe'), divider: true, onSelect: () => void patchChat({ assignedTo: chat.assignedTo === props.me ? null : props.me }) },
