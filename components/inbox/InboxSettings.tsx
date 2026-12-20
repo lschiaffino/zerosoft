@@ -19,6 +19,7 @@ import DisplaySection from '@/components/chat-style/DisplaySection';
 import { useRefetchOnReturn } from '@/lib/use-refetch-on-return';
 import AutoRepliesPanel from '@/components/groups/AutoRepliesPanel';
 import ChatLinkPanel from '@/components/groups/ChatLinkPanel';
+import SavedMediaField, { SavedMediaTag, appendSavedMedia, type SavedMediaValue } from '@/components/ui/SavedMediaField';
 
 interface ConnectState {
   status: 'pending' | 'qr' | 'connected' | 'disconnected' | 'error';
@@ -476,6 +477,10 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
   const [shortcut, setShortcut] = useState('');
   const [body, setBody] = useState('');
   const [shared, setShared] = useState(false);
+  // El archivo que sale con el texto (como las respuestas rápidas de WhatsApp Business o los snippets de Superhuman).
+  const [media, setMedia] = useState<SavedMediaValue>({ current: null, picked: null });
+  const [saving, setSaving] = useState(false);
+  const tm = useTranslations('common.savedMedia');
   const [err, setErr] = useState('');
   const [delId, setDelId] = useState<string | null>(null);
   useEffect(() => {
@@ -484,16 +489,36 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
     setShortcut(edit === 'new' ? '' : edit.shortcut);
     setBody(edit === 'new' ? '' : edit.body);
     setShared(edit === 'new' ? false : edit.shared);
+    setMedia({ current: edit !== 'new' && edit.media ? { name: edit.media.name, size: edit.media.size } : null, picked: null });
     setErr('');
   }, [edit]);
+  const hasMedia = !!(media.picked || media.current);
   // Los propios se editan; los del equipo (de otra persona) solo se usan.
   const mine = snippets.filter((s) => s.mine);
   const team = snippets.filter((s) => !s.mine);
   const save = async () => {
     const json = { title: title.trim(), shortcut, body, shared };
-    const r = edit === 'new' || !edit ? await api('/api/inbox/snippets', { method: 'POST', json }) : await api(`/api/inbox/snippets/${edit.id}`, { method: 'PATCH', json });
+    const isNew = edit === 'new' || !edit;
+    const had = !isNew && !!edit.media;
+    const url = isNew ? '/api/inbox/snippets' : `/api/inbox/snippets/${edit.id}`;
+    setSaving(true);
+    let r;
+    if (media.picked || (had && !media.current)) {
+      // Con un archivo nuevo, o sacando el que tenía: multipart.
+      const form = new FormData();
+      form.append('title', json.title);
+      form.append('shortcut', shortcut);
+      form.append('body', body);
+      form.append('shared', shared ? '1' : '0');
+      appendSavedMedia(form, media, had);
+      r = await api(url, { method: isNew ? 'POST' : 'PATCH', body: form });
+    } else {
+      r = await api(url, { method: isNew ? 'POST' : 'PATCH', json });
+    }
+    setSaving(false);
     if (!r.ok) {
-      setErr(te.has(r.data.error ?? '') ? te(r.data.error as string) : te('generic'));
+      const code = r.data.error ?? '';
+      setErr(code === 'too_large' ? tm('tooLarge') : te.has(code) ? te(code) : te('generic'));
       return;
     }
     setEdit(null);
@@ -528,6 +553,7 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
                 {s.shortcut && <span className="kbd">;{s.shortcut}</span>}
                 {s.shared && <span className="ib-snippet-team">{t('sharedBadge')}</span>}
                 <span className="ib-snippet-body">{s.body}</span>
+                {s.media && <SavedMediaTag name={s.media.name} />}
               </span>
               <span className="ib-row">
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(s)} data-testid="inbox-snippet-edit">
@@ -555,6 +581,7 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
                   {s.shortcut && <span className="kbd">;{s.shortcut}</span>}
                   {s.author && <span className="ib-snippet-team">{t('by', { name: s.author })}</span>}
                   <span className="ib-snippet-body">{s.body}</span>
+                  {s.media && <SavedMediaTag name={s.media.name} />}
                 </span>
               </li>
             ))}
@@ -586,9 +613,10 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
               <label className="label" htmlFor="ib-sn-body">
                 {t('body')}
               </label>
-              <textarea id="ib-sn-body" className="textarea" required rows={5} maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} />
+              <textarea id="ib-sn-body" className="textarea" required={!hasMedia} rows={5} maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} data-testid="inbox-snippet-body" />
               <p className="ui-help">{t('variables')}</p>
             </div>
+            <SavedMediaField value={media} onChange={setMedia} onError={setErr} testId="inbox-snippet-media" />
             <label className="ib-row ib-hs-auto">
               <span className="ui-switch">
                 <input type="checkbox" role="switch" checked={shared} onChange={(e) => setShared(e.target.checked)} data-testid="inbox-snippet-shared" />
@@ -606,7 +634,7 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(null)}>
               {t('cancel')}
             </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={!title.trim() || !body.trim()} data-testid="inbox-snippet-save">
+            <button type="submit" className="btn btn-primary btn-sm" disabled={!title.trim() || (!body.trim() && !hasMedia) || saving} data-testid="inbox-snippet-save">
               {t('save')}
             </button>
           </div>

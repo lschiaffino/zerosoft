@@ -7,7 +7,7 @@ import { dealUpdateSchema } from '@/lib/crm-schema';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized, guardRecord } from '@/lib/crm-http';
 import { sessionScope, scopeDealDetail, assertVisibleRefs } from '@/lib/crm-visibility';
 import { maskDetailRefs } from '@/lib/crm-record-scope';
-import { auditRecordName, logCrmAudit } from '@/lib/crm-audit';
+import { auditRecordName, logCrmAudit, logRecordEdit, recordBeforeEdit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -48,9 +48,11 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const refsHidden = await catchRef(assertVisibleRefs(user.id, parsed.data, await sessionScope(user)));
   if (refsHidden instanceof CrmRefError) return crmError(400, refsHidden.code);
   const ownerBefore = parsed.data.ownerId !== undefined ? await recordOwner(user.id, 'deal', params.id) : undefined;
+  const before = await recordBeforeEdit(user.id, 'deal', params.id);
   const deal = await catchRef(updateDeal(user.id, params.id, { ...parsed.data, custom: fp.custom }, user.actingUser?.email ?? user.email));
   if (deal instanceof CrmRefError) return crmError(400, deal.code);
   if (!deal) return notFound();
+  if (before) await logRecordEdit(user, 'deal', before, deal, Object.keys(parsed.data), req.headers);
   if (parsed.data.ownerId !== undefined) {
     const actor = user.actingUser ?? user;
     await notifyOwnerAssigned({ workspaceId: user.id, entity: 'deal', recordId: params.id, before: ownerBefore, after: parsed.data.ownerId, actor: { id: realUserId(user), name: actor.name, email: actor.email } });

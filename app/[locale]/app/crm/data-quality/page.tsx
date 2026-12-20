@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, requireUser } from '@/lib/session';
-import { DQ_KINDS, DQ_LIST_MAX, formattingIssues, isLowUsage, isUnused, propertyUsage, type DqIssue, type DqKind } from '@/lib/crm-data-quality';
+import { DQ_KINDS, DQ_LIST_MAX, formattingIssues, hasAutoFix, isLowUsage, isUnused, propertyUsage, type DqIssue, type DqKind } from '@/lib/crm-data-quality';
 import { findDuplicateContacts } from '@/lib/crm-contact-email';
 import { findDuplicateCompanies } from '@/lib/crm-company-merge';
 import { listImportHistory } from '@/lib/crm-import-history';
@@ -23,8 +23,8 @@ interface DataQualityPageProps {
 
 /**
  * CRM › Calidad de datos (como Data Management › Data quality de HubSpot):
- * problemas de formato con su corrección, duplicados, propiedades sin uso y
- * salud de los imports. Solo admins (mira todo el workspace).
+ * problemas de contactos, empresas y deals (también en sus propiedades propias)
+ * con su corrección, duplicados, propiedades sin uso y salud de los imports. Solo admins (mira todo el workspace).
  */
 export default async function CrmDataQualityPage(props: DataQualityPageProps) {
   const { locale } = await props.params;
@@ -63,9 +63,9 @@ export default async function CrmDataQualityPage(props: DataQualityPageProps) {
   const kind: DqKind | null = kinds.includes(kindParam as DqKind) ? (kindParam as DqKind) : (kinds[0] ?? null);
   const shown: DqIssue[] = kind ? issues.filter((i) => i.kind === kind).slice(0, DQ_LIST_MAX) : [];
   const kindTotal = kind ? (counts.get(kind) ?? 0) : 0;
-  const fixable = (k: DqKind) => k !== 'email_invalid' && k !== 'phone_invalid';
-
-  const recordHref = (i: DqIssue) => (i.entity === 'contact' ? `/app/crm/contacts/${i.id}` : `/app/crm/companies/${i.id}`);
+  const recordHref = (i: DqIssue) => `/app/crm/${i.entity === 'contact' ? 'contacts' : i.entity === 'company' ? 'companies' : 'deals'}/${i.id}`;
+  // La propia con su nombre de hoy; el nombre de un deal no es el de una empresa.
+  const propertyLabel = (i: DqIssue) => i.label ?? (i.entity === 'deal' && i.field === 'name' ? t('field.dealName') : t(`field.${i.field}`));
   const when = (db: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(`${db.replace(' ', 'T')}Z`));
   const pct = (filled: number, total: number) => (total ? Math.round((filled / total) * 100) : 0);
 
@@ -144,7 +144,7 @@ export default async function CrmDataQualityPage(props: DataQualityPageProps) {
                         <span className="muted cell-sub">{t(`kindHelp.${k}`)}</span>
                       </td>
                       <td className="num">{fmt(counts.get(k) ?? 0)}</td>
-                      <td className="cell-actions">{fixable(k) && <DataQualityFix mode="kind" kind={k} label={t('fixAll')} />}</td>
+                      <td className="cell-actions">{hasAutoFix(k) && <DataQualityFix mode="kind" kind={k} label={t('fixAll')} />}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -179,11 +179,19 @@ export default async function CrmDataQualityPage(props: DataQualityPageProps) {
                             </Link>
                             <span className="muted cell-sub">{t(`entity.${i.entity}`)}</span>
                           </td>
-                          <td className="muted">{t(`field.${i.field}`)}</td>
+                          <td className="muted" data-testid="crm-dq-property-name">
+                            {propertyLabel(i)}
+                          </td>
                           <td>
-                            <code className="crm-dq-value" data-testid="crm-dq-current">
-                              {i.value}
-                            </code>
+                            {i.value === '' ? (
+                              <span className="muted" data-testid="crm-dq-current">
+                                {t('none')}
+                              </span>
+                            ) : (
+                              <code className="crm-dq-value" data-testid="crm-dq-current">
+                                {i.value}
+                              </code>
+                            )}
                           </td>
                           <td>
                             {i.suggestion === null ? (
@@ -196,7 +204,7 @@ export default async function CrmDataQualityPage(props: DataQualityPageProps) {
                           </td>
                           <td className="cell-actions">
                             {i.suggestion === null ? (
-                              <Link href={recordHref(i)} className="btn btn-sm">
+                              <Link href={recordHref(i)} className="btn btn-sm" data-testid="crm-dq-edit">
                                 {t('edit')}
                               </Link>
                             ) : (

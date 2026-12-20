@@ -72,7 +72,8 @@ describe('ediciones en masa, fusiones y borrados de a uno', () => {
     expect((await bulkRoute.POST(send('http://x/api/crm/contacts/bulk', 'POST', { action: 'set_property', ids: w.ids.slice(0, 2), field: 'custom:plan', value: 'Pro' }))).status).toBe(200);
     expect((await bulkRoute.POST(send('http://x/api/crm/contacts/bulk', 'POST', { action: 'set_lifecycle', ids: w.ids.slice(0, 1), value: 'customer' }))).status).toBe(200);
 
-    const rows = await audit.listCrmAudit(w.owner.id, { action: 'records' });
+    // Dos eventos en el mismo milisegundo pueden salir en cualquier orden: por cantidad, que es distinta.
+    const rows = (await audit.listCrmAudit(w.owner.id, { action: 'records' })).sort((a, b) => (a.count ?? 0) - (b.count ?? 0));
     expect(rows.map((r) => [r.action, r.count, JSON.parse(r.meta).field, r.target])).toEqual([
       ['records.bulk_edited', 1, 'lifecycleStage', ''],
       ['records.bulk_edited', 2, 'custom:plan', 'Plan'],
@@ -145,13 +146,14 @@ describe('workflows', () => {
     expect((await workflowRoute.DELETE(send(`http://x/api/crm/workflows/${id}`, 'DELETE'), ctx(id))).status).toBe(204);
 
     const rows = await audit.listCrmAudit(w.owner.id, { action: 'settings' });
-    expect(rows.map((r) => [r.action, r.target])).toEqual([
-      ['settings.workflow_deleted', 'Welcome v2'],
-      ['settings.workflow_updated', 'Welcome v2'],
-      ['settings.workflow_enabled', 'Welcome'],
-      ['settings.workflow_disabled', 'Welcome'],
+    // Dos eventos en el mismo milisegundo pueden salir en cualquier orden: se comparan sin orden.
+    expect(rows.map((r) => [r.action, r.target]).sort()).toEqual([
       ['settings.workflow_created', 'Welcome'],
+      ['settings.workflow_deleted', 'Welcome v2'],
+      ['settings.workflow_disabled', 'Welcome'],
+      ['settings.workflow_enabled', 'Welcome'],
+      ['settings.workflow_updated', 'Welcome v2'],
     ]);
-    expect(describeLib.describeAudit(t, rows[3])).toBe('Turned off the workflow Welcome');
+    expect(describeLib.describeAudit(t, rows.find((r) => r.action === 'settings.workflow_disabled')!)).toBe('Turned off the workflow Welcome');
   });
 });

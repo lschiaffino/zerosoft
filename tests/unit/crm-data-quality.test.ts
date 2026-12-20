@@ -6,8 +6,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { createCompany, createContact, createCustomField } from '@/lib/crm';
-import { applyFixes, badCase, checkField, formattingIssues, propertyUsage, titleCase, validPhone } from '@/lib/crm-data-quality';
+import { createCompany, createContact, createCustomField, createDeal, createPipeline, createStage } from '@/lib/crm';
+import { applyFixes, badCase, checkCustomValue, checkField, formattingIssues, propertyUsage, titleCase, validPhone } from '@/lib/crm-data-quality';
 import { getDb } from '@/lib/db';
 import type { SessionUser } from '@/lib/session';
 import { asMember, asOwner, workspaceWithMember } from './access-helpers';
@@ -34,7 +34,7 @@ const post = (body: unknown) =>
   new NextRequest('http://localhost/api/crm/data-quality', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
 
 /** Escribe valores sucios directo (el alta normal podría limpiarlos). */
-async function dirty(table: 'crm_contacts' | 'crm_companies', id: string, values: Record<string, string>) {
+async function dirty(table: 'crm_contacts' | 'crm_companies' | 'crm_deals', id: string, values: Record<string, string>) {
   const cols = Object.keys(values);
   await getDb()
     .prepare(`UPDATE ${table} SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`)
@@ -156,6 +156,99 @@ describe('teléfonos en formattingIssues y applyFixes', () => {
     expect(await applyFixes(owner.id, { targets: [{ entity: 'contact', id: b.id, field: 'phone' }] }, 'admin@dq.test')).toEqual({ fixed: 1, failed: 0 });
     const row = (await getDb().prepare('SELECT phone FROM crm_contacts WHERE id = ?').get(b.id)) as { phone: string };
     expect(row.phone).toBe('+1 415 555 0100');
+  });
+});
+
+describe('checkCustomValue', () => {
+  const def = (type: string, options: string[] = []) => ({ type, options: JSON.stringify(options) }) as Parameters<typeof checkCustomValue>[0];
+  it('espacios de más en texto, URL y teléfono; vacío no cuenta', () => {
+    expect(checkCustomValue(def('text'), '  Plan  anual ')).toEqual({ kind: 'whitespace', suggestion: 'Plan anual' });
+    expect(checkCustomValue(def('textarea'), 'Línea uno\n\nLínea dos  ')).toEqual({ kind: 'whitespace', suggestion: 'Línea uno\n\nLínea dos' });
+    expect(checkCustomValue(def('url'), ' https://acme.example/a ')).toEqual({ kind: 'whitespace', suggestion: 'https://acme.example/a' });
+    expect(checkCustomValue(def('phone'), '+54  11 5555 1234')).toEqual({ kind: 'whitespace', suggestion: '+54 11 5555 1234' });
+    for (const empty of [null, undefined, '', '   ', []]) expect(checkCustomValue(def('text'), empty)).toBeNull();
+    expect(checkCustomValue(def('text'), 'Plan anual')).toBeNull();
+  });
+
+  it('opciones que ya no existen y valores de otro tipo', () => {
+    expect(checkCustomValue(def('select', ['Gold', 'Silver']), 'Bronze')).toEqual({ kind: 'option_invalid', suggestion: null });
+    expect(checkCustomValue(def('select', ['Gold', 'Silver']), 'Gold')).toBeNull();
+    expect(checkCustomValue(def('multiselect', ['A', 'B']), ['A', 'C'])).toEqual({ kind: 'option_invalid', suggestion: null });
+    expect(checkCustomValue(def('multiselect', ['A', 'B']), ['B', 'A'])).toBeNull();
+    expect(checkCustomValue(def('number'), 'doce')).toEqual({ kind: 'value_invalid', suggestion: null });
+    expect(checkCustomValue(def('number'), 12)).toBeNull();
+    expect(checkCustomValue(def('currency'), '1500.5')).toBeNull();
+    expect(checkCustomValue(def('date'), '15/03/2026')).toEqual({ kind: 'value_invalid', suggestion: null });
+    expect(checkCustomValue(def('date'), '2026-03-15')).toBeNull();
+    expect(checkCustomValue(def('boolean'), 'maybe')).toEqual({ kind: 'value_invalid', suggestion: null });
+    expect(checkCustomValue(def('url'), 'not a url')).toEqual({ kind: 'value_invalid', suggestion: null });
+    expect(checkCustomValue(def('phone'), 'call me')).toEqual({ kind: 'value_invalid', suggestion: null });
+    // Un usuario que ya no está no es un problema de formato.
+    expect(checkCustomValue(def('user'), 'u_gone')).toBeNull();
+  });
+});
+
+describe('deals y propiedades propias en formattingIssues y applyFixes', () => {
+  it('nombre de deal con espacios, deals abiertos con fecha pasada o sin asociaciones, y propias de los tres objetos', async () => {
+    const owner = await makeUser('dq-deals');
+    const ws = owner.id;
+    const p = await createPipeline(ws, 'Sales');
+    const open = (await createStage(ws, p.id, { name: 'Open' }))!;
+    const won = (await createStage(ws, p.id, { name: 'Won' }))!;
+    await getDb().prepare('UPDATE crm_stages SET is_won = 1 WHERE id = ?').run(won.id);
+    await createCustomField(ws, { entity: 'deals', name: 'tier', label: 'Tier', type: 'select', options: ['Gold', 'Silver'] });
+    await createCustomField(ws, { entity: 'deals', name: 'po_number', label: 'PO number', type: 'text' });
+    await createCustomField(ws, { entity: 'contacts', name: 'shoe_size', label: 'Shoe size', type: 'number' });
+    await createCustomField(ws, { entity: 'companies', name: 'website_2', label: 'Second website', type: 'url' });
+    const contact = await createContact(ws, { firstName: 'Ana', lastName: 'Paz', email: 'ana-deal@dq.test' });
+    const company = await createCompany(ws, { name: 'Deal Co', domain: 'deal-dq.test' });
+    const mk = async (name: string, stageId: string, extra: Record<string, unknown> = {}) => {
+      const d = await createDeal(ws, { name, pipelineId: p.id, stageId, ...extra });
+      if (!d.ok) throw new Error('deal');
+      return d.deal.id;
+    };
+    // Fechas fijas lejos de hoy: el chequeo compara con el día que se le pasa.
+    const now = new Date('2026-06-15T12:00:00Z');
+    const late = await mk('Late renewal', open.id, { closeDate: '2026-06-14', contactIds: [contact.id] });
+    const lonely = await mk('Lonely deal', open.id, { closeDate: '2026-06-15' });
+    const spaced = await mk('Spaced', open.id, { closeDate: '2026-07-01', companyId: company.id, custom: { tier: 'Gold', po_number: 'PO 1' } });
+    const closed = await mk('Won long ago', won.id, { closeDate: '2020-01-01' });
+    await dirty('crm_deals', spaced, { name: '  Big  deal ', custom: JSON.stringify({ tier: 'Bronze', po_number: ' PO  77 ' }) });
+    await dirty('crm_contacts', contact.id, { custom: JSON.stringify({ shoe_size: 'cuarenta' }) });
+    await dirty('crm_companies', company.id, { custom: JSON.stringify({ website_2: 'see the other one' }) });
+
+    const key = (i: { id: string; field: string; kind: string }) => `${i.id}:${i.field}:${i.kind}`;
+    const issues = await formattingIssues(ws, getDb(), now);
+    expect(issues.map(key).sort()).toEqual(
+      [
+        `${late}:close_date:deal_close_past`,
+        `${lonely}:associations:deal_no_association`,
+        `${spaced}:name:whitespace`,
+        `${spaced}:custom.tier:option_invalid`,
+        `${spaced}:custom.po_number:whitespace`,
+        `${contact.id}:custom.shoe_size:value_invalid`,
+        `${company.id}:custom.website_2:value_invalid`,
+      ].sort(),
+    );
+    // El deal ganado no cuenta aunque su fecha sea vieja; la propia trae su nombre.
+    expect(issues.some((i) => i.id === closed)).toBe(false);
+    expect(issues.find((i) => i.field === 'custom.po_number')).toMatchObject({ label: 'PO number', value: ' PO  77 ', suggestion: 'PO 77', entity: 'deal' });
+
+    // Corregir uno (la propia) deja las otras propias como estaban; corregir todos arregla el nombre.
+    expect(await applyFixes(ws, { targets: [{ entity: 'deal', id: spaced, field: 'custom.po_number' }] }, 'admin@dq.test')).toEqual({ fixed: 1, failed: 0 });
+    let row = (await getDb().prepare('SELECT name, custom FROM crm_deals WHERE id = ?').get(spaced)) as { name: string; custom: string };
+    expect(JSON.parse(row.custom)).toEqual({ tier: 'Bronze', po_number: 'PO 77' });
+    expect(await applyFixes(ws, { kind: 'whitespace' }, 'admin@dq.test')).toEqual({ fixed: 1, failed: 0 });
+    row = (await getDb().prepare('SELECT name, custom FROM crm_deals WHERE id = ?').get(spaced)) as { name: string; custom: string };
+    expect(row.name).toBe('Big deal');
+    // Lo que se corrige a mano no se toca.
+    expect(await applyFixes(ws, { kind: 'option_invalid' }, 'admin@dq.test')).toEqual({ fixed: 0, failed: 0 });
+    expect(await applyFixes(ws, { kind: 'deal_close_past' }, 'admin@dq.test')).toEqual({ fixed: 0, failed: 0 });
+    // Queda en el historial del deal.
+    const hist = (await getDb()
+      .prepare("SELECT field, new_value FROM crm_property_events WHERE entity_id = ? AND field = 'name'")
+      .all(spaced)) as Array<{ field: string; new_value: string }>;
+    expect(hist).toEqual([{ field: 'name', new_value: 'Big deal' }]);
   });
 });
 

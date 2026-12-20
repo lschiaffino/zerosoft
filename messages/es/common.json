@@ -2241,5 +2241,14 @@
     "done": "Gracias. Recibimos tu reporte y lo vamos a revisar. Podés ignorar el email que te llegó.",
     "invalid": "Este link no es válido. Usá el link del pie del email que te llegó.",
     "rateLimited": "Se mandaron demasiados reportes desde esta red. Probá de nuevo en una hora."
+  },
+  "savedMedia": {
+    "attach": "Agregar foto, video o documento",
+    "help": "Sale junto con el texto, como las respuestas rápidas de WhatsApp Business. Hasta 4 MB.",
+    "change": "Cambiar",
+    "remove": "Quitar",
+    "tooLarge": "El archivo pesa más de 4 MB.",
+    "loadError": "No se pudo adjuntar el archivo de esa respuesta. Probá de nuevo.",
+    "withFile": "Con el archivo {name}"
   }
 }

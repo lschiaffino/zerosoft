@@ -1719,6 +1719,9 @@
     "howIos": "iPhone: Share in Safari, then Add to Home Screen. Notifications work from the installed app (iOS 16.4 or later).",
     "pushTitle": "Notifications",
     "pushIntro": "A notification when a chat assigned to you gets a message, or when someone assigns you a chat.",
+    "soundTitle": "Sound",
+    "soundLabel": "Play a sound when a message arrives",
+    "soundHelp": "On this browser. A short tone when a message arrives in a chat that is not muted, and the unread count on the tab. With the chat open in front of you it stays quiet.",
     "pushDisabled": "Push notifications are not configured on this server (VAPID keys).",
     "unsupported": "This browser does not support push notifications.",
     "onHere": "On in this browser",
@@ -1927,6 +1930,7 @@
       "pin": "Pin or unpin",
       "archive": "Archive or unarchive",
       "mute": "Mute or unmute",
+      "editLast": "Edit your last message (with the message field empty)",
       "mac": "On a Mac, Ctrl+Option or Cmd+Ctrl."
     },
     "readMore": "Read more",
@@ -2189,6 +2193,8 @@
     "phoneCopied": "Number copied",
     "groupInfo": "Group info",
     "exportChat": "Export chat",
+    "copyChatLink": "Copy link to chat",
+    "chatLinkCopied": "Link to chat copied",
     "selectMessages": "Select messages",
     "stickers": {
       "tab": "Stickers",

@@ -1,0 +1,151 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+
+/**
+ * Track › Search (como la búsqueda de Linear): issues por ID, título, descripción o comentarios, con el texto
+ * que coincide a la vista. / la abre desde una página sin lista, ⌘K la ofrece, Enter busca y J/K recorren.
+ */
+
+const uid = () => Math.random().toString(36).slice(2, 8);
+const SHOTS = process.env.E2E_SHOTS_DIR;
+
+async function shot(page: Page, name: string) {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+}
+
+async function ok<T>(res: ReturnType<APIRequestContext['post']>): Promise<T> {
+  const r = await res;
+  expect(r.ok(), await r.text()).toBeTruthy();
+  return (await r.json()) as T;
+}
+
+type Issue = { id: string; identifier: string };
+
+/** Tres issues que comparten una palabra única: en el título, en la descripción y en un comentario. */
+async function seed(request: APIRequestContext) {
+  const word = `zq${uid()}${uid()}`;
+  const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Search ${uid()}` } }));
+  const issue = (title: string, description?: string) => ok<Issue>(request.post(`/api/track/projects/${team.id}/issues`, { data: { title, ...(description ? { description } : {}) } }));
+  const byTitle = await issue(`El ${word} tarda al exportar`);
+  const byBody = await issue('Error al guardar', `Pasos:\n\n1. Abrir la factura\n2. Guardar\n\nEn el log aparece ${word} y la página queda en blanco.`);
+  const byComment = await issue('Página lenta');
+  await ok(request.post(`/api/track/issues/${byComment.id}/comments`, { data: { body: `Me pasa lo mismo desde ayer, con ${word} en la consola.` } }));
+  const none = await issue('Sin relación con la búsqueda');
+  return { word, team, byTitle, byBody, byComment, none };
+}
+
+async function blur(page: Page) {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.mouse.move(2, 2);
+}
+
+test.describe('Track: buscar issues por su texto', () => {
+  test('encuentra por título, descripción y comentario, con el extracto; Enter abre', async ({ page, request }) => {
+    const s = await seed(request);
+    await page.goto('/en/app/track/search');
+    const input = page.getByTestId('track-search-input');
+    await expect(input).toBeFocused();
+    await expect(page.getByTestId('track-search-hint')).toBeVisible();
+    await input.fill(s.word.toUpperCase());
+    await input.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/app/track/search\\?q=${s.word.toUpperCase()}`));
+    const hits = page.getByTestId('track-search-hit');
+    await expect(hits).toHaveCount(3);
+    await expect(page.locator(`a[href$="/app/track/issues/${s.none.id}"]`)).toHaveCount(0);
+
+    const hit = (id: string) => page.locator(`[data-testid="track-search-hit"][href$="/app/track/issues/${id}"]`);
+    // En el título: la palabra queda marcada ahí, sin extracto aparte.
+    await expect(hit(s.byTitle.id)).toHaveAttribute('data-match', 'title');
+    await expect(hit(s.byTitle.id).locator('mark')).toHaveText(s.word);
+    await expect(hit(s.byTitle.id).getByTestId('track-search-excerpt')).toHaveCount(0);
+    // En la descripción y en un comentario: el extracto dice dónde y marca la palabra.
+    await expect(hit(s.byBody.id)).toHaveAttribute('data-match', 'description');
+    await expect(hit(s.byBody.id).getByTestId('track-search-excerpt')).toContainText('En el log aparece');
+    await expect(hit(s.byBody.id).locator('mark')).toHaveText(s.word);
+    await expect(hit(s.byComment.id)).toHaveAttribute('data-match', 'comment');
+    await expect(hit(s.byComment.id).getByTestId('track-search-excerpt')).toContainText('Me pasa lo mismo');
+    await expect(page.getByTestId('track-search-count')).toContainText('3');
+    await shot(page, 'track-search-results');
+
+    // J baja por los resultados, K sube, / vuelve al campo y Enter abre el que tiene el foco.
+    await blur(page);
+    await page.keyboard.press('j');
+    await expect(hits.nth(0)).toBeFocused();
+    await page.keyboard.press('j');
+    await expect(hits.nth(1)).toBeFocused();
+    await page.keyboard.press('k');
+    await expect(hits.nth(0)).toBeFocused();
+    await page.keyboard.press('/');
+    await expect(input).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(hits.nth(0)).toBeFocused();
+    const firstId = (await hits.nth(0).getAttribute('href'))!.split('/').pop()!;
+    await page.keyboard.press('Enter');
+    await expect(page.locator(`[data-track-issue-id="${firstId}"]`)).toBeVisible();
+  });
+
+  test('el ID lleva al issue, sin resultados lo dice, y una letra sola no busca', async ({ page, request }) => {
+    const s = await seed(request);
+    await page.goto(`/en/app/track/search?q=${encodeURIComponent(s.byBody.identifier)}`);
+    const hits = page.getByTestId('track-search-hit');
+    await expect(hits.first()).toHaveAttribute('data-match', 'identifier');
+    await expect(hits.first()).toHaveAttribute('href', new RegExp(`/app/track/issues/${s.byBody.id}$`));
+    // El campo trae lo buscado (un link a una búsqueda se puede seguir editando).
+    await expect(page.getByTestId('track-search-input')).toHaveValue(s.byBody.identifier);
+
+    await page.goto(`/en/app/track/search?q=${encodeURIComponent(`nada-${uid()}-${uid()}`)}`);
+    await expect(hits).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /No issues match/ })).toBeVisible();
+
+    await page.goto('/en/app/track/search?q=a');
+    await expect(page.getByTestId('track-search-hint')).toBeVisible();
+    await expect(hits).toHaveCount(0);
+  });
+
+  test('/ abre Search desde una página sin lista, y en una lista sigue enfocando su búsqueda', async ({ page, request }) => {
+    const s = await seed(request);
+    await page.goto(`/en/app/track/issues/${s.byTitle.id}`);
+    await expect(page.locator(`[data-track-issue-id="${s.byTitle.id}"]`)).toBeVisible();
+    await expect(async () => {
+      await blur(page);
+      await page.keyboard.press('/');
+      await expect(page).toHaveURL(/\/app\/track\/search$/, { timeout: 3000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(page.getByTestId('track-search-input')).toBeFocused();
+
+    await page.goto(`/en/app/track/team/${s.team.id}`);
+    await expect(page.locator(`[data-issue-key="${s.byTitle.id}"]`).first()).toBeVisible();
+    await blur(page);
+    await page.keyboard.press('/');
+    await expect(page.getByTestId('track-search')).toBeFocused();
+    await expect(page).toHaveURL(/\/app\/track\/team\//);
+  });
+
+  test('⌘K ofrece buscar en descripciones y comentarios', async ({ page }) => {
+    await page.goto('/en/app/track/my-tasks');
+    await expect(page.getByTestId('track-my-tabs')).toBeVisible();
+    await blur(page);
+    await page.keyboard.press('ControlOrMeta+k');
+    const palette = page.locator('.cmdk');
+    await expect(palette).toBeVisible();
+    await page.keyboard.type('descriptions and comm');
+    await palette.getByRole('option', { name: /Search issue descriptions and comments/ }).click();
+    await expect(page).toHaveURL(/\/app\/track\/search$/);
+  });
+
+  test('a 390 px en oscuro: sin scroll lateral, campo y botón de 40 px, resultados tocables', async ({ browser, request, baseURL }) => {
+    const s = await seed(request);
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark', baseURL });
+    const page = await ctx.newPage();
+    await page.goto(`/en/app/track/search?q=${s.word}`);
+    await expect(page.getByTestId('track-search-hit')).toHaveCount(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    for (const id of ['track-search-input', 'track-search-submit']) {
+      const box = await page.getByTestId(id).boundingBox();
+      expect(box!.height, id).toBeGreaterThanOrEqual(40);
+    }
+    const hit = await page.getByTestId('track-search-hit').first().boundingBox();
+    expect(hit!.height).toBeGreaterThanOrEqual(44);
+    await shot(page, 'track-search-390-dark');
+    await ctx.close();
+  });
+});

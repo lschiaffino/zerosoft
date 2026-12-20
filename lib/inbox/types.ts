@@ -394,6 +394,8 @@ export interface SnippetDto {
   mine: boolean;
   /** De otra persona del equipo: su nombre (o email). */
   author?: string;
+  /** Foto, video o documento que sale con el texto (se baja por /api/inbox/snippets/<id>/media). */
+  media?: { name: string; type: string; size: number };
 }
 
 export type ScheduledStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'missed' | 'cancelled';

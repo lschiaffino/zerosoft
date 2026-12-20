@@ -38,6 +38,7 @@
     "saving": "Saving…",
     "saveTooLong": "Not saved: a block is over 20,000 characters. Split it into smaller blocks.",
     "saveFailed": "Couldn't save your changes.",
+    "subpageFailed": "Couldn't create the subpage. Try again.",
     "retrySave": "Retry",
     "saveConflict": "Not saved: someone else made newer changes.",
     "conflict": "Your changes could not be merged with someone else’s after several tries.",
@@ -65,7 +66,6 @@
     "headingPlaceholder": "Heading",
     "quotePlaceholder": "Empty quote",
     "languagePlaceholder": "Plain text",
-    "addRow": "+ row",
     "addColumn": "+ column",
     "format": {
       "bold": "Bold",
@@ -99,6 +99,8 @@
     },
     "commands": {
       "p": "Text",
+      "subpage": "Page",
+      "linkToPage": "Link to page",
       "h1": "Heading 1",
       "h2": "Heading 2",
       "h3": "Heading 3",
@@ -374,6 +376,7 @@
     "table": {
       "cell": "Row {row}, column {col}",
       "addColumn": "Add column",
+      "addRow": "Add row",
       "headerRow": "Header row",
       "headerColumn": "Header column",
       "actions": "Table actions",
@@ -382,7 +385,9 @@
       "colLeft": "Column left",
       "colRight": "Column right",
       "deleteRow": "Delete row",
-      "deleteColumn": "Delete column"
+      "deleteColumn": "Delete column",
+      "resizeColumn": "Resize column {col}",
+      "resizeHint": "Drag to resize. Double-click to fit the page again."
     }
   },
   "database": {
@@ -815,6 +820,7 @@
   },
   "mentions": {
     "noPages": "No pages",
+    "createPage": "New subpage “{title}”",
     "noMembers": "No members",
     "linkedFrom": "Linked from",
     "dates": "Dates",

@@ -145,7 +145,8 @@ export function useSendTray(threadId: string, onError?: (code: string) => void, 
 
   const patch = (key: string, p: Partial<TrayItem>) => setItems((l) => l.map((x) => (x.key === key ? { ...x, ...p } : x)));
 
-  const add = useCallback(async (files: File[]) => {
+  /** `firstCaption`: el pie del primero (lo escrito en el campo, o el texto de un snippet con archivo). */
+  const add = useCallback(async (files: File[], firstCaption?: string) => {
     // Lo que ya está en la bandeja no entra otra vez (pegar la misma captura dos veces).
     const fresh = await newFiles(files, itemsRef.current.map((x) => x.print));
     const room = MAX_FILES - itemsRef.current.length;
@@ -161,6 +162,7 @@ export function useSendTray(threadId: string, onError?: (code: string) => void, 
       print,
     }));
     if (!next.length) return;
+    if (firstCaption) next[0].caption = firstCaption;
     setItems((l) => [...l, ...next]);
     for (const it of next) if (it.type.startsWith('image/')) void measureImage(it.preview).then((d) => d && patch(it.key, d));
   }, []);

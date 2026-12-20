@@ -1719,6 +1719,9 @@
     "howIos": "iPhone: Compartir en Safari y después Agregar a inicio. Los avisos funcionan desde la app instalada (iOS 16.4 o más).",
     "pushTitle": "Notificaciones",
     "pushIntro": "Un aviso cuando llega un mensaje a un chat que tenés asignado, o cuando te asignan uno.",
+    "soundTitle": "Sonido",
+    "soundLabel": "Sonar cuando llega un mensaje",
+    "soundHelp": "En este navegador. Un tono corto cuando llega un mensaje a un chat que no está silenciado, y la cuenta de no leídos en la pestaña. Con el chat abierto y a la vista no suena.",
     "pushDisabled": "Las notificaciones push no están configuradas en este servidor (claves VAPID).",
     "unsupported": "Este navegador no tiene notificaciones push.",
     "onHere": "Activadas en este navegador",
@@ -1927,6 +1930,7 @@
       "pin": "Fijar o desfijar",
       "archive": "Archivar o desarchivar",
       "mute": "Silenciar o quitar silencio",
+      "editLast": "Editar tu último mensaje (con el campo del mensaje vacío)",
       "mac": "En Mac, Ctrl+Option o Cmd+Ctrl."
     },
     "readMore": "Leer más",
@@ -2189,6 +2193,8 @@
     "phoneCopied": "Número copiado",
     "groupInfo": "Info del grupo",
     "exportChat": "Exportar chat",
+    "copyChatLink": "Copiar link al chat",
+    "chatLinkCopied": "Link al chat copiado",
     "selectMessages": "Seleccionar mensajes",
     "stickers": {
       "tab": "Stickers",

@@ -102,7 +102,7 @@ test('Inbox: clic derecho en un chat abre el menú de WhatsApp en el puntero, co
   const box = (await menu(page).boundingBox())!;
   expect(Math.abs(box.x - at.x)).toBeLessThanOrEqual(2);
   expect(Math.abs(box.y - at.y)).toBeLessThanOrEqual(2);
-  await expect(menu(page).getByRole('menuitem')).toHaveText(['Open in new window', 'Mark read', 'Archive chat', 'Snooze…', 'Pin chat', 'Mute notifications', 'Add to Favorites', 'Mark as VIP', 'Add to folder', 'Contact info', 'Remove from Inbox']);
+  await expect(menu(page).getByRole('menuitem')).toHaveText(['Open in new window', 'Copy link to chat', 'Mark read', 'Archive chat', 'Snooze…', 'Pin chat', 'Mute notifications', 'Add to Favorites', 'Mark as VIP', 'Add to folder', 'Contact info', 'Remove from Inbox']);
   await expect(menu(page).getByRole('menuitem').first()).toBeFocused();
   await page.screenshot({ path: info.outputPath('inbox-menu-1280-light.png') });
 
@@ -142,7 +142,7 @@ test('Inbox: clic derecho en un chat abre el menú de WhatsApp en el puntero, co
   await page.keyboard.press('Shift+F10');
   await expect(menu(page)).toBeVisible();
   await expect(menu(page).getByRole('menuitem').first()).toBeFocused();
-  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowDown'); // "Posponer…" va antes de Fijar
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown'); // "Copiar link" y "Posponer…" van antes de Fijar
   await expect(menu(page).getByRole('menuitem', { name: 'Mute notifications' })).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(sub.getByRole('menuitem').first()).toBeFocused();
@@ -394,9 +394,9 @@ test('Lines: clic derecho en un chat abre su menú en el puntero, con exportar, 
   await expect(page).toHaveURL(/\/app\/lines\/inbox(\?|$)/);
   await page.screenshot({ path: info.outputPath('lines-menu-1280-light.png') });
 
-  // Exportar baja el CSV de ese chat.
+  // Exportar baja ese chat como el .txt de WhatsApp (el CSV queda en Detalles; ver wa-export-chat.spec.ts).
   const [download] = await Promise.all([page.waitForEvent('download'), menu(page).getByRole('menuitem', { name: 'Export chat' }).click()]);
-  expect(download.suggestedFilename()).toMatch(/\.csv$/);
+  expect(download.suggestedFilename()).toMatch(/\.txt$/);
 
   // Silenciar desde el menú: el cuadro de WhatsApp Web (8 horas, 1 semana o siempre).
   await rightClick(page, row);

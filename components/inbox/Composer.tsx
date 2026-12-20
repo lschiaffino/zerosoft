@@ -26,6 +26,8 @@ import ReceiptToggle from './ReceiptToggle';
 import { moveToBcc, replyAllAddsPeople, replyRecipients, swapIntroLine, type ReplySource } from '@/lib/inbox/reply-recipients';
 import MenuSelect from '@/components/ui/MenuSelect';
 import InstantReplies from './InstantReplies';
+import { fetchSavedMedia } from '@/lib/saved-reply-media-client';
+import { SavedMediaTag } from '@/components/ui/SavedMediaField';
 
 /** Correo: lo que hace falta para mostrar a quién va la respuesta (lo arma la conversación). */
 export interface ReplyContext {
@@ -228,6 +230,7 @@ const Composer = forwardRef<
     const field = slash.fieldsAfterInsert(next, before.length, before.length + filled.length);
     setText(next);
     setSnipQ(null);
+    attachSnippetMedia(s.id);
     requestAnimationFrame(() => {
       el?.focus();
       const pos = before.length + filled.length;
@@ -255,9 +258,20 @@ const Composer = forwardRef<
       setCaret(at);
     },
     commands: [...(commands ?? []), ...fieldCommands, ...aiCommands],
-    inserts: snippets.map((sn) => ({ id: sn.id, shortcut: sn.shortcut, title: sn.title, body: fillSnippet(sn.body, thread.title) })),
+    inserts: snippets.map((sn) => ({ id: sn.id, shortcut: sn.shortcut, title: sn.title, body: fillSnippet(sn.body, thread.title), ...(email && sn.media ? { media: sn.media } : {}) })),
     insertsLabel: t('snippets'),
+    onInsert: (ins) => attachSnippetMedia(ins.id),
   });
+
+  /** Un snippet con un archivo: en un correo, el archivo se suma a los adjuntos (como en Superhuman). */
+  function attachSnippetMedia(id: string) {
+    const sn = snippets.find((x) => x.id === id);
+    if (!email || !sn?.media) return;
+    void fetchSavedMedia(`/api/inbox/snippets/${encodeURIComponent(id)}/media`, sn.media).then(
+      (file) => att.add([file]),
+      () => onError('snippet_media'),
+    );
+  }
 
   const onChange = (v: string, caret: number) => {
     setText(v);
@@ -280,6 +294,7 @@ const Composer = forwardRef<
                 <span className="ib-snippet-title">{s.title}</span>
                 {s.shortcut && <span className="ib-snippet-key">;{s.shortcut}</span>}
                 <span className="ib-snippet-body">{s.body}</span>
+                {email && s.media && <SavedMediaTag name={s.media.name} />}
               </button>
             </li>
           ))}

@@ -1,6 +1,6 @@
 {
   "panels": { "list": "Cambiar el ancho de la lista de chats", "details": "Cambiar el ancho de la info del contacto", "hint": "Arrastrá para cambiar el ancho. Doble clic para volver al original." },
-  "rowMenu": { "label": "Opciones de {name}", "newWindow": "Abrir en otra ventana", "archive": "Archivar chat", "unarchive": "Desarchivar chat", "snooze": "Posponer…", "unsnooze": "Cancelar pospuesto", "pin": "Fijar chat", "unpin": "Dejar de fijar", "favorite": "Agregar a Favoritos", "unfavorite": "Quitar de Favoritos", "vip": "Marcar como VIP", "unvip": "Quitar de VIP", "mute": "Silenciar notificaciones", "unmute": "Activar notificaciones", "move": "Agregar a una carpeta", "contactInfo": "Info del contacto", "keepArchived": "Mantener archivado", "keepArchivedOff": "Dejar de mantener archivado", "groupInfo": "Info del grupo" },
+  "rowMenu": { "label": "Opciones de {name}", "newWindow": "Abrir en otra ventana", "copyLink": "Copiar link al chat", "linkCopied": "Link al chat copiado", "archive": "Archivar chat", "unarchive": "Desarchivar chat", "snooze": "Posponer…", "unsnooze": "Cancelar pospuesto", "pin": "Fijar chat", "unpin": "Dejar de fijar", "favorite": "Agregar a Favoritos", "unfavorite": "Quitar de Favoritos", "vip": "Marcar como VIP", "unvip": "Quitar de VIP", "mute": "Silenciar notificaciones", "unmute": "Activar notificaciones", "move": "Agregar a una carpeta", "contactInfo": "Info del contacto", "keepArchived": "Mantener archivado", "keepArchivedOff": "Dejar de mantener archivado", "groupInfo": "Info del grupo" },
   "nav": { "inbox": "Bandeja", "reply": "Por responder", "waiting": "Esperando", "internal": "Internos", "snoozed": "Pospuestos", "scheduled": "Programados", "drafts": "Borradores", "done": "Archivados", "removed": "Sacados de Inbox", "compose": "Mensaje nuevo", "analytics": "Analítica", "contacts": "Contactos", "shared": "Compartidos conmigo" },
   "views": {
     "inbox": "Bandeja",
@@ -641,6 +641,8 @@
       "title": "Avisos",
       "label": "Avisarme de los mensajes nuevos de WhatsApp",
       "help": "En este navegador y en los otros donde prendiste los avisos, con el nombre del chat y el mensaje. Los chats silenciados no avisan. Tocar el aviso abre el chat.",
+      "soundLabel": "Sonar cuando llega un WhatsApp",
+      "soundHelp": "En este navegador. Un tono corto cuando llega un WhatsApp a un chat que no está silenciado, y la cuenta de no leídos en la pestaña. Con el chat abierto y a la vista no suena.",
       "serverOff": "Este servidor no tiene los avisos push configurados.",
       "denied": "El navegador bloqueó los avisos. Permitilos para este sitio y probá de nuevo.",
       "unsupported": "Este navegador no puede recibir avisos. En el iPhone, primero agregá zerosoft a la pantalla de inicio.",
