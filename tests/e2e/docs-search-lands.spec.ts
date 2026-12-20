@@ -66,9 +66,10 @@ test('Docs: buscar una frase abre la página en el bloque donde está', async ({
   // Enter: abre la página en ese bloque, a la vista y marcado.
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/en/app/docs/${minuta.id}#target$`));
-  await expect(block(page, 'target')).toBeInViewport();
   await expect(block(page, 'target')).toHaveClass(/is-linked/);
+  await expect(block(page, 'target')).toBeInViewport();
   await expect(block(page, 'top')).not.toBeInViewport();
+  expect(Math.abs((await page.getByRole('banner').first().boundingBox())!.y)).toBeLessThanOrEqual(1);
   await shot(page, 'landed');
 
   // En la página ya abierta: no navega, sube hasta el bloque.
@@ -77,15 +78,15 @@ test('Docs: buscar una frase abre la página en el bloque donde está', async ({
   await page.keyboard.press('Enter');
   await expect(again).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/en/app/docs/${minuta.id}#top$`));
-  await expect(block(page, 'top')).toBeInViewport();
   await expect(block(page, 'top')).toHaveClass(/is-linked/);
+  await expect(block(page, 'top')).toBeInViewport();
 
   // Lo buscado está dentro de un toggle cerrado: se marca el toggle, que es lo que se ve.
   const third = await search(page, `presupuesto ${tag} oculto`);
   await expect(third.getByRole('option').first().locator('.docs-switcher-snippet')).toContainText(`presupuesto ${tag} oculto`);
   await page.keyboard.press('Enter');
-  await expect(block(page, 'tg')).toBeInViewport();
   await expect(block(page, 'tg')).toHaveClass(/is-linked/);
+  await expect(block(page, 'tg')).toBeInViewport();
 
   // Esc cierra la búsqueda; un resultado por título abre la página sin ancla.
   const fourth = await search(page, 'Suelta');
@@ -117,5 +118,8 @@ test('Docs: la búsqueda en el teléfono entra en la pantalla y lleva al bloque'
   await option.click();
   await expect(page).toHaveURL(new RegExp(`/en/app/docs/${doc.id}#target$`));
   await expect(block(page, 'target')).toBeInViewport();
+  // Solo se desplazó el contenido: la barra de la app sigue arriba, sin un hueco encima.
+  expect(Math.abs((await page.getByRole('banner').first().boundingBox())!.y)).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await shot(page, 'landed-390');
 });
