@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Intercom',
   alsoCompared: ['Crisp'],
-  lastReviewed: '2026-12-14',
+  lastReviewed: '2026-12-20',
   areas: [
     { id: 'core', label: { en: 'Inbox and conversations', es: 'Bandeja y conversaciones', pt: 'Caixa de entrada e conversas' } },
     { id: 'collaboration', label: { en: 'Collaboration', es: 'Colaboración', pt: 'Colaboração' } },
@@ -82,8 +82,8 @@ const parity: ProductParity = {
       id: 'priority-levels',
       area: 'core',
       label: { en: 'Conversation priority', es: 'Prioridad de la conversación', pt: 'Prioridade da conversa' },
-      detail: { en: 'Four levels (low, medium, high, urgent); Intercom has five', es: 'Cuatro niveles (baja, media, alta, urgente); Intercom tiene cinco', pt: 'Quatro níveis (baixa, média, alta, urgente); o Intercom tem cinco' },
-      status: 'partial',
+      detail: { en: 'Low, medium, high and urgent: the same four levels as Intercom, which also has a "none" state and starts there. Ours starts at medium. Our API returns all four; the stable Intercom API only says priority or not', es: 'Baja, media, alta y urgente: los mismos cuatro niveles que Intercom, que además tiene un estado "ninguna" y arranca ahí. La nuestra arranca en media. Nuestra API devuelve los cuatro; la API estable de Intercom solo dice prioritaria o no', pt: 'Baixa, média, alta e urgente: os mesmos quatro níveis do Intercom, que também tem um estado "nenhuma" e começa nele. A nossa começa em média. Nossa API devolve os quatro; a API estável do Intercom só diz prioritária ou não' },
+      status: 'have',
       competitorHas: true,
     },
     {
@@ -121,7 +121,7 @@ const parity: ProductParity = {
       id: 'tickets',
       area: 'core',
       label: { en: 'Tickets (customer, back office, tracker)', es: 'Tickets (cliente, back office, tracker)', pt: 'Tickets (cliente, back office, tracker)' },
-      detail: { en: 'Track issues work as tracker tickets: several conversations hang from one issue and each shows its status. There are no ticket types, customer ticket portal or automatic reply to everyone when it closes', es: 'Los issues de Track hacen de tracker tickets: varias conversaciones cuelgan de un issue y cada una muestra su estado. No hay tipos de ticket, portal de tickets del cliente ni respuesta automática a todos al cerrarlo', pt: 'As issues do Track funcionam como tracker tickets: várias conversas ficam sob uma issue e cada uma mostra o status. Não há tipos de ticket, portal de tickets do cliente nem resposta automática a todos ao fechar' },
+      detail: { en: 'Track issues work as tracker tickets: several conversations hang from one issue, each shows its status, and you can reply to all of them from the issue. There are no ticket types, customer tickets or automatic reply when it closes', es: 'Los issues de Track hacen de tracker tickets: varias conversaciones cuelgan de un issue, cada una muestra su estado y podés responderles a todas desde el issue. No hay tipos de ticket, tickets de cliente ni respuesta automática al cerrarlo', pt: 'As issues do Track funcionam como tracker tickets: várias conversas ficam sob uma issue, cada uma mostra o status e dá para responder a todas pela issue. Não há tipos de ticket, tickets de cliente nem resposta automática ao fechar' },
       status: 'partial',
       competitorHas: true,
     },
@@ -343,6 +343,7 @@ const parity: ProductParity = {
       id: 'social-channels',
       area: 'channels',
       label: { en: 'WhatsApp, Instagram, Messenger and SMS', es: 'WhatsApp, Instagram, Messenger y SMS', pt: 'WhatsApp, Instagram, Messenger e SMS' },
+      detail: { en: 'Chat handles the web messenger and email. WhatsApp lives in the separate Inbox app and does not reach this inbox. No Instagram, Facebook Messenger or SMS', es: 'Chat atiende el messenger web y el email. WhatsApp está en la app Inbox, aparte, y no llega a esta bandeja. Sin Instagram, Facebook Messenger ni SMS', pt: 'O Chat atende o messenger web e o email. O WhatsApp fica no app Inbox, separado, e não chega a esta caixa. Sem Instagram, Facebook Messenger nem SMS' },
       status: 'missing',
       competitorHas: true,
       weight: 2,
@@ -678,7 +679,7 @@ const parity: ProductParity = {
       area: 'realtime-ux',
       label: { en: 'Visitor context panel', es: 'Panel de contexto del visitante', pt: 'Painel de contexto do visitante' },
       detail: { en: 'Page, referrer, browser, language, form answers and CRM contact in one panel', es: 'Página, referrer, navegador, idioma, formulario y contacto del CRM en un panel', pt: 'Página, referrer, navegador, idioma, formulário e contato do CRM em um painel' },
-      status: 'better',
+      status: 'have',
       competitorHas: true,
     },
     {
