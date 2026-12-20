@@ -46,6 +46,8 @@ const KNOWN_ERRORS = new Set([
   'not_running',
   'not_found',
   'issue_not_found',
+  'gh_issue_not_found',
+  'github_no_issues',
   'rate_limited',
   'invalid_input',
   'network',
