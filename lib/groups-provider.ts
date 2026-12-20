@@ -295,6 +295,12 @@ export type InboundEvent =
   | { type: 'contact'; chatId: string; name?: string; pictureUrl?: string; lid?: string; phone?: string; saved?: string }
   /** El chat se archivó o se sacó de archivados en WhatsApp (Evolution: CHATS_UPDATE / CHATS_UPSERT con `archived`). */
   | { type: 'archive'; chatId: string; archived: boolean }
+  /**
+   * El chat se marcó como leído o como no leído en el teléfono (Evolution: CHATS_UPDATE con `unreadCount` 0 o -1).
+   * Abrir un chat 1:1 en el teléfono no pasa por acá: llega como el estado `read` de un mensaje recibido
+   * (lib/wa-phone-read.ts).
+   */
+  | { type: 'read'; chatId: string; read: boolean }
   /** El contacto escribe, graba un audio, está en línea o se fue (Evolution: PRESENCE_UPDATE). */
   | { type: 'presence'; chatId: string; who: string; state: 'composing' | 'recording' | 'available' | 'unavailable' | 'paused' }
   | {

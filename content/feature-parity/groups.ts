@@ -182,6 +182,13 @@ const parity: ProductParity = {
         'Desligado por padrão; escolha 5, 10, 20 ou 30 segundos em Configurações › Aparência › Exibição (por pessoa, o mesmo no Inbox). Um texto aparece na conversa na hora e espera; uma barra acima do campo conta os segundos com Desfazer (o texto e a citação voltam para o campo e nada chega ao WhatsApp), Enviar agora, e Ctrl ou ⌘+Z com o campo vazio. Arquivos, notas de voz, figurinhas e notas internas saem na hora. Fechar a aba com algo esperando pede confirmação',
       ],
     }),
+    row('phone-read-sync', 'inbox', ['Read on the phone, read here', 'Leído en el teléfono, leído acá', 'Lido no celular, lido aqui'], 'partial', {
+      detail: [
+        'Opening a 1:1 chat on the phone clears its unread count here, live, and "Mark as read" or "Mark as unread" on the phone does the same for chats and groups. Not yet: a group you only read on the phone stays unread here until you open or answer it (WhatsApp does not report it to linked devices through the gateway). Tested against a simulated gateway; not yet tried with a real number.',
+        'Abrir un chat 1:1 en el teléfono le saca los no leídos acá, en vivo, y "Marcar como leído" o "Marcar como no leído" en el teléfono hace lo mismo en chats y grupos. Todavía no: un grupo que solo leíste en el teléfono sigue sin leer acá hasta que lo abrís o lo respondés (WhatsApp no lo avisa a los dispositivos vinculados por el gateway). Probado con un gateway simulado; todavía no con un número real.',
+        'Abrir uma conversa 1:1 no celular zera as não lidas aqui, ao vivo, e "Marcar como lida" ou "Marcar como não lida" no celular faz o mesmo em conversas e grupos. Ainda não: um grupo que você só leu no celular continua não lido aqui até abrir ou responder (o WhatsApp não avisa os dispositivos vinculados pelo gateway). Testado com um gateway simulado; ainda não com um número real.',
+      ],
+    }),
     row('reactions', 'inbox', ['Reactions', 'Reacciones', 'Reações'], 'partial', {
       detail: [
         'Any emoji, and a click on the reactions shows who reacted (photo, name, number hidden for people who cannot see numbers) and removes your own; the box and the phone sheet follow the five looks (glass in Liquid, a square window in Retro). Tested against a simulated gateway; not yet tried with real WhatsApp',
@@ -370,6 +377,13 @@ const parity: ProductParity = {
         'The WhatsApp Web shortcuts too (Ctrl+Alt+Shift+U, P, E, M and F, Ctrl+Alt+/, Ctrl+Alt+N and Ctrl+Alt+Tab), also while typing. J/K, R, N, E, A, T and Cmd+K across the suite. With a chat open, Cmd+K lists the actions of that chat first (assign, team, close, label, note, ticket, mute, pin, archive, details and more, with their options), the same as the / menu, plus Search messages',
         'También los atajos de WhatsApp Web (Ctrl+Alt+Shift+U, P, E, M y F, Ctrl+Alt+/, Ctrl+Alt+N y Ctrl+Alt+Tab), también mientras escribís. J/K, R, N, E, A, T y Cmd+K en toda la suite. Con un chat abierto, Cmd+K muestra primero las acciones de ese chat (asignar, equipo, cerrar, etiqueta, nota, ticket, silenciar, fijar, archivar, detalles y más, con sus opciones), las mismas del menú /, y Buscar mensajes',
         'Também os atalhos do WhatsApp Web (Ctrl+Alt+Shift+U, P, E, M e F, Ctrl+Alt+/, Ctrl+Alt+N e Ctrl+Alt+Tab), também enquanto você digita. J/K, R, N, E, A, T e Cmd+K em toda a suíte. Com uma conversa aberta, o Cmd+K mostra primeiro as ações dessa conversa (atribuir, equipe, fechar, etiqueta, nota, ticket, silenciar, fixar, arquivar, detalhes e mais, com suas opções), as mesmas do menu /, e Pesquisar mensagens',
+      ],
+    }),
+    row('tab-unread-sound', 'inbox', ['Unread count on the tab and a sound for new messages', 'Cuenta de no leídos en la pestaña y sonido de mensaje nuevo', 'Contagem de não lidas na aba e som de mensagem nova'], 'have', {
+      detail: [
+        'Like WhatsApp Web with the tab in the background: the unread count in the tab title and on its icon, and a short tone when a message arrives in a chat that is not muted. The tone can be turned off per browser (Settings › Apps). Not yet: a different tone per chat.',
+        'Como WhatsApp Web con la pestaña atrás: la cuenta de no leídos en el título de la pestaña y sobre su ícono, y un tono corto cuando llega un mensaje a un chat que no está silenciado. El tono se apaga por navegador (Ajustes › Apps). Todavía no: un tono distinto por chat.',
+        'Como o WhatsApp Web com a aba em segundo plano: a contagem de não lidas no título da aba e sobre o ícone, e um tom curto quando chega uma mensagem em uma conversa que não está silenciada. O tom se desliga por navegador (Ajustes › Apps). Ainda não: um tom diferente por conversa.',
       ],
     }),
     row('calls', 'inbox', ['Voice calls with recording', 'Llamadas de voz con grabación', 'Chamadas de voz com gravação'], 'partial', {
