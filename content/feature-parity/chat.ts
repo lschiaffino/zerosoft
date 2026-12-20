@@ -620,7 +620,7 @@ const parity: ProductParity = {
       id: 'import-from-competitor',
       area: 'import-export',
       label: { en: 'Import from Intercom or Crisp', es: 'Importar desde Intercom o Crisp', pt: 'Importar do Intercom ou Crisp' },
-      detail: { en: 'Upload the JSON of the Intercom or Crisp API to a widget: people, messages and status, without duplicates. Tested with the payloads in their docs, not with a real account. No direct connection, attachments or internal notes', es: 'Subís el JSON de la API de Intercom o Crisp a un widget: personas, mensajes y estado, sin duplicar. Probado con los payloads de sus docs, no con una cuenta real. No hay conexión directa, adjuntos ni notas internas', pt: 'Envie o JSON da API do Intercom ou Crisp para um widget: pessoas, mensagens e status, sem duplicar. Testado com os payloads das docs, não com uma conta real. Não há conexão direta, anexos nem notas internas' },
+      detail: { en: 'Upload the JSON of the Intercom or Crisp API to a widget: people, messages, internal notes, who wrote each reply and status, without duplicates. Tested with the payloads in their docs, not with a real account. No direct connection or attachments', es: 'Subís el JSON de la API de Intercom o Crisp a un widget: personas, mensajes, notas internas, quién escribió cada respuesta y estado, sin duplicar. Probado con los payloads de sus docs, no con una cuenta real. No hay conexión directa ni adjuntos', pt: 'Envie o JSON da API do Intercom ou Crisp para um widget: pessoas, mensagens, notas internas, quem escreveu cada resposta e status, sem duplicar. Testado com os payloads das docs, não com uma conta real. Não há conexão direta nem anexos' },
       status: 'partial',
       competitorHas: true,
     },

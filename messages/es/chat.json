@@ -224,6 +224,7 @@
     "noMessages": "Aún no hay mensajes.",
     "visitor": "Visitante",
     "you": "Tú",
+    "team": "Equipo",
     "system": "Sistema",
     "bot": "Bot",
     "priorities": {
@@ -1104,12 +1105,13 @@
   },
   "importer": {
     "title": "Importar conversaciones",
-    "sub": "Traé tu historial de Intercom o Crisp con el JSON de sus APIs. Lo importado no dispara reglas ni bot, e importar dos veces el mismo archivo no duplica.",
+    "sub": "Traé tu historial de Intercom o Crisp con el JSON de sus APIs, con las notas internas. Lo importado no dispara reglas ni bot, e importar dos veces el mismo archivo no duplica.",
     "widget": "Al widget",
     "file": "Archivo JSON",
     "fileHelp": "Intercom: resultados de GET /conversations/'{id}'. Crisp: conversaciones con session_id y messages. Hasta 4 MB por archivo (partí los más grandes) y 2.000 conversaciones.",
     "submit": "Importar",
     "done": "{imported} importadas, {skipped} ya estaban, {messages} mensajes.",
+    "notes": "{count, plural, one {# nota interna, solo la ve tu equipo.} other {# notas internas, solo las ve tu equipo.}}",
     "invalid_file": "Ese archivo no es JSON válido.",
     "nothing_to_import": "En ese archivo no hay conversaciones de Intercom o Crisp con mensajes.",
     "file_too_large": "El archivo pasa los 4 MB. Partilo e importá cada parte.",
