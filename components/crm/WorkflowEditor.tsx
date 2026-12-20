@@ -12,11 +12,14 @@ import {
   DELAY_UNITS,
   MAX_BACKFILL_ENROLL,
   MAX_DATE_OFFSET_DAYS,
+  MAX_DELAY_DAYS,
   MAX_FILTERS,
   MAX_FILTER_GROUPS,
   WAIT_EVENTS,
   conditionGroup,
   delayMode,
+  delayTooLong,
+  delayUnitMax,
   isWaitEvent,
   normalizeFilterGroups,
   waitEventTakesField,
@@ -1672,8 +1675,15 @@ function DelayConfig({
 }) {
   const t = useTranslations('crm.workflows');
   const mode = delayMode(config);
-  const req = (k: string, fid: string) => (missing.includes(k) ? { 'aria-invalid': true as const, 'aria-describedby': `${fid}-err` } : {});
-  const reqMsg = (k: string) => (missing.includes(k) ? t('problems.required') : undefined);
+  // Una espera de más de un año: se guarda igual y espera el año; el campo lo avisa (antes se cortaba en silencio).
+  const amountUnit = safeString(config.unit) || 'days';
+  const timeoutUnit = safeString(config.timeoutUnit) || DEFAULT_EVENT_TIMEOUT.unit;
+  const tooLong: Record<string, boolean> = {
+    amount: delayTooLong(config.amount, amountUnit),
+    timeoutAmount: delayTooLong(config.timeoutAmount ?? DEFAULT_EVENT_TIMEOUT.amount, timeoutUnit),
+  };
+  const req = (k: string, fid: string) => (missing.includes(k) || tooLong[k] ? { 'aria-invalid': true as const, 'aria-describedby': `${fid}-err` } : {});
+  const reqMsg = (k: string) => (missing.includes(k) ? t('problems.required') : tooLong[k] ? t('delay.tooLong', { days: MAX_DELAY_DAYS }) : undefined);
   const tz = waitTimeZone(config.tz);
   const switchMode = (next: DelayMode) => {
     if (next === mode) return;
@@ -1722,6 +1732,7 @@ function DelayConfig({
                 className="input data"
                 type="number"
                 min={1}
+                max={delayUnitMax(amountUnit)}
                 {...req('amount', id('amount'))}
                 value={safeString(config.amount)}
                 onChange={(e) => onChange({ amount: e.target.value === '' ? '' : Number(e.target.value) })}
@@ -1843,6 +1854,7 @@ function DelayConfig({
                 className="input data"
                 type="number"
                 min={1}
+                max={delayUnitMax(timeoutUnit)}
                 {...req('timeoutAmount', id('tamount'))}
                 value={safeString(config.timeoutAmount ?? DEFAULT_EVENT_TIMEOUT.amount)}
                 onChange={(e) => onChange({ timeoutAmount: e.target.value === '' ? '' : Number(e.target.value) })}
