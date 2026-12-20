@@ -249,7 +249,8 @@
 .tp-cycle-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .tp-cycle-top .tp-crumbs { min-width: 0; flex: 1 1 auto; }
 .tp-cycle-navs { display: flex; gap: 2px; flex: none; }
-.tp-cycle-nav { min-width: 40px; min-height: 40px; font-size: 1.125rem; line-height: 1; text-decoration: none; }
+.tp-cycle-nav { min-width: 40px; min-height: 40px; text-decoration: none; }
+.tp-cycle-nav-previous svg { transform: rotate(180deg); }
 .tp-cycle-nav.is-off { opacity: 0.35; pointer-events: none; }
 .tp-cycle-state { font-size: 0.8125rem; font-weight: 600; color: var(--brand-gray-1); }
 .tp-cycle-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; font-size: 0.8125rem; color: var(--brand-gray-1); min-width: 0; }
@@ -258,6 +259,10 @@
 .track-team-meta-link:hover { color: var(--ink); text-decoration: underline; }
 .track-team-meta-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .tp-cycle-progress { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding-top: 12px; }
+/* Siete cifras: cuatro por fila en pantallas anchas (no seis y una suelta). */
+@media (min-width: 900px) {
+  .tp-cycle-progress .tp-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .tp-cycle-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .tp-cycle-person { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(96px, 180px); align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 0.8125rem; }
 .tp-cycle-person:first-child { border-top: 0; }

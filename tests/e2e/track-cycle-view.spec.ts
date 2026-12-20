@@ -152,7 +152,18 @@ test.describe('Track: el cycle es una vista de trabajo', () => {
     await expect(page.getByTestId('tp-cycle-state')).toBeVisible();
     const inCycle = await create(`Planeado ${uid()}`);
     expect(inCycle.cycle_id).toBe(upcoming.id);
-    await expect(page.locator(`[data-issue-key="${inCycle.id}"]`).first()).toBeVisible();
+    const row = page.locator(`tr[data-issue-row][data-issue-key="${inCycle.id}"]`);
+    await expect(row).toBeVisible();
+
+    // ⇧C desde la vista del cycle pasa el issue a otro cycle del team, y sale de esta lista en el momento.
+    await row.hover();
+    await expect(async () => {
+      if (!(await page.locator('.cmdk').isVisible())) await page.keyboard.press('Shift+C');
+      await expect(page.locator('.cmdk')).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await page.locator('.cmdk').getByRole('option', { name: /Sprint dos/ }).click();
+    await expect.poll(async () => ((await (await request.get(`/api/track/issues/${inCycle.id}`)).json()) as Issue).cycle_id).toBe(s.cycle.id);
+    await expect(row).toHaveCount(0);
 
     // Desde la lista del team, con un cycle en curso: el issue nuevo no entra solo a ningún cycle.
     await page.goto(`/en/app/track/team/${s.team.id}`);

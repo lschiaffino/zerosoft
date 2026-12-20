@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { Link, useRouter } from '@/i18n/navigation';
+import Icon from '@/components/app/icons';
 import KeyPicker from '@/components/track/KeyPicker';
 import TrackIcon from '@/components/track/TrackIcon';
 import { isTypingTarget } from '@/components/track/trackCommands';
@@ -264,6 +265,8 @@ export function CycleDetail({ cycleId, userId, canDelete = false }: { cycleId: s
   const scope = useMemo(() => (teamId ? { projectId: teamId, cycleId } : null), [teamId, cycleId]);
   const createTeamIds = useMemo(() => (teamId ? [teamId] : []), [teamId]);
   const createDefaults = useMemo(() => ({ cycleId }), [cycleId]);
+  const teamCycleList = data?.cycles;
+  const teamCycles = useMemo(() => (teamId && teamCycleList ? { projectId: teamId, cycles: teamCycleList } : undefined), [teamId, teamCycleList]);
 
   if (state === 'loading') return <LoadingRows rows={5} />;
   if (state === 'missing') return <EmptyState title={t('cycles.notFound')} action={{ label: t('cycles.back'), href: '/app/track/cycles' }} />;
@@ -288,17 +291,17 @@ export function CycleDetail({ cycleId, userId, canDelete = false }: { cycleId: s
         ? t('cycles.startsIn', { count: Math.max(1, daysBetween(today, start)) })
         : null;
   const neighbour = (c: { id: string; name: string } | null, dir: 'previous' | 'next') => {
-    const arrow = <span aria-hidden="true">{dir === 'previous' ? '‹' : '›'}</span>;
+    const arrow = <Icon name="chevronRight" size={14} />;
     if (!c) {
       return (
-        <span className="btn btn-ghost btn-sm btn-icon tp-cycle-nav is-off" aria-hidden="true">
+        <span className={`btn btn-ghost btn-sm btn-icon tp-cycle-nav tp-cycle-nav-${dir} is-off`} aria-hidden="true">
           {arrow}
         </span>
       );
     }
     const label = t(dir === 'previous' ? 'cycles.previousCycle' : 'cycles.nextCycle', { name: c.name });
     return (
-      <Link href={`/app/track/cycles/${c.id}`} className="btn btn-ghost btn-sm btn-icon tp-cycle-nav" aria-label={label} title={label} data-testid={`tp-cycle-${dir}`}>
+      <Link href={`/app/track/cycles/${c.id}`} className={`btn btn-ghost btn-sm btn-icon tp-cycle-nav tp-cycle-nav-${dir}`} aria-label={label} title={label} data-testid={`tp-cycle-${dir}`}>
         {arrow}
       </Link>
     );
@@ -354,6 +357,7 @@ export function CycleDetail({ cycleId, userId, canDelete = false }: { cycleId: s
         defaults={CYCLE_LIST_DEFAULTS}
         createTeamIds={createTeamIds}
         createDefaults={createDefaults}
+        teamCycles={teamCycles}
         canDelete={canDelete}
         tabs={tabs}
         empty={{ title: t('cycles.noIssues'), body: t('cycles.noIssuesBody') }}

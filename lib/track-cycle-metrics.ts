@@ -31,6 +31,15 @@ export interface CycleMetricsResult extends CycleMetrics {
   /** El cycle anterior y el siguiente del team, para pasar de uno a otro. */
   previous: { id: string; name: string } | null;
   next: { id: string; name: string } | null;
+  /** Los cycles del team, del más viejo al más nuevo: el composer y "mover a otro cycle" los ofrecen desde la vista. */
+  cycles: CycleOption[];
+}
+
+export interface CycleOption {
+  id: string;
+  name: string;
+  start_at: string;
+  end_at: string;
 }
 
 export interface CycleAssigneeLoad {
@@ -61,14 +70,19 @@ export function sortAssigneeLoad(rows: CycleAssigneeLoad[]): CycleAssigneeLoad[]
   return [...rows].sort((a, b) => Number(a.id === null) - Number(b.id === null) || b.total - a.total || (a.name ?? '').localeCompare(b.name ?? ''));
 }
 
-/** Vecinos de un cycle en su team, por fecha de inicio. */
-async function cycleNeighbours(cycle: TrackCycleRow): Promise<Pick<CycleMetricsResult, 'previous' | 'next'>> {
-  const db = getDb();
-  const [previous, next] = (await Promise.all([
-    db.prepare('SELECT id, name FROM track_cycles WHERE project_id = ? AND start_at < ? ORDER BY start_at DESC LIMIT 1').get(cycle.project_id, cycle.start_at),
-    db.prepare('SELECT id, name FROM track_cycles WHERE project_id = ? AND start_at > ? ORDER BY start_at ASC LIMIT 1').get(cycle.project_id, cycle.start_at),
-  ])) as Array<{ id: string; name: string } | undefined>;
-  return { previous: previous ?? null, next: next ?? null };
+/** Los cycles del team (hasta 200, los más nuevos), del más viejo al más nuevo. */
+async function teamCycleOptions(projectId: string): Promise<CycleOption[]> {
+  const rows = (await getDb()
+    .prepare('SELECT id, name, start_at, end_at FROM track_cycles WHERE project_id = ? ORDER BY start_at DESC LIMIT 200')
+    .all(projectId)) as CycleOption[];
+  return rows.reverse();
+}
+
+/** Vecinos de un cycle entre los de su team (ordenados por inicio). */
+export function cycleNeighbours(cycles: readonly CycleOption[], cycleId: string): Pick<CycleMetricsResult, 'previous' | 'next'> {
+  const i = cycles.findIndex((c) => c.id === cycleId);
+  const pick = (c: CycleOption | undefined) => (c ? { id: c.id, name: c.name } : null);
+  return i < 0 ? { previous: null, next: null } : { previous: pick(cycles[i - 1]), next: pick(cycles[i + 1]) };
 }
 
 function inClause(n: number): string {
@@ -170,7 +184,7 @@ export async function cycleMetrics(cycle: TrackCycleRow, today: string): Promise
   const state = stateOf(cycle, today);
   // Cycle por empezar: el alcance es lo cargado hoy (el burn-up todavía no tiene días).
   const scope = state === 'upcoming' ? metrics.scope || (await upcomingScope(cycle, metrics.byPoints)) : metrics.scope;
-  const [byAssignee, neighbours] = await Promise.all([cycleAssigneeLoad(cycle.id), cycleNeighbours(cycle)]);
+  const [byAssignee, cycles] = await Promise.all([cycleAssigneeLoad(cycle.id), teamCycleOptions(cycle.project_id)]);
   return {
     ...metrics,
     scope,
@@ -180,7 +194,8 @@ export async function cycleMetrics(cycle: TrackCycleRow, today: string): Promise
     capacityPercent: capacityPercent(scope, vel),
     history,
     byAssignee,
-    ...neighbours,
+    ...cycleNeighbours(cycles, cycle.id),
+    cycles,
   };
 }
 

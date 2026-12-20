@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCycle, createIssue, createProject, listAllIssues, listStatuses } from '@/lib/track-data';
 import { runAsTrackViewer } from '@/lib/track-access';
-import { cycleAssigneeLoad, cycleMetrics, sortAssigneeLoad } from '@/lib/track-cycle-metrics';
+import { cycleAssigneeLoad, cycleMetrics, cycleNeighbours, sortAssigneeLoad } from '@/lib/track-cycle-metrics';
 import { cycleListSignature } from '@/lib/track-cycle-view';
 import { listQuery } from '@/lib/track-issue-list';
 import { EMPTY_FILTERS } from '@/lib/track-filter';
@@ -79,10 +79,20 @@ describe('track: el cycle como vista de trabajo', () => {
     expect(mid.previous).toEqual({ id: first.id, name: 'Sprint 1' });
     expect(mid.next).toEqual({ id: third.id, name: 'Sprint 3' });
     expect(mid.byAssignee.reduce((n, r) => n + r.total, 0)).toBe(4);
+    // Los cycles del team, del más viejo al más nuevo: el composer y "mover a otro cycle" los ofrecen.
+    expect(mid.cycles.map((c) => c.name)).toEqual(['Sprint 1', 'Sprint 2', 'Sprint 3']);
+    expect(mid.cycles[1]).toEqual({ id: second.id, name: 'Sprint 2', start_at: second.start_at, end_at: second.end_at });
     const start = await cycleMetrics(first, '2026-01-20');
     expect(start.previous).toBeNull();
     expect(start.next).toEqual({ id: second.id, name: 'Sprint 2' });
     expect((await cycleMetrics(third, '2026-01-20')).next).toBeNull();
+  });
+
+  it('cycleNeighbours: el anterior y el siguiente en la lista; un cycle que no está no tiene vecinos', () => {
+    const list = ['a', 'b', 'c'].map((id) => ({ id, name: id.toUpperCase(), start_at: '', end_at: '' }));
+    expect(cycleNeighbours(list, 'b')).toEqual({ previous: { id: 'a', name: 'A' }, next: { id: 'c', name: 'C' } });
+    expect(cycleNeighbours(list, 'a')).toEqual({ previous: null, next: { id: 'b', name: 'B' } });
+    expect(cycleNeighbours(list, 'zz')).toEqual({ previous: null, next: null });
   });
 
   it('los vecinos son del mismo team, no de otro', async () => {
@@ -91,6 +101,7 @@ describe('track: el cycle como vista de trabajo', () => {
     const m = await cycleMetrics(a.third, '2026-01-20');
     expect(m.previous?.id).toBe(a.second.id);
     expect(m.next).toBeNull();
+    expect(m.cycles.map((c) => c.id)).toEqual([a.first.id, a.second.id, a.third.id]);
   });
 
   it('la firma cambia con altas, estado, estimación, asignado o cycle; no con el orden ni con filas sin guardar', () => {
