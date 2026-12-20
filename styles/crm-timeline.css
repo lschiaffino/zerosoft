@@ -150,7 +150,8 @@
 .em-copy { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (pointer: coarse) {
   .em-copy-toggle { min-height: 40px; min-width: 40px; }
-  .em-recipients .em-check, .em-signature .em-check, .atl-followup .em-check { min-height: 40px; }
+  /* Los tildes del composer (firma, tracking, seguimiento, asociar también a): 40px para el dedo. */
+  .tl-composer .em-check { min-height: 40px; }
   .em-signature-add { min-height: 40px; display: inline-flex; align-items: center; }
   .atl-followup .filter-select { min-height: 40px; }
 }

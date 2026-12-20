@@ -1,6 +1,6 @@
 import { expect, test, type APIResponse, type Browser, type Page } from '@playwright/test';
 import fs from 'fs';
-import { PHONE, check, setTheme, settle } from './responsive-audit';
+import { PHONE, setTheme, settle } from './responsive-audit';
 
 /**
  * CRM: el email 1:1 desde la ficha, como el de HubSpot. Varios destinatarios, CC y CCO, la firma de cada persona
@@ -253,7 +253,26 @@ test('el composer de email en los cinco aspectos, claro y oscuro, a 1280 y 390',
       await expect(form.getByTestId('timeline-follow-up-when')).toBeVisible();
       // Nada del composer se sale de su caja.
       expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${look} ${theme} ${phone ? 390 : 1280}: el composer scrollea de costado`).toBe(true);
-      await check(page, `crm email composer ${look} ${theme} ${phone ? 390 : 1280}`, { tap: phone });
+      const where = `${look} ${theme} ${phone ? 390 : 1280}`;
+      // La página tampoco scrollea de costado, y cada control nuevo queda entero dentro de la pantalla.
+      const view = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+      expect(view.scroll, `${where}: la página scrollea de costado`).toBeLessThanOrEqual(view.client);
+      const controls = {
+        to: form.getByTestId('timeline-email-to'),
+        cc: form.getByTestId('timeline-email-cc'),
+        bcc: form.getByTestId('timeline-email-bcc'),
+        signature: form.getByTestId('timeline-email-signature-toggle').locator('xpath=ancestor::label'),
+        followUp: form.getByTestId('timeline-follow-up-toggle').locator('xpath=ancestor::label'),
+        when: form.getByTestId('timeline-follow-up-when'),
+      };
+      for (const [name, control] of Object.entries(controls)) {
+        const box = (await control.boundingBox())!;
+        expect(box, `${where}: ${name} no está a la vista`).toBeTruthy();
+        expect(box.x, `${where}: ${name} se sale por la izquierda`).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, `${where}: ${name} se sale por la derecha`).toBeLessThanOrEqual(view.client + 1);
+        // En el teléfono, lo que se toca mide 40px de alto.
+        if (phone) expect(box.height, `${where}: ${name} mide menos de 40px de alto`).toBeGreaterThanOrEqual(39.5);
+      }
     } finally {
       await ctx.close();
     }
