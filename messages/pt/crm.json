@@ -7058,9 +7058,9 @@
   },
   "audit": {
     "title": "Registro de auditoria",
-    "description": "Quem exportou, importou, excluiu, editou em massa, mesclou ou mudou uma configuração ou um workflow do CRM, e quando, pelo app ou pela API. Fica guardado por um ano. Só os admins veem.",
+    "description": "Quem exportou, importou, excluiu, editou (um registro ou em massa), mesclou ou mudou uma configuração ou um workflow do CRM, e quando, pelo app ou pela API, e quais propriedades os workflows mudaram. Fica guardado por um ano. Só os admins veem.",
     "empty": "Nada registrado ainda",
-    "emptyBody": "Aqui aparecem as exportações, importações, exclusões, edições em massa, mesclagens e mudanças nas configurações e workflows do CRM.",
+    "emptyBody": "Aqui aparecem as exportações, importações, exclusões, edições de registros, mesclagens, propriedades que os workflows mudam e mudanças nas configurações e workflows do CRM.",
     "emptyFiltered": "Nada corresponde a esses filtros",
     "forbidden": "Só os admins do workspace veem o registro de auditoria.",
     "filters": {
@@ -7138,7 +7138,9 @@
       "settings_workflow_updated": "Editou o workflow {target}",
       "settings_workflow_deleted": "Excluiu o workflow {target}",
       "settings_workflow_enabled": "Ligou o workflow {target}",
-      "settings_workflow_disabled": "Desligou o workflow {target}"
+      "settings_workflow_disabled": "Desligou o workflow {target}",
+      "records_edited": "Editou {property} em {target} ({one})",
+      "records_workflow_edited": "O workflow {target} mudou {property} em {what}"
     },
     "kind": {
       "all": "Tudo",
@@ -7199,8 +7201,36 @@
       "currency": "moeda",
       "dealType": "tipo de negócio",
       "nextStep": "próximo passo",
-      "wonReason": "motivo de ganho"
-    }
+      "wonReason": "motivo de ganho",
+      "firstName": "nome",
+      "lastName": "sobrenome",
+      "email": "email",
+      "phone": "telefone",
+      "mobilePhone": "celular",
+      "website": "site",
+      "streetAddress": "endereço",
+      "state": "estado ou região",
+      "postalCode": "CEP",
+      "timeZone": "fuso horário",
+      "linkedinUrl": "LinkedIn",
+      "name": "nome",
+      "domain": "domínio",
+      "description": "descrição",
+      "annualRevenue": "faturamento anual",
+      "companyType": "tipo",
+      "foundedYear": "ano de fundação",
+      "parentCompanyId": "empresa matriz",
+      "amount": "valor",
+      "lostReason": "motivo da perda",
+      "amountOverride": "valor manual",
+      "pipelineId": "pipeline",
+      "contactId": "contato",
+      "dealId": "negócio",
+      "disqualifyReason": "motivo da desqualificação"
+    },
+    "andMore": "{names} e mais {count}",
+    "workflowActor": "Workflow",
+    "openRecord": "Abrir o registro"
   },
   "workspace": {
     "title": "Espaço de vendas",

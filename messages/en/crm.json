@@ -7058,9 +7058,9 @@
   },
   "audit": {
     "title": "Audit log",
-    "description": "Who exported, imported, deleted, edited in bulk, merged or changed a CRM setting or workflow, and when, in the app or through the API. Kept for a year. Only admins see it.",
+    "description": "Who exported, imported, deleted, edited (one record or in bulk), merged or changed a CRM setting or workflow, and when, in the app or through the API, plus the properties workflows changed. Kept for a year. Only admins see it.",
     "empty": "Nothing logged yet",
-    "emptyBody": "Exports, imports, deletes, bulk edits, merges and changes to CRM settings and workflows will show up here.",
+    "emptyBody": "Exports, imports, deletes, edits to records, merges, property changes made by workflows and changes to CRM settings and workflows will show up here.",
     "emptyFiltered": "Nothing matches these filters",
     "forbidden": "Only workspace admins can see the audit log.",
     "filters": {
@@ -7138,7 +7138,9 @@
       "settings_workflow_updated": "Edited the workflow {target}",
       "settings_workflow_deleted": "Deleted the workflow {target}",
       "settings_workflow_enabled": "Turned on the workflow {target}",
-      "settings_workflow_disabled": "Turned off the workflow {target}"
+      "settings_workflow_disabled": "Turned off the workflow {target}",
+      "records_edited": "Edited {property} on the {one} {target}",
+      "records_workflow_edited": "Workflow {target} changed {property} on {what}"
     },
     "kind": {
       "all": "Everything",
@@ -7199,8 +7201,36 @@
       "currency": "currency",
       "dealType": "deal type",
       "nextStep": "next step",
-      "wonReason": "won reason"
-    }
+      "wonReason": "won reason",
+      "firstName": "first name",
+      "lastName": "last name",
+      "email": "email",
+      "phone": "phone number",
+      "mobilePhone": "mobile phone number",
+      "website": "website",
+      "streetAddress": "street address",
+      "state": "state or region",
+      "postalCode": "postal code",
+      "timeZone": "time zone",
+      "linkedinUrl": "LinkedIn",
+      "name": "name",
+      "domain": "domain",
+      "description": "description",
+      "annualRevenue": "annual revenue",
+      "companyType": "type",
+      "foundedYear": "year founded",
+      "parentCompanyId": "parent company",
+      "amount": "amount",
+      "lostReason": "lost reason",
+      "amountOverride": "manual amount",
+      "pipelineId": "pipeline",
+      "contactId": "contact",
+      "dealId": "deal",
+      "disqualifyReason": "disqualification reason"
+    },
+    "andMore": "{names} and {count} more",
+    "workflowActor": "Workflow",
+    "openRecord": "Open record"
   },
   "workspace": {
     "title": "Sales workspace",

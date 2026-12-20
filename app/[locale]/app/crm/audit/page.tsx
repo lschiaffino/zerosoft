@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, requireUser } from '@/lib/session';
 import { auditCategory, auditDateParam, CRM_AUDIT_CATEGORIES, listCrmAudit, listCrmAuditActors, nextCursor, type CrmAuditCategory } from '@/lib/crm-audit';
-import { auditCategoryLabel, auditDetails, describeAudit } from '@/lib/crm-audit-describe';
+import { auditCategoryLabel, auditDetails, auditRecordHref, describeAudit } from '@/lib/crm-audit-describe';
 import { getUserTimeZone } from '@/lib/user-tz';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
@@ -154,6 +154,7 @@ export default async function CrmAuditPage(props: AuditPageProps) {
             <tbody>
               {rows.map((r) => {
                 const details = auditDetails(tr, r);
+                const recordHref = auditRecordHref(r);
                 return (
                   <tr key={r.id} data-testid="crm-audit-row" data-action={r.action} data-category={auditCategory(r.action) ?? ''}>
                     <td className="crm-audit-what">
@@ -161,7 +162,7 @@ export default async function CrmAuditPage(props: AuditPageProps) {
                       <span className="muted cell-sub">{auditCategoryLabel(tr, r)}</span>
                     </td>
                     <td className="crm-audit-who" data-label={t('col.who')}>
-                      <span className="cell-name">{r.actor_label || '—'}</span>
+                      <span className="cell-name">{r.actor_label || (r.action === 'records.workflow_edited' ? t('workflowActor') : '—')}</span>
                     </td>
                     <td className="muted cell-date" data-label={t('col.when')}>
                       {when(r.created_at)}
@@ -171,6 +172,14 @@ export default async function CrmAuditPage(props: AuditPageProps) {
                     </td>
                     <td className="muted crm-audit-details" data-label={t('col.details')}>
                       {details.length ? details.join(' · ') : null}
+                      {recordHref && (
+                        <>
+                          {details.length ? ' · ' : null}
+                          <Link href={recordHref} className="crm-audit-record" data-testid="crm-audit-record">
+                            {t('openRecord')}
+                          </Link>
+                        </>
+                      )}
                     </td>
                   </tr>
                 );

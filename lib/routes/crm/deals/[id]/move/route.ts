@@ -13,6 +13,7 @@ import { fieldAccessFor, guardRecordCustomWrite, redactRow, sessionFieldViewer }
 import { listMembers } from '@/lib/teams';
 import { notifyFollowers } from '@/lib/crm-follows';
 import { requestLocale } from '@/lib/request-locale';
+import { logRecordEdit } from '@/lib/crm-audit';
 import type { SessionUser } from '@/lib/session';
 
 export const runtime = 'nodejs';
@@ -145,6 +146,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     if (result.reason === 'pipeline_rule') return crmError(409, result.violation);
     return result.reason === 'not_found' ? notFound() : crmError(400, 'invalid_stage');
   }
+  // Registro de auditoría: la etapa y lo que la etapa pidió completar, si cambiaron.
+  await logRecordEdit(user, 'deal', detail.deal, result.deal, ['stageId', 'lostReason', ...Object.keys(payload.fields ?? {})], req.headers);
   // Quienes siguen el deal: aviso del cambio de etapa (no a quien lo movió).
   if (detail.deal.stage_id !== stageId) {
     await notifyFollowers({
