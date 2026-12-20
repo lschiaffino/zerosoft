@@ -3265,7 +3265,9 @@
     "description": "HubSpot: Account audit logs list who exported, deleted, imported or changed settings, with an export history page (https://knowledge.hubspot.com/account-management/view-and-export-account-activity-history). Today: lib/crm.ts:433 property events; lib/crm-trash.ts; no CRM audit module among lib/*-audit.ts (board, chat, docs, groups, track). When data leaves or disappears an admin needs to know who did it. First scope: a CRM audit table and page (admins only) with exports, imports, bulk edits and deletes, merges, permission and pipeline changes, with who and when, never the record contents.",
     "product": "crm",
     "kind": "idea",
-    "parity": "audit-log"
+    "parity": "audit-log",
+    "status": "done",
+    "changelog": "2026-12-20-0000-crm-audit-record-edits"
   },
   {
     "title": "CRM API: search with filters, batch endpoints, and endpoints for properties and owners",
@@ -3640,7 +3642,9 @@
     "title": "Docs: Resize table column widths and wrap long cell text",
     "description": "Notion simple tables let you drag a column border to resize it and toggle text wrap (https://www.notion.com/help/tables). Our table cells are single-line inputs in components/docs/DocsTableBlock.tsx with equal widths, so a sentence in a cell is cut off and never shows in full. Wiki tables with a notes column are common in small-team docs. First scope: a drag handle on the column border storing widths in a col_widths array on the block, and cells that render as auto-growing textareas.\n\nPriority: medium. Effort: S. Compared with Notion.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-20-0230-docs-table-wrap-resize-paste"
   },
   {
     "title": "Docs: Merge and split cells in simple tables",
@@ -3670,7 +3674,9 @@
     "title": "Docs: Paste spreadsheet cells into a table and fill the grid",
     "description": "Notion fills a table when you paste tab-separated cells from Google Sheets or Excel (https://www.notion.com/help/tables). In Docs, pasting into a table cell input in components/docs/DocsTableBlock.tsx inserts the whole clipboard text into that one cell, joining tabs and lines. A small team copying a range from a spreadsheet would expect a grid. First scope: onPaste in a cell parses TSV and writes it from the active cell, growing rows and columns up to the 200 by 20 limits.\n\nPriority: medium. Effort: S. Compared with Notion.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-20-0230-docs-table-wrap-resize-paste"
   },
   {
     "title": "Fleet: Show review state on each pull request",
@@ -4232,5 +4238,43 @@
     "kind": "idea",
     "status": "done",
     "changelog": "2026-12-20-0010-export-chat-text"
+  },
+  {
+    "title": "Forms: Tag responses and filter the table by tag",
+    "description": "Typeform lets you tag responses to organize them (https://www.typeform.com/help/a/responses-tab-360029568651/). Our responses table (components/forms/FormResponses.tsx) filters by text, status, date and answer but a response cannot be labeled, and the parity row response-tags is still missing. A small team triaging leads or feedback needs to mark what is handled. First scope: free-form tags per response stored with the response, a tag editor in the single response view and a tag filter in the table.",
+    "product": "forms",
+    "kind": "idea",
+    "parity": "response-tags"
+  },
+  {
+    "title": "Forms: Add private notes to each response",
+    "description": "Typeform does not show internal context next to an answer, so teams copy responses into a CRM or a doc to comment on them. Tally and Google Forms have the same gap, which makes it a chance to be better. Today FormResponses.tsx shows answers only and nothing can be written beside them. First scope: a private note per response visible to workspace members, shown in the single response view and included in the CSV export as a column.",
+    "product": "forms",
+    "kind": "idea"
+  },
+  {
+    "title": "Forms: Block weekends and chosen weekdays in Date questions",
+    "description": "Typeform date questions take a format and a range, and Google Forms has no weekday rules either (https://www.typeform.com/help/a/date-360029568651/). Our Date question has minDate and maxDate (lib/forms/types.ts, validated in lib/forms/engine.ts) but cannot exclude Saturdays and Sundays, which matters for booking, delivery and appointment forms. First scope: a list of excluded weekdays on the question, checked on the server and with a clear message in the runner.",
+    "product": "forms",
+    "kind": "idea"
+  },
+  {
+    "title": "Forms: Add a time limit with a countdown for quizzes",
+    "description": "Typeform quizzes have no timer, while Google Forms quizzes and Jotform offer a time limit. Forms already scores quizzes with endings per path (content/feature-parity/forms.ts) but the runner (components/forms/FormRunner.tsx) has no clock. A trainer or recruiter running a short test needs it to be fair. First scope: a total time in minutes per form, a visible countdown, and submission of what was answered when time runs out.",
+    "product": "forms",
+    "kind": "idea"
+  },
+  {
+    "title": "Forms: Let respondents edit their answers from a private link",
+    "description": "Typeform shows an Edit response option after submitting for respondents who want to fix a mistake (https://www.typeform.com/help/a/edit-response-after-submit-360029568651/). Our runner saves and resumes drafts but a submitted response is final and an owner has no way to reopen it for the respondent. Event registrations and applications often need a correction a day later. First scope: an optional setting that emails or shows a private link to reopen the submission and replaces the same response row.",
+    "product": "forms",
+    "kind": "idea"
+  },
+  {
+    "title": "Forms: Post new responses to a Slack channel",
+    "description": "Typeform has a native Slack integration that posts each new response to a channel (https://www.typeform.com/connect/slack/). Forms notifies by email, a signed webhook and the Flow trigger (lib/forms/integrations.ts) but has no Slack message of its own, and the parity row native-integrations is missing. A small team lives in one channel and wants to see leads there. First scope: connect a channel in form settings and post a short summary with a link to the response.",
+    "product": "forms",
+    "kind": "idea",
+    "parity": "native-integrations"
   }
 ]

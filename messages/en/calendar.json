@@ -199,7 +199,8 @@
     "addAnotherGuest": "Add another guest",
     "guestsHelp": "They get the invite by email. Up to {max}.",
     "seatsPerSlot": "{n, plural, one {# seat per time} other {# seats per time}}",
-    "seatsLeft": "{n, plural, one {# seat left} other {# seats left}}"
+    "seatsLeft": "{n, plural, one {# seat left} other {# seats left}}",
+    "durationLabel": "Duration"
   },
   "routing": {
     "title": "Routing forms",
@@ -325,7 +326,8 @@
     "payment_required": "This event type charges a price: book it from its page.",
     "poll_email_taken": "Someone already voted with this email. To change that vote, use the browser you voted from.",
     "invalid_calendar": "That calendar is not in your connected account.",
-    "invalid_host": "That person does not host this event type."
+    "invalid_host": "That person does not host this event type.",
+    "invalid_duration": "That duration is not offered. Pick another one."
   },
   "settings": {
     "title": "Settings",
@@ -686,7 +688,11 @@
     "schedulingRoundRobin": "Round-robin",
     "schedulingCollective": "Collective",
     "schedulingCollectiveHelp": "Every selected host joins: a time is offered only when all of them are free.",
-    "hostsFromTeam": "Add a whole team:"
+    "hostsFromTeam": "Add a whole team:",
+    "durationOptions": "Other durations guests can choose",
+    "durationOptionsHelp": "Offer more than one length on the same link, like 15, 30 or 60 minutes.",
+    "durationOptionsOn": "Guests pick the length on your booking page. {n} min is selected first.",
+    "durationOptionsSeats": "Group events with seats use a single duration."
   },
   "errorPage": {
     "title": "This screen didn't load",

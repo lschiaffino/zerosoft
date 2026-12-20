@@ -351,9 +351,9 @@ const parity: ProductParity = {
     }),
     row('message-search', 'inbox', ['Search chats and message text', 'Buscar chats y texto de mensajes', 'Buscar chats e texto das mensagens'], 'have', {
       detail: [
-        'Search messages inside a chat opens on the side like WhatsApp Web when there is room: the conversation narrows and you can keep reading and typing. On a phone it covers the chat and closes when you pick a result',
-        'Buscar mensajes dentro de un chat se abre al costado como en WhatsApp Web cuando hay lugar: la conversación se angosta y se puede seguir leyendo y escribiendo. En el teléfono tapa el chat y se cierra al elegir un resultado',
-        'Buscar mensagens dentro de uma conversa abre ao lado como no WhatsApp Web quando há espaço: a conversa fica mais estreita e dá para continuar lendo e escrevendo. No celular cobre a conversa e fecha ao escolher um resultado',
+        'The inbox search shows up to five matching messages per chat (the newest on the chat row, the others under it) and opens the chat on the one you pick, loading older history to reach it; for more than five in one chat, search inside the chat. Search messages inside a chat opens on the side like WhatsApp Web when there is room: the conversation narrows and you can keep reading and typing. On a phone it covers the chat and closes when you pick a result',
+        'La búsqueda de la bandeja muestra hasta cinco mensajes que coinciden por chat (el más nuevo en la fila del chat, los otros debajo) y abre el chat en el que elegís, cargando el historial anterior hasta llegar; para más de cinco en un chat, la búsqueda de adentro del chat. Buscar mensajes dentro de un chat se abre al costado como en WhatsApp Web cuando hay lugar: la conversación se angosta y se puede seguir leyendo y escribiendo. En el teléfono tapa el chat y se cierra al elegir un resultado',
+        'A busca da caixa mostra até cinco mensagens que coincidem por conversa (a mais nova na linha da conversa, as outras abaixo) e abre a conversa na que você escolhe, carregando o histórico anterior até chegar; para mais de cinco em uma conversa, a busca de dentro da conversa. Buscar mensagens dentro de uma conversa abre ao lado como no WhatsApp Web quando há espaço: a conversa fica mais estreita e dá para continuar lendo e escrevendo. No celular cobre a conversa e fecha ao escolher um resultado',
       ],
     }),
     row('copy-chat-link', 'inbox', ['Copy link to a chat for the team', 'Copiar link a un chat para el equipo', 'Copiar link de uma conversa para a equipe'], 'have', {

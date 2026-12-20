@@ -1,7 +1,7 @@
 'use client';
 
 import { matchesChatName } from '@/lib/chat-search-rank';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams, useSelectedLayoutSegment } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -46,6 +46,8 @@ import { ScheduledAllButton, useWhenLabels } from './Scheduled';
 import { StarredAllButton, jumpToLoadedMessage, unstarLinesMessage } from './wa/StarredAll';
 import { MarkAllReadBar } from './wa/MarkAllRead';
 import { useMessageCue } from './wa/useMessageCue';
+import SearchHits from './wa/SearchHits';
+import { highlightParts, LINES_JUMP_EVENT } from '@/lib/lines-search-hits';
 import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
 import { LabelTag, Modal, api, markChatSwitch, useErrorText, useMediaText, useRelativeTime, useSwitchingTo, useToast } from './ui';
 import Avatar from './wa/Avatar';
@@ -861,6 +863,16 @@ export default function InboxShell({
     [listId, folderSel, router],
   );
 
+  // La búsqueda: elegir un mensaje encontrado (lib/lines-search-hits.ts).
+  const pickSearchHit = useCallback(
+    (chatId: string, messageId: string) => {
+      // El chat ya está abierto: va al mensaje ahí mismo. Si no, se abre en ese mensaje (#m-<id>).
+      if (chatId === current) window.dispatchEvent(new CustomEvent(LINES_JUMP_EVENT, { detail: { chatId, id: messageId } }));
+      else openChat(chatId, messageId);
+    },
+    [current, openChat],
+  );
+
   const go = useCallback(
     (delta: number) => {
       if (rows.length === 0) return;
@@ -1255,12 +1267,21 @@ export default function InboxShell({
             }
             // Abrir en otra pestaña no cambia el chat de esta.
             if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+              // En la búsqueda, la fila con el fragmento va al mensaje que muestra (el más nuevo que coincide).
+              const hit = opts.snippet ? c.matches?.[0]?.id : undefined;
+              // La fila del chat abierto llega con el clic ya atendido: su link tiene la ruta de esta página y lo toma
+              // useShallowLinks antes que este onClick. En la búsqueda igual tiene que ir al mensaje.
+              if (hit && c.id === current) {
+                e.preventDefault();
+                pickSearchHit(c.id, hit);
+                return;
+              }
               if (e.defaultPrevented) return;
               e.preventDefault();
               // Volver al chat abierto mientras se abría otro cancela ese cambio.
               if (c.id !== current) {
                 markChatSwitch(c.id);
-                openChat(c.id);
+                openChat(c.id, hit);
               } else if (switchingTo) markChatSwitch(null);
             }
           }}
@@ -1293,9 +1314,8 @@ export default function InboxShell({
             <span className="gr-row-bottom">
               <span className="gr-row-preview">
                 {opts.snippet && c.match ? (
-                  <span>
-                    <Highlight text={c.match} q={debounced} />
-                  </span>
+                  // Cada palabra buscada va marcada (no solo la frase entera), igual que en las filas de abajo.
+                  <span>{highlightParts(c.match, debounced).map((p, i) => (p.hit ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}</span>
                 ) : draft ? (
                   <>
                     <span className="gr-row-draft">{t('wa.draft')}</span>
@@ -1997,7 +2017,17 @@ export default function InboxShell({
                   {rows.some((c) => nameHit(c)) && <li className="gr-rows-head">{t('wa.searchChats')}</li>}
                   {rows.filter((c) => nameHit(c)).map((c) => renderRow(c))}
                   {rows.some((c) => c.match) && <li className="gr-rows-head">{t('wa.searchMessages')}</li>}
-                  {rows.filter((c) => c.match).map((c) => renderRow(c, { snippet: true }))}
+                  {/* La fila del chat muestra el mensaje más nuevo que coincide; debajo, los otros. Elegir cualquiera abre el chat en ese mensaje. */}
+                  {rows
+                    .filter((c) => c.match)
+                    .map((c) => (
+                      <Fragment key={c.id}>
+                        {renderRow(c, { snippet: true })}
+                        {c.matches && c.matches.length > 1 && (
+                          <SearchHits hits={c.matches.slice(1)} q={debounced} locale={locale} you={t('wa.chatSearch.you')} note={t('wa.chatSearch.note')} onPick={(h) => pickSearchHit(c.id, h.id)} />
+                        )}
+                      </Fragment>
+                    ))}
                 </>
               ) : (
                 rows.map((c) => renderRow(c))

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
-import { applyFixes, DQ_ENTITIES, DQ_KINDS, formattingIssues, propertyUsage } from '@/lib/crm-data-quality';
+import { applyFixes, DQ_ENTITIES, DQ_KINDS, DQ_TARGET_FIELD_RE, formattingIssues, propertyUsage } from '@/lib/crm-data-quality';
 import { crmError, forbidden, limitAction, unauthorized } from '@/lib/crm-http';
 
 export const runtime = 'nodejs';
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 // Corregir todos escribe hasta 500 registros con su historial.
 export const maxDuration = 60;
 
-/** Problemas de formato de contactos y empresas y el uso de las propiedades propias. Solo admins. */
+/** Problemas de contactos, empresas y deals (también en sus propiedades propias) y el uso de las propias. Solo admins. */
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
@@ -21,7 +21,7 @@ export async function GET() {
 const fixSchema = z.union([
   z.object({
     targets: z
-      .array(z.object({ entity: z.enum(DQ_ENTITIES), id: z.string().min(1).max(80), field: z.enum(['first_name', 'last_name', 'email', 'name', 'domain', 'phone']) }))
+      .array(z.object({ entity: z.enum(DQ_ENTITIES), id: z.string().min(1).max(80), field: z.string().regex(DQ_TARGET_FIELD_RE) }))
       .min(1)
       .max(500),
   }),

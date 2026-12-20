@@ -121,6 +121,8 @@ const nextConfig = {
     '/api/track/zendesk/app': ['./extensions/zendesk/**/*'],
     // Imágenes OG (lib/og-card.tsx): las fuentes de la marca y los posts del blog, leídos en runtime.
     '/api/og/[...card]': ['./lib/og-fonts/*.ttf', './content/blog/**/*.md'],
+    // sitemap.xml lista los posts leyendo content/blog en runtime: sin esto el sitemap de producción salía sin posts.
+    '/sitemap.xml': ['./content/blog/**/*.md'],
   },
   // El widget de Chat corre embebido en sitios de terceros y llama a estos
   // endpoints públicos (sin cookies). Next responde el preflight OPTIONS solo;

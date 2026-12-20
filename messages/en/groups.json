@@ -1930,6 +1930,7 @@
       "pin": "Pin or unpin",
       "archive": "Archive or unarchive",
       "mute": "Mute or unmute",
+      "editLast": "Edit your last message (with the message field empty)",
       "mac": "On a Mac, Ctrl+Option or Cmd+Ctrl."
     },
     "readMore": "Read more",

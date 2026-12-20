@@ -1,5 +1,6 @@
 {
   "sidebar": {
+    "search": "Search",
     "planning": "Planning",
     "plans": "Projects",
     "initiatives": "Initiatives",
@@ -11,6 +12,7 @@
     "dashboards": "Dashboards"
   },
   "cmdk": {
+    "searchIssues": "Search issue descriptions and comments",
     "newPlan": "New project",
     "newInitiative": "New initiative",
     "plans": "Projects",

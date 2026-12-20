@@ -66,7 +66,6 @@
     "headingPlaceholder": "Encabezado",
     "quotePlaceholder": "Cita vacía",
     "languagePlaceholder": "Texto plano",
-    "addRow": "+ fila",
     "addColumn": "+ columna",
     "format": {
       "bold": "Negrita",
@@ -377,6 +376,7 @@
     "table": {
       "cell": "Fila {row}, columna {col}",
       "addColumn": "Agregar columna",
+      "addRow": "Agregar fila",
       "headerRow": "Fila de encabezado",
       "headerColumn": "Columna de encabezado",
       "actions": "Acciones de la tabla",
@@ -385,7 +385,9 @@
       "colLeft": "Columna a la izquierda",
       "colRight": "Columna a la derecha",
       "deleteRow": "Borrar fila",
-      "deleteColumn": "Borrar columna"
+      "deleteColumn": "Borrar columna",
+      "resizeColumn": "Cambiar el ancho de la columna {col}",
+      "resizeHint": "Arrastrá para cambiar el ancho. Doble clic para volver a ajustar a la página."
     }
   },
   "database": {

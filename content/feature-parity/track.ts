@@ -203,11 +203,11 @@ const parity: ProductParity = {
       area: 'views',
       label: { en: 'Search the text of descriptions and comments', es: 'Buscar en el texto de descripciones y comentarios', pt: 'Buscar no texto de descrições e comentários' },
       detail: {
-        en: 'The search box of every list (/) matches title, identifier, description and comments, and Issues covers the whole workspace. Missing next to Linear: Cmd+K only matches title and identifier, results do not show the matching excerpt and cannot be sorted by relevance',
-        es: 'La búsqueda de cada lista (/) encuentra por título, identificador, descripción y comentarios, e Issues cubre todo el workspace. Falta frente a Linear: ⌘K solo busca por título e identificador, los resultados no muestran el extracto que coincide y no se ordenan por relevancia',
-        pt: 'A busca de cada lista (/) encontra por título, identificador, descrição e comentários, e Issues cobre todo o workspace. Falta em relação ao Linear: o Cmd+K só busca por título e identificador, os resultados não mostram o trecho que coincide e não se ordenam por relevância',
+        en: 'Track › Search (/ on a page without a list, or from Cmd+K) finds issues by ID, title, description or comments across the teams the person can see, and shows the matching text with the words marked and where it matched; J and K move through the results. The search box of every list matches the same fields within that list. It matches the exact text: no similar words and no ordering by relevance, which Linear has',
+        es: 'Track › Buscar (/ en una página sin lista, o desde ⌘K) encuentra issues por ID, título, descripción o comentarios en los teams que la persona ve, y muestra el texto que coincide con las palabras marcadas y dónde coincidió; J y K recorren los resultados. La búsqueda de cada lista encuentra por los mismos campos dentro de esa lista. Busca el texto tal cual: sin palabras parecidas ni orden por relevancia, que Linear sí tiene',
+        pt: 'Track › Buscar (/ em uma página sem lista, ou pelo Cmd+K) encontra issues por ID, título, descrição ou comentários nos teams que a pessoa vê, e mostra o texto que corresponde com as palavras marcadas e onde correspondeu; J e K percorrem os resultados. A busca de cada lista encontra pelos mesmos campos dentro dessa lista. Busca o texto exato: sem palavras parecidas nem ordem por relevância, que o Linear tem',
       },
-      status: 'partial',
+      status: 'have',
       competitorHas: true,
     },
     {

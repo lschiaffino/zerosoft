@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { CHOICE_TYPES, QUESTION_TYPES, type Choice, type Ending, type FormDefinition, type Question, type QuestionType } from '@/lib/forms/types';
 
 type SetDef = (fn: (d: FormDefinition) => FormDefinition) => void;
@@ -277,9 +277,16 @@ function num(v: string): number | undefined {
   return v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v);
 }
 
+/** Nombre del día de la semana (0 = domingo) en el idioma de la interfaz. */
+function weekdayName(day: number, locale: string): string {
+  // 2023-01-01 fue domingo.
+  return new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + day)));
+}
+
 function QuestionEditor({ q, index, total, onPatch, onMove, onRemove, onDuplicate, refTaken }: { q: Question; index: number; total: number; onPatch: (p: Partial<Question>) => void; onMove: (d: -1 | 1) => void; onRemove: () => void; onDuplicate: () => void; refTaken: (r: string) => boolean }) {
   const t = useTranslations('forms.builder');
   const tt = useTranslations('forms');
+  const locale = useLocale();
   const [ref, setRef] = useState(q.ref);
   const refOk = /^[a-z][a-z0-9_]{0,39}$/.test(ref) && !refTaken(ref);
   const textual = ['short_text', 'long_text'].includes(q.type);
@@ -355,6 +362,28 @@ function QuestionEditor({ q, index, total, onPatch, onMove, onRemove, onDuplicat
             <input id={`fm-q-maxd-${q.id}`} className="input" type="date" value={q.maxDate ?? ''} onChange={(e) => onPatch({ maxDate: e.target.value || undefined })} />
           </Field>
         </div>
+      )}
+      {q.type === 'date' && (
+        <fieldset className="ui-fields" data-testid="fm-q-blocked-days">
+          <legend>{t('blockedDays')}</legend>
+          {[1, 2, 3, 4, 5, 6, 0].map((day) => (
+            <label key={day} className="ui-check">
+              <input
+                type="checkbox"
+                data-testid={`fm-q-blocked-day-${day}`}
+                checked={!!q.blockedDays?.includes(day)}
+                onChange={(e) => {
+                  const next = new Set(q.blockedDays ?? []);
+                  if (e.target.checked) next.add(day);
+                  else next.delete(day);
+                  onPatch({ blockedDays: next.size ? [...next].sort() : undefined });
+                }}
+              />
+              <span>{weekdayName(day, locale)}</span>
+            </label>
+          ))}
+          <p className="ui-help">{t('blockedDaysHint')}</p>
+        </fieldset>
       )}
       {CHOICE_TYPES.includes(q.type) && (
         <label className="ui-check">

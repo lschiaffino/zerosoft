@@ -188,6 +188,7 @@ export type AnswerError =
   | 'too_few'
   | 'too_many'
   | 'invalid_date'
+  | 'day_blocked'
   | 'invalid_option';
 
 /** Marca o desmarca una opción de una multiple: una exclusiva borra las demás y al revés. */
@@ -204,6 +205,16 @@ export function isEmptyAnswer(v: AnswerValue | undefined | null): boolean {
   if (Array.isArray(v)) return v.length === 0;
   if (typeof v === 'object') return 'fileId' in v ? !(v as FileAnswer).fileId : Object.keys(v).length === 0;
   return false;
+}
+
+/** Día de la semana (0 = domingo) de una fecha YYYY-MM-DD. */
+export function weekdayOf(date: string): number {
+  return new Date(`${date}T00:00:00Z`).getUTCDay();
+}
+
+/** La fecha cae en un día de la semana que la pregunta no acepta. */
+export function isBlockedDay(q: Pick<Question, 'blockedDays'>, date: string): boolean {
+  return !!q.blockedDays?.includes(weekdayOf(date));
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -257,6 +268,7 @@ export function checkAnswer(q: Question, raw: unknown): { value?: AnswerValue; e
       if (typeof raw !== 'string' || !validDate(raw)) return { error: 'invalid_date' };
       if (q.minDate && raw < q.minDate) return { error: 'too_small' };
       if (q.maxDate && raw > q.maxDate) return { error: 'too_large' };
+      if (isBlockedDay(q, raw)) return { error: 'day_blocked' };
       return { value: raw };
     }
     case 'choice':

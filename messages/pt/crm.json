@@ -7096,9 +7096,9 @@
   },
   "audit": {
     "title": "Registro de auditoria",
-    "description": "Quem exportou, importou, excluiu, editou em massa, mesclou ou mudou uma configuração ou um workflow do CRM, e quando, pelo app ou pela API. Fica guardado por um ano. Só os admins veem.",
+    "description": "Quem exportou, importou, excluiu, editou (um registro ou em massa), mesclou ou mudou uma configuração ou um workflow do CRM, e quando, pelo app ou pela API, e quais propriedades os workflows mudaram. Fica guardado por um ano. Só os admins veem.",
     "empty": "Nada registrado ainda",
-    "emptyBody": "Aqui aparecem as exportações, importações, exclusões, edições em massa, mesclagens e mudanças nas configurações e workflows do CRM.",
+    "emptyBody": "Aqui aparecem as exportações, importações, exclusões, edições de registros, mesclagens, propriedades que os workflows mudam e mudanças nas configurações e workflows do CRM.",
     "emptyFiltered": "Nada corresponde a esses filtros",
     "forbidden": "Só os admins do workspace veem o registro de auditoria.",
     "filters": {
@@ -7176,7 +7176,10 @@
       "settings_workflow_updated": "Editou o workflow {target}",
       "settings_workflow_deleted": "Excluiu o workflow {target}",
       "settings_workflow_enabled": "Ligou o workflow {target}",
-      "settings_workflow_disabled": "Desligou o workflow {target}"
+      "settings_workflow_disabled": "Desligou o workflow {target}",
+      "records_edited": "Editou {property} em {target} ({one})",
+      "records_workflow_edited": "O workflow {target} mudou {property} em {what}",
+      "records_workflow_edited_one": "O workflow {target} mudou {property} em {record} ({one})"
     },
     "kind": {
       "all": "Tudo",
@@ -7237,8 +7240,36 @@
       "currency": "moeda",
       "dealType": "tipo de negócio",
       "nextStep": "próximo passo",
-      "wonReason": "motivo de ganho"
-    }
+      "wonReason": "motivo de ganho",
+      "firstName": "nome",
+      "lastName": "sobrenome",
+      "email": "email",
+      "phone": "telefone",
+      "mobilePhone": "celular",
+      "website": "site",
+      "streetAddress": "endereço",
+      "state": "estado ou região",
+      "postalCode": "CEP",
+      "timeZone": "fuso horário",
+      "linkedinUrl": "LinkedIn",
+      "name": "nome",
+      "domain": "domínio",
+      "description": "descrição",
+      "annualRevenue": "faturamento anual",
+      "companyType": "tipo",
+      "foundedYear": "ano de fundação",
+      "parentCompanyId": "empresa matriz",
+      "amount": "valor",
+      "lostReason": "motivo da perda",
+      "amountOverride": "valor manual",
+      "pipelineId": "pipeline",
+      "contactId": "contato",
+      "dealId": "negócio",
+      "disqualifyReason": "motivo da desqualificação"
+    },
+    "andMore": "{names} e mais {count}",
+    "workflowActor": "Workflow",
+    "openRecord": "Abrir o registro"
   },
   "workspace": {
     "title": "Espaço de vendas",
@@ -7286,18 +7317,18 @@
   },
   "dataQuality": {
     "title": "Qualidade de dados",
-    "description": "Problemas de formatação, duplicados, propriedades sem uso e importações para revisar, em todo o workspace.",
+    "description": "Problemas em contatos, empresas e negócios, duplicados, propriedades sem uso e importações para revisar, em todo o workspace.",
     "forbidden": "Só os admins veem a qualidade de dados.",
     "settingsLink": "Abrir qualidade de dados",
     "cards": {
-      "formatting": "Problemas de formatação",
+      "formatting": "Problemas em registros",
       "dupContacts": "Contatos duplicados",
       "dupCompanies": "Empresas duplicadas",
       "unused": "Propriedades sem uso",
       "imports": "Importações com erros"
     },
     "tabs": {
-      "formatting": "Formatação",
+      "formatting": "Problemas",
       "properties": "Propriedades",
       "imports": "Importações"
     },
@@ -7324,16 +7355,24 @@
       "email_invalid": "Email inválido",
       "phone_invalid": "Telefone inválido",
       "phone_format": "Telefone sem código do país",
-      "domain_format": "Formato do domínio"
+      "domain_format": "Formato do domínio",
+      "option_invalid": "Opção que não existe mais",
+      "value_invalid": "Valor de outro tipo",
+      "deal_close_past": "Data de fechamento passada",
+      "deal_no_association": "Negócio sem contatos nem empresas"
     },
     "kindHelp": {
-      "whitespace": "Espaços no início ou no fim, ou dois seguidos.",
+      "whitespace": "Espaços no começo ou no fim, ou dois seguidos, em propriedades do sistema e próprias de contatos, empresas e negócios.",
       "capitalization": "Nomes ou sobrenomes todo em minúsculas ou todo em maiúsculas.",
       "email_case": "Emails com maiúsculas. São salvos em minúsculas.",
       "email_invalid": "Emails sem um endereço válido. São corrigidos à mão.",
       "phone_invalid": "Telefones com letras, ou curtos ou longos demais para serem um número (de 7 a 15 dígitos). São corrigidos à mão.",
       "phone_format": "Telefones escritos sem o código do país, em contatos e empresas com o país preenchido (no registro ou, para um contato, na empresa dele). A correção adiciona o código e tira o 0 da frente: 011 4555-1234 na Argentina fica +54 1145551234.",
-      "domain_format": "Domínios de empresa com http://, www ou um caminho."
+      "domain_format": "Domínios de empresa com http://, www ou um caminho.",
+      "option_invalid": "Propriedades próprias de lista ou de seleção múltipla com um valor que não está entre suas opções, por exemplo depois de remover uma opção. Corrigem-se à mão.",
+      "value_invalid": "Propriedades próprias com um valor que não é do seu tipo: um número, uma data, uma URL ou um telefone que não são. Corrigem-se à mão.",
+      "deal_close_past": "Negócios abertos com a data de fechamento já passada. Mude a data ou feche o negócio.",
+      "deal_no_association": "Negócios abertos sem nenhum contato nem empresa. Adicione com quem é o negócio."
     },
     "field": {
       "first_name": "Nome",
@@ -7341,11 +7380,15 @@
       "email": "Email",
       "name": "Nome da empresa",
       "domain": "Domínio",
-      "phone": "Telefone"
+      "phone": "Telefone",
+      "dealName": "Nome do negócio",
+      "close_date": "Data de fechamento",
+      "associations": "Contatos e empresas"
     },
     "entity": {
       "contact": "Contato",
-      "company": "Empresa"
+      "company": "Empresa",
+      "deal": "Negócio"
     },
     "objects": {
       "contacts": "Contatos",
@@ -7361,8 +7404,8 @@
     "fixError": "Não foi possível aplicar a correção. Tente de novo.",
     "fixFailed": "Não foi possível aplicar a correção: outro registro já tem esse valor.",
     "formatting": {
-      "empty": "Sem problemas de formatação",
-      "emptyBody": "Os nomes, emails e domínios dos seus contatos e empresas estão limpos."
+      "empty": "Nenhum problema para corrigir",
+      "emptyBody": "Os contatos, empresas, negócios e suas propriedades próprias estão em ordem."
     },
     "properties": {
       "empty": "Ainda não há propriedades próprias",
@@ -7382,7 +7425,8 @@
       "noName": "Importação",
       "failed": "{rows} linhas, {errors} mensagens",
       "errorFile": "Arquivo de erros"
-    }
+    },
+    "none": "Nenhum"
   },
   "meetingInvite": {
     "toggle": "Enviar convite de calendário",

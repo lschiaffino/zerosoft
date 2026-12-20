@@ -1,3 +1,19 @@
 {
-  "subGrouping": "Sub-grouping"
+  "subGrouping": "Sub-grouping",
+  "search": {
+    "title": "Search",
+    "label": "Search issues",
+    "placeholder": "Search issues by ID, title, description or comments…",
+    "submit": "Search",
+    "searching": "Searching…",
+    "hint": "Type what you remember and press Enter. Search looks in the ID, the title, the description and the comments of every issue you can see.",
+    "tooShort": "Type at least 2 characters.",
+    "emptyTitle": "No issues match “{query}”",
+    "emptyBody": "Try fewer or different words. Search matches the exact text, not similar words.",
+    "count": "{count, plural, one {# issue} other {# issues}}",
+    "countCapped": "Showing the {shown} most recently updated of {total} issues. Add a word to narrow it down.",
+    "inDescription": "Description",
+    "inComment": "Comment",
+    "updated": "Updated {date}"
+  }
 }

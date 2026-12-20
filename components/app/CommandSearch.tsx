@@ -325,6 +325,8 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
       { group: 'track', label: tTrack('cmdk.newProject'), meta: '', href: '/app/track?newProject=1' },
       { group: 'track', label: tTrack('cmdk.myTasks'), meta: '', href: '/app/track/my-tasks' },
       { group: 'track', label: tTrack('cmdk.allIssues'), meta: '', href: '/app/track/issues' },
+      // Track › Search: issues por el texto de su descripción y sus comentarios (⌘K busca por título e ID).
+      { group: 'track', label: tPlanning('searchIssues'), meta: '', href: '/app/track/search', keywords: 'find,search,buscar,busca,description,comments' },
       { group: 'track', label: tTrack('cmdk.inbox'), meta: '', href: '/app/track/inbox' },
       // Planificación (como Linear): plans, initiatives, roadmap, cycles, insights y dashboards.
       // En un team, el project nuevo queda en ese team (como Linear).

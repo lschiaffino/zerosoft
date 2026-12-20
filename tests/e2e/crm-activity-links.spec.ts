@@ -181,6 +181,12 @@ test('el editor de asociaciones en los cinco aspectos, claro y oscuro, 1280 y 39
         const label = `activity-links ${look} ${theme} ${phone ? 390 : 1280}`;
         await p.goto(`/en/app/crm/contacts/${s.ada.id}?tab=activity`, { waitUntil: 'domcontentloaded' });
         await expect(p.locator('html')).toHaveAttribute('data-look', look);
+        // La ficha llega por streaming y se navega con 'domcontentloaded': mientras React termina de hidratar el
+        // timeline puede tener por un instante la tarjeta del HTML del servidor y la ya montada a la vez. Se espera
+        // a que el timeline esté montado (el título de grupo solo existe ahí) y quede una sola tarjeta antes de tocarla: un locator estricto sobre las
+        // dos fallaba sin reintentar.
+        await expect(p.getByTestId('timeline-group-title').first()).toBeVisible({ timeout: 90_000 });
+        await expect(items(p).filter({ hasText: `Looks note ${tag}` })).toHaveCount(1, { timeout: 90_000 });
         await expect(items(p).filter({ hasText: `Looks note ${tag}` })).toBeVisible({ timeout: 90_000 });
         const { card, editor } = await openEditor(p, `Looks note ${tag}`);
         await editor.evaluate((el) => el.scrollIntoView({ block: 'center' }));
