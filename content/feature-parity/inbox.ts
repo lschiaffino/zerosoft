@@ -665,6 +665,13 @@ const parity: ProductParity = {
         'Deslizar uma mensagem para a direita para responder, uma conversa para a direita para lida e fixar ou para a esquerda para arquivar e mais (também com o mouse), segurar para soltar numa pasta. No navegador, não é um app nativo',
       ],
     }),
+    row('phone-read-sync', 'whatsapp', ['Read on the phone, read here', 'Leído en el teléfono, leído acá', 'Lido no celular, lido aqui'], 'partial', {
+      detail: [
+        'Opening a 1:1 chat on the phone clears its unread count here, live, and "Mark as read" or "Mark as unread" on the phone does the same for chats and groups. Not yet: a group you only read on the phone stays unread here until you open or answer it (WhatsApp does not report it to linked devices through the gateway). Tested against a simulated gateway; not yet tried with a real number.',
+        'Abrir un chat 1:1 en el teléfono le saca los no leídos acá, en vivo, y "Marcar como leído" o "Marcar como no leído" en el teléfono hace lo mismo en chats y grupos. Todavía no: un grupo que solo leíste en el teléfono sigue sin leer acá hasta que lo abrís o lo respondés (WhatsApp no lo avisa a los dispositivos vinculados por el gateway). Probado con un gateway simulado; todavía no con un número real.',
+        'Abrir uma conversa 1:1 no celular zera as não lidas aqui, ao vivo, e "Marcar como lida" ou "Marcar como não lida" no celular faz o mesmo em conversas e grupos. Ainda não: um grupo que você só leu no celular continua não lido aqui até abrir ou responder (o WhatsApp não avisa os dispositivos vinculados pelo gateway). Testado com um gateway simulado; ainda não com um número real.',
+      ],
+    }),
     row('wa-reactions-live', 'whatsapp', ['Reactions and typing arrive live', 'Reacciones y "escribiendo" en vivo', 'Reações e "digitando" ao vivo'], 'have', {
       detail: [
         "With the chat open, a reaction from WhatsApp shows on its message as soon as it arrives, without reloading (the live channel the chat list uses), and one removed on the phone goes away the same way. Clicking the reactions shows who reacted with what (photo, name, number) and removes your own, as in WhatsApp; that box and the phone sheet follow the five looks (glass in Liquid, a square window in Retro). Typing shows when WhatsApp sends the contact's presence, as on WhatsApp Web. The same in Lines. Tested with the fake provider",
