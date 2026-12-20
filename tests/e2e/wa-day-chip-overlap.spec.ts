@@ -93,12 +93,14 @@ async function settled(page: Page) {
 type Overlap = { day: string; time: string; stuck: boolean; scrolling: boolean };
 
 /**
- * Lleva la conversación a `top` (px desde arriba), avisa el scroll como lo hace el navegador y devuelve los cruces
+ * Lleva la conversación a `top` (px desde arriba) como con la rueda, avisa el scroll como lo hace el navegador y devuelve los cruces
  * entre una fecha que se ve y una hora. `rest`: espera a que termine el desplazamiento (la fecha pegada se esconde).
  */
 async function overlapsAt(page: Page, top: number, rest: boolean): Promise<Overlap[]> {
   await page.evaluate((y) => {
     const el = document.querySelector<HTMLElement>('.wa-messages')!;
+    // La rueda antes del scroll: la fecha pegada se ve solo cuando desplaza la persona (components/groups/wa/stuck-days.ts).
+    el.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
     el.scrollTop = y;
     el.dispatchEvent(new Event('scroll'));
   }, top);

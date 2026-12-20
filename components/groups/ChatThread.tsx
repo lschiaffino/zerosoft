@@ -173,7 +173,7 @@ import { forwardedMany } from '@/lib/wa-forward';
 import { groupSubtitle } from '@/lib/wa-group-subtitle';
 import { unreadMarkFor, unreadMarkShown } from '@/lib/wa-unread-mark';
 import { showDetailsTab } from './wa/DetailsTabs';
-import { markStuckDays } from './wa/stuck-days';
+import { markScrollIntent, markStuckDays, personScrolling } from './wa/stuck-days';
 import { speedSinceInput } from '@/lib/speed/client';
 import { rememberChat } from './chat-cache';
 import { LINES_JUMP_EVENT } from '@/lib/lines-search-hits';
@@ -796,13 +796,16 @@ export default function ChatThread(props: ThreadProps) {
     const box = boxRef.current;
     if (!box) return;
     markStuckDays(box);
-    box.classList.add('is-scrolling');
-    if (scrollIdle.current) clearTimeout(scrollIdle.current);
-    // Al quedar quieta se vuelve a mirar (una foto que terminó de cargar corre los días sin scroll) y la pegada se va.
-    scrollIdle.current = setTimeout(() => {
-      markStuckDays(box);
-      box.classList.remove('is-scrolling');
-    }, 1200);
+    // La fecha pegada solo mientras la persona desplaza: abrir el chat abajo de todo no la muestra (wa/stuck-days.ts).
+    if (personScrolling(box)) {
+      box.classList.add('is-scrolling');
+      if (scrollIdle.current) clearTimeout(scrollIdle.current);
+      // Al quedar quieta se vuelve a mirar (una foto que terminó de cargar corre los días sin scroll) y la pegada se va.
+      scrollIdle.current = setTimeout(() => {
+        markStuckDays(box);
+        box.classList.remove('is-scrolling');
+      }, 1200);
+    }
     const fromEnd = box.scrollHeight - box.scrollTop - box.clientHeight;
     const bottom = fromEnd < 80;
     stickRef.current = bottom;
@@ -3105,7 +3108,7 @@ export default function ChatThread(props: ThreadProps) {
         <PinnedBar pinned={pinned} onJump={jumpTo} onUnpin={(m) => void togglePin(m)} textOf={waText} />
 
         <div className="wa-scroll">
-          <div className={`gr-messages wa-messages${selecting ? ' is-selecting' : ''}`} role="log" aria-live="polite" ref={boxRef} onScroll={onScroll} onClick={tapClosesKeyboard} data-voice-off>
+          <div className={`gr-messages wa-messages${selecting ? ' is-selecting' : ''}`} role="log" aria-live="polite" ref={boxRef} onScroll={onScroll} onWheel={markScrollIntent} onTouchMove={markScrollIntent} onPointerDown={markScrollIntent} onKeyDown={markScrollIntent} onClick={tapClosesKeyboard} data-voice-off>
             {!hasOlder && messages.length > 0 && props.caps.fetchHistory && !props.sample && (
               <OlderHistoryChip state={olderHistory.state} offline={props.numberConnected === false} onLoad={() => void olderHistory.run()} />
             )}
