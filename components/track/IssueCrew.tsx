@@ -10,7 +10,7 @@ const POLL_MS = 5000;
 
 /** Link para empezar una tarea de Crew desde el issue (el diálogo de Crew viene lleno). */
 export function crewStartHref(identifier: string): string {
-  return `/app/crew?issue=${encodeURIComponent(identifier)}`;
+  return `/app/crew/tasks?issue=${encodeURIComponent(identifier)}`;
 }
 
 /**

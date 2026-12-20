@@ -152,20 +152,20 @@ export function taskDto(r: TaskRow, actor: Pick<CrewActor, 'person'>): TaskDto {
 
 // ---------- Repos (las cuentas de GitHub de Fleet) ----------
 
-interface ConnRow {
+export interface ConnRow {
   id: string;
   account: string;
   token: string;
   config: string;
 }
 
-async function githubConnections(ws: string, person: string): Promise<ConnRow[]> {
+export async function githubConnections(ws: string, person: string): Promise<ConnRow[]> {
   return (await db()
     .prepare("SELECT id, account, token, config FROM fleet_connections WHERE workspace_id = ? AND person_id = ? AND kind = 'github' ORDER BY created_at")
     .all(ws, person)) as ConnRow[];
 }
 
-function reposOf(c: Pick<ConnRow, 'config'>): string[] {
+export function reposOf(c: Pick<ConnRow, 'config'>): string[] {
   try {
     const cfg = JSON.parse(c.config || '{}') as { repos?: unknown };
     return Array.isArray(cfg.repos) ? cfg.repos.filter(isRepoName) : [];

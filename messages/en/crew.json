@@ -1,7 +1,9 @@
 {
   "nav": {
     "tasks": "Tasks",
-    "newTask": "New task"
+    "newTask": "New task",
+    "workspaces": "Workspaces",
+    "newWorkspace": "New workspace"
   },
   "home": {
     "desc": "Coding agents working in parallel, each in its own VM and its own branch.",
@@ -202,7 +204,9 @@
     "pr_not_found": "GitHub could not find this task's pull request with your token.",
     "github_no_read": "Your GitHub token cannot read this from the pull request. Give it read access to Actions, Commit statuses, Pull requests and Issues.",
     "feedback_gone": "What you picked from the pull request is no longer there. Read it again.",
-    "feedback_too_long": "What you picked from the pull request does not fit in one request. Pick fewer items."
+    "feedback_too_long": "What you picked from the pull request does not fit in one request. Pick fewer items.",
+    "not_ready": "This workspace is not ready yet. Wait until it finishes setting up.",
+    "terminal_unavailable": "The terminal cannot connect to this workspace right now."
   },
   "follow": {
     "label": "Keep going",
@@ -304,5 +308,95 @@
     "unavailableChecks": "Your token cannot read the checks. Give it read access to Actions and Commit statuses on GitHub.",
     "unavailableComments": "Your token cannot read the comments. Give it read access to Pull requests and Issues on GitHub.",
     "untrusted": "The request tells the agent this text comes from GitHub and is only for fixing the code."
+  },
+  "ide": {
+    "workspaces": "Workspaces",
+    "new": "New workspace",
+    "newTitle": "New workspace",
+    "jump": "Jump to a workspace",
+    "jumpHint": "Jump to a workspace (Ctrl+J or Cmd+J)",
+    "jumpPlaceholder": "Name, repo or branch",
+    "jumpEmpty": "No workspace matches.",
+    "tasksLink": "Tasks that run on their own",
+    "emptyTitle": "Run agents side by side",
+    "emptyBody": "A workspace is a repo on its own branch, in its own VM, with terminals where you talk to Claude Code or Codex. Open several and watch them work at once.",
+    "pick": "Pick a workspace",
+    "pickBody": "Pick a workspace on the left, or create one.",
+    "setupTitle": "Set up Crew",
+    "setupSandbox": "This server cannot create VMs yet: it needs Vercel Sandbox access.",
+    "setupGithub": "Connect a GitHub account in Fleet to pick the repos agents can work on.",
+    "setupRepos": "Pick at least one repo in your GitHub account in Fleet.",
+    "setupOpenFleet": "Open Fleet settings",
+    "rename": "Rename",
+    "save": "Save",
+    "archive": "Archive",
+    "unarchive": "Reopen",
+    "delete": "Delete",
+    "moreFor": "More for {name}",
+    "deleteTitle": "Delete {name}?",
+    "deleteBody": "The VM and anything not in a pull request are deleted. A branch you pushed stays on GitHub.",
+    "archived": "Archived ({n})",
+    "agentShell": "Terminal only",
+    "tabs": "Tabs",
+    "newTab": "New tab",
+    "closeTab": "Close tab",
+    "closeNamed": "Close {name}",
+    "splitRight": "Split right",
+    "splitDown": "Split down",
+    "resize": "Resize panes",
+    "panes": "Panes",
+    "prevPane": "Previous pane",
+    "nextPane": "Next pane",
+    "paneOf": "Pane {n} of {total}",
+    "creatingBody": "Setting up the VM: cloning the repo, creating the branch and installing the agent. This takes a minute.",
+    "failedBody": "The VM could not be set up. Delete this workspace and try again.",
+    "agentNotReady": "The agent terminal did not open. Try again.",
+    "loginHint": "No model key for this workspace: the agent asks you to sign in with your own account the first time. Workspace keys are in Crew settings.",
+    "tab": {
+      "agent": "Agent",
+      "terminal": "Terminal",
+      "changes": "Changes",
+      "pr": "Pull request"
+    },
+    "status": {
+      "creating": "Setting up",
+      "failed": "Failed",
+      "archived": "Archived",
+      "idle": "Ready",
+      "working": "Working",
+      "waiting": "Waiting for you",
+      "done": "Done"
+    },
+    "form": {
+      "name": "Name",
+      "namePlaceholder": "Fix the login redirect",
+      "base": "Branch from",
+      "agent": "First tab",
+      "hint": "Crew creates its own branch from the one you pick. Your GitHub token clones the repo and is then removed from the VM.",
+      "create": "Create workspace",
+      "creating": "Creating…"
+    },
+    "changes": {
+      "loading": "Reading changes…",
+      "refresh": "Refresh",
+      "files": "{n, plural, one {# changed file} other {# changed files}}",
+      "none": "No changes yet",
+      "emptyBody": "Nothing changed in this branch yet. When the agent edits files, the diff shows up here.",
+      "notesHint": "Add a note to any line with +. Notes go to the agent as one message.",
+      "sendNotes": "{n, plural, one {Send # note to the agent} other {Send # notes to the agent}}"
+    },
+    "pr": {
+      "lead": "Opens a pull request from {branch} into {base} with everything in this workspace. The commit is made with your GitHub account from the server.",
+      "title": "Title",
+      "draft": "Open as draft",
+      "open": "Open pull request",
+      "opening": "Opening…",
+      "opened": "Pull request opened.",
+      "push": "Push new changes",
+      "pushing": "Pushing…",
+      "pushed": "New changes pushed to the pull request.",
+      "number": "PR #{n}",
+      "sendFeedback": "{n, plural, one {Send # item to the agent} other {Send # items to the agent}}"
+    }
   }
 }

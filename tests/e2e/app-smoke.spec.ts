@@ -514,8 +514,20 @@ const APPS: AppCase[] = [
     remove: async (request, i) => void (await ok(request.delete(`/api/shop/discounts/${i.id}`))),
   },
   {
-    app: 'Crew tasks',
+    app: 'Crew workspaces',
     list: '/en/app/crew',
+    create: async (request, name) => {
+      const repo = await crewRepo(request);
+      const { workspace } = await ok<{ workspace: { id: string } }>(request.post('/api/crew/workspaces', { data: { repo, name, agent: 'shell' } }));
+      return { id: workspace.id, name };
+    },
+    detail: (i) => `/en/app/crew?w=${i.id}`,
+    rename: async (request, i, name) => void (await ok(request.patch(`/api/crew/workspaces/${i.id}`, { data: { name } }))),
+    remove: async (request, i) => void (await ok(request.delete(`/api/crew/workspaces/${i.id}`))),
+  },
+  {
+    app: 'Crew tasks',
+    list: '/en/app/crew/tasks',
     create: async (request, name) => {
       const repo = await crewRepo(request);
       const { task } = await ok<{ task: { id: string } }>(request.post('/api/crew/tasks', { data: { repo, title: name, prompt: `Smoke task ${name}` } }));

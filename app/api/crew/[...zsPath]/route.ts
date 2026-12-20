@@ -8,6 +8,11 @@ import * as m2 from '@/lib/routes/crew/tasks/[id]/diff/route';
 import * as m3 from '@/lib/routes/crew/tasks/[id]/follow-up/route';
 import * as m4 from '@/lib/routes/crew/tasks/[id]/pr/route';
 import * as m5 from '@/lib/routes/crew/tasks/[id]/pr-feedback/route';
+import * as m6 from '@/lib/routes/crew/workspaces/[id]/route';
+import * as m7 from '@/lib/routes/crew/workspaces/[id]/diff/route';
+import * as m8 from '@/lib/routes/crew/workspaces/[id]/pr/route';
+import * as m9 from '@/lib/routes/crew/workspaces/[id]/pr-feedback/route';
+import * as m10 from '@/lib/routes/crew/workspaces/[id]/prompt/route';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,6 +24,11 @@ const d = createDispatcher('zsPath', [
   { pattern: 'tasks/[id]/follow-up', mod: m3 }, // lib/routes/crew/tasks/[id]/follow-up
   { pattern: 'tasks/[id]/pr', mod: m4 }, // lib/routes/crew/tasks/[id]/pr
   { pattern: 'tasks/[id]/pr-feedback', mod: m5 }, // lib/routes/crew/tasks/[id]/pr-feedback
+  { pattern: 'workspaces/[id]', mod: m6 }, // lib/routes/crew/workspaces/[id]
+  { pattern: 'workspaces/[id]/diff', mod: m7 }, // lib/routes/crew/workspaces/[id]/diff
+  { pattern: 'workspaces/[id]/pr', mod: m8 }, // lib/routes/crew/workspaces/[id]/pr
+  { pattern: 'workspaces/[id]/pr-feedback', mod: m9 }, // lib/routes/crew/workspaces/[id]/pr-feedback
+  { pattern: 'workspaces/[id]/prompt', mod: m10 }, // lib/routes/crew/workspaces/[id]/prompt
 ]);
 
 export const GET = d.GET;

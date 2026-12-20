@@ -1,7 +1,9 @@
 {
   "nav": {
     "tasks": "Tarefas",
-    "newTask": "Nova tarefa"
+    "newTask": "Nova tarefa",
+    "workspaces": "Workspaces",
+    "newWorkspace": "Novo workspace"
   },
   "home": {
     "desc": "Agentes de código trabalhando em paralelo, cada um na sua própria VM e no seu próprio branch.",
@@ -202,7 +204,9 @@
     "pr_not_found": "O GitHub não encontrou o pull request desta tarefa com o seu token.",
     "github_no_read": "Seu token do GitHub não consegue ler isso do pull request. Dê leitura em Actions, Commit statuses, Pull requests e Issues.",
     "feedback_gone": "O que você escolheu do pull request não está mais lá. Leia de novo.",
-    "feedback_too_long": "O que você escolheu do pull request não cabe em um pedido. Escolha menos itens."
+    "feedback_too_long": "O que você escolheu do pull request não cabe em um pedido. Escolha menos itens.",
+    "not_ready": "Este workspace ainda não está pronto. Espere ele terminar de ser preparado.",
+    "terminal_unavailable": "O terminal não consegue se conectar a este workspace agora."
   },
   "follow": {
     "label": "Continuar com o agente",
@@ -304,5 +308,95 @@
     "unavailableChecks": "Seu token não consegue ler os checks. Dê leitura em Actions e Commit statuses no GitHub.",
     "unavailableComments": "Seu token não consegue ler os comentários. Dê leitura em Pull requests e Issues no GitHub.",
     "untrusted": "O pedido avisa ao agente que esse texto vem do GitHub e serve só para corrigir o código."
+  },
+  "ide": {
+    "workspaces": "Workspaces",
+    "new": "Novo workspace",
+    "newTitle": "Novo workspace",
+    "jump": "Ir para um workspace",
+    "jumpHint": "Ir para um workspace (Ctrl+J ou Cmd+J)",
+    "jumpPlaceholder": "Nome, repo ou branch",
+    "jumpEmpty": "Nenhum workspace corresponde.",
+    "tasksLink": "Tarefas que rodam sozinhas",
+    "emptyTitle": "Agentes lado a lado",
+    "emptyBody": "Um workspace é um repo no seu próprio branch, na sua própria VM, com terminais onde você fala com o Claude Code ou o Codex. Abra vários e veja todos trabalhando ao mesmo tempo.",
+    "pick": "Escolha um workspace",
+    "pickBody": "Escolha um workspace à esquerda ou crie um.",
+    "setupTitle": "Preparar o Crew",
+    "setupSandbox": "Este servidor ainda não consegue criar VMs: falta o acesso ao Vercel Sandbox.",
+    "setupGithub": "Conecte uma conta do GitHub no Fleet para escolher os repos em que os agentes trabalham.",
+    "setupRepos": "Escolha pelo menos um repo na sua conta do GitHub no Fleet.",
+    "setupOpenFleet": "Abrir ajustes do Fleet",
+    "rename": "Renomear",
+    "save": "Salvar",
+    "archive": "Arquivar",
+    "unarchive": "Reabrir",
+    "delete": "Excluir",
+    "moreFor": "Mais de {name}",
+    "deleteTitle": "Excluir {name}?",
+    "deleteBody": "A VM e o que não estiver num pull request são excluídos. Um branch que você enviou continua no GitHub.",
+    "archived": "Arquivados ({n})",
+    "agentShell": "Só terminal",
+    "tabs": "Abas",
+    "newTab": "Nova aba",
+    "closeTab": "Fechar aba",
+    "closeNamed": "Fechar {name}",
+    "splitRight": "Dividir à direita",
+    "splitDown": "Dividir abaixo",
+    "resize": "Mudar o tamanho dos painéis",
+    "panes": "Painéis",
+    "prevPane": "Painel anterior",
+    "nextPane": "Próximo painel",
+    "paneOf": "Painel {n} de {total}",
+    "creatingBody": "Preparando a VM: clonando o repo, criando o branch e instalando o agente. Leva um minuto.",
+    "failedBody": "Não foi possível preparar a VM. Exclua este workspace e tente de novo.",
+    "agentNotReady": "O terminal do agente não abriu. Tente de novo.",
+    "loginHint": "Este workspace não tem chave do modelo: na primeira vez o agente pede para você entrar com sua própria conta. As chaves do workspace ficam nos ajustes do Crew.",
+    "tab": {
+      "agent": "Agente",
+      "terminal": "Terminal",
+      "changes": "Alterações",
+      "pr": "Pull request"
+    },
+    "status": {
+      "creating": "Preparando",
+      "failed": "Falhou",
+      "archived": "Arquivado",
+      "idle": "Pronto",
+      "working": "Trabalhando",
+      "waiting": "Esperando você",
+      "done": "Terminou"
+    },
+    "form": {
+      "name": "Nome",
+      "namePlaceholder": "Corrigir o redirecionamento do login",
+      "base": "Branch de origem",
+      "agent": "Primeira aba",
+      "hint": "O Crew cria seu próprio branch a partir do que você escolher. Seu token do GitHub clona o repo e depois é apagado da VM.",
+      "create": "Criar workspace",
+      "creating": "Criando…"
+    },
+    "changes": {
+      "loading": "Lendo alterações…",
+      "refresh": "Atualizar",
+      "files": "{n, plural, one {# arquivo alterado} other {# arquivos alterados}}",
+      "none": "Sem alterações ainda",
+      "emptyBody": "Nada mudou neste branch ainda. Quando o agente editar arquivos, o diff aparece aqui.",
+      "notesHint": "Deixe uma nota em qualquer linha com o +. As notas chegam ao agente numa só mensagem.",
+      "sendNotes": "{n, plural, one {Enviar # nota ao agente} other {Enviar # notas ao agente}}"
+    },
+    "pr": {
+      "lead": "Abre um pull request de {branch} para {base} com tudo o que há neste workspace. O commit sai do servidor com sua conta do GitHub.",
+      "title": "Título",
+      "draft": "Abrir como rascunho",
+      "open": "Abrir pull request",
+      "opening": "Abrindo…",
+      "opened": "Pull request aberto.",
+      "push": "Enviar alterações novas",
+      "pushing": "Enviando…",
+      "pushed": "As alterações novas foram para o pull request.",
+      "number": "PR #{n}",
+      "sendFeedback": "{n, plural, one {Enviar # item ao agente} other {Enviar # itens ao agente}}"
+    }
   }
 }
