@@ -118,12 +118,14 @@ test.describe('Track: el cycle es una vista de trabajo', () => {
     await expect(page.locator('tr[data-issue-row]')).toHaveCount(3);
 
     // G C desde el team: su cycle en curso. Un team sin cycle en curso va a su lista de cycles.
-    await page.goto(`/en/app/track/team/${s.team.id}`);
+    // (C sola abre el composer de la lista: en la secuencia G C tiene que ganar la navegación.)
+    await page.goto(`/en/app/track/team/${s.team.id}`, { waitUntil: 'networkidle' });
     await expect(page.locator('tr[data-issue-row]').first()).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.mouse.move(2, 2);
     await page.keyboard.press('g');
     await page.keyboard.press('c');
+    await expect(page.getByRole('dialog', { name: /New issue/ })).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`/app/track/cycles/${s.cycle.id}`));
     const empty = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Sin cycles ${uid()}` } }));
     await page.goto(`/en/app/track/team/${empty.id}/cycles/current`);
