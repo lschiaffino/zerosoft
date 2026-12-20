@@ -1,8 +1,9 @@
 /**
  * CRM: registro de auditoría del workspace, como el de HubSpot (Settings ›
  * Audit logs): quién exportó, importó, borró (en masa o de a uno), editó en
- * masa, fusionó o cambió un ajuste o un workflow del CRM y cuándo, desde la app
- * o por la API (`meta.source`). Lo ven y exportan los admins en CRM › Audit log. Una fila por
+ * masa, fusionó, editó un registro suelto o cambió un ajuste o un workflow del
+ * CRM y cuándo, desde la app o por la API (`meta.source`), y qué propiedades
+ * cambió un workflow (sin persona: el autor es el workflow). Lo ven y exportan los admins en CRM › Audit log. Una fila por
  * evento; escribir nunca frena la acción original. El historial de cada
  * propiedad sigue en la ficha del registro, y la papelera dice quién borró qué.
  */
@@ -28,6 +29,10 @@ export const CRM_AUDIT_ACTIONS = [
   'records.merged',
   'records.api_batch',
   'records.workflow_enrolled',
+  // Una edición de un registro suelto (ficha, vista previa, tabla, tablero o la API) y los
+  // cambios de propiedades que hace un workflow (actualizar, copiar, rotar owner).
+  'records.edited',
+  'records.workflow_edited',
   // Borrado masivo (a la papelera), borrado de un registro y borrado definitivo desde la papelera.
   'delete.bulk',
   'delete.record',
@@ -100,7 +105,7 @@ export type AuditMeta = Record<string, string | number | boolean | null | undefi
 
 type AuditArgs = { entity?: string | null; count?: number | null; target?: string | null; meta?: AuditMeta; headers?: Headers | null };
 
-async function insertAudit(workspaceId: string, actor: { id: string; label: string }, action: CrmAuditAction, args: AuditArgs): Promise<void> {
+async function insertAudit(workspaceId: string, actor: { id: string | null; label: string }, action: CrmAuditAction, args: AuditArgs): Promise<void> {
   try {
     const meta = Object.fromEntries(Object.entries(args.meta ?? {}).filter(([, v]) => v !== undefined && v !== null && v !== ''));
     const ip = auditIp(args.headers);
@@ -195,6 +200,156 @@ export async function logBulkEdit(
     }
   }
   await logCrmAudit(user, 'records.bulk_edited', { entity, count, target, meta: { field }, headers });
+}
+
+// ---------- Ediciones de un registro y cambios de un workflow ----------
+
+export type EditedKind = 'contact' | 'company' | 'deal' | 'lead' | 'ticket';
+type EditedEntity = 'contacts' | 'companies' | 'deals' | 'leads' | 'tickets';
+const EDIT_ENTITY: Record<EditedKind, EditedEntity> = { contact: 'contacts', company: 'companies', deal: 'deals', lead: 'leads', ticket: 'tickets' };
+/** El orden en el tablero no es una propiedad: moverse de lugar en la columna no se anota. */
+const NOT_PROPERTIES = new Set(['position', 'beforeId']);
+
+function auditValue(v: unknown): string {
+  if (v === null || v === undefined) return '';
+  return typeof v === 'object' ? JSON.stringify(v) : String(v);
+}
+
+function customOf(raw: unknown): Record<string, unknown> {
+  try {
+    const v = typeof raw === 'string' ? (JSON.parse(raw || '{}') as unknown) : raw;
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Las propiedades que de verdad cambió una edición: de las claves del pedido (camelCase de la API),
+ * las que tienen columna y cambiaron de valor, y de `custom` cada clave propia que cambió
+ * (`custom:<nombre>`). Lo que no es una columna (asociaciones, emails extra) no cuenta.
+ */
+export function editedProperties(before: Record<string, unknown>, after: Record<string, unknown>, keys: Iterable<string>): string[] {
+  const out: string[] = [];
+  for (const key of new Set(keys)) {
+    if (NOT_PROPERTIES.has(key)) continue;
+    if (key === 'custom') {
+      const a = customOf(before.custom);
+      const b = customOf(after.custom);
+      for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (auditValue(a[k]) !== auditValue(b[k])) out.push(`custom:${k}`);
+      continue;
+    }
+    const col = key.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
+    if (!(col in before) || !(col in after)) continue;
+    if (auditValue(before[col]) !== auditValue(after[col])) out.push(key);
+  }
+  return out;
+}
+
+/** Nombre de hoy de las propiedades propias (`custom:<nombre>`), para que el registro las nombre como la ficha. */
+async function customLabels(workspaceId: string, entity: EditedEntity, props: string[]): Promise<Record<string, string>> {
+  const names = props.filter((p) => p.startsWith('custom:')).map((p) => p.slice(7));
+  if (!names.length) return {};
+  try {
+    const rows = (await getDb()
+      .prepare(`SELECT name, label FROM crm_custom_fields WHERE user_id = ? AND entity = ? AND name IN (${names.map(() => '?').join(',')})`)
+      .all(workspaceId, entity, ...names)) as Array<{ name: string; label: string | null }>;
+    return Object.fromEntries(rows.filter((r) => r.label).map((r) => [r.name, r.label!]));
+  } catch {
+    return {};
+  }
+}
+
+const EDIT_TABLE: Record<EditedKind, string> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals', lead: 'crm_leads', ticket: 'crm_tickets' };
+
+/** La fila del registro antes de editarlo (para comparar después); null si no está en el workspace. */
+export async function recordBeforeEdit(workspaceId: string, kind: EditedKind, id: string): Promise<Record<string, unknown> | null> {
+  try {
+    return ((await getDb().prepare(`SELECT * FROM ${EDIT_TABLE[kind]} WHERE id = ? AND user_id = ?`).get(id, workspaceId)) as Record<string, unknown> | undefined) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Los datos del evento de una edición (o null si nada cambió): las propiedades en `meta.fields`, el nombre del registro en `target`. */
+async function recordEditArgs(
+  workspaceId: string,
+  kind: EditedKind,
+  before: object,
+  after: object,
+  keys: Iterable<string>,
+  headers?: Headers | null,
+): Promise<AuditArgs | null> {
+  const b = before as Record<string, unknown>;
+  const props = editedProperties(b, after as Record<string, unknown>, keys);
+  if (!props.length) return null;
+  const labels = await customLabels(workspaceId, EDIT_ENTITY[kind], props);
+  const id = String(b.id ?? '');
+  return {
+    entity: EDIT_ENTITY[kind],
+    count: 1,
+    target: id ? await auditRecordName(workspaceId, kind, id) : '',
+    meta: { fields: props.join(','), labels: Object.keys(labels).length ? JSON.stringify(labels) : undefined, recordId: id || undefined },
+    headers,
+  };
+}
+
+/**
+ * Una edición de un registro suelto desde la app (ficha, vista previa, tabla o tablero): una fila con
+ * las propiedades que cambiaron, como HubSpot anota los cambios de un registro. Sin cambios, nada.
+ */
+export async function logRecordEdit(
+  user: SessionUser,
+  kind: EditedKind,
+  before: object,
+  after: object,
+  keys: Iterable<string>,
+  headers?: Headers | null,
+): Promise<void> {
+  const args = await recordEditArgs(user.id, kind, before, after, keys, headers);
+  if (args) await logCrmAudit(user, 'records.edited', args);
+}
+
+/** Lo mismo para una edición por la API: a nombre de quien creó la key, marcada como de la API. */
+export async function logRecordEditApi(
+  auth: ApiKeyAuth,
+  kind: EditedKind,
+  before: object,
+  after: object,
+  keys: Iterable<string>,
+  headers?: Headers | null,
+): Promise<void> {
+  const args = await recordEditArgs(auth.user.id, kind, before, after, keys, headers);
+  if (args) await logCrmAuditApi(auth, 'records.edited', args);
+}
+
+/**
+ * Propiedades que cambió un workflow (actualizar, copiar un valor, rotar el owner): el workflow es
+ * quien lo hizo (sin persona) y `target` su nombre. `field` es la clave de la API o `custom:<nombre>`;
+ * con un solo registro, su nombre va en el detalle.
+ */
+export async function logWorkflowEdit(
+  workspaceId: string,
+  workflowId: string,
+  kind: EditedKind,
+  field: string,
+  recordIds: string[],
+): Promise<void> {
+  if (!recordIds.length || !field) return;
+  const key = field.startsWith('custom.') ? `custom:${field.slice(7)}` : field;
+  const labels = await customLabels(workspaceId, EDIT_ENTITY[kind], [key]);
+  await insertAudit(workspaceId, { id: null, label: '' }, 'records.workflow_edited', {
+    entity: EDIT_ENTITY[kind],
+    count: recordIds.length,
+    target: await auditRecordName(workspaceId, 'workflow', workflowId),
+    meta: {
+      fields: key,
+      labels: Object.keys(labels).length ? JSON.stringify(labels) : undefined,
+      workflowId,
+      record: recordIds.length === 1 ? await auditRecordName(workspaceId, kind, recordIds[0]) : undefined,
+      recordId: recordIds.length === 1 ? recordIds[0] : undefined,
+    },
+  });
 }
 
 export interface CrmAuditFilters {

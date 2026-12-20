@@ -3265,7 +3265,9 @@
     "description": "HubSpot: Account audit logs list who exported, deleted, imported or changed settings, with an export history page (https://knowledge.hubspot.com/account-management/view-and-export-account-activity-history). Today: lib/crm.ts:433 property events; lib/crm-trash.ts; no CRM audit module among lib/*-audit.ts (board, chat, docs, groups, track). When data leaves or disappears an admin needs to know who did it. First scope: a CRM audit table and page (admins only) with exports, imports, bulk edits and deletes, merges, permission and pipeline changes, with who and when, never the record contents.",
     "product": "crm",
     "kind": "idea",
-    "parity": "audit-log"
+    "parity": "audit-log",
+    "status": "done",
+    "changelog": "2026-12-20-0000-crm-audit-record-edits"
   },
   {
     "title": "CRM API: search with filters, batch endpoints, and endpoints for properties and owners",

@@ -8,7 +8,7 @@ import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized } 
 import { guardCustomWrite, hiddenFieldsFor, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { notifyFollowers } from '@/lib/crm-follows';
 import { requestLocale } from '@/lib/request-locale';
-import { auditRecordName, logCrmAudit } from '@/lib/crm-audit';
+import { auditRecordName, logCrmAudit, logRecordEdit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -51,6 +51,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const updated = await catchRef(updateLead(user.id, id, { ...parsed.data, custom: guard.custom }));
   if (updated instanceof CrmRefError) return crmError(400, updated.code);
   if (!updated) return notFound();
+  await logRecordEdit(user, 'lead', lead, updated, Object.keys(parsed.data), req.headers);
   // Quienes siguen el lead: aviso del cambio de etapa (no a quien lo movió).
   if (updated.stage_id !== lead.stage_id) {
     const stage = (await getLead(user.id, id))?.stage_name ?? '';

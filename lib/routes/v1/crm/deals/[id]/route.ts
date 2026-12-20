@@ -5,7 +5,7 @@ import { getDeal, updateDeal, deleteDeal } from '@/lib/crm';
 import { dealUpdateSchema } from '@/lib/crm-schema';
 import { catchRef, cleanRow, CrmRefError, refErrorMessage, zodErrorCode, apiGuardRecord } from '@/lib/crm-http';
 import { apiScope, assertVisibleRefs } from '@/lib/crm-visibility';
-import { auditRecordName, logCrmAuditApi } from '@/lib/crm-audit';
+import { auditRecordName, logCrmAuditApi, logRecordEditApi, recordBeforeEdit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -41,9 +41,11 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   // No se vincula un registro que la key no ve (mismo error que un id que no existe).
   const refsHidden = await catchRef(assertVisibleRefs(auth.user.id, parsed.data, await apiScope(auth)));
   if (refsHidden instanceof CrmRefError) return apiError(400, refsHidden.code, refErrorMessage(refsHidden.code));
+  const before = await recordBeforeEdit(auth.user.id, 'deal', params.id);
   const deal = await catchRef(updateDeal(auth.user.id, params.id, { ...parsed.data, custom: fp.custom }, auth.user.email));
   if (deal instanceof CrmRefError) return apiError(400, deal.code, refErrorMessage(deal.code));
   if (!deal) return apiError(404, 'not_found', 'Deal not found.');
+  if (before) await logRecordEditApi(auth, 'deal', before, deal, Object.keys(parsed.data), req.headers);
   return NextResponse.json(cleanRow(redactRow(deal, await hiddenFieldsFor(fieldViewer, 'deals'))));
 }
 
