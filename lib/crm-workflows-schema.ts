@@ -84,9 +84,15 @@ export const workflowToggleSchema = z.object({
 export const sendCrmEmailSchema = z.object({
   recordType: z.enum(['contact', 'company', 'deal']),
   recordId: id,
-  to: z.string().trim().min(1).max(320),
+  /** Una o varias direcciones separadas por coma. */
+  to: z.string().trim().min(1).max(2000),
+  /** Con copia y con copia oculta: listas separadas por coma. */
+  cc: z.string().trim().max(2000).optional(),
+  bcc: z.string().trim().max(2000).optional(),
   subject: shortText,
   body: longText,
+  /** Agrega la firma de quien envía (CRM › Ajustes › Integraciones › Firma de email). */
+  signature: z.boolean().optional(),
   /** Tracking de aperturas/clicks para este email (default: setting del workspace). */
   tracking: z.boolean().optional(),
   /** Responder dentro de un thread existente (thread id del timeline). */

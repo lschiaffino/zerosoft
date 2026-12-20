@@ -2241,5 +2241,14 @@
     "done": "Thanks. We got your report and will review it. You can ignore the email you received.",
     "invalid": "This link is not valid. Use the link at the bottom of the email you received.",
     "rateLimited": "Too many reports from this network. Try again in an hour."
+  },
+  "savedMedia": {
+    "attach": "Add a photo, video or document",
+    "help": "It goes out with the text, like WhatsApp Business quick replies. Up to 4 MB.",
+    "change": "Change",
+    "remove": "Remove",
+    "tooLarge": "The file is larger than 4 MB.",
+    "loadError": "Could not attach the file of that reply. Try again.",
+    "withFile": "With the file {name}"
   }
 }

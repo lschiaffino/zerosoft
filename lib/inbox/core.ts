@@ -23,6 +23,7 @@ import { quoteKind, quoteSnippet } from '../wa-quote';
 import { publicUnsub, type UnsubInfo } from './unsubscribe-header';
 import { awayActive } from './away-rules';
 import { MUTE_ALWAYS } from '../mute';
+import { mediaOf } from '../saved-reply-media';
 import {
   InboxError,
   LIMITS,
@@ -2072,7 +2073,20 @@ export async function deleteFolder(owner: string, id: string): Promise<void> {
 // Snippets
 // ---------------------------------------------------------------------------
 
-type SnippetRow = { id: string; owner_id: string; shortcut: string; title: string; body: string; shared: number; author_name: string | null; author_email: string | null };
+type SnippetRow = {
+  id: string;
+  owner_id: string;
+  shortcut: string;
+  title: string;
+  body: string;
+  shared: number;
+  author_name: string | null;
+  author_email: string | null;
+  media_url: string;
+  media_name: string;
+  media_type: string;
+  media_size: number;
+};
 
 /**
  * Los snippets de la persona y, con `ws`, los que compartieron las demás personas de ese workspace (solo para usar:
@@ -2081,7 +2095,8 @@ type SnippetRow = { id: string; owner_id: string; shortcut: string; title: strin
 export async function listSnippets(owner: string, ws?: string): Promise<SnippetDto[]> {
   const rows = (await getDb()
     .prepare(
-      `SELECT s.id, s.owner_id, s.shortcut, s.title, s.body, s.shared, u.name AS author_name, u.email AS author_email
+      `SELECT s.id, s.owner_id, s.shortcut, s.title, s.body, s.shared, s.media_url, s.media_name, s.media_type, s.media_size,
+              u.name AS author_name, u.email AS author_email
          FROM inbox_snippets s LEFT JOIN users u ON u.id = s.owner_id
         WHERE s.owner_id = ?${ws ? " OR (s.shared = 1 AND s.workspace_id = ? AND s.workspace_id != '')" : ''}
         ORDER BY CASE WHEN s.owner_id = ? THEN 0 ELSE 1 END, s.title COLLATE NOCASE`,
@@ -2089,7 +2104,17 @@ export async function listSnippets(owner: string, ws?: string): Promise<SnippetD
     .all(...(ws ? [owner, ws, owner] : [owner, owner]))) as unknown as SnippetRow[];
   return rows.map((r) => {
     const mine = r.owner_id === owner;
-    return { id: r.id, shortcut: r.shortcut, title: r.title, body: r.body, shared: Number(r.shared) === 1, mine, ...(mine ? {} : { author: r.author_name || r.author_email || '' }) };
+    const media = mediaOf(r);
+    return {
+      id: r.id,
+      shortcut: r.shortcut,
+      title: r.title,
+      body: r.body,
+      shared: Number(r.shared) === 1,
+      mine,
+      ...(mine ? {} : { author: r.author_name || r.author_email || '' }),
+      ...(media ? { media } : {}),
+    };
   });
 }
 
@@ -2104,10 +2129,11 @@ export async function sharedSnippetsVersion(owner: string, ws: string): Promise<
   return `${Number(r?.n ?? 0)}.${r?.at ?? ''}`;
 }
 
-export async function createSnippet(owner: string, input: { title: string; body: string; shortcut?: string; shared?: boolean }, ws = ''): Promise<SnippetDto> {
+/** `withMedia`: enseguida se le pone un archivo (setSnippetMedia), así el texto puede ir vacío. */
+export async function createSnippet(owner: string, input: { title: string; body: string; shortcut?: string; shared?: boolean }, ws = '', withMedia = false): Promise<SnippetDto> {
   const title = input.title.trim().slice(0, LIMITS.snippetTitle);
   const body = input.body.slice(0, LIMITS.snippetBody);
-  if (!title || !body.trim()) throw new InboxError('invalid_input', 400);
+  if (!title || (!body.trim() && !withMedia)) throw new InboxError('invalid_input', 400);
   const db = getDb();
   const n = (await db.prepare('SELECT COUNT(*) AS n FROM inbox_snippets WHERE owner_id = ?').get(owner)) as { n: number };
   if (Number(n.n) >= LIMITS.snippets) throw new InboxError('too_many', 400);
@@ -2121,7 +2147,14 @@ export async function createSnippet(owner: string, input: { title: string; body:
   return { id, shortcut, title, body, shared, mine: true };
 }
 
-export async function updateSnippet(owner: string, id: string, input: { title?: string; body?: string; shortcut?: string; shared?: boolean }, ws = ''): Promise<void> {
+/** `media`: qué pasa enseguida con su archivo (para saber si el texto puede quedar vacío). */
+export async function updateSnippet(
+  owner: string,
+  id: string,
+  input: { title?: string; body?: string; shortcut?: string; shared?: boolean },
+  ws = '',
+  media: 'keep' | 'set' | 'remove' = 'keep',
+): Promise<void> {
   const sets: string[] = [];
   const args: Array<string | number> = [];
   if (input.title !== undefined) {
@@ -2131,7 +2164,11 @@ export async function updateSnippet(owner: string, id: string, input: { title?: 
     args.push(t);
   }
   if (input.body !== undefined) {
-    if (!input.body.trim()) throw new InboxError('invalid_input', 400);
+    if (!input.body.trim()) {
+      // Vacío solo si el snippet lleva (o va a llevar) un archivo.
+      const has = media === 'set' || (media === 'keep' && !!(await snippetMediaUrl(owner, id)));
+      if (!has) throw new InboxError('invalid_input', 400);
+    }
     sets.push('body = ?');
     args.push(input.body.slice(0, LIMITS.snippetBody));
   }
@@ -2151,8 +2188,53 @@ export async function updateSnippet(owner: string, id: string, input: { title?: 
 }
 
 export async function deleteSnippet(owner: string, id: string): Promise<void> {
+  const url = await snippetMediaUrl(owner, id);
   const res = await getDb().prepare('DELETE FROM inbox_snippets WHERE id = ? AND owner_id = ?').run(id, owner);
   if (res.changes === 0) throw new InboxError('not_found', 404);
+  if (url) await dropSnippetFile(owner, url);
+}
+
+/** El archivo de un snippet propio (la URL guardada), o null. */
+async function snippetMediaUrl(owner: string, id: string): Promise<string | null> {
+  const r = (await getDb().prepare('SELECT media_url FROM inbox_snippets WHERE id = ? AND owner_id = ?').get(id, owner)) as { media_url: string } | undefined;
+  return r?.media_url || null;
+}
+
+async function dropSnippetFile(owner: string, url: string): Promise<void> {
+  const { deleteOwnedUploads } = await import('../uploads');
+  await deleteOwnedUploads({ userId: owner }, [url], { app: 'inbox' }).catch(() => undefined);
+}
+
+/**
+ * Pone (o cambia) el archivo de un snippet propio; el anterior se borra. Con `file` null lo saca (si el texto está
+ * vacío, no: el snippet quedaría sin nada). Se guarda privado de quien lo creó y se sirve por
+ * /api/inbox/snippets/<id>/media, que deja bajarlo también al equipo si el snippet está compartido.
+ */
+export async function setSnippetMedia(owner: string, id: string, file: File | null, ws = ''): Promise<void> {
+  const before = (await getDb().prepare('SELECT body, media_url FROM inbox_snippets WHERE id = ? AND owner_id = ?').get(id, owner)) as { body: string; media_url: string } | undefined;
+  if (!before) throw new InboxError('not_found', 404);
+  if (!file && !before.body.trim()) throw new InboxError('invalid_input', 400);
+  const { storeSavedMedia } = await import('../saved-reply-media');
+  const stored = file ? await storeSavedMedia(file, { app: 'inbox', access: 'user', userId: owner, workspaceId: ws || owner }) : null;
+  const res = await getDb()
+    .prepare('UPDATE inbox_snippets SET media_url = ?, media_name = ?, media_type = ?, media_size = ?, updated_at = ? WHERE id = ? AND owner_id = ? AND media_url = ?')
+    .run(stored?.url ?? '', stored?.name ?? '', stored?.type ?? '', stored?.size ?? 0, nowIso(), id, owner, before.media_url);
+  if (res.changes === 0) {
+    // Otro cambio entró antes: lo nuevo no queda colgado.
+    if (stored) await dropSnippetFile(owner, stored.url);
+    throw new InboxError('conflict', 409);
+  }
+  if (before.media_url) await dropSnippetFile(owner, before.media_url);
+}
+
+/**
+ * El archivo de un snippet que `owner` puede usar (suyo, o compartido en `ws`): la URL guardada y de quién es, o null.
+ */
+export async function usableSnippetMedia(owner: string, id: string, ws: string): Promise<{ url: string; owner: string } | null> {
+  const r = (await getDb()
+    .prepare("SELECT owner_id, media_url FROM inbox_snippets WHERE id = ? AND (owner_id = ? OR (shared = 1 AND workspace_id = ? AND workspace_id != ''))")
+    .get(id, owner, ws)) as { owner_id: string; media_url: string } | undefined;
+  return r?.media_url ? { url: r.media_url, owner: r.owner_id } : null;
 }
 
 // ---------------------------------------------------------------------------

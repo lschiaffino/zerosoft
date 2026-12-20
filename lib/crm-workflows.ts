@@ -2281,7 +2281,15 @@ async function senderScope(workspaceId: string, senderId: string): Promise<Owner
 
 export async function sendCrmEmailAndSave(
   userId: string,
-  input: SendCrmEmailInput & { senderId: string; tracking?: boolean; threadId?: string | null; inReplyTo?: string | null },
+  input: SendCrmEmailInput & {
+    senderId: string;
+    tracking?: boolean;
+    threadId?: string | null;
+    inReplyTo?: string | null;
+    cc?: string | null;
+    bcc?: string | null;
+    signature?: boolean;
+  },
 ): Promise<{ ok: boolean; email?: CrmEmailRow; via?: 'gmail' | 'outlook' | 'system'; error?: string }> {
   const { recordType, recordId, to, subject, body, fromEmail } = input;
   if (!to) return { ok: false, error: 'missing_recipient' };
@@ -2305,6 +2313,9 @@ export async function sendCrmEmailAndSave(
     senderEmail: fromEmail,
     contactId,
     to,
+    cc: input.cc ?? null,
+    bcc: input.bcc ?? null,
+    signature: input.signature === true,
     subject,
     body,
     tracking: input.tracking,

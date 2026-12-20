@@ -22,6 +22,8 @@ import { chatKey, lineRefs, siblingsByKey, type SiblingRow } from './groups-same
 import { collapseSameChats, dedupeLineMessages, firstBy, mergedUnread } from './same-chat';
 import { open, seal } from './secret-box';
 import { emitEventSoon } from './events';
+import { mediaOf, storeSavedMedia, type SavedMedia } from './saved-reply-media';
+import { deleteOwnedUploads } from './uploads';
 import {
   PROVIDER_CAPS,
   PROVIDER_KINDS,
@@ -740,6 +742,8 @@ export interface ChatDto {
   lastKind?: string | null;
   /** Fragmento del mensaje que coincide con la búsqueda. */
   match?: string;
+  /** Los mensajes del chat que coinciden con la búsqueda, del más nuevo al más viejo (hasta SEARCH_HITS_PER_CHAT). */
+  matches?: ChatMatch[];
   /** Empresa (o, si no hay, negocio) de HubSpot vinculada al chat (lib/groups-hubspot.ts). */
   hubspotName?: string;
   /** 1:1 con el contacto bloqueado en WhatsApp (desde Lines). */
@@ -1054,31 +1058,72 @@ export function chatSearchMatch(q: string): string {
 /** Tope de mensajes que se miran por búsqueda (los más recientes que coinciden). */
 const SEARCH_HITS = 400;
 
+/** Un mensaje que coincide con la búsqueda de la bandeja: la lista lo muestra y, al elegirlo, el chat se abre en él. */
+export interface ChatMatch {
+  id: string;
+  /** Fecha del mensaje (ISO). */
+  at: string;
+  /** Lo mandó la línea. */
+  out: boolean;
+  /** Es una nota interna del equipo. */
+  note: boolean;
+  /** Quién lo escribió, en un grupo ('' en un 1:1 y en los propios). */
+  sender: string;
+  /** El texto alrededor de lo encontrado. */
+  text: string;
+}
+
+/** Mensajes que se listan por chat en la búsqueda de la bandeja (los más nuevos que coinciden). */
+export const SEARCH_HITS_PER_CHAT = 5;
+
+/** Un mensaje que coincide con la búsqueda, como sale de la base. */
+interface RawSearchHit {
+  id: string;
+  body: string;
+  at: string;
+  direction: string;
+  sender: string;
+}
+
+/** Lo que encontró la búsqueda en los mensajes: por chat, el texto más nuevo y sus mensajes (del más nuevo al más viejo). */
+type MessageSearch = Map<string, { body: string; hits: RawSearchHit[] }>;
+
 /**
- * Chats con algún mensaje que coincide con la búsqueda y el fragmento más
- * nuevo de cada uno. null: sin índice de texto completo (se busca con LIKE).
+ * Chats con algún mensaje que coincide con la búsqueda, con el fragmento más
+ * nuevo de cada uno y sus mensajes (hasta SEARCH_HITS_PER_CHAT, la misma
+ * consulta de antes con tres columnas más). null: sin índice de texto
+ * completo (se busca con LIKE).
  * Siempre dentro del workspace; el acceso por línea y etiqueta lo aplica la
- * lista, que solo usa estos ids para filtrar.
+ * lista, que solo usa estos ids para filtrar: un mensaje de un chat que la
+ * lista no devuelve no llega a nadie.
  */
-async function chatsMatchingMessages(ws: string, q: string): Promise<Map<string, string> | null> {
+async function chatsMatchingMessages(ws: string, q: string): Promise<MessageSearch | null> {
   const match = chatSearchMatch(q);
   if (!match || !(await hasMessagesFts())) return null;
   try {
     const rows = (await getDb()
       .prepare(
-        `SELECT m.chat_id, m.body, m.created_at FROM groups_messages_fts f JOIN groups_messages m ON m.rowid = f.rowid
+        `SELECT m.id, m.chat_id, m.body, m.created_at, m.direction, m.sender_name, m.deleted_at FROM groups_messages_fts f JOIN groups_messages m ON m.rowid = f.rowid
          WHERE groups_messages_fts MATCH ? AND m.user_id = ? ORDER BY f.rowid DESC LIMIT ${SEARCH_HITS}`,
       )
-      .all(match, ws)) as Array<{ chat_id: string; body: string; created_at: string }>;
-    const latest = new Map<string, { body: string; at: string }>();
-    for (const r of rows) {
-      const prev = latest.get(r.chat_id);
-      if (!prev || r.created_at > prev.at) latest.set(r.chat_id, { body: r.body, at: r.created_at });
-    }
-    return new Map([...latest].map(([id, v]) => [id, v.body]));
+      .all(match, ws)) as Array<{ id: string; chat_id: string; body: string; created_at: string; direction: string; sender_name: string | null; deleted_at: string | null }>;
+    return groupSearchHits(rows);
   } catch {
     return null;
   }
+}
+
+/** Junta por chat los mensajes encontrados: el texto más nuevo (el fragmento de la fila) y hasta SEARCH_HITS_PER_CHAT mensajes sin borrar. */
+export function groupSearchHits(
+  rows: ReadonlyArray<{ id: string; chat_id: string; body: string; created_at: string; direction: string; sender_name: string | null; deleted_at: string | null }>,
+): MessageSearch {
+  const out: MessageSearch = new Map();
+  for (const r of [...rows].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0))) {
+    const entry = out.get(r.chat_id) ?? { body: r.body, hits: [] };
+    if (!out.has(r.chat_id)) out.set(r.chat_id, entry);
+    if (!r.deleted_at && entry.hits.length < SEARCH_HITS_PER_CHAT) entry.hits.push({ id: r.id, body: r.body, at: r.created_at, direction: r.direction, sender: r.sender_name ?? '' });
+  }
+  return out;
 }
 
 /** El chat tiene un vínculo con HubSpot y el workspace sigue conectado (alias c de groups_chats). */
@@ -1202,7 +1247,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
   let matchSelect = 'NULL AS match';
   const matchArgs: string[] = [];
   // Fragmento del mensaje que coincide, por chat (cuando la búsqueda usa el índice de texto completo).
-  let snippets: Map<string, string> | null = null;
+  let snippets: MessageSearch | null = null;
   // Con búsqueda, como en WhatsApp: primero los chats que coinciden por nombre o teléfono, después los que coinciden
   // por mensajes; los fijados no van adelante.
   let rank: SearchRank | null = null;
@@ -1342,7 +1387,10 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
     import('./groups-lines'),
     import('./wa-unread-mentions'),
   ]);
-  const texts = rows.flatMap((r) => [r.last_message_preview ?? '', r.match ?? snippets?.get(r.id) ?? '']);
+  const texts = rows.flatMap((r) => [r.last_message_preview ?? '', r.match ?? snippets?.get(r.id)?.body ?? '']);
+  // Cada mensaje encontrado de los chats de la página (solo esos: el resto no pasó los filtros de acceso de la lista).
+  const hitRows = rows.flatMap((r) => (snippets?.get(r.id)?.hits ?? []).map((h) => ({ chat: r, hit: h })));
+  const hitTexts = hitRows.map(({ chat, hit }) => ({ accountId: hit.body.includes('@') ? chat.number_id : '', text: hit.body }));
   const [labels, presences, receiptsOff, named, myFolders, teamFolders, locale, internal, mentioned] = await Promise.all([
     labelsFor(ids),
     presenceNames(rows),
@@ -1354,9 +1402,9 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
     // "@<dígitos>" (teléfono o lid) → "@Nombre" en la vista previa y en el fragmento de la búsqueda, con la libreta de cada número.
     resolveTextMentions(
       'lines',
-      texts.map((text, i) => ({ accountId: text.includes('@') ? rows[Math.floor(i / 2)].number_id : '', text })),
+      [...texts.map((text, i) => ({ accountId: text.includes('@') ? rows[Math.floor(i / 2)].number_id : '', text })), ...hitTexts],
       { someone: () => someoneWord(ws), self: mentionSelf('lines', ws) },
-    ).catch(() => texts),
+    ).catch(() => [...texts, ...hitTexts.map((h) => h.text)]),
     // En qué carpeta tiene cada chat quien pide (nunca la de otra persona) y en cuál del equipo está.
     rows.length ? chatFoldersFor(ws, me, ids) : Promise.resolve(new Map<string, string>()),
     rows.length ? teamFoldersFor(ws, ids) : Promise.resolve(new Map<string, string>()),
@@ -1375,7 +1423,10 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
       r.last_message_preview = named[i * 2];
       const [dir, st, dur, lastKind, ...rest] = (r.last_info ?? '').split('|');
       const sender = rest.join('|');
-      const match = (r.match ?? snippets?.get(r.id)) ? named[i * 2 + 1] : null;
+      const match = (r.match ?? snippets?.get(r.id)?.body) ? named[i * 2 + 1] : null;
+      const matches = hitRows.flatMap(({ chat, hit }, k): ChatMatch[] =>
+        chat.id === r.id ? [{ id: hit.id, at: hit.at, out: hit.direction === 'out', note: hit.direction === 'note', sender: hit.direction === 'in' && r.kind === 'group' ? hit.sender : '', text: matchExcerpt(named[texts.length + k], q) }] : [],
+      );
       return maskChat(query.viewer, {
         ...toChatDto(r, labels.get(r.id) ?? [], locale),
         folderId: myFolders.get(r.id) ?? null,
@@ -1388,6 +1439,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
         lastKind: lastKind || null,
         ...(presences.has(r.id) ? { presence: presences.get(r.id) } : {}),
         ...(match ? { match: matchExcerpt(match, q) } : {}),
+        ...(matches.length ? { matches } : {}),
         ...(r.hubspot_name ? { hubspotName: r.hubspot_name } : {}),
         ...(r.kind === 'dm' && isInternalHandle(internal, r.phone || r.provider_chat_id) ? { internal: true } : {}),
         ...sameChatFields(r.kind, sameChat.get(chatKey(r)), query.viewer),
@@ -2137,8 +2189,11 @@ export function previewOf(body: string, mediaType: string, mediaName = '', meta:
   if (meta.media?.kind === 'voice' || meta.media?.ptt) return '[voice]';
   if (meta.media?.kind === 'sticker') return '[sticker]';
   if (meta.media?.kind === 'video' && meta.media.animated) return '[gif]';
-  if (mediaName.trim()) return mediaName.trim().slice(0, 140);
-  if (mediaType) return `[${mediaKind(mediaType)}]`;
+  // Una foto o un video sin texto: "Foto" / "Video" con su ícono, como WhatsApp e Inbox. El nombre del archivo
+  // ("IMG_2231.jpg") no dice nada; el de un documento o un audio sí.
+  const kind = mediaType ? mediaKind(mediaType) : '';
+  if (mediaName.trim() && kind !== 'image' && kind !== 'video') return mediaName.trim().slice(0, 140);
+  if (mediaType) return `[${kind}]`;
   if (meta.location) return '[location]';
   if (meta.contacts?.length) return '[contact]';
   return '';
@@ -4510,15 +4565,26 @@ export interface QuickReply {
   id: string;
   shortcut: string;
   body: string;
+  /** Foto, video o documento que sale con el texto (como WhatsApp Business). Se baja por /api/groups/quick-replies/<id>/media. */
+  media?: SavedMedia;
+}
+
+type QuickReplyRow = { id: string; shortcut: string; body: string; media_url: string; media_name: string; media_type: string; media_size: number };
+
+function quickReplyDto(r: QuickReplyRow): QuickReply {
+  const media = mediaOf(r);
+  return { id: r.id, shortcut: r.shortcut, body: r.body, ...(media ? { media } : {}) };
 }
 
 export async function listQuickReplies(ws: string): Promise<QuickReply[]> {
-  return (await getDb()
-    .prepare('SELECT id, shortcut, body FROM groups_quick_replies WHERE user_id = ? ORDER BY shortcut')
-    .all(ws)) as QuickReply[];
+  const rows = (await getDb()
+    .prepare('SELECT id, shortcut, body, media_url, media_name, media_type, media_size FROM groups_quick_replies WHERE user_id = ? ORDER BY shortcut')
+    .all(ws)) as unknown as QuickReplyRow[];
+  return rows.map(quickReplyDto);
 }
 
-function cleanQuickReply(input: { shortcut?: string; body?: string }): { shortcut: string; body: string } {
+/** Con archivo el texto puede quedar vacío (sale solo el archivo, como en WhatsApp Business). */
+function cleanQuickReply(input: { shortcut?: string; body?: string }, hasMedia = false): { shortcut: string; body: string } {
   const shortcut = String(input.shortcut ?? '')
     .trim()
     .replace(/^\//, '')
@@ -4527,12 +4593,19 @@ function cleanQuickReply(input: { shortcut?: string; body?: string }): { shortcu
     .slice(0, 30);
   const body = String(input.body ?? '').trim().slice(0, 4000);
   if (!shortcut) throw new GroupsError('invalid_shortcut');
-  if (!body) throw new GroupsError('empty_message');
+  if (!body && !hasMedia) throw new GroupsError('empty_message');
   return { shortcut, body };
 }
 
-export async function createQuickReply(ws: string, input: { shortcut?: string; body?: string }): Promise<QuickReply> {
-  const { shortcut, body } = cleanQuickReply(input);
+async function quickReplyRow(ws: string, id: string): Promise<QuickReplyRow | null> {
+  return ((await getDb()
+    .prepare('SELECT id, shortcut, body, media_url, media_name, media_type, media_size FROM groups_quick_replies WHERE id = ? AND user_id = ?')
+    .get(id, ws)) ?? null) as QuickReplyRow | null;
+}
+
+/** `withMedia`: enseguida se le pone un archivo (el texto puede ir vacío). */
+export async function createQuickReply(ws: string, input: { shortcut?: string; body?: string }, withMedia = false): Promise<QuickReply> {
+  const { shortcut, body } = cleanQuickReply(input, withMedia);
   const id = newId();
   const r = await getDb()
     .prepare('INSERT OR IGNORE INTO groups_quick_replies (id, user_id, shortcut, body, created_at) VALUES (?, ?, ?, ?, ?)')
@@ -4541,8 +4614,11 @@ export async function createQuickReply(ws: string, input: { shortcut?: string; b
   return { id, shortcut, body };
 }
 
-export async function updateQuickReply(ws: string, id: string, input: { shortcut?: string; body?: string }): Promise<QuickReply> {
-  const { shortcut, body } = cleanQuickReply(input);
+/** `media`: qué pasa enseguida con su archivo (para saber si el texto puede quedar vacío). */
+export async function updateQuickReply(ws: string, id: string, input: { shortcut?: string; body?: string }, media: 'keep' | 'set' | 'remove' = 'keep'): Promise<QuickReply> {
+  const before = await quickReplyRow(ws, id);
+  if (!before) throw new GroupsError('not_found', 404);
+  const { shortcut, body } = cleanQuickReply(input, media === 'set' || (media === 'keep' && !!before.media_url));
   try {
     const r = await getDb().prepare('UPDATE groups_quick_replies SET shortcut = ?, body = ? WHERE id = ? AND user_id = ?').run(shortcut, body, id, ws);
     if (r.changes === 0) throw new GroupsError('not_found', 404);
@@ -4550,11 +4626,40 @@ export async function updateQuickReply(ws: string, id: string, input: { shortcut
     if (err instanceof GroupsError) throw err;
     throw new GroupsError('duplicate_shortcut', 409);
   }
-  return { id, shortcut, body };
+  return quickReplyDto({ ...before, shortcut, body });
 }
 
 export async function deleteQuickReply(ws: string, id: string): Promise<boolean> {
-  return (await getDb().prepare('DELETE FROM groups_quick_replies WHERE id = ? AND user_id = ?').run(id, ws)).changes > 0;
+  const before = await quickReplyRow(ws, id);
+  const gone = (await getDb().prepare('DELETE FROM groups_quick_replies WHERE id = ? AND user_id = ?').run(id, ws)).changes > 0;
+  if (gone && before?.media_url) await deleteOwnedUploads({ workspaceId: ws }, [before.media_url], { app: 'groups' }).catch(() => undefined);
+  return gone;
+}
+
+/**
+ * Pone (o cambia) el archivo de una respuesta rápida; el anterior se borra. Con `file` null lo saca (si el texto está
+ * vacío, no: la respuesta quedaría sin nada).
+ */
+export async function setQuickReplyMedia(ws: string, id: string, file: File | null): Promise<QuickReply> {
+  const before = await quickReplyRow(ws, id);
+  if (!before) throw new GroupsError('not_found', 404);
+  if (!file && !before.body.trim()) throw new GroupsError('empty_message');
+  const stored = file ? await storeSavedMedia(file, { app: 'groups', access: 'workspace', workspaceId: ws }) : null;
+  const r = await getDb()
+    .prepare('UPDATE groups_quick_replies SET media_url = ?, media_name = ?, media_type = ?, media_size = ? WHERE id = ? AND user_id = ? AND media_url = ?')
+    .run(stored?.url ?? '', stored?.name ?? '', stored?.type ?? '', stored?.size ?? 0, id, ws, before.media_url);
+  if (r.changes === 0) {
+    // Otro cambio entró antes: lo nuevo no queda colgado.
+    if (stored) await deleteOwnedUploads({ workspaceId: ws }, [stored.url], { app: 'groups' }).catch(() => undefined);
+    throw new GroupsError('conflict', 409);
+  }
+  if (before.media_url) await deleteOwnedUploads({ workspaceId: ws }, [before.media_url], { app: 'groups' }).catch(() => undefined);
+  return quickReplyDto({ ...before, media_url: stored?.url ?? '', media_name: stored?.name ?? '', media_type: stored?.type ?? '', media_size: stored?.size ?? 0 });
+}
+
+/** La URL guardada del archivo de una respuesta rápida del workspace (la ruta lo sirve). */
+export async function quickReplyMediaUrl(ws: string, id: string): Promise<string | null> {
+  return (await quickReplyRow(ws, id))?.media_url || null;
 }
 
 // ======================================================================

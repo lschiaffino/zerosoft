@@ -1132,7 +1132,15 @@
     "create": "Crear plantilla",
     "error": "No se pudo guardar la plantilla. Probá de nuevo.",
     "pick": "Plantilla",
-    "none": "Sin plantilla"
+    "none": "Sin plantilla",
+    "subIssues": "Sub-issues",
+    "subIssuesHelp": "Se crean con cada issue hecho con esta plantilla, debajo de él, en el mismo project y cycle.",
+    "subIssueTitle": "Título del sub-issue",
+    "subIssueTitlePlaceholder": "Escribir los tests",
+    "addSubIssue": "Agregar sub-issue",
+    "removeSubIssue": "Quitar el sub-issue {name}",
+    "subIssueCount": "{count, plural, one {# sub-issue} other {# sub-issues}}",
+    "subIssuesPreview": "También crea {count, plural, one {# sub-issue} other {# sub-issues}}"
   },
   "forms": {
     "fieldsTitle": "Campos del formulario",

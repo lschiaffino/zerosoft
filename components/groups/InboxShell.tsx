@@ -1,10 +1,11 @@
 'use client';
 
 import { matchesChatName } from '@/lib/chat-search-rank';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams, useSelectedLayoutSegment } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
+import { exportQuery } from '@/lib/chat-export-text';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useKeyShortcut } from '@/components/app/QuickModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -45,6 +46,8 @@ import { ScheduledAllButton, useWhenLabels } from './Scheduled';
 import { StarredAllButton, jumpToLoadedMessage, unstarLinesMessage } from './wa/StarredAll';
 import { MarkAllReadBar } from './wa/MarkAllRead';
 import { useMessageCue } from './wa/useMessageCue';
+import SearchHits from './wa/SearchHits';
+import { highlightParts, LINES_JUMP_EVENT } from '@/lib/lines-search-hits';
 import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
 import { LabelTag, Modal, api, markChatSwitch, useErrorText, useMediaText, useRelativeTime, useSwitchingTo, useToast } from './ui';
 import Avatar from './wa/Avatar';
@@ -55,7 +58,7 @@ import { nameOrPhone } from '@/components/inbox/wa/util';
 import { plainWa } from './wa/rich';
 import { previewKind, withoutPollMark } from './wa/preview-kind';
 import { PREVIEW_KIND_ICON } from './wa/PreviewKindIcon';
-import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
+import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
 import { MessageMenu, type MenuItem } from './ThreadParts';
 import type { ImportStatus } from '@/lib/groups-import';
 import LinesImportNotices from './LinesImportNotices';
@@ -91,6 +94,7 @@ import { KanbanToggle, useKanbanView } from './KanbanToggle';
 import InboxKanban from './InboxKanban';
 import { useScrollEdges } from './wa/useScrollEdges';
 import { speedSinceLoad } from '@/lib/speed/client';
+import { linesChatUrl } from '@/lib/chat-link';
 
 /** El color de cada etiqueta (los de .gr-label-* en styles/groups.css), para el punto de la opción en el panel de filtros. */
 const LABEL_HEX: Record<string, string> = {
@@ -859,6 +863,16 @@ export default function InboxShell({
     [listId, folderSel, router],
   );
 
+  // La búsqueda: elegir un mensaje encontrado (lib/lines-search-hits.ts).
+  const pickSearchHit = useCallback(
+    (chatId: string, messageId: string) => {
+      // El chat ya está abierto: va al mensaje ahí mismo. Si no, se abre en ese mensaje (#m-<id>).
+      if (chatId === current) window.dispatchEvent(new CustomEvent(LINES_JUMP_EVENT, { detail: { chatId, id: messageId } }));
+      else openChat(chatId, messageId);
+    },
+    [current, openChat],
+  );
+
   const go = useCallback(
     (delta: number) => {
       if (rows.length === 0) return;
@@ -1101,6 +1115,10 @@ export default function InboxShell({
    * ventana, la info del contacto o del grupo y exportar.
    */
   const ctxMenu = useRowContextMenu();
+  const copyText = async (text: string, done: string) => {
+    const ok = await navigator.clipboard?.writeText(text).then(() => true, () => false);
+    showToast(ok ? done : t('errors.generic'), !ok);
+  };
   function ctxItems(id: string): ContextMenuItem[] {
     const c = rowsRef.current.find((r) => r.id === id);
     if (!c) return [];
@@ -1109,6 +1127,8 @@ export default function InboxShell({
     if (deletedView) return [...from('restore'), { key: 'newWindow', icon: <WindowIcon size={18} />, label: t('wa.openNewWindow'), onSelect: () => openInNewWindow(`${window.location.pathname.replace(/\/app\/lines\/inbox.*$/, '')}/app/lines/inbox/${c.id}${listSuffix}`) }];
     return [
       { key: 'newWindow', icon: <WindowIcon size={18} />, label: t('wa.openNewWindow'), onSelect: () => openInNewWindow(`${window.location.pathname.replace(/\/app\/lines\/inbox.*$/, '')}/app/lines/inbox/${c.id}${listSuffix}`) },
+      // Como "Copiar link" de Front y Missive: el link al chat, para pasárselo a alguien del equipo.
+      { key: 'copyLink', icon: <LinkIcon size={18} />, label: t('wa.copyChatLink'), onSelect: () => void copyText(linesChatUrl(c.id), t('wa.chatLinkCopied')) },
       ...from('unread'),
       ...from('archive'),
       ...from('snooze'),
@@ -1129,8 +1149,8 @@ export default function InboxShell({
           if (current !== c.id) openChat(c.id);
         },
       },
-      // Exportar mensajes: solo admins (el servidor también lo frena).
-      ...(canExport ? [{ key: 'export', icon: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&chat=${encodeURIComponent(c.id)}`) }] : []),
+      // Exportar chat como WhatsApp (.txt, lib/chat-export-text.ts): solo admins (el servidor también lo frena). El CSV, en Detalles.
+      ...(canExport ? [{ key: 'export', icon: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&format=txt&chat=${encodeURIComponent(c.id)}&${exportQuery(locale)}`) }] : []),
       ...from('hide', { divider: true }),
     ];
   }
@@ -1247,12 +1267,21 @@ export default function InboxShell({
             }
             // Abrir en otra pestaña no cambia el chat de esta.
             if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+              // En la búsqueda, la fila con el fragmento va al mensaje que muestra (el más nuevo que coincide).
+              const hit = opts.snippet ? c.matches?.[0]?.id : undefined;
+              // La fila del chat abierto llega con el clic ya atendido: su link tiene la ruta de esta página y lo toma
+              // useShallowLinks antes que este onClick. En la búsqueda igual tiene que ir al mensaje.
+              if (hit && c.id === current) {
+                e.preventDefault();
+                pickSearchHit(c.id, hit);
+                return;
+              }
               if (e.defaultPrevented) return;
               e.preventDefault();
               // Volver al chat abierto mientras se abría otro cancela ese cambio.
               if (c.id !== current) {
                 markChatSwitch(c.id);
-                openChat(c.id);
+                openChat(c.id, hit);
               } else if (switchingTo) markChatSwitch(null);
             }
           }}
@@ -1285,9 +1314,8 @@ export default function InboxShell({
             <span className="gr-row-bottom">
               <span className="gr-row-preview">
                 {opts.snippet && c.match ? (
-                  <span>
-                    <Highlight text={c.match} q={debounced} />
-                  </span>
+                  // Cada palabra buscada va marcada (no solo la frase entera), igual que en las filas de abajo.
+                  <span>{highlightParts(c.match, debounced).map((p, i) => (p.hit ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}</span>
                 ) : draft ? (
                   <>
                     <span className="gr-row-draft">{t('wa.draft')}</span>
@@ -1989,7 +2017,17 @@ export default function InboxShell({
                   {rows.some((c) => nameHit(c)) && <li className="gr-rows-head">{t('wa.searchChats')}</li>}
                   {rows.filter((c) => nameHit(c)).map((c) => renderRow(c))}
                   {rows.some((c) => c.match) && <li className="gr-rows-head">{t('wa.searchMessages')}</li>}
-                  {rows.filter((c) => c.match).map((c) => renderRow(c, { snippet: true }))}
+                  {/* La fila del chat muestra el mensaje más nuevo que coincide; debajo, los otros. Elegir cualquiera abre el chat en ese mensaje. */}
+                  {rows
+                    .filter((c) => c.match)
+                    .map((c) => (
+                      <Fragment key={c.id}>
+                        {renderRow(c, { snippet: true })}
+                        {c.matches && c.matches.length > 1 && (
+                          <SearchHits hits={c.matches.slice(1)} q={debounced} locale={locale} you={t('wa.chatSearch.you')} note={t('wa.chatSearch.note')} onPick={(h) => pickSearchHit(c.id, h.id)} />
+                        )}
+                      </Fragment>
+                    ))}
                 </>
               ) : (
                 rows.map((c) => renderRow(c))

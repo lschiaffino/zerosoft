@@ -1930,6 +1930,7 @@
       "pin": "Fixar ou desafixar",
       "archive": "Arquivar ou desarquivar",
       "mute": "Silenciar ou reativar o som",
+      "editLast": "Editar sua última mensagem (com o campo da mensagem vazio)",
       "mac": "No Mac, Ctrl+Option ou Cmd+Ctrl."
     },
     "readMore": "Ler mais",
@@ -2192,6 +2193,8 @@
     "phoneCopied": "Número copiado",
     "groupInfo": "Dados do grupo",
     "exportChat": "Exportar conversa",
+    "copyChatLink": "Copiar link da conversa",
+    "chatLinkCopied": "Link da conversa copiado",
     "selectMessages": "Selecionar mensagens",
     "stickers": {
       "tab": "Figurinhas",

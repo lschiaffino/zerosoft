@@ -329,9 +329,9 @@ const parity: ProductParity = {
     row('line-health', 'numbers', ['Warning when a line disconnects, with QR re-scan', 'Aviso cuando una línea se desconecta, con QR de nuevo', 'Aviso quando uma linha desconecta, com QR de novo'], 'have'),
     row('quick-replies', 'inbox', ['Quick replies with /shortcut', 'Respuestas rápidas con /atajo', 'Respostas rápidas com /atalho'], 'have', {
       detail: [
-        'In the / menu of the message field, next to the commands of the chat (assign, close, label, note, ticket, send later and more)',
-        'En el menú / del campo de mensaje, junto a los comandos del chat (asignar, cerrar, etiqueta, nota, ticket, enviar más tarde y más)',
-        'No menu / do campo de mensagem, junto aos comandos da conversa (atribuir, fechar, etiqueta, nota, ticket, enviar mais tarde e mais)',
+        'In the / menu of the message field, next to the commands of the chat (assign, close, label, note, ticket, send later and more). Like WhatsApp Business, a quick reply can carry a photo, video or document (up to 4 MB) that opens in the attachment preview with the text as caption',
+        'En el menú / del campo de mensaje, junto a los comandos del chat (asignar, cerrar, etiqueta, nota, ticket, enviar más tarde y más). Como en WhatsApp Business, una respuesta rápida puede llevar una foto, un video o un documento (hasta 4 MB) que se abre en la vista previa de adjuntos con el texto como pie',
+        'No menu / do campo de mensagem, junto aos comandos da conversa (atribuir, fechar, etiqueta, nota, ticket, enviar mais tarde e mais). Como no WhatsApp Business, uma resposta rápida pode levar uma foto, um vídeo ou um documento (até 4 MB) que abre na prévia de anexos com o texto como legenda',
       ],
     }),
     row('filters', 'inbox', ['Filters: unread, unanswered, mine, label', 'Filtros: sin leer, sin responder, míos, etiqueta', 'Filtros: não lidas, sem resposta, minhas, etiqueta'], 'have'),
@@ -351,9 +351,16 @@ const parity: ProductParity = {
     }),
     row('message-search', 'inbox', ['Search chats and message text', 'Buscar chats y texto de mensajes', 'Buscar chats e texto das mensagens'], 'have', {
       detail: [
-        'Search messages inside a chat opens on the side like WhatsApp Web when there is room: the conversation narrows and you can keep reading and typing. On a phone it covers the chat and closes when you pick a result',
-        'Buscar mensajes dentro de un chat se abre al costado como en WhatsApp Web cuando hay lugar: la conversación se angosta y se puede seguir leyendo y escribiendo. En el teléfono tapa el chat y se cierra al elegir un resultado',
-        'Buscar mensagens dentro de uma conversa abre ao lado como no WhatsApp Web quando há espaço: a conversa fica mais estreita e dá para continuar lendo e escrevendo. No celular cobre a conversa e fecha ao escolher um resultado',
+        'The inbox search shows up to five matching messages per chat (the newest on the chat row, the others under it) and opens the chat on the one you pick, loading older history to reach it; for more than five in one chat, search inside the chat. Search messages inside a chat opens on the side like WhatsApp Web when there is room: the conversation narrows and you can keep reading and typing. On a phone it covers the chat and closes when you pick a result',
+        'La búsqueda de la bandeja muestra hasta cinco mensajes que coinciden por chat (el más nuevo en la fila del chat, los otros debajo) y abre el chat en el que elegís, cargando el historial anterior hasta llegar; para más de cinco en un chat, la búsqueda de adentro del chat. Buscar mensajes dentro de un chat se abre al costado como en WhatsApp Web cuando hay lugar: la conversación se angosta y se puede seguir leyendo y escribiendo. En el teléfono tapa el chat y se cierra al elegir un resultado',
+        'A busca da caixa mostra até cinco mensagens que coincidem por conversa (a mais nova na linha da conversa, as outras abaixo) e abre a conversa na que você escolhe, carregando o histórico anterior até chegar; para mais de cinco em uma conversa, a busca de dentro da conversa. Buscar mensagens dentro de uma conversa abre ao lado como no WhatsApp Web quando há espaço: a conversa fica mais estreita e dá para continuar lendo e escrevendo. No celular cobre a conversa e fecha ao escolher um resultado',
+      ],
+    }),
+    row('copy-chat-link', 'inbox', ['Copy link to a chat for the team', 'Copiar link a un chat para el equipo', 'Copiar link de uma conversa para a equipe'], 'have', {
+      detail: [
+        'Like Front and Missive: Copy link to chat in the right-click menu of a chat and in the menu of the open chat, to paste in a note, a task or another app. Whoever opens it needs access to the chat. The same in Inbox',
+        'Como Front y Missive: Copiar link al chat en el menú de clic derecho de un chat y en el menú del chat abierto, para pegarlo en una nota, una tarea u otra app. Quien lo abre necesita acceso al chat. Lo mismo en Inbox',
+        'Como no Front e no Missive: Copiar link da conversa no menu de clique direito de uma conversa e no menu da conversa aberta, para colar numa nota, numa tarefa ou em outro app. Quem abre precisa ter acesso à conversa. O mesmo no Inbox',
       ],
     }),
     row('kanban-inbox', 'inbox', ['Kanban view of the inbox', 'Vista kanban de la bandeja', 'Visualização kanban da caixa'], 'better', {
@@ -802,6 +809,13 @@ const parity: ProductParity = {
       ],
     }),
     row('csv-export', 'reports', ['CSV export of chats, messages, tickets and each report tab', 'Export CSV de chats, mensajes, tickets y cada pestaña de los reportes', 'Exportar CSV de chats, mensagens, tickets e cada aba dos relatórios'], 'have'),
+    row('export-chat', 'reports', ['Export a chat as text, like WhatsApp', 'Exportar un chat como texto, como WhatsApp', 'Exportar uma conversa como texto, como o WhatsApp'], 'have', {
+      detail: [
+        'Export chat in the menu of the open chat or of a chat in the list: a .txt in the WhatsApp format, without internal notes and with hidden numbers kept hidden. Admins only, recorded in the audit log. The same in Inbox',
+        'Exportar chat en el menú del chat abierto o de un chat de la lista: un .txt con el formato de WhatsApp, sin las notas internas y con los números ocultos todavía ocultos. Solo admins, queda en el registro de auditoría. Lo mismo en Inbox',
+        'Exportar conversa no menu da conversa aberta ou de uma conversa da lista: um .txt no formato do WhatsApp, sem as notas internas e com os números ocultos ainda ocultos. Só admins, fica no registro de auditoria. O mesmo no Inbox',
+      ],
+    }),
 
     // Apps
     row('mobile-app', 'apps', ['Mobile app', 'App mobile', 'App mobile'], 'partial', {

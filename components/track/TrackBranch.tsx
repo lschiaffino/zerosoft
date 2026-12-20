@@ -82,6 +82,23 @@ export default function TrackBranch() {
     look();
     return () => window.clearTimeout(timer);
   }, [pathname]);
+  // En la vista de un cycle se marca "Cycles" de su team (la página deja el team en data-track-project-id).
+  const [cycleTeam, setCycleTeam] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pathname.startsWith('/app/track/cycles/')) {
+      setCycleTeam(null);
+      return;
+    }
+    let tries = 0;
+    let timer = 0;
+    const look = () => {
+      const id = document.querySelector<HTMLElement>('.tp-cycle[data-track-project-id]')?.dataset.trackProjectId ?? null;
+      if (id) setCycleTeam(id);
+      else if (++tries < 30) timer = window.setTimeout(look, 150);
+    };
+    look();
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
   // Teams abiertos o cerrados a mano (el del team actual arranca abierto).
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   useEffect(() => {
@@ -273,7 +290,7 @@ export default function TrackBranch() {
             const onTeamPage = isTeamPath(pathname, p);
             const here = onTeamPage || contextTeam === p.id;
             const team = searchParams.get('team');
-            const open = expanded[p.id] ?? (here || ((team === p.id || team?.toLowerCase() === p.slug.toLowerCase()) && (pathname.startsWith('/app/track/cycles') || pathname === '/app/track/projects')));
+            const open = expanded[p.id] ?? (here || cycleTeam === p.id || ((team === p.id || team?.toLowerCase() === p.slug.toLowerCase()) && (pathname.startsWith('/app/track/cycles') || pathname === '/app/track/projects')));
             const tab = searchParams.get('tab');
             const triageCount = p.triage_count ?? 0;
             const children: Array<{ key: string; href: string; active: boolean; icon: TrackIconName; count?: number }> = [
@@ -285,7 +302,7 @@ export default function TrackBranch() {
                 key: 'cycles',
                 // URL con la clave del team (como Linear); ?team=<id> sigue andando.
                 href: `/app/track/cycles?team=${encodeURIComponent(p.slug.toUpperCase())}`,
-                active: pathname.startsWith('/app/track/cycles') && (team === p.id || team?.toLowerCase() === p.slug.toLowerCase()),
+                active: cycleTeam === p.id || (pathname.startsWith('/app/track/cycles') && (team === p.id || team?.toLowerCase() === p.slug.toLowerCase())),
                 icon: 'cycle',
               },
               { key: 'projects', href: `/app/track/projects?team=${encodeURIComponent(p.id)}`, active: pathname === '/app/track/projects' && team === p.id, icon: 'plans' },

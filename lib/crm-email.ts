@@ -9,6 +9,9 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import sanitizeHtml from 'sanitize-html';
 import { getDb, type CrmEmailRow, type CrmEmailTemplateRow, type UserRow } from './db';
 import { createActivity, parseCustom } from './crm';
+import { contactsByEmails } from './crm-contact-email';
+import { resolveRecipients } from './crm-email-recipients';
+import { withSignature } from './crm-email-signature-shared';
 import { fieldsHiddenForAnyone, hiddenFieldsFor, redactCustomJson, type FieldViewer } from './crm-field-perms';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
 import { sendEmail } from './email';
@@ -606,9 +609,15 @@ export interface SendCrmEmailInput {
   /** Email del remitente para el fallback del sistema / registro. */
   senderEmail: string;
   contactId: string;
+  /** Una o varias direcciones (separadas por coma). */
   to: string;
+  /** Con copia y con copia oculta (listas separadas por coma). */
+  cc?: string | null;
+  bcc?: string | null;
   subject: string;
   body: string;
+  /** Agrega al final la firma de quien envía (lib/crm-email-signature.ts). Las secuencias y los workflows no la piden. */
+  signature?: boolean;
   /** Override por email; además manda el setting del workspace. */
   tracking?: boolean;
   /** Responder en un thread existente (Gmail threadId + Message-ID original). */
@@ -643,13 +652,20 @@ export async function mailSender(personId: string): Promise<{ token: string; ema
 }
 
 export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Promise<SendCrmEmailResult> {
-  const to = input.to.trim();
-  if (!to) return { ok: false, error: 'missing_recipient' };
+  const recipients = resolveRecipients({ to: input.to, cc: input.cc, bcc: input.bcc });
+  if (!recipients.ok) return { ok: false, error: recipients.error };
+  const to = recipients.to.join(', ');
+  const cc = recipients.cc.join(', ');
+  const bcc = recipients.bcc.join(', ');
   const settings = await getEmailSettings(userId);
   const tracking = settings.trackingEnabled && input.tracking !== false;
   const emailId = crypto.randomUUID();
   const token = tracking || input.unsubscribeLabel ? newTrackingToken() : null;
-  const html = textToEmailHtml(input.body, { token, tracking, unsubscribeLabel: input.unsubscribeLabel ?? null });
+  // La firma de quien envía va al final del cuerpo: sale en el email y queda en lo registrado.
+  const bodyText = input.signature
+    ? withSignature(input.body, await (await import('./crm-email-signature')).getEmailSignature(userId, input.senderId))
+    : input.body;
+  const html = textToEmailHtml(bodyText, { token, tracking, unsubscribeLabel: input.unsubscribeLabel ?? null });
   const sentAt = dbNow();
 
   let via: 'gmail' | 'outlook' | 'system';
@@ -673,7 +689,7 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
           .get(userId, input.threadId)) as { gmail_id: string } | undefined)
       : undefined;
     try {
-      const sent = await graphSendMail(outlook.token, { to, subject: input.subject, html, replyToId: last?.gmail_id ?? null });
+      const sent = await graphSendMail(outlook.token, { to, cc, bcc, subject: input.subject, html, replyToId: last?.gmail_id ?? null });
       gmailId = sent.id || emailId;
       threadId = sent.conversationId || threadId || `zs-${emailId}`;
       messageId = sent.internetMessageId;
@@ -688,15 +704,19 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
       from: gmail.email,
       to,
       subject: input.subject,
-      text: input.body,
+      text: bodyText,
       html,
       inReplyTo: input.inReplyTo || undefined,
       references: input.inReplyTo || undefined,
-      // Baja en un click desde el cliente de correo (RFC 8058): POST al mismo link.
-      headers:
-        input.unsubscribeLabel && token
+      headers: {
+        // Gmail toma los destinatarios de los headers: Cc a la vista, Bcc lo saca antes de entregar.
+        ...(cc ? { Cc: cc } : {}),
+        ...(bcc ? { Bcc: bcc } : {}),
+        // Baja en un click desde el cliente de correo (RFC 8058): POST al mismo link.
+        ...(input.unsubscribeLabel && token
           ? { 'List-Unsubscribe': `<${unsubscribeUrl(token)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }
-          : undefined,
+          : {}),
+      },
     });
     try {
       const gmailThread = input.threadId && !input.threadId.startsWith('zs-') ? input.threadId : null;
@@ -713,8 +733,30 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
   } else {
     if (input.requireGmail) return { ok: false, error: 'gmail_not_connected' };
     // Por el remitente del sistema, a nombre del workspace: los límites de email a personas de afuera (lib/outbound-guard.ts).
-    const sent = await sendEmail({ to, subject: input.subject, text: input.body, html, outbound: { ownerId: userId, source: 'crm' } });
-    if (!sent.ok) return { ok: false, error: sent.error ?? 'send_failed' };
+    // Cada destinatario de más cuenta en el tope del día, igual que el primero (que reserva sendEmail).
+    const guard = await import('./outbound-guard');
+    const reserved: Array<string | null> = [];
+    for (const extra of [...recipients.to.slice(1), ...recipients.cc, ...recipients.bcc]) {
+      const verdict = await guard.reserveOutbound({ ownerId: userId, source: 'crm' }, extra);
+      if (!verdict.ok) {
+        for (const id of reserved) await guard.releaseOutbound(id);
+        return { ok: false, error: `outbound_${verdict.reason}` };
+      }
+      reserved.push(verdict.id);
+    }
+    const sent = await sendEmail({
+      to,
+      ...(cc ? { cc: recipients.cc } : {}),
+      ...(bcc ? { bcc: recipients.bcc } : {}),
+      subject: input.subject,
+      text: bodyText,
+      html,
+      outbound: { ownerId: userId, source: 'crm' },
+    });
+    if (!sent.ok) {
+      for (const id of reserved) await guard.releaseOutbound(id);
+      return { ok: false, error: sent.error ?? 'send_failed' };
+    }
     via = 'system';
     threadId = threadId || `zs-${emailId}`;
   }
@@ -723,10 +765,10 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
   await db
     .prepare(
       `INSERT INTO crm_emails
-         (id, user_id, contact_id, gmail_id, thread_id, source, direction, from_email, to_emails, subject, snippet,
-          body_text, body_html, sent_at, created_at, message_id, in_reply_to, person_id, tracking_token,
+         (id, user_id, contact_id, gmail_id, thread_id, source, direction, from_email, to_emails, cc_emails, bcc_emails,
+          subject, snippet, body_text, body_html, sent_at, created_at, message_id, in_reply_to, person_id, tracking_token,
           enrollment_id, step_id)
-       VALUES (?, ?, ?, ?, ?, ?, 'out', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, 'out', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       emailId,
@@ -737,9 +779,11 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
       source,
       fromEmail,
       to,
+      cc,
+      bcc,
       input.subject,
-      input.body.slice(0, 200),
-      input.body.slice(0, BODY_TEXT_MAX),
+      bodyText.slice(0, 200),
+      bodyText.slice(0, BODY_TEXT_MAX),
       sanitizeEmailHtml(html),
       sentAt,
       sentAt,
@@ -753,12 +797,22 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
   await db
     .prepare('INSERT OR IGNORE INTO crm_email_contacts (email_id, contact_id, user_id) VALUES (?, ?, ?)')
     .run(emailId, input.contactId, userId);
+  // Los demás destinatarios a la vista (Para y CC) que ya son contactos: el email aparece también en su ficha.
+  // Los de CCO no: quien mira esa ficha no tiene por qué saber que hubo copia oculta.
+  const others = [...recipients.to, ...recipients.cc];
+  if (others.length > 1 || recipients.cc.length) {
+    const known = await contactsByEmails(userId, others).catch(() => null);
+    for (const contactId of new Set([...(known?.values() ?? [])].map((c) => c.id))) {
+      if (contactId === input.contactId) continue;
+      await db.prepare('INSERT OR IGNORE INTO crm_email_contacts (email_id, contact_id, user_id) VALUES (?, ?, ?)').run(emailId, contactId, userId);
+    }
+  }
 
   // Actividad "email" (reportes de actividad); el timeline la muestra dentro del thread.
   const activity = await createActivity(userId, {
     type: 'email',
     subject: input.subject,
-    body: input.body.slice(0, 5000),
+    body: bodyText.slice(0, 5000),
     direction: 'outbound',
     contactId: input.contactId,
     dealId: input.dealId ?? null,
@@ -849,6 +903,7 @@ export interface EmailMessageView {
   from: string;
   to: string;
   cc: string;
+  bcc: string;
   subject: string;
   snippet: string;
   body: string;
@@ -1023,6 +1078,8 @@ async function threadsFromRows(rows: CrmEmailRow[]): Promise<EmailThreadView[]> 
       from: e.from_email,
       to: e.to_emails,
       cc: e.cc_emails ?? '',
+      // La copia oculta solo existe en lo mandado desde el CRM, y solo se muestra en ese email saliente.
+      bcc: e.direction === 'out' ? (e.bcc_emails ?? '') : '',
       subject: e.subject,
       snippet: e.snippet,
       body: (e.body_text || (e.body_html ? htmlToText(e.body_html) : '') || e.snippet).slice(0, 20_000),

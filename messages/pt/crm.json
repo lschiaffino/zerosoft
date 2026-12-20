@@ -1559,7 +1559,13 @@
     "exportCsv": "CSV",
     "exportJson": "JSON",
     "exportNoPermission": "Só exportam os admins e as pessoas a quem um admin deu a permissão de exportar (Configurações › Membros).",
-    "exportJobsLink": "Exportações de visualizações grandes enviadas por email"
+    "exportJobsLink": "Exportações de visualizações grandes enviadas por email",
+    "signatureTitle": "Assinatura de email",
+    "signatureDesc": "Sua assinatura para os emails que você envia de um contato, uma empresa ou um negócio. Cada pessoa tem a sua. No compositor você pode tirá-la de um email específico.",
+    "signatureLabel": "Sua assinatura",
+    "signaturePlaceholder": "Seu nome\nSeu cargo, sua empresa\nSeu telefone",
+    "signatureHelp": "Texto simples. Os links ficam clicáveis no email. Os emails de sequências e de workflows não a adicionam.",
+    "signatureTooLong": "A assinatura pode ter até {max} caracteres."
   },
   "importP": {
     "title": "Importar {entity}",
@@ -1813,7 +1819,9 @@
     "invalid_ticket_pipeline": "Esse pipeline de tickets não existe.",
     "invalid_match_field": "Essa propriedade não serve para encontrar registros. Escolha uma propriedade única que você possa editar.",
     "too_many_unique": "Um objeto pode ter até 10 propriedades de valor único. Tire a regra de outra primeiro.",
-    "invalid_folder": "Essa pasta de produtos não existe mais. Recarregue e escolha outra."
+    "invalid_folder": "Essa pasta de produtos não existe mais. Recarregue e escolha outra.",
+    "invalid_recipient": "Um dos endereços não é um email válido. Separe vários endereços com vírgulas.",
+    "too_many_recipients": "Destinatários demais. Cada campo aceita até 20 endereços."
   },
   "filters": {
     "advanced": "Filtros avançados",
@@ -2161,7 +2169,16 @@
     "cancelReply": "Cancelar",
     "sentGmail": "Enviado do seu Gmail.",
     "sentSystem": "Enviado pelo zerosoft. Conecte o Gmail ou o Outlook para enviar com seu endereço.",
-    "sentOutlook": "Enviado do seu Outlook."
+    "sentOutlook": "Enviado do seu Outlook.",
+    "cc": "Cc",
+    "bcc": "Cco",
+    "addCc": "Adicionar destinatários em cópia",
+    "addBcc": "Adicionar destinatários em cópia oculta",
+    "ccPlaceholder": "Endereços separados por vírgula",
+    "bccPlaceholder": "Cópia oculta: endereços separados por vírgula",
+    "severalHint": "Separe vários endereços com vírgulas",
+    "signatureInclude": "Adicionar minha assinatura",
+    "signatureAdd": "Adicionar uma assinatura de email"
   },
   "products": {
     "title": "Produtos",
@@ -5716,7 +5733,24 @@
       "deal": "Adicionar um negócio"
     },
     "assocPrimary": "Principal",
-    "assocRemove": "Remover {name}"
+    "assocRemove": "Remover {name}",
+    "followUp": {
+      "toggle": "Criar uma tarefa de acompanhamento",
+      "when": "Quando fazer o acompanhamento",
+      "subjectWith": "Acompanhamento: {subject}",
+      "subjectPlain": "Acompanhamento",
+      "failed": "Não foi possível criar a tarefa de acompanhamento.",
+      "options": {
+        "today": "Hoje",
+        "tomorrow": "Amanhã",
+        "bd2": "Em 2 dias úteis",
+        "bd3": "Em 3 dias úteis",
+        "w1": "Em 1 semana",
+        "w2": "Em 2 semanas",
+        "m1": "Em 1 mês",
+        "m3": "Em 3 meses"
+      }
+    }
   },
   "assocLabels": {
     "title": "Rótulos de associação",

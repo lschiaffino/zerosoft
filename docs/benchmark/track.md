@@ -2,6 +2,22 @@
 
 Fecha: 2026-10-22. Revisado el 2026-10-25 (tanda de pulido) y el 2026-11-23 (paridad contra Linear de fines de 2026, ver abajo).
 
+## Revisión 2026-12-20: mirar las páginas, no la lista de funciones
+
+La tabla de paridad se arma fila por fila contra la lista de funciones de Linear, y por eso se le escapan los casos en que la función existe pero la página no sirve para trabajar. Esta pasada abrió las páginas una por una (código y navegador) preguntando qué hace ahí alguien que usa Track todos los días.
+
+Qué hace Linear (docs públicas):
+
+- La página de un cycle es la lista de sus issues; el gráfico y los números van en un panel al costado (⌘I) ([Cycles](https://linear.app/docs/use-cycles)).
+- Los issues entran a un cycle a mano, o con la automatización del team para los que ya están empezados; las docs no dicen que un issue nuevo entre solo al cycle en curso.
+- La búsqueda (/) encuentra issues por ID, título, descripción y comentarios ([Search](https://linear.app/docs/search)).
+- My issues agrupa Assigned por foco: urgente, con SLA, bloqueantes, del cycle, el resto ([My issues](https://linear.app/docs/my-issues)).
+
+Qué se encontró en Track:
+
+- **El cycle era un reporte, no una vista de trabajo.** Abrir un cycle mostraba siete cifras, el burn-up y un botón "Ver issues" que llevaba a la lista del team con un filtro. Quien trabaja por cycles entra ahí varias veces por día. La fila `cycles` de la tabla decía "tiene" (cadencia y rollover andan), pero no había fila para la vista.
+- Hecho en esta tanda: el cycle abre con sus issues y la lista compartida (filtros, Display, tablero, teclado, selección múltiple), lo creado ahí queda en el cycle, arriba van fechas, días que quedan y avance, las cifras y el burn-up pasan a la pestaña Progress junto con la carga por persona, flechas al cycle anterior y siguiente, el cycle en curso del encabezado del team es un link y G C desde un team abre su cycle en curso. Fila nueva de paridad `cycle-view`.
+
 ## Revisión 2026-11-29: crear y editar sin abrir el issue
 
 Pedido del dueño después de usar Track: los sub-issues se creaban con un + arriba a la derecha (las listas tienen la fila al pie), el issue nuevo aparecía arriba aunque se escribiera abajo, y la vista rápida no dejaba cambiar título, descripción ni sub-issues.
