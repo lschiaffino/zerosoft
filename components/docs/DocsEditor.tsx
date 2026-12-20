@@ -298,6 +298,27 @@ const BLOCK_COMMANDS: {
   { key: 'inlineEquation', type: 'equation', special: 'inlineEquation', group: 'inline' },
 ];
 
+/**
+ * Lleva un bloque al medio de la pantalla moviendo solo el contenedor que de verdad se desplaza.
+ * scrollIntoView mueve también a los ancestros con overflow oculto (el armazón de la app): en el
+ * teléfono corría toda la pantalla, barra de arriba incluida.
+ */
+function scrollBlockToCenter(el: HTMLElement): void {
+  let scroller: HTMLElement | null = el.parentElement;
+  while (scroller && scroller !== document.body && scroller !== document.documentElement) {
+    const overflow = getComputedStyle(scroller).overflowY;
+    if ((overflow === 'auto' || overflow === 'scroll') && scroller.scrollHeight > scroller.clientHeight + 1) break;
+    scroller = scroller.parentElement;
+  }
+  const rect = el.getBoundingClientRect();
+  if (scroller && scroller !== document.body && scroller !== document.documentElement) {
+    const box = scroller.getBoundingClientRect();
+    scroller.scrollTop += rect.top - box.top - (scroller.clientHeight - rect.height) / 2;
+  } else {
+    window.scrollBy({ top: rect.top - (window.innerHeight - rect.height) / 2 });
+  }
+}
+
 /** Bloques atómicos (se enfocan enteros): archivos, links, pizarra y los avanzados. */
 const CARD_TYPES = new Set<DocsBlockType>(['board', 'design', 'bookmark', 'embed', 'equation', 'toc', 'button', 'breadcrumb', 'meeting']);
 function isCardBlockType(type: DocsBlockType): boolean {
@@ -4115,7 +4136,7 @@ export default function DocsEditor({
     }
     if (!target) return false;
     const mark = target;
-    mark.scrollIntoView({ block: 'center' });
+    scrollBlockToCenter(mark);
     mark.classList.add('is-linked');
     window.setTimeout(() => mark.classList.remove('is-linked'), 2400);
     return true;
