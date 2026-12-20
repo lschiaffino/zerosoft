@@ -97,7 +97,9 @@
       "ja": "Japonés",
       "ko": "Coreano",
       "zh": "Chino",
-      "id": "Indonesio"
+      "id": "Indonesio",
+      "ar": "Árabe",
+      "he": "Hebreo"
     },
     "attributesTitle": "Atributos de conversación",
     "attributesSub": "Campos que el equipo completa en cada conversación, como motivo o plan. Los obligatorios tienen que estar completos para resolver.",

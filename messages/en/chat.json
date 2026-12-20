@@ -97,7 +97,9 @@
       "ja": "Japanese",
       "ko": "Korean",
       "zh": "Chinese",
-      "id": "Indonesian"
+      "id": "Indonesian",
+      "ar": "Arabic",
+      "he": "Hebrew"
     },
     "attributesTitle": "Conversation attributes",
     "attributesSub": "Fields your team fills in on each conversation, like reason or plan. Required ones must be set before resolving.",
