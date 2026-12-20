@@ -259,6 +259,7 @@ const docsBaseBlockSchema = z.object({
   meeting_id: z.string().max(64).optional(),
   header_row: z.boolean().optional(),
   header_col: z.boolean().optional(),
+  col_widths: z.array(z.number().min(0).max(2000)).max(20).optional(),
   color: z.enum(DOCS_BLOCK_COLORS as [DocsBlockColor, ...DocsBlockColor[]]).optional(),
 });
 
