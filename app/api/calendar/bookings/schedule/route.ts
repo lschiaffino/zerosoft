@@ -24,6 +24,8 @@ const schema = z.object({
   /** Anfitrión elegido (token opaco de la persona); sin él, el reparto de siempre. */
   host: z.string().max(400).optional(),
   locale: z.enum(['en', 'es', 'pt']).optional(),
+  /** Una de las duraciones que ofrece el evento; sin el campo, la principal. */
+  durationMin: z.number().int().min(5).max(720).optional(),
   location: z.object({ key: z.string().trim().max(40).optional(), phone: z.string().trim().max(40).optional() }).optional(),
 });
 
@@ -69,7 +71,7 @@ export async function POST(req: NextRequest) {
   if (Number.isNaN(start.getTime())) return crmError(400, 'invalid_input');
   const tz = d.timezone ?? 'UTC';
   try {
-    const slot = await findOfferedSlot(eventType.id, start, tz, { hostId });
+    const slot = await findOfferedSlot(eventType.id, start, tz, { hostId, durationMin: d.durationMin });
     if (!slot) return crmError(409, 'slot_unavailable');
     const booking = await createBooking(
       {
@@ -82,6 +84,7 @@ export async function POST(req: NextRequest) {
         guests,
         locale: d.locale,
         location: d.location,
+        durationMin: d.durationMin,
       },
       { bookedBy: me, hostId, skipApproval: true },
     );
