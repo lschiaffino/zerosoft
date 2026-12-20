@@ -37,7 +37,8 @@ const msg = (jid: string, p: string, name: string, body: string, minutesAgo: num
 
 /** Abre el menú, prueba Esc y clic afuera, y elige Exportar: devuelve el texto bajado. */
 async function exportFrom(page: Page, openMenu: () => Promise<void>): Promise<{ name: string; text: string }> {
-  const item = page.getByTestId('menu-export');
+  // Los dos menús (components/groups/wa/Menu.tsx y components/ui/ContextMenu.tsx) marcan cada ítem con data-key.
+  const item = page.locator('[role="menuitem"][data-key="export"]');
   await openMenu();
   await expect(item).toBeVisible();
   await page.keyboard.press('Escape');
