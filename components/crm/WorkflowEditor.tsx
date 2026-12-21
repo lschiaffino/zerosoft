@@ -12,9 +12,11 @@ import {
   DELAY_UNITS,
   MAX_BACKFILL_ENROLL,
   MAX_DATE_OFFSET_DAYS,
+  CREATE_RECORD_OBJECTS,
   MAX_DELAY_DAYS,
   MAX_FILTERS,
   MAX_BRANCH_PATHS,
+  MAX_PATH_CONDITIONS,
   MAX_FILTER_GROUPS,
   NO_PATH,
   WAIT_EVENTS,
@@ -77,6 +79,8 @@ export interface WorkflowEditorProps {
   scores?: Array<{ id: string; name: string; isPrimary: boolean }>;
   /** Pipelines de tickets con sus etapas (acción "Crear un ticket"). */
   ticketPipelines?: Array<{ id: string; name: string; stages: Option[] }>;
+  /** Objetos propios del workspace (acción "Crear un registro"). */
+  customObjects?: Option[];
   runs: WorkflowRunView[];
   canEdit?: boolean;
   /** Secreto con el que se firman los webhooks (solo owner/admin). */
@@ -106,6 +110,7 @@ export default function WorkflowEditor({
   owners = [],
   scores = [],
   ticketPipelines = [],
+  customObjects = [],
   runs,
   canEdit = true,
   webhookSecret = null,
@@ -149,7 +154,7 @@ export default function WorkflowEditor({
   // Asistente: inscribir también los registros que ya cumplen los criterios (W3).
   const [enrollExisting, setEnrollExisting] = useState(false);
 
-  const ctx: Ctx = { lists, sequences, forms, flows, pipelines, owners, scores, ticketPipelines, canEdit, idBase, showErrors, webhookSecret };
+  const ctx: Ctx = { lists, sequences, forms, flows, pipelines, owners, scores, ticketPipelines, customObjects, canEdit, idBase, showErrors, webhookSecret };
   const triggerLabel = (type: string) => (t.has(`triggerTypes.${type}`) ? t(`triggerTypes.${type}` as 'triggerTypes.manual') : type);
   const actionLabel = (type: string) => (t.has(`actionTypes.${type}`) ? t(`actionTypes.${type}` as 'actionTypes.webhook') : type);
 
@@ -726,6 +731,12 @@ export default function WorkflowEditor({
       return t(`delay.summary.${unit}` as 'delay.summary.days', { n: Number(c.amount) || 0 });
     }
     if (a.type === 'create_deal' || a.type === 'create_ticket') return safeString(c.name) ? `«${safeString(c.name)}»` : '';
+    if (a.type === 'create_record') {
+      const object = (CREATE_RECORD_OBJECTS as readonly string[]).includes(safeString(c.object)) ? safeString(c.object) : 'contact';
+      const label = object === 'custom' ? (customObjects.find((o) => o.id === safeString(c.objectId))?.name ?? '') : t(`createRecord.objects.${object}` as 'createRecord.objects.contact');
+      const named = safeString(object === 'contact' ? c.email : c.name);
+      return [label, named ? `«${named}»` : ''].filter(Boolean).join(' ');
+    }
     if (a.type === 'ai_step') {
       const mode = safeString(c.mode) || 'prompt';
       if (mode !== 'prompt') return t(`aiStep.modes.${mode}` as 'aiStep.modes.summary');
@@ -1532,6 +1543,90 @@ function ActionConfig({
         </div>
       );
     }
+    case 'create_record': {
+      const object = (CREATE_RECORD_OBJECTS as readonly string[]).includes(safeString(config.object)) ? safeString(config.object) : 'contact';
+      const text = (k: string, label: string, opts: { help?: string; data?: boolean } = {}) => (
+        <Field id={id(`r${k}`)} label={label} help={opts.help} error={reqMsg(k)}>
+          <input
+            id={id(`r${k}`)}
+            className={opts.data ? 'input data' : 'input'}
+            {...req(k, id(`r${k}`))}
+            value={safeString(config[k])}
+            onChange={(e) => onChange({ [k]: e.target.value })}
+            disabled={dis}
+            maxLength={300}
+            data-testid={`workflow-record-${k}`}
+          />
+        </Field>
+      );
+      return (
+        <div className="wf-config">
+          <div className="ui-fields-2">
+            <Field id={id('robject')} label={t('createRecord.object')} error={reqMsg('object')}>
+              <select
+                id={id('robject')}
+                className="select"
+                value={object}
+                // Cada objeto tiene sus campos: al cambiar se arranca de cero.
+                onChange={(e) =>
+                  onChange(
+                    e.target.value === 'contact'
+                      ? { object: 'contact', email: '', firstName: '', lastName: '', name: undefined, domain: undefined, objectId: undefined }
+                      : { object: e.target.value, name: '', email: undefined, firstName: undefined, lastName: undefined, domain: undefined, objectId: e.target.value === 'custom' ? (ctx.customObjects[0]?.id ?? '') : undefined },
+                  )
+                }
+                disabled={dis}
+                data-testid="workflow-record-object"
+              >
+                {CREATE_RECORD_OBJECTS.filter((o) => o !== 'custom' || ctx.customObjects.length || object === 'custom').map((o) => (
+                  <option key={o} value={o}>
+                    {t(`createRecord.objects.${o}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {object === 'custom' && (
+              <Field id={id('rcustom')} label={t('createRecord.customObject')} error={reqMsg('objectId')}>
+                <select
+                  id={id('rcustom')}
+                  className="select"
+                  {...req('objectId', id('rcustom'))}
+                  value={safeString(config.objectId)}
+                  onChange={(e) => onChange({ objectId: e.target.value })}
+                  disabled={dis}
+                  data-testid="workflow-record-custom-object"
+                >
+                  <option value="">{t('pick')}</option>
+                  {ctx.customObjects.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+          </div>
+          {object === 'contact' && (
+            <>
+              {text('email', t('createRecord.email'), { help: t('variablesHint'), data: true })}
+              <div className="ui-fields-2">
+                {text('firstName', t('createRecord.firstName'))}
+                {text('lastName', t('createRecord.lastName'))}
+              </div>
+            </>
+          )}
+          {object === 'company' && (
+            <div className="ui-fields-2">
+              {text('name', t('createRecord.companyName'), { help: t('variablesHint') })}
+              {text('domain', t('createRecord.domain'), { data: true })}
+            </div>
+          )}
+          {object === 'lead' && text('name', t('createRecord.leadName'), { help: t('createRecord.leadNameHint') })}
+          {object === 'custom' && text('name', t('createRecord.recordName'), { help: t('variablesHint') })}
+          <p className="ui-help">{t(`createRecord.hints.${object}` as 'createRecord.hints.contact')}</p>
+        </div>
+      );
+    }
     case 'create_deal': {
       const pipelineId = safeString(config.pipelineId);
       const pipeline = ctx.pipelines.find((p) => p.id === pipelineId);
@@ -1716,6 +1811,109 @@ function ActionConfig({
         const pathsErr = missing.includes('paths');
         const addPath = () =>
           onChange({ paths: [...raw, perPath ? { ...newPath(), entity: safeString(raw[raw.length - 1]?.entity) || 'contact', field: '' } : newPath()] });
+        /** Condiciones extra de un camino 'criteria', unidas con Y u O a la primera. */
+        const pathMore = (k: number, p: Record<string, unknown>) => {
+          const more = Array.isArray(p.more) ? (p.more as Array<Record<string, unknown>>) : [];
+          const setMore = (next: Array<Record<string, unknown>>) => setPath(k, next.length ? { more: next } : { more: undefined, join: undefined });
+          const setCond = (j: number, patch: Record<string, unknown>) => setMore(more.map((c, i) => (i === j ? { ...c, ...patch } : c)));
+          const join = p.join === 'or' ? 'or' : 'and';
+          return (
+            <div className="wf-path-more">
+              {more.length > 0 && (
+                <Field id={id(`pj${k}`)} label={t('branchPaths.join')}>
+                  <select id={id(`pj${k}`)} className="select" value={join} onChange={(e) => setPath(k, { join: e.target.value })} disabled={dis} data-testid="workflow-branch-path-join">
+                    <option value="and">{t('branchPaths.joins.and')}</option>
+                    <option value="or">{t('branchPaths.joins.or')}</option>
+                  </select>
+                </Field>
+              )}
+              {more.map((c, j) => {
+                const cop = (BRANCH_OPS as readonly string[]).includes(safeString(c.op)) ? safeString(c.op) : 'equals';
+                const cNeedsValue = cop !== 'is_set' && cop !== 'is_not_set';
+                const cFieldMissing = ctx.showErrors && !safeString(c.field).trim();
+                const cValueMissing = ctx.showErrors && cNeedsValue && !safeString(c.value).trim();
+                const cEntity = (ENTITIES as readonly string[]).includes(safeString(c.entity)) ? safeString(c.entity) : 'contact';
+                const cid = (x: string) => id(`pc${k}-${j}-${x}`);
+                return (
+                  <fieldset key={j} className="wf-path-cond" data-testid="workflow-branch-path-cond">
+                    <legend className="wf-path-cond-join">{t(`branchPaths.joins.${join}Short` as 'branchPaths.joins.andShort')}</legend>
+                    <div className="ui-fields-2">
+                      <Field id={cid('e')} label={t('entity')}>
+                        <select id={cid('e')} className="select" value={cEntity} onChange={(e) => setCond(j, { entity: e.target.value })} disabled={dis} data-testid="workflow-branch-path-cond-entity">
+                          {ENTITIES.map((en) => (
+                            <option key={en} value={en}>
+                              {t(`entities.${en}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      <Field id={cid('f')} label={t('field')} error={cFieldMissing ? t('problems.required') : undefined}>
+                        <input
+                          id={cid('f')}
+                          className="input data"
+                          value={safeString(c.field)}
+                          onChange={(e) => setCond(j, { field: e.target.value })}
+                          disabled={dis}
+                          maxLength={200}
+                          data-testid="workflow-branch-path-cond-field"
+                          {...(cFieldMissing ? { 'aria-invalid': true as const, 'aria-describedby': `${cid('f')}-err` } : {})}
+                        />
+                      </Field>
+                    </div>
+                    <div className="wf-path-row">
+                      <Field id={cid('o')} label={t('condition')}>
+                        <select id={cid('o')} className="select" value={cop} onChange={(e) => setCond(j, { op: e.target.value })} disabled={dis} data-testid="workflow-branch-path-cond-op">
+                          {BRANCH_OPS.map((o) => (
+                            <option key={o} value={o}>
+                              {tc(`scoring.ops.${o}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      {cNeedsValue ? (
+                        <Field id={cid('v')} label={t('value')} error={cValueMissing ? t('problems.required') : undefined}>
+                          <input
+                            id={cid('v')}
+                            className="input"
+                            value={safeString(c.value)}
+                            onChange={(e) => setCond(j, { value: e.target.value })}
+                            disabled={dis}
+                            maxLength={500}
+                            data-testid="workflow-branch-path-cond-value"
+                            {...(cValueMissing ? { 'aria-invalid': true as const, 'aria-describedby': `${cid('v')}-err` } : {})}
+                          />
+                        </Field>
+                      ) : (
+                        <span />
+                      )}
+                      {!dis && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-danger btn-sm wf-filter-remove"
+                          onClick={() => setMore(more.filter((_, i) => i !== j))}
+                          aria-label={t('branchPaths.removeCondition', { n: j + 2, path: k + 1 })}
+                          data-testid="workflow-branch-path-cond-remove"
+                        >
+                          {t('enrollment.remove')}
+                        </button>
+                      )}
+                    </div>
+                  </fieldset>
+                );
+              })}
+              {!dis && more.length < MAX_PATH_CONDITIONS - 1 && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm wf-path-add-cond"
+                  onClick={() => setPath(k, { more: [...more, { entity: safeString(more[more.length - 1]?.entity) || safeString(p.entity) || 'contact', field: '', op: 'equals', value: '' }], join })}
+                  data-testid="workflow-branch-path-add-cond"
+                >
+                  {t('branchPaths.addCondition')}
+                </button>
+              )}
+            </div>
+          );
+        };
         return (
           <div className="wf-config">
             {modeSelect}
@@ -1799,6 +1997,7 @@ function ActionConfig({
                         </button>
                       )}
                     </div>
+                    {perPath && pathMore(k, p)}
                   </li>
                 );
               })}

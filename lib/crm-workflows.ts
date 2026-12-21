@@ -5,6 +5,7 @@
 import { localized } from './notification-copy';
 import { createTicket, CRM_TICKET_PRIORITIES } from './crm-tickets';
 import { CrmRefError } from './crm-refs';
+import { createRecordFromWorkflow } from './crm-workflow-create-record';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createNotification } from './notifications';
 import { safeFetch } from './safe-fetch';
@@ -34,6 +35,7 @@ import {
   branchPaths,
   isPathsBranch,
   pickCriteriaPath,
+  pathConditions,
   parseBranchTaken,
   pickBranchPath,
   whenAllows,
@@ -146,6 +148,7 @@ export const ACTION_TYPES = [
   'remove_from_list',
   'copy_property',
   'create_ticket',
+  'create_record',
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
@@ -1578,6 +1581,27 @@ async function executeAction(
           throw e;
         }
       }
+      case 'create_record': {
+        // Como "Crear registro" de HubSpot para contactos, empresas, leads y objetos
+        // propios: asociado al contacto, la empresa y el deal del registro, con su owner.
+        const source = primaryRecord(event, ctx, '');
+        const ownerRow = source
+          ? ((await getDb()
+              .prepare(`SELECT owner_id FROM ${RECORD_TABLE[source.entity]} WHERE id = ? AND user_id = ?`)
+              .get(source.id, userId)) as { owner_id: string | null } | undefined)
+          : undefined;
+        // Lo que se escribe lo ve todo el equipo: sin campos que alguien tiene ocultos.
+        const everyone = await contextForEveryone(userId, ctx);
+        const res = await createRecordFromWorkflow(userId, cfg, (tpl) => renderTemplate(tpl, everyone), {
+          contactId: ctx.contact?.id ?? null,
+          companyId: ctx.company?.id ?? null,
+          dealId: ctx.deal?.id ?? null,
+          ownerId: ownerRow?.owner_id ?? null,
+          enrolled: event.entity,
+        });
+        if (!res.ok) return { ok: false, type: action.type, error: res.error };
+        return { ok: true, type: action.type, result: { object: res.object, recordId: res.id } };
+      }
       case 'remove_from_list': {
         const listId = safeString(cfg.listId);
         if (!listId) return { ok: false, type: action.type, error: 'missing_list' };
@@ -1797,13 +1821,14 @@ async function evaluateBranchPaths(
     // Cada camino mira su propiedad: una lectura por entidad, no por camino.
     const rows = new Map<string, Record<string, unknown> | null>();
     for (const p of paths) {
-      const e = p.entity ?? 'contact';
-      if (!rows.has(e)) rows.set(e, await branchRow(userId, e, event, ctx));
+      for (const c of pathConditions(p).conditions) {
+        if (!rows.has(c.entity)) rows.set(c.entity, await branchRow(userId, c.entity, event, ctx));
+      }
     }
-    taken = pickCriteriaPath(paths, (p) => {
-      const row = rows.get(p.entity ?? 'contact');
+    taken = pickCriteriaPath(paths, (c) => {
+      const row = rows.get(c.entity);
       // Con registro, una propiedad sin valor cuenta como vacía ("está vacía" se cumple).
-      return row && p.field ? (rowValue(row, p.field) ?? null) : undefined;
+      return row && c.field ? (rowValue(row, c.field) ?? null) : undefined;
     });
   } else {
     const found = await branchValue(userId, cfg, event, ctx);
