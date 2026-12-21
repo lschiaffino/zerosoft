@@ -114,6 +114,32 @@ describe('Track: plan de cycles automáticos', () => {
     const plan = planAutoCycles([{ name: 'Ciclo 3', start_at: '2026-10-25', end_at: '2026-11-07' }], '2026-10-21', 2, 'Ciclo');
     expect(plan).toEqual([{ name: 'Ciclo 4', startAt: '2026-10-21', endAt: '2026-10-24' }]);
   });
+
+  it('con enfriamiento, el próximo empieza después de la pausa', () => {
+    const plan = planAutoCycles([{ name: 'Cycle 2', start_at: '2026-10-15', end_at: '2026-10-28' }], '2026-10-21', 2, '', { cooldownWeeks: 1 });
+    expect(plan).toEqual([{ name: 'Cycle 3', startAt: '2026-11-05', endAt: '2026-11-18' }]);
+  });
+
+  it('durante el enfriamiento no arranca uno hoy; pasado, sí', () => {
+    const ended = [{ name: 'Cycle 2', start_at: '2026-10-01', end_at: '2026-10-14' }];
+    expect(planAutoCycles(ended, '2026-10-18', 2, '', { cooldownWeeks: 1 })).toEqual([
+      { name: 'Cycle 3', startAt: '2026-10-22', endAt: '2026-11-04' },
+    ]);
+    expect(planAutoCycles(ended, '2026-10-22', 2, '', { cooldownWeeks: 1 })[0]).toEqual({ name: 'Cycle 3', startAt: '2026-10-22', endAt: '2026-11-04' });
+  });
+
+  it('deja creados tantos próximos como se pidan', () => {
+    const plan = planAutoCycles([], '2026-10-21', 1, 'S', { upcoming: 3, cooldownWeeks: 1 });
+    expect(plan.map((c) => [c.name, c.startAt])).toEqual([
+      ['S 1', '2026-10-21'],
+      ['S 2', '2026-11-04'],
+      ['S 3', '2026-11-18'],
+      ['S 4', '2026-12-02'],
+    ]);
+    // Con los próximos ya creados no agrega nada.
+    const existing = plan.map((c) => ({ name: c.name, start_at: c.startAt, end_at: c.endAt }));
+    expect(planAutoCycles(existing, '2026-10-21', 1, 'S', { upcoming: 3, cooldownWeeks: 1 })).toEqual([]);
+  });
 });
 
 describe('Track: cycles automáticos', () => {
@@ -146,6 +172,33 @@ describe('Track: cycles automáticos', () => {
     expect((await getIssue(open.id))?.cycle_id).toBe(current.id);
     expect((await getIssue(closed.id))?.cycle_id).toBe(old.id);
     expect(cycles.find((c) => c.id === old.id)?.completed_at).toBeTruthy();
+  });
+
+  it('enfriamiento y próximos se guardan (solo admin) y crean los que faltan; lo sin terminar va al próximo', async () => {
+    const { project, owner } = await personal();
+    session.user = { ...owner, team: null, role: 'member' };
+    expect((await projectRoute.PATCH(req('PATCH', { cycleUpcoming: 3 }), params(project.id))).status).toBe(403);
+    session.user = { ...owner, team: null, role: 'owner' };
+    expect((await projectRoute.PATCH(req('PATCH', { cycleCooldown: 9 }), params(project.id))).status).toBe(400);
+    const res = await projectRoute.PATCH(req('PATCH', { cycleAuto: true, cycleWeeks: 1, cycleCooldown: 1, cycleUpcoming: 3 }), params(project.id));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { cycle_cooldown: number; cycle_upcoming: number };
+    expect([body.cycle_cooldown, body.cycle_upcoming]).toEqual([1, 3]);
+    const t = today();
+    expect((await listCycles(project.id)).filter((c) => c.start_at.slice(0, 10) > t)).toHaveLength(3);
+
+    // Un cycle que terminó ayer, en plena pausa: lo abierto pasa al próximo.
+    const { project: p2, owner: owner2 } = await personal();
+    const old = await createCycle(p2.id, { name: 'Cycle 1', startAt: addDays(t, -7), endAt: addDays(t, -1) });
+    const open = await createIssue(p2.id, owner2.id, { title: 'Abierto', cycleId: old.id });
+    await getDb().prepare('UPDATE track_projects SET cycle_auto = 1, cycle_weeks = 1, cycle_cooldown = 1 WHERE id = ?').run(p2.id);
+    const fresh = (await getDb().prepare('SELECT * FROM track_projects WHERE id = ?').get(p2.id)) as never;
+    await syncAutoCycles(fresh, t);
+    const cycles = await listCycles(p2.id);
+    expect(cycles.some((c) => c.start_at.slice(0, 10) <= t && c.end_at.slice(0, 10) >= t)).toBe(false);
+    const next = cycles.find((c) => c.name === 'Cycle 2')!;
+    expect(next.start_at.slice(0, 10)).toBe(addDays(t, 7));
+    expect((await getIssue(open.id))?.cycle_id).toBe(next.id);
   });
 
   it('el tick revisa cada proyecto una vez por día', async () => {

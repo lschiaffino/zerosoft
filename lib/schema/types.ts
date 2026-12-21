@@ -1441,6 +1441,10 @@ export interface TrackProjectRow {
   cycle_weeks?: number;
   /** Prefijo del nombre de los cycles automáticos ("Cycle" → "Cycle 4"). */
   cycle_name?: string;
+  /** Semanas de enfriamiento entre cycles automáticos (0 = ninguno), como el cooldown de Linear. */
+  cycle_cooldown?: number;
+  /** Cuántos cycles próximos tener ya creados (1 por defecto). */
+  cycle_upcoming?: number;
   /** Último día (UTC) en que el tick revisó los cycles automáticos. */
   cycle_auto_day?: string | null;
   /** 'private' = solo lo ven los miembros del proyecto (track_project_access). */

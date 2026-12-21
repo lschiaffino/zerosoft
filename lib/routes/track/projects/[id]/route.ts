@@ -44,7 +44,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   // Slug (cambia los identificadores y rompe GitHub), archivar, triage y
   // cycles automáticos son configuración delicada: solo dueños del team o
   // admins. Nombre, ícono y lo demás, según el permiso de ajustes del team.
-  const { slug, status, triageEnabled, cycleAuto, cycleWeeks, cycleName, autoCloseParent, autoCloseChildren, estimateScale, parentId, ...rest } = parsed.data;
+  const { slug, status, triageEnabled, cycleAuto, cycleWeeks, cycleName, cycleCooldown, cycleUpcoming, autoCloseParent, autoCloseChildren, estimateScale, parentId, ...rest } = parsed.data;
   const adminOnly =
     (slug !== undefined && slug !== project.slug) ||
     (status !== undefined && status !== project.status) ||
@@ -52,6 +52,8 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     (cycleAuto !== undefined && cycleAuto !== Boolean(project.cycle_auto)) ||
     (cycleWeeks !== undefined && cycleWeeks !== project.cycle_weeks) ||
     (cycleName !== undefined && cycleName !== project.cycle_name) ||
+    (cycleCooldown !== undefined && cycleCooldown !== (project.cycle_cooldown ?? 0)) ||
+    (cycleUpcoming !== undefined && cycleUpcoming !== (project.cycle_upcoming ?? 1)) ||
     (autoCloseParent !== undefined && autoCloseParent !== Boolean(project.auto_close_parent)) ||
     (autoCloseChildren !== undefined && autoCloseChildren !== Boolean(project.auto_close_children)) ||
     (estimateScale !== undefined && estimateScale !== (project.estimate_scale ?? 'fibonacci')) ||
@@ -85,13 +87,16 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     cycleAuto,
     cycleWeeks,
     cycleName,
+    cycleCooldown,
+    cycleUpcoming,
     autoCloseParent,
     autoCloseChildren,
     estimateScale,
     ...rest,
   });
-  // Al activar los cycles automáticos se crean ya el actual y el próximo.
-  if (updated?.cycle_auto && cycleAuto) {
+  // Al activar los cycles automáticos (o cambiar cuántos próximos o el
+  // enfriamiento) se crean ya los que faltan.
+  if (updated?.cycle_auto && (cycleAuto || cycleUpcoming !== undefined || cycleCooldown !== undefined)) {
     await syncAutoCycles(updated, new Date().toISOString().slice(0, 10));
     updated = await getProject(params.id);
   }

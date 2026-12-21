@@ -23,7 +23,10 @@ export async function syncAutoCycles(project: TrackProjectRow, today: string): P
   const result: AutoCycleResult = { created: 0, rolledOver: 0 };
   if (!project.cycle_auto || project.status !== 'active') return result;
   let cycles = await listCycles(project.id);
-  const plan = planAutoCycles(cycles, today, project.cycle_weeks ?? 2, project.cycle_name ?? '');
+  const plan = planAutoCycles(cycles, today, project.cycle_weeks ?? 2, project.cycle_name ?? '', {
+    cooldownWeeks: project.cycle_cooldown ?? 0,
+    upcoming: project.cycle_upcoming ?? 1,
+  });
   for (const c of plan) {
     // Vuelve a leer: si otro proceso ya creó uno en ese rango, no se pisa.
     cycles = await listCycles(project.id);
@@ -32,7 +35,10 @@ export async function syncAutoCycles(project: TrackProjectRow, today: string): P
     result.created++;
   }
   cycles = await listCycles(project.id);
-  const current = activeCycle(cycles, today);
+  // Durante el enfriamiento no hay uno en curso: lo sin terminar va al próximo.
+  const current =
+    activeCycle(cycles, today) ??
+    cycles.filter((c: TrackCycleRow) => c.start_at.slice(0, 10) > today).sort((a, b) => a.start_at.localeCompare(b.start_at))[0];
   const ended = cycles.filter((c: TrackCycleRow) => !c.completed_at && c.end_at.slice(0, 10) < today);
   for (const c of ended) {
     // Claim: solo un proceso completa cada cycle.
