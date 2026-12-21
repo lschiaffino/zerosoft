@@ -307,6 +307,7 @@ const LINK_DEFS: SettingDef[] = [
 ];
 
 const NOTES_DEFS: SettingDef[] = [
+  { id: 'notes-default-notebook', area: 'notes', href: '/app/notes/settings', title: 'notes:defaultNotebook.title', kw: { en: 'default notebook, new notes, clips', es: 'libreta por defecto, notas nuevas, recortes', pt: 'caderno padrão, notas novas, recortes' } },
   { id: 'notes-email', area: 'notes', href: '/app/notes/settings', title: 'notes:email.title', kw: { en: 'email to notes, forward', es: 'enviar por correo, reenviar', pt: 'enviar por e-mail, encaminhar' } },
   { id: 'notes-admin', area: 'notes', href: '/app/notes/settings', title: 'notes:admin.title', access: 'admin', kw: { en: 'OCR, public links, transfer', es: 'OCR, links públicos, transferir', pt: 'OCR, links públicos, transferir' } },
 ];

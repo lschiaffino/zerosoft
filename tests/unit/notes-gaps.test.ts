@@ -112,7 +112,7 @@ describe('inicio', () => {
   it('guarda por persona', async () => {
     const { owner, asA } = await workspace('prefs');
     await saveNotePrefs(owner, { home: ['tags'], scratch: 'hola' });
-    expect(await getNotePrefs(owner)).toEqual({ home: ['tags'], scratch: 'hola' });
+    expect(await getNotePrefs(owner)).toEqual({ home: ['tags'], scratch: 'hola', defaultNotebookId: null });
     expect((await getNotePrefs(asA)).scratch).toBe('');
   });
 });
