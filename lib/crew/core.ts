@@ -15,7 +15,7 @@
 import { randomUUID } from 'crypto';
 import { getDb } from '../db';
 import { open } from '../secret-box';
-import { branchExists, openPullRequest, pushToBranch, repoInfo } from './github';
+import { branchExists, listIssues, openPullRequest, pushToBranch, readIssue, repoInfo } from './github';
 import { collectRun, keySourceFor, knownSecrets, runStatus, runnerState, startRun, stopRun } from './runner';
 import { workspaceModelKeys } from './keys';
 import { assertBudget, recordUsage, taskCost } from './spend';
@@ -31,6 +31,8 @@ import {
   cleanFiles,
   cleanNotes,
   feedbackPrompt,
+  ghIssueTaskPrompt,
+  ghIssueTaskTitle,
   followUpPrompt,
   isActive,
   isBranchName,
@@ -44,6 +46,7 @@ import {
   type CrewAgent,
   type CrewStatus,
   type DiffNote,
+  type GhIssueOption,
   type PrFeedback,
   type KeySource,
   type RepoEnvDto,
@@ -98,6 +101,7 @@ interface TaskRow {
   pr_round: number;
   pr_sha: string;
   track_issue_id?: string;
+  gh_issue?: number | null;
   setup?: string;
   key_source?: string;
   claimed_at: string | null;
@@ -111,7 +115,7 @@ interface TaskRow {
 
 const COLS = `t.id, t.workspace_id, t.person_id, t.connection_id, t.repo, t.base_branch, t.base_sha, t.branch, t.title, t.prompt, t.agent,
   t.status, t.shared, t.sandbox_name, t.command_id, t.exit_code, t.error, t.files_changed, t.additions, t.deletions, t.pr_url,
-  t.pr_number, t.round, t.follow_up, t.pr_round, t.pr_sha, t.track_issue_id, t.key_source, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
+  t.pr_number, t.round, t.follow_up, t.pr_round, t.pr_sha, t.track_issue_id, t.gh_issue, t.key_source, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
 
 function agentOf(v: string): CrewAgent {
   return (CREW_AGENTS as readonly string[]).includes(v) ? (v as CrewAgent) : 'claude-code';
@@ -144,6 +148,7 @@ export function taskDto(r: TaskRow, actor: Pick<CrewActor, 'person'>): TaskDto {
     currentPrompt: r.follow_up || r.prompt,
     prRound: Number(r.pr_round) || 0,
     trackIssueId: r.track_issue_id ?? '',
+    ghIssue: r.gh_issue == null || !(Number(r.gh_issue) > 0) ? null : Number(r.gh_issue),
     keySource: (r.key_source === 'workspace' || r.key_source === 'server' ? r.key_source : '') as KeySource,
     startedAt: r.started_at,
     finishedAt: r.finished_at,
@@ -189,6 +194,37 @@ export async function listRepos(actor: CrewActor): Promise<{ repos: RepoOption[]
     }
   }
   return { repos, connections: conns.length };
+}
+
+/** La cuenta de GitHub propia que tiene elegido el repo (solo repos de cuentas propias: el acceso sigue a Fleet). */
+async function connectionFor(actor: CrewActor, repo: string): Promise<ConnRow> {
+  if (!isRepoName(repo)) throw new CrewError('repo_not_found', 400);
+  const conns = await githubConnections(actor.ws, actor.person);
+  const conn = conns.find((c) => reposOf(c).some((r) => r.toLowerCase() === repo.toLowerCase()));
+  if (!conn) throw new CrewError('repo_not_connected', 400);
+  return conn;
+}
+
+/** Un token sin permiso de Issues devuelve 403: se avisa como eso, no como falta de escritura. */
+function issueError(err: unknown): never {
+  if (err instanceof CrewError && err.code === 'github_no_write') throw new CrewError('github_no_issues', 400);
+  throw err;
+}
+
+/**
+ * Issues de GitHub de un repo de tus cuentas, para arrancar una tarea desde uno: los abiertos más recientes o los que
+ * coinciden con `q`. Lee con tu token y solo cuando lo pedís; no escribe nada.
+ */
+export async function repoIssues(actor: CrewActor, repo: string, q = ''): Promise<GhIssueOption[]> {
+  const conn = await connectionFor(actor, repo);
+  return listIssues(open(conn.token), repo, q).catch(issueError);
+}
+
+/** Un issue con lo que llena el diálogo: título y pedido (número, título, descripción y link). */
+export async function repoIssuePrefill(actor: CrewActor, repo: string, n: number): Promise<{ number: number; url: string; title: string; prompt: string }> {
+  const conn = await connectionFor(actor, repo);
+  const issue = await readIssue(open(conn.token), repo, n).catch(issueError);
+  return { number: issue.number, url: issue.url, title: ghIssueTaskTitle(issue), prompt: ghIssueTaskPrompt(issue) };
 }
 
 async function viewerRepos(actor: CrewActor): Promise<Set<string>> {
@@ -354,6 +390,8 @@ export interface CreateInput {
   agent?: CrewAgent;
   /** Issue de Track del que sale la tarea; la ruta ya comprobó que la persona lo ve. */
   trackIssueId?: string;
+  /** Número de un issue de GitHub del mismo repo: se comprueba con el token de la persona. Sin pedido, el pedido es el del issue. */
+  ghIssue?: number;
 }
 
 export async function createTask(actor: CrewActor, input: CreateInput): Promise<TaskDto> {
@@ -361,32 +399,33 @@ export async function createTask(actor: CrewActor, input: CreateInput): Promise<
   if (!runner.ready) throw new CrewError('runner_not_configured', 503);
   const agent = input.agent ?? runner.agents[0];
   if (!runner.agents.includes(agent)) throw new CrewError('agent_not_available', 400);
-  const prompt = clip(input.prompt.trim(), LIMITS.prompt);
-  if (!prompt) throw new CrewError('prompt_required', 400);
+  let prompt = clip(input.prompt.trim(), LIMITS.prompt);
+  if (!prompt && !input.ghIssue) throw new CrewError('prompt_required', 400);
   if (!isRepoName(input.repo)) throw new CrewError('repo_not_found', 400);
-  const conns = await githubConnections(actor.ws, actor.person);
-  const conn = conns.find((c) => reposOf(c).some((r) => r.toLowerCase() === input.repo.toLowerCase()));
   // Solo repos elegidos en una cuenta propia: el acceso sigue a la integración de GitHub.
-  if (!conn) throw new CrewError('repo_not_connected', 400);
+  const conn = await connectionFor(actor, input.repo);
   // Con el tope del mes alcanzado no se crean tareas.
   await assertBudget(actor.ws);
   // El corredor de prueba (e2e) termina solo en segundos: el tope de tareas a la vez es el de producción solo con VMs.
   if ((await activeCount(actor)) >= (runner.fake ? 50 : LIMITS.activePerPerson)) throw new CrewError('too_many_active', 429);
   const token = open(conn.token);
   const info = await repoInfo(token, input.repo);
+  // Desde un issue de GitHub: que exista en este repo y que el token lo vea; sin pedido, el pedido es el issue.
+  const ghIssue = input.ghIssue ? await readIssue(token, input.repo, input.ghIssue).catch(issueError) : null;
+  if (ghIssue && !prompt) prompt = ghIssueTaskPrompt(ghIssue);
   const baseBranch = (input.baseBranch ?? '').trim() || info.defaultBranch;
   if (!isBranchName(baseBranch)) throw new CrewError('invalid_branch', 400);
   if (!(await branchExists(token, input.repo, baseBranch))) throw new CrewError('branch_not_found', 400);
   const id = randomUUID();
-  const title = clip((input.title ?? '').trim(), LIMITS.title) || titleFromPrompt(prompt);
+  const title = clip((input.title ?? '').trim(), LIMITS.title) || (ghIssue ? ghIssueTaskTitle(ghIssue) : titleFromPrompt(prompt));
   const branch = branchFor(title, id);
   const ts = nowIso();
   await db()
     .prepare(
-      `INSERT INTO crew_tasks (id, workspace_id, person_id, connection_id, repo, base_branch, branch, title, prompt, agent, status, track_issue_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?)`,
+      `INSERT INTO crew_tasks (id, workspace_id, person_id, connection_id, repo, base_branch, branch, title, prompt, agent, status, track_issue_id, gh_issue, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?)`,
     )
-    .run(id, actor.ws, actor.person, conn.id, input.repo, baseBranch, branch, title, prompt, agent, input.trackIssueId ?? '', ts, ts);
+    .run(id, actor.ws, actor.person, conn.id, input.repo, baseBranch, branch, title, prompt, agent, input.trackIssueId ?? '', ghIssue?.number ?? null, ts, ts);
   const row = await loadRow(actor.ws, id);
   return taskDto(row!, actor);
 }
@@ -709,7 +748,7 @@ export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: b
   const issue = row.track_issue_id
     ? ((await db().prepare('SELECT identifier FROM track_issues WHERE id = ?').get(row.track_issue_id)) as { identifier: string } | undefined)
     : undefined;
-  const body = prBodyFor({ prompt: row.prompt, agent: row.agent, branch: row.branch, baseBranch: row.base_branch, closes: issue?.identifier });
+  const body = prBodyFor({ prompt: row.prompt, agent: row.agent, branch: row.branch, baseBranch: row.base_branch, closes: issue?.identifier, ghIssue: row.gh_issue == null ? null : Number(row.gh_issue) });
   if (row.pr_url) {
     // Ya hay PR: los cambios de los seguimientos van como un commit nuevo en la misma rama.
     const pushed = await pushToBranch(open(conn.token), {

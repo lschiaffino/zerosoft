@@ -101,6 +101,17 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   nada por tick. Diferencia con Orca: Orca avisa también cuando el agente se queda esperando una respuesta (en Crew el
   agente corre sin preguntar, así que "te necesita" es lista o falló). Falta: WhatsApp a vos mismo como Fleet y avisar
   si el agente pide permiso cuando haya terminal interactiva.
+- **2026-12-20 · Arrancar desde un issue de GitHub.** El diálogo de tarea nueva tiene **Empezar desde un issue de
+  GitHub**: lista los issues abiertos del repo elegido (los más nuevos primero, sin los PRs que también devuelve la
+  API), con búsqueda por palabras (`/search/issues`, sin calificadores: `repo:` o `is:` que escriba la persona se
+  descartan, y solo se aceptan issues cuyo link es de ese repo) o por número. Elegir uno llena el título (`#12 …`, que
+  también da la rama `crew/12-…`) y el pedido (número, título, descripción recortada a 6000 caracteres y link); se
+  pueden editar. La tarea guarda el número (`crew_tasks.gh_issue`, una sola escritura al crear), lo enlaza en su
+  página, y el PR lleva `Fixes #12` para que GitHub cierre el issue al mergear. El servidor vuelve a leer el issue al
+  crear la tarea (que exista en ese repo y el token lo vea). Lectura con el token de Fleet de la dueña y solo cuando
+  abre la lista o busca: cero escrituras en la base y sin límite propio (el límite de GitHub manda para ese token).
+  Ruta `GET /api/crew/issues?repo=&q=` o `&number=`. Diferencia con Orca: Orca también arranca desde Linear y desde
+  un comentario en GitHub (bots); acá Linear es Track. Falta: ver issues cerrados y arrancar desde un comentario.
 
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
@@ -109,7 +120,8 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
 2. ~~Notas en líneas del diff que vuelven al agente~~ (hecho el 2026-12-17). Pendiente: rangos de líneas.
 3. ~~Checks en rojo y comentarios del review al agente~~ (hecho el 2026-12-18). Pendiente: dispararlo solo al
    fallar un check y esconder los hilos resueltos.
-4. **Arrancar una tarea desde un issue** de GitHub (desde Track ya se puede: Empezar en Crew y delegar al agente).
+4. ~~Arrancar una tarea desde un issue de GitHub o de Track~~ (Track desde el 2026-12-15, GitHub el 2026-12-20).
+   Pendiente: arrancar desde un comentario en el issue (va con los bots, punto 13).
 5. ~~Aviso cuando termina o te necesita~~ (hecho el 2026-12-19: bandeja de la suite y push del navegador).
    Pendiente: WhatsApp a vos mismo como Fleet.
 6. **Más agentes** (OpenCode, Gemini CLI, Cursor CLI, Amp) y elegir modelo por tarea.

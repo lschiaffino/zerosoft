@@ -3978,7 +3978,9 @@
     "description": "Orca starts a workspace from a GitHub or Linear issue, with the issue text as the first prompt (https://orca.dev/docs). In Crew the new task dialog only has a free text prompt and a repository (components/crew/CrewHome.tsx), so people copy the issue by hand and the PR does not link back to it. For a team that already tracks work in Track or GitHub issues this is the natural way in. First scope: an issue picker in the dialog that fills the title and prompt, and a closing reference to the issue in the PR body written by openTaskPr in lib/crew/core.ts.",
     "product": "crew",
     "kind": "idea",
-    "parity": "issues"
+    "parity": "issues",
+    "status": "done",
+    "changelog": "2026-12-20-2310-crew-github-issues"
   },
   {
     "title": "Crew: Notify the person when a task finishes or fails",

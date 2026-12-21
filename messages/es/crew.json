@@ -49,7 +49,16 @@
     "cancel": "Cancelar",
     "start": "Arrancar tarea",
     "starting": "Arrancando…",
-    "fromIssue": "Desde {identifier} en Track. El pull request lo va a cerrar."
+    "fromIssue": "Desde {identifier} en Track. El pull request lo va a cerrar.",
+    "ghIssue": "Empezar desde un issue de GitHub",
+    "ghIssueSearch": "Buscá un issue o escribí su número",
+    "ghIssueList": "Issues abiertos en {repo}",
+    "ghIssueEmpty": "Ningún issue abierto coincide.",
+    "ghIssueLoading": "Cargando issues…",
+    "ghIssueClose": "Cerrar la lista de issues",
+    "ghIssueComments": "{n, plural, one {# comentario} other {# comentarios}}",
+    "fromGhIssue": "Desde el issue #{number} de GitHub. El pull request lo va a cerrar.",
+    "ghIssueRemove": "Desvincular el issue"
   },
   "setup": {
     "title": "Antes de la primera tarea",
@@ -118,7 +127,8 @@
     "pushingPr": "Subiendo…",
     "trackIssue": "Issue de Track",
     "workspaceKey": "clave del workspace",
-    "cost": "Costo"
+    "cost": "Costo",
+    "ghIssue": "Issue de GitHub"
   },
   "diff": {
     "truncated": "El diff es demasiado largo para mostrarlo entero: esto es el principio.",
@@ -202,7 +212,9 @@
     "pr_not_found": "GitHub no encontró el pull request de esta tarea con tu token.",
     "github_no_read": "Tu token de GitHub no puede leer esto del pull request. Dale lectura en Actions, Commit statuses, Pull requests e Issues.",
     "feedback_gone": "Lo que elegiste del pull request ya no está. Volvé a leerlo.",
-    "feedback_too_long": "Lo que elegiste del pull request no entra en un pedido. Elegí menos cosas."
+    "feedback_too_long": "Lo que elegiste del pull request no entra en un pedido. Elegí menos cosas.",
+    "gh_issue_not_found": "Ese issue de GitHub no existe en este repositorio o tu token no lo ve.",
+    "github_no_issues": "Tu token de GitHub no puede leer los issues de este repositorio. Dale permiso de lectura en Issues."
   },
   "follow": {
     "label": "Seguir con el agente",

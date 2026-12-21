@@ -213,10 +213,13 @@ export const pipelineRenameSchema = z
     createRule: stageRule.optional(),
     editRule: stageEditRule.optional(),
     accessRule: pipelineAccessRule.optional(),
+    /** La fecha de cierre pasa a hoy al ganar o perder un deal (lib/crm-deal-close.ts). */
+    closeDateAuto: z.boolean().optional(),
   })
   .refine(
     (v) =>
       v.name !== undefined ||
+      v.closeDateAuto !== undefined ||
       v.skipRule !== undefined ||
       v.backRule !== undefined ||
       v.createRule !== undefined ||
