@@ -64,6 +64,11 @@ async function insideWidth(page: Page, el: Locator, what: string) {
   expect(box.x + box.width, `${what} termina fuera de la ventana`).toBeLessThanOrEqual(vw + 1);
 }
 
+/** En el teléfono hay un panel por vez: sin borde derecho, que se veía como una raya en el borde de la pantalla. */
+async function noEdgeBorder(el: Locator, what: string) {
+  expect(await el.evaluate((n) => getComputedStyle(n).borderRightWidth), `${what} con borde derecho`).toBe('0px');
+}
+
 async function shot(page: Page, name: string) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/chat-looks-${name}.png`, animations: 'disabled' });
 }
@@ -176,6 +181,7 @@ test('Lines: lista, editar el último, búsqueda y detalles en los cinco aspecto
       await expect(row).toBeVisible({ timeout: 90_000 });
       await insideWidth(page, row, `${tag} fila`);
       await noSideScroll(page, `${tag} lista`);
+      if (width < 500) await noEdgeBorder(page.locator('.gr-inbox .gr-list:visible').first(), `lines-${tag} lista`);
       await shot(page, `lines-${tag}-list`);
 
       await page.goto(`/en/app/lines/inbox/${chatId}`, { waitUntil: 'domcontentloaded' });
@@ -183,6 +189,7 @@ test('Lines: lista, editar el último, búsqueda y detalles en los cinco aspecto
       const box = page.locator('textarea.wa-input:visible');
       await expect(box).toBeVisible({ timeout: 90_000 });
       const more = page.locator('.wa-head').getByRole('button', { name: 'More chat actions', exact: true });
+      if (width < 500) await noEdgeBorder(page.locator('.gr-inbox .gr-thread:visible').first(), `lines-${tag} chat`);
       await walkChat(page, { tag: `lines-${tag}`, scope: page.locator('body'), field: box, more, word });
 
       // Panel de detalles: en la computadora el botón Detalles, en el teléfono la foto de la cabecera.
@@ -218,12 +225,13 @@ test('Inbox: lista, editar el último, búsqueda y detalles en los cinco aspecto
   await expect(field).toBeVisible({ timeout: 90_000 });
   await sendOwn(field, thread.locator('.gr-msg-out .wa-ticks').first());
 
-  await eachLook(page, baseURL!, async (tag) => {
+  await eachLook(page, baseURL!, async (tag, width) => {
     await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
     const row = page.locator(`[data-testid="inbox-row"][data-thread-id="${threadId}"]`);
     await expect(row).toBeVisible({ timeout: 90_000 });
     await insideWidth(page, row, `${tag} fila`);
     await noSideScroll(page, `${tag} lista`);
+    if (width < 500) await noEdgeBorder(page.locator('.ib-list-pane'), `inbox-${tag} lista`);
     await shot(page, `inbox-${tag}-list`);
 
     await page.goto(`/en/app/inbox?t=${threadId}`, { waitUntil: 'networkidle' });
