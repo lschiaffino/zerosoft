@@ -29,7 +29,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'Shopify',
-  lastReviewed: '2026-11-20',
+  lastReviewed: '2026-12-21',
   areas: [
     { id: 'catalog', label: loc(['Catalog', 'Catálogo', 'Catálogo']) },
     { id: 'inventory', label: loc(['Inventory', 'Inventario', 'Estoque']) },
@@ -444,9 +444,9 @@ const parity: ProductParity = {
     }),
     row('api', 'platform', ['API', 'API', 'API'], 'partial', {
       detail: [
-        'List products and orders and create products with an API key; no webhooks of Shop events yet (use Flow)',
-        'Listar productos y pedidos y crear productos con una API key; todavía sin webhooks de eventos de Shop (usá Flow)',
-        'Listar produtos e pedidos e criar produtos com uma API key; ainda sem webhooks de eventos do Shop (use o Flow)',
+        'List products and orders and create products with an API key, plus signed webhooks for order placed, paid, fulfilled and low stock. No API to update orders, stock or customers yet',
+        'Listar productos y pedidos y crear productos con una API key, y webhooks firmados de pedido hecho, pagado, enviado y poco stock. Todavía sin API para cambiar pedidos, stock o clientes',
+        'Listar produtos e pedidos e criar produtos com uma API key, e webhooks assinados de pedido feito, pago, enviado e estoque baixo. Ainda sem API para alterar pedidos, estoque ou clientes',
       ],
     }),
     row('app-store', 'platform', ['App store', 'Tienda de apps', 'Loja de apps'], 'missing'),

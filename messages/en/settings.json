@@ -145,7 +145,8 @@
       "page": "Docs pages",
       "database": "Docs databases",
       "voice": "Voice meetings",
-      "call": "Calls"
+      "call": "Calls",
+      "shop": "Shop"
     },
     "eventLabels": {
       "booking_created": "Booking created",
@@ -215,7 +216,11 @@
       "chat_csat_submitted": "CSAT received",
       "voice_meeting_completed": "Meeting recorded (Voice)",
       "voice_notes_ready": "Meeting notes ready (Voice)",
-      "call_ready": "Call recorded and analyzed (Calls)"
+      "call_ready": "Call recorded and analyzed (Calls)",
+      "shop_order_created": "Order placed (Shop)",
+      "shop_order_paid": "Order paid (Shop)",
+      "shop_order_fulfilled": "Order fulfilled (Shop)",
+      "shop_inventory_low": "Stock running low (Shop)"
     },
     "errors": {
       "https_required": "The URL must use https.",
