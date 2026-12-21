@@ -67,6 +67,21 @@ async function shot(page: Page, name: string) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/chat-looks-${name}.png`, animations: 'disabled' });
 }
 
+/**
+ * Manda un mensaje tuyo desde el campo, para editarlo con la flecha. Si la página todavía no estaba lista para
+ * escribir (recién cargada), el texto no sale: se vuelve a intentar hasta ver la burbuja enviada.
+ */
+async function sendOwn(field: Locator, ticks: Locator) {
+  await expect(async () => {
+    if (!(await ticks.count())) {
+      await field.fill(`sí, ya te lo mando ${uid()}`);
+      await field.press('Enter');
+    }
+    await expect(ticks).toBeVisible({ timeout: 10_000 });
+    await expect(ticks).not.toContainText('Sending', { timeout: 15_000 });
+  }).toPass({ timeout: 90_000 });
+}
+
 /** Cada aspecto a los dos anchos, alternando claro y oscuro. */
 async function eachLook(page: Page, baseURL: string, run: (tag: string, width: number) => Promise<void>) {
   try {
@@ -152,9 +167,7 @@ test('Lines: lista, editar el último, búsqueda y detalles en los cinco aspecto
     await page.goto(`/en/app/lines/inbox/${chatId}`, { waitUntil: 'networkidle' });
     const field = page.getByLabel('WhatsApp', { exact: true });
     await expect(field).toBeVisible({ timeout: 90_000 });
-    await field.fill(`sí, ya te lo mando ${uid()}`);
-    await field.press('Enter');
-    await expect(page.locator('.gr-msg-out .wa-ticks').first()).not.toContainText('Sending', { timeout: 15_000 });
+    await sendOwn(field, page.locator('.gr-msg-out .wa-ticks').first());
 
     await eachLook(page, baseURL!, async (tag, width) => {
       await page.goto('/en/app/lines/inbox', { waitUntil: 'domcontentloaded' });
@@ -200,9 +213,7 @@ test('Inbox: lista, editar el último, búsqueda y detalles en los cinco aspecto
   const field = thread.locator('.wa-composer textarea').first();
   await page.goto(`/en/app/inbox?t=${threadId}`, { waitUntil: 'networkidle' });
   await expect(field).toBeVisible({ timeout: 90_000 });
-  await field.fill(`sí, ya te lo mando ${uid()}`);
-  await field.press('Enter');
-  await expect(thread.locator('.gr-msg-out .wa-ticks').first()).not.toContainText('Sending', { timeout: 15_000 });
+  await sendOwn(field, thread.locator('.gr-msg-out .wa-ticks').first());
 
   await eachLook(page, baseURL!, async (tag) => {
     await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
