@@ -595,6 +595,10 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .stage-rules legend { padding: 0 4px; }
 .stage-rules-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 16px; margin-top: 8px; }
 .stage-rules-btn { white-space: nowrap; }
+/* Reglas de pipeline: la lista propia de quién edita en una etapa, debajo de su casilla. */
+.stage-rules-own-list { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.stage-rules-own { margin-top: 8px; min-width: 0; }
+.stage-rules-own-body { margin: 4px 0 0 6px; padding-left: 12px; border-left: 2px solid var(--line); min-width: 0; }
 /* Error de la celda de etapa en la tabla (p. ej. las reglas del pipeline): en su propia línea, sin ensanchar la columna. */
 .cell-inline-error { display: block; white-space: normal; min-width: 18ch; max-width: 32ch; margin-top: 4px; }
 .stage-req-multi { display: flex; flex-wrap: wrap; gap: 6px 14px; }

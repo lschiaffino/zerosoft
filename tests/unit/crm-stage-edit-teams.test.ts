@@ -41,8 +41,8 @@ const req = (url: string, method: string, body?: unknown) =>
 
 describe('regla de edición con equipos (puro)', () => {
   it('parse y serialize: equipos opcionales; sin equipos se guarda como antes', () => {
-    expect(editRuleOf({ edit_rule: JSON.stringify({ stageIds: ['s'], people: ['p'] }) })).toEqual({ stageIds: ['s'], people: ['p'], teams: [] });
-    expect(editRuleOf({ edit_rule: JSON.stringify({ stageIds: ['s'], people: [], teams: ['t', 't', 4] }) })).toEqual({ stageIds: ['s'], people: [], teams: ['t'] });
+    expect(editRuleOf({ edit_rule: JSON.stringify({ stageIds: ['s'], people: ['p'] }) })).toEqual({ stageIds: ['s'], people: ['p'], teams: [], byStage: {} });
+    expect(editRuleOf({ edit_rule: JSON.stringify({ stageIds: ['s'], people: [], teams: ['t', 't', 4] }) })).toEqual({ stageIds: ['s'], people: [], teams: ['t'], byStage: {} });
     expect(serializeEditRule({ stageIds: ['s'], people: ['p'] })).toBe(JSON.stringify({ stageIds: ['s'], people: ['p'] }));
     expect(serializeEditRule({ stageIds: ['s'], people: ['p'], teams: [] })).toBe(JSON.stringify({ stageIds: ['s'], people: ['p'] }));
     expect(serializeEditRule({ stageIds: ['s'], people: [], teams: ['t'] })).toBe(JSON.stringify({ stageIds: ['s'], people: [], teams: ['t'] }));
@@ -50,7 +50,7 @@ describe('regla de edición con equipos (puro)', () => {
   });
 
   it('edita quien está en la lista o en un equipo elegido; los demás no', () => {
-    const rule = { stageIds: ['contract'], people: ['ana'], teams: ['east'] };
+    const rule = { stageIds: ['contract'], people: ['ana'], teams: ['east'], byStage: {} };
     expect(stageLockedFor(rule, 'contract', 'bob', ['east'])).toBe(false);
     expect(stageLockedFor(rule, 'contract', 'bob', ['west'])).toBe(true);
     expect(stageLockedFor(rule, 'contract', 'bob')).toBe(true);
@@ -58,11 +58,27 @@ describe('regla de edición con equipos (puro)', () => {
     expect(stageLockedFor(rule, 'demo', 'bob', [])).toBe(false);
   });
 
-  it('la regla que ve el cliente: quien edita por un equipo figura como persona y los equipos no viajan', () => {
-    const rule = { stageIds: ['contract'], people: ['ana'], teams: ['east'] };
-    expect(editRuleForViewer(rule, 'bob', ['east'])).toEqual({ stageIds: ['contract'], people: ['ana', 'bob'], teams: [] });
-    expect(editRuleForViewer(rule, 'carl', ['west'])).toEqual({ stageIds: ['contract'], people: ['ana'], teams: [] });
+  it('la regla que ve el cliente: solo las etapas donde no edita, sin listas de personas ni equipos', () => {
+    const rule = { stageIds: ['demo', 'contract'], people: ['ana'], teams: ['east'], byStage: { contract: { people: ['carl'], teams: [] } } };
+    expect(editRuleForViewer(rule, 'bob', ['east'])).toEqual({ stageIds: ['contract'], people: [], teams: [], byStage: {} });
+    expect(editRuleForViewer(rule, 'carl', ['west'])).toEqual({ stageIds: ['demo'], people: [], teams: [], byStage: {} });
+    expect(editRuleForViewer(rule, 'ana', [])).toEqual({ stageIds: ['contract'], people: [], teams: [], byStage: {} });
+    expect(editRuleForViewer({ ...rule, byStage: {} }, 'ana', [])).toBeNull();
     expect(editRuleForViewer(null, 'bob', ['east'])).toBeNull();
+  });
+
+  it('lista propia por etapa: reemplaza a la común en esa etapa; las de etapas no elegidas se descartan', () => {
+    const raw = { stageIds: ['demo', 'contract'], people: ['ana'], byStage: { contract: { people: ['bob'], teams: ['east'] }, lost: { people: ['x'] } } };
+    const rule = editRuleOf({ edit_rule: JSON.stringify(raw) })!;
+    expect(rule.byStage).toEqual({ contract: { people: ['bob'], teams: ['east'] } });
+    expect(stageLockedFor(rule, 'demo', 'ana')).toBe(false);
+    expect(stageLockedFor(rule, 'contract', 'ana')).toBe(true);
+    expect(stageLockedFor(rule, 'contract', 'bob')).toBe(false);
+    expect(stageLockedFor(rule, 'contract', 'carl', ['east'])).toBe(false);
+    expect(stageLockedFor(rule, 'demo', 'carl', ['east'])).toBe(true);
+    expect(JSON.parse(serializeEditRule(raw))).toEqual({ stageIds: ['demo', 'contract'], people: ['ana'], byStage: { contract: { people: ['bob'], teams: ['east'] } } });
+    // Una lista propia vacía: en esa etapa solo owners y admins.
+    expect(stageLockedFor(editRuleOf({ edit_rule: JSON.stringify({ stageIds: ['demo'], people: ['ana'], byStage: { demo: {} } }) }), 'demo', 'ana')).toBe(true);
   });
 });
 
@@ -153,5 +169,75 @@ describe('leads: equipos en "quién edita en estas etapas"', () => {
     // Sin equipos en la regla, el mismo miembro del equipo ya no edita.
     await setObjectRules(s.w.owner.id, 'lead', { edit: { stageIds: [att], people: [] } });
     expect((await patch({ name: 'Y' })).status).toBe(403);
+  });
+});
+
+describe('deals: lista propia por etapa', () => {
+  it('el PATCH guarda la lista de cada etapa (ajenos descartados) y cada etapa usa la suya', async () => {
+    const s = await setup('set-by-stage');
+    const other = await setup('set-by-stage-other');
+    const p = await createPipeline(s.w.owner.id, 'Sales');
+    await getDb().prepare('DELETE FROM crm_stages WHERE pipeline_id = ?').run(p.id);
+    const demo = (await createStage(s.w.owner.id, p.id, { name: 'Demo' }))!;
+    const contract = (await createStage(s.w.owner.id, p.id, { name: 'Contract' }))!;
+    const foreign = (await createStage(other.w.owner.id, (await createPipeline(other.w.owner.id, 'X')).id, { name: 'X' }))!;
+    session.user = s.owner;
+    // Demo: `member` (la común). Contract: solo el equipo East (`friend`).
+    const body = {
+      editRule: {
+        stageIds: [demo.id, contract.id],
+        people: [s.w.member.id],
+        byStage: {
+          [contract.id]: { people: [s.w.stranger.id], teams: [s.team.id, other.team.id] },
+          [foreign.id]: { people: [s.w.member.id] },
+        },
+      },
+    };
+    expect((await pipelineRoute.PATCH(req(`http://t/api/crm/pipelines/${p.id}`, 'PATCH', body), ctx(p.id))).status).toBe(200);
+    const row = (await getDb().prepare('SELECT edit_rule FROM crm_pipelines WHERE id = ?').get(p.id)) as { edit_rule: string };
+    expect(JSON.parse(row.edit_rule)).toEqual({
+      stageIds: [demo.id, contract.id],
+      people: [s.w.member.id],
+      byStage: { [contract.id]: { people: [], teams: [s.team.id] } },
+    });
+
+    const newDeal = async (stageId: string) => {
+      const r = await createDeal(s.w.owner.id, { pipelineId: p.id, stageId, name: 'Deal', ownerId: s.w.member.id });
+      if (!r.ok) throw new Error('deal');
+      return r.deal;
+    };
+    const inDemo = await newDeal(demo.id);
+    const inContract = await newDeal(contract.id);
+    const amount = (u: SessionUser, id: string) => {
+      session.user = u;
+      return dealRoute.PATCH(req(`http://t/api/crm/deals/${id}`, 'PATCH', { amount: 4 }), ctx(id));
+    };
+    expect((await amount(s.member, inDemo.id)).status).toBe(200);
+    expect((await amount(s.member, inContract.id)).status).toBe(403);
+    expect((await amount(s.friend, inContract.id)).status).toBe(200);
+    expect((await amount(s.friend, inDemo.id)).status).toBe(403);
+    // `member` tampoco lleva un deal de Demo a Contract.
+    session.user = s.member;
+    expect((await moveRoute.POST(req(`http://t/api/crm/deals/${inDemo.id}/move`, 'POST', { stageId: contract.id }), ctx(inDemo.id))).status).toBe(403);
+  });
+});
+
+describe('leads: lista propia por etapa', () => {
+  it('se guarda y se cumple igual que en deals', async () => {
+    const s = await setup('set-lead-by-stage');
+    const [, att, con] = (await ensureLeadStages(s.w.owner.id)).map((x) => x.id);
+    await setObjectRules(s.w.owner.id, 'lead', { edit: { stageIds: [att, con], people: [s.w.member.id], byStage: { [con]: { people: [s.w.friend.id] } } } });
+    expect(JSON.parse((await getObjectRules(s.w.owner.id, 'lead')).edit_rule)).toEqual({
+      stageIds: [att, con],
+      people: [s.w.member.id],
+      byStage: { [con]: { people: [s.w.friend.id], teams: [] } },
+    });
+    const lead = await createLead(s.w.owner.id, { name: 'Lead', stageId: con, ownerId: s.w.member.id });
+    const patch = (u: SessionUser) => {
+      session.user = u;
+      return leadRoute.PATCH(req(`http://t/api/crm/leads/${lead.id}`, 'PATCH', { name: 'Z' }), ctx(lead.id));
+    };
+    expect((await patch(s.member)).status).toBe(403);
+    expect((await patch(s.friend)).status).toBe(200);
   });
 });

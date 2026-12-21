@@ -5,7 +5,7 @@
  */
 import { shiftReminder } from './crm-tasks-shared';
 import { recordStageEntry } from './crm-stage-history';
-import { assertRefs, CrmRefError, isWorkspacePerson, ownedContactIds, workspaceSalesTeamIds } from './crm-refs';
+import { assertRefs, CrmRefError, isWorkspacePerson, ownedContactIds, workspaceEditRule } from './crm-refs';
 import { activityBodyText, plainToMarkdown, sanitizeNoteMarkdown, type NoteFormat } from './crm-note-format';
 import { deleteUploads } from './uploads';
 import { dayRangeUtc, getUserTimeZone } from './user-tz';
@@ -70,7 +70,7 @@ import {
   pipelineRulesOf,
   pipelineRuleViolation,
   serializeAccessRule,
-  serializeEditRule,
+  editRuleNamesTeams,
   serializeStageRule,
   stageLockedFor,
   type PipelineAccessRule,
@@ -1843,11 +1843,8 @@ export async function setPipelineRules(
   }
   if (rules.edit) {
     // Quién edita deals en ciertas etapas: solo personas y equipos de venta del workspace (los demás se descartan).
-    const people: string[] = [];
-    for (const pid of rules.edit.people.slice(0, 200)) if (await isWorkspacePerson(userId, pid, db)) people.push(pid);
-    const teams = await workspaceSalesTeamIds(userId, rules.edit.teams ?? [], db);
     sets.push('edit_rule = ?');
-    args.push(serializeEditRule({ stageIds: rules.edit.stageIds.filter((sid) => own.has(sid)), people, teams }));
+    args.push(await workspaceEditRule(userId, rules.edit, own, db));
   }
   if (sets.length) await db.prepare(`UPDATE crm_pipelines SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
   return (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(id)) as CrmPipelineRow;
@@ -2692,8 +2689,8 @@ export async function dealStageLocked(
     | undefined;
   const rule = editRuleOf(pipeline);
   if (!rule || !pipeline) return false;
-  // Los equipos de la persona solo hacen falta si la regla nombra equipos y ella no figura como persona.
-  const teams = rule.teams.length && !rule.people.includes(personId) ? await salesTeamIdsOf(pipeline.user_id, personId, db) : [];
+  // Los equipos de la persona solo hacen falta si la regla nombra equipos.
+  const teams = editRuleNamesTeams(rule) ? await salesTeamIdsOf(pipeline.user_id, personId, db) : [];
   return (
     stageLockedFor(rule, deal.stage_id, personId, teams) ||
     (!!toStageId && toStageId !== deal.stage_id && stageLockedFor(rule, toStageId, personId, teams))

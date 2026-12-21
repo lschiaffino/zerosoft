@@ -20,7 +20,7 @@ import {
   leadRuleViolation,
   lifecycleRuleViolation,
   pipelineRulesOf,
-  serializeEditRule,
+  editRuleNamesTeams,
   serializeStageRule,
   stageLockedFor,
   type LeadRuleViolation,
@@ -31,7 +31,7 @@ import {
   type StageEditRuleInput,
   type StageRule,
 } from './crm-pipeline-rules';
-import { isWorkspacePerson, workspaceSalesTeamIds } from './crm-refs';
+import { workspaceEditRule } from './crm-refs';
 import { salesTeamIdsOf } from './crm-visibility';
 
 export interface ObjectRulesRow {
@@ -83,10 +83,7 @@ export async function setObjectRules(ws: string, object: RuleObject, patch: Obje
     next[col] = serializeStageRule({ mode, stageIds: rule.stageIds.filter((sid) => own.has(sid)) });
   }
   if (patch.edit && object === 'lead') {
-    const people: string[] = [];
-    for (const pid of patch.edit.people.slice(0, 200)) if (await isWorkspacePerson(ws, pid, db)) people.push(pid);
-    const teams = await workspaceSalesTeamIds(ws, patch.edit.teams ?? [], db);
-    next.edit_rule = serializeEditRule({ stageIds: patch.edit.stageIds.filter((sid) => own.has(sid)), people, teams });
+    next.edit_rule = await workspaceEditRule(ws, patch.edit, own, db);
   }
   await db
     .prepare(
@@ -120,9 +117,9 @@ export async function leadStageLocked(ws: string, stageId: string | null | undef
   return stageLockedFor(rule, stageId, personId, await editorTeams(ws, rule, personId, db));
 }
 
-/** Equipos de venta de la persona, solo si la regla nombra equipos y ella no figura como persona. */
+/** Equipos de venta de la persona, solo si la regla nombra equipos en alguna lista. */
 export async function editorTeams(ws: string, rule: StageEditRule | null, personId: string, db: Db = getDb()): Promise<string[]> {
-  if (!rule?.teams.length || rule.people.includes(personId)) return [];
+  if (!editRuleNamesTeams(rule)) return [];
   return salesTeamIdsOf(ws, personId, db);
 }
 
