@@ -360,6 +360,7 @@ const PATHS: string[] = [
   "/api/chat/widgets/[id]/outbound",
   "/api/chat/widgets/[id]/rules",
   "/api/chat/widgets/[id]/sla",
+  "/api/crew/issues",
   "/api/crew/repos",
   "/api/crew/spend",
   "/api/crew/tasks",

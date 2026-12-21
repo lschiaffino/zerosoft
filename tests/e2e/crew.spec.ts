@@ -519,6 +519,12 @@ test('Crew en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser,
       await settle(page);
       await expect(page.getByTestId('crew-new-dialog')).toBeVisible();
       await check(page, `crew ${look} ${theme} ${phone ? 390 : 1280} new dialog`, { tap: phone });
+      // Con la lista de issues de GitHub abierta.
+      await page.getByTestId('crew-gh-issue-open').click();
+      await expect(page.getByTestId('crew-gh-issue')).toHaveCount(2);
+      await check(page, `crew ${look} ${theme} ${phone ? 390 : 1280} new dialog github issues`, { tap: phone });
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('crew-gh-issues')).toBeHidden();
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('crew-new-dialog')).toBeHidden();
       await ctx.close();
@@ -723,4 +729,61 @@ test('gasto del mes y tope: el costo de cada tarea, el tope frena tareas y segui
   } finally {
     await page.request.put('/api/crew/spend', { data: { limitUsd: null } });
   }
+});
+
+test('empezar desde un issue de GitHub: elegir de la lista o buscar, Esc cierra la lista, la tarea lo enlaza y el PR lo cierra', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  await page.goto('/en/app/crew?new=1', { waitUntil: 'networkidle' });
+  const dialog = page.getByTestId('crew-new-dialog');
+  await expect(dialog).toBeVisible();
+  await page.getByTestId('crew-repo').selectOption('acme/web');
+
+  // La lista trae los issues abiertos del repo, sin el pull request que también devuelve GitHub.
+  await page.getByTestId('crew-gh-issue-open').click();
+  const items = page.getByTestId('crew-gh-issue');
+  await expect(items).toHaveCount(2);
+  await expect(items.first()).toHaveAttribute('data-number', '12');
+  await expect(page.getByTestId('crew-gh-issue-search')).toBeFocused();
+  // Buscar por número; algo que no está deja el vacío.
+  await page.getByTestId('crew-gh-issue-search').fill('#7');
+  await expect(items).toHaveCount(1);
+  await expect(items.first()).toHaveAttribute('data-number', '7');
+  await page.getByTestId('crew-gh-issue-search').fill('zzzz-nothing');
+  await expect(page.getByTestId('crew-gh-issue-empty')).toBeVisible();
+  // Esc cierra la lista y deja el diálogo abierto, con el foco en el botón que la abrió.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('crew-gh-issues')).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(page.getByTestId('crew-gh-issue-open')).toBeFocused();
+
+  // Elegir uno llena el título y el pedido; desvincularlo los vacía; volver a elegir.
+  await page.getByTestId('crew-gh-issue-open').click();
+  await items.and(page.locator('[data-number="12"]')).click();
+  await expect(page.getByTestId('crew-gh-linked')).toHaveAttribute('data-number', '12');
+  await expect(page.getByTestId('crew-prompt')).toHaveValue(/#12/);
+  await expect(dialog.locator('input[name="title"]')).toHaveValue(/^#12 /);
+  await page.getByTestId('crew-gh-issue-remove').click();
+  await expect(page.getByTestId('crew-gh-linked')).toBeHidden();
+  await expect(page.getByTestId('crew-prompt')).toHaveValue('');
+  await page.getByTestId('crew-gh-issue-open').click();
+  await items.and(page.locator('[data-number="12"]')).click();
+  await expect(page.getByTestId('crew-gh-linked')).toHaveAttribute('data-number', '12');
+
+  await page.getByTestId('crew-start').click();
+  await expect(page).toHaveURL(/\/app\/crew\/t\/[0-9a-f-]{36}$/);
+  const id = page.url().split('/').pop()!;
+  await expect(page.getByTestId('crew-gh-issue-link')).toHaveAttribute('href', 'https://github.com/acme/web/issues/12');
+  await expect(page.getByTestId('crew-branch')).toContainText('crew/12-');
+  expect((await sql('SELECT gh_issue FROM crew_tasks WHERE id = ?', [id]))[0].gh_issue).toBe(12);
+  await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+
+  // Un número que no existe en el repo no crea la tarea.
+  const bad = await page.request.post('/api/crew/tasks', { data: { repo: 'acme/web', githubIssue: 404 } });
+  expect(bad.status()).toBe(404);
+  expect(((await bad.json()) as { error: string }).error).toBe('gh_issue_not_found');
+  // Sin pedido escrito, el pedido es el del issue.
+  const { task } = await ok<{ task: { ghIssue: number; prompt: string } }>(page.request.post('/api/crew/tasks', { data: { repo: 'acme/web', githubIssue: 7 } }));
+  expect(task.ghIssue).toBe(7);
+  expect(task.prompt).toMatch(/^GitHub issue #7: /);
 });
