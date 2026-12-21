@@ -19,7 +19,7 @@ import { deleteMentionToken, mentionAlreadyDone, serializeWaMentions, waMentionI
 import { MENTION_ALL } from '@/lib/wa-mention-all';
 import { useEmojiSuggest } from '@/components/groups/wa/useEmojiSuggest';
 import { MessageMenu, type MenuItem } from '@/components/groups/wa/Menu';
-import { CalendarCheck, ClockIcon, Close, Mic, Plus, SendIcon, Smiley } from '@/components/groups/wa/icons';
+import { CalendarCheck, CheckIcon, ClockIcon, Close, Mic, Plus, SendIcon, Smiley } from '@/components/groups/wa/icons';
 import { AvailabilityDialog } from '@/components/groups/wa/lazy-dialogs';
 import { insertBlock } from '@/lib/availability';
 import { api } from '../api';
@@ -118,6 +118,9 @@ const WaComposer = forwardRef<
   useFocusOnOpen(area, thread.id);
   const saved = useRef(thread.draft);
   const beforeEdit = useRef<string | null>(null);
+  // Sigue en true el render en que se sale de editar, hasta que vuelve lo que había: si no, ese render (con el texto
+  // del mensaje todavía en el campo) lo guardaba como borrador y la fila mostraba "Borrador:" con el mensaje editado.
+  const [editShown, setEditShown] = useState(false);
   const [mentionIdx, setMentionIdx] = useState(0);
   // Esc cierra la lista de "@" para esa mención (dónde empieza).
   const [mentionClosedAt, setMentionClosedAt] = useState<number | null>(null);
@@ -157,6 +160,7 @@ const WaComposer = forwardRef<
   useEffect(() => {
     if (editing) {
       beforeEdit.current = text;
+      setEditShown(true);
       setText(editing.body);
       requestAnimationFrame(() => {
         area.current?.focus();
@@ -167,6 +171,7 @@ const WaComposer = forwardRef<
       setText(beforeEdit.current);
       beforeEdit.current = null;
     }
+    if (!editing) setEditShown(false);
   }, [editing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -192,7 +197,7 @@ const WaComposer = forwardRef<
       l.mounted = false;
     };
   }, []);
-  const draft = useDraftAutosave({ scope: 'inbox', id: thread.id, text, saved, paused: !!editing, save: async (id, value) => (await api(`/api/inbox/threads/${id}`, { method: 'PATCH', json: { draft: value }, keepalive: true })).ok });
+  const draft = useDraftAutosave({ scope: 'inbox', id: thread.id, text, saved, paused: !!editing || editShown, save: async (id, value) => (await api(`/api/inbox/threads/${id}`, { method: 'PATCH', json: { draft: value }, keepalive: true })).ok });
 
   useEffect(() => {
     const el = area.current;
@@ -779,7 +784,7 @@ const WaComposer = forwardRef<
             e.preventDefault();
             later();
           }}>
-            {editing ? <span aria-hidden="true">✓</span> : <SendIcon size={20} />}
+            {editing ? <CheckIcon size={22} /> : <SendIcon size={20} />}
           </button>
         ) : (
           <button type="button" className="wa-send is-mic" aria-label={w('recordVoice')} title={w('recordVoice')} disabled={disabled} onClick={onMic}>
