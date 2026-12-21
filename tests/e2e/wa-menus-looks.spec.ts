@@ -50,6 +50,8 @@ async function checkHeadMenu(page: Page, head: Locator, shot: string) {
   await expect(menu.locator('[role="menuitem"][data-key="export"]')).toHaveCount(1);
   // Ubicado (primero se dibuja fuera de la pantalla para medirlo) y entero dentro de la ventana.
   await expect.poll(async () => (await menu.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+  // Medir con la animación de apertura terminada: a mitad de camino la caja mide fracciones de píxel menos.
+  await menu.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   const box = (await menu.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(vp.width + 1);
@@ -57,7 +59,8 @@ async function checkHeadMenu(page: Page, head: Locator, shot: string) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/wa-menus-${shot}.png`, animations: 'disabled' });
   // Pasar el mouse por un ítem no mueve ni agranda el menú.
   await menu.getByRole('menuitem').nth(1).hover();
-  expect(await menu.boundingBox()).toEqual(box);
+  const after = (await menu.boundingBox())!;
+  for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(after[k] - box[k]), k).toBeLessThan(0.5);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   // Esc cierra y devuelve el foco al ⋯.
   await page.keyboard.press('Escape');
