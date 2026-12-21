@@ -3111,7 +3111,10 @@
     "accessPeople": "Pessoas que o veem",
     "accessTeams": "Equipes de vendas que o veem",
     "accessNoTeams": "Ainda não há equipes de vendas. Crie-as em Configurações › Acesso.",
-    "accessAdminsOnly": "Ninguém escolhido: só owners e admins veem este pipeline."
+    "accessAdminsOnly": "Ninguém escolhido: só owners e admins veem este pipeline.",
+    "closeDate": "Data de fechamento ao ganhar ou perder um negócio",
+    "closeDateToggle": "Definir a data de fechamento como hoje quando um negócio é ganho ou perdido",
+    "closeDateHint": "Quando um negócio vai para uma etapa de ganho ou perdido, a data de fechamento muda para esse dia, assim os relatórios por data de fechamento o contam quando ele fechou de verdade. Reabrir o negócio mantém a data. Uma data de fechamento digitada ao mover o negócio é mantida."
   },
   "stageRules": {
     "fields": {

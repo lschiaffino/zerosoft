@@ -1188,7 +1188,8 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
           ...(contactIds.length ? { addContactIds: contactIds } : {}),
         });
         if (raw.stage?.trim() && existing.stage_id !== stage.id) {
-          await moveDeal(userId, existing.id, stage.id, null, undefined, '', { enforceRequired: false });
+          // Un import trae datos que ya pasaron: la fecha de cierre es la del archivo (o la que tenía), no la de hoy.
+          await moveDeal(userId, existing.id, stage.id, null, undefined, '', { enforceRequired: false, keepCloseDate: true });
         }
         result.updated++;
         log.done.add(rowNo);

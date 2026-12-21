@@ -19,12 +19,12 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
  * Crew contra Orca (Stably AI, github.com/stablyai/orca, MIT), el IDE de escritorio para correr muchos agentes de
  * código en paralelo, cada uno en su worktree. También se miraron Conductor (Mac, agentes en worktrees) y los
  * background agents de Cursor (agentes en VMs en la nube que abren PRs), que es lo más cercano a Crew por correr en
- * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-17.
+ * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-20.
  */
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-17',
+  lastReviewed: '2026-12-20',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -100,8 +100,12 @@ const parity: ProductParity = {
     // Espacio de trabajo
     row('browser', 'workspace', ['Embedded browser and design mode', 'Navegador embebido y modo diseño', 'Navegador embutido e modo design'], 'missing'),
     row('splits', 'workspace', ['Split panes for agents, terminals, browser and diffs', 'Paneles divididos para agentes, terminales, navegador y diffs', 'Painéis divididos para agentes, terminais, navegador e diffs'], 'missing'),
-    row('issues', 'workspace', ['Start a task from a GitHub or Linear issue', 'Arrancar una tarea desde un issue de GitHub o Linear', 'Iniciar uma tarefa a partir de uma issue do GitHub ou Linear'], 'partial', {
-      detail: ['From a Track issue (the suite\'s Linear). Not from GitHub issues yet', 'Desde un issue de Track (el Linear de la suite). Desde issues de GitHub, todavía no', 'A partir de uma issue do Track (o Linear da suíte). De issues do GitHub, ainda não'],
+    row('issues', 'workspace', ['Start a task from a GitHub or Linear issue', 'Arrancar una tarea desde un issue de GitHub o Linear', 'Iniciar uma tarefa a partir de uma issue do GitHub ou Linear'], 'have', {
+      detail: [
+        "From the repository's GitHub issues (search or number) or from a Track issue (the suite's Linear). The PR closes the issue when it merges",
+        'Desde los issues de GitHub del repo (con búsqueda o por número) o desde un issue de Track (el Linear de la suite). El PR cierra el issue al mergearse',
+        'A partir das issues do GitHub do repositório (com busca ou pelo número) ou de uma issue do Track (o Linear da suíte). O PR fecha a issue quando é mergeado',
+      ],
     }),
     row('quick-open', 'workspace', ['Jump to any task', 'Saltar a cualquier tarea', 'Pular para qualquer tarefa'], 'have', { detail: ['With Cmd+K', 'Con Cmd+K', 'Com Cmd+K'] }),
     row('previews', 'workspace', ['Previews of images, PDFs and Markdown', 'Vistas previas de imágenes, PDFs y Markdown', 'Pré-visualização de imagens, PDFs e Markdown'], 'missing'),

@@ -5,6 +5,7 @@
  */
 import { shiftReminder } from './crm-tasks-shared';
 import { recordStageEntry } from './crm-stage-history';
+import { closeDateAfterMove, closeDateAutoOf, closedOnCreate, stageKind, todayIn } from './crm-deal-close';
 import { assertRefs, CrmRefError, isWorkspacePerson, ownedContactIds, workspaceSalesTeamIds } from './crm-refs';
 import { activityBodyText, plainToMarkdown, sanitizeNoteMarkdown, type NoteFormat } from './crm-note-format';
 import { deleteUploads } from './uploads';
@@ -1821,6 +1822,14 @@ export async function renamePipeline(
 }
 
 /** Guarda las reglas del pipeline (solo admins: lo chequea la ruta). Las etapas elegidas tienen que ser del pipeline. */
+/** Ajuste del pipeline: la fecha de cierre pasa a hoy al ganar o perder un deal (lib/crm-deal-close.ts). */
+export async function setPipelineCloseDateAuto(userId: string, id: string, on: boolean): Promise<CrmPipelineRow | null> {
+  const db = getDb();
+  if (!(await getOwnedPipeline(userId, id))) return null;
+  await db.prepare('UPDATE crm_pipelines SET close_date_auto = ? WHERE id = ?').run(on ? 1 : 0, id);
+  return (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(id)) as CrmPipelineRow;
+}
+
 export async function setPipelineRules(
   userId: string,
   id: string,
@@ -2482,10 +2491,12 @@ async function setDealContacts(
 
 export async function createDeal(userId: string, data: DealInput): Promise<CreateDealResult> {
   const db = getDb();
-  if (!data.pipelineId || !(await getOwnedPipeline(userId, data.pipelineId))) {
+  const pipeline = data.pipelineId ? await getOwnedPipeline(userId, data.pipelineId) : null;
+  if (!data.pipelineId || !pipeline) {
     return { ok: false, reason: 'invalid_pipeline' };
   }
-  if (!data.stageId || !(await stageInPipeline(data.stageId, data.pipelineId))) {
+  const stage = data.stageId ? await stageInPipeline(data.stageId, data.pipelineId) : null;
+  if (!data.stageId || !stage) {
     return { ok: false, reason: 'invalid_stage' };
   }
   await assertRefs(userId, { ownerId: data.ownerId, companyId: data.companyId }, db);
@@ -2507,6 +2518,15 @@ export async function createDeal(userId: string, data: DealInput): Promise<Creat
       .get(data.stageId)) as { m: number }
   ).m;
   const ts = now();
+  // Un deal que nace en una etapa de ganado o perdido nace cerrado (lib/crm-deal-close.ts): si no, quedaba
+  // contando como pipeline abierto y nunca como ganado.
+  const closing = closedOnCreate({
+    kind: stageKind(stage),
+    closeDate: data.closeDate,
+    today: todayIn(await getUserTimeZone()),
+    now: ts,
+    auto: closeDateAutoOf(pipeline as { close_date_auto?: number | null }),
+  });
   await ensureMigrated();
   const tx = await getClient().transaction();
   const tdb = txDb(tx);
@@ -2514,9 +2534,9 @@ export async function createDeal(userId: string, data: DealInput): Promise<Creat
     await tdb
       .prepare(
         `INSERT INTO crm_deals
-         (id, user_id, owner_id, pipeline_id, stage_id, name, amount, currency, close_date, priority,
+         (id, user_id, owner_id, pipeline_id, stage_id, name, amount, currency, close_date, closed_at, priority,
           source, description, lost_reason, deal_type, next_step, won_reason, position, custom, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -2527,7 +2547,8 @@ export async function createDeal(userId: string, data: DealInput): Promise<Creat
         data.name ?? '',
         data.amount ?? 0,
         currency,
-        data.closeDate ?? null,
+        closing.closeDate,
+        closing.closedAt,
         priority,
         data.source ?? '',
         data.description ?? '',
@@ -2771,7 +2792,13 @@ export async function moveDeal(
    * movimiento cumple las reglas del pipeline (personas sin rol de admin desde
    * la app; workflows, API, import y admins no).
    */
-  opts: { enforceRequired?: boolean; actorId?: string | null; pipelineRules?: boolean } = {},
+  opts: {
+    enforceRequired?: boolean;
+    actorId?: string | null;
+    pipelineRules?: boolean;
+    /** Quien mueve escribió la fecha de cierre en este mismo movimiento: no se pisa con la de hoy. */
+    keepCloseDate?: boolean;
+  } = {},
 ): Promise<MoveDealResult> {
   const db = getDb();
   const deal = (await db
@@ -2828,16 +2855,38 @@ export async function moveDeal(
     newLostReason = '';
   }
 
-  const oldStageName = deal.stage_id
-    ? (((await db.prepare('SELECT name FROM crm_stages WHERE id = ?').get(deal.stage_id)) as { name: string } | undefined)?.name ?? '')
-    : '';
+  const oldStage = deal.stage_id
+    ? ((await db.prepare('SELECT name, is_won, is_lost FROM crm_stages WHERE id = ?').get(deal.stage_id)) as
+        | { name: string; is_won: number; is_lost: number }
+        | undefined)
+    : undefined;
+  const oldStageName = oldStage?.name ?? '';
+  // Como HubSpot: al ganarse o perderse, la fecha de cierre pasa a hoy (salvo que el pipeline lo tenga apagado).
+  let newCloseDate: string | undefined;
+  if (deal.stage_id !== stageId && stageKind(stage) !== 'open') {
+    const auto = closeDateAutoOf(
+      (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(deal.pipeline_id)) as { close_date_auto?: number | null } | undefined,
+    );
+    newCloseDate = closeDateAfterMove({
+      from: stageKind(oldStage),
+      to: stageKind(stage),
+      today: todayIn(await getUserTimeZone()),
+      auto,
+      explicit: opts.keepCloseDate,
+    });
+    if (newCloseDate !== undefined && (deal.close_date ?? '').slice(0, 10) === newCloseDate) newCloseDate = undefined;
+  }
   await db
     .prepare(
       `UPDATE crm_deals
-     SET stage_id = ?, position = ?, closed_at = ?, lost_reason = ?, updated_at = ?
+     SET stage_id = ?, position = ?, closed_at = ?, lost_reason = ?, updated_at = ?${newCloseDate !== undefined ? ', close_date = ?' : ''}
      WHERE id = ?`,
     )
-    .run(stageId, position, closedAt, newLostReason, ts, id);
+    .run(stageId, position, closedAt, newLostReason, ts, ...(newCloseDate !== undefined ? [newCloseDate] : []), id);
+  // El cambio de fecha queda en el historial de la propiedad, como cualquier edición.
+  if (newCloseDate !== undefined) {
+    await logPropertyEvents(userId, 'deal', id, deal as unknown as Record<string, unknown>, [['close_date', newCloseDate]], actorEmail, db);
+  }
   if (approvedId) {
     const { consumeApproval } = await import('./crm-approvals');
     await consumeApproval(approvedId, db);

@@ -768,6 +768,18 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'deal-close-date-auto',
+      area: 'pipeline',
+      label: { en: 'Close date set when a deal is won or lost', es: 'Fecha de cierre al ganar o perder un deal', pt: 'Data de fechamento ao ganhar ou perder um negócio' },
+      detail: {
+        en: 'When a deal moves to a won or lost stage its close date changes to that day (also from won to lost and back), from the board, the record, the table, bulk edits, an accepted quote, Flow and the API (a CSV import keeps the date in the file); moving between two stages of the same kind or reopening the deal keeps it, a date typed while moving the deal wins, and the change shows in the property history and goes to HubSpot with the sync. Each pipeline can turn it off in Settings › Sales › Pipeline rules. A deal created directly in a won or lost stage is closed from the start: it leaves the open pipeline and counts as won or lost on its close date. Missing: the default close date for a new open deal (HubSpot proposes the end of the month) and the option to clear the date when a deal is reopened',
+        es: 'Cuando un deal pasa a una etapa de ganado o perdido su fecha de cierre cambia a ese día (también de ganado a perdido y al revés), desde el board, la ficha, la tabla, la edición en masa, una cotización aceptada, Flow y la API (un import de CSV conserva la fecha del archivo); moverlo entre dos etapas del mismo tipo o reabrirlo la conserva, una fecha escrita al mover el deal manda, y el cambio se ve en el historial de la propiedad y viaja a HubSpot con el sync. Cada pipeline lo puede apagar en Ajustes › Ventas › Reglas de pipeline. Un deal creado directamente en ganado o perdido nace cerrado: sale del pipeline abierto y cuenta como ganado o perdido en su fecha de cierre. Falta: la fecha de cierre por defecto de un deal nuevo abierto (HubSpot propone fin de mes) y la opción de borrar la fecha al reabrir un deal',
+        pt: 'Quando um negócio vai para uma etapa de ganho ou perdido a data de fechamento muda para esse dia (também de ganho para perdido e vice-versa), pelo quadro, pelo registro, pela tabela, pela edição em massa, por um orçamento aceito, pelo Flow e pela API (uma importação de CSV mantém a data do arquivo); movê-lo entre duas etapas do mesmo tipo ou reabri-lo mantém a data, uma data digitada ao mover o negócio prevalece, e a mudança aparece no histórico da propriedade e vai para o HubSpot com a sincronização. Cada pipeline pode desligar isso em Configurações › Vendas › Regras de pipeline. Um negócio criado diretamente em ganho ou perdido já nasce fechado: sai do pipeline aberto e conta como ganho ou perdido na sua data de fechamento. Falta: a data de fechamento padrão de um negócio novo aberto (o HubSpot propõe o fim do mês) e a opção de limpar a data ao reabrir um negócio',
+      },
+      status: 'partial',
+      competitorHas: true,
+    },
+    {
       id: 'pipeline-rules',
       area: 'pipeline',
       label: { en: 'Pipeline rules: no skipping stages, no moving backwards', es: 'Reglas de pipeline: no saltear etapas ni volver atrás', pt: 'Regras de pipeline: não pular etapas nem voltar' },

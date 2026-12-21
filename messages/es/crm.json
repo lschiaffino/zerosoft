@@ -3111,7 +3111,10 @@
     "accessPeople": "Personas que lo ven",
     "accessTeams": "Equipos de venta que lo ven",
     "accessNoTeams": "Todavía no hay equipos de venta. Crealos en Ajustes › Acceso.",
-    "accessAdminsOnly": "Sin nadie elegido: solo owners y admins ven este pipeline."
+    "accessAdminsOnly": "Sin nadie elegido: solo owners y admins ven este pipeline.",
+    "closeDate": "Fecha de cierre al ganar o perder un deal",
+    "closeDateToggle": "Poner la fecha de cierre en hoy cuando un deal se gana o se pierde",
+    "closeDateHint": "Cuando un deal pasa a una etapa de ganado o perdido, su fecha de cierre cambia a ese día, así los reportes por fecha de cierre lo cuentan cuando cerró de verdad. Reabrir el deal conserva la fecha. Una fecha de cierre escrita al mover el deal se respeta."
   },
   "stageRules": {
     "fields": {
