@@ -785,6 +785,14 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'due-date-notices',
+      area: 'collaboration',
+      label: { en: 'Due soon and overdue notifications', es: 'Avisos de por vencer y vencido', pt: 'Avisos de para vencer e vencido' },
+      detail: { en: 'Whoever is assigned an open issue with a due date gets an Inbox notice the day before (or on the day, if the date was set late) and another the day after if it is still open, in their own time zone; it follows their email and Slack preferences', es: 'Quien tiene asignado un issue abierto con fecha de vencimiento recibe un aviso en el Inbox el día anterior (o el mismo día, si la fecha se puso tarde) y otro al día siguiente si sigue abierto, en su zona horaria; sigue sus preferencias de email y Slack', pt: 'Quem é responsável por um issue aberto com data de vencimento recebe um aviso na Inbox no dia anterior (ou no mesmo dia, se a data foi definida tarde) e outro no dia seguinte se ainda estiver aberto, no seu fuso horário; segue suas preferências de email e Slack' },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
       id: 'project-statuses-lead-team',
       area: 'planning',
       label: { en: 'Custom project statuses and a lead team', es: 'Estados de project propios y team líder', pt: 'Status de project próprios e time líder' },

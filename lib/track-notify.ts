@@ -78,42 +78,47 @@ export interface TrackNotifyPrefs {
   emailMode: TrackEmailMode;
   timezone: string | null;
   locale: TrackMailLocale | null;
+  /** Avisos de "vence mañana / hoy" y "vencido" (lib/track-due-notices.ts); prendidos por defecto, como en Linear. */
+  dueNotices: boolean;
 }
 
 export async function getNotifyPrefs(userId: string): Promise<TrackNotifyPrefs> {
   const row = (await getDb()
-    .prepare('SELECT email_mode, timezone, locale FROM track_notify_prefs WHERE user_id = ?')
-    .get(userId)) as { email_mode: TrackEmailMode; timezone: string | null; locale: string | null } | undefined;
+    .prepare('SELECT email_mode, timezone, locale, due_notices FROM track_notify_prefs WHERE user_id = ?')
+    .get(userId)) as { email_mode: TrackEmailMode; timezone: string | null; locale: string | null; due_notices: number | null } | undefined;
   return {
     emailMode: row?.email_mode ?? DEFAULT_EMAIL_MODE,
     timezone: row?.timezone ?? null,
     locale: row?.locale ? mailLocale(row.locale) : null,
+    dueNotices: row?.due_notices !== 0,
   };
 }
 
 export async function setNotifyPrefs(
   userId: string,
-  input: { emailMode: TrackEmailMode; timezone?: string | null; locale?: string | null },
+  input: { emailMode: TrackEmailMode; timezone?: string | null; locale?: string | null; dueNotices?: boolean },
   now = new Date(),
 ): Promise<TrackNotifyPrefs> {
   const ts = now.toISOString();
   const tz = input.timezone ? safeTimeZone(input.timezone) : null;
   const locale = input.locale ? mailLocale(input.locale) : null;
+  const due = input.dueNotices === undefined ? null : input.dueNotices ? 1 : 0;
   // cursor_at arranca ahora al pasar a inmediato: no manda de golpe lo viejo
   // (el resumen mira las últimas 48 h si no tiene cursor).
   await getDb()
     .prepare(
-      `INSERT INTO track_notify_prefs (user_id, email_mode, timezone, locale, cursor_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO track_notify_prefs (user_id, email_mode, timezone, locale, cursor_at, updated_at, due_notices)
+       VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, 1))
        ON CONFLICT(user_id) DO UPDATE SET
          email_mode = excluded.email_mode,
          timezone = COALESCE(excluded.timezone, track_notify_prefs.timezone),
          locale = COALESCE(excluded.locale, track_notify_prefs.locale),
+         due_notices = COALESCE(?, track_notify_prefs.due_notices),
          cursor_at = CASE WHEN excluded.email_mode = 'immediate' AND track_notify_prefs.email_mode != 'immediate'
            THEN excluded.cursor_at ELSE COALESCE(track_notify_prefs.cursor_at, excluded.cursor_at) END,
          updated_at = excluded.updated_at`,
     )
-    .run(userId, input.emailMode, tz, locale, input.emailMode === 'immediate' ? ts : null, ts);
+    .run(userId, input.emailMode, tz, locale, input.emailMode === 'immediate' ? ts : null, ts, due, due);
   return getNotifyPrefs(userId);
 }
 
@@ -176,6 +181,9 @@ export function describeItem(item: TrackMailItem, locale: TrackMailLocale): stri
     case 'issue_update':
       return fill(a.updatedIssue, vars);
     case 'track_reminder':
+      if (meta.kind === 'due_tomorrow') return fill(m.dueTomorrow, vars);
+      if (meta.kind === 'due_today') return fill(m.dueToday, vars);
+      if (meta.kind === 'overdue') return fill(m.overdue, vars);
       return fill(m.reminder, vars);
     default:
       return item.title;

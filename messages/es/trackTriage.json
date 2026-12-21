@@ -338,6 +338,9 @@
     "triage_owner": "{identifier} espera triage",
     "sla_risk": "El SLA de {identifier} está en riesgo",
     "sla_breach": "Venció el SLA de {identifier}",
-    "agent_update": "{agent} actualizó {identifier}"
+    "agent_update": "{agent} actualizó {identifier}",
+    "due_tomorrow": "{identifier} vence mañana",
+    "due_today": "{identifier} vence hoy",
+    "overdue": "{identifier} ya venció"
   }
 }

@@ -417,6 +417,8 @@ export const notifyPrefsSchema = z.object({
   emailMode: z.enum(['immediate', 'digest', 'off']),
   timezone: z.string().trim().max(64).optional(),
   locale: z.enum(['en', 'es', 'pt']).optional(),
+  /** Avisos de vencimiento (lib/track-due-notices.ts); sin el campo queda como estaba. */
+  dueNotices: z.boolean().optional(),
 });
 
 // ---------- Tipos inferidos ----------
