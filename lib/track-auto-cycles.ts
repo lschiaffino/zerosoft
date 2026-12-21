@@ -9,7 +9,7 @@
  */
 import { getDb } from './db';
 import type { TrackCycleRow, TrackProjectRow } from './db';
-import { completeCycle, createCycle, listCycles } from './track-data';
+import { completeCycle, createCycle, listCycles, updateCycle } from './track-data';
 import { planAutoCycles } from './track-recurrence';
 import { activeCycle, overlappingCycle } from './track-tasks';
 
@@ -52,7 +52,69 @@ export async function syncAutoCycles(project: TrackProjectRow, today: string): P
   return result;
 }
 
-/** Corrida del tick: proyectos con cycles automáticos que hoy todavía no se revisaron. */
+/**
+ * Al cambiar la duración, el enfriamiento o cuántos próximos, como en Linear:
+ * los cycles próximos (empiezan después de hoy y no están completados) se
+ * vuelven a fechar con la configuración nueva, en orden y con el mismo id, así
+ * sus issues y enlaces van con ellos. Si bajaron los próximos, sobran: se
+ * borran solo los vacíos (los últimos primero); uno con issues nunca se borra.
+ * El actual y los pasados no se tocan. Lo que falta lo crea syncAutoCycles.
+ */
+export async function rescheduleAutoCycles(project: TrackProjectRow, today: string): Promise<AutoCycleResult & { moved: number; removed: number }> {
+  const result = { created: 0, rolledOver: 0, moved: 0, removed: 0 };
+  if (!project.cycle_auto || project.status !== 'active') return result;
+  const db = getDb();
+  const cycles = await listCycles(project.id);
+  const used = new Set(
+    ((await db
+      .prepare('SELECT DISTINCT cycle_id FROM track_issues WHERE project_id = ? AND cycle_id IS NOT NULL')
+      .all(project.id)) as Array<{ cycle_id: string }>).map((r) => r.cycle_id),
+  );
+  let future = cycles
+    .filter((c) => c.start_at.slice(0, 10) > today && !c.completed_at)
+    .sort((a, b) => a.start_at.localeCompare(b.start_at));
+  const futureIds = new Set(future.map((c) => c.id));
+  const kept = cycles.filter((c) => !futureIds.has(c.id));
+  const busy = future.filter((c) => used.has(c.id)).length;
+  const plan = planAutoCycles(kept, today, project.cycle_weeks ?? 2, project.cycle_name ?? '', {
+    cooldownWeeks: project.cycle_cooldown ?? 0,
+    // Los que tienen issues siempre tienen lugar.
+    upcoming: Math.max(project.cycle_upcoming ?? 1, busy),
+  });
+  // Lo que arranca hoy (sin uno en curso) lo crea syncAutoCycles; acá solo los próximos.
+  const slots = plan.filter((c) => c.startAt > today);
+  const label = (project.cycle_name ?? '').trim() || 'Cycle';
+  const auto = new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\d+$`);
+  let surplus = future.length - slots.length;
+  for (const c of [...future].reverse()) {
+    if (surplus <= 0) break;
+    if (used.has(c.id)) continue;
+    // Se borra solo si sigue vacío (nadie le sumó un issue mientras tanto).
+    const res = await db
+      .prepare('DELETE FROM track_cycles WHERE id = ? AND NOT EXISTS (SELECT 1 FROM track_issues WHERE cycle_id = ?)')
+      .run(c.id, c.id);
+    if (res.changes) {
+      future = future.filter((f) => f.id !== c.id);
+      result.removed++;
+      surplus--;
+    }
+  }
+  for (let i = 0; i < future.length && i < slots.length; i++) {
+    const c = future[i];
+    const slot = slots[i];
+    // El nombre automático ("Cycle 4") sigue la numeración; uno puesto a mano se respeta.
+    const name = auto.test(c.name.trim()) ? slot.name : c.name;
+    if (c.start_at.slice(0, 10) === slot.startAt && c.end_at.slice(0, 10) === slot.endAt && c.name === name) continue;
+    await updateCycle(c.id, { name, startAt: slot.startAt, endAt: slot.endAt });
+    result.moved++;
+  }
+  const synced = await syncAutoCycles(project, today);
+  result.created = synced.created;
+  result.rolledOver = synced.rolledOver;
+  return result;
+}
+
+/** Corrida del tick:proyectos con cycles automáticos que hoy todavía no se revisaron. */
 export async function runAutoCycles(opts: { now?: Date; limit?: number } = {}): Promise<AutoCycleResult & { projects: number }> {
   const day = (opts.now ?? new Date()).toISOString().slice(0, 10);
   const db = getDb();

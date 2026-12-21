@@ -201,6 +201,78 @@ describe('Track: cycles automáticos', () => {
     expect((await getIssue(open.id))?.cycle_id).toBe(next.id);
   });
 
+  it('al cambiar la pausa, la duración o los próximos, los próximos vacíos se reprograman; los que tienen issues no se mueven', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-21T12:00:00Z'));
+    try {
+      const { project, owner } = await personal();
+      const on = await projectRoute.PATCH(req('PATCH', { cycleAuto: true, cycleWeeks: 1 }), params(project.id));
+      expect(on.status).toBe(200);
+      const span = async () =>
+        (await listCycles(project.id))
+          .sort((a, b) => a.start_at.localeCompare(b.start_at))
+          .map((c) => [c.name, c.start_at.slice(0, 10), c.end_at.slice(0, 10)]);
+      expect(await span()).toEqual([
+        ['Cycle 1', '2026-10-21', '2026-10-27'],
+        ['Cycle 2', '2026-10-28', '2026-11-03'],
+      ]);
+      const nextId = (await listCycles(project.id)).find((c) => c.name === 'Cycle 2')!.id;
+
+      // Una semana de pausa: el próximo (vacío) se corre, con el mismo id.
+      expect((await projectRoute.PATCH(req('PATCH', { cycleCooldown: 1 }), params(project.id))).status).toBe(200);
+      expect(await span()).toEqual([
+        ['Cycle 1', '2026-10-21', '2026-10-27'],
+        ['Cycle 2', '2026-11-04', '2026-11-10'],
+      ]);
+      expect((await listCycles(project.id)).find((c) => c.name === 'Cycle 2')!.id).toBe(nextId);
+
+      // Tres próximos y después dos semanas de duración: se rearman todos los vacíos.
+      await projectRoute.PATCH(req('PATCH', { cycleUpcoming: 3 }), params(project.id));
+      await projectRoute.PATCH(req('PATCH', { cycleWeeks: 2 }), params(project.id));
+      expect(await span()).toEqual([
+        ['Cycle 1', '2026-10-21', '2026-10-27'],
+        ['Cycle 2', '2026-11-04', '2026-11-17'],
+        ['Cycle 3', '2026-11-25', '2026-12-08'],
+        ['Cycle 4', '2026-12-16', '2026-12-29'],
+      ]);
+
+      // Cycle 3 con un issue: sin pausa y con dos próximos, se vuelve a fechar
+      // con su issue (mismo id) y se borra el vacío que sobra, no el que tiene issues.
+      const c3 = (await listCycles(project.id)).find((c) => c.name === 'Cycle 3')!;
+      const planned = await createIssue(project.id, owner.id, { title: 'Planeado', cycleId: c3.id });
+      await projectRoute.PATCH(req('PATCH', { cycleCooldown: 0, cycleUpcoming: 2 }), params(project.id));
+      expect(await span()).toEqual([
+        ['Cycle 1', '2026-10-21', '2026-10-27'],
+        ['Cycle 2', '2026-10-28', '2026-11-10'],
+        ['Cycle 3', '2026-11-11', '2026-11-24'],
+      ]);
+      expect((await getIssue(planned.id))?.cycle_id).toBe(c3.id);
+
+      // Un solo próximo: Cycle 2 (vacío) se borra; Cycle 3 tiene issues y queda como el próximo.
+      await projectRoute.PATCH(req('PATCH', { cycleUpcoming: 1 }), params(project.id));
+      expect(await span()).toEqual([
+        ['Cycle 1', '2026-10-21', '2026-10-27'],
+        ['Cycle 2', '2026-10-28', '2026-11-10'],
+      ]);
+      expect((await listCycles(project.id)).find((c) => c.name === 'Cycle 2')!.id).toBe(c3.id);
+
+      // Un nombre puesto a mano se respeta al moverlo.
+      await getDb().prepare("UPDATE track_cycles SET name = 'Lanzamiento' WHERE id = ?").run(c3.id);
+      await projectRoute.PATCH(req('PATCH', { cycleCooldown: 2 }), params(project.id));
+      expect(await span()).toEqual([
+        ['Cycle 1', '2026-10-21', '2026-10-27'],
+        ['Lanzamiento', '2026-11-11', '2026-11-24'],
+      ]);
+
+      // Cambiar solo el nombre no mueve nada.
+      const before = await span();
+      await projectRoute.PATCH(req('PATCH', { cycleName: 'Sprint', cycleWeeks: 2, cycleCooldown: 2, cycleUpcoming: 1 }), params(project.id));
+      expect(await span()).toEqual(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('el tick revisa cada proyecto una vez por día', async () => {
     const { project } = await personal();
     await getDb().prepare('UPDATE track_projects SET cycle_auto = 1 WHERE id = ?').run(project.id);

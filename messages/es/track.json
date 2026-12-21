@@ -1117,7 +1117,8 @@
     "noCooldown": "Sin enfriamiento",
     "cooldownHelp": "Tiempo libre entre ciclos. Mientras dura no hay ciclo en curso y lo sin terminar pasa al siguiente.",
     "upcoming": "Ciclos próximos",
-    "upcomingHelp": "Cuántos ciclos futuros tener creados por adelantado."
+    "upcomingHelp": "Cuántos ciclos futuros tener creados por adelantado.",
+    "replanHelp": "Al guardar, los ciclos próximos se vuelven a fechar con estos valores; sus issues van con ellos y los vacíos que sobren se borran."
   },
   "templates": {
     "default": "Por defecto",

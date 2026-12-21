@@ -1117,7 +1117,8 @@
     "noCooldown": "No cooldown",
     "cooldownHelp": "Time off between cycles. During it there is no current cycle and unfinished work moves to the next one.",
     "upcoming": "Upcoming cycles",
-    "upcomingHelp": "How many future cycles to keep created ahead."
+    "upcomingHelp": "How many future cycles to keep created ahead.",
+    "replanHelp": "When you save, upcoming cycles are rescheduled with these settings; their issues move with them and empty extra cycles are removed."
   },
   "templates": {
     "default": "Default",

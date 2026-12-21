@@ -36,6 +36,10 @@ export default function AutoCyclesSettings({ project, isAdmin, onSaved }: AutoCy
     cooldown !== (project.cycle_cooldown ?? 0) ||
     upcoming !== (project.cycle_upcoming ?? 1) ||
     prefix.trim() !== (project.cycle_name || t('autoCycles.defaultPrefix'));
+  // Con los automáticos ya prendidos, cambiar duración, pausa o próximos vuelve a fechar los próximos.
+  const replan =
+    Boolean(project.cycle_auto) &&
+    (weeks !== (project.cycle_weeks ?? 2) || cooldown !== (project.cycle_cooldown ?? 0) || upcoming !== (project.cycle_upcoming ?? 1));
 
   async function save(nextEnabled = enabled) {
     if (!isAdmin || busy) return;
@@ -167,11 +171,18 @@ export default function AutoCyclesSettings({ project, isAdmin, onSaved }: AutoCy
         </div>
       )}
       {enabled && isAdmin && dirty && (
-        <div className="track-inline-form-actions">
-          <button type="button" className="btn btn-sm" onClick={() => void save()} aria-busy={busy || undefined} data-testid="track-auto-cycles-save">
-            {t('autoCycles.save')}
-          </button>
-        </div>
+        <>
+          {replan && (
+            <p className="ui-help" data-testid="track-auto-cycles-replan">
+              {t('autoCycles.replanHelp')}
+            </p>
+          )}
+          <div className="track-inline-form-actions">
+            <button type="button" className="btn btn-sm" onClick={() => void save()} aria-busy={busy || undefined} data-testid="track-auto-cycles-save">
+              {t('autoCycles.save')}
+            </button>
+          </div>
+        </>
       )}
       <p className="ui-help" role="status">
         {status === 'saved' ? t('autoCycles.saved') : status === 'error' ? t('autoCycles.error') : !isAdmin ? t('autoCycles.adminOnly') : ''}
