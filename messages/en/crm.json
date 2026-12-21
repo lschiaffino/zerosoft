@@ -1272,7 +1272,8 @@
       "mode": "Type of branch",
       "modes": {
         "if": "Yes / no (one condition)",
-        "paths": "Several branches (by one property value)"
+        "paths": "Several branches (by one property value)",
+        "criteria": "Several branches (each with its own property)"
       },
       "list": "Branches",
       "path": "Branch {n}",
@@ -1280,7 +1281,8 @@
       "add": "Add branch",
       "noneHint": "Records that match no branch follow this one.",
       "empty": "Add at least one branch.",
-      "hint": "Branches are checked in order and the record follows the first one that matches. Actions below choose the branch they run in."
+      "hint": "Branches are checked in order and the record follows the first one that matches. Actions below choose the branch they run in.",
+      "criteriaHint": "Branches are checked in order and the record follows the first one that matches. Each branch looks at its own property, on the record or its contact, company or deal. Actions below choose the branch they run in."
     }
   },
   "history": {

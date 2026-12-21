@@ -1272,7 +1272,8 @@
       "mode": "Tipo de ramo",
       "modes": {
         "if": "Sim / não (uma condição)",
-        "paths": "Vários ramos (pelo valor de uma propriedade)"
+        "paths": "Vários ramos (pelo valor de uma propriedade)",
+        "criteria": "Vários ramos (cada um com sua propriedade)"
       },
       "list": "Ramos",
       "path": "Ramo {n}",
@@ -1280,7 +1281,8 @@
       "add": "Adicionar ramo",
       "noneHint": "Os registros que não atendem a nenhum ramo seguem por este.",
       "empty": "Adicione pelo menos um ramo.",
-      "hint": "Os ramos são verificados em ordem e o registro segue pelo primeiro que é atendido. As ações abaixo escolhem em qual ramo rodam."
+      "hint": "Os ramos são verificados em ordem e o registro segue pelo primeiro que é atendido. As ações abaixo escolhem em qual ramo rodam.",
+      "criteriaHint": "Os ramos são verificados em ordem e o registro segue pelo primeiro que é atendido. Cada ramo olha sua própria propriedade, do registro ou do seu contato, empresa ou negócio. As ações abaixo escolhem em qual ramo rodam."
     }
   },
   "history": {

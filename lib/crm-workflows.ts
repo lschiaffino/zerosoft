@@ -30,6 +30,8 @@ import {
   addMinutes,
   branchMode,
   branchPaths,
+  isPathsBranch,
+  pickCriteriaPath,
   parseBranchTaken,
   pickBranchPath,
   whenAllows,
@@ -1716,17 +1718,29 @@ async function branchValue(
   event: WorkflowEvent,
   ctx: ActionContext,
 ): Promise<{ value: unknown } | null> {
-  const entity = (safeString(cfg.entity) || 'contact') as 'contact' | 'company' | 'deal';
   const field = safeString(cfg.field);
+  if (!field) return null;
+  const row = await branchRow(userId, safeString(cfg.entity) || 'contact', event, ctx);
+  if (!row) return null;
+  return { value: rowValue(row, field) };
+}
+
+/** Fila del registro inscripto o de su contacto, empresa o deal (del workspace), o null. */
+async function branchRow(
+  userId: string,
+  entityRaw: string,
+  event: WorkflowEvent,
+  ctx: ActionContext,
+): Promise<Record<string, unknown> | null> {
+  const entity = entityRaw === 'company' || entityRaw === 'deal' ? entityRaw : 'contact';
   const id =
     entity === event.entity ? event.entityId : entity === 'contact' ? ctx.contact?.id : entity === 'company' ? ctx.company?.id : ctx.deal?.id;
-  if (!id || !field) return null;
+  if (!id) return null;
   const table = entity === 'contact' ? 'crm_contacts' : entity === 'company' ? 'crm_companies' : 'crm_deals';
   const row = (await getDb().prepare(`SELECT * FROM ${table} WHERE id = ? AND user_id = ?`).get(id, userId)) as
     | Record<string, unknown>
     | undefined;
-  if (!row) return null;
-  return { value: rowValue(row, field) };
+  return row ?? null;
 }
 
 /**
@@ -1740,9 +1754,24 @@ async function evaluateBranchPaths(
   ctx: ActionContext,
 ): Promise<{ taken: string; path?: number }> {
   const paths = branchPaths(cfg);
-  const found = await branchValue(userId, cfg, event, ctx);
-  if (!found) return { taken: NO_PATH };
-  const taken = pickBranchPath(paths, found.value);
+  let taken: string;
+  if (branchMode(cfg) === 'criteria') {
+    // Cada camino mira su propiedad: una lectura por entidad, no por camino.
+    const rows = new Map<string, Record<string, unknown> | null>();
+    for (const p of paths) {
+      const e = p.entity ?? 'contact';
+      if (!rows.has(e)) rows.set(e, await branchRow(userId, e, event, ctx));
+    }
+    taken = pickCriteriaPath(paths, (p) => {
+      const row = rows.get(p.entity ?? 'contact');
+      // Con registro, una propiedad sin valor cuenta como vacía ("está vacía" se cumple).
+      return row && p.field ? (rowValue(row, p.field) ?? null) : undefined;
+    });
+  } else {
+    const found = await branchValue(userId, cfg, event, ctx);
+    if (!found) return { taken: NO_PATH };
+    taken = pickBranchPath(paths, found.value);
+  }
   const index = paths.findIndex((p) => `path:${p.id}` === taken);
   return index >= 0 ? { taken, path: index + 1 } : { taken: NO_PATH };
 }
@@ -1872,7 +1901,7 @@ async function executeRun(
     }
     steps++;
     if (action.type === 'branch') {
-      if (branchMode(action.config) === 'paths') {
+      if (isPathsBranch(action.config)) {
         const picked = await evaluateBranchPaths(userId, action.config, event, ctx).catch(() => ({ taken: NO_PATH, path: undefined }));
         branch = picked.taken;
         push(

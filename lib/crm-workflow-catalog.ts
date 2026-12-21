@@ -174,7 +174,8 @@ export function actionMissing(type: ActionType, config: Record<string, unknown> 
     case 'update_field':
       return need('field');
     case 'branch':
-      return [...need('field'), ...branchPathsMissing(config)];
+      // Con 'criteria' cada camino trae su propiedad: la de la rama no hace falta.
+      return [...(config.mode === 'criteria' ? [] : need('field')), ...branchPathsMissing(config)];
     case 'copy_property':
       return need('fromField', 'field');
     case 'add_to_list':
