@@ -49,6 +49,22 @@
 /* Diálogo de tarea nueva */
 .cw-dialog { width: min(600px, calc(100vw - 32px)); }
 .cw-dialog-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.cw-gh-open { justify-self: start; min-height: 40px; }
+.cw-icon-btn { min-width: 40px; min-height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 1.125rem; line-height: 1; }
+.cw-gh-linked { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.cw-gh-linked p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cw-gh-linked a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.cw-gh-issues { display: grid; gap: 8px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--bg); }
+.cw-gh-issues-head { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.cw-gh-issues-head .input { flex: 1; min-width: 0; }
+.cw-gh-issues .ui-help, .cw-gh-issues .ui-error { margin: 0; padding: 4px 2px; }
+.cw-gh-issue-list { list-style: none; margin: 0; padding: 0; display: grid; max-height: 240px; overflow-y: auto; }
+.cw-gh-issue { display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 6px 8px; border: 0; border-radius: var(--radius-1); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cw-gh-issue:hover:not(:disabled), .cw-gh-issue:focus-visible { background: var(--ui-hover); }
+.cw-gh-issue:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.cw-gh-issue:disabled { cursor: progress; opacity: 0.7; }
+.cw-gh-issue-title { min-width: 0; overflow-wrap: anywhere; }
+.cw-gh-issue-num { color: var(--muted); }
 .cw-field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .cw-prompt { resize: vertical; min-height: 120px; font: inherit; }
 
@@ -170,6 +186,7 @@
 .cw-spend-row { display: flex; align-items: center; gap: 6px; max-width: 220px; }
 .cw-spend-currency { color: var(--muted); font-family: var(--font-data); }
 .cw-spend-input { width: 100%; min-width: 0; font-family: var(--font-data); font-size: 0.8125rem; }
+.cw-notify-select { max-width: 360px; }
 .cw-spend-hint { margin: 0; }
 
 @media (max-width: 640px) {

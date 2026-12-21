@@ -194,6 +194,19 @@ const stageRule = z.object({
 const stageEditRule = z.object({
   stageIds: z.array(id).max(100).default([]),
   people: z.array(id).max(200).default([]),
+  /** Equipos de venta: sus miembros también editan en las etapas elegidas. */
+  teams: z.array(id).max(200).default([]),
+  /** Etapas con su propia lista de quién edita (en vez de la común). */
+  byStage: z
+    .record(
+      id,
+      z.object({
+        people: z.array(id).max(200).default([]),
+        teams: z.array(id).max(200).default([]),
+      }),
+    )
+    .refine((v) => Object.keys(v).length <= 100, { message: 'too_many_stages' })
+    .optional(),
 });
 
 /** Quién ve el pipeline (lib/crm-pipeline-rules.ts): null = todos; si no, las personas y equipos de venta elegidos. */
@@ -213,10 +226,13 @@ export const pipelineRenameSchema = z
     createRule: stageRule.optional(),
     editRule: stageEditRule.optional(),
     accessRule: pipelineAccessRule.optional(),
+    /** La fecha de cierre pasa a hoy al ganar o perder un deal (lib/crm-deal-close.ts). */
+    closeDateAuto: z.boolean().optional(),
   })
   .refine(
     (v) =>
       v.name !== undefined ||
+      v.closeDateAuto !== undefined ||
       v.skipRule !== undefined ||
       v.backRule !== undefined ||
       v.createRule !== undefined ||

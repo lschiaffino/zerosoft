@@ -139,5 +139,7 @@ export async function moveDealWithFields(
   return moveDeal(userId, dealId, payload.stageId, payload.beforeId ?? null, payload.lostReason, actorEmail, {
     actorId,
     pipelineRules: opts.pipelineRules,
+    // La fecha de cierre que se completó en el diálogo de la etapa vale más que la de hoy.
+    keepCloseDate: Boolean(f && 'closeDate' in f && f.closeDate),
   });
 }

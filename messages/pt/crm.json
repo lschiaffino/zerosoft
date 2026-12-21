@@ -3055,9 +3055,15 @@
     "back": "Não deixar os deals voltarem",
     "backHint": "Quando um deal chega a uma destas etapas, não pode voltar para uma anterior.",
     "edit": "Limitar quem edita deals nestas etapas",
-    "editHint": "Nas etapas que você escolher, só as pessoas que você escolher (além de owners e admins) podem editar, mover ou apagar deals. Os demais continuam vendo.",
+    "editHint": "Nas etapas que você escolher, só as pessoas e as equipes de vendas escolhidas (além de owners e admins) podem editar, mover ou apagar deals. Os demais continuam vendo.",
     "editPeople": "Pessoas que podem editar deals nessas etapas",
-    "editAdminsOnly": "Ninguém escolhido: só owners e admins editam deals nessas etapas.",
+    "editTeams": "Equipes de vendas que podem editar deals nessas etapas",
+    "editAdminsOnly": "Nenhuma pessoa ou equipe escolhida: só owners e admins editam deals nessas etapas.",
+    "editByStage": "Uma lista diferente para algumas etapas",
+    "editByStageHint": "As listas acima valem para todas as etapas escolhidas. Dê a uma etapa sua própria lista para escolher outras pessoas ou equipes ali.",
+    "editOwn": "Lista própria para {stage}",
+    "editStagePeople": "Pessoas que podem editar nesta etapa",
+    "editStageTeams": "Equipes de vendas que podem editar nesta etapa",
     "locked": "Só algumas pessoas podem editar deals nesta etapa.",
     "create": "Criar deals só nestas etapas",
     "createHint": "Os membros criam deals novos só nas etapas escolhidas: pelo quadro, pelo formulário de criação, ao converter um lead e com o assistente.",
@@ -3088,9 +3094,10 @@
       "createHint": "Os membros criam leads novos só nas etapas escolhidas, pelo quadro e pelo formulário de criação.",
       "pickCreateStages": "Escolha pelo menos uma etapa; se não, os leads são criados em qualquer uma.",
       "edit": "Limitar quem edita leads nestas etapas",
-      "editHint": "Nas etapas que você escolher, só as pessoas escolhidas (além de owners e admins) podem editar, mover, converter ou apagar leads. Os demais continuam vendo.",
+      "editHint": "Nas etapas que você escolher, só as pessoas e as equipes de vendas escolhidas (além de owners e admins) podem editar, mover, converter ou apagar leads. Os demais continuam vendo.",
       "editPeople": "Pessoas que podem editar leads nessas etapas",
-      "editAdminsOnly": "Ninguém escolhido: só owners e admins editam leads nessas etapas."
+      "editTeams": "Equipes de vendas que podem editar leads nessas etapas",
+      "editAdminsOnly": "Nenhuma pessoa ou equipe escolhida: só owners e admins editam leads nessas etapas."
     },
     "lifecycle": {
       "name": "Etapa do ciclo de vida",
@@ -3109,7 +3116,10 @@
     "accessPeople": "Pessoas que o veem",
     "accessTeams": "Equipes de vendas que o veem",
     "accessNoTeams": "Ainda não há equipes de vendas. Crie-as em Configurações › Acesso.",
-    "accessAdminsOnly": "Ninguém escolhido: só owners e admins veem este pipeline."
+    "accessAdminsOnly": "Ninguém escolhido: só owners e admins veem este pipeline.",
+    "closeDate": "Data de fechamento ao ganhar ou perder um negócio",
+    "closeDateToggle": "Definir a data de fechamento como hoje quando um negócio é ganho ou perdido",
+    "closeDateHint": "Quando um negócio vai para uma etapa de ganho ou perdido, a data de fechamento muda para esse dia, assim os relatórios por data de fechamento o contam quando ele fechou de verdade. Reabrir o negócio mantém a data. Uma data de fechamento digitada ao mover o negócio é mantida."
   },
   "stageRules": {
     "fields": {

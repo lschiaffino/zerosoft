@@ -9,6 +9,7 @@ import { runnerState } from '@/lib/crew/runner';
 import { listModelKeys, workspaceModelKeys } from '@/lib/crew/keys';
 import { spendState } from '@/lib/crew/spend';
 import { crewIssueFor } from '@/lib/crew-track';
+import { notifyPref } from '@/lib/crew/notify';
 import CrewHome from '@/components/crew/CrewHome';
 import CrewTask from '@/components/crew/CrewTask';
 import CrewSettings from '@/components/crew/CrewSettings';
@@ -65,12 +66,13 @@ export default async function CrewPage(props: Props) {
       return <CrewTask key={task.id} initial={task} trackIssue={issue ? { id: issue.issueId, identifier: issue.identifier } : null} />;
     }
     case 'settings': {
-      const [{ repos, connections }, { envs, canEdit }, modelKeys, keys, spend] = await Promise.all([
+      const [{ repos, connections }, { envs, canEdit }, modelKeys, keys, spend, notify] = await Promise.all([
         listRepos(actor),
         listRepoEnvs(actor),
         listModelKeys(actor),
         workspaceModelKeys(actor.ws),
         spendState(actor.ws),
+        notifyPref(actor.ws, actor.person),
       ]);
       return (
         <CrewSettings
@@ -83,6 +85,7 @@ export default async function CrewPage(props: Props) {
           canEditKeys={modelKeys.canEdit}
           spend={spend}
           canEditSpend={!!actor.admin}
+          notify={notify}
         />
       );
     }

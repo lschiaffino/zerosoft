@@ -3978,14 +3978,18 @@
     "description": "Orca starts a workspace from a GitHub or Linear issue, with the issue text as the first prompt (https://orca.dev/docs). In Crew the new task dialog only has a free text prompt and a repository (components/crew/CrewHome.tsx), so people copy the issue by hand and the PR does not link back to it. For a team that already tracks work in Track or GitHub issues this is the natural way in. First scope: an issue picker in the dialog that fills the title and prompt, and a closing reference to the issue in the PR body written by openTaskPr in lib/crew/core.ts.",
     "product": "crew",
     "kind": "idea",
-    "parity": "issues"
+    "parity": "issues",
+    "status": "done",
+    "changelog": "2026-12-20-2310-crew-github-issues"
   },
   {
     "title": "Crew: Notify the person when a task finishes or fails",
     "description": "Orca marks the workspaces that need you and notifies you, including from its phone app (https://orca.dev/docs). Crew tasks can run for up to 30 minutes, and the only way to know one ended is to keep the list open (components/crew/CrewHome.tsx polls it; nothing in lib/crew sends a notification). Someone running several tasks at once should be able to leave and come back when something is ready. First scope: an in-app notification and an optional email when a task of yours ends, with its status and a link, sent once per task from settleTask in lib/crew/core.ts.",
     "product": "crew",
     "kind": "idea",
-    "parity": "needs-you"
+    "parity": "needs-you",
+    "status": "done",
+    "changelog": "2026-12-19-2234-crew-task-notices"
   },
   {
     "title": "Crew: Draft the commit message and PR description from the diff",

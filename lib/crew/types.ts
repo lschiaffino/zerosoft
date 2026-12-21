@@ -99,6 +99,8 @@ export interface TaskDto {
   prRound: number;
   /** El issue de Track del que salió la tarea ('' si no salió de uno). */
   trackIssueId: string;
+  /** El número del issue de GitHub del repo del que salió la tarea (null si no salió de uno). */
+  ghIssue: number | null;
   /** Con qué clave del modelo arrancó la última ronda. */
   keySource: KeySource;
   startedAt: string | null;
@@ -123,6 +125,10 @@ export interface RepoOption {
 
 /** Lo que falta para correr agentes de verdad en este servidor. */
 /** Proveedores de la clave del modelo: Anthropic para Claude Code, OpenAI para Codex. */
+/** Cuándo avisarle a la dueña que una tarea suya terminó: lista o falló, solo si falló, o nunca (lib/crew/notify.ts). */
+export const CREW_NOTIFY = ['all', 'failed', 'off'] as const;
+export type CrewNotify = (typeof CREW_NOTIFY)[number];
+
 export const MODEL_PROVIDERS = ['anthropic', 'openai'] as const;
 export type ModelProvider = (typeof MODEL_PROVIDERS)[number];
 export const PROVIDER_OF: Record<CrewAgent, ModelProvider> = { 'claude-code': 'anthropic', codex: 'openai' };
@@ -226,14 +232,118 @@ export function issueTaskPrompt(issue: { identifier: string; title: string; desc
   return clip(parts.join('\n\n'), LIMITS.prompt);
 }
 
-/** Cuerpo del PR: el pedido, de dónde sale y, si la tarea salió de un issue de Track, "Fixes <id>" para que lo cierre. */
-export function prBodyFor(r: { prompt: string; agent: string; branch: string; baseBranch: string; closes?: string }): string {
+/** Un issue de GitHub abierto de un repo, para arrancar una tarea desde él (lib/crew/github.ts lo lee con tu token). */
+export interface GhIssueOption {
+  number: number;
+  title: string;
+  url: string;
+  author: string;
+  labels: string[];
+  comments: number;
+  updatedAt: string;
+}
+
+/** El issue entero, con su descripción (recortada). */
+export interface GhIssue extends GhIssueOption {
+  body: string;
+}
+
+export const GH_ISSUE_LIMITS = {
+  /** Issues que trae la lista. */
+  list: 30,
+  /** Descripción que se copia al pedido, en caracteres. */
+  body: 6000,
+  /** Texto de la búsqueda, en caracteres. */
+  query: 100,
+} as const;
+
+function ghStr(v: unknown): string {
+  return typeof v === 'string' ? v : '';
+}
+
+/** Un issue de la API de GitHub (`/issues` o `/search/issues`), o null si es un PR o no es de `repo`. */
+export function parseGhIssue(raw: unknown, repo: string): GhIssue | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  // La API de issues también devuelve pull requests: esos no.
+  if (r.pull_request) return null;
+  const n = r.number;
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < 1) return null;
+  const url = ghStr(r.html_url);
+  // Solo issues de este repo (la búsqueda podría traer otros si alguien escribe un calificador).
+  if (url.toLowerCase() !== `https://github.com/${repo.toLowerCase()}/issues/${n}`) return null;
+  const user = r.user && typeof r.user === 'object' ? (r.user as Record<string, unknown>) : {};
+  const labels = (Array.isArray(r.labels) ? r.labels : [])
+    .map((l) => (l && typeof l === 'object' ? ghStr((l as Record<string, unknown>).name) : ghStr(l)))
+    .filter(Boolean)
+    .slice(0, 5)
+    .map((l) => clip(l, 40));
+  return {
+    number: n,
+    title: clip(ghStr(r.title).replace(/\s+/g, ' ').trim(), 300) || `#${n}`,
+    url,
+    author: clip(ghStr(user.login), 60),
+    labels,
+    comments: typeof r.comments === 'number' && r.comments > 0 ? Math.floor(r.comments) : 0,
+    updatedAt: ghStr(r.updated_at),
+    body: clip(ghStr(r.body).replace(/\r\n/g, '\n').trim(), GH_ISSUE_LIMITS.body),
+  };
+}
+
+/** La lista sin descripciones (lo que viaja al navegador para elegir). */
+export function parseGhIssues(raw: unknown, repo: string): GhIssueOption[] {
+  const items = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? (raw as { items?: unknown }).items : null;
+  const out: GhIssueOption[] = [];
+  for (const it of Array.isArray(items) ? items : []) {
+    const issue = parseGhIssue(it, repo);
+    if (!issue) continue;
+    const { body: _body, ...option } = issue;
+    out.push(option);
+    if (out.length >= GH_ISSUE_LIMITS.list) break;
+  }
+  return out;
+}
+
+/**
+ * Lo que escribió la persona en el buscador: un número ("12" o "#12") busca ese issue; si no, palabras sueltas sin
+ * calificadores de GitHub (nada de `repo:` ni `is:`), entre comillas si hace falta. Vacío: los abiertos más recientes.
+ */
+export function ghIssueQuery(q: string): { number: number } | { words: string } | null {
+  const text = q.replace(/\s+/g, ' ').trim().slice(0, GH_ISSUE_LIMITS.query);
+  if (!text) return null;
+  const num = /^#?(\d{1,9})$/.exec(text);
+  if (num) return { number: Number(num[1]) };
+  const words = text
+    .split(' ')
+    .filter((w) => !w.includes(':'))
+    .map((w) => w.replace(/["\\]/g, ''))
+    .filter(Boolean);
+  return words.length ? { words: words.join(' ') } : null;
+}
+
+/** Título de una tarea desde un issue de GitHub: el número adelante, como lo muestra GitHub. */
+export function ghIssueTaskTitle(issue: Pick<GhIssueOption, 'number' | 'title'>): string {
+  return clip(`#${issue.number} ${issue.title.replace(/\s+/g, ' ').trim()}`.trim(), LIMITS.title);
+}
+
+/** El pedido inicial desde un issue de GitHub: número y título, la descripción y el link. */
+export function ghIssueTaskPrompt(issue: Pick<GhIssue, 'number' | 'title' | 'body' | 'url'>): string {
+  const parts = [`GitHub issue #${issue.number}: ${issue.title.trim()}`, issue.body.trim(), issue.url].filter(Boolean);
+  return clip(parts.join('\n\n'), LIMITS.prompt);
+}
+
+/**
+ * Cuerpo del PR: el pedido, de dónde sale y, si la tarea salió de un issue de Track o de GitHub, "Fixes <id>" para que
+ * lo cierre al mergear.
+ */
+export function prBodyFor(r: { prompt: string; agent: string; branch: string; baseBranch: string; closes?: string; ghIssue?: number | null }): string {
   const lines = [
     clip(r.prompt, 3000),
     '',
     `Made by a ${r.agent === 'codex' ? 'Codex' : 'Claude Code'} agent in Crew (zerosoft), branch \`${r.branch}\` from \`${r.baseBranch}\`.`,
   ];
   if (r.closes && /^[A-Za-z0-9][A-Za-z0-9-]{0,40}-\d{1,9}$/.test(r.closes)) lines.push('', `Fixes ${r.closes}`);
+  if (r.ghIssue && Number.isInteger(r.ghIssue) && r.ghIssue > 0) lines.push('', `Fixes #${r.ghIssue}`);
   return lines.join('\n');
 }
 
