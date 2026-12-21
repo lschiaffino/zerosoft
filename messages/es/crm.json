@@ -3170,7 +3170,7 @@
       "backHint": "Cuando un contacto o una empresa llega a una de estas etapas, no puede volver a una anterior."
     },
     "access": "Quién ve este pipeline",
-    "accessHint": "Limitá el pipeline a algunas personas o equipos de venta. Los demás no lo ven ni ven sus deals en ningún lado (board, listas, reportes, búsqueda, la API), y no pueden crear ni mover deals ahí. Owners y admins siempre ven todos los pipelines. Los deals que ya están ahí quedan como están.",
+    "accessHint": "Limitá el pipeline a algunas personas o equipos de venta. Los equipos padre de un equipo elegido también lo ven. Los demás no lo ven ni ven sus deals en ningún lado (board, listas, reportes, búsqueda, la API), y no pueden crear ni mover deals ahí. Owners y admins siempre ven todos los pipelines. Los deals que ya están ahí quedan como están.",
     "accessMode": {
       "everyone": "Todos",
       "some": "Solo personas y equipos elegidos"
