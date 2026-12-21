@@ -4,7 +4,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { requireUser } from '@/lib/session';
 import { userCanUseApp } from '@/lib/workspace';
 import { crewActorOf } from '@/lib/crew/http';
-import { getTask, listRepoEnvs, listRepos, listTasks, settleTask } from '@/lib/crew/core';
+import { getTask, listRepoEnvs, listRepos, listTasks, prTextAvailable, settleTask } from '@/lib/crew/core';
 import { runnerState } from '@/lib/crew/runner';
 import { listModelKeys, workspaceModelKeys } from '@/lib/crew/keys';
 import { spendState } from '@/lib/crew/spend';
@@ -63,7 +63,7 @@ export default async function CrewPage(props: Props) {
       if (!task) notFound();
       // El issue de Track solo si quien mira lo ve (una tarea compartida puede venir de un team privado).
       const issue = task.trackIssueId ? await crewIssueFor(user, task.trackIssueId) : null;
-      return <CrewTask key={task.id} initial={task} trackIssue={issue ? { id: issue.issueId, identifier: issue.identifier } : null} />;
+      return <CrewTask key={task.id} initial={task} trackIssue={issue ? { id: issue.issueId, identifier: issue.identifier } : null} prText={task.mine && prTextAvailable()} />;
     }
     case 'settings': {
       const [{ repos, connections }, { envs, canEdit }, modelKeys, keys, spend, notify] = await Promise.all([

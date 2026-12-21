@@ -67,6 +67,9 @@
 .cw-gh-issue-num { color: var(--muted); }
 .cw-field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .cw-prompt { resize: vertical; min-height: 120px; font: inherit; }
+.cw-pr-write { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.cw-pr-write .ui-help { flex: 1 1 220px; min-width: 0; }
+.cw-pr-body { min-height: 96px; }
 
 /* Detalle */
 .cw-rename { width: 100%; font: inherit; }
