@@ -15,7 +15,8 @@ test.describe.configure({ timeout: 600_000 });
 
 const email = ownWorkspace('chat-looks');
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
-const SHOTS = process.env.E2E_SHOTS_DIR;
+// En CI las capturas van a e2e-results/shots, que se sube como artifact (e2e-results-<parte>) para la QA visual.
+const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
 const uid = () => Math.random().toString(36).slice(2, 8);
 const phone = () => `54911${Math.floor(1_000_000 + Math.random() * 8_999_999)}`;
 
@@ -175,6 +176,7 @@ test('Lines: lista, editar el último, búsqueda y detalles en los cinco aspecto
       await expect(row).toBeVisible({ timeout: 90_000 });
       await insideWidth(page, row, `${tag} fila`);
       await noSideScroll(page, `${tag} lista`);
+      await shot(page, `lines-${tag}-list`);
 
       await page.goto(`/en/app/lines/inbox/${chatId}`, { waitUntil: 'domcontentloaded' });
       // Mientras cambia la vista puede quedar un segundo campo oculto: el visible.
@@ -222,6 +224,7 @@ test('Inbox: lista, editar el último, búsqueda y detalles en los cinco aspecto
     await expect(row).toBeVisible({ timeout: 90_000 });
     await insideWidth(page, row, `${tag} fila`);
     await noSideScroll(page, `${tag} lista`);
+    await shot(page, `inbox-${tag}-list`);
 
     await page.goto(`/en/app/inbox?t=${threadId}`, { waitUntil: 'networkidle' });
     await expect(field).toBeVisible({ timeout: 90_000 });
