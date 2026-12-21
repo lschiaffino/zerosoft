@@ -8,8 +8,9 @@
  *   de sus cuentas de GitHub de Fleet. Sin acceso al repo, no la ven (ni en la lista ni por id ni en Cmd+K).
  * - Nadie más: ni dueños ni admins del workspace ven tareas privadas de otros.
  *
- * Base: se escribe al crear, al arrancar, al terminar, al abrir el PR y en las acciones de la persona. Nada por tick:
- * el cron y el stream solo leen hasta que algo cambia, y cada cambio se toma con un compare-and-set.
+ * Base: se escribe al crear, al arrancar, al terminar (con el aviso a la dueña, lib/crew/notify.ts), al abrir el PR y
+ * en las acciones de la persona. Nada por tick: el cron y el stream solo leen hasta que algo cambia, y cada cambio se
+ * toma con un compare-and-set.
  */
 import { randomUUID } from 'crypto';
 import { getDb } from '../db';
@@ -19,6 +20,7 @@ import { collectRun, keySourceFor, knownSecrets, runStatus, runnerState, startRu
 import { workspaceModelKeys } from './keys';
 import { assertBudget, recordUsage, taskCost } from './spend';
 import { readPrFeedback } from './pr-feedback';
+import { notifyTaskSettled } from './notify';
 import {
   ACTIVE_STATUSES,
   CREW_AGENTS,
@@ -493,9 +495,10 @@ export async function startTask(id: string): Promise<void> {
     const code = err instanceof CrewError ? err.code : 'sandbox_error';
     if (!(err instanceof CrewError)) console.error('[crew] start', redact(String(err), knownSecrets([token], keys)));
     const done = nowIso();
-    await db()
+    const failed = await db()
       .prepare("UPDATE crew_tasks SET status = 'failed', error = ?, claimed_at = NULL, finished_at = ?, updated_at = ? WHERE id = ? AND status = 'starting'")
       .run(code, done, done, id);
+    if (failed.changes) await notifyTaskSettled({ ...row, round: Number(row.round) || 0 }, 'failed');
   }
 }
 
@@ -560,7 +563,7 @@ export async function settleTask(id: string): Promise<boolean> {
   }
   // Sin resultado (la VM se fue), quedan los números de la ronda anterior: sus cambios siguen guardados.
   const keep = !result && round > 0;
-  await db()
+  const closed = await db()
     .prepare(
       `UPDATE crew_tasks SET status = ?, error = ?, exit_code = ?, files_changed = ?, additions = ?, deletions = ?, log_tail = ?, finished_at = ?,
          claimed_at = NULL, updated_at = ? WHERE id = ? AND status = 'running'`,
@@ -577,6 +580,8 @@ export async function settleTask(id: string): Promise<boolean> {
       ts,
       row.id,
     );
+  // Una vez por ronda: solo quien hizo el cambio de estado avisa (si la cancelaron mientras tanto, no cambió nada).
+  if (closed.changes) await notifyTaskSettled({ ...row, round }, final);
   await stopRun({ sandboxName: row.sandbox_name });
   return true;
 }
@@ -783,4 +788,5 @@ export async function removePersonTasks(ws: string, person: string): Promise<voi
   for (const r of rows) if (isActive(r.status)) await stopRun({ sandboxName: r.sandbox_name });
   await db().prepare('DELETE FROM crew_task_results WHERE task_id IN (SELECT id FROM crew_tasks WHERE workspace_id = ? AND person_id = ?)').run(ws, person);
   await db().prepare('DELETE FROM crew_tasks WHERE workspace_id = ? AND person_id = ?').run(ws, person);
+  await db().prepare('DELETE FROM crew_prefs WHERE workspace_id = ? AND person_id = ?').run(ws, person);
 }

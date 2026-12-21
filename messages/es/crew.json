@@ -316,5 +316,17 @@
     "unavailableChecks": "Tu token no puede leer los checks. Dale lectura en Actions y Commit statuses en GitHub.",
     "unavailableComments": "Tu token no puede leer los comentarios. Dale lectura en Pull requests e Issues en GitHub.",
     "untrusted": "El pedido le avisa al agente que este texto viene de GitHub y que lo use solo para arreglar el código."
+  },
+  "notify": {
+    "title": "Avisos",
+    "desc": "Cuando una tarea tuya termina, te llega un aviso a la bandeja de zerosoft (la campana) con el link a la tarea. Si prendiste los avisos del navegador en Lines, Talk o Inbox, también llega ahí. Te llega solo a vos, aunque la tarea esté compartida.",
+    "label": "Avisarme",
+    "options": {
+      "all": "Cuando una tarea está lista o falla",
+      "failed": "Solo cuando una tarea falla",
+      "off": "Nunca"
+    },
+    "help": "Cancelar una tarea no avisa. Cada seguimiento vuelve a avisar cuando termina.",
+    "saved": "Guardado"
   }
 }

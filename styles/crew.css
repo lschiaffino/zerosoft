@@ -186,6 +186,7 @@
 .cw-spend-row { display: flex; align-items: center; gap: 6px; max-width: 220px; }
 .cw-spend-currency { color: var(--muted); font-family: var(--font-data); }
 .cw-spend-input { width: 100%; min-width: 0; font-family: var(--font-data); font-size: 0.8125rem; }
+.cw-notify-select { max-width: 360px; }
 .cw-spend-hint { margin: 0; }
 
 @media (max-width: 640px) {

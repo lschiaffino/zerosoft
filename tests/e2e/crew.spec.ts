@@ -731,6 +731,63 @@ test('gasto del mes y tope: el costo de cada tarea, el tope frena tareas y segui
   }
 });
 
+test('avisos: se eligen en ajustes, y una tarea que termina deja el aviso con su link solo a la dueña', async ({ page, browser, baseURL }) => {
+  await connect(page.request);
+  try {
+    await page.goto('/en/app/crew/settings', { waitUntil: 'networkidle' });
+    const select = page.getByTestId('crew-notify-select');
+    await expect(select).toHaveValue('all');
+    // Solo si falla: una tarea que sale bien no avisa.
+    const saved = page.waitForResponse((r) => r.url().includes('/api/crew/prefs') && r.request().method() === 'PUT');
+    await select.selectOption('failed');
+    expect((await saved).ok()).toBe(true);
+    await expect(page.getByTestId('crew-notify')).toHaveAttribute('data-value', 'failed');
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByTestId('crew-notify-select')).toHaveValue('failed');
+
+    const quiet = await createTask(page.request, { prompt: 'Add docs quietly.' });
+    await waitDone(page.request, quiet.id);
+    const loud = await createTask(page.request, { prompt: 'This one breaks [fail]' });
+    await waitDone(page.request, loud.id, 'failed');
+
+    // Ajustes › Avisos lleva a los avisos de Crew.
+    await page.goto('/en/app/settings/notifications', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('notifications-crew-link').click();
+    await expect(page).toHaveURL(/\/app\/crew\/settings/);
+    await expect(page.getByTestId('crew-notify-select')).toHaveValue('failed');
+
+    // Lista o falla: la que sale bien también avisa.
+    await ok(page.request.put('/api/crew/prefs', { data: { notify: 'all' } }));
+    const ready = await createTask(page.request, { prompt: 'Add docs loudly.' });
+    await waitDone(page.request, ready.id);
+
+    const { rows } = await ok<{ rows: Array<{ type: string; source_id: string; href: string }> }>(page.request.get('/api/notifications?type=crew_task&limit=100'));
+    const hrefsOf = (id: string) => rows.filter((n) => n.source_id === id).map((n) => n.href);
+    expect(hrefsOf(quiet.id)).toEqual([]);
+    expect(hrefsOf(loud.id)).toEqual([`/app/crew/t/${loud.id}`]);
+    expect(hrefsOf(ready.id)).toEqual([`/app/crew/t/${ready.id}`]);
+
+    // El link del aviso abre la tarea.
+    await page.goto(`/en${hrefsOf(ready.id)[0]}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('crew-tab-changes')).toBeVisible();
+
+    // Compartida, la compañera la ve pero no recibe el aviso.
+    await ok(page.request.patch(`/api/crew/tasks/${ready.id}`, { data: { shared: true } }));
+    const ctx = await member(browser, baseURL!);
+    try {
+      const other = await ctx.newPage();
+      const theirs = await ok<{ rows: Array<{ source_id: string }> }>(other.request.get('/api/notifications?type=crew_task&limit=100'));
+      expect(theirs.rows.some((n) => n.source_id === ready.id)).toBe(false);
+      // Su preferencia es suya: sigue en el valor por defecto.
+      expect((await ok<{ notify: string }>(other.request.get('/api/crew/prefs'))).notify).toBe('all');
+    } finally {
+      await ctx.close();
+    }
+  } finally {
+    await page.request.put('/api/crew/prefs', { data: { notify: 'all' } }).catch(() => null);
+  }
+});
+
 test('empezar desde un issue de GitHub: elegir de la lista o buscar, Esc cierra la lista, la tarea lo enlaza y el PR lo cierra', async ({ page }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);

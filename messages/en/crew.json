@@ -316,5 +316,17 @@
     "unavailableChecks": "Your token cannot read the checks. Give it read access to Actions and Commit statuses on GitHub.",
     "unavailableComments": "Your token cannot read the comments. Give it read access to Pull requests and Issues on GitHub.",
     "untrusted": "The request tells the agent this text comes from GitHub and is only for fixing the code."
+  },
+  "notify": {
+    "title": "Notifications",
+    "desc": "When a task of yours finishes, you get a notice in the zerosoft inbox (the bell) with a link to the task. If you turned on browser notifications in Lines, Talk or Inbox, it also arrives there. Only you get it, even if the task is shared.",
+    "label": "Notify me",
+    "options": {
+      "all": "When a task is ready or fails",
+      "failed": "Only when a task fails",
+      "off": "Never"
+    },
+    "help": "Canceling a task doesn't notify. Each follow-up notifies again when it finishes.",
+    "saved": "Saved"
   }
 }
