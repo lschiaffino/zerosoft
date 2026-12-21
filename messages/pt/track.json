@@ -1121,7 +1121,11 @@
     "replanHelp": "Ao salvar, os próximos ciclos são reagendados com estes valores; as issues vão junto e os ciclos vazios que sobrarem são apagados.",
     "startDay": "Dia de início",
     "anyDay": "Qualquer dia",
-    "startDayHelp": "Os ciclos começam nesse dia da semana. O primeiro pode ser mais curto para se alinhar."
+    "startDayHelp": "Os ciclos começam nesse dia da semana. O primeiro pode ser mais curto para se alinhar.",
+    "autoAdd": "Adicionar ao ciclo em andamento",
+    "addStarted": "Issues que passam a iniciado",
+    "addCompleted": "Issues que passam a concluído",
+    "autoAddHelp": "Só as issues sem ciclo, e só se houver um ciclo em andamento."
   },
   "templates": {
     "default": "Padrão",

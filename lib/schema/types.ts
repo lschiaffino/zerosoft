@@ -1447,6 +1447,10 @@ export interface TrackProjectRow {
   cycle_upcoming?: number;
   /** Día de la semana en que empiezan los cycles automáticos (0 domingo a 6 sábado); null = cualquiera. */
   cycle_start_day?: number | null;
+  /** 1 = un issue sin cycle que pasa a empezado entra al cycle en curso (como Linear). */
+  cycle_add_started?: number;
+  /** 1 = un issue sin cycle que pasa a terminado entra al cycle en curso (como Linear). */
+  cycle_add_completed?: number;
   /** Último día (UTC) en que el tick revisó los cycles automáticos. */
   cycle_auto_day?: string | null;
   /** 'private' = solo lo ven los miembros del proyecto (track_project_access). */

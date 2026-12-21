@@ -337,6 +337,59 @@ describe('Track: cycles automáticos', () => {
     }
   });
 
+  it('auto-agregar al cycle en curso: los sin cycle que pasan a empezado o terminado entran, según el team', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-21T12:00:00Z'));
+    try {
+      const { project, owner } = await personal();
+      const statuses = await listStatuses(project.id);
+      const started = statuses.find((s) => s.category === 'in_progress')!;
+      const done = statuses.find((s) => s.category === 'done')!;
+      const current = await createCycle(project.id, { name: 'Cycle 1', startAt: '2026-10-19', endAt: '2026-10-25' });
+      const other = await createCycle(project.id, { name: 'Cycle 2', startAt: '2026-10-26', endAt: '2026-11-01' });
+
+      // Apagado (por defecto): no se agrega.
+      const a = await createIssue(project.id, owner.id, { title: 'A' });
+      await updateIssue(a.id, { statusId: started.id }, owner.id);
+      expect((await getIssue(a.id))?.cycle_id).toBeNull();
+
+      session.user = { ...owner, team: null, role: 'member' };
+      expect((await projectRoute.PATCH(req('PATCH', { cycleAddStarted: true }), params(project.id))).status).toBe(403);
+      session.user = { ...owner, team: null, role: 'owner' };
+      const res = await projectRoute.PATCH(req('PATCH', { cycleAddStarted: true }), params(project.id));
+      expect(((await res.json()) as { cycle_add_started: number }).cycle_add_started).toBe(1);
+
+      // Empezado entra al cycle en curso; terminado no (todavía apagado).
+      const b = await createIssue(project.id, owner.id, { title: 'B' });
+      await updateIssue(b.id, { statusId: started.id }, owner.id);
+      expect((await getIssue(b.id))?.cycle_id).toBe(current.id);
+      const c = await createIssue(project.id, owner.id, { title: 'C' });
+      await updateIssue(c.id, { statusId: done.id }, owner.id);
+      expect((await getIssue(c.id))?.cycle_id).toBeNull();
+
+      await projectRoute.PATCH(req('PATCH', { cycleAddCompleted: true }), params(project.id));
+      const d = await createIssue(project.id, owner.id, { title: 'D' });
+      await updateIssue(d.id, { statusId: done.id }, owner.id);
+      expect((await getIssue(d.id))?.cycle_id).toBe(current.id);
+
+      // Uno que ya tiene cycle, o que elige otro en el mismo cambio, se respeta.
+      const e = await createIssue(project.id, owner.id, { title: 'E', cycleId: other.id });
+      await updateIssue(e.id, { statusId: started.id }, owner.id);
+      expect((await getIssue(e.id))?.cycle_id).toBe(other.id);
+      const f = await createIssue(project.id, owner.id, { title: 'F' });
+      await updateIssue(f.id, { statusId: started.id, cycleId: null }, owner.id);
+      expect((await getIssue(f.id))?.cycle_id).toBeNull();
+
+      // Sin cycle en curso, queda como está.
+      vi.setSystemTime(new Date('2026-11-05T12:00:00Z'));
+      const g = await createIssue(project.id, owner.id, { title: 'G' });
+      await updateIssue(g.id, { statusId: started.id }, owner.id);
+      expect((await getIssue(g.id))?.cycle_id).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('el tick revisa cada proyecto una vez por día', async () => {
     const { project } = await personal();
     await getDb().prepare('UPDATE track_projects SET cycle_auto = 1 WHERE id = ?').run(project.id);

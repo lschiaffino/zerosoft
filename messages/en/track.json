@@ -1121,7 +1121,11 @@
     "replanHelp": "When you save, upcoming cycles are rescheduled with these settings; their issues move with them and empty extra cycles are removed.",
     "startDay": "Start day",
     "anyDay": "Any day",
-    "startDayHelp": "Cycles start on this day of the week. The first one can be shorter to line up."
+    "startDayHelp": "Cycles start on this day of the week. The first one can be shorter to line up.",
+    "autoAdd": "Add to the current cycle",
+    "addStarted": "Issues moved to started",
+    "addCompleted": "Issues moved to completed",
+    "autoAddHelp": "Only issues without a cycle, and only while a cycle is in progress."
   },
   "templates": {
     "default": "Default",

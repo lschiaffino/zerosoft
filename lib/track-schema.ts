@@ -62,6 +62,9 @@ export const projectUpdateSchema = z.object({
   cycleUpcoming: z.number().int().min(1).max(8).optional(),
   /** Día de la semana en que empiezan los cycles automáticos (0 domingo a 6 sábado); null = cualquiera. */
   cycleStartDay: z.number().int().min(0).max(6).nullable().optional(),
+  /** Como Linear: los issues sin cycle que pasan a empezado o a terminado entran al cycle en curso. */
+  cycleAddStarted: z.boolean().optional(),
+  cycleAddCompleted: z.boolean().optional(),
   /** Auto-cierre como Linear: el padre al terminar todos sus sub-issues, y los sub-issues al cerrar el padre. */
   autoCloseParent: z.boolean().optional(),
   autoCloseChildren: z.boolean().optional(),
