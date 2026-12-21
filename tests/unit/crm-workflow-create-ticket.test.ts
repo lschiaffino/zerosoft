@@ -57,7 +57,7 @@ describe('acción crear un ticket: corre en el workflow', () => {
     });
     const c = await createContact(ws, { email: 's@ticket.test' });
     const [t] = await ticketsFor(ws, c.id);
-    expect(t).toMatchObject({ stage_id: setup.id, priority: '', owner_id: null, company_id: null });
+    expect(t).toMatchObject({ stage_id: setup.id, priority: '', company_id: null, deal_id: null });
   });
 
   it('un pipeline que ya no existe (o de otro workspace) falla con un código corto y no crea nada', async () => {
