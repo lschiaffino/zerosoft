@@ -177,7 +177,8 @@ test('Lines: lista, editar el último, búsqueda y detalles en los cinco aspecto
       await noSideScroll(page, `${tag} lista`);
 
       await page.goto(`/en/app/lines/inbox/${chatId}`, { waitUntil: 'domcontentloaded' });
-      const box = page.locator('textarea.wa-input');
+      // Mientras cambia la vista puede quedar un segundo campo oculto: el visible.
+      const box = page.locator('textarea.wa-input:visible');
       await expect(box).toBeVisible({ timeout: 90_000 });
       const more = page.locator('.wa-head').getByRole('button', { name: 'More chat actions', exact: true });
       await walkChat(page, { tag: `lines-${tag}`, scope: page.locator('body'), field: box, more, word });
