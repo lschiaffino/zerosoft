@@ -95,6 +95,7 @@ import InboxKanban from './InboxKanban';
 import { useScrollEdges } from './wa/useScrollEdges';
 import { speedSinceLoad } from '@/lib/speed/client';
 import { linesChatUrl } from '@/lib/chat-link';
+import { TOUCH_QUERY, useMediaQuery } from './wa/backLayer';
 
 /** El color de cada etiqueta (los de .gr-label-* en styles/groups.css), para el punto de la opción en el panel de filtros. */
 const LABEL_HEX: Record<string, string> = {
@@ -376,6 +377,8 @@ export default function InboxShell({
   // Los filtros de la lista (pestañas y panel) y, aparte, lo escrito en la búsqueda.
   const [filters, setFilters] = useState<LinesFilters>({});
   const [q, setQ] = useState('');
+  // En el teléfono no hay tecla "/": el campo dice solo "Buscar".
+  const touch = useMediaQuery(TOUCH_QUERY);
   const [panelOpen, setPanelOpen] = useState(false);
   // El campo con el que se abre el panel (al tocar un chip).
   const [panelField, setPanelField] = useState<string | null>(null);
@@ -1769,7 +1772,7 @@ export default function InboxShell({
               onKeyDown={(e) => {
                 if (e.key === 'Escape') (e.target as HTMLInputElement).blur();
               }}
-              placeholder={t('inbox.searchPlaceholder')}
+              placeholder={touch ? t('inbox.searchPlaceholderTouch') : t('inbox.searchPlaceholder')}
               aria-label={t('inbox.search')}
             />
             </span>

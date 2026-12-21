@@ -56,6 +56,7 @@
     "resizeHint": "Arrastrá para cambiar el ancho. Doble clic para volver al original.",
     "search": "Buscar chats y mensajes",
     "searchPlaceholder": "Buscar (/)",
+    "searchPlaceholderTouch": "Buscar",
     "filters": "Filtros",
     "kind": "Tipo",
     "kindAll": "Chats y grupos",

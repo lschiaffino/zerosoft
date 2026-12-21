@@ -159,6 +159,7 @@
     "moreMessages": "More messages",
     "search": "Search chats and messages",
     "searchPlaceholder": "Search (/)",
+    "searchPlaceholderTouch": "Search",
     "numberFilter": "Which WhatsApp number",
     "allNumbers": "All numbers",
     "fromNumber": "WhatsApp number of this chat",
