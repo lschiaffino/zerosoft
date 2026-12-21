@@ -16,6 +16,7 @@ import {
   MAX_DELAY_DAYS,
   MAX_FILTERS,
   MAX_BRANCH_PATHS,
+  MAX_PATH_CONDITIONS,
   MAX_FILTER_GROUPS,
   NO_PATH,
   WAIT_EVENTS,
@@ -1810,6 +1811,109 @@ function ActionConfig({
         const pathsErr = missing.includes('paths');
         const addPath = () =>
           onChange({ paths: [...raw, perPath ? { ...newPath(), entity: safeString(raw[raw.length - 1]?.entity) || 'contact', field: '' } : newPath()] });
+        /** Condiciones extra de un camino 'criteria', unidas con Y u O a la primera. */
+        const pathMore = (k: number, p: Record<string, unknown>) => {
+          const more = Array.isArray(p.more) ? (p.more as Array<Record<string, unknown>>) : [];
+          const setMore = (next: Array<Record<string, unknown>>) => setPath(k, next.length ? { more: next } : { more: undefined, join: undefined });
+          const setCond = (j: number, patch: Record<string, unknown>) => setMore(more.map((c, i) => (i === j ? { ...c, ...patch } : c)));
+          const join = p.join === 'or' ? 'or' : 'and';
+          return (
+            <div className="wf-path-more">
+              {more.length > 0 && (
+                <Field id={id(`pj${k}`)} label={t('branchPaths.join')}>
+                  <select id={id(`pj${k}`)} className="select" value={join} onChange={(e) => setPath(k, { join: e.target.value })} disabled={dis} data-testid="workflow-branch-path-join">
+                    <option value="and">{t('branchPaths.joins.and')}</option>
+                    <option value="or">{t('branchPaths.joins.or')}</option>
+                  </select>
+                </Field>
+              )}
+              {more.map((c, j) => {
+                const cop = (BRANCH_OPS as readonly string[]).includes(safeString(c.op)) ? safeString(c.op) : 'equals';
+                const cNeedsValue = cop !== 'is_set' && cop !== 'is_not_set';
+                const cFieldMissing = ctx.showErrors && !safeString(c.field).trim();
+                const cValueMissing = ctx.showErrors && cNeedsValue && !safeString(c.value).trim();
+                const cEntity = (ENTITIES as readonly string[]).includes(safeString(c.entity)) ? safeString(c.entity) : 'contact';
+                const cid = (x: string) => id(`pc${k}-${j}-${x}`);
+                return (
+                  <fieldset key={j} className="wf-path-cond" data-testid="workflow-branch-path-cond">
+                    <legend className="wf-path-cond-join">{t(`branchPaths.joins.${join}Short` as 'branchPaths.joins.andShort')}</legend>
+                    <div className="ui-fields-2">
+                      <Field id={cid('e')} label={t('entity')}>
+                        <select id={cid('e')} className="select" value={cEntity} onChange={(e) => setCond(j, { entity: e.target.value })} disabled={dis} data-testid="workflow-branch-path-cond-entity">
+                          {ENTITIES.map((en) => (
+                            <option key={en} value={en}>
+                              {t(`entities.${en}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      <Field id={cid('f')} label={t('field')} error={cFieldMissing ? t('problems.required') : undefined}>
+                        <input
+                          id={cid('f')}
+                          className="input data"
+                          value={safeString(c.field)}
+                          onChange={(e) => setCond(j, { field: e.target.value })}
+                          disabled={dis}
+                          maxLength={200}
+                          data-testid="workflow-branch-path-cond-field"
+                          {...(cFieldMissing ? { 'aria-invalid': true as const, 'aria-describedby': `${cid('f')}-err` } : {})}
+                        />
+                      </Field>
+                    </div>
+                    <div className="wf-path-row">
+                      <Field id={cid('o')} label={t('condition')}>
+                        <select id={cid('o')} className="select" value={cop} onChange={(e) => setCond(j, { op: e.target.value })} disabled={dis} data-testid="workflow-branch-path-cond-op">
+                          {BRANCH_OPS.map((o) => (
+                            <option key={o} value={o}>
+                              {tc(`scoring.ops.${o}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      {cNeedsValue ? (
+                        <Field id={cid('v')} label={t('value')} error={cValueMissing ? t('problems.required') : undefined}>
+                          <input
+                            id={cid('v')}
+                            className="input"
+                            value={safeString(c.value)}
+                            onChange={(e) => setCond(j, { value: e.target.value })}
+                            disabled={dis}
+                            maxLength={500}
+                            data-testid="workflow-branch-path-cond-value"
+                            {...(cValueMissing ? { 'aria-invalid': true as const, 'aria-describedby': `${cid('v')}-err` } : {})}
+                          />
+                        </Field>
+                      ) : (
+                        <span />
+                      )}
+                      {!dis && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-danger btn-sm wf-filter-remove"
+                          onClick={() => setMore(more.filter((_, i) => i !== j))}
+                          aria-label={t('branchPaths.removeCondition', { n: j + 2, path: k + 1 })}
+                          data-testid="workflow-branch-path-cond-remove"
+                        >
+                          {t('enrollment.remove')}
+                        </button>
+                      )}
+                    </div>
+                  </fieldset>
+                );
+              })}
+              {!dis && more.length < MAX_PATH_CONDITIONS - 1 && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm wf-path-add-cond"
+                  onClick={() => setPath(k, { more: [...more, { entity: safeString(more[more.length - 1]?.entity) || safeString(p.entity) || 'contact', field: '', op: 'equals', value: '' }], join })}
+                  data-testid="workflow-branch-path-add-cond"
+                >
+                  {t('branchPaths.addCondition')}
+                </button>
+              )}
+            </div>
+          );
+        };
         return (
           <div className="wf-config">
             {modeSelect}
@@ -1893,6 +1997,7 @@ function ActionConfig({
                         </button>
                       )}
                     </div>
+                    {perPath && pathMore(k, p)}
                   </li>
                 );
               })}

@@ -1315,7 +1315,16 @@
       "noneHint": "Los registros que no cumplen ninguna rama siguen por esta.",
       "empty": "Agregá al menos una rama.",
       "hint": "Las ramas se revisan en orden y el registro sigue por la primera que se cumple. Las acciones de abajo eligen en qué rama corren.",
-      "criteriaHint": "Las ramas se revisan en orden y el registro sigue por la primera que se cumple. Cada rama mira su propia propiedad, del registro o de su contacto, empresa o deal. Las acciones de abajo eligen en qué rama corren."
+      "criteriaHint": "Las ramas se revisan en orden y el registro sigue por la primera que se cumple. Cada rama mira sus propias propiedades, del registro o de su contacto, empresa o deal, y puede unir varias condiciones con Y u O. Las acciones de abajo eligen en qué rama corren.",
+      "join": "Condiciones de esta rama",
+      "joins": {
+        "and": "Se cumplen todas (Y)",
+        "or": "Se cumple alguna (O)",
+        "andShort": "Y",
+        "orShort": "O"
+      },
+      "addCondition": "Agregar condición",
+      "removeCondition": "Quitar la condición {n} de la rama {path}"
     }
   },
   "history": {

@@ -1315,7 +1315,16 @@
       "noneHint": "Os registros que não atendem a nenhum ramo seguem por este.",
       "empty": "Adicione pelo menos um ramo.",
       "hint": "Os ramos são verificados em ordem e o registro segue pelo primeiro que é atendido. As ações abaixo escolhem em qual ramo rodam.",
-      "criteriaHint": "Os ramos são verificados em ordem e o registro segue pelo primeiro que é atendido. Cada ramo olha sua própria propriedade, do registro ou do seu contato, empresa ou negócio. As ações abaixo escolhem em qual ramo rodam."
+      "criteriaHint": "Os ramos são verificados em ordem e o registro segue pelo primeiro que é atendido. Cada ramo olha suas próprias propriedades, do registro ou do seu contato, empresa ou negócio, e pode unir várias condições com E ou OU. As ações abaixo escolhem em qual ramo rodam.",
+      "join": "Condições deste ramo",
+      "joins": {
+        "and": "Todas devem ser atendidas (E)",
+        "or": "Qualquer uma pode ser atendida (OU)",
+        "andShort": "E",
+        "orShort": "OU"
+      },
+      "addCondition": "Adicionar condição",
+      "removeCondition": "Remover a condição {n} do ramo {path}"
     }
   },
   "history": {

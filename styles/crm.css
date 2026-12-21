@@ -3184,6 +3184,10 @@ td.crm-row-actions > * + * { margin-left: 4px; }
 .wf-path-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 12px; align-items: end; }
 .wf-path-none .ui-help { margin: 0; }
 .wf-path-add { align-self: flex-start; }
+.wf-path-more { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wf-path-cond { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0 0 0 12px; border: 0; border-left: 1px solid var(--line); }
+.wf-path-cond-join { padding: 0; font-size: 0.75rem; font-weight: 500; color: var(--dim); }
+.wf-path-add-cond { align-self: flex-start; }
 .wf-people { margin: 0; padding: 0; border: 0; min-width: 0; }
 .wf-people-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 16px; }
 .wf-people-list .ui-check { min-height: 32px; overflow-wrap: anywhere; }

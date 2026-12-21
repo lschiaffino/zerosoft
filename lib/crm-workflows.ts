@@ -35,6 +35,7 @@ import {
   branchPaths,
   isPathsBranch,
   pickCriteriaPath,
+  pathConditions,
   parseBranchTaken,
   pickBranchPath,
   whenAllows,
@@ -1820,13 +1821,14 @@ async function evaluateBranchPaths(
     // Cada camino mira su propiedad: una lectura por entidad, no por camino.
     const rows = new Map<string, Record<string, unknown> | null>();
     for (const p of paths) {
-      const e = p.entity ?? 'contact';
-      if (!rows.has(e)) rows.set(e, await branchRow(userId, e, event, ctx));
+      for (const c of pathConditions(p).conditions) {
+        if (!rows.has(c.entity)) rows.set(c.entity, await branchRow(userId, c.entity, event, ctx));
+      }
     }
-    taken = pickCriteriaPath(paths, (p) => {
-      const row = rows.get(p.entity ?? 'contact');
+    taken = pickCriteriaPath(paths, (c) => {
+      const row = rows.get(c.entity);
       // Con registro, una propiedad sin valor cuenta como vacía ("está vacía" se cumple).
-      return row && p.field ? (rowValue(row, p.field) ?? null) : undefined;
+      return row && c.field ? (rowValue(row, c.field) ?? null) : undefined;
     });
   } else {
     const found = await branchValue(userId, cfg, event, ctx);

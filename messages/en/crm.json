@@ -1315,7 +1315,16 @@
       "noneHint": "Records that match no branch follow this one.",
       "empty": "Add at least one branch.",
       "hint": "Branches are checked in order and the record follows the first one that matches. Actions below choose the branch they run in.",
-      "criteriaHint": "Branches are checked in order and the record follows the first one that matches. Each branch looks at its own property, on the record or its contact, company or deal. Actions below choose the branch they run in."
+      "criteriaHint": "Branches are checked in order and the record follows the first one that matches. Each branch looks at its own properties, on the record or its contact, company or deal, and can join several conditions with AND or OR. Actions below choose the branch they run in.",
+      "join": "Conditions in this branch",
+      "joins": {
+        "and": "All must match (AND)",
+        "or": "Any can match (OR)",
+        "andShort": "And",
+        "orShort": "Or"
+      },
+      "addCondition": "Add condition",
+      "removeCondition": "Remove condition {n} of branch {path}"
     }
   },
   "history": {
