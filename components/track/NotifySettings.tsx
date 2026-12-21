@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import FormSection from '@/components/ui/FormSection';
+import PushSettings from './PushSettings';
 import SlackDmSettings from './SlackDmSettings';
 
 type EmailMode = 'immediate' | 'digest' | 'off';
@@ -26,8 +27,8 @@ function timeZones(current: string): string[] {
 /**
  * Avisos de Track (pestaña de los ajustes de Track), por persona: por email
  * (al momento, resumen diario a las 8 de la zona elegida o nada), si quiere
- * avisos de vencimiento (lib/track-due-notices.ts, en la misma zona) y por DM
- * de Slack (SlackDmSettings).
+ * avisos de vencimiento (lib/track-due-notices.ts, en la misma zona), push en
+ * el navegador y el teléfono (PushSettings) y por DM de Slack (SlackDmSettings).
  */
 export default function NotifySettings({ locale }: { locale: string }) {
   const t = useTranslations('track');
@@ -135,6 +136,7 @@ export default function NotifySettings({ locale }: { locale: string }) {
           )}
         </FormSection>
       </div>
+      <PushSettings locale={locale} />
       <SlackDmSettings locale={locale} />
     </>
   );
