@@ -49,7 +49,16 @@
     "cancel": "Cancel",
     "start": "Start task",
     "starting": "Starting…",
-    "fromIssue": "From {identifier} in Track. The pull request will close it."
+    "fromIssue": "From {identifier} in Track. The pull request will close it.",
+    "ghIssue": "Start from a GitHub issue",
+    "ghIssueSearch": "Search issues or type a number",
+    "ghIssueList": "Open issues in {repo}",
+    "ghIssueEmpty": "No open issues match.",
+    "ghIssueLoading": "Loading issues…",
+    "ghIssueClose": "Close the issue list",
+    "ghIssueComments": "{n, plural, one {# comment} other {# comments}}",
+    "fromGhIssue": "From issue #{number} on GitHub. The pull request will close it.",
+    "ghIssueRemove": "Unlink the issue"
   },
   "setup": {
     "title": "Before the first task",
@@ -118,7 +127,8 @@
     "pushingPr": "Pushing…",
     "trackIssue": "Track issue",
     "workspaceKey": "workspace key",
-    "cost": "Cost"
+    "cost": "Cost",
+    "ghIssue": "GitHub issue"
   },
   "diff": {
     "truncated": "The diff is too long to show whole: this is the start.",
@@ -202,7 +212,9 @@
     "pr_not_found": "GitHub could not find this task's pull request with your token.",
     "github_no_read": "Your GitHub token cannot read this from the pull request. Give it read access to Actions, Commit statuses, Pull requests and Issues.",
     "feedback_gone": "What you picked from the pull request is no longer there. Read it again.",
-    "feedback_too_long": "What you picked from the pull request does not fit in one request. Pick fewer items."
+    "feedback_too_long": "What you picked from the pull request does not fit in one request. Pick fewer items.",
+    "gh_issue_not_found": "That GitHub issue does not exist in this repository or your token cannot see it.",
+    "github_no_issues": "Your GitHub token cannot read issues in this repository. Give it read access to Issues."
   },
   "follow": {
     "label": "Keep going",

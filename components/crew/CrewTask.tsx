@@ -156,7 +156,7 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
   const rerun = async () => {
     const r = await act('rerun', '/api/crew/tasks', {
       method: 'POST',
-      json: { repo: task.repo, baseBranch: task.baseBranch, agent: task.agent, title: task.title, prompt: task.prompt, trackIssueId: trackIssue?.id },
+      json: { repo: task.repo, baseBranch: task.baseBranch, agent: task.agent, title: task.title, prompt: task.prompt, trackIssueId: trackIssue?.id, githubIssue: task.ghIssue ?? undefined },
     });
     const next = (r?.data as { task?: TaskDto } | undefined)?.task;
     if (next) router.push(`/app/crew/t/${next.id}`);
@@ -322,6 +322,16 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
             </dd>
           </div>
         )}
+        {task.ghIssue ? (
+          <div>
+            <dt>{t('task.ghIssue')}</dt>
+            <dd>
+              <a href={`https://github.com/${task.repo}/issues/${task.ghIssue}`} target="_blank" rel="noreferrer noopener" className="cw-mono" data-testid="crew-gh-issue-link">
+                #{task.ghIssue}
+              </a>
+            </dd>
+          </div>
+        ) : null}
         {task.cost && task.cost.usd > 0 ? (
           <div>
             <dt>{t('task.cost')}</dt>

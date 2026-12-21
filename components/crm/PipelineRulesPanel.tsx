@@ -29,6 +29,8 @@ interface RulesPipeline {
   edit_rule?: string | null;
   /** Quién ve el pipeline de deals: '' (todos) o JSON {people, teams}. */
   access_rule?: string | null;
+  /** Solo deals: la fecha de cierre pasa a hoy al ganar o perder (lib/crm-deal-close.ts). 0 = apagado. */
+  close_date_auto?: number | null;
   stages: Array<{ id: string; name: string; is_won: number; is_lost: number }>;
 }
 
@@ -74,6 +76,7 @@ export default function PipelineRulesPanel({ pipelines: dealPipelines, objects =
   const [accessRules, setAccessRules] = useState<Record<string, PipelineAccessRule | null>>(() =>
     Object.fromEntries(dealPipelines.map((p) => [p.id, accessRuleOf(p)])),
   );
+  const [closeAuto, setCloseAuto] = useState<Record<string, boolean>>(() => Object.fromEntries(dealPipelines.map((p) => [p.id, p.close_date_auto !== 0])));
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -115,6 +118,50 @@ export default function PipelineRulesPanel({ pipelines: dealPipelines, objects =
     if (savedTimer.current) clearTimeout(savedTimer.current);
     savedTimer.current = setTimeout(() => setSaved(false), 2000);
     router.refresh();
+  }
+
+  /** Fecha de cierre automática: se guarda al cambiar, como las reglas. */
+  async function saveCloseDate(on: boolean) {
+    if (!pipeline || busy) return;
+    setCloseAuto((prev) => ({ ...prev, [pipeline.id]: on }));
+    setError(null);
+    setBusy(true);
+    const res = await fetch(`/api/crm/pipelines/${pipeline.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ closeDateAuto: on }),
+    }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) {
+      setCloseAuto((prev) => ({ ...prev, [pipeline.id]: !on }));
+      setError(t('errors.generic'));
+      return;
+    }
+    setSaved(true);
+    if (savedTimer.current) clearTimeout(savedTimer.current);
+    savedTimer.current = setTimeout(() => setSaved(false), 2000);
+    router.refresh();
+  }
+
+  /** Como en HubSpot: al ganar o perder un deal, su fecha de cierre pasa a hoy. Prendido por defecto. */
+  function closeDateBlock() {
+    const label = t('pipelineRules.closeDate');
+    return (
+      <fieldset className="stage-rules pl-rule" data-testid="pipeline-rule-close-date">
+        <legend className="prop-label">{label}</legend>
+        <p className="ui-help">{t('pipelineRules.closeDateHint')}</p>
+        <label className="ui-check">
+          <input
+            type="checkbox"
+            checked={closeAuto[pipeline!.id] ?? true}
+            disabled={!canEdit || busy}
+            data-testid="pipeline-rule-close-date-toggle"
+            onChange={(e) => void saveCloseDate(e.target.checked)}
+          />{' '}
+          {t('pipelineRules.closeDateToggle')}
+        </label>
+      </fieldset>
+    );
   }
 
   function ruleBlock(kind: RuleKind) {
@@ -432,6 +479,7 @@ export default function PipelineRulesPanel({ pipelines: dealPipelines, objects =
       {kinds.includes('back') && ruleBlock('back')}
       {kinds.includes('create') && ruleBlock('create')}
       {kinds.includes('edit') && editBlock()}
+      {!pipeline.object && closeDateBlock()}
       {error && <p className="form-error" role="alert">{error}</p>}
       {!canEdit && <p className="muted">{t('pipelineRules.readOnly')}</p>}
     </div>

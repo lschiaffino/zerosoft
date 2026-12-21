@@ -3114,7 +3114,10 @@
     "accessPeople": "People who can see it",
     "accessTeams": "Sales teams who can see it",
     "accessNoTeams": "No sales teams yet. Create them in Settings › Access.",
-    "accessAdminsOnly": "Nobody chosen: only owners and admins see this pipeline."
+    "accessAdminsOnly": "Nobody chosen: only owners and admins see this pipeline.",
+    "closeDate": "Close date when a deal is won or lost",
+    "closeDateToggle": "Set the close date to today when a deal is won or lost",
+    "closeDateHint": "When a deal moves to a won or lost stage, its close date changes to that day, so reports by close date count it when it really closed. Reopening the deal keeps the date. A close date typed while moving the deal is kept."
   },
   "stageRules": {
     "fields": {
