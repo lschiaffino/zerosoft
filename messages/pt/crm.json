@@ -4124,6 +4124,12 @@
     "groupProps": "Propriedades",
     "groupCustom": "Campos personalizados",
     "groupActivity": "Atividade",
+    "groupRules": "Filtros deste grupo",
+    "group": "Grupo {n}",
+    "addGroup": "Adicionar grupo de filtros",
+    "removeGroup": "Remover o grupo {n}",
+    "removeGroupShort": "Remover grupo",
+    "groupEmpty": "Adicione um filtro a este grupo. Um grupo vazio não é salvo.",
     "fields": {
       "hasOpenDeal": "Tem um negócio aberto",
       "dealCount": "Quantidade de negócios",

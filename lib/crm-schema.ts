@@ -448,6 +448,11 @@ export const listFilterSchema = z.object({
   filters: z.array(filterRuleSchema).max(20).optional(),
   /** all = se cumplen todas (AND); any = alcanza con una (OR). */
   match: z.enum(['all', 'any']).optional(),
+  /** Grupos anidados: cada grupo es un ítem más (unido con `match`) y une sus reglas con su propio Y u O. */
+  groups: z
+    .array(z.object({ filters: z.array(filterRuleSchema).min(1).max(20), match: z.enum(['all', 'any']).optional() }))
+    .max(10)
+    .optional(),
 });
 
 export const listCreateSchema = z.object({

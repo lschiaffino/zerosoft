@@ -50,7 +50,7 @@ import {
   type FilterRule,
 } from './crm-filters';
 import { filterTypeFor, UNIQUE_FIELD_TYPES } from './crm-custom-fields';
-import { ASSOC_FILTER_KEYS, OWNER_UNASSIGNED, type AssocFilterKind } from './crm-filter-model';
+import { ASSOC_FILTER_KEYS, MAX_LIST_GROUPS, OWNER_UNASSIGNED, type AssocFilterKind, type NestedFilter } from './crm-filter-model';
 export { ASSOC_FILTER_KEYS, type AssocFilterKind } from './crm-filter-model';
 import { assertUniqueCustom, hasDuplicateValues, isUniqueEntity } from './crm-unique';
 import { trashRecords } from './crm-trash';
@@ -460,7 +460,7 @@ export interface ContactFilter {
   tag?: string;
   custom?: Record<string, string>;
   /** Filtro avanzado: el modelo con grupos (lib/crm-filter-model.ts) o la lista plana de reglas. */
-  filters?: FilterCond[] | FilterModel;
+  filters?: FilterCond[] | FilterModel | NestedFilter;
   /** Cómo se combinan las reglas de una lista plana: todas (AND) o cualquiera (OR). */
   filtersMatch?: 'all' | 'any';
   /** Quién mira y su zona horaria ("yo", fechas relativas); `strictCustom` rechaza propiedades propias desconocidas. */
@@ -1393,7 +1393,7 @@ export interface CompanyFilter {
   /** Solo hijas directas de esta empresa. */
   parentId?: string;
   custom?: Record<string, string>;
-  filters?: FilterCond[] | FilterModel;
+  filters?: FilterCond[] | FilterModel | NestedFilter;
   /** Lista plana de reglas: todas (AND, por defecto) o cualquiera (las listas dinámicas). */
   filtersMatch?: 'all' | 'any';
   filterEnv?: FilterEnv & { strictCustom?: boolean };
@@ -2023,7 +2023,7 @@ export interface DealFilter {
   /** Solo deals abiertos que pasaron el umbral de rotting de su etapa (lib/crm-rotting.ts). */
   stalled?: boolean;
   custom?: Record<string, string>;
-  filters?: FilterCond[] | FilterModel;
+  filters?: FilterCond[] | FilterModel | NestedFilter;
   /** Lista plana de reglas: todas (AND, por defecto) o cualquiera (las listas dinámicas). */
   filtersMatch?: 'all' | 'any';
   filterEnv?: FilterEnv & { strictCustom?: boolean };
@@ -3711,6 +3711,27 @@ export interface ListFilterJson {
   source?: string;
   filters?: FilterRule[];
   match?: 'all' | 'any';
+  /** Grupos anidados (lib/crm-filter-model.ts NestedFilter): cada uno un ítem más, con su Y u O. */
+  groups?: Array<{ filters: FilterRule[]; match?: 'all' | 'any' }>;
+}
+
+/** Todas las reglas de una lista dinámica: las sueltas y las de sus grupos. Puro. */
+export function listFilterRules(filter: ListFilterJson | undefined): FilterRule[] {
+  return [...(filter?.filters ?? []), ...(filter?.groups ?? []).flatMap((g) => g.filters)];
+}
+
+/**
+ * Lo que la lista le pasa al compilador de filtros: la lista plana de siempre
+ * o, con grupos, el filtro anidado (lib/crm-filters.ts). Puro.
+ */
+export function listFilterInput(filter: ListFilterJson): FilterRule[] | NestedFilter | undefined {
+  if (!filter.groups?.length) return filter.filters;
+  return {
+    nested: true,
+    rules: filter.filters ?? [],
+    match: filter.match ?? 'all',
+    groups: filter.groups.map((g) => ({ rules: g.filters, match: g.match ?? 'all' })),
+  };
 }
 
 export function parseListFilter(json: string): ListFilterJson {
@@ -3725,6 +3746,16 @@ export function parseListFilter(json: string): ListFilterJson {
     if (rules.length) out.filters = rules;
   }
   if (raw.match === 'any') out.match = 'any';
+  if (Array.isArray(raw.groups)) {
+    const groups: NonNullable<ListFilterJson['groups']> = [];
+    for (const g of raw.groups.slice(0, MAX_LIST_GROUPS)) {
+      if (!g || typeof g !== 'object' || !Array.isArray((g as { filters?: unknown }).filters)) continue;
+      const rules = parseFilterRules(JSON.stringify((g as { filters: unknown[] }).filters));
+      if (!rules.length) continue;
+      groups.push((g as { match?: unknown }).match === 'any' ? { filters: rules, match: 'any' } : { filters: rules });
+    }
+    if (groups.length) out.groups = groups;
+  }
   return out;
 }
 
@@ -3741,16 +3772,16 @@ async function dynamicListWhere(
   ownerScope?: OwnerScope,
   scoreRules?: VisibleScoreRules,
 ): Promise<{ where: string; args: Array<string | number> }> {
-  const customTypes = filter.filters?.some((r) => r.f.startsWith('custom:'))
+  const customTypes = listFilterRules(filter).some((r) => r.f.startsWith('custom:'))
     ? Object.fromEntries((await listCustomFields(userId, entity)).map((d) => [d.name, filterTypeFor(d.type)]))
     : undefined;
   if (entity === 'companies') {
-    return buildCompanyWhere(userId, { q: filter.q, filters: filter.filters, filtersMatch: filter.match, customTypes, ownerScope });
+    return buildCompanyWhere(userId, { q: filter.q, filters: listFilterInput(filter), filtersMatch: filter.match, customTypes, ownerScope });
   }
   if (entity === 'deals') {
     const where: string[] = ['d.user_id = ?'];
     const args: Array<string | number> = [userId];
-    appendDealFilters(where, args, { q: filter.q, filters: filter.filters, filtersMatch: filter.match, customTypes, ownerScope });
+    appendDealFilters(where, args, { q: filter.q, filters: listFilterInput(filter), filtersMatch: filter.match, customTypes, ownerScope });
     return { where: where.join(' AND '), args };
   }
   return buildContactWhere(userId, {
@@ -3758,7 +3789,7 @@ async function dynamicListWhere(
     lifecycle: filter.lifecycle,
     leadStatus: filter.leadStatus,
     source: filter.source,
-    filters: filter.filters,
+    filters: listFilterInput(filter),
     filtersMatch: filter.match,
     customTypes,
     ownerScope,

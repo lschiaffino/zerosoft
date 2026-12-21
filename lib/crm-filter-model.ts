@@ -43,6 +43,22 @@ export interface FilterModel {
   groups: FilterGroup[];
 }
 
+/**
+ * Filtro de una lista dinámica con grupos anidados (como los grupos de
+ * filtros de los segmentos de HubSpot): reglas sueltas y grupos, unidos con
+ * Y u O (`match`); cada grupo une sus reglas con su propio Y u O. Un grupo es
+ * un ítem más del nivel de arriba: "A y (B o C)".
+ */
+export interface NestedFilter {
+  nested: true;
+  rules: FilterRule[];
+  match: 'all' | 'any';
+  groups: Array<{ rules: FilterRule[]; match: 'all' | 'any' }>;
+}
+
+/** Grupos anidados de una lista dinámica como máximo. */
+export const MAX_LIST_GROUPS = 10;
+
 export const MAX_FILTER_GROUPS = 5;
 export const MAX_GROUP_RULES = 20;
 export const MAX_RULE_VALUES = 50;

@@ -50,12 +50,18 @@ export default function ListRuleBuilder({
   match,
   onChange,
   onMatch,
+  extraItems = 0,
+  nested = false,
 }: {
   fields: RuleField[];
   rules: DraftRule[];
   match: 'all' | 'any';
   onChange: (rules: DraftRule[]) => void;
   onMatch: (m: 'all' | 'any') => void;
+  /** Grupos anidados que el padre muestra debajo: cuentan para unir con Y u O. */
+  extraItems?: number;
+  /** Las reglas de un grupo anidado (otro título y otro testid). */
+  nested?: boolean;
 }) {
   const t = useTranslations('crm');
   const groups: Array<{ key: RuleField['group']; label: string }> = [
@@ -86,13 +92,18 @@ export default function ListRuleBuilder({
   }
 
   return (
-    <div className="list-rules" data-testid="list-rules">
+    <div className={nested ? 'list-rules list-rules-nested' : 'list-rules'} data-testid={nested ? 'list-group-rules' : 'list-rules'}>
       <div className="list-rules-head">
-        <span className="label">{t('listFilters.title')}</span>
-        {rules.length > 1 && (
+        <span className="label">{t(nested ? 'listFilters.groupRules' : 'listFilters.title')}</span>
+        {rules.length + extraItems > 1 && (
           <label className="list-rules-match">
             <span>{t('listFilters.match')}</span>
-            <select className="filter-select" value={match} onChange={(e) => onMatch(e.target.value === 'any' ? 'any' : 'all')}>
+            <select
+              className="filter-select"
+              value={match}
+              onChange={(e) => onMatch(e.target.value === 'any' ? 'any' : 'all')}
+              data-testid={nested ? 'list-group-match' : 'list-rules-match'}
+            >
               <option value="all">{t('listFilters.matchAll')}</option>
               <option value="any">{t('listFilters.matchAny')}</option>
             </select>
@@ -100,7 +111,7 @@ export default function ListRuleBuilder({
         )}
       </div>
       {rules.length === 0 ? (
-        <p className="muted">{t('listFilters.empty')}</p>
+        extraItems === 0 && <p className="muted">{t(nested ? 'listFilters.groupEmpty' : 'listFilters.empty')}</p>
       ) : (
         <ol className="list-rules-rows">
           {rules.map((r, i) => {
@@ -200,7 +211,7 @@ export default function ListRuleBuilder({
           })}
         </ol>
       )}
-      <button type="button" className="btn btn-ghost btn-small" onClick={add} disabled={!fields.length}>
+      <button type="button" className="btn btn-ghost btn-small" onClick={add} disabled={!fields.length} data-testid={nested ? 'list-group-add-rule' : 'list-add-rule'}>
         {t('listFilters.addRule')}
       </button>
     </div>

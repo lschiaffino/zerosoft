@@ -4124,6 +4124,12 @@
     "groupProps": "Properties",
     "groupCustom": "Custom fields",
     "groupActivity": "Activity",
+    "groupRules": "Filters in this group",
+    "group": "Group {n}",
+    "addGroup": "Add filter group",
+    "removeGroup": "Remove group {n}",
+    "removeGroupShort": "Remove group",
+    "groupEmpty": "Add a filter to this group. An empty group is not saved.",
     "fields": {
       "hasOpenDeal": "Has an open deal",
       "dealCount": "Number of deals",
