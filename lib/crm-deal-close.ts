@@ -72,3 +72,22 @@ export function closedOnCreate(input: { kind: StageKind; closeDate: string | nul
 export function closeDateAutoOf(pipeline: { close_date_auto?: number | null } | null | undefined): boolean {
   return pipeline?.close_date_auto !== 0;
 }
+
+/**
+ * Fecha de cierre que propone el alta de un deal, como HubSpot: el último día
+ * del mes de `today` (YYYY-MM-DD) para un deal abierto, y hoy para uno que se
+ * crea ganado o perdido (así cuenta como cerrado hoy, no en el futuro). Puro.
+ */
+export function defaultCloseDate(kind: StageKind, today: string): string {
+  if (kind !== 'open' || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return today;
+  const y = Number(today.slice(0, 4));
+  const m = Number(today.slice(5, 7));
+  // Día 0 del mes siguiente = último día de este mes (en UTC, sin corrimientos por zona).
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${today.slice(0, 7)}-${String(last).padStart(2, '0')}`;
+}
+
+/** Hoy (YYYY-MM-DD) en el reloj y la zona de quien mira (el navegador). */
+export function localToday(at: Date = new Date()): string {
+  return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+}

@@ -6,6 +6,7 @@ import { useRouter } from '@/i18n/navigation';
 import FormSection from '@/components/ui/FormSection';
 import AdvancedSection from '@/components/ui/AdvancedSection';
 import { createFormBody, creatableStages } from './formPayload';
+import { stageKind } from '@/lib/crm-deal-close';
 import CreateFormFields, { missingFromResponse, useMissingMessage, useMoreHint, type CreateFormOption } from './CreateFormFields';
 import { configuredFields, missingRequired, type ResolvedCreateField } from '@/lib/crm-create-form-shared';
 
@@ -73,6 +74,9 @@ export default function DealFullForm({ pipelines, form, more, people, me, baseCu
 
   const pipeline = pipelines.find((p) => p.id === pipelineId) ?? pipelines[0];
   const stages = creatableStages(pipeline);
+  // Etapa elegida (el select no tiene estado): propone la fecha de cierre según sea abierta, ganada o perdida.
+  const [stagePicked, setStagePicked] = useState<string | null>(null);
+  const stageNow = stages.find((s) => s.id === stagePicked) ?? stages[0];
 
   useEffect(() => {
     if (!needsContacts) return;
@@ -91,7 +95,7 @@ export default function DealFullForm({ pipelines, form, more, people, me, baseCu
     };
   }, [needsContacts]);
 
-  const ctx = { contacts, people, me, baseCurrency };
+  const ctx = { contacts, people, me, baseCurrency, dealStageKind: stageKind(stageNow) };
 
   async function onSubmit(fd: FormData) {
     const body: Record<string, unknown> = {
@@ -153,7 +157,7 @@ export default function DealFullForm({ pipelines, form, more, people, me, baseCu
           <label className="label" htmlFor="df-stage">
             {t('deals.form.stage')}
           </label>
-          <select id="df-stage" name="stageId" className="select" key={pipeline?.id} defaultValue={stages[0]?.id}>
+          <select id="df-stage" name="stageId" className="select" key={pipeline?.id} defaultValue={stages[0]?.id} onChange={(e) => setStagePicked(e.target.value)}>
             {stages.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}

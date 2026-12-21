@@ -816,6 +816,7 @@ export default function DealsBoard({
                 <DealForm
                   pipelineId={pipelineId}
                   stageId={col.stage.id}
+                  stageKind={col.stage.is_won ? 'won' : col.stage.is_lost ? 'lost' : 'open'}
                   onDone={() => {
                     setAddStageId(null);
                     router.refresh();
