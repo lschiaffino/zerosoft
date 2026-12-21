@@ -4280,5 +4280,14 @@
     "product": "forms",
     "kind": "idea",
     "parity": "native-integrations"
+  },
+  {
+    "title": "Track: Notify the assignee when an issue is due soon or overdue",
+    "description": "Linear notifies people when an issue's due date is near and when it is past due, if they keep that on in their notification settings (https://linear.app/docs/due-dates). Track showed overdue dates in red but never told anyone. First scope: an hourly check that notifies the assignee of an open issue the day before the due date (or on the day if it was set late) from 8 in their time zone, and once the day after if it is still open; claimed per issue, person and date so it never repeats; a switch in Track settings › Notifications; email and Slack follow the person's preferences.",
+    "product": "track",
+    "kind": "idea",
+    "parity": "due-date-notices",
+    "status": "done",
+    "changelog": "2026-12-21-0440-track-due-date-notices"
   }
 ]

@@ -306,7 +306,7 @@ describe('Track: avisos por email', () => {
     const u = await makeUser('pref');
     expect((await getNotifyPrefs(u.id)).emailMode).toBe('off');
     const saved = await setNotifyPrefs(u.id, { emailMode: 'digest', timezone: 'Europe/Madrid', locale: 'es' });
-    expect(saved).toEqual({ emailMode: 'digest', timezone: 'Europe/Madrid', locale: 'es' });
+    expect(saved).toEqual({ emailMode: 'digest', timezone: 'Europe/Madrid', locale: 'es', dueNotices: true });
   });
 
   it('inmediato: sale una vez, pasado un minuto, solo lo sin leer', async () => {

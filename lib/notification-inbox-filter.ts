@@ -175,6 +175,8 @@ export type InboxReason =
   | 'subissue'
   | 'relation'
   | 'reminder'
+  | 'due_soon'
+  | 'overdue'
   | 'triage'
   | 'sla_risk'
   | 'sla_breach'
@@ -237,6 +239,9 @@ export function inboxReason(n: ReasonInput): InboxReason {
     case 'relation':
       return 'relation';
     case 'track_reminder':
+      // Avisos de vencimiento (lib/track-due-notices.ts).
+      if (kind === 'overdue') return 'overdue';
+      if (kind === 'due_tomorrow' || kind === 'due_today') return 'due_soon';
       return 'reminder';
     case 'project_update':
       return 'project';

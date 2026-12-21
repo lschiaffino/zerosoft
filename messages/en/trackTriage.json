@@ -338,6 +338,9 @@
     "triage_owner": "{identifier} is waiting for triage",
     "sla_risk": "The SLA of {identifier} is at risk",
     "sla_breach": "The SLA of {identifier} was breached",
-    "agent_update": "{agent} updated {identifier}"
+    "agent_update": "{agent} updated {identifier}",
+    "due_tomorrow": "{identifier} is due tomorrow",
+    "due_today": "{identifier} is due today",
+    "overdue": "{identifier} is past its due date"
   }
 }
