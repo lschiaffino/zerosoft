@@ -166,7 +166,7 @@ export default function PushSettings({ locale }: { locale: string }) {
   const noTypes = enabled && types.length === 0;
   const status = state.enabled ? (here ? t('pushNotify.thisBrowser', { count: state.devices }) : t('pushNotify.otherBrowsers', { count: state.devices })) : null;
   return (
-    <div data-testid="track-push" data-state={state.enabled ? 'on' : 'off'} data-here={here ? '1' : '0'}>
+    <div className="track-push" data-testid="track-push" data-state={state.enabled ? 'on' : 'off'} data-here={here ? '1' : '0'}>
       <FormSection
         setting="track-push-notifications"
         title={title}
