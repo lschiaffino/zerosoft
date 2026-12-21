@@ -26,6 +26,7 @@ export async function syncAutoCycles(project: TrackProjectRow, today: string): P
   const plan = planAutoCycles(cycles, today, project.cycle_weeks ?? 2, project.cycle_name ?? '', {
     cooldownWeeks: project.cycle_cooldown ?? 0,
     upcoming: project.cycle_upcoming ?? 1,
+    startDay: project.cycle_start_day ?? null,
   });
   for (const c of plan) {
     // Vuelve a leer: si otro proceso ya creó uno en ese rango, no se pisa.
@@ -80,6 +81,7 @@ export async function rescheduleAutoCycles(project: TrackProjectRow, today: stri
     cooldownWeeks: project.cycle_cooldown ?? 0,
     // Los que tienen issues siempre tienen lugar.
     upcoming: Math.max(project.cycle_upcoming ?? 1, busy),
+    startDay: project.cycle_start_day ?? null,
   });
   // Lo que arranca hoy (sin uno en curso) lo crea syncAutoCycles; acá solo los próximos.
   const slots = plan.filter((c) => c.startAt > today);

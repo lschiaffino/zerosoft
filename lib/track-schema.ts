@@ -60,6 +60,8 @@ export const projectUpdateSchema = z.object({
   /** Semanas de enfriamiento entre cycles automáticos (0 = ninguno) y cuántos próximos tener creados. */
   cycleCooldown: z.number().int().min(0).max(4).optional(),
   cycleUpcoming: z.number().int().min(1).max(8).optional(),
+  /** Día de la semana en que empiezan los cycles automáticos (0 domingo a 6 sábado); null = cualquiera. */
+  cycleStartDay: z.number().int().min(0).max(6).nullable().optional(),
   /** Auto-cierre como Linear: el padre al terminar todos sus sub-issues, y los sub-issues al cerrar el padre. */
   autoCloseParent: z.boolean().optional(),
   autoCloseChildren: z.boolean().optional(),

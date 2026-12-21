@@ -117,6 +117,19 @@ export interface AutoCycleOptions {
   cooldownWeeks?: number;
   /** Cuántos cycles próximos tener ya creados (1 a 8), como "Upcoming cycles" de Linear. */
   upcoming?: number;
+  /** Día de la semana en que empiezan (0 domingo a 6 sábado), como el "start day" de Linear; null = cualquiera. */
+  startDay?: number | null;
+}
+
+/** Día de la semana (0 domingo) de una fecha YYYY-MM-DD. */
+export function weekdayOf(day: string): number {
+  const [y, m, d] = parts(day);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/** La primera fecha desde `day` (incluido) que cae en `weekday`. */
+export function onOrAfterWeekday(day: string, weekday: number): string {
+  return addDays(day, (weekday - weekdayOf(day) + 7) % 7);
 }
 
 const clampInt = (v: number | undefined, min: number, max: number, fallback: number) =>
@@ -129,11 +142,18 @@ const clampInt = (v: number | undefined, min: number, max: number, fallback: num
  * último terminó hace menos de `cooldownWeeks` semanas no se arranca ninguno
  * hasta que pase. Cada próximo empieza después del último más el
  * enfriamiento. Los nombres siguen la numeración ("Cycle 4" → "Cycle 5").
+ *
+ * Con día de inicio, cada próximo arranca ese día de la semana (el primero
+ * desde la fecha que le tocaba). El primero de todos arranca hoy y es más
+ * corto si hace falta, para que el siguiente caiga en el día de inicio; si
+ * ya hubo cycles, entre uno y otro no se arma uno corto: el próximo espera al
+ * día de inicio.
  */
 export function planAutoCycles(cycles: CycleSpan[], today: string, weeks: number, prefix: string, opts: AutoCycleOptions = {}): PlannedCycle[] {
   const length = clampInt(weeks || 2, 1, 8, 2) * 7;
   const cooldown = clampInt(opts.cooldownWeeks, 0, 4, 0) * 7;
   const upcoming = clampInt(opts.upcoming, 1, 8, 1);
+  const startDay = opts.startDay == null || !Number.isFinite(opts.startDay) ? null : clampInt(opts.startDay, 0, 6, 1);
   const label = prefix.trim() || 'Cycle';
   const numbers = cycles.map((c) => cycleNumber(c.name)).filter((n) => Number.isFinite(n));
   let n = numbers.length > 0 ? Math.max(...numbers) : cycles.length;
@@ -147,8 +167,10 @@ export function planAutoCycles(cycles: CycleSpan[], today: string, weeks: number
     .sort()
     .pop();
   const inCooldown = cooldown > 0 && lastEnded !== undefined && addDays(lastEnded, cooldown) >= today;
-  if (!hasActive && !inCooldown) {
-    let end = addDays(today, length - 1);
+  const waitsForStartDay = startDay !== null && lastEnded !== undefined && weekdayOf(today) !== startDay;
+  if (!hasActive && !inCooldown && !waitsForStartDay) {
+    // Con día de inicio, el siguiente cae en el día de inicio entre 6 días antes y el final normal.
+    let end = startDay === null ? addDays(today, length - 1) : addDays(onOrAfterWeekday(addDays(today, length - 6), startDay), -1);
     const nextStart = spans
       .filter((c) => c.start > today)
       .map((c) => c.start)
@@ -163,6 +185,7 @@ export function planAutoCycles(cycles: CycleSpan[], today: string, weeks: number
     const lastEnd = spans.map((c) => c.end).sort().pop() ?? today;
     let start = addDays(lastEnd, 1 + cooldown);
     if (start <= today) start = addDays(today, 1);
+    if (startDay !== null) start = onOrAfterWeekday(start, startDay);
     const end = addDays(start, length - 1);
     planned.push({ name: `${label} ${++n}`, startAt: start, endAt: end });
     spans.push({ start, end });

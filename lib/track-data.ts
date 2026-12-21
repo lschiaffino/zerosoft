@@ -598,6 +598,10 @@ export async function updateProject(
     fields.push('cycle_upcoming = ?');
     args.push(payload.cycleUpcoming);
   }
+  if (payload.cycleStartDay !== undefined) {
+    fields.push('cycle_start_day = ?');
+    args.push(payload.cycleStartDay);
+  }
   if (payload.autoCloseParent !== undefined) {
     fields.push('auto_close_parent = ?');
     args.push(payload.autoCloseParent ? 1 : 0);

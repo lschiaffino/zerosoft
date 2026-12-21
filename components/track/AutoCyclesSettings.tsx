@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { TrackProjectRow } from '@/lib/db';
 
 interface AutoCyclesSettingsProps {
@@ -14,20 +14,26 @@ interface AutoCyclesSettingsProps {
 const WEEKS = [1, 2, 3, 4, 6, 8];
 const COOLDOWN = [0, 1, 2, 3, 4];
 const UPCOMING = [1, 2, 3, 4, 6, 8];
+/** Lunes primero, como Linear; 0 = domingo. */
+const START_DAYS = [1, 2, 3, 4, 5, 6, 0];
 
 /**
  * Cycles automáticos del proyecto (arriba del panel de ciclos): activar,
  * duración en semanas, nombre, enfriamiento entre cycles y cuántos próximos
- * tener creados (como Linear). Al activarlos el server crea ya el actual y
+ * tener creados y día de inicio (como Linear). Al activarlos el server crea ya el actual y
  * el próximo; después el tick diario los mantiene y arrastra lo sin terminar.
  */
 export default function AutoCyclesSettings({ project, isAdmin, onSaved }: AutoCyclesSettingsProps) {
   const t = useTranslations('track');
+  const locale = useLocale();
+  // 2023-01-01 fue domingo: el día 1 + d cae en el día de la semana d.
+  const dayName = (d: number) => new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2023, 0, 1 + d));
   const [enabled, setEnabled] = useState(Boolean(project.cycle_auto));
   const [weeks, setWeeks] = useState(project.cycle_weeks ?? 2);
   const [prefix, setPrefix] = useState(project.cycle_name || t('autoCycles.defaultPrefix'));
   const [cooldown, setCooldown] = useState(project.cycle_cooldown ?? 0);
   const [upcoming, setUpcoming] = useState(project.cycle_upcoming ?? 1);
+  const [startDay, setStartDay] = useState<number | null>(project.cycle_start_day ?? null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<'saved' | 'error' | null>(null);
   const dirty =
@@ -35,11 +41,15 @@ export default function AutoCyclesSettings({ project, isAdmin, onSaved }: AutoCy
     weeks !== (project.cycle_weeks ?? 2) ||
     cooldown !== (project.cycle_cooldown ?? 0) ||
     upcoming !== (project.cycle_upcoming ?? 1) ||
+    startDay !== (project.cycle_start_day ?? null) ||
     prefix.trim() !== (project.cycle_name || t('autoCycles.defaultPrefix'));
   // Con los automáticos ya prendidos, cambiar duración, pausa o próximos vuelve a fechar los próximos.
   const replan =
     Boolean(project.cycle_auto) &&
-    (weeks !== (project.cycle_weeks ?? 2) || cooldown !== (project.cycle_cooldown ?? 0) || upcoming !== (project.cycle_upcoming ?? 1));
+    (weeks !== (project.cycle_weeks ?? 2) ||
+      cooldown !== (project.cycle_cooldown ?? 0) ||
+      upcoming !== (project.cycle_upcoming ?? 1) ||
+      startDay !== (project.cycle_start_day ?? null));
 
   async function save(nextEnabled = enabled) {
     if (!isAdmin || busy) return;
@@ -53,6 +63,7 @@ export default function AutoCyclesSettings({ project, isAdmin, onSaved }: AutoCy
         cycleWeeks: weeks,
         cycleCooldown: cooldown,
         cycleUpcoming: upcoming,
+        cycleStartDay: startDay,
         cycleName: prefix.trim() || t('autoCycles.defaultPrefix'),
       }),
     }).catch(() => null);
@@ -104,6 +115,30 @@ export default function AutoCyclesSettings({ project, isAdmin, onSaved }: AutoCy
                 </option>
               ))}
             </select>
+          </div>
+          <div className="ui-field">
+            <label className="label" htmlFor="track-auto-cycles-start-day">
+              {t('autoCycles.startDay')}
+            </label>
+            <select
+              id="track-auto-cycles-start-day"
+              className="select"
+              value={startDay ?? ''}
+              disabled={!isAdmin}
+              onChange={(e) => setStartDay(e.target.value === '' ? null : Number(e.target.value))}
+              aria-describedby="track-auto-cycles-start-day-help"
+              data-testid="track-auto-cycles-start-day"
+            >
+              <option value="">{t('autoCycles.anyDay')}</option>
+              {START_DAYS.map((d) => (
+                <option key={d} value={d}>
+                  {dayName(d)}
+                </option>
+              ))}
+            </select>
+            <p className="ui-help" id="track-auto-cycles-start-day-help">
+              {t('autoCycles.startDayHelp')}
+            </p>
           </div>
           <div className="ui-field">
             <label className="label" htmlFor="track-auto-cycles-cooldown">
