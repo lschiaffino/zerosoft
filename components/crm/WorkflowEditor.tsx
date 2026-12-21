@@ -12,6 +12,7 @@ import {
   DELAY_UNITS,
   MAX_BACKFILL_ENROLL,
   MAX_DATE_OFFSET_DAYS,
+  CREATE_RECORD_OBJECTS,
   MAX_DELAY_DAYS,
   MAX_FILTERS,
   MAX_BRANCH_PATHS,
@@ -77,6 +78,8 @@ export interface WorkflowEditorProps {
   scores?: Array<{ id: string; name: string; isPrimary: boolean }>;
   /** Pipelines de tickets con sus etapas (acción "Crear un ticket"). */
   ticketPipelines?: Array<{ id: string; name: string; stages: Option[] }>;
+  /** Objetos propios del workspace (acción "Crear un registro"). */
+  customObjects?: Option[];
   runs: WorkflowRunView[];
   canEdit?: boolean;
   /** Secreto con el que se firman los webhooks (solo owner/admin). */
@@ -106,6 +109,7 @@ export default function WorkflowEditor({
   owners = [],
   scores = [],
   ticketPipelines = [],
+  customObjects = [],
   runs,
   canEdit = true,
   webhookSecret = null,
@@ -149,7 +153,7 @@ export default function WorkflowEditor({
   // Asistente: inscribir también los registros que ya cumplen los criterios (W3).
   const [enrollExisting, setEnrollExisting] = useState(false);
 
-  const ctx: Ctx = { lists, sequences, forms, flows, pipelines, owners, scores, ticketPipelines, canEdit, idBase, showErrors, webhookSecret };
+  const ctx: Ctx = { lists, sequences, forms, flows, pipelines, owners, scores, ticketPipelines, customObjects, canEdit, idBase, showErrors, webhookSecret };
   const triggerLabel = (type: string) => (t.has(`triggerTypes.${type}`) ? t(`triggerTypes.${type}` as 'triggerTypes.manual') : type);
   const actionLabel = (type: string) => (t.has(`actionTypes.${type}`) ? t(`actionTypes.${type}` as 'actionTypes.webhook') : type);
 
@@ -726,6 +730,12 @@ export default function WorkflowEditor({
       return t(`delay.summary.${unit}` as 'delay.summary.days', { n: Number(c.amount) || 0 });
     }
     if (a.type === 'create_deal' || a.type === 'create_ticket') return safeString(c.name) ? `«${safeString(c.name)}»` : '';
+    if (a.type === 'create_record') {
+      const object = (CREATE_RECORD_OBJECTS as readonly string[]).includes(safeString(c.object)) ? safeString(c.object) : 'contact';
+      const label = object === 'custom' ? (customObjects.find((o) => o.id === safeString(c.objectId))?.name ?? '') : t(`createRecord.objects.${object}` as 'createRecord.objects.contact');
+      const named = safeString(object === 'contact' ? c.email : c.name);
+      return [label, named ? `«${named}»` : ''].filter(Boolean).join(' ');
+    }
     if (a.type === 'ai_step') {
       const mode = safeString(c.mode) || 'prompt';
       if (mode !== 'prompt') return t(`aiStep.modes.${mode}` as 'aiStep.modes.summary');
@@ -1529,6 +1539,90 @@ function ActionConfig({
             </Field>
           </div>
           <p className="ui-help">{t('createTicket.hint')}</p>
+        </div>
+      );
+    }
+    case 'create_record': {
+      const object = (CREATE_RECORD_OBJECTS as readonly string[]).includes(safeString(config.object)) ? safeString(config.object) : 'contact';
+      const text = (k: string, label: string, opts: { help?: string; data?: boolean } = {}) => (
+        <Field id={id(`r${k}`)} label={label} help={opts.help} error={reqMsg(k)}>
+          <input
+            id={id(`r${k}`)}
+            className={opts.data ? 'input data' : 'input'}
+            {...req(k, id(`r${k}`))}
+            value={safeString(config[k])}
+            onChange={(e) => onChange({ [k]: e.target.value })}
+            disabled={dis}
+            maxLength={300}
+            data-testid={`workflow-record-${k}`}
+          />
+        </Field>
+      );
+      return (
+        <div className="wf-config">
+          <div className="ui-fields-2">
+            <Field id={id('robject')} label={t('createRecord.object')} error={reqMsg('object')}>
+              <select
+                id={id('robject')}
+                className="select"
+                value={object}
+                // Cada objeto tiene sus campos: al cambiar se arranca de cero.
+                onChange={(e) =>
+                  onChange(
+                    e.target.value === 'contact'
+                      ? { object: 'contact', email: '', firstName: '', lastName: '', name: undefined, domain: undefined, objectId: undefined }
+                      : { object: e.target.value, name: '', email: undefined, firstName: undefined, lastName: undefined, domain: undefined, objectId: e.target.value === 'custom' ? (ctx.customObjects[0]?.id ?? '') : undefined },
+                  )
+                }
+                disabled={dis}
+                data-testid="workflow-record-object"
+              >
+                {CREATE_RECORD_OBJECTS.filter((o) => o !== 'custom' || ctx.customObjects.length || object === 'custom').map((o) => (
+                  <option key={o} value={o}>
+                    {t(`createRecord.objects.${o}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {object === 'custom' && (
+              <Field id={id('rcustom')} label={t('createRecord.customObject')} error={reqMsg('objectId')}>
+                <select
+                  id={id('rcustom')}
+                  className="select"
+                  {...req('objectId', id('rcustom'))}
+                  value={safeString(config.objectId)}
+                  onChange={(e) => onChange({ objectId: e.target.value })}
+                  disabled={dis}
+                  data-testid="workflow-record-custom-object"
+                >
+                  <option value="">{t('pick')}</option>
+                  {ctx.customObjects.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+          </div>
+          {object === 'contact' && (
+            <>
+              {text('email', t('createRecord.email'), { help: t('variablesHint'), data: true })}
+              <div className="ui-fields-2">
+                {text('firstName', t('createRecord.firstName'))}
+                {text('lastName', t('createRecord.lastName'))}
+              </div>
+            </>
+          )}
+          {object === 'company' && (
+            <div className="ui-fields-2">
+              {text('name', t('createRecord.companyName'), { help: t('variablesHint') })}
+              {text('domain', t('createRecord.domain'), { data: true })}
+            </div>
+          )}
+          {object === 'lead' && text('name', t('createRecord.leadName'), { help: t('createRecord.leadNameHint') })}
+          {object === 'custom' && text('name', t('createRecord.recordName'), { help: t('variablesHint') })}
+          <p className="ui-help">{t(`createRecord.hints.${object}` as 'createRecord.hints.contact')}</p>
         </div>
       );
     }

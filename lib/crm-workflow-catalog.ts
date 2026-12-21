@@ -1,6 +1,6 @@
 // Solo tipos: este módulo lo usa el editor (cliente) y crm-workflows toca la DB.
 import type { ActionType, TriggerType, WorkflowInput } from './crm-workflows';
-import { branchPathsMissing, delayMissing } from './crm-workflow-rules';
+import { branchPathsMissing, createRecordMissing, delayMissing } from './crm-workflow-rules';
 
 /**
  * Catálogo del editor de workflows: triggers y acciones agrupados (para los
@@ -32,6 +32,7 @@ export const ACTION_GROUPS: Array<{ key: 'basic' | 'advanced'; types: ActionType
       'rotate_owner',
       'create_deal',
       'create_ticket',
+      'create_record',
       'add_to_list',
       'remove_from_list',
       'enroll_in_sequence',
@@ -113,6 +114,8 @@ export function defaultActionConfig(type: ActionType): Record<string, unknown> {
       return { name: '{{contact.fullName}}', pipelineId: '', stageId: '' };
     case 'create_ticket':
       return { name: '{{contact.fullName}}', pipelineId: '', stageId: '', priority: '' };
+    case 'create_record':
+      return { object: 'contact', email: '', firstName: '', lastName: '' };
     case 'notify_user':
       return { recipients: 'owner', message: '' };
     default:
@@ -193,6 +196,8 @@ export function actionMissing(type: ActionType, config: Record<string, unknown> 
     case 'create_ticket':
       // Sin etapa, el ticket va a la primera etapa abierta del pipeline.
       return need('name', 'pipelineId');
+    case 'create_record':
+      return createRecordMissing(config);
     case 'enroll_in_sequence':
       return need('sequenceId');
     case 'run_flow':

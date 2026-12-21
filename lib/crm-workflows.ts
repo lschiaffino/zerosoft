@@ -5,6 +5,7 @@
 import { localized } from './notification-copy';
 import { createTicket, CRM_TICKET_PRIORITIES } from './crm-tickets';
 import { CrmRefError } from './crm-refs';
+import { createRecordFromWorkflow } from './crm-workflow-create-record';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createNotification } from './notifications';
 import { safeFetch } from './safe-fetch';
@@ -146,6 +147,7 @@ export const ACTION_TYPES = [
   'remove_from_list',
   'copy_property',
   'create_ticket',
+  'create_record',
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
@@ -1577,6 +1579,27 @@ async function executeAction(
           if (e instanceof CrmRefError && /^[a-z0-9_]{1,40}$/.test(e.code)) return { ok: false, type: action.type, error: e.code };
           throw e;
         }
+      }
+      case 'create_record': {
+        // Como "Crear registro" de HubSpot para contactos, empresas, leads y objetos
+        // propios: asociado al contacto, la empresa y el deal del registro, con su owner.
+        const source = primaryRecord(event, ctx, '');
+        const ownerRow = source
+          ? ((await getDb()
+              .prepare(`SELECT owner_id FROM ${RECORD_TABLE[source.entity]} WHERE id = ? AND user_id = ?`)
+              .get(source.id, userId)) as { owner_id: string | null } | undefined)
+          : undefined;
+        // Lo que se escribe lo ve todo el equipo: sin campos que alguien tiene ocultos.
+        const everyone = await contextForEveryone(userId, ctx);
+        const res = await createRecordFromWorkflow(userId, cfg, (tpl) => renderTemplate(tpl, everyone), {
+          contactId: ctx.contact?.id ?? null,
+          companyId: ctx.company?.id ?? null,
+          dealId: ctx.deal?.id ?? null,
+          ownerId: ownerRow?.owner_id ?? null,
+          enrolled: event.entity,
+        });
+        if (!res.ok) return { ok: false, type: action.type, error: res.error };
+        return { ok: true, type: action.type, result: { object: res.object, recordId: res.id } };
       }
       case 'remove_from_list': {
         const listId = safeString(cfg.listId);

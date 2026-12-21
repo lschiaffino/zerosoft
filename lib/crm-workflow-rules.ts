@@ -458,6 +458,34 @@ export function compareCondition(actualRaw: unknown, op: string, expectedRaw: un
   }
 }
 
+// ---------- Crear un registro ----------
+
+/**
+ * Objetos que crea la acción "Crear un registro" (create_record): contactos,
+ * empresas, leads y registros de un objeto propio (config.objectId). Los deals
+ * y los tickets tienen su propia acción.
+ */
+export const CREATE_RECORD_OBJECTS = ['contact', 'company', 'lead', 'custom'] as const;
+export type CreateRecordObject = (typeof CREATE_RECORD_OBJECTS)[number];
+
+/** Campos obligatorios vacíos de "Crear un registro" según el objeto. Puro. */
+export function createRecordMissing(config: Record<string, unknown>): string[] {
+  const empty = (k: string) => typeof config[k] !== 'string' || !(config[k] as string).trim();
+  switch (config.object) {
+    case 'contact':
+      return empty('email') ? ['email'] : [];
+    case 'company':
+      return empty('name') ? ['name'] : [];
+    case 'lead':
+      // Sin nombre, el lead toma el del contacto o la empresa del registro.
+      return [];
+    case 'custom':
+      return ['objectId', 'name'].filter(empty);
+    default:
+      return ['object'];
+  }
+}
+
 // ---------- Ramas con varios caminos ----------
 
 /**
