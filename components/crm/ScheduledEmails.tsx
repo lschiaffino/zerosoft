@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { ScheduledEmailView } from '@/lib/crm-email-scheduled';
+import { checkSendAt } from '@/lib/crm-email-schedule-shared';
 
 /** Valor de un datetime-local (hora de quien mira) para un instante. */
 function toLocalInput(iso: string): string {
@@ -101,11 +102,12 @@ export default function ScheduledEmails({
   }
 
   function saveTime(id: string) {
-    const at = new Date(editValue);
-    if (!editValue || Number.isNaN(at.getTime())) {
-      setError(errorText('send_at_invalid'));
+    const check = checkSendAt(editValue ? new Date(editValue) : null);
+    if (!check.ok) {
+      setError(errorText(check.error));
       return;
     }
+    const at = check.at;
     void act(
       id,
       () => fetch('/api/crm/emails/scheduled', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, sendAt: at.toISOString() }) }),

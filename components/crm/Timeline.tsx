@@ -11,7 +11,7 @@ import { Link, useRouter } from '@/i18n/navigation';
 import type { EmailThreadView } from '@/lib/crm-email';
 import { replyRecipients, resolveRecipients } from '@/lib/crm-email-recipients';
 import { FOLLOW_UP_DEFAULT, FOLLOW_UP_OPTIONS, followUpDueDate, isFollowUpOption, type FollowUpOption } from '@/lib/crm-followup';
-import { SEND_LATER_OPTIONS, isSendLaterOption, sendLaterAt, type SendLaterOption } from '@/lib/crm-email-schedule-shared';
+import { SEND_LATER_OPTIONS, checkSendAt, isSendLaterOption, sendLaterAt, type SendLaterOption } from '@/lib/crm-email-schedule-shared';
 import EmailThread from './EmailThread';
 import ScheduledEmails, { formatSendAt } from './ScheduledEmails';
 import CrmIcon, { type CrmIconName } from './CrmIcon';
@@ -801,12 +801,15 @@ export default function Timeline({
     setSendAtCustom('');
   }
 
-  /** La hora elegida para "Enviar más tarde" (null: sale ya; undefined: la fecha elegida no sirve). */
-  function chosenSendAt(): Date | null | undefined {
+  /**
+   * La hora elegida para "Enviar más tarde": null sale ya; un código de error si la fecha elegida no sirve (vacía,
+   * en el pasado o a más de un año), avisado antes de mandar nada.
+   */
+  function chosenSendAt(): Date | null | 'send_at_invalid' | 'send_at_past' | 'send_at_too_far' {
     if (sendWhen === 'now') return null;
     if (sendWhen !== 'custom') return sendLaterAt(sendWhen);
-    const d = sendAtCustom ? new Date(sendAtCustom) : null;
-    return d && !Number.isNaN(d.getTime()) ? d : undefined;
+    const check = checkSendAt(sendAtCustom ? new Date(sendAtCustom) : null);
+    return check.ok ? check.at : check.error;
   }
 
   async function submit(e: React.FormEvent) {
@@ -821,8 +824,8 @@ export default function Timeline({
         return;
       }
       const sendAt = chosenSendAt();
-      if (sendAt === undefined) {
-        setEmailError(errorText('send_at_invalid'));
+      if (typeof sendAt === 'string') {
+        setEmailError(errorText(sendAt));
         return;
       }
       setPosting(true);
@@ -1479,7 +1482,6 @@ export default function Timeline({
                       className="input"
                       type="datetime-local"
                       value={sendAtCustom}
-                      min={mounted ? nowLocalInput() : undefined}
                       onChange={(e) => setSendAtCustom(e.target.value)}
                       data-testid="timeline-email-send-at"
                     />

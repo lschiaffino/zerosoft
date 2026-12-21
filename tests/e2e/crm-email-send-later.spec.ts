@@ -159,13 +159,18 @@ test('fecha elegida: en el pasado se avisa; una válida se programa y se puede c
     await expect(form.locator('.form-error')).toBeVisible();
     expect(posts).toBe(0);
 
-    // En el pasado: el servidor no lo acepta y lo escrito queda.
+    // En el pasado: tampoco se manda nada, y lo escrito queda.
     await at.fill(await localInputIn(page, -60));
-    const rejected = page.waitForResponse((r) => r.url().endsWith('/api/crm/emails') && r.request().method() === 'POST');
     await form.getByTestId('timeline-composer-submit').click();
-    expect((await rejected).status()).toBe(400);
     await expect(form.locator('.form-error')).toBeVisible();
     await expect(form.getByTestId('timeline-subject')).toHaveValue(subject);
+    expect(posts).toBe(0);
+    // El servidor tampoco lo acepta.
+    const past = await ws.ctx.request.post('/api/crm/emails', {
+      data: { recordType: 'contact', recordId: ws.contact.id, to: ws.contactEmail, subject: 's', body: 'b', sendAt: new Date(Date.now() - 3_600_000).toISOString() },
+    });
+    expect(past.status()).toBe(400);
+    expect(((await past.json()) as { error: string }).error).toBe('send_at_past');
 
     // Una hora válida se programa.
     await at.fill(await localInputIn(page, 3 * 60));
