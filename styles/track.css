@@ -3728,6 +3728,8 @@ body:has(.track-bulk-bar) .track-undo-toasts { bottom: 72px; }
 /* Pestañas que no entran (390px): se desvanecen a la derecha para avisar que hay más. */
 @media (max-width: 640px) {
   .track-list-tabs .track-list-pagetabs { mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+  /* Avisos push en el teléfono: Guardar y "También en este navegador" con 40 px para el dedo, en todos los aspectos. */
+  .track-push .btn { --btn-h: 40px; min-height: 40px; }
 }
 
 /* Tablero: cards seleccionadas (X, Shift o ⌘ clic) se arrastran juntas. */

@@ -891,6 +891,7 @@
       "delay": "Delay",
       "rotate_owner": "Rotate owner",
       "create_deal": "Create a deal",
+      "create_ticket": "Create a ticket",
       "remove_from_list": "Remove from list",
       "copy_property": "Copy property value"
     },
@@ -1197,6 +1198,13 @@
       "amount": "Amount",
       "hint": "The deal is associated with the contact and company of the enrolled record, and gets the record owner."
     },
+    "createTicket": {
+      "name": "Ticket name",
+      "firstStage": "First open stage",
+      "priority": "Priority",
+      "noPriority": "No priority",
+      "hint": "The ticket is associated with the contact, company and deal of the enrolled record, and gets the record owner."
+    },
     "webhookSecret": "Signing secret",
     "webhookSecretHint": "Each request carries a zerosoft-signature header with the send time (t) and an HMAC-SHA256 of the time, a dot and the body, made with this secret (v1). Only owners and admins see it.",
     "webhookSignedHint": "Requests are signed with the zerosoft-signature header. Fields hidden from anyone in the workspace are never sent.",
@@ -1272,7 +1280,8 @@
       "mode": "Type of branch",
       "modes": {
         "if": "Yes / no (one condition)",
-        "paths": "Several branches (by one property value)"
+        "paths": "Several branches (by one property value)",
+        "criteria": "Several branches (each with its own property)"
       },
       "list": "Branches",
       "path": "Branch {n}",
@@ -1280,7 +1289,8 @@
       "add": "Add branch",
       "noneHint": "Records that match no branch follow this one.",
       "empty": "Add at least one branch.",
-      "hint": "Branches are checked in order and the record follows the first one that matches. Actions below choose the branch they run in."
+      "hint": "Branches are checked in order and the record follows the first one that matches. Actions below choose the branch they run in.",
+      "criteriaHint": "Branches are checked in order and the record follows the first one that matches. Each branch looks at its own property, on the record or its contact, company or deal. Actions below choose the branch they run in."
     }
   },
   "history": {

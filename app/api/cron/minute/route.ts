@@ -12,6 +12,7 @@ import { warmNoteEmbeddings } from '@/lib/notes-semantic';
 import { fireDocReminders } from '@/lib/docs-reminders';
 import { fireIssueReminders, sendImmediateTrackEmails } from '@/lib/track-notify';
 import { sendSlackNotifications } from '@/lib/track-slack-dm';
+import { sendTrackPushNotifications } from '@/lib/track-push';
 import { processImportJobs as processCrmImportJobs } from '@/lib/crm-import-jobs';
 import { processHubspotPreviews } from '@/lib/crm-hubspot-sync/preview';
 import { processHubspotInbound } from '@/lib/crm-hubspot-sync/inbound';
@@ -122,6 +123,8 @@ export async function GET(req: NextRequest) {
   const trackEmails = await sendImmediateTrackEmails({ limit: 200 }).catch(() => null);
   // Track: avisos por DM de Slack, cada uno por el Slack del workspace dueño del aviso (claim por persona en slack_cursor_at).
   const trackSlackDms = await sendSlackNotifications({ limit: 200 }).catch(() => null);
+  // Track: avisos push a los navegadores de cada persona (claim por persona en push_cursor_at).
+  const trackPush = await sendTrackPushNotifications({ limit: 200 }).catch(() => null);
   // Track: avisos de SLA en riesgo / vencido (claim por fila) y trabajo pendiente de agentes (claim por sesión).
   const trackSla = await runSlaChecks({ limit: 200 }).catch(() => null);
   const trackAgents = await processPendingAgentSessions({ limit: 10, budgetMs: 20_000 }).catch(() => null);
@@ -202,5 +205,5 @@ export async function GET(req: NextRequest) {
     .then((r) => r?.map(({ job, mode, status }) => ({ job, mode, status })) ?? null)
     .catch(() => null);
   const deployNotify = await deployNotifyRun;
-  return NextResponse.json({ status, deployNotify, maintenance, reminders: await reminders.json(), dueTasks, crmCalc, crmWorkflowWaits, crmScheduledEmails, taskReminders, webhookRetries, chatEmails, chatCampaigns, waArchive, waHistory, waMedia, waDelay, noteReminders, noteTasks, noteFiles, noteEmbeddings, docReminders, trackReminders, trackEmails, trackSlackDms, trackSla, trackAgents, trackIntegrations, linearSync, groups, inbox, fleet, crew, voice, crmAiRuns, docsEvents, docsSync, notionSync, rec, shopExpired, talk, talkRecaps, social, agentSitemaps, agentPages, agentSources, agentEmbeddings, flow, imports, crmExports, crmImports, crmHubspotPreviews, crmHubspotInbound, crmHubspotOutbound });
+  return NextResponse.json({ status, deployNotify, maintenance, reminders: await reminders.json(), dueTasks, crmCalc, crmWorkflowWaits, crmScheduledEmails, taskReminders, webhookRetries, chatEmails, chatCampaigns, waArchive, waHistory, waMedia, waDelay, noteReminders, noteTasks, noteFiles, noteEmbeddings, docReminders, trackReminders, trackEmails, trackSlackDms, trackPush, trackSla, trackAgents, trackIntegrations, linearSync, groups, inbox, fleet, crew, voice, crmAiRuns, docsEvents, docsSync, notionSync, rec, shopExpired, talk, talkRecaps, social, agentSitemaps, agentPages, agentSources, agentEmbeddings, flow, imports, crmExports, crmImports, crmHubspotPreviews, crmHubspotInbound, crmHubspotOutbound });
 }

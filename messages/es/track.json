@@ -2980,5 +2980,21 @@
       "copyBranch": "Copiar el nombre de la rama",
       "copyLink": "Copiar el link del issue"
     }
+  },
+  "pushNotify": {
+    "title": "Avisos push",
+    "help": "Recibí tus avisos de Track en esta computadora o en el teléfono, desde el navegador o la app instalada. Solo te afecta a vos.",
+    "serverOff": "Los avisos push no están configurados en este servidor.",
+    "enabled": "Mandarme avisos push",
+    "typesLabel": "Avisarme de",
+    "noTypes": "Elegí al menos uno, o apagá los avisos push.",
+    "thisBrowser": "{count, plural, one {Llegan a este navegador.} other {Llegan a este navegador y a otros, # en total.}}",
+    "otherBrowsers": "{count, plural, =0 {Todavía no llegan a ningún navegador.} one {Llegan a otro navegador, no a este.} other {Llegan a otros # navegadores, no a este.}}",
+    "addBrowser": "También en este navegador",
+    "denied": "El navegador bloqueó los avisos de este sitio. Permitilos en los ajustes del navegador y probá de nuevo.",
+    "unsupported": "Este navegador no puede recibir avisos push. En el teléfono, agregá zerosoft a la pantalla de inicio y prendelos desde ahí.",
+    "phoneHint": "En el teléfono, abrí zerosoft en Safari o Chrome, agregalo a la pantalla de inicio y prendé los avisos push desde la app instalada. Los avisos que ya leíste no se mandan.",
+    "error": "No se pudo guardar. Probá de nuevo.",
+    "loadError": "No se pudieron cargar tus ajustes de avisos push."
   }
 }

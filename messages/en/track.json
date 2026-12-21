@@ -2980,5 +2980,21 @@
       "copyBranch": "Copy git branch name",
       "copyLink": "Copy issue link"
     }
+  },
+  "pushNotify": {
+    "title": "Push notifications",
+    "help": "Get your Track notifications on this computer or phone, from the browser or the installed app. This only affects you.",
+    "serverOff": "Push notifications are not set up on this server.",
+    "enabled": "Send me push notifications",
+    "typesLabel": "Notify me about",
+    "noTypes": "Pick at least one, or turn push notifications off.",
+    "thisBrowser": "{count, plural, one {Arriving on this browser.} other {Arriving on this browser and others, # in total.}}",
+    "otherBrowsers": "{count, plural, =0 {No browser gets them yet.} one {Arriving on 1 other browser, not this one.} other {Arriving on # other browsers, not this one.}}",
+    "addBrowser": "Also on this browser",
+    "denied": "The browser blocked notifications for this site. Allow them in the browser settings and try again.",
+    "unsupported": "This browser can't receive push notifications. On a phone, add zerosoft to the home screen and turn them on from there.",
+    "phoneHint": "On a phone, open zerosoft in Safari or Chrome, add it to the home screen and turn push notifications on from the installed app. Notifications you already read are not sent.",
+    "error": "Could not save. Try again.",
+    "loadError": "Could not load your push settings."
   }
 }

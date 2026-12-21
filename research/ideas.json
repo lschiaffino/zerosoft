@@ -3920,7 +3920,9 @@
     "title": "Notes: Choose a default notebook for new notes and clips",
     "description": "Evernote lets you set a default notebook so every new note, email-to-note and web clip lands there unless you pick another (https://help.evernote.com/hc/en-us/articles/209005247). Our new notes go to the notebook currently open or to none, and the clip page and inbound email have no per-person default (lib/notes-prefs.ts has no default notebook, components/notes/NotesClipForm.tsx). People who capture from many places end up with a pile of unfiled notes they have to sort by hand. First scope: a 'Default notebook' setting in Notes settings, used by new notes made with no notebook open, by the clip page and by the inbound email address, with a move action when the notebook is deleted.\n\nPriority: medium. Effort: S. Compared with Evernote.",
     "product": "notes",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-21-1712-notes-default-notebook"
   },
   {
     "title": "Notes: Present a note as full-screen slides split by headings",

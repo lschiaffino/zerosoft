@@ -467,8 +467,12 @@ export function compareCondition(actualRaw: unknown, op: string, expectedRaw: un
  * condición, se revisan en orden, gana el primero que se cumple y, si ninguno,
  * sigue por "Ninguno se cumplió". Las acciones de abajo dicen en qué camino
  * corren con config.when = 'path:<id>' o 'none'.
+ *
+ * El modo 'criteria' es la rama "filtro Y/O" de HubSpot: igual que 'paths'
+ * (caminos en orden, el primero que se cumple, "ninguno"), pero cada camino
+ * mira su propia propiedad, del registro o de su contacto, empresa o deal.
  */
-export const BRANCH_MODES = ['if', 'paths'] as const;
+export const BRANCH_MODES = ['if', 'paths', 'criteria'] as const;
 export type BranchMode = (typeof BRANCH_MODES)[number];
 /** Caminos de una rama como máximo (más el de "ninguno"). */
 export const MAX_BRANCH_PATHS = 20;
@@ -479,17 +483,27 @@ export interface BranchPath {
   id: string;
   op: BranchOp;
   value?: string;
+  /** Solo en modo 'criteria': la entidad y la propiedad que mira este camino. */
+  entity?: ConditionEntity;
+  field?: string;
 }
 
 const PATH_ID_RE = /^[a-z0-9]{1,16}$/;
 
 export function branchMode(config: Record<string, unknown>): BranchMode {
-  return config.mode === 'paths' ? 'paths' : 'if';
+  return config.mode === 'paths' || config.mode === 'criteria' ? config.mode : 'if';
 }
+
+/** ¿La rama tiene caminos (por valor de una propiedad o cada uno con su propiedad)? Puro. */
+export function isPathsBranch(config: Record<string, unknown>): boolean {
+  return branchMode(config) !== 'if';
+}
+
 
 /** Caminos válidos de una rama (ids únicos, operador conocido, hasta MAX_BRANCH_PATHS). Puro. */
 export function branchPaths(config: Record<string, unknown>): BranchPath[] {
   if (!Array.isArray(config.paths)) return [];
+  const perPath = branchMode(config) === 'criteria';
   const out: BranchPath[] = [];
   const seen = new Set<string>();
   for (const p of config.paths) {
@@ -499,9 +513,31 @@ export function branchPaths(config: Record<string, unknown>): BranchPath[] {
     if (!PATH_ID_RE.test(id) || seen.has(id)) continue;
     seen.add(id);
     const op = (BRANCH_OPS as readonly string[]).includes(str(p.op)) ? (str(p.op) as BranchOp) : 'equals';
-    out.push(op === 'is_set' || op === 'is_not_set' ? { id, op } : { id, op, value: str(p.value).slice(0, 500) });
+    const path: BranchPath = op === 'is_set' || op === 'is_not_set' ? { id, op } : { id, op, value: str(p.value).slice(0, 500) };
+    if (perPath) {
+      path.entity = (CONDITION_ENTITIES as readonly string[]).includes(str(p.entity)) ? (str(p.entity) as ConditionEntity) : 'contact';
+      // Una columna o 'custom.<key>' (rowValue solo lee columnas conocidas o el JSON custom).
+      const field = str(p.field).trim().slice(0, 200);
+      if (field) path.field = field;
+    }
+    out.push(path);
   }
   return out;
+}
+
+/**
+ * Camino que toma un registro cuando cada camino mira su propiedad: el `when`
+ * del primero que se cumple, o NO_PATH. `valueOf` da el valor de la propiedad
+ * de ese camino (undefined si no hay registro: ese camino no se cumple). Puro.
+ */
+export function pickCriteriaPath(paths: readonly BranchPath[], valueOf: (p: BranchPath) => unknown): string {
+  for (const p of paths) {
+    if (!p.field) continue;
+    const v = valueOf(p);
+    if (v === undefined) continue;
+    if (compareCondition(v, p.op, p.value)) return pathWhen(p.id);
+  }
+  return NO_PATH;
 }
 
 /** Valor de `when` del camino (lo que guardan las acciones de abajo). */
@@ -566,7 +602,7 @@ export function pruneBranchWhens<A extends { type: string; config?: Record<strin
     if (!isPath && !isYesNo) return a;
     const s = branchSplitterIndex(actions, i);
     const splitter = s >= 0 ? actions[s] : null;
-    const paths = splitter && splitter.type === 'branch' && branchMode(splitter.config ?? {}) === 'paths' ? branchPaths(splitter.config ?? {}) : null;
+    const paths = splitter && splitter.type === 'branch' && isPathsBranch(splitter.config ?? {}) ? branchPaths(splitter.config ?? {}) : null;
     let keep: boolean;
     if (isPath) keep = !!paths && (when === NO_PATH || paths.some((p) => pathWhen(p.id) === when));
     else keep = !paths;
@@ -579,11 +615,13 @@ export function pruneBranchWhens<A extends { type: string; config?: Record<strin
  * comparan necesitan un valor (vacío solo con "está vacía"). Puro.
  */
 export function branchPathsMissing(config: Record<string, unknown>): string[] {
-  if (branchMode(config) !== 'paths') return [];
+  const mode = branchMode(config);
+  if (mode === 'if') return [];
   const raw = Array.isArray(config.paths) ? config.paths : [];
   if (!raw.length || raw.length > MAX_BRANCH_PATHS) return ['paths'];
   const paths = branchPaths(config);
   if (paths.length !== raw.length) return ['paths'];
+  if (mode === 'criteria' && paths.some((p) => !p.field)) return ['paths'];
   return paths.some((p) => p.op !== 'is_set' && p.op !== 'is_not_set' && !str(p.value).trim()) ? ['paths'] : [];
 }
 
@@ -606,6 +644,11 @@ export function conditionsReachOtherEntity(
       continue;
     }
     if (a.type !== 'branch') continue;
+    if (branchMode(a.config) === 'criteria') {
+      // Cada camino mira su entidad (sin entidad válida, branchPaths la deja en contacto).
+      if (branchPaths(a.config).some((p) => (p.entity ?? 'contact') !== entity)) return true;
+      continue;
+    }
     const e = str(a.config.entity) || 'contact';
     if (e !== entity) return true;
   }

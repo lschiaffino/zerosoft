@@ -891,6 +891,7 @@
       "delay": "Esperar",
       "rotate_owner": "Revezar responsável",
       "create_deal": "Criar um negócio",
+      "create_ticket": "Criar um ticket",
       "remove_from_list": "Remover de uma lista",
       "copy_property": "Copiar valor de propriedade"
     },
@@ -1197,6 +1198,13 @@
       "amount": "Valor",
       "hint": "O negócio fica associado ao contato e à empresa do registro inscrito, com o responsável do registro."
     },
+    "createTicket": {
+      "name": "Nome do ticket",
+      "firstStage": "Primeira etapa aberta",
+      "priority": "Prioridade",
+      "noPriority": "Sem prioridade",
+      "hint": "O ticket fica associado ao contato, à empresa e ao negócio do registro inscrito, e recebe o responsável do registro."
+    },
     "webhookSecret": "Segredo de assinatura",
     "webhookSecretHint": "Cada requisição leva o cabeçalho zerosoft-signature com a hora do envio (t) e um HMAC-SHA256 da hora, um ponto e o corpo, feito com este segredo (v1). Só owners e admins o veem.",
     "webhookSignedHint": "As requisições vão assinadas com o cabeçalho zerosoft-signature. Os campos ocultos para alguém do workspace nunca são enviados.",
@@ -1272,7 +1280,8 @@
       "mode": "Tipo de ramo",
       "modes": {
         "if": "Sim / não (uma condição)",
-        "paths": "Vários ramos (pelo valor de uma propriedade)"
+        "paths": "Vários ramos (pelo valor de uma propriedade)",
+        "criteria": "Vários ramos (cada um com sua propriedade)"
       },
       "list": "Ramos",
       "path": "Ramo {n}",
@@ -1280,7 +1289,8 @@
       "add": "Adicionar ramo",
       "noneHint": "Os registros que não atendem a nenhum ramo seguem por este.",
       "empty": "Adicione pelo menos um ramo.",
-      "hint": "Os ramos são verificados em ordem e o registro segue pelo primeiro que é atendido. As ações abaixo escolhem em qual ramo rodam."
+      "hint": "Os ramos são verificados em ordem e o registro segue pelo primeiro que é atendido. As ações abaixo escolhem em qual ramo rodam.",
+      "criteriaHint": "Os ramos são verificados em ordem e o registro segue pelo primeiro que é atendido. Cada ramo olha sua própria propriedade, do registro ou do seu contato, empresa ou negócio. As ações abaixo escolhem em qual ramo rodam."
     }
   },
   "history": {

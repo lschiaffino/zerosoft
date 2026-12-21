@@ -18,7 +18,7 @@ import { rateLimit } from './rate-limit';
 import { saveUpload, UploadError, MAX_UPLOAD_SIZE } from './uploads';
 import type { DocsBlock } from './docs-types';
 import { createNote, listNotebooks, type NoteOwner } from './notes';
-import { ensureNotePrefsRow } from './notes-prefs';
+import { ensureNotePrefsRow, getDefaultNotebookId } from './notes-prefs';
 import { noteEventPayload } from './notes-types';
 
 export const NOTES_EMAIL_DAILY = 200;
@@ -142,7 +142,8 @@ export async function processNotesInbound(token: string, email: NotesInboundEmai
     const skipped = missing.length ? [notSaved.replace('{names}', missing.join(', '))] : [];
     const note = await createNote(owner, {
       title: parsed.title,
-      notebook_id: notebook?.id ?? null,
+      // "@libreta" en el asunto manda; si no, la libreta por defecto de la persona.
+      notebook_id: notebook?.id ?? (await getDefaultNotebookId(owner)),
       tags: parsed.tags,
       content: [
         ...emailBlocks(email.from, email.text),

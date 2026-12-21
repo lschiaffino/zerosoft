@@ -3,6 +3,8 @@
  * Server-only.
  */
 import { localized } from './notification-copy';
+import { createTicket, CRM_TICKET_PRIORITIES } from './crm-tickets';
+import { CrmRefError } from './crm-refs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createNotification } from './notifications';
 import { safeFetch } from './safe-fetch';
@@ -30,6 +32,8 @@ import {
   addMinutes,
   branchMode,
   branchPaths,
+  isPathsBranch,
+  pickCriteriaPath,
   parseBranchTaken,
   pickBranchPath,
   whenAllows,
@@ -141,6 +145,7 @@ export const ACTION_TYPES = [
   'create_deal',
   'remove_from_list',
   'copy_property',
+  'create_ticket',
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
@@ -1538,6 +1543,41 @@ async function executeAction(
         if (!res.ok) return { ok: false, type: action.type, error: res.reason };
         return { ok: true, type: action.type, result: { dealId: res.deal.id } };
       }
+      case 'create_ticket': {
+        // Como "Crear registro › Ticket" de HubSpot: asociado al contacto, la
+        // empresa y el deal del registro inscripto, con su owner.
+        const pipelineId = safeString(cfg.pipelineId);
+        const stageId = safeString(cfg.stageId);
+        // El nombre lo ve quien vea el ticket: sin campos que alguien tiene ocultos.
+        const name = renderTemplate(safeString(cfg.name), await contextForEveryone(userId, ctx)).trim().slice(0, 300);
+        if (!name || !pipelineId) return { ok: false, type: action.type, error: 'missing_field' };
+        const priority = (CRM_TICKET_PRIORITIES as readonly string[]).includes(safeString(cfg.priority))
+          ? (safeString(cfg.priority) as (typeof CRM_TICKET_PRIORITIES)[number])
+          : '';
+        const source = primaryRecord(event, ctx, '');
+        const ownerRow = source
+          ? ((await getDb()
+              .prepare(`SELECT owner_id FROM ${RECORD_TABLE[source.entity]} WHERE id = ? AND user_id = ?`)
+              .get(source.id, userId)) as { owner_id: string | null } | undefined)
+          : undefined;
+        try {
+          const ticket = await createTicket(userId, {
+            name,
+            pipelineId,
+            stageId: stageId || undefined,
+            priority,
+            ownerId: ownerRow?.owner_id ?? null,
+            contactId: ctx.contact?.id ?? null,
+            companyId: ctx.company?.id ?? null,
+            dealId: ctx.deal?.id ?? null,
+          });
+          return { ok: true, type: action.type, result: { ticketId: ticket.id } };
+        } catch (e) {
+          // Pipeline o etapa borrados, o un owner que ya no está: código corto, sin datos.
+          if (e instanceof CrmRefError && /^[a-z0-9_]{1,40}$/.test(e.code)) return { ok: false, type: action.type, error: e.code };
+          throw e;
+        }
+      }
       case 'remove_from_list': {
         const listId = safeString(cfg.listId);
         if (!listId) return { ok: false, type: action.type, error: 'missing_list' };
@@ -1716,17 +1756,29 @@ async function branchValue(
   event: WorkflowEvent,
   ctx: ActionContext,
 ): Promise<{ value: unknown } | null> {
-  const entity = (safeString(cfg.entity) || 'contact') as 'contact' | 'company' | 'deal';
   const field = safeString(cfg.field);
+  if (!field) return null;
+  const row = await branchRow(userId, safeString(cfg.entity) || 'contact', event, ctx);
+  if (!row) return null;
+  return { value: rowValue(row, field) };
+}
+
+/** Fila del registro inscripto o de su contacto, empresa o deal (del workspace), o null. */
+async function branchRow(
+  userId: string,
+  entityRaw: string,
+  event: WorkflowEvent,
+  ctx: ActionContext,
+): Promise<Record<string, unknown> | null> {
+  const entity = entityRaw === 'company' || entityRaw === 'deal' ? entityRaw : 'contact';
   const id =
     entity === event.entity ? event.entityId : entity === 'contact' ? ctx.contact?.id : entity === 'company' ? ctx.company?.id : ctx.deal?.id;
-  if (!id || !field) return null;
+  if (!id) return null;
   const table = entity === 'contact' ? 'crm_contacts' : entity === 'company' ? 'crm_companies' : 'crm_deals';
   const row = (await getDb().prepare(`SELECT * FROM ${table} WHERE id = ? AND user_id = ?`).get(id, userId)) as
     | Record<string, unknown>
     | undefined;
-  if (!row) return null;
-  return { value: rowValue(row, field) };
+  return row ?? null;
 }
 
 /**
@@ -1740,9 +1792,24 @@ async function evaluateBranchPaths(
   ctx: ActionContext,
 ): Promise<{ taken: string; path?: number }> {
   const paths = branchPaths(cfg);
-  const found = await branchValue(userId, cfg, event, ctx);
-  if (!found) return { taken: NO_PATH };
-  const taken = pickBranchPath(paths, found.value);
+  let taken: string;
+  if (branchMode(cfg) === 'criteria') {
+    // Cada camino mira su propiedad: una lectura por entidad, no por camino.
+    const rows = new Map<string, Record<string, unknown> | null>();
+    for (const p of paths) {
+      const e = p.entity ?? 'contact';
+      if (!rows.has(e)) rows.set(e, await branchRow(userId, e, event, ctx));
+    }
+    taken = pickCriteriaPath(paths, (p) => {
+      const row = rows.get(p.entity ?? 'contact');
+      // Con registro, una propiedad sin valor cuenta como vacía ("está vacía" se cumple).
+      return row && p.field ? (rowValue(row, p.field) ?? null) : undefined;
+    });
+  } else {
+    const found = await branchValue(userId, cfg, event, ctx);
+    if (!found) return { taken: NO_PATH };
+    taken = pickBranchPath(paths, found.value);
+  }
   const index = paths.findIndex((p) => `path:${p.id}` === taken);
   return index >= 0 ? { taken, path: index + 1 } : { taken: NO_PATH };
 }
@@ -1872,7 +1939,7 @@ async function executeRun(
     }
     steps++;
     if (action.type === 'branch') {
-      if (branchMode(action.config) === 'paths') {
+      if (isPathsBranch(action.config)) {
         const picked = await evaluateBranchPaths(userId, action.config, event, ctx).catch(() => ({ taken: NO_PATH, path: undefined }));
         branch = picked.taken;
         push(
