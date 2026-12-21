@@ -542,13 +542,16 @@ test('cabecera y campo de la conversación de WhatsApp: todas las acciones de In
   // Menú "…": el resto, sin pasar por un diálogo.
   const more = actions.getByRole('button', { name: 'More actions' });
   await more.click();
-  for (const name of ['Mark unread', 'Pin', 'Help me write', 'Mute for 8 hours', 'Mute for a week', 'Rename chat', 'Remove from Inbox']) {
+  for (const name of ['Mark unread', 'Pin', 'Help me write', 'Rename chat', 'Remove from Inbox']) {
     await expect(page.getByRole('menuitem', { name, exact: true })).toBeVisible();
   }
   await page.getByRole('menuitem', { name: 'Pin', exact: true }).click();
   await expect(actions.getByRole('img', { name: 'Pinned' })).toBeVisible();
+  // Silenciar abre el cuadro de duración (8 horas elegido), como en Lines.
   await more.click();
-  await page.getByRole('menuitem', { name: 'Mute for 8 hours' }).click();
+  await page.getByTestId('menu-mute').click();
+  await page.getByTestId('mute-confirm').click();
+  await expect(page.locator('dialog[data-testid="mute-dialog"][open]')).toBeHidden();
   await more.click();
   await expect(page.getByRole('menuitem', { name: 'Unmute' })).toBeVisible();
   await page.keyboard.press('Escape');
