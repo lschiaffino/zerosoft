@@ -85,11 +85,13 @@ test('Cycles automáticos: enfriamiento y próximos se guardan y crean los cycle
   const row = (await sql('SELECT cycle_auto, cycle_weeks, cycle_cooldown, cycle_upcoming FROM track_projects WHERE id = ?', [team.id]))[0];
   expect([row?.cycle_auto, row?.cycle_cooldown, row?.cycle_upcoming]).toEqual([1, 1, 3]);
   const weeks = Number(row?.cycle_weeks);
-  // El actual y 3 próximos; entre el fin de uno y el comienzo del siguiente, una semana de pausa.
+  // El actual y 3 próximos. Al prender (sin pausa todavía) ya quedó creado el
+  // siguiente pegado al actual; los que se crean después de elegir la pausa
+  // empiezan una semana después del fin del anterior.
   await expect.poll(async () => (await sql('SELECT id FROM track_cycles WHERE project_id = ?', [team.id])).length).toBe(4);
   const cycles = await sql('SELECT start_at, end_at FROM track_cycles WHERE project_id = ? ORDER BY start_at', [team.id]);
   for (let i = 1; i < cycles.length; i++) {
-    expect(dayNumber(String(cycles[i].start_at)) - dayNumber(String(cycles[i - 1].end_at))).toBe(8);
+    expect(dayNumber(String(cycles[i].start_at)) - dayNumber(String(cycles[i - 1].end_at))).toBe(i === 1 ? 1 : 8);
     expect(dayNumber(String(cycles[i].end_at)) - dayNumber(String(cycles[i].start_at))).toBe(weeks * 7 - 1);
   }
 
