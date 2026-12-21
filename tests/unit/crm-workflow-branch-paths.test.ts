@@ -87,7 +87,8 @@ describe('rama con varios caminos: reglas puras', () => {
   });
 
   it('limpia el "when" que apunta a un camino que ya no está o a otro tipo de rama', () => {
-    const actions = [
+    type A = { type: string; config: Record<string, unknown> };
+    const actions: A[] = [
       branch({ paths: [{ id: 'a', op: 'equals', value: 'x' }] }),
       { type: 'create_task', config: { when: 'path:a' } },
       { type: 'create_task', config: { when: 'path:gone' } },
@@ -95,7 +96,7 @@ describe('rama con varios caminos: reglas puras', () => {
       { type: 'create_task', config: { when: 'yes' } },
     ];
     expect(pruneBranchWhens(actions).map((a) => a.config.when)).toEqual([undefined, 'path:a', '', 'none', '']);
-    const ifElse = [{ type: 'branch', config: { field: 'city' } }, { type: 'create_task', config: { when: 'path:a' } }, { type: 'create_task', config: { when: 'no' } }];
+    const ifElse: A[] = [{ type: 'branch', config: { field: 'city' } }, { type: 'create_task', config: { when: 'path:a' } }, { type: 'create_task', config: { when: 'no' } }];
     expect(pruneBranchWhens(ifElse).map((a) => a.config.when)).toEqual([undefined, '', 'no']);
   });
 
