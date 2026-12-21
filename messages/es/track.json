@@ -1382,7 +1382,8 @@
       "attachments": "Links",
       "initiatives": "Initiatives",
       "documents": "Documentos",
-      "views": "Vistas"
+      "views": "Vistas",
+      "templates": "Plantillas"
     },
     "already": "{count, plural, one {# issue ya se importó antes y se va a saltear.} other {# issues ya se importaron antes y se van a saltear.}}",
     "truncated": "La fuente tiene más issues de los que entran en un import. El resto quedó afuera.",
@@ -1428,7 +1429,8 @@
       "read_initiatives": "Leyendo initiatives",
       "read_documents": "Leyendo documentos",
       "read_labels": "Leyendo labels",
-      "read_views": "Leyendo vistas guardadas"
+      "read_views": "Leyendo vistas guardadas",
+      "read_templates": "Leyendo plantillas de issue"
     },
     "doneTitle": "Import terminado.",
     "doneSummary": "{issues, plural, one {# issue} other {# issues}} y {comments, plural, one {# comentario} other {# comentarios}} importados, {skipped, number} salteados.",
@@ -1452,7 +1454,8 @@
       "plans": "{count, plural, one {# project} other {# projects}}",
       "initiatives": "{count, plural, one {# initiative} other {# initiatives}}",
       "documents": "{count, plural, one {# documento} other {# documentos}}",
-      "views": "{count, plural, one {# vista guardada} other {# vistas guardadas}}"
+      "views": "{count, plural, one {# vista guardada} other {# vistas guardadas}}",
+      "templates": "{count, plural, one {# plantilla de issue} other {# plantillas de issue}}"
     },
     "jiraSite": "Sitio de Jira",
     "jiraEmail": "Email de la cuenta de Atlassian",

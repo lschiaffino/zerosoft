@@ -71,6 +71,7 @@ interface Preview {
   initiatives?: number;
   documents?: number;
   views?: number;
+  templates?: number;
   triage?: number;
   archived?: number;
   projects: Array<{ name: string; issues: number; existing: string | null }>;
@@ -92,6 +93,7 @@ interface Report {
   documents?: number;
   views?: number;
   viewsPartial?: number;
+  templates?: number;
   planUpdates?: number;
   relations?: number;
   planDependencies?: number;
@@ -511,6 +513,7 @@ function PreviewView({ job, onConfirm, onCancel }: { job: ImportJobView; onConfi
         {(p.initiatives ?? 0) > 0 && <ImportStat value={p.initiatives ?? 0} label={t('stat.initiatives')} />}
         {(p.documents ?? 0) > 0 && <ImportStat value={p.documents ?? 0} label={t('stat.documents')} />}
         {(p.views ?? 0) > 0 && <ImportStat value={p.views ?? 0} label={t('stat.views')} />}
+        {(p.templates ?? 0) > 0 && <ImportStat value={p.templates ?? 0} label={t('stat.templates')} />}
         <ImportStat value={p.labels.total} label={t('stat.labels')} />
         <ImportStat value={p.cycles} label={t('stat.cycles')} />
         <ImportStat value={p.milestones} label={t('stat.milestones')} />
@@ -726,6 +729,7 @@ function DoneView({ job, onAgain }: { job: ImportJobView; onAgain: () => void })
     ['initiatives', r.initiativesCreated ?? 0],
     ['documents', r.documents ?? 0],
     ['views', r.views ?? 0],
+    ['templates', r.templates ?? 0],
     ['milestones', r.milestonesCreated],
     ['planDependencies', r.planDependencies ?? 0],
   ] as const;
