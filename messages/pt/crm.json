@@ -891,6 +891,7 @@
       "delay": "Esperar",
       "rotate_owner": "Revezar responsável",
       "create_deal": "Criar um negócio",
+      "create_ticket": "Criar um ticket",
       "remove_from_list": "Remover de uma lista",
       "copy_property": "Copiar valor de propriedade"
     },
@@ -1196,6 +1197,13 @@
       "stage": "Etapa",
       "amount": "Valor",
       "hint": "O negócio fica associado ao contato e à empresa do registro inscrito, com o responsável do registro."
+    },
+    "createTicket": {
+      "name": "Nome do ticket",
+      "firstStage": "Primeira etapa aberta",
+      "priority": "Prioridade",
+      "noPriority": "Sem prioridade",
+      "hint": "O ticket fica associado ao contato, à empresa e ao negócio do registro inscrito, e recebe o responsável do registro."
     },
     "webhookSecret": "Segredo de assinatura",
     "webhookSecretHint": "Cada requisição leva o cabeçalho zerosoft-signature com a hora do envio (t) e um HMAC-SHA256 da hora, um ponto e o corpo, feito com este segredo (v1). Só owners e admins o veem.",

@@ -31,6 +31,7 @@ export const ACTION_GROUPS: Array<{ key: 'basic' | 'advanced'; types: ActionType
       'copy_property',
       'rotate_owner',
       'create_deal',
+      'create_ticket',
       'add_to_list',
       'remove_from_list',
       'enroll_in_sequence',
@@ -110,6 +111,8 @@ export function defaultActionConfig(type: ActionType): Record<string, unknown> {
       return { ownerIds: [] };
     case 'create_deal':
       return { name: '{{contact.fullName}}', pipelineId: '', stageId: '' };
+    case 'create_ticket':
+      return { name: '{{contact.fullName}}', pipelineId: '', stageId: '', priority: '' };
     case 'notify_user':
       return { recipients: 'owner', message: '' };
     default:
@@ -187,6 +190,9 @@ export function actionMissing(type: ActionType, config: Record<string, unknown> 
       return Array.isArray(config.ownerIds) && config.ownerIds.length ? [] : ['ownerIds'];
     case 'create_deal':
       return need('name', 'pipelineId', 'stageId');
+    case 'create_ticket':
+      // Sin etapa, el ticket va a la primera etapa abierta del pipeline.
+      return need('name', 'pipelineId');
     case 'enroll_in_sequence':
       return need('sequenceId');
     case 'run_flow':

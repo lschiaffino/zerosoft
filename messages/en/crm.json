@@ -891,6 +891,7 @@
       "delay": "Delay",
       "rotate_owner": "Rotate owner",
       "create_deal": "Create a deal",
+      "create_ticket": "Create a ticket",
       "remove_from_list": "Remove from list",
       "copy_property": "Copy property value"
     },
@@ -1196,6 +1197,13 @@
       "stage": "Stage",
       "amount": "Amount",
       "hint": "The deal is associated with the contact and company of the enrolled record, and gets the record owner."
+    },
+    "createTicket": {
+      "name": "Ticket name",
+      "firstStage": "First open stage",
+      "priority": "Priority",
+      "noPriority": "No priority",
+      "hint": "The ticket is associated with the contact, company and deal of the enrolled record, and gets the record owner."
     },
     "webhookSecret": "Signing secret",
     "webhookSecretHint": "Each request carries a zerosoft-signature header with the send time (t) and an HMAC-SHA256 of the time, a dot and the body, made with this secret (v1). Only owners and admins see it.",

@@ -59,6 +59,7 @@ const ENTITIES = ['contact', 'company', 'deal'] as const;
 /** Disparadores "registro actualizado" que aceptan propiedad y valor (lib/crm-workflows PROPERTY_TRIGGERS). */
 const PROPERTY_TRIGGERS: readonly string[] = ['contact_updated', 'company_updated', 'deal_updated'];
 const ACTIVITY_TYPES = ['note', 'call', 'meeting', 'email', 'task'] as const;
+const TICKET_PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
 
 type Option = { id: string; name: string };
 
@@ -74,6 +75,8 @@ export interface WorkflowEditorProps {
   owners?: Array<{ id: string; label: string }>;
   /** Lead scores del workspace (trigger "Score cambió"). */
   scores?: Array<{ id: string; name: string; isPrimary: boolean }>;
+  /** Pipelines de tickets con sus etapas (acción "Crear un ticket"). */
+  ticketPipelines?: Array<{ id: string; name: string; stages: Option[] }>;
   runs: WorkflowRunView[];
   canEdit?: boolean;
   /** Secreto con el que se firman los webhooks (solo owner/admin). */
@@ -102,6 +105,7 @@ export default function WorkflowEditor({
   pipelines = [],
   owners = [],
   scores = [],
+  ticketPipelines = [],
   runs,
   canEdit = true,
   webhookSecret = null,
@@ -145,7 +149,7 @@ export default function WorkflowEditor({
   // Asistente: inscribir también los registros que ya cumplen los criterios (W3).
   const [enrollExisting, setEnrollExisting] = useState(false);
 
-  const ctx: Ctx = { lists, sequences, forms, flows, pipelines, owners, scores, canEdit, idBase, showErrors, webhookSecret };
+  const ctx: Ctx = { lists, sequences, forms, flows, pipelines, owners, scores, ticketPipelines, canEdit, idBase, showErrors, webhookSecret };
   const triggerLabel = (type: string) => (t.has(`triggerTypes.${type}`) ? t(`triggerTypes.${type}` as 'triggerTypes.manual') : type);
   const actionLabel = (type: string) => (t.has(`actionTypes.${type}`) ? t(`actionTypes.${type}` as 'actionTypes.webhook') : type);
 
@@ -721,7 +725,7 @@ export default function WorkflowEditor({
       const unit = (DELAY_UNITS as readonly string[]).includes(safeString(c.unit)) ? safeString(c.unit) : 'days';
       return t(`delay.summary.${unit}` as 'delay.summary.days', { n: Number(c.amount) || 0 });
     }
-    if (a.type === 'create_deal') return safeString(c.name) ? `«${safeString(c.name)}»` : '';
+    if (a.type === 'create_deal' || a.type === 'create_ticket') return safeString(c.name) ? `«${safeString(c.name)}»` : '';
     if (a.type === 'ai_step') {
       const mode = safeString(c.mode) || 'prompt';
       if (mode !== 'prompt') return t(`aiStep.modes.${mode}` as 'aiStep.modes.summary');
@@ -1473,6 +1477,58 @@ function ActionConfig({
             <span>{t('rotate.onlyUnowned')}</span>
           </label>
           <p className="ui-help">{t('rotate.hint')}</p>
+        </div>
+      );
+    }
+    case 'create_ticket': {
+      const pipelineId = safeString(config.pipelineId);
+      const pipeline = ctx.ticketPipelines.find((p) => p.id === pipelineId);
+      return (
+        <div className="wf-config">
+          <Field id={id('tname')} label={t('createTicket.name')} help={t('variablesHint')} error={reqMsg('name')}>
+            <input id={id('tname')} className="input" {...req('name', id('tname'))} value={safeString(config.name)} onChange={(e) => onChange({ name: e.target.value })} disabled={dis} data-testid="workflow-ticket-name" />
+          </Field>
+          <div className="wf-config-3">
+            <Field id={id('tpipe')} label={t('createDeal.pipeline')} error={reqMsg('pipelineId')}>
+              <select
+                id={id('tpipe')}
+                className="select"
+                {...req('pipelineId', id('tpipe'))}
+                value={pipelineId}
+                onChange={(e) => onChange({ pipelineId: e.target.value, stageId: '' })}
+                disabled={dis}
+                data-testid="workflow-ticket-pipeline"
+              >
+                <option value="">{t('pick')}</option>
+                {ctx.ticketPipelines.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field id={id('tstage')} label={t('createDeal.stage')}>
+              <select id={id('tstage')} className="select" value={safeString(config.stageId)} onChange={(e) => onChange({ stageId: e.target.value })} disabled={dis || !pipeline} data-testid="workflow-ticket-stage">
+                <option value="">{t('createTicket.firstStage')}</option>
+                {pipeline?.stages.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field id={id('tprio')} label={t('createTicket.priority')}>
+              <select id={id('tprio')} className="select" value={safeString(config.priority)} onChange={(e) => onChange({ priority: e.target.value })} disabled={dis} data-testid="workflow-ticket-priority">
+                <option value="">{t('createTicket.noPriority')}</option>
+                {TICKET_PRIORITIES.map((p) => (
+                  <option key={p} value={p}>
+                    {tc(`tickets.priority.${p}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <p className="ui-help">{t('createTicket.hint')}</p>
         </div>
       );
     }
