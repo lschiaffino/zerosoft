@@ -137,10 +137,10 @@ test('Track push: prender en este navegador, elegir tipos y el aviso de un issue
       await expect(p.getByTestId('track-push')).toHaveAttribute('data-state', 'off', { timeout: 15_000 });
     }).toPass({ timeout: 120_000 });
     const section = p.getByTestId('track-push');
-    await expect(p.getByTestId('track-push-types')).toBeDisabled();
+    await expect(p.getByTestId('track-push-type-assigned')).toBeDisabled();
     await looks(p, 1280, 'off', controls(p));
     await p.getByTestId('track-push-enabled').check();
-    await expect(p.getByTestId('track-push-types')).toBeEnabled();
+    await expect(p.getByTestId('track-push-type-assigned')).toBeEnabled();
     for (const ty of ['comments', 'status', 'reminders']) await p.getByTestId(`track-push-type-${ty}`).uncheck();
     const saved = p.waitForResponse((r) => new URL(r.url()).pathname === API && r.request().method() === 'PUT');
     await section.locator('button[type="submit"]').click();
