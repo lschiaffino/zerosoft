@@ -55,7 +55,7 @@ import { ZERO_VIEWS } from '@/lib/inbox/zero-rules';
 import '@/lib/ui/focus-on-open';
 import { useOnChatSent } from '@/lib/ui/chat-sent';
 import AgentsRow, { type AgentsRowProps } from '@/components/fleet/AgentsRow';
-import { useBackLayer, useMediaQuery } from '@/components/groups/wa/backLayer';
+import { TOUCH_QUERY, useBackLayer, useMediaQuery } from '@/components/groups/wa/backLayer';
 import { useConversationZoom } from '@/components/groups/wa/useConversationZoom';
 import { useScrollEdges } from '@/components/groups/wa/useScrollEdges';
 import { useWaShortcuts } from '@/components/groups/wa/wa-shortcuts';
@@ -225,6 +225,8 @@ export default function InboxApp(props: {
   const [detailErr, setDetailErr] = useState('');
   const [listErr, setListErr] = useState(false);
   const [q, setQ] = useState('');
+  // En el teléfono no hay tecla "/": el campo dice solo "Buscar".
+  const touch = useMediaQuery(TOUCH_QUERY);
   // Resumen del día (lib/daily-brief.ts): se pide una vez; la tarjeta va donde esté la lista.
   const brief = useDailyBrief('/api/inbox/brief', props.initialBrief, props.briefEnabled ?? false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -1747,7 +1749,7 @@ export default function InboxApp(props: {
                 ref={searchRef}
                 className="input"
                 type="search"
-                placeholder={t('list.searchPlaceholder')}
+                placeholder={touch ? t('list.searchPlaceholderTouch') : t('list.searchPlaceholder')}
                 value={q}
                 maxLength={200}
                 clearLabel={gw('clearSearch')}
