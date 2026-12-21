@@ -5,7 +5,10 @@ import { runImportJob, startImportJob } from '@/lib/import-runner';
 import { parseOperation, validateOperation, type GqlSchemaMap } from '@/lib/graphql-lite';
 import { LINEAR_QUERIES } from '@/lib/track-linear-import';
 import { fakeLinearGraphql } from '@/lib/track-linear-fake';
-import { createIssue, listIssues, listStatuses, nextIdentifier, resolveIssueRef } from '@/lib/track-data';
+import { createIssue, getProject, listIssues, listStatuses, nextIdentifier, resolveIssueRef } from '@/lib/track-data';
+import { listTemplates } from '@/lib/track-templates';
+import { parseTemplateSubIssues } from '@/lib/track-template-sub-issues';
+import { createTemplateSubIssues } from '@/lib/track-template-apply';
 import schemaJson from '@/lib/fixtures/linear-schema.json';
 import { makeUser } from './helpers';
 
@@ -302,6 +305,57 @@ describe('track import de Linear: workspace entero', () => {
     const v2 = await importLinear(u.id, 'lin_api_fake_v2');
     expect(v2.done.report).toMatchObject({ views: 1 });
     expect(Number(((await db.prepare('SELECT COUNT(*) AS n FROM track_issue_views WHERE project_id = ?').get(eng.id)) as { n: number }).n)).toBe(2);
+  }, 60_000);
+
+  it('trae las plantillas de issue de Linear con sus sub-issues; reimportar no las duplica y un cambio en Linear las actualiza', async () => {
+    const u = await makeUser('lintpl');
+    vi.stubEnv('TRACK_LINEAR_FAKE_EMAIL', u.email);
+    const db = getDb();
+    const { preview, done } = await importLinear(u.id, 'lin_api_fake');
+    // La de project no es de issue: no cuenta.
+    expect((preview.preview as Record<string, unknown>).templates).toBe(2);
+    // La del team ENG va a ENG; la del workspace, a cada team importado (ENG y DES).
+    expect(done.report).toMatchObject({ templates: 3 });
+
+    const teams = (await db.prepare('SELECT id, slug FROM track_projects WHERE owner_id = ? ORDER BY slug').all(u.id)) as Array<{ id: string; slug: string }>;
+    const eng = teams.find((t) => t.slug.toUpperCase() === 'ENG')!;
+    const des = teams.find((t) => t.slug.toUpperCase() === 'DES')!;
+    const engTemplates = await listTemplates(eng.id);
+    expect(engTemplates.map((t) => t.name).sort()).toEqual(['Bug report', 'Feature']);
+    expect((await listTemplates(des.id)).map((t) => t.name)).toEqual(['Feature']);
+    const desFeatureId = (await listTemplates(des.id))[0].id;
+
+    const bug = engTemplates.find((t) => t.name === 'Bug report')!;
+    const todo = (await listStatuses(eng.id)).find((s) => s.name === 'Todo')!;
+    expect(bug).toMatchObject({ title: 'Bug: ', priority: 'high', estimate: 1, status_id: todo.id, assignee_id: u.id, is_default: 0 });
+    expect(bug.description).toBe('## Steps\n\n1. Open the app\n\nExpected and actual result.');
+    expect(JSON.parse(bug.labels).map((l: { name: string }) => l.name)).toEqual(['Bug']);
+    expect(parseTemplateSubIssues(bug.sub_issues)).toEqual([
+      { title: 'Reproduce the bug', priority: 'urgent', assigneeId: u.id },
+      { title: 'Add a regression test', description: 'Cover the case in CI.', estimate: 2 },
+    ]);
+    const feature = engTemplates.find((t) => t.name === 'Feature')!;
+    expect(feature).toMatchObject({ title: '', description: '## Problem\n\n## Proposal', priority: null, status_id: null });
+    expect(parseTemplateSubIssues(feature.sub_issues)).toEqual([{ title: 'Design review' }]);
+
+    // La plantilla importada crea el issue con sus sub-issues como hijos (lib/track-template-apply.ts).
+    const project = (await getProject(eng.id))!;
+    const parent = await createIssue(eng.id, u.id, { title: 'Bug: login loops', description: [] }, { source: 'app' });
+    const kids = await createTemplateSubIssues({ template: bug, project, parent, creatorId: u.id, ownerId: u.id });
+    expect(kids.map((k) => k.title)).toEqual(['Reproduce the bug', 'Add a regression test']);
+    expect(kids.every((k) => k.parent_id === parent.id)).toBe(true);
+
+    // Reimportar: ninguna plantilla nueva.
+    const again = await importLinear(u.id, 'lin_api_fake');
+    expect(again.done.report).toMatchObject({ templates: 0 });
+    expect(await listTemplates(eng.id)).toHaveLength(2);
+    // Un día después, "Feature" sumó un sub-issue en Linear: se actualiza la misma plantilla en los dos teams.
+    const v2 = await importLinear(u.id, 'lin_api_fake_v2');
+    expect(v2.done.report).toMatchObject({ templates: 2 });
+    const updated = (await listTemplates(des.id))[0];
+    expect(updated.id).toBe(desFeatureId);
+    expect(parseTemplateSubIssues(updated.sub_issues).map((s) => s.title)).toEqual(['Design review', 'Write the docs']);
+    expect(await listTemplates(eng.id)).toHaveLength(2);
   }, 60_000);
 
   it('una key que Linear rechaza falla con unauthorized y no deja la key guardada', async () => {

@@ -64,6 +64,8 @@ import { linkImportedDocument } from './track-documents';
 import type { ImportPerson, LinearDocumentItem, LinearInitiativeItem, LinearAttachmentItem, LinearCycleItem, LinearLabelItem, LinearPlanDependencyItem, LinearPlanItem, LinearRelationItem, LinearTeamItem, LinearUserItem } from './track-linear-import';
 import { convertLinearFilter, linearLayout, linearOrdering, linearTypeCategory, linearViewFilters, type LinearViewItem, type LinearViewResolver } from './track-linear-views';
 import { createLabel } from './track-labels';
+import type { LinearTemplateItem } from './track-linear-templates';
+import { createTemplate, getTemplate, updateTemplate } from './track-templates';
 
 export interface TrackImportOptions {
   /** 'new' = un proyecto por proyecto de la fuente; si no, el id del proyecto destino. */
@@ -173,6 +175,8 @@ export interface TrackImportPreview {
   documents: number;
   /** Vistas guardadas de Linear (solo las de issues). */
   views: number;
+  /** Plantillas de issue de Linear. */
+  templates: number;
   triage: number;
   archived: number;
   priorities: Record<string, number>;
@@ -328,6 +332,7 @@ export async function trackPreview(job: ImportJob, items: StagedItem[]): Promise
     initiatives: items.filter((i) => i.kind === 'initiative').length,
     documents: items.filter((i) => i.kind === 'document').length,
     views: items.filter((i) => i.kind === 'view').length,
+    templates: items.filter((i) => i.kind === 'template').length,
     triage,
     archived,
     priorities,
@@ -360,6 +365,8 @@ export interface TrackImportReport {
   /** Vistas guardadas de Linear (nuevas y actualizadas), y cuántas perdieron alguna condición que Track no expresa. */
   views: number;
   viewsPartial: number;
+  /** Plantillas de issue de Linear (nuevas y actualizadas, una por team donde quedan). */
+  templates: number;
   planUpdates: number;
   relations: number;
   /** Dependencias entre projects creadas. */
@@ -391,6 +398,7 @@ export function emptyTrackReport(): TrackImportReport {
     documents: 0,
     views: 0,
     viewsPartial: 0,
+    templates: 0,
     planUpdates: 0,
     relations: 0,
     planDependencies: 0,
@@ -1361,6 +1369,72 @@ async function ensureView(ctx: WriteCtx, view: LinearViewItem): Promise<void> {
   if (converted.dropped > 0) ctx.report.viewsPartial += 1;
 }
 
+/**
+ * Plantilla de issue de Linear → plantilla de Track (con sus sub-issues): la
+ * de un team va a ese team; la del workspace, a cada team importado (o al
+ * team destino). El estado se busca por nombre en el team, la persona por su
+ * email y los labels por los ya importados; lo que no se encuentra queda sin
+ * poner. Reimportar la actualiza si cambió en Linear después.
+ */
+async function ensureTemplate(ctx: WriteCtx, tpl: LinearTemplateItem): Promise<void> {
+  const refs = await linearRefs(ctx);
+  const projectIds = new Set<string>();
+  for (const ext of tpl.teamExtId ? [tpl.teamExtId] : refs.teamExtIds) {
+    const id = await trackTeamFor(ctx, ext);
+    if (id) projectIds.add(id);
+  }
+  const memberOf = (linearId: string | null) => {
+    const email = linearId ? refs.users.get(linearId) : null;
+    return email ? (ctx.members.find((m) => m.email.toLowerCase() === email.toLowerCase())?.id ?? null) : null;
+  };
+  const labels: Array<{ id: string }> = [];
+  for (const extId of tpl.labelLinearIds) {
+    const id = await getExternalId(ctx.ws, ctx.src, 'label', extId);
+    if (id) labels.push({ id });
+  }
+  const state = tpl.stateLinearId ? refs.states.get(tpl.stateLinearId) : undefined;
+  const priority = (p: LinearTemplateItem['priority']) => (p === 'none' ? null : p);
+
+  for (const projectId of projectIds) {
+    const project = await getProject(projectId);
+    if (!project) continue;
+    const statusId = state ? ((await statusesOf(ctx, projectId)).find((s) => s.name.toLowerCase() === state.name.toLowerCase())?.id ?? null) : null;
+    const payload = {
+      name: tpl.name,
+      title: tpl.title,
+      description: tpl.description,
+      statusId,
+      priority: priority(tpl.priority),
+      assigneeId: memberOf(tpl.assigneeLinearId),
+      estimate: tpl.estimate,
+      labels,
+      subIssues: tpl.subIssues.map((s) => ({
+        title: s.title,
+        description: s.description || undefined,
+        priority: priority(s.priority),
+        assigneeId: memberOf(s.assigneeLinearId),
+        estimate: s.estimate,
+      })),
+    };
+    const key = `${projectId}:${tpl.extId}`;
+    const mapped = await getExternalId(ctx.ws, ctx.src, 'template', key);
+    const row = mapped ? await getTemplate(mapped) : undefined;
+    let id: string;
+    if (row && row.project_id === projectId) {
+      // Editada en Track después del import (o sin cambios en Linear): se respeta.
+      if (!tpl.updatedAt || tpl.updatedAt <= row.updated_at) continue;
+      await updateTemplate(project, row.id, payload);
+      id = row.id;
+    } else {
+      id = (await createTemplate(project, payload)).id;
+      await setExternalId(ctx.ws, ctx.src, 'template', key, id);
+    }
+    // Con la fecha de Linear: la próxima corrida la actualiza solo si cambió allá después.
+    if (tpl.updatedAt) await getDb().prepare('UPDATE track_issue_templates SET updated_at = ? WHERE id = ?').run(tpl.updatedAt, id);
+    ctx.report.templates += 1;
+  }
+}
+
 async function insertCycleItem(ctx: WriteCtx, c: LinearCycleItem): Promise<void> {
   const projectId = await mappedProject(ctx, c.teamExtId);
   if (projectId) await ensureCycle(ctx, projectId, c);
@@ -1430,6 +1504,9 @@ export async function trackWriteStep(job: ImportJob, stage: string, items: Stage
           break;
         case 'view':
           await ensureView(ctx, item.data as unknown as LinearViewItem);
+          break;
+        case 'template':
+          await ensureTemplate(ctx, item.data as unknown as LinearTemplateItem);
           break;
         default:
           break;

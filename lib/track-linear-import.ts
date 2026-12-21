@@ -7,7 +7,8 @@
  * público de Linear (los campos están revisados contra su schema.graphql en
  * tests/unit/track-linear-import.test.ts):
  *
- *   viewer → users → teams (con sus workflow states) → labels → projects
+ *   viewer → users → teams (con sus workflow states) → labels → plantillas de
+ *   issue con sus sub-issues (lib/track-linear-templates) → projects
  *   (con milestones y updates) → dependencias entre projects → cycles → issues → comments → attachments →
  *   issueRelations → customViews (vistas guardadas, lib/track-linear-views)
  *
@@ -37,6 +38,7 @@ import type { FetchStepResult } from './track-import-sources';
 import { fakeLinearGraphql, fakeLinearUpload, isLinearFakeToken, linearFakeAllowed } from './track-linear-fake';
 import { MAX_UPLOAD_SIZE } from './uploads';
 import { linearCustomViewToItem } from './track-linear-views';
+import { linearTemplateToItem } from './track-linear-templates';
 
 // ---------- Queries (solo campos del schema público de Linear) ----------
 
@@ -122,6 +124,8 @@ export const LINEAR_QUERIES = {
   labels: `query Labels($after: String) {
   issueLabels(first: 100, after: $after) { ${PAGE} nodes { id name color isGroup team { key name } } }
 }`,
+  // Plantillas: Query.templates es una lista (sin paginar); solo se importan las de issue.
+  templates: `query Templates { templates { id name type description templateData updatedAt team { key name } } }`,
   views: `query Views($after: String) {
   customViews(first: 50, after: $after) {
     ${PAGE}
@@ -136,8 +140,8 @@ export const LINEAR_QUERIES = {
 } as const;
 
 export type LinearPhase = keyof typeof LINEAR_QUERIES;
-export const LINEAR_PHASES: LinearPhase[] = ['viewer', 'users', 'teams', 'labels', 'projects', 'projectRelations', 'initiatives', 'documents', 'cycles', 'issues', 'comments', 'attachments', 'relations', 'views'];
-const ROOT_FIELD: Record<Exclude<LinearPhase, 'viewer'>, string> = {
+export const LINEAR_PHASES: LinearPhase[] = ['viewer', 'users', 'teams', 'labels', 'templates', 'projects', 'projectRelations', 'initiatives', 'documents', 'cycles', 'issues', 'comments', 'attachments', 'relations', 'views'];
+const ROOT_FIELD: Record<Exclude<LinearPhase, 'viewer' | 'templates'>, string> = {
   users: 'users',
   teams: 'teams',
   projects: 'projects',
@@ -536,6 +540,10 @@ function nodeToItems(phase: LinearPhase, n: any): Array<{ kind: string; data: un
       const team = n.team?.name || n.team?.key;
       return [{ kind: 'label', data: { extId: String(n.id), name, color: safeImportColor(n.color), teamExtId: team ? linearTeamExtId(team) : null } satisfies LinearLabelItem }];
     }
+    case 'templates': {
+      const template = linearTemplateToItem(n, (t) => linearTeamExtId(t.name || t.key || ''));
+      return template ? [{ kind: 'template', data: template }] : [];
+    }
     case 'views': {
       const view = linearCustomViewToItem(n, (t) => linearTeamExtId(t.name || t.key || ''));
       return view ? [{ kind: 'view', data: view }] : [];
@@ -644,8 +652,9 @@ export function filterLinearItems(items: Array<{ kind: string; data: unknown }>,
         return ((d.teamExtIds as string[]) ?? []).some((t) => ext.has(t));
       case 'cycle':
         return ext.has(String(d.teamExtId));
-      // Labels y vistas de un team: solo de los teams elegidos; los del workspace quedan.
+      // Labels, plantillas y vistas de un team: solo de los teams elegidos; los del workspace quedan.
       case 'label':
+      case 'template':
       case 'view':
         return !d.teamExtId || ext.has(String(d.teamExtId));
       case 'issue':
@@ -681,6 +690,17 @@ export async function fetchLinearWorkspaceStep(token: string, cursor: Record<str
       done: false,
       stage: 'read:viewer',
     };
+  }
+
+  if (phase === 'templates') {
+    // Una lista sin paginar. Si Linear la rechaza (un plan o una API sin plantillas), se sigue sin ellas.
+    let nodes: unknown[] = [];
+    try {
+      nodes = (await linearGraphql<{ templates: unknown[] | null }>(token, LINEAR_QUERIES.templates, {})).templates ?? [];
+    } catch (err) {
+      if (!(err instanceof ImportError) || err.code !== 'source_error') throw err;
+    }
+    return { items: filterLinearItems(nodes.flatMap((n) => nodeToItems('templates', n)), teams), cursor: nextPhase('templates'), done: false, stage: 'read:templates' };
   }
 
   const after = typeof cursor.after === 'string' ? cursor.after : null;

@@ -1382,7 +1382,8 @@
       "attachments": "Links",
       "initiatives": "Initiatives",
       "documents": "Documents",
-      "views": "Views"
+      "views": "Views",
+      "templates": "Templates"
     },
     "already": "{count, plural, one {# issue was imported before and will be skipped.} other {# issues were imported before and will be skipped.}}",
     "truncated": "The source has more issues than one import accepts. The rest were left out.",
@@ -1428,7 +1429,8 @@
       "read_initiatives": "Reading initiatives",
       "read_documents": "Reading documents",
       "read_labels": "Reading labels",
-      "read_views": "Reading saved views"
+      "read_views": "Reading saved views",
+      "read_templates": "Reading issue templates"
     },
     "doneTitle": "Import finished.",
     "doneSummary": "{issues, plural, one {# issue} other {# issues}} and {comments, plural, one {# comment} other {# comments}} imported, {skipped, number} skipped.",
@@ -1452,7 +1454,8 @@
       "plans": "{count, plural, one {# project} other {# projects}}",
       "initiatives": "{count, plural, one {# initiative} other {# initiatives}}",
       "documents": "{count, plural, one {# document} other {# documents}}",
-      "views": "{count, plural, one {# saved view} other {# saved views}}"
+      "views": "{count, plural, one {# saved view} other {# saved views}}",
+      "templates": "{count, plural, one {# issue template} other {# issue templates}}"
     },
     "jiraSite": "Jira site",
     "jiraEmail": "Atlassian account email",
