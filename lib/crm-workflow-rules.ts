@@ -458,6 +458,135 @@ export function compareCondition(actualRaw: unknown, op: string, expectedRaw: un
   }
 }
 
+// ---------- Ramas con varios caminos ----------
+
+/**
+ * Una acción `branch` tiene dos modos: si/si no (el de siempre: una condición,
+ * ramas Sí y No) o varios caminos sobre una misma propiedad, como la rama
+ * "según el valor de una propiedad" de HubSpot: cada camino tiene su
+ * condición, se revisan en orden, gana el primero que se cumple y, si ninguno,
+ * sigue por "Ninguno se cumplió". Las acciones de abajo dicen en qué camino
+ * corren con config.when = 'path:<id>' o 'none'.
+ */
+export const BRANCH_MODES = ['if', 'paths'] as const;
+export type BranchMode = (typeof BRANCH_MODES)[number];
+/** Caminos de una rama como máximo (más el de "ninguno"). */
+export const MAX_BRANCH_PATHS = 20;
+/** Rama tomada cuando no se cumple ningún camino. */
+export const NO_PATH = 'none';
+
+export interface BranchPath {
+  id: string;
+  op: BranchOp;
+  value?: string;
+}
+
+const PATH_ID_RE = /^[a-z0-9]{1,16}$/;
+
+export function branchMode(config: Record<string, unknown>): BranchMode {
+  return config.mode === 'paths' ? 'paths' : 'if';
+}
+
+/** Caminos válidos de una rama (ids únicos, operador conocido, hasta MAX_BRANCH_PATHS). Puro. */
+export function branchPaths(config: Record<string, unknown>): BranchPath[] {
+  if (!Array.isArray(config.paths)) return [];
+  const out: BranchPath[] = [];
+  const seen = new Set<string>();
+  for (const p of config.paths) {
+    if (out.length >= MAX_BRANCH_PATHS) break;
+    if (!isObject(p)) continue;
+    const id = str(p.id);
+    if (!PATH_ID_RE.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    const op = (BRANCH_OPS as readonly string[]).includes(str(p.op)) ? (str(p.op) as BranchOp) : 'equals';
+    out.push(op === 'is_set' || op === 'is_not_set' ? { id, op } : { id, op, value: str(p.value).slice(0, 500) });
+  }
+  return out;
+}
+
+/** Valor de `when` del camino (lo que guardan las acciones de abajo). */
+export function pathWhen(id: string): string {
+  return `path:${id}`;
+}
+
+/** Camino que toma un valor: el `when` del primero que se cumple, o NO_PATH. Puro. */
+export function pickBranchPath(paths: readonly BranchPath[], actual: unknown): string {
+  for (const p of paths) if (compareCondition(actual, p.op, p.value)) return pathWhen(p.id);
+  return NO_PATH;
+}
+
+/** Rama elegida en una inscripción: Sí/No (boolean), un camino ('path:<id>' o 'none'), o ninguna todavía. */
+export type BranchTaken = boolean | string | null;
+
+/** Lee la rama guardada en el estado de una espera (solo valores conocidos). Puro. */
+export function parseBranchTaken(v: unknown): BranchTaken {
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'string' && (v === NO_PATH || /^path:[a-z0-9]{1,16}$/.test(v))) return v;
+  return null;
+}
+
+/**
+ * ¿Corre una acción con este `when` según la rama tomada? Sin `when`, o sin
+ * rama todavía, siempre (como antes). 'yes'/'no' solo después de un si/si no
+ * (o una espera por evento); un camino, solo si fue ese. Puro.
+ */
+export function whenAllows(when: string, branch: BranchTaken): boolean {
+  if (!when || branch === null) return true;
+  if (when === 'yes' || when === 'no') return typeof branch === 'boolean' && (when === 'yes') === branch;
+  if (when === NO_PATH || when.startsWith('path:')) return branch === when;
+  return true;
+}
+
+/**
+ * Índice de la acción que decide la rama de la acción `i`: la más cercana
+ * arriba que es una rama o una espera por evento que corre siempre (la que
+ * abre Sí/No). -1 si no hay. Puro.
+ */
+export function branchSplitterIndex(actions: ReadonlyArray<{ type: string; config?: Record<string, unknown> }>, i: number): number {
+  for (let j = i - 1; j >= 0; j--) {
+    const a = actions[j];
+    const cfg = a.config ?? {};
+    if (a.type === 'branch') return j;
+    if (a.type === 'delay' && delayMode(cfg) === 'event' && !str(cfg.when)) return j;
+  }
+  return -1;
+}
+
+/**
+ * Limpia el `when` de las acciones que apuntan a una rama que ya no existe
+ * (un camino borrado, una rama que pasó de varios caminos a si/si no o al
+ * revés): vuelven a "Siempre", que es lo que muestra el editor. Puro.
+ */
+export function pruneBranchWhens<A extends { type: string; config?: Record<string, unknown> }>(actions: A[]): A[] {
+  return actions.map((a, i) => {
+    const when = str(a.config?.when);
+    if (!when) return a;
+    const isPath = when === NO_PATH || when.startsWith('path:');
+    const isYesNo = when === 'yes' || when === 'no';
+    if (!isPath && !isYesNo) return a;
+    const s = branchSplitterIndex(actions, i);
+    const splitter = s >= 0 ? actions[s] : null;
+    const paths = splitter && splitter.type === 'branch' && branchMode(splitter.config ?? {}) === 'paths' ? branchPaths(splitter.config ?? {}) : null;
+    let keep: boolean;
+    if (isPath) keep = !!paths && (when === NO_PATH || paths.some((p) => pathWhen(p.id) === when));
+    else keep = !paths;
+    return keep ? a : { ...a, config: { ...(a.config ?? {}), when: '' } };
+  });
+}
+
+/**
+ * ¿Faltan datos en una rama de varios caminos? Al menos un camino, y los que
+ * comparan necesitan un valor (vacío solo con "está vacía"). Puro.
+ */
+export function branchPathsMissing(config: Record<string, unknown>): string[] {
+  if (branchMode(config) !== 'paths') return [];
+  const raw = Array.isArray(config.paths) ? config.paths : [];
+  if (!raw.length || raw.length > MAX_BRANCH_PATHS) return ['paths'];
+  const paths = branchPaths(config);
+  if (paths.length !== raw.length) return ['paths'];
+  return paths.some((p) => p.op !== 'is_set' && p.op !== 'is_not_set' && !str(p.value).trim()) ? ['paths'] : [];
+}
+
 /**
  * ¿Alguna condición del workflow (filtros, si/si no, valor del disparador)
  * mira una entidad distinta de `entity`? Entonces que un registro esté
@@ -491,8 +620,10 @@ export interface ActionLogEntry {
   outcome: 'ok' | 'skipped' | 'failed' | 'waited';
   /** Código de error corto (nunca texto libre: puede traer datos). */
   error?: string;
-  /** Rama que tomó un si/si no. */
-  branch?: 'yes' | 'no';
+  /** Rama que tomó un si/si no, o 'path' (un camino, el número en `path`) / 'none' en una rama de varios caminos. */
+  branch?: 'yes' | 'no' | 'path' | 'none';
+  /** Número (desde 1) del camino que tomó una rama de varios caminos. */
+  path?: number;
   /** Minutos de una espera. */
   minutes?: number;
   /** W2: qué esperó (sin la fecha: puede venir de una propiedad). */
@@ -533,7 +664,14 @@ export function actionLog(results: unknown): ActionLogEntry[] {
       if (result.passed === true) entry.passed = true;
       if (typeof result.met === 'boolean') entry.met = result.met;
     }
-    if (type === 'branch' && (result.branch === 'yes' || result.branch === 'no')) entry.branch = result.branch;
+    if (type === 'branch' && (result.branch === 'yes' || result.branch === 'no' || result.branch === 'none')) entry.branch = result.branch;
+    if (type === 'branch' && result.branch === 'path') {
+      const n = Number(result.path);
+      if (Number.isInteger(n) && n >= 1 && n <= MAX_BRANCH_PATHS) {
+        entry.branch = 'path';
+        entry.path = n;
+      }
+    }
     const at = str(r.at);
     if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(at)) entry.at = at;
     out.push(entry);

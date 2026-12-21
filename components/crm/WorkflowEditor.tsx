@@ -14,14 +14,21 @@ import {
   MAX_DATE_OFFSET_DAYS,
   MAX_DELAY_DAYS,
   MAX_FILTERS,
+  MAX_BRANCH_PATHS,
   MAX_FILTER_GROUPS,
+  NO_PATH,
   WAIT_EVENTS,
+  branchMode,
+  branchPaths,
+  branchSplitterIndex,
   conditionGroup,
   delayMode,
   delayTooLong,
   delayUnitMax,
   isWaitEvent,
   normalizeFilterGroups,
+  pathWhen,
+  pruneBranchWhens,
   waitEventTakesField,
   waitTime,
   waitTimeZone,
@@ -99,6 +106,14 @@ export default function WorkflowEditor({
   webhookSecret = null,
 }: WorkflowEditorProps) {
   const t = useTranslations('crm.workflows');
+  const tc = useTranslations('crm');
+  /** "Rama 2: es Rosario" para elegir en qué camino corre una acción. */
+  const pathOptionLabel = (k: number, op: string, value?: string) => {
+    const opText = tc(`scoring.ops.${op}`);
+    const v = (value ?? '').trim();
+    const rule = op === 'is_set' || op === 'is_not_set' || !v ? opText : `${opText} ${v.length > 40 ? `${v.slice(0, 40)}…` : v}`;
+    return t('when.path', { n: k + 1, rule });
+  };
   const router = useRouter();
   const idBase = useId();
   const isNew = !workflow;
@@ -148,12 +163,13 @@ export default function WorkflowEditor({
     setTriggers((prev) => prev.map((x, j) => (j === i ? { ...x, config: { ...(x.config ?? {}), ...patch } } : x)));
     dirty();
   }
+  // Cambiar o borrar una rama deja en "Siempre" las acciones que apuntaban a un camino que ya no está.
   function updateAction(i: number, patch: Partial<WorkflowActionInput>) {
-    setActions((prev) => prev.map((a, j) => (j === i ? { ...a, ...patch } : a)));
+    setActions((prev) => pruneBranchWhens(prev.map((a, j) => (j === i ? { ...a, ...patch } : a))));
     dirty();
   }
   function updateActionConfig(i: number, patch: Record<string, unknown>) {
-    setActions((prev) => prev.map((a, j) => (j === i ? { ...a, config: { ...(a.config ?? {}), ...patch } } : a)));
+    setActions((prev) => pruneBranchWhens(prev.map((a, j) => (j === i ? { ...a, config: { ...(a.config ?? {}), ...patch } } : a))));
     dirty();
   }
   function moveAction(i: number, dir: -1 | 1) {
@@ -209,7 +225,7 @@ export default function WorkflowEditor({
       enabled,
       settings: { reenroll: settings.reenroll, filters: normalizeFilterGroups(settings.filters.filter((f) => f.field.trim())) },
       triggers: triggers.map((x, i) => ({ ...x, position: i })),
-      actions: actions.map((a, i) => ({ ...a, config: normalizeActionConfig(a.type, a.config ?? {}), position: i })),
+      actions: pruneBranchWhens(actions).map((a, i) => ({ ...a, config: normalizeActionConfig(a.type, a.config ?? {}), position: i })),
     };
     const res = await fetch(isNew ? '/api/crm/workflows' : `/api/crm/workflows/${workflow!.id}`, {
       method: isNew ? 'POST' : 'PATCH',
@@ -328,9 +344,12 @@ export default function WorkflowEditor({
       )}
       {actions.map((a, i) => {
         // Si/si no, o una espera por evento (W2: Sí si pasó, No si se venció el tope): la más cercana arriba decide.
-        const splitter = [...actions.slice(0, i)].reverse().find((p) => p.type === 'branch' || (p.type === 'delay' && delayMode(p.config ?? {}) === 'event' && !safeString(p.config?.when)));
+        const splitterAt = branchSplitterIndex(actions, i);
+        const splitter = splitterAt >= 0 ? actions[splitterAt] : undefined;
         const afterBranch = a.type !== 'branch' && !!splitter;
         const afterWait = splitter?.type === 'delay';
+        // Rama de varios caminos: cada camino (con su número) y "Ninguno se cumplió".
+        const splitPaths = splitter?.type === 'branch' && branchMode(splitter.config ?? {}) === 'paths' ? branchPaths(splitter.config ?? {}) : null;
         return (
           <li key={i} className="crm-step" data-testid="workflow-action">
             <span className="crm-step-n" aria-hidden="true">{i + 1}</span>
@@ -362,7 +381,7 @@ export default function WorkflowEditor({
                     count={actions.length}
                     onMove={(d) => moveAction(i, d)}
                     onRemove={() => {
-                      setActions((prev) => prev.filter((_, j) => j !== i));
+                      setActions((prev) => pruneBranchWhens(prev.filter((_, j) => j !== i)));
                       dirty();
                     }}
                     name={actionLabel(a.type)}
@@ -389,8 +408,21 @@ export default function WorkflowEditor({
                     disabled={!canEdit}
                   >
                     <option value="">{t('when.always')}</option>
-                    <option value="yes">{afterWait ? t('when.met') : t('when.yes')}</option>
-                    <option value="no">{afterWait ? t('when.timedOut') : t('when.no')}</option>
+                    {splitPaths ? (
+                      <>
+                        {splitPaths.map((p, k) => (
+                          <option key={p.id} value={pathWhen(p.id)}>
+                            {pathOptionLabel(k, p.op, p.value)}
+                          </option>
+                        ))}
+                        <option value={NO_PATH}>{t('when.none')}</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="yes">{afterWait ? t('when.met') : t('when.yes')}</option>
+                        <option value="no">{afterWait ? t('when.timedOut') : t('when.no')}</option>
+                      </>
+                    )}
                   </select>
                 </div>
               )}
@@ -1590,9 +1622,107 @@ function ActionConfig({
         </div>
       );
     }
-    case 'branch':
+    case 'branch': {
+      const mode = branchMode(config);
+      const modeSelect = (
+        <Field id={id('bmode')} label={t('branchPaths.mode')}>
+          <select
+            id={id('bmode')}
+            className="select wf-type"
+            value={mode}
+            onChange={(e) => {
+              const next = e.target.value === 'paths' ? 'paths' : 'if';
+              // Con varios caminos arranca con dos, como HubSpot (se pueden sacar).
+              const paths = branchPaths(config);
+              onChange(next === 'paths' && !paths.length ? { mode: next, paths: [newPath(), newPath()] } : { mode: next });
+            }}
+            disabled={dis}
+            data-testid="workflow-branch-mode"
+          >
+            <option value="if">{t('branchPaths.modes.if')}</option>
+            <option value="paths">{t('branchPaths.modes.paths')}</option>
+          </select>
+        </Field>
+      );
+      if (mode === 'paths') {
+        const raw = Array.isArray(config.paths) ? (config.paths as Array<Record<string, unknown>>) : [];
+        const setPath = (k: number, patch: Record<string, unknown>) => onChange({ paths: raw.map((p, j) => (j === k ? { ...p, ...patch } : p)) });
+        const pathsErr = missing.includes('paths');
+        return (
+          <div className="wf-config">
+            {modeSelect}
+            <div className="ui-fields-2">
+              {entitySelect('bentity', false)}
+              <Field id={id('bfield')} label={t('field')} help={t('fieldHint')} error={reqMsg('field')}>
+                <input id={id('bfield')} className="input data" {...req('field', id('bfield'))} value={safeString(config.field)} onChange={(e) => onChange({ field: e.target.value })} disabled={dis} />
+              </Field>
+            </div>
+            <ol className="wf-filters wf-paths" aria-label={t('branchPaths.list')}>
+              {raw.map((p, k) => {
+                const op = (BRANCH_OPS as readonly string[]).includes(safeString(p.op)) ? safeString(p.op) : 'equals';
+                const needsValue = op !== 'is_set' && op !== 'is_not_set';
+                const valueMissing = ctx.showErrors && needsValue && !safeString(p.value).trim();
+                return (
+                  <li key={safeString(p.id) || k} className="wf-path" data-testid="workflow-branch-path">
+                    <h4 className="wf-filter-group-title">{t('branchPaths.path', { n: k + 1 })}</h4>
+                    <div className="wf-path-row">
+                      <Field id={id(`po${k}`)} label={t('condition')}>
+                        <select id={id(`po${k}`)} className="select" value={op} onChange={(e) => setPath(k, { op: e.target.value })} disabled={dis}>
+                          {BRANCH_OPS.map((o) => (
+                            <option key={o} value={o}>
+                              {tc(`scoring.ops.${o}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      {needsValue ? (
+                        <Field id={id(`pv${k}`)} label={t('value')} error={valueMissing ? t('problems.required') : undefined}>
+                          <input
+                            id={id(`pv${k}`)}
+                            className="input"
+                            value={safeString(p.value)}
+                            onChange={(e) => setPath(k, { value: e.target.value })}
+                            disabled={dis}
+                            maxLength={500}
+                            {...(valueMissing ? { 'aria-invalid': true as const, 'aria-describedby': `${id(`pv${k}`)}-err` } : {})}
+                          />
+                        </Field>
+                      ) : (
+                        <span />
+                      )}
+                      {!dis && raw.length > 1 && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-danger btn-sm wf-filter-remove"
+                          onClick={() => onChange({ paths: raw.filter((_, j) => j !== k) })}
+                          aria-label={t('branchPaths.remove', { n: k + 1 })}
+                          data-testid="workflow-branch-path-remove"
+                        >
+                          {t('enrollment.remove')}
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+              <li className="wf-path wf-path-none" data-testid="workflow-branch-none">
+                <h4 className="wf-filter-group-title">{t('when.none')}</h4>
+                <p className="ui-help">{t('branchPaths.noneHint')}</p>
+              </li>
+            </ol>
+            {!dis && raw.length < MAX_BRANCH_PATHS && (
+              <button type="button" className="btn btn-ghost btn-sm wf-path-add" onClick={() => onChange({ paths: [...raw, newPath()] })} data-testid="workflow-add-branch-path">
+                {t('branchPaths.add')}
+              </button>
+            )}
+            {pathsErr && !raw.length && <span className="ui-error">{t('branchPaths.empty')}</span>}
+            <p className="ui-help">{t('branchPaths.hint')}</p>
+          </div>
+        );
+      }
       return (
         <div className="wf-config">
+          {modeSelect}
           <div className="wf-config-branch">
             {entitySelect('bentity', false)}
             <Field id={id('bfield')} label={t('field')} error={reqMsg('field')}>
@@ -1616,9 +1746,15 @@ function ActionConfig({
           <p className="ui-help">{t('branchHint')}</p>
         </div>
       );
+    }
     default:
       return null;
   }
+}
+
+/** Camino nuevo de una rama: id corto al azar (lo guardan las acciones de abajo en `when`). */
+function newPath(): Record<string, unknown> {
+  return { id: Math.random().toString(36).slice(2, 10) || 'p', op: 'equals', value: '' };
 }
 
 function safeString(v: unknown): string {
