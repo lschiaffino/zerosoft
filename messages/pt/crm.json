@@ -3062,6 +3062,8 @@
     "editByStage": "Uma lista diferente para algumas etapas",
     "editByStageHint": "As listas acima valem para todas as etapas escolhidas. Dê a uma etapa sua própria lista para escolher outras pessoas ou equipes ali.",
     "editOwn": "Lista própria para {stage}",
+    "editStagePeople": "Pessoas que podem editar nesta etapa",
+    "editStageTeams": "Equipes de vendas que podem editar nesta etapa",
     "locked": "Só algumas pessoas podem editar deals nesta etapa.",
     "create": "Criar deals só nestas etapas",
     "createHint": "Os membros criam deals novos só nas etapas escolhidas: pelo quadro, pelo formulário de criação, ao converter um lead e com o assistente.",

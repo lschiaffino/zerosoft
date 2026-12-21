@@ -311,10 +311,13 @@ export default function PipelineRulesPanel({ pipelines: dealPipelines, objects =
     /** Personas y equipos de una lista: la común (sin `stageId`) o la propia de una etapa. */
     function editorsBlock(editors: StageEditors, onChange: (next: StageEditors) => void, stageId?: string) {
       const suffix = stageId ? '-stage' : '';
+      // En la lista propia de una etapa, los títulos hablan de esa etapa.
+      const peopleLabel = stageId ? t('pipelineRules.editStagePeople') : text('editPeople');
+      const teamsLabel = stageId ? t('pipelineRules.editStageTeams') : text('editTeams');
       return (
         <>
-          <p className="prop-label">{text('editPeople')}</p>
-          <div className="stage-rules-grid" role="group" aria-label={text('editPeople')}>
+          <p className="prop-label">{peopleLabel}</p>
+          <div className="stage-rules-grid" role="group" aria-label={stageId ? `${peopleLabel} (${pipeline!.stages.find((x) => x.id === stageId)?.name ?? ''})` : peopleLabel}>
             {people.map((p) => (
               <label key={p.id} className="ui-check">
                 <input
@@ -333,9 +336,9 @@ export default function PipelineRulesPanel({ pipelines: dealPipelines, objects =
           {/* Como en HubSpot ("Specific users and teams"): los miembros de los equipos elegidos editan igual que las personas. */}
           {canEdit && (
             <>
-              <p className="prop-label">{text('editTeams')}</p>
+              <p className="prop-label">{teamsLabel}</p>
               {teams.length ? (
-                <div className="stage-rules-grid" role="group" aria-label={text('editTeams')}>
+                <div className="stage-rules-grid" role="group" aria-label={stageId ? `${teamsLabel} (${pipeline!.stages.find((x) => x.id === stageId)?.name ?? ''})` : teamsLabel}>
                   {teams.map((team) => (
                     <label key={team.id} className="ui-check">
                       <input
