@@ -79,11 +79,11 @@ async function noHorizontalScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 }
 
-/** Dentro de la pantalla a lo ancho y con 40 px de alto. */
+/** Dentro de la pantalla a lo ancho; en el teléfono, con 40 px de alto para el dedo (en escritorio los botones miden 36). */
 async function fits(target: Locator, width: number) {
   const box = await target.boundingBox();
   expect(box, 'visible').not.toBeNull();
-  expect(box!.height).toBeGreaterThanOrEqual(40);
+  expect(box!.height).toBeGreaterThanOrEqual(width <= 480 ? 40 : 32);
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
 }
