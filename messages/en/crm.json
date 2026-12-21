@@ -886,7 +886,7 @@
       "notify_user": "Notify user",
       "enroll_in_sequence": "Enroll in sequence",
       "run_flow": "Run a Flow",
-      "branch": "If / else",
+      "branch": "Branch (if/else or several paths)",
       "ai_step": "AI step",
       "delay": "Delay",
       "rotate_owner": "Rotate owner",
@@ -941,7 +941,9 @@
       "yes": "If yes",
       "no": "If no",
       "met": "If it happened",
-      "timedOut": "If time ran out"
+      "timedOut": "If time ran out",
+      "path": "In branch {n} ({rule})",
+      "none": "None met"
     },
     "trigger": "Trigger",
     "subtitle": "When something happens in the CRM, do what you would do by hand: create tasks, notify, send emails.",
@@ -1240,7 +1242,9 @@
       },
       "branch": {
         "yes": "Took the Yes branch",
-        "no": "Took the No branch"
+        "no": "Took the No branch",
+        "path": "Took branch {n}",
+        "none": "No branch matched"
       },
       "waited": "Waited {time}",
       "unenroll": "Unenroll",
@@ -1263,6 +1267,20 @@
       "toEntity": "Copy to",
       "toField": "Property to update",
       "help": "If the record in the workflow is of the type you copy to, its own property changes. Otherwise every associated record of that type gets the value (a contact's companies and deals, a company's contacts and deals, a deal's contacts and companies), up to 500. An empty value clears the property."
+    },
+    "branchPaths": {
+      "mode": "Type of branch",
+      "modes": {
+        "if": "Yes / no (one condition)",
+        "paths": "Several branches (by one property value)"
+      },
+      "list": "Branches",
+      "path": "Branch {n}",
+      "remove": "Remove branch {n}",
+      "add": "Add branch",
+      "noneHint": "Records that match no branch follow this one.",
+      "empty": "Add at least one branch.",
+      "hint": "Branches are checked in order and the record follows the first one that matches. Actions below choose the branch they run in."
     }
   },
   "history": {

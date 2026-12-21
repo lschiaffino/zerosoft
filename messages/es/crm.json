@@ -886,7 +886,7 @@
       "notify_user": "Notificar usuario",
       "enroll_in_sequence": "Inscribir en secuencia",
       "run_flow": "Ejecutar un Flow",
-      "branch": "Si / si no",
+      "branch": "Rama (si/si no o varias)",
       "ai_step": "Paso de IA",
       "delay": "Esperar",
       "rotate_owner": "Rotar owner",
@@ -941,7 +941,9 @@
       "yes": "Si sí",
       "no": "Si no",
       "met": "Si pasó",
-      "timedOut": "Si se venció el tiempo"
+      "timedOut": "Si se venció el tiempo",
+      "path": "En la rama {n} ({rule})",
+      "none": "Ninguna se cumplió"
     },
     "trigger": "Trigger",
     "subtitle": "Cuando pasa algo en el CRM, hacé lo que harías a mano: crear tareas, avisar, mandar emails.",
@@ -1240,7 +1242,9 @@
       },
       "branch": {
         "yes": "Tomó la rama Sí",
-        "no": "Tomó la rama No"
+        "no": "Tomó la rama No",
+        "path": "Tomó la rama {n}",
+        "none": "No se cumplió ninguna rama"
       },
       "waited": "Esperó {time}",
       "unenroll": "Sacar del workflow",
@@ -1263,6 +1267,20 @@
       "toEntity": "Copiar a",
       "toField": "Propiedad a actualizar",
       "help": "Si el registro del workflow es del tipo al que copiás, cambia su propia propiedad. Si no, todos sus registros asociados de ese tipo reciben el valor (las empresas y deals de un contacto, los contactos y deals de una empresa, los contactos y empresas de un deal), hasta 500. Un valor vacío borra la propiedad."
+    },
+    "branchPaths": {
+      "mode": "Tipo de rama",
+      "modes": {
+        "if": "Sí / no (una condición)",
+        "paths": "Varias ramas (según el valor de una propiedad)"
+      },
+      "list": "Ramas",
+      "path": "Rama {n}",
+      "remove": "Quitar la rama {n}",
+      "add": "Agregar rama",
+      "noneHint": "Los registros que no cumplen ninguna rama siguen por esta.",
+      "empty": "Agregá al menos una rama.",
+      "hint": "Las ramas se revisan en orden y el registro sigue por la primera que se cumple. Las acciones de abajo eligen en qué rama corren."
     }
   },
   "history": {

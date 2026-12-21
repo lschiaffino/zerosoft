@@ -886,7 +886,7 @@
       "notify_user": "Notificar usuário",
       "enroll_in_sequence": "Inscrever em sequência",
       "run_flow": "Executar um Flow",
-      "branch": "Se / senão",
+      "branch": "Ramo (se/senão ou vários)",
       "ai_step": "Passo de IA",
       "delay": "Esperar",
       "rotate_owner": "Revezar responsável",
@@ -941,7 +941,9 @@
       "yes": "Se sim",
       "no": "Se não",
       "met": "Se aconteceu",
-      "timedOut": "Se o tempo acabou"
+      "timedOut": "Se o tempo acabou",
+      "path": "No ramo {n} ({rule})",
+      "none": "Nenhum foi atendido"
     },
     "trigger": "Gatilho",
     "subtitle": "Quando algo acontece no CRM, faça o que faria à mão: criar tarefas, avisar, enviar emails.",
@@ -1240,7 +1242,9 @@
       },
       "branch": {
         "yes": "Seguiu o ramo Sim",
-        "no": "Seguiu o ramo Não"
+        "no": "Seguiu o ramo Não",
+        "path": "Seguiu o ramo {n}",
+        "none": "Nenhum ramo foi atendido"
       },
       "waited": "Esperou {time}",
       "unenroll": "Remover do workflow",
@@ -1263,6 +1267,20 @@
       "toEntity": "Copiar para",
       "toField": "Propriedade a atualizar",
       "help": "Se o registro do workflow é do tipo para o qual você copia, a própria propriedade dele muda. Se não, todos os registros associados desse tipo recebem o valor (as empresas e negócios de um contato, os contatos e negócios de uma empresa, os contatos e empresas de um negócio), até 500. Um valor vazio apaga a propriedade."
+    },
+    "branchPaths": {
+      "mode": "Tipo de ramo",
+      "modes": {
+        "if": "Sim / não (uma condição)",
+        "paths": "Vários ramos (pelo valor de uma propriedade)"
+      },
+      "list": "Ramos",
+      "path": "Ramo {n}",
+      "remove": "Remover o ramo {n}",
+      "add": "Adicionar ramo",
+      "noneHint": "Os registros que não atendem a nenhum ramo seguem por este.",
+      "empty": "Adicione pelo menos um ramo.",
+      "hint": "Os ramos são verificados em ordem e o registro segue pelo primeiro que é atendido. As ações abaixo escolhem em qual ramo rodam."
     }
   },
   "history": {
