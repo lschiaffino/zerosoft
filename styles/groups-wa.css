@@ -2231,6 +2231,13 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 .wa-chat-search-date { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 8px 12px 10px; border-bottom: 1px solid var(--wa-border); }
 .wa-chat-search-date-field { flex: 1 1 160px; min-width: 0; display: grid; gap: 4px; font-size: 0.75rem; color: var(--wa-text-2); }
 .wa-chat-search-date-field .input { width: 100%; min-width: 0; }
+/* Ir, del mismo alto que la fecha (antes el botón chico quedaba más bajo que el campo, en cada aspecto). */
+.wa-chat-search-date { --wa-date-h: 36px; }
+.wa-chat-search .wa-chat-search-date-field .input { height: var(--wa-date-h); min-height: 0; }
+.wa-chat-search .wa-chat-search-date > .btn { --btn-h: var(--wa-date-h); }
+@media (pointer: coarse), (max-width: 1023px) {
+  .wa-chat-search-date { --wa-date-h: 40px; }
+}
 .wa-chat-search-date .wa-chat-search-note { flex-basis: 100%; padding: 2px 0 0; text-align: left; }
 .wa-chat-search .gr-search { width: 100%; height: var(--wa-search-h, 36px); padding-left: 40px; font-size: var(--wa-fs-ui); color: var(--wa-text); background: var(--wa-search-bg); border: 0; border-radius: 8px; }
 .wa-chat-search .gr-search::placeholder { color: var(--wa-text-2); }
