@@ -148,6 +148,7 @@ import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, t
 import { useWaShortcuts } from './wa/wa-shortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
 import { orderMessageMenu } from './wa/message-menu-order';
+import { withMessageMenuIcons } from './wa/message-menu-icons';
 import SelectionBar from './wa/SelectionBar';
 import { QuoteKindIcon, QuoteThumb } from './wa/QuoteParts';
 import { EventCard, editDraftOf, waEventOf } from './wa/EventCard';
@@ -1973,12 +1974,12 @@ export default function ChatThread(props: ThreadProps) {
     // Una burbuja que todavía no está guardada: si espera la red, borrarla antes de que salga; si no salió,
     // reintentar o quitar. Mientras sale, nada.
     if (isTempId(m.id)) {
-      if (m.status === 'queued') return [{ key: 'remove', label: t('wa.deleteQueued'), onSelect: () => discardLinesSend(m.id.slice(TEMP_PREFIX.length)) }];
+      if (m.status === 'queued') return withMessageMenuIcons([{ key: 'remove', label: t('wa.deleteQueued'), onSelect: () => discardLinesSend(m.id.slice(TEMP_PREFIX.length)) }]);
       if (m.status !== 'failed') return [];
-      return [
+      return withMessageMenuIcons([
         { key: 'retry', label: t('wa.retry'), onSelect: () => void retrySend(m) },
         { key: 'remove', label: t('common.remove'), onSelect: () => discardLinesSend(m.id.slice(TEMP_PREFIX.length)) },
-      ];
+      ]);
     }
     // El orden y las rayas, iguales a Inbox, los pone orderMessageMenu (components/groups/wa/message-menu-order.ts).
     if (m.direction === 'out' && m.status === 'failed' && mayRetry) items.push({ key: 'retry', label: t('wa.retry'), onSelect: () => void retrySend(m) });
@@ -2024,7 +2025,7 @@ export default function ChatThread(props: ThreadProps) {
     const team: MenuItem[] = [];
     if (live && !m.ticketId) team.push({ key: 'ticket', label: t('wa.createTicket'), onSelect: () => openTicket(m) });
     team.push({ key: 'task', label: t('thread.task'), onSelect: () => setTaskFor(m) });
-    return orderMessageMenu([...items, ...team]);
+    return withMessageMenuIcons(orderMessageMenu([...items, ...team]));
   }
 
   /** "Enviar mensaje" en una tarjeta de contacto: su chat 1:1 en la misma línea (se crea si no existe). El servidor lee el número de la tarjeta. */
