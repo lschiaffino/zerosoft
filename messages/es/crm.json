@@ -1272,7 +1272,8 @@
       "mode": "Tipo de rama",
       "modes": {
         "if": "Sí / no (una condición)",
-        "paths": "Varias ramas (según el valor de una propiedad)"
+        "paths": "Varias ramas (según el valor de una propiedad)",
+        "criteria": "Varias ramas (cada una con su propiedad)"
       },
       "list": "Ramas",
       "path": "Rama {n}",
@@ -1280,7 +1281,8 @@
       "add": "Agregar rama",
       "noneHint": "Los registros que no cumplen ninguna rama siguen por esta.",
       "empty": "Agregá al menos una rama.",
-      "hint": "Las ramas se revisan en orden y el registro sigue por la primera que se cumple. Las acciones de abajo eligen en qué rama corren."
+      "hint": "Las ramas se revisan en orden y el registro sigue por la primera que se cumple. Las acciones de abajo eligen en qué rama corren.",
+      "criteriaHint": "Las ramas se revisan en orden y el registro sigue por la primera que se cumple. Cada rama mira su propia propiedad, del registro o de su contacto, empresa o deal. Las acciones de abajo eligen en qué rama corren."
     }
   },
   "history": {
