@@ -1112,7 +1112,12 @@
     "save": "Save",
     "saved": "Saved",
     "error": "Could not save. Try again.",
-    "adminOnly": "Only team owners and workspace admins can change automatic cycles."
+    "adminOnly": "Only team owners and workspace admins can change automatic cycles.",
+    "cooldown": "Cooldown",
+    "noCooldown": "No cooldown",
+    "cooldownHelp": "Time off between cycles. During it there is no current cycle and unfinished work moves to the next one.",
+    "upcoming": "Upcoming cycles",
+    "upcomingHelp": "How many future cycles to keep created ahead."
   },
   "templates": {
     "default": "Default",

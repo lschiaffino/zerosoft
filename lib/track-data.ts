@@ -590,6 +590,14 @@ export async function updateProject(
     fields.push('cycle_name = ?');
     args.push(payload.cycleName.trim());
   }
+  if (payload.cycleCooldown !== undefined) {
+    fields.push('cycle_cooldown = ?');
+    args.push(payload.cycleCooldown);
+  }
+  if (payload.cycleUpcoming !== undefined) {
+    fields.push('cycle_upcoming = ?');
+    args.push(payload.cycleUpcoming);
+  }
   if (payload.autoCloseParent !== undefined) {
     fields.push('auto_close_parent = ?');
     args.push(payload.autoCloseParent ? 1 : 0);

@@ -1112,7 +1112,12 @@
     "save": "Guardar",
     "saved": "Guardado",
     "error": "No se pudo guardar. Probá de nuevo.",
-    "adminOnly": "Solo los dueños del equipo y los admins del workspace cambian los cycles automáticos."
+    "adminOnly": "Solo los dueños del equipo y los admins del workspace cambian los cycles automáticos.",
+    "cooldown": "Enfriamiento",
+    "noCooldown": "Sin enfriamiento",
+    "cooldownHelp": "Tiempo libre entre ciclos. Mientras dura no hay ciclo en curso y lo sin terminar pasa al siguiente.",
+    "upcoming": "Ciclos próximos",
+    "upcomingHelp": "Cuántos ciclos futuros tener creados por adelantado."
   },
   "templates": {
     "default": "Por defecto",

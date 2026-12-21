@@ -12,10 +12,13 @@ interface AutoCyclesSettingsProps {
 }
 
 const WEEKS = [1, 2, 3, 4, 6, 8];
+const COOLDOWN = [0, 1, 2, 3, 4];
+const UPCOMING = [1, 2, 3, 4, 6, 8];
 
 /**
  * Cycles automáticos del proyecto (arriba del panel de ciclos): activar,
- * duración en semanas y nombre. Al activarlos el server crea ya el actual y
+ * duración en semanas, nombre, enfriamiento entre cycles y cuántos próximos
+ * tener creados (como Linear). Al activarlos el server crea ya el actual y
  * el próximo; después el tick diario los mantiene y arrastra lo sin terminar.
  */
 export default function AutoCyclesSettings({ project, isAdmin, onSaved }: AutoCyclesSettingsProps) {
@@ -23,11 +26,15 @@ export default function AutoCyclesSettings({ project, isAdmin, onSaved }: AutoCy
   const [enabled, setEnabled] = useState(Boolean(project.cycle_auto));
   const [weeks, setWeeks] = useState(project.cycle_weeks ?? 2);
   const [prefix, setPrefix] = useState(project.cycle_name || t('autoCycles.defaultPrefix'));
+  const [cooldown, setCooldown] = useState(project.cycle_cooldown ?? 0);
+  const [upcoming, setUpcoming] = useState(project.cycle_upcoming ?? 1);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<'saved' | 'error' | null>(null);
   const dirty =
     enabled !== Boolean(project.cycle_auto) ||
     weeks !== (project.cycle_weeks ?? 2) ||
+    cooldown !== (project.cycle_cooldown ?? 0) ||
+    upcoming !== (project.cycle_upcoming ?? 1) ||
     prefix.trim() !== (project.cycle_name || t('autoCycles.defaultPrefix'));
 
   async function save(nextEnabled = enabled) {
@@ -40,6 +47,8 @@ export default function AutoCyclesSettings({ project, isAdmin, onSaved }: AutoCy
       body: JSON.stringify({
         cycleAuto: nextEnabled,
         cycleWeeks: weeks,
+        cycleCooldown: cooldown,
+        cycleUpcoming: upcoming,
         cycleName: prefix.trim() || t('autoCycles.defaultPrefix'),
       }),
     }).catch(() => null);
@@ -93,6 +102,52 @@ export default function AutoCyclesSettings({ project, isAdmin, onSaved }: AutoCy
             </select>
           </div>
           <div className="ui-field">
+            <label className="label" htmlFor="track-auto-cycles-cooldown">
+              {t('autoCycles.cooldown')}
+            </label>
+            <select
+              id="track-auto-cycles-cooldown"
+              className="select"
+              value={cooldown}
+              disabled={!isAdmin}
+              onChange={(e) => setCooldown(Number(e.target.value))}
+              aria-describedby="track-auto-cycles-cooldown-help"
+              data-testid="track-auto-cycles-cooldown"
+            >
+              {COOLDOWN.map((w) => (
+                <option key={w} value={w}>
+                  {w === 0 ? t('autoCycles.noCooldown') : t('autoCycles.weeks', { count: w })}
+                </option>
+              ))}
+            </select>
+            <p className="ui-help" id="track-auto-cycles-cooldown-help">
+              {t('autoCycles.cooldownHelp')}
+            </p>
+          </div>
+          <div className="ui-field">
+            <label className="label" htmlFor="track-auto-cycles-upcoming">
+              {t('autoCycles.upcoming')}
+            </label>
+            <select
+              id="track-auto-cycles-upcoming"
+              className="select"
+              value={upcoming}
+              disabled={!isAdmin}
+              onChange={(e) => setUpcoming(Number(e.target.value))}
+              aria-describedby="track-auto-cycles-upcoming-help"
+              data-testid="track-auto-cycles-upcoming"
+            >
+              {UPCOMING.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+            <p className="ui-help" id="track-auto-cycles-upcoming-help">
+              {t('autoCycles.upcomingHelp')}
+            </p>
+          </div>
+          <div className="ui-field">
             <label className="label" htmlFor="track-auto-cycles-prefix">
               {t('autoCycles.prefix')}
             </label>
@@ -113,7 +168,7 @@ export default function AutoCyclesSettings({ project, isAdmin, onSaved }: AutoCy
       )}
       {enabled && isAdmin && dirty && (
         <div className="track-inline-form-actions">
-          <button type="button" className="btn btn-sm" onClick={() => void save()} aria-busy={busy || undefined}>
+          <button type="button" className="btn btn-sm" onClick={() => void save()} aria-busy={busy || undefined} data-testid="track-auto-cycles-save">
             {t('autoCycles.save')}
           </button>
         </div>
