@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linearTemplateToItem, prosemirrorToMarkdown } from '@/lib/track-linear-templates';
+import { SUB_ISSUE_KEYS, linearTemplateToItem, prosemirrorToMarkdown } from '@/lib/track-linear-templates';
 
 const teamExt = (t: { name?: string; key?: string }) => `name:${(t.name || t.key || '').toLowerCase()}`;
 
@@ -55,6 +55,22 @@ describe('plantillas de Linear → items del import', () => {
     ]);
     const many = linearTemplateToItem({ id: 't4', name: 'Many', type: 'issue', templateData: { children: Array.from({ length: 40 }, (_, i) => ({ title: `Step ${i}` })) } }, teamExt)!;
     expect(many.subIssues).toHaveLength(25);
+  });
+
+  it('acepta las dos claves de sub-issues de templateData (Linear no documenta el nombre) y toma la primera lista no vacía', () => {
+    expect(SUB_ISSUE_KEYS).toEqual(['subIssues', 'children']);
+    const both = linearTemplateToItem(
+      { id: 't5', name: 'Both', type: 'issue', templateData: JSON.stringify({ subIssues: [], children: [{ title: 'From children' }] }) },
+      teamExt,
+    )!;
+    expect(both.subIssues.map((s) => s.title)).toEqual(['From children']);
+    const first = linearTemplateToItem(
+      { id: 't6', name: 'First', type: 'issue', templateData: { subIssues: [{ title: 'A' }], children: [{ title: 'B' }] } },
+      teamExt,
+    )!;
+    expect(first.subIssues.map((s) => s.title)).toEqual(['A']);
+    const none = linearTemplateToItem({ id: 't7', name: 'None', type: 'issue', templateData: { children: 'nope' } }, teamExt)!;
+    expect(none.subIssues).toEqual([]);
   });
 
   it('pasa la descripción ProseMirror a markdown (la markdown gana si viene)', () => {

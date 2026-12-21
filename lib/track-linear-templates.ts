@@ -6,8 +6,15 @@
  * API devuelve como objeto o, en clientes viejos, como string): `title`, la
  * descripción en markdown (`description`) o en ProseMirror (`descriptionData`),
  * `priority` (0 a 4), `estimate`, `stateId`, `assigneeId`, `labelIds` y los
- * sub-issues (`subIssues` o `children`; cada uno con esos mismos campos, sueltos
- * o dentro de su propio `templateData`).
+ * sub-issues (cada uno con esos mismos campos, sueltos o dentro de su propio
+ * `templateData`).
+ *
+ * El nombre de la clave de sub-issues no está documentado: en el esquema público
+ * del GraphQL de Linear `Template.templateData` es un escalar `JSON` opaco (ver
+ * lib/fixtures/linear-schema.json) y la doc de plantillas solo describe el botón
+ * "+ Add sub-issue" de la app. Por eso aceptamos `subIssues` (como los llama la
+ * app) y `children` (como los llama el resto de la API: `Issue.children`), y
+ * tomamos la primera lista no vacía (SUB_ISSUE_KEYS).
  *
  * Puro: los ids de Linear (estado, persona, labels) quedan como vienen y los
  * resuelve quien escribe (lib/track-import), con lo que ya se importó.
@@ -47,6 +54,8 @@ const NAME_MAX = 200;
 const TITLE_MAX = 500;
 const DESCRIPTION_MAX = 20_000;
 const LABELS_MAX = 10;
+/** Claves posibles de los sub-issues dentro de templateData (Linear no documenta el nombre; ver arriba). */
+export const SUB_ISSUE_KEYS = ['subIssues', 'children'] as const;
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- nodos de la respuesta GraphQL y JSON libre de templateData */
 
@@ -201,7 +210,7 @@ export function linearTemplateToItem(n: any, teamExtId: (team: { name?: string; 
   const name = clip(String(n?.name ?? '').trim(), NAME_MAX);
   if (!n?.id || !name) return null;
   const d = asObject(n.templateData) ?? {};
-  const rawSubs: unknown[] = Array.isArray(d.subIssues) ? d.subIssues : Array.isArray(d.children) ? d.children : [];
+  const rawSubs: unknown[] = SUB_ISSUE_KEYS.map((k) => d[k]).find((v) => Array.isArray(v) && v.length > 0) ?? [];
   const subIssues: LinearTemplateSubIssue[] = [];
   for (const s of rawSubs) {
     const item = subIssue(s);
