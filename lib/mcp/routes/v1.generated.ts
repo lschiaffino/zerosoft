@@ -90,6 +90,8 @@ import * as r_v1_groups_hubspot_send_3b087f from "@/app/api/v1/groups/hubspot/se
 import * as r_v1_groups_labels_23dde1 from "@/app/api/v1/groups/labels/route";
 import * as r_v1_groups_numbers_7da556 from "@/app/api/v1/groups/numbers/route";
 import * as r_v1_groups_recurring_9824a1 from "@/app/api/v1/groups/recurring/route";
+import * as r_v1_groups_tasks_906476 from "@/app/api/v1/groups/tasks/route";
+import * as r_v1_groups_tasks_id_fd7416 from "@/lib/routes/v1/groups/tasks/[id]/route";
 import * as r_v1_groups_tickets_45cca8 from "@/app/api/v1/groups/tickets/route";
 import * as r_v1_groups_tickets_id_8ab2e7 from "@/lib/routes/v1/groups/tickets/[id]/route";
 import * as r_v1_hiring_candidates_f1a49e from "@/app/api/v1/hiring/candidates/route";
@@ -231,6 +233,8 @@ export const routes: Record<string, unknown> = {
   "/api/v1/groups/labels": r_v1_groups_labels_23dde1,
   "/api/v1/groups/numbers": r_v1_groups_numbers_7da556,
   "/api/v1/groups/recurring": r_v1_groups_recurring_9824a1,
+  "/api/v1/groups/tasks": r_v1_groups_tasks_906476,
+  "/api/v1/groups/tasks/[id]": r_v1_groups_tasks_id_fd7416,
   "/api/v1/groups/tickets": r_v1_groups_tickets_45cca8,
   "/api/v1/groups/tickets/[id]": r_v1_groups_tickets_id_8ab2e7,
   "/api/v1/hiring/candidates": r_v1_hiring_candidates_f1a49e,
