@@ -56,9 +56,14 @@ test('fecha de cierre propuesta al crear un deal: fin de mes, hoy si nace ganado
   const ctx = await contextFor(browser, baseURL!, email, false, 'light');
   await ok(ctx.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'Close', locale: 'en', apps: ['crm'] } }));
   await ctx.request.post('/api/tours', { data: { kind: 'off', off: true } });
+  // Un pipeline propio: Lead, Demo (abiertas) y Won (ganada).
+  const created0 = await ok<{ id: string }>(ctx.request.post('/api/crm/pipelines', { data: { name: `Close ${tag}` } }));
+  for (const name of ['Lead', 'Demo', 'Won']) {
+    const s = await ok<{ id: string }>(ctx.request.post(`/api/crm/pipelines/${created0.id}/stages`, { data: { name } }));
+    if (name === 'Won') await ok(ctx.request.patch(`/api/crm/stages/${s.id}`, { data: { isWon: true } }));
+  }
   const { rows } = await ok<{ rows: Pipeline[] }>(ctx.request.get('/api/crm/pipelines'));
-  const pipeline = rows[0];
-  expect(pipeline, 'pipeline por defecto').toBeTruthy();
+  const pipeline = rows.find((p) => p.id === created0.id)!;
   const won = pipeline.stages.find((s) => s.is_won);
   const open = pipeline.stages.find((s) => !s.is_won && !s.is_lost);
   expect(won && open, 'etapas ganada y abierta').toBeTruthy();
