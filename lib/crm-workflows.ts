@@ -3,6 +3,8 @@
  * Server-only.
  */
 import { localized } from './notification-copy';
+import { createTicket, CRM_TICKET_PRIORITIES } from './crm-tickets';
+import { CrmRefError } from './crm-refs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createNotification } from './notifications';
 import { safeFetch } from './safe-fetch';
@@ -143,6 +145,7 @@ export const ACTION_TYPES = [
   'create_deal',
   'remove_from_list',
   'copy_property',
+  'create_ticket',
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
@@ -1539,6 +1542,41 @@ async function executeAction(
         });
         if (!res.ok) return { ok: false, type: action.type, error: res.reason };
         return { ok: true, type: action.type, result: { dealId: res.deal.id } };
+      }
+      case 'create_ticket': {
+        // Como "Crear registro › Ticket" de HubSpot: asociado al contacto, la
+        // empresa y el deal del registro inscripto, con su owner.
+        const pipelineId = safeString(cfg.pipelineId);
+        const stageId = safeString(cfg.stageId);
+        // El nombre lo ve quien vea el ticket: sin campos que alguien tiene ocultos.
+        const name = renderTemplate(safeString(cfg.name), await contextForEveryone(userId, ctx)).trim().slice(0, 300);
+        if (!name || !pipelineId) return { ok: false, type: action.type, error: 'missing_field' };
+        const priority = (CRM_TICKET_PRIORITIES as readonly string[]).includes(safeString(cfg.priority))
+          ? (safeString(cfg.priority) as (typeof CRM_TICKET_PRIORITIES)[number])
+          : '';
+        const source = primaryRecord(event, ctx, '');
+        const ownerRow = source
+          ? ((await getDb()
+              .prepare(`SELECT owner_id FROM ${RECORD_TABLE[source.entity]} WHERE id = ? AND user_id = ?`)
+              .get(source.id, userId)) as { owner_id: string | null } | undefined)
+          : undefined;
+        try {
+          const ticket = await createTicket(userId, {
+            name,
+            pipelineId,
+            stageId: stageId || undefined,
+            priority,
+            ownerId: ownerRow?.owner_id ?? null,
+            contactId: ctx.contact?.id ?? null,
+            companyId: ctx.company?.id ?? null,
+            dealId: ctx.deal?.id ?? null,
+          });
+          return { ok: true, type: action.type, result: { ticketId: ticket.id } };
+        } catch (e) {
+          // Pipeline o etapa borrados, o un owner que ya no está: código corto, sin datos.
+          if (e instanceof CrmRefError && /^[a-z0-9_]{1,40}$/.test(e.code)) return { ok: false, type: action.type, error: e.code };
+          throw e;
+        }
       }
       case 'remove_from_list': {
         const listId = safeString(cfg.listId);
