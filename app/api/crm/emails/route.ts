@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, realUserId } from '@/lib/session';
-import { sendCrmEmailAndSave } from '@/lib/crm-workflows';
+import { emailRecordCheck, sendCrmEmailAndSave } from '@/lib/crm-workflows';
 import { sendCrmEmailSchema } from '@/lib/crm-workflows-schema';
 import { threadReplyInfo } from '@/lib/crm-email';
+import { resolveRecipients } from '@/lib/crm-email-recipients';
+import { scheduleCrmEmail } from '@/lib/crm-email-scheduled';
 import { guardRecord, invalidBody, unauthorized, limitAction } from '@/lib/crm-http';
 import { sessionScope } from '@/lib/crm-visibility';
 
@@ -12,7 +14,9 @@ export const dynamic = 'force-dynamic';
 /**
  * Envía un email desde el timeline: como el usuario vía su Gmail (si lo
  * conectó con permiso de envío) o, si no, con el envío del sistema.
- * Con threadId responde dentro de ese thread.
+ * Con threadId responde dentro de ese thread. Con sendAt (instante ISO) no
+ * sale ahora: queda programado y lo manda el cron a esa hora
+ * (lib/crm-email-scheduled.ts); responde 201 con { scheduled }.
  */
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
@@ -31,10 +35,40 @@ export async function POST(req: NextRequest) {
   const reply = parsed.data.threadId ? await threadReplyInfo(user.id, parsed.data.threadId, scope ?? undefined, realUserId(user)) : null;
   if (parsed.data.threadId && !reply) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
+  const { sendAt, ...input } = parsed.data;
+  const senderId = realUserId(user);
+  const fromEmail = user.actingUser?.email ?? user.email;
+
+  if (sendAt) {
+    // Programado: lo que haría fallar el envío se avisa ahora, no a la hora de mandar.
+    const who = resolveRecipients({ to: input.to, cc: input.cc, bcc: input.bcc });
+    if (!who.ok) return NextResponse.json({ error: who.error }, { status: 400 });
+    const check = await emailRecordCheck(user.id, senderId, input.recordType, input.recordId);
+    if (check === 'not_found') return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    if (check !== 'ok') return NextResponse.json({ error: check }, { status: 400 });
+    const scheduled = await scheduleCrmEmail(user.id, {
+      senderId,
+      fromEmail,
+      recordType: input.recordType,
+      recordId: input.recordId,
+      to: who.to.join(', '),
+      cc: who.cc.join(', '),
+      bcc: who.bcc.join(', '),
+      subject: input.subject,
+      body: input.body,
+      signature: input.signature === true,
+      tracking: input.tracking,
+      threadId: reply?.threadId ?? null,
+      sendAt,
+    });
+    if (!scheduled.ok) return NextResponse.json({ error: scheduled.error }, { status: 400 });
+    return NextResponse.json({ scheduled: scheduled.scheduled }, { status: 201 });
+  }
+
   const result = await sendCrmEmailAndSave(user.id, {
-    ...parsed.data,
-    fromEmail: user.actingUser?.email ?? user.email,
-    senderId: realUserId(user),
+    ...input,
+    fromEmail,
+    senderId,
     threadId: reply?.threadId ?? null,
     inReplyTo: reply?.inReplyTo || null,
   });

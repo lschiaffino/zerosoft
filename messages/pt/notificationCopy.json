@@ -17,6 +17,8 @@
   "videoWatching": "{who} está assistindo \"{name}\"",
   "emailOpened": "{to} abriu \"{subject}\"",
   "emailClicked": "{to} clicou em um link de \"{subject}\"",
+  "crmScheduledEmailFailed": "Seu email agendado \"{subject}\" não foi enviado",
+  "crmScheduledEmailFailedBody": "Abra o registro para ver o motivo, e envie de novo ou cancele.",
   "leadAssigned": "Novo lead atribuído: {name}",
   "leadAssignedContact": "Novo lead atribuído",
   "leadSource": "Origem: {source}",

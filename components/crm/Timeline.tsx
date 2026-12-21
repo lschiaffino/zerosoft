@@ -11,7 +11,9 @@ import { Link, useRouter } from '@/i18n/navigation';
 import type { EmailThreadView } from '@/lib/crm-email';
 import { replyRecipients, resolveRecipients } from '@/lib/crm-email-recipients';
 import { FOLLOW_UP_DEFAULT, FOLLOW_UP_OPTIONS, followUpDueDate, isFollowUpOption, type FollowUpOption } from '@/lib/crm-followup';
+import { SEND_LATER_OPTIONS, checkSendAt, isSendLaterOption, sendLaterAt, type SendLaterOption } from '@/lib/crm-email-schedule-shared';
 import EmailThread from './EmailThread';
+import ScheduledEmails, { formatSendAt } from './ScheduledEmails';
 import CrmIcon, { type CrmIconName } from './CrmIcon';
 import { useCrmOptions } from './CrmViewer';
 import FilesPanel, { type FileItem } from './FilesPanel';
@@ -573,6 +575,11 @@ export default function Timeline({
   const [invitees, setInvitees] = useState(defaultEmail);
   const [replyTo, setReplyTo] = useState<EmailThreadView | null>(null);
   const [tracking, setTracking] = useState(emailTools?.trackingDefault ?? true);
+  /** Enviar más tarde: ahora, una opción rápida o una fecha y hora elegida (datetime-local, hora de quien escribe). */
+  const [sendWhen, setSendWhen] = useState<SendLaterOption>('now');
+  const [sendAtCustom, setSendAtCustom] = useState('');
+  /** Sube cada vez que se programa un email: la lista de programados se vuelve a pedir. */
+  const [scheduledVersion, setScheduledVersion] = useState(0);
   const [missing, setMissing] = useState<string[]>([]);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
@@ -790,6 +797,19 @@ export default function Timeline({
     setMissing([]);
     setInvite(false);
     setInvitees(defaultEmail);
+    setSendWhen('now');
+    setSendAtCustom('');
+  }
+
+  /**
+   * La hora elegida para "Enviar más tarde": null sale ya; un código de error si la fecha elegida no sirve (vacía,
+   * en el pasado o a más de un año), avisado antes de mandar nada.
+   */
+  function chosenSendAt(): Date | null | 'send_at_invalid' | 'send_at_past' | 'send_at_too_far' {
+    if (sendWhen === 'now') return null;
+    if (sendWhen !== 'custom') return sendLaterAt(sendWhen);
+    const check = checkSendAt(sendAtCustom ? new Date(sendAtCustom) : null);
+    return check.ok ? check.at : check.error;
   }
 
   async function submit(e: React.FormEvent) {
@@ -801,6 +821,11 @@ export default function Timeline({
       const who = resolveRecipients({ to: emailTo, cc: emailCc, bcc: emailBcc });
       if (!who.ok) {
         setEmailError(errorText(who.error));
+        return;
+      }
+      const sendAt = chosenSendAt();
+      if (typeof sendAt === 'string') {
+        setEmailError(errorText(sendAt));
         return;
       }
       setPosting(true);
@@ -819,19 +844,30 @@ export default function Timeline({
           tracking,
           threadId: replyTo?.threadId,
           signature: useSignature && !!signature,
+          ...(sendAt ? { sendAt: sendAt.toISOString() } : {}),
         }),
       }).catch(() => null);
-      const data = (await res?.json().catch(() => ({}))) as { error?: string; via?: 'gmail' | 'outlook' | 'system' } | undefined;
-      // La tarea de seguimiento se crea con el email ya enviado; si falla, el email salió igual y se avisa.
-      const taskFailed = res && res.ok && followUp ? !(await createFollowUpTask('email', sentSubject, {})) : false;
+      const data = (await res?.json().catch(() => ({}))) as
+        | { error?: string; via?: 'gmail' | 'outlook' | 'system'; scheduled?: { sendAt: string } }
+        | undefined;
+      // La tarea de seguimiento se crea con el email ya enviado (o programado: vence contando desde la hora de envío);
+      // si falla, el email salió igual y se avisa.
+      const taskFailed = res && res.ok && followUp ? !(await createFollowUpTask('email', sentSubject, {}, sendAt ?? undefined)) : false;
       setPosting(false);
       if (res && res.ok) {
         resetComposer();
         setEmailTo(defaultEmail);
         setReplyTo(null);
         setComposing(null);
-        const sentNote = data?.via === 'system' ? t('email.sentSystem') : data?.via === 'outlook' ? t('email.sentOutlook') : t('email.sentGmail');
+        const sentNote = data?.scheduled
+          ? t('email.scheduledNotice', { when: formatSendAt(data.scheduled.sendAt, locale) })
+          : data?.via === 'system'
+            ? t('email.sentSystem')
+            : data?.via === 'outlook'
+              ? t('email.sentOutlook')
+              : t('email.sentGmail');
         setNotice(taskFailed ? `${sentNote} ${tl('followUp.failed')}` : sentNote);
+        if (data?.scheduled) setScheduledVersion((v) => v + 1);
         refresh();
       } else {
         setEmailError(errorText(data?.error));
@@ -929,11 +965,12 @@ export default function Timeline({
     kind: ComposerKind,
     about: string,
     assoc: { companyId?: string; dealId?: string; extraDealIds?: string[] },
+    from?: Date,
   ): Promise<boolean> {
     const task: Record<string, unknown> = {
       type: 'task',
       subject: (about ? tl('followUp.subjectWith', { subject: about }) : tl('followUp.subjectPlain')).slice(0, 500),
-      dueAt: followUpDueDate(followUpWhen),
+      dueAt: followUpDueDate(followUpWhen, from),
       [`${recordType}Id`]: recordId,
       ...assoc,
     };
@@ -1423,6 +1460,40 @@ export default function Timeline({
         )}
         <div className="tl-composer-actions">
           <div className="tl-composer-extras atl-fields">
+            {composing === 'email' && (
+              <>
+                <label className="atl-field">
+                  <span>{t('email.sendWhen')}</span>
+                  <select
+                    className="filter-select"
+                    value={sendWhen}
+                    onChange={(e) => setSendWhen(isSendLaterOption(e.target.value) ? e.target.value : 'now')}
+                    data-testid="timeline-email-when"
+                  >
+                    {SEND_LATER_OPTIONS.map((o) => (
+                      <option key={o} value={o}>{t(`email.sendLater.${o}`)}</option>
+                    ))}
+                  </select>
+                </label>
+                {sendWhen === 'custom' && (
+                  <label className="atl-field">
+                    <span>{t('email.sendAt')}</span>
+                    <input
+                      className="input"
+                      type="datetime-local"
+                      value={sendAtCustom}
+                      onChange={(e) => setSendAtCustom(e.target.value)}
+                      data-testid="timeline-email-send-at"
+                    />
+                  </label>
+                )}
+                {mounted && sendWhen !== 'now' && sendWhen !== 'custom' && (
+                  <span className="em-send-hint" data-testid="timeline-email-send-hint">
+                    {t('email.sendsAt', { when: formatSendAt(sendLaterAt(sendWhen) ?? new Date(), locale) })}
+                  </span>
+                )}
+              </>
+            )}
             {(composing === 'call' || composing === 'meeting' || composing === 'logEmail') && (
               <label className="atl-field">
                 <span>{tl('occurredAt')}</span>
@@ -1527,7 +1598,11 @@ export default function Timeline({
           </div>
           <button type="submit" aria-keyshortcuts="Meta+Enter Control+Enter" className="btn btn-solid btn-small" disabled={!canSubmit} data-testid="timeline-composer-submit">
             {posting
-              ? t('common.creating')
+              ? composing === 'email' && sendWhen !== 'now'
+                ? t('email.scheduling')
+                : t('common.creating')
+              : composing === 'email' && sendWhen !== 'now'
+                ? t('email.schedule')
               : composing === 'note'
                 ? tl('saveNote')
                 : composing === 'task'
@@ -2110,7 +2185,14 @@ export default function Timeline({
       </div>
 
       {renderComposer()}
-      {notice && !emailError && <p className="muted em-notice">{notice}</p>}
+      {notice && !emailError && (
+        <p className="muted em-notice" role="status" data-testid="timeline-notice">
+          {notice}
+        </p>
+      )}
+      {recordKind && canEmail && (
+        <ScheduledEmails recordType={recordKind} recordId={recordId} locale={locale} version={scheduledVersion} onSent={refresh} />
+      )}
 
       {all.length === 0 ? (
         <p className="muted">{emptyLabel}</p>

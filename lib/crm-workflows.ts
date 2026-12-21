@@ -2279,6 +2279,21 @@ async function senderScope(workspaceId: string, senderId: string): Promise<Owner
   return ownerScopeFor({ workspaceId, personId: senderId, role });
 }
 
+/**
+ * Lo que sendCrmEmailAndSave revisa antes de mandar, sin mandar: que quien envía vea el registro y que haya un contacto
+ * suyo al que asociar el email. Para programar un email (lib/crm-email-scheduled.ts) sin esperar al envío para avisar.
+ */
+export async function emailRecordCheck(
+  userId: string,
+  senderId: string,
+  recordType: 'contact' | 'company' | 'deal',
+  recordId: string,
+): Promise<'ok' | 'not_found' | 'missing_contact'> {
+  const scope = await senderScope(userId, senderId);
+  if (!(await visibleRecordIds(userId, RECORD_TABLE[recordType], [recordId], scope)).has(recordId)) return 'not_found';
+  return (await resolveContactIdForEmail(userId, recordType, recordId, scope)) ? 'ok' : 'missing_contact';
+}
+
 export async function sendCrmEmailAndSave(
   userId: string,
   input: SendCrmEmailInput & {

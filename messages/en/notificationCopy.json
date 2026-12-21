@@ -17,6 +17,8 @@
   "videoWatching": "{who} is watching \"{name}\"",
   "emailOpened": "{to} opened \"{subject}\"",
   "emailClicked": "{to} clicked a link in \"{subject}\"",
+  "crmScheduledEmailFailed": "Your scheduled email \"{subject}\" was not sent",
+  "crmScheduledEmailFailedBody": "Open the record to see why, then send it again or cancel it.",
   "leadAssigned": "New lead assigned: {name}",
   "leadAssignedContact": "New lead assigned",
   "leadSource": "Source: {source}",

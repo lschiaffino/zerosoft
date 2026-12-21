@@ -109,6 +109,10 @@ export async function GET(req: NextRequest) {
   const crmWorkflowWaits = await import('@/lib/crm-workflows')
     .then((m) => m.resumeWaitingWorkflowRuns({ limit: 200, budgetMs: 30_000 }))
     .catch(() => null);
+  // CRM: emails programados vencidos (también cada minuto en Vercel; claim por fila).
+  const crmScheduledEmails = await import('@/lib/crm-email-scheduled')
+    .then((m) => m.processScheduledEmails({ limit: 200, budgetMs: 30_000 }))
+    .catch(() => null);
   // Respuestas de Chat sin leer → email al visitante (también cada minuto en Vercel).
   const chatEmails = await sendOfflineReplyEmails({ limit: 200 }).catch(() => null);
   // Recordatorios de Notes (también cada minuto en Vercel; claim por fila).
@@ -260,6 +264,6 @@ export async function GET(req: NextRequest) {
     .catch(() => null);
   // Pedidos del asistente que no llegaron a su issue de GitHub (solo con BACKLOG_GITHUB_*).
   const backlogIssues = await syncPendingBacklogIssues({ limit: 20 }).catch(() => null);
-  return NextResponse.json({ shopAbandoned, lifecycle, groupsBridge, peopleScheduled, peopleReviewReminders, reminders: await reminders.json(), webhookRetries, dueTasks, crmWorkflowWaits, taskDigests, crmDashboardEmails, chatEmails, noteReminders, talkRetention, docReminders, docVerify, docAuditPruned, trackCycles, trackRecurring, trackReminders, trackDueNotices, trackPlanReminders, trackHousekeeping, trackSla, trackAgents, trackEmails, trackSlackDms, trackDigests, dailyBriefs, trackUpdatesEmails, linkSafety, linkDeferred, offlineRequests, sendClaims, crmBccPruned, linkHistory, analytics, biSubscriptions, biCache, peopleOoo, waitlist, hiring, sign, books, forms, trashPurged, softDeletedPurged, pushNotificationsPruned, securityPurged, erasures, boardTrashPurged, boardEventsPruned, assistantFilesSwept, boardSearchBackfill,
+  return NextResponse.json({ shopAbandoned, lifecycle, groupsBridge, peopleScheduled, peopleReviewReminders, reminders: await reminders.json(), webhookRetries, dueTasks, crmWorkflowWaits, crmScheduledEmails, taskDigests, crmDashboardEmails, chatEmails, noteReminders, talkRetention, docReminders, docVerify, docAuditPruned, trackCycles, trackRecurring, trackReminders, trackDueNotices, trackPlanReminders, trackHousekeeping, trackSla, trackAgents, trackEmails, trackSlackDms, trackDigests, dailyBriefs, trackUpdatesEmails, linkSafety, linkDeferred, offlineRequests, sendClaims, crmBccPruned, linkHistory, analytics, biSubscriptions, biCache, peopleOoo, waitlist, hiring, sign, books, forms, trashPurged, softDeletedPurged, pushNotificationsPruned, securityPurged, erasures, boardTrashPurged, boardEventsPruned, assistantFilesSwept, boardSearchBackfill,
     docsDomainsPurged, linkPreviewsPruned, flowPruned, flow, emailSync, outlookSync, sequences, voice, scoring, agentKnowledge, agentAlerts, agentQuality, agentRedacted, robots, ideas, backlogIssues });
 }
