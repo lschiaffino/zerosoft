@@ -429,6 +429,8 @@
       "subissue": "{actor} agregó un sub-issue",
       "relation": "{actor} agregó una relación",
       "reminder": "Recordatorio que pusiste",
+      "due_soon": "Se acerca la fecha de vencimiento",
+      "overdue": "Pasó la fecha de vencimiento",
       "triage": "Espera tu triage",
       "sla_risk": "SLA en riesgo",
       "sla_breach": "SLA vencido",
@@ -1003,6 +1005,9 @@
   "notifyEmail": {
     "someone": "Alguien",
     "reminder": "Recordatorio: {identifier}",
+    "dueTomorrow": "{identifier} vence mañana",
+    "dueToday": "{identifier} vence hoy",
+    "overdue": "{identifier} ya venció",
     "digestSubject": "Track: {count} sin leer",
     "immediateSubject": "Track: {count} nuevos",
     "digestHeading": "Tu resumen diario de Track",
@@ -1031,7 +1036,9 @@
     "digestHelp": "Un email cerca de las 8:00 con lo que siga sin leer.",
     "off": "Nada",
     "offHelp": "Sin emails. La bandeja sigue funcionando igual.",
-    "timezone": "Zona horaria del resumen",
+    "dueNotices": "Avisos de vencimiento",
+    "dueNoticesHelp": "Un aviso en tu bandeja el día antes de que venza un issue asignado a vos y al día siguiente si sigue abierto, en tu zona horaria. También llega por email si elegiste recibir emails.",
+    "timezone": "Zona horaria del resumen y de los avisos de vencimiento",
     "saved": "Guardado",
     "error": "No se pudo guardar. Probá de nuevo.",
     "mode": "Enviarme por email",
@@ -1382,7 +1389,8 @@
       "attachments": "Links",
       "initiatives": "Initiatives",
       "documents": "Documentos",
-      "views": "Vistas"
+      "views": "Vistas",
+      "templates": "Plantillas"
     },
     "already": "{count, plural, one {# issue ya se importó antes y se va a saltear.} other {# issues ya se importaron antes y se van a saltear.}}",
     "truncated": "La fuente tiene más issues de los que entran en un import. El resto quedó afuera.",
@@ -1428,7 +1436,8 @@
       "read_initiatives": "Leyendo initiatives",
       "read_documents": "Leyendo documentos",
       "read_labels": "Leyendo labels",
-      "read_views": "Leyendo vistas guardadas"
+      "read_views": "Leyendo vistas guardadas",
+      "read_templates": "Leyendo plantillas de issue"
     },
     "doneTitle": "Import terminado.",
     "doneSummary": "{issues, plural, one {# issue} other {# issues}} y {comments, plural, one {# comentario} other {# comentarios}} importados, {skipped, number} salteados.",
@@ -1452,7 +1461,8 @@
       "plans": "{count, plural, one {# project} other {# projects}}",
       "initiatives": "{count, plural, one {# initiative} other {# initiatives}}",
       "documents": "{count, plural, one {# documento} other {# documentos}}",
-      "views": "{count, plural, one {# vista guardada} other {# vistas guardadas}}"
+      "views": "{count, plural, one {# vista guardada} other {# vistas guardadas}}",
+      "templates": "{count, plural, one {# plantilla de issue} other {# plantillas de issue}}"
     },
     "jiraSite": "Sitio de Jira",
     "jiraEmail": "Email de la cuenta de Atlassian",

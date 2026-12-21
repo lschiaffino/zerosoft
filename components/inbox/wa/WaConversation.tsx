@@ -30,7 +30,7 @@ import { groupAlbums } from '@/lib/wa-albums';
 import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/groups/wa/Menu';
 import { orderMessageMenu } from '@/components/groups/wa/message-menu-order';
 import { colorIndex, dayLabel, firstUrl, lastSeenText, localDayKey, onlyEmoji } from '@/components/groups/wa/format';
-import { ArrowDown, ArrowLeft, Ban, Bell, CheckCircle, Chevron, ClockIcon, CopyIcon, FolderIcon, Forwarded, InfoIcon, Note, FlagIcon, PinIcon, Plus, Retry, Search as SearchIcon, Smiley, StarIcon, Ticks, Trash, UserPlus } from '@/components/groups/wa/icons';
+import { ArchiveIcon, ArrowDown, ArrowLeft, Ban, Bell, ChatIcon, CheckCircle, Chevron, ClockIcon, CopyIcon, DisplayIcon, Download, FolderIcon, Forwarded, GroupIcon, HeartIcon, InfoIcon, LinkIcon, MuteIcon, Note, FlagIcon, PencilIcon, PinIcon, Plus, ReadIcon, Retry, Search as SearchIcon, Smiley, Sparkle, StarIcon, Ticks, Trash, UnreadIcon, UserPlus, VipIcon } from '@/components/groups/wa/icons';
 import { TEAM_TAB } from '../team-tab';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
 import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, type JumpToDateFn } from '@/components/groups/wa/ChatSearch';
@@ -72,7 +72,7 @@ import { AttachPreview, EmojiPicker, MediaViewer, MessageInfo, preloadChatPanels
 import type { AttachMenuHandle } from '@/components/groups/wa/AttachMenu';
 import type { ContactSource } from '@/components/groups/wa/ContactPicker';
 import type { PollDraft } from '@/components/groups/wa/PollDialog';
-import { ContactPicker, EventDialog, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from '@/components/groups/wa/lazy-dialogs';
+import { ContactPicker, EventDialog, MuteDialog, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from '@/components/groups/wa/lazy-dialogs';
 import type { EventDraft } from '@/lib/wa-event';
 import type { WaEventResponse } from '@/lib/wa-event-rsvps';
 import PollCard from '@/components/groups/wa/PollCard';
@@ -273,6 +273,7 @@ const WaConversation = forwardRef<
   // Menú + de WhatsApp: contacto y encuesta (diálogos compartidos con Lines) y sticker nuevo.
   const [contactOpen, setContactOpen] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
+  const [muteOpen, setMuteOpen] = useState(false);
   const [eventOpen, setEventOpen] = useState(false);
   /** Encuesta o tarjetas de contacto: '' si salió; si no, el código de error (el diálogo lo muestra). */
   const sendCard = async (card: { poll: PollDraft } | { contacts: Array<{ name: string; phone: string }> } | { event: EventDraft }): Promise<string> => {
@@ -966,12 +967,14 @@ const WaConversation = forwardRef<
   };
 
   const mo = useTranslations('inbox.more');
+  // Con íconos y el mismo orden de ideas que el ⋯ de Lines (ChatThread): chat, estado, IA y herramientas, aspecto.
   const headMenu: MenuItem[] = [
-    { key: 'info', label: group ? w('groupInfo') : w('contactInfo'), onSelect: props.onToggleInfo },
+    { key: 'info', glyph: <InfoIcon size={18} />, label: group ? w('groupInfo') : w('contactInfo'), onSelect: props.onToggleInfo },
     // También en el menú: en el teléfono la lupa no entra en la cabecera.
-    { key: 'search', label: gw('chatSearch.open'), onSelect: () => setSearchOpen(true) },
+    { key: 'search', glyph: <SearchIcon size={18} />, label: gw('chatSearch.open'), onSelect: () => setSearchOpen(true) },
     {
       key: 'copyLink',
+      glyph: <LinkIcon size={18} />,
       label: t('rowMenu.copyLink'),
       onSelect: () =>
         void navigator.clipboard?.writeText(inboxThreadUrl(thread.id)).then(
@@ -979,39 +982,38 @@ const WaConversation = forwardRef<
           () => onError('generic'),
         ),
     },
-    { key: 'followUp', label: t('actions.followUp'), onSelect: () => onAction('followUp') },
-    { key: 'move', label: t('actions.move'), onSelect: () => onAction('move') },
-    { key: 'notes', label: t('actions.notes'), onSelect: openNotes },
-    { key: 'team', label: t('team.open'), onSelect: openTeam },
-    { key: 'rename', label: t('actions.rename'), onSelect: () => setRenaming(thread.title) },
-    { key: 'unread', label: thread.unread ? mo('read') : mo('unread'), divider: true, onSelect: () => onAction('unread') },
-    { key: 'pin', label: thread.pinned ? mo('unpin') : mo('pin'), onSelect: () => onAction('pin') },
-    { key: 'favorite', label: thread.favorite ? mo('unfavorite') : mo('favorite'), onSelect: () => onAction('favorite') },
-    ...(!group && thread.handle ? [{ key: 'vip', label: thread.vip ? mo('unvip') : mo('vip'), onSelect: () => onAction('vip') }] : []),
-    { key: 'archive', label: thread.archived || thread.done ? t('actions.unarchive') : t('actions.archive'), onSelect: () => onAction(thread.archived || thread.done ? 'unarchive' : 'archive') },
-    ...(thread.archived ? [{ key: 'keepArchived', label: thread.keepArchived ? w('keepArchivedOff') : w('keepArchived'), onSelect: () => onAction('keepArchived') }] : []),
-    { key: 'aiDraft', label: mo('aiDraft'), onSelect: () => onAction('aiDraft') },
-    { key: 'fetchMissing', label: w('fetchMissing'), onSelect: () => void refreshMissing.run() },
+    { key: 'followUp', glyph: <ClockIcon size={18} />, label: t('actions.followUp'), onSelect: () => onAction('followUp') },
+    { key: 'move', glyph: <FolderIcon size={18} />, label: t('actions.move'), onSelect: () => onAction('move') },
+    { key: 'notes', glyph: <Note size={18} />, label: t('actions.notes'), onSelect: openNotes },
+    { key: 'team', glyph: <GroupIcon size={18} />, label: t('team.open'), onSelect: openTeam },
+    { key: 'rename', glyph: <PencilIcon size={18} />, label: t('actions.rename'), onSelect: () => setRenaming(thread.title) },
+    { key: 'unread', glyph: thread.unread ? <ReadIcon size={18} /> : <UnreadIcon size={18} />, label: thread.unread ? mo('read') : mo('unread'), divider: true, onSelect: () => onAction('unread') },
+    { key: 'pin', glyph: <PinIcon size={18} />, label: thread.pinned ? mo('unpin') : mo('pin'), onSelect: () => onAction('pin') },
+    { key: 'favorite', glyph: <HeartIcon size={18} />, label: thread.favorite ? mo('unfavorite') : mo('favorite'), onSelect: () => onAction('favorite') },
+    ...(!group && thread.handle ? [{ key: 'vip', glyph: <VipIcon size={18} />, label: thread.vip ? mo('unvip') : mo('vip'), onSelect: () => onAction('vip') }] : []),
+    // Silenciar: un ítem que abre el diálogo de duración (8 horas, una semana, siempre), como Lines y WhatsApp; antes eran
+    // tres ítems sueltos que alargaban el menú hasta el borde de la ventana.
+    thread.mutedUntil
+      ? { key: 'unmute', glyph: <Bell size={18} />, label: mo('unmute'), onSelect: () => onAction('unmute') }
+      : { key: 'mute', glyph: <MuteIcon size={18} />, label: t('rowMenu.mute'), onSelect: () => setMuteOpen(true) },
+    { key: 'archive', glyph: <ArchiveIcon size={18} />, label: thread.archived || thread.done ? t('actions.unarchive') : t('actions.archive'), onSelect: () => onAction(thread.archived || thread.done ? 'unarchive' : 'archive') },
+    ...(thread.archived ? [{ key: 'keepArchived', glyph: <ArchiveIcon size={18} />, label: thread.keepArchived ? w('keepArchivedOff') : w('keepArchived'), onSelect: () => onAction('keepArchived') }] : []),
+    ...(thread.followUpAt ? [{ key: 'clearFollowUp', glyph: <ClockIcon size={18} />, label: mo('clearFollowUp'), onSelect: () => onAction('clearFollowUp') }] : []),
+    ...(thread.snoozedUntil ? [{ key: 'unsnooze', glyph: <ClockIcon size={18} />, label: mo('unsnooze'), onSelect: () => onAction('unsnooze') }] : []),
+    { key: 'aiDraft', glyph: <Sparkle size={18} />, label: mo('aiDraft'), divider: true, onSelect: () => onAction('aiDraft') },
+    { key: 'fetchMissing', glyph: <Retry size={18} />, label: w('fetchMissing'), onSelect: () => void refreshMissing.run() },
     // Exportar chat, como en WhatsApp: un .txt con todo el chat (lib/chat-export-text.ts).
-    { key: 'export', label: w('exportChat'), onSelect: () => window.location.assign(`/api/inbox/threads/${encodeURIComponent(thread.id)}/messages?export=txt&${exportQuery(locale)}`) },
-    ...(thread.mutedUntil
-      ? [{ key: 'unmute', label: mo('unmute'), onSelect: () => onAction('unmute') }]
-      : [
-          { key: 'mute8h', label: mo('mute8h'), onSelect: () => onAction('mute8h') },
-          { key: 'muteWeek', label: mo('muteWeek'), onSelect: () => onAction('muteWeek') },
-          { key: 'muteAlways', label: mo('muteAlways'), onSelect: () => onAction('muteAlways') },
-        ]),
-    ...(thread.followUpAt ? [{ key: 'clearFollowUp', label: mo('clearFollowUp'), onSelect: () => onAction('clearFollowUp') }] : []),
-    ...(thread.snoozedUntil ? [{ key: 'unsnooze', label: mo('unsnooze'), onSelect: () => onAction('unsnooze') }] : []),
+    { key: 'export', glyph: <Download size={18} />, label: w('exportChat'), onSelect: () => window.location.assign(`/api/inbox/threads/${encodeURIComponent(thread.id)}/messages?export=txt&${exportQuery(locale)}`) },
     {
       key: 'chatStyle',
+      glyph: <ChatIcon size={18} />,
       label: chatStyle === 'whatsapp' ? w('styleUseZerosoft') : w('styleUseWhatsapp'),
       divider: true,
       onSelect: () => void setChatStyle(chatStyle === 'whatsapp' ? 'zerosoft' : 'whatsapp').then((ok) => !ok && onError('generic')),
     },
     // Visualización (texto, fotos, lista, fondo): vale para Inbox y Lines; abre Ajustes en esa sección.
-    { key: 'display', label: w('display.title'), onSelect: () => router.push('/app/inbox/settings#chat-display') },
-    { key: 'delete', label: mo('delete'), divider: true, onSelect: () => onAction('delete') },
+    { key: 'display', glyph: <DisplayIcon size={18} />, label: w('display.title'), onSelect: () => router.push('/app/inbox/settings#chat-display') },
+    { key: 'delete', glyph: <Trash size={18} />, label: mo('delete'), divider: true, onSelect: () => onAction('delete') },
   ];
 
   // El mismo chat en varias cuentas (thread.lines): cada mensaje sabe por cuál entró o salió (MessageDto.threadId). La
@@ -1762,6 +1764,14 @@ const WaConversation = forwardRef<
         onSend={(event) => saveEventEdit({ event })}
         onCancelEvent={() => saveEventEdit({ cancel: true })}
         errorText={(code) => (t.has(`errors.${code}`) ? t(`errors.${code}`) : null)}
+      />
+      <MuteDialog
+        open={muteOpen}
+        onConfirm={(choice) => {
+          setMuteOpen(false);
+          onAction(choice === '8h' ? 'mute8h' : choice === 'week' ? 'muteWeek' : 'muteAlways');
+        }}
+        onCancel={() => setMuteOpen(false)}
       />
       <PollDialog
         open={pollOpen}

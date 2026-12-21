@@ -35,7 +35,7 @@ export interface NotificationTextLabels {
   planComment?: string;
   planReminder?: string;
   /** Track triage, SLAs y agentes (meta.kind): "{identifier} espera triage" y similares. */
-  trackKinds?: Partial<Record<'triage_owner' | 'sla_risk' | 'sla_breach' | 'agent_update', string>>;
+  trackKinds?: Partial<Record<'triage_owner' | 'sla_risk' | 'sla_breach' | 'agent_update' | 'due_tomorrow' | 'due_today' | 'overdue', string>>;
   /** Groups: "{actor} te mencionó en {title}", "{actor} te asignó {title}", "Chat nuevo para vos: {title}". */
   groupsMention?: string;
   groupsAssigned?: string;
@@ -119,8 +119,12 @@ export function notificationTitle(n: NotificationLike, L: NotificationTextLabels
         return fill(L.changedStatus, vars);
       case 'issue_update':
         return fill(L.updatedIssue, vars);
-      case 'track_reminder':
-        return fill(L.reminderFor, vars);
+      case 'track_reminder': {
+        // Vencimientos (lib/track-due-notices.ts): "{identifier} vence mañana" y similares.
+        const kind = String(meta.kind ?? '');
+        const due = kind === 'due_tomorrow' || kind === 'due_today' || kind === 'overdue' ? L.trackKinds?.[kind] : undefined;
+        return fill(due ?? L.reminderFor, vars);
+      }
       default:
         return n.title;
     }

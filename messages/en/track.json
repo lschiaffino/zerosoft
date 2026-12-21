@@ -429,6 +429,8 @@
       "subissue": "{actor} added a sub-issue",
       "relation": "{actor} added a relation",
       "reminder": "Reminder you set",
+      "due_soon": "Due date coming up",
+      "overdue": "Past its due date",
       "triage": "Waiting for your triage",
       "sla_risk": "SLA at risk",
       "sla_breach": "SLA breached",
@@ -1003,6 +1005,9 @@
   "notifyEmail": {
     "someone": "Someone",
     "reminder": "Reminder: {identifier}",
+    "dueTomorrow": "{identifier} is due tomorrow",
+    "dueToday": "{identifier} is due today",
+    "overdue": "{identifier} is past its due date",
     "digestSubject": "Track: {count} unread",
     "immediateSubject": "Track: {count} new",
     "digestHeading": "Your daily Track digest",
@@ -1031,7 +1036,9 @@
     "digestHelp": "One email around 8:00 with what is still unread.",
     "off": "Off",
     "offHelp": "No emails. The inbox keeps working as usual.",
-    "timezone": "Time zone for the digest",
+    "dueNotices": "Due date notices",
+    "dueNoticesHelp": "A notice in your inbox the day before an issue assigned to you is due and the day after if it is still open, in your time zone. It also reaches your email if you chose to get emails.",
+    "timezone": "Time zone for the digest and due date notices",
     "saved": "Saved",
     "error": "Could not save. Try again.",
     "mode": "Email me",
@@ -1382,7 +1389,8 @@
       "attachments": "Links",
       "initiatives": "Initiatives",
       "documents": "Documents",
-      "views": "Views"
+      "views": "Views",
+      "templates": "Templates"
     },
     "already": "{count, plural, one {# issue was imported before and will be skipped.} other {# issues were imported before and will be skipped.}}",
     "truncated": "The source has more issues than one import accepts. The rest were left out.",
@@ -1428,7 +1436,8 @@
       "read_initiatives": "Reading initiatives",
       "read_documents": "Reading documents",
       "read_labels": "Reading labels",
-      "read_views": "Reading saved views"
+      "read_views": "Reading saved views",
+      "read_templates": "Reading issue templates"
     },
     "doneTitle": "Import finished.",
     "doneSummary": "{issues, plural, one {# issue} other {# issues}} and {comments, plural, one {# comment} other {# comments}} imported, {skipped, number} skipped.",
@@ -1452,7 +1461,8 @@
       "plans": "{count, plural, one {# project} other {# projects}}",
       "initiatives": "{count, plural, one {# initiative} other {# initiatives}}",
       "documents": "{count, plural, one {# document} other {# documents}}",
-      "views": "{count, plural, one {# saved view} other {# saved views}}"
+      "views": "{count, plural, one {# saved view} other {# saved views}}",
+      "templates": "{count, plural, one {# issue template} other {# issue templates}}"
     },
     "jiraSite": "Jira site",
     "jiraEmail": "Atlassian account email",

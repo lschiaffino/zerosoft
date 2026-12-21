@@ -8,7 +8,8 @@ import { waLinkIp } from './helpers/wa-link';
  * - Lines: el ⋯ del chat, el menú de la fila y la llave de los detalles abren el cuadro de WhatsApp Web
  *   (8 horas elegido); Esc y el telón lo cierran sin silenciar; 1 semana guarda la fecha y los detalles
  *   dicen hasta cuándo; siempre no muestra fecha; apagar la llave vuelve a avisar;
- * - Inbox: el ⋯ del chat y el menú de la fila ofrecen "Silenciar siempre" junto a 8 horas y 1 semana;
+ * - Inbox: el ⋯ del chat tiene un solo "Silenciar" (con íconos en cada ítem, como Lines) que abre el mismo cuadro; el
+ *   menú de la fila ofrece "Silenciar siempre" junto a 8 horas y 1 semana;
  * - a 1280 y 390, sin scroll lateral; el cuadro entero en la pantalla en los cinco aspectos, claro y oscuro.
  * Nombres y números inventados. Con MUTE_SHOTS=<carpeta> deja capturas.
  */
@@ -178,7 +179,7 @@ for (const width of [1280, 390]) {
       expect(errors, errors.join('\n')).toEqual([]);
     });
 
-    test('Inbox: el ⋯ del chat ofrece silenciar siempre y no muestra "hasta"', async ({ page, request }) => {
+    test('Inbox: el ⋯ del chat abre el cuadro de silenciar, siempre no muestra "hasta"', async ({ page, request }) => {
       const errors = watchErrors(page);
       await request.post('/api/inbox/whatsapp', waLinkIp());
       await expect
@@ -196,11 +197,31 @@ for (const width of [1280, 390]) {
       const conv = page.locator('.ib-wa-thread');
       await expect(conv.locator('.gr-thread-head')).toContainText(name, { timeout: FIRST_MS });
       const more = conv.locator('.gr-thread-actions').getByRole('button', { name: 'More actions' });
+      const dialog = page.locator('dialog[data-testid="mute-dialog"][open]');
+      // Un solo "Silenciar" en el ⋯ (como Lines), y cada ítem con su ícono.
       await more.click();
-      await expect(page.getByTestId('menu-mute8h')).toBeVisible();
-      await expect(page.getByTestId('menu-muteWeek')).toBeVisible();
+      const menu = page.getByRole('menu');
+      await expect(menu).toBeVisible();
+      await expect(page.getByTestId('menu-mute8h')).toHaveCount(0);
+      await expect(page.getByTestId('menu-muteWeek')).toHaveCount(0);
+      await expect(page.getByTestId('menu-muteAlways')).toHaveCount(0);
+      expect(await menu.getByRole('menuitem').count()).toBeGreaterThan(10);
+      await expect(menu.locator('[role="menuitem"]:not(:has(.gr-menu-glyph))')).toHaveCount(0);
       await shot(page, `inbox-${width}-menu`);
-      await page.getByTestId('menu-muteAlways').click();
+      // Abre el cuadro de WhatsApp Web con 8 horas elegido; Esc lo cierra sin silenciar.
+      await page.getByTestId('menu-mute').click();
+      await expect(dialog).toBeVisible({ timeout: FIRST_MS });
+      await expect(page.getByTestId('mute-choice-8h')).toBeChecked();
+      await insideViewport(page, dialog.locator('form'));
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      expect(await mutedUntil()).toBeNull();
+      // Siempre.
+      await more.click();
+      await page.getByTestId('menu-mute').click();
+      await page.getByTestId('mute-choice-always').check();
+      await page.getByTestId('mute-confirm').click();
+      await expect(dialog).toBeHidden();
       await expect.poll(mutedUntil).toBe(ALWAYS);
 
       // En la info del contacto: silenciado, sin "hasta 9999".

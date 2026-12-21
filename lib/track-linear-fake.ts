@@ -369,6 +369,54 @@ export function linearFakeWorkspace(token: string, now = Date.now()): Record<str
         viewPreferencesValues: { layout: 'timeline' },
       },
     ],
+    // Plantillas: una de issue del team ENG (templateData como string JSON, descripción ProseMirror),
+    // una de issue del workspace (objeto, descripción markdown) y una de project (no se importa).
+    templates: [
+      {
+        id: 'tpl-bug',
+        name: 'Bug report',
+        type: 'issue',
+        description: 'For crashes and regressions',
+        updatedAt: day(-5, base),
+        team: teamRef(eng),
+        templateData: JSON.stringify({
+          title: 'Bug: ',
+          descriptionData: {
+            type: 'doc',
+            content: [
+              { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Steps' }] },
+              { type: 'orderedList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Open the app' }] }] }] },
+              { type: 'paragraph', content: [{ type: 'text', text: 'Expected and actual result.' }] },
+            ],
+          },
+          priority: 2,
+          estimate: 1,
+          stateId: 's-todo',
+          assigneeId: 'u-ana',
+          labelIds: ['l-bug'],
+          subIssues: [
+            { title: 'Reproduce the bug', priority: 1, assigneeId: 'u-ana' },
+            { templateData: { title: 'Add a regression test', estimate: 2, description: 'Cover the case in CI.' } },
+          ],
+        }),
+      },
+      {
+        id: 'tpl-feature',
+        name: 'Feature',
+        type: 'issue',
+        description: null,
+        updatedAt: v2 ? day(0, base) : day(-4, base),
+        team: null,
+        templateData: {
+          title: '',
+          description: '## Problem\n\n## Proposal',
+          priority: 0,
+          labelIds: ['l-feature'],
+          children: [{ title: 'Design review' }, ...(v2 ? [{ title: 'Write the docs' }] : [])],
+        },
+      },
+      { id: 'tpl-project', name: 'Launch project', type: 'project', description: null, updatedAt: day(-4, base), team: null, templateData: { name: 'Launch' } },
+    ],
     initiatives: [
       {
         id: 'in-launch',
@@ -807,6 +855,11 @@ export function fakeLinearGraphql(token: string, query: string, variables: Recor
       const row = (ws.issueRelations as Node[]).find((r) => r.id === f.args.id);
       if (!row) return gqlError('Entity not found: IssueRelation');
       data.issueRelation = shape(row, f.selection);
+      continue;
+    }
+    // Query.templates es una lista, no una conexión.
+    if (f.name === 'templates') {
+      data.templates = shape(ws.templates, f.selection);
       continue;
     }
     const src = ws[f.name];
