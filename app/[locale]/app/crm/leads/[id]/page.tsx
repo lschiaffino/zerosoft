@@ -27,7 +27,7 @@ import NextTaskBanner from '@/components/crm/NextTaskBanner';
 import PropertiesPanel, { type PropField, type PropSection } from '@/components/crm/PropertiesPanel';
 import AssociationPanel from '@/components/crm/AssociationPanel';
 import LeadActions, { LeadStagePath } from '@/components/crm/LeadActions';
-import { getObjectRules } from '@/lib/crm-object-rules';
+import { editorTeams, getObjectRules } from '@/lib/crm-object-rules';
 import { customFieldSections, customPropFields } from '@/components/crm/customPropFields';
 import { clearLeadCompany, clearLeadContact, setLeadCompany, setLeadContact } from '@/components/crm/leadServerActions';
 import PrivateRecord from '@/components/crm/PrivateRecord';
@@ -97,9 +97,10 @@ export default async function LeadPage(props: {
     const leadRules = await getObjectRules(user.id, 'lead');
     const edit = editRuleOf(leadRules);
     const me = realUserId(user);
-    pathLocked = stageLockedFor(edit, lead.stage_id, me);
+    const myTeams = await editorTeams(user.id, edit, me);
+    pathLocked = stageLockedFor(edit, lead.stage_id, me, myTeams);
     const targets = allowedLeadTargets(stages, lead.stage_id, pipelineRulesOf(leadRules));
-    pathAllowed = stages.filter((s) => targets.has(s.id) && !stageLockedFor(edit, s.id, me)).map((s) => s.id);
+    pathAllowed = stages.filter((s) => targets.has(s.id) && !stageLockedFor(edit, s.id, me, myTeams)).map((s) => s.id);
   }
 
   const actions = (

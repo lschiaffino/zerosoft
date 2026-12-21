@@ -28,9 +28,11 @@ import {
   type PipelineRules,
   type RuleObject,
   type StageEditRule,
+  type StageEditRuleInput,
   type StageRule,
 } from './crm-pipeline-rules';
-import { isWorkspacePerson } from './crm-refs';
+import { isWorkspacePerson, workspaceSalesTeamIds } from './crm-refs';
+import { salesTeamIdsOf } from './crm-visibility';
 
 export interface ObjectRulesRow {
   skip_rule: string;
@@ -62,7 +64,7 @@ export interface ObjectRulesPatch {
   skip?: StageRule;
   back?: StageRule;
   create?: StageRule;
-  edit?: StageEditRule;
+  edit?: StageEditRuleInput;
 }
 
 /**
@@ -83,7 +85,8 @@ export async function setObjectRules(ws: string, object: RuleObject, patch: Obje
   if (patch.edit && object === 'lead') {
     const people: string[] = [];
     for (const pid of patch.edit.people.slice(0, 200)) if (await isWorkspacePerson(ws, pid, db)) people.push(pid);
-    next.edit_rule = serializeEditRule({ stageIds: patch.edit.stageIds.filter((sid) => own.has(sid)), people });
+    const teams = await workspaceSalesTeamIds(ws, patch.edit.teams ?? [], db);
+    next.edit_rule = serializeEditRule({ stageIds: patch.edit.stageIds.filter((sid) => own.has(sid)), people, teams });
   }
   await db
     .prepare(
@@ -113,7 +116,14 @@ async function leadStages(ws: string, db: Db): Promise<Array<{ id: string; kind:
 /** ¿`personId` (sin rol de admin) no puede editar leads en `stageId` (o llevar uno a esa etapa)? */
 export async function leadStageLocked(ws: string, stageId: string | null | undefined, personId: string, db: Db = getDb()): Promise<boolean> {
   if (!stageId) return false;
-  return stageLockedFor(editRuleOf(await getObjectRules(ws, 'lead', db)), stageId, personId);
+  const rule = editRuleOf(await getObjectRules(ws, 'lead', db));
+  return stageLockedFor(rule, stageId, personId, await editorTeams(ws, rule, personId, db));
+}
+
+/** Equipos de venta de la persona, solo si la regla nombra equipos y ella no figura como persona. */
+export async function editorTeams(ws: string, rule: StageEditRule | null, personId: string, db: Db = getDb()): Promise<string[]> {
+  if (!rule?.teams.length || rule.people.includes(personId)) return [];
+  return salesTeamIdsOf(ws, personId, db);
 }
 
 export type LeadMoveBlock = LeadRuleViolation | 'lead_stage_locked';
@@ -131,9 +141,10 @@ export async function leadChangeBlock(
 ): Promise<LeadMoveBlock | null> {
   const row = await getObjectRules(ws, 'lead', db);
   const edit = editRuleOf(row);
-  if (stageLockedFor(edit, fromStageId, personId)) return 'lead_stage_locked';
+  const teams = await editorTeams(ws, edit, personId, db);
+  if (stageLockedFor(edit, fromStageId, personId, teams)) return 'lead_stage_locked';
   if (!toStageId || toStageId === fromStageId) return null;
-  if (stageLockedFor(edit, toStageId, personId)) return 'lead_stage_locked';
+  if (stageLockedFor(edit, toStageId, personId, teams)) return 'lead_stage_locked';
   return leadRuleViolation(await leadStages(ws, db), fromStageId, toStageId, pipelineRulesOf(row));
 }
 

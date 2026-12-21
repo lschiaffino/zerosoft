@@ -6,7 +6,7 @@
 import { shiftReminder } from './crm-tasks-shared';
 import { recordStageEntry } from './crm-stage-history';
 import { closeDateAfterMove, closeDateAutoOf, closedOnCreate, stageKind, todayIn } from './crm-deal-close';
-import { assertRefs, CrmRefError, isWorkspacePerson, ownedContactIds } from './crm-refs';
+import { assertRefs, CrmRefError, isWorkspacePerson, ownedContactIds, workspaceSalesTeamIds } from './crm-refs';
 import { activityBodyText, plainToMarkdown, sanitizeNoteMarkdown, type NoteFormat } from './crm-note-format';
 import { deleteUploads } from './uploads';
 import { dayRangeUtc, getUserTimeZone } from './user-tz';
@@ -77,12 +77,12 @@ import {
   type PipelineAccessRule,
   type PipelineRuleViolation,
   type PipelineRules,
-  type StageEditRule,
+  type StageEditRuleInput,
   type StageRule,
 } from './crm-pipeline-rules';
 
 export { ACTIVITY_DATE_SORTS, type ActivityDateSort };
-import { activityScopeSql, canSeePipeline, inlineScopeSql, ownerScopeSql, type OwnerScope } from './crm-visibility';
+import { activityScopeSql, canSeePipeline, inlineScopeSql, ownerScopeSql, salesTeamIdsOf, type OwnerScope } from './crm-visibility';
 import { visibleScoreSql, type VisibleScoreRules } from './crm-field-perms';
 import { maskPrivateRefs, PRIVATE_REFS, type PrivateRefFlags } from './crm-record-scope';
 import type { ChatReader } from './crm-chat-privacy';
@@ -1833,7 +1833,7 @@ export async function setPipelineCloseDateAuto(userId: string, id: string, on: b
 export async function setPipelineRules(
   userId: string,
   id: string,
-  rules: Partial<PipelineRules> & { create?: StageRule; edit?: StageEditRule },
+  rules: Partial<PipelineRules> & { create?: StageRule; edit?: StageEditRuleInput },
 ): Promise<CrmPipelineRow | null> {
   const db = getDb();
   if (!(await getOwnedPipeline(userId, id))) return null;
@@ -1851,11 +1851,12 @@ export async function setPipelineRules(
     args.push(serializeStageRule({ mode, stageIds: rule.stageIds.filter((sid) => own.has(sid)) }));
   }
   if (rules.edit) {
-    // Quién edita deals en ciertas etapas: solo personas del workspace (las demás se descartan).
+    // Quién edita deals en ciertas etapas: solo personas y equipos de venta del workspace (los demás se descartan).
     const people: string[] = [];
     for (const pid of rules.edit.people.slice(0, 200)) if (await isWorkspacePerson(userId, pid, db)) people.push(pid);
+    const teams = await workspaceSalesTeamIds(userId, rules.edit.teams ?? [], db);
     sets.push('edit_rule = ?');
-    args.push(serializeEditRule({ stageIds: rules.edit.stageIds.filter((sid) => own.has(sid)), people }));
+    args.push(serializeEditRule({ stageIds: rules.edit.stageIds.filter((sid) => own.has(sid)), people, teams }));
   }
   if (sets.length) await db.prepare(`UPDATE crm_pipelines SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
   return (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(id)) as CrmPipelineRow;
@@ -2707,12 +2708,17 @@ export async function dealStageLocked(
   toStageId?: string | null,
   db: Db = getDb(),
 ): Promise<boolean> {
-  const pipeline = (await db.prepare('SELECT edit_rule FROM crm_pipelines WHERE id = ?').get(deal.pipeline_id)) as
-    | Pick<CrmPipelineRow, 'edit_rule'>
+  const pipeline = (await db.prepare('SELECT user_id, edit_rule FROM crm_pipelines WHERE id = ?').get(deal.pipeline_id)) as
+    | Pick<CrmPipelineRow, 'user_id' | 'edit_rule'>
     | undefined;
   const rule = editRuleOf(pipeline);
-  if (!rule) return false;
-  return stageLockedFor(rule, deal.stage_id, personId) || (!!toStageId && toStageId !== deal.stage_id && stageLockedFor(rule, toStageId, personId));
+  if (!rule || !pipeline) return false;
+  // Los equipos de la persona solo hacen falta si la regla nombra equipos y ella no figura como persona.
+  const teams = rule.teams.length && !rule.people.includes(personId) ? await salesTeamIdsOf(pipeline.user_id, personId, db) : [];
+  return (
+    stageLockedFor(rule, deal.stage_id, personId, teams) ||
+    (!!toStageId && toStageId !== deal.stage_id && stageLockedFor(rule, toStageId, personId, teams))
+  );
 }
 
 /** Lo mismo por id de deal del workspace (false si no existe: lo resuelve quien llama). */

@@ -34,7 +34,8 @@ import {
 } from '@/components/crm/associationActions';
 import { assocLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
 import DealStagePanel from '@/components/crm/DealStagePanel';
-import { editRuleOf, pipelineRulesOf } from '@/lib/crm-pipeline-rules';
+import { editRuleForViewer, editRuleOf, pipelineRulesOf } from '@/lib/crm-pipeline-rules';
+import { editorTeams } from '@/lib/crm-object-rules';
 import LineItemsPanel from '@/components/crm/LineItemsPanel';
 import DealQuotesPanel from '@/components/crm/DealQuotesPanel';
 import { listLineItems, listProducts, listQuotes, productPriceIn } from '@/lib/crm-products';
@@ -329,6 +330,14 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     </>
   );
 
+  // "Quién edita en estas etapas", resuelta para quien mira (sus equipos de venta incluidos).
+  const rawEditRule = isWorkspaceAdmin(user) ? null : editRuleOf(pipeline);
+  const viewerEditRule = editRuleForViewer(
+    rawEditRule,
+    realUserId(user),
+    rawEditRule ? await editorTeams(user.id, rawEditRule, realUserId(user)) : [],
+  );
+
   // Etapa del deal: arriba de las pestañas, a la vista en todas.
   const stagePanel = (
     <section className="record-stage" aria-label={t('deals.form.stage')}>
@@ -337,7 +346,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
         stages={stages.map((s) => ({ id: s.id, name: s.name, is_won: s.is_won, is_lost: s.is_lost }))}
         currentStageId={deal.stage_id}
         rules={isWorkspaceAdmin(user) ? null : pipelineRulesOf(pipeline)}
-        editRule={isWorkspaceAdmin(user) ? null : editRuleOf(pipeline)}
+        editRule={viewerEditRule}
         me={realUserId(user)}
       />
       {approvalItem && <ApprovalBanner approval={approvalItem} me={realUserId(user)} />}
