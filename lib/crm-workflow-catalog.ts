@@ -1,6 +1,6 @@
 // Solo tipos: este módulo lo usa el editor (cliente) y crm-workflows toca la DB.
 import type { ActionType, TriggerType, WorkflowInput } from './crm-workflows';
-import { delayMissing } from './crm-workflow-rules';
+import { branchPathsMissing, delayMissing } from './crm-workflow-rules';
 
 /**
  * Catálogo del editor de workflows: triggers y acciones agrupados (para los
@@ -172,8 +172,9 @@ export function actionMissing(type: ActionType, config: Record<string, unknown> 
       return out;
     }
     case 'update_field':
-    case 'branch':
       return need('field');
+    case 'branch':
+      return [...need('field'), ...branchPathsMissing(config)];
     case 'copy_property':
       return need('fromField', 'field');
     case 'add_to_list':

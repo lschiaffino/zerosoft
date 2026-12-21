@@ -4289,5 +4289,37 @@
     "parity": "due-date-notices",
     "status": "done",
     "changelog": "2026-12-21-0440-track-due-date-notices"
+  },
+  {
+    "title": "Lines: Tasks in the public API and MCP",
+    "description": "Periskope added create, update and assign endpoints for tasks to its API (https://periskope.featurebase.app/changelog). Lines had tasks in the app (lib/groups-tasks.ts, app/api/groups/tasks/route.ts) but the public API v1 only covered tickets, chats, broadcasts and labels. A team that wires Lines to a script or an AI assistant needs to open and close follow ups without the UI. First scope: list, create, update, complete and delete under /api/v1/groups/tasks with the groups:read and groups:write scopes, plus the MCP schemas.",
+    "product": "groups",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-21-1230-lines-api-tasks"
+  },
+  {
+    "title": "Lines: Connect a number with a pairing code instead of a QR",
+    "description": "Periskope lists a pairing code connection method in its 2026 changelog (https://periskope.featurebase.app/changelog), so a number can be linked from the phone without scanning a QR on another screen. Lines only offers the QR flow (components/groups/NumbersSettings.tsx, lib/groups-provider.ts). The person who owns the phone is often not at the computer, and typing 8 characters on the phone is easier than showing a QR over a video call. First scope: ask for the phone number, request the code from the gateway and show it with the steps to enter it in WhatsApp > Linked devices.",
+    "product": "groups",
+    "kind": "idea"
+  },
+  {
+    "title": "Lines: Send contact cards (vCard) from a chat",
+    "description": "Periskope's mobile app added contact card and poll messages to the composer (https://apps.apple.com/ca/app/periskope-whatsapp-operations/id6759709309). Lines sends polls but has no contact card: the attach menu in components/groups/ChatThread.tsx has no contact option and the provider layer has no vCard message type. Teams share the person in charge of an account with a client all the time. First scope: pick a CRM contact or a workspace person in the attach menu and send it as a WhatsApp contact card on WAHA and Evolution numbers.",
+    "product": "groups",
+    "kind": "idea"
+  },
+  {
+    "title": "Lines: Scheduled exports of chats, tickets and tasks",
+    "description": "Periskope shipped scheduled data exports (https://periskope.featurebase.app/changelog). Lines exports a chat as a WhatsApp text file and tables as CSV (app/api/groups/export/route.ts) but only on demand. A small team wants the week's tickets and tasks in their inbox every Monday without remembering to download them. First scope: a schedule (daily, weekly, monthly) per export in Lines settings that emails a CSV link to chosen people, claimed per run so it never repeats.",
+    "product": "groups",
+    "kind": "idea"
+  },
+  {
+    "title": "Lines: Admin switch for the AI assistant per workspace",
+    "description": "Periskope added admin controls for its AI Org Assistant (https://periskope.featurebase.app/changelog). Lines has the assistant that acts on chats with approval (lib/groups-ai.ts, lib/groups-agent.ts) but owners cannot turn it off for the workspace or limit it to some people. Teams that handle client data want to decide who can use AI over their chats. First scope: a switch in Lines settings, owner and admin only, that hides the AI tab and refuses the assistant routes for members when it is off.",
+    "product": "groups",
+    "kind": "idea"
   }
 ]

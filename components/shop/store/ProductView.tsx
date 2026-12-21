@@ -95,7 +95,7 @@ export default function ProductView({
             <span className="sf-sr">{t.quantity}</span>
             <input type="number" min={1} max={99} value={qty} onChange={(e) => setQty(Math.max(1, Math.min(99, Number(e.target.value) || 1)))} />
           </label>
-          <button type="button" className="sf-btn sf-btn-primary" onClick={add} disabled={!variant || !variant.available}>
+          <button type="button" className="sf-btn sf-btn-primary" data-testid="sf-add-to-cart" onClick={add} disabled={!variant || !variant.available}>
             {variant && !variant.available ? t.soldOut : t.addToCart}
           </button>
         </div>

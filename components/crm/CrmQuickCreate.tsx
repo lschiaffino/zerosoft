@@ -7,6 +7,7 @@ import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useSearchParams } from 'next/navigation';
 import QuickModal, { useKeyShortcut } from '@/components/app/QuickModal';
 import { EmailTakenText, emailTakenFrom, type EmailTakenExisting } from './EmailTakenNotice';
+import { stageKind } from '@/lib/crm-deal-close';
 import CreateFormFields, { missingFromResponse, useCreateForm, useMissingMessage, type CreateFormOption } from './CreateFormFields';
 import { createFormBody, creatableStages, deriveDomain } from './formPayload';
 import { configuredFields, isRequired, missingRequired, type CreateFormEntity } from '@/lib/crm-create-form-shared';
@@ -542,7 +543,16 @@ function QuickCreateForm({
             fields={configured}
             variant="quick"
             idPrefix={`qc-${kind}`}
-            ctx={{ companies, contacts, people: form.people, me: form.me, baseCurrency: form.baseCurrency, fixedCompanyId }}
+            ctx={{
+              companies,
+              contacts,
+              people: form.people,
+              me: form.me,
+              baseCurrency: form.baseCurrency,
+              fixedCompanyId,
+              // Deals: la fecha de cierre arranca en fin de mes (etapa abierta) o hoy (ganada o perdida).
+              ...(kind === 'deal' ? { dealStageKind: stageKind(pipeline?.stages.find((s) => s.id === stageId)) } : {}),
+            }}
           />
         )}
       </div>

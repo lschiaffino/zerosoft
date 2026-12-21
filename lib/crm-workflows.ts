@@ -19,6 +19,7 @@ import { editedProperties, logWorkflowEdit, recordBeforeEdit } from './crm-audit
 import {
   BACKFILL_BATCH,
   BRANCH_OPS,
+  NO_PATH,
   CRITERIA_TRIGGER,
   MAX_BACKFILL_ENROLL,
   MAX_BACKFILL_SCAN,
@@ -27,6 +28,12 @@ import {
   STUCK_RUN_MINUTES,
   actionLog,
   addMinutes,
+  branchMode,
+  branchPaths,
+  parseBranchTaken,
+  pickBranchPath,
+  whenAllows,
+  type BranchTaken,
   compareCondition,
   conditionsReachOtherEntity,
   criteriaChanged,
@@ -1693,18 +1700,51 @@ export async function evaluateBranch(
   event: WorkflowEvent,
   ctx: ActionContext,
 ): Promise<boolean> {
+  const op = (BRANCH_OPS as readonly string[]).includes(safeString(cfg.op)) ? safeString(cfg.op) : 'equals';
+  const found = await branchValue(userId, cfg, event, ctx);
+  if (!found) return false;
+  return compareCondition(found.value, op, cfg.value);
+}
+
+/**
+ * Valor de la propiedad que mira una rama, en el registro inscripto o en su
+ * contacto, empresa o deal. null si no hay registro o propiedad.
+ */
+async function branchValue(
+  userId: string,
+  cfg: Record<string, unknown>,
+  event: WorkflowEvent,
+  ctx: ActionContext,
+): Promise<{ value: unknown } | null> {
   const entity = (safeString(cfg.entity) || 'contact') as 'contact' | 'company' | 'deal';
   const field = safeString(cfg.field);
-  const op = (BRANCH_OPS as readonly string[]).includes(safeString(cfg.op)) ? safeString(cfg.op) : 'equals';
   const id =
     entity === event.entity ? event.entityId : entity === 'contact' ? ctx.contact?.id : entity === 'company' ? ctx.company?.id : ctx.deal?.id;
-  if (!id || !field) return false;
+  if (!id || !field) return null;
   const table = entity === 'contact' ? 'crm_contacts' : entity === 'company' ? 'crm_companies' : 'crm_deals';
   const row = (await getDb().prepare(`SELECT * FROM ${table} WHERE id = ? AND user_id = ?`).get(id, userId)) as
     | Record<string, unknown>
     | undefined;
-  if (!row) return false;
-  return compareCondition(rowValue(row, field), op, cfg.value);
+  if (!row) return null;
+  return { value: rowValue(row, field) };
+}
+
+/**
+ * Rama de varios caminos: el `when` del primer camino que se cumple, o
+ * NO_PATH (sin registro también va por "ninguno"), y su número para el registro por acción.
+ */
+async function evaluateBranchPaths(
+  userId: string,
+  cfg: Record<string, unknown>,
+  event: WorkflowEvent,
+  ctx: ActionContext,
+): Promise<{ taken: string; path?: number }> {
+  const paths = branchPaths(cfg);
+  const found = await branchValue(userId, cfg, event, ctx);
+  if (!found) return { taken: NO_PATH };
+  const taken = pickBranchPath(paths, found.value);
+  const index = paths.findIndex((p) => `path:${p.id}` === taken);
+  return index >= 0 ? { taken, path: index + 1 } : { taken: NO_PATH };
 }
 
 // ---------- Runner ----------
@@ -1712,7 +1752,8 @@ export async function evaluateBranch(
 /** Estado de una inscripción entre una espera y la siguiente acción. */
 interface RunState {
   event: WorkflowEvent;
-  branch: boolean | null;
+  /** Rama tomada: Sí/No (si/si no o espera por evento), un camino ('path:<id>' o 'none'), o ninguna. */
+  branch: BranchTaken;
   results: ActionResult[];
   /**
    * Cadena con la que empezó la inscripción (workflows ya corridos y
@@ -1811,7 +1852,8 @@ async function executeRun(
   let steps = stepsBefore;
   // If/else: una acción `branch` evalúa su condición; las acciones siguientes
   // con config.when = 'yes' | 'no' corren solo en esa rama (las demás siempre).
-  let branch = state.branch;
+  // Con varios caminos, when = 'path:<id>' | 'none' (whenAllows).
+  let branch: BranchTaken = state.branch;
   const actions = [...workflow.actions].sort((a, b) => a.position - b.position).filter((a) => a.position >= fromPosition);
   const push = (r: ActionResult, position: number) => results.push({ ...r, at: now(), position });
   for (const [i, action] of actions.entries()) {
@@ -1830,12 +1872,22 @@ async function executeRun(
     }
     steps++;
     if (action.type === 'branch') {
-      branch = await evaluateBranch(userId, action.config, event, ctx).catch(() => false);
-      push({ ok: true, type: action.type, result: { branch: branch ? 'yes' : 'no' } }, action.position);
+      if (branchMode(action.config) === 'paths') {
+        const picked = await evaluateBranchPaths(userId, action.config, event, ctx).catch(() => ({ taken: NO_PATH, path: undefined }));
+        branch = picked.taken;
+        push(
+          { ok: true, type: action.type, result: picked.path ? { branch: 'path', path: picked.path } : { branch: NO_PATH } },
+          action.position,
+        );
+        continue;
+      }
+      const yes = await evaluateBranch(userId, action.config, event, ctx).catch(() => false);
+      branch = yes;
+      push({ ok: true, type: action.type, result: { branch: yes ? 'yes' : 'no' } }, action.position);
       continue;
     }
     const when = safeString(action.config.when);
-    if ((when === 'yes' || when === 'no') && branch !== null && (when === 'yes') !== branch) {
+    if (!whenAllows(when, branch)) {
       push({ ok: true, type: action.type, result: { skipped: true } }, action.position);
       continue;
     }
@@ -2185,7 +2237,7 @@ export async function resumeWaitingWorkflowRuns(opts: { limit?: number; budgetMs
       const event = parsed.event as WorkflowEvent | undefined;
       if (!event || !event.type) throw new Error('bad_state');
       const results = Array.isArray(parsed.results) ? (parsed.results as ActionResult[]) : [];
-      let branch: boolean | null = typeof parsed.branch === 'boolean' ? parsed.branch : null;
+      let branch: BranchTaken = parseBranchTaken(parsed.branch);
       if (isObjectRecord(parsed.wait)) {
         // W2: después de esperar un evento, Sí si pasó y No si se venció el tope (como HubSpot). Solo una
         // espera que corre siempre abre las ramas; una que corre dentro de una rama sigue la del si/si no.
