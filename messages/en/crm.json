@@ -1821,7 +1821,13 @@
     "too_many_unique": "An object can have up to 10 unique-value properties. Turn the rule off on another one first.",
     "invalid_folder": "That product folder no longer exists. Reload and pick another.",
     "invalid_recipient": "One of the addresses is not a valid email. Separate several addresses with commas.",
-    "too_many_recipients": "Too many recipients. Each field takes up to 20 addresses."
+    "too_many_recipients": "Too many recipients. Each field takes up to 20 addresses.",
+    "send_at_invalid": "That date and time is not valid.",
+    "send_at_past": "Pick a time at least a minute from now.",
+    "send_at_too_far": "Pick a time within the next year.",
+    "too_many_scheduled": "You have too many scheduled emails. Send or cancel some first.",
+    "already_sending": "That email is being sent right now.",
+    "interrupted": "Sending was interrupted and it may not have gone out. Check your sent mail before sending it again."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -2178,7 +2184,35 @@
     "bccPlaceholder": "Hidden copy: addresses separated by commas",
     "severalHint": "Separate several addresses with commas",
     "signatureInclude": "Add my signature",
-    "signatureAdd": "Add an email signature"
+    "signatureAdd": "Add an email signature",
+    "sendWhen": "Send",
+    "sendLater": {
+      "now": "Now",
+      "tomorrowMorning": "Tomorrow morning",
+      "tomorrowAfternoon": "Tomorrow afternoon",
+      "mondayMorning": "Monday morning",
+      "custom": "Pick a date and time"
+    },
+    "sendAt": "Date and time",
+    "sendsAt": "Sends {when}",
+    "schedule": "Schedule email",
+    "scheduling": "Scheduling…",
+    "scheduledNotice": "Scheduled for {when}. You can send it now or cancel it until then.",
+    "scheduledTitle": "Scheduled emails",
+    "scheduledTo": "To {to}",
+    "scheduledFailed": "Not sent",
+    "sendNow": "Send now",
+    "sendingNow": "Sending…",
+    "changeTime": "Change time",
+    "saveTime": "Save",
+    "cancelChange": "Keep",
+    "cancelScheduled": "Cancel",
+    "discardFailed": "Discard",
+    "scheduledCanceled": "Scheduled email canceled.",
+    "scheduledRescheduled": "Now scheduled for {when}.",
+    "scheduledSent": "Sent.",
+    "scheduledLoadError": "Could not load your scheduled emails.",
+    "scheduledRetry": "Try again"
   },
   "products": {
     "title": "Products",

@@ -1821,7 +1821,13 @@
     "too_many_unique": "Um objeto pode ter até 10 propriedades de valor único. Tire a regra de outra primeiro.",
     "invalid_folder": "Essa pasta de produtos não existe mais. Recarregue e escolha outra.",
     "invalid_recipient": "Um dos endereços não é um email válido. Separe vários endereços com vírgulas.",
-    "too_many_recipients": "Destinatários demais. Cada campo aceita até 20 endereços."
+    "too_many_recipients": "Destinatários demais. Cada campo aceita até 20 endereços.",
+    "send_at_invalid": "Essa data e hora não é válida.",
+    "send_at_past": "Escolha um horário pelo menos um minuto depois de agora.",
+    "send_at_too_far": "Escolha um horário dentro do próximo ano.",
+    "too_many_scheduled": "Você tem emails agendados demais. Envie ou cancele alguns primeiro.",
+    "already_sending": "Esse email está sendo enviado agora mesmo.",
+    "interrupted": "O envio foi interrompido e pode não ter saído. Confira seus enviados antes de enviar de novo."
   },
   "filters": {
     "advanced": "Filtros avançados",
@@ -2178,7 +2184,35 @@
     "bccPlaceholder": "Cópia oculta: endereços separados por vírgula",
     "severalHint": "Separe vários endereços com vírgulas",
     "signatureInclude": "Adicionar minha assinatura",
-    "signatureAdd": "Adicionar uma assinatura de email"
+    "signatureAdd": "Adicionar uma assinatura de email",
+    "sendWhen": "Enviar",
+    "sendLater": {
+      "now": "Agora",
+      "tomorrowMorning": "Amanhã de manhã",
+      "tomorrowAfternoon": "Amanhã à tarde",
+      "mondayMorning": "Segunda de manhã",
+      "custom": "Escolher data e hora"
+    },
+    "sendAt": "Data e hora",
+    "sendsAt": "Sai {when}",
+    "schedule": "Agendar email",
+    "scheduling": "Agendando…",
+    "scheduledNotice": "Agendado para {when}. Até lá você pode enviar agora ou cancelar.",
+    "scheduledTitle": "Emails agendados",
+    "scheduledTo": "Para {to}",
+    "scheduledFailed": "Não enviado",
+    "sendNow": "Enviar agora",
+    "sendingNow": "Enviando…",
+    "changeTime": "Mudar horário",
+    "saveTime": "Salvar",
+    "cancelChange": "Manter",
+    "cancelScheduled": "Cancelar",
+    "discardFailed": "Descartar",
+    "scheduledCanceled": "Email agendado cancelado.",
+    "scheduledRescheduled": "Agora sai {when}.",
+    "scheduledSent": "Enviado.",
+    "scheduledLoadError": "Não foi possível carregar seus emails agendados.",
+    "scheduledRetry": "Tentar de novo"
   },
   "products": {
     "title": "Produtos",
