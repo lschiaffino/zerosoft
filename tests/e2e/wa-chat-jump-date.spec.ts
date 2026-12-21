@@ -8,7 +8,7 @@ import { waLinkIp } from './helpers/wa-link';
  * Inbox, con el WhatsApp falso. Un chat con mensajes de hace cinco días (más viejos que lo que carga al abrirse) y de
  * las últimas horas: elegir ese día lleva al primer mensaje del día; un día sin mensajes lo dice. En el teléfono el
  * panel se cierra al llegar. El panel con la fecha en los cinco aspectos, claro y oscuro, a 1280 y 390, sin scroll de
- * costado. Nombres, números y textos inventados; todo por testid, rol o clase.
+ * costado, y el botón Ir del mismo alto que el campo de la fecha. Nombres, números y textos inventados; todo por testid, rol o clase.
  */
 
 test.describe.configure({ timeout: 300_000 });
@@ -66,6 +66,15 @@ async function openSearch(page: Page, thread: Locator, narrow: boolean) {
   }
   await thread.locator('.wa-head [aria-haspopup="menu"]').last().click();
   await page.getByTestId('menu-search').click();
+}
+
+/** Ir mide lo mismo que el campo de la fecha (antes quedaba más bajo, en cada aspecto). */
+async function goMatchesField(page: Page) {
+  const panel = page.getByTestId('chat-search');
+  const field = (await panel.getByTestId('chat-search-date-input').boundingBox())!;
+  const go = (await panel.getByTestId('chat-search-date-go').boundingBox())!;
+  expect(Math.abs(go.height - field.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(go.y + go.height - (field.y + field.height))).toBeLessThanOrEqual(1);
 }
 
 /** Abrir el calendario, elegir el día e ir. */
@@ -164,6 +173,7 @@ test('Inbox: ir a una fecha desde la búsqueda del chat', async ({ page, request
   await expect(thread.getByRole('heading', { level: 2, name })).toBeVisible({ timeout: 45_000 });
   await expect(thread.locator('.gr-msg', { hasText: `Reciente 179 ${tag}` })).toBeVisible({ timeout: 30_000 });
   await jumpFlow(page, thread, tag, false);
+  await goMatchesField(page);
   expect(errors).toEqual([]);
 });
 
@@ -184,6 +194,7 @@ test('el calendario de la búsqueda en los cinco aspectos, claro a 1280 y oscuro
         await openSearch(page, thread, width < 720);
         await goToDay(page, daysAgo(3).day);
         await expect(page.getByTestId('chat-search-date-none')).toBeVisible({ timeout: 30_000 });
+        await goMatchesField(page);
         expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
         await page.screenshot({ path: testInfo.outputPath(`jump-date-${look}-${theme}-${width}.png`) });
       }
