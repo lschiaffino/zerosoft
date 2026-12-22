@@ -183,6 +183,18 @@ const parity: ProductParity = {
       weight: 2,
     },
     {
+      id: 'favorites',
+      area: 'views',
+      label: { en: 'Favorites in the sidebar', es: 'Favoritos en el sidebar', pt: 'Favoritos na barra lateral' },
+      detail: {
+        en: 'A star on issues, projects, initiatives, cycles (shown with their team) and saved views puts them in Favorites at the top of the Track sidebar, per person; an archived project or team leaves the list. Missing next to Linear: favorite documents and labels, folders, and dragging to reorder',
+        es: 'Una estrella en issues, projects, iniciativas, cycles (con su team) y vistas guardadas los pone en Favoritos arriba en el sidebar de Track, por persona; un project o team archivado sale de la lista. Falta frente a Linear: documentos y labels favoritos, carpetas y reordenar arrastrando',
+        pt: 'Uma estrela em issues, projects, iniciativas, cycles (com o time) e visualizações salvas os coloca em Favoritos no topo da barra lateral do Track, por pessoa; um project ou time arquivado sai da lista. Falta em relação ao Linear: documentos e labels favoritos, pastas e reordenar arrastando',
+      },
+      status: 'partial',
+      competitorHas: true,
+    },
+    {
       id: 'cross-project-issues',
       area: 'views',
       label: { en: 'Issues across all teams and My issues', es: 'Issues de todos los equipos y Mis issues', pt: 'Issues de todas as equipes e Meus issues' },
