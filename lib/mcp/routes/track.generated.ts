@@ -17,9 +17,11 @@ import * as r_track_dashboards_id_widgets_c1929a from "@/lib/routes/track/dashbo
 import * as r_track_drafts_48e5a5 from "@/app/api/track/drafts/route";
 import * as r_track_email_replies_da855c from "@/app/api/track/email-replies/route";
 import * as r_track_export_dc8f8c from "@/app/api/track/export/route";
+import * as r_track_favorites_cba8f2 from "@/app/api/track/favorites/route";
 import * as r_track_flows_44bf8b from "@/app/api/track/flows/route";
 import * as r_track_github_rules_ae7f54 from "@/app/api/track/github/rules/route";
 import * as r_track_initiative_updates_id_234a0f from "@/lib/routes/track/initiative-updates/[id]/route";
+import * as r_track_initiative_updates_id_comments_73b1df from "@/lib/routes/track/initiative-updates/[id]/comments/route";
 import * as r_track_initiatives_80c1b0 from "@/app/api/track/initiatives/route";
 import * as r_track_initiatives_id_b1209e from "@/lib/routes/track/initiatives/[id]/route";
 import * as r_track_initiatives_id_comments_9600dd from "@/lib/routes/track/initiatives/[id]/comments/route";
@@ -151,9 +153,11 @@ export const routes: Record<string, unknown> = {
   "/api/track/drafts": r_track_drafts_48e5a5,
   "/api/track/email-replies": r_track_email_replies_da855c,
   "/api/track/export": r_track_export_dc8f8c,
+  "/api/track/favorites": r_track_favorites_cba8f2,
   "/api/track/flows": r_track_flows_44bf8b,
   "/api/track/github/rules": r_track_github_rules_ae7f54,
   "/api/track/initiative-updates/[id]": r_track_initiative_updates_id_234a0f,
+  "/api/track/initiative-updates/[id]/comments": r_track_initiative_updates_id_comments_73b1df,
   "/api/track/initiatives": r_track_initiatives_80c1b0,
   "/api/track/initiatives/[id]": r_track_initiatives_id_b1209e,
   "/api/track/initiatives/[id]/comments": r_track_initiatives_id_comments_9600dd,

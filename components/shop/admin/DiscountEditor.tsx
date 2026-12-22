@@ -104,7 +104,7 @@ export default function DiscountEditor({ discount, currency, products = [], coll
         {method === 'code' ? (
           <label className="ui-field">
             <span className="label">{t('discounts.code')}</span>
-            <input className="input data" required pattern="[A-Za-z0-9_-]{2,40}" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+            <input className="input data" required pattern="[A-Za-z0-9_\-]{2,40}" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
             <span className="ui-help">{t('discounts.codeHelp')}</span>
           </label>
         ) : (

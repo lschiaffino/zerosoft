@@ -4353,3 +4353,23 @@ a.crm-ws-meta:hover { color: var(--ink); }
 .li-totals .li-margin-row { padding-top: 6px; border-top: 1px dashed var(--line); }
 .li-margin-note { color: var(--dim); font-size: 11px; }
 .li-margin-pct { color: var(--dim); }
+
+/* ---------- Ajustes › Datos: grupos de propiedades ---------- */
+.pg-panel { display: flex; flex-direction: column; gap: 10px; }
+.pg-entity { display: inline-flex; align-items: center; gap: 8px; }
+.pg-entity .ui-help { margin: 0; }
+.pg-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.pg-row { padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.pg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pg-name { flex: 1 1 200px; min-width: 0; max-width: 320px; }
+.pg-count { margin: 0; white-space: nowrap; }
+.pg-actions { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; }
+.pg-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pg-move { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.pg-move .ui-help { margin: 0; white-space: nowrap; }
+.pg-note { font-size: 0.82rem; margin: 0; }
+@media (max-width: 560px) {
+  .pg-name { flex-basis: 100%; max-width: none; }
+  .pg-move { flex: 1 1 100%; }
+  .pg-move select { flex: 1 1 auto; min-width: 0; }
+}

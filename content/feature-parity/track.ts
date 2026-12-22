@@ -119,7 +119,7 @@ const parity: ProductParity = {
       id: 'initiatives',
       area: 'issues',
       label: { en: 'Initiatives and sub-initiatives', es: 'Initiatives y sub-initiatives', pt: 'Initiatives e sub-initiatives' },
-      detail: { en: 'Owner, status, target date, projects and sub-initiatives, combined progress; initiative updates with health and text that notify the owner and project leads, and the latest one sets the health (without updates, the worst of its active projects). Update reminders per initiative as in Linear: weekly, every 2 weeks or off, on a chosen day at 9:00 in the owner\'s time zone, only while it is active and only if nothing was posted in the period (new initiatives start weekly). No comments or reactions on initiative updates yet', es: 'Responsable, estado, fecha objetivo, proyectos y sub-iniciativas, progreso sumado; updates de la iniciativa con salud y texto que avisan al responsable y a los leads de sus proyectos, y el último fija la salud (sin updates, la peor de sus proyectos en curso). Recordatorio de update por iniciativa como en Linear: semanal, cada 2 semanas o apagado, el día elegido a las 9:00 de la zona horaria del responsable, solo mientras está activa y si no se publicó nada en el período (las nuevas arrancan semanales). Todavía sin comentarios ni reacciones en esos updates', pt: 'Responsável, status, data-alvo, projetos e sub-iniciativas, progresso somado; updates da iniciativa com saúde e texto que avisam o responsável e os leads dos projetos, e o último define a saúde (sem updates, a pior dos projetos em andamento). Lembrete de update por iniciativa como no Linear: semanal, a cada 2 semanas ou desligado, no dia escolhido às 9:00 do fuso do responsável, só enquanto está ativa e se nada foi publicado no período (as novas começam semanais). Ainda sem comentários nem reações nesses updates' },
+      detail: { en: 'Owner, status, target date, projects and sub-initiatives, combined progress; initiative updates with health and text that notify the owner and project leads, and the latest one sets the health (without updates, the worst of its active projects). Update reminders per initiative as in Linear: weekly, every 2 weeks or off, on a chosen day at 9:00 in the owner\'s time zone, only while it is active and only if nothing was posted in the period (new initiatives start weekly). Each update takes comments and emoji reactions (on the update and on each comment) that notify the author and whoever commented', es: 'Responsable, estado, fecha objetivo, proyectos y sub-iniciativas, progreso sumado; updates de la iniciativa con salud y texto que avisan al responsable y a los leads de sus proyectos, y el último fija la salud (sin updates, la peor de sus proyectos en curso). Recordatorio de update por iniciativa como en Linear: semanal, cada 2 semanas o apagado, el día elegido a las 9:00 de la zona horaria del responsable, solo mientras está activa y si no se publicó nada en el período (las nuevas arrancan semanales). Cada update lleva comentarios y reacciones con emoji (en el update y en cada comentario) que avisan al autor y a quienes comentaron', pt: 'Responsável, status, data-alvo, projetos e sub-iniciativas, progresso somado; updates da iniciativa com saúde e texto que avisam o responsável e os leads dos projetos, e o último define a saúde (sem updates, a pior dos projetos em andamento). Lembrete de update por iniciativa como no Linear: semanal, a cada 2 semanas ou desligado, no dia escolhido às 9:00 do fuso do responsável, só enquanto está ativa e se nada foi publicado no período (as novas começam semanais). Cada update leva comentários e reações com emoji (no update e em cada comentário) que avisam o autor e quem comentou' },
       status: 'have',
       competitorHas: true,
     },
@@ -181,6 +181,18 @@ const parity: ProductParity = {
       status: 'have',
       competitorHas: true,
       weight: 2,
+    },
+    {
+      id: 'favorites',
+      area: 'views',
+      label: { en: 'Favorites in the sidebar', es: 'Favoritos en el sidebar', pt: 'Favoritos na barra lateral' },
+      detail: {
+        en: 'A star on issues, projects, initiatives, cycles (shown with their team) and saved views puts them in Favorites at the top of the Track sidebar, per person; an archived project or team leaves the list. Missing next to Linear: favorite documents and labels, folders, and dragging to reorder',
+        es: 'Una estrella en issues, projects, iniciativas, cycles (con su team) y vistas guardadas los pone en Favoritos arriba en el sidebar de Track, por persona; un project o team archivado sale de la lista. Falta frente a Linear: documentos y labels favoritos, carpetas y reordenar arrastrando',
+        pt: 'Uma estrela em issues, projects, iniciativas, cycles (com o time) e visualizações salvas os coloca em Favoritos no topo da barra lateral do Track, por pessoa; um project ou time arquivado sai da lista. Falta em relação ao Linear: documentos e labels favoritos, pastas e reordenar arrastando',
+      },
+      status: 'partial',
+      competitorHas: true,
     },
     {
       id: 'cross-project-issues',

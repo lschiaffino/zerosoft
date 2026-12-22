@@ -7,7 +7,7 @@ import PersonRecordings from '@/components/analytics/replay/PersonRecordings';
 import { analyticsPage } from '@/lib/analytics/page';
 import { recordProjectId } from '@/lib/analytics/guard';
 import { requireUser } from '@/lib/session';
-import { getPerson, personCohorts, personEvents } from '@/lib/analytics/persons';
+import { getPerson, personCohorts, personEventNames, personEvents } from '@/lib/analytics/persons';
 import { personFlags } from '@/lib/analytics/person-flags';
 
 export const dynamic = 'force-dynamic';
@@ -25,7 +25,12 @@ export default async function AnalyticsPersonPage(props: { params: Promise<{ loc
   if (!ownerProject) notFound();
   const ctx = await analyticsPage(locale, ownerProject);
   if (!ctx.project || ctx.project.id !== ownerProject) notFound();
-  const [person, events, cohorts] = await Promise.all([getPerson(ctx.project.id, id), personEvents(ctx.project.id, id), personCohorts(ctx.project.id, id)]);
+  const [person, events, eventNames, cohorts] = await Promise.all([
+    getPerson(ctx.project.id, id),
+    personEvents(ctx.project.id, id),
+    personEventNames(ctx.project.id, id),
+    personCohorts(ctx.project.id, id),
+  ]);
   if (!person) notFound();
   const flags = await personFlags(ctx.project.id, person, new Set(cohorts.cohorts.map((c) => c.id)));
   const cookieProject = (await analyticsPage(locale)).project?.id ?? null;
@@ -34,7 +39,9 @@ export default async function AnalyticsPersonPage(props: { params: Promise<{ loc
       <SyncProject projectId={ctx.project.id} currentId={cookieProject} />
       <PersonDetail
         person={person}
+        projectId={ctx.project.id}
         events={events}
+        eventNames={eventNames}
         cohorts={cohorts}
         flags={flags}
         canDelete={ctx.canManage}

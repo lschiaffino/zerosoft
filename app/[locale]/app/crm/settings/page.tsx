@@ -30,6 +30,8 @@ import PipelineRulesPanel from '@/components/crm/PipelineRulesPanel';
 import { redactStagesFor } from '@/lib/crm-stage-move';
 import CallOutcomesSettings from '@/components/crm/CallOutcomesSettings';
 import CustomFieldsPanel from '@/components/crm/CustomFieldsPanel';
+import PropertyGroupsPanel from '@/components/crm/PropertyGroupsPanel';
+import { listAllPropertyGroups, PROPERTY_GROUP_ENTITIES } from '@/lib/crm-property-groups';
 import CalcPropertiesPanel from '@/components/crm/CalcPropertiesPanel';
 import { CALC_ENTITIES } from '@/lib/crm-calc-shared';
 import ImportPanel from '@/components/crm/ImportPanel';
@@ -377,6 +379,15 @@ export default async function CrmSettingsPage(props: {
         <FormSection setting="crm-custom-fields" title={t('settings.customFields')} description={t('settings.customFieldsDesc')}>
           <CustomFieldsPanel initialFields={listedFields} canEditUnique={admin} canArchive={admin} usage={fieldUsage} archived={archivedFields} />
         </FormSection>
+        {/* Grupos de propiedades en un solo lugar: renombrar, ordenar y borrar (solo admins). */}
+        {admin && (
+          <FormSection setting="crm-property-groups" title={t('propertyGroups.title')} description={t('propertyGroups.desc')}>
+            <PropertyGroupsPanel
+              initialGroups={await listAllPropertyGroups(user.id)}
+              entities={PROPERTY_GROUP_ENTITIES.map((value) => ({ value, label: t(`settings.entities.${value}`) }))}
+            />
+          </FormSection>
+        )}
         <FormSection setting="crm-calc-properties" title={t('calcProps.title')} description={t('calcProps.desc')}>
           <CalcPropertiesPanel
             fields={customFields.filter((f) => (CALC_ENTITIES as readonly string[]).includes(f.entity))}

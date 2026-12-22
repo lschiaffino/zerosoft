@@ -2451,7 +2451,8 @@
       "add": "Adicionar aos favoritos",
       "remove": "Remover dos favoritos",
       "added": "Adicionado aos favoritos",
-      "removed": "Removido dos favoritos"
+      "removed": "Removido dos favoritos",
+      "error": "Não foi possível salvar o favorito. Tente de novo."
     },
     "inline": {
       "title": "Comentar este texto",

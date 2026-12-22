@@ -2,7 +2,8 @@
  * Track — updates de initiatives (los "initiative updates" de Linear): salud
  * (on track, at risk, off track) y texto. La salud de la initiative es la de
  * su último update; sin updates, la peor de sus projects activos. Avisan en el
- * Inbox al responsable, a quien la creó y a los leads de sus projects; solo el
+ * Inbox al responsable, a quien la creó y a los leads de sus projects; llevan
+ * comentarios y reacciones (en el update y en cada comentario); solo el
  * autor edita su update y el autor o un admin lo borra. El tick horario
  * recuerda al responsable que escriba el update (claim por compare-and-set
  * sobre next_reminder_at), como en los projects.
@@ -23,6 +24,28 @@ export interface InitiativeUpdate {
   body: string;
   created_at: string;
   updated_at: string | null;
+  comment_count: number;
+  /** Reacciones del update y de sus comentarios. */
+  reactions?: InitiativeUpdateReaction[];
+}
+
+/** Reacción en un update (target_id = id del update) o en un comentario suyo (target_id = id del comentario). */
+export interface InitiativeUpdateReaction {
+  target_id: string;
+  update_id: string;
+  user_id: string;
+  user_name: string | null;
+  emoji: string;
+}
+
+export interface InitiativeUpdateComment {
+  id: string;
+  update_id: string;
+  user_id: string;
+  user_name: string | null;
+  user_email: string;
+  body: string;
+  created_at: string;
 }
 
 /** El último update de cada initiative (para la salud y "Latest update" en las listas). */
@@ -38,19 +61,31 @@ function nowIso(): string {
 }
 
 export async function listInitiativeUpdates(initiativeId: string): Promise<InitiativeUpdate[]> {
-  return (await getDb()
+  const db = getDb();
+  const rows = (await db
     .prepare(
-      `SELECT x.*, u.name AS user_name, u.email AS user_email
+      `SELECT x.*, u.name AS user_name, u.email AS user_email,
+         (SELECT COUNT(*) FROM track_initiative_update_comments c WHERE c.update_id = x.id) AS comment_count
        FROM track_initiative_updates x JOIN users u ON u.id = x.user_id
        WHERE x.initiative_id = ? ORDER BY x.created_at DESC, x.id DESC LIMIT 200`,
     )
     .all(initiativeId)) as InitiativeUpdate[];
+  if (!rows.length) return rows;
+  const reactions = (await db
+    .prepare(
+      `SELECT r.target_id, r.update_id, r.user_id, u.name AS user_name, r.emoji FROM track_initiative_update_reactions r
+       JOIN users u ON u.id = r.user_id
+       WHERE r.update_id IN (SELECT id FROM track_initiative_updates WHERE initiative_id = ?) ORDER BY r.created_at ASC, r.emoji ASC`,
+    )
+    .all(initiativeId)) as InitiativeUpdateReaction[];
+  return rows.map((r) => ({ ...r, comment_count: Number(r.comment_count), reactions: reactions.filter((x) => x.update_id === r.id) }));
 }
 
 export async function getInitiativeUpdate(id: string): Promise<InitiativeUpdate | undefined> {
   return (await getDb()
     .prepare(
-      `SELECT x.*, u.name AS user_name, u.email AS user_email
+      `SELECT x.*, u.name AS user_name, u.email AS user_email,
+         (SELECT COUNT(*) FROM track_initiative_update_comments c WHERE c.update_id = x.id) AS comment_count
        FROM track_initiative_updates x JOIN users u ON u.id = x.user_id WHERE x.id = ?`,
     )
     .get(id)) as InitiativeUpdate | undefined;
@@ -141,6 +176,95 @@ export async function editInitiativeUpdate(id: string, payload: { health?: PlanH
 
 export async function deleteInitiativeUpdate(id: string): Promise<void> {
   await getDb().prepare('DELETE FROM track_initiative_updates WHERE id = ?').run(id);
+}
+
+/** Reacciones de un update y de sus comentarios. */
+export async function listInitiativeUpdateReactions(updateId: string): Promise<InitiativeUpdateReaction[]> {
+  return (await getDb()
+    .prepare(
+      `SELECT r.target_id, r.update_id, r.user_id, u.name AS user_name, r.emoji FROM track_initiative_update_reactions r
+       JOIN users u ON u.id = r.user_id WHERE r.update_id = ? ORDER BY r.created_at ASC, r.emoji ASC`,
+    )
+    .all(updateId)) as InitiativeUpdateReaction[];
+}
+
+/**
+ * Pone o saca una reacción. El destino es el update o uno de sus comentarios;
+ * otro id no vale (null). Devuelve si quedó puesta.
+ */
+export async function toggleInitiativeUpdateReaction(
+  updateId: string,
+  targetId: string,
+  userId: string,
+  emoji: string,
+): Promise<boolean | null> {
+  const db = getDb();
+  if (targetId !== updateId) {
+    const own = await db.prepare('SELECT 1 AS x FROM track_initiative_update_comments WHERE id = ? AND update_id = ?').get(targetId, updateId);
+    if (!own) return null;
+  }
+  const del = await db
+    .prepare('DELETE FROM track_initiative_update_reactions WHERE target_id = ? AND user_id = ? AND emoji = ?')
+    .run(targetId, userId, emoji);
+  if (del.changes > 0) return false;
+  await db
+    .prepare('INSERT OR IGNORE INTO track_initiative_update_reactions (target_id, update_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(targetId, updateId, userId, emoji, nowIso());
+  return true;
+}
+
+export async function listInitiativeUpdateComments(updateId: string): Promise<InitiativeUpdateComment[]> {
+  return (await getDb()
+    .prepare(
+      `SELECT c.*, u.name AS user_name, u.email AS user_email FROM track_initiative_update_comments c
+       JOIN users u ON u.id = c.user_id WHERE c.update_id = ? ORDER BY c.created_at ASC, c.id ASC LIMIT 500`,
+    )
+    .all(updateId)) as InitiativeUpdateComment[];
+}
+
+/** Comentario en un update: avisa al autor del update y a quienes ya comentaron (nunca a quien comenta). */
+export async function createInitiativeUpdateComment(
+  update: InitiativeUpdate,
+  initiative: TrackInitiativeRow,
+  userId: string,
+  body: string,
+): Promise<InitiativeUpdateComment> {
+  const db = getDb();
+  const id = crypto.randomUUID();
+  await db
+    .prepare('INSERT INTO track_initiative_update_comments (id, update_id, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(id, update.id, userId, body.trim(), nowIso());
+  const name = await actorName(userId);
+  const thread = (await db.prepare('SELECT DISTINCT user_id FROM track_initiative_update_comments WHERE update_id = ?').all(update.id)) as Array<{
+    user_id: string;
+  }>;
+  const to = new Set([update.user_id, ...thread.map((t) => t.user_id)]);
+  to.delete(userId);
+  for (const r of to) {
+    await createNotification({
+      userId: r,
+      type: 'comment',
+      title: `${name} commented on an update of ${initiative.name}`,
+      body: body.slice(0, 280),
+      href: `/app/track/initiatives/${initiative.id}#updates`,
+      sourceType: 'track_initiative',
+      sourceId: initiative.id,
+      // updateId: es un comentario de un update (los de la initiative no lo llevan).
+      meta: { initiativeName: initiative.name, actorName: name, actorId: userId, kind: 'comment', updateId: update.id },
+    }).catch(() => undefined);
+  }
+  return (await listInitiativeUpdateComments(update.id)).find((c) => c.id === id) as InitiativeUpdateComment;
+}
+
+/** Borra un comentario propio de ese update, con sus reacciones. */
+export async function deleteInitiativeUpdateComment(updateId: string, commentId: string, userId: string): Promise<boolean> {
+  const db = getDb();
+  const res = await db
+    .prepare('DELETE FROM track_initiative_update_comments WHERE id = ? AND update_id = ? AND user_id = ?')
+    .run(commentId, updateId, userId);
+  if (!res.changes) return false;
+  await db.prepare('DELETE FROM track_initiative_update_reactions WHERE target_id = ? AND update_id = ?').run(commentId, updateId);
+  return true;
 }
 
 /**

@@ -874,7 +874,11 @@
       "score_changed": "Lead score changed",
       "company_created": "Company created",
       "company_updated": "Company updated",
-      "criteria_met": "Record meets the criteria"
+      "criteria_met": "Record meets the criteria",
+      "ticket_created": "Ticket created",
+      "ticket_updated": "Ticket property changed",
+      "ticket_stage_changed": "Ticket stage changed",
+      "ticket_closed": "Ticket closed"
     },
     "actionTypes": {
       "send_email": "Send email",
@@ -968,7 +972,8 @@
       "email": "Email and meetings",
       "other": "Other",
       "companies": "Companies",
-      "criteria": "Criteria"
+      "criteria": "Criteria",
+      "tickets": "Tickets"
     },
     "templates": {
       "copy": {
@@ -1036,13 +1041,14 @@
     "entities": {
       "contact": "Contact",
       "company": "Company",
-      "deal": "Deal"
+      "deal": "Deal",
+      "ticket": "Ticket"
     },
     "toContact": "The record's contact",
     "toOther": "Another address",
     "toAddress": "Address",
     "toAddressHint": "A fixed email or a variable holding the contact's email.",
-    "variablesHint": "Accepts contact, company and deal variables.",
+    "variablesHint": "Accepts contact, company and deal variables, and in ticket workflows the ticket ones: ticket.name, ticket.priority, ticket.source and ticket.custom.key, between double braces.",
     "taskTitle": "Task title",
     "owner": "Owner",
     "ownerDefault": "The record's owner",
@@ -7299,7 +7305,9 @@
       "settings_workflow_disabled": "Turned off the workflow {target}",
       "records_edited": "Edited {property} on the {one} {target}",
       "records_workflow_edited": "Workflow {target} changed {property} on {what}",
-      "records_workflow_edited_one": "Workflow {target} changed {property} on the {one} {record}"
+      "records_workflow_edited_one": "Workflow {target} changed {property} on the {one} {record}",
+      "settings_property_group_updated": "Edited the property group {target}",
+      "settings_property_group_deleted": "Deleted the property group {target}"
     },
     "kind": {
       "all": "Everything",
@@ -7558,5 +7566,25 @@
     "sent": "Invitation sent.",
     "notSent": "The meeting was saved, but the invitation could not be sent.",
     "invited": "Invited: {to}"
+  },
+  "propertyGroups": {
+    "title": "Property groups",
+    "desc": "Rename, reorder and delete the groups of custom properties. Each group is a card on the record, in this order.",
+    "object": "Object",
+    "empty": "No groups yet. Give a custom property a group in the list above.",
+    "name": "Group name",
+    "count": "{count, plural, one {# property} other {# properties}}",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "delete": "Delete",
+    "deleteTitle": "Delete the group {name}",
+    "moveTo": "Move its properties to",
+    "noGroup": "No group",
+    "confirmDelete": "Delete group",
+    "note": "Renaming a group to the name of another one merges them. Deleting a group keeps its properties and their values.",
+    "errors": {
+      "group_not_found": "That group no longer exists. Reload the page.",
+      "invalid_group": "Pick another group or write a name."
+    }
   }
 }

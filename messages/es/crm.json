@@ -874,7 +874,11 @@
       "score_changed": "Cambió el lead score",
       "company_created": "Empresa creada",
       "company_updated": "Empresa actualizada",
-      "criteria_met": "El registro cumple los criterios"
+      "criteria_met": "El registro cumple los criterios",
+      "ticket_created": "Ticket creado",
+      "ticket_updated": "Propiedad del ticket cambiada",
+      "ticket_stage_changed": "Etapa del ticket cambiada",
+      "ticket_closed": "Ticket cerrado"
     },
     "actionTypes": {
       "send_email": "Enviar email",
@@ -968,7 +972,8 @@
       "email": "Email y reuniones",
       "other": "Otros",
       "companies": "Empresas",
-      "criteria": "Criterios"
+      "criteria": "Criterios",
+      "tickets": "Tickets"
     },
     "templates": {
       "copy": {
@@ -1036,13 +1041,14 @@
     "entities": {
       "contact": "Contacto",
       "company": "Empresa",
-      "deal": "Deal"
+      "deal": "Deal",
+      "ticket": "Ticket"
     },
     "toContact": "El contacto del registro",
     "toOther": "Otra dirección",
     "toAddress": "Dirección",
     "toAddressHint": "Un email fijo o una variable con un email del contacto.",
-    "variablesHint": "Acepta variables del contacto, la empresa y el deal.",
+    "variablesHint": "Acepta variables del contacto, la empresa y el deal, y en los workflows de tickets las del ticket: ticket.name, ticket.priority, ticket.source y ticket.custom.clave, entre llaves dobles.",
     "taskTitle": "Título de la tarea",
     "owner": "Responsable",
     "ownerDefault": "El dueño del registro",
@@ -7299,7 +7305,9 @@
       "settings_workflow_disabled": "Apagó el workflow {target}",
       "records_edited": "Editó {property} en {target} ({one})",
       "records_workflow_edited": "El workflow {target} cambió {property} en {what}",
-      "records_workflow_edited_one": "El workflow {target} cambió {property} en {record} ({one})"
+      "records_workflow_edited_one": "El workflow {target} cambió {property} en {record} ({one})",
+      "settings_property_group_updated": "Editó el grupo de propiedades {target}",
+      "settings_property_group_deleted": "Borró el grupo de propiedades {target}"
     },
     "kind": {
       "all": "Todo",
@@ -7558,5 +7566,25 @@
     "sent": "Invitación enviada.",
     "notSent": "La reunión se guardó, pero la invitación no se pudo mandar.",
     "invited": "Invitados: {to}"
+  },
+  "propertyGroups": {
+    "title": "Grupos de propiedades",
+    "desc": "Renombrá, ordená y borrá los grupos de las propiedades propias. Cada grupo es una tarjeta en la ficha, en este orden.",
+    "object": "Objeto",
+    "empty": "Todavía no hay grupos. Poné una propiedad propia en un grupo en la lista de arriba.",
+    "name": "Nombre del grupo",
+    "count": "{count, plural, one {# propiedad} other {# propiedades}}",
+    "moveUp": "Subir {name}",
+    "moveDown": "Bajar {name}",
+    "delete": "Borrar",
+    "deleteTitle": "Borrar el grupo {name}",
+    "moveTo": "Pasar sus propiedades a",
+    "noGroup": "Sin grupo",
+    "confirmDelete": "Borrar grupo",
+    "note": "Renombrar un grupo con el nombre de otro los junta. Borrar un grupo conserva sus propiedades y sus valores.",
+    "errors": {
+      "group_not_found": "Ese grupo ya no existe. Recargá la página.",
+      "invalid_group": "Elegí otro grupo o escribí un nombre."
+    }
   }
 }

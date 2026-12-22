@@ -5,11 +5,10 @@ import { useTranslations } from 'next-intl';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import type { VoiceCalendarEvent } from '@/lib/voice-types';
 import { whenIdle } from '@/lib/idle';
+import { dueEvent, reminderStale } from '@/lib/voice-reminders';
 
 const POLL_MS = 5 * 60_000;
 const TICK_MS = 15_000;
-/** Una reunión que empezó hace menos de esto todavía avisa. */
-const LATE_MS = 5 * 60_000;
 export const REMINDED_KEY_PREFIX = 'zs-voice-reminded';
 
 function storeKey(owner: string): string {
@@ -85,13 +84,15 @@ export default function MeetingReminders({ owner }: { owner: string }) {
     return () => clearInterval(tick);
   }, []);
 
+  // El aviso se va solo cuando la reunión ya lleva 5 minutos empezada (REMINDER_LATE_MS) o se apagaron los avisos: antes quedaba
+  // abierto hasta tocar "Descartar", tapando lo que hubiera debajo.
+  useEffect(() => {
+    if (due && (!cfg.on || reminderStale(due.startsAt, now))) setDue(null);
+  }, [due, cfg.on, now]);
+
   useEffect(() => {
     if (!cfg.on || due) return;
-    const next = events.find((e) => {
-      const starts = Date.parse(e.startsAt);
-      const id = `${e.key}@${e.startsAt}`;
-      return starts - now <= cfg.minutes * 60_000 && now - starts <= LATE_MS && !reminded.current.includes(id);
-    });
+    const next = dueEvent(events, now, cfg.minutes, reminded.current);
     if (!next) return;
     // En la página de esa reunión no hace falta avisar.
     if (next.sessionId && pathname.startsWith(`/app/voice/meetings/${next.sessionId}`)) return;
@@ -117,7 +118,19 @@ export default function MeetingReminders({ owner }: { owner: string }) {
   const mins = Math.max(0, Math.round((Date.parse(due.startsAt) - now) / 60_000));
   const href = due.sessionId ? `/app/voice/meetings/${due.sessionId}` : `/app/voice?event=${encodeURIComponent(due.key)}`;
   return (
-    <div className="vc-reminder" role="status" aria-live="polite" data-testid="voice-reminder">
+    <div
+      className="vc-reminder"
+      role="status"
+      aria-live="polite"
+      data-testid="voice-reminder"
+      // Esc con el foco en el aviso lo cierra, como el resto de los avisos y menús.
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          setDue(null);
+        }
+      }}
+    >
       <p className="vc-reminder-text">
         <strong>{due.title || t('untitled')}</strong>
         <span className="vc-muted">{mins > 0 ? t('startsIn', { minutes: mins }) : t('startsNow')}</span>
