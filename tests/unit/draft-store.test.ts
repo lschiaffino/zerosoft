@@ -82,3 +82,13 @@ describe('Un "/comando" a medio escribir no es un borrador', () => {
     for (const t of ['/note llamar el lunes', 'lo veo mañana /', 'hola', '', 'https://example.com/a', '/a/b']) expect(asDraft(t)).toBe(t);
   });
 });
+
+describe('Un ";atajo" a medio escribir (la lista de snippets) no es un borrador', () => {
+  it('";" solo, o ";atajo" sin nada más, no cuenta', () => {
+    for (const t of [';', ' ; ', ';precios', ';horario-2\n']) expect(asDraft(t)).toBe('');
+  });
+
+  it('con texto antes o después, o un guiño, sí es un borrador', () => {
+    for (const t of [';precios del lunes', 'nos vemos ;', ';)', 'a;b', ';;']) expect(asDraft(t)).toBe(t);
+  });
+});

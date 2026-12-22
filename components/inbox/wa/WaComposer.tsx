@@ -19,6 +19,7 @@ import { deleteMentionToken, mentionAlreadyDone, serializeWaMentions, waMentionI
 import { MENTION_ALL } from '@/lib/wa-mention-all';
 import { useEmojiSuggest } from '@/components/groups/wa/useEmojiSuggest';
 import { MessageMenu, type MenuItem } from '@/components/groups/wa/Menu';
+import { useDismiss } from '@/components/groups/wa/useDismiss';
 import { CalendarCheck, CheckIcon, ClockIcon, Close, Mic, Plus, SendIcon, Smiley } from '@/components/groups/wa/icons';
 import { AvailabilityDialog } from '@/components/groups/wa/lazy-dialogs';
 import { insertBlock } from '@/lib/availability';
@@ -211,6 +212,9 @@ const WaComposer = forwardRef<
     const q = snipQ.toLowerCase();
     return snippets.filter((s) => !q || s.shortcut.startsWith(q) || s.title.toLowerCase().includes(q)).slice(0, 8);
   }, [snipQ, snippets]);
+  // La lista de snippets (";") cierra como los otros menús del chat: un clic o toque afuera, o Esc.
+  const snipList = useRef<HTMLUListElement>(null);
+  useDismiss(matches.length > 0,() => setSnipQ(null), [snipList, area]);
 
   // Menciones (grupos): "@" abre los participantes; en el campo la mención se ve en verde y al mandar sale como
   // mención de WhatsApp ("@<teléfono>" con la lista de mencionados), que le avisa a la persona.
@@ -601,12 +605,12 @@ const WaComposer = forwardRef<
         </ul>
       )}
       {!slash.open && snipQ !== null && matches.length > 0 && (
-        <ul className="ib-snippets" role="listbox" aria-label={t('snippets')}>
+        <ul ref={snipList} className="ib-snippets" role="listbox" aria-label={t('snippets')} data-testid="snippet-list">
           {matches.map((s, i) => (
-            <li key={s.id} role="option" aria-selected={i === snipIdx}>
+            <li key={s.id} role="option" aria-selected={i === snipIdx} data-testid="snippet-option">
               <button type="button" className={`ib-snippet${i === snipIdx ? ' is-active' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => insertSnippet(s)}>
                 <span className="ib-snippet-title">{s.title}</span>
-                {s.shortcut && <span className="ib-snippet-key">;{s.shortcut}</span>}
+                {s.shortcut && <span className="ib-snippet-key" data-testid="snippet-key">;{s.shortcut}</span>}
                 <span className="ib-snippet-body">{s.body}</span>
                 {s.media && <SavedMediaTag name={s.media.name} />}
               </button>
