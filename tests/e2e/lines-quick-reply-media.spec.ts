@@ -15,7 +15,9 @@ test.describe.configure({ timeout: 420_000 });
 
 const email = ownWorkspace('reply-media');
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
-const SHOTS = process.env.E2E_SHOTS_DIR;
+// En CI las capturas van a e2e-results/shots, que se sube como artifact (e2e-results-<parte>) para la QA visual,
+// como en tests/e2e/lines-inbox-chat-looks.spec.ts.
+const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
 const uid = () => Math.random().toString(36).slice(2, 8);
 // Una foto de 1x1 (PNG válido).
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
