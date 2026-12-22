@@ -59,13 +59,11 @@ export function useDraftAutosave(o: { scope: string; id: string; text: string; s
   const timer = useRef(0);
   useEffect(() => {
     if (paused) return;
-    if (text === saved.current) {
-      // Se volvió a lo guardado antes de que se guardara lo escrito ("hola" y borrarlo enseguida): la fila suelta lo
-      // que mostraba al instante; si no, quedaba "Borrador: hola" aunque el campo esté vacío.
-      const local = localDraft(scope, id);
-      if (local?.pending && local.text !== text) knownDraft(scope, id, text);
-      return;
-    }
+    // Igual a lo guardado no hace nada, salvo que la fila muestre otra cosa: se borró lo escrito antes de que se
+    // guardara, o el composer volvió a abrir con un `saved` viejo (la lista todavía no traía el borrador). Si no, la
+    // fila quedaba con "Borrador: …" y el campo vacío.
+    const local = localDraft(scope, id);
+    if (text === saved.current && (!local || local.text === text)) return;
     typeDraft(scope, id, text);
     timer.current = window.setTimeout(() => persist(id, text), delay);
     return () => window.clearTimeout(timer.current);
