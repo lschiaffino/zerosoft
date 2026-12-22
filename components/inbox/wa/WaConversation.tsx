@@ -43,6 +43,7 @@ import PinnedBar from '@/components/groups/wa/PinnedBar';
 import LeftGroupBar from '@/components/groups/wa/LeftGroupBar';
 import { SelectCheck, useMessageSelection } from '@/components/groups/wa/useMessageSelection';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import DeleteMessageDialog from '@/components/groups/wa/DeleteMessageDialog';
 import { tapClosesKeyboard } from '@/components/groups/wa/keyboard';
 import { api, longWhen } from '../api';
 import { Modal } from '../InboxDialogs';
@@ -240,6 +241,9 @@ const WaConversation = forwardRef<
   const [deletingSel, setDeletingSel] = useState(false);
   // "Reportar" (menú de un mensaje recibido): el mensaje y si está en curso.
   const [reporting, setReporting] = useState<MessageDto | null>(null);
+  // El diálogo de "Borrar" de un mensaje (para mí o, si se puede, para todos), como WhatsApp Web.
+  const [deleteAsk, setDeleteAsk] = useState<{ m: MessageDto; forEveryone: boolean } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [reportBusy, setReportBusy] = useState(false);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const [atBottom, setAtBottom] = useState(true);
@@ -770,8 +774,8 @@ const WaConversation = forwardRef<
     if (!m.revoked && m.mediaType !== 'system') items.push({ key: 'select', label: gw('select'), onSelect: () => setSelecting(new Set([m.id])) });
     // Reportar lo que mandó otra persona, como WhatsApp (una vez; después queda la banderita).
     if (!m.fromMe && !m.revoked && m.mediaType !== 'system' && !m.meta?.reported) items.push({ key: 'report', label: gw('report.action'), onSelect: () => setReporting(m) });
-    items.push({ key: 'hide', label: w('deleteForMe'), danger: true, onSelect: () => void act(m, { action: 'hide' }) });
-    if (canDeleteAll(m)) items.push({ key: 'deleteAll', label: w('deleteForEveryone'), danger: true, onSelect: () => void act(m, {}, 'DELETE') });
+    // Un solo "Borrar", como WhatsApp Web (y Lines): el diálogo ofrece "Borrar para mí" y, si se puede, "Borrar para todos".
+    items.push({ key: 'delete', label: gw('deleteMessage.action'), danger: true, onSelect: () => setDeleteAsk({ m, forEveryone: canDeleteAll(m) }) });
     return withMessageMenuIcons(orderMessageMenu(items));
   };
 
@@ -1874,6 +1878,27 @@ const WaConversation = forwardRef<
         busy={reportBusy}
         onConfirm={(opts) => void confirmReport(opts)}
         onCancel={() => setReporting(null)}
+      />
+      <DeleteMessageDialog
+        open={!!deleteAsk}
+        forMe
+        forEveryone={!!deleteAsk?.forEveryone}
+        busy={deleteBusy}
+        onForMe={() => {
+          const m = deleteAsk?.m;
+          setDeleteAsk(null);
+          if (m) void act(m, { action: 'hide' });
+        }}
+        onForEveryone={() => {
+          const m = deleteAsk?.m;
+          if (!m) return;
+          setDeleteBusy(true);
+          void act(m, {}, 'DELETE').finally(() => {
+            setDeleteBusy(false);
+            setDeleteAsk(null);
+          });
+        }}
+        onCancel={() => setDeleteAsk(null)}
       />
       <ConfirmDialog
         open={deletingSel && !!selecting}

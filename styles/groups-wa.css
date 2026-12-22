@@ -2440,3 +2440,4 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
    cabecera pinta sus textos de gris); el texto queda en el nombre del botón. */
 .wa-details-head .ib-wa-photo-overlay { padding: 8px; color: #fff; }
 .wa-details-head .ib-wa-photo-overlay > span { display: none; }
+.wa-delete-foot { flex-wrap: wrap; }

@@ -4,7 +4,7 @@
  *
  *   info, responder, reaccionar, descargar, destacar, fijar, reenviar, copiar, editar, sticker a favoritos
  *   | responder en privado, mensaje a quien lo mandó
- *   | reportar, borrar para mí, borrar para todos, seleccionar
+ *   | reportar, borrar (un ítem; el diálogo elige para mí o para todos, components/groups/wa/DeleteMessageDialog.tsx), seleccionar
  *   | lo del equipo (ticket, tarea), solo en Lines.
  *
  * Cada app arma los ítems que corresponden al mensaje; esto los ordena y pone las rayas entre secciones, así las dos

@@ -207,7 +207,6 @@
     "copy": "Copy",
     "deleteNote": "Delete note",
     "deleteForAll": "Delete for everyone",
-    "deleteForMe": "Delete for me",
     "deleteNoteTitle": "Delete this note?",
     "deleteNoteBody": "Only your team saw it. It cannot be recovered.",
     "deleteTitle": "Delete for everyone?",
@@ -1896,6 +1895,13 @@
     "action": "Go to inbox"
   },
   "wa": {
+    "deleteMessage": {
+      "action": "Delete",
+      "title": "Delete message?",
+      "forMe": "Delete for me",
+      "forEveryone": "Delete for everyone",
+      "cancel": "Cancel"
+    },
     "availability": {
       "menu": "Share availability",
       "title": "Share availability",

@@ -105,8 +105,8 @@ test('mensajes: editar, fijar, reenviar y borrar para todos', async ({ page, req
   // Borrar para todos (con confirmación): queda marcado y sale de los fijados.
   await edited.hover();
   await edited.getByRole('button', { name: 'More actions' }).click();
-  await page.getByRole('menuitem', { name: 'Delete for everyone' }).click();
-  await page.getByRole('alertdialog', { name: 'Delete for everyone?' }).getByRole('button', { name: 'Delete for everyone' }).click();
+  await page.getByTestId('menu-delete').click();
+  await page.getByTestId('delete-message-dialog').getByTestId('delete-message-for-everyone').click();
   await expect(page.locator('.gr-msg-out.is-deleted').getByText('You deleted this message')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Pinned messages' })).toHaveCount(0);
   await expect(page.locator('.gr-row', { hasText: a })).toContainText('You deleted this message');
