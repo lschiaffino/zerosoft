@@ -38,6 +38,10 @@ export interface TriageSettings {
   ownerAnchor: string;
   slaEnabled: boolean;
   slaHours: Record<TrackPriority, number | null>;
+  /** Contar solo días hábiles (lunes a viernes), como Linear. */
+  slaBusinessDays: boolean;
+  /** Zona IANA de los fines de semana del equipo (con días hábiles). */
+  slaTimeZone: string;
   aiModes: Record<AiSuggestionKind, AiSuggestionMode>;
 }
 
