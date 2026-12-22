@@ -3580,8 +3580,44 @@ a.track-board-card-title:hover {
 
 .track-gh-rules-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
+}
+
+/* Reglas por rama destino del PR (staging, release/*), debajo de las del team. */
+.track-gh-branch-rules {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.track-gh-branch-rules > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+
+.track-gh-branch-rule {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+  min-width: 0;
+}
+
+.track-gh-branch-rule > .track-int-row {
+  align-items: flex-end;
+}
+
+.track-gh-branch-pattern {
+  flex: 1 1 200px;
+  min-width: 0;
 }
 
 .track-access-item {
