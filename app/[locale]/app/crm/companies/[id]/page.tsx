@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { recordWriteAccess, sessionViewer } from '@/lib/crm-record-access';
+import { lockFields } from '@/lib/crm-record-access-shared';
 import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import { getUserTimeZone } from '@/lib/user-tz';
 import RelatedLeads from '@/components/crm/RelatedLeads';
@@ -94,6 +96,8 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
 
   const rawDetail = await getCompany(user.id, id);
   if (!rawDetail || !canSeeOwner(scope, rawDetail.company.owner_id, user.id)) notFound();
+  // Lo ve; editar y borrar dependen de CRM › Ajustes › Acceso (sin permiso: propiedades de solo lectura y sin "Borrar").
+  const writeAccess = await recordWriteAccess(sessionViewer(user), 'company', id);
   const detail = scopeCompanyDetail(rawDetail, scope);
   const { contacts, deals, children } = detail;
   // El valor en deals y la cantidad de hijas, solo con lo que la persona puede ver.
@@ -264,25 +268,29 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
               />
             ),
           },
-          {
-            key: 'delete',
-            label: t('record.more.deleteCompany'),
-            title: t('companies.detail.deleteTitle'),
-            tone: 'danger',
-            content: (
-              <DangerDelete
-                bare
-                endpoint={`/api/crm/companies/${company.id}`}
-                confirmToken={confirmValue}
-                redirectTo="/app/crm/companies"
-                title={t('companies.detail.deleteTitle')}
-                desc={t('companies.detail.deleteDesc')}
-                buttonLabel={t('companies.detail.deleteButton')}
-                confirmLabel={t('record.confirmType', { token: confirmValue })}
-                errorLabel={t('errors.generic')}
-              />
-            ),
-          },
+          ...(writeAccess.delete
+            ? [
+              {
+                key: 'delete',
+                label: t('record.more.deleteCompany'),
+                title: t('companies.detail.deleteTitle'),
+                tone: 'danger' as const,
+                content: (
+                  <DangerDelete
+                    bare
+                    endpoint={`/api/crm/companies/${company.id}`}
+                    confirmToken={confirmValue}
+                    redirectTo="/app/crm/companies"
+                    title={t('companies.detail.deleteTitle')}
+                    desc={t('companies.detail.deleteDesc')}
+                    buttonLabel={t('companies.detail.deleteButton')}
+                    confirmLabel={t('record.confirmType', { token: confirmValue })}
+                    errorLabel={t('errors.generic')}
+                  />
+                ),
+              },
+              ]
+            : []),
         ]}
       />
     </>
@@ -351,7 +359,7 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
     timeZone: await getUserTimeZone(),
     calculated: t('calcProps.readOnlyNote'),
   });
-  const fields: PropField[] = [
+  const fields: PropField[] = lockFields(writeAccess.edit, t('recordAccess.readOnlyNote'), [
     { key: 'name', label: t('companies.form.name'), type: 'text', value: company.name },
     { key: 'domain', label: t('companies.form.domain'), type: 'text', value: company.domain },
     { key: 'industry', label: t('companies.form.industry'), type: 'text', value: company.industry },
@@ -417,7 +425,7 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
     // Record ID (como HubSpot): solo lectura; sirve para actualizar el registro desde un CSV.
     { key: 'recordId', label: t('recordId.label'), type: 'text', value: company.id, readOnly: true },
     ...customFields,
-  ];
+  ]);
   // "Acerca de" muestra lo que eligió el admin, en su orden; lo de fábrica que sale de ahí queda en
   // "Otras propiedades" y cada sección pierde lo que ya está en "Acerca de".
   const restSections: Array<PropSection & { id: string }> = [

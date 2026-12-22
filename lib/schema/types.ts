@@ -874,6 +874,9 @@ export interface CrmSettingsRow {
   quote_accept_moves_deal: number;
   /** Qué ven los members: 'all' | 'mine' | 'team' (admins/owner ven todo). */
   member_visibility: string;
+  /** Qué editan y qué borran los members: 'all' | 'team' | 'mine' | 'none' (lib/crm-record-access.ts). */
+  member_edit?: string;
+  member_delete?: string;
   /** JSON string[] con los resultados de llamada; NULL = los de siempre. */
   call_outcomes?: string | null;
   /** 1 = el lifecycle de contactos y empresas avanza solo con sus deals (C2). */

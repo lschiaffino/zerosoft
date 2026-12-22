@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiViewer, guardWrite } from '@/lib/crm-record-access';
 import { apiFieldViewer, guardRecordCustomWrite, hiddenFieldsFor, redactRow } from '@/lib/crm-field-perms';
 import { requireApiUser, apiError } from '@/lib/api-auth';
 import { getContact, updateContact, deleteContact } from '@/lib/crm';
@@ -35,6 +36,9 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const scope = await apiScope(auth);
   const hidden = await apiGuardRecord(auth.user.id, 'contact', params.id, scope);
   if (hidden) return hidden;
+  // Lo ve pero no lo puede editar (CRM › Ajustes › Acceso): 403.
+  const denied = await guardWrite(apiViewer(auth), 'edit', 'contact', params.id, 'api');
+  if (denied) return denied;
 
   const body: unknown = await req.json().catch(() => null);
   const parsed = contactUpdateSchema.safeParse(body);
@@ -64,6 +68,9 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ id: st
   if ('res' in auth) return auth.res;
   const hidden = await apiGuardRecord(auth.user.id, 'contact', params.id, await apiScope(auth));
   if (hidden) return hidden;
+  // Lo ve pero no lo puede borrar (CRM › Ajustes › Acceso): 403.
+  const denied = await guardWrite(apiViewer(auth), 'delete', 'contact', params.id, 'api');
+  if (denied) return denied;
   const name = await auditRecordName(auth.user.id, 'contact', params.id);
   if (!(await deleteContact(auth.user.id, params.id, auth.user.email))) return apiError(404, 'not_found', 'Contact not found.');
   await logCrmAuditApi(auth, 'delete.record', { entity: 'contacts', count: 1, target: name, headers: req.headers });

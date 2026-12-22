@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { sessionViewer, writableIds } from '@/lib/crm-record-access';
 import { getCurrentUser } from '@/lib/session';
 import { sessionScope, visibleIds } from '@/lib/crm-visibility';
 import { maskPrivateRef, PRIVATE_REFS } from '@/lib/crm-record-scope';
@@ -25,6 +26,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }
   if (keepId === dropId) return crmError(400, 'invalid_input');
+  // Combinar cambia los dos registros: hace falta poder editar ambos (CRM › Ajustes › Acceso).
+  if ((await writableIds(sessionViewer(user), 'edit', 'crm_contacts', [keepId, dropId])).length < 2) return crmError(403, 'edit_not_allowed');
 
   // Los nombres antes de fusionar: el que se descarta va a la papelera.
   const [keepName, dropName] = await Promise.all([auditRecordName(user.id, 'contact', keepId), auditRecordName(user.id, 'contact', dropId)]);

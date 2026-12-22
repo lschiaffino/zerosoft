@@ -1902,7 +1902,9 @@
     "send_at_too_far": "Escolha um horário dentro do próximo ano.",
     "too_many_scheduled": "Você tem emails agendados demais. Envie ou cancele alguns primeiro.",
     "already_sending": "Esse email está sendo enviado agora mesmo.",
-    "interrupted": "O envio foi interrompido e pode não ter saído. Confira seus enviados antes de enviar de novo."
+    "interrupted": "O envio foi interrompido e pode não ter saído. Confira seus enviados antes de enviar de novo.",
+    "edit_not_allowed": "Você vê este registro mas não pode editá-lo. Peça a um admin.",
+    "delete_not_allowed": "Você vê este registro mas não pode excluí-lo. Peça a um admin."
   },
   "filters": {
     "advanced": "Filtros avançados",
@@ -2925,7 +2927,21 @@
     "auditLink": "Registro de auditoria: exportações, importações, exclusões em massa e mudanças de configuração",
     "primaryTeams": "Equipe principal",
     "primaryTeamsDesc": "Para quem está em mais de uma equipe de vendas. As outras equipes são extras: continuam dando acesso a esses registros, mas os relatórios por equipe (dashboards e forecast) contam a pessoa só na principal.",
-    "pickPrimary": "Escolha a equipe principal"
+    "pickPrimary": "Escolha a equipe principal",
+    "write": {
+      "title": "Os membros editam e excluem",
+      "edit": "Editar",
+      "editDesc": "Mudar propriedades, etapa e responsável, um por um ou em massa, e mesclar",
+      "delete": "Excluir",
+      "deleteDesc": "Mandar registros para a lixeira",
+      "level": {
+        "all": "Todos os que veem",
+        "team": "Os seus e os da equipe",
+        "mine": "Só os seus",
+        "none": "Nenhum"
+      },
+      "note": "Vale para contatos, empresas, negócios e leads, no app e com as chaves de API criadas por membros. Nunca mais do que veem. Excluir em massa continua só para admins."
+    }
   },
   "assignment": {
     "title": "Distribuição de leads",
@@ -7586,5 +7602,9 @@
       "group_not_found": "Esse grupo não existe mais. Recarregue a página.",
       "invalid_group": "Escolha outro grupo ou escreva um nome."
     }
+  },
+  "recordAccess": {
+    "readOnlyNote": "Você vê este registro mas não pode editá-lo",
+    "bulkSkipped": "{count, plural, one {# registro ficou como estava: você não pode editá-lo.} other {# registros ficaram como estavam: você não pode editá-los.}}"
   }
 }

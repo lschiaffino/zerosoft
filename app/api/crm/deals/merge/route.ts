@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { sessionViewer, writableIds } from '@/lib/crm-record-access';
 import { getCurrentUser } from '@/lib/session';
 import { sessionScope, visibleIds } from '@/lib/crm-visibility';
 import { hiddenFieldsFor, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
@@ -21,6 +22,8 @@ export async function POST(req: NextRequest) {
 
   const { keepId, dropId } = parsed.data;
   if (keepId === dropId) return crmError(400, 'invalid_input');
+  // Combinar cambia los dos registros: hace falta poder editar ambos (CRM › Ajustes › Acceso).
+  if ((await writableIds(sessionViewer(user), 'edit', 'crm_deals', [keepId, dropId])).length < 2) return crmError(403, 'edit_not_allowed');
   const scope = await sessionScope(user);
   if ((await visibleIds(user.id, 'crm_deals', [keepId, dropId], scope)).length < 2) return notFound();
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
-import { getMemberVisibility, setMemberVisibility } from '@/lib/crm-visibility';
+import { setMemberVisibility } from '@/lib/crm-visibility';
+import { getMemberAccess, setMemberWriteLevels } from '@/lib/crm-record-access';
 import { visibilitySchema } from '@/lib/crm-schema';
 import { forbidden, invalidBody, unauthorized } from '@/lib/crm-http';
 import { logCrmAudit } from '@/lib/crm-audit';
@@ -8,13 +9,17 @@ import { logCrmAudit } from '@/lib/crm-audit';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+/** Qué registros ven, editan y borran los members. */
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
-  return NextResponse.json({ visibility: await getMemberVisibility(user.id) });
+  return NextResponse.json(await getMemberAccess(user.id));
 }
 
-/** Qué registros ven los members (admins y owner siempre ven todo). */
+/**
+ * Qué registros ven, editan y borran los members (admins y owner siempre todo).
+ * Cada campo es opcional: los que no vienen quedan como estaban.
+ */
 export async function PUT(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
@@ -22,7 +27,9 @@ export async function PUT(req: NextRequest) {
   const body: unknown = await req.json().catch(() => null);
   const parsed = visibilitySchema.safeParse(body);
   if (!parsed.success) return invalidBody(parsed.error);
-  const visibility = await setMemberVisibility(user.id, parsed.data.visibility);
-  await logCrmAudit(user, 'settings.visibility', { meta: { visibility: parsed.data.visibility }, headers: req.headers });
-  return NextResponse.json({ visibility });
+  const { visibility, edit, delete: del } = parsed.data;
+  if (visibility) await setMemberVisibility(user.id, visibility);
+  const access = await setMemberWriteLevels(user.id, { edit, delete: del });
+  await logCrmAudit(user, 'settings.visibility', { meta: { ...parsed.data }, headers: req.headers });
+  return NextResponse.json(access);
 }
