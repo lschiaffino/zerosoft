@@ -31,6 +31,8 @@ interface RulesPipeline {
   access_rule?: string | null;
   /** Solo deals: la fecha de cierre pasa a hoy al ganar o perder (lib/crm-deal-close.ts). 0 = apagado. */
   close_date_auto?: number | null;
+  /** Solo deals: al reabrir un deal se borra su fecha de cierre. 1 = prendido (por defecto apagado). */
+  close_date_clear_on_reopen?: number | null;
   stages: Array<{ id: string; name: string; is_won: number; is_lost: number }>;
 }
 
@@ -77,6 +79,9 @@ export default function PipelineRulesPanel({ pipelines: dealPipelines, objects =
     Object.fromEntries(dealPipelines.map((p) => [p.id, accessRuleOf(p)])),
   );
   const [closeAuto, setCloseAuto] = useState<Record<string, boolean>>(() => Object.fromEntries(dealPipelines.map((p) => [p.id, p.close_date_auto !== 0])));
+  const [clearOnReopen, setClearOnReopen] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(dealPipelines.map((p) => [p.id, p.close_date_clear_on_reopen === 1])),
+  );
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -120,20 +125,21 @@ export default function PipelineRulesPanel({ pipelines: dealPipelines, objects =
     router.refresh();
   }
 
-  /** Fecha de cierre automática: se guarda al cambiar, como las reglas. */
-  async function saveCloseDate(on: boolean) {
+  /** Fecha de cierre automática y borrarla al reabrir: se guardan al cambiar, como las reglas. */
+  async function saveCloseDate(kind: 'auto' | 'reopen', on: boolean) {
     if (!pipeline || busy) return;
-    setCloseAuto((prev) => ({ ...prev, [pipeline.id]: on }));
+    const set = kind === 'auto' ? setCloseAuto : setClearOnReopen;
+    set((prev) => ({ ...prev, [pipeline.id]: on }));
     setError(null);
     setBusy(true);
     const res = await fetch(`/api/crm/pipelines/${pipeline.id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ closeDateAuto: on }),
+      body: JSON.stringify(kind === 'auto' ? { closeDateAuto: on } : { closeDateClearOnReopen: on }),
     }).catch(() => null);
     setBusy(false);
     if (!res?.ok) {
-      setCloseAuto((prev) => ({ ...prev, [pipeline.id]: !on }));
+      set((prev) => ({ ...prev, [pipeline.id]: !on }));
       setError(t('errors.generic'));
       return;
     }
@@ -156,9 +162,19 @@ export default function PipelineRulesPanel({ pipelines: dealPipelines, objects =
             checked={closeAuto[pipeline!.id] ?? true}
             disabled={!canEdit || busy}
             data-testid="pipeline-rule-close-date-toggle"
-            onChange={(e) => void saveCloseDate(e.target.checked)}
+            onChange={(e) => void saveCloseDate('auto', e.target.checked)}
           />{' '}
           {t('pipelineRules.closeDateToggle')}
+        </label>
+        <label className="ui-check">
+          <input
+            type="checkbox"
+            checked={clearOnReopen[pipeline!.id] ?? false}
+            disabled={!canEdit || busy}
+            data-testid="pipeline-rule-close-date-reopen-toggle"
+            onChange={(e) => void saveCloseDate('reopen', e.target.checked)}
+          />{' '}
+          {t('pipelineRules.closeDateReopenToggle')}
         </label>
       </fieldset>
     );

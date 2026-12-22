@@ -4,7 +4,8 @@ import { PHONE, check, setTheme, settle } from './responsive-audit';
 /**
  * CRM: cerrar un deal como en HubSpot. Un deal creado directamente en una etapa de ganado o perdido nace
  * cerrado (no cuenta como pipeline abierto); al ganar o perder un deal su fecha de cierre pasa a hoy, y el
- * ajuste del pipeline (Ajustes › Ventas › Reglas de pipeline) lo apaga. El ajuste, en los cinco aspectos.
+ * ajuste del pipeline (Ajustes › Ventas › Reglas de pipeline) lo apaga. Otro ajuste, apagado por defecto,
+ * borra la fecha al reabrir un deal ganado o perdido. Los ajustes, en los cinco aspectos.
  * Un workspace propio por test; datos inventados.
  */
 
@@ -132,6 +133,44 @@ test('al ganar un deal su fecha de cierre pasa a hoy; el ajuste del pipeline lo 
   }
 });
 
+test('con el ajuste prendido, reabrir un deal ganado borra su fecha de cierre', async ({ browser, baseURL }) => {
+  test.setTimeout(240_000);
+  const ws = await workspace(browser, baseURL!, 'reopen');
+  try {
+    // Apagado por defecto: reabrir conserva la fecha.
+    const kept = await ws.create('Kept', ws.stages.won, { closeDate: '2026-02-10' });
+    expect((await ws.move(kept.id, ws.stages.demo)).close_date).toBe('2026-02-10');
+
+    const page = await ws.ctx.newPage();
+    await page.goto('/en/app/crm/settings?tab=sales', { waitUntil: 'networkidle' });
+    const panel = page.getByTestId('pipeline-rules');
+    await panel.getByTestId('pipeline-rules-pipeline').selectOption(ws.pipelineId);
+    const toggle = panel.getByTestId('pipeline-rule-close-date-reopen-toggle');
+    await expect(toggle).not.toBeChecked();
+    const saved = page.waitForResponse((r) => r.url().endsWith(`/api/crm/pipelines/${ws.pipelineId}`) && r.request().method() === 'PATCH');
+    await toggle.check();
+    expect((await saved).ok()).toBe(true);
+    await expect(panel.getByRole('status')).toBeVisible();
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.getByTestId('pipeline-rules-pipeline').selectOption(ws.pipelineId);
+    await expect(page.getByTestId('pipeline-rule-close-date-reopen-toggle')).toBeChecked();
+    // La fecha automática al cerrar sigue como estaba.
+    await expect(page.getByTestId('pipeline-rule-close-date-toggle')).toBeChecked();
+
+    // Prendido: ganar pone hoy y reabrir la borra.
+    const first = await ws.create('First', ws.stages.lead, { closeDate: '2027-03-31' });
+    const won = await ws.move(first.id, ws.stages.won);
+    expect(todays()).toContain(won.close_date);
+    const reopened = await ws.move(first.id, ws.stages.demo);
+    expect(reopened.closed_at).toBeNull();
+    expect(reopened.close_date).toBeNull();
+    const history = await ok<Array<{ field: string; oldValue: string; newValue: string | null }>>(ws.ctx.request.get(`/api/crm/history?entity=deal&entityId=${first.id}`));
+    expect(history.some((e) => e.field === 'close_date' && e.oldValue === won.close_date && !e.newValue)).toBe(true);
+  } finally {
+    await ws.ctx.close();
+  }
+});
+
 test('el ajuste de fecha de cierre en los cinco aspectos, claro y oscuro, a 1280 y 390', async ({ browser, baseURL }) => {
   test.setTimeout(600_000);
   const ws = await workspace(browser, baseURL!, 'looks');
@@ -157,6 +196,7 @@ test('el ajuste de fecha de cierre en los cinco aspectos, claro y oscuro, a 1280
       const block = page.getByTestId('pipeline-rule-close-date');
       await block.scrollIntoViewIfNeeded();
       await expect(block.getByTestId('pipeline-rule-close-date-toggle')).toBeVisible();
+      await expect(block.getByTestId('pipeline-rule-close-date-reopen-toggle')).toBeVisible();
       expect(await block.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${look} ${theme} ${phone ? 390 : 1280}: el bloque scrollea de costado`).toBe(true);
       await check(page, `crm close date setting ${look} ${theme} ${phone ? 390 : 1280}`, { tap: phone });
     } finally {

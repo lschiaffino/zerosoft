@@ -6,7 +6,8 @@
  * HubSpot: "When a deal moves into a closed-won or a closed-lost deal stage,
  * the close date is set to today's date". Pasar de ganado a perdido (o al
  * revés) también la actualiza; moverse entre dos etapas del mismo tipo, no;
- * reabrir el deal no la borra. Se puede apagar por pipeline.
+ * reabrir el deal no la borra, salvo que el pipeline tenga prendido "borrar
+ * la fecha de cierre al reabrir". Las dos cosas se ajustan por pipeline.
  *
  * Sin base de datos: lo usan lib/crm.ts (createDeal y moveDeal) y sus tests.
  */
@@ -33,18 +34,28 @@ export function todayIn(timeZone: string, at: Date = new Date()): string {
 }
 
 /**
- * La fecha de cierre que le queda a un deal al cambiar de etapa, o undefined
- * si no cambia.
+ * La fecha de cierre que le queda a un deal al cambiar de etapa: una fecha,
+ * null (se borra) o undefined (no cambia).
  *
- * - `auto` apagado (ajuste del pipeline) o `explicit` (quien mueve escribió la
- *   fecha en ese mismo movimiento): no se toca.
+ * - `explicit` (quien mueve escribió la fecha en ese mismo movimiento): no se toca.
+ * - Al reabrir (de ganado o perdido a una etapa abierta): se borra si el
+ *   pipeline tiene prendido `clearOnReopen`; si no, se conserva.
+ * - `auto` apagado (ajuste del pipeline): no se pone sola.
  * - A ganado o perdido desde una etapa abierta, o de ganado a perdido y al
  *   revés: hoy.
- * - Entre dos etapas del mismo tipo, o al reabrir: no se toca.
+ * - Entre dos etapas del mismo tipo: no se toca.
  */
-export function closeDateAfterMove(input: { from: StageKind; to: StageKind; today: string; auto: boolean; explicit?: boolean }): string | undefined {
-  if (!input.auto || input.explicit) return undefined;
-  if (input.to === 'open' || input.from === input.to) return undefined;
+export function closeDateAfterMove(input: {
+  from: StageKind;
+  to: StageKind;
+  today: string;
+  auto: boolean;
+  explicit?: boolean;
+  clearOnReopen?: boolean;
+}): string | null | undefined {
+  if (input.explicit || input.from === input.to) return undefined;
+  if (input.to === 'open') return input.clearOnReopen ? null : undefined;
+  if (!input.auto) return undefined;
   return input.today;
 }
 
@@ -71,6 +82,11 @@ export function closedOnCreate(input: { kind: StageKind; closeDate: string | nul
 /** El ajuste del pipeline: prendido salvo que se haya apagado (0). Una columna que todavía no existe cuenta como prendido. */
 export function closeDateAutoOf(pipeline: { close_date_auto?: number | null } | null | undefined): boolean {
   return pipeline?.close_date_auto !== 0;
+}
+
+/** El ajuste "borrar la fecha de cierre al reabrir": apagado salvo que se haya prendido (1), como en HubSpot. */
+export function closeDateClearOnReopenOf(pipeline: { close_date_clear_on_reopen?: number | null } | null | undefined): boolean {
+  return pipeline?.close_date_clear_on_reopen === 1;
 }
 
 /**
