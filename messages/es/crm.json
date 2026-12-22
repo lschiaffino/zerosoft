@@ -2909,7 +2909,10 @@
       "invalid_parent": "Un equipo no puede quedar dentro de sí mismo ni de uno de sus subequipos.",
       "too_deep": "Los equipos se pueden anidar hasta 5 niveles."
     },
-    "auditLink": "Registro de auditoría: exports, imports, borrados masivos y cambios de ajustes"
+    "auditLink": "Registro de auditoría: exports, imports, borrados masivos y cambios de ajustes",
+    "primaryTeams": "Equipo principal",
+    "primaryTeamsDesc": "Para quien está en más de un equipo de venta. Sus otros equipos son extra: le siguen dando acceso a esos registros, pero los reportes por equipo (dashboards y forecast) cuentan a la persona solo en el principal.",
+    "pickPrimary": "Elegí el equipo principal"
   },
   "assignment": {
     "title": "Asignación de leads",

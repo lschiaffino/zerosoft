@@ -170,6 +170,7 @@ const STEPS: Step[] = [
         ['DELETE FROM chat_widget_access WHERE user_id = ? AND widget_id IN (SELECT id FROM chat_widgets WHERE user_id = ? OR team_id IN (SELECT id FROM teams WHERE owner_id = ?))', [e.userId, e.ownerId, e.ownerId]],
         ['DELETE FROM groups_label_access WHERE user_id = ? AND person_id = ?', [e.ownerId, e.userId]],
         ['DELETE FROM crm_sales_team_members WHERE user_id = ? AND person_id = ?', [e.ownerId, e.userId]],
+        ['DELETE FROM crm_sales_team_primary WHERE user_id = ? AND person_id = ?', [e.ownerId, e.userId]],
         ['DELETE FROM rec_space_members WHERE user_id = ? AND space_id IN (SELECT id FROM rec_spaces WHERE workspace_id = ?)', [e.userId, e.ownerId]],
         ['DELETE FROM hiring_job_members WHERE user_id = ? AND job_id IN (SELECT id FROM hiring_jobs WHERE workspace_id = ?)', [e.userId, e.ownerId]],
       ];

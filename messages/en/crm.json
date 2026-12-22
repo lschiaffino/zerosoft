@@ -2909,7 +2909,10 @@
       "invalid_parent": "A team can’t go inside itself or one of its sub-teams.",
       "too_deep": "Teams can be nested up to 5 levels."
     },
-    "auditLink": "Audit log: exports, imports, bulk deletes and settings changes"
+    "auditLink": "Audit log: exports, imports, bulk deletes and settings changes",
+    "primaryTeams": "Main team",
+    "primaryTeamsDesc": "For people in more than one sales team. Their other teams are additional: they still give access to those records, but team reports (dashboards and the forecast) count the person only in the main team.",
+    "pickPrimary": "Choose the main team"
   },
   "assignment": {
     "title": "Lead assignment",
