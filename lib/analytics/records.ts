@@ -245,6 +245,23 @@ export async function updateDashboard(projectId: string, id: string, patch: { na
   return getDashboard(projectId, id);
 }
 
+/** Tope de insights por tablero (el mismo que recorta updateDashboard). */
+export const DASHBOARD_MAX_INSIGHTS = 50;
+
+/**
+ * Pone o saca un insight de un tablero leyendo la lista del momento, así dos
+ * cambios seguidos desde la pantalla del insight no se pisan. Agregar va al
+ * final; si ya estaba, no se mueve. 'full' si el tablero ya tiene el tope.
+ */
+export async function setDashboardInsight(projectId: string, dashboardId: string, insightId: string, on: boolean): Promise<DashboardDto | 'full' | null> {
+  const cur = await getDashboard(projectId, dashboardId);
+  if (!cur || !(await getInsight(projectId, insightId))) return null;
+  const has = cur.insightIds.includes(insightId);
+  if (on === has) return cur;
+  if (on && cur.insightIds.length >= DASHBOARD_MAX_INSIGHTS) return 'full';
+  return updateDashboard(projectId, dashboardId, { insightIds: on ? [...cur.insightIds, insightId] : cur.insightIds.filter((x) => x !== insightId) });
+}
+
 /** Copia o mueve una tarjeta a otro tablero del mismo proyecto. */
 export async function transferDashboardTile(projectId: string, fromId: string, toId: string, ref: TileRef, move: boolean): Promise<DashboardDto | null> {
   const from = await getDashboard(projectId, fromId);

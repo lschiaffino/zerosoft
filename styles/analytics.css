@@ -520,3 +520,11 @@
 .an-live-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .an-live-detail-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .an-live-json { max-height: 420px; overflow: auto; }
+
+/* ---------- Tableros de un insight ---------- */
+.an-dash-picker { width: min(480px, calc(100vw - 32px)); }
+.an-dash-picker-list { margin: 0; padding: 0; list-style: none; max-height: 320px; overflow-y: auto; border-top: 1px solid var(--line); }
+.an-dash-picker-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.an-dash-picker-row .ui-check { min-width: 0; flex: 1 1 auto; }
+.an-dash-picker-new { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.an-dash-picker-new .ui-field { flex: 1 1 200px; margin: 0; }
