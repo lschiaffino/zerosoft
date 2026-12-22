@@ -4016,20 +4016,21 @@ export async function addListMembers(
   await ensureMigrated();
   const tx = await getClient().transaction();
   const tdb = txDb(tx);
-  let added = 0;
+  const added: string[] = [];
   try {
     const insert = tdb.prepare(
       entity === 'contacts'
         ? 'INSERT OR IGNORE INTO crm_list_members (list_id, contact_id) VALUES (?, ?)'
         : 'INSERT OR IGNORE INTO crm_list_records (list_id, record_id) VALUES (?, ?)',
     );
-    for (const recordId of recordIds) added += (await insert.run(listId, recordId)).changes;
+    for (const recordId of recordIds) if ((await insert.run(listId, recordId)).changes > 0) added.push(recordId);
     await tx.commit();
   } catch (e) {
     await tx.rollback();
     throw e;
   }
-  return added;
+  await fireListMembershipChanged(userId, listId, entity, added);
+  return added.length;
 }
 
 /** Saca un registro de una lista estática del workspace (de cualquier objeto). */
@@ -4041,15 +4042,62 @@ export async function removeListMember(
   const db = getDb();
   const entity = await staticListEntity(userId, listId, db);
   if (!entity) return false;
-  return (
+  const removed =
     (await db
       .prepare(
         entity === 'contacts'
           ? 'DELETE FROM crm_list_members WHERE list_id = ? AND contact_id = ?'
           : 'DELETE FROM crm_list_records WHERE list_id = ? AND record_id = ?',
       )
-      .run(listId, recordId)).changes > 0
-  );
+      .run(listId, recordId)).changes > 0;
+  if (removed) await fireListMembershipChanged(userId, listId, entity, [recordId]);
+  return removed;
+}
+
+/**
+ * ¿El registro está en la lista? Para los workflows (condición "es miembro
+ * de la lista"): mira todo el workspace, sin el alcance de una persona. Una
+ * lista ajena o de otro objeto da false. Las dinámicas se evalúan con el
+ * mismo filtro que su tabla.
+ */
+export async function recordInList(userId: string, listId: string, entity: ListEntity, recordId: string): Promise<boolean> {
+  if (!listId || !recordId) return false;
+  const db = getDb();
+  const list = (await db.prepare('SELECT kind, filter, entity FROM crm_lists WHERE id = ? AND user_id = ?').get(listId, userId)) as
+    | { kind: string; filter: string; entity: string }
+    | undefined;
+  if (!list || listEntityOf(list) !== entity) return false;
+  const { table, alias } = LIST_RECORD_TABLE[entity];
+  if (list.kind === 'dynamic') {
+    const w = await dynamicListWhere(userId, entity, parseListFilter(list.filter));
+    return !!(await db.prepare(`SELECT 1 FROM ${table} ${alias} WHERE ${w.where} AND ${alias}.id = ? LIMIT 1`).get(...w.args, recordId));
+  }
+  return !!(await db.prepare(`SELECT 1 FROM ${staticMembersFrom(entity)} WHERE m.list_id = ? AND ${alias}.user_id = ? AND ${alias}.id = ? LIMIT 1`).get(listId, userId, recordId));
+}
+
+/**
+ * Un registro entró o salió de una lista estática: los workflows por
+ * criterios que miran esa lista lo revisan (como HubSpot cuando cambia la
+ * pertenencia a una lista). Solo dispara si alguno la mira, así agregar mil
+ * contactos a una lista que ningún workflow usa no cuesta nada. Nunca tira.
+ */
+async function fireListMembershipChanged(userId: string, listId: string, entity: ListEntity, recordIds: string[]): Promise<void> {
+  if (!recordIds.length) return;
+  try {
+    const watched = await getDb()
+      .prepare(
+        `SELECT 1 FROM crm_workflows w JOIN crm_workflow_triggers t ON t.workflow_id = w.id
+         WHERE w.user_id = ? AND w.enabled = 1 AND t.type = 'criteria_met' AND instr(w.settings, ?) > 0 LIMIT 1`,
+      )
+      .get(userId, listId);
+    if (!watched) return;
+    const ent = entity === 'companies' ? 'company' : entity === 'deals' ? 'deal' : 'contact';
+    for (const id of recordIds) {
+      await fireEvent(userId, { type: 'criteria_met', entity: ent, entityId: id, payload: { changed: ['@list'], listId } });
+    }
+  } catch {
+    /* no debe bloquear la operación principal */
+  }
 }
 
 // ============================================================

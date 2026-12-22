@@ -1,5 +1,6 @@
 import { listPipelinesWithStages } from './crm';
 import { listsForViewer } from './crm-list-access';
+import { listEntityOf } from './crm-list-shared';
 import { sessionFieldViewer } from './crm-field-perms';
 import { sessionScope } from './crm-visibility';
 import { listSequences } from './crm-sequences';
@@ -14,9 +15,10 @@ import { workspaceTeamId } from './workspace';
 
 /** Todo lo que el editor de workflows necesita para sus selects, en paralelo. */
 export async function loadWorkflowEditorData(user: SessionUser) {
-  const [lists, sequences, forms, flows, pipelines, members, scores, ticketPipelines, customObjects] = await Promise.all([
-    // Las listas de contactos y sus conteos como los ve la persona (las acciones de lista son de contactos).
-    sessionScope(user).then((scope) => listsForViewer(sessionFieldViewer(user), scope, 'contacts')),
+  const [allLists, sequences, forms, flows, pipelines, members, scores, ticketPipelines, customObjects] = await Promise.all([
+    // Las listas y sus conteos como los ve la persona: las acciones de lista son de contactos y
+    // los filtros de inscripción miran listas de contactos, empresas o deals.
+    sessionScope(user).then((scope) => listsForViewer(sessionFieldViewer(user), scope)),
     listSequences(user.id),
     listForms(user.id),
     listFlows(user.id),
@@ -29,7 +31,8 @@ export async function loadWorkflowEditorData(user: SessionUser) {
     listObjects(user.id),
   ]);
   return {
-    lists,
+    lists: allLists.filter((l) => listEntityOf(l) === 'contacts'),
+    filterLists: allLists.map((l) => ({ id: l.id, name: l.name, entity: listEntityOf(l) })),
     sequences: sequences.filter((s) => !s.archived).map((s) => ({ id: s.id, name: s.name })),
     forms: forms.map((f) => ({ id: f.id, name: f.name })),
     flows: flows.map((f) => ({ id: f.id, name: f.name })),

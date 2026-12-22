@@ -61,11 +61,41 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v);
 }
 
+// ---------- Pertenencia a una lista ----------
+
+/**
+ * Campo de una condición de pertenencia a lista (como "List membership" de
+ * HubSpot): `value` es el id de la lista, `equals` es "es miembro" y
+ * `not_equals` "no es miembro". La @ no puede ser nombre de propiedad, así
+ * que nunca choca con una columna ni con un campo propio.
+ */
+export const LIST_FIELD = '@list';
+/** Lo que se pone en `changed` cuando un registro entra o sale de una lista estática. */
+export const LIST_CHANGED = LIST_FIELD;
+
+export function isListCondition(c: Pick<EnrollCondition, 'field'>): boolean {
+  return c.field.trim() === LIST_FIELD;
+}
+
+/** Objeto de las listas que puede mirar una condición sobre esa entidad. */
+export function listEntityFor(entity: ConditionEntity): 'contacts' | 'companies' | 'deals' {
+  return entity === 'company' ? 'companies' : entity === 'deal' ? 'deals' : 'contacts';
+}
+
 export function parseCondition(v: unknown): EnrollCondition | null {
   if (!isObject(v)) return null;
   const entity = (CONDITION_ENTITIES as readonly string[]).includes(str(v.entity)) ? (str(v.entity) as ConditionEntity) : 'contact';
   const field = str(v.field).trim().slice(0, 100);
   if (!field) return null;
+  if (field === LIST_FIELD) {
+    // Solo "es miembro" o "no es miembro", y siempre con una lista.
+    const listId = str(v.value).trim().slice(0, 100);
+    if (!listId) return null;
+    const out: EnrollCondition = { entity, field, op: str(v.op) === 'not_equals' ? 'not_equals' : 'equals', value: listId };
+    const g = Number(v.group);
+    if (Number.isInteger(g) && g > 0 && g < MAX_FILTER_GROUPS) out.group = g;
+    return out;
+  }
   const op = (BRANCH_OPS as readonly string[]).includes(str(v.op)) ? (str(v.op) as BranchOp) : 'equals';
   const value = str(v.value).slice(0, 500);
   const base: EnrollCondition = op === 'is_set' || op === 'is_not_set' ? { entity, field, op } : { entity, field, op, value };
@@ -405,7 +435,10 @@ export function criteriaEntity(cfg: Record<string, unknown> | undefined): Condit
 
 /** Eventos en los que se revisan los criterios de un registro de esa entidad. */
 export function criteriaEventTypes(entity: ConditionEntity): string[] {
-  return entity === 'deal' ? ['deal_created', 'deal_updated', 'deal_stage_changed'] : [`${entity}_created`, `${entity}_updated`];
+  // CRITERIA_TRIGGER como evento: "revisá los criterios" (el registro entró o salió de una lista estática).
+  return entity === 'deal'
+    ? ['deal_created', 'deal_updated', 'deal_stage_changed', CRITERIA_TRIGGER]
+    : [`${entity}_created`, `${entity}_updated`, CRITERIA_TRIGGER];
 }
 
 /** Propiedades que cambiaron en un evento (la etapa, para un cambio de etapa). */
@@ -422,7 +455,17 @@ export function eventChangedFields(eventType: string, payload: Record<string, un
 export function criteriaChanged(filters: readonly EnrollCondition[], entity: ConditionEntity, changed: readonly string[]): boolean {
   if (!changed.length) return false;
   const set = new Set(changed);
-  return filters.some((f) => f.entity === entity && set.has(fieldColumn(f.field)));
+  // Una condición de lista cuenta cuando el registro entró o salió de una lista (LIST_CHANGED).
+  return filters.some((f) => f.entity === entity && set.has(isListCondition(f) ? LIST_CHANGED : fieldColumn(f.field)));
+}
+
+/**
+ * ¿Hay que revisar los criterios del workflow cuando un registro de `entity`
+ * entra o sale de la lista `listId`? Solo si algún filtro mira esa lista
+ * desde esa entidad. Puro.
+ */
+export function filtersWatchList(filters: readonly EnrollCondition[], entity: ConditionEntity, listId: string): boolean {
+  return filters.some((f) => f.entity === entity && isListCondition(f) && str(f.value) === listId);
 }
 
 /** Valor de una propiedad en una fila de contacto, empresa o deal ('custom.<key>' en el JSON custom). */

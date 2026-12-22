@@ -1003,7 +1003,8 @@
       "save": "Couldn't save. Try again.",
       "required": "Fill in this field.",
       "fields": "Fill in the marked fields in the actions.",
-      "criteria": "Add at least one criterion with a property."
+      "criteria": "Add at least one criterion with a property.",
+      "filterList": "Pick the list of each list membership filter."
     },
     "saving": "Saving…",
     "saved": "Changes saved",
@@ -1100,7 +1101,13 @@
       "group": "Group {n}",
       "or": "or",
       "addGroup": "Add OR group",
-      "groupsHint": "A record enrolls when it meets every filter of at least one group."
+      "groupsHint": "A record enrolls when it meets every filter of at least one group.",
+      "kind": "Filter by",
+      "kindProperty": "Property",
+      "kindList": "List membership",
+      "isMember": "is a member of",
+      "isNotMember": "is not a member of",
+      "listUnavailable": "List not available"
     },
     "notify": {
       "recipients": "Notify",
@@ -1241,7 +1248,7 @@
     "criteria": {
       "title": "Enrollment criteria",
       "entity": "Records",
-      "hint": "A record enrolls when it meets every criterion below. It is checked each time the record is created or one of its properties changes.",
+      "hint": "A record enrolls when it meets every criterion below. It is checked each time the record is created, one of its properties changes, or it joins or leaves a static list.",
       "none": "Add at least one criterion. Records that meet all of them enroll.",
       "filtersHint": "A record enrolls when it meets every criterion.",
       "add": "Add criterion",

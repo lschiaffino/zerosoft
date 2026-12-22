@@ -1003,7 +1003,8 @@
       "save": "Não foi possível salvar. Tente de novo.",
       "required": "Preencha este campo.",
       "fields": "Preencha os campos marcados nas ações.",
-      "criteria": "Adicione pelo menos um critério com uma propriedade."
+      "criteria": "Adicione pelo menos um critério com uma propriedade.",
+      "filterList": "Escolha a lista de cada filtro de participação em uma lista."
     },
     "saving": "Salvando…",
     "saved": "Alterações salvas",
@@ -1100,7 +1101,13 @@
       "group": "Grupo {n}",
       "or": "ou",
       "addGroup": "Adicionar grupo OU",
-      "groupsHint": "Um registro é inscrito quando cumpre todos os filtros de pelo menos um grupo."
+      "groupsHint": "Um registro é inscrito quando cumpre todos os filtros de pelo menos um grupo.",
+      "kind": "Filtrar por",
+      "kindProperty": "Propriedade",
+      "kindList": "Participação em uma lista",
+      "isMember": "é membro de",
+      "isNotMember": "não é membro de",
+      "listUnavailable": "Lista indisponível"
     },
     "notify": {
       "recipients": "Avisar",
@@ -1241,7 +1248,7 @@
     "criteria": {
       "title": "Critérios de inscrição",
       "entity": "Registros",
-      "hint": "Um registro se inscreve quando cumpre todos os critérios abaixo. Isso é verificado cada vez que o registro é criado ou muda uma de suas propriedades.",
+      "hint": "Um registro se inscreve quando cumpre todos os critérios abaixo. Isso é verificado cada vez que o registro é criado, muda uma de suas propriedades ou entra ou sai de uma lista estática.",
       "none": "Adicione pelo menos um critério. Os registros que cumprem todos se inscrevem.",
       "filtersHint": "Um registro se inscreve quando cumpre todos os critérios.",
       "add": "Adicionar critério",
