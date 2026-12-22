@@ -389,6 +389,13 @@ export const TranslateIcon = (p: P) => (
     <path d="m13 20 4-9 4 9M14.4 17h5.2" />
   </Svg>
 );
+/** Etiqueta: una etiqueta colgante (el comando /label). */
+export const LabelIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M3.5 12.1V5a1.5 1.5 0 0 1 1.5-1.5h7.1l8.4 8.4a1.5 1.5 0 0 1 0 2.1l-6.5 6.5a1.5 1.5 0 0 1-2.1 0z" />
+    <circle cx="8" cy="8" r="1.3" />
+  </Svg>
+);
 export const UnreadIcon = (p: P) => (
   <Svg {...p}>
     <path d="M20 12.5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h8" />
