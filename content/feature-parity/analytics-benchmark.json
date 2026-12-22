@@ -777,12 +777,12 @@
         "es": "Un insight en varios tableros",
         "pt": "Um insight em vários painéis"
       },
-      "status": "partial",
+      "status": "have",
       "competitorHas": true,
       "detail": {
-        "en": "An insight can be placed on several dashboards; there is no Manage dashboards view from the insight",
-        "es": "Un insight puede estar en varios tableros; no hay vista de gestión de tableros desde el insight",
-        "pt": "Um insight pode estar em vários painéis; não há visão de gestão de painéis a partir do insight"
+        "en": "From the insight, a Dashboards dialog lists every dashboard of the project with a checkbox to add or remove it, a search and a field to create a new dashboard with the insight; the insight page links to the dashboards it is on",
+        "es": "Desde el insight, un diálogo de tableros lista todos los del proyecto con una casilla para sumarlo o sacarlo, búsqueda y un campo para crear un tablero nuevo con el insight; la página del insight enlaza a los tableros donde está",
+        "pt": "A partir do insight, um diálogo de painéis lista todos os do projeto com uma caixa para adicioná-lo ou tirá-lo, busca e um campo para criar um painel novo com o insight; a página do insight leva aos painéis onde ele está"
       }
     },
     {

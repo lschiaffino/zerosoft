@@ -313,11 +313,9 @@
     "pathsNote": "Los caminos siguen las pageviews dentro de cada sesión. Muestran la página siguiente más común en cada paso.",
     "saved": "Guardado",
     "untitled": "Insight sin nombre",
-    "addedTo": "Se sumó a {name}",
     "back": "Insights",
     "name": "Nombre",
     "newTitle": "Nuevo insight",
-    "addToDashboard": "Sumar a un tablero",
     "save": "Guardar",
     "saveAs": "Guardar insight",
     "kind": "Tipo de insight",
@@ -334,7 +332,26 @@
     "run": "Correr",
     "result": "Resultado",
     "runHint": "Corré la consulta para ver el resultado.",
-    "dashboardsLink": "Ver tableros",
+    "dashboards": {
+      "button": "Tableros",
+      "buttonCount": "{count, plural, one {En # tablero} other {En # tableros}}",
+      "title": "Tableros",
+      "body": "Marcá un tablero para sumar este insight y desmarcalo para sacarlo. Los cambios se guardan al momento.",
+      "search": "Buscar tableros",
+      "empty": "Todavía no hay tableros. Creá uno abajo.",
+      "noMatch": "Ningún tablero coincide con esa búsqueda.",
+      "count": "{count, plural, one {# insight} other {# insights}}",
+      "newLabel": "Tablero nuevo",
+      "newPlaceholder": "Nombre del tablero",
+      "create": "Crear y sumar",
+      "done": "Listo",
+      "onLabel": "En:",
+      "onNone": "Todavía no está en ningún tablero.",
+      "errors": {
+        "dashboard_full": "Ese tablero ya tiene 50 insights, el máximo.",
+        "shared_admin_only": "Ese tablero tiene un link público: solo lo cambian los admins."
+      }
+    },
     "errors": {
       "request_failed": "La consulta no corrió. Probá de nuevo.",
       "invalid_query": "Algo de la definición no es válido. Revisá los eventos y los filtros.",
@@ -393,7 +410,6 @@
     "copyName": "{name} (copia)",
     "share": "Compartir",
     "shareAdminsOnly": "Solo los admins pueden hacer algo público",
-    "noDashboards": "Todavía no hay tableros",
     "alertsTrendsOnly": "Las alertas funcionan con insights de tendencias.",
     "maths": {
       "total": "Total",
