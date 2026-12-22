@@ -85,6 +85,8 @@ test('the ";" snippet list: key on the right, closes outside and with Esc, not a
           expect(box.y).toBeGreaterThanOrEqual(0);
           expect(box.x + box.width).toBeLessThanOrEqual(vp.width + 1);
           expect(await noSideScroll(page)).toBe(true);
+          // En la computadora, del ancho del menú "/" (440), no de todo el chat.
+          if (width > 720) expect(box.width, `${tag}: lista más ancha que el menú "/"`).toBeLessThanOrEqual(441);
 
           // El atajo, pegado al borde derecho de su fila (con el relleno de la fila de margen).
           const option = list.getByTestId('snippet-option').first().getByRole('button');
