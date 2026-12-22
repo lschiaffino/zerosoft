@@ -282,6 +282,11 @@ const parity: ProductParity = {
       id: 'cycles',
       area: 'planning',
       label: { en: 'Cycles with automatic cadence and rollover', es: 'Cycles con cadencia automática y rollover', pt: 'Cycles com cadência automática e rollover' },
+      detail: {
+        en: 'Automatic cycles per team as in Linear: length (1 to 8 weeks), start day of the week, name, cooldown between cycles (none to 4 weeks) and how many upcoming cycles to keep created (1 to 8); changing them reschedules the upcoming cycles with their issues; unfinished work rolls into the current cycle, or into the next one during a cooldown; issues without a cycle that move to started or completed can join the current cycle',
+        es: 'Cycles automáticos por team como en Linear: duración (1 a 8 semanas), día de inicio de la semana, nombre, enfriamiento entre cycles (ninguno a 4 semanas) y cuántos próximos tener creados (1 a 8); al cambiarlos se vuelven a fechar los próximos con sus issues; lo sin terminar pasa al cycle en curso, o al siguiente durante el enfriamiento; los issues sin cycle que pasan a empezado o terminado pueden entrar solos al cycle en curso',
+        pt: 'Cycles automáticos por time como no Linear: duração (1 a 8 semanas), dia de início da semana, nome, pausa entre cycles (nenhuma a 4 semanas) e quantos próximos manter criados (1 a 8); ao mudá-los os próximos são reagendados com as issues; o que não terminou passa para o cycle em andamento, ou para o próximo durante a pausa; as issues sem cycle que passam a iniciado ou concluído podem entrar sozinhas no cycle em andamento',
+      },
       status: 'have',
       competitorHas: true,
       weight: 2,
@@ -513,7 +518,12 @@ const parity: ProductParity = {
       id: 'native-apps',
       area: 'mobile',
       label: { en: 'Native iOS and Android apps with push', es: 'Apps nativas iOS y Android con push', pt: 'Apps nativos iOS e Android com push' },
-      status: 'missing',
+      detail: {
+        en: 'On the phone, zerosoft added to the home screen (Safari or Chrome) gets Track push notifications, chosen per type in Track settings › Notifications as in Linear (assigned, mentions, comments, status changes, reminders and SLA alerts), and so does every desktop browser where they are on. Missing against Linear: apps in the App Store and Google Play with native push (the iOS and Android projects exist but are not published)',
+        es: 'En el teléfono, zerosoft agregado a la pantalla de inicio (Safari o Chrome) recibe los avisos push de Track, elegidos por tipo en Ajustes de Track › Avisos como en Linear (asignaciones, menciones, comentarios, cambios de estado, recordatorios y alertas de SLA), y también cada navegador de escritorio donde estén prendidos. Falta frente a Linear: apps en la App Store y Google Play con push nativo (los proyectos de iOS y Android existen pero no están publicados)',
+        pt: 'No celular, o zerosoft adicionado à tela de início (Safari ou Chrome) recebe as notificações push do Track, escolhidas por tipo em Configurações do Track › Notificações como no Linear (atribuições, menções, comentários, mudanças de status, lembretes e alertas de SLA), e também cada navegador de desktop onde estiverem ativadas. Falta em relação ao Linear: apps na App Store e no Google Play com push nativo (os projetos de iOS e Android existem mas não estão publicados)',
+      },
+      status: 'partial',
       competitorHas: true,
     },
     {

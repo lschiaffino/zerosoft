@@ -5,7 +5,7 @@
  */
 import { shiftReminder } from './crm-tasks-shared';
 import { recordStageEntry } from './crm-stage-history';
-import { closeDateAfterMove, closeDateAutoOf, closedOnCreate, stageKind, todayIn } from './crm-deal-close';
+import { closeDateAfterMove, closeDateAutoOf, closeDateClearOnReopenOf, closedOnCreate, stageKind, todayIn } from './crm-deal-close';
 import { assertRefs, CrmRefError, isWorkspacePerson, ownedContactIds, workspaceEditRule } from './crm-refs';
 import { activityBodyText, plainToMarkdown, sanitizeNoteMarkdown, type NoteFormat } from './crm-note-format';
 import { deleteUploads } from './uploads';
@@ -1822,6 +1822,14 @@ export async function renamePipeline(
 }
 
 /** Guarda las reglas del pipeline (solo admins: lo chequea la ruta). Las etapas elegidas tienen que ser del pipeline. */
+/** Ajuste del pipeline: al reabrir un deal (de ganado o perdido a abierto) se borra su fecha de cierre (lib/crm-deal-close.ts). */
+export async function setPipelineCloseDateClearOnReopen(userId: string, id: string, on: boolean): Promise<CrmPipelineRow | null> {
+  const db = getDb();
+  if (!(await getOwnedPipeline(userId, id))) return null;
+  await db.prepare('UPDATE crm_pipelines SET close_date_clear_on_reopen = ? WHERE id = ?').run(on ? 1 : 0, id);
+  return (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(id)) as CrmPipelineRow;
+}
+
 /** Ajuste del pipeline: la fecha de cierre pasa a hoy al ganar o perder un deal (lib/crm-deal-close.ts). */
 export async function setPipelineCloseDateAuto(userId: string, id: string, on: boolean): Promise<CrmPipelineRow | null> {
   const db = getDb();
@@ -2858,20 +2866,22 @@ export async function moveDeal(
         | undefined)
     : undefined;
   const oldStageName = oldStage?.name ?? '';
-  // Como HubSpot: al ganarse o perderse, la fecha de cierre pasa a hoy (salvo que el pipeline lo tenga apagado).
-  let newCloseDate: string | undefined;
-  if (deal.stage_id !== stageId && stageKind(stage) !== 'open') {
-    const auto = closeDateAutoOf(
-      (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(deal.pipeline_id)) as { close_date_auto?: number | null } | undefined,
-    );
+  // Como HubSpot: al ganarse o perderse, la fecha de cierre pasa a hoy (salvo que el pipeline lo tenga apagado),
+  // y al reabrirse se borra si el pipeline lo pide.
+  let newCloseDate: string | null | undefined;
+  if (deal.stage_id !== stageId && stageKind(stage) !== stageKind(oldStage)) {
+    const pipelineRow = (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(deal.pipeline_id)) as
+      | { close_date_auto?: number | null; close_date_clear_on_reopen?: number | null }
+      | undefined;
     newCloseDate = closeDateAfterMove({
       from: stageKind(oldStage),
       to: stageKind(stage),
       today: todayIn(await getUserTimeZone()),
-      auto,
+      auto: closeDateAutoOf(pipelineRow),
       explicit: opts.keepCloseDate,
+      clearOnReopen: closeDateClearOnReopenOf(pipelineRow),
     });
-    if (newCloseDate !== undefined && (deal.close_date ?? '').slice(0, 10) === newCloseDate) newCloseDate = undefined;
+    if (newCloseDate !== undefined && (deal.close_date ?? '').slice(0, 10) === (newCloseDate ?? '')) newCloseDate = undefined;
   }
   await db
     .prepare(

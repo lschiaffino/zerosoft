@@ -891,6 +891,8 @@
       "delay": "Esperar",
       "rotate_owner": "Revezar responsável",
       "create_deal": "Criar um negócio",
+      "create_ticket": "Criar um ticket",
+      "create_record": "Criar um registro",
       "remove_from_list": "Remover de uma lista",
       "copy_property": "Copiar valor de propriedade"
     },
@@ -1197,6 +1199,37 @@
       "amount": "Valor",
       "hint": "O negócio fica associado ao contato e à empresa do registro inscrito, com o responsável do registro."
     },
+    "createTicket": {
+      "name": "Nome do ticket",
+      "firstStage": "Primeira etapa aberta",
+      "priority": "Prioridade",
+      "noPriority": "Sem prioridade",
+      "hint": "O ticket fica associado ao contato, à empresa e ao negócio do registro inscrito, e recebe o responsável do registro."
+    },
+    "createRecord": {
+      "object": "Objeto",
+      "customObject": "Objeto personalizado",
+      "objects": {
+        "contact": "Contato",
+        "company": "Empresa",
+        "lead": "Lead",
+        "custom": "Registro de um objeto personalizado"
+      },
+      "email": "Email",
+      "firstName": "Nome",
+      "lastName": "Sobrenome",
+      "companyName": "Nome da empresa",
+      "domain": "Domínio",
+      "leadName": "Nome do lead",
+      "leadNameHint": "Opcional. Vazio, o lead recebe o nome do contato ou da empresa. Aceita variáveis de contato, empresa e negócio.",
+      "recordName": "Nome do registro",
+      "hints": {
+        "contact": "O contato fica associado à empresa do registro inscrito (e ao seu negócio, se o registro for um negócio) e recebe o responsável do registro. Se outro contato já tem esse email, nada é criado e o registro por ação mostra isso.",
+        "company": "A empresa fica associada ao contato ou ao negócio inscrito e recebe o responsável do registro.",
+        "lead": "O lead vai para a primeira etapa aberta de leads, associado ao contato e à empresa do registro inscrito, com o responsável do registro.",
+        "custom": "O registro fica associado ao contato, à empresa e ao negócio do registro inscrito e recebe o responsável do registro."
+      }
+    },
     "webhookSecret": "Segredo de assinatura",
     "webhookSecretHint": "Cada requisição leva o cabeçalho zerosoft-signature com a hora do envio (t) e um HMAC-SHA256 da hora, um ponto e o corpo, feito com este segredo (v1). Só owners e admins o veem.",
     "webhookSignedHint": "As requisições vão assinadas com o cabeçalho zerosoft-signature. Os campos ocultos para alguém do workspace nunca são enviados.",
@@ -1272,7 +1305,8 @@
       "mode": "Tipo de ramo",
       "modes": {
         "if": "Sim / não (uma condição)",
-        "paths": "Vários ramos (pelo valor de uma propriedade)"
+        "paths": "Vários ramos (pelo valor de uma propriedade)",
+        "criteria": "Vários ramos (cada um com sua propriedade)"
       },
       "list": "Ramos",
       "path": "Ramo {n}",
@@ -1280,7 +1314,17 @@
       "add": "Adicionar ramo",
       "noneHint": "Os registros que não atendem a nenhum ramo seguem por este.",
       "empty": "Adicione pelo menos um ramo.",
-      "hint": "Os ramos são verificados em ordem e o registro segue pelo primeiro que é atendido. As ações abaixo escolhem em qual ramo rodam."
+      "hint": "Os ramos são verificados em ordem e o registro segue pelo primeiro que é atendido. As ações abaixo escolhem em qual ramo rodam.",
+      "criteriaHint": "Os ramos são verificados em ordem e o registro segue pelo primeiro que é atendido. Cada ramo olha suas próprias propriedades, do registro ou do seu contato, empresa ou negócio, e pode unir várias condições com E ou OU. As ações abaixo escolhem em qual ramo rodam.",
+      "join": "Condições deste ramo",
+      "joins": {
+        "and": "Todas devem ser atendidas (E)",
+        "or": "Qualquer uma pode ser atendida (OU)",
+        "andShort": "E",
+        "orShort": "OU"
+      },
+      "addCondition": "Adicionar condição",
+      "removeCondition": "Remover a condição {n} do ramo {path}"
     }
   },
   "history": {
@@ -3160,7 +3204,7 @@
       "backHint": "Quando um contato ou uma empresa chega a uma destas etapas, não pode voltar para uma anterior."
     },
     "access": "Quem vê este pipeline",
-    "accessHint": "Limite o pipeline a algumas pessoas ou equipes de vendas. Os demais não o veem nem veem seus deals em lugar nenhum (board, listas, relatórios, busca, a API), e não podem criar nem mover deals para ele. Owners e admins sempre veem todos os pipelines. Os deals que já estão nele continuam como estão.",
+    "accessHint": "Limite o pipeline a algumas pessoas ou equipes de vendas. As equipes pai de uma equipe escolhida também o veem. Os demais não o veem nem veem seus deals em lugar nenhum (board, listas, relatórios, busca, a API), e não podem criar nem mover deals para ele. Owners e admins sempre veem todos os pipelines. Os deals que já estão nele continuam como estão.",
     "accessMode": {
       "everyone": "Todos",
       "some": "Só pessoas e equipes escolhidas"
@@ -3169,9 +3213,10 @@
     "accessTeams": "Equipes de vendas que o veem",
     "accessNoTeams": "Ainda não há equipes de vendas. Crie-as em Configurações › Acesso.",
     "accessAdminsOnly": "Ninguém escolhido: só owners e admins veem este pipeline.",
-    "closeDate": "Data de fechamento ao ganhar ou perder um negócio",
+    "closeDate": "Data de fechamento ao ganhar, perder ou reabrir um negócio",
     "closeDateToggle": "Definir a data de fechamento como hoje quando um negócio é ganho ou perdido",
-    "closeDateHint": "Quando um negócio vai para uma etapa de ganho ou perdido, a data de fechamento muda para esse dia, assim os relatórios por data de fechamento o contam quando ele fechou de verdade. Reabrir o negócio mantém a data. Uma data de fechamento digitada ao mover o negócio é mantida."
+    "closeDateReopenToggle": "Limpar a data de fechamento quando um negócio ganho ou perdido é reaberto",
+    "closeDateHint": "Quando um negócio vai para uma etapa de ganho ou perdido, a data de fechamento muda para esse dia, assim os relatórios por data de fechamento o contam quando ele fechou de verdade. Reabrir o negócio mantém a data, a não ser que você ligue a segunda opção. Uma data de fechamento digitada ao mover o negócio é mantida."
   },
   "stageRules": {
     "fields": {

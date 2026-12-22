@@ -11,7 +11,7 @@ type Ctx = { params: Promise<{ handle: string }> };
 
 const schema = z.object({
   lines: z.array(z.object({ variantId: z.string().max(80), quantity: z.number().int().min(1).max(999) })).max(100),
-  address: z.object({ country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/), region: z.string().trim().max(120).optional() }).nullable().optional(),
+  address: z.object({ country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/), region: z.string().trim().max(120).optional(), postalCode: z.string().trim().max(20).optional() }).nullable().optional(),
   shippingRateId: z.string().max(80).nullable().optional(),
   discountCode: z.string().trim().max(40).nullable().optional(),
   paymentMethod: z.enum(['stripe', 'mercadopago', 'manual']).nullable().optional(),

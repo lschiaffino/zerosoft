@@ -3920,7 +3920,9 @@
     "title": "Notes: Choose a default notebook for new notes and clips",
     "description": "Evernote lets you set a default notebook so every new note, email-to-note and web clip lands there unless you pick another (https://help.evernote.com/hc/en-us/articles/209005247). Our new notes go to the notebook currently open or to none, and the clip page and inbound email have no per-person default (lib/notes-prefs.ts has no default notebook, components/notes/NotesClipForm.tsx). People who capture from many places end up with a pile of unfiled notes they have to sort by hand. First scope: a 'Default notebook' setting in Notes settings, used by new notes made with no notebook open, by the clip page and by the inbound email address, with a move action when the notebook is deleted.\n\nPriority: medium. Effort: S. Compared with Evernote.",
     "product": "notes",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-21-1712-notes-default-notebook"
   },
   {
     "title": "Notes: Present a note as full-screen slides split by headings",
@@ -4308,7 +4310,9 @@
     "title": "Lines: Send contact cards (vCard) from a chat",
     "description": "Periskope's mobile app added contact card and poll messages to the composer (https://apps.apple.com/ca/app/periskope-whatsapp-operations/id6759709309). Lines sends polls but has no contact card: the attach menu in components/groups/ChatThread.tsx has no contact option and the provider layer has no vCard message type. Teams share the person in charge of an account with a client all the time. First scope: pick a CRM contact or a workspace person in the attach menu and send it as a WhatsApp contact card on WAHA and Evolution numbers.",
     "product": "groups",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-11-15-wa-attach-menu"
   },
   {
     "title": "Lines: Scheduled exports of chats, tickets and tasks",

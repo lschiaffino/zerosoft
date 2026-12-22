@@ -1112,7 +1112,20 @@
     "save": "Salvar",
     "saved": "Salvo",
     "error": "Não foi possível salvar. Tente de novo.",
-    "adminOnly": "Só os donos da equipe e os admins do workspace mudam os cycles automáticos."
+    "adminOnly": "Só os donos da equipe e os admins do workspace mudam os cycles automáticos.",
+    "cooldown": "Pausa",
+    "noCooldown": "Sem pausa",
+    "cooldownHelp": "Tempo livre entre ciclos. Durante a pausa não há ciclo em andamento e o que não terminou passa para o próximo.",
+    "upcoming": "Próximos ciclos",
+    "upcomingHelp": "Quantos ciclos futuros manter criados com antecedência.",
+    "replanHelp": "Ao salvar, os próximos ciclos são reagendados com estes valores; as issues vão junto e os ciclos vazios que sobrarem são apagados.",
+    "startDay": "Dia de início",
+    "anyDay": "Qualquer dia",
+    "startDayHelp": "Os ciclos começam nesse dia da semana. O primeiro pode ser mais curto para se alinhar.",
+    "autoAdd": "Adicionar ao ciclo em andamento",
+    "addStarted": "Issues que passam a iniciado",
+    "addCompleted": "Issues que passam a concluído",
+    "autoAddHelp": "Só as issues sem ciclo, e só se houver um ciclo em andamento."
   },
   "templates": {
     "default": "Padrão",
@@ -2975,5 +2988,21 @@
       "copyBranch": "Copiar o nome da branch",
       "copyLink": "Copiar o link do issue"
     }
+  },
+  "pushNotify": {
+    "title": "Notificações push",
+    "help": "Receba suas notificações do Track neste computador ou no celular, pelo navegador ou pelo app instalado. Só afeta você.",
+    "serverOff": "As notificações push não estão configuradas neste servidor.",
+    "enabled": "Me mandar notificações push",
+    "typesLabel": "Me avisar sobre",
+    "noTypes": "Escolha pelo menos um, ou desligue as notificações push.",
+    "thisBrowser": "{count, plural, one {Chegam neste navegador.} other {Chegam neste navegador e em outros, # no total.}}",
+    "otherBrowsers": "{count, plural, =0 {Ainda não chegam em nenhum navegador.} one {Chegam em outro navegador, não neste.} other {Chegam em outros # navegadores, não neste.}}",
+    "addBrowser": "Também neste navegador",
+    "denied": "O navegador bloqueou as notificações deste site. Permita nas configurações do navegador e tente de novo.",
+    "unsupported": "Este navegador não recebe notificações push. No celular, adicione o zerosoft à tela de início e ative por lá.",
+    "phoneHint": "No celular, abra o zerosoft no Safari ou no Chrome, adicione à tela de início e ative as notificações push pelo app instalado. Notificações que você já leu não são enviadas.",
+    "error": "Não foi possível salvar. Tente de novo.",
+    "loadError": "Não foi possível carregar suas configurações de push."
   }
 }

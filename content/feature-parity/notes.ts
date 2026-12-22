@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Evernote',
   alsoCompared: ['Apple Notes', 'Bear'],
-  lastReviewed: '2026-10-31',
+  lastReviewed: '2026-12-21',
   areas: [
     { id: 'editing', label: { en: 'Editing and organization', es: 'Edición y organización', pt: 'Edição e organização' } },
     { id: 'collaboration', label: { en: 'Collaboration and permissions', es: 'Colaboración y permisos', pt: 'Colaboração e permissões' } },
@@ -30,6 +30,18 @@ const parity: ProductParity = {
       status: 'better',
       competitorHas: true,
       weight: 2,
+    },
+    {
+      id: 'default-notebook',
+      area: 'editing',
+      label: { en: 'Default notebook', es: 'Libreta por defecto', pt: 'Caderno padrão' },
+      detail: {
+        en: 'Pick it in Notes settings: new notes with no notebook open, web clips and emailed notes without @notebook land there',
+        es: 'Se elige en Ajustes de Notes: ahí caen las notas nuevas sin libreta abierta, los recortes y las notas por email sin @libreta',
+        pt: 'Escolha nos Ajustes do Notes: notas novas sem caderno aberto, recortes e notas por email sem @caderno vão para lá',
+      },
+      status: 'have',
+      competitorHas: true,
     },
     {
       id: 'unlimited-notes',

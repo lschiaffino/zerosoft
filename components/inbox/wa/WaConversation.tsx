@@ -29,6 +29,7 @@ import MediaAlbum from '@/components/groups/wa/MediaAlbum';
 import { groupAlbums } from '@/lib/wa-albums';
 import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/groups/wa/Menu';
 import { orderMessageMenu } from '@/components/groups/wa/message-menu-order';
+import { withMessageMenuIcons } from '@/components/groups/wa/message-menu-icons';
 import { colorIndex, dayLabel, firstUrl, lastSeenText, localDayKey, onlyEmoji } from '@/components/groups/wa/format';
 import { ArchiveIcon, ArrowDown, ArrowLeft, Ban, Bell, ChatIcon, CheckCircle, Chevron, ClockIcon, CopyIcon, DisplayIcon, Download, FolderIcon, Forwarded, GroupIcon, HeartIcon, InfoIcon, LinkIcon, MuteIcon, Note, FlagIcon, PencilIcon, PinIcon, Plus, ReadIcon, Retry, Search as SearchIcon, Smiley, Sparkle, StarIcon, Ticks, Trash, UnreadIcon, UserPlus, VipIcon } from '@/components/groups/wa/icons';
 import { TEAM_TAB } from '../team-tab';
@@ -739,7 +740,7 @@ const WaConversation = forwardRef<
         items.push({ key: 'retry', label: w('retry'), onSelect: () => retryInboxText(m.id) });
         items.push({ key: 'remove', label: w('removeUnsent'), danger: true, onSelect: () => discardInboxText(m.id) });
       }
-      return items;
+      return withMessageMenuIcons(items);
     }
     const items: MenuItem[] = [];
     // El orden y las rayas, iguales a Lines, los pone orderMessageMenu (components/groups/wa/message-menu-order.ts).
@@ -771,7 +772,7 @@ const WaConversation = forwardRef<
     if (!m.fromMe && !m.revoked && m.mediaType !== 'system' && !m.meta?.reported) items.push({ key: 'report', label: gw('report.action'), onSelect: () => setReporting(m) });
     items.push({ key: 'hide', label: w('deleteForMe'), danger: true, onSelect: () => void act(m, { action: 'hide' }) });
     if (canDeleteAll(m)) items.push({ key: 'deleteAll', label: w('deleteForEveryone'), danger: true, onSelect: () => void act(m, {}, 'DELETE') });
-    return orderMessageMenu(items);
+    return withMessageMenuIcons(orderMessageMenu(items));
   };
 
   // Selección ("Reenviar" o "Seleccionar" en un mensaje, o toque largo y tocar otros, como WhatsApp): tocar un mensaje lo suma o lo saca.

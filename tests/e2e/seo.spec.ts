@@ -19,6 +19,7 @@ const PATHS = [
   '/software',
   '/software/crm',
   '/tools',
+  '/tools/business-name-generator',
   '/blog',
   '/blog/migrar-de-linear-a-track',
   '/blog/zerosoft-crm-vs-hubspot',
@@ -111,6 +112,19 @@ test('sin scroll horizontal a 390 px (claro y oscuro)', async ({ browser }) => {
     }
     await ctx.close();
   }
+});
+
+test('una herramienta con guía la muestra como pasos con su propio h3, en los tres idiomas', async ({ page }) => {
+  for (const locale of LOCALES) {
+    await page.goto(`/${locale}/tools/business-name-generator`, { waitUntil: 'domcontentloaded' });
+    const guide = page.getByTestId('tool-guide');
+    await expect(guide.getByRole('heading', { level: 2 })).toHaveCount(1);
+    await expect(guide.getByRole('listitem')).toHaveCount(5);
+    await expect(guide.getByRole('heading', { level: 3 })).toHaveCount(5);
+  }
+  // Una herramienta sin guía no muestra la sección vacía.
+  await page.goto('/en/tools/qr-code-generator', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('tool-guide')).toHaveCount(0);
 });
 
 test('los temas del índice son indexables y están en el sitemap', async ({ page, request }) => {

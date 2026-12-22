@@ -64,6 +64,13 @@ export interface ShippingRate {
   freeOverCents: number | null;
   /** Retiro: dirección y horario que ve el cliente. */
   note?: string;
+  /**
+   * Zona dentro del país: provincias o estados (texto, sin acentos ni
+   * mayúsculas al comparar) y códigos postales (prefijo "14" o rango
+   * "1000-1499"). Vacíos los dos = todo el país. Ver shippingOptions.
+   */
+  regions?: string[];
+  postalCodes?: string[];
 }
 
 export interface TaxRate {
@@ -88,6 +95,7 @@ export interface MoneyLine {
 export interface Address {
   country: string;
   region?: string;
+  postalCode?: string;
 }
 
 export interface ShippingOption {
@@ -226,12 +234,78 @@ function rateApplies(rate: ShippingRate, country: string, weightGrams: number): 
   return true;
 }
 
-/** Tarifas que aplican a la dirección y al peso, más baratas primero. */
+/** Provincia comparable: sin acentos ni puntos, minúsculas y espacios simples ("Córdoba" = "cordoba"). */
+export function normalizeRegion(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[.,'’]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const RANGE_RE = /^(\d+)\s*-\s*(\d+)$/;
+
+/** Un patrón de código postal bien escrito: prefijo (letras, números, "-", "*" al final) o rango de números de igual largo. */
+export function isPostalPattern(p: string): boolean {
+  const s = p.trim();
+  const m = RANGE_RE.exec(s);
+  if (m && m[1].length === m[2].length) return Number(m[1]) <= Number(m[2]);
+  return /^[A-Za-z0-9][A-Za-z0-9 -]{0,28}\*?$/.test(s);
+}
+
+/**
+ * ¿El código postal entra en el patrón? Rango "1000-1499": los primeros
+ * dígitos del código (tantos como tiene el rango) caen entre los dos, así
+ * "C1425ABC" (CPA argentino) y "1425" entran en 1000-1499, y "01310-100"
+ * (CEP) en 01000-05999. Si no, prefijo: "14", "C14" o "B1*".
+ */
+export function postalMatches(pattern: string, code: string): boolean {
+  const alnum = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!alnum) return false;
+  const digits = alnum.replace(/\D/g, '');
+  const p = pattern.trim();
+  const m = RANGE_RE.exec(p);
+  if (m && m[1].length === m[2].length) {
+    const n = m[1].length;
+    if (digits.length < n) return false;
+    const v = Number(digits.slice(0, n));
+    return v >= Number(m[1]) && v <= Number(m[2]);
+  }
+  const prefix = p.toUpperCase().replace(/\*$/, '').replace(/[^A-Z0-9]/g, '');
+  if (!prefix) return false;
+  return alnum.startsWith(prefix) || (/^\d+$/.test(prefix) && digits.startsWith(prefix));
+}
+
+/** La tarifa tiene zona (provincias o códigos postales). */
+export function hasZone(rate: Pick<ShippingRate, 'regions' | 'postalCodes'>): boolean {
+  return Boolean(rate.regions?.length || rate.postalCodes?.length);
+}
+
+/** La dirección cae en la zona de la tarifa: alguna provincia o algún código postal coincide. */
+export function zoneMatches(rate: Pick<ShippingRate, 'regions' | 'postalCodes'>, address: Address | null): boolean {
+  const region = normalizeRegion(address?.region ?? '');
+  const postal = (address?.postalCode ?? '').trim();
+  if (region && rate.regions?.some((r) => normalizeRegion(r) === region)) return true;
+  if (postal && rate.postalCodes?.some((p) => postalMatches(p, postal))) return true;
+  return false;
+}
+
+/**
+ * Tarifas que aplican a la dirección y al peso, más baratas primero.
+ * Como las zonas de Shopify, la más específica gana: si la dirección cae en
+ * la zona de alguna tarifa (provincia o código postal), las tarifas de todo
+ * el país no se ofrecen, así un recargo para una provincia lejana no se
+ * esquiva eligiendo la tarifa general. El retiro en un local no tiene zona.
+ */
 export function shippingOptions(rates: ShippingRate[], address: Address | null, weightGrams: number, merchandiseCents: number): ShippingOption[] {
   const country = (address?.country ?? '').toUpperCase();
   // Sin país todavía solo se puede ofrecer el retiro en un local.
-  return rates
-    .filter((r) => (country ? rateApplies(r, country, weightGrams) : r.kind === 'pickup'))
+  const fit = rates.filter((r) => (country ? rateApplies(r, country, weightGrams) : r.kind === 'pickup'));
+  const zoned = fit.filter((r) => r.kind !== 'pickup' && hasZone(r) && zoneMatches(r, address));
+  const chosen = fit.filter((r) => r.kind === 'pickup' || (hasZone(r) ? zoned.includes(r) : zoned.length === 0));
+  return chosen
     .map((r) => {
       const free = r.freeOverCents != null && merchandiseCents >= r.freeOverCents;
       return {

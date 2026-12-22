@@ -214,7 +214,10 @@
     "feedback_gone": "What you picked from the pull request is no longer there. Read it again.",
     "feedback_too_long": "What you picked from the pull request does not fit in one request. Pick fewer items.",
     "gh_issue_not_found": "That GitHub issue does not exist in this repository or your token cannot see it.",
-    "github_no_issues": "Your GitHub token cannot read issues in this repository. Give it read access to Issues."
+    "github_no_issues": "Your GitHub token cannot read issues in this repository. Give it read access to Issues.",
+    "ai_disabled": "AI is not available in this workspace. Write the text yourself.",
+    "ai_quota": "This workspace used its AI tokens for the month. Write the text yourself.",
+    "draft_failed": "The model couldn't write it. Try again or write it yourself."
   },
   "follow": {
     "label": "Keep going",
@@ -328,5 +331,24 @@
     },
     "help": "Canceling a task doesn't notify. Each follow-up notifies again when it finishes.",
     "saved": "Saved"
+  },
+  "prText": {
+    "prTitle": "Open pull request",
+    "commitTitle": "Push changes to the pull request",
+    "write": "Write from the changes",
+    "rewrite": "Write again",
+    "writing": "Writing…",
+    "writeHint": "The model reads the diff and the requests and fills the fields. Review them before you continue.",
+    "title": "Title",
+    "body": "Description",
+    "subject": "Commit message",
+    "commitBody": "Details (optional)",
+    "bodyHint": "Crew adds the branch at the end and, if the task came from an issue, the line that closes it.",
+    "draft": "Open as a draft",
+    "cancel": "Cancel",
+    "open": "Open pull request",
+    "opening": "Opening…",
+    "push": "Push",
+    "pushing": "Pushing…"
   }
 }

@@ -7,6 +7,7 @@ import { clipBlocks, noteEventPayload } from '@/lib/notes-types';
 import { invalidInput, jsonError, limitWrites } from '@/lib/write-limit';
 import { CLIP_MAX_HTML, ClipFetchError, clipContentBlocks, fetchClipHtml } from '@/lib/notes-clip';
 import type { DocsBlock } from '@/lib/docs-types';
+import { getDefaultNotebookId } from '@/lib/notes-prefs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -38,6 +39,8 @@ export async function POST(req: NextRequest) {
   const note = await createNote(owner, {
     title: (title?.trim() || url).slice(0, 300),
     source_url: url,
+    // Libreta por defecto de la persona (Ajustes de Notes), como en Evernote.
+    notebook_id: await getDefaultNotebookId(owner),
     content,
     tags: ['clip'],
   });

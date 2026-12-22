@@ -891,6 +891,8 @@
       "delay": "Esperar",
       "rotate_owner": "Rotar owner",
       "create_deal": "Crear un deal",
+      "create_ticket": "Crear un ticket",
+      "create_record": "Crear un registro",
       "remove_from_list": "Quitar de una lista",
       "copy_property": "Copiar valor de propiedad"
     },
@@ -1197,6 +1199,37 @@
       "amount": "Monto",
       "hint": "El deal queda asociado al contacto y a la empresa del registro inscripto, con el owner del registro."
     },
+    "createTicket": {
+      "name": "Nombre del ticket",
+      "firstStage": "Primera etapa abierta",
+      "priority": "Prioridad",
+      "noPriority": "Sin prioridad",
+      "hint": "El ticket queda asociado al contacto, la empresa y el deal del registro inscripto, y toma el owner del registro."
+    },
+    "createRecord": {
+      "object": "Objeto",
+      "customObject": "Objeto propio",
+      "objects": {
+        "contact": "Contacto",
+        "company": "Empresa",
+        "lead": "Lead",
+        "custom": "Registro de un objeto propio"
+      },
+      "email": "Email",
+      "firstName": "Nombre",
+      "lastName": "Apellido",
+      "companyName": "Nombre de la empresa",
+      "domain": "Dominio",
+      "leadName": "Nombre del lead",
+      "leadNameHint": "Opcional. Vacío, el lead toma el nombre del contacto o de la empresa. Acepta variables de contacto, empresa y deal.",
+      "recordName": "Nombre del registro",
+      "hints": {
+        "contact": "El contacto queda asociado a la empresa del registro inscripto (y a su deal, si el registro es un deal) y toma el owner del registro. Si otro contacto ya tiene ese email, no se crea nada y el registro por acción lo muestra.",
+        "company": "La empresa queda asociada al contacto o al deal inscripto y toma el owner del registro.",
+        "lead": "El lead va a la primera etapa abierta de leads, asociado al contacto y a la empresa del registro inscripto, con el owner del registro.",
+        "custom": "El registro queda asociado al contacto, la empresa y el deal del registro inscripto y toma el owner del registro."
+      }
+    },
     "webhookSecret": "Secreto de firma",
     "webhookSecretHint": "Cada pedido lleva la cabecera zerosoft-signature con la hora del envío (t) y un HMAC-SHA256 de la hora, un punto y el cuerpo, hecho con este secreto (v1). Solo lo ven owners y admins.",
     "webhookSignedHint": "Los pedidos van firmados con la cabecera zerosoft-signature. Nunca salen los campos que alguien del workspace tiene ocultos.",
@@ -1272,7 +1305,8 @@
       "mode": "Tipo de rama",
       "modes": {
         "if": "Sí / no (una condición)",
-        "paths": "Varias ramas (según el valor de una propiedad)"
+        "paths": "Varias ramas (según el valor de una propiedad)",
+        "criteria": "Varias ramas (cada una con su propiedad)"
       },
       "list": "Ramas",
       "path": "Rama {n}",
@@ -1280,7 +1314,17 @@
       "add": "Agregar rama",
       "noneHint": "Los registros que no cumplen ninguna rama siguen por esta.",
       "empty": "Agregá al menos una rama.",
-      "hint": "Las ramas se revisan en orden y el registro sigue por la primera que se cumple. Las acciones de abajo eligen en qué rama corren."
+      "hint": "Las ramas se revisan en orden y el registro sigue por la primera que se cumple. Las acciones de abajo eligen en qué rama corren.",
+      "criteriaHint": "Las ramas se revisan en orden y el registro sigue por la primera que se cumple. Cada rama mira sus propias propiedades, del registro o de su contacto, empresa o deal, y puede unir varias condiciones con Y u O. Las acciones de abajo eligen en qué rama corren.",
+      "join": "Condiciones de esta rama",
+      "joins": {
+        "and": "Se cumplen todas (Y)",
+        "or": "Se cumple alguna (O)",
+        "andShort": "Y",
+        "orShort": "O"
+      },
+      "addCondition": "Agregar condición",
+      "removeCondition": "Quitar la condición {n} de la rama {path}"
     }
   },
   "history": {
@@ -3160,7 +3204,7 @@
       "backHint": "Cuando un contacto o una empresa llega a una de estas etapas, no puede volver a una anterior."
     },
     "access": "Quién ve este pipeline",
-    "accessHint": "Limitá el pipeline a algunas personas o equipos de venta. Los demás no lo ven ni ven sus deals en ningún lado (board, listas, reportes, búsqueda, la API), y no pueden crear ni mover deals ahí. Owners y admins siempre ven todos los pipelines. Los deals que ya están ahí quedan como están.",
+    "accessHint": "Limitá el pipeline a algunas personas o equipos de venta. Los equipos padre de un equipo elegido también lo ven. Los demás no lo ven ni ven sus deals en ningún lado (board, listas, reportes, búsqueda, la API), y no pueden crear ni mover deals ahí. Owners y admins siempre ven todos los pipelines. Los deals que ya están ahí quedan como están.",
     "accessMode": {
       "everyone": "Todos",
       "some": "Solo personas y equipos elegidos"
@@ -3169,9 +3213,10 @@
     "accessTeams": "Equipos de venta que lo ven",
     "accessNoTeams": "Todavía no hay equipos de venta. Crealos en Ajustes › Acceso.",
     "accessAdminsOnly": "Sin nadie elegido: solo owners y admins ven este pipeline.",
-    "closeDate": "Fecha de cierre al ganar o perder un deal",
+    "closeDate": "Fecha de cierre al ganar, perder o reabrir un deal",
     "closeDateToggle": "Poner la fecha de cierre en hoy cuando un deal se gana o se pierde",
-    "closeDateHint": "Cuando un deal pasa a una etapa de ganado o perdido, su fecha de cierre cambia a ese día, así los reportes por fecha de cierre lo cuentan cuando cerró de verdad. Reabrir el deal conserva la fecha. Una fecha de cierre escrita al mover el deal se respeta."
+    "closeDateReopenToggle": "Borrar la fecha de cierre cuando se reabre un deal ganado o perdido",
+    "closeDateHint": "Cuando un deal pasa a una etapa de ganado o perdido, su fecha de cierre cambia a ese día, así los reportes por fecha de cierre lo cuentan cuando cerró de verdad. Reabrir el deal conserva la fecha, salvo que prendas la segunda opción. Una fecha de cierre escrita al mover el deal se respeta."
   },
   "stageRules": {
     "fields": {

@@ -214,7 +214,10 @@
     "feedback_gone": "Lo que elegiste del pull request ya no está. Volvé a leerlo.",
     "feedback_too_long": "Lo que elegiste del pull request no entra en un pedido. Elegí menos cosas.",
     "gh_issue_not_found": "Ese issue de GitHub no existe en este repositorio o tu token no lo ve.",
-    "github_no_issues": "Tu token de GitHub no puede leer los issues de este repositorio. Dale permiso de lectura en Issues."
+    "github_no_issues": "Tu token de GitHub no puede leer los issues de este repositorio. Dale permiso de lectura en Issues.",
+    "ai_disabled": "La IA no está disponible en este workspace. Escribí el texto a mano.",
+    "ai_quota": "Este workspace usó sus tokens de IA del mes. Escribí el texto a mano.",
+    "draft_failed": "El modelo no pudo redactarlo. Probá de nuevo o escribilo a mano."
   },
   "follow": {
     "label": "Seguir con el agente",
@@ -328,5 +331,24 @@
     },
     "help": "Cancelar una tarea no avisa. Cada seguimiento vuelve a avisar cuando termina.",
     "saved": "Guardado"
+  },
+  "prText": {
+    "prTitle": "Abrir pull request",
+    "commitTitle": "Subir cambios al pull request",
+    "write": "Redactar desde los cambios",
+    "rewrite": "Redactar de nuevo",
+    "writing": "Redactando…",
+    "writeHint": "El modelo lee el diff y los pedidos y llena los campos. Revisalos antes de seguir.",
+    "title": "Título",
+    "body": "Descripción",
+    "subject": "Mensaje del commit",
+    "commitBody": "Detalle (opcional)",
+    "bodyHint": "Crew suma al final la rama y, si la tarea salió de un issue, la línea que lo cierra.",
+    "draft": "Abrir como borrador",
+    "cancel": "Cancelar",
+    "open": "Abrir pull request",
+    "opening": "Abriendo…",
+    "push": "Subir",
+    "pushing": "Subiendo…"
   }
 }
