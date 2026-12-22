@@ -621,7 +621,12 @@
     "title": "Ajustes do Track",
     "subtitle": "Labels, integrações, API e MCP, acesso, audit log, avisos e importações."
   },
+  "labelPage": {
+    "empty": "Não há issues com este label",
+    "emptyBody": "Os issues aos quais você adicionar este label aparecem aqui."
+  },
   "labelsSettings": {
+    "viewIssues": "Issues com {name} ({count})",
     "title": "Etiquetas",
     "help": "Os labels do workspace são compartilhados por todas as equipes. Os da equipe aparecem só nela.",
     "newPlaceholder": "Nova etiqueta",

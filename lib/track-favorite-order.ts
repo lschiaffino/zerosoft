@@ -8,8 +8,8 @@
  * orden de siempre, como en Linear.
  */
 export const FAVORITE_ORDER_MAX = 250;
-/** `issue:<id>`, `plan:<id>`, `initiative:<id>`, `cycle:<id>`, `view:<id>` o `pview:<id>`. */
-export const FAVORITE_KEY_RE = /^(issue|plan|initiative|cycle|view|pview):[\w.:-]{1,120}$/;
+/** `issue:<id>`, `plan:<id>`, `initiative:<id>`, `cycle:<id>`, `label:<id>`, `view:<id>` o `pview:<id>`. */
+export const FAVORITE_KEY_RE = /^(issue|plan|initiative|cycle|label|view|pview):[\w.:-]{1,120}$/;
 
 /**
  * Ordena `keys` (el orden de siempre) según `saved`: primero las que están

@@ -37,8 +37,8 @@ function personalViewHref(v: PersonalView): string | null {
 
 type BranchPlan = { id: string; name: string; icon: string | null; teams: Array<{ id: string }> };
 type FavoriteIssue = { id: string; identifier: string; title: string; status_color: string | null; status_category: string | null };
-/** Project, initiative o cycle con estrella (lib/track-entity-favorites). */
-type FavoriteEntity = { kind: 'plan' | 'initiative' | 'cycle'; id: string; name: string; icon: string | null; team_name?: string };
+/** Project, initiative, cycle o label con estrella (lib/track-entity-favorites). */
+type FavoriteEntity = { kind: 'plan' | 'initiative' | 'cycle' | 'label'; id: string; name: string; icon: string | null; team_name?: string; color?: string };
 
 /** Una fila de Favoritos (issue, project, initiative, cycle o vista) ya lista para el sidebar. */
 type FavItem = { key: string; id: string; href: string; active: boolean; label: string; title?: string; testid: string; icon: ReactNode };
@@ -53,6 +53,7 @@ function sortFavorites(items: FavItem[], order: string[]): FavItem[] {
 
 function favoriteHref(f: FavoriteEntity): string {
   if (f.kind === 'plan') return projectPath(f.id);
+  if (f.kind === 'label') return `/app/track/labels/${encodeURIComponent(f.id)}`;
   return `/app/track/${f.kind === 'cycle' ? 'cycles' : 'initiatives'}/${encodeURIComponent(f.id)}`;
 }
 
@@ -279,7 +280,9 @@ export default function TrackBranch() {
           label: name,
           title: name,
           testid: `track-branch-favorite-${f.kind}`,
-          icon: f.icon ? (
+          icon: f.kind === 'label' ? (
+            <span className="track-label-dot" style={{ background: f.color }} />
+          ) : f.icon ? (
             f.icon
           ) : f.kind === 'initiative' ? (
             <Icon name="initiatives" size={13} />

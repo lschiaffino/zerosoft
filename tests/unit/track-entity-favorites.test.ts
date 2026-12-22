@@ -3,7 +3,8 @@ import { NextRequest } from 'next/server';
 import { getDb } from '@/lib/db';
 import { createPlan, deletePlan } from '@/lib/track-plans';
 import { createInitiative } from '@/lib/track-initiatives';
-import { createCycle, createProject } from '@/lib/track-data';
+import { createCycle, createIssue, createProject } from '@/lib/track-data';
+import { createLabel, deleteLabel } from '@/lib/track-labels';
 import { makeUser } from './helpers';
 
 const session = vi.hoisted(() => ({ user: null as null | Record<string, unknown> }));
@@ -14,6 +15,7 @@ vi.mock('@/lib/session', () => ({
 }));
 
 const route = await import('@/app/api/track/favorites/route');
+const issuesRoute = await import('@/app/api/track/issues/route');
 
 const put = (body: unknown) =>
   new NextRequest('http://localhost/api/track/favorites', {
@@ -117,6 +119,55 @@ describe('projects e initiatives favoritos', () => {
     session.user = { id: owner.id, team: null, role: 'owner' };
     await getDb().prepare("UPDATE track_projects SET status = 'archived' WHERE id = ?").run(team.id);
     expect(await list()).toEqual([]);
+  });
+
+  it('labels: con su color; otro workspace, un team privado ajeno o borrarlo lo sacan', async () => {
+    const owner = await makeUser('fav-lab');
+    const mate = await makeUser('fav-lab-mate');
+    const stranger = await makeUser('fav-lab-stranger');
+    const made = await createLabel(owner.id, { name: 'Bug', color: '#eb5757' });
+    if (!made.ok) throw new Error('label');
+    const label = made.label;
+    session.user = { id: owner.id, team: null, role: 'owner' };
+    expect(await (await route.PUT(put({ kind: 'label', id: label.id, favorite: true }))).json()).toEqual({ favorite: true });
+    expect(await list()).toEqual([{ kind: 'label', id: label.id, name: 'Bug', icon: null, color: '#eb5757' }]);
+
+    // Otro workspace: 404.
+    session.user = { id: stranger.id, team: null, role: 'owner' };
+    expect((await route.PUT(put({ kind: 'label', id: label.id, favorite: true }))).status).toBe(404);
+
+    // Label de un team privado: un compañero que no es miembro no lo ve.
+    const team = await createProject(owner.id, null, { name: 'Lab team' } as Parameters<typeof createProject>[2]);
+    const teamLabel = await createLabel(owner.id, { name: 'Team only', projectId: team.id });
+    if (!teamLabel.ok) throw new Error('team label');
+    await getDb().prepare("UPDATE track_projects SET visibility = 'private' WHERE id = ?").run(team.id);
+    session.user = { id: owner.id, team: null, role: 'member', actingUser: { id: mate.id } };
+    expect((await route.PUT(put({ kind: 'label', id: teamLabel.label.id, favorite: true }))).status).toBe(404);
+
+    // Borrado: sale de la lista.
+    session.user = { id: owner.id, team: null, role: 'owner' };
+    await deleteLabel(owner.id, label.id);
+    expect(await list()).toEqual([]);
+  });
+
+  it('?labelId= trae solo los issues con ese label (o alguno de la lista)', async () => {
+    const owner = await makeUser('lab-list');
+    const team = await createProject(owner.id, null, { name: 'Lab list' } as Parameters<typeof createProject>[2]);
+    const a = await createLabel(owner.id, { name: 'Alpha' });
+    const b = await createLabel(owner.id, { name: 'Beta' });
+    if (!a.ok || !b.ok) throw new Error('labels');
+    const withA = await createIssue(team.id, owner.id, { title: 'has alpha', labels: [{ id: a.label.id }] } as Parameters<typeof createIssue>[2]);
+    const withB = await createIssue(team.id, owner.id, { title: 'has beta', labels: [{ id: b.label.id }] } as Parameters<typeof createIssue>[2]);
+    await createIssue(team.id, owner.id, { title: 'no label' } as Parameters<typeof createIssue>[2]);
+    session.user = { id: owner.id, team: null, role: 'owner' };
+    const ids = async (q: string) => {
+      const res = await issuesRoute.GET(new NextRequest(`http://localhost/api/track/issues?${q}`) as never);
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { rows: Array<{ id: string }> }).rows.map((r) => r.id).sort();
+    };
+    expect(await ids(`labelId=${a.label.id}`)).toEqual([withA.id]);
+    expect(await ids(`labelId=${a.label.id},${b.label.id}`)).toEqual([withA.id, withB.id].sort());
+    expect(await ids(`labelId=${a.label.id}&projectId=${team.id}`)).toEqual([withA.id]);
   });
 
   it('sin sesión 401 y con un cuerpo inválido 400', async () => {

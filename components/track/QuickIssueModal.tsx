@@ -47,6 +47,8 @@ export interface QuickIssueDefaults {
   planMilestoneId?: string | null;
   /** Cycle ya elegido: alta desde la vista de un cycle. */
   cycleId?: string | null;
+  /** Labels ya puestos: alta desde la página de un label. */
+  labels?: Array<{ id: string; name: string; color: string }>;
   /** Borrador guardado en el servidor que se abre (lista de borradores, lib/track-drafts). */
   draft?: { id: string; data: Record<string, unknown> };
 }
@@ -183,7 +185,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
       cycleId: !fixedParent && defaults?.cycleId && p?.cycles?.some((c) => c.id === defaults.cycleId) ? defaults.cycleId : '',
       milestoneId: '',
       estimate: null,
-      labels: [],
+      labels: defaults?.labels ?? [],
       planId: defaults?.planId ?? '',
       planName: defaults?.planName ?? '',
       parentLabel: defaults?.parentLabel ?? '',

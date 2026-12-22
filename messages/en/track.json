@@ -621,7 +621,12 @@
     "title": "Track settings",
     "subtitle": "Labels, integrations, API and MCP, access, audit log, notifications and imports."
   },
+  "labelPage": {
+    "empty": "No issues with this label",
+    "emptyBody": "Issues you add this label to show up here."
+  },
   "labelsSettings": {
+    "viewIssues": "Issues with {name} ({count})",
     "title": "Labels",
     "help": "Workspace labels are shared by every team. Team labels only show up in that team.",
     "newPlaceholder": "New label",
