@@ -92,8 +92,10 @@ export function notificationTitle(n: NotificationLike, L: NotificationTextLabels
     if (tpl) return fill(tpl, { actor, title: String(meta.title ?? L.untitled), count: String(meta.count ?? '') });
   }
 
-  // Initiatives: solo updates y recordatorios (sus comentarios y menciones quedan con el título guardado).
-  if (source === 'track_plan' || (source === 'track_initiative' && (meta.kind === 'reminder' || meta.kind === 'update'))) {
+  // Initiatives: updates, sus comentarios (meta.updateId) y recordatorios; los comentarios y menciones de
+  // la initiative misma quedan con el título guardado.
+  const initiativeUpdate = meta.kind === 'reminder' || meta.kind === 'update' || (meta.kind === 'comment' && Boolean(meta.updateId));
+  if (source === 'track_plan' || (source === 'track_initiative' && initiativeUpdate)) {
     // Updates de projects e initiatives: el nombre viene en meta (el título guardado está en inglés).
     const vars = { actor, plan: String(meta.planName || meta.initiativeName || '') };
     const tpl = meta.kind === 'reminder' ? L.planReminder : meta.kind === 'comment' ? L.planComment : L.planUpdate;
