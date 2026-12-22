@@ -2753,3 +2753,13 @@ dialog.ui-drawer.track-drawer.track-shortcuts-help { width: min(420px, 100vw); }
 /* Favoritos del sidebar: se arrastran para reordenarlos (la línea de .is-drop-before/after marca dónde caen). */
 .track-branch-fav[draggable='true'] { cursor: grab; }
 .track-branch-fav.is-dragging { opacity: 0.5; }
+
+/* Página de un label (como Linear): migas, punto de color, nombre y estrella en una línea. */
+.track-label-page-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.track-label-page-head .tp-crumbs { flex: none; flex-wrap: nowrap; }
+.track-label-page-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.track-label-page-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* En Ajustes, el número de issues de un label lleva a su página. */
+.track-label-issues-link { text-decoration: none; }
+.track-label-issues-link:hover { color: var(--ink); text-decoration: underline; }
+.track-label-issues-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

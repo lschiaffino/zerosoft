@@ -20,6 +20,8 @@ export interface ListScope {
   subTeams?: boolean;
   /** Solo los issues de este cycle (la vista de trabajo de un cycle, como en Linear). */
   cycleId?: string;
+  /** Solo los issues con alguno de estos labels (la página de un label, como en Linear: el label y, si es grupo, sus hijos). */
+  labelIds?: string[];
 }
 
 export type CompletedWindowValue = 'all' | 'week' | 'none';
@@ -65,6 +67,7 @@ export function listQuery(scope: ListScope, filters: FilterState, sort: IssueSor
   if (scope.projectId) sp.set('projectId', scope.projectId);
   if (scope.projectId && scope.subTeams) sp.set('subTeams', '1');
   if (scope.cycleId) sp.set('cycleId', scope.cycleId);
+  if (scope.labelIds?.length) sp.set('labelId', scope.labelIds.join(','));
   const encoded = encodeFilter(filters);
   if (encoded) sp.set('filter', encoded);
   if (filters.q) sp.set('q', filters.q);

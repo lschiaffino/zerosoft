@@ -1,5 +1,5 @@
 /**
- * Projects, initiatives y cycles favoritos (la estrella del header, como
+ * Projects, initiatives, cycles y labels favoritos (la estrella del header, como
  * Linear): por persona, se ven en el sidebar de Track junto a los issues y
  * vistas favoritos. Al listar solo salen los que la persona puede ver ahora
  * (otro workspace, team privado, invitados) y que no están archivados ni
@@ -9,8 +9,23 @@ import { getDb } from './db';
 import { getAccessiblePlan, type WorkspaceScope } from './track-plans';
 import { getAccessibleInitiative } from './track-initiatives';
 import { canAccessTrackProject, getCycle, getProject } from './track-data';
+import { getLabel, safeLabelColor, trackWorkspaceId, type TrackLabel } from './track-labels';
 
-export const FAVORITE_KINDS = ['plan', 'initiative', 'cycle'] as const;
+/**
+ * El label si la persona lo ve: del workspace de la sesión y, si es de un team,
+ * de un team al que tiene acceso (privados incluidos).
+ */
+export async function getAccessibleLabel(id: string, scope: WorkspaceScope): Promise<TrackLabel | null> {
+  const label = await getLabel(trackWorkspaceId(scope.teamId, scope.ownerId), id);
+  if (!label) return null;
+  if (label.project_id) {
+    const team = await getProject(label.project_id);
+    if (!team || !(await canAccessTrackProject(team, scope.teamId, scope.ownerId))) return null;
+  }
+  return label;
+}
+
+export const FAVORITE_KINDS = ['plan', 'initiative', 'cycle', 'label'] as const;
 export type FavoriteKind = (typeof FAVORITE_KINDS)[number];
 
 export interface EntityFavorite {
@@ -20,9 +35,11 @@ export interface EntityFavorite {
   icon: string | null;
   /** Nombre del team (solo cycles: "Cycle 12" solo no dice de qué team es). */
   team_name?: string;
+  /** Color del label (solo labels: el sidebar muestra su punto). */
+  color?: string;
 }
 
-type Found = { id: string; name: string; icon: string | null; archived: boolean; team_name?: string };
+type Found = { id: string; name: string; icon: string | null; archived: boolean; team_name?: string; color?: string };
 
 /** El project, initiative o cycle si la persona lo ve (null si no existe, es de otro workspace o no tiene acceso). */
 async function accessible(kind: FavoriteKind, id: string, scope: WorkspaceScope): Promise<Found | null> {
@@ -33,6 +50,10 @@ async function accessible(kind: FavoriteKind, id: string, scope: WorkspaceScope)
   if (kind === 'initiative') {
     const i = await getAccessibleInitiative(id, scope);
     return i ? { id: i.id, name: i.name, icon: i.icon, archived: false } : null;
+  }
+  if (kind === 'label') {
+    const l = await getAccessibleLabel(id, scope);
+    return l ? { id: l.id, name: l.name, icon: null, archived: false, color: safeLabelColor(l.color) } : null;
   }
   const c = await getCycle(id);
   if (!c) return null;
@@ -84,7 +105,14 @@ export async function listEntityFavorites(scope: WorkspaceScope, userId: string)
     const kind = r.kind as FavoriteKind;
     const found = await accessible(kind, r.entity_id, scope);
     if (!found || found.archived) continue;
-    out.push({ kind, id: found.id, name: found.name, icon: found.icon, ...(found.team_name ? { team_name: found.team_name } : {}) });
+    out.push({
+      kind,
+      id: found.id,
+      name: found.name,
+      icon: found.icon,
+      ...(found.team_name ? { team_name: found.team_name } : {}),
+      ...(found.color ? { color: found.color } : {}),
+    });
   }
   return out;
 }
