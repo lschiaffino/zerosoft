@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-21',
+  lastReviewed: '2026-12-22',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -343,7 +343,7 @@ const parity: ProductParity = {
       id: 'priority-slas',
       area: 'planning',
       label: { en: 'SLAs by priority', es: 'SLAs por prioridad', pt: 'SLAs por prioridade' },
-      detail: { en: 'Per team and priority (urgent 24 h and high 1 week by default), countdown in the issue, lists and triage, at risk and breached notices to subscribers; calendar hours, no business days. The clock starts when an SLA priority is set (Linear can also start it when the issue is created)', es: 'Por equipo y prioridad (urgente 24 h y alta 1 semana por defecto), cuenta regresiva en el issue, las listas y triage, avisos de en riesgo y vencido a los suscriptos; horas corridas, sin días hábiles. El reloj arranca cuando se pone una prioridad con SLA (Linear también puede arrancarlo al crear el issue)', pt: 'Por equipe e prioridade (urgente 24 h e alta 1 semana por padrão), contagem regressiva no issue, nas listas e no triage, avisos de em risco e vencido aos inscritos; horas corridas, sem dias úteis. O relógio começa quando uma prioridade com SLA é definida (o Linear também pode começá-lo ao criar o issue)' },
+      detail: { en: 'Per team and priority (urgent 24 h and high 1 week by default), countdown in the issue, lists and triage, at risk and breached notices to subscribers; calendar hours or business days only (Saturdays and Sundays in the team time zone do not count, a week is 5 business days). The clock starts when an SLA priority is set (Linear can also start it when the issue is created)', es: 'Por equipo y prioridad (urgente 24 h y alta 1 semana por defecto), cuenta regresiva en el issue, las listas y triage, avisos de en riesgo y vencido a los suscriptos; horas corridas o solo días hábiles (sábados y domingos en la zona del equipo no cuentan, una semana son 5 días hábiles). El reloj arranca cuando se pone una prioridad con SLA (Linear también puede arrancarlo al crear el issue)', pt: 'Por equipe e prioridade (urgente 24 h e alta 1 semana por padrão), contagem regressiva no issue, nas listas e no triage, avisos de em risco e vencido aos inscritos; horas corridas ou só dias úteis (sábados e domingos no fuso da equipe não contam, uma semana são 5 dias úteis). O relógio começa quando uma prioridade com SLA é definida (o Linear também pode começá-lo ao criar o issue)' },
       status: 'have',
       competitorHas: true,
     },

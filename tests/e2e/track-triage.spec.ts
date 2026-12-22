@@ -98,6 +98,62 @@ test.describe('Track T3: triage', () => {
     expect(settings.slaEnabled).toBe(true);
   });
 
+  test.describe('SLAs en días hábiles', () => {
+    // La zona del navegador decide de qué fin de semana se habla: fija, para no depender de la máquina.
+    test.use({ timezoneId: 'America/Argentina/Buenos_Aires' });
+
+    test('se prenden con la zona del navegador y se ven en los cinco aspectos', async ({ page, request }) => {
+      const { project } = await setup(request);
+      await page.goto(`/en/app/track/team/${project.id}`, { waitUntil: 'networkidle' });
+      await page.getByTestId('track-project-settings').click();
+      await page.getByTestId('track-settings-tab-triage').click();
+      await expect(page.getByTestId('track-triage-general')).toBeVisible();
+      // Sin SLAs no hay opción de días hábiles.
+      await expect(page.getByTestId('track-sla-business-days')).toHaveCount(0);
+      await page.getByTestId('track-sla-toggle').check();
+      const business = page.getByTestId('track-sla-business-days');
+      await expect(business).not.toBeChecked();
+      const saved = page.waitForResponse((r) => r.url().includes('/triage-settings') && r.request().method() === 'PATCH');
+      await business.check();
+      expect((await saved).ok()).toBeTruthy();
+      await expect(page.getByTestId('track-sla-business-days-help')).toContainText('America/Argentina/Buenos_Aires');
+      const settings = await ok<{ slaBusinessDays: boolean; slaTimeZone: string }>(request.get(`/api/track/projects/${project.id}/triage-settings`));
+      expect(settings).toMatchObject({ slaBusinessDays: true, slaTimeZone: 'America/Argentina/Buenos_Aires' });
+
+      // Una zona inventada por API: 400 y nada cambia.
+      const bad = await request.patch(`/api/track/projects/${project.id}/triage-settings`, { data: { slaTimeZone: 'Nowhere/City' } });
+      expect(bad.status()).toBe(400);
+
+      // En los cinco aspectos, claro y oscuro, a 1280 y 390: sin scroll lateral.
+      for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+        await page.setViewportSize(size);
+        for (const scheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme: scheme });
+          for (const look of ['current', 'lines', 'classic', 'liquid', 'retro']) {
+            await page.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
+            await business.scrollIntoViewIfNeeded();
+            await expect(business).toBeVisible();
+            await noHorizontalScroll(page);
+            await shot(page, `t3_sla_business_${size.width}_${look}_${scheme}`);
+          }
+        }
+      }
+      await page.evaluate(() => document.documentElement.removeAttribute('data-look'));
+      await page.emulateMedia({ colorScheme: 'light' });
+
+      // Apagarlo vuelve a horas corridas.
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.getByTestId('track-project-settings').click();
+      await page.getByTestId('track-settings-tab-triage').click();
+      const again = page.getByTestId('track-sla-business-days');
+      await expect(again).toBeChecked();
+      const off = page.waitForResponse((r) => r.url().includes('/triage-settings') && r.request().method() === 'PATCH');
+      await again.uncheck();
+      expect((await off).ok()).toBeTruthy();
+      expect((await ok<{ slaBusinessDays: boolean }>(request.get(`/api/track/projects/${project.id}/triage-settings`))).slaBusinessDays).toBe(false);
+    });
+  });
+
   test('crear un issue desde texto con IA', async ({ page, request }) => {
     const { project } = await setup(request);
     await page.goto(`/en/app/track/team/${project.id}?tab=triage`, { waitUntil: 'networkidle' });
