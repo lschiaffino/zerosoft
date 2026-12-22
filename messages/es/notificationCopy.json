@@ -79,6 +79,7 @@
   "hiringApprovalWaiting": "Espera tu aprobación",
   "hiringApprovalDone": "Aprobado",
   "hiringApprovalRejected": "Rechazado",
+  "hiringMention": "{person} te mencionó en una nota de {title}",
   "analyticsAlertTitle": "Alerta: {name}",
   "analyticsAlertBody": "Valor {value} en {insight}",
   "analyticsRegression": "Un error resuelto volvió a aparecer: {title}",
