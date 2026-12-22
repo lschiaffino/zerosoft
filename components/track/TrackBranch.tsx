@@ -36,13 +36,16 @@ function personalViewHref(v: PersonalView): string | null {
 
 type BranchPlan = { id: string; name: string; icon: string | null; teams: Array<{ id: string }> };
 type FavoriteIssue = { id: string; identifier: string; title: string; status_color: string | null; status_category: string | null };
+/** Project o initiative con estrella (lib/track-entity-favorites). */
+type FavoriteEntity = { kind: 'plan' | 'initiative'; id: string; name: string; icon: string | null };
 
 
 const EXPANDED_KEY = 'zs:track-branch-open';
 
 
 /**
- * Sidebar de Track como el de Linear: vistas favoritas arriba y "Your teams"
+ * Sidebar de Track como el de Linear: favoritos arriba (issues, projects,
+ * initiatives y vistas) y "Your teams"
  * con cada team desplegable en Issues, Cycles, Projects y Views. Se recarga
  * al navegar y cuando una vista cambia (favorita, renombrada, borrada).
  */
@@ -57,6 +60,7 @@ export default function TrackBranch() {
   const [failed, setFailed] = useState(false);
   const [favorites, setFavorites] = useState<FavoriteView[]>([]);
   const [favoriteIssues, setFavoriteIssues] = useState<FavoriteIssue[]>([]);
+  const [favoriteEntities, setFavoriteEntities] = useState<FavoriteEntity[]>([]);
   // Projects activos de cada team: se abren bajo "Projects" y reciben issues arrastrados.
   const [plans, setPlans] = useState<BranchPlan[]>([]);
   const [personalViews, setPersonalViews] = useState<PersonalView[]>([]);
@@ -171,6 +175,12 @@ export default function TrackBranch() {
         if (alive && d) setFavoriteIssues(d.rows);
       })
       .catch(() => null);
+    fetch('/api/track/favorites')
+      .then((r) => (r.ok ? (r.json() as Promise<{ rows: FavoriteEntity[] }>) : null))
+      .then((d) => {
+        if (alive && d) setFavoriteEntities(d.rows);
+      })
+      .catch(() => null);
     return () => {
       alive = false;
     };
@@ -219,7 +229,7 @@ export default function TrackBranch() {
   const currentView = searchParams.get('savedView');
   return createPortal(
     <nav className="docs-branch track-branch" aria-label={t('label')} data-testid="track-branch">
-      {(favorites.length > 0 || favoriteIssues.length > 0 || personalViews.length > 0) && (
+      {(favorites.length > 0 || favoriteIssues.length > 0 || favoriteEntities.length > 0 || personalViews.length > 0) && (
         <>
           <p className="track-branch-section">{tv('favorites')}</p>
           <ul className="docs-tree" role="list" data-testid="track-branch-favorites">
@@ -239,6 +249,27 @@ export default function TrackBranch() {
                       <StatusDot color={i.status_color} category={i.status_category} />
                     </span>
                     <span className="docs-tree-title">{i.title || i.identifier}</span>
+                  </Link>
+                </li>
+              );
+            })}
+            {favoriteEntities.map((f) => {
+              const href = f.kind === 'plan' ? projectPath(f.id) : `/app/track/initiatives/${encodeURIComponent(f.id)}`;
+              const active = pathname === href;
+              return (
+                <li key={`${f.kind}-${f.id}`} className={`docs-tree-row${active ? ' active' : ''}`}>
+                  <span className="docs-tree-chevron-spacer" aria-hidden="true" />
+                  <Link
+                    href={href}
+                    className="docs-tree-link"
+                    aria-current={active ? 'page' : undefined}
+                    data-testid={`track-branch-favorite-${f.kind}`}
+                    data-id={f.id}
+                  >
+                    <span className="docs-tree-icon" aria-hidden="true">
+                      {f.icon ? f.icon : f.kind === 'plan' ? <TrackIcon name="plans" size={13} /> : <Icon name="initiatives" size={13} />}
+                    </span>
+                    <span className="docs-tree-title">{f.name}</span>
                   </Link>
                 </li>
               );
