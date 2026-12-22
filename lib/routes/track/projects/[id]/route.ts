@@ -3,7 +3,7 @@ import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
 import { teamCapabilities } from '@/lib/track-team-roles';
 import { deleteProject, getProject, updateProject, canAccessTrackProject } from '@/lib/track-data';
 import { projectUpdateSchema } from '@/lib/track-schema';
-import { syncAutoCycles } from '@/lib/track-auto-cycles';
+import { rescheduleAutoCycles, syncAutoCycles } from '@/lib/track-auto-cycles';
 import { invalidBody, notFound, trackError, unauthorized } from '@/lib/track-http';
 import { getDb } from '@/lib/db';
 import { setTeamParent } from '@/lib/track-plan-statuses';
@@ -94,10 +94,20 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     estimateScale,
     ...rest,
   });
-  // Al activar los cycles automáticos (o cambiar cuántos próximos o el
-  // enfriamiento) se crean ya los que faltan.
-  if (updated?.cycle_auto && (cycleAuto || cycleUpcoming !== undefined || cycleCooldown !== undefined)) {
-    await syncAutoCycles(updated, new Date().toISOString().slice(0, 10));
+  // Al cambiar la duración, el enfriamiento o cuántos próximos, los próximos
+  // vacíos se reprograman (como en Linear); al activarlos se crean ya los que
+  // faltan.
+  const today = new Date().toISOString().slice(0, 10);
+  const replan =
+    Boolean(project.cycle_auto) &&
+    ((cycleWeeks !== undefined && cycleWeeks !== (project.cycle_weeks ?? 2)) ||
+      (cycleCooldown !== undefined && cycleCooldown !== (project.cycle_cooldown ?? 0)) ||
+      (cycleUpcoming !== undefined && cycleUpcoming !== (project.cycle_upcoming ?? 1)));
+  if (updated?.cycle_auto && replan) {
+    await rescheduleAutoCycles(updated, today);
+    updated = await getProject(params.id);
+  } else if (updated?.cycle_auto && (cycleAuto || cycleUpcoming !== undefined || cycleCooldown !== undefined)) {
+    await syncAutoCycles(updated, today);
     updated = await getProject(params.id);
   }
   return NextResponse.json(updated);
