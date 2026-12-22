@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { initialDraft, useDraftAutosave } from '@/components/ui/useDraft';
 import { fillSnippet, type MessageDto, type SnippetDto, type ThreadDto } from '@/lib/inbox/types';
 import { api } from './api';
+import { useDismiss } from '@/components/groups/wa/useDismiss';
 import AiComposeBar, { AiComposeButton } from '@/components/ai/AiComposeBar';
 import { useAiCompose, type ComposeAdapter } from '@/components/ai/useAiCompose';
 import { INBOX_TRANSLATE_LANGS, inboxCompose } from './ai-compose';
@@ -170,6 +171,9 @@ const Composer = forwardRef<
     const q = snipQ.toLowerCase();
     return snippets.filter((s) => !q || s.shortcut.startsWith(q) || s.title.toLowerCase().includes(q)).slice(0, 8);
   }, [snipQ, snippets]);
+  // La lista de snippets (";") cierra como los otros menús: un clic o toque afuera, o Esc.
+  const snipList = useRef<HTMLUListElement>(null);
+  useDismiss(matches.length > 0, () => setSnipQ(null), [snipList, area]);
 
   const send = useCallback(async () => {
     const body = text.trim();
@@ -287,12 +291,12 @@ const Composer = forwardRef<
       <AiComposeBar ai={ai} tone="app" />
       {slash.menu}
       {!slash.open && snipQ !== null && matches.length > 0 && (
-        <ul className="ib-snippets" role="listbox" aria-label={t('snippets')}>
+        <ul ref={snipList} className="ib-snippets" role="listbox" aria-label={t('snippets')} data-testid="snippet-list">
           {matches.map((s, i) => (
-            <li key={s.id} role="option" aria-selected={i === snipIdx}>
+            <li key={s.id} role="option" aria-selected={i === snipIdx} data-testid="snippet-option">
               <button type="button" className={`ib-snippet${i === snipIdx ? ' is-active' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => insertSnippet(s)}>
                 <span className="ib-snippet-title">{s.title}</span>
-                {s.shortcut && <span className="ib-snippet-key">;{s.shortcut}</span>}
+                {s.shortcut && <span className="ib-snippet-key" data-testid="snippet-key">;{s.shortcut}</span>}
                 <span className="ib-snippet-body">{s.body}</span>
                 {email && s.media && <SavedMediaTag name={s.media.name} />}
               </button>

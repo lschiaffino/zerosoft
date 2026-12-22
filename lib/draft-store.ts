@@ -21,10 +21,11 @@ export interface LocalDraft {
 /**
  * Lo que cuenta como borrador de un chat (Lines e Inbox). Un "/" suelto, o un "/comando" a medio escribir sin nada
  * más, es el menú de comandos abierto (components/ui/useSlashMenu.tsx), no un mensaje: la fila no muestra
- * "Borrador: /" y no se guarda. Con texto después ("/nota llamar") sí es un borrador.
+ * "Borrador: /" y no se guarda. Con texto después ("/nota llamar") sí es un borrador. Lo mismo un ";" suelto o un
+ * ";atajo" a medio escribir: en Inbox es la lista de snippets abierta (components/inbox/wa/WaComposer.tsx).
  */
 export function asDraft(text: string): string {
-  return /^\/[^\s/]*$/.test(text.trim()) ? '' : text;
+  return /^(?:\/[^\s/]*|;[\w-]*)$/.test(text.trim()) ? '' : text;
 }
 
 /** Después de guardado, cuánto (ms) manda lo local si la lista todavía trae otro valor (una consulta que salió antes de guardar). */
