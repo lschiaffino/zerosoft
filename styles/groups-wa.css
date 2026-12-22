@@ -134,6 +134,8 @@
 .gr-inbox { --gr-list-default: clamp(340px, 30%, 460px); grid-template-columns: var(--gr-list-w, var(--gr-list-default)) minmax(0, 1fr) var(--gr-details-w, 340px); background: var(--wa-panel); color: var(--wa-text); font-family: var(--wa-font); }
 .gr-inbox .gr-list { background: var(--wa-panel); border-right: 1px solid var(--wa-border-strong); }
 .gr-inbox .gr-thread { border-right: 1px solid var(--wa-border-strong); background: var(--wa-conv-bg); position: relative; }
+/* Un panel por vez (teléfono y tablet): sin el borde, que quedaba como una raya gris en el borde derecho de la pantalla. */
+@media (max-width: 1023px) { .gr-inbox :is(.gr-list, .gr-thread) { border-right: 0; } }
 .gr-inbox .gr-details { background: var(--wa-panel); }
 
 /* ---------- Divisores: cambiar el ancho de la lista y de los detalles ----------
