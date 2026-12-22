@@ -7,9 +7,9 @@
  */
 import { getDb } from './db';
 import { emitInitiativeEvents, type TrackEventsOpt } from './track-flow-events';
-import { inScope, listPlans, listWorkspaceMembers, planningClosed, scopeWhere, type PlanSummary, type WorkspaceScope } from './track-plans';
-import type { HealthState } from './track-planning-core';
-import type { InitiativeCreatePayload, InitiativeStatus, InitiativeUpdatePayload } from './track-planning-schema';
+import { inScope, leadTimezone, listPlans, listWorkspaceMembers, planningClosed, scopeWhere, type PlanSummary, type WorkspaceScope } from './track-plans';
+import { nextReminderAt, type HealthState } from './track-planning-core';
+import type { InitiativeCreatePayload, InitiativeStatus, InitiativeUpdatePayload, UpdateCadence } from './track-planning-schema';
 import { latestInitiativeUpdates, type LatestInitiativeUpdate } from './track-initiative-updates';
 
 export interface TrackInitiativeRow {
@@ -23,6 +23,11 @@ export interface TrackInitiativeRow {
   status: InitiativeStatus;
   lead_id: string | null;
   target_date: string | null;
+  /** Recordatorio de update al responsable (como en Linear); off en las que existían antes. */
+  update_cadence: UpdateCadence;
+  /** Día del recordatorio, 1 = lunes. */
+  update_day: number;
+  next_reminder_at: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -64,6 +69,21 @@ export function worstHealth(plans: Array<{ status: string; health: HealthState }
 
 export async function getInitiative(id: string): Promise<TrackInitiativeRow | undefined> {
   return (await getDb().prepare('SELECT * FROM track_initiatives WHERE id = ?').get(id)) as TrackInitiativeRow | undefined;
+}
+
+/**
+ * Recalcula cuándo toca el próximo recordatorio de update: solo initiatives
+ * activas, con responsable y frecuencia, a las 9 de la hora del responsable.
+ */
+export async function scheduleInitiativeReminder(id: string, after: Date = new Date()): Promise<void> {
+  const row = await getInitiative(id);
+  if (!row) return;
+  let next: string | null = null;
+  if (row.status === 'active' && row.lead_id && row.update_cadence !== 'off') {
+    const at = nextReminderAt({ after, day: row.update_day, cadence: row.update_cadence, timeZone: await leadTimezone(row.lead_id) });
+    next = at ? at.toISOString() : null;
+  }
+  await getDb().prepare('UPDATE track_initiatives SET next_reminder_at = ? WHERE id = ?').run(next, id);
 }
 
 export async function getAccessibleInitiative(id: string, scope: WorkspaceScope): Promise<TrackInitiativeRow | undefined> {
@@ -113,8 +133,9 @@ export async function createInitiative(
   const now = nowIso();
   await getDb()
     .prepare(
-      `INSERT INTO track_initiatives (id, team_id, owner_id, parent_id, name, icon, description, status, lead_id, target_date, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO track_initiatives (id, team_id, owner_id, parent_id, name, icon, description, status, lead_id, target_date,
+         update_cadence, update_day, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -127,11 +148,15 @@ export async function createInitiative(
       payload.status ?? 'planned',
       await validLead(scope, payload.leadId),
       payload.targetDate ?? null,
+      // Las nuevas arrancan con recordatorio semanal, como los projects.
+      payload.updateCadence ?? 'weekly',
+      payload.updateDay ?? 5,
       actorId,
       now,
       now,
     );
   if (payload.planIds) await setPlans(scope, id, payload.planIds);
+  await scheduleInitiativeReminder(id);
   const created = (await getInitiative(id)) as TrackInitiativeRow;
   // Flow: track.initiative.created (los imports no disparan nada).
   if (opts.events !== false) emitInitiativeEvents(null, created);
@@ -144,8 +169,8 @@ export async function updateInitiative(
   payload: InitiativeUpdatePayload,
 ): Promise<TrackInitiativeRow> {
   const fields: string[] = [];
-  const args: Array<string | null> = [];
-  const set = (c: string, v: string | null) => {
+  const args: Array<string | number | null> = [];
+  const set = (c: string, v: string | number | null) => {
     fields.push(`${c} = ?`);
     args.push(v);
   };
@@ -156,6 +181,8 @@ export async function updateInitiative(
   if (payload.leadId !== undefined) set('lead_id', await validLead(scope, payload.leadId));
   if (payload.targetDate !== undefined) set('target_date', payload.targetDate ?? null);
   if (payload.parentId !== undefined) set('parent_id', await validParent(scope, payload.parentId, row.id));
+  if (payload.updateCadence !== undefined) set('update_cadence', payload.updateCadence);
+  if (payload.updateDay !== undefined) set('update_day', payload.updateDay);
   if (fields.length) {
     set('updated_at', nowIso());
     await getDb()
@@ -163,6 +190,14 @@ export async function updateInitiative(
       .run(...args, row.id);
   }
   if (payload.planIds !== undefined) await setPlans(scope, row.id, payload.planIds);
+  if (
+    payload.status !== undefined ||
+    payload.leadId !== undefined ||
+    payload.updateCadence !== undefined ||
+    payload.updateDay !== undefined
+  ) {
+    await scheduleInitiativeReminder(row.id);
+  }
   const updated = (await getInitiative(row.id)) as TrackInitiativeRow;
   // Flow: track.initiative.updated (y status_changed) si cambió alguna columna.
   emitInitiativeEvents(row, updated);

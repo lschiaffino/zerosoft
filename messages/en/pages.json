@@ -1,7 +1,7 @@
 {
   "products": {
     "meta": {
-      "title": "20 open-source business apps: CRM, docs, links and more",
+      "title": "21 open-source business apps: CRM, docs, links and more",
       "description": "Twenty-one open-source apps, from CRM and short links to docs, e-signatures and forms. On your own server or on zerosoft Cloud with a free plan."
     },
     "hero": {
@@ -4786,6 +4786,74 @@
       "comingSoon": "Coming soon: not usable yet.",
       "others": "Other categories",
       "all": "All categories"
+    },
+    "guides": {
+      "crm": {
+        "metaTitle": "CRM software: open-source and paid options, and how to choose",
+        "metaDescription": "How to choose CRM software, with open-source options (Twenty, SuiteCRM, EspoCRM) and paid ones (HubSpot, Salesforce). zerosoft CRM: $0 on your server.",
+        "title": "How to choose CRM software",
+        "intro": "Most teams pick a CRM from a feature table and find the problems a month later, when the reps stop updating it. These six checks take an afternoon and catch most of those problems before you commit.",
+        "steps": [
+          {
+            "h": "Start from your sales process",
+            "p": "Write down the stages a deal really goes through, from first contact to signed, and what has to be true to move it forward. A CRM that can hold those stages and the reason a deal was lost fits you. One that forces its own funnel on you will be updated by nobody."
+          },
+          {
+            "h": "Count the real cost for a year",
+            "p": "Multiply the price per user by your reps and by twelve, then check which tier has the features you need: sequences, custom reports and permissions often sit one plan up. Open-source CRM has no license fee on your own server, but someone pays in hours for the server, updates and backups. A hosted plan of an open-source CRM sits in between."
+          },
+          {
+            "h": "Check how email gets in",
+            "p": "Reps live in their inbox. Connect a Gmail or Outlook account during the trial and see whether sent and received email lands on the right contact on its own, and whether follow-up sequences stop when someone replies. If reps have to copy email by hand, the history will be empty within weeks."
+          },
+          {
+            "h": "Make sure your data can come in and go out",
+            "p": "Import a real spreadsheet or the export of your current CRM, with custom fields. Then try the way out: a full CSV export and an API. A CRM that makes leaving hard is the most expensive one in the long run, whatever it costs today."
+          },
+          {
+            "h": "Decide who sees what",
+            "p": "Agree on whether each rep sees every record, only their own, or their team’s, and check that the rule also applies to search, reports and exports. Then open the reports you would look at on Monday: the pipeline by stage, the forecast and the reasons deals were lost."
+          },
+          {
+            "h": "Try it with real data for a week",
+            "p": "Import a hundred contacts and the deals that are open today, and run one weekly pipeline review in the new CRM. The demo data always looks good; your own data shows what is missing."
+          }
+        ],
+        "faqTitle": "Questions about CRM software",
+        "faq": [
+          {
+            "q": "What is CRM software?",
+            "a": "CRM (customer relationship management) software keeps your contacts, companies and deals in one place. It shows each deal on a pipeline by stage, records every email, call and meeting on the contact, and reminds the team of the next step. Sales teams use it to know what is open, what to do next and what will close this month."
+          },
+          {
+            "q": "Is there free CRM software?",
+            "a": "Yes. The open-source CRMs on this page (Twenty, SuiteCRM, EspoCRM, Frappe CRM and Odoo Community) have no license fee when you run them on your own server; you pay for the server and the time to maintain it. zerosoft CRM is also open source: $0 on your server, and zerosoft Cloud has a free plan. Many paid CRMs also have an entry plan at no cost, with limits on users or features."
+          },
+          {
+            "q": "Open-source or paid CRM: which one should I pick?",
+            "a": "A paid CRM like HubSpot or Salesforce is hosted for you, comes with support and has a large marketplace of integrations; the cost grows with every user and every tier. An open-source CRM keeps the data on your server and has no per-user license, but you run the updates and backups yourself, or pay for a hosted plan. Small teams that want control over their data and cost usually lean open source; teams that depend on many third-party integrations usually lean paid."
+          },
+          {
+            "q": "How do I move my data from HubSpot or Pipedrive?",
+            "a": "Most CRMs import CSV files, so the export of your current CRM is the starting point. zerosoft CRM also connects to HubSpot or Pipedrive with a read-only token and brings contacts, companies, deals, pipelines, owners, custom properties and the activity timeline, with a preview first and no duplicates if you run it again."
+          }
+        ],
+        "readingTitle": "Further reading",
+        "reading": [
+          {
+            "href": "/blog/zerosoft-crm-vs-hubspot",
+            "label": "zerosoft CRM vs HubSpot: what each does today"
+          },
+          {
+            "href": "/blog/migrar-de-pipedrive-a-crm",
+            "label": "How to migrate from Pipedrive to the zerosoft CRM"
+          },
+          {
+            "href": "/blog/higiene-del-pipeline",
+            "label": "Pipeline hygiene for small teams: eight rules for an accurate CRM"
+          }
+        ]
+      }
     }
   }
 }

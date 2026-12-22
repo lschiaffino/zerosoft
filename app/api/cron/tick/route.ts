@@ -30,6 +30,7 @@ import { runAutoCycles } from '@/lib/track-auto-cycles';
 import { runRecurringIssues } from '@/lib/track-recurring';
 import { runHousekeeping } from '@/lib/track-housekeeping';
 import { runPlanUpdateReminders } from '@/lib/track-plan-updates';
+import { runInitiativeUpdateReminders } from '@/lib/track-initiative-updates';
 import { fireIssueReminders, sendImmediateTrackEmails, sendTrackDigests } from '@/lib/track-notify';
 import { runDueDateNotices } from '@/lib/track-due-notices';
 import { sendSlackNotifications } from '@/lib/track-slack-dm';
@@ -142,6 +143,7 @@ export async function GET(req: NextRequest) {
   // Vencimientos: "vence mañana", "vence hoy" y "vencido" a quien tiene el issue (lib/track-due-notices.ts).
   const trackDueNotices = await runDueDateNotices({ limit: 500 }).catch(() => null);
   const trackPlanReminders = await runPlanUpdateReminders({ limit: 500 }).catch(() => null);
+  const trackInitiativeReminders = await runInitiativeUpdateReminders({ limit: 500 }).catch(() => null);
   const trackHousekeeping = await runHousekeeping({ limit: 200 }).catch(() => null);
   const trackSla = await runSlaChecks({ limit: 500 }).catch(() => null);
   const trackAgents = await processPendingAgentSessions({ limit: 20, budgetMs: 20_000 }).catch(() => null);
@@ -264,6 +266,6 @@ export async function GET(req: NextRequest) {
     .catch(() => null);
   // Pedidos del asistente que no llegaron a su issue de GitHub (solo con BACKLOG_GITHUB_*).
   const backlogIssues = await syncPendingBacklogIssues({ limit: 20 }).catch(() => null);
-  return NextResponse.json({ shopAbandoned, lifecycle, groupsBridge, peopleScheduled, peopleReviewReminders, reminders: await reminders.json(), webhookRetries, dueTasks, crmWorkflowWaits, crmScheduledEmails, taskDigests, crmDashboardEmails, chatEmails, noteReminders, talkRetention, docReminders, docVerify, docAuditPruned, trackCycles, trackRecurring, trackReminders, trackDueNotices, trackPlanReminders, trackHousekeeping, trackSla, trackAgents, trackEmails, trackSlackDms, trackDigests, dailyBriefs, trackUpdatesEmails, linkSafety, linkDeferred, offlineRequests, sendClaims, crmBccPruned, linkHistory, analytics, biSubscriptions, biCache, peopleOoo, waitlist, hiring, sign, books, forms, trashPurged, softDeletedPurged, pushNotificationsPruned, securityPurged, erasures, boardTrashPurged, boardEventsPruned, assistantFilesSwept, boardSearchBackfill,
+  return NextResponse.json({ shopAbandoned, lifecycle, groupsBridge, peopleScheduled, peopleReviewReminders, reminders: await reminders.json(), webhookRetries, dueTasks, crmWorkflowWaits, crmScheduledEmails, taskDigests, crmDashboardEmails, chatEmails, noteReminders, talkRetention, docReminders, docVerify, docAuditPruned, trackCycles, trackRecurring, trackReminders, trackDueNotices, trackPlanReminders, trackInitiativeReminders, trackHousekeeping, trackSla, trackAgents, trackEmails, trackSlackDms, trackDigests, dailyBriefs, trackUpdatesEmails, linkSafety, linkDeferred, offlineRequests, sendClaims, crmBccPruned, linkHistory, analytics, biSubscriptions, biCache, peopleOoo, waitlist, hiring, sign, books, forms, trashPurged, softDeletedPurged, pushNotificationsPruned, securityPurged, erasures, boardTrashPurged, boardEventsPruned, assistantFilesSwept, boardSearchBackfill,
     docsDomainsPurged, linkPreviewsPruned, flowPruned, flow, emailSync, outlookSync, sequences, voice, scoring, agentKnowledge, agentAlerts, agentQuality, agentRedacted, robots, ideas, backlogIssues });
 }

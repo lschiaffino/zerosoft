@@ -5,7 +5,7 @@ import ProductGlyph from '@/components/brand/ProductGlyph';
 import { comparisonFor } from '@/lib/compare';
 import { loc } from '@/lib/feature-parity';
 import { PRODUCT_CONFIG, isComingSoon, productHref } from '@/lib/products';
-import { breadcrumbLd, graphLd, jsonLdString, pageMetadata } from '@/lib/seo';
+import { breadcrumbLd, faqLd, graphLd, jsonLdString, pageMetadata, type FaqItem } from '@/lib/seo';
 import { SOFTWARE_DIRECTORY, categoryLd, categoryPath, categorySlugs, categoryVars, directoryCategory, type DirectoryProduct } from '@/lib/software-directory';
 import { licenseUrl } from '@/content/software-directory';
 import '@/styles/pages.css';
@@ -20,17 +20,46 @@ export function generateStaticParams() {
 
 export const dynamicParams = false;
 
+/**
+ * Guía opcional de una categoría (`pages.directory.guides.<slug>`): cómo
+ * elegir ese tipo de software, preguntas frecuentes (con FAQPage) y posts del
+ * blog. Puede traer su propio título y descripción para buscadores.
+ */
+interface CategoryGuide {
+  metaTitle?: string;
+  metaDescription?: string;
+  title: string;
+  intro?: string;
+  steps: { h: string; p: string }[];
+  faqTitle: string;
+  faq: FaqItem[];
+  readingTitle?: string;
+  reading?: { href: string; label: string }[];
+}
+
+/** Lo que hace falta del traductor de `pages.directory` (métodos: parámetros bivariantes). */
+interface GuideSource {
+  has(key: string): boolean;
+  raw(key: string): unknown;
+}
+
+function categoryGuide(t: GuideSource, slug: string): CategoryGuide | null {
+  const key = `guides.${slug}`;
+  return t.has(key) ? (t.raw(key) as CategoryGuide) : null;
+}
+
 export async function generateMetadata(props: { params: Promise<Params> }) {
   const { locale, category: slug } = await props.params;
   const c = directoryCategory(slug);
   if (!c) return {};
-  const t = await getTranslations({ locale, namespace: 'pages.directory.category' });
+  const t = await getTranslations({ locale, namespace: 'pages.directory' });
   const v = categoryVars(c, locale);
+  const guide = categoryGuide(t, slug);
   return pageMetadata({
     locale,
     path: categoryPath(slug),
-    title: t('metaTitle', v),
-    description: t('metaDescription', v),
+    title: guide?.metaTitle ?? t('category.metaTitle', v),
+    description: guide?.metaDescription ?? t('category.metaDescription', v),
     image: `/api/og/software/${locale}/${slug}`,
   });
 }
@@ -50,6 +79,7 @@ export default async function SoftwareCategoryPage(props: { params: Promise<Para
   const v = categoryVars(c, locale);
   const title = loc(c.title, locale);
   const appDescriptions = Object.fromEntries(c.apps.map((k) => [k, tp(`products.${k}.meta.description` as never)]));
+  const guide = categoryGuide(t, c.slug);
 
   const ld = graphLd([
     breadcrumbLd(locale, [
@@ -57,7 +87,12 @@ export default async function SoftwareCategoryPage(props: { params: Promise<Para
       { name: t('crumb'), path: '/software' },
       { name: v.name, path: categoryPath(c.slug) },
     ]),
-    ...categoryLd(c, locale, { title: t('category.metaTitle', v), description: t('category.metaDescription', v), appDescriptions }),
+    ...categoryLd(c, locale, {
+      title: guide?.metaTitle ?? t('category.metaTitle', v),
+      description: guide?.metaDescription ?? t('category.metaDescription', v),
+      appDescriptions,
+    }),
+    ...(guide ? [faqLd(guide.faq)] : []),
   ]);
 
   const others = SOFTWARE_DIRECTORY.filter((o) => o.slug !== c.slug);
@@ -137,6 +172,54 @@ export default async function SoftwareCategoryPage(props: { params: Promise<Para
           <ProductTable items={c.paid} caption={t('category.caption', { title, group: t('category.paidTitle') })} labels={labels} kind="paid" />
           <p className="cmp-note">{t('scope')}</p>
         </section>
+
+        {guide && (
+          <>
+            <section className="cmp-section" aria-labelledby="sd-guide" data-testid="software-guide">
+              <h2 className="cmp-h2" id="sd-guide">
+                {guide.title}
+              </h2>
+              {guide.intro && <p className="sd-guide-intro">{guide.intro}</p>}
+              <ol className="sd-guide-steps">
+                {guide.steps.map((s) => (
+                  <li key={s.h}>
+                    <h3>{s.h}</h3>
+                    <p>{s.p}</p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+
+            <section className="cmp-section" aria-labelledby="sd-faq" data-testid="software-faq">
+              <h2 className="cmp-h2" id="sd-faq">
+                {guide.faqTitle}
+              </h2>
+              <div className="faq">
+                {guide.faq.map((f) => (
+                  <details className="faq-item" key={f.q}>
+                    <summary>
+                      {f.q}
+                      <span className="faq-plus" aria-hidden="true" />
+                    </summary>
+                    <p className="faq-a">{f.a}</p>
+                  </details>
+                ))}
+              </div>
+              {guide.reading && guide.reading.length > 0 && (
+                <>
+                  <h3 className="sd-reading-title">{guide.readingTitle}</h3>
+                  <ul className="sd-reading">
+                    {guide.reading.map((r) => (
+                      <li key={r.href}>
+                        <Link href={r.href}>{r.label}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
+          </>
+        )}
 
         <section className="cmp-section cmp-last" aria-labelledby="sd-other">
           <h2 className="cmp-h2" id="sd-other">
