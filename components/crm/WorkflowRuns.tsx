@@ -9,7 +9,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { parseDbUtc } from '@/lib/utils';
 
 const TONE: Record<string, string> = { done: 'badge-ok', failed: 'badge-bad', running: 'badge-info', waiting: 'badge-info', pending: '', unenrolled: '' };
-const RECORD_PATH = { contact: 'contacts', company: 'companies', deal: 'deals' } as const;
+const RECORD_PATH = { contact: 'contacts', company: 'companies', deal: 'deals', ticket: 'tickets' } as const;
 const ACTIVE = new Set(['waiting', 'running', 'pending']);
 
 /**

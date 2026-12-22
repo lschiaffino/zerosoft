@@ -1,0 +1,90 @@
+/**
+ * Projects, initiatives y cycles favoritos (la estrella del header, como
+ * Linear): por persona, se ven en el sidebar de Track junto a los issues y
+ * vistas favoritos. Al listar solo salen los que la persona puede ver ahora
+ * (otro workspace, team privado, invitados) y que no están archivados ni
+ * borrados.
+ */
+import { getDb } from './db';
+import { getAccessiblePlan, type WorkspaceScope } from './track-plans';
+import { getAccessibleInitiative } from './track-initiatives';
+import { canAccessTrackProject, getCycle, getProject } from './track-data';
+
+export const FAVORITE_KINDS = ['plan', 'initiative', 'cycle'] as const;
+export type FavoriteKind = (typeof FAVORITE_KINDS)[number];
+
+export interface EntityFavorite {
+  kind: FavoriteKind;
+  id: string;
+  name: string;
+  icon: string | null;
+  /** Nombre del team (solo cycles: "Cycle 12" solo no dice de qué team es). */
+  team_name?: string;
+}
+
+type Found = { id: string; name: string; icon: string | null; archived: boolean; team_name?: string };
+
+/** El project, initiative o cycle si la persona lo ve (null si no existe, es de otro workspace o no tiene acceso). */
+async function accessible(kind: FavoriteKind, id: string, scope: WorkspaceScope): Promise<Found | null> {
+  if (kind === 'plan') {
+    const p = await getAccessiblePlan(id, scope);
+    return p ? { id: p.id, name: p.name, icon: p.icon, archived: Boolean(p.archived_at) } : null;
+  }
+  if (kind === 'initiative') {
+    const i = await getAccessibleInitiative(id, scope);
+    return i ? { id: i.id, name: i.name, icon: i.icon, archived: false } : null;
+  }
+  const c = await getCycle(id);
+  if (!c) return null;
+  const team = await getProject(c.project_id);
+  if (!team || !(await canAccessTrackProject(team, scope.teamId, scope.ownerId))) return null;
+  // Un team archivado no sale en el sidebar: sus cycles tampoco.
+  return { id: c.id, name: c.name, icon: null, archived: team.status !== 'active', team_name: team.name };
+}
+
+export async function isEntityFavorite(kind: FavoriteKind, id: string, userId: string): Promise<boolean> {
+  const row = await getDb()
+    .prepare('SELECT 1 AS x FROM track_entity_favorites WHERE user_id = ? AND kind = ? AND entity_id = ?')
+    .get(userId, kind, id);
+  return Boolean(row);
+}
+
+/**
+ * Marca o saca de favoritos. Devuelve el estado final, o null si la persona
+ * no ve el project, la initiative o el cycle (la ruta responde 404).
+ */
+export async function setEntityFavorite(
+  kind: FavoriteKind,
+  id: string,
+  scope: WorkspaceScope,
+  userId: string,
+  on: boolean,
+): Promise<boolean | null> {
+  const found = await accessible(kind, id, scope);
+  if (!found) return null;
+  const db = getDb();
+  if (on) {
+    await db
+      .prepare('INSERT OR IGNORE INTO track_entity_favorites (user_id, kind, entity_id, created_at) VALUES (?, ?, ?, ?)')
+      .run(userId, kind, found.id, new Date().toISOString());
+  } else {
+    await db.prepare('DELETE FROM track_entity_favorites WHERE user_id = ? AND kind = ? AND entity_id = ?').run(userId, kind, found.id);
+  }
+  return isEntityFavorite(kind, found.id, userId);
+}
+
+/** Favoritos de la persona en el orden en que los marcó (máximo 50). */
+export async function listEntityFavorites(scope: WorkspaceScope, userId: string): Promise<EntityFavorite[]> {
+  const rows = (await getDb()
+    .prepare('SELECT kind, entity_id FROM track_entity_favorites WHERE user_id = ? ORDER BY created_at ASC, entity_id ASC LIMIT 50')
+    .all(userId)) as Array<{ kind: string; entity_id: string }>;
+  const out: EntityFavorite[] = [];
+  for (const r of rows) {
+    if (!(FAVORITE_KINDS as readonly string[]).includes(r.kind)) continue;
+    const kind = r.kind as FavoriteKind;
+    const found = await accessible(kind, r.entity_id, scope);
+    if (!found || found.archived) continue;
+    out.push({ kind, id: found.id, name: found.name, icon: found.icon, ...(found.team_name ? { team_name: found.team_name } : {}) });
+  }
+  return out;
+}

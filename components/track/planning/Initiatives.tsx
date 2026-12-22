@@ -19,6 +19,7 @@ import { api, fmtDay, HealthDot, LoadingRows, Modal, PlanStatusIcon, ProgressBar
 import { NewPlanModal, type PlansMeta } from './PlansList';
 import { projectPath } from '@/lib/track-routes';
 import TitleInput from '@/components/ui/TitleInput';
+import FavoriteStar from './FavoriteStar';
 
 /** Initiatives: lista con salud, plans activos (color por salud), responsable, fecha y progreso. */
 export function InitiativesList() {
@@ -351,17 +352,22 @@ export function InitiativePage({ initiativeId, panel = false }: { initiativeId: 
   return (
     <div className="tp-plan" data-testid="tp-initiative-page">
       <div className="tp-plan-main">
-        <nav className="tp-crumbs" aria-label={t('initiatives.title')}>
-          <Link href="/app/track/initiatives">{t('initiatives.title')}</Link>
-          {ini.parent_id && (
-            <>
-              <span aria-hidden="true">›</span>
-              <Link href={`/app/track/initiatives/${ini.parent_id}`}>{ini.parent_name}</Link>
-            </>
-          )}
-          <span aria-hidden="true">›</span>
-          <span>{ini.name}</span>
-        </nav>
+        <div className="tp-plan-topbar">
+          <nav className="tp-crumbs" aria-label={t('initiatives.title')}>
+            <Link href="/app/track/initiatives">{t('initiatives.title')}</Link>
+            {ini.parent_id && (
+              <>
+                <span aria-hidden="true">›</span>
+                <Link href={`/app/track/initiatives/${ini.parent_id}`}>{ini.parent_name}</Link>
+              </>
+            )}
+            <span aria-hidden="true">›</span>
+            <span className="tp-crumb-current">{ini.name}</span>
+          </nav>
+          <span className="tp-topbar-actions">
+            <FavoriteStar kind="initiative" id={ini.id} />
+          </span>
+        </div>
         <TitleInput
           className="tp-title-input"
           aria-label={t('initiatives.nameLabel')}

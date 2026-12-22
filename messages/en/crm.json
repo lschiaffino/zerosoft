@@ -874,7 +874,11 @@
       "score_changed": "Lead score changed",
       "company_created": "Company created",
       "company_updated": "Company updated",
-      "criteria_met": "Record meets the criteria"
+      "criteria_met": "Record meets the criteria",
+      "ticket_created": "Ticket created",
+      "ticket_updated": "Ticket property changed",
+      "ticket_stage_changed": "Ticket stage changed",
+      "ticket_closed": "Ticket closed"
     },
     "actionTypes": {
       "send_email": "Send email",
@@ -968,7 +972,8 @@
       "email": "Email and meetings",
       "other": "Other",
       "companies": "Companies",
-      "criteria": "Criteria"
+      "criteria": "Criteria",
+      "tickets": "Tickets"
     },
     "templates": {
       "copy": {
@@ -1036,13 +1041,14 @@
     "entities": {
       "contact": "Contact",
       "company": "Company",
-      "deal": "Deal"
+      "deal": "Deal",
+      "ticket": "Ticket"
     },
     "toContact": "The record's contact",
     "toOther": "Another address",
     "toAddress": "Address",
     "toAddressHint": "A fixed email or a variable holding the contact's email.",
-    "variablesHint": "Accepts contact, company and deal variables.",
+    "variablesHint": "Accepts contact, company and deal variables, and in ticket workflows the ticket ones: ticket.name, ticket.priority, ticket.source and ticket.custom.key, between double braces.",
     "taskTitle": "Task title",
     "owner": "Owner",
     "ownerDefault": "The record's owner",
