@@ -55,7 +55,8 @@ test('la ficha del lead en vivo: nombre, nota y borrado; 1280 claro y 390 oscuro
       await expect(page.getByTestId('crm-timeline-item').filter({ hasText: subject })).toBeVisible(LIVE);
 
       // Borrado en otra pestaña: aviso con la vuelta a la lista, sin scroll lateral.
-      await ok(ctx.request.delete(`/api/crm/leads/${lead.id}`));
+      const removed = await ctx.request.delete(`/api/crm/leads/${lead.id}`);
+      expect(removed.ok(), await removed.text()).toBe(true);
       const gone = page.getByTestId('record-gone');
       await expect(gone).toBeVisible(LIVE);
       await expect(gone).toHaveAttribute('role', 'alert');
