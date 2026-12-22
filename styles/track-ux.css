@@ -2749,3 +2749,7 @@ dialog.ui-drawer.track-drawer.track-shortcuts-help { width: min(420px, 100vw); }
 }
 .track-kbd-sep { font-size: 0.75rem; color: var(--brand-gray-2); }
 .track-shortcuts-empty { margin: 8px 0; color: var(--brand-gray-2); font-size: 0.875rem; }
+
+/* Favoritos del sidebar: se arrastran para reordenarlos (la línea de .is-drop-before/after marca dónde caen). */
+.track-branch-fav[draggable='true'] { cursor: grab; }
+.track-branch-fav.is-dragging { opacity: 0.5; }

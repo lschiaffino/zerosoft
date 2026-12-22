@@ -1321,7 +1321,9 @@
     "triage": "Triage",
     "error": "No se pudieron cargar tus equipos.",
     "retry": "Reintentar",
-    "loading": "Cargando equipos"
+    "loading": "Cargando equipos",
+    "favoritesHint": "Arrastrá un favorito, o apretá Alt y la flecha arriba o abajo, para cambiarlo de lugar.",
+    "favoriteMoved": "{name} pasó al lugar {position} de {total}"
   },
   "importer": {
     "tab": "Importar y exportar",
