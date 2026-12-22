@@ -7315,7 +7315,9 @@
       "settings_workflow_disabled": "Turned off the workflow {target}",
       "records_edited": "Edited {property} on the {one} {target}",
       "records_workflow_edited": "Workflow {target} changed {property} on {what}",
-      "records_workflow_edited_one": "Workflow {target} changed {property} on the {one} {record}"
+      "records_workflow_edited_one": "Workflow {target} changed {property} on the {one} {record}",
+      "settings_property_group_updated": "Edited the property group {target}",
+      "settings_property_group_deleted": "Deleted the property group {target}"
     },
     "kind": {
       "all": "Everything",
@@ -7574,6 +7576,26 @@
     "sent": "Invitation sent.",
     "notSent": "The meeting was saved, but the invitation could not be sent.",
     "invited": "Invited: {to}"
+  },
+  "propertyGroups": {
+    "title": "Property groups",
+    "desc": "Rename, reorder and delete the groups of custom properties. Each group is a card on the record, in this order.",
+    "object": "Object",
+    "empty": "No groups yet. Give a custom property a group in the list above.",
+    "name": "Group name",
+    "count": "{count, plural, one {# property} other {# properties}}",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "delete": "Delete",
+    "deleteTitle": "Delete the group {name}",
+    "moveTo": "Move its properties to",
+    "noGroup": "No group",
+    "confirmDelete": "Delete group",
+    "note": "Renaming a group to the name of another one merges them. Deleting a group keeps its properties and their values.",
+    "errors": {
+      "group_not_found": "That group no longer exists. Reload the page.",
+      "invalid_group": "Pick another group or write a name."
+    }
   },
   "recordAccess": {
     "readOnlyNote": "You can see this record but not edit it",

@@ -80,6 +80,7 @@ import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
 import { onPageReturn } from '@/lib/page-return-client';
 import { useWaLive } from '@/lib/wa-live-client';
 import { linesDraftKey, linesOutbox, unsentLines } from './optimistic';
+import { asDraft } from '@/lib/draft-store';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
 import ClientChat, { preloadChatThread } from './ClientChat';
 import { prefetchChat } from './chat-cache';
@@ -141,7 +142,8 @@ function Highlight({ text, q }: { text: string; q: string }) {
 
 function readDraft(me: string, chatId: string): string {
   try {
-    return window.sessionStorage.getItem(linesDraftKey(me, chatId)) ?? '';
+    // Un "/comando" a medio escribir queda en el campo al volver, pero la fila no lo muestra como borrador.
+    return asDraft(window.sessionStorage.getItem(linesDraftKey(me, chatId)) ?? '');
   } catch {
     return '';
   }

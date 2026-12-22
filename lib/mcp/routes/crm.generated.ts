@@ -147,6 +147,7 @@ import * as r_crm_product_folders_5e1779 from "@/app/api/crm/product-folders/rou
 import * as r_crm_products_64273a from "@/app/api/crm/products/route";
 import * as r_crm_products_id_117a2c from "@/lib/routes/crm/products/[id]/route";
 import * as r_crm_property_conditions_75982b from "@/app/api/crm/property-conditions/route";
+import * as r_crm_property_groups_0a32c1 from "@/app/api/crm/property-groups/route";
 import * as r_crm_property_labels_fe33bb from "@/app/api/crm/property-labels/route";
 import * as r_crm_property_options_e596dd from "@/app/api/crm/property-options/route";
 import * as r_crm_quotas_340c83 from "@/app/api/crm/quotas/route";
@@ -369,6 +370,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/products": r_crm_products_64273a,
   "/api/crm/products/[id]": r_crm_products_id_117a2c,
   "/api/crm/property-conditions": r_crm_property_conditions_75982b,
+  "/api/crm/property-groups": r_crm_property_groups_0a32c1,
   "/api/crm/property-labels": r_crm_property_labels_fe33bb,
   "/api/crm/property-options": r_crm_property_options_e596dd,
   "/api/crm/quotas": r_crm_quotas_340c83,

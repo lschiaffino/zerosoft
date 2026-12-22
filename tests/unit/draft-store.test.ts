@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DRAFT_TRUST_MS, draftsVersion, forgetDraft, knownDraft, localDraft, pickDraft, resetDrafts, savedDraft, settled, subscribeDrafts, typeDraft } from '@/lib/draft-store';
+import { asDraft, DRAFT_TRUST_MS, draftsVersion, forgetDraft, knownDraft, localDraft, pickDraft, resetDrafts, savedDraft, settled, subscribeDrafts, typeDraft } from '@/lib/draft-store';
 
 describe('Borradores al instante: qué se muestra en la fila', () => {
   const now = 1_000_000;
@@ -70,5 +70,15 @@ describe('Borradores al instante: la tienda', () => {
     typeDraft('inbox', 't1', 'hola');
     knownDraft('inbox', 't1', '', 100);
     expect(pickDraft(localDraft('inbox', 't1'), 'hola', 200)).toBe('');
+  });
+});
+
+describe('Un "/comando" a medio escribir no es un borrador', () => {
+  it('"/" solo, o "/palabra" sin nada más, no cuenta', () => {
+    for (const t of ['/', ' / ', '/note', '/assign\n']) expect(asDraft(t)).toBe('');
+  });
+
+  it('con texto después, o con texto antes, sí es un borrador', () => {
+    for (const t of ['/note llamar el lunes', 'lo veo mañana /', 'hola', '', 'https://example.com/a', '/a/b']) expect(asDraft(t)).toBe(t);
   });
 });
