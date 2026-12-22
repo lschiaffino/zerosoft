@@ -16,6 +16,8 @@ interface Team {
   members: string[];
   /** Equipo padre (null = de primer nivel). */
   parentId: string | null;
+  /** Miembros para los que es su equipo principal (los demás lo tienen de equipo extra). */
+  primaryMembers?: string[];
 }
 
 interface Props {
@@ -79,9 +81,25 @@ export default function AccessPanel({ visibility: initialVisibility, teams: init
     return code === 'invalid_parent' || code === 'too_deep' ? t(`access.errors.${code}`) : t('errors.generic');
   }
 
-  async function patchTeam(id: string, patch: Partial<Pick<Team, 'name' | 'members' | 'parentId'>>) {
+  /** El equipo principal de cada persona lo decide el servidor (el elegido, o el más viejo de los suyos). */
+  async function reloadTeams() {
+    const res = await fetch('/api/crm/sales-teams').catch(() => null);
+    if (res?.ok) setTeams(((await res.json()) as { teams: Team[] }).teams);
+  }
+
+  async function patchTeam(id: string, patch: Partial<Pick<Team, 'name' | 'members' | 'parentId'>> & { primaryFor?: string[] }) {
     const before = teams;
-    setTeams((prev) => prev.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+    const { primaryFor, ...local } = patch;
+    setTeams((prev) =>
+      prev.map((x) => {
+        if (primaryFor) {
+          // Optimista: pasa a ser el principal de esas personas y deja de serlo de los demás equipos.
+          const others = (x.primaryMembers ?? []).filter((m) => !primaryFor.includes(m));
+          return x.id === id ? { ...x, ...local, primaryMembers: [...others, ...primaryFor] } : { ...x, primaryMembers: others };
+        }
+        return x.id === id ? { ...x, ...local } : x;
+      }),
+    );
     const res = await fetch(`/api/crm/sales-teams/${id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
@@ -89,10 +107,18 @@ export default function AccessPanel({ visibility: initialVisibility, teams: init
     }).catch(() => null);
     if (!res?.ok) {
       setError(await errorOf(res));
-      // Lo que el servidor no guardó no queda en pantalla (un padre rechazado, sobre todo).
-      if (patch.parentId !== undefined) setTeams(before);
-    } else setError(null);
+      // Lo que el servidor no guardó no queda en pantalla (un padre rechazado o un principal, sobre todo).
+      if (patch.parentId !== undefined || primaryFor) setTeams(before);
+    } else {
+      setError(null);
+      if (patch.members || primaryFor) await reloadTeams();
+    }
   }
+
+  /** Personas en dos o más equipos: eligen su equipo principal (los demás son extra). */
+  const multi = people
+    .map((p) => ({ person: p, mine: ordered.filter((x) => x.members.includes(p.id)) }))
+    .filter((x) => x.mine.length > 1);
 
   async function deleteTeam(id: string) {
     if (!confirm(t('access.deleteTeamConfirm'))) return;
@@ -206,6 +232,39 @@ export default function AccessPanel({ visibility: initialVisibility, teams: init
               );
             })}
           </ul>
+        )}
+        {multi.length > 0 && (
+          <div className="access-primary" data-testid="crm-primary-teams">
+            <p className="section-label">{t('access.primaryTeams')}</p>
+            <p className="muted access-note">{t('access.primaryTeamsDesc')}</p>
+            <ul className="access-primary-list">
+              {multi.map(({ person, mine }) => {
+                const current = mine.find((x) => x.primaryMembers?.includes(person.id))?.id ?? '';
+                return (
+                  <li key={person.id} className="access-primary-row" data-testid="crm-primary-team-row" data-person-id={person.id}>
+                    <label className="access-primary-name" htmlFor={`crm-primary-${person.id}`}>
+                      {person.label}
+                    </label>
+                    <select
+                      id={`crm-primary-${person.id}`}
+                      className="input"
+                      value={current}
+                      onChange={(e) => e.target.value && patchTeam(e.target.value, { primaryFor: [person.id] })}
+                      disabled={!canEdit}
+                      data-testid="crm-primary-team"
+                    >
+                      {!current && <option value="">{t('access.pickPrimary')}</option>}
+                      {mine.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.name}
+                        </option>
+                      ))}
+                    </select>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
         {canEdit && (
           <div className="access-new">

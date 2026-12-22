@@ -899,7 +899,10 @@ export const salesTeamCreateSchema = z.object({
   /** Equipo de venta padre; null lo deja de primer nivel. */
   parentId: id.nullable().optional(),
 });
-export const salesTeamUpdateSchema = salesTeamCreateSchema.partial();
+export const salesTeamUpdateSchema = salesTeamCreateSchema.partial().extend({
+  /** Personas (miembros del equipo) para las que este pasa a ser su equipo principal. */
+  primaryFor: z.array(id).max(200).optional(),
+});
 
 export const assignmentRuleSchema = z.object({
   enabled: z.boolean(),

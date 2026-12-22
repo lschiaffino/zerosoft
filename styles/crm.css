@@ -2971,6 +2971,15 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .access-new { display: flex; flex-wrap: wrap; gap: 8px; max-width: 560px; }
 .access-new > .input { flex: 1 1 180px; min-width: 0; }
 .access-new > select.input { flex: 0 1 200px; width: auto; }
+/* Equipo principal de quien está en varios: nombre y selector en una fila, con línea como la lista de equipos. */
+.access-primary { display: flex; flex-direction: column; gap: 8px; }
+.access-primary-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); max-width: 560px; }
+.access-primary-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.access-primary-name { flex: 1 1 160px; min-width: 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+.access-primary-row select.input { flex: 0 1 220px; width: auto; min-width: 0; }
+@media (max-width: 560px) {
+  .access-primary-row select.input { flex: 1 1 100%; }
+}
 
 /* ---------- Round-robin ---------- */
 .assign-panel { display: flex; flex-direction: column; gap: 18px; }

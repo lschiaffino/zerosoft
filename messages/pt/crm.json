@@ -2909,7 +2909,10 @@
       "invalid_parent": "Uma equipe não pode ficar dentro de si mesma nem de uma de suas subequipes.",
       "too_deep": "As equipes podem ser aninhadas até 5 níveis."
     },
-    "auditLink": "Registro de auditoria: exportações, importações, exclusões em massa e mudanças de configuração"
+    "auditLink": "Registro de auditoria: exportações, importações, exclusões em massa e mudanças de configuração",
+    "primaryTeams": "Equipe principal",
+    "primaryTeamsDesc": "Para quem está em mais de uma equipe de vendas. As outras equipes são extras: continuam dando acesso a esses registros, mas os relatórios por equipe (dashboards e forecast) contam a pessoa só na principal.",
+    "pickPrimary": "Escolha a equipe principal"
   },
   "assignment": {
     "title": "Distribuição de leads",

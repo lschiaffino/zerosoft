@@ -152,7 +152,7 @@ export default async function CrmSettingsPage(props: {
       >
         <AccessPanel
           visibility={visibility}
-          teams={salesTeams.map((x) => ({ id: x.id, name: x.name, members: x.members, parentId: x.parentId }))}
+          teams={salesTeams.map((x) => ({ id: x.id, name: x.name, members: x.members, parentId: x.parentId, primaryMembers: x.primaryMembers }))}
           people={people}
           canEdit={admin}
         />
