@@ -77,8 +77,8 @@ test('editar y borrar por nivel: el admin lo elige, el member ve lo ajeno de sol
   await expect(page.getByTestId('crm-access-delete')).toHaveValue('none');
   // Con "ven solo lo suyo", "todos" y "del equipo" no se pueden elegir para editar.
   await page.getByTestId('visibility-mine').check();
-  await expect(page.getByTestId('crm-access-edit').locator('option[value="all"]')).toBeDisabled();
-  await expect(page.getByTestId('crm-access-edit').locator('option[value="team"]')).toBeDisabled();
+  await expect(page.getByTestId('crm-access-edit').locator('option[value="all"]')).toHaveJSProperty('disabled', true);
+  await expect(page.getByTestId('crm-access-edit').locator('option[value="team"]')).toHaveJSProperty('disabled', true);
   await ok(owner.request.put('/api/crm/visibility', { data: { visibility: 'all' } }));
   await owner.close();
 
