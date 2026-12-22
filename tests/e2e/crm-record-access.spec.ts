@@ -53,6 +53,8 @@ test('editar y borrar por nivel: el admin lo elige, el member ve lo ajeno de sol
   const accept = await personContext(browser, repEmail);
   await ok(accept.request.post('/api/teams/accept', { data: { token } }));
   await accept.close();
+  // Sin onboarding hecho, /app lleva al onboarding y la ficha nunca aparece.
+  await sql("UPDATE users SET onboarded_at = datetime('now') WHERE email = ?", [repEmail]);
   const repId = String((await sql('SELECT id FROM users WHERE email = ?', [repEmail]))[0]?.id);
 
   const theirs = await ok<{ id: string }>(owner.request.post('/api/crm/contacts', { data: { firstName: 'Ajeno', lastName: tag, email: `theirs-${tag}@crm-ra-e2e.test` } }));
