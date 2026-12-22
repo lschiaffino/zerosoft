@@ -232,6 +232,12 @@ export const Forwarded = (p: P) => (
     <path d="M14 5l6 6-6 6M20 11H10a6 6 0 0 0-6 6v1" />
   </Svg>
 );
+/** Flecha curva a la izquierda: responder (el menú de un mensaje). */
+export const ReplyIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M10 5 4 11l6 6M4 11h10a6 6 0 0 1 6 6v1" />
+  </Svg>
+);
 export const MapPin = (p: P) => (
   <Svg {...p}>
     <path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" />

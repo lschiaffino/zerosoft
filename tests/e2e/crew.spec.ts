@@ -95,8 +95,24 @@ test('crear desde el diálogo, ver la terminal y el diff, abrir el PR, compartir
   await expect(page.getByTestId('crew-diff-file')).toHaveCount(1);
   await expect(page.getByTestId('crew-diff-file')).toContainText('README.md');
 
-  // PR con la cuenta de GitHub de la persona.
+  // PR con la cuenta de GitHub de la persona: primero el diálogo con título y descripción (Esc lo cierra sin abrir nada).
   await page.getByTestId('crew-open-pr').click();
+  const prDialog = page.getByTestId('crew-pr-dialog');
+  await expect(prDialog).toBeVisible();
+  await expect(page.getByTestId('crew-pr-title')).toHaveValue(title);
+  await expect(page.getByTestId('crew-pr-body')).toHaveValue('Add a getting started section to the README.');
+  await page.keyboard.press('Escape');
+  await expect(prDialog).toBeHidden();
+  await expect(page.getByTestId('crew-pr-link')).toHaveCount(0);
+  // Redactar desde los cambios llena los campos (el corredor de prueba arma el texto desde la lista de archivos).
+  await page.getByTestId('crew-open-pr').click();
+  await page.getByTestId('crew-pr-write').click();
+  await expect(page.getByTestId('crew-pr-title')).toHaveValue('Update README.md');
+  await expect(page.getByTestId('crew-pr-body')).toHaveValue(/README\.md/);
+  await page.getByTestId('crew-pr-title').fill('Add the getting started section');
+  await page.getByTestId('crew-pr-draft').check();
+  await page.getByTestId('crew-pr-submit').click();
+  await expect(prDialog).toBeHidden();
   await expect(page.getByTestId('crew-pr-link')).toHaveAttribute('href', 'https://github.com/acme/web/pull/101');
 
   // Compartir queda guardado.
@@ -174,6 +190,7 @@ test('seguir con el agente: misma rama, las rondas arriba y los cambios nuevos a
   await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
   const branch = await page.getByTestId('crew-branch').innerText();
   await page.getByTestId('crew-open-pr').click();
+  await page.getByTestId('crew-pr-submit').click();
   await expect(page.getByTestId('crew-pr-link')).toBeVisible();
   await expect(page.getByTestId('crew-push-pr')).toHaveCount(0);
 
@@ -201,8 +218,15 @@ test('seguir con el agente: misma rama, las rondas arriba y los cambios nuevos a
   const seen = await ok<{ task: { round: number; prRound: number; additions: number } }>(page.request.get(`/api/crew/tasks/${task.id}`));
   expect(seen.task).toMatchObject({ round: 1, prRound: 0, additions: 6 });
 
-  // El PR ya estaba abierto: los cambios nuevos suben a la misma rama.
+  // El PR ya estaba abierto: los cambios nuevos suben a la misma rama, con el mensaje del commit para revisar.
   await page.getByTestId('crew-push-pr').click();
+  await expect(page.getByTestId('crew-pr-dialog')).toBeVisible();
+  await expect(page.getByTestId('crew-pr-title')).toHaveValue('Also mention how to run the tests.');
+  await expect(page.getByTestId('crew-pr-draft')).toHaveCount(0);
+  await page.getByTestId('crew-pr-write').click();
+  await expect(page.getByTestId('crew-pr-title')).toHaveValue('Update README.md');
+  await expect(page.getByTestId('crew-pr-body')).toHaveValue('Also mention how to run the tests.');
+  await page.getByTestId('crew-pr-submit').click();
   await expect(page.getByTestId('crew-push-pr')).toHaveCount(0);
   await expect(page.getByTestId('crew-pr-link')).toHaveAttribute('href', 'https://github.com/acme/web/pull/101');
   const after = await ok<{ task: { prRound: number } }>(page.request.get(`/api/crew/tasks/${task.id}`));
@@ -297,6 +321,7 @@ test('checks en rojo y comentarios del PR: se traen, se eligen y salen al agente
   // Sin PR no hay nada que traer.
   await expect(page.getByTestId('crew-pr-feedback')).toHaveCount(0);
   await page.getByTestId('crew-open-pr').click();
+  await page.getByTestId('crew-pr-submit').click();
   await expect(page.getByTestId('crew-pr-link')).toBeVisible();
 
   // Se lee de GitHub solo al pedirlo; arranca con todo elegido.
@@ -477,6 +502,9 @@ test('Crew en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser,
   await waitDone(request, done.id);
   // Con el PR abierto: la tarea muestra lo que dice el PR (se trae al tocar el botón).
   await ok(request.post(`/api/crew/tasks/${done.id}/pr`, { data: {} }));
+  // Sin PR todavía: para mirar el diálogo de abrirlo.
+  const noPr = await createTask(request, { title: `Looks PR dialog ${uid()}`, prompt: 'Add a getting started section to the README.' });
+  await waitDone(request, noPr.id);
   const pages: Array<{ url: string; tab?: string }> = [
     { url: '/en/app/crew' },
     { url: `/en/app/crew/t/${done.id}` },
@@ -514,6 +542,15 @@ test('Crew en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser,
         await expect(page.locator('html')).toHaveAttribute('data-look', look);
         await check(page, `crew ${look} ${theme} ${phone ? 390 : 1280} ${url}${tab ? ` ${tab}` : ''}`, { tap: phone });
       }
+      // El diálogo de abrir el PR, con el texto redactado desde los cambios.
+      await page.goto(`/en/app/crew/t/${noPr.id}`, { waitUntil: 'domcontentloaded' });
+      await settle(page);
+      await page.getByTestId('crew-open-pr').click();
+      await page.getByTestId('crew-pr-write').click();
+      await expect(page.getByTestId('crew-pr-title')).toHaveValue('Update README.md');
+      await check(page, `crew ${look} ${theme} ${phone ? 390 : 1280} pr dialog`, { tap: phone });
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('crew-pr-dialog')).toBeHidden();
       // El diálogo de tarea nueva: también sin scroll lateral, y Esc lo cierra.
       await page.goto('/en/app/crew?new=1', { waitUntil: 'domcontentloaded' });
       await settle(page);

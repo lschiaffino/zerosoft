@@ -1112,7 +1112,20 @@
     "save": "Salvar",
     "saved": "Salvo",
     "error": "Não foi possível salvar. Tente de novo.",
-    "adminOnly": "Só os donos da equipe e os admins do workspace mudam os cycles automáticos."
+    "adminOnly": "Só os donos da equipe e os admins do workspace mudam os cycles automáticos.",
+    "cooldown": "Pausa",
+    "noCooldown": "Sem pausa",
+    "cooldownHelp": "Tempo livre entre ciclos. Durante a pausa não há ciclo em andamento e o que não terminou passa para o próximo.",
+    "upcoming": "Próximos ciclos",
+    "upcomingHelp": "Quantos ciclos futuros manter criados com antecedência.",
+    "replanHelp": "Ao salvar, os próximos ciclos são reagendados com estes valores; as issues vão junto e os ciclos vazios que sobrarem são apagados.",
+    "startDay": "Dia de início",
+    "anyDay": "Qualquer dia",
+    "startDayHelp": "Os ciclos começam nesse dia da semana. O primeiro pode ser mais curto para se alinhar.",
+    "autoAdd": "Adicionar ao ciclo em andamento",
+    "addStarted": "Issues que passam a iniciado",
+    "addCompleted": "Issues que passam a concluído",
+    "autoAddHelp": "Só as issues sem ciclo, e só se houver um ciclo em andamento."
   },
   "templates": {
     "default": "Padrão",

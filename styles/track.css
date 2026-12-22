@@ -721,6 +721,34 @@ dialog.ui-drawer.track-drawer {
   border-bottom: 1px solid var(--line);
 }
 
+/* El interruptor con un blanco de 40px (se toca con el dedo a 390) y solo
+   tan ancho como su texto: el espacio vacío a la derecha no lo cambia. */
+.track-auto-cycles > .ui-switch {
+  align-self: flex-start;
+  min-height: 40px;
+}
+
+/* Auto-agregar al cycle en curso: dos casillas con blanco de 40px, sin el marco del fieldset. */
+.track-auto-cycles-add {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.track-auto-cycles-add > .ui-check {
+  align-self: flex-start;
+  align-items: center;
+  min-height: 40px;
+}
+
+.track-auto-cycles-add > .ui-check input[type='checkbox'] {
+  margin: 0;
+}
+
 .track-auto-cycles > .ui-help:empty {
   display: none;
 }

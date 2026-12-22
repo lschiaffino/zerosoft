@@ -7,10 +7,11 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import { canFollowUp, canPushPr, cleanNotes, isActive, LIMITS, type DiffNote, type PrFeedback as Feedback, type TaskCost, type TaskDto, type TurnDto } from '@/lib/crew/types';
+import { canFollowUp, canPushPr, cleanNotes, clip, isActive, LIMITS, titleFromPrompt, type DiffNote, type PrFeedback as Feedback, type TaskCost, type TaskDto, type TurnDto } from '@/lib/crew/types';
 import { api, StatusMark, useAgo, useErrorText, useUsd } from './ui';
 import DiffView from './DiffView';
 import PrFeedback from './PrFeedback';
+import PrDialog, { type PrSubmit } from './PrDialog';
 
 type Tab = 'terminal' | 'changes';
 type Diff = { patch: string; truncated: boolean; files: Array<{ path: string; status: string }> };
@@ -30,7 +31,7 @@ export interface CrewTrackIssue {
   identifier: string;
 }
 
-export default function CrewTask({ initial, trackIssue = null }: { initial: FullTask; trackIssue?: CrewTrackIssue | null }) {
+export default function CrewTask({ initial, trackIssue = null, prText = false }: { initial: FullTask; trackIssue?: CrewTrackIssue | null; prText?: boolean }) {
   const t = useTranslations('crew');
   const usd = useUsd();
   const router = useRouter();
@@ -52,6 +53,8 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
   const [notes, setNotes] = useState<DiffNote[]>([]);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [prOpen, setPrOpen] = useState(false);
+  const [prError, setPrError] = useState('');
   const followRef = useRef<HTMLTextAreaElement>(null);
   const termRef = useRef<HTMLPreElement>(null);
   const stick = useRef(true);
@@ -198,14 +201,33 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
     stick.current = true;
   };
 
+  // Abrir el PR o subirle los cambios: primero el diálogo con el título y la descripción (o el mensaje del commit).
+  const openPrDialog = () => {
+    setPrError('');
+    setError('');
+    setPrOpen(true);
+  };
+  const submitPr = async (input: PrSubmit) => {
+    setBusy('pr');
+    setPrError('');
+    const r = await api<{ task?: TaskDto }>(`/api/crew/tasks/${task.id}/pr`, { method: 'POST', json: input });
+    setBusy(null);
+    if (!r.ok) {
+      setPrError(errorText(r.data.error));
+      return;
+    }
+    if (r.data.task) setTask((cur) => ({ ...cur, ...r.data.task }));
+    setPrOpen(false);
+  };
+
   const notesOn = canFollowUp(task);
   const canPr = task.mine && task.status === 'done' && task.filesChanged > 0 && !task.prUrl;
   const canPush = canPushPr(task);
   const actions = task.mine ? (
     <div className="cw-actions">
       {canPush && (
-        <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => void act('pr', `/api/crew/tasks/${task.id}/pr`, { method: 'POST', json: {} })} data-testid="crew-push-pr">
-          {busy === 'pr' ? t('task.pushingPr') : t('task.pushPr')}
+        <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={openPrDialog} aria-haspopup="dialog" data-testid="crew-push-pr">
+          {t('task.pushPr')}
         </button>
       )}
       {task.prUrl ? (
@@ -213,8 +235,8 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
           {t('task.viewPr', { n: task.prNumber ?? 0 })}
         </a>
       ) : canPr ? (
-        <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => void act('pr', `/api/crew/tasks/${task.id}/pr`, { method: 'POST', json: {} })} data-testid="crew-open-pr">
-          {busy === 'pr' ? t('task.openingPr') : t('task.openPr')}
+        <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={openPrDialog} aria-haspopup="dialog" data-testid="crew-open-pr">
+          {t('task.openPr')}
         </button>
       ) : null}
       {active && (
@@ -552,6 +574,19 @@ export default function CrewTask({ initial, trackIssue = null }: { initial: Full
           {t('errors.too_many_follow_ups')}
         </p>
       ))}
+      {prOpen && (
+        <PrDialog
+          taskId={task.id}
+          kind={task.prUrl ? 'commit' : 'pr'}
+          initialTitle={task.prUrl ? titleFromPrompt(task.currentPrompt || task.title) : task.title}
+          initialBody={task.prUrl ? '' : clip(task.prompt, 3000)}
+          canWrite={prText}
+          busy={busy === 'pr'}
+          error={prError}
+          onSubmit={(input) => void submitPr(input)}
+          onClose={() => setPrOpen(false)}
+        />
+      )}
       <ConfirmDialog
         open={confirmDelete}
         danger

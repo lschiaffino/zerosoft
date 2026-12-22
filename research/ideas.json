@@ -4310,7 +4310,9 @@
     "title": "Lines: Send contact cards (vCard) from a chat",
     "description": "Periskope's mobile app added contact card and poll messages to the composer (https://apps.apple.com/ca/app/periskope-whatsapp-operations/id6759709309). Lines sends polls but has no contact card: the attach menu in components/groups/ChatThread.tsx has no contact option and the provider layer has no vCard message type. Teams share the person in charge of an account with a client all the time. First scope: pick a CRM contact or a workspace person in the attach menu and send it as a WhatsApp contact card on WAHA and Evolution numbers.",
     "product": "groups",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-11-15-wa-attach-menu"
   },
   {
     "title": "Lines: Scheduled exports of chats, tickets and tasks",

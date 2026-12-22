@@ -130,14 +130,16 @@ export function seesEverything(viewer: Viewer): boolean {
   return roleAtLeast(viewer.role, 'admin') || viewer.personId === viewer.workspaceId;
 }
 
-/** Pipelines de deals limitados a otras personas o equipos (vacío para owners y admins). */
+/** Pipelines de deals limitados a otras personas o equipos, ni a un subequipo de los suyos (vacío para owners y admins). */
 export async function hiddenPipelineIds(viewer: Viewer, db: Db = getDb()): Promise<string[]> {
   if (seesEverything(viewer)) return [];
   const rows = (await db
     .prepare("SELECT id, access_rule FROM crm_pipelines WHERE user_id = ? AND access_rule != ''")
     .all(viewer.workspaceId)) as Array<{ id: string; access_rule: string }>;
   if (!rows.length) return [];
-  const teams = await salesTeamIdsOf(viewer.workspaceId, viewer.personId, db);
+  // Como HubSpot: un pipeline limitado a un subequipo también lo ven los equipos padre de ese subequipo
+  // (sus equipos y todos los de abajo, lib/crm-team-tree.ts). Nunca sube: un subequipo no ve lo del padre.
+  const teams = await visibleSalesTeamIds(viewer.workspaceId, viewer.personId, db);
   return rows.filter((r) => !canAccessPipeline(accessRuleOf(r), viewer.personId, teams)).map((r) => r.id);
 }
 

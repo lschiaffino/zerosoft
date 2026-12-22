@@ -892,6 +892,7 @@
       "rotate_owner": "Rotate owner",
       "create_deal": "Create a deal",
       "create_ticket": "Create a ticket",
+      "create_record": "Create a record",
       "remove_from_list": "Remove from list",
       "copy_property": "Copy property value"
     },
@@ -1205,6 +1206,30 @@
       "noPriority": "No priority",
       "hint": "The ticket is associated with the contact, company and deal of the enrolled record, and gets the record owner."
     },
+    "createRecord": {
+      "object": "Object",
+      "customObject": "Custom object",
+      "objects": {
+        "contact": "Contact",
+        "company": "Company",
+        "lead": "Lead",
+        "custom": "Custom object record"
+      },
+      "email": "Email",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "companyName": "Company name",
+      "domain": "Domain",
+      "leadName": "Lead name",
+      "leadNameHint": "Optional. Empty, the lead takes the name of the contact or the company. Accepts contact, company and deal variables.",
+      "recordName": "Record name",
+      "hints": {
+        "contact": "The contact is associated with the company of the enrolled record (and with its deal, if the record is a deal) and gets the record owner. If another contact already has the email, nothing is created and the action log shows it.",
+        "company": "The company is associated with the enrolled contact or deal and gets the record owner.",
+        "lead": "The lead goes to the first open lead stage, associated with the contact and company of the enrolled record, with the record owner.",
+        "custom": "The record is associated with the contact, company and deal of the enrolled record and gets the record owner."
+      }
+    },
     "webhookSecret": "Signing secret",
     "webhookSecretHint": "Each request carries a zerosoft-signature header with the send time (t) and an HMAC-SHA256 of the time, a dot and the body, made with this secret (v1). Only owners and admins see it.",
     "webhookSignedHint": "Requests are signed with the zerosoft-signature header. Fields hidden from anyone in the workspace are never sent.",
@@ -1290,7 +1315,16 @@
       "noneHint": "Records that match no branch follow this one.",
       "empty": "Add at least one branch.",
       "hint": "Branches are checked in order and the record follows the first one that matches. Actions below choose the branch they run in.",
-      "criteriaHint": "Branches are checked in order and the record follows the first one that matches. Each branch looks at its own property, on the record or its contact, company or deal. Actions below choose the branch they run in."
+      "criteriaHint": "Branches are checked in order and the record follows the first one that matches. Each branch looks at its own properties, on the record or its contact, company or deal, and can join several conditions with AND or OR. Actions below choose the branch they run in.",
+      "join": "Conditions in this branch",
+      "joins": {
+        "and": "All must match (AND)",
+        "or": "Any can match (OR)",
+        "andShort": "And",
+        "orShort": "Or"
+      },
+      "addCondition": "Add condition",
+      "removeCondition": "Remove condition {n} of branch {path}"
     }
   },
   "history": {
@@ -3170,7 +3204,7 @@
       "backHint": "Once a contact or company reaches one of these stages, it can't go back to an earlier one."
     },
     "access": "Who can see this pipeline",
-    "accessHint": "Limit the pipeline to some people or sales teams. Everyone else won't see it or its deals anywhere (board, lists, reports, search, the API), and can't create or move deals into it. Owners and admins always see every pipeline. Deals already in it stay as they are.",
+    "accessHint": "Limit the pipeline to some people or sales teams. The parent teams of a chosen team see it too. Everyone else won't see it or its deals anywhere (board, lists, reports, search, the API), and can't create or move deals into it. Owners and admins always see every pipeline. Deals already in it stay as they are.",
     "accessMode": {
       "everyone": "Everyone",
       "some": "Only chosen people and teams"
@@ -3179,9 +3213,10 @@
     "accessTeams": "Sales teams who can see it",
     "accessNoTeams": "No sales teams yet. Create them in Settings › Access.",
     "accessAdminsOnly": "Nobody chosen: only owners and admins see this pipeline.",
-    "closeDate": "Close date when a deal is won or lost",
+    "closeDate": "Close date when a deal is won, lost or reopened",
     "closeDateToggle": "Set the close date to today when a deal is won or lost",
-    "closeDateHint": "When a deal moves to a won or lost stage, its close date changes to that day, so reports by close date count it when it really closed. Reopening the deal keeps the date. A close date typed while moving the deal is kept."
+    "closeDateReopenToggle": "Clear the close date when a won or lost deal is reopened",
+    "closeDateHint": "When a deal moves to a won or lost stage, its close date changes to that day, so reports by close date count it when it really closed. Reopening the deal keeps the date, unless you turn on the second option. A close date typed while moving the deal is kept."
   },
   "stageRules": {
     "fields": {

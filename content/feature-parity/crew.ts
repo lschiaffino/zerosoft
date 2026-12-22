@@ -24,7 +24,7 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-20',
+  lastReviewed: '2026-12-21',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -90,8 +90,12 @@ const parity: ProductParity = {
         'Uma nota em qualquer linha do diff, enviada com o próximo acompanhamento no mesmo branch, com ou sem texto',
       ],
     }),
-    row('commit-message', 'review', ['Drafted commit message and PR description', 'Mensaje de commit y descripción del PR redactados', 'Mensagem de commit e descrição do PR redigidas'], 'partial', {
-      detail: ['The PR uses the task title and the prompt. Nothing is drafted from the diff yet', 'El PR usa el título de la tarea y el pedido. Todavía no se redacta desde el diff', 'O PR usa o título da tarefa e o pedido. Ainda não é redigido a partir do diff'],
+    row('commit-message', 'review', ['Drafted commit message and PR description', 'Mensaje de commit y descripción del PR redactados', 'Mensagem de commit e descrição do PR redigidas'], 'have', {
+      detail: [
+        'The model writes the PR title and description, or the commit message of a follow-up, from the diff; you review and edit them before opening or pushing',
+        'El modelo redacta el título y la descripción del PR, o el mensaje del commit de un seguimiento, desde el diff; los revisás y editás antes de abrir o subir',
+        'O modelo escreve o título e a descrição do PR, ou a mensagem do commit de um acompanhamento, a partir do diff; você revisa e edita antes de abrir ou enviar',
+      ],
     }),
     row('ci-feedback', 'review', ['Send failing checks or review comments back to the agent', 'Mandar checks en rojo o comentarios del review al agente', 'Enviar checks falhando ou comentários do review ao agente'], 'have', {
       weight: 2,

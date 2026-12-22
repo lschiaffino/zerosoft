@@ -282,6 +282,11 @@ const parity: ProductParity = {
       id: 'cycles',
       area: 'planning',
       label: { en: 'Cycles with automatic cadence and rollover', es: 'Cycles con cadencia automática y rollover', pt: 'Cycles com cadência automática e rollover' },
+      detail: {
+        en: 'Automatic cycles per team as in Linear: length (1 to 8 weeks), start day of the week, name, cooldown between cycles (none to 4 weeks) and how many upcoming cycles to keep created (1 to 8); changing them reschedules the upcoming cycles with their issues; unfinished work rolls into the current cycle, or into the next one during a cooldown; issues without a cycle that move to started or completed can join the current cycle',
+        es: 'Cycles automáticos por team como en Linear: duración (1 a 8 semanas), día de inicio de la semana, nombre, enfriamiento entre cycles (ninguno a 4 semanas) y cuántos próximos tener creados (1 a 8); al cambiarlos se vuelven a fechar los próximos con sus issues; lo sin terminar pasa al cycle en curso, o al siguiente durante el enfriamiento; los issues sin cycle que pasan a empezado o terminado pueden entrar solos al cycle en curso',
+        pt: 'Cycles automáticos por time como no Linear: duração (1 a 8 semanas), dia de início da semana, nome, pausa entre cycles (nenhuma a 4 semanas) e quantos próximos manter criados (1 a 8); ao mudá-los os próximos são reagendados com as issues; o que não terminou passa para o cycle em andamento, ou para o próximo durante a pausa; as issues sem cycle que passam a iniciado ou concluído podem entrar sozinhas no cycle em andamento',
+      },
       status: 'have',
       competitorHas: true,
       weight: 2,
