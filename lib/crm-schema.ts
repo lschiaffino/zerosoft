@@ -1059,3 +1059,22 @@ export const propertyOptionsSchema = z.discriminatedUnion('action', [
   }),
   z.object({ action: z.literal('reorder'), property: optionProperty, values: z.array(optionValue).min(1).max(100) }),
 ]);
+
+const propertyGroupEntity = z.enum(['contacts', 'companies', 'deals', 'leads', 'tickets']);
+
+/** Grupos de propiedades (lib/crm-property-groups.ts): renombrar o mover un lugar (una cosa por vez). */
+export const propertyGroupPatchSchema = z
+  .object({
+    entity: propertyGroupEntity,
+    name: z.string().trim().min(1).max(80),
+    rename: z.string().trim().min(1).max(80).optional(),
+    move: z.enum(['up', 'down']).optional(),
+  })
+  .refine((v) => (v.rename === undefined) !== (v.move === undefined), { message: 'one_action' });
+
+/** Borrar un grupo: sus propiedades pasan a `moveTo` (otro grupo) o quedan sin grupo. */
+export const propertyGroupDeleteSchema = z.object({
+  entity: propertyGroupEntity,
+  name: z.string().trim().min(1).max(80),
+  moveTo: z.string().trim().max(80).optional(),
+});
