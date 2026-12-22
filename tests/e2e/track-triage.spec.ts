@@ -100,7 +100,7 @@ test.describe('Track T3: triage', () => {
 
   test.describe('SLAs en días hábiles', () => {
     // La zona del navegador decide de qué fin de semana se habla: fija, para no depender de la máquina.
-    test.use({ timezoneId: 'America/Argentina/Buenos_Aires' });
+    test.use({ timezoneId: 'Asia/Tokyo' });
 
     test('se prenden con la zona del navegador y se ven en los cinco aspectos', async ({ page, request }) => {
       const { project } = await setup(request);
@@ -116,9 +116,9 @@ test.describe('Track T3: triage', () => {
       const saved = page.waitForResponse((r) => r.url().includes('/triage-settings') && r.request().method() === 'PATCH');
       await business.check();
       expect((await saved).ok()).toBeTruthy();
-      await expect(page.getByTestId('track-sla-business-days-help')).toContainText('America/Argentina/Buenos_Aires');
+      await expect(page.getByTestId('track-sla-business-days-help')).toContainText('Asia/Tokyo');
       const settings = await ok<{ slaBusinessDays: boolean; slaTimeZone: string }>(request.get(`/api/track/projects/${project.id}/triage-settings`));
-      expect(settings).toMatchObject({ slaBusinessDays: true, slaTimeZone: 'America/Argentina/Buenos_Aires' });
+      expect(settings).toMatchObject({ slaBusinessDays: true, slaTimeZone: 'Asia/Tokyo' });
 
       // Una zona inventada por API: 400 y nada cambia.
       const bad = await request.patch(`/api/track/projects/${project.id}/triage-settings`, { data: { slaTimeZone: 'Nowhere/City' } });
