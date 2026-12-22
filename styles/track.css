@@ -728,6 +728,27 @@ dialog.ui-drawer.track-drawer {
   min-height: 40px;
 }
 
+/* Auto-agregar al cycle en curso: dos casillas con blanco de 40px, sin el marco del fieldset. */
+.track-auto-cycles-add {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.track-auto-cycles-add > .ui-check {
+  align-self: flex-start;
+  align-items: center;
+  min-height: 40px;
+}
+
+.track-auto-cycles-add > .ui-check input[type='checkbox'] {
+  margin: 0;
+}
+
 .track-auto-cycles > .ui-help:empty {
   display: none;
 }

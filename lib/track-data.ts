@@ -52,7 +52,7 @@ import { notifyTrackEvent } from './track-events';
 import { cycleChanges, emitCycleEvent, type TrackEventsOpt } from './track-flow-events';
 import { currentTrackViewer, projectVisibleTo, trackEventAudience, trackVisibleExpr, trackVisibleSql } from './track-access';
 import { ISSUE_CUSTOMERS_SQL, ISSUE_REVENUE_SQL, issueOrderBy, issueSearchClause, labelIdLike, type IssueSort } from './track-views';
-import { defaultIssueStatus } from './track-tasks';
+import { activeCycle, defaultIssueStatus } from './track-tasks';
 
 // ---------- Tipos públicos ----------
 
@@ -597,6 +597,18 @@ export async function updateProject(
   if (payload.cycleUpcoming !== undefined) {
     fields.push('cycle_upcoming = ?');
     args.push(payload.cycleUpcoming);
+  }
+  if (payload.cycleStartDay !== undefined) {
+    fields.push('cycle_start_day = ?');
+    args.push(payload.cycleStartDay);
+  }
+  if (payload.cycleAddStarted !== undefined) {
+    fields.push('cycle_add_started = ?');
+    args.push(payload.cycleAddStarted ? 1 : 0);
+  }
+  if (payload.cycleAddCompleted !== undefined) {
+    fields.push('cycle_add_completed = ?');
+    args.push(payload.cycleAddCompleted ? 1 : 0);
   }
   if (payload.autoCloseParent !== undefined) {
     fields.push('auto_close_parent = ?');
@@ -1759,6 +1771,12 @@ export async function updateIssue(
   const db = getDb();
   const existing = await getIssue(id);
   if (!existing) return undefined;
+  // Como Linear: un issue sin cycle que pasa a empezado o terminado entra al
+  // cycle en curso si el team lo pide (sin uno en curso, queda como está).
+  if (payload.statusId && payload.statusId !== existing.status_id && payload.cycleId === undefined && !existing.cycle_id) {
+    const autoCycleId = await autoAddCycleId(existing.project_id, payload.statusId);
+    if (autoCycleId) payload = { ...payload, cycleId: autoCycleId };
+  }
 
   const fields: string[] = [];
   const args: Array<string | number | null> = [];
@@ -2023,6 +2041,18 @@ export async function updateIssue(
     });
   }
   return updated;
+}
+
+/** El cycle en curso al que entra un issue que pasa a `statusId`, si el team auto-agrega empezados o terminados. */
+async function autoAddCycleId(projectId: string, statusId: string): Promise<string | null> {
+  const project = await getProject(projectId);
+  if (!project || (!project.cycle_add_started && !project.cycle_add_completed)) return null;
+  const status = await getStatus(statusId);
+  if (!status) return null;
+  const wants =
+    (status.category === 'in_progress' && Boolean(project.cycle_add_started)) || (status.category === 'done' && Boolean(project.cycle_add_completed));
+  if (!wants) return null;
+  return activeCycle(await listCycles(projectId), new Date().toISOString().slice(0, 10))?.id ?? null;
 }
 
 function isClosedCategory(c: string | null | undefined): boolean {

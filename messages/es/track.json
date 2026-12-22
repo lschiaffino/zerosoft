@@ -1118,7 +1118,14 @@
     "cooldownHelp": "Tiempo libre entre ciclos. Mientras dura no hay ciclo en curso y lo sin terminar pasa al siguiente.",
     "upcoming": "Ciclos próximos",
     "upcomingHelp": "Cuántos ciclos futuros tener creados por adelantado.",
-    "replanHelp": "Al guardar, los ciclos próximos se vuelven a fechar con estos valores; sus issues van con ellos y los vacíos que sobren se borran."
+    "replanHelp": "Al guardar, los ciclos próximos se vuelven a fechar con estos valores; sus issues van con ellos y los vacíos que sobren se borran.",
+    "startDay": "Día de inicio",
+    "anyDay": "Cualquier día",
+    "startDayHelp": "Los ciclos empiezan ese día de la semana. El primero puede ser más corto para alinearse.",
+    "autoAdd": "Agregar al ciclo en curso",
+    "addStarted": "Issues que pasan a empezado",
+    "addCompleted": "Issues que pasan a terminado",
+    "autoAddHelp": "Solo los issues sin ciclo, y solo si hay un ciclo en curso."
   },
   "templates": {
     "default": "Por defecto",

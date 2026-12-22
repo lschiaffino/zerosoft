@@ -44,7 +44,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   // Slug (cambia los identificadores y rompe GitHub), archivar, triage y
   // cycles automáticos son configuración delicada: solo dueños del team o
   // admins. Nombre, ícono y lo demás, según el permiso de ajustes del team.
-  const { slug, status, triageEnabled, cycleAuto, cycleWeeks, cycleName, cycleCooldown, cycleUpcoming, autoCloseParent, autoCloseChildren, estimateScale, parentId, ...rest } = parsed.data;
+  const { slug, status, triageEnabled, cycleAuto, cycleWeeks, cycleName, cycleCooldown, cycleUpcoming, cycleStartDay, cycleAddStarted, cycleAddCompleted, autoCloseParent, autoCloseChildren, estimateScale, parentId, ...rest } = parsed.data;
   const adminOnly =
     (slug !== undefined && slug !== project.slug) ||
     (status !== undefined && status !== project.status) ||
@@ -54,6 +54,9 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     (cycleName !== undefined && cycleName !== project.cycle_name) ||
     (cycleCooldown !== undefined && cycleCooldown !== (project.cycle_cooldown ?? 0)) ||
     (cycleUpcoming !== undefined && cycleUpcoming !== (project.cycle_upcoming ?? 1)) ||
+    (cycleStartDay !== undefined && cycleStartDay !== (project.cycle_start_day ?? null)) ||
+    (cycleAddStarted !== undefined && cycleAddStarted !== Boolean(project.cycle_add_started)) ||
+    (cycleAddCompleted !== undefined && cycleAddCompleted !== Boolean(project.cycle_add_completed)) ||
     (autoCloseParent !== undefined && autoCloseParent !== Boolean(project.auto_close_parent)) ||
     (autoCloseChildren !== undefined && autoCloseChildren !== Boolean(project.auto_close_children)) ||
     (estimateScale !== undefined && estimateScale !== (project.estimate_scale ?? 'fibonacci')) ||
@@ -89,12 +92,15 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     cycleName,
     cycleCooldown,
     cycleUpcoming,
+    cycleStartDay,
+    cycleAddStarted,
+    cycleAddCompleted,
     autoCloseParent,
     autoCloseChildren,
     estimateScale,
     ...rest,
   });
-  // Al cambiar la duración, el enfriamiento o cuántos próximos, los próximos
+  // Al cambiar la duración, el enfriamiento, cuántos próximos o el día de inicio, los próximos
   // vacíos se reprograman (como en Linear); al activarlos se crean ya los que
   // faltan.
   const today = new Date().toISOString().slice(0, 10);
@@ -102,7 +108,8 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     Boolean(project.cycle_auto) &&
     ((cycleWeeks !== undefined && cycleWeeks !== (project.cycle_weeks ?? 2)) ||
       (cycleCooldown !== undefined && cycleCooldown !== (project.cycle_cooldown ?? 0)) ||
-      (cycleUpcoming !== undefined && cycleUpcoming !== (project.cycle_upcoming ?? 1)));
+      (cycleUpcoming !== undefined && cycleUpcoming !== (project.cycle_upcoming ?? 1)) ||
+      (cycleStartDay !== undefined && cycleStartDay !== (project.cycle_start_day ?? null)));
   if (updated?.cycle_auto && replan) {
     await rescheduleAutoCycles(updated, today);
     updated = await getProject(params.id);
