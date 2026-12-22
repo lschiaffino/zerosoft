@@ -98,6 +98,13 @@ test('workflow de tickets: disparador, filtro y acción sobre el ticket; corre y
   const runs = page.getByTestId('workflow-runs');
   await expect(runs.locator(`a[href$="/app/crm/tickets/${byEmail.id}"]`)).toBeVisible(NAV);
   await expect(runs.locator(`a[href$="/app/crm/tickets/${byPhone.id}"]`)).toHaveCount(0);
+
+  // La ficha del ticket lista el workflow en el que entró; la del otro, ninguno.
+  await page.goto(`/en/app/crm/tickets/${byEmail.id}`);
+  await expect(page.getByTestId('record-workflows').locator(`a[href$="/app/crm/workflows/${wf.id}"]`)).toBeVisible(NAV);
+  await page.goto(`/en/app/crm/tickets/${byPhone.id}`);
+  await expect(page.getByTestId('ticket-stage-badge')).toBeVisible(NAV);
+  await expect(page.locator(`a[href$="/app/crm/workflows/${wf.id}"]`)).toHaveCount(0);
   await ctx.close();
 
   for (const look of LOOKS) {

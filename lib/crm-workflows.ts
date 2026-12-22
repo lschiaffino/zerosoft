@@ -882,7 +882,7 @@ export interface RecordEnrollment {
  */
 export async function listRecordEnrollments(
   workspaceId: string,
-  entity: RecordEntity,
+  entity: RecordEntity | 'ticket',
   recordId: string,
   limit = 20,
   /** Quien mira: no salen los workflows que nombran un campo que tiene oculto. */

@@ -2,7 +2,9 @@ import { getTranslations } from 'next-intl/server';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
-import { requireUser } from '@/lib/session';
+import { isWorkspaceAdmin, requireUser } from '@/lib/session';
+import { listRecordEnrollments } from '@/lib/crm-workflows';
+import RecordWorkflows from '@/components/crm/RecordWorkflows';
 import { canSeeOwner, scopeAnd, sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { getDb } from '@/lib/db';
@@ -240,6 +242,9 @@ export default async function TicketPage(props: {
     </>
   );
 
+  // Workflows de tickets en los que entró (como la tarjeta de contactos, empresas y deals).
+  const workflowEnrollments = await listRecordEnrollments(user.id, 'ticket', ticket.id, 20, viewer);
+
   // ---------- Derecha: contacto, empresa y negocio del ticket ----------
   const contactName = (c: { first_name: string; last_name: string; email: string }) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
   const contactFull = !!ticket.contact_id || !!ticket.contact_private;
@@ -289,6 +294,9 @@ export default async function TicketPage(props: {
           full={dealFull}
           testId="ticket-assoc-deal"
         />
+      </RecordCard>
+      <RecordCard id="ticket.workflows" label={t('workflows.recordCard.title')} count={workflowEnrollments.length}>
+        <RecordWorkflows enrollments={workflowEnrollments} canEdit={isWorkspaceAdmin(user)} />
       </RecordCard>
     </>
   );
