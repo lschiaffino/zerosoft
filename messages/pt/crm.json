@@ -874,7 +874,11 @@
       "score_changed": "Lead score mudou",
       "company_created": "Empresa criada",
       "company_updated": "Empresa atualizada",
-      "criteria_met": "O registro cumpre os critérios"
+      "criteria_met": "O registro cumpre os critérios",
+      "ticket_created": "Ticket criado",
+      "ticket_updated": "Propriedade do ticket alterada",
+      "ticket_stage_changed": "Etapa do ticket alterada",
+      "ticket_closed": "Ticket fechado"
     },
     "actionTypes": {
       "send_email": "Enviar e-mail",
@@ -968,7 +972,8 @@
       "email": "Email e reuniões",
       "other": "Outros",
       "companies": "Empresas",
-      "criteria": "Critérios"
+      "criteria": "Critérios",
+      "tickets": "Tickets"
     },
     "templates": {
       "copy": {
@@ -1036,13 +1041,14 @@
     "entities": {
       "contact": "Contato",
       "company": "Empresa",
-      "deal": "Deal"
+      "deal": "Deal",
+      "ticket": "Ticket"
     },
     "toContact": "O contato do registro",
     "toOther": "Outro endereço",
     "toAddress": "Endereço",
     "toAddressHint": "Um email fixo ou uma variável com um email do contato.",
-    "variablesHint": "Aceita variáveis do contato, da empresa e do deal.",
+    "variablesHint": "Aceita variáveis do contato, da empresa e do deal, e nos workflows de tickets as do ticket: ticket.name, ticket.priority, ticket.source e ticket.custom.chave, entre chaves duplas.",
     "taskTitle": "Título da tarefa",
     "owner": "Responsável",
     "ownerDefault": "O dono do registro",

@@ -9,8 +9,24 @@
 export const BRANCH_OPS = ['equals', 'not_equals', 'contains', 'gt', 'lt', 'is_set', 'is_not_set'] as const;
 export type BranchOp = (typeof BRANCH_OPS)[number];
 
-export const CONDITION_ENTITIES = ['contact', 'company', 'deal'] as const;
+/**
+ * Entidades de una condición. 'ticket' solo vale en workflows de tickets (el
+ * ticket inscripto): sin ticket en el evento, la condición no se cumple. Los
+ * tickets no tienen listas ni el disparador por criterios.
+ */
+export const CONDITION_ENTITIES = ['contact', 'company', 'deal', 'ticket'] as const;
 export type ConditionEntity = (typeof CONDITION_ENTITIES)[number];
+
+/** Entidades con listas y con el disparador "cumple los criterios". */
+export const CRITERIA_ENTITIES = ['contact', 'company', 'deal'] as const;
+export type CriteriaEntity = (typeof CRITERIA_ENTITIES)[number];
+
+/** Disparadores de los workflows de tickets (como los "Ticket-based workflows" de HubSpot). */
+export const TICKET_TRIGGERS = ['ticket_created', 'ticket_updated', 'ticket_stage_changed', 'ticket_closed'] as const;
+
+export function isTicketTrigger(type: string): boolean {
+  return (TICKET_TRIGGERS as readonly string[]).includes(type);
+}
 
 /** Una condición sobre una propiedad del registro (filtro de inscripción o si/si no). */
 export interface EnrollCondition {
@@ -79,6 +95,7 @@ export function isListCondition(c: Pick<EnrollCondition, 'field'>): boolean {
 
 /** Objeto de las listas que puede mirar una condición sobre esa entidad. */
 export function listEntityFor(entity: ConditionEntity): 'contacts' | 'companies' | 'deals' {
+  // Un ticket no tiene listas (parseCondition descarta esa condición): nunca llega acá.
   return entity === 'company' ? 'companies' : entity === 'deal' ? 'deals' : 'contacts';
 }
 
@@ -88,9 +105,9 @@ export function parseCondition(v: unknown): EnrollCondition | null {
   const field = str(v.field).trim().slice(0, 100);
   if (!field) return null;
   if (field === LIST_FIELD) {
-    // Solo "es miembro" o "no es miembro", y siempre con una lista.
+    // Solo "es miembro" o "no es miembro", y siempre con una lista (los tickets no tienen listas).
     const listId = str(v.value).trim().slice(0, 100);
-    if (!listId) return null;
+    if (!listId || entity === 'ticket') return null;
     const out: EnrollCondition = { entity, field, op: str(v.op) === 'not_equals' ? 'not_equals' : 'equals', value: listId };
     const g = Number(v.group);
     if (Number.isInteger(g) && g > 0 && g < MAX_FILTER_GROUPS) out.group = g;
@@ -311,6 +328,7 @@ const WEBHOOK_RECORD_KEYS: Record<ConditionEntity, readonly string[]> = {
   contact: ['id', 'first_name', 'last_name', 'email', 'company_id', 'owner_id'],
   company: ['id', 'name', 'domain', 'owner_id'],
   deal: ['id', 'name', 'amount', 'currency', 'stage_id', 'pipeline_id', 'owner_id'],
+  ticket: ['id', 'name', 'stage_id', 'priority', 'source', 'owner_id', 'contact_id', 'company_id', 'deal_id', 'closed_at'],
 };
 
 export type HiddenByEntity = Partial<Record<ConditionEntity, ReadonlySet<string>>>;
@@ -357,6 +375,8 @@ export function webhookBody(input: {
     contact: webhookRecord('contact', input.records.contact, input.hidden.contact ?? empty),
     company: webhookRecord('company', input.records.company, input.hidden.company ?? empty),
     deal: webhookRecord('deal', input.records.deal, input.hidden.deal ?? empty),
+    // Solo en los workflows de tickets: el ticket inscripto.
+    ...(input.records.ticket ? { ticket: webhookRecord('ticket', input.records.ticket, input.hidden.ticket ?? empty) } : {}),
   });
 }
 
@@ -428,9 +448,9 @@ export const MAX_BACKFILL_ENROLL = 500;
 /** Inscripciones que entran a la cola del cron por minuto en esa pasada (las de una pasada esperan su turno). */
 export const BACKFILL_BATCH = 50;
 
-export function criteriaEntity(cfg: Record<string, unknown> | undefined): ConditionEntity {
+export function criteriaEntity(cfg: Record<string, unknown> | undefined): CriteriaEntity {
   const e = str(cfg?.entity);
-  return (CONDITION_ENTITIES as readonly string[]).includes(e) ? (e as ConditionEntity) : 'contact';
+  return (CRITERIA_ENTITIES as readonly string[]).includes(e) ? (e as CriteriaEntity) : 'contact';
 }
 
 /** Eventos en los que se revisan los criterios de un registro de esa entidad. */
@@ -443,7 +463,7 @@ export function criteriaEventTypes(entity: ConditionEntity): string[] {
 
 /** Propiedades que cambiaron en un evento (la etapa, para un cambio de etapa). */
 export function eventChangedFields(eventType: string, payload: Record<string, unknown> | undefined): string[] {
-  if (eventType === 'deal_stage_changed') return ['stage_id'];
+  if (eventType === 'deal_stage_changed' || eventType === 'ticket_stage_changed') return ['stage_id'];
   return Array.isArray(payload?.changed) ? (payload!.changed as unknown[]).map(str) : [];
 }
 
