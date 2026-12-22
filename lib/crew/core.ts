@@ -16,11 +16,13 @@ import { randomUUID } from 'crypto';
 import { getDb } from '../db';
 import { open } from '../secret-box';
 import { branchExists, listIssues, openPullRequest, pushToBranch, readIssue, repoInfo } from './github';
-import { collectRun, keySourceFor, knownSecrets, runStatus, runnerState, startRun, stopRun } from './runner';
+import { collectRun, crewFake, keySourceFor, knownSecrets, runStatus, runnerState, startRun, stopRun } from './runner';
 import { workspaceModelKeys } from './keys';
 import { assertBudget, recordUsage, taskCost } from './spend';
 import { readPrFeedback } from './pr-feedback';
 import { notifyTaskSettled } from './notify';
+import { aiEnabled, aiGenerateObject, AiError } from '../ai';
+import { z } from 'zod';
 import {
   ACTIVE_STATUSES,
   CREW_AGENTS,
@@ -30,6 +32,12 @@ import {
   clip,
   cleanFiles,
   cleanNotes,
+  cleanCommitMessage,
+  cleanPrDraft,
+  cleanPrTitle,
+  fakePrText,
+  prTextInstructions,
+  prTextPrompt,
   feedbackPrompt,
   ghIssueTaskPrompt,
   ghIssueTaskTitle,
@@ -48,6 +56,7 @@ import {
   type DiffNote,
   type GhIssueOption,
   type PrFeedback,
+  type PrTextDraft,
   type KeySource,
   type RepoEnvDto,
   type RepoOption,
@@ -735,7 +744,7 @@ export async function deleteTask(actor: CrewActor, id: string): Promise<void> {
  * Abre el pull request con los cambios de la tarea, con el token de la cuenta de GitHub de la dueña. Si ya está
  * abierto y un seguimiento dejó cambios nuevos, los sube como un commit más a la misma rama.
  */
-export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: boolean } = {}): Promise<TaskDto> {
+export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: boolean; title?: string; body?: string; message?: string } = {}): Promise<TaskDto> {
   const row = await readable(actor, id, true);
   const round = Number(row.round) || 0;
   if (row.pr_url && round <= (Number(row.pr_round) || 0)) throw new CrewError('pr_exists', 409);
@@ -748,7 +757,7 @@ export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: b
   const issue = row.track_issue_id
     ? ((await db().prepare('SELECT identifier FROM track_issues WHERE id = ?').get(row.track_issue_id)) as { identifier: string } | undefined)
     : undefined;
-  const body = prBodyFor({ prompt: row.prompt, agent: row.agent, branch: row.branch, baseBranch: row.base_branch, closes: issue?.identifier, ghIssue: row.gh_issue == null ? null : Number(row.gh_issue) });
+  const body = prBodyFor({ prompt: row.prompt, agent: row.agent, branch: row.branch, baseBranch: row.base_branch, closes: issue?.identifier, ghIssue: row.gh_issue == null ? null : Number(row.gh_issue), text: opts.body });
   if (row.pr_url) {
     // Ya hay PR: los cambios de los seguimientos van como un commit nuevo en la misma rama.
     const pushed = await pushToBranch(open(conn.token), {
@@ -756,7 +765,7 @@ export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: b
       baseSha: row.base_sha,
       branch: row.branch,
       parentSha: row.pr_sha,
-      message: titleFromPrompt(row.follow_up || row.title),
+      message: cleanCommitMessage(opts.message) || titleFromPrompt(row.follow_up || row.title),
       files,
     });
     await db()
@@ -769,7 +778,7 @@ export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: b
     baseBranch: row.base_branch,
     baseSha: row.base_sha,
     branch: row.branch,
-    title: row.title,
+    title: cleanPrTitle(opts.title) || row.title,
     body,
     files,
     draft: opts.draft === true,
@@ -778,6 +787,64 @@ export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: b
     .prepare('UPDATE crew_tasks SET pr_url = ?, pr_number = ?, pr_round = ?, pr_sha = ?, updated_at = ? WHERE id = ? AND workspace_id = ? AND person_id = ?')
     .run(pr.url, pr.number, round, pr.sha, nowIso(), id, actor.ws, actor.person);
   return taskDto((await loadRow(actor.ws, id))!, actor);
+}
+
+/** ¿Se puede redactar el PR con el modelo? Con la IA de la suite, o siempre con el corredor de prueba. */
+export function prTextAvailable(): boolean {
+  return crewFake() || aiEnabled();
+}
+
+const prTextSchema = z.object({ title: z.string(), body: z.string() });
+
+/**
+ * Redacta con el modelo el título y la descripción del PR (o, con el PR abierto y cambios nuevos, el mensaje del commit
+ * que los sube) a partir del diff guardado y los pedidos. Solo la dueña. No escribe en la base ni en GitHub: lo
+ * redactado vuelve al navegador para que la persona lo revise antes de abrir o subir. Lo consume la IA de la suite
+ * (cuota y registro de uso del workspace, como el resto de las funciones de IA).
+ */
+export async function draftTaskPrText(actor: CrewActor, id: string): Promise<PrTextDraft> {
+  const row = await readable(actor, id, true);
+  const round = Number(row.round) || 0;
+  if (row.pr_url && round <= (Number(row.pr_round) || 0)) throw new CrewError('pr_exists', 409);
+  if (row.status !== 'done') throw new CrewError('not_done', 409);
+  const res = (await db().prepare('SELECT patch, files FROM crew_task_results WHERE task_id = ? AND workspace_id = ?').get(id, actor.ws)) as
+    | { patch: string; files: string }
+    | undefined;
+  let files: Array<{ path: string; status: string }> = [];
+  try {
+    files = (JSON.parse(res?.files ?? '[]') as ChangedFile[]).map((f) => ({ path: String(f.path), status: String(f.status) }));
+  } catch {
+    files = [];
+  }
+  if (!files.length) throw new CrewError('no_changes', 400);
+  const kind = row.pr_url ? 'commit' : 'pr';
+  const ctx = { kind, request: row.prompt, followUp: kind === 'commit' ? row.follow_up || '' : '', files, patch: res?.patch ?? '' } as const;
+  if (crewFake()) return fakePrText(ctx);
+  let raw: { title: string; body: string };
+  try {
+    const out = await aiGenerateObject({
+      workspaceId: actor.ws,
+      feature: 'crew_pr_text',
+      instructions: prTextInstructions(kind),
+      prompt: prTextPrompt(ctx),
+      schema: prTextSchema,
+      schemaName: kind === 'commit' ? 'commit_message' : 'pull_request',
+      maxOutputTokens: 1200,
+      timeoutMs: 45_000,
+    });
+    raw = out.object;
+  } catch (err) {
+    if (err instanceof AiError) {
+      if (err.code === 'quota_exceeded') throw new CrewError('ai_quota', 402);
+      if (err.code === 'rate_limited') throw new CrewError('rate_limited', 429);
+      throw new CrewError('ai_disabled', 400);
+    }
+    throw new CrewError('draft_failed', 502);
+  }
+  // El diff guardado ya pasó por redact(); lo que redacta el modelo también, por si arma algo con forma de token.
+  const draft = cleanPrDraft(kind, { title: redact(raw.title, []), body: redact(raw.body, []) });
+  if (!draft) throw new CrewError('draft_failed', 502);
+  return draft;
 }
 
 /** Una persona sale del workspace: sus tareas (y sus VMs) se van con ella. */

@@ -22,6 +22,9 @@ export async function api<T = Record<string, unknown>>(url: string, init: Reques
 
 const KNOWN_ERRORS = new Set([
   'no_pr',
+  'ai_disabled',
+  'ai_quota',
+  'draft_failed',
   'pr_not_found',
   'github_no_read',
   'feedback_gone',

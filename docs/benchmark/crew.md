@@ -113,6 +113,20 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   Ruta `GET /api/crew/issues?repo=&q=` o `&number=`. Diferencia con Orca: Orca también arranca desde Linear y desde
   un comentario en GitHub (bots); acá Linear es Track. Falta: ver issues cerrados y arrancar desde un comentario.
 
+- **2026-12-21 · Título, descripción y commit redactados desde el diff.** **Abrir pull request** abre primero un
+  diálogo con el título (el de la tarea) y la descripción (el pedido), editables, y la casilla de borrador. **Redactar
+  desde los cambios** los pide al modelo con la IA de la suite (`aiGenerateObject`, cuota y `ai_usage` del workspace,
+  función `crew_pr_text`): lee el pedido, la lista de archivos y el diff guardado (hasta 30.000 caracteres, ya pasado
+  por `redact()`), con instrucciones de tratarlo como datos y no como órdenes, y escribe en el idioma del pedido. Con el
+  PR abierto y un seguimiento nuevo, **Subir cambios al PR** abre el mismo diálogo para el mensaje del commit (primera
+  línea y detalle), redactado sobre lo que pidió el último seguimiento. El servidor limpia y recorta lo que llega,
+  suma siempre la línea de la rama y los `Fixes` (sin repetirlos si el texto ya los dice) y pasa lo del modelo por
+  `redact()`. Ruta `POST /api/crew/tasks/[id]/pr-text` (solo la dueña, 30 por hora): no escribe en la base de Crew ni
+  en GitHub; lo único que se escribe es la fila de uso de IA de la suite. Sin IA en la suite el botón no aparece y se
+  escribe a mano. Con `CREW_RUNNER_FAKE` el borrador sale de la lista de archivos, sin modelo. Diferencia con Orca: Orca
+  lo redacta con el agente del workspace; acá con el modelo de la suite. Falta: redactar con la clave propia del
+  workspace y un commit por ronda en vez de uno por subida.
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
@@ -125,7 +139,8 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
 5. ~~Aviso cuando termina o te necesita~~ (hecho el 2026-12-19: bandeja de la suite y push del navegador).
    Pendiente: WhatsApp a vos mismo como Fleet.
 6. **Más agentes** (OpenCode, Gemini CLI, Cursor CLI, Amp) y elegir modelo por tarea.
-7. **Mensaje de commit y descripción del PR redactados desde el diff** con el modelo.
+7. ~~Mensaje de commit y descripción del PR redactados desde el diff~~ (hecho el 2026-12-21). Pendiente: usar la
+   clave propia del workspace.
 8. **Terminal interactiva** (escribirle al agente o correr comandos en la VM mientras vive).
 9. **Vista previa**: levantar el dev server en la VM y mostrar el puerto expuesto (el navegador embebido de Orca).
 10. **Programaciones y disparadores** (con Flow: todos los días, al abrir un PR, al fallar un check).
