@@ -513,6 +513,7 @@ const PATHS: string[] = [
   "/api/crm/products",
   "/api/crm/products/[id]",
   "/api/crm/property-conditions",
+  "/api/crm/property-groups",
   "/api/crm/property-labels",
   "/api/crm/property-options",
   "/api/crm/quotas",

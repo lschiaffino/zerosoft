@@ -7299,7 +7299,9 @@
       "settings_workflow_disabled": "Desligou o workflow {target}",
       "records_edited": "Editou {property} em {target} ({one})",
       "records_workflow_edited": "O workflow {target} mudou {property} em {what}",
-      "records_workflow_edited_one": "O workflow {target} mudou {property} em {record} ({one})"
+      "records_workflow_edited_one": "O workflow {target} mudou {property} em {record} ({one})",
+      "settings_property_group_updated": "Editou o grupo de propriedades {target}",
+      "settings_property_group_deleted": "Excluiu o grupo de propriedades {target}"
     },
     "kind": {
       "all": "Tudo",
@@ -7558,5 +7560,25 @@
     "sent": "Convite enviado.",
     "notSent": "A reunião foi salva, mas o convite não pôde ser enviado.",
     "invited": "Convidados: {to}"
+  },
+  "propertyGroups": {
+    "title": "Grupos de propriedades",
+    "desc": "Renomeie, ordene e exclua os grupos das propriedades personalizadas. Cada grupo é um cartão no registro, nesta ordem.",
+    "object": "Objeto",
+    "empty": "Ainda não há grupos. Coloque uma propriedade personalizada em um grupo na lista acima.",
+    "name": "Nome do grupo",
+    "count": "{count, plural, one {# propriedade} other {# propriedades}}",
+    "moveUp": "Subir {name}",
+    "moveDown": "Descer {name}",
+    "delete": "Excluir",
+    "deleteTitle": "Excluir o grupo {name}",
+    "moveTo": "Passar suas propriedades para",
+    "noGroup": "Sem grupo",
+    "confirmDelete": "Excluir grupo",
+    "note": "Renomear um grupo com o nome de outro os junta. Excluir um grupo mantém suas propriedades e seus valores.",
+    "errors": {
+      "group_not_found": "Esse grupo não existe mais. Recarregue a página.",
+      "invalid_group": "Escolha outro grupo ou escreva um nome."
+    }
   }
 }
