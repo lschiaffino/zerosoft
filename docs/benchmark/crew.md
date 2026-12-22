@@ -127,6 +127,18 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   lo redacta con el agente del workspace; acá con el modelo de la suite. Falta: redactar con la clave propia del
   workspace y un commit por ronda en vez de uno por subida.
 
+- **2026-12-22 · Modelo por tarea.** El diálogo de tarea nueva tiene **Modelo**: con Claude Code, Opus, Sonnet o Haiku
+  (los alias de su CLI, `--model`, que siempre apuntan al más nuevo de cada familia); con Codex, el nivel de
+  razonamiento (bajo, medio o alto, `-c model_reasoning_effort=…`), porque los nombres de modelo de OpenAI cambian
+  seguido y los niveles no. Vacío, corre el del agente (o `CREW_CLAUDE_MODEL`). Son listas cerradas
+  (`CREW_MODEL_CHOICES`): el valor llega a la línea de comando de la VM, así que el servidor rechaza cualquier otro
+  (`model_not_available`) y `runScript` lo vuelve a filtrar. La tarea muestra el modelo, **Correr de nuevo** lo copia y
+  el cuadro de seguimiento lo trae elegido y lo deja cambiar desde esa ronda; cada ronda anterior guarda el suyo en
+  `turns`. Base: la columna `crew_tasks.model`, escrita al crear y en la escritura que ya hacía cada seguimiento; nada
+  nuevo por tick. Diferencia con Orca: Orca deja elegir cualquier modelo que acepte el CLI del agente y cambiarlo en
+  medio de la sesión; acá es por ronda y de una lista. Falta: más agentes (OpenCode, Gemini CLI) y el nivel de
+  esfuerzo de Claude Code.
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
@@ -138,7 +150,7 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
    Pendiente: arrancar desde un comentario en el issue (va con los bots, punto 13).
 5. ~~Aviso cuando termina o te necesita~~ (hecho el 2026-12-19: bandeja de la suite y push del navegador).
    Pendiente: WhatsApp a vos mismo como Fleet.
-6. **Más agentes** (OpenCode, Gemini CLI, Cursor CLI, Amp) y elegir modelo por tarea.
+6. **Más agentes** (OpenCode, Gemini CLI, Cursor CLI, Amp). Elegir modelo por tarea: hecho el 2026-12-22.
 7. ~~Mensaje de commit y descripción del PR redactados desde el diff~~ (hecho el 2026-12-21). Pendiente: usar la
    clave propia del workspace.
 8. **Terminal interactiva** (escribirle al agente o correr comandos en la VM mientras vive).

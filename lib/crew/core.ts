@@ -45,6 +45,7 @@ import {
   isActive,
   isBranchName,
   isRepoName,
+  modelFor,
   parseTurns,
   prBodyFor,
   redact,
@@ -92,6 +93,7 @@ interface TaskRow {
   title: string;
   prompt: string;
   agent: string;
+  model?: string;
   status: string;
   shared: number;
   sandbox_name: string;
@@ -122,11 +124,11 @@ interface TaskRow {
   owner_email?: string | null;
 }
 
-const COLS = `t.id, t.workspace_id, t.person_id, t.connection_id, t.repo, t.base_branch, t.base_sha, t.branch, t.title, t.prompt, t.agent,
+const COLS = `t.id, t.workspace_id, t.person_id, t.connection_id, t.repo, t.base_branch, t.base_sha, t.branch, t.title, t.prompt, t.agent, t.model,
   t.status, t.shared, t.sandbox_name, t.command_id, t.exit_code, t.error, t.files_changed, t.additions, t.deletions, t.pr_url,
   t.pr_number, t.round, t.follow_up, t.pr_round, t.pr_sha, t.track_issue_id, t.gh_issue, t.key_source, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
 
-function agentOf(v: string): CrewAgent {
+export function agentOf(v: string): CrewAgent {
   return (CREW_AGENTS as readonly string[]).includes(v) ? (v as CrewAgent) : 'claude-code';
 }
 
@@ -143,6 +145,7 @@ export function taskDto(r: TaskRow, actor: Pick<CrewActor, 'person'>): TaskDto {
     title: r.title,
     prompt: r.prompt,
     agent: agentOf(r.agent),
+    model: modelFor(agentOf(r.agent), r.model),
     status: statusOf(r.status),
     shared: r.shared === 1,
     mine: r.person_id === actor.person,
@@ -397,6 +400,8 @@ export interface CreateInput {
   prompt: string;
   title?: string;
   agent?: CrewAgent;
+  /** El modelo (Claude Code) o el nivel de razonamiento (Codex); '' o sin dato = el del agente. */
+  model?: string;
   /** Issue de Track del que sale la tarea; la ruta ya comprobó que la persona lo ve. */
   trackIssueId?: string;
   /** Número de un issue de GitHub del mismo repo: se comprueba con el token de la persona. Sin pedido, el pedido es el del issue. */
@@ -408,6 +413,9 @@ export async function createTask(actor: CrewActor, input: CreateInput): Promise<
   if (!runner.ready) throw new CrewError('runner_not_configured', 503);
   const agent = input.agent ?? runner.agents[0];
   if (!runner.agents.includes(agent)) throw new CrewError('agent_not_available', 400);
+  // Un modelo que no es de este agente es un error (no se cambia por otro sin avisar).
+  const model = modelFor(agent, input.model);
+  if (input.model && !model) throw new CrewError('model_not_available', 400);
   let prompt = clip(input.prompt.trim(), LIMITS.prompt);
   if (!prompt && !input.ghIssue) throw new CrewError('prompt_required', 400);
   if (!isRepoName(input.repo)) throw new CrewError('repo_not_found', 400);
@@ -431,10 +439,10 @@ export async function createTask(actor: CrewActor, input: CreateInput): Promise<
   const ts = nowIso();
   await db()
     .prepare(
-      `INSERT INTO crew_tasks (id, workspace_id, person_id, connection_id, repo, base_branch, branch, title, prompt, agent, status, track_issue_id, gh_issue, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?)`,
+      `INSERT INTO crew_tasks (id, workspace_id, person_id, connection_id, repo, base_branch, branch, title, prompt, agent, model, status, track_issue_id, gh_issue, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?)`,
     )
-    .run(id, actor.ws, actor.person, conn.id, input.repo, baseBranch, branch, title, prompt, agent, input.trackIssueId ?? '', ghIssue?.number ?? null, ts, ts);
+    .run(id, actor.ws, actor.person, conn.id, input.repo, baseBranch, branch, title, prompt, agent, model, input.trackIssueId ?? '', ghIssue?.number ?? null, ts, ts);
   const row = await loadRow(actor.ws, id);
   return taskDto(row!, actor);
 }
@@ -483,6 +491,7 @@ export async function startTask(id: string): Promise<void> {
         branch: row.branch,
         prompt: row.follow_up || row.prompt,
         agent: agentOf(row.agent),
+        model: modelFor(agentOf(row.agent), row.model),
         round: Number(row.round) || 0,
         history,
         restore,
@@ -539,7 +548,7 @@ export async function settleTask(id: string): Promise<boolean> {
   if (!claim.changes) return false;
   const keys = await workspaceModelKeys(row.workspace_id).catch(() => ({}));
   const keySource = (row.key_source === 'workspace' || row.key_source === 'server' ? row.key_source : '') as KeySource;
-  const task = { branch: row.branch, prompt, round, setup: row.setup ?? '', keySource, keys, agent: agentOf(row.agent), sandboxName: row.sandbox_name, commandId: row.command_id };
+  const task = { branch: row.branch, prompt, round, setup: row.setup ?? '', keySource, keys, agent: agentOf(row.agent), model: modelFor(agentOf(row.agent), row.model), sandboxName: row.sandbox_name, commandId: row.command_id };
   const result = status.gone ? null : await collectRun(task).catch(() => null);
   // El gasto de la ronda cuenta para el tope del mes aunque la ronda haya fallado.
   if (result?.usage) await recordUsage(row, round, result.usage).catch((err) => console.error('[crew] usage', String(err)));
@@ -666,10 +675,15 @@ export async function taskPrFeedback(actor: CrewActor, id: string): Promise<PrFe
 export async function followUpTask(
   actor: CrewActor,
   id: string,
-  input: { prompt: string; notes?: DiffNote[]; feedback?: string[] },
+  input: { prompt: string; notes?: DiffNote[]; feedback?: string[]; model?: string },
 ): Promise<TaskDto & { log: string; turns: TurnDto[] }> {
   const row = await readable(actor, id, true);
   if (isActive(row.status)) throw new CrewError('still_running', 409);
+  // Sin modelo, sigue con el de la ronda anterior; '' vuelve al del agente; otro que no es de este agente es un error.
+  const agent = agentOf(row.agent);
+  const previousModel = modelFor(agent, row.model);
+  const model = input.model === undefined ? previousModel : modelFor(agent, input.model);
+  if (input.model && !model) throw new CrewError('model_not_available', 400);
   const round = Number(row.round) || 0;
   if (round >= LIMITS.followUps) throw new CrewError('too_many_follow_ups', 409);
   // Las notas del diff van dentro del pedido; si no entran, se avisa en vez de cortar notas sin decir nada.
@@ -703,16 +717,17 @@ export async function followUpTask(
       log: tail(row.log_tail ?? '', LIMITS.turnLog),
       startedAt: row.started_at,
       finishedAt: row.finished_at,
+      ...(previousModel ? { model: previousModel } : {}),
     },
   ];
   const ts = nowIso();
   const up = await db()
     .prepare(
-      `UPDATE crew_tasks SET status = 'queued', round = ?, follow_up = ?, turns = ?, error = '', exit_code = NULL, log_tail = '',
+      `UPDATE crew_tasks SET status = 'queued', round = ?, follow_up = ?, turns = ?, model = ?, error = '', exit_code = NULL, log_tail = '',
          sandbox_name = '', command_id = '', claimed_at = NULL, started_at = NULL, finished_at = NULL, updated_at = ?
        WHERE id = ? AND workspace_id = ? AND person_id = ? AND round = ? AND status IN ('done', 'failed', 'canceled')`,
     )
-    .run(round + 1, prompt, JSON.stringify(turns), ts, id, actor.ws, actor.person, round);
+    .run(round + 1, prompt, JSON.stringify(turns), model, ts, id, actor.ws, actor.person, round);
   if (!up.changes) throw new CrewError('still_running', 409);
   const task = await getTask(actor, id);
   if (!task) throw new CrewError('not_found', 404);

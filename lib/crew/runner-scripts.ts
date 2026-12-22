@@ -15,7 +15,7 @@
  *   la VM después del clon.
  */
 
-import { LIMITS } from './types';
+import { LIMITS, modelFor } from './types';
 
 export const CREW_DIR = '/tmp/crew';
 export const TOOLS_DIR = '/tmp/crew-tools';
@@ -44,17 +44,22 @@ exit 0
 /**
  * budgetUsd: lo que queda del tope mensual del workspace (null sin tope). Claude Code se corta solo al llegar
  * (--max-budget-usd); Codex no tiene un tope así y se controla entre rondas.
+ * model: el modelo de Claude Code (`--model`) o el nivel de razonamiento de Codex; solo valores de la lista cerrada
+ * (CREW_MODEL_CHOICES): cualquier otra cosa se ignora y corre el del agente.
  */
-export function runScript(agent: 'claude-code' | 'codex', budgetUsd: number | null = null): string {
+export function runScript(agent: 'claude-code' | 'codex', budgetUsd: number | null = null, model = ''): string {
   const budget = agent === 'claude-code' && budgetUsd !== null && Number.isFinite(budgetUsd) ? ` --max-budget-usd ${Math.max(0.01, budgetUsd).toFixed(2)}` : '';
+  const choice = modelFor(agent, model);
+  const modelArg = !choice ? '' : agent === 'codex' ? ` -c model_reasoning_effort=${choice}` : ` --model ${choice}`;
+  const modelLine = !choice ? '' : agent === 'codex' ? `echo "▸ Reasoning effort: ${choice}"\n` : `echo "▸ Model: ${choice}"\n`;
   const install =
     agent === 'codex'
       ? `npm install --prefix ${TOOLS_DIR} --no-audit --no-fund --loglevel=error @openai/codex@latest >/dev/null 2>&1`
       : `npm install --prefix ${TOOLS_DIR} --no-audit --no-fund --loglevel=error @anthropic-ai/claude-code@latest >/dev/null 2>&1`;
   const run =
     agent === 'codex'
-      ? `${TOOLS_DIR}/node_modules/.bin/codex exec --full-auto --skip-git-repo-check "$(cat ${CREW_DIR}/prompt.txt)" 2>&1`
-      : `${TOOLS_DIR}/node_modules/.bin/claude -p "$(cat ${CREW_DIR}/prompt.txt)" --dangerously-skip-permissions --output-format stream-json --verbose${budget} 2>&1 | node ${CREW_DIR}/fmt.cjs`;
+      ? `${TOOLS_DIR}/node_modules/.bin/codex exec --full-auto --skip-git-repo-check${modelArg} "$(cat ${CREW_DIR}/prompt.txt)" 2>&1`
+      : `${TOOLS_DIR}/node_modules/.bin/claude -p "$(cat ${CREW_DIR}/prompt.txt)" --dangerously-skip-permissions --output-format stream-json --verbose${modelArg}${budget} 2>&1 | node ${CREW_DIR}/fmt.cjs`;
   return `#!/bin/bash
 set -uo pipefail
 BASE_SHA="$1"
@@ -76,7 +81,7 @@ if [ -f ${CREW_DIR}/setup.sh ]; then
   echo "▸ Environment ready"
 fi
 echo "▸ Working on $(git rev-parse --abbrev-ref HEAD)"
-${run}
+${modelLine}${run}
 code=$?
 echo "▸ Collecting changes"
 node ${CREW_DIR}/collect.cjs "$BASE_SHA" ${CREW_DIR}/result.json || echo "▸ Could not collect the changes"

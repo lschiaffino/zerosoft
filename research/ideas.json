@@ -3999,7 +3999,9 @@
     "description": "Orca drafts the commit message and the pull request description from the changes (https://orca.dev/docs). Crew builds the PR from the task title and the raw prompt, plus a line saying which agent made it (openTaskPr in lib/crew/core.ts), so the description says what was asked and not what changed. A reviewer on a small team reads that description first, so a vague one costs them time. First scope: when the agent finishes, ask the model for a one line summary and a short list of what changed from the stored patch, show it editable before Open pull request, and fall back to today's text if it fails.",
     "product": "crew",
     "kind": "idea",
-    "parity": "commit-message"
+    "parity": "commit-message",
+    "status": "done",
+    "changelog": "2026-12-21-2242-crew-pr-text"
   },
   {
     "title": "Crew: Show agent usage and VM minutes for each task",

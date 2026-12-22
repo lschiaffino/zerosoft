@@ -7,8 +7,9 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import { canFollowUp, canPushPr, cleanNotes, clip, isActive, LIMITS, titleFromPrompt, type DiffNote, type PrFeedback as Feedback, type TaskCost, type TaskDto, type TurnDto } from '@/lib/crew/types';
+import { canFollowUp, canPushPr, cleanNotes, clip, isActive, LIMITS, titleFromPrompt, type CrewModel, type DiffNote, type PrFeedback as Feedback, type TaskCost, type TaskDto, type TurnDto } from '@/lib/crew/types';
 import { api, StatusMark, useAgo, useErrorText, useUsd } from './ui';
+import { ModelField, useModelName } from './ModelField';
 import DiffView from './DiffView';
 import PrFeedback from './PrFeedback';
 import PrDialog, { type PrSubmit } from './PrDialog';
@@ -50,6 +51,9 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [turns, setTurns] = useState<TurnDto[]>(initial.turns);
   const [followUp, setFollowUp] = useState('');
+  // El modelo del próximo seguimiento: arranca en el de la ronda actual.
+  const [followModel, setFollowModel] = useState<CrewModel>(initial.model);
+  const modelName = useModelName();
   const [notes, setNotes] = useState<DiffNote[]>([]);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -159,7 +163,7 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
   const rerun = async () => {
     const r = await act('rerun', '/api/crew/tasks', {
       method: 'POST',
-      json: { repo: task.repo, baseBranch: task.baseBranch, agent: task.agent, title: task.title, prompt: task.prompt, trackIssueId: trackIssue?.id, githubIssue: task.ghIssue ?? undefined },
+      json: { repo: task.repo, baseBranch: task.baseBranch, agent: task.agent, model: task.model || undefined, title: task.title, prompt: task.prompt, trackIssueId: trackIssue?.id, githubIssue: task.ghIssue ?? undefined },
     });
     const next = (r?.data as { task?: TaskDto } | undefined)?.task;
     if (next) router.push(`/app/crew/t/${next.id}`);
@@ -186,7 +190,7 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
     const prompt = followUp.trim();
     const fromPr = [...picked];
     if ((!prompt && !notes.length && !fromPr.length) || busy !== null) return;
-    const r = await act('followUp', `/api/crew/tasks/${task.id}/follow-up`, { method: 'POST', json: { prompt, notes, feedback: fromPr } });
+    const r = await act('followUp', `/api/crew/tasks/${task.id}/follow-up`, { method: 'POST', json: { prompt, notes, feedback: fromPr, model: followModel } });
     const next = (r?.data as { task?: FullTask } | undefined)?.task;
     if (!next) return;
     changeNotes([]);
@@ -198,6 +202,7 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
     setDiffError('');
     setTab('terminal');
     setFollowUp('');
+    setFollowModel(next.model);
     stick.current = true;
   };
 
@@ -319,6 +324,12 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
           <dt>{t('task.agent')}</dt>
           <dd>
             {t(`agent.${task.agent}`)}
+            {task.model ? (
+              <span data-testid="crew-task-model" data-model={task.model}>
+                {' · '}
+                {modelName(task.agent, task.model)}
+              </span>
+            ) : null}
             {task.keySource === 'workspace' ? (
               <span className="ui-help" data-testid="crew-task-key-source">
                 {' · '}
@@ -411,6 +422,11 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
                 <div className="cw-turn-head">
                   <span className="cw-turn-name">{i === 0 ? t('task.original') : t('task.followUpN', { n: i })}</span>
                   <StatusMark status={turn.status} />
+                  {turn.model ? (
+                    <span className="ui-help" data-testid="crew-turn-model" data-model={turn.model}>
+                      {modelName(task.agent, turn.model)}
+                    </span>
+                  ) : null}
                   {turn.costUsd ? (
                     <span className="ui-help num" data-testid="crew-turn-cost">
                       {usd(turn.costUsd)}
@@ -539,6 +555,9 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
               {task.prUrl ? ` ${t('follow.hintPr')}` : ''}
             </span>
           </label>
+          <div className="cw-follow-model">
+            <ModelField agent={task.agent} value={followModel} onChange={setFollowModel} testId="crew-follow-up-model" disabled={busy !== null} />
+          </div>
           {task.prUrl && <PrFeedback feedback={feedback} loading={busy === 'feedback'} picked={picked} onLoad={() => void loadFeedback()} onPick={pick} />}
           <div className="cw-follow-foot">
             {picked.size > 0 && (

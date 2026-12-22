@@ -240,6 +240,54 @@ test('seguir con el agente: misma rama, las rondas arriba y los cambios nuevos a
   await check(page, 'crew follow-up 390', { tap: true });
 });
 
+test('modelo por tarea: se elige al crear, se ve en la tarea y se cambia en un seguimiento', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  await page.goto('/en/app/crew?new=1', { waitUntil: 'networkidle' });
+  const dialog = page.getByTestId('crew-new-dialog');
+  await expect(dialog).toBeVisible();
+  await page.getByTestId('crew-repo').selectOption('acme/web');
+  // Con Codex se elige el razonamiento; cambiar de agente vuelve al del agente.
+  await page.getByTestId('crew-agent').selectOption('codex');
+  await page.getByTestId('crew-model').selectOption('high');
+  await page.getByTestId('crew-agent').selectOption('claude-code');
+  await expect(page.getByTestId('crew-model')).toHaveValue('');
+  await expect(page.getByTestId('crew-model').locator('option[value="high"]')).toHaveCount(0);
+  await page.getByTestId('crew-model').selectOption('haiku');
+  await dialog.locator('input[name="title"]').fill(`Crew model ${uid()}`);
+  await page.getByTestId('crew-prompt').fill('Add a getting started section to the README.');
+  await page.getByTestId('crew-start').click();
+  await expect(page).toHaveURL(/\/app\/crew\/t\/[0-9a-f-]{36}$/);
+  const id = page.url().split('/').pop()!;
+  await expect(page.getByTestId('crew-task-model')).toHaveAttribute('data-model', 'haiku');
+  await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+
+  // El seguimiento arranca con el modelo de la tarea y se puede cambiar.
+  await expect(page.getByTestId('crew-follow-up-model')).toHaveValue('haiku');
+  await page.getByTestId('crew-follow-up-model').selectOption('opus');
+  await page.getByTestId('crew-follow-up-input').fill('Also mention how to run the tests.');
+  await page.getByTestId('crew-follow-up-send').click();
+  await expect(page.getByTestId('crew-follow-up')).toHaveCount(0);
+  await expect(page.getByTestId('crew-task-model')).toHaveAttribute('data-model', 'opus');
+  await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+  await expect(page.getByTestId('crew-follow-up-model')).toHaveValue('opus');
+  const history = page.getByTestId('crew-history');
+  await history.locator('summary').first().click();
+  await expect(history.getByTestId('crew-turn-model')).toHaveAttribute('data-model', 'haiku');
+  const seen = await ok<{ task: { model: string; round: number } }>(page.request.get(`/api/crew/tasks/${id}`));
+  expect(seen.task).toMatchObject({ model: 'opus', round: 1 });
+
+  // Un modelo de otro agente no se acepta.
+  const bad = await page.request.post('/api/crew/tasks', { data: { repo: 'acme/web', prompt: 'x', agent: 'codex', model: 'opus' } });
+  expect(bad.status()).toBe(400);
+
+  // A 390 el seguimiento con el modelo no hace scroll lateral.
+  await page.setViewportSize(PHONE);
+  await page.goto(`/en/app/crew/t/${id}`, { waitUntil: 'networkidle' });
+  await settle(page);
+  await check(page, 'crew model 390', { tap: true });
+});
+
 test('notas en líneas del diff: se guardan, se editan y salen al agente con el seguimiento', async ({ page }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);
