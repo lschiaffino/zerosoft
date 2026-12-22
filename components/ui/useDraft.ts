@@ -58,7 +58,14 @@ export function useDraftAutosave(o: { scope: string; id: string; text: string; s
   // Cada tecla: la fila de la lista ya lo muestra.
   const timer = useRef(0);
   useEffect(() => {
-    if (paused || text === saved.current) return;
+    if (paused) return;
+    if (text === saved.current) {
+      // Se volvió a lo guardado antes de que se guardara lo escrito ("hola" y borrarlo enseguida): la fila suelta lo
+      // que mostraba al instante; si no, quedaba "Borrador: hola" aunque el campo esté vacío.
+      const local = localDraft(scope, id);
+      if (local?.pending && local.text !== text) knownDraft(scope, id, text);
+      return;
+    }
     typeDraft(scope, id, text);
     timer.current = window.setTimeout(() => persist(id, text), delay);
     return () => window.clearTimeout(timer.current);
