@@ -3,11 +3,14 @@
  * (on track, at risk, off track) y texto. La salud de la initiative es la de
  * su último update; sin updates, la peor de sus projects activos. Avisan en el
  * Inbox al responsable, a quien la creó y a los leads de sus projects; solo el
- * autor edita su update y el autor o un admin lo borra.
+ * autor edita su update y el autor o un admin lo borra. El tick horario
+ * recuerda al responsable que escriba el update (claim por compare-and-set
+ * sobre next_reminder_at), como en los projects.
  */
 import { getDb } from './db';
 import { createNotification } from './notifications';
 import type { TrackInitiativeRow } from './track-initiatives';
+import { cadenceDays } from './track-planning-core';
 import type { PlanHealth } from './track-planning-schema';
 
 export interface InitiativeUpdate {
@@ -100,6 +103,8 @@ export async function createInitiativeUpdate(
     .prepare('INSERT INTO track_initiative_updates (id, initiative_id, user_id, health, body, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .run(id, initiative.id, userId, payload.health, payload.body, now);
   await db.prepare('UPDATE track_initiatives SET updated_at = ? WHERE id = ?').run(now, initiative.id);
+  // El próximo recordatorio cuenta desde este update.
+  await (await import('./track-initiatives')).scheduleInitiativeReminder(initiative.id, new Date());
   const name = await actorName(userId);
   for (const r of await recipients(initiative)) {
     if (r === userId) continue;
@@ -136,4 +141,45 @@ export async function editInitiativeUpdate(id: string, payload: { health?: PlanH
 
 export async function deleteInitiativeUpdate(id: string): Promise<void> {
   await getDb().prepare('DELETE FROM track_initiative_updates WHERE id = ?').run(id);
+}
+
+/**
+ * Tick: recuerda al responsable los updates que tocan. Cada initiative se
+ * reclama moviendo next_reminder_at al próximo turno (compare-and-set con el
+ * valor leído), así dos corridas no mandan dos avisos. Si hubo un update dentro
+ * del período, no avisa.
+ */
+export async function runInitiativeUpdateReminders(opts: { now?: Date; limit?: number } = {}): Promise<number> {
+  const now = opts.now ?? new Date();
+  const db = getDb();
+  const { scheduleInitiativeReminder } = await import('./track-initiatives');
+  const due = (await db
+    .prepare(
+      `SELECT * FROM track_initiatives WHERE next_reminder_at IS NOT NULL AND next_reminder_at <= ?
+       ORDER BY next_reminder_at ASC LIMIT ?`,
+    )
+    .all(now.toISOString(), Math.min(Math.max(opts.limit ?? 200, 1), 1000))) as TrackInitiativeRow[];
+  let sent = 0;
+  for (const row of due) {
+    const claimed = await db
+      .prepare('UPDATE track_initiatives SET next_reminder_at = NULL, reminder_claimed_at = ? WHERE id = ? AND next_reminder_at = ?')
+      .run(now.toISOString(), row.id, row.next_reminder_at);
+    if (!claimed.changes) continue;
+    await scheduleInitiativeReminder(row.id, new Date(now.getTime() + 60_000));
+    if (row.status !== 'active' || !row.lead_id || row.update_cadence === 'off') continue;
+    const windowStart = new Date(now.getTime() - (cadenceDays(row.update_cadence) - 1) * 86_400_000).toISOString();
+    const recent = await db.prepare('SELECT id FROM track_initiative_updates WHERE initiative_id = ? AND created_at >= ? LIMIT 1').get(row.id, windowStart);
+    if (recent) continue;
+    await createNotification({
+      userId: row.lead_id,
+      type: 'track_reminder',
+      title: `Time to post an update on ${row.name}`,
+      href: `/app/track/initiatives/${row.id}#updates`,
+      sourceType: 'track_initiative',
+      sourceId: row.id,
+      meta: { initiativeName: row.name, kind: 'reminder' },
+    }).catch(() => undefined);
+    sent++;
+  }
+  return sent;
 }
