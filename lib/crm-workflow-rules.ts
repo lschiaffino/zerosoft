@@ -780,8 +780,8 @@ export function conditionsReachOtherEntity(
   for (const a of workflow.actions) {
     // W2: una espera por un evento que pasa en otro registro (el email del contacto de un deal).
     if (a.type === 'delay' && delayMode(a.config) === 'event') {
-      const ev = a.config.event;
-      if (isWaitEvent(ev) && WAIT_EVENTS[ev] !== entity) return true;
+      const on = delayEventEntity(a.config);
+      if (on && on !== entity) return true;
       continue;
     }
     if (a.type !== 'branch') continue;
@@ -908,6 +908,32 @@ export function isWaitEvent(v: unknown): v is WaitEvent {
   return typeof v === 'string' && Object.prototype.hasOwnProperty.call(WAIT_EVENTS, v);
 }
 
+/**
+ * Esperar a que el registro entre en una lista (como "List membership" de las
+ * esperas por evento de HubSpot). No está en WAIT_EVENTS porque su entidad la
+ * da la lista elegida (config.listId, config.eventEntity), no el evento.
+ */
+export const LIST_WAIT_EVENT = 'list_joined';
+export type DelayEvent = WaitEvent | typeof LIST_WAIT_EVENT;
+
+/** ¿Se puede esperar este evento? Los de WAIT_EVENTS y entrar en una lista. */
+export function isDelayEvent(v: unknown): v is DelayEvent {
+  return v === LIST_WAIT_EVENT || isWaitEvent(v);
+}
+
+/** Entidad del registro de la lista que espera la acción (la de la lista elegida; contacto si falta). */
+export type ListWaitEntity = 'contact' | 'company' | 'deal';
+export function listWaitEntity(cfg: Record<string, unknown>): ListWaitEntity {
+  const e = str(cfg.eventEntity);
+  return e === 'company' || e === 'deal' ? e : 'contact';
+}
+
+/** Entidad del registro en el que tiene que pasar el evento que espera la acción. */
+export function delayEventEntity(cfg: Record<string, unknown>): ConditionEntity | null {
+  if (cfg.event === LIST_WAIT_EVENT) return listWaitEntity(cfg);
+  return isWaitEvent(cfg.event) ? WAIT_EVENTS[cfg.event] : null;
+}
+
 /** Eventos "registro actualizado" que aceptan una propiedad elegida. */
 export function waitEventTakesField(event: string): boolean {
   return event === 'contact_updated' || event === 'company_updated' || event === 'deal_updated';
@@ -1006,7 +1032,7 @@ export type WaitPlan =
   /** Espera hasta `at`. */
   | { kind: 'until'; mode: 'duration' | 'date' | 'weekday'; at: Date; minutes?: number }
   /** Espera el evento hasta `at` (el tope). */
-  | { kind: 'event'; at: Date; event: WaitEvent; field: string }
+  | { kind: 'event'; at: Date; event: DelayEvent; field: string; list?: { id: string; entity: ListWaitEntity } }
   /** No espera: la fecha ya pasó o el registro no tiene la propiedad (sigue, como en HubSpot). */
   | { kind: 'pass'; reason: 'past' | 'missing' }
   /** Config que no sirve: la acción falla con este código. */
@@ -1029,9 +1055,14 @@ export function planWait(cfg: Record<string, unknown>, now: Date, record?: Recor
     return minutes === null ? { kind: 'invalid', error: 'invalid_delay' } : { kind: 'until', mode, at: addMinutes(now, minutes), minutes };
   }
   if (mode === 'event') {
-    if (!isWaitEvent(cfg.event)) return { kind: 'invalid', error: 'invalid_delay' };
+    if (!isDelayEvent(cfg.event)) return { kind: 'invalid', error: 'invalid_delay' };
     const minutes = delayMinutes({ amount: cfg.timeoutAmount ?? DEFAULT_EVENT_TIMEOUT.amount, unit: cfg.timeoutUnit ?? DEFAULT_EVENT_TIMEOUT.unit });
     if (minutes === null) return { kind: 'invalid', error: 'invalid_delay' };
+    if (cfg.event === LIST_WAIT_EVENT) {
+      const id = str(cfg.listId).trim().slice(0, 100);
+      if (!id) return { kind: 'invalid', error: 'invalid_delay' };
+      return { kind: 'event', at: addMinutes(now, minutes), event: LIST_WAIT_EVENT, field: '', list: { id, entity: listWaitEntity(cfg) } };
+    }
     const field = waitEventTakesField(cfg.event) ? str(cfg.eventField).trim().slice(0, 100) : '';
     return { kind: 'event', at: addMinutes(now, minutes), event: cfg.event, field };
   }
@@ -1061,7 +1092,8 @@ export function delayMissing(cfg: Record<string, unknown>): string[] {
   if (mode === 'duration') return delayMinutes(cfg) === null ? ['amount'] : [];
   if (mode === 'event') {
     const out: string[] = [];
-    if (!isWaitEvent(cfg.event)) out.push('event');
+    if (!isDelayEvent(cfg.event)) out.push('event');
+    else if (cfg.event === LIST_WAIT_EVENT && !str(cfg.listId).trim()) out.push('listId');
     if (delayMinutes({ amount: cfg.timeoutAmount ?? DEFAULT_EVENT_TIMEOUT.amount, unit: cfg.timeoutUnit ?? DEFAULT_EVENT_TIMEOUT.unit }) === null) out.push('timeoutAmount');
     return out;
   }

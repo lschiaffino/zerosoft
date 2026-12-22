@@ -30,8 +30,9 @@ import {
   delayUnitMax,
   isListCondition,
   isTicketTrigger,
-  isWaitEvent,
+  isDelayEvent,
   listEntityFor,
+  LIST_WAIT_EVENT,
   LIST_FIELD,
   normalizeFilterGroups,
   pathWhen,
@@ -739,7 +740,7 @@ export default function WorkflowEditor({
     if (a.type === 'notify_user') return safeString(c.message) ? `«${safeString(c.message)}»` : '';
     if (a.type === 'delay') {
       const mode = delayMode(c);
-      if (mode === 'event') return isWaitEvent(c.event) ? t('delay.summary.event', { event: t(`delay.events.${safeString(c.event)}` as 'delay.events.email_opened') }) : '';
+      if (mode === 'event') return isDelayEvent(c.event) ? t('delay.summary.event', { event: t(`delay.events.${safeString(c.event)}` as 'delay.events.email_opened') }) : '';
       if (mode === 'date') return t(safeString(c.dateSource) === 'calendar' ? 'delay.summary.calendar' : 'delay.summary.property', { date: safeString(c.dateSource) === 'calendar' ? safeString(c.date) : safeString(c.field), time: waitTime(c.time) });
       if (mode === 'weekday') return t('delay.summary.weekday', { time: waitTime(c.time) });
       const unit = (DELAY_UNITS as readonly string[]).includes(safeString(c.unit)) ? safeString(c.unit) : 'days';
@@ -1592,7 +1593,7 @@ function ActionConfig({
       );
     }
     case 'delay':
-      return <DelayConfig config={config} id={id} dis={dis} missing={missing} onChange={onChange} />;
+      return <DelayConfig config={config} id={id} dis={dis} missing={missing} lists={ctx.filterLists} onChange={onChange} />;
     case 'rotate_owner': {
       const ownerIds = Array.isArray(config.ownerIds) ? (config.ownerIds as unknown[]).map(safeString) : [];
       return (
@@ -2231,12 +2232,15 @@ function DelayConfig({
   id,
   dis,
   missing,
+  lists,
   onChange,
 }: {
   config: Record<string, unknown>;
   id: (k: string) => string;
   dis: boolean;
   missing: string[];
+  /** Listas que la persona ve, para "hasta que entre en una lista". */
+  lists: Ctx['filterLists'];
   onChange: (patch: Record<string, unknown>) => void;
 }) {
   const t = useTranslations('crm.workflows');
@@ -2394,8 +2398,16 @@ function DelayConfig({
         <>
           <div className="wf-delay-grid">
             <Field id={id('event')} label={t('delay.event')} error={reqMsg('event')}>
-              <select id={id('event')} className="select" {...req('event', id('event'))} value={event} onChange={(e) => onChange({ event: e.target.value, eventField: '' })} disabled={dis} data-testid="workflow-delay-event">
-                {!isWaitEvent(event) && <option value="">{t('pick')}</option>}
+              <select
+                id={id('event')}
+                className="select"
+                {...req('event', id('event'))}
+                value={event}
+                onChange={(e) => onChange({ event: e.target.value, eventField: '', listId: '', eventEntity: '' })}
+                disabled={dis}
+                data-testid="workflow-delay-event"
+              >
+                {!isDelayEvent(event) && <option value="">{t('pick')}</option>}
                 {WAIT_EVENT_GROUPS.map((g) => (
                   <optgroup key={g.entity} label={t(`entities.${g.entity}`)}>
                     {g.events.map((ev) => (
@@ -2405,8 +2417,47 @@ function DelayConfig({
                     ))}
                   </optgroup>
                 ))}
+                <optgroup label={t('delay.listGroup')}>
+                  <option value={LIST_WAIT_EVENT}>{t(`delay.events.${LIST_WAIT_EVENT}`)}</option>
+                </optgroup>
               </select>
             </Field>
+            {event === LIST_WAIT_EVENT && (
+              <Field id={id('elist')} label={t('listId')} error={reqMsg('listId')}>
+                <select
+                  id={id('elist')}
+                  className="select"
+                  {...req('listId', id('elist'))}
+                  value={safeString(config.listId)}
+                  onChange={(e) => {
+                    const picked = lists.find((l) => l.id === e.target.value);
+                    const entity = picked?.entity === 'companies' ? 'company' : picked?.entity === 'deals' ? 'deal' : 'contact';
+                    onChange({ listId: e.target.value, eventEntity: entity });
+                  }}
+                  disabled={dis}
+                  data-testid="workflow-delay-list"
+                >
+                  <option value="">{t('pick')}</option>
+                  {(['contacts', 'companies', 'deals'] as const).map((obj) => {
+                    const of = lists.filter((l) => l.entity === obj);
+                    if (!of.length) return null;
+                    return (
+                      <optgroup key={obj} label={t(`entities.${obj === 'contacts' ? 'contact' : obj === 'companies' ? 'company' : 'deal'}`)}>
+                        {of.map((l) => (
+                          <option key={l.id} value={l.id}>
+                            {l.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    );
+                  })}
+                  {/* Una lista que la persona no ve (o que se borró) sigue elegida, sin su nombre. */}
+                  {!!safeString(config.listId) && !lists.some((l) => l.id === safeString(config.listId)) && (
+                    <option value={safeString(config.listId)}>{t('enrollment.listUnavailable')}</option>
+                  )}
+                </select>
+              </Field>
+            )}
             {waitEventTakesField(event) && (
               <Field id={id('efield')} label={t('delay.eventField')} help={t('delay.eventFieldHint')}>
                 <input id={id('efield')} className="input data" value={safeString(config.eventField)} onChange={(e) => onChange({ eventField: e.target.value })} disabled={dis} data-testid="workflow-delay-event-field" />
@@ -2438,7 +2489,7 @@ function DelayConfig({
               </select>
             </Field>
           </div>
-          <p className="ui-help">{t('delay.eventHint')}</p>
+          <p className="ui-help">{t(event === LIST_WAIT_EVENT ? 'delay.listHint' : 'delay.eventHint')}</p>
         </>
       )}
     </div>
