@@ -91,7 +91,10 @@ test('Inbox: "Borrador:" en la fila se lee en los cinco aspectos, claro y oscuro
             await page.goto(`/en/app/inbox?t=${threadId}`, { waitUntil: 'networkidle' });
             await expect(page.locator('html')).toHaveAttribute('data-look', look);
             await expect(field).toBeVisible({ timeout: 90_000 });
+            // Que el borrador llegue a guardarse antes de borrarlo al final del paso.
+            const saved = page.waitForResponse((r) => r.url().includes(`/api/inbox/threads/${threadId}`) && r.request().method() === 'PATCH');
             await field.fill(`te paso el precio mañana ${uid()}`);
+            await saved;
             if (width < 500) {
               // En el teléfono la lista vuelve con la flecha de la cabecera.
               await page.locator('.ib-wa-thread .ib-wa-back').click();
