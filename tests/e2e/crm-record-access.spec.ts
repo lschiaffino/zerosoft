@@ -76,10 +76,15 @@ test('editar y borrar por nivel: el admin lo elige, el member ve lo ajeno de sol
   await expect(page.getByTestId('crm-access-edit')).toHaveValue('mine', NAV);
   await expect(page.getByTestId('crm-access-delete')).toHaveValue('none');
   // Con "ven solo lo suyo", "todos" y "del equipo" no se pueden elegir para editar.
+  // El radio guarda solo: esperar ese PUT para que no llegue después del que vuelve a "all".
+  const savedMine = page.waitForResponse((r) => r.url().includes('/api/crm/visibility') && r.request().method() === 'PUT');
   await page.getByTestId('visibility-mine').check();
+  expect((await savedMine).ok()).toBe(true);
   await expect(page.getByTestId('crm-access-edit').locator('option[value="all"]')).toHaveJSProperty('disabled', true);
   await expect(page.getByTestId('crm-access-edit').locator('option[value="team"]')).toHaveJSProperty('disabled', true);
   await ok(owner.request.put('/api/crm/visibility', { data: { visibility: 'all' } }));
+  const vis = await ok<{ visibility: string }>(owner.request.get('/api/crm/visibility'));
+  expect(vis.visibility).toBe('all');
   await owner.close();
 
   // El member: lo ajeno de solo lectura y sin Borrar; lo suyo editable.
