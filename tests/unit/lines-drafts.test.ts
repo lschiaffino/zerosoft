@@ -25,6 +25,7 @@ describe('borradores de Lines', () => {
       [`${LINES_DRAFT_PREFIX}me:chat-b`]: 'Te confirmo mañana',
       [`${LINES_DRAFT_PREFIX}me:chat-a`]: 'Dale',
       [`${LINES_DRAFT_PREFIX}me:chat-blank`]: '   \n ',
+      [`${LINES_DRAFT_PREFIX}me:chat-slash`]: '/assi',
       [`${LINES_DRAFT_PREFIX}other:chat-c`]: 'De otra persona',
       [`${LINES_DRAFT_PREFIX}chat-legacy`]: 'Clave vieja sin persona',
       'zs-something-else': 'otra cosa',
