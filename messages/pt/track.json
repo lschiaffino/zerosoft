@@ -1321,7 +1321,9 @@
     "triage": "Triage",
     "error": "Não foi possível carregar suas equipes.",
     "retry": "Tentar de novo",
-    "loading": "Carregando equipes"
+    "loading": "Carregando equipes",
+    "favoritesHint": "Arraste um favorito, ou aperte Alt e a seta para cima ou para baixo, para mudar o lugar dele.",
+    "favoriteMoved": "{name} foi para a posição {position} de {total}"
   },
   "importer": {
     "tab": "Importar e exportar",

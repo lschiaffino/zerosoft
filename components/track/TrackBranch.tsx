@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
@@ -15,6 +15,7 @@ import { isTeamPath, projectPath, teamPath } from '@/lib/track-routes';
 import { setTopbarLabel } from '@/components/app/AppTopbar';
 import { TRACK_ISSUES_CHANGED, TRACK_VIEWS_CHANGED } from './trackEvents';
 import { fetchAllTrackTeams } from './fetchAllTeams';
+import { applyFavoriteOrder, moveFavorite } from '@/lib/track-favorite-order';
 
 export { TRACK_ISSUES_CHANGED, TRACK_VIEWS_CHANGED };
 
@@ -39,6 +40,17 @@ type FavoriteIssue = { id: string; identifier: string; title: string; status_col
 /** Project, initiative o cycle con estrella (lib/track-entity-favorites). */
 type FavoriteEntity = { kind: 'plan' | 'initiative' | 'cycle'; id: string; name: string; icon: string | null; team_name?: string };
 
+/** Una fila de Favoritos (issue, project, initiative, cycle o vista) ya lista para el sidebar. */
+type FavItem = { key: string; id: string; href: string; active: boolean; label: string; title?: string; testid: string; icon: ReactNode };
+
+function sortFavorites(items: FavItem[], order: string[]): FavItem[] {
+  const byKey = new Map(items.map((f) => [f.key, f]));
+  return applyFavoriteOrder(
+    items.map((f) => f.key),
+    order,
+  ).map((k) => byKey.get(k)!);
+}
+
 function favoriteHref(f: FavoriteEntity): string {
   if (f.kind === 'plan') return projectPath(f.id);
   return `/app/track/${f.kind === 'cycle' ? 'cycles' : 'initiatives'}/${encodeURIComponent(f.id)}`;
@@ -50,7 +62,8 @@ const EXPANDED_KEY = 'zs:track-branch-open';
 
 /**
  * Sidebar de Track como el de Linear: favoritos arriba (issues, projects,
- * initiatives y vistas) y "Your teams"
+ * initiatives, cycles y vistas, en el orden que la persona elige arrastrando
+ * o con Alt+↑/↓) y "Your teams"
  * con cada team desplegable en Issues, Cycles, Projects y Views. Se recarga
  * al navegar y cuando una vista cambia (favorita, renombrada, borrada).
  */
@@ -69,6 +82,11 @@ export default function TrackBranch() {
   // Projects activos de cada team: se abren bajo "Projects" y reciben issues arrastrados.
   const [plans, setPlans] = useState<BranchPlan[]>([]);
   const [personalViews, setPersonalViews] = useState<PersonalView[]>([]);
+  // Orden de Favoritos elegido arrastrando (claves `<tipo>:<id>`, lib/track-favorite-order).
+  const [favOrder, setFavOrder] = useState<string[]>([]);
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  const [overKey, setOverKey] = useState<string | null>(null);
+  const [favStatus, setFavStatus] = useState('');
   const [tick, setTick] = useState(0);
   // En la página de un issue se marca su team (el issue deja su team en data-track-project-id).
   const [contextTeam, setContextTeam] = useState<string | null>(null);
@@ -181,9 +199,11 @@ export default function TrackBranch() {
       })
       .catch(() => null);
     fetch('/api/track/favorites')
-      .then((r) => (r.ok ? (r.json() as Promise<{ rows: FavoriteEntity[] }>) : null))
+      .then((r) => (r.ok ? (r.json() as Promise<{ rows: FavoriteEntity[]; order?: string[] }>) : null))
       .then((d) => {
-        if (alive && d) setFavoriteEntities(d.rows);
+        if (!alive || !d) return;
+        setFavoriteEntities(d.rows);
+        setFavOrder(d.order ?? []);
       })
       .catch(() => null);
     return () => {
@@ -232,98 +252,179 @@ export default function TrackBranch() {
     );
   }
   const currentView = searchParams.get('savedView');
+  const favItems = sortFavorites(
+    [
+      ...favoriteIssues.map((i): FavItem => {
+        const active = contextIssue === i.id;
+        return {
+          key: `issue:${i.id}`,
+          id: i.id,
+          href: `/app/track/issues/${i.id}`,
+          active,
+          label: i.title || i.identifier,
+          title: `${i.identifier} ${i.title}`,
+          testid: 'track-branch-favorite-issue',
+          icon: <StatusDot color={i.status_color} category={i.status_category} />,
+        };
+      }),
+      ...favoriteEntities.map((f): FavItem => {
+        const href = favoriteHref(f);
+        // Un cycle lleva su team: "Cycle 12" solo no dice de cuál es.
+        const name = f.team_name ? `${f.team_name} · ${f.name}` : f.name;
+        return {
+          key: `${f.kind}:${f.id}`,
+          id: f.id,
+          href,
+          active: pathname === href,
+          label: name,
+          title: name,
+          testid: `track-branch-favorite-${f.kind}`,
+          icon: f.icon ? (
+            f.icon
+          ) : f.kind === 'initiative' ? (
+            <Icon name="initiatives" size={13} />
+          ) : (
+            <TrackIcon name={f.kind === 'cycle' ? 'cycle' : 'plans'} size={13} />
+          ),
+        };
+      }),
+      ...personalViews.flatMap((v): FavItem[] => {
+        const href = personalViewHref(v);
+        if (!href) return [];
+        return [
+          {
+            key: `pview:${v.id}`,
+            id: v.id,
+            href,
+            active: currentView === v.id,
+            label: v.name,
+            testid: 'track-branch-personal-view',
+            icon: <TrackIcon name="views" size={13} />,
+          },
+        ];
+      }),
+      ...favorites.map(
+        (v): FavItem => ({
+          key: `view:${v.id}`,
+          id: v.id,
+          href: `${teamPath(v.project_id)}?savedView=${v.id}`,
+          active: currentView === v.id,
+          label: v.name,
+          title: v.project_name ? `${v.project_name} · ${v.name}` : v.name,
+          testid: 'track-branch-favorite-view',
+          icon: <TrackIcon name="star" size={13} />,
+        }),
+      ),
+    ],
+    favOrder,
+  );
+  const moveFav = (key: string, target: string) => {
+    const keys = favItems.map((f) => f.key);
+    const next = moveFavorite(keys, key, target);
+    if (next === keys) return;
+    // Optimista: el sidebar cambia ya; el servidor guarda la lista entera.
+    setFavOrder((prev) => [...next, ...prev.filter((k) => !next.includes(k))]);
+    const moved = favItems.find((f) => f.key === key);
+    setFavStatus(t('favoriteMoved', { name: moved?.label ?? '', position: next.indexOf(key) + 1, total: next.length }));
+    // Las claves guardadas que no se ven acá (otro workspace) quedan al final, sin perderse.
+    const rest = favOrder.filter((k) => !next.includes(k));
+    void fetch('/api/track/favorites', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ order: [...next, ...rest].slice(0, 250) }),
+    })
+      .then((r) => {
+        // Si no se guardó, vuelve el orden del servidor.
+        if (!r.ok) setTick((n) => n + 1);
+      })
+      .catch(() => setTick((n) => n + 1));
+  };
   return createPortal(
     <nav className="docs-branch track-branch" aria-label={t('label')} data-testid="track-branch">
       {(favorites.length > 0 || favoriteIssues.length > 0 || favoriteEntities.length > 0 || personalViews.length > 0) && (
         <>
           <p className="track-branch-section">{tv('favorites')}</p>
-          <ul className="docs-tree" role="list" data-testid="track-branch-favorites">
-            {favoriteIssues.map((i) => {
-              const active = contextIssue === i.id;
-              return (
-                <li key={i.id} className={`docs-tree-row${active ? ' active' : ''}`}>
-                  <span className="docs-tree-chevron-spacer" aria-hidden="true" />
-                  <Link
-                    href={`/app/track/issues/${i.id}`}
-                    className="docs-tree-link"
-                    aria-current={active ? 'page' : undefined}
-                    title={`${i.identifier} ${i.title}`}
-                    data-testid="track-branch-favorite-issue"
-                  >
-                    <span className="docs-tree-icon" aria-hidden="true">
-                      <StatusDot color={i.status_color} category={i.status_category} />
-                    </span>
-                    <span className="docs-tree-title">{i.title || i.identifier}</span>
-                  </Link>
-                </li>
-              );
-            })}
-            {favoriteEntities.map((f) => {
-              const href = favoriteHref(f);
-              // Un cycle lleva su team: "Cycle 12" solo no dice de cuál es.
-              const name = f.team_name ? `${f.team_name} · ${f.name}` : f.name;
-              const active = pathname === href;
-              return (
-                <li key={`${f.kind}-${f.id}`} className={`docs-tree-row${active ? ' active' : ''}`}>
-                  <span className="docs-tree-chevron-spacer" aria-hidden="true" />
-                  <Link
-                    href={href}
-                    className="docs-tree-link"
-                    aria-current={active ? 'page' : undefined}
-                    data-testid={`track-branch-favorite-${f.kind}`}
-                    data-id={f.id}
-                    title={name}
-                  >
-                    <span className="docs-tree-icon" aria-hidden="true">
-                      {f.icon ? (
-                        f.icon
-                      ) : f.kind === 'initiative' ? (
-                        <Icon name="initiatives" size={13} />
-                      ) : (
-                        <TrackIcon name={f.kind === 'cycle' ? 'cycle' : 'plans'} size={13} />
-                      )}
-                    </span>
-                    <span className="docs-tree-title">{name}</span>
-                  </Link>
-                </li>
-              );
-            })}
-            {personalViews.map((v) => {
-              const href = personalViewHref(v);
-              if (!href) return null;
-              const active = currentView === v.id;
-              return (
-                <li key={`pv-${v.id}`} className={`docs-tree-row${active ? ' active' : ''}`}>
-                  <span className="docs-tree-chevron-spacer" aria-hidden="true" />
-                  <Link href={href} className="docs-tree-link" aria-current={active ? 'page' : undefined} data-testid="track-branch-personal-view">
-                    <span className="docs-tree-icon" aria-hidden="true">
-                      <TrackIcon name="views" size={13} />
-                    </span>
-                    <span className="docs-tree-title">{v.name}</span>
-                  </Link>
-                </li>
-              );
-            })}
-            {favorites.map((v) => {
-              const active = currentView === v.id;
-              return (
-                <li key={v.id} className={`docs-tree-row${active ? ' active' : ''}`}>
-                  <span className="docs-tree-chevron-spacer" aria-hidden="true" />
-                  <Link
-                    href={`${teamPath(v.project_id)}?savedView=${v.id}`}
-                    className="docs-tree-link"
-                    aria-current={active ? 'page' : undefined}
-                    title={v.project_name ? `${v.project_name} · ${v.name}` : v.name}
-                  >
-                    <span className="docs-tree-icon" aria-hidden="true">
-                      <TrackIcon name="star" size={13} />
-                    </span>
-                    <span className="docs-tree-title">{v.name}</span>
-                  </Link>
-                </li>
-              );
-            })}
+          <ul className="docs-tree" role="list" data-testid="track-branch-favorites" aria-describedby="track-branch-fav-hint">
+            {favItems.map((f, index) => (
+              <li
+                key={f.key}
+                className={[
+                  'docs-tree-row track-branch-fav',
+                  f.active ? 'active' : '',
+                  dragKey === f.key ? 'is-dragging' : '',
+                  // La línea marca dónde cae: arriba si sube, abajo si baja.
+                  overKey === f.key && dragKey && dragKey !== f.key
+                    ? favItems.findIndex((x) => x.key === dragKey) > index
+                      ? 'is-drop-before'
+                      : 'is-drop-after'
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                data-fav-key={f.key}
+                data-testid="track-branch-fav-row"
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData('text/plain', f.label);
+                  e.dataTransfer.effectAllowed = 'move';
+                  setDragKey(f.key);
+                }}
+                onDragOver={(e) => {
+                  if (!dragKey) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  setOverKey(f.key);
+                }}
+                onDrop={(e) => {
+                  if (!dragKey) return;
+                  e.preventDefault();
+                  moveFav(dragKey, f.key);
+                  setDragKey(null);
+                  setOverKey(null);
+                }}
+                onDragEnd={() => {
+                  setDragKey(null);
+                  setOverKey(null);
+                }}
+              >
+                <span className="docs-tree-chevron-spacer" aria-hidden="true" />
+                <Link
+                  href={f.href}
+                  className="docs-tree-link"
+                  draggable={false}
+                  aria-current={f.active ? 'page' : undefined}
+                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                  title={f.title}
+                  data-testid={f.testid}
+                  data-id={f.id}
+                  onKeyDown={(e) => {
+                    // Alt+↑/↓ mueve el favorito (alternativa de teclado al arrastre).
+                    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+                    e.preventDefault();
+                    const i = favItems.findIndex((x) => x.key === f.key);
+                    const target = favItems[i + (e.key === 'ArrowUp' ? -1 : 1)];
+                    if (!target) return;
+                    moveFav(f.key, target.key);
+                    // La fila se vuelve a montar en su lugar nuevo: el foco la sigue.
+                    window.requestAnimationFrame(() =>
+                      document.querySelector<HTMLElement>(`[data-fav-key="${CSS.escape(f.key)}"] .docs-tree-link`)?.focus(),
+                    );
+                  }}
+                >
+                  <span className="docs-tree-icon" aria-hidden="true">
+                    {f.icon}
+                  </span>
+                  <span className="docs-tree-title">{f.label}</span>
+                </Link>
+              </li>
+            ))}
           </ul>
+          <p id="track-branch-fav-hint" className="sr-only">
+            {t('favoritesHint')}
+          </p>
+          <p className="sr-only" role="status" aria-live="polite" data-testid="track-branch-fav-status">
+            {favStatus}
+          </p>
         </>
       )}
       {projects.length === 0 ? (

@@ -1321,7 +1321,9 @@
     "triage": "Triage",
     "error": "Couldn't load your teams.",
     "retry": "Try again",
-    "loading": "Loading teams"
+    "loading": "Loading teams",
+    "favoritesHint": "Drag a favorite, or press Alt and the up or down arrow, to change its place.",
+    "favoriteMoved": "{name} moved to position {position} of {total}"
   },
   "importer": {
     "tab": "Import and export",

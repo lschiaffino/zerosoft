@@ -187,9 +187,9 @@ const parity: ProductParity = {
       area: 'views',
       label: { en: 'Favorites in the sidebar', es: 'Favoritos en el sidebar', pt: 'Favoritos na barra lateral' },
       detail: {
-        en: 'A star on issues, projects, initiatives, cycles (shown with their team) and saved views puts them in Favorites at the top of the Track sidebar, per person; an archived project or team leaves the list. Missing next to Linear: favorite documents and labels, folders, and dragging to reorder',
-        es: 'Una estrella en issues, projects, iniciativas, cycles (con su team) y vistas guardadas los pone en Favoritos arriba en el sidebar de Track, por persona; un project o team archivado sale de la lista. Falta frente a Linear: documentos y labels favoritos, carpetas y reordenar arrastrando',
-        pt: 'Uma estrela em issues, projects, iniciativas, cycles (com o time) e visualizações salvas os coloca em Favoritos no topo da barra lateral do Track, por pessoa; um project ou time arquivado sai da lista. Falta em relação ao Linear: documentos e labels favoritos, pastas e reordenar arrastando',
+        en: 'A star on issues, projects, initiatives, cycles (shown with their team) and saved views puts them in Favorites at the top of the Track sidebar, per person, in the order each person sets by dragging (or Alt and the arrows), with new ones at the end; an archived project or team leaves the list. Missing next to Linear: favorite documents and labels, and folders',
+        es: 'Una estrella en issues, projects, iniciativas, cycles (con su team) y vistas guardadas los pone en Favoritos arriba en el sidebar de Track, por persona, en el orden que cada uno elige arrastrando (o con Alt y las flechas), con los nuevos al final; un project o team archivado sale de la lista. Falta frente a Linear: documentos y labels favoritos, y carpetas',
+        pt: 'Uma estrela em issues, projects, iniciativas, cycles (com o time) e visualizações salvas os coloca em Favoritos no topo da barra lateral do Track, por pessoa, na ordem que cada um escolhe arrastando (ou com Alt e as setas), com os novos no final; um project ou time arquivado sai da lista. Falta em relação ao Linear: documentos e labels favoritos, e pastas',
       },
       status: 'partial',
       competitorHas: true,
