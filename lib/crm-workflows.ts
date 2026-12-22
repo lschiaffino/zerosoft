@@ -54,6 +54,8 @@ import {
   waitEventMatches,
   waitKey,
   WAIT_EVENTS,
+  LIST_WAIT_EVENT,
+  type DelayEvent,
   type WaitEvent,
   parseWorkflowSettings,
   pickRotation,
@@ -2067,7 +2069,13 @@ interface RunState {
    */
   chain?: { depth: number; seen: string[] };
   /** W2: espera por evento en curso (evento y propiedad); al retomar decide la rama. */
-  wait?: { event: WaitEvent; field: string; splits?: boolean };
+  wait?: {
+    event: DelayEvent;
+    field: string;
+    splits?: boolean;
+    /** Entrar en una lista: la lista y el registro que tiene que entrar (para revisarlo al vencer el tope). */
+    list?: { id: string; entity: RecordEntity; recordId?: string };
+  };
   /** W2: espera hasta la fecha de un campo propio: la hora de reanudar no se le muestra a quien no administra. */
   waitFromField?: boolean;
   /** W2: el evento pasó antes del tope. */
@@ -2210,7 +2218,16 @@ async function executeRun(
         continue;
       }
       // Evento: tiene que pasar en el registro inscripto o en el relacionado de esa entidad.
-      const target = plan.kind === 'event' ? waitTarget(plan.event, event, ctx) : null;
+      const target = plan.kind === 'event' ? waitTarget(plan.list ? plan.list.entity : WAIT_EVENTS[plan.event as WaitEvent], event, ctx) : null;
+      if (plan.kind === 'event' && plan.list) {
+        // Entrar en una lista: si ya está, sigue enseguida como si hubiera pasado (rama Sí).
+        const inList = target ? await recordInList(userId, plan.list.id, listEntityFor(plan.list.entity), target.id).catch(() => false) : false;
+        if (inList) {
+          push({ ok: true, type: action.type, result: { wait: 'event', met: true } }, action.position);
+          if (!safeString(action.config.when)) branch = true;
+          continue;
+        }
+      }
       push(
         {
           ok: true,
@@ -2227,7 +2244,16 @@ async function executeRun(
         branch,
         results,
         chain: { depth: store?.depth ?? 1, seen: [...new Set([...(store?.seen ?? []), workflow.id])] },
-        ...(plan.kind === 'event' ? { wait: { event: plan.event, field: plan.field, splits: !safeString(action.config.when) } } : {}),
+        ...(plan.kind === 'event'
+          ? {
+              wait: {
+                event: plan.event,
+                field: plan.field,
+                splits: !safeString(action.config.when),
+                ...(plan.list ? { list: { ...plan.list, ...(target ? { recordId: target.id } : {}) } } : {}),
+              },
+            }
+          : {}),
         // Fecha de una propiedad propia: la hora de reanudar la revela; a quien no administra no se le muestra.
         ...(plan.kind === 'until' && plan.mode === 'date' && safeString(action.config.field).trim().startsWith('custom.') && safeString(action.config.dateSource) !== 'calendar'
           ? { waitFromField: true }
@@ -2280,8 +2306,7 @@ async function recordRow(userId: string, event: WorkflowEvent): Promise<Record<s
  * Registro en el que tiene que pasar el evento esperado: el inscripto si es
  * de esa entidad; si no, el relacionado (el contacto de un deal, etc.).
  */
-function waitTarget(waitEvent: WaitEvent, event: WorkflowEvent, ctx: ActionContext): { entity: RecordEntity; id: string } | null {
-  const entity = WAIT_EVENTS[waitEvent];
+function waitTarget(entity: RecordEntity, event: WorkflowEvent, ctx: ActionContext): { entity: RecordEntity; id: string } | null {
   if (event.entity === entity && event.entityId) return { entity, id: event.entityId };
   const id = ctx[entity]?.id;
   return id ? { entity, id } : null;
@@ -2322,15 +2347,66 @@ async function wakeWaitingRuns(userId: string, event: WorkflowEvent, parent: { d
     const state = parseJsonObject(row.state);
     const wait = isObjectRecord(state.wait) ? state.wait : null;
     if (!wait || !waitEventMatches({ event: safeString(wait.event), field: safeString(wait.field) }, event, hidden)) continue;
-    const saved = isObjectRecord(state.chain) ? state.chain : {};
-    const seen = Array.isArray(saved.seen) ? (saved.seen as unknown[]).map(safeString).filter(Boolean) : [];
-    const merged = {
-      depth: Math.min(Math.max(Number(saved.depth) || 1, (parent?.depth ?? 0) + 1), MAX_CHAIN_DEPTH),
-      seen: [...new Set([...seen, ...(parent?.seen ?? [])])],
-    };
-    await db
-      .prepare(`UPDATE crm_workflow_runs SET resume_at = ?, state = ?, wait_key = NULL WHERE id = ? AND status = 'waiting' AND wait_key = ?`)
-      .run(dbTime(new Date()), JSON.stringify({ ...state, chain: merged, waitMet: true }), row.id, waitKey(event.type, target.entity, target.id));
+    await wakeRun(row.id, state, parent, waitKey(event.type, target.entity, target.id));
+  }
+}
+
+/**
+ * Despierta una inscripción que esperaba: se retoma ya (el cron de cada
+ * minuto la corre) con la espera cumplida. La cadena del evento se suma a la
+ * guardada. Compare-and-set: solo una vez, y solo si sigue esperando lo mismo.
+ */
+async function wakeRun(
+  runId: string,
+  state: Record<string, unknown>,
+  parent: { depth: number; seen: ReadonlySet<string> } | undefined,
+  key: string,
+): Promise<void> {
+  const saved = isObjectRecord(state.chain) ? state.chain : {};
+  const seen = Array.isArray(saved.seen) ? (saved.seen as unknown[]).map(safeString).filter(Boolean) : [];
+  const merged = {
+    depth: Math.min(Math.max(Number(saved.depth) || 1, (parent?.depth ?? 0) + 1), MAX_CHAIN_DEPTH),
+    seen: [...new Set([...seen, ...(parent?.seen ?? [])])],
+  };
+  await getDb()
+    .prepare(`UPDATE crm_workflow_runs SET resume_at = ?, state = ?, wait_key = NULL WHERE id = ? AND status = 'waiting' AND wait_key = ?`)
+    .run(dbTime(new Date()), JSON.stringify({ ...state, chain: merged, waitMet: true }), runId, key);
+}
+
+/**
+ * Esperas "hasta que entre en una lista" de estos registros: se despiertan
+ * los que ya están en la lista que esperan (estática o dinámica). Se llama
+ * con cada evento de un contacto, empresa o deal (un cambio puede sumarlo a
+ * una dinámica) y cuando entran en una lista estática. Como las demás
+ * esperas, no despierta un workflow que ya corrió en la cadena. Nunca tira.
+ */
+export async function wakeListWaits(userId: string, entity: string, ids: readonly string[]): Promise<void> {
+  if (!isRecordEntity(entity) || !ids.length) return;
+  try {
+    const parent = chain.getStore();
+    if (parent && parent.depth >= MAX_CHAIN_DEPTH) return;
+    const db = getDb();
+    for (let i = 0; i < ids.length; i += 200) {
+      const keys = ids.slice(i, i + 200).map((id) => waitKey(LIST_WAIT_EVENT, entity, id));
+      const rows = (await db
+        .prepare(
+          `SELECT id, workflow_id, state, wait_key FROM crm_workflow_runs
+           WHERE user_id = ? AND status = 'waiting' AND wait_key IN (${keys.map(() => '?').join(',')}) LIMIT 500`,
+        )
+        .all(userId, ...keys)) as Array<{ id: string; workflow_id: string; state: string; wait_key: string }>;
+      for (const row of rows) {
+        if (parent?.seen.has(row.workflow_id)) continue;
+        const state = parseJsonObject(row.state);
+        const wait = isObjectRecord(state.wait) ? state.wait : null;
+        const list = wait && isObjectRecord(wait.list) ? wait.list : null;
+        const recordId = row.wait_key.slice(waitKey(LIST_WAIT_EVENT, entity, '').length);
+        if (!list || !safeString(list.id) || !recordId) continue;
+        if (!(await recordInList(userId, safeString(list.id), listEntityFor(entity), recordId).catch(() => false))) continue;
+        await wakeRun(row.id, state, parent, row.wait_key);
+      }
+    }
+  } catch {
+    /* una espera que no se despierta sigue hasta su tope */
   }
 }
 
@@ -2382,6 +2458,8 @@ export async function runWorkflowsForEvent(userId: string, event: WorkflowEvent)
   if (parent && parent.depth >= MAX_CHAIN_DEPTH) return;
   // W2: las esperas por este evento se despiertan (en el tope de la cadena no: siguen por el tiempo límite).
   await wakeWaitingRuns(userId, event, parent).catch(() => null);
+  // Las que esperan que el registro entre en una lista: un cambio puede sumarlo a una lista dinámica.
+  if (event.entityId) await wakeListWaits(userId, event.entity, [event.entityId]);
   const db = getDb();
   const rows = (await db
     .prepare('SELECT * FROM crm_workflows WHERE user_id = ? AND enabled = 1')
@@ -2546,7 +2624,12 @@ export async function resumeWaitingWorkflowRuns(opts: { limit?: number; budgetMs
       if (isObjectRecord(parsed.wait)) {
         // W2: después de esperar un evento, Sí si pasó y No si se venció el tope (como HubSpot). Solo una
         // espera que corre siempre abre las ramas; una que corre dentro de una rama sigue la del si/si no.
-        const met = parsed.waitMet === true;
+        let met = parsed.waitMet === true;
+        // Entrar en una lista: al vencer el tope se mira una vez más (una lista dinámica pudo sumarlo sin un evento).
+        const list = isObjectRecord(parsed.wait.list) ? parsed.wait.list : null;
+        if (!met && list && safeString(list.id) && safeString(list.recordId) && isRecordEntity(safeString(list.entity))) {
+          met = await recordInList(row.user_id, safeString(list.id), listEntityFor(safeString(list.entity) as RecordEntity), safeString(list.recordId)).catch(() => false);
+        }
         if (parsed.wait.splits !== false) branch = met;
         const last = results[results.length - 1];
         if (last && last.type === 'delay') last.result = { ...(isObjectRecord(last.result) ? last.result : {}), met };

@@ -4060,7 +4060,7 @@ export async function addListMembers(
     await tx.rollback();
     throw e;
   }
-  await fireListMembershipChanged(userId, listId, entity, added);
+  await fireListMembershipChanged(userId, listId, entity, added, true);
   return added.length;
 }
 
@@ -4081,7 +4081,7 @@ export async function removeListMember(
           : 'DELETE FROM crm_list_records WHERE list_id = ? AND record_id = ?',
       )
       .run(listId, recordId)).changes > 0;
-  if (removed) await fireListMembershipChanged(userId, listId, entity, [recordId]);
+  if (removed) await fireListMembershipChanged(userId, listId, entity, [recordId], false);
   return removed;
 }
 
@@ -4110,10 +4110,21 @@ export async function recordInList(userId: string, listId: string, entity: ListE
  * Un registro entró o salió de una lista estática: los workflows por
  * criterios que miran esa lista lo revisan (como HubSpot cuando cambia la
  * pertenencia a una lista). Solo dispara si alguno la mira, así agregar mil
- * contactos a una lista que ningún workflow usa no cuesta nada. Nunca tira.
+ * contactos a una lista que ningún workflow usa no cuesta nada. Al entrar,
+ * despierta además las esperas "hasta que entre en una lista". Nunca tira.
  */
-async function fireListMembershipChanged(userId: string, listId: string, entity: ListEntity, recordIds: string[]): Promise<void> {
+async function fireListMembershipChanged(userId: string, listId: string, entity: ListEntity, recordIds: string[], joined: boolean): Promise<void> {
   if (!recordIds.length) return;
+  const ent = entity === 'companies' ? 'company' : entity === 'deals' ? 'deal' : 'contact';
+  if (joined) {
+    // Las inscripciones que esperan que el registro entre en una lista (la espera mira cuál).
+    try {
+      const { wakeListWaits } = await import('./crm-workflows');
+      await wakeListWaits(userId, ent, recordIds);
+    } catch {
+      /* no debe bloquear la operación principal */
+    }
+  }
   try {
     const watched = await getDb()
       .prepare(
@@ -4122,7 +4133,6 @@ async function fireListMembershipChanged(userId: string, listId: string, entity:
       )
       .get(userId, listId);
     if (!watched) return;
-    const ent = entity === 'companies' ? 'company' : entity === 'deals' ? 'deal' : 'contact';
     for (const id of recordIds) {
       await fireEvent(userId, { type: 'criteria_met', entity: ent, entityId: id, payload: { changed: ['@list'], listId } });
     }

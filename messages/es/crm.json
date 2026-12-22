@@ -1191,12 +1191,15 @@
         "deal_stage_changed": "El deal cambia de etapa",
         "deal_won": "El deal se gana",
         "deal_lost": "El deal se pierde",
-        "quote_accepted": "Se acepta una cotización"
+        "quote_accepted": "Se acepta una cotización",
+        "list_joined": "Entra en una lista"
       },
       "eventField": "Propiedad (opcional)",
       "eventFieldHint": "Dejala vacía para cualquier propiedad.",
       "timeout": "Dejar de esperar después de",
       "eventHint": "Las acciones de abajo pueden correr solo si pasó o solo si se venció el tiempo. El evento tiene que pasar en el registro inscripto o en su contacto, empresa o deal. Hasta 365 días.",
+      "listGroup": "Listas",
+      "listHint": "Espera hasta que el registro esté en la lista elegida; si ya está, el workflow sigue enseguida. Una lista de contactos, empresas o deals: el registro inscripto o su relacionado de ese objeto. Las acciones de abajo pueden correr solo si entró o solo si se venció el tiempo. Hasta 365 días.",
       "tooLong": "Hasta {days} días; va a esperar {days}."
     },
     "rotate": {

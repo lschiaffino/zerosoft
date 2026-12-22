@@ -1191,12 +1191,15 @@
         "deal_stage_changed": "O negócio muda de etapa",
         "deal_won": "O negócio é ganho",
         "deal_lost": "O negócio é perdido",
-        "quote_accepted": "Uma cotação é aceita"
+        "quote_accepted": "Uma cotação é aceita",
+        "list_joined": "Entra em uma lista"
       },
       "eventField": "Propriedade (opcional)",
       "eventFieldHint": "Deixe vazio para qualquer propriedade.",
       "timeout": "Parar de esperar depois de",
       "eventHint": "As ações abaixo podem rodar só se aconteceu ou só se o tempo acabou. O evento tem que acontecer no registro inscrito ou no seu contato, empresa ou negócio. Até 365 dias.",
+      "listGroup": "Listas",
+      "listHint": "Espera até o registro estar na lista escolhida; se já estiver, o workflow segue na hora. Uma lista de contatos, empresas ou negócios: o registro inscrito ou o relacionado desse objeto. As ações abaixo podem rodar só se entrou ou só se o tempo acabou. Até 365 dias.",
       "tooLong": "Até {days} dias; vai esperar {days}."
     },
     "rotate": {

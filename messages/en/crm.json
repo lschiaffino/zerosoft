@@ -1191,12 +1191,15 @@
         "deal_stage_changed": "The deal changes stage",
         "deal_won": "The deal is won",
         "deal_lost": "The deal is lost",
-        "quote_accepted": "A quote is accepted"
+        "quote_accepted": "A quote is accepted",
+        "list_joined": "Joins a list"
       },
       "eventField": "Property (optional)",
       "eventFieldHint": "Leave it empty for any property.",
       "timeout": "Stop waiting after",
       "eventHint": "Actions below can run only if it happened or only if time ran out. The event has to happen on the enrolled record or on its related contact, company or deal. Up to 365 days.",
+      "listGroup": "Lists",
+      "listHint": "Waits until the record is in the chosen list; if it already is, the workflow goes on right away. A contact, company or deal list: the enrolled record or its related one of that object. Actions below can run only if it joined or only if time ran out. Up to 365 days.",
       "tooLong": "Up to {days} days; it will wait {days}."
     },
     "rotate": {
