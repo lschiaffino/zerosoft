@@ -8,12 +8,14 @@ import { LIST_FIELD, branchPathsMissing, createRecordMissing, delayMissing } fro
  * Puro: sin DB ni React, así se testea solo.
  */
 
-export const TRIGGER_GROUPS: Array<{ key: 'criteria' | 'contacts' | 'companies' | 'deals' | 'email' | 'other'; types: TriggerType[] }> = [
+export const TRIGGER_GROUPS: Array<{ key: 'criteria' | 'contacts' | 'companies' | 'deals' | 'tickets' | 'email' | 'other'; types: TriggerType[] }> = [
   // W3: inscribir por criterios (como "When filter criteria is met" de HubSpot).
   { key: 'criteria', types: ['criteria_met'] },
   { key: 'contacts', types: ['contact_created', 'contact_updated', 'form_submitted', 'score_changed'] },
   { key: 'companies', types: ['company_created', 'company_updated'] },
   { key: 'deals', types: ['deal_created', 'deal_updated', 'deal_stage_changed', 'deal_won', 'deal_lost', 'quote_accepted'] },
+  // Workflows de tickets (como los de HubSpot Service Hub).
+  { key: 'tickets', types: ['ticket_created', 'ticket_updated', 'ticket_stage_changed', 'ticket_closed'] },
   { key: 'email', types: ['email_received', 'email_opened', 'email_clicked', 'meeting_booked'] },
   { key: 'other', types: ['task_due', 'manual'] },
 ];
