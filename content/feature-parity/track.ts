@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-21',
+  lastReviewed: '2026-12-22',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -368,7 +368,11 @@ const parity: ProductParity = {
       id: 'github-pr-automation',
       area: 'automation',
       label: { en: 'Status changes from GitHub pull requests', es: 'Cambios de estado desde pull requests de GitHub', pt: 'Mudanças de status a partir de pull requests do GitHub' },
-      detail: { en: 'PR opened moves to in progress, merge moves to done', es: 'PR abierto pasa a in progress, merge pasa a done', pt: 'PR aberto vai para in progress, merge vai para done' },
+      detail: {
+        en: 'Per team, as in Linear: a status for each step of the pull request (draft, opened, review requested, approved and merged), only for the issues it closes, never moving one back. Rules by target branch (staging, release/*) replace the team rules for pull requests into that branch, for example merge into staging moves to In QA',
+        es: 'Por equipo, como en Linear: un status para cada paso del pull request (draft, abierto, review pedida, aprobado y mergeado), solo para los issues que cierra, sin hacer retroceder ninguno. Las reglas por rama destino (staging, release/*) reemplazan a las del equipo para los pull requests a esa rama, por ejemplo mergear a staging pasa a En QA',
+        pt: 'Por equipe, como no Linear: um status para cada passo do pull request (draft, aberto, review pedida, aprovado e mergeado), só para os issues que ele fecha, sem fazer nenhum voltar. As regras por branch de destino (staging, release/*) substituem as da equipe para os pull requests para esse branch, por exemplo merge em staging passa para Em QA',
+      },
       status: 'have',
       competitorHas: true,
     },
