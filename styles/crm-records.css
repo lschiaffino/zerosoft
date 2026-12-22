@@ -880,6 +880,10 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .list-rules-rows { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; width: 100%; }
 .list-rule { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .list-rule-join { font-size: 12px; color: var(--dim); }
+/* Grupo de filtros anidado de una lista dinámica ("A y (B o C)"): sus reglas con su propio Y u O. */
+.list-group { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; width: 100%; margin: 0; padding: 0 0 0 12px; border: 0; border-left: 1px solid var(--line); }
+.list-group-legend { padding: 0; font-size: 0.75rem; font-weight: 500; color: var(--dim); }
+.list-group-remove, .list-group-add { align-self: flex-start; }
 .list-rule .filter-builder-row { flex-wrap: wrap; }
 .list-rule .filter-builder-row > .select,
 .list-rule .filter-builder-row > .input { width: auto; min-width: 0; }

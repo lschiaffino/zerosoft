@@ -11,7 +11,7 @@
  * sin campos ocultos.
  */
 import { getDb, type Db } from './db';
-import { getList, listEntityOf, listLists, parseListFilter, type ListDetail, type ListEntity, type ListFilterJson, type ListWithCount } from './crm';
+import { getList, listEntityOf, listFilterRules, listLists, parseListFilter, type ListDetail, type ListEntity, type ListFilterJson, type ListWithCount } from './crm';
 import { hiddenFieldsFor, isUnrestricted, scoreSqlRules, type FieldViewer, type HiddenFieldSet } from './crm-field-perms';
 import type { OwnerScope } from './crm-visibility';
 
@@ -19,14 +19,23 @@ const CUSTOM_PREFIX = 'custom:';
 
 /** ¿El filtro usa alguno de estos campos propios (por nombre)? Puro. */
 export function filterUsesHiddenField(filter: ListFilterJson | undefined, hidden: ReadonlySet<string>): boolean {
-  if (!hidden.size || !filter?.filters?.length) return false;
-  return filter.filters.some((r) => r.f.startsWith(CUSTOM_PREFIX) && hidden.has(r.f.slice(CUSTOM_PREFIX.length)));
+  if (!hidden.size) return false;
+  return listFilterRules(filter).some((r) => r.f.startsWith(CUSTOM_PREFIX) && hidden.has(r.f.slice(CUSTOM_PREFIX.length)));
 }
 
-/** El filtro sin las reglas sobre campos ocultos (lo que una persona puede guardar). Puro. */
+/** El filtro sin las reglas sobre campos ocultos (lo que una persona puede guardar), también dentro de los grupos. Puro. */
 export function withoutHiddenRules(filter: ListFilterJson | undefined, hidden: ReadonlySet<string>): ListFilterJson | undefined {
-  if (!filter?.filters?.length || !hidden.size) return filter;
-  return { ...filter, filters: filter.filters.filter((r) => !r.f.startsWith(CUSTOM_PREFIX) || !hidden.has(r.f.slice(CUSTOM_PREFIX.length))) };
+  if (!filter || !hidden.size || !listFilterRules(filter).length) return filter;
+  const keep = (rules: ListFilterJson['filters'] = []) => rules.filter((r) => !r.f.startsWith(CUSTOM_PREFIX) || !hidden.has(r.f.slice(CUSTOM_PREFIX.length)));
+  const out: ListFilterJson = { ...filter };
+  if (filter.filters) out.filters = keep(filter.filters);
+  if (filter.groups) {
+    // Un grupo que queda sin reglas se va entero.
+    const groups = filter.groups.map((g) => ({ ...g, filters: keep(g.filters) })).filter((g) => g.filters.length);
+    if (groups.length) out.groups = groups;
+    else delete out.groups;
+  }
+  return out;
 }
 
 /** ¿La lista (fila de crm_lists) queda fuera para quien tiene estos campos ocultos? Puro. */

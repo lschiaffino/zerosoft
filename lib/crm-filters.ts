@@ -32,9 +32,10 @@ import {
   type FilterFieldType,
   type FilterModel,
   type FilterRule,
+  type NestedFilter,
 } from './crm-filter-model';
 
-export type { FilterCond, FilterFieldType, FilterModel, FilterRule };
+export type { FilterCond, FilterFieldType, FilterModel, FilterRule, NestedFilter };
 
 export interface AdvancedFieldDef {
   /** Expresión SQL ya aliaseada; sale solo de nuestros mapas internos (nunca del usuario). */
@@ -576,13 +577,36 @@ export function appendAdvancedFilters(
   args: Array<string | number>,
   alias: string,
   fields: Record<string, AdvancedFieldDef>,
-  filters: FilterCond[] | FilterModel | undefined,
+  filters: FilterCond[] | FilterModel | NestedFilter | undefined,
   customTypes?: Record<string, FilterFieldType>,
   match: 'all' | 'any' = 'all',
   env: FilterEnv & { strictCustom?: boolean } = {},
 ): void {
   if (!filters) return;
   const ctx: FilterContext = { alias, fields, customTypes, ...env };
+  // Lista dinámica con grupos anidados: cada regla y cada grupo es un ítem, unidos con Y u O.
+  if (!Array.isArray(filters) && 'nested' in filters) {
+    const items: string[] = [];
+    const itemArgs: Array<string | number> = [];
+    for (const rule of filters.rules.slice(0, MAX_GROUP_RULES)) {
+      const cond = compileRule(ctx, rule);
+      if (!cond) continue;
+      items.push(`(${cond.sql})`);
+      itemArgs.push(...cond.args);
+    }
+    for (const group of filters.groups) {
+      const sub: string[] = [];
+      const subArgs: Array<string | number> = [];
+      appendAdvancedFilters(sub, subArgs, alias, fields, group.rules, customTypes, group.match, env);
+      if (!sub.length) continue;
+      items.push(`(${sub[0]})`);
+      itemArgs.push(...subArgs);
+    }
+    if (!items.length) return;
+    where.push(items.length === 1 ? items[0] : `(${items.join(filters.match === 'any' ? ' OR ' : ' AND ')})`);
+    args.push(...itemArgs);
+    return;
+  }
   // La lista plana "cualquiera" puede traer más reglas que el tope de grupos: se compila regla por regla.
   if (Array.isArray(filters) && match === 'any') {
     const conds: string[] = [];
