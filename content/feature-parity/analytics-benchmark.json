@@ -4093,12 +4093,12 @@
         "es": "Pestaña de eventos de la persona",
         "pt": "Aba de eventos da pessoa"
       },
-      "status": "partial",
+      "status": "have",
       "competitorHas": true,
       "detail": {
-        "en": "The person page has an event timeline; there is no search or filter inside it",
-        "es": "La página de la persona tiene una línea de tiempo de eventos; sin búsqueda ni filtros adentro",
-        "pt": "A página da pessoa tem uma linha do tempo de eventos; sem busca nem filtros dentro"
+        "en": "The person page's events can be filtered by event name, searched by event, path or URL, and narrowed with event property filters; loading older events keeps the filters",
+        "es": "Los eventos de la página de la persona se filtran por nombre, se buscan por evento, ruta o URL y se acotan con filtros de propiedades del evento; cargar eventos anteriores mantiene los filtros",
+        "pt": "Os eventos da página da pessoa são filtrados por nome, buscados por evento, caminho ou URL e restringidos com filtros de propriedades do evento; carregar eventos anteriores mantém os filtros"
       }
     },
     {

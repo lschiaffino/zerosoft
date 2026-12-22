@@ -279,6 +279,14 @@
 .an-timeline .an-props { margin-top: 8px; }
 .an-timeline li { min-width: 0; overflow-wrap: anywhere; }
 .an-timeline-event { font-weight: 500; overflow-wrap: anywhere; }
+.an-person-timeline-filters { margin: 0 0 8px; }
+.an-person-timeline-filters .an-search { flex: 1 1 200px; }
+.an-person-timeline-props { margin: 0 0 12px; }
+/* En el teléfono el nombre del evento no se corta a mitad de palabra: la ruta y la hora pasan abajo si no entran. */
+@media (max-width: 720px) {
+  .an-timeline .an-row-button { flex-wrap: wrap; row-gap: 2px; }
+  .an-timeline .an-timeline-event { overflow-wrap: normal; max-width: 100%; }
+}
 
 /* ---------- Cohortes, flags, ajustes ---------- */
 .an-cohort { max-width: 760px; }
