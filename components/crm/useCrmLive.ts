@@ -11,7 +11,7 @@ export const CRM_SETTINGS_INTERVAL_MS = 15000;
 
 export type CrmLiveTarget =
   | { list: 'contacts' | 'companies' | 'deals' | 'leads'; ids?: string[]; pipelineId?: string }
-  | { record: { kind: 'contact' | 'company' | 'deal'; id: string } }
+  | { record: { kind: 'contact' | 'company' | 'deal' | 'lead'; id: string } }
   | { settings: true }
   /** Ajustes › Datos abierto: lo de cada panel, cada CRM_SETTINGS_INTERVAL_MS (trae también los nombres). */
   | { data: true };

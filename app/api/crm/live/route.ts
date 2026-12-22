@@ -18,8 +18,8 @@ const liveSchema = z.union([
     pipelineId: id.optional(),
   }),
   z.object({
-    /** Ficha o vista previa de un registro. */
-    record: z.object({ kind: z.enum(['contact', 'company', 'deal']), id }),
+    /** Ficha o vista previa de un registro (también la ficha de un lead). */
+    record: z.object({ kind: z.enum(['contact', 'company', 'deal', 'lead']), id }),
   }),
   z.object({
     /** Solo los ajustes (una página del CRM sin tabla ni ficha en vivo: reportes, dashboards, ajustes). */
