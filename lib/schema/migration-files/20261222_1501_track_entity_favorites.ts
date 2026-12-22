@@ -1,9 +1,10 @@
 import type { Migration } from '../migrations';
 
 /**
- * Track: projects e initiatives favoritos, como la estrella de Linear. Por
+ * Track: projects, initiatives y cycles favoritos, como la estrella de Linear. Por
  * persona; se ven en el sidebar junto a los issues y vistas favoritos
- * (lib/track-entity-favorites.ts). `kind` es 'plan' (project) o 'initiative'.
+ * (lib/track-entity-favorites.ts). `kind` es 'plan' (project), 'initiative' o
+ * 'cycle'; sin CHECK para sumar tipos sin rehacer la tabla (lo valida la ruta).
  * Al listar solo salen los que la persona todavía ve, así que un project
  * borrado deja una fila huérfana que no molesta.
  *
@@ -15,7 +16,7 @@ export default {
     await c.execute(`
       CREATE TABLE IF NOT EXISTS track_entity_favorites (
         user_id TEXT NOT NULL,
-        kind TEXT NOT NULL CHECK (kind IN ('plan', 'initiative')),
+        kind TEXT NOT NULL,
         entity_id TEXT NOT NULL,
         created_at TEXT NOT NULL,
         PRIMARY KEY (user_id, kind, entity_id)

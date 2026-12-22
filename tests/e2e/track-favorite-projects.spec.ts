@@ -2,8 +2,8 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { settle } from './responsive-audit';
 
 /**
- * Track: projects e initiatives favoritos, como la estrella de Linear. La
- * estrella del header de un project y de una initiative los suma a Favoritos
+ * Track: projects, initiatives y cycles favoritos, como la estrella de Linear. La
+ * estrella del header de un project, una initiative o un cycle los suma a Favoritos
  * en el sidebar (con link a su página, marcado cuando está abierto); volver a
  * apretarla los saca. Un project archivado sale de Favoritos y su página no
  * muestra la estrella. A 1280 y a 390 sin scroll lateral, con capturas en los
@@ -119,4 +119,39 @@ test('favoritos a 390px: la estrella entra en la barra sin scroll lateral', asyn
     expect(crumbs.h).toBeLessThan(crumbs.line);
     await shots(page, name, star);
   }
+});
+
+test('cycle favorito: con el nombre del team en el sidebar, a 1280 y a 390', async ({ page, request }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tag = uid();
+  const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Fav team ${tag}` } }));
+  const cycle = await ok<{ id: string }>(
+    request.post(`/api/track/projects/${team.id}/cycles`, { data: { name: `Sprint ${tag}`, startAt: '2030-01-07', endAt: '2030-01-20' } }),
+  );
+  const fav = page.locator(`[data-testid="track-branch-favorite-cycle"][data-id="${cycle.id}"]`);
+
+  await page.goto(`/en/app/track/cycles/${cycle.id}`);
+  const star = page.getByTestId('tp-cycle-favorite');
+  await expect(star).toHaveAttribute('aria-pressed', 'false');
+  await star.click();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await expect(fav).toBeVisible();
+  await expect(fav).toContainText(`Fav team ${tag}`);
+  await expect(fav).toHaveAttribute('aria-current', 'page');
+  await shots(page, 'cycle-1280', 'tp-cycle-favorite');
+
+  // A 390 la estrella entra junto a las flechas de cycle anterior y siguiente.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/en/app/track/cycles/${cycle.id}`);
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  const box = await star.boundingBox();
+  expect(box && box.x + box.width).toBeLessThanOrEqual(390);
+  await shots(page, 'cycle-390', 'tp-cycle-favorite');
+
+  // Otro clic lo saca.
+  await star.click();
+  await expect(star).toHaveAttribute('aria-pressed', 'false');
+  const rows = ((await (await request.get('/api/track/favorites')).json()) as { rows: Array<{ id: string }> }).rows.map((r) => r.id);
+  expect(rows).not.toContain(cycle.id);
 });

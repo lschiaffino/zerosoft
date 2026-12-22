@@ -20,6 +20,7 @@ import { TRACK_ISSUES_CHANGED } from '@/components/track/trackEvents';
 import type { IssueGroupBy } from '@/lib/track-views';
 import { cycleListSignature } from '@/lib/track-cycle-view';
 import type { TrackIssueWithStatus } from '@/lib/track-data';
+import FavoriteStar from './FavoriteStar';
 
 const localToday = () => {
   const d = new Date();
@@ -328,6 +329,7 @@ export function CycleDetail({ cycleId, userId, canDelete = false }: { cycleId: s
           <span>{data.cycle.name}</span>
         </nav>
         <div className="tp-cycle-navs">
+          <FavoriteStar kind="cycle" id={data.cycle.id} />
           {neighbour(data.previous, 'previous')}
           {neighbour(data.next, 'next')}
         </div>

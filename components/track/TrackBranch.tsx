@@ -36,8 +36,13 @@ function personalViewHref(v: PersonalView): string | null {
 
 type BranchPlan = { id: string; name: string; icon: string | null; teams: Array<{ id: string }> };
 type FavoriteIssue = { id: string; identifier: string; title: string; status_color: string | null; status_category: string | null };
-/** Project o initiative con estrella (lib/track-entity-favorites). */
-type FavoriteEntity = { kind: 'plan' | 'initiative'; id: string; name: string; icon: string | null };
+/** Project, initiative o cycle con estrella (lib/track-entity-favorites). */
+type FavoriteEntity = { kind: 'plan' | 'initiative' | 'cycle'; id: string; name: string; icon: string | null; team_name?: string };
+
+function favoriteHref(f: FavoriteEntity): string {
+  if (f.kind === 'plan') return projectPath(f.id);
+  return `/app/track/${f.kind === 'cycle' ? 'cycles' : 'initiatives'}/${encodeURIComponent(f.id)}`;
+}
 
 
 const EXPANDED_KEY = 'zs:track-branch-open';
@@ -254,7 +259,9 @@ export default function TrackBranch() {
               );
             })}
             {favoriteEntities.map((f) => {
-              const href = f.kind === 'plan' ? projectPath(f.id) : `/app/track/initiatives/${encodeURIComponent(f.id)}`;
+              const href = favoriteHref(f);
+              // Un cycle lleva su team: "Cycle 12" solo no dice de cuál es.
+              const name = f.team_name ? `${f.team_name} · ${f.name}` : f.name;
               const active = pathname === href;
               return (
                 <li key={`${f.kind}-${f.id}`} className={`docs-tree-row${active ? ' active' : ''}`}>
@@ -265,11 +272,18 @@ export default function TrackBranch() {
                     aria-current={active ? 'page' : undefined}
                     data-testid={`track-branch-favorite-${f.kind}`}
                     data-id={f.id}
+                    title={name}
                   >
                     <span className="docs-tree-icon" aria-hidden="true">
-                      {f.icon ? f.icon : f.kind === 'plan' ? <TrackIcon name="plans" size={13} /> : <Icon name="initiatives" size={13} />}
+                      {f.icon ? (
+                        f.icon
+                      ) : f.kind === 'initiative' ? (
+                        <Icon name="initiatives" size={13} />
+                      ) : (
+                        <TrackIcon name={f.kind === 'cycle' ? 'cycle' : 'plans'} size={13} />
+                      )}
                     </span>
-                    <span className="docs-tree-title">{f.name}</span>
+                    <span className="docs-tree-title">{name}</span>
                   </Link>
                 </li>
               );

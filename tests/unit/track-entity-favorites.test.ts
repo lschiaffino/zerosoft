@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 import { getDb } from '@/lib/db';
 import { createPlan, deletePlan } from '@/lib/track-plans';
 import { createInitiative } from '@/lib/track-initiatives';
+import { createCycle, createProject } from '@/lib/track-data';
 import { makeUser } from './helpers';
 
 const session = vi.hoisted(() => ({ user: null as null | Record<string, unknown> }));
@@ -95,6 +96,27 @@ describe('projects e initiatives favoritos', () => {
     expect(await list()).toHaveLength(2);
     await deletePlan(plan.id);
     expect((await list()).map((f) => f.kind)).toEqual(['initiative']);
+  });
+
+  it('cycles: con el nombre del team; un team privado o archivado los esconde', async () => {
+    const owner = await makeUser('fav-cyc');
+    const mate = await makeUser('fav-cyc-mate');
+    const team = await createProject(owner.id, null, { name: 'Cyc team' } as Parameters<typeof createProject>[2]);
+    const cycle = await createCycle(team.id, { name: 'Cycle 7', startAt: '2026-12-21', endAt: '2027-01-03' });
+    session.user = { id: owner.id, team: null, role: 'owner' };
+    expect(await (await route.PUT(put({ kind: 'cycle', id: cycle.id, favorite: true }))).json()).toEqual({ favorite: true });
+    expect(await list()).toEqual([{ kind: 'cycle', id: cycle.id, name: 'Cycle 7', icon: null, team_name: 'Cyc team' }]);
+
+    // Team privado: un compañero que no es miembro no puede marcarlo.
+    await getDb().prepare("UPDATE track_projects SET visibility = 'private' WHERE id = ?").run(team.id);
+    session.user = { id: owner.id, team: null, role: 'member', actingUser: { id: mate.id } };
+    expect((await route.PUT(put({ kind: 'cycle', id: cycle.id, favorite: true }))).status).toBe(404);
+    await getDb().prepare("UPDATE track_projects SET visibility = 'workspace' WHERE id = ?").run(team.id);
+
+    // Team archivado: el cycle sale de la lista.
+    session.user = { id: owner.id, team: null, role: 'owner' };
+    await getDb().prepare("UPDATE track_projects SET status = 'archived' WHERE id = ?").run(team.id);
+    expect(await list()).toEqual([]);
   });
 
   it('sin sesión 401 y con un cuerpo inválido 400', async () => {
