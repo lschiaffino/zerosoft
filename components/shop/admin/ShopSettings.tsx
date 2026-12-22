@@ -100,7 +100,7 @@ function StoreTab({ store, storeUrl, canAdmin, feedUrl }: { store: StoreDto; sto
       </label>
       <label className="ui-field">
         <span className="label">{t('settings.handle')}</span>
-        <input className="input data" required disabled={!canAdmin} pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" value={handle} onChange={(e) => setHandle(e.target.value.toLowerCase())} />
+        <input className="input data" required disabled={!canAdmin} pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]" value={handle} onChange={(e) => setHandle(e.target.value.toLowerCase())} />
         <span className="ui-help">{t('settings.handleHelp', { url })}</span>
       </label>
       <div className="ui-fields-2">
