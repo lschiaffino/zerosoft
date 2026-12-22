@@ -405,7 +405,8 @@
     "deleteTitle": "Delete {name}?",
     "deleteBody": "Its projects stay. Sub-initiatives move up a level.",
     "notFound": "This initiative does not exist or you cannot see it.",
-    "back": "All initiatives"
+    "back": "All initiatives",
+    "remindersHelp": "While the initiative is active, its owner gets a reminder at 9:00 on this day if no update was posted in the period."
   },
   "roadmap": {
     "title": "Roadmap",

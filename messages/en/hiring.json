@@ -312,6 +312,7 @@
     },
     "note": "Internal note",
     "notePlaceholder": "Leave a note for the hiring team",
+    "mentionLabel": "Mention a teammate in this note",
     "addNote": "Add note",
     "sendEmail": "Email candidate",
     "repliesOff": "Replies by email do not come back to the timeline until an inbound email domain is configured (CHAT_INBOUND_DOMAIN).",

@@ -380,3 +380,5 @@ a.hr-list-row:hover .hr-list-main { text-decoration: underline; }
   .hr-upcoming-row { grid-template-columns: minmax(0, 1fr) auto; }
   .hr-upcoming-when { grid-column: 1 / -1; color: var(--muted); }
 }
+
+.hr-mention-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }

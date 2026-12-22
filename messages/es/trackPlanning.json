@@ -405,7 +405,8 @@
     "deleteTitle": "¿Borrar {name}?",
     "deleteBody": "Los proyectos quedan. Las sub-iniciativas suben un nivel.",
     "notFound": "Esta iniciativa no existe o no la podés ver.",
-    "back": "Todas las iniciativas"
+    "back": "Todas las iniciativas",
+    "remindersHelp": "Mientras la iniciativa está activa, su responsable recibe un aviso a las 9:00 de ese día si no se publicó un update en el período."
   },
   "roadmap": {
     "title": "Roadmap",

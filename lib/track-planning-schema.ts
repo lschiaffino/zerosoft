@@ -188,6 +188,9 @@ export const initiativeCreateSchema = z.object({
   targetDate: day.nullish(),
   parentId: id.nullish(),
   planIds: z.array(id).max(200).optional(),
+  /** Recordatorio de update al responsable (como en Linear): frecuencia y día (1 = lunes). */
+  updateCadence: z.enum(UPDATE_CADENCES).optional(),
+  updateDay: z.number().int().min(1).max(7).optional(),
 });
 
 export const initiativeUpdateSchema = initiativeCreateSchema.partial();
