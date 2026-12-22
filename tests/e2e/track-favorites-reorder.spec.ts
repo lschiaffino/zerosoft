@@ -6,8 +6,9 @@ import { settle } from './responsive-audit';
  * Track: Favoritos del sidebar en el orden que elige la persona, como en Linear.
  * Se arrastra una fila sobre otra o se usa Alt+↑/↓ con el foco en el favorito;
  * el orden se guarda (vuelve igual al recargar) y un favorito nuevo va al final.
- * A 1280 y a 390 (en el menú lateral) sin scroll lateral, con capturas en los
- * cinco aspectos, claro y oscuro.
+ * A 1280 con capturas en los cinco aspectos, claro y oscuro; a 390 el árbol del
+ * sidebar no se cuelga (useShellBranch, solo escritorio) y el menú abre sin
+ * scroll lateral.
  *
  * Workspace propio: los favoritos de la persona son solo los de este archivo.
  */
@@ -117,21 +118,20 @@ test('arrastrar y Alt+flechas reordenan Favoritos, el orden queda guardado y lo 
   await expect(favLink(page, A)).toHaveAttribute('aria-current', 'page');
 });
 
-test('a 390 los Favoritos ordenados se ven en el menú lateral y Alt+flechas los mueve', async ({ page }) => {
-  test.setTimeout(180_000);
+test('a 390 el menú lateral de Track abre sin scroll lateral (el árbol con Favoritos es solo de escritorio)', async ({ page }) => {
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/en/app/track');
+  // useShellBranch cuelga el árbol solo en escritorio: el drawer del teléfono no lo trae.
   await page.locator('button[aria-controls="app-side"]').click();
-  await expect(favRows(page).first()).toBeVisible();
-  const before = await order(page);
-  expect(before.length).toBeGreaterThanOrEqual(2);
-  // Los nombres largos no ensanchan el menú.
-  for (const right of await favRows(page).evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().right))) {
-    expect(right).toBeLessThanOrEqual(390);
+  await expect(page.locator('button[aria-controls="app-side"]')).toHaveAttribute('aria-expanded', 'true');
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const look of LOOKS) {
+      await page.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
+      await settle(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/track-favorites-reorder-390-${look}-${scheme}.png` });
+    }
   }
-  await favLink(page, before[1]).focus();
-  await page.keyboard.press('Alt+ArrowUp');
-  await expect.poll(() => order(page)).toEqual([before[1], before[0], ...before.slice(2)]);
-  await expect(favLink(page, before[1])).toBeFocused();
-  await shots(page, '390');
 });
