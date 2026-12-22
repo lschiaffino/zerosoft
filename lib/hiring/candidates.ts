@@ -55,6 +55,8 @@ import {
   type JobRow,
   type StageDto,
 } from './core';
+import { findMentions, type Mentionable } from './mentions';
+import { localized } from '../notification-copy';
 import { addEvent, emitHiring, eventDto, notifyTeam, runOnHire, teamIds, type EventRow } from './events';
 import { privacyLinkFor, resolveTemplate, sendCandidateEmail } from './comms';
 
@@ -612,6 +614,8 @@ export interface ProfileApplication {
   myScorecardStages: string[];
   evaluators: Array<{ userId: string; name: string | null; stageId: string; submitted: boolean }>;
   amEvaluator: boolean;
+  /** A quien se puede mencionar en una nota de esta postulación. */
+  mentionable: Mentionable[];
 }
 
 export async function scorecardsFor(appId: string): Promise<ScorecardDto[]> {
@@ -702,6 +706,7 @@ export async function getCandidateProfile(actor: HiringActor, candidateId: strin
       myScorecardStages: all.filter((s) => s.userId === actor.person).map((s) => s.stageId),
       evaluators: evals.map((e) => ({ userId: e.user_id, name: e.name, stageId: e.stage_id, submitted: all.some((s) => s.userId === e.user_id && s.stageId === e.stage_id) })),
       amEvaluator: evals.some((e) => e.user_id === actor.person),
+      mentionable: await mentionablePeople(actor.person, a),
     });
   }
   if (!out.length) return null;
@@ -918,6 +923,28 @@ export async function addNote(actor: HiringActor, appId: string, body: string): 
   const text = body.trim().slice(0, 10_000);
   if (!text) throw new HiringError('empty_note');
   await addEvent(actor.ws, app.candidate_id, app.id, 'note', actor.person, { body: text });
+  const ids = findMentions(text, await mentionablePeople(actor.person, app));
+  if (ids.length) {
+    const job = (await getJobRow(actor.ws, app.job_id))!;
+    await notifyTeam(actor.ws, ids, {
+      title: job.title,
+      body: localized('hiringMention', { person: await personName(actor.person), title: (await getCandidateRow(actor.ws, app.candidate_id))?.name }),
+      href: `/app/hiring/candidates/${app.candidate_id}?app=${app.id}`,
+      sourceId: app.id,
+    });
+  }
+}
+
+/** Quien ve la postulación además de admins: recruiters, hiring managers y entrevistadores asignados (sin la persona que escribe). */
+export async function mentionablePeople(except: string | null, app: { id: string; job_id: string }): Promise<Mentionable[]> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT DISTINCT u.id, u.name FROM users u JOIN hiring_job_members m ON m.user_id = u.id AND m.job_id = ?
+       WHERE m.role IN ('recruiter','hiring_manager') OR EXISTS (SELECT 1 FROM hiring_evaluators e WHERE e.application_id = ? AND e.user_id = u.id)
+       ORDER BY u.name`,
+    )
+    .all(app.job_id, app.id)) as Array<{ id: string; name: string | null }>;
+  return rows.filter((r) => r.id !== except && r.name?.trim()).map((r) => ({ userId: r.id, name: r.name!.trim() }));
 }
 
 export const candidatePatchSchema = z.object({

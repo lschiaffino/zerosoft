@@ -4325,5 +4325,43 @@
     "description": "Periskope added admin controls for its AI Org Assistant (https://periskope.featurebase.app/changelog). Lines has the assistant that acts on chats with approval (lib/groups-ai.ts, lib/groups-agent.ts) but owners cannot turn it off for the workspace or limit it to some people. Teams that handle client data want to decide who can use AI over their chats. First scope: a switch in Lines settings, owner and admin only, that hides the AI tab and refuses the assistant routes for members when it is off.",
     "product": "groups",
     "kind": "idea"
+  },
+  {
+    "title": "Hiring: Show days in stage on pipeline cards and flag stalled candidates",
+    "description": "Applicant tracking systems such as Workable show how long a candidate has sat in a stage so recruiters can chase stalled ones (help.workable.com was unreachable from the routine's network on 2026-12-22, so this was not re-read there.) We store stage_changed_at on every application (lib/hiring/candidates.ts, hiring_applications) and the overview already prints it, but the cards in components/hiring/JobPipeline.tsx show no age at all. A small team with 10 open candidates loses people by forgetting them for two weeks. First scope: a 'Nd' badge on each card, a warning style after a per-job threshold (default 7 days) and a 'Stalled' filter in the list view.\n\nPriority: high. Effort: S. Compared with Workable.",
+    "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Hiring: Add keyboard shortcuts to the job pipeline and candidate profile",
+    "description": "Recruiters who review dozens of applications a day work from the keyboard in tools like Workable (help.workable.com was unreachable from the routine's network on 2026-12-22, so this was not re-read there.) Our hiring UI has no shortcuts: the only onKeyDown in components/hiring is the settings input (HiringSettings.tsx), so moving a candidate means dragging a card or opening a menu. For a small team triaging an inbound wave, J/K to move between cards, Enter to open, and 1 to 9 to move to a stage saves real time. First scope: a shortcut hook scoped to JobPipeline and CandidatesList, a '?' cheat sheet and a no-op while a field has focus.\n\nPriority: medium. Effort: S. Compared with Workable.",
+    "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Hiring: Save candidate filters as named views",
+    "description": "Workable keeps candidate filters in the URL and lets you bookmark and share a filtered list, and builds talent pools from searches (https://help.workable.com/hc/en-us/articles/4981424570135-Candidates-page-overview). Ours also keep filters in the URL (components/hiring/CandidatesList.tsx pushes them to the query string) but there is nowhere to name and reuse a view, so 'Referrals from last month' has to be rebuilt each time. First scope: a hiring_saved_views table per user with name and query string, a Views menu in the candidates list and a delete action. Sharing a view with the hiring team can follow.\n\nPriority: medium. Effort: S. Compared with Workable.",
+    "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Hiring: Shortlist candidates with a star and filter by it",
+    "description": "Most ATS tools, Workable included, let reviewers favorite or rate candidates to build a shortlist quickly (help.workable.com was unreachable from the routine's network on 2026-12-22, so this was not re-read there.) We have scorecards (lib/hiring/evaluation.ts) and tags, but no one-click marker: the only way to shortlist is to invent a tag, and tags are visible to everyone with access. For a hiring manager skimming 40 resumes, a star that is private to each person is much faster than a full scorecard. First scope: a per-user star on application cards and the profile, a 'Starred by me' filter and a star count visible to the team.\n\nPriority: medium. Effort: S. Compared with Workable.",
+    "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Hiring: Compare candidates side by side for a job",
+    "description": "Hiring teams deciding between finalists want one screen with answers, scores and notes in columns, which tools like Workable offer through scorecard summaries (help.workable.com was unreachable from the routine's network on 2026-12-22, so this was not re-read there.) Today the only way to compare is to open each profile (components/hiring/CandidateProfile.tsx) and keep the tabs in your head, and blind scoring rules in lib/hiring/evaluation.ts make that harder. First scope: select 2 to 4 applications in the pipeline, open a comparison page with stage, source, application answers, submitted scorecards the viewer is allowed to see and the latest notes, and respect hidden scores.\n\nPriority: medium. Effort: M. Compared with Workable.",
+    "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Hiring: Mention teammates in candidate notes",
+    "description": "Applicant tracking tools let you tag a teammate in a note so they get a notification (the pattern is common across ATS help centers, for example https://help.recruitcrm.io/en/articles/3629063-using-mentions-to-notify-teammates-in-recruit-crm; Workable's own page was unreachable on 2026-12-22). Our notes were plain text on the timeline (lib/hiring/candidates.ts addNote), so asking a hiring manager for an opinion meant messaging them elsewhere. Now addNote parses @Name against people who can already see the application and notifies them, with quick-insert buttons in components/hiring/CandidateProfile.tsx. Follow-up: autocomplete while typing and a Mentions filter in the inbox.",
+    "product": "hiring",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-22-1218-hiring-note-mentions"
   }
 ]
