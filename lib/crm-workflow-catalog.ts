@@ -1,6 +1,6 @@
 // Solo tipos: este módulo lo usa el editor (cliente) y crm-workflows toca la DB.
 import type { ActionType, TriggerType, WorkflowInput } from './crm-workflows';
-import { branchPathsMissing, createRecordMissing, delayMissing } from './crm-workflow-rules';
+import { LIST_FIELD, branchPathsMissing, createRecordMissing, delayMissing } from './crm-workflow-rules';
 
 /**
  * Catálogo del editor de workflows: triggers y acciones agrupados (para los
@@ -214,14 +214,14 @@ export function actionMissing(type: ActionType, config: Record<string, unknown> 
   }
 }
 
-export type WorkflowProblem = 'name' | 'trigger' | 'criteria' | 'action' | 'fields' | 'headers';
+export type WorkflowProblem = 'name' | 'trigger' | 'criteria' | 'filterList' | 'action' | 'fields' | 'headers';
 
 /** Qué falta para poder guardar (el asistente no deja pasar sin esto). */
 export function workflowProblems(input: Pick<WorkflowInput, 'name' | 'triggers' | 'actions' | 'settings'>): WorkflowProblem[] {
   const out: WorkflowProblem[] = [];
   if (!input.name.trim()) out.push('name');
   if (input.triggers.length === 0) out.push('trigger');
-  if (triggerStepProblems(input.triggers, input.settings).length) out.push('criteria');
+  out.push(...triggerStepProblems(input.triggers, input.settings));
   if (input.actions.length === 0) out.push('action');
   if (input.actions.some((a) => actionMissing(a.type, a.config ?? {}).length > 0)) out.push('fields');
   if (input.actions.some((a) => a.type === 'webhook' && !webhookHeadersValid(a.config?.headers))) out.push('headers');
@@ -233,8 +233,12 @@ export function workflowProblems(input: Pick<WorkflowInput, 'name' | 'triggers' 
  * asistente no pasa del paso Disparador (y el servidor tampoco lo guarda).
  */
 export function triggerStepProblems(triggers: WorkflowInput['triggers'], settings?: WorkflowInput['settings']): WorkflowProblem[] {
-  if (!triggers.some((t) => t.type === 'criteria_met')) return [];
-  return (settings?.filters ?? []).some((f) => String(f.field ?? '').trim()) ? [] : ['criteria'];
+  const filters = settings?.filters ?? [];
+  const out: WorkflowProblem[] = [];
+  if (triggers.some((t) => t.type === 'criteria_met') && !filters.some((f) => String(f.field ?? '').trim())) out.push('criteria');
+  // Un filtro "es miembro de la lista" sin lista no se puede guardar (el servidor lo descartaría).
+  if (filters.some((f) => String(f.field ?? '').trim() === LIST_FIELD && !String(f.value ?? '').trim())) out.push('filterList');
+  return out;
 }
 
 /** Problemas que frenan el paso Acciones → Revisar (el nombre se pide después). */

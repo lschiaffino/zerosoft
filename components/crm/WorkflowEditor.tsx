@@ -28,7 +28,10 @@ import {
   delayMode,
   delayTooLong,
   delayUnitMax,
+  isListCondition,
   isWaitEvent,
+  listEntityFor,
+  LIST_FIELD,
   normalizeFilterGroups,
   pathWhen,
   pruneBranchWhens,
@@ -68,6 +71,8 @@ type Option = { id: string; name: string };
 export interface WorkflowEditorProps {
   workflow: Workflow | null;
   lists: CrmListRow[];
+  /** Listas de contactos, empresas y deals que ve la persona (filtro "es miembro de la lista"). */
+  filterLists?: Array<{ id: string; name: string; entity: 'contacts' | 'companies' | 'deals' }>;
   sequences?: Option[];
   forms?: Option[];
   flows?: Option[];
@@ -103,6 +108,7 @@ type Ctx = Required<Omit<WorkflowEditorProps, 'workflow' | 'runs' | 'canEdit' | 
 export default function WorkflowEditor({
   workflow,
   lists,
+  filterLists = [],
   sequences = [],
   forms = [],
   flows = [],
@@ -154,7 +160,7 @@ export default function WorkflowEditor({
   // Asistente: inscribir también los registros que ya cumplen los criterios (W3).
   const [enrollExisting, setEnrollExisting] = useState(false);
 
-  const ctx: Ctx = { lists, sequences, forms, flows, pipelines, owners, scores, ticketPipelines, customObjects, canEdit, idBase, showErrors, webhookSecret };
+  const ctx: Ctx = { lists, filterLists, sequences, forms, flows, pipelines, owners, scores, ticketPipelines, customObjects, canEdit, idBase, showErrors, webhookSecret };
   const triggerLabel = (type: string) => (t.has(`triggerTypes.${type}`) ? t(`triggerTypes.${type}` as 'triggerTypes.manual') : type);
   const actionLabel = (type: string) => (t.has(`actionTypes.${type}`) ? t(`actionTypes.${type}` as 'actionTypes.webhook') : type);
 
@@ -1000,7 +1006,14 @@ function EnrollmentSettings({
               conditionGroup(f) !== g ? null : (
                 <li key={i} className="wf-config-branch wf-filter" data-testid="workflow-filter">
                   <Field id={id(`e${i}`)} label={t('entity')}>
-                    <select id={id(`e${i}`)} className="select" value={f.entity} onChange={(e) => setFilter(i, { entity: e.target.value as EnrollCondition['entity'] })} disabled={dis}>
+                    <select
+                      id={id(`e${i}`)}
+                      className="select"
+                      value={f.entity}
+                      // La lista elegida es de un objeto: al cambiar de entidad se elige otra.
+                      onChange={(e) => setFilter(i, isListCondition(f) ? { entity: e.target.value as EnrollCondition['entity'], value: '' } : { entity: e.target.value as EnrollCondition['entity'] })}
+                      disabled={dis}
+                    >
                       {ENTITIES.map((en) => (
                         <option key={en} value={en}>
                           {t(`entities.${en}`)}
@@ -1008,22 +1021,78 @@ function EnrollmentSettings({
                       ))}
                     </select>
                   </Field>
-                  <Field id={id(`f${i}`)} label={t('field')}>
-                    <input id={id(`f${i}`)} className="input data" value={f.field} onChange={(e) => setFilter(i, { field: e.target.value })} disabled={dis} />
-                  </Field>
-                  <Field id={id(`o${i}`)} label={t('condition')}>
-                    <select id={id(`o${i}`)} className="select" value={f.op} onChange={(e) => setFilter(i, { op: e.target.value as EnrollCondition['op'] })} disabled={dis}>
-                      {BRANCH_OPS.map((op) => (
-                        <option key={op} value={op}>
-                          {tc(`scoring.ops.${op}`)}
-                        </option>
-                      ))}
+                  <Field id={id(`k${i}`)} label={t('enrollment.kind')}>
+                    <select
+                      id={id(`k${i}`)}
+                      className="select"
+                      value={isListCondition(f) ? 'list' : 'property'}
+                      // Cambiar de tipo arranca la condición de cero (una lista no tiene propiedad ni operador libre).
+                      onChange={(e) => setFilter(i, e.target.value === 'list' ? { field: LIST_FIELD, op: 'equals', value: '' } : { field: '', op: 'equals', value: '' })}
+                      disabled={dis}
+                      data-testid="workflow-filter-kind"
+                    >
+                      <option value="property">{t('enrollment.kindProperty')}</option>
+                      <option value="list">{t('enrollment.kindList')}</option>
                     </select>
                   </Field>
-                  {f.op !== 'is_set' && f.op !== 'is_not_set' && (
-                    <Field id={id(`v${i}`)} label={t('value')}>
-                      <input id={id(`v${i}`)} className="input" value={f.value ?? ''} onChange={(e) => setFilter(i, { value: e.target.value })} disabled={dis} />
-                    </Field>
+                  {isListCondition(f) ? (
+                    <>
+                      <Field id={id(`o${i}`)} label={t('condition')}>
+                        <select
+                          id={id(`o${i}`)}
+                          className="select"
+                          value={f.op === 'not_equals' ? 'not_equals' : 'equals'}
+                          onChange={(e) => setFilter(i, { op: e.target.value as EnrollCondition['op'] })}
+                          disabled={dis}
+                          data-testid="workflow-filter-list-op"
+                        >
+                          <option value="equals">{t('enrollment.isMember')}</option>
+                          <option value="not_equals">{t('enrollment.isNotMember')}</option>
+                        </select>
+                      </Field>
+                      <Field id={id(`l${i}`)} label={t('listId')}>
+                        <select
+                          id={id(`l${i}`)}
+                          className="select"
+                          value={f.value ?? ''}
+                          onChange={(e) => setFilter(i, { value: e.target.value })}
+                          disabled={dis}
+                          aria-invalid={ctx.showErrors && !f.value ? true : undefined}
+                          data-testid="workflow-filter-list"
+                        >
+                          <option value="">{t('pick')}</option>
+                          {ctx.filterLists
+                            .filter((l) => l.entity === listEntityFor(f.entity))
+                            .map((l) => (
+                              <option key={l.id} value={l.id}>
+                                {l.name}
+                              </option>
+                            ))}
+                          {/* Una lista que la persona no ve (o que se borró) sigue elegida, sin su nombre. */}
+                          {!!f.value && !ctx.filterLists.some((l) => l.id === f.value) && <option value={f.value}>{t('enrollment.listUnavailable')}</option>}
+                        </select>
+                      </Field>
+                    </>
+                  ) : (
+                    <>
+                      <Field id={id(`f${i}`)} label={t('field')}>
+                        <input id={id(`f${i}`)} className="input data" value={f.field} onChange={(e) => setFilter(i, { field: e.target.value })} disabled={dis} />
+                      </Field>
+                      <Field id={id(`o${i}`)} label={t('condition')}>
+                        <select id={id(`o${i}`)} className="select" value={f.op} onChange={(e) => setFilter(i, { op: e.target.value as EnrollCondition['op'] })} disabled={dis}>
+                          {BRANCH_OPS.map((op) => (
+                            <option key={op} value={op}>
+                              {tc(`scoring.ops.${op}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      {f.op !== 'is_set' && f.op !== 'is_not_set' && (
+                        <Field id={id(`v${i}`)} label={t('value')}>
+                          <input id={id(`v${i}`)} className="input" value={f.value ?? ''} onChange={(e) => setFilter(i, { value: e.target.value })} disabled={dis} />
+                        </Field>
+                      )}
+                    </>
                   )}
                   {!dis && (
                     <button

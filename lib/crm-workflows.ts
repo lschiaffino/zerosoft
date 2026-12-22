@@ -62,7 +62,12 @@ import {
   triggerValueCondition,
   webhookBody,
   workflowUsesHiddenField,
+  CONDITION_ENTITIES,
+  LIST_FIELD,
+  isListCondition,
+  listEntityFor,
   type ActionLogEntry,
+  type ConditionEntity,
   type EnrollCondition,
   type WorkflowSettings,
 } from './crm-workflow-rules';
@@ -70,6 +75,7 @@ import {
   createActivity,
   createDeal,
   addListMembers,
+  recordInList,
   removeListMember,
   updateContact,
   updateCompany,
@@ -753,7 +759,8 @@ export async function enrollExistingRecords(
         entity,
         MAX_BACKFILL_SCAN - checked + 1,
       )) as Array<Record<string, unknown> & { id: string; created_at: string }>;
-    const other = filters.some((f) => f.entity !== entity);
+    // Las de otra entidad y las de pertenencia a lista se revisan con la base, después del filtro en memoria.
+    const other = filters.some((f) => f.entity !== entity || isListCondition(f));
     for (const row of rows) {
       if (checked >= MAX_BACKFILL_SCAN || enrolled >= Math.min(MAX_BACKFILL_ENROLL, room)) {
         // Sigue desde el registro anterior (este todavía no se revisó).
@@ -763,7 +770,7 @@ export async function enrollExistingRecords(
       lastCursor = { entity, createdAt: row.created_at, id: row.id };
       // Las condiciones de la propia entidad, en memoria (alcanza con un grupo); las de otra (la empresa
       // del contacto), con el contexto.
-      if (!matchesFilterGroupsSync(filters, (f) => f.entity !== entity || compareCondition(rowValue(row, f.field), f.op, f.value))) continue;
+      if (!matchesFilterGroupsSync(filters, (f) => f.entity !== entity || isListCondition(f) || compareCondition(rowValue(row, f.field), f.op, f.value))) continue;
       const event: WorkflowEvent = { type: CRITERIA_TRIGGER, entity, entityId: row.id, payload: { existing: true } };
       if (other && !(await meetsConditions(workspaceId, filters, event, await loadContext(workspaceId, event)))) continue;
       const state: RunState = { event, branch: null, results: [], chain: { depth: 1, seen: [workflowId] } };
@@ -1765,6 +1772,14 @@ export async function evaluateBranch(
   ctx: ActionContext,
 ): Promise<boolean> {
   const op = (BRANCH_OPS as readonly string[]).includes(safeString(cfg.op)) ? safeString(cfg.op) : 'equals';
+  if (safeString(cfg.field).trim() === LIST_FIELD) {
+    // Pertenencia a lista: el registro de esa entidad (el inscripto o su contacto, empresa o deal).
+    const entity = (CONDITION_ENTITIES as readonly string[]).includes(safeString(cfg.entity)) ? (safeString(cfg.entity) as ConditionEntity) : 'contact';
+    const id = recordIdFor(entity, event, ctx);
+    if (!id) return false;
+    const member = await recordInList(userId, safeString(cfg.value).trim(), listEntityFor(entity), id);
+    return op === 'not_equals' ? !member : member;
+  }
   const found = await branchValue(userId, cfg, event, ctx);
   if (!found) return false;
   return compareCondition(found.value, op, cfg.value);
@@ -1787,6 +1802,12 @@ async function branchValue(
   return { value: rowValue(row, field) };
 }
 
+/** Id del registro inscripto (si es de esa entidad) o de su contacto, empresa o deal. */
+function recordIdFor(entity: ConditionEntity, event: WorkflowEvent, ctx: ActionContext): string | undefined {
+  if (entity === event.entity) return event.entityId || undefined;
+  return entity === 'contact' ? ctx.contact?.id : entity === 'company' ? ctx.company?.id : ctx.deal?.id;
+}
+
 /** Fila del registro inscripto o de su contacto, empresa o deal (del workspace), o null. */
 async function branchRow(
   userId: string,
@@ -1795,8 +1816,7 @@ async function branchRow(
   ctx: ActionContext,
 ): Promise<Record<string, unknown> | null> {
   const entity = entityRaw === 'company' || entityRaw === 'deal' ? entityRaw : 'contact';
-  const id =
-    entity === event.entity ? event.entityId : entity === 'contact' ? ctx.contact?.id : entity === 'company' ? ctx.company?.id : ctx.deal?.id;
+  const id = recordIdFor(entity, event, ctx);
   if (!id) return null;
   const table = entity === 'contact' ? 'crm_contacts' : entity === 'company' ? 'crm_companies' : 'crm_deals';
   const row = (await getDb().prepare(`SELECT * FROM ${table} WHERE id = ? AND user_id = ?`).get(id, userId)) as
