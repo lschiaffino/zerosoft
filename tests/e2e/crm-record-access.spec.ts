@@ -121,7 +121,8 @@ test('editar y borrar por nivel: el admin lo elige, el member ve lo ajeno de sol
           const p = await c.newPage();
           p.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
           const isOwner = who === ownerEmail;
-          await p.goto(isOwner ? '/en/app/crm/settings?tab=access' : `/en/app/crm/contacts/${theirs.id}`, { waitUntil: 'domcontentloaded' });
+          // A 390 la columna de propiedades no está en Resumen: va en la pestaña "Acerca de".
+          await p.goto(isOwner ? '/en/app/crm/settings?tab=access' : `/en/app/crm/contacts/${theirs.id}?tab=properties`, { waitUntil: 'domcontentloaded' });
           await expect(p.locator('html')).toHaveAttribute('data-look', look);
           const box = isOwner ? p.getByTestId('crm-access-write') : p.getByTestId('prop-readonly').first();
           await expect(box).toBeVisible(NAV);
