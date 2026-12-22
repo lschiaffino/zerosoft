@@ -891,7 +891,14 @@ export type ImportCompaniesPayload = z.infer<typeof importCompaniesSchema>;
 
 // ---------- Equipos, visibilidad, round-robin y cuotas (bloque 5) ----------
 
-export const visibilitySchema = z.object({ visibility: z.enum(['all', 'mine', 'team']) });
+export const visibilitySchema = z
+  .object({
+    visibility: z.enum(['all', 'mine', 'team']).optional(),
+    /** Qué editan y qué borran los members (lib/crm-record-access.ts); nunca más que lo que ven. */
+    edit: z.enum(['all', 'team', 'mine', 'none']).optional(),
+    delete: z.enum(['all', 'team', 'mine', 'none']).optional(),
+  })
+  .refine((v) => v.visibility !== undefined || v.edit !== undefined || v.delete !== undefined, { message: 'empty' });
 
 export const salesTeamCreateSchema = z.object({
   name: z.string().trim().min(1).max(80),

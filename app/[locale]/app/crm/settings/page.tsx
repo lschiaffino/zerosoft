@@ -16,7 +16,8 @@ import { redirect } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { listTags } from '@/lib/crm-tags';
 import { getCrmSettings, listExchangeRates, missingRates } from '@/lib/crm-currency';
-import { getMemberVisibility, listSalesTeams, sessionScope } from '@/lib/crm-visibility';
+import { listSalesTeams, sessionScope } from '@/lib/crm-visibility';
+import { getMemberAccess } from '@/lib/crm-record-access';
 import { getAssignmentRule, listAssignmentHistory, unavailablePeople } from '@/lib/crm-assignment';
 import { listScoreRules, listScores, scoreRulesForViewer } from '@/lib/crm-scoring';
 import { quotaProgress } from '@/lib/crm-quotas';
@@ -128,7 +129,7 @@ export default async function CrmSettingsPage(props: {
   let body: React.ReactNode = null;
 
   if (tab === 'access') {
-    const [people, visibility, salesTeams] = await Promise.all([workspacePeople(user), getMemberVisibility(user.id), listSalesTeams(user.id)]);
+    const [people, memberAccess, salesTeams] = await Promise.all([workspacePeople(user), getMemberAccess(user.id), listSalesTeams(user.id)]);
     body = (
       <FormSection setting="crm-access"
         title={t('access.title')}
@@ -151,7 +152,9 @@ export default async function CrmSettingsPage(props: {
         }
       >
         <AccessPanel
-          visibility={visibility}
+          visibility={memberAccess.visibility}
+          editLevel={memberAccess.edit}
+          deleteLevel={memberAccess.delete}
           teams={salesTeams.map((x) => ({ id: x.id, name: x.name, members: x.members, parentId: x.parentId, primaryMembers: x.primaryMembers }))}
           people={people}
           canEdit={admin}

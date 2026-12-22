@@ -1896,7 +1896,9 @@
     "send_at_too_far": "Elegí una hora dentro del próximo año.",
     "too_many_scheduled": "Tenés demasiados emails programados. Mandá o cancelá algunos primero.",
     "already_sending": "Ese email se está mandando ahora mismo.",
-    "interrupted": "El envío se cortó y puede que no haya salido. Mirá tus enviados antes de mandarlo de nuevo."
+    "interrupted": "El envío se cortó y puede que no haya salido. Mirá tus enviados antes de mandarlo de nuevo.",
+    "edit_not_allowed": "Ves este registro pero no lo podés editar. Pedíselo a un admin.",
+    "delete_not_allowed": "Ves este registro pero no lo podés borrar. Pedíselo a un admin."
   },
   "filters": {
     "advanced": "Filtros avanzados",
@@ -2919,7 +2921,21 @@
     "auditLink": "Registro de auditoría: exports, imports, borrados masivos y cambios de ajustes",
     "primaryTeams": "Equipo principal",
     "primaryTeamsDesc": "Para quien está en más de un equipo de venta. Sus otros equipos son extra: le siguen dando acceso a esos registros, pero los reportes por equipo (dashboards y forecast) cuentan a la persona solo en el principal.",
-    "pickPrimary": "Elegí el equipo principal"
+    "pickPrimary": "Elegí el equipo principal",
+    "write": {
+      "title": "Los members editan y borran",
+      "edit": "Editar",
+      "editDesc": "Cambiar propiedades, etapa y owner, de a uno o en masa, y combinar",
+      "delete": "Borrar",
+      "deleteDesc": "Mandar registros a la papelera",
+      "level": {
+        "all": "Todos los que ven",
+        "team": "Los suyos y los de su equipo",
+        "mine": "Solo los suyos",
+        "none": "Ninguno"
+      },
+      "note": "Vale para contactos, empresas, deals y leads, en la app y con las API keys que crean los members. Nunca más que lo que ven. Borrar en masa sigue siendo solo para admins."
+    }
   },
   "assignment": {
     "title": "Asignación de leads",
@@ -7558,5 +7574,9 @@
     "sent": "Invitación enviada.",
     "notSent": "La reunión se guardó, pero la invitación no se pudo mandar.",
     "invited": "Invitados: {to}"
+  },
+  "recordAccess": {
+    "readOnlyNote": "Ves este registro pero no lo podés editar",
+    "bulkSkipped": "{count, plural, one {# registro quedó como estaba: no lo podés editar.} other {# registros quedaron como estaban: no los podés editar.}}"
   }
 }

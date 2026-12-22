@@ -20,8 +20,15 @@ interface Team {
   primaryMembers?: string[];
 }
 
+type WriteLevel = 'all' | 'team' | 'mine' | 'none';
+const WRITE_LEVELS: WriteLevel[] = ['all', 'team', 'mine', 'none'];
+const RANK: Record<WriteLevel, number> = { none: 0, mine: 1, team: 2, all: 3 };
+
 interface Props {
   visibility: 'all' | 'mine' | 'team';
+  /** Qué editan y qué borran los members (lib/crm-record-access.ts); nunca más que lo que ven. */
+  editLevel?: WriteLevel;
+  deleteLevel?: WriteLevel;
   teams: Team[];
   people: Person[];
   canEdit: boolean;
@@ -33,10 +40,20 @@ interface Props {
  * Los equipos se anidan como en HubSpot: los de un equipo ven también lo de
  * sus subequipos (lib/crm-team-tree.ts), nunca lo del padre.
  */
-export default function AccessPanel({ visibility: initialVisibility, teams: initialTeams, people, canEdit }: Props) {
+export default function AccessPanel({
+  visibility: initialVisibility,
+  editLevel = 'all',
+  deleteLevel = 'all',
+  teams: initialTeams,
+  people,
+  canEdit,
+}: Props) {
   const t = useTranslations('crm');
   const router = useRouter();
   const [visibility, setVisibility] = useState(initialVisibility);
+  const [levels, setLevels] = useState<{ edit: WriteLevel; delete: WriteLevel }>({ edit: editLevel, delete: deleteLevel });
+  /** Lo que vale: editar y borrar nunca pasan de lo que ve (como en el servidor). */
+  const effective = (level: WriteLevel): WriteLevel => (RANK[level] <= RANK[visibility] ? level : visibility);
   const [teams, setTeams] = useState<Team[]>(initialTeams);
   const [newName, setNewName] = useState('');
   const [newParent, setNewParent] = useState('');
@@ -56,6 +73,21 @@ export default function AccessPanel({ visibility: initialVisibility, teams: init
     }).catch(() => null);
     if (!res?.ok) setError(t('errors.generic'));
     else router.refresh();
+  }
+
+  async function saveLevel(action: 'edit' | 'delete', level: WriteLevel) {
+    const before = levels;
+    setLevels((prev) => ({ ...prev, [action]: level }));
+    setError(null);
+    const res = await fetch('/api/crm/visibility', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ [action]: level }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setLevels(before);
+      setError(t('errors.generic'));
+    } else router.refresh();
   }
 
   async function createTeam() {
@@ -150,6 +182,31 @@ export default function AccessPanel({ visibility: initialVisibility, teams: init
           </label>
         ))}
         <p className="muted access-note">{t('access.adminsSeeAll')}</p>
+      </fieldset>
+
+      <fieldset className="access-vis access-write" disabled={!canEdit} data-testid="crm-access-write">
+        <legend className="section-label">{t('access.write.title')}</legend>
+        {(['edit', 'delete'] as const).map((action) => (
+          <label key={action} className="access-write-row">
+            <span className="access-vis-text">
+              <strong>{t(`access.write.${action}`)}</strong>
+              <span className="ui-help">{t(`access.write.${action}Desc`)}</span>
+            </span>
+            <select
+              className="input"
+              value={effective(levels[action])}
+              onChange={(e) => saveLevel(action, e.target.value as WriteLevel)}
+              data-testid={`crm-access-${action}`}
+            >
+              {WRITE_LEVELS.map((level) => (
+                <option key={level} value={level} disabled={RANK[level] > RANK[visibility]}>
+                  {t(`access.write.level.${level}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <p className="muted access-note">{t('access.write.note')}</p>
       </fieldset>
 
       <div className="access-teams">

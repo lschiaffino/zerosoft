@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { guardWrite, recordWriteAccess, sessionViewer } from '@/lib/crm-record-access';
 import { notifyOwnerAssigned, recordOwner } from '@/lib/crm-owner-notify';
 import { guardRecordCustomWrite, hiddenFieldsFor, redactRecordDetail, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
@@ -24,7 +25,9 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
   if (!detail) return notFound();
   const scoped = await maskDetailRefs(user.id, 'company', scopeCompanyDetail(detail, scope), scope);
   // Valor de deals, madres e hijas: solo lo que la persona ve; y sin campos ocultos en ningún registro.
-  return NextResponse.json(await redactRecordDetail(sessionFieldViewer(user), 'company', await scopedCompanyDetail(user.id, scoped, scope)));
+  // Qué puede hacer con él (la vista previa deja las propiedades de solo lectura si no lo puede editar).
+  const access = await recordWriteAccess(sessionViewer(user), 'company', params.id);
+  return NextResponse.json({ ...(await redactRecordDetail(sessionFieldViewer(user), 'company', await scopedCompanyDetail(user.id, scoped, scope))), access });
 }
 
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
@@ -34,6 +37,9 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const scope = await sessionScope(user);
   const hidden = await guardRecord(user.id, 'company', params.id, scope);
   if (hidden) return hidden;
+  // Lo ve pero no lo puede editar (CRM › Ajustes › Acceso): 403.
+  const denied = await guardWrite(sessionViewer(user), 'edit', 'company', params.id);
+  if (denied) return denied;
 
   const body: unknown = await req.json().catch(() => null);
   const parsed = companyUpdateSchema.safeParse(body);
@@ -73,6 +79,9 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ id: st
   const scope = await sessionScope(user);
   const hidden = await guardRecord(user.id, 'company', params.id, scope);
   if (hidden) return hidden;
+  // Lo ve pero no lo puede borrar (CRM › Ajustes › Acceso): 403.
+  const denied = await guardWrite(sessionViewer(user), 'delete', 'company', params.id);
+  if (denied) return denied;
   const name = await auditRecordName(user.id, 'company', params.id);
   if (!(await deleteCompany(user.id, params.id, user.actingUser?.email ?? user.email))) return notFound();
   await logCrmAudit(user, 'delete.record', { entity: 'companies', count: 1, target: name, headers: req.headers });

@@ -1896,7 +1896,9 @@
     "send_at_too_far": "Pick a time within the next year.",
     "too_many_scheduled": "You have too many scheduled emails. Send or cancel some first.",
     "already_sending": "That email is being sent right now.",
-    "interrupted": "Sending was interrupted and it may not have gone out. Check your sent mail before sending it again."
+    "interrupted": "Sending was interrupted and it may not have gone out. Check your sent mail before sending it again.",
+    "edit_not_allowed": "You can see this record but you can’t edit it. Ask an admin.",
+    "delete_not_allowed": "You can see this record but you can’t delete it. Ask an admin."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -2919,7 +2921,21 @@
     "auditLink": "Audit log: exports, imports, bulk deletes and settings changes",
     "primaryTeams": "Main team",
     "primaryTeamsDesc": "For people in more than one sales team. Their other teams are additional: they still give access to those records, but team reports (dashboards and the forecast) count the person only in the main team.",
-    "pickPrimary": "Choose the main team"
+    "pickPrimary": "Choose the main team",
+    "write": {
+      "title": "Members can edit and delete",
+      "edit": "Edit",
+      "editDesc": "Change properties, stage and owner, one by one or in bulk, and merge",
+      "delete": "Delete",
+      "deleteDesc": "Move records to the trash",
+      "level": {
+        "all": "All records they see",
+        "team": "Their own and their team’s",
+        "mine": "Only their own",
+        "none": "None"
+      },
+      "note": "Applies to contacts, companies, deals and leads, in the app and through API keys created by members. Never more than what they see. Bulk delete stays limited to admins."
+    }
   },
   "assignment": {
     "title": "Lead assignment",
@@ -7558,5 +7574,9 @@
     "sent": "Invitation sent.",
     "notSent": "The meeting was saved, but the invitation could not be sent.",
     "invited": "Invited: {to}"
+  },
+  "recordAccess": {
+    "readOnlyNote": "You can see this record but not edit it",
+    "bulkSkipped": "{count, plural, one {# record stayed as it was: you can’t edit it.} other {# records stayed as they were: you can’t edit them.}}"
   }
 }

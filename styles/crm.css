@@ -2950,6 +2950,14 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .access-radio { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9rem; cursor: pointer; }
 .access-radio input { margin-top: 3px; }
 .access-note { font-size: 0.82rem; margin: 0; }
+/* Editar y borrar: texto a la izquierda, selector de ancho fijo a la derecha; en mobile, uno debajo del otro. */
+.access-write-row { display: flex; gap: 8px 16px; align-items: center; justify-content: space-between; font-size: 0.9rem; max-width: 640px; }
+.access-write-row .access-vis-text { display: flex; flex-direction: column; min-width: 0; }
+.access-write-row select.input { width: 240px; flex: 0 0 auto; }
+@media (max-width: 560px) {
+  .access-write-row { flex-direction: column; align-items: stretch; }
+  .access-write-row select.input { width: 100%; }
+}
 .access-teams { display: flex; flex-direction: column; gap: 10px; }
 .access-team-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .access-team { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }

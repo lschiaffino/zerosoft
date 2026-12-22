@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { guardWrite, sessionViewer } from '@/lib/crm-record-access';
 import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { workspaceTeamId } from '@/lib/workspace';
 import { getDb, type CrmStageRow } from '@/lib/db';
@@ -33,6 +34,9 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   const scope = await sessionScope(user);
   const hidden = await guardRecord(user.id, 'deal', params.id, scope);
   if (hidden) return hidden;
+  // Lo ve pero no lo puede editar (CRM › Ajustes › Acceso): 403.
+  const denied = await guardWrite(sessionViewer(user), 'edit', 'deal', params.id);
+  if (denied) return denied;
 
   const body: unknown = await req.json().catch(() => null);
   const parsed = dealMoveSchema.safeParse(body);
