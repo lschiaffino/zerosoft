@@ -77,6 +77,25 @@ export const CHANNEL_RULE: Record<ComposeChannel, string> = {
 export const LANGUAGE_RULE =
   'Write in the language the other person writes in (look at their latest messages). If there are no messages from them, use the language of the request. A language named in the request wins.';
 
+/**
+ * Las respuestas rápidas que escribió el modelo (Instant Reply de Inbox y de Lines): una por renglón, sin números, viñetas ni comillas, sin repetir,
+ * hasta tres y de hasta 200 caracteres.
+ */
+export function parseQuickReplies(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw
+      .trim()
+      .replace(/^(?:[-*•]|\d+[.)])\s*/, '')
+      .replace(/^["“'«]+|["”'»]+$/g, '')
+      .trim();
+    if (!line || line.length > 200 || out.some((o) => o.toLowerCase() === line.toLowerCase())) continue;
+    out.push(line);
+    if (out.length === 3) break;
+  }
+  return out;
+}
+
 /** Separa la primera línea "Subject: ..." (o Asunto / Assunto) del cuerpo de un correo nuevo. */
 export function splitSubject(text: string): { subject: string | null; body: string } {
   const m = /^\s*(?:subject|asunto|assunto)\s*:\s*(.+?)\s*(?:\r?\n|$)/i.exec(text);
