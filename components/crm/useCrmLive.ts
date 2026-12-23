@@ -14,6 +14,8 @@ export type CrmLiveTarget =
   | { record: { kind: 'contact' | 'company' | 'deal' | 'lead'; id: string } }
   /** Índice de Tareas: las filas en pantalla. */
   | { tasks: true; ids?: string[] }
+  /** Página de una lista (estática o dinámica). */
+  | { crmList: string }
   | { settings: true }
   /** Ajustes › Datos abierto: lo de cada panel, cada CRM_SETTINGS_INTERVAL_MS (trae también los nombres). */
   | { data: true };

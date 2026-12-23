@@ -16,6 +16,7 @@ import { formatDate } from '@/lib/utils';
 import { formatMoney } from '@/lib/crm-money';
 import ListMembers, { type MemberColumn, type MemberRow } from '@/components/crm/ListMembers';
 import { crmTranslations } from '@/lib/crm-property-labels';
+import CrmLiveList from '@/components/crm/CrmLiveList';
 
 export const dynamic = 'force-dynamic';
 
@@ -124,6 +125,8 @@ export default async function ListDetailPage(props: ListDetailPageProps) {
 
   return (
     <div className="ui-page crm-list-page">
+      {/* En vivo: un compañero suma o saca miembros, o cambia uno que se ve, y la página se recarga sola. */}
+      <CrmLiveList crmList={list.id} />
       <PageHeader
         back={{ href: listsHref, label: t('record.back.lists') }}
         title={list.name}
