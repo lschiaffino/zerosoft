@@ -1876,6 +1876,7 @@
     "invalid_queue": "That queue does not exist or you cannot see it.",
     "too_many": "This workspace reached the limit.",
     "too_many_tasks": "Create tasks for up to 200 records at a time. Narrow the view and try again.",
+    "too_many_to_enroll": "Enroll up to 500 contacts at a time. Narrow the view and try again.",
     "invalid_option": "That value is not an active option of this property. Reload the page to see the current options.",
     "lead_rule_skip": "The lead pipeline doesn't let leads skip stages. Move the lead one stage at a time, or ask an admin.",
     "lead_rule_backward": "The lead pipeline doesn't let leads move back from a stage they reached. Ask an admin if it has to move.",
