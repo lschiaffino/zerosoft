@@ -15,6 +15,23 @@ export const CREW_AGENTS = ['claude-code', 'codex'] as const;
 export type CrewAgent = (typeof CREW_AGENTS)[number];
 
 /**
+ * Lo que se elige por tarea (y por seguimiento) para cada agente; '' = lo que traiga el agente (o CREW_CLAUDE_MODEL en
+ * el servidor). Claude Code: el modelo, con los alias de su CLI (`--model opus`, siempre el más nuevo de cada familia).
+ * Codex: el nivel de razonamiento (`-c model_reasoning_effort=…`): los nombres de modelo de OpenAI cambian seguido y
+ * los niveles no. Son listas cerradas: el valor se pasa a la línea de comando de la VM, nunca texto libre.
+ */
+export const CREW_MODEL_CHOICES = {
+  'claude-code': ['opus', 'sonnet', 'haiku'],
+  codex: ['low', 'medium', 'high'],
+} as const satisfies Record<CrewAgent, readonly string[]>;
+export type CrewModel = (typeof CREW_MODEL_CHOICES)[CrewAgent][number] | '';
+
+/** El modelo (o nivel) elegido si vale para ese agente; '' si no se eligió o no vale. */
+export function modelFor(agent: CrewAgent, v: unknown): CrewModel {
+  return typeof v === 'string' && (CREW_MODEL_CHOICES[agent] as readonly string[]).includes(v) ? (v as CrewModel) : '';
+}
+
+/**
  * queued: creada, espera una VM. starting: alguien la tomó y está armando la VM. running: el agente trabaja.
  * done / failed / canceled: terminó (done con o sin cambios).
  */
@@ -70,6 +87,8 @@ export interface TurnDto {
   finishedAt: string | null;
   /** Lo que gastó esa ronda en dólares (rondas viejas o sin agente: sin dato). */
   costUsd?: number;
+  /** El modelo (o nivel de razonamiento) con que corrió esa ronda ('' = el del agente). */
+  model?: CrewModel;
 }
 
 export interface TaskDto {
@@ -80,6 +99,8 @@ export interface TaskDto {
   title: string;
   prompt: string;
   agent: CrewAgent;
+  /** El modelo (Claude Code) o el nivel de razonamiento (Codex) de la ronda actual; '' = el del agente. */
+  model: CrewModel;
   status: CrewStatus;
   shared: boolean;
   /** Es de quien mira (puede abrir el PR, cancelar, borrar). */
@@ -674,6 +695,7 @@ export function parseTurns(raw: unknown): TurnDto[] {
       log: tail(o.log, LIMITS.turnLog),
       startedAt: typeof o.startedAt === 'string' ? o.startedAt : null,
       finishedAt: typeof o.finishedAt === 'string' ? o.finishedAt : null,
+      ...(typeof o.model === 'string' && o.model && [...CREW_MODEL_CHOICES['claude-code'], ...CREW_MODEL_CHOICES.codex].includes(o.model as never) ? { model: o.model as CrewModel } : {}),
     });
   }
   return out.slice(-LIMITS.followUps);

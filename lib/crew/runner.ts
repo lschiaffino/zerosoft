@@ -22,7 +22,7 @@
  * agente gasta FAKE_COST_USD (con Codex, como estimación por tokens), para probar el gasto y el tope del mes.
  */
 import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, REPO_DIR, RESTORE_SCRIPT, runScript, SETUP_SCRIPT } from './runner-scripts';
-import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, cleanUsage, codexUsage, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState } from './types';
+import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, cleanUsage, codexUsage, modelFor, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState } from './types';
 
 type SandboxModule = typeof import('@vercel/sandbox');
 type SandboxInstance = Awaited<ReturnType<SandboxModule['Sandbox']['get']>>;
@@ -115,6 +115,8 @@ export interface RunTask {
   /** El pedido de esta ronda. */
   prompt: string;
   agent: CrewAgent;
+  /** El modelo de Claude Code o el nivel de razonamiento de Codex de esta ronda ('' = el del agente). */
+  model?: string;
   /** 0 = el pedido original; n = el seguimiento n. */
   round?: number;
   /** Los pedidos de las rondas anteriores, del más viejo al más nuevo. */
@@ -176,7 +178,7 @@ export async function startRun(task: RunTask, githubToken: string, keys: ModelKe
     if (task.baseSha && baseSha !== task.baseSha) throw new CrewError('branch_failed', 400);
     const restore = task.restore ?? [];
     await sbx.writeFiles([
-      { path: `${CREW_DIR}/run.sh`, content: Buffer.from(runScript(task.agent, task.budgetUsd ?? null)) },
+      { path: `${CREW_DIR}/run.sh`, content: Buffer.from(runScript(task.agent, task.budgetUsd ?? null, task.model ?? '')) },
       { path: `${CREW_DIR}/fmt.cjs`, content: Buffer.from(FMT_SCRIPT) },
       { path: `${CREW_DIR}/collect.cjs`, content: Buffer.from(COLLECT_SCRIPT) },
       { path: `${CREW_DIR}/prompt.txt`, content: Buffer.from(agentPrompt(task.prompt, task.branch, task.history ?? [])) },
@@ -239,7 +241,7 @@ function fakeExit(task: Pick<RunTask, 'prompt' | 'setup'>): number {
 }
 
 /** keySource: con qué clave arrancó la ronda (el corredor de prueba lo dice); keys: las del workspace, para sacarlas de la salida. */
-type FakeTask = Pick<RunTask, 'branch' | 'prompt' | 'round' | 'setup'> & { keySource?: KeySource; keys?: ModelKeys; agent?: CrewAgent };
+type FakeTask = Pick<RunTask, 'branch' | 'prompt' | 'round' | 'setup' | 'model'> & { keySource?: KeySource; keys?: ModelKeys; agent?: CrewAgent };
 
 /** El gasto del corredor de prueba: nada si el entorno falló (el agente no corrió); con Codex, estimado por tokens. */
 function fakeUsage(task: FakeTask): RunUsage | null {
@@ -250,6 +252,9 @@ function fakeUsage(task: FakeTask): RunUsage | null {
 
 function fakeLines(task: FakeTask): string[] {
   const lines = FAKE_LINES.map((l) => l.replace('{branch}', task.branch));
+  // Como run.sh: el modelo (o nivel) elegido se dice justo después de "Working on".
+  const choice = modelFor(task.agent ?? 'claude-code', task.model);
+  if (choice) lines.splice(lines.findIndex((l) => l.startsWith('▸ Working on')) + 1, 0, task.agent === 'codex' ? `▸ Reasoning effort: ${choice}` : `▸ Model: ${choice}`);
   if (task.keySource === 'workspace') lines.splice(1, 0, "▸ Using the workspace's model key");
   if (task.round) lines.splice(1, 0, '▸ Restored 1 changed file from earlier rounds');
   const setup = task.setup?.trim() ?? '';

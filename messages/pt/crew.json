@@ -217,7 +217,8 @@
     "github_no_issues": "Seu token do GitHub não pode ler as issues deste repositório. Dê permissão de leitura em Issues.",
     "ai_disabled": "A IA não está disponível neste workspace. Escreva o texto à mão.",
     "ai_quota": "Este workspace usou os tokens de IA do mês. Escreva o texto à mão.",
-    "draft_failed": "O modelo não conseguiu escrever. Tente de novo ou escreva à mão."
+    "draft_failed": "O modelo não conseguiu escrever. Tente de novo ou escreva à mão.",
+    "model_not_available": "Esse modelo não está disponível para este agente."
   },
   "follow": {
     "label": "Continuar com o agente",
@@ -350,5 +351,19 @@
     "opening": "Abrindo…",
     "push": "Enviar",
     "pushing": "Enviando…"
+  },
+  "model": {
+    "label": {
+      "claude-code": "Modelo",
+      "codex": "Raciocínio"
+    },
+    "default": "O padrão do agente",
+    "opus": "Opus",
+    "sonnet": "Sonnet",
+    "haiku": "Haiku",
+    "low": "Baixo",
+    "medium": "Médio",
+    "high": "Alto",
+    "effort": "Raciocínio {level, select, low {baixo} medium {médio} other {alto}}"
   }
 }

@@ -31,6 +31,7 @@ const KNOWN_ERRORS = new Set([
   'feedback_too_long',
   'runner_not_configured',
   'agent_not_available',
+  'model_not_available',
   'prompt_required',
   'repo_not_found',
   'repo_not_connected',
@@ -152,3 +153,4 @@ export function useAgo() {
     [t],
   );
 }
+

@@ -24,7 +24,7 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-21',
+  lastReviewed: '2026-12-22',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -42,6 +42,13 @@ const parity: ProductParity = {
     row('agents-supported', 'tasks', ['Choice of coding agent', 'Elegir el agente de código', 'Escolher o agente de código'], 'partial', {
       weight: 2,
       detail: ['Claude Code and Codex. Orca runs any CLI agent (Grok, Cursor, Copilot, OpenCode, Amp and more)', 'Claude Code y Codex. Orca corre cualquier agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp y más)', 'Claude Code e Codex. O Orca roda qualquer agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp e mais)'],
+    }),
+    row('model-per-task', 'tasks', ['Pick the model for each task', 'Elegir el modelo de cada tarea', 'Escolher o modelo de cada tarefa'], 'have', {
+      detail: [
+        'Opus, Sonnet or Haiku for Claude Code, the reasoning level for Codex; each follow-up can switch it',
+        'Opus, Sonnet o Haiku para Claude Code, el nivel de razonamiento para Codex; cada seguimiento lo puede cambiar',
+        'Opus, Sonnet ou Haiku para Claude Code, o nível de raciocínio para Codex; cada acompanhamento pode trocar',
+      ],
     }),
     row('own-subscription', 'tasks', ['Use your own agent subscription', 'Usar tu propia suscripción del agente', 'Usar sua própria assinatura do agente'], 'missing', {
       detail: ['Crew uses a model API key set on the server', 'Crew usa una clave de API de modelo configurada en el servidor', 'O Crew usa uma chave de API de modelo configurada no servidor'],

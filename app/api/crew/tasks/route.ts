@@ -32,6 +32,8 @@ const createSchema = z.object({
   prompt: z.string().min(1).max(LIMITS.prompt).optional(),
   title: z.string().max(LIMITS.title).optional(),
   agent: z.enum(CREW_AGENTS).optional(),
+  /** El modelo de Claude Code (opus, sonnet, haiku) o el nivel de razonamiento de Codex (low, medium, high); '' = el del agente. */
+  model: z.string().max(20).optional(),
   /** Issue de Track (UUID o identificador) del que sale la tarea. */
   trackIssueId: z.string().min(1).max(64).optional(),
   /** Número de un issue de GitHub del mismo repo. Sin pedido, el pedido es el del issue (número, título, descripción y link). */
