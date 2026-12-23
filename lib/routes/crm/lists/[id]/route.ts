@@ -28,6 +28,8 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
     members: await redactRowsFor(viewer, 'contacts', detail.members),
     companies: await redactRowsFor(viewer, 'companies', detail.companies),
     deals: await redactRowsFor(viewer, 'deals', detail.deals),
+    tickets: await redactRowsFor(viewer, 'tickets', detail.tickets),
+    leads: await redactRowsFor(viewer, 'leads', detail.leads),
   });
 }
 
