@@ -237,6 +237,13 @@ const parity: ProductParity = {
         'Uma visão Rascunhos na barra lateral (e no menu de visões no celular) lista cada conversa e e-mail com algo escrito e não enviado, também arquivado ou adiado, incluindo os rascunhos de resposta da IA. Abrir um deixa o rascunho no campo de escrever; enviar ou apagar tira da lista',
       ],
     }),
+    row('sent-view', 'writing', ['Sent', 'Enviados', 'Enviados'], 'have', {
+      detail: [
+        'A Sent view in the sidebar (and in the view menu on the phone, and in ⌘K) lists every email thread and WhatsApp chat where you wrote, newest reply first, also archived, done or snoozed. Each one shows when you last wrote and marks Awaiting reply when the last message is yours. It does not list each email separately: opening one shows the whole thread',
+        'Una vista Enviados en la barra lateral (y en el menú de vistas en el teléfono, y en ⌘K) lista cada hilo de correo y chat de WhatsApp donde escribiste, del último que respondiste al más viejo, también archivados, hechos o pospuestos. Cada uno muestra cuándo escribiste por última vez y marca Espera respuesta cuando el último mensaje es tuyo. No lista cada correo por separado: al abrir uno se ve el hilo entero',
+        'Uma visão Enviados na barra lateral (e no menu de visões no celular, e no ⌘K) lista cada conversa de e-mail e chat de WhatsApp onde você escreveu, da última resposta para a mais antiga, também arquivadas, feitas ou adiadas. Cada uma mostra quando você escreveu por último e marca Aguarda resposta quando a última mensagem é sua. Não lista cada e-mail separado: ao abrir uma, aparece a conversa inteira',
+      ],
+    }),
     row('away-reply', 'writing', ['Automatic reply when you are away', 'Respuesta automática cuando no estás', 'Resposta automática quando você está fora'], 'partial', {
       competitorHas: false,
       detail: [

@@ -909,6 +909,11 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
       case 'drafts':
         where.push("TRIM(t.draft) <> ''");
         break;
+      // Enviados (como los de Superhuman y Gmail): los chats donde escribiste, de cualquier canal, también archivados o
+      // pospuestos, por tu último mensaje.
+      case 'sent':
+        where.push('t.last_outbound_at IS NOT NULL');
+        break;
       case 'nofolder': {
         // Lo de la bandeja que no está en ninguna carpeta: ni puesto a mano (clave primaria thread_id, folder_id de
         // inbox_thread_folders) ni por la regla de alguna. Mismo filtro que los contadores (matchesRuleSql).
@@ -936,6 +941,8 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
       ? { key: `(${rank.sql} || ${SORT_KEY})`, dir: 'DESC', pinnedFirst: false }
       : plain && view === 'snoozed'
       ? { key: 't.snoozed_until', dir: 'ASC', pinnedFirst: false }
+      : plain && view === 'sent'
+      ? { key: 't.last_outbound_at', dir: 'DESC', pinnedFirst: false }
       : plain && (view === 'done' || view === 'archived')
           ? { key: SORT_KEY, dir: 'DESC', pinnedFirst: false }
           : // Los chats sin mensajes (los que trae el historial de WhatsApp antes que sus mensajes) van al final.
@@ -992,6 +999,8 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
   const dtoOf = (r: Row): ThreadDto => {
     const dto = rank ? { ...threadDto(r, now), nameHit: isNameHit(r.sort_key) } : threadDto(r, now);
     if (internal && r.kind !== 'group' && isInternalHandle(internal, r.handle || r.external_id)) dto.internal = true;
+    // Enviados: la hora de la fila es la de tu último mensaje (la clave del orden).
+    if (plain && view === 'sent') dto.lastOutboundAt = r.sort_key;
     return dto;
   };
   const multi = [...sameChat.values()].filter((list) => list.length > 1);

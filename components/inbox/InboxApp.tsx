@@ -1635,7 +1635,7 @@ export default function InboxApp(props: {
           )}
           <ChatRow
             th={th}
-            timeLabel={view === 'snoozed' && th.snoozedUntil ? longWhen(th.snoozedUntil, locale) : undefined}
+            timeLabel={view === 'snoozed' && th.snoozedUntil ? longWhen(th.snoozedUntil, locale) : view === 'sent' && th.lastOutboundAt ? longWhen(th.lastOutboundAt, locale) : undefined}
             // Como WhatsApp: en la búsqueda (que también trae lo archivado), "Archivado" a la derecha.
             archivedTag={!!q && view !== 'archived' && view !== 'done' && (th.archived || th.done)}
             extra={
@@ -1649,6 +1649,12 @@ export default function InboxApp(props: {
                   </span>
                 )}
                 {marker && <span className="ib-tag ib-tag-strong">{marker}</span>}
+                {/* Enviados: el tuyo fue el último mensaje de un 1:1 o un correo, como en Esperando. */}
+                {view === 'sent' && th.lastFromMe && th.kind !== 'group' && (
+                  <span className="ib-tag" data-testid="inbox-row-awaiting">
+                    {t('list.awaitingReply')}
+                  </span>
+                )}
                 {view !== 'snoozed' && th.snoozedUntil && (
                   <span className="ib-tag" data-testid="inbox-row-snoozed" title={t('list.snoozedUntil', { when: longWhen(th.snoozedUntil, locale) })}>
                     {t('list.snoozedShort', { when: aheadWhen(th.snoozedUntil, locale) })}
@@ -1818,7 +1824,7 @@ export default function InboxApp(props: {
                 go(kind === 'f' ? { view: 'inbox', folderId: id } : { view: id as InboxView, folderId: null });
               }}
             >
-              {(['inbox', 'reply', 'waiting', 'unread', 'whatsapp', 'email', 'groups', 'favorites', 'vip', ...mailTabs, 'internal', 'pinned', 'snoozed', 'scheduled', 'drafts', 'archived', ...(view === 'removed' ? ['removed'] : [])] as InboxView[]).map((v) => (
+              {(['inbox', 'reply', 'waiting', 'unread', 'whatsapp', 'email', 'groups', 'favorites', 'vip', ...mailTabs, 'internal', 'pinned', 'snoozed', 'scheduled', 'drafts', 'sent', 'archived', ...(view === 'removed' ? ['removed'] : [])] as InboxView[]).map((v) => (
                 <option key={v} value={`v:${v}`}>
                   {t(`views.${v}`)}
                 </option>
