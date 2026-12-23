@@ -698,6 +698,7 @@
     "title": "Lines settings",
     "desc": "Numbers, labels, quick replies, properties, assignment and ticket rules.",
     "tabs": {
+      "exports": "Exports",
       "numbers": "Numbers",
       "labels": "Labels",
       "quick": "Quick replies",
@@ -983,6 +984,12 @@
     "waiting": "Waiting for reply"
   },
   "errors": {
+    "export_no_recipients": "Pick at least one person to send it to.",
+    "export_too_many_recipients": "Pick up to 10 people.",
+    "invalid_export_kind": "Pick what to export.",
+    "invalid_recipients": "Some of the people picked are no longer admins of the workspace. Pick again.",
+    "too_many_exports": "You can have up to 10 scheduled exports. Delete one to add another.",
+    "too_soon": "It just went out. Try again in a minute.",
     "personal_space_hidden": "Your lines go in your team's workspace. Open the workspace and add the line there.",
     "event_name": "Write the event name.",
     "event_start": "Pick when the event starts.",
@@ -1902,6 +1909,88 @@
     "action": "Go to inbox"
   },
   "wa": {
+    "exports": {
+      "title": "Scheduled exports",
+      "introLines": "A CSV of chats, tickets or tasks by email every day, week or month. Each person gets what they can see in Lines when it goes out.",
+      "introInbox": "A CSV of your chats, or of the messages of the period, sent to your email every day, week or month.",
+      "new": "New export",
+      "newTitle": "New scheduled export",
+      "editTitle": "Edit export",
+      "empty": "No scheduled exports yet.",
+      "loading": "Loading exports…",
+      "error": "Could not load the exports.",
+      "retry": "Try again",
+      "kind": {
+        "chats": "Chats",
+        "tickets": "Tickets",
+        "tasks": "Tasks",
+        "messages": "Messages"
+      },
+      "kindMessagesPeriod": "Messages of the period",
+      "freq": {
+        "daily": "Every day",
+        "weekly": "Every week",
+        "monthly": "Every month"
+      },
+      "summary": {
+        "daily": "every day at {time}",
+        "weekly": "every {weekday} at {time}",
+        "monthly": "day {day} of every month at {time}"
+      },
+      "to": "To {names}",
+      "toMe": "To your email",
+      "formerAdmin": "former admin",
+      "next": "Next: {when}",
+      "last": {
+        "sent": "Last sent {when}, {n, plural, one {# row} other {# rows}}",
+        "failed": "The last one ({when}) could not be sent",
+        "no_recipients": "The last one ({when}) had nobody to go to"
+      },
+      "send": "Send now",
+      "sending": "Sending…",
+      "sent": "Export sent",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleteTitle": "Delete this export?",
+      "deleteBody": "It stops arriving by email. You can still download the CSV from here.",
+      "deleted": "Export deleted",
+      "saved": "Export saved",
+      "cancel": "Cancel",
+      "save": "Save",
+      "what": "What to export",
+      "often": "How often",
+      "weekday": "Day of the week",
+      "day": "Day of the month",
+      "time": "Time",
+      "timezone": "Times are in {tz}.",
+      "recipients": "Send to",
+      "recipientsHelp": "Admins of the workspace. If someone stops being an admin, they stop getting it.",
+      "inboxTo": "It goes to the email of your account.",
+      "download": "Download now",
+      "downloadHelpLines": "The same CSV, right now, with what you can see.",
+      "downloadHelpInbox": "The same CSV, right now.",
+      "downloadKind": "{what} (CSV)",
+      "downloadMessages": "Messages, last 7 days (CSV)",
+      "email": {
+        "subject": "{app}: {what} export, {often}",
+        "heading": "{app}: {what}",
+        "intro": "Attached is the CSV of {what} from {app}. This export goes out {often}.",
+        "rows": "It has {n, plural, one {# row} other {# rows}}.",
+        "empty": "There was nothing to export this time: the file only has the header row.",
+        "manage": "Change or stop this export in {app} settings",
+        "what": {
+          "chats": "chats",
+          "tickets": "tickets",
+          "tasks": "tasks",
+          "messages": "messages"
+        },
+        "often": {
+          "daily": "every day",
+          "weekly": "every week",
+          "monthly": "every month"
+        }
+      }
+    },
     "deleteMessage": {
       "action": "Delete",
       "title": "Delete message?",
