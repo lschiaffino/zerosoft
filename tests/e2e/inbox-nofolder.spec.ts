@@ -105,8 +105,11 @@ test('Lines: Sin carpeta arriba del árbol, filtra y sumar a una carpeta lo saca
   await send(a);
   await send(b);
   const folder = (await (await request.post('/api/groups/folders', { data: { name: `Folder ${tag}` } })).json()) as { id: string };
-  const found = (await (await request.get(`/api/groups/chats?q=${encodeURIComponent(a)}`)).json()) as { rows: Array<{ id: string }> };
-  await request.post('/api/groups/chats/bulk', { data: { ids: [found.rows[0].id], action: 'folder', folderId: folder.id } });
+  // La búsqueda también trae a B (mismas palabras); se elige el chat por su nombre, no el primero.
+  const found = (await (await request.get(`/api/groups/chats?q=${encodeURIComponent(a)}`)).json()) as { rows: Array<{ id: string; name: string }> };
+  const rowA = found.rows.find((r) => r.name === a);
+  expect(rowA, 'chat A en la búsqueda').toBeTruthy();
+  await request.post('/api/groups/chats/bulk', { data: { ids: [rowA!.id], action: 'folder', folderId: folder.id } });
 
   await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
   const side = page.locator('#side-branch').getByTestId('lines-folders');

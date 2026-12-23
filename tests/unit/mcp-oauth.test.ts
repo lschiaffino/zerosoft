@@ -355,7 +355,9 @@ describe('endpoint HTTP', () => {
       for (let i = 0; i < 35; i++) statuses.push((await handleMcpPost(bearer(tokens.access_token, undefined, ip))).status);
       expect(new Set(statuses)).toEqual(new Set([401]));
       const invented: number[] = [];
-      for (let i = 0; i < 35; i++) invented.push((await handleMcpPost(bearer(`zsat_inventado${i}`, undefined, ip))).status);
+      // 65 y no 35: la ventana es fija de un minuto y si el bucle cruza el cambio de minuto se parte en dos tandas;
+      // con 65, alguna de las dos pasa de 30 igual.
+      for (let i = 0; i < 65; i++) invented.push((await handleMcpPost(bearer(`zsat_inventado${i}`, undefined, ip))).status);
       expect(invented).toContain(429);
     } finally {
       process.env.RATE_LIMIT_DISABLED = 'true';
