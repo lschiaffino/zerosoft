@@ -396,6 +396,18 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'personal-workflow-prefs',
+      area: 'automation',
+      label: { en: 'Personal automations: assign to me and start on branch copy', es: 'Automatizaciones personales: asignarme y empezar al copiar la rama', pt: 'Automações pessoais: atribuir a mim e começar ao copiar o branch' },
+      detail: {
+        en: 'Track settings › Preferences, per person, as in Linear: new issues start assigned to me, moving an issue with no assignee to in progress assigns it to me, and copying the git branch name moves the issue to in progress (from backlog, todo or triage) and assigns it to me if it had nobody. All off by default',
+        es: 'Ajustes de Track › Preferencias, por persona, como en Linear: los issues nuevos arrancan asignados a mí, pasar a en curso un issue sin asignar me lo asigna, y copiar el nombre de la rama de git pasa el issue a en curso (desde backlog, por hacer o triage) y me lo asigna si no tenía a nadie. Todas apagadas por defecto',
+        pt: 'Configurações do Track › Preferências, por pessoa, como no Linear: os issues novos começam atribuídos a mim, mover para em andamento um issue sem responsável o atribui a mim, e copiar o nome do branch do git move o issue para em andamento (de backlog, a fazer ou triagem) e o atribui a mim se não tinha ninguém. Todas desligadas por padrão',
+      },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
       id: 'auto-close-archive',
       area: 'automation',
       label: { en: 'Auto-close and auto-archive of stale issues', es: 'Auto-cierre y auto-archivo de issues viejos', pt: 'Fechamento e arquivamento automático de issues antigos' },

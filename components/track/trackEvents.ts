@@ -9,6 +9,9 @@ export const TRACK_VIEWS_CHANGED = 'zs:track-views-changed';
 /** Issues movidos desde otro lado (arrastrar, menú contextual, import): listas y sidebar se ponen al día. */
 export const TRACK_ISSUES_CHANGED = 'zs:track-issues-changed';
 
+/** El servidor cambió un issue por un efecto (copiar la rama con las preferencias); detail: { id }. Su página se recarga. */
+export const TRACK_ISSUE_SERVER_CHANGED = 'zs:track-issue-server-changed';
+
 /** Releases creados, renombrados o borrados: selectores y listas de releases se recargan. */
 export const TRACK_RELEASES_CHANGED = 'zs:track-releases-changed';
 

@@ -3035,5 +3035,28 @@
     "phoneHint": "On a phone, open zerosoft in Safari or Chrome, add it to the home screen and turn push notifications on from the installed app. Notifications you already read are not sent.",
     "error": "Could not save. Try again.",
     "loadError": "Could not load your push settings."
+  },
+  "prefs": {
+    "tab": "Preferences",
+    "title": "Automations and workflows",
+    "help": "Things Track does for you when you create or move issues. They only affect you, in every workspace.",
+    "error": "Could not save. Try again.",
+    "loadError": "Could not load your preferences. Reload the page to try again.",
+    "assignNewToMe": {
+      "label": "Assign new issues to me",
+      "help": "New issues start with you as the assignee. You can still pick someone else or nobody before creating."
+    },
+    "startAssignsMe": {
+      "label": "Assign issues to me when I start them",
+      "help": "Moving an issue with no assignee to an in progress status assigns it to you."
+    },
+    "branchCopyStart": {
+      "label": "Move the issue to in progress when I copy its git branch",
+      "help": "Copying the branch name of an issue in backlog, todo or triage moves it to the first in progress status of its team."
+    },
+    "branchCopyAssign": {
+      "label": "Assign the issue to me when I copy its git branch",
+      "help": "Copying the branch name of an issue with no assignee assigns it to you."
+    }
   }
 }
