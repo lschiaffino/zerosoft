@@ -68,7 +68,7 @@ describe('PATCH /api/track/favorites (orden)', () => {
 
     const res = await route.PATCH(patch({ order: ['view:v1', 'issue:i1', 'plan:p1', 'issue:i1', 'pview:x-1'] }));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ order: ['view:v1', 'issue:i1', 'plan:p1', 'pview:x-1'] });
+    expect(await res.json()).toEqual({ order: ['view:v1', 'issue:i1', 'plan:p1', 'pview:x-1'], folders: [] });
     expect(await order()).toEqual(['view:v1', 'issue:i1', 'plan:p1', 'pview:x-1']);
 
     // Volver a guardar reemplaza la lista.
