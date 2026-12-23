@@ -119,6 +119,12 @@ export async function ensureTicketPipelines(workspaceId: string, names: TicketSe
   return pipelines.map((p) => ({ ...p, stages: stages.filter((s) => s.pipeline_id === p.id) }));
 }
 
+/** Pipelines de tickets con sus etapas, en orden, sin sembrar nada (vacío si el workspace nunca abrió Tickets). */
+export async function listTicketPipelines(workspaceId: string, db: Db = getDb()): Promise<TicketPipeline[]> {
+  const [pipelines, stages] = await Promise.all([rawPipelines(workspaceId, db), listTicketStages(workspaceId, db)]);
+  return pipelines.map((p) => ({ ...p, stages: stages.filter((s) => s.pipeline_id === p.id) }));
+}
+
 /** Todas las etapas del workspace (de todos los pipelines, en orden); siembra la primera vez. */
 export async function ensureTicketStages(workspaceId: string, names: TicketSeedNames = {}, db: Db = getDb()): Promise<CrmTicketStageRow[]> {
   return (await ensureTicketPipelines(workspaceId, names, db)).flatMap((p) => p.stages);
