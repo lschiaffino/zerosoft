@@ -85,7 +85,7 @@ export async function listSignature(
   viewer: FieldViewer,
   scope: OwnerScope,
   entity: LiveEntity,
-  opts: { ids?: string[]; pipelineId?: string } = {},
+  opts: { ids?: string[]; pipelineId?: string; rowsOnly?: boolean } = {},
   db: Db = getDb(),
 ): Promise<string> {
   const table = TABLE[entity];
@@ -100,9 +100,12 @@ export async function listSignature(
     where.push('t.pipeline_id = ?');
     args.push(opts.pipelineId);
   }
-  const head = (await db
-    .prepare(`SELECT COUNT(*) AS n, COALESCE(MAX(t.created_at), '') AS c FROM ${table} t WHERE ${where.join(' AND ')}`)
-    .get(...args)) as { n: number; c: string };
+  // rowsOnly (la página de una lista): solo las filas, sin el total del objeto (otro registro no la mueve).
+  const head = opts.rowsOnly
+    ? { n: 0, c: '' }
+    : ((await db
+        .prepare(`SELECT COUNT(*) AS n, COALESCE(MAX(t.created_at), '') AS c FROM ${table} t WHERE ${where.join(' AND ')}`)
+        .get(...args)) as { n: number; c: string });
   const ids = [...new Set(opts.ids ?? [])].slice(0, MAX_LIVE_IDS);
   let rows: string[] = [];
   if (ids.length) {
@@ -119,6 +122,25 @@ export async function listSignature(
     }
   }
   return hash([Number(head.n), head.c, rows]);
+}
+
+/**
+ * Firma de la página de una lista (estática o dinámica): su nombre, tipo,
+ * filtro y carpeta, cuántos miembros ve la persona, cuáles están en pantalla
+ * (los mismos que arma la página con listForViewer: su alcance, y nada si la
+ * lista filtra por un campo que tiene oculto) y el contenido visible de esas
+ * filas. null si la persona no ve la lista (la ruta responde 404).
+ */
+export async function crmListSignature(viewer: FieldViewer, scope: OwnerScope, listId: string, db: Db = getDb()): Promise<string | null> {
+  const { listForViewer } = await import('./crm-list-access');
+  const { listEntityOf } = await import('./crm-list-shared');
+  const detail = await listForViewer(viewer, listId, scope);
+  if (!detail) return null;
+  const { list } = detail;
+  const entity = listEntityOf(list);
+  const ids = (entity === 'companies' ? detail.companies : entity === 'deals' ? detail.deals : detail.members).map((r) => r.id);
+  const rows = await listSignature(viewer, scope, entity, { ids, rowsOnly: true }, db);
+  return hash([list.name, list.kind, list.filter, list.folder_id ?? '', detail.memberCount, ids, rows]);
 }
 
 /**
