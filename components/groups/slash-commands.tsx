@@ -25,6 +25,8 @@ export interface LinesSlashContext {
   mode: 'reply' | 'note';
   messages: MessageDto[];
   translateOn: boolean;
+  /** false: un admin le apagó la IA de Lines a quien mira; sin resumen ni traducción. */
+  aiOn?: boolean;
   /** "Ayudame a escribir", o null si acá no se ofrece (nota interna, edición). */
   ai: AiCompose | null;
   patchChat: (body: Record<string, unknown>) => unknown;
@@ -151,10 +153,10 @@ export function useLinesSlashCommands(ctx: LinesSlashContext): SlashCommand[] {
   add(chat.pinned ? 'unpin' : 'pin', () => void ctx.patchChat({ pinned: !chat.pinned }), { shortcut: 'P', ...icon(<PinIcon size={18} />) });
   add(chat.archived ? 'unarchive' : 'archive', ctx.toggleArchived, icon(<ArchiveIcon size={18} />));
   add(chat.unread > 0 ? 'read' : 'unread', ctx.toggleUnread, { shortcut: 'U', ...icon(chat.unread > 0 ? <ReadIcon size={18} /> : <UnreadIcon size={18} />) });
-  add('summary', ctx.summarize, { aliases: ['summarize', 'tldr'], ...icon(<Sparkle size={18} />) });
+  if (ctx.aiOn !== false) add('summary', ctx.summarize, { aliases: ['summarize', 'tldr'], ...icon(<Sparkle size={18} />) });
   // Traducir: los mensajes del cliente (lo del menú del chat, L) o, con AI, lo que se escribió (los idiomas de la barra).
   const aiTranslate = aiCommands.find((c) => c.id === 'translate');
-  add(
+  if (ctx.aiOn !== false) add(
     'translate',
     (o) => {
       if (!o) return;

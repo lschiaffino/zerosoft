@@ -1268,7 +1268,8 @@
       "noMessages": "Este chat todavía no tiene mensajes para responder. Describí lo que querés decir.",
       "offline": "Sin conexión. Revisá tu internet y probá de nuevo.",
       "gone": "Esta conversación ya no está disponible. Recargá la página.",
-      "failed": "La IA no pudo escribir esto. Probá de nuevo."
+      "failed": "La IA no pudo escribir esto. Probá de nuevo.",
+      "blocked": "Un admin te desactivó la IA en Lines."
     },
     "insertedShort": "Insertado"
   },

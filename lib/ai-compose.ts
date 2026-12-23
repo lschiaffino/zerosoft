@@ -85,7 +85,7 @@ export function splitSubject(text: string): { subject: string | null; body: stri
 }
 
 /** Frases de error de la barra (common.aiCompose.errors.*). */
-export type ComposeErrorKey = 'off' | 'notConfigured' | 'quota' | 'busy' | 'empty' | 'noMessages' | 'offline' | 'gone' | 'failed';
+export type ComposeErrorKey = 'off' | 'blocked' | 'notConfigured' | 'quota' | 'busy' | 'empty' | 'noMessages' | 'offline' | 'gone' | 'failed';
 
 /** Código de la API (de Lines o de Inbox) → la frase que se muestra. Lo desconocido es "failed". */
 export function composeErrorKey(code: string | null | undefined): ComposeErrorKey {
@@ -94,6 +94,8 @@ export function composeErrorKey(code: string | null | undefined): ComposeErrorKe
       return 'off';
     case 'ai_not_configured':
       return 'notConfigured';
+    case 'ai_blocked':
+      return 'blocked';
     case 'quota_exceeded':
       return 'quota';
     case 'rate_limited':

@@ -37,7 +37,7 @@ export default function ChatAiAsk({
   chatKey: string;
   ask: (question: string) => Promise<AskResult>;
   /** La IA se apagó (o no está configurada) mientras la pestaña estaba abierta: la pestaña entera lo dice. */
-  onAiOff: (code: 'ai_disabled' | 'ai_not_configured') => void;
+  onAiOff: (code: 'ai_disabled' | 'ai_not_configured' | 'ai_blocked') => void;
   sectionClass: string;
   titleClass: string;
 }) {
@@ -83,7 +83,7 @@ export default function ChatAiAsk({
       // Una sugerida no borra lo que la persona estaba escribiendo.
       if (typed && live.current) setQuestion((cur) => (cur.trim() === clean ? '' : cur));
     } else if (live.current) {
-      if (r.code === 'ai_disabled' || r.code === 'ai_not_configured') onAiOff(r.code);
+      if (r.code === 'ai_disabled' || r.code === 'ai_not_configured' || r.code === 'ai_blocked') onAiOff(r.code);
       else setError(r.code === 'no_messages' ? t('askNoMessages') : te(composeErrorKey(r.code)));
     }
     notify();

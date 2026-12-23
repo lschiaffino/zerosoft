@@ -28,7 +28,7 @@ import { pageRecord } from './page-context';
 import { redact } from './redact';
 import { assistantVision, attachmentKind, attachmentLine, getAttachments, modelParts } from './files';
 import { toolCtx, type AssistantTool, type ToolCtx } from './registry';
-import { toolsFor } from './tools';
+import { toolsForSession } from './tools';
 import { hasChatGrant, type ChatApp } from './chat-access';
 import { consentCard } from './tools-chats';
 import {
@@ -341,7 +341,7 @@ export async function* runAssistantTurn(opts: TurnOptions): AsyncGenerator<Assis
     yield { type: 'error', code: errorCode(err) };
     return;
   }
-  const tools = toolsFor(opts.user);
+  const tools = await toolsForSession(opts.user);
   const toolNames = new Set(tools.map((t) => t.name));
   const sensitive = new Set(tools.filter((t) => t.kind === 'read' && t.sensitive).map((t) => t.name));
   const resolved = resolveAssistantModel(() => fakeModel(fakeAssistantStep));
