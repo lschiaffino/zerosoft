@@ -2121,7 +2121,12 @@ export default function InboxApp(props: {
             onSent={(messages, info) => {
               const id = detail.thread.id;
               sentTo(id)(messages);
-              if (info?.autoReminder) autoReminderToast(id, info.autoReminder);
+              if (info?.done) {
+                // Enviar y hecho (⌘⌥Enter): el hilo sale de la bandeja, con Deshacer.
+                void runAction([id], { action: 'done' }, { silent: true }).then((ok) =>
+                  toast(t('toast.sentDone'), ok ? { undo: () => void runAction([id], { action: 'undone' }, { silent: true }) } : {}),
+                );
+              } else if (info?.autoReminder) autoReminderToast(id, info.autoReminder);
             }}
             onSendLater={(text, opts) => setPlan({ threadId: detail.thread.id, channel: detail.thread.channel, text, ...(opts?.replyAll === false ? { replyAll: false } : {}), ...(opts?.bcc?.length ? { bcc: opts.bcc } : {}) })}
             onScheduledChange={() => {

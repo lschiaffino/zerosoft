@@ -50,7 +50,7 @@
     "sending": "Sending…",
     "send": "Send",
     "hint": "Enter sends · Shift+Enter new line · ⌘J help me write · ; snippets · / commands",
-    "hintEmail": "⌘Enter sends · ⌘B bold · ⌘I italic · ⌘U underline · ⌘J help me write · ; snippets · / commands",
+    "hintEmail": "⌘Enter sends · ⌘⌥Enter sends and marks done · ⌘B bold · ⌘I italic · ⌘U underline · ⌘J help me write · ; snippets · / commands",
     "attach": "Attach files",
     "attachments": "Files to send",
     "attachmentUploading": "Uploading…",
@@ -438,6 +438,7 @@
     "folderCreated": "Folder {name} created",
     "undo": "Undo",
     "reverted": "Undone",
+    "sentDone": "Sent and marked done",
     "unsubscribed": "Unsubscribed from {name}",
     "blocked": "Blocked {name}. Their emails go to Archived",
     "unblocked": "Unblocked {name}"

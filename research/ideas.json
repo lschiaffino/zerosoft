@@ -4370,5 +4370,35 @@
     "kind": "idea",
     "status": "done",
     "changelog": "2026-12-22-1218-hiring-note-mentions"
+  },
+  {
+    "title": "Inbox: Show a Home with the three emails that need you most",
+    "description": "Superhuman announced Mail Home in November 2026, a starting page with the three most urgent items and the promises you made and received (https://techcrunch.com/2026/11/19/superhuman-pushes-its-go-assistant-everywhere/). Our daily brief (lib/inbox/day-digest.ts) and the assistant 'what you are behind on' exist, but there is no landing view in components/inbox/InboxApp.tsx that ranks open threads. A small team owner who opens the inbox in the morning wants three things to do first, not a list of 80. First scope: a Home card above the list with the top three threads that wait on you, ranked by VIP, age and unanswered question, with Open and Done buttons.",
+    "product": "inbox",
+    "kind": "idea"
+  },
+  {
+    "title": "Inbox: Detect promises made in email and remind you when they are due",
+    "description": "Superhuman Mail Home highlights promises you made to others and promises others made to you (https://techcrunch.com/2026/11/19/superhuman-pushes-its-go-assistant-everywhere/). Inbox has follow-up reminders (lib/inbox/auto-remind.ts) but only for threads without a reply, and nothing reads the text for commitments such as 'I will send it Friday'. Small teams lose deals and customers on these forgotten promises. First scope: after sending, extract at most one dated promise with the existing AI helper in lib/inbox/ai.ts, show it as a chip on the thread, and offer a reminder on that date.",
+    "product": "inbox",
+    "kind": "idea"
+  },
+  {
+    "title": "Inbox: Expose Inbox threads and drafts in the public API v1",
+    "description": "Superhuman Mail ships an MCP to search, draft, schedule, send and triage from Claude and ChatGPT (https://blog.superhuman.com/). Our public API in app/api/v1 covers CRM, Track, Docs and others, but has no inbox folder, so a script or an agent cannot read or triage threads. First scope: GET /api/v1/inbox/threads with view and query filters, GET a thread, and POST an action (done, snooze, archive), scoped to the API key's workspace and listed in openapi.json.",
+    "product": "inbox",
+    "kind": "idea"
+  },
+  {
+    "title": "Inbox: Add a Sent view for emails and WhatsApp messages you wrote",
+    "description": "Superhuman keeps a Sent split where every message you wrote can be reopened and followed up (https://help.superhuman.com/). Inbox has Drafts, Scheduled and Done views (components/inbox/nav.ts) but no Sent list, so finding what you told a customer last week means searching by name. First scope: a Sent view in the sidebar listing threads ordered by your last outgoing message, with the waiting-for-reply badge reused from the Waiting view.",
+    "product": "inbox",
+    "kind": "idea"
+  },
+  {
+    "title": "Inbox: Choose which address an email reply is sent from",
+    "description": "Superhuman can send from any alias connected to a Gmail account (https://help.superhuman.com/). Inbox replies always go from the connected account address (lib/inbox/gmail.ts, lib/inbox/outlook-send.ts), so a founder with hello@ and sales@ aliases answers from the wrong one. First scope: read the Gmail sendAs list when the account connects, store it, and add a From select in the email composer that defaults to the address the thread was sent to.",
+    "product": "inbox",
+    "kind": "idea"
   }
 ]
