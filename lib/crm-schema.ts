@@ -900,6 +900,19 @@ export const visibilitySchema = z
   })
   .refine((v) => v.visibility !== undefined || v.edit !== undefined || v.delete !== undefined, { message: 'empty' });
 
+/**
+ * Excepción de acceso de una persona (lib/crm-member-access.ts): cada nivel es
+ * opcional y null vuelve al de todos los members.
+ */
+export const memberAccessSchema = z
+  .object({
+    personId: z.string().min(1).max(200),
+    visibility: z.enum(['all', 'mine', 'team']).nullable().optional(),
+    edit: z.enum(['all', 'team', 'mine', 'none']).nullable().optional(),
+    delete: z.enum(['all', 'team', 'mine', 'none']).nullable().optional(),
+  })
+  .refine((v) => v.visibility !== undefined || v.edit !== undefined || v.delete !== undefined, { message: 'empty' });
+
 export const salesTeamCreateSchema = z.object({
   name: z.string().trim().min(1).max(80),
   members: z.array(id).max(200).optional(),

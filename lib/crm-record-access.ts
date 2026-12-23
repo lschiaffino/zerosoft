@@ -7,7 +7,8 @@
  *   - qué ven (crm_settings.member_visibility, lib/crm-visibility.ts),
  *   - qué editan (member_edit) y
  *   - qué borran (member_delete),
- * con 'all' | 'team' | 'mine' | 'none'. Editar y borrar nunca pasan de lo que
+ * con 'all' | 'team' | 'mine' | 'none', y a una persona puede darle otros
+ * niveles (lib/crm-member-access.ts). Editar y borrar nunca pasan de lo que
  * ve (se toma el menor de los dos niveles) y los pipelines ocultos siguen
  * ocultos. Por defecto 'all': quien ve un registro lo edita y lo borra, como
  * hasta ahora. Owners y admins hacen todo.
@@ -33,6 +34,7 @@ import {
   type OwnerScope,
   type Viewer,
 } from './crm-visibility';
+import { getPersonAccess } from './crm-member-access';
 
 export const WRITE_LEVELS = ['all', 'team', 'mine', 'none'] as const;
 export type WriteLevel = (typeof WRITE_LEVELS)[number];
@@ -95,7 +97,8 @@ export async function setMemberWriteLevels(
  */
 export async function writeScopeFor(viewer: Viewer, action: WriteAction, db: Db = getDb()): Promise<OwnerScope> {
   if (seesEverything(viewer)) return null;
-  const access = await getMemberAccess(viewer.workspaceId, db);
+  // Los niveles de la persona: su excepción (lib/crm-member-access.ts) o los de todos los members.
+  const access = await getPersonAccess(viewer.workspaceId, viewer.personId, db);
   const level = effectiveWriteLevel(access.visibility, access[action]);
   const hidden = await hiddenPipelineIds(viewer, db);
   if (level === 'all') return makeScope('all', hidden);

@@ -207,6 +207,7 @@ import * as r_crm_views_175361 from "@/app/api/crm/views/route";
 import * as r_crm_views_id_952188 from "@/lib/routes/crm/views/[id]/route";
 import * as r_crm_views_tabs_f19387 from "@/app/api/crm/views/tabs/route";
 import * as r_crm_visibility_71dc36 from "@/app/api/crm/visibility/route";
+import * as r_crm_visibility_members_f2a3f3 from "@/app/api/crm/visibility/members/route";
 import * as r_crm_voice_calls_abc9a1 from "@/app/api/crm/voice/calls/route";
 import * as r_crm_voice_calls_id_bdcbd2 from "@/lib/routes/crm/voice/calls/[id]/route";
 import * as r_crm_voice_calls_id_end_43b44b from "@/lib/routes/crm/voice/calls/[id]/end/route";
@@ -430,6 +431,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/views/[id]": r_crm_views_id_952188,
   "/api/crm/views/tabs": r_crm_views_tabs_f19387,
   "/api/crm/visibility": r_crm_visibility_71dc36,
+  "/api/crm/visibility/members": r_crm_visibility_members_f2a3f3,
   "/api/crm/voice/calls": r_crm_voice_calls_abc9a1,
   "/api/crm/voice/calls/[id]": r_crm_voice_calls_id_bdcbd2,
   "/api/crm/voice/calls/[id]/end": r_crm_voice_calls_id_end_43b44b,

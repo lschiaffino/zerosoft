@@ -39,6 +39,8 @@ export const CRM_AUDIT_ACTIONS = [
   'delete.purged',
   'settings.general',
   'settings.visibility',
+  // Excepción de acceso de una persona (qué ve, edita y borra; lib/crm-member-access.ts).
+  'settings.member_access',
   'settings.field_permissions',
   'settings.pipeline_created',
   'settings.pipeline_updated',
