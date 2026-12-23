@@ -35,7 +35,7 @@ import AiComposeBar, { AiComposeButton, AiComposeChip, PencilSparkle } from '@/c
 import { useComposeInsert } from '@/components/ai/compose-insert';
 import { useAiCompose, type ComposeAdapter } from '@/components/ai/useAiCompose';
 import { linesCompose, linesQuickReplies } from './ai-compose';
-import InstantReplies from '@/components/inbox/InstantReplies';
+import LinesInstantReplies from './LinesInstantReplies';
 import { useSlashMenu } from '@/components/ui/useSlashMenu';
 import { fetchSavedMedia } from '@/lib/saved-reply-media-client';
 import { SlashIcon } from '@/components/ui/SlashMenu';
@@ -3343,7 +3343,7 @@ export default function ChatThread(props: ThreadProps) {
             </ul>
           )}
           {quickLast && aiAllowed && !props.sample && (
-            <InstantReplies
+            <LinesInstantReplies
               key={quickLast.id}
               threadId={chat.id}
               lastKey={quickLast.id}
@@ -3351,7 +3351,6 @@ export default function ChatThread(props: ThreadProps) {
               onPick={pickQuick}
               onExit={() => inputRef.current?.focus()}
               className="wa-quick"
-              ns="groups.instantReplies"
               testId="lines-quick"
               load={() => linesQuickReplies(chat.id)}
             />
