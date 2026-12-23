@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { draftReply, parseDraftBody } from '@/lib/groups-ai';
-import { chatGuard, groupsSession, handleGroupsError, readJson } from '@/lib/groups-http';
+import { aiBlocked, chatGuard, groupsSession, handleGroupsError, readJson } from '@/lib/groups-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,6 +23,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const id = (await ctx.params).id;
   const guard = await chatGuard(s, id);
   if (guard instanceof NextResponse) return guard;
+  const blocked = aiBlocked(guard.viewer);
+  if (blocked) return blocked;
   const b = await readJson(req);
   try {
     return NextResponse.json(await draftReply(s.ws, id, parseDraftBody(b), { maskPhones: guard.viewer.mask }));

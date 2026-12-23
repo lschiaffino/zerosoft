@@ -2958,6 +2958,20 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
   .access-write-row { flex-direction: column; align-items: stretch; }
   .access-write-row select.input { width: 100%; }
 }
+/* Excepciones por persona: nombre y quitar arriba, los tres niveles abajo en columnas (en mobile, uno debajo del otro). */
+.access-people { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+.access-people-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.access-person { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.access-person-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.access-person-name { font-size: 0.9rem; min-width: 0; overflow-wrap: anywhere; }
+.access-person-levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
+.access-person-level, .access-person-add { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.access-person-level select.input { width: 100%; min-width: 0; }
+.access-person-add select.input { width: 280px; max-width: 100%; }
+@media (max-width: 560px) {
+  .access-person-levels { grid-template-columns: minmax(0, 1fr); }
+  .access-person-add select.input { width: 100%; }
+}
 .access-teams { display: flex; flex-direction: column; gap: 10px; }
 .access-team-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .access-team { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }

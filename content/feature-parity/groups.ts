@@ -773,6 +773,13 @@ const parity: ProductParity = {
         'Por papel (membros, admins); ocultos no app, no export CSV, na API, no MCP e nas notificações',
       ],
     }),
+    row('ai-access', 'admin', ['Choose who can use AI on chats', 'Elegir quién usa la IA en los chats', 'Escolher quem usa a IA nas conversas'], 'have', {
+      detail: [
+        'Everyone, only the owner and admins, or nobody: covers the AI tab, Help me write, summary, translation, the daily digest and the assistant with Lines chats, and the server refuses them too',
+        'Todos, solo el dueño y los admins, o nadie: vale para la pestaña IA, Ayudame a escribir, el resumen, la traducción, el resumen del día y el asistente con los chats de Lines, y el servidor también los rechaza',
+        'Todos, só o dono e os admins, ou ninguém: vale para a aba IA, Me ajude a escrever, o resumo, a tradução, o resumo do dia e o assistente com as conversas do Lines, e o servidor também os recusa',
+      ],
+    }),
     row('encrypted-credentials', 'admin', ['Provider credentials encrypted at rest', 'Credenciales del proveedor cifradas', 'Credenciais do provedor criptografadas'], 'have'),
     row('audit-log', 'admin', ['Audit log per chat', 'Log de auditoría por chat', 'Log de auditoria por chat'], 'have', {
       detail: [

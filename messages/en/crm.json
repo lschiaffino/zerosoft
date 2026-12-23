@@ -2943,7 +2943,21 @@
         "mine": "Only their own",
         "none": "None"
       },
-      "note": "Applies to contacts, companies, deals and leads, in the app and through API keys created by members. Never more than what they see. Bulk delete stays limited to admins."
+      "note": "Applies to contacts, companies, deals, leads and tickets, in the app and through API keys created by members. Never more than what they see. Bulk delete stays limited to admins."
+    },
+    "people": {
+      "title": "Exceptions per person",
+      "desc": "Give one member other levels than everyone else, like a permission set for a single user in HubSpot. The rest keep the levels above, and admins and the owner always see and do everything.",
+      "none": "No exceptions yet: every member has the levels above.",
+      "noMembers": "There are no members to give an exception to. Admins and the owner always see and do everything.",
+      "add": "Add an exception for",
+      "pick": "Choose a member",
+      "sees": "Sees",
+      "edit": "Edits",
+      "delete": "Deletes",
+      "default": "Same as everyone ({level})",
+      "remove": "Remove exception",
+      "removeFor": "Remove the exception for {name}"
     }
   },
   "assignment": {
@@ -7298,6 +7312,7 @@
       "delete_purged": "Permanently deleted records from the recycle bin",
       "settings_general": "Changed CRM settings",
       "settings_visibility": "Changed which records members see",
+      "settings_member_access": "Changed what {target} can see, edit and delete",
       "settings_field_permissions": "Changed who can see or edit the property {target}",
       "settings_pipeline_created": "Created the pipeline {target}",
       "settings_pipeline_updated": "Edited the pipeline {target}",

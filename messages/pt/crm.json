@@ -2943,7 +2943,21 @@
         "mine": "Só os seus",
         "none": "Nenhum"
       },
-      "note": "Vale para contatos, empresas, negócios e leads, no app e com as chaves de API criadas por membros. Nunca mais do que veem. Excluir em massa continua só para admins."
+      "note": "Vale para contatos, empresas, negócios, leads e tickets, no app e com as chaves de API criadas por membros. Nunca mais do que veem. Excluir em massa continua só para admins."
+    },
+    "people": {
+      "title": "Exceções por pessoa",
+      "desc": "Dê a um member outros níveis que aos demais, como um conjunto de permissões para uma só pessoa no HubSpot. Os outros continuam com os níveis acima, e os admins e o dono sempre veem e fazem tudo.",
+      "none": "Ainda não há exceções: todos os members têm os níveis acima.",
+      "noMembers": "Não há members para dar uma exceção. Os admins e o dono sempre veem e fazem tudo.",
+      "add": "Adicionar uma exceção para",
+      "pick": "Escolha um member",
+      "sees": "Vê",
+      "edit": "Edita",
+      "delete": "Exclui",
+      "default": "Igual a todos ({level})",
+      "remove": "Remover exceção",
+      "removeFor": "Remover a exceção de {name}"
     }
   },
   "assignment": {
@@ -7298,6 +7312,7 @@
       "delete_purged": "Excluiu registros da lixeira de vez",
       "settings_general": "Mudou configurações do CRM",
       "settings_visibility": "Mudou quais registros os members veem",
+      "settings_member_access": "Mudou o que {target} vê, edita e exclui",
       "settings_field_permissions": "Mudou quem vê ou edita a propriedade {target}",
       "settings_pipeline_created": "Criou o pipeline {target}",
       "settings_pipeline_updated": "Editou o pipeline {target}",

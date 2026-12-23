@@ -24,13 +24,27 @@ type WriteLevel = 'all' | 'team' | 'mine' | 'none';
 const WRITE_LEVELS: WriteLevel[] = ['all', 'team', 'mine', 'none'];
 const RANK: Record<WriteLevel, number> = { none: 0, mine: 1, team: 2, all: 3 };
 
+type Visibility = 'all' | 'mine' | 'team';
+const VIS_RANK: Record<Visibility, number> = { mine: 1, team: 2, all: 3 };
+
+/** Excepción de una persona (lib/crm-member-access.ts): null = el nivel de todos los members. */
+interface Override {
+  personId: string;
+  visibility: Visibility | null;
+  edit: WriteLevel | null;
+  delete: WriteLevel | null;
+}
+
 interface Props {
-  visibility: 'all' | 'mine' | 'team';
+  visibility: Visibility;
   /** Qué editan y qué borran los members (lib/crm-record-access.ts); nunca más que lo que ven. */
   editLevel?: WriteLevel;
   deleteLevel?: WriteLevel;
   teams: Team[];
   people: Person[];
+  /** Personas con rol member: las únicas que pueden tener una excepción (admins y owner hacen todo). */
+  members?: Person[];
+  overrides?: Override[];
   canEdit: boolean;
 }
 
@@ -46,6 +60,8 @@ export default function AccessPanel({
   deleteLevel = 'all',
   teams: initialTeams,
   people,
+  members = [],
+  overrides: initialOverrides = [],
   canEdit,
 }: Props) {
   const t = useTranslations('crm');
@@ -54,6 +70,10 @@ export default function AccessPanel({
   const [levels, setLevels] = useState<{ edit: WriteLevel; delete: WriteLevel }>({ edit: editLevel, delete: deleteLevel });
   /** Lo que vale: editar y borrar nunca pasan de lo que ve (como en el servidor). */
   const effective = (level: WriteLevel): WriteLevel => (RANK[level] <= RANK[visibility] ? level : visibility);
+  const [overrides, setOverrides] = useState<Override[]>(initialOverrides);
+  const [adding, setAdding] = useState('');
+  const memberName = (id: string) => members.find((m) => m.id === id)?.label ?? people.find((p) => p.id === id)?.label ?? '';
+  const withoutOverride = members.filter((m) => !overrides.some((o) => o.personId === m.id));
   const [teams, setTeams] = useState<Team[]>(initialTeams);
   const [newName, setNewName] = useState('');
   const [newParent, setNewParent] = useState('');
@@ -88,6 +108,41 @@ export default function AccessPanel({
       setLevels(before);
       setError(t('errors.generic'));
     } else router.refresh();
+  }
+
+  /** Cambia un nivel de la excepción de una persona ('' = el de todos). */
+  async function savePersonLevel(personId: string, key: 'visibility' | 'edit' | 'delete', raw: string) {
+    const before = overrides;
+    const value = raw === '' ? null : raw;
+    setOverrides((prev) => prev.map((o) => (o.personId === personId ? ({ ...o, [key]: value } as Override) : o)));
+    setError(null);
+    const res = await fetch('/api/crm/visibility/members', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ personId, [key]: value }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setOverrides(before);
+      setError(t('errors.generic'));
+    }
+  }
+
+  async function removeOverride(personId: string) {
+    const before = overrides;
+    setOverrides((prev) => prev.filter((o) => o.personId !== personId));
+    setError(null);
+    const res = await fetch(`/api/crm/visibility/members?personId=${encodeURIComponent(personId)}`, { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) {
+      setOverrides(before);
+      setError(t('errors.generic'));
+    }
+  }
+
+  /** Suma a la persona con los niveles de todos; se guarda al cambiar el primero. */
+  function addOverride(personId: string) {
+    if (!personId) return;
+    setOverrides((prev) => [...prev, { personId, visibility: null, edit: null, delete: null }]);
+    setAdding('');
   }
 
   async function createTeam() {
@@ -208,6 +263,103 @@ export default function AccessPanel({
         ))}
         <p className="muted access-note">{t('access.write.note')}</p>
       </fieldset>
+
+      {canEdit && (
+        <div className="access-people" data-testid="crm-access-people">
+          <p className="section-label">{t('access.people.title')}</p>
+          <p className="muted access-note">{t('access.people.desc')}</p>
+          {overrides.length === 0 && (
+            <p className="ui-help" data-testid="crm-access-people-empty">
+              {members.length ? t('access.people.none') : t('access.people.noMembers')}
+            </p>
+          )}
+          {overrides.length > 0 && (
+            <ul className="access-people-list">
+              {overrides.map((o) => {
+                const name = memberName(o.personId);
+                // Lo que ve esta persona: su nivel o el de todos. Editar y borrar nunca pasan de ahí.
+                const sees = o.visibility ?? visibility;
+                const capped = (level: WriteLevel) => RANK[level] > VIS_RANK[sees];
+                return (
+                  <li key={o.personId} className="access-person" data-testid="crm-access-person" data-person-id={o.personId}>
+                    <div className="access-person-head">
+                      <strong className="access-person-name">{name}</strong>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => removeOverride(o.personId)}
+                        aria-label={t('access.people.removeFor', { name })}
+                        data-testid="crm-access-person-remove"
+                      >
+                        {t('access.people.remove')}
+                      </button>
+                    </div>
+                    <div className="access-person-levels">
+                      <label className="access-person-level">
+                        <span className="ui-help">{t('access.people.sees')}</span>
+                        <select
+                          className="input"
+                          value={o.visibility ?? ''}
+                          onChange={(e) => savePersonLevel(o.personId, 'visibility', e.target.value)}
+                          data-testid="crm-access-person-visibility"
+                        >
+                          <option value="">{t('access.people.default', { level: t(`access.vis.${visibility}`) })}</option>
+                          {(['all', 'team', 'mine'] as const).map((v) => (
+                            <option key={v} value={v}>
+                              {t(`access.vis.${v}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {(['edit', 'delete'] as const).map((action) => {
+                        const current = o[action];
+                        // El de todos, topado por lo que ve esta persona (como en el servidor).
+                        const fallback: WriteLevel = capped(levels[action]) ? sees : levels[action];
+                        return (
+                          <label key={action} className="access-person-level">
+                            <span className="ui-help">{t(`access.people.${action}`)}</span>
+                            <select
+                              className="input"
+                              value={current && !capped(current) ? current : current ? sees : ''}
+                              onChange={(e) => savePersonLevel(o.personId, action, e.target.value)}
+                              data-testid={`crm-access-person-${action}`}
+                            >
+                              <option value="">{t('access.people.default', { level: t(`access.write.level.${fallback}`) })}</option>
+                              {WRITE_LEVELS.map((level) => (
+                                <option key={level} value={level} disabled={capped(level)}>
+                                  {t(`access.write.level.${level}`)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {withoutOverride.length > 0 && (
+            <label className="access-person-add">
+              <span className="ui-help">{t('access.people.add')}</span>
+              <select
+                className="input"
+                value={adding}
+                onChange={(e) => addOverride(e.target.value)}
+                data-testid="crm-access-person-add"
+              >
+                <option value="">{t('access.people.pick')}</option>
+                {withoutOverride.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
 
       <div className="access-teams">
         <p className="section-label">{t('access.teams')}</p>

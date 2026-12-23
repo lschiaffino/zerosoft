@@ -37,6 +37,8 @@ import RecordCard from '@/components/crm/RecordCard';
 import PropertySearch from '@/components/crm/PropertySearch';
 import { COMPOSE_TYPES, layoutTabHref, parseLayoutTab, recentCommunications, type ComposeType } from '@/components/crm/recordLayout';
 import { ticketPropFields } from '@/components/crm/ticketFields';
+import { recordWriteAccess, sessionViewer } from '@/lib/crm-record-access';
+import { lockFields } from '@/lib/crm-record-access-shared';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,7 +66,7 @@ export default async function TicketPage(props: {
   const viewer = sessionFieldViewer(user);
   const db = getDb();
   const chatReader = await sessionChatReader(user, locale);
-  const [pipelines, owners, access, rawTimeline, contacts, companies, timeZone] = await Promise.all([
+  const [pipelines, owners, access, rawTimeline, contacts, companies, timeZone, writeAccess] = await Promise.all([
     ensureTicketPipelines(user.id),
     ownerOptions(user),
     fieldAccessFor(viewer, 'tickets'),
@@ -76,6 +78,8 @@ export default async function TicketPage(props: {
       .prepare(`SELECT id, name FROM crm_companies WHERE user_id = ?${scopeAnd('crm_companies', scope).sql} ORDER BY name COLLATE NOCASE LIMIT 300`)
       .all(user.id, ...scopeAnd('crm_companies', scope).args) as Promise<Array<{ id: string; name: string }>>,
     getUserTimeZone(),
+    // Ve el ticket; editarlo y borrarlo dependen de los niveles de Acceso (lib/crm-record-access.ts).
+    recordWriteAccess(sessionViewer(user), 'ticket', ticket.id),
   ]);
   const tab = parseLayoutTab(sp.tab, 'overview');
   const ownerLabel = owners.find((o) => o.value === (ticket.owner_id ?? user.id))?.label ?? '—';
@@ -89,7 +93,7 @@ export default async function TicketPage(props: {
   const priorityLabel = ticket.priority ? t(`tickets.priority.${ticket.priority}` as 'tickets.priority.low') : '';
   const sourceLabel = ticket.source ? t(`tickets.source.${ticket.source}` as 'tickets.source.email') : '';
 
-  const actions = (
+  const actions = writeAccess.delete ? (
     <RecordMoreMenu
       items={[
         {
@@ -113,7 +117,7 @@ export default async function TicketPage(props: {
         },
       ]}
     />
-  );
+  ) : null;
 
   const contactLink = ticket.contact_id ? (
     <Link href={`/app/crm/contacts/${ticket.contact_id}`}>{ticket.contact_name ?? ticket.contact_email}</Link>
@@ -133,8 +137,9 @@ export default async function TicketPage(props: {
 
   // ---------- Izquierda: propiedades, editables en línea ----------
   const custom = parseCustom(redactCustomJson(ticket.custom, access.hidden));
-  const customFields = customPropFields(access.visible, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners, timeZone });
-  const fields = ticketPropFields(ticket, { t, pipelines: pipelineOptions, stages: stageOptions, owners, workspaceId: user.id, locale, timeZone });
+  const lockNote = t('recordAccess.readOnlyNote');
+  const customFields = lockFields(writeAccess.edit, lockNote, customPropFields(access.visible, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners, timeZone }));
+  const fields = lockFields(writeAccess.edit, lockNote, ticketPropFields(ticket, { t, pipelines: pipelineOptions, stages: stageOptions, owners, workspaceId: user.id, locale, timeZone }));
   const about = fields.filter((f) => ['name', 'description', 'pipelineId', 'stageId', 'priority', 'source'].includes(f.key));
   const ownership = fields.filter((f) => ['ownerId', 'createdAt', 'closedAt', 'recordId'].includes(f.key));
   const customSections = customFieldSections(access.visible, customFields, t('tickets.customSection'));
@@ -247,9 +252,10 @@ export default async function TicketPage(props: {
 
   // ---------- Derecha: contacto, empresa y negocio del ticket ----------
   const contactName = (c: { first_name: string; last_name: string; email: string }) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
-  const contactFull = !!ticket.contact_id || !!ticket.contact_private;
-  const companyFull = !!ticket.company_id || !!ticket.company_private;
-  const dealFull = !!ticket.deal_id || !!ticket.deal_private;
+  // Sin permiso de edición no se agregan asociados (quitar también lo rechaza el servidor).
+  const contactFull = !writeAccess.edit || !!ticket.contact_id || !!ticket.contact_private;
+  const companyFull = !writeAccess.edit || !!ticket.company_id || !!ticket.company_private;
+  const dealFull = !writeAccess.edit || !!ticket.deal_id || !!ticket.deal_private;
   const right = (
     <>
       <RecordCard id="ticket.contact" label={t('tickets.form.contact')} count={ticket.contact_id ? 1 : 0}>
@@ -310,7 +316,7 @@ export default async function TicketPage(props: {
       identity={
         <RecordIdentity
           name={ticket.name}
-          title={<RecordTitle name={ticket.name} endpoint={endpoint} />}
+          title={<RecordTitle name={ticket.name} endpoint={endpoint} readOnly={!writeAccess.edit} />}
           quick={TICKET_QUICK}
           keyLine={
             <>
@@ -334,6 +340,7 @@ export default async function TicketPage(props: {
           current={ticket.stage_id}
           endpoint="/api/crm/tickets"
           label={t('tickets.stagePath')}
+          locked={!writeAccess.edit}
         />
       }
       about={left}

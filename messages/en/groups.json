@@ -1067,6 +1067,7 @@
     "not_editable": "It already started sending.",
     "invalid_number": "Pick a number.",
     "ai_disabled": "AI is off in this workspace. An admin can turn it on in settings.",
+    "ai_blocked": "An admin turned off AI in Lines for you.",
     "quota_exceeded": "This month's AI quota is used up.",
     "no_messages": "No messages in the last days to summarize.",
     "whatsapp_403": "Their privacy settings block being added. Send the invite link.",
@@ -1539,7 +1540,13 @@
     "maskIntro": "Numbers show as +54 ••• 00 for the roles you pick. The workspace owner always sees them.",
     "mask_member": "Hide for members",
     "mask_admin": "Hide for admins",
-    "maskNote": "Also hidden in CSV exports, the API, the MCP server and push notifications. People with hidden numbers cannot remove or promote group members by phone."
+    "maskNote": "Also hidden in CSV exports, the API, the MCP server and push notifications. People with hidden numbers cannot remove or promote group members by phone.",
+    "aiTitle": "AI over chats",
+    "aiIntro": "Who can use AI on Lines chats: the AI tab, Help me write, summaries, translation, the daily digest and the assistant with Lines chats.",
+    "ai_everyone": "Everyone who sees the chat",
+    "ai_admins": "Only the owner and admins",
+    "ai_off": "Nobody",
+    "aiNote": "Rules an admin sets up keep working: AI that flags questions and the agent that answers chats have their own settings."
   },
   "audit": {
     "title": "Activity",
