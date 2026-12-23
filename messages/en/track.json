@@ -1343,7 +1343,8 @@
     "folderRenamed": "Folder renamed to {name}",
     "folderDeleted": "Folder {name} deleted. Its favorites stay in Favorites.",
     "movedToFolder": "{name} moved to {folder}, position {position} of {total}",
-    "removedFromFolder": "{name} moved out of {folder}"
+    "removedFromFolder": "{name} moved out of {folder}",
+    "untitledDoc": "Untitled"
   },
   "importer": {
     "tab": "Import and export",

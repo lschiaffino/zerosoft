@@ -5,6 +5,8 @@ import { createPlan, deletePlan } from '@/lib/track-plans';
 import { createInitiative } from '@/lib/track-initiatives';
 import { createCycle, createIssue, createProject } from '@/lib/track-data';
 import { createLabel, deleteLabel } from '@/lib/track-labels';
+import { createDocPage } from '@/lib/docs';
+import { createTeamspace } from '@/lib/docs-access';
 import { makeUser } from './helpers';
 
 const session = vi.hoisted(() => ({ user: null as null | Record<string, unknown> }));
@@ -168,6 +170,43 @@ describe('projects e initiatives favoritos', () => {
     expect(await ids(`labelId=${a.label.id}`)).toEqual([withA.id]);
     expect(await ids(`labelId=${a.label.id},${b.label.id}`)).toEqual([withA.id, withB.id].sort());
     expect(await ids(`labelId=${a.label.id}&projectId=${team.id}`)).toEqual([withA.id]);
+  });
+
+  it('documentos: la estrella los suma si la persona abre la página en Docs; archivados salen', async () => {
+    const owner = await makeUser('fav-doc');
+    const mate = await makeUser('fav-doc-mate');
+    const stranger = await makeUser('fav-doc-stranger');
+    const spec = await createDocPage(owner.id, { title: 'Spec' });
+    const untitled = await createDocPage(owner.id, { title: '' });
+    const ts = await createTeamspace(owner.id, owner.id, { name: 'Leadership', access: 'private' });
+    const secret = await createDocPage(owner.id, { title: 'Comp plan', teamspace_id: ts.id });
+    const foreign = await createDocPage(stranger.id, { title: 'Theirs' });
+    await getDb().prepare('UPDATE docs_pages SET published = 1 WHERE id = ?').run(foreign.id);
+
+    session.user = { id: owner.id, team: null, role: 'owner' };
+    expect(await (await route.PUT(put({ kind: 'doc', id: spec.id, favorite: true }))).json()).toEqual({ favorite: true });
+    await route.PUT(put({ kind: 'doc', id: untitled.id, favorite: true }));
+    // De otro workspace, aunque esté publicada: 404.
+    expect((await route.PUT(put({ kind: 'doc', id: foreign.id, favorite: true }))).status).toBe(404);
+    expect((await route.PUT(put({ kind: 'doc', id: 'missing', favorite: true }))).status).toBe(404);
+    // Marcados en el mismo milisegundo: el orden no importa acá.
+    const rows = await list();
+    expect(rows).toHaveLength(2);
+    expect(rows.find((f) => f.id === untitled.id)).toMatchObject({ kind: 'doc', name: '' });
+    // El ícono de la página no viaja (puede ser una imagen subida).
+    expect(rows.find((f) => f.id === spec.id)).toEqual({ kind: 'doc', id: spec.id, name: 'Spec', icon: null });
+
+    // Un teamspace privado: el dueño la marca, un miembro que no está en el teamspace no.
+    expect((await route.PUT(put({ kind: 'doc', id: secret.id, favorite: true }))).status).toBe(200);
+    session.user = { id: owner.id, team: null, role: 'member', actingUser: { id: mate.id } };
+    expect((await route.PUT(put({ kind: 'doc', id: secret.id, favorite: true }))).status).toBe(404);
+    expect((await route.PUT(put({ kind: 'doc', id: spec.id, favorite: true }))).status).toBe(200);
+    expect((await list()).map((f) => f.id)).toEqual([spec.id]);
+
+    // Archivada: sale de la lista.
+    session.user = { id: owner.id, team: null, role: 'owner' };
+    await getDb().prepare('UPDATE docs_pages SET archived = 1 WHERE id = ?').run(spec.id);
+    expect((await list()).map((f) => f.id).sort()).toEqual([untitled.id, secret.id].sort());
   });
 
   it('sin sesión 401 y con un cuerpo inválido 400', async () => {

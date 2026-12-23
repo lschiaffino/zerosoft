@@ -1343,7 +1343,8 @@
     "folderRenamed": "Pasta renomeada para {name}",
     "folderDeleted": "Pasta {name} excluída. Os favoritos dela continuam em Favoritos.",
     "movedToFolder": "{name} foi para {folder}, posição {position} de {total}",
-    "removedFromFolder": "{name} saiu de {folder}"
+    "removedFromFolder": "{name} saiu de {folder}",
+    "untitledDoc": "Sem título"
   },
   "importer": {
     "tab": "Importar e exportar",

@@ -84,7 +84,7 @@ describe('PATCH /api/track/favorites (orden)', () => {
     const u = await makeUser('fav-order-bad');
     session.user = { id: u.id, team: null, role: 'owner' };
     for (const body of [
-      { order: ['doc:1'] },
+      { order: ['page:1'] },
       { order: ['issue:'] },
       { order: ['issue:a b'] },
       { order: [1] },

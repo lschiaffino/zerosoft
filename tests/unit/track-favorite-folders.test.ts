@@ -221,7 +221,7 @@ describe('PATCH /api/track/favorites (carpetas)', () => {
       [{ id: 'BAD ID', name: 'X', keys: [] }],
       [{ id: 'fgood01', name: '', keys: [] }],
       [{ id: 'fgood01', name: 'x'.repeat(61), keys: [] }],
-      [{ id: 'fgood01', name: 'X', keys: ['doc:1'] }],
+      [{ id: 'fgood01', name: 'X', keys: ['page:1'] }],
       Array.from({ length: FOLDER_MAX + 1 }, (_, i) => ({ id: `fmax${String(i).padStart(3, '0')}`, name: 'X', keys: [] })),
       'nope',
     ]) {
