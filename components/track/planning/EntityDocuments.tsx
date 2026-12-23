@@ -197,7 +197,7 @@ export default function EntityDocuments({ type, entityId }: { type: DocumentEnti
                 <span className="tp-link-title">{name(d)}</span>
                 <span className="tp-link-host">{t('docs.edited', { date: fmtInstantDay(d.updated_at, locale) })}</span>
               </Link>
-              <FavoriteStar kind="doc" id={d.id} name={name(d)} initial={favDocs ? favDocs.has(d.id) : false} />
+              <FavoriteStar kind="doc" id={d.id} name={name(d)} initial={favDocs ? favDocs.has(d.id) : null} />
               <button
                 type="button"
                 className="btn btn-sm btn-ghost btn-icon"

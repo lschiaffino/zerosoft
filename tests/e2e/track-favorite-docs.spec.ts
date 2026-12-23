@@ -83,6 +83,8 @@ test('la estrella de un documento lo suma a Favoritos y lo abre en Docs', async 
   await expect(page.locator('#side-branch [data-testid="track-branch-folder"]').locator(`[data-testid="track-branch-favorite-doc"][data-id="${s.doc.id}"]`)).toBeVisible({
     timeout: 60_000,
   });
+  // La estrella espera a saber si ya es favorito antes de dejarse apretar.
+  await expect(star(page, s.doc.id)).toHaveAttribute('aria-pressed', 'true');
 
   // Otro clic lo saca de Favoritos.
   const off = put();

@@ -13,9 +13,10 @@ import { api } from './shared';
  * lo suma a Favoritos en el sidebar. Arranca apagada hasta saber; si guardar
  * falla, vuelve atrás. Un clic antes de que llegue el estado inicial manda
  * sobre esa respuesta. Una lista con muchas estrellas (los documentos) pide
- * los favoritos una vez y pasa `initial` a cada una, que entonces no pide nada.
+ * los favoritos una vez y pasa `initial` a cada una, que entonces no pide nada
+ * (null mientras la lista todavía no sabe: la estrella espera, deshabilitada).
  */
-export default function FavoriteStar({ kind, id, initial, name }: { kind: FavoriteKind; id: string; initial?: boolean; name?: string }) {
+export default function FavoriteStar({ kind, id, initial, name }: { kind: FavoriteKind; id: string; initial?: boolean | null; name?: string }) {
   const tx = useTranslations('track.ux');
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -23,7 +24,7 @@ export default function FavoriteStar({ kind, id, initial, name }: { kind: Favori
 
   useEffect(() => {
     if (initial !== undefined) {
-      if (!touched.current) setOn(initial);
+      if (initial !== null && !touched.current) setOn(initial);
       return;
     }
     let alive = true;
@@ -36,7 +37,7 @@ export default function FavoriteStar({ kind, id, initial, name }: { kind: Favori
   }, [kind, id, initial]);
 
   const toggle = async () => {
-    if (busy) return;
+    if (busy || initial === null) return;
     touched.current = true;
     const next = !on;
     setOn(next);
@@ -61,6 +62,8 @@ export default function FavoriteStar({ kind, id, initial, name }: { kind: Favori
       type="button"
       className={`btn btn-ghost btn-icon track-head-icon tp-fav${on ? ' is-on' : ''}`}
       onClick={() => void toggle()}
+      disabled={initial === null}
+      aria-busy={initial === null || undefined}
       aria-pressed={on}
       aria-label={full}
       title={label}
