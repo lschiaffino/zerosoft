@@ -7,7 +7,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { FormDto } from '@/lib/forms/core';
 import type { ResponseDto } from '@/lib/forms/responses';
-import { answerDisplay, isEmptyAnswer } from '@/lib/forms/engine';
+import { answerDisplay, isEmptyAnswer, pipe } from '@/lib/forms/engine';
 import type { FileAnswer } from '@/lib/forms/types';
 import { FormTabs } from './ui';
 
@@ -23,6 +23,8 @@ export default function ResponseDetail({ form, response, timeZone }: { form: For
   const labels = { yes: tp('yes'), no: tp('no'), file: tp('file'), signed: tp('signed') };
   const def = form.definition;
   const ending = def.endings.find((e) => e.id === response.endingId);
+  // Los títulos con {{ref}} se leen con lo que contestó esta persona, como los vio al responder.
+  const piped = (text: string) => pipe(text, def, { answers: response.answers, vars: response.vars, hidden: response.hidden, labels });
   const when = format.dateTime(new Date(response.submittedAt ?? response.createdAt), { dateStyle: 'long', timeStyle: 'short', timeZone });
 
   async function remove() {
@@ -64,7 +66,7 @@ export default function ResponseDetail({ form, response, timeZone }: { form: For
             const file = (q.type === 'file_upload' || q.type === 'signature') && v && typeof v === 'object' && 'fileId' in v ? (v as FileAnswer) : null;
             return (
               <div key={q.id} className="fm-answer">
-                <dt>{q.title || q.ref}</dt>
+                <dt>{piped(q.title) || q.ref}</dt>
                 <dd>
                   {isEmptyAnswer(v) ? (
                     <span className="fm-dim">{t('noAnswer')}</span>
@@ -101,7 +103,7 @@ export default function ResponseDetail({ form, response, timeZone }: { form: For
         {ending && (
           <div>
             <dt>{t('ending')}</dt>
-            <dd>{ending.title}</dd>
+            <dd>{piped(ending.title)}</dd>
           </div>
         )}
         <div>
