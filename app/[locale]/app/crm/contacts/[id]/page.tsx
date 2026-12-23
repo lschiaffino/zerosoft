@@ -62,7 +62,7 @@ import { getEmailSettings, listEmailTemplates } from '@/lib/crm-email';
 import { buildRecordTimeline } from '@/lib/crm-timeline';
 import { listEnrollments, listSequences } from '@/lib/crm-sequences';
 import { aiEnabled } from '@/lib/ai';
-import { assocLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocLabelOptions, assocLabelsOf, listAssociationLabels } from '@/lib/crm-assoc-labels';
 import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import RecordTags from '@/components/crm/RecordTags';
 import CrmGroupsBlock from '@/components/groups/CrmGroupsBlock';
@@ -653,7 +653,7 @@ export default async function ContactDetailPage(props: {
             href: `/app/crm/companies/${c.id}`,
             meta: c.domain || undefined,
             primary: !!c.is_primary,
-            label: c.label,
+            labels: assocLabelsOf(c.label, c.labels),
           }))}
           options={companies
             .filter((c) => !contactCompanies.some((cc) => cc.id === c.id))
@@ -684,7 +684,7 @@ export default async function ContactDetailPage(props: {
             name: d.name,
             href: `/app/crm/deals/${d.id}`,
             meta: [d.stage_name, money(d.amount, d.currency, locale)].filter(Boolean).join(' · '),
-            label: d.assoc_label,
+            labels: assocLabelsOf(d.assoc_label, d.assoc_labels),
           }))}
           options={allDeals
             .filter((d) => !deals.some((dd) => dd.id === d.id))

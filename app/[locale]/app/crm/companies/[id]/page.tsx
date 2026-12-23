@@ -34,7 +34,7 @@ import {
   addChildCompany,
   removeChildCompany,
 } from '@/components/crm/associationActions';
-import { assocLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocLabelOptions, assocLabelsOf, listAssociationLabels } from '@/lib/crm-assoc-labels';
 import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import { formatMoney } from '@/lib/crm-money';
 import RecordTags from '@/components/crm/RecordTags';
@@ -651,7 +651,7 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
             meta:
               [c.email, c.is_primary ? '' : t('companies.detail.notPrimaryCompany')].filter(Boolean).join(' · ') ||
               undefined,
-            label: c.label,
+            labels: assocLabelsOf(c.label, c.labels),
           }))}
           onSetLabel={setCompanyContactLabel.bind(null, company.id)}
           labelOptions={assocLabelOptions('contact_company', assocLabels, (k) => t(`enums.contactCompanyLabel.${k}`))}
@@ -681,7 +681,7 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
             href: `/app/crm/deals/${d.id}`,
             meta: `${stageName.get(d.stage_id) ?? '—'} · ${fmtAmount(d.amount, d.currency)}`,
             primary: !!d.is_primary,
-            label: d.assoc_label,
+            labels: assocLabelsOf(d.assoc_label, d.assoc_labels),
           }))}
           onSetLabel={dealLabelOptions.length ? setCompanyDealLabel.bind(null, company.id) : undefined}
           labelOptions={dealLabelOptions.length ? dealLabelOptions : undefined}
