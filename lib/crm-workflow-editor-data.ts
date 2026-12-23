@@ -1,6 +1,6 @@
 import { listPipelinesWithStages } from './crm';
 import { listsForViewer } from './crm-list-access';
-import { listEntityOf } from './crm-list-shared';
+import { isCoreListEntity, listEntityOf } from './crm-list-shared';
 import { sessionFieldViewer } from './crm-field-perms';
 import { sessionScope } from './crm-visibility';
 import { listSequences } from './crm-sequences';
@@ -32,7 +32,11 @@ export async function loadWorkflowEditorData(user: SessionUser) {
   ]);
   return {
     lists: allLists.filter((l) => listEntityOf(l) === 'contacts'),
-    filterLists: allLists.map((l) => ({ id: l.id, name: l.name, entity: listEntityOf(l) })),
+    // Las listas de tickets y leads todavía no entran en los workflows.
+    filterLists: allLists.flatMap((l) => {
+      const entity = listEntityOf(l);
+      return isCoreListEntity(entity) ? [{ id: l.id, name: l.name, entity }] : [];
+    }),
     sequences: sequences.filter((s) => !s.archived).map((s) => ({ id: s.id, name: s.name })),
     forms: forms.map((f) => ({ id: f.id, name: f.name })),
     flows: flows.map((f) => ({ id: f.id, name: f.name })),

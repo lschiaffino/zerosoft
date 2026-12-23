@@ -371,6 +371,10 @@ export default async function AppLayout(
                 { href: '/app/track/teams', label: tTrack('sidebar.projects') },
                 { href: '/app/track/team', label: tTrack('sidebar.projects') },
                 { href: '/app/track/issues', label: tTrack('sidebar.issues') },
+                // Sin estas la banda decía "Overview" en la página de un label y en un issue
+                // (en un issue, TrackBranch la cambia por el nombre del team cuando lo conoce).
+                { href: '/app/track/issue', label: tTrack('sidebar.issues') },
+                { href: '/app/track/labels', label: tTrack('labelsSettings.title') },
                 { href: '/app/track/customers', label: tTrack('sidebar.customers') },
                 { href: '/app/track/forms', label: tTrack('sidebar.forms') },
                 { href: '/app/track/inbox', label: tTrack('sidebar.inbox') },

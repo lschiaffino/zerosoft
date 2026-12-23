@@ -8,7 +8,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { FormDto } from '@/lib/forms/core';
 import type { ResponseDto } from '@/lib/forms/responses';
-import { answerDisplay } from '@/lib/forms/engine';
+import { answerDisplay, resultTitle } from '@/lib/forms/engine';
 import { NO_ANSWER_TYPES } from '@/lib/forms/types';
 import { FormTabs } from './ui';
 
@@ -114,7 +114,7 @@ export default function FormResponses({ form, rows, total, filters, timeZone }: 
             .filter((q) => !NO_ANSWER_TYPES.includes(q.type))
             .map((q) => (
               <option key={q.id} value={q.id}>
-                {q.title || q.ref}
+                {resultTitle(q.title) || q.ref}
               </option>
             ))}
         </select>
@@ -160,7 +160,7 @@ export default function FormResponses({ form, rows, total, filters, timeZone }: 
                 <th scope="col">{t('date')}</th>
                 {cols.map((q) => (
                   <th key={q.id} scope="col" className="fm-hide-sm">
-                    {q.title || q.ref}
+                    {resultTitle(q.title) || q.ref}
                   </th>
                 ))}
               </tr>

@@ -29,6 +29,7 @@ import DisplaySection from '@/components/chat-style/DisplaySection';
 import NumbersSettings, { type LinesScope } from '@/components/groups/NumbersSettings';
 import { getWorkspaceMode } from '@/lib/home';
 import InternalContactsPanel from '@/components/groups/InternalContacts';
+import ScheduledExportsPanel from '@/components/groups/ScheduledExportsPanel';
 import PeriskopeImport from '@/components/groups/PeriskopeImport';
 import { LabelsPanel, PropertiesPanel, QuickRepliesPanel, TicketRulesPanel } from '@/components/groups/SettingsPanels';
 import { AccessPanel, AppsPanel, AuditLog, IntegrationsPanel } from '@/components/groups/PlatformPanels';
@@ -51,7 +52,7 @@ const API_ROUTES = [
   'POST /api/v1/groups/hubspot/send',
 ];
 
-const TABS = ['numbers', 'invite', 'labels', 'quick', 'properties', 'ticketFields', 'assignment', 'tickets', 'access', 'internal', 'audit', 'integrations', 'migrate', 'api', 'apps', 'appearance'] as const;
+const TABS = ['numbers', 'invite', 'labels', 'quick', 'properties', 'ticketFields', 'assignment', 'tickets', 'access', 'internal', 'audit', 'exports', 'integrations', 'migrate', 'api', 'apps', 'appearance'] as const;
 /** Nombres viejos o cercanos de pestañas que llevan a la que corresponde. */
 const TAB_ALIASES: Record<string, (typeof TABS)[number]> = {
   rules: 'tickets',
@@ -67,6 +68,8 @@ const TAB_ALIASES: Record<string, (typeof TABS)[number]> = {
   slack: 'integrations',
   hubspot: 'integrations',
   log: 'audit',
+  export: 'exports',
+  csv: 'exports',
   mobile: 'apps',
   notifications: 'apps',
   periskope: 'migrate',
@@ -179,6 +182,8 @@ export default async function GroupsSettingsPage(props: { params: Promise<{ loca
     ) : (
       <p className="ui-help">{t('access.adminsOnly')}</p>
     );
+  // Exportaciones programadas (lib/chat-exports.ts): como la descarga, de admins.
+  else if (tab === 'exports') body = admin ? <ScheduledExportsPanel app="lines" /> : <p className="ui-help">{t('access.adminsOnly')}</p>;
   else if (tab === 'integrations')
     body = admin ? (
       <IntegrationsPanel

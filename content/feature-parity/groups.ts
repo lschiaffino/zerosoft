@@ -839,6 +839,14 @@ const parity: ProductParity = {
       ],
     }),
 
+    row('scheduled-exports', 'reports', ['Scheduled exports by email', 'Exportaciones programadas por mail', 'Exportações agendadas por e-mail'], 'have', {
+      detail: [
+        'Settings › Exports: a CSV of chats, tickets or tasks by email every day, week or month at the chosen time, like Periskope scheduled exports. Admins pick which admins get it; each one gets what they can see in Lines when it goes out, and someone who stops being an admin stops getting it. Send now, edit and delete from the list, which shows the next run and how the last one went. The same CSVs download on the spot',
+        'Ajustes › Exportaciones: un CSV de chats, tickets o tareas por mail cada día, semana o mes a la hora elegida, como las exportaciones programadas de Periskope. Los admins eligen a qué admins va; cada uno recibe lo que ve en Lines en el momento en que sale, y quien deja de ser admin deja de recibirla. Mandar ahora, editar y borrar desde la lista, que muestra la próxima corrida y cómo salió la última. Los mismos CSV se bajan en el momento',
+        'Ajustes › Exportações: um CSV de conversas, tickets ou tarefas por e-mail todo dia, semana ou mês no horário escolhido, como as exportações agendadas do Periskope. Os admins escolhem para quais admins vai; cada um recebe o que vê no Lines no momento do envio, e quem deixa de ser admin deixa de receber. Enviar agora, editar e apagar pela lista, que mostra a próxima execução e como saiu a última. Os mesmos CSV podem ser baixados na hora',
+      ],
+    }),
+
     // Apps
     row('mobile-app', 'apps', ['Mobile app', 'App mobile', 'App mobile'], 'partial', {
       detail: [

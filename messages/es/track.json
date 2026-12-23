@@ -2562,7 +2562,7 @@
   },
   "statusTime": {
     "label": "Tiempo en el estado",
-    "inStatusFor": "En {status} desde hace {time}",
+    "inStatusFor": "{status} desde hace {time}",
     "breakdown": "Tiempo en cada estado",
     "deleted": "Estado borrado",
     "estimate": "Estimación: {count}",
