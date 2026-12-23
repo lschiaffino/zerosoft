@@ -71,6 +71,16 @@ describe('MessageMenu: el clic afuera solo cierra el menú, como en WhatsApp Web
     expect(behind).toHaveBeenCalledTimes(1);
   });
 
+  it('un clic en lo que abre otro overlay cierra el menú y abre el otro de una (uno cierra al otro)', () => {
+    const opener = vi.fn();
+    const { trigger } = setup();
+    render(createElement('button', { type: 'button', 'aria-haspopup': 'menu', 'data-testid': 'other-menu', onClick: opener }, 'attach'));
+    fireEvent.click(trigger);
+    act(() => realClick(screen.getByTestId('other-menu')));
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(opener).toHaveBeenCalledTimes(1);
+  });
+
   it('elegir una opción del menú sigue funcionando', () => {
     const { onSelect, trigger } = setup();
     fireEvent.click(trigger);

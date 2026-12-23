@@ -20,9 +20,15 @@ function contains(inside: DismissInside, target: Element): boolean {
 }
 
 /**
+ * Lo que abre otro overlay (otro menú, la bandeja de emojis, la barra de reacciones, el cuadro de reacciones): un clic
+ * ahí cierra el menú y abre el otro de una, como pide "abrir uno cierra el otro" (tests/e2e/wa-overlays.spec.ts).
+ */
+const OPENS_OVERLAY = '[aria-haspopup]:not([aria-haspopup="false"]), [data-emoji-toggle], .wa-react-btn';
+
+/**
  * El clic que cerró un menú no llega a lo de abajo, como en WhatsApp Web: con un menú abierto, un clic en la foto de
  * alguien, en otro chat o en un link solo cierra el menú. Se traga el `click` que sigue al `pointerdown` que cerró el
- * menú; si ese click no llega (se soltó en otro lado, o fue otro botón del mouse), el próximo `pointerdown` o un
+ * menú (salvo que sea sobre lo que abre otro overlay); si ese click no llega (se soltó en otro lado, o fue otro botón del mouse), el próximo `pointerdown` o un
  * tiempo corto lo desarman, así nunca se come un clic que no tenía que ver.
  */
 function swallowNextClick() {
@@ -74,7 +80,8 @@ export function useDismiss(open: boolean, onDismiss: (reason: 'outside' | 'escap
       const dlg = target.closest('dialog[open]');
       if (dlg && !insideRef.current.some((x) => dlg.contains(elementOf(x) ?? null))) return;
       // Solo el botón principal: el clic derecho sobre otro mensaje cierra este menú y abre el suyo.
-      if (swallow && e.button === 0) swallowNextClick();
+      // Un clic en lo que abre otro overlay pasa: cambia de un overlay al otro con un solo clic.
+      if (swallow && e.button === 0 && !target.closest(OPENS_OVERLAY)) swallowNextClick();
       dismissRef.current('outside');
     };
     const onKey = (e: KeyboardEvent) => {
