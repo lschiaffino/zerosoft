@@ -5,7 +5,9 @@ import Icon from '@/components/site/Icon';
 import ProductGlyph from '@/components/brand/ProductGlyph';
 import FeatureParity from '@/components/products/FeatureParity';
 import { GITHUB_URL, PRODUCT_PAGES } from '@/components/site/catalog';
-import { beyondRows, compareSlugs, findComparison, gapRows, getComparisons, rivalMatches, strongestRows, type Comparison } from '@/lib/compare';
+import { beyondRows, compareSlugs, findComparison, gapRows, getComparisons, otherAlternatives, rivalMatches, strongestRows, type Comparison } from '@/lib/compare';
+import { licenseUrl } from '@/content/software-directory';
+import { categoryPath } from '@/lib/software-directory';
 import { loc } from '@/lib/feature-parity';
 import { PRODUCT_CONFIG, isComingSoon, isProductKey, productHref } from '@/lib/products';
 import { postsAbout } from '@/lib/blog';
@@ -23,6 +25,11 @@ export const dynamicParams = false;
 
 function formatDay(day: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/** "Recursos humanos" → "recursos humanos" en mitad de una oración; "CRM" queda igual. */
+function inSentence(name: string): string {
+  return /^[A-Z][a-z]/.test(name) ? name[0].toLowerCase() + name.slice(1) : name;
 }
 
 function vars(c: Comparison, locale: string) {
@@ -45,10 +52,11 @@ export async function generateMetadata(props: { params: Promise<Params> }) {
   const t = await getTranslations({ locale, namespace: 'pages.compare' });
   const v = vars(found.comparison, locale);
   const key = found.kind === 'vs' ? 'vs' : 'alt';
+  const others = found.kind === 'alternative' ? otherAlternatives(found.comparison) : null;
   return pageMetadata({
     locale,
     path: `/compare/${slug}`,
-    title: t(`${key}.metaTitle`, v),
+    title: others ? t('alt.metaTitleOthers', { ...v, others: others.count }) : t(`${key}.metaTitle`, v),
     description: t(found.comparison.percentNote ? `${key}.metaDescriptionCounts` : `${key}.metaDescription`, v),
     image: `/api/og/compare/${locale}/${slug}`,
     absoluteTitle: true,
@@ -93,6 +101,7 @@ export default async function ComparePage(props: { params: Promise<Params> }) {
   const others = getComparisons().filter((o) => o.product !== c.product && PRODUCT_CONFIG[o.product].category === cfg.category);
   const selfPath = `/compare/${slug}`;
   const title = kind === 'vs' ? t('vs.title', v) : t('alt.title', v);
+  const alternatives = kind === 'alternative' ? otherAlternatives(c) : null;
 
   const ld = graphLd([
     breadcrumbLd(locale, [
@@ -266,6 +275,62 @@ export default async function ComparePage(props: { params: Promise<Params> }) {
               </h2>
               <p className="cmp-prose">{priceNote}</p>
               <p className="cmp-prose">{t('vs.glance.oursValue')}</p>
+            </section>
+          )}
+
+          {alternatives && (
+            <section className="container cmp-section" aria-labelledby="cmp-alternatives" data-testid="compare-alternatives">
+              <h2 className="cmp-h2" id="cmp-alternatives">
+                {t('alt.othersTitle', v)}
+              </h2>
+              <p className="cmp-prose">{t('alt.othersLead', { ...v, category: inSentence(loc(alternatives.category.name, locale)) })}</p>
+              {(
+                [
+                  ['open', alternatives.openSource],
+                  ['sourceAvailable', alternatives.sourceAvailable],
+                  ['paid', alternatives.paid],
+                ] as const
+              ).map(([group, items]) =>
+                items.length === 0 ? null : (
+                  <div key={group} className="cmp-alt-group">
+                    <h3 className="cmp-h3">{t(`alt.othersGroups.${group}`)}</h3>
+                    <ul className="cmp-list">
+                      {items.map((p) => {
+                        const spdx = p.license ? licenseUrl(p.license) : null;
+                        return (
+                          <li key={p.name} data-testid="compare-alternative">
+                            <strong>
+                              <a href={p.url} rel="noopener">
+                                {p.name}
+                              </a>
+                            </strong>
+                            <span>
+                              {group === 'paid' ? (
+                                t('alt.othersProprietary')
+                              ) : (
+                                <>
+                                  {t('alt.othersLicense')} {spdx ? <a href={spdx}>{p.license}</a> : p.license}
+                                  {p.source && (
+                                    <>
+                                      {' · '}
+                                      <a href={p.source} rel="noopener" aria-label={`${t('alt.othersSource')}: ${p.name}`}>
+                                        {t('alt.othersSource')}
+                                      </a>
+                                    </>
+                                  )}
+                                </>
+                              )}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ),
+              )}
+              <p className="cmp-links">
+                <Link href={categoryPath(alternatives.category.slug)}>{t('alt.othersDirectory', { category: loc(alternatives.category.title, locale) })}</Link>
+              </p>
             </section>
           )}
         </>

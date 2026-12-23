@@ -92,3 +92,13 @@
   .cmp-links a { display: flex; align-items: center; min-height: 40px; }
   .cmp-index .cmp-app a { min-height: 40px; }
 }
+
+/* Otras alternativas al competidor (/compare/<competidor>-alternative), del directorio de software. */
+.cmp-h3 { font-size: 15px; font-weight: 600; color: var(--brand-gray-1); margin: 24px 0 8px; }
+.cmp-list a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.cmp-list a:hover { text-decoration-thickness: 2px; }
+.cmp-alt-group + .cmp-links { margin-top: 20px; }
+@media (pointer: coarse) {
+  .cmp-alt-group .cmp-list a { display: inline-flex; align-items: center; min-height: 40px; }
+  .cmp-alt-group .cmp-list li { gap: 0; padding: 4px 0; }
+}
