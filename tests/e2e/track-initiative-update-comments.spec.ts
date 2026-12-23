@@ -86,6 +86,11 @@ for (const width of [1280, 390]) {
     await page.getByRole('menuitem').nth(1).click();
     await expect(comment.getByTestId('tp-reaction')).toHaveCount(1);
 
+    // Las reacciones arrancan donde arranca el texto (del update y del comentario), sin sangría de más.
+    const leftOf = async (l: Locator) => (await l.boundingBox())!.x;
+    expect(Math.abs((await leftOf(updateReactions.getByTestId('tp-reaction'))) - (await leftOf(item.locator('.tp-update-body').first())))).toBeLessThanOrEqual(1);
+    expect(Math.abs((await leftOf(comment.getByTestId('tp-reaction'))) - (await leftOf(comment.locator('.tp-comment-body'))))).toBeLessThanOrEqual(1);
+
     await looks(page, width, [toggle, reply, updateReactions.getByTestId('tp-reaction'), comment.getByTestId('tp-reaction')]);
 
     // Al recargar: la cuenta de comentarios en el botón y las reacciones siguen.

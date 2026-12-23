@@ -698,6 +698,7 @@
     "title": "Ajustes de Lines",
     "desc": "Números, etiquetas, respuestas rápidas, propiedades, asignación y reglas de tickets.",
     "tabs": {
+      "exports": "Exportaciones",
       "numbers": "Números",
       "labels": "Etiquetas",
       "quick": "Respuestas rápidas",
@@ -983,6 +984,12 @@
     "waiting": "Esperando respuesta"
   },
   "errors": {
+    "export_no_recipients": "Elegí al menos una persona a quien mandarla.",
+    "export_too_many_recipients": "Elegí hasta 10 personas.",
+    "invalid_export_kind": "Elegí qué exportar.",
+    "invalid_recipients": "Algunas de las personas elegidas ya no son admins del workspace. Volvé a elegir.",
+    "too_many_exports": "Podés tener hasta 10 exportaciones programadas. Borrá una para sumar otra.",
+    "too_soon": "Acaba de salir. Probá de nuevo en un minuto.",
     "personal_space_hidden": "Tus líneas van en el workspace de tu equipo. Entrá al workspace y agregá la línea ahí.",
     "event_name": "Escribí el nombre del evento.",
     "event_start": "Elegí cuándo empieza el evento.",
@@ -1902,6 +1909,88 @@
     "action": "Ir a la bandeja"
   },
   "wa": {
+    "exports": {
+      "title": "Exportaciones programadas",
+      "introLines": "Un CSV de chats, tickets o tareas por mail cada día, semana o mes. Cada persona recibe lo que ve en Lines en el momento en que sale.",
+      "introInbox": "Un CSV de tus chats, o de los mensajes del período, que te llega por mail cada día, semana o mes.",
+      "new": "Nueva exportación",
+      "newTitle": "Nueva exportación programada",
+      "editTitle": "Editar exportación",
+      "empty": "Todavía no hay exportaciones programadas.",
+      "loading": "Cargando exportaciones…",
+      "error": "No se pudieron cargar las exportaciones.",
+      "retry": "Reintentar",
+      "kind": {
+        "chats": "Chats",
+        "tickets": "Tickets",
+        "tasks": "Tareas",
+        "messages": "Mensajes"
+      },
+      "kindMessagesPeriod": "Mensajes del período",
+      "freq": {
+        "daily": "Todos los días",
+        "weekly": "Todas las semanas",
+        "monthly": "Todos los meses"
+      },
+      "summary": {
+        "daily": "todos los días a las {time}",
+        "weekly": "cada {weekday} a las {time}",
+        "monthly": "el día {day} de cada mes a las {time}"
+      },
+      "to": "Para {names}",
+      "toMe": "A tu mail",
+      "formerAdmin": "ex admin",
+      "next": "Próxima: {when}",
+      "last": {
+        "sent": "Último envío {when}, {n, plural, one {# fila} other {# filas}}",
+        "failed": "La última ({when}) no se pudo mandar",
+        "no_recipients": "La última ({when}) no tenía a quién ir"
+      },
+      "send": "Mandar ahora",
+      "sending": "Mandando…",
+      "sent": "Exportación enviada",
+      "edit": "Editar",
+      "delete": "Borrar",
+      "deleteTitle": "¿Borrar esta exportación?",
+      "deleteBody": "Deja de llegar por mail. El CSV se puede seguir bajando desde acá.",
+      "deleted": "Exportación borrada",
+      "saved": "Exportación guardada",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "what": "Qué exportar",
+      "often": "Cada cuánto",
+      "weekday": "Día de la semana",
+      "day": "Día del mes",
+      "time": "Hora",
+      "timezone": "Las horas son de {tz}.",
+      "recipients": "Mandar a",
+      "recipientsHelp": "Admins del workspace. Si alguien deja de ser admin, deja de recibirla.",
+      "inboxTo": "Llega al mail de tu cuenta.",
+      "download": "Descargar ahora",
+      "downloadHelpLines": "El mismo CSV, en el momento, con lo que ves.",
+      "downloadHelpInbox": "El mismo CSV, en el momento.",
+      "downloadKind": "{what} (CSV)",
+      "downloadMessages": "Mensajes, últimos 7 días (CSV)",
+      "email": {
+        "subject": "{app}: exportación de {what}, {often}",
+        "heading": "{app}: {what}",
+        "intro": "Te adjuntamos el CSV de {what} de {app}. Esta exportación sale {often}.",
+        "rows": "Tiene {n, plural, one {# fila} other {# filas}}.",
+        "empty": "Esta vez no había nada para exportar: el archivo solo tiene la fila de encabezados.",
+        "manage": "Cambiá o apagá esta exportación en los ajustes de {app}",
+        "what": {
+          "chats": "chats",
+          "tickets": "tickets",
+          "tasks": "tareas",
+          "messages": "mensajes"
+        },
+        "often": {
+          "daily": "todos los días",
+          "weekly": "todas las semanas",
+          "monthly": "todos los meses"
+        }
+      }
+    },
     "deleteMessage": {
       "action": "Borrar",
       "title": "¿Borrar el mensaje?",
