@@ -1261,7 +1261,7 @@
       "none": "Agregá al menos un criterio. Se inscriben los registros que cumplen todos.",
       "filtersHint": "Un registro se inscribe cuando cumple todos los criterios.",
       "add": "Agregar criterio",
-      "reenrollOn": "Un registro se vuelve a inscribir cuando cambia una propiedad de los criterios y los vuelve a cumplir, hasta 10 veces por día, y nunca mientras sigue en este workflow.",
+      "reenrollOn": "Un registro se vuelve a inscribir cuando cambia una propiedad de los criterios o vuelve a entrar a una lista de los criterios, y los vuelve a cumplir, hasta 10 veces por día, y nunca mientras sigue en este workflow.",
       "groupsHint": "Un registro se inscribe cuando cumple todos los criterios de al menos un grupo."
     },
     "backfill": {

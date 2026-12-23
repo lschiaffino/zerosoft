@@ -66,9 +66,11 @@ import {
   webhookBody,
   workflowUsesHiddenField,
   CONDITION_ENTITIES,
+  LIST_CHANGED,
   LIST_FIELD,
   isListCondition,
   listEntityFor,
+  memberListIds,
   type ActionLogEntry,
   type ConditionEntity,
   type EnrollCondition,
@@ -2445,6 +2447,51 @@ async function runSingleWorkflow(
 }
 
 /**
+ * Listas activas (dinámicas) a las que el registro del evento volvió a entrar,
+ * como "agregado a la lista" de HubSpot: solo las que miran ("es miembro") los
+ * workflows por criterios con reinscripción que este evento revisa. Anota si
+ * el registro está o no en cada una (crm_list_seen) y devuelve las que pasaron
+ * de afuera a adentro desde la revisión anterior; la primera vez que se lo ve
+ * no cuenta como volver. Las estáticas avisan solas (LIST_CHANGED). Nunca tira.
+ */
+async function rejoinedActiveLists(userId: string, candidates: readonly Workflow[], event: WorkflowEvent): Promise<Set<string>> {
+  const out = new Set<string>();
+  const entity = event.entity;
+  const recordId = event.entityId;
+  if (!isRecordEntity(entity) || !recordId || event.payload?.existing) return out;
+  const watched = new Set<string>();
+  for (const wf of candidates) {
+    if (!wf.settings.reenroll || !wf.triggers.some((t) => t.type === CRITERIA_TRIGGER && triggerMatches(t, event))) continue;
+    for (const id of memberListIds(wf.settings.filters, entity)) watched.add(id);
+  }
+  if (!watched.size) return out;
+  try {
+    const db = getDb();
+    const ids = [...watched];
+    const active = (await db
+      .prepare(`SELECT id FROM crm_lists WHERE user_id = ? AND kind = 'dynamic' AND id IN (${ids.map(() => '?').join(',')})`)
+      .all(userId, ...ids)) as Array<{ id: string }>;
+    for (const { id } of active) {
+      const now = (await recordInList(userId, id, listEntityFor(entity), recordId).catch(() => false)) ? 1 : 0;
+      const seen = (await db.prepare('SELECT in_list FROM crm_list_seen WHERE list_id = ? AND record_id = ?').get(id, recordId)) as
+        | { in_list: number }
+        | undefined;
+      if (seen?.in_list === now) continue;
+      await db
+        .prepare(
+          `INSERT INTO crm_list_seen (list_id, record_id, in_list, updated_at) VALUES (?, ?, ?, datetime('now'))
+           ON CONFLICT(list_id, record_id) DO UPDATE SET in_list = excluded.in_list, updated_at = excluded.updated_at`,
+        )
+        .run(id, recordId, now);
+      if (seen && now === 1) out.add(id);
+    }
+  } catch {
+    /* sin esto solo se pierde la reinscripción por lista activa */
+  }
+  return out;
+}
+
+/**
  * Cadena de ejecución: una acción (p. ej. update_field) puede disparar otro
  * evento y con él más workflows. Se corta un workflow que ya corrió en la
  * cadena (evita loops A→A y A→B→A) y cualquier cadena más profunda que
@@ -2514,6 +2561,8 @@ export async function runWorkflowsForEvent(userId: string, event: WorkflowEvent)
   const candidates = workflows.filter((wf) => !parent?.seen.has(wf.id) && wf.triggers.some((t) => triggerMatches(t, event)));
   if (!candidates.length) return;
   const ctx = await loadContext(userId, event);
+  // Listas activas a las que el registro volvió a entrar con este cambio (antes de los filtros: salir también se anota).
+  const rejoined = await rejoinedActiveLists(userId, candidates, event);
 
   // Filtros de inscripción (AND) y, si el disparador pide un valor nuevo, que
   // alguno de los disparadores que coinciden lo cumpla.
@@ -2538,9 +2587,16 @@ export async function runWorkflowsForEvent(userId: string, event: WorkflowEvent)
     }
     if (!byEvent && !byCriteria) continue;
     if (!(await meetsConditions(userId, wf.settings.filters, event, ctx))) continue;
-    const reenroll = byEvent
-      ? wf.settings.reenroll
-      : wf.settings.reenroll && isRecordEntity(event.entity) && criteriaChanged(wf.settings.filters, event.entity, eventChangedFields(event.type, event.payload));
+    let reenroll = wf.settings.reenroll;
+    if (!byEvent && reenroll) {
+      if (!isRecordEntity(event.entity)) reenroll = false;
+      else {
+        // Volver a una lista activa que miran los criterios cuenta como volver a una estática (LIST_CHANGED).
+        const changed = eventChangedFields(event.type, event.payload);
+        const back = memberListIds(wf.settings.filters, event.entity).some((id) => rejoined.has(id));
+        reenroll = criteriaChanged(wf.settings.filters, event.entity, back ? [...changed, LIST_CHANGED] : changed);
+      }
+    }
     matching.push({ wf, reenroll });
   }
 
