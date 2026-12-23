@@ -18,6 +18,7 @@ import { CrmRefError, isWorkspacePerson } from './crm-refs';
 import { roleAtLeast, type TeamRole } from './teams';
 import { accessRuleOf, canAccessPipeline } from './crm-pipeline-rules';
 import { salesTeamParents, visibleSalesTeamIds, wouldCycle } from './crm-team-tree';
+import { getPersonAccess } from './crm-member-access';
 
 export const MEMBER_VISIBILITIES = ['all', 'mine', 'team'] as const;
 export type MemberVisibility = (typeof MEMBER_VISIBILITIES)[number];
@@ -143,10 +144,11 @@ export async function hiddenPipelineIds(viewer: Viewer, db: Db = getDb()): Promi
   return rows.filter((r) => !canAccessPipeline(accessRuleOf(r), viewer.personId, teams)).map((r) => r.id);
 }
 
-/** Scope de un viewer. Admins/owner → null (todo); el setting 'all' → null salvo pipelines ocultos. */
+/** Scope de un viewer. Admins/owner → null (todo); el nivel 'all' de la persona → null salvo pipelines ocultos. */
 export async function ownerScopeFor(viewer: Viewer, db: Db = getDb()): Promise<OwnerScope> {
   if (seesEverything(viewer)) return null;
-  const [visibility, hidden] = await Promise.all([getMemberVisibility(viewer.workspaceId, db), hiddenPipelineIds(viewer, db)]);
+  // El nivel de la persona: su excepción (lib/crm-member-access.ts) o el de todos los members.
+  const [{ visibility }, hidden] = await Promise.all([getPersonAccess(viewer.workspaceId, viewer.personId, db), hiddenPipelineIds(viewer, db)]);
   if (visibility === 'all') return makeScope('all', hidden);
   if (visibility === 'mine') return makeScope([viewer.personId], hidden);
   return makeScope(await teammatesOf(viewer.workspaceId, viewer.personId, db), hidden);

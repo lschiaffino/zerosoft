@@ -20,7 +20,8 @@ import { AiError, aiEnabled, assertAiAvailable, assertAiQuota, recordAiUsage, re
 import { getDb, type CrmStageRow, type Db } from './db';
 import { crmAiFakeActive, fakeModel, type FakeStep, type FakeCallInfo } from './crm-ai-fake';
 import { getCompany, getContact, getDeal, listTimeline, type ActivityListRow } from './crm';
-import { canSeeActivity, canSeeEntity, getMemberVisibility, scopeCompanyDetail, scopeContactDetail, scopeDealDetail, type OwnerScope } from './crm-visibility';
+import { anyMemberSeesLess } from './crm-member-access';
+import { canSeeActivity, canSeeEntity, scopeCompanyDetail, scopeContactDetail, scopeDealDetail, type OwnerScope } from './crm-visibility';
 import { scopedCompanyDetail } from './crm-record-scope';
 import { listOptionSets, type OptionProperty } from './crm-property-options';
 
@@ -1038,7 +1039,7 @@ export async function aiStepScope(
     | { owner_id: string | null }
     | undefined;
   if (!row) return null;
-  if ((await getMemberVisibility(workspaceId, db)) === 'all') return { scope: null };
+  if (!(await anyMemberSeesLess(workspaceId, db))) return { scope: null };
   return { scope: [row.owner_id ?? workspaceId] };
 }
 

@@ -18,6 +18,7 @@ import { listTags } from '@/lib/crm-tags';
 import { getCrmSettings, listExchangeRates, missingRates } from '@/lib/crm-currency';
 import { listSalesTeams, sessionScope } from '@/lib/crm-visibility';
 import { getMemberAccess } from '@/lib/crm-record-access';
+import { listMemberAccessOverrides } from '@/lib/crm-member-access';
 import { getAssignmentRule, listAssignmentHistory, unavailablePeople } from '@/lib/crm-assignment';
 import { listScoreRules, listScores, scoreRulesForViewer } from '@/lib/crm-scoring';
 import { quotaProgress } from '@/lib/crm-quotas';
@@ -105,8 +106,8 @@ type SessionUser = Awaited<ReturnType<typeof requireUser>>;
 async function workspacePeople(user: SessionUser) {
   const members = workspaceTeamId(user)
     ? await listMembers(workspaceTeamId(user)!)
-    : [{ user_id: user.id, email: user.email, name: user.name ?? null }];
-  return members.map((m) => ({ id: m.user_id, label: m.name || m.email }));
+    : [{ user_id: user.id, email: user.email, name: user.name ?? null, role: 'owner' }];
+  return members.map((m) => ({ id: m.user_id, label: m.name || m.email, role: m.role }));
 }
 
 /**
@@ -131,7 +132,12 @@ export default async function CrmSettingsPage(props: {
   let body: React.ReactNode = null;
 
   if (tab === 'access') {
-    const [people, memberAccess, salesTeams] = await Promise.all([workspacePeople(user), getMemberAccess(user.id), listSalesTeams(user.id)]);
+    const [people, memberAccess, salesTeams, overrides] = await Promise.all([
+      workspacePeople(user),
+      getMemberAccess(user.id),
+      listSalesTeams(user.id),
+      admin ? listMemberAccessOverrides(user.id) : Promise.resolve([]),
+    ]);
     body = (
       <FormSection setting="crm-access"
         title={t('access.title')}
@@ -158,7 +164,9 @@ export default async function CrmSettingsPage(props: {
           editLevel={memberAccess.edit}
           deleteLevel={memberAccess.delete}
           teams={salesTeams.map((x) => ({ id: x.id, name: x.name, members: x.members, parentId: x.parentId, primaryMembers: x.primaryMembers }))}
-          people={people}
+          people={people.map(({ id, label }) => ({ id, label }))}
+          members={people.filter((p) => p.role === 'member').map(({ id, label }) => ({ id, label }))}
+          overrides={overrides}
           canEdit={admin}
         />
       </FormSection>
