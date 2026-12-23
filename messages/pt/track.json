@@ -2562,7 +2562,7 @@
   },
   "statusTime": {
     "label": "Tempo no status",
-    "inStatusFor": "Em {status} há {time}",
+    "inStatusFor": "{status} há {time}",
     "breakdown": "Tempo em cada status",
     "deleted": "Status excluído",
     "estimate": "Estimativa: {count}",
