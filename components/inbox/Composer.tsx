@@ -66,7 +66,7 @@ const Composer = forwardRef<
     /** Se está abriendo otro chat: lo que se escriba ahora no va a este (el campo queda quieto hasta que abre). */
     paused?: boolean;
     /** `info.autoReminder`: el correo pedía respuesta y dejó un recordatorio a esa hora (lib/inbox/auto-remind.ts). */
-    onSent: (messages: MessageDto[], info?: { autoReminder?: string }) => void;
+    onSent: (messages: MessageDto[], info?: { autoReminder?: string; done?: boolean }) => void;
     /** `opts.replyAll: false`: la respuesta programada sale solo a quien escribió; `opts.bcc`: quienes van en Cco (lo elegido en el campo). */
     onSendLater: (text: string, opts?: { replyAll?: boolean; bcc?: string[] }) => void;
     onError: (code: string) => void;
@@ -175,7 +175,7 @@ const Composer = forwardRef<
   const snipList = useRef<HTMLUListElement>(null);
   useDismiss(matches.length > 0, () => setSnipQ(null), [snipList, area]);
 
-  const send = useCallback(async () => {
+  const send = useCallback(async (markDone = false) => {
     const body = text.trim();
     const attachments = email ? att.payload : [];
     if ((!body && !attachments.length) || att.uploading || att.failed || pics.uploading || busy || disabled || paused) return;
@@ -208,7 +208,7 @@ const Composer = forwardRef<
     setBccPick('');
     saved.current = '';
     ai.clearUndo();
-    onSent(r.data.messages, r.data.autoReminder ? { autoReminder: r.data.autoReminder } : undefined);
+    onSent(r.data.messages, r.data.autoReminder || (markDone && email) ? { ...(r.data.autoReminder ? { autoReminder: r.data.autoReminder } : {}), ...(markDone && email ? { done: true } : {}) } : undefined);
   }, [text, att.payload, att.uploading, att.failed, pics.uploading, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs, receipts, replyAll, canChooseAll, bccAddr]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(
@@ -405,7 +405,13 @@ const Composer = forwardRef<
             if (!disabled && busy === '' && text.trim()) onSendLater(text.trim(), laterOpts);
             return;
           }
-          if (e.key === 'Enter' && !e.nativeEvent.isComposing && ((mod && !e.shiftKey) || (!email && !mod && !e.shiftKey && !e.altKey))) {
+          // ⌘⌥Enter (Ctrl+Alt+Enter): enviar y marcar el hilo como hecho (solo correo).
+          if (email && e.key === 'Enter' && mod && e.altKey && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            void send(true);
+            return;
+          }
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing && ((mod && !e.shiftKey && !e.altKey) || (!email && !mod && !e.shiftKey && !e.altKey))) {
             e.preventDefault();
             void send();
             return;

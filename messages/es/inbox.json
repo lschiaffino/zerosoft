@@ -50,7 +50,7 @@
     "sending": "Enviando…",
     "send": "Enviar",
     "hint": "Enter envía · Shift+Enter baja de línea · ⌘J ayudame a escribir · ; snippets · / comandos",
-    "hintEmail": "⌘Enter envía · ⌘B negrita · ⌘I cursiva · ⌘U subrayado · ⌘J ayudame a escribir · ; snippets · / comandos",
+    "hintEmail": "⌘Enter envía · ⌘⌥Enter envía y marca hecho · ⌘B negrita · ⌘I cursiva · ⌘U subrayado · ⌘J ayudame a escribir · ; snippets · / comandos",
     "attach": "Adjuntar archivos",
     "attachments": "Archivos para mandar",
     "attachmentUploading": "Subiendo…",
@@ -438,6 +438,7 @@
     "folderCreated": "Carpeta {name} creada",
     "undo": "Deshacer",
     "reverted": "Deshecho",
+    "sentDone": "Enviado y marcado como hecho",
     "unsubscribed": "Baja pedida a {name}",
     "blocked": "Bloqueaste a {name}. Sus correos van a Archivados",
     "unblocked": "Desbloqueaste a {name}"
