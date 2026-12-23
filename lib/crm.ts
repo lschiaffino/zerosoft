@@ -2396,7 +2396,7 @@ export interface DealDetail {
   stage: CrmStageRow | null;
   pipeline: CrmPipelineRow | null;
   /** `assoc_label`: label de la asociación deal ↔ contacto ('' = sin label). */
-  contacts: Array<CrmContactRow & { assoc_label: string }>;
+  contacts: Array<CrmContactRow & { assoc_label: string; assoc_labels: string }>;
   /** Empresa primaria del deal. */
   company: CrmCompanyRow | null;
   /** Todas las empresas asociadas (primaria primero). */
