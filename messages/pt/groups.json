@@ -2029,6 +2029,7 @@
     "mute": "Silenciar avisos",
     "unmute": "Ativar avisos",
     "mutedUntil": "Silenciado até {when}",
+    "pinDialog": {"title": "Escolha quanto tempo a mensagem fica fixada", "body": "Ela fica no topo da conversa até lá. Você pode desafixar quando quiser.", "86400": "24 horas", "604800": "7 dias", "2592000": "30 dias", "action": "Fixar"},
     "muteDialog": {
       "title": "Silenciar avisos",
       "body": "Esta conversa não envia avisos até lá. Ninguém na conversa vê que ela está silenciada.",

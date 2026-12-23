@@ -2029,6 +2029,7 @@
     "mute": "Silenciar avisos",
     "unmute": "Activar avisos",
     "mutedUntil": "Silenciado hasta {when}",
+    "pinDialog": {"title": "Elegí cuánto dura el mensaje fijado", "body": "Queda arriba del chat hasta entonces. Lo podés dejar de fijar cuando quieras.", "86400": "24 horas", "604800": "7 días", "2592000": "30 días", "action": "Fijar"},
     "muteDialog": {
       "title": "Silenciar avisos",
       "body": "Este chat no manda avisos hasta entonces. Nadie en el chat ve que está silenciado.",
