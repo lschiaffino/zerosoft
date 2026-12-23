@@ -1,4 +1,5 @@
 import { PARITY } from '@/content/feature-parity';
+import { SOFTWARE_DIRECTORY, type DirectoryCategory, type DirectoryProduct } from '@/content/software-directory';
 import type { ParityRow } from '@/content/feature-parity/types';
 import type { Localized } from '@/content/feature-parity/types';
 import { computeParity, rowWeight, type ParityScore } from '@/lib/feature-parity';
@@ -107,4 +108,32 @@ export function beyondRows(product: ProductKey): ParityRow[] {
  */
 export function rivalMatches(competitor: string, rival: string): boolean {
   return competitorSlug(competitor) === competitorSlug(rival);
+}
+
+/** Las otras opciones del directorio de software para quien busca alternativas al competidor. */
+export interface OtherAlternatives {
+  category: DirectoryCategory;
+  openSource: DirectoryProduct[];
+  sourceAvailable: DirectoryProduct[];
+  paid: DirectoryProduct[];
+  count: number;
+}
+
+/**
+ * Quien busca "alternativas a Metabase" quiere ver más de una opción. Si el
+ * competidor está en una categoría de content/software-directory que cubre
+ * esta app, devuelve el resto de esa categoría (sin el competidor). Si no
+ * está, null: no adivinamos categorías.
+ */
+export function otherAlternatives(c: Comparison): OtherAlternatives | null {
+  const isCompetitor = (p: DirectoryProduct) => rivalMatches(c.competitor, p.name);
+  const category = SOFTWARE_DIRECTORY.find(
+    (d) => d.apps.includes(c.product) && [...d.openSource, ...(d.sourceAvailable ?? []), ...d.paid].some(isCompetitor),
+  );
+  if (!category) return null;
+  const openSource = category.openSource.filter((p) => !isCompetitor(p));
+  const sourceAvailable = (category.sourceAvailable ?? []).filter((p) => !isCompetitor(p));
+  const paid = category.paid.filter((p) => !isCompetitor(p));
+  const count = openSource.length + sourceAvailable.length + paid.length;
+  return count > 0 ? { category, openSource, sourceAvailable, paid, count } : null;
 }
