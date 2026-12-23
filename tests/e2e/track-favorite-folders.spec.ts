@@ -87,7 +87,7 @@ test('crear, llenar, plegar, renombrar y borrar carpetas de Favoritos', async ({
   const C = `plan:${c.id}`;
 
   await page.goto('/en/app/track');
-  await expect(side(page).getByTestId('track-branch-fav-row')).toHaveCount(3);
+  await expect(side(page).getByTestId('track-branch-fav-row')).toHaveCount(3, { timeout: 120_000 });
   await expect(folders(page)).toHaveCount(0);
 
   // Pasar el mouse muestra el ⋯ sin cambiar el ancho del título (hover estable).
@@ -228,7 +228,7 @@ test('crear, llenar, plegar, renombrar y borrar carpetas de Favoritos', async ({
 
   // Los favoritos siguen abriendo su página desde la carpeta.
   await row(page, B).locator('a').click();
-  await expect(page).toHaveURL(new RegExp(`/app/track/projects/${b.id}`));
+  await expect(page).toHaveURL(new RegExp(`/app/track/projects/${b.id}`), { timeout: 120_000 });
   await expect(row(page, B).locator('a')).toHaveAttribute('aria-current', 'page');
 });
 

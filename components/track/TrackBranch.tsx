@@ -506,6 +506,8 @@ export default function TrackBranch() {
         className="docs-tree-btn"
         aria-haspopup="menu"
         aria-expanded={favMenu?.key === key}
+        // El menú cierra solo (clic afuera, Esc): MenuLayerGuard no tiene que "cerrarlo" apretando el botón al abrir su submenú.
+        data-layer-trigger=""
         aria-label={label}
         title={label}
         data-testid={testid}
