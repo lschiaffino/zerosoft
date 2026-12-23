@@ -9,10 +9,10 @@
  */
 export const FAVORITE_ORDER_MAX = 250;
 /**
- * `issue:<id>`, `plan:<id>`, `initiative:<id>`, `cycle:<id>`, `label:<id>`, `view:<id>`, `pview:<id>`
+ * `issue:<id>`, `plan:<id>`, `initiative:<id>`, `cycle:<id>`, `label:<id>`, `doc:<id>`, `view:<id>`, `pview:<id>`
  * o `folder:<id>` (una carpeta de Favoritos, lib/track-favorite-folders.ts).
  */
-export const FAVORITE_KEY_RE = /^(issue|plan|initiative|cycle|label|view|pview|folder):[\w.:-]{1,120}$/;
+export const FAVORITE_KEY_RE = /^(issue|plan|initiative|cycle|label|doc|view|pview|folder):[\w.:-]{1,120}$/;
 
 /**
  * Ordena `keys` (el orden de siempre) según `saved`: primero las que están

@@ -41,7 +41,7 @@ export async function GET() {
   const ctx = await planningContext();
   if (!ctx) return unauthorized();
   const [rows, order, folders] = await Promise.all([
-    listEntityFavorites(ctx.scope, ctx.actorId),
+    listEntityFavorites(ctx.scope, ctx.actorId, ctx.user),
     getFavoriteOrder(ctx.actorId),
     getFavoriteFolders(ctx.actorId),
   ]);
@@ -61,14 +61,14 @@ export async function PATCH(req: NextRequest) {
   return NextResponse.json({ order: await setFavoriteOrder(ctx.actorId, parsed.data.order), folders });
 }
 
-/** Marcar ({ kind, id, favorite: true }) o sacar un project o initiative de favoritos. */
+/** Marcar ({ kind, id, favorite: true }) o sacar de favoritos un project, initiative, cycle, label o documento. */
 export async function PUT(req: NextRequest) {
   const ctx = await planningContext();
   if (!ctx) return unauthorized();
   const parsed = body.safeParse(await readJson(req));
   if (!parsed.success) return invalidBody(parsed.error);
   const { kind, id, favorite } = parsed.data;
-  const result = await setEntityFavorite(kind, id, ctx.scope, ctx.actorId, favorite);
+  const result = await setEntityFavorite(kind, id, ctx.scope, ctx.actorId, favorite, ctx.user);
   if (result === null) return notFound();
   return NextResponse.json({ favorite: result });
 }

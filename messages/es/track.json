@@ -1343,7 +1343,8 @@
     "folderRenamed": "Carpeta renombrada a {name}",
     "folderDeleted": "Carpeta {name} borrada. Sus favoritos siguen en Favoritos.",
     "movedToFolder": "{name} pasó a {folder}, lugar {position} de {total}",
-    "removedFromFolder": "{name} salió de {folder}"
+    "removedFromFolder": "{name} salió de {folder}",
+    "untitledDoc": "Sin título"
   },
   "importer": {
     "tab": "Importar y exportar",

@@ -7,6 +7,7 @@ import TrackIcon from '@/components/track/TrackIcon';
 import { TRACK_DOCUMENTS_CHANGED } from '@/components/track/trackEvents';
 import type { DocumentEntityType, TrackDocument } from '@/lib/track-documents';
 import { api, fmtInstantDay } from './shared';
+import FavoriteStar from './FavoriteStar';
 
 interface Hit {
   id: string;
@@ -33,6 +34,7 @@ export async function createEntityDoc(type: DocumentEntityType, id: string, titl
  * Documentos de un project, una iniciativa o un team, como en Linear: páginas de Docs
  * enlazadas. "Nuevo documento" crea una página y la abre en Docs; "Agregar
  * existente" busca entre las páginas de Docs; quitar solo la saca de la lista.
+ * La estrella de cada documento lo suma a Favoritos en el sidebar.
  */
 export default function EntityDocuments({ type, entityId }: { type: DocumentEntityType; entityId: string }) {
   const t = useTranslations('trackPlanning');
@@ -48,6 +50,17 @@ export default function EntityDocuments({ type, entityId }: { type: DocumentEnti
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [active, setActive] = useState(0);
+  // Documentos favoritos de la persona: se piden una vez para todas las estrellas de la lista.
+  const [favDocs, setFavDocs] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void api<{ rows: Array<{ kind: string; id: string }> }>('/api/track/favorites').then((res) => {
+      if (alive) setFavDocs(new Set(res.ok ? res.data.rows.filter((f) => f.kind === 'doc').map((f) => f.id) : []));
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     const res = await api<{ rows: TrackDocument[] }>(base(type, entityId));
@@ -184,6 +197,7 @@ export default function EntityDocuments({ type, entityId }: { type: DocumentEnti
                 <span className="tp-link-title">{name(d)}</span>
                 <span className="tp-link-host">{t('docs.edited', { date: fmtInstantDay(d.updated_at, locale) })}</span>
               </Link>
+              <FavoriteStar kind="doc" id={d.id} name={name(d)} initial={favDocs ? favDocs.has(d.id) : null} />
               <button
                 type="button"
                 className="btn btn-sm btn-ghost btn-icon"

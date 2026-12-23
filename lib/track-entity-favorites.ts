@@ -1,15 +1,16 @@
 /**
- * Projects, initiatives, cycles y labels favoritos (la estrella del header, como
- * Linear): por persona, se ven en el sidebar de Track junto a los issues y
+ * Projects, initiatives, cycles, labels y documentos favoritos (la estrella,
+ * como Linear): por persona, se ven en el sidebar de Track junto a los issues y
  * vistas favoritos. Al listar solo salen los que la persona puede ver ahora
- * (otro workspace, team privado, invitados) y que no están archivados ni
- * borrados.
+ * (otro workspace, team privado, invitados, una página de Docs sin acceso) y
+ * que no están archivados ni borrados.
  */
 import { getDb } from './db';
 import { getAccessiblePlan, type WorkspaceScope } from './track-plans';
 import { getAccessibleInitiative } from './track-initiatives';
 import { canAccessTrackProject, getCycle, getProject } from './track-data';
 import { getLabel, safeLabelColor, trackWorkspaceId, type TrackLabel } from './track-labels';
+import { getDocAccess, getDocPageRow, type DocsActor } from './docs';
 
 /**
  * El label si la persona lo ve: del workspace de la sesión y, si es de un team,
@@ -25,7 +26,8 @@ export async function getAccessibleLabel(id: string, scope: WorkspaceScope): Pro
   return label;
 }
 
-export const FAVORITE_KINDS = ['plan', 'initiative', 'cycle', 'label'] as const;
+/** 'doc' es un documento de Track: una página de Docs (lib/track-documents.ts). */
+export const FAVORITE_KINDS = ['plan', 'initiative', 'cycle', 'label', 'doc'] as const;
 export type FavoriteKind = (typeof FAVORITE_KINDS)[number];
 
 export interface EntityFavorite {
@@ -41,8 +43,23 @@ export interface EntityFavorite {
 
 type Found = { id: string; name: string; icon: string | null; archived: boolean; team_name?: string; color?: string };
 
-/** El project, initiative o cycle si la persona lo ve (null si no existe, es de otro workspace o no tiene acceso). */
-async function accessible(kind: FavoriteKind, id: string, scope: WorkspaceScope): Promise<Found | null> {
+/**
+ * El documento si la persona lo abre en Docs: del workspace de la sesión, con
+ * acceso de miembro o compartido con ella (publicado o con link público no
+ * alcanza: no es "su" documento).
+ */
+async function accessibleDoc(id: string, actor: DocsActor | undefined): Promise<Found | null> {
+  if (!actor) return null;
+  const page = await getDocPageRow(id);
+  if (!page || page.user_id !== actor.id) return null;
+  if (!(await getDocAccess(page, actor, { includePublished: false, includePublicLink: false }))) return null;
+  // El ícono de una página puede ser una imagen subida: el sidebar usa el de documento.
+  return { id: page.id, name: page.title, icon: null, archived: page.archived === 1 };
+}
+
+/** El project, initiative, cycle, label o documento si la persona lo ve (null si no existe, es de otro workspace o no tiene acceso). */
+async function accessible(kind: FavoriteKind, id: string, scope: WorkspaceScope, actor?: DocsActor): Promise<Found | null> {
+  if (kind === 'doc') return accessibleDoc(id, actor);
   if (kind === 'plan') {
     const p = await getAccessiblePlan(id, scope);
     return p ? { id: p.id, name: p.name, icon: p.icon, archived: Boolean(p.archived_at) } : null;
@@ -80,8 +97,9 @@ export async function setEntityFavorite(
   scope: WorkspaceScope,
   userId: string,
   on: boolean,
+  actor?: DocsActor,
 ): Promise<boolean | null> {
-  const found = await accessible(kind, id, scope);
+  const found = await accessible(kind, id, scope, actor);
   if (!found) return null;
   const db = getDb();
   if (on) {
@@ -95,7 +113,7 @@ export async function setEntityFavorite(
 }
 
 /** Favoritos de la persona en el orden en que los marcó (máximo 50). */
-export async function listEntityFavorites(scope: WorkspaceScope, userId: string): Promise<EntityFavorite[]> {
+export async function listEntityFavorites(scope: WorkspaceScope, userId: string, actor?: DocsActor): Promise<EntityFavorite[]> {
   const rows = (await getDb()
     .prepare('SELECT kind, entity_id FROM track_entity_favorites WHERE user_id = ? ORDER BY created_at ASC, entity_id ASC LIMIT 50')
     .all(userId)) as Array<{ kind: string; entity_id: string }>;
@@ -103,7 +121,7 @@ export async function listEntityFavorites(scope: WorkspaceScope, userId: string)
   for (const r of rows) {
     if (!(FAVORITE_KINDS as readonly string[]).includes(r.kind)) continue;
     const kind = r.kind as FavoriteKind;
-    const found = await accessible(kind, r.entity_id, scope);
+    const found = await accessible(kind, r.entity_id, scope, actor);
     if (!found || found.archived) continue;
     out.push({
       kind,

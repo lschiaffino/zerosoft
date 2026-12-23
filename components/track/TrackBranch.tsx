@@ -57,7 +57,7 @@ function personalViewHref(v: PersonalView): string | null {
 type BranchPlan = { id: string; name: string; icon: string | null; teams: Array<{ id: string }> };
 type FavoriteIssue = { id: string; identifier: string; title: string; status_color: string | null; status_category: string | null };
 /** Project, initiative, cycle o label con estrella (lib/track-entity-favorites). */
-type FavoriteEntity = { kind: 'plan' | 'initiative' | 'cycle' | 'label'; id: string; name: string; icon: string | null; team_name?: string; color?: string };
+type FavoriteEntity = { kind: 'plan' | 'initiative' | 'cycle' | 'label' | 'doc'; id: string; name: string; icon: string | null; team_name?: string; color?: string };
 
 /** Una fila de Favoritos (issue, project, initiative, cycle o vista) ya lista para el sidebar. */
 type FavItem = { key: string; id: string; href: string; active: boolean; label: string; title?: string; testid: string; icon: ReactNode };
@@ -66,6 +66,8 @@ type FolderNode = Extract<FavoriteNode, { type: 'folder' }>;
 function favoriteHref(f: FavoriteEntity): string {
   if (f.kind === 'plan') return projectPath(f.id);
   if (f.kind === 'label') return `/app/track/labels/${encodeURIComponent(f.id)}`;
+  // Un documento es una página de Docs: se abre en Docs, como desde su project.
+  if (f.kind === 'doc') return `/app/docs/${encodeURIComponent(f.id)}`;
   return `/app/track/${f.kind === 'cycle' ? 'cycles' : 'initiatives'}/${encodeURIComponent(f.id)}`;
 }
 
@@ -310,7 +312,9 @@ export default function TrackBranch() {
     ...favoriteEntities.map((f): FavItem => {
       const href = favoriteHref(f);
       // Un cycle lleva su team: "Cycle 12" solo no dice de cuál es.
-      const name = f.team_name ? `${f.team_name} · ${f.name}` : f.name;
+      // Un documento sin título se llama como en Docs.
+      const base = f.kind === 'doc' && !f.name.trim() ? t('untitledDoc') : f.name;
+      const name = f.team_name ? `${f.team_name} · ${base}` : base;
       return {
         key: `${f.kind}:${f.id}`,
         id: f.id,
@@ -325,6 +329,8 @@ export default function TrackBranch() {
           f.icon
         ) : f.kind === 'initiative' ? (
           <Icon name="initiatives" size={13} />
+        ) : f.kind === 'doc' ? (
+          <TrackIcon name="doc" size={13} />
         ) : (
           <TrackIcon name={f.kind === 'cycle' ? 'cycle' : 'plans'} size={13} />
         ),
