@@ -177,6 +177,8 @@ export async function GET(req: NextRequest) {
   const analyticsAlerts = await runAlertsCron({ budgetMs: 8_000 }).catch(() => null);
   // Suscripciones de insights y tableros: claim por fila.
   const analyticsSubscriptions = await runSubscriptionsCron({ budgetMs: 8_000 }).catch(() => null);
+  // Social: reportes de métricas por email, semanales o mensuales (claim por fila).
+  const socialReports = await import('@/lib/social-reports').then((m) => m.runSocialReports({ budgetMs: 8_000 })).catch(() => null);
   // Analytics (tipo Metabase): suscripciones de tableros (claim por fila) y caché vencida.
   const biSubscriptions = await runBiSubscriptions({ budgetMs: 8_000 }).catch(() => null);
   const biCache = await pruneBiCache().catch(() => null);
@@ -266,6 +268,6 @@ export async function GET(req: NextRequest) {
     .catch(() => null);
   // Pedidos del asistente que no llegaron a su issue de GitHub (solo con BACKLOG_GITHUB_*).
   const backlogIssues = await syncPendingBacklogIssues({ limit: 20 }).catch(() => null);
-  return NextResponse.json({ shopAbandoned, lifecycle, groupsBridge, peopleScheduled, peopleReviewReminders, reminders: await reminders.json(), webhookRetries, dueTasks, crmWorkflowWaits, crmScheduledEmails, taskDigests, crmDashboardEmails, chatEmails, noteReminders, talkRetention, docReminders, docVerify, docAuditPruned, trackCycles, trackRecurring, trackReminders, trackDueNotices, trackPlanReminders, trackInitiativeReminders, trackHousekeeping, trackSla, trackAgents, trackEmails, trackSlackDms, trackDigests, dailyBriefs, trackUpdatesEmails, linkSafety, linkDeferred, offlineRequests, sendClaims, crmBccPruned, linkHistory, analytics, biSubscriptions, biCache, peopleOoo, waitlist, hiring, sign, books, forms, trashPurged, softDeletedPurged, pushNotificationsPruned, securityPurged, erasures, boardTrashPurged, boardEventsPruned, assistantFilesSwept, boardSearchBackfill,
+  return NextResponse.json({ shopAbandoned, lifecycle, groupsBridge, peopleScheduled, peopleReviewReminders, reminders: await reminders.json(), webhookRetries, dueTasks, crmWorkflowWaits, crmScheduledEmails, taskDigests, crmDashboardEmails, socialReports, chatEmails, noteReminders, talkRetention, docReminders, docVerify, docAuditPruned, trackCycles, trackRecurring, trackReminders, trackDueNotices, trackPlanReminders, trackInitiativeReminders, trackHousekeeping, trackSla, trackAgents, trackEmails, trackSlackDms, trackDigests, dailyBriefs, trackUpdatesEmails, linkSafety, linkDeferred, offlineRequests, sendClaims, crmBccPruned, linkHistory, analytics, biSubscriptions, biCache, peopleOoo, waitlist, hiring, sign, books, forms, trashPurged, softDeletedPurged, pushNotificationsPruned, securityPurged, erasures, boardTrashPurged, boardEventsPruned, assistantFilesSwept, boardSearchBackfill,
     docsDomainsPurged, linkPreviewsPruned, flowPruned, flow, emailSync, outlookSync, sequences, voice, scoring, agentKnowledge, agentAlerts, agentQuality, agentRedacted, robots, ideas, backlogIssues });
 }

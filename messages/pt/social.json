@@ -362,7 +362,91 @@
     "whenEngage": "Quando seus posts recebem interação",
     "peak": "A maior interação é em posts publicados {day} às {hour} ({n})",
     "postsN": "{n, plural, one {# post} other {# posts}}",
-    "impressionsN": "{n} impressões"
+    "impressionsN": "{n} impressões",
+    "reports": {
+      "button": "Relatórios por email",
+      "title": "Relatórios por email",
+      "intro": "Um resumo destes números por email, toda semana ou todo mês. Cada pessoa recebe só as contas que vê.",
+      "loading": "Carregando relatórios…",
+      "loadError": "Não foi possível carregar os relatórios. Feche e tente de novo.",
+      "scheduled": "Agendados",
+      "none": "Ainda não há relatórios agendados.",
+      "new": "Novo relatório",
+      "editing": "Editar relatório",
+      "cancelEdit": "Cancelar",
+      "frequency": "Com que frequência",
+      "freq": {
+        "weekly": "Toda semana",
+        "monthly": "Todo mês"
+      },
+      "weekday": "Dia",
+      "monthday": "Dia do mês",
+      "hour": "Hora",
+      "tz": "Fuso horário: {tz}",
+      "covers": {
+        "weekly": "Cobre os 7 dias antes do envio, comparados com os 7 anteriores.",
+        "monthly": "Cobre o mês anterior, comparado com o mês de antes."
+      },
+      "recipients": "Enviar para",
+      "recipientsHint": "Pessoas que usam o Social neste workspace.",
+      "onlyYou": "Você pode agendar para você. Um admin do Social pode adicionar outras pessoas.",
+      "noRecipients": "Ninguém aqui pode recebê-lo.",
+      "when": {
+        "weekly": "Toda semana, {day}, às {time}",
+        "monthly": "Dia {day} de cada mês às {time}"
+      },
+      "to": "Para {names}",
+      "next": "Próximo: {when}",
+      "failed": "O último não saiu. Tenta de novo na próxima data.",
+      "edit": "Editar",
+      "stop": "Parar",
+      "editFor": "Editar o relatório {when}",
+      "stopFor": "Parar o relatório {when}",
+      "create": "Agendar",
+      "save": "Salvar",
+      "close": "Fechar",
+      "preview": "Ver o email",
+      "created": "Relatório agendado",
+      "saved": "Relatório salvo",
+      "stopped": "Relatório parado",
+      "errors": {
+        "generic": "Não foi possível salvar. Tente de novo.",
+        "recipient_not_allowed": "Alguém da lista não pode recebê-lo. Feche e tente de novo.",
+        "too_many": "Este workspace já tem 10 relatórios agendados.",
+        "rate": "Mudanças demais. Espere um minuto e tente de novo."
+      },
+      "email": {
+        "subject": {
+          "weekly": "Seu relatório semanal do Social",
+          "monthly": "Seu relatório mensal do Social"
+        },
+        "intro": {
+          "weekly": "O que você publicou nos últimos 7 dias e como foi.",
+          "monthly": "O que você publicou no mês passado e como foi."
+        },
+        "period": "De {from} a {to}",
+        "kpi": {
+          "posts": "Publicações",
+          "impressions": "Impressões",
+          "reach": "Alcance",
+          "engagement": "Interação",
+          "clicks": "Cliques",
+          "followers": "Seguidores"
+        },
+        "vsPrev": "{change} em relação ao período anterior",
+        "same": "igual ao período anterior",
+        "topPosts": "Com mais interação",
+        "byNetwork": "Por rede",
+        "nothing": "Nada publicado neste período.",
+        "mediaOnly": "(só foto ou vídeo)",
+        "engagementN": "{n} de interação",
+        "postsN": "{n, plural, one {# publicação} other {# publicações}}",
+        "open": "Abrir a análise",
+        "why": "Você recebe este email porque {who} o agendou para você no Social.",
+        "whyPreview": "É uma prévia. Nada foi enviado.",
+        "unsubscribe": "Não receber mais este email"
+      }
+    }
   },
   "library": {
     "title": "Biblioteca",
