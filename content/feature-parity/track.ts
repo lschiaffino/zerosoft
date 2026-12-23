@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-22',
+  lastReviewed: '2026-12-23',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -187,9 +187,9 @@ const parity: ProductParity = {
       area: 'views',
       label: { en: 'Favorites in the sidebar', es: 'Favoritos en el sidebar', pt: 'Favoritos na barra lateral' },
       detail: {
-        en: 'A star on issues, projects, initiatives, cycles (shown with their team), labels (their page lists every issue with the label) and saved views puts them in Favorites at the top of the Track sidebar, per person, in the order each person sets by dragging (or Alt and the arrows), with new ones at the end; an archived project or team leaves the list. Missing next to Linear: favorite documents and folders',
-        es: 'Una estrella en issues, projects, iniciativas, cycles (con su team), labels (su página lista todos los issues con el label) y vistas guardadas los pone en Favoritos arriba en el sidebar de Track, por persona, en el orden que cada uno elige arrastrando (o con Alt y las flechas), con los nuevos al final; un project o team archivado sale de la lista. Falta frente a Linear: documentos favoritos y carpetas',
-        pt: 'Uma estrela em issues, projects, iniciativas, cycles (com o time), labels (a página dele lista todos os issues com o label) e visualizações salvas os coloca em Favoritos no topo da barra lateral do Track, por pessoa, na ordem que cada um escolhe arrastando (ou com Alt e as setas), com os novos no final; um project ou time arquivado sai da lista. Falta em relação ao Linear: documentos favoritos e pastas',
+        en: 'A star on issues, projects, initiatives, cycles (shown with their team), labels (their page lists every issue with the label) and saved views puts them in Favorites at the top of the Track sidebar, per person, in the order each person sets by dragging (or Alt and the arrows), with new ones at the end, and grouped in folders that fold (made from a favorite's menu or the + next to Favorites, filled by dragging or Move to folder, renamed and deleted without losing favorites); an archived project or team leaves the list. Missing next to Linear: favorite documents',
+        es: 'Una estrella en issues, projects, iniciativas, cycles (con su team), labels (su página lista todos los issues con el label) y vistas guardadas los pone en Favoritos arriba en el sidebar de Track, por persona, en el orden que cada uno elige arrastrando (o con Alt y las flechas), con los nuevos al final, y agrupados en carpetas que se pliegan (se crean desde el menú de un favorito o el + al lado de Favoritos, se llenan arrastrando o con Mover a carpeta, se renombran y se borran sin perder favoritos); un project o team archivado sale de la lista. Falta frente a Linear: documentos favoritos',
+        pt: 'Uma estrela em issues, projects, iniciativas, cycles (com o time), labels (a página dele lista todos os issues com o label) e visualizações salvas os coloca em Favoritos no topo da barra lateral do Track, por pessoa, na ordem que cada um escolhe arrastando (ou com Alt e as setas), com os novos no final, e agrupados em pastas que se recolhem (criadas pelo menu de um favorito ou pelo + ao lado de Favoritos, preenchidas arrastando ou com Mover para pasta, renomeadas e excluídas sem perder favoritos); um project ou time arquivado sai da lista. Falta em relação ao Linear: documentos favoritos',
       },
       status: 'partial',
       competitorHas: true,
