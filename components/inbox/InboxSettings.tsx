@@ -779,9 +779,17 @@ export default function InboxSettings({
           {t('accounts')}
         </h2>
         <div className="ib-cards">
-          {was.length === 0 && <WhatsappCard account={undefined} available={state.available.whatsapp} onChange={() => void reload()} />}
-          {was.map((a, i) => (
-            <WhatsappCard key={a.id} account={a} available={state.available.whatsapp} canAdd={canAddWa && a.id === lastLinked?.id} showPrivacy={i === 0} onChange={() => void reload()} />
+          {/* Una sola lista y la primera tarjeta con la misma clave con y sin cuenta: al vincular por primera vez la
+              cuenta aparece y la tarjeta (con el diálogo abierto, que muestra "Vinculado") no se desmonta. */}
+          {(was.length ? was : [undefined]).map((a, i) => (
+            <WhatsappCard
+              key={i === 0 || !a ? 'wa-first' : a.id}
+              account={a}
+              available={state.available.whatsapp}
+              canAdd={!!a && canAddWa && a.id === lastLinked?.id}
+              showPrivacy={i === 0}
+              onChange={() => void reload()}
+            />
           ))}
           <EmailCard provider="gmail" accounts={gmail} available={state.available.gmail} onChange={() => void reload()} />
           <EmailCard provider="outlook" accounts={outlookAccounts} available={!!state.available.outlook} onChange={() => void reload()} />

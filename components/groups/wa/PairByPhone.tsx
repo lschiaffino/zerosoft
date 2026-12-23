@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
 /** Lo que devuelve el pedido del código: el código o el código de error de la API. */
@@ -32,8 +32,7 @@ export default function PairByPhone({ request }: { request: (phone: string) => P
   const [copied, setCopied] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function submit() {
     if (busy) return;
     const digits = phone.replace(/\D/g, '');
     if (digits.length < 8 || digits.length > 15) {
@@ -67,7 +66,8 @@ export default function PairByPhone({ request }: { request: (phone: string) => P
 
   return (
     <div className="wa-pair" data-testid="wa-pair">
-      <form className="wa-pair-form" onSubmit={(e) => void submit(e)} noValidate>
+      {/* Sin <form>: el diálogo de Lines ya es un form, y un form adentro de otro mandaba el de afuera (cerraba el diálogo). */}
+      <div className="wa-pair-form" role="group" aria-label={t('toggle')}>
         <label className="ui-field" htmlFor={`${id}-phone`}>
           <span className="label">{t('phoneLabel')}</span>
           <input
@@ -79,6 +79,12 @@ export default function PairByPhone({ request }: { request: (phone: string) => P
             autoComplete="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+              // Enter pide el código y no manda el form del diálogo que lo contiene.
+              e.preventDefault();
+              void submit();
+            }}
             placeholder="+54 9 11 5555 0000"
             aria-describedby={`${id}-help`}
             aria-invalid={error ? true : undefined}
@@ -89,14 +95,14 @@ export default function PairByPhone({ request }: { request: (phone: string) => P
           </span>
         </label>
         <div className="wa-pair-actions">
-          <button type="submit" className="btn btn-secondary btn-sm" aria-busy={busy || undefined} data-testid="wa-pair-get">
+          <button type="button" className="btn btn-secondary btn-sm" aria-busy={busy || undefined} onClick={() => void submit()} data-testid="wa-pair-get">
             {code ? t('again') : t('get')}
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)} data-testid="wa-pair-close">
             {t('back')}
           </button>
         </div>
-      </form>
+      </div>
       {error && (
         <p className="ui-error" role="alert" data-testid="wa-pair-error">
           {error}

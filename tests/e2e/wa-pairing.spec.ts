@@ -26,6 +26,8 @@ async function pair(page: Page) {
   await dialog.getByTestId('wa-pair-open').click();
   const phone = dialog.getByTestId('wa-pair-phone');
   await expect(phone).toBeFocused();
+  // Sin un form adentro de otro: el diálogo de Lines es un form y "Pedir código" mandaba el de afuera.
+  expect(await dialog.locator('form form').count()).toBe(0);
   // Un número sin código de país no se manda.
   await phone.fill('1234');
   await dialog.getByTestId('wa-pair-get').click();
@@ -92,6 +94,11 @@ for (const width of [1280, 390]) {
     await expect(page.getByRole('dialog').getByTestId('wa-pair-open')).toBeVisible({ timeout: 45_000 });
     await pair(page);
     await page.unroute('**/api/inbox/whatsapp**', holdQr);
+    // La primera vinculación: aparece la cuenta y el diálogo sigue abierto con "Vinculado" (antes la tarjeta se
+    // desmontaba y el diálogo se cerraba solo).
     await expect(page.getByRole('dialog').locator('.ib-ok')).toBeVisible({ timeout: 30_000 });
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByTestId('inbox-wa-card').first().getByTestId('inbox-wa-unlink')).toBeVisible();
   });
 }
