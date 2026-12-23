@@ -2319,7 +2319,8 @@ a.track-issue-link .track-status-glyph {
 @media (max-width: 599px) {
   /* En el teléfono la búsqueda ocupa su línea entera (antes compartía con Vistas guardadas y
      Display y el texto de ayuda quedaba en "Bu…"); los botones pasan a la línea de abajo. */
-  .track-filter-search { flex-wrap: wrap; justify-content: flex-end; }
+  /* row-gap: los botones (28px de alto) necesitan aire contra la búsqueda de arriba para tocarlos. */
+  .track-filter-search { flex-wrap: wrap; justify-content: flex-end; row-gap: 10px; }
   .track-filter-search > .track-search { flex: 1 1 100%; }
   .track-filter-search .track-display {
     flex-shrink: 0;
