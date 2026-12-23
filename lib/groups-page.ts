@@ -138,5 +138,8 @@ export async function loadChatPage(user: SessionUser, chatId: string) {
     caps: number ? PROVIDER_CAPS[number.provider] : PROVIDER_CAPS.cloud,
     sample: number?.provider === 'sample',
     ticketEmoji: settings.ticketEmoji,
+    // Un admin puede apagarle la IA de Lines a quien mira (Ajustes › Acceso): sin pestaña IA, Ayudame a escribir,
+    // resumen ni traducción.
+    aiOn: !viewer.noAi,
   };
 }

@@ -46,7 +46,7 @@ export async function GET(req: Request, ctx: Ctx) {
   // La pestaña AI: si hay IA (sin llamar a ningún modelo). La pide quien ve el chat.
   if (params.get('part') === 'ai') {
     const { linesAiState } = await import('@/lib/groups-insights');
-    return NextResponse.json({ ai: await linesAiState() });
+    return NextResponse.json({ ai: guard.viewer.noAi ? 'blocked' : await linesAiState() });
   }
   if (params.get('part') === 'deals') {
     try {

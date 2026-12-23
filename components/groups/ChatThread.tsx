@@ -212,6 +212,8 @@ export interface ThreadProps {
   /** Número de ejemplo: lo que se manda queda guardado y no sale a WhatsApp. */
   sample?: boolean;
   ticketEmoji: string;
+  /** false: un admin le apagó la IA de Lines a quien mira (Ajustes › Acceso). Sin el campo: encendida. */
+  aiOn?: boolean;
   pinned: MessageDto[];
   teams: Array<{ id: string; name: string }>;
 }
@@ -429,6 +431,8 @@ export default function ChatThread(props: ThreadProps) {
   const [reportBusy, setReportBusy] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [forwarding, setForwarding] = useState<MessageDto | MessageDto[] | null>(null);
+  // Un admin puede apagarle la IA de Lines a quien mira (Ajustes › Acceso): sin resumen, traducción ni Ayudame a escribir.
+  const aiOn = props.aiOn !== false;
   const [translateOn, setTranslateOn] = useState(false);
   const [translations, setTranslations] = useState<Record<string, { lang: string; text: string }>>({});
   const [translateError, setTranslateError] = useState('');
@@ -865,7 +869,7 @@ export default function ChatThread(props: ThreadProps) {
 
   // Traducción: lo que ya está en caché viene con el mensaje; lo demás se pide (una vez por mensaje).
   useEffect(() => {
-    if (!translateOn) return;
+    if (!translateOn || !aiOn) return;
     const cached: Record<string, { lang: string; text: string }> = {};
     const missing: string[] = [];
     for (const m of messages) {
@@ -888,9 +892,10 @@ export default function ChatThread(props: ThreadProps) {
       setTranslateError('');
       setTranslations((prev) => ({ ...prev, ...Object.fromEntries(res.data.translations.map((x) => [x.id, { lang: x.lang, text: x.text }])) }));
     });
-  }, [translateOn, messages, chat.id, locale, errText]);
+  }, [translateOn, aiOn, messages, chat.id, locale, errText]);
 
   function toggleTranslate() {
+    if (!aiOn) return;
     const next = !translateOn;
     setTranslateOn(next);
     setTranslateError('');
@@ -964,7 +969,7 @@ export default function ChatThread(props: ThreadProps) {
     focusComposer: () => inputRef.current?.focus(),
     resetKey: chat.id,
   });
-  const aiAllowed = mode === 'reply' && !editing && !leaving;
+  const aiAllowed = aiOn && mode === 'reply' && !editing && !leaving;
   // La respuesta sugerida de la pestaña AI del panel: va al campo (modo WhatsApp) con Deshacer; nunca se manda sola.
   // Editando un mensaje o con una nota interna a medio escribir no se pisa nada (el panel avisa): una nota nunca pasa
   // al campo de WhatsApp. Desde la solapa de nota vacía, Deshacer vuelve a ella. En el teléfono el panel tapa el
@@ -991,6 +996,7 @@ export default function ChatThread(props: ThreadProps) {
     mode,
     messages,
     translateOn,
+    aiOn,
     ai: aiAllowed ? ai : null,
     patchChat,
     setMode,
@@ -3053,8 +3059,12 @@ export default function ChatThread(props: ThreadProps) {
                       },
                     ]
                   : []),
-                { key: 'summary', glyph: <Sparkle size={18} />, label: t('thread.summary'), divider: true, onSelect: () => void summarize() },
-                { key: 'translate', glyph: <TranslateIcon size={18} />, label: translateOn ? t('thread.translateOff') : t('thread.translate'), onSelect: toggleTranslate },
+                ...(aiOn
+                  ? [
+                      { key: 'summary', glyph: <Sparkle size={18} />, label: t('thread.summary'), divider: true, onSelect: () => void summarize() },
+                      { key: 'translate', glyph: <TranslateIcon size={18} />, label: translateOn ? t('thread.translateOff') : t('thread.translate'), onSelect: toggleTranslate },
+                    ]
+                  : []),
                 ...(props.caps.fetchHistory ? [{ key: 'fetchMissing', glyph: <Retry size={18} />, label: t('thread.fetchMissing'), onSelect: () => void refreshMissing.run() }] : []),
                 // Exportar chat como WhatsApp (.txt, lib/chat-export-text.ts): solo admins, como en el menú de la fila.
                 ...(props.isAdmin && !props.sample
@@ -3571,6 +3581,7 @@ export default function ChatThread(props: ThreadProps) {
           caps={props.caps}
           me={props.me}
           isAdmin={props.isAdmin}
+          aiOn={aiOn}
           compact
           starredKey={starredKey}
           notesKey={notesKey}

@@ -1067,6 +1067,7 @@
     "not_editable": "Ya empezó a enviarse.",
     "invalid_number": "Elegí un número.",
     "ai_disabled": "La IA está desactivada en este workspace. Un admin puede activarla en los ajustes.",
+    "ai_blocked": "Un admin te desactivó la IA en Lines.",
     "quota_exceeded": "Se agotó la cuota de IA de este mes.",
     "no_messages": "No hay mensajes de los últimos días para resumir.",
     "whatsapp_403": "Su configuración de privacidad impide agregarlo. Mandale el link de invitación.",
@@ -1539,7 +1540,13 @@
     "maskIntro": "Los números se ven como +54 ••• 00 para los roles que elijas. El dueño del workspace siempre los ve.",
     "mask_member": "Ocultar a los miembros",
     "mask_admin": "Ocultar a los admins",
-    "maskNote": "También se ocultan en los CSV, la API, el servidor MCP y las notificaciones. Quien tiene los números ocultos no puede quitar ni promover miembros por teléfono."
+    "maskNote": "También se ocultan en los CSV, la API, el servidor MCP y las notificaciones. Quien tiene los números ocultos no puede quitar ni promover miembros por teléfono.",
+    "aiTitle": "IA sobre los chats",
+    "aiIntro": "Quién puede usar la IA en los chats de Lines: la pestaña IA, Ayudame a escribir, los resúmenes, la traducción, el resumen del día y el asistente con los chats de Lines.",
+    "ai_everyone": "Todos los que ven el chat",
+    "ai_admins": "Solo el dueño y los admins",
+    "ai_off": "Nadie",
+    "aiNote": "Lo que configura un admin sigue funcionando: la IA que marca preguntas y el agente que contesta chats tienen sus propios ajustes."
   },
   "audit": {
     "title": "Actividad",

@@ -28,14 +28,24 @@ export interface PlatformSettings {
   labelAccess: boolean;
   /** Roles que ven los teléfonos ocultos. */
   maskRoles: Array<'member' | 'admin'>;
+  /**
+   * Quién usa la IA sobre los chats de Lines (pestaña IA, Ayudame a escribir, resumen, traducir, resumen del día y el
+   * asistente con los chats de Lines): todos, solo dueño y admins, o nadie. Las automatizaciones que configura un
+   * admin (marcar preguntas, el agente que contesta) siguen con sus propios ajustes.
+   */
+  ai: LinesAiAccess;
 }
 
-export const DEFAULT_PLATFORM: PlatformSettings = { labelAccess: false, maskRoles: [] };
+export const LINES_AI_ACCESS = ['everyone', 'admins', 'off'] as const;
+export type LinesAiAccess = (typeof LINES_AI_ACCESS)[number];
+
+export const DEFAULT_PLATFORM: PlatformSettings = { labelAccess: false, maskRoles: [], ai: 'everyone' };
 
 export function normalizePlatform(raw: unknown): PlatformSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const roles = Array.isArray(r.maskRoles) ? r.maskRoles.filter((x): x is 'member' | 'admin' => x === 'member' || x === 'admin') : [];
-  return { labelAccess: r.labelAccess === true, maskRoles: [...new Set(roles)] };
+  const ai = (LINES_AI_ACCESS as readonly unknown[]).includes(r.ai) ? (r.ai as LinesAiAccess) : 'everyone';
+  return { labelAccess: r.labelAccess === true, maskRoles: [...new Set(roles)], ai };
 }
 
 export async function getPlatformSettings(ws: string): Promise<PlatformSettings> {
@@ -103,9 +113,18 @@ export interface GroupsViewer {
    * por equipo, y las de los grupos de líneas que le dieron. Admins y dueño ven todas.
    */
   linesScoped: boolean;
+  /** Un admin le apagó la IA sobre los chats de Lines (PlatformSettings.ai). Sin el campo: la puede usar. */
+  noAi?: boolean;
 }
 
-export function viewerFrom(ws: string, me: string, role: TeamRole, settings: PlatformSettings): GroupsViewer {
+/** ¿El ajuste de IA de Lines deja a este rol usarla? */
+export function linesAiAllowedFor(access: LinesAiAccess, role: TeamRole): boolean {
+  if (access === 'off') return false;
+  if (access === 'admins') return role === 'owner' || role === 'admin';
+  return true;
+}
+
+export function viewerFrom(ws: string, me: string, role: TeamRole, settings: Omit<PlatformSettings, 'ai'> & Partial<Pick<PlatformSettings, 'ai'>>): GroupsViewer {
   return {
     ws,
     me,
@@ -113,6 +132,7 @@ export function viewerFrom(ws: string, me: string, role: TeamRole, settings: Pla
     restricted: (settings.labelAccess && role === 'member') || role === 'guest',
     mask: role === 'guest' || (role !== 'owner' && settings.maskRoles.includes(role)),
     linesScoped: role === 'member' || role === 'guest',
+    noAi: !linesAiAllowedFor(settings.ai ?? 'everyone', role),
   };
 }
 

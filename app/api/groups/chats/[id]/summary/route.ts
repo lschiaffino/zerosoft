@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { summarizeChat } from '@/lib/groups-ai';
-import { chatGuard, groupsError, groupsSession, handleGroupsError, readJson } from '@/lib/groups-http';
+import { aiBlocked, chatGuard, groupsError, groupsSession, handleGroupsError, readJson } from '@/lib/groups-http';
 import { parseInsightRange } from '@/lib/wa-insights';
 import { linesChatAsk, linesChatInsights } from '@/lib/groups-insights';
 
@@ -21,6 +21,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const id = (await ctx.params).id;
   const guard = await chatGuard(s, id);
   if (guard instanceof NextResponse) return guard;
+  const blocked = aiBlocked(guard.viewer);
+  if (blocked) return blocked;
   const b = await readJson(req);
   const locale = b.locale === 'es' || b.locale === 'pt' ? b.locale : 'en';
   // { kind: 'ask', question, locale }: la pestaña IA, una pregunta sobre el chat (solo con lo que quien mira ve).

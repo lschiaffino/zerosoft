@@ -4327,7 +4327,9 @@
     "title": "Lines: Admin switch for the AI assistant per workspace",
     "description": "Periskope added admin controls for its AI Org Assistant (https://periskope.featurebase.app/changelog). Lines has the assistant that acts on chats with approval (lib/groups-ai.ts, lib/groups-agent.ts) but owners cannot turn it off for the workspace or limit it to some people. Teams that handle client data want to decide who can use AI over their chats. First scope: a switch in Lines settings, owner and admin only, that hides the AI tab and refuses the assistant routes for members when it is off.",
     "product": "groups",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-23-0257-lines-ai-access"
   },
   {
     "title": "Hiring: Show days in stage on pipeline cards and flag stalled candidates",
