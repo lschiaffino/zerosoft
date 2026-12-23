@@ -133,3 +133,18 @@ test('a 390 la cabecera del label entra en una línea sin scroll lateral', async
   await expect(star).toHaveAttribute('aria-pressed', 'true');
   await shots(page, 'label-390');
 });
+
+test('la banda de arriba nombra la página del label, no la portada de Track', async ({ page, request }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const label = await ok<{ id: string }>(request.post('/api/track/labels', { data: { name: `Band ${uid()}` } }));
+  const band = page.locator('.band-section-name');
+  await page.goto('/en/app/track');
+  await expect(band).toBeVisible();
+  const overview = (await band.textContent())?.trim();
+  expect(overview).toBeTruthy();
+  await page.goto(`/en/app/track/labels/${label.id}`);
+  await expect(page.getByTestId('tp-label-favorite')).toBeVisible();
+  await expect(band).toBeVisible();
+  await expect(band).not.toHaveText(overview!);
+});

@@ -597,7 +597,9 @@
 .tp-slack-actions .ui-help, .tp-side-slack .ui-help { margin: 0; }
 .tp-slack-actions .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-slack-error { color: var(--bad-ink); }
+/* Las reacciones de un update y de sus comentarios van alineadas con el texto (sin la sangría del avatar de los comentarios de issues). */
 .tp-reactions { margin-top: 2px; }
+.track-reactions.tp-reactions { padding-left: 0; }
 
 @media (max-width: 767px) {
   .tp-plans-table .tp-row { grid-template-columns: minmax(0, 1fr) auto; }

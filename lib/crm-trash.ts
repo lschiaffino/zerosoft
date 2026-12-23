@@ -14,7 +14,7 @@
  *   del esquema (se leen de SQLite, no hay que mantener una lista a mano), y
  *   las columnas que el DELETE pone en NULL (ON DELETE SET NULL);
  * - los tags del registro (los borra un trigger, no una FK);
- * - en empresas y deals, sus listas estáticas (crm_list_records, también por trigger);
+ * - en empresas, deals, tickets y leads, sus listas estáticas (crm_list_records, también por trigger);
  * - las actividades propias: las que solo apuntan a registros que se borran
  *   en la misma operación (las que además apuntan a otro registro vivo se
  *   quedan con él);
@@ -248,8 +248,8 @@ export async function trashRecords(
       if (tags.length) snap.tables.push({ table: 'crm_record_tags', rows: tags.map(encodeRow) });
     }
     if (actRef) {
-      // Las listas estáticas de empresas y deals (las borra un trigger, no una FK; las de contactos van por su FK).
-      if (entity === 'company' || entity === 'deal') {
+      // Las listas estáticas de empresas, deals, tickets y leads (las borra un trigger, no una FK; las de contactos van por su FK).
+      if (entity === 'company' || entity === 'deal' || entity === 'ticket' || entity === 'lead') {
         const inLists = (await db
           .prepare('SELECT r.* FROM crm_list_records r JOIN crm_lists l ON l.id = r.list_id WHERE r.record_id = ? AND l.user_id = ?')
           .all(id, userId)) as Row[];

@@ -8,12 +8,15 @@ import { optionHelpersFor } from '@/lib/crm-property-options';
 import { crmTranslations } from '@/lib/crm-property-labels';
 import { listIndustries, listPipelinesWithStages } from '@/lib/crm';
 import { listEntityOf, type ListEntity } from '@/lib/crm-list-shared';
-import { companyRuleFields, dealRuleFields, listRuleFields, type RuleField } from './listRuleFields';
+import { listTicketPipelines } from '@/lib/crm-tickets';
+import { CRM_TICKET_PRIORITIES } from '@/lib/crm-tickets-shared';
+import { listLeadStages } from '@/lib/crm-leads';
+import { companyRuleFields, dealRuleFields, leadRuleFields, listRuleFields, ticketRuleFields, type RuleField } from './listRuleFields';
 
 /**
  * Campos del filtro de listas dinámicas para la persona (server), por objeto:
  * sus owners, tags y listas estáticas del mismo objeto, y solo los campos
- * propios que puede ver. Sin `only`, los tres objetos (el formulario de
+ * propios que puede ver. Sin `only`, los cinco objetos (el formulario de
  * lista nueva deja elegir); con `only`, solo ese (el detalle de una lista).
  */
 export async function listFieldsByEntity(
@@ -71,6 +74,29 @@ export async function listFieldsByEntity(
       // Con varios pipelines, cada etapa lleva el nombre de su pipeline.
       stages: pipelines.flatMap((p) => p.stages.map((s) => ({ value: s.id, label: many ? `${p.name} › ${s.name}` : s.name }))),
       priorities: options.all('priority'),
+    });
+  }
+  if (want('tickets')) {
+    const pipelines = await listTicketPipelines(user.id);
+    const many = pipelines.length > 1;
+    out.tickets = ticketRuleFields({
+      t: tr,
+      owners,
+      staticLists: staticOf('tickets'),
+      customDefs: (await fieldAccessFor(viewer, 'tickets')).visible,
+      pipelines: pipelines.map((p) => ({ value: p.id, label: p.name })),
+      // Con varios pipelines, cada etapa lleva el nombre de su pipeline.
+      stages: pipelines.flatMap((p) => p.stages.map((s) => ({ value: s.id, label: many ? `${p.name} › ${s.name}` : s.name }))),
+      priorities: CRM_TICKET_PRIORITIES.map((v) => ({ value: v, label: tr(`tickets.priority.${v}`) })),
+    });
+  }
+  if (want('leads')) {
+    out.leads = leadRuleFields({
+      t: tr,
+      owners,
+      staticLists: staticOf('leads'),
+      customDefs: (await fieldAccessFor(viewer, 'leads')).visible,
+      stages: (await listLeadStages(user.id)).map((s) => ({ value: s.id, label: s.name })),
     });
   }
   return out;

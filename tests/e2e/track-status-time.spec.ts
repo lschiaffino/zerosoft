@@ -90,7 +90,7 @@ test('fila: propiedades compactas, orden por time in status y filtro "más de N 
   await expect.poll(() => order(page)).toEqual([s.old.id, s.fresh.id]);
   const oldRow = rows(page).filter({ hasText: s.old.identifier });
   await expect(oldRow.getByTestId('track-row-prop-status_time').locator('.track-row-prop-text')).toHaveText('10d');
-  await expect(oldRow.getByTestId('track-row-prop-status_time')).toHaveAttribute('title', `In ${s.todo.name} for 10d`);
+  await expect(oldRow.getByTestId('track-row-prop-status_time')).toHaveAttribute('title', `${s.todo.name} for 10d`);
   await expect(oldRow.getByTestId('track-row-prop-estimate').locator('.track-row-prop-text')).toHaveText('3');
   await expect(oldRow.getByTestId('track-row-prop-links').locator('.track-row-prop-text')).toHaveText('1');
   await expect(oldRow.getByTestId('track-row-prop-milestone')).toContainText('Beta');
@@ -135,7 +135,8 @@ test('issue: tiempo en el status actual y total por status; Esc cierra', async (
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/en/app/track/issues/${s.old.id}`, { waitUntil: 'networkidle' });
   const btn = page.getByTestId('track-issue-status-time');
-  await expect(btn).toHaveText(new RegExp(`In ${s.todo.name} for 10d`));
+  // El nombre del status va solo: "In Progress for 10d", no "In In Progress for 10d".
+  await expect(btn).toHaveText(new RegExp(`^${s.todo.name} for 10d`));
   await btn.click();
   await expect(btn).toHaveAttribute('aria-expanded', 'true');
   const list = page.getByTestId('track-issue-status-time-row');

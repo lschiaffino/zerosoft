@@ -92,6 +92,8 @@ export interface SqlCondition {
 export const CUSTOM_NAME = /^[A-Za-z0-9_\-]{1,100}$/;
 
 const ALIAS_ENTITY: Record<string, TagEntity> = { c: 'contact', co: 'company', d: 'deal' };
+/** Objeto de las listas estáticas de cada alias que guarda sus miembros en crm_list_records (los contactos van en crm_list_members). */
+const LIST_ALIAS_ENTITY: Record<string, string> = { co: 'companies', d: 'deals', t: 'tickets', l: 'leads' };
 
 const NUMBER_SQL: Record<string, string> = { eq: '=', neq: '!=', gt: '>', gte: '>=', lt: '<', lte: '<=' };
 
@@ -340,10 +342,10 @@ export function compileRule(ctx: FilterContext, rule: FilterCond): SqlCondition 
     const f = followingSql(alias, entity, ctx.viewerId);
     return { sql: op === 'true' ? f.sql : `NOT (${f.sql})`, args: f.args };
   }
-  // Miembro de una lista estática de su objeto (contactos, empresas o deals).
+  // Miembro de una lista estática de su objeto (contactos, empresas, deals, tickets o leads).
   if (rule.f === 'list') {
     if ((op !== 'is' && op !== 'isnot') || !values.length) return null;
-    const listEntity = alias === 'co' ? 'companies' : alias === 'd' ? 'deals' : null;
+    const listEntity = LIST_ALIAS_ENTITY[alias] ?? null;
     let cond: string;
     if (alias === 'c') {
       cond = `EXISTS (SELECT 1 FROM crm_list_members xlm JOIN crm_lists xl ON xl.id = xlm.list_id
