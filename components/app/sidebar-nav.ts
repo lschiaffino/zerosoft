@@ -201,6 +201,8 @@ export interface SidebarLabels {
     settings: string;
     /** Borradores (los chats con algo escrito sin mandar en esta pestaña). Opcional: los tests viejos no lo traen. */
     drafts?: string;
+    /** Enviados (los chats donde escribiste, por tu último mensaje). Opcional, como drafts. */
+    sent?: string;
   };
   /** analytics: opcional (los tests viejos arman labels sin esta clave). */
   voice: { meetings: string; dictation: string; newMeeting: string; analytics?: string };
@@ -935,6 +937,8 @@ export function buildNav(
             },
             // Los chats con un borrador sin mandar (la contraparte de Borradores de Inbox).
             ...(labels.groups.drafts ? [{ href: '/app/lines/drafts', label: labels.groups.drafts, active: at('/app/lines/drafts'), icon: 'notes' as const }] : []),
+            // Los chats donde escribiste (la contraparte de Enviados de Inbox).
+            ...(labels.groups.sent ? [{ href: '/app/lines/sent', label: labels.groups.sent, active: at('/app/lines/sent'), icon: 'check' as const }] : []),
             { href: '/app/lines/list', label: labels.groups.groups, active: at('/app/lines/list'), icon: 'groups' },
             { href: '/app/lines/contacts', label: labels.groups.contacts, active: at('/app/lines/contacts'), icon: 'contacts' },
             { href: '/app/lines/tickets', label: labels.groups.tickets, active: at('/app/lines/tickets'), icon: 'tasks' },

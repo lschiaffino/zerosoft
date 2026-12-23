@@ -63,6 +63,7 @@ import * as r_groups_recurring_id_5a1559 from "@/lib/routes/groups/recurring/[id
 import * as r_groups_rules_cc6d79 from "@/app/api/groups/rules/route";
 import * as r_groups_rules_id_59a856 from "@/lib/routes/groups/rules/[id]/route";
 import * as r_groups_sample_3d5284 from "@/app/api/groups/sample/route";
+import * as r_groups_sent_383fb0 from "@/app/api/groups/sent/route";
 import * as r_groups_settings_767928 from "@/app/api/groups/settings/route";
 import * as r_groups_starred_17231e from "@/app/api/groups/starred/route";
 import * as r_groups_stickers_1d09e1 from "@/app/api/groups/stickers/route";
@@ -144,6 +145,7 @@ export const routes: Record<string, unknown> = {
   "/api/groups/rules": r_groups_rules_cc6d79,
   "/api/groups/rules/[id]": r_groups_rules_id_59a856,
   "/api/groups/sample": r_groups_sample_3d5284,
+  "/api/groups/sent": r_groups_sent_383fb0,
   "/api/groups/settings": r_groups_settings_767928,
   "/api/groups/starred": r_groups_starred_17231e,
   "/api/groups/stickers": r_groups_stickers_1d09e1,
