@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-22',
+  lastReviewed: '2026-12-23',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -69,6 +69,14 @@ const parity: ProductParity = {
         'Linked like WhatsApp Web on our WhatsApp server: text, photos, audio, documents of any type, groups, delivery ticks and recent history. With chats in the list, the empty pane asks you to pick one even while WhatsApp is linking or disconnected, like Lines and WhatsApp Web. Tested with the fake provider and in use with a real account',
         'Vinculado como WhatsApp Web en nuestro servidor de WhatsApp: texto, fotos, audios, documentos de cualquier tipo, grupos, tildes de entrega e historial reciente. Con chats en la lista, el panel vacío pide elegir uno aunque el WhatsApp se esté vinculando o esté desconectado, como Lines y WhatsApp Web. Probado con el proveedor falso y en uso con una cuenta real',
         'Vinculado como o WhatsApp Web no nosso servidor de WhatsApp: texto, fotos, áudios, documentos de qualquer tipo, grupos, confirmações de entrega e histórico recente. Com conversas na lista, o painel vazio pede para escolher uma mesmo com o WhatsApp vinculando ou desconectado, como no Lines e no WhatsApp Web. Testado com o provedor falso e em uso com uma conta real',
+      ],
+    }),
+    row('wa-pairing-code', 'channels', ['Link a number with a code instead of the QR', 'Vincular un número con un código en vez del QR', 'Conectar um número com um código em vez do QR'], 'partial', {
+      competitorHas: false,
+      detail: [
+        'Next to the QR, Link with phone number instead: type the number of that phone, get the 8 character code and type it in WhatsApp on the phone, for when the phone is not in front of the screen. On our server, WAHA and Evolution API. Tested against a simulated gateway; not yet tried with real WhatsApp',
+        'Junto al QR, Vincular con el número de teléfono: se escribe el número de ese teléfono, se pide el código de 8 caracteres y se lo escribe en WhatsApp en el teléfono, para cuando el teléfono no está frente a la pantalla. En nuestro servidor, WAHA y Evolution API. Probado contra un gateway simulado; falta probarlo con WhatsApp real',
+        'Junto ao QR, Conectar com número de telefone: escreve-se o número desse celular, pede-se o código de 8 caracteres e digita-se no WhatsApp do celular, para quando o celular não está diante da tela. No nosso servidor, WAHA e Evolution API. Testado contra um gateway simulado; falta testar com WhatsApp real',
       ],
     }),
 

@@ -19,6 +19,7 @@ import DisplaySection from '@/components/chat-style/DisplaySection';
 import { useRefetchOnReturn } from '@/lib/use-refetch-on-return';
 import AutoRepliesPanel from '@/components/groups/AutoRepliesPanel';
 import ChatLinkPanel from '@/components/groups/ChatLinkPanel';
+import PairByPhone from '@/components/groups/wa/PairByPhone';
 import SavedMediaField, { SavedMediaTag, appendSavedMedia, type SavedMediaValue } from '@/components/ui/SavedMediaField';
 
 interface ConnectState {
@@ -123,6 +124,14 @@ export function WhatsappQrDialog({
               <li>{t('qr3')}</li>
             </ol>
             <p className="ib-help">{t('qrRefresh')}</p>
+            <PairByPhone
+              request={async (phone) => {
+                const qs = new URLSearchParams({ pair: '1' });
+                if (target) qs.set('account', target);
+                const r = await api<{ code: string }>(`/api/inbox/whatsapp?${qs}`, { method: 'POST', json: { phone } });
+                return r.ok && r.data.code ? { code: r.data.code } : { error: r.data.error ?? 'generic' };
+              }}
+            />
           </div>
         ) : (
           <div>

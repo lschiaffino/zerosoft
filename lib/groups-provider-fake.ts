@@ -641,6 +641,17 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       return state();
     },
     state,
+    /**
+     * Código para vincular desde el teléfono: 8 letras que salen del número (siempre el mismo para el mismo número).
+     * Pedirlo vuelve a esperar al teléfono, que "lo escribe" en un momento (como el QR).
+     */
+    async pairingCode(phone) {
+      const digits = phoneDigits(phone);
+      if (digits.length < 8 || digits.length > 15) throw new ProviderError('invalid_phone');
+      if (s.connectedAt === null) throw new ProviderError('not_connected');
+      s.connectedAt = Date.now();
+      return digits.slice(-8).padStart(8, '0').replace(/\d/g, (d) => 'ABCDEFGHJK'[Number(d)]);
+    },
     async disconnect() {
       s.connectedAt = null;
     },

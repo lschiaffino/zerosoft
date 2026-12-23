@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-12-22',
+  lastReviewed: '2026-12-23',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -96,6 +96,13 @@ const parity: ProductParity = {
         'Scan from the phone on our Evolution API server, or with your own WAHA or Evolution API gateway: the QR refreshes by itself, the status follows the phone and groups come in on connect. Tested against a simulated gateway; not yet tried with real WhatsApp',
         'Escanear desde el teléfono en nuestro servidor de Evolution API, o con tu propio gateway WAHA o Evolution API: el QR se actualiza solo, el estado sigue al teléfono y los grupos llegan al conectar. Probado contra un gateway simulado; falta probarlo con WhatsApp real',
         'Escanear pelo celular no nosso servidor de Evolution API, ou com seu próprio gateway WAHA ou Evolution API: o QR se atualiza sozinho, o status acompanha o telefone e os grupos chegam ao conectar. Testado contra um gateway simulado; falta testar com WhatsApp real',
+      ],
+    }),
+    row('pairing-code', 'numbers', ['Link a number with a code instead of the QR', 'Vincular un número con un código en vez del QR', 'Conectar um número com um código em vez do QR'], 'partial', {
+      detail: [
+        'Next to the QR, Link with phone number instead: type the number of that phone, get the 8 character code and type it in WhatsApp on the phone, for when the phone is not in front of the screen. On our server, WAHA and Evolution API. Tested against a simulated gateway; not yet tried with real WhatsApp',
+        'Junto al QR, Vincular con el número de teléfono: se escribe el número de ese teléfono, se pide el código de 8 caracteres y se lo escribe en WhatsApp en el teléfono, para cuando el teléfono no está frente a la pantalla. En nuestro servidor, WAHA y Evolution API. Probado contra un gateway simulado; falta probarlo con WhatsApp real',
+        'Junto ao QR, Conectar com número de telefone: escreve-se o número desse celular, pede-se o código de 8 caracteres e digita-se no WhatsApp do celular, para quando o celular não está diante da tela. No nosso servidor, WAHA e Evolution API. Testado contra um gateway simulado; falta testar com WhatsApp real',
       ],
     }),
     row('multi-number', 'numbers', ['Several numbers in one inbox', 'Varios números en una bandeja', 'Vários números em uma caixa'], 'have', {

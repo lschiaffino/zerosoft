@@ -562,6 +562,27 @@ export async function connectNumber(ws: string, id: string, origin?: string | nu
   }
 }
 
+/**
+ * Código para vincular la línea desde el teléfono en vez de escanear el QR: la sesión ya arrancó (connectNumber) y
+ * el teléfono es el de esa línea, con código de país. Una línea ya vinculada no lo necesita (409).
+ */
+export async function pairNumber(ws: string, id: string, phone: string): Promise<{ code: string }> {
+  const row = await getNumberRow(ws, id);
+  if (!row) throw new GroupsError('not_found', 404);
+  const digits = phoneDigits(phone);
+  if (digits.length < 8 || digits.length > 15) throw new GroupsError('invalid_phone', 400);
+  const provider = providerFor(row);
+  if (!provider.caps.pairing || !provider.pairingCode) throw new GroupsError('pairing_unsupported', 400);
+  try {
+    if ((await provider.state()).status === 'connected') throw new GroupsError('already_connected', 409);
+    return { code: await provider.pairingCode(digits) };
+  } catch (err) {
+    if (err instanceof GroupsError) throw err;
+    const code = providerErrorCode(err);
+    throw new GroupsError(code, code === 'invalid_phone' ? 400 : 502);
+  }
+}
+
 export async function refreshNumber(ws: string, id: string): Promise<ConnectState> {
   const row = await getNumberRow(ws, id);
   if (!row) throw new GroupsError('not_found', 404);

@@ -586,5 +586,26 @@
     "done": "{n, plural, =0 {Nada ficou sem ler} one {# conversa marcada como lida} other {# conversas marcadas como lidas}}",
     "more": "{n} conversas marcadas como lidas. Há mais: toque de novo.",
     "error": "Algumas conversas não puderam ser marcadas como lidas. Tente de novo."
+  },
+  "pairing": {
+    "toggle": "Conectar com número de telefone",
+    "phoneLabel": "Número de telefone desse WhatsApp",
+    "phoneHelp": "Com o código do país, como +55 11 95555 0000.",
+    "get": "Pedir código",
+    "again": "Pedir outro código",
+    "back": "Usar o código QR",
+    "codeLabel": "Código para digitar no celular",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "step1": "Abra o WhatsApp nesse celular.",
+    "step2": "Vá em Configurações, Dispositivos conectados, Conectar dispositivo.",
+    "step3": "Toque em Conectar com número de telefone e digite este código.",
+    "expires": "O código vale por alguns minutos. Se vencer, peça outro.",
+    "errors": {
+      "invalid_phone": "Escreva o número com o código do país, como +55 11 95555 0000.",
+      "already_connected": "Este número já está conectado.",
+      "pairing_unsupported": "Este servidor de WhatsApp só conecta com o código QR.",
+      "generic": "Não foi possível pedir o código. Tente de novo."
+    }
   }
 }
