@@ -131,6 +131,8 @@ test('initiative: sumar un plan, progreso y página', async ({ page, request }) 
   const planName = (await ok<{ plan: { name: string } }>(request.get(`/api/track/plans/${plan.id}`))).plan.name;
   const name = `Goal ${uid()}`;
   await page.goto('/en/app/track/initiatives', { waitUntil: 'networkidle' });
+  // "New initiative" va en la cabecera de la página, como "New project" en Projects.
+  await expect(page.locator('.ui-page-actions').getByTestId('tp-new-initiative')).toBeVisible();
   await page.getByTestId('tp-new-initiative').click();
   await page.getByTestId('tp-new-initiative-modal').getByLabel('Name').fill(name);
   await page.keyboard.press('Enter');

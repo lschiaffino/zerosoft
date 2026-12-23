@@ -837,14 +837,20 @@
     "objects": {
       "contacts": "Contactos",
       "companies": "Empresas",
-      "deals": "Deals"
+      "deals": "Deals",
+      "tickets": "Tickets",
+      "leads": "Leads"
     },
     "addCompanies": "Agregar empresas",
     "addDeals": "Agregar deals",
+    "addTickets": "Agregar tickets",
+    "addLeads": "Agregar leads",
     "company": "Empresa",
     "pipeline": "Pipeline",
     "staticEmptyCompanies": "Buscá empresas arriba para agregarlas.",
-    "staticEmptyDeals": "Buscá deals arriba para agregarlos."
+    "staticEmptyDeals": "Buscá deals arriba para agregarlos.",
+    "staticEmptyTickets": "Buscá tickets arriba para agregarlos.",
+    "staticEmptyLeads": "Buscá leads arriba para agregarlos."
   },
   "workflows": {
     "title": "Workflows",
@@ -3055,7 +3061,7 @@
     "createList": "Crear lista",
     "createTask": "Crear tarea",
     "viewLabel": "Vista",
-    "listsDesc": "Grupos de contactos, empresas o deals, armados a mano o con un filtro.",
+    "listsDesc": "Grupos de contactos, empresas, deals, tickets o leads, armados a mano o con un filtro.",
     "taskBuckets": "Tareas por fecha",
     "loading": "Cargando…",
     "noResults": "Sin resultados.",
@@ -4225,7 +4231,8 @@
       "daysSinceActivity": "Días desde la última actividad",
       "list": "Está en la lista",
       "createdDate": "Fecha de creación",
-      "tag": "Tag"
+      "tag": "Tag",
+      "status": "Estado"
     }
   },
   "companiesEnrich": {

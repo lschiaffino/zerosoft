@@ -4323,7 +4323,9 @@
     "title": "Lines: Scheduled exports of chats, tickets and tasks",
     "description": "Periskope shipped scheduled data exports (https://periskope.featurebase.app/changelog). Lines exports a chat as a WhatsApp text file and tables as CSV (app/api/groups/export/route.ts) but only on demand. A small team wants the week's tickets and tasks in their inbox every Monday without remembering to download them. First scope: a schedule (daily, weekly, monthly) per export in Lines settings that emails a CSV link to chosen people, claimed per run so it never repeats.",
     "product": "groups",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-23-1356-chat-scheduled-exports"
   },
   {
     "title": "Lines: Admin switch for the AI assistant per workspace",
