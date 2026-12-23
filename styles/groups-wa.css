@@ -1735,6 +1735,20 @@ div.wa-transcript-text p + p { margin-top: 0.6em; }
 @media (max-width: 1023px) { .wa-mention-pop { left: 8px; width: calc(100% - 16px); } }
 @media (prefers-reduced-motion: reduce) { .wa-mention-pop { animation: none; } }
 
+/* Respuestas rápidas (components/inbox/InstantReplies.tsx) sobre el campo de Lines, con los colores del chat; bajan de
+   línea en el teléfono. Las clases son las de Inbox, pero acá no se carga styles/inbox.css. */
+.wa-composer .wa-quick { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0 12px 6px; }
+.wa-composer .wa-quick .ib-quick-reply {
+  max-width: 100%; min-height: 32px; padding: 5px 10px; font: inherit; font-size: var(--wa-fs-ui, 0.875rem); line-height: 1.35; text-align: start;
+  color: var(--wa-text); background: var(--wa-panel); border: 1px solid var(--wa-border); border-radius: 8px; cursor: pointer;
+  overflow-wrap: anywhere; transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.wa-composer .wa-quick .ib-quick-reply:hover { background: var(--wa-hover, var(--wa-row-active)); }
+.wa-composer .wa-quick .ib-quick-reply:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
+.wa-composer .wa-quick .ib-quick-skel { width: 140px; max-width: 30%; height: 32px; border-radius: 8px; background: var(--wa-row-active); }
+.wa-composer .wa-quick .ib-quick-error { margin: 0; font-size: 0.75rem; display: flex; align-items: center; gap: 4px; color: var(--wa-text-2); }
+@media (prefers-reduced-motion: reduce) { .wa-composer .wa-quick .ib-quick-reply { transition: none; } }
+
 /*
  * Menús de acciones (⋯ del chat, flecha de la fila): tarjeta redondeada con sombra suave
  * e íconos de línea grises, como los de WhatsApp. El menú de adjuntar (círculos de color) no cambia.

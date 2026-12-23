@@ -683,6 +683,14 @@ const parity: ProductParity = {
         'Cole um JSON exportado de outra ferramenta, ou uma planilha (CSV ou células copiadas do Excel ou do Google Sheets com uma coluna de pasta e uma da conversa), e o assistente monta o plano das suas pastas e quais conversas vão em cada uma, só com as conversas que você vê. As que já estão em outra pasta ficam lá a menos que você peça para movê-las; você confirma antes de qualquer mudança. Não consegue criar conversas que ainda não estão numa linha. Testado com o modelo falso',
       ],
     }),
+    row('instant-reply', 'automation', ['Quick replies suggested by AI (Instant Reply)', 'Respuestas rápidas sugeridas por la IA (Instant Reply)', 'Respostas rápidas sugeridas pela IA (Instant Reply)'], 'have', {
+      competitorHas: false,
+      detail: [
+        'When the last message is from the customer, click into the empty message field (or reach it with Tab) and three short replies show above it, in the language of the chat; in a group they answer the last message someone else wrote. Click one, or press the up arrow, move with the arrows and press Enter, and it goes into the field to edit before sending. Nothing is sent on its own, opening a chat does not ask for them, they are asked once per message and never in an internal note. Same as in Inbox. Tested with the fake model',
+        'Cuando el último mensaje es del cliente, tocá el campo vacío (o llegá con Tab) y aparecen arriba tres respuestas cortas, en el idioma del chat; en un grupo responden al último mensaje que escribió otra persona. Hacé clic en una, o apretá la flecha arriba, movete con las flechas y apretá Enter, y queda en el campo para editarla antes de mandar. Nada sale solo, abrir un chat no las pide, se piden una vez por mensaje y nunca en una nota interna. Igual que en Inbox. Probado con el modelo falso',
+        'Quando a última mensagem é do cliente, toque no campo vazio (ou chegue com Tab) e aparecem acima três respostas curtas, no idioma da conversa; num grupo elas respondem à última mensagem que outra pessoa escreveu. Clique em uma, ou aperte a seta para cima, mova-se com as setas e aperte Enter, e ela vai para o campo para editar antes de enviar. Nada é enviado sozinho, abrir uma conversa não as pede, são pedidas uma vez por mensagem e nunca numa nota interna. Igual ao Inbox. Testado com o modelo falso',
+      ],
+    }),
     row('ai-drafts', 'automation', ['AI drafts and translation of replies', 'Borradores y traducción AI de respuestas', 'Rascunhos e tradução IA de respostas'], 'have', {
       detail: [
         "Help me write: describe the message and it is drafted from the chat, quick replies and the chat agent's knowledge or public Docs. Review it before it reaches the message field, refine it (shorter, longer, tone, grammar, your own change), translate it to the customer's language, insert it and undo. Tested with the fake model",

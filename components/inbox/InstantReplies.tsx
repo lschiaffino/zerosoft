@@ -15,8 +15,8 @@ import { api } from './api';
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ready'; options: string[] } | { kind: 'error' } | { kind: 'off' };
 
 const cache = new Map<string, string[]>();
-// Sin IA en el servidor: no se vuelve a pedir hasta recargar.
-let aiOff = false;
+// Sin IA en el servidor: no se vuelve a pedir hasta recargar (por app: Lines e Inbox tienen cada una la suya).
+const aiOff = new Set<string>();
 
 export default function InstantReplies({
   threadId,
@@ -25,6 +25,9 @@ export default function InstantReplies({
   onPick,
   onExit,
   className = '',
+  load,
+  ns = 'inbox.quickReplies',
+  testId = 'ib-quick',
 }: {
   threadId: string;
   lastKey: string;
@@ -33,10 +36,18 @@ export default function InstantReplies({
   /** Esc o flecha abajo sobre una opción: de vuelta al campo. */
   onExit?: () => void;
   className?: string;
+  /** Otro pedido (Lines: POST /api/groups/chats/<id>/draft con mode quick). Por defecto, el de Inbox. */
+  load?: () => Promise<{ ok: boolean; data: { options?: string[]; error?: string } }>;
+  /** Dónde están las frases (label, loading, pickHint, error, retry): Lines usa las suyas. */
+  ns?: 'inbox.quickReplies' | 'groups.instantReplies';
+  /** Prefijo de los data-testid (Lines: lines-quick). */
+  testId?: string;
 }) {
-  const t = useTranslations('inbox.quickReplies');
-  const key = `${threadId}:${lastKey}`;
-  const [state, setState] = useState<State>(() => (aiOff ? { kind: 'off' } : cache.has(key) ? { kind: 'ready', options: cache.get(key)! } : { kind: 'idle' }));
+  const t = useTranslations(ns);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const key = `${ns}:${threadId}:${lastKey}`;
+  const [state, setState] = useState<State>(() => (aiOff.has(ns) ? { kind: 'off' } : cache.has(key) ? { kind: 'ready', options: cache.get(key)! } : { kind: 'idle' }));
   const [attempt, setAttempt] = useState(0);
   const want = active && state.kind === 'idle';
   // El componente se desmonta (otro chat, otro último correo): la respuesta que llegue tarde no se usa.
@@ -56,22 +67,22 @@ export default function InstantReplies({
       return;
     }
     setState({ kind: 'loading' });
-    void api<{ options?: string[] }>('/api/inbox/ai', { method: 'POST', json: { action: 'quick', threadId } }).then((r) => {
+    void (loadRef.current ? loadRef.current() : api<{ options?: string[] }>('/api/inbox/ai', { method: 'POST', json: { action: 'quick', threadId } })).then((r) => {
       if (r.ok && Array.isArray(r.data.options)) cache.set(key, r.data.options);
       if (!mounted.current) return;
       if (r.ok && Array.isArray(r.data.options)) setState({ kind: 'ready', options: r.data.options });
       else if (r.data.error === 'ai_not_configured' || r.data.error === 'ai_disabled') {
-        aiOff = true;
+        aiOff.add(ns);
         setState({ kind: 'off' });
       } else setState({ kind: 'error' });
     });
-  }, [want, key, threadId, attempt]);
+  }, [want, key, threadId, attempt, ns]);
 
   if (!active || state.kind === 'off' || state.kind === 'idle') return null;
   if (state.kind === 'ready' && state.options.length === 0) return null;
 
   return (
-    <div className={`ib-quick${className ? ` ${className}` : ''}`} role="group" aria-label={t('label')} aria-busy={state.kind === 'loading' || undefined} data-testid="ib-quick-replies">
+    <div className={`ib-quick${className ? ` ${className}` : ''}`} role="group" aria-label={t('label')} aria-busy={state.kind === 'loading' || undefined} data-testid={`${testId}-replies`}>
       {state.kind === 'loading' && (
         <>
           <span className="sr-only" role="status">
@@ -84,8 +95,8 @@ export default function InstantReplies({
       )}
       {state.kind === 'ready' &&
         state.options.map((o, i) => (
-          <button key={i} type="button" className="ib-quick-reply" data-testid="ib-quick-reply" title={t('pickHint')} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(o)} onKeyDown={(e) => {
-            const all = [...(e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[data-testid="ib-quick-reply"]') ?? [])];
+          <button key={i} type="button" className="ib-quick-reply" data-testid={`${testId}-reply`} title={t('pickHint')} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(o)} onKeyDown={(e) => {
+            const all = [...(e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('.ib-quick-reply') ?? [])];
             const at = all.indexOf(e.currentTarget);
             if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
               e.preventDefault();
@@ -105,7 +116,7 @@ export default function InstantReplies({
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            data-testid="ib-quick-retry"
+            data-testid={`${testId}-retry`}
             onClick={() => {
               setState({ kind: 'idle' });
               setAttempt((n) => n + 1);

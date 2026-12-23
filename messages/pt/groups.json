@@ -137,6 +137,13 @@
     "closed": "Fechadas",
     "groups": "Grupos"
   },
+  "instantReplies": {
+    "label": "Respostas rápidas",
+    "loading": "Sugerindo respostas",
+    "pickHint": "Colocar esta resposta no campo para revisar antes de enviar",
+    "error": "Não foi possível sugerir respostas.",
+    "retry": "Tentar de novo"
+  },
   "thread": {
     "back": "Conversas",
     "groupMeta": "{n, plural, one {# membro} other {# membros}}",

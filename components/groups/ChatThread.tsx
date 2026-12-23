@@ -34,7 +34,8 @@ import { defaultReplyLine } from '@/lib/same-chat';
 import AiComposeBar, { AiComposeButton, AiComposeChip, PencilSparkle } from '@/components/ai/AiComposeBar';
 import { useComposeInsert } from '@/components/ai/compose-insert';
 import { useAiCompose, type ComposeAdapter } from '@/components/ai/useAiCompose';
-import { linesCompose } from './ai-compose';
+import { linesCompose, linesQuickReplies } from './ai-compose';
+import InstantReplies from '@/components/inbox/InstantReplies';
 import { useSlashMenu } from '@/components/ui/useSlashMenu';
 import { fetchSavedMedia } from '@/lib/saved-reply-media-client';
 import { SlashIcon } from '@/components/ui/SlashMenu';
@@ -443,6 +444,10 @@ export default function ChatThread(props: ThreadProps) {
   // Esc cierra la lista de "@" para esa mención (dónde empieza); se vuelve a abrir con otro "@".
   const [mentionClosedAt, setMentionClosedAt] = useState<number | null>(null);
   const [composerFocused, setComposerFocused] = useState(false);
+  // Respuestas rápidas (Instant Reply, como en Inbox): se piden cuando la persona toca el campo (un clic o Tab), no
+  // cuando el chat lo enfoca solo al abrirse, así abrir chats no le pide nada a la IA. Otro chat vuelve a empezar.
+  const [quickOn, setQuickOn] = useState(false);
+  useEffect(() => setQuickOn(false), [props.chat.id]);
   // Menciones de WhatsApp elegidas de la lista: etiqueta escrita → teléfono (con dos personas del mismo nombre, gana esta).
   const pickedWa = useRef(new Map<string, string>());
   const [pickedVersion, setPickedVersion] = useState(0);
@@ -972,6 +977,26 @@ export default function ChatThread(props: ThreadProps) {
     resetKey: chat.id,
   });
   const aiAllowed = aiOn && mode === 'reply' && !editing && !leaving;
+  // El último mensaje del chat (sin avisos ni notas): si es del cliente, las respuestas rápidas le contestan a ese.
+  // Uno borrado o que todavía sale no tiene respuestas.
+  const quickLast = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.direction !== 'in' && m.direction !== 'out') continue;
+      return isTempId(m.id) || m.deletedAt ? null : { id: m.id, fromMe: m.direction === 'out' };
+    }
+    return null;
+  }, [messages]);
+  const quickActive =
+    quickOn && aiAllowed && !props.sample && !!quickLast && !quickLast.fromMe && !text.trim() && !replyTo && !tray.items.length && !emojiOpen && !recording && !selecting && !chat.leftAt;
+  const pickQuick = (value: string) => {
+    setText(value);
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      el?.focus();
+      el?.setSelectionRange(value.length, value.length);
+    });
+  };
   // La respuesta sugerida de la pestaña AI del panel: va al campo (modo WhatsApp) con Deshacer; nunca se manda sola.
   // Editando un mensaje o con una nota interna a medio escribir no se pisa nada (el panel avisa): una nota nunca pasa
   // al campo de WhatsApp. Desde la solapa de nota vacía, Deshacer vuelve a ella. En el teléfono el panel tapa el
@@ -1315,6 +1340,15 @@ export default function ChatThread(props: ThreadProps) {
       e.preventDefault();
       openLater();
       return;
+    }
+    // Flecha arriba con el campo vacío: a las respuestas rápidas, si están.
+    if (e.key === 'ArrowUp' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && quickActive && !text) {
+      const first = e.currentTarget.closest('.gr-composer')?.querySelector<HTMLButtonElement>('[data-testid="lines-quick-reply"]');
+      if (first) {
+        e.preventDefault();
+        first.focus();
+        return;
+      }
     }
     // Flecha arriba con el campo vacío: editar tu último mensaje (o tu última nota, en esa pestaña), como en WhatsApp Web.
     if (isPlainArrowUp({ key: e.key, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey, isComposing: e.nativeEvent.isComposing }) && !text && !editing && !replyTo && !tray.items.length) {
@@ -3308,6 +3342,20 @@ export default function ChatThread(props: ThreadProps) {
               ))}
             </ul>
           )}
+          {quickLast && aiAllowed && !props.sample && (
+            <InstantReplies
+              key={quickLast.id}
+              threadId={chat.id}
+              lastKey={quickLast.id}
+              active={quickActive}
+              onPick={pickQuick}
+              onExit={() => inputRef.current?.focus()}
+              className="wa-quick"
+              ns="groups.instantReplies"
+              testId="lines-quick"
+              load={() => linesQuickReplies(chat.id)}
+            />
+          )}
           {sendError && (
             <p className="ui-error" role="alert">
               {sendError}
@@ -3431,6 +3479,10 @@ export default function ChatThread(props: ThreadProps) {
                 // Tocar afuera cierra la lista del "@" (elegir una opción no saca el foco: onMouseDown la frena).
                 onFocus={() => setComposerFocused(true)}
                 onBlur={() => setComposerFocused(false)}
+                onPointerDown={() => setQuickOn(true)}
+                onKeyUp={(e) => {
+                  if (e.key === 'Tab') setQuickOn(true);
+                }}
                 onKeyDown={onComposerKey}
                 placeholder={mode === 'note' ? t('thread.notePlaceholder') : tray.items.length ? t('wa.addCaption') : slash.placeholder(t('wa.typeMessage'))}
                 {...slash.inputProps}
