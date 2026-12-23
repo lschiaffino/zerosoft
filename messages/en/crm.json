@@ -3804,6 +3804,8 @@
     "search": "Search leads",
     "allStages": "All stages",
     "allOwners": "All owners",
+    "memberOfList": "Member of list",
+    "allLists": "All lists",
     "status": {
       "all": "All leads",
       "open": "Open",
@@ -3931,6 +3933,8 @@
     "allStages": "All stages",
     "allPriorities": "All priorities",
     "allOwners": "All owners",
+    "memberOfList": "Member of list",
+    "allLists": "All lists",
     "clearFilters": "Clear filters",
     "emptyTitle": "No tickets yet",
     "emptyBody": "Log a customer request as a ticket, move it through the pipeline and keep its notes, tasks and calls in one place.",

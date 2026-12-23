@@ -184,6 +184,8 @@ export interface LeadFilter {
   owner?: string;
   contactId?: string;
   companyId?: string;
+  /** Miembro de esta lista estática de leads (el filtro "Miembro de la lista" del índice). */
+  listId?: string;
   ownerScope?: OwnerScope;
   sort?: 'newest' | 'oldest' | 'name' | 'last_activity';
   page?: number;
@@ -224,6 +226,11 @@ function leadWhere(workspaceId: string, f: LeadFilter): { where: string; args: A
   if (f.owner) {
     where.push('l.owner_id = ?');
     args.push(f.owner);
+  }
+  if (f.listId) {
+    where.push(`EXISTS (SELECT 1 FROM crm_list_records xlr JOIN crm_lists xl ON xl.id = xlr.list_id
+      WHERE xlr.record_id = l.id AND xlr.list_id = ? AND xl.user_id = l.user_id AND xl.kind = 'static' AND xl.entity = 'leads')`);
+    args.push(f.listId);
   }
   // Filtrar por un contacto o una empresa que la persona no ve no trae nada (no confirma el vínculo).
   if (f.contactId) {
@@ -309,7 +316,7 @@ export interface LeadBoardStage extends CrmLeadStageRow {
 /** Board por etapa (hasta 100 leads por columna, por posición). */
 export async function listLeadsForBoard(
   workspaceId: string,
-  f: Pick<LeadFilter, 'q' | 'owner' | 'ownerScope'> = {},
+  f: Pick<LeadFilter, 'q' | 'owner' | 'ownerScope' | 'listId'> = {},
   db: Db = getDb(),
 ): Promise<LeadBoardStage[]> {
   const stages = await ensureLeadStages(workspaceId, {}, db);

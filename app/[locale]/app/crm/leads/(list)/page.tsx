@@ -21,6 +21,7 @@ import CrmLiveList from '@/components/crm/CrmLiveList';
 import { LeadNameLink, LeadsPreviewProvider } from '@/components/crm/LeadsPreview';
 import { resolveLeadCardLayout } from '@/lib/crm-layouts';
 import { fieldAccessFor, sessionFieldViewer } from '@/lib/crm-field-perms';
+import { listsForViewer } from '@/lib/crm-list-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,6 +62,9 @@ export default async function LeadsPage(props: {
   const sortParam = one(sp.sort) ?? '';
   const sort = (SORTS as readonly string[]).includes(sortParam) ? (sortParam as (typeof SORTS)[number]) : 'newest';
   const page = Number(one(sp.page) ?? '1') || 1;
+  // "Miembro de la lista": las listas estáticas de leads que la persona ve (otra id no filtra).
+  const staticLists = (await listsForViewer(sessionFieldViewer(user), scope, 'leads')).filter((l) => l.kind === 'static');
+  const listId = staticLists.some((l) => l.id === one(sp.list)) ? (one(sp.list) as string) : '';
 
   const db = getDb();
   const [owners, contactRows, companyRows] = await Promise.all([
@@ -74,11 +78,11 @@ export default async function LeadsPage(props: {
   ]);
   const ownerName = new Map(owners.map((o) => [o.value, o.label]));
   const query: Record<string, string> = Object.fromEntries(
-    Object.entries({ view: view === 'board' ? 'board' : '', q, stage: stageId, owner, status: status ?? '', sort: sort === 'newest' ? '' : sort }).filter(
+    Object.entries({ view: view === 'board' ? 'board' : '', q, stage: stageId, owner, list: listId, status: status ?? '', sort: sort === 'newest' ? '' : sort }).filter(
       ([, v]) => v,
     ),
   );
-  const hasFilters = !!(q || stageId || owner || status);
+  const hasFilters = !!(q || stageId || owner || status || listId);
   const contactName = (c: { first_name: string; last_name: string; email: string }) =>
     [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
 
@@ -106,7 +110,7 @@ export default async function LeadsPage(props: {
   // Leads en pantalla, en orden: la vista previa los recorre con ‹ › y j / k.
   let previewIds: string[] = [];
   if (view === 'board') {
-    const board = await listLeadsForBoard(user.id, { q: q || undefined, owner: owner || undefined, ownerScope: scope });
+    const board = await listLeadsForBoard(user.id, { q: q || undefined, owner: owner || undefined, listId: listId || undefined, ownerScope: scope });
     // Tarjetas del board (Ajustes › Ventas › Tarjetas del board): solo las propiedades personalizadas que la
     // tarjeta muestra y la persona ve viajan al navegador.
     const viewer = sessionFieldViewer(user);
@@ -158,6 +162,7 @@ export default async function LeadsPage(props: {
       stageId: stageId || undefined,
       owner: owner || undefined,
       status,
+      listId: listId || undefined,
       ownerScope: scope,
       sort,
       page,
@@ -201,7 +206,7 @@ export default async function LeadsPage(props: {
               </thead>
               <tbody>
                 {rows.map((l) => (
-                  <tr key={l.id}>
+                  <tr key={l.id} data-testid="lead-row" data-record-id={l.id}>
                     <td>
                       <LeadNameLink id={l.id} name={l.name} />
                       {l.deal_name && <span className="muted cell-sub">{t('leads.columns.deal')}: {l.deal_name}</span>}
@@ -287,6 +292,17 @@ export default async function LeadsPage(props: {
               value: owner,
               options: [{ value: '', label: t('leads.allOwners') }, ...owners],
             },
+            ...(staticLists.length
+              ? [
+                  {
+                    param: 'list',
+                    testId: 'leads-filter-list',
+                    label: t('leads.memberOfList'),
+                    value: listId,
+                    options: [{ value: '', label: t('leads.allLists') }, ...staticLists.map((l) => ({ value: l.id, label: l.name }))],
+                  },
+                ]
+              : []),
           ]}
         />
         {canExportCrm(user) && <ExportViewButton entity="leads" />}
