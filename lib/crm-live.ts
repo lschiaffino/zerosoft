@@ -12,7 +12,8 @@
  *   siquiera avisa que "algo cambió").
  * - Leads: el contacto, la empresa y el deal que no ve valen todos lo mismo.
  * - Ficha: además del registro, sus actividades visibles (activityScopeSql),
- *   sus tags y las asociaciones a registros que ve.
+ *   sus tags y las asociaciones a registros que ve. La de un lead, con su
+ *   contacto, empresa y deal enmascarados como en su lista.
  * - Ajustes (settingsSignature): los nombres propios de las propiedades y sus
  *   opciones, que cualquiera del workspace ya lee en Ajustes › Datos, y las
  *   propiedades propias que la persona ve (una oculta para ella no cuenta).
@@ -22,7 +23,7 @@
  */
 import { createHash } from 'node:crypto';
 import { getDb, type Db } from './db';
-import { activityScopeSql, canSeeRecord, listSalesTeams, ownerScopeSql, type OwnerScope } from './crm-visibility';
+import { activityScopeSql, canSeeOwner, canSeeRecord, listSalesTeams, ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { hiddenFieldsFor, isUnrestricted, listFieldPermissions, redactRow, visibleFieldDefinitions, type FieldViewer } from './crm-field-perms';
 import { maskPrivateRefs, PRIVATE_REFS } from './crm-record-scope';
 import { listPropertyLabels } from './crm-property-labels';
@@ -36,7 +37,7 @@ import { listAssociationLabels } from './crm-assoc-labels';
 
 export const LIVE_ENTITIES = ['contacts', 'companies', 'deals', 'leads'] as const;
 export type LiveEntity = (typeof LIVE_ENTITIES)[number];
-export type LiveKind = 'contact' | 'company' | 'deal';
+export type LiveKind = 'contact' | 'company' | 'deal' | 'lead';
 
 const TABLE: Record<LiveEntity, 'crm_contacts' | 'crm_companies' | 'crm_deals' | 'crm_leads'> = {
   contacts: 'crm_contacts',
@@ -46,9 +47,10 @@ const TABLE: Record<LiveEntity, 'crm_contacts' | 'crm_companies' | 'crm_deals' |
 };
 /** Leads: el contacto, la empresa y el deal que la persona no ve quedan en null con su marca, todos iguales. */
 const LEAD_LIVE_REFS = [PRIVATE_REFS.contact([]), PRIVATE_REFS.company([]), PRIVATE_REFS.deal([])] as const;
-/** Fichas con vivo (los leads tienen su lista en vivo, no ficha). */
-const RECORD_TABLE: Record<LiveKind, 'crm_contacts' | 'crm_companies' | 'crm_deals'> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' };
-export const KIND_ENTITY:Record<LiveKind, Exclude<LiveEntity, 'leads'>> = { contact: 'contacts', company: 'companies', deal: 'deals' };
+/** Fichas de contactos, empresas y deals (la del lead tiene su propia firma: leadRecordSignature). */
+type CoreKind = Exclude<LiveKind, 'lead'>;
+const RECORD_TABLE: Record<CoreKind, 'crm_contacts' | 'crm_companies' | 'crm_deals'> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' };
+export const KIND_ENTITY: Record<CoreKind, Exclude<LiveEntity, 'leads'>> = { contact: 'contacts', company: 'companies', deal: 'deals' };
 
 /** Filas a la vista que se firman una por una (más que esto solo cuenta la cantidad y lo último creado). */
 export const MAX_LIVE_IDS = 500;
@@ -126,6 +128,7 @@ export async function recordSignature(
   id: string,
   db: Db = getDb(),
 ): Promise<string | null> {
+  if (kind === 'lead') return leadRecordSignature(viewer, scope, id, db);
   const entity = KIND_ENTITY[kind];
   const table = RECORD_TABLE[kind];
   const ws = viewer.workspaceId;
@@ -149,6 +152,30 @@ export async function recordSignature(
   const assoc = await visibleAssociations(ws, kind, id, scope, db);
   const hiddenCompanies = kind !== 'deal' ? await unseenCompanies(ws, scope, [row], db) : new Set<string>();
   return hash([rowPrint(maskCompany(redactRow(row, hidden), hiddenCompanies)), Number(acts.n), acts.u, Number(tags.n), assoc]);
+}
+
+/**
+ * Firma de la ficha de un lead: el lead sin campos ocultos y con su contacto,
+ * empresa y deal enmascarados si la persona no los ve (como en su lista) y sus
+ * actividades visibles (los leads no llevan tags). null si no lo ve (mismo
+ * chequeo que la página).
+ */
+async function leadRecordSignature(viewer: FieldViewer, scope: OwnerScope, id: string, db: Db): Promise<string | null> {
+  const ws = viewer.workspaceId;
+  const row = (await db.prepare('SELECT * FROM crm_leads WHERE id = ? AND user_id = ?').get(id, ws)) as
+    | (Record<string, unknown> & { custom: string; owner_id: string | null })
+    | undefined;
+  if (!row || !canSeeOwner(scope, row.owner_id, ws)) return null;
+  const hidden = await hiddenFor(viewer, 'leads', db);
+  const [masked] = await maskPrivateRefs(ws, [redactRow(row, hidden)], LEAD_LIVE_REFS, scope, db);
+  const act = activityScopeSql('a', scope);
+  const acts = (await db
+    .prepare(
+      `SELECT COUNT(*) AS n, COALESCE(MAX(a.updated_at), '') AS u FROM crm_activities a
+       WHERE a.user_id = ? AND a.lead_id = ?${act.sql ? ` AND ${act.sql}` : ''}`,
+    )
+    .get(ws, id, ...act.args)) as { n: number; u: string };
+  return hash([rowPrint(masked as Record<string, unknown>), Number(acts.n), acts.u]);
 }
 
 function ws(viewer: FieldViewer): string {
