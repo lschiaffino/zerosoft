@@ -3564,7 +3564,7 @@ export default function ChatThread(props: ThreadProps) {
           ) : (
             <span>{t('wa.whatsappContact')}</span>
           )}
-          <button type="button" className="wa-icon-btn wa-details-close" onClick={() => setDetailsOpen(false)} aria-label={t('common.close')} title={t('common.close')}>
+          <button type="button" className="wa-icon-btn wa-details-close" onClick={() => setDetailsOpen(false)} aria-label={t('common.close')} title={t('common.close')} data-testid="wa-details-close">
             <Close size={18} />
           </button>
         </div>

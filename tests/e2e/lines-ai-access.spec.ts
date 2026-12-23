@@ -85,7 +85,10 @@ async function aiInChat(page: Page, chatId: string) {
   await ensureDetailsTab(page, 'info', () => page.locator('.gr-thread-head .wa-head-avatar').first().click());
   const aiTab = (await page.locator('[role="tab"][data-details-tab="ai"]:visible').count()) > 0;
   const write = (await page.getByTestId('ai-compose-open').count()) > 0;
-  if (page.viewportSize()!.width < 600) await page.keyboard.press('Escape');
+  // Por debajo de 1440 px el panel flota sobre el chat y tapa el ⋯ del encabezado: se cierra con su botón.
+  const close = page.getByTestId('wa-details-close');
+  if (await close.isVisible()) await close.click();
+  await expect(close).toBeHidden();
   const more = page.locator('.wa-head').getByRole('button', { name: 'More chat actions', exact: true });
   await more.click();
   const menu = page.getByRole('menu');
