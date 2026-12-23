@@ -138,7 +138,7 @@ describe('Lines: quién usa la IA sobre los chats', () => {
   it('el asistente pierde las herramientas de Lines para quien no puede usar la IA', async () => {
     const { w, ws } = await setup('lai-assistant');
     const member = asMember(w.owner, w.member);
-    const lines = (tools: Array<{ app?: string }>) => tools.filter((t) => t.app === 'groups').length;
+    const lines = (tools: Awaited<ReturnType<typeof toolsForSession>>) => tools.filter((t) => t.app === 'groups').length;
     expect(lines(await toolsForSession(member))).toBeGreaterThan(0);
     await updatePlatformSettings(ws, { ai: 'admins' });
     expect(lines(await toolsForSession(member))).toBe(0);
