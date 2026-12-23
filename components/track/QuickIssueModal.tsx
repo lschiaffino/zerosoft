@@ -317,7 +317,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
       }));
       setTemplateId('');
     },
-    [projects, fresh],
+    [projects, fresh, defaultAssignee],
   );
 
   // Aplicar una plantilla: precarga lo que tenga definido (el título y la
