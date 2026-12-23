@@ -12,7 +12,7 @@
  * ocultos. Por defecto 'all': quien ve un registro lo edita y lo borra, como
  * hasta ahora. Owners y admins hacen todo.
  *
- * Vale para contactos, empresas, deals y leads: sus propiedades, la etapa, el
+ * Vale para contactos, empresas, deals, leads y tickets: sus propiedades, la etapa, el
  * owner, la edición en masa, la combinación (merge) y el borrado, desde la app
  * y desde la API v1 (la key actúa como la persona que la creó).
  */
@@ -37,7 +37,7 @@ import {
 export const WRITE_LEVELS = ['all', 'team', 'mine', 'none'] as const;
 export type WriteLevel = (typeof WRITE_LEVELS)[number];
 export type WriteAction = 'edit' | 'delete';
-export type WriteEntity = 'contact' | 'company' | 'deal' | 'lead';
+export type WriteEntity = 'contact' | 'company' | 'deal' | 'lead' | 'ticket';
 
 const RANK: Record<WriteLevel, number> = { none: 0, mine: 1, team: 2, all: 3 };
 
@@ -119,6 +119,7 @@ export async function canWriteRecord(viewer: Viewer, action: WriteAction, entity
   const scope = await writeScopeFor(viewer, action);
   if (!scope) return true;
   if (entity === 'lead') return canSeeOwnedRow(viewer.workspaceId, 'crm_leads', id, scope);
+  if (entity === 'ticket') return canSeeOwnedRow(viewer.workspaceId, 'crm_tickets', id, scope);
   return canSeeEntity(viewer.workspaceId, entity, id, scope);
 }
 

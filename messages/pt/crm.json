@@ -2943,7 +2943,7 @@
         "mine": "Só os seus",
         "none": "Nenhum"
       },
-      "note": "Vale para contatos, empresas, negócios e leads, no app e com as chaves de API criadas por membros. Nunca mais do que veem. Excluir em massa continua só para admins."
+      "note": "Vale para contatos, empresas, negócios, leads e tickets, no app e com as chaves de API criadas por membros. Nunca mais do que veem. Excluir em massa continua só para admins."
     }
   },
   "assignment": {
