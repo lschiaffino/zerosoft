@@ -295,7 +295,7 @@ export interface SidebarLabels {
   /** Send (DocSend): documentos con links y espacios. */
   send: { documents: string; spaces: string; newDocument: string; analytics: string };
   /** Inbox (personal): WhatsApp y Gmail. */
-  inbox: { inbox: string; reply: string; waiting: string; internal?: string; shared?: string; snoozed: string; scheduled: string; drafts?: string; done: string; compose: string; analytics: string; contacts: string };
+  inbox: { inbox: string; reply: string; waiting: string; internal?: string; shared?: string; snoozed: string; scheduled: string; drafts?: string; sent?: string; done: string; compose: string; analytics: string; contacts: string };
   /** Calls (Gong): biblioteca, próximas, deals, preguntas. */
   calls: { library: string; upcoming: string; deals: string; ask: string; newCall: string; analytics: string };
   /** Time (Harvest): hoja de horas, proyectos y reportes. */
@@ -1146,6 +1146,8 @@ export function buildNav(
             { href: '/app/inbox/v/scheduled', label: l.scheduled, active: view('scheduled'), icon: 'send' },
             // Los chats con un borrador sin mandar (también los de la IA).
             ...(l.drafts ? [{ href: '/app/inbox/v/drafts', label: l.drafts, active: view('drafts'), icon: 'notes' as const }] : []),
+            // Los chats donde escribiste, por tu último mensaje (como Enviados de Gmail y Superhuman).
+            ...(l.sent ? [{ href: '/app/inbox/v/sent', label: l.sent, active: view('sent'), icon: 'check' as const }] : []),
             // Sacados de Inbox vive adentro de Archivados (components/inbox/RemovedList.tsx).
             { href: '/app/inbox/v/archived', label: l.done, active: view('done') || view('archived') || view('removed'), icon: 'archive' },
             { href: '/app/inbox/contacts', label: l.contacts, active: at('/app/inbox/contacts'), icon: 'contacts' },

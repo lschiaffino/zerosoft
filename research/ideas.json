@@ -4395,7 +4395,9 @@
     "title": "Inbox: Add a Sent view for emails and WhatsApp messages you wrote",
     "description": "Superhuman keeps a Sent split where every message you wrote can be reopened and followed up (https://help.superhuman.com/). Inbox has Drafts, Scheduled and Done views (components/inbox/nav.ts) but no Sent list, so finding what you told a customer last week means searching by name. First scope: a Sent view in the sidebar listing threads ordered by your last outgoing message, with the waiting-for-reply badge reused from the Waiting view.",
     "product": "inbox",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-23-1541-inbox-sent-view"
   },
   {
     "title": "Inbox: Choose which address an email reply is sent from",
