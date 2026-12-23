@@ -4307,7 +4307,9 @@
     "title": "Lines: Connect a number with a pairing code instead of a QR",
     "description": "Periskope lists a pairing code connection method in its 2026 changelog (https://periskope.featurebase.app/changelog), so a number can be linked from the phone without scanning a QR on another screen. Lines only offers the QR flow (components/groups/NumbersSettings.tsx, lib/groups-provider.ts). The person who owns the phone is often not at the computer, and typing 8 characters on the phone is easier than showing a QR over a video call. First scope: ask for the phone number, request the code from the gateway and show it with the steps to enter it in WhatsApp > Linked devices.",
     "product": "groups",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-23-0307-wa-pairing-code"
   },
   {
     "title": "Lines: Send contact cards (vCard) from a chat",

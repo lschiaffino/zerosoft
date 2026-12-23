@@ -586,5 +586,26 @@
     "done": "{n, plural, =0 {No queda nada sin leer} one {# chat marcado como leído} other {# chats marcados como leídos}}",
     "more": "{n} chats marcados como leídos. Hay más: volvé a tocarlo.",
     "error": "Algunos chats no se pudieron marcar como leídos. Probá de nuevo."
+  },
+  "pairing": {
+    "toggle": "Vincular con el número de teléfono",
+    "phoneLabel": "Número de teléfono de ese WhatsApp",
+    "phoneHelp": "Con el código de país, como +54 9 11 5555 0000.",
+    "get": "Pedir código",
+    "again": "Pedir otro código",
+    "back": "Usar el código QR",
+    "codeLabel": "Código para escribir en el teléfono",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "step1": "Abrí WhatsApp en ese teléfono.",
+    "step2": "Entrá en Ajustes, Dispositivos vinculados, Vincular un dispositivo.",
+    "step3": "Tocá Vincular con el número de teléfono y escribí este código.",
+    "expires": "El código sirve unos minutos. Si vence, pedí otro.",
+    "errors": {
+      "invalid_phone": "Escribí el número con el código de país, como +54 9 11 5555 0000.",
+      "already_connected": "Este número ya está vinculado.",
+      "pairing_unsupported": "Este servidor de WhatsApp solo vincula con el código QR.",
+      "generic": "No se pudo pedir el código. Probá de nuevo."
+    }
   }
 }

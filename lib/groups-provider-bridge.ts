@@ -510,6 +510,12 @@ export function wahaProvider(
   return {
     kind: 'waha',
     caps: PROVIDER_CAPS.waha,
+    async pairingCode(phone) {
+      const r = (await api(`/api/${session}/auth/request-code`, 'POST', { phoneNumber: phoneDigits(phone) })) as Json;
+      const code = String(r.code ?? '').trim();
+      if (!code) throw new ProviderError('provider_error');
+      return code;
+    },
     async connect(webhookUrl, headers) {
       const config = wahaConfig(webhookUrl, headers);
       try {
@@ -1748,6 +1754,13 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
   return {
     kind: 'evolution',
     caps: PROVIDER_CAPS.evolution,
+    /** /instance/connect con el número devuelve, además del QR, el código para vincular desde el teléfono. */
+    async pairingCode(phone) {
+      const r = (await api(`/instance/connect/${instance}?number=${phoneDigits(phone)}`)) as Json;
+      const code = String(r.pairingCode ?? '').trim();
+      if (!code) throw new ProviderError('provider_error');
+      return code;
+    },
     history,
     async connect(webhookUrl, headers) {
       const webhook = evolutionWebhook(webhookUrl, headers);

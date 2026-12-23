@@ -586,5 +586,26 @@
     "done": "{n, plural, =0 {Nothing left unread} one {# chat marked as read} other {# chats marked as read}}",
     "more": "{n} chats marked as read. There are more: run it again.",
     "error": "Some chats could not be marked as read. Try again."
+  },
+  "pairing": {
+    "toggle": "Link with phone number instead",
+    "phoneLabel": "Phone number of that WhatsApp",
+    "phoneHelp": "With the country code, like +54 9 11 5555 0000.",
+    "get": "Get code",
+    "again": "Get a new code",
+    "back": "Use the QR code",
+    "codeLabel": "Code to type on the phone",
+    "copy": "Copy",
+    "copied": "Copied",
+    "step1": "Open WhatsApp on that phone.",
+    "step2": "Go to Settings, Linked devices, Link a device.",
+    "step3": "Tap Link with phone number instead and type this code.",
+    "expires": "The code works for a few minutes. If it expires, get a new one.",
+    "errors": {
+      "invalid_phone": "Write the number with its country code, like +54 9 11 5555 0000.",
+      "already_connected": "This number is already linked.",
+      "pairing_unsupported": "This WhatsApp server only links with the QR code.",
+      "generic": "The code could not be requested. Try again."
+    }
   }
 }

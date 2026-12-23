@@ -19,6 +19,7 @@ import DisplaySection from '@/components/chat-style/DisplaySection';
 import { useRefetchOnReturn } from '@/lib/use-refetch-on-return';
 import AutoRepliesPanel from '@/components/groups/AutoRepliesPanel';
 import ChatLinkPanel from '@/components/groups/ChatLinkPanel';
+import PairByPhone from '@/components/groups/wa/PairByPhone';
 import SavedMediaField, { SavedMediaTag, appendSavedMedia, type SavedMediaValue } from '@/components/ui/SavedMediaField';
 
 interface ConnectState {
@@ -123,6 +124,14 @@ export function WhatsappQrDialog({
               <li>{t('qr3')}</li>
             </ol>
             <p className="ib-help">{t('qrRefresh')}</p>
+            <PairByPhone
+              request={async (phone) => {
+                const qs = new URLSearchParams({ pair: '1' });
+                if (target) qs.set('account', target);
+                const r = await api<{ code: string }>(`/api/inbox/whatsapp?${qs}`, { method: 'POST', json: { phone } });
+                return r.ok && r.data.code ? { code: r.data.code } : { error: r.data.error ?? 'generic' };
+              }}
+            />
           </div>
         ) : (
           <div>
@@ -770,9 +779,17 @@ export default function InboxSettings({
           {t('accounts')}
         </h2>
         <div className="ib-cards">
-          {was.length === 0 && <WhatsappCard account={undefined} available={state.available.whatsapp} onChange={() => void reload()} />}
-          {was.map((a, i) => (
-            <WhatsappCard key={a.id} account={a} available={state.available.whatsapp} canAdd={canAddWa && a.id === lastLinked?.id} showPrivacy={i === 0} onChange={() => void reload()} />
+          {/* Una sola lista y la primera tarjeta con la misma clave con y sin cuenta: al vincular por primera vez la
+              cuenta aparece y la tarjeta (con el diálogo abierto, que muestra "Vinculado") no se desmonta. */}
+          {(was.length ? was : [undefined]).map((a, i) => (
+            <WhatsappCard
+              key={i === 0 || !a ? 'wa-first' : a.id}
+              account={a}
+              available={state.available.whatsapp}
+              canAdd={!!a && canAddWa && a.id === lastLinked?.id}
+              showPrivacy={i === 0}
+              onChange={() => void reload()}
+            />
           ))}
           <EmailCard provider="gmail" accounts={gmail} available={state.available.gmail} onChange={() => void reload()} />
           <EmailCard provider="outlook" accounts={outlookAccounts} available={!!state.available.outlook} onChange={() => void reload()} />
