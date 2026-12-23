@@ -4,6 +4,7 @@ import SettingsSearch from '@/components/app/SettingsSearch';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import InternalContactsPanel from '@/components/groups/InternalContacts';
+import ScheduledExportsPanel from '@/components/groups/ScheduledExportsPanel';
 import { Link, useRouter } from '@/i18n/navigation';
 import { AUTO_REMIND_DAYS } from '@/lib/inbox/auto-remind-days';
 import { AWAY_TEXT_MAX, awayDayLabel, dayEndIso, dayStartIso, isoToDay } from '@/lib/inbox/away-rules';
@@ -731,6 +732,7 @@ export default function InboxSettings({
 }) {
   const t = useTranslations('inbox.settings');
   const ti = useTranslations('groups.wa.internal');
+  const te = useTranslations('groups.wa.exports');
   const th = useTranslations('inbox.help');
   const router = useRouter();
   const [state, setState] = useState(initial);
@@ -811,6 +813,10 @@ export default function InboxSettings({
         outlookConnected={state.accounts.some((a) => a.kind === 'gmail' && a.mail === 'outlook' && a.status === 'connected')}
         onDone={reloadQuiet}
       />
+      {/* Exportaciones programadas (lib/chat-exports.ts): sus chats o sus mensajes, por mail a la persona. */}
+      <section className="ib-section" id="exports" aria-label={te('title')} data-setting="inbox-exports">
+        <ScheduledExportsPanel app="inbox" />
+      </section>
       {/* Contactos internos del workspace (lib/internal-contacts.ts): los mismos que en Lines; los cambian los admins. */}
       <section className="ib-section" id="internal" aria-label={ti('title')} data-setting="inbox-internal">
         {canManageInternal ? (

@@ -20,6 +20,7 @@ import { NewPlanModal, type PlansMeta } from './PlansList';
 import { projectPath } from '@/lib/track-routes';
 import TitleInput from '@/components/ui/TitleInput';
 import FavoriteStar from './FavoriteStar';
+import { NEW_INITIATIVE_EVENT } from './NewInitiativeButton';
 
 /** Initiatives: lista con salud, plans activos (color por salud), responsable, fecha y progreso. */
 export function InitiativesList() {
@@ -49,13 +50,15 @@ export function InitiativesList() {
     void load();
   }, [load]);
 
+  // "Nueva initiative" vive en la cabecera de la página (NewInitiativeButton), como en Projects.
+  useEffect(() => {
+    const onNew = () => setCreating(true);
+    window.addEventListener(NEW_INITIATIVE_EVENT, onNew);
+    return () => window.removeEventListener(NEW_INITIATIVE_EVENT, onNew);
+  }, []);
+
   return (
     <>
-      <div className="tp-toolbar">
-        <button type="button" className="btn btn-sm btn-primary tp-toolbar-end" onClick={() => setCreating(true)} data-testid="tp-new-initiative">
-          {t('initiatives.new')}
-        </button>
-      </div>
       {rows === null ? (
         <LoadingRows />
       ) : failed ? (

@@ -167,3 +167,67 @@ export function dealRuleFields(opts: ObjectRuleOpts & { pipelines: Option[]; sta
     ...sharedTail(opts),
   ];
 }
+
+/** Lo que piden los campos de las listas de tickets y de leads (no tienen tags ni fechas de actividad). */
+type OwnedRuleOpts = Omit<ObjectRuleOpts, 'tags'>;
+
+/** Campos propios y "Miembro de la lista" (tickets y leads). */
+function ownedTail(opts: OwnedRuleOpts): RuleField[] {
+  const { t } = opts;
+  return [
+    ...customBuilderFields(opts.customDefs, { yes: t('common.yes'), no: t('common.no') }, opts.owners).map((f) => ({ ...f, group: 'custom' as const })),
+    ...(opts.staticLists.length
+      ? [{ group: 'activity' as const, key: 'list', label: t('listFilters.fields.list'), type: 'select' as const, options: opts.staticLists }]
+      : []),
+  ];
+}
+
+/**
+ * Campos del filtro de una lista dinámica de tickets (de todos sus pipelines).
+ * Las claves son las de TICKET_LIST_FIELDS en lib/crm.ts.
+ */
+export function ticketRuleFields(opts: OwnedRuleOpts & { pipelines: Option[]; stages: Option[]; priorities: Option[] }): RuleField[] {
+  const { t } = opts;
+  const pipeline: RuleField[] =
+    opts.pipelines.length > 1 ? [{ group: 'props', key: 'pipeline', label: t('tickets.form.pipeline'), type: 'select', options: opts.pipelines }] : [];
+  return [
+    { group: 'props', key: 'name', label: t('tickets.form.name'), type: 'text' },
+    { group: 'props', key: 'description', label: t('tickets.form.description'), type: 'text' },
+    ...pipeline,
+    { group: 'props', key: 'stage', label: t('tickets.form.stage'), type: 'select', options: opts.stages },
+    {
+      group: 'props',
+      key: 'status',
+      label: t('listFilters.fields.status'),
+      type: 'select',
+      options: (['open', 'closed'] as const).map((v) => ({ value: v, label: t(`tickets.stageKinds.${v}`) })),
+    },
+    { group: 'props', key: 'priority', label: t('tickets.form.priority'), type: 'select', options: opts.priorities },
+    { group: 'props', key: 'owner', label: t('tickets.form.owner'), type: 'select', options: opts.owners },
+    { group: 'props', key: 'created', label: t('listFilters.fields.createdDate'), type: 'date' },
+    { group: 'props', key: 'closedAt', label: t('tickets.columns.closed'), type: 'date' },
+    ...ownedTail(opts),
+  ];
+}
+
+/**
+ * Campos del filtro de una lista dinámica de leads. Las claves son las de
+ * LEAD_LIST_FIELDS en lib/crm.ts.
+ */
+export function leadRuleFields(opts: OwnedRuleOpts & { stages: Option[] }): RuleField[] {
+  const { t } = opts;
+  return [
+    { group: 'props', key: 'name', label: t('leads.form.name'), type: 'text' },
+    { group: 'props', key: 'stage', label: t('leads.form.stage'), type: 'select', options: opts.stages },
+    {
+      group: 'props',
+      key: 'status',
+      label: t('listFilters.fields.status'),
+      type: 'select',
+      options: (['open', 'qualified', 'disqualified'] as const).map((v) => ({ value: v, label: t(`leads.stageKinds.${v}`) })),
+    },
+    { group: 'props', key: 'owner', label: t('leads.form.owner'), type: 'select', options: opts.owners },
+    { group: 'props', key: 'created', label: t('listFilters.fields.createdDate'), type: 'date' },
+    ...ownedTail(opts),
+  ];
+}
