@@ -43,7 +43,7 @@ async function saved(request: APIRequestContext): Promise<{ order: string[]; fol
   return (await (await request.get('/api/track/favorites')).json()) as { order: string[]; folders: Folder[] };
 }
 
-const side = (page: Page) => page.locator('#side-branch');
+const side = (page: Page) => page.locator('#side-branch-favorites');
 const row = (page: Page, key: string): Locator => side(page).locator(`[data-testid="track-branch-fav-row"][data-fav-key="${key}"]`);
 const folders = (page: Page) => side(page).getByTestId('track-branch-folder');
 const menu = (page: Page) => page.getByTestId('context-menu');
@@ -89,6 +89,16 @@ test('crear, llenar, plegar, renombrar y borrar carpetas de Favoritos', async ({
   await page.goto('/en/app/track');
   await expect(side(page).getByTestId('track-branch-fav-row')).toHaveCount(3, { timeout: 120_000 });
   await expect(folders(page)).toHaveCount(0);
+
+  // Favoritos es su propia sección, arriba de "Your teams" (antes colgaba debajo de ese título),
+  // con el título alineado al de las otras secciones.
+  const favTitle = side(page).locator('.track-branch-fav-title');
+  const teamsTitle = page.locator('.side-group:has(#side-branch) > .side-section');
+  await expect(page.locator('#side-branch').getByTestId('track-branch-fav-row')).toHaveCount(0);
+  const favBox = (await side(page).boundingBox())!;
+  const teamsBox = (await teamsTitle.boundingBox())!;
+  expect(favBox.y + favBox.height).toBeLessThanOrEqual(teamsBox.y + 1);
+  expect(Math.abs((await favTitle.boundingBox())!.x - teamsBox.x)).toBeLessThanOrEqual(1);
 
   // Pasar el mouse muestra el ⋯ sin cambiar el ancho del título (hover estable).
   const title = row(page, C).locator('.docs-tree-title');
@@ -178,7 +188,7 @@ test('crear, llenar, plegar, renombrar y borrar carpetas de Favoritos', async ({
   await more.click();
   await expect(menu(page)).toBeVisible();
   await expect(more).toHaveAttribute('aria-expanded', 'true');
-  await side(page).locator('.track-branch-fav-head .track-branch-section').click();
+  await side(page).locator('.track-branch-fav-head .track-branch-fav-title').click();
   await expect(menu(page)).toHaveCount(0);
 
   // Renombrar y Esc: el nombre no cambia.

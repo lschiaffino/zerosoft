@@ -78,7 +78,7 @@ test('página del label desde Ajustes, estrella a Favoritos y grupos', async ({ 
 
   // La estrella lo suma a Favoritos, marcado como abierto.
   const star = page.getByTestId('tp-label-favorite');
-  const fav = page.locator(`#side-branch [data-testid="track-branch-favorite-label"][data-id="${s.bug.id}"]`);
+  const fav = page.locator(`#side-branch-favorites [data-testid="track-branch-favorite-label"][data-id="${s.bug.id}"]`);
   await expect(star).toHaveAttribute('aria-pressed', 'false');
   await star.click();
   await expect(star).toHaveAttribute('aria-pressed', 'true');

@@ -8,6 +8,9 @@ import { featuredApps, type WorkspaceMode } from '@/lib/workspace-mode';
 /** Resumen de Link (antes vivía en /app, que ahora es el inicio de la plataforma). */
 export const LINK_OVERVIEW_HREF = '/app/links/overview';
 
+/** Hueco del sidebar donde Track cuelga sus Favoritos (una sección aparte, antes de "Your teams"). */
+export const TRACK_FAVORITES_SLOT = 'side-branch-favorites';
+
 /**
  * Navegación del sidebar de la app, en datos puros (sin React) para poder
  * testearla: qué ítems muestra cada producto, cuál está activo y qué ofrece
@@ -335,6 +338,8 @@ export interface NavItem {
   branch?: boolean;
   /** Solo el hueco del árbol, sin el ítem (Track lista los teams directo bajo "Your teams"). */
   branchOnly?: boolean;
+  /** Id de un hueco extra (por defecto `side-branch`): Track cuelga sus Favoritos en su propia sección. */
+  branchSlot?: string;
   /** Anclaje de un tour guiado (data-tour, ver lib/tours). */
   tour?: string;
   /** App en construcción: el sidebar le suma la marca "pronto". */
@@ -767,6 +772,13 @@ export function buildNav(
               : []),
             // Todos los issues del workspace: no se marca dentro de un issue (ahí se marca su team).
             { href: '/app/track/issues', label: labels.track.issues, active: pathname === '/app/track/issues', icon: 'tasks', tour: 'track-issues' },
+          ],
+        },
+        {
+          // Favoritos en su propia sección, antes de los teams, como en Linear: TrackBranch pone el
+          // título y el árbol en este hueco solo si hay favoritos (vacío, el hueco no se ve).
+          items: [
+            { href: '/app/track', label: labels.track.overview, active: false, icon: 'lists', branch: true, branchOnly: true, branchSlot: TRACK_FAVORITES_SLOT },
           ],
         },
         {
