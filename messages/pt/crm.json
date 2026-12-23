@@ -1876,6 +1876,7 @@
     "invalid_queue": "Essa fila não existe ou você não pode vê-la.",
     "too_many": "Este workspace atingiu o limite.",
     "too_many_tasks": "Dá para criar tarefas para até 200 registros por vez. Restrinja a visualização e tente de novo.",
+    "too_many_to_enroll": "Dá para inscrever até 500 contatos por vez. Restrinja a visualização e tente de novo.",
     "invalid_option": "Esse valor não é uma opção ativa desta propriedade. Recarregue a página para ver as opções atuais.",
     "lead_rule_skip": "O pipeline de leads não deixa pular etapas. Mova o lead uma etapa por vez, ou peça a um admin.",
     "lead_rule_backward": "O pipeline de leads não deixa um lead voltar de uma etapa que já alcançou. Se precisar mudar, peça a um admin.",
