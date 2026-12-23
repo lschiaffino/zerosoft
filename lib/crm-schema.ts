@@ -586,9 +586,11 @@ export const associationSchema = z.object({
    * clave de fábrica o `custom:<id>` (lib/crm-assoc-labels.ts lo valida).
    */
   label: z.string().trim().max(80).nullish(),
+  /** Varias etiquetas (como HubSpot): reemplaza la lista entera ([] = ninguna); gana sobre `label`. */
+  labels: z.array(z.string().trim().min(1).max(80)).max(10).nullish(),
 });
 
-export const associationRemoveSchema = associationSchema.omit({ primary: true, label: true });
+export const associationRemoveSchema = associationSchema.omit({ primary: true, label: true, labels: true });
 
 // ---------- Tags ----------
 

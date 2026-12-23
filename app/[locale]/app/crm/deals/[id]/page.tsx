@@ -34,7 +34,7 @@ import {
   setDealContactLabel,
   setDealCompanyLabel,
 } from '@/components/crm/associationActions';
-import { assocLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocLabelOptions, assocLabelsOf, listAssociationLabels } from '@/lib/crm-assoc-labels';
 import DealStagePanel from '@/components/crm/DealStagePanel';
 import { editRuleForViewer, editRuleOf, pipelineRulesOf } from '@/lib/crm-pipeline-rules';
 import { editorTeams } from '@/lib/crm-object-rules';
@@ -753,7 +753,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
             name: contactName(c),
             href: `/app/crm/contacts/${c.id}`,
             meta: c.email || undefined,
-            label: c.assoc_label,
+            labels: assocLabelsOf(c.assoc_label, c.assoc_labels),
           }))}
           onSetLabel={contactLabelOptions.length ? setDealContactLabel.bind(null, deal.id) : undefined}
           labelOptions={contactLabelOptions.length ? contactLabelOptions : undefined}
@@ -783,7 +783,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
             href: `/app/crm/companies/${c.id}`,
             meta: c.domain || undefined,
             primary: !!c.is_primary,
-            label: c.assoc_label,
+            labels: assocLabelsOf(c.assoc_label, c.assoc_labels),
           }))}
           onSetLabel={companyLabelOptions.length ? setDealCompanyLabel.bind(null, deal.id) : undefined}
           labelOptions={companyLabelOptions.length ? companyLabelOptions : undefined}
