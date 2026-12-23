@@ -136,7 +136,7 @@ test('Lines: el menú del mensaje con un ícono en cada opción', async ({ page,
     await eachLook(page, baseURL!, async (tag) => {
       await page.goto(`/en/app/lines/inbox/${chatId}`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('textarea.wa-input:visible')).toBeVisible({ timeout: 90_000 });
-      await checkMessageMenu(page, page.locator('.gr-msg-in:visible').last(), `lines-${tag}-in`, ['reply', 'react', 'copy', 'report', 'hide', 'select']);
+      await checkMessageMenu(page, page.locator('.gr-msg-in:visible').last(), `lines-${tag}-in`, ['reply', 'react', 'copy', 'report', 'delete', 'select']);
       await checkMessageMenu(page, page.locator('.gr-msg-out:visible').last(), `lines-${tag}-out`, ['info', 'reply', 'copy', 'select']);
     });
   } finally {
@@ -163,7 +163,7 @@ test('Inbox: el menú del mensaje con un ícono en cada opción', async ({ page,
   await eachLook(page, baseURL!, async (tag) => {
     await page.goto(`/en/app/inbox?t=${threadId}`, { waitUntil: 'networkidle' });
     await expect(field).toBeVisible({ timeout: 90_000 });
-    await checkMessageMenu(page, thread.locator('.gr-msg-in').last(), `inbox-${tag}-in`, ['reply', 'react', 'copy', 'report', 'hide', 'select']);
+    await checkMessageMenu(page, thread.locator('.gr-msg-in').last(), `inbox-${tag}-in`, ['reply', 'react', 'copy', 'report', 'delete', 'select']);
     await checkMessageMenu(page, thread.locator('.gr-msg-out').last(), `inbox-${tag}-out`, ['info', 'reply', 'copy', 'select']);
   });
 });

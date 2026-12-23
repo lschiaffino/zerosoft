@@ -9,6 +9,7 @@ import LeftGroupBar from '@/components/groups/wa/LeftGroupBar';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useKeyShortcut } from '@/components/app/QuickModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import DeleteMessageDialog from '@/components/groups/wa/DeleteMessageDialog';
 import type { ChatDto, ChatPresence, GroupsPerson, LabelDto, MemberDto, MessageDto, PropertyDef, QuickReply } from '@/lib/groups';
 import type { ProviderCaps } from '@/lib/groups-provider';
 import { findMentionHits, mentionQueryAt, mentionSegments, mentionSuggestions, mentionText, type Mentionable } from '@/lib/crm-mentions';
@@ -419,6 +420,8 @@ export default function ChatThread(props: ThreadProps) {
   const [ticketBusy, setTicketBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string; busy: boolean } | null>(null);
   const [deleting, setDeleting] = useState<MessageDto | null>(null);
+  // El diálogo de "Borrar" de un mensaje de WhatsApp (para mí o para todos).
+  const [deleteAsk, setDeleteAsk] = useState<{ m: MessageDto; forEveryone: boolean } | null>(null);
   // "Reportar" (menú de un mensaje recibido): el mensaje y si está en curso.
   const [reporting, setReporting] = useState<MessageDto | null>(null);
   // Silenciar, como WhatsApp Web: un chat con avisos abre el cuadro de 8 horas, 1 semana o siempre.
@@ -1568,12 +1571,12 @@ export default function ChatThread(props: ThreadProps) {
     refresh();
   }
 
-  async function confirmDelete() {
-    if (!deleting) return;
+  async function confirmDelete(which: MessageDto | null = deleting) {
+    if (!which) return;
     setDeleteBusy(true);
-    const res = await api<{ removed: boolean; message: MessageDto | null }>(`/api/groups/messages/${deleting.id}`, { method: 'DELETE' });
+    const res = await api<{ removed: boolean; message: MessageDto | null }>(`/api/groups/messages/${which.id}`, { method: 'DELETE' });
     setDeleteBusy(false);
-    const target = deleting;
+    const target = which;
     setDeleting(null);
     if (!res.data) {
       showToast(errText(res.error), true);
@@ -2011,15 +2014,13 @@ export default function ChatThread(props: ThreadProps) {
     // Reportar lo que mandó otra persona, como WhatsApp (una vez; después queda la banderita).
     if (m.direction === 'in' && !m.deletedAt && !(m.meta as Record<string, unknown>).reported)
       items.push({ key: 'report', label: t('wa.report.action'), onSelect: () => setReporting(m) });
-    if (can.delete)
-      items.push({
-        key: 'delete',
-        label: m.direction === 'note' ? t('thread.deleteNote') : t('thread.deleteForAll'),
-        onSelect: () => setDeleting(m),
-        danger: true,
-      });
-    // "Borrar para mí", como WhatsApp (e Inbox): deja de verlo solo quien lo pide; el equipo y WhatsApp no cambian.
-    if (m.direction === 'in' || m.direction === 'out') items.push({ key: 'hide', label: t('thread.deleteForMe'), onSelect: () => void hideForMe(m), danger: true });
+    // Una nota interna se borra con su confirmación. Un mensaje de WhatsApp tiene un solo "Borrar", como WhatsApp Web (e
+    // Inbox): el diálogo ofrece "Borrar para mí" (deja de verlo solo quien lo pide; el equipo y WhatsApp no cambian) y,
+    // si se puede, "Borrar para todos".
+    if (m.direction === 'note') {
+      if (can.delete) items.push({ key: 'delete', label: t('thread.deleteNote'), onSelect: () => setDeleting(m), danger: true });
+    } else if (m.direction === 'in' || m.direction === 'out' || can.delete)
+      items.push({ key: 'delete', label: t('wa.deleteMessage.action'), onSelect: () => setDeleteAsk({ m, forEveryone: can.delete }), danger: true });
     items.push({ key: 'select', label: t('wa.select'), onSelect: () => setSelecting(new Set([m.id])) });
     // Capa del equipo, debajo.
     const team: MenuItem[] = [];
@@ -3734,6 +3735,24 @@ export default function ChatThread(props: ThreadProps) {
         busy={deleteBusy}
         onConfirm={() => void confirmDelete()}
         onCancel={() => setDeleting(null)}
+      />
+
+      <DeleteMessageDialog
+        open={!!deleteAsk}
+        forMe={deleteAsk?.m.direction === 'in' || deleteAsk?.m.direction === 'out'}
+        forEveryone={!!deleteAsk?.forEveryone}
+        body={deleteAsk?.forEveryone ? t('thread.deleteBody') : undefined}
+        busy={deleteBusy}
+        onForMe={() => {
+          const m = deleteAsk?.m;
+          setDeleteAsk(null);
+          if (m) void hideForMe(m);
+        }}
+        onForEveryone={() => {
+          const m = deleteAsk?.m;
+          if (m) void confirmDelete(m).then(() => setDeleteAsk(null));
+        }}
+        onCancel={() => setDeleteAsk(null)}
       />
 
       <MuteDialog open={muteOpen} onConfirm={(choice) => void muteFor(choice)} onCancel={() => setMuteOpen(false)} />

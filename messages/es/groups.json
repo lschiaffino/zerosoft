@@ -207,7 +207,6 @@
     "copy": "Copiar",
     "deleteNote": "Borrar nota",
     "deleteForAll": "Borrar para todos",
-    "deleteForMe": "Borrar para mí",
     "deleteNoteTitle": "¿Borrar esta nota?",
     "deleteNoteBody": "Solo la vio tu equipo. No se puede recuperar.",
     "deleteTitle": "¿Borrar para todos?",
@@ -1896,6 +1895,13 @@
     "action": "Ir a la bandeja"
   },
   "wa": {
+    "deleteMessage": {
+      "action": "Borrar",
+      "title": "¿Borrar el mensaje?",
+      "forMe": "Borrar para mí",
+      "forEveryone": "Borrar para todos",
+      "cancel": "Cancelar"
+    },
     "availability": {
       "menu": "Compartir disponibilidad",
       "title": "Compartir disponibilidad",

@@ -304,13 +304,21 @@ test('acciones de mensaje: responder, reaccionar, editar, destacar, borrar y ree
   await page.keyboard.press('Escape');
   await edited.hover();
   await edited.locator('.wa-chevron').click();
-  await page.getByRole('menuitem', { name: 'Delete for everyone' }).click();
+  // Un solo "Borrar", como WhatsApp Web: el diálogo ofrece para todos (mensaje propio) y para mí.
+  await page.getByTestId('menu-delete').click();
+  const ask = page.getByTestId('delete-message-dialog');
+  await expect(ask.getByTestId('delete-message-for-me')).toBeVisible();
+  await ask.getByTestId('delete-message-for-everyone').click();
+  await expect(ask).toBeHidden();
   await expect(thread.locator('.wa-deleted', { hasText: 'You deleted this message' })).toBeVisible();
 
   // Borrar para mí: deja de verse.
   await incoming.hover();
   await incoming.locator('.wa-chevron').click();
-  await page.getByRole('menuitem', { name: 'Delete for me' }).click();
+  await page.getByTestId('menu-delete').click();
+  // Un mensaje recibido no se borra para todos.
+  await expect(ask.getByTestId('delete-message-for-everyone')).toHaveCount(0);
+  await ask.getByTestId('delete-message-for-me').click();
   await expect(thread.locator('.gr-msg-in', { hasText: '¿Me pasás el link?' })).toHaveCount(0);
   expect(errors, errors.join('\n')).toEqual([]);
 });
