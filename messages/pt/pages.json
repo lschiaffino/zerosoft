@@ -2549,7 +2549,7 @@
     "crew": {
       "meta": {
         "title": "Crew: agentes de código em paralelo, cada um na sua VM e no seu branch",
-        "description": "Dê uma tarefa ao Claude Code ou ao Codex num repositório do GitHub. Cada tarefa roda na sua própria VM e no seu próprio branch, com a saída ao vivo, o diff e um pull request quando termina."
+        "description": "Dê uma tarefa ao Claude Code, ao Codex ou ao Gemini CLI num repositório do GitHub. Cada tarefa roda na sua própria VM e no seu próprio branch, com a saída ao vivo, o diff e um pull request quando termina."
       },
       "hero": {
         "sub": "Escreva o que você precisa, escolha um repositório e inicie quantas tarefas quiser. Cada agente trabalha num clone novo e no seu próprio branch, você acompanha o terminal ao vivo, lê o diff e abre o pull request com um clique."
@@ -2606,7 +2606,7 @@
       "faq": {
         "f1": {
           "q": "Quais agentes ele roda?",
-          "a": "Claude Code e Codex, cada um com uma chave de modelo configurada só para o Crew no servidor. O Orca roda qualquer agente de terminal no seu computador."
+          "a": "Claude Code, Codex e Gemini CLI, cada um com a chave de modelo própria do seu workspace ou uma configurada só para o Crew no servidor. O Orca roda qualquer agente de terminal no seu computador."
         },
         "f2": {
           "q": "Onde o código roda?",

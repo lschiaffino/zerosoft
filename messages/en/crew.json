@@ -26,7 +26,8 @@
   },
   "agent": {
     "claude-code": "Claude Code",
-    "codex": "Codex"
+    "codex": "Codex",
+    "gemini": "Gemini CLI"
   },
   "time": {
     "now": "just now",
@@ -82,7 +83,7 @@
       "ok": "This server can start a VM per task.",
       "fake": "Test mode: tasks run a sample agent that edits the README, with no network.",
       "sandbox": "This server has no access to Vercel Sandbox (it needs to run on Vercel, or VERCEL_TOKEN, VERCEL_TEAM_ID and VERCEL_PROJECT_ID).",
-      "agent_key": "There is no model key for the agents yet. Owners and admins can save the workspace's own key below, or whoever runs the server sets CREW_ANTHROPIC_API_KEY (Claude Code) or CREW_OPENAI_API_KEY (Codex), a key only for Crew.",
+      "agent_key": "There is no model key for the agents yet. Owners and admins can save the workspace's own key below, or whoever runs the server sets CREW_ANTHROPIC_API_KEY (Claude Code), CREW_OPENAI_API_KEY (Codex) or CREW_GEMINI_API_KEY (Gemini CLI), a key only for Crew.",
       "ownKey": "Tasks use this workspace's own model key."
     }
   },
@@ -265,7 +266,8 @@
     "descReadOnly": "Owners and admins of the workspace can save its own model key. Tasks then run with it instead of the server's key.",
     "provider": {
       "anthropic": "Anthropic (Claude Code)",
-      "openai": "OpenAI (Codex)"
+      "openai": "OpenAI (Codex)",
+      "google": "Google (Gemini CLI)"
     },
     "none": "No key: tasks use the server's key",
     "set": "Key ending in {hint}, saved {when} by {name}",
@@ -282,7 +284,7 @@
   },
   "spend": {
     "title": "Spend limit",
-    "desc": "What the agents of this workspace spent this month, counting every task and follow-up. With a monthly limit, no new task or follow-up starts once it is reached, and a Claude Code run stops when it uses up what is left. Codex reports only tokens, so its cost is an estimate.",
+    "desc": "What the agents of this workspace spent this month, counting every task and follow-up. With a monthly limit, no new task or follow-up starts once it is reached, and a Claude Code run stops when it uses up what is left. Codex and Gemini CLI report only tokens, so their cost is an estimate.",
     "descReadOnly": "What the agents of this workspace spent this month. Owners and admins can set a monthly limit.",
     "month": "This month (UTC)",
     "spentNoLimit": "{spent} spent, no limit",
@@ -355,12 +357,16 @@
   "model": {
     "label": {
       "claude-code": "Model",
-      "codex": "Reasoning"
+      "codex": "Reasoning",
+      "gemini": "Model"
     },
     "default": "The agent's default",
     "opus": "Opus",
     "sonnet": "Sonnet",
     "haiku": "Haiku",
+    "pro": "Pro",
+    "flash": "Flash",
+    "flash-lite": "Flash-Lite",
     "low": "Low",
     "medium": "Medium",
     "high": "High",

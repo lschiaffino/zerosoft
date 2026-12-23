@@ -53,7 +53,7 @@ describe('Crew modelo por tarea: reglas puras', () => {
     }
     expect(runScript('codex', null, 'opus')).not.toContain('model_reasoning_effort');
     const dir = mkdtempSync(join(tmpdir(), 'crew-model-'));
-    for (const agent of ['claude-code', 'codex'] as const) {
+    for (const agent of ['claude-code', 'codex', 'gemini'] as const) {
       for (const m of CREW_MODEL_CHOICES[agent]) {
         const file = join(dir, `run-${agent}-${m}.sh`);
         writeFileSync(file, runScript(agent, 2, m));

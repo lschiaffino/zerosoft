@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import LocalText from '@/components/ui/LocalText';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import type { ModelKeyDto, RunnerState } from '@/lib/crew/types';
+import { KEY_PREFIX, type ModelKeyDto, type RunnerState } from '@/lib/crew/types';
 import { api, useAgo, useErrorText } from './ui';
 
 /**
- * La clave propia del modelo del workspace, por proveedor (Anthropic para Claude Code, OpenAI para Codex). Dueñas y
+ * La clave propia del modelo del workspace, por proveedor (Anthropic, OpenAI y Google, uno por agente). Dueñas y
  * admins pegan una (no se vuelve a mostrar: solo sus últimos 4) o la borran; el resto ve si hay una. Con una
  * guardada, las tareas que arrancan después corren con ella.
  */
@@ -96,7 +96,7 @@ function ModelKeyRow({ initial, canEdit, onRunner }: { initial: ModelKeyDto; can
             spellCheck={false}
             maxLength={400}
             value={draft}
-            placeholder={t(key.set ? 'replacePlaceholder' : 'placeholder', { prefix: key.provider === 'anthropic' ? 'sk-ant-' : 'sk-' })}
+            placeholder={t(key.set ? 'replacePlaceholder' : 'placeholder', { prefix: KEY_PREFIX[key.provider] })}
             onChange={(e) => {
               setDraft(e.target.value);
               setSaved(false);
