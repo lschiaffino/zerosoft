@@ -3804,6 +3804,8 @@
     "search": "Buscar leads",
     "allStages": "Todas as etapas",
     "allOwners": "Todos os responsáveis",
+    "memberOfList": "Membro da lista",
+    "allLists": "Todas as listas",
     "status": {
       "all": "Todos os leads",
       "open": "Abertos",
@@ -3931,6 +3933,8 @@
     "allStages": "Todas as etapas",
     "allPriorities": "Todas as prioridades",
     "allOwners": "Todos os responsáveis",
+    "memberOfList": "Membro da lista",
+    "allLists": "Todas as listas",
     "clearFilters": "Limpar filtros",
     "emptyTitle": "Ainda não há tickets",
     "emptyBody": "Registre o pedido de um cliente como ticket, mova-o pelo pipeline e mantenha notas, tarefas e ligações em um só lugar.",
