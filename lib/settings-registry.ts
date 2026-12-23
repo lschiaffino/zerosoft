@@ -259,6 +259,7 @@ const TRACK_DEFS: SettingDef[] = [
   { id: 'track-notifications', area: 'track', href: track('notifications'), title: 'track:notifySettings.title', kw: { en: 'email notifications, alerts', es: 'notificaciones por correo, avisos', pt: 'notificações por e-mail, alertas' } },
   { id: 'track-push-notifications', area: 'track', href: track('notifications'), title: 'track:pushNotify.title', kw: { en: 'push notifications, phone, mobile, desktop, browser', es: 'avisos push, notificaciones, teléfono, celular, escritorio, navegador', pt: 'notificações push, avisos, celular, telefone, desktop, navegador' } },
   { id: 'track-slack-notifications', area: 'track', href: track('notifications'), title: 'track:slackDm.title', kw: { en: 'slack direct messages, dm, notifications', es: 'mensajes directos de slack, dm, avisos', pt: 'mensagens diretas do slack, dm, notificações' } },
+  { id: 'track-preferences', area: 'track', href: track('preferences'), title: 'track:prefs.title', kw: { en: 'preferences, assign to me, auto assign, git branch, start issue', es: 'preferencias, asignarme, asignar solo, rama de git, empezar issue', pt: 'preferências, atribuir a mim, atribuir automaticamente, branch do git, começar issue' } },
   { id: 'track-pulse-default', area: 'track', href: track('notifications'), title: 'track:pulseDefault.title', kw: { en: 'pulse, updates summary, workspace default, digest', es: 'pulse, resumen de updates, por defecto del workspace', pt: 'pulse, resumo de updates, padrão do workspace' } },
 ];
 

@@ -3036,5 +3036,28 @@
     "phoneHint": "En el teléfono, abrí zerosoft en Safari o Chrome, agregalo a la pantalla de inicio y prendé los avisos push desde la app instalada. Los avisos que ya leíste no se mandan.",
     "error": "No se pudo guardar. Probá de nuevo.",
     "loadError": "No se pudieron cargar tus ajustes de avisos push."
+  },
+  "prefs": {
+    "tab": "Preferencias",
+    "title": "Automatizaciones y flujo de trabajo",
+    "help": "Lo que Track hace por vos cuando creás o movés issues. Solo te afecta a vos, en todos tus workspaces.",
+    "error": "No se pudo guardar. Probá de nuevo.",
+    "loadError": "No se pudieron cargar tus preferencias. Recargá la página para probar de nuevo.",
+    "assignNewToMe": {
+      "label": "Asignarme los issues nuevos",
+      "help": "Los issues nuevos arrancan asignados a vos. Antes de crearlos podés elegir a otra persona o a nadie."
+    },
+    "startAssignsMe": {
+      "label": "Asignarme los issues que empiezo",
+      "help": "Pasar a un estado en curso un issue sin asignar te lo asigna."
+    },
+    "branchCopyStart": {
+      "label": "Pasar el issue a en curso al copiar su rama de git",
+      "help": "Copiar el nombre de la rama de un issue en backlog, por hacer o triage lo pasa al primer estado en curso de su team."
+    },
+    "branchCopyAssign": {
+      "label": "Asignarme el issue al copiar su rama de git",
+      "help": "Copiar el nombre de la rama de un issue sin asignar te lo asigna."
+    }
   }
 }

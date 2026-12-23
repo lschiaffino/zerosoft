@@ -5,6 +5,7 @@ import PlatformSettingsLink from '@/components/app/PlatformSettingsLink';
 import SettingsTabs from '@/components/ui/SettingsTabs';
 import { GithubSettings, LabelsSettings } from '@/components/track/TrackSettingsClient';
 import NotifySettings from '@/components/track/NotifySettings';
+import PreferencesSettings from '@/components/track/PreferencesSettings';
 import PulseDefaultSettings from '@/components/track/PulseDefaultSettings';
 import TrackImportPanel from '@/components/track/TrackImportPanel';
 import AutomationSettings from '@/components/track/planning/AutomationSettings';
@@ -26,7 +27,7 @@ export default async function TrackSettingsPage(props: {
   const { locale } = await props.params;
   const sp = await props.searchParams;
   const rawTab = sp?.tab;
-  const TABS = ['templates', 'project-statuses', 'github', 'integrations', 'api', 'access', 'audit', 'notifications', 'import', 'automations', 'agents'] as const;
+  const TABS = ['templates', 'project-statuses', 'github', 'integrations', 'api', 'access', 'audit', 'notifications', 'preferences', 'import', 'automations', 'agents'] as const;
   const tab = (TABS as readonly string[]).includes(rawTab ?? '') ? (rawTab as (typeof TABS)[number]) : 'labels';
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: 'track' });
@@ -66,6 +67,7 @@ export default async function TrackSettingsPage(props: {
           { key: 'access', label: t('access.tab') },
           { key: 'audit', label: t('audit.tab') },
           { key: 'notifications', label: t('notifySettings.tab') },
+          { key: 'preferences', label: t('prefs.tab') },
           { key: 'import', label: t('importer.tab') },
           { key: 'automations', label: tp('automation.tab') },
           { key: 'agents', label: tTriage('agents.tab') },
@@ -84,6 +86,8 @@ export default async function TrackSettingsPage(props: {
             {/* La frecuencia por defecto del resumen de updates (Pulse) del workspace: la cambia un admin. */}
             <PulseDefaultSettings />
           </>
+        ) : tab === 'preferences' ? (
+          <PreferencesSettings />
         ) : tab === 'import' ? (
           <TrackImportPanel isAdmin={admin} />
         ) : tab === 'automations' ? (

@@ -9,6 +9,7 @@ import { addDays, type IssuePatch, type IssuePriority } from '@/lib/track-tasks'
 import { glyphColor, safeHexColor } from '@/lib/track-color';
 import { addLabelInGroup, labelGroupIds, labelPath } from '@/lib/track-label-groups';
 import { pushNotice } from './trackUndo';
+import { branchCopied } from './trackPrefs';
 import { activeRowElement } from './kbCursor';
 import { TRACK_DRAFTS_CHANGED } from './trackEvents';
 import { fetchAllTrackTeams } from './fetchAllTeams';
@@ -817,6 +818,8 @@ export function buildIssueActions(
         run: () => {
           const branch = branchNameFor(one.identifier, one.title);
           copy(branch, branch);
+          // Preferencias de la persona: copiar la rama lo pasa a en curso y se lo asigna (como Linear).
+          void branchCopied(one.id);
         },
       },
     );
