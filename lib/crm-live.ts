@@ -14,6 +14,8 @@
  * - Ficha: además del registro, sus actividades visibles (activityScopeSql),
  *   sus tags y las asociaciones a registros que ve. La de un lead, con su
  *   contacto, empresa y deal enmascarados como en su lista.
+ * - Tareas (tasksSignature): las de registros que ve, sin el texto de las de
+ *   un chat que no ve y sin la cola privada de otra persona.
  * - Ajustes (settingsSignature): los nombres propios de las propiedades y sus
  *   opciones, que cualquiera del workspace ya lee en Ajustes › Datos, y las
  *   propiedades propias que la persona ve (una oculta para ella no cuenta).
@@ -34,6 +36,8 @@ import { CREATE_FORM_ENTITIES } from './crm-create-form-shared';
 import { resolvePreviewLayout } from './crm-layouts';
 import { LAYOUT_ENTITIES } from './crm-layouts-shared';
 import { listAssociationLabels } from './crm-assoc-labels';
+import { withQueueNames, type QueueViewer } from './crm-task-queues';
+import type { ChatReader } from './crm-chat-privacy';
 
 export const LIVE_ENTITIES = ['contacts', 'companies', 'deals', 'leads'] as const;
 export type LiveEntity = (typeof LIVE_ENTITIES)[number];
@@ -113,6 +117,40 @@ export async function listSignature(
       const hiddenCompanies = entity !== 'deals' ? await unseenCompanies(ws(viewer), scope, found, db) : new Set<string>();
       rows = found.map((r) => rowPrint(maskCompany(redactRow(r, hidden), hiddenCompanies)));
     }
+  }
+  return hash([Number(head.n), head.c, rows]);
+}
+
+/**
+ * Firma del índice de Tareas: cuántas tareas ve la persona, la última que se
+ * creó y las filas que tiene en pantalla (`ids`). Mismo alcance que la página
+ * (lib/crm-tasks-index.ts): tareas de registros que ve (activityScopeSql), la
+ * de un chat que no ve sin su texto (redactChatTasks) y sin la cola privada de
+ * otra persona (withQueueNames). Así un cambio en el texto de esa tarea o en
+ * esa cola no cambia la firma.
+ */
+export async function tasksSignature(
+  viewer: QueueViewer,
+  scope: OwnerScope,
+  chatReader: ChatReader | null,
+  ids: string[] = [],
+  db: Db = getDb(),
+): Promise<string> {
+  const vis = activityScopeSql('a', scope);
+  const where = `a.user_id = ? AND a.type = 'task'${vis.sql ? ` AND ${vis.sql}` : ''}`;
+  const args = [viewer.workspaceId, ...vis.args];
+  const head = (await db
+    .prepare(`SELECT COUNT(*) AS n, COALESCE(MAX(a.created_at), '') AS c FROM crm_activities a WHERE ${where}`)
+    .get(...args)) as { n: number; c: string };
+  const onScreen = [...new Set(ids)].slice(0, MAX_LIVE_IDS);
+  let rows: string[] = [];
+  if (onScreen.length) {
+    const found = (await db
+      .prepare(`SELECT a.* FROM crm_activities a WHERE ${where} AND a.id IN (${onScreen.map(() => '?').join(',')}) ORDER BY a.id`)
+      .all(...args, ...onScreen)) as Array<Record<string, unknown> & { id: string; subject: string; body: string; queue_id: string | null }>;
+    const { redactChatTasks } = await import('./crm-chat-privacy');
+    const seen = await withQueueNames(viewer, await redactChatTasks(viewer.workspaceId, found, chatReader), db);
+    rows = seen.map((r) => rowPrint(r));
   }
   return hash([Number(head.n), head.c, rows]);
 }

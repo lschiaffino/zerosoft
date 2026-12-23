@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { getCurrentUser } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
-import { LIVE_ENTITIES, MAX_LIVE_IDS, dataSettingsSignature, listSignature, recordSignature, settingsSignature } from '@/lib/crm-live';
+import { LIVE_ENTITIES, MAX_LIVE_IDS, dataSettingsSignature, listSignature, recordSignature, settingsSignature, tasksSignature } from '@/lib/crm-live';
+import { sessionQueueViewer } from '@/lib/crm-task-queues';
+import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 
 export const runtime = 'nodejs';
@@ -20,6 +22,11 @@ const liveSchema = z.union([
   z.object({
     /** Ficha o vista previa de un registro (también la ficha de un lead). */
     record: z.object({ kind: z.enum(['contact', 'company', 'deal', 'lead']), id }),
+  }),
+  z.object({
+    /** Índice de Tareas: las filas que la persona tiene en pantalla. */
+    tasks: z.literal(true),
+    ids: z.array(id).max(MAX_LIVE_IDS).optional(),
   }),
   z.object({
     /** Solo los ajustes (una página del CRM sin tabla ni ficha en vivo: reportes, dashboards, ajustes). */
@@ -57,6 +64,11 @@ export async function POST(req: NextRequest) {
   const scope = await sessionScope(user);
   // Sin la firma de nombres (falló su lectura), la de los datos sigue llegando.
   const labelsSig = settingsSignature(viewer).catch(() => undefined);
+  if ('tasks' in body) {
+    const chatReader = await sessionChatReader(user, null);
+    const [sig, labels] = await Promise.all([tasksSignature(sessionQueueViewer(user), scope, chatReader, body.ids), labelsSig]);
+    return NextResponse.json({ sig, labels });
+  }
   if ('record' in body) {
     const [sig, labels] = await Promise.all([recordSignature(viewer, scope, body.record.kind, body.record.id), labelsSig]);
     if (sig === null) return notFound();
