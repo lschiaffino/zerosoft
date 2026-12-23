@@ -17,6 +17,9 @@ import { formatMoney } from '@/lib/crm-money';
 import ListMembers, { type MemberColumn, type MemberRow } from '@/components/crm/ListMembers';
 import { crmTranslations } from '@/lib/crm-property-labels';
 import CrmLiveList from '@/components/crm/CrmLiveList';
+import { CRM_TICKET_PRIORITIES } from '@/lib/crm-tickets-shared';
+
+const isTicketPriority = (v: string): v is (typeof CRM_TICKET_PRIORITIES)[number] => (CRM_TICKET_PRIORITIES as readonly string[]).includes(v);
 
 export const dynamic = 'force-dynamic';
 
@@ -95,6 +98,44 @@ export default async function ListDetailPage(props: ListDetailPageProps) {
         { text: d.close_date ? formatDate(d.close_date, locale) : '', className: 'num muted cell-date' },
       ],
     }));
+  } else if (entity === 'tickets') {
+    columns = [
+      { label: t('tickets.columns.name') },
+      { label: t('tickets.columns.pipeline') },
+      { label: t('tickets.columns.stage') },
+      { label: t('tickets.columns.priority') },
+      { label: t('tickets.columns.owner') },
+      { label: t('tickets.columns.created'), className: 'num cell-date' },
+    ];
+    rows = detail.tickets.map((tk) => ({
+      id: tk.id,
+      name: tk.name,
+      href: `/app/crm/tickets/${tk.id}`,
+      cells: [
+        { text: tk.pipeline_name ?? '', className: 'muted' },
+        { text: tk.stage_name ?? '' },
+        { text: isTicketPriority(tk.priority) ? t(`tickets.priority.${tk.priority}`) : '', className: 'muted' },
+        { text: tk.owner_name ?? '', className: 'muted' },
+        { text: formatDate(tk.created_at, locale), className: 'num muted cell-date' },
+      ],
+    }));
+  } else if (entity === 'leads') {
+    columns = [
+      { label: t('leads.columns.name') },
+      { label: t('leads.columns.stage') },
+      { label: t('leads.columns.owner') },
+      { label: t('leads.columns.created'), className: 'num cell-date' },
+    ];
+    rows = detail.leads.map((l) => ({
+      id: l.id,
+      name: l.name,
+      href: `/app/crm/leads/${l.id}`,
+      cells: [
+        { text: l.stage_name ?? '' },
+        { text: l.owner_name ?? '', className: 'muted' },
+        { text: formatDate(l.created_at, locale), className: 'num muted cell-date' },
+      ],
+    }));
   } else {
     columns = [
       { label: t('contacts.table.name') },
@@ -116,12 +157,13 @@ export default async function ListDetailPage(props: ListDetailPageProps) {
     }));
   }
 
-  const staticEmptyBody =
-    entity === 'companies'
-      ? t('lists.staticEmptyCompanies')
-      : entity === 'deals'
-        ? t('lists.staticEmptyDeals')
-        : t('record.empty.staticListBody');
+  const staticEmptyBody = {
+    contacts: t('record.empty.staticListBody'),
+    companies: t('lists.staticEmptyCompanies'),
+    deals: t('lists.staticEmptyDeals'),
+    tickets: t('lists.staticEmptyTickets'),
+    leads: t('lists.staticEmptyLeads'),
+  }[entity];
 
   return (
     <div className="ui-page crm-list-page">

@@ -54,7 +54,7 @@ import { ASSOC_FILTER_KEYS, MAX_LIST_GROUPS, OWNER_UNASSIGNED, type AssocFilterK
 export { ASSOC_FILTER_KEYS, type AssocFilterKind } from './crm-filter-model';
 import { assertUniqueCustom, hasDuplicateValues, isUniqueEntity } from './crm-unique';
 import { trashRecords } from './crm-trash';
-import { listEntityOf, type ListEntity } from './crm-list-shared';
+import { isCoreListEntity, listEntityOf, type ListEntity } from './crm-list-shared';
 import { changedFields } from './crm-workflow-rules';
 import { nextRepeatDue, type TaskRepeat } from './crm-task-repeat';
 import { cleanPriority, storeTaskStatus, taskStatusOf, type TaskPriority, type TaskStatus } from './tasks-shared';
@@ -112,6 +112,8 @@ import {
   type CrmCustomFieldRow,
   type CrmCustomFieldType,
   type CrmDealRow,
+  type CrmLeadRow,
+  type CrmTicketRow,
   type CrmEmailRow,
   type CrmListRow,
   type CrmPipelineRow,
@@ -3692,13 +3694,15 @@ export async function countDueTasks(userId: string, ownerScope: OwnerScope | und
 // ============================================================
 
 // El objeto de una lista (contactos, empresas o deals): lib/crm-list-shared.ts.
-export { LIST_ENTITIES, listEntityOf, type ListEntity } from './crm-list-shared';
+export { LIST_ENTITIES, isCoreListEntity, listEntityOf, type CoreListEntity, type ListEntity } from './crm-list-shared';
 
 /** Tabla y alias SQL de los registros de cada objeto de lista. */
 const LIST_RECORD_TABLE = {
   contacts: { table: 'crm_contacts', alias: 'c' },
   companies: { table: 'crm_companies', alias: 'co' },
   deals: { table: 'crm_deals', alias: 'd' },
+  tickets: { table: 'crm_tickets', alias: 't' },
+  leads: { table: 'crm_leads', alias: 'l' },
 } as const satisfies Record<ListEntity, { table: string; alias: string }>;
 
 /** Tabla de los registros de cada objeto de lista (para chequear visibilidad en las rutas). */
@@ -3706,7 +3710,40 @@ export const LIST_ENTITY_TABLE = {
   contacts: 'crm_contacts',
   companies: 'crm_companies',
   deals: 'crm_deals',
+  tickets: 'crm_tickets',
+  leads: 'crm_leads',
 } as const satisfies Record<ListEntity, string>;
+
+/**
+ * Propiedades que admite el filtro de una lista dinámica de tickets (alias t).
+ * Las claves son las de ticketRuleFields (components/crm/listRuleFields.ts);
+ * las propias van como `custom:<name>` y "Miembro de la lista" como `list`.
+ */
+export const TICKET_LIST_FIELDS: Record<string, AdvancedFieldDef> = {
+  name: { expr: 't.name', type: 'text' },
+  description: { expr: 't.description', type: 'text' },
+  pipeline: { expr: '(SELECT xts.pipeline_id FROM crm_ticket_stages xts WHERE xts.id = t.stage_id)', type: 'select' },
+  stage: { expr: 't.stage_id', type: 'select' },
+  // Abierto o cerrado según la etapa (como el filtro de estado del índice de tickets).
+  status: { expr: '(SELECT xts.kind FROM crm_ticket_stages xts WHERE xts.id = t.stage_id)', type: 'select' },
+  priority: { expr: 't.priority', type: 'select' },
+  source: { expr: 't.source', type: 'select' },
+  owner: { expr: 't.owner_id', type: 'select', owner: true },
+  created: { expr: 't.created_at', type: 'date', date: 'utc' },
+  closedAt: { expr: 't.closed_at', type: 'date' },
+};
+
+/** Propiedades que admite el filtro de una lista dinámica de leads (alias l); ver leadRuleFields. */
+export const LEAD_LIST_FIELDS: Record<string, AdvancedFieldDef> = {
+  name: { expr: 'l.name', type: 'text' },
+  stage: { expr: 'l.stage_id', type: 'select' },
+  // Abierto, calificado o descalificado según la etapa (como el filtro de estado del índice de leads).
+  status: { expr: '(SELECT xls.kind FROM crm_lead_stages xls WHERE xls.id = l.stage_id)', type: 'select' },
+  source: { expr: 'l.source', type: 'select' },
+  owner: { expr: 'l.owner_id', type: 'select', owner: true },
+  created: { expr: 'l.created_at', type: 'date', date: 'utc' },
+  convertedAt: { expr: 'l.converted_at', type: 'date' },
+};
 
 /**
  * Filtro JSON de una lista dinámica: los filtros rápidos de antes (q,
@@ -3794,6 +3831,20 @@ async function dynamicListWhere(
     appendDealFilters(where, args, { q: filter.q, filters: listFilterInput(filter), filtersMatch: filter.match, customTypes, ownerScope });
     return { where: where.join(' AND '), args };
   }
+  if (entity === 'tickets' || entity === 'leads') {
+    // Tickets y leads: búsqueda por nombre, el filtro avanzado sobre sus propiedades y el alcance por owner.
+    const alias = entity === 'tickets' ? 't' : 'l';
+    const where: string[] = [`${alias}.user_id = ?`];
+    const args: Array<string | number> = [userId];
+    if (filter.q) {
+      where.push(`${alias}.name LIKE ? ESCAPE '\\'`);
+      args.push(`%${escapeLike(filter.q)}%`);
+    }
+    const fields = entity === 'tickets' ? TICKET_LIST_FIELDS : LEAD_LIST_FIELDS;
+    appendAdvancedFilters(where, args, alias, fields, listFilterInput(filter), customTypes, filter.match ?? 'all');
+    appendOwnerScope(where, args, alias, ownerScope);
+    return { where: where.join(' AND '), args };
+  }
   return buildContactWhere(userId, {
     q: filter.q,
     lifecycle: filter.lifecycle,
@@ -3872,8 +3923,23 @@ export interface ListDetail {
   companies: CompanyListRow[];
   /** Deals de una lista de deals (vacío en las demás). */
   deals: ListDealRow[];
+  /** Tickets de una lista de tickets (vacío en las demás). */
+  tickets: ListTicketRow[];
+  /** Leads de una lista de leads (vacío en las demás). */
+  leads: ListLeadRow[];
   memberCount: number;
 }
+
+/**
+ * Ticket o lead de una lista: la fila con su etapa (y el pipeline del ticket)
+ * y su owner por nombre. El contacto, la empresa y el deal que la persona no
+ * ve quedan en null con su marca, como en sus índices.
+ */
+export type ListTicketRow = CrmTicketRow & { stage_name: string | null; stage_kind: string | null; pipeline_name: string | null; owner_name: string | null } & PrivateRefFlags;
+export type ListLeadRow = CrmLeadRow & { stage_name: string | null; stage_kind: string | null; owner_name: string | null } & PrivateRefFlags;
+
+/** Asociados de un ticket o un lead de una lista: solo sus ids (la tabla no los muestra). */
+const LIST_OWNED_REFS = [PRIVATE_REFS.contact([]), PRIVATE_REFS.company([]), PRIVATE_REFS.deal([])] as const;
 
 /** Hasta cuántos miembros trae el detalle de una lista (el conteo es el real). */
 const LIST_DETAIL_CAP = 500;
@@ -3904,7 +3970,36 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
     args = [id, userId, ...sc.args];
   }
   const memberCount = ((await db.prepare(`SELECT COUNT(*) AS n FROM ${from} WHERE ${where}`).get(...args)) as { n: number }).n;
-  const empty: ListDetail = { list, members: [], companies: [], deals: [], memberCount };
+  const empty: ListDetail = { list, members: [], companies: [], deals: [], tickets: [], leads: [], memberCount };
+  if (entity === 'tickets') {
+    const rows = (await db
+      .prepare(
+        `SELECT t.*, s.name AS stage_name, s.kind AS stage_kind, p.name AS pipeline_name, u.name AS owner_name
+         FROM ${from}
+         LEFT JOIN crm_ticket_stages s ON s.id = t.stage_id
+         LEFT JOIN crm_ticket_pipelines p ON p.id = s.pipeline_id
+         LEFT JOIN users u ON u.id = t.owner_id
+         WHERE ${where}
+         ORDER BY t.created_at DESC, t.id
+         LIMIT ${LIST_DETAIL_CAP}`,
+      )
+      .all(...args)) as ListTicketRow[];
+    return { ...empty, tickets: await maskPrivateRefs(userId, rows, LIST_OWNED_REFS, ownerScope, db) };
+  }
+  if (entity === 'leads') {
+    const rows = (await db
+      .prepare(
+        `SELECT l.*, s.name AS stage_name, s.kind AS stage_kind, u.name AS owner_name
+         FROM ${from}
+         LEFT JOIN crm_lead_stages s ON s.id = l.stage_id
+         LEFT JOIN users u ON u.id = l.owner_id
+         WHERE ${where}
+         ORDER BY l.created_at DESC, l.id
+         LIMIT ${LIST_DETAIL_CAP}`,
+      )
+      .all(...args)) as ListLeadRow[];
+    return { ...empty, leads: await maskPrivateRefs(userId, rows, LIST_OWNED_REFS, ownerScope, db) };
+  }
   if (entity === 'companies') {
     // La cantidad de contactos cuenta solo los que la persona ve.
     const countScope = scopeAnd('xc', ownerScope);
@@ -4114,7 +4209,8 @@ export async function recordInList(userId: string, listId: string, entity: ListE
  * despierta además las esperas "hasta que entre en una lista". Nunca tira.
  */
 async function fireListMembershipChanged(userId: string, listId: string, entity: ListEntity, recordIds: string[], joined: boolean): Promise<void> {
-  if (!recordIds.length) return;
+  // Las listas de tickets y leads todavía no las mira ningún workflow.
+  if (!recordIds.length || !isCoreListEntity(entity)) return;
   const ent = entity === 'companies' ? 'company' : entity === 'deals' ? 'deal' : 'contact';
   if (joined) {
     // Las inscripciones que esperan que el registro entre en una lista (la espera mira cuál).

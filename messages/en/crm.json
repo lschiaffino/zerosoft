@@ -837,14 +837,20 @@
     "objects": {
       "contacts": "Contacts",
       "companies": "Companies",
-      "deals": "Deals"
+      "deals": "Deals",
+      "tickets": "Tickets",
+      "leads": "Leads"
     },
     "addCompanies": "Add companies",
     "addDeals": "Add deals",
+    "addTickets": "Add tickets",
+    "addLeads": "Add leads",
     "company": "Company",
     "pipeline": "Pipeline",
     "staticEmptyCompanies": "Search for companies above to add them.",
-    "staticEmptyDeals": "Search for deals above to add them."
+    "staticEmptyDeals": "Search for deals above to add them.",
+    "staticEmptyTickets": "Search for tickets above to add them.",
+    "staticEmptyLeads": "Search for leads above to add them."
   },
   "workflows": {
     "title": "Workflows",
@@ -3055,7 +3061,7 @@
     "createList": "Create list",
     "createTask": "Create task",
     "viewLabel": "View",
-    "listsDesc": "Groups of contacts, companies or deals, built by hand or by filter.",
+    "listsDesc": "Groups of contacts, companies, deals, tickets or leads, built by hand or by filter.",
     "taskBuckets": "Tasks by date",
     "loading": "Loading…",
     "noResults": "No results.",
@@ -4225,7 +4231,8 @@
       "daysSinceActivity": "Days since last activity",
       "list": "Member of list",
       "createdDate": "Created date",
-      "tag": "Tag"
+      "tag": "Tag",
+      "status": "Status"
     }
   },
   "companiesEnrich": {

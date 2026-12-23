@@ -15,12 +15,14 @@ import {
   checkDefinition,
   checkResponse,
   computePath,
+  dropOff,
   emptyDefinition,
   escapeHtml,
   evalCondition,
   localize,
   pipe,
   responsesCsv,
+  resultTitle,
   summarize,
   translatableStrings,
 } from '@/lib/forms/engine';
@@ -239,8 +241,35 @@ describe('CSV', () => {
     const def = templateDefinition('contact', 'en');
     const csv = responsesCsv(def, [{ id: 'fmr_1', status: 'completed', submittedAt: '2026-10-30T10:00:00Z', createdAt: '2026-10-30T10:00:00Z', lang: 'en', endingId: 'end_thanks', answers: { q_name: '=cmd|calc', q_email: 'a@b.co', q_message: 'hi' }, hidden: {}, vars: { score: 0 } }]);
     const [header, row] = csv.split('\r\n');
-    expect(header).toBe('response_id,status,submitted_at,language,ending,What is your name?,What is your email?,"How can we help, {{name}}?",score');
+    expect(header).toBe('response_id,status,submitted_at,language,ending,What is your name?,What is your email?,"How can we help, …?",score');
     expect(row).toContain("'=cmd|calc");
+  });
+
+  it('el final de cada fila se lee con las respuestas de esa fila', () => {
+    const def = templateDefinition('contact', 'en');
+    const ending = def.endings[0];
+    ending.title = 'Thanks, {{name}}!';
+    const csv = responsesCsv(def, [{ id: 'fmr_1', status: 'completed', submittedAt: '2026-10-30T10:00:00Z', createdAt: '2026-10-30T10:00:00Z', lang: 'en', endingId: ending.id, answers: { q_name: 'Ana', q_email: 'a@b.co', q_message: 'hi' }, hidden: {}, vars: { score: 0 } }]);
+    const row = csv.split('\r\n')[1];
+    expect(row).toContain('"Thanks, Ana!"');
+    expect(row).not.toContain('{{');
+  });
+});
+
+describe('títulos con {{ref}} en los resultados', () => {
+  it('resultTitle deja "…" en lugar de cada variable', () => {
+    expect(resultTitle('How can we help, {{name}}?')).toBe('How can we help, …?');
+    expect(resultTitle('{{ name }} and {{score}}')).toBe('… and …');
+    expect(resultTitle('No variables')).toBe('No variables');
+  });
+
+  it('resumen y embudo no muestran la plantilla', () => {
+    const def = templateDefinition('contact', 'en');
+    const s = summarize(def, [{ answers: { q_name: 'Ana', q_message: 'hi' } }]);
+    expect(s.map((q) => q.title).join(' ')).not.toContain('{{');
+    expect(s.find((q) => q.id === 'q_message')!.title).toBe('How can we help, …?');
+    const d = dropOff(def, 1, { q_name: 1, q_email: 1, q_message: 1 }, 1);
+    expect(d.map((x) => x.title).join(' ')).not.toContain('{{');
   });
 });
 

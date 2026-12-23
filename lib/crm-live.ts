@@ -138,9 +138,20 @@ export async function crmListSignature(viewer: FieldViewer, scope: OwnerScope, l
   if (!detail) return null;
   const { list } = detail;
   const entity = listEntityOf(list);
-  const ids = (entity === 'companies' ? detail.companies : entity === 'deals' ? detail.deals : detail.members).map((r) => r.id);
-  const rows = await listSignature(viewer, scope, entity, { ids, rowsOnly: true }, db);
+  const shown = { contacts: detail.members, companies: detail.companies, deals: detail.deals, tickets: detail.tickets, leads: detail.leads }[entity];
+  const ids = shown.map((r) => r.id);
+  // Tickets: no tienen firma de índice propia; sus filas ya vienen con el alcance y los asociados enmascarados.
+  const rows =
+    entity === 'tickets'
+      ? await ticketRowsPrint(viewer, detail.tickets, db)
+      : await listSignature(viewer, scope, entity, { ids, rowsOnly: true }, db);
   return hash([list.name, list.kind, list.filter, list.folder_id ?? '', detail.memberCount, ids, rows]);
+}
+
+/** Las filas de tickets de una lista, sin campos ocultos ni columnas de ruido. */
+async function ticketRowsPrint<T extends { custom: string }>(viewer: FieldViewer, tickets: T[], db: Db): Promise<string[]> {
+  const hidden = isUnrestricted(viewer) ? new Set<string>() : await hiddenFieldsFor(viewer, 'tickets', db);
+  return tickets.map((r) => rowPrint(redactRow(r, hidden) as unknown as Record<string, unknown>));
 }
 
 /**
