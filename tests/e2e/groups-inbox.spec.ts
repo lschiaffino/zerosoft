@@ -88,6 +88,8 @@ test('mensajes: editar, fijar, reenviar y borrar para todos', async ({ page, req
   await edited.hover();
   await edited.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Pin' }).click();
+  // Cuánto dura (7 días por defecto, como WhatsApp).
+  await page.getByTestId('pin-confirm').click();
   await expect(page.getByRole('region', { name: 'Pinned messages' }).getByText('before 5 pm')).toBeVisible();
 
   // Reenviar a otro chat.

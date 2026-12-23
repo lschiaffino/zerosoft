@@ -2029,6 +2029,7 @@
     "mute": "Mute notifications",
     "unmute": "Unmute notifications",
     "mutedUntil": "Muted until {when}",
+    "pinDialog": {"title": "Choose how long the pin lasts", "body": "It stays at the top of the chat until then. You can unpin it at any time.", "86400": "24 hours", "604800": "7 days", "2592000": "30 days", "action": "Pin"},
     "muteDialog": {
       "title": "Mute notifications",
       "body": "This chat sends no notifications until then. No one in the chat sees that it is muted.",

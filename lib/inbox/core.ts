@@ -23,6 +23,7 @@ import { quoteKind, quoteSnippet } from '../wa-quote';
 import { publicUnsub, type UnsubInfo } from './unsubscribe-header';
 import { awayActive } from './away-rules';
 import { MUTE_ALWAYS } from '../mute';
+import { pinActive, pinActiveSql } from '../wa-pins';
 import { mediaOf } from '../saved-reply-media';
 import {
   InboxError,
@@ -1261,6 +1262,7 @@ interface MessageRow {
   forwarded?: number;
   starred_at?: string | null;
   pinned_at?: string | null;
+  pinned_until?: string | null;
 }
 
 /** Meta para el navegador: la imagen grande del link va por la ruta del mensaje, sin la clave ni los bytes. */
@@ -1295,7 +1297,8 @@ function messageDto(r: MessageRow, reply: MessageQuote | null = null): MessageDt
     reactions: Array.isArray(reactions) ? reactions.filter((x) => x && typeof x.emoji === 'string' && x.emoji) : [],
     forwarded: r.forwarded === 1,
     starred: !!r.starred_at,
-    ...(r.pinned_at ? { pinnedAt: r.pinned_at } : {}),
+    // Un pin vencido (24 horas, 7 o 30 días, como WhatsApp) ya no está fijado.
+    ...(pinActive(r.pinned_at, r.pinned_until) ? { pinnedAt: r.pinned_at as string, ...(r.pinned_until ? { pinnedUntil: r.pinned_until } : {}) } : {}),
     meta: publicMeta(parseJson<WaMessageMeta>(r.meta), r.id),
     id: r.id,
     fromMe: r.from_me === 1,
@@ -1393,9 +1396,9 @@ export async function listPinnedMessages(owner: string, threadId: string): Promi
   // (owner_id) y recorría todos sus mensajes en cada apertura de un chat de WhatsApp.
   const rows = (await getDb()
     .prepare(
-      'SELECT * FROM inbox_messages INDEXED BY idx_inbox_messages_pinned WHERE thread_id = ? AND owner_id = ? AND pinned_at IS NOT NULL AND hidden_at IS NULL AND revoked_at IS NULL ORDER BY pinned_at DESC LIMIT 3',
+      `SELECT * FROM inbox_messages INDEXED BY idx_inbox_messages_pinned WHERE thread_id = ? AND owner_id = ? AND ${pinActiveSql()} AND hidden_at IS NULL AND revoked_at IS NULL ORDER BY pinned_at DESC LIMIT 3`,
     )
-    .all(threadId, owner)) as MessageRow[];
+    .all(threadId, owner, new Date().toISOString())) as MessageRow[];
   return rows.map((r) => messageDto(r));
 }
 

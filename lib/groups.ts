@@ -86,6 +86,7 @@ import { PRESENCE_CHANGED_SQL, presenceRefreshCutoff } from './wa-presence-write
 import { reactorName } from './wa-reactions';
 import { delayNotice, restartableProvider } from './wa-delivery-delay';
 import { MUTE_ALWAYS, parseMuteUntil } from './mute';
+import { pinActive } from './wa-pins';
 
 export { mediaKind, propertyText };
 
@@ -1901,6 +1902,7 @@ export interface MessageRow {
   edited_at?: string | null;
   deleted_at?: string | null;
   pinned_at?: string | null;
+  pinned_until?: string | null;
   pinned_by?: string | null;
   forwarded?: number;
   translations?: string;
@@ -1948,6 +1950,8 @@ export interface MessageDto {
   /** Borrado para todos (el texto queda para el equipo). */
   deletedAt: string | null;
   pinnedAt: string | null;
+  /** Cuándo vence el pin (null: no vence o no está fijado). */
+  pinnedUntil?: string | null;
   forwarded: boolean;
   translations: MessageTranslations;
   /** Llamadas (author_kind 'call'), eventos ('event') y menciones de notas. */
@@ -2052,7 +2056,9 @@ export function toMessageDto(row: MessageRow & { ticket_id?: string | null; poll
     ticketId: row.ticket_id ?? null,
     editedAt: row.edited_at ?? null,
     deletedAt: row.deleted_at ?? null,
-    pinnedAt: row.pinned_at ?? null,
+    // Un pin vencido (24 horas, 7 o 30 días, como WhatsApp) ya no está fijado.
+    pinnedAt: pinActive(row.pinned_at, row.pinned_until) ? (row.pinned_at ?? null) : null,
+    pinnedUntil: pinActive(row.pinned_at, row.pinned_until) ? (row.pinned_until ?? null) : null,
     forwarded: Boolean(row.forwarded),
     translations: parseJson<MessageTranslations>(row.translations, {}),
     meta,

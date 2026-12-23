@@ -74,7 +74,8 @@ import { AttachPreview, EmojiPicker, MediaViewer, MessageInfo, preloadChatPanels
 import type { AttachMenuHandle } from '@/components/groups/wa/AttachMenu';
 import type { ContactSource } from '@/components/groups/wa/ContactPicker';
 import type { PollDraft } from '@/components/groups/wa/PollDialog';
-import { ContactPicker, EventDialog, MuteDialog, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from '@/components/groups/wa/lazy-dialogs';
+import { ContactPicker, EventDialog, MuteDialog, PinDialog, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from '@/components/groups/wa/lazy-dialogs';
+import type { PinDuration } from '@/lib/wa-pins';
 import type { EventDraft } from '@/lib/wa-event';
 import type { WaEventResponse } from '@/lib/wa-event-rsvps';
 import PollCard from '@/components/groups/wa/PollCard';
@@ -279,6 +280,8 @@ const WaConversation = forwardRef<
   const [contactOpen, setContactOpen] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
   const [muteOpen, setMuteOpen] = useState(false);
+  // Fijar un mensaje: el cuadro de cuánto dura (24 horas, 7 o 30 días, como WhatsApp).
+  const [pinAsk, setPinAsk] = useState<MessageDto | null>(null);
   const [eventOpen, setEventOpen] = useState(false);
   /** Encuesta o tarjetas de contacto: '' si salió; si no, el código de error (el diálogo lo muestra). */
   const sendCard = async (card: { poll: PollDraft } | { contacts: Array<{ name: string; phone: string }> } | { event: EventDraft }): Promise<string> => {
@@ -799,9 +802,14 @@ const WaConversation = forwardRef<
   };
   // Fijar (hasta 3, como WhatsApp): la franja de arriba del chat. En WhatsApp también si el proveedor puede.
   const pinned = detail.pinned ?? [];
-  const togglePin = async (m: MessageDto) => {
+  // Fijar abre "cuánto dura"; desfijar va directo.
+  const togglePin = async (m: MessageDto, duration?: PinDuration) => {
     const on = !m.pinnedAt;
-    const r = await api<{ inWhatsApp?: boolean }>(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: { action: on ? 'pin' : 'unpin' } });
+    if (on && !duration) {
+      setPinAsk(m);
+      return;
+    }
+    const r = await api<{ inWhatsApp?: boolean }>(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: on ? { action: 'pin', duration } : { action: 'unpin' } });
     if (!r.ok) {
       onError(r.data.error ?? 'generic');
       return;
@@ -1769,6 +1777,15 @@ const WaConversation = forwardRef<
         onSend={(event) => saveEventEdit({ event })}
         onCancelEvent={() => saveEventEdit({ cancel: true })}
         errorText={(code) => (t.has(`errors.${code}`) ? t(`errors.${code}`) : null)}
+      />
+      <PinDialog
+        open={!!pinAsk}
+        onConfirm={(duration) => {
+          const m = pinAsk;
+          setPinAsk(null);
+          if (m) void togglePin(m, duration);
+        }}
+        onCancel={() => setPinAsk(null)}
       />
       <MuteDialog
         open={muteOpen}

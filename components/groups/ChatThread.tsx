@@ -20,7 +20,7 @@ import { useGroupsInbox } from './InboxShell';
 import { fetchIfChanged, withTimeout } from '@/lib/conditional-fetch';
 import { onPageReturn } from '@/lib/page-return-client';
 import { coalesced, PRESENCE_EXPIRY_MS, useExpiry, useWaLiveChat } from '@/lib/wa-live-client';
-import { syncPinned } from '@/lib/wa-pins';
+import { syncPinned, type PinDuration } from '@/lib/wa-pins';
 import { isOffline, isTempId, localPreviews, mediaKindOf, TEMP_PREFIX, uploadProgress } from '@/lib/optimistic-send';
 import { SEND_TIMEOUT_MS, byArrival, cidOf, discardLinesSend, linesDraftKey, linesQueue, restoreLinesPreviews, sendLinesMedia, sendLinesText, unsentLines, withLocalMedia, withUnsent } from './optimistic';
 import PhoneCopy from './wa/PhoneCopy';
@@ -71,7 +71,7 @@ import { useChatDisplay } from '@/components/chat-style/ChatStyle';
 import { signBody, signatureOf } from '@/lib/chat-display';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import { AttachPreview, EmojiPicker, MediaViewer, MessageInfo, preloadChatPanels, preloadEmoji } from './wa/lazy-panels';
-import { AvailabilityDialog, ContactPicker, EventDialog, HubspotDock, MuteDialog, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from './wa/lazy-dialogs';
+import { AvailabilityDialog, ContactPicker, EventDialog, HubspotDock, MuteDialog, PinDialog, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from './wa/lazy-dialogs';
 import { muteUntil, type MuteChoice } from '@/lib/mute';
 import { ChatDetails, TaskModal, preloadLinesParts } from './lazy-parts';
 import type { GifItem } from './wa/GifPanel';
@@ -428,6 +428,8 @@ export default function ChatThread(props: ThreadProps) {
   const [reporting, setReporting] = useState<MessageDto | null>(null);
   // Silenciar, como WhatsApp Web: un chat con avisos abre el cuadro de 8 horas, 1 semana o siempre.
   const [muteOpen, setMuteOpen] = useState(false);
+  // Fijar un mensaje: el cuadro de cuánto dura (24 horas, 7 o 30 días).
+  const [pinAsk, setPinAsk] = useState<MessageDto | null>(null);
   const [reportBusy, setReportBusy] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [forwarding, setForwarding] = useState<MessageDto | MessageDto[] | null>(null);
@@ -1609,9 +1611,14 @@ export default function ChatThread(props: ThreadProps) {
     showToast(res.data.blocked ? t('wa.report.doneBlocked', { name: chat.name }) : res.data.left ? t('wa.report.doneLeft') : t('wa.report.done'));
   }
 
-  async function togglePin(m: MessageDto) {
+  // Fijar abre "cuánto dura" (24 horas, 7 o 30 días, como WhatsApp); desfijar va directo.
+  async function togglePin(m: MessageDto, duration?: PinDuration) {
     const pin = !m.pinnedAt;
-    const res = await api<{ message: MessageDto; inWhatsApp: boolean }>(`/api/groups/messages/${m.id}`, { body: { action: pin ? 'pin' : 'unpin' } });
+    if (pin && !duration) {
+      setPinAsk(m);
+      return;
+    }
+    const res = await api<{ message: MessageDto; inWhatsApp: boolean }>(`/api/groups/messages/${m.id}`, { body: pin ? { action: 'pin', duration } : { action: 'unpin' } });
     if (!res.data) {
       showToast(errText(res.error), true);
       return;
@@ -3767,6 +3774,15 @@ export default function ChatThread(props: ThreadProps) {
       />
 
       <MuteDialog open={muteOpen} onConfirm={(choice) => void muteFor(choice)} onCancel={() => setMuteOpen(false)} />
+      <PinDialog
+        open={!!pinAsk}
+        onConfirm={(duration) => {
+          const m = pinAsk;
+          setPinAsk(null);
+          if (m) void togglePin(m, duration);
+        }}
+        onCancel={() => setPinAsk(null)}
+      />
 
       <ReportDialog
         open={!!reporting}

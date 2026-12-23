@@ -329,7 +329,7 @@ export type InboundEvent =
    * Alguien fijó o desfijó un mensaje en el chat de WhatsApp (desde el teléfono, otra persona del chat o el eco de uno
    * de zerosoft): pinInChatMessage. `at`: cuándo, si el proveedor lo dice.
    */
-  | { type: 'pin'; chatId: string; providerMessageId: string; pinned: boolean; at?: string }
+  | { type: 'pin'; chatId: string; providerMessageId: string; pinned: boolean; at?: string; durationSec?: number }
   /**
    * WhatsApp entregó un mensaje que no se pudo descifrar (Evolution con el
    * parche 0002: MESSAGES_UPSERT con `zsUndecryptable`). Falta en el chat
@@ -709,6 +709,8 @@ export type ProviderErrorCode =
 export interface PinKey {
   fromMe: boolean;
   sender?: string;
+  /** Cuánto dura el pin en WhatsApp (segundos: 24 horas, 7 o 30 días). Sin él, 30 días. */
+  durationSec?: number;
 }
 
 export class ProviderError extends Error {

@@ -59,8 +59,9 @@ export async function PATCH(req: Request, ctx: Ctx) {
         await hideMessage(owner, id);
         break;
       case 'pin':
+        return iJson({ ok: true, ...(await pinMessage(owner, id, true, new Date(), body.duration)) });
       case 'unpin':
-        return iJson({ ok: true, ...(await pinMessage(owner, id, body.action === 'pin')) });
+        return iJson({ ok: true, ...(await pinMessage(owner, id, false)) });
       case 'forward':
         return iJson({ ok: true, ...(await forwardMessage(owner, id, body.to)) });
       case 'forwardEmail': {
