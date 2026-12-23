@@ -2943,7 +2943,7 @@
         "mine": "Solo los suyos",
         "none": "Ninguno"
       },
-      "note": "Vale para contactos, empresas, deals y leads, en la app y con las API keys que crean los members. Nunca más que lo que ven. Borrar en masa sigue siendo solo para admins."
+      "note": "Vale para contactos, empresas, deals, leads y tickets, en la app y con las API keys que crean los members. Nunca más que lo que ven. Borrar en masa sigue siendo solo para admins."
     },
     "people": {
       "title": "Excepciones por persona",

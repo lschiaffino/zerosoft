@@ -11,6 +11,7 @@ import { opensPreview } from './LeadsPreview';
 import { customPropFields } from './customPropFields';
 import { ticketPropFields, type TicketForProps } from './ticketFields';
 import type { CrmCustomFieldRow } from '@/lib/schema/types';
+import { FULL_ACCESS, lockFields, type RecordWriteAccess } from '@/lib/crm-record-access-shared';
 
 const Ctx = createContext<((id: string) => void) | null>(null);
 
@@ -97,6 +98,8 @@ interface PreviewTicket extends TicketForProps {
   deal_name: string | null;
   deal_private?: boolean;
   custom: string;
+  /** Qué puede hacer con el ticket (sin permiso de edición, todo de solo lectura). */
+  access?: RecordWriteAccess;
 }
 
 type FieldDef = CrmCustomFieldRow & { access?: 'edit' | 'read' | 'hidden' };
@@ -267,10 +270,10 @@ function TicketPreview({
   if (ticket) {
     // Las etapas del pipeline del ticket; con más de un pipeline, el pipeline es otra propiedad.
     const stages = (pipelines.find((p) => p.value === ticket.pipeline_id) ?? pipelines.find((p) => p.stages.some((s) => s.value === ticket.stage_id)))?.stages ?? [];
-    const fields = [
+    const fields = lockFields((ticket.access ?? FULL_ACCESS).edit, t('recordAccess.readOnlyNote'), [
       ...ticketPropFields(ticket, { t, pipelines, stages, owners, locale }),
       ...customPropFields(defs, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners, calculated: t('calcProps.readOnlyNote') }),
-    ];
+    ]);
     const stageName = stages.find((s) => s.value === ticket.stage_id)?.label ?? ticket.stage_name ?? '—';
     body = (
       <>
