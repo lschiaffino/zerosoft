@@ -14,6 +14,7 @@ import {
   filtersWatchList,
   isListCondition,
   listEntityFor,
+  memberListIds,
   parseCondition,
   parseWorkflowSettings,
 } from '@/lib/crm-workflow-rules';
@@ -162,6 +163,46 @@ describe('pertenencia a lista: el motor', () => {
     expect(await runsFor(a.id, isCustomer.id)).toHaveLength(0);
     await updateContact(a.id, ok.id, { lifecycleStage: 'customer' });
     expect((await runsFor(a.id, isCustomer.id)).map((r) => r.trigger_entity_id)).toEqual([ok.id]);
+  });
+
+  it('con reinscripción vuelve a entrar al volver a una lista activa, no al cambiar algo adentro de la lista', async () => {
+    const a = await makeUser('wl-active-again');
+    const customers = await createList(a.id, { name: 'Customers', kind: 'dynamic', filter: { lifecycle: 'customer' } });
+    const wf = await createWorkflow(a.id, {
+      name: 'Customers again',
+      settings: { reenroll: true, filters: [inList(customers.id)] },
+      triggers: criteria(),
+      actions: [{ type: 'create_activity', config: { type: 'note', subject: 'n' } }],
+    });
+    const once = await createWorkflow(a.id, {
+      name: 'Customers once',
+      settings: { reenroll: false, filters: [inList(customers.id)] },
+      triggers: criteria(),
+      actions: [{ type: 'create_activity', config: { type: 'note', subject: 'o' } }],
+    });
+    const c = await createContact(a.id, { email: 'active-again@wl.test', lifecycleStage: 'lead' });
+    expect(await runsFor(a.id, wf.id)).toHaveLength(0);
+    await updateContact(a.id, c.id, { lifecycleStage: 'customer' });
+    expect(await runsFor(a.id, wf.id)).toHaveLength(1);
+    // Otra propiedad mientras sigue en la lista: no vuelve a entrar.
+    await updateContact(a.id, c.id, { city: 'Rosario' });
+    expect(await runsFor(a.id, wf.id)).toHaveLength(1);
+    // Sale de la lista y vuelve: entra otra vez; sin reinscripción, no.
+    await updateContact(a.id, c.id, { lifecycleStage: 'lead' });
+    expect(await runsFor(a.id, wf.id)).toHaveLength(1);
+    await updateContact(a.id, c.id, { lifecycleStage: 'customer' });
+    expect(await runsFor(a.id, wf.id)).toHaveLength(2);
+    expect(await runsFor(a.id, once.id)).toHaveLength(1);
+    // Otro contacto que ya estaba en la lista antes del workflow: un cambio adentro no lo hace entrar dos veces.
+    const d = await createContact(a.id, { email: 'already-in@wl.test', lifecycleStage: 'customer' });
+    await updateContact(a.id, d.id, { city: 'Mendoza' });
+    expect((await runsFor(a.id, wf.id)).filter((r) => r.trigger_entity_id === d.id)).toHaveLength(1);
+  });
+
+  it('memberListIds: solo "es miembro" desde la misma entidad', () => {
+    const f = [inList('A'), notInList('B'), inList('C', 'company'), inList('A')];
+    expect(memberListIds(f, 'contact')).toEqual(['A']);
+    expect(memberListIds(f, 'company')).toEqual(['C']);
   });
 
   it('empresas: una lista de empresas desde un workflow de empresas', async () => {
