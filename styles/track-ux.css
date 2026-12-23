@@ -2771,7 +2771,10 @@ dialog.ui-drawer.track-drawer.track-shortcuts-help { width: min(420px, 100vw); }
 
 /* Carpetas de Favoritos (como Linear): cabecera con "+", carpeta que se pliega, favoritos adentro con sangría. */
 .track-branch-fav-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-right: 2px; }
-.track-branch-fav-head .track-branch-section { flex: 1; min-width: 0; margin: 0; }
+.track-branch-fav-head .track-branch-fav-title { flex: 1; min-width: 0; margin: 0; }
+/* En su propia sección (antes de "Your teams"): el título como el de las otras secciones y la lista con la sangría de los teams. */
+.track-branch-favs.is-section .track-branch-fav-head { align-items: flex-end; }
+.track-branch-favs.is-section > .docs-tree { padding: 2px 0 6px 8px; }
 /* El "+" y el ⋯ ocupan su lugar siempre (el título no salta al pasar); se ven al pasar o enfocar. */
 .track-branch-new-folder,
 .track-branch .track-branch-fav .track-branch-fav-actions { display: inline-flex; opacity: 0; transition: opacity var(--ui-dur) var(--ease); }

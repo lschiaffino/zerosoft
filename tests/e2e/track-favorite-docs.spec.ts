@@ -36,7 +36,7 @@ async function seed(request: APIRequestContext) {
 
 const docRow = (page: Page, id: string): Locator => page.locator(`[data-testid="tp-doc-row"][data-doc-id="${id}"]`);
 const star = (page: Page, id: string): Locator => docRow(page, id).getByTestId('tp-doc-favorite');
-const favDoc = (page: Page, id: string): Locator => page.locator(`#side-branch [data-testid="track-branch-favorite-doc"][data-id="${id}"]`);
+const favDoc = (page: Page, id: string): Locator => page.locator(`#side-branch-favorites [data-testid="track-branch-favorite-doc"][data-id="${id}"]`);
 
 async function shots(page: Page, name: string, id: string) {
   for (const scheme of ['light', 'dark'] as const) {
@@ -80,7 +80,7 @@ test('la estrella de un documento lo suma a Favoritos y lo abre en Docs', async 
   });
   expect(r.ok(), await r.text()).toBeTruthy();
   await page.reload();
-  await expect(page.locator('#side-branch [data-testid="track-branch-folder"]').locator(`[data-testid="track-branch-favorite-doc"][data-id="${s.doc.id}"]`)).toBeVisible({
+  await expect(page.locator('#side-branch-favorites [data-testid="track-branch-folder"]').locator(`[data-testid="track-branch-favorite-doc"][data-id="${s.doc.id}"]`)).toBeVisible({
     timeout: 60_000,
   });
   // La estrella espera a saber si ya es favorito antes de dejarse apretar.
