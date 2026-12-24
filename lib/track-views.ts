@@ -8,6 +8,7 @@
  */
 import type { TrackIssueWithStatus } from './track-data';
 import { FOCUS_KEYS, focusKey } from './track-focus';
+import { searchTerms } from './track-search-text';
 
 // ---------- Display properties ----------
 
@@ -184,13 +185,35 @@ const DESCRIPTION_MATCH = `(
  * Devuelve null si la búsqueda está vacía.
  */
 export function issueSearchClause(q: string | undefined): { sql: string; args: string[] } | null {
-  const term = q?.trim();
-  if (!term) return null;
-  const like = likeContains(term);
+  // Cada palabra tiene que estar en el issue, en cualquier orden y en cualquier parte (lib/track-search-text).
+  const terms = searchTerms(q);
+  if (!terms.length) return null;
+  const one = `(i.title LIKE ? ESCAPE '\\' OR i.identifier LIKE ? ESCAPE '\\' OR ${DESCRIPTION_MATCH}
+      OR EXISTS (SELECT 1 FROM track_issue_comments cm WHERE cm.issue_id = i.id AND cm.body LIKE ? ESCAPE '\\'))`;
   return {
-    sql: `(i.title LIKE ? ESCAPE '\\' OR i.identifier LIKE ? ESCAPE '\\' OR ${DESCRIPTION_MATCH}
-      OR EXISTS (SELECT 1 FROM track_issue_comments cm WHERE cm.issue_id = i.id AND cm.body LIKE ? ESCAPE '\\'))`,
-    args: [like, like, like, like, like],
+    sql: terms.length === 1 ? one : `(${terms.map(() => one).join(' AND ')})`,
+    args: terms.flatMap((term) => {
+      const like = likeContains(term);
+      return [like, like, like, like, like];
+    }),
+  };
+}
+
+/**
+ * Orden de los resultados de una búsqueda (antes del orden elegido), como Linear: el ID exacto, los IDs que
+ * empiezan así, los títulos que empiezan así, los títulos que tienen todas las palabras y después el resto
+ * (lo que coincide en la descripción o en un comentario). Vacío si no hay búsqueda.
+ */
+export function issueSearchRank(q: string | undefined): { sql: string; args: string[] } {
+  const needle = q?.trim() ?? '';
+  const terms = searchTerms(needle);
+  if (!needle || !terms.length) return { sql: '', args: [] };
+  const prefix = `${escapeLike(needle)}%`;
+  return {
+    sql: `CASE WHEN UPPER(i.identifier) = UPPER(?) THEN 0 WHEN UPPER(i.identifier) LIKE UPPER(?) ESCAPE '\\' THEN 1 WHEN i.title LIKE ? ESCAPE '\\' THEN 2 WHEN ${terms
+      .map(() => "i.title LIKE ? ESCAPE '\\'")
+      .join(' AND ')} THEN 3 ELSE 4 END, `,
+    args: [needle, prefix, prefix, ...terms.map(likeContains)],
   };
 }
 
