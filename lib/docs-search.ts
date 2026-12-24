@@ -1,6 +1,7 @@
 import { withDatabaseBodies, type DocsBlock } from './docs-types';
 import { inlineHtmlToText } from './docs-markdown';
 import { databaseSearchText } from './docs-database';
+import { textRows } from './docs-table-cells';
 
 /**
  * Búsqueda de Docs por título y por contenido de los bloques. Puro: lo usa
@@ -62,7 +63,7 @@ export function prefilterTerm(query: string): string | null {
 export function blockSearchText(block: DocsBlock): string {
   switch (block.type) {
     case 'table':
-      return (block.rows ?? []).map((r) => r.join(' ')).join(' ');
+      return textRows(block).map((r) => r.join(' ')).join(' ');
     case 'database':
       return databaseSearchText(block);
     case 'image':

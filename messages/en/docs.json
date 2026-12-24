@@ -396,7 +396,8 @@
       "duplicateRow": "Duplicate row",
       "duplicateColumn": "Duplicate column",
       "resizeColumn": "Resize column {col}",
-      "resizeHint": "Drag to resize. Double-click to fit the page again."
+      "resizeHint": "Drag to resize. Double-click to fit the page again.",
+      "format": "Text format"
     }
   },
   "database": {

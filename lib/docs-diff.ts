@@ -5,6 +5,7 @@
  */
 import type { DocsBlock } from './docs-types';
 import { flatText } from './docs-marks';
+import { textRows } from './docs-table-cells';
 
 export type DiffOp = 'eq' | 'ins' | 'del';
 
@@ -25,7 +26,7 @@ export interface BlockDiff {
 export function blockDiffText(b: DocsBlock): string {
   const parts: string[] = [];
   if (b.content) parts.push(flatText(b.content));
-  if (b.rows?.length) parts.push(b.rows.map((r) => r.map((c) => flatText(c)).join(' | ')).join('\n'));
+  if (b.rows?.length) parts.push((b.type === 'table' ? textRows(b) : b.rows.map((r) => r.map((c) => flatText(c)))).map((r) => r.join(' | ')).join('\n'));
   if (b.db) parts.push(b.db.rows.map((r) => Object.values(r.values).filter((v) => typeof v === 'string').join(' | ')).join('\n'));
   if (b.name) parts.push(b.name);
   if (b.link?.url) parts.push(b.link.title ? `${b.link.title} (${b.link.url})` : b.link.url);
