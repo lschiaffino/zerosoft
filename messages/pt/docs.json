@@ -389,8 +389,15 @@
       "colRight": "Coluna à direita",
       "deleteRow": "Apagar linha",
       "deleteColumn": "Apagar coluna",
+      "moveRowUp": "Mover linha para cima",
+      "moveRowDown": "Mover linha para baixo",
+      "moveColLeft": "Mover coluna para a esquerda",
+      "moveColRight": "Mover coluna para a direita",
+      "duplicateRow": "Duplicar linha",
+      "duplicateColumn": "Duplicar coluna",
       "resizeColumn": "Mudar a largura da coluna {col}",
-      "resizeHint": "Arraste para mudar a largura. Clique duas vezes para ajustar à página de novo."
+      "resizeHint": "Arraste para mudar a largura. Clique duas vezes para ajustar à página de novo.",
+      "format": "Formato do texto"
     }
   },
   "database": {

@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { createIssue, createIssueComment, createProject } from '@/lib/track-data';
 import { runAsTrackViewer, setProjectVisibility } from '@/lib/track-access';
 import { searchIssues } from '@/lib/track-search';
-import { descriptionPlainText, excerptAround, isSearchable, matchIn, normalizeSearchQuery } from '@/lib/track-search-text';
+import { descriptionPlainText, excerptAround, isSearchable, matchIn, normalizeSearchQuery, searchTerms, SEARCH_MAX_TERMS } from '@/lib/track-search-text';
+import { issueSearchClause, issueSearchRank } from '@/lib/track-views';
 import { workspaceWithMember } from './access-helpers';
 
 const blocks = (...texts: string[]) => texts.map((text) => ({ type: 'paragraph' as const, text }));
@@ -52,6 +53,48 @@ describe('track search: texto', () => {
     expect(matchIn(issue, 'login')?.where).toBe('title');
     expect(matchIn(issue, 'mayúsculas')).toMatchObject({ where: 'description', excerpt: { hit: 'mayúsculas' } });
     expect(matchIn(issue, 'no está')).toBeNull();
+  });
+});
+
+describe('track search: palabras', () => {
+  it('separa por espacios, respeta las comillas, saca repetidas y tiene un tope', () => {
+    expect(searchTerms('  checkout   cards ')).toEqual(['checkout', 'cards']);
+    expect(searchTerms('"saved cards" checkout')).toEqual(['saved cards', 'checkout']);
+    expect(searchTerms('Login login LOGIN')).toEqual(['Login']);
+    expect(searchTerms('')).toEqual([]);
+    expect(searchTerms('""')).toEqual([]);
+    // Una comilla suelta no rompe nada: se busca la palabra.
+    expect(searchTerms('"abierta sin cerrar')).toEqual(['abierta', 'sin', 'cerrar']);
+    const many = searchTerms('a1 a2 a3 a4 a5 a6 a7 a8');
+    expect(many).toHaveLength(SEARCH_MAX_TERMS);
+    expect(many[SEARCH_MAX_TERMS - 1]).toBe('a6 a7 a8');
+  });
+
+  it('la consulta pide cada palabra por separado; una sola queda como antes', () => {
+    const one = issueSearchClause('login')!;
+    expect(one.args).toEqual(Array(5).fill('%login%'));
+    const two = issueSearchClause('login "saved cards"')!;
+    expect(two.sql.match(/ AND /g)?.length).toBeGreaterThanOrEqual(1);
+    expect(two.args).toEqual([...Array(5).fill('%login%'), ...Array(5).fill('%saved cards%')]);
+    expect(issueSearchClause('   ')).toBeNull();
+    // Los comodines siguen siendo texto en cada palabra.
+    expect(issueSearchClause('100% hecho')!.args[0]).toBe('%100\\%%');
+    expect(issueSearchRank('')).toEqual({ sql: '', args: [] });
+    expect(issueSearchRank('saved cards').args).toEqual(['saved cards', 'saved cards%', 'saved cards%', '%saved%', '%cards%']);
+  });
+
+  it('matchIn con varias palabras: muestra la parte que explica el resultado', () => {
+    const issue = { identifier: 'WEB-12', title: 'Checkout fails on saved cards', description: JSON.stringify(blocks('Stripe devuelve card_declined al reintentar')) };
+    // Todas en el título: el extracto es del título.
+    expect(matchIn(issue, ['cards', 'checkout'])).toMatchObject({ where: 'title', excerpt: { hit: 'cards' } });
+    // Una está solo en la descripción: se muestra esa.
+    expect(matchIn(issue, ['checkout', 'stripe'])).toMatchObject({ where: 'description', excerpt: { hit: 'Stripe' } });
+    // Una no está en el issue: tiene que estar en un comentario, y dice cuál buscar.
+    expect(matchIn(issue, ['checkout', 'webhook'])).toEqual({ where: 'comment', excerpt: null, term: 'webhook' });
+    // El ID y una palabra del título.
+    expect(matchIn(issue, ['web-12', 'checkout'])).toMatchObject({ where: 'title', excerpt: { hit: 'Checkout' } });
+    expect(matchIn(issue, ['web-12'])).toEqual({ where: 'identifier', excerpt: null });
+    expect(matchIn(issue, [])).toBeNull();
   });
 });
 
@@ -109,6 +152,37 @@ describe('track search: contra la base', () => {
     const outsider = await search(s.w.friend.id, s.w.team.id, 'exportador');
     expect(outsider).toMatchObject({ hits: [], total: 0 });
     expect((await search(s.w.owner.id, s.w.team.id, 'exportador')).total).toBe(3);
+  });
+
+  it('varias palabras: en cualquier orden y repartidas entre título, descripción y comentarios', async () => {
+    const s = await setup('trs-7');
+    // "exportador" está en el título de uno, la descripción de otro y el comentario del tercero.
+    const titleWords = await search(s.w.owner.id, s.w.team.id, 'tarda exportador');
+    expect(titleWords.hits.map((h) => h.id)).toEqual([s.byTitle.id]);
+    expect(titleWords.hits[0]).toMatchObject({ where: 'title' });
+    // Una palabra en el título y otra en la descripción del mismo issue.
+    const mixed = await search(s.w.owner.id, s.w.team.id, 'otro ECONNRESET');
+    expect(mixed.hits.map((h) => h.id)).toEqual([s.byBody.id]);
+    expect(mixed.hits[0]).toMatchObject({ where: 'description', excerpt: { hit: 'ECONNRESET' } });
+    // Una en el título y otra en un comentario.
+    const withComment = await search(s.w.owner.id, s.w.team.id, 'tercer colgado');
+    expect(withComment.hits.map((h) => h.id)).toEqual([s.byComment.id]);
+    expect(withComment.hits[0]).toMatchObject({ where: 'comment', excerpt: { hit: 'colgado' } });
+    // Si una palabra no está en ningún lado, no hay resultado.
+    expect((await search(s.w.owner.id, s.w.team.id, 'exportador inexistente')).total).toBe(0);
+    // Entre comillas es la frase tal cual.
+    expect((await search(s.w.owner.id, s.w.team.id, '"facturas exportador"')).total).toBe(0);
+    expect((await search(s.w.owner.id, s.w.team.id, '"exportador de facturas"')).hits.map((h) => h.id)).toEqual([s.byTitle.id]);
+  });
+
+  it('los que tienen las palabras en el título van antes que los que las tienen en el texto', async () => {
+    const s = await setup('trs-8');
+    // El más nuevo coincide solo en la descripción; igual va después del que coincide en el título.
+    await createIssue(s.team.id, s.w.owner.id, { title: 'Nuevo sin la palabra', description: blocks('el exportador de facturas otra vez') }, { source: 'app' });
+    const res = await search(s.w.owner.id, s.w.team.id, 'facturas exportador');
+    expect(res.total).toBe(2);
+    expect(res.hits[0]).toMatchObject({ id: s.byTitle.id, where: 'title' });
+    expect(res.hits[1]).toMatchObject({ where: 'description' });
   });
 
   it('los comodines de LIKE se buscan como texto', async () => {

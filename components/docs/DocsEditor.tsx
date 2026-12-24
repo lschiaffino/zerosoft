@@ -136,6 +136,7 @@ import type { DocTemplate } from '@/lib/docs-templates';
 import EmojiPicker from './EmojiPicker';
 import DocsGlyph, { type DocsGlyphName } from './DocsGlyphs';
 import DocsBlockMenu from './DocsBlockMenu';
+import { DOCS_GOTO_BLOCK_EVENT } from '@/lib/docs-search';
 import DbRowPanel, { type DbRowPanelMode } from './database/DbRowPanel';
 import { rememberUploadPreview, rememberUploadSize, uploadPreview } from './DocsEditorImage';
 import DocsEditorPlugins, { type DocsPluginApi, type DocsPluginHandle } from './DocsEditorPlugins';
@@ -296,6 +297,27 @@ const BLOCK_COMMANDS: {
   { key: 'reminder', type: 'paragraph', special: 'reminder', group: 'inline' },
   { key: 'inlineEquation', type: 'equation', special: 'inlineEquation', group: 'inline' },
 ];
+
+/**
+ * Lleva un bloque al medio de la pantalla moviendo solo el contenedor que de verdad se desplaza.
+ * scrollIntoView mueve también a los ancestros con overflow oculto (el armazón de la app): en el
+ * teléfono corría toda la pantalla, barra de arriba incluida.
+ */
+function scrollBlockToCenter(el: HTMLElement): void {
+  let scroller: HTMLElement | null = el.parentElement;
+  while (scroller && scroller !== document.body && scroller !== document.documentElement) {
+    const overflow = getComputedStyle(scroller).overflowY;
+    if ((overflow === 'auto' || overflow === 'scroll') && scroller.scrollHeight > scroller.clientHeight + 1) break;
+    scroller = scroller.parentElement;
+  }
+  const rect = el.getBoundingClientRect();
+  if (scroller && scroller !== document.body && scroller !== document.documentElement) {
+    const box = scroller.getBoundingClientRect();
+    scroller.scrollTop += rect.top - box.top - (scroller.clientHeight - rect.height) / 2;
+  } else {
+    window.scrollBy({ top: rect.top - (window.innerHeight - rect.height) / 2 });
+  }
+}
 
 /** Bloques atómicos (se enfocan enteros): archivos, links, pizarra y los avanzados. */
 const CARD_TYPES = new Set<DocsBlockType>(['board', 'design', 'bookmark', 'embed', 'equation', 'toc', 'button', 'breadcrumb', 'meeting']);
@@ -4095,19 +4117,47 @@ export default function DocsEditor({
     [setBlocks, triggerSave],
   );
 
-  // Link a un bloque (#<id>, "Copiar link al bloque"): al abrir la página se va a ese bloque y se marca un momento.
+  // Link a un bloque (#<id>, "Copiar link al bloque", un resultado de la búsqueda): al abrir la página se
+  // va a ese bloque y se marca un momento.
+  const goToBlock = useCallback((id: string): boolean => {
+    const el = document.querySelector<HTMLElement>(`[data-block-anchor="${CSS.escape(id)}"]`);
+    if (!el) return false;
+    const shown = (n: HTMLElement) => n.offsetParent !== null;
+    // Dentro de un toggle cerrado no se ve: se marca el bloque visible que lo contiene (el toggle),
+    // que es un hermano anterior o un ancestro según cómo cuelgue.
+    let target: HTMLElement | null = shown(el) ? el : null;
+    for (let cur: HTMLElement | null = el; cur && !target; ) {
+      for (let prev = cur.previousElementSibling; prev && !target; prev = prev.previousElementSibling) {
+        if (prev instanceof HTMLElement && prev.hasAttribute('data-block-anchor') && shown(prev)) target = prev;
+      }
+      if (target) break;
+      cur = cur.parentElement?.closest<HTMLElement>('[data-block-anchor]') ?? null;
+      if (cur && shown(cur)) target = cur;
+    }
+    if (!target) return false;
+    const mark = target;
+    scrollBlockToCenter(mark);
+    mark.classList.add('is-linked');
+    window.setTimeout(() => mark.classList.remove('is-linked'), 2400);
+    return true;
+  }, []);
   const hashDone = useRef(false);
   useEffect(() => {
     if (hashDone.current || embedded) return;
     const id = decodeURIComponent(window.location.hash.slice(1));
     if (!id) return;
-    const el = document.querySelector<HTMLElement>(`[data-block-anchor="${CSS.escape(id)}"]`);
-    if (!el) return;
-    hashDone.current = true;
-    el.scrollIntoView({ block: 'center' });
-    el.classList.add('is-linked');
-    window.setTimeout(() => el.classList.remove('is-linked'), 2400);
-  }, [blocks, embedded]);
+    if (goToBlock(id)) hashDone.current = true;
+  }, [blocks, embedded, goToBlock]);
+  // La búsqueda, con la página ya abierta, pide ir a un bloque sin navegar.
+  useEffect(() => {
+    if (embedded) return;
+    const onGoto = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      if (typeof id === 'string' && id) goToBlock(id);
+    };
+    window.addEventListener(DOCS_GOTO_BLOCK_EVENT, onGoto);
+    return () => window.removeEventListener(DOCS_GOTO_BLOCK_EVENT, onGoto);
+  }, [embedded, goToBlock]);
 
   /** "Mover a": el bloque (con sus hijos) va al final de otra página y sale de esta. */
   const moveBlockToPage = useCallback(

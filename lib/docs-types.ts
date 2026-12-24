@@ -449,6 +449,8 @@ export interface DocsBlock {
   header_row?: boolean;
   /** Tabla simple: la primera columna es encabezado. */
   header_col?: boolean;
+  /** Tabla simple: las celdas son HTML-lite (negrita, links). Sin esto son texto plano (lib/docs-table-cells.ts). */
+  cells?: 'html';
   /** Tabla simple: ancho de cada columna en px (0 = sin ancho propio). Sin esto, la tabla reparte el espacio. */
   col_widths?: number[];
   /** Color del bloque (como Notion): del texto, o de fondo con `_bg`. */

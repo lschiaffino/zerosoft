@@ -264,6 +264,11 @@ test('el composer de email en los cinco aspectos, claro y oscuro, a 1280 y 390',
         signature: form.getByTestId('timeline-email-signature-toggle').locator('xpath=ancestor::label'),
         followUp: form.getByTestId('timeline-follow-up-toggle').locator('xpath=ancestor::label'),
         when: form.getByTestId('timeline-follow-up-when'),
+        // La barra de formato del cuerpo (negrita, listas, link).
+        bold: form.getByTestId('rte-fixed-toolbar').locator('[data-format="bold"]'),
+        list: form.getByTestId('rte-fixed-toolbar').locator('[data-format="slash.bullet"]'),
+        link: form.getByTestId('rte-fixed-toolbar').locator('[data-format="link"]'),
+        body: form.getByTestId('timeline-email-editor'),
       };
       for (const [name, control] of Object.entries(controls)) {
         const box = (await control.boundingBox())!;

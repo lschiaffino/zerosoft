@@ -101,6 +101,40 @@ test.describe('Track: buscar issues por su texto', () => {
     await expect(hits).toHaveCount(0);
   });
 
+  test('varias palabras en cualquier orden, repartidas entre el título y el texto; comillas para la frase', async ({ page, request }) => {
+    const s = await seed(request);
+    const hits = page.getByTestId('track-search-hit');
+    const hit = (id: string) => page.locator(`[data-testid="track-search-hit"][href$="/app/track/issues/${id}"]`);
+    const run = async (q: string) => {
+      await page.goto(`/en/app/track/search?q=${encodeURIComponent(q)}`);
+      await expect(page.getByTestId('track-search-input')).toHaveValue(q);
+    };
+    // Dos palabras del título, al revés de como están escritas.
+    await run(`exportar ${s.word}`);
+    await expect(hits).toHaveCount(1);
+    await expect(hit(s.byTitle.id)).toHaveAttribute('data-match', 'title');
+    // Una del título y otra de la descripción: el extracto muestra la de la descripción.
+    await run(`guardar ${s.word}`);
+    await expect(hits).toHaveCount(1);
+    await expect(hit(s.byBody.id)).toHaveAttribute('data-match', 'description');
+    await expect(hit(s.byBody.id).getByTestId('track-search-excerpt').locator('mark')).toHaveText(s.word);
+    // Una del título y otra de un comentario.
+    await run(`lenta ${s.word}`);
+    await expect(hits).toHaveCount(1);
+    await expect(hit(s.byComment.id)).toHaveAttribute('data-match', 'comment');
+    // Entre comillas se busca la frase tal cual: en ese orden no está.
+    await run(`"exportar ${s.word}"`);
+    await expect(hits).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /No issues match/ })).toBeVisible();
+
+    // La búsqueda de una lista usa las mismas palabras.
+    await page.goto(`/en/app/track/team/${s.team.id}`);
+    await expect(page.locator(`[data-issue-key="${s.byTitle.id}"]`).first()).toBeVisible();
+    await page.getByTestId('track-search').fill(`exportar ${s.word}`);
+    await expect(page.locator('tr[data-issue-row]')).toHaveCount(1);
+    await expect(page.locator(`tr[data-issue-key="${s.byTitle.id}"]`)).toBeVisible();
+  });
+
   test('/ abre Search desde una página sin lista, y en una lista sigue enfocando su búsqueda', async ({ page, request }) => {
     const s = await seed(request);
     await page.goto(`/en/app/track/issues/${s.byTitle.id}`);

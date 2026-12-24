@@ -2307,7 +2307,8 @@
     "attach": "Anexar arquivo",
     "attachHint": "Até 10 arquivos, 15 MB no total. Eles também ficam nos arquivos do registro.",
     "removeAttachment": "Remover {name}",
-    "scheduledFiles": "{count, plural, one {# arquivo anexado} other {# arquivos anexados}}"
+    "scheduledFiles": "{count, plural, one {# arquivo anexado} other {# arquivos anexados}}",
+    "bodyTooLong": "O email está longo demais. Encurte para enviar."
   },
   "products": {
     "title": "Produtos",
@@ -6127,7 +6128,10 @@
     "tasksCreated": "{count, plural, one {# tarefa criada.} other {# tarefas criadas.}}",
     "tasksFailed": "{count, plural, one {# registro foi ignorado.} other {# registros foram ignorados.}}",
     "addedToListCompanies": "{count, plural, one {# empresa adicionada à lista.} other {# empresas adicionadas à lista.}}",
-    "addedToListDeals": "{count, plural, one {# negócio adicionado à lista.} other {# negócios adicionados à lista.}}"
+    "addedToListDeals": "{count, plural, one {# negócio adicionado à lista.} other {# negócios adicionados à lista.}}",
+    "addedToListTickets": "{count, plural, one {# ticket adicionado à lista.} other {# tickets adicionados à lista.}}",
+    "addedToListLeads": "{count, plural, one {# lead adicionado à lista.} other {# leads adicionados à lista.}}",
+    "selectAllShown": "{count, plural, one {Selecionar o registro} other {Selecionar os # exibidos}}"
   },
   "propSearch": {
     "placeholder": "Buscar propriedades",
