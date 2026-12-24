@@ -69,7 +69,7 @@ export interface AlertWebhookPayload {
   /** Una línea legible, en el idioma de quien creó la alerta. */
   text: string;
   alert: { id: string; name: string; condition: string; threshold: number; frequency: string };
-  insight: { id: string; name: string; url: string };
+  insight: { id: string; name: string; kind: 'trends' | 'funnel'; url: string };
   value: number | null;
   previous: number | null;
   sentAt: string;
