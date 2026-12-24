@@ -9,7 +9,20 @@
     "tasks": "Tarefas",
     "templates": "Modelos",
     "contacts": "Contatos",
-    "drafts": "Rascunhos"
+    "drafts": "Rascunhos",
+    "sent": "Enviados"
+  },
+  "sent": {
+    "pageTitle": "Enviados",
+    "desc": "As conversas em que você escreveu pelo zerosoft, da mensagem mais recente para a mais antiga. Envios em massa, a IA e o que foi enviado pelo celular não aparecem.",
+    "you": "Você:",
+    "attachment": "Anexo",
+    "awaitingReply": "Aguarda resposta",
+    "openLabel": "Abrir a conversa com {name}",
+    "error": "Não foi possível carregar as conversas em que você escreveu.",
+    "emptyTitle": "Nada enviado ainda",
+    "emptyBody": "As conversas em que você escreve aparecem aqui, da mais recente para a mais antiga, para acompanhar.",
+    "emptyAction": "Ir para as conversas"
   },
   "drafts": {
     "pageTitle": "Rascunhos",

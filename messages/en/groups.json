@@ -9,7 +9,20 @@
     "tasks": "Tasks",
     "templates": "Templates",
     "contacts": "Contacts",
-    "drafts": "Drafts"
+    "drafts": "Drafts",
+    "sent": "Sent"
+  },
+  "sent": {
+    "pageTitle": "Sent",
+    "desc": "Chats where you wrote from zerosoft, newest message first. Bulk sends, the AI and messages sent from the phone are not listed.",
+    "you": "You:",
+    "attachment": "Attachment",
+    "awaitingReply": "Awaiting reply",
+    "openLabel": "Open the chat with {name}",
+    "error": "Could not load the chats you wrote in.",
+    "emptyTitle": "Nothing sent yet",
+    "emptyBody": "The chats where you write show up here, newest first, so you can follow up.",
+    "emptyAction": "Go to chats"
   },
   "drafts": {
     "pageTitle": "Drafts",

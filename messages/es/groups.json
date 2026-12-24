@@ -9,7 +9,20 @@
     "tasks": "Tareas",
     "templates": "Plantillas",
     "contacts": "Contactos",
-    "drafts": "Borradores"
+    "drafts": "Borradores",
+    "sent": "Enviados"
+  },
+  "sent": {
+    "pageTitle": "Enviados",
+    "desc": "Los chats donde escribiste desde zerosoft, del último mensaje al más viejo. No aparecen los envíos masivos, la IA ni lo mandado desde el teléfono.",
+    "you": "Vos:",
+    "attachment": "Adjunto",
+    "awaitingReply": "Espera respuesta",
+    "openLabel": "Abrir el chat con {name}",
+    "error": "No se pudieron cargar los chats donde escribiste.",
+    "emptyTitle": "Todavía no mandaste nada",
+    "emptyBody": "Los chats donde escribís aparecen acá, del más reciente al más viejo, para hacer seguimiento.",
+    "emptyAction": "Ir a los chats"
   },
   "drafts": {
     "pageTitle": "Borradores",

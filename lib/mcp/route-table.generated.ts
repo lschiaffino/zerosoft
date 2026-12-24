@@ -768,6 +768,7 @@ const PATHS: string[] = [
   "/api/groups/rules",
   "/api/groups/rules/[id]",
   "/api/groups/sample",
+  "/api/groups/sent",
   "/api/groups/settings",
   "/api/groups/starred",
   "/api/groups/stickers",

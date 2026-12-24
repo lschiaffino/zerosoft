@@ -69,6 +69,14 @@ const parity: ProductParity = {
         'Rascunhos na barra lateral lista cada conversa em que você escreveu algo e não enviou nesta aba, com o texto e a conversa. Abrir leva para a conversa com o texto no campo; Descartar apaga (com Desfazer); enviar ou apagar o campo tira da lista. Os rascunhos ficam na aba do navegador, como o rascunho de cada conversa',
       ],
     }),
+    row('sent-view', 'inbox', ['Sent', 'Enviados', 'Enviados'], 'have', {
+      competitorHas: false,
+      detail: [
+        'Sent in the sidebar (and in ⌘K) lists the chats where you wrote from zerosoft, by hand or scheduled, newest message first, with what you sent and Awaiting reply in 1:1 chats until the contact answers. Each person sees their own, only in chats they can see. Bulk sends, the AI and messages sent from the phone are not listed, because they have no author in zerosoft',
+        'Enviados en la barra lateral (y en ⌘K) lista los chats donde escribiste desde zerosoft, a mano o programado, del último mensaje al más viejo, con lo que mandaste y Espera respuesta en los chats 1:1 hasta que el contacto contesta. Cada persona ve los suyos, solo en los chats que ve. No aparecen los envíos masivos, la IA ni lo mandado desde el teléfono, porque no tienen autor en zerosoft',
+        'Enviados na barra lateral (e no ⌘K) lista as conversas em que você escreveu pelo zerosoft, à mão ou programado, da mensagem mais recente para a mais antiga, com o que você enviou e Aguarda resposta nas conversas 1:1 até o contato responder. Cada pessoa vê as suas, só nas conversas que vê. Envios em massa, a IA e o que foi enviado pelo celular não aparecem, porque não têm autor no zerosoft',
+      ],
+    }),
     row('line-colors', 'inbox', ['Color per line', 'Color por línea', 'Cor por linha'], 'have', {
       detail: [
         'Each line can have a color, picked in Settings › Numbers from a short palette. The chat list shows a dot in that color on each chat, one per line when a chat is on several lines, and so do the line selector and Reply from',
