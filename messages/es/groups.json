@@ -1942,6 +1942,26 @@
     "action": "Ir a la bandeja"
   },
   "wa": {
+    "firstUp": {
+      "title": "Lo primero",
+      "subtitle": "Los tres chats que más te esperan: primero los que esperan hace más, con los VIP y las preguntas adelante.",
+      "empty": "Nadie espera tu respuesta.",
+      "error": "No se pudieron cargar los chats que te esperan.",
+      "retry": "Reintentar",
+      "waiting": "Esperando {when}",
+      "reason": {
+        "vip": "VIP",
+        "question": "Pregunta",
+        "mine": "Tuyo"
+      },
+      "done": "Hecho",
+      "doneLabel": "Marcar {name} como hecho",
+      "close": "Cerrar chat",
+      "closeLabel": "Cerrar el chat con {name}",
+      "doneToast": "{name} marcado como hecho.",
+      "closed": "Chat con {name} cerrado.",
+      "undo": "Deshacer"
+    },
     "tone": {
       "label": "Tono de notificación",
       "help": "Suena cuando llega un mensaje acá con la pestaña atrás. Solo en este navegador.",
