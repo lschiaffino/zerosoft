@@ -29,7 +29,7 @@ import { DocsDesignPicker, DocsDesignPreview } from './DocsDesignEmbed';
 import DocsMediaBlock from './DocsMediaBlock';
 import DocsTableBlock from './DocsTableBlock';
 import DocsLinkBlock from './DocsLinkBlocks';
-import { BreadcrumbBlock, ButtonBlock, EquationBlock, TocBlock } from './DocsAdvancedBlocks';
+import { BreadcrumbBlock, ButtonBlock, EquationBlock, SubpageBlock, TocBlock } from './DocsAdvancedBlocks';
 import { renderInlineTex } from './inlineTex';
 import DocsMeetingBlock from './DocsMeetingBlock';
 import { clearCodeHighlights, paintCodeHighlights } from './codeHighlights';
@@ -63,6 +63,9 @@ interface DocsBlockEditorProps {
   toc?: TocEntry[];
   /** Ruta de la página (bloque breadcrumb). */
   trail?: Array<{ id: string; title: string; icon: string | null }>;
+  /** Bloque subpágina: la página hija (título e ícono actuales) y cómo abrirla. */
+  subpage?: { id: string; title: string; icon: string | null } | null;
+  onOpenSubpage?: (id: string) => void;
   /** Clic en un bloque botón. */
   onRunButton?: (index: number, button: DocsButtonConfig) => void;
   /** Borra el bloque (con deshacer); lo usa el botón "Eliminar" de la configuración del bloque botón. */
@@ -108,7 +111,7 @@ function pastedBlocks(html: string, text: string, into: DocsBlockType): DocsBloc
 }
 
 const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
-  ({ readOnly = false, block, index, listIndex, listDepth = 0, onChange, onKeyDown, onFocus, focused, fileHref, pageLinks, onPasteFiles, onPasteBlocks, database, toc, trail, onRunButton, onDeleteBlock, onInlineEquation, onPasteUrl, onPasteSynced }, ref) => {
+  ({ readOnly = false, block, index, listIndex, listDepth = 0, onChange, onKeyDown, onFocus, focused, fileHref, pageLinks, onPasteFiles, onPasteBlocks, database, toc, trail, subpage, onOpenSubpage, onRunButton, onDeleteBlock, onInlineEquation, onPasteUrl, onPasteSynced }, ref) => {
     const t = useTranslations('docs');
     const locale = useLocale();
     const router = useRouter();
@@ -290,6 +293,10 @@ const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
           onFocus={onFocus}
         />
       );
+    }
+
+    if (block.type === 'subpage') {
+      return <SubpageBlock ref={setCardRef} block={block} index={index} focused={focused} onChange={onChange} onKeyDown={onKeyDown} onFocus={onFocus} page={subpage} onOpen={onOpenSubpage} />;
     }
 
     if (block.type === 'breadcrumb') {

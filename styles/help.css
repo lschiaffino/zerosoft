@@ -397,6 +397,8 @@
   background-image: var(--check-img);
 }
 .dbv .dbv-todo.done span { color: var(--brand-gray-2); text-decoration: line-through; text-decoration-color: var(--brand-gray-3); }
+/* Bloque subpágina en lectura: una fila con el link. */
+.dbv-subpage { margin: 4px 0; font-weight: 500; }
 .dbv-table { overflow-x: auto; }
 .dbv-table table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.45; }
 .dbv-table th,

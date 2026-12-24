@@ -30,7 +30,7 @@ async function shot(p: Page, name: string) {
 
 const treeRow = (p: Page, title: string) => p.locator('.docs-tree-row', { hasText: title });
 
-test('Docs: /page crea una subpágina, deja el link en la línea y entra a escribirla', async ({ request, page: p }) => {
+test('Docs: /page crea una subpágina, deja su bloque en la página y entra a escribirla', async ({ request, page: p }) => {
   const tag = uid();
   const parent = await createPage(request, { title: `Wiki ${tag}` });
   await p.goto(`/en/app/docs/${parent.id}`, { waitUntil: 'networkidle' });
@@ -52,17 +52,20 @@ test('Docs: /page crea una subpágina, deja el link en la línea y entra a escri
   await expect(p.locator('.docs-tree-row.active')).toBeVisible();
   await expect(treeRow(p, `Wiki ${tag}`).locator('.docs-tree-chevron')).toHaveAttribute('aria-expanded', 'true');
 
-  // La madre quedó con el texto y, debajo, el link a la subpágina (sin el "/page").
+  // La madre quedó con el texto y, debajo, el bloque de la subpágina (sin el "/page").
   await expect
-    .poll(async () => (await getPage(request, parent.id)).content.map((b) => b.content), { timeout: 10_000 })
-    .toEqual(['Intro', expect.stringContaining(`data-page="${childId}"`)]);
+    .poll(async () => (await getPage(request, parent.id)).content.map((b) => [b.type, b.content]), { timeout: 10_000 })
+    .toEqual([['paragraph', 'Intro'], ['subpage', expect.stringContaining(`data-page="${childId}"`)]]);
 
   // Se le pone título y, al volver, el link lo muestra.
   await p.locator('.docs-title').click();
   await p.keyboard.type(`Guía ${tag}`);
   await expect.poll(async () => (await getPage(request, childId)).title, { timeout: 10_000 }).toBe(`Guía ${tag}`);
   await p.goto(`/en/app/docs/${parent.id}`, { waitUntil: 'networkidle' });
-  const link = p.locator('.docs-editable a[data-page]');
+  // Es un bloque propio (una fila), con el título actual de la subpágina.
+  const block = p.getByTestId('docs-subpage-block');
+  await expect(block).toHaveCount(1);
+  const link = block.locator('a');
   await expect(link).toHaveText(`Guía ${tag}`);
   // Ya está linkeada en el texto: no se repite en la lista del pie.
   await expect(p.getByTestId('docs-subpages')).toHaveCount(0);
@@ -172,3 +175,68 @@ test('Docs: las subpáginas sin link en el texto se listan al pie de la madre, t
   await row.click();
   await expect(p).toHaveURL(new RegExp(`/en/app/docs/${loose.id}$`));
 });
+
+test('Docs: el bloque de una subpágina se abre con Enter, borrarlo no borra la página y mudarla lo saca de la madre', async ({ request, page: p }) => {
+  const tag = uid();
+  const parent = await createPage(request, { title: `Madre ${tag}` });
+  const other = await createPage(request, { title: `Otra ${tag}` });
+  const child = await createPage(request, { title: `Hija ${tag}`, parent_id: parent.id });
+  const second = await createPage(request, { title: `Segunda ${tag}`, parent_id: parent.id });
+  const linkTo = (x: DocPage) => `<a href="/app/docs/${x.id}" data-page="${x.id}">${x.title}</a>`;
+  const res = await request.patch(`/api/docs/pages/${parent.id}`, {
+    data: {
+      content: [
+        { id: 'p1', type: 'paragraph', content: 'Arriba' },
+        { id: 's1', type: 'subpage', content: linkTo(child) },
+        { id: 's2', type: 'subpage', content: linkTo(second) },
+        { id: 'p2', type: 'paragraph', content: `Y un link en el texto: ${linkTo(child)}` },
+      ],
+    },
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+
+  await p.goto(`/en/app/docs/${parent.id}`, { waitUntil: 'networkidle' });
+  const blocks = p.getByTestId('docs-subpage-block');
+  await expect(blocks).toHaveCount(2);
+  await expect(blocks.first()).toHaveText(`Hija ${tag}`);
+  await shot(p, 'block');
+  // 390 px: la fila entra y se puede tocar.
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.goto(`/en/app/docs/${parent.id}`, { waitUntil: 'networkidle' });
+  await expect(blocks.first()).toBeVisible();
+  expect((await blocks.first().locator('a').boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await shot(p, 'block-390');
+  await p.setViewportSize({ width: 1280, height: 720 });
+  await p.goto(`/en/app/docs/${parent.id}`, { waitUntil: 'networkidle' });
+
+  // Con el foco en el bloque, Enter abre la subpágina.
+  await blocks.nth(1).focus();
+  await p.keyboard.press('Enter');
+  await expect(p).toHaveURL(new RegExp(`/en/app/docs/${second.id}$`));
+  await p.goto(`/en/app/docs/${parent.id}`, { waitUntil: 'networkidle' });
+
+  // Borrar el bloque no borra la subpágina: pasa a la lista del pie.
+  await blocks.nth(1).focus();
+  await p.keyboard.press('Backspace');
+  await expect(blocks).toHaveCount(1);
+  await expect(p.getByTestId('docs-subpages')).toContainText(`Segunda ${tag}`);
+  await expect
+    .poll(async () => (await getPage(request, parent.id)).content.map((b) => b.id), { timeout: 10_000 })
+    .toEqual(['p1', 's1', 'p2']);
+  const kept = await getPage(request, second.id);
+  expect(kept.parent_id).toBe(parent.id);
+  expect((kept as DocPage & { archived?: boolean }).archived ?? false).toBe(false);
+
+  // Mudar la hija a otra página: su bloque se va de la madre; el link escrito en el texto queda.
+  const moved = await request.patch(`/api/docs/pages/${child.id}`, { data: { parent_id: other.id } });
+  expect(moved.ok(), await moved.text()).toBeTruthy();
+  expect((await getPage(request, parent.id)).content.map((b) => b.id)).toEqual(['p1', 'p2']);
+  await p.reload({ waitUntil: 'networkidle' });
+  await expect(blocks).toHaveCount(0);
+  await expect(p.locator('.docs-editable a[data-page]')).toHaveText(`Hija ${tag}`);
+  // En la página nueva aparece en la lista de subpáginas.
+  await p.goto(`/en/app/docs/${other.id}`, { waitUntil: 'networkidle' });
+  await expect(p.getByTestId('docs-subpages')).toContainText(`Hija ${tag}`);
+});
+

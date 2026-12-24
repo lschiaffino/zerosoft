@@ -38,6 +38,7 @@
     "saving": "Saving…",
     "saveTooLong": "Not saved: a block is over 20,000 characters. Split it into smaller blocks.",
     "saveFailed": "Couldn't save your changes.",
+    "subpageBlock": "Subpage: {title}",
     "subpageFailed": "Couldn't create the subpage. Try again.",
     "retrySave": "Retry",
     "saveConflict": "Not saved: someone else made newer changes.",

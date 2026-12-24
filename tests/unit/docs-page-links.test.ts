@@ -12,6 +12,10 @@ import {
   resolvePageLinks,
   blocksPageLinkIds,
   unlinkedSubpages,
+  subpageBlockContent,
+  subpageBlockTarget,
+  subpageBlockTitle,
+  withoutSubpageBlocks,
 } from '@/lib/docs-page-links';
 import { makeUser } from './helpers';
 
@@ -203,3 +207,77 @@ describe('Docs: subpáginas que el texto no linkea (lista del pie)', () => {
     expect(unlinkedSubpages(pages, ID, blocks).map((p) => p.id)).toEqual([A, B]);
   });
 });
+
+describe('Docs: bloque subpágina', () => {
+  const link = pageLinkHtml(ID, 'Guía <1> & co');
+  it('apunta a una página y guarda su título', () => {
+    const block = { type: 'subpage' as const, content: link };
+    expect(subpageBlockTarget(block)).toBe(ID);
+    expect(subpageBlockTitle(block)).toBe('Guía <1> & co');
+    // Un párrafo con el mismo link no es un bloque subpágina.
+    expect(subpageBlockTarget({ type: 'paragraph', content: link })).toBeNull();
+    expect(subpageBlockTarget({ type: 'subpage', content: 'texto suelto' })).toBeNull();
+  });
+  it('cuenta como link: la subpágina no se repite en la lista del pie', () => {
+    const pages = [{ id: ID, parent_id: 'madre' }];
+    expect(unlinkedSubpages(pages, 'madre', [{ id: 'b', type: 'subpage', content: link }])).toEqual([]);
+  });
+  it('el saneado deja solo el link canónico y nada más', () => {
+    const dirty = `<strong>hola</strong> <a href="https://evil.example/x" data-page="${ID}" onclick="x()"><em>Guía</em></a><script>alert(1)</script>`;
+    const [out] = sanitizeBlocks([{ id: 'b', type: 'subpage', content: dirty }]);
+    expect(out.type).toBe('subpage');
+    expect(out.content).toBe(`<a href="/app/docs/${ID}" data-page="${ID}">Guía</a>`);
+    expect(subpageBlockContent(out.content)).toBe(out.content);
+  });
+  it('sin un link a una página (o con dos) queda como párrafo, con su texto', () => {
+    const [plain] = sanitizeBlocks([{ id: 'b', type: 'subpage', content: 'solo texto' }]);
+    expect(plain).toMatchObject({ type: 'paragraph', content: 'solo texto' });
+    const [ext] = sanitizeBlocks([{ id: 'b', type: 'subpage', content: '<a href="https://example.com">x</a>' }]);
+    expect(ext.type).toBe('paragraph');
+    const other = '11111111-2222-4333-8444-555555555555';
+    const [two] = sanitizeBlocks([{ id: 'b', type: 'subpage', content: `${pageLinkHtml(ID, 'a')} ${pageLinkHtml(other, 'b')}` }]);
+    expect(two.type).toBe('paragraph');
+  });
+  it('sale en Markdown como un link', () => {
+    expect(blocksToMarkdown([{ id: 'b', type: 'subpage', content: pageLinkHtml(ID, 'Guía') }])).toContain(`[Guía](/app/docs/${ID})`);
+  });
+  it('withoutSubpageBlocks saca solo el bloque de esa página', () => {
+    const other = '11111111-2222-4333-8444-555555555555';
+    const blocks = [
+      { id: '1', type: 'subpage' as const, content: pageLinkHtml(ID, 'a') },
+      { id: '2', type: 'subpage' as const, content: pageLinkHtml(other, 'b') },
+      { id: '3', type: 'paragraph' as const, content: `ver ${pageLinkHtml(ID, 'a')}` },
+    ];
+    expect(withoutSubpageBlocks(blocks, ID).map((b) => b.id)).toEqual(['2', '3']);
+    // Sin cambios devuelve la misma lista (no hay nada que guardar).
+    expect(withoutSubpageBlocks(blocks, 'no-esta')).toBe(blocks);
+  });
+});
+
+describe('Docs: mudar una subpágina saca su bloque de la madre vieja', () => {
+  it('el bloque se va, el link escrito en el texto queda y la subpágina sigue existiendo', async () => {
+    const user = await makeUser();
+    const parent = await createDocPage(user.id, { title: 'Madre' });
+    const other = await createDocPage(user.id, { title: 'Otra' });
+    const child = await createDocPage(user.id, { title: 'Hija', parent_id: parent!.id });
+    await updateDocPage(user.id, parent!.id, {
+      content: [
+        { id: 'a', type: 'paragraph', content: 'Arriba' },
+        { id: 's', type: 'subpage', content: pageLinkHtml(child!.id, 'Hija') },
+        { id: 'z', type: 'paragraph', content: `ver ${pageLinkHtml(child!.id, 'Hija')}` },
+      ],
+    });
+    expect((await getDocPage(user.id, parent!.id))!.content.map((b) => b.type)).toEqual(['paragraph', 'subpage', 'paragraph']);
+
+    const moved = await updateDocPage(user.id, child!.id, { parent_id: other!.id });
+    expect(moved!.parent_id).toBe(other!.id);
+    const after = (await getDocPage(user.id, parent!.id))!;
+    expect(after.content.map((b) => b.id)).toEqual(['a', 'z']);
+    expect(after.content[1].content).toContain(`data-page="${child!.id}"`);
+    // Mover dentro de la misma madre (o sin cambiar de madre) no toca nada.
+    const again = await updateDocPage(user.id, child!.id, { parent_id: other!.id, title: 'Hija 2' });
+    expect(again!.title).toBe('Hija 2');
+    expect((await getDocPage(user.id, child!.id))!.archived ?? false).toBeFalsy();
+  });
+});
+

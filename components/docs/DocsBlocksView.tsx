@@ -199,6 +199,10 @@ export default function DocsBlocksView({
             </ul>
           </nav>
         ) : null;
+      case 'subpage':
+        // Una fila con el link a la subpágina. Si quien lee no puede abrirla, el link ya llegó como
+        // texto (lib/docs-page-links.ts) y la fila no se muestra.
+        return /<a\b/i.test(b.content ?? '') ? <p key={b.id} className="dbv-subpage" dangerouslySetInnerHTML={rich(b.content)} /> : null;
       case 'breadcrumb':
         return trail?.length ? (
           <nav key={b.id} className="dbv-breadcrumb" aria-label="Breadcrumb">

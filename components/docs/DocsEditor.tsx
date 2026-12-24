@@ -92,7 +92,7 @@ import {
   wrapLink,
   type DocsMarkTag,
 } from '@/lib/docs-richtext';
-import { blocksPageLinkIds, pageLinkHref, pageLinkHtml, type PageLinkCandidate, type PageLinkSource } from '@/lib/docs-page-links';
+import { blocksPageLinkIds, pageLinkHref, pageLinkHtml, subpageBlockTarget, type PageLinkCandidate, type PageLinkSource } from '@/lib/docs-page-links';
 import { databasePatch, defaultDatabase, normalizeDatabase } from '@/lib/docs-database';
 import {
   blockIndent,
@@ -320,7 +320,7 @@ function scrollBlockToCenter(el: HTMLElement): void {
 }
 
 /** Bloques atómicos (se enfocan enteros): archivos, links, pizarra y los avanzados. */
-const CARD_TYPES = new Set<DocsBlockType>(['board', 'design', 'bookmark', 'embed', 'equation', 'toc', 'button', 'breadcrumb', 'meeting']);
+const CARD_TYPES = new Set<DocsBlockType>(['board', 'design', 'bookmark', 'embed', 'equation', 'toc', 'button', 'breadcrumb', 'subpage', 'meeting']);
 function isCardBlockType(type: DocsBlockType): boolean {
   return isFileBlockType(type) || CARD_TYPES.has(type);
 }
@@ -410,6 +410,7 @@ const BLOCK_ICONS: Record<DocsBlockType, DocsGlyphName> = {
   toc: 'toc',
   button: 'button',
   breadcrumb: 'breadcrumb',
+  subpage: 'page',
   meeting: 'meeting',
 };
 
@@ -2169,12 +2170,13 @@ export default function DocsEditor({
             const prev = blocksNow.current;
             const at = prev.findIndex((b) => b.id === anchorId);
             const target = at >= 0 ? prev[at] : null;
+            // Queda un bloque subpágina (una fila que la abre), no un link dentro de un renglón de texto.
             const link = pageLinkHtml(created.id, created.title || t('untitled'));
             const next = [...prev];
             if (target && target.type === 'paragraph' && !htmlToFlatText(target.content ?? '').trim()) {
-              next[at] = { ...target, content: link };
+              next[at] = { ...target, type: 'subpage', content: link };
             } else {
-              const linkBlock = setIndent({ id: newId(), type: 'paragraph', content: link }, target ? blockIndent(target) : 0);
+              const linkBlock = setIndent({ id: newId(), type: 'subpage', content: link }, target ? blockIndent(target) : 0);
               next.splice(target ? subtreeEnd(prev, at) + 1 : prev.length, 0, linkBlock);
             }
             setBlocks(next);
@@ -2335,6 +2337,7 @@ export default function DocsEditor({
   );
   // Subpáginas sin link en el texto (las creadas desde el árbol): se listan debajo, y salen de la lista
   // en cuanto el texto las linkea. Así la página madre sirve de índice, como en Notion.
+  const subpageById = useMemo(() => new Map((subpages ?? []).map((p) => [p.id, p])), [subpages]);
   const looseSubpages = useMemo(() => {
     if (!subpages?.length) return [];
     const linked = blocksPageLinkIds(blocks);
@@ -2995,7 +2998,8 @@ export default function DocsEditor({
           if (mergeWithPrevious(index)) e.preventDefault();
           return;
         }
-        if (!isEditable && block.content === '') {
+        // Un bloque subpágina lleva su link en content: con el foco en el bloque se borra igual (la página queda).
+        if (!isEditable && (block.content === '' || (block.type === 'subpage' && e.target === e.currentTarget))) {
           // Backspace dentro de una celda de tabla/database edita el texto de
           // la celda: NUNCA borra el bloque entero.
           const target = e.target as HTMLElement;
@@ -4248,6 +4252,7 @@ export default function DocsEditor({
             block, index, indent, isHidden, selected, dragIndex === index, commentCount, numbers[index], depths[index], focusIndex === index,
             noEdit[index], mode, uploadsEnabled, embedded, pageLinks, container, t, Boolean(onBlockComment),
             block.type === 'database' || block.type === 'meeting' ? dbHooks : null, block.type === 'toc' ? toc : null, block.type === 'breadcrumb' ? trail : null,
+            block.type === 'subpage' ? subpageById : null,
           ];
           const cached = blockMenu === index ? undefined : leafCache.current.get(block.id);
           if (cached && cached.deps.length === deps.length && cached.deps.every((d, i) => d === deps[i])) return cached.el;
@@ -4372,6 +4377,8 @@ export default function DocsEditor({
                   readOnly={mode === 'readonly' || noEdit[index]}
                   toc={block.type === 'toc' ? toc : undefined}
                   trail={block.type === 'breadcrumb' ? trail : undefined}
+                  subpage={block.type === 'subpage' ? (subpageById.get(subpageBlockTarget(block) ?? '') ?? null) : undefined}
+                  onOpenSubpage={block.type === 'subpage' ? onOpenSubpage : undefined}
                   onRunButton={stable.onRunButton}
                   onDeleteBlock={mode === 'edit' ? stable.onDeleteBlock : undefined}
                   onInlineEquation={stable.onInlineEquation}
