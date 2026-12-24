@@ -185,7 +185,7 @@ test('Lines: quien cubre ve la línea como la organiza su dueña, solo para leer
     await expect(cover).toHaveCount(0);
     await expect(enter).toBeVisible();
     await expect(page.getByText(`Beta ${tag}`).first()).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Saved lists' }).getByRole('link', { name: `Activos ${tag}` })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Saved lists' }).getByRole('link', { name: `Activos ${tag}`, exact: true })).toBeVisible();
     await page.reload({ waitUntil: 'networkidle' });
     await expect(enter).toBeVisible({ timeout: 30_000 });
     await expect(cover).toHaveCount(0);
@@ -195,7 +195,7 @@ test('Lines: quien cubre ve la línea como la organiza su dueña, solo para leer
     await expect(cover).toBeVisible();
     await cover.getByTestId('lines-cover-copy-all').click();
     await expect(cover).toHaveCount(0);
-    await expect(page.getByRole('navigation', { name: 'Saved lists' }).getByRole('link', { name: `Activos ${tag}` })).toHaveCount(1);
+    await expect(page.getByRole('navigation', { name: 'Saved lists' }).getByRole('link', { name: `Activos ${tag}`, exact: true })).toHaveCount(1);
     const betoFolders = async () => ((await (await beto.request.get('/api/groups/folders')).json()) as { folders: Array<{ id: string; name: string; chats: number }> }).folders;
     await expect.poll(async () => (await betoFolders()).map((f) => [f.name, f.chats])).toEqual([[`Al día ${tag}`, 1]]);
     // Beto cambia su copia a gusto: edita la lista, la borra, vacía y borra la carpeta. Lo de Ana queda igual.

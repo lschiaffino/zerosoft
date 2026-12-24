@@ -155,7 +155,7 @@
 .ib-shared-when { flex: none; font-size: 0.75rem; }
 .ib-shared-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; margin: 0; }
 .ib-shared-order { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--line); min-width: 0; }
-.ib-shared-order-btn { min-height: 44px; max-width: 100%; white-space: normal; text-align: left; }
+.ib-shared-order .btn.ib-shared-order-btn { --btn-h: 44px; height: auto; min-height: 44px; max-width: 100%; white-space: normal; text-align: left; }
 .ib-shared-order-btn.is-on { background: var(--ui-selected); }
 .ib-shared-order-help { margin: 0; font-size: 0.8125rem; overflow-wrap: anywhere; }
 .ib-shared-item { display: flex; align-items: stretch; min-width: 0; border-bottom: 1px solid var(--line); }

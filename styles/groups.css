@@ -968,7 +968,7 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
 .gr-cover button.gr-view { display: inline-flex; align-items: center; gap: 4px; background: none; font-family: inherit; cursor: pointer; }
 .gr-cover-count { font-family: var(--font-data); font-size: 0.75rem; color: var(--brand-gray-2); }
 @media (pointer: coarse) {
-  .gr-cover-btn { min-height: 44px; }
+  .gr-cover .gr-cover-btn, .gr-cover-offer .gr-cover-btn { --btn-h: 44px; height: auto; min-height: 44px; }
   .gr-cover button.gr-view { min-height: 44px; }
 }
 .gr-branch-count { margin-left: auto; font-family: var(--font-data); font-size: 0.75rem; color: var(--brand-gray-2); }
