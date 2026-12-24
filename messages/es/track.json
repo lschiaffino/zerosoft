@@ -3050,7 +3050,7 @@
   "prefs": {
     "tab": "Preferencias",
     "title": "Automatizaciones y flujo de trabajo",
-    "help": "Lo que Track hace por vos cuando creás o movés issues. Solo te afecta a vos, en todos tus workspaces.",
+    "help": "Dónde abre Track y lo que hace por vos cuando creás o movés issues. Solo te afecta a vos, en todos tus workspaces.",
     "error": "No se pudo guardar. Probá de nuevo.",
     "loadError": "No se pudieron cargar tus preferencias. Recargá la página para probar de nuevo.",
     "assignNewToMe": {
@@ -3068,6 +3068,16 @@
     "branchCopyAssign": {
       "label": "Asignarme el issue al copiar su rama de git",
       "help": "Copiar el nombre de la rama de un issue sin asignar te lo asigna."
+    },
+    "homeView": {
+      "label": "Vista de inicio",
+      "help": "La vista en la que abre Track cuando entrás. El resumen de teams sigue en el sidebar, en Más.",
+      "options": {
+        "overview": "Resumen de teams",
+        "my-issues": "Mis issues",
+        "inbox": "Inbox",
+        "issues": "Todos los issues"
+      }
     }
   }
 }

@@ -2307,7 +2307,8 @@
     "attach": "Attach file",
     "attachHint": "Up to 10 files, 15 MB in total. They are also saved in the record's files.",
     "removeAttachment": "Remove {name}",
-    "scheduledFiles": "{count, plural, one {# attached file} other {# attached files}}"
+    "scheduledFiles": "{count, plural, one {# attached file} other {# attached files}}",
+    "bodyTooLong": "The email is too long. Shorten it to send it."
   },
   "products": {
     "title": "Products",
@@ -6127,7 +6128,10 @@
     "tasksCreated": "{count, plural, one {# task created.} other {# tasks created.}}",
     "tasksFailed": "{count, plural, one {# record was skipped.} other {# records were skipped.}}",
     "addedToListCompanies": "{count, plural, one {# company added to the list.} other {# companies added to the list.}}",
-    "addedToListDeals": "{count, plural, one {# deal added to the list.} other {# deals added to the list.}}"
+    "addedToListDeals": "{count, plural, one {# deal added to the list.} other {# deals added to the list.}}",
+    "addedToListTickets": "{count, plural, one {# ticket added to the list.} other {# tickets added to the list.}}",
+    "addedToListLeads": "{count, plural, one {# lead added to the list.} other {# leads added to the list.}}",
+    "selectAllShown": "{count, plural, one {Select the record} other {Select all # shown}}"
   },
   "propSearch": {
     "placeholder": "Search properties",

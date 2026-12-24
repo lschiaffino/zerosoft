@@ -821,6 +821,7 @@
 
 /* Código en línea y tablas, compartidos con la vista de lectura. */
 .docs-editable code,
+.docs-table-cell code,
 .docs-prose code {
   padding: 0.1em 0.32em;
   border-radius: var(--radius-1);
@@ -840,8 +841,7 @@
 .docs-table-scroll > .docs-table { flex: 1; }
 /* Con anchos propios la tabla mide lo que suman sus columnas (si no entra, se desplaza dentro del bloque). */
 .docs-table-wrap.has-widths .docs-table-scroll > .docs-table { flex: none; table-layout: fixed; }
-/* El peso va en el contenedor: lo heredan el texto y su copia que mide el alto (si no, medirían distinto). */
-.docs-table-wrap.has-header .docs-table th .docs-table-cellwrap { font-weight: 600; }
+.docs-table-wrap.has-header .docs-table th .docs-table-cell { font-weight: 600; }
 .docs-table-addcol {
   flex-shrink: 0;
   width: 20px;
@@ -889,7 +889,10 @@
 .docs-table-addrow:focus-visible,
 .docs-table-more:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; opacity: 1; }
 .docs-table-addrow:disabled { cursor: default; }
-.docs-table-menu { position: absolute; top: calc(100% + 4px); right: 0; width: 220px; max-width: calc(100vw - 32px); }
+.docs-table-menu { position: absolute; top: calc(100% + 4px); right: 0; width: 240px; max-width: calc(100vw - 32px); overflow-y: auto; overscroll-behavior: contain; }
+.docs-table-menu.is-up { top: auto; bottom: calc(100% + 4px); }
+/* Con poco alto el menú se desplaza por dentro: las opciones no se achican. */
+.docs-table-menu > * { flex-shrink: 0; }
 .docs-table-menu-where { margin: 0; padding: 6px 10px 4px; font-size: 0.75rem; font-weight: 600; color: var(--brand-gray-2); }
 .docs-table-menu-check { display: inline-flex; flex: 0 0 14px; justify-content: center; }
 @media (hover: none) {
@@ -924,32 +927,28 @@
 .docs-table td,
 .docs-table th { position: relative; height: 1px; padding: 0; border: 1px solid var(--line); vertical-align: top; cursor: text; }
 .docs-table th { background: var(--brand-enamel); }
-/* La celda crece con el texto: el contenedor lo copia (::after, invisible) y el textarea ocupa ese mismo lugar. */
-.docs-table-cellwrap { display: grid; min-width: 0; height: 100%; }
-.docs-table-cellwrap::after,
+/* La celda es un contentEditable: crece con el texto y ocupa todo el alto de su fila. */
 .docs-table-cell {
-  grid-area: 1 / 1;
-  /* La copia (::after) no hereda el box-sizing del reset: sin esto medía el relleno dos veces y la fila quedaba más alta. */
   box-sizing: border-box;
   min-width: 0;
   min-height: 36px;
+  height: 100%;
   margin: 0;
   padding: 8px 10px;
-  border: 0;
   font: inherit;
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.docs-table-cellwrap::after { content: attr(data-value); visibility: hidden; }
-.docs-table-cell {
-  display: block;
-  width: 100%;
-  background: transparent;
   color: var(--ink);
   outline: none;
-  resize: none;
-  overflow: hidden;
+  caret-color: var(--ink);
+}
+.docs-table-cell a { color: var(--docs-link); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+/* En pantallas táctiles los botones de la barra de formato de la celda llegan a 40 px. */
+@media (hover: none) {
+  .docs-table-format .docs-format-btn { min-width: 40px; height: 40px; }
+  .docs-table-link .docs-link-input,
+  .docs-table-link .docs-link-btn { min-height: 40px; }
 }
 /* Borde derecho de cada columna: se arrastra para cambiarle el ancho. */
 .docs-table-resize {

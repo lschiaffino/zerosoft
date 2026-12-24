@@ -3,6 +3,7 @@ import { blockIndent, listNumbers } from './docs-blocks';
 import { databaseTable } from './docs-database';
 import { flattenContainers } from './docs-columns';
 import { inlineHtmlToText } from './docs-markdown';
+import { isRichTable } from './docs-table-cells';
 
 /**
  * Bloques de Docs → HTML (export a .html, como el "HTML" de Notion). Puro:
@@ -176,7 +177,8 @@ export function blocksToHtmlBody(input: DocsBlock[], opts: BlocksToHtmlOptions):
       case 'design':
         break;
       case 'table': {
-        const rows = b.rows ?? [];
+        // Celdas en HTML-lite: con su formato. Planas: el texto, escapado.
+        const rows = (b.rows ?? []).map((r) => r.map((c) => (isRichTable(b) ? inline(c) : escapeHtml(c ?? ''))));
         if (rows.length) out.push(tableHtml(rows[0], rows.slice(1), true));
         break;
       }
@@ -196,8 +198,9 @@ export function blocksToHtmlBody(input: DocsBlock[], opts: BlocksToHtmlOptions):
   return out.join('\n');
 }
 
-function tableHtml(header: string[], rows: string[][], inlineCells: boolean): string {
-  const cell = (v: string | undefined) => (inlineCells ? escapeHtml(inlineHtmlToText(v ?? '')) : escapeHtml(v ?? ''));
+/** `ready`: las celdas ya vienen como HTML listo para escribir (si no, son texto y se escapan). */
+function tableHtml(header: string[], rows: string[][], ready: boolean): string {
+  const cell = (v: string | undefined) => (ready ? (v ?? '') : escapeHtml(v ?? ''));
   const width = Math.max(header.length, ...rows.map((r) => r.length), 1);
   const head = `<tr>${Array.from({ length: width }, (_, i) => `<th>${cell(header[i])}</th>`).join('')}</tr>`;
   const body = rows.map((r) => `<tr>${Array.from({ length: width }, (_, i) => `<td>${cell(r[i])}</td>`).join('')}</tr>`).join('');
