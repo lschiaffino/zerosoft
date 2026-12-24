@@ -79,6 +79,9 @@ test('las preferencias se guardan y cambian lo que hacen el composer, copiar la 
   await shots(page, '1280');
 
   // C desde el team: el issue nuevo sale asignado a la persona.
+  // El composer pide las preferencias al abrir: se espera a que lleguen antes de crear, para que
+  // la prueba no le gane a ese pedido.
+  const prefsLoaded = page.waitForResponse((r) => r.url().endsWith('/api/track/preferences') && r.request().method() === 'GET');
   await page.goto(`/en/app/track/team/${team.id}`);
   const composer = page.getByRole('dialog', { name: /New issue/ });
   await expect(async () => {
@@ -86,6 +89,8 @@ test('las preferencias se guardan y cambian lo que hacen el composer, copiar la 
     await page.keyboard.press('c');
     await expect(composer).toBeVisible({ timeout: 1500 });
   }).toPass({ timeout: 30_000 });
+  await prefsLoaded;
+  await settle(page);
   await page.keyboard.type(`Mine ${u}`);
   const created = page.waitForResponse((r) => r.url().includes(`/api/track/projects/${team.id}/issues`) && r.request().method() === 'POST');
   await page.keyboard.press('ControlOrMeta+Enter');
