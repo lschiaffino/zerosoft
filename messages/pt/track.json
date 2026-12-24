@@ -3068,6 +3068,16 @@
     "branchCopyAssign": {
       "label": "Atribuir o issue a mim ao copiar o branch do git",
       "help": "Copiar o nome do branch de um issue sem responsável o atribui a você."
+    },
+    "homeView": {
+      "label": "Visualização inicial",
+      "help": "A visualização em que o Track abre quando você entra. A visão geral dos teams continua na barra lateral, em Mais.",
+      "options": {
+        "overview": "Visão geral dos teams",
+        "my-issues": "Meus issues",
+        "inbox": "Inbox",
+        "issues": "Todos os issues"
+      }
     }
   }
 }

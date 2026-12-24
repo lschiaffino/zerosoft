@@ -235,6 +235,18 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'home-view',
+      area: 'views',
+      label: { en: 'Choose the default home view', es: 'Elegir la vista de inicio', pt: 'Escolher a visualização inicial' },
+      detail: {
+        en: 'Track settings › Preferences › Home view, per person: Track opens on the overview of teams, My issues, Inbox or All issues. The overview keeps its own place in the sidebar. Linear can also open on the current cycle or a favorite view',
+        es: 'Ajustes de Track › Preferencias › Vista de inicio, por persona: Track abre en el resumen de teams, Mis issues, Inbox o Todos los issues. El resumen conserva su lugar en el sidebar. Linear también puede abrir en el cycle en curso o en una vista favorita',
+        pt: 'Ajustes do Track › Preferências › Visualização inicial, por pessoa: o Track abre na visão geral dos teams, Meus issues, Inbox ou Todos os issues. A visão geral mantém o lugar dela na barra lateral. O Linear também pode abrir no cycle em andamento ou em uma visualização favorita',
+      },
+      status: 'partial',
+      competitorHas: true,
+    },
+    {
       id: 'roadmap',
       area: 'views',
       label: { en: 'Roadmap across projects', es: 'Roadmap entre proyectos', pt: 'Roadmap entre projetos' },

@@ -3068,6 +3068,16 @@
     "branchCopyAssign": {
       "label": "Assign the issue to me when I copy its git branch",
       "help": "Copying the branch name of an issue with no assignee assigns it to you."
+    },
+    "homeView": {
+      "label": "Home view",
+      "help": "The view Track opens on when you enter it. The team overview stays in the sidebar, under More.",
+      "options": {
+        "overview": "Overview of teams",
+        "my-issues": "My issues",
+        "inbox": "Inbox",
+        "issues": "All issues"
+      }
     }
   }
 }

@@ -9,8 +9,10 @@ import { NextRequest } from 'next/server';
 import { addMember, createTeam } from '@/lib/teams';
 import { createIssue, createProject, getIssue, listStatuses } from '@/lib/track-data';
 import { runAsTrackViewer, setProjectVisibility } from '@/lib/track-access';
-import { branchCopyShouldStart } from '@/lib/track-user-prefs';
+import { branchCopyShouldStart, getTrackHomeView } from '@/lib/track-user-prefs';
+import { parseTrackHomeView, trackHomePath, TRACK_HOME_VIEWS } from '@/lib/track-home';
 import migration from '@/lib/schema/migration-files/20261223_0836_track_user_prefs';
+import homeMigration from '@/lib/schema/migration-files/20261224_1805_track_home_view';
 import { getClient } from '@/lib/db';
 import { makeUser } from './helpers';
 
@@ -68,6 +70,7 @@ describe('Track: preferencias por persona', () => {
     let res = await prefsRoute.GET();
     expect(await res.json()).toEqual({
       prefs: { assignNewToMe: false, branchCopyStart: false, branchCopyAssign: false, startAssignsMe: false },
+      homeView: 'overview',
       meId: s.member.id,
     });
     expect(await prefs({ assignNewToMe: true })).toEqual({ assignNewToMe: true, branchCopyStart: false, branchCopyAssign: false, startAssignsMe: false });
@@ -76,6 +79,33 @@ describe('Track: preferencias por persona', () => {
     session.user = s.as(s.owner);
     res = await prefsRoute.GET();
     expect(((await res.json()) as { prefs: Record<string, boolean> }).prefs.assignNewToMe).toBe(false);
+  });
+
+  it('vista de inicio: se guarda sola, no toca las casillas, es de cada persona y solo acepta las que hay', async () => {
+    const s = await setup('pref-home');
+    session.user = s.as(s.member);
+    await prefs({ assignNewToMe: true });
+    let res = await prefsRoute.PUT(json('PUT', { homeView: 'my-issues' }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ homeView: 'my-issues', prefs: { assignNewToMe: true } });
+    // Guardar una casilla no vuelve la vista al resumen.
+    res = await prefsRoute.PUT(json('PUT', { startAssignsMe: true }));
+    expect(await res.json()).toMatchObject({ homeView: 'my-issues', prefs: { assignNewToMe: true, startAssignsMe: true } });
+    expect(await getTrackHomeView(s.member.id)).toBe('my-issues');
+    expect(trackHomePath(await getTrackHomeView(s.member.id))).toBe('/app/track/my-tasks');
+    // El owner sigue en el resumen: /app/track no lo lleva a ningún lado.
+    expect(await getTrackHomeView(s.owner.id)).toBe('overview');
+    expect(trackHomePath('overview')).toBeNull();
+    // Quien nunca guardó casillas también puede elegir la vista.
+    session.user = s.as(s.owner);
+    res = await prefsRoute.PUT(json('PUT', { homeView: 'inbox' }));
+    expect(await res.json()).toMatchObject({ homeView: 'inbox', prefs: { assignNewToMe: false } });
+    // Una vista que no existe: 400 y nada cambia.
+    res = await prefsRoute.PUT(json('PUT', { homeView: '/app/crm' }));
+    expect(res.status).toBe(400);
+    expect(await getTrackHomeView(s.owner.id)).toBe('inbox');
+    expect(parseTrackHomeView('https://example.com')).toBe('overview');
+    expect(TRACK_HOME_VIEWS.map((v) => trackHomePath(v))).toEqual([null, '/app/track/my-tasks', '/app/track/inbox', '/app/track/issues']);
   });
 
   it('sin sesión 401; claves desconocidas o valores que no son booleanos 400', async () => {
@@ -191,5 +221,7 @@ describe('Track: preferencias por persona', () => {
   it('la migración se puede correr dos veces', async () => {
     await migration.up(getClient());
     await migration.up(getClient());
+    await homeMigration.up(getClient());
+    await homeMigration.up(getClient());
   });
 });
