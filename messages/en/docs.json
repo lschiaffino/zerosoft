@@ -389,6 +389,12 @@
       "colRight": "Column right",
       "deleteRow": "Delete row",
       "deleteColumn": "Delete column",
+      "moveRowUp": "Move row up",
+      "moveRowDown": "Move row down",
+      "moveColLeft": "Move column left",
+      "moveColRight": "Move column right",
+      "duplicateRow": "Duplicate row",
+      "duplicateColumn": "Duplicate column",
       "resizeColumn": "Resize column {col}",
       "resizeHint": "Drag to resize. Double-click to fit the page again."
     }
