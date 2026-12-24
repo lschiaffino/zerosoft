@@ -1,8 +1,8 @@
 import type { ChangelogEntry } from '../changelog';
 
 export default {
-  id: '2026-12-20-0340-docs-search-lands',
-  date: '2026-12-20',
+  id: '2026-12-24-1510-docs-search-lands',
+  date: '2026-12-24',
   title: {
     en: 'Docs: search opens the page at the place where your words are',
     es: 'Docs: la búsqueda abre la página en el lugar donde están tus palabras',
