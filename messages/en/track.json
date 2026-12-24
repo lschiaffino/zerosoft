@@ -3050,7 +3050,7 @@
   "prefs": {
     "tab": "Preferences",
     "title": "Automations and workflows",
-    "help": "Things Track does for you when you create or move issues. They only affect you, in every workspace.",
+    "help": "Where Track opens and what it does for you when you create or move issues. They only affect you, in every workspace.",
     "error": "Could not save. Try again.",
     "loadError": "Could not load your preferences. Reload the page to try again.",
     "assignNewToMe": {

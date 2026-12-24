@@ -80,7 +80,7 @@ export default function PreferencesSettings() {
           </label>
           <select
             id="track-pref-home"
-            className="select"
+            className="select track-pref-home"
             value={home}
             disabled={!prefs}
             onChange={(e) => setHome(parseTrackHomeView(e.target.value))}

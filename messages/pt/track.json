@@ -3050,7 +3050,7 @@
   "prefs": {
     "tab": "Preferências",
     "title": "Automações e fluxo de trabalho",
-    "help": "O que o Track faz por você quando você cria ou move issues. Só afeta você, em todos os seus workspaces.",
+    "help": "Onde o Track abre e o que ele faz por você quando você cria ou move issues. Só afeta você, em todos os seus workspaces.",
     "error": "Não foi possível salvar. Tente de novo.",
     "loadError": "Não foi possível carregar suas preferências. Recarregue a página para tentar de novo.",
     "assignNewToMe": {
