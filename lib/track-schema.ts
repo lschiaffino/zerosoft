@@ -57,6 +57,14 @@ export const projectUpdateSchema = z.object({
   cycleAuto: z.boolean().optional(),
   cycleWeeks: z.number().int().min(1).max(8).optional(),
   cycleName: z.string().trim().max(40).optional(),
+  /** Semanas de enfriamiento entre cycles automáticos (0 = ninguno) y cuántos próximos tener creados. */
+  cycleCooldown: z.number().int().min(0).max(4).optional(),
+  cycleUpcoming: z.number().int().min(1).max(8).optional(),
+  /** Día de la semana en que empiezan los cycles automáticos (0 domingo a 6 sábado); null = cualquiera. */
+  cycleStartDay: z.number().int().min(0).max(6).nullable().optional(),
+  /** Como Linear: los issues sin cycle que pasan a empezado o a terminado entran al cycle en curso. */
+  cycleAddStarted: z.boolean().optional(),
+  cycleAddCompleted: z.boolean().optional(),
   /** Auto-cierre como Linear: el padre al terminar todos sus sub-issues, y los sub-issues al cerrar el padre. */
   autoCloseParent: z.boolean().optional(),
   autoCloseChildren: z.boolean().optional(),
@@ -417,6 +425,8 @@ export const notifyPrefsSchema = z.object({
   emailMode: z.enum(['immediate', 'digest', 'off']),
   timezone: z.string().trim().max(64).optional(),
   locale: z.enum(['en', 'es', 'pt']).optional(),
+  /** Avisos de vencimiento (lib/track-due-notices.ts); sin el campo queda como estaba. */
+  dueNotices: z.boolean().optional(),
 });
 
 // ---------- Tipos inferidos ----------

@@ -17,6 +17,8 @@
   "videoWatching": "{who} is watching \"{name}\"",
   "emailOpened": "{to} opened \"{subject}\"",
   "emailClicked": "{to} clicked a link in \"{subject}\"",
+  "crmScheduledEmailFailed": "Your scheduled email \"{subject}\" was not sent",
+  "crmScheduledEmailFailedBody": "Open the record to see why, then send it again or cancel it.",
   "leadAssigned": "New lead assigned: {name}",
   "leadAssignedContact": "New lead assigned",
   "leadSource": "Source: {source}",
@@ -77,6 +79,7 @@
   "hiringApprovalWaiting": "Waiting for your approval",
   "hiringApprovalDone": "Approved",
   "hiringApprovalRejected": "Rejected",
+  "hiringMention": "{person} mentioned you in a note on {title}",
   "analyticsAlertTitle": "Alert: {name}",
   "analyticsAlertBody": "Value {value} on {insight}",
   "analyticsRegression": "Error is back after being resolved: {title}",
@@ -129,5 +132,7 @@
   "crmFollowActivity": "{actor} logged an activity on {record}",
   "crmFollowComment": "{actor} commented on an activity on {record}",
   "crmFollowStage": "{actor} moved {record} to {stage}",
-  "viewEnteredTitle": "{identifier} entered the view {view}"
+  "viewEnteredTitle": "{identifier} entered the view {view}",
+  "crewTaskDone": "{title} is ready to review",
+  "crewTaskFailed": "{title} failed"
 }

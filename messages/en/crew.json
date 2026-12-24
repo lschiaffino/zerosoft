@@ -28,7 +28,8 @@
   },
   "agent": {
     "claude-code": "Claude Code",
-    "codex": "Codex"
+    "codex": "Codex",
+    "gemini": "Gemini CLI"
   },
   "time": {
     "now": "just now",
@@ -51,7 +52,16 @@
     "cancel": "Cancel",
     "start": "Start task",
     "starting": "Starting…",
-    "fromIssue": "From {identifier} in Track. The pull request will close it."
+    "fromIssue": "From {identifier} in Track. The pull request will close it.",
+    "ghIssue": "Start from a GitHub issue",
+    "ghIssueSearch": "Search issues or type a number",
+    "ghIssueList": "Open issues in {repo}",
+    "ghIssueEmpty": "No open issues match.",
+    "ghIssueLoading": "Loading issues…",
+    "ghIssueClose": "Close the issue list",
+    "ghIssueComments": "{n, plural, one {# comment} other {# comments}}",
+    "fromGhIssue": "From issue #{number} on GitHub. The pull request will close it.",
+    "ghIssueRemove": "Unlink the issue"
   },
   "setup": {
     "title": "Before the first task",
@@ -75,7 +85,7 @@
       "ok": "This server can start a VM per task.",
       "fake": "Test mode: tasks run a sample agent that edits the README, with no network.",
       "sandbox": "This server has no access to Vercel Sandbox (it needs to run on Vercel, or VERCEL_TOKEN, VERCEL_TEAM_ID and VERCEL_PROJECT_ID).",
-      "agent_key": "There is no model key for the agents yet. Owners and admins can save the workspace's own key below, or whoever runs the server sets CREW_ANTHROPIC_API_KEY (Claude Code) or CREW_OPENAI_API_KEY (Codex), a key only for Crew.",
+      "agent_key": "There is no model key for the agents yet. Owners and admins can save the workspace's own key below, or whoever runs the server sets CREW_ANTHROPIC_API_KEY (Claude Code), CREW_OPENAI_API_KEY (Codex) or CREW_GEMINI_API_KEY (Gemini CLI), a key only for Crew.",
       "ownKey": "Tasks use this workspace's own model key."
     }
   },
@@ -120,7 +130,8 @@
     "pushingPr": "Pushing…",
     "trackIssue": "Track issue",
     "workspaceKey": "workspace key",
-    "cost": "Cost"
+    "cost": "Cost",
+    "ghIssue": "GitHub issue"
   },
   "diff": {
     "truncated": "The diff is too long to show whole: this is the start.",
@@ -206,7 +217,13 @@
     "feedback_gone": "What you picked from the pull request is no longer there. Read it again.",
     "feedback_too_long": "What you picked from the pull request does not fit in one request. Pick fewer items.",
     "not_ready": "This workspace is not ready yet. Wait until it finishes setting up.",
-    "terminal_unavailable": "The terminal cannot connect to this workspace right now."
+    "terminal_unavailable": "The terminal cannot connect to this workspace right now.",
+    "gh_issue_not_found": "That GitHub issue does not exist in this repository or your token cannot see it.",
+    "github_no_issues": "Your GitHub token cannot read issues in this repository. Give it read access to Issues.",
+    "ai_disabled": "AI is not available in this workspace. Write the text yourself.",
+    "ai_quota": "This workspace used its AI tokens for the month. Write the text yourself.",
+    "draft_failed": "The model couldn't write it. Try again or write it yourself.",
+    "model_not_available": "That model is not available for this agent."
   },
   "follow": {
     "label": "Keep going",
@@ -253,7 +270,8 @@
     "descReadOnly": "Owners and admins of the workspace can save its own model key. Tasks then run with it instead of the server's key.",
     "provider": {
       "anthropic": "Anthropic (Claude Code)",
-      "openai": "OpenAI (Codex)"
+      "openai": "OpenAI (Codex)",
+      "google": "Google (Gemini CLI)"
     },
     "none": "No key: tasks use the server's key",
     "set": "Key ending in {hint}, saved {when} by {name}",
@@ -270,7 +288,7 @@
   },
   "spend": {
     "title": "Spend limit",
-    "desc": "What the agents of this workspace spent this month, counting every task and follow-up. With a monthly limit, no new task or follow-up starts once it is reached, and a Claude Code run stops when it uses up what is left. Codex reports only tokens, so its cost is an estimate.",
+    "desc": "What the agents of this workspace spent this month, counting every task and follow-up. With a monthly limit, no new task or follow-up starts once it is reached, and a Claude Code run stops when it uses up what is left. Codex and Gemini CLI report only tokens, so their cost is an estimate.",
     "descReadOnly": "What the agents of this workspace spent this month. Owners and admins can set a monthly limit.",
     "month": "This month (UTC)",
     "spentNoLimit": "{spent} spent, no limit",
@@ -398,5 +416,54 @@
       "number": "PR #{n}",
       "sendFeedback": "{n, plural, one {Send # item to the agent} other {Send # items to the agent}}"
     }
+  },
+  "notify": {
+    "title": "Notifications",
+    "desc": "When a task of yours finishes, you get a notice in the zerosoft inbox (the bell) with a link to the task. If you turned on browser notifications in Lines, Talk or Inbox, it also arrives there. Only you get it, even if the task is shared.",
+    "label": "Notify me",
+    "options": {
+      "all": "When a task is ready or fails",
+      "failed": "Only when a task fails",
+      "off": "Never"
+    },
+    "help": "Canceling a task doesn't notify. Each follow-up notifies again when it finishes.",
+    "saved": "Saved"
+  },
+  "prText": {
+    "prTitle": "Open pull request",
+    "commitTitle": "Push changes to the pull request",
+    "write": "Write from the changes",
+    "rewrite": "Write again",
+    "writing": "Writing…",
+    "writeHint": "The model reads the diff and the requests and fills the fields. Review them before you continue.",
+    "title": "Title",
+    "body": "Description",
+    "subject": "Commit message",
+    "commitBody": "Details (optional)",
+    "bodyHint": "Crew adds the branch at the end and, if the task came from an issue, the line that closes it.",
+    "draft": "Open as a draft",
+    "cancel": "Cancel",
+    "open": "Open pull request",
+    "opening": "Opening…",
+    "push": "Push",
+    "pushing": "Pushing…"
+  },
+  "model": {
+    "label": {
+      "claude-code": "Model",
+      "codex": "Reasoning",
+      "gemini": "Model"
+    },
+    "default": "The agent's default",
+    "opus": "Opus",
+    "sonnet": "Sonnet",
+    "haiku": "Haiku",
+    "pro": "Pro",
+    "flash": "Flash",
+    "flash-lite": "Flash-Lite",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "effort": "{level, select, low {Low} medium {Medium} other {High}} reasoning"
   }
 }

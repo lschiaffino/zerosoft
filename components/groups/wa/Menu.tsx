@@ -97,6 +97,7 @@ export function MessageMenu({
     });
 
   // Clic o toque afuera, Esc (devuelve el foco al botón) u otro overlay que se abre: se cierra (./useDismiss.ts).
+  // Como en WhatsApp Web, el clic afuera solo cierra el menú: no abre lo que había abajo (la foto, otro chat).
   useDismiss(
     open,
     (reason) => {
@@ -104,6 +105,7 @@ export function MessageMenu({
       if (reason === 'escape') button.current?.focus();
     },
     [button, list],
+    { swallow: true },
   );
 
   // Posición: en el punto del clic derecho, o debajo del botón si entra (si no, arriba). Siempre entera dentro

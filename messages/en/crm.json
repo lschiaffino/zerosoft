@@ -837,14 +837,20 @@
     "objects": {
       "contacts": "Contacts",
       "companies": "Companies",
-      "deals": "Deals"
+      "deals": "Deals",
+      "tickets": "Tickets",
+      "leads": "Leads"
     },
     "addCompanies": "Add companies",
     "addDeals": "Add deals",
+    "addTickets": "Add tickets",
+    "addLeads": "Add leads",
     "company": "Company",
     "pipeline": "Pipeline",
     "staticEmptyCompanies": "Search for companies above to add them.",
-    "staticEmptyDeals": "Search for deals above to add them."
+    "staticEmptyDeals": "Search for deals above to add them.",
+    "staticEmptyTickets": "Search for tickets above to add them.",
+    "staticEmptyLeads": "Search for leads above to add them."
   },
   "workflows": {
     "title": "Workflows",
@@ -874,7 +880,11 @@
       "score_changed": "Lead score changed",
       "company_created": "Company created",
       "company_updated": "Company updated",
-      "criteria_met": "Record meets the criteria"
+      "criteria_met": "Record meets the criteria",
+      "ticket_created": "Ticket created",
+      "ticket_updated": "Ticket property changed",
+      "ticket_stage_changed": "Ticket stage changed",
+      "ticket_closed": "Ticket closed"
     },
     "actionTypes": {
       "send_email": "Send email",
@@ -886,11 +896,13 @@
       "notify_user": "Notify user",
       "enroll_in_sequence": "Enroll in sequence",
       "run_flow": "Run a Flow",
-      "branch": "If / else",
+      "branch": "Branch (if/else or several paths)",
       "ai_step": "AI step",
       "delay": "Delay",
       "rotate_owner": "Rotate owner",
       "create_deal": "Create a deal",
+      "create_ticket": "Create a ticket",
+      "create_record": "Create a record",
       "remove_from_list": "Remove from list",
       "copy_property": "Copy property value"
     },
@@ -941,7 +953,9 @@
       "yes": "If yes",
       "no": "If no",
       "met": "If it happened",
-      "timedOut": "If time ran out"
+      "timedOut": "If time ran out",
+      "path": "In branch {n} ({rule})",
+      "none": "None met"
     },
     "trigger": "Trigger",
     "subtitle": "When something happens in the CRM, do what you would do by hand: create tasks, notify, send emails.",
@@ -964,7 +978,8 @@
       "email": "Email and meetings",
       "other": "Other",
       "companies": "Companies",
-      "criteria": "Criteria"
+      "criteria": "Criteria",
+      "tickets": "Tickets"
     },
     "templates": {
       "copy": {
@@ -999,7 +1014,8 @@
       "save": "Couldn't save. Try again.",
       "required": "Fill in this field.",
       "fields": "Fill in the marked fields in the actions.",
-      "criteria": "Add at least one criterion with a property."
+      "criteria": "Add at least one criterion with a property.",
+      "filterList": "Pick the list of each list membership filter."
     },
     "saving": "Saving…",
     "saved": "Changes saved",
@@ -1031,13 +1047,14 @@
     "entities": {
       "contact": "Contact",
       "company": "Company",
-      "deal": "Deal"
+      "deal": "Deal",
+      "ticket": "Ticket"
     },
     "toContact": "The record's contact",
     "toOther": "Another address",
     "toAddress": "Address",
     "toAddressHint": "A fixed email or a variable holding the contact's email.",
-    "variablesHint": "Accepts contact, company and deal variables.",
+    "variablesHint": "Accepts contact, company and deal variables, and in ticket workflows the ticket ones: ticket.name, ticket.priority, ticket.source and ticket.custom.key, between double braces.",
     "taskTitle": "Task title",
     "owner": "Owner",
     "ownerDefault": "The record's owner",
@@ -1096,7 +1113,13 @@
       "group": "Group {n}",
       "or": "or",
       "addGroup": "Add OR group",
-      "groupsHint": "A record enrolls when it meets every filter of at least one group."
+      "groupsHint": "A record enrolls when it meets every filter of at least one group.",
+      "kind": "Filter by",
+      "kindProperty": "Property",
+      "kindList": "List membership",
+      "isMember": "is a member of",
+      "isNotMember": "is not a member of",
+      "listUnavailable": "List not available"
     },
     "notify": {
       "recipients": "Notify",
@@ -1174,12 +1197,15 @@
         "deal_stage_changed": "The deal changes stage",
         "deal_won": "The deal is won",
         "deal_lost": "The deal is lost",
-        "quote_accepted": "A quote is accepted"
+        "quote_accepted": "A quote is accepted",
+        "list_joined": "Joins a list"
       },
       "eventField": "Property (optional)",
       "eventFieldHint": "Leave it empty for any property.",
       "timeout": "Stop waiting after",
       "eventHint": "Actions below can run only if it happened or only if time ran out. The event has to happen on the enrolled record or on its related contact, company or deal. Up to 365 days.",
+      "listGroup": "Lists",
+      "listHint": "Waits until the record is in the chosen list; if it already is, the workflow goes on right away. A contact, company or deal list: the enrolled record or its related one of that object. Actions below can run only if it joined or only if time ran out. Up to 365 days.",
       "tooLong": "Up to {days} days; it will wait {days}."
     },
     "rotate": {
@@ -1195,6 +1221,37 @@
       "amount": "Amount",
       "hint": "The deal is associated with the contact and company of the enrolled record, and gets the record owner."
     },
+    "createTicket": {
+      "name": "Ticket name",
+      "firstStage": "First open stage",
+      "priority": "Priority",
+      "noPriority": "No priority",
+      "hint": "The ticket is associated with the contact, company and deal of the enrolled record, and gets the record owner."
+    },
+    "createRecord": {
+      "object": "Object",
+      "customObject": "Custom object",
+      "objects": {
+        "contact": "Contact",
+        "company": "Company",
+        "lead": "Lead",
+        "custom": "Custom object record"
+      },
+      "email": "Email",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "companyName": "Company name",
+      "domain": "Domain",
+      "leadName": "Lead name",
+      "leadNameHint": "Optional. Empty, the lead takes the name of the contact or the company. Accepts contact, company and deal variables.",
+      "recordName": "Record name",
+      "hints": {
+        "contact": "The contact is associated with the company of the enrolled record (and with its deal, if the record is a deal) and gets the record owner. If another contact already has the email, nothing is created and the action log shows it.",
+        "company": "The company is associated with the enrolled contact or deal and gets the record owner.",
+        "lead": "The lead goes to the first open lead stage, associated with the contact and company of the enrolled record, with the record owner.",
+        "custom": "The record is associated with the contact, company and deal of the enrolled record and gets the record owner."
+      }
+    },
     "webhookSecret": "Signing secret",
     "webhookSecretHint": "Each request carries a zerosoft-signature header with the send time (t) and an HMAC-SHA256 of the time, a dot and the body, made with this secret (v1). Only owners and admins see it.",
     "webhookSignedHint": "Requests are signed with the zerosoft-signature header. Fields hidden from anyone in the workspace are never sent.",
@@ -1206,11 +1263,11 @@
     "criteria": {
       "title": "Enrollment criteria",
       "entity": "Records",
-      "hint": "A record enrolls when it meets every criterion below. It is checked each time the record is created or one of its properties changes.",
+      "hint": "A record enrolls when it meets every criterion below. It is checked each time the record is created, one of its properties changes, or it joins or leaves a static list.",
       "none": "Add at least one criterion. Records that meet all of them enroll.",
       "filtersHint": "A record enrolls when it meets every criterion.",
       "add": "Add criterion",
-      "reenrollOn": "A record enrolls again when a property in the criteria changes and it meets them again, at most 10 times a day, and never while it is still in this workflow.",
+      "reenrollOn": "A record enrolls again when a property in the criteria changes or it joins a list in the criteria again, and it meets them again, at most 10 times a day, and never while it is still in this workflow.",
       "groupsHint": "A record enrolls when it meets every criterion of at least one group."
     },
     "backfill": {
@@ -1240,7 +1297,9 @@
       },
       "branch": {
         "yes": "Took the Yes branch",
-        "no": "Took the No branch"
+        "no": "Took the No branch",
+        "path": "Took branch {n}",
+        "none": "No branch matched"
       },
       "waited": "Waited {time}",
       "unenroll": "Unenroll",
@@ -1263,6 +1322,31 @@
       "toEntity": "Copy to",
       "toField": "Property to update",
       "help": "If the record in the workflow is of the type you copy to, its own property changes. Otherwise every associated record of that type gets the value (a contact's companies and deals, a company's contacts and deals, a deal's contacts and companies), up to 500. An empty value clears the property."
+    },
+    "branchPaths": {
+      "mode": "Type of branch",
+      "modes": {
+        "if": "Yes / no (one condition)",
+        "paths": "Several branches (by one property value)",
+        "criteria": "Several branches (each with its own property)"
+      },
+      "list": "Branches",
+      "path": "Branch {n}",
+      "remove": "Remove branch {n}",
+      "add": "Add branch",
+      "noneHint": "Records that match no branch follow this one.",
+      "empty": "Add at least one branch.",
+      "hint": "Branches are checked in order and the record follows the first one that matches. Actions below choose the branch they run in.",
+      "criteriaHint": "Branches are checked in order and the record follows the first one that matches. Each branch looks at its own properties, on the record or its contact, company or deal, and can join several conditions with AND or OR. Actions below choose the branch they run in.",
+      "join": "Conditions in this branch",
+      "joins": {
+        "and": "All must match (AND)",
+        "or": "Any can match (OR)",
+        "andShort": "And",
+        "orShort": "Or"
+      },
+      "addCondition": "Add condition",
+      "removeCondition": "Remove condition {n} of branch {path}"
     }
   },
   "history": {
@@ -1798,6 +1882,7 @@
     "invalid_queue": "That queue does not exist or you cannot see it.",
     "too_many": "This workspace reached the limit.",
     "too_many_tasks": "Create tasks for up to 200 records at a time. Narrow the view and try again.",
+    "too_many_to_enroll": "Enroll up to 500 contacts at a time. Narrow the view and try again.",
     "invalid_option": "That value is not an active option of this property. Reload the page to see the current options.",
     "lead_rule_skip": "The lead pipeline doesn't let leads skip stages. Move the lead one stage at a time, or ask an admin.",
     "lead_rule_backward": "The lead pipeline doesn't let leads move back from a stage they reached. Ask an admin if it has to move.",
@@ -1821,7 +1906,15 @@
     "too_many_unique": "An object can have up to 10 unique-value properties. Turn the rule off on another one first.",
     "invalid_folder": "That product folder no longer exists. Reload and pick another.",
     "invalid_recipient": "One of the addresses is not a valid email. Separate several addresses with commas.",
-    "too_many_recipients": "Too many recipients. Each field takes up to 20 addresses."
+    "too_many_recipients": "Too many recipients. Each field takes up to 20 addresses.",
+    "send_at_invalid": "That date and time is not valid.",
+    "send_at_past": "Pick a time at least a minute from now.",
+    "send_at_too_far": "Pick a time within the next year.",
+    "too_many_scheduled": "You have too many scheduled emails. Send or cancel some first.",
+    "already_sending": "That email is being sent right now.",
+    "interrupted": "Sending was interrupted and it may not have gone out. Check your sent mail before sending it again.",
+    "edit_not_allowed": "You can see this record but you can’t edit it. Ask an admin.",
+    "delete_not_allowed": "You can see this record but you can’t delete it. Ask an admin."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -2178,7 +2271,35 @@
     "bccPlaceholder": "Hidden copy: addresses separated by commas",
     "severalHint": "Separate several addresses with commas",
     "signatureInclude": "Add my signature",
-    "signatureAdd": "Add an email signature"
+    "signatureAdd": "Add an email signature",
+    "sendWhen": "Send",
+    "sendLater": {
+      "now": "Now",
+      "tomorrowMorning": "Tomorrow morning",
+      "tomorrowAfternoon": "Tomorrow afternoon",
+      "mondayMorning": "Monday morning",
+      "custom": "Pick a date and time"
+    },
+    "sendAt": "Date and time",
+    "sendsAt": "Sends {when}",
+    "schedule": "Schedule email",
+    "scheduling": "Scheduling…",
+    "scheduledNotice": "Scheduled for {when}. You can send it now or cancel it until then.",
+    "scheduledTitle": "Scheduled emails",
+    "scheduledTo": "To {to}",
+    "scheduledFailed": "Not sent",
+    "sendNow": "Send now",
+    "sendingNow": "Sending…",
+    "changeTime": "Change time",
+    "saveTime": "Save",
+    "cancelChange": "Keep",
+    "cancelScheduled": "Cancel",
+    "discardFailed": "Discard",
+    "scheduledCanceled": "Scheduled email canceled.",
+    "scheduledRescheduled": "Now scheduled for {when}.",
+    "scheduledSent": "Sent.",
+    "scheduledLoadError": "Could not load your scheduled emails.",
+    "scheduledRetry": "Try again"
   },
   "products": {
     "title": "Products",
@@ -2813,7 +2934,38 @@
       "invalid_parent": "A team can’t go inside itself or one of its sub-teams.",
       "too_deep": "Teams can be nested up to 5 levels."
     },
-    "auditLink": "Audit log: exports, imports, bulk deletes and settings changes"
+    "auditLink": "Audit log: exports, imports, bulk deletes and settings changes",
+    "primaryTeams": "Main team",
+    "primaryTeamsDesc": "For people in more than one sales team. Their other teams are additional: they still give access to those records, but team reports (dashboards and the forecast) count the person only in the main team.",
+    "pickPrimary": "Choose the main team",
+    "write": {
+      "title": "Members can edit and delete",
+      "edit": "Edit",
+      "editDesc": "Change properties, stage and owner, one by one or in bulk, and merge",
+      "delete": "Delete",
+      "deleteDesc": "Move records to the trash",
+      "level": {
+        "all": "All records they see",
+        "team": "Their own and their team’s",
+        "mine": "Only their own",
+        "none": "None"
+      },
+      "note": "Applies to contacts, companies, deals, leads and tickets, in the app and through API keys created by members. Never more than what they see. Bulk delete stays limited to admins."
+    },
+    "people": {
+      "title": "Exceptions per person",
+      "desc": "Give one member other levels than everyone else, like a permission set for a single user in HubSpot. The rest keep the levels above, and admins and the owner always see and do everything.",
+      "none": "No exceptions yet: every member has the levels above.",
+      "noMembers": "There are no members to give an exception to. Admins and the owner always see and do everything.",
+      "add": "Add an exception for",
+      "pick": "Choose a member",
+      "sees": "Sees",
+      "edit": "Edits",
+      "delete": "Deletes",
+      "default": "Same as everyone ({level})",
+      "remove": "Remove exception",
+      "removeFor": "Remove the exception for {name}"
+    }
   },
   "assignment": {
     "title": "Lead assignment",
@@ -2909,7 +3061,7 @@
     "createList": "Create list",
     "createTask": "Create task",
     "viewLabel": "View",
-    "listsDesc": "Groups of contacts, companies or deals, built by hand or by filter.",
+    "listsDesc": "Groups of contacts, companies, deals, tickets or leads, built by hand or by filter.",
     "taskBuckets": "Tasks by date",
     "loading": "Loading…",
     "noResults": "No results.",
@@ -3055,9 +3207,15 @@
     "back": "Restrict deals from moving backwards",
     "backHint": "Once a deal reaches one of these stages, it can't go back to an earlier one.",
     "edit": "Limit who edits deals in these stages",
-    "editHint": "In the stages you choose, only the people you choose (plus owners and admins) can edit, move or delete deals. Everyone else can still see them.",
+    "editHint": "In the stages you choose, only the people and sales teams you choose (plus owners and admins) can edit, move or delete deals. Everyone else can still see them.",
     "editPeople": "People who can edit deals in those stages",
-    "editAdminsOnly": "Nobody chosen: only owners and admins can edit deals in those stages.",
+    "editTeams": "Sales teams who can edit deals in those stages",
+    "editAdminsOnly": "No people or teams chosen: only owners and admins can edit deals in those stages.",
+    "editByStage": "A different list for some stages",
+    "editByStageHint": "The lists above cover every chosen stage. Give a stage its own list to choose other people or teams there.",
+    "editOwn": "Own list for {stage}",
+    "editStagePeople": "People who can edit in this stage",
+    "editStageTeams": "Sales teams who can edit in this stage",
     "locked": "Only some people can edit deals in this stage.",
     "create": "Create deals only in these stages",
     "createHint": "Members create new deals only in the chosen stages: from the board, the create form, when converting a lead and with the assistant.",
@@ -3088,9 +3246,10 @@
       "createHint": "Members create new leads only in the chosen stages, from the board and the create form.",
       "pickCreateStages": "Choose at least one stage, or leads can be created in any of them.",
       "edit": "Limit who edits leads in these stages",
-      "editHint": "In the stages you choose, only the people you choose (plus owners and admins) can edit, move, convert or delete leads. Everyone else can still see them.",
+      "editHint": "In the stages you choose, only the people and sales teams you choose (plus owners and admins) can edit, move, convert or delete leads. Everyone else can still see them.",
       "editPeople": "People who can edit leads in those stages",
-      "editAdminsOnly": "Nobody chosen: only owners and admins can edit leads in those stages."
+      "editTeams": "Sales teams who can edit leads in those stages",
+      "editAdminsOnly": "No people or teams chosen: only owners and admins can edit leads in those stages."
     },
     "lifecycle": {
       "name": "Lifecycle stage",
@@ -3101,7 +3260,7 @@
       "backHint": "Once a contact or company reaches one of these stages, it can't go back to an earlier one."
     },
     "access": "Who can see this pipeline",
-    "accessHint": "Limit the pipeline to some people or sales teams. Everyone else won't see it or its deals anywhere (board, lists, reports, search, the API), and can't create or move deals into it. Owners and admins always see every pipeline. Deals already in it stay as they are.",
+    "accessHint": "Limit the pipeline to some people or sales teams. The parent teams of a chosen team see it too. Everyone else won't see it or its deals anywhere (board, lists, reports, search, the API), and can't create or move deals into it. Owners and admins always see every pipeline. Deals already in it stay as they are.",
     "accessMode": {
       "everyone": "Everyone",
       "some": "Only chosen people and teams"
@@ -3109,7 +3268,11 @@
     "accessPeople": "People who can see it",
     "accessTeams": "Sales teams who can see it",
     "accessNoTeams": "No sales teams yet. Create them in Settings › Access.",
-    "accessAdminsOnly": "Nobody chosen: only owners and admins see this pipeline."
+    "accessAdminsOnly": "Nobody chosen: only owners and admins see this pipeline.",
+    "closeDate": "Close date when a deal is won, lost or reopened",
+    "closeDateToggle": "Set the close date to today when a deal is won or lost",
+    "closeDateReopenToggle": "Clear the close date when a won or lost deal is reopened",
+    "closeDateHint": "When a deal moves to a won or lost stage, its close date changes to that day, so reports by close date count it when it really closed. Reopening the deal keeps the date, unless you turn on the second option. A close date typed while moving the deal is kept."
   },
   "stageRules": {
     "fields": {
@@ -3641,6 +3804,8 @@
     "search": "Search leads",
     "allStages": "All stages",
     "allOwners": "All owners",
+    "memberOfList": "Member of list",
+    "allLists": "All lists",
     "status": {
       "all": "All leads",
       "open": "Open",
@@ -3768,6 +3933,8 @@
     "allStages": "All stages",
     "allPriorities": "All priorities",
     "allOwners": "All owners",
+    "memberOfList": "Member of list",
+    "allLists": "All lists",
     "clearFilters": "Clear filters",
     "emptyTitle": "No tickets yet",
     "emptyBody": "Log a customer request as a ticket, move it through the pipeline and keep its notes, tasks and calls in one place.",
@@ -4052,6 +4219,12 @@
     "groupProps": "Properties",
     "groupCustom": "Custom fields",
     "groupActivity": "Activity",
+    "groupRules": "Filters in this group",
+    "group": "Group {n}",
+    "addGroup": "Add filter group",
+    "removeGroup": "Remove group {n}",
+    "removeGroupShort": "Remove group",
+    "groupEmpty": "Add a filter to this group. An empty group is not saved.",
     "fields": {
       "hasOpenDeal": "Has an open deal",
       "dealCount": "Number of deals",
@@ -4062,7 +4235,8 @@
       "daysSinceActivity": "Days since last activity",
       "list": "Member of list",
       "createdDate": "Created date",
-      "tag": "Tag"
+      "tag": "Tag",
+      "status": "Status"
     }
   },
   "companiesEnrich": {
@@ -7150,6 +7324,7 @@
       "delete_purged": "Permanently deleted records from the recycle bin",
       "settings_general": "Changed CRM settings",
       "settings_visibility": "Changed which records members see",
+      "settings_member_access": "Changed what {target} can see, edit and delete",
       "settings_field_permissions": "Changed who can see or edit the property {target}",
       "settings_pipeline_created": "Created the pipeline {target}",
       "settings_pipeline_updated": "Edited the pipeline {target}",
@@ -7176,7 +7351,9 @@
       "settings_workflow_disabled": "Turned off the workflow {target}",
       "records_edited": "Edited {property} on the {one} {target}",
       "records_workflow_edited": "Workflow {target} changed {property} on {what}",
-      "records_workflow_edited_one": "Workflow {target} changed {property} on the {one} {record}"
+      "records_workflow_edited_one": "Workflow {target} changed {property} on the {one} {record}",
+      "settings_property_group_updated": "Edited the property group {target}",
+      "settings_property_group_deleted": "Deleted the property group {target}"
     },
     "kind": {
       "all": "Everything",
@@ -7435,5 +7612,29 @@
     "sent": "Invitation sent.",
     "notSent": "The meeting was saved, but the invitation could not be sent.",
     "invited": "Invited: {to}"
+  },
+  "propertyGroups": {
+    "title": "Property groups",
+    "desc": "Rename, reorder and delete the groups of custom properties. Each group is a card on the record, in this order.",
+    "object": "Object",
+    "empty": "No groups yet. Give a custom property a group in the list above.",
+    "name": "Group name",
+    "count": "{count, plural, one {# property} other {# properties}}",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "delete": "Delete",
+    "deleteTitle": "Delete the group {name}",
+    "moveTo": "Move its properties to",
+    "noGroup": "No group",
+    "confirmDelete": "Delete group",
+    "note": "Renaming a group to the name of another one merges them. Deleting a group keeps its properties and their values.",
+    "errors": {
+      "group_not_found": "That group no longer exists. Reload the page.",
+      "invalid_group": "Pick another group or write a name."
+    }
+  },
+  "recordAccess": {
+    "readOnlyNote": "You can see this record but not edit it",
+    "bulkSkipped": "{count, plural, one {# record stayed as it was: you can’t edit it.} other {# records stayed as they were: you can’t edit them.}}"
   }
 }

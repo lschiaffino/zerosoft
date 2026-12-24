@@ -9,6 +9,7 @@ import LeftGroupBar from '@/components/groups/wa/LeftGroupBar';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useKeyShortcut } from '@/components/app/QuickModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import DeleteMessageDialog from '@/components/groups/wa/DeleteMessageDialog';
 import type { ChatDto, ChatPresence, GroupsPerson, LabelDto, MemberDto, MessageDto, PropertyDef, QuickReply } from '@/lib/groups';
 import type { ProviderCaps } from '@/lib/groups-provider';
 import { findMentionHits, mentionQueryAt, mentionSegments, mentionSuggestions, mentionText, type Mentionable } from '@/lib/crm-mentions';
@@ -19,7 +20,7 @@ import { useGroupsInbox } from './InboxShell';
 import { fetchIfChanged, withTimeout } from '@/lib/conditional-fetch';
 import { onPageReturn } from '@/lib/page-return-client';
 import { coalesced, PRESENCE_EXPIRY_MS, useExpiry, useWaLiveChat } from '@/lib/wa-live-client';
-import { syncPinned } from '@/lib/wa-pins';
+import { syncPinned, type PinDuration } from '@/lib/wa-pins';
 import { isOffline, isTempId, localPreviews, mediaKindOf, TEMP_PREFIX, uploadProgress } from '@/lib/optimistic-send';
 import { SEND_TIMEOUT_MS, byArrival, cidOf, discardLinesSend, linesDraftKey, linesQueue, restoreLinesPreviews, sendLinesMedia, sendLinesText, unsentLines, withLocalMedia, withUnsent } from './optimistic';
 import PhoneCopy from './wa/PhoneCopy';
@@ -33,7 +34,8 @@ import { defaultReplyLine } from '@/lib/same-chat';
 import AiComposeBar, { AiComposeButton, AiComposeChip, PencilSparkle } from '@/components/ai/AiComposeBar';
 import { useComposeInsert } from '@/components/ai/compose-insert';
 import { useAiCompose, type ComposeAdapter } from '@/components/ai/useAiCompose';
-import { linesCompose } from './ai-compose';
+import { linesCompose, linesQuickReplies } from './ai-compose';
+import LinesInstantReplies from './LinesInstantReplies';
 import { useSlashMenu } from '@/components/ui/useSlashMenu';
 import { fetchSavedMedia } from '@/lib/saved-reply-media-client';
 import { SlashIcon } from '@/components/ui/SlashMenu';
@@ -70,7 +72,7 @@ import { useChatDisplay } from '@/components/chat-style/ChatStyle';
 import { signBody, signatureOf } from '@/lib/chat-display';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import { AttachPreview, EmojiPicker, MediaViewer, MessageInfo, preloadChatPanels, preloadEmoji } from './wa/lazy-panels';
-import { AvailabilityDialog, ContactPicker, EventDialog, HubspotDock, MuteDialog, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from './wa/lazy-dialogs';
+import { AvailabilityDialog, ContactPicker, EventDialog, HubspotDock, MuteDialog, PinDialog, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from './wa/lazy-dialogs';
 import { muteUntil, type MuteChoice } from '@/lib/mute';
 import { ChatDetails, TaskModal, preloadLinesParts } from './lazy-parts';
 import type { GifItem } from './wa/GifPanel';
@@ -148,6 +150,7 @@ import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, t
 import { useWaShortcuts } from './wa/wa-shortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
 import { orderMessageMenu } from './wa/message-menu-order';
+import { withMessageMenuIcons } from './wa/message-menu-icons';
 import SelectionBar from './wa/SelectionBar';
 import { QuoteKindIcon, QuoteThumb } from './wa/QuoteParts';
 import { EventCard, editDraftOf, waEventOf } from './wa/EventCard';
@@ -173,7 +176,7 @@ import { forwardedMany } from '@/lib/wa-forward';
 import { groupSubtitle } from '@/lib/wa-group-subtitle';
 import { unreadMarkFor, unreadMarkShown } from '@/lib/wa-unread-mark';
 import { showDetailsTab } from './wa/DetailsTabs';
-import { markStuckDays } from './wa/stuck-days';
+import { markScrollIntent, markStuckDays, personScrolling } from './wa/stuck-days';
 import { speedSinceInput } from '@/lib/speed/client';
 import { rememberChat } from './chat-cache';
 import { LINES_JUMP_EVENT } from '@/lib/lines-search-hits';
@@ -210,6 +213,8 @@ export interface ThreadProps {
   /** Número de ejemplo: lo que se manda queda guardado y no sale a WhatsApp. */
   sample?: boolean;
   ticketEmoji: string;
+  /** false: un admin le apagó la IA de Lines a quien mira (Ajustes › Acceso). Sin el campo: encendida. */
+  aiOn?: boolean;
   pinned: MessageDto[];
   teams: Array<{ id: string; name: string }>;
 }
@@ -418,13 +423,19 @@ export default function ChatThread(props: ThreadProps) {
   const [ticketBusy, setTicketBusy] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string; busy: boolean } | null>(null);
   const [deleting, setDeleting] = useState<MessageDto | null>(null);
+  // El diálogo de "Borrar" de un mensaje de WhatsApp (para mí o para todos).
+  const [deleteAsk, setDeleteAsk] = useState<{ m: MessageDto; forEveryone: boolean } | null>(null);
   // "Reportar" (menú de un mensaje recibido): el mensaje y si está en curso.
   const [reporting, setReporting] = useState<MessageDto | null>(null);
   // Silenciar, como WhatsApp Web: un chat con avisos abre el cuadro de 8 horas, 1 semana o siempre.
   const [muteOpen, setMuteOpen] = useState(false);
+  // Fijar un mensaje: el cuadro de cuánto dura (24 horas, 7 o 30 días).
+  const [pinAsk, setPinAsk] = useState<MessageDto | null>(null);
   const [reportBusy, setReportBusy] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [forwarding, setForwarding] = useState<MessageDto | MessageDto[] | null>(null);
+  // Un admin puede apagarle la IA de Lines a quien mira (Ajustes › Acceso): sin resumen, traducción ni Ayudame a escribir.
+  const aiOn = props.aiOn !== false;
   const [translateOn, setTranslateOn] = useState(false);
   const [translations, setTranslations] = useState<Record<string, { lang: string; text: string }>>({});
   const [translateError, setTranslateError] = useState('');
@@ -433,6 +444,10 @@ export default function ChatThread(props: ThreadProps) {
   // Esc cierra la lista de "@" para esa mención (dónde empieza); se vuelve a abrir con otro "@".
   const [mentionClosedAt, setMentionClosedAt] = useState<number | null>(null);
   const [composerFocused, setComposerFocused] = useState(false);
+  // Respuestas rápidas (Instant Reply, como en Inbox): se piden cuando la persona toca el campo (un clic o Tab), no
+  // cuando el chat lo enfoca solo al abrirse, así abrir chats no le pide nada a la IA. Otro chat vuelve a empezar.
+  const [quickOn, setQuickOn] = useState(false);
+  useEffect(() => setQuickOn(false), [props.chat.id]);
   // Menciones de WhatsApp elegidas de la lista: etiqueta escrita → teléfono (con dos personas del mismo nombre, gana esta).
   const pickedWa = useRef(new Map<string, string>());
   const [pickedVersion, setPickedVersion] = useState(0);
@@ -796,13 +811,16 @@ export default function ChatThread(props: ThreadProps) {
     const box = boxRef.current;
     if (!box) return;
     markStuckDays(box);
-    box.classList.add('is-scrolling');
-    if (scrollIdle.current) clearTimeout(scrollIdle.current);
-    // Al quedar quieta se vuelve a mirar (una foto que terminó de cargar corre los días sin scroll) y la pegada se va.
-    scrollIdle.current = setTimeout(() => {
-      markStuckDays(box);
-      box.classList.remove('is-scrolling');
-    }, 1200);
+    // La fecha pegada solo mientras la persona desplaza: abrir el chat abajo de todo no la muestra (wa/stuck-days.ts).
+    if (personScrolling(box)) {
+      box.classList.add('is-scrolling');
+      if (scrollIdle.current) clearTimeout(scrollIdle.current);
+      // Al quedar quieta se vuelve a mirar (una foto que terminó de cargar corre los días sin scroll) y la pegada se va.
+      scrollIdle.current = setTimeout(() => {
+        markStuckDays(box);
+        box.classList.remove('is-scrolling');
+      }, 1200);
+    }
     const fromEnd = box.scrollHeight - box.scrollTop - box.clientHeight;
     const bottom = fromEnd < 80;
     stickRef.current = bottom;
@@ -858,7 +876,7 @@ export default function ChatThread(props: ThreadProps) {
 
   // Traducción: lo que ya está en caché viene con el mensaje; lo demás se pide (una vez por mensaje).
   useEffect(() => {
-    if (!translateOn) return;
+    if (!translateOn || !aiOn) return;
     const cached: Record<string, { lang: string; text: string }> = {};
     const missing: string[] = [];
     for (const m of messages) {
@@ -881,9 +899,10 @@ export default function ChatThread(props: ThreadProps) {
       setTranslateError('');
       setTranslations((prev) => ({ ...prev, ...Object.fromEntries(res.data.translations.map((x) => [x.id, { lang: x.lang, text: x.text }])) }));
     });
-  }, [translateOn, messages, chat.id, locale, errText]);
+  }, [translateOn, aiOn, messages, chat.id, locale, errText]);
 
   function toggleTranslate() {
+    if (!aiOn) return;
     const next = !translateOn;
     setTranslateOn(next);
     setTranslateError('');
@@ -957,7 +976,27 @@ export default function ChatThread(props: ThreadProps) {
     focusComposer: () => inputRef.current?.focus(),
     resetKey: chat.id,
   });
-  const aiAllowed = mode === 'reply' && !editing && !leaving;
+  const aiAllowed = aiOn && mode === 'reply' && !editing && !leaving;
+  // El último mensaje del chat (sin avisos ni notas): si es del cliente, las respuestas rápidas le contestan a ese.
+  // Uno borrado o que todavía sale no tiene respuestas.
+  const quickLast = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.direction !== 'in' && m.direction !== 'out') continue;
+      return isTempId(m.id) || m.deletedAt ? null : { id: m.id, fromMe: m.direction === 'out' };
+    }
+    return null;
+  }, [messages]);
+  const quickActive =
+    quickOn && aiAllowed && !props.sample && !!quickLast && !quickLast.fromMe && !text.trim() && !replyTo && !tray.items.length && !emojiOpen && !recording && !selecting && !chat.leftAt;
+  const pickQuick = (value: string) => {
+    setText(value);
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      el?.focus();
+      el?.setSelectionRange(value.length, value.length);
+    });
+  };
   // La respuesta sugerida de la pestaña AI del panel: va al campo (modo WhatsApp) con Deshacer; nunca se manda sola.
   // Editando un mensaje o con una nota interna a medio escribir no se pisa nada (el panel avisa): una nota nunca pasa
   // al campo de WhatsApp. Desde la solapa de nota vacía, Deshacer vuelve a ella. En el teléfono el panel tapa el
@@ -984,6 +1023,7 @@ export default function ChatThread(props: ThreadProps) {
     mode,
     messages,
     translateOn,
+    aiOn,
     ai: aiAllowed ? ai : null,
     patchChat,
     setMode,
@@ -1301,6 +1341,15 @@ export default function ChatThread(props: ThreadProps) {
       openLater();
       return;
     }
+    // Flecha arriba con el campo vacío: a las respuestas rápidas, si están.
+    if (e.key === 'ArrowUp' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && quickActive && !text) {
+      const first = e.currentTarget.closest('.gr-composer')?.querySelector<HTMLButtonElement>('[data-testid="lines-quick-reply"]');
+      if (first) {
+        e.preventDefault();
+        first.focus();
+        return;
+      }
+    }
     // Flecha arriba con el campo vacío: editar tu último mensaje (o tu última nota, en esa pestaña), como en WhatsApp Web.
     if (isPlainArrowUp({ key: e.key, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey, isComposing: e.nativeEvent.isComposing }) && !text && !editing && !replyTo && !tray.items.length) {
       const own = mode === 'note' ? 'note' : 'out';
@@ -1564,12 +1613,12 @@ export default function ChatThread(props: ThreadProps) {
     refresh();
   }
 
-  async function confirmDelete() {
-    if (!deleting) return;
+  async function confirmDelete(which: MessageDto | null = deleting) {
+    if (!which) return;
     setDeleteBusy(true);
-    const res = await api<{ removed: boolean; message: MessageDto | null }>(`/api/groups/messages/${deleting.id}`, { method: 'DELETE' });
+    const res = await api<{ removed: boolean; message: MessageDto | null }>(`/api/groups/messages/${which.id}`, { method: 'DELETE' });
     setDeleteBusy(false);
-    const target = deleting;
+    const target = which;
     setDeleting(null);
     if (!res.data) {
       showToast(errText(res.error), true);
@@ -1596,9 +1645,14 @@ export default function ChatThread(props: ThreadProps) {
     showToast(res.data.blocked ? t('wa.report.doneBlocked', { name: chat.name }) : res.data.left ? t('wa.report.doneLeft') : t('wa.report.done'));
   }
 
-  async function togglePin(m: MessageDto) {
+  // Fijar abre "cuánto dura" (24 horas, 7 o 30 días, como WhatsApp); desfijar va directo.
+  async function togglePin(m: MessageDto, duration?: PinDuration) {
     const pin = !m.pinnedAt;
-    const res = await api<{ message: MessageDto; inWhatsApp: boolean }>(`/api/groups/messages/${m.id}`, { body: { action: pin ? 'pin' : 'unpin' } });
+    if (pin && !duration) {
+      setPinAsk(m);
+      return;
+    }
+    const res = await api<{ message: MessageDto; inWhatsApp: boolean }>(`/api/groups/messages/${m.id}`, { body: pin ? { action: 'pin', duration } : { action: 'unpin' } });
     if (!res.data) {
       showToast(errText(res.error), true);
       return;
@@ -1970,12 +2024,12 @@ export default function ChatThread(props: ThreadProps) {
     // Una burbuja que todavía no está guardada: si espera la red, borrarla antes de que salga; si no salió,
     // reintentar o quitar. Mientras sale, nada.
     if (isTempId(m.id)) {
-      if (m.status === 'queued') return [{ key: 'remove', label: t('wa.deleteQueued'), onSelect: () => discardLinesSend(m.id.slice(TEMP_PREFIX.length)) }];
+      if (m.status === 'queued') return withMessageMenuIcons([{ key: 'remove', label: t('wa.deleteQueued'), onSelect: () => discardLinesSend(m.id.slice(TEMP_PREFIX.length)) }]);
       if (m.status !== 'failed') return [];
-      return [
+      return withMessageMenuIcons([
         { key: 'retry', label: t('wa.retry'), onSelect: () => void retrySend(m) },
         { key: 'remove', label: t('common.remove'), onSelect: () => discardLinesSend(m.id.slice(TEMP_PREFIX.length)) },
-      ];
+      ]);
     }
     // El orden y las rayas, iguales a Inbox, los pone orderMessageMenu (components/groups/wa/message-menu-order.ts).
     if (m.direction === 'out' && m.status === 'failed' && mayRetry) items.push({ key: 'retry', label: t('wa.retry'), onSelect: () => void retrySend(m) });
@@ -2007,21 +2061,19 @@ export default function ChatThread(props: ThreadProps) {
     // Reportar lo que mandó otra persona, como WhatsApp (una vez; después queda la banderita).
     if (m.direction === 'in' && !m.deletedAt && !(m.meta as Record<string, unknown>).reported)
       items.push({ key: 'report', label: t('wa.report.action'), onSelect: () => setReporting(m) });
-    if (can.delete)
-      items.push({
-        key: 'delete',
-        label: m.direction === 'note' ? t('thread.deleteNote') : t('thread.deleteForAll'),
-        onSelect: () => setDeleting(m),
-        danger: true,
-      });
-    // "Borrar para mí", como WhatsApp (e Inbox): deja de verlo solo quien lo pide; el equipo y WhatsApp no cambian.
-    if (m.direction === 'in' || m.direction === 'out') items.push({ key: 'hide', label: t('thread.deleteForMe'), onSelect: () => void hideForMe(m), danger: true });
+    // Una nota interna se borra con su confirmación. Un mensaje de WhatsApp tiene un solo "Borrar", como WhatsApp Web (e
+    // Inbox): el diálogo ofrece "Borrar para mí" (deja de verlo solo quien lo pide; el equipo y WhatsApp no cambian) y,
+    // si se puede, "Borrar para todos".
+    if (m.direction === 'note') {
+      if (can.delete) items.push({ key: 'delete', label: t('thread.deleteNote'), onSelect: () => setDeleting(m), danger: true });
+    } else if (m.direction === 'in' || m.direction === 'out' || can.delete)
+      items.push({ key: 'delete', label: t('wa.deleteMessage.action'), onSelect: () => setDeleteAsk({ m, forEveryone: can.delete }), danger: true });
     items.push({ key: 'select', label: t('wa.select'), onSelect: () => setSelecting(new Set([m.id])) });
     // Capa del equipo, debajo.
     const team: MenuItem[] = [];
     if (live && !m.ticketId) team.push({ key: 'ticket', label: t('wa.createTicket'), onSelect: () => openTicket(m) });
     team.push({ key: 'task', label: t('thread.task'), onSelect: () => setTaskFor(m) });
-    return orderMessageMenu([...items, ...team]);
+    return withMessageMenuIcons(orderMessageMenu([...items, ...team]));
   }
 
   /** "Enviar mensaje" en una tarjeta de contacto: su chat 1:1 en la misma línea (se crea si no existe). El servidor lee el número de la tarjeta. */
@@ -3048,8 +3100,12 @@ export default function ChatThread(props: ThreadProps) {
                       },
                     ]
                   : []),
-                { key: 'summary', glyph: <Sparkle size={18} />, label: t('thread.summary'), divider: true, onSelect: () => void summarize() },
-                { key: 'translate', glyph: <TranslateIcon size={18} />, label: translateOn ? t('thread.translateOff') : t('thread.translate'), onSelect: toggleTranslate },
+                ...(aiOn
+                  ? [
+                      { key: 'summary', glyph: <Sparkle size={18} />, label: t('thread.summary'), divider: true, onSelect: () => void summarize() },
+                      { key: 'translate', glyph: <TranslateIcon size={18} />, label: translateOn ? t('thread.translateOff') : t('thread.translate'), onSelect: toggleTranslate },
+                    ]
+                  : []),
                 ...(props.caps.fetchHistory ? [{ key: 'fetchMissing', glyph: <Retry size={18} />, label: t('thread.fetchMissing'), onSelect: () => void refreshMissing.run() }] : []),
                 // Exportar chat como WhatsApp (.txt, lib/chat-export-text.ts): solo admins, como en el menú de la fila.
                 ...(props.isAdmin && !props.sample
@@ -3105,7 +3161,7 @@ export default function ChatThread(props: ThreadProps) {
         <PinnedBar pinned={pinned} onJump={jumpTo} onUnpin={(m) => void togglePin(m)} textOf={waText} />
 
         <div className="wa-scroll">
-          <div className={`gr-messages wa-messages${selecting ? ' is-selecting' : ''}`} role="log" aria-live="polite" ref={boxRef} onScroll={onScroll} onClick={tapClosesKeyboard} data-voice-off>
+          <div className={`gr-messages wa-messages${selecting ? ' is-selecting' : ''}`} role="log" aria-live="polite" ref={boxRef} onScroll={onScroll} onWheel={markScrollIntent} onTouchMove={markScrollIntent} onPointerDown={markScrollIntent} onKeyDown={markScrollIntent} onClick={tapClosesKeyboard} data-voice-off>
             {!hasOlder && messages.length > 0 && props.caps.fetchHistory && !props.sample && (
               <OlderHistoryChip state={olderHistory.state} offline={props.numberConnected === false} onLoad={() => void olderHistory.run()} />
             )}
@@ -3286,6 +3342,19 @@ export default function ChatThread(props: ThreadProps) {
               ))}
             </ul>
           )}
+          {quickLast && aiAllowed && !props.sample && (
+            <LinesInstantReplies
+              key={quickLast.id}
+              threadId={chat.id}
+              lastKey={quickLast.id}
+              active={quickActive}
+              onPick={pickQuick}
+              onExit={() => inputRef.current?.focus()}
+              className="wa-quick"
+              testId="lines-quick"
+              load={() => linesQuickReplies(chat.id)}
+            />
+          )}
           {sendError && (
             <p className="ui-error" role="alert">
               {sendError}
@@ -3409,6 +3478,10 @@ export default function ChatThread(props: ThreadProps) {
                 // Tocar afuera cierra la lista del "@" (elegir una opción no saca el foco: onMouseDown la frena).
                 onFocus={() => setComposerFocused(true)}
                 onBlur={() => setComposerFocused(false)}
+                onPointerDown={() => setQuickOn(true)}
+                onKeyUp={(e) => {
+                  if (e.key === 'Tab') setQuickOn(true);
+                }}
                 onKeyDown={onComposerKey}
                 placeholder={mode === 'note' ? t('thread.notePlaceholder') : tray.items.length ? t('wa.addCaption') : slash.placeholder(t('wa.typeMessage'))}
                 {...slash.inputProps}
@@ -3549,7 +3622,7 @@ export default function ChatThread(props: ThreadProps) {
           ) : (
             <span>{t('wa.whatsappContact')}</span>
           )}
-          <button type="button" className="wa-icon-btn wa-details-close" onClick={() => setDetailsOpen(false)} aria-label={t('common.close')} title={t('common.close')}>
+          <button type="button" className="wa-icon-btn wa-details-close" onClick={() => setDetailsOpen(false)} aria-label={t('common.close')} title={t('common.close')} data-testid="wa-details-close">
             <Close size={18} />
           </button>
         </div>
@@ -3566,6 +3639,7 @@ export default function ChatThread(props: ThreadProps) {
           caps={props.caps}
           me={props.me}
           isAdmin={props.isAdmin}
+          aiOn={aiOn}
           compact
           starredKey={starredKey}
           notesKey={notesKey}
@@ -3732,7 +3806,34 @@ export default function ChatThread(props: ThreadProps) {
         onCancel={() => setDeleting(null)}
       />
 
+      <DeleteMessageDialog
+        open={!!deleteAsk}
+        forMe={deleteAsk?.m.direction === 'in' || deleteAsk?.m.direction === 'out'}
+        forEveryone={!!deleteAsk?.forEveryone}
+        body={deleteAsk?.forEveryone ? t('thread.deleteBody') : undefined}
+        busy={deleteBusy}
+        onForMe={() => {
+          const m = deleteAsk?.m;
+          setDeleteAsk(null);
+          if (m) void hideForMe(m);
+        }}
+        onForEveryone={() => {
+          const m = deleteAsk?.m;
+          if (m) void confirmDelete(m).then(() => setDeleteAsk(null));
+        }}
+        onCancel={() => setDeleteAsk(null)}
+      />
+
       <MuteDialog open={muteOpen} onConfirm={(choice) => void muteFor(choice)} onCancel={() => setMuteOpen(false)} />
+      <PinDialog
+        open={!!pinAsk}
+        onConfirm={(duration) => {
+          const m = pinAsk;
+          setPinAsk(null);
+          if (m) void togglePin(m, duration);
+        }}
+        onCancel={() => setPinAsk(null)}
+      />
 
       <ReportDialog
         open={!!reporting}

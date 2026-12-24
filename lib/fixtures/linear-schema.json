@@ -3615,6 +3615,16 @@
    ],
    "type": "TeamConnection"
   },
+  "template": {
+   "args": [
+    "id"
+   ],
+   "type": "Template"
+  },
+  "templates": {
+   "args": [],
+   "type": "Template"
+  },
   "users": {
    "args": [
     "after",
@@ -4205,6 +4215,88 @@
   "pageInfo": {
    "args": [],
    "type": "PageInfo"
+  }
+ },
+ "Template": {
+  "archivedAt": {
+   "args": [],
+   "type": "DateTime"
+  },
+  "color": {
+   "args": [],
+   "type": "String"
+  },
+  "content": {
+   "args": [],
+   "type": "String"
+  },
+  "createdAt": {
+   "args": [],
+   "type": "DateTime"
+  },
+  "creator": {
+   "args": [],
+   "type": "User"
+  },
+  "description": {
+   "args": [],
+   "type": "String"
+  },
+  "hasFormFields": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "icon": {
+   "args": [],
+   "type": "String"
+  },
+  "id": {
+   "args": [],
+   "type": "ID"
+  },
+  "inheritedFrom": {
+   "args": [],
+   "type": "Template"
+  },
+  "lastAppliedAt": {
+   "args": [],
+   "type": "DateTime"
+  },
+  "lastUpdatedBy": {
+   "args": [],
+   "type": "User"
+  },
+  "name": {
+   "args": [],
+   "type": "String"
+  },
+  "organization": {
+   "args": [],
+   "type": "Organization"
+  },
+  "pipeline": {
+   "args": [],
+   "type": "ReleasePipeline"
+  },
+  "sortOrder": {
+   "args": [],
+   "type": "Float"
+  },
+  "team": {
+   "args": [],
+   "type": "Team"
+  },
+  "templateData": {
+   "args": [],
+   "type": "JSON"
+  },
+  "type": {
+   "args": [],
+   "type": "String"
+  },
+  "updatedAt": {
+   "args": [],
+   "type": "DateTime"
   }
  },
  "TeamMembershipConnection": {

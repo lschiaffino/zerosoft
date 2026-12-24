@@ -362,7 +362,91 @@
     "whenEngage": "Cuándo interactúan con tus posts",
     "peak": "La mayor interacción es en posts publicados el {day} a las {hour} ({n})",
     "postsN": "{n, plural, one {# post} other {# posts}}",
-    "impressionsN": "{n} impresiones"
+    "impressionsN": "{n} impresiones",
+    "reports": {
+      "button": "Reportes por email",
+      "title": "Reportes por email",
+      "intro": "Un resumen de estos números por email, cada semana o cada mes. Cada persona recibe solo las cuentas que ve.",
+      "loading": "Cargando reportes…",
+      "loadError": "No se pudieron cargar los reportes. Cerrá y probá de nuevo.",
+      "scheduled": "Programados",
+      "none": "Todavía no hay reportes programados.",
+      "new": "Reporte nuevo",
+      "editing": "Editar reporte",
+      "cancelEdit": "Cancelar",
+      "frequency": "Cada cuánto",
+      "freq": {
+        "weekly": "Cada semana",
+        "monthly": "Cada mes"
+      },
+      "weekday": "Día",
+      "monthday": "Día del mes",
+      "hour": "Hora",
+      "tz": "Zona horaria: {tz}",
+      "covers": {
+        "weekly": "Cubre los 7 días antes del envío, contra los 7 anteriores.",
+        "monthly": "Cubre el mes calendario anterior, contra el mes de antes."
+      },
+      "recipients": "Mandar a",
+      "recipientsHint": "Personas que usan Social en este workspace.",
+      "onlyYou": "Podés programarlo para vos. Un admin de Social puede sumar a otras personas.",
+      "noRecipients": "Nadie acá puede recibirlo.",
+      "when": {
+        "weekly": "Cada {day} a las {time}",
+        "monthly": "El día {day} de cada mes a las {time}"
+      },
+      "to": "Para {names}",
+      "next": "Próximo: {when}",
+      "failed": "El último no salió. Se vuelve a intentar en la próxima fecha.",
+      "edit": "Editar",
+      "stop": "Frenar",
+      "editFor": "Editar el reporte {when}",
+      "stopFor": "Frenar el reporte {when}",
+      "create": "Programar",
+      "save": "Guardar",
+      "close": "Cerrar",
+      "preview": "Ver el email",
+      "created": "Reporte programado",
+      "saved": "Reporte guardado",
+      "stopped": "Reporte frenado",
+      "errors": {
+        "generic": "No se pudo guardar. Probá de nuevo.",
+        "recipient_not_allowed": "Alguien de la lista no puede recibirlo. Cerrá y probá de nuevo.",
+        "too_many": "Este workspace ya tiene 10 reportes programados.",
+        "rate": "Demasiados cambios. Esperá un minuto y probá de nuevo."
+      },
+      "email": {
+        "subject": {
+          "weekly": "Tu reporte semanal de Social",
+          "monthly": "Tu reporte mensual de Social"
+        },
+        "intro": {
+          "weekly": "Lo que publicaste en los últimos 7 días y cómo le fue.",
+          "monthly": "Lo que publicaste el mes pasado y cómo le fue."
+        },
+        "period": "Del {from} al {to}",
+        "kpi": {
+          "posts": "Publicaciones",
+          "impressions": "Impresiones",
+          "reach": "Alcance",
+          "engagement": "Interacción",
+          "clicks": "Clics",
+          "followers": "Seguidores"
+        },
+        "vsPrev": "{change} contra el período anterior",
+        "same": "igual que el período anterior",
+        "topPosts": "Con más interacción",
+        "byNetwork": "Por red",
+        "nothing": "No se publicó nada en este período.",
+        "mediaOnly": "(solo foto o video)",
+        "engagementN": "{n} de interacción",
+        "postsN": "{n, plural, one {# publicación} other {# publicaciones}}",
+        "open": "Abrir la analítica",
+        "why": "Te llega este email porque {who} lo programó para vos en Social.",
+        "whyPreview": "Es una vista previa. No se mandó nada.",
+        "unsubscribe": "No recibir más este email"
+      }
+    }
   },
   "library": {
     "title": "Biblioteca",

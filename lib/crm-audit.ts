@@ -39,6 +39,8 @@ export const CRM_AUDIT_ACTIONS = [
   'delete.purged',
   'settings.general',
   'settings.visibility',
+  // Excepción de acceso de una persona (qué ve, edita y borra; lib/crm-member-access.ts).
+  'settings.member_access',
   'settings.field_permissions',
   'settings.pipeline_created',
   'settings.pipeline_updated',
@@ -48,6 +50,9 @@ export const CRM_AUDIT_ACTIONS = [
   'settings.property_deleted',
   'settings.property_archived',
   'settings.property_restored',
+  // Grupos de propiedades: renombrado o movido, y borrado (sus propiedades pasan a otro grupo o a ninguno).
+  'settings.property_group_updated',
+  'settings.property_group_deleted',
   'settings.team_created',
   'settings.team_updated',
   'settings.team_deleted',

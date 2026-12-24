@@ -347,7 +347,10 @@ function EditUpdate({ update, onDone }: { update: PlanUpdate; onDone: () => Prom
   );
 }
 
-function Comments({ updateId, count }: { updateId: string; count: number }) {
+/** Base de la API de comentarios de un update: projects o initiatives (mismo contrato). */
+export type UpdateCommentsBase = '/api/track/plan-updates' | '/api/track/initiative-updates';
+
+export function Comments({ updateId, count, base = '/api/track/plan-updates' }: { updateId: string; count: number; base?: UpdateCommentsBase }) {
   const t = useTranslations('trackPlanning');
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -358,14 +361,14 @@ function Comments({ updateId, count }: { updateId: string; count: number }) {
   const [n, setN] = useState(count);
 
   const load = useCallback(async () => {
-    const res = await api<{ rows: PlanUpdateComment[]; reactions: PlanUpdateReaction[]; me: string }>(`/api/track/plan-updates/${updateId}/comments`);
+    const res = await api<{ rows: PlanUpdateComment[]; reactions: PlanUpdateReaction[]; me: string }>(`${base}/${updateId}/comments`);
     if (res.ok) {
       setRows(res.data.rows);
       setReactions(res.data.reactions ?? []);
       setMe(res.data.me);
       setN(res.data.rows.length);
     }
-  }, [updateId]);
+  }, [updateId, base]);
 
   useEffect(() => {
     if (open && rows === null) void load();
@@ -373,13 +376,13 @@ function Comments({ updateId, count }: { updateId: string; count: number }) {
 
   return (
     <div className="tp-comments">
-      <button type="button" className="btn btn-sm btn-ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="btn btn-sm btn-ghost" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="tp-update-comments">
         {n ? t('updates.comments', { count: n }) : t('updates.reply')}
       </button>
       {open && (
         <div className="tp-comments-body">
           {rows?.map((c) => (
-            <div key={c.id} className="tp-comment">
+            <div key={c.id} className="tp-comment" data-testid="tp-update-comment">
               <span className="tp-update-author">{c.user_name || c.user_email}</span>
               <time className="ui-help"><LocalText>{fmtWhen(c.created_at, locale)}</LocalText></time>
               {c.user_id === me && (
@@ -387,7 +390,7 @@ function Comments({ updateId, count }: { updateId: string; count: number }) {
                   type="button"
                   className="btn btn-sm btn-ghost"
                   onClick={async () => {
-                    await api(`/api/track/plan-updates/${updateId}/comments?commentId=${c.id}`, 'DELETE');
+                    await api(`${base}/${updateId}/comments?commentId=${encodeURIComponent(c.id)}`, 'DELETE');
                     await load();
                   }}
                 >
@@ -396,6 +399,7 @@ function Comments({ updateId, count }: { updateId: string; count: number }) {
               )}
               <p className="tp-comment-body">{c.body}</p>
               <Reactions
+                base={base}
                 updateId={updateId}
                 targetId={c.id}
                 reactions={reactions.filter((r) => r.target_id === c.id)}
@@ -409,15 +413,23 @@ function Comments({ updateId, count }: { updateId: string; count: number }) {
             onSubmit={async (e) => {
               e.preventDefault();
               if (!body.trim()) return;
-              const res = await api(`/api/track/plan-updates/${updateId}/comments`, 'POST', { body });
+              const res = await api(`${base}/${updateId}/comments`, 'POST', { body });
               if (res.ok) {
                 setBody('');
                 await load();
               }
             }}
           >
-            <input className="input" aria-label={t('updates.replyPlaceholder')} placeholder={t('updates.replyPlaceholder')} value={body} onChange={(e) => setBody(e.target.value)} maxLength={5000} />
-            <button type="submit" className="btn btn-sm" disabled={!body.trim()}>
+            <input
+              className="input"
+              data-testid="tp-update-reply"
+              aria-label={t('updates.replyPlaceholder')}
+              placeholder={t('updates.replyPlaceholder')}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              maxLength={5000}
+            />
+            <button type="submit" className="btn btn-sm" disabled={!body.trim()} data-testid="tp-update-reply-send">
               {t('updates.reply')}
             </button>
           </form>
@@ -432,12 +444,14 @@ function Comments({ updateId, count }: { updateId: string; count: number }) {
  * un botón con la grilla de emojis. Clic en una propia la saca.
  */
 export function Reactions({
+  base = '/api/track/plan-updates',
   updateId,
   targetId,
   reactions,
   me,
   onChange,
 }: {
+  base?: UpdateCommentsBase;
   updateId: string;
   targetId: string;
   reactions: PlanUpdateReaction[];
@@ -449,7 +463,7 @@ export function Reactions({
   const groups = new Map<string, PlanUpdateReaction[]>();
   for (const r of reactions) groups.set(r.emoji, [...(groups.get(r.emoji) ?? []), r]);
   const toggle = async (emoji: string) => {
-    const res = await api<{ reactions: PlanUpdateReaction[] }>(`/api/track/plan-updates/${updateId}/comments`, 'PUT', {
+    const res = await api<{ reactions: PlanUpdateReaction[] }>(`${base}/${updateId}/comments`, 'PUT', {
       emoji,
       commentId: targetId === updateId ? undefined : targetId,
     });

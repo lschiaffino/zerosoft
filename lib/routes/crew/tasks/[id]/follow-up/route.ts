@@ -24,6 +24,8 @@ const followUpSchema = z
       .array(z.string().refine(isFeedbackId))
       .max(FEEDBACK_LIMITS.checks + FEEDBACK_LIMITS.comments)
       .default([]),
+    /** Cambia el modelo (o el nivel de razonamiento de Codex) desde esta ronda; sin él, sigue con el de antes y '' vuelve al del agente. */
+    model: z.string().max(20).optional(),
   })
   .refine((v) => v.prompt.trim().length > 0 || v.notes.length > 0 || v.feedback.length > 0, { message: 'prompt_required' });
 

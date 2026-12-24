@@ -19,12 +19,12 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
  * Crew contra Orca (Stably AI, github.com/stablyai/orca, MIT), el IDE de escritorio para correr muchos agentes de
  * código en paralelo, cada uno en su worktree. También se miraron Conductor (Mac, agentes en worktrees) y los
  * background agents de Cursor (agentes en VMs en la nube que abren PRs), que es lo más cercano a Crew por correr en
- * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-19.
+ * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-24.
  */
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-19',
+  lastReviewed: '2026-12-24',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -45,7 +45,18 @@ const parity: ProductParity = {
     row('own-branch', 'tasks', ['Each agent on its own branch', 'Cada agente en su propia rama', 'Cada agente no seu próprio branch'], 'have', { weight: 2 }),
     row('agents-supported', 'tasks', ['Choice of coding agent', 'Elegir el agente de código', 'Escolher o agente de código'], 'partial', {
       weight: 2,
-      detail: ['Claude Code and Codex. Orca runs any CLI agent (Grok, Cursor, Copilot, OpenCode, Amp and more)', 'Claude Code y Codex. Orca corre cualquier agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp y más)', 'Claude Code e Codex. O Orca roda qualquer agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp e mais)'],
+      detail: [
+        'Claude Code, Codex and Gemini CLI. Orca runs any CLI agent (Grok, Cursor, Copilot, OpenCode, Amp and more)',
+        'Claude Code, Codex y Gemini CLI. Orca corre cualquier agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp y más)',
+        'Claude Code, Codex e Gemini CLI. O Orca roda qualquer agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp e mais)',
+      ],
+    }),
+    row('model-per-task', 'tasks', ['Pick the model for each task', 'Elegir el modelo de cada tarea', 'Escolher o modelo de cada tarefa'], 'have', {
+      detail: [
+        'Opus, Sonnet or Haiku for Claude Code, Pro, Flash or Flash-Lite for Gemini CLI, the reasoning level for Codex; each follow-up can switch it',
+        'Opus, Sonnet o Haiku para Claude Code, Pro, Flash o Flash-Lite para Gemini CLI, el nivel de razonamiento para Codex; cada seguimiento lo puede cambiar',
+        'Opus, Sonnet ou Haiku para Claude Code, Pro, Flash ou Flash-Lite para Gemini CLI, o nível de raciocínio para Codex; cada acompanhamento pode trocar',
+      ],
     }),
     row('own-subscription', 'tasks', ['Use your own agent subscription', 'Usar tu propia suscripción del agente', 'Usar sua própria assinatura do agente'], 'have', {
       detail: [
@@ -83,8 +94,12 @@ const parity: ProductParity = {
       ],
     }),
     row('orchestration', 'tasks', ['A coordinator agent that splits work into workers', 'Un agente coordinador que reparte el trabajo en otros', 'Um agente coordenador que divide o trabalho em outros'], 'missing'),
-    row('needs-you', 'tasks', ['Notice when an agent needs you', 'Aviso cuando un agente te necesita', 'Aviso quando um agente precisa de você'], 'partial', {
-      detail: ['"Waiting for you" and bold in the workspace list while the page is open. No notification yet', '"Te espera" y negrita en la lista de workspaces con la página abierta. Todavía sin notificación', '"Esperando você" e negrito na lista de workspaces com a página aberta. Ainda sem notificação'],
+    row('needs-you', 'tasks', ['Notice when an agent needs you', 'Aviso cuando un agente te necesita', 'Aviso quando um agente precisa de você'], 'have', {
+      detail: [
+        'A notice in the suite inbox (and as a browser notification if you turned them on) when a task is ready or fails (you choose ready or failed, only failed, or never); in workspaces, "Waiting for you" and bold in the list while the page is open',
+        'Un aviso en la bandeja de la suite (y del navegador si los prendiste) cuando una tarea está lista o falla (elegís lista o falla, solo falla, o nunca); en los workspaces, "Te espera" y negrita en la lista con la página abierta',
+        'Um aviso na caixa de entrada da suíte (e do navegador se você ativou) quando uma tarefa fica pronta ou falha (você escolhe pronta ou falha, só falha, ou nunca); nos workspaces, "Esperando você" e negrito na lista com a página aberta',
+      ],
     }),
     row('usage', 'tasks', ['Agent usage and limits per account', 'Uso y límites del agente por cuenta', 'Uso e limites do agente por conta'], 'have', {
       detail: [
@@ -108,8 +123,12 @@ const parity: ProductParity = {
         'Uma nota em qualquer linha do diff, enviada com o próximo acompanhamento no mesmo branch, com ou sem texto',
       ],
     }),
-    row('commit-message', 'review', ['Drafted commit message and PR description', 'Mensaje de commit y descripción del PR redactados', 'Mensagem de commit e descrição do PR redigidas'], 'partial', {
-      detail: ['The PR uses the task title and the prompt. Nothing is drafted from the diff yet', 'El PR usa el título de la tarea y el pedido. Todavía no se redacta desde el diff', 'O PR usa o título da tarefa e o pedido. Ainda não é redigido a partir do diff'],
+    row('commit-message', 'review', ['Drafted commit message and PR description', 'Mensaje de commit y descripción del PR redactados', 'Mensagem de commit e descrição do PR redigidas'], 'have', {
+      detail: [
+        'The model writes the PR title and description, or the commit message of a follow-up, from the diff; you review and edit them before opening or pushing',
+        'El modelo redacta el título y la descripción del PR, o el mensaje del commit de un seguimiento, desde el diff; los revisás y editás antes de abrir o subir',
+        'O modelo escreve o título e a descrição do PR, ou a mensagem do commit de um acompanhamento, a partir do diff; você revisa e edita antes de abrir ou enviar',
+      ],
     }),
     row('ci-feedback', 'review', ['Send failing checks or review comments back to the agent', 'Mandar checks en rojo o comentarios del review al agente', 'Enviar checks falhando ou comentários do review ao agente'], 'have', {
       weight: 2,
@@ -133,8 +152,12 @@ const parity: ProductParity = {
         'Abas de agente, terminal, alterações e pull request numa árvore de painéis por workspace (arraste uma aba para uma borda para dividir), salva no seu navegador. Ainda sem painel de navegador',
       ],
     }),
-    row('issues', 'workspace', ['Start a task from a GitHub or Linear issue', 'Arrancar una tarea desde un issue de GitHub o Linear', 'Iniciar uma tarefa a partir de uma issue do GitHub ou Linear'], 'partial', {
-      detail: ['From a Track issue (the suite\'s Linear). Not from GitHub issues yet', 'Desde un issue de Track (el Linear de la suite). Desde issues de GitHub, todavía no', 'A partir de uma issue do Track (o Linear da suíte). De issues do GitHub, ainda não'],
+    row('issues', 'workspace', ['Start a task from a GitHub or Linear issue', 'Arrancar una tarea desde un issue de GitHub o Linear', 'Iniciar uma tarefa a partir de uma issue do GitHub ou Linear'], 'have', {
+      detail: [
+        "From the repository's GitHub issues (search or number) or from a Track issue (the suite's Linear). The PR closes the issue when it merges",
+        'Desde los issues de GitHub del repo (con búsqueda o por número) o desde un issue de Track (el Linear de la suite). El PR cierra el issue al mergearse',
+        'A partir das issues do GitHub do repositório (com busca ou pelo número) ou de uma issue do Track (o Linear da suíte). O PR fecha a issue quando é mergeado',
+      ],
     }),
     row('quick-open', 'workspace', ['Jump to any task', 'Saltar a cualquier tarea', 'Pular para qualquer tarefa'], 'have', {
       detail: ['Ctrl/Cmd+J jumps to a workspace, Cmd+K finds workspaces and tasks, Alt+Shift shortcuts for tabs, panes and workspaces', 'Ctrl/Cmd+J salta a un workspace, Cmd+K encuentra workspaces y tareas, atajos con Alt+Shift para pestañas, paneles y workspaces', 'Ctrl/Cmd+J vai para um workspace, Cmd+K encontra workspaces e tarefas, atalhos com Alt+Shift para abas, painéis e workspaces'],

@@ -23,6 +23,7 @@ import { quoteKind, quoteSnippet } from '../wa-quote';
 import { publicUnsub, type UnsubInfo } from './unsubscribe-header';
 import { awayActive } from './away-rules';
 import { MUTE_ALWAYS } from '../mute';
+import { pinActive, pinActiveSql } from '../wa-pins';
 import { mediaOf } from '../saved-reply-media';
 import {
   InboxError,
@@ -908,6 +909,11 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
       case 'drafts':
         where.push("TRIM(t.draft) <> ''");
         break;
+      // Enviados (como los de Superhuman y Gmail): los chats donde escribiste, de cualquier canal, también archivados o
+      // pospuestos, por tu último mensaje.
+      case 'sent':
+        where.push('t.last_outbound_at IS NOT NULL');
+        break;
       case 'nofolder': {
         // Lo de la bandeja que no está en ninguna carpeta: ni puesto a mano (clave primaria thread_id, folder_id de
         // inbox_thread_folders) ni por la regla de alguna. Mismo filtro que los contadores (matchesRuleSql).
@@ -935,6 +941,8 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
       ? { key: `(${rank.sql} || ${SORT_KEY})`, dir: 'DESC', pinnedFirst: false }
       : plain && view === 'snoozed'
       ? { key: 't.snoozed_until', dir: 'ASC', pinnedFirst: false }
+      : plain && view === 'sent'
+      ? { key: 't.last_outbound_at', dir: 'DESC', pinnedFirst: false }
       : plain && (view === 'done' || view === 'archived')
           ? { key: SORT_KEY, dir: 'DESC', pinnedFirst: false }
           : // Los chats sin mensajes (los que trae el historial de WhatsApp antes que sus mensajes) van al final.
@@ -991,6 +999,8 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
   const dtoOf = (r: Row): ThreadDto => {
     const dto = rank ? { ...threadDto(r, now), nameHit: isNameHit(r.sort_key) } : threadDto(r, now);
     if (internal && r.kind !== 'group' && isInternalHandle(internal, r.handle || r.external_id)) dto.internal = true;
+    // Enviados: la hora de la fila es la de tu último mensaje (la clave del orden).
+    if (plain && view === 'sent') dto.lastOutboundAt = r.sort_key;
     return dto;
   };
   const multi = [...sameChat.values()].filter((list) => list.length > 1);
@@ -1261,6 +1271,7 @@ interface MessageRow {
   forwarded?: number;
   starred_at?: string | null;
   pinned_at?: string | null;
+  pinned_until?: string | null;
 }
 
 /** Meta para el navegador: la imagen grande del link va por la ruta del mensaje, sin la clave ni los bytes. */
@@ -1295,7 +1306,8 @@ function messageDto(r: MessageRow, reply: MessageQuote | null = null): MessageDt
     reactions: Array.isArray(reactions) ? reactions.filter((x) => x && typeof x.emoji === 'string' && x.emoji) : [],
     forwarded: r.forwarded === 1,
     starred: !!r.starred_at,
-    ...(r.pinned_at ? { pinnedAt: r.pinned_at } : {}),
+    // Un pin vencido (24 horas, 7 o 30 días, como WhatsApp) ya no está fijado.
+    ...(pinActive(r.pinned_at, r.pinned_until) ? { pinnedAt: r.pinned_at as string, ...(r.pinned_until ? { pinnedUntil: r.pinned_until } : {}) } : {}),
     meta: publicMeta(parseJson<WaMessageMeta>(r.meta), r.id),
     id: r.id,
     fromMe: r.from_me === 1,
@@ -1393,9 +1405,9 @@ export async function listPinnedMessages(owner: string, threadId: string): Promi
   // (owner_id) y recorría todos sus mensajes en cada apertura de un chat de WhatsApp.
   const rows = (await getDb()
     .prepare(
-      'SELECT * FROM inbox_messages INDEXED BY idx_inbox_messages_pinned WHERE thread_id = ? AND owner_id = ? AND pinned_at IS NOT NULL AND hidden_at IS NULL AND revoked_at IS NULL ORDER BY pinned_at DESC LIMIT 3',
+      `SELECT * FROM inbox_messages INDEXED BY idx_inbox_messages_pinned WHERE thread_id = ? AND owner_id = ? AND ${pinActiveSql()} AND hidden_at IS NULL AND revoked_at IS NULL ORDER BY pinned_at DESC LIMIT 3`,
     )
-    .all(threadId, owner)) as MessageRow[];
+    .all(threadId, owner, new Date().toISOString())) as MessageRow[];
   return rows.map((r) => messageDto(r));
 }
 

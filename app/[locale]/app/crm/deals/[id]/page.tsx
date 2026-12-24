@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { recordWriteAccess, sessionViewer } from '@/lib/crm-record-access';
+import { lockFields } from '@/lib/crm-record-access-shared';
 import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import RelatedTickets from '@/components/crm/RelatedTickets';
 import { getUserTimeZone } from '@/lib/user-tz';
@@ -32,9 +34,10 @@ import {
   setDealContactLabel,
   setDealCompanyLabel,
 } from '@/components/crm/associationActions';
-import { assocLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocLabelOptions, assocLabelsOf, listAssociationLabels } from '@/lib/crm-assoc-labels';
 import DealStagePanel from '@/components/crm/DealStagePanel';
-import { editRuleOf, pipelineRulesOf } from '@/lib/crm-pipeline-rules';
+import { editRuleForViewer, editRuleOf, pipelineRulesOf } from '@/lib/crm-pipeline-rules';
+import { editorTeams } from '@/lib/crm-object-rules';
 import LineItemsPanel from '@/components/crm/LineItemsPanel';
 import DealQuotesPanel from '@/components/crm/DealQuotesPanel';
 import { listLineItems, listProducts, listQuotes, productPriceIn } from '@/lib/crm-products';
@@ -100,6 +103,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
 
   const rawDetail = await getDeal(user.id, id);
   if (!rawDetail || !canSeeDeal(scope, rawDetail.deal, user.id)) notFound();
+  // Lo ve; editar y borrar dependen de CRM › Ajustes › Acceso (sin permiso: propiedades de solo lectura y sin "Borrar").
+  const writeAccess = await recordWriteAccess(sessionViewer(user), 'deal', id);
   const detail = await maskDetailRefs(user.id, 'deal', scopeDealDetail(rawDetail, scope), scope);
   const { deal, pipeline, contacts, company, companies: dealCompanies } = detail;
   const base = `/app/crm/deals/${deal.id}`;
@@ -305,28 +310,40 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
                 },
               ]
             : []),
-          {
-            key: 'delete',
-            label: t('record.more.deleteDeal'),
-            title: t('deals.detail.deleteTitle'),
-            tone: 'danger',
-            content: (
-              <DangerDelete
-                bare
-                endpoint={`/api/crm/deals/${deal.id}`}
-                confirmToken={deal.name}
-                redirectTo="/app/crm/deals"
-                title={t('deals.detail.deleteTitle')}
-                desc={t('deals.detail.deleteDesc')}
-                buttonLabel={t('deals.detail.deleteButton')}
-                confirmLabel={t('record.confirmType', { token: deal.name })}
-                errorLabel={t('errors.generic')}
-              />
-            ),
-          },
+          ...(writeAccess.delete
+            ? [
+              {
+                key: 'delete',
+                label: t('record.more.deleteDeal'),
+                title: t('deals.detail.deleteTitle'),
+                tone: 'danger' as const,
+                content: (
+                  <DangerDelete
+                    bare
+                    endpoint={`/api/crm/deals/${deal.id}`}
+                    confirmToken={deal.name}
+                    redirectTo="/app/crm/deals"
+                    title={t('deals.detail.deleteTitle')}
+                    desc={t('deals.detail.deleteDesc')}
+                    buttonLabel={t('deals.detail.deleteButton')}
+                    confirmLabel={t('record.confirmType', { token: deal.name })}
+                    errorLabel={t('errors.generic')}
+                  />
+                ),
+              },
+              ]
+            : []),
         ]}
       />
     </>
+  );
+
+  // "Quién edita en estas etapas", resuelta para quien mira (sus equipos de venta incluidos).
+  const rawEditRule = isWorkspaceAdmin(user) ? null : editRuleOf(pipeline);
+  const viewerEditRule = editRuleForViewer(
+    rawEditRule,
+    realUserId(user),
+    rawEditRule ? await editorTeams(user.id, rawEditRule, realUserId(user)) : [],
   );
 
   // Etapa del deal: arriba de las pestañas, a la vista en todas.
@@ -337,8 +354,9 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
         stages={stages.map((s) => ({ id: s.id, name: s.name, is_won: s.is_won, is_lost: s.is_lost }))}
         currentStageId={deal.stage_id}
         rules={isWorkspaceAdmin(user) ? null : pipelineRulesOf(pipeline)}
-        editRule={isWorkspaceAdmin(user) ? null : editRuleOf(pipeline)}
+        editRule={viewerEditRule}
         me={realUserId(user)}
+        readOnly={!writeAccess.edit}
       />
       {approvalItem && <ApprovalBanner approval={approvalItem} me={realUserId(user)} />}
       {(deal.closed_at || deal.lost_reason) && (
@@ -439,7 +457,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     timeZone: await getUserTimeZone(),
     calculated: t('calcProps.readOnlyNote'),
   });
-  const fields: PropField[] = [
+  const fields: PropField[] = lockFields(writeAccess.edit, t('recordAccess.readOnlyNote'), [
     { key: 'name', label: t('deals.form.name'), type: 'text', value: deal.name },
     {
       key: 'amount',
@@ -496,7 +514,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     // Record ID (como HubSpot): solo lectura; sirve para actualizar el registro desde un CSV.
     { key: 'recordId', label: t('recordId.label'), type: 'text', value: deal.id, readOnly: true },
     ...customFields,
-  ];
+  ]);
   // "Acerca de" muestra lo que eligió el admin, en su orden; lo de fábrica que sale de ahí queda en
   // "Otras propiedades" y cada sección pierde lo que ya está en "Acerca de".
   const restSections: Array<PropSection & { id: string }> = [
@@ -735,7 +753,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
             name: contactName(c),
             href: `/app/crm/contacts/${c.id}`,
             meta: c.email || undefined,
-            label: c.assoc_label,
+            labels: assocLabelsOf(c.assoc_label, c.assoc_labels),
           }))}
           onSetLabel={contactLabelOptions.length ? setDealContactLabel.bind(null, deal.id) : undefined}
           labelOptions={contactLabelOptions.length ? contactLabelOptions : undefined}
@@ -765,7 +783,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
             href: `/app/crm/companies/${c.id}`,
             meta: c.domain || undefined,
             primary: !!c.is_primary,
-            label: c.assoc_label,
+            labels: assocLabelsOf(c.assoc_label, c.assoc_labels),
           }))}
           onSetLabel={companyLabelOptions.length ? setDealCompanyLabel.bind(null, deal.id) : undefined}
           labelOptions={companyLabelOptions.length ? companyLabelOptions : undefined}

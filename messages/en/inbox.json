@@ -1,7 +1,7 @@
 {
   "panels": { "list": "Resize the chat list", "details": "Resize the contact info", "hint": "Drag to change the width. Double-click to go back to the original." },
   "rowMenu": { "label": "Options for {name}", "newWindow": "Open in new window", "copyLink": "Copy link to chat", "linkCopied": "Link to chat copied", "archive": "Archive chat", "unarchive": "Unarchive chat", "snooze": "Snooze…", "unsnooze": "Cancel snooze", "pin": "Pin chat", "unpin": "Unpin chat", "favorite": "Add to Favorites", "unfavorite": "Remove from Favorites", "vip": "Mark as VIP", "unvip": "Remove from VIP", "mute": "Mute notifications", "unmute": "Unmute notifications", "move": "Add to folder", "contactInfo": "Contact info", "keepArchived": "Keep archived", "keepArchivedOff": "Stop keeping archived", "groupInfo": "Group info" },
-  "nav": { "inbox": "Inbox", "reply": "To reply", "waiting": "Waiting", "internal": "Internal", "snoozed": "Snoozed", "scheduled": "Scheduled", "drafts": "Drafts", "done": "Archived", "removed": "Removed from Inbox", "compose": "New message", "analytics": "Analytics", "contacts": "Contacts", "shared": "Shared with me" },
+  "nav": { "inbox": "Inbox", "reply": "To reply", "waiting": "Waiting", "internal": "Internal", "snoozed": "Snoozed", "scheduled": "Scheduled", "drafts": "Drafts", "sent": "Sent", "done": "Archived", "removed": "Removed from Inbox", "compose": "New message", "analytics": "Analytics", "contacts": "Contacts", "shared": "Shared with me" },
   "views": {
     "inbox": "Inbox",
     "unread": "Unread",
@@ -19,6 +19,7 @@
     "snoozed": "Snoozed",
     "scheduled": "Scheduled",
     "drafts": "Drafts",
+    "sent": "Sent",
     "done": "Archived",
     "archived": "Archived",
     "nofolder": "No folder",
@@ -50,7 +51,7 @@
     "sending": "Sending…",
     "send": "Send",
     "hint": "Enter sends · Shift+Enter new line · ⌘J help me write · ; snippets · / commands",
-    "hintEmail": "⌘Enter sends · ⌘B bold · ⌘I italic · ⌘U underline · ⌘J help me write · ; snippets · / commands",
+    "hintEmail": "⌘Enter sends · ⌘⌥Enter sends and marks done · ⌘B bold · ⌘I italic · ⌘U underline · ⌘J help me write · ; snippets · / commands",
     "attach": "Attach files",
     "attachments": "Files to send",
     "attachmentUploading": "Uploading…",
@@ -110,6 +111,7 @@
     "retry": "Try again"
   },
   "list": {
+    "awaitingReply": "Awaiting reply",
     "importWa": "Importing messages: {done} of {total} chats.",
     "importGmail": "Importing mail: {done} of {total} threads.",
     "importOutlook": "Importing mail: {done} of {total} emails gone through.",
@@ -159,6 +161,7 @@
     "moreMessages": "More messages",
     "search": "Search chats and messages",
     "searchPlaceholder": "Search (/)",
+    "searchPlaceholderTouch": "Search",
     "numberFilter": "Which WhatsApp number",
     "allNumbers": "All numbers",
     "fromNumber": "WhatsApp number of this chat",
@@ -359,6 +362,7 @@
       "snoozed": "Nothing snoozed. Press H on a chat to snooze it.",
       "scheduled": "Nothing scheduled. Use Later next to Send.",
       "drafts": "No drafts. What you write and do not send, and the AI reply drafts, show up here.",
+      "sent": "Nothing sent yet. Chats and emails where you wrote show up here, by your last message.",
       "done": "Nothing archived yet",
       "archived": "Nothing archived. Archive a chat from its menu.",
       "nofolder": "Every chat is in a folder",
@@ -437,6 +441,7 @@
     "folderCreated": "Folder {name} created",
     "undo": "Undo",
     "reverted": "Undone",
+    "sentDone": "Sent and marked done",
     "unsubscribed": "Unsubscribed from {name}",
     "blocked": "Blocked {name}. Their emails go to Archived",
     "unblocked": "Unblocked {name}"
@@ -1166,6 +1171,17 @@
     "deleted": "This message was deleted.",
     "attachment": "Attachment: {name}",
     "revoked": "{name} stopped sharing this conversation with you.",
-    "attachmentTooBig": "{size} · too large to open here, ask {name}"
+    "attachmentTooBig": "{size} · too large to open here, ask {name}",
+    "ownerOrderOn": "View as the sharer organizes it",
+    "ownerOrderOff": "Back to my own order",
+    "ownerOrderHelp": "What each person has pinned comes first, with the folder they keep it in. Only for the conversations they shared with you.",
+    "ownerPinned": "Pinned by {name}",
+    "ownerFolders": "{n, plural, one {Folder} other {Folders}}: {names}",
+    "ownerCopy": "Copy to my own order to change it",
+    "ownerCopied": "Done: your order now matches the sharer's. Change it whenever you want, theirs stays as it is.",
+    "pinMine": "Pin {name} in my order",
+    "unpinMine": "Unpin {name} from my order",
+    "pinMineShort": "Pin for me",
+    "unpinMineShort": "Unpin"
   }
 }

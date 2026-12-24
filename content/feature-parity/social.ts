@@ -42,7 +42,7 @@ const UNVERIFIED: L = [
 const parity: ProductParity = {
   competitor: 'Hootsuite',
   alsoCompared: ['Buffer'],
-  lastReviewed: '2026-11-20',
+  lastReviewed: '2026-12-23',
   areas: [
     { id: 'networks', label: loc(['Networks', 'Redes', 'Redes']) },
     { id: 'composer', label: loc(['Composer', 'Compositor', 'Editor']) },
@@ -189,7 +189,13 @@ const parity: ProductParity = {
     }),
     row('followers', 'analytics', ['Followers per account over time', 'Seguidores por cuenta en el tiempo', 'Seguidores por conta ao longo do tempo'], 'have'),
     row('csv', 'analytics', ['CSV export', 'Export a CSV', 'Exportação em CSV'], 'have'),
-    row('reports', 'analytics', ['Custom and scheduled PDF reports', 'Reportes a medida y por email en PDF', 'Relatórios personalizados e agendados em PDF'], 'missing'),
+    row('reports', 'analytics', ['Custom and scheduled PDF reports', 'Reportes a medida y por email en PDF', 'Relatórios personalizados e agendados em PDF'], 'partial', {
+      detail: [
+        'A weekly or monthly email report with posts, impressions, reach, engagement, clicks and followers against the previous period, top posts and networks; each person gets only the accounts they can see. No report builder, PDF or sending to people outside the workspace',
+        'Un reporte por email semanal o mensual con publicaciones, impresiones, alcance, interacción, clics y seguidores contra el período anterior, las mejores publicaciones y las redes; cada persona recibe solo las cuentas que ve. Sin armador de reportes, PDF ni envío a gente de fuera del workspace',
+        'Um relatório por email semanal ou mensal com publicações, impressões, alcance, interação, cliques e seguidores em relação ao período anterior, as melhores publicações e as redes; cada pessoa recebe só as contas que vê. Sem montador de relatórios, PDF nem envio para pessoas de fora do workspace',
+      ],
+    }),
     row('benchmarks', 'analytics', ['Competitor benchmarks', 'Comparación con competidores', 'Comparação com concorrentes'], 'missing'),
 
     // Biblioteca

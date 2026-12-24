@@ -122,8 +122,12 @@ html[data-look='retro'] .gr-inbox :is(.gr-row.is-active, li.ib-item.is-open > .i
   --wa-icon: var(--rt-select-fg);
   --wa-tick-blue: var(--rt-select-fg);
   --wa-meta-out: var(--rt-select-fg);
+  /* "Borrador:" (y las etiquetas marcadas) iban en el azul de la marca: sobre la selección azul no se leían. */
+  --wa-primary-ink: var(--rt-select-fg);
   color: var(--rt-select-fg);
 }
+/* "Escribiendo…" va en el color primario, que sobre la selección azul tampoco se leía. */
+html[data-look='retro'] .gr-inbox :is(.gr-row.is-active, li.ib-item.is-open > .ib-row-btn, li.ib-item.is-selected > .ib-row-btn) :is(.gr-row-typing, .wa-row-typing) { color: var(--rt-select-fg); }
 html[data-look='retro'] .gr-inbox :is(.gr-row.is-active, li.ib-item.is-open > .ib-row-btn) :is(.gr-line-badge, .badge) { color: var(--ink); background: var(--rt-face); }
 /* La hora de la fila va en los tokens --wa-time-* (arriba): sin leer en el color de selección como texto (en oscuro, el
    verde azulado #008080 daba 4,4:1 sobre negro y 2,8:1 sobre la fila gris), y en la fila abierta o marcada en blanco,

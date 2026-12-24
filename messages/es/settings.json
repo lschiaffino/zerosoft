@@ -145,7 +145,8 @@
       "page": "Páginas de Docs",
       "database": "Bases de Docs",
       "voice": "Reuniones de Voice",
-      "call": "Llamadas (Calls)"
+      "call": "Llamadas (Calls)",
+      "shop": "Shop"
     },
     "eventLabels": {
       "booking_created": "Reserva creada",
@@ -215,7 +216,11 @@
       "chat_csat_submitted": "CSAT recibido",
       "voice_meeting_completed": "Reunión grabada (Voice)",
       "voice_notes_ready": "Nota de la reunión lista (Voice)",
-      "call_ready": "Llamada grabada y analizada (Calls)"
+      "call_ready": "Llamada grabada y analizada (Calls)",
+      "shop_order_created": "Pedido hecho (Shop)",
+      "shop_order_paid": "Pedido pagado (Shop)",
+      "shop_order_fulfilled": "Pedido enviado (Shop)",
+      "shop_inventory_low": "Poco stock (Shop)"
     },
     "errors": {
       "https_required": "La URL tiene que usar https.",
@@ -1799,9 +1804,10 @@
     "allHelp": "Apaga todo lo de arriba. Los emails de tu cuenta siguen llegando.",
     "saveError": "No se pudieron guardar tus preferencias. Probá de nuevo.",
     "appsTitle": "Avisos de las apps",
-    "appsDesc": "Track y el CRM tienen sus propios avisos.",
+    "appsDesc": "Estas apps tienen sus propios avisos.",
     "track": "Avisos de Track",
     "crm": "Avisos del CRM",
+    "crew": "Avisos de Crew",
     "unsub": {
       "metaTitle": "Darte de baja",
       "title": "Darte de baja",
@@ -1822,7 +1828,8 @@
         "digest": "el resumen semanal",
         "dailyBrief": "el email del resumen del día",
         "crmDashboard": "los envíos programados de este dashboard",
-        "trackUpdates": "el email del resumen de updates de Track"
+        "trackUpdates": "el email del resumen de updates de Track",
+        "socialReport": "este reporte programado de Social"
       }
     }
   },

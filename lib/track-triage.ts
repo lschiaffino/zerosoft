@@ -10,6 +10,7 @@
 import { listOwnerSpacePeople } from './workspace';
 import { after } from 'next/server';
 import { getDb } from './db';
+import { slaTimeZone } from './track-sla-time';
 import type { TrackIssueWithStatus } from './track-data';
 import { createNotification } from './notifications';
 import { parseIssueLabels, projectWorkspaceId } from './track-labels';
@@ -55,6 +56,8 @@ interface SettingsRow {
   owner_anchor: string;
   sla_enabled: number;
   sla_hours: string;
+  sla_business_days: number | null;
+  sla_timezone: string | null;
   ai_modes: string;
 }
 
@@ -77,6 +80,8 @@ function toSettings(projectId: string, row: SettingsRow | undefined): TriageSett
     ownerAnchor: row?.owner_anchor || new Date().toISOString().slice(0, 10),
     slaEnabled: Boolean(row?.sla_enabled),
     slaHours: normalizeSlaHours(parseJson(row?.sla_hours, {})),
+    slaBusinessDays: Boolean(row?.sla_business_days),
+    slaTimeZone: slaTimeZone(row?.sla_timezone),
     aiModes: normalizeAiModes(parseJson(row?.ai_modes, {})),
   };
 }
@@ -95,6 +100,8 @@ export interface TriageSettingsPatch {
   ownerAnchor?: string;
   slaEnabled?: boolean;
   slaHours?: Partial<Record<TrackPriority, number | null>>;
+  slaBusinessDays?: boolean;
+  slaTimeZone?: string;
   aiModes?: Partial<Record<AiSuggestionKind, AiSuggestionMode>>;
 }
 
@@ -136,14 +143,21 @@ export async function updateTriageSettings(projectId: string, patch: TriageSetti
   }
   if (patch.slaEnabled !== undefined) next.slaEnabled = patch.slaEnabled;
   if (patch.slaHours) next.slaHours = normalizeSlaHours({ ...current.slaHours, ...patch.slaHours });
+  if (patch.slaBusinessDays !== undefined) next.slaBusinessDays = patch.slaBusinessDays;
+  if (patch.slaTimeZone !== undefined) {
+    if (slaTimeZone(patch.slaTimeZone) !== patch.slaTimeZone) throw new TriageError('invalid_timezone');
+    next.slaTimeZone = patch.slaTimeZone;
+  }
   if (patch.aiModes) next.aiModes = normalizeAiModes({ ...current.aiModes, ...patch.aiModes });
   await getDb()
     .prepare(
-      `INSERT INTO track_triage_settings (project_id, owner_ids, owner_rotation, owner_action, owner_anchor, sla_enabled, sla_hours, ai_modes, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO track_triage_settings (project_id, owner_ids, owner_rotation, owner_action, owner_anchor, sla_enabled, sla_hours,
+         sla_business_days, sla_timezone, ai_modes, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(project_id) DO UPDATE SET owner_ids = excluded.owner_ids, owner_rotation = excluded.owner_rotation,
          owner_action = excluded.owner_action, owner_anchor = excluded.owner_anchor, sla_enabled = excluded.sla_enabled,
-         sla_hours = excluded.sla_hours, ai_modes = excluded.ai_modes, updated_at = excluded.updated_at`,
+         sla_hours = excluded.sla_hours, sla_business_days = excluded.sla_business_days, sla_timezone = excluded.sla_timezone,
+         ai_modes = excluded.ai_modes, updated_at = excluded.updated_at`,
     )
     .run(
       projectId,
@@ -153,11 +167,13 @@ export async function updateTriageSettings(projectId: string, patch: TriageSetti
       next.ownerAnchor,
       next.slaEnabled ? 1 : 0,
       JSON.stringify(next.slaHours),
+      next.slaBusinessDays ? 1 : 0,
+      next.slaTimeZone,
       JSON.stringify(next.aiModes),
       nowIso(),
     );
-  // Cambió la duración o se prendió/apagó: los issues abiertos recalculan su SLA.
-  if (patch.slaEnabled !== undefined || patch.slaHours) {
+  // Cambió la duración, los días hábiles o se prendió/apagó: los issues abiertos recalculan su SLA.
+  if (patch.slaEnabled !== undefined || patch.slaHours || patch.slaBusinessDays !== undefined || patch.slaTimeZone !== undefined) {
     const { resyncProjectSlas } = await import('./track-sla');
     await resyncProjectSlas(projectId).catch(() => undefined);
   }

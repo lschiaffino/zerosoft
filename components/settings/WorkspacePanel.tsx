@@ -156,7 +156,7 @@ export default function WorkspacePanel({ initial: init, canEdit, scim }: { initi
               className="input data"
               defaultValue={ws.slug ?? ''}
               maxLength={40}
-              pattern="[a-z0-9][a-z0-9-]*[a-z0-9]"
+              pattern="[a-z0-9][a-z0-9\-]*[a-z0-9]"
               placeholder={t('slugPlaceholder')}
               disabled={!canEdit}
             />

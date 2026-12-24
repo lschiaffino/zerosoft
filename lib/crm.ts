@@ -5,7 +5,8 @@
  */
 import { shiftReminder } from './crm-tasks-shared';
 import { recordStageEntry } from './crm-stage-history';
-import { assertRefs, CrmRefError, isWorkspacePerson, ownedContactIds } from './crm-refs';
+import { closeDateAfterMove, closeDateAutoOf, closeDateClearOnReopenOf, closedOnCreate, stageKind, todayIn } from './crm-deal-close';
+import { assertRefs, CrmRefError, isWorkspacePerson, ownedContactIds, workspaceEditRule } from './crm-refs';
 import { activityBodyText, plainToMarkdown, sanitizeNoteMarkdown, type NoteFormat } from './crm-note-format';
 import { deleteUploads } from './uploads';
 import { dayRangeUtc, getUserTimeZone } from './user-tz';
@@ -49,11 +50,11 @@ import {
   type FilterRule,
 } from './crm-filters';
 import { filterTypeFor, UNIQUE_FIELD_TYPES } from './crm-custom-fields';
-import { ASSOC_FILTER_KEYS, OWNER_UNASSIGNED, type AssocFilterKind } from './crm-filter-model';
+import { ASSOC_FILTER_KEYS, MAX_LIST_GROUPS, OWNER_UNASSIGNED, type AssocFilterKind, type NestedFilter } from './crm-filter-model';
 export { ASSOC_FILTER_KEYS, type AssocFilterKind } from './crm-filter-model';
 import { assertUniqueCustom, hasDuplicateValues, isUniqueEntity } from './crm-unique';
 import { trashRecords } from './crm-trash';
-import { listEntityOf, type ListEntity } from './crm-list-shared';
+import { isCoreListEntity, listEntityOf, type ListEntity } from './crm-list-shared';
 import { changedFields } from './crm-workflow-rules';
 import { nextRepeatDue, type TaskRepeat } from './crm-task-repeat';
 import { cleanPriority, storeTaskStatus, taskStatusOf, type TaskPriority, type TaskStatus } from './tasks-shared';
@@ -70,18 +71,18 @@ import {
   pipelineRulesOf,
   pipelineRuleViolation,
   serializeAccessRule,
-  serializeEditRule,
+  editRuleNamesTeams,
   serializeStageRule,
   stageLockedFor,
   type PipelineAccessRule,
   type PipelineRuleViolation,
   type PipelineRules,
-  type StageEditRule,
+  type StageEditRuleInput,
   type StageRule,
 } from './crm-pipeline-rules';
 
 export { ACTIVITY_DATE_SORTS, type ActivityDateSort };
-import { activityScopeSql, canSeePipeline, inlineScopeSql, ownerScopeSql, type OwnerScope } from './crm-visibility';
+import { activityScopeSql, canSeePipeline, inlineScopeSql, ownerScopeSql, salesTeamIdsOf, type OwnerScope } from './crm-visibility';
 import { visibleScoreSql, type VisibleScoreRules } from './crm-field-perms';
 import { maskPrivateRefs, PRIVATE_REFS, type PrivateRefFlags } from './crm-record-scope';
 import type { ChatReader } from './crm-chat-privacy';
@@ -111,6 +112,8 @@ import {
   type CrmCustomFieldRow,
   type CrmCustomFieldType,
   type CrmDealRow,
+  type CrmLeadRow,
+  type CrmTicketRow,
   type CrmEmailRow,
   type CrmListRow,
   type CrmPipelineRow,
@@ -459,7 +462,7 @@ export interface ContactFilter {
   tag?: string;
   custom?: Record<string, string>;
   /** Filtro avanzado: el modelo con grupos (lib/crm-filter-model.ts) o la lista plana de reglas. */
-  filters?: FilterCond[] | FilterModel;
+  filters?: FilterCond[] | FilterModel | NestedFilter;
   /** Cómo se combinan las reglas de una lista plana: todas (AND) o cualquiera (OR). */
   filtersMatch?: 'all' | 'any';
   /** Quién mira y su zona horaria ("yo", fechas relativas); `strictCustom` rechaza propiedades propias desconocidas. */
@@ -736,7 +739,7 @@ export async function listContactIds(userId: string, f: ContactFilter, cap: numb
 }
 
 /** `assoc_label`: label de la asociación deal ↔ contacto ('' = sin label). */
-export type ContactDealRow = CrmDealRow & { stage_name: string; pipeline_name: string; assoc_label: string };
+export type ContactDealRow = CrmDealRow & { stage_name: string; pipeline_name: string; assoc_label: string; assoc_labels: string };
 
 export interface ContactDetail {
   contact: CrmContactRow;
@@ -767,7 +770,7 @@ export async function getContact(userId: string, id: string): Promise<ContactDet
     : null;
   const deals = (await db
     .prepare(
-      `SELECT d.*, s.name AS stage_name, p.name AS pipeline_name, dc.label AS assoc_label
+      `SELECT d.*, s.name AS stage_name, p.name AS pipeline_name, dc.label AS assoc_label, dc.labels AS assoc_labels
        FROM crm_deals d
        JOIN crm_deal_contacts dc ON dc.deal_id = d.id
        LEFT JOIN crm_stages s ON s.id = d.stage_id
@@ -1392,7 +1395,7 @@ export interface CompanyFilter {
   /** Solo hijas directas de esta empresa. */
   parentId?: string;
   custom?: Record<string, string>;
-  filters?: FilterCond[] | FilterModel;
+  filters?: FilterCond[] | FilterModel | NestedFilter;
   /** Lista plana de reglas: todas (AND, por defecto) o cualquiera (las listas dinámicas). */
   filtersMatch?: 'all' | 'any';
   filterEnv?: FilterEnv & { strictCustom?: boolean };
@@ -1821,10 +1824,26 @@ export async function renamePipeline(
 }
 
 /** Guarda las reglas del pipeline (solo admins: lo chequea la ruta). Las etapas elegidas tienen que ser del pipeline. */
+/** Ajuste del pipeline: al reabrir un deal (de ganado o perdido a abierto) se borra su fecha de cierre (lib/crm-deal-close.ts). */
+export async function setPipelineCloseDateClearOnReopen(userId: string, id: string, on: boolean): Promise<CrmPipelineRow | null> {
+  const db = getDb();
+  if (!(await getOwnedPipeline(userId, id))) return null;
+  await db.prepare('UPDATE crm_pipelines SET close_date_clear_on_reopen = ? WHERE id = ?').run(on ? 1 : 0, id);
+  return (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(id)) as CrmPipelineRow;
+}
+
+/** Ajuste del pipeline: la fecha de cierre pasa a hoy al ganar o perder un deal (lib/crm-deal-close.ts). */
+export async function setPipelineCloseDateAuto(userId: string, id: string, on: boolean): Promise<CrmPipelineRow | null> {
+  const db = getDb();
+  if (!(await getOwnedPipeline(userId, id))) return null;
+  await db.prepare('UPDATE crm_pipelines SET close_date_auto = ? WHERE id = ?').run(on ? 1 : 0, id);
+  return (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(id)) as CrmPipelineRow;
+}
+
 export async function setPipelineRules(
   userId: string,
   id: string,
-  rules: Partial<PipelineRules> & { create?: StageRule; edit?: StageEditRule },
+  rules: Partial<PipelineRules> & { create?: StageRule; edit?: StageEditRuleInput },
 ): Promise<CrmPipelineRow | null> {
   const db = getDb();
   if (!(await getOwnedPipeline(userId, id))) return null;
@@ -1842,11 +1861,9 @@ export async function setPipelineRules(
     args.push(serializeStageRule({ mode, stageIds: rule.stageIds.filter((sid) => own.has(sid)) }));
   }
   if (rules.edit) {
-    // Quién edita deals en ciertas etapas: solo personas del workspace (las demás se descartan).
-    const people: string[] = [];
-    for (const pid of rules.edit.people.slice(0, 200)) if (await isWorkspacePerson(userId, pid, db)) people.push(pid);
+    // Quién edita deals en ciertas etapas: solo personas y equipos de venta del workspace (los demás se descartan).
     sets.push('edit_rule = ?');
-    args.push(serializeEditRule({ stageIds: rules.edit.stageIds.filter((sid) => own.has(sid)), people }));
+    args.push(await workspaceEditRule(userId, rules.edit, own, db));
   }
   if (sets.length) await db.prepare(`UPDATE crm_pipelines SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
   return (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(id)) as CrmPipelineRow;
@@ -2016,7 +2033,7 @@ export interface DealFilter {
   /** Solo deals abiertos que pasaron el umbral de rotting de su etapa (lib/crm-rotting.ts). */
   stalled?: boolean;
   custom?: Record<string, string>;
-  filters?: FilterCond[] | FilterModel;
+  filters?: FilterCond[] | FilterModel | NestedFilter;
   /** Lista plana de reglas: todas (AND, por defecto) o cualquiera (las listas dinámicas). */
   filtersMatch?: 'all' | 'any';
   filterEnv?: FilterEnv & { strictCustom?: boolean };
@@ -2381,7 +2398,7 @@ export interface DealDetail {
   stage: CrmStageRow | null;
   pipeline: CrmPipelineRow | null;
   /** `assoc_label`: label de la asociación deal ↔ contacto ('' = sin label). */
-  contacts: Array<CrmContactRow & { assoc_label: string }>;
+  contacts: Array<CrmContactRow & { assoc_label: string; assoc_labels: string }>;
   /** Empresa primaria del deal. */
   company: CrmCompanyRow | null;
   /** Todas las empresas asociadas (primaria primero). */
@@ -2406,12 +2423,12 @@ export async function getDeal(userId: string, id: string): Promise<DealDetail | 
       | undefined) ?? null;
   const contacts = (await db
     .prepare(
-      `SELECT c.*, dc.label AS assoc_label FROM crm_contacts c
+      `SELECT c.*, dc.label AS assoc_label, dc.labels AS assoc_labels FROM crm_contacts c
        JOIN crm_deal_contacts dc ON dc.contact_id = c.id
        WHERE dc.deal_id = ?
        ORDER BY dc.rowid ASC`,
     )
-    .all(id)) as Array<CrmContactRow & { assoc_label: string }>;
+    .all(id)) as Array<CrmContactRow & { assoc_label: string; assoc_labels: string }>;
   const companies = await listDealCompanies(userId, id, db);
   const primary = companies.find((c) => c.is_primary) ?? null;
   let company: CrmCompanyRow | null = null;
@@ -2467,24 +2484,26 @@ async function setDealContacts(
   contactIds: string[],
   db: Db = getDb(),
 ): Promise<void> {
-  // Los contactos que siguen conservan el label de su asociación.
+  // Los contactos que siguen conservan las etiquetas de su asociación.
   const labels = (await db
-    .prepare("SELECT contact_id, label FROM crm_deal_contacts WHERE deal_id = ? AND label != ''")
-    .all(dealId)) as Array<{ contact_id: string; label: string }>;
-  const keep = new Map(labels.map((r) => [r.contact_id, r.label]));
+    .prepare("SELECT contact_id, label, labels FROM crm_deal_contacts WHERE deal_id = ? AND (label != '' OR labels != '')")
+    .all(dealId)) as Array<{ contact_id: string; label: string; labels: string }>;
+  const keep = new Map(labels.map((r) => [r.contact_id, r]));
   await db.prepare('DELETE FROM crm_deal_contacts WHERE deal_id = ?').run(dealId);
   const insert = db.prepare(
-    'INSERT OR IGNORE INTO crm_deal_contacts (deal_id, contact_id, label) VALUES (?, ?, ?)',
+    'INSERT OR IGNORE INTO crm_deal_contacts (deal_id, contact_id, label, labels) VALUES (?, ?, ?, ?)',
   );
-  for (const contactId of contactIds) await insert.run(dealId, contactId, keep.get(contactId) ?? '');
+  for (const contactId of contactIds) await insert.run(dealId, contactId, keep.get(contactId)?.label ?? '', keep.get(contactId)?.labels ?? '');
 }
 
 export async function createDeal(userId: string, data: DealInput): Promise<CreateDealResult> {
   const db = getDb();
-  if (!data.pipelineId || !(await getOwnedPipeline(userId, data.pipelineId))) {
+  const pipeline = data.pipelineId ? await getOwnedPipeline(userId, data.pipelineId) : null;
+  if (!data.pipelineId || !pipeline) {
     return { ok: false, reason: 'invalid_pipeline' };
   }
-  if (!data.stageId || !(await stageInPipeline(data.stageId, data.pipelineId))) {
+  const stage = data.stageId ? await stageInPipeline(data.stageId, data.pipelineId) : null;
+  if (!data.stageId || !stage) {
     return { ok: false, reason: 'invalid_stage' };
   }
   await assertRefs(userId, { ownerId: data.ownerId, companyId: data.companyId }, db);
@@ -2506,6 +2525,15 @@ export async function createDeal(userId: string, data: DealInput): Promise<Creat
       .get(data.stageId)) as { m: number }
   ).m;
   const ts = now();
+  // Un deal que nace en una etapa de ganado o perdido nace cerrado (lib/crm-deal-close.ts): si no, quedaba
+  // contando como pipeline abierto y nunca como ganado.
+  const closing = closedOnCreate({
+    kind: stageKind(stage),
+    closeDate: data.closeDate,
+    today: todayIn(await getUserTimeZone()),
+    now: ts,
+    auto: closeDateAutoOf(pipeline as { close_date_auto?: number | null }),
+  });
   await ensureMigrated();
   const tx = await getClient().transaction();
   const tdb = txDb(tx);
@@ -2513,9 +2541,9 @@ export async function createDeal(userId: string, data: DealInput): Promise<Creat
     await tdb
       .prepare(
         `INSERT INTO crm_deals
-         (id, user_id, owner_id, pipeline_id, stage_id, name, amount, currency, close_date, priority,
+         (id, user_id, owner_id, pipeline_id, stage_id, name, amount, currency, close_date, closed_at, priority,
           source, description, lost_reason, deal_type, next_step, won_reason, position, custom, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -2526,7 +2554,8 @@ export async function createDeal(userId: string, data: DealInput): Promise<Creat
         data.name ?? '',
         data.amount ?? 0,
         currency,
-        data.closeDate ?? null,
+        closing.closeDate,
+        closing.closedAt,
         priority,
         data.source ?? '',
         data.description ?? '',
@@ -2686,12 +2715,17 @@ export async function dealStageLocked(
   toStageId?: string | null,
   db: Db = getDb(),
 ): Promise<boolean> {
-  const pipeline = (await db.prepare('SELECT edit_rule FROM crm_pipelines WHERE id = ?').get(deal.pipeline_id)) as
-    | Pick<CrmPipelineRow, 'edit_rule'>
+  const pipeline = (await db.prepare('SELECT user_id, edit_rule FROM crm_pipelines WHERE id = ?').get(deal.pipeline_id)) as
+    | Pick<CrmPipelineRow, 'user_id' | 'edit_rule'>
     | undefined;
   const rule = editRuleOf(pipeline);
-  if (!rule) return false;
-  return stageLockedFor(rule, deal.stage_id, personId) || (!!toStageId && toStageId !== deal.stage_id && stageLockedFor(rule, toStageId, personId));
+  if (!rule || !pipeline) return false;
+  // Los equipos de la persona solo hacen falta si la regla nombra equipos.
+  const teams = editRuleNamesTeams(rule) ? await salesTeamIdsOf(pipeline.user_id, personId, db) : [];
+  return (
+    stageLockedFor(rule, deal.stage_id, personId, teams) ||
+    (!!toStageId && toStageId !== deal.stage_id && stageLockedFor(rule, toStageId, personId, teams))
+  );
 }
 
 /** Lo mismo por id de deal del workspace (false si no existe: lo resuelve quien llama). */
@@ -2765,7 +2799,13 @@ export async function moveDeal(
    * movimiento cumple las reglas del pipeline (personas sin rol de admin desde
    * la app; workflows, API, import y admins no).
    */
-  opts: { enforceRequired?: boolean; actorId?: string | null; pipelineRules?: boolean } = {},
+  opts: {
+    enforceRequired?: boolean;
+    actorId?: string | null;
+    pipelineRules?: boolean;
+    /** Quien mueve escribió la fecha de cierre en este mismo movimiento: no se pisa con la de hoy. */
+    keepCloseDate?: boolean;
+  } = {},
 ): Promise<MoveDealResult> {
   const db = getDb();
   const deal = (await db
@@ -2822,16 +2862,40 @@ export async function moveDeal(
     newLostReason = '';
   }
 
-  const oldStageName = deal.stage_id
-    ? (((await db.prepare('SELECT name FROM crm_stages WHERE id = ?').get(deal.stage_id)) as { name: string } | undefined)?.name ?? '')
-    : '';
+  const oldStage = deal.stage_id
+    ? ((await db.prepare('SELECT name, is_won, is_lost FROM crm_stages WHERE id = ?').get(deal.stage_id)) as
+        | { name: string; is_won: number; is_lost: number }
+        | undefined)
+    : undefined;
+  const oldStageName = oldStage?.name ?? '';
+  // Como HubSpot: al ganarse o perderse, la fecha de cierre pasa a hoy (salvo que el pipeline lo tenga apagado),
+  // y al reabrirse se borra si el pipeline lo pide.
+  let newCloseDate: string | null | undefined;
+  if (deal.stage_id !== stageId && stageKind(stage) !== stageKind(oldStage)) {
+    const pipelineRow = (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(deal.pipeline_id)) as
+      | { close_date_auto?: number | null; close_date_clear_on_reopen?: number | null }
+      | undefined;
+    newCloseDate = closeDateAfterMove({
+      from: stageKind(oldStage),
+      to: stageKind(stage),
+      today: todayIn(await getUserTimeZone()),
+      auto: closeDateAutoOf(pipelineRow),
+      explicit: opts.keepCloseDate,
+      clearOnReopen: closeDateClearOnReopenOf(pipelineRow),
+    });
+    if (newCloseDate !== undefined && (deal.close_date ?? '').slice(0, 10) === (newCloseDate ?? '')) newCloseDate = undefined;
+  }
   await db
     .prepare(
       `UPDATE crm_deals
-     SET stage_id = ?, position = ?, closed_at = ?, lost_reason = ?, updated_at = ?
+     SET stage_id = ?, position = ?, closed_at = ?, lost_reason = ?, updated_at = ?${newCloseDate !== undefined ? ', close_date = ?' : ''}
      WHERE id = ?`,
     )
-    .run(stageId, position, closedAt, newLostReason, ts, id);
+    .run(stageId, position, closedAt, newLostReason, ts, ...(newCloseDate !== undefined ? [newCloseDate] : []), id);
+  // El cambio de fecha queda en el historial de la propiedad, como cualquier edición.
+  if (newCloseDate !== undefined) {
+    await logPropertyEvents(userId, 'deal', id, deal as unknown as Record<string, unknown>, [['close_date', newCloseDate]], actorEmail, db);
+  }
   if (approvedId) {
     const { consumeApproval } = await import('./crm-approvals');
     await consumeApproval(approvedId, db);
@@ -3630,13 +3694,15 @@ export async function countDueTasks(userId: string, ownerScope: OwnerScope | und
 // ============================================================
 
 // El objeto de una lista (contactos, empresas o deals): lib/crm-list-shared.ts.
-export { LIST_ENTITIES, listEntityOf, type ListEntity } from './crm-list-shared';
+export { LIST_ENTITIES, isCoreListEntity, listEntityOf, type CoreListEntity, type ListEntity } from './crm-list-shared';
 
 /** Tabla y alias SQL de los registros de cada objeto de lista. */
 const LIST_RECORD_TABLE = {
   contacts: { table: 'crm_contacts', alias: 'c' },
   companies: { table: 'crm_companies', alias: 'co' },
   deals: { table: 'crm_deals', alias: 'd' },
+  tickets: { table: 'crm_tickets', alias: 't' },
+  leads: { table: 'crm_leads', alias: 'l' },
 } as const satisfies Record<ListEntity, { table: string; alias: string }>;
 
 /** Tabla de los registros de cada objeto de lista (para chequear visibilidad en las rutas). */
@@ -3644,7 +3710,40 @@ export const LIST_ENTITY_TABLE = {
   contacts: 'crm_contacts',
   companies: 'crm_companies',
   deals: 'crm_deals',
+  tickets: 'crm_tickets',
+  leads: 'crm_leads',
 } as const satisfies Record<ListEntity, string>;
+
+/**
+ * Propiedades que admite el filtro de una lista dinámica de tickets (alias t).
+ * Las claves son las de ticketRuleFields (components/crm/listRuleFields.ts);
+ * las propias van como `custom:<name>` y "Miembro de la lista" como `list`.
+ */
+export const TICKET_LIST_FIELDS: Record<string, AdvancedFieldDef> = {
+  name: { expr: 't.name', type: 'text' },
+  description: { expr: 't.description', type: 'text' },
+  pipeline: { expr: '(SELECT xts.pipeline_id FROM crm_ticket_stages xts WHERE xts.id = t.stage_id)', type: 'select' },
+  stage: { expr: 't.stage_id', type: 'select' },
+  // Abierto o cerrado según la etapa (como el filtro de estado del índice de tickets).
+  status: { expr: '(SELECT xts.kind FROM crm_ticket_stages xts WHERE xts.id = t.stage_id)', type: 'select' },
+  priority: { expr: 't.priority', type: 'select' },
+  source: { expr: 't.source', type: 'select' },
+  owner: { expr: 't.owner_id', type: 'select', owner: true },
+  created: { expr: 't.created_at', type: 'date', date: 'utc' },
+  closedAt: { expr: 't.closed_at', type: 'date' },
+};
+
+/** Propiedades que admite el filtro de una lista dinámica de leads (alias l); ver leadRuleFields. */
+export const LEAD_LIST_FIELDS: Record<string, AdvancedFieldDef> = {
+  name: { expr: 'l.name', type: 'text' },
+  stage: { expr: 'l.stage_id', type: 'select' },
+  // Abierto, calificado o descalificado según la etapa (como el filtro de estado del índice de leads).
+  status: { expr: '(SELECT xls.kind FROM crm_lead_stages xls WHERE xls.id = l.stage_id)', type: 'select' },
+  source: { expr: 'l.source', type: 'select' },
+  owner: { expr: 'l.owner_id', type: 'select', owner: true },
+  created: { expr: 'l.created_at', type: 'date', date: 'utc' },
+  convertedAt: { expr: 'l.converted_at', type: 'date' },
+};
 
 /**
  * Filtro JSON de una lista dinámica: los filtros rápidos de antes (q,
@@ -3659,6 +3758,27 @@ export interface ListFilterJson {
   source?: string;
   filters?: FilterRule[];
   match?: 'all' | 'any';
+  /** Grupos anidados (lib/crm-filter-model.ts NestedFilter): cada uno un ítem más, con su Y u O. */
+  groups?: Array<{ filters: FilterRule[]; match?: 'all' | 'any' }>;
+}
+
+/** Todas las reglas de una lista dinámica: las sueltas y las de sus grupos. Puro. */
+export function listFilterRules(filter: ListFilterJson | undefined): FilterRule[] {
+  return [...(filter?.filters ?? []), ...(filter?.groups ?? []).flatMap((g) => g.filters)];
+}
+
+/**
+ * Lo que la lista le pasa al compilador de filtros: la lista plana de siempre
+ * o, con grupos, el filtro anidado (lib/crm-filters.ts). Puro.
+ */
+export function listFilterInput(filter: ListFilterJson): FilterRule[] | NestedFilter | undefined {
+  if (!filter.groups?.length) return filter.filters;
+  return {
+    nested: true,
+    rules: filter.filters ?? [],
+    match: filter.match ?? 'all',
+    groups: filter.groups.map((g) => ({ rules: g.filters, match: g.match ?? 'all' })),
+  };
 }
 
 export function parseListFilter(json: string): ListFilterJson {
@@ -3673,6 +3793,16 @@ export function parseListFilter(json: string): ListFilterJson {
     if (rules.length) out.filters = rules;
   }
   if (raw.match === 'any') out.match = 'any';
+  if (Array.isArray(raw.groups)) {
+    const groups: NonNullable<ListFilterJson['groups']> = [];
+    for (const g of raw.groups.slice(0, MAX_LIST_GROUPS)) {
+      if (!g || typeof g !== 'object' || !Array.isArray((g as { filters?: unknown }).filters)) continue;
+      const rules = parseFilterRules(JSON.stringify((g as { filters: unknown[] }).filters));
+      if (!rules.length) continue;
+      groups.push((g as { match?: unknown }).match === 'any' ? { filters: rules, match: 'any' } : { filters: rules });
+    }
+    if (groups.length) out.groups = groups;
+  }
   return out;
 }
 
@@ -3689,16 +3819,30 @@ async function dynamicListWhere(
   ownerScope?: OwnerScope,
   scoreRules?: VisibleScoreRules,
 ): Promise<{ where: string; args: Array<string | number> }> {
-  const customTypes = filter.filters?.some((r) => r.f.startsWith('custom:'))
+  const customTypes = listFilterRules(filter).some((r) => r.f.startsWith('custom:'))
     ? Object.fromEntries((await listCustomFields(userId, entity)).map((d) => [d.name, filterTypeFor(d.type)]))
     : undefined;
   if (entity === 'companies') {
-    return buildCompanyWhere(userId, { q: filter.q, filters: filter.filters, filtersMatch: filter.match, customTypes, ownerScope });
+    return buildCompanyWhere(userId, { q: filter.q, filters: listFilterInput(filter), filtersMatch: filter.match, customTypes, ownerScope });
   }
   if (entity === 'deals') {
     const where: string[] = ['d.user_id = ?'];
     const args: Array<string | number> = [userId];
-    appendDealFilters(where, args, { q: filter.q, filters: filter.filters, filtersMatch: filter.match, customTypes, ownerScope });
+    appendDealFilters(where, args, { q: filter.q, filters: listFilterInput(filter), filtersMatch: filter.match, customTypes, ownerScope });
+    return { where: where.join(' AND '), args };
+  }
+  if (entity === 'tickets' || entity === 'leads') {
+    // Tickets y leads: búsqueda por nombre, el filtro avanzado sobre sus propiedades y el alcance por owner.
+    const alias = entity === 'tickets' ? 't' : 'l';
+    const where: string[] = [`${alias}.user_id = ?`];
+    const args: Array<string | number> = [userId];
+    if (filter.q) {
+      where.push(`${alias}.name LIKE ? ESCAPE '\\'`);
+      args.push(`%${escapeLike(filter.q)}%`);
+    }
+    const fields = entity === 'tickets' ? TICKET_LIST_FIELDS : LEAD_LIST_FIELDS;
+    appendAdvancedFilters(where, args, alias, fields, listFilterInput(filter), customTypes, filter.match ?? 'all');
+    appendOwnerScope(where, args, alias, ownerScope);
     return { where: where.join(' AND '), args };
   }
   return buildContactWhere(userId, {
@@ -3706,7 +3850,7 @@ async function dynamicListWhere(
     lifecycle: filter.lifecycle,
     leadStatus: filter.leadStatus,
     source: filter.source,
-    filters: filter.filters,
+    filters: listFilterInput(filter),
     filtersMatch: filter.match,
     customTypes,
     ownerScope,
@@ -3779,8 +3923,23 @@ export interface ListDetail {
   companies: CompanyListRow[];
   /** Deals de una lista de deals (vacío en las demás). */
   deals: ListDealRow[];
+  /** Tickets de una lista de tickets (vacío en las demás). */
+  tickets: ListTicketRow[];
+  /** Leads de una lista de leads (vacío en las demás). */
+  leads: ListLeadRow[];
   memberCount: number;
 }
+
+/**
+ * Ticket o lead de una lista: la fila con su etapa (y el pipeline del ticket)
+ * y su owner por nombre. El contacto, la empresa y el deal que la persona no
+ * ve quedan en null con su marca, como en sus índices.
+ */
+export type ListTicketRow = CrmTicketRow & { stage_name: string | null; stage_kind: string | null; pipeline_name: string | null; owner_name: string | null } & PrivateRefFlags;
+export type ListLeadRow = CrmLeadRow & { stage_name: string | null; stage_kind: string | null; owner_name: string | null } & PrivateRefFlags;
+
+/** Asociados de un ticket o un lead de una lista: solo sus ids (la tabla no los muestra). */
+const LIST_OWNED_REFS = [PRIVATE_REFS.contact([]), PRIVATE_REFS.company([]), PRIVATE_REFS.deal([])] as const;
 
 /** Hasta cuántos miembros trae el detalle de una lista (el conteo es el real). */
 const LIST_DETAIL_CAP = 500;
@@ -3811,7 +3970,36 @@ export async function getList(userId: string, id: string, ownerScope?: OwnerScop
     args = [id, userId, ...sc.args];
   }
   const memberCount = ((await db.prepare(`SELECT COUNT(*) AS n FROM ${from} WHERE ${where}`).get(...args)) as { n: number }).n;
-  const empty: ListDetail = { list, members: [], companies: [], deals: [], memberCount };
+  const empty: ListDetail = { list, members: [], companies: [], deals: [], tickets: [], leads: [], memberCount };
+  if (entity === 'tickets') {
+    const rows = (await db
+      .prepare(
+        `SELECT t.*, s.name AS stage_name, s.kind AS stage_kind, p.name AS pipeline_name, u.name AS owner_name
+         FROM ${from}
+         LEFT JOIN crm_ticket_stages s ON s.id = t.stage_id
+         LEFT JOIN crm_ticket_pipelines p ON p.id = s.pipeline_id
+         LEFT JOIN users u ON u.id = t.owner_id
+         WHERE ${where}
+         ORDER BY t.created_at DESC, t.id
+         LIMIT ${LIST_DETAIL_CAP}`,
+      )
+      .all(...args)) as ListTicketRow[];
+    return { ...empty, tickets: await maskPrivateRefs(userId, rows, LIST_OWNED_REFS, ownerScope, db) };
+  }
+  if (entity === 'leads') {
+    const rows = (await db
+      .prepare(
+        `SELECT l.*, s.name AS stage_name, s.kind AS stage_kind, u.name AS owner_name
+         FROM ${from}
+         LEFT JOIN crm_lead_stages s ON s.id = l.stage_id
+         LEFT JOIN users u ON u.id = l.owner_id
+         WHERE ${where}
+         ORDER BY l.created_at DESC, l.id
+         LIMIT ${LIST_DETAIL_CAP}`,
+      )
+      .all(...args)) as ListLeadRow[];
+    return { ...empty, leads: await maskPrivateRefs(userId, rows, LIST_OWNED_REFS, ownerScope, db) };
+  }
   if (entity === 'companies') {
     // La cantidad de contactos cuenta solo los que la persona ve.
     const countScope = scopeAnd('xc', ownerScope);
@@ -3954,20 +4142,21 @@ export async function addListMembers(
   await ensureMigrated();
   const tx = await getClient().transaction();
   const tdb = txDb(tx);
-  let added = 0;
+  const added: string[] = [];
   try {
     const insert = tdb.prepare(
       entity === 'contacts'
         ? 'INSERT OR IGNORE INTO crm_list_members (list_id, contact_id) VALUES (?, ?)'
         : 'INSERT OR IGNORE INTO crm_list_records (list_id, record_id) VALUES (?, ?)',
     );
-    for (const recordId of recordIds) added += (await insert.run(listId, recordId)).changes;
+    for (const recordId of recordIds) if ((await insert.run(listId, recordId)).changes > 0) added.push(recordId);
     await tx.commit();
   } catch (e) {
     await tx.rollback();
     throw e;
   }
-  return added;
+  await fireListMembershipChanged(userId, listId, entity, added, true);
+  return added.length;
 }
 
 /** Saca un registro de una lista estática del workspace (de cualquier objeto). */
@@ -3979,15 +4168,73 @@ export async function removeListMember(
   const db = getDb();
   const entity = await staticListEntity(userId, listId, db);
   if (!entity) return false;
-  return (
+  const removed =
     (await db
       .prepare(
         entity === 'contacts'
           ? 'DELETE FROM crm_list_members WHERE list_id = ? AND contact_id = ?'
           : 'DELETE FROM crm_list_records WHERE list_id = ? AND record_id = ?',
       )
-      .run(listId, recordId)).changes > 0
-  );
+      .run(listId, recordId)).changes > 0;
+  if (removed) await fireListMembershipChanged(userId, listId, entity, [recordId], false);
+  return removed;
+}
+
+/**
+ * ¿El registro está en la lista? Para los workflows (condición "es miembro
+ * de la lista"): mira todo el workspace, sin el alcance de una persona. Una
+ * lista ajena o de otro objeto da false. Las dinámicas se evalúan con el
+ * mismo filtro que su tabla.
+ */
+export async function recordInList(userId: string, listId: string, entity: ListEntity, recordId: string): Promise<boolean> {
+  if (!listId || !recordId) return false;
+  const db = getDb();
+  const list = (await db.prepare('SELECT kind, filter, entity FROM crm_lists WHERE id = ? AND user_id = ?').get(listId, userId)) as
+    | { kind: string; filter: string; entity: string }
+    | undefined;
+  if (!list || listEntityOf(list) !== entity) return false;
+  const { table, alias } = LIST_RECORD_TABLE[entity];
+  if (list.kind === 'dynamic') {
+    const w = await dynamicListWhere(userId, entity, parseListFilter(list.filter));
+    return !!(await db.prepare(`SELECT 1 FROM ${table} ${alias} WHERE ${w.where} AND ${alias}.id = ? LIMIT 1`).get(...w.args, recordId));
+  }
+  return !!(await db.prepare(`SELECT 1 FROM ${staticMembersFrom(entity)} WHERE m.list_id = ? AND ${alias}.user_id = ? AND ${alias}.id = ? LIMIT 1`).get(listId, userId, recordId));
+}
+
+/**
+ * Un registro entró o salió de una lista estática: los workflows por
+ * criterios que miran esa lista lo revisan (como HubSpot cuando cambia la
+ * pertenencia a una lista). Solo dispara si alguno la mira, así agregar mil
+ * contactos a una lista que ningún workflow usa no cuesta nada. Al entrar,
+ * despierta además las esperas "hasta que entre en una lista". Nunca tira.
+ */
+async function fireListMembershipChanged(userId: string, listId: string, entity: ListEntity, recordIds: string[], joined: boolean): Promise<void> {
+  // Las listas de tickets y leads todavía no las mira ningún workflow.
+  if (!recordIds.length || !isCoreListEntity(entity)) return;
+  const ent = entity === 'companies' ? 'company' : entity === 'deals' ? 'deal' : 'contact';
+  if (joined) {
+    // Las inscripciones que esperan que el registro entre en una lista (la espera mira cuál).
+    try {
+      const { wakeListWaits } = await import('./crm-workflows');
+      await wakeListWaits(userId, ent, recordIds);
+    } catch {
+      /* no debe bloquear la operación principal */
+    }
+  }
+  try {
+    const watched = await getDb()
+      .prepare(
+        `SELECT 1 FROM crm_workflows w JOIN crm_workflow_triggers t ON t.workflow_id = w.id
+         WHERE w.user_id = ? AND w.enabled = 1 AND t.type = 'criteria_met' AND instr(w.settings, ?) > 0 LIMIT 1`,
+      )
+      .get(userId, listId);
+    if (!watched) return;
+    for (const id of recordIds) {
+      await fireEvent(userId, { type: 'criteria_met', entity: ent, entityId: id, payload: { changed: ['@list'], listId } });
+    }
+  } catch {
+    /* no debe bloquear la operación principal */
+  }
 }
 
 // ============================================================

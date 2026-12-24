@@ -429,6 +429,8 @@
       "subissue": "{actor} added a sub-issue",
       "relation": "{actor} added a relation",
       "reminder": "Reminder you set",
+      "due_soon": "Due date coming up",
+      "overdue": "Past its due date",
       "triage": "Waiting for your triage",
       "sla_risk": "SLA at risk",
       "sla_breach": "SLA breached",
@@ -619,7 +621,12 @@
     "title": "Track settings",
     "subtitle": "Labels, integrations, API and MCP, access, audit log, notifications and imports."
   },
+  "labelPage": {
+    "empty": "No issues with this label",
+    "emptyBody": "Issues you add this label to show up here."
+  },
   "labelsSettings": {
+    "viewIssues": "Issues with {name} ({count})",
     "title": "Labels",
     "help": "Workspace labels are shared by every team. Team labels only show up in that team.",
     "newPlaceholder": "New label",
@@ -854,8 +861,8 @@
     "appInstall": "Install GitHub App",
     "appReinstall": "Change repos",
     "rulesTitle": "Automations by team",
-    "rulesHelp": "Pick the status each team moves to when a pull request is drafted, opened, sent to review or merged. Without custom rules, a team uses the workspace rules above.",
-    "rulesHelpTeam": "Pick the status this team moves to when a pull request is drafted, opened, sent to review or merged. Without custom rules, it uses the workspace rules in Track settings, GitHub.",
+    "rulesHelp": "Pick the status each team moves to when a pull request is drafted, opened, sent to review, approved or merged. Without custom rules, a team uses the workspace rules above.",
+    "rulesHelpTeam": "Pick the status this team moves to when a pull request is drafted, opened, sent to review, approved or merged. Without custom rules, it uses the workspace rules in Track settings, GitHub.",
     "rulesNoProjects": "Create a team to set its automations.",
     "customRules": "Custom rules",
     "saved": "Saved",
@@ -863,9 +870,17 @@
       "onDraft": "Draft PR",
       "onOpen": "PR opened",
       "onReview": "Review requested",
+      "onApproved": "PR approved",
       "onMerge": "PR merged"
     },
     "syncRepo": "Sync GitHub Issues from",
+    "branchTitle": "Rules by target branch",
+    "branchHelp": "For pull requests into a branch, like staging or release/*, these statuses replace the team rules above. * matches any text. The first rule that matches wins.",
+    "branchPattern": "Target branch",
+    "branchAdd": "Add branch rule",
+    "branchRemove": "Remove the rule for {pattern}",
+    "branchRemoveShort": "Remove",
+    "invalidBranch": "Check the branch rules: each one needs a branch name without spaces, and no branch can repeat.",
     "syncRepoHelp": "New issues of this repo (owner/name) land in this team, and closing, reopening, renaming and comments follow along. Older issues come in with the importer.",
     "magicWords": "In a PR title or body, \"fixes WEB-12\" (also closes, resolves, completes, implements) links and moves the issue; \"ref WEB-12\" or \"part of WEB-12\" only links it; \"skip WEB-12\" ignores it."
   },
@@ -1003,6 +1018,9 @@
   "notifyEmail": {
     "someone": "Someone",
     "reminder": "Reminder: {identifier}",
+    "dueTomorrow": "{identifier} is due tomorrow",
+    "dueToday": "{identifier} is due today",
+    "overdue": "{identifier} is past its due date",
     "digestSubject": "Track: {count} unread",
     "immediateSubject": "Track: {count} new",
     "digestHeading": "Your daily Track digest",
@@ -1031,7 +1049,9 @@
     "digestHelp": "One email around 8:00 with what is still unread.",
     "off": "Off",
     "offHelp": "No emails. The inbox keeps working as usual.",
-    "timezone": "Time zone for the digest",
+    "dueNotices": "Due date notices",
+    "dueNoticesHelp": "A notice in your inbox the day before an issue assigned to you is due and the day after if it is still open, in your time zone. It also reaches your email if you chose to get emails.",
+    "timezone": "Time zone for the digest and due date notices",
     "saved": "Saved",
     "error": "Could not save. Try again.",
     "mode": "Email me",
@@ -1105,7 +1125,20 @@
     "save": "Save",
     "saved": "Saved",
     "error": "Could not save. Try again.",
-    "adminOnly": "Only team owners and workspace admins can change automatic cycles."
+    "adminOnly": "Only team owners and workspace admins can change automatic cycles.",
+    "cooldown": "Cooldown",
+    "noCooldown": "No cooldown",
+    "cooldownHelp": "Time off between cycles. During it there is no current cycle and unfinished work moves to the next one.",
+    "upcoming": "Upcoming cycles",
+    "upcomingHelp": "How many future cycles to keep created ahead.",
+    "replanHelp": "When you save, upcoming cycles are rescheduled with these settings; their issues move with them and empty extra cycles are removed.",
+    "startDay": "Start day",
+    "anyDay": "Any day",
+    "startDayHelp": "Cycles start on this day of the week. The first one can be shorter to line up.",
+    "autoAdd": "Add to the current cycle",
+    "addStarted": "Issues moved to started",
+    "addCompleted": "Issues moved to completed",
+    "autoAddHelp": "Only issues without a cycle, and only while a cycle is in progress."
   },
   "templates": {
     "default": "Default",
@@ -1293,7 +1326,25 @@
     "triage": "Triage",
     "error": "Couldn't load your teams.",
     "retry": "Try again",
-    "loading": "Loading teams"
+    "loading": "Loading teams",
+    "favoritesHint": "Drag a favorite, or press Alt and the up or down arrow, to change its place. Drop it on a folder to put it inside. Shift+F10 opens its menu.",
+    "favoriteMoved": "{name} moved to position {position} of {total}",
+    "newFolder": "New folder",
+    "folderDefaultName": "New folder",
+    "folderName": "Folder name",
+    "folderEmpty": "Drag favorites here",
+    "favoriteActions": "Actions for {name}",
+    "folderActions": "Actions for folder {name}",
+    "moveToFolder": "Move to folder",
+    "removeFromFolder": "Remove from folder",
+    "renameFolder": "Rename",
+    "deleteFolder": "Delete folder",
+    "folderCreated": "Folder {name} created",
+    "folderRenamed": "Folder renamed to {name}",
+    "folderDeleted": "Folder {name} deleted. Its favorites stay in Favorites.",
+    "movedToFolder": "{name} moved to {folder}, position {position} of {total}",
+    "removedFromFolder": "{name} moved out of {folder}",
+    "untitledDoc": "Untitled"
   },
   "importer": {
     "tab": "Import and export",
@@ -1382,7 +1433,8 @@
       "attachments": "Links",
       "initiatives": "Initiatives",
       "documents": "Documents",
-      "views": "Views"
+      "views": "Views",
+      "templates": "Templates"
     },
     "already": "{count, plural, one {# issue was imported before and will be skipped.} other {# issues were imported before and will be skipped.}}",
     "truncated": "The source has more issues than one import accepts. The rest were left out.",
@@ -1428,7 +1480,8 @@
       "read_initiatives": "Reading initiatives",
       "read_documents": "Reading documents",
       "read_labels": "Reading labels",
-      "read_views": "Reading saved views"
+      "read_views": "Reading saved views",
+      "read_templates": "Reading issue templates"
     },
     "doneTitle": "Import finished.",
     "doneSummary": "{issues, plural, one {# issue} other {# issues}} and {comments, plural, one {# comment} other {# comments}} imported, {skipped, number} skipped.",
@@ -1452,7 +1505,8 @@
       "plans": "{count, plural, one {# project} other {# projects}}",
       "initiatives": "{count, plural, one {# initiative} other {# initiatives}}",
       "documents": "{count, plural, one {# document} other {# documents}}",
-      "views": "{count, plural, one {# saved view} other {# saved views}}"
+      "views": "{count, plural, one {# saved view} other {# saved views}}",
+      "templates": "{count, plural, one {# issue template} other {# issue templates}}"
     },
     "jiraSite": "Jira site",
     "jiraEmail": "Atlassian account email",
@@ -2420,7 +2474,8 @@
       "add": "Add to favorites",
       "remove": "Remove from favorites",
       "added": "Added to favorites",
-      "removed": "Removed from favorites"
+      "removed": "Removed from favorites",
+      "error": "Could not save the favorite. Try again."
     },
     "inline": {
       "title": "Comment on this text",
@@ -2507,7 +2562,7 @@
   },
   "statusTime": {
     "label": "Time in status",
-    "inStatusFor": "In {status} for {time}",
+    "inStatusFor": "{status} for {time}",
     "breakdown": "Time in each status",
     "deleted": "Deleted status",
     "estimate": "Estimate: {count}",
@@ -2964,6 +3019,45 @@
       "copyId": "Copy issue ID",
       "copyBranch": "Copy git branch name",
       "copyLink": "Copy issue link"
+    }
+  },
+  "pushNotify": {
+    "title": "Push notifications",
+    "help": "Get your Track notifications on this computer or phone, from the browser or the installed app. This only affects you.",
+    "serverOff": "Push notifications are not set up on this server.",
+    "enabled": "Send me push notifications",
+    "typesLabel": "Notify me about",
+    "noTypes": "Pick at least one, or turn push notifications off.",
+    "thisBrowser": "{count, plural, one {Arriving on this browser.} other {Arriving on this browser and others, # in total.}}",
+    "otherBrowsers": "{count, plural, =0 {No browser gets them yet.} one {Arriving on 1 other browser, not this one.} other {Arriving on # other browsers, not this one.}}",
+    "addBrowser": "Also on this browser",
+    "denied": "The browser blocked notifications for this site. Allow them in the browser settings and try again.",
+    "unsupported": "This browser can't receive push notifications. On a phone, add zerosoft to the home screen and turn them on from there.",
+    "phoneHint": "On a phone, open zerosoft in Safari or Chrome, add it to the home screen and turn push notifications on from the installed app. Notifications you already read are not sent.",
+    "error": "Could not save. Try again.",
+    "loadError": "Could not load your push settings."
+  },
+  "prefs": {
+    "tab": "Preferences",
+    "title": "Automations and workflows",
+    "help": "Things Track does for you when you create or move issues. They only affect you, in every workspace.",
+    "error": "Could not save. Try again.",
+    "loadError": "Could not load your preferences. Reload the page to try again.",
+    "assignNewToMe": {
+      "label": "Assign new issues to me",
+      "help": "New issues start with you as the assignee. You can still pick someone else or nobody before creating."
+    },
+    "startAssignsMe": {
+      "label": "Assign issues to me when I start them",
+      "help": "Moving an issue with no assignee to an in progress status assigns it to you."
+    },
+    "branchCopyStart": {
+      "label": "Move the issue to in progress when I copy its git branch",
+      "help": "Copying the branch name of an issue in backlog, todo or triage moves it to the first in progress status of its team."
+    },
+    "branchCopyAssign": {
+      "label": "Assign the issue to me when I copy its git branch",
+      "help": "Copying the branch name of an issue with no assignee assigns it to you."
     }
   }
 }

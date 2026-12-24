@@ -65,6 +65,7 @@ test('empezar en Crew desde el issue: diálogo lleno, link de vuelta, panel con 
   await expect(page.getByTestId('crew-track-issue')).toHaveAttribute('href', new RegExp(`/app/track/issues/${issue.identifier}$`));
   await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
   await page.getByTestId('crew-open-pr').click();
+  await page.getByTestId('crew-pr-submit').click();
   await expect(page.getByTestId('crew-pr-link')).toBeVisible();
 
   // Vuelta al issue: el panel Crew con la tarea, su estado y el PR.

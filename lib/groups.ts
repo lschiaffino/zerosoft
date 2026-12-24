@@ -86,6 +86,8 @@ import { PRESENCE_CHANGED_SQL, presenceRefreshCutoff } from './wa-presence-write
 import { reactorName } from './wa-reactions';
 import { delayNotice, restartableProvider } from './wa-delivery-delay';
 import { MUTE_ALWAYS, parseMuteUntil } from './mute';
+import { pinActive } from './wa-pins';
+import { ackApplies } from './wa-ack';
 
 export { mediaKind, propertyText };
 
@@ -562,6 +564,27 @@ export async function connectNumber(ws: string, id: string, origin?: string | nu
   }
 }
 
+/**
+ * Código para vincular la línea desde el teléfono en vez de escanear el QR: la sesión ya arrancó (connectNumber) y
+ * el teléfono es el de esa línea, con código de país. Una línea ya vinculada no lo necesita (409).
+ */
+export async function pairNumber(ws: string, id: string, phone: string): Promise<{ code: string }> {
+  const row = await getNumberRow(ws, id);
+  if (!row) throw new GroupsError('not_found', 404);
+  const digits = phoneDigits(phone);
+  if (digits.length < 8 || digits.length > 15) throw new GroupsError('invalid_phone', 400);
+  const provider = providerFor(row);
+  if (!provider.caps.pairing || !provider.pairingCode) throw new GroupsError('pairing_unsupported', 400);
+  try {
+    if ((await provider.state()).status === 'connected') throw new GroupsError('already_connected', 409);
+    return { code: await provider.pairingCode(digits) };
+  } catch (err) {
+    if (err instanceof GroupsError) throw err;
+    const code = providerErrorCode(err);
+    throw new GroupsError(code, code === 'invalid_phone' ? 400 : 502);
+  }
+}
+
 export async function refreshNumber(ws: string, id: string): Promise<ConnectState> {
   const row = await getNumberRow(ws, id);
   if (!row) throw new GroupsError('not_found', 404);
@@ -984,6 +1007,11 @@ export interface ChatQuery {
   folderId?: string;
   /** Líneas de las que esta persona es dueña. */
   ownerId?: string;
+  /**
+   * Cubrir una línea: los chats de `numberId` que su dueña puso en esa carpeta personal suya. Lo arma solo
+   * ownerFolderScope (lib/groups-cover.ts), que antes mira que quien pide vea la línea; nunca sale directo del pedido.
+   */
+  ownerFolder?: { numberId: string; ownerId: string; folderId: string };
   limit?: number;
   offset?: number;
   /** Quién mira: acceso por etiqueta y teléfonos ocultos (lib/groups-access.ts). */
@@ -1195,6 +1223,11 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
       args.push(ws, me, ...scope.ids);
     }
   }
+  if (query.ownerFolder) {
+    // Solo los de esa línea: una carpeta de la dueña con chats de otras líneas no los trae.
+    where.push('c.number_id = ?', 'c.id IN (SELECT zof.chat_id FROM groups_chat_folders zof WHERE zof.user_id = ? AND zof.person_id = ? AND zof.folder_id = ?)');
+    args.push(query.ownerFolder.numberId, ws, query.ownerFolder.ownerId, query.ownerFolder.folderId);
+  }
   if (query.teamId) {
     where.push('c.assigned_team_id = ?');
     args.push(query.teamId);
@@ -1299,7 +1332,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
     const keyRef = rank ? 'sort_key' : key;
     const keyArgs = rank?.args ?? [];
     const cursor = decodeChatCursor(query.cursor);
-    const smallSet = Boolean(query.folderId && query.folderId !== 'none');
+    const smallSet = Boolean((query.folderId && query.folderId !== 'none') || query.ownerFolder);
     // Los fijados y la página van juntos (no dependen uno del otro): una ida y vuelta menos por cada lista.
     const pinnedRead = cursor || rank
       ? Promise.resolve([] as ListRow[])
@@ -1880,6 +1913,7 @@ export interface MessageRow {
   edited_at?: string | null;
   deleted_at?: string | null;
   pinned_at?: string | null;
+  pinned_until?: string | null;
   pinned_by?: string | null;
   forwarded?: number;
   translations?: string;
@@ -1927,6 +1961,8 @@ export interface MessageDto {
   /** Borrado para todos (el texto queda para el equipo). */
   deletedAt: string | null;
   pinnedAt: string | null;
+  /** Cuándo vence el pin (null: no vence o no está fijado). */
+  pinnedUntil?: string | null;
   forwarded: boolean;
   translations: MessageTranslations;
   /** Llamadas (author_kind 'call'), eventos ('event') y menciones de notas. */
@@ -2031,7 +2067,9 @@ export function toMessageDto(row: MessageRow & { ticket_id?: string | null; poll
     ticketId: row.ticket_id ?? null,
     editedAt: row.edited_at ?? null,
     deletedAt: row.deleted_at ?? null,
-    pinnedAt: row.pinned_at ?? null,
+    // Un pin vencido (24 horas, 7 o 30 días, como WhatsApp) ya no está fijado.
+    pinnedAt: pinActive(row.pinned_at, row.pinned_until) ? (row.pinned_at ?? null) : null,
+    pinnedUntil: pinActive(row.pinned_at, row.pinned_until) ? (row.pinned_until ?? null) : null,
     forwarded: Boolean(row.forwarded),
     translations: parseJson<MessageTranslations>(row.translations, {}),
     meta,
@@ -3524,7 +3562,7 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
             const { linesPhoneReadUpTo } = await import('./wa-phone-read');
             if (!(await linesPhoneReadUpTo(row.chat_id, row.created_at))) res.ignored++;
           }
-        } else if (row && (rank[ev.status] ?? 0) > (rank[row.status] ?? 0)) {
+        } else if (row && ackApplies(row.status, ev.status, rank)) {
           // La hora de cada estado queda en meta.ack (Info del mensaje de un 1:1, lib/groups-receipts.ts).
           await getDb()
             .prepare("UPDATE groups_messages SET status = ?, meta = json_set(CASE WHEN json_valid(meta) THEN meta ELSE '{}' END, '$.ack.' || ?, ?) WHERE id = ?")

@@ -17,9 +17,11 @@ import * as r_track_dashboards_id_widgets_c1929a from "@/lib/routes/track/dashbo
 import * as r_track_drafts_48e5a5 from "@/app/api/track/drafts/route";
 import * as r_track_email_replies_da855c from "@/app/api/track/email-replies/route";
 import * as r_track_export_dc8f8c from "@/app/api/track/export/route";
+import * as r_track_favorites_cba8f2 from "@/app/api/track/favorites/route";
 import * as r_track_flows_44bf8b from "@/app/api/track/flows/route";
 import * as r_track_github_rules_ae7f54 from "@/app/api/track/github/rules/route";
 import * as r_track_initiative_updates_id_234a0f from "@/lib/routes/track/initiative-updates/[id]/route";
+import * as r_track_initiative_updates_id_comments_73b1df from "@/lib/routes/track/initiative-updates/[id]/comments/route";
 import * as r_track_initiatives_80c1b0 from "@/app/api/track/initiatives/route";
 import * as r_track_initiatives_id_b1209e from "@/lib/routes/track/initiatives/[id]/route";
 import * as r_track_initiatives_id_comments_9600dd from "@/lib/routes/track/initiatives/[id]/comments/route";
@@ -64,6 +66,7 @@ import * as r_track_issues_id_reminder_f8c364 from "@/lib/routes/track/issues/[i
 import * as r_track_issues_id_snooze_4bc173 from "@/lib/routes/track/issues/[id]/snooze/route";
 import * as r_track_issues_id_subscription_3416ae from "@/lib/routes/track/issues/[id]/subscription/route";
 import * as r_track_issues_id_triage_2fc3b8 from "@/lib/routes/track/issues/[id]/triage/route";
+import * as r_track_issues_branch_copy_a30bea from "@/app/api/track/issues/branch-copy/route";
 import * as r_track_issues_bulk_dc1d08 from "@/app/api/track/issues/bulk/route";
 import * as r_track_issues_favorites_60c810 from "@/app/api/track/issues/favorites/route";
 import * as r_track_labels_7c2978 from "@/app/api/track/labels/route";
@@ -94,6 +97,7 @@ import * as r_track_plans_id_issues_17db28 from "@/lib/routes/track/plans/[id]/i
 import * as r_track_plans_id_milestones_3f4006 from "@/lib/routes/track/plans/[id]/milestones/route";
 import * as r_track_plans_id_slack_527b92 from "@/lib/routes/track/plans/[id]/slack/route";
 import * as r_track_plans_id_updates_6e0202 from "@/lib/routes/track/plans/[id]/updates/route";
+import * as r_track_preferences_3cd9bf from "@/app/api/track/preferences/route";
 import * as r_track_projects_720e2f from "@/app/api/track/projects/route";
 import * as r_track_projects_id_9ec354 from "@/lib/routes/track/projects/[id]/route";
 import * as r_track_projects_id_access_0a7155 from "@/lib/routes/track/projects/[id]/access/route";
@@ -151,9 +155,11 @@ export const routes: Record<string, unknown> = {
   "/api/track/drafts": r_track_drafts_48e5a5,
   "/api/track/email-replies": r_track_email_replies_da855c,
   "/api/track/export": r_track_export_dc8f8c,
+  "/api/track/favorites": r_track_favorites_cba8f2,
   "/api/track/flows": r_track_flows_44bf8b,
   "/api/track/github/rules": r_track_github_rules_ae7f54,
   "/api/track/initiative-updates/[id]": r_track_initiative_updates_id_234a0f,
+  "/api/track/initiative-updates/[id]/comments": r_track_initiative_updates_id_comments_73b1df,
   "/api/track/initiatives": r_track_initiatives_80c1b0,
   "/api/track/initiatives/[id]": r_track_initiatives_id_b1209e,
   "/api/track/initiatives/[id]/comments": r_track_initiatives_id_comments_9600dd,
@@ -198,6 +204,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/issues/[id]/snooze": r_track_issues_id_snooze_4bc173,
   "/api/track/issues/[id]/subscription": r_track_issues_id_subscription_3416ae,
   "/api/track/issues/[id]/triage": r_track_issues_id_triage_2fc3b8,
+  "/api/track/issues/branch-copy": r_track_issues_branch_copy_a30bea,
   "/api/track/issues/bulk": r_track_issues_bulk_dc1d08,
   "/api/track/issues/favorites": r_track_issues_favorites_60c810,
   "/api/track/labels": r_track_labels_7c2978,
@@ -228,6 +235,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/plans/[id]/milestones": r_track_plans_id_milestones_3f4006,
   "/api/track/plans/[id]/slack": r_track_plans_id_slack_527b92,
   "/api/track/plans/[id]/updates": r_track_plans_id_updates_6e0202,
+  "/api/track/preferences": r_track_preferences_3cd9bf,
   "/api/track/projects": r_track_projects_720e2f,
   "/api/track/projects/[id]": r_track_projects_id_9ec354,
   "/api/track/projects/[id]/access": r_track_projects_id_access_0a7155,

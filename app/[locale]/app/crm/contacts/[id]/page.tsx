@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { recordWriteAccess, sessionViewer } from '@/lib/crm-record-access';
+import { lockFields } from '@/lib/crm-record-access-shared';
 import { notFound } from 'next/navigation';
 import { getUserTimeZone } from '@/lib/user-tz';
 import CrmTrackRequests from '@/components/track/triage/CrmTrackRequests';
@@ -60,7 +62,7 @@ import { getEmailSettings, listEmailTemplates } from '@/lib/crm-email';
 import { buildRecordTimeline } from '@/lib/crm-timeline';
 import { listEnrollments, listSequences } from '@/lib/crm-sequences';
 import { aiEnabled } from '@/lib/ai';
-import { assocLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocLabelOptions, assocLabelsOf, listAssociationLabels } from '@/lib/crm-assoc-labels';
 import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import RecordTags from '@/components/crm/RecordTags';
 import CrmGroupsBlock from '@/components/groups/CrmGroupsBlock';
@@ -111,6 +113,8 @@ export default async function ContactDetailPage(props: {
   const crmOpts = await optionHelpersFor(user.id, t);
   const rawDetail = await getContact(user.id, id);
   if (!rawDetail || !canSeeOwner(scope, rawDetail.contact.owner_id, user.id)) notFound();
+  // Lo ve; editar y borrar dependen de CRM › Ajustes › Acceso (sin permiso: propiedades de solo lectura y sin "Borrar").
+  const writeAccess = await recordWriteAccess(sessionViewer(user), 'contact', id);
   const detail = await maskDetailRefs(user.id, 'contact', scopeContactDetail(rawDetail, scope), scope);
 
   const { contact, company, companies: contactCompanies, deals, lists } = detail;
@@ -227,25 +231,29 @@ export default async function ContactDetailPage(props: {
               />
             ),
           },
-          {
-            key: 'delete',
-            label: t('record.more.deleteContact'),
-            title: t('contacts.detail.deleteTitle'),
-            tone: 'danger',
-            content: (
-              <DangerDelete
-                bare
-                endpoint={`/api/crm/contacts/${contact.id}`}
-                confirmToken={contact.email || name}
-                redirectTo="/app/crm/contacts"
-                title={t('contacts.detail.deleteTitle')}
-                desc={t('contacts.detail.deleteDesc')}
-                buttonLabel={t('contacts.detail.deleteButton')}
-                confirmLabel={t('record.confirmType', { token: contact.email || name })}
-                errorLabel={t('errors.generic')}
-              />
-            ),
-          },
+          ...(writeAccess.delete
+            ? [
+              {
+                key: 'delete',
+                label: t('record.more.deleteContact'),
+                title: t('contacts.detail.deleteTitle'),
+                tone: 'danger' as const,
+                content: (
+                  <DangerDelete
+                    bare
+                    endpoint={`/api/crm/contacts/${contact.id}`}
+                    confirmToken={contact.email || name}
+                    redirectTo="/app/crm/contacts"
+                    title={t('contacts.detail.deleteTitle')}
+                    desc={t('contacts.detail.deleteDesc')}
+                    buttonLabel={t('contacts.detail.deleteButton')}
+                    confirmLabel={t('record.confirmType', { token: contact.email || name })}
+                    errorLabel={t('errors.generic')}
+                  />
+                ),
+              },
+              ]
+            : []),
         ]}
       />
     </>
@@ -326,7 +334,7 @@ export default async function ContactDetailPage(props: {
     timeZone: await getUserTimeZone(),
     calculated: t('calcProps.readOnlyNote'),
   });
-  const fields: PropField[] = [
+  const fields: PropField[] = lockFields(writeAccess.edit, t('recordAccess.readOnlyNote'), [
     { key: 'firstName', label: t('contacts.form.firstName'), type: 'text', value: contact.first_name },
     { key: 'lastName', label: t('contacts.form.lastName'), type: 'text', value: contact.last_name },
     {
@@ -427,7 +435,7 @@ export default async function ContactDetailPage(props: {
     // Record ID (como HubSpot): solo lectura; sirve para actualizar el registro desde un CSV.
     { key: 'recordId', label: t('recordId.label'), type: 'text', value: contact.id, readOnly: true },
     ...customFields,
-  ];
+  ]);
   // "Acerca de" muestra lo que eligió el admin, en su orden; lo de fábrica que sale de ahí queda en
   // "Otras propiedades" y cada sección pierde lo que ya está en "Acerca de".
   const restSections: Array<PropSection & { id: string }> = [
@@ -645,7 +653,7 @@ export default async function ContactDetailPage(props: {
             href: `/app/crm/companies/${c.id}`,
             meta: c.domain || undefined,
             primary: !!c.is_primary,
-            label: c.label,
+            labels: assocLabelsOf(c.label, c.labels),
           }))}
           options={companies
             .filter((c) => !contactCompanies.some((cc) => cc.id === c.id))
@@ -676,7 +684,7 @@ export default async function ContactDetailPage(props: {
             name: d.name,
             href: `/app/crm/deals/${d.id}`,
             meta: [d.stage_name, money(d.amount, d.currency, locale)].filter(Boolean).join(' · '),
-            label: d.assoc_label,
+            labels: assocLabelsOf(d.assoc_label, d.assoc_labels),
           }))}
           options={allDeals
             .filter((d) => !deals.some((dd) => dd.id === d.id))

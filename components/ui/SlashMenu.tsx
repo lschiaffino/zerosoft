@@ -40,9 +40,10 @@ export default function SlashMenu({
   onHover: (i: number) => void;
   onPick: (i: number) => void;
 }) {
-  const row = (i: number, key: string, name: string, body: ReactNode) => (
+  const row = (i: number, key: string, name: string, body: ReactNode, cmd?: string) => (
     <div
       key={key}
+      data-cmd={cmd}
       id={`${id}-o${i}`}
       role="option"
       aria-selected={i === index}
@@ -106,6 +107,7 @@ export default function SlashMenu({
                     </span>
                   )}
                 </>,
+                it.command.id,
               )
             : row(
                 i,

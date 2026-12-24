@@ -95,8 +95,24 @@ test('crear desde el diálogo, ver la terminal y el diff, abrir el PR, compartir
   await expect(page.getByTestId('crew-diff-file')).toHaveCount(1);
   await expect(page.getByTestId('crew-diff-file')).toContainText('README.md');
 
-  // PR con la cuenta de GitHub de la persona.
+  // PR con la cuenta de GitHub de la persona: primero el diálogo con título y descripción (Esc lo cierra sin abrir nada).
   await page.getByTestId('crew-open-pr').click();
+  const prDialog = page.getByTestId('crew-pr-dialog');
+  await expect(prDialog).toBeVisible();
+  await expect(page.getByTestId('crew-pr-title')).toHaveValue(title);
+  await expect(page.getByTestId('crew-pr-body')).toHaveValue('Add a getting started section to the README.');
+  await page.keyboard.press('Escape');
+  await expect(prDialog).toBeHidden();
+  await expect(page.getByTestId('crew-pr-link')).toHaveCount(0);
+  // Redactar desde los cambios llena los campos (el corredor de prueba arma el texto desde la lista de archivos).
+  await page.getByTestId('crew-open-pr').click();
+  await page.getByTestId('crew-pr-write').click();
+  await expect(page.getByTestId('crew-pr-title')).toHaveValue('Update README.md');
+  await expect(page.getByTestId('crew-pr-body')).toHaveValue(/README\.md/);
+  await page.getByTestId('crew-pr-title').fill('Add the getting started section');
+  await page.getByTestId('crew-pr-draft').check();
+  await page.getByTestId('crew-pr-submit').click();
+  await expect(prDialog).toBeHidden();
   await expect(page.getByTestId('crew-pr-link')).toHaveAttribute('href', 'https://github.com/acme/web/pull/101');
 
   // Compartir queda guardado.
@@ -174,6 +190,7 @@ test('seguir con el agente: misma rama, las rondas arriba y los cambios nuevos a
   await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
   const branch = await page.getByTestId('crew-branch').innerText();
   await page.getByTestId('crew-open-pr').click();
+  await page.getByTestId('crew-pr-submit').click();
   await expect(page.getByTestId('crew-pr-link')).toBeVisible();
   await expect(page.getByTestId('crew-push-pr')).toHaveCount(0);
 
@@ -201,8 +218,15 @@ test('seguir con el agente: misma rama, las rondas arriba y los cambios nuevos a
   const seen = await ok<{ task: { round: number; prRound: number; additions: number } }>(page.request.get(`/api/crew/tasks/${task.id}`));
   expect(seen.task).toMatchObject({ round: 1, prRound: 0, additions: 6 });
 
-  // El PR ya estaba abierto: los cambios nuevos suben a la misma rama.
+  // El PR ya estaba abierto: los cambios nuevos suben a la misma rama, con el mensaje del commit para revisar.
   await page.getByTestId('crew-push-pr').click();
+  await expect(page.getByTestId('crew-pr-dialog')).toBeVisible();
+  await expect(page.getByTestId('crew-pr-title')).toHaveValue('Also mention how to run the tests.');
+  await expect(page.getByTestId('crew-pr-draft')).toHaveCount(0);
+  await page.getByTestId('crew-pr-write').click();
+  await expect(page.getByTestId('crew-pr-title')).toHaveValue('Update README.md');
+  await expect(page.getByTestId('crew-pr-body')).toHaveValue('Also mention how to run the tests.');
+  await page.getByTestId('crew-pr-submit').click();
   await expect(page.getByTestId('crew-push-pr')).toHaveCount(0);
   await expect(page.getByTestId('crew-pr-link')).toHaveAttribute('href', 'https://github.com/acme/web/pull/101');
   const after = await ok<{ task: { prRound: number } }>(page.request.get(`/api/crew/tasks/${task.id}`));
@@ -214,6 +238,98 @@ test('seguir con el agente: misma rama, las rondas arriba y los cambios nuevos a
   await settle(page);
   await page.getByTestId('crew-history').locator('summary').first().click();
   await check(page, 'crew follow-up 390', { tap: true });
+});
+
+test('modelo por tarea: se elige al crear, se ve en la tarea y se cambia en un seguimiento', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  await page.goto('/en/app/crew?new=1', { waitUntil: 'networkidle' });
+  const dialog = page.getByTestId('crew-new-dialog');
+  await expect(dialog).toBeVisible();
+  await page.getByTestId('crew-repo').selectOption('acme/web');
+  // Con Codex se elige el razonamiento; cambiar de agente vuelve al del agente.
+  await page.getByTestId('crew-agent').selectOption('codex');
+  await page.getByTestId('crew-model').selectOption('high');
+  await page.getByTestId('crew-agent').selectOption('claude-code');
+  await expect(page.getByTestId('crew-model')).toHaveValue('');
+  await expect(page.getByTestId('crew-model').locator('option[value="high"]')).toHaveCount(0);
+  await page.getByTestId('crew-model').selectOption('haiku');
+  await dialog.locator('input[name="title"]').fill(`Crew model ${uid()}`);
+  await page.getByTestId('crew-prompt').fill('Add a getting started section to the README.');
+  await page.getByTestId('crew-start').click();
+  await expect(page).toHaveURL(/\/app\/crew\/t\/[0-9a-f-]{36}$/);
+  const id = page.url().split('/').pop()!;
+  await expect(page.getByTestId('crew-task-model')).toHaveAttribute('data-model', 'haiku');
+  await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+
+  // El seguimiento arranca con el modelo de la tarea y se puede cambiar.
+  await expect(page.getByTestId('crew-follow-up-model')).toHaveValue('haiku');
+  await page.getByTestId('crew-follow-up-model').selectOption('opus');
+  await page.getByTestId('crew-follow-up-input').fill('Also mention how to run the tests.');
+  await page.getByTestId('crew-follow-up-send').click();
+  await expect(page.getByTestId('crew-follow-up')).toHaveCount(0);
+  await expect(page.getByTestId('crew-task-model')).toHaveAttribute('data-model', 'opus');
+  await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+  await expect(page.getByTestId('crew-follow-up-model')).toHaveValue('opus');
+  const history = page.getByTestId('crew-history');
+  await history.locator('summary').first().click();
+  await expect(history.getByTestId('crew-turn-model')).toHaveAttribute('data-model', 'haiku');
+  const seen = await ok<{ task: { model: string; round: number } }>(page.request.get(`/api/crew/tasks/${id}`));
+  expect(seen.task).toMatchObject({ model: 'opus', round: 1 });
+
+  // Un modelo de otro agente no se acepta.
+  const bad = await page.request.post('/api/crew/tasks', { data: { repo: 'acme/web', prompt: 'x', agent: 'codex', model: 'opus' } });
+  expect(bad.status()).toBe(400);
+
+  // A 390 el seguimiento con el modelo no hace scroll lateral.
+  await page.setViewportSize(PHONE);
+  await page.goto(`/en/app/crew/t/${id}`, { waitUntil: 'networkidle' });
+  await settle(page);
+  await check(page, 'crew model 390', { tap: true });
+});
+
+test('Gemini CLI: se elige al crear con su modelo, corre y su clave de Google aparece en ajustes', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  await page.goto('/en/app/crew?new=1', { waitUntil: 'networkidle' });
+  const dialog = page.getByTestId('crew-new-dialog');
+  await expect(dialog).toBeVisible();
+  await page.getByTestId('crew-repo').selectOption('acme/web');
+  await page.getByTestId('crew-agent').selectOption('gemini');
+  // Sus modelos, y ninguno de los otros agentes.
+  const model = page.getByTestId('crew-model');
+  await expect(model).toHaveValue('');
+  for (const m of ['pro', 'flash', 'flash-lite']) await expect(model.locator(`option[value="${m}"]`)).toHaveCount(1);
+  await expect(model.locator('option[value="opus"]')).toHaveCount(0);
+  await expect(model.locator('option[value="high"]')).toHaveCount(0);
+  await model.selectOption('flash');
+  await dialog.locator('input[name="title"]').fill(`Crew gemini ${uid()}`);
+  await page.getByTestId('crew-prompt').fill('Add a getting started section to the README.');
+  await page.getByTestId('crew-start').click();
+  await expect(page).toHaveURL(/\/app\/crew\/t\/[0-9a-f-]{36}$/);
+  const id = page.url().split('/').pop()!;
+  await expect(page.getByTestId('crew-task-agent')).toHaveAttribute('data-agent', 'gemini');
+  await expect(page.getByTestId('crew-task-model')).toHaveAttribute('data-model', 'flash');
+  await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+  await expect(page.getByTestId('crew-task-cost')).toBeVisible();
+  const seen = await ok<{ task: { agent: string; model: string; cost: { estimated: boolean; usd: number } } }>(page.request.get(`/api/crew/tasks/${id}`));
+  expect(seen.task).toMatchObject({ agent: 'gemini', model: 'flash', cost: { estimated: true } });
+  expect(seen.task.cost.usd).toBeGreaterThan(0);
+  // El seguimiento arranca con el modelo de la tarea.
+  await expect(page.getByTestId('crew-follow-up-model')).toHaveValue('flash');
+
+  // Un modelo de otro agente no se acepta con Gemini.
+  expect((await page.request.post('/api/crew/tasks', { data: { repo: 'acme/web', prompt: 'x', agent: 'gemini', model: 'opus' } })).status()).toBe(400);
+
+  // En ajustes, la fila de la clave de Google, sin clave; una clave de otro proveedor no se guarda.
+  await page.goto('/en/app/crew/settings', { waitUntil: 'networkidle' });
+  const row = page.locator('[data-testid="crew-model-key"][data-provider="google"]');
+  await expect(row).toHaveAttribute('data-set', 'false');
+  const bad = await page.request.put('/api/crew/model-keys', { data: { provider: 'google', key: 'sk-proj-not-a-google-key-123456789' } });
+  expect(bad.status()).toBe(400);
+  await page.setViewportSize(PHONE);
+  await settle(page);
+  await check(page, 'crew gemini settings 390', { tap: true });
 });
 
 test('notas en líneas del diff: se guardan, se editan y salen al agente con el seguimiento', async ({ page }) => {
@@ -297,6 +413,7 @@ test('checks en rojo y comentarios del PR: se traen, se eligen y salen al agente
   // Sin PR no hay nada que traer.
   await expect(page.getByTestId('crew-pr-feedback')).toHaveCount(0);
   await page.getByTestId('crew-open-pr').click();
+  await page.getByTestId('crew-pr-submit').click();
   await expect(page.getByTestId('crew-pr-link')).toBeVisible();
 
   // Se lee de GitHub solo al pedirlo; arranca con todo elegido.
@@ -477,6 +594,9 @@ test('Crew en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser,
   await waitDone(request, done.id);
   // Con el PR abierto: la tarea muestra lo que dice el PR (se trae al tocar el botón).
   await ok(request.post(`/api/crew/tasks/${done.id}/pr`, { data: {} }));
+  // Sin PR todavía: para mirar el diálogo de abrirlo.
+  const noPr = await createTask(request, { title: `Looks PR dialog ${uid()}`, prompt: 'Add a getting started section to the README.' });
+  await waitDone(request, noPr.id);
   const pages: Array<{ url: string; tab?: string }> = [
     { url: '/en/app/crew/tasks' },
     { url: `/en/app/crew/t/${done.id}` },
@@ -514,11 +634,26 @@ test('Crew en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser,
         await expect(page.locator('html')).toHaveAttribute('data-look', look);
         await check(page, `crew ${look} ${theme} ${phone ? 390 : 1280} ${url}${tab ? ` ${tab}` : ''}`, { tap: phone });
       }
+      // El diálogo de abrir el PR, con el texto redactado desde los cambios.
+      await page.goto(`/en/app/crew/t/${noPr.id}`, { waitUntil: 'domcontentloaded' });
+      await settle(page);
+      await page.getByTestId('crew-open-pr').click();
+      await page.getByTestId('crew-pr-write').click();
+      await expect(page.getByTestId('crew-pr-title')).toHaveValue('Update README.md');
+      await check(page, `crew ${look} ${theme} ${phone ? 390 : 1280} pr dialog`, { tap: phone });
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('crew-pr-dialog')).toBeHidden();
       // El diálogo de tarea nueva: también sin scroll lateral, y Esc lo cierra.
       await page.goto('/en/app/crew/tasks?new=1', { waitUntil: 'domcontentloaded' });
       await settle(page);
       await expect(page.getByTestId('crew-new-dialog')).toBeVisible();
       await check(page, `crew ${look} ${theme} ${phone ? 390 : 1280} new dialog`, { tap: phone });
+      // Con la lista de issues de GitHub abierta.
+      await page.getByTestId('crew-gh-issue-open').click();
+      await expect(page.getByTestId('crew-gh-issue')).toHaveCount(2);
+      await check(page, `crew ${look} ${theme} ${phone ? 390 : 1280} new dialog github issues`, { tap: phone });
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('crew-gh-issues')).toBeHidden();
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('crew-new-dialog')).toBeHidden();
       await ctx.close();
@@ -723,4 +858,118 @@ test('gasto del mes y tope: el costo de cada tarea, el tope frena tareas y segui
   } finally {
     await page.request.put('/api/crew/spend', { data: { limitUsd: null } });
   }
+});
+
+test('avisos: se eligen en ajustes, y una tarea que termina deja el aviso con su link solo a la dueña', async ({ page, browser, baseURL }) => {
+  await connect(page.request);
+  try {
+    await page.goto('/en/app/crew/settings', { waitUntil: 'networkidle' });
+    const select = page.getByTestId('crew-notify-select');
+    await expect(select).toHaveValue('all');
+    // Solo si falla: una tarea que sale bien no avisa.
+    const saved = page.waitForResponse((r) => r.url().includes('/api/crew/prefs') && r.request().method() === 'PUT');
+    await select.selectOption('failed');
+    expect((await saved).ok()).toBe(true);
+    await expect(page.getByTestId('crew-notify')).toHaveAttribute('data-value', 'failed');
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByTestId('crew-notify-select')).toHaveValue('failed');
+
+    const quiet = await createTask(page.request, { prompt: 'Add docs quietly.' });
+    await waitDone(page.request, quiet.id);
+    const loud = await createTask(page.request, { prompt: 'This one breaks [fail]' });
+    await waitDone(page.request, loud.id, 'failed');
+
+    // Ajustes › Avisos lleva a los avisos de Crew.
+    await page.goto('/en/app/settings/notifications', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('notifications-crew-link').click();
+    await expect(page).toHaveURL(/\/app\/crew\/settings/);
+    await expect(page.getByTestId('crew-notify-select')).toHaveValue('failed');
+
+    // Lista o falla: la que sale bien también avisa.
+    await ok(page.request.put('/api/crew/prefs', { data: { notify: 'all' } }));
+    const ready = await createTask(page.request, { prompt: 'Add docs loudly.' });
+    await waitDone(page.request, ready.id);
+
+    const { rows } = await ok<{ rows: Array<{ type: string; source_id: string; href: string }> }>(page.request.get('/api/notifications?type=crew_task&limit=100'));
+    const hrefsOf = (id: string) => rows.filter((n) => n.source_id === id).map((n) => n.href);
+    expect(hrefsOf(quiet.id)).toEqual([]);
+    expect(hrefsOf(loud.id)).toEqual([`/app/crew/t/${loud.id}`]);
+    expect(hrefsOf(ready.id)).toEqual([`/app/crew/t/${ready.id}`]);
+
+    // El link del aviso abre la tarea.
+    await page.goto(`/en${hrefsOf(ready.id)[0]}`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('crew-tab-changes')).toBeVisible();
+
+    // Compartida, la compañera la ve pero no recibe el aviso.
+    await ok(page.request.patch(`/api/crew/tasks/${ready.id}`, { data: { shared: true } }));
+    const ctx = await member(browser, baseURL!);
+    try {
+      const other = await ctx.newPage();
+      const theirs = await ok<{ rows: Array<{ source_id: string }> }>(other.request.get('/api/notifications?type=crew_task&limit=100'));
+      expect(theirs.rows.some((n) => n.source_id === ready.id)).toBe(false);
+      // Su preferencia es suya: sigue en el valor por defecto.
+      expect((await ok<{ notify: string }>(other.request.get('/api/crew/prefs'))).notify).toBe('all');
+    } finally {
+      await ctx.close();
+    }
+  } finally {
+    await page.request.put('/api/crew/prefs', { data: { notify: 'all' } }).catch(() => null);
+  }
+});
+
+test('empezar desde un issue de GitHub: elegir de la lista o buscar, Esc cierra la lista, la tarea lo enlaza y el PR lo cierra', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  await page.goto('/en/app/crew?new=1', { waitUntil: 'networkidle' });
+  const dialog = page.getByTestId('crew-new-dialog');
+  await expect(dialog).toBeVisible();
+  await page.getByTestId('crew-repo').selectOption('acme/web');
+
+  // La lista trae los issues abiertos del repo, sin el pull request que también devuelve GitHub.
+  await page.getByTestId('crew-gh-issue-open').click();
+  const items = page.getByTestId('crew-gh-issue');
+  await expect(items).toHaveCount(2);
+  await expect(items.first()).toHaveAttribute('data-number', '12');
+  await expect(page.getByTestId('crew-gh-issue-search')).toBeFocused();
+  // Buscar por número; algo que no está deja el vacío.
+  await page.getByTestId('crew-gh-issue-search').fill('#7');
+  await expect(items).toHaveCount(1);
+  await expect(items.first()).toHaveAttribute('data-number', '7');
+  await page.getByTestId('crew-gh-issue-search').fill('zzzz-nothing');
+  await expect(page.getByTestId('crew-gh-issue-empty')).toBeVisible();
+  // Esc cierra la lista y deja el diálogo abierto, con el foco en el botón que la abrió.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('crew-gh-issues')).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(page.getByTestId('crew-gh-issue-open')).toBeFocused();
+
+  // Elegir uno llena el título y el pedido; desvincularlo los vacía; volver a elegir.
+  await page.getByTestId('crew-gh-issue-open').click();
+  await items.and(page.locator('[data-number="12"]')).click();
+  await expect(page.getByTestId('crew-gh-linked')).toHaveAttribute('data-number', '12');
+  await expect(page.getByTestId('crew-prompt')).toHaveValue(/#12/);
+  await expect(dialog.locator('input[name="title"]')).toHaveValue(/^#12 /);
+  await page.getByTestId('crew-gh-issue-remove').click();
+  await expect(page.getByTestId('crew-gh-linked')).toBeHidden();
+  await expect(page.getByTestId('crew-prompt')).toHaveValue('');
+  await page.getByTestId('crew-gh-issue-open').click();
+  await items.and(page.locator('[data-number="12"]')).click();
+  await expect(page.getByTestId('crew-gh-linked')).toHaveAttribute('data-number', '12');
+
+  await page.getByTestId('crew-start').click();
+  await expect(page).toHaveURL(/\/app\/crew\/t\/[0-9a-f-]{36}$/);
+  const id = page.url().split('/').pop()!;
+  await expect(page.getByTestId('crew-gh-issue-link')).toHaveAttribute('href', 'https://github.com/acme/web/issues/12');
+  await expect(page.getByTestId('crew-branch')).toContainText('crew/12-');
+  expect((await sql('SELECT gh_issue FROM crew_tasks WHERE id = ?', [id]))[0].gh_issue).toBe(12);
+  await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+
+  // Un número que no existe en el repo no crea la tarea.
+  const bad = await page.request.post('/api/crew/tasks', { data: { repo: 'acme/web', githubIssue: 404 } });
+  expect(bad.status()).toBe(404);
+  expect(((await bad.json()) as { error: string }).error).toBe('gh_issue_not_found');
+  // Sin pedido escrito, el pedido es el del issue.
+  const { task } = await ok<{ task: { ghIssue: number; prompt: string } }>(page.request.post('/api/crew/tasks', { data: { repo: 'acme/web', githubIssue: 7 } }));
+  expect(task.ghIssue).toBe(7);
+  expect(task.prompt).toMatch(/^GitHub issue #7: /);
 });

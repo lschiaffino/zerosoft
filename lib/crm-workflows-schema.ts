@@ -97,7 +97,18 @@ export const sendCrmEmailSchema = z.object({
   tracking: z.boolean().optional(),
   /** Responder dentro de un thread existente (thread id del timeline). */
   threadId: z.string().max(200).optional(),
+  /** Enviar más tarde: instante ISO (al menos un minuto en el futuro, como mucho un año). Sin él, sale ya. */
+  sendAt: z.string().trim().max(40).optional(),
 });
+
+/** Email programado: cambiar la hora o mandarlo ya (PATCH /api/crm/emails/scheduled). Una de las dos cosas. */
+export const scheduledEmailPatchSchema = z
+  .object({
+    id,
+    sendAt: z.string().trim().min(1).max(40).optional(),
+    sendNow: z.literal(true).optional(),
+  })
+  .refine((d) => (d.sendAt === undefined) !== (d.sendNow === undefined), { message: 'send_at_or_send_now' });
 
 // ---------- Tipos inferidos ----------
 

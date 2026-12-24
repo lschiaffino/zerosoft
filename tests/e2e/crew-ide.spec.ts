@@ -118,6 +118,26 @@ test('crear un workspace, hablarle al agente, ver los cambios con notas y abrir 
   await other.close();
 });
 
+test('con un workspace listo abierto, la red queda quieta (sin pedidos de fondo)', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const id = await createWs(page.request, `Quiet ${uid()}`, 'shell');
+  await page.goto(`/en/app/crew?w=${id}`, { waitUntil: 'load' });
+  await expect(view(page, id).locator('[data-testid="crew-term"]').first()).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
+  await expect(view(page, id).locator('[data-testid="crew-term"]').first()).toContainText('crew', { timeout: 30_000 });
+  // La terminal pide seguido solo mientras algo imprime (~3 s): después, en 4 s, ningún pedido a la API de Crew.
+  await page.waitForTimeout(6000);
+  const seen: string[] = [];
+  const onReq = (q: import('@playwright/test').Request) => {
+    const u = new URL(q.url());
+    if (u.pathname.startsWith('/api/crew/')) seen.push(`${q.method()} ${u.pathname}${u.search}`);
+  };
+  page.on('request', onReq);
+  await page.waitForTimeout(4000);
+  page.off('request', onReq);
+  expect(seen, seen.join('\n')).toEqual([]);
+});
+
 test('paneles divididos: dividir, escribir en las dos terminales, arrastrar una pestaña, cambiar el tamaño y que quede guardado', async ({ page }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);

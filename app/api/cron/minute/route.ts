@@ -12,6 +12,7 @@ import { warmNoteEmbeddings } from '@/lib/notes-semantic';
 import { fireDocReminders } from '@/lib/docs-reminders';
 import { fireIssueReminders, sendImmediateTrackEmails } from '@/lib/track-notify';
 import { sendSlackNotifications } from '@/lib/track-slack-dm';
+import { sendTrackPushNotifications } from '@/lib/track-push';
 import { processImportJobs as processCrmImportJobs } from '@/lib/crm-import-jobs';
 import { processHubspotPreviews } from '@/lib/crm-hubspot-sync/preview';
 import { processHubspotInbound } from '@/lib/crm-hubspot-sync/inbound';
@@ -90,6 +91,10 @@ export async function GET(req: NextRequest) {
   const crmWorkflowWaits = await import('@/lib/crm-workflows')
     .then((m) => m.resumeWaitingWorkflowRuns({ limit: 100, budgetMs: 30_000 }))
     .catch(() => null);
+  // CRM: emails 1:1 programados ("Enviar más tarde") cuya hora llegó (claim por fila en status).
+  const crmScheduledEmails = await import('@/lib/crm-email-scheduled')
+    .then((m) => m.processScheduledEmails({ limit: 100, budgetMs: 30_000 }))
+    .catch(() => null);
   await voiceWarm;
   // Send: descargas vencidas, resúmenes de avisos y sobras. El render va en /api/cron/send-render.
   // Y los emails de "alguien está leyendo" que no salieron y se pueden reintentar.
@@ -118,6 +123,8 @@ export async function GET(req: NextRequest) {
   const trackEmails = await sendImmediateTrackEmails({ limit: 200 }).catch(() => null);
   // Track: avisos por DM de Slack, cada uno por el Slack del workspace dueño del aviso (claim por persona en slack_cursor_at).
   const trackSlackDms = await sendSlackNotifications({ limit: 200 }).catch(() => null);
+  // Track: avisos push a los navegadores de cada persona (claim por persona en push_cursor_at).
+  const trackPush = await sendTrackPushNotifications({ limit: 200 }).catch(() => null);
   // Track: avisos de SLA en riesgo / vencido (claim por fila) y trabajo pendiente de agentes (claim por sesión).
   const trackSla = await runSlaChecks({ limit: 200 }).catch(() => null);
   const trackAgents = await processPendingAgentSessions({ limit: 10, budgetMs: 20_000 }).catch(() => null);
@@ -130,6 +137,8 @@ export async function GET(req: NextRequest) {
   // Inbox (personal): pospuestos y "recordame si no contesta" que vencieron, envíos programados (claim pending → sending),
   // sync de Gmail (claim por cuenta en sync_claimed_until) e importación inicial de WhatsApp.
   const inbox = await import('@/lib/inbox/cron').then((m) => m.runInboxCron(new Date(), 30_000)).catch(() => null);
+  // Lines e Inbox: exportaciones programadas por mail (claim por fila con compare-and-set en next_run_at).
+  const chatExports = await import('@/lib/chat-exports').then((m) => m.runDueExports({ limit: 10, budgetMs: 20_000 })).catch(() => null);
   // Fleet: cuentas de GitHub y Vercel que no se sincronizan hace 5 minutos (claim por cuenta en sync_claimed_at), el
   // feed en vivo de más de un día y las sesiones "trabajando" sin eventos hace 2 horas.
   const fleet = await import('@/lib/fleet/core')
@@ -200,5 +209,5 @@ export async function GET(req: NextRequest) {
     .then((r) => r?.map(({ job, mode, status }) => ({ job, mode, status })) ?? null)
     .catch(() => null);
   const deployNotify = await deployNotifyRun;
-  return NextResponse.json({ status, deployNotify, maintenance, reminders: await reminders.json(), dueTasks, crmCalc, crmWorkflowWaits, taskReminders, webhookRetries, chatEmails, chatCampaigns, waArchive, waHistory, waMedia, waDelay, noteReminders, noteTasks, noteFiles, noteEmbeddings, docReminders, trackReminders, trackEmails, trackSlackDms, trackSla, trackAgents, trackIntegrations, linearSync, groups, inbox, fleet, crew, voice, crmAiRuns, docsEvents, docsSync, notionSync, rec, shopExpired, talk, talkRecaps, social, agentSitemaps, agentPages, agentSources, agentEmbeddings, flow, imports, crmExports, crmImports, crmHubspotPreviews, crmHubspotInbound, crmHubspotOutbound });
+  return NextResponse.json({ status, deployNotify, maintenance, reminders: await reminders.json(), dueTasks, crmCalc, crmWorkflowWaits, crmScheduledEmails, taskReminders, webhookRetries, chatEmails, chatCampaigns, waArchive, waHistory, waMedia, waDelay, noteReminders, noteTasks, noteFiles, noteEmbeddings, docReminders, trackReminders, trackEmails, trackSlackDms, trackPush, trackSla, trackAgents, trackIntegrations, linearSync, groups, inbox, chatExports, fleet, crew, voice, crmAiRuns, docsEvents, docsSync, notionSync, rec, shopExpired, talk, talkRecaps, social, agentSitemaps, agentPages, agentSources, agentEmbeddings, flow, imports, crmExports, crmImports, crmHubspotPreviews, crmHubspotInbound, crmHubspotOutbound });
 }

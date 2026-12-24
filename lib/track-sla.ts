@@ -14,7 +14,8 @@ import { getDb } from './db';
 import { trackVisibleExpr } from './track-access';
 import { createNotification } from './notifications';
 import { getTriageSettings } from './track-triage';
-import { slaRiskAt, slaState, type IssueSla, type SlaState, type TrackPriority } from './track-triage-shared';
+import { slaState, type IssueSla, type SlaState, type TrackPriority } from './track-triage-shared';
+import { slaDeadlines } from './track-sla-time';
 
 interface SlaRow {
   issue_id: string;
@@ -101,8 +102,10 @@ export async function syncIssueSla(issueId: string, now = new Date()): Promise<I
   }
 
   const started = existing ? new Date(existing.started_at) : now;
-  const dueAt = new Date(started.getTime() + hours * 3_600_000).toISOString();
-  const riskAt = slaRiskAt(started, hours).toISOString();
+  // En días hábiles, sábado y domingo de la zona del equipo no cuentan (lib/track-sla-time).
+  const deadlines = slaDeadlines(started, hours, { businessDays: settings.slaBusinessDays, timeZone: settings.slaTimeZone });
+  const dueAt = deadlines.dueAt.toISOString();
+  const riskAt = deadlines.riskAt.toISOString();
   if (!existing) {
     await db
       .prepare(

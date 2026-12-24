@@ -120,8 +120,17 @@ test('/assign elige a la persona y /label pone y saca una etiqueta', async ({ pa
   const field = page.locator('textarea.wa-input');
   const menu = page.getByTestId('slash-menu');
 
-  // Elegir el comando deja "/assign " y muestra a las personas (las mismas del selector del encabezado).
+  // Cada acción del "/" con su ícono: /unread, /label, /translate y /quick-replies mostraban una "/" suelta.
   await field.click();
+  await field.pressSequentially('/');
+  await expect(menu.locator('[data-testid="slash-item"][data-cmd]').first()).toBeVisible();
+  await expect(menu.locator('[data-testid="slash-item"][data-cmd] .slash-glyph')).toHaveCount(0);
+  for (const cmd of ['label', 'translate', 'quick-replies']) await expect(menu.locator(`[data-cmd="${cmd}"] svg`)).toHaveCount(1);
+  await expect(menu.locator('[data-cmd="unread"] svg, [data-cmd="read"] svg')).toHaveCount(1);
+  await field.fill('');
+  await expect(menu).toHaveCount(0);
+
+  // Elegir el comando deja "/assign " y muestra a las personas (las mismas del selector del encabezado).
   await field.pressSequentially('/assi');
   await field.press('Enter');
   await expect(field).toHaveValue('/assign ');

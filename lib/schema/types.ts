@@ -874,6 +874,9 @@ export interface CrmSettingsRow {
   quote_accept_moves_deal: number;
   /** Qué ven los members: 'all' | 'mine' | 'team' (admins/owner ven todo). */
   member_visibility: string;
+  /** Qué editan y qué borran los members: 'all' | 'team' | 'mine' | 'none' (lib/crm-record-access.ts). */
+  member_edit?: string;
+  member_delete?: string;
   /** JSON string[] con los resultados de llamada; NULL = los de siempre. */
   call_outcomes?: string | null;
   /** 1 = el lifecycle de contactos y empresas avanza solo con sus deals (C2). */
@@ -1441,6 +1444,16 @@ export interface TrackProjectRow {
   cycle_weeks?: number;
   /** Prefijo del nombre de los cycles automáticos ("Cycle" → "Cycle 4"). */
   cycle_name?: string;
+  /** Semanas de enfriamiento entre cycles automáticos (0 = ninguno), como el cooldown de Linear. */
+  cycle_cooldown?: number;
+  /** Cuántos cycles próximos tener ya creados (1 por defecto). */
+  cycle_upcoming?: number;
+  /** Día de la semana en que empiezan los cycles automáticos (0 domingo a 6 sábado); null = cualquiera. */
+  cycle_start_day?: number | null;
+  /** 1 = un issue sin cycle que pasa a empezado entra al cycle en curso (como Linear). */
+  cycle_add_started?: number;
+  /** 1 = un issue sin cycle que pasa a terminado entra al cycle en curso (como Linear). */
+  cycle_add_completed?: number;
   /** Último día (UTC) en que el tick revisó los cycles automáticos. */
   cycle_auto_day?: string | null;
   /** 'private' = solo lo ven los miembros del proyecto (track_project_access). */

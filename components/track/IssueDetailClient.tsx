@@ -21,6 +21,7 @@ import { IssueLinksPanel } from './IssueLinks';
 import { IssueRequesterPanel } from './IssueRequester';
 import { Popover, TrackToast, useToday } from './InlineEditors';
 import { branchNameFor } from '@/lib/track-branch';
+import { branchCopied } from './trackPrefs';
 import { TriageBanner } from './TriagePanel';
 import { IssueMainExtras, IssueSideExtras } from './triage/IssueExtras';
 import RichEditor, { type UploadResult } from './RichEditor';
@@ -35,7 +36,7 @@ import { useIssueStore, type ProjectContext } from './useIssueStore';
 import { issueHref, isTypingTarget as isTextTarget, rowTargetId, useTrackCommands } from './trackCommands';
 import { readListNav } from './trackNav';
 import { restoreCursorOnReturn } from './kbCursor';
-import { TRACK_VIEWS_CHANGED } from './trackEvents';
+import { TRACK_ISSUE_SERVER_CHANGED, TRACK_VIEWS_CHANGED } from './trackEvents';
 import { dropUndo, pushNotice, pushUndo, scheduleDelete } from './trackUndo';
 import { requestRename } from './InlineTitleEdit';
 import { fetchDuplicateMark, requestMarkDuplicate, requestUnmarkDuplicate, undoMarkDuplicate } from './duplicateApi';
@@ -519,6 +520,15 @@ export default function IssueDetailClient({
   }, [refreshIssue, refreshActivities, refreshChildren, refreshRelations, refreshAttachments]);
 
   const { viewers } = useTrackLive({ issueId: issue.id }, () => void refreshAll(), { syncOnStart: true });
+
+  // El servidor cambió este issue por un efecto (copiar la rama con las preferencias, también desde ⌘K): se pone al día.
+  useEffect(() => {
+    const onChanged = (e: Event) => {
+      if ((e as CustomEvent<{ id?: string }>).detail?.id === issue.id) void handleIssueChange();
+    };
+    window.addEventListener(TRACK_ISSUE_SERVER_CHANGED, onChanged);
+    return () => window.removeEventListener(TRACK_ISSUE_SERVER_CHANGED, onChanged);
+  }, [handleIssueChange, issue.id]);
 
   // ---------- Cambios del issue (optimistas, con ⌘Z) ----------
 
@@ -1472,6 +1482,8 @@ export default function IssueDetailClient({
                     onClick={() => {
                       void navigator.clipboard?.writeText(branchName).catch(() => undefined);
                       announceCopied(labels.edit.copied);
+                      // Preferencias de la persona: copiar la rama lo pasa a en curso y se lo asigna (como Linear).
+                      void branchCopied(issue.id);
                       close();
                     }}
                   >

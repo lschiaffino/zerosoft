@@ -177,6 +177,10 @@ export async function deleteNotebook(owner: NoteOwner, id: string): Promise<bool
     )
     .run(now, id, ...ownerArgs(owner));
   await db.prepare(`DELETE FROM note_notebooks WHERE id = ? AND ${OWNER_WHERE}`).run(id, ...ownerArgs(owner));
+  // Era la libreta por defecto: lo nuevo vuelve a quedar sin libreta.
+  await db
+    .prepare(`UPDATE note_prefs SET default_notebook_id = NULL WHERE default_notebook_id = ? AND ${OWNER_WHERE}`)
+    .run(id, ...ownerArgs(owner));
   return true;
 }
 

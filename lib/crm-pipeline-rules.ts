@@ -146,41 +146,112 @@ export function canCreateInStage(stages: Array<{ id: string }>, rule: StageRule,
 }
 
 /**
- * "Limitar quién edita deals en estas etapas" (como los permisos de edición
- * por etapa de HubSpot): en las etapas elegidas, solo las personas elegidas
- * (y owners y admins, que no cumplen las reglas) editan, mueven o borran los
- * deals; los demás los ven. Guardada en crm_pipelines.edit_rule como JSON
- * {stageIds, people}; '' = sin regla. Sin etapas elegidas no hay regla; sin
- * personas, solo owners y admins.
+ * "Limitar quién edita deals en estas etapas" (como "Control editing access"
+ * de HubSpot): en las etapas elegidas, solo las personas y los miembros de
+ * los equipos de venta elegidos (y owners y admins, que no cumplen las
+ * reglas) editan, mueven o borran los deals; los demás los ven. Guardada en
+ * crm_pipelines.edit_rule como JSON {stageIds, people, teams, byStage}; '' =
+ * sin regla. Sin etapas elegidas no hay regla; sin personas ni equipos, solo
+ * owners y admins (el "Only super admins" de HubSpot). La lista común vale
+ * para todas las etapas elegidas, salvo las que tienen su propia lista en
+ * byStage (HubSpot la arma etapa por etapa).
  */
-export interface StageEditRule {
-  stageIds: string[];
+export interface StageEditors {
   people: string[];
+  /** Equipos de venta (crm_sales_teams): sus miembros editan como las personas elegidas. */
+  teams: string[];
+}
+
+export interface StageEditRule extends StageEditors {
+  stageIds: string[];
+  /** Etapas elegidas con su propia lista de quién edita (reemplaza a la común en esa etapa). */
+  byStage: Record<string, StageEditors>;
 }
 
 const cleanIds = (v: unknown): string[] =>
   Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 64))] : [];
 
+/** Las listas propias de las etapas elegidas (las de otras etapas se descartan). */
+function cleanByStage(v: unknown, stageIds: readonly string[]): Record<string, StageEditors> {
+  const out: Record<string, StageEditors> = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  for (const sid of stageIds) {
+    const entry = (v as Record<string, unknown>)[sid] as { people?: unknown; teams?: unknown } | undefined;
+    if (entry && typeof entry === 'object') out[sid] = { people: cleanIds(entry.people), teams: cleanIds(entry.teams) };
+  }
+  return out;
+}
+
 export function editRuleOf(p: { edit_rule?: string | null } | null | undefined): StageEditRule | null {
   if (!p?.edit_rule) return null;
   try {
-    const raw = JSON.parse(p.edit_rule) as { stageIds?: unknown; people?: unknown } | null;
+    const raw = JSON.parse(p.edit_rule) as { stageIds?: unknown; people?: unknown; teams?: unknown; byStage?: unknown } | null;
     const stageIds = cleanIds(raw?.stageIds);
-    return stageIds.length ? { stageIds, people: cleanIds(raw?.people) } : null;
+    return stageIds.length
+      ? { stageIds, people: cleanIds(raw?.people), teams: cleanIds(raw?.teams), byStage: cleanByStage(raw?.byStage, stageIds) }
+      : null;
   } catch {
     return null;
   }
 }
 
-export function serializeEditRule(rule: StageEditRule | null): string {
+/** Lo que se guarda: equipos y listas por etapa son opcionales. */
+export type StageEditRuleInput = { stageIds: string[]; people: string[]; teams?: string[]; byStage?: Record<string, { people: string[]; teams?: string[] }> };
+
+export function serializeEditRule(rule: StageEditRuleInput | null): string {
   const stageIds = cleanIds(rule?.stageIds);
-  return stageIds.length ? JSON.stringify({ stageIds, people: cleanIds(rule?.people) }) : '';
+  if (!stageIds.length) return '';
+  const people = cleanIds(rule?.people);
+  const teams = cleanIds(rule?.teams);
+  const byStage = cleanByStage(rule?.byStage, stageIds);
+  // Sin equipos ni listas por etapa se guarda como antes de que existieran ({stageIds, people}).
+  return JSON.stringify({
+    stageIds,
+    people,
+    ...(teams.length ? { teams } : {}),
+    ...(Object.keys(byStage).length ? { byStage } : {}),
+  });
 }
 
-/** ¿`personId` (sin rol de admin) no puede editar deals que están en `stageId` (o entrar a ella)? */
-export function stageLockedFor(rule: StageEditRule | null, stageId: string | null | undefined, personId: string): boolean {
+/** Quién edita en una etapa elegida: su lista propia o la común. */
+export function editorsFor(rule: StageEditRule, stageId: string): StageEditors {
+  return rule.byStage[stageId] ?? rule;
+}
+
+/** ¿La regla nombra equipos en alguna lista? (Si no, no hace falta buscar los de la persona.) */
+export function editRuleNamesTeams(rule: StageEditRule | null): boolean {
+  return !!rule && (rule.teams.length > 0 || Object.values(rule.byStage).some((e) => e.teams.length > 0));
+}
+
+/** ¿La persona (con sus equipos de venta) está entre quienes editan en `stageId`? */
+export function editsInStage(rule: StageEditRule, stageId: string, personId: string, teamIds: readonly string[] = []): boolean {
+  const e = editorsFor(rule, stageId);
+  return e.people.includes(personId) || e.teams.some((t) => teamIds.includes(t));
+}
+
+/**
+ * ¿`personId` (sin rol de admin), miembro de los equipos `teamIds`, no puede
+ * editar deals que están en `stageId` (o entrar a ella)?
+ */
+export function stageLockedFor(
+  rule: StageEditRule | null,
+  stageId: string | null | undefined,
+  personId: string,
+  teamIds: readonly string[] = [],
+): boolean {
   if (!rule || !stageId || !rule.stageIds.includes(stageId)) return false;
-  return !rule.people.includes(personId);
+  return !editsInStage(rule, stageId, personId, teamIds);
+}
+
+/**
+ * La regla vista por una persona, para mandarla al cliente: ya resuelta,
+ * solo con las etapas donde ella no edita. Las listas de personas y equipos
+ * no viajan.
+ */
+export function editRuleForViewer(rule: StageEditRule | null, personId: string, teamIds: readonly string[]): StageEditRule | null {
+  if (!rule) return null;
+  const stageIds = rule.stageIds.filter((sid) => stageLockedFor(rule, sid, personId, teamIds));
+  return stageIds.length ? { stageIds, people: [], teams: [], byStage: {} } : null;
 }
 
 /** Etapas a las que la persona puede mover el deal desde `fromId` (para atenuar las otras en la UI). */

@@ -84,6 +84,7 @@ import * as r_crm_email_templates_id_f189f8 from "@/lib/routes/crm/email-templat
 import * as r_crm_email_templates_preview_86a0df from "@/app/api/crm/email-templates/preview/route";
 import * as r_crm_emails_d7a823 from "@/app/api/crm/emails/route";
 import * as r_crm_emails_draft_3af3c6 from "@/app/api/crm/emails/draft/route";
+import * as r_crm_emails_scheduled_aa9f17 from "@/app/api/crm/emails/scheduled/route";
 import * as r_crm_exchange_rates_e5e3ee from "@/app/api/crm/exchange-rates/route";
 import * as r_crm_export_033fd1 from "@/app/api/crm/export/route";
 import * as r_crm_export_jobs_a3d2ae from "@/app/api/crm/export/jobs/route";
@@ -146,6 +147,7 @@ import * as r_crm_product_folders_5e1779 from "@/app/api/crm/product-folders/rou
 import * as r_crm_products_64273a from "@/app/api/crm/products/route";
 import * as r_crm_products_id_117a2c from "@/lib/routes/crm/products/[id]/route";
 import * as r_crm_property_conditions_75982b from "@/app/api/crm/property-conditions/route";
+import * as r_crm_property_groups_0a32c1 from "@/app/api/crm/property-groups/route";
 import * as r_crm_property_labels_fe33bb from "@/app/api/crm/property-labels/route";
 import * as r_crm_property_options_e596dd from "@/app/api/crm/property-options/route";
 import * as r_crm_quotas_340c83 from "@/app/api/crm/quotas/route";
@@ -205,6 +207,7 @@ import * as r_crm_views_175361 from "@/app/api/crm/views/route";
 import * as r_crm_views_id_952188 from "@/lib/routes/crm/views/[id]/route";
 import * as r_crm_views_tabs_f19387 from "@/app/api/crm/views/tabs/route";
 import * as r_crm_visibility_71dc36 from "@/app/api/crm/visibility/route";
+import * as r_crm_visibility_members_f2a3f3 from "@/app/api/crm/visibility/members/route";
 import * as r_crm_voice_calls_abc9a1 from "@/app/api/crm/voice/calls/route";
 import * as r_crm_voice_calls_id_bdcbd2 from "@/lib/routes/crm/voice/calls/[id]/route";
 import * as r_crm_voice_calls_id_end_43b44b from "@/lib/routes/crm/voice/calls/[id]/end/route";
@@ -305,6 +308,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/email-templates/preview": r_crm_email_templates_preview_86a0df,
   "/api/crm/emails": r_crm_emails_d7a823,
   "/api/crm/emails/draft": r_crm_emails_draft_3af3c6,
+  "/api/crm/emails/scheduled": r_crm_emails_scheduled_aa9f17,
   "/api/crm/exchange-rates": r_crm_exchange_rates_e5e3ee,
   "/api/crm/export": r_crm_export_033fd1,
   "/api/crm/export/jobs": r_crm_export_jobs_a3d2ae,
@@ -367,6 +371,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/products": r_crm_products_64273a,
   "/api/crm/products/[id]": r_crm_products_id_117a2c,
   "/api/crm/property-conditions": r_crm_property_conditions_75982b,
+  "/api/crm/property-groups": r_crm_property_groups_0a32c1,
   "/api/crm/property-labels": r_crm_property_labels_fe33bb,
   "/api/crm/property-options": r_crm_property_options_e596dd,
   "/api/crm/quotas": r_crm_quotas_340c83,
@@ -426,6 +431,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/views/[id]": r_crm_views_id_952188,
   "/api/crm/views/tabs": r_crm_views_tabs_f19387,
   "/api/crm/visibility": r_crm_visibility_71dc36,
+  "/api/crm/visibility/members": r_crm_visibility_members_f2a3f3,
   "/api/crm/voice/calls": r_crm_voice_calls_abc9a1,
   "/api/crm/voice/calls/[id]": r_crm_voice_calls_id_bdcbd2,
   "/api/crm/voice/calls/[id]/end": r_crm_voice_calls_id_end_43b44b,

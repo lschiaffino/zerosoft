@@ -24,6 +24,7 @@ import { useTranslations } from 'next-intl';
 import { openCommandMenu } from '@/lib/cmdk-context';
 import { pushNotice, pushUndo, scheduleDelete } from './trackUndo';
 import { branchNameFor } from '@/lib/track-branch';
+import { branchCopied } from './trackPrefs';
 import { TRACK_ISSUES_CHANGED } from './trackEvents';
 import { invalidateReleases, releaseOptions, type ReleaseOption } from './useReleases';
 
@@ -493,6 +494,8 @@ export default function TrackIssueDnd() {
     setMenu(null);
     if (what === 'branch') {
       void getIssue(m.id).then((i) => i && navigator.clipboard?.writeText(branchNameFor(i.identifier, (i as IssueSnapshot & { title?: string }).title ?? '')));
+      // Preferencias de la persona: copiar la rama lo pasa a en curso y se lo asigna (como Linear).
+      void branchCopied(m.id);
       return;
     }
     void navigator.clipboard?.writeText(what === 'id' ? ident : `${window.location.origin}/app/track/issue/${ident}`).catch(() => undefined);

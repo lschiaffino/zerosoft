@@ -27,6 +27,7 @@ import { ApiError, apiErrorText, api, notifyChanged, runQuery } from './client';
 import { EventInput, FilterList, cleanFilters, useProjectMeta, type ProjectMeta } from './Filters';
 import InsightResultView from './InsightResultView';
 import NameDialog from './NameDialog';
+import { InsightDashboardLinks, InsightDashboardsDialog, type InsightDashboardRef } from './InsightDashboards';
 import { DateRangePicker } from './RangeSelect';
 
 const DEFAULTS: { trends: TrendsQuery; funnel: FunnelQuery; retention: RetentionQuery; paths: PathsQuery; sql: SqlQuery; stickiness: StickinessQuery; lifecycle: LifecycleQuery } = {
@@ -1093,6 +1094,9 @@ export default function InsightEditor({
   });
   const [sharing, setSharing] = useState(false);
   const [subscribing, setSubscribing] = useState(false);
+  const [dashList, setDashList] = useState<InsightDashboardRef[]>(dashboards);
+  const [pickingDashboards, setPickingDashboards] = useState(false);
+  const onDashboards = insight ? dashList.filter((d) => d.insightIds.includes(insight.id)).length : 0;
   const [kind, setKind] = useState<InsightKind>(insight?.kind ?? initialQuery?.kind ?? initialKind ?? 'trends');
   const [result, setResult] = useState<InsightResult | null>(null);
   const [running, setRunning] = useState(false);
@@ -1191,20 +1195,6 @@ export default function InsightEditor({
     }
   };
 
-  const addToDashboard = async (dashboardId: string) => {
-    if (!insight) return;
-    const d = dashboards.find((x) => x.id === dashboardId);
-    if (!d) return;
-    try {
-      await api(`/api/analytics/dashboards/${d.id}`, { method: 'PATCH', body: { insightIds: [...d.insightIds.filter((x) => x !== insight.id), insight.id] } });
-      setSaved(t('addedTo', { name: d.name }));
-      notifyChanged();
-      router.refresh();
-    } catch {
-      setError(tc('error'));
-    }
-  };
-
   return (
     <div className="app-page ui-page an-page an-editor">
       <PageHeader
@@ -1251,23 +1241,9 @@ export default function InsightEditor({
               </button>
             )}
             {insight && (
-              <select
-                className="select an-header-select"
-                aria-label={t('addToDashboard')}
-                value=""
-                disabled={!dashboards.length}
-                title={dashboards.length ? undefined : t('noDashboards')}
-                onChange={(e) => {
-                  if (e.target.value) void addToDashboard(e.target.value);
-                }}
-              >
-                <option value="">{dashboards.length ? t('addToDashboard') : t('noDashboards')}</option>
-                {dashboards.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
+              <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setPickingDashboards(true)} data-testid="an-insight-dashboards">
+                {onDashboards ? t('dashboards.buttonCount', { count: onDashboards }) : t('dashboards.button')}
+              </button>
             )}
             <button type="button" className="btn btn-primary" disabled={saving} onClick={() => (insight ? void save() : setAskName(true))}>
               {insight ? t('save') : t('saveAs')}
@@ -1360,9 +1336,7 @@ export default function InsightEditor({
           {!running && !result && !error && kind === 'sql' && <p className="an-muted">{t('runHint')}</p>}
           {insight && (
             <p className="an-muted an-small" data-png-skip="">
-              <Link href="/app/pulse/dashboards" className="an-link">
-                {t('dashboardsLink')}
-              </Link>
+              <InsightDashboardLinks insightId={insight.id} dashboards={dashList} />
             </p>
           )}
         </section>
@@ -1371,9 +1345,23 @@ export default function InsightEditor({
       {insight && insight.kind === 'trends' && result?.kind === 'trends' && (
         <AlertsPanel projectId={projectId} insightId={insight.id} insightName={insight.name} seriesLabels={result.series.map((s) => s.label)} />
       )}
-      {insight && insight.kind !== 'trends' && <p className="an-note">{t('alertsTrendsOnly')}</p>}
+      {insight && insight.kind === 'funnel' && <AlertsPanel projectId={projectId} insightId={insight.id} insightName={insight.name} seriesLabels={[]} kind="funnel" />}
+      {insight && insight.kind !== 'trends' && insight.kind !== 'funnel' && <p className="an-note">{t('alertsTrendsOnly')}</p>}
       {insight && (
         <SubscribeDialog open={subscribing} onClose={() => setSubscribing(false)} projectId={projectId} insights={[{ id: insight.id, name: insight.name }]} dashboards={[]} target={{ insightId: insight.id }} />
+      )}
+      {insight && (
+        <InsightDashboardsDialog
+          open={pickingDashboards}
+          onClose={() => {
+            setPickingDashboards(false);
+            router.refresh();
+          }}
+          projectId={projectId}
+          insightId={insight.id}
+          dashboards={dashList}
+          onChange={setDashList}
+        />
       )}
       {insight && <ShareDialog open={sharing} onClose={() => setSharing(false)} projectId={projectId} target={{ insightId: insight.id }} />}
       <NameDialog

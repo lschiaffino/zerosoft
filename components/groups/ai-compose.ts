@@ -24,3 +24,14 @@ export async function linesCompose(chatId: string, request: ComposeRequest, sign
     return { ok: false, code: signal.aborted ? 'aborted' : 'network_error' };
   }
 }
+
+/** Respuestas rápidas (Instant Reply) para el último mensaje del cliente: { ok, data: { options } } o el código de error. */
+export async function linesQuickReplies(chatId: string): Promise<{ ok: boolean; data: { options?: string[]; error?: string } }> {
+  try {
+    const res = await fetch(`/api/groups/chats/${chatId}/draft`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'quick' }) });
+    const data = (await res.json().catch(() => ({}))) as { options?: string[]; error?: string };
+    return { ok: res.ok, data };
+  } catch {
+    return { ok: false, data: { error: 'network_error' } };
+  }
+}

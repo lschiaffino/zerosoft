@@ -150,15 +150,32 @@ test('Inbox: flecha arriba con el campo vacío edita tu último mensaje', async 
   await expect(field).toHaveValue('a medio escribir');
   await field.fill('');
 
+  // La fila del chat en la lista: editar nunca deja el mensaje como borrador ("Borrador: …").
+  const rowDraft = page.locator('.ib-item', { hasText: name }).locator('.wa-row-draft');
   await page.keyboard.press('ArrowUp');
   await expect(field).toHaveValue(first);
   await expect(thread.locator('.wa-editing')).toBeVisible();
+  // Guardar la edición es un botón con el ícono de tilde, como en Lines.
+  await expect(thread.getByTestId('composer-send').locator('svg')).toBeVisible();
+  // Esc sale de editar: el campo vuelve vacío y la fila no queda con un borrador fantasma.
+  await page.keyboard.press('Escape');
+  await expect(field).toHaveValue('');
+  await expect(thread.locator('.wa-editing')).toHaveCount(0);
+  await expect(rowDraft).toHaveCount(0);
+  await page.keyboard.press('ArrowUp');
+  await expect(field).toHaveValue(first);
   const fixed = `corregido ${uid()}`;
   await field.fill(fixed);
   await field.press('Enter');
   await expect(thread.locator('.gr-msg-out', { hasText: fixed })).toBeVisible({ timeout: 15_000 });
   await expect(thread.locator('.gr-msg-out', { hasText: first })).toHaveCount(0);
   await expect(thread.locator('.wa-editing')).toHaveCount(0);
+  await expect(field).toHaveValue('');
+  await expect(rowDraft).toHaveCount(0);
+  // Y tampoco se guarda en el servidor: al recargar, la fila sigue sin borrador.
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.locator('.ib-item', { hasText: name })).toBeVisible({ timeout: OPEN_MS });
+  await expect(rowDraft).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

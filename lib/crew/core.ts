@@ -8,17 +8,21 @@
  *   de sus cuentas de GitHub de Fleet. Sin acceso al repo, no la ven (ni en la lista ni por id ni en Cmd+K).
  * - Nadie más: ni dueños ni admins del workspace ven tareas privadas de otros.
  *
- * Base: se escribe al crear, al arrancar, al terminar, al abrir el PR y en las acciones de la persona. Nada por tick:
- * el cron y el stream solo leen hasta que algo cambia, y cada cambio se toma con un compare-and-set.
+ * Base: se escribe al crear, al arrancar, al terminar (con el aviso a la dueña, lib/crew/notify.ts), al abrir el PR y
+ * en las acciones de la persona. Nada por tick: el cron y el stream solo leen hasta que algo cambia, y cada cambio se
+ * toma con un compare-and-set.
  */
 import { randomUUID } from 'crypto';
 import { getDb } from '../db';
 import { open } from '../secret-box';
-import { branchExists, openPullRequest, pushToBranch, repoInfo } from './github';
-import { collectRun, keySourceFor, knownSecrets, runStatus, runnerState, startRun, stopRun } from './runner';
+import { branchExists, listIssues, openPullRequest, pushToBranch, readIssue, repoInfo } from './github';
+import { collectRun, crewFake, keySourceFor, knownSecrets, runStatus, runnerState, startRun, stopRun } from './runner';
 import { workspaceModelKeys } from './keys';
 import { assertBudget, recordUsage, taskCost } from './spend';
 import { readPrFeedback } from './pr-feedback';
+import { notifyTaskSettled } from './notify';
+import { aiEnabled, aiGenerateObject, AiError } from '../ai';
+import { z } from 'zod';
 import {
   ACTIVE_STATUSES,
   CREW_AGENTS,
@@ -28,11 +32,20 @@ import {
   clip,
   cleanFiles,
   cleanNotes,
+  cleanCommitMessage,
+  cleanPrDraft,
+  cleanPrTitle,
+  fakePrText,
+  prTextInstructions,
+  prTextPrompt,
   feedbackPrompt,
+  ghIssueTaskPrompt,
+  ghIssueTaskTitle,
   followUpPrompt,
   isActive,
   isBranchName,
   isRepoName,
+  modelFor,
   parseTurns,
   prBodyFor,
   redact,
@@ -42,7 +55,9 @@ import {
   type CrewAgent,
   type CrewStatus,
   type DiffNote,
+  type GhIssueOption,
   type PrFeedback,
+  type PrTextDraft,
   type KeySource,
   type RepoEnvDto,
   type RepoOption,
@@ -78,6 +93,7 @@ interface TaskRow {
   title: string;
   prompt: string;
   agent: string;
+  model?: string;
   status: string;
   shared: number;
   sandbox_name: string;
@@ -96,6 +112,7 @@ interface TaskRow {
   pr_round: number;
   pr_sha: string;
   track_issue_id?: string;
+  gh_issue?: number | null;
   setup?: string;
   key_source?: string;
   claimed_at: string | null;
@@ -107,11 +124,11 @@ interface TaskRow {
   owner_email?: string | null;
 }
 
-const COLS = `t.id, t.workspace_id, t.person_id, t.connection_id, t.repo, t.base_branch, t.base_sha, t.branch, t.title, t.prompt, t.agent,
+const COLS = `t.id, t.workspace_id, t.person_id, t.connection_id, t.repo, t.base_branch, t.base_sha, t.branch, t.title, t.prompt, t.agent, t.model,
   t.status, t.shared, t.sandbox_name, t.command_id, t.exit_code, t.error, t.files_changed, t.additions, t.deletions, t.pr_url,
-  t.pr_number, t.round, t.follow_up, t.pr_round, t.pr_sha, t.track_issue_id, t.key_source, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
+  t.pr_number, t.round, t.follow_up, t.pr_round, t.pr_sha, t.track_issue_id, t.gh_issue, t.key_source, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
 
-function agentOf(v: string): CrewAgent {
+export function agentOf(v: string): CrewAgent {
   return (CREW_AGENTS as readonly string[]).includes(v) ? (v as CrewAgent) : 'claude-code';
 }
 
@@ -128,6 +145,7 @@ export function taskDto(r: TaskRow, actor: Pick<CrewActor, 'person'>): TaskDto {
     title: r.title,
     prompt: r.prompt,
     agent: agentOf(r.agent),
+    model: modelFor(agentOf(r.agent), r.model),
     status: statusOf(r.status),
     shared: r.shared === 1,
     mine: r.person_id === actor.person,
@@ -142,6 +160,7 @@ export function taskDto(r: TaskRow, actor: Pick<CrewActor, 'person'>): TaskDto {
     currentPrompt: r.follow_up || r.prompt,
     prRound: Number(r.pr_round) || 0,
     trackIssueId: r.track_issue_id ?? '',
+    ghIssue: r.gh_issue == null || !(Number(r.gh_issue) > 0) ? null : Number(r.gh_issue),
     keySource: (r.key_source === 'workspace' || r.key_source === 'server' ? r.key_source : '') as KeySource,
     startedAt: r.started_at,
     finishedAt: r.finished_at,
@@ -187,6 +206,37 @@ export async function listRepos(actor: CrewActor): Promise<{ repos: RepoOption[]
     }
   }
   return { repos, connections: conns.length };
+}
+
+/** La cuenta de GitHub propia que tiene elegido el repo (solo repos de cuentas propias: el acceso sigue a Fleet). */
+async function connectionFor(actor: CrewActor, repo: string): Promise<ConnRow> {
+  if (!isRepoName(repo)) throw new CrewError('repo_not_found', 400);
+  const conns = await githubConnections(actor.ws, actor.person);
+  const conn = conns.find((c) => reposOf(c).some((r) => r.toLowerCase() === repo.toLowerCase()));
+  if (!conn) throw new CrewError('repo_not_connected', 400);
+  return conn;
+}
+
+/** Un token sin permiso de Issues devuelve 403: se avisa como eso, no como falta de escritura. */
+function issueError(err: unknown): never {
+  if (err instanceof CrewError && err.code === 'github_no_write') throw new CrewError('github_no_issues', 400);
+  throw err;
+}
+
+/**
+ * Issues de GitHub de un repo de tus cuentas, para arrancar una tarea desde uno: los abiertos más recientes o los que
+ * coinciden con `q`. Lee con tu token y solo cuando lo pedís; no escribe nada.
+ */
+export async function repoIssues(actor: CrewActor, repo: string, q = ''): Promise<GhIssueOption[]> {
+  const conn = await connectionFor(actor, repo);
+  return listIssues(open(conn.token), repo, q).catch(issueError);
+}
+
+/** Un issue con lo que llena el diálogo: título y pedido (número, título, descripción y link). */
+export async function repoIssuePrefill(actor: CrewActor, repo: string, n: number): Promise<{ number: number; url: string; title: string; prompt: string }> {
+  const conn = await connectionFor(actor, repo);
+  const issue = await readIssue(open(conn.token), repo, n).catch(issueError);
+  return { number: issue.number, url: issue.url, title: ghIssueTaskTitle(issue), prompt: ghIssueTaskPrompt(issue) };
 }
 
 async function viewerRepos(actor: CrewActor): Promise<Set<string>> {
@@ -350,8 +400,12 @@ export interface CreateInput {
   prompt: string;
   title?: string;
   agent?: CrewAgent;
+  /** El modelo (Claude Code) o el nivel de razonamiento (Codex); '' o sin dato = el del agente. */
+  model?: string;
   /** Issue de Track del que sale la tarea; la ruta ya comprobó que la persona lo ve. */
   trackIssueId?: string;
+  /** Número de un issue de GitHub del mismo repo: se comprueba con el token de la persona. Sin pedido, el pedido es el del issue. */
+  ghIssue?: number;
 }
 
 export async function createTask(actor: CrewActor, input: CreateInput): Promise<TaskDto> {
@@ -359,32 +413,36 @@ export async function createTask(actor: CrewActor, input: CreateInput): Promise<
   if (!runner.ready) throw new CrewError('runner_not_configured', 503);
   const agent = input.agent ?? runner.agents[0];
   if (!runner.agents.includes(agent)) throw new CrewError('agent_not_available', 400);
-  const prompt = clip(input.prompt.trim(), LIMITS.prompt);
-  if (!prompt) throw new CrewError('prompt_required', 400);
+  // Un modelo que no es de este agente es un error (no se cambia por otro sin avisar).
+  const model = modelFor(agent, input.model);
+  if (input.model && !model) throw new CrewError('model_not_available', 400);
+  let prompt = clip(input.prompt.trim(), LIMITS.prompt);
+  if (!prompt && !input.ghIssue) throw new CrewError('prompt_required', 400);
   if (!isRepoName(input.repo)) throw new CrewError('repo_not_found', 400);
-  const conns = await githubConnections(actor.ws, actor.person);
-  const conn = conns.find((c) => reposOf(c).some((r) => r.toLowerCase() === input.repo.toLowerCase()));
   // Solo repos elegidos en una cuenta propia: el acceso sigue a la integración de GitHub.
-  if (!conn) throw new CrewError('repo_not_connected', 400);
+  const conn = await connectionFor(actor, input.repo);
   // Con el tope del mes alcanzado no se crean tareas.
   await assertBudget(actor.ws);
   // El corredor de prueba (e2e) termina solo en segundos: el tope de tareas a la vez es el de producción solo con VMs.
   if ((await activeCount(actor)) >= (runner.fake ? 50 : LIMITS.activePerPerson)) throw new CrewError('too_many_active', 429);
   const token = open(conn.token);
   const info = await repoInfo(token, input.repo);
+  // Desde un issue de GitHub: que exista en este repo y que el token lo vea; sin pedido, el pedido es el issue.
+  const ghIssue = input.ghIssue ? await readIssue(token, input.repo, input.ghIssue).catch(issueError) : null;
+  if (ghIssue && !prompt) prompt = ghIssueTaskPrompt(ghIssue);
   const baseBranch = (input.baseBranch ?? '').trim() || info.defaultBranch;
   if (!isBranchName(baseBranch)) throw new CrewError('invalid_branch', 400);
   if (!(await branchExists(token, input.repo, baseBranch))) throw new CrewError('branch_not_found', 400);
   const id = randomUUID();
-  const title = clip((input.title ?? '').trim(), LIMITS.title) || titleFromPrompt(prompt);
+  const title = clip((input.title ?? '').trim(), LIMITS.title) || (ghIssue ? ghIssueTaskTitle(ghIssue) : titleFromPrompt(prompt));
   const branch = branchFor(title, id);
   const ts = nowIso();
   await db()
     .prepare(
-      `INSERT INTO crew_tasks (id, workspace_id, person_id, connection_id, repo, base_branch, branch, title, prompt, agent, status, track_issue_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?)`,
+      `INSERT INTO crew_tasks (id, workspace_id, person_id, connection_id, repo, base_branch, branch, title, prompt, agent, model, status, track_issue_id, gh_issue, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?)`,
     )
-    .run(id, actor.ws, actor.person, conn.id, input.repo, baseBranch, branch, title, prompt, agent, input.trackIssueId ?? '', ts, ts);
+    .run(id, actor.ws, actor.person, conn.id, input.repo, baseBranch, branch, title, prompt, agent, model, input.trackIssueId ?? '', ghIssue?.number ?? null, ts, ts);
   const row = await loadRow(actor.ws, id);
   return taskDto(row!, actor);
 }
@@ -433,6 +491,7 @@ export async function startTask(id: string): Promise<void> {
         branch: row.branch,
         prompt: row.follow_up || row.prompt,
         agent: agentOf(row.agent),
+        model: modelFor(agentOf(row.agent), row.model),
         round: Number(row.round) || 0,
         history,
         restore,
@@ -454,9 +513,10 @@ export async function startTask(id: string): Promise<void> {
     const code = err instanceof CrewError ? err.code : 'sandbox_error';
     if (!(err instanceof CrewError)) console.error('[crew] start', redact(String(err), knownSecrets([token], keys)));
     const done = nowIso();
-    await db()
+    const failed = await db()
       .prepare("UPDATE crew_tasks SET status = 'failed', error = ?, claimed_at = NULL, finished_at = ?, updated_at = ? WHERE id = ? AND status = 'starting'")
       .run(code, done, done, id);
+    if (failed.changes) await notifyTaskSettled({ ...row, round: Number(row.round) || 0 }, 'failed');
   }
 }
 
@@ -488,7 +548,7 @@ export async function settleTask(id: string): Promise<boolean> {
   if (!claim.changes) return false;
   const keys = await workspaceModelKeys(row.workspace_id).catch(() => ({}));
   const keySource = (row.key_source === 'workspace' || row.key_source === 'server' ? row.key_source : '') as KeySource;
-  const task = { branch: row.branch, prompt, round, setup: row.setup ?? '', keySource, keys, agent: agentOf(row.agent), sandboxName: row.sandbox_name, commandId: row.command_id };
+  const task = { branch: row.branch, prompt, round, setup: row.setup ?? '', keySource, keys, agent: agentOf(row.agent), model: modelFor(agentOf(row.agent), row.model), sandboxName: row.sandbox_name, commandId: row.command_id };
   const result = status.gone ? null : await collectRun(task).catch(() => null);
   // El gasto de la ronda cuenta para el tope del mes aunque la ronda haya fallado.
   if (result?.usage) await recordUsage(row, round, result.usage).catch((err) => console.error('[crew] usage', String(err)));
@@ -521,7 +581,7 @@ export async function settleTask(id: string): Promise<boolean> {
   }
   // Sin resultado (la VM se fue), quedan los números de la ronda anterior: sus cambios siguen guardados.
   const keep = !result && round > 0;
-  await db()
+  const closed = await db()
     .prepare(
       `UPDATE crew_tasks SET status = ?, error = ?, exit_code = ?, files_changed = ?, additions = ?, deletions = ?, log_tail = ?, finished_at = ?,
          claimed_at = NULL, updated_at = ? WHERE id = ? AND status = 'running'`,
@@ -538,6 +598,8 @@ export async function settleTask(id: string): Promise<boolean> {
       ts,
       row.id,
     );
+  // Una vez por ronda: solo quien hizo el cambio de estado avisa (si la cancelaron mientras tanto, no cambió nada).
+  if (closed.changes) await notifyTaskSettled({ ...row, round }, final);
   await stopRun({ sandboxName: row.sandbox_name });
   return true;
 }
@@ -613,10 +675,15 @@ export async function taskPrFeedback(actor: CrewActor, id: string): Promise<PrFe
 export async function followUpTask(
   actor: CrewActor,
   id: string,
-  input: { prompt: string; notes?: DiffNote[]; feedback?: string[] },
+  input: { prompt: string; notes?: DiffNote[]; feedback?: string[]; model?: string },
 ): Promise<TaskDto & { log: string; turns: TurnDto[] }> {
   const row = await readable(actor, id, true);
   if (isActive(row.status)) throw new CrewError('still_running', 409);
+  // Sin modelo, sigue con el de la ronda anterior; '' vuelve al del agente; otro que no es de este agente es un error.
+  const agent = agentOf(row.agent);
+  const previousModel = modelFor(agent, row.model);
+  const model = input.model === undefined ? previousModel : modelFor(agent, input.model);
+  if (input.model && !model) throw new CrewError('model_not_available', 400);
   const round = Number(row.round) || 0;
   if (round >= LIMITS.followUps) throw new CrewError('too_many_follow_ups', 409);
   // Las notas del diff van dentro del pedido; si no entran, se avisa en vez de cortar notas sin decir nada.
@@ -650,16 +717,17 @@ export async function followUpTask(
       log: tail(row.log_tail ?? '', LIMITS.turnLog),
       startedAt: row.started_at,
       finishedAt: row.finished_at,
+      ...(previousModel ? { model: previousModel } : {}),
     },
   ];
   const ts = nowIso();
   const up = await db()
     .prepare(
-      `UPDATE crew_tasks SET status = 'queued', round = ?, follow_up = ?, turns = ?, error = '', exit_code = NULL, log_tail = '',
+      `UPDATE crew_tasks SET status = 'queued', round = ?, follow_up = ?, turns = ?, model = ?, error = '', exit_code = NULL, log_tail = '',
          sandbox_name = '', command_id = '', claimed_at = NULL, started_at = NULL, finished_at = NULL, updated_at = ?
        WHERE id = ? AND workspace_id = ? AND person_id = ? AND round = ? AND status IN ('done', 'failed', 'canceled')`,
     )
-    .run(round + 1, prompt, JSON.stringify(turns), ts, id, actor.ws, actor.person, round);
+    .run(round + 1, prompt, JSON.stringify(turns), model, ts, id, actor.ws, actor.person, round);
   if (!up.changes) throw new CrewError('still_running', 409);
   const task = await getTask(actor, id);
   if (!task) throw new CrewError('not_found', 404);
@@ -691,7 +759,7 @@ export async function deleteTask(actor: CrewActor, id: string): Promise<void> {
  * Abre el pull request con los cambios de la tarea, con el token de la cuenta de GitHub de la dueña. Si ya está
  * abierto y un seguimiento dejó cambios nuevos, los sube como un commit más a la misma rama.
  */
-export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: boolean } = {}): Promise<TaskDto> {
+export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: boolean; title?: string; body?: string; message?: string } = {}): Promise<TaskDto> {
   const row = await readable(actor, id, true);
   const round = Number(row.round) || 0;
   if (row.pr_url && round <= (Number(row.pr_round) || 0)) throw new CrewError('pr_exists', 409);
@@ -704,7 +772,7 @@ export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: b
   const issue = row.track_issue_id
     ? ((await db().prepare('SELECT identifier FROM track_issues WHERE id = ?').get(row.track_issue_id)) as { identifier: string } | undefined)
     : undefined;
-  const body = prBodyFor({ prompt: row.prompt, agent: row.agent, branch: row.branch, baseBranch: row.base_branch, closes: issue?.identifier });
+  const body = prBodyFor({ prompt: row.prompt, agent: row.agent, branch: row.branch, baseBranch: row.base_branch, closes: issue?.identifier, ghIssue: row.gh_issue == null ? null : Number(row.gh_issue), text: opts.body });
   if (row.pr_url) {
     // Ya hay PR: los cambios de los seguimientos van como un commit nuevo en la misma rama.
     const pushed = await pushToBranch(open(conn.token), {
@@ -712,7 +780,7 @@ export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: b
       baseSha: row.base_sha,
       branch: row.branch,
       parentSha: row.pr_sha,
-      message: titleFromPrompt(row.follow_up || row.title),
+      message: cleanCommitMessage(opts.message) || titleFromPrompt(row.follow_up || row.title),
       files,
     });
     await db()
@@ -725,7 +793,7 @@ export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: b
     baseBranch: row.base_branch,
     baseSha: row.base_sha,
     branch: row.branch,
-    title: row.title,
+    title: cleanPrTitle(opts.title) || row.title,
     body,
     files,
     draft: opts.draft === true,
@@ -736,6 +804,64 @@ export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: b
   return taskDto((await loadRow(actor.ws, id))!, actor);
 }
 
+/** ¿Se puede redactar el PR con el modelo? Con la IA de la suite, o siempre con el corredor de prueba. */
+export function prTextAvailable(): boolean {
+  return crewFake() || aiEnabled();
+}
+
+const prTextSchema = z.object({ title: z.string(), body: z.string() });
+
+/**
+ * Redacta con el modelo el título y la descripción del PR (o, con el PR abierto y cambios nuevos, el mensaje del commit
+ * que los sube) a partir del diff guardado y los pedidos. Solo la dueña. No escribe en la base ni en GitHub: lo
+ * redactado vuelve al navegador para que la persona lo revise antes de abrir o subir. Lo consume la IA de la suite
+ * (cuota y registro de uso del workspace, como el resto de las funciones de IA).
+ */
+export async function draftTaskPrText(actor: CrewActor, id: string): Promise<PrTextDraft> {
+  const row = await readable(actor, id, true);
+  const round = Number(row.round) || 0;
+  if (row.pr_url && round <= (Number(row.pr_round) || 0)) throw new CrewError('pr_exists', 409);
+  if (row.status !== 'done') throw new CrewError('not_done', 409);
+  const res = (await db().prepare('SELECT patch, files FROM crew_task_results WHERE task_id = ? AND workspace_id = ?').get(id, actor.ws)) as
+    | { patch: string; files: string }
+    | undefined;
+  let files: Array<{ path: string; status: string }> = [];
+  try {
+    files = (JSON.parse(res?.files ?? '[]') as ChangedFile[]).map((f) => ({ path: String(f.path), status: String(f.status) }));
+  } catch {
+    files = [];
+  }
+  if (!files.length) throw new CrewError('no_changes', 400);
+  const kind = row.pr_url ? 'commit' : 'pr';
+  const ctx = { kind, request: row.prompt, followUp: kind === 'commit' ? row.follow_up || '' : '', files, patch: res?.patch ?? '' } as const;
+  if (crewFake()) return fakePrText(ctx);
+  let raw: { title: string; body: string };
+  try {
+    const out = await aiGenerateObject({
+      workspaceId: actor.ws,
+      feature: 'crew_pr_text',
+      instructions: prTextInstructions(kind),
+      prompt: prTextPrompt(ctx),
+      schema: prTextSchema,
+      schemaName: kind === 'commit' ? 'commit_message' : 'pull_request',
+      maxOutputTokens: 1200,
+      timeoutMs: 45_000,
+    });
+    raw = out.object;
+  } catch (err) {
+    if (err instanceof AiError) {
+      if (err.code === 'quota_exceeded') throw new CrewError('ai_quota', 402);
+      if (err.code === 'rate_limited') throw new CrewError('rate_limited', 429);
+      throw new CrewError('ai_disabled', 400);
+    }
+    throw new CrewError('draft_failed', 502);
+  }
+  // El diff guardado ya pasó por redact(); lo que redacta el modelo también, por si arma algo con forma de token.
+  const draft = cleanPrDraft(kind, { title: redact(raw.title, []), body: redact(raw.body, []) });
+  if (!draft) throw new CrewError('draft_failed', 502);
+  return draft;
+}
+
 /** Una persona sale del workspace: sus tareas (y sus VMs) se van con ella. */
 export async function removePersonTasks(ws: string, person: string): Promise<void> {
   const rows = (await db()
@@ -744,4 +870,5 @@ export async function removePersonTasks(ws: string, person: string): Promise<voi
   for (const r of rows) if (isActive(r.status)) await stopRun({ sandboxName: r.sandbox_name });
   await db().prepare('DELETE FROM crew_task_results WHERE task_id IN (SELECT id FROM crew_tasks WHERE workspace_id = ? AND person_id = ?)').run(ws, person);
   await db().prepare('DELETE FROM crew_tasks WHERE workspace_id = ? AND person_id = ?').run(ws, person);
+  await db().prepare('DELETE FROM crew_prefs WHERE workspace_id = ? AND person_id = ?').run(ws, person);
 }

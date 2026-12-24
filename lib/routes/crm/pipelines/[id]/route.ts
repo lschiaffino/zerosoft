@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
-import { deletePipeline, renamePipeline, setPipelineAccess, setPipelineRules } from '@/lib/crm';
+import { deletePipeline, renamePipeline, setPipelineAccess, setPipelineCloseDateAuto, setPipelineCloseDateClearOnReopen, setPipelineRules } from '@/lib/crm';
 import { pipelineRenameSchema } from '@/lib/crm-schema';
 import { crmError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 import { logCrmAudit } from '@/lib/crm-audit';
@@ -18,7 +18,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const parsed = pipelineRenameSchema.safeParse(body);
   if (!parsed.success) return invalidBody(parsed.error);
 
-  const { name, skipRule, backRule, createRule, editRule, accessRule } = parsed.data;
+  const { name, skipRule, backRule, createRule, editRule, accessRule, closeDateAuto, closeDateClearOnReopen } = parsed.data;
   // Renombrar el pipeline y cambiar sus reglas es configuración compartida: solo owners y admins, como en HubSpot.
   if (!isWorkspaceAdmin(user)) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   let pipeline = name !== undefined ? await renamePipeline(user.id, params.id, name) : null;
@@ -33,6 +33,8 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   }
   // Quién ve el pipeline (null = todos): personas y equipos de venta del workspace.
   if (accessRule !== undefined) pipeline = await setPipelineAccess(user.id, params.id, accessRule);
+  if (closeDateAuto !== undefined) pipeline = await setPipelineCloseDateAuto(user.id, params.id, closeDateAuto);
+  if (closeDateClearOnReopen !== undefined) pipeline = await setPipelineCloseDateClearOnReopen(user.id, params.id, closeDateClearOnReopen);
   if (!pipeline) return notFound();
   await logCrmAudit(user, 'settings.pipeline_updated', { entity: 'deals', target: (pipeline as { name?: string }).name ?? '', headers: req.headers });
   return NextResponse.json(pipeline);

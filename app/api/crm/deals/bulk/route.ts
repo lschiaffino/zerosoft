@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { sessionViewer, writableIds } from '@/lib/crm-record-access';
 import { fieldAccessFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { z } from 'zod';
 import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
@@ -61,13 +62,15 @@ export async function POST(req: NextRequest) {
       if (restricted.has(field.slice(7))) return crmError(403, 'field_readonly');
     }
     // Cambiar la etapa en masa cumple las reglas del pipeline (salvo owners y admins).
-    const res = await bulkSetProperty(user.id, 'deal', ids, field, value, actor, user.actingUser?.id ?? user.id, {
+    // Solo los que la persona puede editar (CRM › Ajustes › Acceso); el resto se cuenta como sin permiso.
+    const editIds = await writableIds(sessionViewer(user), 'edit', 'crm_deals', ids);
+    const res = await bulkSetProperty(user.id, 'deal', editIds, field, value, actor, user.actingUser?.id ?? user.id, {
       pipelineRules: !isWorkspaceAdmin(user),
       ...(isWorkspaceAdmin(user) ? {} : { lockedFor: realUserId(user) }),
     });
     if (!res.ok) return crmError(400, res.code);
     await logBulkEdit(user, 'deals', field, res.count, req.headers);
-    return NextResponse.json({ count: res.count, failed: res.failed, blocked: res.blocked });
+    return NextResponse.json({ count: res.count, failed: res.failed, blocked: res.blocked, noAccess: ids.length - editIds.length });
   }
   // Borrar en masa es solo para admins.
   if (!isWorkspaceAdmin(user)) return forbidden();

@@ -194,6 +194,19 @@ const stageRule = z.object({
 const stageEditRule = z.object({
   stageIds: z.array(id).max(100).default([]),
   people: z.array(id).max(200).default([]),
+  /** Equipos de venta: sus miembros también editan en las etapas elegidas. */
+  teams: z.array(id).max(200).default([]),
+  /** Etapas con su propia lista de quién edita (en vez de la común). */
+  byStage: z
+    .record(
+      id,
+      z.object({
+        people: z.array(id).max(200).default([]),
+        teams: z.array(id).max(200).default([]),
+      }),
+    )
+    .refine((v) => Object.keys(v).length <= 100, { message: 'too_many_stages' })
+    .optional(),
 });
 
 /** Quién ve el pipeline (lib/crm-pipeline-rules.ts): null = todos; si no, las personas y equipos de venta elegidos. */
@@ -213,10 +226,16 @@ export const pipelineRenameSchema = z
     createRule: stageRule.optional(),
     editRule: stageEditRule.optional(),
     accessRule: pipelineAccessRule.optional(),
+    /** La fecha de cierre pasa a hoy al ganar o perder un deal (lib/crm-deal-close.ts). */
+    closeDateAuto: z.boolean().optional(),
+    /** Al reabrir un deal se borra su fecha de cierre (lib/crm-deal-close.ts). */
+    closeDateClearOnReopen: z.boolean().optional(),
   })
   .refine(
     (v) =>
       v.name !== undefined ||
+      v.closeDateAuto !== undefined ||
+      v.closeDateClearOnReopen !== undefined ||
       v.skipRule !== undefined ||
       v.backRule !== undefined ||
       v.createRule !== undefined ||
@@ -432,12 +451,17 @@ export const listFilterSchema = z.object({
   filters: z.array(filterRuleSchema).max(20).optional(),
   /** all = se cumplen todas (AND); any = alcanza con una (OR). */
   match: z.enum(['all', 'any']).optional(),
+  /** Grupos anidados: cada grupo es un ítem más (unido con `match`) y une sus reglas con su propio Y u O. */
+  groups: z
+    .array(z.object({ filters: z.array(filterRuleSchema).min(1).max(20), match: z.enum(['all', 'any']).optional() }))
+    .max(10)
+    .optional(),
 });
 
 export const listCreateSchema = z.object({
   name,
   /** Objeto de la lista (como los segmentos de HubSpot); no cambia después de crearla. */
-  entity: z.enum(['contacts', 'companies', 'deals']).optional(),
+  entity: z.enum(['contacts', 'companies', 'deals', 'tickets', 'leads']).optional(),
   kind: z.enum(['static', 'dynamic']).optional(),
   filter: listFilterSchema.optional(),
   /** Carpeta de la lista (lib/crm-list-folders.ts); null = sin carpeta. */
@@ -562,9 +586,11 @@ export const associationSchema = z.object({
    * clave de fábrica o `custom:<id>` (lib/crm-assoc-labels.ts lo valida).
    */
   label: z.string().trim().max(80).nullish(),
+  /** Varias etiquetas (como HubSpot): reemplaza la lista entera ([] = ninguna); gana sobre `label`. */
+  labels: z.array(z.string().trim().min(1).max(80)).max(10).nullish(),
 });
 
-export const associationRemoveSchema = associationSchema.omit({ primary: true, label: true });
+export const associationRemoveSchema = associationSchema.omit({ primary: true, label: true, labels: true });
 
 // ---------- Tags ----------
 
@@ -867,7 +893,27 @@ export type ImportCompaniesPayload = z.infer<typeof importCompaniesSchema>;
 
 // ---------- Equipos, visibilidad, round-robin y cuotas (bloque 5) ----------
 
-export const visibilitySchema = z.object({ visibility: z.enum(['all', 'mine', 'team']) });
+export const visibilitySchema = z
+  .object({
+    visibility: z.enum(['all', 'mine', 'team']).optional(),
+    /** Qué editan y qué borran los members (lib/crm-record-access.ts); nunca más que lo que ven. */
+    edit: z.enum(['all', 'team', 'mine', 'none']).optional(),
+    delete: z.enum(['all', 'team', 'mine', 'none']).optional(),
+  })
+  .refine((v) => v.visibility !== undefined || v.edit !== undefined || v.delete !== undefined, { message: 'empty' });
+
+/**
+ * Excepción de acceso de una persona (lib/crm-member-access.ts): cada nivel es
+ * opcional y null vuelve al de todos los members.
+ */
+export const memberAccessSchema = z
+  .object({
+    personId: z.string().min(1).max(200),
+    visibility: z.enum(['all', 'mine', 'team']).nullable().optional(),
+    edit: z.enum(['all', 'team', 'mine', 'none']).nullable().optional(),
+    delete: z.enum(['all', 'team', 'mine', 'none']).nullable().optional(),
+  })
+  .refine((v) => v.visibility !== undefined || v.edit !== undefined || v.delete !== undefined, { message: 'empty' });
 
 export const salesTeamCreateSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -875,7 +921,10 @@ export const salesTeamCreateSchema = z.object({
   /** Equipo de venta padre; null lo deja de primer nivel. */
   parentId: id.nullable().optional(),
 });
-export const salesTeamUpdateSchema = salesTeamCreateSchema.partial();
+export const salesTeamUpdateSchema = salesTeamCreateSchema.partial().extend({
+  /** Personas (miembros del equipo) para las que este pasa a ser su equipo principal. */
+  primaryFor: z.array(id).max(200).optional(),
+});
 
 export const assignmentRuleSchema = z.object({
   enabled: z.boolean(),
@@ -1032,3 +1081,22 @@ export const propertyOptionsSchema = z.discriminatedUnion('action', [
   }),
   z.object({ action: z.literal('reorder'), property: optionProperty, values: z.array(optionValue).min(1).max(100) }),
 ]);
+
+const propertyGroupEntity = z.enum(['contacts', 'companies', 'deals', 'leads', 'tickets']);
+
+/** Grupos de propiedades (lib/crm-property-groups.ts): renombrar o mover un lugar (una cosa por vez). */
+export const propertyGroupPatchSchema = z
+  .object({
+    entity: propertyGroupEntity,
+    name: z.string().trim().min(1).max(80),
+    rename: z.string().trim().min(1).max(80).optional(),
+    move: z.enum(['up', 'down']).optional(),
+  })
+  .refine((v) => (v.rename === undefined) !== (v.move === undefined), { message: 'one_action' });
+
+/** Borrar un grupo: sus propiedades pasan a `moveTo` (otro grupo) o quedan sin grupo. */
+export const propertyGroupDeleteSchema = z.object({
+  entity: propertyGroupEntity,
+  name: z.string().trim().min(1).max(80),
+  moveTo: z.string().trim().max(80).optional(),
+});

@@ -527,6 +527,8 @@
 .tp-plan-topbar .tp-crumbs { flex-wrap: nowrap; min-width: 0; }
 .tp-plan-topbar .tp-crumbs > :not(.tp-crumb-current) { flex: none; }
 .tp-more { flex: none; }
+/* Estrella de favoritos y ⋯ juntos a la derecha de la miga de pan. */
+.tp-topbar-actions { display: inline-flex; align-items: center; gap: 2px; flex: none; }
 .tp-plan-icon { align-items: center; justify-content: center; width: 32px; height: 32px; flex: none; padding: 0; font-size: 1.375rem; line-height: 1; color: var(--brand-gray-1); background: transparent; border: 1px solid transparent; border-radius: var(--radius-1); cursor: pointer; }
 .tp-plan-icon:hover { background: var(--ui-hover); }
 .tp-plan-icon:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
@@ -595,7 +597,9 @@
 .tp-slack-actions .ui-help, .tp-side-slack .ui-help { margin: 0; }
 .tp-slack-actions .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-slack-error { color: var(--bad-ink); }
+/* Las reacciones de un update y de sus comentarios van alineadas con el texto (sin la sangría del avatar de los comentarios de issues). */
 .tp-reactions { margin-top: 2px; }
+.track-reactions.tp-reactions { padding-left: 0; }
 
 @media (max-width: 767px) {
   .tp-plans-table .tp-row { grid-template-columns: minmax(0, 1fr) auto; }

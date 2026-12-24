@@ -32,9 +32,10 @@ import {
   type FilterFieldType,
   type FilterModel,
   type FilterRule,
+  type NestedFilter,
 } from './crm-filter-model';
 
-export type { FilterCond, FilterFieldType, FilterModel, FilterRule };
+export type { FilterCond, FilterFieldType, FilterModel, FilterRule, NestedFilter };
 
 export interface AdvancedFieldDef {
   /** Expresión SQL ya aliaseada; sale solo de nuestros mapas internos (nunca del usuario). */
@@ -91,6 +92,8 @@ export interface SqlCondition {
 export const CUSTOM_NAME = /^[A-Za-z0-9_\-]{1,100}$/;
 
 const ALIAS_ENTITY: Record<string, TagEntity> = { c: 'contact', co: 'company', d: 'deal' };
+/** Objeto de las listas estáticas de cada alias que guarda sus miembros en crm_list_records (los contactos van en crm_list_members). */
+const LIST_ALIAS_ENTITY: Record<string, string> = { co: 'companies', d: 'deals', t: 'tickets', l: 'leads' };
 
 const NUMBER_SQL: Record<string, string> = { eq: '=', neq: '!=', gt: '>', gte: '>=', lt: '<', lte: '<=' };
 
@@ -339,10 +342,10 @@ export function compileRule(ctx: FilterContext, rule: FilterCond): SqlCondition 
     const f = followingSql(alias, entity, ctx.viewerId);
     return { sql: op === 'true' ? f.sql : `NOT (${f.sql})`, args: f.args };
   }
-  // Miembro de una lista estática de su objeto (contactos, empresas o deals).
+  // Miembro de una lista estática de su objeto (contactos, empresas, deals, tickets o leads).
   if (rule.f === 'list') {
     if ((op !== 'is' && op !== 'isnot') || !values.length) return null;
-    const listEntity = alias === 'co' ? 'companies' : alias === 'd' ? 'deals' : null;
+    const listEntity = LIST_ALIAS_ENTITY[alias] ?? null;
     let cond: string;
     if (alias === 'c') {
       cond = `EXISTS (SELECT 1 FROM crm_list_members xlm JOIN crm_lists xl ON xl.id = xlm.list_id
@@ -576,13 +579,36 @@ export function appendAdvancedFilters(
   args: Array<string | number>,
   alias: string,
   fields: Record<string, AdvancedFieldDef>,
-  filters: FilterCond[] | FilterModel | undefined,
+  filters: FilterCond[] | FilterModel | NestedFilter | undefined,
   customTypes?: Record<string, FilterFieldType>,
   match: 'all' | 'any' = 'all',
   env: FilterEnv & { strictCustom?: boolean } = {},
 ): void {
   if (!filters) return;
   const ctx: FilterContext = { alias, fields, customTypes, ...env };
+  // Lista dinámica con grupos anidados: cada regla y cada grupo es un ítem, unidos con Y u O.
+  if (!Array.isArray(filters) && 'nested' in filters) {
+    const items: string[] = [];
+    const itemArgs: Array<string | number> = [];
+    for (const rule of filters.rules.slice(0, MAX_GROUP_RULES)) {
+      const cond = compileRule(ctx, rule);
+      if (!cond) continue;
+      items.push(`(${cond.sql})`);
+      itemArgs.push(...cond.args);
+    }
+    for (const group of filters.groups) {
+      const sub: string[] = [];
+      const subArgs: Array<string | number> = [];
+      appendAdvancedFilters(sub, subArgs, alias, fields, group.rules, customTypes, group.match, env);
+      if (!sub.length) continue;
+      items.push(`(${sub[0]})`);
+      itemArgs.push(...subArgs);
+    }
+    if (!items.length) return;
+    where.push(items.length === 1 ? items[0] : `(${items.join(filters.match === 'any' ? ' OR ' : ' AND ')})`);
+    args.push(...itemArgs);
+    return;
+  }
   // La lista plana "cualquiera" puede traer más reglas que el tope de grupos: se compila regla por regla.
   if (Array.isArray(filters) && match === 'any') {
     const conds: string[] = [];

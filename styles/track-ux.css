@@ -2317,6 +2317,11 @@ a.track-issue-link .track-status-glyph {
 }
 
 @media (max-width: 599px) {
+  /* En el teléfono la búsqueda ocupa su línea entera (antes compartía con Vistas guardadas y
+     Display y el texto de ayuda quedaba en "Bu…"); los botones pasan a la línea de abajo. */
+  /* row-gap: los botones (28px de alto) necesitan aire contra la búsqueda de arriba para tocarlos. */
+  .track-filter-search { flex-wrap: wrap; justify-content: flex-end; row-gap: 10px; }
+  .track-filter-search > .track-search { flex: 1 1 100%; }
   .track-filter-search .track-display {
     flex-shrink: 0;
   }
@@ -2749,3 +2754,85 @@ dialog.ui-drawer.track-drawer.track-shortcuts-help { width: min(420px, 100vw); }
 }
 .track-kbd-sep { font-size: 0.75rem; color: var(--brand-gray-2); }
 .track-shortcuts-empty { margin: 8px 0; color: var(--brand-gray-2); font-size: 0.875rem; }
+
+/* Favoritos del sidebar: se arrastran para reordenarlos (la línea de .is-drop-before/after marca dónde caen). */
+.track-branch-fav[draggable='true'] { cursor: grab; }
+.track-branch-fav.is-dragging { opacity: 0.5; }
+
+/* Página de un label (como Linear): migas, punto de color, nombre y estrella en una línea. */
+.track-label-page-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.track-label-page-head .tp-crumbs { flex: none; flex-wrap: nowrap; }
+.track-label-page-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.track-label-page-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* En Ajustes, el número de issues de un label lleva a su página. */
+.track-label-issues-link { text-decoration: none; }
+.track-label-issues-link:hover { color: var(--ink); text-decoration: underline; }
+.track-label-issues-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Carpetas de Favoritos (como Linear): cabecera con "+", carpeta que se pliega, favoritos adentro con sangría. */
+.track-branch-fav-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-right: 2px; }
+.track-branch-fav-head .track-branch-fav-title { flex: 1; min-width: 0; margin: 0; }
+/* En su propia sección (antes de "Your teams"): el título como el de las otras secciones y la lista con la sangría de los teams. */
+.track-branch-favs.is-section .track-branch-fav-head { align-items: flex-end; }
+.track-branch-favs.is-section > .docs-tree { padding: 2px 0 6px 8px; }
+/* El "+" y el ⋯ ocupan su lugar siempre (el título no salta al pasar); se ven al pasar o enfocar. */
+.track-branch-new-folder,
+.track-branch .track-branch-fav .track-branch-fav-actions { display: inline-flex; opacity: 0; transition: opacity var(--ui-dur) var(--ease); }
+.track-branch-fav-head:hover .track-branch-new-folder,
+.track-branch-new-folder:focus-visible,
+.track-branch .track-branch-fav:hover .track-branch-fav-actions,
+.track-branch .track-branch-fav:focus-within .track-branch-fav-actions,
+.track-branch .track-branch-fav-actions:has([aria-expanded='true']) { opacity: 1; }
+.track-branch-new-folder { width: 22px; height: 22px; }
+@media (hover: none) {
+  .track-branch-new-folder,
+  .track-branch .track-branch-fav .track-branch-fav-actions { opacity: 1; }
+}
+.track-branch-folder-toggle { padding-left: 0; border: 0; background: none; font: inherit; font-size: 0.875rem; font-weight: 500; text-align: left; cursor: pointer; }
+.track-branch-folder-chevron { display: inline-flex; flex: 0 0 20px; align-items: center; justify-content: center; width: 20px; height: 20px; color: var(--dim); }
+.track-branch-folder-chevron svg { transition: transform var(--ui-dur) var(--ease); }
+.track-branch-folder-chevron.open svg { transform: rotate(90deg); }
+.track-branch-folder-children { margin: 0; padding: 0; }
+.track-branch-folder-children .docs-tree-row { --d: 1; }
+.track-branch-folder-empty { padding: 4px 8px 4px calc(var(--indent, 16px) + 30px); font-size: 0.75rem; color: var(--brand-gray-2); }
+.track-branch-folder-input {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0 2px 0 24px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-1);
+  outline: none;
+}
+.track-branch-fav.is-drop-inside { box-shadow: inset 0 0 0 2px var(--accent); }
+@media (prefers-reduced-motion: reduce) {
+  .track-branch-folder-chevron svg,
+  .track-branch-new-folder,
+  .track-branch .track-branch-fav .track-branch-fav-actions { transition: none; }
+}
+
+/* Menú de una fila de Favoritos (components/ui/ContextMenu.tsx): la hoja base vive en chat-gestures.css, que Track
+   no carga; esta es la versión recta, igual a la del CRM. Los aspectos la ajustan por role="menu". */
+.zs-ctx-menu {
+  position: fixed; z-index: var(--z-menu); display: flex; flex-direction: column; min-width: 208px; max-width: min(280px, calc(100vw - 16px)); padding: 4px;
+  overflow-y: auto; overscroll-behavior: contain; color: var(--ink); background: var(--bg); border: 1px solid var(--ink); border-radius: var(--radius-1);
+  box-shadow: 0 10px 28px var(--ui-shadow); outline: none;
+}
+.zs-ctx-item {
+  display: flex; align-items: center; gap: 12px; min-height: 34px; padding: 0 10px; text-align: left; font: inherit; font-size: 0.875rem; color: var(--ink);
+  background: transparent; border: 0; border-radius: var(--radius-1); cursor: pointer; white-space: nowrap;
+}
+.zs-ctx-item:hover, .zs-ctx-item:focus-visible, .zs-ctx-item:focus, .zs-ctx-item[aria-expanded='true'] { background: var(--ui-hover); outline: none; }
+.zs-ctx-item.has-divider { margin-top: 5px; position: relative; }
+.zs-ctx-item.has-divider::before { content: ''; position: absolute; left: -4px; right: -4px; top: -3px; border-top: 1px solid var(--line); }
+.zs-ctx-item.is-danger { color: var(--bad-ink); }
+.zs-ctx-icon { display: inline-flex; flex: none; width: 16px; justify-content: center; color: var(--dim); }
+.zs-ctx-item.is-danger .zs-ctx-icon { color: inherit; }
+.zs-ctx-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.zs-ctx-chevron { flex: none; color: var(--brand-gray-2); }
+@media (pointer: coarse), (max-width: 640px) { .zs-ctx-item { min-height: 44px; } }

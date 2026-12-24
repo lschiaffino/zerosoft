@@ -14,7 +14,7 @@ test.describe.configure({ timeout: 300_000 });
 
 const FIRST_MS = 60_000;
 const uid = () => Math.random().toString(36).slice(2, 8);
-const ORDER = ['reply', 'react', 'star', 'pin', 'forward', 'copy', 'replyPrivately', 'messageSender', 'report', 'hide', 'delete', 'select'];
+const ORDER = ['reply', 'react', 'star', 'pin', 'forward', 'copy', 'replyPrivately', 'messageSender', 'report', 'delete', 'select'];
 
 async function sql(statement: string, args: Array<string | number> = []): Promise<Array<Record<string, unknown>>> {
   const db = e2eDb();
@@ -100,7 +100,9 @@ for (const width of [1280, 390]) {
       // Lo de WhatsApp en ese orden (Lines suma debajo la capa del equipo: ticket y tarea).
       const wa = keys.filter((k) => ORDER.includes(k));
       expect(wa, `${name}: ${keys.join(',')}`).toEqual([...wa].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)));
-      for (const k of ['reply', 'copy', 'replyPrivately', 'messageSender', 'report', 'hide', 'select']) expect(keys, name).toContain(k);
+      for (const k of ['reply', 'copy', 'replyPrivately', 'messageSender', 'report', 'delete', 'select']) expect(keys, name).toContain(k);
+      // Un solo "Borrar", como WhatsApp Web: para mí o para todos se elige en el diálogo.
+      for (const k of ['hide', 'deleteAll']) expect(keys, name).not.toContain(k);
       // Una raya al empezar cada sección: responder en privado y reportar; ninguna dentro de la primera.
       const divided = items.filter((i) => i.divider).map((i) => i.key);
       expect(divided, name).toContain('replyPrivately');

@@ -14,11 +14,13 @@ import EmptyState from '@/components/ui/EmptyState';
 import { MarkdownView } from '@/components/track/MarkdownView';
 import type { InitiativeSummary } from '@/lib/track-initiatives';
 import type { PlanSummary } from '@/lib/track-plans';
-import { INITIATIVE_STATUSES, type InitiativeStatus } from '@/lib/track-planning-schema';
+import { INITIATIVE_STATUSES, UPDATE_CADENCES, type InitiativeStatus } from '@/lib/track-planning-schema';
 import { api, fmtDay, HealthDot, LoadingRows, Modal, PlanStatusIcon, ProgressBar, personName, type Person } from './shared';
 import { NewPlanModal, type PlansMeta } from './PlansList';
 import { projectPath } from '@/lib/track-routes';
 import TitleInput from '@/components/ui/TitleInput';
+import FavoriteStar from './FavoriteStar';
+import { NEW_INITIATIVE_EVENT } from './NewInitiativeButton';
 
 /** Initiatives: lista con salud, plans activos (color por salud), responsable, fecha y progreso. */
 export function InitiativesList() {
@@ -48,13 +50,15 @@ export function InitiativesList() {
     void load();
   }, [load]);
 
+  // "Nueva initiative" vive en la cabecera de la página (NewInitiativeButton), como en Projects.
+  useEffect(() => {
+    const onNew = () => setCreating(true);
+    window.addEventListener(NEW_INITIATIVE_EVENT, onNew);
+    return () => window.removeEventListener(NEW_INITIATIVE_EVENT, onNew);
+  }, []);
+
   return (
     <>
-      <div className="tp-toolbar">
-        <button type="button" className="btn btn-sm btn-primary tp-toolbar-end" onClick={() => setCreating(true)} data-testid="tp-new-initiative">
-          {t('initiatives.new')}
-        </button>
-      </div>
       {rows === null ? (
         <LoadingRows />
       ) : failed ? (
@@ -351,17 +355,22 @@ export function InitiativePage({ initiativeId, panel = false }: { initiativeId: 
   return (
     <div className="tp-plan" data-testid="tp-initiative-page">
       <div className="tp-plan-main">
-        <nav className="tp-crumbs" aria-label={t('initiatives.title')}>
-          <Link href="/app/track/initiatives">{t('initiatives.title')}</Link>
-          {ini.parent_id && (
-            <>
-              <span aria-hidden="true">›</span>
-              <Link href={`/app/track/initiatives/${ini.parent_id}`}>{ini.parent_name}</Link>
-            </>
-          )}
-          <span aria-hidden="true">›</span>
-          <span>{ini.name}</span>
-        </nav>
+        <div className="tp-plan-topbar">
+          <nav className="tp-crumbs" aria-label={t('initiatives.title')}>
+            <Link href="/app/track/initiatives">{t('initiatives.title')}</Link>
+            {ini.parent_id && (
+              <>
+                <span aria-hidden="true">›</span>
+                <Link href={`/app/track/initiatives/${ini.parent_id}`}>{ini.parent_name}</Link>
+              </>
+            )}
+            <span aria-hidden="true">›</span>
+            <span className="tp-crumb-current">{ini.name}</span>
+          </nav>
+          <span className="tp-topbar-actions">
+            <FavoriteStar kind="initiative" id={ini.id} />
+          </span>
+        </div>
         <TitleInput
           className="tp-title-input"
           aria-label={t('initiatives.nameLabel')}
@@ -581,6 +590,50 @@ export function InitiativePage({ initiativeId, panel = false }: { initiativeId: 
                 ))}
             </select>
           </dd>
+          <dt>
+            <label htmlFor="tp-ini-p-cadence">{t('plan.reminders')}</label>
+          </dt>
+          <dd>
+            <select
+              id="tp-ini-p-cadence"
+              className="select"
+              value={ini.update_cadence}
+              onChange={(e) => void patch({ updateCadence: e.target.value })}
+              aria-describedby={ini.update_cadence !== 'off' ? 'tp-ini-p-reminders-help' : undefined}
+              data-testid="tp-ini-p-cadence"
+            >
+              {UPDATE_CADENCES.map((c) => (
+                <option key={c} value={c}>
+                  {t(`plan.cadence.${c}`)}
+                </option>
+              ))}
+            </select>
+          </dd>
+          {ini.update_cadence !== 'off' && (
+            <>
+              <dt>
+                <label htmlFor="tp-ini-p-day">{t('plan.reminderDay')}</label>
+              </dt>
+              <dd>
+                <select
+                  id="tp-ini-p-day"
+                  className="select"
+                  value={String(ini.update_day)}
+                  onChange={(e) => void patch({ updateDay: Number(e.target.value) })}
+                  data-testid="tp-ini-p-day"
+                >
+                  {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+                    <option key={d} value={d}>
+                      {t(`plan.days.${d}`)}
+                    </option>
+                  ))}
+                </select>
+                <p id="tp-ini-p-reminders-help" className="ui-help">
+                  {t('initiatives.remindersHelp')}
+                </p>
+              </dd>
+            </>
+          )}
         </dl>
         <button type="button" className="btn btn-sm btn-danger tp-danger-link" onClick={() => setConfirm(true)} data-testid="tp-initiative-delete">
           {t('initiatives.delete')}

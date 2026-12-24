@@ -6,6 +6,7 @@ import { ticketUpdateSchema } from '@/lib/crm-schema';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 import { guardCustomWrite, hiddenFieldsFor, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { auditRecordName, logCrmAudit, logRecordEdit } from '@/lib/crm-audit';
+import { guardWrite, recordWriteAccess, sessionViewer } from '@/lib/crm-record-access';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,9 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
   if (!user) return unauthorized();
   const ticket = await visibleTicket(user, id);
   if (!ticket) return notFound();
-  return NextResponse.json(redactRow(ticket, await hiddenFieldsFor(sessionFieldViewer(user), 'tickets')));
+  // Qué puede hacer con el ticket (la ficha y la vista previa quedan de solo lectura sin permiso de edición).
+  const access = await recordWriteAccess(sessionViewer(user), 'ticket', id);
+  return NextResponse.json({ ...redactRow(ticket, await hiddenFieldsFor(sessionFieldViewer(user), 'tickets')), access });
 }
 
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
@@ -33,6 +36,8 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   if (!user) return unauthorized();
   const ticket = await visibleTicket(user, id);
   if (!ticket) return notFound();
+  const denied = await guardWrite(sessionViewer(user), 'edit', 'ticket', id);
+  if (denied) return denied;
   const parsed = ticketUpdateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return invalidBody(parsed.error);
   const scope = await sessionScope(user);
@@ -54,6 +59,8 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ id: st
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!(await visibleTicket(user, id))) return notFound();
+  const denied = await guardWrite(sessionViewer(user), 'delete', 'ticket', id);
+  if (denied) return denied;
   const name = await auditRecordName(user.id, 'ticket', id);
   await deleteTicket(user.id, id, user.actingUser?.email ?? user.email);
   await logCrmAudit(user, 'delete.record', { entity: 'tickets', count: 1, target: name, headers: req.headers });

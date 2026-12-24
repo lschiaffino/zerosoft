@@ -9,6 +9,7 @@ import { Link, useRouter, usePathname } from '@/i18n/navigation';
 import { useSearchParams } from 'next/navigation';
 import QuickModal, { useKeyShortcut } from '@/components/app/QuickModal';
 import CrmIcon from './CrmIcon';
+import { useCrmLive } from './useCrmLive';
 import BulkEditControls, { type BulkEditField } from './BulkEditControls';
 import EditColumns, { useTableColumns, type ColumnDef } from './EditColumns';
 import { TASK_REPEATS, type TaskRepeat } from '@/lib/crm-task-repeat';
@@ -148,6 +149,8 @@ export default function TasksView({
 
   // Otra página o filtro: la selección no sigue.
   const rowKey = rows.map((r) => r.id).join(',');
+  // En vivo: si un compañero crea, completa o reasigna una tarea que la persona ve, la tabla se recarga sola.
+  useCrmLive({ tasks: true, ids: rows.map((r) => r.id) });
   useEffect(() => {
     setSelected(new Set());
     setConfirmingDelete(false);

@@ -21,7 +21,7 @@ import { FloatingReactPicker, ReactionChip, ReactionDetails } from '@/components
 import type { WaMessageInfo } from '@/lib/wa-receipts';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
 import type { WaReactor } from '@/lib/wa-reactions';
-import { markStuckDays } from '@/components/groups/wa/stuck-days';
+import { markScrollIntent, markStuckDays, personScrolling } from '@/components/groups/wa/stuck-days';
 import { ContactCards, DocCard, GifView, ImageView, LocationCard, MediaUnavailable, StickerMissing, VideoView, VoicePlayer } from '@/components/groups/wa/MediaParts';
 import { LottieSticker } from '@/components/groups/wa/LottieSticker';
 import { stickerView } from '@/lib/wa-lottie';
@@ -29,8 +29,9 @@ import MediaAlbum from '@/components/groups/wa/MediaAlbum';
 import { groupAlbums } from '@/lib/wa-albums';
 import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/groups/wa/Menu';
 import { orderMessageMenu } from '@/components/groups/wa/message-menu-order';
+import { withMessageMenuIcons } from '@/components/groups/wa/message-menu-icons';
 import { colorIndex, dayLabel, firstUrl, lastSeenText, localDayKey, onlyEmoji } from '@/components/groups/wa/format';
-import { ArrowDown, ArrowLeft, Ban, Bell, CheckCircle, Chevron, ClockIcon, CopyIcon, FolderIcon, Forwarded, InfoIcon, Note, FlagIcon, PinIcon, Plus, Retry, Search as SearchIcon, Smiley, StarIcon, Ticks, Trash, UserPlus } from '@/components/groups/wa/icons';
+import { ArchiveIcon, ArrowDown, ArrowLeft, Ban, Bell, ChatIcon, CheckCircle, Chevron, ClockIcon, CopyIcon, DisplayIcon, Download, FolderIcon, Forwarded, GroupIcon, HeartIcon, InfoIcon, LinkIcon, MuteIcon, Note, FlagIcon, PencilIcon, PinIcon, Plus, ReadIcon, Retry, Search as SearchIcon, Smiley, Sparkle, StarIcon, Ticks, Trash, UnreadIcon, UserPlus, VipIcon } from '@/components/groups/wa/icons';
 import { TEAM_TAB } from '../team-tab';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
 import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, type JumpToDateFn } from '@/components/groups/wa/ChatSearch';
@@ -42,6 +43,7 @@ import PinnedBar from '@/components/groups/wa/PinnedBar';
 import LeftGroupBar from '@/components/groups/wa/LeftGroupBar';
 import { SelectCheck, useMessageSelection } from '@/components/groups/wa/useMessageSelection';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import DeleteMessageDialog from '@/components/groups/wa/DeleteMessageDialog';
 import { tapClosesKeyboard } from '@/components/groups/wa/keyboard';
 import { api, longWhen } from '../api';
 import { Modal } from '../InboxDialogs';
@@ -72,7 +74,8 @@ import { AttachPreview, EmojiPicker, MediaViewer, MessageInfo, preloadChatPanels
 import type { AttachMenuHandle } from '@/components/groups/wa/AttachMenu';
 import type { ContactSource } from '@/components/groups/wa/ContactPicker';
 import type { PollDraft } from '@/components/groups/wa/PollDialog';
-import { ContactPicker, EventDialog, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from '@/components/groups/wa/lazy-dialogs';
+import { ContactPicker, EventDialog, MuteDialog, PinDialog, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from '@/components/groups/wa/lazy-dialogs';
+import type { PinDuration } from '@/lib/wa-pins';
 import type { EventDraft } from '@/lib/wa-event';
 import type { WaEventResponse } from '@/lib/wa-event-rsvps';
 import PollCard from '@/components/groups/wa/PollCard';
@@ -239,6 +242,9 @@ const WaConversation = forwardRef<
   const [deletingSel, setDeletingSel] = useState(false);
   // "Reportar" (menú de un mensaje recibido): el mensaje y si está en curso.
   const [reporting, setReporting] = useState<MessageDto | null>(null);
+  // El diálogo de "Borrar" de un mensaje (para mí o, si se puede, para todos), como WhatsApp Web.
+  const [deleteAsk, setDeleteAsk] = useState<{ m: MessageDto; forEveryone: boolean } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [reportBusy, setReportBusy] = useState(false);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const [atBottom, setAtBottom] = useState(true);
@@ -273,6 +279,9 @@ const WaConversation = forwardRef<
   // Menú + de WhatsApp: contacto y encuesta (diálogos compartidos con Lines) y sticker nuevo.
   const [contactOpen, setContactOpen] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
+  const [muteOpen, setMuteOpen] = useState(false);
+  // Fijar un mensaje: el cuadro de cuánto dura (24 horas, 7 o 30 días, como WhatsApp).
+  const [pinAsk, setPinAsk] = useState<MessageDto | null>(null);
   const [eventOpen, setEventOpen] = useState(false);
   /** Encuesta o tarjetas de contacto: '' si salió; si no, el código de error (el diálogo lo muestra). */
   const sendCard = async (card: { poll: PollDraft } | { contacts: Array<{ name: string; phone: string }> } | { event: EventDraft }): Promise<string> => {
@@ -506,6 +515,8 @@ const WaConversation = forwardRef<
     anchor.capture();
     setAtBottom(isAtBottom(el));
     markStuckDays(el);
+    // Solo mientras la persona desplaza: abrir el chat abajo de todo no la muestra (components/groups/wa/stuck-days.ts).
+    if (!personScrolling(el)) return;
     el.classList.add('is-scrolling');
     if (scrollIdle.current) clearTimeout(scrollIdle.current);
     // Al quedar quieta se vuelve a mirar (una foto que terminó de cargar corre los días sin scroll) y la pegada se va.
@@ -736,7 +747,7 @@ const WaConversation = forwardRef<
         items.push({ key: 'retry', label: w('retry'), onSelect: () => retryInboxText(m.id) });
         items.push({ key: 'remove', label: w('removeUnsent'), danger: true, onSelect: () => discardInboxText(m.id) });
       }
-      return items;
+      return withMessageMenuIcons(items);
     }
     const items: MenuItem[] = [];
     // El orden y las rayas, iguales a Lines, los pone orderMessageMenu (components/groups/wa/message-menu-order.ts).
@@ -766,9 +777,9 @@ const WaConversation = forwardRef<
     if (!m.revoked && m.mediaType !== 'system') items.push({ key: 'select', label: gw('select'), onSelect: () => setSelecting(new Set([m.id])) });
     // Reportar lo que mandó otra persona, como WhatsApp (una vez; después queda la banderita).
     if (!m.fromMe && !m.revoked && m.mediaType !== 'system' && !m.meta?.reported) items.push({ key: 'report', label: gw('report.action'), onSelect: () => setReporting(m) });
-    items.push({ key: 'hide', label: w('deleteForMe'), danger: true, onSelect: () => void act(m, { action: 'hide' }) });
-    if (canDeleteAll(m)) items.push({ key: 'deleteAll', label: w('deleteForEveryone'), danger: true, onSelect: () => void act(m, {}, 'DELETE') });
-    return orderMessageMenu(items);
+    // Un solo "Borrar", como WhatsApp Web (y Lines): el diálogo ofrece "Borrar para mí" y, si se puede, "Borrar para todos".
+    items.push({ key: 'delete', label: gw('deleteMessage.action'), danger: true, onSelect: () => setDeleteAsk({ m, forEveryone: canDeleteAll(m) }) });
+    return withMessageMenuIcons(orderMessageMenu(items));
   };
 
   // Selección ("Reenviar" o "Seleccionar" en un mensaje, o toque largo y tocar otros, como WhatsApp): tocar un mensaje lo suma o lo saca.
@@ -791,9 +802,14 @@ const WaConversation = forwardRef<
   };
   // Fijar (hasta 3, como WhatsApp): la franja de arriba del chat. En WhatsApp también si el proveedor puede.
   const pinned = detail.pinned ?? [];
-  const togglePin = async (m: MessageDto) => {
+  // Fijar abre "cuánto dura"; desfijar va directo.
+  const togglePin = async (m: MessageDto, duration?: PinDuration) => {
     const on = !m.pinnedAt;
-    const r = await api<{ inWhatsApp?: boolean }>(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: { action: on ? 'pin' : 'unpin' } });
+    if (on && !duration) {
+      setPinAsk(m);
+      return;
+    }
+    const r = await api<{ inWhatsApp?: boolean }>(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: on ? { action: 'pin', duration } : { action: 'unpin' } });
     if (!r.ok) {
       onError(r.data.error ?? 'generic');
       return;
@@ -964,12 +980,14 @@ const WaConversation = forwardRef<
   };
 
   const mo = useTranslations('inbox.more');
+  // Con íconos y el mismo orden de ideas que el ⋯ de Lines (ChatThread): chat, estado, IA y herramientas, aspecto.
   const headMenu: MenuItem[] = [
-    { key: 'info', label: group ? w('groupInfo') : w('contactInfo'), onSelect: props.onToggleInfo },
+    { key: 'info', glyph: <InfoIcon size={18} />, label: group ? w('groupInfo') : w('contactInfo'), onSelect: props.onToggleInfo },
     // También en el menú: en el teléfono la lupa no entra en la cabecera.
-    { key: 'search', label: gw('chatSearch.open'), onSelect: () => setSearchOpen(true) },
+    { key: 'search', glyph: <SearchIcon size={18} />, label: gw('chatSearch.open'), onSelect: () => setSearchOpen(true) },
     {
       key: 'copyLink',
+      glyph: <LinkIcon size={18} />,
       label: t('rowMenu.copyLink'),
       onSelect: () =>
         void navigator.clipboard?.writeText(inboxThreadUrl(thread.id)).then(
@@ -977,39 +995,38 @@ const WaConversation = forwardRef<
           () => onError('generic'),
         ),
     },
-    { key: 'followUp', label: t('actions.followUp'), onSelect: () => onAction('followUp') },
-    { key: 'move', label: t('actions.move'), onSelect: () => onAction('move') },
-    { key: 'notes', label: t('actions.notes'), onSelect: openNotes },
-    { key: 'team', label: t('team.open'), onSelect: openTeam },
-    { key: 'rename', label: t('actions.rename'), onSelect: () => setRenaming(thread.title) },
-    { key: 'unread', label: thread.unread ? mo('read') : mo('unread'), divider: true, onSelect: () => onAction('unread') },
-    { key: 'pin', label: thread.pinned ? mo('unpin') : mo('pin'), onSelect: () => onAction('pin') },
-    { key: 'favorite', label: thread.favorite ? mo('unfavorite') : mo('favorite'), onSelect: () => onAction('favorite') },
-    ...(!group && thread.handle ? [{ key: 'vip', label: thread.vip ? mo('unvip') : mo('vip'), onSelect: () => onAction('vip') }] : []),
-    { key: 'archive', label: thread.archived || thread.done ? t('actions.unarchive') : t('actions.archive'), onSelect: () => onAction(thread.archived || thread.done ? 'unarchive' : 'archive') },
-    ...(thread.archived ? [{ key: 'keepArchived', label: thread.keepArchived ? w('keepArchivedOff') : w('keepArchived'), onSelect: () => onAction('keepArchived') }] : []),
-    { key: 'aiDraft', label: mo('aiDraft'), onSelect: () => onAction('aiDraft') },
-    { key: 'fetchMissing', label: w('fetchMissing'), onSelect: () => void refreshMissing.run() },
+    { key: 'followUp', glyph: <ClockIcon size={18} />, label: t('actions.followUp'), onSelect: () => onAction('followUp') },
+    { key: 'move', glyph: <FolderIcon size={18} />, label: t('actions.move'), onSelect: () => onAction('move') },
+    { key: 'notes', glyph: <Note size={18} />, label: t('actions.notes'), onSelect: openNotes },
+    { key: 'team', glyph: <GroupIcon size={18} />, label: t('team.open'), onSelect: openTeam },
+    { key: 'rename', glyph: <PencilIcon size={18} />, label: t('actions.rename'), onSelect: () => setRenaming(thread.title) },
+    { key: 'unread', glyph: thread.unread ? <ReadIcon size={18} /> : <UnreadIcon size={18} />, label: thread.unread ? mo('read') : mo('unread'), divider: true, onSelect: () => onAction('unread') },
+    { key: 'pin', glyph: <PinIcon size={18} />, label: thread.pinned ? mo('unpin') : mo('pin'), onSelect: () => onAction('pin') },
+    { key: 'favorite', glyph: <HeartIcon size={18} />, label: thread.favorite ? mo('unfavorite') : mo('favorite'), onSelect: () => onAction('favorite') },
+    ...(!group && thread.handle ? [{ key: 'vip', glyph: <VipIcon size={18} />, label: thread.vip ? mo('unvip') : mo('vip'), onSelect: () => onAction('vip') }] : []),
+    // Silenciar: un ítem que abre el diálogo de duración (8 horas, una semana, siempre), como Lines y WhatsApp; antes eran
+    // tres ítems sueltos que alargaban el menú hasta el borde de la ventana.
+    thread.mutedUntil
+      ? { key: 'unmute', glyph: <Bell size={18} />, label: mo('unmute'), onSelect: () => onAction('unmute') }
+      : { key: 'mute', glyph: <MuteIcon size={18} />, label: t('rowMenu.mute'), onSelect: () => setMuteOpen(true) },
+    { key: 'archive', glyph: <ArchiveIcon size={18} />, label: thread.archived || thread.done ? t('actions.unarchive') : t('actions.archive'), onSelect: () => onAction(thread.archived || thread.done ? 'unarchive' : 'archive') },
+    ...(thread.archived ? [{ key: 'keepArchived', glyph: <ArchiveIcon size={18} />, label: thread.keepArchived ? w('keepArchivedOff') : w('keepArchived'), onSelect: () => onAction('keepArchived') }] : []),
+    ...(thread.followUpAt ? [{ key: 'clearFollowUp', glyph: <ClockIcon size={18} />, label: mo('clearFollowUp'), onSelect: () => onAction('clearFollowUp') }] : []),
+    ...(thread.snoozedUntil ? [{ key: 'unsnooze', glyph: <ClockIcon size={18} />, label: mo('unsnooze'), onSelect: () => onAction('unsnooze') }] : []),
+    { key: 'aiDraft', glyph: <Sparkle size={18} />, label: mo('aiDraft'), divider: true, onSelect: () => onAction('aiDraft') },
+    { key: 'fetchMissing', glyph: <Retry size={18} />, label: w('fetchMissing'), onSelect: () => void refreshMissing.run() },
     // Exportar chat, como en WhatsApp: un .txt con todo el chat (lib/chat-export-text.ts).
-    { key: 'export', label: w('exportChat'), onSelect: () => window.location.assign(`/api/inbox/threads/${encodeURIComponent(thread.id)}/messages?export=txt&${exportQuery(locale)}`) },
-    ...(thread.mutedUntil
-      ? [{ key: 'unmute', label: mo('unmute'), onSelect: () => onAction('unmute') }]
-      : [
-          { key: 'mute8h', label: mo('mute8h'), onSelect: () => onAction('mute8h') },
-          { key: 'muteWeek', label: mo('muteWeek'), onSelect: () => onAction('muteWeek') },
-          { key: 'muteAlways', label: mo('muteAlways'), onSelect: () => onAction('muteAlways') },
-        ]),
-    ...(thread.followUpAt ? [{ key: 'clearFollowUp', label: mo('clearFollowUp'), onSelect: () => onAction('clearFollowUp') }] : []),
-    ...(thread.snoozedUntil ? [{ key: 'unsnooze', label: mo('unsnooze'), onSelect: () => onAction('unsnooze') }] : []),
+    { key: 'export', glyph: <Download size={18} />, label: w('exportChat'), onSelect: () => window.location.assign(`/api/inbox/threads/${encodeURIComponent(thread.id)}/messages?export=txt&${exportQuery(locale)}`) },
     {
       key: 'chatStyle',
+      glyph: <ChatIcon size={18} />,
       label: chatStyle === 'whatsapp' ? w('styleUseZerosoft') : w('styleUseWhatsapp'),
       divider: true,
       onSelect: () => void setChatStyle(chatStyle === 'whatsapp' ? 'zerosoft' : 'whatsapp').then((ok) => !ok && onError('generic')),
     },
     // Visualización (texto, fotos, lista, fondo): vale para Inbox y Lines; abre Ajustes en esa sección.
-    { key: 'display', label: w('display.title'), onSelect: () => router.push('/app/inbox/settings#chat-display') },
-    { key: 'delete', label: mo('delete'), divider: true, onSelect: () => onAction('delete') },
+    { key: 'display', glyph: <DisplayIcon size={18} />, label: w('display.title'), onSelect: () => router.push('/app/inbox/settings#chat-display') },
+    { key: 'delete', glyph: <Trash size={18} />, label: mo('delete'), divider: true, onSelect: () => onAction('delete') },
   ];
 
   // El mismo chat en varias cuentas (thread.lines): cada mensaje sabe por cuál entró o salió (MessageDto.threadId). La
@@ -1559,7 +1576,7 @@ const WaConversation = forwardRef<
       )}
       <RefreshMissingBar state={refreshMissing.state} count={refreshMissing.count} onRetry={() => void refreshMissing.run()} onDismiss={refreshMissing.dismiss} />
       <div className="wa-scroll">
-        <div className={`gr-messages wa-messages${selecting ? ' is-selecting' : ''}`} ref={scroller} onScroll={onScroll} onClick={tapClosesKeyboard} tabIndex={-1}>
+        <div className={`gr-messages wa-messages${selecting ? ' is-selecting' : ''}`} ref={scroller} onScroll={onScroll} onWheel={markScrollIntent} onTouchMove={markScrollIntent} onPointerDown={markScrollIntent} onKeyDown={markScrollIntent} onClick={tapClosesKeyboard} tabIndex={-1}>
           {detail.more && (
             <div className="wa-older">
               <button type="button" className="btn btn-sm" onClick={() => void props.loadOlder()}>
@@ -1761,6 +1778,23 @@ const WaConversation = forwardRef<
         onCancelEvent={() => saveEventEdit({ cancel: true })}
         errorText={(code) => (t.has(`errors.${code}`) ? t(`errors.${code}`) : null)}
       />
+      <PinDialog
+        open={!!pinAsk}
+        onConfirm={(duration) => {
+          const m = pinAsk;
+          setPinAsk(null);
+          if (m) void togglePin(m, duration);
+        }}
+        onCancel={() => setPinAsk(null)}
+      />
+      <MuteDialog
+        open={muteOpen}
+        onConfirm={(choice) => {
+          setMuteOpen(false);
+          onAction(choice === '8h' ? 'mute8h' : choice === 'week' ? 'muteWeek' : 'muteAlways');
+        }}
+        onCancel={() => setMuteOpen(false)}
+      />
       <PollDialog
         open={pollOpen}
         onClose={() => setPollOpen(false)}
@@ -1861,6 +1895,27 @@ const WaConversation = forwardRef<
         busy={reportBusy}
         onConfirm={(opts) => void confirmReport(opts)}
         onCancel={() => setReporting(null)}
+      />
+      <DeleteMessageDialog
+        open={!!deleteAsk}
+        forMe
+        forEveryone={!!deleteAsk?.forEveryone}
+        busy={deleteBusy}
+        onForMe={() => {
+          const m = deleteAsk?.m;
+          setDeleteAsk(null);
+          if (m) void act(m, { action: 'hide' });
+        }}
+        onForEveryone={() => {
+          const m = deleteAsk?.m;
+          if (!m) return;
+          setDeleteBusy(true);
+          void act(m, {}, 'DELETE').finally(() => {
+            setDeleteBusy(false);
+            setDeleteAsk(null);
+          });
+        }}
+        onCancel={() => setDeleteAsk(null)}
       />
       <ConfirmDialog
         open={deletingSel && !!selecting}

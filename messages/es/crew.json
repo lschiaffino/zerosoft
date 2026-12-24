@@ -28,7 +28,8 @@
   },
   "agent": {
     "claude-code": "Claude Code",
-    "codex": "Codex"
+    "codex": "Codex",
+    "gemini": "Gemini CLI"
   },
   "time": {
     "now": "recién",
@@ -51,7 +52,16 @@
     "cancel": "Cancelar",
     "start": "Arrancar tarea",
     "starting": "Arrancando…",
-    "fromIssue": "Desde {identifier} en Track. El pull request lo va a cerrar."
+    "fromIssue": "Desde {identifier} en Track. El pull request lo va a cerrar.",
+    "ghIssue": "Empezar desde un issue de GitHub",
+    "ghIssueSearch": "Buscá un issue o escribí su número",
+    "ghIssueList": "Issues abiertos en {repo}",
+    "ghIssueEmpty": "Ningún issue abierto coincide.",
+    "ghIssueLoading": "Cargando issues…",
+    "ghIssueClose": "Cerrar la lista de issues",
+    "ghIssueComments": "{n, plural, one {# comentario} other {# comentarios}}",
+    "fromGhIssue": "Desde el issue #{number} de GitHub. El pull request lo va a cerrar.",
+    "ghIssueRemove": "Desvincular el issue"
   },
   "setup": {
     "title": "Antes de la primera tarea",
@@ -75,7 +85,7 @@
       "ok": "Este servidor puede arrancar una VM por tarea.",
       "fake": "Modo de prueba: las tareas corren un agente de ejemplo que edita el README, sin red.",
       "sandbox": "Este servidor no tiene acceso a Vercel Sandbox (tiene que correr en Vercel, o tener VERCEL_TOKEN, VERCEL_TEAM_ID y VERCEL_PROJECT_ID).",
-      "agent_key": "Todavía no hay clave del modelo para los agentes. Dueñas y admins pueden guardar la clave propia del workspace abajo, o quien corre el servidor configura CREW_ANTHROPIC_API_KEY (Claude Code) o CREW_OPENAI_API_KEY (Codex), una clave solo para Crew.",
+      "agent_key": "Todavía no hay clave del modelo para los agentes. Dueñas y admins pueden guardar la clave propia del workspace abajo, o quien corre el servidor configura CREW_ANTHROPIC_API_KEY (Claude Code), CREW_OPENAI_API_KEY (Codex) o CREW_GEMINI_API_KEY (Gemini CLI), una clave solo para Crew.",
       "ownKey": "Las tareas usan la clave propia del modelo de este workspace."
     }
   },
@@ -120,7 +130,8 @@
     "pushingPr": "Subiendo…",
     "trackIssue": "Issue de Track",
     "workspaceKey": "clave del workspace",
-    "cost": "Costo"
+    "cost": "Costo",
+    "ghIssue": "Issue de GitHub"
   },
   "diff": {
     "truncated": "El diff es demasiado largo para mostrarlo entero: esto es el principio.",
@@ -206,7 +217,13 @@
     "feedback_gone": "Lo que elegiste del pull request ya no está. Volvé a leerlo.",
     "feedback_too_long": "Lo que elegiste del pull request no entra en un pedido. Elegí menos cosas.",
     "not_ready": "Este workspace todavía no está listo. Esperá a que termine de armarse.",
-    "terminal_unavailable": "La terminal no se puede conectar a este workspace ahora."
+    "terminal_unavailable": "La terminal no se puede conectar a este workspace ahora.",
+    "gh_issue_not_found": "Ese issue de GitHub no existe en este repositorio o tu token no lo ve.",
+    "github_no_issues": "Tu token de GitHub no puede leer los issues de este repositorio. Dale permiso de lectura en Issues.",
+    "ai_disabled": "La IA no está disponible en este workspace. Escribí el texto a mano.",
+    "ai_quota": "Este workspace usó sus tokens de IA del mes. Escribí el texto a mano.",
+    "draft_failed": "El modelo no pudo redactarlo. Probá de nuevo o escribilo a mano.",
+    "model_not_available": "Ese modelo no está disponible para este agente."
   },
   "follow": {
     "label": "Seguir con el agente",
@@ -253,7 +270,8 @@
     "descReadOnly": "Dueñas y admins del workspace pueden guardar su clave propia del modelo. Las tareas pasan a correr con ella en lugar de la del servidor.",
     "provider": {
       "anthropic": "Anthropic (Claude Code)",
-      "openai": "OpenAI (Codex)"
+      "openai": "OpenAI (Codex)",
+      "google": "Google (Gemini CLI)"
     },
     "none": "Sin clave: las tareas usan la del servidor",
     "set": "Clave terminada en {hint}, guardada {when} por {name}",
@@ -270,7 +288,7 @@
   },
   "spend": {
     "title": "Tope de gasto",
-    "desc": "Lo que gastaron los agentes de este workspace este mes, contando cada tarea y cada seguimiento. Con un tope mensual, al llegar no arranca ninguna tarea ni seguimiento nuevo, y una corrida de Claude Code se corta cuando usa lo que queda. Codex solo informa tokens, así que su costo es una estimación.",
+    "desc": "Lo que gastaron los agentes de este workspace este mes, contando cada tarea y cada seguimiento. Con un tope mensual, al llegar no arranca ninguna tarea ni seguimiento nuevo, y una corrida de Claude Code se corta cuando usa lo que queda. Codex y Gemini CLI solo informan tokens, así que su costo es una estimación.",
     "descReadOnly": "Lo que gastaron los agentes de este workspace este mes. Dueñas y admins pueden poner un tope mensual.",
     "month": "Este mes (UTC)",
     "spentNoLimit": "{spent} gastados, sin tope",
@@ -398,5 +416,54 @@
       "number": "PR #{n}",
       "sendFeedback": "{n, plural, one {Mandar # ítem al agente} other {Mandar # ítems al agente}}"
     }
+  },
+  "notify": {
+    "title": "Avisos",
+    "desc": "Cuando una tarea tuya termina, te llega un aviso a la bandeja de zerosoft (la campana) con el link a la tarea. Si prendiste los avisos del navegador en Lines, Talk o Inbox, también llega ahí. Te llega solo a vos, aunque la tarea esté compartida.",
+    "label": "Avisarme",
+    "options": {
+      "all": "Cuando una tarea está lista o falla",
+      "failed": "Solo cuando una tarea falla",
+      "off": "Nunca"
+    },
+    "help": "Cancelar una tarea no avisa. Cada seguimiento vuelve a avisar cuando termina.",
+    "saved": "Guardado"
+  },
+  "prText": {
+    "prTitle": "Abrir pull request",
+    "commitTitle": "Subir cambios al pull request",
+    "write": "Redactar desde los cambios",
+    "rewrite": "Redactar de nuevo",
+    "writing": "Redactando…",
+    "writeHint": "El modelo lee el diff y los pedidos y llena los campos. Revisalos antes de seguir.",
+    "title": "Título",
+    "body": "Descripción",
+    "subject": "Mensaje del commit",
+    "commitBody": "Detalle (opcional)",
+    "bodyHint": "Crew suma al final la rama y, si la tarea salió de un issue, la línea que lo cierra.",
+    "draft": "Abrir como borrador",
+    "cancel": "Cancelar",
+    "open": "Abrir pull request",
+    "opening": "Abriendo…",
+    "push": "Subir",
+    "pushing": "Subiendo…"
+  },
+  "model": {
+    "label": {
+      "claude-code": "Modelo",
+      "codex": "Razonamiento",
+      "gemini": "Modelo"
+    },
+    "default": "El del agente",
+    "opus": "Opus",
+    "sonnet": "Sonnet",
+    "haiku": "Haiku",
+    "pro": "Pro",
+    "flash": "Flash",
+    "flash-lite": "Flash-Lite",
+    "low": "Bajo",
+    "medium": "Medio",
+    "high": "Alto",
+    "effort": "Razonamiento {level, select, low {bajo} medium {medio} other {alto}}"
   }
 }

@@ -68,17 +68,21 @@ async function deal(userId: string, pipelineId: string, stageId: string, name: s
 }
 
 describe('objeto de una lista', () => {
-  it('contactos, empresas o deals; cualquier otro valor cuenta como contactos', () => {
+  it('contactos, empresas, deals, tickets o leads; cualquier otro valor cuenta como contactos', () => {
     expect(listEntityOf({ entity: 'companies' })).toBe('companies');
     expect(listEntityOf({ entity: 'deals' })).toBe('deals');
     expect(listEntityOf({ entity: 'contacts' })).toBe('contacts');
-    expect(listEntityOf({ entity: 'tickets' })).toBe('contacts');
+    expect(listEntityOf({ entity: 'tickets' })).toBe('tickets');
+    expect(listEntityOf({ entity: 'leads' })).toBe('leads');
+    expect(listEntityOf({ entity: 'quotes' })).toBe('contacts');
   });
 
-  it('el esquema acepta los tres al crear, y al editar no cambia ni el objeto ni el tipo', () => {
+  it('el esquema acepta los cinco al crear, y al editar no cambia ni el objeto ni el tipo', () => {
     expect(listCreateSchema.safeParse({ name: 'A', entity: 'companies' }).success).toBe(true);
     expect(listCreateSchema.safeParse({ name: 'A', entity: 'deals' }).success).toBe(true);
-    expect(listCreateSchema.safeParse({ name: 'A', entity: 'tickets' }).success).toBe(false);
+    expect(listCreateSchema.safeParse({ name: 'A', entity: 'tickets' }).success).toBe(true);
+    expect(listCreateSchema.safeParse({ name: 'A', entity: 'leads' }).success).toBe(true);
+    expect(listCreateSchema.safeParse({ name: 'A', entity: 'quotes' }).success).toBe(false);
     const patch = listUpdateSchema.parse({ name: 'B', entity: 'deals', kind: 'dynamic' });
     expect(patch).toEqual({ name: 'B' });
   });

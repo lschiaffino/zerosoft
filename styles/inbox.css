@@ -242,9 +242,14 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-menu-item { display: block; width: 100%; padding: 8px 10px; background: none; border: 0; font: inherit; font-size: 0.875rem; text-align: left; color: inherit; cursor: pointer; border-radius: var(--radius-1); }
 .ib-menu-item:hover, .ib-menu-item:focus-visible { background: var(--ui-hover); }
 .ib-snippets { position: absolute; bottom: calc(100% - 4px); left: 16px; right: 16px; z-index: 20; max-height: 260px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--bg); border: 1px solid var(--ink); border-radius: var(--radius-1); }
-.ib-snippet { display: grid; grid-template-columns: minmax(0, auto) auto; gap: 2px 8px; width: 100%; padding: 8px 10px; background: none; border: 0; font: inherit; text-align: left; color: inherit; cursor: pointer; border-radius: var(--radius-1); }
+/* En la computadora, del ancho del menú "/" (styles/slash-menu.css): a todo el ancho de un chat grande el atajo
+   quedaba a medio metro del título. En el teléfono sigue de borde a borde. */
+@media (min-width: 721px) { .ib-snippets { right: auto; width: min(440px, calc(100% - 32px)); } }
+/* El título a la izquierda y el atajo pegado al borde derecho (como el menú "/"); con dos columnas auto el espacio
+   que sobraba se repartía y el atajo quedaba flotando en el medio de la fila. */
+.ib-snippet { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 8px; width: 100%; padding: 8px 10px; background: none; border: 0; font: inherit; text-align: left; color: inherit; cursor: pointer; border-radius: var(--radius-1); }
 .ib-snippet.is-active, .ib-snippet:hover { background: var(--ui-hover); }
-.ib-snippet-title { font-weight: 600; font-size: 0.875rem; }
+.ib-snippet-title { font-weight: 600; font-size: 0.875rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ib-snippet-key { font-size: 0.75rem; color: var(--brand-gray-2); font-family: var(--font-data); }
 .ib-snippet-body { grid-column: 1 / -1; font-size: 0.8125rem; color: var(--brand-gray-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
