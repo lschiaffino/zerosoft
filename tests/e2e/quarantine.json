@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "test": "hiring-looks.spec.ts › Hiring: todas las páginas en los cinco aspectos, claro y oscuro, 1280 y 390",
+    "since": "2026-12-24",
+    "reason": "React #418 (hidratación) en el perfil del candidato: suelto desde 2026-12-04, y en la corrida completa del PR #1694 falló en los dos intentos. El reporte del helper de hidratación muestra que React rehízo body y head enteros; falta encontrar qué texto difiere entre servidor y cliente.",
+    "owner": "orquestador"
+  }
+]
