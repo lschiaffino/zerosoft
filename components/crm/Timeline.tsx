@@ -895,7 +895,8 @@ export default function Timeline({
     (composing === 'note'
       ? body.trim() !== '' && !(richNotes && body.length > NOTE_MD_MAX)
       : composing === 'email'
-        ? !attaching && emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '') && body.length <= EMAIL_BODY_MAX
+        ? // La firma tiene que haber llegado: si no, un envío rápido saldría sin ella.
+          !attaching && signature !== null && emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '') && body.length <= EMAIL_BODY_MAX
         : subject.trim() !== '' || body.trim() !== '' || (composing === 'call' && outcome !== ''));
 
   function resetComposer() {
