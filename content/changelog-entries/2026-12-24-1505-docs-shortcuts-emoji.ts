@@ -1,8 +1,8 @@
 import type { ChangelogEntry } from '../changelog';
 
 export default {
-  id: '2026-12-20-0350-docs-shortcuts-emoji',
-  date: '2026-12-20',
+  id: '2026-12-24-1505-docs-shortcuts-emoji',
+  date: '2026-12-24',
   title: {
     en: 'Docs: turn a block into another with the keyboard, more formatting shortcuts, and emoji by name',
     es: 'Docs: convertir un bloque con el teclado, más atajos de formato y emojis por nombre',

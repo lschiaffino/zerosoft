@@ -1,8 +1,8 @@
 import type { ChangelogEntry } from '../changelog';
 
 export default {
-  id: '2026-12-20-0245-docs-code-colors',
-  date: '2026-12-20',
+  id: '2026-12-24-1500-docs-code-colors',
+  date: '2026-12-24',
   title: {
     en: 'Docs: syntax colors in code blocks',
     es: 'Docs: colores de sintaxis en los bloques de código',
