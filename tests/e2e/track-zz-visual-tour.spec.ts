@@ -82,7 +82,9 @@ test('a3 tour', async ({ page, baseURL, context }, testInfo) => {
   ].filter((v) => !PAGES || PAGES.includes(v.name));
 
   const report: string[] = [];
+  const t0 = Date.now();
   for (const [li, look] of LOOKS.entries()) {
+    if (Date.now() - t0 > 45 * 60_000) { report.push(`time cap before ${look}`); break; }
     fs.writeFileSync(`${OUT}/report.txt`, report.join('\n'));
     for (let i = 0; i < 60; i++) {
       if (await req.put('/api/profile/look', { data: { look } }).then((r) => r.ok()).catch(() => false)) break;
@@ -150,6 +152,12 @@ async function overlays(page: Page, view: string, base: string, report: string[]
     await shot('filter', async () => { await page.getByTestId('track-filter-add').click(); await expect(page.getByTestId('track-filter-quick')).toBeVisible(); });
     await shot('display', async () => { await page.getByTestId('track-display').click(); await expect(page.getByTestId('track-display-panel')).toBeVisible(); });
     await shot('row-menu', async () => { await page.locator('[data-issue-row]').first().click({ button: 'right' }); await expect(page.getByRole('menu').first()).toBeVisible(); });
+  }
+  if (view === 'inbox' || view === 'issue') {
+    await shot('cmdk', async () => { await page.keyboard.press('ControlOrMeta+k'); await expect(page.getByRole('dialog').first()).toBeVisible(); });
+  }
+  if (view === 'team-list') {
+    await shot('kbd-help', async () => { await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => null); await page.keyboard.press('Shift+?'); await page.waitForTimeout(400); });
   }
   if (view === 'issue' || view === 'project' || view === 'initiative' || view === 'inbox' || view === 'my-issues') {
     await shot('more', async () => { const b = page.locator('main').getByRole('button', { name: /more|options|actions/i }).first(); await b.click(); await expect(page.getByRole('menu').first()).toBeVisible(); });
