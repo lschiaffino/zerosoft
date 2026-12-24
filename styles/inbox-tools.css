@@ -154,6 +154,16 @@
 .ib-shared-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .ib-shared-when { flex: none; font-size: 0.75rem; }
 .ib-shared-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; margin: 0; }
+.ib-shared-order { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--line); min-width: 0; }
+.ib-shared-order-btn { min-height: 44px; max-width: 100%; white-space: normal; text-align: left; }
+.ib-shared-order-btn.is-on { background: var(--ui-selected); }
+.ib-shared-order-help { margin: 0; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.ib-shared-item { display: flex; align-items: stretch; min-width: 0; border-bottom: 1px solid var(--line); }
+.ib-shared-item > .ib-shared-row { flex: 1; border-bottom: 0; }
+.ib-shared-mypin { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--ink-2); cursor: pointer; opacity: 0.55; }
+.ib-shared-mypin:hover, .ib-shared-mypin:focus-visible { background: var(--ui-hover); opacity: 1; }
+.ib-shared-mypin.is-on { color: var(--ink); opacity: 1; }
+.ib-shared-pin { flex: none; display: inline-flex; align-items: center; color: var(--ink-2); }
 .ib-shared-view { min-width: 0; padding: 0 16px 24px; }
 .ib-shared-pick { padding: 24px 0; }
 .ib-shared-thread { display: flex; flex-direction: column; gap: 12px; min-width: 0; max-width: 760px; }

@@ -1437,12 +1437,25 @@
     "exampleVar": "empresa",
     "exampleSuffix": "Suporte"
   },
+  "cover": {
+    "label": "Organização de {name}",
+    "enter": "Ver como {name} organiza",
+    "exit": "Voltar para a minha organização",
+    "banner": "Você está vendo esta linha como {name} organiza hoje: as listas e as pastas dessa pessoa, só para leitura. Para filtrar, mover ou editar do seu jeito, faça a sua cópia: a de {name} continua igual.",
+    "views": "Listas de {name}",
+    "folders": "Pastas de {name}",
+    "readOnly": "Lista de {name}, só leitura.",
+    "copy": "Copiar para as minhas listas",
+    "copied": "Você copiou {name} para as suas listas.",
+    "copyAll": "Fazer a minha cópia para mudar",
+    "copiedAll": "A sua cópia da organização de {name} está pronta: {lists, plural, =0 {nenhuma lista nova} one {# lista} other {# listas}} e {folders, plural, =0 {nenhuma pasta} one {# pasta} other {# pastas}}. São suas: mude o que quiser, a organização de {name} não é alterada."
+  },
   "lists": {
     "sidebar": "Listas salvas",
     "pick": "Lista salva",
     "allChats": "Todos os chats",
     "sharedTag": "Compartilhada com o time",
-    "privateTag": "Só você",
+    "privateTag": "Privada",
     "saveChanges": "Salvar mudanças",
     "rename": "Renomear",
     "moreFilters": "Mais filtros",
@@ -1460,7 +1473,7 @@
     "name": "Nome da lista",
     "namePlaceholder": "Clientes Pro esperando",
     "shared": "Compartilhar com o time",
-    "saveHelp": "Salva a busca e todos os filtros que estão ativos agora. A lista aparece na barra lateral e no ⌘K, e serve como audiência de um envio em massa.",
+    "saveHelp": "Salva a busca e todos os filtros que estão ativos agora. A lista aparece na barra lateral e no ⌘K, e serve como audiência de um envio em massa. Se você tem uma linha no seu nome, quem tem acesso a essa linha pode ver as suas listas privadas que não são de outra linha, para cobrir você, sem poder mudá-las.",
     "broadcast": "Envio em massa"
   },
   "tasks": {

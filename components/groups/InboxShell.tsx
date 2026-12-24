@@ -11,6 +11,7 @@ import { useKeyShortcut } from '@/components/app/QuickModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { ChatDto, GroupsPerson, LabelDto, PropertyDef } from '@/lib/groups';
 import type { SavedListDto, SavedListFilters } from '@/lib/groups-org';
+import type { LineOrganization } from '@/lib/groups-cover';
 import { cleanHubspotFilters, type HubspotPropFilter } from '@/lib/groups-hubspot-shared';
 import FilterPanel, { FilterChips } from '@/components/ui/FilterPanel';
 import { filterChips, type ChipStrings, type FilterCategory, type FilterField, type FilterOption, type FilterValues } from '@/lib/filter-panel';
@@ -243,6 +244,8 @@ function inboxQuery(listId: string | null, folder: string): string {
 }
 
 const IMPORTS_CLOSED_KEY = 'zs-lines-imports-closed';
+/** Cubrir una línea: en este navegador se recuerda, por línea, que se la está viendo como la organiza su dueña. */
+const coverKey = (lineId: string) => `zs-lines-cover:${lineId}`;
 
 export default function InboxShell({
   labels,
@@ -501,6 +504,51 @@ export default function InboxShell({
   const moreAbort = useRef<AbortController | null>(null);
   const activeList = lists.find((l) => l.id === listId) ?? null;
 
+  // ---------- Cubrir una línea: verla como la organiza su dueña (lib/groups-cover.ts) ----------
+  // Qué se puede ver lo decide el servidor en cada pedido; acá solo se muestra. Nada de esto escribe en la base.
+  const [coverData, setCoverData] = useState<LineOrganization[]>([]);
+  const othersLines = numbers.some((n) => n.ownerId && n.ownerId !== me);
+  useEffect(() => {
+    if (!othersLines) return;
+    let live = true;
+    void api<{ lines: LineOrganization[] }>('/api/groups/cover').then((r) => {
+      if (live && r.data) setCoverData(r.data.lines);
+    });
+    return () => {
+      live = false;
+    };
+  }, [othersLines, line]);
+  // La línea que se cubre: la elegida en el selector o, si la persona ve una sola, esa.
+  const coverLineId = line !== 'all' && !lineGroup ? line : numbers.length === 1 ? numbers[0].id : '';
+  const coverOrg = useMemo(() => coverData.find((o) => o.numberId === coverLineId && o.lists.length + o.folders.length > 0) ?? null, [coverData, coverLineId]);
+  const [coverOn, setCoverOn] = useState(false);
+  const [coverList, setCoverList] = useState<string | null>(null);
+  const [coverFolder, setCoverFolder] = useState('');
+  const wasCovering = useRef(false);
+  useEffect(() => {
+    // Al cambiar de línea, los filtros de una lista de la dueña anterior no siguen puestos.
+    if (wasCovering.current) {
+      setFilters({});
+      setQ('');
+      setDebounced('');
+    }
+    setCoverList(null);
+    setCoverFolder('');
+    let on = false;
+    try {
+      on = Boolean(coverLineId) && window.localStorage.getItem(coverKey(coverLineId)) === '1';
+    } catch {
+      // Sin storage: arranca en la organización propia.
+    }
+    setCoverOn(on);
+  }, [coverLineId]);
+  const covering = Boolean(coverOn && coverOrg && !listId && !folderSel && !archivedView && !deletedView);
+  useEffect(() => {
+    wasCovering.current = covering;
+  }, [covering]);
+  const coverActiveList = covering ? (coverOrg?.lists.find((l) => l.id === coverList) ?? null) : null;
+  const coverActiveFolder = covering ? (coverOrg?.folders.find((f) => f.id === coverFolder)?.id ?? '') : '';
+
   useEffect(() => {
     if (listId) return;
     const saved = readSaved();
@@ -525,13 +573,14 @@ export default function InboxShell({
   }, [activeList?.id, activeList?.updatedAt]);
   const filtersKey = serializeLinesFilters(filters);
   useEffect(() => {
-    if (listId) return;
+    // Los filtros de una lista de la dueña no pasan a ser "los míos" de la pestaña.
+    if (listId || covering) return;
     try {
       window.sessionStorage.setItem(STORE, filtersKey || '{}');
     } catch {
       // Sin storage: los filtros duran lo que dura la página.
     }
-  }, [filtersKey, listId]);
+  }, [filtersKey, listId, covering]);
   useEffect(() => {
     const id = setTimeout(() => setDebounced(q.trim()), 250);
     return () => clearTimeout(id);
@@ -557,11 +606,15 @@ export default function InboxShell({
     else if (archivedView) p.set('archived', '1');
     if (lineGroupOf(line)) p.set('linegroup', lineGroupOf(line));
     else if (line !== 'all') p.set('number', line);
+    if (covering) {
+      p.set('number', coverLineId);
+      if (coverActiveFolder) p.set('ofolder', coverActiveFolder);
+    }
     if (folderSel) p.set('folder', folderSel);
     if (debounced) p.set('q', debounced);
     return p.toString();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtersKey, debounced, archivedView, deletedView, line, folderSel]);
+  }, [filtersKey, debounced, archivedView, deletedView, line, folderSel, covering, coverLineId, coverActiveFolder]);
   live.current.unreadOnly = filters.unread === 'yes';
   live.current.current = current;
   const switching = loaded && shownKey !== query;
@@ -1645,6 +1698,82 @@ export default function InboxShell({
     pushUrl(window.location.pathname);
   }
 
+  const clearListFilters = () => {
+    setFilters({});
+    setQ('');
+    setDebounced('');
+  };
+  const rememberCover = (on: boolean) => {
+    try {
+      if (on) window.localStorage.setItem(coverKey(coverLineId), '1');
+      else window.localStorage.removeItem(coverKey(coverLineId));
+    } catch {
+      // Sin storage: dura lo que dura la página.
+    }
+  };
+  const enterCover = () => {
+    clearListFilters();
+    setCoverList(null);
+    setCoverFolder('');
+    setCoverOn(true);
+    rememberCover(true);
+    try {
+      // Al volver a entrar a la pestaña se abre lo de la dueña, sin los filtros propios de antes encima.
+      window.sessionStorage.setItem(STORE, '{}');
+    } catch {
+      // Sin storage no hay nada guardado que limpiar.
+    }
+    // Una lista o carpeta propia abierta no se mezcla con la organización de la dueña.
+    if (listId || folderSel) pushUrl(window.location.pathname);
+  };
+  const exitCover = () => {
+    clearListFilters();
+    setCoverList(null);
+    setCoverFolder('');
+    setCoverOn(false);
+    rememberCover(false);
+  };
+  const pickCoverList = (id: string | null) => {
+    const f = parseLinesFilters(coverOrg?.lists.find((l) => l.id === id)?.filters ?? {});
+    setCoverFolder('');
+    setCoverList(id);
+    setFilters(withoutSearch(f));
+    setQ(f.q ?? '');
+    setDebounced(f.q ?? '');
+  };
+  const pickCoverFolder = (id: string) => {
+    clearListFilters();
+    setCoverList(null);
+    setCoverFolder(id);
+  };
+  // "Copiar a mis listas": una lista propia y privada con los mismos filtros, fija en esta línea. La de la dueña no se toca.
+  async function copyCoverList() {
+    if (!coverActiveList) return;
+    const name = coverActiveList.name;
+    const r = await api<SavedListDto>('/api/groups/lists', { body: { name, shared: false, filters: { ...coverActiveList.filters, lines: [coverLineId] } } });
+    if (!r.data) return showToast(errText(r.error), true);
+    const created = r.data;
+    setLists((ls) => [...ls, created]);
+    notifyListsChanged();
+    showToast(t('cover.copied', { name }));
+  }
+
+  // "Mi copia": la organización de la dueña pasa a listas y carpetas propias, para cambiarlas sin tocar las de ella
+  // (lib/groups-cover.ts copyLineOrganization). Un clic, una escritura; después se vuelve a la organización propia.
+  const [copyingCover, setCopyingCover] = useState(false);
+  async function copyCoverAll() {
+    if (!coverOrg || copyingCover) return;
+    setCopyingCover(true);
+    const r = await api<{ lists: number; folders: number; chats: number }>('/api/groups/cover', { body: { number: coverLineId } });
+    setCopyingCover(false);
+    if (!r.data) return showToast(errText(r.error), true);
+    exitCover();
+    void reloadLists();
+    notifyListsChanged();
+    notifyFoldersChanged();
+    showToast(t('cover.copiedAll', { name: coverOrg.owner.name, lists: r.data.lists, folders: r.data.folders }));
+  }
+
   // En la bandeja, sin búsqueda; se cierra por hoy. En la lista, primer renglón; vacía o en tablero, arriba.
   const briefOn = briefEnabled && !archivedView && !deletedView && !debounced;
   const briefCard = (as: 'li' | 'div', compact = false) =>
@@ -1696,7 +1825,59 @@ export default function InboxShell({
                 </button>
               </div>
             )}
-            {lists.length > 0 && (
+            {coverOrg && !covering && !archivedView && !deletedView && (
+              <p className="gr-cover-offer">
+                <button type="button" className="btn btn-secondary btn-sm gr-cover-btn" aria-pressed={false} onClick={enterCover} data-testid="lines-cover-enter">
+                  {t('cover.enter', { name: coverOrg.owner.name })}
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" disabled={copyingCover} onClick={() => void copyCoverAll()} data-testid="lines-cover-copy-all">
+                  {t('cover.copyAll')}
+                </button>
+              </p>
+            )}
+            {covering && coverOrg && (
+              <section className="gr-cover" aria-label={t('cover.label', { name: coverOrg.owner.name })} data-testid="lines-cover">
+                <p className="gr-cover-note ui-help" data-testid="lines-cover-note">
+                  {t('cover.banner', { name: coverOrg.owner.name })}
+                </p>
+                <button type="button" className="btn btn-secondary btn-sm gr-cover-btn" aria-pressed={true} onClick={exitCover} data-testid="lines-cover-exit">
+                  {t('cover.exit')}
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" disabled={copyingCover} onClick={() => void copyCoverAll()} data-testid="lines-cover-copy-all">
+                  {t('cover.copyAll')}
+                </button>
+                <nav className="gr-list-views" aria-label={t('cover.views', { name: coverOrg.owner.name })} data-testid="lines-cover-views">
+                  <button type="button" className={`gr-view${!coverActiveList && !coverActiveFolder ? ' is-on' : ''}`} aria-pressed={!coverActiveList && !coverActiveFolder} onClick={() => pickCoverList(null)} data-testid="lines-cover-all">
+                    {t('lists.allChats')}
+                  </button>
+                  {coverOrg.lists.map((l) => (
+                    <button key={l.id} type="button" className={`gr-view${coverActiveList?.id === l.id ? ' is-on' : ''}`} aria-pressed={coverActiveList?.id === l.id} onClick={() => pickCoverList(l.id)} data-testid="lines-cover-list">
+                      {l.name}
+                    </button>
+                  ))}
+                </nav>
+                {coverOrg.folders.length > 0 && (
+                  <nav className="gr-list-views" aria-label={t('cover.folders', { name: coverOrg.owner.name })} data-testid="lines-cover-folders">
+                    {coverOrg.folders.map((f) => (
+                      <button key={f.id} type="button" className={`gr-view gr-cover-folder${coverActiveFolder === f.id ? ' is-on' : ''}`} aria-pressed={coverActiveFolder === f.id} onClick={() => pickCoverFolder(f.id)} data-testid="lines-cover-folder">
+                        <FolderIcon size={14} />
+                        <span>{f.name}</span>
+                        <span className="gr-cover-count">{f.chats}</span>
+                      </button>
+                    ))}
+                  </nav>
+                )}
+                {coverActiveList && (
+                  <p className="gr-list-meta ui-help">
+                    {t('cover.readOnly', { name: coverOrg.owner.name })}
+                    <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" onClick={() => void copyCoverList()} data-testid="lines-cover-copy">
+                      {t('cover.copy')}
+                    </button>
+                  </p>
+                )}
+              </section>
+            )}
+            {!covering && lists.length > 0 && (
               <nav className="gr-list-views" aria-label={t('lists.sidebar')}>
                 <Link
                   href={`/app/lines/inbox${current ? `/${current}` : ''}`}
@@ -1747,7 +1928,7 @@ export default function InboxShell({
                 )}
               </p>
             )}
-            {!archivedView && !sideBranch && !railBranch && <FolderSelect folders={folderData.folders} team={folderData.team} value={folderSel} onChange={pickFolder} />}
+            {!covering && !archivedView && !sideBranch && !railBranch && <FolderSelect folders={folderData.folders} team={folderData.team} value={folderSel} onChange={pickFolder} />}
             {!archivedView && (sideBranch || railBranch) && folderSel && folderName && (
               <p className="gr-folder-current" data-testid="lines-folder-current">
                 <span className="gr-folder-name">{folderName}</span>
