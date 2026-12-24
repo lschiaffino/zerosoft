@@ -825,7 +825,7 @@ export type AlertInput = z.infer<typeof alertInputSchema>;
 export interface AlertDto extends Omit<AlertInput, 'webhookUrl'> {
   id: string;
   /** Solo el tipo y una pista: la URL lleva un token y no vuelve al cliente. */
-  webhook: { kind: 'slack' | 'discord' | 'generic'; hint: string } | null;
+  webhook: { kind: 'slack' | 'discord' | 'teams' | 'generic'; hint: string } | null;
   /** Último error de entrega al webhook, o null si salió bien o no se probó. */
   webhookError: string | null;
   webhookSentAt: number | null;
