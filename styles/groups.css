@@ -959,6 +959,18 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
   .gr-view { display: inline-flex; align-items: center; min-height: 40px; min-width: 40px; }
 }
 .gr-list-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 0; }
+/* Cubrir una línea: verla como la organiza su dueña (lib/groups-cover.ts). */
+.gr-cover-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; min-width: 0; }
+.gr-cover { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-1); }
+.gr-cover > .gr-list-views { align-self: stretch; }
+.gr-cover-note { margin: 0; overflow-wrap: anywhere; }
+.gr-cover-btn { max-width: 100%; white-space: normal; text-align: left; }
+.gr-cover button.gr-view { display: inline-flex; align-items: center; gap: 4px; background: none; font-family: inherit; cursor: pointer; }
+.gr-cover-count { font-family: var(--font-data); font-size: 0.75rem; color: var(--brand-gray-2); }
+@media (pointer: coarse) {
+  .gr-cover .gr-cover-btn, .gr-cover-offer .gr-cover-btn { --btn-h: 44px; height: auto; min-height: 44px; }
+  .gr-cover button.gr-view { min-height: 44px; }
+}
 .gr-branch-count { margin-left: auto; font-family: var(--font-data); font-size: 0.75rem; color: var(--brand-gray-2); }
 .gr-multi { display: flex; flex-wrap: wrap; gap: 4px; }
 .gr-multi-opt {

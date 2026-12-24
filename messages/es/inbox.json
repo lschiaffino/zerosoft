@@ -1171,6 +1171,17 @@
     "deleted": "Este mensaje se borró.",
     "attachment": "Adjunto: {name}",
     "revoked": "{name} dejó de compartir esta conversación con vos.",
-    "attachmentTooBig": "{size} · muy grande para abrirlo acá, pedíselo a {name}"
+    "attachmentTooBig": "{size} · muy grande para abrirlo acá, pedíselo a {name}",
+    "ownerOrderOn": "Ver como lo organiza quien compartió",
+    "ownerOrderOff": "Volver a mi orden",
+    "ownerOrderHelp": "Primero lo que cada persona tiene fijado, con la carpeta donde lo guardó. Solo de las conversaciones que te compartió.",
+    "ownerPinned": "Fijado por {name}",
+    "ownerFolders": "{n, plural, one {Carpeta} other {Carpetas}}: {names}",
+    "ownerCopy": "Copiar a mi orden para cambiarlo",
+    "ownerCopied": "Listo: tu orden quedó como el de quien compartió. Cambialo cuando quieras, lo suyo no se toca.",
+    "pinMine": "Fijar {name} en mi orden",
+    "unpinMine": "Soltar {name} de mi orden",
+    "pinMineShort": "Fijar para mí",
+    "unpinMineShort": "Soltar"
   }
 }
