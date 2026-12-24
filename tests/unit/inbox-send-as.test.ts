@@ -106,11 +106,14 @@ describe('Gmail de prueba con alias', () => {
   });
 
   it('una respuesta programada recuerda el alias; uno ajeno no se programa', async () => {
-    const s = await createScheduled(w.member.id, threadId, 'Más tarde desde hola', '2030-01-01T10:00:00.000Z', new Date(), { from: HELLO });
+    // Hora fija (no la actual): programado para dos días después.
+    const NOW = new Date('2026-12-24T12:00:00.000Z');
+    const AT = '2026-12-26T10:00:00.000Z';
+    const s = await createScheduled(w.member.id, threadId, 'Más tarde desde hola', AT, NOW, { from: HELLO });
     expect(s.from).toBe(HELLO);
     expect((await listScheduled(w.member.id, threadId)).find((x) => x.id === s.id)?.from).toBe(HELLO);
-    await expect(createScheduled(w.member.id, threadId, 'No', '2030-01-01T10:00:00.000Z', new Date(), { from: 'otro@example.test' })).rejects.toThrow('invalid_from');
-    const plain = await createScheduled(w.member.id, threadId, 'Desde la cuenta', '2030-01-01T10:00:00.000Z', new Date(), { from: ME });
+    await expect(createScheduled(w.member.id, threadId, 'No', AT, NOW, { from: 'otro@example.test' })).rejects.toThrow('invalid_from');
+    const plain = await createScheduled(w.member.id, threadId, 'Desde la cuenta', AT, NOW, { from: ME });
     expect(plain.from).toBeUndefined();
   });
 });
