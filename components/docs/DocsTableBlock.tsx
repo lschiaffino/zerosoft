@@ -1,17 +1,38 @@
 'use client';
 
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import type { DocsBlock } from '@/lib/docs-types';
+import { getSelectionOffsets, isCaretOnEdgeLine, setCaretOffset, setSelectionOffsets } from '@/lib/docs-caret';
+import {
+  getLinkAt,
+  htmlToFlatText,
+  insertTextAtOffset,
+  isRangeFullyMarked,
+  removeHtmlRange,
+  serializeEditable,
+  toggleMark,
+  unwrapLink,
+  wrapLink,
+  type DocsMarkTag,
+} from '@/lib/docs-richtext';
+import { htmlRows, plainCellToHtml } from '@/lib/docs-table-cells';
 import DocsGlyph from './DocsGlyphs';
 import {
   clampColWidth,
   deleteCol,
   deleteColWidth,
   deleteRow,
+  duplicateCol,
+  duplicateColWidth,
+  duplicateRow,
   insertCol,
   insertColWidth,
   insertRow,
+  moveCol,
+  moveColWidth,
+  moveRow,
   normalizeColWidths,
   parseGrid,
   pasteGrid,
@@ -24,6 +45,73 @@ import {
 const EMPTY: string[][] = [['', ''], ['', '']];
 /** Paso del separador de columnas con las flechas del teclado (px). */
 const KEY_STEP = 16;
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const MOD_KEY = IS_MAC ? '⌘' : 'Ctrl+';
+const SHIFT_KEY = IS_MAC ? '⇧' : 'Shift+';
+
+/** Marcas de formato de una celda, con su atajo. */
+const MARKS: { tag: DocsMarkTag; key: 'bold' | 'italic' | 'underline' | 'strikethrough' | 'code' }[] = [
+  { tag: 'strong', key: 'bold' },
+  { tag: 'em', key: 'italic' },
+  { tag: 'u', key: 'underline' },
+  { tag: 's', key: 'strikethrough' },
+  { tag: 'code', key: 'code' },
+];
+
+/**
+ * Una celda: un contentEditable con HTML-lite (negrita, cursiva, subrayado, tachado, código y links),
+ * como el texto de un bloque. No lo controla React: el DOM se reescribe solo cuando el valor guardado
+ * difiere de lo que hay en pantalla (escribir no mueve el cursor).
+ */
+function TableCell({
+  value,
+  cellKey,
+  label,
+  readOnly,
+  onInput,
+  onKeyDown,
+  onPaste,
+  onFocus,
+  onClick,
+}: {
+  value: string;
+  cellKey: string;
+  label: string;
+  readOnly?: boolean;
+  onInput: (html: string) => void;
+  onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => void;
+  onPaste: (e: ClipboardEvent<HTMLDivElement>) => void;
+  onFocus: () => void;
+  onClick: (e: ReactMouseEvent<HTMLDivElement>) => void;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || serializeEditable(el) === value) return;
+    // Un salto de línea al final no se ve sin algo detrás: va un <br> centinela (no es parte del texto).
+    el.innerHTML = value.endsWith('\n') ? `${value}<br data-sentinel>` : value;
+  }, [value]);
+  return (
+    <div
+      ref={ref}
+      className="docs-table-cell"
+      data-cell={cellKey}
+      role="textbox"
+      aria-multiline="true"
+      aria-label={label}
+      aria-readonly={readOnly || undefined}
+      contentEditable={!readOnly}
+      suppressContentEditableWarning
+      spellCheck
+      tabIndex={0}
+      onInput={(e) => onInput(serializeEditable(e.currentTarget))}
+      onKeyDown={onKeyDown}
+      onPaste={onPaste}
+      onFocus={onFocus}
+      onClick={onClick}
+    />
+  );
+}
 
 /** Tabla copiada como HTML (Google Docs, Word, una web): el texto de cada celda, con sus saltos de línea. */
 function htmlTableToGrid(html: string): string[][] | null {
@@ -48,12 +136,13 @@ function htmlTableToGrid(html: string): string[][] | null {
 
 /**
  * Tabla simple como la de Notion: las celdas ajustan el texto y crecen con él (Shift+Enter hace un
- * salto dentro de la celda), Enter baja a la fila siguiente (y crea una al final), Tab y Shift+Tab van
+ * salto dentro de la celda) y llevan formato (negrita, cursiva, subrayado, tachado, código y links: con
+ * los atajos de siempre o con la barra que aparece al seleccionar texto), Enter baja a la fila siguiente (y crea una al final), Tab y Shift+Tab van
  * de celda en celda y las flechas arriba y abajo cambian de fila. El borde derecho de cada columna se
  * arrastra para cambiarle el ancho (doble clic: vuelve al reparto automático). Pegar celdas de una
  * planilla o una tabla copiada llena la grilla desde la celda activa. "+" abajo agrega una fila y "+"
- * a la derecha una columna; insertar o borrar en la celda activa y los encabezados están en el menú
- * de opciones de la esquina ("···").
+ * a la derecha una columna; insertar, mover, duplicar o borrar en la celda activa y los encabezados
+ * están en el menú de opciones de la esquina ("···").
  */
 export default function DocsTableBlock({
   block,
@@ -74,7 +163,9 @@ export default function DocsTableBlock({
 }) {
   const t = useTranslations('docs');
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const rows = block.rows?.length ? block.rows : EMPTY;
+  // El editor trabaja siempre con celdas en HTML-lite. Una tabla vieja (texto plano) se muestra convertida
+  // y se guarda en el formato nuevo con el primer cambio (`cells: 'html'` va en cada guardado de filas).
+  const rows = block.rows?.length ? htmlRows(block) : EMPTY;
   const cols = Math.max(1, ...rows.map((r) => r.length));
   const header = Boolean(block.header_row);
   const headerCol = Boolean(block.header_col);
@@ -90,22 +181,41 @@ export default function DocsTableBlock({
   const widthOf = (c: number) => (widths ? widths[c] || TABLE_DEFAULT_COL_WIDTH : 0);
 
   const copy = () => rows.map((r) => Array.from({ length: cols }, (_, c) => r[c] ?? ''));
-  const cellAt = (r: number, c: number) => rootRef.current?.querySelector<HTMLTextAreaElement>(`textarea[data-cell="${r}:${c}"]`) ?? null;
+  const cellAt = (r: number, c: number) => rootRef.current?.querySelector<HTMLDivElement>(`[data-cell="${r}:${c}"]`) ?? null;
+  /** Todo cambio de filas sale en HTML-lite y lo dice. */
+  const change = (patch: Partial<DocsBlock>) => onChange(index, patch.rows ? { ...patch, cells: 'html' } : patch);
+  /** Entrar a una celda con el teclado deja el cursor al final. */
+  const enterCell = (el: HTMLElement) => {
+    el.focus();
+    // Dentro del último texto (no al final del elemento): así se sabe en qué renglón quedó el cursor.
+    setCaretOffset(el, (el.textContent ?? '').length);
+  };
+  // Selección a reponer después de un cambio de formato (el DOM de la celda se reescribe).
+  const pendingSel = useRef<{ r: number; c: number; start: number; end: number } | null>(null);
   // La celda destino de una fila recién agregada aparece en el próximo render: se enfoca después.
   const pendingFocus = useRef<[number, number] | null>(null);
-  const measureCanvas = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     const p = pendingFocus.current;
-    if (!p) return;
-    const el = cellAt(p[0], p[1]);
-    if (el) {
-      pendingFocus.current = null;
-      el.focus();
+    if (p) {
+      const el = cellAt(p[0], p[1]);
+      if (el) {
+        pendingFocus.current = null;
+        enterCell(el);
+      }
+    }
+    const s = pendingSel.current;
+    if (s) {
+      pendingSel.current = null;
+      const el = cellAt(s.r, s.c);
+      if (el) {
+        el.focus();
+        setSelectionOffsets(el, s.start, s.end);
+      }
     }
   });
   const focusCell = (r: number, c: number) => {
     const el = cellAt(r, c);
-    if (el) el.focus();
+    if (el) enterCell(el);
     else pendingFocus.current = [r, c];
   };
 
@@ -114,7 +224,8 @@ export default function DocsTableBlock({
   useEffect(() => {
     if (readOnly || !focused || !fresh) return;
     if (rootRef.current?.contains(document.activeElement)) return;
-    cellAt(0, 0)?.focus();
+    const first = cellAt(0, 0);
+    if (first) enterCell(first);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focused]);
 
@@ -122,14 +233,14 @@ export default function DocsTableBlock({
     if (rows.length >= MAX_ROWS) return;
     const next = copy();
     next.splice(at, 0, new Array(cols).fill(''));
-    onChange(index, { rows: next });
+    change({ rows: next });
   };
   const addCol = () => {
     if (cols >= MAX_COLS) return;
-    onChange(index, { rows: copy().map((r) => [...r, '']), col_widths: insertColWidth(savedWidths, cols, cols) });
+    change({ rows: copy().map((r) => [...r, '']), col_widths: insertColWidth(savedWidths, cols, cols) });
   };
   const apply = (patch: Partial<DocsBlock>, focus: [number, number]) => {
-    onChange(index, patch);
+    change(patch);
     setActive(focus);
     focusCell(focus[0], focus[1]);
   };
@@ -138,6 +249,21 @@ export default function DocsTableBlock({
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
+  // Dónde entra el menú: debajo del botón, o arriba si abajo no hay lugar. Nunca más alto que el espacio libre.
+  const [menuPlace, setMenuPlace] = useState<{ up: boolean; max: number }>({ up: false, max: 560 });
+  const toggleMenu = () => {
+    if (!menuOpen) {
+      const rect = menuBtnRef.current?.getBoundingClientRect();
+      if (rect) {
+        const below = window.innerHeight - rect.bottom - 12;
+        // Arriba quedan la barra de la app y la de la página.
+        const above = rect.top - 108;
+        const up = below < 380 && above > below;
+        setMenuPlace({ up, max: Math.max(160, Math.min(560, up ? above : below)) });
+      }
+    }
+    setMenuOpen((v) => !v);
+  };
   const closeMenu = (toButton: boolean) => {
     setMenuOpen(false);
     if (toButton) menuBtnRef.current?.focus();
@@ -147,6 +273,19 @@ export default function DocsTableBlock({
     setMenuOpen(false);
     apply(patch, focus);
   };
+  /** Mover: el menú queda abierto para seguir moviendo, y la celda activa acompaña a la fila o columna. */
+  const move = (patch: Partial<DocsBlock>, to: [number, number]) => {
+    change(patch);
+    setActive(to);
+  };
+  useEffect(() => {
+    // Al llegar a un borde el botón usado se deshabilita y pierde el foco: pasa a otro del menú.
+    // (El navegador deja un rato el foco en el botón ya deshabilitado antes de soltarlo: cuenta como perdido.)
+    if (!menuOpen) return;
+    const at = document.activeElement;
+    if (menuRef.current?.contains(at) && !(at instanceof HTMLButtonElement && at.disabled)) return;
+    (menuRef.current?.querySelector<HTMLButtonElement>('button[data-move]:not(:disabled)') ?? menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)'))?.focus();
+  }, [menuOpen, ar, ac]);
   useEffect(() => {
     if (!menuOpen) return;
     // Al abrir, el foco entra al menú (flechas y Esc andan enseguida).
@@ -157,38 +296,164 @@ export default function DocsTableBlock({
       if (menuRef.current?.contains(target) || menuBtnRef.current?.contains(target)) return;
       setMenuOpen(false);
     };
+    // Esc lo cierra aunque el foco no esté en el menú.
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      setMenuOpen(false);
+      menuBtnRef.current?.focus();
+    };
     document.addEventListener('pointerdown', onDown, true);
-    return () => document.removeEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [menuOpen]);
 
-  /**
-   * ¿El texto de la celda entra en un solo renglón? Entonces arriba y abajo cambian de fila sin más.
-   * Se mide el texto (el alto de la celda no sirve: se estira con la fila cuando otra celda es más alta).
-   */
-  const oneLine = (el: HTMLTextAreaElement) => {
-    if (el.value.includes('\n')) return false;
-    if (!el.value) return true;
-    const cs = getComputedStyle(el);
-    const ctx = (measureCanvas.current ??= document.createElement('canvas')).getContext('2d');
-    if (!ctx) return el.value.length < 12;
-    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-    const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    return ctx.measureText(el.value).width <= room - 1;
+  // ---- Formato de las celdas ----
+  const setCell = (r: number, c: number, html: string) => {
+    const next = copy();
+    next[r][c] = html;
+    change({ rows: next });
   };
+  /** Marca (negrita, cursiva…) sobre un tramo de una celda; la selección queda donde estaba. */
+  const applyMark = (r: number, c: number, start: number, end: number, tag: DocsMarkTag) => {
+    if (end <= start) return;
+    const html = rows[r]?.[c] ?? '';
+    const next = toggleMark(html, tag, start, end);
+    if (next === html) return;
+    pendingSel.current = { r, c, start, end };
+    setCell(r, c, next);
+  };
+  // Barra de formato: aparece con texto seleccionado dentro de una celda.
+  const [fmt, setFmt] = useState<{ r: number; c: number; start: number; end: number; top: number; left: number } | null>(null);
+  // Cuadro del link (Cmd+K o el botón de la barra): guarda el tramo, porque el foco pasa al campo.
+  const [link, setLink] = useState<{ r: number; c: number; start: number; end: number; top: number; left: number; href: string } | null>(null);
+  const linkRef = useRef<HTMLDivElement | null>(null);
+  const linkInputRef = useRef<HTMLInputElement | null>(null);
+  const linkOpen = link !== null;
+  useEffect(() => {
+    if (readOnly) return;
+    const update = () => {
+      if (linkOpen) return;
+      const sel = window.getSelection();
+      const root = rootRef.current;
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !root) return setFmt(null);
+      const range = sel.getRangeAt(0);
+      const node = range.commonAncestorContainer;
+      const host = (node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement)?.closest<HTMLElement>('[data-cell]');
+      if (!host || !root.contains(host)) return setFmt(null);
+      const offsets = getSelectionOffsets(host);
+      const [r, c] = (host.dataset.cell ?? '').split(':').map(Number);
+      if (!offsets || offsets.end <= offsets.start || !Number.isInteger(r) || !Number.isInteger(c)) return setFmt(null);
+      const rect = range.getBoundingClientRect();
+      const left = Math.max(118, Math.min(window.innerWidth - 118, rect.left + rect.width / 2));
+      // Arriba de la selección; si no hay lugar (o tapa la barra de la página), debajo.
+      const top = rect.top > 160 ? rect.top - 46 : rect.bottom + 8;
+      setFmt({ r, c, start: offsets.start, end: offsets.end, top, left });
+    };
+    document.addEventListener('selectionchange', update);
+    // Al desplazar la página la barra seguiría flotando en su lugar viejo: se recalcula.
+    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', update);
+    return () => {
+      document.removeEventListener('selectionchange', update);
+      window.removeEventListener('scroll', update, true);
+      window.removeEventListener('resize', update);
+    };
+  }, [readOnly, linkOpen]);
+  const openLink = (at: { r: number; c: number; start: number; end: number; top: number; left: number }) => {
+    const html = rows[at.r]?.[at.c] ?? '';
+    setFmt(null);
+    setLink({ ...at, href: getLinkAt(html, at.start, at.end)?.href ?? '' });
+  };
+  const closeLink = (restore: boolean) => {
+    const d = link;
+    setLink(null);
+    if (d && restore) pendingSel.current = { r: d.r, c: d.c, start: d.start, end: d.end };
+  };
+  const applyLink = (value: string) => {
+    const d = link;
+    if (!d) return;
+    const html = rows[d.r]?.[d.c] ?? '';
+    const href = value.trim();
+    // Sin esquema se asume https (como en el texto de un bloque, wrapLink sanea el resto).
+    const full = href && !/^[a-z][a-z0-9+.-]*:/i.test(href) && !href.startsWith('/') && !href.startsWith('#') ? `https://${href}` : href;
+    const next = full ? wrapLink(html, d.start, d.end, full) : html;
+    setLink(null);
+    pendingSel.current = { r: d.r, c: d.c, start: d.end, end: d.end };
+    if (next !== html) setCell(d.r, d.c, next);
+  };
+  const removeLink = () => {
+    const d = link;
+    if (!d) return;
+    const html = rows[d.r]?.[d.c] ?? '';
+    const at = getLinkAt(html, d.start, d.end);
+    const next = at ? unwrapLink(html, at.start, at.end) : unwrapLink(html, d.start, d.end);
+    setLink(null);
+    pendingSel.current = { r: d.r, c: d.c, start: d.start, end: d.end };
+    if (next !== html) setCell(d.r, d.c, next);
+  };
+  useEffect(() => {
+    if (!linkOpen) return;
+    linkInputRef.current?.focus();
+    linkInputRef.current?.select();
+    // Un clic afuera lo cierra.
+    const onDown = (e: PointerEvent) => {
+      if (linkRef.current?.contains(e.target as Node | null)) return;
+      setLink(null);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [linkOpen]);
 
-  const onCellKey = (e: KeyboardEvent<HTMLTextAreaElement>, r: number, c: number) => {
+  const onCellKey = (e: KeyboardEvent<HTMLDivElement>, r: number, c: number) => {
     if (e.nativeEvent.isComposing) return;
-    if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
-      // Shift+Enter: salto de línea dentro de la celda (lo hace el navegador).
-      if (e.shiftKey) return;
-      // Enter se queda en la tabla: baja una fila (al final, crea una).
+    const el = e.currentTarget;
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && !e.altKey && !readOnly) {
+      const key = e.key.toLowerCase();
+      const tag: DocsMarkTag | null = !e.shiftKey
+        ? key === 'b' ? 'strong' : key === 'i' ? 'em' : key === 'u' ? 'u' : key === 'e' ? 'code' : null
+        : key === 's' || key === 'x' ? 's' : null;
+      const offsets = tag || (key === 'k' && !e.shiftKey) ? getSelectionOffsets(el) : null;
+      if (tag) {
+        // Siempre se queda en la celda: sin selección no hace nada (y no llega al navegador ni al editor).
+        e.preventDefault();
+        e.stopPropagation();
+        if (offsets && offsets.end > offsets.start) applyMark(r, c, offsets.start, offsets.end, tag);
+        return;
+      }
+      if (key === 'k' && !e.shiftKey && offsets && offsets.end > offsets.start) {
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = window.getSelection()?.getRangeAt(0).getBoundingClientRect() ?? el.getBoundingClientRect();
+        openLink({ r, c, start: offsets.start, end: offsets.end, top: rect.bottom + 8, left: Math.max(150, Math.min(window.innerWidth - 150, rect.left + rect.width / 2)) });
+        return;
+      }
+    }
+    if (e.key === 'Enter' && !mod) {
       e.preventDefault();
+      e.stopPropagation();
+      if (e.shiftKey) {
+        // Shift+Enter: salto de línea dentro de la celda.
+        if (readOnly) return;
+        const offsets = getSelectionOffsets(el) ?? { start: 0, end: 0 };
+        const html = serializeEditable(el);
+        const base = offsets.end > offsets.start ? removeHtmlRange(html, offsets.start, offsets.end) : html;
+        pendingSel.current = { r, c, start: offsets.start + 1, end: offsets.start + 1 };
+        setCell(r, c, insertTextAtOffset(base, offsets.start, '\n'));
+        return;
+      }
+      // Enter se queda en la tabla: baja una fila (al final, crea una).
       if (r === rows.length - 1) addRow();
       focusCell(r + 1, c);
       return;
     }
     if (e.key === 'Tab') {
       e.preventDefault();
+      e.stopPropagation();
       if (e.shiftKey) {
         if (c > 0) focusCell(r, c - 1);
         else if (r > 0) focusCell(r - 1, cols - 1);
@@ -201,46 +466,61 @@ export default function DocsTableBlock({
       }
       return;
     }
-    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
-      const el = e.currentTarget;
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.shiftKey && !e.altKey && !mod) {
       const up = e.key === 'ArrowUp';
-      const atEdge = up ? el.selectionStart === 0 && el.selectionEnd === 0 : el.selectionStart === el.value.length;
-      const inside = up ? r > 0 : r < rows.length - 1;
-      if (oneLine(el) || atEdge) {
-        if (inside) {
-          e.preventDefault();
-          focusCell(up ? r - 1 : r + 1, c);
-          return;
-        }
-        // Primera o última fila: sale de la tabla (lo maneja el editor).
-        onKeyDown(index, e);
+      const collapsed = window.getSelection()?.isCollapsed ?? true;
+      // Con el cursor en el primer (o último) renglón de la celda cambia de fila; si no, se mueve adentro.
+      if (!collapsed || !isCaretOnEdgeLine(el, up ? -1 : 1)) {
+        e.stopPropagation();
         return;
       }
-      // Celda de varios renglones: el cursor se mueve dentro. Si ya estaba en el primero (o el
-      // último), el navegador lo deja donde está o lo lleva a la punta: recién ahí cambia de fila.
-      const before = el.selectionStart;
-      requestAnimationFrame(() => {
-        if (document.activeElement !== el || el.selectionStart !== el.selectionEnd) return;
-        const now = el.selectionStart;
-        if (inside && (now === before || now === (up ? 0 : el.value.length))) focusCell(up ? r - 1 : r + 1, c);
-      });
+      if (up ? r > 0 : r < rows.length - 1) {
+        e.preventDefault();
+        e.stopPropagation();
+        focusCell(up ? r - 1 : r + 1, c);
+        return;
+      }
+      // Primera o última fila: sale de la tabla (lo maneja el editor).
+      onKeyDown(index, e);
       return;
     }
-    // Lo demás (Esc, Cmd+Enter para salir, flechas en los bordes) lo maneja el editor.
-    onKeyDown(index, e);
+    // Esc y Cmd+Enter (salir de la tabla) los maneja el editor. Lo demás es escribir en la celda: no
+    // llega al editor, que lo tomaría por el texto de un bloque (Backspace al inicio, "/", Markdown).
+    if (e.key === 'Escape' || (e.key === 'Enter' && mod)) {
+      onKeyDown(index, e);
+      return;
+    }
+    // Deshacer y rehacer suben al editor (su historial cubre la tabla).
+    const key = e.key.toLowerCase();
+    if (mod && (key === 'z' || key === 'y')) return;
+    e.stopPropagation();
   };
 
-  const onCellPaste = (e: ClipboardEvent<HTMLTextAreaElement>, r: number, c: number) => {
+  const onCellPaste = (e: ClipboardEvent<HTMLDivElement>, r: number, c: number) => {
     if (readOnly) return;
-    const grid = parseGrid(e.clipboardData.getData('text/plain')) ?? htmlTableToGrid(e.clipboardData.getData('text/html'));
-    // Texto común (o una sola celda): se pega dentro de la celda, como siempre.
-    if (!grid || (grid.length === 1 && grid[0].length === 1)) return;
+    e.stopPropagation();
+    const plain = e.clipboardData.getData('text/plain');
+    const grid = parseGrid(plain) ?? htmlTableToGrid(e.clipboardData.getData('text/html'));
     e.preventDefault();
-    const next = pasteGrid(rows, r, c, grid);
+    if (!grid || (grid.length === 1 && grid[0].length === 1)) {
+      // Texto común (o una sola celda): entra como texto donde está el cursor, sin el formato de origen.
+      const el = e.currentTarget;
+      const text = grid ? grid[0][0] : plain.replace(/\r\n?/g, '\n');
+      if (!text) return;
+      const offsets = getSelectionOffsets(el) ?? { start: 0, end: 0 };
+      const html = serializeEditable(el);
+      const base = offsets.end > offsets.start ? removeHtmlRange(html, offsets.start, offsets.end) : html;
+      const at = offsets.start + text.length;
+      pendingSel.current = { r, c, start: at, end: at };
+      setCell(r, c, insertTextAtOffset(base, offsets.start, text));
+      return;
+    }
+    // Lo pegado es texto: se escapa al entrar a la grilla.
+    const next = pasteGrid(rows, r, c, grid.map((line) => line.map(plainCellToHtml)));
     const nextCols = next[0]?.length ?? cols;
     let nextWidths = savedWidths;
     for (let k = cols; nextWidths && k < nextCols; k++) nextWidths = insertColWidth(nextWidths, k, k);
-    onChange(index, { rows: next, ...(nextWidths ? { col_widths: nextWidths } : {}) });
+    change({ rows: next, ...(nextWidths ? { col_widths: nextWidths } : {}) });
   };
 
   // ---- Ancho de columnas ----
@@ -323,31 +603,30 @@ export default function DocsTableBlock({
                       onMouseDown={(e) => {
                         if (e.target !== e.currentTarget) return;
                         e.preventDefault();
-                        cellAt(r, c)?.focus();
+                        const el = cellAt(r, c);
+                        if (el) enterCell(el);
                       }}
                     >
-                      {/* El contenedor copia el texto (data-value) para medir el alto: la celda crece con lo escrito. */}
-                      <div className="docs-table-cellwrap" data-value={`${value}​`}>
-                        <textarea
-                          className="docs-table-cell"
-                          data-cell={`${r}:${c}`}
-                          aria-label={t('editor.table.cell', { row: r + 1, col: c + 1 })}
-                          rows={1}
-                          value={value}
-                          readOnly={readOnly}
-                          onChange={(e) => {
-                            const next = copy();
-                            next[r][c] = e.target.value;
-                            onChange(index, { rows: next });
-                          }}
-                          onKeyDown={(e) => onCellKey(e, r, c)}
-                          onPaste={(e) => onCellPaste(e, r, c)}
-                          onFocus={() => {
-                            setActive([r, c]);
-                            onFocus(index);
-                          }}
-                        />
-                      </div>
+                      <TableCell
+                        value={value}
+                        cellKey={`${r}:${c}`}
+                        label={t('editor.table.cell', { row: r + 1, col: c + 1 })}
+                        readOnly={readOnly}
+                        onInput={(html) => setCell(r, c, html)}
+                        onKeyDown={(e) => onCellKey(e, r, c)}
+                        onPaste={(e) => onCellPaste(e, r, c)}
+                        onFocus={() => {
+                          setActive([r, c]);
+                          onFocus(index);
+                        }}
+                        onClick={(e) => {
+                          // Un link de la celda se abre con Cmd o Ctrl+clic (un clic solo pone el cursor).
+                          const a = (e.target as HTMLElement).closest('a');
+                          if (!a || !(e.metaKey || e.ctrlKey)) return;
+                          e.preventDefault();
+                          window.open(a.getAttribute('href') ?? '', '_blank', 'noopener,noreferrer');
+                        }}
+                      />
                       {!readOnly && (
                         <span
                           className={`docs-table-resize${dragCol === c ? ' dragging' : ''}`}
@@ -408,13 +687,14 @@ export default function DocsTableBlock({
             title={t('editor.table.actions')}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((v) => !v)}
+            onClick={toggleMenu}
           >
             <DocsGlyph name="more" size={16} />
           </button>
           {menuOpen && (
             <div
-              className="docs-menu docs-table-menu"
+              className={`docs-menu docs-table-menu${menuPlace.up ? ' is-up' : ''}`}
+              style={{ maxHeight: menuPlace.max }}
               role="menu"
               ref={menuRef}
               aria-label={t('editor.table.actions')}
@@ -460,6 +740,26 @@ export default function DocsTableBlock({
                 disabled={cols >= MAX_COLS}
               >
                 {t('editor.table.colRight')}
+              </button>
+              <div className="docs-menu-divider" role="separator" />
+              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-move-row-up" data-move="" onClick={() => move({ rows: moveRow(rows, ar, ar - 1) }, [ar - 1, ac])} disabled={ar <= 0}>
+                {t('editor.table.moveRowUp')}
+              </button>
+              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-move-row-down" data-move="" onClick={() => move({ rows: moveRow(rows, ar, ar + 1) }, [ar + 1, ac])} disabled={ar >= rows.length - 1}>
+                {t('editor.table.moveRowDown')}
+              </button>
+              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-move-col-left" data-move="" onClick={() => move({ rows: moveCol(rows, ac, ac - 1), col_widths: moveColWidth(savedWidths, cols, ac, ac - 1) }, [ar, ac - 1])} disabled={ac <= 0}>
+                {t('editor.table.moveColLeft')}
+              </button>
+              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-move-col-right" data-move="" onClick={() => move({ rows: moveCol(rows, ac, ac + 1), col_widths: moveColWidth(savedWidths, cols, ac, ac + 1) }, [ar, ac + 1])} disabled={ac >= cols - 1}>
+                {t('editor.table.moveColRight')}
+              </button>
+              <div className="docs-menu-divider" role="separator" />
+              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-dup-row" onClick={() => act({ rows: duplicateRow(rows, ar) }, [ar + 1, ac])} disabled={rows.length >= MAX_ROWS}>
+                {t('editor.table.duplicateRow')}
+              </button>
+              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-dup-col" onClick={() => act({ rows: duplicateCol(rows, ac), col_widths: duplicateColWidth(savedWidths, cols, ac) }, [ar, ac + 1])} disabled={cols >= MAX_COLS}>
+                {t('editor.table.duplicateColumn')}
               </button>
               <div className="docs-menu-divider" role="separator" />
               <button
@@ -509,6 +809,83 @@ export default function DocsTableBlock({
           )}
         </div>
       )}
+      {fmt &&
+        !link &&
+        // Portal a body: un ancestro con transform rompería el position: fixed.
+        createPortal(
+          <div
+            className="docs-format-toolbar docs-table-format"
+            role="toolbar"
+            aria-label={t('editor.table.format')}
+            data-testid="docs-table-format"
+            style={{ top: fmt.top, left: fmt.left }}
+            // El clic en la barra no le saca la selección a la celda.
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            {MARKS.map((m) => {
+              const on = isRangeFullyMarked(rows[fmt.r]?.[fmt.c] ?? '', m.tag, fmt.start, fmt.end);
+              const hint = m.tag === 'strong' ? `${MOD_KEY}B` : m.tag === 'em' ? `${MOD_KEY}I` : m.tag === 'u' ? `${MOD_KEY}U` : m.tag === 's' ? `${MOD_KEY}${SHIFT_KEY}S` : `${MOD_KEY}E`;
+              return (
+                <button
+                  key={m.tag}
+                  type="button"
+                  className={`docs-format-btn${m.tag === 'code' ? ' docs-format-btn-mono' : ''}${on ? ' active' : ''}`}
+                  title={`${t(`editor.format.${m.key}`)} (${hint})`}
+                  aria-label={t(`editor.format.${m.key}`)}
+                  aria-pressed={on}
+                  data-testid={`docs-table-format-${m.key}`}
+                  onClick={() => applyMark(fmt.r, fmt.c, fmt.start, fmt.end, m.tag)}
+                >
+                  {m.tag === 'strong' ? <strong>B</strong> : m.tag === 'em' ? <em>I</em> : m.tag === 'u' ? <u>U</u> : m.tag === 's' ? <s>S</s> : '</>'}
+                </button>
+              );
+            })}
+            <span className="docs-format-sep" aria-hidden />
+            <button
+              type="button"
+              className="docs-format-btn docs-format-btn-text"
+              title={`${t('editor.format.link')} (${MOD_KEY}K)`}
+              data-testid="docs-table-format-link"
+              onClick={() => openLink({ ...fmt, top: fmt.top, left: Math.max(150, Math.min(window.innerWidth - 150, fmt.left)) })}
+            >
+              {t('editor.format.link')}
+            </button>
+          </div>,
+          document.body,
+        )}
+      {link &&
+        createPortal(
+          <div ref={linkRef} className="docs-link-popover docs-table-link" role="dialog" aria-label={t('editor.format.link')} style={{ top: link.top, left: link.left }}>
+            <input
+              ref={linkInputRef}
+              type="text"
+              className="docs-link-input"
+              defaultValue={link.href}
+              placeholder={t('editor.format.linkPlaceholder')}
+              aria-label={t('editor.format.link')}
+              data-testid="docs-table-link-input"
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  applyLink(e.currentTarget.value);
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  closeLink(true);
+                }
+              }}
+            />
+            <button type="button" className="docs-link-btn primary" onClick={() => applyLink(linkInputRef.current?.value ?? '')}>
+              {t('editor.format.addLink')}
+            </button>
+            {link.href && (
+              <button type="button" className="docs-link-btn" onClick={removeLink}>
+                {t('editor.format.removeLink')}
+              </button>
+            )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

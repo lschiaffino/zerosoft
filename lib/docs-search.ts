@@ -1,12 +1,16 @@
 import { withDatabaseBodies, type DocsBlock } from './docs-types';
 import { inlineHtmlToText } from './docs-markdown';
 import { databaseSearchText } from './docs-database';
+import { textRows } from './docs-table-cells';
 
 /**
  * Búsqueda de Docs por título y por contenido de los bloques. Puro: lo usa
  * searchDocPagesContent (lib/docs.ts) después de un prefiltro en SQL, y el
  * switcher Cmd+P para resaltar el fragmento.
  */
+
+/** Ir a un bloque de la página que ya está abierta (el editor lo escucha: baja hasta ahí y lo marca). */
+export const DOCS_GOTO_BLOCK_EVENT = 'zs:docs-goto-block';
 
 export interface DocsSearchHit {
   id: string;
@@ -23,6 +27,10 @@ export interface DocsSearchHit {
   page_title?: string | null;
   /** Wiki: página verificada (o vencida), para el check en la búsqueda. */
   verified?: 'verified' | 'expired' | null;
+  /** Bloque donde mejor aparece lo buscado: abrir el resultado lleva ahí (#<id>). */
+  block_id?: string | null;
+  /** Las palabras aparecen juntas y en ese orden (la frase tal cual): va antes que las sueltas. */
+  phrase?: boolean;
 }
 
 /** Minúsculas y sin tildes: "Canción" y "cancion" matchean igual. */
@@ -55,7 +63,7 @@ export function prefilterTerm(query: string): string | null {
 export function blockSearchText(block: DocsBlock): string {
   switch (block.type) {
     case 'table':
-      return (block.rows ?? []).map((r) => r.join(' ')).join(' ');
+      return textRows(block).map((r) => r.join(' ')).join(' ');
     case 'database':
       return databaseSearchText(block);
     case 'image':
@@ -104,30 +112,63 @@ export function matchesAll(text: string, tokens: string[]): boolean {
   return tokens.every((t) => hay.includes(t));
 }
 
+/** La consulta como frase (minúsculas, sin tildes, un espacio entre palabras), o null si es una sola palabra. */
+export function searchPhrase(query: string): string | null {
+  const words = normalizeSearch(query).split(/\s+/).filter(Boolean);
+  return words.length > 1 ? words.join(' ') : null;
+}
+
 /**
- * Fragmento de ~`radius` caracteres a cada lado de la primera palabra que
- * aparece, cortado en espacios, con "…" si se recortó. La normalización no
- * cambia largos para texto latino común (NFD + quitar marcas deja 1 a 1 las
- * letras), así que los índices sirven sobre el original; si no coinciden, se
- * busca en minúsculas como respaldo.
+ * Dónde centrar el fragmento: la frase tal cual si aparece; si no, el lugar donde hay más palabras
+ * distintas de la búsqueda juntas (una ventana de `span` caracteres), y a igualdad el primero.
  */
-export function buildSnippet(text: string, tokens: string[], radius = 60): string | null {
+function snippetAnchor(hay: string, tokens: string[], span: number, phrase: string | null): { at: number; len: number } | null {
+  if (phrase) {
+    const i = hay.indexOf(phrase);
+    if (i !== -1) return { at: i, len: phrase.length };
+  }
+  // Apariciones de cada palabra (acotadas: una palabra muy común no hace el trabajo cuadrático).
+  const found: Array<{ at: number; len: number; token: number }> = [];
+  tokens.forEach((t, token) => {
+    if (!t) return;
+    let i = hay.indexOf(t);
+    for (let n = 0; i !== -1 && n < 60; n++) {
+      found.push({ at: i, len: t.length, token });
+      i = hay.indexOf(t, i + t.length);
+    }
+  });
+  if (!found.length) return null;
+  found.sort((x, y) => x.at - y.at);
+  let best = found[0];
+  let bestCount = 0;
+  for (let i = 0; i < found.length; i++) {
+    const seen = new Set<number>();
+    for (let j = i; j < found.length && found[j].at - found[i].at <= span; j++) seen.add(found[j].token);
+    if (seen.size > bestCount) {
+      bestCount = seen.size;
+      best = found[i];
+    }
+  }
+  return { at: best.at, len: best.len };
+}
+
+/**
+ * Fragmento de ~`radius` caracteres a cada lado de donde está lo buscado (la frase, o el lugar con
+ * más palabras de la búsqueda juntas), cortado en espacios, con "…" si se recortó. La normalización
+ * no cambia largos para texto latino común (NFD + quitar marcas deja 1 a 1 las letras), así que los
+ * índices sirven sobre el original; si no coinciden, se busca en minúsculas como respaldo.
+ */
+export function buildSnippet(text: string, tokens: string[], radius = 60, phrase: string | null = null): string | null {
   if (!text || tokens.length === 0) return null;
   const norm = normalizeSearch(text);
   const sameLength = norm.length === text.length;
   const hay = sameLength ? norm : text.toLowerCase();
-  let at = -1;
-  let len = 0;
-  for (const t of tokens) {
-    const i = hay.indexOf(t);
-    if (i !== -1 && (at === -1 || i < at)) {
-      at = i;
-      len = t.length;
-    }
-  }
-  if (at === -1) return null;
-  let start = Math.max(0, at - radius);
-  let end = Math.min(text.length, at + len + radius);
+  const anchor = snippetAnchor(hay, tokens, radius * 2, phrase);
+  if (!anchor) return null;
+  const { at, len } = anchor;
+  // Un poco menos de texto antes que después: lo buscado queda a la vista aunque el renglón se corte.
+  let start = Math.max(0, at - Math.round(radius / 2));
+  let end = Math.min(text.length, at + len + radius + Math.round(radius / 2));
   if (start > 0) {
     const sp = text.indexOf(' ', start);
     if (sp !== -1 && sp < at) start = sp + 1;
@@ -137,6 +178,38 @@ export function buildSnippet(text: string, tokens: string[], radius = 60): strin
     if (sp > at + len) end = sp;
   }
   return `${start > 0 ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`;
+}
+
+export interface BlockMatch {
+  /** Id del bloque (el ancla #<id> del editor). */
+  blockId: string;
+  /** Texto plano del bloque, para el fragmento. */
+  text: string;
+  /** La frase aparece tal cual en el bloque. */
+  phrase: boolean;
+  /** Cuántas palabras distintas de la búsqueda tiene el bloque. */
+  count: number;
+}
+
+/**
+ * El bloque de la página donde mejor aparece lo buscado: el primero que tiene la frase tal cual; si
+ * ninguno, el que tiene más palabras de la búsqueda. null si ningún bloque tiene alguna (el match
+ * viene de otro lado: un sincronizado, el título).
+ */
+export function bestBlockMatch(blocks: DocsBlock[], tokens: string[], phrase: string | null): BlockMatch | null {
+  let best: BlockMatch | null = null;
+  for (const b of blocks) {
+    if (!b.id) continue;
+    const text = blockSearchText(b).replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    const hay = normalizeSearch(text);
+    const count = tokens.reduce((n, t) => (t && hay.includes(t) ? n + 1 : n), 0);
+    if (!count) continue;
+    const hasPhrase = Boolean(phrase && hay.includes(phrase));
+    if (hasPhrase) return { blockId: b.id, text, phrase: true, count };
+    if (!best || count > best.count) best = { blockId: b.id, text, phrase: false, count };
+  }
+  return best;
 }
 
 /**
@@ -165,11 +238,15 @@ export function highlightParts(text: string, tokens: string[]): Array<{ text: st
   return parts;
 }
 
-/** Título primero, después contenido; dentro de cada grupo, lo más reciente arriba. */
+/**
+ * Título primero, después contenido; en el contenido, las páginas que tienen la frase tal cual antes
+ * que las que tienen las palabras sueltas. Dentro de cada grupo, lo más reciente arriba.
+ */
 export function rankHits(hits: DocsSearchHit[], limit = 20): DocsSearchHit[] {
   return [...hits]
     .sort((a, b) => {
       if (a.match !== b.match) return a.match === 'title' ? -1 : 1;
+      if (Boolean(a.phrase) !== Boolean(b.phrase)) return a.phrase ? -1 : 1;
       return b.updated_at.localeCompare(a.updated_at);
     })
     .slice(0, limit);

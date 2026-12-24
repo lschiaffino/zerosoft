@@ -51,7 +51,7 @@ import { normalizeIssueLabels, parseIssueLabels, projectWorkspaceId } from './tr
 import { notifyTrackEvent } from './track-events';
 import { cycleChanges, emitCycleEvent, type TrackEventsOpt } from './track-flow-events';
 import { currentTrackViewer, projectVisibleTo, trackEventAudience, trackVisibleExpr, trackVisibleSql } from './track-access';
-import { ISSUE_CUSTOMERS_SQL, ISSUE_REVENUE_SQL, issueOrderBy, issueSearchClause, labelIdLike, type IssueSort } from './track-views';
+import { ISSUE_CUSTOMERS_SQL, ISSUE_REVENUE_SQL, issueOrderBy, issueSearchClause, issueSearchRank, labelIdLike, type IssueSort } from './track-views';
 import { activeCycle, defaultIssueStatus } from './track-tasks';
 import { BLOCKING_SQL, focusOrderSql, focusSql } from './track-focus';
 
@@ -1307,13 +1307,7 @@ export async function listAllIssues(
   const focus = options.groupBy === 'focus' ? `${focusOrderSql(options.today)}, ` : '';
 
   // Con texto, como Linear: el ID exacto primero, después los que empiezan con ese ID y después por título.
-  const needle = options.q?.trim() ?? '';
-  const rank = needle
-    ? {
-        sql: "CASE WHEN UPPER(i.identifier) = UPPER(?) THEN 0 WHEN UPPER(i.identifier) LIKE UPPER(?) ESCAPE '\\' THEN 1 WHEN i.title LIKE ? ESCAPE '\\' THEN 2 ELSE 3 END, ",
-        args: [needle, `${needle.replace(/[\\%_]/g, (c) => `\\${c}`)}%`, `${needle.replace(/[\\%_]/g, (c) => `\\${c}`)}%`],
-      }
-    : { sql: '', args: [] as string[] };
+  const rank = issueSearchRank(options.q);
   const rows = (await db
     .prepare(
       `${issueSelect(`WHERE ${whereSql}`)} ORDER BY ${rank.sql}${focus}${orderBy} LIMIT ? OFFSET ?`,

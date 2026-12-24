@@ -64,6 +64,7 @@ export async function POST(req: NextRequest) {
       bcc: who.bcc.join(', '),
       subject: input.subject,
       body: input.body,
+      bodyFormat: input.bodyFormat,
       signature: input.signature === true,
       tracking: input.tracking,
       threadId: reply?.threadId ?? null,

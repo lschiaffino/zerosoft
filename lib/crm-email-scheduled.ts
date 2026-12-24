@@ -11,6 +11,7 @@
 import { getDb } from './db';
 import { dbNow, parseDbDate } from './crm-email';
 import { checkSendAt } from './crm-email-schedule-shared';
+import { noteMarkdownToText } from './crm-note-format';
 import { createNotification } from './notifications';
 import { localized } from './notification-copy';
 
@@ -29,6 +30,8 @@ export interface CrmScheduledEmailRow {
   bcc_emails: string;
   subject: string;
   body: string;
+  /** 'md' cuando el cuerpo es el markdown del composer con formato. */
+  body_format?: string | null;
   signature: 0 | 1;
   tracking: 0 | 1 | null;
   thread_id: string | null;
@@ -50,6 +53,7 @@ export interface ScheduledEmailView {
   cc: string;
   bcc: string;
   subject: string;
+  /** El cuerpo en texto plano (sin las marcas de formato). */
   body: string;
   sendAt: string;
   status: 'scheduled' | 'failed';
@@ -85,7 +89,7 @@ export function scheduledEmailView(row: CrmScheduledEmailRow): ScheduledEmailVie
     cc: row.cc_emails,
     bcc: row.bcc_emails,
     subject: row.subject,
-    body: row.body,
+    body: row.body_format === 'md' ? noteMarkdownToText(row.body) : row.body,
     sendAt: at ? at.toISOString() : row.send_at,
     status: row.status === 'failed' ? 'failed' : 'scheduled',
     error: row.error,
@@ -104,6 +108,7 @@ export interface ScheduleEmailInput {
   bcc?: string | null;
   subject: string;
   body: string;
+  bodyFormat?: 'text' | 'md';
   signature?: boolean;
   tracking?: boolean;
   threadId?: string | null;
@@ -131,8 +136,8 @@ export async function scheduleCrmEmail(userId: string, input: ScheduleEmailInput
   await db
     .prepare(
       `INSERT INTO crm_scheduled_emails (id, user_id, sender_id, from_email, record_type, record_id, to_emails, cc_emails, bcc_emails,
-         subject, body, signature, tracking, thread_id, attachments, send_at, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?)`,
+         subject, body, body_format, signature, tracking, thread_id, attachments, send_at, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?)`,
     )
     .run(
       id,
@@ -146,6 +151,7 @@ export async function scheduleCrmEmail(userId: string, input: ScheduleEmailInput
       input.bcc ?? '',
       input.subject,
       input.body,
+      input.bodyFormat === 'md' ? 'md' : 'text',
       input.signature ? 1 : 0,
       input.tracking === undefined ? null : input.tracking ? 1 : 0,
       input.threadId ?? null,
@@ -240,6 +246,7 @@ async function deliverClaimed(row: CrmScheduledEmailRow): Promise<DeliverResult>
       bcc: row.bcc_emails || null,
       subject: row.subject,
       body: row.body,
+      bodyFormat: row.body_format === 'md' ? 'md' : 'text',
       signature: row.signature === 1,
       tracking: row.tracking === null ? undefined : row.tracking === 1,
       threadId: row.thread_id,
