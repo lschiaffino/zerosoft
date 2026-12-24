@@ -2800,6 +2800,7 @@ export async function sendCrmEmailAndSave(
     cc?: string | null;
     bcc?: string | null;
     signature?: boolean;
+    bodyFormat?: 'text' | 'md';
     /** Ids de archivos del registro (su tarjeta Archivos) para adjuntar. */
     attachments?: string[];
   },
@@ -2840,6 +2841,7 @@ export async function sendCrmEmailAndSave(
     signature: input.signature === true,
     subject,
     body,
+    bodyFormat: input.bodyFormat === 'md' ? 'md' : 'text',
     tracking: input.tracking,
     threadId: reply?.threadId ?? null,
     inReplyTo: reply?.inReplyTo || null,
