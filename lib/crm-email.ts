@@ -11,6 +11,7 @@ import { getDb, type CrmEmailRow, type CrmEmailTemplateRow, type UserRow } from 
 import { createActivity, parseCustom } from './crm';
 import { contactsByEmails } from './crm-contact-email';
 import { resolveRecipients } from './crm-email-recipients';
+import { parseStoredAttachments, type OutgoingAttachment, type StoredEmailAttachment } from './crm-email-attachments';
 import { withSignature } from './crm-email-signature-shared';
 import { fieldsHiddenForAnyone, hiddenFieldsFor, redactCustomJson, type FieldViewer } from './crm-field-perms';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
@@ -618,6 +619,8 @@ export interface SendCrmEmailInput {
   body: string;
   /** Agrega al final la firma de quien envía (lib/crm-email-signature.ts). Las secuencias y los workflows no la piden. */
   signature?: boolean;
+  /** Archivos del registro ya resueltos (lib/crm-email-attachments.ts): los bytes para mandar y lo que queda guardado. */
+  attachments?: { files: OutgoingAttachment[]; stored: StoredEmailAttachment[] };
   /** Override por email; además manda el setting del workspace. */
   tracking?: boolean;
   /** Responder en un thread existente (Gmail threadId + Message-ID original). */
@@ -666,6 +669,7 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
     ? withSignature(input.body, await (await import('./crm-email-signature')).getEmailSignature(userId, input.senderId))
     : input.body;
   const html = textToEmailHtml(bodyText, { token, tracking, unsubscribeLabel: input.unsubscribeLabel ?? null });
+  const files = input.attachments?.files ?? [];
   const sentAt = dbNow();
 
   let via: 'gmail' | 'outlook' | 'system';
@@ -689,7 +693,7 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
           .get(userId, input.threadId)) as { gmail_id: string } | undefined)
       : undefined;
     try {
-      const sent = await graphSendMail(outlook.token, { to, cc, bcc, subject: input.subject, html, replyToId: last?.gmail_id ?? null });
+      const sent = await graphSendMail(outlook.token, { to, cc, bcc, subject: input.subject, html, replyToId: last?.gmail_id ?? null, attachments: files });
       gmailId = sent.id || emailId;
       threadId = sent.conversationId || threadId || `zs-${emailId}`;
       messageId = sent.internetMessageId;
@@ -706,6 +710,7 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
       subject: input.subject,
       text: bodyText,
       html,
+      ...(files.length ? { attachments: files } : {}),
       inReplyTo: input.inReplyTo || undefined,
       references: input.inReplyTo || undefined,
       headers: {
@@ -751,6 +756,9 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
       subject: input.subject,
       text: bodyText,
       html,
+      ...(files.length
+        ? { attachments: files.map((f) => ({ filename: f.filename, content: f.data.toString('base64'), contentType: f.mimetype, encoding: 'base64' as const })) }
+        : {}),
       outbound: { ownerId: userId, source: 'crm' },
     });
     if (!sent.ok) {
@@ -767,8 +775,8 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
       `INSERT INTO crm_emails
          (id, user_id, contact_id, gmail_id, thread_id, source, direction, from_email, to_emails, cc_emails, bcc_emails,
           subject, snippet, body_text, body_html, sent_at, created_at, message_id, in_reply_to, person_id, tracking_token,
-          enrollment_id, step_id)
-       VALUES (?, ?, ?, ?, ?, ?, 'out', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          enrollment_id, step_id, attachments)
+       VALUES (?, ?, ?, ?, ?, ?, 'out', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       emailId,
@@ -793,6 +801,7 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
       token,
       input.enrollmentId ?? null,
       input.stepId ?? null,
+      input.attachments?.stored.length ? JSON.stringify(input.attachments.stored) : '',
     );
   await db
     .prepare('INSERT OR IGNORE INTO crm_email_contacts (email_id, contact_id, user_id) VALUES (?, ?, ?)')
@@ -1070,7 +1079,8 @@ async function threadsFromRows(rows: CrmEmailRow[]): Promise<EmailThreadView[]> 
 
   const byThread = new Map<string, EmailThreadView>();
   for (const e of rows) {
-    const files = e.activity_id ? filesBy.get(e.activity_id) : undefined;
+    // Archivos de la actividad (lo que llegó por la dirección BCC) y los adjuntos de lo mandado desde el CRM.
+    const files = [...((e.activity_id ? filesBy.get(e.activity_id) : undefined) ?? []), ...parseStoredAttachments(e.attachments)];
     const key = e.thread_id || e.id;
     const msg: EmailMessageView = {
       id: e.id,

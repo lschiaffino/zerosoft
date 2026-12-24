@@ -2,6 +2,13 @@
 
 Fecha: 2026-10-22. Revisado el 2026-10-25 (tanda de pulido) y el 2026-11-23 (paridad contra Linear de fines de 2026, ver abajo).
 
+## Revisión 2026-12-24: My issues en orden de foco
+
+- Linear agrupa Assigned en un orden de foco: urgente, con SLA, bloqueantes, cycle, resto de lo activo, triage, backlog y terminado; dentro de cada grupo por prioridad, con lo empezado primero, y solo salen los grupos que corresponden ([My issues](https://linear.app/docs/my-issues)).
+- Hecho: Assigned abre agrupado por Focus (lib/track-focus.ts). La misma regla ordena las páginas en la base y agrupa lo cargado, así los primeros grupos se llenan primero y los encabezados dicen el total real. "Bloquea" cuenta solo issues abiertos y que se pueden nombrar (su team, o uno que no es privado). Sin grupo Triage: en Track lo que está en triage no sale en las listas. Quien ya había elegido un agrupado lo conserva. Fila nueva de paridad `my-issues-focus`.
+- Hecho: en el teléfono la fila muestra prioridad e ID además de estado y título (la prioridad se ve y no se toca: se cambia en el issue).
+- Pendiente, por impacto: (1) el panel del cycle va en una pestaña y no al lado de la lista; (2) el resumen de Track (/app/track) es una tabla de teams, no una vista de trabajo; (3) la búsqueda no ordena por relevancia ni encuentra palabras parecidas.
+
 ## Revisión 2026-12-20: mirar las páginas, no la lista de funciones
 
 La tabla de paridad se arma fila por fila contra la lista de funciones de Linear, y por eso se le escapan los casos en que la función existe pero la página no sirve para trabajar. Esta pasada abrió las páginas una por una (código y navegador) preguntando qué hace ahí alguien que usa Track todos los días.

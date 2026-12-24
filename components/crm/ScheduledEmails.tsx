@@ -143,7 +143,10 @@ export default function ScheduledEmails({
               <li key={s.id} className={`em-scheduled-item${failed ? ' is-failed' : ''}`} data-testid="crm-scheduled-email" data-status={s.status}>
                 <div className="em-scheduled-main">
                   <span className="em-scheduled-subject">{s.subject || s.body.slice(0, 80)}</span>
-                  <span className="em-scheduled-to muted">{t('email.scheduledTo', { to: s.to })}</span>
+                  <span className="em-scheduled-to muted">
+                    {t('email.scheduledTo', { to: s.to })}
+                    {s.attachments > 0 ? ` · ${t('email.scheduledFiles', { count: s.attachments })}` : ''}
+                  </span>
                   <span className="em-scheduled-when" data-testid="crm-scheduled-email-when">
                     {failed ? (
                       <span className="em-scheduled-failed">

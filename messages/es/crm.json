@@ -1914,7 +1914,11 @@
     "already_sending": "Ese email se está mandando ahora mismo.",
     "interrupted": "El envío se cortó y puede que no haya salido. Mirá tus enviados antes de mandarlo de nuevo.",
     "edit_not_allowed": "Ves este registro pero no lo podés editar. Pedíselo a un admin.",
-    "delete_not_allowed": "Ves este registro pero no lo podés borrar. Pedíselo a un admin."
+    "delete_not_allowed": "Ves este registro pero no lo podés borrar. Pedíselo a un admin.",
+    "too_many_attachments": "Un email acepta hasta 10 archivos.",
+    "attachments_too_large": "Los archivos adjuntos suman más de 15 MB.",
+    "attachment_not_found": "Uno de los archivos adjuntos ya no está en este registro. Quitalo y adjuntalo de nuevo.",
+    "attachment_unavailable": "Uno de los archivos adjuntos no se pudo leer. Probá de nuevo."
   },
   "filters": {
     "advanced": "Filtros avanzados",
@@ -2299,7 +2303,11 @@
     "scheduledRescheduled": "Ahora sale {when}.",
     "scheduledSent": "Enviado.",
     "scheduledLoadError": "No se pudieron cargar tus emails programados.",
-    "scheduledRetry": "Reintentar"
+    "scheduledRetry": "Reintentar",
+    "attach": "Adjuntar archivo",
+    "attachHint": "Hasta 10 archivos, 15 MB en total. También quedan en los archivos del registro.",
+    "removeAttachment": "Quitar {name}",
+    "scheduledFiles": "{count, plural, one {# archivo adjunto} other {# archivos adjuntos}}"
   },
   "products": {
     "title": "Productos",
