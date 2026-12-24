@@ -6137,7 +6137,10 @@
     "tasksCreated": "{count, plural, one {Se creó # tarea.} other {Se crearon # tareas.}}",
     "tasksFailed": "{count, plural, one {Se salteó # registro.} other {Se saltearon # registros.}}",
     "addedToListCompanies": "{count, plural, one {# empresa agregada a la lista.} other {# empresas agregadas a la lista.}}",
-    "addedToListDeals": "{count, plural, one {# deal agregado a la lista.} other {# deals agregados a la lista.}}"
+    "addedToListDeals": "{count, plural, one {# deal agregado a la lista.} other {# deals agregados a la lista.}}",
+    "addedToListTickets": "{count, plural, one {# ticket agregado a la lista.} other {# tickets agregados a la lista.}}",
+    "addedToListLeads": "{count, plural, one {# lead agregado a la lista.} other {# leads agregados a la lista.}}",
+    "selectAllShown": "{count, plural, one {Elegir el registro} other {Elegir los # que se ven}}"
   },
   "propSearch": {
     "placeholder": "Buscar propiedades",

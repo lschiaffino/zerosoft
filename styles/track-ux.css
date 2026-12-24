@@ -2841,3 +2841,6 @@ dialog.ui-drawer.track-drawer.track-shortcuts-help { width: min(420px, 100vw); }
 .zs-ctx-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .zs-ctx-chevron { flex: none; color: var(--brand-gray-2); }
 @media (pointer: coarse), (max-width: 640px) { .zs-ctx-item { min-height: 44px; } }
+
+/* Ajustes › Preferencias: la vista de inicio son cuatro opciones cortas; el selector no ocupa todo el ancho. */
+.track-pref-home { max-width: 320px; }

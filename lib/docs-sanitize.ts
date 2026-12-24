@@ -524,6 +524,11 @@ function sanitizeAutomations(list: DbAutomation[], byId: Map<string, DbProperty>
   });
 }
 
+/** Celda en HTML-lite: el saneado de los bloques de texto, con el mismo tope de largo que una celda plana. */
+function richCell(cell: unknown): string {
+  return sanitizeDocsHtml(String(cell ?? '').slice(0, 20000)).slice(0, 20000);
+}
+
 /** Vista vinculada: ids válidos y vistas saneadas (las propiedades se validan al leer la base de origen). */
 function sanitizeLinked(linked: NonNullable<DocsBlock['linked']>): DocsBlock['linked'] | undefined {
   if (!ID_RE.test(linked.page_id ?? '') || !ID_RE.test(linked.block_id ?? '')) return undefined;
@@ -543,7 +548,10 @@ export function sanitizeBlocks(blocks: DocsBlock[]): DocsBlock[] {
     // como texto, nunca con innerHTML): escaparlas como HTML mostraba "&amp;"
     // y lo duplicaba en cada guardado.
     // Igual se sacan las etiquetas (defensa por si algún cliente de la API las renderiza).
-    ...(b.rows ? { rows: b.rows.map((row) => row.map(plainCell)) } : {}),
+    // Una tabla simple puede declarar sus celdas como HTML-lite (`cells: 'html'`): esas pasan por el mismo
+    // saneado que el contenido de un bloque. Solo vale en tablas; en cualquier otro bloque el campo se va.
+    ...(b.rows ? { rows: b.rows.map((row) => row.map(b.type === 'table' && b.cells === 'html' ? richCell : plainCell)) } : {}),
+    ...(b.cells !== undefined ? { cells: b.type === 'table' && b.cells === 'html' ? ('html' as const) : undefined } : {}),
     // Anchos de columna: solo en tablas, uno por columna y dentro de los topes.
     ...(b.col_widths !== undefined
       ? { col_widths: b.type === 'table' ? normalizeColWidths(b.col_widths, Math.max(1, ...(b.rows ?? []).map((r) => r.length))) : undefined }
