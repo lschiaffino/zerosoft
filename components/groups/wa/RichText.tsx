@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { linkify } from './format';
+import PhoneLink from './PhoneLink';
 import { parseWa, type WaNode } from './rich';
 import { splitMentions } from '@/lib/wa-mentions';
 
@@ -37,7 +38,7 @@ function renderText(text: string, key: string, mentions?: MentionLabels): ReactN
   );
 }
 
-function renderNodes(nodes: WaNode[], key = 'n', mentions?: MentionLabels): ReactNode[] {
+function renderNodes(nodes: WaNode[], key = 'n', mentions?: MentionLabels, links = true): ReactNode[] {
   return nodes.map((n, i) => {
     const k = `${key}-${i}`;
     if (typeof n === 'string') {
@@ -46,12 +47,14 @@ function renderNodes(nodes: WaNode[], key = 'n', mentions?: MentionLabels): Reac
           <a key={`${k}-${j}`} href={p.href} target="_blank" rel="noreferrer noopener">
             {p.text}
           </a>
+        ) : p.phone && links ? (
+          <PhoneLink key={`${k}-${j}`} text={p.text} />
         ) : (
           renderText(p.text, `${k}-${j}`, mentions)
         ),
       );
     }
-    const kids = n.kind === 'pre' || n.kind === 'code' ? (n.children as string[]).join('') : renderNodes(n.children, k, mentions);
+    const kids = n.kind === 'pre' || n.kind === 'code' ? (n.children as string[]).join('') : renderNodes(n.children, k, mentions, links);
     switch (n.kind) {
       case 'b':
         return <strong key={k}>{kids}</strong>;
@@ -93,7 +96,8 @@ function renderLine(line: string, key: string, mentions?: MentionLabels): ReactN
 /** `mentions`: "@<dígitos>" que se muestran como "@Nombre" (dígitos → nombre o teléfono con formato). */
 export default function RichText({ text, inline = false, mentions }: { text: string; inline?: boolean; mentions?: MentionLabels }) {
   // En una cita (una línea) solo el formato de palabras.
-  if (inline) return <>{renderNodes(parseWa(text.replace(/\n+/g, ' ')), 'n', mentions)}</>;
+  // Una cita no lleva menú de teléfono: el clic en ella lleva al mensaje citado.
+  if (inline) return <>{renderNodes(parseWa(text.replace(/\n+/g, ' ')), 'n', mentions, false)}</>;
   // Los bloques ``` primero (adentro no hay formato); el resto, línea por línea. Sin línea en blanco extra alrededor del bloque.
   const out: ReactNode[] = [];
   const re = /```([\s\S]+?)```/g;

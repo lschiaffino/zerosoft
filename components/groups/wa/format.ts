@@ -132,22 +132,54 @@ export function splitFileName(name: string, tail = 10): [string, string] {
   return [chars.slice(0, -tail).join(''), chars.slice(-tail).join('')];
 }
 
-/** Texto con links: partes de texto y de URL (sin HTML). */
-export function linkify(text: string): Array<{ text: string; href?: string }> {
-  const out: Array<{ text: string; href?: string }> = [];
+/** Texto con links: partes de texto, de URL y de teléfono (sin HTML). */
+export function linkify(text: string): Array<{ text: string; href?: string; phone?: string }> {
+  const out: Array<{ text: string; href?: string; phone?: string }> = [];
   // Como WhatsApp: links con http(s), los que empiezan con www. y los mails (mailto:). El signo final de la
-  // oración (punto, coma, paréntesis) no entra en el link.
+  // oración (punto, coma, paréntesis) no entra en el link. Los teléfonos también se marcan (phoneIn).
   const re = /\b(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]|www\.[^\s<>"']+[^\s<>"'.,;:!?)\]]|[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,})/gi;
+  const push = (chunk: string) => {
+    for (const p of phoneParts(chunk)) out.push(p);
+  };
   let last = 0;
   for (let m = re.exec(text); m; m = re.exec(text)) {
-    if (m.index > last) out.push({ text: text.slice(last, m.index) });
+    if (m.index > last) push(text.slice(last, m.index));
     const raw = m[1];
     const href = /^https?:\/\//i.test(raw) ? raw : /^www\./i.test(raw) ? `https://${raw}` : `mailto:${raw}`;
     out.push({ text: raw, href });
     last = m.index + raw.length;
   }
-  if (last < text.length) out.push({ text: text.slice(last) });
+  if (last < text.length) push(text.slice(last));
   return out;
+}
+
+/**
+ * Un teléfono escrito en un mensaje, como lo marca WhatsApp: con "+" y de 8 a 15 dígitos, o sin "+" desde 10
+ * dígitos (un número local con característica), con espacios, guiones, puntos o paréntesis entre los grupos.
+ * No toma una mención ("@5491155550000"), ni dígitos pegados a letras (un código de pedido "AB1234567890"),
+ * ni una fecha, una hora o un importe con separador de miles. `phone` son solo los dígitos.
+ */
+const PHONE_RE = /(?<![\p{L}\p{N}@+_/.-])(\+?\(?\d[\d\s().-]{6,22}\d)(?![\p{L}\p{N}@_])/gu;
+
+export function phoneParts(text: string): Array<{ text: string; phone?: string }> {
+  const out: Array<{ text: string; phone?: string }> = [];
+  let last = 0;
+  PHONE_RE.lastIndex = 0;
+  for (let m = PHONE_RE.exec(text); m; m = PHONE_RE.exec(text)) {
+    const raw = m[1];
+    const digits = raw.replace(/\D/g, '');
+    const plus = raw.startsWith('+');
+    // Separadores de a uno (un "  " o "--" son dos números) y sin saltos de línea.
+    const clean = !/[\s().-]{2,}/.test(raw.replace(/\) /g, ')').replace(/ \(/g, '(')) && !/\n/.test(raw);
+    // Un importe con separador de miles ("1.234.567.890") no es un teléfono.
+    const amount = /^\d{1,3}([.,]\d{3})+$/.test(raw);
+    if (!clean || amount || digits.length > 15 || digits.length < (plus ? 8 : 10)) continue;
+    if (m.index > last) out.push({ text: text.slice(last, m.index) });
+    out.push({ text: raw, phone: digits });
+    last = m.index + raw.length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last) });
+  return out.length ? out : [{ text }];
 }
 
 /** Solo emojis (1 a 3): WhatsApp los muestra grandes y sin burbuja de color. */

@@ -2340,6 +2340,7 @@
     "openNewWindow": "Abrir en otra ventana",
     "contactInfo": "Info del contacto",
     "copyPhone": "Copiar número",
+    "phoneChat": "Chatear con {phone}",
     "phoneCopied": "Número copiado",
     "groupInfo": "Info del grupo",
     "exportChat": "Exportar chat",
