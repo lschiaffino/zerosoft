@@ -3,7 +3,7 @@
 import LocalText from '@/components/ui/LocalText';
 import { useMounted } from '@/components/ui/useMounted';
 import { CALL_CHANNELS, channelHasDuration, channelIcon, channelOutcomes, formatCallDuration, isDefaultOutcome } from '@/lib/crm-calls';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { COMPOSE_EVENT, type ComposeType } from './recordLayout';
 import { useTranslations } from 'next-intl';
 import { announceQueued, isQueuedResponse } from '@/lib/offline-queue';
