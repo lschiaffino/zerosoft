@@ -70,12 +70,16 @@ test('ajustes: token del hook con el comando, y GitHub y Vercel conectados con t
   await page.getByTestId('fleet-github-token').fill('fake-bad');
   await page.getByTestId('fleet-github-connect').click();
   await expect(page.getByTestId('fleet-github-error')).toBeVisible({ timeout: 30_000 });
-  await page.getByTestId('fleet-github-token').fill(`fake-gh-${uid()}`);
+  // El workspace demo es compartido (otros specs también conectan GitHub): la fila propia se reconoce por
+  // las últimas cuatro letras del token, que la fila muestra como pista.
+  const ghToken = `fake-gh-${uid()}`;
+  await page.getByTestId('fleet-github-token').fill(ghToken);
   await page.getByTestId('fleet-github-connect').click();
-  await expect(page.getByTestId('fleet-github-section').getByTestId('fleet-connection')).toHaveCount(1, { timeout: 30_000 });
+  const ghRow = page.getByTestId('fleet-github-section').getByTestId('fleet-connection').filter({ hasText: `…${ghToken.slice(-4)}` });
+  await expect(ghRow).toHaveCount(1, { timeout: 30_000 });
 
   // Elegir repos: el picker lista lo que ve el token.
-  await page.getByTestId('fleet-github-section').getByTestId('fleet-connection-pick').click();
+  await ghRow.getByTestId('fleet-connection-pick').click();
   const picker = page.getByTestId('fleet-picker');
   await expect(picker.getByRole('checkbox')).toHaveCount(3, { timeout: 30_000 });
   await picker.getByRole('checkbox').nth(2).check();
@@ -83,11 +87,14 @@ test('ajustes: token del hook con el comando, y GitHub y Vercel conectados con t
   await expect(picker).toHaveCount(0);
 
   // Vercel: revisar el token, elegir el equipo y conectar.
-  await page.getByTestId('fleet-vercel-token').fill(`fake-vc-${uid()}`);
+  const vcToken = `fake-vc-${uid()}`;
+  await page.getByTestId('fleet-vercel-token').fill(vcToken);
   await page.getByTestId('fleet-vercel-connect').click();
   await expect(page.getByTestId('fleet-vercel-team')).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('fleet-vercel-connect').click();
-  await expect(page.getByTestId('fleet-vercel-section').getByTestId('fleet-connection')).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.getByTestId('fleet-vercel-section').getByTestId('fleet-connection').filter({ hasText: `…${vcToken.slice(-4)}` })).toHaveCount(1, {
+    timeout: 30_000,
+  });
   await shot(page, 'settings');
   expect(errors, errors.join('\n')).toEqual([]);
 });
