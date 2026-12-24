@@ -4729,7 +4729,19 @@
       "partial": "parcial",
       "missing": "falta",
       "metaDescriptionCounts": "zerosoft {name} es una alternativa de código abierto a {competitor}: $0 en tu servidor, plan gratis en zerosoft Cloud. De {count} capacidades de su documentación, {have} están incluidas y {partial} son parciales.",
-      "leadCounts": "zerosoft {name} es una alternativa de código abierto a {competitor}. Corre en tu servidor por $0 bajo AGPLv3, o en zerosoft Cloud con un plan gratis y precio por uso, sin cobro por persona. De las {count} capacidades de la documentación de {competitor}, contamos {have} incluidas, {partial} parciales y {missing} que faltan."
+      "leadCounts": "zerosoft {name} es una alternativa de código abierto a {competitor}. Corre en tu servidor por $0 bajo AGPLv3, o en zerosoft Cloud con un plan gratis y precio por uso, sin cobro por persona. De las {count} capacidades de la documentación de {competitor}, contamos {have} incluidas, {partial} parciales y {missing} que faltan.",
+      "metaTitleOthers": "Alternativas a {competitor}: zerosoft {name} open source y {others} más",
+      "othersTitle": "Otras alternativas a {competitor}",
+      "othersLead": "zerosoft {name} no es la única opción. Estas son las otras herramientas de {category} que seguimos, agrupadas por licencia. No les ponemos puntaje: revisá la documentación y los precios de cada una antes de elegir.",
+      "othersGroups": {
+        "open": "Open source",
+        "sourceAvailable": "Código disponible: código público, licencia que no es open source",
+        "paid": "Pagas"
+      },
+      "othersLicense": "Licencia:",
+      "othersSource": "Código",
+      "othersProprietary": "Propietario, con planes pagos",
+      "othersDirectory": "Directorio completo: {category}"
     },
     "faqTitle": "Preguntas.",
     "relatedTitle": "Guías y posts",

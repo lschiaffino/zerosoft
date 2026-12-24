@@ -119,6 +119,12 @@ export async function ensureTicketPipelines(workspaceId: string, names: TicketSe
   return pipelines.map((p) => ({ ...p, stages: stages.filter((s) => s.pipeline_id === p.id) }));
 }
 
+/** Pipelines de tickets con sus etapas, en orden, sin sembrar nada (vacío si el workspace nunca abrió Tickets). */
+export async function listTicketPipelines(workspaceId: string, db: Db = getDb()): Promise<TicketPipeline[]> {
+  const [pipelines, stages] = await Promise.all([rawPipelines(workspaceId, db), listTicketStages(workspaceId, db)]);
+  return pipelines.map((p) => ({ ...p, stages: stages.filter((s) => s.pipeline_id === p.id) }));
+}
+
 /** Todas las etapas del workspace (de todos los pipelines, en orden); siembra la primera vez. */
 export async function ensureTicketStages(workspaceId: string, names: TicketSeedNames = {}, db: Db = getDb()): Promise<CrmTicketStageRow[]> {
   return (await ensureTicketPipelines(workspaceId, names, db)).flatMap((p) => p.stages);
@@ -336,6 +342,8 @@ export interface TicketFilter {
   contactId?: string;
   companyId?: string;
   dealId?: string;
+  /** Miembro de esta lista estática de tickets (el filtro "Miembro de la lista" del índice). */
+  listId?: string;
   ownerScope?: OwnerScope;
   sort?: (typeof TICKET_SORTS)[number];
   page?: number;
@@ -387,6 +395,11 @@ function ticketWhere(workspaceId: string, f: TicketFilter): { where: string; arg
   if (f.owner) {
     where.push('t.owner_id = ?');
     args.push(f.owner);
+  }
+  if (f.listId) {
+    where.push(`EXISTS (SELECT 1 FROM crm_list_records xlr JOIN crm_lists xl ON xl.id = xlr.list_id
+      WHERE xlr.record_id = t.id AND xlr.list_id = ? AND xl.user_id = t.user_id AND xl.kind = 'static' AND xl.entity = 'tickets')`);
+    args.push(f.listId);
   }
   // Filtrar por un asociado que la persona no ve no trae nada (no confirma el vínculo).
   if (f.contactId) {
@@ -443,6 +456,7 @@ export function ticketFilterFromState(state: Record<string, string>, viewerId: s
     owner: owner || undefined,
     status: pickOf(TICKET_STAGE_KINDS, state.status),
     priority: pickOf(CRM_TICKET_PRIORITIES, state.priority),
+    listId: state.list || undefined,
     sort: pickOf(TICKET_SORTS, state.sort) ?? 'newest',
   };
 }
@@ -476,7 +490,7 @@ export interface TicketBoardStage extends CrmTicketStageRow {
 /** Tablero de un pipeline (sin `pipelineId`, el primero) por etapa: hasta 100 tickets por columna, por posición. */
 export async function listTicketsForBoard(
   workspaceId: string,
-  f: Pick<TicketFilter, 'q' | 'owner' | 'priority' | 'ownerScope' | 'pipelineId'> = {},
+  f: Pick<TicketFilter, 'q' | 'owner' | 'priority' | 'ownerScope' | 'pipelineId' | 'listId'> = {},
   db: Db = getDb(),
 ): Promise<TicketBoardStage[]> {
   const pipelines = await ensureTicketPipelines(workspaceId, {}, db);

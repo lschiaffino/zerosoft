@@ -365,7 +365,7 @@ const Conversation = forwardRef<
     paused?: boolean;
     onBack: () => void;
     onAction: (action: string) => void;
-    onSent: (messages: MessageDto[], info?: { autoReminder?: string }) => void;
+    onSent: (messages: MessageDto[], info?: { autoReminder?: string; done?: boolean }) => void;
     onSendLater: (text: string, opts?: { replyAll?: boolean; bcc?: string[] }) => void;
     onScheduledChange: () => void;
     onRename: (title: string) => void;

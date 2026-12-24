@@ -371,6 +371,10 @@ export default async function AppLayout(
                 { href: '/app/track/teams', label: tTrack('sidebar.projects') },
                 { href: '/app/track/team', label: tTrack('sidebar.projects') },
                 { href: '/app/track/issues', label: tTrack('sidebar.issues') },
+                // Sin estas la banda decía "Overview" en la página de un label y en un issue
+                // (en un issue, TrackBranch la cambia por el nombre del team cuando lo conoce).
+                { href: '/app/track/issue', label: tTrack('sidebar.issues') },
+                { href: '/app/track/labels', label: tTrack('labelsSettings.title') },
                 { href: '/app/track/customers', label: tTrack('sidebar.customers') },
                 { href: '/app/track/forms', label: tTrack('sidebar.forms') },
                 { href: '/app/track/inbox', label: tTrack('sidebar.inbox') },
@@ -522,6 +526,7 @@ export default async function AppLayout(
                 { href: '/app/inbox/v/snoozed', label: tInbox('nav.snoozed') },
                 { href: '/app/inbox/v/scheduled', label: tInbox('nav.scheduled') },
                 { href: '/app/inbox/v/drafts', label: tInbox('nav.drafts') },
+                { href: '/app/inbox/v/sent', label: tInbox('nav.sent') },
                 { href: '/app/inbox/v/done', label: tInbox('nav.done') },
                 { href: '/app/inbox/v/removed', label: tInbox('nav.removed') },
                 { href: '/app/inbox/shared', label: tInbox('nav.shared') },
@@ -796,6 +801,7 @@ export default async function AppLayout(
               snoozed: tInbox('nav.snoozed'),
               scheduled: tInbox('nav.scheduled'),
               drafts: tInbox('nav.drafts'),
+              sent: tInbox('nav.sent'),
               done: tInbox('nav.done'),
               compose: tInbox('nav.compose'),
               analytics: tInbox('nav.analytics'),

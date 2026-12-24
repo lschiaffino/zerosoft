@@ -4729,7 +4729,19 @@
       "partial": "partial",
       "missing": "missing",
       "metaDescriptionCounts": "zerosoft {name} is an open-source {competitor} alternative: $0 on your server, free plan on zerosoft Cloud. Of {count} capabilities from its docs, {have} are included and {partial} partial.",
-      "leadCounts": "zerosoft {name} is an open-source alternative to {competitor}. It runs on your server for $0 under AGPLv3, or on zerosoft Cloud with a free plan and usage-based pricing, with no charge per seat. Of the {count} capabilities in the {competitor} docs, we count {have} included, {partial} partial and {missing} missing."
+      "leadCounts": "zerosoft {name} is an open-source alternative to {competitor}. It runs on your server for $0 under AGPLv3, or on zerosoft Cloud with a free plan and usage-based pricing, with no charge per seat. Of the {count} capabilities in the {competitor} docs, we count {have} included, {partial} partial and {missing} missing.",
+      "metaTitleOthers": "{competitor} alternatives: open-source zerosoft {name} and {others} more",
+      "othersTitle": "Other {competitor} alternatives",
+      "othersLead": "zerosoft {name} is not the only option. These are the other {category} tools we track, grouped by license. We don't score them: check each one's docs and pricing before you decide.",
+      "othersGroups": {
+        "open": "Open source",
+        "sourceAvailable": "Source-available: public code, license not open source",
+        "paid": "Paid"
+      },
+      "othersLicense": "License:",
+      "othersSource": "Source code",
+      "othersProprietary": "Proprietary, with paid plans",
+      "othersDirectory": "Full directory: {category}"
     },
     "faqTitle": "Questions.",
     "relatedTitle": "Guides and posts",

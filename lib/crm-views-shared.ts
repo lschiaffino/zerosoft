@@ -48,9 +48,9 @@ export const VIEW_STATE_KEYS: Record<ViewEntity, readonly string[]> = {
   tasks: ['bucket', 'type', 'priority', 'status', 'owner', 'queue', 'project', 'q', 'sort', 'cols', 'freeze'],
   // Reuniones: fechas, owner, resultado, texto, orden y columnas (lib/crm-meetings-shared.ts). La lista o el calendario no son de la vista.
   meetings: ['range', 'owner', 'outcome', 'q', 'sort', 'cols', 'freeze'],
-  // Tickets: texto, pipeline, estado (abierto o cerrado), etapa, prioridad, owner (`me` = quien mira), orden y
+  // Tickets: texto, pipeline, estado (abierto o cerrado), etapa, prioridad, owner (`me` = quien mira), lista estática, orden y
   // columnas (lib/crm-tickets.ts). La tabla o el tablero no son de la vista.
-  tickets: ['q', 'pipeline', 'status', 'stage', 'priority', 'owner', 'sort', 'cols', 'freeze'],
+  tickets: ['q', 'pipeline', 'status', 'stage', 'priority', 'owner', 'list', 'sort', 'cols', 'freeze'],
 };
 
 const CUSTOM_KEY = /^custom_([A-Za-z0-9_-]{1,100})$/;

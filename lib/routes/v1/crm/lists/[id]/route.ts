@@ -22,14 +22,18 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   const viewer = apiFieldViewer(auth);
   const detail = await listForViewer(viewer, params.id, await apiScope(auth));
   if (!detail) return notFound();
-  // Los miembros del objeto de la lista: contactos, empresas o deals.
+  // Los miembros del objeto de la lista: contactos, empresas, deals, tickets o leads.
   const entity = listEntityOf(detail.list);
   const members: Array<{ user_id: string }> =
     entity === 'companies'
       ? await redactRowsFor(viewer, entity, detail.companies)
       : entity === 'deals'
         ? await redactRowsFor(viewer, entity, detail.deals)
-        : await redactRowsFor(viewer, entity, detail.members);
+        : entity === 'tickets'
+          ? await redactRowsFor(viewer, entity, detail.tickets)
+          : entity === 'leads'
+            ? await redactRowsFor(viewer, entity, detail.leads)
+            : await redactRowsFor(viewer, entity, detail.members);
   return NextResponse.json({ ...apiList(detail.list), memberCount: detail.memberCount, members: members.map(cleanRow) });
 }
 

@@ -837,14 +837,20 @@
     "objects": {
       "contacts": "Contacts",
       "companies": "Companies",
-      "deals": "Deals"
+      "deals": "Deals",
+      "tickets": "Tickets",
+      "leads": "Leads"
     },
     "addCompanies": "Add companies",
     "addDeals": "Add deals",
+    "addTickets": "Add tickets",
+    "addLeads": "Add leads",
     "company": "Company",
     "pipeline": "Pipeline",
     "staticEmptyCompanies": "Search for companies above to add them.",
-    "staticEmptyDeals": "Search for deals above to add them."
+    "staticEmptyDeals": "Search for deals above to add them.",
+    "staticEmptyTickets": "Search for tickets above to add them.",
+    "staticEmptyLeads": "Search for leads above to add them."
   },
   "workflows": {
     "title": "Workflows",
@@ -1261,7 +1267,7 @@
       "none": "Add at least one criterion. Records that meet all of them enroll.",
       "filtersHint": "A record enrolls when it meets every criterion.",
       "add": "Add criterion",
-      "reenrollOn": "A record enrolls again when a property in the criteria changes and it meets them again, at most 10 times a day, and never while it is still in this workflow.",
+      "reenrollOn": "A record enrolls again when a property in the criteria changes or it joins a list in the criteria again, and it meets them again, at most 10 times a day, and never while it is still in this workflow.",
       "groupsHint": "A record enrolls when it meets every criterion of at least one group."
     },
     "backfill": {
@@ -3055,7 +3061,7 @@
     "createList": "Create list",
     "createTask": "Create task",
     "viewLabel": "View",
-    "listsDesc": "Groups of contacts, companies or deals, built by hand or by filter.",
+    "listsDesc": "Groups of contacts, companies, deals, tickets or leads, built by hand or by filter.",
     "taskBuckets": "Tasks by date",
     "loading": "Loading…",
     "noResults": "No results.",
@@ -3798,6 +3804,8 @@
     "search": "Search leads",
     "allStages": "All stages",
     "allOwners": "All owners",
+    "memberOfList": "Member of list",
+    "allLists": "All lists",
     "status": {
       "all": "All leads",
       "open": "Open",
@@ -3925,6 +3933,8 @@
     "allStages": "All stages",
     "allPriorities": "All priorities",
     "allOwners": "All owners",
+    "memberOfList": "Member of list",
+    "allLists": "All lists",
     "clearFilters": "Clear filters",
     "emptyTitle": "No tickets yet",
     "emptyBody": "Log a customer request as a ticket, move it through the pipeline and keep its notes, tasks and calls in one place.",
@@ -4225,7 +4235,8 @@
       "daysSinceActivity": "Days since last activity",
       "list": "Member of list",
       "createdDate": "Created date",
-      "tag": "Tag"
+      "tag": "Tag",
+      "status": "Status"
     }
   },
   "companiesEnrich": {

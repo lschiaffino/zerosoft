@@ -1,7 +1,7 @@
 {
   "panels": { "list": "Mudar a largura da lista de conversas", "details": "Mudar a largura da info do contato", "hint": "Arraste para mudar a largura. Clique duas vezes para voltar ao original." },
   "rowMenu": { "label": "Opções de {name}", "newWindow": "Abrir em outra janela", "copyLink": "Copiar link da conversa", "linkCopied": "Link da conversa copiado", "archive": "Arquivar conversa", "unarchive": "Desarquivar conversa", "snooze": "Adiar…", "unsnooze": "Cancelar adiamento", "pin": "Fixar conversa", "unpin": "Desafixar conversa", "favorite": "Adicionar aos Favoritos", "unfavorite": "Remover dos Favoritos", "vip": "Marcar como VIP", "unvip": "Remover dos VIP", "mute": "Silenciar notificações", "unmute": "Ativar notificações", "move": "Adicionar a uma pasta", "contactInfo": "Dados do contato", "keepArchived": "Manter arquivada", "keepArchivedOff": "Deixar de manter arquivada", "groupInfo": "Dados do grupo" },
-  "nav": { "inbox": "Caixa de entrada", "reply": "Para responder", "waiting": "Aguardando", "internal": "Internos", "snoozed": "Adiados", "scheduled": "Agendados", "drafts": "Rascunhos", "done": "Arquivados", "removed": "Removidos do Inbox", "compose": "Nova mensagem", "analytics": "Análise", "contacts": "Contatos", "shared": "Compartilhados comigo" },
+  "nav": { "inbox": "Caixa de entrada", "reply": "Para responder", "waiting": "Aguardando", "internal": "Internos", "snoozed": "Adiados", "scheduled": "Agendados", "drafts": "Rascunhos", "sent": "Enviados", "done": "Arquivados", "removed": "Removidos do Inbox", "compose": "Nova mensagem", "analytics": "Análise", "contacts": "Contatos", "shared": "Compartilhados comigo" },
   "views": {
     "inbox": "Caixa de entrada",
     "unread": "Não lidos",
@@ -19,6 +19,7 @@
     "snoozed": "Adiados",
     "scheduled": "Agendados",
     "drafts": "Rascunhos",
+    "sent": "Enviados",
     "done": "Arquivados",
     "archived": "Arquivadas",
     "nofolder": "Sem pasta",
@@ -50,7 +51,7 @@
     "sending": "Enviando…",
     "send": "Enviar",
     "hint": "Enter envia · Shift+Enter quebra linha · ⌘J ajude-me a escrever · ; snippets · / comandos",
-    "hintEmail": "⌘Enter envia · ⌘B negrito · ⌘I itálico · ⌘U sublinhado · ⌘J ajude-me a escrever · ; snippets · / comandos",
+    "hintEmail": "⌘Enter envia · ⌘⌥Enter envia e marca feito · ⌘B negrito · ⌘I itálico · ⌘U sublinhado · ⌘J ajude-me a escrever · ; snippets · / comandos",
     "attach": "Anexar arquivos",
     "attachments": "Arquivos para enviar",
     "attachmentUploading": "Enviando…",
@@ -110,6 +111,7 @@
     "retry": "Tentar de novo"
   },
   "list": {
+    "awaitingReply": "Aguarda resposta",
     "importWa": "Importando mensagens: {done} de {total} chats.",
     "importGmail": "Importando e-mails: {done} de {total} conversas.",
     "importOutlook": "Importando e-mails: {done} de {total} e-mails percorridos.",
@@ -360,6 +362,7 @@
       "snoozed": "Nada adiado. Aperte H em uma conversa para adiar.",
       "scheduled": "Nada agendado. Use Mais tarde ao lado de Enviar.",
       "drafts": "Nenhum rascunho. O que você escreve e não envia, e os rascunhos de resposta da IA, aparecem aqui.",
+      "sent": "Nada enviado ainda. As conversas e e-mails em que você escreveu aparecem aqui, pela sua última mensagem.",
       "done": "Nada arquivado ainda",
       "archived": "Nada arquivado. Arquive uma conversa pelo menu dela.",
       "nofolder": "Todas as conversas estão em uma pasta",
@@ -438,6 +441,7 @@
     "folderCreated": "Pasta {name} criada",
     "undo": "Desfazer",
     "reverted": "Desfeito",
+    "sentDone": "Enviado e marcado como feito",
     "unsubscribed": "Inscrição cancelada em {name}",
     "blocked": "Você bloqueou {name}. Os e-mails vão para Arquivados",
     "unblocked": "Você desbloqueou {name}"

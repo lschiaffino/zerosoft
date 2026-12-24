@@ -19,7 +19,7 @@ export interface MemberColumn {
   className?: string;
 }
 
-/** Un miembro de la lista: contacto, empresa o deal, con su link y sus celdas en el orden de las columnas. */
+/** Un miembro de la lista: contacto, empresa, deal, ticket o lead, con su link y sus celdas en el orden de las columnas. */
 export interface MemberRow {
   id: string;
   name: string;
@@ -44,8 +44,14 @@ interface ListMembersProps {
   emptyBody: string;
 }
 
-/** Busca registros del objeto de la lista para agregarlos (contactos por su índice; empresas y deals por la búsqueda del CRM). */
+/** Busca registros del objeto de la lista para agregarlos (contactos, tickets y leads por su índice; empresas y deals por la búsqueda del CRM). */
 async function searchRecords(entity: ListEntity, q: string): Promise<SearchResult[]> {
+  if (entity === 'tickets' || entity === 'leads') {
+    const res = await fetch(`/api/crm/${entity}?q=${encodeURIComponent(q)}&pageSize=6`);
+    if (!res.ok) return [];
+    const data = (await res.json()) as { rows: Array<{ id: string; name: string; stage_name: string | null }> };
+    return data.rows.map((r) => ({ id: r.id, name: r.name, detail: r.stage_name ?? '' }));
+  }
   if (entity === 'contacts') {
     const res = await fetch(`/api/crm/contacts?q=${encodeURIComponent(q)}&pageSize=6`);
     if (!res.ok) return [];
@@ -124,7 +130,13 @@ export default function ListMembers({ listId, entity, columns, members, editable
   }
 
   const memberIds = new Set(members.map((m) => m.id));
-  const addLabel = entity === 'companies' ? t('lists.addCompanies') : entity === 'deals' ? t('lists.addDeals') : t('lists.addMembers');
+  const addLabel = {
+    contacts: t('lists.addMembers'),
+    companies: t('lists.addCompanies'),
+    deals: t('lists.addDeals'),
+    tickets: t('lists.addTickets'),
+    leads: t('lists.addLeads'),
+  }[entity];
   const fresh = results.filter((r) => !memberIds.has(r.id));
 
   return (

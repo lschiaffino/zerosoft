@@ -160,7 +160,7 @@ export default function TicketsTable({ rows, locale, customColumns, viewCols, vi
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} data-testid="ticket-row">
+              <tr key={r.id} data-testid="ticket-row" data-record-id={r.id}>
                 {cols.order.map((id) => (
                   <td
                     key={id}

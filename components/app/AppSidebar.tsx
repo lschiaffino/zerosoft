@@ -788,7 +788,7 @@ export default function AppSidebar({
                 ))}
               {!folded && group.items.map((item) =>
                 item.branchOnly ? (
-                  <Fragment key={item.href}>{item.branch && <div id="side-branch" className="side-branch" />}</Fragment>
+                  <Fragment key={item.href}>{item.branch && <div id={item.branchSlot ?? 'side-branch'} className="side-branch" />}</Fragment>
                 ) : (
                 <Fragment key={item.href}>
                   <Link
