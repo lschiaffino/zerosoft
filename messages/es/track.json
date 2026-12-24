@@ -990,7 +990,8 @@
       "planMilestone": "Milestone",
       "plan": "Project",
       "release": "Release",
-      "parent": "Issue padre"
+      "parent": "Issue padre",
+      "focus": "Foco"
     },
     "sorts": {
       "manual": "Manual",
@@ -1006,7 +1007,16 @@
       "status_time": "Tiempo en el estado"
     },
     "noRelease": "Sin release",
-    "noParent": "Sin issue padre"
+    "noParent": "Sin issue padre",
+    "focus": {
+      "urgent": "Urgente",
+      "sla": "Con SLA",
+      "blocking": "Bloquean a otros issues",
+      "cycle": "Cycle en curso",
+      "active": "Otros issues activos",
+      "backlog": "Backlog",
+      "done": "Terminados"
+    }
   },
   "subscription": {
     "subscribe": "Suscribirme",

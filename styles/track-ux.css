@@ -1706,11 +1706,16 @@ a.track-issue-link .track-status-glyph {
     padding: 0 4px;
   }
 
-  /* En el teléfono: estado y título (como la app de Linear); el resto en el issue. */
+  /* En el teléfono: prioridad, ID, estado y título (como la app de Linear); el resto en el issue. */
   .track-table-wrap.is-linear .track-table td.hide-sm,
-  .track-table-wrap.is-linear .track-table td.track-col-id,
   .track-table-wrap.is-linear .track-title-labels {
     display: none;
+  }
+
+  /* La prioridad se ve pero no se toca (24px no es un blanco para el dedo): se cambia en el issue. */
+  .track-table-wrap.is-linear .track-table td.hide-sm.track-col-priority {
+    display: flex;
+    pointer-events: none;
   }
 }
 

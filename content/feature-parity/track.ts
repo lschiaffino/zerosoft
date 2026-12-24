@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-23',
+  lastReviewed: '2026-12-24',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -218,6 +218,18 @@ const parity: ProductParity = {
         en: 'Track › Search (/ on a page without a list, or from Cmd+K) finds issues by ID, title, description or comments across the teams the person can see, and shows the matching text with the words marked and where it matched; J and K move through the results. The search box of every list matches the same fields within that list. It matches the exact text: no similar words and no ordering by relevance, which Linear has',
         es: 'Track › Buscar (/ en una página sin lista, o desde ⌘K) encuentra issues por ID, título, descripción o comentarios en los teams que la persona ve, y muestra el texto que coincide con las palabras marcadas y dónde coincidió; J y K recorren los resultados. La búsqueda de cada lista encuentra por los mismos campos dentro de esa lista. Busca el texto tal cual: sin palabras parecidas ni orden por relevancia, que Linear sí tiene',
         pt: 'Track › Buscar (/ em uma página sem lista, ou pelo Cmd+K) encontra issues por ID, título, descrição ou comentários nos teams que a pessoa vê, e mostra o texto que corresponde com as palavras marcadas e onde correspondeu; J e K percorrem os resultados. A busca de cada lista encontra pelos mesmos campos dentro dessa lista. Busca o texto exato: sem palavras parecidas nem ordem por relevância, que o Linear tem',
+      },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
+      id: 'my-issues-focus',
+      area: 'views',
+      label: { en: 'My issues in focus order', es: 'Mis issues en orden de foco', pt: 'Meus issues em ordem de foco' },
+      detail: {
+        en: 'My issues › Assigned opens grouped by focus: urgent, on an SLA, blocking other issues, current cycle, other active issues, backlog and completed; inside each group started issues come first, then by priority. Only the groups that apply show, and Display switches to any other grouping. Linear also has a Triage group there, which Track keeps in the team triage queue',
+        es: 'Mis issues › Assigned abre agrupado por foco: urgente, con SLA, los que bloquean a otros, cycle en curso, otros activos, backlog y terminados; dentro de cada grupo va primero lo empezado y después por prioridad. Solo salen los grupos que corresponden, y Display pasa a cualquier otro agrupado. Linear tiene ahí también un grupo Triage, que en Track queda en la cola de triage del team',
+        pt: 'Meus issues › Assigned abre agrupado por foco: urgente, com SLA, os que bloqueiam outros, cycle em andamento, outros ativos, backlog e concluídos; dentro de cada grupo vem primeiro o que foi iniciado e depois por prioridade. Só aparecem os grupos que se aplicam, e Display muda para qualquer outro agrupamento. O Linear também tem ali um grupo Triage, que no Track fica na fila de triage do team',
       },
       status: 'have',
       competitorHas: true,
