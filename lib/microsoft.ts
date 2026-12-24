@@ -345,6 +345,40 @@ export function graphDate(d: { dateTime?: string; timeZone?: string } | undefine
   return Number.isNaN(t.getTime()) ? null : t;
 }
 
+/** Un archivo adjunto de un correo que sale por Graph. */
+export interface GraphAttachment {
+  filename: string;
+  mimetype: string;
+  data: Buffer;
+}
+
+/** Hasta este tamaño un adjunto va en un solo pedido (Graph acepta hasta 3 MB así; el base64 suma un tercio). */
+const GRAPH_INLINE_ATTACHMENT_MAX = 3 * 1024 * 1024 - 64 * 1024;
+/** Pedazos de la sesión de subida: múltiplo de 320 KiB, como pide Graph (y por debajo de sus 4 MB por pedido). */
+const GRAPH_UPLOAD_CHUNK = 320 * 1024 * 10;
+
+/** Agrega un archivo a un borrador: directo si es chico, por sesión de subida si no. */
+export async function graphAttachFile(token: string, draftId: string, f: GraphAttachment): Promise<void> {
+  const base = `/me/messages/${encodeURIComponent(draftId)}/attachments`;
+  if (f.data.length <= GRAPH_INLINE_ATTACHMENT_MAX) {
+    await graphRequest(token, base, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ '@odata.type': '#microsoft.graph.fileAttachment', name: f.filename, contentType: f.mimetype, contentBytes: f.data.toString('base64') }),
+    });
+    return;
+  }
+  const session = await graphRequest<{ uploadUrl?: string }>(token, `${base}/createUploadSession`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ AttachmentItem: { attachmentType: 'file', name: f.filename, size: f.data.length, contentType: f.mimetype } }),
+  });
+  if (!session.uploadUrl) throw new GraphApiError(0, 'upload_session_failed');
+  for (let start = 0; start < f.data.length; start += GRAPH_UPLOAD_CHUNK) {
+    await graphUploadChunk(session.uploadUrl, f.data.subarray(start, Math.min(start + GRAPH_UPLOAD_CHUNK, f.data.length)), start, f.data.length);
+  }
+}
+
 export interface GraphSendInput {
   to: string;
   /** Con copia y con copia oculta (listas separadas por coma o punto y coma). */
@@ -354,6 +388,8 @@ export interface GraphSendInput {
   html: string;
   /** Responder: id (Graph) del último mensaje del thread. */
   replyToId?: string | null;
+  /** Archivos adjuntos (CRM: email 1:1 desde una ficha). */
+  attachments?: GraphAttachment[];
 }
 
 /**
@@ -400,6 +436,7 @@ export async function graphSendMail(
     });
   }
   if (!draft.id) throw new GraphApiError(0, 'draft_failed');
+  for (const file of input.attachments ?? []) await graphAttachFile(token, draft.id, file);
   await graphRequest(token, `/me/messages/${encodeURIComponent(draft.id)}/send`, { method: 'POST' });
   return { id: draft.id, conversationId: draft.conversationId ?? '', internetMessageId: draft.internetMessageId ?? '' };
 }
