@@ -2307,7 +2307,8 @@
     "attach": "Adjuntar archivo",
     "attachHint": "Hasta 10 archivos, 15 MB en total. También quedan en los archivos del registro.",
     "removeAttachment": "Quitar {name}",
-    "scheduledFiles": "{count, plural, one {# archivo adjunto} other {# archivos adjuntos}}"
+    "scheduledFiles": "{count, plural, one {# archivo adjunto} other {# archivos adjuntos}}",
+    "bodyTooLong": "El email es demasiado largo. Acortalo para mandarlo."
   },
   "products": {
     "title": "Productos",

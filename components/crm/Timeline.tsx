@@ -192,6 +192,10 @@ interface MoreState {
 
 /** Tipos donde el texto acepta @menciones (y avisan). */
 const MENTION_TYPES = new Set(['note', 'task']);
+/** El cuerpo de un email no menciona a nadie del workspace. */
+const NO_PEOPLE: Mentionable[] = [];
+/** Tope del cuerpo de un email (el markdown del editor), el mismo que revisa la API. */
+const EMAIL_BODY_MAX = 20_000;
 
 type ComposerKind = 'note' | 'email' | 'logEmail' | 'call' | 'task' | 'meeting';
 const ACTIVITY_OF: Record<ComposerKind, 'note' | 'email' | 'call' | 'task' | 'meeting'> = {
@@ -755,7 +759,8 @@ export default function Timeline({
     const out = await render(tpl.subject, tpl.body);
     if (!out) return;
     if (!replyTo) setSubject(out.subject);
-    setBody(out.body);
+    // El cuerpo del email es markdown (editor con formato): el texto de la plantilla entra tal cual se lee.
+    setBody(plainToMarkdown(out.body));
   }
 
   async function insertSnippet(id: string) {
@@ -763,7 +768,8 @@ export default function Timeline({
     if (!sn) return;
     const out = await render('', sn.body);
     if (!out) return;
-    setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n\n${out.body}` : out.body));
+    const text = plainToMarkdown(out.body);
+    setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n\n${text}` : text));
   }
 
   async function aiDraft() {
@@ -781,7 +787,7 @@ export default function Timeline({
       setEmailError(errorText(data?.error));
       return;
     }
-    setBody(data.body);
+    setBody(plainToMarkdown(data.body));
     setAiOpen(false);
     setAiPrompt('');
   }
@@ -812,7 +818,7 @@ export default function Timeline({
     (composing === 'note'
       ? body.trim() !== '' && !(richNotes && body.length > NOTE_MD_MAX)
       : composing === 'email'
-        ? !attaching && emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '')
+        ? !attaching && emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '') && body.length <= EMAIL_BODY_MAX
         : subject.trim() !== '' || body.trim() !== '' || (composing === 'call' && outcome !== ''));
 
   function resetComposer() {
@@ -881,6 +887,7 @@ export default function Timeline({
           body: body.trim(),
           tracking,
           threadId: replyTo?.threadId,
+          bodyFormat: 'md',
           signature: useSignature && !!signature,
           ...(sendAt ? { sendAt: sendAt.toISOString() } : {}),
           ...(emailFiles.length ? { attachments: emailFiles.map((f) => f.id) } : {}),
@@ -1347,6 +1354,19 @@ export default function Timeline({
             onEscape={closeComposer}
             autoFocus
           />
+        ) : composing === 'email' ? (
+          // El cuerpo del email, con formato como en HubSpot: negrita, cursiva, listas y links con texto.
+          <div className="em-body-editor">
+            <NoteEditor
+              value={body}
+              onChange={setBody}
+              people={NO_PEOPLE}
+              placeholder={t('common.body')}
+              ariaLabel={t('common.body')}
+              testId="timeline-email-editor"
+              onSubmit={() => wrapRef.current?.querySelector<HTMLFormElement>('.tl-composer')?.requestSubmit()}
+            />
+          </div>
         ) : MENTION_TYPES.has(type) && people.length > 1 ? (
           <MentionTextarea
             className="textarea"
@@ -1361,12 +1381,12 @@ export default function Timeline({
         ) : (
           <textarea
             className="textarea"
-            rows={composing === 'email' ? 6 : 3}
+            rows={3}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder={composing === 'email' ? t('common.body') : composing === 'note' ? tl('notePlaceholder') : tl('description')}
-            aria-label={composing === 'email' ? t('common.body') : composing === 'note' ? t('enums.activityType.note') : tl('description')}
-            maxLength={composing === 'email' ? 20000 : 5000}
+            placeholder={composing === 'note' ? tl('notePlaceholder') : tl('description')}
+            aria-label={composing === 'note' ? t('enums.activityType.note') : tl('description')}
+            maxLength={5000}
           />
         )}
         {composing === 'email' && signature !== null && (
@@ -1688,6 +1708,7 @@ export default function Timeline({
           </button>
         </div>
         {composing === 'note' && richNotes && body.length > NOTE_MD_MAX && <p className="form-error">{tl('noteTooLong')}</p>}
+        {composing === 'email' && body.length > EMAIL_BODY_MAX && <p className="form-error">{t('email.bodyTooLong')}</p>}
         {emailError && <p className="form-error">{emailError}</p>}
       </form>
     );
