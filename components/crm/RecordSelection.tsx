@@ -65,6 +65,7 @@ export function RecordSelectionProvider({
 
   return (
     <Ctx.Provider value={value}>
+      {value && rowIds.length > 0 && <SelectAllMobile />}
       {children}
       {value && selected.size > 0 && (
         <AddToListBar
@@ -97,6 +98,20 @@ export function SelectAllHead() {
     <th scope="col" className="cell-check rs-check">
       <input type="checkbox" className="row-check" checked={all} onChange={sel.toggleAll} aria-label={t('common.all')} data-testid="record-select-all" />
     </th>
+  );
+}
+
+/** En el teléfono la tabla son tarjetas y la cabecera no se ve: la casilla de elegir todas va arriba (como en Listas). */
+function SelectAllMobile() {
+  const t = useTranslations('crm');
+  const sel = useContext(Ctx);
+  if (!sel) return null;
+  const all = sel.rowIds.length > 0 && sel.rowIds.every((id) => sel.selected.has(id));
+  return (
+    <label className="crm-lists-selectall">
+      <input type="checkbox" className="row-check" checked={all} onChange={sel.toggleAll} data-testid="record-select-all-mobile" />
+      <span>{t('bulkBar.selectAllShown', { count: sel.rowIds.length })}</span>
+    </label>
   );
 }
 

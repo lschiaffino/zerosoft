@@ -6121,7 +6121,8 @@
     "addedToListCompanies": "{count, plural, one {# empresa adicionada à lista.} other {# empresas adicionadas à lista.}}",
     "addedToListDeals": "{count, plural, one {# negócio adicionado à lista.} other {# negócios adicionados à lista.}}",
     "addedToListTickets": "{count, plural, one {# ticket adicionado à lista.} other {# tickets adicionados à lista.}}",
-    "addedToListLeads": "{count, plural, one {# lead adicionado à lista.} other {# leads adicionados à lista.}}"
+    "addedToListLeads": "{count, plural, one {# lead adicionado à lista.} other {# leads adicionados à lista.}}",
+    "selectAllShown": "{count, plural, one {Selecionar o registro} other {Selecionar os # exibidos}}"
   },
   "propSearch": {
     "placeholder": "Buscar propriedades",

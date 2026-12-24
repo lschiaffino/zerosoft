@@ -93,6 +93,8 @@ for (const width of [1280, 390] as const) {
     try {
       const s = await seed(page, request);
       const ticketList = s.ticketList!.id;
+      // En el teléfono la cabecera de la tabla no se ve: la casilla de elegir todas va arriba de las tarjetas.
+      const selectAll = width === 390 ? 'record-select-all-mobile' : 'record-select-all';
       const leadList = s.leadList!.id;
 
       // Tickets: elegir uno abre la barra con su cuenta; la lista de leads no se ofrece.
@@ -129,7 +131,7 @@ for (const width of [1280, 390] as const) {
 
       // Esc cierra el panel y deja el foco en su botón; la cruz suelta la selección.
       await page.goto('/en/app/crm/tickets', { waitUntil: 'networkidle' });
-      await page.getByTestId('record-select-all').check();
+      await page.getByTestId(selectAll).check();
       await expect(row(page, 'ticket', s.tickets[1].id).getByTestId('record-select')).toBeChecked();
       await page.getByTestId('bulk-list').click();
       await expect(page.getByTestId('bulk-list-select')).toBeVisible();
@@ -143,7 +145,7 @@ for (const width of [1280, 390] as const) {
       // Leads: todos con la casilla de la cabecera, a la lista de leads.
       await page.goto('/en/app/crm/leads', { waitUntil: 'networkidle' });
       await expect(row(page, 'lead', s.leads[0].id)).toBeVisible();
-      await page.getByTestId('record-select-all').check();
+      await page.getByTestId(selectAll).check();
       await expect(row(page, 'lead', s.leads[0].id).getByTestId('record-select')).toBeChecked();
       await expect(row(page, 'lead', s.leads[1].id).getByTestId('record-select')).toBeChecked();
       await page.getByTestId('bulk-list').click();
