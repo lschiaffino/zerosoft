@@ -1175,6 +1175,7 @@ export default function TrackIssueList({
         locale={locale}
         labels={tableLabels}
         groupLabels={{ ...ui.display, noMilestone: tl('noMilestone'), noProject: tl('noProject') }}
+        today={today}
         priorities={ui.priorities}
         editing={editing}
         hideColumns={hidden}
