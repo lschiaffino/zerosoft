@@ -1916,6 +1916,19 @@
     "action": "Ir para a caixa"
   },
   "wa": {
+    "tone": {
+      "label": "Tom de notificação",
+      "help": "Toca quando chega uma mensagem aqui com a aba em segundo plano. Só neste navegador.",
+      "mutedHelp": "Esta conversa está silenciada: não toca até você reativar os avisos.",
+      "tones": {
+        "default": "Padrão",
+        "chime": "Sininhos",
+        "pop": "Pop",
+        "bell": "Sino",
+        "ping": "Ping",
+        "none": "Nenhum (sem som, sem silenciar)"
+      }
+    },
     "exports": {
       "title": "Exportações agendadas",
       "introLines": "Um CSV de conversas, tickets ou tarefas por e-mail todo dia, semana ou mês. Cada pessoa recebe o que vê no Lines no momento do envio.",
