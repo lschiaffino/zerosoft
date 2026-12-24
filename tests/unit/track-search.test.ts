@@ -4,10 +4,12 @@
  * workspace ni un team privado ajeno. Datos inventados.
  */
 import { describe, expect, it } from 'vitest';
-import { createIssue, createIssueComment, createProject } from '@/lib/track-data';
+import { createIssue, createIssueComment, createProject, getIssue, updateIssue, updateIssueComment } from '@/lib/track-data';
+import { getClient, getDb } from '@/lib/db';
+import nfcMigration from '@/lib/schema/migration-files/20261224_2330_track_text_nfc';
 import { runAsTrackViewer, setProjectVisibility } from '@/lib/track-access';
 import { searchIssues } from '@/lib/track-search';
-import { descriptionPlainText, excerptAround, foldSearchText, isSearchable, matchIn, normalizeSearchQuery, searchGlob, searchTerms, SEARCH_MAX_TERMS } from '@/lib/track-search-text';
+import { descriptionPlainText, excerptAround, foldSearchText, isFuzzyTerm, isSearchable, matchIn, nfc, normalizeSearchQuery, searchGlob, searchTerms, typoGlobs, SEARCH_MAX_TERMS } from '@/lib/track-search-text';
 import { issueSearchClause, issueSearchRank } from '@/lib/track-views';
 import { workspaceWithMember } from './access-helpers';
 
@@ -120,6 +122,55 @@ describe('track search: palabras', () => {
   });
 });
 
+describe('track search: errores de tipeo', () => {
+  it('solo palabras de 5 letras o más, sin números ni signos, y nunca la palabra exacta', () => {
+    expect(isFuzzyTerm('pagos')).toBe(true);
+    expect(isFuzzyTerm('pago')).toBe(false);
+    expect(isFuzzyTerm('web-12')).toBe(false);
+    expect(isFuzzyTerm('v2beta')).toBe(false);
+    expect(isFuzzyTerm('saved cards')).toBe(false);
+    expect(isFuzzyTerm('x'.repeat(25))).toBe(false);
+    expect(typoGlobs('pago')).toEqual([]);
+    const globs = typoGlobs('pagos');
+    expect(globs).not.toContain(searchGlob('pagos'));
+    expect(new Set(globs).size).toBe(globs.length);
+    // La primera letra no cambia; hay una variante por cada error posible en el resto.
+    for (const g of globs) expect(g.startsWith('*[pP]')).toBe(true);
+    expect(globs).toContain('*[pP]?[gG][oóòôõöOÓÒÔÕÖ][sS]*'); // letra cambiada
+    expect(globs).toContain('*[pP][aáàâãäåAÁÀÂÃÄÅ]?[gG][oóòôõöOÓÒÔÕÖ][sS]*'); // letra que falta
+    expect(globs).toContain('*[pP][aáàâãäåAÁÀÂÃÄÅ][oóòôõöOÓÒÔÕÖ][sS]*'); // letra de más
+    expect(globs).toContain('*[pP][gG][aáàâãäåAÁÀÂÃÄÅ][oóòôõöOÓÒÔÕÖ][sS]*'); // dos al revés
+  });
+
+  it('extracto con un error: marca la palabra como está escrita; sin `fuzzy` no la encuentra', () => {
+    expect(excerptAround('La Migración de datos', 'migracoin')).toBeNull();
+    expect(excerptAround('La Migración de datos', 'migracoin', 70, true)).toEqual({ before: 'La ', hit: 'Migración', after: ' de datos' });
+    expect(excerptAround('La Migración de datos', 'migrcion', 70, true)?.hit).toBe('Migración');
+    expect(excerptAround('La Migración de datos', 'migraacion', 70, true)?.hit).toBe('Migración');
+    expect(excerptAround('La Migración de datos', 'migrasion', 70, true)?.hit).toBe('Migración');
+    // Dos errores no.
+    expect(excerptAround('La Migración de datos', 'mgrasion', 70, true)).toBeNull();
+    const issue = { identifier: 'PAGOS-1', title: 'Exportador lento', description: JSON.stringify(blocks('Revisar el timeout')) };
+    expect(matchIn(issue, ['exportadro'], true)?.where).toBe('title');
+    expect(matchIn(issue, ['timeuot'], true)).toMatchObject({ where: 'description', excerpt: { hit: 'timeout' } });
+    // El ID no se busca con errores: "pages" no es PAGOS.
+    expect(matchIn(issue, ['pages'], true)).toBeNull();
+  });
+
+  it('la consulta con tolerancia prueba las variantes de cada palabra en cada parte', () => {
+    const strict = issueSearchClause('pagos')!;
+    const fuzzy = issueSearchClause('pagos', { fuzzy: true })!;
+    const n = typoGlobs('pagos').length + 1;
+    expect(fuzzy.args).toHaveLength(n * 4 + 1);
+    expect(fuzzy.sql.match(/\?/g)).toHaveLength(fuzzy.args.length);
+    expect(strict.sql.match(/\?/g)).toHaveLength(strict.args.length);
+    // Una palabra corta o con números no suma variantes.
+    expect(issueSearchClause('v2 pago', { fuzzy: true })!.args).toEqual(issueSearchClause('v2 pago')!.args);
+    const rank = issueSearchRank('pagos', { fuzzy: true });
+    expect(rank.sql.match(/\?/g)).toHaveLength(rank.args.length);
+  });
+});
+
 describe('track search: contra la base', () => {
   async function setup(label: string) {
     const w = await workspaceWithMember(label);
@@ -215,6 +266,77 @@ describe('track search: contra la base', () => {
     expect((await search(s.w.owner.id, s.w.team.id, '5*3')).hits.map((h) => h.id)).toEqual([star.id]);
     expect((await search(s.w.owner.id, s.w.team.id, '[beta]')).hits.map((h) => h.id)).toEqual([star.id]);
     expect((await search(s.w.owner.id, s.w.team.id, '100%')).hits.map((h) => h.id)).toEqual([star.id]);
+  });
+
+  it('errores de tipeo: solo cuando no hay nada tal cual, en el título, la descripción y los comentarios', async () => {
+    const s = await setup('trs-8');
+    const run = (q: string) => search(s.w.owner.id, s.w.team.id, q);
+    // Con resultados exactos no se suman los parecidos.
+    const exact = await run('exportador');
+    expect(exact.fuzzy).toBeUndefined();
+    expect(exact.total).toBe(3);
+    // Sin ninguno: a un error de tipeo, con el texto marcado como está escrito.
+    const typo = await run('exportadro');
+    expect(typo.fuzzy).toBe(true);
+    expect(typo.hits.map((h) => h.id).sort()).toEqual([s.byTitle.id, s.byBody.id, s.byComment.id].sort());
+    expect(typo.hits[0].id).toBe(s.byTitle.id);
+    expect(typo.hits.find((h) => h.id === s.byTitle.id)).toMatchObject({ where: 'title', excerpt: { hit: 'exportador' } });
+    expect(typo.hits.find((h) => h.id === s.byBody.id)).toMatchObject({ where: 'description', excerpt: { hit: 'exportador' } });
+    expect(typo.hits.find((h) => h.id === s.byComment.id)).toMatchObject({ where: 'comment', excerpt: { hit: 'exportador' } });
+    // Varias palabras, cada una con su error, y una que no admite errores tiene que estar tal cual.
+    expect((await run('exportadro facturaz')).hits.map((h) => h.id)).toEqual([s.byTitle.id]);
+    expect((await run('exportadro log')).hits.map((h) => h.id)).toEqual([s.byBody.id]);
+    expect((await run('exportadro lag')).total).toBe(0);
+    // Dos errores en una palabra, o una frase entre comillas con un error: nada.
+    expect((await run('exprotadro')).total).toBe(0);
+    expect((await run('"exportadro de"')).total).toBe(0);
+    // Tampoco con tolerancia se ve otro workspace ni un team privado ajeno.
+    const other = await workspaceWithMember('trs-8b');
+    expect((await search(other.owner.id, other.team.id, 'exportadro')).total).toBe(0);
+    await setProjectVisibility(s.team.id, 'private', s.w.owner.id);
+    expect((await search(s.w.member.id, s.w.team.id, 'exportadro')).total).toBe(0);
+  });
+
+  it('acentos sueltos (NFD): se guardan compuestos, la búsqueda los compone y la migración arregla lo viejo', async () => {
+    const s = await setup('trs-9');
+    const nfd = (t: string) => t.normalize('NFD');
+    expect(nfd('Migración')).not.toBe('Migración');
+    // Al crear y al editar: título, descripción y comentario quedan en NFC.
+    const made = await createIssue(s.team.id, s.w.owner.id, { title: nfd('Migración de pagos'), description: blocks(nfd('Falla la autenticación')) }, { source: 'app' });
+    const comment = await createIssueComment(made.id, s.w.member.id, { body: nfd('Pasó con la configuración nueva') });
+    const stored = (await getIssue(made.id))!;
+    expect(stored.title).toBe('Migración de pagos');
+    expect(stored.description).toBe(nfc(stored.description));
+    expect(stored.description).toContain('autenticación');
+    await updateIssue(made.id, { title: nfd('Migración de cobros') }, s.w.owner.id);
+    expect((await getIssue(made.id))!.title).toBe('Migración de cobros');
+    await updateIssueComment(made.id, comment.id, s.w.member.id, { body: nfd('Pasó con la configuración vieja') });
+    const ids = async (q: string) => (await search(s.w.owner.id, s.w.team.id, q)).hits.map((h) => h.id);
+    expect(await ids('migracion')).toEqual([made.id]);
+    expect(await ids('configuracion vieja')).toEqual([made.id]);
+    // Lo buscado también puede venir con acentos sueltos.
+    expect(normalizeSearchQuery(nfd('migración'))).toBe('migración');
+    expect(await ids(nfd('migración'))).toEqual([made.id]);
+
+    // Datos viejos, guardados con acentos sueltos: la migración los compone y la búsqueda los encuentra.
+    const old = await createIssue(s.team.id, s.w.owner.id, { title: 'Viejo', description: [] }, { source: 'app' });
+    const oldComment = await createIssueComment(old.id, s.w.member.id, { body: 'x' });
+    const db = getDb();
+    await db.prepare('UPDATE track_issues SET title = ?, description = ? WHERE id = ?').run(nfd('Revisión añeja'), nfd(JSON.stringify(blocks('Código antiguo'))), old.id);
+    await db.prepare('UPDATE track_issue_comments SET body = ? WHERE id = ?').run(nfd('Señal perdida'), oldComment.id);
+    const before = (await getIssue(old.id))!;
+    // Tal cual no está (el acento suelto queda en el medio); solo aparece como parecido.
+    expect((await search(s.w.owner.id, s.w.team.id, 'revision')).fuzzy).toBe(true);
+    await nfcMigration.up(getClient());
+    await nfcMigration.up(getClient());
+    const after = (await getIssue(old.id))!;
+    expect(after.title).toBe('Revisión añeja');
+    expect(after.description).toBe(JSON.stringify(blocks('Código antiguo')));
+    expect(after.updated_at).toBe(before.updated_at);
+    expect(await ids('revision')).toEqual([old.id]);
+    expect((await search(s.w.owner.id, s.w.team.id, 'revision')).fuzzy).toBeUndefined();
+    expect(await ids('codigo antiguo')).toEqual([old.id]);
+    expect(await ids('senal perdida')).toEqual([old.id]);
   });
 
   it('sin distinguir acentos ni mayúsculas, en el título, la descripción y los comentarios', async () => {
