@@ -1267,7 +1267,7 @@
       "none": "Agregá al menos un criterio. Se inscriben los registros que cumplen todos.",
       "filtersHint": "Un registro se inscribe cuando cumple todos los criterios.",
       "add": "Agregar criterio",
-      "reenrollOn": "Un registro se vuelve a inscribir cuando cambia una propiedad de los criterios y los vuelve a cumplir, hasta 10 veces por día, y nunca mientras sigue en este workflow.",
+      "reenrollOn": "Un registro se vuelve a inscribir cuando cambia una propiedad de los criterios o vuelve a entrar a una lista de los criterios, y los vuelve a cumplir, hasta 10 veces por día, y nunca mientras sigue en este workflow.",
       "groupsHint": "Un registro se inscribe cuando cumple todos los criterios de al menos un grupo."
     },
     "backfill": {
@@ -3804,6 +3804,8 @@
     "search": "Buscar leads",
     "allStages": "Todas las etapas",
     "allOwners": "Todos los owners",
+    "memberOfList": "Miembro de la lista",
+    "allLists": "Todas las listas",
     "status": {
       "all": "Todos los leads",
       "open": "Abiertos",
@@ -3931,6 +3933,8 @@
     "allStages": "Todas las etapas",
     "allPriorities": "Todas las prioridades",
     "allOwners": "Todos los owners",
+    "memberOfList": "Miembro de la lista",
+    "allLists": "Todas las listas",
     "clearFilters": "Limpiar filtros",
     "emptyTitle": "Todavía no hay tickets",
     "emptyBody": "Anotá el pedido de un cliente como ticket, movelo por el pipeline y tené sus notas, tareas y llamadas en un solo lugar.",

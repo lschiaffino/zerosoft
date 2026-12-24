@@ -137,6 +137,13 @@
     "closed": "Closed",
     "groups": "Groups"
   },
+  "instantReplies": {
+    "label": "Quick replies",
+    "loading": "Suggesting replies",
+    "pickHint": "Put this reply in the field to review it before sending",
+    "error": "Could not suggest replies.",
+    "retry": "Try again"
+  },
   "thread": {
     "back": "Chats",
     "groupMeta": "{n, plural, one {# member} other {# members}}",

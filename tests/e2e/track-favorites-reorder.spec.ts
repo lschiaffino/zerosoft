@@ -31,8 +31,8 @@ async function star(request: APIRequestContext, kind: 'plan' | 'initiative', id:
   expect(r.ok(), await r.text()).toBeTruthy();
 }
 
-const favRows = (page: Page): Locator => page.locator('#side-branch [data-testid="track-branch-fav-row"]');
-const favLink = (page: Page, key: string): Locator => page.locator(`#side-branch [data-fav-key="${key}"] a`);
+const favRows = (page: Page): Locator => page.locator('#side-branch-favorites [data-testid="track-branch-fav-row"]');
+const favLink = (page: Page, key: string): Locator => page.locator(`#side-branch-favorites [data-fav-key="${key}"] a`);
 const patched = (page: Page) =>
   page.waitForResponse((r) => new URL(r.url()).pathname === '/api/track/favorites' && r.request().method() === 'PATCH');
 

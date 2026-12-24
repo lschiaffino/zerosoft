@@ -1,7 +1,7 @@
 {
   "panels": { "list": "Cambiar el ancho de la lista de chats", "details": "Cambiar el ancho de la info del contacto", "hint": "Arrastrá para cambiar el ancho. Doble clic para volver al original." },
   "rowMenu": { "label": "Opciones de {name}", "newWindow": "Abrir en otra ventana", "copyLink": "Copiar link al chat", "linkCopied": "Link al chat copiado", "archive": "Archivar chat", "unarchive": "Desarchivar chat", "snooze": "Posponer…", "unsnooze": "Cancelar pospuesto", "pin": "Fijar chat", "unpin": "Dejar de fijar", "favorite": "Agregar a Favoritos", "unfavorite": "Quitar de Favoritos", "vip": "Marcar como VIP", "unvip": "Quitar de VIP", "mute": "Silenciar notificaciones", "unmute": "Activar notificaciones", "move": "Agregar a una carpeta", "contactInfo": "Info del contacto", "keepArchived": "Mantener archivado", "keepArchivedOff": "Dejar de mantener archivado", "groupInfo": "Info del grupo" },
-  "nav": { "inbox": "Bandeja", "reply": "Por responder", "waiting": "Esperando", "internal": "Internos", "snoozed": "Pospuestos", "scheduled": "Programados", "drafts": "Borradores", "done": "Archivados", "removed": "Sacados de Inbox", "compose": "Mensaje nuevo", "analytics": "Analítica", "contacts": "Contactos", "shared": "Compartidos conmigo" },
+  "nav": { "inbox": "Bandeja", "reply": "Por responder", "waiting": "Esperando", "internal": "Internos", "snoozed": "Pospuestos", "scheduled": "Programados", "drafts": "Borradores", "sent": "Enviados", "done": "Archivados", "removed": "Sacados de Inbox", "compose": "Mensaje nuevo", "analytics": "Analítica", "contacts": "Contactos", "shared": "Compartidos conmigo" },
   "views": {
     "inbox": "Bandeja",
     "unread": "No leídos",
@@ -19,6 +19,7 @@
     "snoozed": "Pospuestos",
     "scheduled": "Programados",
     "drafts": "Borradores",
+    "sent": "Enviados",
     "done": "Archivados",
     "archived": "Archivados",
     "nofolder": "Sin carpeta",
@@ -110,6 +111,7 @@
     "retry": "Reintentar"
   },
   "list": {
+    "awaitingReply": "Espera respuesta",
     "importWa": "Importando mensajes: {done} de {total} chats.",
     "importGmail": "Importando correo: {done} de {total} hilos.",
     "importOutlook": "Importando correo: {done} de {total} correos recorridos.",
@@ -360,6 +362,7 @@
       "snoozed": "No hay nada pospuesto. Apretá H en un chat para posponerlo.",
       "scheduled": "No hay nada programado. Usá Más tarde al lado de Enviar.",
       "drafts": "No hay borradores. Lo que escribís y no mandás, y los borradores de respuesta de la IA, aparecen acá.",
+      "sent": "Todavía no mandaste nada. Los chats y correos donde escribiste aparecen acá, por tu último mensaje.",
       "done": "Todavía no archivaste nada",
       "archived": "No hay nada archivado. Archivá un chat desde su menú.",
       "nofolder": "Todos los chats están en una carpeta",

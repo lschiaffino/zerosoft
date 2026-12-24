@@ -10,6 +10,7 @@ import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-
 import { parseCustom } from '@/lib/crm';
 import { MODIFIED_PARAM, SAVED_VIEW_PARAM } from '@/lib/crm-views-shared';
 import { getUserTimeZone } from '@/lib/user-tz';
+import { listsForViewer } from '@/lib/crm-list-access';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import CrmPager from '@/components/crm/CrmPager';
@@ -79,6 +80,9 @@ export default async function TicketsPage(props: {
   const status = pick(TICKET_STAGE_KINDS, state.status);
   const priority = pick(CRM_TICKET_PRIORITIES, state.priority);
   const sort = pick(SORTS, state.sort) ?? 'newest';
+  // "Miembro de la lista": las listas estáticas de tickets que la persona ve (otra id no filtra).
+  const staticLists = (await listsForViewer(viewer, scope, 'tickets')).filter((l) => l.kind === 'static');
+  const listId = staticLists.some((l) => l.id === state.list) ? (state.list as string) : '';
   const page = Number(one(sp.page) ?? '1') || 1;
 
   const db = getDb();
@@ -102,12 +106,13 @@ export default async function TicketsPage(props: {
       pipeline: chosenPipeline?.id ?? '',
       stage: stageId,
       owner: ownerParam,
+      list: listId,
       status: status ?? '',
       priority: priority ?? '',
       sort: sort === 'newest' ? '' : sort,
     }).filter(([, v]) => v),
   );
-  const hasFilters = !!(q || chosenPipeline || stageId || owner || status || priority) || views.activeKey !== views.defaultKey;
+  const hasFilters = !!(q || chosenPipeline || stageId || owner || status || priority || listId) || views.activeKey !== views.defaultKey;
   const contactName = (c: { first_name: string; last_name: string; email: string }) =>
     [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
   const priorityLabel = (p: string) => (p ? t(`tickets.priority.${p}` as 'tickets.priority.low') : '');
@@ -180,7 +185,7 @@ export default async function TicketsPage(props: {
   // Tickets en pantalla, en orden: la vista previa los recorre con ‹ › y j / k.
   let previewIds: string[] = [];
   if (view === 'board') {
-    const board = await listTicketsForBoard(user.id, { pipelineId: pipeline?.id, q: q || undefined, owner: owner || undefined, priority, ownerScope: scope });
+    const board = await listTicketsForBoard(user.id, { pipelineId: pipeline?.id, q: q || undefined, owner: owner || undefined, priority, listId: listId || undefined, ownerScope: scope });
     const columns: TicketBoardColumn[] = board.map((s) => ({
       id: s.id,
       name: s.name,
@@ -205,6 +210,7 @@ export default async function TicketsPage(props: {
       owner: owner || undefined,
       status,
       priority,
+      listId: listId || undefined,
       ownerScope: scope,
       sort,
       page,
@@ -297,6 +303,17 @@ export default async function TicketsPage(props: {
               value: ownerParam,
               options: [{ value: '', label: t('tickets.allOwners') }, { value: 'me', label: t('tickets.ownerMe') }, ...owners],
             },
+            ...(staticLists.length
+              ? [
+                  {
+                    param: 'list',
+                    testId: 'tickets-filter-list',
+                    label: t('tickets.memberOfList'),
+                    value: listId,
+                    options: [{ value: '', label: t('tickets.allLists') }, ...staticLists.map((l) => ({ value: l.id, label: l.name }))],
+                  },
+                ]
+              : []),
             ...(view === 'table'
               ? [
                   {

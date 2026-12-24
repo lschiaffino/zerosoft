@@ -80,6 +80,7 @@ export function leadViewFilter(list: URLSearchParams): Omit<LeadFilter, 'ownerSc
   return {
     q: list.get('q')?.trim() || undefined,
     owner: list.get('owner') || undefined,
+    listId: list.get('list') || undefined,
     stageId: board ? undefined : list.get('stage') || undefined,
     status: board ? undefined : pick(list.get('status'), LEAD_STATUSES),
     sort: board ? 'newest' : pick(list.get('sort'), LEAD_SORTS) ?? 'newest',

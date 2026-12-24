@@ -8,6 +8,9 @@ import { featuredApps, type WorkspaceMode } from '@/lib/workspace-mode';
 /** Resumen de Link (antes vivía en /app, que ahora es el inicio de la plataforma). */
 export const LINK_OVERVIEW_HREF = '/app/links/overview';
 
+/** Hueco del sidebar donde Track cuelga sus Favoritos (una sección aparte, antes de "Your teams"). */
+export const TRACK_FAVORITES_SLOT = 'side-branch-favorites';
+
 /**
  * Navegación del sidebar de la app, en datos puros (sin React) para poder
  * testearla: qué ítems muestra cada producto, cuál está activo y qué ofrece
@@ -295,7 +298,7 @@ export interface SidebarLabels {
   /** Send (DocSend): documentos con links y espacios. */
   send: { documents: string; spaces: string; newDocument: string; analytics: string };
   /** Inbox (personal): WhatsApp y Gmail. */
-  inbox: { inbox: string; reply: string; waiting: string; internal?: string; shared?: string; snoozed: string; scheduled: string; drafts?: string; done: string; compose: string; analytics: string; contacts: string };
+  inbox: { inbox: string; reply: string; waiting: string; internal?: string; shared?: string; snoozed: string; scheduled: string; drafts?: string; sent?: string; done: string; compose: string; analytics: string; contacts: string };
   /** Calls (Gong): biblioteca, próximas, deals, preguntas. */
   calls: { library: string; upcoming: string; deals: string; ask: string; newCall: string; analytics: string };
   /** Time (Harvest): hoja de horas, proyectos y reportes. */
@@ -335,6 +338,8 @@ export interface NavItem {
   branch?: boolean;
   /** Solo el hueco del árbol, sin el ítem (Track lista los teams directo bajo "Your teams"). */
   branchOnly?: boolean;
+  /** Id de un hueco extra (por defecto `side-branch`): Track cuelga sus Favoritos en su propia sección. */
+  branchSlot?: string;
   /** Anclaje de un tour guiado (data-tour, ver lib/tours). */
   tour?: string;
   /** App en construcción: el sidebar le suma la marca "pronto". */
@@ -770,6 +775,13 @@ export function buildNav(
           ],
         },
         {
+          // Favoritos en su propia sección, antes de los teams, como en Linear: TrackBranch pone el
+          // título y el árbol en este hueco solo si hay favoritos (vacío, el hueco no se ve).
+          items: [
+            { href: '/app/track', label: labels.track.overview, active: false, icon: 'lists', branch: true, branchOnly: true, branchSlot: TRACK_FAVORITES_SLOT },
+          ],
+        },
+        {
           // Los teams cuelgan directo (TrackBranch en el hueco): Issues, Triage, Cycles, Projects y Views.
           section: labels.track.yourTeams,
           items: [
@@ -1146,6 +1158,8 @@ export function buildNav(
             { href: '/app/inbox/v/scheduled', label: l.scheduled, active: view('scheduled'), icon: 'send' },
             // Los chats con un borrador sin mandar (también los de la IA).
             ...(l.drafts ? [{ href: '/app/inbox/v/drafts', label: l.drafts, active: view('drafts'), icon: 'notes' as const }] : []),
+            // Los chats donde escribiste, por tu último mensaje (como Enviados de Gmail y Superhuman).
+            ...(l.sent ? [{ href: '/app/inbox/v/sent', label: l.sent, active: view('sent'), icon: 'check' as const }] : []),
             // Sacados de Inbox vive adentro de Archivados (components/inbox/RemovedList.tsx).
             { href: '/app/inbox/v/archived', label: l.done, active: view('done') || view('archived') || view('removed'), icon: 'archive' },
             { href: '/app/inbox/contacts', label: l.contacts, active: at('/app/inbox/contacts'), icon: 'contacts' },

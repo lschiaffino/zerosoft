@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { draftReply, parseDraftBody } from '@/lib/groups-ai';
+import { draftReply, parseDraftBody, quickReplies } from '@/lib/groups-ai';
 import { aiBlocked, chatGuard, groupsSession, handleGroupsError, readJson } from '@/lib/groups-http';
 
 export const runtime = 'nodejs';
@@ -14,6 +14,8 @@ export const maxDuration = 60;
  * - { mode: 'rewrite', text, change, instruction? }: cambia un texto. `change`
  *   es shorter, longer, formal, casual, fix o custom (con `instruction`).
  * - { mode: 'polish', text }: corrige y aclara lo escrito.
+ * - { mode: 'quick' }: tres respuestas cortas al último mensaje del cliente
+ *   (Instant Reply), `{ options }`; vacío si el último mensaje es del equipo.
  * Solo sobre un chat que la persona ve; quien tiene los teléfonos ocultos
  * tampoco los manda al modelo.
  */
@@ -27,6 +29,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (blocked) return blocked;
   const b = await readJson(req);
   try {
+    if (b.mode === 'quick') return NextResponse.json({ options: await quickReplies(s.ws, id, { maskPhones: guard.viewer.mask }) });
     return NextResponse.json(await draftReply(s.ws, id, parseDraftBody(b), { maskPhones: guard.viewer.mask }));
   } catch (err) {
     return handleGroupsError(err);
