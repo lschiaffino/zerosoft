@@ -41,6 +41,8 @@ test('email con negrita, lista y link: sale con formato y se lee igual en el hil
     const editor = form.getByTestId('timeline-email-editor');
     const bar = form.getByTestId('rte-fixed-toolbar');
     await expect(bar).toBeVisible();
+    // La firma guardada ya está a la vista (se agrega al mandar).
+    await expect(form.getByTestId('timeline-email-signature')).toContainText('Ana Seller');
     // En un email no se menciona a nadie del workspace.
     await expect(bar.locator('[data-format="mention"]')).toHaveCount(0);
 
