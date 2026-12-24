@@ -1085,6 +1085,7 @@ const PATHS: string[] = [
   "/api/social/posts/[id]",
   "/api/social/posts/bulk",
   "/api/social/queue-next",
+  "/api/social/reports",
   "/api/social/shorten",
   "/api/social/tags",
   "/api/social/upload",
