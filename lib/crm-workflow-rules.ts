@@ -488,6 +488,17 @@ export function filtersWatchList(filters: readonly EnrollCondition[], entity: Co
   return filters.some((f) => f.entity === entity && isListCondition(f) && str(f.value) === listId);
 }
 
+/**
+ * Listas en las que los filtros piden que el registro de `entity` sea
+ * miembro ("es miembro", desde esa misma entidad). Para reinscribir cuando
+ * vuelve a entrar a una lista activa. Puro.
+ */
+export function memberListIds(filters: readonly EnrollCondition[], entity: ConditionEntity): string[] {
+  const out = new Set<string>();
+  for (const f of filters) if (f.entity === entity && isListCondition(f) && f.op === 'equals' && str(f.value)) out.add(str(f.value));
+  return [...out];
+}
+
 /** Valor de una propiedad en una fila de contacto, empresa o deal ('custom.<key>' en el JSON custom). */
 export function rowValue(row: Record<string, unknown>, field: string): unknown {
   const f = field.trim();

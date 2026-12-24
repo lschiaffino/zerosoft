@@ -150,6 +150,13 @@
     "closed": "Cerrados",
     "groups": "Grupos"
   },
+  "instantReplies": {
+    "label": "Respuestas rápidas",
+    "loading": "Sugiriendo respuestas",
+    "pickHint": "Poner esta respuesta en el campo para revisarla antes de mandar",
+    "error": "No se pudieron sugerir respuestas.",
+    "retry": "Reintentar"
+  },
   "thread": {
     "back": "Chats",
     "groupMeta": "{n, plural, one {# miembro} other {# miembros}}",

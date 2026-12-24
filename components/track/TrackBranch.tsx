@@ -13,6 +13,7 @@ import TrackIcon, { type TrackIconName } from './TrackIcon';
 import { StatusDot } from './glyphs';
 import { isTeamPath, projectPath, teamPath } from '@/lib/track-routes';
 import { setTopbarLabel } from '@/components/app/AppTopbar';
+import { TRACK_FAVORITES_SLOT } from '@/components/app/sidebar-nav';
 import { TRACK_ISSUES_CHANGED, TRACK_VIEWS_CHANGED } from './trackEvents';
 import { fetchAllTrackTeams } from './fetchAllTeams';
 import { FAVORITE_ORDER_MAX } from '@/lib/track-favorite-order';
@@ -90,6 +91,7 @@ export default function TrackBranch() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const slot = useShellBranch();
+  const favSlot = useShellBranch(TRACK_FAVORITES_SLOT);
   const [projects, setProjects] = useState<ProjectItem[] | null>(null);
   // El primer pedido de teams falló: "Your teams" lo dice y deja reintentar (antes quedaba vacío).
   const [failed, setFailed] = useState(false);
@@ -695,12 +697,13 @@ export default function TrackBranch() {
     );
   };
 
-  return createPortal(
-    <nav className="docs-branch track-branch" aria-label={t('label')} data-testid="track-branch">
-      {nodes.length > 0 && (
-        <>
+  // Favoritos: su propia sección antes de "Your teams" (el hueco TRACK_FAVORITES_SLOT), con el
+  // mismo título que "Workspace" y "Your teams", como en Linear. Sin ese hueco van arriba de los teams.
+  const favBlock =
+    nodes.length > 0 ? (
+      <div className={favSlot ? 'track-branch-favs is-section' : 'track-branch-favs'} data-testid="track-branch-favs">
           <div className="track-branch-fav-head">
-            <p className="track-branch-section">{tv('favorites')}</p>
+            <p className={favSlot ? 'side-section track-branch-fav-title' : 'track-branch-section track-branch-fav-title'}>{tv('favorites')}</p>
             {favFolders.length < FOLDER_MAX ? (
               <button
                 type="button"
@@ -724,8 +727,15 @@ export default function TrackBranch() {
             {favStatus}
           </p>
           <ContextMenu anchor={favMenu?.anchor ?? null} items={favMenu?.items ?? []} onClose={() => setFavMenu(null)} />
-        </>
-      )}
+      </div>
+    ) : null;
+
+  return (
+    <>
+      {favSlot && favBlock ? createPortal(<nav className="track-branch track-branch-favs-nav" aria-label={tv('favorites')}>{favBlock}</nav>, favSlot) : null}
+      {createPortal(
+    <nav className="docs-branch track-branch" aria-label={t('label')} data-testid="track-branch">
+      {favSlot ? null : favBlock}
       {projects.length === 0 ? (
         <p className="docs-sidebar-empty">{t('empty')}</p>
       ) : (
@@ -833,6 +843,8 @@ export default function TrackBranch() {
         </ul>
       )}
     </nav>,
-    slot,
+        slot,
+      )}
+    </>
   );
 }
