@@ -36,10 +36,13 @@ export default function EmailThread({
   thread,
   locale,
   onReply,
+  onForward,
 }: {
   thread: EmailThreadView;
   locale: string;
   onReply?: (thread: EmailThreadView) => void;
+  /** Reenviar el último mensaje del hilo a otra persona (un email nuevo). */
+  onForward?: (thread: EmailThreadView) => void;
 }) {
   const t = useTranslations('crm');
   const [open, setOpen] = useState(false);
@@ -129,6 +132,11 @@ export default function EmailThread({
         {onReply && (
           <button type="button" className="link-btn" onClick={() => onReply(thread)}>
             {t('email.reply')}
+          </button>
+        )}
+        {onForward && (
+          <button type="button" className="link-btn" onClick={() => onForward(thread)} data-testid="email-forward">
+            {t('email.forwardAction')}
           </button>
         )}
       </div>

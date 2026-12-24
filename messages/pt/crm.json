@@ -2308,7 +2308,16 @@
     "attachHint": "Até 10 arquivos, 15 MB no total. Eles também ficam nos arquivos do registro.",
     "removeAttachment": "Remover {name}",
     "scheduledFiles": "{count, plural, one {# arquivo anexado} other {# arquivos anexados}}",
-    "bodyTooLong": "O email está longo demais. Encurte para enviar."
+    "bodyTooLong": "O email está longo demais. Encurte para enviar.",
+    "attachExisting": "Anexar um arquivo deste registro",
+    "forwardAction": "Encaminhar",
+    "forward": {
+      "header": "---------- Mensagem encaminhada ----------",
+      "from": "De",
+      "date": "Data",
+      "subject": "Assunto",
+      "to": "Para"
+    }
   },
   "products": {
     "title": "Produtos",
