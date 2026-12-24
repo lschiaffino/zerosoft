@@ -4404,5 +4404,35 @@
     "description": "Superhuman can send from any alias connected to a Gmail account (https://help.superhuman.com/). Inbox replies always go from the connected account address (lib/inbox/gmail.ts, lib/inbox/outlook-send.ts), so a founder with hello@ and sales@ aliases answers from the wrong one. First scope: read the Gmail sendAs list when the account connects, store it, and add a From select in the email composer that defaults to the address the thread was sent to.",
     "product": "inbox",
     "kind": "idea"
+  },
+  {
+    "title": "Link: Add language targeting to redirect rules next to country and device",
+    "description": "Dub targets visitors by country and device (https://dub.co/docs/concepts/links/geo-targeting) and teams that run one campaign in several languages ask for the same by browser language. Today a targeting rule matches only countries and devices (lib/link-targeting.ts) and the redirect never reads Accept-Language (app/r/[slug]/route.ts). A small team with an English and a Spanish landing page needs one short link, not two. First scope: add a languages list (two-letter codes) to each rule, match it against the first Accept-Language entry, show it in components/link/TargetingPanel.tsx and accept it in the API.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Link: Ship a command-line tool to create, list and update links",
+    "description": "Dub publishes a CLI for working with links from the terminal (https://dub.co/docs/sdks/overview). We have a public API and an MCP server (app/api/v1/links, lib/link-mcp.ts) but no command-line tool, and the parity table lists it as missing (content/feature-parity/link.ts, row cli). Developers on a small team want to shorten a URL from a deploy script or a CI job without writing HTTP calls. First scope: an npm package with login by API key, create, list and stats commands, JSON output with a flag, and a docs page.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Link: Publish a Raycast extension to shorten the copied URL",
+    "description": "Dub has a Raycast extension that creates and searches short links from the launcher (https://dub.co/docs/integrations/raycast). We have nothing for launchers, and the parity table marks it missing (content/feature-parity/link.ts, row raycast-extension). A founder who pastes links all day wants a hotkey that shortens the clipboard and copies the result. First scope: an extension with Create link (from clipboard, optional slug) and Search links, using an API key against app/api/v1/links.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Link: Give tags a color shown in the list, filters and the bulk bar",
+    "description": "Dub tags have a color you pick, so a campaign tag is recognizable at a glance in the list and the filter (https://dub.co/docs/api-reference/endpoint/create-a-tag). Our tags are plain strings stored as JSON on each link (lib/links.ts, parseTags) and every chip looks the same in components/link/TagsInput.tsx and the list filter. With a dozen tags, a team cannot tell launch from partner at a glance. First scope: a small workspace table of tag name to one of eight palette tokens, a color picker in the tag filter, and the color on chips in the list and the link detail in light and dark mode.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Link: Offer a lite affiliate program with a referral link per partner and a payout report",
+    "description": "Dub Partners gives each partner a tracked link, a dashboard and commission payouts (https://dub.co/partners). We already record clicks, leads and sales per link (lib/link-conversions.ts) but cannot say which person brought them or what we owe them. A small SaaS or shop that pays referrals by hand in a spreadsheet needs this more than a full partner portal. First scope: a partner list with one auto-created link each, a fixed percent commission per workspace, a per-partner earnings table computed from sales, and CSV export. Payouts stay manual in this first version.",
+    "product": "link",
+    "kind": "idea"
   }
 ]

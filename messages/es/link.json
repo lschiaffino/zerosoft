@@ -584,6 +584,8 @@
     "tag": "Etiquetar",
     "tagPlaceholder": "Etiqueta",
     "applyTag": "Aplicar",
+    "removeTag": "Quitar etiqueta",
+    "untagged": "{count, plural, =0 {Ningún link tenía esa etiqueta} one {Etiqueta quitada de # link} other {Etiqueta quitada de # links}}",
     "clear": "Deseleccionar",
     "confirmDelete": "{count, plural, one {¿Borrar # link?} other {¿Borrar # links?}}",
     "tagPartial": "Se etiquetaron {affected} de {total}. El resto ya tenía esa etiqueta o 5 etiquetas.",
