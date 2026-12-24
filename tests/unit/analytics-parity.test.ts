@@ -1128,15 +1128,15 @@ describe('analytics: alertas', () => {
     await runAlertsCron({ now: NOW + 1000 });
     expect(await notices(user.id)).toHaveLength(0);
   });
-  it('no avisa a quien no es del workspace; solo tendencias; tope por proyecto', async () => {
+  it('no avisa a quien no es del workspace; solo tendencias y embudos; tope por proyecto', async () => {
     const { user, p, insight } = await setup();
     const { user: stranger } = await newProject();
     const alert = await createAlert(p.id, user.id, { name: 'A', insightId: insight.id, seriesIndex: 0, condition: 'above', threshold: 0, frequency: 'daily', enabled: true, subscribers: [stranger.id] });
     if (typeof alert === 'string') throw new Error(alert);
     await runAlertsCron({ now: NOW });
     expect(await notices(stranger.id)).toHaveLength(0);
-    const funnel = await createInsight(p.id, user.id, { name: 'F', query: insightQuerySchema.parse({ kind: 'funnel', steps: [{ event: 'a' }, { event: 'b' }] }) });
-    expect(await createAlert(p.id, user.id, { name: 'B', insightId: funnel.id, seriesIndex: 0, condition: 'above', threshold: 1, frequency: 'daily', enabled: true, subscribers: [] })).toBe('insight_not_found');
+    const retention = await createInsight(p.id, user.id, { name: 'R', query: insightQuerySchema.parse({ kind: 'retention' }) });
+    expect(await createAlert(p.id, user.id, { name: 'B', insightId: retention.id, seriesIndex: 0, condition: 'above', threshold: 1, frequency: 'daily', enabled: true, subscribers: [] })).toBe('insight_not_found');
     expect(await createAlert(p.id, user.id, { name: 'B', insightId: 'other', seriesIndex: 0, condition: 'above', threshold: 1, frequency: 'daily', enabled: true, subscribers: [] })).toBe('insight_not_found');
   });
 });

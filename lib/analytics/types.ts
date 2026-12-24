@@ -830,6 +830,8 @@ export interface AlertDto extends Omit<AlertInput, 'webhookUrl'> {
   webhookError: string | null;
   webhookSentAt: number | null;
   insightName: string;
+  /** En un embudo el valor es la conversión total en %. */
+  insightKind: 'trends' | 'funnel';
   state: 'ok' | 'firing' | 'error';
   lastValue: number | null;
   lastCheckedAt: number | null;
@@ -841,7 +843,7 @@ export interface AlertDto extends Omit<AlertInput, 'webhookUrl'> {
 /**
  * Una mirada del cron a una alerta. fired: pasó a disparada y avisó. firing:
  * seguía disparada, sin repetir el aviso. no_data: no hubo intervalo cerrado
- * para comparar o el insight ya no es de tendencias.
+ * para comparar, nadie entró al embudo o el insight ya no es de tendencias ni de embudo.
  */
 export type AlertCheckOutcome = 'ok' | 'fired' | 'firing' | 'no_data' | 'error';
 export interface AlertCheckDto {
