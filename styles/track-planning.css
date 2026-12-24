@@ -266,7 +266,9 @@
   .tp-cycle-panel-toggle { display: inline-flex; }
   .tp-cycle-panel { display: flex; flex-direction: column; gap: 12px; flex: 0 0 300px; width: 300px; min-width: 0; margin-left: 24px; padding-left: 24px; border-left: 1px solid var(--line); }
 }
-.tp-cycle-panel-toggle[aria-pressed='true'] { background: var(--ui-selected); }
+/* Abierto o cerrado se lee en el trazo (tinta o gris), sin un bloque de fondo al lado de la estrella y las flechas. */
+.tp-cycle-panel-toggle { color: var(--brand-gray-2); }
+.tp-cycle-panel-toggle[aria-pressed='true'] { color: var(--ink); }
 .tp-cycle-panel-title { margin: 0; min-height: 40px; display: flex; align-items: center; font-family: var(--font-ui); font-size: 0.875rem; font-weight: 600; letter-spacing: 0; }
 .tp-cycle-panel-sub { margin: 4px 0 0; font-family: var(--font-ui); font-size: 0.75rem; font-weight: 600; letter-spacing: 0; color: var(--brand-gray-2); }
 .tp-cycle-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
