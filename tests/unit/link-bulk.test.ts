@@ -123,3 +123,23 @@ describe('Link: acciones masivas', () => {
     expect(await exists(l2.id)).toBe(false);
   });
 });
+
+describe('bulk untag', () => {
+  it('removes the tag only from links that have it and only in the workspace', async () => {
+    const a = await makeUser('lu');
+    const b = await makeUser('lv');
+    const mk = async (userId: string, tags: string[]) => {
+      const r = await createLink(userId, { url: 'https://example.com/u', slug: slug('u'), tags });
+      if (!r.ok) throw new Error(r.code);
+      return r.link;
+    };
+    const l1 = await mk(a.id, ['promo', 'keep']);
+    const l2 = await mk(a.id, ['other']);
+    const foreign = await mk(b.id, ['promo']);
+    const n = await bulkLinkAction(a.id, { action: 'untag', ids: [l1.id, l2.id, foreign.id], tag: 'promo' });
+    expect(n).toBe(1);
+    expect(parseTags((await getUserLink(a.id, l1.id))!.tags)).toEqual(['keep']);
+    expect(parseTags((await getUserLink(a.id, l2.id))!.tags)).toEqual(['other']);
+    expect(parseTags((await getUserLink(b.id, foreign.id))!.tags)).toEqual(['promo']);
+  });
+});
