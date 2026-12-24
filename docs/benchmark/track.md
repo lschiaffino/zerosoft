@@ -10,7 +10,8 @@ Fecha: 2026-10-22. Revisado el 2026-10-25 (tanda de pulido) y el 2026-11-23 (par
 - Hecho: en pantallas de 1400 px o más el cycle muestra cifras, burn-up y carga por persona en un panel al lado de la lista (se cierra con el botón de arriba y se recuerda en el navegador); más angosto queda la pestaña Progress.
 - Hecho: la búsqueda (Track › Search y la de cada lista) pide cada palabra por separado, en cualquier orden y en cualquier parte del issue; comillas para la frase tal cual; los que tienen las palabras en el título van primero. Hasta 6 palabras (lib/track-search-text.ts `searchTerms`); las mismas lecturas que antes.
 - Hecho: Ajustes › Preferencias › Home view, por persona: Track abre en el resumen (por defecto), My issues, Inbox o todos los issues (lib/track-home.ts). El resumen pasó a tener dirección propia (/app/track/overview) y sigue en el sidebar. Fila nueva de paridad `home-view` (parcial: Linear también abre en el cycle en curso o en una vista favorita).
-- Pendiente, por impacto: (1) la vista de inicio no ofrece el cycle en curso ni una vista favorita; (2) la búsqueda no encuentra palabras parecidas ni tolera errores de tipeo, y no distingue acentos fuera de ASCII.
+- Pendiente, por impacto: (1) la vista de inicio no ofrece el cycle en curso ni una vista favorita; (2) la búsqueda no encuentra palabras parecidas ni tolera errores de tipeo.
+- Hecho: la búsqueda (Track › Search y la de cada lista) no distingue acentos ni mayúsculas en título, descripción y comentarios: un patrón GLOB con una clase por letra (lib/track-search-text.ts `searchGlob`), en una pasada como LIKE. El texto guardado con acentos sueltos (NFD) no se encuentra sin acento.
 
 ## Revisión 2026-12-20: mirar las páginas, no la lista de funciones
 

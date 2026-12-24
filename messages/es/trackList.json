@@ -6,7 +6,7 @@
     "placeholder": "Buscá issues por ID, título, descripción o comentarios…",
     "submit": "Buscar",
     "searching": "Buscando…",
-    "hint": "Escribí lo que te acordás y apretá Enter. Cada palabra tiene que estar en el issue, en cualquier orden: en el ID, el título, la descripción o los comentarios. Poné una frase entre comillas para buscarla tal cual.",
+    "hint": "Escribí lo que te acordás y apretá Enter. Cada palabra tiene que estar en el issue, en cualquier orden: en el ID, el título, la descripción o los comentarios. No importan los acentos ni las mayúsculas. Poné una frase entre comillas para buscarla tal cual.",
     "tooShort": "Escribí al menos 2 caracteres.",
     "emptyTitle": "Ningún issue coincide con “{query}”",
     "emptyBody": "Probá con menos palabras o con otras. Cada palabra tiene que estar en el issue, y la búsqueda no encuentra palabras parecidas.",

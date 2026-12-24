@@ -1,7 +1,6 @@
 import { getDb } from './db';
 import { listAllIssues } from './track-data';
-import { likeContains } from './track-views';
-import { excerptAround, isSearchable, matchIn, normalizeSearchQuery, searchTerms, type Excerpt, type SearchMatch } from './track-search-text';
+import { excerptAround, isSearchable, matchIn, normalizeSearchQuery, searchGlob, searchTerms, type Excerpt, type SearchMatch } from './track-search-text';
 
 /**
  * Track › Search: issues por ID, título, descripción o comentarios, con el extracto que coincide (como la
@@ -64,9 +63,9 @@ export async function searchIssues(teamId: string | null, userId: string, rawQue
       ? (db
           .prepare(
             `SELECT issue_id, body FROM track_issue_comments
-             WHERE issue_id IN ${inClause(needComment.length)} AND (${wanted.map(() => "body LIKE ? ESCAPE '\\'").join(' OR ')}) ORDER BY created_at DESC`,
+             WHERE issue_id IN ${inClause(needComment.length)} AND (${wanted.map(() => 'body GLOB ?').join(' OR ')}) ORDER BY created_at DESC`,
           )
-          .all(...needComment, ...wanted.map(likeContains)) as Promise<Array<{ issue_id: string; body: string }>>)
+          .all(...needComment, ...wanted.map((t) => searchGlob(t))) as Promise<Array<{ issue_id: string; body: string }>>)
       : Promise.resolve([] as Array<{ issue_id: string; body: string }>),
   ]);
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
