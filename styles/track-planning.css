@@ -258,6 +258,28 @@
 .track-team-meta-link { text-decoration: none; }
 .track-team-meta-link:hover { color: var(--ink); text-decoration: underline; }
 .track-team-meta-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* Panel de avance al lado de la lista: solo en pantallas anchas; más angosto, queda la pestaña Progress. */
+.tp-cycle-body { display: flex; align-items: flex-start; gap: 0; min-width: 0; }
+.tp-cycle-body > :not(.tp-cycle-panel) { flex: 1 1 auto; min-width: 0; }
+.tp-cycle-panel, .tp-cycle-panel-toggle { display: none; }
+@media (min-width: 1400px) {
+  .tp-cycle-panel-toggle { display: inline-flex; }
+  .tp-cycle-panel { display: flex; flex-direction: column; gap: 12px; flex: 0 0 300px; width: 300px; min-width: 0; margin-left: 24px; padding-left: 24px; border-left: 1px solid var(--line); }
+}
+.tp-cycle-panel-toggle[aria-pressed='true'] { background: var(--ui-selected); }
+.tp-cycle-panel-title { margin: 0; min-height: 40px; display: flex; align-items: center; font-family: var(--font-ui); font-size: 0.875rem; font-weight: 600; letter-spacing: 0; }
+.tp-cycle-panel-sub { margin: 4px 0 0; font-family: var(--font-ui); font-size: 0.75rem; font-weight: 600; letter-spacing: 0; color: var(--brand-gray-2); }
+.tp-cycle-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.tp-cycle-figure { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tp-cycle-figure dt { font-size: 0.75rem; color: var(--brand-gray-2); }
+.tp-cycle-figure dd { display: flex; align-items: baseline; gap: 6px; margin: 0; }
+.tp-cycle-figure-value { font-family: var(--font-data); font-size: 1.125rem; font-weight: 600; }
+.tp-cycle-figure-hint { font-size: 0.75rem; color: var(--brand-gray-1); }
+.tp-cycle-panel-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.tp-cycle-panel-person { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 0.8125rem; }
+.tp-cycle-panel-person:first-child { border-top: 0; }
+.tp-cycle-panel-person .tp-progress { grid-column: 1 / -1; }
+.tp-cycle-panel-more { align-self: flex-start; min-height: 40px; margin-left: -8px; }
 .tp-cycle-progress { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding-top: 12px; }
 /* Siete cifras: cuatro por fila en pantallas anchas (no seis y una suelta). */
 @media (min-width: 900px) {
