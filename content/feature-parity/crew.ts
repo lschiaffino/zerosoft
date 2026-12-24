@@ -19,12 +19,12 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
  * Crew contra Orca (Stably AI, github.com/stablyai/orca, MIT), el IDE de escritorio para correr muchos agentes de
  * código en paralelo, cada uno en su worktree. También se miraron Conductor (Mac, agentes en worktrees) y los
  * background agents de Cursor (agentes en VMs en la nube que abren PRs), que es lo más cercano a Crew por correr en
- * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-23.
+ * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-24.
  */
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-23',
+  lastReviewed: '2026-12-24',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -136,7 +136,13 @@ const parity: ProductParity = {
 
     // Bots y automatización
     row('bots', 'automation', ['Bots you ask from Slack, Linear or GitHub', 'Bots a los que pedís desde Slack, Linear o GitHub', 'Bots que você aciona pelo Slack, Linear ou GitHub'], 'missing'),
-    row('schedules', 'automation', ['Scheduled and triggered runs', 'Corridas programadas o por evento', 'Execuções agendadas ou por evento'], 'missing'),
+    row('schedules', 'automation', ['Scheduled and triggered runs', 'Corridas programadas o por evento', 'Execuções agendadas ou por evento'], 'partial', {
+      detail: [
+        'A Flow step starts a Crew task on a schedule or on any Flow trigger. Orca also triggers on a new PR or a failing check of the same repository',
+        'Un paso de Flow empieza una tarea de Crew con un horario o con cualquier disparador de Flow. Orca además dispara al abrirse un PR o al fallar un check del mismo repo',
+        'Um passo do Flow inicia uma tarefa do Crew com um horário ou com qualquer gatilho do Flow. O Orca também dispara quando abre um PR ou falha um check do mesmo repositório',
+      ],
+    }),
     row('cli', 'automation', ['CLI to drive everything', 'CLI para manejar todo', 'CLI para controlar tudo'], 'missing'),
 
     // Plataforma

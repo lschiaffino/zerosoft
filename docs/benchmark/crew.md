@@ -153,6 +153,23 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   agente necesita su script, su traductor de salida y su forma de medir el gasto. Falta: OpenCode, Cursor CLI y Amp,
   y probarlo contra una VM de verdad con una clave real (los e2e usan el corredor falso).
 
+- **2026-12-24 · Tareas programadas y por evento desde Flow.** Flow tiene el paso **Crew: empezar una tarea**
+  (`app.crew_task`, `lib/crew/flow.ts`): repo (un select con los repos de Fleet de quien edita), pedido y título con
+  variables del disparador, agente y modelo (un select por agente con las listas cerradas de `CREW_MODEL_CHOICES`, más
+  "el del agente"), y en Avanzado la rama base y el número de un issue de GitHub. Con el disparador Programado es la
+  corrida programada de Orca (todos los días a las 9); con cualquier otro disparador de Flow, una tarea por evento
+  (un issue nuevo de Track, un webhook, un formulario). Corre como `flow_flows.created_by`, que es quien editó el grafo
+  por última vez: sus repos de Fleet, su token y sus topes, nunca la dueña del workspace. Antes de crear mira que esa
+  persona siga en el workspace, no esté suspendida y pueda usar Crew (Miembros, Apps del workspace y Próximamente,
+  con `personCanUseApp`). La tarea es la misma que crea la app (`createTask`): privada, con el tope de 6 a la vez, el
+  tope de gasto del mes, el de 60 por hora (la misma cuenta que la app) y el aviso al terminar. La salida del paso es
+  el id, el título, el repo, la rama, el agente, el modelo, el estado y el link: nunca el pedido ni el token. Los
+  errores de Crew salen como `crew_<código>` con texto en el editor, y los que se arreglan en el nodo lo marcan. Una
+  corrida en seco no crea nada. El nodo solo aparece en la paleta de quien puede usar Crew. Base: la misma escritura
+  de crear la tarea; la VM la arranca `after()` o el cron de cada minuto. Diferencia con Orca: Orca también dispara al
+  abrirse un PR o al fallar un check del repo; acá todavía no hay disparadores de GitHub en Flow. Falta: esos
+  disparadores, esperar a que la tarea termine dentro del flow y arrancar desde un issue de Track por id.
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
@@ -170,7 +187,8 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
    clave propia del workspace.
 8. **Terminal interactiva** (escribirle al agente o correr comandos en la VM mientras vive).
 9. **Vista previa**: levantar el dev server en la VM y mostrar el puerto expuesto (el navegador embebido de Orca).
-10. **Programaciones y disparadores** (con Flow: todos los días, al abrir un PR, al fallar un check).
+10. ~~Programaciones y disparadores con Flow~~ (hecho el 2026-12-24: horario y cualquier disparador de Flow).
+    Pendiente: disparar al abrirse un PR o al fallar un check, y esperar el resultado dentro del flow.
 11. **Coordinador**: una tarea que reparte el trabajo en varias y junta los resultados.
 12. ~~Uso y costo por tarea y límites por workspace~~ (hecho el 2026-12-18). Pendiente: minutos de VM.
 13. **Bots desde Talk, Slack o GitHub** (pedir una tarea mencionando a Crew).
