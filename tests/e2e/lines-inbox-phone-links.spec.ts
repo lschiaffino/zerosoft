@@ -78,6 +78,9 @@ async function menuRoundTrip(page: Page, tag: string) {
 async function eachLook(page: Page, baseURL: string, run: (tag: string) => Promise<void>) {
   try {
     for (const [i, look] of LOOKS.entries()) {
+      // Fuera de la app antes de cambiar el aspecto: una página abierta que se entera del cambio se recarga sola y
+      // cortaba la navegación siguiente (net::ERR_ABORTED en Inbox).
+      await page.goto('about:blank');
       expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
       for (const [j, width] of [1280, 390].entries()) {
         const theme = (i + j) % 2 === 0 ? 'light' : 'dark';
@@ -89,6 +92,7 @@ async function eachLook(page: Page, baseURL: string, run: (tag: string) => Promi
       }
     }
   } finally {
+    await page.goto('about:blank');
     await page.request.put('/api/profile/look', { data: { look: 'current' } });
     await page.setViewportSize({ width: 1280, height: 800 });
   }
