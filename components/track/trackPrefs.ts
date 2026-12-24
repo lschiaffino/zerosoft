@@ -4,9 +4,10 @@
  * Ajustes › Preferencias las cambia y actualiza esta copia.
  */
 import type { TrackUserPrefs } from '@/lib/track-user-prefs';
+import type { TrackHomeView } from '@/lib/track-home';
 import { TRACK_ISSUES_CHANGED, TRACK_ISSUE_SERVER_CHANGED } from './trackEvents';
 
-export type TrackPrefsState = { prefs: TrackUserPrefs; meId: string };
+export type TrackPrefsState = { prefs: TrackUserPrefs; meId: string; homeView?: TrackHomeView };
 
 let cached: Promise<TrackPrefsState | null> | null = null;
 

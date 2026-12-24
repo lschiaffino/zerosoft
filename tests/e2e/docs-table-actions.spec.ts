@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 
-type Block = { id: string; type: string; content: string; rows?: string[][]; header_col?: boolean; col_widths?: number[] };
+type Block = { id: string; type: string; content: string; rows?: string[][]; header_col?: boolean; col_widths?: number[]; cells?: string };
 
 async function tablePage(request: APIRequestContext, rows: string[][], extra: Record<string, unknown> = {}) {
   const doc = (await (await request.post('/api/docs/pages', { data: { title: `Tabla ${uid()}` } })).json()) as { id: string };
@@ -19,7 +19,9 @@ async function savedTable(request: APIRequestContext, id: string) {
   return p.content.find((b) => b.type === 'table');
 }
 
-const cell = (page: Page, r: number, c: number) => page.locator(`textarea[data-cell="${r}:${c}"]`);
+const cell = (page: Page, r: number, c: number) => page.locator(`.docs-table [data-cell="${r}:${c}"]`);
+/** El texto de una celda (con sus saltos de línea), sin el formato. */
+const cellValue = async (page: Page, r: number, c: number) => (await cell(page, r, c).textContent()) ?? '';
 
 /** Capturas para revisar a ojo: en CI van al artifact e2e-results. */
 const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
@@ -47,7 +49,7 @@ test('Docs table: insert and delete rows and columns at the active cell, header 
   const doc = await tablePage(request, [['a', 'b'], ['c', 'd']]);
   await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
 
-  const cells = page.locator('textarea[data-cell]');
+  const cells = page.locator('.docs-table [data-cell]');
   await expect(cells).toHaveCount(4);
   // Debajo de la tabla no hay barra de botones: las acciones están en el menú de opciones.
   const menu = page.getByRole('menu', { name: 'Table actions' });
@@ -72,7 +74,7 @@ test('Docs table: insert and delete rows and columns at the active cell, header 
   await expect(menu).toHaveCount(0);
   await expect(cells).toHaveCount(6);
   await expect(cell(page, 1, 0)).toBeFocused();
-  await expect(cell(page, 1, 0)).toHaveValue('');
+  await expect.poll(() => cellValue(page, 1, 0)).toBe('');
   await tableAction(page, 'docs-table-col-left');
   await expect(cells).toHaveCount(9);
   await tableAction(page, 'docs-table-del-col');
@@ -120,7 +122,7 @@ test('Docs table: una celda muestra todo su texto, Shift+Enter hace un salto y E
   const longCell = cell(page, 0, 1);
   const box = (await longCell.boundingBox())!;
   expect(box.height).toBeGreaterThan(60);
-  expect(await longCell.evaluate((el: HTMLTextAreaElement) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  expect(await longCell.evaluate((el: HTMLElement) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   expect((await cell(page, 0, 0).boundingBox())!.height).toBeGreaterThan(60);
   await shot(page, 'wrap');
 
@@ -129,7 +131,7 @@ test('Docs table: una celda muestra todo su texto, Shift+Enter hace un salto y E
   await page.keyboard.press('End');
   await page.keyboard.press('Shift+Enter');
   await page.keyboard.type('a < b');
-  await expect(cell(page, 1, 0)).toHaveValue('c\na < b');
+  await expect.poll(() => cellValue(page, 1, 0)).toBe('c\na < b');
   await cell(page, 0, 0).click();
   await page.keyboard.press('Enter');
   await expect(cell(page, 1, 0)).toBeFocused();
@@ -145,16 +147,16 @@ test('Docs table: una celda muestra todo su texto, Shift+Enter hace un salto y E
   await page.keyboard.press('ArrowUp');
   await expect(cell(page, 0, 1)).toBeFocused();
 
-  await expect.poll(async () => (await savedTable(request, doc.id))?.rows, { timeout: 10_000 }).toEqual([['Corto', long], ['c\na < b', 'd']]);
+  await expect.poll(async () => (await savedTable(request, doc.id))?.rows, { timeout: 10_000 }).toEqual([['Corto', long], ['c\na &lt; b', 'd']]);
   await page.reload({ waitUntil: 'networkidle' });
-  await expect(cell(page, 1, 0)).toHaveValue('c\na < b');
+  await expect.poll(() => cellValue(page, 1, 0)).toBe('c\na < b');
 
   // 390px: la página no se desplaza de costado y la celda sigue mostrando todo.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload({ waitUntil: 'networkidle' });
   await expect(cell(page, 0, 1)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  expect(await cell(page, 0, 1).evaluate((el: HTMLTextAreaElement) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  expect(await cell(page, 0, 1).evaluate((el: HTMLElement) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   await shot(page, 'wrap-390');
 });
 
@@ -214,8 +216,8 @@ test('Docs table: pegar celdas de una planilla o una tabla copiada llena la gril
   // Desde la celda 1:1, tres columnas por dos filas: la tabla crece a 3 × 4.
   await cell(page, 1, 1).click();
   await paste(page, { 'text/plain': 'x\ty\tz\n1\t"dos\nrenglones"\t3\n' });
-  await expect(page.locator('textarea[data-cell]')).toHaveCount(12);
-  await expect(cell(page, 2, 2)).toHaveValue('dos\nrenglones');
+  await expect(page.locator('.docs-table [data-cell]')).toHaveCount(12);
+  await expect.poll(() => cellValue(page, 2, 2)).toBe('dos\nrenglones');
   await expect
     .poll(async () => (await savedTable(request, doc.id))?.rows, { timeout: 10_000 })
     .toEqual([['a', 'b', '', ''], ['c', 'x', 'y', 'z'], ['', '1', 'dos\nrenglones', '3']]);
@@ -226,14 +228,229 @@ test('Docs table: pegar celdas de una planilla o una tabla copiada llena la gril
     'text/html': '<meta charset="utf-8"><table><tbody><tr><td><p><span>Uno</span></p></td><td><p><span>Dos</span></p><p><span>y medio</span></p></td></tr></tbody></table>',
     'text/plain': 'Uno\nDos\ny medio',
   });
-  await expect(cell(page, 0, 2)).toHaveValue('Uno');
-  await expect(cell(page, 0, 3)).toHaveValue('Dos\ny medio');
+  await expect.poll(() => cellValue(page, 0, 2)).toBe('Uno');
+  await expect.poll(() => cellValue(page, 0, 3)).toBe('Dos\ny medio');
 
   // Un texto común se pega dentro de la celda, sin tocar las demás.
   await cell(page, 0, 0).click();
   await page.keyboard.press('End');
   await paste(page, { 'text/plain': ' y algo más' });
-  await expect(page.locator('textarea[data-cell]')).toHaveCount(12);
-  await expect(cell(page, 0, 1)).toHaveValue('b');
+  await expect(page.locator('.docs-table [data-cell]')).toHaveCount(12);
+  await expect.poll(() => cellValue(page, 0, 1)).toBe('b');
   await shot(page, 'pasted');
+});
+
+test('Docs table: mover y duplicar filas y columnas desde el menú, con el ancho de la columna', async ({ request, page }) => {
+  const doc = await tablePage(request, [['a', 'b', 'c'], ['d', 'e', 'f'], ['g', 'h', 'i']], { col_widths: [120, 200, 160] });
+  await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
+  const menu = page.getByRole('menu', { name: 'Table actions' });
+  const rowOf = async (r: number) => Promise.all([0, 1, 2].map((c) => cellValue(page, r, c)));
+
+  // Mover deja el menú abierto: se puede seguir moviendo sin volver a abrirlo.
+  await cell(page, 0, 0).click();
+  await page.getByTestId('docs-table-menu').click();
+  await expect(page.getByTestId('docs-table-move-row-up')).toBeDisabled();
+  await expect(page.getByTestId('docs-table-move-col-left')).toBeDisabled();
+  await page.getByTestId('docs-table-move-row-down').click();
+  await expect(menu).toBeVisible();
+  await expect(menu).toContainText('Row 2, column 1');
+  expect(await rowOf(0)).toEqual(['d', 'e', 'f']);
+  expect(await rowOf(1)).toEqual(['a', 'b', 'c']);
+  // Con el teclado, hasta la última fila: el botón se deshabilita y el foco sigue dentro del menú.
+  await page.keyboard.press('Enter');
+  expect(await rowOf(2)).toEqual(['a', 'b', 'c']);
+  await expect(page.getByTestId('docs-table-move-row-down')).toBeDisabled();
+  await expect(page.getByTestId('docs-table-move-row-up')).toBeFocused();
+  await shot(page, 'move-menu');
+  const menuBox = (await menu.boundingBox())!;
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+
+  // La columna se mueve con su ancho.
+  await page.getByTestId('docs-table-move-col-right').click();
+  await expect(menu).toContainText('Row 3, column 2');
+  expect(await rowOf(2)).toEqual(['b', 'a', 'c']);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect
+    .poll(async () => JSON.stringify(await savedTable(request, doc.id).then((t) => [t?.rows, t?.col_widths])), { timeout: 10_000 })
+    .toBe(JSON.stringify([[['e', 'd', 'f'], ['h', 'g', 'i'], ['b', 'a', 'c']], [200, 120, 160]]));
+
+  // Duplicar cierra el menú y deja el foco en la copia.
+  await cell(page, 0, 0).click();
+  await tableAction(page, 'docs-table-dup-row');
+  await expect(menu).toHaveCount(0);
+  await expect(cell(page, 1, 0)).toBeFocused();
+  await expect.poll(() => cellValue(page, 1, 0)).toBe('e');
+  await tableAction(page, 'docs-table-dup-col');
+  await expect(cell(page, 1, 1)).toBeFocused();
+  await expect(page.locator('.docs-table [data-cell]')).toHaveCount(16);
+  await expect
+    .poll(async () => JSON.stringify(await savedTable(request, doc.id).then((t) => [t?.rows, t?.col_widths])), { timeout: 10_000 })
+    .toBe(JSON.stringify([[['e', 'e', 'd', 'f'], ['e', 'e', 'd', 'f'], ['h', 'h', 'g', 'i'], ['b', 'b', 'a', 'c']], [200, 200, 120, 160]]));
+  await shot(page, 'moved');
+});
+
+test('Docs table: el menú de la tabla entra en el teléfono y se desplaza por dentro', async ({ request, page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const doc = await tablePage(request, [['a', 'b'], ['c', 'd']]);
+  await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
+  await cell(page, 1, 1).click();
+  await page.getByTestId('docs-table-menu').click();
+  const menu = page.getByRole('menu', { name: 'Table actions' });
+  await expect(menu).toBeVisible();
+  const box = (await menu.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  // Entero dentro de la pantalla: no más alto que el lugar que tiene.
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(700);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await shot(page, 'menu-mobile');
+  // La última opción se alcanza desplazando el menú.
+  await page.getByTestId('docs-table-header-col').scrollIntoViewIfNeeded();
+  await page.getByTestId('docs-table-move-col-left').click();
+  await expect.poll(() => cellValue(page, 0, 0)).toBe('b');
+  // El botón usado quedó deshabilitado (primera columna): el foco pasa a otro del menú y Esc cierra.
+  await expect(page.getByTestId('docs-table-move-col-left')).toBeDisabled();
+  await expect(page.getByTestId('docs-table-move-row-up')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+});
+
+/** Selecciona un tramo del texto de una celda (por posición de caracteres), como con el mouse. */
+async function selectInCell(page: Page, r: number, c: number, start: number, end: number) {
+  await cell(page, r, c).evaluate(
+    (el, [from, to]) => {
+      (el as HTMLElement).focus();
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      let pos = 0;
+      let node = walker.nextNode();
+      let started = false;
+      while (node) {
+        const len = node.textContent?.length ?? 0;
+        if (!started && from <= pos + len) {
+          range.setStart(node, from - pos);
+          started = true;
+        }
+        if (started && to <= pos + len) {
+          range.setEnd(node, to - pos);
+          break;
+        }
+        pos += len;
+        node = walker.nextNode();
+      }
+      const sel = window.getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(range);
+    },
+    [start, end],
+  );
+}
+
+test('Docs table: negrita, cursiva y links dentro de una celda, en el editor y en la página publicada', async ({ request, page }) => {
+  // Una tabla vieja, de texto plano: "&" y "<" son texto.
+  const doc = await tablePage(request, [['R&D a < b', 'hola mundo'], ['c', 'd']]);
+  await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
+  await expect.poll(() => cellValue(page, 0, 0)).toBe('R&D a < b');
+  const bar = page.getByRole('toolbar', { name: 'Text format' });
+  await expect(bar).toHaveCount(0);
+
+  // Con texto seleccionado aparece la barra de formato.
+  await selectInCell(page, 0, 1, 5, 10);
+  await expect(bar).toBeVisible();
+  const bold = page.getByTestId('docs-table-format-bold');
+  await expect(bold).toHaveAttribute('aria-pressed', 'false');
+  await bold.click();
+  await expect(cell(page, 0, 1).locator('strong')).toHaveText('mundo');
+  // La selección sigue en su lugar: la barra queda y marca la negrita.
+  await expect(bold).toHaveAttribute('aria-pressed', 'true');
+  // Con el teclado: cursiva.
+  await page.keyboard.press('ControlOrMeta+i');
+  await expect(cell(page, 0, 1).locator('em')).toHaveText('mundo');
+  await shot(page, 'format-bar');
+
+  // Link: el cuadro toma el foco; Esc lo cierra y vuelve a la celda con la selección.
+  await page.getByTestId('docs-table-format-link').click();
+  const linkBox = page.getByRole('dialog', { name: 'Link' });
+  const linkInput = page.getByTestId('docs-table-link-input');
+  await expect(linkInput).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(linkBox).toHaveCount(0);
+  await expect(cell(page, 0, 1)).toBeFocused();
+  await expect(bar).toBeVisible();
+  // Un clic afuera también lo cierra.
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(linkInput).toBeFocused();
+  await page.locator('.docs-title').click();
+  await expect(linkBox).toHaveCount(0);
+  // Con Enter queda el link (sin esquema se asume https).
+  await selectInCell(page, 0, 1, 5, 10);
+  await page.keyboard.press('ControlOrMeta+k');
+  await linkInput.fill('example.com/precios');
+  await page.keyboard.press('Enter');
+  await expect(linkBox).toHaveCount(0);
+  await expect(cell(page, 0, 1).locator('a')).toHaveAttribute('href', 'https://example.com/precios');
+  await expect.poll(() => cellValue(page, 0, 1)).toBe('hola mundo');
+  // Escribir después no arrastra el formato de la tabla ni rompe el texto de al lado.
+  await cell(page, 0, 0).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' & c');
+  await expect.poll(() => cellValue(page, 0, 0)).toBe('R&D a < b & c');
+  // Un link javascript: no se guarda como link.
+  await selectInCell(page, 1, 0, 0, 1);
+  await page.keyboard.press('ControlOrMeta+k');
+  await linkInput.fill('javascript:alert(1)');
+  await page.keyboard.press('Enter');
+  await expect(cell(page, 1, 0).locator('a')).toHaveCount(0);
+  await shot(page, 'format-done');
+
+  // Guardado: la tabla pasa a celdas con formato y lo que era texto queda escapado.
+  await expect
+    .poll(
+      async () => {
+        const t = await savedTable(request, doc.id);
+        const rich = t?.rows?.[0]?.[1] ?? '';
+        return [t?.cells, t?.rows?.[0]?.[0], /<strong>/.test(rich), /<em>/.test(rich), /href="https:\/\/example\.com\/precios"/.test(rich), t?.rows?.[1]?.[0]];
+      },
+      { timeout: 10_000 },
+    )
+    .toEqual(['html', 'R&amp;D a &lt; b &amp; c', true, true, true, 'c']);
+
+  // Al recargar sigue igual.
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(cell(page, 0, 1).locator('a strong')).toHaveCount(1);
+  await expect.poll(() => cellValue(page, 0, 0)).toBe('R&D a < b & c');
+  // Escribir en una celda con link no mueve el cursor (lo guardado y lo que hay en pantalla coinciden).
+  await cell(page, 1, 1).click();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(cell(page, 0, 1)).toBeFocused();
+  await page.keyboard.type(' y más');
+  await expect.poll(() => cellValue(page, 0, 1)).toBe('hola mundo y más');
+
+  // 390 px: la barra entra en la pantalla y la página no se desplaza de costado.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await selectInCell(page, 0, 1, 0, 4);
+  await expect(bar).toBeVisible();
+  const box = (await bar.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await shot(page, 'format-390');
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // Página publicada: el mismo formato, con el link que abre.
+  const pub = await request.patch(`/api/docs/pages/${doc.id}`, { data: { published: true } });
+  expect(pub.ok(), await pub.text()).toBeTruthy();
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /^Share/ }).click();
+  const publicHref = await page.locator('.docs-public-meta a').first().getAttribute('href');
+  await page.goto(publicHref!, { waitUntil: 'networkidle' });
+  const first = page.locator('table tr').first();
+  await expect(first.locator('td, th').first()).toHaveText('R&D a < b & c');
+  await expect(first.locator('a')).toHaveAttribute('href', 'https://example.com/precios');
+  await expect(first.locator('a strong')).toHaveText('mundo');
+  await expect(first.locator('td, th').nth(1)).toHaveText('hola mundo y más');
+  await shot(page, 'format-published');
 });

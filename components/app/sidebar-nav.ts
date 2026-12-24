@@ -818,7 +818,8 @@ export function buildNav(
                 ]
               : []),
             { href: '/app/track/teams', label: labels.track.projects, active: at('/app/track/teams'), icon: 'lists' },
-            { href: '/app/track', label: labels.track.overview, active: pathname === '/app/track', icon: 'overview' },
+            // Con dirección propia: /app/track abre en la vista que la persona eligió (lib/track-home.ts).
+            { href: '/app/track/overview', label: labels.track.overview, active: pathname === '/app/track' || pathname === '/app/track/overview', icon: 'overview' },
             // Un solo "Settings" a la vista (el de la cuenta, abajo): los de Track van en More, como en Linear.
             { href: '/app/track/settings', label: labels.appSettings, active: at('/app/track/settings'), icon: 'settings' },
           ],

@@ -3480,7 +3480,9 @@
     "title": "Board: Lock elements so a template or frame cannot be moved by accident",
     "description": "Excalidraw has Lock (Cmd+Shift+L) for selected elements (https://github.com/excalidraw/excalidraw/releases). Board has locks only for private mode and read-only views (components/board/BoardEditor.tsx), and starter templates in lib/board-templates.ts are fully movable, so someone dragging a column header during a retro breaks the layout for everyone. First scope: surface the lock action in the context menu and shortcut sheet and lock the frames of the starter templates by default.",
     "product": "board",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-24-1711-board-template-locks"
   },
   {
     "title": "Board: Export a board or a selection as SVG with the scene embedded",

@@ -260,6 +260,8 @@ const docsBaseBlockSchema = z.object({
   header_row: z.boolean().optional(),
   header_col: z.boolean().optional(),
   col_widths: z.array(z.number().min(0).max(2000)).max(20).optional(),
+  // Tabla simple con celdas en HTML-lite; sin esto son texto plano (lib/docs-table-cells.ts).
+  cells: z.literal('html').optional(),
   color: z.enum(DOCS_BLOCK_COLORS as [DocsBlockColor, ...DocsBlockColor[]]).optional(),
 });
 

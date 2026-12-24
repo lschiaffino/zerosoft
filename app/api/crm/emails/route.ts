@@ -46,6 +46,14 @@ export async function POST(req: NextRequest) {
     const check = await emailRecordCheck(user.id, senderId, input.recordType, input.recordId);
     if (check === 'not_found') return NextResponse.json({ error: 'not_found' }, { status: 404 });
     if (check !== 'ok') return NextResponse.json({ error: check }, { status: 400 });
+    // Los adjuntos tienen que ser archivos de ese registro; los bytes se leen a la hora de mandar.
+    let attachmentIds: string[] = [];
+    if (input.attachments?.length) {
+      const { checkEmailAttachments } = await import('@/lib/crm-email-attachments');
+      const files = await checkEmailAttachments(user.id, { type: input.recordType, id: input.recordId }, input.attachments);
+      if (!files.ok) return NextResponse.json({ error: files.error }, { status: 400 });
+      attachmentIds = files.ids;
+    }
     const scheduled = await scheduleCrmEmail(user.id, {
       senderId,
       fromEmail,
@@ -56,9 +64,11 @@ export async function POST(req: NextRequest) {
       bcc: who.bcc.join(', '),
       subject: input.subject,
       body: input.body,
+      bodyFormat: input.bodyFormat,
       signature: input.signature === true,
       tracking: input.tracking,
       threadId: reply?.threadId ?? null,
+      attachments: attachmentIds,
       sendAt,
     });
     if (!scheduled.ok) return NextResponse.json({ error: scheduled.error }, { status: 400 });

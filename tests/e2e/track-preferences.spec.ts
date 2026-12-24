@@ -79,6 +79,9 @@ test('las preferencias se guardan y cambian lo que hacen el composer, copiar la 
   await shots(page, '1280');
 
   // C desde el team: el issue nuevo sale asignado a la persona.
+  // El composer pide las preferencias al abrir: se espera a que lleguen antes de crear, para que
+  // la prueba no le gane a ese pedido.
+  const prefsLoaded = page.waitForResponse((r) => r.url().endsWith('/api/track/preferences') && r.request().method() === 'GET');
   await page.goto(`/en/app/track/team/${team.id}`);
   const composer = page.getByRole('dialog', { name: /New issue/ });
   await expect(async () => {
@@ -86,6 +89,8 @@ test('las preferencias se guardan y cambian lo que hacen el composer, copiar la 
     await page.keyboard.press('c');
     await expect(composer).toBeVisible({ timeout: 1500 });
   }).toPass({ timeout: 30_000 });
+  await prefsLoaded;
+  await settle(page);
   await page.keyboard.type(`Mine ${u}`);
   const created = page.waitForResponse((r) => r.url().includes(`/api/track/projects/${team.id}/issues`) && r.request().method() === 'POST');
   await page.keyboard.press('ControlOrMeta+Enter');
@@ -124,4 +129,52 @@ test('a 390 la pestaña de preferencias entra sin scroll lateral', async ({ page
   await page.goto('/en/app/track/settings?tab=preferences');
   await expect(page.getByTestId('track-pref-assign-new')).toBeEnabled({ timeout: 60_000 });
   await shots(page, '390');
+});
+
+test('vista de inicio: Track abre en la vista elegida y el resumen sigue en el sidebar', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await ok(page.request.post('/api/track/projects', { data: { name: `Home ${uid()}` } }));
+  const pick = async (view: string) => {
+    await page.goto('/en/app/track/settings?tab=preferences');
+    const select = page.getByTestId('track-pref-home');
+    await expect(select).toBeEnabled({ timeout: 60_000 });
+    await select.selectOption(view);
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/track/preferences') && r.request().method() === 'PUT');
+    await page.getByTestId('track-prefs-settings').locator('button[type="submit"]').click();
+    expect((await saved).ok()).toBeTruthy();
+  };
+
+  // Sin elegir: el resumen, en /app/track como siempre.
+  await page.goto('/en/app/track');
+  await expect(page.locator('[data-tour="track-overview"]')).toBeVisible();
+  await expect(page).toHaveURL(/\/en\/app\/track$/);
+
+  // My issues: entrar a Track lleva ahí, y la elección sigue marcada al recargar los ajustes.
+  await pick('my-issues');
+  await page.reload();
+  await expect(page.getByTestId('track-pref-home')).toHaveValue('my-issues', { timeout: 60_000 });
+  await page.goto('/en/app/track');
+  await expect(page).toHaveURL(/\/en\/app\/track\/my-tasks$/);
+  await expect(page.getByTestId('track-my-tabs')).toBeVisible();
+
+  // El resumen no se pierde: tiene su dirección y su lugar en el sidebar.
+  await page.goto('/en/app/track/overview');
+  await expect(page.locator('[data-tour="track-overview"]')).toBeVisible();
+  await expect(page).toHaveURL(/\/en\/app\/track\/overview$/);
+  await expect(page.locator('a[href$="/app/track/overview"]').first()).toBeAttached();
+
+  // Inbox y todos los issues.
+  await pick('inbox');
+  await page.goto('/en/app/track');
+  await expect(page).toHaveURL(/\/en\/app\/track\/inbox$/);
+  await pick('issues');
+  await page.goto('/es/app/track');
+  await expect(page).toHaveURL(/\/es\/app\/track\/issues$/);
+
+  // De vuelta al resumen: /app/track ya no redirige.
+  await pick('overview');
+  await page.goto('/en/app/track');
+  await expect(page.locator('[data-tour="track-overview"]')).toBeVisible();
+  await expect(page).toHaveURL(/\/en\/app\/track$/);
 });

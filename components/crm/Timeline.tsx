@@ -10,13 +10,14 @@ import { announceQueued, isQueuedResponse } from '@/lib/offline-queue';
 import { Link, useRouter } from '@/i18n/navigation';
 import type { EmailThreadView } from '@/lib/crm-email';
 import { replyRecipients, resolveRecipients } from '@/lib/crm-email-recipients';
+import { EMAIL_ATTACHMENTS_MAX, EMAIL_ATTACHMENTS_MAX_BYTES } from '@/lib/crm-email-attachments-shared';
 import { FOLLOW_UP_DEFAULT, FOLLOW_UP_OPTIONS, followUpDueDate, isFollowUpOption, type FollowUpOption } from '@/lib/crm-followup';
 import { SEND_LATER_OPTIONS, checkSendAt, isSendLaterOption, sendLaterAt, type SendLaterOption } from '@/lib/crm-email-schedule-shared';
 import EmailThread from './EmailThread';
 import ScheduledEmails, { formatSendAt } from './ScheduledEmails';
 import CrmIcon, { type CrmIconName } from './CrmIcon';
 import { useCrmOptions } from './CrmViewer';
-import FilesPanel, { type FileItem } from './FilesPanel';
+import FilesPanel, { formatBytes, type FileItem } from './FilesPanel';
 import CallDetails from './CallDetails';
 import type { CallView } from '@/lib/crm-voice';
 import MentionTextarea from './MentionTextarea';
@@ -191,6 +192,10 @@ interface MoreState {
 
 /** Tipos donde el texto acepta @menciones (y avisan). */
 const MENTION_TYPES = new Set(['note', 'task']);
+/** El cuerpo de un email no menciona a nadie del workspace. */
+const NO_PEOPLE: Mentionable[] = [];
+/** Tope del cuerpo de un email (el markdown del editor), el mismo que revisa la API. */
+const EMAIL_BODY_MAX = 20_000;
 
 type ComposerKind = 'note' | 'email' | 'logEmail' | 'call' | 'task' | 'meeting';
 const ACTIVITY_OF: Record<ComposerKind, 'note' | 'email' | 'call' | 'task' | 'meeting'> = {
@@ -555,6 +560,10 @@ export default function Timeline({
   /** Firma de quien escribe: se pide la primera vez que abre el composer de email (null = todavía no llegó). */
   const [signature, setSignature] = useState<string | null>(null);
   const [useSignature, setUseSignature] = useState(true);
+  /** Email: archivos adjuntos. Se suben a los Archivos del registro (como en HubSpot) y el email lleva sus ids. */
+  const [emailFiles, setEmailFiles] = useState<Array<{ id: string; filename: string; size: number }>>([]);
+  const [attaching, setAttaching] = useState(false);
+  const attachRef = useRef<HTMLInputElement>(null);
   /** Tarea de seguimiento al guardar (como el tilde de HubSpot): lo último elegido queda para la próxima. */
   const [followUp, setFollowUp] = useState(false);
   const [followUpWhen, setFollowUpWhen] = useState<FollowUpOption>(FOLLOW_UP_DEFAULT);
@@ -617,6 +626,38 @@ export default function Timeline({
       alive = false;
     };
   }, [composing, signature]);
+
+  const filesEndpoint = `/api/crm/${recordType === 'contact' ? 'contacts' : recordType === 'company' ? 'companies' : 'deals'}/${recordId}/files`;
+  /** Sube los archivos elegidos a los Archivos del registro y los deja adjuntos al email que se está escribiendo. */
+  async function attachFiles(list: FileList | null) {
+    const picked = [...(list ?? [])];
+    if (attachRef.current) attachRef.current.value = '';
+    if (!picked.length || attaching) return;
+    setEmailError(null);
+    if (emailFiles.length + picked.length > EMAIL_ATTACHMENTS_MAX) {
+      setEmailError(errorText('too_many_attachments'));
+      return;
+    }
+    if (emailFiles.reduce((n, f) => n + f.size, 0) + picked.reduce((n, f) => n + f.size, 0) > EMAIL_ATTACHMENTS_MAX_BYTES) {
+      setEmailError(errorText('attachments_too_large'));
+      return;
+    }
+    setAttaching(true);
+    for (const file of picked) {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await fetch(filesEndpoint, { method: 'POST', body: form }).catch(() => null);
+      const data = (await res?.json().catch(() => null)) as { id?: string; filename?: string; size?: number; error?: string } | null;
+      if (!res?.ok || !data?.id) {
+        setEmailError(errorText(data?.error));
+        break;
+      }
+      setEmailFiles((prev) => [...prev, { id: data.id!, filename: data.filename ?? file.name, size: Number(data.size ?? file.size) }]);
+    }
+    setAttaching(false);
+    // La tarjeta Archivos de la ficha muestra lo recién subido.
+    refresh();
+  }
 
   function focusComposer() {
     window.setTimeout(() => {
@@ -718,7 +759,8 @@ export default function Timeline({
     const out = await render(tpl.subject, tpl.body);
     if (!out) return;
     if (!replyTo) setSubject(out.subject);
-    setBody(out.body);
+    // El cuerpo del email es markdown (editor con formato): el texto de la plantilla entra tal cual se lee.
+    setBody(plainToMarkdown(out.body));
   }
 
   async function insertSnippet(id: string) {
@@ -726,7 +768,8 @@ export default function Timeline({
     if (!sn) return;
     const out = await render('', sn.body);
     if (!out) return;
-    setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n\n${out.body}` : out.body));
+    const text = plainToMarkdown(out.body);
+    setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n\n${text}` : text));
   }
 
   async function aiDraft() {
@@ -744,7 +787,7 @@ export default function Timeline({
       setEmailError(errorText(data?.error));
       return;
     }
-    setBody(data.body);
+    setBody(plainToMarkdown(data.body));
     setAiOpen(false);
     setAiPrompt('');
   }
@@ -775,11 +818,12 @@ export default function Timeline({
     (composing === 'note'
       ? body.trim() !== '' && !(richNotes && body.length > NOTE_MD_MAX)
       : composing === 'email'
-        ? emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '')
+        ? !attaching && emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '') && body.length <= EMAIL_BODY_MAX
         : subject.trim() !== '' || body.trim() !== '' || (composing === 'call' && outcome !== ''));
 
   function resetComposer() {
     setAssocSkipped([]);
+    setEmailFiles([]);
     setEmailCc('');
     setEmailBcc('');
     setShowCc(false);
@@ -843,8 +887,10 @@ export default function Timeline({
           body: body.trim(),
           tracking,
           threadId: replyTo?.threadId,
+          bodyFormat: 'md',
           signature: useSignature && !!signature,
           ...(sendAt ? { sendAt: sendAt.toISOString() } : {}),
+          ...(emailFiles.length ? { attachments: emailFiles.map((f) => f.id) } : {}),
         }),
       }).catch(() => null);
       const data = (await res?.json().catch(() => ({}))) as
@@ -1308,6 +1354,19 @@ export default function Timeline({
             onEscape={closeComposer}
             autoFocus
           />
+        ) : composing === 'email' ? (
+          // El cuerpo del email, con formato como en HubSpot: negrita, cursiva, listas y links con texto.
+          <div className="em-body-editor">
+            <NoteEditor
+              value={body}
+              onChange={setBody}
+              people={NO_PEOPLE}
+              placeholder={t('common.body')}
+              ariaLabel={t('common.body')}
+              testId="timeline-email-editor"
+              onSubmit={() => wrapRef.current?.querySelector<HTMLFormElement>('.tl-composer')?.requestSubmit()}
+            />
+          </div>
         ) : MENTION_TYPES.has(type) && people.length > 1 ? (
           <MentionTextarea
             className="textarea"
@@ -1322,12 +1381,12 @@ export default function Timeline({
         ) : (
           <textarea
             className="textarea"
-            rows={composing === 'email' ? 6 : 3}
+            rows={3}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder={composing === 'email' ? t('common.body') : composing === 'note' ? tl('notePlaceholder') : tl('description')}
-            aria-label={composing === 'email' ? t('common.body') : composing === 'note' ? t('enums.activityType.note') : tl('description')}
-            maxLength={composing === 'email' ? 20000 : 5000}
+            placeholder={composing === 'note' ? tl('notePlaceholder') : tl('description')}
+            aria-label={composing === 'note' ? t('enums.activityType.note') : tl('description')}
+            maxLength={5000}
           />
         )}
         {composing === 'email' && signature !== null && (
@@ -1345,6 +1404,42 @@ export default function Timeline({
                 {t('email.signatureAdd')}
               </Link>
             )}
+          </div>
+        )}
+        {composing === 'email' && (
+          <div className="em-attach" data-testid="timeline-email-attachments">
+            {emailFiles.length > 0 && (
+              <ul className="em-attach-list" aria-label={t('email.attachments')}>
+                {emailFiles.map((f) => (
+                  <li key={f.id} className="em-attach-item" data-testid="timeline-email-attachment">
+                    <span className="em-attach-name" title={f.filename}>{f.filename}</span>
+                    <span className="em-attach-size muted">{formatBytes(f.size)}</span>
+                    <button
+                      type="button"
+                      className="icon-btn em-attach-remove"
+                      onClick={() => setEmailFiles((prev) => prev.filter((x) => x.id !== f.id))}
+                      aria-label={t('email.removeAttachment', { name: f.filename })}
+                      title={t('email.removeAttachment', { name: f.filename })}
+                    >
+                      <CrmIcon name="x" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <label className={`btn btn-ghost btn-small file-upload-label em-attach-btn${attaching ? ' is-busy' : ''}`}>
+              {attaching ? t('tasks.detail.uploading') : t('email.attach')}
+              <input
+                ref={attachRef}
+                type="file"
+                multiple
+                className="file-upload-input"
+                disabled={attaching || posting}
+                onChange={(e) => void attachFiles(e.currentTarget.files)}
+                data-testid="timeline-email-attach-input"
+              />
+            </label>
+            <span className="em-attach-hint muted">{t('email.attachHint')}</span>
           </div>
         )}
         {composing === 'email' && emailTools && (
@@ -1613,6 +1708,7 @@ export default function Timeline({
           </button>
         </div>
         {composing === 'note' && richNotes && body.length > NOTE_MD_MAX && <p className="form-error">{tl('noteTooLong')}</p>}
+        {composing === 'email' && body.length > EMAIL_BODY_MAX && <p className="form-error">{t('email.bodyTooLong')}</p>}
         {emailError && <p className="form-error">{emailError}</p>}
       </form>
     );

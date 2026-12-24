@@ -1706,11 +1706,16 @@ a.track-issue-link .track-status-glyph {
     padding: 0 4px;
   }
 
-  /* En el teléfono: estado y título (como la app de Linear); el resto en el issue. */
+  /* En el teléfono: prioridad, ID, estado y título (como la app de Linear); el resto en el issue. */
   .track-table-wrap.is-linear .track-table td.hide-sm,
-  .track-table-wrap.is-linear .track-table td.track-col-id,
   .track-table-wrap.is-linear .track-title-labels {
     display: none;
+  }
+
+  /* La prioridad se ve pero no se toca (24px no es un blanco para el dedo): se cambia en el issue. */
+  .track-table-wrap.is-linear .track-table td.hide-sm.track-col-priority {
+    display: flex;
+    pointer-events: none;
   }
 }
 
@@ -2836,3 +2841,6 @@ dialog.ui-drawer.track-drawer.track-shortcuts-help { width: min(420px, 100vw); }
 .zs-ctx-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .zs-ctx-chevron { flex: none; color: var(--brand-gray-2); }
 @media (pointer: coarse), (max-width: 640px) { .zs-ctx-item { min-height: 44px; } }
+
+/* Ajustes › Preferencias: la vista de inicio son cuatro opciones cortas; el selector no ocupa todo el ancho. */
+.track-pref-home { max-width: 320px; }

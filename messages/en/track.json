@@ -990,7 +990,8 @@
       "planMilestone": "Milestone",
       "plan": "Project",
       "release": "Release",
-      "parent": "Parent issue"
+      "parent": "Parent issue",
+      "focus": "Focus"
     },
     "sorts": {
       "manual": "Manual",
@@ -1006,7 +1007,16 @@
       "status_time": "Time in status"
     },
     "noRelease": "No release",
-    "noParent": "No parent issue"
+    "noParent": "No parent issue",
+    "focus": {
+      "urgent": "Urgent",
+      "sla": "On an SLA",
+      "blocking": "Blocking other issues",
+      "cycle": "Current cycle",
+      "active": "Other active issues",
+      "backlog": "Backlog",
+      "done": "Completed"
+    }
   },
   "subscription": {
     "subscribe": "Subscribe",
@@ -3040,7 +3050,7 @@
   "prefs": {
     "tab": "Preferences",
     "title": "Automations and workflows",
-    "help": "Things Track does for you when you create or move issues. They only affect you, in every workspace.",
+    "help": "Where Track opens and what it does for you when you create or move issues. They only affect you, in every workspace.",
     "error": "Could not save. Try again.",
     "loadError": "Could not load your preferences. Reload the page to try again.",
     "assignNewToMe": {
@@ -3058,6 +3068,16 @@
     "branchCopyAssign": {
       "label": "Assign the issue to me when I copy its git branch",
       "help": "Copying the branch name of an issue with no assignee assigns it to you."
+    },
+    "homeView": {
+      "label": "Home view",
+      "help": "The view Track opens on when you enter it. The team overview stays in the sidebar, under More.",
+      "options": {
+        "overview": "Overview of teams",
+        "my-issues": "My issues",
+        "inbox": "Inbox",
+        "issues": "All issues"
+      }
     }
   }
 }

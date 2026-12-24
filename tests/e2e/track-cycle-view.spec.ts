@@ -193,4 +193,58 @@ test.describe('Track: el cycle es una vista de trabajo', () => {
     }
     await ctx.close();
   });
+  test('pantalla ancha: el avance queda al lado de la lista, se puede cerrar y se recuerda', async ({ page, request }) => {
+    const s = await seed(request);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/en/app/track/cycles/${s.cycle.id}`);
+    await expect(page.locator('tr[data-issue-row]')).toHaveCount(3);
+    const panel = page.getByTestId('tp-cycle-panel');
+    await expect(panel).toBeVisible();
+    await expect(panel.getByTestId('tp-cycle-panel-scope')).toContainText('3');
+    await expect(panel.getByTestId('tp-cycle-panel-completed')).toContainText('33%');
+    await expect(panel.getByTestId('tp-cycle-panel-assignees')).toBeVisible();
+    // La lista y el panel entran sin scroll lateral, y la lista conserva la mayor parte del ancho.
+    const list = await page.getByTestId('tp-cycle-issues').boundingBox();
+    const side = await panel.boundingBox();
+    expect(list!.width).toBeGreaterThan(700);
+    expect(side!.x).toBeGreaterThanOrEqual(list!.x + list!.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await shot(page, 'cycle-view-panel');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await shot(page, 'cycle-view-panel-dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+
+    // El panel dice lo que tiene el cycle hoy: al sacarle un issue baja el alcance.
+    await ok(request.patch(`/api/track/issues/${s.todo.id}`, { data: { cycleId: null } }));
+    await page.reload();
+    await expect(panel.getByTestId('tp-cycle-panel-scope')).toContainText('2');
+
+    // Cerrarlo le devuelve el ancho a la lista, y al volver sigue cerrado.
+    const toggle = page.getByTestId('tp-cycle-panel-toggle');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await toggle.click();
+    await expect(panel).toHaveCount(0);
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await page.reload();
+    await expect(page.locator('tr[data-issue-row]')).toHaveCount(2);
+    await expect(page.getByTestId('tp-cycle-panel')).toHaveCount(0);
+    await page.getByTestId('tp-cycle-panel-toggle').click();
+    await expect(panel).toBeVisible();
+
+    // "See all progress" abre la pestaña Progress (y ahí no hay panel ni botón).
+    await panel.getByTestId('tp-cycle-panel-more').click();
+    await expect(page.getByTestId('tp-cycle-progress')).toBeVisible();
+    await expect(page.getByTestId('tp-cycle-panel')).toHaveCount(0);
+    await expect(page.getByTestId('tp-cycle-panel-toggle')).toHaveCount(0);
+  });
+
+  test('pantalla angosta: sin panel ni botón, el avance sigue en la pestaña Progress', async ({ page, request }) => {
+    const s = await seed(request);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/en/app/track/cycles/${s.cycle.id}`);
+    await expect(page.locator('tr[data-issue-row]')).toHaveCount(3);
+    await expect(page.getByTestId('tp-cycle-panel')).toBeHidden();
+    await expect(page.getByTestId('tp-cycle-panel-toggle')).toBeHidden();
+    await expect(page.getByTestId('tp-cycle-tab-progress')).toBeVisible();
+  });
 });

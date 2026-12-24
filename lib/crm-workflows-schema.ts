@@ -91,8 +91,12 @@ export const sendCrmEmailSchema = z.object({
   bcc: z.string().trim().max(2000).optional(),
   subject: shortText,
   body: longText,
+  /** 'md': el cuerpo es markdown (negrita, cursiva, listas, links con texto) y sale con ese formato. Sin él, texto plano. */
+  bodyFormat: z.enum(['text', 'md']).optional(),
   /** Agrega la firma de quien envía (CRM › Ajustes › Integraciones › Firma de email). */
   signature: z.boolean().optional(),
+  /** Archivos del registro para adjuntar: ids de su tarjeta Archivos (hasta 10, 15 MB en total). */
+  attachments: z.array(id).max(10).optional(),
   /** Tracking de aperturas/clicks para este email (default: setting del workspace). */
   tracking: z.boolean().optional(),
   /** Responder dentro de un thread existente (thread id del timeline). */

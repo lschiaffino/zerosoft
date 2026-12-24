@@ -488,7 +488,11 @@
     "assignees": "Assignees",
     "unassigned": "No assignee",
     "unknownPerson": "Former member",
-    "personLoad": "{done} of {total} done, {started} started"
+    "personLoad": "{done} of {total} done, {started} started",
+    "panel": "Cycle progress",
+    "showPanel": "Show cycle progress",
+    "hidePanel": "Hide cycle progress",
+    "panelMore": "See all progress"
   },
   "insights": {
     "title": "Insights",

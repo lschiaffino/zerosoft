@@ -198,6 +198,8 @@ const CYCLE_GROUPS: readonly IssueGroupBy[] = ['none', 'status', 'assignee', 'pr
 // Como la lista del team: por estado y en orden Manual; sin la propiedad Cycle, que acá es siempre la misma.
 const CYCLE_LIST_DEFAULTS = { group: 'status' as const, sort: 'manual' as const, props: ['id', 'priority', 'labels', 'due', 'assignee'] as Array<'id' | 'priority' | 'labels' | 'due' | 'assignee'> };
 type CycleTab = 'issues' | 'progress';
+/** El panel de avance al lado de la lista (pantallas anchas): se recuerda abierto o cerrado en el navegador. */
+const PANEL_KEY = 'track:cycle:panel';
 
 /**
  * Un cycle (como en Linear): la vista de trabajo. Arriba el nombre, las fechas y el avance; debajo, los issues
@@ -214,6 +216,24 @@ export function CycleDetail({ cycleId, userId, canDelete = false }: { cycleId: s
   const [count, setCount] = useState(0);
   const tabRef = useRef(tab);
   tabRef.current = tab;
+  // Panel de avance al lado de la lista, como el de Linear: abierto salvo que la persona lo haya cerrado.
+  const [panel, setPanel] = useState(true);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(PANEL_KEY) === '0') setPanel(false);
+    } catch {
+      // Sin almacenamiento (modo privado): queda abierto.
+    }
+  }, []);
+  const togglePanel = () =>
+    setPanel((open) => {
+      try {
+        window.localStorage.setItem(PANEL_KEY, open ? '0' : '1');
+      } catch {
+        // Sin almacenamiento: vale para esta visita.
+      }
+      return !open;
+    });
   const onCount = useCallback((n: number) => {
     if (tabRef.current === 'issues') setCount(n);
   }, []);
@@ -330,6 +350,22 @@ export function CycleDetail({ cycleId, userId, canDelete = false }: { cycleId: s
         </nav>
         <div className="tp-cycle-navs">
           <FavoriteStar kind="cycle" id={data.cycle.id} />
+          {tab === 'issues' && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-icon tp-cycle-nav tp-cycle-panel-toggle"
+              aria-pressed={panel}
+              aria-controls="tp-cycle-panel"
+              aria-label={t(panel ? 'cycles.hidePanel' : 'cycles.showPanel')}
+              title={t(panel ? 'cycles.hidePanel' : 'cycles.showPanel')}
+              onClick={togglePanel}
+              data-testid="tp-cycle-panel-toggle"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path d="M3 4h18v16H3zM15 4v16" />
+              </svg>
+            </button>
+          )}
           {neighbour(data.previous, 'previous')}
           {neighbour(data.next, 'next')}
         </div>
@@ -351,6 +387,7 @@ export function CycleDetail({ cycleId, userId, canDelete = false }: { cycleId: s
         {data.added > 0 && <span>{t('cycles.summaryAdded', { count: data.added })}</span>}
       </div>
 
+      <div className={`tp-cycle-body${panel && tab === 'issues' ? ' has-panel' : ''}`}>
       <TrackIssueList
         scope={scope}
         viewKey={`cycle:${data.project.id}`}
@@ -369,7 +406,71 @@ export function CycleDetail({ cycleId, userId, canDelete = false }: { cycleId: s
         testId="tp-cycle-issues"
         override={tab === 'progress' ? <CycleProgress data={data} unit={unit} /> : undefined}
       />
+      {panel && tab === 'issues' && <CyclePanel data={data} unit={unit} onMore={() => selectTab('progress')} />}
+      </div>
     </div>
+  );
+}
+
+/**
+ * Panel de avance al lado de los issues del cycle (pantallas anchas), como el de Linear: las cifras, el burn-up
+ * y lo que tiene cada persona, a la vista mientras se trabaja la lista. Lo demás queda en la pestaña Progress.
+ */
+function CyclePanel({ data, unit, onMore }: { data: MetricsResponse; unit: string; onMore: () => void }) {
+  const t = useTranslations('trackPlanning');
+  const locale = useLocale();
+  const figures = [
+    { key: 'scope', label: t('cycles.scope'), value: data.scope, percent: null as number | null },
+    { key: 'started', label: t('cycles.started'), value: data.started, percent: data.scope ? Math.round((data.started / data.scope) * 100) : 0 },
+    { key: 'completed', label: t('cycles.completed'), value: data.completed, percent: data.completionPercent },
+  ];
+  return (
+    <aside id="tp-cycle-panel" className="tp-cycle-panel" aria-label={t('cycles.panel')} data-testid="tp-cycle-panel">
+      <h2 className="tp-cycle-panel-title">{t('cycles.tabProgress')}</h2>
+      <dl className="tp-cycle-figures">
+        {figures.map((f) => (
+          <div key={f.key} className="tp-cycle-figure" data-testid={`tp-cycle-panel-${f.key}`}>
+            <dt>{f.label}</dt>
+            <dd>
+              <span className="tp-cycle-figure-value">{f.value}</span>
+              <span className="tp-cycle-figure-hint">{f.percent === null ? unit : `${f.percent}%`}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {data.points.length > 0 ? (
+        <LineChart
+          label={t('cycles.burnup')}
+          labels={data.points.map((p) => fmtDay(p.day, locale))}
+          height={150}
+          legend={false}
+          series={[
+            { key: 'scope', label: t('cycles.legendScope'), color: 'var(--ink)', values: data.points.map((p) => p.scope) },
+            { key: 'started', label: t('cycles.legendStarted'), color: 'var(--c-notes)', values: data.points.map((p) => p.started + p.completed), area: true },
+            { key: 'completed', label: t('cycles.legendCompleted'), color: 'var(--accent)', values: data.points.map((p) => p.completed), area: true },
+          ]}
+        />
+      ) : (
+        <p className="ui-help">{t('cycles.notStarted')}</p>
+      )}
+      {data.byAssignee.length > 0 && (
+        <>
+          <h3 className="tp-cycle-panel-sub">{t('cycles.assignees')}</h3>
+          <ul className="tp-cycle-panel-people" role="list" data-testid="tp-cycle-panel-assignees">
+            {data.byAssignee.map((a) => (
+              <li key={a.id ?? 'none'} className="tp-cycle-panel-person">
+                <span className="tp-cycle-person-name">{a.id === null ? t('cycles.unassigned') : (a.name ?? t('cycles.unknownPerson'))}</span>
+                <span className="tp-cycle-person-count">{t('cycles.doneOf', { done: a.done, total: a.total })}</span>
+                <ProgressBar percent={a.total ? (a.done / a.total) * 100 : 0} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <button type="button" className="btn btn-ghost btn-sm tp-cycle-panel-more" onClick={onMore} data-testid="tp-cycle-panel-more">
+        {t('cycles.panelMore')}
+      </button>
+    </aside>
   );
 }
 

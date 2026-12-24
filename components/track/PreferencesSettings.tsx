@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import FormSection from '@/components/ui/FormSection';
 import type { TrackUserPrefs } from '@/lib/track-user-prefs';
 import { setCachedTrackPrefs, type TrackPrefsState } from './trackPrefs';
+import { DEFAULT_TRACK_HOME_VIEW, TRACK_HOME_VIEWS, parseTrackHomeView, type TrackHomeView } from '@/lib/track-home';
 
 type Key = keyof TrackUserPrefs;
 
@@ -25,6 +26,7 @@ export default function PreferencesSettings() {
   const t = useTranslations('track.prefs');
   const [prefs, setPrefs] = useState<TrackUserPrefs | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [home, setHome] = useState<TrackHomeView>(DEFAULT_TRACK_HOME_VIEW);
 
   useEffect(() => {
     let alive = true;
@@ -38,6 +40,7 @@ export default function PreferencesSettings() {
           return;
         }
         setPrefs(data.prefs);
+        setHome(parseTrackHomeView(data.homeView));
       });
     return () => {
       alive = false;
@@ -49,12 +52,13 @@ export default function PreferencesSettings() {
     const res = await fetch('/api/track/preferences', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(prefs),
+      body: JSON.stringify({ ...prefs, homeView: home }),
     }).catch(() => null);
     if (!res?.ok) return t('error');
     const data = (await res.json().catch(() => null)) as TrackPrefsState | null;
     if (data) {
       setPrefs(data.prefs);
+      setHome(parseTrackHomeView(data.homeView));
       // El composer y copiar la rama usan las nuevas sin recargar.
       setCachedTrackPrefs(data);
     }
@@ -70,6 +74,29 @@ export default function PreferencesSettings() {
         disabled={!prefs}
         note={loadFailed ? t('loadError') : undefined}
       >
+        <div className="ui-field">
+          <label className="label" htmlFor="track-pref-home">
+            {t('homeView.label')}
+          </label>
+          <select
+            id="track-pref-home"
+            className="select track-pref-home"
+            value={home}
+            disabled={!prefs}
+            onChange={(e) => setHome(parseTrackHomeView(e.target.value))}
+            aria-describedby="track-pref-home-help"
+            data-testid="track-pref-home"
+          >
+            {TRACK_HOME_VIEWS.map((view) => (
+              <option key={view} value={view}>
+                {t(`homeView.options.${view}`)}
+              </option>
+            ))}
+          </select>
+          <p className="ui-help" id="track-pref-home-help">
+            {t('homeView.help')}
+          </p>
+        </div>
         {ITEMS.map(({ key, testid }) => (
           <div className="ui-field" key={key}>
             <label className="ui-check" htmlFor={testid}>

@@ -7,6 +7,7 @@ import type { DocsBlock, DocsDatabase } from './docs-types';
 import { databaseSearchText, normalizeDatabase } from './docs-database';
 import { dbKey, relatedSources } from './docs-db-compute';
 import { visibleContent, withVisibleContent } from './docs-visible';
+import { textRows } from './docs-table-cells';
 
 /**
  * Centro de ayuda público de un workspace: /h/<handle> y /h/<handle>/<slug>.
@@ -121,7 +122,7 @@ export function pagePlainText(content: string, maxChars = 12_000): string {
   for (const b of cleanForReaders(parseBlocks(content))) {
     if (len > maxChars) break;
     const text = b.type === 'table'
-      ? (b.rows ?? []).map((r) => r.join(' ')).join(' ')
+      ? textRows(b).map((r) => r.join(' ')).join(' ')
       : b.type === 'database'
         ? databaseSearchText(b)
         : inlineHtmlToText(b.content ?? '');

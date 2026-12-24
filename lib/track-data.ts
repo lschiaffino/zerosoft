@@ -51,8 +51,9 @@ import { normalizeIssueLabels, parseIssueLabels, projectWorkspaceId } from './tr
 import { notifyTrackEvent } from './track-events';
 import { cycleChanges, emitCycleEvent, type TrackEventsOpt } from './track-flow-events';
 import { currentTrackViewer, projectVisibleTo, trackEventAudience, trackVisibleExpr, trackVisibleSql } from './track-access';
-import { ISSUE_CUSTOMERS_SQL, ISSUE_REVENUE_SQL, issueOrderBy, issueSearchClause, labelIdLike, type IssueSort } from './track-views';
+import { ISSUE_CUSTOMERS_SQL, ISSUE_REVENUE_SQL, issueOrderBy, issueSearchClause, issueSearchRank, labelIdLike, type IssueSort } from './track-views';
 import { activeCycle, defaultIssueStatus } from './track-tasks';
+import { BLOCKING_SQL, focusOrderSql, focusSql } from './track-focus';
 
 // ---------- Tipos públicos ----------
 
@@ -86,6 +87,10 @@ export interface TrackIssueWithStatus extends TrackIssueRow {
   /** Release del issue (lib/track-releases): nombre y versión. */
   release_name?: string | null;
   release_version?: string | null;
+  /** Fechas de su cycle y si bloquea a un issue abierto: el orden de foco de My issues (lib/track-focus). */
+  cycle_start_at?: string | null;
+  cycle_end_at?: string | null;
+  blocking?: number;
 }
 
 export interface TrackProjectWithStats extends TrackProjectRow {
@@ -188,7 +193,7 @@ const GROUP_COLUMNS: Record<string, string> = {
   parent: 'i.parent_id',
 };
 
-export const COUNTABLE_GROUPS = [...Object.keys(GROUP_COLUMNS), 'label'] as const;
+export const COUNTABLE_GROUPS = [...Object.keys(GROUP_COLUMNS), 'label', 'focus'] as const;
 
 /** Separador de grupo y sub-grupo en `subGroupCounts`. */
 export const SUBGROUP_SEP = '\u0001';
@@ -202,14 +207,16 @@ async function countByGroups(
   args: Array<string | number>,
   groupBy: string,
   subGroupBy?: string,
+  today?: string,
 ): Promise<Record<string, number>> {
   const fields = [groupBy, ...(subGroupBy ? [subGroupBy] : [])];
-  if (!fields.every((f) => f === 'label' || GROUP_COLUMNS[f])) return {};
+  if (!fields.every((f) => f === 'label' || f === 'focus' || GROUP_COLUMNS[f])) return {};
   const usesLabel = fields.includes('label');
   const join = usesLabel
     ? "LEFT JOIN json_each(CASE WHEN json_valid(i.labels) AND json_type(i.labels) = 'array' THEN i.labels ELSE '[]' END) lj"
     : '';
-  const expr = (f: string) => (f === 'label' ? "COALESCE(json_extract(lj.value, '$.id'), '')" : `COALESCE(${GROUP_COLUMNS[f]}, '')`);
+  const expr = (f: string) =>
+    f === 'label' ? "COALESCE(json_extract(lj.value, '$.id'), '')" : f === 'focus' ? focusSql(today) : `COALESCE(${GROUP_COLUMNS[f]}, '')`;
   const cols = fields.map((f, n) => `${expr(f)} AS g${n}`).join(', ');
   const by = fields.map((_, n) => `g${n}`).join(', ');
   const rows = (await getDb()
@@ -1028,6 +1035,9 @@ export function issueSelect(extraWhere = ''): string {
       u.name AS assignee_name,
       u.email AS assignee_email,
       c.name AS cycle_name,
+      c.start_at AS cycle_start_at,
+      c.end_at AS cycle_end_at,
+      ${BLOCKING_SQL} AS blocking,
       ms.name AS milestone_name,
       (SELECT tp.name FROM track_plans tp WHERE tp.id = i.plan_id) AS plan_name,
       (SELECT pm.name FROM track_plan_milestones pm WHERE pm.id = i.plan_milestone_id) AS plan_milestone_name,
@@ -1288,23 +1298,19 @@ export async function listAllIssues(
     .prepare(`SELECT i.status_id AS s, COUNT(*) AS c FROM track_issues i WHERE ${whereSql} GROUP BY i.status_id`)
     .all(...args)) as Array<{ s: string | null; c: number }>;
   const statusCounts = Object.fromEntries(counts.map((r) => [r.s ?? '', Number(r.c)]));
-  const groupCounts = options.groupBy && options.groupBy !== 'none' ? await countByGroups(whereSql, args, options.groupBy) : undefined;
+  const groupCounts = options.groupBy && options.groupBy !== 'none' ? await countByGroups(whereSql, args, options.groupBy, undefined, options.today) : undefined;
   const subGroupCounts =
     groupCounts && options.subGroupBy && options.subGroupBy !== 'none' && options.subGroupBy !== options.groupBy
-      ? await countByGroups(whereSql, args, options.groupBy!, options.subGroupBy)
+      ? await countByGroups(whereSql, args, options.groupBy!, options.subGroupBy, options.today)
       : undefined;
+  // Orden de foco (My issues): los grupos en su orden; el orden elegido desempata adentro.
+  const focus = options.groupBy === 'focus' ? `${focusOrderSql(options.today)}, ` : '';
 
   // Con texto, como Linear: el ID exacto primero, después los que empiezan con ese ID y después por título.
-  const needle = options.q?.trim() ?? '';
-  const rank = needle
-    ? {
-        sql: "CASE WHEN UPPER(i.identifier) = UPPER(?) THEN 0 WHEN UPPER(i.identifier) LIKE UPPER(?) ESCAPE '\\' THEN 1 WHEN i.title LIKE ? ESCAPE '\\' THEN 2 ELSE 3 END, ",
-        args: [needle, `${needle.replace(/[\\%_]/g, (c) => `\\${c}`)}%`, `${needle.replace(/[\\%_]/g, (c) => `\\${c}`)}%`],
-      }
-    : { sql: '', args: [] as string[] };
+  const rank = issueSearchRank(options.q);
   const rows = (await db
     .prepare(
-      `${issueSelect(`WHERE ${whereSql}`)} ORDER BY ${rank.sql}${orderBy} LIMIT ? OFFSET ?`,
+      `${issueSelect(`WHERE ${whereSql}`)} ORDER BY ${rank.sql}${focus}${orderBy} LIMIT ? OFFSET ?`,
     )
     .all(...args, ...rank.args, pageSize, (page - 1) * pageSize)) as TrackIssueWithStatus[];
 

@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-23',
+  lastReviewed: '2026-12-24',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -215,11 +215,35 @@ const parity: ProductParity = {
       area: 'views',
       label: { en: 'Search the text of descriptions and comments', es: 'Buscar en el texto de descripciones y comentarios', pt: 'Buscar no texto de descrições e comentários' },
       detail: {
-        en: 'Track › Search (/ on a page without a list, or from Cmd+K) finds issues by ID, title, description or comments across the teams the person can see, and shows the matching text with the words marked and where it matched; J and K move through the results. The search box of every list matches the same fields within that list. It matches the exact text: no similar words and no ordering by relevance, which Linear has',
-        es: 'Track › Buscar (/ en una página sin lista, o desde ⌘K) encuentra issues por ID, título, descripción o comentarios en los teams que la persona ve, y muestra el texto que coincide con las palabras marcadas y dónde coincidió; J y K recorren los resultados. La búsqueda de cada lista encuentra por los mismos campos dentro de esa lista. Busca el texto tal cual: sin palabras parecidas ni orden por relevancia, que Linear sí tiene',
-        pt: 'Track › Buscar (/ em uma página sem lista, ou pelo Cmd+K) encontra issues por ID, título, descrição ou comentários nos teams que a pessoa vê, e mostra o texto que corresponde com as palavras marcadas e onde correspondeu; J e K percorrem os resultados. A busca de cada lista encontra pelos mesmos campos dentro dessa lista. Busca o texto exato: sem palavras parecidas nem ordem por relevância, que o Linear tem',
+        en: 'Track › Search (/ on a page without a list, or from Cmd+K) finds issues by ID, title, description or comments across the teams the person can see, and shows the matching text with the words marked and where it matched; J and K move through the results. The search box of every list matches the same fields within that list. Every word has to be in the issue, in any order and in any of those fields, a phrase in quotes is matched as written, and issues with the words in the title come first. Accents and capitals do not matter (migracion finds Migración). No similar words or typo tolerance, which Linear has',
+        es: 'Track › Buscar (/ en una página sin lista, o desde ⌘K) encuentra issues por ID, título, descripción o comentarios en los teams que la persona ve, y muestra el texto que coincide con las palabras marcadas y dónde coincidió; J y K recorren los resultados. La búsqueda de cada lista encuentra por los mismos campos dentro de esa lista. Cada palabra tiene que estar en el issue, en cualquier orden y en cualquiera de esos campos, una frase entre comillas se busca tal cual, y los issues que tienen las palabras en el título van primero. No distingue acentos ni mayúsculas (migracion encuentra Migración). Sin palabras parecidas ni tolerancia a errores de tipeo, que Linear sí tiene',
+        pt: 'Track › Buscar (/ em uma página sem lista, ou pelo Cmd+K) encontra issues por ID, título, descrição ou comentários nos teams que a pessoa vê, e mostra o texto que corresponde com as palavras marcadas e onde correspondeu; J e K percorrem os resultados. A busca de cada lista encontra pelos mesmos campos dentro dessa lista. Cada palavra precisa estar no issue, em qualquer ordem e em qualquer um desses campos, uma frase entre aspas é buscada como está escrita, e os issues com as palavras no título vêm primeiro. Não diferencia acentos nem maiúsculas (migracao encontra Migração). Sem palavras parecidas nem tolerância a erros de digitação, que o Linear tem',
       },
       status: 'have',
+      competitorHas: true,
+    },
+    {
+      id: 'my-issues-focus',
+      area: 'views',
+      label: { en: 'My issues in focus order', es: 'Mis issues en orden de foco', pt: 'Meus issues em ordem de foco' },
+      detail: {
+        en: 'My issues › Assigned opens grouped by focus: urgent, on an SLA, blocking other issues, current cycle, other active issues, backlog and completed; inside each group started issues come first, then by priority. Only the groups that apply show, and Display switches to any other grouping. Linear also has a Triage group there, which Track keeps in the team triage queue',
+        es: 'Mis issues › Assigned abre agrupado por foco: urgente, con SLA, los que bloquean a otros, cycle en curso, otros activos, backlog y terminados; dentro de cada grupo va primero lo empezado y después por prioridad. Solo salen los grupos que corresponden, y Display pasa a cualquier otro agrupado. Linear tiene ahí también un grupo Triage, que en Track queda en la cola de triage del team',
+        pt: 'Meus issues › Assigned abre agrupado por foco: urgente, com SLA, os que bloqueiam outros, cycle em andamento, outros ativos, backlog e concluídos; dentro de cada grupo vem primeiro o que foi iniciado e depois por prioridade. Só aparecem os grupos que se aplicam, e Display muda para qualquer outro agrupamento. O Linear também tem ali um grupo Triage, que no Track fica na fila de triage do team',
+      },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
+      id: 'home-view',
+      area: 'views',
+      label: { en: 'Choose the default home view', es: 'Elegir la vista de inicio', pt: 'Escolher a visualização inicial' },
+      detail: {
+        en: 'Track settings › Preferences › Home view, per person: Track opens on the overview of teams, My issues, Inbox or All issues. The overview keeps its own place in the sidebar. Linear can also open on the current cycle or a favorite view',
+        es: 'Ajustes de Track › Preferencias › Vista de inicio, por persona: Track abre en el resumen de teams, Mis issues, Inbox o Todos los issues. El resumen conserva su lugar en el sidebar. Linear también puede abrir en el cycle en curso o en una vista favorita',
+        pt: 'Ajustes do Track › Preferências › Visualização inicial, por pessoa: o Track abre na visão geral dos teams, Meus issues, Inbox ou Todos os issues. A visão geral mantém o lugar dela na barra lateral. O Linear também pode abrir no cycle em andamento ou em uma visualização favorita',
+      },
+      status: 'partial',
       competitorHas: true,
     },
     {
@@ -308,9 +332,9 @@ const parity: ProductParity = {
       area: 'planning',
       label: { en: 'A cycle opens as its list of issues', es: 'Un cycle se abre como su lista de issues', pt: 'Um cycle abre como a sua lista de issues' },
       detail: {
-        en: 'Opening a cycle shows its issues with the same list as a team (filters, Display, board, keyboard, multi-select); an issue created there joins the cycle. Dates, days left and progress on top; burn-up, scope, velocity, capacity and each person\'s load in a Progress tab; arrows to the previous and next cycle; G C from a team opens its current cycle. Linear shows the graph in a side panel next to the list, here it is a tab',
-        es: 'Al abrir un cycle se ven sus issues con la misma lista que un team (filtros, Display, tablero, teclado, selección múltiple); un issue creado ahí queda en el cycle. Arriba, fechas, días que quedan y avance; burn-up, alcance, velocidad, capacidad y la carga de cada persona en la pestaña Avance; flechas al cycle anterior y al siguiente; G C desde un team abre su cycle en curso. Linear muestra el gráfico en un panel al lado de la lista, acá es una pestaña',
-        pt: 'Ao abrir um cycle aparecem os issues dele com a mesma lista de um team (filtros, Display, quadro, teclado, seleção múltipla); um issue criado ali entra no cycle. No topo, datas, dias que faltam e progresso; burn-up, escopo, velocidade, capacidade e a carga de cada pessoa na aba Progresso; setas para o cycle anterior e o próximo; G C a partir de um team abre o cycle em andamento. O Linear mostra o gráfico em um painel ao lado da lista, aqui é uma aba',
+        en: 'Opening a cycle shows its issues with the same list as a team (filters, Display, board, keyboard, multi-select); an issue created there joins the cycle. Dates, days left and progress on top; burn-up, scope, velocity, capacity and each person\'s load in a Progress tab; arrows to the previous and next cycle; G C from a team opens its current cycle. On wide screens the figures, the burn-up and each person\'s load also show in a panel next to the list, which can be closed and is remembered; on narrower screens they stay in the tab',
+        es: 'Al abrir un cycle se ven sus issues con la misma lista que un team (filtros, Display, tablero, teclado, selección múltiple); un issue creado ahí queda en el cycle. Arriba, fechas, días que quedan y avance; burn-up, alcance, velocidad, capacidad y la carga de cada persona en la pestaña Avance; flechas al cycle anterior y al siguiente; G C desde un team abre su cycle en curso. En pantallas anchas las cifras, el burn-up y la carga de cada persona también van en un panel al lado de la lista, que se puede cerrar y se recuerda; en pantallas más angostas quedan en la pestaña',
+        pt: 'Ao abrir um cycle aparecem os issues dele com a mesma lista de um team (filtros, Display, quadro, teclado, seleção múltipla); um issue criado ali entra no cycle. No topo, datas, dias que faltam e progresso; burn-up, escopo, velocidade, capacidade e a carga de cada pessoa na aba Progresso; setas para o cycle anterior e o próximo; G C a partir de um team abre o cycle em andamento. Em telas largas os números, o burn-up e a carga de cada pessoa também aparecem em um painel ao lado da lista, que pode ser fechado e fica lembrado; em telas mais estreitas ficam na aba',
       },
       status: 'have',
       competitorHas: true,
