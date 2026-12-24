@@ -241,9 +241,9 @@ test('seguir con el agente: misma rama, las rondas arriba y los cambios nuevos a
 });
 
 test('modelo por tarea: se elige al crear, se ve en la tarea y se cambia en un seguimiento', async ({ page }) => {
-  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await page.goto('/en/app/crew/tasks', { waitUntil: 'domcontentloaded' });
   await connect(page.request);
-  await page.goto('/en/app/crew?new=1', { waitUntil: 'networkidle' });
+  await page.goto('/en/app/crew/tasks?new=1', { waitUntil: 'networkidle' });
   const dialog = page.getByTestId('crew-new-dialog');
   await expect(dialog).toBeVisible();
   await page.getByTestId('crew-repo').selectOption('acme/web');
@@ -289,9 +289,9 @@ test('modelo por tarea: se elige al crear, se ve en la tarea y se cambia en un s
 });
 
 test('Gemini CLI: se elige al crear con su modelo, corre y su clave de Google aparece en ajustes', async ({ page }) => {
-  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await page.goto('/en/app/crew/tasks', { waitUntil: 'domcontentloaded' });
   await connect(page.request);
-  await page.goto('/en/app/crew?new=1', { waitUntil: 'networkidle' });
+  await page.goto('/en/app/crew/tasks?new=1', { waitUntil: 'networkidle' });
   const dialog = page.getByTestId('crew-new-dialog');
   await expect(dialog).toBeVisible();
   await page.getByTestId('crew-repo').selectOption('acme/web');
@@ -918,9 +918,9 @@ test('avisos: se eligen en ajustes, y una tarea que termina deja el aviso con su
 });
 
 test('empezar desde un issue de GitHub: elegir de la lista o buscar, Esc cierra la lista, la tarea lo enlaza y el PR lo cierra', async ({ page }) => {
-  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await page.goto('/en/app/crew/tasks', { waitUntil: 'domcontentloaded' });
   await connect(page.request);
-  await page.goto('/en/app/crew?new=1', { waitUntil: 'networkidle' });
+  await page.goto('/en/app/crew/tasks?new=1', { waitUntil: 'networkidle' });
   const dialog = page.getByTestId('crew-new-dialog');
   await expect(dialog).toBeVisible();
   await page.getByTestId('crew-repo').selectOption('acme/web');

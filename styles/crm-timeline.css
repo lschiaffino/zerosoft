@@ -144,6 +144,13 @@
 .em-signature { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
 .em-signature-text { margin: 0; padding-left: 10px; border-left: 2px solid var(--line); font-size: 12px; line-height: 1.5; color: var(--brand-gray-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 7.5em; overflow: hidden; max-width: 100%; }
 .em-signature-add { font-size: 12px; }
+.em-attach { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.em-attach-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; flex: 1 1 100%; min-width: 0; }
+.em-attach-item { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; padding: 2px 0 2px 10px; border-left: 2px solid var(--line); }
+.em-attach-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.em-attach-size { flex: none; }
+.em-attach-remove { flex: none; }
+.em-attach-hint { font-size: 11px; }
 .atl-followup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; min-height: 32px; }
 .atl-followup .filter-select { font-size: 0.8125rem; max-width: 100%; }
 /* Enviar más tarde: la hora elegida debajo de la opción, y los emails programados de la ficha. */
@@ -171,6 +178,8 @@
   .em-signature-add { min-height: 40px; display: inline-flex; align-items: center; }
   .atl-followup .filter-select { min-height: 40px; }
   .em-scheduled-actions .btn, .em-scheduled-edit .btn, .em-scheduled-edit .input { min-height: 40px; }
+  .em-attach-btn { min-height: 40px; display: inline-flex; align-items: center; }
+  .em-attach-remove { min-width: 40px; min-height: 40px; }
 }
 
 /* Grupos y tarjetas. */

@@ -79,6 +79,9 @@
       "removeLink": "Remove link",
       "color": "Text color"
     },
+    "emojiPick": {
+      "title": "Emoji"
+    },
     "blockMenu": {
       "turnInto": "Turn into",
       "duplicate": "Duplicate",

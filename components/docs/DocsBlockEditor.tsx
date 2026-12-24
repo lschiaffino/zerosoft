@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useContext, forwardRef, useLayoutEffect, useMemo, useRef } from 'react';
+import { memo, useContext, forwardRef, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { DocsTodoAccessory } from './DocsTodoAccessory';
 import MermaidDiagram from '../MermaidDiagram';
 import { isMermaidLang } from '@/lib/mermaid-safe';
@@ -32,6 +32,7 @@ import DocsLinkBlock from './DocsLinkBlocks';
 import { BreadcrumbBlock, ButtonBlock, EquationBlock, TocBlock } from './DocsAdvancedBlocks';
 import { renderInlineTex } from './inlineTex';
 import DocsMeetingBlock from './DocsMeetingBlock';
+import { clearCodeHighlights, paintCodeHighlights } from './codeHighlights';
 
 /** Sugerencias del campo de lenguaje del bloque de código (se puede escribir cualquier otro). */
 const CODE_LANGUAGES = ['Plain text', 'Bash', 'C', 'C#', 'C++', 'CSS', 'Dart', 'Diff', 'Docker', 'Go', 'GraphQL', 'HTML', 'Java', 'JavaScript', 'JSON', 'Kotlin', 'Markdown', 'Mermaid', 'PHP', 'Python', 'R', 'Ruby', 'Rust', 'Scala', 'Shell', 'SQL', 'Swift', 'TypeScript', 'YAML'];
@@ -137,6 +138,16 @@ const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
           return t('editor.placeholder');
       }
     };
+
+    // Código: colores de sintaxis pintados sobre el texto (sin tocar el DOM editable). Va después del
+    // efecto que sincroniza el contenido, y se repinta con cada cambio del texto o del lenguaje.
+    const isCode = block.type === 'code';
+    useEffect(() => {
+      const el = innerRef.current;
+      if (!isCode || !el) return;
+      paintCodeHighlights(el, block.language);
+      return () => clearCodeHighlights(el);
+    }, [isCode, block.content, block.language]);
 
     useLayoutEffect(() => {
       const el = innerRef.current;
