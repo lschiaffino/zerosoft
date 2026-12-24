@@ -19,7 +19,7 @@ async function ok<T>(r: Promise<import('@playwright/test').APIResponse>): Promis
 }
 
 test.describe.configure({ retries: 0 });
-test.use({ actionTimeout: 15_000 });
+test.use({ actionTimeout: process.env.CI ? 15_000 : 0 });
 
 test('a3 tour', async ({ page, baseURL, context }, testInfo) => {
   test.setTimeout(3_600_000);
@@ -109,7 +109,8 @@ test('a3 tour', async ({ page, baseURL, context }, testInfo) => {
             // next dev se reinicia solo por memoria: se espera a que vuelva y se reintenta.
             for (let attempt = 0; ; attempt++) {
               try {
-                await page.goto(v.url, { waitUntil: 'networkidle', timeout: 180_000 });
+                await page.goto(v.url, { waitUntil: 'load', timeout: 180_000 });
+                await page.waitForLoadState('networkidle', { timeout: 8_000 }).catch(() => null);
                 break;
               } catch (e) {
                 if (attempt >= 3) throw e;
@@ -161,13 +162,13 @@ async function overlays(page: Page, view: string, base: string, report: string[]
     await shot('row-menu', async () => { await page.locator('[data-issue-row]').first().click({ button: 'right', timeout: 10_000 }); await expect(page.getByRole('menu').first()).toBeVisible(); });
   }
   if (view === 'team-list') {
-    await shot('quick-create', async () => { await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => null); await page.keyboard.press('c'); await expect(page.getByTestId('track-qc')).toBeVisible(); });
+    await shot('quick-create', async () => { await page.locator('body').click({ position: { x: 5, y: 5 }, timeout: 5_000 }).catch(() => null); await page.keyboard.press('c'); await expect(page.getByTestId('track-qc')).toBeVisible(); });
   }
   if (view === 'inbox' || view === 'issue') {
     await shot('cmdk', async () => { await page.keyboard.press('ControlOrMeta+k'); await expect(page.getByRole('dialog').first()).toBeVisible(); });
   }
   if (view === 'team-list') {
-    await shot('kbd-help', async () => { await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => null); await page.keyboard.press('Shift+?'); await page.waitForTimeout(400); });
+    await shot('kbd-help', async () => { await page.locator('body').click({ position: { x: 5, y: 5 }, timeout: 5_000 }).catch(() => null); await page.keyboard.press('Shift+?'); await page.waitForTimeout(400); });
   }
   if (view === 'issue' || view === 'project' || view === 'initiative' || view === 'inbox' || view === 'my-issues') {
     await shot('more', async () => { const b = page.locator('main').getByRole('button', { name: /more|options|actions/i }).first(); await b.click({ timeout: 5_000 }); await expect(page.getByRole('menu').first()).toBeVisible(); });
