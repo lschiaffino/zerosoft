@@ -55,7 +55,7 @@ const payload: AlertWebhookPayload = {
   event: 'pulse.alert.fired',
   text: 'Alert "A <b>" fired. 3 on Signups.',
   alert: { id: 'al_1', name: 'A', condition: 'above', threshold: 2, frequency: 'daily' },
-  insight: { id: 'in_1', name: 'Signups & co', url: 'https://example.com/en/app/pulse/insights/in_1' },
+  insight: { id: 'in_1', name: 'Signups & co', kind: 'trends', url: 'https://example.com/en/app/pulse/insights/in_1' },
   value: 3,
   previous: 1,
   sentAt: new Date(NOW).toISOString(),

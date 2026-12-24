@@ -11,18 +11,21 @@ export class CrewError extends Error {
   }
 }
 
-export const CREW_AGENTS = ['claude-code', 'codex'] as const;
+export const CREW_AGENTS = ['claude-code', 'codex', 'gemini'] as const;
 export type CrewAgent = (typeof CREW_AGENTS)[number];
 
 /**
  * Lo que se elige por tarea (y por seguimiento) para cada agente; '' = lo que traiga el agente (o CREW_CLAUDE_MODEL en
  * el servidor). Claude Code: el modelo, con los alias de su CLI (`--model opus`, siempre el más nuevo de cada familia).
  * Codex: el nivel de razonamiento (`-c model_reasoning_effort=…`): los nombres de modelo de OpenAI cambian seguido y
- * los niveles no. Son listas cerradas: el valor se pasa a la línea de comando de la VM, nunca texto libre.
+ * los niveles no. Gemini CLI: el modelo, con los alias de su CLI (`--model pro`, `flash`, `flash-lite`), que también
+ * apuntan al más nuevo de cada uno. Son listas cerradas: el valor se pasa a la línea de comando de la VM, nunca texto
+ * libre.
  */
 export const CREW_MODEL_CHOICES = {
   'claude-code': ['opus', 'sonnet', 'haiku'],
   codex: ['low', 'medium', 'high'],
+  gemini: ['pro', 'flash', 'flash-lite'],
 } as const satisfies Record<CrewAgent, readonly string[]>;
 export type CrewModel = (typeof CREW_MODEL_CHOICES)[CrewAgent][number] | '';
 
@@ -99,7 +102,7 @@ export interface TaskDto {
   title: string;
   prompt: string;
   agent: CrewAgent;
-  /** El modelo (Claude Code) o el nivel de razonamiento (Codex) de la ronda actual; '' = el del agente. */
+  /** El modelo (Claude Code, Gemini CLI) o el nivel de razonamiento (Codex) de la ronda actual; '' = el del agente. */
   model: CrewModel;
   status: CrewStatus;
   shared: boolean;
@@ -145,14 +148,20 @@ export interface RepoOption {
 }
 
 /** Lo que falta para correr agentes de verdad en este servidor. */
-/** Proveedores de la clave del modelo: Anthropic para Claude Code, OpenAI para Codex. */
 /** Cuándo avisarle a la dueña que una tarea suya terminó: lista o falló, solo si falló, o nunca (lib/crew/notify.ts). */
 export const CREW_NOTIFY = ['all', 'failed', 'off'] as const;
 export type CrewNotify = (typeof CREW_NOTIFY)[number];
 
-export const MODEL_PROVIDERS = ['anthropic', 'openai'] as const;
+/** Proveedores de la clave del modelo: Anthropic para Claude Code, OpenAI para Codex, Google (Gemini API) para Gemini CLI. */
+export const MODEL_PROVIDERS = ['anthropic', 'openai', 'google'] as const;
 export type ModelProvider = (typeof MODEL_PROVIDERS)[number];
-export const PROVIDER_OF: Record<CrewAgent, ModelProvider> = { 'claude-code': 'anthropic', codex: 'openai' };
+export const PROVIDER_OF: Record<CrewAgent, ModelProvider> = { 'claude-code': 'anthropic', codex: 'openai', gemini: 'google' };
+
+/** Cómo empieza una clave de cada proveedor (para el placeholder del campo). */
+export const KEY_PREFIX: Record<ModelProvider, string> = { anthropic: 'sk-ant-', openai: 'sk-', google: 'AIza' };
+
+/** El nombre del agente como lo escribe su autor (en el PR, que va en inglés). */
+export const AGENT_NAME: Record<CrewAgent, string> = { 'claude-code': 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI' };
 
 /** Las claves propias de un workspace, ya descifradas (server-only en la práctica). */
 export type ModelKeys = Partial<Record<ModelProvider, string>>;
@@ -171,13 +180,14 @@ export interface ModelKeyDto {
 
 /**
  * Normaliza y valida una clave pegada: sin espacios, con la forma de cada proveedor (sk-ant-… para Anthropic; sk-…
- * para OpenAI, que no sea de Anthropic) y largo razonable. null si no sirve.
+ * para OpenAI, que no sea de Anthropic; AIza… para la Gemini API de Google) y largo razonable. null si no sirve.
  */
 export function cleanModelKey(provider: ModelProvider, raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const key = raw.trim();
   if (key.length < 20 || key.length > 300 || /\s/.test(key) || !/^[A-Za-z0-9_\-]+$/.test(key)) return null;
   if (provider === 'anthropic') return key.startsWith('sk-ant-') ? key : null;
+  if (provider === 'google') return key.startsWith('AIza') && key.length <= 100 ? key : null;
   return key.startsWith('sk-') && !key.startsWith('sk-ant-') ? key : null;
 }
 
@@ -367,7 +377,7 @@ export function prBodyFor(r: { prompt: string; agent: string; branch: string; ba
   const lines = [
     text || clip(r.prompt, 3000),
     '',
-    `Made by a ${r.agent === 'codex' ? 'Codex' : 'Claude Code'} agent in Crew (zerosoft), branch \`${r.branch}\` from \`${r.baseBranch}\`.`,
+    `Made by a ${AGENT_NAME[r.agent as CrewAgent] ?? AGENT_NAME['claude-code']} agent in Crew (zerosoft), branch \`${r.branch}\` from \`${r.baseBranch}\`.`,
   ];
   const says = (ref: string) => new RegExp(`\\b(?:fix|fixes|fixed|close|closes|closed|resolve|resolves|resolved)\\s+${escapeRe(ref)}(?![\\w-])`, 'i').test(text);
   if (r.closes && /^[A-Za-z0-9][A-Za-z0-9-]{0,40}-\d{1,9}$/.test(r.closes) && !says(r.closes)) lines.push('', `Fixes ${r.closes}`);
@@ -695,7 +705,7 @@ export function parseTurns(raw: unknown): TurnDto[] {
       log: tail(o.log, LIMITS.turnLog),
       startedAt: typeof o.startedAt === 'string' ? o.startedAt : null,
       finishedAt: typeof o.finishedAt === 'string' ? o.finishedAt : null,
-      ...(typeof o.model === 'string' && o.model && [...CREW_MODEL_CHOICES['claude-code'], ...CREW_MODEL_CHOICES.codex].includes(o.model as never) ? { model: o.model as CrewModel } : {}),
+      ...(typeof o.model === 'string' && o.model && Object.values(CREW_MODEL_CHOICES).some((c) => (c as readonly string[]).includes(o.model as string)) ? { model: o.model as CrewModel } : {}),
     });
   }
   return out.slice(-LIMITS.followUps);
@@ -720,8 +730,8 @@ export function crewShouldStart(category: string, triage: boolean): boolean {
 // ---------- Gasto ----------
 
 /**
- * Lo que gastó una ronda del agente. Claude Code informa el costo al terminar (total_cost_usd); Codex solo informa
- * los tokens, y el costo se estima con CODEX_USD_PER_MTOK (estimated: true).
+ * Lo que gastó una ronda del agente. Claude Code informa el costo al terminar (total_cost_usd); Codex y Gemini CLI
+ * solo informan los tokens, y el costo se estima con un precio de referencia (estimated: true).
  */
 export interface RunUsage {
   costUsd: number;
@@ -733,6 +743,12 @@ export interface RunUsage {
 /** Precio de referencia para estimar lo que gasta Codex: dólares por millón de tokens (entrada y salida juntas). */
 export const CODEX_USD_PER_MTOK = 5;
 
+/**
+ * Precios de referencia para estimar lo que gasta Gemini CLI, en dólares por millón de tokens: los de lista de Gemini
+ * 3 Pro (hasta 200.000 tokens de entrada) en la API de Gemini. Con Flash la estimación queda por arriba.
+ */
+export const GEMINI_USD_PER_MTOK = { input: 2, output: 12 } as const;
+
 /** Tope mensual más alto que se acepta, en dólares. */
 export const SPEND_LIMIT_MAX_USD = 100_000;
 
@@ -742,7 +758,7 @@ export interface SpendDto {
   limitUsd: number | null;
   /** Lo gastado desde el primer día del mes (UTC), en dólares. */
   spentUsd: number;
-  /** Parte de lo gastado es una estimación (rondas de Codex). */
+  /** Parte de lo gastado es una estimación (rondas de Codex o Gemini CLI). */
   estimated: boolean;
   /** Llegó al tope: no arrancan tareas ni seguimientos nuevos hasta el mes que viene o hasta subirlo. */
   reached: boolean;
@@ -787,6 +803,20 @@ export function codexUsage(log: string): RunUsage | null {
   const tokens = Number(last.replace(/[,.]/g, ''));
   if (!Number.isFinite(tokens) || tokens <= 0) return null;
   return { costUsd: (tokens * CODEX_USD_PER_MTOK) / 1_000_000, inputTokens: tokens, outputTokens: 0, estimated: true };
+}
+
+/**
+ * El uso que deja Gemini CLI (usage.json, escrito por gemini-fmt.cjs con los tokens de su evento result), con el
+ * costo estimado. null si no tiene la forma esperada o no gastó nada.
+ */
+export function geminiUsage(raw: unknown): RunUsage | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const input = Math.floor(nonNeg(r.inputTokens));
+  const output = Math.floor(nonNeg(r.outputTokens));
+  if (!input && !output) return null;
+  const usd = (input * GEMINI_USD_PER_MTOK.input + output * GEMINI_USD_PER_MTOK.output) / 1_000_000;
+  return { costUsd: Math.min(usd, SPEND_LIMIT_MAX_USD), inputTokens: input, outputTokens: output, estimated: true };
 }
 
 /** Dólares a micro-dólares (como se guarda el costo de cada ronda). */

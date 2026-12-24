@@ -80,3 +80,63 @@ export const CUE_SOUND_GAP_MS = 3000;
 export function mayPlayCue(lastPlayedAt: number, now: number): boolean {
   return now - lastPlayedAt >= CUE_SOUND_GAP_MS;
 }
+
+/**
+ * Tono por chat, como "Notificaciones personalizadas" de WhatsApp en el teléfono: cada chat puede sonar distinto, o
+ * no sonar (sin silenciarlo: sigue contando no leídos y avisando en el ícono). También es de este navegador.
+ */
+export const CHAT_TONES = ['default', 'chime', 'pop', 'bell', 'ping', 'none'] as const;
+export type ChatTone = (typeof CHAT_TONES)[number];
+
+export const CHAT_TONES_KEY = 'zs.wa.tones';
+
+/** Chats con tono propio que se recuerdan: los más viejos se olvidan primero. */
+const TONES_MAX = 500;
+
+export function isChatTone(v: unknown): v is ChatTone {
+  return typeof v === 'string' && (CHAT_TONES as readonly string[]).includes(v);
+}
+
+/** Lo guardado → { chat: tono } (solo los que no son el de siempre). Lo roto o desconocido se ignora. */
+export function parseChatTones(raw: string | null | undefined): Record<string, ChatTone> {
+  if (!raw) return {};
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return {};
+  }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  const out: Record<string, ChatTone> = {};
+  for (const [id, tone] of Object.entries(v as Record<string, unknown>)) {
+    if (id && id.length <= 120 && isChatTone(tone) && tone !== 'default') out[id] = tone;
+  }
+  return out;
+}
+
+/** El tono de un chat (el de siempre si no eligió otro). */
+export function chatToneOf(tones: Readonly<Record<string, ChatTone>>, id: string): ChatTone {
+  return tones[id] ?? 'default';
+}
+
+/** Cambia el tono de un chat y devuelve lo que se guarda (null: no queda nada guardado). */
+export function withChatTone(tones: Readonly<Record<string, ChatTone>>, id: string, tone: ChatTone): string | null {
+  const next: Record<string, ChatTone> = { ...tones };
+  delete next[id];
+  if (tone !== 'default') next[id] = tone;
+  const ids = Object.keys(next);
+  for (const old of ids.slice(0, Math.max(0, ids.length - TONES_MAX))) delete next[old];
+  return Object.keys(next).length ? JSON.stringify(next) : null;
+}
+
+/**
+ * Qué tono suena para los chats que recibieron algo: el del primero que tenga uno (en el orden de la lista). Si
+ * todos están en "Ninguno", null: no suena.
+ */
+export function cueToneFor(fresh: readonly string[], tones: Readonly<Record<string, ChatTone>>): Exclude<ChatTone, 'none'> | null {
+  for (const id of fresh) {
+    const tone = chatToneOf(tones, id);
+    if (tone !== 'none') return tone;
+  }
+  return null;
+}

@@ -1,7 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { badgeText, CUE_SOUND_KEY, cueSoundOn, mayPlayCue, newMessageChats, type CueMemory, type CueRow } from '@/lib/wa-message-cue';
+import {
+  badgeText,
+  CHAT_TONES_KEY,
+  chatToneOf,
+  CUE_SOUND_KEY,
+  cueSoundOn,
+  cueToneFor,
+  mayPlayCue,
+  newMessageChats,
+  parseChatTones,
+  withChatTone,
+  type ChatTone,
+  type CueMemory,
+  type CueRow,
+} from '@/lib/wa-message-cue';
 
 /**
  * Lines e Inbox: el aviso de mensaje nuevo con la pestaña en segundo plano, como en WhatsApp Web (lib/wa-message-cue.ts).
@@ -19,9 +33,34 @@ const BADGE_FILL = '#e5484d';
 let audio: AudioContext | null = null;
 let lastPlayed = 0;
 
-/** Dos notas cortas y suaves, generadas acá (sin archivo de audio). */
-export function playMessageCue(now = Date.now()): boolean {
-  if (!mayPlayCue(lastPlayed, now)) return false;
+/** Una nota: frecuencia (Hz), cuándo empieza (s), cuánto dura (s), volumen y forma de onda. */
+type Note = [freq: number, offset: number, length: number, peak: number, wave: OscillatorType];
+
+/** Cada tono son notas cortas generadas acá (sin archivos de audio). 'default' es el de siempre: dos notas suaves. */
+const TONE_NOTES: Record<Exclude<ChatTone, 'none'>, Note[]> = {
+  default: [
+    [880, 0, 0.22, 0.12, 'sine'],
+    [1174.66, 0.1, 0.22, 0.12, 'sine'],
+  ],
+  chime: [
+    [1318.51, 0, 0.2, 0.1, 'sine'],
+    [1567.98, 0.09, 0.2, 0.1, 'sine'],
+    [2093, 0.18, 0.3, 0.09, 'sine'],
+  ],
+  pop: [[620, 0, 0.09, 0.16, 'triangle']],
+  bell: [
+    [1046.5, 0, 0.7, 0.11, 'sine'],
+    [2093, 0, 0.45, 0.04, 'sine'],
+  ],
+  ping: [[1760, 0, 0.16, 0.1, 'sine']],
+};
+
+/**
+ * Suena el tono (el de siempre si no se dice otro). Una ráfaga suena una vez (lib/wa-message-cue.ts → mayPlayCue);
+ * `preview` (al elegir un tono) suena siempre.
+ */
+export function playMessageCue(now = Date.now(), tone: Exclude<ChatTone, 'none'> = 'default', preview = false): boolean {
+  if (!preview && !mayPlayCue(lastPlayed, now)) return false;
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctx) return false;
   try {
@@ -29,26 +68,61 @@ export function playMessageCue(now = Date.now()): boolean {
     // Hasta el primer clic o tecla el navegador lo deja en pausa: se intenta igual, sin romper nada si no deja.
     if (audio.state === 'suspended') void audio.resume().catch(() => undefined);
     const t0 = audio.currentTime;
-    [
-      [880, 0],
-      [1174.66, 0.1],
-    ].forEach(([freq, offset]) => {
-      const osc = audio!.createOscillator();
-      const gain = audio!.createGain();
-      osc.type = 'sine';
+    for (const [freq, offset, length, peak, wave] of TONE_NOTES[tone] ?? TONE_NOTES.default) {
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = wave;
       osc.frequency.value = freq;
       gain.gain.setValueAtTime(0.0001, t0 + offset);
-      gain.gain.exponentialRampToValueAtTime(0.12, t0 + offset + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + offset + 0.22);
-      osc.connect(gain).connect(audio!.destination);
+      gain.gain.exponentialRampToValueAtTime(peak, t0 + offset + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + offset + length);
+      osc.connect(gain).connect(audio.destination);
       osc.start(t0 + offset);
-      osc.stop(t0 + offset + 0.24);
-    });
-    lastPlayed = now;
+      osc.stop(t0 + offset + length + 0.02);
+    }
+    if (!preview) lastPlayed = now;
     return true;
   } catch {
     return false;
   }
+}
+
+function readTones(): Record<string, ChatTone> {
+  try {
+    return parseChatTones(window.localStorage.getItem(CHAT_TONES_KEY));
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * El tono de un chat en este navegador: [tono, cambiar]. Hasta montar vale el de siempre (igual que el servidor).
+ * Se mantiene al día entre pestañas.
+ */
+export function useChatTone(id: string): [ChatTone, (tone: ChatTone) => void] {
+  const [tone, setTone] = useState<ChatTone>('default');
+  useEffect(() => {
+    setTone(chatToneOf(readTones(), id));
+    const sync = (e: StorageEvent) => {
+      if (e.key === CHAT_TONES_KEY) setTone(chatToneOf(readTones(), id));
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, [id]);
+  const set = useCallback(
+    (next: ChatTone) => {
+      setTone(next);
+      try {
+        const saved = withChatTone(readTones(), id, next);
+        if (saved) window.localStorage.setItem(CHAT_TONES_KEY, saved);
+        else window.localStorage.removeItem(CHAT_TONES_KEY);
+      } catch {
+        // Sin almacenamiento (modo privado estricto): vale para esta visita.
+      }
+    },
+    [id],
+  );
+  return [tone, set];
 }
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
@@ -167,7 +241,9 @@ export function useMessageCue({ rows, unread, openId }: { rows: readonly CueRow[
     memory.current = res.memory;
     const watching = document.visibilityState === 'visible' && document.hasFocus();
     const fresh = res.fresh.filter((id) => !(watching && id === open.current));
-    if (fresh.length && readSound()) playMessageCue();
+    // El tono del primero que llegó (cada chat puede tener el suyo, o ninguno).
+    const tone = fresh.length && readSound() ? cueToneFor(fresh, readTones()) : null;
+    if (tone) playMessageCue(Date.now(), tone);
   }, [rows]);
 
   useEffect(() => {

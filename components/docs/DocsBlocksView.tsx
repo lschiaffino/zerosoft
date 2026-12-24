@@ -4,6 +4,8 @@ import { normalizeColWidths, TABLE_DEFAULT_COL_WIDTH } from '@/lib/docs-table-op
 import { normalizeDatabase } from '@/lib/docs-database';
 import { dbKey } from '@/lib/docs-db-compute';
 import { buildToc } from '@/lib/docs-toc';
+import { highlightCodeHtml } from '@/lib/docs-code-highlight';
+import { flatText } from '@/lib/docs-marks';
 import { docsFileHref, formatFileSize } from '@/lib/docs-files';
 import { blocksToTree, isToggleBlock, type DocsBlockNode } from '@/lib/docs-blocks';
 import { DocsBoardPreview } from './DocsBoardEmbed';
@@ -115,7 +117,8 @@ export default function DocsBlocksView({
         }
         return (
           <pre key={b.id}>
-            <code dangerouslySetInnerHTML={{ __html: b.content }} />
+            {/* Con colores de sintaxis: el texto plano del bloque, vuelto a escapar token por token. */}
+            <code dangerouslySetInnerHTML={{ __html: highlightCodeHtml(flatText(b.content), b.language) }} />
           </pre>
         );
       case 'divider':

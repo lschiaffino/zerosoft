@@ -322,7 +322,7 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
         </div>
         <div>
           <dt>{t('task.agent')}</dt>
-          <dd>
+          <dd data-testid="crew-task-agent" data-agent={task.agent}>
             {t(`agent.${task.agent}`)}
             {task.model ? (
               <span data-testid="crew-task-model" data-model={task.model}>

@@ -66,3 +66,7 @@
 .gr-drafts-text .gr-row-draft { font-weight: 600; color: var(--ok-ink, var(--ink)); }
 .gr-drafts-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .gr-drafts-error .ui-error { margin: 0; }
+
+/* Enviados (/app/lines/sent, components/groups/LinesSent.tsx): la misma fila; "Vos:" y "Espera respuesta" en texto. */
+.gr-drafts-text .gr-sent-you { font-weight: 500; color: var(--ink-3); }
+.gr-sent-awaiting { color: var(--ink-2); font-size: 0.75rem; white-space: nowrap; }

@@ -1171,6 +1171,17 @@
     "deleted": "This message was deleted.",
     "attachment": "Attachment: {name}",
     "revoked": "{name} stopped sharing this conversation with you.",
-    "attachmentTooBig": "{size} · too large to open here, ask {name}"
+    "attachmentTooBig": "{size} · too large to open here, ask {name}",
+    "ownerOrderOn": "View as the sharer organizes it",
+    "ownerOrderOff": "Back to my own order",
+    "ownerOrderHelp": "What each person has pinned comes first, with the folder they keep it in. Only for the conversations they shared with you.",
+    "ownerPinned": "Pinned by {name}",
+    "ownerFolders": "{n, plural, one {Folder} other {Folders}}: {names}",
+    "ownerCopy": "Copy to my own order to change it",
+    "ownerCopied": "Done: your order now matches the sharer's. Change it whenever you want, theirs stays as it is.",
+    "pinMine": "Pin {name} in my order",
+    "unpinMine": "Unpin {name} from my order",
+    "pinMineShort": "Pin for me",
+    "unpinMineShort": "Unpin"
   }
 }

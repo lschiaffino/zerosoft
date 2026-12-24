@@ -9,7 +9,20 @@
     "tasks": "Tarefas",
     "templates": "Modelos",
     "contacts": "Contatos",
-    "drafts": "Rascunhos"
+    "drafts": "Rascunhos",
+    "sent": "Enviados"
+  },
+  "sent": {
+    "pageTitle": "Enviados",
+    "desc": "As conversas em que você escreveu pelo zerosoft, da mensagem mais recente para a mais antiga. Envios em massa, a IA e o que foi enviado pelo celular não aparecem.",
+    "you": "Você:",
+    "attachment": "Anexo",
+    "awaitingReply": "Aguarda resposta",
+    "openLabel": "Abrir a conversa com {name}",
+    "error": "Não foi possível carregar as conversas em que você escreveu.",
+    "emptyTitle": "Nada enviado ainda",
+    "emptyBody": "As conversas em que você escreve aparecem aqui, da mais recente para a mais antiga, para acompanhar.",
+    "emptyAction": "Ir para as conversas"
   },
   "drafts": {
     "pageTitle": "Rascunhos",
@@ -1424,12 +1437,25 @@
     "exampleVar": "empresa",
     "exampleSuffix": "Suporte"
   },
+  "cover": {
+    "label": "Organização de {name}",
+    "enter": "Ver como {name} organiza",
+    "exit": "Voltar para a minha organização",
+    "banner": "Você está vendo esta linha como {name} organiza hoje: as listas e as pastas dessa pessoa, só para leitura. Para filtrar, mover ou editar do seu jeito, faça a sua cópia: a de {name} continua igual.",
+    "views": "Listas de {name}",
+    "folders": "Pastas de {name}",
+    "readOnly": "Lista de {name}, só leitura.",
+    "copy": "Copiar para as minhas listas",
+    "copied": "Você copiou {name} para as suas listas.",
+    "copyAll": "Fazer a minha cópia para mudar",
+    "copiedAll": "A sua cópia da organização de {name} está pronta: {lists, plural, =0 {nenhuma lista nova} one {# lista} other {# listas}} e {folders, plural, =0 {nenhuma pasta} one {# pasta} other {# pastas}}. São suas: mude o que quiser, a organização de {name} não é alterada."
+  },
   "lists": {
     "sidebar": "Listas salvas",
     "pick": "Lista salva",
     "allChats": "Todos os chats",
     "sharedTag": "Compartilhada com o time",
-    "privateTag": "Só você",
+    "privateTag": "Privada",
     "saveChanges": "Salvar mudanças",
     "rename": "Renomear",
     "moreFilters": "Mais filtros",
@@ -1447,7 +1473,7 @@
     "name": "Nome da lista",
     "namePlaceholder": "Clientes Pro esperando",
     "shared": "Compartilhar com o time",
-    "saveHelp": "Salva a busca e todos os filtros que estão ativos agora. A lista aparece na barra lateral e no ⌘K, e serve como audiência de um envio em massa.",
+    "saveHelp": "Salva a busca e todos os filtros que estão ativos agora. A lista aparece na barra lateral e no ⌘K, e serve como audiência de um envio em massa. Se você tem uma linha no seu nome, quem tem acesso a essa linha pode ver as suas listas privadas que não são de outra linha, para cobrir você, sem poder mudá-las.",
     "broadcast": "Envio em massa"
   },
   "tasks": {
@@ -1916,6 +1942,19 @@
     "action": "Ir para a caixa"
   },
   "wa": {
+    "tone": {
+      "label": "Tom de notificação",
+      "help": "Toca quando chega uma mensagem aqui com a aba em segundo plano. Só neste navegador.",
+      "mutedHelp": "Esta conversa está silenciada: não toca até você reativar os avisos.",
+      "tones": {
+        "default": "Padrão",
+        "chime": "Sininhos",
+        "pop": "Pop",
+        "bell": "Sino",
+        "ping": "Ping",
+        "none": "Nenhum (sem som, sem silenciar)"
+      }
+    },
     "exports": {
       "title": "Exportações agendadas",
       "introLines": "Um CSV de conversas, tickets ou tarefas por e-mail todo dia, semana ou mês. Cada pessoa recebe o que vê no Lines no momento do envio.",

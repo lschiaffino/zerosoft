@@ -522,7 +522,9 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
           // Las tildes no vuelven atrás (llega "entregado" después de "leído").
           const rank = "CASE status WHEN 'read' THEN 3 WHEN 'delivered' THEN 2 WHEN 'sent' THEN 1 ELSE 0 END";
           const next = { sent: 1, delivered: 2, read: 3, failed: 0 }[e.status] ?? 0;
-          const guard = e.status === 'failed' ? "status IN ('', 'sent')" : `${rank} < ${next}`;
+          // Un "error" de WhatsApp después de que el servidor aceptó el mensaje no lo vuelve no enviado: en un grupo
+          // llega si falla la entrega a un solo participante, y el mensaje salió (lib/wa-ack.ts).
+          const guard = e.status === 'failed' ? "status = ''" : `${rank} < ${next}`;
           // La hora de cada estado queda en meta.ack, en la misma escritura (Info del mensaje de un 1:1, lib/inbox/wa-receipts.ts).
           const ticked = await db
             .prepare(

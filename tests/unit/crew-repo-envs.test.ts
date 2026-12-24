@@ -24,11 +24,11 @@ async function finish(id: string) {
 
 describe('Crew: entornos de los repos', () => {
   it('run.sh corre la preparación después de restaurar y antes del agente, sin la clave y con tope', () => {
-    for (const agent of ['claude-code', 'codex'] as const) {
+    for (const agent of ['claude-code', 'codex', 'gemini'] as const) {
       const run = runScript(agent);
       const setup = run.indexOf('setup.sh');
       expect(setup).toBeGreaterThan(run.indexOf('restore.cjs'));
-      expect(setup).toBeLessThan(run.indexOf(agent === 'codex' ? 'codex exec' : 'claude -p'));
+      expect(setup).toBeLessThan(run.indexOf(agent === 'codex' ? 'codex exec' : agent === 'gemini' ? 'gemini -p' : 'claude -p'));
       expect(run).toContain('env -u ANTHROPIC_API_KEY -u OPENAI_API_KEY');
       expect(run).toContain(`timeout ${LIMITS.setupMinutes * 60} bash`);
       expect(run).toContain('exit 92');
