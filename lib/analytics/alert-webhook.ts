@@ -1,7 +1,8 @@
 /**
  * Entrega de alertas de Pulse a un webhook: un Incoming Webhook de Slack, un
- * webhook de Discord o cualquier URL que reciba JSON (Teams con Workflows,
- * Zapier, Make, un servidor propio). Una URL por alerta, guardada cifrada; al
+ * webhook de Discord, un webhook de Microsoft Teams (Workflows o el Incoming
+ * Webhook viejo) o cualquier URL que reciba JSON (Zapier, Make, un servidor
+ * propio). Una URL por alerta, guardada cifrada; al
  * cliente solo llega el tipo y una pista enmascarada.
  *
  * Con PULSE_ALERT_WEBHOOK_FAKE=1 nada sale a internet: las entregas quedan en
@@ -10,16 +11,24 @@
  */
 import { safeFetch, UnsafeUrlError, assertPublicUrl } from '../safe-fetch';
 
-export type AlertWebhookKind = 'slack' | 'discord' | 'generic';
+export type AlertWebhookKind = 'slack' | 'discord' | 'teams' | 'generic';
 
 export const ALERT_WEBHOOK_MAX = 1000;
 
-/** Qué formato espera la URL: Slack y Discord tienen el suyo; el resto recibe el JSON completo. */
+/**
+ * Qué formato espera la URL: Slack, Discord y Teams tienen el suyo; el resto
+ * recibe el JSON completo. Teams: el disparador "When a Teams webhook request
+ * is received" de Workflows (Power Automate, en logic.azure.com o en
+ * environment.api.powerplatform.com) y el Incoming Webhook viejo
+ * (webhook.office.com).
+ */
 export function alertWebhookKind(raw: string): AlertWebhookKind {
   try {
     const u = new URL(raw);
     if (u.hostname === 'hooks.slack.com') return 'slack';
     if (/^(?:canary\.|ptb\.)?discord(?:app)?\.com$/.test(u.hostname) && u.pathname.startsWith('/api/webhooks/')) return 'discord';
+    if ((u.hostname.endsWith('.logic.azure.com') || u.hostname.endsWith('.api.powerplatform.com')) && u.pathname.includes('/workflows/')) return 'teams';
+    if ((u.hostname === 'webhook.office.com' || u.hostname.endsWith('.webhook.office.com')) && u.pathname.startsWith('/webhookb2/')) return 'teams';
   } catch {
     // cae a generic; la validación ya la rechazó antes
   }
@@ -75,7 +84,7 @@ export interface AlertWebhookPayload {
   sentAt: string;
 }
 
-/** El cuerpo según el destino. Slack y Discord muestran el texto con un link; el resto recibe todo. */
+/** El cuerpo según el destino. Slack, Discord y Teams muestran el texto con un link; el resto recibe todo. */
 export function alertWebhookBody(kind: AlertWebhookKind, p: AlertWebhookPayload): Record<string, unknown> {
   if (kind === 'slack') {
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -84,6 +93,26 @@ export function alertWebhookBody(kind: AlertWebhookKind, p: AlertWebhookPayload)
   if (kind === 'discord') {
     // Sin menciones: un nombre de insight con @everyone no debe llamar a todo el canal.
     return { content: `${p.text}\n${p.insight.url}`.slice(0, 2000), allowed_mentions: { parse: [] } };
+  }
+  if (kind === 'teams') {
+    // Tarjeta adaptable dentro de un mensaje: es lo que publica la plantilla de Workflows
+    // ("Post to a channel when a webhook request is received") y lo que acepta el Incoming Webhook.
+    return {
+      type: 'message',
+      attachments: [
+        {
+          contentType: 'application/vnd.microsoft.card.adaptive',
+          contentUrl: null,
+          content: {
+            $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+            type: 'AdaptiveCard',
+            version: '1.4',
+            body: [{ type: 'TextBlock', text: p.text.slice(0, 2000), wrap: true }],
+            actions: [{ type: 'Action.OpenUrl', title: (p.insight.name || p.alert.name).slice(0, 100), url: p.insight.url }],
+          },
+        },
+      ],
+    };
   }
   return { ...p };
 }

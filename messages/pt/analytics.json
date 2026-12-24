@@ -1025,7 +1025,7 @@
     "webhook": "Webhook",
     "webhookNew": "URL de webhook (opcional)",
     "webhookTitle": "Webhook de \"{name}\"",
-    "webhookHelp": "Cole a URL de um webhook do Slack ou do Discord, ou qualquer URL https que receba JSON. Ela recebe uma mensagem cada vez que o alerta começa a disparar.",
+    "webhookHelp": "Cole a URL de um webhook do Slack, do Discord ou do Microsoft Teams, ou qualquer URL https que receba JSON. Ela recebe uma mensagem cada vez que o alerta começa a disparar. No Teams, crie com Workflows: \"Post to a channel when a webhook request is received\".",
     "webhookNone": "Este alerta ainda não tem webhook.",
     "webhookCurrent": "Avisa no {kind}: {hint}.",
     "webhookUrl": "URL do webhook",
@@ -1033,6 +1033,7 @@
     "webhookKinds": {
       "slack": "Slack",
       "discord": "Discord",
+      "teams": "Microsoft Teams",
       "generic": "Webhook"
     },
     "webhookTest": "Enviar teste",
