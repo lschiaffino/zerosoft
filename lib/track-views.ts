@@ -8,7 +8,7 @@
  */
 import type { TrackIssueWithStatus } from './track-data';
 import { FOCUS_KEYS, focusKey } from './track-focus';
-import { searchTerms } from './track-search-text';
+import { searchGlob, searchTerms } from './track-search-text';
 
 // ---------- Display properties ----------
 
@@ -175,26 +175,27 @@ export function likeContains(value: string): string {
 const DESCRIPTION_MATCH = `(
   EXISTS (
     SELECT 1 FROM json_each(CASE WHEN json_valid(i.description) THEN CASE WHEN json_type(i.description) = 'array' THEN i.description ELSE '[]' END ELSE '[]' END) d
-    WHERE (CASE WHEN d.type = 'object' THEN json_extract(d.value, '$.text') END) LIKE ? ESCAPE '\\'
+    WHERE (CASE WHEN d.type = 'object' THEN json_extract(d.value, '$.text') END) GLOB ?
   )
-  OR (CASE WHEN json_valid(i.description) THEN 0 ELSE i.description LIKE ? ESCAPE '\\' END)
+  OR (CASE WHEN json_valid(i.description) THEN 0 ELSE i.description GLOB ? END)
 )`;
 
 /**
- * Filtro de búsqueda: título, identificador, descripción y comentarios.
+ * Filtro de búsqueda: título, identificador, descripción y comentarios, sin distinguir acentos ni mayúsculas.
  * Devuelve null si la búsqueda está vacía.
  */
 export function issueSearchClause(q: string | undefined): { sql: string; args: string[] } | null {
   // Cada palabra tiene que estar en el issue, en cualquier orden y en cualquier parte (lib/track-search-text).
   const terms = searchTerms(q);
   if (!terms.length) return null;
-  const one = `(i.title LIKE ? ESCAPE '\\' OR i.identifier LIKE ? ESCAPE '\\' OR ${DESCRIPTION_MATCH}
-      OR EXISTS (SELECT 1 FROM track_issue_comments cm WHERE cm.issue_id = i.id AND cm.body LIKE ? ESCAPE '\\'))`;
+  // GLOB con una clase por letra (searchGlob): no distingue acentos ni mayúsculas, en una sola pasada.
+  const one = `(i.title GLOB ? OR i.identifier LIKE ? ESCAPE '\\' OR ${DESCRIPTION_MATCH}
+      OR EXISTS (SELECT 1 FROM track_issue_comments cm WHERE cm.issue_id = i.id AND cm.body GLOB ?))`;
   return {
     sql: terms.length === 1 ? one : `(${terms.map(() => one).join(' AND ')})`,
     args: terms.flatMap((term) => {
-      const like = likeContains(term);
-      return [like, like, like, like, like];
+      const glob = searchGlob(term);
+      return [glob, likeContains(term), glob, glob, glob];
     }),
   };
 }
@@ -210,10 +211,10 @@ export function issueSearchRank(q: string | undefined): { sql: string; args: str
   if (!needle || !terms.length) return { sql: '', args: [] };
   const prefix = `${escapeLike(needle)}%`;
   return {
-    sql: `CASE WHEN UPPER(i.identifier) = UPPER(?) THEN 0 WHEN UPPER(i.identifier) LIKE UPPER(?) ESCAPE '\\' THEN 1 WHEN i.title LIKE ? ESCAPE '\\' THEN 2 WHEN ${terms
-      .map(() => "i.title LIKE ? ESCAPE '\\'")
+    sql: `CASE WHEN UPPER(i.identifier) = UPPER(?) THEN 0 WHEN UPPER(i.identifier) LIKE UPPER(?) ESCAPE '\\' THEN 1 WHEN i.title GLOB ? THEN 2 WHEN ${terms
+      .map(() => 'i.title GLOB ?')
       .join(' AND ')} THEN 3 ELSE 4 END, `,
-    args: [needle, prefix, prefix, ...terms.map(likeContains)],
+    args: [needle, prefix, searchGlob(needle, 'prefix'), ...terms.map((t) => searchGlob(t))],
   };
 }
 
