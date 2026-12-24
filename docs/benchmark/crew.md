@@ -48,7 +48,7 @@ App nueva **Crew** (en vista previa interna: `coming_soon`, solo el staff la abr
   correr el agente); el PR sale del servidor. La clave del modelo es solo para Crew. Toda salida pasa por `redact()`.
 - **Base**: se escribe al crear, al arrancar, al terminar y al abrir el PR. Nada por tick.
 
-Qué falta para que corra de verdad en producción: `CREW_ANTHROPIC_API_KEY` (o `CREW_OPENAI_API_KEY`) en Vercel. El
+Qué falta para que corra de verdad en producción: `CREW_ANTHROPIC_API_KEY` (o `CREW_OPENAI_API_KEY`, o desde el 2026-12-23 `CREW_GEMINI_API_KEY`) en Vercel. El
 Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no deja crear tareas.
 
 ## Mejoras diarias
@@ -139,6 +139,20 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   medio de la sesión; acá es por ronda y de una lista. Falta: más agentes (OpenCode, Gemini CLI) y el nivel de
   esfuerzo de Claude Code.
 
+- **2026-12-23 · Gemini CLI como tercer agente.** El diálogo de tarea nueva ofrece **Gemini CLI** (`@google/gemini-cli`)
+  además de Claude Code y Codex, con su modelo: Pro, Flash o Flash-Lite (los alias de su CLI, `--model`, que apuntan
+  al más nuevo de cada uno). Corre en la misma VM y rama que los otros, sin preguntar (`--approval-mode=yolo`, como
+  `--dangerously-skip-permissions` y `--full-auto`) y con stdin cerrado. La clave es de la Gemini API (`GEMINI_API_KEY`):
+  la propia del workspace (proveedor `google`, `AIza…`, cifrada como las otras, en Ajustes de Crew) o
+  `CREW_GEMINI_API_KEY` del servidor; entra a `knownSecrets()` para `redact()` y se saca del entorno de la preparación
+  del repo. `gemini-fmt.cjs` pasa su stream-json a líneas (junta el texto que llega en pedazos, muestra cada herramienta
+  y los errores) y deja los tokens del evento `result` en `usage.json`. Gemini no informa el costo: se estima con
+  `GEMINI_USD_PER_MTOK` (precios de lista de Gemini 3 Pro, 2 y 12 dólares por millón de tokens de entrada y salida) y
+  cuenta como estimación en el gasto del mes. Sin tope duro dentro de la ronda (como Codex): el tope frena la ronda
+  siguiente. Base: nada nuevo (la columna `agent` ya existía). Diferencia con Orca: Orca corre cualquier CLI; acá cada
+  agente necesita su script, su traductor de salida y su forma de medir el gasto. Falta: OpenCode, Cursor CLI y Amp,
+  y probarlo contra una VM de verdad con una clave real (los e2e usan el corredor falso).
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
@@ -150,7 +164,8 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
    Pendiente: arrancar desde un comentario en el issue (va con los bots, punto 13).
 5. ~~Aviso cuando termina o te necesita~~ (hecho el 2026-12-19: bandeja de la suite y push del navegador).
    Pendiente: WhatsApp a vos mismo como Fleet.
-6. **Más agentes** (OpenCode, Gemini CLI, Cursor CLI, Amp). Elegir modelo por tarea: hecho el 2026-12-22.
+6. **Más agentes**: Gemini CLI hecho el 2026-12-23. Faltan OpenCode, Cursor CLI y Amp. Elegir modelo por tarea: hecho
+   el 2026-12-22.
 7. ~~Mensaje de commit y descripción del PR redactados desde el diff~~ (hecho el 2026-12-21). Pendiente: usar la
    clave propia del workspace.
 8. **Terminal interactiva** (escribirle al agente o correr comandos en la VM mientras vive).

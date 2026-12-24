@@ -19,12 +19,12 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
  * Crew contra Orca (Stably AI, github.com/stablyai/orca, MIT), el IDE de escritorio para correr muchos agentes de
  * código en paralelo, cada uno en su worktree. También se miraron Conductor (Mac, agentes en worktrees) y los
  * background agents de Cursor (agentes en VMs en la nube que abren PRs), que es lo más cercano a Crew por correr en
- * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-20.
+ * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-23.
  */
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-22',
+  lastReviewed: '2026-12-23',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -41,13 +41,17 @@ const parity: ProductParity = {
     row('own-branch', 'tasks', ['Each agent on its own branch', 'Cada agente en su propia rama', 'Cada agente no seu próprio branch'], 'have', { weight: 2 }),
     row('agents-supported', 'tasks', ['Choice of coding agent', 'Elegir el agente de código', 'Escolher o agente de código'], 'partial', {
       weight: 2,
-      detail: ['Claude Code and Codex. Orca runs any CLI agent (Grok, Cursor, Copilot, OpenCode, Amp and more)', 'Claude Code y Codex. Orca corre cualquier agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp y más)', 'Claude Code e Codex. O Orca roda qualquer agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp e mais)'],
+      detail: [
+        'Claude Code, Codex and Gemini CLI. Orca runs any CLI agent (Grok, Cursor, Copilot, OpenCode, Amp and more)',
+        'Claude Code, Codex y Gemini CLI. Orca corre cualquier agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp y más)',
+        'Claude Code, Codex e Gemini CLI. O Orca roda qualquer agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp e mais)',
+      ],
     }),
     row('model-per-task', 'tasks', ['Pick the model for each task', 'Elegir el modelo de cada tarea', 'Escolher o modelo de cada tarefa'], 'have', {
       detail: [
-        'Opus, Sonnet or Haiku for Claude Code, the reasoning level for Codex; each follow-up can switch it',
-        'Opus, Sonnet o Haiku para Claude Code, el nivel de razonamiento para Codex; cada seguimiento lo puede cambiar',
-        'Opus, Sonnet ou Haiku para Claude Code, o nível de raciocínio para Codex; cada acompanhamento pode trocar',
+        'Opus, Sonnet or Haiku for Claude Code, Pro, Flash or Flash-Lite for Gemini CLI, the reasoning level for Codex; each follow-up can switch it',
+        'Opus, Sonnet o Haiku para Claude Code, Pro, Flash o Flash-Lite para Gemini CLI, el nivel de razonamiento para Codex; cada seguimiento lo puede cambiar',
+        'Opus, Sonnet ou Haiku para Claude Code, Pro, Flash ou Flash-Lite para Gemini CLI, o nível de raciocínio para Codex; cada acompanhamento pode trocar',
       ],
     }),
     row('own-subscription', 'tasks', ['Use your own agent subscription', 'Usar tu propia suscripción del agente', 'Usar sua própria assinatura do agente'], 'missing', {
