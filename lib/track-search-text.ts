@@ -15,6 +15,35 @@ export function isSearchable(query: string): boolean {
   return query.length >= SEARCH_MIN_LENGTH;
 }
 
+/** Tope de palabras que se buscan por separado (cada una suma comparaciones a la consulta). */
+export const SEARCH_MAX_TERMS = 6;
+
+/**
+ * Las palabras de una búsqueda: cada una tiene que estar en el issue, en cualquier orden y en cualquier parte
+ * (ID, título, descripción o comentarios), como en Linear. Un texto entre comillas se busca tal cual, con sus
+ * espacios. Sin repetidas (sin distinguir mayúsculas) y hasta SEARCH_MAX_TERMS: pasado el tope, el resto se
+ * busca junto como una frase.
+ */
+export function searchTerms(raw: string | null | undefined): string[] {
+  const query = normalizeSearchQuery(raw);
+  if (!query) return [];
+  const found: string[] = [];
+  const re = /"([^"]+)"|(\S+)/g;
+  for (let m = re.exec(query); m; m = re.exec(query)) {
+    const term = (m[1] ?? m[2]).replace(/"/g, '').trim();
+    if (term) found.push(term);
+  }
+  const seen = new Set<string>();
+  const terms = found.filter((t) => {
+    const key = t.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  if (terms.length <= SEARCH_MAX_TERMS) return terms;
+  return [...terms.slice(0, SEARCH_MAX_TERMS - 1), terms.slice(SEARCH_MAX_TERMS - 1).join(' ')];
+}
+
 /**
  * Texto plano de la descripción de un issue. Se guarda como un array JSON de bloques `{ type, text }`; los datos
  * viejos pueden traer el texto crudo. Lo mismo que mira la búsqueda en SQL (lib/track-views DESCRIPTION_MATCH).
@@ -78,16 +107,30 @@ export type SearchMatch = 'identifier' | 'title' | 'description' | 'comment';
 
 /**
  * Dónde coincidió un issue, en el orden en que lo mostraría Linear: el ID, el título, la descripción y, si no,
- * un comentario (el texto del comentario lo trae el server aparte).
+ * un comentario (el texto del comentario lo trae el server aparte). Con varias palabras muestra la parte que
+ * explica el resultado: si alguna no está ni en el ID ni en el título, el extracto es de donde aparece esa
+ * (la descripción, o un comentario: ahí devuelve `term` para que el server busque el comentario).
  */
-export function matchIn(issue: { identifier: string; title: string; description: string | null }, needle: string): { where: SearchMatch; excerpt: Excerpt | null } | null {
-  const term = needle.trim();
-  if (!term) return null;
-  const has = (s: string) => new RegExp(escapeRegExp(term), 'i').test(s);
-  if (has(issue.identifier)) return { where: 'identifier', excerpt: null };
-  const title = excerptAround(issue.title, term, 200);
-  if (title) return { where: 'title', excerpt: title };
-  const body = excerptAround(descriptionPlainText(issue.description), term);
-  if (body) return { where: 'description', excerpt: body };
-  return null;
+export function matchIn(
+  issue: { identifier: string; title: string; description: string | null },
+  needle: string | readonly string[],
+): { where: SearchMatch; excerpt: Excerpt | null; term?: string } | null {
+  const terms = (typeof needle === 'string' ? [needle] : [...needle]).map((t) => t.trim()).filter(Boolean);
+  if (!terms.length) return null;
+  const has = (s: string, term: string) => new RegExp(escapeRegExp(term), 'i').test(s);
+  const outside = terms.filter((t) => !has(issue.identifier, t) && !has(issue.title, t));
+  if (!outside.length) {
+    const inTitle = terms.find((t) => has(issue.title, t));
+    if (!inTitle) return { where: 'identifier', excerpt: null };
+    // Una sola palabra que también es el ID: gana el ID, como antes.
+    if (terms.length === 1 && has(issue.identifier, terms[0])) return { where: 'identifier', excerpt: null };
+    return { where: 'title', excerpt: excerptAround(issue.title, inTitle, 200) };
+  }
+  const text = descriptionPlainText(issue.description);
+  for (const term of outside) {
+    const body = excerptAround(text, term);
+    if (body) return { where: 'description', excerpt: body };
+  }
+  // Una sola palabra que no está en el issue: el server decide si es un comentario.
+  return terms.length === 1 ? null : { where: 'comment', excerpt: null, term: outside[0] };
 }

@@ -8,7 +8,8 @@ Fecha: 2026-10-22. Revisado el 2026-10-25 (tanda de pulido) y el 2026-11-23 (par
 - Hecho: Assigned abre agrupado por Focus (lib/track-focus.ts). La misma regla ordena las páginas en la base y agrupa lo cargado, así los primeros grupos se llenan primero y los encabezados dicen el total real. "Bloquea" cuenta solo issues abiertos y que se pueden nombrar (su team, o uno que no es privado). Sin grupo Triage: en Track lo que está en triage no sale en las listas. Quien ya había elegido un agrupado lo conserva. Fila nueva de paridad `my-issues-focus`.
 - Hecho: en el teléfono la fila muestra prioridad e ID además de estado y título (la prioridad se ve y no se toca: se cambia en el issue).
 - Hecho: en pantallas de 1400 px o más el cycle muestra cifras, burn-up y carga por persona en un panel al lado de la lista (se cierra con el botón de arriba y se recuerda en el navegador); más angosto queda la pestaña Progress.
-- Pendiente, por impacto: (1) el resumen de Track (/app/track) es una tabla de teams, no una vista de trabajo; (2) la búsqueda no ordena por relevancia ni encuentra palabras parecidas.
+- Hecho: la búsqueda (Track › Search y la de cada lista) pide cada palabra por separado, en cualquier orden y en cualquier parte del issue; comillas para la frase tal cual; los que tienen las palabras en el título van primero. Hasta 6 palabras (lib/track-search-text.ts `searchTerms`); las mismas lecturas que antes.
+- Pendiente, por impacto: (1) el resumen de Track (/app/track) es una tabla de teams, no una vista de trabajo, y no se puede elegir en qué vista abre Track; (2) la búsqueda no encuentra palabras parecidas ni tolera errores de tipeo, y no distingue acentos fuera de ASCII.
 
 ## Revisión 2026-12-20: mirar las páginas, no la lista de funciones
 
