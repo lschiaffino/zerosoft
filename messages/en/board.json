@@ -645,6 +645,7 @@
       "nextBelow": "Sticky selected or typing: new sticky below",
       "nextDirection": "Sticky selected: new sticky in that direction",
       "minimap": "Show or hide the minimap",
+      "lockSelection": "Lock or unlock the selection (right-click a locked shape to unlock it)",
       "stopFollowing": "Stop following someone",
       "nextSlide": "Next slide",
       "prevSlide": "Previous slide",
