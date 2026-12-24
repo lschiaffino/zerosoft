@@ -41,6 +41,8 @@ export interface ScheduleTarget {
   replyAll?: boolean;
   /** Correo: quienes van en Cco (lo elegido en el campo de respuesta). */
   bcc?: string[];
+  /** Correo: el alias "Enviar como" desde el que sale (lo elegido en el campo de respuesta). */
+  from?: string;
 }
 
 /** Esperas que se ofrecen entre un mensaje y el siguiente, en segundos. */
@@ -155,7 +157,7 @@ export default function ScheduleDialog({ target, onClose, onDone }: { target: Sc
     const sendAt = at.toISOString();
     const r = editing
       ? await api<{ scheduled: ScheduledDto[] }>(`/api/inbox/scheduled/${target.edit![0].id}`, { method: 'PUT', json: { sendAt, parts: payload, stopOnReply: stop } })
-      : await api<{ scheduled: ScheduledDto[] }>('/api/inbox/scheduled', { method: 'POST', json: { threadId: target.threadId, sendAt, parts: payload, key: key.current, ...(target.replyAll === false ? { replyAll: false } : {}), ...(target.bcc?.length ? { bcc: target.bcc } : {}), ...(stop ? { stopOnReply: true } : {}) } });
+      : await api<{ scheduled: ScheduledDto[] }>('/api/inbox/scheduled', { method: 'POST', json: { threadId: target.threadId, sendAt, parts: payload, key: key.current, ...(target.replyAll === false ? { replyAll: false } : {}), ...(target.bcc?.length ? { bcc: target.bcc } : {}), ...(target.from ? { from: target.from } : {}), ...(stop ? { stopOnReply: true } : {}) } });
     setBusy(false);
     if (!r.ok) {
       setErr(te.has(r.data.error ?? '') ? te(r.data.error as string) : te('generic'));

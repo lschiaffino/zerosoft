@@ -2134,7 +2134,7 @@ export default function InboxApp(props: {
                 );
               } else if (info?.autoReminder) autoReminderToast(id, info.autoReminder);
             }}
-            onSendLater={(text, opts) => setPlan({ threadId: detail.thread.id, channel: detail.thread.channel, text, ...(opts?.replyAll === false ? { replyAll: false } : {}), ...(opts?.bcc?.length ? { bcc: opts.bcc } : {}) })}
+            onSendLater={(text, opts) => setPlan({ threadId: detail.thread.id, channel: detail.thread.channel, text, ...(opts?.replyAll === false ? { replyAll: false } : {}), ...(opts?.bcc?.length ? { bcc: opts.bcc } : {}), ...(opts?.from ? { from: opts.from } : {}) })}
             onScheduledChange={() => {
               void loadDetail(detail.thread.id, true);
               void reloadState();
@@ -2153,6 +2153,7 @@ export default function InboxApp(props: {
             mailProvider={detailAccount?.mail}
             readReceipts={!!detailAccount?.readReceipts}
             mailAddress={detailAccount?.address}
+            mailSendAs={detailAccount?.sendAs}
             onUnsubscribed={(name) => {
               // Como Superhuman: la baja también saca el hilo de la bandeja (Hecho), con Deshacer.
               const id = detail.thread.id;

@@ -26,20 +26,23 @@ import { insertBlock } from '@/lib/availability';
 import ReceiptToggle from './ReceiptToggle';
 import { moveToBcc, replyAllAddsPeople, replyRecipients, swapIntroLine, type ReplySource } from '@/lib/inbox/reply-recipients';
 import MenuSelect from '@/components/ui/MenuSelect';
+import { replyFromDefault, type SendAsAddress } from '@/lib/inbox/send-as';
 import InstantReplies from './InstantReplies';
 import { fetchSavedMedia } from '@/lib/saved-reply-media-client';
 import { SavedMediaTag } from '@/components/ui/SavedMediaField';
 
 /** Correo: lo que hace falta para mostrar a quién va la respuesta (lo arma la conversación). */
 export interface ReplyContext {
-  /** El último correo del hilo. */
-  last: ReplySource | null;
+  /** El último correo del hilo (`from`: si es mío y salió desde un alias, cuál). */
+  last: (ReplySource & { from?: string }) | null;
   /** El id del último correo: las respuestas rápidas se piden una vez por correo. */
   lastId?: string;
   /** La dirección de la cuenta (no se responde a una misma). */
   own: string;
   /** Nombres conocidos por dirección (en minúsculas), para mostrar "Ana" en vez de la dirección. */
   names: Record<string, string>;
+  /** Gmail con alias "Enviar como" (dos o más direcciones, la de la cuenta primero): se elige desde cuál sale la respuesta. */
+  sendAs?: SendAsAddress[];
 }
 
 export interface ComposerHandle {
@@ -68,7 +71,7 @@ const Composer = forwardRef<
     /** `info.autoReminder`: el correo pedía respuesta y dejó un recordatorio a esa hora (lib/inbox/auto-remind.ts). */
     onSent: (messages: MessageDto[], info?: { autoReminder?: string; done?: boolean }) => void;
     /** `opts.replyAll: false`: la respuesta programada sale solo a quien escribió; `opts.bcc`: quienes van en Cco (lo elegido en el campo). */
-    onSendLater: (text: string, opts?: { replyAll?: boolean; bcc?: string[] }) => void;
+    onSendLater: (text: string, opts?: { replyAll?: boolean; bcc?: string[]; from?: string }) => void;
     onError: (code: string) => void;
     /** Comandos "/" del chat (los arma la conversación con las acciones de su cabecera). */
     commands?: SlashCommand[];
@@ -125,9 +128,19 @@ const Composer = forwardRef<
   }, [bccKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const bccAddr = bccCandidates.length > 1 && bccCandidates.includes(bccPick) ? bccPick : '';
   const rcpt = allRcpt ? (moveToBcc(allRcpt, bccAddr ? [bccAddr] : []) ?? { ...allRcpt, bcc: [] }) : null;
+  // Correo con alias "Enviar como": desde qué dirección sale. Por defecto, la mía a la que llegó el último correo
+  // (lib/inbox/send-as.ts); lo elegido vale para este hilo mientras esté abierto. La de la cuenta no se manda (sale así).
+  const sendAs = email && reply?.sendAs && reply.sendAs.length > 1 ? reply.sendAs : null;
+  const fromDefault = sendAs ? replyFromDefault(reply?.last, sendAs) : '';
+  const [fromPick, setFromPick] = useState('');
+  const fromAddr = sendAs ? (sendAs.some((a) => a.email === fromPick) ? fromPick : fromDefault) : '';
+  const fromSend = sendAs && fromAddr && fromAddr !== sendAs[0].email ? fromAddr : '';
   // Programar la respuesta recuerda la elección: solo a quien escribió sale así a la hora elegida.
-  // Programar la respuesta también recuerda a quién se pasó a Cco.
-  const laterOpts = email && ((canChooseAll && !replyAll) || bccAddr) ? { ...(canChooseAll && !replyAll ? { replyAll: false } : {}), ...(bccAddr ? { bcc: [bccAddr] } : {}) } : undefined;
+  // Programar la respuesta también recuerda a quién se pasó a Cco y desde qué dirección sale.
+  const laterOpts =
+    email && ((canChooseAll && !replyAll) || bccAddr || fromSend)
+      ? { ...(canChooseAll && !replyAll ? { replyAll: false } : {}), ...(bccAddr ? { bcc: [bccAddr] } : {}), ...(fromSend ? { from: fromSend } : {}) }
+      : undefined;
   const pickBcc = (a: string) => {
     setText((v) => swapIntroLine(v, introLine(bccAddr), introLine(a)));
     setBccPick(a);
@@ -193,7 +206,7 @@ const Composer = forwardRef<
       area.current?.focus();
       return;
     }
-    const r = await api<{ messages: MessageDto[]; autoReminder?: string }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body, ...(attachments.length ? { attachments } : {}), ...(email && receipts !== null ? { receipts } : {}), ...(email && canChooseAll && !replyAll ? { replyAll: false } : {}), ...(email && bccAddr ? { bcc: [bccAddr] } : {}) } });
+    const r = await api<{ messages: MessageDto[]; autoReminder?: string }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body, ...(attachments.length ? { attachments } : {}), ...(email && receipts !== null ? { receipts } : {}), ...(email && canChooseAll && !replyAll ? { replyAll: false } : {}), ...(email && bccAddr ? { bcc: [bccAddr] } : {}), ...(fromSend ? { from: fromSend } : {}) } });
     setBusy('');
     att.sendingEnd();
     if (!r.ok) {
@@ -209,7 +222,7 @@ const Composer = forwardRef<
     saved.current = '';
     ai.clearUndo();
     onSent(r.data.messages, r.data.autoReminder || (markDone && email) ? { ...(r.data.autoReminder ? { autoReminder: r.data.autoReminder } : {}), ...(markDone && email ? { done: true } : {}) } : undefined);
-  }, [text, att.payload, att.uploading, att.failed, pics.uploading, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs, receipts, replyAll, canChooseAll, bccAddr]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text, att.payload, att.uploading, att.failed, pics.uploading, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs, receipts, replyAll, canChooseAll, bccAddr, fromSend]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(
     ref,
@@ -305,7 +318,7 @@ const Composer = forwardRef<
         </ul>
       )}
       {rcpt && rcpt.to.length > 0 && (
-        <div className="ib-reply-to" data-testid="ib-reply-recipients">
+        <div className={`ib-reply-to${sendAs ? ' has-from' : ''}`} data-testid="ib-reply-recipients">
           <p className="ib-reply-to-list ib-dim">
             <span data-testid="ib-reply-to" title={rcpt.to.join(', ')}>
               {tr('to')} {rcpt.to.map((a) => reply?.names[a] || a).join(', ')}
@@ -317,6 +330,19 @@ const Composer = forwardRef<
             )}
           </p>
           <span className="ib-reply-actions">
+            {sendAs && (
+              <MenuSelect
+                value={fromAddr}
+                label={tr('fromMenu')}
+                testId="ib-reply-from"
+                className="ib-reply-from"
+                options={sendAs.map((a) => ({ value: a.email, label: tr('fromAddress', { address: a.email }), ...(a.name ? { hint: a.name } : {}) }))}
+                onChange={(v) => {
+                  setFromPick(v);
+                  requestAnimationFrame(() => area.current?.focus());
+                }}
+              />
+            )}
             {bccCandidates.length > 1 && (
               <MenuSelect
                 value={bccAddr}
