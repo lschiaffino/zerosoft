@@ -397,6 +397,7 @@
       "duplicateColumn": "Duplicar columna",
       "resizeColumn": "Cambiar el ancho de la columna {col}",
       "resizeHint": "Arrastrá para cambiar el ancho. Doble clic para volver a ajustar a la página.",
+      "dragHint": "Arrastrá para mover",
       "format": "Formato del texto"
     }
   },

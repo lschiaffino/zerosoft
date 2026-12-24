@@ -397,6 +397,7 @@
       "duplicateColumn": "Duplicate column",
       "resizeColumn": "Resize column {col}",
       "resizeHint": "Drag to resize. Double-click to fit the page again.",
+      "dragHint": "Drag to move",
       "format": "Text format"
     }
   },
