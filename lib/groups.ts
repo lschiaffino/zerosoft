@@ -87,6 +87,7 @@ import { reactorName } from './wa-reactions';
 import { delayNotice, restartableProvider } from './wa-delivery-delay';
 import { MUTE_ALWAYS, parseMuteUntil } from './mute';
 import { pinActive } from './wa-pins';
+import { ackApplies } from './wa-ack';
 
 export { mediaKind, propertyText };
 
@@ -3551,7 +3552,7 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
             const { linesPhoneReadUpTo } = await import('./wa-phone-read');
             if (!(await linesPhoneReadUpTo(row.chat_id, row.created_at))) res.ignored++;
           }
-        } else if (row && (rank[ev.status] ?? 0) > (rank[row.status] ?? 0)) {
+        } else if (row && ackApplies(row.status, ev.status, rank)) {
           // La hora de cada estado queda en meta.ack (Info del mensaje de un 1:1, lib/groups-receipts.ts).
           await getDb()
             .prepare("UPDATE groups_messages SET status = ?, meta = json_set(CASE WHEN json_valid(meta) THEN meta ELSE '{}' END, '$.ack.' || ?, ?) WHERE id = ?")
