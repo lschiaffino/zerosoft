@@ -258,7 +258,7 @@ test('Docs table: mover y duplicar filas y columnas desde el menú, con el ancho
   await page.keyboard.press('Enter');
   expect(await rowOf(2)).toEqual(['a', 'b', 'c']);
   await expect(page.getByTestId('docs-table-move-row-down')).toBeDisabled();
-  await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('.docs-table-menu')))).toBe(true);
+  await expect(page.getByTestId('docs-table-move-row-up')).toBeFocused();
   await shot(page, 'move-menu');
   const menuBox = (await menu.boundingBox())!;
   expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(page.viewportSize()!.height);
@@ -308,6 +308,9 @@ test('Docs table: el menú de la tabla entra en el teléfono y se desplaza por d
   await page.getByTestId('docs-table-header-col').scrollIntoViewIfNeeded();
   await page.getByTestId('docs-table-move-col-left').click();
   await expect(cell(page, 0, 0)).toHaveValue('b');
+  // El botón usado quedó deshabilitado (primera columna): el foco pasa a otro del menú y Esc cierra.
+  await expect(page.getByTestId('docs-table-move-col-left')).toBeDisabled();
+  await expect(page.getByTestId('docs-table-move-row-up')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
 });

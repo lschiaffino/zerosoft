@@ -175,7 +175,10 @@ export default function DocsTableBlock({
   };
   useEffect(() => {
     // Al llegar a un borde el botón usado se deshabilita y pierde el foco: pasa a otro del menú.
-    if (!menuOpen || menuRef.current?.contains(document.activeElement)) return;
+    // (El navegador deja un rato el foco en el botón ya deshabilitado antes de soltarlo: cuenta como perdido.)
+    if (!menuOpen) return;
+    const at = document.activeElement;
+    if (menuRef.current?.contains(at) && !(at instanceof HTMLButtonElement && at.disabled)) return;
     (menuRef.current?.querySelector<HTMLButtonElement>('button[data-move]:not(:disabled)') ?? menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)'))?.focus();
   }, [menuOpen, ar, ac]);
   useEffect(() => {
@@ -188,8 +191,19 @@ export default function DocsTableBlock({
       if (menuRef.current?.contains(target) || menuBtnRef.current?.contains(target)) return;
       setMenuOpen(false);
     };
+    // Esc lo cierra aunque el foco no esté en el menú.
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      setMenuOpen(false);
+      menuBtnRef.current?.focus();
+    };
     document.addEventListener('pointerdown', onDown, true);
-    return () => document.removeEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [menuOpen]);
 
   /**
