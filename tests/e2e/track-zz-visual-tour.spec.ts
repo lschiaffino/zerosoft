@@ -19,12 +19,14 @@ async function ok<T>(r: Promise<import('@playwright/test').APIResponse>): Promis
 }
 
 test.describe.configure({ retries: 0 });
+test.use({ actionTimeout: 15_000 });
 
 test('a3 tour', async ({ page, baseURL, context }, testInfo) => {
   test.setTimeout(3_600_000);
   const OUT = path.resolve('tour-shots');
   void testInfo;
   fs.mkdirSync(OUT, { recursive: true });
+  await page.route('**/_next/webpack-hmr**', (r) => r.abort());
   const req = page.request;
   await req.post('/api/tours', { data: { kind: 'off', off: true } });
   const team = await ok<{ id: string; slug: string; name: string }>(req.post('/api/track/projects', { data: { name: `Platform and Infrastructure ${uid()}` } }));
@@ -154,9 +156,9 @@ async function overlays(page: Page, view: string, base: string, report: string[]
     }
   };
   if (view === 'team-list') {
-    await shot('filter', async () => { await page.getByTestId('track-filter-add').click(); await expect(page.getByTestId('track-filter-quick')).toBeVisible(); });
-    await shot('display', async () => { await page.getByTestId('track-display').click(); await expect(page.getByTestId('track-display-panel')).toBeVisible(); });
-    await shot('row-menu', async () => { await page.locator('[data-issue-row]').first().click({ button: 'right' }); await expect(page.getByRole('menu').first()).toBeVisible(); });
+    await shot('filter', async () => { await page.getByTestId('track-filter-add').click({ timeout: 10_000 }); await expect(page.getByTestId('track-filter-quick')).toBeVisible(); });
+    await shot('display', async () => { await page.getByTestId('track-display').click({ timeout: 10_000 }); await expect(page.getByTestId('track-display-panel')).toBeVisible(); });
+    await shot('row-menu', async () => { await page.locator('[data-issue-row]').first().click({ button: 'right', timeout: 10_000 }); await expect(page.getByRole('menu').first()).toBeVisible(); });
   }
   if (view === 'team-list') {
     await shot('quick-create', async () => { await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => null); await page.keyboard.press('c'); await expect(page.getByTestId('track-qc')).toBeVisible(); });
@@ -168,6 +170,6 @@ async function overlays(page: Page, view: string, base: string, report: string[]
     await shot('kbd-help', async () => { await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => null); await page.keyboard.press('Shift+?'); await page.waitForTimeout(400); });
   }
   if (view === 'issue' || view === 'project' || view === 'initiative' || view === 'inbox' || view === 'my-issues') {
-    await shot('more', async () => { const b = page.locator('main').getByRole('button', { name: /more|options|actions/i }).first(); await b.click(); await expect(page.getByRole('menu').first()).toBeVisible(); });
+    await shot('more', async () => { const b = page.locator('main').getByRole('button', { name: /more|options|actions/i }).first(); await b.click({ timeout: 5_000 }); await expect(page.getByRole('menu').first()).toBeVisible(); });
   }
 }
