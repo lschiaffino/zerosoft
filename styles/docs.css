@@ -889,7 +889,10 @@
 .docs-table-addrow:focus-visible,
 .docs-table-more:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; opacity: 1; }
 .docs-table-addrow:disabled { cursor: default; }
-.docs-table-menu { position: absolute; top: calc(100% + 4px); right: 0; width: 220px; max-width: calc(100vw - 32px); }
+.docs-table-menu { position: absolute; top: calc(100% + 4px); right: 0; width: 240px; max-width: calc(100vw - 32px); overflow-y: auto; overscroll-behavior: contain; }
+.docs-table-menu.is-up { top: auto; bottom: calc(100% + 4px); }
+/* Con poco alto el menú se desplaza por dentro: las opciones no se achican. */
+.docs-table-menu > * { flex-shrink: 0; }
 .docs-table-menu-where { margin: 0; padding: 6px 10px 4px; font-size: 0.75rem; font-weight: 600; color: var(--brand-gray-2); }
 .docs-table-menu-check { display: inline-flex; flex: 0 0 14px; justify-content: center; }
 @media (hover: none) {

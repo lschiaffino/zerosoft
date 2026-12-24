@@ -237,3 +237,77 @@ test('Docs table: pegar celdas de una planilla o una tabla copiada llena la gril
   await expect(cell(page, 0, 1)).toHaveValue('b');
   await shot(page, 'pasted');
 });
+
+test('Docs table: mover y duplicar filas y columnas desde el menú, con el ancho de la columna', async ({ request, page }) => {
+  const doc = await tablePage(request, [['a', 'b', 'c'], ['d', 'e', 'f'], ['g', 'h', 'i']], { col_widths: [120, 200, 160] });
+  await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
+  const menu = page.getByRole('menu', { name: 'Table actions' });
+  const rowOf = async (r: number) => Promise.all([0, 1, 2].map((c) => cell(page, r, c).inputValue()));
+
+  // Mover deja el menú abierto: se puede seguir moviendo sin volver a abrirlo.
+  await cell(page, 0, 0).click();
+  await page.getByTestId('docs-table-menu').click();
+  await expect(page.getByTestId('docs-table-move-row-up')).toBeDisabled();
+  await expect(page.getByTestId('docs-table-move-col-left')).toBeDisabled();
+  await page.getByTestId('docs-table-move-row-down').click();
+  await expect(menu).toBeVisible();
+  await expect(menu).toContainText('Row 2, column 1');
+  expect(await rowOf(0)).toEqual(['d', 'e', 'f']);
+  expect(await rowOf(1)).toEqual(['a', 'b', 'c']);
+  // Con el teclado, hasta la última fila: el botón se deshabilita y el foco sigue dentro del menú.
+  await page.keyboard.press('Enter');
+  expect(await rowOf(2)).toEqual(['a', 'b', 'c']);
+  await expect(page.getByTestId('docs-table-move-row-down')).toBeDisabled();
+  await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('.docs-table-menu')))).toBe(true);
+  await shot(page, 'move-menu');
+  const menuBox = (await menu.boundingBox())!;
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+
+  // La columna se mueve con su ancho.
+  await page.getByTestId('docs-table-move-col-right').click();
+  await expect(menu).toContainText('Row 3, column 2');
+  expect(await rowOf(2)).toEqual(['b', 'a', 'c']);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect
+    .poll(async () => JSON.stringify(await savedTable(request, doc.id).then((t) => [t?.rows, t?.col_widths])), { timeout: 10_000 })
+    .toBe(JSON.stringify([[['e', 'd', 'f'], ['h', 'g', 'i'], ['b', 'a', 'c']], [200, 120, 160]]));
+
+  // Duplicar cierra el menú y deja el foco en la copia.
+  await cell(page, 0, 0).click();
+  await tableAction(page, 'docs-table-dup-row');
+  await expect(menu).toHaveCount(0);
+  await expect(cell(page, 1, 0)).toBeFocused();
+  await expect(cell(page, 1, 0)).toHaveValue('e');
+  await tableAction(page, 'docs-table-dup-col');
+  await expect(cell(page, 1, 1)).toBeFocused();
+  await expect(page.locator('textarea[data-cell]')).toHaveCount(16);
+  await expect
+    .poll(async () => JSON.stringify(await savedTable(request, doc.id).then((t) => [t?.rows, t?.col_widths])), { timeout: 10_000 })
+    .toBe(JSON.stringify([[['e', 'e', 'd', 'f'], ['e', 'e', 'd', 'f'], ['h', 'h', 'g', 'i'], ['b', 'b', 'a', 'c']], [200, 200, 120, 160]]));
+  await shot(page, 'moved');
+});
+
+test('Docs table: el menú de la tabla entra en el teléfono y se desplaza por dentro', async ({ request, page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const doc = await tablePage(request, [['a', 'b'], ['c', 'd']]);
+  await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
+  await cell(page, 1, 1).click();
+  await page.getByTestId('docs-table-menu').click();
+  const menu = page.getByRole('menu', { name: 'Table actions' });
+  await expect(menu).toBeVisible();
+  const box = (await menu.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  // Entero dentro de la pantalla: no más alto que el lugar que tiene.
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(700);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await shot(page, 'menu-mobile');
+  // La última opción se alcanza desplazando el menú.
+  await page.getByTestId('docs-table-header-col').scrollIntoViewIfNeeded();
+  await page.getByTestId('docs-table-move-col-left').click();
+  await expect(cell(page, 0, 0)).toHaveValue('b');
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+});

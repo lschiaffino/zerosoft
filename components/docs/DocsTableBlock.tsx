@@ -9,9 +9,15 @@ import {
   deleteCol,
   deleteColWidth,
   deleteRow,
+  duplicateCol,
+  duplicateColWidth,
+  duplicateRow,
   insertCol,
   insertColWidth,
   insertRow,
+  moveCol,
+  moveColWidth,
+  moveRow,
   normalizeColWidths,
   parseGrid,
   pasteGrid,
@@ -52,8 +58,8 @@ function htmlTableToGrid(html: string): string[][] | null {
  * de celda en celda y las flechas arriba y abajo cambian de fila. El borde derecho de cada columna se
  * arrastra para cambiarle el ancho (doble clic: vuelve al reparto automático). Pegar celdas de una
  * planilla o una tabla copiada llena la grilla desde la celda activa. "+" abajo agrega una fila y "+"
- * a la derecha una columna; insertar o borrar en la celda activa y los encabezados están en el menú
- * de opciones de la esquina ("···").
+ * a la derecha una columna; insertar, mover, duplicar o borrar en la celda activa y los encabezados
+ * están en el menú de opciones de la esquina ("···").
  */
 export default function DocsTableBlock({
   block,
@@ -138,6 +144,21 @@ export default function DocsTableBlock({
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
+  // Dónde entra el menú: debajo del botón, o arriba si abajo no hay lugar. Nunca más alto que el espacio libre.
+  const [menuPlace, setMenuPlace] = useState<{ up: boolean; max: number }>({ up: false, max: 560 });
+  const toggleMenu = () => {
+    if (!menuOpen) {
+      const rect = menuBtnRef.current?.getBoundingClientRect();
+      if (rect) {
+        const below = window.innerHeight - rect.bottom - 12;
+        // Arriba quedan la barra de la app y la de la página.
+        const above = rect.top - 108;
+        const up = below < 380 && above > below;
+        setMenuPlace({ up, max: Math.max(160, Math.min(560, up ? above : below)) });
+      }
+    }
+    setMenuOpen((v) => !v);
+  };
   const closeMenu = (toButton: boolean) => {
     setMenuOpen(false);
     if (toButton) menuBtnRef.current?.focus();
@@ -147,6 +168,16 @@ export default function DocsTableBlock({
     setMenuOpen(false);
     apply(patch, focus);
   };
+  /** Mover: el menú queda abierto para seguir moviendo, y la celda activa acompaña a la fila o columna. */
+  const move = (patch: Partial<DocsBlock>, to: [number, number]) => {
+    onChange(index, patch);
+    setActive(to);
+  };
+  useEffect(() => {
+    // Al llegar a un borde el botón usado se deshabilita y pierde el foco: pasa a otro del menú.
+    if (!menuOpen || menuRef.current?.contains(document.activeElement)) return;
+    (menuRef.current?.querySelector<HTMLButtonElement>('button[data-move]:not(:disabled)') ?? menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)'))?.focus();
+  }, [menuOpen, ar, ac]);
   useEffect(() => {
     if (!menuOpen) return;
     // Al abrir, el foco entra al menú (flechas y Esc andan enseguida).
@@ -408,13 +439,14 @@ export default function DocsTableBlock({
             title={t('editor.table.actions')}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((v) => !v)}
+            onClick={toggleMenu}
           >
             <DocsGlyph name="more" size={16} />
           </button>
           {menuOpen && (
             <div
-              className="docs-menu docs-table-menu"
+              className={`docs-menu docs-table-menu${menuPlace.up ? ' is-up' : ''}`}
+              style={{ maxHeight: menuPlace.max }}
               role="menu"
               ref={menuRef}
               aria-label={t('editor.table.actions')}
@@ -460,6 +492,26 @@ export default function DocsTableBlock({
                 disabled={cols >= MAX_COLS}
               >
                 {t('editor.table.colRight')}
+              </button>
+              <div className="docs-menu-divider" role="separator" />
+              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-move-row-up" data-move="" onClick={() => move({ rows: moveRow(rows, ar, ar - 1) }, [ar - 1, ac])} disabled={ar <= 0}>
+                {t('editor.table.moveRowUp')}
+              </button>
+              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-move-row-down" data-move="" onClick={() => move({ rows: moveRow(rows, ar, ar + 1) }, [ar + 1, ac])} disabled={ar >= rows.length - 1}>
+                {t('editor.table.moveRowDown')}
+              </button>
+              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-move-col-left" data-move="" onClick={() => move({ rows: moveCol(rows, ac, ac - 1), col_widths: moveColWidth(savedWidths, cols, ac, ac - 1) }, [ar, ac - 1])} disabled={ac <= 0}>
+                {t('editor.table.moveColLeft')}
+              </button>
+              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-move-col-right" data-move="" onClick={() => move({ rows: moveCol(rows, ac, ac + 1), col_widths: moveColWidth(savedWidths, cols, ac, ac + 1) }, [ar, ac + 1])} disabled={ac >= cols - 1}>
+                {t('editor.table.moveColRight')}
+              </button>
+              <div className="docs-menu-divider" role="separator" />
+              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-dup-row" onClick={() => act({ rows: duplicateRow(rows, ar) }, [ar + 1, ac])} disabled={rows.length >= MAX_ROWS}>
+                {t('editor.table.duplicateRow')}
+              </button>
+              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-dup-col" onClick={() => act({ rows: duplicateCol(rows, ac), col_widths: duplicateColWidth(savedWidths, cols, ac) }, [ar, ac + 1])} disabled={cols >= MAX_COLS}>
+                {t('editor.table.duplicateColumn')}
               </button>
               <div className="docs-menu-divider" role="separator" />
               <button
