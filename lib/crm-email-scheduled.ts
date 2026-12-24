@@ -32,6 +32,8 @@ export interface CrmScheduledEmailRow {
   signature: 0 | 1;
   tracking: 0 | 1 | null;
   thread_id: string | null;
+  /** JSON con los ids de archivos del registro para adjuntar (vacío sin adjuntos). */
+  attachments?: string | null;
   send_at: string;
   status: ScheduledStatus;
   error: string | null;
@@ -53,6 +55,8 @@ export interface ScheduledEmailView {
   status: 'scheduled' | 'failed';
   error: string | null;
   threadId: string | null;
+  /** Cuántos archivos lleva adjuntos. */
+  attachments: number;
 }
 
 /** Emails programados pendientes por persona y workspace: más que esto ya no es una agenda, es una campaña. */
@@ -61,6 +65,17 @@ export const SCHEDULED_PER_PERSON_MAX = 500;
 export const STUCK_SENDING_MINUTES = 10;
 
 const RECORD_HREF: Record<ScheduledRecordType, string> = { contact: 'contacts', company: 'companies', deal: 'deals' };
+
+/** Los ids de archivos guardados con un email programado. Algo que no es una lista de textos cuenta como ninguno. */
+export function scheduledAttachmentIds(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const list: unknown = JSON.parse(raw);
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string' && x.length > 0) : [];
+  } catch {
+    return [];
+  }
+}
 
 export function scheduledEmailView(row: CrmScheduledEmailRow): ScheduledEmailView {
   const at = parseDbDate(row.send_at);
@@ -75,6 +90,7 @@ export function scheduledEmailView(row: CrmScheduledEmailRow): ScheduledEmailVie
     status: row.status === 'failed' ? 'failed' : 'scheduled',
     error: row.error,
     threadId: row.thread_id,
+    attachments: scheduledAttachmentIds(row.attachments).length,
   };
 }
 
@@ -91,6 +107,8 @@ export interface ScheduleEmailInput {
   signature?: boolean;
   tracking?: boolean;
   threadId?: string | null;
+  /** Ids de archivos del registro para adjuntar; quien llama ya revisó que son de ese registro. */
+  attachments?: string[];
   sendAt: string | Date;
 }
 
@@ -113,8 +131,8 @@ export async function scheduleCrmEmail(userId: string, input: ScheduleEmailInput
   await db
     .prepare(
       `INSERT INTO crm_scheduled_emails (id, user_id, sender_id, from_email, record_type, record_id, to_emails, cc_emails, bcc_emails,
-         subject, body, signature, tracking, thread_id, send_at, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?)`,
+         subject, body, signature, tracking, thread_id, attachments, send_at, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?)`,
     )
     .run(
       id,
@@ -131,6 +149,7 @@ export async function scheduleCrmEmail(userId: string, input: ScheduleEmailInput
       input.signature ? 1 : 0,
       input.tracking === undefined ? null : input.tracking ? 1 : 0,
       input.threadId ?? null,
+      input.attachments?.length ? JSON.stringify(input.attachments) : '',
       dbNow(when.at),
       ts,
       ts,
@@ -224,6 +243,7 @@ async function deliverClaimed(row: CrmScheduledEmailRow): Promise<DeliverResult>
       signature: row.signature === 1,
       tracking: row.tracking === null ? undefined : row.tracking === 1,
       threadId: row.thread_id,
+      attachments: scheduledAttachmentIds(row.attachments),
       fromEmail: row.from_email,
       senderId: row.sender_id,
     });

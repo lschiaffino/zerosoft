@@ -2800,6 +2800,8 @@ export async function sendCrmEmailAndSave(
     cc?: string | null;
     bcc?: string | null;
     signature?: boolean;
+    /** Ids de archivos del registro (su tarjeta Archivos) para adjuntar. */
+    attachments?: string[];
   },
 ): Promise<{ ok: boolean; email?: CrmEmailRow; via?: 'gmail' | 'outlook' | 'system'; error?: string }> {
   const { recordType, recordId, to, subject, body, fromEmail } = input;
@@ -2819,11 +2821,20 @@ export async function sendCrmEmailAndSave(
     reply = await threadReplyInfo(userId, input.threadId, scope ?? undefined, input.senderId);
     if (!reply) return { ok: false, error: 'not_found' };
   }
+  // Adjuntos: archivos de ese mismo registro. Uno que no lo es corta el envío.
+  let attachments: { files: import('./crm-email-attachments').OutgoingAttachment[]; stored: import('./crm-email-attachments').StoredEmailAttachment[] } | undefined;
+  if (input.attachments?.length) {
+    const { resolveEmailAttachments } = await import('./crm-email-attachments');
+    const resolved = await resolveEmailAttachments(userId, { type: recordType, id: recordId }, input.attachments);
+    if (!resolved.ok) return { ok: false, error: resolved.error };
+    attachments = { files: resolved.files, stored: resolved.stored };
+  }
   const res = await sendCrmEmail(userId, {
     senderId: input.senderId,
     senderEmail: fromEmail,
     contactId,
     to,
+    attachments,
     cc: input.cc ?? null,
     bcc: input.bcc ?? null,
     signature: input.signature === true,

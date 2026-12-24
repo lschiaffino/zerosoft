@@ -1914,7 +1914,11 @@
     "already_sending": "That email is being sent right now.",
     "interrupted": "Sending was interrupted and it may not have gone out. Check your sent mail before sending it again.",
     "edit_not_allowed": "You can see this record but you can’t edit it. Ask an admin.",
-    "delete_not_allowed": "You can see this record but you can’t delete it. Ask an admin."
+    "delete_not_allowed": "You can see this record but you can’t delete it. Ask an admin.",
+    "too_many_attachments": "An email takes up to 10 files.",
+    "attachments_too_large": "The attached files add up to more than 15 MB.",
+    "attachment_not_found": "One of the attached files is no longer in this record. Remove it and attach it again.",
+    "attachment_unavailable": "One of the attached files could not be read. Try again."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -2299,7 +2303,11 @@
     "scheduledRescheduled": "Now scheduled for {when}.",
     "scheduledSent": "Sent.",
     "scheduledLoadError": "Could not load your scheduled emails.",
-    "scheduledRetry": "Try again"
+    "scheduledRetry": "Try again",
+    "attach": "Attach file",
+    "attachHint": "Up to 10 files, 15 MB in total. They are also saved in the record's files.",
+    "removeAttachment": "Remove {name}",
+    "scheduledFiles": "{count, plural, one {# attached file} other {# attached files}}"
   },
   "products": {
     "title": "Products",

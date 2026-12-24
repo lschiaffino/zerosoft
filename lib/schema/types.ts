@@ -646,6 +646,8 @@ export interface CrmEmailRow {
   cc_emails: string;
   /** Copia oculta de un email mandado desde el CRM (vacío en los sincronizados). */
   bcc_emails: string;
+  /** Adjuntos de un email mandado desde el CRM: JSON de archivos del registro (lib/crm-email-attachments.ts). */
+  attachments?: string | null;
   /** Persona dueña del buzón (sync) o que envió el email desde el CRM. */
   person_id: string | null;
   activity_id: string | null;

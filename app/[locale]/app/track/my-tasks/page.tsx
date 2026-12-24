@@ -5,16 +5,18 @@ import { hasFleetGithub, listProjectMetas, MY_ISSUES_TABS, type MyIssuesTab } fr
 import TrackIssueList from '@/components/track/TrackIssueList';
 import TrackReviewRequests from '@/components/track/TrackReviewRequests';
 import EmptyState from '@/components/ui/EmptyState';
-import { WORKSPACE_ISSUE_GROUPS } from '@/lib/track-views';
+import { MY_ISSUE_GROUPS, WORKSPACE_ISSUE_GROUPS } from '@/lib/track-views';
 
 export const dynamic = 'force-dynamic';
 
 const DEFAULTS = { group: 'status' as const, sort: 'updated' as const };
+/** Assigned abre en el orden de foco de Linear: urgente, con SLA, lo que frena a otros, el cycle en curso y el resto. */
+const FOCUS_DEFAULTS = { group: 'focus' as const, sort: 'updated' as const };
 
 /**
  * Mis issues (como My issues de Linear): pestañas Assigned, Created,
  * Subscribed, Activity y Reviews (pull requests vinculados que piden tu review) a la izquierda; Filter y Display a la derecha, en la
- * misma fila. Agrupa por status y se puede pasar a team o project.
+ * misma fila. Assigned agrupa por foco (lib/track-focus) y las demás por status; se puede pasar a team o project.
  */
 export default async function MyTasksPage(props: {
   params: Promise<{ locale: string }>;
@@ -77,8 +79,8 @@ export default async function MyTasksPage(props: {
           scope={{ mine: tab }}
           viewKey={`mine:${tab}`}
           userId={me}
-          groups={WORKSPACE_ISSUE_GROUPS}
-          defaults={DEFAULTS}
+          groups={tab === 'assigned' ? MY_ISSUE_GROUPS : WORKSPACE_ISSUE_GROUPS}
+          defaults={tab === 'assigned' ? FOCUS_DEFAULTS : DEFAULTS}
           initialProjects={projects}
           canDelete={isWorkspaceAdmin(user)}
           // Lo creado en "Assigned" se asigna a mí (en Created queda sin asignar).

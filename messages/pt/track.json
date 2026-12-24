@@ -990,7 +990,8 @@
       "planMilestone": "Milestone",
       "plan": "Project",
       "release": "Release",
-      "parent": "Issue pai"
+      "parent": "Issue pai",
+      "focus": "Foco"
     },
     "sorts": {
       "manual": "Manual",
@@ -1006,7 +1007,16 @@
       "status_time": "Tempo no status"
     },
     "noRelease": "Sem release",
-    "noParent": "Sem issue pai"
+    "noParent": "Sem issue pai",
+    "focus": {
+      "urgent": "Urgente",
+      "sla": "Com SLA",
+      "blocking": "Bloqueiam outros issues",
+      "cycle": "Cycle em andamento",
+      "active": "Outros issues ativos",
+      "backlog": "Backlog",
+      "done": "Concluídos"
+    }
   },
   "subscription": {
     "subscribe": "Inscrever-me",
