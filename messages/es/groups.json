@@ -1916,6 +1916,19 @@
     "action": "Ir a la bandeja"
   },
   "wa": {
+    "tone": {
+      "label": "Tono de notificación",
+      "help": "Suena cuando llega un mensaje acá con la pestaña atrás. Solo en este navegador.",
+      "mutedHelp": "Este chat está silenciado: no suena hasta que vuelvas a activar los avisos.",
+      "tones": {
+        "default": "Predeterminado",
+        "chime": "Campanitas",
+        "pop": "Pop",
+        "bell": "Campana",
+        "ping": "Ping",
+        "none": "Ninguno (sin sonido, sin silenciar)"
+      }
+    },
     "exports": {
       "title": "Exportaciones programadas",
       "introLines": "Un CSV de chats, tickets o tareas por mail cada día, semana o mes. Cada persona recibe lo que ve en Lines en el momento en que sale.",

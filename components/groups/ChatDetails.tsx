@@ -32,6 +32,7 @@ import { parseDbUtc } from '@/lib/utils';
 import { phoneLabel } from '@/components/inbox/wa/util';
 import { chatLabel } from './wa/format';
 import { MuteDialog } from './wa/lazy-dialogs';
+import ChatToneSelect from './wa/ChatToneSelect';
 import { isMutedForever, muteUntil, type MuteChoice } from '@/lib/mute';
 import { longWhen } from '@/lib/when-presets';
 
@@ -457,6 +458,8 @@ export default function ChatDetails({
           onCancel={() => setMuteOpen(false)}
         />
       </section>
+
+      <ChatToneSelect chatId={chat.id} muted={chat.muted} variant="lines" />
 
       <section className="gr-detail-section">
         <label className="ui-switch">

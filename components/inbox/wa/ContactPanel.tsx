@@ -20,6 +20,7 @@ import type { CreateResult } from '@/components/groups/wa/ChatAiProposals';
 import { api, longWhen } from '../api';
 import { chatName, formatPhone } from './util';
 import PhoneCopy from '@/components/groups/wa/PhoneCopy';
+import ChatToneSelect from '@/components/groups/wa/ChatToneSelect';
 import { useInboxPersonSheet } from './person-sheet';
 import InboxHubspotCard from './InboxHubspotCard';
 import InboxCrm from './InboxCrm';
@@ -428,6 +429,8 @@ export default function ContactPanel({
               ))}
             </div>
           )}
+          {/* El correo no suena (components/inbox/InboxApp.tsx → useMessageCue): el tono es solo de WhatsApp. */}
+          {thread.channel === 'whatsapp' && <ChatToneSelect chatId={thread.id} muted={muted} variant="inbox" />}
           {group &&
             thread.channel === 'whatsapp' &&
             (thread.leftAt ? (

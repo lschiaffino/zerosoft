@@ -1916,6 +1916,19 @@
     "action": "Go to inbox"
   },
   "wa": {
+    "tone": {
+      "label": "Notification tone",
+      "help": "Plays when a message arrives here with the tab in the background. Only in this browser.",
+      "mutedHelp": "This chat is muted: it does not play until you unmute it.",
+      "tones": {
+        "default": "Default",
+        "chime": "Chime",
+        "pop": "Pop",
+        "bell": "Bell",
+        "ping": "Ping",
+        "none": "None (no sound, not muted)"
+      }
+    },
     "exports": {
       "title": "Scheduled exports",
       "introLines": "A CSV of chats, tickets or tasks by email every day, week or month. Each person gets what they can see in Lines when it goes out.",
