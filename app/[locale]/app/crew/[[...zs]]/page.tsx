@@ -4,11 +4,12 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { requireUser } from '@/lib/session';
 import { userCanUseApp } from '@/lib/workspace';
 import { crewActorOf } from '@/lib/crew/http';
-import { getTask, listRepoEnvs, listRepos, listTasks, settleTask } from '@/lib/crew/core';
+import { getTask, listRepoEnvs, listRepos, listTasks, prTextAvailable, settleTask } from '@/lib/crew/core';
 import { runnerState, workspacesReady } from '@/lib/crew/runner';
 import { listModelKeys, workspaceModelKeys } from '@/lib/crew/keys';
 import { spendState } from '@/lib/crew/spend';
 import { crewIssueFor } from '@/lib/crew-track';
+import { notifyPref } from '@/lib/crew/notify';
 import CrewHome from '@/components/crew/CrewHome';
 import CrewIde from '@/components/crew/CrewIde';
 import { listWorkspaces } from '@/lib/crew/workspaces';
@@ -80,15 +81,16 @@ export default async function CrewPage(props: Props) {
       if (!task) notFound();
       // El issue de Track solo si quien mira lo ve (una tarea compartida puede venir de un team privado).
       const issue = task.trackIssueId ? await crewIssueFor(user, task.trackIssueId) : null;
-      return <CrewTask key={task.id} initial={task} trackIssue={issue ? { id: issue.issueId, identifier: issue.identifier } : null} />;
+      return <CrewTask key={task.id} initial={task} trackIssue={issue ? { id: issue.issueId, identifier: issue.identifier } : null} prText={task.mine && prTextAvailable()} />;
     }
     case 'settings': {
-      const [{ repos, connections }, { envs, canEdit }, modelKeys, keys, spend] = await Promise.all([
+      const [{ repos, connections }, { envs, canEdit }, modelKeys, keys, spend, notify] = await Promise.all([
         listRepos(actor),
         listRepoEnvs(actor),
         listModelKeys(actor),
         workspaceModelKeys(actor.ws),
         spendState(actor.ws),
+        notifyPref(actor.ws, actor.person),
       ]);
       return (
         <CrewSettings
@@ -101,6 +103,7 @@ export default async function CrewPage(props: Props) {
           canEditKeys={modelKeys.canEdit}
           spend={spend}
           canEditSpend={!!actor.admin}
+          notify={notify}
         />
       );
     }

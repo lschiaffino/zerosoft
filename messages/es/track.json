@@ -429,6 +429,8 @@
       "subissue": "{actor} agregó un sub-issue",
       "relation": "{actor} agregó una relación",
       "reminder": "Recordatorio que pusiste",
+      "due_soon": "Se acerca la fecha de vencimiento",
+      "overdue": "Pasó la fecha de vencimiento",
       "triage": "Espera tu triage",
       "sla_risk": "SLA en riesgo",
       "sla_breach": "SLA vencido",
@@ -619,7 +621,12 @@
     "title": "Ajustes de Track",
     "subtitle": "Labels, integraciones, API y MCP, acceso, audit log, avisos e importaciones."
   },
+  "labelPage": {
+    "empty": "No hay issues con este label",
+    "emptyBody": "Los issues a los que les pongas este label aparecen acá."
+  },
   "labelsSettings": {
+    "viewIssues": "Issues con {name} ({count})",
     "title": "Etiquetas",
     "help": "Los labels del workspace se comparten entre todos los equipos. Los del equipo aparecen solo en ese equipo.",
     "newPlaceholder": "Nueva etiqueta",
@@ -854,8 +861,8 @@
     "appInstall": "Instalar GitHub App",
     "appReinstall": "Cambiar repos",
     "rulesTitle": "Automatizaciones por equipo",
-    "rulesHelp": "Elegí a qué status pasa cada equipo cuando un pull request está en draft, se abre, pide review o se mergea. Sin reglas propias, el equipo usa las del workspace.",
-    "rulesHelpTeam": "Elegí a qué status pasa este equipo cuando un pull request está en draft, se abre, pide review o se mergea. Sin reglas propias, usa las del workspace en Ajustes de Track, GitHub.",
+    "rulesHelp": "Elegí a qué status pasa cada equipo cuando un pull request está en draft, se abre, pide review, se aprueba o se mergea. Sin reglas propias, el equipo usa las del workspace.",
+    "rulesHelpTeam": "Elegí a qué status pasa este equipo cuando un pull request está en draft, se abre, pide review, se aprueba o se mergea. Sin reglas propias, usa las del workspace en Ajustes de Track, GitHub.",
     "rulesNoProjects": "Creá un equipo para configurar sus automatizaciones.",
     "customRules": "Reglas propias",
     "saved": "Guardado",
@@ -863,9 +870,17 @@
       "onDraft": "PR en draft",
       "onOpen": "PR abierto",
       "onReview": "Review pedida",
+      "onApproved": "PR aprobado",
       "onMerge": "PR mergeado"
     },
     "syncRepo": "Sincronizar GitHub Issues de",
+    "branchTitle": "Reglas por rama destino",
+    "branchHelp": "Para los pull requests a una rama, como staging o release/*, estos status reemplazan a las reglas del equipo. * vale por cualquier texto. Gana la primera regla que coincide.",
+    "branchPattern": "Rama destino",
+    "branchAdd": "Agregar regla de rama",
+    "branchRemove": "Quitar la regla de {pattern}",
+    "branchRemoveShort": "Quitar",
+    "invalidBranch": "Revisá las reglas de rama: cada una necesita un nombre de rama sin espacios, y ninguna rama se puede repetir.",
     "syncRepoHelp": "Los issues nuevos de este repo (owner/nombre) entran a este equipo, y cerrar, reabrir, renombrar y comentar se acompañan. Los anteriores se traen con el importador.",
     "magicWords": "En el título o el cuerpo de un PR, \"fixes WEB-12\" (o closes, resolves, completes, implements) vincula y mueve el issue; \"ref WEB-12\" o \"part of WEB-12\" solo lo vincula; \"skip WEB-12\" lo ignora."
   },
@@ -1003,6 +1018,9 @@
   "notifyEmail": {
     "someone": "Alguien",
     "reminder": "Recordatorio: {identifier}",
+    "dueTomorrow": "{identifier} vence mañana",
+    "dueToday": "{identifier} vence hoy",
+    "overdue": "{identifier} ya venció",
     "digestSubject": "Track: {count} sin leer",
     "immediateSubject": "Track: {count} nuevos",
     "digestHeading": "Tu resumen diario de Track",
@@ -1031,7 +1049,9 @@
     "digestHelp": "Un email cerca de las 8:00 con lo que siga sin leer.",
     "off": "Nada",
     "offHelp": "Sin emails. La bandeja sigue funcionando igual.",
-    "timezone": "Zona horaria del resumen",
+    "dueNotices": "Avisos de vencimiento",
+    "dueNoticesHelp": "Un aviso en tu bandeja el día antes de que venza un issue asignado a vos y al día siguiente si sigue abierto, en tu zona horaria. También llega por email si elegiste recibir emails.",
+    "timezone": "Zona horaria del resumen y de los avisos de vencimiento",
     "saved": "Guardado",
     "error": "No se pudo guardar. Probá de nuevo.",
     "mode": "Enviarme por email",
@@ -1105,7 +1125,20 @@
     "save": "Guardar",
     "saved": "Guardado",
     "error": "No se pudo guardar. Probá de nuevo.",
-    "adminOnly": "Solo los dueños del equipo y los admins del workspace cambian los cycles automáticos."
+    "adminOnly": "Solo los dueños del equipo y los admins del workspace cambian los cycles automáticos.",
+    "cooldown": "Enfriamiento",
+    "noCooldown": "Sin enfriamiento",
+    "cooldownHelp": "Tiempo libre entre ciclos. Mientras dura no hay ciclo en curso y lo sin terminar pasa al siguiente.",
+    "upcoming": "Ciclos próximos",
+    "upcomingHelp": "Cuántos ciclos futuros tener creados por adelantado.",
+    "replanHelp": "Al guardar, los ciclos próximos se vuelven a fechar con estos valores; sus issues van con ellos y los vacíos que sobren se borran.",
+    "startDay": "Día de inicio",
+    "anyDay": "Cualquier día",
+    "startDayHelp": "Los ciclos empiezan ese día de la semana. El primero puede ser más corto para alinearse.",
+    "autoAdd": "Agregar al ciclo en curso",
+    "addStarted": "Issues que pasan a empezado",
+    "addCompleted": "Issues que pasan a terminado",
+    "autoAddHelp": "Solo los issues sin ciclo, y solo si hay un ciclo en curso."
   },
   "templates": {
     "default": "Por defecto",
@@ -1293,7 +1326,25 @@
     "triage": "Triage",
     "error": "No se pudieron cargar tus equipos.",
     "retry": "Reintentar",
-    "loading": "Cargando equipos"
+    "loading": "Cargando equipos",
+    "favoritesHint": "Arrastrá un favorito, o usá Alt y la flecha arriba o abajo, para cambiarlo de lugar. Soltalo sobre una carpeta para meterlo adentro. Shift+F10 abre su menú.",
+    "favoriteMoved": "{name} pasó al lugar {position} de {total}",
+    "newFolder": "Carpeta nueva",
+    "folderDefaultName": "Carpeta nueva",
+    "folderName": "Nombre de la carpeta",
+    "folderEmpty": "Arrastrá favoritos acá",
+    "favoriteActions": "Acciones de {name}",
+    "folderActions": "Acciones de la carpeta {name}",
+    "moveToFolder": "Mover a carpeta",
+    "removeFromFolder": "Sacar de la carpeta",
+    "renameFolder": "Renombrar",
+    "deleteFolder": "Borrar carpeta",
+    "folderCreated": "Carpeta {name} creada",
+    "folderRenamed": "Carpeta renombrada a {name}",
+    "folderDeleted": "Carpeta {name} borrada. Sus favoritos siguen en Favoritos.",
+    "movedToFolder": "{name} pasó a {folder}, lugar {position} de {total}",
+    "removedFromFolder": "{name} salió de {folder}",
+    "untitledDoc": "Sin título"
   },
   "importer": {
     "tab": "Importar y exportar",
@@ -1382,7 +1433,8 @@
       "attachments": "Links",
       "initiatives": "Initiatives",
       "documents": "Documentos",
-      "views": "Vistas"
+      "views": "Vistas",
+      "templates": "Plantillas"
     },
     "already": "{count, plural, one {# issue ya se importó antes y se va a saltear.} other {# issues ya se importaron antes y se van a saltear.}}",
     "truncated": "La fuente tiene más issues de los que entran en un import. El resto quedó afuera.",
@@ -1428,7 +1480,8 @@
       "read_initiatives": "Leyendo initiatives",
       "read_documents": "Leyendo documentos",
       "read_labels": "Leyendo labels",
-      "read_views": "Leyendo vistas guardadas"
+      "read_views": "Leyendo vistas guardadas",
+      "read_templates": "Leyendo plantillas de issue"
     },
     "doneTitle": "Import terminado.",
     "doneSummary": "{issues, plural, one {# issue} other {# issues}} y {comments, plural, one {# comentario} other {# comentarios}} importados, {skipped, number} salteados.",
@@ -1452,7 +1505,8 @@
       "plans": "{count, plural, one {# project} other {# projects}}",
       "initiatives": "{count, plural, one {# initiative} other {# initiatives}}",
       "documents": "{count, plural, one {# documento} other {# documentos}}",
-      "views": "{count, plural, one {# vista guardada} other {# vistas guardadas}}"
+      "views": "{count, plural, one {# vista guardada} other {# vistas guardadas}}",
+      "templates": "{count, plural, one {# plantilla de issue} other {# plantillas de issue}}"
     },
     "jiraSite": "Sitio de Jira",
     "jiraEmail": "Email de la cuenta de Atlassian",
@@ -2420,7 +2474,8 @@
       "add": "Agregar a favoritos",
       "remove": "Sacar de favoritos",
       "added": "Agregado a favoritos",
-      "removed": "Sacado de favoritos"
+      "removed": "Sacado de favoritos",
+      "error": "No se pudo guardar el favorito. Probá de nuevo."
     },
     "inline": {
       "title": "Comentar este texto",
@@ -2507,7 +2562,7 @@
   },
   "statusTime": {
     "label": "Tiempo en el estado",
-    "inStatusFor": "En {status} desde hace {time}",
+    "inStatusFor": "{status} desde hace {time}",
     "breakdown": "Tiempo en cada estado",
     "deleted": "Estado borrado",
     "estimate": "Estimación: {count}",
@@ -2964,6 +3019,45 @@
       "copyId": "Copiar el ID del issue",
       "copyBranch": "Copiar el nombre de la rama",
       "copyLink": "Copiar el link del issue"
+    }
+  },
+  "pushNotify": {
+    "title": "Avisos push",
+    "help": "Recibí tus avisos de Track en esta computadora o en el teléfono, desde el navegador o la app instalada. Solo te afecta a vos.",
+    "serverOff": "Los avisos push no están configurados en este servidor.",
+    "enabled": "Mandarme avisos push",
+    "typesLabel": "Avisarme de",
+    "noTypes": "Elegí al menos uno, o apagá los avisos push.",
+    "thisBrowser": "{count, plural, one {Llegan a este navegador.} other {Llegan a este navegador y a otros, # en total.}}",
+    "otherBrowsers": "{count, plural, =0 {Todavía no llegan a ningún navegador.} one {Llegan a otro navegador, no a este.} other {Llegan a otros # navegadores, no a este.}}",
+    "addBrowser": "También en este navegador",
+    "denied": "El navegador bloqueó los avisos de este sitio. Permitilos en los ajustes del navegador y probá de nuevo.",
+    "unsupported": "Este navegador no puede recibir avisos push. En el teléfono, agregá zerosoft a la pantalla de inicio y prendelos desde ahí.",
+    "phoneHint": "En el teléfono, abrí zerosoft en Safari o Chrome, agregalo a la pantalla de inicio y prendé los avisos push desde la app instalada. Los avisos que ya leíste no se mandan.",
+    "error": "No se pudo guardar. Probá de nuevo.",
+    "loadError": "No se pudieron cargar tus ajustes de avisos push."
+  },
+  "prefs": {
+    "tab": "Preferencias",
+    "title": "Automatizaciones y flujo de trabajo",
+    "help": "Lo que Track hace por vos cuando creás o movés issues. Solo te afecta a vos, en todos tus workspaces.",
+    "error": "No se pudo guardar. Probá de nuevo.",
+    "loadError": "No se pudieron cargar tus preferencias. Recargá la página para probar de nuevo.",
+    "assignNewToMe": {
+      "label": "Asignarme los issues nuevos",
+      "help": "Los issues nuevos arrancan asignados a vos. Antes de crearlos podés elegir a otra persona o a nadie."
+    },
+    "startAssignsMe": {
+      "label": "Asignarme los issues que empiezo",
+      "help": "Pasar a un estado en curso un issue sin asignar te lo asigna."
+    },
+    "branchCopyStart": {
+      "label": "Pasar el issue a en curso al copiar su rama de git",
+      "help": "Copiar el nombre de la rama de un issue en backlog, por hacer o triage lo pasa al primer estado en curso de su team."
+    },
+    "branchCopyAssign": {
+      "label": "Asignarme el issue al copiar su rama de git",
+      "help": "Copiar el nombre de la rama de un issue sin asignar te lo asigna."
     }
   }
 }

@@ -277,17 +277,27 @@ describe('visibilidad "del equipo" con equipos anidados', () => {
     expect(await scopeOf(o, 'boss')).toBeNull();
   });
 
-  it('el acceso a un pipeline limitado a un subequipo no se hereda hacia arriba', async () => {
+  it('un pipeline limitado a un subequipo lo ven sus equipos padre; nunca baja ni cruza a hermanos', async () => {
     const o = await org();
     const limited = await createPipeline(o.owner.id, 'Norte only');
     await getDb()
       .prepare('UPDATE crm_pipelines SET access_rule = ? WHERE id = ?')
       .run(JSON.stringify({ people: [], teams: [o.teams.north.id] }), limited.id);
-    const boss = await scopeOf(o, 'boss');
-    const north = await scopeOf(o, 'north');
-    const hidden = (s: unknown) => (s as { hiddenPipelines?: readonly string[] }).hiddenPipelines ?? [];
-    expect(hidden(boss)).toContain(limited.id);
-    expect(hidden(north)).not.toContain(limited.id);
+    const hidden = async (who: Who) => ((await scopeOf(o, who)) as { hiddenPipelines?: readonly string[] } | null)?.hiddenPipelines ?? [];
+    // Ventas (padre de Norte) y Norte lo ven, como en HubSpot.
+    expect(await hidden('boss')).not.toContain(limited.id);
+    expect(await hidden('north')).not.toContain(limited.id);
+    // Norte Pymes (debajo de Norte), Sur (hermano) y quien no tiene equipo, no.
+    expect(await hidden('smb')).toContain(limited.id);
+    expect(await hidden('south')).toContain(limited.id);
+    expect(await hidden('loner')).toContain(limited.id);
+    // Sus deals siguen el mismo camino: el padre los ve en el listado.
+    const deal = await createDeal(o.owner.id, { name: 'Norte only deal', pipelineId: limited.id, stageId: (await createStage(o.owner.id, limited.id, { name: 'A' }))!.id, ownerId: o.people.north.id });
+    if (!deal.ok) throw new Error('deal');
+    const seen = async (who: Who) =>
+      (await listDeals(o.owner.id, { pipelineId: limited.id, ownerScope: (await scopeOf(o, who)) ?? undefined })).rows.map((r) => r.id);
+    expect(await seen('boss')).toEqual([deal.deal.id]);
+    expect(await seen('south')).toEqual([]);
   });
 });
 

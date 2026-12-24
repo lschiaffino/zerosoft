@@ -84,7 +84,7 @@ export default function BulkEditControls({ endpoint, ids, matching, fields, disa
       body: JSON.stringify({ action: 'set_property', ...(matching !== undefined ? { matching: { query: matching } } : { ids }), field: field.key, value: payload }),
     }).catch(() => null);
     setBusy(false);
-    const data = (await res?.json().catch(() => null)) as { error?: string; count?: number; failed?: number; blocked?: number } | null;
+    const data = (await res?.json().catch(() => null)) as { error?: string; count?: number; failed?: number; blocked?: number; noAccess?: number } | null;
     if (!res?.ok) {
       setError(data?.error && t.has(`errors.${data.error}`) ? t(`errors.${data.error}` as 'errors.generic') : t('errors.generic'));
       return;
@@ -95,7 +95,10 @@ export default function BulkEditControls({ endpoint, ids, matching, fields, disa
     const base = failed ? t('bulkEdit.partial', { count, failed }) : t('bulkEdit.done', { count });
     // Deals: etapa, aprobación o reglas del pipeline; contactos y empresas: reglas del lifecycle.
     const blockedKey = endpoint.includes('/deals/') ? 'stageRules.bulkBlocked' : 'pipelineRules.lifecycleBulkBlocked';
-    onDone?.(blocked ? `${base} ${t(blockedKey, { count: blocked })}` : base);
+    // Los que la persona ve pero no puede editar (CRM › Ajustes › Acceso) quedan como estaban.
+    const noAccess = data?.noAccess ?? 0;
+    const parts = [base, blocked ? t(blockedKey, { count: blocked }) : '', noAccess ? t('recordAccess.bulkSkipped', { count: noAccess }) : ''];
+    onDone?.(parts.filter(Boolean).join(' '));
     router.refresh();
   }
 

@@ -140,13 +140,124 @@ test('quién edita deals en estas etapas: el owner la prende y el miembro solo m
   }
 });
 
+test('quién edita deals en estas etapas: un equipo de venta elegido edita y mueve', async ({ browser, baseURL }) => {
+  test.setTimeout(300_000);
+  const c = await setup(browser, baseURL!);
+
+  const owner = await contextFor(browser, c.baseURL, c.ownerEmail);
+  try {
+    const team = await ok<{ id: string }>(owner.request.post('/api/crm/sales-teams', { data: { name: `East ${uid()}`, members: [c.memberId] } }));
+    const page = await owner.newPage();
+    await page.goto('/en/app/crm/settings?tab=sales', { waitUntil: 'networkidle' });
+    const panel = page.getByTestId('pipeline-rules');
+    await panel.getByTestId('pipeline-rules-pipeline').selectOption(c.pipelineId);
+    const patched = () => page.waitForResponse((r) => r.url().endsWith(`/api/crm/pipelines/${c.pipelineId}`) && r.request().method() === 'PATCH');
+    let saved = patched();
+    await panel.locator(`[data-testid="pipeline-rule-edit-stage"][data-stage-id="${c.stages.contract}"]`).check();
+    expect((await saved).ok()).toBe(true);
+    // Nadie elegido todavía: el aviso de "solo owners y admins".
+    await expect(panel.getByTestId('pipeline-rule-edit-admins-only')).toBeVisible();
+    saved = patched();
+    await panel.locator(`[data-testid="pipeline-rule-edit-team"][data-team-id="${team.id}"]`).check();
+    expect((await saved).ok()).toBe(true);
+    await expect(panel.getByTestId('pipeline-rule-edit-admins-only')).toHaveCount(0);
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.getByTestId('pipeline-rules-pipeline').selectOption(c.pipelineId);
+    await expect(page.locator(`[data-testid="pipeline-rule-edit-team"][data-team-id="${team.id}"]`)).toBeChecked();
+  } finally {
+    await owner.close();
+  }
+
+  const locked = await newDeal(browser, c, c.stages.contract);
+  const member = await contextFor(browser, c.baseURL, c.memberEmail);
+  try {
+    // El miembro está en el equipo: la ficha no muestra el aviso y puede mover el deal.
+    const page = await member.newPage();
+    await page.goto(`/en/app/crm/deals/${locked}`, { waitUntil: 'networkidle' });
+    await expect(page.locator(`.stage-step-btn[data-stage-id="${c.stages.demo}"]`)).toBeEnabled();
+    await expect(page.getByTestId('deal-stage-locked')).toHaveCount(0);
+    await ok(member.request.patch(`/api/crm/deals/${locked}`, { data: { nextStep: 'Call' } }));
+    await ok(member.request.post(`/api/crm/deals/${locked}/move`, { data: { stageId: c.stages.demo } }));
+    expect(await stageOf(member, locked)).toBe(c.stages.demo);
+    await ok(member.request.post(`/api/crm/deals/${locked}/move`, { data: { stageId: c.stages.contract } }));
+    expect(await stageOf(member, locked)).toBe(c.stages.contract);
+  } finally {
+    await member.close();
+  }
+});
+
+test('quién edita deals en estas etapas: una etapa con su propia lista', async ({ browser, baseURL }) => {
+  test.setTimeout(300_000);
+  const c = await setup(browser, baseURL!);
+
+  const owner = await contextFor(browser, c.baseURL, c.ownerEmail);
+  try {
+    const page = await owner.newPage();
+    await page.goto('/en/app/crm/settings?tab=sales', { waitUntil: 'networkidle' });
+    const panel = page.getByTestId('pipeline-rules');
+    await panel.getByTestId('pipeline-rules-pipeline').selectOption(c.pipelineId);
+    const patched = () => page.waitForResponse((r) => r.url().endsWith(`/api/crm/pipelines/${c.pipelineId}`) && r.request().method() === 'PATCH');
+    const step = async (selector: string, on = true) => {
+      const saved = patched();
+      const box = panel.locator(selector);
+      if (on) await box.check();
+      else await box.uncheck();
+      expect((await saved).ok()).toBe(true);
+    };
+    // Demo y Contract cerradas; en la lista común, el miembro.
+    await step(`[data-testid="pipeline-rule-edit-stage"][data-stage-id="${c.stages.demo}"]`);
+    await expect(panel.getByTestId('pipeline-rule-edit-by-stage')).toHaveCount(0);
+    await step(`[data-testid="pipeline-rule-edit-stage"][data-stage-id="${c.stages.contract}"]`);
+    await step(`[data-testid="pipeline-rule-edit-person"][data-person-id="${c.memberId}"]`);
+    // Contract con su propia lista: arranca con la común y se le saca el miembro.
+    await expect(panel.getByTestId('pipeline-rule-edit-by-stage')).toBeVisible();
+    await step(`[data-testid="pipeline-rule-edit-own"][data-stage-id="${c.stages.contract}"]`);
+    const stagePerson = `[data-testid="pipeline-rule-edit-stage-person"][data-stage-id="${c.stages.contract}"][data-person-id="${c.memberId}"]`;
+    await expect(panel.locator(stagePerson)).toBeChecked();
+    await step(stagePerson, false);
+    await expect(panel.locator(`[data-testid="pipeline-rule-edit-stage-admins-only"][data-stage-id="${c.stages.contract}"]`)).toBeVisible();
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.getByTestId('pipeline-rules-pipeline').selectOption(c.pipelineId);
+    await expect(page.locator(`[data-testid="pipeline-rule-edit-own"][data-stage-id="${c.stages.contract}"]`)).toBeChecked();
+    await expect(page.locator(stagePerson)).not.toBeChecked();
+    await expect(page.locator(`[data-testid="pipeline-rule-edit-person"][data-person-id="${c.memberId}"]`)).toBeChecked();
+  } finally {
+    await owner.close();
+  }
+
+  const inDemo = await newDeal(browser, c, c.stages.demo);
+  const inContract = await newDeal(browser, c, c.stages.contract);
+  const member = await contextFor(browser, c.baseURL, c.memberEmail);
+  try {
+    const page = await member.newPage();
+    await page.goto(`/en/app/crm/deals/${inContract}`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('deal-stage-locked')).toBeVisible();
+    await page.goto(`/en/app/crm/deals/${inDemo}`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('deal-stage-locked')).toHaveCount(0);
+    // En Demo edita (la lista común) pero no lleva el deal a Contract (su lista propia, sin él).
+    await expect(page.locator(`.stage-step-btn[data-stage-id="${c.stages.contract}"]`)).toBeDisabled();
+    await ok(member.request.patch(`/api/crm/deals/${inDemo}`, { data: { nextStep: 'Call' } }));
+    expect((await member.request.patch(`/api/crm/deals/${inContract}`, { data: { nextStep: 'Call' } })).status()).toBe(403);
+    expect((await member.request.post(`/api/crm/deals/${inDemo}/move`, { data: { stageId: c.stages.contract } })).status()).toBe(403);
+  } finally {
+    await member.close();
+  }
+});
+
 test('quién edita deals en estas etapas: Ajustes y la ficha en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser, baseURL }) => {
   test.setTimeout(600_000);
   const c = await setup(browser, baseURL!);
   {
     const owner = await contextFor(browser, c.baseURL, c.ownerEmail);
     try {
-      await ok(owner.request.patch(`/api/crm/pipelines/${c.pipelineId}`, { data: { editRule: { stageIds: [c.stages.contract], people: [] } } }));
+      // Un equipo sin el miembro, con nombre largo: la lista de equipos sale en las capturas y el miembro sigue sin editar.
+      const team = await ok<{ id: string }>(owner.request.post('/api/crm/sales-teams', { data: { name: 'Equipo de ventas enterprise para cuentas grandes' } }));
+      // Demo con su propia lista (el miembro), para que la lista por etapa también salga en las capturas.
+      await ok(
+        owner.request.patch(`/api/crm/pipelines/${c.pipelineId}`, {
+          data: { editRule: { stageIds: [c.stages.demo, c.stages.contract], people: [], teams: [team.id], byStage: { [c.stages.demo]: { people: [c.memberId], teams: [] } } } },
+        }),
+      );
     } finally {
       await owner.close();
     }
@@ -176,6 +287,9 @@ test('quién edita deals en estas etapas: Ajustes y la ficha en los cinco aspect
           const panel = page.getByTestId('pipeline-rules');
           await panel.getByTestId('pipeline-rules-pipeline').selectOption(c.pipelineId);
           await expect(panel.locator(`[data-testid="pipeline-rule-edit-stage"][data-stage-id="${c.stages.contract}"]`)).toBeChecked();
+          await expect(panel.getByTestId('pipeline-rule-edit-team')).toBeChecked();
+          await expect(panel.locator(`[data-testid="pipeline-rule-edit-own"][data-stage-id="${c.stages.demo}"]`)).toBeChecked();
+          await expect(panel.locator(`[data-testid="pipeline-rule-edit-stage-person"][data-stage-id="${c.stages.demo}"][data-person-id="${c.memberId}"]`)).toBeChecked();
           await panel.getByTestId('pipeline-rule-edit').scrollIntoViewIfNeeded();
           await check(page, `${label} settings`, { tap: phone });
         } else {

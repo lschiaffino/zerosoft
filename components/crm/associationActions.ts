@@ -49,6 +49,22 @@ async function dealHasCompany(workspaceId: string, dealId: string, companyId: st
     .get(dealId, companyId, workspaceId));
 }
 
+/** Lo que llega del cliente como lista de etiquetas: solo textos, sin vacíos. */
+function cleanLabels(labels: unknown): string[] {
+  return Array.isArray(labels) ? labels.filter((v): v is string => typeof v === 'string' && !!v.trim()).slice(0, 20) : [];
+}
+
+/** Una etiqueta inválida o de más vuelve como { error } (crm.errors.*) para el panel. */
+async function labelResult(p: Promise<void>): Promise<{ error?: string } | undefined> {
+  try {
+    await p;
+    return undefined;
+  } catch (err) {
+    if (err instanceof CrmRefError) return { error: err.code };
+    throw err;
+  }
+}
+
 async function requireActor() {
   const user = await getCurrentUser();
   if (!user) throw new Error('unauthorized');
@@ -112,17 +128,17 @@ export async function setDealCompanyPrimary(dealId: string, companyId: string) {
   await associateDealCompany(user.id, dealId, companyId, { primary: true });
 }
 
-/** Label de la asociación deal ↔ empresa ('' = sin label). */
-export async function setDealCompanyLabel(dealId: string, companyId: string, label: string) {
+/** Etiquetas de la asociación deal ↔ empresa ([] = ninguna). */
+export async function setDealCompanyLabel(dealId: string, companyId: string, labels: string[]) {
   const user = await requireActor();
   await guardVisible(user, [['deal', dealId], ['company', companyId]]);
   if (!(await dealHasCompany(user.id, dealId, companyId))) throw new Error('not_found');
-  await associateDealCompany(user.id, dealId, companyId, { label });
+  return labelResult(associateDealCompany(user.id, dealId, companyId, { labels: cleanLabels(labels) }));
 }
 
-/** Desde la ficha de la empresa: label de su asociación con el deal. */
-export async function setCompanyDealLabel(companyId: string, dealId: string, label: string) {
-  return setDealCompanyLabel(dealId, companyId, label);
+/** Desde la ficha de la empresa: etiquetas de su asociación con el deal. */
+export async function setCompanyDealLabel(companyId: string, dealId: string, labels: string[]) {
+  return setDealCompanyLabel(dealId, companyId, labels);
 }
 
 export async function setTaskContact(taskId: string, contactId: string | null) {
@@ -170,23 +186,24 @@ export async function setContactCompanyPrimary(contactId: string, companyId: str
   await associateContactCompany(user.id, contactId, companyId, { primary: true });
 }
 
-export async function setContactCompanyLabel(contactId: string, companyId: string, label: string) {
+/** Etiquetas de la asociación contacto ↔ empresa ([] = ninguna). */
+export async function setContactCompanyLabel(contactId: string, companyId: string, labels: string[]) {
   const user = await requireActor();
   await guardVisible(user, [['contact', contactId], ['company', companyId]]);
-  await associateContactCompany(user.id, contactId, companyId, { label });
+  return labelResult(associateContactCompany(user.id, contactId, companyId, { labels: cleanLabels(labels) }));
 }
 
-/** Label de la asociación deal ↔ contacto ('' = sin label). */
-export async function setDealContactLabel(dealId: string, contactId: string, label: string) {
+/** Etiquetas de la asociación deal ↔ contacto ([] = ninguna). */
+export async function setDealContactLabel(dealId: string, contactId: string, labels: string[]) {
   const user = await requireActor();
   await guardVisible(user, [['deal', dealId], ['contact', contactId]]);
   if (!(await dealHasContact(user.id, dealId, contactId))) throw new Error('not_found');
-  await associateDealContact(user.id, dealId, contactId, undefined, { label });
+  return labelResult(associateDealContact(user.id, dealId, contactId, undefined, { labels: cleanLabels(labels) }));
 }
 
-/** Desde la ficha del contacto: label de su asociación con el deal. */
-export async function setContactDealLabel(contactId: string, dealId: string, label: string) {
-  return setDealContactLabel(dealId, contactId, label);
+/** Desde la ficha del contacto: etiquetas de su asociación con el deal. */
+export async function setContactDealLabel(contactId: string, dealId: string, labels: string[]) {
+  return setDealContactLabel(dealId, contactId, labels);
 }
 
 export async function associateDealToContact(contactId: string, dealId: string) {
@@ -205,8 +222,8 @@ export async function removeContactFromCompany(companyId: string, contactId: str
   return removeCompanyFromContact(contactId, companyId);
 }
 
-export async function setCompanyContactLabel(companyId: string, contactId: string, label: string) {
-  return setContactCompanyLabel(contactId, companyId, label);
+export async function setCompanyContactLabel(companyId: string, contactId: string, labels: string[]) {
+  return setContactCompanyLabel(contactId, companyId, labels);
 }
 
 /** Esta empresa pasa a ser la primaria del contacto. */

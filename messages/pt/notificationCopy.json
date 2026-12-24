@@ -17,6 +17,8 @@
   "videoWatching": "{who} está assistindo \"{name}\"",
   "emailOpened": "{to} abriu \"{subject}\"",
   "emailClicked": "{to} clicou em um link de \"{subject}\"",
+  "crmScheduledEmailFailed": "Seu email agendado \"{subject}\" não foi enviado",
+  "crmScheduledEmailFailedBody": "Abra o registro para ver o motivo, e envie de novo ou cancele.",
   "leadAssigned": "Novo lead atribuído: {name}",
   "leadAssignedContact": "Novo lead atribuído",
   "leadSource": "Origem: {source}",
@@ -77,6 +79,7 @@
   "hiringApprovalWaiting": "Aguarda sua aprovação",
   "hiringApprovalDone": "Aprovado",
   "hiringApprovalRejected": "Recusado",
+  "hiringMention": "{person} mencionou você em uma nota de {title}",
   "analyticsAlertTitle": "Alerta: {name}",
   "analyticsAlertBody": "Valor {value} em {insight}",
   "analyticsRegression": "Um erro resolvido voltou a aparecer: {title}",
@@ -129,5 +132,7 @@
   "crmFollowActivity": "{actor} registrou uma atividade em {record}",
   "crmFollowComment": "{actor} comentou uma atividade de {record}",
   "crmFollowStage": "{actor} moveu {record} para {stage}",
-  "viewEnteredTitle": "{identifier} entrou na visualização {view}"
+  "viewEnteredTitle": "{identifier} entrou na visualização {view}",
+  "crewTaskDone": "{title} está pronta para revisar",
+  "crewTaskFailed": "{title} falhou"
 }

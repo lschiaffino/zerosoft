@@ -21,7 +21,20 @@ export interface ListFilterValue {
   source?: string;
   filters?: FilterBuilderRule[];
   match?: 'all' | 'any';
+  /** Grupos anidados: cada uno un ítem más del nivel de arriba, con su propio Y u O. */
+  groups?: Array<{ filters: FilterBuilderRule[]; match?: 'all' | 'any' }>;
 }
+
+/** Grupos anidados de una lista como máximo (lib/crm-filter-model.ts MAX_LIST_GROUPS). */
+const MAX_GROUPS = 10;
+
+interface DraftGroup {
+  _id: number;
+  match: 'all' | 'any';
+  rules: DraftRule[];
+}
+
+let groupSeq = 0;
 
 /** Los filtros rápidos de las listas viejas pasan a ser reglas del constructor. */
 export function filterToRules(filter: ListFilterValue): FilterBuilderRule[] {
@@ -61,6 +74,10 @@ export default function ListForm({ fields, onCancel, edit, folderId = null }: Li
   const [q, setQ] = useState(edit?.filter.q ?? '');
   const [rules, setRules] = useState<DraftRule[]>(() => draftRules(edit ? filterToRules(edit.filter) : []));
   const [match, setMatch] = useState<'all' | 'any'>(edit?.filter.match ?? 'all');
+  const [groups, setGroups] = useState<DraftGroup[]>(() =>
+    (edit?.filter.groups ?? []).map((g) => ({ _id: ++groupSeq, match: g.match ?? 'all', rules: draftRules(g.filters) })),
+  );
+  const setGroup = (id: number, patch: Partial<DraftGroup>) => setGroups((prev) => prev.map((g) => (g._id === id ? { ...g, ...patch } : g)));
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -75,7 +92,13 @@ export default function ListForm({ fields, onCancel, edit, folderId = null }: Li
       if (q.trim()) filter.q = q.trim();
       const done = completeRules(rules, entityFields);
       if (done.length) filter.filters = done;
-      if (done.length > 1 && match === 'any') filter.match = 'any';
+      // Un grupo sin reglas completas no se guarda.
+      const doneGroups = groups
+        .map((g) => ({ filters: completeRules(g.rules, entityFields), match: g.match }))
+        .filter((g) => g.filters.length)
+        .map((g) => (g.filters.length > 1 && g.match === 'any' ? { filters: g.filters, match: 'any' as const } : { filters: g.filters }));
+      if (doneGroups.length) filter.groups = doneGroups;
+      if (done.length + doneGroups.length > 1 && match === 'any') filter.match = 'any';
     }
     const res = await fetch(edit ? `/api/crm/lists/${edit.id}` : '/api/crm/lists', {
       method: edit ? 'PATCH' : 'POST',
@@ -120,6 +143,7 @@ export default function ListForm({ fields, onCancel, edit, folderId = null }: Li
                 // Otro objeto, otras propiedades: las reglas empiezan de nuevo.
                 setEntity(e.target.value as ListEntity);
                 setRules([]);
+                setGroups([]);
               }}
             >
               {entities.map((e) => (
@@ -144,7 +168,44 @@ export default function ListForm({ fields, onCancel, edit, folderId = null }: Li
       {kind === 'dynamic' && (
         <>
           <p className="ui-help">{t('lists.dynamicNote')}</p>
-          <ListRuleBuilder fields={entityFields} rules={rules} match={match} onChange={setRules} onMatch={setMatch} />
+          <ListRuleBuilder fields={entityFields} rules={rules} match={match} onChange={setRules} onMatch={setMatch} extraItems={groups.length} />
+          {groups.map((g, i) => (
+            <fieldset key={g._id} className="list-group" data-testid="list-filter-group">
+              <legend className="list-group-legend">
+                {(rules.length > 0 || i > 0) && <span className="list-rule-join mono">{match === 'any' ? t('listFilters.or') : t('listFilters.and')}</span>}{' '}
+                {t('listFilters.group', { n: i + 1 })}
+              </legend>
+              <ListRuleBuilder
+                nested
+                fields={entityFields}
+                rules={g.rules}
+                match={g.match}
+                onChange={(next) => setGroup(g._id, { rules: next })}
+                onMatch={(m) => setGroup(g._id, { match: m })}
+              />
+              <button
+                type="button"
+                className="btn btn-ghost btn-danger btn-small list-group-remove"
+                onClick={() => setGroups((prev) => prev.filter((x) => x._id !== g._id))}
+                aria-label={t('listFilters.removeGroup', { n: i + 1 })}
+                data-testid="list-filter-group-remove"
+              >
+                {t('listFilters.removeGroupShort')}
+              </button>
+            </fieldset>
+          ))}
+          {groups.length < MAX_GROUPS && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-small list-group-add"
+              // Un grupo nuevo arranca en O (el caso de HubSpot: "A y (B o C)"); se cambia en el grupo.
+              onClick={() => setGroups((prev) => [...prev, { _id: ++groupSeq, match: 'any', rules: [] }])}
+              disabled={!entityFields.length}
+              data-testid="list-filter-add-group"
+            >
+              {t('listFilters.addGroup')}
+            </button>
+          )}
           <label className="ui-field">
             <span className="label">{t('lists.filterQ')}</span>
             <input
@@ -165,7 +226,7 @@ export default function ListForm({ fields, onCancel, edit, folderId = null }: Li
       )}
 
       <div className="form-actions">
-        <button type="submit" className="btn btn-primary btn-sm" disabled={busy} aria-busy={busy || undefined}>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={busy} aria-busy={busy || undefined} data-testid="list-form-save">
           {edit ? t('listFilters.save') : t('record.createList')}
         </button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>

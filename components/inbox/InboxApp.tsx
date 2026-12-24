@@ -22,7 +22,7 @@ import InboxAgenda, { AgendaButton } from './InboxAgenda';
 import { StarredAllButton } from '@/components/groups/wa/StarredAll';
 import { MarkAllReadBar } from '@/components/groups/wa/MarkAllRead';
 import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
-import { ArchiveIcon, ArrowLeft, Chevron, Search, Trash } from '@/components/groups/wa/icons';
+import { ArchiveIcon, ArrowLeft, Ban, Bell, Chevron, ClockIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, MuteIcon, PinIcon, ReadIcon, Search, Trash, UnreadIcon, VipIcon, WindowIcon } from '@/components/groups/wa/icons';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
 import { PRESENCE_EXPIRY_MS, useExpiry, useWaLive, useWaLiveChat } from '@/lib/wa-live-client';
@@ -55,7 +55,7 @@ import { ZERO_VIEWS } from '@/lib/inbox/zero-rules';
 import '@/lib/ui/focus-on-open';
 import { useOnChatSent } from '@/lib/ui/chat-sent';
 import AgentsRow, { type AgentsRowProps } from '@/components/fleet/AgentsRow';
-import { useBackLayer, useMediaQuery } from '@/components/groups/wa/backLayer';
+import { TOUCH_QUERY, useBackLayer, useMediaQuery } from '@/components/groups/wa/backLayer';
 import { useConversationZoom } from '@/components/groups/wa/useConversationZoom';
 import { useScrollEdges } from '@/components/groups/wa/useScrollEdges';
 import { useWaShortcuts } from '@/components/groups/wa/wa-shortcuts';
@@ -225,6 +225,8 @@ export default function InboxApp(props: {
   const [detailErr, setDetailErr] = useState('');
   const [listErr, setListErr] = useState(false);
   const [q, setQ] = useState('');
+  // En el teléfono no hay tecla "/": el campo dice solo "Buscar".
+  const touch = useMediaQuery(TOUCH_QUERY);
   // Resumen del día (lib/daily-brief.ts): se pide una vez; la tarjeta va donde esté la lista.
   const brief = useDailyBrief('/api/inbox/brief', props.initialBrief, props.briefEnabled ?? false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -1461,6 +1463,7 @@ export default function InboxApp(props: {
     const items: ContextMenuItem[] = [
       {
         key: 'newWindow',
+        icon: <WindowIcon size={18} />,
         label: t('rowMenu.newWindow'),
         onSelect: () => {
           const url = new URL(window.location.href);
@@ -1471,24 +1474,26 @@ export default function InboxApp(props: {
       // Como "Copiar link" de Front y Missive: la dirección de este chat (o correo) en Inbox.
       {
         key: 'copyLink',
+        icon: <LinkIcon size={18} />,
         label: t('rowMenu.copyLink'),
         onSelect: () => void copyInboxLink(id),
       },
-      { key: 'unread', label: th.unread > 0 ? t('more.read') : t('more.unread'), onSelect: () => void runAction([id], { action: th.unread > 0 ? 'read' : 'unread' }) },
+      { key: 'unread', icon: th.unread > 0 ? <ReadIcon size={18} /> : <UnreadIcon size={18} />, label: th.unread > 0 ? t('more.read') : t('more.unread'), onSelect: () => void runAction([id], { action: th.unread > 0 ? 'read' : 'unread' }) },
       // En Archivados están los archivados y los "hechos": los dos llevan la etiqueta Archivado y los dos se desarchivan.
-      { key: 'archive', label: th.archived || th.done ? t('rowMenu.unarchive') : t('rowMenu.archive'), onSelect: () => void runAction([id], { action: th.archived || th.done ? 'unarchive' : 'archive' }) },
+      { key: 'archive', icon: <ArchiveIcon size={18} />, label: th.archived || th.done ? t('rowMenu.unarchive') : t('rowMenu.archive'), onSelect: () => void runAction([id], { action: th.archived || th.done ? 'unarchive' : 'archive' }) },
       // Mantener archivado: en un chat de WhatsApp archivado, lo mismo que la llave del panel del chat.
       ...(th.channel === 'whatsapp' && (th.archived || th.done)
-        ? [{ key: 'keepArchived', label: th.keepArchived ? t('rowMenu.keepArchivedOff') : t('rowMenu.keepArchived'), onSelect: () => void keepArchived([id], !th.keepArchived) }]
+        ? [{ key: 'keepArchived', icon: <ArchiveIcon size={18} />, label: th.keepArchived ? t('rowMenu.keepArchivedOff') : t('rowMenu.keepArchived'), onSelect: () => void keepArchived([id], !th.keepArchived) }]
         : []),
       th.snoozedUntil
-        ? { key: 'unsnooze', label: t('rowMenu.unsnooze'), onSelect: () => void runAction([id], { action: 'unsnooze' }) }
-        : { key: 'snooze', label: t('rowMenu.snooze'), onSelect: () => setWhen({ kind: 'snooze', ids: [id] }) },
-      { key: 'pin', label: th.pinned ? t('rowMenu.unpin') : t('rowMenu.pin'), onSelect: () => void runAction([id], { action: th.pinned ? 'unpin' : 'pin' }) },
+        ? { key: 'unsnooze', icon: <ClockIcon size={18} />, label: t('rowMenu.unsnooze'), onSelect: () => void runAction([id], { action: 'unsnooze' }) }
+        : { key: 'snooze', icon: <ClockIcon size={18} />, label: t('rowMenu.snooze'), onSelect: () => setWhen({ kind: 'snooze', ids: [id] }) },
+      { key: 'pin', icon: <PinIcon size={18} />, label: th.pinned ? t('rowMenu.unpin') : t('rowMenu.pin'), onSelect: () => void runAction([id], { action: th.pinned ? 'unpin' : 'pin' }) },
       th.mutedUntil
-        ? { key: 'unmute', label: t('rowMenu.unmute'), onSelect: () => mute(null) }
+        ? { key: 'unmute', icon: <Bell size={18} />, label: t('rowMenu.unmute'), onSelect: () => mute(null) }
         : {
             key: 'mute',
+            icon: <MuteIcon size={18} />,
             label: t('rowMenu.mute'),
             submenu: [
               { key: 'mute8h', label: t('more.mute8h'), onSelect: () => mute(hours(8)) },
@@ -1497,14 +1502,15 @@ export default function InboxApp(props: {
             ],
           },
       // Como WhatsApp: Favoritos al lado de las listas (acá, las carpetas).
-      { key: 'favorite', label: th.favorite ? t('rowMenu.unfavorite') : t('rowMenu.favorite'), onSelect: () => void runAction([id], { action: th.favorite ? 'unfavorite' : 'favorite' }) },
+      { key: 'favorite', icon: <HeartIcon size={18} />, label: th.favorite ? t('rowMenu.unfavorite') : t('rowMenu.favorite'), onSelect: () => void runAction([id], { action: th.favorite ? 'unfavorite' : 'favorite' }) },
       // VIP es la persona: 1:1 y correos con dirección o teléfono (un chat por lid sin teléfono no tiene a quién marcar).
-      ...(th.kind !== 'group' && th.handle ? [{ key: 'vip', label: th.vip ? t('rowMenu.unvip') : t('rowMenu.vip'), onSelect: () => void runAction([id], { action: th.vip ? 'unvip' : 'vip' }) }] : []),
-      { key: 'move', label: t('rowMenu.move'), onSelect: () => setMoveIds([id]) },
+      ...(th.kind !== 'group' && th.handle ? [{ key: 'vip', icon: <VipIcon size={18} />, label: th.vip ? t('rowMenu.unvip') : t('rowMenu.vip'), onSelect: () => void runAction([id], { action: th.vip ? 'unvip' : 'vip' }) }] : []),
+      { key: 'move', icon: <FolderIcon size={18} />, label: t('rowMenu.move'), onSelect: () => setMoveIds([id]) },
     ];
     if (th.channel === 'whatsapp') {
       items.push({
         key: 'info',
+        icon: <InfoIcon size={18} />,
         label: th.kind === 'group' ? t('rowMenu.groupInfo') : t('rowMenu.contactInfo'),
         divider: true,
         onSelect: () => {
@@ -1519,12 +1525,13 @@ export default function InboxApp(props: {
     // Correo: papelera (#) y spam (!), como Superhuman.
     if (th.channel === 'gmail') {
       items.push(
-        { key: 'trash', label: t('more.trash'), divider: true, onSelect: () => void binThreads([id], 'trash') },
-        { key: 'spam', label: t('more.spam'), onSelect: () => void binThreads([id], 'spam') },
+        { key: 'trash', icon: <Trash size={18} />, label: t('more.trash'), divider: true, onSelect: () => void binThreads([id], 'trash') },
+        { key: 'spam', icon: <Ban size={18} />, label: t('more.spam'), onSelect: () => void binThreads([id], 'spam') },
       );
     }
     items.push({
       key: 'delete',
+      icon: <Trash size={18} />,
       label: t('more.delete'),
       danger: true,
       divider: th.channel === 'whatsapp',
@@ -1628,7 +1635,7 @@ export default function InboxApp(props: {
           )}
           <ChatRow
             th={th}
-            timeLabel={view === 'snoozed' && th.snoozedUntil ? longWhen(th.snoozedUntil, locale) : undefined}
+            timeLabel={view === 'snoozed' && th.snoozedUntil ? longWhen(th.snoozedUntil, locale) : view === 'sent' && th.lastOutboundAt ? longWhen(th.lastOutboundAt, locale) : undefined}
             // Como WhatsApp: en la búsqueda (que también trae lo archivado), "Archivado" a la derecha.
             archivedTag={!!q && view !== 'archived' && view !== 'done' && (th.archived || th.done)}
             extra={
@@ -1642,6 +1649,12 @@ export default function InboxApp(props: {
                   </span>
                 )}
                 {marker && <span className="ib-tag ib-tag-strong">{marker}</span>}
+                {/* Enviados: el tuyo fue el último mensaje de un 1:1 o un correo, como en Esperando. */}
+                {view === 'sent' && th.lastFromMe && th.kind !== 'group' && (
+                  <span className="ib-tag" data-testid="inbox-row-awaiting">
+                    {t('list.awaitingReply')}
+                  </span>
+                )}
                 {view !== 'snoozed' && th.snoozedUntil && (
                   <span className="ib-tag" data-testid="inbox-row-snoozed" title={t('list.snoozedUntil', { when: longWhen(th.snoozedUntil, locale) })}>
                     {t('list.snoozedShort', { when: aheadWhen(th.snoozedUntil, locale) })}
@@ -1747,7 +1760,7 @@ export default function InboxApp(props: {
                 ref={searchRef}
                 className="input"
                 type="search"
-                placeholder={t('list.searchPlaceholder')}
+                placeholder={touch ? t('list.searchPlaceholderTouch') : t('list.searchPlaceholder')}
                 value={q}
                 maxLength={200}
                 clearLabel={gw('clearSearch')}
@@ -1811,7 +1824,7 @@ export default function InboxApp(props: {
                 go(kind === 'f' ? { view: 'inbox', folderId: id } : { view: id as InboxView, folderId: null });
               }}
             >
-              {(['inbox', 'reply', 'waiting', 'unread', 'whatsapp', 'email', 'groups', 'favorites', 'vip', ...mailTabs, 'internal', 'pinned', 'snoozed', 'scheduled', 'drafts', 'archived', ...(view === 'removed' ? ['removed'] : [])] as InboxView[]).map((v) => (
+              {(['inbox', 'reply', 'waiting', 'unread', 'whatsapp', 'email', 'groups', 'favorites', 'vip', ...mailTabs, 'internal', 'pinned', 'snoozed', 'scheduled', 'drafts', 'sent', 'archived', ...(view === 'removed' ? ['removed'] : [])] as InboxView[]).map((v) => (
                 <option key={v} value={`v:${v}`}>
                   {t(`views.${v}`)}
                 </option>
@@ -2114,7 +2127,12 @@ export default function InboxApp(props: {
             onSent={(messages, info) => {
               const id = detail.thread.id;
               sentTo(id)(messages);
-              if (info?.autoReminder) autoReminderToast(id, info.autoReminder);
+              if (info?.done) {
+                // Enviar y hecho (⌘⌥Enter): el hilo sale de la bandeja, con Deshacer.
+                void runAction([id], { action: 'done' }, { silent: true }).then((ok) =>
+                  toast(t('toast.sentDone'), ok ? { undo: () => void runAction([id], { action: 'undone' }, { silent: true }) } : {}),
+                );
+              } else if (info?.autoReminder) autoReminderToast(id, info.autoReminder);
             }}
             onSendLater={(text, opts) => setPlan({ threadId: detail.thread.id, channel: detail.thread.channel, text, ...(opts?.replyAll === false ? { replyAll: false } : {}), ...(opts?.bcc?.length ? { bcc: opts.bcc } : {}) })}
             onScheduledChange={() => {

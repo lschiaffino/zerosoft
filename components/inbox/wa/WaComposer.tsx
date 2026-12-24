@@ -19,7 +19,8 @@ import { deleteMentionToken, mentionAlreadyDone, serializeWaMentions, waMentionI
 import { MENTION_ALL } from '@/lib/wa-mention-all';
 import { useEmojiSuggest } from '@/components/groups/wa/useEmojiSuggest';
 import { MessageMenu, type MenuItem } from '@/components/groups/wa/Menu';
-import { CalendarCheck, ClockIcon, Close, Mic, Plus, SendIcon, Smiley } from '@/components/groups/wa/icons';
+import { useDismiss } from '@/components/groups/wa/useDismiss';
+import { CalendarCheck, CheckIcon, ClockIcon, Close, Mic, Plus, SendIcon, Smiley } from '@/components/groups/wa/icons';
 import { AvailabilityDialog } from '@/components/groups/wa/lazy-dialogs';
 import { insertBlock } from '@/lib/availability';
 import { api } from '../api';
@@ -118,6 +119,9 @@ const WaComposer = forwardRef<
   useFocusOnOpen(area, thread.id);
   const saved = useRef(thread.draft);
   const beforeEdit = useRef<string | null>(null);
+  // Sigue en true el render en que se sale de editar, hasta que vuelve lo que había: si no, ese render (con el texto
+  // del mensaje todavía en el campo) lo guardaba como borrador y la fila mostraba "Borrador:" con el mensaje editado.
+  const [editShown, setEditShown] = useState(false);
   const [mentionIdx, setMentionIdx] = useState(0);
   // Esc cierra la lista de "@" para esa mención (dónde empieza).
   const [mentionClosedAt, setMentionClosedAt] = useState<number | null>(null);
@@ -157,6 +161,7 @@ const WaComposer = forwardRef<
   useEffect(() => {
     if (editing) {
       beforeEdit.current = text;
+      setEditShown(true);
       setText(editing.body);
       requestAnimationFrame(() => {
         area.current?.focus();
@@ -167,6 +172,7 @@ const WaComposer = forwardRef<
       setText(beforeEdit.current);
       beforeEdit.current = null;
     }
+    if (!editing) setEditShown(false);
   }, [editing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -192,7 +198,7 @@ const WaComposer = forwardRef<
       l.mounted = false;
     };
   }, []);
-  const draft = useDraftAutosave({ scope: 'inbox', id: thread.id, text, saved, paused: !!editing, save: async (id, value) => (await api(`/api/inbox/threads/${id}`, { method: 'PATCH', json: { draft: value }, keepalive: true })).ok });
+  const draft = useDraftAutosave({ scope: 'inbox', id: thread.id, text, saved, paused: !!editing || editShown, save: async (id, value) => (await api(`/api/inbox/threads/${id}`, { method: 'PATCH', json: { draft: value }, keepalive: true })).ok });
 
   useEffect(() => {
     const el = area.current;
@@ -206,6 +212,9 @@ const WaComposer = forwardRef<
     const q = snipQ.toLowerCase();
     return snippets.filter((s) => !q || s.shortcut.startsWith(q) || s.title.toLowerCase().includes(q)).slice(0, 8);
   }, [snipQ, snippets]);
+  // La lista de snippets (";") cierra como los otros menús del chat: un clic o toque afuera, o Esc.
+  const snipList = useRef<HTMLUListElement>(null);
+  useDismiss(matches.length > 0,() => setSnipQ(null), [snipList, area]);
 
   // Menciones (grupos): "@" abre los participantes; en el campo la mención se ve en verde y al mandar sale como
   // mención de WhatsApp ("@<teléfono>" con la lista de mencionados), que le avisa a la persona.
@@ -596,12 +605,12 @@ const WaComposer = forwardRef<
         </ul>
       )}
       {!slash.open && snipQ !== null && matches.length > 0 && (
-        <ul className="ib-snippets" role="listbox" aria-label={t('snippets')}>
+        <ul ref={snipList} className="ib-snippets" role="listbox" aria-label={t('snippets')} data-testid="snippet-list">
           {matches.map((s, i) => (
-            <li key={s.id} role="option" aria-selected={i === snipIdx}>
+            <li key={s.id} role="option" aria-selected={i === snipIdx} data-testid="snippet-option">
               <button type="button" className={`ib-snippet${i === snipIdx ? ' is-active' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => insertSnippet(s)}>
                 <span className="ib-snippet-title">{s.title}</span>
-                {s.shortcut && <span className="ib-snippet-key">;{s.shortcut}</span>}
+                {s.shortcut && <span className="ib-snippet-key" data-testid="snippet-key">;{s.shortcut}</span>}
                 <span className="ib-snippet-body">{s.body}</span>
                 {s.media && <SavedMediaTag name={s.media.name} />}
               </button>
@@ -779,7 +788,7 @@ const WaComposer = forwardRef<
             e.preventDefault();
             later();
           }}>
-            {editing ? <span aria-hidden="true">✓</span> : <SendIcon size={20} />}
+            {editing ? <CheckIcon size={22} /> : <SendIcon size={20} />}
           </button>
         ) : (
           <button type="button" className="wa-send is-mic" aria-label={w('recordVoice')} title={w('recordVoice')} disabled={disabled} onClick={onMic}>

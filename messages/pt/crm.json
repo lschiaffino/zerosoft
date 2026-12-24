@@ -837,14 +837,20 @@
     "objects": {
       "contacts": "Contatos",
       "companies": "Empresas",
-      "deals": "Negócios"
+      "deals": "Negócios",
+      "tickets": "Tickets",
+      "leads": "Leads"
     },
     "addCompanies": "Adicionar empresas",
     "addDeals": "Adicionar negócios",
+    "addTickets": "Adicionar tickets",
+    "addLeads": "Adicionar leads",
     "company": "Empresa",
     "pipeline": "Pipeline",
     "staticEmptyCompanies": "Busque empresas acima para adicioná-las.",
-    "staticEmptyDeals": "Busque negócios acima para adicioná-los."
+    "staticEmptyDeals": "Busque negócios acima para adicioná-los.",
+    "staticEmptyTickets": "Busque tickets acima para adicioná-los.",
+    "staticEmptyLeads": "Busque leads acima para adicioná-los."
   },
   "workflows": {
     "title": "Workflows",
@@ -874,7 +880,11 @@
       "score_changed": "Lead score mudou",
       "company_created": "Empresa criada",
       "company_updated": "Empresa atualizada",
-      "criteria_met": "O registro cumpre os critérios"
+      "criteria_met": "O registro cumpre os critérios",
+      "ticket_created": "Ticket criado",
+      "ticket_updated": "Propriedade do ticket alterada",
+      "ticket_stage_changed": "Etapa do ticket alterada",
+      "ticket_closed": "Ticket fechado"
     },
     "actionTypes": {
       "send_email": "Enviar e-mail",
@@ -886,11 +896,13 @@
       "notify_user": "Notificar usuário",
       "enroll_in_sequence": "Inscrever em sequência",
       "run_flow": "Executar um Flow",
-      "branch": "Se / senão",
+      "branch": "Ramo (se/senão ou vários)",
       "ai_step": "Passo de IA",
       "delay": "Esperar",
       "rotate_owner": "Revezar responsável",
       "create_deal": "Criar um negócio",
+      "create_ticket": "Criar um ticket",
+      "create_record": "Criar um registro",
       "remove_from_list": "Remover de uma lista",
       "copy_property": "Copiar valor de propriedade"
     },
@@ -941,7 +953,9 @@
       "yes": "Se sim",
       "no": "Se não",
       "met": "Se aconteceu",
-      "timedOut": "Se o tempo acabou"
+      "timedOut": "Se o tempo acabou",
+      "path": "No ramo {n} ({rule})",
+      "none": "Nenhum foi atendido"
     },
     "trigger": "Gatilho",
     "subtitle": "Quando algo acontece no CRM, faça o que faria à mão: criar tarefas, avisar, enviar emails.",
@@ -964,7 +978,8 @@
       "email": "Email e reuniões",
       "other": "Outros",
       "companies": "Empresas",
-      "criteria": "Critérios"
+      "criteria": "Critérios",
+      "tickets": "Tickets"
     },
     "templates": {
       "copy": {
@@ -999,7 +1014,8 @@
       "save": "Não foi possível salvar. Tente de novo.",
       "required": "Preencha este campo.",
       "fields": "Preencha os campos marcados nas ações.",
-      "criteria": "Adicione pelo menos um critério com uma propriedade."
+      "criteria": "Adicione pelo menos um critério com uma propriedade.",
+      "filterList": "Escolha a lista de cada filtro de participação em uma lista."
     },
     "saving": "Salvando…",
     "saved": "Alterações salvas",
@@ -1031,13 +1047,14 @@
     "entities": {
       "contact": "Contato",
       "company": "Empresa",
-      "deal": "Deal"
+      "deal": "Deal",
+      "ticket": "Ticket"
     },
     "toContact": "O contato do registro",
     "toOther": "Outro endereço",
     "toAddress": "Endereço",
     "toAddressHint": "Um email fixo ou uma variável com um email do contato.",
-    "variablesHint": "Aceita variáveis do contato, da empresa e do deal.",
+    "variablesHint": "Aceita variáveis do contato, da empresa e do deal, e nos workflows de tickets as do ticket: ticket.name, ticket.priority, ticket.source e ticket.custom.chave, entre chaves duplas.",
     "taskTitle": "Título da tarefa",
     "owner": "Responsável",
     "ownerDefault": "O dono do registro",
@@ -1096,7 +1113,13 @@
       "group": "Grupo {n}",
       "or": "ou",
       "addGroup": "Adicionar grupo OU",
-      "groupsHint": "Um registro é inscrito quando cumpre todos os filtros de pelo menos um grupo."
+      "groupsHint": "Um registro é inscrito quando cumpre todos os filtros de pelo menos um grupo.",
+      "kind": "Filtrar por",
+      "kindProperty": "Propriedade",
+      "kindList": "Participação em uma lista",
+      "isMember": "é membro de",
+      "isNotMember": "não é membro de",
+      "listUnavailable": "Lista indisponível"
     },
     "notify": {
       "recipients": "Avisar",
@@ -1174,12 +1197,15 @@
         "deal_stage_changed": "O negócio muda de etapa",
         "deal_won": "O negócio é ganho",
         "deal_lost": "O negócio é perdido",
-        "quote_accepted": "Uma cotação é aceita"
+        "quote_accepted": "Uma cotação é aceita",
+        "list_joined": "Entra em uma lista"
       },
       "eventField": "Propriedade (opcional)",
       "eventFieldHint": "Deixe vazio para qualquer propriedade.",
       "timeout": "Parar de esperar depois de",
       "eventHint": "As ações abaixo podem rodar só se aconteceu ou só se o tempo acabou. O evento tem que acontecer no registro inscrito ou no seu contato, empresa ou negócio. Até 365 dias.",
+      "listGroup": "Listas",
+      "listHint": "Espera até o registro estar na lista escolhida; se já estiver, o workflow segue na hora. Uma lista de contatos, empresas ou negócios: o registro inscrito ou o relacionado desse objeto. As ações abaixo podem rodar só se entrou ou só se o tempo acabou. Até 365 dias.",
       "tooLong": "Até {days} dias; vai esperar {days}."
     },
     "rotate": {
@@ -1195,6 +1221,37 @@
       "amount": "Valor",
       "hint": "O negócio fica associado ao contato e à empresa do registro inscrito, com o responsável do registro."
     },
+    "createTicket": {
+      "name": "Nome do ticket",
+      "firstStage": "Primeira etapa aberta",
+      "priority": "Prioridade",
+      "noPriority": "Sem prioridade",
+      "hint": "O ticket fica associado ao contato, à empresa e ao negócio do registro inscrito, e recebe o responsável do registro."
+    },
+    "createRecord": {
+      "object": "Objeto",
+      "customObject": "Objeto personalizado",
+      "objects": {
+        "contact": "Contato",
+        "company": "Empresa",
+        "lead": "Lead",
+        "custom": "Registro de um objeto personalizado"
+      },
+      "email": "Email",
+      "firstName": "Nome",
+      "lastName": "Sobrenome",
+      "companyName": "Nome da empresa",
+      "domain": "Domínio",
+      "leadName": "Nome do lead",
+      "leadNameHint": "Opcional. Vazio, o lead recebe o nome do contato ou da empresa. Aceita variáveis de contato, empresa e negócio.",
+      "recordName": "Nome do registro",
+      "hints": {
+        "contact": "O contato fica associado à empresa do registro inscrito (e ao seu negócio, se o registro for um negócio) e recebe o responsável do registro. Se outro contato já tem esse email, nada é criado e o registro por ação mostra isso.",
+        "company": "A empresa fica associada ao contato ou ao negócio inscrito e recebe o responsável do registro.",
+        "lead": "O lead vai para a primeira etapa aberta de leads, associado ao contato e à empresa do registro inscrito, com o responsável do registro.",
+        "custom": "O registro fica associado ao contato, à empresa e ao negócio do registro inscrito e recebe o responsável do registro."
+      }
+    },
     "webhookSecret": "Segredo de assinatura",
     "webhookSecretHint": "Cada requisição leva o cabeçalho zerosoft-signature com a hora do envio (t) e um HMAC-SHA256 da hora, um ponto e o corpo, feito com este segredo (v1). Só owners e admins o veem.",
     "webhookSignedHint": "As requisições vão assinadas com o cabeçalho zerosoft-signature. Os campos ocultos para alguém do workspace nunca são enviados.",
@@ -1206,11 +1263,11 @@
     "criteria": {
       "title": "Critérios de inscrição",
       "entity": "Registros",
-      "hint": "Um registro se inscreve quando cumpre todos os critérios abaixo. Isso é verificado cada vez que o registro é criado ou muda uma de suas propriedades.",
+      "hint": "Um registro se inscreve quando cumpre todos os critérios abaixo. Isso é verificado cada vez que o registro é criado, muda uma de suas propriedades ou entra ou sai de uma lista estática.",
       "none": "Adicione pelo menos um critério. Os registros que cumprem todos se inscrevem.",
       "filtersHint": "Um registro se inscreve quando cumpre todos os critérios.",
       "add": "Adicionar critério",
-      "reenrollOn": "Um registro se inscreve de novo quando uma propriedade dos critérios muda e ele volta a cumpri-los, até 10 vezes por dia, e nunca enquanto ainda está neste workflow.",
+      "reenrollOn": "Um registro se inscreve de novo quando uma propriedade dos critérios muda ou ele volta a entrar em uma lista dos critérios, e ele volta a cumpri-los, até 10 vezes por dia, e nunca enquanto ainda está neste workflow.",
       "groupsHint": "Um registro é inscrito quando cumpre todos os critérios de pelo menos um grupo."
     },
     "backfill": {
@@ -1240,7 +1297,9 @@
       },
       "branch": {
         "yes": "Seguiu o ramo Sim",
-        "no": "Seguiu o ramo Não"
+        "no": "Seguiu o ramo Não",
+        "path": "Seguiu o ramo {n}",
+        "none": "Nenhum ramo foi atendido"
       },
       "waited": "Esperou {time}",
       "unenroll": "Remover do workflow",
@@ -1263,6 +1322,31 @@
       "toEntity": "Copiar para",
       "toField": "Propriedade a atualizar",
       "help": "Se o registro do workflow é do tipo para o qual você copia, a própria propriedade dele muda. Se não, todos os registros associados desse tipo recebem o valor (as empresas e negócios de um contato, os contatos e negócios de uma empresa, os contatos e empresas de um negócio), até 500. Um valor vazio apaga a propriedade."
+    },
+    "branchPaths": {
+      "mode": "Tipo de ramo",
+      "modes": {
+        "if": "Sim / não (uma condição)",
+        "paths": "Vários ramos (pelo valor de uma propriedade)",
+        "criteria": "Vários ramos (cada um com sua propriedade)"
+      },
+      "list": "Ramos",
+      "path": "Ramo {n}",
+      "remove": "Remover o ramo {n}",
+      "add": "Adicionar ramo",
+      "noneHint": "Os registros que não atendem a nenhum ramo seguem por este.",
+      "empty": "Adicione pelo menos um ramo.",
+      "hint": "Os ramos são verificados em ordem e o registro segue pelo primeiro que é atendido. As ações abaixo escolhem em qual ramo rodam.",
+      "criteriaHint": "Os ramos são verificados em ordem e o registro segue pelo primeiro que é atendido. Cada ramo olha suas próprias propriedades, do registro ou do seu contato, empresa ou negócio, e pode unir várias condições com E ou OU. As ações abaixo escolhem em qual ramo rodam.",
+      "join": "Condições deste ramo",
+      "joins": {
+        "and": "Todas devem ser atendidas (E)",
+        "or": "Qualquer uma pode ser atendida (OU)",
+        "andShort": "E",
+        "orShort": "OU"
+      },
+      "addCondition": "Adicionar condição",
+      "removeCondition": "Remover a condição {n} do ramo {path}"
     }
   },
   "history": {
@@ -1798,6 +1882,7 @@
     "invalid_queue": "Essa fila não existe ou você não pode vê-la.",
     "too_many": "Este workspace atingiu o limite.",
     "too_many_tasks": "Dá para criar tarefas para até 200 registros por vez. Restrinja a visualização e tente de novo.",
+    "too_many_to_enroll": "Dá para inscrever até 500 contatos por vez. Restrinja a visualização e tente de novo.",
     "invalid_option": "Esse valor não é uma opção ativa desta propriedade. Recarregue a página para ver as opções atuais.",
     "lead_rule_skip": "O pipeline de leads não deixa pular etapas. Mova o lead uma etapa por vez, ou peça a um admin.",
     "lead_rule_backward": "O pipeline de leads não deixa um lead voltar de uma etapa que já alcançou. Se precisar mudar, peça a um admin.",
@@ -1821,7 +1906,15 @@
     "too_many_unique": "Um objeto pode ter até 10 propriedades de valor único. Tire a regra de outra primeiro.",
     "invalid_folder": "Essa pasta de produtos não existe mais. Recarregue e escolha outra.",
     "invalid_recipient": "Um dos endereços não é um email válido. Separe vários endereços com vírgulas.",
-    "too_many_recipients": "Destinatários demais. Cada campo aceita até 20 endereços."
+    "too_many_recipients": "Destinatários demais. Cada campo aceita até 20 endereços.",
+    "send_at_invalid": "Essa data e hora não é válida.",
+    "send_at_past": "Escolha um horário pelo menos um minuto depois de agora.",
+    "send_at_too_far": "Escolha um horário dentro do próximo ano.",
+    "too_many_scheduled": "Você tem emails agendados demais. Envie ou cancele alguns primeiro.",
+    "already_sending": "Esse email está sendo enviado agora mesmo.",
+    "interrupted": "O envio foi interrompido e pode não ter saído. Confira seus enviados antes de enviar de novo.",
+    "edit_not_allowed": "Você vê este registro mas não pode editá-lo. Peça a um admin.",
+    "delete_not_allowed": "Você vê este registro mas não pode excluí-lo. Peça a um admin."
   },
   "filters": {
     "advanced": "Filtros avançados",
@@ -2178,7 +2271,35 @@
     "bccPlaceholder": "Cópia oculta: endereços separados por vírgula",
     "severalHint": "Separe vários endereços com vírgulas",
     "signatureInclude": "Adicionar minha assinatura",
-    "signatureAdd": "Adicionar uma assinatura de email"
+    "signatureAdd": "Adicionar uma assinatura de email",
+    "sendWhen": "Enviar",
+    "sendLater": {
+      "now": "Agora",
+      "tomorrowMorning": "Amanhã de manhã",
+      "tomorrowAfternoon": "Amanhã à tarde",
+      "mondayMorning": "Segunda de manhã",
+      "custom": "Escolher data e hora"
+    },
+    "sendAt": "Data e hora",
+    "sendsAt": "Sai {when}",
+    "schedule": "Agendar email",
+    "scheduling": "Agendando…",
+    "scheduledNotice": "Agendado para {when}. Até lá você pode enviar agora ou cancelar.",
+    "scheduledTitle": "Emails agendados",
+    "scheduledTo": "Para {to}",
+    "scheduledFailed": "Não enviado",
+    "sendNow": "Enviar agora",
+    "sendingNow": "Enviando…",
+    "changeTime": "Mudar horário",
+    "saveTime": "Salvar",
+    "cancelChange": "Manter",
+    "cancelScheduled": "Cancelar",
+    "discardFailed": "Descartar",
+    "scheduledCanceled": "Email agendado cancelado.",
+    "scheduledRescheduled": "Agora sai {when}.",
+    "scheduledSent": "Enviado.",
+    "scheduledLoadError": "Não foi possível carregar seus emails agendados.",
+    "scheduledRetry": "Tentar de novo"
   },
   "products": {
     "title": "Produtos",
@@ -2813,7 +2934,38 @@
       "invalid_parent": "Uma equipe não pode ficar dentro de si mesma nem de uma de suas subequipes.",
       "too_deep": "As equipes podem ser aninhadas até 5 níveis."
     },
-    "auditLink": "Registro de auditoria: exportações, importações, exclusões em massa e mudanças de configuração"
+    "auditLink": "Registro de auditoria: exportações, importações, exclusões em massa e mudanças de configuração",
+    "primaryTeams": "Equipe principal",
+    "primaryTeamsDesc": "Para quem está em mais de uma equipe de vendas. As outras equipes são extras: continuam dando acesso a esses registros, mas os relatórios por equipe (dashboards e forecast) contam a pessoa só na principal.",
+    "pickPrimary": "Escolha a equipe principal",
+    "write": {
+      "title": "Os membros editam e excluem",
+      "edit": "Editar",
+      "editDesc": "Mudar propriedades, etapa e responsável, um por um ou em massa, e mesclar",
+      "delete": "Excluir",
+      "deleteDesc": "Mandar registros para a lixeira",
+      "level": {
+        "all": "Todos os que veem",
+        "team": "Os seus e os da equipe",
+        "mine": "Só os seus",
+        "none": "Nenhum"
+      },
+      "note": "Vale para contatos, empresas, negócios, leads e tickets, no app e com as chaves de API criadas por membros. Nunca mais do que veem. Excluir em massa continua só para admins."
+    },
+    "people": {
+      "title": "Exceções por pessoa",
+      "desc": "Dê a um member outros níveis que aos demais, como um conjunto de permissões para uma só pessoa no HubSpot. Os outros continuam com os níveis acima, e os admins e o dono sempre veem e fazem tudo.",
+      "none": "Ainda não há exceções: todos os members têm os níveis acima.",
+      "noMembers": "Não há members para dar uma exceção. Os admins e o dono sempre veem e fazem tudo.",
+      "add": "Adicionar uma exceção para",
+      "pick": "Escolha um member",
+      "sees": "Vê",
+      "edit": "Edita",
+      "delete": "Exclui",
+      "default": "Igual a todos ({level})",
+      "remove": "Remover exceção",
+      "removeFor": "Remover a exceção de {name}"
+    }
   },
   "assignment": {
     "title": "Distribuição de leads",
@@ -2909,7 +3061,7 @@
     "createList": "Criar lista",
     "createTask": "Criar tarefa",
     "viewLabel": "Visualização",
-    "listsDesc": "Grupos de contatos, empresas ou negócios, montados à mão ou com um filtro.",
+    "listsDesc": "Grupos de contatos, empresas, negócios, tickets ou leads, montados à mão ou com um filtro.",
     "taskBuckets": "Tarefas por data",
     "loading": "Carregando…",
     "noResults": "Sem resultados.",
@@ -3055,9 +3207,15 @@
     "back": "Não deixar os deals voltarem",
     "backHint": "Quando um deal chega a uma destas etapas, não pode voltar para uma anterior.",
     "edit": "Limitar quem edita deals nestas etapas",
-    "editHint": "Nas etapas que você escolher, só as pessoas que você escolher (além de owners e admins) podem editar, mover ou apagar deals. Os demais continuam vendo.",
+    "editHint": "Nas etapas que você escolher, só as pessoas e as equipes de vendas escolhidas (além de owners e admins) podem editar, mover ou apagar deals. Os demais continuam vendo.",
     "editPeople": "Pessoas que podem editar deals nessas etapas",
-    "editAdminsOnly": "Ninguém escolhido: só owners e admins editam deals nessas etapas.",
+    "editTeams": "Equipes de vendas que podem editar deals nessas etapas",
+    "editAdminsOnly": "Nenhuma pessoa ou equipe escolhida: só owners e admins editam deals nessas etapas.",
+    "editByStage": "Uma lista diferente para algumas etapas",
+    "editByStageHint": "As listas acima valem para todas as etapas escolhidas. Dê a uma etapa sua própria lista para escolher outras pessoas ou equipes ali.",
+    "editOwn": "Lista própria para {stage}",
+    "editStagePeople": "Pessoas que podem editar nesta etapa",
+    "editStageTeams": "Equipes de vendas que podem editar nesta etapa",
     "locked": "Só algumas pessoas podem editar deals nesta etapa.",
     "create": "Criar deals só nestas etapas",
     "createHint": "Os membros criam deals novos só nas etapas escolhidas: pelo quadro, pelo formulário de criação, ao converter um lead e com o assistente.",
@@ -3088,9 +3246,10 @@
       "createHint": "Os membros criam leads novos só nas etapas escolhidas, pelo quadro e pelo formulário de criação.",
       "pickCreateStages": "Escolha pelo menos uma etapa; se não, os leads são criados em qualquer uma.",
       "edit": "Limitar quem edita leads nestas etapas",
-      "editHint": "Nas etapas que você escolher, só as pessoas escolhidas (além de owners e admins) podem editar, mover, converter ou apagar leads. Os demais continuam vendo.",
+      "editHint": "Nas etapas que você escolher, só as pessoas e as equipes de vendas escolhidas (além de owners e admins) podem editar, mover, converter ou apagar leads. Os demais continuam vendo.",
       "editPeople": "Pessoas que podem editar leads nessas etapas",
-      "editAdminsOnly": "Ninguém escolhido: só owners e admins editam leads nessas etapas."
+      "editTeams": "Equipes de vendas que podem editar leads nessas etapas",
+      "editAdminsOnly": "Nenhuma pessoa ou equipe escolhida: só owners e admins editam leads nessas etapas."
     },
     "lifecycle": {
       "name": "Etapa do ciclo de vida",
@@ -3101,7 +3260,7 @@
       "backHint": "Quando um contato ou uma empresa chega a uma destas etapas, não pode voltar para uma anterior."
     },
     "access": "Quem vê este pipeline",
-    "accessHint": "Limite o pipeline a algumas pessoas ou equipes de vendas. Os demais não o veem nem veem seus deals em lugar nenhum (board, listas, relatórios, busca, a API), e não podem criar nem mover deals para ele. Owners e admins sempre veem todos os pipelines. Os deals que já estão nele continuam como estão.",
+    "accessHint": "Limite o pipeline a algumas pessoas ou equipes de vendas. As equipes pai de uma equipe escolhida também o veem. Os demais não o veem nem veem seus deals em lugar nenhum (board, listas, relatórios, busca, a API), e não podem criar nem mover deals para ele. Owners e admins sempre veem todos os pipelines. Os deals que já estão nele continuam como estão.",
     "accessMode": {
       "everyone": "Todos",
       "some": "Só pessoas e equipes escolhidas"
@@ -3109,7 +3268,11 @@
     "accessPeople": "Pessoas que o veem",
     "accessTeams": "Equipes de vendas que o veem",
     "accessNoTeams": "Ainda não há equipes de vendas. Crie-as em Configurações › Acesso.",
-    "accessAdminsOnly": "Ninguém escolhido: só owners e admins veem este pipeline."
+    "accessAdminsOnly": "Ninguém escolhido: só owners e admins veem este pipeline.",
+    "closeDate": "Data de fechamento ao ganhar, perder ou reabrir um negócio",
+    "closeDateToggle": "Definir a data de fechamento como hoje quando um negócio é ganho ou perdido",
+    "closeDateReopenToggle": "Limpar a data de fechamento quando um negócio ganho ou perdido é reaberto",
+    "closeDateHint": "Quando um negócio vai para uma etapa de ganho ou perdido, a data de fechamento muda para esse dia, assim os relatórios por data de fechamento o contam quando ele fechou de verdade. Reabrir o negócio mantém a data, a não ser que você ligue a segunda opção. Uma data de fechamento digitada ao mover o negócio é mantida."
   },
   "stageRules": {
     "fields": {
@@ -3641,6 +3804,8 @@
     "search": "Buscar leads",
     "allStages": "Todas as etapas",
     "allOwners": "Todos os responsáveis",
+    "memberOfList": "Membro da lista",
+    "allLists": "Todas as listas",
     "status": {
       "all": "Todos os leads",
       "open": "Abertos",
@@ -3768,6 +3933,8 @@
     "allStages": "Todas as etapas",
     "allPriorities": "Todas as prioridades",
     "allOwners": "Todos os responsáveis",
+    "memberOfList": "Membro da lista",
+    "allLists": "Todas as listas",
     "clearFilters": "Limpar filtros",
     "emptyTitle": "Ainda não há tickets",
     "emptyBody": "Registre o pedido de um cliente como ticket, mova-o pelo pipeline e mantenha notas, tarefas e ligações em um só lugar.",
@@ -4052,6 +4219,12 @@
     "groupProps": "Propriedades",
     "groupCustom": "Campos personalizados",
     "groupActivity": "Atividade",
+    "groupRules": "Filtros deste grupo",
+    "group": "Grupo {n}",
+    "addGroup": "Adicionar grupo de filtros",
+    "removeGroup": "Remover o grupo {n}",
+    "removeGroupShort": "Remover grupo",
+    "groupEmpty": "Adicione um filtro a este grupo. Um grupo vazio não é salvo.",
     "fields": {
       "hasOpenDeal": "Tem um negócio aberto",
       "dealCount": "Quantidade de negócios",
@@ -4062,7 +4235,8 @@
       "daysSinceActivity": "Dias desde a última atividade",
       "list": "Está na lista",
       "createdDate": "Data de criação",
-      "tag": "Tag"
+      "tag": "Tag",
+      "status": "Status"
     }
   },
   "companiesEnrich": {
@@ -7150,6 +7324,7 @@
       "delete_purged": "Excluiu registros da lixeira de vez",
       "settings_general": "Mudou configurações do CRM",
       "settings_visibility": "Mudou quais registros os members veem",
+      "settings_member_access": "Mudou o que {target} vê, edita e exclui",
       "settings_field_permissions": "Mudou quem vê ou edita a propriedade {target}",
       "settings_pipeline_created": "Criou o pipeline {target}",
       "settings_pipeline_updated": "Editou o pipeline {target}",
@@ -7176,7 +7351,9 @@
       "settings_workflow_disabled": "Desligou o workflow {target}",
       "records_edited": "Editou {property} em {target} ({one})",
       "records_workflow_edited": "O workflow {target} mudou {property} em {what}",
-      "records_workflow_edited_one": "O workflow {target} mudou {property} em {record} ({one})"
+      "records_workflow_edited_one": "O workflow {target} mudou {property} em {record} ({one})",
+      "settings_property_group_updated": "Editou o grupo de propriedades {target}",
+      "settings_property_group_deleted": "Excluiu o grupo de propriedades {target}"
     },
     "kind": {
       "all": "Tudo",
@@ -7435,5 +7612,29 @@
     "sent": "Convite enviado.",
     "notSent": "A reunião foi salva, mas o convite não pôde ser enviado.",
     "invited": "Convidados: {to}"
+  },
+  "propertyGroups": {
+    "title": "Grupos de propriedades",
+    "desc": "Renomeie, ordene e exclua os grupos das propriedades personalizadas. Cada grupo é um cartão no registro, nesta ordem.",
+    "object": "Objeto",
+    "empty": "Ainda não há grupos. Coloque uma propriedade personalizada em um grupo na lista acima.",
+    "name": "Nome do grupo",
+    "count": "{count, plural, one {# propriedade} other {# propriedades}}",
+    "moveUp": "Subir {name}",
+    "moveDown": "Descer {name}",
+    "delete": "Excluir",
+    "deleteTitle": "Excluir o grupo {name}",
+    "moveTo": "Passar suas propriedades para",
+    "noGroup": "Sem grupo",
+    "confirmDelete": "Excluir grupo",
+    "note": "Renomear um grupo com o nome de outro os junta. Excluir um grupo mantém suas propriedades e seus valores.",
+    "errors": {
+      "group_not_found": "Esse grupo não existe mais. Recarregue a página.",
+      "invalid_group": "Escolha outro grupo ou escreva um nome."
+    }
+  },
+  "recordAccess": {
+    "readOnlyNote": "Você vê este registro mas não pode editá-lo",
+    "bulkSkipped": "{count, plural, one {# registro ficou como estava: você não pode editá-lo.} other {# registros ficaram como estavam: você não pode editá-los.}}"
   }
 }

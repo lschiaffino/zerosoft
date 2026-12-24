@@ -111,6 +111,7 @@ export default function RecordMoreMenu({ items, label }: { items: RecordMoreItem
               type="button"
               role="menuitem"
               tabIndex={-1}
+              data-testid={`record-more-${item.key}`}
               className={`record-more-item${item.tone === 'danger' ? ' is-danger' : ''}${
                 item.tone === 'danger' && i > 0 ? ' has-rule' : ''
               }`}

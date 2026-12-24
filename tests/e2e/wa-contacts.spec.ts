@@ -175,8 +175,9 @@ test('Lines › Contactos: una fila por persona, crear en HubSpot con la empresa
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 1280, height: 860 });
   const tag = uid();
-  const ventas = await fakeLine(request, `Ventas ${tag}`);
-  const soporte = await fakeLine(request, `Soporte ${tag}`);
+  // Nombres largos: el chip de la línea en la tabla se corta con puntos suspensivos y el nombre entero va en el title.
+  const ventas = await fakeLine(request, `Ventas Mayoristas Región Norte Distribución ${tag}`);
+  const soporte = await fakeLine(request, `Soporte ${tag} Mayoristas Región Norte Distribución`);
   const person = phone();
   const jid = `1203631${String(Date.now()).slice(-8)}1@g.us`;
   const groupName = `Obra ${tag}`;
@@ -205,6 +206,14 @@ test('Lines › Contactos: una fila por persona, crear en HubSpot con la empresa
   // Dos líneas: la primera y "+1".
   await expect(row.locator('.wc-chip')).toHaveCount(1);
   await expect(row.locator('.wc-more').first()).toContainText('+1');
+  // El chip recorta el nombre largo con puntos suspensivos (en un flex el texto se cortaba a mitad de letra).
+  const chip = row.getByTestId('contact-line-chip');
+  await expect(chip).toHaveAttribute('title', /Mayoristas Región Norte Distribución/);
+  const cut = await chip.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { overflowing: el.scrollWidth > el.clientWidth, ellipsis: cs.textOverflow === 'ellipsis', flex: cs.display.includes('flex') };
+  });
+  expect(cut).toEqual({ overflowing: true, ellipsis: true, flex: false });
   await noSideScroll(page, 'lines 1280');
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/lines-1280-light.png`, fullPage: true });
 

@@ -285,6 +285,8 @@ textarea.ib-wa-edit-input { resize: vertical; min-height: 88px; }
 @media (max-width: 1023px) {
   .ib-app.gr-inbox, .ib-app.gr-inbox.has-details { grid-template-columns: minmax(0, 1fr); }
   .ib-app.gr-inbox > .gr-splitter { display: none; }
+  /* Un panel por vez: sin el borde de la lista, que quedaba como una raya en el borde derecho de la pantalla. */
+  .ib-app.gr-inbox .ib-list-pane { border-right: 0; }
   .ib-app.gr-inbox .ib-wa-thread .gr-msg { max-width: 85%; }
   /* El panel de info cubre la conversación (como WhatsApp en el teléfono). */
   .ib-wa-details { position: fixed; inset: var(--band-h, 0px) 0 0 0; z-index: 70; width: auto; border-left: 0; box-shadow: none; }

@@ -2950,6 +2950,28 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .access-radio { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9rem; cursor: pointer; }
 .access-radio input { margin-top: 3px; }
 .access-note { font-size: 0.82rem; margin: 0; }
+/* Editar y borrar: texto a la izquierda, selector de ancho fijo a la derecha; en mobile, uno debajo del otro. */
+.access-write-row { display: flex; gap: 8px 16px; align-items: center; justify-content: space-between; font-size: 0.9rem; max-width: 640px; }
+.access-write-row .access-vis-text { display: flex; flex-direction: column; min-width: 0; }
+.access-write-row select.input { width: 240px; flex: 0 0 auto; }
+@media (max-width: 560px) {
+  .access-write-row { flex-direction: column; align-items: stretch; }
+  .access-write-row select.input { width: 100%; }
+}
+/* Excepciones por persona: nombre y quitar arriba, los tres niveles abajo en columnas (en mobile, uno debajo del otro). */
+.access-people { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+.access-people-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.access-person { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.access-person-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.access-person-name { font-size: 0.9rem; min-width: 0; overflow-wrap: anywhere; }
+.access-person-levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
+.access-person-level, .access-person-add { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.access-person-level select.input { width: 100%; min-width: 0; }
+.access-person-add select.input { width: 280px; max-width: 100%; }
+@media (max-width: 560px) {
+  .access-person-levels { grid-template-columns: minmax(0, 1fr); }
+  .access-person-add select.input { width: 100%; }
+}
 .access-teams { display: flex; flex-direction: column; gap: 10px; }
 .access-team-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .access-team { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
@@ -2971,6 +2993,15 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .access-new { display: flex; flex-wrap: wrap; gap: 8px; max-width: 560px; }
 .access-new > .input { flex: 1 1 180px; min-width: 0; }
 .access-new > select.input { flex: 0 1 200px; width: auto; }
+/* Equipo principal de quien está en varios: nombre y selector en una fila, con línea como la lista de equipos. */
+.access-primary { display: flex; flex-direction: column; gap: 8px; }
+.access-primary-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); max-width: 560px; }
+.access-primary-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.access-primary-name { flex: 1 1 160px; min-width: 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+.access-primary-row select.input { flex: 0 1 220px; width: auto; min-width: 0; }
+@media (max-width: 560px) {
+  .access-primary-row select.input { flex: 1 1 100%; }
+}
 
 /* ---------- Round-robin ---------- */
 .assign-panel { display: flex; flex-direction: column; gap: 18px; }
@@ -3179,6 +3210,15 @@ td.crm-row-actions > * + * { margin-left: 4px; }
 .wf-filter { align-items: end; }
 .wf-filter .wf-filter-remove { justify-self: start; }
 .wf-config-branch.wf-filter { grid-template-columns: 140px minmax(0, 1fr) 160px minmax(0, 1fr) auto; }
+/* Rama con varios caminos (como la rama por valor de HubSpot): cada camino con su condición, y "Ninguno se cumplió" al final. */
+.wf-path { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.wf-path-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+.wf-path-none .ui-help { margin: 0; }
+.wf-path-add { align-self: flex-start; }
+.wf-path-more { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wf-path-cond { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0 0 0 12px; border: 0; border-left: 1px solid var(--line); }
+.wf-path-cond-join { padding: 0; font-size: 0.75rem; font-weight: 500; color: var(--dim); }
+.wf-path-add-cond { align-self: flex-start; }
 .wf-people { margin: 0; padding: 0; border: 0; min-width: 0; }
 .wf-people-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 16px; }
 .wf-people-list .ui-check { min-height: 32px; overflow-wrap: anywhere; }
@@ -3310,7 +3350,8 @@ td.crm-row-actions > * + * { margin-left: 4px; }
   .fb-field-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .fb-label { grid-column: 1 / -1; }
   .fb-field-tools { justify-self: end; }
-  .wf-config-3, .wf-config-branch, .wf-config-url, .wf-templates, .wf-config-branch.wf-filter { grid-template-columns: minmax(0, 1fr); }
+  .wf-config-3, .wf-config-branch, .wf-config-url, .wf-templates, .wf-config-branch.wf-filter, .wf-path-row { grid-template-columns: minmax(0, 1fr); }
+  .wf-path-row .wf-filter-remove { justify-self: start; }
   .wf-filter { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
   .wf-type { max-width: none; }
   .wf-steps-btn span:last-child { font-size: 0.8125rem; }
@@ -4334,3 +4375,23 @@ a.crm-ws-meta:hover { color: var(--ink); }
 .li-totals .li-margin-row { padding-top: 6px; border-top: 1px dashed var(--line); }
 .li-margin-note { color: var(--dim); font-size: 11px; }
 .li-margin-pct { color: var(--dim); }
+
+/* ---------- Ajustes › Datos: grupos de propiedades ---------- */
+.pg-panel { display: flex; flex-direction: column; gap: 10px; }
+.pg-entity { display: inline-flex; align-items: center; gap: 8px; }
+.pg-entity .ui-help { margin: 0; }
+.pg-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.pg-row { padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.pg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pg-name { flex: 1 1 200px; min-width: 0; max-width: 320px; }
+.pg-count { margin: 0; white-space: nowrap; }
+.pg-actions { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; }
+.pg-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pg-move { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.pg-move .ui-help { margin: 0; white-space: nowrap; }
+.pg-note { font-size: 0.82rem; margin: 0; }
+@media (max-width: 560px) {
+  .pg-name { flex-basis: 100%; max-width: none; }
+  .pg-move { flex: 1 1 100%; }
+  .pg-move select { flex: 1 1 auto; min-width: 0; }
+}

@@ -91,7 +91,8 @@
   :root { --wa-btn: 40px; --wa-bar-btn: 40px; }
 }
 
-/* --- oscuro: preferencia del sistema --- */
+/* --- oscuro: preferencia del sistema ---
+   --wa-primary-ink es el verde de WhatsApp en oscuro (#00a884): el #008069 del claro daba 2,4:1 en la fila abierta ("Borrador:"). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .gr-inbox,
   :root:not([data-theme='light']) .wa-viewer,
@@ -103,7 +104,7 @@
     --wa-time: #9aa7b0; --wa-time-unread: var(--wa-badge); --wa-time-wait: #e99a40; --wa-time-late: #ff7a85;
     --wa-meta-out: rgba(255, 255, 255, 0.6); --wa-icon: #aebac1; --wa-border: #222d34; --wa-border-strong: #2a3942;
     --wa-row-hover: #202c33; --wa-row-active: #2a3942; --wa-search-bg: #202c33; --wa-chip-bg: #202c33; --wa-chip-on-bg: #0a332c;
-    --wa-chip-on-ink: #00a884; --wa-mention-ink: #00a884; --wa-system-chip: #182229; --wa-quote-bg: rgba(0, 0, 0, 0.18); --wa-quote-out: rgba(0, 0, 0, 0.16);
+    --wa-chip-on-ink: #00a884; --wa-mention-ink: #00a884; --wa-primary-ink: #00a884; --wa-system-chip: #182229; --wa-quote-bg: rgba(0, 0, 0, 0.18); --wa-quote-out: rgba(0, 0, 0, 0.16);
     --wa-danger: #f15c6d; --wa-link: #53bdeb; --wa-input: #2a3942; --wa-menu: #233138; --wa-note: #3a3220; --wa-note-line: #a9852e;
     --wa-viewer-bg: rgba(11, 20, 26, 0.97); --wa-drop: rgba(11, 20, 26, 0.95);
     --wa-n0: #ff72a1; --wa-n1: #06cf9c; --wa-n2: #ffa97a; --wa-n3: #a791ff; --wa-n4: #53bdeb; --wa-n5: #ff8f8f;
@@ -121,7 +122,7 @@
   --wa-time: #9aa7b0; --wa-time-unread: var(--wa-badge); --wa-time-wait: #e99a40; --wa-time-late: #ff7a85;
   --wa-meta-out: rgba(255, 255, 255, 0.6); --wa-icon: #aebac1; --wa-border: #222d34; --wa-border-strong: #2a3942;
   --wa-row-hover: #202c33; --wa-row-active: #2a3942; --wa-search-bg: #202c33; --wa-chip-bg: #202c33; --wa-chip-on-bg: #0a332c;
-  --wa-chip-on-ink: #00a884; --wa-mention-ink: #00a884; --wa-system-chip: #182229; --wa-quote-bg: rgba(0, 0, 0, 0.18); --wa-quote-out: rgba(0, 0, 0, 0.16);
+  --wa-chip-on-ink: #00a884; --wa-mention-ink: #00a884; --wa-primary-ink: #00a884; --wa-system-chip: #182229; --wa-quote-bg: rgba(0, 0, 0, 0.18); --wa-quote-out: rgba(0, 0, 0, 0.16);
   --wa-danger: #f15c6d; --wa-link: #53bdeb; --wa-input: #2a3942; --wa-menu: #233138; --wa-note: #3a3220; --wa-note-line: #a9852e;
   --wa-viewer-bg: rgba(11, 20, 26, 0.97); --wa-drop: rgba(11, 20, 26, 0.95);
   --wa-n0: #ff72a1; --wa-n1: #06cf9c; --wa-n2: #ffa97a; --wa-n3: #a791ff; --wa-n4: #53bdeb; --wa-n5: #ff8f8f;
@@ -134,6 +135,8 @@
 .gr-inbox { --gr-list-default: clamp(340px, 30%, 460px); grid-template-columns: var(--gr-list-w, var(--gr-list-default)) minmax(0, 1fr) var(--gr-details-w, 340px); background: var(--wa-panel); color: var(--wa-text); font-family: var(--wa-font); }
 .gr-inbox .gr-list { background: var(--wa-panel); border-right: 1px solid var(--wa-border-strong); }
 .gr-inbox .gr-thread { border-right: 1px solid var(--wa-border-strong); background: var(--wa-conv-bg); position: relative; }
+/* Un panel por vez (teléfono y tablet): sin el borde, que quedaba como una raya gris en el borde derecho de la pantalla. */
+@media (max-width: 1023px) { .gr-inbox :is(.gr-list, .gr-thread) { border-right: 0; } }
 .gr-inbox .gr-details { background: var(--wa-panel); }
 
 /* ---------- Divisores: cambiar el ancho de la lista y de los detalles ----------
@@ -1732,6 +1735,20 @@ div.wa-transcript-text p + p { margin-top: 0.6em; }
 @media (max-width: 1023px) { .wa-mention-pop { left: 8px; width: calc(100% - 16px); } }
 @media (prefers-reduced-motion: reduce) { .wa-mention-pop { animation: none; } }
 
+/* Respuestas rápidas (components/inbox/InstantReplies.tsx) sobre el campo de Lines, con los colores del chat; bajan de
+   línea en el teléfono. Las clases son las de Inbox, pero acá no se carga styles/inbox.css. */
+.wa-composer .wa-quick { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0 12px 6px; }
+.wa-composer .wa-quick .ib-quick-reply {
+  max-width: 100%; min-height: 32px; padding: 5px 10px; font: inherit; font-size: var(--wa-fs-ui, 0.875rem); line-height: 1.35; text-align: start;
+  color: var(--wa-text); background: var(--wa-panel); border: 1px solid var(--wa-border); border-radius: 8px; cursor: pointer;
+  overflow-wrap: anywhere; transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.wa-composer .wa-quick .ib-quick-reply:hover { background: var(--wa-hover, var(--wa-row-active)); }
+.wa-composer .wa-quick .ib-quick-reply:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
+.wa-composer .wa-quick .ib-quick-skel { width: 140px; max-width: 30%; height: 32px; border-radius: 8px; background: var(--wa-row-active); }
+.wa-composer .wa-quick .ib-quick-error { margin: 0; font-size: 0.75rem; display: flex; align-items: center; gap: 4px; color: var(--wa-text-2); }
+@media (prefers-reduced-motion: reduce) { .wa-composer .wa-quick .ib-quick-reply { transition: none; } }
+
 /*
  * Menús de acciones (⋯ del chat, flecha de la fila): tarjeta redondeada con sombra suave
  * e íconos de línea grises, como los de WhatsApp. El menú de adjuntar (círculos de color) no cambia.
@@ -2231,6 +2248,13 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 .wa-chat-search-date { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 8px 12px 10px; border-bottom: 1px solid var(--wa-border); }
 .wa-chat-search-date-field { flex: 1 1 160px; min-width: 0; display: grid; gap: 4px; font-size: 0.75rem; color: var(--wa-text-2); }
 .wa-chat-search-date-field .input { width: 100%; min-width: 0; }
+/* Ir, del mismo alto que la fecha (antes el botón chico quedaba más bajo que el campo, en cada aspecto). */
+.wa-chat-search-date { --wa-date-h: 36px; }
+.wa-chat-search .wa-chat-search-date-field .input { height: var(--wa-date-h); min-height: 0; }
+.wa-chat-search .wa-chat-search-date > .btn { --btn-h: var(--wa-date-h); }
+@media (pointer: coarse), (max-width: 1023px) {
+  .wa-chat-search-date { --wa-date-h: 40px; }
+}
 .wa-chat-search-date .wa-chat-search-note { flex-basis: 100%; padding: 2px 0 0; text-align: left; }
 .wa-chat-search .gr-search { width: 100%; height: var(--wa-search-h, 36px); padding-left: 40px; font-size: var(--wa-fs-ui); color: var(--wa-text); background: var(--wa-search-bg); border: 0; border-radius: 8px; }
 .wa-chat-search .gr-search::placeholder { color: var(--wa-text-2); }
@@ -2430,3 +2454,4 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
    cabecera pinta sus textos de gris); el texto queda en el nombre del botón. */
 .wa-details-head .ib-wa-photo-overlay { padding: 8px; color: #fff; }
 .wa-details-head .ib-wa-photo-overlay > span { display: none; }
+.wa-delete-foot { flex-wrap: wrap; }

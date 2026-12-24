@@ -32,12 +32,17 @@ const createSchema = z.object({
   prompt: z.string().min(1).max(LIMITS.prompt).optional(),
   title: z.string().max(LIMITS.title).optional(),
   agent: z.enum(CREW_AGENTS).optional(),
+  /** El modelo de Claude Code (opus, sonnet, haiku) o el nivel de razonamiento de Codex (low, medium, high); '' = el del agente. */
+  model: z.string().max(20).optional(),
   /** Issue de Track (UUID o identificador) del que sale la tarea. */
   trackIssueId: z.string().min(1).max(64).optional(),
+  /** Número de un issue de GitHub del mismo repo. Sin pedido, el pedido es el del issue (número, título, descripción y link). */
+  githubIssue: z.number().int().min(1).max(999_999_999).optional(),
 });
 
 /**
- * POST: crea una tarea (en cola) y arranca su VM enseguida, en su propia rama. Desde un issue de Track, el issue queda
+ * POST: crea una tarea (en cola) y arranca su VM enseguida, en su propia rama. Con `githubIssue`, la tarea sale de ese
+ * issue del repo (se comprueba con tu token) y el PR lo cierra al mergear. Desde un issue de Track, el issue queda
  * asignado a quien la crea si no tenía a nadie y pasa a "en curso" si estaba en backlog, por hacer o triage.
  */
 export async function POST(req: NextRequest) {
@@ -45,13 +50,13 @@ export async function POST(req: NextRequest) {
     // Con el corredor de prueba (e2e) no hay VMs que cuidar: sin tope por hora (cada tope escribe en la base).
     const limited = runnerState().fake ? null : await crewLimit(`create:${actor.person}`, 60, 3600);
     if (limited) return limited;
-    const { trackIssueId, prompt, title, ...input } = await parseBody(req, createSchema);
+    const { trackIssueId, githubIssue, prompt, title, ...input } = await parseBody(req, createSchema);
     // El issue tiene que verse en Track (privados e invitados incluidos); se guarda su UUID.
     const issue = trackIssueId ? await crewIssueFor(user, trackIssueId) : null;
     if (trackIssueId && !issue) throw new CrewError('issue_not_found', 404);
-    const ask = prompt ?? issue?.prompt;
-    if (!ask) throw new CrewError('prompt_required', 400);
-    const task = await createTask(actor, { ...input, prompt: ask, title: title ?? (prompt ? undefined : issue?.title), trackIssueId: issue?.issueId });
+    const ask = prompt ?? issue?.prompt ?? '';
+    if (!ask && !githubIssue) throw new CrewError('prompt_required', 400);
+    const task = await createTask(actor, { ...input, prompt: ask, title: title ?? (prompt ? undefined : issue?.title), trackIssueId: issue?.issueId, ghIssue: githubIssue });
     if (issue) await startIssueForCrew(issue.issueId, actor.person);
     after(() => startTask(task.id).catch(() => null));
     return cJson({ task }, 201);

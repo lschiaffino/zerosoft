@@ -17,9 +17,10 @@ export type AccountStatus = 'disconnected' | 'pending' | 'qr' | 'connected' | 'e
  * `newsletters` son los correos de boletines y listas (alguno trae List-Unsubscribe); "Por responder" los deja afuera.
  * `drafts` son los chats con un borrador (escrito por la persona o por la IA), en cualquier lugar, como Borradores de
  * Superhuman y Gmail.
+ * `sent` son los chats donde escribiste, por tu último mensaje (como Enviados de Superhuman y Gmail), en cualquier lugar.
  * `nofolder` ("Sin carpeta") son los chats de la bandeja que no están en ninguna carpeta (ni a mano ni por regla).
  */
-export const INBOX_VIEWS = ['inbox', 'unread', 'reply', 'waiting', 'whatsapp', 'email', 'groups', 'favorites', 'vip', 'calendar', 'newsletters', 'internal', 'pinned', 'snoozed', 'scheduled', 'drafts', 'done', 'archived', 'nofolder', 'removed'] as const;
+export const INBOX_VIEWS = ['inbox', 'unread', 'reply', 'waiting', 'whatsapp', 'email', 'groups', 'favorites', 'vip', 'calendar', 'newsletters', 'internal', 'pinned', 'snoozed', 'scheduled', 'drafts', 'sent', 'done', 'archived', 'nofolder', 'removed'] as const;
 export type InboxView = (typeof INBOX_VIEWS)[number];
 
 export function isInboxView(v: unknown): v is InboxView {
@@ -85,6 +86,8 @@ export interface ThreadDto {
   preview: string;
   lastMessageAt: string | null;
   lastFromMe: boolean;
+  /** Solo en la vista Enviados: cuándo escribiste por última vez. */
+  lastOutboundAt?: string | null;
   unread: number;
   /** Grupo de WhatsApp con un no leído que te menciona o responde a un mensaje tuyo: el "@" de la lista (lib/wa-unread-mentions.ts). */
   mentioned?: boolean;
@@ -331,6 +334,8 @@ export interface MessageDto {
   starred?: boolean;
   /** Fijado en el chat (como en WhatsApp): cuándo. */
   pinnedAt?: string;
+  /** Cuándo vence el pin (sin él: no vence). */
+  pinnedUntil?: string;
   meta?: WaMessageMeta | null;
   /** A quién son las menciones del texto ("@<dígitos>" → nombre y teléfono), si se sabe. */
   mentionNames?: MentionNames;

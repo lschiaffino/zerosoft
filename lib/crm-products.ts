@@ -12,7 +12,8 @@
  *   no muestra borradores.
  */
 import { localized } from './notification-copy';
-import { dealScopeSql, getMemberVisibility, scopeAnd, type OwnerScope } from './crm-visibility';
+import { dealScopeSql, scopeAnd, type OwnerScope } from './crm-visibility';
+import { anyMemberSeesLess } from './crm-member-access';
 import { createHmac, randomBytes } from 'node:crypto';
 import { CrmRefError } from './crm-refs';
 import { trashRecords } from './crm-trash';
@@ -580,7 +581,7 @@ export async function createQuote(
   // Destinatario por defecto: primer contacto del deal y su empresa primaria. El quote lo ve todo
   // quien ve el deal, así que solo entran los que ve cualquiera que lo abre (los del owner del deal
   // si la visibilidad es "míos" o "equipo").
-  const audience: OwnerScope = (await getMemberVisibility(userId, db)) === 'all' ? null : [deal.owner_id ?? userId];
+  const audience: OwnerScope = !(await anyMemberSeesLess(userId, db)) ? null : [deal.owner_id ?? userId];
   const sc = scopeAnd('c', audience);
   const sco = scopeAnd('co', audience);
   const contact = (await db

@@ -142,14 +142,14 @@ export default function BulkActionsBar({
 
   async function addToList() {
     if (!listId) return;
-    const data = await post(`/api/crm/lists/${listId}/members`, { recordIds: ids });
+    const data = await post(`/api/crm/lists/${listId}/members`, matching ? target : { recordIds: ids });
     const key = entity === 'company' ? 'bulkBar.addedToListCompanies' : entity === 'deal' ? 'bulkBar.addedToListDeals' : 'bulkBar.addedToList';
     if (data) finish(t(key, { count: Number(data.count ?? 0) }));
   }
 
   async function enroll() {
     if (!sequenceId) return;
-    const data = await post(`/api/crm/sequences/${sequenceId}/enroll`, { contactIds: ids });
+    const data = await post(`/api/crm/sequences/${sequenceId}/enroll`, matching ? target : { contactIds: ids });
     if (!data) return;
     const enrolled = Array.isArray(data.enrolled) ? data.enrolled.length : 0;
     const skipped = Array.isArray(data.skipped) ? data.skipped.length : 0;
@@ -238,8 +238,7 @@ export default function BulkActionsBar({
           </div>,
           { testId: 'bulk-edit' },
         )}
-      {!matching &&
-        lists.length > 0 &&
+      {lists.length > 0 &&
         action(
           'list',
           t('bulkBar.addToList'),
@@ -291,7 +290,6 @@ export default function BulkActionsBar({
         { testId: 'bulk-follow' },
       )}
       {entity === 'contact' &&
-        !matching &&
         sequences.length > 0 &&
         action(
           'sequence',

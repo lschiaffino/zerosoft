@@ -9,7 +9,8 @@ import ChatAiProposals, { type CreateResult, type ProposalTarget } from './ChatA
 import { requestComposeInsert } from '@/components/ai/compose-insert';
 import { Sparkle } from './icons';
 
-type AiState = 'ready' | 'off' | 'not_configured';
+/** `blocked`: un admin le apagó la IA de Lines a quien mira (Lines › Ajustes › Acceso). */
+type AiState = 'ready' | 'off' | 'not_configured' | 'blocked';
 type RangeKey = 'unread' | '1' | '7' | '30';
 type Result = { key: RangeKey; insights: ChatInsights; canCreate: boolean; seq: number };
 let resultSeq = 0;
@@ -122,6 +123,7 @@ export default function ChatAiTab({
     }
     if (res.code === 'ai_disabled') setAi('off');
     else if (res.code === 'ai_not_configured') setAi('not_configured');
+    else if (res.code === 'ai_blocked') setAi('blocked');
     else setError(res.code);
   }, [chatKey, range, run, unread, unreadFrom]);
 
@@ -133,7 +135,7 @@ export default function ChatAiTab({
   ];
   const rangeName = (key: RangeKey) => t(`rangeNames.${key === 'unread' ? 'unread' : key === '1' ? 'day' : key === '7' ? 'week' : 'month'}`);
   const insights = result?.insights ?? null;
-  const off = ai === 'off' || ai === 'not_configured';
+  const off = ai === 'off' || ai === 'not_configured' || ai === 'blocked';
 
   return (
     <div className="wa-ai" data-testid="details-ai" data-chat={chatKey}>
@@ -144,7 +146,7 @@ export default function ChatAiTab({
         </h3>
         {off ? (
           <p className="ui-help wa-ai-off" role="note" data-testid="details-ai-off">
-            {ai === 'off' ? te('off') : te('notConfigured')}
+            {ai === 'off' ? te('off') : ai === 'blocked' ? te('blocked') : te('notConfigured')}
           </p>
         ) : (
           <>
@@ -303,7 +305,7 @@ export default function ChatAiTab({
       )}
 
       {ai === 'ready' && (
-        <ChatAiAsk chatKey={chatKey} ask={askChat} onAiOff={(code) => setAi(code === 'ai_disabled' ? 'off' : 'not_configured')} sectionClass={sectionClass} titleClass={titleClass} />
+        <ChatAiAsk chatKey={chatKey} ask={askChat} onAiOff={(code) => setAi(code === 'ai_disabled' ? 'off' : code === 'ai_blocked' ? 'blocked' : 'not_configured')} sectionClass={sectionClass} titleClass={titleClass} />
       )}
     </div>
   );

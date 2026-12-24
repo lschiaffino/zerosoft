@@ -23,6 +23,7 @@ import { parseTemplateSubIssues } from '@/lib/track-template-sub-issues';
 import { useRouter } from '@/i18n/navigation';
 import { buildIssueActions } from './trackCommands';
 import { pushNotice } from './trackUndo';
+import { loadTrackPrefs } from './trackPrefs';
 import { TRACK_DRAFTS_CHANGED } from './trackEvents';
 import type { TrackUiLabels } from './ui-labels';
 
@@ -47,6 +48,8 @@ export interface QuickIssueDefaults {
   planMilestoneId?: string | null;
   /** Cycle ya elegido: alta desde la vista de un cycle. */
   cycleId?: string | null;
+  /** Labels ya puestos: alta desde la página de un label. */
+  labels?: Array<{ id: string; name: string; color: string }>;
   /** Borrador guardado en el servidor que se abre (lista de borradores, lib/track-drafts). */
   draft?: { id: string; data: Record<string, unknown> };
 }
@@ -162,6 +165,16 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   const tq = useTranslations('track.quick');
   const tc = useTranslations('track.ux.cmd');
   const fixedParent = defaults?.parentId ?? null;
+  // Preferencia "Asignarme los issues nuevos" (Ajustes › Preferencias, como Linear): el id de la persona, o null.
+  const prefMe = useRef<string | null>(null);
+  const defaultAssignee = useCallback(
+    (p: ProjectContext | undefined): string => {
+      if (defaults?.assigneeId !== undefined) return defaults.assigneeId ?? '';
+      const me = prefMe.current;
+      return me && p?.members.some((m) => m.id === me) ? me : '';
+    },
+    [defaults],
+  );
 
   const fresh = useCallback(
     (p: ProjectContext | undefined): DraftState => ({
@@ -175,7 +188,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
         '',
       // Como Linear: sin prioridad salvo que se cree desde un grupo de prioridad.
       priority: defaults?.priority ?? 'none',
-      assigneeId: defaults?.assigneeId ?? '',
+      assigneeId: defaultAssignee(p),
       dueDate: defaults?.dueDate ?? '',
       startDate: '',
       // Como Linear: sin cycle, salvo que se cree desde la vista de un cycle (entonces, ese). Antes todo issue nuevo
@@ -183,12 +196,12 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
       cycleId: !fixedParent && defaults?.cycleId && p?.cycles?.some((c) => c.id === defaults.cycleId) ? defaults.cycleId : '',
       milestoneId: '',
       estimate: null,
-      labels: [],
+      labels: defaults?.labels ?? [],
       planId: defaults?.planId ?? '',
       planName: defaults?.planName ?? '',
       parentLabel: defaults?.parentLabel ?? '',
     }),
-    [defaults, fixedParent],
+    [defaults, fixedParent, defaultAssignee],
   );
 
   const initialProject = projects.find((p) => p.id === defaults?.projectId) ?? projects[0];
@@ -221,6 +234,24 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
     setD(saved);
     setRestored(true);
     setDescKey((n) => n + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Las preferencias llegan después de abrir: si la persona pidió asignarse los issues nuevos y el
+  // borrador sigue sin nadie (no es uno guardado ni lo eligió ella), queda asignado a ella.
+  const restoredRef = useRef(false);
+  restoredRef.current = restored;
+  useEffect(() => {
+    let alive = true;
+    void loadTrackPrefs().then((st) => {
+      if (!alive || !st?.prefs.assignNewToMe) return;
+      prefMe.current = st.meId;
+      if (restoredRef.current || defaults?.assigneeId !== undefined) return;
+      setD((cur) => (cur.assigneeId ? cur : { ...cur, assigneeId: defaultAssignee(projects.find((p) => p.id === cur.projectId)) }));
+    });
+    return () => {
+      alive = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -282,11 +313,11 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
         dueDate: cur.dueDate,
         startDate: cur.startDate,
         estimate: cur.estimate,
-        assigneeId: cur.assigneeId && p?.members.some((m) => m.id === cur.assigneeId) ? cur.assigneeId : '',
+        assigneeId: cur.assigneeId && p?.members.some((m) => m.id === cur.assigneeId) ? cur.assigneeId : defaultAssignee(p),
       }));
       setTemplateId('');
     },
-    [projects, fresh],
+    [projects, fresh, defaultAssignee],
   );
 
   // Aplicar una plantilla: precarga lo que tenga definido (el título y la

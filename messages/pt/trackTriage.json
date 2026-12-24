@@ -266,6 +266,9 @@
     "slaHelp": "Cada issue aberto com uma prioridade que tem SLA recebe um prazo. Os inscritos e o responsável recebem um aviso quando está em risco e quando vence.",
     "slaEnable": "Usar SLAs nesta equipe",
     "slaNone": "Sem SLA",
+    "slaBusinessDays": "Contar só dias úteis",
+    "slaBusinessDaysHelp": "Sábados e domingos não contam para o prazo, e uma semana são 5 dias úteis.",
+    "slaBusinessDaysOn": "Sábados e domingos em {zone} não contam para o prazo, e uma semana são 5 dias úteis.",
     "hours": "{count, plural, one {# hora} other {# horas}}",
     "days": "{count, plural, one {# dia} other {# dias}}",
     "weeks": "{count, plural, one {# semana} other {# semanas}}",
@@ -338,6 +341,9 @@
     "triage_owner": "{identifier} está esperando triage",
     "sla_risk": "O SLA de {identifier} está em risco",
     "sla_breach": "O SLA de {identifier} venceu",
-    "agent_update": "{agent} atualizou {identifier}"
+    "agent_update": "{agent} atualizou {identifier}",
+    "due_tomorrow": "{identifier} vence amanhã",
+    "due_today": "{identifier} vence hoje",
+    "overdue": "{identifier} já venceu"
   }
 }

@@ -1,14 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
-import { isActive, LIMITS, type CrewAgent, type CrewIssuePrefill, type RepoOption, type RunnerState, type TaskDto } from '@/lib/crew/types';
+import { isActive, LIMITS, type CrewAgent, type CrewIssuePrefill, type CrewModel, type RepoOption, type RunnerState, type TaskDto } from '@/lib/crew/types';
 import { api, CrewDialog, StatusMark, useAgo, useErrorText } from './ui';
+import { ModelField, useModelName } from './ModelField';
 import SetupChecklist from './SetupChecklist';
+import GhIssuePicker, { type GhIssuePick } from './GhIssuePicker';
 
 type View = 'all' | 'active' | 'finished';
 const POLL_MS = 4000;
@@ -37,6 +39,7 @@ export default function CrewHome({
   const t = useTranslations('crew');
   const router = useRouter();
   const ago = useAgo();
+  const modelName = useModelName();
   const [tasks, setTasks] = useState(initialTasks);
   const [view, setView] = useState<View>('all');
   const [query, setQuery] = useState('');
@@ -134,6 +137,7 @@ export default function CrewHome({
                     </span>
                     <span className="cw-row-meta">
                       {t(`agent.${x.agent}`)}
+                      {x.model ? ` (${modelName(x.agent, x.model)})` : ''}
                       <span aria-hidden="true"> · </span>
                       <LocalText>{ago(x.createdAt)}</LocalText>
                       {!x.mine && x.ownerName ? (
@@ -198,10 +202,30 @@ function NewTaskDialog({
   const [repo, setRepo] = useState(repos[0]?.repo ?? '');
   const [baseBranch, setBaseBranch] = useState('');
   const [agent, setAgent] = useState<CrewAgent>(agents[0] ?? 'claude-code');
+  // El modelo (Claude Code) o el nivel de razonamiento (Codex): cambiar de agente vuelve al del agente.
+  const [model, setModel] = useState<CrewModel>('');
   const [title, setTitle] = useState(fromIssue?.title ?? '');
   const [prompt, setPrompt] = useState(fromIssue?.prompt ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Desde un issue de GitHub del repo elegido: el número viaja con la tarea y el PR lo cierra.
+  const [ghIssue, setGhIssue] = useState<GhIssuePick | null>(null);
+  const [picker, setPicker] = useState(false);
+  const openRef = useRef<HTMLButtonElement>(null);
+
+  const pickIssue = (issue: GhIssuePick) => {
+    // Lo que había escrito a mano se reemplaza solo si estaba vacío o venía de otro issue.
+    if (!prompt.trim() || prompt === ghIssue?.prompt) setPrompt(issue.prompt);
+    if (!title.trim() || title === ghIssue?.title) setTitle(issue.title);
+    setGhIssue(issue);
+    setPicker(false);
+  };
+
+  const unlinkIssue = () => {
+    if (ghIssue && prompt === ghIssue.prompt) setPrompt('');
+    if (ghIssue && title === ghIssue.title) setTitle('');
+    setGhIssue(null);
+  };
 
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -210,7 +234,7 @@ function NewTaskDialog({
     setError('');
     const r = await api<{ task: TaskDto }>('/api/crew/tasks', {
       method: 'POST',
-      json: { repo, baseBranch: baseBranch.trim() || undefined, agent, title: title.trim() || undefined, prompt, trackIssueId: fromIssue?.issueId },
+      json: { repo, baseBranch: baseBranch.trim() || undefined, agent, model: model || undefined, title: title.trim() || undefined, prompt, trackIssueId: fromIssue?.issueId, githubIssue: ghIssue?.number },
     });
     setBusy(false);
     if (!r.ok) {
@@ -231,7 +255,18 @@ function NewTaskDialog({
           )}
           <label className="ui-field">
             <span className="label">{t('form.repo')}</span>
-            <select className="input" value={repo} onChange={(e) => setRepo(e.target.value)} name="repo" data-testid="crew-repo">
+            <select
+              className="input"
+              value={repo}
+              onChange={(e) => {
+                setRepo(e.target.value);
+                // El issue es de un repo: cambiar de repo lo suelta.
+                unlinkIssue();
+                setPicker(false);
+              }}
+              name="repo"
+              data-testid="crew-repo"
+            >
               {repos.map((r) => (
                 <option key={r.repo} value={r.repo}>
                   {r.repo}
@@ -240,14 +275,47 @@ function NewTaskDialog({
             </select>
             <span className="ui-help">{t('form.repoHint')}</span>
           </label>
+          {!fromIssue &&
+            (ghIssue ? (
+              <div className="cw-gh-linked" data-testid="crew-gh-linked" data-number={ghIssue.number}>
+                <p className="ui-help">
+                  <a href={ghIssue.url} target="_blank" rel="noreferrer noopener">
+                    {t('form.fromGhIssue', { number: ghIssue.number })}
+                  </a>
+                </p>
+                <button type="button" className="btn btn-ghost cw-icon-btn" onClick={unlinkIssue} aria-label={t('form.ghIssueRemove')} data-testid="crew-gh-issue-remove">
+                  <span aria-hidden="true">×</span>
+                </button>
+              </div>
+            ) : picker && repo ? (
+              <GhIssuePicker key={repo} repo={repo} onPick={pickIssue} onClose={() => {
+                  setPicker(false);
+                  // El foco vuelve al botón que abrió la lista.
+                  requestAnimationFrame(() => openRef.current?.focus());
+                }}
+              />
+            ) : (
+              <button type="button" className="btn btn-ghost cw-gh-open" onClick={() => setPicker(true)} disabled={!repo} ref={openRef} data-testid="crew-gh-issue-open">
+                {t('form.ghIssue')}
+              </button>
+            ))}
+          <label className="ui-field">
+            <span className="label">{t('form.base')}</span>
+            <input className="input cw-mono" value={baseBranch} onChange={(e) => setBaseBranch(e.target.value)} maxLength={LIMITS.branch} placeholder={t('form.basePlaceholder')} name="baseBranch" autoComplete="off" spellCheck={false} />
+          </label>
           <div className="cw-field-row">
             <label className="ui-field">
-              <span className="label">{t('form.base')}</span>
-              <input className="input cw-mono" value={baseBranch} onChange={(e) => setBaseBranch(e.target.value)} maxLength={LIMITS.branch} placeholder={t('form.basePlaceholder')} name="baseBranch" autoComplete="off" spellCheck={false} />
-            </label>
-            <label className="ui-field">
               <span className="label">{t('form.agent')}</span>
-              <select className="input" value={agent} onChange={(e) => setAgent(e.target.value as CrewAgent)} name="agent" data-testid="crew-agent">
+              <select
+                className="input"
+                value={agent}
+                onChange={(e) => {
+                  setAgent(e.target.value as CrewAgent);
+                  setModel('');
+                }}
+                name="agent"
+                data-testid="crew-agent"
+              >
                 {agents.map((a) => (
                   <option key={a} value={a}>
                     {t(`agent.${a}`)}
@@ -255,6 +323,7 @@ function NewTaskDialog({
                 ))}
               </select>
             </label>
+            <ModelField agent={agent} value={model} onChange={setModel} testId="crew-model" />
           </div>
           <label className="ui-field">
             <span className="label">{t('form.prompt')}</span>

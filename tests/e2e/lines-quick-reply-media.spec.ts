@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { waLinkIp } from './helpers/wa-link';
@@ -15,7 +15,9 @@ test.describe.configure({ timeout: 420_000 });
 
 const email = ownWorkspace('reply-media');
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
-const SHOTS = process.env.E2E_SHOTS_DIR;
+// En CI las capturas van a e2e-results/shots, que se sube como artifact (e2e-results-<parte>) para la QA visual,
+// como en tests/e2e/lines-inbox-chat-looks.spec.ts.
+const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
 const uid = () => Math.random().toString(36).slice(2, 8);
 // Una foto de 1x1 (PNG válido).
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -243,5 +245,74 @@ test('the file in the editors and lists, five looks, light and dark, 1280 and 39
         await ctx.close();
       });
     }
+  }
+});
+
+/** Contraste entre el color del texto y el fondo que tiene detrás (el primero no transparente hacia arriba). */
+async function contrast(el: Locator): Promise<number> {
+  return el.evaluate((node) => {
+    const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
+    const lum = ([r, g, b]: number[]) => {
+      const f = (v: number) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    let bg: HTMLElement | null = node as HTMLElement;
+    while (bg) {
+      const c = rgb(getComputedStyle(bg).backgroundColor);
+      if (c.length >= 3 && (c.length < 4 || c[3] > 0.5)) break;
+      bg = bg.parentElement;
+    }
+    const a = lum(rgb(getComputedStyle(node).color));
+    const b = lum(rgb(getComputedStyle(bg ?? document.body).backgroundColor));
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  });
+}
+
+test('retro: the highlighted saved reply stays readable, in Lines and Inbox, light and dark', async ({ page, request, context, baseURL }) => {
+  const linesKey = `retro${uid()}`;
+  const inboxKey = `retro${uid()}`;
+  const qr = await request.post('/api/groups/quick-replies', { multipart: { shortcut: linesKey, body: 'Here is the price list.', file: { name: 'price-list.pdf', mimeType: 'application/pdf', buffer: DOC } } });
+  expect(qr.ok(), await qr.text()).toBe(true);
+  const sn = await request.post('/api/inbox/snippets', { multipart: { title: `Retro ${uid()}`, shortcut: inboxKey, body: 'Here is the price list.', file: { name: 'price-list.pdf', mimeType: 'application/pdf', buffer: DOC } } });
+  expect(sn.ok(), await sn.text()).toBe(true);
+  expect((await request.put('/api/profile/look', { data: { look: 'retro' } })).ok()).toBe(true);
+  try {
+    await linesChat(page, request, `Retro ${uid()}`);
+    const linesUrl = page.url();
+    const threadId = await inboxChat(request, `Retro ${uid()}`);
+    for (const theme of ['light', 'dark']) {
+      await context.addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
+      // Lines: "/atajo" marca la respuesta; su nombre, su texto y su archivo se leen sobre la selección.
+      await page.goto(linesUrl, { waitUntil: 'networkidle' });
+      await expect(page.locator('html')).toHaveAttribute('data-look', 'retro');
+      const field = page.locator('textarea.wa-input');
+      await expect(field).toBeVisible({ timeout: 60_000 });
+      await field.click();
+      await field.pressSequentially(`/${linesKey}`);
+      const option = page.getByTestId('slash-menu').getByRole('option', { name: new RegExp(`^/${linesKey},`) });
+      await expect(option).toHaveAttribute('aria-selected', 'true');
+      for (const part of [option.locator('strong'), option.locator('.slash-desc'), option.getByTestId('slash-insert-file')]) {
+        expect(await contrast(part), `Lines ${theme}`).toBeGreaterThanOrEqual(4.5);
+      }
+      await field.fill('');
+
+      // Inbox: ";atajo", lo mismo con el título, el texto y el archivo del snippet.
+      await page.goto(`/en/app/inbox?t=${threadId}`, { waitUntil: 'networkidle' });
+      const box = page.getByTestId('composer-input');
+      await expect(box).toBeVisible({ timeout: 120_000 });
+      await box.click();
+      await box.pressSequentially(`;${inboxKey}`);
+      const picked = page.getByRole('listbox', { name: 'Snippets' }).getByRole('option', { selected: true });
+      await expect(picked).toBeVisible();
+      for (const part of [picked.locator('.ib-snippet-title'), picked.locator('.ib-snippet-body'), picked.getByTestId('saved-media-tag')]) {
+        expect(await contrast(part), `Inbox ${theme}`).toBeGreaterThanOrEqual(4.5);
+      }
+      await box.fill('');
+    }
+  } finally {
+    await request.put('/api/profile/look', { data: { look: 'current' } }).catch(() => null);
   }
 });

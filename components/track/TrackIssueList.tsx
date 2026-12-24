@@ -109,7 +109,7 @@ export interface TrackIssueListProps {
   /** Teams donde se crea por defecto (p. ej. los del project); el primero es el elegido. */
   createTeamIds?: string[];
   /** Valores que lleva todo lo creado acá (project, asignado). */
-  createDefaults?: { planId?: string; planName?: string; assigneeId?: string; cycleId?: string };
+  createDefaults?: { planId?: string; planName?: string; assigneeId?: string; cycleId?: string; labels?: Array<{ id: string; name: string; color: string }> };
   /** Milestones del project: agrupar y filtrar por milestone. */
   milestones?: Array<{ id: string; name: string }>;
   /** Pestañas de la página, a la izquierda de Filter y Display (cabecera compacta de Linear). */
@@ -146,6 +146,24 @@ export interface TrackIssueListProps {
   onIssuesChange?: (issues: TrackIssueWithStatus[]) => void;
   /** C abre el composer (no con un panel encima). */
   createEnabled?: boolean;
+}
+
+/** El alta en línea lleva también los labels de la página (la de un label): no desaparece al crearlo. */
+function withDefaultLabels(draft: IssueDraft, labels: Array<{ id: string }> | undefined): IssueDraft {
+  if (!labels?.length) return draft;
+  const have = draft.labels ?? [];
+  const missing = labels.filter((l) => !have.some((h) => h.id === l.id)).map((l) => ({ id: l.id }));
+  return missing.length ? { ...draft, labels: [...have, ...missing] } : draft;
+}
+
+/** Ids de los labels de un issue (la copia JSON de track_issues.labels). */
+function labelIdsOf(raw: string | null | undefined): string[] {
+  try {
+    const list = JSON.parse(raw || '[]') as Array<{ id?: unknown }>;
+    return Array.isArray(list) ? list.map((l) => (typeof l?.id === 'string' ? l.id : '')).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -472,9 +490,14 @@ export default function TrackIssueList({
 
   const visible = useMemo(() => {
     // En la vista de un cycle, un issue que se pasó a otro cycle sale de la lista en el momento (el server ya no lo traería).
-    const inScope = scope.cycleId ? store.issues.filter((i) => i.cycle_id === scope.cycleId) : store.issues;
+    let inScope = scope.cycleId ? store.issues.filter((i) => i.cycle_id === scope.cycleId) : store.issues;
+    // En la página de un label, lo mismo con un issue al que le sacan el label.
+    if (scope.labelIds?.length) {
+      const want = new Set(scope.labelIds);
+      inScope = inScope.filter((i) => labelIdsOf(i.labels).some((id) => want.has(id)));
+    }
     return filterCompleted(inScope, prefs.completed, today);
-  }, [store.issues, prefs.completed, today, scope.cycleId]);
+  }, [store.issues, prefs.completed, today, scope.cycleId, scope.labelIds]);
   const shownTotal = pages.hasMore ? pages.total : visible.length;
   useEffect(() => {
     onCount?.(shownTotal);
@@ -650,7 +673,7 @@ export default function TrackIssueList({
     const teamId = projectId || defaultTeam;
     if (!parsed.title || !teamId) return;
     const extra = fromPreset(preset, teamId);
-    void create(teamId, { ...extra, title: parsed.title, priority: parsed.priority ?? extra.priority, dueDate: parsed.dueDate });
+    void create(teamId, withDefaultLabels({ ...extra, title: parsed.title, priority: parsed.priority ?? extra.priority, dueDate: parsed.dueDate }, createDefaults?.labels));
   };
 
   const [composer, setComposer] = useState<QuickIssueDefaults | null>(null);
@@ -666,6 +689,7 @@ export default function TrackIssueList({
       planName: createDefaults?.planName,
       planMilestoneId: extra.planMilestoneId ?? null,
       cycleId: extra.cycleId ?? createDefaults?.cycleId,
+      labels: createDefaults?.labels,
       ...more,
     });
   };

@@ -25,6 +25,7 @@ import {
 import { enforceLabelGroups, labelsByIds, parseIssueLabels, projectWorkspaceId } from './track-labels';
 import { currentTrackViewer, projectVisibleTo } from './track-access';
 import { markIssueDuplicate } from './track-duplicates';
+import { startAssigneeFor } from './track-user-prefs';
 import type { BulkIssuesPayload, IssueUpdatePayload, TriageActionPayload } from './track-schema';
 
 export interface BulkResult {
@@ -184,6 +185,11 @@ export async function bulkEditIssues(payload: BulkIssuesPayload, scope: Scope): 
     if (p.statusId !== undefined) patch.statusId = p.statusId;
     if (p.cycleId !== undefined) patch.cycleId = p.cycleId;
     if (p.assigneeId !== undefined) patch.assigneeId = p.assigneeId;
+    else {
+      // Preferencia de la persona: pasar a en curso un issue sin nadie se lo asigna (como Linear).
+      const me = await startAssigneeFor(issue, p, scope.actorId, scope.ownerId);
+      if (me) patch.assigneeId = me;
+    }
     if (p.priority !== undefined) patch.priority = p.priority;
     if (p.releaseId !== undefined) patch.releaseId = p.releaseId;
     if (p.addLabelIds?.length || p.removeLabelIds?.length) {

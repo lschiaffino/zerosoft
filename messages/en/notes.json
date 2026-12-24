@@ -709,5 +709,14 @@
       "duplicateBlock": "Duplicate the block",
       "indent": "Indent or outdent"
     }
+  },
+  "defaultNotebook": {
+    "title": "Default notebook",
+    "lead": "New notes made with no notebook open, web clips and emailed notes go here. An email with @notebook in the subject still goes to that notebook.",
+    "label": "Notebook for new notes",
+    "none": "No notebook",
+    "saved": "Saved",
+    "error": "Couldn't save. Try again.",
+    "empty": "You have no notebooks yet. Create one in Notes to pick it here."
   }
 }

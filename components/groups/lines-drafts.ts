@@ -1,3 +1,4 @@
+import { asDraft } from '@/lib/draft-store';
 import { LINES_DRAFT_PREFIX } from '@/lib/optimistic-send';
 
 /**
@@ -23,7 +24,7 @@ export function listLinesDrafts(me: string, store: DraftStore | null | undefined
       if (!key || !key.startsWith(prefix)) continue;
       const chatId = key.slice(prefix.length);
       const text = store.getItem(key) ?? '';
-      if (!chatId || !text.trim()) continue;
+      if (!chatId || !asDraft(text).trim()) continue;
       out.push({ chatId, text });
     }
   } catch {

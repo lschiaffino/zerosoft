@@ -9,7 +9,20 @@
     "tasks": "Tasks",
     "templates": "Templates",
     "contacts": "Contacts",
-    "drafts": "Drafts"
+    "drafts": "Drafts",
+    "sent": "Sent"
+  },
+  "sent": {
+    "pageTitle": "Sent",
+    "desc": "Chats where you wrote from zerosoft, newest message first. Bulk sends, the AI and messages sent from the phone are not listed.",
+    "you": "You:",
+    "attachment": "Attachment",
+    "awaitingReply": "Awaiting reply",
+    "openLabel": "Open the chat with {name}",
+    "error": "Could not load the chats you wrote in.",
+    "emptyTitle": "Nothing sent yet",
+    "emptyBody": "The chats where you write show up here, newest first, so you can follow up.",
+    "emptyAction": "Go to chats"
   },
   "drafts": {
     "pageTitle": "Drafts",
@@ -56,6 +69,7 @@
     "resizeHint": "Drag to resize. Double-click to reset.",
     "search": "Search chats and messages",
     "searchPlaceholder": "Search (/)",
+    "searchPlaceholderTouch": "Search",
     "filters": "Filters",
     "kind": "Type",
     "kindAll": "Chats and groups",
@@ -136,6 +150,13 @@
     "closed": "Closed",
     "groups": "Groups"
   },
+  "instantReplies": {
+    "label": "Quick replies",
+    "loading": "Suggesting replies",
+    "pickHint": "Put this reply in the field to review it before sending",
+    "error": "Could not suggest replies.",
+    "retry": "Try again"
+  },
   "thread": {
     "back": "Chats",
     "groupMeta": "{n, plural, one {# member} other {# members}}",
@@ -206,7 +227,6 @@
     "copy": "Copy",
     "deleteNote": "Delete note",
     "deleteForAll": "Delete for everyone",
-    "deleteForMe": "Delete for me",
     "deleteNoteTitle": "Delete this note?",
     "deleteNoteBody": "Only your team saw it. It cannot be recovered.",
     "deleteTitle": "Delete for everyone?",
@@ -698,6 +718,7 @@
     "title": "Lines settings",
     "desc": "Numbers, labels, quick replies, properties, assignment and ticket rules.",
     "tabs": {
+      "exports": "Exports",
       "numbers": "Numbers",
       "labels": "Labels",
       "quick": "Quick replies",
@@ -983,6 +1004,12 @@
     "waiting": "Waiting for reply"
   },
   "errors": {
+    "export_no_recipients": "Pick at least one person to send it to.",
+    "export_too_many_recipients": "Pick up to 10 people.",
+    "invalid_export_kind": "Pick what to export.",
+    "invalid_recipients": "Some of the people picked are no longer admins of the workspace. Pick again.",
+    "too_many_exports": "You can have up to 10 scheduled exports. Delete one to add another.",
+    "too_soon": "It just went out. Try again in a minute.",
     "personal_space_hidden": "Your lines go in your team's workspace. Open the workspace and add the line there.",
     "event_name": "Write the event name.",
     "event_start": "Pick when the event starts.",
@@ -1067,6 +1094,7 @@
     "not_editable": "It already started sending.",
     "invalid_number": "Pick a number.",
     "ai_disabled": "AI is off in this workspace. An admin can turn it on in settings.",
+    "ai_blocked": "An admin turned off AI in Lines for you.",
     "quota_exceeded": "This month's AI quota is used up.",
     "no_messages": "No messages in the last days to summarize.",
     "whatsapp_403": "Their privacy settings block being added. Send the invite link.",
@@ -1409,12 +1437,25 @@
     "exampleVar": "company",
     "exampleSuffix": "Support"
   },
+  "cover": {
+    "label": "How {name} organizes it",
+    "enter": "View as {name} organizes it",
+    "exit": "Back to my own setup",
+    "banner": "You are viewing this line the way {name} organizes it today: their lists and folders, read-only. To filter, move or edit your own way, make your copy: {name}'s setup stays as it is.",
+    "views": "{name}'s lists",
+    "folders": "{name}'s folders",
+    "readOnly": "{name}'s list, read-only.",
+    "copy": "Copy to my lists",
+    "copied": "Copied {name} to your lists.",
+    "copyAll": "Make my own copy to change it",
+    "copiedAll": "Your copy of {name}'s setup is ready: {lists, plural, =0 {no new lists} one {# list} other {# lists}} and {folders, plural, =0 {no folders} one {# folder} other {# folders}}. They are yours: change anything, {name}'s setup stays as it is."
+  },
   "lists": {
     "sidebar": "Saved lists",
     "pick": "Saved list",
     "allChats": "All chats",
     "sharedTag": "Shared with the team",
-    "privateTag": "Only you",
+    "privateTag": "Private",
     "saveChanges": "Save changes",
     "rename": "Rename",
     "moreFilters": "More filters",
@@ -1432,7 +1473,7 @@
     "name": "List name",
     "namePlaceholder": "Pro clients waiting",
     "shared": "Share with the team",
-    "saveHelp": "Saves the search and every filter that is on right now. The list shows in the sidebar and in ⌘K, and works as a broadcast audience.",
+    "saveHelp": "Saves the search and every filter that is on right now. The list shows in the sidebar and in ⌘K, and works as a broadcast audience. If a line is in your name, people with access to that line can see your private lists that are not about another line, to cover for you, without changing them.",
     "broadcast": "Broadcast"
   },
   "tasks": {
@@ -1539,7 +1580,13 @@
     "maskIntro": "Numbers show as +54 ••• 00 for the roles you pick. The workspace owner always sees them.",
     "mask_member": "Hide for members",
     "mask_admin": "Hide for admins",
-    "maskNote": "Also hidden in CSV exports, the API, the MCP server and push notifications. People with hidden numbers cannot remove or promote group members by phone."
+    "maskNote": "Also hidden in CSV exports, the API, the MCP server and push notifications. People with hidden numbers cannot remove or promote group members by phone.",
+    "aiTitle": "AI over chats",
+    "aiIntro": "Who can use AI on Lines chats: the AI tab, Help me write, summaries, translation, the daily digest and the assistant with Lines chats.",
+    "ai_everyone": "Everyone who sees the chat",
+    "ai_admins": "Only the owner and admins",
+    "ai_off": "Nobody",
+    "aiNote": "Rules an admin sets up keep working: AI that flags questions and the agent that answers chats have their own settings."
   },
   "audit": {
     "title": "Activity",
@@ -1895,6 +1942,108 @@
     "action": "Go to inbox"
   },
   "wa": {
+    "tone": {
+      "label": "Notification tone",
+      "help": "Plays when a message arrives here with the tab in the background. Only in this browser.",
+      "mutedHelp": "This chat is muted: it does not play until you unmute it.",
+      "tones": {
+        "default": "Default",
+        "chime": "Chime",
+        "pop": "Pop",
+        "bell": "Bell",
+        "ping": "Ping",
+        "none": "None (no sound, not muted)"
+      }
+    },
+    "exports": {
+      "title": "Scheduled exports",
+      "introLines": "A CSV of chats, tickets or tasks by email every day, week or month. Each person gets what they can see in Lines when it goes out.",
+      "introInbox": "A CSV of your chats, or of the messages of the period, sent to your email every day, week or month.",
+      "new": "New export",
+      "newTitle": "New scheduled export",
+      "editTitle": "Edit export",
+      "empty": "No scheduled exports yet.",
+      "loading": "Loading exports…",
+      "error": "Could not load the exports.",
+      "retry": "Try again",
+      "kind": {
+        "chats": "Chats",
+        "tickets": "Tickets",
+        "tasks": "Tasks",
+        "messages": "Messages"
+      },
+      "kindMessagesPeriod": "Messages of the period",
+      "freq": {
+        "daily": "Every day",
+        "weekly": "Every week",
+        "monthly": "Every month"
+      },
+      "summary": {
+        "daily": "every day at {time}",
+        "weekly": "every {weekday} at {time}",
+        "monthly": "day {day} of every month at {time}"
+      },
+      "to": "To {names}",
+      "toMe": "To your email",
+      "formerAdmin": "former admin",
+      "next": "Next: {when}",
+      "last": {
+        "sent": "Last sent {when}, {n, plural, one {# row} other {# rows}}",
+        "failed": "The last one ({when}) could not be sent",
+        "no_recipients": "The last one ({when}) had nobody to go to"
+      },
+      "send": "Send now",
+      "sending": "Sending…",
+      "sent": "Export sent",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleteTitle": "Delete this export?",
+      "deleteBody": "It stops arriving by email. You can still download the CSV from here.",
+      "deleted": "Export deleted",
+      "saved": "Export saved",
+      "cancel": "Cancel",
+      "save": "Save",
+      "what": "What to export",
+      "often": "How often",
+      "weekday": "Day of the week",
+      "day": "Day of the month",
+      "time": "Time",
+      "timezone": "Times are in {tz}.",
+      "recipients": "Send to",
+      "recipientsHelp": "Admins of the workspace. If someone stops being an admin, they stop getting it.",
+      "inboxTo": "It goes to the email of your account.",
+      "download": "Download now",
+      "downloadHelpLines": "The same CSV, right now, with what you can see.",
+      "downloadHelpInbox": "The same CSV, right now.",
+      "downloadKind": "{what} (CSV)",
+      "downloadMessages": "Messages, last 7 days (CSV)",
+      "email": {
+        "subject": "{app}: {what} export, {often}",
+        "heading": "{app}: {what}",
+        "intro": "Attached is the CSV of {what} from {app}. This export goes out {often}.",
+        "rows": "It has {n, plural, one {# row} other {# rows}}.",
+        "empty": "There was nothing to export this time: the file only has the header row.",
+        "manage": "Change or stop this export in {app} settings",
+        "what": {
+          "chats": "chats",
+          "tickets": "tickets",
+          "tasks": "tasks",
+          "messages": "messages"
+        },
+        "often": {
+          "daily": "every day",
+          "weekly": "every week",
+          "monthly": "every month"
+        }
+      }
+    },
+    "deleteMessage": {
+      "action": "Delete",
+      "title": "Delete message?",
+      "forMe": "Delete for me",
+      "forEveryone": "Delete for everyone",
+      "cancel": "Cancel"
+    },
     "availability": {
       "menu": "Share availability",
       "title": "Share availability",
@@ -2015,6 +2164,7 @@
     "mute": "Mute notifications",
     "unmute": "Unmute notifications",
     "mutedUntil": "Muted until {when}",
+    "pinDialog": {"title": "Choose how long the pin lasts", "body": "It stays at the top of the chat until then. You can unpin it at any time.", "86400": "24 hours", "604800": "7 days", "2592000": "30 days", "action": "Pin"},
     "muteDialog": {
       "title": "Mute notifications",
       "body": "This chat sends no notifications until then. No one in the chat sees that it is muted.",

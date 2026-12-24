@@ -182,7 +182,8 @@ export type WebhookGroupKey =
   | 'page'
   | 'database'
   | 'talk'
-  | 'call';
+  | 'call'
+  | 'shop';
 
 /** Los eventos agrupados por recurso (el prefijo antes del primer punto), en el orden de WEBHOOK_EVENTS. */
 export function webhookEventGroups(

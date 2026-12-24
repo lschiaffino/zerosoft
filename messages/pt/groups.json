@@ -9,7 +9,20 @@
     "tasks": "Tarefas",
     "templates": "Modelos",
     "contacts": "Contatos",
-    "drafts": "Rascunhos"
+    "drafts": "Rascunhos",
+    "sent": "Enviados"
+  },
+  "sent": {
+    "pageTitle": "Enviados",
+    "desc": "As conversas em que você escreveu pelo zerosoft, da mensagem mais recente para a mais antiga. Envios em massa, a IA e o que foi enviado pelo celular não aparecem.",
+    "you": "Você:",
+    "attachment": "Anexo",
+    "awaitingReply": "Aguarda resposta",
+    "openLabel": "Abrir a conversa com {name}",
+    "error": "Não foi possível carregar as conversas em que você escreveu.",
+    "emptyTitle": "Nada enviado ainda",
+    "emptyBody": "As conversas em que você escreve aparecem aqui, da mais recente para a mais antiga, para acompanhar.",
+    "emptyAction": "Ir para as conversas"
   },
   "drafts": {
     "pageTitle": "Rascunhos",
@@ -56,6 +69,7 @@
     "resizeHint": "Arraste para mudar a largura. Clique duas vezes para voltar ao original.",
     "search": "Buscar conversas e mensagens",
     "searchPlaceholder": "Buscar (/)",
+    "searchPlaceholderTouch": "Buscar",
     "filters": "Filtros",
     "kind": "Tipo",
     "kindAll": "Conversas e grupos",
@@ -136,6 +150,13 @@
     "closed": "Fechadas",
     "groups": "Grupos"
   },
+  "instantReplies": {
+    "label": "Respostas rápidas",
+    "loading": "Sugerindo respostas",
+    "pickHint": "Colocar esta resposta no campo para revisar antes de enviar",
+    "error": "Não foi possível sugerir respostas.",
+    "retry": "Tentar de novo"
+  },
   "thread": {
     "back": "Conversas",
     "groupMeta": "{n, plural, one {# membro} other {# membros}}",
@@ -206,7 +227,6 @@
     "copy": "Copiar",
     "deleteNote": "Apagar nota",
     "deleteForAll": "Apagar para todos",
-    "deleteForMe": "Apagar para mim",
     "deleteNoteTitle": "Apagar esta nota?",
     "deleteNoteBody": "Só sua equipe viu. Não dá para recuperar.",
     "deleteTitle": "Apagar para todos?",
@@ -698,6 +718,7 @@
     "title": "Configurações do Lines",
     "desc": "Números, etiquetas, respostas rápidas, propriedades, atribuição e regras de tickets.",
     "tabs": {
+      "exports": "Exportações",
       "numbers": "Números",
       "labels": "Etiquetas",
       "quick": "Respostas rápidas",
@@ -983,6 +1004,12 @@
     "waiting": "Aguardando resposta"
   },
   "errors": {
+    "export_no_recipients": "Escolha pelo menos uma pessoa para receber.",
+    "export_too_many_recipients": "Escolha até 10 pessoas.",
+    "invalid_export_kind": "Escolha o que exportar.",
+    "invalid_recipients": "Algumas das pessoas escolhidas não são mais admins do workspace. Escolha de novo.",
+    "too_many_exports": "Você pode ter até 10 exportações agendadas. Apague uma para adicionar outra.",
+    "too_soon": "Acabou de sair. Tente de novo em um minuto.",
     "personal_space_hidden": "Suas linhas ficam no workspace da sua equipe. Entre no workspace e adicione a linha lá.",
     "event_name": "Escreva o nome do evento.",
     "event_start": "Escolha quando o evento começa.",
@@ -1067,6 +1094,7 @@
     "not_editable": "O envio já começou.",
     "invalid_number": "Escolha um número.",
     "ai_disabled": "A IA está desativada neste workspace. Um admin pode ativá-la nas configurações.",
+    "ai_blocked": "Um admin desativou a IA no Lines para você.",
     "quota_exceeded": "A cota de IA deste mês acabou.",
     "no_messages": "Não há mensagens dos últimos dias para resumir.",
     "whatsapp_403": "As configurações de privacidade da pessoa bloqueiam a adição. Envie o link de convite.",
@@ -1409,12 +1437,25 @@
     "exampleVar": "empresa",
     "exampleSuffix": "Suporte"
   },
+  "cover": {
+    "label": "Organização de {name}",
+    "enter": "Ver como {name} organiza",
+    "exit": "Voltar para a minha organização",
+    "banner": "Você está vendo esta linha como {name} organiza hoje: as listas e as pastas dessa pessoa, só para leitura. Para filtrar, mover ou editar do seu jeito, faça a sua cópia: a de {name} continua igual.",
+    "views": "Listas de {name}",
+    "folders": "Pastas de {name}",
+    "readOnly": "Lista de {name}, só leitura.",
+    "copy": "Copiar para as minhas listas",
+    "copied": "Você copiou {name} para as suas listas.",
+    "copyAll": "Fazer a minha cópia para mudar",
+    "copiedAll": "A sua cópia da organização de {name} está pronta: {lists, plural, =0 {nenhuma lista nova} one {# lista} other {# listas}} e {folders, plural, =0 {nenhuma pasta} one {# pasta} other {# pastas}}. São suas: mude o que quiser, a organização de {name} não é alterada."
+  },
   "lists": {
     "sidebar": "Listas salvas",
     "pick": "Lista salva",
     "allChats": "Todos os chats",
     "sharedTag": "Compartilhada com o time",
-    "privateTag": "Só você",
+    "privateTag": "Privada",
     "saveChanges": "Salvar mudanças",
     "rename": "Renomear",
     "moreFilters": "Mais filtros",
@@ -1432,7 +1473,7 @@
     "name": "Nome da lista",
     "namePlaceholder": "Clientes Pro esperando",
     "shared": "Compartilhar com o time",
-    "saveHelp": "Salva a busca e todos os filtros que estão ativos agora. A lista aparece na barra lateral e no ⌘K, e serve como audiência de um envio em massa.",
+    "saveHelp": "Salva a busca e todos os filtros que estão ativos agora. A lista aparece na barra lateral e no ⌘K, e serve como audiência de um envio em massa. Se você tem uma linha no seu nome, quem tem acesso a essa linha pode ver as suas listas privadas que não são de outra linha, para cobrir você, sem poder mudá-las.",
     "broadcast": "Envio em massa"
   },
   "tasks": {
@@ -1539,7 +1580,13 @@
     "maskIntro": "Os números aparecem como +54 ••• 00 para os papéis escolhidos. O dono do workspace sempre os vê.",
     "mask_member": "Ocultar para membros",
     "mask_admin": "Ocultar para admins",
-    "maskNote": "Também ficam ocultos nos CSV, na API, no servidor MCP e nas notificações. Quem tem os números ocultos não pode remover nem promover membros pelo telefone."
+    "maskNote": "Também ficam ocultos nos CSV, na API, no servidor MCP e nas notificações. Quem tem os números ocultos não pode remover nem promover membros pelo telefone.",
+    "aiTitle": "IA nas conversas",
+    "aiIntro": "Quem pode usar a IA nas conversas do Lines: a aba IA, Me ajude a escrever, os resumos, a tradução, o resumo do dia e o assistente com as conversas do Lines.",
+    "ai_everyone": "Todos que veem a conversa",
+    "ai_admins": "Só o dono e os admins",
+    "ai_off": "Ninguém",
+    "aiNote": "O que um admin configura continua funcionando: a IA que marca perguntas e o agente que responde conversas têm suas próprias configurações."
   },
   "audit": {
     "title": "Atividade",
@@ -1895,6 +1942,108 @@
     "action": "Ir para a caixa"
   },
   "wa": {
+    "tone": {
+      "label": "Tom de notificação",
+      "help": "Toca quando chega uma mensagem aqui com a aba em segundo plano. Só neste navegador.",
+      "mutedHelp": "Esta conversa está silenciada: não toca até você reativar os avisos.",
+      "tones": {
+        "default": "Padrão",
+        "chime": "Sininhos",
+        "pop": "Pop",
+        "bell": "Sino",
+        "ping": "Ping",
+        "none": "Nenhum (sem som, sem silenciar)"
+      }
+    },
+    "exports": {
+      "title": "Exportações agendadas",
+      "introLines": "Um CSV de conversas, tickets ou tarefas por e-mail todo dia, semana ou mês. Cada pessoa recebe o que vê no Lines no momento do envio.",
+      "introInbox": "Um CSV das suas conversas, ou das mensagens do período, enviado para o seu e-mail todo dia, semana ou mês.",
+      "new": "Nova exportação",
+      "newTitle": "Nova exportação agendada",
+      "editTitle": "Editar exportação",
+      "empty": "Ainda não há exportações agendadas.",
+      "loading": "Carregando exportações…",
+      "error": "Não foi possível carregar as exportações.",
+      "retry": "Tentar de novo",
+      "kind": {
+        "chats": "Conversas",
+        "tickets": "Tickets",
+        "tasks": "Tarefas",
+        "messages": "Mensagens"
+      },
+      "kindMessagesPeriod": "Mensagens do período",
+      "freq": {
+        "daily": "Todo dia",
+        "weekly": "Toda semana",
+        "monthly": "Todo mês"
+      },
+      "summary": {
+        "daily": "todo dia às {time}",
+        "weekly": "toda {weekday} às {time}",
+        "monthly": "no dia {day} de cada mês às {time}"
+      },
+      "to": "Para {names}",
+      "toMe": "Para o seu e-mail",
+      "formerAdmin": "ex-admin",
+      "next": "Próxima: {when}",
+      "last": {
+        "sent": "Último envio {when}, {n, plural, one {# linha} other {# linhas}}",
+        "failed": "A última ({when}) não pôde ser enviada",
+        "no_recipients": "A última ({when}) não tinha para quem ir"
+      },
+      "send": "Enviar agora",
+      "sending": "Enviando…",
+      "sent": "Exportação enviada",
+      "edit": "Editar",
+      "delete": "Apagar",
+      "deleteTitle": "Apagar esta exportação?",
+      "deleteBody": "Ela deixa de chegar por e-mail. O CSV ainda pode ser baixado aqui.",
+      "deleted": "Exportação apagada",
+      "saved": "Exportação salva",
+      "cancel": "Cancelar",
+      "save": "Salvar",
+      "what": "O que exportar",
+      "often": "Com que frequência",
+      "weekday": "Dia da semana",
+      "day": "Dia do mês",
+      "time": "Horário",
+      "timezone": "Os horários são de {tz}.",
+      "recipients": "Enviar para",
+      "recipientsHelp": "Admins do workspace. Se alguém deixar de ser admin, deixa de receber.",
+      "inboxTo": "Vai para o e-mail da sua conta.",
+      "download": "Baixar agora",
+      "downloadHelpLines": "O mesmo CSV, na hora, com o que você vê.",
+      "downloadHelpInbox": "O mesmo CSV, na hora.",
+      "downloadKind": "{what} (CSV)",
+      "downloadMessages": "Mensagens, últimos 7 dias (CSV)",
+      "email": {
+        "subject": "{app}: exportação de {what}, {often}",
+        "heading": "{app}: {what}",
+        "intro": "Segue em anexo o CSV de {what} do {app}. Esta exportação sai {often}.",
+        "rows": "Tem {n, plural, one {# linha} other {# linhas}}.",
+        "empty": "Desta vez não havia nada para exportar: o arquivo só tem a linha de cabeçalho.",
+        "manage": "Altere ou desligue esta exportação nas configurações do {app}",
+        "what": {
+          "chats": "conversas",
+          "tickets": "tickets",
+          "tasks": "tarefas",
+          "messages": "mensagens"
+        },
+        "often": {
+          "daily": "todo dia",
+          "weekly": "toda semana",
+          "monthly": "todo mês"
+        }
+      }
+    },
+    "deleteMessage": {
+      "action": "Apagar",
+      "title": "Apagar a mensagem?",
+      "forMe": "Apagar para mim",
+      "forEveryone": "Apagar para todos",
+      "cancel": "Cancelar"
+    },
     "availability": {
       "menu": "Compartilhar disponibilidade",
       "title": "Compartilhar disponibilidade",
@@ -2015,6 +2164,7 @@
     "mute": "Silenciar avisos",
     "unmute": "Ativar avisos",
     "mutedUntil": "Silenciado até {when}",
+    "pinDialog": {"title": "Escolha quanto tempo a mensagem fica fixada", "body": "Ela fica no topo da conversa até lá. Você pode desafixar quando quiser.", "86400": "24 horas", "604800": "7 dias", "2592000": "30 dias", "action": "Fixar"},
     "muteDialog": {
       "title": "Silenciar avisos",
       "body": "Esta conversa não envia avisos até lá. Ninguém na conversa vê que ela está silenciada.",

@@ -15,6 +15,7 @@ import * as r_social_posts_ed7cbf from "@/app/api/social/posts/route";
 import * as r_social_posts_id_a68814 from "@/lib/routes/social/posts/[id]/route";
 import * as r_social_posts_bulk_217b58 from "@/app/api/social/posts/bulk/route";
 import * as r_social_queue_next_bd899b from "@/app/api/social/queue-next/route";
+import * as r_social_reports_c152eb from "@/app/api/social/reports/route";
 import * as r_social_shorten_877782 from "@/app/api/social/shorten/route";
 import * as r_social_tags_a1a5ee from "@/app/api/social/tags/route";
 import * as r_social_upload_84f439 from "@/app/api/social/upload/route";
@@ -36,6 +37,7 @@ export const routes: Record<string, unknown> = {
   "/api/social/posts/[id]": r_social_posts_id_a68814,
   "/api/social/posts/bulk": r_social_posts_bulk_217b58,
   "/api/social/queue-next": r_social_queue_next_bd899b,
+  "/api/social/reports": r_social_reports_c152eb,
   "/api/social/shorten": r_social_shorten_877782,
   "/api/social/tags": r_social_tags_a1a5ee,
   "/api/social/upload": r_social_upload_84f439,

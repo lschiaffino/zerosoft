@@ -9,8 +9,24 @@
 export const BRANCH_OPS = ['equals', 'not_equals', 'contains', 'gt', 'lt', 'is_set', 'is_not_set'] as const;
 export type BranchOp = (typeof BRANCH_OPS)[number];
 
-export const CONDITION_ENTITIES = ['contact', 'company', 'deal'] as const;
+/**
+ * Entidades de una condición. 'ticket' solo vale en workflows de tickets (el
+ * ticket inscripto): sin ticket en el evento, la condición no se cumple. Los
+ * tickets no tienen listas ni el disparador por criterios.
+ */
+export const CONDITION_ENTITIES = ['contact', 'company', 'deal', 'ticket'] as const;
 export type ConditionEntity = (typeof CONDITION_ENTITIES)[number];
+
+/** Entidades con listas y con el disparador "cumple los criterios". */
+export const CRITERIA_ENTITIES = ['contact', 'company', 'deal'] as const;
+export type CriteriaEntity = (typeof CRITERIA_ENTITIES)[number];
+
+/** Disparadores de los workflows de tickets (como los "Ticket-based workflows" de HubSpot). */
+export const TICKET_TRIGGERS = ['ticket_created', 'ticket_updated', 'ticket_stage_changed', 'ticket_closed'] as const;
+
+export function isTicketTrigger(type: string): boolean {
+  return (TICKET_TRIGGERS as readonly string[]).includes(type);
+}
 
 /** Una condición sobre una propiedad del registro (filtro de inscripción o si/si no). */
 export interface EnrollCondition {
@@ -61,11 +77,42 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v);
 }
 
+// ---------- Pertenencia a una lista ----------
+
+/**
+ * Campo de una condición de pertenencia a lista (como "List membership" de
+ * HubSpot): `value` es el id de la lista, `equals` es "es miembro" y
+ * `not_equals` "no es miembro". La @ no puede ser nombre de propiedad, así
+ * que nunca choca con una columna ni con un campo propio.
+ */
+export const LIST_FIELD = '@list';
+/** Lo que se pone en `changed` cuando un registro entra o sale de una lista estática. */
+export const LIST_CHANGED = LIST_FIELD;
+
+export function isListCondition(c: Pick<EnrollCondition, 'field'>): boolean {
+  return c.field.trim() === LIST_FIELD;
+}
+
+/** Objeto de las listas que puede mirar una condición sobre esa entidad. */
+export function listEntityFor(entity: ConditionEntity): 'contacts' | 'companies' | 'deals' {
+  // Un ticket no tiene listas (parseCondition descarta esa condición): nunca llega acá.
+  return entity === 'company' ? 'companies' : entity === 'deal' ? 'deals' : 'contacts';
+}
+
 export function parseCondition(v: unknown): EnrollCondition | null {
   if (!isObject(v)) return null;
   const entity = (CONDITION_ENTITIES as readonly string[]).includes(str(v.entity)) ? (str(v.entity) as ConditionEntity) : 'contact';
   const field = str(v.field).trim().slice(0, 100);
   if (!field) return null;
+  if (field === LIST_FIELD) {
+    // Solo "es miembro" o "no es miembro", y siempre con una lista (los tickets no tienen listas).
+    const listId = str(v.value).trim().slice(0, 100);
+    if (!listId || entity === 'ticket') return null;
+    const out: EnrollCondition = { entity, field, op: str(v.op) === 'not_equals' ? 'not_equals' : 'equals', value: listId };
+    const g = Number(v.group);
+    if (Number.isInteger(g) && g > 0 && g < MAX_FILTER_GROUPS) out.group = g;
+    return out;
+  }
   const op = (BRANCH_OPS as readonly string[]).includes(str(v.op)) ? (str(v.op) as BranchOp) : 'equals';
   const value = str(v.value).slice(0, 500);
   const base: EnrollCondition = op === 'is_set' || op === 'is_not_set' ? { entity, field, op } : { entity, field, op, value };
@@ -281,6 +328,7 @@ const WEBHOOK_RECORD_KEYS: Record<ConditionEntity, readonly string[]> = {
   contact: ['id', 'first_name', 'last_name', 'email', 'company_id', 'owner_id'],
   company: ['id', 'name', 'domain', 'owner_id'],
   deal: ['id', 'name', 'amount', 'currency', 'stage_id', 'pipeline_id', 'owner_id'],
+  ticket: ['id', 'name', 'stage_id', 'priority', 'source', 'owner_id', 'contact_id', 'company_id', 'deal_id', 'closed_at'],
 };
 
 export type HiddenByEntity = Partial<Record<ConditionEntity, ReadonlySet<string>>>;
@@ -327,6 +375,8 @@ export function webhookBody(input: {
     contact: webhookRecord('contact', input.records.contact, input.hidden.contact ?? empty),
     company: webhookRecord('company', input.records.company, input.hidden.company ?? empty),
     deal: webhookRecord('deal', input.records.deal, input.hidden.deal ?? empty),
+    // Solo en los workflows de tickets: el ticket inscripto.
+    ...(input.records.ticket ? { ticket: webhookRecord('ticket', input.records.ticket, input.hidden.ticket ?? empty) } : {}),
   });
 }
 
@@ -398,19 +448,22 @@ export const MAX_BACKFILL_ENROLL = 500;
 /** Inscripciones que entran a la cola del cron por minuto en esa pasada (las de una pasada esperan su turno). */
 export const BACKFILL_BATCH = 50;
 
-export function criteriaEntity(cfg: Record<string, unknown> | undefined): ConditionEntity {
+export function criteriaEntity(cfg: Record<string, unknown> | undefined): CriteriaEntity {
   const e = str(cfg?.entity);
-  return (CONDITION_ENTITIES as readonly string[]).includes(e) ? (e as ConditionEntity) : 'contact';
+  return (CRITERIA_ENTITIES as readonly string[]).includes(e) ? (e as CriteriaEntity) : 'contact';
 }
 
 /** Eventos en los que se revisan los criterios de un registro de esa entidad. */
 export function criteriaEventTypes(entity: ConditionEntity): string[] {
-  return entity === 'deal' ? ['deal_created', 'deal_updated', 'deal_stage_changed'] : [`${entity}_created`, `${entity}_updated`];
+  // CRITERIA_TRIGGER como evento: "revisá los criterios" (el registro entró o salió de una lista estática).
+  return entity === 'deal'
+    ? ['deal_created', 'deal_updated', 'deal_stage_changed', CRITERIA_TRIGGER]
+    : [`${entity}_created`, `${entity}_updated`, CRITERIA_TRIGGER];
 }
 
 /** Propiedades que cambiaron en un evento (la etapa, para un cambio de etapa). */
 export function eventChangedFields(eventType: string, payload: Record<string, unknown> | undefined): string[] {
-  if (eventType === 'deal_stage_changed') return ['stage_id'];
+  if (eventType === 'deal_stage_changed' || eventType === 'ticket_stage_changed') return ['stage_id'];
   return Array.isArray(payload?.changed) ? (payload!.changed as unknown[]).map(str) : [];
 }
 
@@ -422,7 +475,28 @@ export function eventChangedFields(eventType: string, payload: Record<string, un
 export function criteriaChanged(filters: readonly EnrollCondition[], entity: ConditionEntity, changed: readonly string[]): boolean {
   if (!changed.length) return false;
   const set = new Set(changed);
-  return filters.some((f) => f.entity === entity && set.has(fieldColumn(f.field)));
+  // Una condición de lista cuenta cuando el registro entró o salió de una lista (LIST_CHANGED).
+  return filters.some((f) => f.entity === entity && set.has(isListCondition(f) ? LIST_CHANGED : fieldColumn(f.field)));
+}
+
+/**
+ * ¿Hay que revisar los criterios del workflow cuando un registro de `entity`
+ * entra o sale de la lista `listId`? Solo si algún filtro mira esa lista
+ * desde esa entidad. Puro.
+ */
+export function filtersWatchList(filters: readonly EnrollCondition[], entity: ConditionEntity, listId: string): boolean {
+  return filters.some((f) => f.entity === entity && isListCondition(f) && str(f.value) === listId);
+}
+
+/**
+ * Listas en las que los filtros piden que el registro de `entity` sea
+ * miembro ("es miembro", desde esa misma entidad). Para reinscribir cuando
+ * vuelve a entrar a una lista activa. Puro.
+ */
+export function memberListIds(filters: readonly EnrollCondition[], entity: ConditionEntity): string[] {
+  const out = new Set<string>();
+  for (const f of filters) if (f.entity === entity && isListCondition(f) && f.op === 'equals' && str(f.value)) out.add(str(f.value));
+  return [...out];
 }
 
 /** Valor de una propiedad en una fila de contacto, empresa o deal ('custom.<key>' en el JSON custom). */
@@ -458,6 +532,251 @@ export function compareCondition(actualRaw: unknown, op: string, expectedRaw: un
   }
 }
 
+// ---------- Crear un registro ----------
+
+/**
+ * Objetos que crea la acción "Crear un registro" (create_record): contactos,
+ * empresas, leads y registros de un objeto propio (config.objectId). Los deals
+ * y los tickets tienen su propia acción.
+ */
+export const CREATE_RECORD_OBJECTS = ['contact', 'company', 'lead', 'custom'] as const;
+export type CreateRecordObject = (typeof CREATE_RECORD_OBJECTS)[number];
+
+/** Campos obligatorios vacíos de "Crear un registro" según el objeto. Puro. */
+export function createRecordMissing(config: Record<string, unknown>): string[] {
+  const empty = (k: string) => typeof config[k] !== 'string' || !(config[k] as string).trim();
+  switch (config.object) {
+    case 'contact':
+      return empty('email') ? ['email'] : [];
+    case 'company':
+      return empty('name') ? ['name'] : [];
+    case 'lead':
+      // Sin nombre, el lead toma el del contacto o la empresa del registro.
+      return [];
+    case 'custom':
+      return ['objectId', 'name'].filter(empty);
+    default:
+      return ['object'];
+  }
+}
+
+// ---------- Ramas con varios caminos ----------
+
+/**
+ * Una acción `branch` tiene dos modos: si/si no (el de siempre: una condición,
+ * ramas Sí y No) o varios caminos sobre una misma propiedad, como la rama
+ * "según el valor de una propiedad" de HubSpot: cada camino tiene su
+ * condición, se revisan en orden, gana el primero que se cumple y, si ninguno,
+ * sigue por "Ninguno se cumplió". Las acciones de abajo dicen en qué camino
+ * corren con config.when = 'path:<id>' o 'none'.
+ *
+ * El modo 'criteria' es la rama "filtro Y/O" de HubSpot: igual que 'paths'
+ * (caminos en orden, el primero que se cumple, "ninguno"), pero cada camino
+ * mira su propia propiedad, del registro o de su contacto, empresa o deal.
+ * Un camino puede sumar más condiciones (`more`, cada una con su entidad y
+ * propiedad) unidas con Y (todas) u O (alguna) según `join`, como los grupos
+ * de filtros de cada rama de HubSpot.
+ */
+export const BRANCH_MODES = ['if', 'paths', 'criteria'] as const;
+export type BranchMode = (typeof BRANCH_MODES)[number];
+/** Caminos de una rama como máximo (más el de "ninguno"). */
+export const MAX_BRANCH_PATHS = 20;
+/** Rama tomada cuando no se cumple ningún camino. */
+export const NO_PATH = 'none';
+/** Condiciones de un camino 'criteria' como máximo (la primera más `more`). */
+export const MAX_PATH_CONDITIONS = 10;
+export const PATH_JOINS = ['and', 'or'] as const;
+export type PathJoin = (typeof PATH_JOINS)[number];
+
+/** Una condición de un camino 'criteria': entidad, propiedad, operador y valor. */
+export interface PathCondition {
+  entity: ConditionEntity;
+  field?: string;
+  op: BranchOp;
+  value?: string;
+}
+
+export interface BranchPath {
+  id: string;
+  op: BranchOp;
+  value?: string;
+  /** Solo en modo 'criteria': la entidad y la propiedad que mira este camino. */
+  entity?: ConditionEntity;
+  field?: string;
+  /** Solo en modo 'criteria': condiciones extra y cómo se unen con la primera (Y por defecto). */
+  more?: PathCondition[];
+  join?: PathJoin;
+}
+
+/** Condición limpia (operador conocido, valor recortado, entidad válida o contacto). Puro. */
+function pathCondition(p: Record<string, unknown>): PathCondition {
+  const op = (BRANCH_OPS as readonly string[]).includes(str(p.op)) ? (str(p.op) as BranchOp) : 'equals';
+  const entity = (CONDITION_ENTITIES as readonly string[]).includes(str(p.entity)) ? (str(p.entity) as ConditionEntity) : 'contact';
+  const out: PathCondition = op === 'is_set' || op === 'is_not_set' ? { entity, op } : { entity, op, value: str(p.value).slice(0, 500) };
+  // Una columna o 'custom.<key>' (rowValue solo lee columnas conocidas o el JSON custom).
+  const field = str(p.field).trim().slice(0, 200);
+  if (field) out.field = field;
+  return out;
+}
+
+/** Condiciones de un camino 'criteria': la primera y las de `more`, con cómo se unen. Puro. */
+export function pathConditions(p: BranchPath): { join: PathJoin; conditions: PathCondition[] } {
+  const first: PathCondition = { entity: p.entity ?? 'contact', op: p.op, ...(p.field ? { field: p.field } : {}), ...(p.value !== undefined ? { value: p.value } : {}) };
+  return { join: p.join ?? 'and', conditions: [first, ...(p.more ?? [])] };
+}
+
+const PATH_ID_RE = /^[a-z0-9]{1,16}$/;
+
+export function branchMode(config: Record<string, unknown>): BranchMode {
+  return config.mode === 'paths' || config.mode === 'criteria' ? config.mode : 'if';
+}
+
+/** ¿La rama tiene caminos (por valor de una propiedad o cada uno con su propiedad)? Puro. */
+export function isPathsBranch(config: Record<string, unknown>): boolean {
+  return branchMode(config) !== 'if';
+}
+
+
+/** Caminos válidos de una rama (ids únicos, operador conocido, hasta MAX_BRANCH_PATHS). Puro. */
+export function branchPaths(config: Record<string, unknown>): BranchPath[] {
+  if (!Array.isArray(config.paths)) return [];
+  const perPath = branchMode(config) === 'criteria';
+  const out: BranchPath[] = [];
+  const seen = new Set<string>();
+  for (const p of config.paths) {
+    if (out.length >= MAX_BRANCH_PATHS) break;
+    if (!isObject(p)) continue;
+    const id = str(p.id);
+    if (!PATH_ID_RE.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    const op = (BRANCH_OPS as readonly string[]).includes(str(p.op)) ? (str(p.op) as BranchOp) : 'equals';
+    const path: BranchPath = op === 'is_set' || op === 'is_not_set' ? { id, op } : { id, op, value: str(p.value).slice(0, 500) };
+    if (perPath) {
+      const first = pathCondition(p);
+      path.entity = first.entity;
+      if (first.field) path.field = first.field;
+      if (Array.isArray(p.more)) {
+        const more = p.more.filter(isObject).slice(0, MAX_PATH_CONDITIONS - 1).map(pathCondition);
+        if (more.length) {
+          path.more = more;
+          path.join = p.join === 'or' ? 'or' : 'and';
+        }
+      }
+    }
+    out.push(path);
+  }
+  return out;
+}
+
+/**
+ * Camino que toma un registro cuando cada camino mira su propiedad: el `when`
+ * del primero que se cumple, o NO_PATH. Un camino se cumple si se cumplen
+ * todas sus condiciones (Y) o alguna (O). `valueOf` da el valor de la
+ * propiedad de una condición (undefined si no hay registro: esa condición no
+ * se cumple). Un camino con una condición sin propiedad no se cumple. Puro.
+ */
+export function pickCriteriaPath(paths: readonly BranchPath[], valueOf: (c: PathCondition) => unknown): string {
+  const holds = (c: PathCondition) => {
+    const v = valueOf(c);
+    return v !== undefined && compareCondition(v, c.op, c.value);
+  };
+  for (const p of paths) {
+    const { join, conditions } = pathConditions(p);
+    if (conditions.some((c) => !c.field)) continue;
+    if (join === 'or' ? conditions.some(holds) : conditions.every(holds)) return pathWhen(p.id);
+  }
+  return NO_PATH;
+}
+
+/** Valor de `when` del camino (lo que guardan las acciones de abajo). */
+export function pathWhen(id: string): string {
+  return `path:${id}`;
+}
+
+/** Camino que toma un valor: el `when` del primero que se cumple, o NO_PATH. Puro. */
+export function pickBranchPath(paths: readonly BranchPath[], actual: unknown): string {
+  for (const p of paths) if (compareCondition(actual, p.op, p.value)) return pathWhen(p.id);
+  return NO_PATH;
+}
+
+/** Rama elegida en una inscripción: Sí/No (boolean), un camino ('path:<id>' o 'none'), o ninguna todavía. */
+export type BranchTaken = boolean | string | null;
+
+/** Lee la rama guardada en el estado de una espera (solo valores conocidos). Puro. */
+export function parseBranchTaken(v: unknown): BranchTaken {
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'string' && (v === NO_PATH || /^path:[a-z0-9]{1,16}$/.test(v))) return v;
+  return null;
+}
+
+/**
+ * ¿Corre una acción con este `when` según la rama tomada? Sin `when`, o sin
+ * rama todavía, siempre (como antes). 'yes'/'no' solo después de un si/si no
+ * (o una espera por evento); un camino, solo si fue ese. Puro.
+ */
+export function whenAllows(when: string, branch: BranchTaken): boolean {
+  if (!when || branch === null) return true;
+  if (when === 'yes' || when === 'no') return typeof branch === 'boolean' && (when === 'yes') === branch;
+  if (when === NO_PATH || when.startsWith('path:')) return branch === when;
+  return true;
+}
+
+/**
+ * Índice de la acción que decide la rama de la acción `i`: la más cercana
+ * arriba que es una rama o una espera por evento que corre siempre (la que
+ * abre Sí/No). -1 si no hay. Puro.
+ */
+export function branchSplitterIndex(actions: ReadonlyArray<{ type: string; config?: Record<string, unknown> }>, i: number): number {
+  for (let j = i - 1; j >= 0; j--) {
+    const a = actions[j];
+    const cfg = a.config ?? {};
+    if (a.type === 'branch') return j;
+    if (a.type === 'delay' && delayMode(cfg) === 'event' && !str(cfg.when)) return j;
+  }
+  return -1;
+}
+
+/**
+ * Limpia el `when` de las acciones que apuntan a una rama que ya no existe
+ * (un camino borrado, una rama que pasó de varios caminos a si/si no o al
+ * revés): vuelven a "Siempre", que es lo que muestra el editor. Puro.
+ */
+export function pruneBranchWhens<A extends { type: string; config?: Record<string, unknown> }>(actions: A[]): A[] {
+  return actions.map((a, i) => {
+    const when = str(a.config?.when);
+    if (!when) return a;
+    const isPath = when === NO_PATH || when.startsWith('path:');
+    const isYesNo = when === 'yes' || when === 'no';
+    if (!isPath && !isYesNo) return a;
+    const s = branchSplitterIndex(actions, i);
+    const splitter = s >= 0 ? actions[s] : null;
+    const paths = splitter && splitter.type === 'branch' && isPathsBranch(splitter.config ?? {}) ? branchPaths(splitter.config ?? {}) : null;
+    let keep: boolean;
+    if (isPath) keep = !!paths && (when === NO_PATH || paths.some((p) => pathWhen(p.id) === when));
+    else keep = !paths;
+    return keep ? a : { ...a, config: { ...(a.config ?? {}), when: '' } };
+  });
+}
+
+/**
+ * ¿Faltan datos en una rama de varios caminos? Al menos un camino, y los que
+ * comparan necesitan un valor (vacío solo con "está vacía"). Puro.
+ */
+export function branchPathsMissing(config: Record<string, unknown>): string[] {
+  const mode = branchMode(config);
+  if (mode === 'if') return [];
+  const raw = Array.isArray(config.paths) ? config.paths : [];
+  if (!raw.length || raw.length > MAX_BRANCH_PATHS) return ['paths'];
+  const paths = branchPaths(config);
+  if (paths.length !== raw.length) return ['paths'];
+  const needsValue = (c: { op: BranchOp; value?: string }) => c.op !== 'is_set' && c.op !== 'is_not_set' && !str(c.value).trim();
+  if (mode === 'criteria') {
+    const conds = paths.flatMap((p) => pathConditions(p).conditions);
+    return conds.some((c) => !c.field || needsValue(c)) ? ['paths'] : [];
+  }
+  return paths.some(needsValue) ? ['paths'] : [];
+}
+
 /**
  * ¿Alguna condición del workflow (filtros, si/si no, valor del disparador)
  * mira una entidad distinta de `entity`? Entonces que un registro esté
@@ -472,11 +791,16 @@ export function conditionsReachOtherEntity(
   for (const a of workflow.actions) {
     // W2: una espera por un evento que pasa en otro registro (el email del contacto de un deal).
     if (a.type === 'delay' && delayMode(a.config) === 'event') {
-      const ev = a.config.event;
-      if (isWaitEvent(ev) && WAIT_EVENTS[ev] !== entity) return true;
+      const on = delayEventEntity(a.config);
+      if (on && on !== entity) return true;
       continue;
     }
     if (a.type !== 'branch') continue;
+    if (branchMode(a.config) === 'criteria') {
+      // Cada camino mira su entidad (sin entidad válida, branchPaths la deja en contacto).
+      if (branchPaths(a.config).some((p) => pathConditions(p).conditions.some((c) => c.entity !== entity))) return true;
+      continue;
+    }
     const e = str(a.config.entity) || 'contact';
     if (e !== entity) return true;
   }
@@ -491,8 +815,10 @@ export interface ActionLogEntry {
   outcome: 'ok' | 'skipped' | 'failed' | 'waited';
   /** Código de error corto (nunca texto libre: puede traer datos). */
   error?: string;
-  /** Rama que tomó un si/si no. */
-  branch?: 'yes' | 'no';
+  /** Rama que tomó un si/si no, o 'path' (un camino, el número en `path`) / 'none' en una rama de varios caminos. */
+  branch?: 'yes' | 'no' | 'path' | 'none';
+  /** Número (desde 1) del camino que tomó una rama de varios caminos. */
+  path?: number;
   /** Minutos de una espera. */
   minutes?: number;
   /** W2: qué esperó (sin la fecha: puede venir de una propiedad). */
@@ -533,7 +859,14 @@ export function actionLog(results: unknown): ActionLogEntry[] {
       if (result.passed === true) entry.passed = true;
       if (typeof result.met === 'boolean') entry.met = result.met;
     }
-    if (type === 'branch' && (result.branch === 'yes' || result.branch === 'no')) entry.branch = result.branch;
+    if (type === 'branch' && (result.branch === 'yes' || result.branch === 'no' || result.branch === 'none')) entry.branch = result.branch;
+    if (type === 'branch' && result.branch === 'path') {
+      const n = Number(result.path);
+      if (Number.isInteger(n) && n >= 1 && n <= MAX_BRANCH_PATHS) {
+        entry.branch = 'path';
+        entry.path = n;
+      }
+    }
     const at = str(r.at);
     if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(at)) entry.at = at;
     out.push(entry);
@@ -584,6 +917,32 @@ export type WaitEvent = keyof typeof WAIT_EVENTS;
 
 export function isWaitEvent(v: unknown): v is WaitEvent {
   return typeof v === 'string' && Object.prototype.hasOwnProperty.call(WAIT_EVENTS, v);
+}
+
+/**
+ * Esperar a que el registro entre en una lista (como "List membership" de las
+ * esperas por evento de HubSpot). No está en WAIT_EVENTS porque su entidad la
+ * da la lista elegida (config.listId, config.eventEntity), no el evento.
+ */
+export const LIST_WAIT_EVENT = 'list_joined';
+export type DelayEvent = WaitEvent | typeof LIST_WAIT_EVENT;
+
+/** ¿Se puede esperar este evento? Los de WAIT_EVENTS y entrar en una lista. */
+export function isDelayEvent(v: unknown): v is DelayEvent {
+  return v === LIST_WAIT_EVENT || isWaitEvent(v);
+}
+
+/** Entidad del registro de la lista que espera la acción (la de la lista elegida; contacto si falta). */
+export type ListWaitEntity = 'contact' | 'company' | 'deal';
+export function listWaitEntity(cfg: Record<string, unknown>): ListWaitEntity {
+  const e = str(cfg.eventEntity);
+  return e === 'company' || e === 'deal' ? e : 'contact';
+}
+
+/** Entidad del registro en el que tiene que pasar el evento que espera la acción. */
+export function delayEventEntity(cfg: Record<string, unknown>): ConditionEntity | null {
+  if (cfg.event === LIST_WAIT_EVENT) return listWaitEntity(cfg);
+  return isWaitEvent(cfg.event) ? WAIT_EVENTS[cfg.event] : null;
 }
 
 /** Eventos "registro actualizado" que aceptan una propiedad elegida. */
@@ -684,7 +1043,7 @@ export type WaitPlan =
   /** Espera hasta `at`. */
   | { kind: 'until'; mode: 'duration' | 'date' | 'weekday'; at: Date; minutes?: number }
   /** Espera el evento hasta `at` (el tope). */
-  | { kind: 'event'; at: Date; event: WaitEvent; field: string }
+  | { kind: 'event'; at: Date; event: DelayEvent; field: string; list?: { id: string; entity: ListWaitEntity } }
   /** No espera: la fecha ya pasó o el registro no tiene la propiedad (sigue, como en HubSpot). */
   | { kind: 'pass'; reason: 'past' | 'missing' }
   /** Config que no sirve: la acción falla con este código. */
@@ -707,9 +1066,14 @@ export function planWait(cfg: Record<string, unknown>, now: Date, record?: Recor
     return minutes === null ? { kind: 'invalid', error: 'invalid_delay' } : { kind: 'until', mode, at: addMinutes(now, minutes), minutes };
   }
   if (mode === 'event') {
-    if (!isWaitEvent(cfg.event)) return { kind: 'invalid', error: 'invalid_delay' };
+    if (!isDelayEvent(cfg.event)) return { kind: 'invalid', error: 'invalid_delay' };
     const minutes = delayMinutes({ amount: cfg.timeoutAmount ?? DEFAULT_EVENT_TIMEOUT.amount, unit: cfg.timeoutUnit ?? DEFAULT_EVENT_TIMEOUT.unit });
     if (minutes === null) return { kind: 'invalid', error: 'invalid_delay' };
+    if (cfg.event === LIST_WAIT_EVENT) {
+      const id = str(cfg.listId).trim().slice(0, 100);
+      if (!id) return { kind: 'invalid', error: 'invalid_delay' };
+      return { kind: 'event', at: addMinutes(now, minutes), event: LIST_WAIT_EVENT, field: '', list: { id, entity: listWaitEntity(cfg) } };
+    }
     const field = waitEventTakesField(cfg.event) ? str(cfg.eventField).trim().slice(0, 100) : '';
     return { kind: 'event', at: addMinutes(now, minutes), event: cfg.event, field };
   }
@@ -739,7 +1103,8 @@ export function delayMissing(cfg: Record<string, unknown>): string[] {
   if (mode === 'duration') return delayMinutes(cfg) === null ? ['amount'] : [];
   if (mode === 'event') {
     const out: string[] = [];
-    if (!isWaitEvent(cfg.event)) out.push('event');
+    if (!isDelayEvent(cfg.event)) out.push('event');
+    else if (cfg.event === LIST_WAIT_EVENT && !str(cfg.listId).trim()) out.push('listId');
     if (delayMinutes({ amount: cfg.timeoutAmount ?? DEFAULT_EVENT_TIMEOUT.amount, unit: cfg.timeoutUnit ?? DEFAULT_EVENT_TIMEOUT.unit }) === null) out.push('timeoutAmount');
     return out;
   }

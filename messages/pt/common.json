@@ -362,7 +362,7 @@
       "desc": "Registre horas com cronômetro ou à mão, por projeto e tarefa, e tire relatórios de horas e valores faturáveis por cliente."
     },
     "crew": {
-      "desc": "Dê tarefas ao Claude Code ou ao Codex nos seus repositórios do GitHub: cada uma roda na sua própria VM e no seu próprio branch, com terminal ao vivo, o diff e um pull request."
+      "desc": "Dê tarefas ao Claude Code, ao Codex ou ao Gemini CLI nos seus repositórios do GitHub: cada uma roda na sua própria VM e no seu próprio branch, com terminal ao vivo, o diff e um pull request."
     }
   },
   "model": {
@@ -1268,7 +1268,8 @@
       "noMessages": "Este chat ainda não tem mensagens para responder. Descreva o que você quer dizer.",
       "offline": "Sem conexão. Verifique sua internet e tente de novo.",
       "gone": "Esta conversa não está mais disponível. Recarregue a página.",
-      "failed": "A IA não conseguiu escrever isto. Tente de novo."
+      "failed": "A IA não conseguiu escrever isto. Tente de novo.",
+      "blocked": "Um admin desativou a IA no Lines para você."
     },
     "insertedShort": "Inserido"
   },

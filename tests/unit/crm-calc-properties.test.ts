@@ -179,8 +179,11 @@ describe('recálculo', () => {
     expect(await read()).toMatchObject({ won_total: 300, contacts_n: 1, last_close: '2026-05-01' });
 
     // Ganar el segundo deal.
+    // Al ganarlo, la fecha de cierre pasa a ser la de hoy (como en HubSpot): el último cierre la sigue.
     await moveDeal(ws, b.id, wonId);
-    expect(await read()).toMatchObject({ won_total: 800, last_close: '2026-09-01' });
+    const bClose = ((await getDeal(ws, b.id))!.deal as { close_date?: string | null }).close_date;
+    expect(bClose).toMatch(/^\d{4}-\d{2}-\d{2}/);
+    expect(await read()).toMatchObject({ won_total: 800, last_close: String(bClose).slice(0, 10) });
     // Una etapa que deja de ser ganada.
     await getDb().prepare('UPDATE crm_stages SET is_won = 0 WHERE id = ?').run(wonId);
     expect(await read()).toMatchObject({ won_total: 0 });

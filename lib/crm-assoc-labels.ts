@@ -6,9 +6,10 @@
  * - contacto ↔ empresa trae labels de fábrica (CONTACT_COMPANY_LABELS); el
  *   workspace suma los suyos. deal ↔ contacto y deal ↔ empresa solo usan los
  *   del workspace.
- * - En las asociaciones el label se guarda como la clave de fábrica o como
- *   `custom:<id>`. Al borrar un label, las asociaciones que lo usaban quedan
- *   sin label.
+ * - En las asociaciones cada label se guarda como la clave de fábrica o como
+ *   `custom:<id>`. Una asociación lleva varios (hasta MAX_LABELS_PER_ASSOC):
+ *   `labels` es la lista y `label` la primera (assocLabelsOf). Al borrar un
+ *   label, las asociaciones que lo usaban lo pierden y conservan los demás.
  * - Leer los labels: cualquiera del workspace (los necesita la ficha).
  *   Crearlos, renombrarlos y borrarlos: owner y admins (la ruta lo controla).
  */
@@ -76,6 +77,35 @@ export function assocLabelOptions(
   ];
 }
 
+/** Etiquetas como mucho en una asociación. */
+export const MAX_LABELS_PER_ASSOC = 10;
+
+/**
+ * Todas las etiquetas de una asociación a partir de sus dos columnas: la lista
+ * (`labels`, JSON) vale si su primera es `label`; si no (filas de antes, o algo
+ * que cambió solo `label`), cuenta ese único label. Pura.
+ */
+export function assocLabelsOf(label: string | null | undefined, labels: string | null | undefined): string[] {
+  const first = (label ?? '').trim();
+  if (labels) {
+    try {
+      const parsed: unknown = JSON.parse(labels);
+      if (Array.isArray(parsed)) {
+        const list = [...new Set(parsed.filter((v): v is string => typeof v === 'string' && !!v.trim()).map((v) => v.trim()))];
+        if (list.length ? list[0] === first : !first) return list.slice(0, MAX_LABELS_PER_ASSOC);
+      }
+    } catch {
+      /* lista rota: cuenta `label` */
+    }
+  }
+  return first ? [first] : [];
+}
+
+/** Las dos columnas a guardar para una lista de etiquetas ya validada. Pura. */
+export function encodeAssocLabels(list: readonly string[]): { label: string; labels: string } {
+  return { label: list[0] ?? '', labels: list.length ? JSON.stringify(list) : '' };
+}
+
 // ---------- Server ----------
 
 function cleanName(name: string): string {
@@ -83,6 +113,13 @@ function cleanName(name: string): string {
   if (!v || v.length > MAX_ASSOC_LABEL_NAME) throw new CrmRefError('invalid_label');
   return v;
 }
+
+/** Tabla, clave y alcance por workspace de las asociaciones de cada par. */
+const LABEL_TABLES: Record<AssocLabelPair, { table: string; keys: string[]; scope: string }> = {
+  contact_company: { table: 'crm_contact_companies', keys: ['contact_id', 'company_id'], scope: 'user_id = ?' },
+  deal_company: { table: 'crm_deal_companies', keys: ['deal_id', 'company_id'], scope: 'user_id = ?' },
+  deal_contact: { table: 'crm_deal_contacts', keys: ['deal_id', 'contact_id'], scope: 'deal_id IN (SELECT id FROM crm_deals WHERE user_id = ?)' },
+};
 
 export async function listAssociationLabels(
   workspaceId: string,
@@ -116,6 +153,23 @@ export async function normalizeAssocLabel(
   const v = (raw ?? '').trim();
   if (!v) return '';
   return resolveAssocLabel(pair, v, v.startsWith(CUSTOM_LABEL_PREFIX) ? await customLabelIds(workspaceId, pair, db) : new Set());
+}
+
+/**
+ * Valida y normaliza varias etiquetas (sin repetidas, en el orden dado, hasta
+ * MAX_LABELS_PER_ASSOC). Lanza CrmRefError('invalid_label') si alguna no es del par.
+ */
+export async function normalizeAssocLabels(
+  workspaceId: string,
+  pair: AssocLabelPair,
+  raw: readonly (string | null | undefined)[],
+  db: Db = getDb(),
+): Promise<string[]> {
+  const values = [...new Set(raw.map((v) => (v ?? '').trim()).filter(Boolean))];
+  if (values.length > MAX_LABELS_PER_ASSOC) throw new CrmRefError('too_many_labels');
+  if (!values.length) return [];
+  const ids = values.some((v) => v.startsWith(CUSTOM_LABEL_PREFIX)) ? await customLabelIds(workspaceId, pair, db) : new Set<string>();
+  return values.map((v) => resolveAssocLabel(pair, v, ids));
 }
 
 async function assertUniqueName(db: Db, workspaceId: string, pair: AssocLabelPair, name: string, exceptId?: string): Promise<void> {
@@ -180,17 +234,16 @@ export async function deleteAssociationLabel(workspaceId: string, id: string, db
     .get(id, workspaceId)) as { pair: AssocLabelPair } | undefined;
   if (!row) return false;
   const value = customLabelValue(id);
-  if (row.pair === 'contact_company') {
-    await db.prepare("UPDATE crm_contact_companies SET label = '' WHERE user_id = ? AND label = ?").run(workspaceId, value);
-  } else if (row.pair === 'deal_company') {
-    await db.prepare("UPDATE crm_deal_companies SET label = '' WHERE user_id = ? AND label = ?").run(workspaceId, value);
-  } else {
+  // Las asociaciones que lo usan (como primera o en su lista) lo pierden; las demás etiquetas quedan.
+  const { table, keys, scope } = LABEL_TABLES[row.pair];
+  const rows = (await db
+    .prepare(`SELECT ${keys.join(', ')}, label, labels FROM ${table} WHERE ${scope} AND (label = ? OR instr(labels, ?) > 0)`)
+    .all(workspaceId, value, JSON.stringify(value))) as Array<Record<string, string>>;
+  for (const r of rows) {
+    const next = encodeAssocLabels(assocLabelsOf(r.label, r.labels).filter((v) => v !== value));
     await db
-      .prepare(
-        `UPDATE crm_deal_contacts SET label = '' WHERE label = ?
-         AND deal_id IN (SELECT id FROM crm_deals WHERE user_id = ?)`,
-      )
-      .run(value, workspaceId);
+      .prepare(`UPDATE ${table} SET label = ?, labels = ? WHERE ${keys.map((k) => `${k} = ?`).join(' AND ')}`)
+      .run(next.label, next.labels, ...keys.map((k) => r[k]));
   }
   await db.prepare('DELETE FROM crm_association_labels WHERE id = ? AND user_id = ?').run(id, workspaceId);
   return true;

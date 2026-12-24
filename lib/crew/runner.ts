@@ -9,8 +9,8 @@
  *   servidor. Antes de que corra el agente se borra todo rastro de credenciales en la VM, y si el token sigue
  *   apareciendo en la config de git la tarea falla sin correr el agente (falla cerrado).
  * - La clave del modelo es la propia del workspace si guardó una (Ajustes de Crew, lib/crew/keys.ts), o una dedicada
- *   a Crew del servidor (CREW_ANTHROPIC_API_KEY / CREW_OPENAI_API_KEY), nunca la del resto de la app: el agente la
- *   puede leer dentro de su VM. Toda salida pasa por redact() (con esas claves) antes de mostrarse o guardarse.
+ *   a Crew del servidor (CREW_ANTHROPIC_API_KEY, CREW_OPENAI_API_KEY o CREW_GEMINI_API_KEY), nunca la del resto de
+ *   la app: el agente la puede leer dentro de su VM. Toda salida pasa por redact() (con esas claves) antes de mostrarse o guardarse.
  * - Red: la VM sale a internet (el modelo, npm) pero no a rangos privados; si el SDK no acepta la política, no corre.
  *
  * Base de datos: el corredor no escribe nada. La salida en vivo se lee de la VM (Command.logs) y el estado se
@@ -21,8 +21,8 @@
  * comando de preparación termina con setup_failed (código 92) sin correr el agente. Cada ronda que llega a correr el
  * agente gasta FAKE_COST_USD (con Codex, como estimación por tokens), para probar el gasto y el tope del mes.
  */
-import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, REPO_DIR, RESTORE_SCRIPT, runScript, SETUP_SCRIPT, TOOLS_DIR } from './runner-scripts';
-import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, WS_LIMITS, cleanFiles, cleanUsage, codexUsage, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState } from './types';
+import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, GEMINI_FMT_SCRIPT, REPO_DIR, RESTORE_SCRIPT, runScript, SETUP_SCRIPT, TOOLS_DIR } from './runner-scripts';
+import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, WS_LIMITS, cleanFiles, cleanUsage, codexUsage, geminiUsage, modelFor, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState } from './types';
 
 type SandboxModule = typeof import('@vercel/sandbox');
 type SandboxInstance = Awaited<ReturnType<SandboxModule['Sandbox']['get']>>;
@@ -48,7 +48,7 @@ function sandboxCredentials(): Record<string, string> | null {
 function agentKey(agent: CrewAgent, keys: ModelKeys = {}): { key: string; source: Exclude<KeySource, ''> } | null {
   const own = keys[PROVIDER_OF[agent]];
   if (own) return { key: own, source: 'workspace' };
-  const server = agent === 'codex' ? process.env.CREW_OPENAI_API_KEY : process.env.CREW_ANTHROPIC_API_KEY;
+  const server = agent === 'codex' ? process.env.CREW_OPENAI_API_KEY : agent === 'gemini' ? process.env.CREW_GEMINI_API_KEY : process.env.CREW_ANTHROPIC_API_KEY;
   return server ? { key: server, source: 'server' } : null;
 }
 
@@ -58,6 +58,10 @@ function agentEnv(agent: CrewAgent, keys: ModelKeys = {}): Record<string, string
   const server = k.source === 'server';
   if (agent === 'codex') {
     return { OPENAI_API_KEY: k.key, ...(server && process.env.CREW_OPENAI_BASE_URL ? { OPENAI_BASE_URL: process.env.CREW_OPENAI_BASE_URL } : {}) };
+  }
+  if (agent === 'gemini') {
+    // Solo la clave de la Gemini API: sin proyecto de Google Cloud, Gemini CLI la usa en modo sin pantalla.
+    return { GEMINI_API_KEY: k.key };
   }
   return {
     ANTHROPIC_API_KEY: k.key,
@@ -78,6 +82,7 @@ export function knownSecrets(extra: readonly string[] = [], keys: ModelKeys = {}
   return [
     process.env.CREW_ANTHROPIC_API_KEY ?? '',
     process.env.CREW_OPENAI_API_KEY ?? '',
+    process.env.CREW_GEMINI_API_KEY ?? '',
     process.env.VERCEL_TOKEN ?? '',
     process.env.VERCEL_OIDC_TOKEN ?? '',
     ...MODEL_PROVIDERS.map((p) => keys[p] ?? ''),
@@ -115,6 +120,8 @@ export interface RunTask {
   /** El pedido de esta ronda. */
   prompt: string;
   agent: CrewAgent;
+  /** El modelo de Claude Code o el nivel de razonamiento de Codex de esta ronda ('' = el del agente). */
+  model?: string;
   /** 0 = el pedido original; n = el seguimiento n. */
   round?: number;
   /** Los pedidos de las rondas anteriores, del más viejo al más nuevo. */
@@ -176,8 +183,9 @@ export async function startRun(task: RunTask, githubToken: string, keys: ModelKe
     if (task.baseSha && baseSha !== task.baseSha) throw new CrewError('branch_failed', 400);
     const restore = task.restore ?? [];
     await sbx.writeFiles([
-      { path: `${CREW_DIR}/run.sh`, content: Buffer.from(runScript(task.agent, task.budgetUsd ?? null)) },
+      { path: `${CREW_DIR}/run.sh`, content: Buffer.from(runScript(task.agent, task.budgetUsd ?? null, task.model ?? '')) },
       { path: `${CREW_DIR}/fmt.cjs`, content: Buffer.from(FMT_SCRIPT) },
+      { path: `${CREW_DIR}/gemini-fmt.cjs`, content: Buffer.from(GEMINI_FMT_SCRIPT) },
       { path: `${CREW_DIR}/collect.cjs`, content: Buffer.from(COLLECT_SCRIPT) },
       { path: `${CREW_DIR}/prompt.txt`, content: Buffer.from(agentPrompt(task.prompt, task.branch, task.history ?? [])) },
       ...(restore.length
@@ -207,7 +215,7 @@ export async function startRun(task: RunTask, githubToken: string, keys: ModelKe
 // ---------- Corredor de mentira ----------
 
 const FAKE_LINES = [
-  '▸ Installing claude-code',
+  '▸ Installing {agent}',
   '▸ Working on {branch}',
   "I'll start by reading the README to see how the project is described.",
   '$ Read README.md',
@@ -239,17 +247,21 @@ function fakeExit(task: Pick<RunTask, 'prompt' | 'setup'>): number {
 }
 
 /** keySource: con qué clave arrancó la ronda (el corredor de prueba lo dice); keys: las del workspace, para sacarlas de la salida. */
-type FakeTask = Pick<RunTask, 'branch' | 'prompt' | 'round' | 'setup'> & { keySource?: KeySource; keys?: ModelKeys; agent?: CrewAgent };
+type FakeTask = Pick<RunTask, 'branch' | 'prompt' | 'round' | 'setup' | 'model'> & { keySource?: KeySource; keys?: ModelKeys; agent?: CrewAgent };
 
-/** El gasto del corredor de prueba: nada si el entorno falló (el agente no corrió); con Codex, estimado por tokens. */
+/** El gasto del corredor de prueba: nada si el entorno falló (el agente no corrió); con Codex y Gemini, estimado por tokens. */
 function fakeUsage(task: FakeTask): RunUsage | null {
   if (fakeSetupFailed(task.setup)) return null;
   if (task.agent === 'codex') return codexUsage(`tokens used: ${FAKE_TOKENS}`);
+  if (task.agent === 'gemini') return geminiUsage({ inputTokens: FAKE_TOKENS - 2_000, outputTokens: 2_000 });
   return { costUsd: FAKE_COST_USD, inputTokens: 12_000, outputTokens: 800, estimated: false };
 }
 
 function fakeLines(task: FakeTask): string[] {
-  const lines = FAKE_LINES.map((l) => l.replace('{branch}', task.branch));
+  const lines = FAKE_LINES.map((l) => l.replace('{branch}', task.branch).replace('{agent}', task.agent ?? 'claude-code'));
+  // Como run.sh: el modelo (o nivel) elegido se dice justo después de "Working on".
+  const choice = modelFor(task.agent ?? 'claude-code', task.model);
+  if (choice) lines.splice(lines.findIndex((l) => l.startsWith('▸ Working on')) + 1, 0, task.agent === 'codex' ? `▸ Reasoning effort: ${choice}` : `▸ Model: ${choice}`);
   if (task.keySource === 'workspace') lines.splice(1, 0, "▸ Using the workspace's model key");
   if (task.round) lines.splice(1, 0, '▸ Restored 1 changed file from earlier rounds');
   const setup = task.setup?.trim() ?? '';
@@ -378,11 +390,12 @@ export async function collectRun(task: FakeTask & { sandboxName: string; command
   } catch {
     logTail = '';
   }
-  // Claude Code deja usage.json (fmt.cjs); Codex dice los tokens al final de su salida.
+  // Claude Code (fmt.cjs) y Gemini CLI (gemini-fmt.cjs) dejan usage.json; Codex dice los tokens al final de su salida.
   const usageBuf = task.agent === 'codex' ? null : await sbx.readFileToBuffer({ path: `${CREW_DIR}/usage.json` }).catch(() => null);
   let usage: RunUsage | null = null;
   try {
-    usage = usageBuf ? cleanUsage(JSON.parse(usageBuf.toString('utf8'))) : task.agent === 'codex' ? codexUsage(logTail) : null;
+    const raw = usageBuf ? (JSON.parse(usageBuf.toString('utf8')) as unknown) : null;
+    usage = task.agent === 'codex' ? codexUsage(logTail) : task.agent === 'gemini' ? geminiUsage(raw) : cleanUsage(raw);
   } catch {
     usage = null;
   }

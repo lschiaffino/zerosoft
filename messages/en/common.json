@@ -362,7 +362,7 @@
       "desc": "Track hours with a timer or by hand, by project and task, and report billable hours and amounts by client."
     },
     "crew": {
-      "desc": "Give Claude Code or Codex tasks on your GitHub repositories: each runs in its own VM on its own branch, with a live terminal, the diff and a pull request."
+      "desc": "Give Claude Code, Codex or Gemini CLI tasks on your GitHub repositories: each runs in its own VM on its own branch, with a live terminal, the diff and a pull request."
     }
   },
   "model": {
@@ -1268,7 +1268,8 @@
       "noMessages": "This chat has no messages to reply to yet. Describe what you want to say.",
       "offline": "No connection. Check your internet and try again.",
       "gone": "This conversation is no longer available. Reload the page.",
-      "failed": "The AI could not write this. Try again."
+      "failed": "The AI could not write this. Try again.",
+      "blocked": "An admin turned off AI in Lines for you."
     },
     "insertedShort": "Inserted"
   },

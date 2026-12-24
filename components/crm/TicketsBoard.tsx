@@ -63,7 +63,9 @@ export default function TicketsBoard({ columns: initial }: { columns: TicketBoar
     }).catch(() => null);
     if (!res?.ok) {
       setColumns(prev);
-      setError(t('errors.generic'));
+      // Sin permiso para editar ese ticket (Ajustes del CRM › Acceso) lo dice; lo demás, el error genérico.
+      const code = res ? ((await res.json().catch(() => ({}))) as { error?: string }).error : undefined;
+      setError(code === 'edit_not_allowed' ? t('errors.edit_not_allowed') : t('errors.generic'));
       return;
     }
     router.refresh();

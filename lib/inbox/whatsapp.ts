@@ -175,6 +175,26 @@ export async function connectWhatsapp(owner: string, opts: { accountId?: string 
   return { account, state };
 }
 
+/**
+ * Código para vincular desde el teléfono en vez de escanear el QR (WhatsApp › Dispositivos vinculados › Vincular con
+ * el número de teléfono). La vinculación ya arrancó (connectWhatsapp); `phone`: el de ese teléfono, con código de país.
+ */
+export async function pairWhatsapp(account: AccountRow, phone: string): Promise<{ code: string }> {
+  const digits = phoneDigits(phone);
+  if (digits.length < 8 || digits.length > 15) throw new InboxError('invalid_phone', 400);
+  if (!account.provider) throw new InboxError('not_connected', 409);
+  const provider = waProviderFor(account);
+  if (!provider.caps.pairing || !provider.pairingCode) throw new InboxError('pairing_unsupported', 400);
+  try {
+    if ((await provider.state()).status === 'connected') throw new InboxError('already_connected', 409);
+    return { code: await provider.pairingCode(digits) };
+  } catch (err) {
+    if (err instanceof InboxError) throw err;
+    if (err instanceof ProviderError && err.code === 'invalid_phone') throw new InboxError('invalid_phone', 400);
+    throw new InboxError(err instanceof ProviderError && err.code === 'unreachable' ? 'whatsapp_unreachable' : 'whatsapp_error', 502);
+  }
+}
+
 /** Estado actual (para el QR que se refresca): lo pide al servidor y lo guarda. */
 export async function whatsappState(account: AccountRow): Promise<ConnectState> {
   let state: ConnectState;
@@ -502,7 +522,9 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
           // Las tildes no vuelven atrás (llega "entregado" después de "leído").
           const rank = "CASE status WHEN 'read' THEN 3 WHEN 'delivered' THEN 2 WHEN 'sent' THEN 1 ELSE 0 END";
           const next = { sent: 1, delivered: 2, read: 3, failed: 0 }[e.status] ?? 0;
-          const guard = e.status === 'failed' ? "status IN ('', 'sent')" : `${rank} < ${next}`;
+          // Un "error" de WhatsApp después de que el servidor aceptó el mensaje no lo vuelve no enviado: en un grupo
+          // llega si falla la entrega a un solo participante, y el mensaje salió (lib/wa-ack.ts).
+          const guard = e.status === 'failed' ? "status = ''" : `${rank} < ${next}`;
           // La hora de cada estado queda en meta.ack, en la misma escritura (Info del mensaje de un 1:1, lib/inbox/wa-receipts.ts).
           const ticked = await db
             .prepare(
@@ -571,7 +593,7 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
         case 'pin': {
           // Fijado o desfijado en WhatsApp (el teléfono o alguien del chat): lo mismo acá.
           const { ingestInboxPin } = await import('./wa-actions');
-          await ingestInboxPin(account.id, [e.chatId, botChatFor(account, e.chatId)], e.providerMessageId, e.pinned, e.at);
+          await ingestInboxPin(account.id, [e.chatId, botChatFor(account, e.chatId)], e.providerMessageId, e.pinned, e.at, e.durationSec);
           break;
         }
         case 'revoke':

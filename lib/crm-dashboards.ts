@@ -16,7 +16,7 @@
  * sus campos ocultos), nunca con quien creó el dashboard.
  */
 import { getDb, type CrmDashboardRow, type CrmDashboardWidgetRow, type Db } from './db';
-import { canSeePipeline, hiddenPipelinesOf, makeScope, scopeHasOwner, type OwnerScope, type Viewer } from './crm-visibility';
+import { canSeePipeline, hiddenPipelinesOf, makeScope, primaryTeamMap, scopeHasOwner, type OwnerScope, type Viewer } from './crm-visibility';
 import { salesTeamParents, withDescendants } from './crm-team-tree';
 import type { FieldViewer } from './crm-field-perms';
 import { listMembers, roleAtLeast } from './teams';
@@ -608,16 +608,9 @@ export async function reportContext(tv: TileViewer, filters: DashboardFilters, d
   if (filters.ownerId && scopeHasOwner(tv.scope, filters.ownerId)) ownerIds = [filters.ownerId];
   else if (filters.teamId && !filters.ownerId) {
     // El equipo con sus subequipos (como el filtro por equipo de HubSpot). Sigue cruzándose con el alcance.
-    const teams = [...withDescendants([filters.teamId], await salesTeamParents(ws, db))];
-    const rows = teams.length
-      ? ((await db
-          .prepare(
-            `SELECT DISTINCT m.person_id FROM crm_sales_team_members m JOIN crm_sales_teams t ON t.id = m.team_id
-             WHERE t.id IN (${teams.map(() => '?').join(',')}) AND t.user_id = ? AND m.user_id = ?`,
-          )
-          .all(...teams, ws, ws)) as Array<{ person_id: string }>)
-      : [];
-    ownerIds = rows.map((r) => r.person_id);
+    // Cuenta quien tiene uno de esos de equipo principal: los equipos extra dan acceso, no suman al reporte.
+    const teams = withDescendants([filters.teamId], await salesTeamParents(ws, db));
+    ownerIds = [...(await primaryTeamMap(ws, db))].filter(([, team]) => teams.has(team)).map(([person]) => person);
   }
   return {
     workspaceId: ws,

@@ -32,6 +32,7 @@ import { parseDbUtc } from '@/lib/utils';
 import { phoneLabel } from '@/components/inbox/wa/util';
 import { chatLabel } from './wa/format';
 import { MuteDialog } from './wa/lazy-dialogs';
+import ChatToneSelect from './wa/ChatToneSelect';
 import { isMutedForever, muteUntil, type MuteChoice } from '@/lib/mute';
 import { longWhen } from '@/lib/when-presets';
 
@@ -92,6 +93,7 @@ export default function ChatDetails({
   notesKey = '',
   aiUnread = 0,
   aiUnreadFrom,
+  aiOn = true,
   onJumpToMessage,
 }: {
   chat: ChatDto;
@@ -117,6 +119,8 @@ export default function ChatDetails({
   aiUnread?: number;
   /** El primer mensaje sin leer al abrir el chat. */
   aiUnreadFrom?: string;
+  /** false: un admin le apagó la IA de Lines a quien mira (Ajustes › Acceso); no hay pestaña AI. */
+  aiOn?: boolean;
   /** Desde la conversación: un destacado lleva a su mensaje (sin esto no hay lista de destacados). */
   onJumpToMessage?: (id: string) => void;
 }) {
@@ -455,6 +459,8 @@ export default function ChatDetails({
         />
       </section>
 
+      <ChatToneSelect chatId={chat.id} muted={chat.muted} variant="lines" />
+
       <section className="gr-detail-section">
         <label className="ui-switch">
           <input
@@ -744,28 +750,32 @@ export default function ChatDetails({
             { id: 'notes', label: tdet('tabs.notes'), icon: <Note size={18} />, content: <ChatNotes chatId={chat.id} people={people} me={me} version={notesKey} onJumpToMessage={onJumpToMessage} /> },
             { id: 'tasks', label: tdet('tabs.tasks'), icon: <CheckCircle size={18} />, content: tasksSection },
             { id: 'crm', label: tdet('tabs.crm'), icon: <BriefcaseIcon size={18} />, content: crmSection },
-            {
-              id: 'ai',
-              label: tdet('tabs.ai'),
-              icon: <Sparkle size={18} />,
-              content: (
-                <ChatAiTab
-                  key={chat.id}
-                  chatKey={chat.id}
-                  stateUrl={`/api/groups/chats/${chat.id}?part=ai`}
-                  run={runInsights}
-                  unread={aiUnread}
-                  unreadFrom={aiUnreadFrom}
-                  sectionClass="gr-detail-section"
-                  titleClass="gr-detail-title"
-                  askChat={askChat}
-                  kinds={['task', 'ticket', 'issue']}
-                  where={tdet('ai.whereLines')}
-                  createProposal={createProposal}
-                  chatHref={`/app/lines/inbox/${chat.id}`}
-                />
-              ),
-            },
+            ...(aiOn
+              ? [
+                  {
+                    id: 'ai',
+                    label: tdet('tabs.ai'),
+                    icon: <Sparkle size={18} />,
+                    content: (
+                      <ChatAiTab
+                        key={chat.id}
+                        chatKey={chat.id}
+                        stateUrl={`/api/groups/chats/${chat.id}?part=ai`}
+                        run={runInsights}
+                        unread={aiUnread}
+                        unreadFrom={aiUnreadFrom}
+                        sectionClass="gr-detail-section"
+                        titleClass="gr-detail-title"
+                        askChat={askChat}
+                        kinds={['task', 'ticket', 'issue']}
+                        where={tdet('ai.whereLines')}
+                        createProposal={createProposal}
+                        chatHref={`/app/lines/inbox/${chat.id}`}
+                      />
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
       ) : (

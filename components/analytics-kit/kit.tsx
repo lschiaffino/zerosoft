@@ -372,6 +372,8 @@ export interface AnalyticsPageProps {
   filtered: boolean;
   clearHref: string;
   exportHref?: string;
+  /** Más acciones en la cabecera, después del CSV (p. ej. los reportes por email de Social). */
+  headActions?: ReactNode;
   /** Pestañas, entre los filtros y el aviso del rango. */
   tabs?: ReactNode;
   empty: boolean;
@@ -409,6 +411,7 @@ export function AnalyticsPage(p: AnalyticsPageProps) {
                 {f.k('exportCsv')}
               </a>
             )}
+            {p.headActions}
           </div>
         }
       />

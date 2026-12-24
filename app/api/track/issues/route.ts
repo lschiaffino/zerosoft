@@ -30,6 +30,8 @@ export async function GET(req: NextRequest) {
     subTeams: sp.get('subTeams') === '1',
     // ?cycleId=: la vista de trabajo de un cycle (los issues que tiene hoy).
     cycleId: sp.get('cycleId') || undefined,
+    // ?labelId=a,b: la página de un label (issues con alguno de esos labels).
+    labelIds: sp.get('labelId')?.split(',').map((v) => v.trim()).filter(Boolean).slice(0, 50) || undefined,
     // Pestañas del team (All / Active / Backlog): status permitidos.
     statusId: sp.get('statusId')?.split(',').map((v) => v.trim()).filter(Boolean) || undefined,
     // Totales reales por grupo y sub-grupo para los encabezados de la lista.

@@ -1,7 +1,7 @@
 {
   "products": {
     "meta": {
-      "title": "20 apps open source para empresas: CRM, docs, links y más",
+      "title": "21 apps open source para empresas: CRM, docs, links y más",
       "description": "Veintiuna apps open source, del CRM y los links a los docs, las firmas y los formularios. En tu servidor o en zerosoft Cloud con plan gratis."
     },
     "hero": {
@@ -2549,7 +2549,7 @@
     "crew": {
       "meta": {
         "title": "Crew: agentes de código en paralelo, cada uno en su VM y su rama",
-        "description": "Dale una tarea a Claude Code o Codex sobre un repositorio de GitHub. Cada tarea corre en su propia VM y en su propia rama, con la salida en vivo, el diff y un pull request cuando termina."
+        "description": "Dale una tarea a Claude Code, Codex o Gemini CLI sobre un repositorio de GitHub. Cada tarea corre en su propia VM y en su propia rama, con la salida en vivo, el diff y un pull request cuando termina."
       },
       "hero": {
         "sub": "Escribí lo que necesitás, elegí un repositorio y arrancá todas las tareas que quieras. Cada agente trabaja en un clon nuevo y en su propia rama, mirás su terminal en vivo, leés el diff y abrís el pull request con un clic."
@@ -2606,7 +2606,7 @@
       "faq": {
         "f1": {
           "q": "¿Qué agentes corre?",
-          "a": "Claude Code y Codex, cada uno con una clave de modelo configurada solo para Crew en el servidor. Orca corre cualquier agente de terminal en tu computadora."
+          "a": "Claude Code, Codex y Gemini CLI, cada uno con la clave de modelo propia de tu workspace o una configurada solo para Crew en el servidor. Orca corre cualquier agente de terminal en tu computadora."
         },
         "f2": {
           "q": "¿Dónde corre el código?",
@@ -3806,7 +3806,7 @@
     "paramFlowInput": "Datos para el trigger, como '{{trigger.*}}' en los pasos. Opcional.",
     "paramFlowWait": "Esperar el resultado en la misma respuesta (hasta 5 minutos). Por defecto false.",
     "webhooksTitle": "Webhooks",
-    "webhooksDesc": "Agregá endpoints en Dashboard → Configuración → Webhooks. Eventos: booking.created, booking.rescheduled, booking.cancelled, booking.no_show, booking.requested, link.created, link.clicked, link.updated, link.deleted, contact.created, contact.updated, deal.created, deal.updated, deal.stage_changed, deal.won, deal.lost, robot.run.finished, robot.run.failed, robot.output.changed, chat.message.created, chat.conversation.created, chat.conversation.assigned, chat.conversation.tagged, chat.conversation.resolved, chat.csat.submitted. Los eventos de links se pueden limitar a algunos links, tags o dominios. link.updated trae el link y la lista de campos que cambiaron; link.deleted, el link como estaba. Cada request lleva Zerosoft-Signature: t=TIMESTAMP,v1=HEX, donde v1 = HMAC-SHA256(secret, \"TIMESTAMP.BODY_CRUDO\"). Rechazá timestamps viejos. Las entregas fallidas se reintentan con backoff durante ~15 horas.",
+    "webhooksDesc": "Agregá endpoints en Dashboard → Configuración → Webhooks. Eventos: booking.created, booking.rescheduled, booking.cancelled, booking.no_show, booking.requested, link.created, link.clicked, link.updated, link.deleted, contact.created, contact.updated, deal.created, deal.updated, deal.stage_changed, deal.won, deal.lost, robot.run.finished, robot.run.failed, robot.output.changed, chat.message.created, chat.conversation.created, chat.conversation.assigned, chat.conversation.tagged, chat.conversation.resolved, chat.csat.submitted, shop.order.created, shop.order.paid, shop.order.fulfilled, shop.inventory.low. Los eventos de links se pueden limitar a algunos links, tags o dominios. link.updated trae el link y la lista de campos que cambiaron; link.deleted, el link como estaba. Cada request lleva Zerosoft-Signature: t=TIMESTAMP,v1=HEX, donde v1 = HMAC-SHA256(secret, \"TIMESTAMP.BODY_CRUDO\"). Rechazá timestamps viejos. Las entregas fallidas se reintentan con backoff durante ~15 horas.",
     "webhooksPayloadTitle": "Payload del evento",
     "webhooksPayloadDesc": "Lo que recibe tu endpoint. Respondé 2xx en menos de 8 segundos.",
     "paramCalStatus": "Solo reservas con este estado.",
@@ -4118,6 +4118,18 @@
     "groupsTicketGetDesc": "El ticket con sus tickets vinculados en Freshdesk o Zoho Desk, si hay.",
     "groupsTicketUpdateTitle": "Actualizar un ticket",
     "groupsTicketUpdateDesc": "Estado, prioridad, asignado o título. El estado nuevo se manda a los tickets vinculados de Freshdesk o Zoho Desk.",
+    "groupsTasksListTitle": "Listar tareas",
+    "groupsTasksListDesc": "Tareas creadas desde chats y mensajes, las abiertas primero por vencimiento. Solo de los chats que la key puede ver.",
+    "groupsTasksCreateTitle": "Crear una tarea",
+    "groupsTasksCreateDesc": "Crea una tarea en un chat, si querés desde un mensaje. También aparece en las tareas del CRM y avisa a quien la tiene a la hora del vencimiento.",
+    "groupsTaskUpdateTitle": "Actualizar una tarea",
+    "groupsTaskUpdateDesc": "Título, notas, vencimiento, responsable, prioridad o hecha. Mandá done: true para completarla.",
+    "groupsTaskDeleteTitle": "Borrar una tarea",
+    "groupsTaskDeleteDesc": "Borra una tarea que salió de un chat. Las tareas creadas en el CRM se borran ahí.",
+    "paramGroupsTaskStatus": "open (por defecto), done o all",
+    "paramGroupsTaskOwner": "me o el id de una persona del workspace",
+    "paramGroupsTaskDue": "Fecha y hora ISO, o null para quitarla",
+    "paramGroupsTaskDone": "true para completar la tarea, false para reabrirla",
     "groupsBroadcastsCreateTitle": "Mandar un envío masivo",
     "groupsBroadcastsCreateDesc": "Manda un mensaje o una encuesta a muchos chats y grupos desde un número, con el ritmo que elijas (perMinute). Con scheduledAt sale más tarde.",
     "groupsRecurringCreateTitle": "Crear un mensaje recurrente",
@@ -4717,7 +4729,19 @@
       "partial": "parcial",
       "missing": "falta",
       "metaDescriptionCounts": "zerosoft {name} es una alternativa de código abierto a {competitor}: $0 en tu servidor, plan gratis en zerosoft Cloud. De {count} capacidades de su documentación, {have} están incluidas y {partial} son parciales.",
-      "leadCounts": "zerosoft {name} es una alternativa de código abierto a {competitor}. Corre en tu servidor por $0 bajo AGPLv3, o en zerosoft Cloud con un plan gratis y precio por uso, sin cobro por persona. De las {count} capacidades de la documentación de {competitor}, contamos {have} incluidas, {partial} parciales y {missing} que faltan."
+      "leadCounts": "zerosoft {name} es una alternativa de código abierto a {competitor}. Corre en tu servidor por $0 bajo AGPLv3, o en zerosoft Cloud con un plan gratis y precio por uso, sin cobro por persona. De las {count} capacidades de la documentación de {competitor}, contamos {have} incluidas, {partial} parciales y {missing} que faltan.",
+      "metaTitleOthers": "Alternativas a {competitor}: zerosoft {name} open source y {others} más",
+      "othersTitle": "Otras alternativas a {competitor}",
+      "othersLead": "zerosoft {name} no es la única opción. Estas son las otras herramientas de {category} que seguimos, agrupadas por licencia. No les ponemos puntaje: revisá la documentación y los precios de cada una antes de elegir.",
+      "othersGroups": {
+        "open": "Open source",
+        "sourceAvailable": "Código disponible: código público, licencia que no es open source",
+        "paid": "Pagas"
+      },
+      "othersLicense": "Licencia:",
+      "othersSource": "Código",
+      "othersProprietary": "Propietario, con planes pagos",
+      "othersDirectory": "Directorio completo: {category}"
     },
     "faqTitle": "Preguntas.",
     "relatedTitle": "Guías y posts",
@@ -4774,6 +4798,74 @@
       "comingSoon": "Próximamente: todavía no se puede usar.",
       "others": "Otras categorías",
       "all": "Todas las categorías"
+    },
+    "guides": {
+      "crm": {
+        "metaTitle": "Software de CRM: opciones open source y pagas, y cómo elegir",
+        "metaDescription": "Cómo elegir un software de CRM, con opciones open source (Twenty, SuiteCRM, EspoCRM) y pagas (HubSpot, Salesforce). zerosoft CRM: $0 en tu servidor.",
+        "title": "Cómo elegir un software de CRM",
+        "intro": "La mayoría de los equipos elige un CRM por una tabla de funciones y encuentra los problemas un mes después, cuando los vendedores dejan de cargarlo. Estas seis pruebas llevan una tarde y frenan la mayoría de esos problemas antes de que te comprometas.",
+        "steps": [
+          {
+            "h": "Empezá por tu proceso de venta",
+            "p": "Anotá las etapas por las que pasa de verdad un negocio, del primer contacto a la firma, y qué tiene que pasar para avanzarlo. Te sirve un CRM que pueda tener esas etapas y el motivo de cada negocio perdido. Uno que te impone su propio embudo no lo va a actualizar nadie."
+          },
+          {
+            "h": "Calculá el costo real de un año",
+            "p": "Multiplicá el precio por usuario por tus vendedores y por doce, y fijate qué plan trae lo que necesitás: las secuencias, los reportes a medida y los permisos suelen estar un plan más arriba. Un CRM open source no tiene licencia en tu servidor, pero alguien paga en horas el servidor, las actualizaciones y los backups. El plan alojado de un CRM open source queda en el medio."
+          },
+          {
+            "h": "Fijate cómo entra el email",
+            "p": "Los vendedores viven en su bandeja de entrada. Conectá una cuenta de Gmail u Outlook en la prueba y mirá si los mails enviados y recibidos caen solos en el contacto correcto, y si las secuencias de seguimiento se cortan cuando alguien responde. Si hay que copiar los mails a mano, el historial va a estar vacío en pocas semanas."
+          },
+          {
+            "h": "Asegurate de que tus datos entren y salgan",
+            "p": "Importá una planilla real o la exportación de tu CRM actual, con campos personalizados. Después probá la salida: una exportación completa a CSV y una API. Un CRM del que cuesta irse es el más caro a la larga, cueste lo que cueste hoy."
+          },
+          {
+            "h": "Definí quién ve qué",
+            "p": "Acordá si cada vendedor ve todos los registros, solo los suyos o los de su equipo, y revisá que la regla también aplique a la búsqueda, los reportes y las exportaciones. Después abrí los reportes que mirarías el lunes: el pipeline por etapa, el forecast y los motivos de los negocios perdidos."
+          },
+          {
+            "h": "Probalo una semana con datos reales",
+            "p": "Importá cien contactos y los negocios abiertos de hoy, y hacé una revisión semanal del pipeline en el CRM nuevo. Los datos de demo siempre se ven bien; los tuyos muestran lo que falta."
+          }
+        ],
+        "faqTitle": "Preguntas sobre software de CRM",
+        "faq": [
+          {
+            "q": "¿Qué es un software de CRM?",
+            "a": "Un software de CRM (gestión de la relación con clientes) guarda tus contactos, empresas y negocios en un solo lugar. Muestra cada negocio en un pipeline por etapa, registra cada mail, llamada y reunión en el contacto, y le recuerda al equipo el próximo paso. Los equipos de ventas lo usan para saber qué está abierto, qué hacer después y qué se cierra este mes."
+          },
+          {
+            "q": "¿Hay software de CRM gratis?",
+            "a": "Sí. Los CRM open source de esta página (Twenty, SuiteCRM, EspoCRM, Frappe CRM y Odoo Community) no cobran licencia si los corrés en tu servidor; pagás el servidor y el tiempo de mantenerlo. zerosoft CRM también es open source: $0 en tu servidor, y zerosoft Cloud tiene un plan gratis. Muchos CRM pagos también tienen un plan de entrada sin costo, con límites de usuarios o funciones."
+          },
+          {
+            "q": "¿CRM open source o pago: cuál elijo?",
+            "a": "Un CRM pago como HubSpot o Salesforce viene alojado, con soporte y un catálogo grande de integraciones; el costo crece con cada usuario y cada plan. Un CRM open source deja los datos en tu servidor y no cobra licencia por usuario, pero las actualizaciones y los backups corren por tu cuenta, o pagás un plan alojado. Los equipos chicos que quieren controlar sus datos y su costo suelen ir por open source; los que dependen de muchas integraciones de terceros suelen ir por uno pago."
+          },
+          {
+            "q": "¿Cómo paso mis datos desde HubSpot o Pipedrive?",
+            "a": "Casi todos los CRM importan archivos CSV, así que la exportación de tu CRM actual es el punto de partida. zerosoft CRM además se conecta a HubSpot o Pipedrive con un token de solo lectura y trae contactos, empresas, negocios, pipelines, responsables, propiedades personalizadas y el historial de actividad, con una vista previa antes y sin duplicados si lo corrés de nuevo."
+          }
+        ],
+        "readingTitle": "Para leer después",
+        "reading": [
+          {
+            "href": "/blog/zerosoft-crm-vs-hubspot",
+            "label": "CRM vs. HubSpot: qué hace cada uno hoy"
+          },
+          {
+            "href": "/blog/migrar-de-pipedrive-a-crm",
+            "label": "Cómo migrar de Pipedrive al CRM de zerosoft"
+          },
+          {
+            "href": "/blog/higiene-del-pipeline",
+            "label": "Ocho reglas para que el pipeline de un equipo chico diga la verdad"
+          }
+        ]
+      }
     }
   }
 }

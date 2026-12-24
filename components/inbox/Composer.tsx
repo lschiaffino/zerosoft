@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { initialDraft, useDraftAutosave } from '@/components/ui/useDraft';
 import { fillSnippet, type MessageDto, type SnippetDto, type ThreadDto } from '@/lib/inbox/types';
 import { api } from './api';
+import { useDismiss } from '@/components/groups/wa/useDismiss';
 import AiComposeBar, { AiComposeButton } from '@/components/ai/AiComposeBar';
 import { useAiCompose, type ComposeAdapter } from '@/components/ai/useAiCompose';
 import { INBOX_TRANSLATE_LANGS, inboxCompose } from './ai-compose';
@@ -65,7 +66,7 @@ const Composer = forwardRef<
     /** Se está abriendo otro chat: lo que se escriba ahora no va a este (el campo queda quieto hasta que abre). */
     paused?: boolean;
     /** `info.autoReminder`: el correo pedía respuesta y dejó un recordatorio a esa hora (lib/inbox/auto-remind.ts). */
-    onSent: (messages: MessageDto[], info?: { autoReminder?: string }) => void;
+    onSent: (messages: MessageDto[], info?: { autoReminder?: string; done?: boolean }) => void;
     /** `opts.replyAll: false`: la respuesta programada sale solo a quien escribió; `opts.bcc`: quienes van en Cco (lo elegido en el campo). */
     onSendLater: (text: string, opts?: { replyAll?: boolean; bcc?: string[] }) => void;
     onError: (code: string) => void;
@@ -170,8 +171,11 @@ const Composer = forwardRef<
     const q = snipQ.toLowerCase();
     return snippets.filter((s) => !q || s.shortcut.startsWith(q) || s.title.toLowerCase().includes(q)).slice(0, 8);
   }, [snipQ, snippets]);
+  // La lista de snippets (";") cierra como los otros menús: un clic o toque afuera, o Esc.
+  const snipList = useRef<HTMLUListElement>(null);
+  useDismiss(matches.length > 0, () => setSnipQ(null), [snipList, area]);
 
-  const send = useCallback(async () => {
+  const send = useCallback(async (markDone = false) => {
     const body = text.trim();
     const attachments = email ? att.payload : [];
     if ((!body && !attachments.length) || att.uploading || att.failed || pics.uploading || busy || disabled || paused) return;
@@ -204,7 +208,7 @@ const Composer = forwardRef<
     setBccPick('');
     saved.current = '';
     ai.clearUndo();
-    onSent(r.data.messages, r.data.autoReminder ? { autoReminder: r.data.autoReminder } : undefined);
+    onSent(r.data.messages, r.data.autoReminder || (markDone && email) ? { ...(r.data.autoReminder ? { autoReminder: r.data.autoReminder } : {}), ...(markDone && email ? { done: true } : {}) } : undefined);
   }, [text, att.payload, att.uploading, att.failed, pics.uploading, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs, receipts, replyAll, canChooseAll, bccAddr]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(
@@ -287,12 +291,12 @@ const Composer = forwardRef<
       <AiComposeBar ai={ai} tone="app" />
       {slash.menu}
       {!slash.open && snipQ !== null && matches.length > 0 && (
-        <ul className="ib-snippets" role="listbox" aria-label={t('snippets')}>
+        <ul ref={snipList} className="ib-snippets" role="listbox" aria-label={t('snippets')} data-testid="snippet-list">
           {matches.map((s, i) => (
-            <li key={s.id} role="option" aria-selected={i === snipIdx}>
+            <li key={s.id} role="option" aria-selected={i === snipIdx} data-testid="snippet-option">
               <button type="button" className={`ib-snippet${i === snipIdx ? ' is-active' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => insertSnippet(s)}>
                 <span className="ib-snippet-title">{s.title}</span>
-                {s.shortcut && <span className="ib-snippet-key">;{s.shortcut}</span>}
+                {s.shortcut && <span className="ib-snippet-key" data-testid="snippet-key">;{s.shortcut}</span>}
                 <span className="ib-snippet-body">{s.body}</span>
                 {email && s.media && <SavedMediaTag name={s.media.name} />}
               </button>
@@ -401,7 +405,13 @@ const Composer = forwardRef<
             if (!disabled && busy === '' && text.trim()) onSendLater(text.trim(), laterOpts);
             return;
           }
-          if (e.key === 'Enter' && !e.nativeEvent.isComposing && ((mod && !e.shiftKey) || (!email && !mod && !e.shiftKey && !e.altKey))) {
+          // ⌘⌥Enter (Ctrl+Alt+Enter): enviar y marcar el hilo como hecho (solo correo).
+          if (email && e.key === 'Enter' && mod && e.altKey && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            void send(true);
+            return;
+          }
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing && ((mod && !e.shiftKey && !e.altKey) || (!email && !mod && !e.shiftKey && !e.altKey))) {
             e.preventDefault();
             void send();
             return;

@@ -114,7 +114,9 @@ export const sendCardSchema = z.union([
 export const messageActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('react'), emoji: z.string().max(16) }),
   z.object({ action: z.literal('edit'), body: z.string().min(1).max(LIMITS.message) }),
-  z.object({ action: z.enum(['star', 'unstar', 'hide', 'pin', 'unpin']) }),
+  z.object({ action: z.enum(['star', 'unstar', 'hide', 'unpin']) }),
+  // Fijar por 24 horas, 7 días (sin duration) o 30 días, como en WhatsApp. En segundos.
+  z.object({ action: z.literal('pin'), duration: z.union([z.literal(86400), z.literal(604800), z.literal(2592000)]).optional() }),
   z.object({ action: z.literal('forward'), to: z.array(id).min(1).max(5) }),
   // Reenviar un correo (lib/inbox/forward.ts): a direcciones, con una nota, con o sin los adjuntos del original.
   z.object({

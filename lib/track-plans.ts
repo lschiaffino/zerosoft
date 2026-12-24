@@ -197,7 +197,8 @@ async function validInitiativeIds(scope: WorkspaceScope, ids: string[]): Promise
   return rows.map((r) => r.id);
 }
 
-async function leadTimezone(leadId: string | null): Promise<string | null> {
+/** Zona horaria del lead (sus preferencias de avisos): los recordatorios salen a las 9 de su hora. */
+export async function leadTimezone(leadId: string | null): Promise<string | null> {
   if (!leadId) return null;
   const row = (await getDb().prepare('SELECT timezone FROM track_notify_prefs WHERE user_id = ?').get(leadId)) as
     | { timezone: string | null }

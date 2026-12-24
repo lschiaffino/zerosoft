@@ -58,6 +58,26 @@ test('una categoría en cada idioma y una que no existe da 404', async ({ page }
   expect(missing?.status()).toBe(404);
 });
 
+test('la categoría CRM trae la guía para elegir y las preguntas con FAQPage', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/es/software/crm');
+  await expect(page).toHaveTitle(/^Software de CRM: /);
+  const guide = page.getByTestId('software-guide');
+  await expect(guide.getByRole('heading', { level: 2 })).toHaveText('Cómo elegir un software de CRM');
+  expect(await guide.locator('li').count()).toBe(6);
+  const faq = page.getByTestId('software-faq');
+  await faq.locator('summary').first().click();
+  await expect(faq.locator('.faq-a').first()).toBeVisible();
+  await expect(faq.getByRole('link').first()).toHaveAttribute('href', /^\/es\/blog\//);
+  expect(await ldTypes(page)).toContain('FAQPage');
+  await noSideScroll(page);
+
+  // Las categorías sin guía siguen con el título de siempre y sin FAQPage.
+  await page.goto('/es/software/project-management');
+  await expect(page.getByTestId('software-guide')).toHaveCount(0);
+  expect(await ldTypes(page)).not.toContain('FAQPage');
+});
+
 test('la tarjeta para compartir de una categoría es un PNG', async ({ request }) => {
   const res = await request.get('/api/og/software/en/crm');
   expect(res.status()).toBe(200);

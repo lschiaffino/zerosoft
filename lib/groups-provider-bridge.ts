@@ -510,6 +510,12 @@ export function wahaProvider(
   return {
     kind: 'waha',
     caps: PROVIDER_CAPS.waha,
+    async pairingCode(phone) {
+      const r = (await api(`/api/${session}/auth/request-code`, 'POST', { phoneNumber: phoneDigits(phone) })) as Json;
+      const code = String(r.code ?? '').trim();
+      if (!code) throw new ProviderError('provider_error');
+      return code;
+    },
     async connect(webhookUrl, headers) {
       const config = wahaConfig(webhookUrl, headers);
       try {
@@ -650,9 +656,9 @@ export function wahaProvider(
     async deleteMessage(chatId, messageId) {
       await api(`/api/${session}/chats/${gid(chatId)}/messages/${gid(messageId)}`, 'DELETE');
     },
-    async pinMessage(chatId, messageId, pin) {
-      // WhatsApp pide una duración: 30 días (lo máximo). Desfijar no lleva cuerpo.
-      await api(`/api/${session}/chats/${gid(chatId)}/messages/${gid(messageId)}/${pin ? 'pin' : 'unpin'}`, 'POST', pin ? { duration: 2592000 } : undefined);
+    async pinMessage(chatId, messageId, pin, key) {
+      // WhatsApp pide una duración: la elegida (24 horas, 7 o 30 días), o 30 días. Desfijar no lleva cuerpo.
+      await api(`/api/${session}/chats/${gid(chatId)}/messages/${gid(messageId)}/${pin ? 'pin' : 'unpin'}`, 'POST', pin ? { duration: key?.durationSec || WA_PIN_SECONDS } : undefined);
     },
     async forwardMessage(toChatId, _fromChatId, messageId) {
       const r = (await api('/api/forwardMessage', 'POST', { session: cfg.session || 'default', chatId: toChatId, messageId })) as Json;
@@ -1070,7 +1076,7 @@ export function evolutionPinBody(chatId: string, messageId: string, pin: boolean
     number: chatId,
     key: { id: messageId, ...(key ? { fromMe: key.fromMe } : {}), ...(participant ? { participant } : {}) },
     pin,
-    ...(pin ? { duration: WA_PIN_SECONDS } : {}),
+    ...(pin ? { duration: key?.durationSec || WA_PIN_SECONDS } : {}),
   };
 }
 
@@ -1078,13 +1084,16 @@ export function evolutionPinBody(chatId: string, messageId: string, pin: boolean
  * Un pin hecho en el teléfono (o por otra persona del chat): pinInChatMessage con la key del mensaje y el tipo
  * (1 o PIN_FOR_ALL fija, 2 o UNPIN_FOR_ALL desfija). null si no es un pin.
  */
-export function pinInChatOf(message: Json): { target: string; pinned: boolean } | null {
+export function pinInChatOf(message: Json): { target: string; pinned: boolean; durationSec?: number } | null {
   const p = message.pinInChatMessage as Json | undefined;
   if (!p || typeof p !== 'object') return null;
   const target = String(((p.key ?? {}) as Json).id ?? '');
   const type = String(p.type ?? '').toUpperCase();
   const pinned = type === '1' || type === 'PIN_FOR_ALL' ? true : type === '2' || type === 'UNPIN_FOR_ALL' ? false : null;
-  return target && pinned !== null ? { target, pinned } : null;
+  if (!target || pinned === null) return null;
+  // Cuánto dura (24 horas, 7 o 30 días): WhatsApp la manda en messageContextInfo.messageAddOnDurationInSecs.
+  const dur = Number(((message.messageContextInfo ?? {}) as Json).messageAddOnDurationInSecs);
+  return { target, pinned, ...(pinned && Number.isFinite(dur) && dur > 0 && dur <= 2592000 ? { durationSec: Math.round(dur) } : {}) };
 }
 
 /**
@@ -1185,6 +1194,7 @@ export function evolutionMessageEvents(m: Json, history = false): InboundEvent[]
         chatId,
         providerMessageId: pinIn.target,
         pinned: pinIn.pinned,
+        ...(pinIn.durationSec ? { durationSec: pinIn.durationSec } : {}),
         ...(Number.isFinite(pinTs) && pinTs > 0 ? { at: new Date(pinTs > 1e12 ? pinTs : pinTs * 1000).toISOString() } : {}),
       },
     ];
@@ -1748,6 +1758,13 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
   return {
     kind: 'evolution',
     caps: PROVIDER_CAPS.evolution,
+    /** /instance/connect con el número devuelve, además del QR, el código para vincular desde el teléfono. */
+    async pairingCode(phone) {
+      const r = (await api(`/instance/connect/${instance}?number=${phoneDigits(phone)}`)) as Json;
+      const code = String(r.pairingCode ?? '').trim();
+      if (!code) throw new ProviderError('provider_error');
+      return code;
+    },
     history,
     async connect(webhookUrl, headers) {
       const webhook = evolutionWebhook(webhookUrl, headers);

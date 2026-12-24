@@ -45,6 +45,7 @@ import * as m39 from '@/lib/routes/v1/groups/chats/[id]/route';
 import * as m40 from '@/lib/routes/v1/groups/chats/[id]/members/route';
 import * as m41 from '@/lib/routes/v1/groups/chats/[id]/messages/route';
 import * as m42 from '@/lib/routes/v1/groups/tickets/[id]/route';
+import * as m60 from '@/lib/routes/v1/groups/tasks/[id]/route';
 import * as m43 from '@/lib/routes/v1/links/[id]/route';
 import * as m44 from '@/lib/routes/v1/links/[id]/stats/route';
 import * as m45 from '@/lib/routes/v1/notes/[id]/route';
@@ -110,6 +111,7 @@ const d = createDispatcher('zsPath', [
   { pattern: 'groups/chats/[id]/members', mod: m40 }, // lib/routes/v1/groups/chats/[id]/members
   { pattern: 'groups/chats/[id]/messages', mod: m41 }, // lib/routes/v1/groups/chats/[id]/messages
   { pattern: 'groups/tickets/[id]', mod: m42 }, // lib/routes/v1/groups/tickets/[id]
+  { pattern: 'groups/tasks/[id]', mod: m60 }, // lib/routes/v1/groups/tasks/[id]
   { pattern: 'links/[id]', mod: m43 }, // lib/routes/v1/links/[id]
   { pattern: 'links/[id]/stats', mod: m44 }, // lib/routes/v1/links/[id]/stats
   { pattern: 'notes/[id]', mod: m45 }, // lib/routes/v1/notes/[id]

@@ -86,7 +86,7 @@ const criteria = (entity: 'contact' | 'company' | 'deal' = 'contact') => [{ type
 
 describe('W3: reglas puras', () => {
   it('criterios: eventos que los revisan y qué cambio reinscribe', () => {
-    expect(criteriaEventTypes('contact')).toEqual(['contact_created', 'contact_updated']);
+    expect(criteriaEventTypes('contact')).toEqual(['contact_created', 'contact_updated', 'criteria_met']);
     expect(criteriaEventTypes('deal')).toContain('deal_stage_changed');
     expect(eventChangedFields('deal_stage_changed', {})).toEqual(['stage_id']);
     expect(criteriaChanged([inRosario], 'contact', ['city'])).toBe(true);

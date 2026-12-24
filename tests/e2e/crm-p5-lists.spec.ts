@@ -87,6 +87,49 @@ test.describe('select all matching and bulk tasks', () => {
     await expect(page.getByTestId('crm-bulk-bar')).toHaveCount(0);
   });
 
+  test('every record in the view: add to a static list and enroll in a sequence, past the first page', async ({ page, request }) => {
+    const tag = uid();
+    const ids = await seedContacts(request, tag, 27);
+    const list = await json<{ id: string }>(request.post('/api/crm/lists', { data: { name: `P5 list ${tag}`, entity: 'contacts', kind: 'static' } }));
+    const { sequence: seq } = await json<{ sequence: { id: string } }>(
+      request.post('/api/crm/sequences', { data: { name: `P5 seq ${tag}`, steps: [{ type: 'task', subject: 'Call back' }] } }),
+    );
+    await page.goto(`/en/app/crm/contacts?q=${tag}`, { waitUntil: 'networkidle' });
+    await expect(rows(page)).toHaveCount(25);
+
+    const bar = page.getByTestId('crm-bulk-bar');
+    const selectAll = async () => {
+      await page.locator('thead input.row-check').check();
+      await page.getByTestId('select-all-matching').click();
+      await expect(page.getByTestId('select-all-clear')).toBeVisible();
+    };
+
+    // Agregar a lista: el server vuelve a evaluar la vista y suma los 27, también los que no están en la página.
+    await selectAll();
+    await bar.getByTestId('bulk-list').click();
+    await bar.getByRole('dialog').getByRole('combobox').selectOption(list.id);
+    const added = page.waitForResponse((r) => r.url().includes(`/api/crm/lists/${list.id}/members`) && r.request().method() === 'POST');
+    await bar.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+    const addedRes = await added;
+    expect(addedRes.ok()).toBe(true);
+    expect(((await addedRes.json()) as { count: number }).count).toBe(27);
+    const detail = await json<unknown>(request.get(`/api/crm/lists/${list.id}`));
+    expect(JSON.stringify(detail)).toContain(ids[26]);
+    await expect(page.locator('.bulk-notice')).toBeVisible();
+
+    // Inscribir en secuencia: los 27 de la vista.
+    await selectAll();
+    await bar.getByTestId('bulk-sequence').click();
+    await bar.getByRole('dialog').getByRole('combobox').selectOption(seq.id);
+    const enrolled = page.waitForResponse((r) => r.url().includes(`/api/crm/sequences/${seq.id}/enroll`) && r.request().method() === 'POST');
+    await bar.getByRole('dialog').getByRole('button').click();
+    const enrolledRes = await enrolled;
+    expect(enrolledRes.ok()).toBe(true);
+    const body = (await enrolledRes.json()) as { enrolled: unknown[] };
+    expect(body.enrolled).toHaveLength(27);
+    await expect(page.locator('.bulk-notice')).toBeVisible();
+  });
+
   test('deals use the same bulk bar and name cell', async ({ page, request }) => {
     const tag = uid();
     const { rows: pipelines } = await json<{ rows: Array<{ id: string; stages: Array<{ id: string; is_won: number; is_lost: number }> }> }>(request.get('/api/crm/pipelines'));

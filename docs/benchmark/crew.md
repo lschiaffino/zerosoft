@@ -48,7 +48,7 @@ App nueva **Crew** (en vista previa interna: `coming_soon`, solo el staff la abr
   correr el agente); el PR sale del servidor. La clave del modelo es solo para Crew. Toda salida pasa por `redact()`.
 - **Base**: se escribe al crear, al arrancar, al terminar y al abrir el PR. Nada por tick.
 
-Qué falta para que corra de verdad en producción: `CREW_ANTHROPIC_API_KEY` (o `CREW_OPENAI_API_KEY`) en Vercel. El
+Qué falta para que corra de verdad en producción: `CREW_ANTHROPIC_API_KEY` (o `CREW_OPENAI_API_KEY`, o desde el 2026-12-23 `CREW_GEMINI_API_KEY`) en Vercel. El
 Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no deja crear tareas.
 
 ## Mejoras diarias
@@ -90,6 +90,69 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   check (con sus automatizaciones); acá lo dispara la persona. Falta: disparo automático con Flow y no mostrar los
   hilos ya resueltos (necesita GraphQL).
 
+- **2026-12-19 · Aviso cuando una tarea termina.** Cuando una tarea cierra (lista o falló, también si falla al
+  arrancar, por ejemplo por el tope de gasto), a la dueña le llega un aviso a la bandeja de la suite (`crew_task`, con
+  el título de la tarea, el repo y el link `/app/crew/t/<id>`) y, si prendió los avisos del navegador en Lines, Talk o
+  Inbox, un push con el mismo service worker (`notifyPersonLink`: el push va vacío y el texto lo pide el navegador con
+  la sesión). Sale una vez por ronda, en el mismo compare-and-set que cierra la tarea; cancelar no avisa. Solo a quien
+  la creó, aunque esté compartida, y nunca con la salida del agente ni el pedido. En Ajustes de Crew › Avisos cada
+  persona elige: lista o falla (por defecto), solo falla, o nunca (`crew_prefs`, una escritura cuando la cambia;
+  `GET/PUT /api/crew/prefs`). Ajustes › Avisos de la suite lleva ahí. Base: una escritura de aviso por ronda terminada,
+  nada por tick. Diferencia con Orca: Orca avisa también cuando el agente se queda esperando una respuesta (en Crew el
+  agente corre sin preguntar, así que "te necesita" es lista o falló). Falta: WhatsApp a vos mismo como Fleet y avisar
+  si el agente pide permiso cuando haya terminal interactiva.
+- **2026-12-20 · Arrancar desde un issue de GitHub.** El diálogo de tarea nueva tiene **Empezar desde un issue de
+  GitHub**: lista los issues abiertos del repo elegido (los más nuevos primero, sin los PRs que también devuelve la
+  API), con búsqueda por palabras (`/search/issues`, sin calificadores: `repo:` o `is:` que escriba la persona se
+  descartan, y solo se aceptan issues cuyo link es de ese repo) o por número. Elegir uno llena el título (`#12 …`, que
+  también da la rama `crew/12-…`) y el pedido (número, título, descripción recortada a 6000 caracteres y link); se
+  pueden editar. La tarea guarda el número (`crew_tasks.gh_issue`, una sola escritura al crear), lo enlaza en su
+  página, y el PR lleva `Fixes #12` para que GitHub cierre el issue al mergear. El servidor vuelve a leer el issue al
+  crear la tarea (que exista en ese repo y el token lo vea). Lectura con el token de Fleet de la dueña y solo cuando
+  abre la lista o busca: cero escrituras en la base y sin límite propio (el límite de GitHub manda para ese token).
+  Ruta `GET /api/crew/issues?repo=&q=` o `&number=`. Diferencia con Orca: Orca también arranca desde Linear y desde
+  un comentario en GitHub (bots); acá Linear es Track. Falta: ver issues cerrados y arrancar desde un comentario.
+
+- **2026-12-21 · Título, descripción y commit redactados desde el diff.** **Abrir pull request** abre primero un
+  diálogo con el título (el de la tarea) y la descripción (el pedido), editables, y la casilla de borrador. **Redactar
+  desde los cambios** los pide al modelo con la IA de la suite (`aiGenerateObject`, cuota y `ai_usage` del workspace,
+  función `crew_pr_text`): lee el pedido, la lista de archivos y el diff guardado (hasta 30.000 caracteres, ya pasado
+  por `redact()`), con instrucciones de tratarlo como datos y no como órdenes, y escribe en el idioma del pedido. Con el
+  PR abierto y un seguimiento nuevo, **Subir cambios al PR** abre el mismo diálogo para el mensaje del commit (primera
+  línea y detalle), redactado sobre lo que pidió el último seguimiento. El servidor limpia y recorta lo que llega,
+  suma siempre la línea de la rama y los `Fixes` (sin repetirlos si el texto ya los dice) y pasa lo del modelo por
+  `redact()`. Ruta `POST /api/crew/tasks/[id]/pr-text` (solo la dueña, 30 por hora): no escribe en la base de Crew ni
+  en GitHub; lo único que se escribe es la fila de uso de IA de la suite. Sin IA en la suite el botón no aparece y se
+  escribe a mano. Con `CREW_RUNNER_FAKE` el borrador sale de la lista de archivos, sin modelo. Diferencia con Orca: Orca
+  lo redacta con el agente del workspace; acá con el modelo de la suite. Falta: redactar con la clave propia del
+  workspace y un commit por ronda en vez de uno por subida.
+
+- **2026-12-22 · Modelo por tarea.** El diálogo de tarea nueva tiene **Modelo**: con Claude Code, Opus, Sonnet o Haiku
+  (los alias de su CLI, `--model`, que siempre apuntan al más nuevo de cada familia); con Codex, el nivel de
+  razonamiento (bajo, medio o alto, `-c model_reasoning_effort=…`), porque los nombres de modelo de OpenAI cambian
+  seguido y los niveles no. Vacío, corre el del agente (o `CREW_CLAUDE_MODEL`). Son listas cerradas
+  (`CREW_MODEL_CHOICES`): el valor llega a la línea de comando de la VM, así que el servidor rechaza cualquier otro
+  (`model_not_available`) y `runScript` lo vuelve a filtrar. La tarea muestra el modelo, **Correr de nuevo** lo copia y
+  el cuadro de seguimiento lo trae elegido y lo deja cambiar desde esa ronda; cada ronda anterior guarda el suyo en
+  `turns`. Base: la columna `crew_tasks.model`, escrita al crear y en la escritura que ya hacía cada seguimiento; nada
+  nuevo por tick. Diferencia con Orca: Orca deja elegir cualquier modelo que acepte el CLI del agente y cambiarlo en
+  medio de la sesión; acá es por ronda y de una lista. Falta: más agentes (OpenCode, Gemini CLI) y el nivel de
+  esfuerzo de Claude Code.
+
+- **2026-12-23 · Gemini CLI como tercer agente.** El diálogo de tarea nueva ofrece **Gemini CLI** (`@google/gemini-cli`)
+  además de Claude Code y Codex, con su modelo: Pro, Flash o Flash-Lite (los alias de su CLI, `--model`, que apuntan
+  al más nuevo de cada uno). Corre en la misma VM y rama que los otros, sin preguntar (`--approval-mode=yolo`, como
+  `--dangerously-skip-permissions` y `--full-auto`) y con stdin cerrado. La clave es de la Gemini API (`GEMINI_API_KEY`):
+  la propia del workspace (proveedor `google`, `AIza…`, cifrada como las otras, en Ajustes de Crew) o
+  `CREW_GEMINI_API_KEY` del servidor; entra a `knownSecrets()` para `redact()` y se saca del entorno de la preparación
+  del repo. `gemini-fmt.cjs` pasa su stream-json a líneas (junta el texto que llega en pedazos, muestra cada herramienta
+  y los errores) y deja los tokens del evento `result` en `usage.json`. Gemini no informa el costo: se estima con
+  `GEMINI_USD_PER_MTOK` (precios de lista de Gemini 3 Pro, 2 y 12 dólares por millón de tokens de entrada y salida) y
+  cuenta como estimación en el gasto del mes. Sin tope duro dentro de la ronda (como Codex): el tope frena la ronda
+  siguiente. Base: nada nuevo (la columna `agent` ya existía). Diferencia con Orca: Orca corre cualquier CLI; acá cada
+  agente necesita su script, su traductor de salida y su forma de medir el gasto. Falta: OpenCode, Cursor CLI y Amp,
+  y probarlo contra una VM de verdad con una clave real (los e2e usan el corredor falso).
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
@@ -97,10 +160,14 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
 2. ~~Notas en líneas del diff que vuelven al agente~~ (hecho el 2026-12-17). Pendiente: rangos de líneas.
 3. ~~Checks en rojo y comentarios del review al agente~~ (hecho el 2026-12-18). Pendiente: dispararlo solo al
    fallar un check y esconder los hilos resueltos.
-4. **Arrancar una tarea desde un issue** de GitHub (desde Track ya se puede: Empezar en Crew y delegar al agente).
-5. **Aviso cuando termina o te necesita**: notificación de la suite y, como Fleet, WhatsApp a vos mismo.
-6. **Más agentes** (OpenCode, Gemini CLI, Cursor CLI, Amp) y elegir modelo por tarea.
-7. **Mensaje de commit y descripción del PR redactados desde el diff** con el modelo.
+4. ~~Arrancar una tarea desde un issue de GitHub o de Track~~ (Track desde el 2026-12-15, GitHub el 2026-12-20).
+   Pendiente: arrancar desde un comentario en el issue (va con los bots, punto 13).
+5. ~~Aviso cuando termina o te necesita~~ (hecho el 2026-12-19: bandeja de la suite y push del navegador).
+   Pendiente: WhatsApp a vos mismo como Fleet.
+6. **Más agentes**: Gemini CLI hecho el 2026-12-23. Faltan OpenCode, Cursor CLI y Amp. Elegir modelo por tarea: hecho
+   el 2026-12-22.
+7. ~~Mensaje de commit y descripción del PR redactados desde el diff~~ (hecho el 2026-12-21). Pendiente: usar la
+   clave propia del workspace.
 8. **Terminal interactiva** (escribirle al agente o correr comandos en la VM mientras vive).
 9. **Vista previa**: levantar el dev server en la VM y mostrar el puerto expuesto (el navegador embebido de Orca).
 10. **Programaciones y disparadores** (con Flow: todos los días, al abrir un PR, al fallar un check).

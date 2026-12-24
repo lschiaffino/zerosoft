@@ -11,6 +11,7 @@ import LineGroups from './LineGroups';
 import type { LineGroupDto } from '@/lib/groups-line-groups';
 import type { ConnectState, ProviderKind } from '@/lib/groups-provider';
 import { Modal, api, useErrorText, useToast } from './ui';
+import PairByPhone from './wa/PairByPhone';
 import MenuSelect from '@/components/ui/MenuSelect';
 import { LINE_COLORS } from '@/lib/line-colors';
 import LineDot from './LineDot';
@@ -1193,6 +1194,14 @@ function ConnectModal({
               </button>
             )}
             {managed && <p className="ui-help gr-qr-note">{t('numbers.managedTips')}</p>}
+            {number && (
+              <PairByPhone
+                request={async (phone) => {
+                  const r = await api<{ code: string }>(`/api/groups/numbers/${number.id}/connect`, { body: { action: 'pair', phone } });
+                  return r.data ? { code: r.data.code } : { error: r.error ?? 'generic' };
+                }}
+              />
+            )}
           </div>
         ) : state.status === 'disconnected' || state.status === 'error' ? (
           <div className="ui-fields">

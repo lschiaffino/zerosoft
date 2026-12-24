@@ -10,6 +10,7 @@ import '@/styles/inbox.css';
 // La cara de WhatsApp Web: la de Groups (fondos, burbujas, media, visor) y lo propio de Inbox encima.
 import '@/styles/groups.css';
 import '@/styles/groups-wa.css';
+import '@/styles/wa-pairing.css';
 import '@/styles/wa-auto-replies.css';
 import '@/styles/wa-starred.css';
 import '@/styles/wa-mark-all-read.css';
