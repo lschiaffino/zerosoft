@@ -24,7 +24,7 @@ const parity: ProductParity = {
       id: 'basic-blocks',
       area: 'editing',
       label: { en: 'Text, headings, lists, to-dos, quotes, code, divider', es: 'Texto, títulos, listas, to-dos, citas, código, divisor', pt: 'Texto, títulos, listas, to-dos, citações, código, divisor' },
-      detail: { en: 'Headings H1 to H3; lists nest with Tab and change marker by level (1. a. i.); code blocks with a language and a copy button, without syntax colors; a Mermaid code block shows its diagram', es: 'Títulos H1 a H3; las listas se anidan con Tab y cambian de marca por nivel (1. a. i.); bloques de código con lenguaje y botón de copiar, sin colores de sintaxis; un bloque en Mermaid muestra su diagrama', pt: 'Títulos H1 a H3; as listas se aninham com Tab e mudam de marcador por nível (1. a. i.); blocos de código com linguagem e botão de copiar, sem cores de sintaxe; um bloco em Mermaid mostra seu diagrama' },
+      detail: { en: 'Headings H1 to H3; lists nest with Tab and change marker by level (1. a. i.); code blocks with a language, a copy button and syntax colors for some 20 languages (a small tokenizer of our own: fewer languages and coarser colors than Notion); a Mermaid code block shows its diagram', es: 'Títulos H1 a H3; las listas se anidan con Tab y cambian de marca por nivel (1. a. i.); bloques de código con lenguaje, botón de copiar y colores de sintaxis para unos 20 lenguajes (un tokenizador propio y chico: menos lenguajes y colores más gruesos que Notion); un bloque en Mermaid muestra su diagrama', pt: 'Títulos H1 a H3; as listas se aninham com Tab e mudam de marcador por nível (1. a. i.); blocos de código com linguagem, botão de copiar e cores de sintaxe para umas 20 linguagens (um tokenizador próprio e pequeno: menos linguagens e cores mais grossas que o Notion); um bloco em Mermaid mostra seu diagrama' },
       status: 'have',
       competitorHas: true,
       weight: 2,
@@ -53,6 +53,14 @@ const parity: ProductParity = {
       status: 'have',
       competitorHas: true,
       weight: 2,
+    },
+    {
+      id: 'keyboard-shortcuts',
+      area: 'editing',
+      label: { en: 'Keyboard shortcuts for formatting and block types, and emoji by name', es: 'Atajos de teclado para formato y tipos de bloque, y emojis por nombre', pt: 'Atalhos de teclado para formatação e tipos de bloco, e emojis pelo nome' },
+      detail: { en: 'Cmd/Ctrl+B, I, U, E (code), Shift+S (strikethrough), Shift+H (highlight) and K (link); Cmd+Option+0 to 9 (Ctrl+Shift on Windows and Linux) turns the block into text, a heading, a to-do, a list, a toggle or code, and 9 creates a subpage; :name lists emoji and :name: writes one, from a set of about 200 with names in English, Spanish and Portuguese. Notion has the full emoji set', es: 'Cmd/Ctrl+B, I, U, E (código), Shift+S (tachado), Shift+H (resaltado) y K (link); Cmd+Opción+0 a 9 (Ctrl+Shift en Windows y Linux) convierte el bloque en texto, un título, un to-do, una lista, un toggle o código, y el 9 crea una subpágina; :nombre lista emojis y :nombre: escribe uno, de un conjunto de unos 200 con nombres en español, inglés y portugués. Notion tiene todos los emojis', pt: 'Cmd/Ctrl+B, I, U, E (código), Shift+S (riscado), Shift+H (destaque) e K (link); Cmd+Option+0 a 9 (Ctrl+Shift no Windows e no Linux) converte o bloco em texto, um título, um to-do, uma lista, um toggle ou código, e o 9 cria uma subpágina; :nome lista emojis e :nome: escreve um, de um conjunto de uns 200 com nomes em português, espanhol e inglês. O Notion tem todos os emojis' },
+      status: 'partial',
+      competitorHas: true,
     },
     {
       id: 'simple-table',

@@ -1828,7 +1828,8 @@
         "digest": "el resumen semanal",
         "dailyBrief": "el email del resumen del día",
         "crmDashboard": "los envíos programados de este dashboard",
-        "trackUpdates": "el email del resumen de updates de Track"
+        "trackUpdates": "el email del resumen de updates de Track",
+        "socialReport": "este reporte programado de Social"
       }
     }
   },

@@ -26,7 +26,8 @@
   },
   "agent": {
     "claude-code": "Claude Code",
-    "codex": "Codex"
+    "codex": "Codex",
+    "gemini": "Gemini CLI"
   },
   "time": {
     "now": "recién",
@@ -82,7 +83,7 @@
       "ok": "Este servidor puede arrancar una VM por tarea.",
       "fake": "Modo de prueba: las tareas corren un agente de ejemplo que edita el README, sin red.",
       "sandbox": "Este servidor no tiene acceso a Vercel Sandbox (tiene que correr en Vercel, o tener VERCEL_TOKEN, VERCEL_TEAM_ID y VERCEL_PROJECT_ID).",
-      "agent_key": "Todavía no hay clave del modelo para los agentes. Dueñas y admins pueden guardar la clave propia del workspace abajo, o quien corre el servidor configura CREW_ANTHROPIC_API_KEY (Claude Code) o CREW_OPENAI_API_KEY (Codex), una clave solo para Crew.",
+      "agent_key": "Todavía no hay clave del modelo para los agentes. Dueñas y admins pueden guardar la clave propia del workspace abajo, o quien corre el servidor configura CREW_ANTHROPIC_API_KEY (Claude Code), CREW_OPENAI_API_KEY (Codex) o CREW_GEMINI_API_KEY (Gemini CLI), una clave solo para Crew.",
       "ownKey": "Las tareas usan la clave propia del modelo de este workspace."
     }
   },
@@ -265,7 +266,8 @@
     "descReadOnly": "Dueñas y admins del workspace pueden guardar su clave propia del modelo. Las tareas pasan a correr con ella en lugar de la del servidor.",
     "provider": {
       "anthropic": "Anthropic (Claude Code)",
-      "openai": "OpenAI (Codex)"
+      "openai": "OpenAI (Codex)",
+      "google": "Google (Gemini CLI)"
     },
     "none": "Sin clave: las tareas usan la del servidor",
     "set": "Clave terminada en {hint}, guardada {when} por {name}",
@@ -282,7 +284,7 @@
   },
   "spend": {
     "title": "Tope de gasto",
-    "desc": "Lo que gastaron los agentes de este workspace este mes, contando cada tarea y cada seguimiento. Con un tope mensual, al llegar no arranca ninguna tarea ni seguimiento nuevo, y una corrida de Claude Code se corta cuando usa lo que queda. Codex solo informa tokens, así que su costo es una estimación.",
+    "desc": "Lo que gastaron los agentes de este workspace este mes, contando cada tarea y cada seguimiento. Con un tope mensual, al llegar no arranca ninguna tarea ni seguimiento nuevo, y una corrida de Claude Code se corta cuando usa lo que queda. Codex y Gemini CLI solo informan tokens, así que su costo es una estimación.",
     "descReadOnly": "Lo que gastaron los agentes de este workspace este mes. Dueñas y admins pueden poner un tope mensual.",
     "month": "Este mes (UTC)",
     "spentNoLimit": "{spent} gastados, sin tope",
@@ -355,12 +357,16 @@
   "model": {
     "label": {
       "claude-code": "Modelo",
-      "codex": "Razonamiento"
+      "codex": "Razonamiento",
+      "gemini": "Modelo"
     },
     "default": "El del agente",
     "opus": "Opus",
     "sonnet": "Sonnet",
     "haiku": "Haiku",
+    "pro": "Pro",
+    "flash": "Flash",
+    "flash-lite": "Flash-Lite",
     "low": "Bajo",
     "medium": "Medio",
     "high": "Alto",

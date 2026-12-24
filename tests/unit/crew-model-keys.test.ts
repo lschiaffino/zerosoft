@@ -37,6 +37,7 @@ describe('Crew: corredor con la clave del workspace', () => {
     vi.stubEnv('VERCEL', '1');
     vi.stubEnv('CREW_ANTHROPIC_API_KEY', '');
     vi.stubEnv('CREW_OPENAI_API_KEY', '');
+    vi.stubEnv('CREW_GEMINI_API_KEY', '');
     expect(runnerState().missing).toEqual(['agent_key']);
     const own = runnerState({ openai: OAI });
     expect(own).toEqual({ ready: true, fake: false, missing: [], agents: ['codex'], workspaceKeys: ['openai'] });
@@ -72,6 +73,7 @@ describe('Crew: claves del workspace', () => {
     expect(seen.keys).toEqual([
       expect.objectContaining({ provider: 'anthropic', set: true, hint: '1234' }),
       expect.objectContaining({ provider: 'openai', set: false, hint: '' }),
+      expect.objectContaining({ provider: 'google', set: false, hint: '' }),
     ]);
     expect(JSON.stringify(seen)).not.toContain(ANT);
 

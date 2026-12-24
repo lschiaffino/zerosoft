@@ -288,6 +288,50 @@ test('modelo por tarea: se elige al crear, se ve en la tarea y se cambia en un s
   await check(page, 'crew model 390', { tap: true });
 });
 
+test('Gemini CLI: se elige al crear con su modelo, corre y su clave de Google aparece en ajustes', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  await page.goto('/en/app/crew?new=1', { waitUntil: 'networkidle' });
+  const dialog = page.getByTestId('crew-new-dialog');
+  await expect(dialog).toBeVisible();
+  await page.getByTestId('crew-repo').selectOption('acme/web');
+  await page.getByTestId('crew-agent').selectOption('gemini');
+  // Sus modelos, y ninguno de los otros agentes.
+  const model = page.getByTestId('crew-model');
+  await expect(model).toHaveValue('');
+  for (const m of ['pro', 'flash', 'flash-lite']) await expect(model.locator(`option[value="${m}"]`)).toHaveCount(1);
+  await expect(model.locator('option[value="opus"]')).toHaveCount(0);
+  await expect(model.locator('option[value="high"]')).toHaveCount(0);
+  await model.selectOption('flash');
+  await dialog.locator('input[name="title"]').fill(`Crew gemini ${uid()}`);
+  await page.getByTestId('crew-prompt').fill('Add a getting started section to the README.');
+  await page.getByTestId('crew-start').click();
+  await expect(page).toHaveURL(/\/app\/crew\/t\/[0-9a-f-]{36}$/);
+  const id = page.url().split('/').pop()!;
+  await expect(page.getByTestId('crew-task-agent')).toHaveAttribute('data-agent', 'gemini');
+  await expect(page.getByTestId('crew-task-model')).toHaveAttribute('data-model', 'flash');
+  await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+  await expect(page.getByTestId('crew-task-cost')).toBeVisible();
+  const seen = await ok<{ task: { agent: string; model: string; cost: { estimated: boolean; usd: number } } }>(page.request.get(`/api/crew/tasks/${id}`));
+  expect(seen.task).toMatchObject({ agent: 'gemini', model: 'flash', cost: { estimated: true } });
+  expect(seen.task.cost.usd).toBeGreaterThan(0);
+  // El seguimiento arranca con el modelo de la tarea.
+  await expect(page.getByTestId('crew-follow-up-model')).toHaveValue('flash');
+
+  // Un modelo de otro agente no se acepta con Gemini.
+  expect((await page.request.post('/api/crew/tasks', { data: { repo: 'acme/web', prompt: 'x', agent: 'gemini', model: 'opus' } })).status()).toBe(400);
+
+  // En ajustes, la fila de la clave de Google, sin clave; una clave de otro proveedor no se guarda.
+  await page.goto('/en/app/crew/settings', { waitUntil: 'networkidle' });
+  const row = page.locator('[data-testid="crew-model-key"][data-provider="google"]');
+  await expect(row).toHaveAttribute('data-set', 'false');
+  const bad = await page.request.put('/api/crew/model-keys', { data: { provider: 'google', key: 'sk-proj-not-a-google-key-123456789' } });
+  expect(bad.status()).toBe(400);
+  await page.setViewportSize(PHONE);
+  await settle(page);
+  await check(page, 'crew gemini settings 390', { tap: true });
+});
+
 test('notas en líneas del diff: se guardan, se editan y salen al agente con el seguimiento', async ({ page }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);

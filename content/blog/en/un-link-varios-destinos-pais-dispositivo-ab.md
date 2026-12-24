@@ -3,6 +3,7 @@ title: "One link, several destinations: country, device and A/B tests"
 description: "How to send each visitor to the right place with a single short link: country and device rules, weighted A/B tests and app deep links, plus the exact order Link resolves them in."
 date: "2026-10-24"
 author: "zerosoft"
+updated: "2026-12-24"
 tags: ["link", "routing", "ab-testing"]
 ---
 
@@ -60,7 +61,7 @@ You want people opening the link on a phone to enter the app and everyone else t
 
 With a custom scheme (`myapp://`), Link serves a minimal page that tries to open the app and, if nothing happens within a second and a half, redirects to the fallback. With an `https` universal link the redirect is direct and the operating system decides whether to open the app.
 
-What it does not do yet: deferred deep linking. If the person lacks the app, they go to the store, but after installing they do not return on their own to the product they tapped. That needs an SDK inside the app and we do not have one.
+Deferred deep linking (returning to the tapped product after installing the app) does exist, but it needs a call from your app: we explain it in [replacing Firebase Dynamic Links](/blog/alternativa-a-firebase-dynamic-links-con-deep-links-diferidos). We do not have our own SDK yet.
 
 Another caveat the panel states: iPads running Safari identify as Mac, so they get the desktop destination.
 

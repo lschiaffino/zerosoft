@@ -9,7 +9,20 @@
     "tasks": "Tasks",
     "templates": "Templates",
     "contacts": "Contacts",
-    "drafts": "Drafts"
+    "drafts": "Drafts",
+    "sent": "Sent"
+  },
+  "sent": {
+    "pageTitle": "Sent",
+    "desc": "Chats where you wrote from zerosoft, newest message first. Bulk sends, the AI and messages sent from the phone are not listed.",
+    "you": "You:",
+    "attachment": "Attachment",
+    "awaitingReply": "Awaiting reply",
+    "openLabel": "Open the chat with {name}",
+    "error": "Could not load the chats you wrote in.",
+    "emptyTitle": "Nothing sent yet",
+    "emptyBody": "The chats where you write show up here, newest first, so you can follow up.",
+    "emptyAction": "Go to chats"
   },
   "drafts": {
     "pageTitle": "Drafts",
@@ -1424,12 +1437,25 @@
     "exampleVar": "company",
     "exampleSuffix": "Support"
   },
+  "cover": {
+    "label": "How {name} organizes it",
+    "enter": "View as {name} organizes it",
+    "exit": "Back to my own setup",
+    "banner": "You are viewing this line the way {name} organizes it today: their lists and folders, read-only. To filter, move or edit your own way, make your copy: {name}'s setup stays as it is.",
+    "views": "{name}'s lists",
+    "folders": "{name}'s folders",
+    "readOnly": "{name}'s list, read-only.",
+    "copy": "Copy to my lists",
+    "copied": "Copied {name} to your lists.",
+    "copyAll": "Make my own copy to change it",
+    "copiedAll": "Your copy of {name}'s setup is ready: {lists, plural, =0 {no new lists} one {# list} other {# lists}} and {folders, plural, =0 {no folders} one {# folder} other {# folders}}. They are yours: change anything, {name}'s setup stays as it is."
+  },
   "lists": {
     "sidebar": "Saved lists",
     "pick": "Saved list",
     "allChats": "All chats",
     "sharedTag": "Shared with the team",
-    "privateTag": "Only you",
+    "privateTag": "Private",
     "saveChanges": "Save changes",
     "rename": "Rename",
     "moreFilters": "More filters",
@@ -1447,7 +1473,7 @@
     "name": "List name",
     "namePlaceholder": "Pro clients waiting",
     "shared": "Share with the team",
-    "saveHelp": "Saves the search and every filter that is on right now. The list shows in the sidebar and in ⌘K, and works as a broadcast audience.",
+    "saveHelp": "Saves the search and every filter that is on right now. The list shows in the sidebar and in ⌘K, and works as a broadcast audience. If a line is in your name, people with access to that line can see your private lists that are not about another line, to cover for you, without changing them.",
     "broadcast": "Broadcast"
   },
   "tasks": {
@@ -1916,6 +1942,19 @@
     "action": "Go to inbox"
   },
   "wa": {
+    "tone": {
+      "label": "Notification tone",
+      "help": "Plays when a message arrives here with the tab in the background. Only in this browser.",
+      "mutedHelp": "This chat is muted: it does not play until you unmute it.",
+      "tones": {
+        "default": "Default",
+        "chime": "Chime",
+        "pop": "Pop",
+        "bell": "Bell",
+        "ping": "Ping",
+        "none": "None (no sound, not muted)"
+      }
+    },
     "exports": {
       "title": "Scheduled exports",
       "introLines": "A CSV of chats, tickets or tasks by email every day, week or month. Each person gets what they can see in Lines when it goes out.",

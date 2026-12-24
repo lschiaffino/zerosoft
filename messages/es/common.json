@@ -362,7 +362,7 @@
       "desc": "Registrá horas con cronómetro o a mano, por proyecto y tarea, y sacá reportes de horas y montos facturables por cliente."
     },
     "crew": {
-      "desc": "Dale tareas a Claude Code o Codex sobre tus repositorios de GitHub: cada una corre en su propia VM y su propia rama, con terminal en vivo, el diff y un pull request."
+      "desc": "Dale tareas a Claude Code, Codex o Gemini CLI sobre tus repositorios de GitHub: cada una corre en su propia VM y su propia rama, con terminal en vivo, el diff y un pull request."
     }
   },
   "model": {

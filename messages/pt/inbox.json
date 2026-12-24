@@ -1171,6 +1171,17 @@
     "deleted": "Esta mensagem foi apagada.",
     "attachment": "Anexo: {name}",
     "revoked": "{name} parou de compartilhar esta conversa com você.",
-    "attachmentTooBig": "{size} · grande demais para abrir aqui, peça para {name}"
+    "attachmentTooBig": "{size} · grande demais para abrir aqui, peça para {name}",
+    "ownerOrderOn": "Ver como organiza quem compartilhou",
+    "ownerOrderOff": "Voltar para a minha ordem",
+    "ownerOrderHelp": "Primeiro o que cada pessoa tem fixado, com a pasta onde guardou. Só das conversas que ela compartilhou com você.",
+    "ownerPinned": "Fixado por {name}",
+    "ownerFolders": "{n, plural, one {Pasta} other {Pastas}}: {names}",
+    "ownerCopy": "Copiar para a minha ordem para mudar",
+    "ownerCopied": "Pronto: a sua ordem ficou igual à de quem compartilhou. Mude quando quiser, a dela não é alterada.",
+    "pinMine": "Fixar {name} na minha ordem",
+    "unpinMine": "Soltar {name} da minha ordem",
+    "pinMineShort": "Fixar para mim",
+    "unpinMineShort": "Soltar"
   }
 }

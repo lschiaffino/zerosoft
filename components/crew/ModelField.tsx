@@ -5,7 +5,8 @@ import { useTranslations } from 'next-intl';
 import { CREW_MODEL_CHOICES, type CrewAgent, type CrewModel } from '@/lib/crew/types';
 
 /**
- * El modelo de la tarea: con Claude Code, Opus, Sonnet o Haiku; con Codex, el nivel de razonamiento. La primera
+ * El modelo de la tarea: con Claude Code, Opus, Sonnet o Haiku; con Gemini CLI, Pro, Flash o Flash-Lite; con Codex, el
+ * nivel de razonamiento. La primera
  * opción ('') deja el que traiga el agente.
  */
 export function ModelField({ agent, value, onChange, testId, disabled }: { agent: CrewAgent; value: CrewModel; onChange: (v: CrewModel) => void; testId: string; disabled?: boolean }) {
