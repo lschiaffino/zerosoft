@@ -93,6 +93,8 @@ export const sendCrmEmailSchema = z.object({
   body: longText,
   /** Agrega la firma de quien envía (CRM › Ajustes › Integraciones › Firma de email). */
   signature: z.boolean().optional(),
+  /** Archivos del registro para adjuntar: ids de su tarjeta Archivos (hasta 10, 15 MB en total). */
+  attachments: z.array(id).max(10).optional(),
   /** Tracking de aperturas/clicks para este email (default: setting del workspace). */
   tracking: z.boolean().optional(),
   /** Responder dentro de un thread existente (thread id del timeline). */
