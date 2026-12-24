@@ -139,6 +139,8 @@ import DocsBlockMenu from './DocsBlockMenu';
 import DbRowPanel, { type DbRowPanelMode } from './database/DbRowPanel';
 import { rememberUploadPreview, rememberUploadSize, uploadPreview } from './DocsEditorImage';
 import DocsEditorPlugins, { type DocsPluginApi, type DocsPluginHandle } from './DocsEditorPlugins';
+import EmojiShortcodePopover from './EmojiShortcodePopover';
+import { emojiSuggestions, matchEmojiQuery, matchEmojiShortcode, TURN_INTO_KEYS, turnIntoDigit, turnIntoShortcut } from '@/lib/docs-shortcuts';
 
 /** Lo que el servidor fusionó (una automatización, una base, otra pestaña): se suma a lo que hay en pantalla. */
 export interface DocsRemoteMerge {
@@ -400,6 +402,11 @@ function commandIcon(cmd: { type: DocsBlockType; special?: CommandSpecial }): Do
   return BLOCK_ICONS[cmd.type];
 }
 
+/** Cómo se nombran las teclas en los atajos que se muestran (⌘ en Mac, Ctrl en el resto). */
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const MOD_KEY = IS_MAC ? '⌘' : 'Ctrl+';
+const SHIFT_KEY = IS_MAC ? '⇧' : 'Shift+';
+
 const LIST_TYPES: DocsBlockType[] = ['bulleted_list_item', 'numbered_list_item', 'todo'];
 /** Bloques donde los atajos Markdown del principio cambian el tipo (como en Notion). */
 const MD_PREFIX_TYPES = new Set<DocsBlockType>(['paragraph', 'bulleted_list_item', 'numbered_list_item', 'todo', 'toggle', 'heading', 'quote', 'callout']);
@@ -616,6 +623,8 @@ export default function DocsEditor({
   } | null>(null);
   /** Rect del caret donde se abrió el trigger activo (ancla de los menús flotantes). */
   const [caretMenuPos, setCaretMenuPos] = useState<CaretMenuPos | null>(null);
+  /** `:nombre` en curso: la lista de emojis por nombre (rango plano de lo tipeado, con los dos puntos). */
+  const [emojiPick, setEmojiPick] = useState<{ index: number; query: string; start: number; end: number } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -2055,6 +2064,7 @@ export default function DocsEditor({
       setSlash(null);
       setMention(null);
       setUserMention(null);
+      setEmojiPick(null);
       pendingCaret.current = { index, offset: caretOffset };
       setFocusIndex(index);
       setFocusTick((v) => v + 1);
@@ -2760,8 +2770,44 @@ export default function DocsEditor({
       // browser aplicaría <b>/<i> con execCommand: se previene y se usa el
       // modelo HTML-lite. Nunca dentro de bloques de código.
       const meta = e.metaKey || e.ctrlKey;
+      // Convertir el bloque con un número, como en Notion: Cmd+Opt+0…8 (Ctrl+Shift+0…8 en Windows y Linux).
+      const turnDigit = isEditable && isTextBlockType(block.type) ? turnIntoDigit(e) : null;
+      if (turnDigit !== null) {
+        // El 9 crea una subpágina (como `/página`): no convierte el bloque.
+        if (TURN_INTO_KEYS[turnDigit] === 'subpage') {
+          e.preventDefault();
+          if (onCreateSubpage) applyCommand(index, { type: 'paragraph', special: 'subpage' });
+          return;
+        }
+        const cmd = TURN_INTO_COMMANDS.find((c) => c.key === TURN_INTO_KEYS[turnDigit]);
+        if (cmd) {
+          e.preventDefault();
+          const same = block.type === cmd.type && (block.level ?? undefined) === (cmd.level ?? undefined) && Boolean(block.toggle) === Boolean(cmd.toggle);
+          if (!same) convertBlock(index, cmd.type, cmd.level, undefined, getCaretOffset(el), { toggle: cmd.toggle });
+          return;
+        }
+      }
       if (meta && isEditable && block.type !== 'code' && isTextBlockType(block.type)) {
         const key = e.key.toLowerCase();
+        // Código en línea (Cmd/Ctrl+E), tachado (Cmd/Ctrl+Shift+S como Notion, o +Shift+X como Google
+        // Docs) y resaltado (Cmd/Ctrl+Shift+H): sobre la selección, y se sacan con el mismo atajo.
+        const inlineTag: DocsMarkTag | null =
+          !e.altKey && !e.shiftKey && key === 'e' ? 'code' : !e.altKey && e.shiftKey && (key === 's' || key === 'x') ? 's' : null;
+        if (inlineTag) {
+          e.preventDefault();
+          const offsets = getSelectionOffsets(el);
+          if (offsets && offsets.end > offsets.start) applyMark(index, offsets.start, offsets.end, inlineTag);
+          return;
+        }
+        if (!e.altKey && e.shiftKey && key === 'h') {
+          e.preventDefault();
+          const offsets = getSelectionOffsets(el);
+          if (offsets && offsets.end > offsets.start) {
+            const painted = applyColor(block.content, offsets.start, offsets.end, 'yellow_bg');
+            applyInlineColor(index, offsets.start, offsets.end, painted === block.content ? null : 'yellow_bg');
+          }
+          return;
+        }
         if (key === 'b' || key === 'i' || key === 'u') {
           // preventDefault aun con selección colapsada: si no, el browser
           // activa bold/italic por execCommand e inyecta <b>/<i> al tipear.
@@ -2965,6 +3011,7 @@ export default function DocsEditor({
       deleteBlocks,
       editBlock,
       applyMark,
+      applyInlineColor,
       openLinkDialog,
       mention,
       userMention,
@@ -2976,6 +3023,7 @@ export default function DocsEditor({
       duplicateBlocks,
       indentBlocks,
       updateBlock,
+      onCreateSubpage,
     ],
   );
 
@@ -3055,6 +3103,26 @@ export default function DocsEditor({
         setFocusTick((v) => v + 1);
         closeSlash();
         return;
+      }
+
+      // `:nombre:` cerrado: queda el emoji de ese nombre. `:nombre` abierto: la lista de emojis.
+      const shortcode = !isCode ? matchEmojiShortcode(beforeCaret) : null;
+      if (shortcode) {
+        const [before, after] = splitHtmlAt(removeHtmlRange(text, shortcode.start, caret), shortcode.start);
+        updateBlock(index, { content: `${before}${shortcode.emoji}${after}` });
+        pendingCaret.current = { index, offset: shortcode.start + shortcode.emoji.length };
+        setFocusTick((v) => v + 1);
+        setEmojiPick(null);
+        closeSlash();
+        return;
+      }
+      const emojiQuery = !isCode ? matchEmojiQuery(beforeCaret) : null;
+      if (emojiQuery && emojiSuggestions(emojiQuery.query, 1).length > 0) {
+        setEmojiPick({ index, query: emojiQuery.query, start: emojiQuery.start, end: caret });
+        const pos = readCaretMenuPos(index);
+        if (pos) setCaretMenuPos(pos);
+      } else {
+        setEmojiPick(null);
       }
 
       // `[[query`: la query no cruza '[' ni ']' (otro '[[' reinicia el trigger).
@@ -3229,6 +3297,30 @@ export default function DocsEditor({
     setMention(null);
     setUserMention(null);
   }, []);
+
+  /** Se eligió un emoji de la lista de `:nombre`: reemplaza lo tipeado (con los dos puntos). */
+  const onSelectEmoji = useCallback(
+    (emoji: string) => {
+      if (!emojiPick) return;
+      const { index, start, end } = emojiPick;
+      const block = blocks[index];
+      setEmojiPick(null);
+      if (!block) return;
+      const [before, after] = splitHtmlAt(removeHtmlRange(block.content, start, end), start);
+      updateBlock(index, { content: `${before}${emoji}${after}` });
+      pendingCaret.current = { index, offset: start + emoji.length };
+      setFocusIndex(index);
+      setFocusTick((v) => v + 1);
+    },
+    [emojiPick, blocks, updateBlock],
+  );
+  const closeEmojiPick = useCallback(() => setEmojiPick(null), []);
+  /** El cursor sigue justo después del `:nombre` (si se movió, la lista no tiene que tomar el Enter). */
+  const emojiStillThere = useCallback(() => {
+    if (!emojiPick) return false;
+    const el = blockRefs.current[emojiPick.index];
+    return Boolean(el && document.activeElement === el && getCaretOffset(el) === emojiPick.end);
+  }, [emojiPick]);
 
   const onSelectMention = useCallback(
     (selected: PageLinkCandidate) => {
@@ -4990,6 +5082,8 @@ export default function DocsEditor({
               {cmd.shortcut && (
                 <span className="docs-command-shortcut">{cmd.shortcut}</span>
               )}
+              {/* La subpágina no tiene atajo Markdown: se muestra el del teclado. */}
+              {cmd.special === 'subpage' && <span className="docs-command-shortcut">{turnIntoShortcut('subpage', IS_MAC)}</span>}
             </button>
             </Fragment>
           ))}
@@ -5015,6 +5109,20 @@ export default function DocsEditor({
         />,
         document.body,
       )}
+
+      {emojiPick &&
+        focusIndex === emojiPick.index &&
+        caretMenuPos &&
+        createPortal(
+          <EmojiShortcodePopover
+            query={emojiPick.query}
+            style={caretMenuStyle(caretMenuPos, 240, 300)}
+            onSelect={onSelectEmoji}
+            onClose={closeEmojiPick}
+            stillThere={emojiStillThere}
+          />,
+          document.body,
+        )}
 
       {userMention &&
         focusIndex === userMention.index &&
@@ -5137,6 +5245,7 @@ export default function DocsEditor({
                       <DocsGlyph name={BLOCK_ICONS[cmd.type]} size={14} />
                     </span>
                     <span className="docs-command-label">{t(`editor.commands.${cmd.key}`)}</span>
+                    {turnIntoShortcut(cmd.key, IS_MAC) && <span className="docs-bmenu-kbd">{turnIntoShortcut(cmd.key, IS_MAC)}</span>}
                   </button>
                 ))}
               </span>
@@ -5146,7 +5255,7 @@ export default function DocsEditor({
           <button
             type="button"
             className={`docs-format-btn${markActive('strong') ? ' active' : ''}`}
-            title={t('editor.format.bold')}
+            title={`${t('editor.format.bold')} (${MOD_KEY}B)`}
             aria-label={t('editor.format.bold')}
             onClick={() => applyMark(toolbar.index, toolbar.start, toolbar.end, 'strong')}
           >
@@ -5155,7 +5264,7 @@ export default function DocsEditor({
           <button
             type="button"
             className={`docs-format-btn${markActive('em') ? ' active' : ''}`}
-            title={t('editor.format.italic')}
+            title={`${t('editor.format.italic')} (${MOD_KEY}I)`}
             aria-label={t('editor.format.italic')}
             onClick={() => applyMark(toolbar.index, toolbar.start, toolbar.end, 'em')}
           >
@@ -5164,7 +5273,7 @@ export default function DocsEditor({
           <button
             type="button"
             className={`docs-format-btn${markActive('u') ? ' active' : ''}`}
-            title={t('editor.format.underline')}
+            title={`${t('editor.format.underline')} (${MOD_KEY}U)`}
             aria-label={t('editor.format.underline')}
             onClick={() => applyMark(toolbar.index, toolbar.start, toolbar.end, 'u')}
           >
@@ -5173,7 +5282,7 @@ export default function DocsEditor({
           <button
             type="button"
             className={`docs-format-btn${markActive('s') ? ' active' : ''}`}
-            title={t('editor.format.strikethrough')}
+            title={`${t('editor.format.strikethrough')} (${MOD_KEY}${SHIFT_KEY}S)`}
             aria-label={t('editor.format.strikethrough')}
             onClick={() => applyMark(toolbar.index, toolbar.start, toolbar.end, 's')}
           >
@@ -5182,7 +5291,7 @@ export default function DocsEditor({
           <button
             type="button"
             className={`docs-format-btn docs-format-btn-mono${markActive('code') ? ' active' : ''}`}
-            title={t('editor.format.code')}
+            title={`${t('editor.format.code')} (${MOD_KEY}E)`}
             aria-label={t('editor.format.code')}
             onClick={() => applyMark(toolbar.index, toolbar.start, toolbar.end, 'code')}
           >

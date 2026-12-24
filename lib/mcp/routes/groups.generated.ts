@@ -19,6 +19,7 @@ import * as r_groups_chats_id_translate_a5b7ef from "@/app/api/groups/chats/[id]
 import * as r_groups_chats_id_viewers_3c4d09 from "@/lib/routes/groups/chats/[id]/viewers/route";
 import * as r_groups_chats_bulk_c964fc from "@/app/api/groups/chats/bulk/route";
 import * as r_groups_contacts_9f4855 from "@/app/api/groups/contacts/route";
+import * as r_groups_cover_d82566 from "@/app/api/groups/cover/route";
 import * as r_groups_create_d5726a from "@/app/api/groups/create/route";
 import * as r_groups_export_a5d057 from "@/app/api/groups/export/route";
 import * as r_groups_folders_71d524 from "@/app/api/groups/folders/route";
@@ -101,6 +102,7 @@ export const routes: Record<string, unknown> = {
   "/api/groups/chats/[id]/viewers": r_groups_chats_id_viewers_3c4d09,
   "/api/groups/chats/bulk": r_groups_chats_bulk_c964fc,
   "/api/groups/contacts": r_groups_contacts_9f4855,
+  "/api/groups/cover": r_groups_cover_d82566,
   "/api/groups/create": r_groups_create_d5726a,
   "/api/groups/export": r_groups_export_a5d057,
   "/api/groups/folders": r_groups_folders_71d524,

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { iJson, parseBody, withOwnerWs } from '@/lib/inbox/http';
-import { addComment, deleteComment, MAX_COMMENT, MAX_SHARES, setShareReply, shareThread, sharedThreadView, sharedWithMe, threadTeam, threadViewersBeat, unshareThread } from '@/lib/inbox/team';
+import { copyOwnerOrder, pinSharedForMe, addComment, deleteComment, MAX_COMMENT, MAX_SHARES, setShareReply, shareThread, sharedThreadView, sharedWithMe, threadTeam, threadViewersBeat, unshareThread } from '@/lib/inbox/team';
 import { discardTeamDraft, saveTeamDraft, sendTeamDraft, teamReply } from '@/lib/inbox/team-drafts';
 import { LIMITS } from '@/lib/inbox/types';
 import { limitWrites } from '@/lib/write-limit';
@@ -56,6 +56,8 @@ const bodySchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('sendDraft'), id, body: z.string().min(1).max(LIMITS.message).optional(), clientId: z.string().min(1).max(100).optional() }),
   z.object({ op: z.literal('viewing'), thread: id, typing: z.boolean().optional() }),
   z.object({ op: z.literal('leave'), thread: id }),
+  z.object({ op: z.literal('pinMine'), thread: id, pinned: z.boolean() }),
+  z.object({ op: z.literal('copyOwnerOrder') }),
 ]);
 
 export async function POST(req: Request) {
@@ -77,6 +79,13 @@ export async function POST(req: Request) {
       case 'unshare':
         await unshareThread(me, body.thread, body.userId);
         return iJson({ ok: true });
+      case 'pinMine':
+        // El orden propio de Compartidos conmigo: solo la fila de quien pide; nada de la dueña.
+        await pinSharedForMe(me, body.thread, body.pinned);
+        return iJson({ shared: await sharedWithMe(me) });
+      case 'copyOwnerOrder':
+        await copyOwnerOrder(me);
+        return iJson({ shared: await sharedWithMe(me) });
       case 'comment':
         return iJson({ comment: await addComment(me, body.thread, body.body) }, 201);
       case 'deleteComment':

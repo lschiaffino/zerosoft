@@ -7,6 +7,7 @@
  * servidor: lo importan también los componentes.
  */
 import type { TrackIssueWithStatus } from './track-data';
+import { FOCUS_KEYS, focusKey } from './track-focus';
 
 // ---------- Display properties ----------
 
@@ -205,6 +206,8 @@ export const ISSUE_GROUPS = ['none', 'status', 'assignee', 'priority', 'cycle', 
 export const PLAN_ISSUE_GROUPS = ['none', 'status', 'assignee', 'priority', 'planMilestone', 'label', 'project'] as const;
 /** Listas de varios teams (Issues, My issues): también por project (track_plans). */
 export const WORKSPACE_ISSUE_GROUPS = ['none', 'status', 'assignee', 'priority', 'plan', 'project', 'cycle', 'label', 'release'] as const;
+/** My issues › Assigned: además, el orden de foco de Linear (lib/track-focus), que es el que abre. */
+export const MY_ISSUE_GROUPS = ['focus', ...WORKSPACE_ISSUE_GROUPS] as const;
 /**
  * Agrupados que solo tiene el tablero (como Linear): por issue padre, una
  * columna por padre con sus sub-issues. En la lista se usa "Show sub-issues".
@@ -214,6 +217,7 @@ export type IssueGroupBy =
   | (typeof ISSUE_GROUPS)[number]
   | (typeof PLAN_ISSUE_GROUPS)[number]
   | (typeof WORKSPACE_ISSUE_GROUPS)[number]
+  | (typeof MY_ISSUE_GROUPS)[number]
   | (typeof BOARD_ONLY_GROUPS)[number];
 
 /** Agrupados disponibles en el tablero (las columnas): sin "ninguno". */
@@ -260,9 +264,15 @@ type GroupableIssue = Pick<
   release_id?: string | null;
   release_name?: string | null;
   release_version?: string | null;
+  sla_due_at?: string | null;
+  blocking?: number;
+  cycle_start_at?: string | null;
+  cycle_end_at?: string | null;
 };
 
 export interface GroupContext {
+  /** Día local de quien mira (YYYY-MM-DD): el cycle en curso del orden de foco. */
+  today?: string;
   /**
    * Releases que se conocen (agrupar por release): los que no están publicados
    * son grupos aunque estén vacíos, así se les puede soltar issues, y "Sin
@@ -348,6 +358,9 @@ export function groupIssues<T extends GroupableIssue>(
 
   for (const issue of issues) {
     switch (groupBy) {
+      case 'focus':
+        add(focusKey(issue, ctx.today ?? new Date().toISOString().slice(0, 10)), { name: '' }, issue);
+        break;
       case 'status':
         add(
           issue.status_id ? (ctx.statusByName ? `${STATUS_NAME_KEY}${(issue.status_name ?? '').toLowerCase()}` : issue.status_id) : '',
@@ -396,6 +409,8 @@ export function groupIssues<T extends GroupableIssue>(
   if (!ctx.includeEmpty) out = out.filter((g) => g.issues.length > 0);
   if (groupBy === 'priority') {
     out.sort((a, b) => PRIORITY_KEYS.indexOf(a.key as never) - PRIORITY_KEYS.indexOf(b.key as never));
+  } else if (groupBy === 'focus') {
+    out.sort((a, b) => FOCUS_KEYS.indexOf(a.key as never) - FOCUS_KEYS.indexOf(b.key as never));
   } else if (groupBy === 'status' && ctx.statusByName) {
     const rank = (g: IssueGroup<T>) => {
       const i = CATEGORY_ORDER.indexOf(g.category ?? '');
@@ -465,7 +480,7 @@ export function mergeGroupOrder(visible: readonly string[], saved: readonly stri
 export function parseGroupOrder(raw: unknown): GroupOrder {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const out: GroupOrder = {};
-  const fields = new Set<string>([...ISSUE_GROUPS, ...PLAN_ISSUE_GROUPS, ...WORKSPACE_ISSUE_GROUPS, ...BOARD_ONLY_GROUPS]);
+  const fields = new Set<string>([...ISSUE_GROUPS, ...PLAN_ISSUE_GROUPS, ...WORKSPACE_ISSUE_GROUPS, ...MY_ISSUE_GROUPS, ...BOARD_ONLY_GROUPS]);
   for (const [field, list] of Object.entries(raw as Record<string, unknown>)) {
     if (!fields.has(field) || field === 'none' || !Array.isArray(list)) continue;
     const keys = [...new Set(list.filter((k): k is string => typeof k === 'string' && k.length <= 200))].slice(0, GROUP_ORDER_MAX);
@@ -501,6 +516,9 @@ export function groupPreset(groupBy: IssueGroupBy, key: string, opts: { movable?
       return key ? { statusId: key } : null;
     case 'priority':
       return (PRIORITY_KEYS as readonly string[]).includes(key) ? { priority: key as GroupPreset['priority'] } : null;
+    case 'focus':
+      // Solo "Urgent" define un valor; los demás grupos salen de varias cosas.
+      return key === 'urgent' && !opts.movable ? { priority: 'urgent' } : null;
     case 'assignee':
       return { assigneeId: key || null };
     case 'cycle':

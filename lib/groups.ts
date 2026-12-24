@@ -1007,6 +1007,11 @@ export interface ChatQuery {
   folderId?: string;
   /** Líneas de las que esta persona es dueña. */
   ownerId?: string;
+  /**
+   * Cubrir una línea: los chats de `numberId` que su dueña puso en esa carpeta personal suya. Lo arma solo
+   * ownerFolderScope (lib/groups-cover.ts), que antes mira que quien pide vea la línea; nunca sale directo del pedido.
+   */
+  ownerFolder?: { numberId: string; ownerId: string; folderId: string };
   limit?: number;
   offset?: number;
   /** Quién mira: acceso por etiqueta y teléfonos ocultos (lib/groups-access.ts). */
@@ -1218,6 +1223,11 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
       args.push(ws, me, ...scope.ids);
     }
   }
+  if (query.ownerFolder) {
+    // Solo los de esa línea: una carpeta de la dueña con chats de otras líneas no los trae.
+    where.push('c.number_id = ?', 'c.id IN (SELECT zof.chat_id FROM groups_chat_folders zof WHERE zof.user_id = ? AND zof.person_id = ? AND zof.folder_id = ?)');
+    args.push(query.ownerFolder.numberId, ws, query.ownerFolder.ownerId, query.ownerFolder.folderId);
+  }
   if (query.teamId) {
     where.push('c.assigned_team_id = ?');
     args.push(query.teamId);
@@ -1322,7 +1332,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
     const keyRef = rank ? 'sort_key' : key;
     const keyArgs = rank?.args ?? [];
     const cursor = decodeChatCursor(query.cursor);
-    const smallSet = Boolean(query.folderId && query.folderId !== 'none');
+    const smallSet = Boolean((query.folderId && query.folderId !== 'none') || query.ownerFolder);
     // Los fijados y la página van juntos (no dependen uno del otro): una ida y vuelta menos por cada lista.
     const pinnedRead = cursor || rank
       ? Promise.resolve([] as ListRow[])
