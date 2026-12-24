@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createContact } from '@/lib/crm';
+import { makeUser } from './helpers';
 import { forwardBody, forwardSubject } from '@/lib/crm-email-forward';
-import { markdownToEmailHtml, emailMarkdownToText } from '@/lib/crm-email';
+import { markdownToEmailHtml, emailMarkdownToText, listEmailThreads, sendCrmEmail } from '@/lib/crm-email';
 
 const LABELS = { header: '---------- Forwarded message ----------', from: 'From', date: 'Date', subject: 'Subject', to: 'To', cc: 'Cc' };
 
@@ -40,5 +42,26 @@ describe('reenviar un email del CRM', () => {
     expect(html).toContain('<strong>Ana</strong>');
     expect(html).toMatch(/<ul/);
     expect(forwardBody({ from: 'a', to: 'b', subject: 's', sentAt: 'd', body: 'x'.repeat(500) }, LABELS, 200).length).toBeLessThanOrEqual(200);
+  });
+});
+
+describe('un reenvío en el timeline', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('es otro hilo y su título conserva el Fwd:; el de una respuesta sigue sin el Re:', async () => {
+    const u = await makeUser('fwd-thread');
+    const c = await createContact(u.id, { email: 'a@client.test' });
+    const send = (subject: string, to: string) =>
+      sendCrmEmail(u.id, { senderId: u.id, senderEmail: u.email, contactId: c.id, to, subject, body: 'x', tracking: false });
+    expect((await send('Plan', 'a@client.test')).ok).toBe(true);
+    expect((await send('Fwd: Plan', 'boss@client.test')).ok).toBe(true);
+    expect((await send('Re: Budget', 'a@client.test')).ok).toBe(true);
+    const subjects = (await listEmailThreads(u.id, { contactId: c.id })).threads.map((t) => t.subject).sort();
+    expect(subjects).toEqual(['Budget', 'Fwd: Plan', 'Plan']);
   });
 });
