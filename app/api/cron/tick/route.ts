@@ -57,6 +57,7 @@ import { syncAllInterviews } from '@/lib/hiring/interviews';
 import { peopleTick } from '@/lib/people-timeoff';
 import { applyDueChanges } from '@/lib/people-extras';
 import { reviewRemindersTick } from '@/lib/people-perf';
+import { taskRemindersTick } from '@/lib/people-onboarding';
 import { runSignCron } from '@/lib/sign/signing';
 import { importResearchIdeas, researchIdeaSchema } from '@/lib/roadmap';
 import researchIdeas from '@/research/ideas.json';
@@ -195,6 +196,8 @@ export async function GET(req: NextRequest) {
   const peopleOoo = await peopleTick().catch(() => null);
   const peopleScheduled = await applyDueChanges().catch(() => null);
   const peopleReviewReminders = await reviewRemindersTick().catch(() => null);
+  // People: recordatorios de tareas de onboarding y offboarding (el día antes, el día y el día después).
+  const peopleTaskReminders = await taskRemindersTick().catch(() => null);
   // Books: facturas recurrentes (claim por fila en claimed_until + next_date), vencidas (status con compare-and-set) y
   // recordatorios de pago (reminder_count con compare-and-set).
   const books = await import('@/lib/books-recurring').then((m) => m.runBooksCron({ budgetMs: 20_000 })).catch(() => null);
@@ -268,6 +271,6 @@ export async function GET(req: NextRequest) {
     .catch(() => null);
   // Pedidos del asistente que no llegaron a su issue de GitHub (solo con BACKLOG_GITHUB_*).
   const backlogIssues = await syncPendingBacklogIssues({ limit: 20 }).catch(() => null);
-  return NextResponse.json({ shopAbandoned, lifecycle, groupsBridge, peopleScheduled, peopleReviewReminders, reminders: await reminders.json(), webhookRetries, dueTasks, crmWorkflowWaits, crmScheduledEmails, taskDigests, crmDashboardEmails, socialReports, chatEmails, noteReminders, talkRetention, docReminders, docVerify, docAuditPruned, trackCycles, trackRecurring, trackReminders, trackDueNotices, trackPlanReminders, trackInitiativeReminders, trackHousekeeping, trackSla, trackAgents, trackEmails, trackSlackDms, trackDigests, dailyBriefs, trackUpdatesEmails, linkSafety, linkDeferred, offlineRequests, sendClaims, crmBccPruned, linkHistory, analytics, biSubscriptions, biCache, peopleOoo, waitlist, hiring, sign, books, forms, trashPurged, softDeletedPurged, pushNotificationsPruned, securityPurged, erasures, boardTrashPurged, boardEventsPruned, assistantFilesSwept, boardSearchBackfill,
+  return NextResponse.json({ shopAbandoned, lifecycle, groupsBridge, peopleScheduled, peopleReviewReminders, peopleTaskReminders, reminders: await reminders.json(), webhookRetries, dueTasks, crmWorkflowWaits, crmScheduledEmails, taskDigests, crmDashboardEmails, socialReports, chatEmails, noteReminders, talkRetention, docReminders, docVerify, docAuditPruned, trackCycles, trackRecurring, trackReminders, trackDueNotices, trackPlanReminders, trackInitiativeReminders, trackHousekeeping, trackSla, trackAgents, trackEmails, trackSlackDms, trackDigests, dailyBriefs, trackUpdatesEmails, linkSafety, linkDeferred, offlineRequests, sendClaims, crmBccPruned, linkHistory, analytics, biSubscriptions, biCache, peopleOoo, waitlist, hiring, sign, books, forms, trashPurged, softDeletedPurged, pushNotificationsPruned, securityPurged, erasures, boardTrashPurged, boardEventsPruned, assistantFilesSwept, boardSearchBackfill,
     docsDomainsPurged, linkPreviewsPruned, flowPruned, flow, emailSync, outlookSync, sequences, voice, scoring, agentKnowledge, agentAlerts, agentQuality, agentRedacted, robots, ideas, backlogIssues });
 }

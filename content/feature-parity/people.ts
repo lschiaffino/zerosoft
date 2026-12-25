@@ -373,7 +373,13 @@ const parity: ProductParity = {
     row('ats-prefill', 'onboarding', ['Prefill from applicant tracking', 'Prellenado desde el ATS', 'Preenchimento a partir do ATS'], 'have', {
       detail: ['A hire in Hiring becomes a profile in onboarding with job, department and start date, if the workspace uses People. From a confidential job the title, department and location stay blank until HR fills them', 'Una contratación en Hiring queda como ficha en onboarding con puesto, área e inicio, si el workspace usa People. De un puesto confidencial, título, área y ubicación quedan vacíos hasta que HR los complete', 'Uma contratação no Hiring vira perfil em onboarding com cargo, departamento e início, se o workspace usa o People. De uma vaga confidencial, título, departamento e localização ficam vazios até o RH preencher'],
     }),
-    row('onboarding-reminders', 'onboarding', ['Onboarding reminders', 'Recordatorios de onboarding', 'Lembretes de onboarding'], 'missing'),
+    row('onboarding-reminders', 'onboarding', ['Onboarding reminders', 'Recordatorios de onboarding', 'Lembretes de onboarding'], 'have', {
+      detail: [
+        'Whoever has an open onboarding or offboarding task gets a reminder in the app and by email the day before it is due, on the due date and the day after, at 9:00 in their time zone, one per checklist. HR can also send one by hand from the checklist, once a day. The schedule is fixed, not set per task',
+        'Quien tiene una tarea abierta de ingreso o salida recibe un recordatorio en la app y por email el día antes del vencimiento, el día que vence y el día después, a las 9:00 de su zona horaria, uno por checklist. HR también puede mandarlo a mano desde la checklist, una vez por día. Los días son fijos, no se eligen por tarea',
+        'Quem tem uma tarefa aberta de integração ou desligamento recebe um lembrete no app e por email no dia anterior ao vencimento, no dia do vencimento e no dia seguinte, às 9:00 do seu fuso horário, um por checklist. O RH também pode enviar um manualmente pela checklist, uma vez por dia. Os dias são fixos, não se escolhem por tarefa',
+      ],
+    }),
     row('onboarding-progress', 'onboarding', ['Onboarding progress dashboard', 'Tablero de avance', 'Painel de progresso do onboarding'], 'partial', {
       detail: ['Progress per checklist, no dashboard. Built; not yet walked end to end in a browser for each role', 'Avance por checklist, sin tablero. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Progresso por checklist, sem painel. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),

@@ -170,6 +170,12 @@ a.ppl-rowtitle:not(:hover) {
   font-weight: 700;
   margin: 0 0 12px;
 }
+.ppl-checklist-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 .ppl-panel-head .ppl-panel-title {
   margin: 0;
 }
@@ -183,6 +189,12 @@ a.ppl-rowtitle:not(:hover) {
   font-size: 1rem;
   font-weight: 700;
   margin: 24px 0 12px;
+}
+.ppl-subtitle-block .ppl-subtitle {
+  margin-bottom: 4px;
+}
+.ppl-subtitle-block .ppl-hint {
+  margin-bottom: 0;
 }
 .ppl-forecast > .ppl-subtitle {
   margin-top: 0;

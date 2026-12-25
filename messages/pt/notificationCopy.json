@@ -58,6 +58,8 @@
   "paymentOverBody": "{method} cobrou {amount}: {applied} foi para a fatura e {excess} fica como crédito do cliente para devolver ou aplicar.",
   "peopleOnboarding": "Tarefas de integração de {name}",
   "peopleOffboarding": "Tarefas de desligamento de {name}",
+  "peopleOnboardingReminder": "Lembrete: você tem tarefas pendentes da integração de {name}",
+  "peopleOffboardingReminder": "Lembrete: você tem tarefas pendentes do desligamento de {name}",
   "timeOffRequested": "{name} pediu folga",
   "timeOffEdited": "{name} alterou um pedido de folga",
   "timeOffRequestedBody": "{range} · {days} dia(s)",

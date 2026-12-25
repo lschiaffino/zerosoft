@@ -58,6 +58,8 @@
   "paymentOverBody": "{method} cobró {amount}: {applied} fue a la factura y {excess} queda como crédito del cliente para devolver o aplicar.",
   "peopleOnboarding": "Tareas de ingreso de {name}",
   "peopleOffboarding": "Tareas de salida de {name}",
+  "peopleOnboardingReminder": "Recordatorio: tenés tareas pendientes del ingreso de {name}",
+  "peopleOffboardingReminder": "Recordatorio: tenés tareas pendientes de la salida de {name}",
   "timeOffRequested": "{name} pidió días libres",
   "timeOffEdited": "{name} cambió un pedido de días libres",
   "timeOffRequestedBody": "{range} · {days} día(s)",
