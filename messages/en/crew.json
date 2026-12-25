@@ -375,7 +375,8 @@
       "terminal": "Terminal",
       "changes": "Changes",
       "pr": "Pull request",
-      "preview": "Preview"
+      "preview": "Preview",
+      "chat": "Chat"
     },
     "status": {
       "creating": "Setting up",
@@ -434,6 +435,15 @@
       "publicNote": "Anyone with this link can open the app while the preview is on. Stop sharing when you are done.",
       "frameTitle": "Preview of port {port}",
       "emptyBody": "Start the dev server in a terminal tab, listening on all interfaces (for example npm run dev -- --host 0.0.0.0), then show its port here. Turning on the preview makes that port reachable through a public link until you stop sharing it."
+    },
+    "chat": {
+      "label": "Conversation with the agent",
+      "you": "You",
+      "agent": "Agent",
+      "placeholder": "Message the agent",
+      "send": "Send",
+      "emptyBody": "Nothing yet. What you ask the agent, here or in its terminal, shows up as a conversation, with its replies and the tools it used.",
+      "shellBody": "This workspace has no agent, only terminals."
     }
   },
   "notify": {
