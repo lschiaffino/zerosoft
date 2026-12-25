@@ -70,12 +70,15 @@ test('ajustes: token del hook con el comando, y GitHub y Vercel conectados con t
   await page.getByTestId('fleet-github-token').fill('fake-bad');
   await page.getByTestId('fleet-github-connect').click();
   await expect(page.getByTestId('fleet-github-error')).toBeVisible({ timeout: 30_000 });
+  // La base es compartida: otros specs (Crew) ya pueden haber conectado cuentas del usuario demo. La nueva va última.
+  const githubConns = page.getByTestId('fleet-github-section').getByTestId('fleet-connection');
+  const githubBefore = await githubConns.count();
   await page.getByTestId('fleet-github-token').fill(`fake-gh-${uid()}`);
   await page.getByTestId('fleet-github-connect').click();
-  await expect(page.getByTestId('fleet-github-section').getByTestId('fleet-connection')).toHaveCount(1, { timeout: 30_000 });
+  await expect(githubConns).toHaveCount(githubBefore + 1, { timeout: 30_000 });
 
   // Elegir repos: el picker lista lo que ve el token.
-  await page.getByTestId('fleet-github-section').getByTestId('fleet-connection-pick').click();
+  await githubConns.last().getByTestId('fleet-connection-pick').click();
   const picker = page.getByTestId('fleet-picker');
   await expect(picker.getByRole('checkbox')).toHaveCount(3, { timeout: 30_000 });
   await picker.getByRole('checkbox').nth(2).check();
@@ -83,11 +86,13 @@ test('ajustes: token del hook con el comando, y GitHub y Vercel conectados con t
   await expect(picker).toHaveCount(0);
 
   // Vercel: revisar el token, elegir el equipo y conectar.
+  const vercelConns = page.getByTestId('fleet-vercel-section').getByTestId('fleet-connection');
+  const vercelBefore = await vercelConns.count();
   await page.getByTestId('fleet-vercel-token').fill(`fake-vc-${uid()}`);
   await page.getByTestId('fleet-vercel-connect').click();
   await expect(page.getByTestId('fleet-vercel-team')).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('fleet-vercel-connect').click();
-  await expect(page.getByTestId('fleet-vercel-section').getByTestId('fleet-connection')).toHaveCount(1, { timeout: 30_000 });
+  await expect(vercelConns).toHaveCount(vercelBefore + 1, { timeout: 30_000 });
   await shot(page, 'settings');
   expect(errors, errors.join('\n')).toEqual([]);
 });
