@@ -2978,7 +2978,22 @@
         "mine": "Só os seus",
         "none": "Nenhum"
       },
-      "note": "Vale para contatos, empresas, negócios, leads e tickets, no app e com as chaves de API criadas por membros. Nunca mais do que veem. Excluir em massa continua só para admins."
+      "note": "Vale para contatos, empresas, negócios, leads e tickets, no app e com as chaves de API criadas por membros. Nunca mais do que veem. Excluir em massa continua só para admins.",
+      "objects": {
+        "title": "Por objeto",
+        "desc": "Dê a contatos, empresas, negócios, leads ou tickets seu próprio nível para editar e excluir, como as permissões por objeto do HubSpot. A exceção de uma pessoa continua valendo, e nada passa do que os members veem.",
+        "object": "Objeto",
+        "same": "Igual ao de cima: {level}",
+        "editFor": "Nível de edição de {object}",
+        "deleteFor": "Nível de exclusão de {object}",
+        "entity": {
+          "contact": "Contatos",
+          "company": "Empresas",
+          "deal": "Negócios",
+          "lead": "Leads",
+          "ticket": "Tickets"
+        }
+      }
     },
     "people": {
       "title": "Exceções por pessoa",

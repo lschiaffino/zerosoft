@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { setMemberVisibility } from '@/lib/crm-visibility';
-import { getMemberAccess, setMemberWriteLevels } from '@/lib/crm-record-access';
+import { getMemberAccess, setMemberWriteLevels, setObjectWriteLevels, WRITE_ENTITIES } from '@/lib/crm-record-access';
 import { visibilitySchema } from '@/lib/crm-schema';
 import { forbidden, invalidBody, unauthorized } from '@/lib/crm-http';
 import { logCrmAudit } from '@/lib/crm-audit';
@@ -18,7 +18,9 @@ export async function GET() {
 
 /**
  * Qué registros ven, editan y borran los members (admins y owner siempre todo).
- * Cada campo es opcional: los que no vienen quedan como estaban.
+ * Cada campo es opcional: los que no vienen quedan como estaban. `objects` da
+ * a contactos, empresas, deals, leads o tickets su propio nivel de edición y
+ * borrado (null = el de todos).
  */
 export async function PUT(req: NextRequest) {
   const user = await getCurrentUser();
@@ -27,8 +29,12 @@ export async function PUT(req: NextRequest) {
   const body: unknown = await req.json().catch(() => null);
   const parsed = visibilitySchema.safeParse(body);
   if (!parsed.success) return invalidBody(parsed.error);
-  const { visibility, edit, delete: del } = parsed.data;
+  const { visibility, edit, delete: del, objects } = parsed.data;
   if (visibility) await setMemberVisibility(user.id, visibility);
+  for (const entity of WRITE_ENTITIES) {
+    const patch = objects?.[entity];
+    if (patch) await setObjectWriteLevels(user.id, entity, patch);
+  }
   const access = await setMemberWriteLevels(user.id, { edit, delete: del });
   await logCrmAudit(user, 'settings.visibility', { meta: { ...parsed.data }, headers: req.headers });
   return NextResponse.json(access);

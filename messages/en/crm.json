@@ -2978,7 +2978,22 @@
         "mine": "Only their own",
         "none": "None"
       },
-      "note": "Applies to contacts, companies, deals, leads and tickets, in the app and through API keys created by members. Never more than what they see. Bulk delete stays limited to admins."
+      "note": "Applies to contacts, companies, deals, leads and tickets, in the app and through API keys created by members. Never more than what they see. Bulk delete stays limited to admins.",
+      "objects": {
+        "title": "By object",
+        "desc": "Give contacts, companies, deals, leads or tickets their own edit and delete level, like the per-object permissions in HubSpot. An exception per person still wins, and nothing goes beyond what members see.",
+        "object": "Object",
+        "same": "Same as above: {level}",
+        "editFor": "Edit level for {object}",
+        "deleteFor": "Delete level for {object}",
+        "entity": {
+          "contact": "Contacts",
+          "company": "Companies",
+          "deal": "Deals",
+          "lead": "Leads",
+          "ticket": "Tickets"
+        }
+      }
     },
     "people": {
       "title": "Exceptions per person",

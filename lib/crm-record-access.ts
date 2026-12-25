@@ -8,7 +8,12 @@
  *   - qué editan (member_edit) y
  *   - qué borran (member_delete),
  * con 'all' | 'team' | 'mine' | 'none', y a una persona puede darle otros
- * niveles (lib/crm-member-access.ts). Editar y borrar nunca pasan de lo que
+ * niveles (lib/crm-member-access.ts). Como los permisos por objeto de HubSpot,
+ * cada objeto (contactos, empresas, deals, leads, tickets) puede tener su
+ * propio nivel de edición y de borrado para todos los members
+ * (crm_member_object_access; NULL = el de todos). Lo que manda, en orden: la
+ * excepción de la persona para esa acción, el nivel del objeto y el de todos.
+ * Editar y borrar nunca pasan de lo que
  * ve (se toma el menor de los dos niveles) y los pipelines ocultos siguen
  * ocultos. Por defecto 'all': quien ve un registro lo edita y lo borra, como
  * hasta ahora. Owners y admins hacen todo.
@@ -34,7 +39,7 @@ import {
   type OwnerScope,
   type Viewer,
 } from './crm-visibility';
-import { getPersonAccess } from './crm-member-access';
+import { getPersonAccessParts } from './crm-member-access';
 
 export const WRITE_LEVELS = ['all', 'team', 'mine', 'none'] as const;
 export type WriteLevel = (typeof WRITE_LEVELS)[number];
@@ -52,10 +57,93 @@ export function effectiveWriteLevel(view: MemberVisibility, level: WriteLevel): 
   return RANK[level] <= RANK[view] ? level : view;
 }
 
+export const WRITE_ENTITIES: readonly WriteEntity[] = ['contact', 'company', 'deal', 'lead', 'ticket'];
+
+export function isWriteEntity(v: unknown): v is WriteEntity {
+  return typeof v === 'string' && (WRITE_ENTITIES as readonly string[]).includes(v);
+}
+
+/** Nivel propio de un objeto: null en una acción = el de todos los members. */
+export interface ObjectWriteLevels {
+  edit: WriteLevel | null;
+  delete: WriteLevel | null;
+}
+
+export type ObjectAccessMap = Partial<Record<WriteEntity, ObjectWriteLevels>>;
+
 export interface MemberAccess {
   visibility: MemberVisibility;
   edit: WriteLevel;
   delete: WriteLevel;
+  /** Objetos con un nivel propio (los que no están usan edit y delete de arriba). */
+  objects: ObjectAccessMap;
+}
+
+function levelOrNull(v: unknown): WriteLevel | null {
+  return typeof v === 'string' && (WRITE_LEVELS as readonly string[]).includes(v) ? (v as WriteLevel) : null;
+}
+
+/** Niveles propios por objeto del workspace (vacío si ninguno tiene). */
+export async function getObjectWriteLevels(workspaceId: string, db: Db = getDb()): Promise<ObjectAccessMap> {
+  let rows: Array<{ entity: string; edit_level: string | null; delete_level: string | null }>;
+  try {
+    rows = (await db
+      .prepare('SELECT entity, edit_level, delete_level FROM crm_member_object_access WHERE user_id = ?')
+      .all(workspaceId)) as typeof rows;
+  } catch (err) {
+    if (/no such table/i.test(String(err))) return {};
+    throw err;
+  }
+  const out: ObjectAccessMap = {};
+  for (const r of rows) {
+    if (!isWriteEntity(r.entity)) continue;
+    const levels = { edit: levelOrNull(r.edit_level), delete: levelOrNull(r.delete_level) };
+    if (levels.edit || levels.delete) out[r.entity] = levels;
+  }
+  return out;
+}
+
+/**
+ * Cambia el nivel propio de un objeto: las acciones que vienen se guardan
+ * (null = volver al de todos), las que no quedan como estaban. Si quedan las
+ * dos en null se borra la fila.
+ */
+export async function setObjectWriteLevels(
+  workspaceId: string,
+  entity: WriteEntity,
+  patch: Partial<ObjectWriteLevels>,
+  db: Db = getDb(),
+): Promise<ObjectWriteLevels | null> {
+  const current = (await getObjectWriteLevels(workspaceId, db))[entity];
+  const next: ObjectWriteLevels = {
+    edit: patch.edit !== undefined ? levelOrNull(patch.edit) : (current?.edit ?? null),
+    delete: patch.delete !== undefined ? levelOrNull(patch.delete) : (current?.delete ?? null),
+  };
+  if (!next.edit && !next.delete) {
+    await db.prepare('DELETE FROM crm_member_object_access WHERE user_id = ? AND entity = ?').run(workspaceId, entity);
+    return null;
+  }
+  await db
+    .prepare(
+      `INSERT INTO crm_member_object_access (user_id, entity, edit_level, delete_level, updated_at)
+       VALUES (?, ?, ?, ?, datetime('now'))
+       ON CONFLICT(user_id, entity) DO UPDATE SET edit_level = excluded.edit_level, delete_level = excluded.delete_level,
+         updated_at = excluded.updated_at`,
+    )
+    .run(workspaceId, entity, next.edit, next.delete);
+  return next;
+}
+
+/**
+ * Nivel que vale para una acción sobre un objeto, sin topar por lo que ve:
+ * la excepción de la persona, el nivel del objeto o el de todos, en ese orden.
+ */
+export function resolveWriteLevel(input: {
+  personLevel: WriteLevel | null;
+  objectLevel: WriteLevel | null;
+  memberLevel: WriteLevel;
+}): WriteLevel {
+  return input.personLevel ?? input.objectLevel ?? input.memberLevel;
 }
 
 export async function getMemberAccess(workspaceId: string, db: Db = getDb()): Promise<MemberAccess> {
@@ -66,6 +154,7 @@ export async function getMemberAccess(workspaceId: string, db: Db = getDb()): Pr
     visibility: normalizeVisibility(row?.member_visibility),
     edit: normalizeWriteLevel(row?.member_edit),
     delete: normalizeWriteLevel(row?.member_delete),
+    objects: await getObjectWriteLevels(workspaceId, db),
   };
 }
 
@@ -93,13 +182,27 @@ export async function setMemberWriteLevels(
 
 /**
  * Alcance para editar o borrar (mismo formato que ownerScopeFor: null = todo).
- * 'none' arma un alcance sin owners: no toca ningún registro.
+ * 'none' arma un alcance sin owners: no toca ningún registro. Con `entity`
+ * cuenta el nivel propio de ese objeto; sin él, el de todos los members.
  */
-export async function writeScopeFor(viewer: Viewer, action: WriteAction, db: Db = getDb()): Promise<OwnerScope> {
+export async function writeScopeFor(
+  viewer: Viewer,
+  action: WriteAction,
+  entity?: WriteEntity,
+  db: Db = getDb(),
+): Promise<OwnerScope> {
   if (seesEverything(viewer)) return null;
-  // Los niveles de la persona: su excepción (lib/crm-member-access.ts) o los de todos los members.
-  const access = await getPersonAccess(viewer.workspaceId, viewer.personId, db);
-  const level = effectiveWriteLevel(access.visibility, access[action]);
+  // Lo que ve la persona y su excepción (lib/crm-member-access.ts), y el nivel propio del objeto.
+  const [access, objects] = await Promise.all([
+    getPersonAccessParts(viewer.workspaceId, viewer.personId, db),
+    entity ? getObjectWriteLevels(viewer.workspaceId, db) : Promise.resolve({} as ObjectAccessMap),
+  ]);
+  const raw = resolveWriteLevel({
+    personLevel: access.override[action],
+    objectLevel: entity ? (objects[entity]?.[action] ?? null) : null,
+    memberLevel: access.member[action],
+  });
+  const level = effectiveWriteLevel(access.visibility, raw);
   const hidden = await hiddenPipelineIds(viewer, db);
   if (level === 'all') return makeScope('all', hidden);
   if (level === 'none') return makeScope([], hidden);
@@ -119,7 +222,7 @@ export function apiViewer(auth: { user: { id: string }; personId: string; role: 
 
 /** ¿Puede editar o borrar este registro? false también si no existe en el workspace. */
 export async function canWriteRecord(viewer: Viewer, action: WriteAction, entity: WriteEntity, id: string): Promise<boolean> {
-  const scope = await writeScopeFor(viewer, action);
+  const scope = await writeScopeFor(viewer, action, entity);
   if (!scope) return true;
   if (entity === 'lead') return canSeeOwnedRow(viewer.workspaceId, 'crm_leads', id, scope);
   if (entity === 'ticket') return canSeeOwnedRow(viewer.workspaceId, 'crm_tickets', id, scope);
@@ -142,6 +245,8 @@ export async function recordWriteAccess(
 
 type RecordTable = 'crm_contacts' | 'crm_companies' | 'crm_deals';
 
+const ENTITY_OF: Record<RecordTable, WriteEntity> = { crm_contacts: 'contact', crm_companies: 'company', crm_deals: 'deal' };
+
 /** De estos ids (ya visibles), los que puede editar o borrar. Para acciones en lote. */
 export async function writableIds(
   viewer: Viewer,
@@ -149,7 +254,7 @@ export async function writableIds(
   table: RecordTable,
   ids: string[],
 ): Promise<string[]> {
-  const scope = await writeScopeFor(viewer, action);
+  const scope = await writeScopeFor(viewer, action, ENTITY_OF[table]);
   if (!scope) return ids;
   return visibleIds(viewer.workspaceId, table, ids, scope);
 }

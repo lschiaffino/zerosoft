@@ -2958,6 +2958,23 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
   .access-write-row { flex-direction: column; align-items: stretch; }
   .access-write-row select.input { width: 100%; }
 }
+/* Niveles por objeto: una fila por objeto con editar y borrar; en mobile, el objeto arriba y los dos selectores debajo con su nombre. */
+.access-objects { display: flex; flex-direction: column; gap: 8px; max-width: 640px; margin-top: 8px; }
+.access-objects-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.9rem; }
+.access-objects-table th, .access-objects-table td { padding: 6px 0; text-align: start; vertical-align: middle; border-bottom: 1px solid var(--line); }
+.access-objects-table thead th { font-size: 0.78rem; font-weight: 500; color: var(--dim); padding-top: 0; }
+.access-objects-table tbody th { font-weight: 500; padding-inline-end: 12px; }
+.access-objects-table td + td, .access-objects-table th + th { padding-inline-start: 12px; }
+.access-objects-table th:first-child { width: 28%; }
+.access-objects-table select.input { width: 100%; min-width: 0; }
+@media (max-width: 560px) {
+  .access-objects-table thead { display: none; }
+  .access-objects-table tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .access-objects-table th, .access-objects-table td { border-bottom: 0; padding: 0; width: auto; }
+  .access-objects-table th:first-child { width: auto; }
+  .access-objects-table td + td { padding-inline-start: 0; }
+  .access-objects-table td::before { content: attr(data-label); display: block; font-size: 0.78rem; color: var(--dim); margin-bottom: 4px; }
+}
 /* Excepciones por persona: nombre y quitar arriba, los tres niveles abajo en columnas (en mobile, uno debajo del otro). */
 .access-people { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
 .access-people-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
