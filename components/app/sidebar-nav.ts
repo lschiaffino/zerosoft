@@ -308,7 +308,7 @@ export interface SidebarLabels {
   /** Fleet: tablero de agentes, chats, PRs y deploys. */
   fleet: { now: string; chats: string; prs: string; deploys: string; connect: string };
   /** Crew (Orca): tareas de agentes de código en paralelo, cada una en su VM y su rama. */
-  crew: { tasks: string; newTask: string };
+  crew: { tasks: string; newTask: string; workspaces?: string; newWorkspace?: string };
   /** Sign (DocuSign): sobres, plantillas. */
   sign: {
     home: string;
@@ -1195,7 +1195,10 @@ export function buildNav(
     case 'crew':
       return [
         {
-          items: [{ href: '/app/crew', label: labels.crew.tasks, active: pathname === '/app/crew' || at('/app/crew/t'), icon: 'crew' }],
+          items: [
+            { href: '/app/crew', label: labels.crew.workspaces ?? labels.crew.tasks, active: pathname === '/app/crew', icon: 'crew' },
+            { href: '/app/crew/tasks', label: labels.crew.tasks, active: at('/app/crew/tasks') || at('/app/crew/t'), icon: 'tasks' },
+          ],
         },
         appSettingsGroup('/app/crew/settings'),
       ];
@@ -1443,7 +1446,7 @@ export function buildNewItems(product: AppProduct, labels: SidebarLabels, opts: 
     case 'fleet':
       return [item('/app/fleet/settings?new=1#agents', labels.fleet.connect, 'plug')];
     case 'crew':
-      return [item('/app/crew?new=1', labels.crew.newTask, 'crew')];
+      return [item('/app/crew?new=1', labels.crew.newWorkspace ?? labels.crew.newTask, 'crew'), item('/app/crew/tasks?new=1', labels.crew.newTask, 'tasks')];
     case 'sign':
       return [item('/app/sign/new', labels.sign.newEnvelope, 'sign')];
     case 'analytics':
