@@ -2290,7 +2290,10 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 .wa-thread { container: wa-thread / inline-size; }
 @container wa-thread (min-width: 760px) {
   .wa-thread > .wa-chat-search { width: 340px; box-shadow: none; }
-  .wa-thread:has(> .wa-chat-search) > :not(.wa-chat-search, .wa-head) { margin-right: 340px; }
+  /* Con la clase que pone el chat al abrir la búsqueda, no con :has(): una regla con :has() que termina en :not(...)
+     hacía que el navegador volviera a calcular el estilo de toda la pantalla con cada mensaje que entraba
+     (tests/unit/css-has-rules.test.ts). */
+  .wa-thread.has-search > :not(.wa-chat-search, .wa-head) { margin-right: 340px; }
 }
 
 /* Reportar un mensaje (Lines e Inbox): el texto y la casilla de bloquear o salir, con aire entre los dos. */
