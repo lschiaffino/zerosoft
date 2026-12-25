@@ -9,6 +9,10 @@
  * una fecha (hoy, mañana, pasado mañana, un día de la semana, la semana que
  * viene, en N días). Las preguntas y las negaciones no cuentan. Entiende
  * español, inglés y portugués, sin importar el idioma de la interfaz.
+ *
+ * Sirve igual para lo que te prometieron ("mañana te paso los planos" del otro
+ * lado): la promesa es en primera persona de quien la escribió. Para esas, el
+ * recordatorio va al final del día prometido (theirDue), para ver si llegó.
  */
 
 export interface DetectedPromise {
@@ -116,4 +120,12 @@ export function detectPromise(body: string, sentAt: Date | string): DetectedProm
     return { quote, due };
   }
   return null;
+}
+
+/** Lo que te prometieron: el recordatorio va a las 17:00 del día prometido (si era para hoy, como vino), para fijarse si llegó. */
+export function theirDue(p: DetectedPromise): Date {
+  if (p.due.getHours() !== 9) return p.due;
+  const d = new Date(p.due);
+  d.setHours(17, 0, 0, 0);
+  return d;
 }

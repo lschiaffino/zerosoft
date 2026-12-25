@@ -195,10 +195,20 @@ const WaConversation = forwardRef<
   const lastMine = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
       const m = messages[i];
-      if (m.fromMe) return m.revoked || isTempId(m.id) || !m.body ? null : { id: m.id, body: m.body, sentAt: m.sentAt };
+      if (m.fromMe) return m.revoked || isTempId(m.id) || !m.body || m.meta?.autoReply ? null : { id: m.id, body: m.body, sentAt: m.sentAt };
     }
     return null;
   }, [messages]);
+  // Lo que te prometieron: el último mensaje del chat 1:1, si es de la otra persona (en un grupo, no: ¿de quién?).
+  const lastTheirs = useMemo(() => {
+    if (thread.kind === 'group') return null;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.meta?.sys) continue;
+      return m.fromMe || m.revoked || !m.body ? null : { id: m.id, body: m.body, sentAt: m.sentAt };
+    }
+    return null;
+  }, [messages, thread.kind]);
   const wa = detail.wa ?? null;
   const group = thread.kind === 'group';
   // Ya no es miembro del grupo (salió o la sacaron): historial de solo lectura, como en WhatsApp.
@@ -1692,7 +1702,7 @@ const WaConversation = forwardRef<
           above={
             <>
               {props.onRemind && !readOnly && (
-                <PromiseCue message={lastMine} hidden={!!editing || !!selecting || !!thread.followUpAt} onRemind={(at) => props.onRemind!(at)} />
+                <PromiseCue message={lastMine} theirs={lastTheirs} hidden={!!editing || !!selecting || !!thread.followUpAt} onRemind={(at) => props.onRemind!(at)} />
               )}
               {!editing && sameLines.length > 1 ? (
                 <ReplyFromSelect

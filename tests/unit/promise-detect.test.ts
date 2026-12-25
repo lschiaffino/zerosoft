@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectPromise } from '@/lib/promise-detect';
+import { detectPromise, theirDue } from '@/lib/promise-detect';
 
 // Miércoles 23/12/2026, 15:00 hora local (las fechas se cuentan en la hora del navegador).
 const SENT = new Date(2026, 11, 23, 15, 0, 0);
@@ -53,5 +53,14 @@ describe('Promesas con fecha (lib/promise-detect.ts)', () => {
     const body = 'Perfecto, gracias.\n\nEl lun, 21 dic 2026 escribió:\n> Te mando el contrato mañana';
     expect(detectPromise(body, SENT)).toBeNull();
     expect(detectPromise('Ok\n> I will send it tomorrow', SENT)).toBeNull();
+  });
+
+  it('lo que te prometieron: la misma frase, con el recordatorio al final del día prometido', () => {
+    const theirs = detectPromise('Dale, mañana te paso los planos', SENT);
+    expect(theirs?.quote).toBe('Dale, mañana te paso los planos');
+    expect(day(theirs ? theirDue(theirs) : undefined)).toEqual([12, 24, 17]);
+    // Para hoy ya viene a las 17 (o en dos horas): queda igual.
+    const today = detectPromise("I'll send it today", SENT);
+    expect(today && theirDue(today).getTime()).toBe(today?.due.getTime());
   });
 });
