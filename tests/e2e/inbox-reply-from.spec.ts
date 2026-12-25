@@ -155,6 +155,11 @@ test('reply from a send-as alias: picker, defaults to the address it came to, sc
           const list = (await menu.boundingBox())!;
           expect(list.x).toBeGreaterThanOrEqual(0);
           expect(list.x + list.width).toBeLessThanOrEqual(width + 1);
+          // A 1280 la dirección de cada opción entra entera (antes la cortaba el ancho de la lista compartida).
+          if (width > 500) {
+            const cut = await menu.locator('.zs-msel-label').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).length);
+            expect(cut).toBe(0);
+          }
           // Hover estable: pasar por una opción no mueve la lista.
           await menu.getByRole('option').nth(1).hover();
           expect((await menu.boundingBox())!.x).toBe(list.x);

@@ -40,6 +40,7 @@ export default function MenuSelect({
   className,
   testId,
   tour,
+  listClassName,
 }: {
   value: string;
   options: MenuSelectOption[];
@@ -50,6 +51,8 @@ export default function MenuSelect({
   testId?: string;
   /** Anclaje de un tour guiado (data-tour, ver lib/tours). */
   tour?: string;
+  /** Clase extra de la lista abierta (p. ej. una más ancha para direcciones largas). */
+  listClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -179,7 +182,7 @@ export default function MenuSelect({
             aria-label={label}
             aria-activedescendant={`${id}-${active}`}
             tabIndex={-1}
-            className="zs-msel-list"
+            className={`zs-msel-list${listClassName ? ` ${listClassName}` : ''}`}
             style={box ? { left: box.left, top: box.top, minWidth: box.minWidth, maxHeight: box.maxHeight } : { left: -9999, top: -9999 }}
             onKeyDown={onListKey}
           >
