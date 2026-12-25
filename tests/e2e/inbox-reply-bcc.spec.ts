@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Inbox, pasar a alguien a Cco en una respuesta de correo (como el Instant Intro de Superhuman; cuenta de Gmail de
@@ -138,7 +139,7 @@ test('move the person who made the intro to Bcc: menu, line in the body, sent in
   // En los cinco aspectos, claro y oscuro, a 1280 y a 390: el selector y su lista dentro de la pantalla, sin scroll de costado.
   await query('DELETE FROM inbox_messages WHERE thread_id = ? AND from_me = 1', [threadId]);
   for (const [i, look] of LOOKS.entries()) {
-    expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+    await switchLook(page, look, request);
     // Claro y oscuro alternados por aspecto (los dos temas en cada ancho a lo largo de la vuelta).
     for (const [j, width] of [1280, 390].entries()) {
       const theme = (i + j) % 2 === 0 ? 'light' : 'dark';

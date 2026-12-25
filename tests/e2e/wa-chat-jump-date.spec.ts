@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { waLinkIp } from './helpers/wa-link';
+import { switchLook } from './helpers/look';
 
 /**
  * Ir a una fecha desde la búsqueda del chat (el calendario de "Buscar mensajes" de WhatsApp Web), en Lines y en
@@ -181,7 +182,7 @@ test('el calendario de la búsqueda en los cinco aspectos, claro a 1280 y oscuro
   const { numberId, chatId } = await linesChat(request, 10);
   try {
     for (const look of LOOKS) {
-      expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look, request);
       for (const [theme, width] of [
         ['light', 1280],
         ['dark', 390],

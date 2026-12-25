@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Inbox, respuestas rápidas de un correo (Instant Reply, components/inbox/InstantReplies.tsx) con el Gmail de prueba
@@ -80,7 +81,7 @@ test('quick replies on an email: three options, one goes to the field to review'
 
   // En los cinco aspectos, claro y oscuro, a 1280 y a 390: las opciones dentro del campo, sin scroll de costado.
   for (const [i, look] of LOOKS.entries()) {
-    expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+    await switchLook(page, look, request);
     for (const [j, width] of [1280, 390].entries()) {
       const theme = (i + j) % 2 === 0 ? 'light' : 'dark';
       await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);

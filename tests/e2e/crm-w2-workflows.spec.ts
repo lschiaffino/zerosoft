@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Workflows del CRM (W2): la espera con sus cuatro tipos (un tiempo, hasta
@@ -123,7 +124,7 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
         for (const [i, [look, theme]] of LOOKS.entries()) {
           await page.emulateMedia({ colorScheme: theme });
           if (i === 1) {
-            expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+            await switchLook(page, look, request);
             await page.goto(`/en/app/crm/workflows/${wf.id}`);
           } else {
             await page.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
