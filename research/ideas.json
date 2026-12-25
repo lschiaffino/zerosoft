@@ -4442,5 +4442,41 @@
     "description": "Dub Partners gives each partner a tracked link, a dashboard and commission payouts (https://dub.co/partners). We already record clicks, leads and sales per link (lib/link-conversions.ts) but cannot say which person brought them or what we owe them. A small SaaS or shop that pays referrals by hand in a spreadsheet needs this more than a full partner portal. First scope: a partner list with one auto-created link each, a fixed percent commission per workspace, a per-partner earnings table computed from sales, and CSV export. Payouts stay manual in this first version.",
     "product": "link",
     "kind": "idea"
+  },
+  {
+    "title": "Notes: Find text inside the open note with Cmd+F and next/previous",
+    "description": "Evernote's desktop and web editor has Find in note that highlights every match and steps through them (https://help.evernote.com/hc/en-us/articles/208313808-Evernote-keyboard-shortcuts). Notes has search across notes but no search inside the open note (components/notes/NoteEditorPane.tsx). On a long note a small team ends up scrolling to find one line. First scope: a find bar over the editor with a match count and Enter or Shift+Enter to move between matches.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Color-code tags and show the color in the list and sidebar",
+    "description": "Evernote lets you organize with tags and filter them in the Tags and Filters panel (https://evernote.com/en-us/whats-new). Our tags are plain text with rename and delete (app/api/notes/tags/route.ts) and no color, so every tag looks the same in the note list. A color per tag helps a small team spot status tags like #urgent at a glance. First scope: a color field on the tag, a picker in the tag menu and a dot next to the tag in the list and sidebar.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Merge two tags into one from the tag menu",
+    "description": "Evernote tag management allows renaming and reorganizing tags (https://evernote.com/en-us/whats-new). Notes can rename a tag, which is a merge only by accident when the target exists, and the flow does not say so (app/api/notes/tags/route.ts). Teams that imported from Evernote end up with near duplicates like #meeting and #meetings. First scope: a Merge into option in the tag menu with a confirmation that shows how many notes change.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Open several notes in tabs and switch between them",
+    "description": "Evernote v11 added tab-based navigation so you can keep several notes open at once (https://evernote.com/blog/115-improvements-since-v11). Notes shows one note at a time and has no open tabs (components/notes/NotesApp.tsx). Comparing or copying between two notes means going back and forth through the list. First scope: a tab strip above the editor for the notes you opened, with close buttons, Ctrl+W and the open set kept in local storage.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Show the matching passage in the list when the hit is inside the body",
+    "description": "Evernote search shows Smart Results with the matching part of each note (https://evernote.com/en-us/whats-new). Our list shows the first lines of a note as the preview (lib/notes-types.ts makeSnippet), so a note found by a word deep in the body shows text that does not mention it. First scope: when the query has free terms, build the preview from the first passage that contains a term, and keep the highlight on it.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Pick an emoji icon for a note and show it in the list",
+    "description": "Evernote and similar note apps let you give a note a visual marker so important pages are easy to find. Notes has covers for a note (components/notes/NoteEditorPane.tsx) but no emoji icon, so the list is a column of text titles. First scope: an icon picker next to the title, stored on the note, shown in the list, Cmd+K and the sidebar.",
+    "product": "notes",
+    "kind": "idea"
   }
 ]
