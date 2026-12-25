@@ -259,6 +259,18 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'description-history',
+      area: 'issues',
+      label: { en: 'Issue description history', es: 'Historial de la descripción del issue', pt: 'Histórico da descrição do issue' },
+      detail: {
+        en: 'The issue menu opens Description history: the text before each change, who changed it and when, and Restore this version (the current text is kept as one more version). One version per editing session (same person, 10 minutes), the last 30 per issue. Linear also shows the difference between versions',
+        es: 'El menú del issue abre Historial de la descripción: el texto anterior a cada cambio, quién la cambió y cuándo, y Restaurar esta versión (el texto actual queda como una versión más). Una versión por sesión de edición (misma persona, 10 minutos), las últimas 30 por issue. Linear además muestra la diferencia entre versiones',
+        pt: 'O menu do issue abre Histórico da descrição: o texto anterior a cada mudança, quem a mudou e quando, e Restaurar esta versão (o texto atual fica como mais uma versão). Uma versão por sessão de edição (mesma pessoa, 10 minutos), as últimas 30 por issue. O Linear também mostra a diferença entre versões',
+      },
+      status: 'partial',
+      competitorHas: true,
+    },
+    {
       id: 'roadmap',
       area: 'views',
       label: { en: 'Roadmap across projects', es: 'Roadmap entre proyectos', pt: 'Roadmap entre projetos' },
