@@ -14,7 +14,7 @@
 import { randomUUID } from 'crypto';
 import { getDb } from '../db';
 import { open } from '../secret-box';
-import { githubConnections, reposOf, repoSetup, type ConnRow } from './core';
+import { githubConnections, repoIssuePrefill, reposOf, repoSetup, type ConnRow } from './core';
 import { branchExists, openPullRequest, pushToBranch, repoInfo } from './github';
 import { workspaceModelKeys } from './keys';
 import { readPrFeedback } from './pr-feedback';
@@ -62,6 +62,8 @@ export interface WorkspaceRow {
   error: string;
   sandbox_name: string;
   track_issue_id: string;
+  gh_issue: number | null;
+  seed_prompt: string;
   pr_url: string;
   pr_number: number | null;
   pr_sha: string;
@@ -92,6 +94,8 @@ export function workspaceDto(r: WorkspaceRow): WorkspaceDto {
     prUrl: r.pr_url,
     prNumber: r.pr_number == null ? null : Number(r.pr_number),
     trackIssueId: r.track_issue_id ?? '',
+    ghIssue: r.gh_issue == null || !(Number(r.gh_issue) > 0) ? null : Number(r.gh_issue),
+    seedPrompt: r.seed_prompt ?? '',
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -143,6 +147,12 @@ export interface CreateWorkspaceInput {
   name?: string;
   agent?: WsAgent;
   trackIssueId?: string;
+  /** El pedido armado desde el issue de Track (lo arma la ruta, que ve si quien crea puede ver el issue). */
+  trackPrompt?: string;
+  /** Título del issue de Track: el nombre si no se escribió otro. */
+  trackTitle?: string;
+  /** Número de un issue de GitHub del repo: se vuelve a leer con tu token (que exista y lo veas). */
+  ghIssue?: number;
 }
 
 export async function createWorkspace(actor: CrewActor, input: CreateWorkspaceInput): Promise<WorkspaceDto> {
@@ -159,15 +169,20 @@ export async function createWorkspace(actor: CrewActor, input: CreateWorkspaceIn
   const baseBranch = (input.baseBranch ?? '').trim() || info.defaultBranch;
   if (!isBranchName(baseBranch)) throw new CrewError('invalid_branch', 400);
   if (!(await branchExists(token, input.repo, baseBranch))) throw new CrewError('branch_not_found', 400);
+  // Desde un issue de GitHub: se lee de nuevo (que exista en este repo y el token lo vea); da el nombre y el pedido.
+  const gh = input.ghIssue ? await repoIssuePrefill(actor, input.repo, input.ghIssue) : null;
   const id = randomUUID();
-  const name = clip((input.name ?? '').replace(/\s+/g, ' ').trim(), WS_LIMITS.name) || defaultWorkspaceName(input.repo, id);
+  const typed = clip((input.name ?? '').replace(/\s+/g, ' ').trim(), WS_LIMITS.name);
+  const name = typed || clip(gh?.title ?? input.trackTitle ?? '', WS_LIMITS.name) || defaultWorkspaceName(input.repo, id);
+  // Con terminal sola no hay agente al que mandarle el issue.
+  const seed = agent === 'shell' ? '' : clip(gh?.prompt ?? input.trackPrompt ?? '', WS_LIMITS.input);
   const ts = nowIso();
   await db()
     .prepare(
-      `INSERT INTO crew_workspaces (id, workspace_id, person_id, connection_id, repo, name, base_branch, branch, agent, status, track_issue_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'creating', ?, ?, ?)`,
+      `INSERT INTO crew_workspaces (id, workspace_id, person_id, connection_id, repo, name, base_branch, branch, agent, status, track_issue_id, gh_issue, seed_prompt, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'creating', ?, ?, ?, ?, ?)`,
     )
-    .run(id, actor.ws, actor.person, conn.id, input.repo, name, baseBranch, workspaceBranch(name, id), agent, input.trackIssueId ?? '', ts, ts);
+    .run(id, actor.ws, actor.person, conn.id, input.repo, name, baseBranch, workspaceBranch(name, id), agent, input.trackIssueId ?? '', gh?.number ?? null, seed, ts, ts);
   return workspaceDto(await ownWorkspace(actor, id));
 }
 
@@ -229,8 +244,12 @@ export async function tickWorkspaces(opts: { limit?: number; deadline?: number }
   return n;
 }
 
-export async function updateWorkspace(actor: CrewActor, id: string, input: { name?: string; archived?: boolean }): Promise<WorkspaceDto> {
+export async function updateWorkspace(actor: CrewActor, id: string, input: { name?: string; archived?: boolean; seedSent?: boolean }): Promise<WorkspaceDto> {
   const row = await ownWorkspace(actor, id);
+  // El pedido del issue ya se mandó al agente (o se descartó): se vacía una vez.
+  if (input.seedSent && row.seed_prompt) {
+    await db().prepare("UPDATE crew_workspaces SET seed_prompt = '', updated_at = ? WHERE id = ? AND workspace_id = ? AND person_id = ?").run(nowIso(), id, actor.ws, actor.person);
+  }
   const name = input.name !== undefined ? clip(input.name.replace(/\s+/g, ' ').trim(), WS_LIMITS.name) || row.name : row.name;
   let status = row.status;
   if (input.archived === true && row.status === 'ready') {
@@ -304,7 +323,7 @@ export async function openWorkspacePr(actor: CrewActor, id: string, opts: { titl
   const issue = row.track_issue_id
     ? ((await db().prepare('SELECT identifier FROM track_issues WHERE id = ?').get(row.track_issue_id)) as { identifier: string } | undefined)
     : undefined;
-  const body = prBodyFor({ prompt: `Changes made in the Crew workspace "${row.name}".`, agent: row.agent, branch: row.branch, baseBranch: row.base_branch, closes: issue?.identifier });
+  const body = prBodyFor({ prompt: `Changes made in the Crew workspace "${row.name}".`, agent: row.agent, branch: row.branch, baseBranch: row.base_branch, closes: issue?.identifier, ghIssue: row.gh_issue == null ? null : Number(row.gh_issue) });
   const pr = await openPullRequest(open(conn.token), {
     repo: row.repo,
     baseBranch: row.base_branch,

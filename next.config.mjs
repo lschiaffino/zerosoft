@@ -9,6 +9,14 @@ if (existsSync(new URL('./scripts/gen-fragments.mjs', import.meta.url))) {
   genFragments();
 }
 
+// La copia de React de Next 15 tira #418 al hidratar si un elemento del HTML suspende por un hijo que todavía no
+// llegó (scripts/patch-react-hydration-replay.mjs): se le agrega el arreglo de React 19.3 antes de dev y build. La
+// imagen Docker final no trae scripts/ y ya viene con el react-dom arreglado del build.
+if (existsSync(new URL('./scripts/patch-react-hydration-replay.mjs', import.meta.url))) {
+  const { patchReactHydrationReplay } = await import('./scripts/patch-react-hydration-replay.mjs');
+  patchReactHydrationReplay();
+}
+
 // Mermaid para el iframe con sandbox que dibuja los diagramas (public/sandbox/mermaid.html): se copia de
 // node_modules a public/vendor antes de dev y build (no va en el repo). Solo si falta o es distinta (se compara el
 // contenido): en la imagen Docker (public de solo lectura para el usuario que corre el servidor) ya viene del build.

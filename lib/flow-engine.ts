@@ -1149,6 +1149,12 @@ async function runNodeLogic(state: RunState, node: FlowNode, loop?: LoopScope): 
     case 'app.track_document':
       if (!state.flow.created_by) throw new StepError('no_flow_owner');
       return { kind: 'ok', output: await trackDocumentFlowNode(ws, state.flow.created_by, cfg, tctx), handles: ['out'] };
+    // Crew corre como quien editó el flow por última vez, con sus repos y sus topes (nunca como el dueño).
+    case 'app.crew_task': {
+      if (!state.flow.created_by) throw new StepError('no_flow_owner');
+      const { crewTaskFlowNode } = await import('./crew/flow');
+      return { kind: 'ok', output: await crewTaskFlowNode(ws, state.flow.created_by, cfg, tctx), handles: ['out'] };
+    }
     case 'app.groups_message':
       return { kind: 'ok', output: await groupsMessageNode(ws, cfg, tctx), handles: ['out'] };
     case 'app.talk_message':

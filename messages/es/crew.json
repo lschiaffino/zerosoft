@@ -415,6 +415,13 @@
       "pushed": "Los cambios nuevos subieron al pull request.",
       "number": "PR #{n}",
       "sendFeedback": "{n, plural, one {Mandar # ítem al agente} other {Mandar # ítems al agente}}"
+    },
+    "seed": {
+      "label": "Issue para el agente",
+      "fromGh": "Este workspace salió del issue #{number}. Mandáselo al agente cuando esté listo para tu primer mensaje.",
+      "fromTrack": "Este workspace salió de un issue de Track. Mandáselo al agente cuando esté listo para tu primer mensaje.",
+      "send": "Mandar el issue al agente",
+      "dismiss": "Descartar"
     }
   },
   "notify": {
