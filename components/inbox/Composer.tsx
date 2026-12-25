@@ -336,6 +336,7 @@ const Composer = forwardRef<
                 label={tr('fromMenu')}
                 testId="ib-reply-from"
                 className="ib-reply-from"
+                listClassName="ib-reply-from-list"
                 options={sendAs.map((a) => ({ value: a.email, label: tr('fromAddress', { address: a.email }), ...(a.name ? { hint: a.name } : {}) }))}
                 onChange={(v) => {
                   setFromPick(v);
