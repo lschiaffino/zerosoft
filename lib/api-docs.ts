@@ -70,6 +70,7 @@ export const API_SECTIONS: ApiSection[] = [
   { id: 'track-mcp', titleKey: 'trackMcpTitle', descKey: 'trackMcpDesc' },
   { id: 'docs', titleKey: 'docsApiTitle', descKey: 'docsApiDesc' },
   { id: 'notes', titleKey: 'notesApiTitle', descKey: 'notesApiDesc' },
+  { id: 'inbox', titleKey: 'inboxApiTitle', descKey: 'inboxApiDesc' },
   { id: 'talk', titleKey: 'talkTitle', descKey: 'talkDesc' },
   { id: 'boards', titleKey: 'boardsApiTitle', descKey: 'boardsApiDesc' },
   { id: 'design', titleKey: 'designApiTitle', descKey: 'designApiDesc' },
@@ -80,6 +81,8 @@ export const API_SECTIONS: ApiSection[] = [
   { id: 'forms', titleKey: 'formsApiTitle', descKey: 'formsApiDesc' },
   { id: 'webhooks', titleKey: 'webhooksTitle', descKey: 'webhooksDesc' },
 ];
+
+const INBOX_THREAD_EXAMPLE = { id: 'ibt_1', accountId: 'iba_1', channel: 'gmail', kind: 'dm', title: 'Ana Garcia', handle: 'ana@example.com', preview: 'Can we move the call to Friday?', lastMessageAt: '2026-11-01T18:00:00.000Z', lastFromMe: false, unread: 1, pinned: false, done: false, archived: false, snoozedUntil: null, followUpAt: null, mutedUntil: null, folderIds: [] };
 
 const FLOW_EXAMPLE_ID = '4b7e2c1a-8d3f-4e5a-9b6c-0d1e2f3a4b5c';
 const FLOW_RUN_EXAMPLE_ID = '7c6d5e4f-3a2b-4c1d-8e9f-0a1b2c3d4e5f';
@@ -3552,6 +3555,65 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     scope: 'notes:read',
     request: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search_notes', arguments: { query: 'tag:work' } } },
     response: { jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: '{"notes":[...]}' }], isError: false } },
+    responseStatus: 200,
+  },
+
+  // Inbox (correo y WhatsApp personal)
+  {
+    id: 'inbox-threads-list',
+    sectionId: 'inbox',
+    method: 'GET',
+    path: '/api/v1/inbox/threads',
+    titleKey: 'inboxThreadsListTitle',
+    descKey: 'inboxThreadsListDesc',
+    scope: 'inbox:read',
+    params: [
+      { name: 'view', type: 'string', descriptionKey: 'paramInboxView' },
+      { name: 'q', type: 'string', descriptionKey: 'paramSearch' },
+      { name: 'folder', type: 'string', descriptionKey: 'paramInboxFolder' },
+      { name: 'account', type: 'string', descriptionKey: 'paramInboxAccount' },
+      { name: 'limit', type: 'number', descriptionKey: 'paramLimit' },
+      { name: 'cursor', type: 'string', descriptionKey: 'paramInboxCursor' },
+    ],
+    response: { data: [INBOX_THREAD_EXAMPLE], next: null },
+    responseStatus: 200,
+  },
+  {
+    id: 'inbox-thread-get',
+    sectionId: 'inbox',
+    method: 'GET',
+    path: '/api/v1/inbox/threads/:id',
+    titleKey: 'inboxThreadGetTitle',
+    descKey: 'inboxThreadGetDesc',
+    scope: 'inbox:read',
+    params: [
+      { name: 'before', type: 'string', descriptionKey: 'paramInboxBefore' },
+      { name: 'limit', type: 'number', descriptionKey: 'paramLimit' },
+    ],
+    response: {
+      data: {
+        ...INBOX_THREAD_EXAMPLE,
+        messages: [{ id: 'ibm_1', fromMe: false, senderName: 'Ana Garcia', senderHandle: 'ana@example.com', subject: 'Call', body: 'Can we move the call to Friday?', emailTo: 'you@example.com', emailCc: '', mediaType: '', hasMedia: false, status: 'received', edited: false, revoked: false, sentAt: '2026-11-01T18:00:00.000Z' }],
+        more: false,
+        cursor: 'ibm_1',
+      },
+    },
+    responseStatus: 200,
+  },
+  {
+    id: 'inbox-thread-action',
+    sectionId: 'inbox',
+    method: 'POST',
+    path: '/api/v1/inbox/threads/:id/actions',
+    titleKey: 'inboxThreadActionTitle',
+    descKey: 'inboxThreadActionDesc',
+    scope: 'inbox:write',
+    params: [
+      { name: 'action', type: 'string', required: true, descriptionKey: 'paramInboxAction' },
+      { name: 'until', type: 'string', descriptionKey: 'paramInboxUntil' },
+    ],
+    request: { action: 'snooze', until: '2026-11-03T12:00:00.000Z' },
+    response: { data: { ...INBOX_THREAD_EXAMPLE, snoozedUntil: '2026-11-03T12:00:00.000Z' } },
     responseStatus: 200,
   },
 

@@ -25,7 +25,7 @@ import {
   visibleIds,
 } from '@/lib/crm-visibility';
 import { createApiKey } from '@/lib/api-auth';
-import { hasScope, parseScopes, serializeScopes, API_SCOPES } from '@/lib/api-scopes';
+import { hasScope, parseScopes, serializeScopes, API_SCOPES, DEFAULT_SCOPES } from '@/lib/api-scopes';
 import { assignNewLead, listAssignmentHistory, pickNextOwner, saveAssignmentRule, setAvailability } from '@/lib/crm-assignment';
 import { createForm, submitForm } from '@/lib/crm-forms';
 import { addLineItem, createQuote, listQuotes } from '@/lib/crm-products';
@@ -367,9 +367,14 @@ describe('visibilidad: asociaciones y tags', () => {
 
 describe('scopes de API keys', () => {
   it('parse / serialize / hasScope', () => {
-    expect(parseScopes('*')).toEqual([...API_SCOPES]);
+    // '*' no incluye los opt-in (Inbox, personal): hay que tildarlos a propósito.
+    expect(parseScopes('*')).toEqual([...DEFAULT_SCOPES]);
+    expect(parseScopes('*')).not.toContain('inbox:read');
+    expect(parseScopes('* inbox:read')).toEqual([...DEFAULT_SCOPES, 'inbox:read']);
     expect(parseScopes('crm:read links:write bogus')).toEqual(['crm:read', 'links:write']);
-    expect(serializeScopes([...API_SCOPES])).toBe('*');
+    expect(serializeScopes([...DEFAULT_SCOPES])).toBe('*');
+    expect(serializeScopes([...API_SCOPES])).toBe('* inbox:read inbox:write');
+    expect(parseScopes(serializeScopes([...API_SCOPES])).sort()).toEqual([...API_SCOPES].sort());
     expect(serializeScopes(['links:write', 'crm:read'])).toBe('crm:read links:write');
     expect(hasScope(['crm:write'], 'crm:read')).toBe(true);
     expect(hasScope(['crm:read'], 'crm:write')).toBe(false);

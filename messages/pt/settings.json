@@ -73,7 +73,7 @@
     "scopes": "Permissões",
     "scopesAll": "Todas",
     "scopesCount": "{count} de {total}",
-    "scopesHelp": "O que a key pode fazer. Escrever inclui ler.",
+    "scopesHelp": "O que a key pode fazer. Escrever inclui ler. Os escopos do inbox ficam desligados a menos que você os marque: eles chegam ao seu próprio e-mail e WhatsApp.",
     "scopesNone": "Escolha pelo menos uma permissão.",
     "createdTitle": "Sua nova API key",
     "createdWarning": "Copie agora: você não vai vê-la de novo.",
