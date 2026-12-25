@@ -122,6 +122,61 @@ function fakeTransport(wsId: string, tab: string, kind: 'agent' | 'terminal', si
   };
 }
 
+/** VMs de verdad: WebSocket a /api/crew/pty (el servidor hace de puente con la PTY de la VM; cada pestaña es una sesión de tmux). */
+function wsTransport(wsId: string, tab: string, kind: 'agent' | 'terminal', size: () => { cols: number; rows: number }, sink: Sink): Transport {
+  let ws: WebSocket | null = null;
+  let closed = false;
+  let retry: ReturnType<typeof setTimeout> | null = null;
+  let tries = 0;
+  const enc = new TextEncoder();
+  const connect = () => {
+    if (closed) return;
+    sink.status('connecting');
+    const { cols, rows } = size();
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    ws = new WebSocket(`${proto}//${window.location.host}/api/crew/pty?w=${encodeURIComponent(wsId)}&tab=${tab}&kind=${kind}&cols=${cols}&rows=${rows}`);
+    ws.binaryType = 'arraybuffer';
+    const dec = new TextDecoder();
+    ws.onopen = () => {
+      tries = 0;
+      // tmux vuelve a dibujar la pantalla entera al reengancharse: se arranca de cero.
+      sink.reset();
+      sink.status('open');
+    };
+    ws.onmessage = (e) => {
+      if (typeof e.data !== 'string') return sink.data(dec.decode(e.data as ArrayBuffer, { stream: true }));
+      try {
+        const m = JSON.parse(e.data) as { type?: string; error?: string };
+        if (m.type === 'exit') sink.exit();
+        else if (m.type === 'error') sink.status('error');
+      } catch {
+        sink.data(e.data);
+      }
+    };
+    ws.onclose = () => {
+      ws = null;
+      if (closed) return;
+      sink.status('error');
+      tries += 1;
+      retry = setTimeout(connect, Math.min(15_000, 1000 * 2 ** Math.min(tries, 4)));
+    };
+  };
+  connect();
+  return {
+    send: (data) => {
+      if (ws?.readyState === WebSocket.OPEN) ws.send(enc.encode(data));
+    },
+    resize: (cols, rows) => {
+      if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'resize', cols, rows }));
+    },
+    close: () => {
+      closed = true;
+      if (retry) clearTimeout(retry);
+      ws?.close();
+    },
+  };
+}
+
 /** Los colores de la terminal salen de los tokens del aspecto activo (claro u oscuro). */
 function themeFrom(el: HTMLElement) {
   const cs = getComputedStyle(el);
@@ -168,6 +223,7 @@ export default function CrewTerminal({
   wsId,
   tabId,
   kind,
+  fake,
   visible,
   onActivity,
   onShortcut,
@@ -175,6 +231,8 @@ export default function CrewTerminal({
   wsId: string;
   tabId: string;
   kind: 'agent' | 'terminal';
+  /** Corredor de prueba (GET + POST) o VM de verdad (WebSocket). */
+  fake: boolean;
   /** Se ve en pantalla (su workspace está abierto y su pestaña activa): solo entonces se ajusta el tamaño. */
   visible: boolean;
   onActivity: (tabId: string, a: Activity) => void;
@@ -237,7 +295,7 @@ export default function CrewTerminal({
         },
         status: (s) => el.setAttribute('data-conn', s),
       };
-      const transport = fakeTransport(wsId, tabId, kind, sink);
+      const transport = fake ? fakeTransport(wsId, tabId, kind, sink) : wsTransport(wsId, tabId, kind, () => ({ cols: term.cols, rows: term.rows }), sink);
       const input = term.onData((d) => {
         typed = true;
         transport.send(d);
@@ -289,7 +347,7 @@ export default function CrewTerminal({
       fitRef.current = null;
       cleanup();
     };
-  }, [wsId, tabId, kind]);
+  }, [wsId, tabId, kind, fake]);
 
   useEffect(() => {
     if (visible) requestAnimationFrame(() => fitRef.current?.());

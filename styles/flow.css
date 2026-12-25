@@ -529,7 +529,9 @@
 @media (max-width: 720px) {
   .flow-bar { padding: 8px 12px 0; }
   .flow-tabs { margin: 4px -12px 0; }
-  .flow-name { flex: 1 1 0; font-size: 1.25rem; }
+  .flow-name { flex: 1 1 0; height: 40px; font-size: 1.25rem; }
+  /* Zoom y encuadre del lienzo: 40px para el dedo. */
+  .flow-canvas .react-flow__controls-button { width: 40px; height: 40px; }
   .flow-bar-right { width: 100%; margin-left: 0; gap: 8px 12px; }
   .flow-bar-right > .flow-msg { order: 9; width: 100%; max-width: none; }
   .flow-bar-right > .ui-switch { margin-right: auto; }

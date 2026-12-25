@@ -405,7 +405,12 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
 }
 
 test('lista y semana se leen en los cinco aspectos, claro y oscuro, a 1280 y a 390', async ({ page, request, context }) => {
-  test.setTimeout(600_000);
+  // Tarda unos 2 minutos; con 5 de límite, un cuelgue no se lleva 10 minutos de la parte de e2e antes del reintento.
+  test.setTimeout(300_000);
+  // Sin tope propio, una navegación que no llega a `networkidle` o un `evaluate` sobre algo que no aparece esperan
+  // hasta el límite del test. Con un minuto, falla ahí y dice dónde.
+  page.setDefaultNavigationTimeout(60_000);
+  page.setDefaultTimeout(60_000);
   const tag = uid();
   const { soon } = await seed(request, tag);
   const baseURL = test.info().project.use.baseURL as string;
@@ -439,7 +444,19 @@ test('lista y semana se leen en los cinco aspectos, claro y oscuro, a 1280 y a 3
             await expect(page.getByTestId('meeting-edit-subject')).toBeVisible({ timeout: 3_000 });
           }).toPass(NAV);
           await noHorizontalScroll(page);
-          await page.getByRole('dialog').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+          // La entrada del diálogo, con tope: una animación sin fin (un indicador de carga) o una pausada no termina
+          // nunca, y esperarla colgaba el test hasta su límite (10 minutos de la parte de e2e).
+          await page.getByRole('dialog').evaluate((el) =>
+            Promise.race([
+              Promise.all(
+                el
+                  .getAnimations({ subtree: true })
+                  .filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity))
+                  .map((a) => a.finished.catch(() => undefined)),
+              ),
+              new Promise((resolve) => setTimeout(resolve, 2_000)),
+            ]),
+          );
           await page.screenshot({ path: test.info().outputPath(`meetings-edit-${look}-${theme}-${vw}.png`) });
           await page.keyboard.press('Escape');
           await expect(page.getByTestId('meeting-edit-subject')).toHaveCount(0);

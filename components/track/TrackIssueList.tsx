@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { Link, useRouter } from '@/i18n/navigation';
@@ -12,6 +12,7 @@ import { EMPTY_FILTERS, normalizeFilter } from '@/lib/track-filter';
 import { formatDay, inversePatch, parseQuickTitle, type IssuePatch } from '@/lib/track-tasks';
 import {
   BOARD_GROUPS,
+  BOARD_ROW_GROUPS,
   BOARD_ONLY_GROUPS,
   ISSUE_SORTS,
   STATUS_NAME_KEY,
@@ -69,8 +70,10 @@ import { useIssuePages } from './useIssuePages';
 import { useListViews, useViewChannels, useViewSubscriptions, type ListViewsSource } from './useListViews';
 import { buildTrackUiLabels } from './ui-labels';
 import type { QuickIssueDefaults } from './QuickIssueModal';
+import { issueCopyDefaults } from './issueCopy';
 
 const IssuesBoard = dynamic(() => import('./IssuesBoard'));
+const BoardLanes = dynamic(() => import('./BoardLanes'));
 const IssuesCalendar = dynamic(() => import('./IssuesCalendar'));
 const IssuesGantt = dynamic(() => import('./IssuesGantt'));
 const QuickIssueModal = dynamic(() => import('./QuickIssueModal'));
@@ -403,6 +406,9 @@ export default function TrackIssueList({
   const withSub = prefs.showSub || (prefs.layout === 'board' && boardGroup === 'parent');
   const subGroup: IssueGroupBy =
     prefs.layout === 'list' && listGroup !== 'none' && prefs.subGroup && prefs.subGroup !== listGroup && groups.includes(prefs.subGroup) ? prefs.subGroup : 'none';
+  // Filas del tablero (swimlanes): el sub-agrupado de la vista, cuando es un campo de un solo valor por issue.
+  const boardRowOptions = (BOARD_ROW_GROUPS as readonly IssueGroupBy[]).filter((g) => g !== boardGroup && (groups as readonly IssueGroupBy[]).includes(g));
+  const boardRows: IssueGroupBy = prefs.layout === 'board' && prefs.subGroup && boardRowOptions.includes(prefs.subGroup) ? prefs.subGroup : 'none';
   const countGroup: IssueGroupBy = prefs.layout === 'list' ? listGroup : prefs.layout === 'board' ? boardGroup : 'none';
 
   // Orden propio de grupos y columnas (arrastrar el asa o el menú del encabezado), recordado por
@@ -731,6 +737,8 @@ export default function TrackIssueList({
       // ⌘⇧O sobre una fila: el composer con el padre, encima de la lista (sin navegar), como Linear.
       createSubIssue: (parent) =>
         openComposer({}, { projectId: parent.project_id, parentId: parent.id, parentLabel: parent.identifier, priority: parent.priority }),
+      // "Make a copy…": el composer con lo del issue, encima de la lista; se crea al confirmar.
+      makeCopy: (issue) => openComposer({}, issueCopyDefaults(issue)),
       // R: el título se edita en la fila (o la tarjeta), sin abrir el issue.
       // Con la vista rápida abierta, su R renombra ahí (la fila de atrás queda tapada).
       rename: (issue) => {
@@ -1018,7 +1026,14 @@ export default function TrackIssueList({
               onChange: (g) => setPrefs({ subGroup: g }),
               label: tn('subGrouping'),
             }
-          : undefined
+          : prefs.layout === 'board' && boardRowOptions.length
+            ? {
+                value: boardRows,
+                options: ['none', ...boardRowOptions] as IssueGroupBy[],
+                onChange: (g) => setPrefs({ subGroup: g }),
+                label: tn('boardRows'),
+              }
+            : undefined
       }
       sort={prefs.sort}
       onGroupChange={(g) => setPrefs({ group: g, ...(g === prefs.subGroup ? { subGroup: 'none' as IssueGroupBy } : {}) })}
@@ -1114,7 +1129,7 @@ export default function TrackIssueList({
       );
     }
     if (prefs.layout === 'board') {
-      return (
+      const plain = (
         <IssuesBoard
           issues={board.issues}
           statuses={board.statuses}
@@ -1146,6 +1161,28 @@ export default function TrackIssueList({
           groupOrder={prefs.groupOrder?.[boardGroup]}
           onReorderGroups={(keys) => setGroupOrder(boardGroup, keys)}
           onResetGroupOrder={() => setGroupOrder(boardGroup, null)}
+        />
+      );
+      if (boardRows === 'none') return plain;
+      // Con filas (swimlanes): el mismo tablero, una vez por fila, con los encabezados arriba.
+      return (
+        <BoardLanes
+          {...(plain.props as ComponentProps<typeof IssuesBoard>)}
+          rowsBy={boardRows}
+          laneName={(key: string, name: string) =>
+            boardRows === 'priority'
+              ? (ui.priorities.find((p) => p.value === key)?.label ?? key)
+              : key
+                ? name || projectNames[key] || key
+                : boardRows === 'assignee'
+                  ? t('issues.noAssignee')
+                  : boardRows === 'cycle'
+                    ? ui.display.noCycle
+                    : boardRows === 'plan'
+                      ? tl('noProject')
+                      : name
+          }
+          toggleLabel={(name: string) => tn('boardRowToggle', { name })}
         />
       );
     }
