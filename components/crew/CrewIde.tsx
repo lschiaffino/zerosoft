@@ -28,10 +28,11 @@ import {
   type IdeTab,
   type TabKind,
 } from '@/lib/crew/ide';
-import { LIMITS, WS_AGENTS, WS_LIMITS, type ModelProvider, type RepoOption, type WorkspaceDto, type WsAgent } from '@/lib/crew/types';
+import { LIMITS, WS_AGENTS, WS_LIMITS, type CrewIssuePrefill, type ModelProvider, type RepoOption, type WorkspaceDto, type WsAgent } from '@/lib/crew/types';
 import CrewTerminal, { termKey, terminals } from './CrewTerminal';
 import IdePanes from './IdePanes';
 import { ChangesTab, PrTab } from './WorkspaceReview';
+import GhIssuePicker, { type GhIssuePick } from './GhIssuePicker';
 import { api, CrewDialog, useErrorText } from './ui';
 
 const LAYOUT_KEY = (id: string) => `crew-ide-layout:${id}`;
@@ -111,6 +112,7 @@ export default function CrewIde({
   fake,
   ownKeys,
   initialOpen,
+  fromIssue = null,
 }: {
   initialWorkspaces: WorkspaceDto[];
   repos: RepoOption[];
@@ -119,12 +121,16 @@ export default function CrewIde({
   fake: boolean;
   ownKeys: ModelProvider[];
   initialOpen: string;
+  /** /app/crew?new=1&issue=<issue de Track>: el diálogo de workspace nuevo sale lleno desde el issue. */
+  fromIssue?: CrewIssuePrefill | null;
 }) {
   const t = useTranslations('crew.ide');
   const tc = useTranslations('crew');
   const errorText = useErrorText();
   const phone = usePhone();
   const [workspaces, setWorkspaces] = useState(initialWorkspaces);
+  // El issue de Track solo llena el primer diálogo (el que abrió el link); después, uno nuevo sale vacío.
+  const [issuePrefill, setIssuePrefill] = useState(fromIssue);
   const [current, setCurrent] = useState<string>('');
   const [visited, setVisited] = useState<string[]>([]);
   const [layouts, setLayouts] = useState<Record<string, IdeLayout>>({});
@@ -167,6 +173,7 @@ export default function CrewIde({
       const url = new URL(window.location.href);
       url.searchParams.set('w', id);
       url.searchParams.delete('new');
+      url.searchParams.delete('issue');
       window.history.replaceState(window.history.state, '', url);
     } catch {
       // sin almacenamiento
@@ -513,9 +520,14 @@ export default function CrewIde({
       {newOpen && (
         <NewWorkspaceDialog
           repos={repos}
-          onClose={() => setNewOpen(false)}
+          fromIssue={issuePrefill}
+          onClose={() => {
+            setNewOpen(false);
+            setIssuePrefill(null);
+          }}
           onCreated={(w) => {
             setNewOpen(false);
+            setIssuePrefill(null);
             setWorkspaces((cur) => [w, ...cur]);
             open(w.id);
           }}
@@ -669,7 +681,7 @@ function WorkspaceView({
 
   const render = (x: IdeTab, visible: boolean) => {
     if (x.kind === 'agent' || x.kind === 'terminal')
-      return <CrewTerminal wsId={ws.id} tabId={x.id} kind={x.kind} visible={shown && visible} onActivity={onActivity} onShortcut={onShortcut} />;
+      return <CrewTerminal wsId={ws.id} tabId={x.id} kind={x.kind} fake={fake} visible={shown && visible} onActivity={onActivity} onShortcut={onShortcut} />;
     if (x.kind === 'changes') return <ChangesTab ws={ws} visible={shown && visible} sendToAgent={sendToAgent} />;
     return <PrTab ws={ws} onWorkspace={onWorkspace} sendToAgent={sendToAgent} />;
   };
@@ -685,6 +697,14 @@ function WorkspaceView({
             </span>
             <span aria-hidden="true"> · </span>
             {ws.agent === 'shell' ? t('agentShell') : tc(`agent.${ws.agent}`)}
+            {ws.ghIssue && (
+              <>
+                <span aria-hidden="true"> · </span>
+                <a href={`https://github.com/${ws.repo}/issues/${ws.ghIssue}`} target="_blank" rel="noopener noreferrer" data-testid="crew-ws-issue">
+                  #{ws.ghIssue}
+                </a>
+              </>
+            )}
             {ws.prUrl && (
               <>
                 <span aria-hidden="true"> · </span>
@@ -724,6 +744,7 @@ function WorkspaceView({
         )}
       </header>
       {ready && !fake && ws.agent !== 'shell' && !ownKey && <p className="ui-help cw-login-hint">{t('loginHint')}</p>}
+      {ready && ws.seedPrompt && <SeedBar ws={ws} sendToAgent={sendToAgent} onWorkspace={onWorkspace} />}
       {ws.status === 'creating' ? (
         <div className="cw-main-empty" role="status" data-testid="crew-ws-creating">
           <span className="cw-progress cw-progress-wide" aria-hidden="true" />
@@ -787,12 +808,78 @@ function Setup({ ready, connections, repos }: { ready: boolean; connections: num
   );
 }
 
-function NewWorkspaceDialog({ repos, onClose, onCreated }: { repos: RepoOption[]; onClose: () => void; onCreated: (w: WorkspaceDto) => void }) {
+/**
+ * El workspace salió de un issue: el pedido armado desde él espera a que la persona lo mande a la terminal del agente
+ * (cuando el agente ya arrancó, no antes) o lo descarte. Mandarlo o descartarlo lo vacía en la base (una escritura).
+ */
+function SeedBar({ ws, sendToAgent, onWorkspace }: { ws: WorkspaceDto; sendToAgent: (text: string) => Promise<boolean>; onWorkspace: (w: WorkspaceDto) => void }) {
+  const t = useTranslations('crew.ide');
+  const errorText = useErrorText();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const done = async () => {
+    const r = await api<{ workspace: WorkspaceDto }>(`/api/crew/workspaces/${ws.id}`, { method: 'PATCH', json: { seedSent: true } });
+    if (!r.ok) return setError(errorText(r.data.error));
+    onWorkspace(r.data.workspace);
+  };
+  const send = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    const ok = await sendToAgent(ws.seedPrompt);
+    if (ok) await done();
+    setBusy(false);
+  };
+  return (
+    <div className="cw-seed" role="region" aria-label={t('seed.label')} data-testid="crew-ws-seed">
+      <p className="cw-seed-text">{ws.ghIssue ? t('seed.fromGh', { number: ws.ghIssue }) : t('seed.fromTrack')}</p>
+      <div className="cw-seed-actions">
+        <button type="button" className="btn btn-primary" onClick={() => void send()} disabled={busy} data-testid="crew-ws-seed-send">
+          {t('seed.send')}
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={() => void done()} disabled={busy} data-testid="crew-ws-seed-dismiss">
+          {t('seed.dismiss')}
+        </button>
+      </div>
+      {error && (
+        <p className="ui-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function NewWorkspaceDialog({
+  repos,
+  fromIssue,
+  onClose,
+  onCreated,
+}: {
+  repos: RepoOption[];
+  /** Desde un issue de Track (el link del panel Crew del issue): nombre y pedido salen de él. */
+  fromIssue: CrewIssuePrefill | null;
+  onClose: () => void;
+  onCreated: (w: WorkspaceDto) => void;
+}) {
   const t = useTranslations('crew.ide');
   const tc = useTranslations('crew');
   const errorText = useErrorText();
   const [repo, setRepo] = useState(repos[0]?.repo ?? '');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(fromIssue?.title ?? '');
+  // Desde un issue de GitHub del repo elegido: da el nombre, el pedido para el agente, y el PR lo cierra.
+  const [ghIssue, setGhIssue] = useState<GhIssuePick | null>(null);
+  const [picker, setPicker] = useState(false);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const pickIssue = (issue: GhIssuePick) => {
+    if (!name.trim() || name === ghIssue?.title) setName(issue.title.slice(0, WS_LIMITS.name));
+    setGhIssue(issue);
+    setPicker(false);
+  };
+  const unlinkIssue = () => {
+    if (ghIssue && name === ghIssue.title.slice(0, WS_LIMITS.name)) setName('');
+    setGhIssue(null);
+  };
   const [base, setBase] = useState('');
   const [agent, setAgent] = useState<WsAgent>('claude-code');
   const [busy, setBusy] = useState(false);
@@ -803,7 +890,10 @@ function NewWorkspaceDialog({ repos, onClose, onCreated }: { repos: RepoOption[]
     if (busy || !repo) return;
     setBusy(true);
     setError('');
-    const r = await api<{ workspace: WorkspaceDto }>('/api/crew/workspaces', { method: 'POST', json: { repo, name: name.trim() || undefined, baseBranch: base.trim() || undefined, agent } });
+    const r = await api<{ workspace: WorkspaceDto }>('/api/crew/workspaces', {
+      method: 'POST',
+      json: { repo, name: name.trim() || undefined, baseBranch: base.trim() || undefined, agent, trackIssueId: fromIssue?.issueId, githubIssue: ghIssue?.number },
+    });
     setBusy(false);
     if (!r.ok) return setError(errorText(r.data.error));
     onCreated(r.data.workspace);
@@ -819,7 +909,18 @@ function NewWorkspaceDialog({ repos, onClose, onCreated }: { repos: RepoOption[]
           </label>
           <label className="ui-field">
             <span className="label">{tc('form.repo')}</span>
-            <select className="input" value={repo} onChange={(e) => setRepo(e.target.value)} name="repo" data-testid="crew-ws-repo">
+            <select
+              className="input"
+              value={repo}
+              onChange={(e) => {
+                setRepo(e.target.value);
+                // El issue de GitHub es de un repo: cambiar de repo lo suelta.
+                unlinkIssue();
+                setPicker(false);
+              }}
+              name="repo"
+              data-testid="crew-ws-repo"
+            >
               {repos.map((r) => (
                 <option key={r.repo} value={r.repo}>
                   {r.repo}
@@ -827,6 +928,36 @@ function NewWorkspaceDialog({ repos, onClose, onCreated }: { repos: RepoOption[]
               ))}
             </select>
           </label>
+          {fromIssue ? (
+            <p className="ui-help cw-from-issue" data-testid="crew-ws-from-issue">
+              {tc('form.fromIssue', { identifier: fromIssue.identifier })}
+            </p>
+          ) : ghIssue ? (
+            <div className="cw-gh-linked" data-testid="crew-ws-gh-linked" data-number={ghIssue.number}>
+              <p className="ui-help">
+                <a href={ghIssue.url} target="_blank" rel="noreferrer noopener">
+                  {tc('form.fromGhIssue', { number: ghIssue.number })}
+                </a>
+              </p>
+              <button type="button" className="btn btn-ghost cw-icon-btn" onClick={unlinkIssue} aria-label={tc('form.ghIssueRemove')} data-testid="crew-ws-gh-remove">
+                <span aria-hidden="true">×</span>
+              </button>
+            </div>
+          ) : picker && repo ? (
+            <GhIssuePicker
+              key={repo}
+              repo={repo}
+              onPick={pickIssue}
+              onClose={() => {
+                setPicker(false);
+                requestAnimationFrame(() => openRef.current?.focus());
+              }}
+            />
+          ) : (
+            <button type="button" className="btn btn-ghost cw-gh-open" onClick={() => setPicker(true)} disabled={!repo} ref={openRef} data-testid="crew-ws-gh-open">
+              {tc('form.ghIssue')}
+            </button>
+          )}
           <div className="cw-field-row">
             <label className="ui-field">
               <span className="label">{t('form.base')}</span>

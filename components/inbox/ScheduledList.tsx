@@ -91,6 +91,12 @@ export default function ScheduledList({
                     {t('bcc', { list: head.bcc.join(', ') })}
                   </span>
                 )}
+                {/* Desde un alias "Enviar como" (se eligió en el campo de respuesta). */}
+                {thread.channel === 'gmail' && head.from && (
+                  <span className="ib-sched-count" data-testid="scheduled-from" title={head.from}>
+                    {t('from', { address: head.from })}
+                  </span>
+                )}
               </span>
               <ol className="ib-sched-parts">
                 {g.map((s, i) => (

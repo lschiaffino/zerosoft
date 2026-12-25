@@ -1,5 +1,7 @@
 {
   "subGrouping": "Sub-grouping",
+  "boardRows": "Rows",
+  "boardRowToggle": "Show or hide the row {name}",
   "search": {
     "title": "Search",
     "label": "Search issues",

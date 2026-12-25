@@ -152,7 +152,7 @@ export default function TrackIssueDnd() {
   };
 
   const run = useCallback(
-    async (ids: string[], dest: string, row: HTMLElement | null, place: 'before' | 'after') => {
+    async (ids: string[], dest: string, row: HTMLElement | null, place: 'before' | 'after', lane?: string) => {
       const [kind, value] = [dest.slice(0, dest.indexOf(':')), dest.slice(dest.indexOf(':') + 1)];
       const before = (await Promise.all(ids.map(getIssue))).filter((x): x is IssueSnapshot => !!x);
       if (!before.length) return;
@@ -195,6 +195,22 @@ export default function TrackIssueDnd() {
         return;
       }
 
+      const field: Record<string, [string, (b: IssueSnapshot) => unknown]> = {
+        plan: ['planId', (b) => b.plan_id],
+        planMilestone: ['planMilestoneId', (b) => b.plan_milestone_id ?? null],
+        status: ['statusId', (b) => b.status_id],
+        priority: ['priority', (b) => b.priority],
+        cycle: ['cycleId', (b) => b.cycle_id],
+        assignee: ['assigneeId', (b) => b.assignee_id],
+        release: ['releaseId', (b) => b.release_id ?? null],
+        parent: ['parentId', (b) => b.parent_id ?? null],
+      };
+      // Tablero con filas: soltar en la celda de otra fila también cambia el valor de la fila (como Linear).
+      const laneKind = lane ? lane.slice(0, lane.indexOf(':')) : '';
+      const laneF = laneKind && laneKind !== kind ? field[laneKind] : undefined;
+      const laneNext = lane && lane.slice(lane.indexOf(':') + 1) !== 'none' ? lane.slice(lane.indexOf(':') + 1) : null;
+      const laneMoves = (b: IssueSnapshot | undefined) => Boolean(laneF) && Boolean(b) && (laneF![1](b!) ?? null) !== laneNext;
+
       if (kind === 'row') {
         // Reordenar (orden Manual): entre la fila de arriba y la de abajo, renumerando las de arriba sin orden.
         const scope = row?.closest('table, .track-groups, .track-board') ?? document;
@@ -230,7 +246,7 @@ export default function TrackIssueDnd() {
             patchIssue(id, {
               subOrder,
               ...(group && ids.includes(id) ? { statusId: group } : {}),
-              ...(ids.includes(id) ? { ...relFor(byId.get(id)), ...parFor(byId.get(id)) } : {}),
+              ...(ids.includes(id) ? { ...relFor(byId.get(id)), ...parFor(byId.get(id)), ...(laneMoves(byId.get(id)) ? { [laneF![0]]: laneNext } : {}) } : {}),
             }),
           ),
         );
@@ -244,6 +260,7 @@ export default function TrackIssueDnd() {
                 statusId: b.status_id,
                 ...(relDrop !== undefined ? { releaseId: b.release_id ?? null } : {}),
                 ...('parentId' in parFor(b) ? { parentId: b.parent_id ?? null } : {}),
+                ...(laneMoves(b) ? { [laneF![0]]: laneF![1](b) ?? null } : {}),
               }),
             ),
           );
@@ -252,16 +269,6 @@ export default function TrackIssueDnd() {
         return;
       }
 
-      const field: Record<string, [string, (b: IssueSnapshot) => unknown]> = {
-        plan: ['planId', (b) => b.plan_id],
-        planMilestone: ['planMilestoneId', (b) => b.plan_milestone_id ?? null],
-        status: ['statusId', (b) => b.status_id],
-        priority: ['priority', (b) => b.priority],
-        cycle: ['cycleId', (b) => b.cycle_id],
-        assignee: ['assigneeId', (b) => b.assignee_id],
-        release: ['releaseId', (b) => b.release_id ?? null],
-        parent: ['parentId', (b) => b.parent_id ?? null],
-      };
       const f = field[kind];
       if (!f) return;
       const next = value === 'none' ? null : value;
@@ -272,14 +279,15 @@ export default function TrackIssueDnd() {
         return;
       }
       // Un issue no es su propio padre: soltar el padre en su propia columna no lo cambia.
-      const wanted = before.filter((b) => f[1](b) !== next && !(kind === 'parent' && b.id === next));
+      const wanted = before.filter((b) => (f[1](b) !== next || laneMoves(b)) && !(kind === 'parent' && b.id === next));
       const todo = wanted.filter((b) => !releaseTeam || b.project_id === releaseTeam);
       const skipped = wanted.length > todo.length;
       if (!todo.length) {
         if (skipped) pushNotice(t('releaseOtherTeam'));
         return;
       }
-      const results = await Promise.all(todo.map((b) => patchIssue(b.id, { [f[0]]: next })));
+      const patchFor = (b: IssueSnapshot) => ({ ...(f[1](b) !== next ? { [f[0]]: next } : {}), ...(laneMoves(b) ? { [laneF![0]]: laneNext } : {}) });
+      const results = await Promise.all(todo.map((b) => patchIssue(b.id, patchFor(b))));
       changed();
       // Lo que el servidor rechazó no cuenta en el aviso ni en Deshacer.
       const done = todo.filter((_, i) => results[i]);
@@ -299,11 +307,11 @@ export default function TrackIssueDnd() {
       pushUndo(
         label,
         async () => {
-          await Promise.all(done.map((b) => patchIssue(b.id, { [f[0]]: f[1](b) })));
+          await Promise.all(done.map((b) => patchIssue(b.id, { [f[0]]: f[1](b), ...(laneMoves(b) ? { [laneF![0]]: laneF![1](b) ?? null } : {}) })));
           changed();
         },
         async () => {
-          await Promise.all(done.map((b) => patchIssue(b.id, { [f[0]]: next })));
+          await Promise.all(done.map((b) => patchIssue(b.id, patchFor(b))));
           changed();
         },
       );
@@ -390,7 +398,7 @@ export default function TrackIssueDnd() {
       const dest = target.matches(ROW) ? `row:${target.dataset.issueKey}` : target.dataset.trackDrop!;
       const { ids, place } = d;
       clearTarget();
-      void run(ids, dest, target.matches(ROW) ? target : null, place);
+      void run(ids, dest, target.matches(ROW) ? target : null, place, target.closest<HTMLElement>('[data-track-lane]')?.dataset.trackLane);
     };
 
     const onEnd = () => {

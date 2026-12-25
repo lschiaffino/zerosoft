@@ -247,6 +247,8 @@ export function labelIdLike(labelId: string): string {
 
 // ---------- Agrupado ----------
 
+/** Agrupados que pueden ser filas del tablero (swimlanes): un issue tiene un solo valor de cada uno. */
+export const BOARD_ROW_GROUPS = ['assignee', 'priority', 'cycle', 'plan', 'project', 'status'] as const;
 export const ISSUE_GROUPS = ['none', 'status', 'assignee', 'priority', 'cycle', 'label', 'project', 'release'] as const;
 /** Agrupados de la pestaña Issues de un project (track_plans): por milestone del project y por team. */
 export const PLAN_ISSUE_GROUPS = ['none', 'status', 'assignee', 'priority', 'planMilestone', 'label', 'project'] as const;

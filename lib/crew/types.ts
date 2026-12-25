@@ -38,6 +38,34 @@ export function modelFor(agent: CrewAgent, v: unknown): CrewModel {
  * queued: creada, espera una VM. starting: alguien la tomó y está armando la VM. running: el agente trabaja.
  * done / failed / canceled: terminó (done con o sin cambios).
  */
+/** Errores del paso de Flow "Crew: empezar una tarea" con texto propio (flow.stepErrors.crew_<code>); el resto, crew_failed. */
+export const CREW_FLOW_ERRORS = [
+  'crew_no_access',
+  'crew_repo_not_connected',
+  'crew_repo_not_found',
+  'crew_runner_not_configured',
+  'crew_agent_not_available',
+  'crew_model_not_available',
+  'crew_too_many_active',
+  'crew_spend_limit_reached',
+  'crew_branch_not_found',
+  'crew_invalid_branch',
+  'crew_gh_issue_not_found',
+  'crew_github_unauthorized',
+  'crew_rate_limited',
+] as const;
+
+/** Los que se arreglan cambiando el nodo (repo, rama, agente, modelo, issue): el editor marca el paso. */
+export const CREW_FLOW_EDITOR_ERRORS: readonly string[] = [
+  'crew_repo_not_connected',
+  'crew_repo_not_found',
+  'crew_agent_not_available',
+  'crew_model_not_available',
+  'crew_branch_not_found',
+  'crew_invalid_branch',
+  'crew_gh_issue_not_found',
+];
+
 export const CREW_STATUSES = ['queued', 'starting', 'running', 'done', 'failed', 'canceled'] as const;
 export type CrewStatus = (typeof CREW_STATUSES)[number];
 
@@ -999,6 +1027,10 @@ export interface WorkspaceDto {
   prUrl: string;
   prNumber: number | null;
   trackIssueId: string;
+  /** Número del issue de GitHub del repo del que salió (el PR lo cierra), o null. */
+  ghIssue: number | null;
+  /** Pedido armado desde el issue, hasta que se manda al agente (después, vacío). */
+  seedPrompt: string;
   createdAt: string;
   updatedAt: string;
 }

@@ -1,5 +1,7 @@
 {
   "subGrouping": "Subagrupar",
+  "boardRows": "Linhas",
+  "boardRowToggle": "Mostrar ou ocultar a linha {name}",
   "search": {
     "title": "Buscar",
     "label": "Buscar issues",

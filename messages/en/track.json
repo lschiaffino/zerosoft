@@ -162,7 +162,8 @@
     "addRelation": "Relation",
     "estimatePlaceholder": "Points",
     "estimateUnit": "pts",
-    "editDescription": "Edit description"
+    "editDescription": "Edit description",
+    "copyError": "Could not create the copy."
   },
   "subtasks": {
     "title": "Sub-issues",
@@ -2079,7 +2080,9 @@
       "runFlowLimited": "The workspace reached its hourly flow runs. Try again later.",
       "runFlowLimitedSome": "The rest hit the hourly limit of flow runs.",
       "runFlowError": "Could not run the flow. Try again.",
-      "convertToProject": "Convert to project"
+      "convertToProject": "Convert to project",
+      "makeCopy": "Make a copy…",
+      "copyCreated": "Created {id} as a copy of {from}"
     },
     "editor": {
       "todo": "Checklist",
@@ -2929,6 +2932,7 @@
   "crew": {
     "title": "Crew",
     "start": "Start in Crew",
+    "workspace": "Open a Crew workspace",
     "again": "New task",
     "pr": "PR #{n}",
     "status": {

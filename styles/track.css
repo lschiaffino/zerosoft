@@ -2424,6 +2424,93 @@ dialog.tp-modal:has(.track-attach-preview-img, .track-attach-preview-pdf) {
   color: var(--brand-gray-2);
 }
 
+/* Tablero con filas (swimlanes): un solo scroll de costado para todo; los encabezados de columna van una vez
+   arriba y cada fila es el mismo tablero con sus issues. Todas las grillas miden lo mismo, así las columnas
+   quedan alineadas. */
+.track-board-lanes {
+  position: relative;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.track-board-lanes-in {
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr);
+  gap: 6px;
+}
+
+.track-board-lanes .track-board {
+  overflow-x: visible;
+  padding-bottom: 0;
+}
+
+.track-board.is-lane-headers .track-board-column {
+  min-height: 0;
+  padding-bottom: 6px;
+}
+
+.track-board.is-lane-cells .track-board-column {
+  min-height: 56px;
+}
+
+.track-board-lane {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.track-board-lane-head {
+  position: sticky;
+  left: 0;
+  width: fit-content;
+  max-width: min(100%, calc(100vw - 32px));
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.track-board-lane-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.track-board-lane-toggle:hover {
+  background: var(--ui-hover);
+}
+
+.track-board-lane-chevron {
+  display: inline-flex;
+  color: var(--brand-gray-2);
+  transition: transform var(--ui-dur) var(--ease);
+}
+
+.track-board-lane-chevron.is-closed {
+  transform: rotate(-90deg);
+}
+
+.track-board-lane-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-board-lane-count {
+  font-size: 0.75rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--brand-gray-2);
+}
+
 /* Columna incompleta (hay más issues en el servidor que los cargados). */
 .track-board-more {
   align-self: flex-start;

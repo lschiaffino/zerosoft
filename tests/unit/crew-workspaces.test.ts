@@ -21,7 +21,7 @@ import {
 } from '@/lib/crew/ide';
 import { edgeAt } from '@/components/crew/IdePanes';
 import { fakeAttach, fakeDrop, fakeInput, fakeResize, fakeWorkspacePatch } from '@/lib/crew/term-fake';
-import { workspaceAgentEnv, workspaceEnvFile } from '@/lib/crew/runner';
+import { parseResize, ptyCommand, workspaceAgentEnv, workspaceEnvFile } from '@/lib/crew/runner';
 import {
   createWorkspace,
   deleteWorkspace,
@@ -186,6 +186,29 @@ describe('Crew: terminal de prueba', () => {
   });
 });
 
+describe('Crew: la PTY de la VM', () => {
+  it('cada pestaña es una sesión de tmux con su id; el agente corre adentro y deja un shell al salir', () => {
+    const [cmd, flag, script] = ptyCommand('aone', 'agent', 'claude-code');
+    expect([cmd, flag]).toEqual(['bash', '-lc']);
+    expect(script).toContain('. /tmp/crew/agent.env');
+    expect(script).toContain('cd /vercel/sandbox');
+    expect(script).toContain(`exec tmux new-session -A -s aone '/tmp/crew-tools/node_modules/.bin/claude; exec bash -l'`);
+    expect(ptyCommand('tone', 'terminal', 'claude-code')[2]).toMatch(/new-session -A -s tone 'bash -l'$/);
+    expect(ptyCommand('aone', 'agent', 'codex')[2]).toContain('.bin/codex;');
+    expect(ptyCommand('aone', 'agent', 'shell')[2]).toMatch(/'bash -l'$/);
+    // El id de la pestaña llega del navegador: nada que no sea [a-z0-9].
+    expect(() => ptyCommand('a;rm -rf /', 'terminal', 'shell')).toThrow('invalid_input');
+    expect(() => ptyCommand('', 'terminal', 'shell')).toThrow('invalid_input');
+  });
+
+  it('del navegador solo pasa el tamaño, acotado', () => {
+    expect(parseResize('{"type":"resize","cols":120,"rows":40}')).toEqual({ cols: 120, rows: 40 });
+    expect(parseResize('{"type":"start","command":"rm"}')).toBeNull();
+    expect(parseResize('{"type":"resize","cols":99999,"rows":40}')).toBeNull();
+    expect(parseResize('nope')).toBeNull();
+  });
+});
+
 describe('Crew: workspaces', () => {
   it('la clave del servidor nunca entra a un workspace; la propia sí, escapada', () => {
     vi.stubEnv('CREW_ANTHROPIC_API_KEY', 'sk-ant-server-secret');
@@ -259,5 +282,26 @@ describe('Crew: workspaces', () => {
     const other = await createWorkspace(member, { repo: 'acme/web' });
     await removePersonWorkspaces(member.ws, member.person);
     await expect(ownWorkspace(member, other.id)).rejects.toThrow('not_found');
+  });
+
+  it('desde un issue de GitHub: nombre y pedido salen del issue, el pedido se vacía una vez; con terminal sola, sin pedido', async () => {
+    const w = await workspaceWithMember('crew-ws-issue');
+    const owner = crewActorOf(asOwner(w.owner));
+    await createConnection(owner, { kind: 'github', token: 'fake-crew-wsi', repos: ['acme/web'] });
+    await expect(createWorkspace(owner, { repo: 'acme/web', ghIssue: 999 })).rejects.toThrow('gh_issue_not_found');
+    const ws = await createWorkspace(owner, { repo: 'acme/web', ghIssue: 12, agent: 'claude-code' });
+    expect(ws.ghIssue).toBe(12);
+    expect(ws.name).toMatch(/^#12 /);
+    expect(ws.seedPrompt).toContain('#12');
+    expect(ws.branch).toMatch(/^crew\/12-/);
+    // Un nombre escrito gana; con terminal sola no hay a quién mandarle el pedido.
+    const shell = await createWorkspace(owner, { repo: 'acme/web', ghIssue: 12, agent: 'shell', name: 'Mine' });
+    expect(shell).toMatchObject({ name: 'Mine', ghIssue: 12, seedPrompt: '' });
+    // Desde Track, el pedido lo arma la ruta.
+    const track = await createWorkspace(owner, { repo: 'acme/web', trackTitle: 'ENG-1 Fix it', trackPrompt: 'ENG-1: fix it' });
+    expect(track).toMatchObject({ name: 'ENG-1 Fix it', seedPrompt: 'ENG-1: fix it', ghIssue: null });
+    const sent = await updateWorkspace(owner, ws.id, { seedSent: true });
+    expect(sent.seedPrompt).toBe('');
+    expect(sent.ghIssue).toBe(12);
   });
 });

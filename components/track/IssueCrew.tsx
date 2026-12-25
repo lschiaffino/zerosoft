@@ -13,6 +13,11 @@ export function crewStartHref(identifier: string): string {
   return `/app/crew/tasks?issue=${encodeURIComponent(identifier)}`;
 }
 
+/** Link para abrir un workspace de Crew desde el issue: nombre y pedido para el agente salen de él. */
+export function crewWorkspaceHref(identifier: string): string {
+  return `/app/crew?new=1&issue=${encodeURIComponent(identifier)}`;
+}
+
 /**
  * Tareas de Crew de un issue, compartidas entre el panel Crew y la propiedad "Agente" del panel lateral: un solo
  * pedido y un solo sondeo por issue (mientras alguna corre y con la pestaña visible). `reloadIssueCrew` las vuelve a

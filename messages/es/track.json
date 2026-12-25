@@ -162,7 +162,8 @@
     "addRelation": "Relación",
     "estimatePlaceholder": "Puntos",
     "estimateUnit": "pts",
-    "editDescription": "Editar descripción"
+    "editDescription": "Editar descripción",
+    "copyError": "No se pudo crear la copia."
   },
   "subtasks": {
     "title": "Sub-issues",
@@ -2079,7 +2080,9 @@
       "runFlowLimited": "El workspace llegó al tope de corridas por hora. Probá más tarde.",
       "runFlowLimitedSome": "El resto chocó con el tope de corridas por hora.",
       "runFlowError": "No se pudo correr el flow. Probá de nuevo.",
-      "convertToProject": "Convertir en project"
+      "convertToProject": "Convertir en project",
+      "makeCopy": "Hacer una copia…",
+      "copyCreated": "Se creó {id} como copia de {from}"
     },
     "editor": {
       "todo": "Lista de tareas",
@@ -2929,6 +2932,7 @@
   "crew": {
     "title": "Crew",
     "start": "Empezar en Crew",
+    "workspace": "Abrir un workspace de Crew",
     "again": "Nueva tarea",
     "pr": "PR #{n}",
     "status": {

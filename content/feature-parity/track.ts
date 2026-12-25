@@ -67,6 +67,18 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'issue-copy',
+      area: 'issues',
+      label: { en: 'Make a copy of an issue', es: 'Hacer una copia de un issue', pt: 'Fazer uma cópia de um issue' },
+      detail: {
+        en: '"Make a copy…" in the issue menu and in ⌘K opens the new issue form with the title, description, team, priority, assignee, labels, project and estimate of the original. It does not copy the due date, cycle, comments or sub-issues.',
+        es: '"Hacer una copia…" en el menú del issue y en ⌘K abre el formulario de issue nuevo con el título, la descripción, el team, la prioridad, el asignado, los labels, el project y la estimación del original. No copia la fecha de entrega, el cycle, los comentarios ni los sub-issues.',
+        pt: '"Fazer uma cópia…" no menu do issue e no ⌘K abre o formulário de issue novo com o título, a descrição, o team, a prioridade, o responsável, os labels, o project e a estimativa do original. Não copia a data de entrega, o cycle, os comentários nem os sub-issues.',
+      },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
       id: 'project-templates',
       area: 'issues',
       label: { en: 'Project templates', es: 'Templates de proyectos', pt: 'Templates de projetos' },
@@ -160,7 +172,7 @@ const parity: ProductParity = {
       id: 'group-sort',
       area: 'views',
       label: { en: 'Grouping and sorting', es: 'Agrupar y ordenar', pt: 'Agrupar e ordenar' },
-      detail: { en: 'Group by status, assignee, priority, cycle, label, team, project or project milestone; order by manual (drag rows), priority, updated, created, due date or estimate; sub-grouping inside each group. The board also groups by parent issue (a column per parent with its sub-issues; dropping a card there makes it a sub-issue)', es: 'Agrupa por estado, asignado, prioridad, cycle, label, equipo, project o milestone del project; ordena manual (arrastrando filas), por prioridad, actualización, creación, vencimiento o estimación; sub-agrupado dentro de cada grupo. El tablero también agrupa por issue padre (una columna por padre con sus sub-issues; soltar una tarjeta ahí la vuelve sub-issue)', pt: 'Agrupa por status, responsável, prioridade, cycle, label, equipe, project ou milestone do project; ordena manual (arrastando linhas), por prioridade, atualização, criação, prazo ou estimativa; subagrupamento dentro de cada grupo. O quadro também agrupa por issue pai (uma coluna por pai com os seus sub-issues; soltar um cartão ali o torna sub-issue)' },
+      detail: { en: 'Group by status, assignee, priority, cycle, label, team, project or project milestone; order by manual (drag rows), priority, updated, created, due date or estimate; sub-grouping inside each group. The board also groups by parent issue (a column per parent with its sub-issues; dropping a card there makes it a sub-issue) and can be split into rows (swimlanes) by assignee, priority, cycle, project, team or status', es: 'Agrupa por estado, asignado, prioridad, cycle, label, equipo, project o milestone del project; ordena manual (arrastrando filas), por prioridad, actualización, creación, vencimiento o estimación; sub-agrupado dentro de cada grupo. El tablero también agrupa por issue padre (una columna por padre con sus sub-issues; soltar una tarjeta ahí la vuelve sub-issue) y se puede dividir en filas (swimlanes) por asignado, prioridad, cycle, project, team o estado', pt: 'Agrupa por status, responsável, prioridade, cycle, label, equipe, project ou milestone do project; ordena manual (arrastando linhas), por prioridade, atualização, criação, prazo ou estimativa; subagrupamento dentro de cada grupo. O quadro também agrupa por issue pai (uma coluna por pai com os seus sub-issues; soltar um cartão ali o torna sub-issue) e pode ser dividido em linhas (swimlanes) por responsável, prioridade, cycle, project, team ou status' },
       status: 'have',
       competitorHas: true,
     },
