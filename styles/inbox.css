@@ -220,6 +220,10 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-reply-all { flex: none; min-height: 32px; }
 .ib-reply-actions { flex: none; display: flex; align-items: center; gap: 4px; min-width: 0; }
 .ib-reply-bcc { min-height: 32px; max-width: 200px; font-size: 0.8125rem; }
+/* Desde qué dirección sale (alias "Enviar como" de Gmail; lib/inbox/send-as.ts): con el selector, el renglón baja de línea si no entra. */
+.ib-reply-to.has-from { flex-wrap: wrap; }
+.ib-reply-to.has-from .ib-reply-actions { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; }
+.ib-reply-from { min-height: 32px; max-width: min(260px, 100%); font-size: 0.8125rem; }
 /* Respuestas rápidas (components/inbox/InstantReplies.tsx): renglón de opciones sobre el campo, que bajan de línea. */
 .ib-quick { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .ib-quick-reply {

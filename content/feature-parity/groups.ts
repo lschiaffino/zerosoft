@@ -319,6 +319,14 @@ const parity: ProductParity = {
         'Pelo menu da conversa, com opções conforme o momento ou um dia e hora do calendário. A conversa espera em Arquivadas (no celular também) e volta na hora ou quando chega uma mensagem',
       ],
     }),
+    row('first-up', 'inbox', ['First up: the three chats waiting on you most', 'Lo primero: los tres chats que más te esperan', 'Primeiro: as três conversas que mais esperam por você'], 'have', {
+      competitorHas: false,
+      detail: [
+        'Like Superhuman Mail Home, in the right pane when no chat is open: of the unanswered chats and groups that are yours or nobody\'s, the three that waited longest, with VIPs, yours and questions ahead. Close takes one out with Undo, and clicking one opens it. Not on the phone, where only the list shows',
+        'Como el Home de Superhuman Mail, en el panel de la derecha sin chat abierto: de los chats y grupos sin responder que son tuyos o de nadie, los tres que más esperan, con los VIP, los tuyos y las preguntas adelante. Cerrar saca uno con Deshacer y tocar uno lo abre. En el teléfono no está, ahí se ve solo la lista',
+        'Como o Home do Superhuman Mail, no painel da direita sem conversa aberta: das conversas e grupos sem resposta que são seus ou de ninguém, os três que mais esperam, com os VIP, os seus e as perguntas na frente. Fechar tira um com Desfazer e tocar num o abre. No celular não aparece, ali só se vê a lista',
+      ],
+    }),
     row('mute-durations', 'inbox', ['Mute a chat for 8 hours, 1 week or always', 'Silenciar un chat 8 horas, 1 semana o siempre', 'Silenciar uma conversa por 8 horas, 1 semana ou sempre'], 'have', {
       detail: [
         'The WhatsApp Web choice, from the chat menu, the list, the shortcut, /mute and a switch in the chat details that says until when. Notifications come back on their own when the time is up. Muting stays in zerosoft: it does not reach the phone',

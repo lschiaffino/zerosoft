@@ -68,7 +68,7 @@
     "forward": "Forward",
     "to": "To:",
     "cc": "Cc:",
-    "bcc": "Bcc:",
+    "bcc": "Bcc:", "fromAlias": "from {address}",
     "htmlTitle": "Email from {from}",
     "loadImages": "Load images",
     "receipt": { "opened": "Opened {when}", "notOpened": "Not opened yet", "openedTitle": "Opened {count, plural, one {# time} other {# times}}, last {last}", "notOpenedTitle": "No open seen yet. If the recipient blocks images, an open is not seen." },
@@ -263,7 +263,7 @@
   },
   "scheduled": {
     "onlySender": "Only to the sender",
-    "bcc": "Bcc: {list}",
+    "bcc": "Bcc: {list}", "from": "From {address}",
     "stopOnReply": "Cancels if they reply",
     "title": "Scheduled messages",
     "at": "Sends {when}",
@@ -275,7 +275,7 @@
     "unsubscribe_failed": "The sender did not accept the unsubscribe. Try again later, or use the link in the email.",
     "forward_attachments_too_many": "An email carries up to 10 files. Forward it without the attachments, or attach fewer files.",
     "forward_attachment_failed": "An attachment of the original could not be fetched. Try again, or forward it without the attachments.",
-    "too_many_recipients": "An email goes to up to 100 people. Remove some addresses.",
+    "too_many_recipients": "An email goes to up to 100 people. Remove some addresses.", "invalid_from": "That address is not one of this account's send-as addresses. Pick another one.",
     "not_in_workspace": "That person is not in this workspace.",
     "reply_not_allowed": "The owner no longer lets you reply in this conversation. You can still leave a draft.",
     "empty_comment": "Write something first.",
@@ -572,7 +572,7 @@
     "bcc": "Bcc",
     "bccNobody": "Nobody",
     "bccTo": "Bcc: {name}",
-    "bccMenu": "Move someone to Bcc",
+    "bccMenu": "Move someone to Bcc", "fromMenu": "Send from", "fromAddress": "From: {address}",
     "bccLine": "(Moving {name} to Bcc)"
   },
   "compose": {

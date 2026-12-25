@@ -19,12 +19,12 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
  * Crew contra Orca (Stably AI, github.com/stablyai/orca, MIT), el IDE de escritorio para correr muchos agentes de
  * código en paralelo, cada uno en su worktree. También se miraron Conductor (Mac, agentes en worktrees) y los
  * background agents de Cursor (agentes en VMs en la nube que abren PRs), que es lo más cercano a Crew por correr en
- * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-23.
+ * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-24.
  */
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-23',
+  lastReviewed: '2026-12-24',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -36,7 +36,11 @@ const parity: ProductParity = {
     // Agentes en paralelo
     row('parallel-isolated', 'tasks', ['Several agents at once, each isolated (worktree or VM)', 'Varios agentes a la vez, cada uno aislado (worktree o VM)', 'Vários agentes ao mesmo tempo, cada um isolado (worktree ou VM)'], 'have', {
       weight: 2,
-      detail: ['A Vercel Sandbox VM per task with a fresh clone, up to 6 working per person', 'Una VM de Vercel Sandbox por tarea con un clon nuevo, hasta 6 trabajando por persona', 'Uma VM do Vercel Sandbox por tarefa com um clone novo, até 6 trabalhando por pessoa'],
+      detail: [
+        'Each workspace is a persistent Vercel Sandbox VM with its own branch, up to 6 live per person; tasks that run on their own get a VM each',
+        'Cada workspace es una VM persistente de Vercel Sandbox con su rama, hasta 6 vivos por persona; las tareas que corren solas tienen una VM cada una',
+        'Cada workspace é uma VM persistente do Vercel Sandbox com seu branch, até 6 ativos por pessoa; as tarefas que rodam sozinhas têm uma VM cada',
+      ],
     }),
     row('own-branch', 'tasks', ['Each agent on its own branch', 'Cada agente en su propia rama', 'Cada agente no seu próprio branch'], 'have', { weight: 2 }),
     row('agents-supported', 'tasks', ['Choice of coding agent', 'Elegir el agente de código', 'Escolher o agente de código'], 'partial', {
@@ -54,15 +58,33 @@ const parity: ProductParity = {
         'Opus, Sonnet ou Haiku para Claude Code, Pro, Flash ou Flash-Lite para Gemini CLI, o nível de raciocínio para Codex; cada acompanhamento pode trocar',
       ],
     }),
-    row('own-subscription', 'tasks', ['Use your own agent subscription', 'Usar tu propia suscripción del agente', 'Usar sua própria assinatura do agente'], 'missing', {
-      detail: ['Crew uses a model API key set on the server', 'Crew usa una clave de API de modelo configurada en el servidor', 'O Crew usa uma chave de API de modelo configurada no servidor'],
+    row('own-subscription', 'tasks', ['Use your own agent subscription', 'Usar tu propia suscripción del agente', 'Usar sua própria assinatura do agente'], 'have', {
+      detail: [
+        "In a workspace the agent uses the workspace's own key or you sign in with your own account in its terminal. The server's key never enters a workspace",
+        'En un workspace el agente usa la clave propia del workspace o entrás con tu cuenta en su terminal. La clave del servidor nunca entra a un workspace',
+        'Num workspace o agente usa a chave própria do workspace ou você entra com sua conta no terminal dele. A chave do servidor nunca entra num workspace',
+      ],
     }),
-    row('live-status', 'tasks', ['Task list with live status', 'Lista de tareas con estado en vivo', 'Lista de tarefas com status ao vivo'], 'have', { weight: 2 }),
-    row('terminal', 'tasks', ["Live terminal output of each agent", 'Salida de la terminal de cada agente en vivo', 'Saída do terminal de cada agente ao vivo'], 'partial', {
+    row('live-status', 'tasks', ['Task list with live status', 'Lista de tareas con estado en vivo', 'Lista de tarefas com status ao vivo'], 'have', {
       weight: 2,
-      detail: ['Read-only stream of what the agent prints. You cannot type into it', 'Stream de solo lectura de lo que imprime el agente. No se puede escribir en ella', 'Stream só leitura do que o agente imprime. Não dá para digitar nele'],
+      detail: [
+        'Repos with their workspaces, each marked working, waiting for you or done from what its terminals print; bold when something happened while you looked elsewhere',
+        'Repos con sus workspaces, cada uno marcado trabajando, te espera o terminó según lo que imprimen sus terminales; en negrita si pasó algo mientras mirabas otro',
+        'Repos com seus workspaces, cada um marcado trabalhando, esperando você ou terminou pelo que os terminais imprimem; em negrito se algo aconteceu enquanto você olhava outro',
+      ],
     }),
-    row('chat-agent', 'tasks', ['Talk to a running agent (chat or terminal input)', 'Hablarle a un agente que corre (chat o terminal)', 'Falar com um agente rodando (chat ou terminal)'], 'missing', { weight: 2 }),
+    row('terminal', 'tasks', ["Live terminal output of each agent", 'Salida de la terminal de cada agente en vivo', 'Saída do terminal de cada agente ao vivo'], 'have', {
+      weight: 2,
+      detail: [
+        'An interactive terminal (xterm.js) on the VM with colors, Ctrl+C and resizing; each tab is a tmux session, so reconnecting picks it up',
+        'Una terminal interactiva (xterm.js) en la VM con colores, Ctrl+C y cambio de tamaño; cada pestaña es una sesión de tmux y al reconectar sigue',
+        'Um terminal interativo (xterm.js) na VM com cores, Ctrl+C e mudança de tamanho; cada aba é uma sessão do tmux e ao reconectar continua',
+      ],
+    }),
+    row('chat-agent', 'tasks', ['Talk to a running agent (chat or terminal input)', 'Hablarle a un agente que corre (chat o terminal)', 'Falar com um agente rodando (chat ou terminal)'], 'partial', {
+      weight: 2,
+      detail: ['You type into Claude Code or Codex in its terminal. There is no chat view of the same session yet', 'Le escribís a Claude Code o a Codex en su terminal. Todavía no hay vista de chat de la misma sesión', 'Você escreve para o Claude Code ou o Codex no terminal dele. Ainda não há visão de chat da mesma sessão'],
+    }),
     row('follow-up', 'tasks', ['Follow-up prompts on the same workspace', 'Pedidos de seguimiento en el mismo espacio', 'Pedidos de acompanhamento no mesmo espaço'], 'have', {
       weight: 2,
       detail: [
@@ -74,9 +96,9 @@ const parity: ProductParity = {
     row('orchestration', 'tasks', ['A coordinator agent that splits work into workers', 'Un agente coordinador que reparte el trabajo en otros', 'Um agente coordenador que divide o trabalho em outros'], 'missing'),
     row('needs-you', 'tasks', ['Notice when an agent needs you', 'Aviso cuando un agente te necesita', 'Aviso quando um agente precisa de você'], 'have', {
       detail: [
-        'A notice in the suite inbox (and as a browser notification if you turned them on) when a task is ready or fails; you choose ready or failed, only failed, or never',
-        'Un aviso en la bandeja de la suite (y del navegador si los prendiste) cuando una tarea está lista o falla; elegís lista o falla, solo falla, o nunca',
-        'Um aviso na caixa de entrada da suíte (e do navegador se você ativou) quando uma tarefa fica pronta ou falha; você escolhe pronta ou falha, só falha, ou nunca',
+        'A notice in the suite inbox (and as a browser notification if you turned them on) when a task is ready or fails (you choose ready or failed, only failed, or never); in workspaces, "Waiting for you" and bold in the list while the page is open',
+        'Un aviso en la bandeja de la suite (y del navegador si los prendiste) cuando una tarea está lista o falla (elegís lista o falla, solo falla, o nunca); en los workspaces, "Te espera" y negrita en la lista con la página abierta',
+        'Um aviso na caixa de entrada da suíte (e do navegador se você ativou) quando uma tarefa fica pronta ou falha (você escolhe pronta ou falha, só falha, ou nunca); nos workspaces, "Esperando você" e negrito na lista com a página aberta',
       ],
     }),
     row('usage', 'tasks', ['Agent usage and limits per account', 'Uso y límites del agente por cuenta', 'Uso e limites do agente por conta'], 'have', {
@@ -116,11 +138,20 @@ const parity: ProductParity = {
         'Jobs do Actions falhando com o final do log, outros checks falhando e os comentários do PR; você escolhe quais vão com o próximo acompanhamento no mesmo branch',
       ],
     }),
-    row('edit-files', 'review', ['Edit files yourself in the workspace', 'Editar archivos vos mismo en el espacio', 'Editar arquivos você mesmo no espaço'], 'missing'),
+    row('edit-files', 'review', ['Edit files yourself in the workspace', 'Editar archivos vos mismo en el espacio', 'Editar arquivos você mesmo no espaço'], 'partial', {
+      detail: ['From a terminal tab (vi, sed, git). No editor tab yet', 'Desde una pestaña de terminal (vi, sed, git). Todavía sin pestaña de editor', 'Por uma aba de terminal (vi, sed, git). Ainda sem aba de editor'],
+    }),
 
     // Espacio de trabajo
     row('browser', 'workspace', ['Embedded browser and design mode', 'Navegador embebido y modo diseño', 'Navegador embutido e modo design'], 'missing'),
-    row('splits', 'workspace', ['Split panes for agents, terminals, browser and diffs', 'Paneles divididos para agentes, terminales, navegador y diffs', 'Painéis divididos para agentes, terminais, navegador e diffs'], 'missing'),
+    row('splits', 'workspace', ['Split panes for agents, terminals, browser and diffs', 'Paneles divididos para agentes, terminales, navegador y diffs', 'Painéis divididos para agentes, terminais, navegador e diffs'], 'partial', {
+      weight: 2,
+      detail: [
+        'Agent, terminal, changes and pull request tabs in a split tree per workspace (drag a tab to an edge to split), saved in your browser. No browser pane yet',
+        'Pestañas de agente, terminal, cambios y pull request en un árbol de paneles por workspace (arrastrás una pestaña a un borde para dividir), guardado en tu navegador. Todavía sin panel de navegador',
+        'Abas de agente, terminal, alterações e pull request numa árvore de painéis por workspace (arraste uma aba para uma borda para dividir), salva no seu navegador. Ainda sem painel de navegador',
+      ],
+    }),
     row('issues', 'workspace', ['Start a task from a GitHub or Linear issue', 'Arrancar una tarea desde un issue de GitHub o Linear', 'Iniciar uma tarefa a partir de uma issue do GitHub ou Linear'], 'have', {
       detail: [
         "From the repository's GitHub issues (search or number) or from a Track issue (the suite's Linear). The PR closes the issue when it merges",
@@ -128,7 +159,9 @@ const parity: ProductParity = {
         'A partir das issues do GitHub do repositório (com busca ou pelo número) ou de uma issue do Track (o Linear da suíte). O PR fecha a issue quando é mergeado',
       ],
     }),
-    row('quick-open', 'workspace', ['Jump to any task', 'Saltar a cualquier tarea', 'Pular para qualquer tarefa'], 'have', { detail: ['With Cmd+K', 'Con Cmd+K', 'Com Cmd+K'] }),
+    row('quick-open', 'workspace', ['Jump to any task', 'Saltar a cualquier tarea', 'Pular para qualquer tarefa'], 'have', {
+      detail: ['Ctrl/Cmd+J jumps to a workspace, Cmd+K finds workspaces and tasks, Alt+Shift shortcuts for tabs, panes and workspaces', 'Ctrl/Cmd+J salta a un workspace, Cmd+K encuentra workspaces y tareas, atajos con Alt+Shift para pestañas, paneles y workspaces', 'Ctrl/Cmd+J vai para um workspace, Cmd+K encontra workspaces e tarefas, atalhos com Alt+Shift para abas, painéis e workspaces'],
+    }),
     row('previews', 'workspace', ['Previews of images, PDFs and Markdown', 'Vistas previas de imágenes, PDFs y Markdown', 'Pré-visualização de imagens, PDFs e Markdown'], 'missing'),
     row('remote', 'workspace', ['Runs when your laptop sleeps', 'Sigue corriendo con la laptop dormida', 'Continua rodando com o laptop dormindo'], 'better', {
       detail: ['Every task runs in the cloud. Orca needs a remote server or an SSH host for that', 'Toda tarea corre en la nube. Orca necesita un servidor remoto o un host SSH para eso', 'Toda tarefa roda na nuvem. O Orca precisa de um servidor remoto ou um host SSH para isso'],
@@ -136,7 +169,13 @@ const parity: ProductParity = {
 
     // Bots y automatización
     row('bots', 'automation', ['Bots you ask from Slack, Linear or GitHub', 'Bots a los que pedís desde Slack, Linear o GitHub', 'Bots que você aciona pelo Slack, Linear ou GitHub'], 'missing'),
-    row('schedules', 'automation', ['Scheduled and triggered runs', 'Corridas programadas o por evento', 'Execuções agendadas ou por evento'], 'missing'),
+    row('schedules', 'automation', ['Scheduled and triggered runs', 'Corridas programadas o por evento', 'Execuções agendadas ou por evento'], 'partial', {
+      detail: [
+        'A Flow step starts a Crew task on a schedule or on any Flow trigger. Orca also triggers on a new PR or a failing check of the same repository',
+        'Un paso de Flow empieza una tarea de Crew con un horario o con cualquier disparador de Flow. Orca además dispara al abrirse un PR o al fallar un check del mismo repo',
+        'Um passo do Flow inicia uma tarefa do Crew com um horário ou com qualquer gatilho do Flow. O Orca também dispara quando abre um PR ou falha um check do mesmo repositório',
+      ],
+    }),
     row('cli', 'automation', ['CLI to drive everything', 'CLI para manejar todo', 'CLI para controlar tudo'], 'missing'),
 
     // Plataforma

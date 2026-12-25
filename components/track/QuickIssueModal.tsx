@@ -50,6 +50,10 @@ export interface QuickIssueDefaults {
   cycleId?: string | null;
   /** Labels ya puestos: alta desde la página de un label. */
   labels?: Array<{ id: string; name: string; color: string }>;
+  /** Estimación ya puesta: copia de un issue (issueCopy.ts). */
+  estimate?: number | null;
+  /** El contenido viene dado (copia de un issue): no lo pisa el borrador que haya quedado en la pestaña. */
+  prefilled?: boolean;
   /** Borrador guardado en el servidor que se abre (lista de borradores, lib/track-drafts). */
   draft?: { id: string; data: Record<string, unknown> };
 }
@@ -195,7 +199,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
       // entraba solo al cycle en curso y le inflaba el alcance.
       cycleId: !fixedParent && defaults?.cycleId && p?.cycles?.some((c) => c.id === defaults.cycleId) ? defaults.cycleId : '',
       milestoneId: '',
-      estimate: null,
+      estimate: defaults?.estimate ?? null,
       labels: defaults?.labels ?? [],
       planId: defaults?.planId ?? '',
       planName: defaults?.planName ?? '',
@@ -227,7 +231,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   // Un borrador del servidor que se abre desde la lista manda sobre el de la pestaña.
   useEffect(() => {
     const server = defaults?.draft;
-    const saved: DraftState | null = server ? { ...fresh(initialProject), ...(server.data as Partial<DraftState>), draftId: server.id } : readDraft();
+    const saved: DraftState | null = server ? { ...fresh(initialProject), ...(server.data as Partial<DraftState>), draftId: server.id } : defaults?.prefilled ? null : readDraft();
     if (!saved || (!server && (saved.parentId ?? null) !== fixedParent)) return;
     if (!projects.some((p) => p.id === saved.projectId)) return;
     if (!saved.title.trim() && !saved.description.trim()) return;
@@ -543,6 +547,11 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   const close = () => {
     // Esc o clic afuera: el borrador queda guardado en la pestaña y en la lista de borradores del servidor (como Linear).
     const cur = dRef.current;
+    // Una copia que se cierra sin tocar no es un borrador: no pisa el que hubiera ni deja uno nuevo.
+    if (defaults?.prefilled && cur.title === (defaults.title ?? '') && cur.description === (defaults.description ?? '')) {
+      onClose();
+      return;
+    }
     const hasContent = Boolean(cur.title.trim() || cur.description.trim());
     writeDraft(hasContent ? cur : null);
     if (hasContent) {

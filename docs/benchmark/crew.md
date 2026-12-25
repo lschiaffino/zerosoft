@@ -90,6 +90,35 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   check (con sus automatizaciones); acá lo dispara la persona. Falta: disparo automático con Flow y no mostrar los
   hilos ya resueltos (necesita GraphQL).
 
+- **2026-12-19 · Workspaces como Orca (bloque 1).** El dueño miró Crew y dijo que no tenía nada que ver con Orca: era
+  una lista de tareas que se mandan y se esperan. Orca es un IDE donde ves y manejás varios agentes lado a lado. Ahora
+  `/app/crew` es eso:
+  - **Workspaces** (`crew_workspaces`): un repo en su rama `crew/…` dentro de una VM **persistente** de Vercel Sandbox
+    (se detiene sola a los 30 minutos sin uso y vuelve con sus archivos). A la izquierda los repos con sus workspaces,
+    con la actividad en vivo (trabajando, te espera, terminó) sacada de la salida de sus terminales, y en negrita si
+    pasó algo mientras mirabas otro. Crear corre en segundo plano con fila de progreso; renombrar, archivar, reabrir y
+    borrar desde el menú de la fila.
+  - **Paneles**: un árbol por workspace con pestañas de agente, terminal, Cambios y Pull request; dividir a la derecha o
+    abajo, arrastrar una pestaña a un borde para dividir o al centro para sumarla, cambiar el tamaño. Se guarda en el
+    navegador (localStorage), así que la base no se toca por cambiar un panel. Las terminales de los otros workspaces
+    siguen vivas al cambiar de workspace.
+  - **Terminal interactiva**: xterm.js en el navegador ↔ WebSocket a `/api/crew/pty` (`upgradeWebSocket()` de
+    `@vercel/functions`) ↔ la PTY de la VM (`Sandbox.openInteractive()`, el mismo protocolo que `sandbox exec
+    --interactive`: un `start`, binario en los dos sentidos, `resize` y `exit` en JSON). El servidor hace de puente: el
+    token de la PTY y el comando no pasan por el navegador, y del navegador solo se acepta lo que se escribe y el
+    tamaño. Cada pestaña es una sesión de tmux con su id: si se corta la conexión (la función dura hasta 800 s) el
+    navegador se reconecta y tmux la retoma con el agente vivo. Mientras hay alguien mirando, la VM se estira de a 5
+    minutos.
+  - **Claves**: la del servidor nunca entra a un workspace (con una terminal interactiva, `redact()` no alcanza). Entra
+    la clave propia del workspace si hay una; si no, el agente pide iniciar sesión con la cuenta de la persona.
+  - **Cambios y PR**: el diff contra la rama base se lee de la VM en el momento, con las notas en líneas de siempre;
+    las notas y los checks o comentarios del PR se pegan en la terminal del agente como un solo pedido. El PR se abre
+    (y después se suben commits nuevos) desde el servidor con el token de la dueña, como en las tareas.
+  - Atajos: Ctrl/Cmd+J para saltar, Alt+Shift para pestañas, paneles y workspaces. Teléfono: un panel a la vez y el
+    cambio de workspace arriba.
+  - Las tareas que corren solas siguen en `/app/crew/tasks`.
+  Diferencias que quedan con Orca: no hay panel de navegador ni editor de archivos, ni vista de chat del agente; la
+  actividad sale de la salida y no de hooks del agente; no hay aviso fuera de la página.
 - **2026-12-19 · Aviso cuando una tarea termina.** Cuando una tarea cierra (lista o falló, también si falla al
   arrancar, por ejemplo por el tope de gasto), a la dueña le llega un aviso a la bandeja de la suite (`crew_task`, con
   el título de la tarea, el repo y el link `/app/crew/t/<id>`) y, si prendió los avisos del navegador en Lines, Talk o
@@ -153,6 +182,23 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   agente necesita su script, su traductor de salida y su forma de medir el gasto. Falta: OpenCode, Cursor CLI y Amp,
   y probarlo contra una VM de verdad con una clave real (los e2e usan el corredor falso).
 
+- **2026-12-24 · Tareas programadas y por evento desde Flow.** Flow tiene el paso **Crew: empezar una tarea**
+  (`app.crew_task`, `lib/crew/flow.ts`): repo (un select con los repos de Fleet de quien edita), pedido y título con
+  variables del disparador, agente y modelo (un select por agente con las listas cerradas de `CREW_MODEL_CHOICES`, más
+  "el del agente"), y en Avanzado la rama base y el número de un issue de GitHub. Con el disparador Programado es la
+  corrida programada de Orca (todos los días a las 9); con cualquier otro disparador de Flow, una tarea por evento
+  (un issue nuevo de Track, un webhook, un formulario). Corre como `flow_flows.created_by`, que es quien editó el grafo
+  por última vez: sus repos de Fleet, su token y sus topes, nunca la dueña del workspace. Antes de crear mira que esa
+  persona siga en el workspace, no esté suspendida y pueda usar Crew (Miembros, Apps del workspace y Próximamente,
+  con `personCanUseApp`). La tarea es la misma que crea la app (`createTask`): privada, con el tope de 6 a la vez, el
+  tope de gasto del mes, el de 60 por hora (la misma cuenta que la app) y el aviso al terminar. La salida del paso es
+  el id, el título, el repo, la rama, el agente, el modelo, el estado y el link: nunca el pedido ni el token. Los
+  errores de Crew salen como `crew_<código>` con texto en el editor, y los que se arreglan en el nodo lo marcan. Una
+  corrida en seco no crea nada. El nodo solo aparece en la paleta de quien puede usar Crew. Base: la misma escritura
+  de crear la tarea; la VM la arranca `after()` o el cron de cada minuto. Diferencia con Orca: Orca también dispara al
+  abrirse un PR o al fallar un check del repo; acá todavía no hay disparadores de GitHub en Flow. Falta: esos
+  disparadores, esperar a que la tarea termine dentro del flow y arrancar desde un issue de Track por id.
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
@@ -168,10 +214,11 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
    el 2026-12-22.
 7. ~~Mensaje de commit y descripción del PR redactados desde el diff~~ (hecho el 2026-12-21). Pendiente: usar la
    clave propia del workspace.
-8. **Terminal interactiva** (escribirle al agente o correr comandos en la VM mientras vive).
+8. ~~Terminal interactiva~~ (hecho el 2026-12-19, con workspaces). Pendiente: vista de chat de la sesión del agente.
 9. **Vista previa**: levantar el dev server en la VM y mostrar el puerto expuesto (el navegador embebido de Orca).
-10. **Programaciones y disparadores** (con Flow: todos los días, al abrir un PR, al fallar un check).
+10. ~~Programaciones y disparadores con Flow~~ (hecho el 2026-12-24: horario y cualquier disparador de Flow).
+    Pendiente: disparar al abrirse un PR o al fallar un check, y esperar el resultado dentro del flow.
 11. **Coordinador**: una tarea que reparte el trabajo en varias y junta los resultados.
 12. ~~Uso y costo por tarea y límites por workspace~~ (hecho el 2026-12-18). Pendiente: minutos de VM.
 13. **Bots desde Talk, Slack o GitHub** (pedir una tarea mencionando a Crew).
-14. Editar archivos a mano en la VM, paneles divididos, vista previa de imágenes y Markdown, CLI y app del teléfono.
+14. Editar archivos a mano en una pestaña de editor, vista previa de imágenes y Markdown, CLI y app del teléfono (los paneles divididos se hicieron el 2026-12-19).

@@ -447,11 +447,8 @@ export function workspaceAgentEnv(agent: CrewAgent | 'shell', keys: ModelKeys = 
   return agent === 'codex' ? { OPENAI_API_KEY: own } : { ...base, ANTHROPIC_API_KEY: own };
 }
 
-/**
- * La terminal interactiva con VMs de verdad (WebSocket a la PTY de la VM) llega en el próximo cambio: hasta entonces,
- * fuera del corredor de prueba no se crean workspaces (serían VMs sin forma de usarlas).
- */
-export const WORKSPACE_TERMINAL_LIVE = false;
+/** La terminal interactiva con VMs de verdad: WebSocket del navegador → /api/crew/pty → PTY de la VM (openWorkspacePty). */
+export const WORKSPACE_TERMINAL_LIVE = true;
 
 /** Con el corredor de prueba o con VMs de verdad, ¿se pueden crear workspaces? Solo hace falta el Sandbox. */
 export function workspacesReady(): boolean {
@@ -525,6 +522,9 @@ export async function startWorkspaceVm(
       { path: `${CREW_DIR}/collect.cjs`, content: Buffer.from(COLLECT_SCRIPT) },
       ...(ws.setup?.trim() ? [{ path: `${CREW_DIR}/setup.sh`, content: Buffer.from(`${ws.setup.trim()}\n`) }] : []),
     ]);
+    // tmux: cada pestaña es una sesión que sobrevive a que se corte la conexión (reconectar la retoma).
+    const tmux = await sbx.runCommand({ cmd: 'dnf', args: ['install', '-y', '-q', 'tmux'], sudo: true });
+    if (tmux.exitCode !== 0) throw new CrewError('sandbox_error', 502);
     await sbx.runCommand({ cmd: 'bash', args: ['-c', WORKSPACE_PREP_SCRIPT(ws.agent)], cwd: REPO_DIR });
     return { sandboxName: sbx.name, baseSha };
   } catch (err) {
@@ -593,4 +593,118 @@ export async function deleteWorkspaceVm(sandboxName: string): Promise<void> {
   } catch {
     // Ya no existe.
   }
+}
+
+// ---------- Terminal interactiva de un workspace (PTY de la VM) ----------
+
+/** El comando de una pestaña: una sesión de tmux con su id (reconectar la retoma) que corre el agente o un shell. */
+export function ptyCommand(tab: string, kind: 'agent' | 'terminal', agent: string): string[] {
+  if (!/^[a-z][a-z0-9]{1,39}$/.test(tab)) throw new CrewError('invalid_input', 400);
+  const bin = agent === 'codex' ? `${TOOLS_DIR}/node_modules/.bin/codex` : `${TOOLS_DIR}/node_modules/.bin/claude`;
+  const inner = kind === 'agent' && agent !== 'shell' ? `${bin}; exec bash -l` : 'bash -l';
+  // Las variables del agente (solo la clave propia del workspace) se cargan en la sesión; nada viaja en el pedido.
+  const script = `set -a; [ -f ${CREW_DIR}/agent.env ] && . ${CREW_DIR}/agent.env; set +a; cd ${REPO_DIR}; exec tmux new-session -A -s ${tab} ${shellQuote(inner)}`;
+  return ['bash', '-lc', script];
+}
+
+/** Mensaje de control del navegador: solo el tamaño, acotado. */
+export function parseResize(text: string): { cols: number; rows: number } | null {
+  try {
+    const m = JSON.parse(text) as { type?: unknown; cols?: unknown; rows?: unknown };
+    if (m.type !== 'resize') return null;
+    const cols = Math.trunc(Number(m.cols));
+    const rows = Math.trunc(Number(m.rows));
+    if (!(cols >= 2 && cols <= 500 && rows >= 1 && rows <= 300)) return null;
+    return { cols, rows };
+  } catch {
+    return null;
+  }
+}
+
+type WsLike = {
+  readyState: number;
+  send: (data: string | Buffer | Uint8Array, opts?: { binary?: boolean }) => void;
+  close: (code?: number, reason?: string) => void;
+  on: (ev: string, fn: (...args: never[]) => void) => unknown;
+  once: (ev: string, fn: (...args: never[]) => void) => unknown;
+};
+
+/**
+ * Puente entre el WebSocket del navegador y la PTY de la VM (el protocolo de `sandbox exec --interactive`: un
+ * mensaje `start` con el comando, binario en los dos sentidos y `resize`/`exit` como texto JSON). Mientras está
+ * abierto, estira el tiempo de la VM de a 5 minutos. Termina cuando se cierra cualquiera de los dos lados.
+ */
+export async function openWorkspacePty(
+  opts: { sandboxName: string; tab: string; kind: 'agent' | 'terminal'; agent: string; cols: number; rows: number },
+  client: WsLike,
+): Promise<void> {
+  const OPEN = 1;
+  const fail = (code: string) => {
+    if (client.readyState === OPEN) client.send(JSON.stringify({ type: 'error', error: code }));
+    client.close(1011, code);
+  };
+  let sbx: SandboxInstance;
+  let pty: { url: string; token: string };
+  const [cmd, ...args] = ptyCommand(opts.tab, opts.kind, opts.agent);
+  try {
+    sbx = await getSandbox(opts.sandboxName);
+    pty = await sbx.openInteractive();
+  } catch {
+    return fail('sandbox_gone');
+  }
+  const { WebSocket } = await import('ws');
+  let upstream: InstanceType<typeof WebSocket>;
+  try {
+    upstream = new WebSocket(`${pty.url}?token=${encodeURIComponent(pty.token)}`);
+    await new Promise<void>((resolve, reject) => {
+      upstream.once('open', () => resolve());
+      upstream.once('error', (e) => reject(e));
+    });
+  } catch {
+    return fail('terminal_unavailable');
+  }
+  upstream.send(
+    JSON.stringify({ type: 'start', command: cmd, args, env: ['TERM=xterm-256color', 'COLORTERM=truecolor', 'LANG=C.UTF-8'], cwd: REPO_DIR, cols: opts.cols, rows: opts.rows }),
+  );
+  // La VM sigue prendida mientras alguien mira (como `sandbox exec --interactive`).
+  const keep = setInterval(() => void sbx.extendTimeout(5 * 60_000).catch(() => {}), 4 * 60_000);
+  upstream.on('message', (data: Buffer, isBinary: boolean) => {
+    if (client.readyState !== OPEN) return;
+    if (isBinary) return client.send(data, { binary: true });
+    try {
+      const m = JSON.parse(data.toString()) as { type?: string; code?: unknown };
+      if (m.type === 'exit') client.send(JSON.stringify({ type: 'exit', code: typeof m.code === 'number' ? m.code : 0 }));
+    } catch {
+      client.send(data, { binary: true });
+    }
+  });
+  client.on('message', ((data: Buffer, isBinary: boolean) => {
+    if (upstream.readyState !== OPEN) return;
+    if (isBinary) {
+      if (data.length <= WS_LIMITS.input) upstream.send(data, { binary: true });
+      return;
+    }
+    const r = parseResize(data.toString());
+    if (r) upstream.send(JSON.stringify({ type: 'resize', ...r }));
+  }) as never);
+  await new Promise<void>((resolve) => {
+    const done = () => {
+      clearInterval(keep);
+      try {
+        upstream.close();
+      } catch {
+        // ya cerrado
+      }
+      try {
+        client.close();
+      } catch {
+        // ya cerrado
+      }
+      resolve();
+    };
+    upstream.once('close', done);
+    upstream.once('error', done);
+    client.once('close', done);
+    client.once('error', done);
+  });
 }
