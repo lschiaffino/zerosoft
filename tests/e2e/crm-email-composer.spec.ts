@@ -269,6 +269,8 @@ test('el composer de email en los cinco aspectos, claro y oscuro, a 1280 y 390',
         list: form.getByTestId('rte-fixed-toolbar').locator('[data-format="slash.bullet"]'),
         link: form.getByTestId('rte-fixed-toolbar').locator('[data-format="link"]'),
         body: form.getByTestId('timeline-email-editor'),
+        // Guardar borrador, al lado de Enviar.
+        saveDraft: form.getByTestId('timeline-email-save-draft'),
       };
       for (const [name, control] of Object.entries(controls)) {
         const box = (await control.boundingBox())!;

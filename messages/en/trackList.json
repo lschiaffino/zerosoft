@@ -9,11 +9,12 @@
     "hint": "Type what you remember and press Enter. Every word has to be in the issue, in any order: in the ID, the title, the description or the comments. Accents and capitals do not matter. Put a phrase in quotes to find it as written.",
     "tooShort": "Type at least 2 characters.",
     "emptyTitle": "No issues match “{query}”",
-    "emptyBody": "Try fewer or different words. Every word has to be in the issue, and search does not find similar words.",
+    "emptyBody": "Try fewer or different words. Every word has to be in the issue; a word of 5 letters or more can have one typo.",
     "count": "{count, plural, one {# issue} other {# issues}}",
     "countCapped": "Showing the first {shown} of {total} issues, with title matches first. Add a word to narrow it down.",
     "inDescription": "Description",
     "inComment": "Comment",
-    "updated": "Updated {date}"
+    "updated": "Updated {date}",
+    "fuzzy": "No issue has “{query}” as written. These match with one typo per word."
   }
 }

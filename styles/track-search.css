@@ -23,3 +23,6 @@
 @media (max-width: 480px) {
   .track-find-hit { padding: 10px 2px; }
 }
+
+/* Nada coincidió tal cual: los resultados son con tolerancia a un error de tipeo. */
+.track-find-fuzzy { margin: 0; font-size: 0.875rem; color: var(--ink); }
