@@ -765,7 +765,9 @@
   background-image: var(--check-img);
 }
 .docs-check:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.docs-block-todo:has(.docs-check:checked) .docs-editable { color: var(--brand-gray-2); text-decoration: line-through; text-decoration-color: var(--brand-gray-3); }
+/* Sin :has(): una regla con :has() que termina en .docs-editable hacía que el navegador volviera a calcular
+   el estilo de todos los bloques de la página cada vez que se agregaba uno (ver tests/unit/css-has-rules.test.ts). */
+.docs-block-todo > .docs-check:checked ~ .docs-editable { color: var(--brand-gray-2); text-decoration: line-through; text-decoration-color: var(--brand-gray-3); }
 
 .docs-quote {
   padding: 2px 0 2px 18px;
