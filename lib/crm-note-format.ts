@@ -76,6 +76,9 @@ export function sanitizeNoteMarkdown(markdown: string, max = NOTE_MD_MAX): strin
 export function noteMarkdownToText(markdown: string): string {
   return String(markdown ?? '')
     .replace(/\r\n?/g, '\n')
+    // Lo escapado (\*, \_, \[...) es texto literal: se aparta antes de sacar las marcas, así un par de asteriscos
+    // escritos a propósito no se toma por cursiva, y vuelve al final.
+    .replace(/\\([\\`*_{}[\]()#+\-.!<>~|])/g, (_all, c: string) => `\uE000${c.charCodeAt(0).toString(16)}\uE001`)
     .replace(/^```.*$/gm, '')
     .replace(/^\s*\+\+\+\s*/gm, '')
     .replace(/^ {0,3}#{1,6}\s+/gm, '')
@@ -90,7 +93,7 @@ export function noteMarkdownToText(markdown: string): string {
     .replace(/(^|[^\w*])\*([^*\n]+)\*(?=[^\w*]|$)/g, '$1$2')
     .replace(/(^|[^\w])_([^_\n]+)_(?=[^\w]|$)/g, '$1$2')
     .replace(/`([^`\n]*)`/g, '$1')
-    .replace(/\\([\\`*_{}[\]()#+\-.!<>~|])/g, '$1')
+    .replace(/\uE000([0-9a-f]+)\uE001/g, (_all, hex: string) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }

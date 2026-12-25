@@ -12,6 +12,8 @@ export const templateCreateSchema = z.object({
   name: z.string().trim().min(1).max(200),
   subject: z.string().trim().max(500).optional(),
   body: z.string().max(20000).optional(),
+  /** 'md' = el cuerpo es markdown (negrita, cursiva, listas, links). Sin esto, texto plano. */
+  bodyFormat: z.enum(['text', 'md']).optional(),
 });
 
 export const templateUpdateSchema = templateCreateSchema.omit({ kind: true }).partial();
@@ -19,6 +21,8 @@ export const templateUpdateSchema = templateCreateSchema.omit({ kind: true }).pa
 export const templatePreviewSchema = z.object({
   subject: z.string().max(500).optional(),
   body: z.string().max(20000).optional(),
+  /** 'md': el cuerpo es markdown y los valores de las variables entran como texto literal. */
+  bodyFormat: z.enum(['text', 'md']).optional(),
   contactId: id.optional(),
   dealId: id.optional(),
 });

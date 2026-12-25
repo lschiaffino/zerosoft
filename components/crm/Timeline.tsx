@@ -144,7 +144,7 @@ export interface ChangeLabels {
 
 /** Herramientas del composer de email: templates/snippets, IA y tracking. */
 export interface EmailTools {
-  templates: Array<{ id: string; kind: 'template' | 'snippet'; name: string; subject: string; body: string }>;
+  templates: Array<{ id: string; kind: 'template' | 'snippet'; name: string; subject: string; body: string; bodyFormat?: 'text' | 'md' }>;
   aiEnabled: boolean;
   trackingDefault: boolean;
   /** Para el render de variables (preview) y el contexto de la IA. */
@@ -913,35 +913,38 @@ export default function Timeline({
     return t.has(`errors.${code}`) ? t(`errors.${code}` as 'errors.generic') : t('errors.generic');
   }
 
-  /** Render de variables con el contacto/deal del registro (y aviso de faltantes). */
-  async function render(subjectTpl: string, bodyTpl: string): Promise<{ subject: string; body: string } | null> {
+  /**
+   * Render de variables con el contacto/deal del registro (y aviso de faltantes). El cuerpo vuelve como markdown
+   * para el editor: el de una plantilla con formato tal cual, el de una en texto plano con sus signos escapados.
+   */
+  async function render(subjectTpl: string, bodyTpl: string, format: 'text' | 'md' = 'text'): Promise<{ subject: string; body: string } | null> {
     const res = await fetch('/api/crm/email-templates/preview', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ subject: subjectTpl, body: bodyTpl, contactId: emailTools?.contactId, dealId: emailTools?.dealId }),
+      body: JSON.stringify({ subject: subjectTpl, body: bodyTpl, bodyFormat: format, contactId: emailTools?.contactId, dealId: emailTools?.dealId }),
     }).catch(() => null);
     if (!res?.ok) return null;
     const data = (await res.json()) as { subject: string; body: string; missing: string[] };
     setMissing(data.missing);
-    return { subject: data.subject, body: data.body };
+    return { subject: data.subject, body: format === 'md' ? data.body : plainToMarkdown(data.body) };
   }
 
   async function insertTemplate(id: string) {
     const tpl = templates.find((x) => x.id === id);
     if (!tpl) return;
-    const out = await render(tpl.subject, tpl.body);
+    const out = await render(tpl.subject, tpl.body, tpl.bodyFormat);
     if (!out) return;
     if (!replyTo) setSubject(out.subject);
-    // El cuerpo del email es markdown (editor con formato): el texto de la plantilla entra tal cual se lee.
-    setBody(plainToMarkdown(out.body));
+    // El cuerpo del email es markdown (editor con formato): la plantilla entra con su formato, o tal cual se lee.
+    setBody(out.body);
   }
 
   async function insertSnippet(id: string) {
     const sn = snippets.find((x) => x.id === id);
     if (!sn) return;
-    const out = await render('', sn.body);
+    const out = await render('', sn.body, sn.bodyFormat);
     if (!out) return;
-    const text = plainToMarkdown(out.body);
+    const text = out.body;
     setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n\n${text}` : text));
   }
 

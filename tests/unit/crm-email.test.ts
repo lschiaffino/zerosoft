@@ -464,6 +464,30 @@ describe('Secuencias: ejecución', () => {
     expect(stats.reduce((n, s) => n + s.sent, 0)).toBe(2);
   });
 
+  it('una plantilla con formato sale con su formato; el valor de una variable es texto literal', async () => {
+    const u = await makeUser('seqmd');
+    await connectGmail(u.id);
+    const c = await createContact(u.id, { firstName: 'Gabi *VIP*', email: 'gabi-seqmd@client.test' });
+    const tpl = await createEmailTemplate(u.id, u.id, {
+      name: 'Con formato',
+      subject: 'Hola',
+      body: 'Hola {{contact.first_name}}, el precio es **final**.\n\n- uno\n- dos',
+      bodyFormat: 'md',
+    });
+    expect(tpl.body_format).toBe('md');
+    const seq = await createSequence(u.id, u.id, { name: 'Md', timezone: 'UTC', windowStart: '09:00', windowEnd: '17:00', businessDays: true, steps: [{ type: 'email', templateId: tpl.id }] });
+    await enrollContacts(u.id, { sequenceId: seq.id, contactIds: [c.id], senderId: u.id, enrolledBy: u.id });
+    expect(await processSequences({ now: new Date('2031-10-13T10:00:00Z') })).toMatchObject({ sent: 1 });
+    const row = (await getDb().prepare('SELECT body_text, body_md, body_html FROM crm_emails WHERE user_id = ?').get(u.id)) as { body_text: string; body_md: string; body_html: string };
+    expect(row.body_html).toContain('<strong');
+    expect(row.body_html).toContain('<li');
+    // Los asteriscos del nombre no se vuelven cursiva: se leen como están.
+    expect(row.body_html).toContain('Gabi *VIP*');
+    expect(row.body_html).not.toMatch(/<em[^>]*>VIP/);
+    expect(row.body_text).toContain('Hola Gabi *VIP*, el precio es final.');
+    expect(row.body_md).toContain('**final**');
+  });
+
   it('dos ticks concurrentes no envían dos veces', async () => {
     const { u, c, seq } = await setupSequence('seqlock');
     await enrollContacts(u.id, { sequenceId: seq.id, contactIds: [c.id], senderId: u.id, enrolledBy: u.id });

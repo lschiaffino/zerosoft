@@ -2486,7 +2486,14 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .tpl-preview { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .tpl-preview-box { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .tpl-preview-subject { font-weight: 500; }
-.tpl-preview-body { white-space: pre-wrap; max-height: 200px; overflow: auto; }
+.tpl-preview-body { max-height: 200px; overflow: auto; min-width: 0; overflow-wrap: anywhere; }
+/* El cuerpo con formato: el editor de las notas, con su barra fija, dentro del modal. */
+.tpl-body-editor { min-width: 0; margin-top: 8px; }
+.tpl-body-editor .track-rte-content { min-height: 160px; max-height: 40vh; overflow-y: auto; }
+.tpl-body-read { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-xs); max-height: 40vh; overflow: auto; overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  .tpl-var { min-height: 40px; padding: 3px 10px; }
+}
 
 /* Secuencias (panel en la ficha del contacto) */
 .em-setting .muted { font-size: 13px; }
