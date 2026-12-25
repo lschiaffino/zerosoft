@@ -2023,6 +2023,49 @@ dialog.docs-share { width: min(560px, calc(100vw - 32px)); }
 .docs-switcher-snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .docs-switcher-snippet { font-size: 0.75rem; color: var(--brand-gray-2); }
 .docs-switcher mark { background: none; color: var(--ink); font-weight: 700; }
+/* Filtros del buscador: orden, fecha de edición, teamspace y solo títulos. */
+.docs-switcher-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.8125rem;
+  color: var(--brand-gray-2);
+}
+.docs-switcher-filter { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.docs-switcher-filter select {
+  max-width: 190px;
+  height: 28px;
+  padding: 0 4px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+}
+.docs-switcher-check { cursor: pointer; color: var(--ink); }
+.docs-switcher-check input { margin: 0; accent-color: var(--ink); }
+.docs-switcher-clear {
+  margin-left: auto;
+  padding: 4px 0;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.docs-switcher-filter select:focus-visible,
+.docs-switcher-check input:focus-visible,
+.docs-switcher-clear:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+@media (pointer: coarse) {
+  .docs-switcher-filter select { height: 40px; }
+  .docs-switcher-check,
+  .docs-switcher-clear { min-height: 40px; }
+  .docs-switcher-check input { width: 20px; height: 20px; }
+}
 .docs-switcher-foot { margin: 0; padding: 8px 14px; border-top: 1px solid var(--line); font-size: 0.75rem; color: var(--brand-gray-2); }
 
 .docs-access-inherited .docs-access-name { font-weight: 500; }
