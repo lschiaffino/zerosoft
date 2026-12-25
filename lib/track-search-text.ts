@@ -15,13 +15,73 @@ export function isSearchable(query: string): boolean {
   return query.length >= SEARCH_MIN_LENGTH;
 }
 
+/**
+ * Letras que la búsqueda trata como la misma: con o sin acento, mayúscula o minúscula. "migracion" encuentra
+ * "Migración" y al revés, y "ano" encuentra "año" (como Linear y cualquier buscador en español o portugués).
+ */
+const ACCENT_VARIANTS: Record<string, string> = {
+  a: 'aáàâãäå',
+  c: 'cç',
+  e: 'eéèêë',
+  i: 'iíìîï',
+  n: 'nñ',
+  o: 'oóòôõö',
+  u: 'uúùûü',
+  y: 'yýÿ',
+};
+
+/** Una letra sin acento y en minúscula. Siempre devuelve un solo carácter, así los índices no se corren. */
+function foldChar(c: string): string {
+  const bare = c.normalize('NFD').replace(/\p{M}+/gu, '');
+  const lower = (bare.length === 1 ? bare : c).toLowerCase();
+  return lower.length === 1 ? lower : c;
+}
+
+/**
+ * El texto sin acentos y en minúscula, con el mismo largo que el original (en forma NFC): una coincidencia en
+ * el texto plegado está en la misma posición del texto que se muestra.
+ */
+export function foldSearchText(text: string): string {
+  let out = '';
+  for (let i = 0; i < text.length; i++) out += foldChar(text[i]);
+  return out;
+}
+
+const GLOB_SPECIAL = new Set(['*', '?', '[']);
+
+/**
+ * Patrón GLOB de SQLite que encuentra `term` sin distinguir acentos ni mayúsculas: cada letra es una clase con
+ * sus variantes ("[nNñÑ]"). Es una sola pasada sobre el texto, como LIKE: no hay que plegar cada fila.
+ * LIKE solo ignora mayúsculas en ASCII y no sabe de acentos.
+ */
+export function searchGlob(term: string, mode: 'contains' | 'prefix' = 'contains'): string {
+  let body = '';
+  for (const raw of term.normalize('NFC')) {
+    if (GLOB_SPECIAL.has(raw)) {
+      body += `[${raw}]`;
+      continue;
+    }
+    const base = raw.length === 1 ? foldChar(raw) : raw;
+    const lower = ACCENT_VARIANTS[base] ?? base;
+    const upper = lower.toUpperCase();
+    // Sin variantes (números, signos, letras sin mayúscula): el carácter tal cual.
+    if (lower === upper || upper.length !== lower.length) {
+      body += raw === ']' || raw === '^' || raw === '-' ? raw : lower;
+      continue;
+    }
+    const set = Array.from(new Set([...lower, ...upper])).join('');
+    body += `[${set}]`;
+  }
+  return mode === 'prefix' ? `${body}*` : `*${body}*`;
+}
+
 /** Tope de palabras que se buscan por separado (cada una suma comparaciones a la consulta). */
 export const SEARCH_MAX_TERMS = 6;
 
 /**
  * Las palabras de una búsqueda: cada una tiene que estar en el issue, en cualquier orden y en cualquier parte
  * (ID, título, descripción o comentarios), como en Linear. Un texto entre comillas se busca tal cual, con sus
- * espacios. Sin repetidas (sin distinguir mayúsculas) y hasta SEARCH_MAX_TERMS: pasado el tope, el resto se
+ * espacios. Sin repetidas (sin distinguir mayúsculas ni acentos) y hasta SEARCH_MAX_TERMS: pasado el tope, el resto se
  * busca junto como una frase.
  */
 export function searchTerms(raw: string | null | undefined): string[] {
@@ -35,7 +95,7 @@ export function searchTerms(raw: string | null | undefined): string[] {
   }
   const seen = new Set<string>();
   const terms = found.filter((t) => {
-    const key = t.toLowerCase();
+    const key = foldSearchText(t.normalize('NFC'));
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -70,21 +130,19 @@ export interface Excerpt {
   after: string;
 }
 
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 /**
- * El pedazo de `text` alrededor de la primera coincidencia de `needle` (sin distinguir mayúsculas), en una línea:
+ * El pedazo de `text` alrededor de la primera coincidencia de `needle` (sin distinguir mayúsculas ni acentos), en una línea:
  * hasta `radius` caracteres de cada lado, cortado en un espacio cuando se puede, con "…" si quedó texto afuera.
  * null si no coincide.
  */
 export function excerptAround(text: string, needle: string, radius = 70): Excerpt | null {
   const term = needle.trim();
   if (!term || !text) return null;
-  const flat = text.replace(/\s+/g, ' ').trim();
-  const m = new RegExp(escapeRegExp(term), 'i').exec(flat);
-  if (!m) return null;
-  const start = m.index;
-  const end = start + m[0].length;
+  const flat = text.normalize('NFC').replace(/\s+/g, ' ').trim();
+  const folded = foldSearchText(term.normalize('NFC'));
+  const start = foldSearchText(flat).indexOf(folded);
+  if (start < 0) return null;
+  const end = start + folded.length;
   let from = Math.max(0, start - radius);
   let to = Math.min(flat.length, end + radius);
   // No cortar una palabra al medio: retrocede o avanza hasta el espacio más cercano dentro del margen.
@@ -117,7 +175,7 @@ export function matchIn(
 ): { where: SearchMatch; excerpt: Excerpt | null; term?: string } | null {
   const terms = (typeof needle === 'string' ? [needle] : [...needle]).map((t) => t.trim()).filter(Boolean);
   if (!terms.length) return null;
-  const has = (s: string, term: string) => new RegExp(escapeRegExp(term), 'i').test(s);
+  const has = (s: string, term: string) => foldSearchText(s.normalize('NFC')).includes(foldSearchText(term.normalize('NFC')));
   const outside = terms.filter((t) => !has(issue.identifier, t) && !has(issue.title, t));
   if (!outside.length) {
     const inTitle = terms.find((t) => has(issue.title, t));

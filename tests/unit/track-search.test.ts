@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createIssue, createIssueComment, createProject } from '@/lib/track-data';
 import { runAsTrackViewer, setProjectVisibility } from '@/lib/track-access';
 import { searchIssues } from '@/lib/track-search';
-import { descriptionPlainText, excerptAround, isSearchable, matchIn, normalizeSearchQuery, searchTerms, SEARCH_MAX_TERMS } from '@/lib/track-search-text';
+import { descriptionPlainText, excerptAround, foldSearchText, isSearchable, matchIn, normalizeSearchQuery, searchGlob, searchTerms, SEARCH_MAX_TERMS } from '@/lib/track-search-text';
 import { issueSearchClause, issueSearchRank } from '@/lib/track-views';
 import { workspaceWithMember } from './access-helpers';
 
@@ -72,15 +72,37 @@ describe('track search: palabras', () => {
 
   it('la consulta pide cada palabra por separado; una sola queda como antes', () => {
     const one = issueSearchClause('login')!;
-    expect(one.args).toEqual(Array(5).fill('%login%'));
+    const g = searchGlob('login');
+    // El ID se busca con LIKE (es ASCII); título, descripción y comentarios con GLOB.
+    expect(one.args).toEqual([g, '%login%', g, g, g]);
     const two = issueSearchClause('login "saved cards"')!;
     expect(two.sql.match(/ AND /g)?.length).toBeGreaterThanOrEqual(1);
-    expect(two.args).toEqual([...Array(5).fill('%login%'), ...Array(5).fill('%saved cards%')]);
+    const g2 = searchGlob('saved cards');
+    expect(two.args).toEqual([g, '%login%', g, g, g, g2, '%saved cards%', g2, g2, g2]);
     expect(issueSearchClause('   ')).toBeNull();
     // Los comodines siguen siendo texto en cada palabra.
-    expect(issueSearchClause('100% hecho')!.args[0]).toBe('%100\\%%');
+    expect(issueSearchClause('100% hecho')!.args[1]).toBe('%100\\%%');
     expect(issueSearchRank('')).toEqual({ sql: '', args: [] });
-    expect(issueSearchRank('saved cards').args).toEqual(['saved cards', 'saved cards%', 'saved cards%', '%saved%', '%cards%']);
+    expect(issueSearchRank('saved cards').args).toEqual(['saved cards', 'saved cards%', searchGlob('saved cards', 'prefix'), searchGlob('saved'), searchGlob('cards')]);
+  });
+
+  it('el patrón no distingue acentos ni mayúsculas y los comodines de GLOB son texto', () => {
+    expect(searchGlob('año')).toBe('*[aáàâãäåAÁÀÂÃÄÅ][nñNÑ][oóòôõöOÓÒÔÕÖ]*');
+    expect(searchGlob('Ab1', 'prefix')).toBe('[aáàâãäåAÁÀÂÃÄÅ][bB]1*');
+    expect(searchGlob('a*?[x]')).toBe('*[aáàâãäåAÁÀÂÃÄÅ][*][?][[][xX]]*');
+    expect(foldSearchText('Migración ÑANDÚ')).toBe('migracion nandu');
+    expect(foldSearchText('Migración')).toHaveLength('Migración'.length);
+  });
+
+  it('extracto y matchIn sin distinguir acentos: lo que se resalta es el texto como está escrito', () => {
+    expect(excerptAround('La Migración de datos falló', 'migracion')).toEqual({ before: 'La ', hit: 'Migración', after: ' de datos falló' });
+    expect(excerptAround('Revisar la migracion', 'MIGRACIÓN')?.hit).toBe('migracion');
+    // Texto con acentos sueltos (NFD): se compara en la forma compuesta.
+    expect(excerptAround('Migracio\u0301n lista', 'migracion')?.hit).toBe('Migración');
+    const issue = { identifier: 'WEB-1', title: 'Migración de pagos', description: JSON.stringify(blocks('Falta la autenticación')) };
+    expect(matchIn(issue, ['migracion'])?.where).toBe('title');
+    expect(matchIn(issue, ['migracion', 'autenticacion'])).toMatchObject({ where: 'description', excerpt: { hit: 'autenticación' } });
+    expect(searchTerms('Migración migracion MIGRACION')).toEqual(['Migración']);
   });
 
   it('matchIn con varias palabras: muestra la parte que explica el resultado', () => {
@@ -185,9 +207,38 @@ describe('track search: contra la base', () => {
     expect(res.hits[1]).toMatchObject({ where: 'description' });
   });
 
-  it('los comodines de LIKE se buscan como texto', async () => {
+  it('los comodines de LIKE y de GLOB se buscan como texto', async () => {
     const s = await setup('trs-6');
-    expect((await search(s.w.owner.id, s.w.team.id, '%%')).total).toBe(0);
-    expect((await search(s.w.owner.id, s.w.team.id, '__')).total).toBe(0);
+    for (const q of ['%%', '__', '**', '??', '[a-z]', '[^x]']) expect((await search(s.w.owner.id, s.w.team.id, q)).total, q).toBe(0);
+    const mk = (title: string) => createIssue(s.team.id, s.w.owner.id, { title, description: [] }, { source: 'app' });
+    const star = await mk('Precio 5*3 [beta] al 100%');
+    expect((await search(s.w.owner.id, s.w.team.id, '5*3')).hits.map((h) => h.id)).toEqual([star.id]);
+    expect((await search(s.w.owner.id, s.w.team.id, '[beta]')).hits.map((h) => h.id)).toEqual([star.id]);
+    expect((await search(s.w.owner.id, s.w.team.id, '100%')).hits.map((h) => h.id)).toEqual([star.id]);
+  });
+
+  it('sin distinguir acentos ni mayúsculas, en el título, la descripción y los comentarios', async () => {
+    const s = await setup('trs-7');
+    const mk = (title: string, text?: string) => createIssue(s.team.id, s.w.owner.id, { title, description: text ? blocks(text) : [] }, { source: 'app' });
+    const title = await mk('Migración del ÑANDÚ');
+    const body = await mk('Cuarto tema', 'Falla la autenticación al volver');
+    const comment = await mk('Quinto tema');
+    await createIssueComment(comment.id, s.w.member.id, { body: 'Pasó otra vez con la CONFIGURAÇÃO nueva' });
+    const plain = await mk('Revisar la migracion vieja');
+    const ids = async (q: string) => (await search(s.w.owner.id, s.w.team.id, q)).hits.map((h) => h.id).sort();
+    // Sin acento encuentra lo acentuado, y con acento encuentra lo que se escribió sin.
+    expect(await ids('migracion')).toEqual([title.id, plain.id].sort());
+    expect(await ids('MIGRACIÓN')).toEqual([title.id, plain.id].sort());
+    expect(await ids('nandu')).toEqual([title.id]);
+    expect(await ids('ñandú')).toEqual([title.id]);
+    const inBody = await search(s.w.owner.id, s.w.team.id, 'autenticacion');
+    expect(inBody.hits.map((h) => [h.id, h.where, h.excerpt?.hit])).toEqual([[body.id, 'description', 'autenticación']]);
+    const inComment = await search(s.w.owner.id, s.w.team.id, 'configuracao');
+    expect(inComment.hits.map((h) => [h.id, h.where, h.excerpt?.hit])).toEqual([[comment.id, 'comment', 'CONFIGURAÇÃO']]);
+    // Varias palabras, cada una en su parte y escritas sin acentos.
+    expect(await ids('nandu migracion')).toEqual([title.id]);
+    // El título que empieza así sigue primero.
+    const ranked = await search(s.w.owner.id, s.w.team.id, 'migracion');
+    expect(ranked.hits[0].id).toBe(title.id);
   });
 });

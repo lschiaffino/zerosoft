@@ -139,7 +139,8 @@ function htmlTableToGrid(html: string): string[][] | null {
  * salto dentro de la celda) y llevan formato (negrita, cursiva, subrayado, tachado, código y links: con
  * los atajos de siempre o con la barra que aparece al seleccionar texto), Enter baja a la fila siguiente (y crea una al final), Tab y Shift+Tab van
  * de celda en celda y las flechas arriba y abajo cambian de fila. El borde derecho de cada columna se
- * arrastra para cambiarle el ancho (doble clic: vuelve al reparto automático). Pegar celdas de una
+ * arrastra para cambiarle el ancho (doble clic: vuelve al reparto automático). Las filas y las columnas
+ * se arrastran de su asa (borde izquierdo de la fila, borde de arriba de la columna) para cambiarlas de lugar. Pegar celdas de una
  * planilla o una tabla copiada llena la grilla desde la celda activa. "+" abajo agrega una fila y "+"
  * a la derecha una columna; insertar, mover, duplicar o borrar en la celda activa y los encabezados
  * están en el menú de opciones de la esquina ("···").
@@ -573,10 +574,92 @@ export default function DocsTableBlock({
     if (savedWidths) onChange(index, { col_widths: undefined });
   };
 
+  // ---- Arrastrar filas y columnas ----
+  // Cada fila tiene un asa en su borde izquierdo y cada columna una en su borde de arriba (se ven al
+  // pasar por la fila o la columna, o con la celda activa). Con el teclado se mueve desde el menú.
+  const [hover, setHover] = useState<[number, number] | null>(null);
+  const [moving, setMoving] = useState<{ kind: 'row' | 'col'; from: number; to: number } | null>(null);
+  const movingRef = useRef<{ kind: 'row' | 'col'; from: number; to: number; x: number; y: number; moved: boolean } | null>(null);
+  /** Fila o columna bajo el puntero (la más cercana si quedó afuera de la tabla). */
+  const indexUnder = (kind: 'row' | 'col', x: number, y: number): number => {
+    const trs = [...(rootRef.current?.querySelectorAll<HTMLTableRowElement>('tbody > tr') ?? [])];
+    if (kind === 'row') {
+      for (let i = 0; i < trs.length; i++) if (y < trs[i].getBoundingClientRect().bottom) return i;
+      return Math.max(0, trs.length - 1);
+    }
+    const cells = trs[0] ? [...trs[0].children] : [];
+    for (let i = 0; i < cells.length; i++) if (x < cells[i].getBoundingClientRect().right) return i;
+    return Math.max(0, cells.length - 1);
+  };
+  const onGripDown = (e: ReactPointerEvent<HTMLElement>, kind: 'row' | 'col', from: number) => {
+    if (e.button !== 0) return;
+    // El asa no le saca el foco a la celda ni arranca una selección de texto.
+    e.preventDefault();
+    movingRef.current = { kind, from, to: from, x: e.clientX, y: e.clientY, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onGripMove = (e: ReactPointerEvent<HTMLElement>) => {
+    const d = movingRef.current;
+    if (!d) return;
+    // Unos píxeles de tolerancia: un clic con pulso no es un arrastre.
+    if (!d.moved && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) < 4) return;
+    d.moved = true;
+    d.to = indexUnder(d.kind, e.clientX, e.clientY);
+    setMoving({ kind: d.kind, from: d.from, to: d.to });
+  };
+  const endGrip = (e: ReactPointerEvent<HTMLElement>, commit: boolean) => {
+    const d = movingRef.current;
+    if (!d) return;
+    movingRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    setMoving(null);
+    if (!d.moved) {
+      // Un clic en el asa deja activa esa fila o columna (el menú de opciones actúa sobre ella).
+      if (commit) focusCell(d.kind === 'row' ? d.from : ar, d.kind === 'row' ? ac : d.from);
+      return;
+    }
+    if (!commit || d.to === d.from) return;
+    if (d.kind === 'row') {
+      change({ rows: moveRow(rows, d.from, d.to) });
+      setActive([d.to, ac]);
+    } else {
+      change({ rows: moveCol(rows, d.from, d.to), col_widths: moveColWidth(savedWidths, cols, d.from, d.to) });
+      setActive([ar, d.to]);
+    }
+  };
+  const isMoving = moving !== null;
+  useEffect(() => {
+    if (!isMoving) return;
+    // Esc suelta sin mover.
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      movingRef.current = null;
+      setMoving(null);
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [isMoving]);
+  /** Clases de una celda mientras se arrastra: la que se lleva y dónde va a caer. */
+  const dragClass = (r: number, c: number): string => {
+    if (!moving) return '';
+    const at = moving.kind === 'row' ? r : c;
+    if (at === moving.from) return ' is-moving';
+    if (at !== moving.to) return '';
+    const before = moving.to < moving.from;
+    return moving.kind === 'row' ? (before ? ' drop-above' : ' drop-below') : before ? ' drop-left' : ' drop-right';
+  };
+
   const total = widths ? widths.reduce((sum, _, c) => sum + widthOf(c), 0) : 0;
 
   return (
-    <div className={`docs-table-wrap${header ? ' has-header' : ''}${widths ? ' has-widths' : ''}`} data-index={index} ref={rootRef}>
+    <div
+      className={`docs-table-wrap${header ? ' has-header' : ''}${widths ? ' has-widths' : ''}${moving ? ` is-dragging-${moving.kind}` : ''}`}
+      data-index={index}
+      ref={rootRef}
+      onMouseLeave={() => setHover(null)}
+    >
       <div className="docs-table-scroll">
         {/* Sin anchos propios las columnas se reparten la página, con un mínimo: si son muchas (o en el teléfono), la tabla se desplaza dentro del bloque. */}
         <table className="docs-table" style={widths ? { width: total } : { minWidth: cols * TABLE_MIN_AUTO_COL_WIDTH }}>
@@ -599,6 +682,8 @@ export default function DocsTableBlock({
                     <Cell
                       key={c}
                       scope={isColHead ? 'col' : isRowHead ? 'row' : undefined}
+                      className={dragClass(r, c).trim() || undefined}
+                      onMouseEnter={readOnly ? undefined : () => setHover([r, c])}
                       // Un clic en el aire de una celda más baja que su fila también entra a escribir.
                       onMouseDown={(e) => {
                         if (e.target !== e.currentTarget) return;
@@ -607,6 +692,32 @@ export default function DocsTableBlock({
                         if (el) enterCell(el);
                       }}
                     >
+                      {!readOnly && c === 0 && (
+                        <span
+                          // Solo para el puntero: con el teclado, mover está en el menú de opciones.
+                          aria-hidden="true"
+                          className={`docs-table-grip docs-table-grip-row${hover?.[0] === r || (moving?.kind === 'row' && moving.from === r) ? ' is-on' : ''}${ar === r ? ' is-active' : ''}`}
+                          data-testid={`docs-table-grip-row-${r}`}
+                          title={t('editor.table.dragHint')}
+                          onPointerDown={(e) => onGripDown(e, 'row', r)}
+                          onPointerMove={onGripMove}
+                          onPointerUp={(e) => endGrip(e, true)}
+                          onPointerCancel={(e) => endGrip(e, false)}
+                        />
+                      )}
+                      {!readOnly && r === 0 && (
+                        <span
+                          // Solo para el puntero: con el teclado, mover está en el menú de opciones.
+                          aria-hidden="true"
+                          className={`docs-table-grip docs-table-grip-col${hover?.[1] === c || (moving?.kind === 'col' && moving.from === c) ? ' is-on' : ''}${ac === c ? ' is-active' : ''}`}
+                          data-testid={`docs-table-grip-col-${c}`}
+                          title={t('editor.table.dragHint')}
+                          onPointerDown={(e) => onGripDown(e, 'col', c)}
+                          onPointerMove={onGripMove}
+                          onPointerUp={(e) => endGrip(e, true)}
+                          onPointerCancel={(e) => endGrip(e, false)}
+                        />
+                      )}
                       <TableCell
                         value={value}
                         cellKey={`${r}:${c}`}

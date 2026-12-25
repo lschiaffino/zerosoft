@@ -135,6 +135,39 @@ test.describe('Track: buscar issues por su texto', () => {
     await expect(page.locator(`tr[data-issue-key="${s.byTitle.id}"]`)).toBeVisible();
   });
 
+  test('sin distinguir acentos ni mayúsculas: en Search y en la búsqueda de la lista', async ({ page, request }) => {
+    const s = await seed(request);
+    const mk = (title: string, description?: string) =>
+      ok<Issue>(request.post(`/api/track/projects/${s.team.id}/issues`, { data: { title, ...(description ? { description } : {}) } }));
+    const accented = await mk(`Migración ${s.word} del ÑANDÚ`);
+    const inBody = await mk(`Otro ${s.word}`, 'Falla la autenticación al volver.');
+    const hits = page.getByTestId('track-search-hit');
+    const hit = (id: string) => page.locator(`[data-testid="track-search-hit"][href$="/app/track/issues/${id}"]`);
+    const run = async (q: string) => {
+      await page.goto(`/en/app/track/search?q=${encodeURIComponent(q)}`);
+      await expect(page.getByTestId('track-search-input')).toHaveValue(q);
+    };
+    // Sin acento encuentra el título acentuado, y lo marca como está escrito.
+    await run(`migracion ${s.word}`);
+    await expect(hits).toHaveCount(1);
+    await expect(hit(accented.id).locator('mark')).toHaveText('Migración');
+    await run(`nandu ${s.word}`);
+    await expect(hits).toHaveCount(1);
+    await expect(hit(accented.id)).toBeVisible();
+    // En la descripción.
+    await run(`AUTENTICACION ${s.word}`);
+    await expect(hits).toHaveCount(1);
+    await expect(hit(inBody.id).getByTestId('track-search-excerpt').locator('mark')).toHaveText('autenticación');
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/track-search-accents.png` });
+
+    // La búsqueda de la lista, igual.
+    await page.goto(`/en/app/track/team/${s.team.id}`);
+    await expect(page.locator(`[data-issue-key="${accented.id}"]`).first()).toBeVisible();
+    await page.getByTestId('track-search').fill('migracion ñandu');
+    await expect(page.locator('tr[data-issue-row]')).toHaveCount(1);
+    await expect(page.locator(`tr[data-issue-key="${accented.id}"]`)).toBeVisible();
+  });
+
   test('/ abre Search desde una página sin lista, y en una lista sigue enfocando su búsqueda', async ({ page, request }) => {
     const s = await seed(request);
     await page.goto(`/en/app/track/issues/${s.byTitle.id}`);
