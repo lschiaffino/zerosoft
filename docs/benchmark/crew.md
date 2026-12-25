@@ -224,6 +224,16 @@ aviso (más la del tope por minuto), nunca por tick. Diferencia con Orca: Orca l
 cierres la ventana; acá, con la pestaña del navegador cerrada no hay aviso (falta: un hook de Claude Code o Codex en
 la VM que avise al servidor).
 
+### 2026-12-25: pestaña Chat con la sesión del agente
+
+Como la vista de chat de Orca sobre la misma sesión de la terminal. Una pestaña nueva, Chat, lee la sesión que el
+agente guarda en la VM (Claude Code: `~/.claude/projects/…/<sesión>.jsonl`; Codex: `~/.codex/sessions/…`) con un
+`node -e` que busca el archivo más nuevo y devuelve sus últimos 512 KB; el servidor arma los mensajes (tus pedidos,
+sus respuestas y una línea por herramienta: `Edit README.md`, `Bash npm test`), saltea los mensajes internos y los
+resultados de herramientas, y tapa las claves conocidas. Lo que escribís abajo se pega en la terminal del agente sin
+cambiar de pestaña. Solo pide con la pestaña a la vista (cada 3 s si el agente trabaja, cada 15 s si no). Base: cero
+escrituras. Falta: mostrar los diffs de cada edición dentro del chat, imágenes y retomar una sesión vieja.
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
@@ -241,7 +251,8 @@ la VM que avise al servidor).
    el 2026-12-22.
 7. ~~Mensaje de commit y descripción del PR redactados desde el diff~~ (hecho el 2026-12-21). Pendiente: usar la
    clave propia del workspace.
-8. ~~Terminal interactiva~~ (hecho el 2026-12-19, con workspaces). Pendiente: vista de chat de la sesión del agente.
+8. ~~Terminal interactiva~~ (hecho el 2026-12-19, con workspaces) y ~~vista de chat de la sesión~~ (2026-12-25).
+   Pendiente: diffs de cada edición dentro del chat.
 9. **Vista previa**: levantar el dev server en la VM y mostrar el puerto expuesto (el navegador embebido de Orca).
 10. ~~Programaciones y disparadores con Flow~~ (hecho el 2026-12-24: horario y cualquier disparador de Flow).
     Pendiente: disparar al abrirse un PR o al fallar un check, y esperar el resultado dentro del flow.

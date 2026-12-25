@@ -374,7 +374,8 @@
       "agent": "Agente",
       "terminal": "Terminal",
       "changes": "Alterações",
-      "pr": "Pull request"
+      "pr": "Pull request",
+      "chat": "Chat"
     },
     "status": {
       "creating": "Preparando",
@@ -422,6 +423,15 @@
       "fromTrack": "Este workspace saiu de uma issue do Track. Envie para o agente quando ele estiver pronto para sua primeira mensagem.",
       "send": "Enviar a issue para o agente",
       "dismiss": "Descartar"
+    },
+    "chat": {
+      "label": "Conversa com o agente",
+      "you": "Você",
+      "agent": "Agente",
+      "placeholder": "Escreva para o agente",
+      "send": "Enviar",
+      "emptyBody": "Nada ainda. O que você pedir ao agente, aqui ou no terminal dele, aparece como conversa, com as respostas e as ferramentas que ele usou.",
+      "shellBody": "Este workspace não tem agente, só terminais."
     }
   },
   "notify": {

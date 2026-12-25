@@ -575,6 +575,50 @@ export async function collectWorkspace(
   };
 }
 
+/**
+ * Busca la sesión más nueva del agente en la VM (en su carpeta de sesiones, fuera del repo) e imprime sus últimos
+ * 512 KB. Corre con `node -e`, así sirve también en VMs armadas antes de que existiera.
+ */
+const SESSION_SCRIPT = `'use strict';
+const fs = require('fs'), path = require('path'), os = require('os');
+const codex = process.env.CREW_CHAT_AGENT === 'codex';
+const root = codex ? path.join(os.homedir(), '.codex', 'sessions') : path.join(os.homedir(), '.claude', 'projects');
+let best = null;
+const walk = (d, depth) => {
+  if (depth > 5) return;
+  let es;
+  try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+  for (const e of es) {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) walk(p, depth + 1);
+    else if (e.name.endsWith('.jsonl')) { const m = fs.statSync(p).mtimeMs; if (!best || m > best.m) best = { p, m }; }
+  }
+};
+walk(root, 0);
+if (best) {
+  const size = fs.statSync(best.p).size, start = Math.max(0, size - 512 * 1024);
+  const buf = Buffer.alloc(size - start), fd = fs.openSync(best.p, 'r');
+  fs.readSync(fd, buf, 0, buf.length, start);
+  let s = buf.toString('utf8');
+  if (start > 0) s = s.slice(s.indexOf('\\n') + 1);
+  process.stdout.write(s);
+}
+`;
+
+/** El JSONL de la sesión del agente del workspace (vacío si todavía no habló). Se lee al mirarlo; nada se guarda. */
+export async function workspaceSessionLog(ws: { id: string; sandboxName: string; agent: string }): Promise<string> {
+  if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./term-fake')).fakeSessionLog(ws.id);
+  if (ws.agent === 'shell') return '';
+  try {
+    const sbx = await getSandbox(ws.sandboxName);
+    const run = await sbx.runCommand({ cmd: 'node', args: ['-e', SESSION_SCRIPT], env: { CREW_CHAT_AGENT: ws.agent }, cwd: REPO_DIR });
+    if (run.exitCode !== 0) return '';
+    return (await run.stdout().catch(() => '')).slice(0, 600 * 1024);
+  } catch {
+    throw new CrewError('sandbox_gone', 409);
+  }
+}
+
 /** Detiene la VM de un workspace (archivar): la próxima vez que se use vuelve con sus archivos. Nunca falla. */
 export async function stopWorkspaceVm(sandboxName: string): Promise<void> {
   if (!sandboxName || sandboxName.startsWith('fake-') || crewFake()) return;

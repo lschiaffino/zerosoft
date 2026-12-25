@@ -364,6 +364,42 @@ test('fuera de la página: el agente que pasa a esperarte avisa una vez en la ba
   expect(bad.status()).toBe(404);
 });
 
+test('chat: la conversación del agente como mensajes, escribirle desde el chat sin cambiar de pestaña', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const id = await createWs(page.request, `Chat ${uid()}`);
+  await page.goto(`/en/app/crew?w=${id}`, { waitUntil: 'domcontentloaded' });
+  const agent = view(page, id).locator('[data-testid="crew-term"][data-kind="agent"]');
+  await expect(agent).toContainText('Claude Code', { timeout: 60_000 });
+  await typeIn(page, agent, 'Add a getting started section');
+  await expect(agent).toContainText('Done.', { timeout: 20_000 });
+
+  await view(page, id).getByTestId('crew-add-tab').click();
+  await page.getByRole('menuitem', { name: 'Chat' }).click();
+  const chat = view(page, id).getByTestId('crew-chat');
+  const msgs = chat.getByTestId('crew-chat-msg');
+  // next dev compila la ruta la primera vez.
+  await expect(msgs.first()).toBeVisible({ timeout: 60_000 });
+  await expect(msgs.and(page.locator('[data-role="user"]')).first()).toContainText('Add a getting started section');
+  await expect(msgs.and(page.locator('[data-role="tool"]')).first()).toHaveText('Edit README.md');
+  await expect(msgs.and(page.locator('[data-role="agent"]')).first()).toContainText('Done. Changed README.md.');
+
+  // Escribirle desde el chat: va a la terminal del agente y la respuesta aparece acá, sin salir del chat.
+  await chat.getByTestId('crew-chat-input').fill('Now add a license section');
+  await chat.getByTestId('crew-chat-input').press('Enter');
+  await expect(chat.getByTestId('crew-chat-input')).toHaveValue('');
+  await expect(chat).toBeVisible();
+  await expect(msgs.and(page.locator('[data-role="user"]'))).toHaveCount(2, { timeout: 20_000 });
+  await expect(msgs.and(page.locator('[data-role="agent"]'))).toHaveCount(2, { timeout: 20_000 });
+  await expect(chat).toBeVisible();
+
+  // Sin scroll lateral en el teléfono con el chat abierto.
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  // Solo la dueña.
+  expect((await page.request.get('/api/crew/workspaces/not-mine/chat')).status()).toBe(404);
+});
+
 test('renombrar, archivar, reabrir y borrar desde el menú de la fila (Esc y clic afuera cierran)', async ({ page }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);

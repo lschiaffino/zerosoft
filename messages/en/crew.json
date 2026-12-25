@@ -374,7 +374,8 @@
       "agent": "Agent",
       "terminal": "Terminal",
       "changes": "Changes",
-      "pr": "Pull request"
+      "pr": "Pull request",
+      "chat": "Chat"
     },
     "status": {
       "creating": "Setting up",
@@ -422,6 +423,15 @@
       "fromTrack": "This workspace started from a Track issue. Send it to the agent once it is ready for your first message.",
       "send": "Send the issue to the agent",
       "dismiss": "Dismiss"
+    },
+    "chat": {
+      "label": "Conversation with the agent",
+      "you": "You",
+      "agent": "Agent",
+      "placeholder": "Message the agent",
+      "send": "Send",
+      "emptyBody": "Nothing yet. What you ask the agent, here or in its terminal, shows up as a conversation, with its replies and the tools it used.",
+      "shellBody": "This workspace has no agent, only terminals."
     }
   },
   "notify": {
