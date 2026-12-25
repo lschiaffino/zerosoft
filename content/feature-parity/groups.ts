@@ -594,6 +594,14 @@ const parity: ProductParity = {
         'De qualquer mensagem, com aviso no app e por email no horário; também são tarefas do CRM, com link de volta ao chat, e o chat mostra as tarefas do CRM do seu contato ou empresa',
       ],
     }),
+    row('promise-reminder', 'tickets', ['Reminder for what you promised', 'Recordatorio de lo que prometiste', 'Lembrete do que você prometeu'], 'have', {
+      competitorHas: false,
+      detail: [
+        'When your last message in a chat promises something for a date ("I will send it tomorrow", "te confirmo el viernes"), a card above the field shows the sentence and Remind me, which creates a chat task due that morning. Reads English, Spanish and Portuguese in the browser, skips questions and negations; the X hides it for that message. Idea from Superhuman Mail Home',
+        'Cuando tu último mensaje en un chat promete algo para una fecha ("mañana te paso los planos", "I will send it on Friday"), una tarjeta arriba del campo muestra la frase y Recordarme, que crea una tarea del chat para esa mañana. Entiende español, inglés y portugués en el navegador, deja afuera preguntas y negaciones; la X la saca para ese mensaje. Idea del Home de Superhuman Mail',
+        'Quando a sua última mensagem em uma conversa promete algo para uma data ("amanhã te mando", "I will send it on Friday"), um cartão acima do campo mostra a frase e Lembrar, que cria uma tarefa da conversa para aquela manhã. Entende português, espanhol e inglês no navegador, ignora perguntas e negações; o X esconde o cartão para essa mensagem. Ideia do Home do Superhuman Mail',
+      ],
+    }),
 
     // Envíos
     row('broadcast', 'broadcasts', ['Broadcast to many groups and chats', 'Envío a muchos grupos y chats', 'Envio para muitos grupos e chats'], 'partial', { detail: ['Tested against a simulated gateway; not yet tried with real WhatsApp', 'Probado contra un gateway simulado; falta probarlo con WhatsApp real', 'Testado contra um gateway simulado; falta testar com WhatsApp real'], weight: 2 }),

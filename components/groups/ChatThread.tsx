@@ -169,6 +169,7 @@ import { insertBlock } from '@/lib/availability';
 import PollCard from './wa/PollCard';
 import LiveWaveform from './wa/LiveWaveform';
 import { useComposerLinkPreview } from './wa/ComposerLinkPreview';
+import { PromiseCue } from './wa/PromiseCue';
 import { CHAT_INFO_EVENT, takeChatInfo } from '@/lib/chat-info-request';
 import { useFocusOnOpen } from '@/lib/ui/focus-on-open';
 import { notifyChatSent, useOnChatSent } from '@/lib/ui/chat-sent';
@@ -987,6 +988,31 @@ export default function ChatThread(props: ThreadProps) {
     }
     return null;
   }, [messages]);
+  // El último mensaje mío del chat, para la promesa con fecha (components/groups/wa/PromiseCue.tsx): la tarjeta
+  // deja una tarea del chat para ese día, la misma de "Tarea desde el mensaje".
+  const lastMine = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.direction !== 'out') continue;
+      return isTempId(m.id) || m.deletedAt || !m.body ? null : { id: m.id, body: m.body, sentAt: m.createdAt };
+    }
+    return null;
+  }, [messages]);
+  const tPromise = useTranslations('inboxWa.promise');
+  const remindPromise = async (dueAt: string, title: string, messageId: string): Promise<boolean> => {
+    const res = await api<{ id: string }>('/api/groups/tasks', {
+      body: { chatId: chat.id, messageId, title, dueAt, ownerId: props.me, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+    });
+    if (!res.data) {
+      showToast(errText(res.error), true);
+      return false;
+    }
+    // TASKS_CHANGED de ./TaskModal (se carga aparte): la lista de tareas del chat y el tablero se releen.
+    window.dispatchEvent(new Event('zs:groups-tasks-changed'));
+    const when = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(dueAt));
+    showToast(tPromise('taskReminded', { when }));
+    return true;
+  };
   const quickActive =
     quickOn && aiAllowed && !props.sample && !!quickLast && !quickLast.fromMe && !text.trim() && !replyTo && !tray.items.length && !emojiOpen && !recording && !selecting && !chat.leftAt;
   const pickQuick = (value: string) => {
@@ -3299,6 +3325,7 @@ export default function ChatThread(props: ThreadProps) {
               </button>
             </div>
           )}
+          {!chat.leftAt && <PromiseCue message={lastMine} hidden={!!selecting || !!editing || mode === 'note'} onRemind={remindPromise} />}
           {!selecting && linkPv.card}
           {slash.menu}
           {emojiSuggest.strip}

@@ -607,5 +607,12 @@
       "pairing_unsupported": "This WhatsApp server only links with the QR code.",
       "generic": "The code could not be requested. Try again."
     }
+  },
+  "promise": {
+    "label": "Promise in your last message",
+    "title": "You promised",
+    "remind": "Remind me {when}",
+    "dismiss": "Dismiss",
+    "taskReminded": "Task created for {when}"
   }
 }
