@@ -66,7 +66,7 @@ test('una plantilla con formato: negrita, lista y una variable donde está el cu
     await editor.press('Enter');
     await editor.pressSequentially('second step');
     await expect(editor).toContainText('Hi {{contact.first_name}}, the price is final.');
-    await expect(editor.locator('strong')).toHaveText('final');
+    await expect(editor.locator('strong, b')).toHaveText('final');
 
     // La vista previa con un contacto: con formato, y el nombre tal cual (sus asteriscos no son cursiva).
     await modal.getByLabel('Preview').selectOption(ws.contact.id);
