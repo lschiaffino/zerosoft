@@ -1073,6 +1073,8 @@ export interface DocsPageRow {
   synced_base?: string | null;
   /** Quién guardó el contenido por última vez (migración 094). */
   content_by?: string | null;
+  /** Quién creó la página (la persona). NULL en las páginas anteriores a la columna. */
+  created_by?: string | null;
   is_public: 0 | 1;
   archived: 0 | 1;
   /** Orden manual entre hermanos (NULL = sin orden manual). */

@@ -15,6 +15,7 @@ import {
   searchFiltersQuery,
   searchTokens,
   type DocsSearchFilters,
+  type DocsSearchPerson,
   type DocsSearchHit,
   type DocsSearchSort,
 } from '@/lib/docs-search';
@@ -49,6 +50,23 @@ function Highlighted({ text, tokens }: { text: string; tokens: string[] }) {
  * en títulos y en el contenido de los bloques y muestra el fragmento. Vive
  * solo dentro de Docs; el Cmd+K global (CommandSearch) sigue igual.
  */
+/** Las personas del workspace (id y nombre). Dura 5 minutos en memoria; un fallo no se guarda. */
+let peopleCache: { at: number; rows: Promise<DocsSearchPerson[]> } | null = null;
+function searchPeople(): Promise<DocsSearchPerson[]> {
+  if (peopleCache && Date.now() - peopleCache.at < 300_000) return peopleCache.rows;
+  const rows = fetch('/api/docs/members')
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error('members'))))
+    .then((d: { rows?: Array<{ id: string; name?: string | null }> }) =>
+      (d.rows ?? []).filter((m) => m.id && m.name).map((m) => ({ id: m.id, name: String(m.name) })),
+    )
+    .catch(() => {
+      peopleCache = null;
+      return [];
+    });
+  peopleCache = { at: Date.now(), rows };
+  return rows;
+}
+
 export default function DocsPageSwitcher({ pages, teamspaces = [] }: { pages: DocsPageSummary[]; teamspaces?: Array<{ id: string; name: string }> }) {
   const t = useTranslations('docs');
   const router = useRouter();
@@ -60,6 +78,8 @@ export default function DocsPageSwitcher({ pages, teamspaces = [] }: { pages: Do
   const [sel, setSel] = useState(0);
   // Filtros de la búsqueda: duran mientras el buscador está abierto.
   const [filters, setFilters] = useState<DocsSearchFilters>(NO_SEARCH_FILTERS);
+  // Personas del workspace para el filtro "De": se piden al abrir el buscador (una vez cada 5 minutos).
+  const [people, setPeople] = useState<DocsSearchPerson[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
 
@@ -91,6 +111,17 @@ export default function DocsPageSwitcher({ pages, teamspaces = [] }: { pages: Do
     }
     prevFocusRef.current?.focus?.();
     prevFocusRef.current = null;
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    void searchPeople().then((rows) => {
+      if (alive) setPeople(rows);
+    });
+    return () => {
+      alive = false;
+    };
   }, [open]);
 
   // Búsqueda con debounce; una respuesta vieja nunca pisa a la nueva.
@@ -254,6 +285,24 @@ export default function DocsPageSwitcher({ pages, teamspaces = [] }: { pages: Do
                 {teamspaces.map((ts) => (
                   <option key={ts.id} value={ts.id}>
                     {ts.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {people.length > 1 && (
+            <div className="docs-switcher-filter">
+              <span id={`${uid}-f-by`}>{t('switcher.filters.by')}</span>
+              <select
+                aria-labelledby={`${uid}-f-by`}
+                value={filters.person ?? ''}
+                data-testid="docs-switcher-person"
+                onChange={(e) => setFilters((f) => ({ ...f, person: e.target.value || null }))}
+              >
+                <option value="">{t('switcher.filters.anyone')}</option>
+                {people.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
                   </option>
                 ))}
               </select>

@@ -245,7 +245,11 @@ export async function createPage(actor: DocsActor, input: CreatePageInput): Prom
   }
   const extra = input.blocks?.length ? input.blocks : input.markdown ? mdToBlocks(input.markdown) : [];
   if (extra.length) content = [...(content ?? []), ...extra.map((b) => ({ ...b, id: crypto.randomUUID() }))];
-  const page = await createDocPage(actor.id, { title, parent_id: parentId, icon, content: content?.length ? cleanContent(content) : undefined });
+  const page = await createDocPage(
+    actor.id,
+    { title, parent_id: parentId, icon, content: content?.length ? cleanContent(content) : undefined },
+    { actorId: actorPersonId(actor) },
+  );
   // Quién escribió el contenido (y, si se pide, quién es dueño): la persona real, no el workspace.
   const person = actorPersonId(actor);
   await getDb()
