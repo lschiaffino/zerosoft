@@ -41,6 +41,12 @@
 /* Inbox: el panel vacío centra todo; la tarjeta va arriba de la agenda, con el mismo ancho. Con las dos el panel puede
    quedar más alto que la ventana: se centra si entra y si no, scroll. */
 .ib-convo-blank .wa-firstup { margin-top: 12px; }
+/* Con la agenda debajo (styles/inbox-agenda.css), la tarjeta toma su superficie (tokens del tema): en oscuro y en
+   Clásico, Líquido y Retro la de WhatsApp quedaba de otro fondo y otro borde que la de al lado. */
+.ib-convo-blank .wa-firstup { color: var(--ink); background: var(--bg); border-color: var(--line); }
+.ib-convo-blank .wa-firstup-head,
+.ib-convo-blank .wa-firstup-item + .wa-firstup-item,
+.ib-convo-blank .wa-firstup-undo:not(:empty) { border-color: var(--line); }
 .ib-convo-blank .wa-firstup + .ib-agenda.is-pane { margin-top: 12px; }
 .ib-convo-blank:has(.wa-firstup) { justify-content: safe center; overflow-y: auto; min-height: 0; }
 /* Lines: la tarjeta ocupa el ancho de los atajos. */
