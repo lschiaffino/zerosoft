@@ -36,6 +36,9 @@ export async function PUT(req: NextRequest) {
     if (patch) await setObjectWriteLevels(user.id, entity, patch);
   }
   const access = await setMemberWriteLevels(user.id, { edit, delete: del });
-  await logCrmAudit(user, 'settings.visibility', { meta: { ...parsed.data }, headers: req.headers });
+  await logCrmAudit(user, 'settings.visibility', {
+    meta: { visibility, edit, delete: del, objects: objects ? JSON.stringify(objects) : undefined },
+    headers: req.headers,
+  });
   return NextResponse.json(access);
 }
