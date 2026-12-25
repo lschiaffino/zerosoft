@@ -861,8 +861,13 @@
       "symbols": "Símbolos",
       "nature": "Natureza",
       "food": "Comida",
+      "people": "Pessoas",
+      "travel": "Viagens e lugares",
+      "activities": "Atividades",
+      "flags": "Bandeiras",
       "results": "Resultados"
     },
+    "groups": "Grupos de emojis",
     "upload": "Enviar imagem"
   },
   "share": {
