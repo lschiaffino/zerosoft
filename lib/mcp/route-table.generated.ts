@@ -565,6 +565,7 @@ const PATHS: string[] = [
   "/api/crm/tickets",
   "/api/crm/tickets/[id]",
   "/api/crm/tickets/[id]/contacts",
+  "/api/crm/tickets/[id]/files",
   "/api/crm/tickets/export",
   "/api/crm/timeline",
   "/api/crm/trash",
