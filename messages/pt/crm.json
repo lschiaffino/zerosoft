@@ -2308,7 +2308,26 @@
     "attachHint": "Até 10 arquivos, 15 MB no total. Eles também ficam nos arquivos do registro.",
     "removeAttachment": "Remover {name}",
     "scheduledFiles": "{count, plural, one {# arquivo anexado} other {# arquivos anexados}}",
-    "bodyTooLong": "O email está longo demais. Encurte para enviar."
+    "bodyTooLong": "O email está longo demais. Encurte para enviar.",
+    "attachExisting": "Anexar um arquivo deste registro",
+    "forwardAction": "Encaminhar",
+    "forward": {
+      "header": "---------- Mensagem encaminhada ----------",
+      "from": "De",
+      "date": "Data",
+      "subject": "Assunto",
+      "to": "Para"
+    },
+    "draft": {
+      "save": "Salvar rascunho",
+      "saving": "Salvando…",
+      "saved": "Rascunho salvo. Ele vai estar aqui quando você voltar.",
+      "restored": "Este é o seu rascunho salvo.",
+      "failed": "Não foi possível salvar o rascunho. Tente de novo.",
+      "discard": "Descartar rascunho",
+      "restore": "Usar o rascunho",
+      "offer": "Você tem um rascunho salvo em {when}."
+    }
   },
   "products": {
     "title": "Produtos",

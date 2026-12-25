@@ -27,6 +27,7 @@ import { branchNameFor } from '@/lib/track-branch';
 import { branchCopied } from './trackPrefs';
 import { TRACK_ISSUES_CHANGED } from './trackEvents';
 import { invalidateReleases, releaseOptions, type ReleaseOption } from './useReleases';
+import { isMacPlatform, platformKeyHint } from '@/lib/track-keys';
 
 export const ISSUES_DRAG_TYPE = 'application/x-track-issues';
 const ROW = '[data-issue-row][data-issue-key]';
@@ -139,6 +140,9 @@ export default function TrackIssueDnd() {
   const t = useTranslations('track.dnd');
   const drag = useRef<{ ids: string[]; target: HTMLElement | null; hoverAt: number; place: 'before' | 'after' } | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  // Atajos del menú contextual con ⌘ en Mac y Ctrl en el resto (Linux y Windows veían ⌘).
+  const [mac, setMac] = useState(true);
+  useEffect(() => setMac(isMacPlatform(navigator)), []);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const clearTarget = () => {
@@ -525,21 +529,21 @@ export default function TrackIssueDnd() {
       {MENU_PAGES.map((p) => (
         <button key={p} type="button" role="menuitem" className="track-context-item" onClick={() => pick(p)}>
           <span>{t(`menu.${p}`)}</span>
-          <kbd className="track-context-key">{MENU_KEYS[p]}</kbd>
+          <kbd className="track-context-key">{platformKeyHint(MENU_KEYS[p], mac)}</kbd>
         </button>
       ))}
       <hr className="track-context-sep" />
       <button type="button" role="menuitem" className="track-context-item" onClick={() => copy('id')}>
         <span>{t('menu.copyId')}</span>
-        <kbd className="track-context-key">{MENU_KEYS.copyId}</kbd>
+        <kbd className="track-context-key">{platformKeyHint(MENU_KEYS.copyId, mac)}</kbd>
       </button>
       <button type="button" role="menuitem" className="track-context-item" onClick={() => copy('link')}>
         <span>{t('menu.copyLink')}</span>
-        <kbd className="track-context-key">{MENU_KEYS.copyLink}</kbd>
+        <kbd className="track-context-key">{platformKeyHint(MENU_KEYS.copyLink, mac)}</kbd>
       </button>
       <button type="button" role="menuitem" className="track-context-item" onClick={() => copy('branch')}>
         <span>{t('menu.copyBranch')}</span>
-        <kbd className="track-context-key">{MENU_KEYS.copyBranch}</kbd>
+        <kbd className="track-context-key">{platformKeyHint(MENU_KEYS.copyBranch, mac)}</kbd>
       </button>
       <button type="button" role="menuitem" className="track-context-item" onClick={() => pick()}>
         <span>{t('menu.more')}</span>
@@ -547,7 +551,7 @@ export default function TrackIssueDnd() {
       <hr className="track-context-sep" />
       <button type="button" role="menuitem" className="track-context-item is-danger" onClick={remove} data-testid="track-context-delete">
         <span>{t('menu.delete')}</span>
-        <kbd className="track-context-key">{MENU_KEYS.delete}</kbd>
+        <kbd className="track-context-key">{platformKeyHint(MENU_KEYS.delete, mac)}</kbd>
       </button>
     </div>
   );

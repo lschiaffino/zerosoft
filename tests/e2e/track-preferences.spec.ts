@@ -178,3 +178,54 @@ test('vista de inicio: Track abre en la vista elegida y el resumen sigue en el s
   await expect(page.locator('[data-tour="track-overview"]')).toBeVisible();
   await expect(page).toHaveURL(/\/en\/app\/track$/);
 });
+
+test('vista de inicio: el cycle en curso de un team y una vista favorita; si la vista se borra, el resumen', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const team = await ok<{ id: string }>(page.request.post('/api/track/projects', { data: { name: `Ciclos ${uid()}` } }));
+  const cycle = await ok<{ id: string }>(page.request.post(`/api/track/projects/${team.id}/cycles`, { data: { name: 'Sprint actual', startAt: day(-3), endAt: day(10) } }));
+  const viewName = `Mis urgentes ${uid()}`;
+  const view = await ok<{ id: string }>(
+    page.request.post('/api/track/list-views', { data: { key: 'workspace-issues', name: viewName, filters: { priority: ['urgent'] }, viewType: 'list', sort: 'manual', shared: false } }),
+  );
+  const select = page.getByTestId('track-pref-home');
+  const pick = async (value: string) => {
+    await page.goto('/en/app/track/settings?tab=preferences');
+    await expect(select).toBeEnabled({ timeout: 60_000 });
+    await select.selectOption(value);
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/track/preferences') && r.request().method() === 'PUT');
+    await page.getByTestId('track-prefs-settings').locator('button[type="submit"]').click();
+    expect((await saved).ok()).toBeTruthy();
+  };
+
+  // El cycle en curso del team: entrar a Track abre ese cycle, y la elección sigue al recargar.
+  await pick(`current-cycle|${team.id}`);
+  await page.reload();
+  await expect(select).toHaveValue(`current-cycle|${team.id}`, { timeout: 60_000 });
+  await expect(page.getByTestId('track-pref-home-cycles')).toBeAttached();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/track-preferences-home-cycle.png` });
+  await page.goto('/en/app/track');
+  await expect(page).toHaveURL(new RegExp(`/en/app/track/cycles/${cycle.id}$`));
+  await expect(page.getByRole('heading', { name: 'Sprint actual' })).toBeVisible();
+
+  // Una vista personal (sale en Favoritos del sidebar): Track abre en su lista con la vista puesta.
+  await pick(`favorite|pview:${view.id}`);
+  await expect(select.locator('option:checked')).toHaveText(viewName);
+  await page.goto('/en/app/track');
+  await expect(page).toHaveURL(new RegExp(`/en/app/track/issues\\?savedView=${view.id}$`));
+
+  // La vista se borra: Track vuelve a abrir en el resumen y los ajustes lo dicen.
+  expect((await page.request.delete(`/api/track/list-views?id=${view.id}`)).ok()).toBeTruthy();
+  await page.goto('/en/app/track');
+  await expect(page.locator('[data-tour="track-overview"]')).toBeVisible();
+  await expect(page).toHaveURL(/\/en\/app\/track$/);
+  await page.goto('/en/app/track/settings?tab=preferences');
+  await expect(page.getByTestId('track-pref-home-orphan')).toHaveText(/No longer available/, { timeout: 60_000 });
+  await expect(page.getByTestId('track-pref-home-favorites')).toHaveCount(0);
+
+  // De vuelta al resumen, para no dejar la preferencia puesta.
+  await pick('overview');
+  await page.goto('/en/app/track');
+  await expect(page).toHaveURL(/\/en\/app\/track$/);
+});

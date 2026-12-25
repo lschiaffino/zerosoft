@@ -2308,7 +2308,26 @@
     "attachHint": "Hasta 10 archivos, 15 MB en total. También quedan en los archivos del registro.",
     "removeAttachment": "Quitar {name}",
     "scheduledFiles": "{count, plural, one {# archivo adjunto} other {# archivos adjuntos}}",
-    "bodyTooLong": "El email es demasiado largo. Acortalo para mandarlo."
+    "bodyTooLong": "El email es demasiado largo. Acortalo para mandarlo.",
+    "attachExisting": "Adjuntar un archivo de este registro",
+    "forwardAction": "Reenviar",
+    "forward": {
+      "header": "---------- Mensaje reenviado ----------",
+      "from": "De",
+      "date": "Fecha",
+      "subject": "Asunto",
+      "to": "Para"
+    },
+    "draft": {
+      "save": "Guardar borrador",
+      "saving": "Guardando…",
+      "saved": "Borrador guardado. Va a estar acá cuando vuelvas.",
+      "restored": "Este es tu borrador guardado.",
+      "failed": "No se pudo guardar el borrador. Probá de nuevo.",
+      "discard": "Descartar borrador",
+      "restore": "Usar el borrador",
+      "offer": "Tenés un borrador guardado el {when}."
+    }
   },
   "products": {
     "title": "Productos",
