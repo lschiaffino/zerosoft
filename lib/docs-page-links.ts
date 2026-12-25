@@ -109,6 +109,18 @@ export function withoutSubpageBlocks(blocks: DocsBlock[], pageId: string): DocsB
 }
 
 /**
+ * Los bloques de una página con la fila de la subpágina `pageId` al final (antes de la línea vacía con
+ * que termina la página, si la hay). Si ya tiene su fila devuelve la misma lista: no hay nada que guardar.
+ */
+export function withSubpageBlock(blocks: DocsBlock[], pageId: string, title: string, blockId: string): DocsBlock[] {
+  if (!isPageLinkId(pageId) || blocks.some((b) => subpageBlockTarget(b) === pageId)) return blocks;
+  const row: DocsBlock = { id: blockId, type: 'subpage', content: pageLinkHtml(pageId, title) };
+  const last = blocks[blocks.length - 1];
+  const emptyTail = last && last.type === 'paragraph' && !(last.content ?? '').trim() && !last.indent;
+  return emptyTail ? [...blocks.slice(0, -1), row, last] : [...blocks, row];
+}
+
+/**
  * Subpáginas de `parentId` que el cuerpo de la página todavía no linkea: van en
  * la lista "Subpáginas" del pie (las que ya tienen su link en el texto no se repiten).
  */

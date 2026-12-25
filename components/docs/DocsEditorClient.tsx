@@ -929,6 +929,21 @@ export default function DocsEditorClient({
     [page.id],
   );
   const openSubpage = useCallback((id: string) => router.push(`/app/docs/${id}`), [router]);
+  /** Muda una subpágina a otra página (su fila soltada sobre una página del árbol). */
+  const moveSubpage = useCallback(
+    async (id: string, parentId: string) => {
+      const res = await fetch(`/api/docs/pages/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ parent_id: parentId }),
+      }).catch(() => null);
+      if (!res?.ok) return false;
+      // El árbol del costado y la lista de subpáginas se ponen al día.
+      router.refresh();
+      return true;
+    },
+    [router],
+  );
 
   const trashPage = useCallback(async () => {
     const res = await fetch(`/api/docs/pages/${page.id}`, {
@@ -1286,6 +1301,7 @@ export default function DocsEditorClient({
         onInlineComment={onInlineComment}
         onCreateSubpage={canCreateSubpage && mode === 'edit' ? createSubpage : undefined}
         onOpenSubpage={openSubpage}
+        onMoveSubpage={canCreateSubpage && mode === 'edit' ? moveSubpage : undefined}
         subpages={subpages}
         belowTitle={
           backlinks.length > 0 ? (

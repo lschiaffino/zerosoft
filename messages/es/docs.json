@@ -40,6 +40,7 @@
     "saveFailed": "No se pudieron guardar los cambios.",
     "subpageBlock": "Subpágina: {title}",
     "subpageFailed": "No se pudo crear la subpágina. Probá de nuevo.",
+    "subpageMoveFailed": "No se pudo mudar la subpágina. Probá de nuevo.",
     "retrySave": "Reintentar",
     "saveConflict": "Sin guardar: hay cambios nuevos de otra persona.",
     "conflict": "No se pudieron combinar tus cambios con los de otra persona después de varios intentos.",
