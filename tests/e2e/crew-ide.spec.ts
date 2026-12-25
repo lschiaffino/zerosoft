@@ -382,7 +382,8 @@ test('vista previa privada: elegir el puerto, verla por el host propio con un pa
   await preview.getByTestId('crew-preview-port').fill('5173');
   const entered = page.waitForResponse((r) => r.url().includes('/__zs_preview/enter'));
   await preview.getByTestId('crew-preview-show').click();
-  await expect(preview).toHaveAttribute('data-port', '5173', { timeout: 15_000 });
+  // next dev compila las rutas la primera vez (en CI, con build, es enseguida).
+  await expect(preview).toHaveAttribute('data-port', '5173', { timeout: 60_000 });
   await expect(preview.getByTestId('crew-preview-private')).toBeVisible();
   const frame = preview.getByTestId('crew-preview-frame');
   const src = (await frame.getAttribute('src')) ?? '';
@@ -393,7 +394,7 @@ test('vista previa privada: elegir el puerto, verla por el host propio con un pa
   const enter = await entered;
   expect(enter.status()).toBe(303);
   expect((await enter.allHeaders())['content-security-policy']).toContain('sandbox allow-scripts');
-  await expect(page.frameLocator(`[data-ws="${id}"] [data-testid="crew-preview-frame"]`).getByRole('heading')).toHaveText('Preview on port 5173');
+  await expect(page.frameLocator(`[data-ws="${id}"] [data-testid="crew-preview-frame"]`).getByRole('heading')).toHaveText('Preview on port 5173', { timeout: 60_000 });
   await expect(preview.getByTestId('crew-preview-show')).toHaveText('Reload');
 
   // Otra persona con la dirección del host de la vista previa (sin la cookie): 401; el pase ya usado tampoco entra.
