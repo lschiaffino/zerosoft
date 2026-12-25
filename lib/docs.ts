@@ -14,7 +14,7 @@ import { persistSyncedBlocks } from './docs-synced';
 import { parseSyncedBase, stripSyncedChildren, syncedChildren, syncedIdsOf } from './docs-synced-refs';
 import { keepSyncedDatabases } from './docs-sync-guard';
 import { syncDocReminders } from './docs-reminders';
-import { pageLinkIds, withSubpageBlock, withoutSubpageBlocks, type PageLinkCandidate } from './docs-page-links';
+import { blockLinkHtml, pageLinkIds, withSubpageBlock, withoutSubpageBlocks, type PageLinkCandidate } from './docs-page-links';
 import { databaseRowEntries } from './docs-database';
 import { applySamePageRows, prepareDatabaseSave, type DbEffect } from './docs-db-save';
 import { mergeBlocksDetailed, mergeField } from './docs-merge';
@@ -264,8 +264,7 @@ export async function readableLinkTitles(
 ): Promise<Map<string, string>> {
   const ids: string[] = [];
   for (const b of withDatabaseBodies(blocks)) {
-    if (!b.content) continue;
-    for (const id of pageLinkIds(b.content)) if (!ids.includes(id)) ids.push(id);
+    for (const id of pageLinkIds(blockLinkHtml(b))) if (!ids.includes(id)) ids.push(id);
   }
   const titles = new Map<string, string>();
   if (ids.length === 0) return titles;
@@ -291,8 +290,7 @@ export async function readableLinkTitles(
 export async function hiddenLinkIds(actor: DocsActor, host: Pick<DocsPageRow, 'user_id'>, blocks: DocsBlock[]): Promise<Set<string>> {
   const ids: string[] = [];
   for (const b of withDatabaseBodies(blocks)) {
-    if (!b.content) continue;
-    for (const id of pageLinkIds(b.content)) if (!ids.includes(id)) ids.push(id);
+    for (const id of pageLinkIds(blockLinkHtml(b))) if (!ids.includes(id)) ids.push(id);
   }
   const hidden = new Set<string>();
   if (ids.length === 0) return hidden;
@@ -403,7 +401,7 @@ export async function listDocBacklinks(
     )
     .all(ownerId, pageId, `%data-page=%${pageId}%`, ...ts.args)) as Array<Pick<DocsPageRow, 'id' | 'title' | 'icon' | 'content'>>;
   return rows
-    .filter((r) => withDatabaseBodies(parseBlocks(r.content)).some((b) => pageLinkIds(b.content).includes(pageId)))
+    .filter((r) => withDatabaseBodies(parseBlocks(r.content)).some((b) => pageLinkIds(blockLinkHtml(b)).includes(pageId)))
     .slice(0, 50)
     .map((r) => ({ id: r.id, title: r.title, icon: r.icon ?? null }));
 }

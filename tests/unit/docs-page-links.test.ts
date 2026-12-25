@@ -309,3 +309,34 @@ describe('Docs: mudar una subpágina saca su bloque de la madre vieja', () => {
   });
 });
 
+describe('Docs: links a página en las celdas de una tabla', () => {
+  const OTHER = '7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
+  const table = (rows: string[][], rich = true) => ({ id: 'tb', type: 'table' as const, content: '', rows, ...(rich ? { cells: 'html' as const } : {}) });
+
+  it('los ids de las celdas cuentan como linkeados; una tabla de texto plano no', () => {
+    const rich = table([['a', `Ver ${pageLinkHtml(ID, 'Roadmap')}`], [pageLinkHtml(OTHER, 'Otra'), 'd']]);
+    expect([...blocksPageLinkIds([rich])].sort()).toEqual([ID, OTHER].sort());
+    // En una tabla vieja la celda es texto: lo que parece un link no lo es.
+    expect(blocksPageLinkIds([table([[pageLinkHtml(ID, 'Roadmap')]], false)]).size).toBe(0);
+  });
+
+  it('resolver pone el título actual en la celda y no toca las demás', () => {
+    const rich = table([['a', `Ver ${pageLinkHtml(ID, 'Viejo')}`], ['c', 'd']]);
+    const [out] = resolveBlocksPageLinks([rich], (id) => (id === ID ? { href: `/app/docs/${ID}`, title: 'Nuevo' } : null));
+    expect(out.rows![0][1]).toBe(`Ver ${pageLinkHtml(ID, 'Nuevo')}`);
+    expect(out.rows![1]).toEqual(['c', 'd']);
+    // Sin destino: queda el texto, sin link.
+    const [gone] = resolveBlocksPageLinks([rich], () => null);
+    expect(gone.rows![0][1]).toBe('Ver Viejo');
+    // Un bloque sin links en las celdas vuelve tal cual (misma referencia).
+    const plain = table([['a', 'b']]);
+    expect(resolveBlocksPageLinks([plain], () => null)[0]).toBe(plain);
+  });
+
+  it('una subpágina linkeada en una celda no se lista de nuevo al pie', () => {
+    const pages = [{ id: ID, parent_id: 'p' }, { id: OTHER, parent_id: 'p' }];
+    const blocks = [table([[pageLinkHtml(ID, 'Hija')]])];
+    expect(unlinkedSubpages(pages, 'p', blocks).map((x) => x.id)).toEqual([OTHER]);
+  });
+});
+
