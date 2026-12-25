@@ -20,17 +20,19 @@ import RecordTitle from '@/components/crm/RecordTitle';
 import DangerDelete from '@/components/crm/DangerDelete';
 import Timeline from '@/components/crm/Timeline';
 import { listTicketContacts, TICKET_CONTACTS_MAX } from '@/lib/crm-ticket-contacts';
+import { listTicketCompanies, TICKET_COMPANIES_MAX } from '@/lib/crm-ticket-companies';
 import NextTaskBanner from '@/components/crm/NextTaskBanner';
 import PropertiesPanel from '@/components/crm/PropertiesPanel';
 import AssociationPanel from '@/components/crm/AssociationPanel';
 import { LeadStagePath } from '@/components/crm/LeadActions';
 import { customFieldSections, customPropFields } from '@/components/crm/customPropFields';
 import {
-  clearTicketCompany,
+  addTicketCompanyAction,
   addTicketContactAction,
   clearTicketDeal,
-  setTicketCompany,
+  primaryTicketCompanyAction,
   primaryTicketContactAction,
+  removeTicketCompanyAction,
   removeTicketContactAction,
   setTicketDeal,
 } from '@/components/crm/ticketServerActions';
@@ -69,7 +71,7 @@ export default async function TicketPage(props: {
   const viewer = sessionFieldViewer(user);
   const db = getDb();
   const chatReader = await sessionChatReader(user, locale);
-  const [pipelines, owners, access, rawTimeline, contacts, companies, timeZone, writeAccess, ticketContacts, ticketFiles] = await Promise.all([
+  const [pipelines, owners, access, rawTimeline, contacts, companies, timeZone, writeAccess, ticketContacts, ticketFiles, ticketCompanies] = await Promise.all([
     ensureTicketPipelines(user.id),
     ownerOptions(user),
     fieldAccessFor(viewer, 'tickets'),
@@ -87,6 +89,8 @@ export default async function TicketPage(props: {
     listTicketContacts(user.id, ticket.id, scope ?? undefined),
     // Los archivos del ticket (los que el email del ticket adjunta).
     listRecordFiles(user.id, 'ticket', ticket.id),
+    // Todas las empresas del ticket (la principal y las demás), solo las que la persona ve.
+    listTicketCompanies(user.id, ticket.id, scope ?? undefined),
   ]);
   // Email desde el ticket: a su contacto principal si tiene dirección, o al primero que la tenga. Sin ninguno, no hay Email.
   const ticketEmail = (ticketContacts.contacts.find((c) => c.primary && c.email) ?? ticketContacts.contacts.find((c) => c.email))?.email ?? '';
@@ -266,7 +270,7 @@ export default async function TicketPage(props: {
   // Sin permiso de edición no se agregan asociados (quitar también lo rechaza el servidor).
   // Un ticket lleva varios contactos (como en HubSpot): se puede seguir agregando mientras haya permiso de edición.
   const contactFull = !writeAccess.edit || ticketContacts.contacts.length + ticketContacts.hidden >= TICKET_CONTACTS_MAX;
-  const companyFull = !writeAccess.edit || !!ticket.company_id || !!ticket.company_private;
+  const companyFull = !writeAccess.edit || ticketCompanies.companies.length + ticketCompanies.hidden >= TICKET_COMPANIES_MAX;
   const dealFull = !writeAccess.edit || !!ticket.deal_id || !!ticket.deal_private;
   const right = (
     <>
@@ -297,18 +301,32 @@ export default async function TicketPage(props: {
           </p>
         )}
       </RecordCard>
-      <RecordCard id="ticket.company" label={t('tickets.form.company')} count={ticket.company_id ? 1 : 0}>
+      <RecordCard id="ticket.company" label={t('tickets.form.company')} count={ticketCompanies.companies.length + ticketCompanies.hidden}>
         <AssociationPanel
           searchType={companyFull ? undefined : 'company'}
-          records={ticket.company_id ? [{ id: ticket.company_id, name: ticket.company_name ?? '', href: `/app/crm/companies/${ticket.company_id}` }] : []}
-          options={companyFull ? [] : companies.map((c) => ({ id: c.id, value: c.name }))}
-          onAssociate={setTicketCompany.bind(null, ticket.id)}
-          onRemove={clearTicketCompany.bind(null, ticket.id)}
+          records={ticketCompanies.companies.map((c) => ({
+            id: c.id,
+            name: c.name,
+            href: `/app/crm/companies/${c.id}`,
+            meta: c.domain && c.domain !== c.name ? c.domain : undefined,
+            // Con una sola empresa no hace falta decir cuál es la principal.
+            ...(ticketCompanies.companies.length > 1 ? { primary: c.primary } : {}),
+          }))}
+          options={companyFull ? [] : companies.filter((c) => !ticketCompanies.companies.some((x) => x.id === c.id)).map((c) => ({ id: c.id, value: c.name }))}
+          exclude={ticketCompanies.companies.map((c) => c.id)}
+          onAssociate={addTicketCompanyAction.bind(null, ticket.id)}
+          onRemove={removeTicketCompanyAction.bind(null, ticket.id)}
+          onSetPrimary={writeAccess.edit ? primaryTicketCompanyAction.bind(null, ticket.id) : undefined}
           addLabel={t('objects.pickCompany')}
-          emptyLabel={ticket.company_private ? t('common.privateRecord') : t('tickets.none')}
+          emptyLabel={ticketCompanies.hidden ? t('common.privateRecord') : t('tickets.none')}
           full={companyFull}
           testId="ticket-assoc-company"
         />
+        {ticketCompanies.hidden > 0 && ticketCompanies.companies.length > 0 && (
+          <p className="muted assoc-hidden" data-testid="ticket-companies-hidden">
+            {t('tickets.hiddenCompanies', { count: ticketCompanies.hidden })}
+          </p>
+        )}
       </RecordCard>
       <RecordCard id="ticket.deal" label={t('tickets.form.deal')} count={ticket.deal_id ? 1 : 0}>
         <AssociationPanel

@@ -198,6 +198,7 @@ import * as r_crm_ticket_stages_0eae18 from "@/app/api/crm/ticket-stages/route";
 import * as r_crm_ticket_stages_id_5fa714 from "@/lib/routes/crm/ticket-stages/[id]/route";
 import * as r_crm_tickets_f7117d from "@/app/api/crm/tickets/route";
 import * as r_crm_tickets_id_74796a from "@/lib/routes/crm/tickets/[id]/route";
+import * as r_crm_tickets_id_companies_519f06 from "@/lib/routes/crm/tickets/[id]/companies/route";
 import * as r_crm_tickets_id_contacts_2912bc from "@/lib/routes/crm/tickets/[id]/contacts/route";
 import * as r_crm_tickets_id_files_d964f9 from "@/lib/routes/crm/tickets/[id]/files/route";
 import * as r_crm_tickets_export_2d77d7 from "@/app/api/crm/tickets/export/route";
@@ -427,6 +428,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/ticket-stages/[id]": r_crm_ticket_stages_id_5fa714,
   "/api/crm/tickets": r_crm_tickets_f7117d,
   "/api/crm/tickets/[id]": r_crm_tickets_id_74796a,
+  "/api/crm/tickets/[id]/companies": r_crm_tickets_id_companies_519f06,
   "/api/crm/tickets/[id]/contacts": r_crm_tickets_id_contacts_2912bc,
   "/api/crm/tickets/[id]/files": r_crm_tickets_id_files_d964f9,
   "/api/crm/tickets/export": r_crm_tickets_export_2d77d7,
