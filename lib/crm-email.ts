@@ -760,9 +760,12 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
   const emailId = crypto.randomUUID();
   const token = tracking || input.unsubscribeLabel ? newTrackingToken() : null;
   // La firma de quien envía va al final del cuerpo: sale en el email y queda en lo registrado.
-  const signature = input.signature ? await (await import('./crm-email-signature')).getEmailSignature(userId, input.senderId) : '';
+  // La firma puede tener formato (negrita, links): en un email con formato va tal cual; en uno de texto plano, sin marcas.
+  const saved = input.signature ? await (await import('./crm-email-signature')).getEmailSignatureParts(userId, input.senderId) : null;
+  const signatureMd = !saved?.body ? '' : saved.format === 'md' ? saved.body : plainToMarkdown(saved.body);
+  const signature = !saved?.body ? '' : saved.format === 'md' ? emailMarkdownToText(saved.body) : saved.body;
   // Con formato: el markdown (sin HTML crudo ni links peligrosos) es la fuente; de él salen el HTML y el texto plano.
-  const bodyMd = input.bodyFormat === 'md' ? withSignature(sanitizeNoteMarkdown(input.body, BODY_MD_MAX), plainToMarkdown(signature)) : '';
+  const bodyMd = input.bodyFormat === 'md' ? withSignature(sanitizeNoteMarkdown(input.body, BODY_MD_MAX), signatureMd) : '';
   const bodyText = bodyMd ? withSignature(emailMarkdownToText(sanitizeNoteMarkdown(input.body, BODY_MD_MAX)), signature) : withSignature(input.body, signature);
   const htmlOpts = { token, tracking, unsubscribeLabel: input.unsubscribeLabel ?? null };
   const html = bodyMd ? markdownToEmailHtml(bodyMd, htmlOpts) : textToEmailHtml(bodyText, htmlOpts);

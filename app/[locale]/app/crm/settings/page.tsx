@@ -46,7 +46,7 @@ import VoicePanel from '@/components/crm/VoicePanel';
 import EmailTrackingSetting from '@/components/crm/EmailTrackingSetting';
 import NeverLogSetting from '@/components/crm/NeverLogSetting';
 import EmailSignatureSetting from '@/components/crm/EmailSignatureSetting';
-import { getEmailSignature } from '@/lib/crm-email-signature';
+import { getEmailSignatureParts } from '@/lib/crm-email-signature';
 import { getNeverLog, getPersonalNeverLog } from '@/lib/crm-email-never-log';
 import BccAddressSetting from '@/components/crm/BccAddressSetting';
 import { getBccDeal, getBccUnknown, getCrmBccAddress } from '@/lib/crm-bcc';
@@ -560,7 +560,7 @@ export default async function CrmSettingsPage(props: {
       getBccUnknown(user.id),
       getBccDeal(user.id),
       // La firma también es de quien está logueado.
-      getEmailSignature(user.id, realUserId(user)),
+      getEmailSignatureParts(user.id, realUserId(user)),
     ]);
     const voiceMissing = missingVoiceEnv();
     const formatSync = (raw: string | null | undefined) =>
@@ -605,7 +605,7 @@ export default async function CrmSettingsPage(props: {
           />
         </FormSection>
         <FormSection setting="crm-email-signature" title={t('settings.signatureTitle')} description={t('settings.signatureDesc')}>
-          <EmailSignatureSetting initial={mySignature} />
+          <EmailSignatureSetting initial={mySignature.body} initialFormat={mySignature.format} />
         </FormSection>
         <FormSection setting="crm-email-tracking" title={t('settings.trackingTitle')} description={t('settings.trackingDesc')}>
           <EmailTrackingSetting enabled={emailSettings.trackingEnabled} canEdit={admin} />

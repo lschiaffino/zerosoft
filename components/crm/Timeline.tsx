@@ -562,6 +562,7 @@ export default function Timeline({
   const [showBcc, setShowBcc] = useState(false);
   /** Firma de quien escribe: se pide la primera vez que abre el composer de email (null = todavía no llegó). */
   const [signature, setSignature] = useState<string | null>(null);
+  const [signatureFormat, setSignatureFormat] = useState<'text' | 'md'>('text');
   const [useSignature, setUseSignature] = useState(true);
   /** Email: archivos adjuntos. Se suben a los Archivos del registro (como en HubSpot) y el email lleva sus ids. */
   const [emailFiles, setEmailFiles] = useState<Array<{ id: string; filename: string; size: number }>>([]);
@@ -632,8 +633,10 @@ export default function Timeline({
     let alive = true;
     fetch('/api/crm/email-settings/personal')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { signature?: string } | null) => {
-        if (alive) setSignature(typeof d?.signature === 'string' ? d.signature : '');
+      .then((d: { signature?: string; signatureFormat?: string } | null) => {
+        if (!alive) return;
+        setSignatureFormat(d?.signatureFormat === 'md' ? 'md' : 'text');
+        setSignature(typeof d?.signature === 'string' ? d.signature : '');
       })
       .catch(() => {
         if (alive) setSignature('');
@@ -1671,7 +1674,12 @@ export default function Timeline({
                   <input type="checkbox" checked={useSignature} onChange={(e) => setUseSignature(e.target.checked)} data-testid="timeline-email-signature-toggle" />
                   {t('email.signatureInclude')}
                 </label>
-                {useSignature && <p className="em-signature-text">{signature}</p>}
+                {useSignature &&
+                  (signatureFormat === 'md' ? (
+                    <RichNoteBody body={signature} format="md" people={NO_PEOPLE} className="em-signature-text em-signature-rich" testId="timeline-email-signature-text" />
+                  ) : (
+                    <p className="em-signature-text" data-testid="timeline-email-signature-text">{signature}</p>
+                  ))}
               </>
             ) : (
               <Link href="/app/crm/settings?tab=integrations#crm-email-signature" className="link-btn em-signature-add">

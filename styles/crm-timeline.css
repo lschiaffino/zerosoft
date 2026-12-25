@@ -148,6 +148,11 @@
 .em-signature { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
 .em-signature-text { margin: 0; padding-left: 10px; border-left: 2px solid var(--line); font-size: 12px; line-height: 1.5; color: var(--brand-gray-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 7.5em; overflow: hidden; max-width: 100%; }
 .em-signature-add { font-size: 12px; }
+/* Firma con formato: la vista previa del composer, sin los márgenes de párrafo del render. */
+.em-signature-rich { white-space: normal; }
+.em-signature-rich > :first-child { margin-top: 0; }
+.em-signature-rich > :last-child { margin-bottom: 0; }
+.em-signature-rich p { margin: 0; }
 .em-attach { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
 .em-attach-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; flex: 1 1 100%; min-width: 0; }
 .em-attach-item { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; padding: 2px 0 2px 10px; border-left: 2px solid var(--line); }
