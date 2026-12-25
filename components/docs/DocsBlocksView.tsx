@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { DocsBlock, DocsDatabase } from '@/lib/docs-types';
 import { normalizeColWidths, TABLE_DEFAULT_COL_WIDTH } from '@/lib/docs-table-ops';
+import { tableBgColor } from '@/lib/docs-table-colors';
 import { isRichTable } from '@/lib/docs-table-cells';
 import { normalizeDatabase } from '@/lib/docs-database';
 import { dbKey } from '@/lib/docs-db-compute';
@@ -256,12 +257,14 @@ export default function DocsBlocksView({
                     {row.map((cell, c) => {
                       // Celdas en HTML-lite (negrita, links): ya saneadas al guardar. Las planas van como texto.
                       const body = isRichTable(b) ? { dangerouslySetInnerHTML: rich(cell) } : { children: cell };
+                      const color = tableBgColor(b.cell_bg?.[r]?.[c]);
+                      const bg = color ? `${color}_bg` : undefined;
                       return b.header_row && r === 0 ? (
-                        <th key={c} scope="col" {...body} />
+                        <th key={c} scope="col" data-color={bg} {...body} />
                       ) : b.header_col && c === 0 ? (
-                        <th key={c} scope="row" {...body} />
+                        <th key={c} scope="row" data-color={bg} {...body} />
                       ) : (
-                        <td key={c} {...body} />
+                        <td key={c} data-color={bg} {...body} />
                       );
                     })}
                   </tr>

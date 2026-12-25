@@ -404,6 +404,18 @@
 .dbv-table th,
 .dbv-table td { padding: 8px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dbv-table th { background: var(--brand-enamel); font-weight: 600; }
+/* Fondo de celda: la página pública no carga docs.css, así que los tonos van también acá (los mismos). */
+.dbv-table [data-color='gray_bg'] { --dbv-c: #8a8780; }
+.dbv-table [data-color='brown_bg'] { --dbv-c: #9f6b53; }
+.dbv-table [data-color='orange_bg'] { --dbv-c: #d9730d; }
+.dbv-table [data-color='yellow_bg'] { --dbv-c: #cb912f; }
+.dbv-table [data-color='green_bg'] { --dbv-c: #448361; }
+.dbv-table [data-color='blue_bg'] { --dbv-c: #337ea9; }
+.dbv-table [data-color='purple_bg'] { --dbv-c: #9065b0; }
+.dbv-table [data-color='pink_bg'] { --dbv-c: #c14c8a; }
+.dbv-table [data-color='red_bg'] { --dbv-c: #d44c47; }
+.dbv-table td[data-color$='_bg'],
+.dbv-table th[data-color$='_bg'] { background: color-mix(in oklab, var(--dbv-c) 20%, var(--bg)); }
 .dbv-table tbody tr:first-child td { font-weight: 600; }
 .dbv-table thead + tbody tr:first-child td { font-weight: 400; }
 

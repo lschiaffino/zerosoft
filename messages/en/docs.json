@@ -400,6 +400,12 @@
       "resizeColumn": "Resize column {col}",
       "resizeHint": "Drag to resize. Double-click to fit the page again.",
       "dragHint": "Drag to move",
+      "bg": {
+        "cell": "Cell",
+        "row": "Row",
+        "col": "Column",
+        "none": "No background"
+      },
       "format": "Text format"
     }
   },
