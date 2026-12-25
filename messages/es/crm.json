@@ -2317,6 +2317,16 @@
       "date": "Fecha",
       "subject": "Asunto",
       "to": "Para"
+    },
+    "draft": {
+      "save": "Guardar borrador",
+      "saving": "Guardando…",
+      "saved": "Borrador guardado. Va a estar acá cuando vuelvas.",
+      "restored": "Este es tu borrador guardado.",
+      "failed": "No se pudo guardar el borrador. Probá de nuevo.",
+      "discard": "Descartar borrador",
+      "restore": "Usar el borrador",
+      "offer": "Tenés un borrador guardado el {when}."
     }
   },
   "products": {

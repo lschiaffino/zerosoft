@@ -2317,6 +2317,16 @@
       "date": "Date",
       "subject": "Subject",
       "to": "To"
+    },
+    "draft": {
+      "save": "Save draft",
+      "saving": "Saving…",
+      "saved": "Draft saved. It will be here when you come back.",
+      "restored": "This is your saved draft.",
+      "failed": "The draft could not be saved. Try again.",
+      "discard": "Discard draft",
+      "restore": "Use the draft",
+      "offer": "You have a draft saved on {when}."
     }
   },
   "products": {

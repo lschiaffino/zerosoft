@@ -19,6 +19,7 @@ import ScheduledEmails, { formatSendAt } from './ScheduledEmails';
 import CrmIcon, { type CrmIconName } from './CrmIcon';
 import { useCrmOptions } from './CrmViewer';
 import FilesPanel, { formatBytes, type FileItem } from './FilesPanel';
+import type { EmailDraftView as SavedEmailDraft } from '@/lib/crm-email-drafts';
 import CallDetails from './CallDetails';
 import type { CallView } from '@/lib/crm-voice';
 import MentionTextarea from './MentionTextarea';
@@ -567,6 +568,15 @@ export default function Timeline({
   const attachRef = useRef<HTMLInputElement>(null);
   /** Los archivos que el registro ya tiene, para adjuntar uno sin subirlo de nuevo (null = todavía no se pidieron). */
   const [recordFiles, setRecordFiles] = useState<FileItem[] | null>(null);
+  /**
+   * Borrador guardado de quien escribe en este registro: 'restored' = ya está en el composer, 'offer' = hay uno pero
+   * el composer ya tenía algo (respuesta, reenvío) y se ofrece traerlo. `savedDraft` es lo último que se guardó,
+   * para no escribir de nuevo si no cambió nada.
+   */
+  const [draftOffer, setDraftOffer] = useState<SavedEmailDraft | null>(null);
+  const [draftStatus, setDraftStatus] = useState<'none' | 'restored' | 'saved' | 'failed'>('none');
+  const [savingDraft, setSavingDraft] = useState(false);
+  const savedDraft = useRef<string | null>(null);
   /** Tarea de seguimiento al guardar (como el tilde de HubSpot): lo último elegido queda para la próxima. */
   const [followUp, setFollowUp] = useState(false);
   const [followUpWhen, setFollowUpWhen] = useState<FollowUpOption>(FOLLOW_UP_DEFAULT);
@@ -644,6 +654,132 @@ export default function Timeline({
     if (emailOpen) void loadRecordFiles();
   }, [emailOpen, loadRecordFiles]);
 
+  // ---------- Borrador guardado ----------
+  const draftQuery = `recordType=${recordType}&recordId=${encodeURIComponent(recordId)}`;
+  /** Lo que hay ahora en el composer de email, como se guarda. */
+  function currentDraft() {
+    return {
+      to: emailTo.trim(),
+      cc: emailCc.trim(),
+      bcc: emailBcc.trim(),
+      subject: subject.trim(),
+      body: body.trim(),
+      threadId: replyTo?.threadId ?? null,
+      attachments: emailFiles.map((f) => f.id),
+    };
+  }
+  const draftWorthSaving = subject.trim() !== '' || body.trim() !== '' || emailCc.trim() !== '' || emailBcc.trim() !== '' || emailFiles.length > 0;
+
+  /** Pone un borrador guardado en el composer: campos, hilo que respondía y los adjuntos que el registro todavía tiene. */
+  function applyDraft(d: SavedEmailDraft) {
+    setEmailTo(d.to || defaultEmail);
+    setEmailCc(d.cc);
+    setEmailBcc(d.bcc);
+    setShowCc(d.cc !== '');
+    setShowBcc(d.bcc !== '');
+    setSubject(d.subject);
+    setBody(d.body);
+    const thread = d.threadId ? items.find((i) => i.thread?.threadId === d.threadId)?.thread ?? null : null;
+    setReplyTo(thread);
+    setEmailFiles([]);
+    if (d.attachments.length) {
+      void loadRecordFiles().then((rows) => {
+        const byId = new Map(rows.map((r) => [r.id, r]));
+        setEmailFiles(
+          d.attachments.flatMap((id) => {
+            const f = byId.get(id);
+            return f ? [{ id: f.id, filename: f.filename, size: Number(f.size) }] : [];
+          }),
+        );
+      });
+    }
+    // Con la misma forma que currentDraft(): si no se toca nada, cerrar no vuelve a escribir.
+    savedDraft.current = JSON.stringify({
+      to: (d.to || defaultEmail).trim(),
+      cc: d.cc.trim(),
+      bcc: d.bcc.trim(),
+      subject: d.subject.trim(),
+      body: d.body.trim(),
+      threadId: thread ? d.threadId : null,
+      attachments: d.attachments,
+    });
+    setDraftOffer(null);
+    setDraftStatus('restored');
+    setEmailError(null);
+  }
+  const applyDraftRef = useRef(applyDraft);
+  applyDraftRef.current = applyDraft;
+  const composerBlank = useRef(true);
+  composerBlank.current = !draftWorthSaving && !replyTo;
+
+  // Al abrir el composer de email se pide el borrador (una lectura por apertura). Si el composer está en blanco se
+  // restaura; si ya tiene algo (una respuesta, un reenvío), se ofrece traerlo sin pisar lo escrito.
+  useEffect(() => {
+    if (!emailOpen || !recordKind) return;
+    // Ya se guardó o se restauró en esta visita: lo que está en el composer es el borrador.
+    if (savedDraft.current !== null) {
+      if (!composerBlank.current) setDraftStatus('saved');
+      return;
+    }
+    let alive = true;
+    fetch(`/api/crm/email-drafts?${draftQuery}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { draft?: SavedEmailDraft | null } | null) => {
+        if (!alive || !d?.draft) return;
+        if (composerBlank.current) applyDraftRef.current(d.draft);
+        else setDraftOffer(d.draft);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [emailOpen, recordKind, draftQuery]);
+
+  /** Guarda el borrador (una escritura, solo si cambió algo). `quiet`: al cerrar el composer, sin avisos. */
+  async function saveDraft(quiet = false): Promise<void> {
+    if (!recordKind || !draftWorthSaving || body.length > EMAIL_BODY_MAX) return;
+    const draft = currentDraft();
+    const snapshot = JSON.stringify(draft);
+    if (snapshot === savedDraft.current) {
+      if (!quiet) setDraftStatus('saved');
+      return;
+    }
+    if (quiet) savedDraft.current = snapshot;
+    else setSavingDraft(true);
+    const res = await fetch('/api/crm/email-drafts', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ recordType, recordId, ...draft }),
+      keepalive: quiet,
+    }).catch(() => null);
+    if (res?.ok) {
+      savedDraft.current = snapshot;
+      setDraftOffer(null);
+    }
+    if (!quiet) {
+      setSavingDraft(false);
+      setDraftStatus(res?.ok ? 'saved' : 'failed');
+    }
+  }
+
+  /** Borra el borrador guardado (al descartarlo o al mandar el email). */
+  function dropSavedDraft() {
+    setDraftOffer(null);
+    setDraftStatus('none');
+    if (savedDraft.current === null && !draftOffer) return;
+    savedDraft.current = null;
+    void fetch(`/api/crm/email-drafts?${draftQuery}`, { method: 'DELETE', keepalive: true }).catch(() => null);
+  }
+
+  /** Descartar: borra el guardado y deja el composer en blanco. */
+  function discardDraft() {
+    dropSavedDraft();
+    resetComposer();
+    setEmailTo(defaultEmail);
+    setReplyTo(null);
+    setEmailError(null);
+  }
+
   /** Adjunta un archivo que el registro ya tiene (como "Existing files" en HubSpot): no se sube de nuevo. */
   function attachRecordFile(id: string) {
     const file = recordFiles?.find((f) => f.id === id);
@@ -715,6 +851,11 @@ export default function Timeline({
   }
 
   function closeComposer() {
+    // Un email a medias no se pierde al cerrar: queda guardado como borrador (si cambió desde la última vez).
+    if (composing === 'email') {
+      void saveDraft(true);
+      setDraftStatus('none');
+    }
     setComposing(null);
     setReplyTo(null);
     setEmailError(null);
@@ -979,6 +1120,8 @@ export default function Timeline({
       const taskFailed = res && res.ok && followUp ? !(await createFollowUpTask('email', sentSubject, {}, sendAt ?? undefined)) : false;
       setPosting(false);
       if (res && res.ok) {
+        // El email salió (o quedó programado): su borrador ya no hace falta.
+        dropSavedDraft();
         resetComposer();
         setEmailTo(defaultEmail);
         setReplyTo(null);
@@ -1331,6 +1474,31 @@ export default function Timeline({
             <CrmIcon name="x" />
           </button>
         </div>
+        {composing === 'email' && draftOffer && (
+          <div className="em-replying" data-testid="timeline-email-draft-offer">
+            <span className="muted">{t('email.draft.offer', { when: formatWhen(draftOffer.updatedAt, locale) })}</span>
+            <span className="em-draft-actions">
+              <button type="button" className="link-btn" onClick={() => applyDraft(draftOffer)} data-testid="timeline-email-draft-restore">
+                {t('email.draft.restore')}
+              </button>
+              <button type="button" className="link-btn" onClick={dropSavedDraft} data-testid="timeline-email-draft-drop">
+                {t('email.draft.discard')}
+              </button>
+            </span>
+          </div>
+        )}
+        {composing === 'email' && !draftOffer && draftStatus !== 'none' && (
+          <div className="em-replying" role="status" data-testid="timeline-email-draft-status" data-status={draftStatus}>
+            <span className={draftStatus === 'failed' ? 'form-error' : 'muted'}>
+              {draftStatus === 'restored' ? t('email.draft.restored') : draftStatus === 'saved' ? t('email.draft.saved') : t('email.draft.failed')}
+            </span>
+            {draftStatus !== 'failed' && (
+              <button type="button" className="link-btn" onClick={discardDraft} data-testid="timeline-email-draft-discard">
+                {t('email.draft.discard')}
+              </button>
+            )}
+          </div>
+        )}
         {composing === 'email' && replyTo && (
           <div className="em-replying">
             <span className="muted">{t('email.replyingTo', { subject: replyTo.subject || '—' })}</span>
@@ -1791,6 +1959,18 @@ export default function Timeline({
               </>
             )}
           </div>
+          <div className="tl-composer-buttons">
+          {composing === 'email' && recordKind && (
+            <button
+              type="button"
+              className="btn btn-small em-save-draft"
+              disabled={posting || savingDraft || !draftWorthSaving || body.length > EMAIL_BODY_MAX}
+              onClick={() => void saveDraft()}
+              data-testid="timeline-email-save-draft"
+            >
+              {savingDraft ? t('email.draft.saving') : t('email.draft.save')}
+            </button>
+          )}
           <button type="submit" aria-keyshortcuts="Meta+Enter Control+Enter" className="btn btn-solid btn-small" disabled={!canSubmit} data-testid="timeline-composer-submit">
             {posting
               ? composing === 'email' && sendWhen !== 'now'
@@ -1806,6 +1986,7 @@ export default function Timeline({
                     ? t('common.sendEmail')
                     : tl('logActivity')}
           </button>
+          </div>
         </div>
         {composing === 'note' && richNotes && body.length > NOTE_MD_MAX && <p className="form-error">{tl('noteTooLong')}</p>}
         {composing === 'email' && body.length > EMAIL_BODY_MAX && <p className="form-error">{t('email.bodyTooLong')}</p>}

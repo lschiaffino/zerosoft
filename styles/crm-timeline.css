@@ -156,6 +156,10 @@
 .em-attach-remove { flex: none; }
 .em-attach-hint { font-size: 11px; }
 .em-attach-existing { font-size: 0.8125rem; min-width: 0; max-width: 100%; }
+/* Borrador guardado: el aviso y sus acciones caben en 390px (las acciones bajan de línea). */
+.em-replying { flex-wrap: wrap; align-items: center; }
+.em-draft-actions { display: inline-flex; gap: 12px; flex-wrap: wrap; }
+.tl-composer-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .atl-followup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; min-height: 32px; }
 .atl-followup .filter-select { font-size: 0.8125rem; max-width: 100%; }
 /* Enviar más tarde: la hora elegida debajo de la opción, y los emails programados de la ficha. */
@@ -186,6 +190,8 @@
   .em-attach-btn { min-height: 40px; display: inline-flex; align-items: center; }
   .em-attach-remove { min-width: 40px; min-height: 40px; }
   .em-attach-existing { min-height: 40px; }
+  .em-replying .link-btn { min-height: 40px; }
+  .em-save-draft { min-height: 40px; }
   /* Responder, Reenviar y Ver todo, al pie de un email: se tocan con el dedo. */
   .em-thread .tl-meta .link-btn { min-height: 40px; min-width: 40px; display: inline-flex; align-items: center; }
 }

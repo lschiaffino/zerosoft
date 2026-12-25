@@ -2317,6 +2317,16 @@
       "date": "Data",
       "subject": "Assunto",
       "to": "Para"
+    },
+    "draft": {
+      "save": "Salvar rascunho",
+      "saving": "Salvando…",
+      "saved": "Rascunho salvo. Ele vai estar aqui quando você voltar.",
+      "restored": "Este é o seu rascunho salvo.",
+      "failed": "Não foi possível salvar o rascunho. Tente de novo.",
+      "discard": "Descartar rascunho",
+      "restore": "Usar o rascunho",
+      "offer": "Você tem um rascunho salvo em {when}."
     }
   },
   "products": {
