@@ -68,6 +68,46 @@ export function blocksPageLinkIds(blocks: DocsBlock[]): Set<string> {
   return out;
 }
 
+/** La página a la que apunta un bloque subpágina (null si su contenido no es un link a una página). */
+export function subpageBlockTarget(block: Pick<DocsBlock, 'type' | 'content'>): string | null {
+  if (block.type !== 'subpage') return null;
+  const ids = pageLinkIds(block.content ?? '');
+  return ids.length === 1 ? ids[0] : null;
+}
+
+/** Título guardado en un bloque subpágina (texto plano, ya sin escapar). */
+export function subpageBlockTitle(block: Pick<DocsBlock, 'content'>): string {
+  return (block.content ?? '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+/**
+ * Contenido saneado de un bloque subpágina: solo el link canónico a una página, con el título como
+ * texto. null si no es eso (el bloque pasa a ser un párrafo común y no se pierde lo escrito).
+ */
+export function subpageBlockContent(html: string): string | null {
+  const ids = pageLinkIds(html);
+  if (ids.length !== 1) return null;
+  const m = [...html.matchAll(ANCHOR_RE)].find((x) => DATA_PAGE_RE.exec(x[1])?.[1] === ids[0]);
+  if (!m) return null;
+  const title = m[2].replace(/<[^>]*>/g, '');
+  return `<a href="${pageLinkHref(ids[0])}" data-page="${ids[0]}">${title}</a>`;
+}
+
+/**
+ * Los bloques de una página sin los bloques subpágina que apuntan a `pageId`. Se usa cuando esa
+ * subpágina se muda a otra página: su fila se va de la madre vieja (un link escrito en el texto queda).
+ */
+export function withoutSubpageBlocks(blocks: DocsBlock[], pageId: string): DocsBlock[] {
+  const out = blocks.filter((b) => subpageBlockTarget(b) !== pageId);
+  return out.length === blocks.length ? blocks : out;
+}
+
 /**
  * Subpáginas de `parentId` que el cuerpo de la página todavía no linkea: van en
  * la lista "Subpáginas" del pie (las que ya tienen su link en el texto no se repiten).

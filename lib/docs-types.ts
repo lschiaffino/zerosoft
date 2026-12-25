@@ -38,6 +38,9 @@ export type DocsBlockType =
   | 'toc'
   | 'button'
   | 'breadcrumb'
+  // Subpágina: una fila que abre una página hija. `content` es el link canónico a esa página
+  // (lib/docs-page-links.ts), así el título, los permisos y los exports salen por el mismo camino que un link.
+  | 'subpage'
   // Notas de reunión con IA (tanda D4): la transcripción y el resumen viven
   // en docs_meetings; el bloque guarda el id y el resumen como texto.
   | 'meeting';

@@ -2239,6 +2239,28 @@ dialog.docs-share { width: min(560px, calc(100vw - 32px)); }
 .docs-toc-l2 { padding-left: 18px; }
 .docs-toc-l3 { padding-left: 36px; }
 .docs-toc-empty { margin: 0; padding: 6px 4px; font-size: 0.875rem; color: var(--brand-gray-2); }
+/* Bloque subpágina: una fila que abre la página hija. */
+.docs-subpage-block { display: block; outline: none; }
+.docs-subpage-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 3px 6px;
+  margin-left: -6px;
+  border-radius: var(--radius-1);
+  font-size: var(--docs-text);
+  line-height: var(--docs-leading);
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+}
+.docs-subpage-link > span { min-width: 0; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+a.docs-subpage-link:hover { background: var(--ui-hover, color-mix(in srgb, var(--ink) 6%, transparent)); }
+.docs-subpage-link.is-gone { color: var(--brand-gray-2); }
+.docs-subpage-link.is-gone > span { text-decoration: none; }
+.docs-subpage-block:focus-visible .docs-subpage-link,
+.docs-subpage-block.focused:focus .docs-subpage-link { box-shadow: 0 0 0 2px color-mix(in srgb, #2383e2 45%, transparent); }
 .docs-breadcrumb-block { display: block; padding: 4px 0; outline: none; }
 .docs-breadcrumb-block ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--brand-gray-2); }
 .docs-breadcrumb-block li + li::before { content: '/'; margin-right: 4px; color: var(--brand-gray-3); }

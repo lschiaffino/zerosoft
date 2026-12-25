@@ -43,6 +43,7 @@ const docsBlockType = z.enum([
   'toc',
   'button',
   'breadcrumb',
+  'subpage',
   'meeting',
 ]);
 
