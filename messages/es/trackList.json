@@ -17,6 +17,8 @@
     "inDescription": "Descripción",
     "inComment": "Comentario",
     "updated": "Actualizado {date}",
-    "fuzzy": "Ningún issue tiene “{query}” tal cual. Estos coinciden con un error de tipeo por palabra."
+    "fuzzy": "Ningún issue tiene “{query}” tal cual. Estos coinciden con un error de tipeo por palabra.",
+    "recent": "Vistos hace poco",
+    "recentClear": "Borrar"
   }
 }

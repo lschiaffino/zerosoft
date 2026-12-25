@@ -2083,6 +2083,7 @@
       "runFlowError": "Não foi possível rodar o flow. Tente de novo.",
       "convertToProject": "Converter em project",
       "makeCopy": "Fazer uma cópia…",
+      "descriptionHistory": "Histórico da descrição…",
       "copyCreated": "{id} foi criado como cópia de {from}"
     },
     "editor": {
@@ -3090,5 +3091,17 @@
       "missing": "Não está mais disponível (o Track abre na visão geral)",
       "loading": "Carregando…"
     }
+  },
+  "descriptionHistory": {
+    "title": "Histórico da descrição",
+    "loading": "Carregando…",
+    "error": "Não foi possível carregar o histórico. Feche e tente de novo.",
+    "empty": "Ainda não há versões anteriores. A partir de agora, cada vez que a descrição mudar, o texto que ela tinha antes fica aqui.",
+    "versions": "Versões anteriores",
+    "text": "Texto desta versão",
+    "replacedBy": "Substituída por {name}",
+    "replaced": "Substituída",
+    "close": "Fechar",
+    "restore": "Restaurar esta versão"
   }
 }

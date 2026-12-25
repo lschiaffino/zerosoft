@@ -2083,6 +2083,7 @@
       "runFlowError": "No se pudo correr el flow. Probá de nuevo.",
       "convertToProject": "Convertir en project",
       "makeCopy": "Hacer una copia…",
+      "descriptionHistory": "Historial de la descripción…",
       "copyCreated": "Se creó {id} como copia de {from}"
     },
     "editor": {
@@ -3090,5 +3091,17 @@
       "missing": "Ya no está disponible (Track abre en el resumen)",
       "loading": "Cargando…"
     }
+  },
+  "descriptionHistory": {
+    "title": "Historial de la descripción",
+    "loading": "Cargando…",
+    "error": "No se pudo cargar el historial. Cerrá y probá de nuevo.",
+    "empty": "Todavía no hay versiones anteriores. Desde ahora, cada vez que cambie la descripción, el texto que tenía antes queda acá.",
+    "versions": "Versiones anteriores",
+    "text": "Texto de esta versión",
+    "replacedBy": "La reemplazó {name}",
+    "replaced": "Reemplazada",
+    "close": "Cerrar",
+    "restore": "Restaurar esta versión"
   }
 }
