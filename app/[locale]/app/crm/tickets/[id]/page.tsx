@@ -248,7 +248,7 @@ export default async function TicketPage(props: {
         emptyLabel={t('tickets.emptyTimeline')}
         defaultEmail={ticketEmail}
         compose={parseCompose(sp.compose)}
-        mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: '' }))}
+        mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: o.email }))}
         locale={locale}
         currentPersonId={user.actingUser?.id ?? user.id}
       />
