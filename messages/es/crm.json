@@ -1918,7 +1918,8 @@
     "too_many_attachments": "Un email acepta hasta 10 archivos.",
     "attachments_too_large": "Los archivos adjuntos suman más de 15 MB.",
     "attachment_not_found": "Uno de los archivos adjuntos ya no está en este registro. Quitalo y adjuntalo de nuevo.",
-    "attachment_unavailable": "Uno de los archivos adjuntos no se pudo leer. Probá de nuevo."
+    "attachment_unavailable": "Uno de los archivos adjuntos no se pudo leer. Probá de nuevo.",
+    "too_many_contacts": "Este ticket ya tiene el máximo de contactos (50)."
   },
   "filters": {
     "advanced": "Filtros avanzados",
@@ -4086,7 +4087,8 @@
       "newPlaceholder": "Nombre del pipeline nuevo",
       "defaultName": "Soporte",
       "all": "Todos los pipelines"
-    }
+    },
+    "hiddenContacts": "{count, plural, one {Y # contacto que no podés ver.} other {Y # contactos que no podés ver.}}"
   },
   "fieldPerms": {
     "title": "Permisos por campo",

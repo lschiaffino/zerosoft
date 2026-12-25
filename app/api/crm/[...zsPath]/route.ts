@@ -91,20 +91,21 @@ import * as m85 from '@/lib/routes/crm/tasks/queues/[id]/route';
 import * as m86 from '@/lib/routes/crm/ticket-pipelines/[id]/route';
 import * as m87 from '@/lib/routes/crm/ticket-stages/[id]/route';
 import * as m88 from '@/lib/routes/crm/tickets/[id]/route';
-import * as m89 from '@/lib/routes/crm/trash/[id]/restore/route';
-import * as m90 from '@/lib/routes/crm/v/[token]/file/route';
-import * as m91 from '@/lib/routes/crm/v/[token]/track/route';
-import * as m92 from '@/lib/routes/crm/videos/[id]/route';
-import * as m93 from '@/lib/routes/crm/videos/[id]/file/route';
-import * as m94 from '@/lib/routes/crm/views/[id]/route';
-import * as m95 from '@/lib/routes/crm/voice/calls/[id]/route';
-import * as m96 from '@/lib/routes/crm/voice/calls/[id]/end/route';
-import * as m97 from '@/lib/routes/crm/voice/calls/[id]/recording/route';
-import * as m98 from '@/lib/routes/crm/workflows/[id]/route';
-import * as m99 from '@/lib/routes/crm/workflows/[id]/enroll-existing/route';
-import * as m100 from '@/lib/routes/crm/workflows/[id]/enrollments/[runId]/route';
-import * as m101 from '@/lib/routes/crm/workflows/[id]/run/route';
-import * as m102 from '@/lib/routes/crm/workflows/[id]/toggle/route';
+import * as m89 from '@/lib/routes/crm/tickets/[id]/contacts/route';
+import * as m90 from '@/lib/routes/crm/trash/[id]/restore/route';
+import * as m91 from '@/lib/routes/crm/v/[token]/file/route';
+import * as m92 from '@/lib/routes/crm/v/[token]/track/route';
+import * as m93 from '@/lib/routes/crm/videos/[id]/route';
+import * as m94 from '@/lib/routes/crm/videos/[id]/file/route';
+import * as m95 from '@/lib/routes/crm/views/[id]/route';
+import * as m96 from '@/lib/routes/crm/voice/calls/[id]/route';
+import * as m97 from '@/lib/routes/crm/voice/calls/[id]/end/route';
+import * as m98 from '@/lib/routes/crm/voice/calls/[id]/recording/route';
+import * as m99 from '@/lib/routes/crm/workflows/[id]/route';
+import * as m100 from '@/lib/routes/crm/workflows/[id]/enroll-existing/route';
+import * as m101 from '@/lib/routes/crm/workflows/[id]/enrollments/[runId]/route';
+import * as m102 from '@/lib/routes/crm/workflows/[id]/run/route';
+import * as m103 from '@/lib/routes/crm/workflows/[id]/toggle/route';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -199,20 +200,21 @@ const d = createDispatcher('zsPath', [
   { pattern: 'ticket-pipelines/[id]', mod: m86 }, // lib/routes/crm/ticket-pipelines/[id]
   { pattern: 'ticket-stages/[id]', mod: m87 }, // lib/routes/crm/ticket-stages/[id]
   { pattern: 'tickets/[id]', mod: m88 }, // lib/routes/crm/tickets/[id]
-  { pattern: 'trash/[id]/restore', mod: m89 }, // lib/routes/crm/trash/[id]/restore
-  { pattern: 'v/[token]/file', mod: m90 }, // lib/routes/crm/v/[token]/file
-  { pattern: 'v/[token]/track', mod: m91 }, // lib/routes/crm/v/[token]/track
-  { pattern: 'videos/[id]', mod: m92 }, // lib/routes/crm/videos/[id]
-  { pattern: 'videos/[id]/file', mod: m93 }, // lib/routes/crm/videos/[id]/file
-  { pattern: 'views/[id]', mod: m94 }, // lib/routes/crm/views/[id]
-  { pattern: 'voice/calls/[id]', mod: m95 }, // lib/routes/crm/voice/calls/[id]
-  { pattern: 'voice/calls/[id]/end', mod: m96 }, // lib/routes/crm/voice/calls/[id]/end
-  { pattern: 'voice/calls/[id]/recording', mod: m97 }, // lib/routes/crm/voice/calls/[id]/recording
-  { pattern: 'workflows/[id]', mod: m98 }, // lib/routes/crm/workflows/[id]
-  { pattern: 'workflows/[id]/enroll-existing', mod: m99 }, // lib/routes/crm/workflows/[id]/enroll-existing
-  { pattern: 'workflows/[id]/enrollments/[runId]', mod: m100 }, // lib/routes/crm/workflows/[id]/enrollments/[runId]
-  { pattern: 'workflows/[id]/run', mod: m101 }, // lib/routes/crm/workflows/[id]/run
-  { pattern: 'workflows/[id]/toggle', mod: m102 }, // lib/routes/crm/workflows/[id]/toggle
+  { pattern: 'tickets/[id]/contacts', mod: m89 }, // lib/routes/crm/tickets/[id]/contacts
+  { pattern: 'trash/[id]/restore', mod: m90 }, // lib/routes/crm/trash/[id]/restore
+  { pattern: 'v/[token]/file', mod: m91 }, // lib/routes/crm/v/[token]/file
+  { pattern: 'v/[token]/track', mod: m92 }, // lib/routes/crm/v/[token]/track
+  { pattern: 'videos/[id]', mod: m93 }, // lib/routes/crm/videos/[id]
+  { pattern: 'videos/[id]/file', mod: m94 }, // lib/routes/crm/videos/[id]/file
+  { pattern: 'views/[id]', mod: m95 }, // lib/routes/crm/views/[id]
+  { pattern: 'voice/calls/[id]', mod: m96 }, // lib/routes/crm/voice/calls/[id]
+  { pattern: 'voice/calls/[id]/end', mod: m97 }, // lib/routes/crm/voice/calls/[id]/end
+  { pattern: 'voice/calls/[id]/recording', mod: m98 }, // lib/routes/crm/voice/calls/[id]/recording
+  { pattern: 'workflows/[id]', mod: m99 }, // lib/routes/crm/workflows/[id]
+  { pattern: 'workflows/[id]/enroll-existing', mod: m100 }, // lib/routes/crm/workflows/[id]/enroll-existing
+  { pattern: 'workflows/[id]/enrollments/[runId]', mod: m101 }, // lib/routes/crm/workflows/[id]/enrollments/[runId]
+  { pattern: 'workflows/[id]/run', mod: m102 }, // lib/routes/crm/workflows/[id]/run
+  { pattern: 'workflows/[id]/toggle', mod: m103 }, // lib/routes/crm/workflows/[id]/toggle
 ]);
 
 export const GET = d.GET;
