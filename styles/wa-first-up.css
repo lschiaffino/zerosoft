@@ -1,0 +1,47 @@
+/* "Lo primero" (components/groups/wa/FirstUp.tsx): los tres chats que más te esperan, en el panel de la derecha sin
+   chat abierto, en Inbox (arriba de la agenda) y en Lines (arriba de los atajos). Una tarjeta con los colores de la
+   lista de WhatsApp (tokens --wa-* de styles/groups-wa.css, con los del tema de respaldo), así claro, oscuro y los
+   aspectos la pintan igual que la lista. Ancho tope y textos que se cortan con puntos suspensivos: nunca empuja el
+   panel de costado. */
+
+.wa-firstup {
+  display: flex; flex-direction: column; min-width: 0; width: 100%; max-width: 380px; text-align: left;
+  color: var(--wa-text, var(--ink)); background: var(--wa-panel, var(--bg));
+  border: 1px solid var(--wa-border-strong, var(--line)); border-radius: var(--radius-1);
+}
+.wa-firstup-head { padding: 10px 14px 8px; border-bottom: 1px solid var(--wa-border, var(--line)); }
+.wa-firstup-h { margin: 0; font-size: 0.9375rem; font-weight: 600; }
+.wa-firstup-sub { margin: 2px 0 0; font-size: 0.75rem; color: var(--wa-text-2, var(--dim)); }
+.wa-firstup-list { list-style: none; margin: 0; padding: 4px 0; display: flex; flex-direction: column; }
+.wa-firstup-skel { padding: 8px 14px; }
+.wa-firstup-item { display: flex; align-items: center; gap: 4px; min-width: 0; padding-right: 8px; }
+.wa-firstup-item + .wa-firstup-item { border-top: 1px solid var(--wa-border, var(--line)); }
+.wa-firstup-open {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 6px 8px 14px;
+  font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer;
+}
+.wa-firstup-open:hover { background: var(--wa-row-hover, var(--ui-hover)); }
+.wa-firstup-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink)); outline-offset: -2px; }
+.wa-firstup-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.wa-firstup-name, .wa-firstup-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-firstup-name { font-size: 0.875rem; font-weight: 600; }
+.wa-firstup-preview { font-size: 0.8125rem; color: var(--wa-text-2, var(--ink-2)); }
+.wa-firstup-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; font-size: 0.75rem; color: var(--wa-time, var(--dim)); }
+.wa-firstup-tag {
+  padding: 0 5px; line-height: 1.5; border-radius: var(--radius-1);
+  color: var(--wa-chip-on-ink, var(--ink-2)); background: var(--wa-chip-bg, transparent);
+}
+.wa-firstup-done { flex: none; min-width: 32px; min-height: 32px; padding-inline: 6px; color: var(--wa-icon, var(--ink-2)); }
+.wa-firstup-done:hover { color: var(--wa-primary-ink, var(--ink)); }
+.wa-firstup-msg { margin: 0; padding: 12px 14px; font-size: 0.8125rem; color: var(--wa-text-2, var(--ink-2)); }
+.wa-firstup-undo { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.75rem; color: var(--wa-text-2, var(--ink-2)); }
+.wa-firstup-undo:not(:empty) { padding: 6px 8px 6px 14px; border-top: 1px solid var(--wa-border, var(--line)); }
+.wa-firstup-undo > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Inbox: el panel vacío centra todo; la tarjeta va arriba de la agenda, con el mismo ancho. Con las dos el panel puede
+   quedar más alto que la ventana: se centra si entra y si no, scroll. */
+.ib-convo-blank .wa-firstup { margin-top: 12px; }
+.ib-convo-blank .wa-firstup + .ib-agenda.is-pane { margin-top: 12px; }
+.ib-convo-blank:has(.wa-firstup) { justify-content: safe center; overflow-y: auto; min-height: 0; }
+/* Lines: la tarjeta ocupa el ancho de los atajos. */
+.gr-idle .wa-firstup { align-self: stretch; }

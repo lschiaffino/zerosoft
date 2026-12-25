@@ -97,6 +97,13 @@ const parity: ProductParity = {
         'H com opções conforme o momento (amanhã de manhã, neste fim de semana…) ou um dia e hora do calendário. A conversa espera em Arquivadas (no celular também) e volta na hora. Uma mensagem nova traz de volta antes',
       ],
     }),
+    row('first-up', 'triage', ['First up: the three threads waiting on you most', 'Lo primero: los tres hilos que más te esperan', 'Primeiro: as três conversas que mais esperam por você'], 'have', {
+      detail: [
+        'Like Superhuman Mail Home, in the right pane when nothing is open: from To reply, the three emails and chats that waited longest, with VIPs and questions ahead. Done takes one out with Undo, and clicking one opens it. Not on the phone, where only the list shows',
+        'Como el Home de Superhuman Mail, en el panel de la derecha cuando no hay nada abierto: de Por responder, los tres correos y chats que más esperan, con los VIP y las preguntas adelante. Hecho saca uno con Deshacer y tocar uno lo abre. En el teléfono no está, ahí se ve solo la lista',
+        'Como o Home do Superhuman Mail, no painel da direita quando nada está aberto: de Para responder, os três e-mails e conversas que mais esperam, com os VIP e as perguntas na frente. Feito tira uma com Desfazer e tocar numa a abre. No celular não aparece, ali só se vê a lista',
+      ],
+    }),
     row('follow-up', 'triage', ['Remind me if there is no reply', 'Recordame si no contesta', 'Lembrar se não responder'], 'have', {
       detail: [
         'F. If they reply in the meantime the reminder clears by itself. Automatic reminders, like Superhuman: each email account can set one after 1, 2, 3 or 7 days on every email you send that asks something (a question, or a request like "let me know"), with Undo; a reminder set by hand stays. A rule on your own text decides (question marks and common requests in English, Spanish and Portuguese), not AI. Tested with the test Gmail account',

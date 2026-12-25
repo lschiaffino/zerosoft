@@ -4379,7 +4379,9 @@
     "title": "Inbox: Show a Home with the three emails that need you most",
     "description": "Superhuman announced Mail Home in November 2026, a starting page with the three most urgent items and the promises you made and received (https://techcrunch.com/2026/11/19/superhuman-pushes-its-go-assistant-everywhere/). Our daily brief (lib/inbox/day-digest.ts) and the assistant 'what you are behind on' exist, but there is no landing view in components/inbox/InboxApp.tsx that ranks open threads. A small team owner who opens the inbox in the morning wants three things to do first, not a list of 80. First scope: a Home card above the list with the top three threads that wait on you, ranked by VIP, age and unanswered question, with Open and Done buttons.",
     "product": "inbox",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-24-1721-lines-inbox-first-up"
   },
   {
     "title": "Inbox: Detect promises made in email and remind you when they are due",

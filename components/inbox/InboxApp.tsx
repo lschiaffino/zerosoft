@@ -19,6 +19,7 @@ import { ASSISTANT_APPLIED_EVENT } from '@/components/assistant/client';
 import ChatRow from './wa/ChatRow';
 import WaConversation, { type WaThreadDetail } from './wa/WaConversation';
 import InboxAgenda, { AgendaButton } from './InboxAgenda';
+import InboxFirstUp from './InboxFirstUp';
 import { StarredAllButton } from '@/components/groups/wa/StarredAll';
 import { MarkAllReadBar } from '@/components/groups/wa/MarkAllRead';
 import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
@@ -2184,6 +2185,15 @@ export default function InboxApp(props: {
             <p className="ib-dim ib-keys-inline">
               <span className="kbd">J</span> <span className="kbd">K</span> {t('convo.keysMove')} · <span className="kbd">E</span> {t('convo.keysDone')} · <span className="kbd">H</span> {t('convo.keysSnooze')} · <span className="kbd">?</span>
             </p>
+            {/* Lo primero (como el Home de Superhuman Mail): los tres que más te esperan, de Por responder. */}
+            {!blankNoAccount && (
+              <InboxFirstUp
+                account={waNumber}
+                onOpen={open}
+                onDone={(id) => runAction([id], { action: 'done' }, { silent: true })}
+                onUndo={(id) => runAction([id], { action: 'undone' }, { silent: true })}
+              />
+            )}
             {/* Sin nada abierto, el día de la persona al lado de la bandeja (como Superhuman). */}
             <InboxAgenda variant="pane" />
           </div>
