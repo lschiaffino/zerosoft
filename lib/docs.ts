@@ -59,7 +59,9 @@ import {
   type DocsPageSummary,
   type DocsShareRole,
   type DocsWorkspaceTemplate,
+  type DocsPageFont,
   defaultBlocks,
+  docsPageFont,
   mergeInheritedShares,
   stringifyBlocks,
   withDatabaseBodies,
@@ -96,6 +98,7 @@ export function toDocPage(row: DocsPageRow): DocsPage {
     archived: row.archived === 1,
     small_text: row.small_text === 1,
     full_width: row.full_width === 1,
+    font: docsPageFont(row.font),
     position: row.position ?? null,
     inherit_shares: row.inherit_shares !== 0,
     cover_position: row.cover_position ?? undefined,
@@ -497,6 +500,7 @@ export interface UpdateDocPageInput {
   archived?: boolean;
   small_text?: boolean;
   full_width?: boolean;
+  font?: DocsPageFont;
   /** Hereda los shares del padre (solo el dueño lo cambia). */
   inherit_shares?: boolean;
   /** Bloqueo de la página (quien bloquea queda en locked_by). */
@@ -752,6 +756,11 @@ export async function updateDocPage(
   if (input.full_width !== undefined) {
     updates.push('full_width = ?');
     args.push(input.full_width ? 1 : 0);
+  }
+  if (input.font !== undefined) {
+    const font = docsPageFont(input.font);
+    updates.push('font = ?');
+    args.push(font === 'default' ? null : font);
   }
   if (input.inherit_shares !== undefined) {
     updates.push('inherit_shares = ?');

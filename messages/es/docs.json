@@ -407,6 +407,12 @@
         "none": "Sin fondo"
       },
       "format": "Formato del texto"
+    },
+    "font": {
+      "title": "Tipografía",
+      "default": "Predeterminada",
+      "serif": "Serif",
+      "mono": "Mono"
     }
   },
   "database": {

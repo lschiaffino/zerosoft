@@ -2,7 +2,7 @@
  * Docs — schemas zod para payloads de rutas API.
  */
 import { z } from 'zod';
-import { DOCS_BLOCK_COLORS, DOCS_MAX_INDENT, type DocsBlockColor } from './docs-types';
+import { DOCS_BLOCK_COLORS, DOCS_MAX_INDENT, DOCS_PAGE_FONTS, type DocsBlockColor } from './docs-types';
 
 /** Topes de un PATCH de página: el editor los chequea antes de mandar. */
 export const DOCS_BLOCK_MAX = 20000;
@@ -421,6 +421,7 @@ export const docPageUpdateSchema = z.object({
   published: z.boolean().optional(),
   archived: z.boolean().optional(),
   small_text: z.boolean().optional(),
+  font: z.enum(DOCS_PAGE_FONTS).optional(),
   full_width: z.boolean().optional(),
   inherit_shares: z.boolean().optional(),
   cover_position: z.number().min(0).max(100).optional(),

@@ -145,6 +145,14 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'page-style',
+      area: 'editing',
+      label: { en: 'Page style: font, small text and full width', es: 'Estilo de página: tipografía, texto chico y ancho completo', pt: 'Estilo da página: fonte, texto pequeno e largura total' },
+      detail: { en: 'Default, Serif or Mono font for the title and the text of a page, small text and full width, from the page menu. Saved on the page, so everyone who opens it in the app sees it the same. Published pages keep the typography of the site', es: 'Tipografía predeterminada, Serif o Mono para el título y el texto de una página, texto chico y ancho completo, desde el menú de la página. Queda guardado en la página, así que todos los que la abren en la app la ven igual. Las páginas publicadas mantienen la tipografía del sitio', pt: 'Fonte padrão, Serif ou Mono para o título e o texto de uma página, texto pequeno e largura total, no menu da página. Fica salvo na página, então todos que a abrem no app veem igual. As páginas publicadas mantêm a tipografia do site' },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
       id: 'multi-block-select',
       area: 'editing',
       label: { en: 'Multi-block selection, bulk actions and editor undo', es: 'Selección de varios bloques, acciones en lote y deshacer del editor', pt: 'Seleção de vários blocos, ações em lote e desfazer do editor' },
