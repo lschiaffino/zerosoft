@@ -94,8 +94,11 @@ test('audit log a 390 sin scroll lateral, filtros de 40px y en los cinco aspecto
     await expect(rows(page)).toHaveCount(2);
     await settle(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
-    for (const id of ['track-audit-action', 'track-audit-actor', 'track-audit-from', 'track-audit-export']) {
-      expect((await page.getByTestId(id).boundingBox())!.height, id).toBeGreaterThanOrEqual(40);
+    // En el teléfono los filtros y el export se tocan con el dedo: 40px o más.
+    if (label === '390') {
+      for (const id of ['track-audit-action', 'track-audit-actor', 'track-audit-from', 'track-audit-export']) {
+        expect((await page.getByTestId(id).boundingBox())!.height, id).toBeGreaterThanOrEqual(40);
+      }
     }
     await rows(page).first().scrollIntoViewIfNeeded();
     for (const scheme of ['light', 'dark'] as const) {
