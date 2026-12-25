@@ -143,13 +143,19 @@ const parity: ProductParity = {
     }),
 
     // Espacio de trabajo
-    row('browser', 'workspace', ['Embedded browser and design mode', 'Navegador embebido y modo diseño', 'Navegador embutido e modo design'], 'missing'),
-    row('splits', 'workspace', ['Split panes for agents, terminals, browser and diffs', 'Paneles divididos para agentes, terminales, navegador y diffs', 'Painéis divididos para agentes, terminais, navegador e diffs'], 'partial', {
+    row('browser', 'workspace', ['Embedded browser and design mode', 'Navegador embebido y modo diseño', 'Navegador embutido e modo design'], 'partial', {
+      detail: [
+        "A Preview tab shows the dev server running in the workspace's VM, on the port you choose, inside a pane (reload, open in a new tab, stop sharing). The link is public while it is on. No design mode yet",
+        'Una pestaña Vista previa muestra el dev server que corre en la VM del workspace, en el puerto que elijas, dentro de un panel (recargar, abrir en otra pestaña, dejar de compartir). El link es público mientras está prendida. Todavía sin modo diseño',
+        'Uma aba Pré-visualização mostra o dev server que roda na VM do workspace, na porta que você escolher, dentro de um painel (recarregar, abrir em outra aba, parar de compartilhar). O link é público enquanto está ligada. Ainda sem modo design',
+      ],
+    }),
+    row('splits', 'workspace', ['Split panes for agents, terminals, browser and diffs', 'Paneles divididos para agentes, terminales, navegador y diffs', 'Painéis divididos para agentes, terminais, navegador e diffs'], 'have', {
       weight: 2,
       detail: [
-        'Agent, terminal, changes and pull request tabs in a split tree per workspace (drag a tab to an edge to split), saved in your browser. No browser pane yet',
-        'Pestañas de agente, terminal, cambios y pull request en un árbol de paneles por workspace (arrastrás una pestaña a un borde para dividir), guardado en tu navegador. Todavía sin panel de navegador',
-        'Abas de agente, terminal, alterações e pull request numa árvore de painéis por workspace (arraste uma aba para uma borda para dividir), salva no seu navegador. Ainda sem painel de navegador',
+        'Agent, terminal, changes, pull request and preview tabs in a split tree per workspace (drag a tab to an edge to split), saved in your browser',
+        'Pestañas de agente, terminal, cambios, pull request y vista previa en un árbol de paneles por workspace (arrastrás una pestaña a un borde para dividir), guardado en tu navegador',
+        'Abas de agente, terminal, alterações, pull request e pré-visualização numa árvore de painéis por workspace (arraste uma aba para uma borda para dividir), salva no seu navegador',
       ],
     }),
     row('issues', 'workspace', ['Start a task from a GitHub or Linear issue', 'Arrancar una tarea desde un issue de GitHub o Linear', 'Iniciar uma tarefa a partir de uma issue do GitHub ou Linear'], 'have', {
