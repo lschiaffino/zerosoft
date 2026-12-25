@@ -36,13 +36,13 @@ function dayAt(offsetDays: number): { db: string; day: string } {
   return { db: `${day} 12:00`, day };
 }
 
-async function seed(request: APIRequestContext, tag: string) {
+async function seed(request: APIRequestContext, tag: string, soonAt = dayAt(1).db) {
   const contact = await ok<{ id: string }>(
     request.post('/api/crm/contacts', { data: { firstName: 'Mira', lastName: `Meeting ${tag}`, email: `mm-${tag}@meetings-e2e.io` } }),
   );
   const soon = await ok<{ id: string }>(
     request.post('/api/crm/activities', {
-      data: { type: 'meeting', subject: `Demo ${tag}`, dueAt: dayAt(1).db, durationMin: 45, contactId: contact.id },
+      data: { type: 'meeting', subject: `Demo ${tag}`, dueAt: soonAt, durationMin: 45, contactId: contact.id },
     }),
   );
   const past = await ok<{ id: string }>(
@@ -413,7 +413,10 @@ test('lista y semana se leen en los cinco aspectos, claro y oscuro, a 1280 y a 3
   page.setDefaultNavigationTimeout(60_000);
   page.setDefaultTimeout(60_000);
   const tag = uid();
-  const { soon } = await seed(request, tag);
+  // La casilla del mes muestra las tres primeras reuniones del día, por hora. Los tests de arriba dejan las suyas
+  // mañana a las 12:00 en el mismo workspace: esta va más temprano, así es siempre una de las que se ven
+  // (a la misma hora quedaba entre las tres solo a veces, y el test fallaba en el primer intento).
+  const { soon } = await seed(request, tag, `${dayAt(1).day} 09:00`);
   const baseURL = test.info().project.use.baseURL as string;
   try {
     for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {

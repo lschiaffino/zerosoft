@@ -1645,7 +1645,7 @@
     "exportNoPermission": "Só exportam os admins e as pessoas a quem um admin deu a permissão de exportar (Configurações › Membros).",
     "exportJobsLink": "Exportações de visualizações grandes enviadas por email",
     "signatureTitle": "Assinatura de email",
-    "signatureDesc": "Sua assinatura para os emails que você envia de um contato, uma empresa ou um negócio. Cada pessoa tem a sua. No compositor você pode tirá-la de um email específico.",
+    "signatureDesc": "Sua assinatura para os emails que você envia de um contato, uma empresa, um negócio ou um ticket. Cada pessoa tem a sua. No compositor você pode tirá-la de um email específico.",
     "signatureLabel": "Sua assinatura",
     "signaturePlaceholder": "Seu nome\nSeu cargo, sua empresa\nSeu telefone",
     "signatureHelp": "Negrito, itálico e links com texto. Cada linha fica logo abaixo da anterior. Os emails de sequências e de workflows não a adicionam.",
@@ -1918,7 +1918,9 @@
     "too_many_attachments": "Um email aceita até 10 arquivos.",
     "attachments_too_large": "Os arquivos anexados somam mais de 15 MB.",
     "attachment_not_found": "Um dos arquivos anexados não está mais neste registro. Remova-o e anexe de novo.",
-    "attachment_unavailable": "Um dos arquivos anexados não pôde ser lido. Tente de novo."
+    "attachment_unavailable": "Um dos arquivos anexados não pôde ser lido. Tente de novo.",
+    "too_many_contacts": "Este ticket já tem o máximo de contatos (50).",
+    "ticket_email_unsupported": "Os emails de um ticket ainda não podem ser agendados nem levar anexos. Envie agora, sem arquivos."
   },
   "filters": {
     "advanced": "Filtros avançados",
@@ -4101,7 +4103,8 @@
       "newPlaceholder": "Nome do novo pipeline",
       "defaultName": "Suporte",
       "all": "Todos os pipelines"
-    }
+    },
+    "hiddenContacts": "{count, plural, one {E # contato que você não pode ver.} other {E # contatos que você não pode ver.}}"
   },
   "fieldPerms": {
     "title": "Permissões por campo",
