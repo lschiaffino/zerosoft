@@ -1,7 +1,7 @@
 import sanitizeHtml from 'sanitize-html';
 import type { DbAction, DbAutomation, DbFile, DbProperty, DbRow, DbValue, DbViewConfig, DocsBlock, DocsButtonConfig, DocsDatabase, DocsLinkPreview } from './docs-types';
 import { DOCS_BLOCK_COLORS } from './docs-types';
-import { isPageLinkId, pageLinkHref } from './docs-page-links';
+import { isPageLinkId, pageLinkHref, subpageBlockContent } from './docs-page-links';
 import { DB_MAX_BODY_BLOCKS, isComputedType, isOptionType, isTextType, normalizeDatabase } from './docs-database';
 import { cleanFileName, isDocsUploadUrl, sanitizeFileFields } from './docs-files';
 import { cleanExternalUrl } from './docs-embeds';
@@ -538,8 +538,19 @@ function sanitizeLinked(linked: NonNullable<DocsBlock['linked']>): DocsBlock['li
   return { page_id: linked.page_id, block_id: linked.block_id, views, active_view: active };
 }
 
+/** Un bloque subpágina solo lleva el link a su página; si trae otra cosa queda como párrafo con ese texto. */
+function fixSubpage(block: DocsBlock): DocsBlock {
+  if (block.type !== 'subpage') return block;
+  const content = subpageBlockContent(block.content ?? '');
+  return content === null ? { ...block, type: 'paragraph' } : { ...block, content };
+}
+
 export function sanitizeBlocks(blocks: DocsBlock[]): DocsBlock[] {
-  return blocks.map((b) => ({
+  return blocks.map((raw) => sanitizeBlock(raw)).map(fixSubpage);
+}
+
+function sanitizeBlock(b: DocsBlock): DocsBlock {
+  return ({
     // image/file: URL solo del storage de Docs, nombre/MIME saneados.
     // board: solo un id de pizarra válido.
     ...sanitizeExtraFields(sanitizeDesignField(sanitizeBoardField(sanitizeFileFields(b)))),
@@ -559,5 +570,5 @@ export function sanitizeBlocks(blocks: DocsBlock[]): DocsBlock[] {
     // La base solo vive en bloques database.
     ...(b.db ? { db: b.type === 'database' ? sanitizeDatabase(b.db) : undefined } : {}),
     ...(b.linked ? { linked: b.type === 'database' ? sanitizeLinked(b.linked) : undefined } : {}),
-  }));
+  });
 }

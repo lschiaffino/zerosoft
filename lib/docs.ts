@@ -14,7 +14,7 @@ import { persistSyncedBlocks } from './docs-synced';
 import { parseSyncedBase, stripSyncedChildren, syncedChildren, syncedIdsOf } from './docs-synced-refs';
 import { keepSyncedDatabases } from './docs-sync-guard';
 import { syncDocReminders } from './docs-reminders';
-import { pageLinkIds, type PageLinkCandidate } from './docs-page-links';
+import { pageLinkIds, withoutSubpageBlocks, type PageLinkCandidate } from './docs-page-links';
 import { databaseRowEntries } from './docs-database';
 import { applySamePageRows, prepareDatabaseSave, type DbEffect } from './docs-db-save';
 import { mergeBlocksDetailed, mergeField } from './docs-merge';
@@ -557,6 +557,19 @@ export interface UpdateDocPageOptions {
   deniedSynced?: Set<string>;
 }
 
+/** Saca de `parentId` el bloque subpágina que apunta a `childId` (si lo tiene). */
+async function dropSubpageBlock(ownerId: string, parentId: string, childId: string, actorId: string | null): Promise<void> {
+  const parent = (await getDb().prepare('SELECT content FROM docs_pages WHERE id = ? AND user_id = ?').get(parentId, ownerId)) as
+    | { content: string | null }
+    | undefined;
+  // Sin el id en el contenido no hay nada que sacar (y no se parsea la página).
+  if (!parent?.content || !parent.content.includes(childId)) return;
+  const blocks = parseBlocks(parent.content);
+  const next = withoutSubpageBlocks(blocks, childId);
+  if (next === blocks) return;
+  await updateDocPage(ownerId, parentId, { content: next }, { actorId });
+}
+
 export async function updateDocPage(
   ownerId: string,
   pageId: string,
@@ -823,6 +836,12 @@ export async function updateDocPage(
     cover_url: fields.cover_url !== undefined ? fields.cover_url : row.cover_url,
     content: savedContent ? stringifyBlocks(savedContent) : row.content,
   }).catch(() => undefined);
+
+  // La página se mudó: su bloque subpágina se va de la madre vieja (en la nueva aparece en la lista de
+  // subpáginas). Es un guardado más sobre la madre, una vez por mudanza; si falla, la mudanza queda igual.
+  if (input.parent_id !== undefined && input.parent_id !== row.parent_id && row.parent_id) {
+    await dropSubpageBlock(ownerId, row.parent_id, pageId, opts.actorId ?? null).catch(() => undefined);
+  }
 
   // Mover bajo otra página: el subárbol pasa al teamspace del nuevo padre.
   if (input.parent_id != null && input.parent_id !== row.parent_id) {

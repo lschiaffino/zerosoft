@@ -38,6 +38,7 @@
     "saving": "Guardando…",
     "saveTooLong": "Sin guardar: un bloque supera los 20.000 caracteres. Dividilo en bloques más chicos.",
     "saveFailed": "No se pudieron guardar los cambios.",
+    "subpageBlock": "Subpágina: {title}",
     "subpageFailed": "No se pudo crear la subpágina. Probá de nuevo.",
     "retrySave": "Reintentar",
     "saveConflict": "Sin guardar: hay cambios nuevos de otra persona.",

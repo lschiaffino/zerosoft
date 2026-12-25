@@ -16,7 +16,7 @@ import { normalizeQuote, useInlineHighlights, type InlineAnchor } from './inline
 import IssueAttachments from './IssueAttachments';
 import dynamic from 'next/dynamic';
 import { IssueGithubPanel, useIssueGithub } from './IssueGithub';
-import IssueCrew, { crewStartHref } from './IssueCrew';
+import IssueCrew, { crewStartHref, crewWorkspaceHref } from './IssueCrew';
 import { IssueLinksPanel } from './IssueLinks';
 import { IssueRequesterPanel } from './IssueRequester';
 import { Popover, TrackToast, useToday } from './InlineEditors';
@@ -1507,6 +1507,11 @@ export default function IssueDetailClient({
                       close();
                       router.push(crewStartHref(issue.identifier));
                     }, undefined, { testId: 'track-start-crew' })}
+                  {crew &&
+                    moreItem('crew-ws', t('crew.workspace'), () => {
+                      close();
+                      router.push(crewWorkspaceHref(issue.identifier));
+                    }, undefined, { testId: 'track-crew-workspace' })}
                   {!issue.archived_at &&
                     moreItem('archive', tc('archive'), () => {
                       close();

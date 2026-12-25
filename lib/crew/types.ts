@@ -1027,6 +1027,10 @@ export interface WorkspaceDto {
   prUrl: string;
   prNumber: number | null;
   trackIssueId: string;
+  /** Número del issue de GitHub del repo del que salió (el PR lo cierra), o null. */
+  ghIssue: number | null;
+  /** Pedido armado desde el issue, hasta que se manda al agente (después, vacío). */
+  seedPrompt: string;
   createdAt: string;
   updatedAt: string;
 }

@@ -42,8 +42,14 @@ export default async function CrewPage(props: Props) {
 
   switch (section) {
     case undefined: {
-      if (sp.issue) redirect(`/${locale}/app/crew/tasks?issue=${encodeURIComponent(sp.issue)}`);
-      const [workspaces, { repos, connections }, keys] = await Promise.all([listWorkspaces(actor), listRepos(actor), workspaceModelKeys(actor.ws)]);
+      // ?issue= solo (links viejos de Track) va a las tareas; con ?new=1 abre un workspace nuevo desde el issue.
+      if (sp.issue && sp.new !== '1') redirect(`/${locale}/app/crew/tasks?issue=${encodeURIComponent(sp.issue)}`);
+      const [workspaces, { repos, connections }, keys, fromIssue] = await Promise.all([
+        listWorkspaces(actor),
+        listRepos(actor),
+        workspaceModelKeys(actor.ws),
+        sp.issue ? crewIssueFor(user, sp.issue) : null,
+      ]);
       return (
         <CrewIde
           initialWorkspaces={workspaces}
@@ -53,6 +59,7 @@ export default async function CrewPage(props: Props) {
           fake={runnerState(keys).fake}
           ownKeys={runnerState(keys).workspaceKeys ?? []}
           initialOpen={typeof sp.w === 'string' ? sp.w : ''}
+          fromIssue={fromIssue}
         />
       );
     }
