@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 
 /**
  * Docs: cuánto tarda el editor en una página larga. Mide, con el build de producción en CI, abrir la
- * página, escribir en el medio y crear bloques con Enter, en una página corta y en una de 300 bloques.
+ * página, escribir en el medio y crear bloques con Enter, en una página corta, en una de 300 bloques y en una de 1000.
  * Los números salen en el log ("DOCS_PERF {...}") para comparar entre corridas; los topes son anchos:
  * avisan de una regresión grande, no de ruido.
  */
@@ -134,12 +134,14 @@ async function measure(page: Page, request: APIRequestContext, count: number): P
 }
 
 test('Docs: abrir, escribir y crear bloques en una página de 300 bloques', async ({ request, page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const small = await measure(page, request, 30);
   const large = await measure(page, request, 300);
+  // 1000 bloques: solo se mide (queda en el log); el tope sigue sobre la de 300.
+  const huge = await measure(page, request, 1000);
   // eslint-disable-next-line no-console
-  console.log(`DOCS_PERF ${JSON.stringify({ small, large })}`);
-  test.info().annotations.push({ type: 'docs-perf', description: JSON.stringify({ small, large }) });
+  console.log(`DOCS_PERF ${JSON.stringify({ small, large, huge })}`);
+  test.info().annotations.push({ type: 'docs-perf', description: JSON.stringify({ small, large, huge }) });
 
   // Topes anchos (el build de producción en CI queda muy por debajo): una tecla no puede costar un cuarto
   // de segundo ni un bloque nuevo medio segundo, y la página larga abre en menos de 15 s.
