@@ -15,5 +15,11 @@ export default {
       es: 'Seleccioná texto en una celda y la barra de formato ahora tiene un botón de color: nueve colores de texto y nueve de resaltado, los mismos del resto de la página. Predeterminado saca el color.',
       pt: 'Selecione texto em uma célula e a barra de formato agora tem um botão de cor: nove cores de texto e nove de destaque, as mesmas do resto da página. Padrão remove a cor.',
     },
+    {
+      product: 'docs',
+      en: 'Fixed: the HTML export lost text colors, highlights and block colors. The exported file now keeps them, in light and dark.',
+      es: 'Arreglado: el export a HTML perdía los colores de texto, los resaltados y los colores de bloque. El archivo exportado ahora los conserva, en claro y en oscuro.',
+      pt: 'Corrigido: a exportação em HTML perdia as cores de texto, os destaques e as cores de bloco. O arquivo exportado agora mantém tudo, em claro e escuro.',
+    },
   ],
 } satisfies ChangelogEntry;
