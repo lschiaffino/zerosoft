@@ -24,8 +24,9 @@ async function ok<T>(res: ReturnType<APIRequestContext['post']>): Promise<T> {
 type Issue = { id: string; identifier: string; title: string };
 
 async function seed(request: APIRequestContext) {
+  // El equipo lleva otro nombre: buscar por la etiqueta trae solo las filas del issue, no la del equipo creado.
   const tag = uid();
-  const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Audit ${tag}` } }));
+  const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Audit ${uid()}` } }));
   const issue = await ok<Issue>(request.post(`/api/track/projects/${team.id}/issues`, { data: { title: `Export invoices ${tag}`, priority: 'low' } }));
   await ok(request.patch(`/api/track/issues/${issue.id}`, { data: { priority: 'urgent' } }));
   return { tag, team: team.id, issue };
