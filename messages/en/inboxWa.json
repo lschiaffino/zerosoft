@@ -611,6 +611,8 @@
   "promise": {
     "label": "Promise in your last message",
     "title": "You promised",
+    "labelThem": "Promise in their last message",
+    "titleThem": "They promised",
     "remind": "Remind me {when}",
     "dismiss": "Dismiss",
     "taskReminded": "Task created for {when}"

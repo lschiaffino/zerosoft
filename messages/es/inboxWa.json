@@ -611,6 +611,8 @@
   "promise": {
     "label": "Promesa en tu último mensaje",
     "title": "Prometiste",
+    "labelThem": "Promesa en su último mensaje",
+    "titleThem": "Te prometió",
     "remind": "Recordarme el {when}",
     "dismiss": "Descartar",
     "taskReminded": "Tarea creada para el {when}"

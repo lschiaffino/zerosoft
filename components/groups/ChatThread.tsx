@@ -998,6 +998,16 @@ export default function ChatThread(props: ThreadProps) {
     }
     return null;
   }, [messages]);
+  // Lo que te prometieron: el último mensaje del chat 1:1, si es de la otra persona (en un grupo, no: ¿de quién?).
+  const lastTheirs = useMemo(() => {
+    if (chat.kind !== 'dm') return null;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.direction !== 'in' && m.direction !== 'out') continue;
+      return m.direction !== 'in' || m.deletedAt || !m.body ? null : { id: m.id, body: m.body, sentAt: m.createdAt };
+    }
+    return null;
+  }, [messages, chat.kind]);
   const tPromise = useTranslations('inboxWa.promise');
   const remindPromise = async (dueAt: string, title: string, messageId: string): Promise<boolean> => {
     const res = await api<{ id: string }>('/api/groups/tasks', {
@@ -3325,7 +3335,7 @@ export default function ChatThread(props: ThreadProps) {
               </button>
             </div>
           )}
-          {!chat.leftAt && <PromiseCue message={lastMine} hidden={!!selecting || !!editing || mode === 'note'} onRemind={remindPromise} />}
+          {!chat.leftAt && <PromiseCue message={lastMine} theirs={lastTheirs} hidden={!!selecting || !!editing || mode === 'note'} onRemind={remindPromise} />}
           {!selecting && linkPv.card}
           {slash.menu}
           {emojiSuggest.strip}

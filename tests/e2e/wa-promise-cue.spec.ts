@@ -44,9 +44,28 @@ function watchErrors(page: Page): string[] {
 function wa(who: { phone: string; name: string }, body: string, fromMe: boolean, at: Date) {
   return { type: 'message', chatId: `${who.phone}@s.whatsapp.net`, isGroup: false, fromMe, senderPhone: who.phone, senderName: who.name, providerMessageId: `e2e-${uid()}`, body, timestamp: at.toISOString() };
 }
-function conversation(who: { phone: string; name: string }) {
+function conversation(who: { phone: string; name: string }, theyPromise = false) {
   const now = Date.now();
-  return [wa(who, '¿Me pasás los planos?', false, new Date(now - 120_000)), wa(who, PROMISE, true, new Date(now - 60_000))];
+  return [wa(who, '¿Me pasás los planos?', theyPromise, new Date(now - 120_000)), wa(who, PROMISE, !theyPromise, new Date(now - 60_000))];
+}
+
+/** La tarjeta de "Te prometió" a 1280 claro y 390 oscuro (el aspecto de siempre): entera y sin scroll de costado. */
+async function themShots(page: Page, url: string, name: string, testInfo: TestInfo) {
+  const origin = new URL(page.url()).origin;
+  for (const [width, theme] of [[1280, 'light'], [390, 'dark']] as const) {
+    await page.context().addCookies([{ name: 'zs_theme', value: theme, url: origin }]);
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
+    await page.goto(url, { waitUntil: 'networkidle' });
+    const cue = page.getByTestId('promise-cue');
+    await expect(cue).toHaveAttribute('data-from', 'them', { timeout: 60_000 });
+    const box = await cue.boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= width + 1).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    const shot = `${name}-${theme}-${width}.png`;
+    await page.screenshot({ path: SHOTS ? `${SHOTS}/${shot}` : testInfo.outputPath(shot) });
+  }
+  await page.context().addCookies([{ name: 'zs_theme', value: 'light', url: origin }]);
+  await page.setViewportSize({ width: 1280, height: 900 });
 }
 
 /** Los cinco aspectos, claro y oscuro, a 1280 y a 390: la tarjeta se ve entera y no hay scroll de costado. */
@@ -182,5 +201,65 @@ test('Inbox correo: la X la saca para ese mensaje y Recordarme deja el recordato
   await cue.getByTestId('promise-cue-remind').click();
   await expect(cue).toHaveCount(0, { timeout: 60_000 });
   await expect.poll(async () => (await sql<{ follow_up_at: string | null }>('SELECT follow_up_at FROM inbox_threads WHERE id = ?', [thread.id]))[0]?.follow_up_at ?? '').toMatch(/^\d{4}-/);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('Lines: lo que te prometieron deja una tarea para el final de ese día', async ({ page, request }, testInfo) => {
+  const errors = watchErrors(page);
+  const created = await request.post('/api/groups/numbers', { data: { provider: 'fake', name: `Te prometió ${uid()}` } });
+  const numberId = ((await created.json()) as { id: string }).id;
+  await request.post(`/api/groups/numbers/${numberId}/connect`, { data: { action: 'connect' } });
+  await expect.poll(async () => ((await (await request.get(`/api/groups/numbers/${numberId}/connect`)).json()) as { status: string }).status, { timeout: 30_000 }).toBe('connected');
+  const info = (await (await request.get(`/api/groups/numbers/${numberId}`)).json()) as { webhookUrl: string };
+  const who = { phone: phone(), name: `Rita ${uid()}` };
+  expect((await request.post(new URL(info.webhookUrl).pathname, { data: { events: conversation(who, true) } })).ok()).toBe(true);
+  const [chat] = await sql<{ id: string }>('SELECT id FROM groups_chats WHERE number_id = ? AND kind = ?', [numberId, 'dm']);
+  const url = `/en/app/lines/inbox/${chat.id}`;
+
+  await page.goto(url, { waitUntil: 'networkidle' });
+  const cue = page.getByTestId('promise-cue');
+  await expect(cue).toHaveAttribute('data-from', 'them', { timeout: 60_000 });
+  await expect(cue.getByTestId('promise-cue-quote')).toContainText(PROMISE);
+  await themShots(page, url, 'promise-cue-them-lines', testInfo);
+
+  await page.goto(url, { waitUntil: 'networkidle' });
+  await cue.getByTestId('promise-cue-remind').click();
+  await expect(cue).toHaveCount(0, { timeout: 60_000 });
+  const tasks = (await (await request.get(`/api/groups/tasks?chat=${chat.id}&status=all`)).json()) as { tasks: Array<{ title: string; dueAt: string | null }> };
+  expect(tasks.tasks).toHaveLength(1);
+  expect(tasks.tasks[0].title).toBe(PROMISE);
+  // Mañana a las 17, en la hora del navegador: para fijarse si llegó.
+  const due = new Date(tasks.tasks[0].dueAt ?? '');
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  expect([due.getDate(), due.getHours()]).toEqual([tomorrow.getDate(), 17]);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('Inbox WhatsApp: lo que te prometieron deja el recordatorio del hilo', async ({ page, request }, testInfo) => {
+  const errors = watchErrors(page);
+  await request.post('/api/inbox/whatsapp', waLinkIp());
+  await expect.poll(async () => ((await (await request.get('/api/inbox/whatsapp')).json()) as { state: { status: string } }).state.status, { timeout: 30_000 }).toBe('connected');
+  const [account] = await sql<{ id: string; webhook_secret: string }>("SELECT a.id, a.webhook_secret FROM inbox_accounts a JOIN users u ON u.id = a.owner_id WHERE a.kind = 'whatsapp' AND u.email = ?", [email]);
+  const who = { phone: phone(), name: `Rita ${uid()}` };
+  expect((await request.post(`/api/inbox/webhook/${account.id}/${account.webhook_secret}`, { data: { events: conversation(who, true) } })).ok()).toBe(true);
+  const [thread] = await sql<{ id: string }>('SELECT id FROM inbox_threads WHERE account_id = ? AND handle = ?', [String(account.id), who.phone]);
+  const url = `/en/app/inbox?t=${thread.id}`;
+
+  await page.goto(url, { waitUntil: 'networkidle' });
+  const cue = page.getByTestId('promise-cue');
+  await expect(cue).toHaveAttribute('data-from', 'them', { timeout: 90_000 });
+  await expect(cue.getByTestId('promise-cue-quote')).toContainText(PROMISE);
+  await themShots(page, url, 'promise-cue-them-inbox-wa', testInfo);
+
+  await page.goto(url, { waitUntil: 'networkidle' });
+  await cue.getByTestId('promise-cue-remind').click();
+  await expect(cue).toHaveCount(0, { timeout: 60_000 });
+  const followUp = async () => (await sql<{ follow_up_at: string | null }>('SELECT follow_up_at FROM inbox_threads WHERE id = ?', [thread.id]))[0]?.follow_up_at ?? '';
+  await expect.poll(followUp).toMatch(/^\d{4}-/);
+  const due = new Date(await followUp());
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  expect([due.getDate(), due.getHours()]).toEqual([tomorrow.getDate(), 17]);
   expect(errors, errors.join('\n')).toEqual([]);
 });
