@@ -5,8 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createIssue, createIssueComment, createProject, getIssue, updateIssue, updateIssueComment } from '@/lib/track-data';
-import { getClient, getDb } from '@/lib/db';
-import nfcMigration from '@/lib/schema/migration-files/20261224_2330_track_text_nfc';
+import { getDb } from '@/lib/db';
 import { runAsTrackViewer, setProjectVisibility } from '@/lib/track-access';
 import { searchIssues } from '@/lib/track-search';
 import { descriptionPlainText, excerptAround, foldSearchText, isFuzzyTerm, isSearchable, matchIn, nfc, normalizeSearchQuery, searchGlob, searchTerms, typoGlobs, SEARCH_MAX_TERMS } from '@/lib/track-search-text';
@@ -297,7 +296,7 @@ describe('track search: contra la base', () => {
     expect((await search(s.w.member.id, s.w.team.id, 'exportadro')).total).toBe(0);
   });
 
-  it('acentos sueltos (NFD): se guardan compuestos, la búsqueda los compone y la migración arregla lo viejo', async () => {
+  it('acentos sueltos (NFD): se guardan compuestos y lo viejo se compone al leer, sin reescribirlo', async () => {
     const s = await setup('trs-9');
     const nfd = (t: string) => t.normalize('NFD');
     expect(nfd('Migración')).not.toBe('Migración');
@@ -318,25 +317,25 @@ describe('track search: contra la base', () => {
     expect(normalizeSearchQuery(nfd('migración'))).toBe('migración');
     expect(await ids(nfd('migración'))).toEqual([made.id]);
 
-    // Datos viejos, guardados con acentos sueltos: la migración los compone y la búsqueda los encuentra.
+    // Datos viejos, guardados con acentos sueltos: no se reescriben. La búsqueda los encuentra, los muestra
+    // compuestos y no los marca como resultado aproximado.
     const old = await createIssue(s.team.id, s.w.owner.id, { title: 'Viejo', description: [] }, { source: 'app' });
     const oldComment = await createIssueComment(old.id, s.w.member.id, { body: 'x' });
     const db = getDb();
     await db.prepare('UPDATE track_issues SET title = ?, description = ? WHERE id = ?').run(nfd('Revisión añeja'), nfd(JSON.stringify(blocks('Código antiguo'))), old.id);
     await db.prepare('UPDATE track_issue_comments SET body = ? WHERE id = ?').run(nfd('Señal perdida'), oldComment.id);
-    const before = (await getIssue(old.id))!;
-    // Tal cual no está (el acento suelto queda en el medio); solo aparece como parecido.
-    expect((await search(s.w.owner.id, s.w.team.id, 'revision')).fuzzy).toBe(true);
-    await nfcMigration.up(getClient());
-    await nfcMigration.up(getClient());
-    const after = (await getIssue(old.id))!;
-    expect(after.title).toBe('Revisión añeja');
-    expect(after.description).toBe(JSON.stringify(blocks('Código antiguo')));
-    expect(after.updated_at).toBe(before.updated_at);
-    expect(await ids('revision')).toEqual([old.id]);
-    expect((await search(s.w.owner.id, s.w.team.id, 'revision')).fuzzy).toBeUndefined();
-    expect(await ids('codigo antiguo')).toEqual([old.id]);
-    expect(await ids('senal perdida')).toEqual([old.id]);
+    const byTitle = await search(s.w.owner.id, s.w.team.id, 'revision');
+    expect(byTitle.hits.map((h) => h.id)).toEqual([old.id]);
+    expect(byTitle.fuzzy).toBeUndefined();
+    expect(byTitle.hits[0].title).toBe('Revisión añeja');
+    expect(await ids('codigo')).toEqual([old.id]);
+    const byComment = await search(s.w.owner.id, s.w.team.id, 'senal');
+    expect(byComment.hits.map((h) => h.id)).toEqual([old.id]);
+    expect(byComment.fuzzy).toBeUndefined();
+    // Lo guardado sigue como estaba.
+    expect((await getIssue(old.id))!.title).toBe(nfd('Revisión añeja'));
+    // Un error de tipeo de verdad sí se avisa.
+    expect((await search(s.w.owner.id, s.w.team.id, 'migracoin')).fuzzy).toBe(true);
   });
 
   it('sin distinguir acentos ni mayúsculas, en el título, la descripción y los comentarios', async () => {

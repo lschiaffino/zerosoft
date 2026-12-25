@@ -1,6 +1,6 @@
 import { getDb } from './db';
 import { listAllIssues } from './track-data';
-import { excerptAround, isFuzzyTerm, isSearchable, matchIn, normalizeSearchQuery, searchGlob, searchTerms, typoGlobs, type Excerpt, type SearchMatch } from './track-search-text';
+import { excerptAround, isFuzzyTerm, isSearchable, matchIn, nfc, normalizeSearchQuery, searchGlob, searchTerms, typoGlobs, type Excerpt, type SearchMatch } from './track-search-text';
 
 /**
  * Track › Search: issues por ID, título, descripción o comentarios, con el extracto que coincide (como la
@@ -48,7 +48,7 @@ export async function searchIssues(teamId: string | null, userId: string, rawQue
   let found = await listAllIssues(teamId, userId, { q: query, sort: 'updated', pageSize });
   // Nada tal cual: se prueba de nuevo tolerando un error de tipeo por palabra, como Linear. Es una lectura más,
   // solo cuando la búsqueda quedó vacía y alguna palabra admite errores (isFuzzyTerm).
-  const fuzzy = found.total === 0 && terms.some(isFuzzyTerm);
+  let fuzzy = found.total === 0 && terms.some(isFuzzyTerm);
   if (fuzzy) found = await listAllIssues(teamId, userId, { q: query, fuzzyQ: true, sort: 'updated', pageSize });
   if (!found.rows.length) return { query, hits: [], total: found.total };
 
@@ -76,6 +76,24 @@ export async function searchIssues(teamId: string | null, userId: string, rawQue
           .all(...needComment, ...wantedGlobs) as Promise<Array<{ issue_id: string; body: string }>>)
       : Promise.resolve([] as Array<{ issue_id: string; body: string }>),
   ]);
+  // Texto viejo guardado con los acentos sueltos (NFD): la base lo encuentra solo como parecido, pero leído en
+  // la forma compuesta coincide tal cual. Si todo lo encontrado es así, no es un resultado aproximado. No se
+  // reescribe nada guardado: se compone al leer.
+  if (fuzzy) {
+    const bodies = new Map<string, string[]>();
+    for (const c of comments) bodies.set(c.issue_id, [...(bodies.get(c.issue_id) ?? []), c.body]);
+    const exact = found.rows.every((r) =>
+      terms.every((t) => {
+        const own = matchIn(r, [t], false);
+        if (own) return true;
+        return (bodies.get(r.id) ?? []).some((b) => excerptAround(b, t, 70, false) !== null);
+      }),
+    );
+    if (exact) {
+      fuzzy = false;
+      for (const r of found.rows) direct.set(r.id, matchIn(r, terms, false));
+    }
+  }
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
   // Por issue, el comentario más nuevo que tiene la palabra que le falta.
   const commentOf = new Map<string, Excerpt>();
@@ -92,7 +110,7 @@ export async function searchIssues(teamId: string | null, userId: string, rawQue
     return {
       id: r.id,
       identifier: r.identifier,
-      title: r.title,
+      title: nfc(r.title),
       statusName: r.status_name ?? null,
       statusColor: r.status_color ?? null,
       statusCategory: r.status_category ?? null,

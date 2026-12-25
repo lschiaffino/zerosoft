@@ -17,9 +17,9 @@ export default {
     },
     {
       product: 'track',
-      en: 'Text pasted with detached accents (as some Mac apps copy it) is now stored in the standard form, and existing titles, descriptions and comments were fixed, so searching without accents finds them too.',
-      es: 'El texto pegado con los acentos sueltos (como lo copian algunas apps de Mac) ahora se guarda en la forma estándar, y se arreglaron los títulos, descripciones y comentarios que ya estaban, así la búsqueda sin acentos también los encuentra.',
-      pt: 'O texto colado com acentos soltos (como alguns apps do Mac copiam) agora é guardado na forma padrão, e os títulos, descrições e comentários existentes foram corrigidos, assim a busca sem acentos também os encontra.',
+      en: 'Text pasted with detached accents (as some Mac apps copy it) is now stored in the standard form, so searching without accents finds it. Titles, descriptions and comments saved before this change stay as they were.',
+      es: 'El texto pegado con los acentos sueltos (como lo copian algunas apps de Mac) ahora se guarda en la forma estándar, así la búsqueda sin acentos lo encuentra. Los títulos, descripciones y comentarios guardados antes de este cambio quedan como estaban.',
+      pt: 'O texto colado com acentos soltos (como alguns apps do Mac copiam) agora é guardado na forma padrão, assim a busca sem acentos o encontra. Os títulos, descrições e comentários salvos antes desta mudança ficam como estavam.',
     },
   ],
 } satisfies ChangelogEntry;
