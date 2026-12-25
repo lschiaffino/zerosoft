@@ -4,7 +4,7 @@ import { nanoid } from 'nanoid';
 import { NextResponse } from 'next/server';
 import { getDb, type ApiKeyRow, type UserRow } from './db';
 import { clientIp, rateLimit } from './rate-limit';
-import { API_SCOPES, hasScope, keyHasMcpAccess, MCP_KEY_SCOPE, parseScopes, serializeScopes, type ApiScope, scopesForApps, scopesWithoutApps, SCOPE_APP } from './api-scopes';
+import { hasScope, keyHasMcpAccess, MCP_KEY_SCOPE, parseScopes, serializeScopes, type ApiScope, scopesForApps, scopesWithoutApps, SCOPE_APP } from './api-scopes';
 import { isComingSoon, PRODUCT_CONFIG, type ProductKey } from './products';
 import { blockedAppsFor } from './workspace-apps';
 import { normalizeRole, resolveWorkspace, type TeamRole } from './teams';
@@ -221,7 +221,7 @@ export async function createApiKey(
   await db
   // Con MCP se guarda la lista explícita: '*' significa "solo v1" para las keys de siempre.
   const base = scopes === '*' ? '*' : serializeScopes(scopes);
-  const stored = mcp ? `${base === '*' ? API_SCOPES.join(' ') : base} ${MCP_KEY_SCOPE}` : base;
+  const stored = mcp ? `${parseScopes(base).join(' ')} ${MCP_KEY_SCOPE}` : base;
   await db
     .prepare('INSERT INTO api_keys (id, user_id, name, prefix, key_hash, created_by, scopes) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(id, userId, name, key.slice(0, 10), sha256(key), createdBy, stored);

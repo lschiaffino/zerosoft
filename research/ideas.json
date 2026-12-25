@@ -4393,7 +4393,9 @@
     "title": "Inbox: Expose Inbox threads and drafts in the public API v1",
     "description": "Superhuman Mail ships an MCP to search, draft, schedule, send and triage from Claude and ChatGPT (https://blog.superhuman.com/). Our public API in app/api/v1 covers CRM, Track, Docs and others, but has no inbox folder, so a script or an agent cannot read or triage threads. First scope: GET /api/v1/inbox/threads with view and query filters, GET a thread, and POST an action (done, snooze, archive), scoped to the API key's workspace and listed in openapi.json.",
     "product": "inbox",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-25-0935-inbox-api-v1"
   },
   {
     "title": "Inbox: Add a Sent view for emails and WhatsApp messages you wrote",
