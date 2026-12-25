@@ -461,10 +461,11 @@ export default function TrackIssueList({
         statusIds: scopeKey ? scopeKey.split(',') : null,
         topLevel: !withSub,
         groupBy: countGroup,
-        subGroupBy: subGroup,
+        // Tablero con filas: el total real de cada fila sale del mismo conteo que el sub-agrupado de la lista.
+        subGroupBy: boardRows !== 'none' ? boardRows : subGroup,
         completed: prefs.completed,
       }),
-    [listScope, prefs.filters, prefs.sort, withSub, prefs.completed, allStatuses, today, scopeKey, countGroup, subGroup],
+    [listScope, prefs.filters, prefs.sort, withSub, prefs.completed, allStatuses, today, scopeKey, countGroup, subGroup, boardRows],
   );
   const issuesRef = useRef(store.issues);
   issuesRef.current = store.issues;
@@ -975,6 +976,23 @@ export default function TrackIssueList({
     const named = countsByStatusName(raw, allStatuses, STATUS_NAME_KEY);
     return Object.fromEntries(board.statuses.map((s) => [s.id, named[`${STATUS_NAME_KEY}${s.name.toLowerCase()}`] ?? 0]));
   }, [pages.hasMore, pages.counts.groupCounts, boardGroup, singleTeam, allStatuses, board.statuses]);
+  // Filas del tablero: el total real de cada fila (suma de sus celdas), aunque falte cargar páginas.
+  const laneCounts = useMemo(() => {
+    const raw = pages.counts.subGroupCounts;
+    if (!pages.hasMore || !raw || boardRows === 'none') return undefined;
+    // Filas por estado con varios teams: los estados se juntan por nombre, como las columnas.
+    const laneKey = (id: string) => {
+      if (boardRows !== 'status' || singleTeam) return id;
+      const name = allStatuses.find((x) => x.id === id)?.name.toLowerCase();
+      return board.statuses.find((x) => x.name.toLowerCase() === name)?.id ?? id;
+    };
+    const out: Record<string, number> = {};
+    for (const [k, n] of Object.entries(raw)) {
+      const key = laneKey(k.split(SUBGROUP_SEP)[1] ?? '');
+      out[key] = (out[key] ?? 0) + n;
+    }
+    return out;
+  }, [pages.hasMore, pages.counts.subGroupCounts, boardRows, singleTeam, allStatuses, board.statuses]);
   /** Soltar en una columna de status de varios teams: el status con ese nombre en el team de cada issue. */
   const boardPatchFor = (issue: TrackIssueWithStatus, patch: IssuePatch): IssuePatch | null => {
     if (!patch.statusId) return patch;
@@ -1183,6 +1201,8 @@ export default function TrackIssueList({
                       : name
           }
           toggleLabel={(name: string) => tn('boardRowToggle', { name })}
+          laneCounts={laneCounts}
+          more={pages.hasMore ? { label: t('project.loadMore'), onClick: () => void pages.loadMore() } : undefined}
         />
       );
     }

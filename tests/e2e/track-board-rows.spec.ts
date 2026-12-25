@@ -143,6 +143,39 @@ test('las filas se pliegan, crear en una celda toma columna y fila, y la elecci�
   await expect(page.locator('[data-testid="track-board-column"]')).toHaveCount(s.statuses.length);
 });
 
+test('con páginas por cargar, cada fila dice su total real y "Load more" trae el resto', async ({ page, request }) => {
+  const s = await seed(request);
+  // Dos más de prioridad baja: High 2, Low 3.
+  for (const title of ['Tidy the logs', 'Archive old exports']) {
+    await ok(request.post(`/api/track/projects/${s.team}/issues`, { data: { title: `${title} ${s.tag}`, statusId: s.todo.id, priority: 'low' } }));
+  }
+  // Páginas de 2 (en la app son de 100): el tablero carga una parte y el resto queda en el servidor.
+  await page.route('**/api/track/issues?*', (route) => route.continue({ url: route.request().url().replace('pageSize=100', 'pageSize=2') }));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openWithRows(page, s.team);
+
+  const totals: Record<string, string> = { high: '2', low: '3' };
+  const more = page.getByTestId('track-board-lanes-more');
+  await expect(more).toBeVisible();
+  await expect(page.locator('.track-board-lanes .track-board-card')).toHaveCount(2);
+  // Las filas a la vista ya muestran el total del servidor, no lo cargado.
+  const shown = await page.getByTestId('track-board-lane').evaluateAll((els) => els.map((el) => el.getAttribute('data-lane-key') ?? ''));
+  expect(shown.length).toBeGreaterThan(0);
+  for (const key of shown) await expect(lane(page, key).getByTestId('track-board-lane-count')).toHaveText(totals[key]);
+  await shot(page, 'track-board-rows-partial-1280');
+
+  // Traer el resto: las cinco tarjetas, las dos filas con su cuenta y sin botón.
+  for (let i = 0; i < 4 && (await more.count()) > 0; i += 1) {
+    const before = await page.locator('.track-board-lanes .track-board-card').count();
+    await more.click();
+    await expect.poll(() => page.locator('.track-board-lanes .track-board-card').count()).toBeGreaterThan(before);
+  }
+  await expect(more).toHaveCount(0);
+  await expect(page.locator('.track-board-lanes .track-board-card')).toHaveCount(5);
+  await expect(lane(page, 'high').getByTestId('track-board-lane-count')).toHaveText('2');
+  await expect(lane(page, 'low').getByTestId('track-board-lane-count')).toHaveText('3');
+});
+
 test('tablero con filas a 390 sin scroll lateral de la página y en los cinco aspectos', async ({ page, request }) => {
   const s = await seed(request);
   await page.setViewportSize({ width: 1280, height: 800 });

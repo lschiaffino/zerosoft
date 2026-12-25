@@ -2504,6 +2504,13 @@ dialog.tp-modal:has(.track-attach-preview-img, .track-attach-preview-pdf) {
   white-space: nowrap;
 }
 
+.track-board-lanes-more {
+  position: sticky;
+  left: 0;
+  justify-self: start;
+  min-height: 40px;
+}
+
 .track-board-lane-count {
   font-size: 0.75rem;
   font-weight: 400;
