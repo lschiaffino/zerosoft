@@ -415,6 +415,13 @@
       "pushed": "New changes pushed to the pull request.",
       "number": "PR #{n}",
       "sendFeedback": "{n, plural, one {Send # item to the agent} other {Send # items to the agent}}"
+    },
+    "seed": {
+      "label": "Issue for the agent",
+      "fromGh": "This workspace started from issue #{number}. Send it to the agent once it is ready for your first message.",
+      "fromTrack": "This workspace started from a Track issue. Send it to the agent once it is ready for your first message.",
+      "send": "Send the issue to the agent",
+      "dismiss": "Dismiss"
     }
   },
   "notify": {

@@ -2932,6 +2932,7 @@
   "crew": {
     "title": "Crew",
     "start": "Começar no Crew",
+    "workspace": "Abrir um workspace do Crew",
     "again": "Nova tarefa",
     "pr": "PR #{n}",
     "status": {
