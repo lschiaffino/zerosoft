@@ -52,11 +52,16 @@ function conversation(who: { phone: string; name: string }) {
 /** Los cinco aspectos, claro y oscuro, a 1280 y a 390: la tarjeta se ve entera y no hay scroll de costado. */
 async function looks(page: Page, request: APIRequestContext, url: string, name: string, testInfo: TestInfo) {
   const cue = page.getByTestId('promise-cue');
+  // El origen de la app antes de salir a about:blank (que no tiene).
+  const origin = new URL(page.url()).origin;
   for (const look of LOOKS) {
+    // Fuera de la app antes de cambiar el aspecto: la página abierta se entera del cambio, se recarga sola y cortaba
+    // el goto siguiente (net::ERR_ABORTED, CI 2026-12-25; mismo caso que wa-pin-duration).
+    await page.goto('about:blank');
     expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
     for (const width of [1280, 390]) {
       for (const theme of ['light', 'dark'] as const) {
-        await page.context().addCookies([{ name: 'zs_theme', value: theme, url: new URL(page.url()).origin }]);
+        await page.context().addCookies([{ name: 'zs_theme', value: theme, url: origin }]);
         await test.step(`${name} ${look}/${theme}/${width}`, async () => {
           await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
           await page.goto(url, { waitUntil: 'networkidle' });
@@ -71,6 +76,7 @@ async function looks(page: Page, request: APIRequestContext, url: string, name: 
       }
     }
   }
+  await page.goto('about:blank');
   expect((await request.put('/api/profile/look', { data: { look: 'current' } })).ok()).toBe(true);
   await page.setViewportSize({ width: 1280, height: 900 });
 }
