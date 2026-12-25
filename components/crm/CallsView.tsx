@@ -107,7 +107,9 @@ export default function CallsView({ title, filter, rows, members, outcomes, page
     router.push(`${PATH}${qs ? `?${qs}` : ''}`);
   };
 
-  const hasFilters = !!(filter.owner || filter.outcome || filter.direction || filter.q || filter.channel !== 'phone' || filter.range !== 'all');
+  // Filtros fuera de la fecha: el vacío de una pestaña de fechas sin filtros dice "no hay llamadas hoy".
+  const narrowed = !!(filter.owner || filter.outcome || filter.direction || filter.q || filter.channel !== 'phone');
+  const hasFilters = narrowed || filter.range !== 'all';
   const clearAll = { owner: undefined, outcome: undefined, direction: undefined, q: undefined, channel: undefined, range: undefined, page: undefined };
   const outcomeLabel = (o: string) => (isDefaultOutcome(o) ? t(`calls.outcomes.${o}`) : o);
 
@@ -317,8 +319,8 @@ export default function CallsView({ title, filter, rows, members, outcomes, page
   const list =
     rows.length === 0 ? (
       <EmptyState
-        title={hasFilters ? tc('emptyFiltered') : tc(`empty.${filter.range}`)}
-        body={hasFilters ? tc('emptyFilteredBody') : tc('emptyBody')}
+        title={narrowed ? tc('emptyFiltered') : tc(`empty.${filter.range}`)}
+        body={narrowed ? tc('emptyFilteredBody') : tc('emptyBody')}
         action={
           hasFilters ? (
             <Link href={href(clearAll)} className="btn btn-secondary" data-testid="calls-empty-clear">
