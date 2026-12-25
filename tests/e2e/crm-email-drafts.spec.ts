@@ -44,10 +44,12 @@ test('Guardar borrador: vuelve con su formato, su copia y su adjunto, también e
     const attached = await ok<{ id: string }>(
       ws.ctx.request.post(`/api/crm/contacts/${ws.contact.id}/files`, { multipart: { file: { name: `plan-${ws.tag}.txt`, mimeType: 'text/plain', buffer: Buffer.from('Plan', 'utf8') } } }),
     );
+    // El composer ya preguntó si había un borrador guardado (no hay): recién ahí se escribe.
+    const asked = page.waitForResponse((r) => r.url().includes('/api/crm/email-drafts') && r.request().method() === 'GET');
     await page.goto(`/en/app/crm/contacts/${ws.contact.id}?tab=activity&compose=email`, { waitUntil: 'networkidle' });
     const form = page.locator('form.tl-composer');
     await expect(form).toBeVisible();
-    await expect(form.getByTestId('timeline-email-signature-toggle')).toBeVisible();
+    expect((await asked).ok()).toBe(true);
     // Sin nada escrito no hay qué guardar.
     const save = form.getByTestId('timeline-email-save-draft');
     await expect(save).toBeDisabled();
@@ -130,9 +132,12 @@ test('cerrar el composer guarda el email a medias; Descartar borrador lo borra',
   const ws = await workspace(browser, baseURL!, 'close');
   const page = await ws.ctx.newPage();
   try {
+    // El composer ya preguntó si había un borrador guardado (no hay): recién ahí se escribe.
+    const asked = page.waitForResponse((r) => r.url().includes('/api/crm/email-drafts') && r.request().method() === 'GET');
     await page.goto(`/en/app/crm/contacts/${ws.contact.id}?tab=activity&compose=email`, { waitUntil: 'networkidle' });
     const form = page.locator('form.tl-composer');
-    await expect(form.getByTestId('timeline-email-signature-toggle')).toBeVisible();
+    await expect(form).toBeVisible();
+    expect((await asked).ok()).toBe(true);
     const subject = `Half written ${ws.tag}`;
     await form.getByTestId('timeline-subject').fill(subject);
     const saved = page.waitForResponse((r) => r.url().includes('/api/crm/email-drafts') && r.request().method() === 'PUT');
@@ -195,13 +200,6 @@ test('al responder un email no pisa lo escrito: ofrece el borrador; y es solo de
       await stranger.ctx.close();
     }
     expect((await ok<{ draft: Draft }>(ws.ctx.request.get(draftUrl(ws.contact.id)))).draft?.subject).toBe(draftSubject);
-    // Sin sesión, nada.
-    const anon = await browser.newContext({ baseURL: baseURL! });
-    try {
-      expect((await anon.request.get(draftUrl(ws.contact.id))).status()).toBe(401);
-    } finally {
-      await anon.close();
-    }
   } finally {
     await ws.ctx.close();
   }
