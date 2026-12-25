@@ -193,9 +193,10 @@ describe('Crew: la PTY de la VM', () => {
     expect([cmd, flag]).toEqual(['bash', '-lc']);
     expect(script).toContain('. /tmp/crew/agent.env');
     expect(script).toContain('cd /vercel/sandbox');
-    expect(script).toContain(`exec tmux new-session -A -s aone '/tmp/crew-tools/node_modules/.bin/claude; exec bash -l'`);
+    // La primera sesión del agente arranca con el pedido del issue (seed.txt) y lo borra; sin él, el agente pelado.
+    expect(script).toContain(`exec tmux new-session -A -s aone 'p=$(cat /tmp/crew/seed.txt 2>/dev/null); rm -f /tmp/crew/seed.txt; if [ -n "$p" ]; then /tmp/crew-tools/node_modules/.bin/claude "$p"; else /tmp/crew-tools/node_modules/.bin/claude; fi; exec bash -l'`);
     expect(ptyCommand('tone', 'terminal', 'claude-code')[2]).toMatch(/new-session -A -s tone 'bash -l'$/);
-    expect(ptyCommand('aone', 'agent', 'codex')[2]).toContain('.bin/codex;');
+    expect(ptyCommand('aone', 'agent', 'codex')[2]).toContain('.bin/codex "$p"; else /tmp/crew-tools/node_modules/.bin/codex; fi');
     expect(ptyCommand('aone', 'agent', 'shell')[2]).toMatch(/'bash -l'$/);
     // El id de la pestaña llega del navegador: nada que no sea [a-z0-9].
     expect(() => ptyCommand('a;rm -rf /', 'terminal', 'shell')).toThrow('invalid_input');
@@ -304,6 +305,18 @@ describe('Crew: workspaces', () => {
     const sent = await updateWorkspace(owner, ws.id, { seedSent: true });
     expect(sent.seedPrompt).toBe('');
     expect(sent.ghIssue).toBe(12);
+    // Al quedar lista, el pedido pasa a la VM y la base lo vacía; la primera sesión del agente arranca con él, una vez.
+    const auto = await createWorkspace(owner, { repo: 'acme/web', ghIssue: 12, agent: 'claude-code' });
+    await startWorkspace(auto.id);
+    expect((await ownWorkspace(owner, auto.id)).seed_prompt).toBe('');
+    const opts = { kind: 'agent' as const, agent: 'claude-code', branch: auto.branch, repo: auto.repo };
+    const first = fakeAttach(auto.id, 'aseed', opts, -1, () => {});
+    first.detach();
+    expect(first.replay).toContain('GitHub issue #12');
+    const second = fakeAttach(auto.id, 'aother', opts, -1, () => {});
+    second.detach();
+    expect(second.replay).not.toContain('GitHub issue #12');
+    fakeDrop(auto.id);
   });
 
   it('aviso fuera de la página: solo con "lista o falló", uno mientras siga sin leer', async () => {

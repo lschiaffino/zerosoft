@@ -138,11 +138,11 @@ test('con un workspace listo abierto, la red queda quieta (sin pedidos de fondo)
   expect(seen, seen.join('\n')).toEqual([]);
 });
 
-test('workspace desde un issue de GitHub o de Track: nombre y pedido salen del issue, se manda al agente una vez', async ({ page }) => {
+test('workspace desde un issue de GitHub o de Track: nombre y pedido salen del issue y el agente arranca con él', async ({ page }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);
 
-  // GitHub: elegir #12 en el diálogo da el nombre; el workspace muestra el issue y la barra para mandarlo.
+  // GitHub: elegir #12 en el diálogo da el nombre; el workspace muestra el issue y el agente arranca trabajándolo.
   await page.goto('/en/app/crew?new=1', { waitUntil: 'domcontentloaded' });
   const dialog = page.getByTestId('crew-ws-dialog');
   await expect(dialog).toBeVisible({ timeout: 90_000 });
@@ -160,20 +160,18 @@ test('workspace desde un issue de GitHub o de Track: nombre y pedido salen del i
   await expect(view(page, id).getByTestId('crew-ws-issue')).toHaveAttribute('href', 'https://github.com/acme/web/issues/12');
   const agent = view(page, id).locator('[data-testid="crew-term"][data-kind="agent"]');
   await expect(agent).toContainText('Claude Code', { timeout: 30_000 });
-  const seed = view(page, id).getByTestId('crew-ws-seed');
-  await expect(seed).toBeVisible();
-  await seed.getByTestId('crew-ws-seed-send').click();
-  await expect(seed).toBeHidden({ timeout: 15_000 });
+  // Sin clic: el agente arranca con el pedido del issue y no hay barra para mandarlo.
+  await expect(agent).toContainText('Added a line for: GitHub issue #12', { timeout: 20_000 });
   await expect(agent).toContainText('Done.', { timeout: 15_000 });
+  await expect(view(page, id).getByTestId('crew-ws-seed')).toHaveCount(0);
   const got = await ok<{ workspace: { ghIssue: number; seedPrompt: string } }>(page.request.get(`/api/crew/workspaces/${id}`));
   expect(got.workspace.ghIssue).toBe(12);
   expect(got.workspace.seedPrompt).toBe('');
-  // Al volver, la barra ya no está (se mandó una vez).
-  await page.goto(`/en/app/crew?w=${id}`, { waitUntil: 'domcontentloaded' });
-  await expect(view(page, id).getByTestId('crew-ws-branch')).toBeVisible();
-  await expect(view(page, id).getByTestId('crew-ws-seed')).toHaveCount(0);
+  // Una sola ronda: el pedido se consume al arrancar el agente.
+  await page.waitForTimeout(2000);
+  expect((await agent.innerText()).match(/Added a line for: GitHub issue #12/g)).toHaveLength(1);
 
-  // Track: el link del issue abre el diálogo lleno; descartar el pedido también lo vacía.
+  // Track: el link del issue abre el diálogo lleno y el agente arranca con el issue de Track.
   const project = await ok<{ id: string }>(page.request.post('/api/track/projects', { data: { name: `Crew ws ${uid()}` } }));
   const title = `Fix the logout flow ${uid()}`;
   const created = await ok<{ id: string }>(page.request.post(`/api/track/projects/${project.id}/issues`, { data: { title } }));
@@ -189,10 +187,8 @@ test('workspace desde un issue de GitHub o de Track: nombre y pedido salen del i
   const tr = page.getByTestId('crew-ws-row').filter({ hasText: issue.identifier }).first();
   const tid = (await tr.getAttribute('data-ws'))!;
   await expect(row(page, tid)).toHaveAttribute('data-status', 'idle', { timeout: 30_000 });
-  const tseed = view(page, tid).getByTestId('crew-ws-seed');
-  await expect(tseed).toBeVisible();
-  await tseed.getByTestId('crew-ws-seed-dismiss').click();
-  await expect(tseed).toBeHidden({ timeout: 15_000 });
+  const tagent = view(page, tid).locator('[data-testid="crew-term"][data-kind="agent"]');
+  await expect(tagent).toContainText(`Added a line for: ${issue.identifier}`, { timeout: 30_000 });
   const tgot = await ok<{ workspace: { trackIssueId: string; seedPrompt: string } }>(page.request.get(`/api/crew/workspaces/${tid}`));
   expect(tgot.workspace.trackIssueId).toBe(created.id);
   expect(tgot.workspace.seedPrompt).toBe('');
