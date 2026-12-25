@@ -611,6 +611,8 @@
 .track-qc-copy-subs {
   align-self: flex-start;
   min-height: 40px;
+  /* Alineada con los chips de abajo. */
+  margin: 0 16px;
   font-size: 0.8125rem;
   color: var(--ink);
 }
