@@ -46,7 +46,7 @@ const joins = (scope: OwnerScope | undefined) => `
   LEFT JOIN crm_companies cc ON cc.id = c.company_id AND cc.user_id = a.user_id AND ${inlineScopeSql('cc', scope)}
   LEFT JOIN crm_deals d ON d.id = a.deal_id`;
 
-async function where(f: CallFilter, ctx: CallIndexContext): Promise<{ where: string[]; args: Array<string | number> }> {
+async function where(f: CallFilter, ctx: CallIndexContext, ids?: string[]): Promise<{ where: string[]; args: Array<string | number> }> {
   const where: string[] = ['a.user_id = ?', "a.type = 'call'"];
   const args: Array<string | number> = [ctx.workspaceId];
   const channels = channelValues(f.channel);
@@ -83,6 +83,12 @@ async function where(f: CallFilter, ctx: CallIndexContext): Promise<{ where: str
     where.push(vis.sql);
     args.push(...vis.args);
   }
+  // Las elegidas en la lista: esas, sin mirar la pestaña de fechas.
+  if (ids) {
+    where.push(`a.id IN (${ids.map(() => '?').join(', ')})`);
+    args.push(...ids);
+    return { where, args };
+  }
   const bounds = callRangeBoundsUtc(f.range, ctx.timeZone, ctx.now ?? new Date());
   if (bounds.start) {
     where.push(`${START} >= ?`);
@@ -115,16 +121,35 @@ const SELECT = `SELECT a.*, ${START} AS starts_at,
     COALESCE(co.name, cc.name) AS company_name, d.name AS deal_name`;
 
 /** Una página de la lista (pestaña de fechas + filtros) y el total. */
-export async function listCalls(
+export function listCalls(
   f: CallFilter,
   ctx: CallIndexContext,
   page = 1,
   pageSize = CALL_PAGE_SIZE,
 ): Promise<{ rows: CallIndexRow[]; total: number }> {
-  const db = getDb();
-  const w = await where(f, ctx);
   const size = Math.min(Math.max(pageSize, 1), 200);
-  const offset = (Math.max(page, 1) - 1) * size;
+  return query(f, ctx, size, (Math.max(page, 1) - 1) * size);
+}
+
+/**
+ * Exportar: las llamadas de la lista (pestaña de fechas, filtros y orden),
+ * hasta `cap`, y cuántas son en total. Con `ids`, solo esas (las elegidas en
+ * la lista). Las reglas de privacidad son las de la lista.
+ */
+export function listCallsForExport(f: CallFilter, ctx: CallIndexContext, cap: number, ids?: string[]): Promise<{ rows: CallIndexRow[]; total: number }> {
+  if (ids && !ids.length) return Promise.resolve({ rows: [], total: 0 });
+  return query(f, ctx, Math.max(1, cap), 0, ids);
+}
+
+async function query(
+  f: CallFilter,
+  ctx: CallIndexContext,
+  size: number,
+  offset: number,
+  ids?: string[],
+): Promise<{ rows: CallIndexRow[]; total: number }> {
+  const db = getDb();
+  const w = await where(f, ctx, ids);
   const order = await orderFor(f.sort, ctx);
   const sqlWhere = w.where.join(' AND ');
   const [rows, count] = await Promise.all([

@@ -4,6 +4,7 @@ import { workspaceTeamId } from '@/lib/workspace';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { getCrmSettings } from '@/lib/crm-currency';
+import { canExportCrm } from '@/lib/crm-export-access';
 import { channelOutcomes } from '@/lib/crm-calls';
 import { listCalls, type CallIndexRow } from '@/lib/crm-calls-index';
 import { CALL_DIRECTIONS, CALL_PAGE_SIZE, callQuery, parseCallFilter, type CallChannelFilter } from '@/lib/crm-calls-index-shared';
@@ -107,6 +108,7 @@ export default async function CallsPage(props: CallsPageProps) {
         outcomes={filterOutcomes(filter.channel)}
         keep={keep}
         state={views.state}
+        canExport={canExportCrm(user)}
         tabs={
           <ViewTabs
             entity="calls"

@@ -8,6 +8,8 @@ import { Link, useRouter } from '@/i18n/navigation';
 import { announceQueued, isQueuedResponse } from '@/lib/offline-queue';
 import { isDefaultOutcome } from '@/lib/crm-calls';
 import EditColumns, { useTableColumns, type ColumnDef } from './EditColumns';
+import BulkEditControls, { type BulkEditField } from './BulkEditControls';
+import ExportViewButton from './ExportViewButton';
 import {
   CALL_CHANNEL_FILTERS,
   CALL_DIRECTIONS,
@@ -57,6 +59,8 @@ interface CallsViewProps {
   keep?: Record<string, string>;
   /** Estado de la vista activa: sus columnas (`cols`, `freeze`). */
   state?: Record<string, string>;
+  /** Exportar la vista y las elegidas (admins o el permiso de exportar del CRM). */
+  canExport?: boolean;
 }
 
 const PATH = '/app/crm/calls';
@@ -67,7 +71,7 @@ const PATH = '/app/crm/calls';
  * fecha, responsable, resultado, dirección y canal, búsqueda, orden y
  * columnas. El resultado se cambia en la fila; el título abre el registro.
  */
-export default function CallsView({ title, filter, rows, members, outcomes, pager, tabs, keep = {}, state = {} }: CallsViewProps) {
+export default function CallsView({ title, filter, rows, members, outcomes, pager, tabs, keep = {}, state = {}, canExport = false }: CallsViewProps) {
   const t = useTranslations('crm');
   const tc = useTranslations('crm.callsIndex');
   const router = useRouter();
@@ -78,6 +82,18 @@ export default function CallsView({ title, filter, rows, members, outcomes, page
   const [rowError, setRowError] = useState<string | null>(null);
   // Resultado elegido mientras se guarda: el select lo muestra ya, sin esperar al refresh.
   const [pendingOutcome, setPendingOutcome] = useState<Record<string, string>>({});
+  // Selección y acciones en masa (como Reuniones).
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkNotice, setBulkNotice] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Lo elegido que ya no está en la página (otro filtro, otra página) deja de estarlo.
+  useEffect(() => {
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((id) => rows.some((r) => r.id === id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [rows]);
   useEffect(() => {
     setPendingOutcome((p) => {
       const left = Object.fromEntries(Object.entries(p).filter(([id, v]) => rows.some((r) => r.id === id && r.outcome !== v)));
@@ -140,6 +156,42 @@ export default function CallsView({ title, filter, rows, members, outcomes, page
       </select>
     );
   };
+
+  const bulkFields: BulkEditField[] = [
+    { key: 'outcome', label: tc('table.outcome'), type: 'select', options: outcomes.map((o) => ({ value: o, label: outcomeLabel(o) })), nullable: true },
+    { key: 'ownerId', label: tc('table.owner'), type: 'select', options: members, nullable: true },
+  ];
+
+  async function bulkDelete() {
+    setBulkBusy(true);
+    setBulkNotice(null);
+    const res = await fetch('/api/crm/calls/bulk', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'delete', ids: [...selected] }),
+    }).catch(() => null);
+    setBulkBusy(false);
+    setConfirmingDelete(false);
+    const data = (await res?.json().catch(() => null)) as { count?: number; failed?: number } | null;
+    if (!res?.ok) {
+      setRowError(t('errors.generic'));
+      return;
+    }
+    const count = data?.count ?? 0;
+    const failed = data?.failed ?? 0;
+    setSelected(new Set());
+    setBulkNotice(failed ? t('bulkEdit.partial', { count, failed }) : t('bulkEdit.done', { count }));
+    router.refresh();
+  }
+
+  const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const sortHead = (column: 'start' | 'subject' | 'duration', label: string, card?: string) => {
     const dir: 'ascending' | 'descending' | undefined =
@@ -284,6 +336,16 @@ export default function CallsView({ title, filter, rows, members, outcomes, page
         <table className={`table crm-table crm-cards mtg-table${cols.freeze ? ' is-frozen' : ''}`} data-testid="calls-table">
           <thead>
             <tr>
+              <th className="cell-check" data-card="check">
+                <input
+                  type="checkbox"
+                  className="row-check"
+                  checked={allSelected}
+                  onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.id)))}
+                  aria-label={t('common.all')}
+                  data-testid="call-select-all"
+                />
+              </th>
               {cols.order.map((id) => (
                 <Fragment key={id}>{headCell(id)}</Fragment>
               ))}
@@ -293,11 +355,22 @@ export default function CallsView({ title, filter, rows, members, outcomes, page
             {rows.map((row) => (
               <tr
                 key={row.id}
-                className={`mtg-row${busyId === row.id ? ' row-busy' : ''}`}
+                className={`mtg-row${busyId === row.id || (bulkBusy && selected.has(row.id)) ? ' row-busy' : ''}${selected.has(row.id) ? ' is-selected' : ''}`}
                 data-testid="call-row"
                 data-call-id={row.id}
                 data-chat-private={row.chatPrivate ? 'true' : undefined}
               >
+                <td className="cell-check" data-card="check">
+                  <input
+                    type="checkbox"
+                    className="row-check"
+                    checked={selected.has(row.id)}
+                    onChange={() => toggle(row.id)}
+                    // Sin el título en el nombre: es texto libre.
+                    aria-label={tc('selectCall')}
+                    data-testid="call-select"
+                  />
+                </td>
                 {cols.order.map((id) => (
                   <Fragment key={id}>{bodyCell(id, row)}</Fragment>
                 ))}
@@ -439,6 +512,7 @@ export default function CallsView({ title, filter, rows, members, outcomes, page
         </div>
         <span className="mtg-list-tools">
           <EditColumns columns={columnDefs} first="subject" order={cols.order} freeze={cols.freeze} onApply={cols.apply} onReset={cols.reset} />
+          {canExport && <ExportViewButton entity="calls" />}
         </span>
       </div>
 
@@ -450,6 +524,64 @@ export default function CallsView({ title, filter, rows, members, outcomes, page
 
       {list}
       {pager}
+
+      {selected.size > 0 && (
+        <div className="bulk-bar" role="toolbar" aria-label={tc('bulkLabel')} data-testid="call-bulk-bar">
+          <span className="bulk-count">{tc('bulkSelected', { count: selected.size })}</span>
+          <BulkEditControls
+            endpoint="/api/crm/calls/bulk"
+            ids={[...selected]}
+            fields={bulkFields}
+            disabled={bulkBusy}
+            onDone={(notice) => {
+              setSelected(new Set());
+              setBulkNotice(notice);
+            }}
+          />
+          {canExport && (
+            <a
+              className="bulk-btn"
+              href={`/api/crm/calls/export?${new URLSearchParams({ ids: [...selected].join(',') }).toString()}`}
+              download
+              data-testid="call-bulk-export"
+            >
+              {tc('bulkExport')}
+            </a>
+          )}
+          {confirmingDelete ? (
+            <>
+              <span className="bulk-count">{tc('bulkConfirmDelete', { count: selected.size })}</span>
+              <button type="button" className="bulk-btn danger" disabled={bulkBusy} onClick={() => void bulkDelete()} data-testid="call-bulk-delete-confirm">
+                {t('common.yes')}
+              </button>
+              <button type="button" className="bulk-btn" disabled={bulkBusy} onClick={() => setConfirmingDelete(false)}>
+                {t('common.no')}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="bulk-btn danger" disabled={bulkBusy} onClick={() => setConfirmingDelete(true)} data-testid="call-bulk-delete">
+              {t('contacts.bulk.delete')}
+            </button>
+          )}
+          <button
+            type="button"
+            className="bulk-btn"
+            disabled={bulkBusy}
+            onClick={() => {
+              setSelected(new Set());
+              setConfirmingDelete(false);
+            }}
+          >
+            {t('contacts.bulk.clear')}
+          </button>
+        </div>
+      )}
+
+      {bulkNotice && selected.size === 0 && (
+        <p className="muted bulk-notice" role="status" data-testid="call-bulk-notice">
+          {bulkNotice}
+        </p>
+      )}
     </>
   );
 }

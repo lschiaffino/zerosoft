@@ -7313,7 +7313,8 @@
       "tickets": "Tickets",
       "meetings": "Reuniões",
       "leads": "Leads",
-      "object": "Objeto personalizado"
+      "object": "Objeto personalizado",
+      "calls": "Chamadas"
     },
     "mail": {
       "readySubject": "Sua exportação do CRM está pronta",
@@ -7373,7 +7374,8 @@
       "quotes": "cotações",
       "meetings": "reuniões",
       "object": "registros de um objeto personalizado",
-      "records": "registros"
+      "records": "registros",
+      "calls": "chamadas"
     },
     "action": {
       "export_file": "Exportou {what}",
@@ -7751,6 +7753,11 @@
     "emptyBody": "Aqui aparecem as chamadas registradas em um contato, uma empresa ou um negócio, e as feitas pelo navegador.",
     "emptyFiltered": "Nenhuma chamada corresponde a estes filtros",
     "emptyFilteredBody": "Mude os filtros ou limpe-os para ver todas as chamadas.",
-    "goContacts": "Ir para contatos"
+    "goContacts": "Ir para contatos",
+    "selectCall": "Escolher chamada",
+    "bulkLabel": "Chamadas escolhidas",
+    "bulkSelected": "{count, plural, one {# chamada escolhida} other {# chamadas escolhidas}}",
+    "bulkConfirmDelete": "{count, plural, one {Excluir # chamada?} other {Excluir # chamadas?}}",
+    "bulkExport": "Exportar"
   }
 }

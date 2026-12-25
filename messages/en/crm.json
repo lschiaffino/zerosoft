@@ -7313,7 +7313,8 @@
       "tickets": "Tickets",
       "meetings": "Meetings",
       "leads": "Leads",
-      "object": "Custom object"
+      "object": "Custom object",
+      "calls": "Calls"
     },
     "mail": {
       "readySubject": "Your CRM export is ready",
@@ -7373,7 +7374,8 @@
       "quotes": "quotes",
       "meetings": "meetings",
       "object": "custom object records",
-      "records": "records"
+      "records": "records",
+      "calls": "calls"
     },
     "action": {
       "export_file": "Exported {what}",
@@ -7751,6 +7753,11 @@
     "emptyBody": "Calls logged on a contact, company or deal show up here, along with the ones made from the browser.",
     "emptyFiltered": "No calls match these filters",
     "emptyFilteredBody": "Change the filters or clear them to see every call.",
-    "goContacts": "Go to contacts"
+    "goContacts": "Go to contacts",
+    "selectCall": "Select call",
+    "bulkLabel": "Selected calls",
+    "bulkSelected": "{count, plural, one {# call selected} other {# calls selected}}",
+    "bulkConfirmDelete": "{count, plural, one {Delete # call?} other {Delete # calls?}}",
+    "bulkExport": "Export"
   }
 }

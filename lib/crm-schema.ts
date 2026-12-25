@@ -432,6 +432,9 @@ export const meetingBulkSchema = z.discriminatedUnion('action', [
   }),
 ]);
 
+/** Llamadas en masa (CRM › Llamadas): las mismas acciones que Reuniones. El resultado es texto (los del workspace son libres). */
+export const callBulkSchema = meetingBulkSchema;
+
 // ---------- Lists ----------
 
 /** Regla del filtro avanzado (lib/crm.ts FilterRule): campo, operador y valores. */

@@ -148,6 +148,55 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
   });
 }
 
+for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
+  test(`edición en masa, exportar y borrar a ${name}px`, async ({ page, request }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize(viewport);
+    const tag = uid();
+    const { outbound, inbound } = await seed(request, tag);
+    await page.goto(`/en/app/crm/calls?sv=all&q=${encodeURIComponent(`Caller ${tag}`)}`);
+    await expect(row(page, outbound.id)).toBeVisible(NAV);
+
+    // Elegir las dos y fijarles el resultado en masa.
+    await expect(async () => {
+      await row(page, outbound.id).getByTestId('call-select').check();
+      await expect(page.getByTestId('call-bulk-bar')).toBeVisible({ timeout: 3_000 });
+    }).toPass(NAV);
+    await row(page, inbound.id).getByTestId('call-select').check();
+    const bar = page.getByTestId('call-bulk-bar');
+    await bar.getByTestId('bulk-edit-field').selectOption('outcome');
+    await bar.getByTestId('bulk-edit-value').selectOption('busy');
+    const saved = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/crm/calls/bulk' && r.request().method() === 'POST');
+    await bar.getByTestId('bulk-edit-apply').click();
+    expect((await saved).ok()).toBe(true);
+    await expect(page.getByTestId('call-bulk-notice')).toBeVisible(NAV);
+    await expect(row(page, outbound.id).getByTestId('call-outcome')).toHaveValue('busy', NAV);
+    await expect(row(page, inbound.id).getByTestId('call-outcome')).toHaveValue('busy');
+    await noHorizontalScroll(page);
+
+    // Exportar la vista (admin): un CSV con las dos; y las elegidas.
+    const href = await page.getByTestId('export-view').getAttribute('href');
+    expect(href).toContain('/api/crm/calls/export?list=');
+    const csv = await (await request.get(href!)).text();
+    expect(csv.split('\r\n')[0]).toContain('direction');
+    expect(csv).toContain(outbound.id);
+    expect(csv).toContain(inbound.id);
+    await row(page, inbound.id).getByTestId('call-select').check();
+    const selectionHref = await page.getByTestId('call-bulk-export').getAttribute('href');
+    const selection = await (await request.get(selectionHref!)).text();
+    expect(selection).toContain(inbound.id);
+    expect(selection).not.toContain(outbound.id);
+
+    // Borrar en masa, con confirmación.
+    await row(page, outbound.id).getByTestId('call-select').check();
+    await page.getByTestId('call-bulk-delete').click();
+    await page.getByTestId('call-bulk-delete-confirm').click();
+    await expect(row(page, outbound.id)).toHaveCount(0, NAV);
+    await expect(row(page, inbound.id)).toHaveCount(0);
+    await expect(page.getByTestId('call-bulk-bar')).toHaveCount(0);
+  });
+}
+
 test('la lista se lee en los cinco aspectos, claro y oscuro, a 1280 y a 390', async ({ page, request, context }) => {
   test.setTimeout(300_000);
   page.setDefaultNavigationTimeout(60_000);
