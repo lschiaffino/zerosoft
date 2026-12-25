@@ -88,7 +88,7 @@ test('una plantilla con formato: negrita, lista y una variable donde está el cu
     // En el composer del contacto: la plantilla entra con negrita y lista, y sale así.
     await page.goto(`/en/app/crm/contacts/${ws.contact.id}?tab=activity&compose=email`, { waitUntil: 'networkidle' });
     const form = page.locator('form.tl-composer');
-    await expect(form.getByTestId('timeline-email-signature-toggle')).toBeVisible();
+    await expect(form.getByTestId('timeline-email-editor')).toBeVisible();
     await form.getByLabel('Template', { exact: true }).selectOption(saved.id);
     const body = form.getByTestId('timeline-email-editor');
     await expect(body).toContainText('Hi Ana *VIP*, the price is final.');
@@ -127,7 +127,7 @@ test('una plantilla de antes (texto plano) se lee igual, y un snippet con format
 
     await page.goto(`/en/app/crm/contacts/${ws.contact.id}?tab=activity&compose=email`, { waitUntil: 'networkidle' });
     const form = page.locator('form.tl-composer');
-    await expect(form.getByTestId('timeline-email-signature-toggle')).toBeVisible();
+    await expect(form.getByTestId('timeline-email-editor')).toBeVisible();
     await form.getByLabel('Template', { exact: true }).selectOption(old.id);
     const body = form.getByTestId('timeline-email-editor');
     await expect(body).toContainText('2 * 3 * 4 is _not_ a formula.');

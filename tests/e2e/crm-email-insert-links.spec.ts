@@ -53,7 +53,7 @@ test('insertar un link de agenda y un documento: entran al cuerpo con su texto y
   try {
     await page.goto(`/en/app/crm/contacts/${ws.contact.id}?tab=activity&compose=email`, { waitUntil: 'networkidle' });
     const form = page.locator('form.tl-composer');
-    await expect(form.getByTestId('timeline-email-signature-toggle')).toBeVisible();
+    await expect(form.getByTestId('timeline-email-editor')).toBeVisible();
     await form.getByTestId('timeline-subject').fill(`Links ${ws.tag}`);
     const editor = form.getByTestId('timeline-email-editor');
     await editor.click();
