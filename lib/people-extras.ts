@@ -26,7 +26,7 @@ import {
   type EmployeeInput,
   type PeopleCtx,
 } from './people';
-import { canSeeField, canSeeSensitive, isManagerOf } from './people-access';
+import { canSeeBirthday, canSeeField, canSeeSensitive, isManagerOf, isSelf } from './people-access';
 import { hrPeople, notifyPeople } from './people-effects';
 import { addDays, isIsoDate, tenureYears, zonedToday } from './people-time';
 import { personTz, reroutePendingRequests } from './people-timeoff';
@@ -346,27 +346,31 @@ export function nextOccurrence(monthDay: string, from: string): string {
 
 /**
  * Lo que viene en los próximos días. Cumpleaños y aniversarios respetan la
- * visibilidad de Ajustes: si el campo no se ve, la fecha tampoco. Nunca sale el año de nacimiento.
+ * visibilidad de Ajustes: si el campo no se ve, la fecha tampoco. El cumpleaños de quien lo
+ * ocultó solo le aparece a esa persona. Nunca sale el año de nacimiento.
  */
 export async function celebrations(ctx: PeopleCtx, days = 30, asOf = today()): Promise<Celebration[]> {
-  const rows = (await db().prepare("SELECT id, name, photo_url, updated_at, start_date, personal FROM people_employees WHERE workspace_id = ? AND status IN ('active', 'offboarding')").all(ctx.ws)) as Array<
-    Record<string, string | null>
+  const rows = (await db().prepare("SELECT id, name, photo_url, updated_at, start_date, personal, birthday_hidden FROM people_employees WHERE workspace_id = ? AND status IN ('active', 'offboarding')").all(ctx.ws)) as Array<
+    Record<string, string | number | null>
   >;
   const until = addDays(asOf, days);
   const out: Celebration[] = [];
   for (const r of rows) {
     const id = String(r.id);
     const photo = r.photo_url ? `/api/people/employees/${id}/photo?v=${encodeURIComponent(String(r.updated_at))}` : '';
-    if (canSeeField(ctx.viewer, id, 'birthday', ctx.visibility)) {
+    // Oculto: sale del panel para todos menos la persona (HR lo sigue viendo en la ficha).
+    const hidden = Boolean(r.birthday_hidden);
+    if ((!hidden || isSelf(ctx.viewer, id)) && canSeeBirthday(ctx.viewer, id, ctx.visibility, hidden)) {
       const birth = readPersonal(String(r.personal ?? '')).birthDate;
       if (birth) {
         const date = nextOccurrence(birth.slice(5), asOf);
         if (date <= until) out.push({ kind: 'birthday', employeeId: id, name: String(r.name), photo, date, years: null });
       }
     }
-    if (r.start_date && canSeeField(ctx.viewer, id, 'startDate', ctx.visibility)) {
-      const date = nextOccurrence(r.start_date.slice(5), asOf);
-      const years = Number(date.slice(0, 4)) - Number(r.start_date.slice(0, 4));
+    const start = r.start_date ? String(r.start_date) : '';
+    if (start && canSeeField(ctx.viewer, id, 'startDate', ctx.visibility)) {
+      const date = nextOccurrence(start.slice(5), asOf);
+      const years = Number(date.slice(0, 4)) - Number(start.slice(0, 4));
       if (years >= 1 && date <= until) out.push({ kind: 'anniversary', employeeId: id, name: String(r.name), photo, date, years });
     }
   }

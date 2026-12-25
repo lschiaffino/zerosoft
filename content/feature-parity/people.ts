@@ -32,7 +32,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'BambooHR',
   alsoCompared: ['Workable (Hiring, app aparte)'],
-  lastReviewed: '2026-12-14',
+  lastReviewed: '2026-12-25',
   percentHidden: { note: loc(['This table lists everything BambooHR documents, feature by feature, including payroll, benefits, time tracking and global employment, so a percentage would not compare with other apps. Rows count as done only after being used end to end in a browser.', 'Esta tabla lista todo lo que BambooHR documenta, función por función, con nómina, beneficios, registro de horas y empleo global, así que un porcentaje no se compara con otras apps. Una fila cuenta como hecha solo después de usarla de punta a punta en el navegador.', 'Esta tabela lista tudo o que o BambooHR documenta, função por função, com folha, benefícios, registro de horas e emprego global, então uma porcentagem não se compara com outros apps. Uma linha conta como pronta só depois de usada de ponta a ponta no navegador.']) },
   areas: [
     { id: 'records', label: loc(['Employee records', 'Fichas de personas', 'Perfis de pessoas']) },
@@ -299,11 +299,11 @@ const parity: ProductParity = {
         'Uma folga aprovada aparece como "Fora até" (ou o meio período) na linha do diretório e no perfil, e o filtro "Fora hoje" mostra só quem está fora. O tipo de folga continua privado',
       ],
     }),
-    row('birthday-opt-out', 'org', ['Hide your own birthday', 'Ocultar el propio cumpleaños', 'Ocultar o próprio aniversário'], 'partial', {
+    row('birthday-opt-out', 'org', ['Hide your own birthday', 'Ocultar el propio cumpleaños', 'Ocultar o próprio aniversário'], 'have', {
       detail: [
-        'HR chooses who sees birthdays (everyone, managers or HR only) for the whole workspace, and the year is never shown. A person cannot hide only their own',
-        'HR elige quién ve los cumpleaños (todos, managers o solo HR) para todo el workspace, y el año nunca se muestra. Una persona no puede ocultar solo el suyo',
-        'O RH escolhe quem vê os aniversários (todos, gestores ou só o RH) para todo o workspace, e o ano nunca aparece. Uma pessoa não pode ocultar só o seu',
+        'Each person turns off "Share my birthday with the team" on their profile: it leaves the Coming up panel and their profile for coworkers. HR still sees the date of birth, with a note. On top of the workspace setting (everyone, managers or HR only); the year never shows',
+        'Cada persona apaga "Compartir mi cumpleaños con el equipo" en su ficha: sale del panel Lo que viene y de su ficha para el resto. HR sigue viendo la fecha de nacimiento, con un aviso. Se suma al ajuste del workspace (todos, managers o solo HR); el año nunca se muestra',
+        'Cada pessoa desliga "Compartilhar meu aniversário com a equipe" no perfil: ele sai do painel Em breve e do perfil para os outros. O RH continua vendo a data de nascimento, com um aviso. Soma-se ao ajuste do workspace (todos, gestores ou só o RH); o ano nunca aparece',
       ],
     }),
     row('pto-policy-scope', 'timeoff', ['Policies per segment or person', 'Políticas por segmento o persona', 'Políticas por segmento ou pessoa'], 'partial', {

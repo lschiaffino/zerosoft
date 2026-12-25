@@ -16,6 +16,7 @@ import { listOwnerSpacePeople } from './workspace';
 import {
   canEditField,
   canSeeCustomField,
+  canSeeBirthday,
   canSeeField,
   canSeeNotes,
   canSeeSensitive,
@@ -459,6 +460,8 @@ export interface EmployeeRow {
   bio: string;
   /** Zona horaria IANA ('' = sin cargar). Columna agregada después: puede faltar en filas viejas de tests. */
   timezone?: string;
+  /** 1 = la persona no comparte su cumpleaños con el equipo. Columna agregada después: puede faltar en filas viejas de tests. */
+  birthday_hidden?: number;
   personal: string;
   custom: string;
   created_at: string;
@@ -527,6 +530,8 @@ export interface EmployeeDto extends EmployeeSummary {
   linkedAccount: { email: string; name: string | null; needsConfirm: boolean } | null;
   /** Cumpleaños (mes-día) según la visibilidad; la fecha completa va en personal. */
   birthday: string | null;
+  /** ¿Comparte su cumpleaños con el equipo? Solo para la persona y HR (null para el resto). */
+  shareBirthday: boolean | null;
   custom: Record<string, string>;
   personal: PersonalData | null;
   reports: Array<{ id: string; name: string; jobTitle: string }>;
@@ -645,7 +650,7 @@ export async function getEmployee(ctx: PeopleCtx, id: string, opts: { via?: stri
   for (const f of fields) if (canSeeCustomField(v, id, f.sensitive) && customRaw[f.id] != null) custom[f.id] = String(customRaw[f.id]);
   const personal = seePersonal ? readPersonal(r.personal) : null;
   if (seePersonal && opts.audit !== false) await audit(ctx, 'view', 'personal', id, opts.via);
-  const birth = personal?.birthDate || (canSeeField(v, id, 'birthday', ctx.visibility) ? readPersonal(r.personal).birthDate : '');
+  const birth = personal?.birthDate || (canSeeBirthday(v, id, ctx.visibility, Boolean(r.birthday_hidden)) ? readPersonal(r.personal).birthDate : '');
   return {
     ...summarize(ctx, r),
     managerName: manager?.name ?? null,
@@ -655,6 +660,7 @@ export async function getEmployee(ctx: PeopleCtx, id: string, opts: { via?: stri
     payPeriod: v.comp === true ? r.pay_period : '',
     linkedAccount: v.comp === true && linked ? { email: linked.email, name: linked.name, needsConfirm: linkedAccountUnconfirmed(r, linked) } : null,
     birthday: birth ? birth.slice(5) : null,
+    shareBirthday: v.hr || isSelf(v, id) ? !r.birthday_hidden : null,
     custom,
     personal,
     reports: reports.map((x) => ({ id: x.id, name: x.name, jobTitle: x.job_title })),
@@ -982,6 +988,18 @@ export async function updateEmployee(ctx: PeopleCtx, id: string, rawInput: Emplo
 }
 
 /** Borrar una ficha (cargada por error): solo HR. Sus reportes pasan a su manager. */
+/** La persona decide si su cumpleaños se ve en el panel Lo que viene y en su ficha. Solo sobre la propia ficha. */
+export async function setShareBirthday(ctx: PeopleCtx, share: boolean): Promise<boolean> {
+  const id = ctx.viewer.employeeId;
+  if (!id) throw new PeopleError('no_profile', 404);
+  const res = await db()
+    .prepare('UPDATE people_employees SET birthday_hidden = ?, updated_at = ? WHERE id = ? AND workspace_id = ?')
+    .run(share ? 0 : 1, nowIso(), id, ctx.ws);
+  if (res.changes === 0) throw new PeopleError('not_found', 404);
+  await audit(ctx, 'change', 'shareBirthday', id);
+  return share;
+}
+
 export async function deleteEmployee(ctx: PeopleCtx, id: string): Promise<boolean> {
   requireHr(ctx);
   const r = await getEmployeeRow(ctx.ws, id);
