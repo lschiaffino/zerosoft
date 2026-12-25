@@ -730,7 +730,9 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
                 <TrackIcon name="chevronDown" size={12} />
               </button>
             ) : (
-              <span className="track-qc-crumb">{project?.name}</span>
+              <span className="track-qc-crumb" data-testid="track-qc-crumb-team">
+                {project?.name}
+              </span>
             )}
             <span className="track-qc-sep" aria-hidden>
               ›
@@ -743,7 +745,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
                 </span>
               </>
             )}
-            <span id="track-qc-title" className="track-qc-crumb">
+            <span id="track-qc-title" className="track-qc-crumb is-title" data-testid="track-qc-crumb-title">
               {d.parentId ? labels.modal.subTitle : labels.modal.title}
             </span>
             {restored && (
