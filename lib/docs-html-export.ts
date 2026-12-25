@@ -1,4 +1,5 @@
 import type { DocsBlock } from './docs-types';
+import { tableBgColor } from './docs-table-colors';
 import { blockIndent, listNumbers } from './docs-blocks';
 import { databaseTable } from './docs-database';
 import { flattenContainers } from './docs-columns';
@@ -179,7 +180,7 @@ export function blocksToHtmlBody(input: DocsBlock[], opts: BlocksToHtmlOptions):
       case 'table': {
         // Celdas en HTML-lite: con su formato. Planas: el texto, escapado.
         const rows = (b.rows ?? []).map((r) => r.map((c) => (isRichTable(b) ? inline(c) : escapeHtml(c ?? ''))));
-        if (rows.length) out.push(tableHtml(rows[0], rows.slice(1), true));
+        if (rows.length) out.push(tableHtml(rows[0], rows.slice(1), true, b.cell_bg));
         break;
       }
       case 'database': {
@@ -199,11 +200,22 @@ export function blocksToHtmlBody(input: DocsBlock[], opts: BlocksToHtmlOptions):
 }
 
 /** `ready`: las celdas ya vienen como HTML listo para escribir (si no, son texto y se escapan). */
-function tableHtml(header: string[], rows: string[][], ready: boolean): string {
+/** Fondos de celda en el export: tonos claros fijos (el archivo no tiene temas). */
+const EXPORT_BG: Record<string, string> = {
+  gray: '#f1f1ef', brown: '#f4eeee', orange: '#fbecdd', yellow: '#fbf3db', green: '#edf3ec',
+  blue: '#e7f3f8', purple: '#f6f3f9', pink: '#faf1f5', red: '#fdebec',
+};
+
+function tableHtml(header: string[], rows: string[][], ready: boolean, bg?: string[][]): string {
   const cell = (v: string | undefined) => (ready ? (v ?? '') : escapeHtml(v ?? ''));
+  const style = (r: number, c: number) => {
+    const color = EXPORT_BG[tableBgColor(bg?.[r]?.[c])];
+    // Con su tinta oscura: el archivo también se ve en oscuro, y ahí el texto claro no se leería.
+    return color ? ` style="background:${color};color:#37352f"` : '';
+  };
   const width = Math.max(header.length, ...rows.map((r) => r.length), 1);
-  const head = `<tr>${Array.from({ length: width }, (_, i) => `<th>${cell(header[i])}</th>`).join('')}</tr>`;
-  const body = rows.map((r) => `<tr>${Array.from({ length: width }, (_, i) => `<td>${cell(r[i])}</td>`).join('')}</tr>`).join('');
+  const head = `<tr>${Array.from({ length: width }, (_, i) => `<th${style(0, i)}>${cell(header[i])}</th>`).join('')}</tr>`;
+  const body = rows.map((r, ri) => `<tr>${Array.from({ length: width }, (_, i) => `<td${style(ri + 1, i)}>${cell(r[i])}</td>`).join('')}</tr>`).join('');
   return `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
 }
 
