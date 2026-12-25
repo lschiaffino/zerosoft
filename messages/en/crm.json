@@ -2308,7 +2308,26 @@
     "attachHint": "Up to 10 files, 15 MB in total. They are also saved in the record's files.",
     "removeAttachment": "Remove {name}",
     "scheduledFiles": "{count, plural, one {# attached file} other {# attached files}}",
-    "bodyTooLong": "The email is too long. Shorten it to send it."
+    "bodyTooLong": "The email is too long. Shorten it to send it.",
+    "attachExisting": "Attach a file from this record",
+    "forwardAction": "Forward",
+    "forward": {
+      "header": "---------- Forwarded message ----------",
+      "from": "From",
+      "date": "Date",
+      "subject": "Subject",
+      "to": "To"
+    },
+    "draft": {
+      "save": "Save draft",
+      "saving": "Saving…",
+      "saved": "Draft saved. It will be here when you come back.",
+      "restored": "This is your saved draft.",
+      "failed": "The draft could not be saved. Try again.",
+      "discard": "Discard draft",
+      "restore": "Use the draft",
+      "offer": "You have a draft saved on {when}."
+    }
   },
   "products": {
     "title": "Products",

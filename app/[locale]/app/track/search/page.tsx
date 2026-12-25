@@ -46,6 +46,11 @@ export default async function TrackSearchPage(props: { params: Promise<{ locale:
         <EmptyState title={t('search.emptyTitle', { query })} body={t('search.emptyBody')} />
       ) : (
         <>
+          {result.fuzzy ? (
+            <p className="track-find-fuzzy" data-testid="track-search-fuzzy" role="status">
+              {t('search.fuzzy', { query })}
+            </p>
+          ) : null}
           <p className="ui-help track-find-count" data-testid="track-search-count" aria-live="polite">
             {result.total > result.hits.length ? t('search.countCapped', { shown: result.hits.length, total: result.total }) : t('search.count', { count: result.total })}
           </p>

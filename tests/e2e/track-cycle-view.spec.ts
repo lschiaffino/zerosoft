@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { settle } from './responsive-audit';
 
 /**
  * El cycle como vista de trabajo (como en Linear): al abrir un cycle se ven sus issues con la lista de siempre
@@ -11,6 +12,24 @@ const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().s
 
 async function shot(page: Page, name: string) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+}
+
+const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+
+/** La página en los cinco aspectos, claro y oscuro: sin scroll lateral, y una captura de cada uno. */
+async function looks(page: Page, name: string, check?: (label: string) => Promise<void>) {
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const look of LOOKS) {
+      await page.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
+      await settle(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${look} ${scheme}`).toBeLessThanOrEqual(1);
+      await check?.(`${look} ${scheme}`);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${look}-${scheme}.png` });
+    }
+  }
+  await page.evaluate(() => document.documentElement.removeAttribute('data-look'));
+  await page.emulateMedia({ colorScheme: 'light' });
 }
 
 async function ok<T>(res: ReturnType<APIRequestContext['post']>): Promise<T> {
@@ -236,6 +255,24 @@ test.describe('Track: el cycle es una vista de trabajo', () => {
     await expect(page.getByTestId('tp-cycle-progress')).toBeVisible();
     await expect(page.getByTestId('tp-cycle-panel')).toHaveCount(0);
     await expect(page.getByTestId('tp-cycle-panel-toggle')).toHaveCount(0);
+  });
+
+  test('los cinco aspectos, claro y oscuro: el panel al lado de la lista, sin scroll lateral', async ({ page, request }) => {
+    test.setTimeout(180_000);
+    const s = await seed(request);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/en/app/track/cycles/${s.cycle.id}`);
+    await expect(page.locator('tr[data-issue-row]')).toHaveCount(3);
+    const panel = page.getByTestId('tp-cycle-panel');
+    await expect(panel).toBeVisible();
+    await looks(page, 'cycle-panel', async (label) => {
+      // El panel sigue al lado de la lista y entero adentro de la pantalla.
+      const list = await page.getByTestId('tp-cycle-issues').boundingBox();
+      const side = await panel.boundingBox();
+      expect(side!.x, label).toBeGreaterThanOrEqual(list!.x + list!.width);
+      expect(side!.x + side!.width, label).toBeLessThanOrEqual(1440);
+      expect(list!.width, label).toBeGreaterThan(640);
+    });
   });
 
   test('pantalla angosta: sin panel ni botón, el avance sigue en la pestaña Progress', async ({ page, request }) => {

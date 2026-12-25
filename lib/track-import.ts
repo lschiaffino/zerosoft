@@ -64,6 +64,7 @@ import { linkImportedDocument } from './track-documents';
 import type { ImportPerson, LinearDocumentItem, LinearInitiativeItem, LinearAttachmentItem, LinearCycleItem, LinearLabelItem, LinearPlanDependencyItem, LinearPlanItem, LinearRelationItem, LinearTeamItem, LinearUserItem } from './track-linear-import';
 import { convertLinearFilter, linearLayout, linearOrdering, linearTypeCategory, linearViewFilters, type LinearViewItem, type LinearViewResolver } from './track-linear-views';
 import { createLabel } from './track-labels';
+import { nfc } from './track-search-text';
 import type { LinearTemplateItem } from './track-linear-templates';
 import { createTemplate, getTemplate, updateTemplate } from './track-templates';
 
@@ -783,7 +784,7 @@ async function insertComment(ctx: WriteCtx, issueId: string, raw: NormalizedComm
   const c = { ...raw, body: await rehostUploads(ctx, raw.body) };
   const author = matchMember(ctx.members, { email: c.authorEmail, name: c.authorName });
   const original = (c.authorName || c.authorEmail || '').trim();
-  const body = (author || !original ? c.body : `**${original}**\n\n${c.body}`).slice(0, 5000);
+  const body = nfc((author || !original ? c.body : `**${original}**\n\n${c.body}`).slice(0, 5000));
   const db = getDb();
   const existing = await getExternalId(ctx.ws, ctx.src, 'comment', ext);
   if (existing) {
@@ -891,8 +892,8 @@ async function upsertIssue(ctx: WriteCtx, issue: NormalizedIssue): Promise<void>
            WHERE id = ?`,
         )
         .run(
-          issue.title,
-          f.description,
+          nfc(issue.title),
+          nfc(f.description),
           f.statusId,
           issue.priority,
           f.assignee?.id ?? null,
@@ -942,8 +943,8 @@ async function upsertIssue(ctx: WriteCtx, issue: NormalizedIssue): Promise<void>
           id,
           projectId,
           identifier,
-          issue.title,
-          f.description,
+          nfc(issue.title),
+          nfc(f.description),
           f.statusId,
           issue.priority,
           f.assignee?.id ?? null,

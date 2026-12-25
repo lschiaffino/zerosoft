@@ -454,3 +454,76 @@ test('Docs table: negrita, cursiva y links dentro de una celda, en el editor y e
   await expect(first.locator('td, th').nth(1)).toHaveText('hola mundo y más');
   await shot(page, 'format-published');
 });
+
+/** Arrastra un asa (de fila o de columna) hasta el centro de otra celda, con el mouse. */
+async function dragGrip(page: Page, testId: string, to: [number, number], drop = true) {
+  const grip = page.getByTestId(testId);
+  const from = (await grip.boundingBox())!;
+  const target = (await cell(page, to[0], to[1]).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 6, from.y + from.height / 2 + 6);
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 6 });
+  if (drop) await page.mouse.up();
+}
+
+test('Docs table: arrastrar una fila o una columna de su asa la cambia de lugar', async ({ request, page }) => {
+  const doc = await tablePage(request, [['a', 'b', 'c'], ['d', 'e', 'f'], ['g', 'h', 'i']], { col_widths: [120, 200, 160] });
+  await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
+  const rowOf = async (r: number) => Promise.all([0, 1, 2].map((c) => cellValue(page, r, c)));
+  // Las asas no suman botones debajo ni en el orden del teclado.
+  await expect(page.locator('.docs-table-wrap').getByRole('button')).toHaveCount(3);
+
+  // El asa de una fila aparece al pasar por ella.
+  const rowGrip = page.getByTestId('docs-table-grip-row-0');
+  await expect(rowGrip).toHaveCSS('opacity', '0');
+  await cell(page, 0, 1).hover();
+  await expect(rowGrip).not.toHaveCSS('opacity', '0');
+
+  // Mientras se arrastra, una línea marca dónde cae; Esc suelta sin mover.
+  await dragGrip(page, 'docs-table-grip-row-0', [2, 1], false);
+  await expect(page.locator('.docs-table td.drop-below')).toHaveCount(3);
+  await expect(page.locator('.docs-table td.is-moving')).toHaveCount(3);
+  await shot(page, 'drag-row');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.docs-table td.drop-below')).toHaveCount(0);
+  await page.mouse.up();
+  expect(await rowOf(0)).toEqual(['a', 'b', 'c']);
+
+  // Soltar: la primera fila pasa a ser la última.
+  await cell(page, 0, 1).hover();
+  await dragGrip(page, 'docs-table-grip-row-0', [2, 1]);
+  await expect.poll(() => rowOf(2)).toEqual(['a', 'b', 'c']);
+  expect(await rowOf(0)).toEqual(['d', 'e', 'f']);
+  // Hacia arriba: la última vuelve al medio.
+  await cell(page, 2, 1).hover();
+  await dragGrip(page, 'docs-table-grip-row-2', [1, 1]);
+  await expect.poll(() => rowOf(1)).toEqual(['a', 'b', 'c']);
+
+  // Columnas: la tercera va adelante, con su ancho.
+  await cell(page, 1, 2).hover();
+  await dragGrip(page, 'docs-table-grip-col-2', [1, 0], false);
+  await expect(page.locator('.docs-table td.drop-left')).toHaveCount(3);
+  await shot(page, 'drag-col');
+  await page.mouse.up();
+  await expect.poll(() => rowOf(0)).toEqual(['f', 'd', 'e']);
+  await expect
+    .poll(async () => JSON.stringify(await savedTable(request, doc.id).then((t) => [t?.rows, t?.col_widths])), { timeout: 10_000 })
+    .toBe(JSON.stringify([[['f', 'd', 'e'], ['c', 'a', 'b'], ['i', 'g', 'h']], [160, 120, 200]]));
+
+  // Un clic en el asa (sin arrastrar) no mueve nada y deja activa esa fila.
+  await cell(page, 0, 0).click();
+  await cell(page, 2, 1).hover();
+  await page.getByTestId('docs-table-grip-row-2').click();
+  await expect(cell(page, 2, 0)).toBeFocused();
+  expect(await rowOf(2)).toEqual(['i', 'g', 'h']);
+
+  // 390 px: con la celda activa las asas están, y la página no se desplaza de costado.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await cell(page, 1, 0).click();
+  await expect(page.getByTestId('docs-table-grip-row-1')).not.toHaveCSS('opacity', '0');
+  await expect(page.getByTestId('docs-table-grip-col-0')).not.toHaveCSS('opacity', '0');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await shot(page, 'drag-390');
+});
+

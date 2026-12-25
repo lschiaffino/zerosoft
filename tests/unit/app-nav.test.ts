@@ -251,7 +251,8 @@ describe('base compartida del rediseño', () => {
     // Excepciones con significado propio: el bloque sugerido de Docs (como una barra de cambios)
     // y las citas de WhatsApp en Groups, que copian a WhatsApp.
     // Las citas (blockquote) llevan su filete neutro, y los triángulos CSS usan border-left.
-    const allowed = ['docs-block-outer.is-suggested-block', 'docs-diff-block', 'docs-comment-quote', 'gr-quote', 'wa-bq', 'bp-vote-caret', 'blockquote', 'talk-unfurl', 'track-toggle'];
+    // La línea de destino al arrastrar una columna de una tabla de Docs dura lo que dura el arrastre.
+    const allowed = ['docs-block-outer.is-suggested-block', 'docs-diff-block', 'docs-comment-quote', 'gr-quote', 'wa-bq', 'bp-vote-caret', 'blockquote', 'talk-unfurl', 'track-toggle', 'docs-table .drop-left'];
     const offenders: string[] = [];
     for (const f of readdirSync(dir).filter((n) => n.endsWith('.css'))) {
       readFileSync(join(dir, f), 'utf8').split('\n').forEach((line, i, all) => {

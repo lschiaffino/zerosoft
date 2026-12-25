@@ -50,7 +50,8 @@ import { callsActorOf } from '@/lib/calls/actor';
 import { searchSessions as searchFleet } from '@/lib/fleet/sessions';
 import { fleetActorOf } from '@/lib/fleet/api';
 import { searchTime } from '@/lib/time/core';
-import { searchTasks as searchCrew } from '@/lib/crew/core';
+import { searchTasks as searchCrewTasks } from '@/lib/crew/core';
+import { searchWorkspaces as searchCrewWorkspaces } from '@/lib/crew/workspaces';
 import { crewActorOf } from '@/lib/crew/http';
 import { timeActorOf } from '@/lib/time/http';
 import { actorOf as formsActorOf } from '@/lib/forms/http';
@@ -146,8 +147,10 @@ async function getPrivate(req: NextRequest) {
     userCanUseApp(user, 'fleet') && user.role !== 'guest' ? searchFleet(fleetActorOf(user), q).catch(() => []) : Promise.resolve([]),
     // Time: proyectos por nombre, código o cliente (todos los miembros los ven).
     userCanUseApp(user, 'time') && user.role !== 'guest' ? searchTime(timeActorOf(user), q).catch(() => []) : Promise.resolve([]),
-    // Crew: tus tareas y las compartidas que podés ver, por título, repo o rama.
-    userCanUseApp(user, 'crew') && user.role !== 'guest' ? searchCrew(crewActorOf(user), q).catch(() => []) : Promise.resolve([]),
+    // Crew: tus workspaces y tus tareas (y las compartidas que podés ver), por nombre, título, repo o rama.
+    userCanUseApp(user, 'crew') && user.role !== 'guest'
+      ? Promise.all([searchCrewWorkspaces(crewActorOf(user), q).catch(() => []), searchCrewTasks(crewActorOf(user), q).catch(() => [])]).then(([w, t]) => [...w, ...t].slice(0, 10))
+      : Promise.resolve([]),
   ]);
 
   const items: SearchResultItem[] = [];
