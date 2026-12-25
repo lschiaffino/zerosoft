@@ -1645,7 +1645,7 @@
     "exportNoPermission": "Only admins and people an admin gave the export permission to (Settings › Members) can export.",
     "exportJobsLink": "Exports of large views sent by email",
     "signatureTitle": "Email signature",
-    "signatureDesc": "Your sign-off for emails you send from a contact, company or deal. Each person has their own. You can leave it out of a single email from the composer.",
+    "signatureDesc": "Your sign-off for emails you send from a contact, company, deal or ticket. Each person has their own. You can leave it out of a single email from the composer.",
     "signatureLabel": "Your signature",
     "signaturePlaceholder": "Your name\nYour role, your company\nYour phone",
     "signatureHelp": "Bold, italics and links with text. Each line goes right under the one before. Sequences and workflow emails do not add it.",

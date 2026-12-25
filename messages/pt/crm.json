@@ -1645,7 +1645,7 @@
     "exportNoPermission": "Só exportam os admins e as pessoas a quem um admin deu a permissão de exportar (Configurações › Membros).",
     "exportJobsLink": "Exportações de visualizações grandes enviadas por email",
     "signatureTitle": "Assinatura de email",
-    "signatureDesc": "Sua assinatura para os emails que você envia de um contato, uma empresa ou um negócio. Cada pessoa tem a sua. No compositor você pode tirá-la de um email específico.",
+    "signatureDesc": "Sua assinatura para os emails que você envia de um contato, uma empresa, um negócio ou um ticket. Cada pessoa tem a sua. No compositor você pode tirá-la de um email específico.",
     "signatureLabel": "Sua assinatura",
     "signaturePlaceholder": "Seu nome\nSeu cargo, sua empresa\nSeu telefone",
     "signatureHelp": "Negrito, itálico e links com texto. Cada linha fica logo abaixo da anterior. Os emails de sequências e de workflows não a adicionam.",
