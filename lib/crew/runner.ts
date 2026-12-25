@@ -22,7 +22,7 @@
  * agente gasta FAKE_COST_USD (con Codex, como estimación por tokens), para probar el gasto y el tope del mes.
  */
 import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, GEMINI_FMT_SCRIPT, REPO_DIR, RESTORE_SCRIPT, runScript, SETUP_SCRIPT, TOOLS_DIR } from './runner-scripts';
-import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, WS_LIMITS, cleanFiles, cleanUsage, codexUsage, geminiUsage, modelFor, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState } from './types';
+import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, WS_LIMITS, cleanFiles, cleanUsage, codexUsage, geminiUsage, isPreviewPort, modelFor, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState, type WorkspacePreview } from './types';
 
 type SandboxModule = typeof import('@vercel/sandbox');
 type SandboxInstance = Awaited<ReturnType<SandboxModule['Sandbox']['get']>>;
@@ -583,6 +583,52 @@ export async function stopWorkspaceVm(sandboxName: string): Promise<void> {
   } catch {
     // Ya detenida.
   }
+}
+
+/** El puerto que muestra la vista previa de cada VM de prueba (en memoria, como las rutas de una VM de verdad). */
+const fakePreviews = ((globalThis as unknown as { __crewFakePreviews?: Map<string, number> }).__crewFakePreviews ??= new Map());
+
+function fakePreviewUrl(port: number): string {
+  const html = `<!doctype html><meta charset="utf-8"><title>Preview</title><body style="font:16px system-ui;margin:24px"><h1>Preview on port ${port}</h1><p>Test runner</p></body>`;
+  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+}
+
+/**
+ * La vista previa de un workspace: el puerto que la VM expone ahora (uno solo) y su dirección pública, o null. Sin
+ * escrituras en la base: el puerto vive en la configuración de la VM.
+ */
+export async function workspacePreview(sandboxName: string): Promise<WorkspacePreview | null> {
+  if (crewFake() || sandboxName.startsWith('fake-')) {
+    const port = fakePreviews.get(sandboxName);
+    return port ? { port, url: fakePreviewUrl(port) } : null;
+  }
+  try {
+    const sbx = await getSandbox(sandboxName);
+    const route = sbx.routes[0];
+    return route ? { port: route.port, url: sbx.domain(route.port) } : null;
+  } catch {
+    throw new CrewError('sandbox_gone', 409);
+  }
+}
+
+/**
+ * Expone un puerto de la VM (reemplaza al que hubiera) o deja de exponer con null. La dirección es pública mientras
+ * está prendida: la persona lo elige con un botón y lo apaga con otro.
+ */
+export async function setWorkspacePreview(sandboxName: string, port: number | null): Promise<WorkspacePreview | null> {
+  if (port !== null && !isPreviewPort(port)) throw new CrewError('invalid_input', 400);
+  if (crewFake() || sandboxName.startsWith('fake-')) {
+    if (port === null) fakePreviews.delete(sandboxName);
+    else fakePreviews.set(sandboxName, port);
+    return workspacePreview(sandboxName);
+  }
+  try {
+    const sbx = await getSandbox(sandboxName);
+    await sbx.update({ ports: port === null ? [] : [port] });
+  } catch {
+    throw new CrewError('sandbox_gone', 409);
+  }
+  return port === null ? null : workspacePreview(sandboxName);
 }
 
 /** Borra la VM de un workspace y sus instantáneas. Nunca falla. */

@@ -359,6 +359,14 @@
 .cw-review { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; padding: 12px 14px 24px; }
 .cw-review-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .cw-review-empty { color: var(--muted); margin: 24px 0; }
+/* Vista previa: barra con el puerto y el marco con el dev server de la VM. */
+.cw-preview { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 12px 14px; }
+.cw-preview-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.cw-preview-port { display: flex; flex-direction: column; gap: 4px; }
+.cw-preview-port .input { width: 9ch; min-height: 40px; }
+.cw-preview-bar .btn { min-height: 40px; }
+.cw-preview-note { margin: 0; }
+.cw-preview-frame { flex: 1; min-height: 240px; width: 100%; border: 1px solid var(--line); background: #fff; }
 .cw-pr-form { max-width: 560px; }
 .cw-pr-link { font-weight: 600; }
 

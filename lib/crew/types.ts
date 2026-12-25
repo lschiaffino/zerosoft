@@ -1035,6 +1035,19 @@ export interface WorkspaceDto {
   updatedAt: string;
 }
 
+/** La vista previa de un workspace: el puerto de la VM que se ve y su dirección pública. */
+export interface WorkspacePreview {
+  port: number;
+  url: string;
+}
+
+/** Puertos que se pueden exponer para la vista previa (no los del sistema) y el que se propone. */
+export const PREVIEW_PORTS = { min: 1024, max: 65535, suggested: 3000 } as const;
+
+export function isPreviewPort(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= PREVIEW_PORTS.min && v <= PREVIEW_PORTS.max;
+}
+
 /** Rama de un workspace: crew/<nombre>-<id corto>, como la de una tarea. */
 export function workspaceBranch(name: string, id: string): string {
   return branchFor(name, id);
