@@ -1,5 +1,5 @@
 /**
- * Qué trae la versión nueva, para el aviso de "Recargar" (AppUpdateBanner): los
+ * Qué trae la versión nueva, para quien consulta /api/version: los
  * títulos de las entradas más nuevas del changelog en el idioma de la persona.
  * Server-only (lee el changelog entero; la pestaña recibe solo el texto).
  */

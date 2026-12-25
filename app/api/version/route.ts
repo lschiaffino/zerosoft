@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
- * Qué versión sirve el servidor ahora; la pestaña la compara con la suya (AppUpdateBanner). Con `?locale=` suma qué
+ * Qué versión sirve el servidor ahora; la verificación de deploys la compara con el commit esperado. Con `?locale=` suma qué
  * trae (los títulos de lo último del changelog público, en ese idioma).
  */
 export async function GET(req: Request) {
