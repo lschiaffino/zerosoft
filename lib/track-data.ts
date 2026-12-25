@@ -51,6 +51,7 @@ import { normalizeIssueLabels, parseIssueLabels, projectWorkspaceId } from './tr
 import { notifyTrackEvent } from './track-events';
 import { cycleChanges, emitCycleEvent, type TrackEventsOpt } from './track-flow-events';
 import { currentTrackViewer, projectVisibleTo, trackEventAudience, trackVisibleExpr, trackVisibleSql } from './track-access';
+import { nfc } from './track-search-text';
 import { ISSUE_CUSTOMERS_SQL, ISSUE_REVENUE_SQL, issueOrderBy, issueSearchClause, issueSearchRank, labelIdLike, type IssueSort } from './track-views';
 import { activeCycle, defaultIssueStatus } from './track-tasks';
 import { BLOCKING_SQL, focusOrderSql, focusSql } from './track-focus';
@@ -151,6 +152,8 @@ export interface ListIssuesOptions {
   cycleId?: string | string[];
   labelIds?: string | string[];
   q?: string;
+  /** Con `q`: tolerar un error de tipeo por palabra (lib/track-views issueSearchClause). Solo Track › Search. */
+  fuzzyQ?: boolean;
   dueAfter?: string;
   dueBefore?: string;
   /** Filtro avanzado (reglas con AND/OR, lib/track-filter). */
@@ -264,8 +267,9 @@ function slugify(input: string): string {
 
 function blocksToJson(value: unknown): string {
   if (value == null) return '[]';
-  if (typeof value === 'string') return value;
-  return JSON.stringify(value);
+  // En forma compuesta (NFC), como el título y los comentarios: la búsqueda encuentra "ó" escrita como "o" + acento.
+  if (typeof value === 'string') return nfc(value);
+  return nfc(JSON.stringify(value));
 }
 
 function toArray<T>(value: T | T[] | undefined): T[] | undefined {
@@ -1243,7 +1247,7 @@ export async function allIssuesWhere(
     args.push(options.dueBefore);
   }
   // Título, identificador, descripción y comentarios; % y _ se buscan literales.
-  const search = issueSearchClause(options.q);
+  const search = issueSearchClause(options.q, { fuzzy: options.fuzzyQ });
   if (search) {
     where.push(search.sql);
     args.push(...search.args);
@@ -1307,7 +1311,7 @@ export async function listAllIssues(
   const focus = options.groupBy === 'focus' ? `${focusOrderSql(options.today)}, ` : '';
 
   // Con texto, como Linear: el ID exacto primero, después los que empiezan con ese ID y después por título.
-  const rank = issueSearchRank(options.q);
+  const rank = issueSearchRank(options.q, { fuzzy: options.fuzzyQ });
   const rows = (await db
     .prepare(
       `${issueSelect(`WHERE ${whereSql}`)} ORDER BY ${rank.sql}${focus}${orderBy} LIMIT ? OFFSET ?`,
@@ -1675,7 +1679,7 @@ export async function createIssue(
           id,
           projectId,
           identifier,
-          payload.title?.trim() ?? '',
+          nfc(payload.title?.trim() ?? ''),
           blocksToJson(payload.description),
           statusId,
           payload.priority ?? 'none',
@@ -1793,10 +1797,10 @@ export async function updateIssue(
   let oldStatusName = existing.status_name ?? '';
   let newStatusName = existing.status_name ?? '';
 
-  if (payload.title !== undefined && payload.title.trim() !== existing.title) {
+  if (payload.title !== undefined && nfc(payload.title.trim()) !== existing.title) {
     fields.push('title = ?');
-    args.push(payload.title.trim());
-    activities.push({ type: 'title_change', meta: { from: existing.title, to: payload.title.trim() } });
+    args.push(nfc(payload.title.trim()));
+    activities.push({ type: 'title_change', meta: { from: existing.title, to: nfc(payload.title.trim()) } });
   }
   if (payload.description !== undefined && blocksToJson(payload.description) !== existing.description) {
     fields.push('description = ?');
@@ -2565,7 +2569,7 @@ export async function createIssueComment(
     .prepare(
       'INSERT INTO track_issue_comments (id, issue_id, user_id, body, created_at, parent_id, anchor_text) VALUES (?, ?, ?, ?, ?, ?, ?)',
     )
-    .run(id, issueId, userId, payload.body.trim(), nowIso(), parentId, parentId ? null : (payload.anchor?.replace(/\s+/g, ' ').trim() || null));
+    .run(id, issueId, userId, nfc(payload.body.trim()), nowIso(), parentId, parentId ? null : (payload.anchor?.replace(/\s+/g, ' ').trim() || null));
   // Responder reabre el hilo si estaba resuelto.
   if (parentId) {
     await db.prepare('UPDATE track_issue_comments SET resolved_at = NULL, resolved_by = NULL WHERE id = ?').run(parentId);
@@ -2632,7 +2636,7 @@ export async function updateIssueComment(
   const own = await ownComment(issueId, commentId, userId);
   if (!own.ok) return own;
   const db = getDb();
-  const body = payload.body.trim();
+  const body = nfc(payload.body.trim());
   const edited = await db
     .prepare('UPDATE track_issue_comments SET body = ?, updated_at = ? WHERE id = ? AND body != ?')
     .run(body, nowIso(), commentId, body);

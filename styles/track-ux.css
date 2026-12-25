@@ -1397,6 +1397,14 @@ a.track-issue-link .track-status-glyph {
   border: 0;
 }
 
+/* A 640px o menos las tablas fijan la primera celda con el fondo de la página (.table-wrap … :first-child,
+   más específica). La lista de issues no scrollea de costado: esa celda (la casilla) queda con el fondo de la
+   fila; si no, en Retro (página gris, filas blancas) se veía un cuadrado gris en cada fila. */
+.table-wrap.track-table-wrap.is-linear > .track-table :is(th, td):first-child {
+  position: static;
+  background: transparent;
+}
+
 .track-table-wrap.is-linear .track-col-select {
   order: 0;
   flex: 0 0 16px;
