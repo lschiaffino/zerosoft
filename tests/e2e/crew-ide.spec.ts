@@ -138,6 +138,72 @@ test('con un workspace listo abierto, la red queda quieta (sin pedidos de fondo)
   expect(seen, seen.join('\n')).toEqual([]);
 });
 
+test('workspace desde un issue de GitHub o de Track: nombre y pedido salen del issue, se manda al agente una vez', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+
+  // GitHub: elegir #12 en el diálogo da el nombre; el workspace muestra el issue y la barra para mandarlo.
+  await page.goto('/en/app/crew?new=1', { waitUntil: 'domcontentloaded' });
+  const dialog = page.getByTestId('crew-ws-dialog');
+  await expect(dialog).toBeVisible({ timeout: 90_000 });
+  await page.getByTestId('crew-ws-repo').selectOption('acme/web');
+  await page.getByTestId('crew-ws-gh-open').click();
+  await page.getByTestId('crew-gh-issue').and(page.locator('[data-number="12"]')).click();
+  await expect(page.getByTestId('crew-ws-gh-linked')).toHaveAttribute('data-number', '12');
+  await expect(page.getByTestId('crew-ws-name')).toHaveValue(/^#12 /);
+  await page.getByTestId('crew-ws-agent').selectOption('claude-code');
+  await page.getByTestId('crew-ws-create').click();
+  await expect(dialog).toBeHidden({ timeout: 90_000 });
+  const r = page.getByTestId('crew-ws-row').filter({ hasText: '#12' }).first();
+  const id = (await r.getAttribute('data-ws'))!;
+  await expect(row(page, id)).toHaveAttribute('data-status', 'idle', { timeout: 30_000 });
+  await expect(view(page, id).getByTestId('crew-ws-issue')).toHaveAttribute('href', 'https://github.com/acme/web/issues/12');
+  const agent = view(page, id).locator('[data-testid="crew-term"][data-kind="agent"]');
+  await expect(agent).toContainText('Claude Code', { timeout: 30_000 });
+  const seed = view(page, id).getByTestId('crew-ws-seed');
+  await expect(seed).toBeVisible();
+  await seed.getByTestId('crew-ws-seed-send').click();
+  await expect(seed).toBeHidden({ timeout: 15_000 });
+  await expect(agent).toContainText('Done.', { timeout: 15_000 });
+  const got = await ok<{ workspace: { ghIssue: number; seedPrompt: string } }>(page.request.get(`/api/crew/workspaces/${id}`));
+  expect(got.workspace.ghIssue).toBe(12);
+  expect(got.workspace.seedPrompt).toBe('');
+  // Al volver, la barra ya no está (se mandó una vez).
+  await page.goto(`/en/app/crew?w=${id}`, { waitUntil: 'domcontentloaded' });
+  await expect(view(page, id).getByTestId('crew-ws-branch')).toBeVisible();
+  await expect(view(page, id).getByTestId('crew-ws-seed')).toHaveCount(0);
+
+  // Track: el link del issue abre el diálogo lleno; descartar el pedido también lo vacía.
+  const project = await ok<{ id: string }>(page.request.post('/api/track/projects', { data: { name: `Crew ws ${uid()}` } }));
+  const title = `Fix the logout flow ${uid()}`;
+  const created = await ok<{ id: string }>(page.request.post(`/api/track/projects/${project.id}/issues`, { data: { title } }));
+  const issue = await ok<{ identifier: string }>(page.request.get(`/api/track/issues/${created.id}`));
+  await page.goto(`/en/app/crew?new=1&issue=${issue.identifier}`, { waitUntil: 'domcontentloaded' });
+  await expect(dialog).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByTestId('crew-ws-from-issue')).toContainText(issue.identifier);
+  await expect(page.getByTestId('crew-ws-name')).toHaveValue(new RegExp(issue.identifier));
+  await page.getByTestId('crew-ws-agent').selectOption('claude-code');
+  await page.getByTestId('crew-ws-create').click();
+  await expect(dialog).toBeHidden({ timeout: 90_000 });
+  await expect(page).not.toHaveURL(/issue=/);
+  const tr = page.getByTestId('crew-ws-row').filter({ hasText: issue.identifier }).first();
+  const tid = (await tr.getAttribute('data-ws'))!;
+  await expect(row(page, tid)).toHaveAttribute('data-status', 'idle', { timeout: 30_000 });
+  const tseed = view(page, tid).getByTestId('crew-ws-seed');
+  await expect(tseed).toBeVisible();
+  await tseed.getByTestId('crew-ws-seed-dismiss').click();
+  await expect(tseed).toBeHidden({ timeout: 15_000 });
+  const tgot = await ok<{ workspace: { trackIssueId: string; seedPrompt: string } }>(page.request.get(`/api/crew/workspaces/${tid}`));
+  expect(tgot.workspace.trackIssueId).toBe(created.id);
+  expect(tgot.workspace.seedPrompt).toBe('');
+  // El issue de Track no es de otro: uno que no existe no deja crear.
+  const bad = await page.request.post('/api/crew/workspaces', { data: { repo: 'acme/web', trackIssueId: 'NOPE-999999' } });
+  expect(bad.status()).toBe(404);
+  // GitHub y Track a la vez, no.
+  const both = await page.request.post('/api/crew/workspaces', { data: { repo: 'acme/web', trackIssueId: created.id, githubIssue: 12 } });
+  expect(both.status()).toBe(400);
+});
+
 test('paneles divididos: dividir, escribir en las dos terminales, arrastrar una pestaña, cambiar el tamaño y que quede guardado', async ({ page }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);

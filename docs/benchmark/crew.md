@@ -199,6 +199,19 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   abrirse un PR o al fallar un check del repo; acá todavía no hay disparadores de GitHub en Flow. Falta: esos
   disparadores, esperar a que la tarea termine dentro del flow y arrancar desde un issue de Track por id.
 
+### 2026-12-25: workspace desde un issue de GitHub o de Track
+
+Como en Orca, donde un worktree nuevo se abre desde un issue de GitHub o de Linear y el agente arranca con el issue
+como pedido. En el diálogo de workspace nuevo, "Desde un issue de GitHub" abre la misma lista de la tarea (los
+abiertos del repo, con búsqueda o por número); el issue elegido da el nombre (y la rama), y desde Track el menú del
+issue tiene "Abrir un workspace de Crew" (`/app/crew?new=1&issue=<id>`). El servidor vuelve a leer el issue de GitHub
+con el token de la persona (que exista en el repo y lo vea) y el de Track solo si quien crea lo ve; el issue de Track
+pasa a en curso como con una tarea. El pedido armado desde el issue queda guardado en el workspace hasta que la
+persona lo manda al agente con un botón (cuando el agente ya arrancó en su terminal) o lo descarta: no se tipea solo
+en la terminal antes de que el agente esté listo. El PR del workspace lleva `Fixes #n` o el cierre del issue de Track.
+Base: una columna `gh_issue` y una `seed_prompt`; dos escrituras como mucho (al crear y al mandar o descartar el
+pedido). Diferencia con Orca: Orca manda el issue al agente solo al abrir el worktree; acá hace falta un clic.
+
 ### 2026-12-25: aviso fuera de la página cuando el agente de un workspace te espera
 
 Como en Orca, que avisa con una notificación del sistema cuando un agente termina o te pide algo. Cuando el agente de
@@ -218,7 +231,8 @@ la VM que avise al servidor).
 2. ~~Notas en líneas del diff que vuelven al agente~~ (hecho el 2026-12-17). Pendiente: rangos de líneas.
 3. ~~Checks en rojo y comentarios del review al agente~~ (hecho el 2026-12-18). Pendiente: dispararlo solo al
    fallar un check y esconder los hilos resueltos.
-4. ~~Arrancar una tarea desde un issue de GitHub o de Track~~ (Track desde el 2026-12-15, GitHub el 2026-12-20).
+4. ~~Arrancar una tarea desde un issue de GitHub o de Track~~ (Track desde el 2026-12-15, GitHub el 2026-12-20,
+   workspaces el 2026-12-25).
    Pendiente: arrancar desde un comentario en el issue (va con los bots, punto 13).
 5. ~~Aviso cuando termina o te necesita~~ (hecho el 2026-12-19: bandeja de la suite y push del navegador; en
    workspaces el 2026-12-25, con la pestaña abierta). Pendiente: con la pestaña cerrada (hooks del agente en la VM) y

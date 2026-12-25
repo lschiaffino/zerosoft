@@ -303,6 +303,12 @@
 .cw-wsbar-meta .cw-mono { font-size: 0.75rem; }
 .cw-wsbar-actions { display: flex; gap: 2px; }
 .cw-login-hint { margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--line); }
+/* El workspace salió de un issue: el pedido espera a que lo mandes al agente. */
+.cw-seed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--bg-soft); }
+.cw-seed-text { margin: 0; flex: 1 1 260px; min-width: 0; font-size: 13px; }
+.cw-seed-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.cw-seed-actions .btn { min-height: 40px; }
+.cw-seed .ui-error { flex-basis: 100%; margin: 0; }
 
 /* Paneles */
 .cw-panes { flex: 1; display: flex; min-height: 0; min-width: 0; }

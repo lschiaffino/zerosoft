@@ -67,6 +67,18 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'issue-copy',
+      area: 'issues',
+      label: { en: 'Make a copy of an issue', es: 'Hacer una copia de un issue', pt: 'Fazer uma cópia de um issue' },
+      detail: {
+        en: '"Make a copy…" in the issue menu and in ⌘K opens the new issue form with the title, description, team, priority, assignee, labels, project and estimate of the original. It does not copy the due date, cycle, comments or sub-issues.',
+        es: '"Hacer una copia…" en el menú del issue y en ⌘K abre el formulario de issue nuevo con el título, la descripción, el team, la prioridad, el asignado, los labels, el project y la estimación del original. No copia la fecha de entrega, el cycle, los comentarios ni los sub-issues.',
+        pt: '"Fazer uma cópia…" no menu do issue e no ⌘K abre o formulário de issue novo com o título, a descrição, o team, a prioridade, o responsável, os labels, o project e a estimativa do original. Não copia a data de entrega, o cycle, os comentários nem os sub-issues.',
+      },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
       id: 'project-templates',
       area: 'issues',
       label: { en: 'Project templates', es: 'Templates de proyectos', pt: 'Templates de projetos' },

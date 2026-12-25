@@ -132,7 +132,9 @@ test('Lines: quien cubre ve la línea como la organiza su dueña, solo para leer
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(INBOX, { waitUntil: 'networkidle' });
-    await expect(page.getByText(`Beta ${tag}`).first()).toBeVisible({ timeout: FIRST });
+    // La lista de chats (el panel de la derecha muestra "Lo primero" con los mismos chats: no cuenta).
+    const chatList = page.getByRole('region', { name: 'Chats and groups', exact: true });
+    await expect(chatList.getByText(`Beta ${tag}`).first()).toBeVisible({ timeout: FIRST });
     const enter = page.getByTestId('lines-cover-enter');
     await expect(enter).toBeVisible();
     await expect(enter).toContainText(ws.ana.name);
@@ -151,8 +153,8 @@ test('Lines: quien cubre ve la línea como la organiza su dueña, solo para leer
     await expect(anaList).toHaveText(`Activos ${tag}`);
     await anaList.click();
     await expect(anaList).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByText(`Beta ${tag}`)).toHaveCount(0);
-    await expect(page.getByText(`Alfa ${tag}`).first()).toBeVisible();
+    await expect(chatList.getByText(`Beta ${tag}`)).toHaveCount(0);
+    await expect(chatList.getByText(`Alfa ${tag}`).first()).toBeVisible();
     await shot(page, 'lines-cover-list-1280');
 
     // Solo lectura: se copia a las listas propias; la de Ana queda igual y sigue siendo solo suya.
@@ -165,14 +167,14 @@ test('Lines: quien cubre ve la línea como la organiza su dueña, solo para leer
 
     // La carpeta de Ana: el chat que ella guardó ahí.
     await page.getByTestId('lines-cover-all').click();
-    await expect(page.getByText(`Beta ${tag}`).first()).toBeVisible();
+    await expect(chatList.getByText(`Beta ${tag}`).first()).toBeVisible();
     const anaFolder = cover.getByTestId('lines-cover-folder');
     await expect(anaFolder).toHaveCount(1);
     await expect(anaFolder).toContainText(`Al día ${tag}`);
     await anaFolder.click();
     await expect(anaFolder).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByText(`Beta ${tag}`)).toHaveCount(0);
-    await expect(page.getByText(`Alfa ${tag}`).first()).toBeVisible();
+    await expect(chatList.getByText(`Beta ${tag}`)).toHaveCount(0);
+    await expect(chatList.getByText(`Alfa ${tag}`).first()).toBeVisible();
     // Para Beto el chat sigue sin carpeta: lo de Ana no pasó a ser suyo.
     expect((await sql('SELECT COUNT(*) AS c FROM groups_chat_folders WHERE person_id = ?', [ws.beto.id]))[0].c).toBe(0);
 
@@ -184,7 +186,7 @@ test('Lines: quien cubre ve la línea como la organiza su dueña, solo para leer
     await page.keyboard.press('Enter');
     await expect(cover).toHaveCount(0);
     await expect(enter).toBeVisible();
-    await expect(page.getByText(`Beta ${tag}`).first()).toBeVisible();
+    await expect(chatList.getByText(`Beta ${tag}`).first()).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Saved lists' }).getByRole('link', { name: `Activos ${tag}`, exact: true })).toBeVisible();
     await page.reload({ waitUntil: 'networkidle' });
     await expect(enter).toBeVisible({ timeout: 30_000 });

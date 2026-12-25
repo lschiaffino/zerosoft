@@ -285,6 +285,27 @@ describe('Crew: workspaces', () => {
     await expect(ownWorkspace(member, other.id)).rejects.toThrow('not_found');
   });
 
+  it('desde un issue de GitHub: nombre y pedido salen del issue, el pedido se vacía una vez; con terminal sola, sin pedido', async () => {
+    const w = await workspaceWithMember('crew-ws-issue');
+    const owner = crewActorOf(asOwner(w.owner));
+    await createConnection(owner, { kind: 'github', token: 'fake-crew-wsi', repos: ['acme/web'] });
+    await expect(createWorkspace(owner, { repo: 'acme/web', ghIssue: 999 })).rejects.toThrow('gh_issue_not_found');
+    const ws = await createWorkspace(owner, { repo: 'acme/web', ghIssue: 12, agent: 'claude-code' });
+    expect(ws.ghIssue).toBe(12);
+    expect(ws.name).toMatch(/^#12 /);
+    expect(ws.seedPrompt).toContain('#12');
+    expect(ws.branch).toMatch(/^crew\/12-/);
+    // Un nombre escrito gana; con terminal sola no hay a quién mandarle el pedido.
+    const shell = await createWorkspace(owner, { repo: 'acme/web', ghIssue: 12, agent: 'shell', name: 'Mine' });
+    expect(shell).toMatchObject({ name: 'Mine', ghIssue: 12, seedPrompt: '' });
+    // Desde Track, el pedido lo arma la ruta.
+    const track = await createWorkspace(owner, { repo: 'acme/web', trackTitle: 'ENG-1 Fix it', trackPrompt: 'ENG-1: fix it' });
+    expect(track).toMatchObject({ name: 'ENG-1 Fix it', seedPrompt: 'ENG-1: fix it', ghIssue: null });
+    const sent = await updateWorkspace(owner, ws.id, { seedSent: true });
+    expect(sent.seedPrompt).toBe('');
+    expect(sent.ghIssue).toBe(12);
+  });
+
   it('aviso fuera de la página: solo con "lista o falló", uno mientras siga sin leer', async () => {
     const w = await workspaceWithMember('crew-ws-attn');
     const owner = crewActorOf(asOwner(w.owner));
