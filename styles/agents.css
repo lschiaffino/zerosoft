@@ -212,10 +212,11 @@
   border-radius: var(--radius-1);
 }
 
-.ag-chat-form { display: flex; gap: 12px; align-items: flex-end; padding: 10px 12px 10px 16px; border-top: 1px solid var(--line); }
+.ag-chat-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; padding: 10px 12px 10px 16px; border-top: 1px solid var(--line); }
 .ag-chat-form:focus-within { border-top-color: var(--ink); }
 .ag-chat-input {
-  flex: 1;
+  /* Con poco ancho (390 px) los botones bajan a su propia línea y el texto no queda en una columna angosta. */
+  flex: 1 1 14rem;
   min-width: 0;
   resize: none;
   border: 0;
@@ -231,7 +232,7 @@
   color: var(--ink);
 }
 .ag-chat-input::placeholder { color: var(--brand-gray-3); }
-.ag-chat-actions { display: flex; align-items: center; gap: 8px; }
+.ag-chat-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .ag-chat-disabled { margin: 0; padding: 14px 16px; border-top: 1px solid var(--line); font-size: 0.875rem; color: var(--brand-gray-2); background: var(--brand-enamel); }
 .ag-chat-handed { margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 0.8125rem; }
 .ag-msg-author { margin: 0 0 4px; }

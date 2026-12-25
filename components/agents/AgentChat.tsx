@@ -361,7 +361,7 @@ export default function AgentChat({
                 onSubmit={(formId, values, text) => void send(text, { id: formId, values })}
               />
             )}
-            {t.error && <p className="ui-error">{labels.error(t.error)}</p>}
+            {t.error && <p className="ui-error" role="alert">{labels.error(t.error)}</p>}
             {t.handoff && <p className="ui-help">{labels.handoff}</p>}
             {t.status === 'step_limit' && showTools && <p className="ui-help">{labels.stepLimit}</p>}
           </div>
