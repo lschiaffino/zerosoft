@@ -52,12 +52,15 @@ interface AccessRow {
   delete_level: string | null;
 }
 
-/**
- * Niveles que valen para esta persona si es member: su excepción o, campo por
- * campo, el de todos. Sin topar editar/borrar por lo que ve (eso lo hace
- * effectiveWriteLevel en lib/crm-record-access.ts). Una sola consulta.
- */
-export async function getPersonAccess(workspaceId: string, personId: string, db: Db = getDb()): Promise<PersonAccess> {
+/** Niveles de una persona por separado: su excepción (null = no tiene) y los de todos los members. */
+export interface PersonAccessParts {
+  visibility: AccessVisibility;
+  override: { edit: AccessWriteLevel | null; delete: AccessWriteLevel | null };
+  member: { edit: AccessWriteLevel; delete: AccessWriteLevel };
+}
+
+/** Una sola consulta: lo que ve la persona, su excepción para editar y borrar, y el nivel de todos. */
+export async function getPersonAccessParts(workspaceId: string, personId: string, db: Db = getDb()): Promise<PersonAccessParts> {
   const row = (await db
     .prepare(
       `SELECT s.member_visibility, s.member_edit, s.member_delete, a.visibility, a.edit_level, a.delete_level
@@ -68,8 +71,23 @@ export async function getPersonAccess(workspaceId: string, personId: string, db:
     .get(workspaceId, personId)) as AccessRow | undefined;
   return {
     visibility: visibilityOf(row?.visibility) ?? visibilityOf(row?.member_visibility) ?? 'all',
-    edit: writeLevelOf(row?.edit_level) ?? writeLevelOf(row?.member_edit) ?? 'all',
-    delete: writeLevelOf(row?.delete_level) ?? writeLevelOf(row?.member_delete) ?? 'all',
+    override: { edit: writeLevelOf(row?.edit_level), delete: writeLevelOf(row?.delete_level) },
+    member: { edit: writeLevelOf(row?.member_edit) ?? 'all', delete: writeLevelOf(row?.member_delete) ?? 'all' },
+  };
+}
+
+/**
+ * Niveles que valen para esta persona si es member: su excepción o, campo por
+ * campo, el de todos. Sin topar editar/borrar por lo que ve (eso lo hace
+ * effectiveWriteLevel en lib/crm-record-access.ts) ni mirar el nivel propio de
+ * cada objeto (writeScopeFor). Una sola consulta.
+ */
+export async function getPersonAccess(workspaceId: string, personId: string, db: Db = getDb()): Promise<PersonAccess> {
+  const parts = await getPersonAccessParts(workspaceId, personId, db);
+  return {
+    visibility: parts.visibility,
+    edit: parts.override.edit ?? parts.member.edit,
+    delete: parts.override.delete ?? parts.member.delete,
   };
 }
 
