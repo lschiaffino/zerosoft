@@ -15,9 +15,9 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   });
 }
 
-const patchSchema = z.object({ name: z.string().max(WS_LIMITS.name).optional(), archived: z.boolean().optional() });
+const patchSchema = z.object({ name: z.string().max(WS_LIMITS.name).optional(), archived: z.boolean().optional(), seedSent: z.literal(true).optional() });
 
-/** PATCH: renombrar, archivar (detiene la VM, los archivos quedan) o reabrir. */
+/** PATCH: renombrar, archivar (detiene la VM, los archivos quedan), reabrir o dar por mandado el pedido del issue. */
 export async function PATCH(req: NextRequest, ctx: Ctx) {
   return withCrew(async ({ actor }) => {
     const { id } = await ctx.params;
