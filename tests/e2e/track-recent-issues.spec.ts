@@ -66,9 +66,9 @@ test('los issues abiertos salen en Search, el último primero; se abren con tecl
   await expect(hits(page).nth(1)).toContainText(s.a.title);
   await shot(page, 'track-recent-1280');
 
-  // Volver a abrir el primero lo sube; no se repite.
+  // Volver a abrir el primero lo sube; no se repite. (El issue abre en su dirección con el identificador.)
   await hits(page).nth(1).click();
-  await expect(page).toHaveURL(new RegExp(`/app/track/issues/${s.a.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/app/track/issue/${s.a.identifier}/`));
   await page.goto('/en/app/track/search', { waitUntil: 'networkidle' });
   await expect(hits(page)).toHaveCount(2);
   await expect(hits(page).nth(0)).toContainText(s.a.title);
@@ -77,7 +77,7 @@ test('los issues abiertos salen en Search, el último primero; se abren con tecl
   await page.getByTestId('track-search-page').getByRole('searchbox').press('ArrowDown');
   await expect(hits(page).nth(0)).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(new RegExp(`/app/track/issues/${s.a.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/app/track/issue/${s.a.identifier}/`));
 
   // Al buscar, los vistos dejan lugar a los resultados.
   await page.goto(`/en/app/track/search?q=${s.tag}`, { waitUntil: 'networkidle' });
