@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { settle } from './responsive-audit';
 
 /**
  * Track › Search (como la búsqueda de Linear): issues por ID, título, descripción o comentarios, con el texto
@@ -10,6 +11,24 @@ const SHOTS = process.env.E2E_SHOTS_DIR;
 
 async function shot(page: Page, name: string) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+}
+
+const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+
+/** La página en los cinco aspectos, claro y oscuro: sin scroll lateral, y una captura de cada uno. */
+async function looks(page: Page, name: string, check?: (label: string) => Promise<void>) {
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const look of LOOKS) {
+      await page.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
+      await settle(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${look} ${scheme}`).toBeLessThanOrEqual(1);
+      await check?.(`${look} ${scheme}`);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}-${look}-${scheme}.png` });
+    }
+  }
+  await page.evaluate(() => document.documentElement.removeAttribute('data-look'));
+  await page.emulateMedia({ colorScheme: 'light' });
 }
 
 async function ok<T>(res: ReturnType<APIRequestContext['post']>): Promise<T> {
@@ -166,6 +185,71 @@ test.describe('Track: buscar issues por su texto', () => {
     await page.getByTestId('track-search').fill('migracion ñandu');
     await expect(page.locator('tr[data-issue-row]')).toHaveCount(1);
     await expect(page.locator(`tr[data-issue-key="${accented.id}"]`)).toBeVisible();
+  });
+
+  test('errores de tipeo: sin nada tal cual muestra los parecidos y lo dice; con resultados exactos no', async ({ page, request }) => {
+    const s = await seed(request);
+    const hits = page.getByTestId('track-search-hit');
+    const hit = (id: string) => page.locator(`[data-testid="track-search-hit"][href$="/app/track/issues/${id}"]`);
+    const run = async (q: string) => {
+      await page.goto(`/en/app/track/search?q=${encodeURIComponent(q)}`);
+      await expect(page.getByTestId('track-search-input')).toHaveValue(q);
+    };
+    // Dos letras al revés en una palabra del título: lo encuentra, lo marca como está escrito y avisa.
+    await run(`exportra ${s.word}`);
+    await expect(hits).toHaveCount(1);
+    await expect(hit(s.byTitle.id).locator('mark')).toHaveText('exportar');
+    await expect(page.getByTestId('track-search-fuzzy')).toContainText('one typo');
+    await shot(page, 'track-search-typo');
+    // Una letra de menos, en la descripción.
+    await run(`fatura ${s.word}`);
+    await expect(hits).toHaveCount(1);
+    await expect(hit(s.byBody.id).getByTestId('track-search-excerpt').locator('mark')).toHaveText('factura');
+    // Con resultados tal cual no hay aviso.
+    await run(`exportar ${s.word}`);
+    await expect(hits).toHaveCount(1);
+    await expect(page.getByTestId('track-search-fuzzy')).toHaveCount(0);
+    // Dos errores: nada, y el vacío explica la regla.
+    await run(`exprotra ${s.word}`);
+    await expect(hits).toHaveCount(0);
+    await expect(page.getByText(/can have one typo/)).toBeVisible();
+    // A 390 en oscuro el aviso entra sin scroll lateral.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await run(`exportra ${s.word}`);
+    await expect(page.getByTestId('track-search-fuzzy')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+    await shot(page, 'track-search-typo-390-dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.setViewportSize({ width: 1280, height: 720 });
+
+    // La búsqueda de una lista filtra tal cual, como en Linear.
+    await page.goto(`/en/app/track/team/${s.team.id}`);
+    await expect(page.locator(`[data-issue-key="${s.byTitle.id}"]`).first()).toBeVisible();
+    await page.getByTestId('track-search').fill(`exportra ${s.word}`);
+    await expect(page.locator('tr[data-issue-row]')).toHaveCount(0);
+  });
+
+  test('los cinco aspectos, claro y oscuro: resultados con su extracto marcado, a 1280 y a 390', async ({ page, request }) => {
+    test.setTimeout(180_000);
+    const s = await seed(request);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/en/app/track/search?q=${encodeURIComponent(s.word)}`);
+    await expect(page.getByTestId('track-search-hit')).toHaveCount(3);
+    const mark = page.getByTestId('track-search-hit').first().locator('mark');
+    // Lo marcado se distingue del texto de al lado en todos los aspectos (no queda del mismo color que el fondo).
+    const readable = async (label: string) => {
+      const c = await mark.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return { bg: cs.backgroundColor, fg: cs.color, weight: cs.fontWeight, deco: cs.textDecorationLine };
+      });
+      expect(c.fg, label).not.toBe(c.bg);
+      expect(c.bg !== 'rgba(0, 0, 0, 0)' || Number(c.weight) >= 600 || c.deco.includes('underline'), `${label} ${JSON.stringify(c)}`).toBeTruthy();
+    };
+    await looks(page, 'track-search-1280', readable);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId('track-search-hit')).toHaveCount(3);
+    await looks(page, 'track-search-390', readable);
   });
 
   test('/ abre Search desde una página sin lista, y en una lista sigue enfocando su búsqueda', async ({ page, request }) => {
