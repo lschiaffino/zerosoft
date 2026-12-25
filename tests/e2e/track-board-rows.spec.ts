@@ -143,7 +143,7 @@ test('las filas se pliegan, crear en una celda toma columna y fila, y la elecci�
   await expect(page.locator('[data-testid="track-board-column"]')).toHaveCount(s.statuses.length);
 });
 
-test('con páginas por cargar, cada fila dice su total real y "Load more" trae el resto', async ({ page, request }) => {
+test('con páginas por cargar, cada fila dice su total real y el pie de la lista trae el resto', async ({ page, request }) => {
   const s = await seed(request);
   // Dos más de prioridad baja: High 2, Low 3.
   for (const title of ['Tidy the logs', 'Archive old exports']) {
@@ -155,7 +155,8 @@ test('con páginas por cargar, cada fila dice su total real y "Load more" trae e
   await openWithRows(page, s.team);
 
   const totals: Record<string, string> = { high: '2', low: '3' };
-  const more = page.getByTestId('track-board-lanes-more');
+  // El pie de la lista ("Showing 2 of 5 · Load more"), el mismo del tablero sin filas.
+  const more = page.getByRole('button', { name: 'Load more' });
   await expect(more).toBeVisible();
   await expect(page.locator('.track-board-lanes .track-board-card')).toHaveCount(2);
   // Las filas a la vista ya muestran el total del servidor, no lo cargado.

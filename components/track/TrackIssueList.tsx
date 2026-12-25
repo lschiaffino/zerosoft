@@ -1202,7 +1202,6 @@ export default function TrackIssueList({
           }
           toggleLabel={(name: string) => tn('boardRowToggle', { name })}
           laneCounts={laneCounts}
-          more={pages.hasMore ? { label: t('project.loadMore'), onClick: () => void pages.loadMore() } : undefined}
         />
       );
     }

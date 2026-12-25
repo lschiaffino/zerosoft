@@ -17,8 +17,6 @@ interface BoardLanesProps extends Omit<BoardProps, 'lane'> {
   toggleLabel: (name: string) => string;
   /** Total real de cada fila en el servidor (clave de la fila), cuando faltan páginas por cargar. */
   laneCounts?: Record<string, number>;
-  /** Faltan páginas: el botón que trae la siguiente (las filas y celdas se completan). */
-  more?: { label: string; onClick: () => void };
 }
 
 /**
@@ -26,9 +24,9 @@ interface BoardLanesProps extends Omit<BoardProps, 'lane'> {
  * una fila por asignado, prioridad, cycle, project, team o estado. Los encabezados de columna van una vez,
  * arriba; cada fila se pliega. Arrastrar una tarjeta a la celda de otra fila cambia las dos cosas (TrackIssueDnd
  * lee data-track-lane). Las filas salen de los issues ya cargados; con páginas por cargar, la cuenta de cada fila es el total real
- * (laneCounts) y al pie hay un botón que trae la página siguiente.
+ * (laneCounts); el pie de la lista ("Showing N of M · Load more") trae la página siguiente.
  */
-export default function BoardLanes({ rowsBy, laneName, toggleLabel, laneCounts, more, ...board }: BoardLanesProps) {
+export default function BoardLanes({ rowsBy, laneName, toggleLabel, laneCounts, ...board }: BoardLanesProps) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const lanes = groupIssues(board.issues, rowsBy, { statuses: board.statuses, projectNames: board.projectNames }).filter((l) => l.issues.length > 0);
   const toggle = (key: string) =>
@@ -76,11 +74,6 @@ export default function BoardLanes({ rowsBy, laneName, toggleLabel, laneCounts, 
             </section>
           );
         })}
-        {more && (
-          <button type="button" className="btn btn-sm btn-ghost track-board-more track-board-lanes-more" onClick={more.onClick} data-testid="track-board-lanes-more">
-            {more.label}
-          </button>
-        )}
       </div>
     </div>
   );
