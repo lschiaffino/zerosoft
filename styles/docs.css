@@ -160,6 +160,8 @@
 
 /* Soltar: arriba/abajo reordena (filete), al centro anida (borde). */
 .docs-tree-row.drop.drop-inside { box-shadow: inset 0 0 0 2px var(--ink); }
+/* Una fila de subpágina arrastrada desde el editor: soltarla acá muda la subpágina a esta página. */
+.docs-tree-row.block-drop { box-shadow: inset 0 0 0 2px var(--ink); }
 .docs-tree-row.drop.drop-before::after,
 .docs-tree-row.drop.drop-after::after {
   content: '';
