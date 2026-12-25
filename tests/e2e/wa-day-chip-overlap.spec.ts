@@ -3,6 +3,7 @@ import path from 'path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { waLinkIp } from './helpers/wa-link';
+import { switchLook } from './helpers/look';
 
 /**
  * La fecha fija de arriba ("Hoy", "Ayer", una fecha) no se monta sobre la hora de un mensaje al desplazar en el
@@ -216,7 +217,7 @@ for (const app of ['lines', 'inbox'] as const) {
     const errors = watchErrors(page);
     try {
       for (const v of VIEWS) {
-        expect((await request.put('/api/profile/look', { data: { look: v.look } })).ok()).toBe(true);
+        await switchLook(page, v.look, request);
         expect((await request.put('/api/chat-style', { data: { style: v.style } })).ok()).toBe(true);
         await page.setViewportSize({ width: v.width, height: v.width < 500 ? 760 : 800 });
         await page.context().addCookies([{ name: 'zs_theme', value: v.theme, url: baseURL! }]);

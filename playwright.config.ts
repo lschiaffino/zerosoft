@@ -40,6 +40,8 @@ export default defineConfig({
   // qué test estaba corriendo.
   reporter: process.env.CI ? [['list'], ['json', { outputFile: `e2e-results/results-${process.env.E2E_SHARD ?? '0'}.json` }]] : 'list',
   workers: 1,
+  // Antes de los tests, con el servidor ya arriba: apaga lo que tapa clics entre specs (tests/e2e/global-setup.ts).
+  globalSetup: './tests/e2e/global-setup.ts',
   // Inestables en cuarentena (tests/e2e/quarantine.json): en CI corren en un job aparte que no bloquea.
   ...quarantineFilter(),
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure' },

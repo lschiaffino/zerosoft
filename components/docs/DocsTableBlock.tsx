@@ -1,23 +1,28 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ClipboardEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { useRouter } from '@/i18n/navigation';
 import { DOCS_COLOR_NAMES, type DocsBlock } from '@/lib/docs-types';
 import { getSelectionOffsets, isCaretOnEdgeLine, setCaretOffset, setSelectionOffsets } from '@/lib/docs-caret';
 import {
+  applyColor,
   getLinkAt,
   htmlToFlatText,
   insertTextAtOffset,
   isRangeFullyMarked,
   removeHtmlRange,
   serializeEditable,
+  splitHtmlAt,
   toggleMark,
   unwrapLink,
   wrapLink,
   type DocsMarkTag,
 } from '@/lib/docs-richtext';
 import { htmlRows, plainCellToHtml } from '@/lib/docs-table-cells';
+import { isPageLinkId, pageLinkHref, pageLinkHtml, type PageLinkCandidate } from '@/lib/docs-page-links';
+import MentionPopover from './MentionPopover';
 import DocsGlyph from './DocsGlyphs';
 import {
   clampColWidth,
@@ -68,6 +73,7 @@ function TableCell({
   value,
   cellKey,
   label,
+  locale,
   readOnly,
   onInput,
   onKeyDown,
@@ -78,6 +84,7 @@ function TableCell({
   value: string;
   cellKey: string;
   label: string;
+  locale: string;
   readOnly?: boolean;
   onInput: (html: string) => void;
   onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => void;
@@ -91,7 +98,14 @@ function TableCell({
     if (!el || serializeEditable(el) === value) return;
     // Un salto de línea al final no se ve sin algo detrás: va un <br> centinela (no es parte del texto).
     el.innerHTML = value.endsWith('\n') ? `${value}<br data-sentinel>` : value;
-  }, [value]);
+    // Links a página: atómicos (el cursor no entra, Backspace los borra enteros) y con el href del idioma.
+    el.querySelectorAll<HTMLAnchorElement>('a[data-page]').forEach((a) => {
+      const id = a.getAttribute('data-page') ?? '';
+      if (!isPageLinkId(id)) return;
+      a.contentEditable = 'false';
+      a.href = `/${locale}${pageLinkHref(id, a.getAttribute('data-row'))}`;
+    });
+  }, [value, locale]);
   return (
     <div
       ref={ref}
@@ -154,6 +168,7 @@ export default function DocsTableBlock({
   onChange,
   onKeyDown,
   onFocus,
+  pageLinks,
 }: {
   block: DocsBlock;
   index: number;
@@ -162,8 +177,12 @@ export default function DocsTableBlock({
   onChange: (index: number, patch: Partial<DocsBlock>) => void;
   onKeyDown: (index: number, e: KeyboardEvent<HTMLElement>) => void;
   onFocus: (index: number) => void;
+  /** `[[` en una celda linkea una página (solo en páginas de Docs). */
+  pageLinks?: boolean;
 }) {
   const t = useTranslations('docs');
+  const locale = useLocale();
+  const router = useRouter();
   const rootRef = useRef<HTMLDivElement | null>(null);
   // El editor trabaja siempre con celdas en HTML-lite. Una tabla vieja (texto plano) se muestra convertida
   // y se guarda en el formato nuevo con el primer cambio (`cells: 'html'` va en cada guardado de filas).
@@ -334,6 +353,50 @@ export default function DocsTableBlock({
     next[r][c] = html;
     change({ rows: next });
   };
+  // `[[` en una celda: el buscador de páginas, como en el texto de un bloque.
+  const [mention, setMention] = useState<{ r: number; c: number; query: string; start: number; end: number; style: CSSProperties } | null>(null);
+  const onCellInput = (r: number, c: number, html: string) => {
+    setCell(r, c, html);
+    if (!pageLinks || readOnly) return;
+    const el = cellAt(r, c);
+    const caret = el ? getSelectionOffsets(el) : null;
+    const match = caret && caret.start === caret.end ? htmlToFlatText(html).slice(0, caret.end).match(/\[\[([^\][]*)$/) : null;
+    if (!el || !caret || !match) return setMention(null);
+    // Debajo del cursor (o arriba si no hay lugar), sin salirse de la pantalla.
+    const sel = window.getSelection();
+    let rect = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
+    if (!rect || (rect.width === 0 && rect.height === 0)) rect = el.getBoundingClientRect();
+    const width = Math.min(260, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    const below = window.innerHeight - rect.bottom - 8;
+    const style: CSSProperties =
+      below >= 280 || below >= rect.top - 8
+        ? { position: 'fixed', left, top: rect.bottom + 6, width, maxHeight: Math.max(120, below - 6) }
+        : { position: 'fixed', left, bottom: window.innerHeight - rect.top + 6, width, maxHeight: Math.max(120, rect.top - 14) };
+    setMention({ r, c, query: match[1], start: caret.end - match[0].length, end: caret.end, style });
+  };
+  const mentionOpen = mention !== null;
+  useEffect(() => {
+    if (!mentionOpen) return;
+    // Un clic fuera del buscador lo cierra (el clic en un resultado no saca el foco de la celda).
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement | null)?.closest?.('.docs-mention-popover')) setMention(null);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [mentionOpen]);
+  const onSelectMention = (page: PageLinkCandidate) => {
+    const m = mention;
+    setMention(null);
+    if (!m) return;
+    const html = rows[m.r]?.[m.c] ?? '';
+    const title = page.title || t('untitled');
+    // Se borra el `[[texto` tipeado y va el link (el título escapado) más un espacio para seguir afuera.
+    const [before, after] = splitHtmlAt(removeHtmlRange(html, m.start, m.end), m.start);
+    const at = m.start + title.length + 1;
+    pendingSel.current = { r: m.r, c: m.c, start: at, end: at };
+    setCell(m.r, m.c, `${before}${pageLinkHtml(page.id, title, page.row_id)} ${after}`);
+  };
   /** Marca (negrita, cursiva…) sobre un tramo de una celda; la selección queda donde estaba. */
   const applyMark = (r: number, c: number, start: number, end: number, tag: DocsMarkTag) => {
     if (end <= start) return;
@@ -343,6 +406,15 @@ export default function DocsTableBlock({
     pendingSel.current = { r, c, start, end };
     setCell(r, c, next);
   };
+  // Color del texto seleccionado (o de su fondo): los mismos tonos que en el texto de un bloque.
+  const applyCellColor = (r: number, c: number, start: number, end: number, color: string | null) => {
+    if (end <= start) return;
+    const html = rows[r]?.[c] ?? '';
+    const next = applyColor(html, start, end, color);
+    pendingSel.current = { r, c, start, end };
+    if (next !== html) setCell(r, c, next);
+  };
+  const [colorOpen, setColorOpen] = useState(false);
   // Barra de formato: aparece con texto seleccionado dentro de una celda.
   const [fmt, setFmt] = useState<{ r: number; c: number; start: number; end: number; top: number; left: number } | null>(null);
   // Cuadro del link (Cmd+K o el botón de la barra): guarda el tramo, porque el foco pasa al campo.
@@ -380,6 +452,28 @@ export default function DocsTableBlock({
       window.removeEventListener('resize', update);
     };
   }, [readOnly, linkOpen]);
+  const fmtOpen = fmt !== null;
+  useEffect(() => {
+    if (!fmtOpen) setColorOpen(false);
+  }, [fmtOpen]);
+  useEffect(() => {
+    if (!colorOpen) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setColorOpen(false);
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement | null)?.closest?.('.docs-table-format')) setColorOpen(false);
+    };
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('pointerdown', onDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('pointerdown', onDown, true);
+    };
+  }, [colorOpen]);
   const openLink = (at: { r: number; c: number; start: number; end: number; top: number; left: number }) => {
     const html = rows[at.r]?.[at.c] ?? '';
     setFmt(null);
@@ -740,16 +834,27 @@ export default function DocsTableBlock({
                         cellKey={`${r}:${c}`}
                         label={t('editor.table.cell', { row: r + 1, col: c + 1 })}
                         readOnly={readOnly}
-                        onInput={(html) => setCell(r, c, html)}
+                        locale={locale}
+                        onInput={(html) => onCellInput(r, c, html)}
                         onKeyDown={(e) => onCellKey(e, r, c)}
                         onPaste={(e) => onCellPaste(e, r, c)}
                         onFocus={() => {
                           setActive([r, c]);
                           onFocus(index);
+                          if (mention && (mention.r !== r || mention.c !== c)) setMention(null);
                         }}
                         onClick={(e) => {
-                          // Un link de la celda se abre con Cmd o Ctrl+clic (un clic solo pone el cursor).
                           const a = (e.target as HTMLElement).closest('a');
+                          // Un link a página navega (con Cmd o Ctrl, en otra pestaña), como en el texto de un bloque.
+                          const pageId = a?.getAttribute('data-page');
+                          if (a && pageId && isPageLinkId(pageId)) {
+                            e.preventDefault();
+                            const href = pageLinkHref(pageId, a.getAttribute('data-row'));
+                            if (e.metaKey || e.ctrlKey) window.open(`/${locale}${href}`, '_blank', 'noopener');
+                            else router.push(href);
+                            return;
+                          }
+                          // Un link de la celda se abre con Cmd o Ctrl+clic (un clic solo pone el cursor).
                           if (!a || !(e.metaKey || e.ctrlKey)) return;
                           e.preventDefault();
                           window.open(a.getAttribute('href') ?? '', '_blank', 'noopener,noreferrer');
@@ -978,6 +1083,17 @@ export default function DocsTableBlock({
           )}
         </div>
       )}
+      {mention &&
+        createPortal(
+          <MentionPopover
+            query={mention.query}
+            style={mention.style}
+            onSelect={onSelectMention}
+            labels={{ create: (q) => t('mentions.createPage', { title: q }), empty: t('mentions.noPages') }}
+            onClose={() => setMention(null)}
+          />,
+          document.body,
+        )}
       {fmt &&
         !link &&
         // Portal a body: un ancestro con transform rompería el position: fixed.
@@ -1009,6 +1125,62 @@ export default function DocsTableBlock({
                 </button>
               );
             })}
+            <span className="docs-format-menu-wrap">
+              <button
+                type="button"
+                className="docs-format-btn"
+                title={t('editor.format.color')}
+                aria-label={t('editor.format.color')}
+                aria-haspopup="menu"
+                aria-expanded={colorOpen}
+                data-testid="docs-table-format-color"
+                onClick={() => setColorOpen((v) => !v)}
+              >
+                <span className="docs-format-color-a">A</span>
+              </button>
+              {colorOpen && (
+                <span className="docs-format-menu docs-bmenu-colors" role="menu" aria-label={t('editor.format.color')} data-testid="docs-table-format-colors">
+                  <span className="docs-command-title">{t('editor.colors.text')}</span>
+                  {([null, ...DOCS_COLOR_NAMES] as Array<string | null>).map((c) => (
+                    <button
+                      key={c ?? 'default'}
+                      type="button"
+                      role="menuitem"
+                      className="docs-bmenu-item"
+                      data-testid={`docs-table-color-${c ?? 'default'}`}
+                      onClick={() => {
+                        setColorOpen(false);
+                        applyCellColor(fmt.r, fmt.c, fmt.start, fmt.end, c);
+                      }}
+                    >
+                      <span className="docs-color-swatch" data-color={c ?? 'default'} aria-hidden>
+                        A
+                      </span>
+                      {t(`editor.colors.${c ?? 'default'}`)}
+                    </button>
+                  ))}
+                  <span className="docs-command-title">{t('editor.colors.background')}</span>
+                  {DOCS_COLOR_NAMES.map((c) => (
+                    <button
+                      key={`${c}_bg`}
+                      type="button"
+                      role="menuitem"
+                      className="docs-bmenu-item"
+                      data-testid={`docs-table-color-${c}_bg`}
+                      onClick={() => {
+                        setColorOpen(false);
+                        applyCellColor(fmt.r, fmt.c, fmt.start, fmt.end, `${c}_bg`);
+                      }}
+                    >
+                      <span className="docs-color-swatch" data-color={`${c}_bg`} aria-hidden>
+                        A
+                      </span>
+                      {t(`editor.colors.bg_${c}`)}
+                    </button>
+                  ))}
+                </span>
+              )}
+            </span>
             <span className="docs-format-sep" aria-hidden />
             <button
               type="button"

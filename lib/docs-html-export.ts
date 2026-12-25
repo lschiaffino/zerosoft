@@ -1,4 +1,4 @@
-import type { DocsBlock } from './docs-types';
+import { DOCS_BLOCK_COLORS, type DocsBlock } from './docs-types';
 import { tableBgColor } from './docs-table-colors';
 import { blockIndent, listNumbers } from './docs-blocks';
 import { databaseTable } from './docs-database';
@@ -64,6 +64,7 @@ figure{margin:1em 0}img{max-width:100%;height:auto;border-radius:3px}figcaption{
 .toggle::before{content:"▸ ";color:var(--muted)}.file{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:6px 10px;margin:.3em 0;text-decoration:none}
 .equation{font-family:ui-monospace,Menlo,monospace;background:var(--soft);padding:8px 12px;border-radius:4px;overflow:auto}.bookmark{display:block;border:1px solid var(--line);border-radius:4px;padding:10px 12px;margin:.5em 0;text-decoration:none;color:inherit}
 .bookmark small{display:block;color:var(--muted)}.toc{border-left:2px solid var(--line);padding-left:12px}.subpages{margin-top:32px;border-top:1px solid var(--line);padding-top:12px}footer{color:var(--muted);font-size:.85em;margin-top:48px}
+[data-color=gray]{color:#8a8780}[data-color=gray_bg]{background:rgba(138,135,128,.2)}[data-color=brown]{color:#9f6b53}[data-color=brown_bg]{background:rgba(159,107,83,.2)}[data-color=orange]{color:#d9730d}[data-color=orange_bg]{background:rgba(217,115,13,.2)}[data-color=yellow]{color:#cb912f}[data-color=yellow_bg]{background:rgba(203,145,47,.2)}[data-color=green]{color:#448361}[data-color=green_bg]{background:rgba(68,131,97,.2)}[data-color=blue]{color:#337ea9}[data-color=blue_bg]{background:rgba(51,126,169,.2)}[data-color=purple]{color:#9065b0}[data-color=purple_bg]{background:rgba(144,101,176,.2)}[data-color=pink]{color:#c14c8a}[data-color=pink_bg]{background:rgba(193,76,138,.2)}[data-color=red]{color:#d44c47}[data-color=red_bg]{background:rgba(212,76,71,.2)}span[data-color$=_bg]{border-radius:2px;padding:0 2px}
 @media print{main{padding:0}a{color:inherit}}`;
 
 type ListKind = 'ul' | 'ol' | 'todo';
@@ -73,7 +74,12 @@ export function blocksToHtmlBody(input: DocsBlock[], opts: BlocksToHtmlOptions):
   const blocks = flattenContainers(input);
   const numbers = listNumbers(blocks);
   const used = new Set<string>();
-  const inline = (html: string) => opts.sanitize(html ?? '');
+  const clean = (html: string) => opts.sanitize(html ?? '');
+  /** Texto de un bloque: con su color (texto o fondo) si el bloque tiene uno. */
+  const inline = (html: string, b?: DocsBlock) => {
+    const out = clean(html);
+    return out && b?.color && DOCS_BLOCK_COLORS.includes(b.color) ? `<span data-color="${b.color}">${out}</span>` : out;
+  };
   const headings = blocks
     .filter((b) => b.type === 'heading')
     .map((b) => ({ level: b.level ?? 1, text: inlineHtmlToText(b.content), id: anchorFor(inlineHtmlToText(b.content), used) }));
@@ -103,9 +109,9 @@ export function blocksToHtmlBody(input: DocsBlock[], opts: BlocksToHtmlOptions):
         open = { kind: listKind, indent: d };
       }
       if (listKind === 'todo') {
-        out.push(`<li><input type="checkbox" disabled${b.checked ? ' checked' : ''}><span${b.checked ? ' class="done"' : ''}>${inline(b.content)}</span></li>`);
+        out.push(`<li><input type="checkbox" disabled${b.checked ? ' checked' : ''}><span${b.checked ? ' class="done"' : ''}>${inline(b.content, b)}</span></li>`);
       } else {
-        out.push(`<li>${inline(b.content)}</li>`);
+        out.push(`<li>${inline(b.content, b)}</li>`);
       }
       return;
     }
@@ -115,17 +121,17 @@ export function blocksToHtmlBody(input: DocsBlock[], opts: BlocksToHtmlOptions):
       case 'heading': {
         const level = Math.min((b.level ?? 1) + 1, 4);
         const id = headings[headingIndex++]?.id ?? '';
-        out.push(`<h${level} id="${id}"${pad(b)}>${inline(b.content)}</h${level}>`);
+        out.push(`<h${level} id="${id}"${pad(b)}>${inline(b.content, b)}</h${level}>`);
         break;
       }
       case 'quote':
-        out.push(`<blockquote${pad(b)}>${inline(b.content)}</blockquote>`);
+        out.push(`<blockquote${pad(b)}>${inline(b.content, b)}</blockquote>`);
         break;
       case 'callout':
-        out.push(`<div class="callout"${pad(b)}>${b.icon ? `<span>${escapeHtml(b.icon)}</span>` : ''}<div>${inline(b.content)}</div></div>`);
+        out.push(`<div class="callout"${pad(b)}>${b.icon ? `<span>${escapeHtml(b.icon)}</span>` : ''}<div>${inline(b.content, b)}</div></div>`);
         break;
       case 'toggle':
-        out.push(`<p class="toggle"${pad(b)}>${inline(b.content)}</p>`);
+        out.push(`<p class="toggle"${pad(b)}>${inline(b.content, b)}</p>`);
         break;
       case 'code':
         out.push(`<pre${pad(b)}><code${b.language ? ` class="language-${escapeHtml(b.language)}"` : ''}>${escapeHtml(inlineHtmlToText(b.content))}</code></pre>`);
@@ -190,7 +196,7 @@ export function blocksToHtmlBody(input: DocsBlock[], opts: BlocksToHtmlOptions):
         break;
       }
       default: {
-        const html = inline(b.content);
+        const html = inline(b.content, b);
         out.push(html ? `<p${pad(b)}>${html}</p>` : '<p>&nbsp;</p>');
       }
     }

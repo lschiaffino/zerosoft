@@ -17,6 +17,8 @@
     "inDescription": "Descrição",
     "inComment": "Comentário",
     "updated": "Atualizado {date}",
-    "fuzzy": "Nenhum issue tem “{query}” como está escrito. Estes correspondem com um erro de digitação por palavra."
+    "fuzzy": "Nenhum issue tem “{query}” como está escrito. Estes correspondem com um erro de digitação por palavra.",
+    "recent": "Vistos recentemente",
+    "recentClear": "Limpar"
   }
 }

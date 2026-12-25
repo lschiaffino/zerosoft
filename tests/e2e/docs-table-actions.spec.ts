@@ -691,3 +691,115 @@ test('Docs table: los fondos de celda se distinguen y se leen en los cinco aspec
   }
 });
 
+
+test('Docs table: color de texto y de fondo en parte del texto de una celda', async ({ request, page }) => {
+  const doc = await tablePage(request, [['Plan', 'hola mundo'], ['c', 'd']], { cells: 'html' });
+  await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
+  await selectInCell(page, 0, 1, 5, 10);
+  const bar = page.getByRole('toolbar', { name: 'Text format' });
+  await expect(bar).toBeVisible();
+  const colorBtn = page.getByTestId('docs-table-format-color');
+  const menu = page.getByTestId('docs-table-format-colors');
+  await colorBtn.click();
+  await expect(menu).toBeVisible();
+  // Esc cierra el menú y deja la barra y la selección.
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(bar).toBeVisible();
+
+  await colorBtn.click();
+  // La barra flota fuera del editor: las muestras igual llevan su color.
+  const swatch = (id: string) => menu.getByTestId(id).locator('.docs-color-swatch').evaluate((el) => getComputedStyle(el).color);
+  expect(await swatch('docs-table-color-red')).not.toBe(await swatch('docs-table-color-default'));
+  await menu.getByRole('menuitem', { name: 'Red', exact: true }).click();
+  await expect(menu).toHaveCount(0);
+  const painted = cell(page, 0, 1).locator('span[data-color="red"]');
+  await expect(painted).toHaveText('mundo');
+  const ink = await cell(page, 0, 0).evaluate((el) => getComputedStyle(el).color);
+  expect(await painted.evaluate((el) => getComputedStyle(el).color)).not.toBe(ink);
+  // La selección sigue: otro color lo reemplaza (no se anidan).
+  await colorBtn.click();
+  await menu.getByRole('menuitem', { name: 'Yellow background' }).click();
+  const bg = cell(page, 0, 1).locator('span[data-color="yellow_bg"]');
+  await expect(bg).toHaveText('mundo');
+  await expect(cell(page, 0, 1).locator('span[data-color]')).toHaveCount(1);
+  expect(await bg.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+  await shot(page, 'cell-text-color');
+  await expect
+    .poll(async () => (await savedTable(request, doc.id))?.rows?.[0]?.[1], { timeout: 10_000 })
+    .toBe('hola <span data-color="yellow_bg">mundo</span>');
+
+  // Un clic afuera cierra el menú.
+  await colorBtn.click();
+  await expect(menu).toBeVisible();
+  await cell(page, 0, 0).click();
+  await expect(menu).toHaveCount(0);
+
+  // Default lo quita.
+  await selectInCell(page, 0, 1, 5, 10);
+  await colorBtn.click();
+  await menu.getByRole('menuitem', { name: 'Default' }).click();
+  await expect(cell(page, 0, 1).locator('span[data-color]')).toHaveCount(0);
+  await expect.poll(async () => (await savedTable(request, doc.id))?.rows?.[0]?.[1], { timeout: 10_000 }).toBe('hola mundo');
+
+  // 390 px: el menú de colores entra en la pantalla.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await selectInCell(page, 0, 1, 5, 10);
+  await colorBtn.click();
+  const box = await menu.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await shot(page, 'cell-text-color-390');
+});
+
+test('Docs table: [[ en una celda busca una página y deja el link, que abre la página', async ({ request, page }) => {
+  const tag = uid();
+  const target = (await (await request.post('/api/docs/pages', { data: { title: `Destino ${tag}` } })).json()) as { id: string };
+  const doc = await tablePage(request, [['Plan', ''], ['c', 'd']], { cells: 'html' });
+  await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
+  await cell(page, 0, 1).click();
+  await page.keyboard.type(`Ver [[Destino ${tag}`);
+  const popover = page.locator('.docs-mention-popover');
+  const option = popover.getByRole('button', { name: `Destino ${tag}` });
+  await expect(option).toBeVisible({ timeout: process.env.CI ? 15_000 : 120_000 });
+  // El buscador entra en la pantalla.
+  const box = (await popover.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await shot(page, 'cell-page-link-popover');
+  // Enter elige el resultado (no baja de fila) y el cursor queda después del link.
+  await page.keyboard.press('Enter');
+  await expect(popover).toHaveCount(0);
+  const link = cell(page, 0, 1).locator(`a[data-page="${target.id}"]`);
+  await expect(link).toHaveText(`Destino ${tag}`);
+  await expect(cell(page, 0, 1)).toBeFocused();
+  await page.keyboard.type('ya');
+  await expect.poll(() => cellValue(page, 0, 1)).toBe(`Ver Destino ${tag} ya`);
+  await expect
+    .poll(async () => (await savedTable(request, doc.id))?.rows?.[0]?.[1], { timeout: 10_000 })
+    .toBe(`Ver <a href="/app/docs/${target.id}" data-page="${target.id}">Destino ${tag}</a> ya`);
+  await shot(page, 'cell-page-link');
+
+  // Esc cierra el buscador y deja lo tipeado.
+  await cell(page, 1, 1).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' [[Dest');
+  await expect(popover).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(popover).toHaveCount(0);
+  await expect.poll(() => cellValue(page, 1, 1)).toBe('d [[Dest');
+  // Un clic afuera también.
+  await page.keyboard.type('i');
+  await expect(popover).toBeVisible();
+  await cell(page, 0, 0).click();
+  await expect(popover).toHaveCount(0);
+
+  // Si la página cambia de nombre, la celda muestra el nombre nuevo al volver a abrir.
+  expect((await request.patch(`/api/docs/pages/${target.id}`, { data: { title: `Renombrada ${tag}` } })).ok()).toBeTruthy();
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(link).toHaveText(`Renombrada ${tag}`);
+  // El link abre la página.
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`/app/docs/${target.id}`));
+});

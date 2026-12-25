@@ -210,11 +210,12 @@ export async function startWorkspace(id: string): Promise<void> {
     if (!conn || !reposOf(conn).some((r) => r.toLowerCase() === row.repo.toLowerCase())) throw new CrewError('repo_not_connected', 400);
     token = open(conn.token);
     const setup = await repoSetup(row.workspace_id, row.repo);
-    const vm = await startWorkspaceVm({ id: row.id, repo: row.repo, baseBranch: row.base_branch, branch: row.branch, agent: agentOf(row.agent), setup }, token, keys);
+    const vm = await startWorkspaceVm({ id: row.id, repo: row.repo, baseBranch: row.base_branch, branch: row.branch, agent: agentOf(row.agent), setup, seed: row.seed_prompt ?? '' }, token, keys);
     const done = nowIso();
     const up = await db()
       .prepare(
-        "UPDATE crew_workspaces SET status = 'ready', sandbox_name = ?, base_sha = ?, error = '', claimed_at = NULL, ready_at = ?, updated_at = ? WHERE id = ? AND status = 'creating'",
+        // El pedido del issue ya quedó en la VM (lo toma el agente al arrancar): se vacía en la misma escritura.
+        "UPDATE crew_workspaces SET status = 'ready', sandbox_name = ?, base_sha = ?, error = '', seed_prompt = '', claimed_at = NULL, ready_at = ?, updated_at = ? WHERE id = ? AND status = 'creating'",
       )
       .run(vm.sandboxName, vm.baseSha, done, done, id);
     // La borraron mientras se armaba: la VM no queda huérfana.

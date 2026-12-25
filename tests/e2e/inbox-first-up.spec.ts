@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Inbox, "Lo primero" (como el Home de Superhuman Mail): sin nada abierto, el panel de la derecha muestra los tres
@@ -105,7 +106,7 @@ test('first up: the three threads waiting on you most, VIP and question ahead, d
 
   // En los cinco aspectos, claro y oscuro, a 1280 (la tarjeta) y a 390 (sin panel vacío y sin scroll de costado).
   for (const look of LOOKS) {
-    expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+    await switchLook(page, look, request);
     for (const width of [1280, 390]) {
       for (const theme of ['light', 'dark'] as const) {
         await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);

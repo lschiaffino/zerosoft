@@ -500,6 +500,24 @@ describe('Duplicar una página publicada', () => {
     expect(copies.find((p) => p.title === 'Hija publicada')!.parent_id).toBe(copyRoot.id);
   });
 
+  it('los links en celdas de una tabla apuntan a las copias, y el de una página sin publicar queda como texto', async () => {
+    const w = await workspace();
+    const a = (id: string, title: string) => `<a href="/app/docs/${id}" data-page="${id}">${title}</a>`;
+    const table: DocsBlock = { id: 'tb', type: 'table', content: '', cells: 'html', rows: [[a(w.child.id, 'Hija publicada'), a(w.hidden.id, 'Borrador sin publicar')]] };
+    await updateDocPage(w.owner.id, w.root.id, { content: [para('a', 'Hola'), table] }, { actorId: w.owner.id });
+    await updatePagePublishSettings(w.root.id, { allow_duplicate: true });
+    const source = (await duplicableSource(w.owner.id, (await getDocPageRow(w.root.id))!.slug!))!;
+    const other = await makeUser('d5cells');
+    await duplicatePublished(source, other.id, null);
+    const copies = await pagesOf(other.id);
+    const copyChild = copies.find((p) => p.title === 'Hija publicada')!;
+    const content = copies.find((p) => p.title === 'Manual')!.content;
+    expect(content).toContain(`data-page=\\"${copyChild.id}\\"`);
+    expect(content).not.toContain(w.child.id);
+    expect(content).not.toContain(w.hidden.id);
+    expect(content).not.toContain('Borrador sin publicar');
+  });
+
   it('un sincronizado de una página publicada sí se copia, como bloques propios', () => {
     const out = detachSynced([para('a', 'x'), { id: 's', type: 'synced', content: '', synced_id: 'abc' }, para('b', 'y', 1), para('c', 'z', 2), para('d', 'w')]);
     expect(out.map((b) => [b.id, b.indent ?? 0])).toEqual([

@@ -1,5 +1,5 @@
-import { getEmployee, syncMembers } from '@/lib/people';
-import { pjson, withPeople } from '@/lib/people-http';
+import { getEmployee, PeopleError, setShareBirthday, syncMembers } from '@/lib/people';
+import { pjson, readJson, withPeople } from '@/lib/people-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,5 +21,14 @@ export async function POST() {
   return withPeople(async (ctx) => {
     await syncMembers(ctx.ws);
     return pjson({ ok: true });
+  });
+}
+
+/** PATCH /api/people/me { shareBirthday }: la persona decide si su cumpleaños se ve en el panel Lo que viene y en su ficha. */
+export async function PATCH(req: Request) {
+  return withPeople(async (ctx) => {
+    const body = await readJson(req);
+    if (typeof body.shareBirthday !== 'boolean') throw new PeopleError('invalid_action');
+    return pjson({ shareBirthday: await setShareBirthday(ctx, body.shareBirthday) });
   });
 }

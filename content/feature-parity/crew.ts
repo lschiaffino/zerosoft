@@ -164,9 +164,9 @@ const parity: ProductParity = {
     }),
     row('issues', 'workspace', ['Start a task from a GitHub or Linear issue', 'Arrancar una tarea desde un issue de GitHub o Linear', 'Iniciar uma tarefa a partir de uma issue do GitHub ou Linear'], 'have', {
       detail: [
-        "From the repository's GitHub issues (search or number) or from a Track issue (the suite's Linear), for a task or a workspace (one click sends the issue to the agent). The PR closes the issue when it merges",
-        'Desde los issues de GitHub del repo (con búsqueda o por número) o desde un issue de Track (el Linear de la suite), para una tarea o un workspace (un clic le manda el issue al agente). El PR cierra el issue al mergearse',
-        'A partir das issues do GitHub do repositório (com busca ou pelo número) ou de uma issue do Track (o Linear da suíte), para uma tarefa ou um workspace (um clique manda a issue para o agente). O PR fecha a issue quando é mergeado',
+        "From the repository's GitHub issues (search or number) or from a Track issue (the suite's Linear), for a task or a workspace (the agent starts with the issue). The PR closes the issue when it merges",
+        'Desde los issues de GitHub del repo (con búsqueda o por número) o desde un issue de Track (el Linear de la suite), para una tarea o un workspace (el agente arranca con el issue). El PR cierra el issue al mergearse',
+        'A partir das issues do GitHub do repositório (com busca ou pelo número) ou de uma issue do Track (o Linear da suíte), para uma tarefa ou um workspace (o agente começa com a issue). O PR fecha a issue quando é mergeado',
       ],
     }),
     row('quick-open', 'workspace', ['Jump to any task', 'Saltar a cualquier tarea', 'Pular para qualquer tarefa'], 'have', {

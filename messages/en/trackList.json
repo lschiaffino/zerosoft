@@ -17,6 +17,8 @@
     "inDescription": "Description",
     "inComment": "Comment",
     "updated": "Updated {date}",
-    "fuzzy": "No issue has “{query}” as written. These match with one typo per word."
+    "fuzzy": "No issue has “{query}” as written. These match with one typo per word.",
+    "recent": "Recently viewed",
+    "recentClear": "Clear"
   }
 }

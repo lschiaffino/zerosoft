@@ -839,13 +839,16 @@ export const importActivityRowSchema = z.object({
   outcome: z.string().trim().max(80).optional(),
   duration: z.string().trim().max(80).optional(),
   ownerEmail: shortText.optional(),
-  contactRecordId: z.string().trim().max(64).optional(),
-  contactEmail: shortText.optional(),
-  companyRecordId: z.string().trim().max(64).optional(),
-  companyName: shortText.optional(),
-  companyDomain: shortText.optional(),
-  dealRecordId: z.string().trim().max(64).optional(),
-  dealName: shortText.optional(),
+  /** Uno o varios, separados por ";", "," o espacios. */
+  contactRecordId: z.string().trim().max(2000).optional(),
+  contactEmail: z.string().trim().max(5000).optional(),
+  /** Uno o varios, separados por ";", "," o espacios. */
+  companyRecordId: z.string().trim().max(2000).optional(),
+  companyName: z.string().trim().max(5000).optional(),
+  companyDomain: z.string().trim().max(5000).optional(),
+  /** Uno o varios, separados por ";", "," o espacios. */
+  dealRecordId: z.string().trim().max(2000).optional(),
+  dealName: z.string().trim().max(5000).optional(),
 });
 
 export const importPresetCreateSchema = z.object({

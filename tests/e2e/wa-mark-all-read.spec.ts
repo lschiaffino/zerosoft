@@ -3,6 +3,7 @@ import { expect, test, type Browser, type BrowserContext, type Page, type TestIn
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { waLinkIp } from './helpers/wa-link';
+import { switchLook } from './helpers/look';
 
 /**
  * "Marcar todo como leído" de WhatsApp Web en Lines e Inbox: en No leídos, el botón marca leídos todos los chats sin
@@ -164,7 +165,7 @@ test('Inbox: marcar todo como leído en No leídos, deshacer y los cinco aspecto
 
   try {
     for (const [i, look] of LOOKS.entries()) {
-      expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look, request);
       for (const [j, width] of [1280, 390].entries()) {
         const theme = (i + j) % 2 === 0 ? 'light' : 'dark';
         await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);

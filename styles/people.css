@@ -291,6 +291,17 @@ td.ppl-actions > * + * {
   flex-direction: column;
   min-width: 0;
 }
+.ppl-share-birthday {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.ppl-birthday-hidden {
+  margin-top: 12px;
+}
+.ppl-share-birthday .ppl-hint {
+  margin-left: 23px;
+}
 .ppl-fieldset {
   border: 1px solid var(--line);
   border-radius: var(--radius-1);

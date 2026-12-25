@@ -831,8 +831,8 @@ function Setup({ ready, connections, repos }: { ready: boolean; connections: num
 }
 
 /**
- * El workspace salió de un issue: el pedido armado desde él espera a que la persona lo mande a la terminal del agente
- * (cuando el agente ya arrancó, no antes) o lo descarte. Mandarlo o descartarlo lo vacía en la base (una escritura).
+ * El pedido del issue se manda solo: queda en la VM y el agente arranca con él (la base lo vacía al quedar lista). Esta
+ * barra queda para los workspaces de antes de eso, con el pedido todavía guardado: mandarlo o descartarlo lo vacía.
  */
 function SeedBar({ ws, sendToAgent, onWorkspace }: { ws: WorkspaceDto; sendToAgent: (text: string) => Promise<boolean>; onWorkspace: (w: WorkspaceDto) => void }) {
   const t = useTranslations('crew.ide');
