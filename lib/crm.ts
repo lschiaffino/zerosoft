@@ -1235,6 +1235,13 @@ export async function mergeContacts(
       .prepare('UPDATE OR IGNORE crm_deal_contacts SET contact_id = ? WHERE contact_id = ?')
       .run(keepId, dropId);
     await tdb.prepare('DELETE FROM crm_deal_contacts WHERE contact_id = ?').run(dropId);
+    // Tickets: los del descartado pasan al que queda, como principal o como uno de los demás (sin repetirlo).
+    await tdb.prepare('UPDATE crm_tickets SET contact_id = ? WHERE contact_id = ? AND user_id = ?').run(keepId, dropId, userId);
+    await tdb.prepare('UPDATE OR IGNORE crm_ticket_contacts SET contact_id = ? WHERE contact_id = ? AND user_id = ?').run(keepId, dropId, userId);
+    await tdb.prepare('DELETE FROM crm_ticket_contacts WHERE contact_id = ? AND user_id = ?').run(dropId, userId);
+    await tdb
+      .prepare('DELETE FROM crm_ticket_contacts WHERE contact_id = ? AND user_id = ? AND ticket_id IN (SELECT id FROM crm_tickets WHERE contact_id = ? AND user_id = ?)')
+      .run(keepId, userId, keepId, userId);
     // Activities.
     await tdb
       .prepare('UPDATE crm_activities SET contact_id = ?, updated_at = ? WHERE contact_id = ?')

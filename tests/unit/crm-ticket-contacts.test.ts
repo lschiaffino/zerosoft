@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createContact } from '@/lib/crm';
+import { createContact, mergeContacts } from '@/lib/crm';
 import { getDb } from '@/lib/db';
 import { createTicket, getTicket, listTickets } from '@/lib/crm-tickets';
 import { addTicketContact, listTicketContacts, removeTicketContact, setPrimaryTicketContact, TICKET_CONTACTS_MAX } from '@/lib/crm-ticket-contacts';
@@ -94,6 +94,23 @@ describe('contactos de un ticket', () => {
     const all = await listTicketContacts(u.id, ticket.id, makeScope([u.id]));
     expect(all.contacts.map((x) => x.name)).toEqual(['Mía', 'Oculta']);
     expect(all.hidden).toBe(0);
+  });
+
+  it('al fusionar dos contactos, los tickets del descartado pasan al que queda sin repetirlo', async () => {
+    const { u, a, b, c } = await setup('tc-merge');
+    const asPrimary = await createTicket(u.id, { name: 'B principal' });
+    const asExtra = await createTicket(u.id, { name: 'B extra' });
+    const both = await createTicket(u.id, { name: 'A principal, B extra' });
+    await addTicketContact(u.id, asPrimary.id, b.id);
+    await addTicketContact(u.id, asExtra.id, c.id);
+    await addTicketContact(u.id, asExtra.id, b.id);
+    await addTicketContact(u.id, both.id, a.id);
+    await addTicketContact(u.id, both.id, b.id);
+    await mergeContacts(u.id, a.id, b.id);
+    expect(await ids(u.id, asPrimary.id)).toEqual([`${a.id}*`]);
+    expect(await ids(u.id, asExtra.id)).toEqual([`${c.id}*`, a.id]);
+    expect(await ids(u.id, both.id)).toEqual([`${a.id}*`]);
+    expect(await getDb().prepare('SELECT COUNT(*) AS n FROM crm_ticket_contacts WHERE contact_id = ?').get(b.id)).toEqual({ n: 0 });
   });
 
   it(`tope de ${TICKET_CONTACTS_MAX} contactos por ticket`, async () => {
