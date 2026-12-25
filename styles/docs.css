@@ -627,6 +627,7 @@
    texto y con el papel para el fondo, así sirven igual en claro y en oscuro. */
 .docs-editor,
 .docs-prose,
+.docs-table-format,
 .dbv {
   --docs-c-gray: #8a8780;
   --docs-c-brown: #9f6b53;
@@ -1333,8 +1334,10 @@
 .docs-format-color-a { font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 /* Color de texto en línea (barra de formato): mismos tonos que los bloques. */
 .docs-editable span[data-color]:not([data-color$='_bg']),
+.docs-table-cell span[data-color]:not([data-color$='_bg']),
 .dbv span[data-color]:not([data-color$='_bg']) { color: color-mix(in oklab, var(--docs-c) 82%, var(--ink)); }
 .docs-editable span[data-color$='_bg'],
+.docs-table-cell span[data-color$='_bg'],
 .dbv span[data-color$='_bg'] { background: color-mix(in oklab, var(--docs-c) 18%, var(--bg)); border-radius: 2px; }
 .docs-format-btn {
   display: inline-flex;
@@ -2835,3 +2838,6 @@ body:has(.docs-touchbar) .docs-editor { padding-bottom: 220px; }
 /* Imagen que no se pudo cargar del almacenamiento: aviso en lugar del ícono roto. */
 .docs-image-error { display: grid; gap: 2px; padding: 14px 16px; border: 1px dashed var(--line); border-radius: var(--radius-1); background: var(--brand-enamel); font-size: 0.875rem; color: var(--ink); }
 .docs-image-error span { color: var(--brand-gray-1); }
+/* Tabla: el menú de color cuelga de la barra entera (que ya entra en pantalla), no del botón. */
+.docs-table-format .docs-format-menu-wrap { position: static; }
+.docs-table-format .docs-format-menu { left: 0; }

@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { DOCS_COLOR_NAMES, type DocsBlock } from '@/lib/docs-types';
 import { getSelectionOffsets, isCaretOnEdgeLine, setCaretOffset, setSelectionOffsets } from '@/lib/docs-caret';
 import {
+  applyColor,
   getLinkAt,
   htmlToFlatText,
   insertTextAtOffset,
@@ -343,6 +344,15 @@ export default function DocsTableBlock({
     pendingSel.current = { r, c, start, end };
     setCell(r, c, next);
   };
+  // Color del texto seleccionado (o de su fondo): los mismos tonos que en el texto de un bloque.
+  const applyCellColor = (r: number, c: number, start: number, end: number, color: string | null) => {
+    if (end <= start) return;
+    const html = rows[r]?.[c] ?? '';
+    const next = applyColor(html, start, end, color);
+    pendingSel.current = { r, c, start, end };
+    if (next !== html) setCell(r, c, next);
+  };
+  const [colorOpen, setColorOpen] = useState(false);
   // Barra de formato: aparece con texto seleccionado dentro de una celda.
   const [fmt, setFmt] = useState<{ r: number; c: number; start: number; end: number; top: number; left: number } | null>(null);
   // Cuadro del link (Cmd+K o el botón de la barra): guarda el tramo, porque el foco pasa al campo.
@@ -380,6 +390,28 @@ export default function DocsTableBlock({
       window.removeEventListener('resize', update);
     };
   }, [readOnly, linkOpen]);
+  const fmtOpen = fmt !== null;
+  useEffect(() => {
+    if (!fmtOpen) setColorOpen(false);
+  }, [fmtOpen]);
+  useEffect(() => {
+    if (!colorOpen) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setColorOpen(false);
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement | null)?.closest?.('.docs-table-format')) setColorOpen(false);
+    };
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('pointerdown', onDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('pointerdown', onDown, true);
+    };
+  }, [colorOpen]);
   const openLink = (at: { r: number; c: number; start: number; end: number; top: number; left: number }) => {
     const html = rows[at.r]?.[at.c] ?? '';
     setFmt(null);
@@ -1009,6 +1041,62 @@ export default function DocsTableBlock({
                 </button>
               );
             })}
+            <span className="docs-format-menu-wrap">
+              <button
+                type="button"
+                className="docs-format-btn"
+                title={t('editor.format.color')}
+                aria-label={t('editor.format.color')}
+                aria-haspopup="menu"
+                aria-expanded={colorOpen}
+                data-testid="docs-table-format-color"
+                onClick={() => setColorOpen((v) => !v)}
+              >
+                <span className="docs-format-color-a">A</span>
+              </button>
+              {colorOpen && (
+                <span className="docs-format-menu docs-bmenu-colors" role="menu" aria-label={t('editor.format.color')} data-testid="docs-table-format-colors">
+                  <span className="docs-command-title">{t('editor.colors.text')}</span>
+                  {([null, ...DOCS_COLOR_NAMES] as Array<string | null>).map((c) => (
+                    <button
+                      key={c ?? 'default'}
+                      type="button"
+                      role="menuitem"
+                      className="docs-bmenu-item"
+                      data-testid={`docs-table-color-${c ?? 'default'}`}
+                      onClick={() => {
+                        setColorOpen(false);
+                        applyCellColor(fmt.r, fmt.c, fmt.start, fmt.end, c);
+                      }}
+                    >
+                      <span className="docs-color-swatch" data-color={c ?? 'default'} aria-hidden>
+                        A
+                      </span>
+                      {t(`editor.colors.${c ?? 'default'}`)}
+                    </button>
+                  ))}
+                  <span className="docs-command-title">{t('editor.colors.background')}</span>
+                  {DOCS_COLOR_NAMES.map((c) => (
+                    <button
+                      key={`${c}_bg`}
+                      type="button"
+                      role="menuitem"
+                      className="docs-bmenu-item"
+                      data-testid={`docs-table-color-${c}_bg`}
+                      onClick={() => {
+                        setColorOpen(false);
+                        applyCellColor(fmt.r, fmt.c, fmt.start, fmt.end, `${c}_bg`);
+                      }}
+                    >
+                      <span className="docs-color-swatch" data-color={`${c}_bg`} aria-hidden>
+                        A
+                      </span>
+                      {t(`editor.colors.bg_${c}`)}
+                    </button>
+                  ))}
+                </span>
+              )}
+            </span>
             <span className="docs-format-sep" aria-hidden />
             <button
               type="button"
