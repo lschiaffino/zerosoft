@@ -3071,13 +3071,19 @@
     },
     "homeView": {
       "label": "Vista de inicio",
-      "help": "La vista en la que abre Track cuando entrás. El resumen de teams sigue en el sidebar, en Más.",
+      "help": "La vista en la que abre Track cuando entrás: una vista fija, el cycle en curso de un team o una de tus vistas favoritas. El resumen de teams sigue en el sidebar, en Más.",
       "options": {
         "overview": "Resumen de teams",
         "my-issues": "Mis issues",
         "inbox": "Inbox",
         "issues": "Todos los issues"
-      }
+      },
+      "groups": {
+        "cycle": "Cycle en curso",
+        "favorite": "Vistas favoritas"
+      },
+      "missing": "Ya no está disponible (Track abre en el resumen)",
+      "loading": "Cargando…"
     }
   }
 }

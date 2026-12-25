@@ -11,7 +11,7 @@ import PrivateMark from './PrivateMark';
 import { useShellBranch } from '@/components/app/useShellBranch';
 import TrackIcon, { type TrackIconName } from './TrackIcon';
 import { StatusDot } from './glyphs';
-import { isTeamPath, projectPath, teamPath } from '@/lib/track-routes';
+import { isTeamPath, personalViewHref, projectPath, teamPath } from '@/lib/track-routes';
 import { setTopbarLabel } from '@/components/app/AppTopbar';
 import { TRACK_FAVORITES_SLOT } from '@/components/app/sidebar-nav';
 import { TRACK_ISSUES_CHANGED, TRACK_VIEWS_CHANGED } from './trackEvents';
@@ -42,18 +42,6 @@ export { TRACK_ISSUES_CHANGED, TRACK_VIEWS_CHANGED };
 type ProjectItem = Pick<TrackProjectRow, 'id' | 'name' | 'slug' | 'icon' | 'status' | 'visibility' | 'triage_enabled'> & { triage_count?: number };
 type FavoriteView = { id: string; name: string; project_id: string; project_name?: string };
 type PersonalView = { id: string; name: string; listKey: string };
-
-/** Página de una vista personal según su lista (Mis issues, Issues o la pestaña de un project). */
-function personalViewHref(v: PersonalView): string | null {
-  const q = `savedView=${encodeURIComponent(v.id)}`;
-  if (v.listKey.startsWith('mine:')) {
-    const tab = v.listKey.slice(5);
-    return tab === 'assigned' ? `/app/track/my-tasks?${q}` : `/app/track/my-tasks?tab=${encodeURIComponent(tab)}&${q}`;
-  }
-  if (v.listKey === 'workspace-issues') return `/app/track/issues?${q}`;
-  if (v.listKey.startsWith('plan:')) return `${projectPath(v.listKey.slice(5))}?tab=issues&${q}`;
-  return null;
-}
 
 type BranchPlan = { id: string; name: string; icon: string | null; teams: Array<{ id: string }> };
 type FavoriteIssue = { id: string; identifier: string; title: string; status_color: string | null; status_category: string | null };

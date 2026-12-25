@@ -477,8 +477,20 @@
 }
 
 .track-qc-crumb {
+  min-width: 0;
+  overflow: hidden;
   font-weight: 600;
   color: var(--brand-gray-1);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Una sola línea: el team se corta con "…" y "New issue" queda entero (con la letra más ancha de Retro,
+   el team y "New issue" se partían en dos renglones cada uno). */
+.track-qc-crumb.is-title,
+.track-qc-crumb.track-identifier,
+.track-qc-sep {
+  flex: none;
 }
 
 .track-qc-sep {

@@ -1428,6 +1428,8 @@ export default function IssueDetailClient({
               ariaLabel={labels.edit.more}
               className="btn btn-ghost btn-icon track-head-icon track-detail-more"
               width={300}
+              fit
+              testId="track-issue-more"
               trigger={<TrackIcon name="more" size={16} />}
             >
               {(close) => (

@@ -48,7 +48,7 @@ test('empezar en Crew desde el issue: diálogo lleno, link de vuelta, panel con 
   await expect(page.getByTestId('track-issue-crew')).toHaveCount(0);
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByTestId('track-start-crew').click();
-  await expect(page).toHaveURL(/\/app\/crew\?issue=/);
+  await expect(page).toHaveURL(/\/app\/crew\/tasks\?issue=/);
 
   // El diálogo viene lleno: identificador adelante en el título, la descripción en el pedido.
   const dialog = page.getByTestId('crew-new-dialog');
