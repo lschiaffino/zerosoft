@@ -289,7 +289,10 @@ body:has(.asst-panel.is-full) .fl-root { visibility: hidden; pointer-events: non
 /* Confirmar / Cancelar: pegados abajo de la charla mientras se recorre una tarjeta larga; al final de la tarjeta, en su lugar. */
 .asst-action-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; background: inherit; }
 /* Con la barra debajo, el último renglón no suma otra raya. */
-.asst-action-details:has(+ .asst-action-bar) > div:last-child { border-bottom: 0; }
+/* Por variable: una regla con :has() que termina en `div` hacía que el navegador volviera a calcular el estilo de
+   todos los div de la página en cada cambio del DOM (tests/unit/css-has-rules.test.ts). */
+.asst-action-details:has(+ .asst-action-bar) { --asst-last-row-line: 0; }
+.asst-action-details > div:last-child { border-bottom-width: var(--asst-last-row-line, 1px); }
 .asst-action-bar {
   position: sticky;
   /* La charla tiene 16px de relleno abajo: sin esto, el contenido de la tarjeta asoma debajo de la barra. */
