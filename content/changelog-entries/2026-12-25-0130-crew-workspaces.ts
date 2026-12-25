@@ -1,8 +1,8 @@
 import type { ChangelogEntry } from '../changelog';
 
 export default {
-  id: '2026-12-20-0120-crew-workspaces',
-  date: '2026-12-20',
+  id: '2026-12-25-0130-crew-workspaces',
+  date: '2026-12-25',
   title: {
     en: 'Crew: workspaces with split panes and live terminals for your agents',
     es: 'Crew: workspaces con paneles divididos y terminales en vivo para tus agentes',
