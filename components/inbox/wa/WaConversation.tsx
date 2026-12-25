@@ -30,7 +30,7 @@ import { groupAlbums } from '@/lib/wa-albums';
 import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/groups/wa/Menu';
 import { orderMessageMenu } from '@/components/groups/wa/message-menu-order';
 import { withMessageMenuIcons } from '@/components/groups/wa/message-menu-icons';
-import { colorIndex, dayLabel, firstUrl, lastSeenText, localDayKey, onlyEmoji } from '@/components/groups/wa/format';
+import { colorIndex, dayLabel, firstUrl, lastSeenText, localDayKey, emojiCount } from '@/components/groups/wa/format';
 import { ArchiveIcon, ArrowDown, ArrowLeft, Ban, Bell, ChatIcon, CheckCircle, Chevron, ClockIcon, CopyIcon, DisplayIcon, Download, FolderIcon, Forwarded, GroupIcon, HeartIcon, InfoIcon, LinkIcon, MuteIcon, Note, FlagIcon, PencilIcon, PinIcon, Plus, ReadIcon, Retry, Search as SearchIcon, Smiley, Sparkle, StarIcon, Ticks, Trash, UnreadIcon, UserPlus, VipIcon } from '@/components/groups/wa/icons';
 import { TEAM_TAB } from '../team-tab';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
@@ -1104,7 +1104,7 @@ const WaConversation = forwardRef<
     const meta = m.meta ?? {};
     const kind = m.mediaType;
     const sticker = kind === 'sticker';
-    const bigEmoji = !kind && !m.reply && !m.revoked && !meta.location && !meta.contacts && !meta.waEvent && onlyEmoji(m.body);
+    const bigEmoji = !kind && !m.reply && !m.revoked && !meta.location && !meta.contacts && !meta.waEvent ? emojiCount(m.body) : 0;
     const groupIn = group && !m.fromMe;
     // Como WhatsApp Web: el nombre agendado tal cual; si no, el de perfil con "~" adelante (lib/wa-sender-name.ts).
     const sender = groupIn ? groupSenderName(participantBy.get(m.senderHandle), m.senderName || '') : null;
@@ -1350,7 +1350,7 @@ const WaConversation = forwardRef<
             />
           )}
           {caption && !hidden && !(meta.location && body === [meta.location.name, meta.location.address].filter(Boolean).join(' · ')) && !(meta.contacts && body === meta.contacts.map((c) => c.name).join(', ')) && (
-            <p className={`gr-pre wa-text${bigEmoji ? ' is-emoji' : ''}${editing?.id === m.id ? ' is-editing' : ''}`} dir="auto">
+            <p className={`gr-pre wa-text${bigEmoji ? ` is-emoji is-emoji-${bigEmoji}` : ''}${editing?.id === m.id ? ' is-editing' : ''}`} dir="auto">
               <LongText text={body} mentions={mentionsFor(m)} label={w('readMore')} />
               <span className="wa-spacer" aria-hidden="true" style={{ width: `${spacer}px` }} />
             </p>

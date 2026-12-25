@@ -78,7 +78,7 @@ import { ChatDetails, TaskModal, preloadLinesParts } from './lazy-parts';
 import type { GifItem } from './wa/GifPanel';
 import { MAX_TRAY, filesFrom, hasFiles, uploadWithProgress, useAttachTray } from './wa/attachments';
 import { linesVoicePayload, longEnough, recordedSoFar, recordedType } from './wa/voice-later';
-import { chatLabel, colorIndex, dayLabel, extensionOf, lastSeenText, linkify, localDayKey, onlyEmoji, previewUrl } from './wa/format';
+import { chatLabel, colorIndex, dayLabel, extensionOf, lastSeenText, linkify, localDayKey, emojiCount, previewUrl } from './wa/format';
 import { phoneLabel } from '@/components/inbox/wa/util';
 import { groupSenderName } from '@/lib/wa-sender-name';
 import { ContactCards, DocCard, GifView, ImageView, LocationCard, MissingMedia, StickerMissing, VideoView, VoicePlayer, type MediaRetryResult } from './wa/MediaParts';
@@ -2424,7 +2424,7 @@ export default function ChatThread(props: ThreadProps) {
     const sticker = kind === 'sticker';
     // Un evento de WhatsApp: su nombre es el texto del mensaje, la tarjeta lo muestra (lib/wa-event.ts).
     const waEvent = waEventOf(m.meta);
-    const bigEmoji = !media && !m.poll && !waEvent && !quoted && !m.deletedAt && onlyEmoji(m.body);
+    const bigEmoji = !media && !m.poll && !waEvent && !quoted && !m.deletedAt ? emojiCount(m.body) : 0;
     const location = m.location;
     const contacts = m.contacts ?? [];
     const caption = Boolean(m.body) && !waEvent;
@@ -2756,7 +2756,7 @@ export default function ChatThread(props: ThreadProps) {
           ) : (
             caption &&
             !hidden && (
-              <p className={`gr-pre wa-text${bigEmoji ? ' is-emoji' : ''}${isEditing ? ' is-editing' : ''}`}>
+              <p className={`gr-pre wa-text${bigEmoji ? ` is-emoji is-emoji-${bigEmoji}` : ''}${isEditing ? ' is-editing' : ''}`}>
                 {showTr
                   ? waText(m, tr.text)
                   : isNote
