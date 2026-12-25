@@ -1298,7 +1298,8 @@
 .docs-mention-popover.docs-emoji-popover { width: 240px; }
 .docs-emoji-popover-glyph { flex: 0 0 22px; font-size: 1.125rem; line-height: 1; text-align: center; }
 .docs-emoji-popover .docs-mention-title { color: var(--brand-gray-1); font-family: var(--font-data); font-size: 0.8125rem; }
-@media (hover: none) { .docs-emoji-popover .docs-mention-item { min-height: 40px; } }
+/* En pantallas táctiles, cada opción de un buscador (personas, fechas, páginas, emojis) mide 40 px de alto. */
+@media (hover: none) { .docs-mention-item { min-height: 40px; } }
 .docs-mention-page { display: inline-flex; flex: 0 0 16px; color: var(--dim); }
 .docs-mention-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .docs-mention-avatar,

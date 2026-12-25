@@ -45,10 +45,13 @@
 .docs-embed-frame iframe { display: block; width: 100%; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--brand-enamel); }
 /* Menciones de fecha y recordatorios. */
 .docs-editable .docs-date-mention,
+.docs-table-cell .docs-date-mention,
 .dbv span[data-date] { color: var(--brand-gray-1); white-space: nowrap; }
 .docs-editable .docs-date-mention::before,
+.docs-table-cell .docs-date-mention::before,
 .dbv span[data-date]::before { content: '@'; color: var(--brand-gray-3); }
 .docs-editable .docs-date-mention.has-reminder::after,
+.docs-table-cell .docs-date-mention.has-reminder::after,
 .dbv span[data-remind]::after {
   content: '';
   display: inline-block;

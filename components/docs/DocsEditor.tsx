@@ -4416,6 +4416,7 @@ export default function DocsEditor({
                   fileHref={uploadsEnabled ? stable.fileHref : undefined}
                   pageLinks={pageLinks}
                   cellPageLinks={pageLinksEnabled && !pageLinks}
+                  cellMentionPage={embedded || mode !== 'edit' ? undefined : page.id}
                   database={block.type === 'database' || block.type === 'meeting' ? dbHooks : undefined}
                   onPasteFiles={uploadsEnabled && mode === 'edit' ? stable.onPasteFiles : undefined}
                   onPasteBlocks={mode === 'edit' ? stable.onPasteBlocks : undefined}
