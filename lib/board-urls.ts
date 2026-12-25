@@ -2,9 +2,12 @@ import { primaryFeedbackHost } from './host-rewrite';
 import { boardItemPath, boardPath } from './board-paths';
 
 /**
- * URLs absolutas del board (emails, OG). Cuando la app vive en zerosoft.ai o
- * FEEDBACK_HOST está configurado, el board se sirve en su subdominio; en un
- * self-host sin subdominio, en <sitio>/<locale>/feedback-board.
+ * URLs absolutas del board (emails, OG, canonical, sitemap). Solo cuando
+ * FEEDBACK_HOST está configurado el board usa su subdominio; si no, vive en
+ * <sitio>/<locale>/feedback-board. No se infiere del host del sitio: un
+ * subdominio sin registro DNS deja canonical, hreflang, sitemap y links de
+ * emails apuntando a un host que no existe (pasó con feedback.zerosoft.ai).
+ * El middleware igual atiende el subdominio por defecto si algún día resuelve.
  */
 
 export function siteUrl(): string {
@@ -17,13 +20,7 @@ export function authBaseUrl(): string {
 }
 
 export function boardUsesSubdomain(): boolean {
-  if (process.env.FEEDBACK_HOST?.trim()) return true;
-  try {
-    const host = new URL(siteUrl()).hostname;
-    return host === 'zerosoft.ai' || host.endsWith('.zerosoft.ai');
-  } catch {
-    return false;
-  }
+  return Boolean(process.env.FEEDBACK_HOST?.trim());
 }
 
 function boardOrigin(): string {
