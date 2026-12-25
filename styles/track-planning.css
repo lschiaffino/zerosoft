@@ -303,6 +303,9 @@
 .tp-stat-hint { font-size: 0.75rem; color: var(--brand-gray-1); }
 .tp-stat-bad .tp-stat-value { color: var(--bad-ink); }
 .tp-row-wide { min-width: 0; }
+/* Cycles: cuatro celdas (nombre, fechas, hechos, avance). Las fechas a su ancho: con 120px
+   "Dec 22 – Jan 4, 2027" se cortaba a 1280 y sobraba una columna vacía al final. */
+.tp-cycles-list .tp-row { grid-template-columns: minmax(0, 1fr) max-content 110px 150px; }
 
 /* ---------- Gráficos ---------- */
 .tp-chart { display: flex; flex-direction: column; gap: 8px; margin: 0; min-width: 0; }
@@ -357,7 +360,10 @@
   .tp-row-progress { grid-area: progress; }
   .tp-row-lead, .tp-row-date, .tp-row-summary { display: none; }
   /* Cycles de todos los teams: sin el team, "Cycle 41" de dos teams era igual. */
-  .tp-cycles-list .tp-row-summary { display: inline; min-width: 0; }
+  .tp-cycles-list .tp-row-summary { display: inline; min-width: 0; flex: 1 1 0; }
+  /* El nombre del cycle primero: antes nombre y team se achicaban igual y quedaba "Sprint 1…". */
+  .tp-cycles-list .tp-row-name { flex: none; max-width: 60%; }
+  .tp-cycles-list .tp-row { grid-template-columns: minmax(0, 1fr) auto; }
   .tp-row > .btn-icon { grid-row: 1; grid-column: 2; }
   .tp-tl { grid-template-columns: 120px minmax(0, 1fr); }
   .tp-widgets { grid-template-columns: minmax(0, 1fr); }
