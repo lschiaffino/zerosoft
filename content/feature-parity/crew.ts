@@ -81,9 +81,13 @@ const parity: ProductParity = {
         'Um terminal interativo (xterm.js) na VM com cores, Ctrl+C e mudança de tamanho; cada aba é uma sessão do tmux e ao reconectar continua',
       ],
     }),
-    row('chat-agent', 'tasks', ['Talk to a running agent (chat or terminal input)', 'Hablarle a un agente que corre (chat o terminal)', 'Falar com um agente rodando (chat ou terminal)'], 'partial', {
+    row('chat-agent', 'tasks', ['Talk to a running agent (chat or terminal input)', 'Hablarle a un agente que corre (chat o terminal)', 'Falar com um agente rodando (chat ou terminal)'], 'have', {
       weight: 2,
-      detail: ['You type into Claude Code or Codex in its terminal. There is no chat view of the same session yet', 'Le escribís a Claude Code o a Codex en su terminal. Todavía no hay vista de chat de la misma sesión', 'Você escreve para o Claude Code ou o Codex no terminal dele. Ainda não há visão de chat da mesma sessão'],
+      detail: [
+        'You type into Claude Code or Codex in its terminal, or in a Chat tab that shows the same session as messages (your requests, its replies and the tools it used)',
+        'Le escribís a Claude Code o a Codex en su terminal, o en una pestaña Chat que muestra la misma sesión como mensajes (tus pedidos, sus respuestas y las herramientas que usó)',
+        'Você escreve para o Claude Code ou o Codex no terminal dele, ou numa aba Chat que mostra a mesma sessão como mensagens (seus pedidos, as respostas e as ferramentas que ele usou)',
+      ],
     }),
     row('follow-up', 'tasks', ['Follow-up prompts on the same workspace', 'Pedidos de seguimiento en el mismo espacio', 'Pedidos de acompanhamento no mesmo espaço'], 'have', {
       weight: 2,

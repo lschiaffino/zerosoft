@@ -375,7 +375,8 @@
       "terminal": "Terminal",
       "changes": "Cambios",
       "pr": "Pull request",
-      "preview": "Vista previa"
+      "preview": "Vista previa",
+      "chat": "Chat"
     },
     "status": {
       "creating": "Armándose",
@@ -434,6 +435,15 @@
       "publicNote": "Cualquiera con este link puede abrir la app mientras la vista previa está prendida. Dejá de compartir cuando termines.",
       "frameTitle": "Vista previa del puerto {port}",
       "emptyBody": "Levantá el dev server en una pestaña de terminal, escuchando en todas las interfaces (por ejemplo npm run dev -- --host 0.0.0.0), y mostrá su puerto acá. Prender la vista previa hace que ese puerto se pueda abrir con un link público hasta que dejes de compartirlo."
+    },
+    "chat": {
+      "label": "Conversación con el agente",
+      "you": "Vos",
+      "agent": "Agente",
+      "placeholder": "Escribile al agente",
+      "send": "Mandar",
+      "emptyBody": "Todavía nada. Lo que le pidas al agente, acá o en su terminal, aparece como conversación, con sus respuestas y las herramientas que usó.",
+      "shellBody": "Este workspace no tiene agente, solo terminales."
     }
   },
   "notify": {
