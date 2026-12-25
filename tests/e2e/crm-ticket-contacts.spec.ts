@@ -106,7 +106,10 @@ test('la API de contactos del ticket: agregar, principal, quitar, y lo que no ex
     [s.beto, true],
     [s.ana, false],
   ]);
-  expect((await request.post(url, { data: { contactId: 'does-not-exist' } })).status()).toBe(404);
+  // Un contacto que no existe es una referencia inválida, como en el resto del CRM.
+  const missing = await request.post(url, { data: { contactId: 'does-not-exist' } });
+  expect(missing.status()).toBe(400);
+  expect(await missing.json()).toMatchObject({ error: 'invalid_contact' });
   expect((await request.post(url, { data: {} })).status()).toBe(400);
   expect((await request.post('/api/crm/tickets/does-not-exist/contacts', { data: { contactId: s.ana } })).status()).toBe(404);
   expect((await request.delete(`${url}?contactId=${s.caro}`)).status()).toBe(404);
