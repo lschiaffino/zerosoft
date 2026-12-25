@@ -111,8 +111,16 @@ function contextValue(ctx: TemplateContext, key: string): string | undefined {
  * Reemplaza {{var}} y {{var | fallback}}. `missing` lista las variables que
  * quedaron vacías sin fallback o que no existen (para avisar antes de enviar).
  */
-export function renderEmailTemplate(template: string, ctx: TemplateContext): { text: string; missing: string[] } {
+export function renderEmailTemplate(
+  template: string,
+  ctx: TemplateContext,
+  opts: { markdown?: boolean } = {},
+): { text: string; missing: string[] } {
   const missing = new Set<string>();
+  // En una plantilla con formato, el valor de una variable es texto literal: un asterisco o un corchete en el
+  // nombre de un contacto no se vuelve formato ni un link. El valor por defecto es parte de la plantilla (ya es
+  // markdown), así que va como está.
+  const literal = (v: string) => (opts.markdown ? plainToMarkdown(v).replace(/\n+/g, ' ') : v);
   const text = template.replace(/\{\{\s*([\w.-]+)\s*(?:\|\s*([^}]*?)\s*)?\}\}/g, (_m, rawKey: string, fallback?: string) => {
     const key = rawKey.trim();
     const value = contextValue(ctx, key);
@@ -125,7 +133,7 @@ export function renderEmailTemplate(template: string, ctx: TemplateContext): { t
       missing.add(key);
       return '';
     }
-    return value;
+    return literal(value);
   });
   return { text, missing: [...missing] };
 }
@@ -220,6 +228,12 @@ export interface TemplateInput {
   name: string;
   subject?: string;
   body?: string;
+  bodyFormat?: 'text' | 'md';
+}
+
+/** El cuerpo como se guarda: el markdown va sin HTML crudo ni links peligrosos (las variables {{...}} quedan igual). */
+function templateBody(body: string, format: 'text' | 'md'): string {
+  return format === 'md' ? sanitizeNoteMarkdown(body, BODY_MD_MAX) : body;
 }
 
 export async function listEmailTemplates(userId: string, kind?: TemplateKind): Promise<CrmEmailTemplateRow[]> {
@@ -248,12 +262,13 @@ export async function createEmailTemplate(
   const id = crypto.randomUUID();
   const ts = dbNow();
   const kind = input.kind ?? 'template';
+  const format = input.bodyFormat === 'md' ? 'md' : 'text';
   await getDb()
     .prepare(
-      `INSERT INTO crm_email_templates (id, user_id, created_by, kind, name, subject, body, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO crm_email_templates (id, user_id, created_by, kind, name, subject, body, body_format, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, userId, actorId, kind, input.name, kind === 'snippet' ? '' : (input.subject ?? ''), input.body ?? '', ts, ts);
+    .run(id, userId, actorId, kind, input.name, kind === 'snippet' ? '' : (input.subject ?? ''), templateBody(input.body ?? '', format), format, ts, ts);
   return (await getEmailTemplate(userId, id))!;
 }
 
@@ -264,12 +279,15 @@ export async function updateEmailTemplate(
 ): Promise<CrmEmailTemplateRow | null> {
   const existing = await getEmailTemplate(userId, id);
   if (!existing) return null;
+  const format = input.body === undefined ? existing.body_format : input.bodyFormat === 'md' ? 'md' : input.bodyFormat === 'text' ? 'text' : existing.body_format;
   await getDb()
-    .prepare('UPDATE crm_email_templates SET name = ?, subject = ?, body = ?, updated_at = ? WHERE id = ? AND user_id = ?')
+    .prepare('UPDATE crm_email_templates SET name = ?, subject = ?, body = ?, body_format = ?, updated_at = ? WHERE id = ? AND user_id = ?')
     .run(
       input.name ?? existing.name,
       existing.kind === 'snippet' ? '' : (input.subject ?? existing.subject),
-      input.body ?? existing.body,
+      // El formato cambia solo junto con el cuerpo: un PATCH del nombre no toca cómo se lee el cuerpo.
+      input.body === undefined ? existing.body : templateBody(input.body, format),
+      format,
       dbNow(),
       id,
       userId,
@@ -475,7 +493,7 @@ export function markdownToEmailHtml(
  * sin marcas, y con el destino de cada link con texto entre paréntesis para que no se pierda.
  */
 export function emailMarkdownToText(markdown: string): string {
-  const withTargets = markdown.replace(/(^|[^!\\])\[([^\]\n]+)\]\(\s*<?((?:https?:\/\/|mailto:)[^()\s<>]+)>?(?:\s+"[^"\n]*")?\s*\)/g, (_all, pre: string, text: string, href: string) =>
+  const withTargets = markdown.replace(/(^|[^!\\])\[((?:\\.|[^\]\\\n])+)\]\(\s*<?((?:https?:\/\/|mailto:)[^()\s<>]+)>?(?:\s+"[^"\n]*")?\s*\)/g, (_all, pre: string, text: string, href: string) =>
     text.trim() === href || `mailto:${text.trim()}` === href ? `${pre}${href.replace(/^mailto:/, '')}` : `${pre}${text} (${href.replace(/^mailto:/, '')})`,
   );
   return noteMarkdownToText(withTargets);
@@ -742,9 +760,12 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
   const emailId = crypto.randomUUID();
   const token = tracking || input.unsubscribeLabel ? newTrackingToken() : null;
   // La firma de quien envía va al final del cuerpo: sale en el email y queda en lo registrado.
-  const signature = input.signature ? await (await import('./crm-email-signature')).getEmailSignature(userId, input.senderId) : '';
+  // La firma puede tener formato (negrita, links): en un email con formato va tal cual; en uno de texto plano, sin marcas.
+  const saved = input.signature ? await (await import('./crm-email-signature')).getEmailSignatureParts(userId, input.senderId) : null;
+  const signatureMd = !saved?.body ? '' : saved.format === 'md' ? saved.body : plainToMarkdown(saved.body);
+  const signature = !saved?.body ? '' : saved.format === 'md' ? emailMarkdownToText(saved.body) : saved.body;
   // Con formato: el markdown (sin HTML crudo ni links peligrosos) es la fuente; de él salen el HTML y el texto plano.
-  const bodyMd = input.bodyFormat === 'md' ? withSignature(sanitizeNoteMarkdown(input.body, BODY_MD_MAX), plainToMarkdown(signature)) : '';
+  const bodyMd = input.bodyFormat === 'md' ? withSignature(sanitizeNoteMarkdown(input.body, BODY_MD_MAX), signatureMd) : '';
   const bodyText = bodyMd ? withSignature(emailMarkdownToText(sanitizeNoteMarkdown(input.body, BODY_MD_MAX)), signature) : withSignature(input.body, signature);
   const htmlOpts = { token, tracking, unsubscribeLabel: input.unsubscribeLabel ?? null };
   const html = bodyMd ? markdownToEmailHtml(bodyMd, htmlOpts) : textToEmailHtml(bodyText, htmlOpts);

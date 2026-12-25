@@ -747,6 +747,8 @@ export interface CrmEmailTemplateRow {
   name: string;
   subject: string;
   body: string;
+  /** 'md' = el cuerpo es markdown (negrita, listas, links); 'text' = texto plano (los de antes). */
+  body_format: 'text' | 'md';
   created_at: string;
   updated_at: string;
 }

@@ -30,6 +30,7 @@ import type { Mentionable } from '@/lib/crm-mentions';
 import CallSummaryBlock, { type CallSummaryState } from './CallSummaryBlock';
 import CallFollowupBlock from './CallFollowupBlock';
 import TimelineMenu from './TimelineMenu';
+import EmailInsertLinks, { type InsertableLinks } from './EmailInsertLinks';
 import RecordCombobox, { type ComboOption } from './RecordCombobox';
 import { searchAssociable } from './assocSearch';
 import {
@@ -144,7 +145,7 @@ export interface ChangeLabels {
 
 /** Herramientas del composer de email: templates/snippets, IA y tracking. */
 export interface EmailTools {
-  templates: Array<{ id: string; kind: 'template' | 'snippet'; name: string; subject: string; body: string }>;
+  templates: Array<{ id: string; kind: 'template' | 'snippet'; name: string; subject: string; body: string; bodyFormat?: 'text' | 'md' }>;
   aiEnabled: boolean;
   trackingDefault: boolean;
   /** Para el render de variables (preview) y el contexto de la IA. */
@@ -561,6 +562,7 @@ export default function Timeline({
   const [showBcc, setShowBcc] = useState(false);
   /** Firma de quien escribe: se pide la primera vez que abre el composer de email (null = todavía no llegó). */
   const [signature, setSignature] = useState<string | null>(null);
+  const [signatureFormat, setSignatureFormat] = useState<'text' | 'md'>('text');
   const [useSignature, setUseSignature] = useState(true);
   /** Email: archivos adjuntos. Se suben a los Archivos del registro (como en HubSpot) y el email lleva sus ids. */
   const [emailFiles, setEmailFiles] = useState<Array<{ id: string; filename: string; size: number }>>([]);
@@ -577,6 +579,8 @@ export default function Timeline({
   const [draftStatus, setDraftStatus] = useState<'none' | 'restored' | 'saved' | 'failed'>('none');
   const [savingDraft, setSavingDraft] = useState(false);
   const savedDraft = useRef<string | null>(null);
+  /** Links de agenda y documentos para "Insertar link": se piden la primera vez que se abre ese menú. */
+  const [insertable, setInsertable] = useState<InsertableLinks | null>(null);
   /** Tarea de seguimiento al guardar (como el tilde de HubSpot): lo último elegido queda para la próxima. */
   const [followUp, setFollowUp] = useState(false);
   const [followUpWhen, setFollowUpWhen] = useState<FollowUpOption>(FOLLOW_UP_DEFAULT);
@@ -629,8 +633,10 @@ export default function Timeline({
     let alive = true;
     fetch('/api/crm/email-settings/personal')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { signature?: string } | null) => {
-        if (alive) setSignature(typeof d?.signature === 'string' ? d.signature : '');
+      .then((d: { signature?: string; signatureFormat?: string } | null) => {
+        if (!alive) return;
+        setSignatureFormat(d?.signatureFormat === 'md' ? 'md' : 'text');
+        setSignature(typeof d?.signature === 'string' ? d.signature : '');
       })
       .catch(() => {
         if (alive) setSignature('');
@@ -913,36 +919,45 @@ export default function Timeline({
     return t.has(`errors.${code}`) ? t(`errors.${code}` as 'errors.generic') : t('errors.generic');
   }
 
-  /** Render de variables con el contacto/deal del registro (y aviso de faltantes). */
-  async function render(subjectTpl: string, bodyTpl: string): Promise<{ subject: string; body: string } | null> {
+  /**
+   * Render de variables con el contacto/deal del registro (y aviso de faltantes). El cuerpo vuelve como markdown
+   * para el editor: el de una plantilla con formato tal cual, el de una en texto plano con sus signos escapados.
+   */
+  async function render(subjectTpl: string, bodyTpl: string, format: 'text' | 'md' = 'text'): Promise<{ subject: string; body: string } | null> {
     const res = await fetch('/api/crm/email-templates/preview', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ subject: subjectTpl, body: bodyTpl, contactId: emailTools?.contactId, dealId: emailTools?.dealId }),
+      body: JSON.stringify({ subject: subjectTpl, body: bodyTpl, bodyFormat: format, contactId: emailTools?.contactId, dealId: emailTools?.dealId }),
     }).catch(() => null);
     if (!res?.ok) return null;
     const data = (await res.json()) as { subject: string; body: string; missing: string[] };
     setMissing(data.missing);
-    return { subject: data.subject, body: data.body };
+    return { subject: data.subject, body: format === 'md' ? data.body : plainToMarkdown(data.body) };
   }
 
   async function insertTemplate(id: string) {
     const tpl = templates.find((x) => x.id === id);
     if (!tpl) return;
-    const out = await render(tpl.subject, tpl.body);
+    const out = await render(tpl.subject, tpl.body, tpl.bodyFormat);
     if (!out) return;
     if (!replyTo) setSubject(out.subject);
-    // El cuerpo del email es markdown (editor con formato): el texto de la plantilla entra tal cual se lee.
-    setBody(plainToMarkdown(out.body));
+    // El cuerpo del email es markdown (editor con formato): la plantilla entra con su formato, o tal cual se lee.
+    setBody(out.body);
   }
 
   async function insertSnippet(id: string) {
     const sn = snippets.find((x) => x.id === id);
     if (!sn) return;
-    const out = await render('', sn.body);
+    const out = await render('', sn.body, sn.bodyFormat);
     if (!out) return;
-    const text = plainToMarkdown(out.body);
+    const text = out.body;
     setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n\n${text}` : text));
+  }
+
+  /** Suma un link (de agenda o de un documento) al final del cuerpo, en su propio párrafo. */
+  function insertLink(markdown: string) {
+    setEmailError(null);
+    setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n\n${markdown}` : markdown));
   }
 
   async function aiDraft() {
@@ -1459,6 +1474,22 @@ export default function Timeline({
   function renderComposer() {
     if (!composing) return null;
     const people = mentionables.length ? mentionables : [];
+    // Insertar un link de agenda o un documento en el cuerpo, como Meetings y Documents del composer de HubSpot.
+    const insertLinkMenu = (
+      <TimelineMenu label={t('email.insert.button')} buttonClassName="filter-select em-insert-link" testId="timeline-email-insert">
+        {(close) => (
+          <EmailInsertLinks
+            locale={locale}
+            contactId={emailTools?.contactId ?? (recordType === 'contact' ? recordId : undefined)}
+            cached={insertable}
+            onLoaded={setInsertable}
+            onInsert={insertLink}
+            onError={() => setEmailError(t('email.insert.failed'))}
+            close={close}
+          />
+        )}
+      </TimelineMenu>
+    );
     return (
       <form
         className="tl-composer atl-composer"
@@ -1643,7 +1674,12 @@ export default function Timeline({
                   <input type="checkbox" checked={useSignature} onChange={(e) => setUseSignature(e.target.checked)} data-testid="timeline-email-signature-toggle" />
                   {t('email.signatureInclude')}
                 </label>
-                {useSignature && <p className="em-signature-text">{signature}</p>}
+                {useSignature &&
+                  (signatureFormat === 'md' ? (
+                    <RichNoteBody body={signature} format="md" people={NO_PEOPLE} className="em-signature-text em-signature-rich" testId="timeline-email-signature-text" />
+                  ) : (
+                    <p className="em-signature-text" data-testid="timeline-email-signature-text">{signature}</p>
+                  ))}
               </>
             ) : (
               <Link href="/app/crm/settings?tab=integrations#crm-email-signature" className="link-btn em-signature-add">
@@ -1710,6 +1746,7 @@ export default function Timeline({
             <span className="em-attach-hint muted">{t('email.attachHint')}</span>
           </div>
         )}
+        {composing === 'email' && recordKind && !emailTools && <div className="em-tools">{insertLinkMenu}</div>}
         {composing === 'email' && emailTools && (
           <div className="em-tools">
             {templates.length > 0 && (
@@ -1728,6 +1765,7 @@ export default function Timeline({
                 ))}
               </select>
             )}
+            {recordKind && insertLinkMenu}
             {emailTools.aiEnabled && emailTools.contactId && (
               <button type="button" className="btn btn-ghost btn-small" onClick={() => setAiOpen((v) => !v)} aria-expanded={aiOpen}>
                 {t('email.aiDraft')}

@@ -1648,7 +1648,7 @@
     "signatureDesc": "Your sign-off for emails you send from a contact, company or deal. Each person has their own. You can leave it out of a single email from the composer.",
     "signatureLabel": "Your signature",
     "signaturePlaceholder": "Your name\nYour role, your company\nYour phone",
-    "signatureHelp": "Plain text. Links become clickable in the email. Sequences and workflow emails do not add it.",
+    "signatureHelp": "Bold, italics and links with text. Each line goes right under the one before. Sequences and workflow emails do not add it.",
     "signatureTooLong": "The signature can have up to {max} characters."
   },
   "importP": {
@@ -2327,6 +2327,15 @@
       "discard": "Discard draft",
       "restore": "Use the draft",
       "offer": "You have a draft saved on {when}."
+    },
+    "insert": {
+      "button": "Insert link",
+      "meetings": "Meeting links",
+      "documents": "Documents",
+      "noMeetings": "You have no active meeting types. Create one in Cal.",
+      "noDocuments": "No documents yet. Upload one under Documents.",
+      "failed": "The link could not be created. Try again.",
+      "loading": "Loading…"
     }
   },
   "products": {
