@@ -11,7 +11,7 @@ import { isFileUrlPath } from '../files/url';
 import { readFile } from 'fs/promises';
 import { getDb } from '../db';
 import { deleteOwnedUploads, localUploadPath } from '../uploads';
-import { futureIso, getScheduledOwned, getThreadRow, listScheduled, newId, scheduledBcc, nowIso, type ScheduledRow } from './core';
+import { futureIso, getScheduledOwned, getThreadRow, listScheduled, newId, scheduledBcc, scheduledFrom, nowIso, type ScheduledRow } from './core';
 import { InboxError, LIMITS, type ScheduledDto } from './types';
 import { cleanWaMentionPicks, type WaMentionPick } from '../wa-compose-mentions';
 
@@ -145,7 +145,7 @@ async function batchRows(owner: string, batchId: string): Promise<ScheduledRow[]
   return (await getDb().prepare('SELECT * FROM inbox_scheduled WHERE owner_id = ? AND batch_id = ? ORDER BY seq').all(owner, batchId)) as unknown as ScheduledRow[];
 }
 
-async function insertParts(owner: string, threadId: string, batchId: string, firstSeq: number, sendAt: string, parts: ReturnType<typeof cleanParts>, now: Date, replyAll = true, bcc: string[] = [], stopSince: string | null = null) {
+async function insertParts(owner: string, threadId: string, batchId: string, firstSeq: number, sendAt: string, parts: ReturnType<typeof cleanParts>, now: Date, replyAll = true, bcc: string[] = [], stopSince: string | null = null, from = '') {
   const db = getDb();
   const times = plannedTimes(new Date(sendAt), parts.map((p) => p.delaySec));
   const nowS = nowIso(now);
@@ -153,8 +153,8 @@ async function insertParts(owner: string, threadId: string, batchId: string, fir
     const p = parts[i];
     await db
       .prepare(
-        `INSERT INTO inbox_scheduled (id, owner_id, thread_id, body, send_at, status, batch_id, seq, delay_s, media_url, media_name, media_type, media_kind, media_duration, reply_to, created_at, updated_at, mentions, reply_all, reply_bcc, stop_on_reply_since)
-         VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO inbox_scheduled (id, owner_id, thread_id, body, send_at, status, batch_id, seq, delay_s, media_url, media_name, media_type, media_kind, media_duration, reply_to, created_at, updated_at, mentions, reply_all, reply_bcc, stop_on_reply_since, reply_from)
+         VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         newId('ibq'),
@@ -177,6 +177,7 @@ async function insertParts(owner: string, threadId: string, batchId: string, fir
         replyAll ? 1 : 0,
         bcc.join(','),
         stopSince,
+        from,
       );
   }
 }
@@ -189,7 +190,7 @@ async function insertParts(owner: string, threadId: string, batchId: string, fir
  * salen en Cco. `stopOnReply`: si la otra persona escribe desde ahora, lo que
  * falte de la secuencia no sale (como las secuencias de Front).
  */
-export async function createBatch(owner: string, input: { threadId: string; sendAt: string; parts: PartInput[]; key?: string; replyAll?: boolean; bcc?: string[]; stopOnReply?: boolean }, now = new Date()): Promise<ScheduledDto[]> {
+export async function createBatch(owner: string, input: { threadId: string; sendAt: string; parts: PartInput[]; key?: string; replyAll?: boolean; bcc?: string[]; from?: string; stopOnReply?: boolean }, now = new Date()): Promise<ScheduledDto[]> {
   const thread = await getThreadRow(owner, input.threadId);
   const parts = cleanParts(input.parts, thread.channel);
   await assertOwnedMedia(owner, parts);
@@ -204,7 +205,8 @@ export async function createBatch(owner: string, input: { threadId: string; send
   const pending = (await getDb().prepare("SELECT COUNT(*) AS n FROM inbox_scheduled WHERE owner_id = ? AND status = 'pending'").get(owner)) as { n: number };
   if (Number(pending.n) + parts.length > 2000) throw new InboxError('too_many', 400);
   const bcc = thread.channel === 'gmail' ? scheduledBcc((input.bcc ?? []).join(',')) : [];
-  await insertParts(owner, thread.id, key, 0, at, parts, now, !(thread.channel === 'gmail' && input.replyAll === false), bcc, input.stopOnReply ? nowIso(now) : null);
+  const from = await scheduledFrom(owner, thread, input.from);
+  await insertParts(owner, thread.id, key, 0, at, parts, now, !(thread.channel === 'gmail' && input.replyAll === false), bcc, input.stopOnReply ? nowIso(now) : null, from);
   return (await listScheduled(owner, thread.id)).filter((s) => s.batchId === key);
 }
 
@@ -244,7 +246,8 @@ export async function replaceBatch(owner: string, id: string, input: { sendAt: s
   // "Cancelar si responde": sigue contando desde cuando se pidió (editar el texto no lo reinicia); activarlo ahora cuenta desde ahora.
   const had = open[0].stop_on_reply_since ?? null;
   const stopSince = input.stopOnReply === undefined ? had : input.stopOnReply ? (had ?? nowS) : null;
-  await insertParts(owner, thread.id, batchId, row.batch_id ? nextSeq : 0, at, parts, now, thread.channel !== 'gmail' || keepAll, keepBcc, stopSince);
+  // Desde qué dirección sale (un alias "Enviar como"): editar la secuencia no la cambia.
+  await insertParts(owner, thread.id, batchId, row.batch_id ? nextSeq : 0, at, parts, now, thread.channel !== 'gmail' || keepAll, keepBcc, stopSince, thread.channel === 'gmail' ? (open[0].reply_from ?? '') : '');
   return (await listScheduled(owner, thread.id)).filter((s) => s.batchId === batchId);
 }
 
