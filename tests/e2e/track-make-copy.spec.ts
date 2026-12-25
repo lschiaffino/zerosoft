@@ -126,3 +126,60 @@ test('lista: ⌘K › Make a copy sobre una fila, y a 390 sin scroll lateral', a
   await page.keyboard.press('Escape');
   await expect(qc).toBeHidden();
 });
+
+test('con sub-issues: la casilla los copia debajo de la copia; sin marcarla no', async ({ page, request }) => {
+  const s = await seed(request);
+  for (const title of ['Write the query', 'Add the button']) {
+    await ok(request.post(`/api/track/projects/${s.team}/issues`, { data: { title: `${title} ${s.tag}`, parentId: s.original.id } }));
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/en/app/track/issues/${s.original.id}`, { waitUntil: 'networkidle' });
+  const qc = page.getByTestId('track-qc');
+  const openCopy = async () => {
+    await page.locator('.track-detail-more').click();
+    await page.getByTestId('track-menu-make-copy').click();
+    await expect(qc).toBeVisible();
+  };
+
+  // Sin marcar: solo el issue.
+  await openCopy();
+  const box = qc.getByTestId('track-qc-copy-subs');
+  await expect(box).toContainText('Also copy its 2 sub-issues');
+  await expect(box.getByRole('checkbox')).not.toBeChecked();
+  await qc.locator('.track-qc-title').fill(`Plain copy ${s.tag}`);
+  await qc.getByTestId('track-qc-create').click();
+  await expect(qc).toBeHidden();
+  await expect(page.getByTestId('track-issue-title')).toHaveValue(`Plain copy ${s.tag}`);
+  const top = async () => (await ok<{ rows: Issue[] }>(request.get(`/api/track/issues?projectId=${s.team}&topLevel=1&pageSize=50`))).rows;
+  const plain = (await top()).find((i) => i.title === `Plain copy ${s.tag}`)!;
+  expect((await ok<{ rows: Issue[] }>(request.get(`/api/track/issues/${plain.id}/children`))).rows).toHaveLength(0);
+
+  // Marcada: la copia trae los dos sub-issues, y los del original siguen en el original.
+  await page.goto(`/en/app/track/issues/${s.original.id}`, { waitUntil: 'networkidle' });
+  await openCopy();
+  await box.getByRole('checkbox').check();
+  await shot(page, 'track-make-copy-subs-1280');
+  await qc.locator('.track-qc-title').fill(`Full copy ${s.tag}`);
+  await qc.getByTestId('track-qc-create').click();
+  await expect(qc).toBeHidden();
+  await expect(page.getByTestId('track-issue-title')).toHaveValue(`Full copy ${s.tag}`);
+  await expect(page.getByText(`Write the query ${s.tag}`)).toBeVisible();
+  await expect(page.getByText(`Add the button ${s.tag}`)).toBeVisible();
+  const full = (await top()).find((i) => i.title === `Full copy ${s.tag}`)!;
+  const kids = (await ok<{ rows: Issue[] }>(request.get(`/api/track/issues/${full.id}/children`))).rows;
+  expect(kids.map((k) => k.title).sort()).toEqual([`Add the button ${s.tag}`, `Write the query ${s.tag}`]);
+  expect((await ok<{ rows: Issue[] }>(request.get(`/api/track/issues/${s.original.id}/children`))).rows).toHaveLength(2);
+
+  // Un issue sin sub-issues no muestra la casilla. A 390 la casilla entra y mide 40px.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/en/app/track/issues/${plain.id}`, { waitUntil: 'networkidle' });
+  await openCopy();
+  await expect(box).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.goto(`/en/app/track/issues/${s.original.id}`, { waitUntil: 'networkidle' });
+  await openCopy();
+  await expect(box).toBeVisible();
+  expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+  await shot(page, 'track-make-copy-subs-390');
+});

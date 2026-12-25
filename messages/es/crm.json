@@ -2989,7 +2989,22 @@
         "mine": "Solo los suyos",
         "none": "Ninguno"
       },
-      "note": "Vale para contactos, empresas, deals, leads y tickets, en la app y con las API keys que crean los members. Nunca más que lo que ven. Borrar en masa sigue siendo solo para admins."
+      "note": "Vale para contactos, empresas, deals, leads y tickets, en la app y con las API keys que crean los members. Nunca más que lo que ven. Borrar en masa sigue siendo solo para admins.",
+      "objects": {
+        "title": "Por objeto",
+        "desc": "Dale a contactos, empresas, deals, leads o tickets su propio nivel para editar y borrar, como los permisos por objeto de HubSpot. La excepción de una persona sigue mandando, y nada pasa de lo que ven los members.",
+        "object": "Objeto",
+        "same": "Igual que arriba: {level}",
+        "editFor": "Nivel de edición de {object}",
+        "deleteFor": "Nivel de borrado de {object}",
+        "entity": {
+          "contact": "Contactos",
+          "company": "Empresas",
+          "deal": "Deals",
+          "lead": "Leads",
+          "ticket": "Tickets"
+        }
+      }
     },
     "people": {
       "title": "Excepciones por persona",

@@ -3766,6 +3766,10 @@ a.track-board-card-title:hover {
   margin: 0;
 }
 
+/* El export mide lo mismo que los filtros de al lado (40px). */
+.track-audit-filters > .btn {
+  min-height: 40px;
+}
 .track-audit-list {
   list-style: none;
   margin: 12px 0;

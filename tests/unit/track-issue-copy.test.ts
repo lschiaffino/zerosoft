@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { issueCopyDefaults } from '@/components/track/issueCopy';
+import { subIssueCopyPayload } from '@/lib/track-issue-copy';
 import { buildIssueActions } from '@/components/track/trackCommands';
 import type { TrackIssueWithStatus } from '@/lib/track-data';
 
@@ -89,5 +90,43 @@ describe('Make a copy en ⌘K', () => {
     expect(got).toBe('i1');
     expect(build({}, [one]).some((a) => a.id === 'make-copy')).toBe(false);
     expect(build({ makeCopy: () => undefined }, [one, issue({ id: 'i2' })]).some((a) => a.id === 'make-copy')).toBe(false);
+  });
+});
+
+describe('Make a copy con sub-issues', () => {
+  it('el composer ofrece copiarlos solo si el original tiene', () => {
+    expect(issueCopyDefaults(issue({ child_count: 2 })).copySubIssues).toEqual({ from: 'i1', count: 2 });
+    expect(issueCopyDefaults(issue({ child_count: 0 })).copySubIssues).toBeUndefined();
+  });
+
+  it('cada sub-issue va debajo de la copia, en su project y cycle, sin fechas', () => {
+    const parent = { id: 'copy', project_id: 'p1', plan_id: 'pl9', cycle_id: 'c9', triage: 0 };
+    const p = subIssueCopyPayload(issue({ id: 'k1', title: 'Write the test', estimate: 2 }), parent);
+    expect(p).toMatchObject({
+      title: 'Write the test',
+      priority: 'high',
+      estimate: 2,
+      labels: [{ id: 'l1' }],
+      assigneeId: 'u2',
+      statusId: 's1',
+      parentId: 'copy',
+      planId: 'pl9',
+      cycleId: 'c9',
+    });
+    expect(p.description).toEqual([
+      { type: 'text', text: 'Steps:' },
+      { type: 'text', text: '1. Open **Billing**' },
+    ]);
+    expect(p.dueDate).toBeUndefined();
+    expect(p.startDate).toBeUndefined();
+  });
+
+  it('un sub-issue empezado, terminado o de otro team empieza en el estado inicial; con el padre en triage, sin cycle', () => {
+    const parent = { id: 'copy', project_id: 'p1', plan_id: null, cycle_id: 'c9', triage: 0 };
+    expect(subIssueCopyPayload(issue({ status_category: 'done' }), parent).statusId).toBeUndefined();
+    expect(subIssueCopyPayload(issue({ status_category: 'in_progress' }), parent).statusId).toBeUndefined();
+    expect(subIssueCopyPayload(issue({ project_id: 'p2' }), parent).statusId).toBeUndefined();
+    expect(subIssueCopyPayload(issue(), { ...parent, triage: 1 }).cycleId).toBeNull();
+    expect(subIssueCopyPayload(issue({ description: 'suelto', labels: 'x' }), parent)).toMatchObject({ description: [{ type: 'text', text: 'suelto' }], labels: [] });
   });
 });

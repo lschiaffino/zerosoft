@@ -134,5 +134,7 @@
   "crmFollowStage": "{actor} moveu {record} para {stage}",
   "viewEnteredTitle": "{identifier} entrou na visualização {view}",
   "crewTaskDone": "{title} está pronta para revisar",
-  "crewTaskFailed": "{title} falhou"
+  "crewTaskFailed": "{title} falhou",
+  "crewWsWaiting": "{name}: o agente está esperando você",
+  "crewWsDone": "{name}: o agente terminou"
 }

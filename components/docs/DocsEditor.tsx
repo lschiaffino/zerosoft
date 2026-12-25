@@ -228,6 +228,8 @@ interface DocsEditorProps {
   onCreateSubpage?: (title: string) => Promise<PageLinkCandidate | null>;
   /** Abre la subpágina recién creada con `/página` (como Notion: se entra a escribirla). */
   onOpenSubpage?: (id: string) => void;
+  /** Muda una subpágina a otra página (soltar su fila sobre una página del árbol): true si se pudo. */
+  onMoveSubpage?: (id: string, parentId: string) => Promise<boolean>;
   /** Docs: subpáginas directas de esta página. Debajo del texto se listan las que el texto todavía no linkea. */
   subpages?: Array<{ id: string; title: string; icon: string | null }>;
 }
@@ -454,6 +456,8 @@ interface BlockDragState {
   dropIndent?: number;
   /** Soltar al costado de un bloque: crea columnas. */
   side?: { target: number; side: 'left' | 'right' } | null;
+  /** Una fila de subpágina sobre una página del árbol del costado: soltarla ahí muda la subpágina. */
+  tree?: { pageId: string; el: HTMLElement } | null;
 }
 
 /** Línea indicadora de drop (px relativos a .docs-blocks); vertical = al costado (columnas). */
@@ -587,6 +591,7 @@ export default function DocsEditor({
   onInlineComment,
   onCreateSubpage,
   onOpenSubpage,
+  onMoveSubpage,
   subpages,
 }: DocsEditorProps) {
   const t = useTranslations('docs');
@@ -807,6 +812,9 @@ export default function DocsEditor({
   const lastSnap = useRef<DocsSnapshot | null>(null);
   const live = useRef<DocsSnapshot>({ title, blocks });
   live.current = { title, blocks };
+  /** Para el arrastre de una fila de subpágina al árbol: siempre la versión más nueva. */
+  const subpageMove = useRef({ move: onMoveSubpage, pageId: page.id, failed: '' });
+  subpageMove.current = { move: onMoveSubpage, pageId: page.id, failed: t('editor.subpageMoveFailed') };
   /** Bloques recién cargados (al abrir o cambiar de página): hasta pintarlos no se registra nada. */
   const pendingLoad = useRef<DocsBlock[] | null>(null);
 
@@ -1756,6 +1764,7 @@ export default function DocsEditor({
 
   const cleanupDrag = useCallback((d: BlockDragState | null) => {
     d?.ghostEl?.remove();
+    d?.tree?.el.classList.remove('block-drop');
     setDragIndex(null);
     setDropLine(null);
   }, []);
@@ -1812,6 +1821,21 @@ export default function DocsEditor({
         d.ghostEl.style.top = `${e.clientY - d.offsetY}px`;
       }
       const list = live.current.blocks;
+      // Una fila de subpágina sobre una página del árbol del costado: soltarla ahí muda la subpágina.
+      const child = subpageMove.current.move ? subpageBlockTarget(list[d.index] ?? { type: 'paragraph', content: '' }) : null;
+      const rowEl = child ? document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-tree-page]') : null;
+      const overId = rowEl?.dataset.treePage;
+      const tree = rowEl && overId && overId !== child && overId !== subpageMove.current.pageId ? { pageId: overId, el: rowEl } : null;
+      if (d.tree?.el !== tree?.el) {
+        d.tree?.el.classList.remove('block-drop');
+        tree?.el.classList.add('block-drop');
+      }
+      d.tree = tree;
+      if (tree) {
+        d.side = null;
+        setDropLine(null);
+        return;
+      }
       // Al costado solo bloques sueltos (una fila de columnas no entra en otra).
       const target = computeDrop(e.clientX, e.clientY, list[d.index]?.type !== 'columns', list);
       if (!target) return;
@@ -1846,6 +1870,28 @@ export default function DocsEditor({
       const dropIndex = d.dropIndex;
       const side = d.side;
       const dropIndent = d.dropIndent;
+      if (d.tree) {
+        // Sobre una página del árbol: se muda la subpágina. La fila se va de acá cuando el servidor
+        // confirma (allá queda al final de la página nueva); si no se pudo, queda donde estaba.
+        const moved = live.current.blocks[from];
+        const child = moved ? subpageBlockTarget(moved) : null;
+        const target = d.tree.pageId;
+        if (!moved || !child) return;
+        void subpageMove.current.move?.(child, target).then((ok) => {
+          if (!ok) {
+            setUploadError(subpageMove.current.failed);
+            return;
+          }
+          setBlocks((prev) => {
+            const next = prev.filter((b) => b.id !== moved.id);
+            if (next.length === prev.length) return prev;
+            const out = next.length ? normalizeIndents(next) : [{ id: newId(), type: 'paragraph' as const, content: '' }];
+            triggerSave(out);
+            return out;
+          });
+        });
+        return;
+      }
       setBlocks((prev) => {
         if (from < 0 || from >= prev.length) return prev;
         // Al costado de un bloque: columnas (nueva fila o una columna más).

@@ -176,7 +176,7 @@ test('Docs: las subpáginas sin link en el texto se listan al pie de la madre, t
   await expect(p).toHaveURL(new RegExp(`/en/app/docs/${loose.id}$`));
 });
 
-test('Docs: el bloque de una subpágina se abre con Enter, borrarlo no borra la página y mudarla lo saca de la madre', async ({ request, page: p }) => {
+test('Docs: el bloque de una subpágina se abre con Enter, borrarlo no borra la página y mudarla lleva su fila a la página nueva', async ({ request, page: p }) => {
   const tag = uid();
   const parent = await createPage(request, { title: `Madre ${tag}` });
   const other = await createPage(request, { title: `Otra ${tag}` });
@@ -235,8 +235,63 @@ test('Docs: el bloque de una subpágina se abre con Enter, borrarlo no borra la 
   await p.reload({ waitUntil: 'networkidle' });
   await expect(blocks).toHaveCount(0);
   await expect(p.locator('.docs-editable a[data-page]')).toHaveText(`Hija ${tag}`);
-  // En la página nueva aparece en la lista de subpáginas.
+  // En la página nueva su fila queda al final (y por eso no se repite en la lista del pie).
   await p.goto(`/en/app/docs/${other.id}`, { waitUntil: 'networkidle' });
-  await expect(p.getByTestId('docs-subpages')).toContainText(`Hija ${tag}`);
+  await expect(blocks).toHaveCount(1);
+  await expect(blocks.first()).toHaveText(`Hija ${tag}`);
+  await expect(p.getByTestId('docs-subpages')).toHaveCount(0);
+});
+
+test('Docs: soltar la fila de una subpágina sobre otra página del árbol muda la subpágina', async ({ request, page: p }) => {
+  const tag = uid();
+  const parent = await createPage(request, { title: `Origen ${tag}` });
+  const dest = await createPage(request, { title: `Destino ${tag}` });
+  const child = await createPage(request, { title: `Viajera ${tag}`, parent_id: parent.id });
+  const res = await request.patch(`/api/docs/pages/${parent.id}`, {
+    data: {
+      content: [
+        { id: 'p1', type: 'paragraph', content: 'Arriba' },
+        { id: 's1', type: 'subpage', content: `<a href="/app/docs/${child.id}" data-page="${child.id}">${child.title}</a>` },
+        { id: 'p2', type: 'paragraph', content: 'Abajo' },
+      ],
+    },
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+
+  await p.goto(`/en/app/docs/${parent.id}`, { waitUntil: 'networkidle' });
+  const row = p.getByTestId('docs-subpage-block');
+  await expect(row).toHaveCount(1);
+  const target = treeRow(p, `Destino ${tag}`);
+  await expect(target).toBeVisible();
+
+  // Se arrastra de su asa hasta la página del árbol: la página de destino se marca.
+  await row.hover();
+  const grip = p.locator('.docs-block-outer', { has: row }).locator('.docs-block-grip');
+  const from = (await grip.boundingBox())!;
+  const to = (await target.boundingBox())!;
+  await p.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(from.x - 30, from.y + 10, { steps: 4 });
+  await p.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+  await expect(target).toHaveClass(/block-drop/);
+  await shot(p, 'drag-to-tree');
+  // Fuera del árbol la marca se va; de vuelta encima, se suelta.
+  await p.mouse.move(to.x + to.width + 300, to.y + 200, { steps: 6 });
+  await expect(target).not.toHaveClass(/block-drop/);
+  await p.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await p.mouse.up();
+
+  // La subpágina cuelga de la página de destino, y su fila se fue de acá y quedó al final de allá.
+  await expect.poll(async () => (await getPage(request, child.id)).parent_id, { timeout: 10_000 }).toBe(dest.id);
+  await expect(row).toHaveCount(0);
+  await expect(target).not.toHaveClass(/block-drop/);
+  await expect
+    .poll(async () => (await getPage(request, parent.id)).content.map((b) => b.id), { timeout: 10_000 })
+    .toEqual(['p1', 'p2']);
+  const moved = (await getPage(request, dest.id)).content.filter((b) => b.type === 'subpage');
+  expect(moved).toHaveLength(1);
+  expect(moved[0].content).toContain(`data-page="${child.id}"`);
+  await p.goto(`/en/app/docs/${dest.id}`, { waitUntil: 'networkidle' });
+  await expect(row).toHaveText(`Viajera ${tag}`);
 });
 

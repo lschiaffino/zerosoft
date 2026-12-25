@@ -16,6 +16,7 @@ import {
   subpageBlockTarget,
   subpageBlockTitle,
   withoutSubpageBlocks,
+  withSubpageBlock,
 } from '@/lib/docs-page-links';
 import { makeUser } from './helpers';
 
@@ -271,6 +272,9 @@ describe('Docs: mudar una subpágina saca su bloque de la madre vieja', () => {
 
     const moved = await updateDocPage(user.id, child!.id, { parent_id: other!.id });
     expect(moved!.parent_id).toBe(other!.id);
+    // En la madre nueva la fila queda al final (una sola vez, aunque se vuelva a guardar la mudanza).
+    const rows = (await getDocPage(user.id, other!.id))!.content.filter((b) => b.type === 'subpage');
+    expect(rows.map((b) => subpageBlockTarget(b))).toEqual([child!.id]);
     const after = (await getDocPage(user.id, parent!.id))!;
     expect(after.content.map((b) => b.id)).toEqual(['a', 'z']);
     expect(after.content[1].content).toContain(`data-page="${child!.id}"`);
@@ -278,6 +282,30 @@ describe('Docs: mudar una subpágina saca su bloque de la madre vieja', () => {
     const again = await updateDocPage(user.id, child!.id, { parent_id: other!.id, title: 'Hija 2' });
     expect(again!.title).toBe('Hija 2');
     expect((await getDocPage(user.id, child!.id))!.archived ?? false).toBeFalsy();
+    expect((await getDocPage(user.id, other!.id))!.content.filter((b) => b.type === 'subpage')).toHaveLength(1);
+
+    // De vuelta a la primera: la fila pasa de una página a la otra, y a la raíz no deja fila en ningún lado.
+    await updateDocPage(user.id, child!.id, { parent_id: parent!.id });
+    expect((await getDocPage(user.id, other!.id))!.content.some((b) => b.type === 'subpage')).toBe(false);
+    const back = (await getDocPage(user.id, parent!.id))!.content;
+    expect(back.filter((b) => b.type === 'subpage').map((b) => subpageBlockTarget(b))).toEqual([child!.id]);
+    expect(subpageBlockTitle(back.find((b) => b.type === 'subpage')!)).toBe('Hija 2');
+    await updateDocPage(user.id, child!.id, { parent_id: null });
+    expect((await getDocPage(user.id, parent!.id))!.content.some((b) => b.type === 'subpage')).toBe(false);
+  });
+
+  it('withSubpageBlock la agrega al final, antes de la línea vacía, y no la repite', () => {
+    const text = { id: 'a', type: 'paragraph' as const, content: 'Texto' };
+    const empty = { id: 'e', type: 'paragraph' as const, content: '' };
+    const added = withSubpageBlock([text, empty], ID, 'Guía <1>', 'nuevo');
+    expect(added.map((b) => b.id)).toEqual(['a', 'nuevo', 'e']);
+    expect(added[1]).toMatchObject({ type: 'subpage', content: pageLinkHtml(ID, 'Guía <1>') });
+    expect(withSubpageBlock([text], ID, 'Guía', 'nuevo').map((b) => b.id)).toEqual(['a', 'nuevo']);
+    // Ya tiene su fila: la misma lista (nada que guardar). Un link en el texto no cuenta como fila.
+    expect(withSubpageBlock(added, ID, 'Guía', 'otro')).toBe(added);
+    const linked = [{ id: 'l', type: 'paragraph' as const, content: pageLinkHtml(ID, 'Guía') }];
+    expect(withSubpageBlock(linked, ID, 'Guía', 'nuevo')).toHaveLength(2);
+    expect(withSubpageBlock([text], 'no es un id', 'x', 'nuevo')).toEqual([text]);
   });
 });
 

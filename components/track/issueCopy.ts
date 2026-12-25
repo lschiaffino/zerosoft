@@ -28,8 +28,8 @@ function labelsOf(raw: string | null): Array<{ id: string; name: string; color: 
 /**
  * "Make a copy…" (como en Linear): con qué abre el composer para copiar un issue. Lleva el título, la
  * descripción y lo que describe el trabajo (team, prioridad, asignado, labels, project, estimación).
- * No lleva lo que es de ese issue en particular: su ID, sus fechas, su cycle, sus comentarios, sus sub-issues
- * ni su padre. El estado se copia solo si todavía no arrancó (backlog o por hacer): la copia de algo en curso o
+ * No lleva lo que es de ese issue en particular: su ID, sus fechas, su cycle, sus comentarios ni su padre. Los
+ * sub-issues se copian solo si la persona lo marca en el composer. El estado se copia solo si todavía no arrancó (backlog o por hacer): la copia de algo en curso o
  * terminado empieza en el estado inicial del team. Nada se crea hasta que la persona confirma en el composer.
  */
 export function issueCopyDefaults(issue: TrackIssueWithStatus): QuickIssueDefaults {
@@ -47,5 +47,7 @@ export function issueCopyDefaults(issue: TrackIssueWithStatus): QuickIssueDefaul
     planName: issue.plan_name ?? undefined,
     estimate: issue.estimate ?? null,
     prefilled: true,
+    // Con sub-issues, el composer ofrece copiarlos también (los crea el servidor debajo de la copia).
+    copySubIssues: issue.child_count > 0 ? { from: issue.id, count: issue.child_count } : undefined,
   };
 }

@@ -163,6 +163,7 @@ export default async function CrmSettingsPage(props: {
           visibility={memberAccess.visibility}
           editLevel={memberAccess.edit}
           deleteLevel={memberAccess.delete}
+          objectLevels={memberAccess.objects}
           teams={salesTeams.map((x) => ({ id: x.id, name: x.name, members: x.members, parentId: x.parentId, primaryMembers: x.primaryMembers }))}
           people={people.map(({ id, label }) => ({ id, label }))}
           members={people.filter((p) => p.role === 'member').map(({ id, label }) => ({ id, label }))}

@@ -59,6 +59,8 @@ export interface IssueDraft {
   triage?: boolean;
   /** Plantilla elegida en el composer: el servidor crea también sus sub-issues. */
   templateId?: string;
+  /** "Make a copy…": issue original cuyos sub-issues se copian debajo del nuevo. */
+  copySubIssuesOf?: string;
 }
 
 export interface IssueStore {
@@ -338,6 +340,7 @@ export function useIssueStore(
               startDate: draft.startDate || undefined,
               triage: draft.triage || undefined,
               templateId: draft.templateId || undefined,
+              copySubIssuesOf: draft.copySubIssuesOf || undefined,
             }),
             label: temp.title,
           });
