@@ -493,7 +493,7 @@ export function markdownToEmailHtml(
  * sin marcas, y con el destino de cada link con texto entre paréntesis para que no se pierda.
  */
 export function emailMarkdownToText(markdown: string): string {
-  const withTargets = markdown.replace(/(^|[^!\\])\[([^\]\n]+)\]\(\s*<?((?:https?:\/\/|mailto:)[^()\s<>]+)>?(?:\s+"[^"\n]*")?\s*\)/g, (_all, pre: string, text: string, href: string) =>
+  const withTargets = markdown.replace(/(^|[^!\\])\[((?:\\.|[^\]\\\n])+)\]\(\s*<?((?:https?:\/\/|mailto:)[^()\s<>]+)>?(?:\s+"[^"\n]*")?\s*\)/g, (_all, pre: string, text: string, href: string) =>
     text.trim() === href || `mailto:${text.trim()}` === href ? `${pre}${href.replace(/^mailto:/, '')}` : `${pre}${text} (${href.replace(/^mailto:/, '')})`,
   );
   return noteMarkdownToText(withTargets);

@@ -2327,6 +2327,15 @@
       "discard": "Descartar rascunho",
       "restore": "Usar o rascunho",
       "offer": "Você tem um rascunho salvo em {when}."
+    },
+    "insert": {
+      "button": "Inserir link",
+      "meetings": "Links de agenda",
+      "documents": "Documentos",
+      "noMeetings": "Você não tem tipos de reunião ativos. Crie um no Cal.",
+      "noDocuments": "Ainda não há documentos. Envie um em Documentos.",
+      "failed": "Não foi possível criar o link. Tente de novo.",
+      "loading": "Carregando…"
     }
   },
   "products": {

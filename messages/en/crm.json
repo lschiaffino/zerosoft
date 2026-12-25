@@ -2327,6 +2327,15 @@
       "discard": "Discard draft",
       "restore": "Use the draft",
       "offer": "You have a draft saved on {when}."
+    },
+    "insert": {
+      "button": "Insert link",
+      "meetings": "Meeting links",
+      "documents": "Documents",
+      "noMeetings": "You have no active meeting types. Create one in Cal.",
+      "noDocuments": "No documents yet. Upload one under Documents.",
+      "failed": "The link could not be created. Try again.",
+      "loading": "Loading…"
     }
   },
   "products": {

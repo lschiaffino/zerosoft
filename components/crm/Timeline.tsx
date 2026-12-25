@@ -30,6 +30,7 @@ import type { Mentionable } from '@/lib/crm-mentions';
 import CallSummaryBlock, { type CallSummaryState } from './CallSummaryBlock';
 import CallFollowupBlock from './CallFollowupBlock';
 import TimelineMenu from './TimelineMenu';
+import EmailInsertLinks, { type InsertableLinks } from './EmailInsertLinks';
 import RecordCombobox, { type ComboOption } from './RecordCombobox';
 import { searchAssociable } from './assocSearch';
 import {
@@ -577,6 +578,8 @@ export default function Timeline({
   const [draftStatus, setDraftStatus] = useState<'none' | 'restored' | 'saved' | 'failed'>('none');
   const [savingDraft, setSavingDraft] = useState(false);
   const savedDraft = useRef<string | null>(null);
+  /** Links de agenda y documentos para "Insertar link": se piden la primera vez que se abre ese menú. */
+  const [insertable, setInsertable] = useState<InsertableLinks | null>(null);
   /** Tarea de seguimiento al guardar (como el tilde de HubSpot): lo último elegido queda para la próxima. */
   const [followUp, setFollowUp] = useState(false);
   const [followUpWhen, setFollowUpWhen] = useState<FollowUpOption>(FOLLOW_UP_DEFAULT);
@@ -946,6 +949,12 @@ export default function Timeline({
     if (!out) return;
     const text = out.body;
     setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n\n${text}` : text));
+  }
+
+  /** Suma un link (de agenda o de un documento) al final del cuerpo, en su propio párrafo. */
+  function insertLink(markdown: string) {
+    setEmailError(null);
+    setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n\n${markdown}` : markdown));
   }
 
   async function aiDraft() {
@@ -1462,6 +1471,22 @@ export default function Timeline({
   function renderComposer() {
     if (!composing) return null;
     const people = mentionables.length ? mentionables : [];
+    // Insertar un link de agenda o un documento en el cuerpo, como Meetings y Documents del composer de HubSpot.
+    const insertLinkMenu = (
+      <TimelineMenu label={t('email.insert.button')} buttonClassName="filter-select em-insert-link" testId="timeline-email-insert">
+        {(close) => (
+          <EmailInsertLinks
+            locale={locale}
+            contactId={emailTools?.contactId ?? (recordType === 'contact' ? recordId : undefined)}
+            cached={insertable}
+            onLoaded={setInsertable}
+            onInsert={insertLink}
+            onError={() => setEmailError(t('email.insert.failed'))}
+            close={close}
+          />
+        )}
+      </TimelineMenu>
+    );
     return (
       <form
         className="tl-composer atl-composer"
@@ -1713,6 +1738,7 @@ export default function Timeline({
             <span className="em-attach-hint muted">{t('email.attachHint')}</span>
           </div>
         )}
+        {composing === 'email' && recordKind && !emailTools && <div className="em-tools">{insertLinkMenu}</div>}
         {composing === 'email' && emailTools && (
           <div className="em-tools">
             {templates.length > 0 && (
@@ -1731,6 +1757,7 @@ export default function Timeline({
                 ))}
               </select>
             )}
+            {recordKind && insertLinkMenu}
             {emailTools.aiEnabled && emailTools.contactId && (
               <button type="button" className="btn btn-ghost btn-small" onClick={() => setAiOpen((v) => !v)} aria-expanded={aiOpen}>
                 {t('email.aiDraft')}

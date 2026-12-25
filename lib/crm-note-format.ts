@@ -122,3 +122,13 @@ export function plainToMarkdown(text: string): string {
     )
     .join('\n');
 }
+
+/**
+ * Un link de markdown con el texto tal cual se lee (el nombre de un documento o de un tipo de reunión puede traer
+ * corchetes o asteriscos). Sin texto, o si la dirección no es http(s), queda la dirección sola.
+ */
+export function markdownLink(text: string, url: string): string {
+  const label = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (!/^https?:\/\/[^\s()<>]+$/.test(url)) return plainToMarkdown(label || url);
+  return label ? `[${plainToMarkdown(label)}](${url})` : `<${url}>`;
+}
