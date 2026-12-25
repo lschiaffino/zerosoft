@@ -165,15 +165,17 @@ export function CyclesIndex() {
               </h2>
               <ul className="tp-rows" role="list">
                 {s.rows.map((c) => (
-                  <li key={c.id} className="tp-row">
+                  <li key={c.id} className="tp-row" data-testid="tp-cycle-row">
                     <Link href={`/app/track/cycles/${c.id}`} className="tp-row-link">
                       <span className="tp-row-icon" aria-hidden="true">
                         {c.project_icon ?? ''}
                       </span>
-                      <span className="tp-row-name">{c.name}</span>
+                      <span className="tp-row-name" data-testid="tp-cycle-row-name">
+                        {c.name}
+                      </span>
                       <span className="tp-row-summary">{c.project_name}</span>
                     </Link>
-                    <span className="tp-row-cell tp-row-date tp-row-wide">
+                    <span className="tp-row-cell tp-row-date tp-row-wide" data-testid="tp-cycle-row-date">
                       {fmtDay(c.start_at, locale)} – {fmtDay(c.end_at, locale)}
                     </span>
                     <span className="tp-row-cell tp-row-lead">{t('cycles.doneOf', { done: c.done, total: c.total })}</span>

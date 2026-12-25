@@ -8,6 +8,7 @@ import type { ProjectMember } from '@/lib/track-data';
 import type { WorkspaceLabel } from './LabelPicker';
 import { openCommandMenu } from '@/lib/cmdk-context';
 import { isTypingTarget as isTextTarget } from './trackCommands';
+import { isMacPlatform, platformKeyHint } from '@/lib/track-keys';
 
 // Casillas y botones no cuentan como tipeo: X sigue andando después de un clic.
 function isTypingTarget(el: EventTarget | null): boolean {
@@ -133,6 +134,9 @@ export function BulkBar({ count, cycles, canDelete, canRelease = false, onDelete
   const tb = useTranslations('track.ux.bulk');
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // ⌘⇧P en Mac, Ctrl+Shift+P en el resto.
+  const [mac, setMac] = useState(true);
+  useEffect(() => setMac(isMacPlatform(navigator)), []);
   if (count === 0) return null;
 
   const run = async (fn: () => Promise<void>) => {
@@ -156,7 +160,7 @@ export function BulkBar({ count, cycles, canDelete, canRelease = false, onDelete
       {label}
       {shortcut && (
         <kbd className="kbd track-kbd" aria-hidden>
-          {shortcut}
+          {platformKeyHint(shortcut, mac)}
         </kbd>
       )}
     </button>

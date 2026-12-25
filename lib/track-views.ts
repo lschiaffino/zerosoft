@@ -8,7 +8,7 @@
  */
 import type { TrackIssueWithStatus } from './track-data';
 import { FOCUS_KEYS, focusKey } from './track-focus';
-import { searchGlob, searchTerms } from './track-search-text';
+import { searchGlob, searchTerms, typoGlobs } from './track-search-text';
 
 // ---------- Display properties ----------
 
@@ -166,37 +166,58 @@ export function likeContains(value: string): string {
   return `%${escapeLike(value)}%`;
 }
 
+/** `n` comparaciones GLOB de `expr` unidas con OR. */
+const anyGlob = (expr: string, n: number) => Array.from({ length: n }, () => `${expr} GLOB ?`).join(' OR ');
+
 /**
  * Texto de la descripción: es un array JSON de bloques `{ type, text }`. Se
  * buscan solo los textos (no las claves del JSON); si la columna no es JSON
  * válido (datos viejos) se busca el texto crudo. Los CASE evitan que
  * json_each / json_extract fallen con valores mal formados.
+ * `n`: cuántos patrones se prueban (uno, o varios con tolerancia a errores de tipeo).
  */
-const DESCRIPTION_MATCH = `(
+function descriptionMatch(n: number): string {
+  return `(
   EXISTS (
     SELECT 1 FROM json_each(CASE WHEN json_valid(i.description) THEN CASE WHEN json_type(i.description) = 'array' THEN i.description ELSE '[]' END ELSE '[]' END) d
-    WHERE (CASE WHEN d.type = 'object' THEN json_extract(d.value, '$.text') END) GLOB ?
+    WHERE ${anyGlob("(CASE WHEN d.type = 'object' THEN json_extract(d.value, '$.text') END)", n)}
   )
-  OR (CASE WHEN json_valid(i.description) THEN 0 ELSE i.description GLOB ? END)
+  OR (CASE WHEN json_valid(i.description) THEN 0 ELSE (${anyGlob('i.description', n)}) END)
 )`;
+}
+
+export interface IssueSearchOptions {
+  /**
+   * Tolerar un error de tipeo por palabra (lib/track-search-text typoGlobs). Suma muchas comparaciones: lo usa
+   * Track › Search solo cuando la búsqueda exacta no encontró nada; las listas filtran exacto.
+   */
+  fuzzy?: boolean;
+}
+
+/** Los patrones de una palabra: el exacto y, con `fuzzy`, sus variantes a un error. */
+const termGlobs = (term: string, fuzzy: boolean) => [searchGlob(term), ...(fuzzy ? typoGlobs(term) : [])];
 
 /**
  * Filtro de búsqueda: título, identificador, descripción y comentarios, sin distinguir acentos ni mayúsculas.
  * Devuelve null si la búsqueda está vacía.
  */
-export function issueSearchClause(q: string | undefined): { sql: string; args: string[] } | null {
+export function issueSearchClause(q: string | undefined, options: IssueSearchOptions = {}): { sql: string; args: string[] } | null {
   // Cada palabra tiene que estar en el issue, en cualquier orden y en cualquier parte (lib/track-search-text).
   const terms = searchTerms(q);
   if (!terms.length) return null;
   // GLOB con una clase por letra (searchGlob): no distingue acentos ni mayúsculas, en una sola pasada.
-  const one = `(i.title GLOB ? OR i.identifier LIKE ? ESCAPE '\\' OR ${DESCRIPTION_MATCH}
-      OR EXISTS (SELECT 1 FROM track_issue_comments cm WHERE cm.issue_id = i.id AND cm.body GLOB ?))`;
+  const parts = terms.map((term) => {
+    const globs = termGlobs(term, Boolean(options.fuzzy));
+    const n = globs.length;
+    return {
+      sql: `((${anyGlob('i.title', n)}) OR i.identifier LIKE ? ESCAPE '\\' OR ${descriptionMatch(n)}
+      OR EXISTS (SELECT 1 FROM track_issue_comments cm WHERE cm.issue_id = i.id AND (${anyGlob('cm.body', n)})))`,
+      args: [...globs, likeContains(term), ...globs, ...globs, ...globs],
+    };
+  });
   return {
-    sql: terms.length === 1 ? one : `(${terms.map(() => one).join(' AND ')})`,
-    args: terms.flatMap((term) => {
-      const glob = searchGlob(term);
-      return [glob, likeContains(term), glob, glob, glob];
-    }),
+    sql: parts.length === 1 ? parts[0].sql : `(${parts.map((p) => p.sql).join(' AND ')})`,
+    args: parts.flatMap((p) => p.args),
   };
 }
 
@@ -205,16 +226,17 @@ export function issueSearchClause(q: string | undefined): { sql: string; args: s
  * empiezan así, los títulos que empiezan así, los títulos que tienen todas las palabras y después el resto
  * (lo que coincide en la descripción o en un comentario). Vacío si no hay búsqueda.
  */
-export function issueSearchRank(q: string | undefined): { sql: string; args: string[] } {
+export function issueSearchRank(q: string | undefined, options: IssueSearchOptions = {}): { sql: string; args: string[] } {
   const needle = q?.trim() ?? '';
   const terms = searchTerms(needle);
   if (!needle || !terms.length) return { sql: '', args: [] };
   const prefix = `${escapeLike(needle)}%`;
+  const globs = terms.map((t) => termGlobs(t, Boolean(options.fuzzy)));
   return {
-    sql: `CASE WHEN UPPER(i.identifier) = UPPER(?) THEN 0 WHEN UPPER(i.identifier) LIKE UPPER(?) ESCAPE '\\' THEN 1 WHEN i.title GLOB ? THEN 2 WHEN ${terms
-      .map(() => 'i.title GLOB ?')
+    sql: `CASE WHEN UPPER(i.identifier) = UPPER(?) THEN 0 WHEN UPPER(i.identifier) LIKE UPPER(?) ESCAPE '\\' THEN 1 WHEN i.title GLOB ? THEN 2 WHEN ${globs
+      .map((g) => `(${anyGlob('i.title', g.length)})`)
       .join(' AND ')} THEN 3 ELSE 4 END, `,
-    args: [needle, prefix, searchGlob(needle, 'prefix'), ...terms.map((t) => searchGlob(t))],
+    args: [needle, prefix, searchGlob(needle, 'prefix'), ...globs.flat()],
   };
 }
 

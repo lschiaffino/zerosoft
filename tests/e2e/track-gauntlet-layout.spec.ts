@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
  *   pasaban a dos renglones y el título se cortaba con lugar libre).
  * - Resumen a 390px: las columnas de números entran enteras.
  * - Initiatives: la columna "Active projects" cuenta los activos sobre el total.
+ * - Cycles: el nombre del cycle (a 390, antes que el team) y las fechas (a 1280) se ven enteros.
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -101,4 +102,25 @@ test('Filter: el texto de cada propiedad va pegado a su ícono', async ({ page, 
     return label.left - icon.right;
   });
   expect(gap).toBeLessThanOrEqual(12);
+});
+
+test('cycles: el nombre del cycle y sus fechas se ven enteros a 1280 y a 390', async ({ page, request }) => {
+  const team = (await (await request.post('/api/track/projects', { data: { name: `Platform and Infrastructure ${uid()}` } })).json()) as { id: string };
+  const day = (o: number) => new Date(Date.now() + o * 86_400_000).toISOString().slice(0, 10);
+  // Fechas en dos años distintos ("Dec 22 – Jan 4, 2027"): el rango más largo que se escribe.
+  const res = await request.post(`/api/track/projects/${team.id}/cycles`, { data: { name: `Sprint ${uid()}`, startAt: day(-200), endAt: day(200) } });
+  expect(res.ok(), await res.text()).toBe(true);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/en/app/track/cycles?team=${team.id}`);
+    const row = page.getByTestId('tp-cycle-row').first();
+    await expect(row).toBeVisible();
+    const name = row.getByTestId('tp-cycle-row-name');
+    expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `nombre a ${width}`).toBe(true);
+    if (width === 1280) {
+      const dates = row.getByTestId('tp-cycle-row-date');
+      expect(await dates.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'fechas a 1280').toBe(true);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  }
 });
