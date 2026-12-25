@@ -257,6 +257,47 @@ test('varios workspaces a la vez: cambiar de uno a otro, saltar con Ctrl+J, negr
   await expect(view(page, a)).toBeHidden();
 });
 
+test('fuera de la página: el agente que pasa a esperarte avisa una vez en la bandeja; mirándola, no', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  await ok(page.request.put('/api/crew/prefs', { data: { notify: 'all' } }));
+  const id = await createWs(page.request, `Away ${uid()}`);
+  const notices = async () => {
+    const { rows } = await ok<{ rows: Array<{ source_id: string; href: string; title: string }> }>(page.request.get('/api/notifications?type=crew_task&limit=100'));
+    return rows.filter((n) => n.source_id === id);
+  };
+  await page.goto(`/en/app/crew?w=${id}`, { waitUntil: 'domcontentloaded' });
+  const agent = view(page, id).locator('[data-testid="crew-term"][data-kind="agent"]');
+  await expect(agent).toContainText('Claude Code', { timeout: 60_000 });
+
+  // Mirando la página: espera, pero sin aviso afuera.
+  await typeIn(page, agent, 'Add a getting started section');
+  await expect(row(page, id)).toHaveAttribute('data-status', 'waiting', { timeout: 20_000 });
+  await page.waitForTimeout(1500);
+  expect(await notices()).toEqual([]);
+
+  // En otra pestaña u otra app (la página pierde el foco): al pasar a esperarte, un aviso con link al workspace.
+  const attention = page.waitForResponse((r) => r.url().includes(`/api/crew/workspaces/${id}/attention`));
+  await typeIn(page, agent, 'Now add a license section');
+  await expect(row(page, id)).toHaveAttribute('data-status', 'working');
+  await page.evaluate(() => {
+    document.hasFocus = () => false;
+  });
+  await expect(row(page, id)).toHaveAttribute('data-status', 'waiting', { timeout: 20_000 });
+  expect((await (await attention).json()).sent).toBe(true);
+  await expect.poll(async () => (await notices()).map((n) => n.href)).toEqual([`/app/crew?w=${id}`]);
+
+  // Uno solo mientras siga sin leer, aunque vuelva a esperarte.
+  await typeIn(page, agent, 'And a changelog');
+  await expect(row(page, id)).toHaveAttribute('data-status', 'waiting', { timeout: 20_000 });
+  await page.waitForTimeout(1500);
+  expect(await notices()).toHaveLength(1);
+
+  // Otra persona no puede disparar el aviso de un workspace ajeno.
+  const bad = await page.request.post('/api/crew/workspaces/not-a-workspace/attention', { data: { state: 'waiting' } });
+  expect(bad.status()).toBe(404);
+});
+
 test('renombrar, archivar, reabrir y borrar desde el menú de la fila (Esc y clic afuera cierran)', async ({ page }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);

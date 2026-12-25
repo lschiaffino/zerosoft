@@ -35,6 +35,7 @@ import {
   workspaceForTerminal,
   workspacePrompt,
 } from '@/lib/crew/workspaces';
+import { notifyWorkspaceAttention, saveNotifyPref } from '@/lib/crew/notify';
 import { asMember, asOwner, workspaceWithMember } from './access-helpers';
 
 beforeEach(() => {
@@ -282,5 +283,16 @@ describe('Crew: workspaces', () => {
     const other = await createWorkspace(member, { repo: 'acme/web' });
     await removePersonWorkspaces(member.ws, member.person);
     await expect(ownWorkspace(member, other.id)).rejects.toThrow('not_found');
+  });
+
+  it('aviso fuera de la página: solo con "lista o falló", uno mientras siga sin leer', async () => {
+    const w = await workspaceWithMember('crew-ws-attn');
+    const owner = crewActorOf(asOwner(w.owner));
+    const ws = { id: 'ws-attn-1', workspace_id: owner.ws, person_id: owner.person, name: 'Login fix', repo: 'acme/web' };
+    await saveNotifyPref(owner, 'failed');
+    expect(await notifyWorkspaceAttention(ws, 'waiting')).toBe(false);
+    await saveNotifyPref(owner, 'all');
+    expect(await notifyWorkspaceAttention(ws, 'waiting')).toBe(true);
+    expect(await notifyWorkspaceAttention(ws, 'done')).toBe(false);
   });
 });

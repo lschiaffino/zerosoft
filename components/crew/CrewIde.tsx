@@ -240,10 +240,23 @@ export default function CrewIde({
     return () => window.clearTimeout(timer);
   }, [creating, refresh]);
 
-  const onActivity = useCallback((wsId: string, tabId: string, a: Activity) => {
+  // Actividad de las pestañas de agente, aparte: el aviso fuera de la página sale solo cuando el agente (no una terminal
+  // cualquiera) pasa de trabajar a esperarte o termina.
+  const agentActivity = useRef<Record<string, Record<string, Activity>>>({});
+  const onActivity = useCallback((wsId: string, tabId: string, a: Activity, kind?: IdeTab['kind']) => {
     setActivity((cur) => ({ ...cur, [wsId]: { ...(cur[wsId] ?? {}), [tabId]: a } }));
     // Algo pasó en un workspace que no estás mirando: queda en negrita hasta que lo abras.
     if (wsId !== currentRef.current && (a === 'waiting' || a === 'done')) setUnread((u) => (u.has(wsId) ? u : new Set(u).add(wsId)));
+    if (kind !== 'agent') return;
+    const before = workspaceActivity(Object.values(agentActivity.current[wsId] ?? {}));
+    agentActivity.current[wsId] = { ...(agentActivity.current[wsId] ?? {}), [tabId]: a };
+    const after = workspaceActivity(Object.values(agentActivity.current[wsId]));
+    // Fuera de la página (otra pestaña u otra app): aviso a la bandeja y push, una vez por cambio. Dentro, alcanza con
+    // la negrita y el estado de la lista.
+    const away = document.hidden || !document.hasFocus();
+    if (away && before === 'working' && (after === 'waiting' || after === 'done')) {
+      void api(`/api/crew/workspaces/${wsId}/attention`, { method: 'POST', json: { state: after } });
+    }
   }, []);
 
   const statusOf = useCallback(
@@ -499,7 +512,7 @@ export default function CrewIde({
                   activity={activity[id] ?? {}}
                   labelOf={labelOf(ws, l)}
                   update={(fn) => updateLayout(id, fn)}
-                  onActivity={(tabId, a) => onActivity(id, tabId, a)}
+                  onActivity={(tabId, a, kind) => onActivity(id, tabId, a, kind)}
                   onShortcut={termShortcut}
                   onWorkspace={(w) => setWorkspaces((cur) => cur.map((x) => (x.id === w.id ? w : x)))}
                   sendToAgent={(text) => sendToAgent(id, text)}
@@ -655,7 +668,7 @@ function WorkspaceView({
   activity: Record<string, Activity>;
   labelOf: (x: IdeTab) => string;
   update: (fn: (l: IdeLayout) => IdeLayout) => void;
-  onActivity: (tabId: string, a: Activity) => void;
+  onActivity: (tabId: string, a: Activity, kind: IdeTab['kind']) => void;
   onShortcut: (e: KeyboardEvent) => boolean;
   onWorkspace: (w: WorkspaceDto) => void;
   sendToAgent: (text: string) => Promise<boolean>;
@@ -669,7 +682,7 @@ function WorkspaceView({
 
   const render = (x: IdeTab, visible: boolean) => {
     if (x.kind === 'agent' || x.kind === 'terminal')
-      return <CrewTerminal wsId={ws.id} tabId={x.id} kind={x.kind} fake={fake} visible={shown && visible} onActivity={onActivity} onShortcut={onShortcut} />;
+      return <CrewTerminal wsId={ws.id} tabId={x.id} kind={x.kind} fake={fake} visible={shown && visible} onActivity={(tabId, a) => onActivity(tabId, a, x.kind)} onShortcut={onShortcut} />;
     if (x.kind === 'changes') return <ChangesTab ws={ws} visible={shown && visible} sendToAgent={sendToAgent} />;
     return <PrTab ws={ws} onWorkspace={onWorkspace} sendToAgent={sendToAgent} />;
   };

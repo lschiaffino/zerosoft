@@ -199,6 +199,18 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
   abrirse un PR o al fallar un check del repo; acá todavía no hay disparadores de GitHub en Flow. Falta: esos
   disparadores, esperar a que la tarea termine dentro del flow y arrancar desde un issue de Track por id.
 
+### 2026-12-25: aviso fuera de la página cuando el agente de un workspace te espera
+
+Como en Orca, que avisa con una notificación del sistema cuando un agente termina o te pide algo. Cuando el agente de
+un workspace pasa de trabajar a esperarte (o sale) y la página no tiene el foco (otra pestaña u otra app), sale el
+aviso de Crew a la bandeja de la suite y, si prendiste los avisos del navegador, como push, con link al workspace.
+Lo dispara el navegador, que es el que ve la terminal, solo con pestañas de agente (una terminal cualquiera no avisa)
+y solo con la preferencia de avisos en "lista o falló". Uno por workspace mientras siga sin leer, y como mucho uno por
+minuto. El texto lleva el nombre del workspace y el repo, nunca lo que imprimió la terminal. Base: una escritura por
+aviso (más la del tope por minuto), nunca por tick. Diferencia con Orca: Orca lo saca de los hooks del agente aunque
+cierres la ventana; acá, con la pestaña del navegador cerrada no hay aviso (falta: un hook de Claude Code o Codex en
+la VM que avise al servidor).
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
@@ -208,8 +220,9 @@ Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no d
    fallar un check y esconder los hilos resueltos.
 4. ~~Arrancar una tarea desde un issue de GitHub o de Track~~ (Track desde el 2026-12-15, GitHub el 2026-12-20).
    Pendiente: arrancar desde un comentario en el issue (va con los bots, punto 13).
-5. ~~Aviso cuando termina o te necesita~~ (hecho el 2026-12-19: bandeja de la suite y push del navegador).
-   Pendiente: WhatsApp a vos mismo como Fleet.
+5. ~~Aviso cuando termina o te necesita~~ (hecho el 2026-12-19: bandeja de la suite y push del navegador; en
+   workspaces el 2026-12-25, con la pestaña abierta). Pendiente: con la pestaña cerrada (hooks del agente en la VM) y
+   WhatsApp a vos mismo como Fleet.
 6. **Más agentes**: Gemini CLI hecho el 2026-12-23. Faltan OpenCode, Cursor CLI y Amp. Elegir modelo por tarea: hecho
    el 2026-12-22.
 7. ~~Mensaje de commit y descripción del PR redactados desde el diff~~ (hecho el 2026-12-21). Pendiente: usar la

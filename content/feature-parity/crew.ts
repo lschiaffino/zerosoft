@@ -24,7 +24,7 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-24',
+  lastReviewed: '2026-12-25',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -96,9 +96,9 @@ const parity: ProductParity = {
     row('orchestration', 'tasks', ['A coordinator agent that splits work into workers', 'Un agente coordinador que reparte el trabajo en otros', 'Um agente coordenador que divide o trabalho em outros'], 'missing'),
     row('needs-you', 'tasks', ['Notice when an agent needs you', 'Aviso cuando un agente te necesita', 'Aviso quando um agente precisa de você'], 'have', {
       detail: [
-        'A notice in the suite inbox (and as a browser notification if you turned them on) when a task is ready or fails (you choose ready or failed, only failed, or never); in workspaces, "Waiting for you" and bold in the list while the page is open',
-        'Un aviso en la bandeja de la suite (y del navegador si los prendiste) cuando una tarea está lista o falla (elegís lista o falla, solo falla, o nunca); en los workspaces, "Te espera" y negrita en la lista con la página abierta',
-        'Um aviso na caixa de entrada da suíte (e do navegador se você ativou) quando uma tarefa fica pronta ou falha (você escolhe pronta ou falha, só falha, ou nunca); nos workspaces, "Esperando você" e negrito na lista com a página aberta',
+        'A notice in the suite inbox (and as a browser notification if you turned them on) when a task is ready or fails (you choose ready or failed, only failed, or never); in workspaces, "Waiting for you" and bold in the list, and the same notice when the agent starts waiting or finishes while you are in another tab or app (the browser tab has to stay open)',
+        'Un aviso en la bandeja de la suite (y del navegador si los prendiste) cuando una tarea está lista o falla (elegís lista o falla, solo falla, o nunca); en los workspaces, "Te espera" y negrita en la lista, y el mismo aviso cuando el agente pasa a esperarte o termina mientras estás en otra pestaña u otra app (la pestaña del navegador tiene que seguir abierta)',
+        'Um aviso na caixa de entrada da suíte (e do navegador se você ativou) quando uma tarefa fica pronta ou falha (você escolhe pronta ou falha, só falha, ou nunca); nos workspaces, "Esperando você" e negrito na lista, e o mesmo aviso quando o agente passa a esperar você ou termina enquanto você está em outra aba ou outro app (a aba do navegador precisa continuar aberta)',
       ],
     }),
     row('usage', 'tasks', ['Agent usage and limits per account', 'Uso y límites del agente por cuenta', 'Uso e limites do agente por conta'], 'have', {
