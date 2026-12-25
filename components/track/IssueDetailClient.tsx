@@ -1947,6 +1947,7 @@ export default function IssueDetailClient({
                 startDate: draft.startDate || undefined,
                 triage: draft.triage || undefined,
                 templateId: draft.templateId || undefined,
+                copySubIssuesOf: draft.copySubIssuesOf || undefined,
               }),
             }).catch(() => null);
             if (!res?.ok) {

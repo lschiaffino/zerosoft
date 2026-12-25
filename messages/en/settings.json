@@ -73,7 +73,7 @@
     "scopes": "Permissions",
     "scopesAll": "All",
     "scopesCount": "{count} of {total}",
-    "scopesHelp": "What the key can do. Write includes read.",
+    "scopesHelp": "What the key can do. Write includes read. The inbox scopes are off unless you tick them: they reach your own email and WhatsApp.",
     "scopesNone": "Pick at least one permission.",
     "createdTitle": "Your new API key",
     "createdWarning": "Copy it now: you won't see it again.",

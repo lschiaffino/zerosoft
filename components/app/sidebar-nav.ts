@@ -796,7 +796,10 @@ export function buildNav(
           collapsible: true,
           items: [
             ...(labels.track.plans
-              ? [{ href: '/app/track/cycles', label: labels.track.cycles, active: at('/app/track/cycles'), icon: 'cycles' as const }]
+              ? [
+                  // La lista de cycles del workspace. Dentro de un cycle se marca "Cycles" de su team (TrackBranch), no este también.
+                  { href: '/app/track/cycles', label: labels.track.cycles, active: pathname === '/app/track/cycles', icon: 'cycles' as const },
+                ]
               : []),
             ...(labels.track.releases
               ? [{ href: '/app/track/releases', label: labels.track.releases, active: at('/app/track/releases'), icon: 'deploy' as const }]

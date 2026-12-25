@@ -185,7 +185,7 @@ function Leaf({
 
   const addMenu = (from: HTMLElement) => {
     const r = from.getBoundingClientRect();
-    const kinds: TabKind[] = ['agent', 'terminal', 'changes', 'pr'];
+    const kinds: TabKind[] = ['agent', 'terminal', 'changes', 'pr', 'preview'];
     setMenu({
       anchor: { x: r.left, y: r.bottom, label: t('newTab'), returnFocus: from },
       items: kinds.map((k) => ({ key: k, label: t(`tab.${k}`), onSelect: () => actions.add(k, leaf.id) })),

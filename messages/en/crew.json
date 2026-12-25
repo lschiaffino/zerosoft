@@ -374,7 +374,8 @@
       "agent": "Agent",
       "terminal": "Terminal",
       "changes": "Changes",
-      "pr": "Pull request"
+      "pr": "Pull request",
+      "preview": "Preview"
     },
     "status": {
       "creating": "Setting up",
@@ -422,6 +423,17 @@
       "fromTrack": "This workspace started from a Track issue. Send it to the agent once it is ready for your first message.",
       "send": "Send the issue to the agent",
       "dismiss": "Dismiss"
+    },
+    "preview": {
+      "port": "Port",
+      "show": "Show preview",
+      "reload": "Reload",
+      "open": "Open in a new tab",
+      "stop": "Stop sharing",
+      "badPort": "Use a port between {min} and {max}.",
+      "publicNote": "Anyone with this link can open the app while the preview is on. Stop sharing when you are done.",
+      "frameTitle": "Preview of port {port}",
+      "emptyBody": "Start the dev server in a terminal tab, listening on all interfaces (for example npm run dev -- --host 0.0.0.0), then show its port here. Turning on the preview makes that port reachable through a public link until you stop sharing it."
     }
   },
   "notify": {

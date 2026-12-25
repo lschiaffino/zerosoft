@@ -54,6 +54,8 @@ export interface QuickIssueDefaults {
   estimate?: number | null;
   /** El contenido viene dado (copia de un issue): no lo pisa el borrador que haya quedado en la pestaña. */
   prefilled?: boolean;
+  /** Copia de un issue con sub-issues: ofrece copiarlos también (casilla; sin marcar no se copian). */
+  copySubIssues?: { from: string; count: number };
   /** Borrador guardado en el servidor que se abre (lista de borradores, lib/track-drafts). */
   draft?: { id: string; data: Record<string, unknown> };
 }
@@ -217,6 +219,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   const [templateId, setTemplateId] = useState('');
   const router = useRouter();
   const [createMore, setCreateMore] = useState(false);
+  const [copySubs, setCopySubs] = useState(false);
   // Adjuntos del composer (clip, como Linear): se suben al crear.
   const [attachments, setAttachments] = useState<File[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -603,6 +606,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
       labels: d.labels.map((l) => ({ id: l.id })),
       triage: d.triage || undefined,
       templateId: templateId || undefined,
+      copySubIssuesOf: copySubs && defaults?.copySubIssues ? defaults.copySubIssues.from : undefined,
     });
     // Adjuntos elegidos con el clip: se suben al issue cuando existe.
     if (files.length && created && typeof (created as Promise<unknown>).then === 'function') {
@@ -805,6 +809,13 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
                 ))}
               </ul>
             </div>
+          )}
+
+          {defaults?.copySubIssues && (
+            <label className="ui-check track-qc-copy-subs" data-testid="track-qc-copy-subs">
+              <input type="checkbox" checked={copySubs} onChange={(e) => setCopySubs(e.target.checked)} />
+              {t('issues.copySubIssues', { count: defaults.copySubIssues.count })}
+            </label>
           )}
 
           <div className="track-qc-chips" role="group" aria-label={tq('properties')} data-testid="track-qc-chips">

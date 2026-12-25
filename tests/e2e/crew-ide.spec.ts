@@ -360,6 +360,48 @@ test('fuera de la página: el agente que pasa a esperarte avisa una vez en la ba
   expect(bad.status()).toBe(404);
 });
 
+test('vista previa: elegir el puerto, ver el dev server en el marco, aviso de link público, recargar y dejar de compartir', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const id = await createWs(page.request, `Preview ${uid()}`, 'shell');
+  await page.goto(`/en/app/crew?w=${id}`, { waitUntil: 'domcontentloaded' });
+  await expect(view(page, id).getByTestId('crew-ws-branch')).toBeVisible({ timeout: 60_000 });
+  await view(page, id).getByTestId('crew-add-tab').click();
+  await page.getByRole('menuitem', { name: 'Preview' }).click();
+  const preview = view(page, id).getByTestId('crew-preview');
+  await expect(preview).toBeVisible();
+  // Apagada: cómo levantar el dev server y el puerto propuesto.
+  // next dev compila la ruta la primera vez.
+  await expect(preview).toContainText('--host 0.0.0.0', { timeout: 60_000 });
+  await expect(preview.getByTestId('crew-preview-port')).toHaveValue('3000');
+  await expect(preview.getByTestId('crew-preview-frame')).toHaveCount(0);
+
+  // Un puerto del sistema no; uno bueno muestra el marco y el aviso de que el link es público.
+  await preview.getByTestId('crew-preview-port').fill('80');
+  await preview.getByTestId('crew-preview-show').click();
+  await expect(preview.getByRole('alert')).toContainText('1024');
+  await preview.getByTestId('crew-preview-port').fill('5173');
+  await preview.getByTestId('crew-preview-show').click();
+  await expect(preview).toHaveAttribute('data-port', '5173', { timeout: 15_000 });
+  await expect(preview.getByTestId('crew-preview-public')).toBeVisible();
+  await expect(page.frameLocator(`[data-ws="${id}"] [data-testid="crew-preview-frame"]`).getByRole('heading')).toHaveText('Preview on port 5173');
+  await expect(preview.getByTestId('crew-preview-show')).toHaveText('Reload');
+
+  // Queda en la VM: al volver a la página sigue prendida.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(view(page, id).getByTestId('crew-preview')).toHaveAttribute('data-port', '5173', { timeout: 60_000 });
+
+  // Dejar de compartir la apaga.
+  await view(page, id).getByTestId('crew-preview-stop').click();
+  await expect(view(page, id).getByTestId('crew-preview')).toHaveAttribute('data-port', '');
+  await expect(view(page, id).getByTestId('crew-preview-frame')).toHaveCount(0);
+  const got = await ok<{ preview: unknown }>(page.request.get(`/api/crew/workspaces/${id}/preview`));
+  expect(got.preview).toBeNull();
+  // Solo puertos válidos y solo en un workspace propio.
+  expect((await page.request.put(`/api/crew/workspaces/${id}/preview`, { data: { port: 22 } })).status()).toBe(400);
+  expect((await page.request.put('/api/crew/workspaces/not-mine/preview', { data: { port: 3000 } })).status()).toBe(404);
+});
+
 test('renombrar, archivar, reabrir y borrar desde el menú de la fila (Esc y clic afuera cierran)', async ({ page }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);
