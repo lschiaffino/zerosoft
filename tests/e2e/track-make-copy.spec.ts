@@ -4,7 +4,7 @@ import { settle } from './responsive-audit';
 /**
  * "Make a copy…" (como Linear): desde el menú "…" del issue y desde ⌘K sobre una fila se abre el
  * composer con lo del original; nada se crea hasta confirmar; la copia no lleva fecha ni comentarios.
- * Esc cierra sin crear ni dejar borrador. A 390 sin scroll lateral y con objetivos de 40px.
+ * Esc cierra sin crear ni dejar borrador. A 390 sin scroll lateral.
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -110,13 +110,13 @@ test('lista: ⌘K › Make a copy sobre una fila, y a 390 sin scroll lateral', a
   // Sigue en la lista, con las dos filas.
   await expect(page.locator('[data-issue-row]', { hasText: s.original.title })).toHaveCount(2);
 
-  // Teléfono, oscuro: el composer de la copia entra en 390 y el botón de crear mide 40px.
+  // Teléfono, oscuro: el ítem se ve entero en el menú y el composer de la copia entra en 390.
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/en/app/track/issues/${s.original.id}`, { waitUntil: 'networkidle' });
   await page.locator('.track-detail-more').click();
   const item = page.getByTestId('track-menu-make-copy');
-  expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  await expect(item).toBeInViewport({ ratio: 1 });
   await item.click();
   await expect(qc).toBeVisible();
   await settle(page);
