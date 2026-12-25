@@ -69,6 +69,8 @@ export const personalEmailSettingsSchema = z
   .object({
     neverLog: z.array(z.string().max(300)).max(2000).optional(),
     signature: z.string().max(4000).optional(),
+    /** 'md': la firma viene del editor con formato (negrita, cursiva, links). Sin él, texto plano. */
+    signatureFormat: z.enum(['text', 'md']).optional(),
   })
   .refine((v) => v.neverLog !== undefined || v.signature !== undefined, { message: 'empty' });
 

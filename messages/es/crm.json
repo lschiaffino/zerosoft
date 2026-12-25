@@ -1648,7 +1648,7 @@
     "signatureDesc": "Tu firma para los emails que mandás desde un contacto, una empresa o un deal. Cada persona tiene la suya. Desde el composer podés sacarla de un email puntual.",
     "signatureLabel": "Tu firma",
     "signaturePlaceholder": "Tu nombre\nTu puesto, tu empresa\nTu teléfono",
-    "signatureHelp": "Texto plano. Los links quedan clicables en el email. Los emails de secuencias y de workflows no la agregan.",
+    "signatureHelp": "Negrita, cursiva y links con texto. Cada línea va pegada a la anterior. Los emails de secuencias y de workflows no la agregan.",
     "signatureTooLong": "La firma puede tener hasta {max} caracteres."
   },
   "importP": {
