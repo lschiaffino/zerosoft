@@ -27,7 +27,8 @@
     "crmSettings": "Configurações do CRM",
     "analytics": "Análise",
     "meetings": "Reuniões",
-    "workspace": "Espaço de vendas"
+    "workspace": "Espaço de vendas",
+    "calls": "Chamadas"
   },
   "switcher": {
     "product": "Produto",
@@ -6076,7 +6077,11 @@
       "allMeetings": "Todas as reuniões",
       "allTickets": "Todos os tickets",
       "myOpenTickets": "Meus tickets abertos",
-      "openTickets": "Tickets abertos"
+      "openTickets": "Tickets abertos",
+      "allCalls": "Todas as chamadas",
+      "myCalls": "Minhas chamadas",
+      "callsToday": "Hoje",
+      "callsThisWeek": "Esta semana"
     },
     "columns": {
       "button": "Editar colunas",
@@ -6104,7 +6109,8 @@
         "deals": "Negócios",
         "tasks": "Tarefas",
         "meetings": "Reuniões",
-        "tickets": "Tickets"
+        "tickets": "Tickets",
+        "calls": "Chamadas"
       },
       "you": "Você",
       "formerMember": "Ex-membro",
@@ -7691,5 +7697,60 @@
   "recordAccess": {
     "readOnlyNote": "Você vê este registro mas não pode editá-lo",
     "bulkSkipped": "{count, plural, one {# registro ficou como estava: você não pode editá-lo.} other {# registros ficaram como estavam: você não pode editá-los.}}"
+  },
+  "callsIndex": {
+    "title": "Chamadas",
+    "range": {
+      "all": "Todas as datas",
+      "today": "Hoje",
+      "week": "Esta semana",
+      "month": "Este mês"
+    },
+    "filterRange": "Data",
+    "searchPlaceholder": "Buscar chamadas, contatos, telefones ou empresas",
+    "filterOwner": "Responsável",
+    "ownerMe": "Eu",
+    "ownerUnassigned": "Sem responsável",
+    "filterOutcome": "Resultado",
+    "outcomeNone": "Sem resultado",
+    "outcomeLabel": "Resultado da chamada",
+    "filterDirection": "Direção",
+    "direction": {
+      "inbound": "Recebida",
+      "outbound": "Feita"
+    },
+    "filterChannel": "Canal",
+    "channel": {
+      "phone": "Ligações",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "linkedin": "Mensagens do LinkedIn",
+      "postal": "Correio",
+      "any": "Todos os canais"
+    },
+    "table": {
+      "title": "Chamada",
+      "start": "Data",
+      "duration": "Duração",
+      "direction": "Direção",
+      "outcome": "Resultado",
+      "record": "Associada a",
+      "owner": "Responsável",
+      "company": "Empresa",
+      "deal": "Negócio",
+      "channel": "Canal",
+      "created": "Registrada em"
+    },
+    "duration": "{min} min",
+    "empty": {
+      "all": "Ainda não há chamadas",
+      "today": "Nenhuma chamada hoje",
+      "week": "Nenhuma chamada esta semana",
+      "month": "Nenhuma chamada este mês"
+    },
+    "emptyBody": "Aqui aparecem as chamadas registradas em um contato, uma empresa ou um negócio, e as feitas pelo navegador.",
+    "emptyFiltered": "Nenhuma chamada corresponde a estes filtros",
+    "emptyFilteredBody": "Mude os filtros ou limpe-os para ver todas as chamadas.",
+    "goContacts": "Ir para contatos"
   }
 }

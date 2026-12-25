@@ -27,7 +27,8 @@
     "crmSettings": "CRM settings",
     "analytics": "Analytics",
     "meetings": "Meetings",
-    "workspace": "Sales workspace"
+    "workspace": "Sales workspace",
+    "calls": "Calls"
   },
   "switcher": {
     "product": "Product",
@@ -6076,7 +6077,11 @@
       "allMeetings": "All meetings",
       "allTickets": "All tickets",
       "myOpenTickets": "My open tickets",
-      "openTickets": "Open tickets"
+      "openTickets": "Open tickets",
+      "allCalls": "All calls",
+      "myCalls": "My calls",
+      "callsToday": "Today",
+      "callsThisWeek": "This week"
     },
     "columns": {
       "button": "Edit columns",
@@ -6104,7 +6109,8 @@
         "deals": "Deals",
         "tasks": "Tasks",
         "meetings": "Meetings",
-        "tickets": "Tickets"
+        "tickets": "Tickets",
+        "calls": "Calls"
       },
       "you": "You",
       "formerMember": "Former member",
@@ -7691,5 +7697,60 @@
   "recordAccess": {
     "readOnlyNote": "You can see this record but not edit it",
     "bulkSkipped": "{count, plural, one {# record stayed as it was: you can’t edit it.} other {# records stayed as they were: you can’t edit them.}}"
+  },
+  "callsIndex": {
+    "title": "Calls",
+    "range": {
+      "all": "All dates",
+      "today": "Today",
+      "week": "This week",
+      "month": "This month"
+    },
+    "filterRange": "Date",
+    "searchPlaceholder": "Search calls, contacts, phones or companies",
+    "filterOwner": "Call owner",
+    "ownerMe": "Me",
+    "ownerUnassigned": "No owner",
+    "filterOutcome": "Outcome",
+    "outcomeNone": "No outcome",
+    "outcomeLabel": "Call outcome",
+    "filterDirection": "Direction",
+    "direction": {
+      "inbound": "Inbound",
+      "outbound": "Outbound"
+    },
+    "filterChannel": "Channel",
+    "channel": {
+      "phone": "Phone calls",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "linkedin": "LinkedIn messages",
+      "postal": "Postal mail",
+      "any": "All channels"
+    },
+    "table": {
+      "title": "Call",
+      "start": "Date",
+      "duration": "Duration",
+      "direction": "Direction",
+      "outcome": "Outcome",
+      "record": "Associated with",
+      "owner": "Call owner",
+      "company": "Company",
+      "deal": "Deal",
+      "channel": "Channel",
+      "created": "Logged on"
+    },
+    "duration": "{min} min",
+    "empty": {
+      "all": "No calls yet",
+      "today": "No calls today",
+      "week": "No calls this week",
+      "month": "No calls this month"
+    },
+    "emptyBody": "Calls logged on a contact, company or deal show up here, along with the ones made from the browser.",
+    "emptyFiltered": "No calls match these filters",
+    "emptyFilteredBody": "Change the filters or clear them to see every call.",
+    "goContacts": "Go to contacts"
   }
 }
