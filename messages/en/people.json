@@ -301,6 +301,9 @@
   },
   "onboarding": {
     "desc": "Checklists for people who join or leave, with tasks for them, their manager, IT and HR.",
+    "remind": "Send reminder",
+    "reminded": "{count, plural, one {Reminder sent to # person.} other {Reminder sent to # people.}}",
+    "autoRemind": "Whoever has an open task gets a reminder the day before it is due, on the due date and the day after, at 9:00 in their time zone.",
     "inProgress": "In progress",
     "noneOpen": "No open checklists.",
     "finished": "{count, plural, one {# finished checklist} other {# finished checklists}}",
@@ -587,6 +590,8 @@
   },
   "errors": {
     "generic": "Something went wrong. Try again.",
+    "nothing_open": "No one else with an account has open tasks on this checklist.",
+    "already_reminded_today": "A reminder for this checklist already went out today. You can send another one tomorrow.",
     "network": "No connection. Try again.",
     "unauthorized": "You do not have access to People in this workspace.",
     "forbidden": "You do not have permission to do that.",

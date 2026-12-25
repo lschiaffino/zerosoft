@@ -905,6 +905,7 @@ const PATHS: string[] = [
   "/api/people/changes/[id]",
   "/api/people/checklists",
   "/api/people/checklists/[id]",
+  "/api/people/checklists/[id]/remind",
   "/api/people/custom-reports",
   "/api/people/custom-reports/[id]",
   "/api/people/cycles",

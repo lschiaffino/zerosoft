@@ -301,6 +301,9 @@
   },
   "onboarding": {
     "desc": "Checklists para quem entra ou sai, com tarefas para a pessoa, o gestor, TI e RH.",
+    "remind": "Enviar lembrete",
+    "reminded": "{count, plural, one {Lembrete enviado a # pessoa.} other {Lembrete enviado a # pessoas.}}",
+    "autoRemind": "Quem tem uma tarefa aberta recebe um lembrete no dia anterior ao vencimento, no dia do vencimento e no dia seguinte, às 9:00 do seu fuso horário.",
     "inProgress": "Em andamento",
     "noneOpen": "Nenhum checklist aberto.",
     "finished": "{count, plural, one {# checklist concluído} other {# checklists concluídos}}",
@@ -587,6 +590,8 @@
   },
   "errors": {
     "generic": "Algo deu errado. Tente de novo.",
+    "nothing_open": "Ninguém mais com conta tem tarefas abertas nesta checklist.",
+    "already_reminded_today": "Um lembrete desta checklist já foi enviado hoje. Você pode mandar outro amanhã.",
     "network": "Sem conexão. Tente de novo.",
     "unauthorized": "Você não tem acesso ao People neste workspace.",
     "forbidden": "Você não tem permissão para fazer isso.",

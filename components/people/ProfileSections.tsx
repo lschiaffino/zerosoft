@@ -775,7 +775,7 @@ export function OnboardingSection({ employeeId, hr, templates }: { employeeId: s
       {lists.data.checklists.length === 0 ? (
         <EmptyState compact quiet body={t('onboarding.noneForPerson')} />
       ) : (
-        lists.data.checklists.map((c) => <ChecklistView key={c.id} checklist={c} onChange={lists.reload} />)
+        lists.data.checklists.map((c) => <ChecklistView key={c.id} checklist={c} onChange={lists.reload} canRemind={hr} />)
       )}
       {hr && <ExitInterview employeeId={employeeId} />}
     </div>
