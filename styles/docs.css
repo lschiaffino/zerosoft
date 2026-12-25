@@ -898,6 +898,9 @@
 .docs-table-menu > * { flex-shrink: 0; }
 .docs-table-menu-where { margin: 0; padding: 6px 10px 4px; font-size: 0.75rem; font-weight: 600; color: var(--brand-gray-2); }
 .docs-table-menu-check { display: inline-flex; flex: 0 0 14px; justify-content: center; }
+/* Tabla: el menú de color cuelga de la barra entera (que ya entra en pantalla), no del botón. */
+.docs-table-format .docs-format-menu-wrap { position: static; }
+.docs-table-format .docs-format-menu { left: 0; }
 /* Fondo de celda, fila o columna: el mismo tono de los fondos de bloque, mezclado con el papel (claro y oscuro). */
 .docs-table-bg-scope { display: flex; gap: 2px; padding: 0 6px 4px; }
 .docs-table-bg-scope-item {
@@ -2838,6 +2841,3 @@ body:has(.docs-touchbar) .docs-editor { padding-bottom: 220px; }
 /* Imagen que no se pudo cargar del almacenamiento: aviso en lugar del ícono roto. */
 .docs-image-error { display: grid; gap: 2px; padding: 14px 16px; border: 1px dashed var(--line); border-radius: var(--radius-1); background: var(--brand-enamel); font-size: 0.875rem; color: var(--ink); }
 .docs-image-error span { color: var(--brand-gray-1); }
-/* Tabla: el menú de color cuelga de la barra entera (que ya entra en pantalla), no del botón. */
-.docs-table-format .docs-format-menu-wrap { position: static; }
-.docs-table-format .docs-format-menu { left: 0; }
