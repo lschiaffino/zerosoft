@@ -397,6 +397,7 @@
       "duplicateColumn": "Duplicar coluna",
       "resizeColumn": "Mudar a largura da coluna {col}",
       "resizeHint": "Arraste para mudar a largura. Clique duas vezes para ajustar à página de novo.",
+      "dragHint": "Arraste para mover",
       "format": "Formato do texto"
     }
   },

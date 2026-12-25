@@ -950,6 +950,45 @@
   .docs-table-link .docs-link-input,
   .docs-table-link .docs-link-btn { min-height: 40px; }
 }
+/* Asas para arrastrar: una barrita en el borde izquierdo de cada fila y otra en el de arriba de cada
+   columna, dentro del relleno de la celda (no tapan el texto). Se ven al pasar o con la celda activa. */
+.docs-table-grip {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  border-radius: 3px;
+  background: var(--brand-gray-2);
+  opacity: 0;
+  /* Sin verse no se agarra. */
+  pointer-events: none;
+  cursor: grab;
+  touch-action: none;
+  transition: opacity 0.12s ease;
+}
+.docs-table-grip-row { top: 50%; left: 2px; width: 4px; height: 18px; max-height: calc(100% - 8px); transform: translateY(-50%); }
+.docs-table-grip-col { top: 2px; left: 50%; width: 18px; height: 4px; transform: translateX(-50%); }
+/* El área que se agarra es más grande que la barrita. */
+.docs-table-grip::after { content: ""; position: absolute; inset: -6px; }
+/* Se ven en la fila y la columna por donde pasa el puntero, y en las de la celda donde se escribe. */
+.docs-table-grip.is-on,
+.docs-table-wrap:focus-within .docs-table-grip.is-active { opacity: 0.55; pointer-events: auto; }
+.docs-table-grip.is-on:hover,
+.docs-table-wrap:focus-within .docs-table-grip.is-active:hover,
+.docs-table-wrap[class*='is-dragging'] .docs-table-grip.is-on { opacity: 1; background: var(--ink); }
+.docs-table-wrap[class*='is-dragging'] .docs-table-grip { cursor: grabbing; }
+.docs-table-wrap[class*='is-dragging'] .docs-table-cell { cursor: grabbing; user-select: none; }
+@media (hover: none) {
+  .docs-table-wrap:focus-within .docs-table-grip.is-active { opacity: 0.7; }
+  .docs-table-grip::after { inset: -18px; }
+}
+@media (prefers-reduced-motion: reduce) { .docs-table-grip { transition: none; } }
+/* Mientras se arrastra: lo que se lleva queda marcado y una línea muestra dónde va a caer. */
+.docs-table td.is-moving,
+.docs-table th.is-moving { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.docs-table .drop-above { box-shadow: inset 0 2px 0 var(--ink); }
+.docs-table .drop-below { box-shadow: inset 0 -2px 0 var(--ink); }
+.docs-table .drop-left { box-shadow: inset 2px 0 0 var(--ink); }
+.docs-table .drop-right { box-shadow: inset -2px 0 0 var(--ink); }
 /* Borde derecho de cada columna: se arrastra para cambiarle el ancho. */
 .docs-table-resize {
   position: absolute;
