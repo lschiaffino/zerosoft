@@ -2,6 +2,7 @@
 
 import { lastOwnEditable } from '@/lib/wa-edit-last';
 import { type MouseEvent as ReactMouseEvent, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { PromiseCue } from '@/components/groups/wa/PromiseCue';
 import { useLocale, useTranslations } from 'next-intl';
 import { exportQuery } from '@/lib/chat-export-text';
 import ReplyFromSelect from '@/components/groups/ReplyFromSelect';
@@ -168,6 +169,8 @@ const WaConversation = forwardRef<
     /** Respuesta en privado pendiente: si es para este chat, se abre respondiendo al mensaje del grupo. */
     privateReply?: { threadId: string; message: MessageDto; chat: { id: string; title: string } } | null;
     onPrivateReplyUsed?: () => void;
+    /** Recordatorio del chat para la promesa del último mensaje mío (components/groups/wa/PromiseCue.tsx). */
+    onRemind?: (at: string) => Promise<boolean>;
     /** Ir a un mensaje que no está en la pantalla (un fijado viejo): se abre el chat alrededor de él. */
     onJumpToMessage?: (id: string) => void;
     /** El separador "N mensajes sin leer" (lo que estaba sin leer al abrir el chat), como WhatsApp y Lines. */
@@ -188,6 +191,24 @@ const WaConversation = forwardRef<
   const signature = signatureOf(chatDisplay);
   const locale = useLocale();
   const { thread, messages, scheduled } = detail;
+  // El último mensaje mío del chat, para la promesa con fecha (components/groups/wa/PromiseCue.tsx).
+  const lastMine = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.fromMe) return m.revoked || isTempId(m.id) || !m.body || m.meta?.autoReply ? null : { id: m.id, body: m.body, sentAt: m.sentAt };
+    }
+    return null;
+  }, [messages]);
+  // Lo que te prometieron: el último mensaje del chat 1:1, si es de la otra persona (en un grupo, no: ¿de quién?).
+  const lastTheirs = useMemo(() => {
+    if (thread.kind === 'group') return null;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.meta?.sys) continue;
+      return m.fromMe || m.revoked || !m.body ? null : { id: m.id, body: m.body, sentAt: m.sentAt };
+    }
+    return null;
+  }, [messages, thread.kind]);
   const wa = detail.wa ?? null;
   const group = thread.kind === 'group';
   // Ya no es miembro del grupo (salió o la sacaron): historial de solo lectura, como en WhatsApp.
@@ -1679,15 +1700,20 @@ const WaConversation = forwardRef<
           onEditLast={editLast}
           banner={banner}
           above={
-            !editing && sameLines.length > 1 ? (
-              <ReplyFromSelect
-                lines={sameLines}
-                value={replyLine}
-                onChange={(id) => setPickedFrom({ chat: thread.id, line: id })}
-                label={w('replyFrom')}
-                unavailable={w('lineUnavailable')}
-              />
-            ) : null
+            <>
+              {props.onRemind && !readOnly && (
+                <PromiseCue message={lastMine} theirs={lastTheirs} hidden={!!editing || !!selecting || !!thread.followUpAt} onRemind={(at) => props.onRemind!(at)} />
+              )}
+              {!editing && sameLines.length > 1 ? (
+                <ReplyFromSelect
+                  lines={sameLines}
+                  value={replyLine}
+                  onChange={(id) => setPickedFrom({ chat: thread.id, line: id })}
+                  label={w('replyFrom')}
+                  unavailable={w('lineUnavailable')}
+                />
+              ) : null}
+            </>
           }
           editing={editing}
           replyToId={replyTo?.id ?? null}

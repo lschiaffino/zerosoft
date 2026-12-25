@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Vistas guardadas que la persona ve (las privadas de otros no existen para
- * ella). ?entity=contacts|companies|deals|tasks|meetings|tickets, ?q= (nombre), ?createdBy=<persona>,
+ * ella). ?entity=contacts|companies|deals|tasks|meetings|calls|tickets, ?q= (nombre), ?createdBy=<persona>,
  * ?shared=mine|private|team|everyone.
  */
 export async function GET(req: NextRequest) {

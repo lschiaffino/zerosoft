@@ -2114,11 +2114,13 @@ export default function InboxApp(props: {
             onMessagePerson={messagePerson}
             privateReply={privateReply}
             onPrivateReplyUsed={() => setPrivateReply(null)}
+            onRemind={(at) => runAction([detail.thread.id], { action: 'followUp', at })}
           />
         ) : detail && openId ? (
           <Conversation
             ref={composer}
             detail={detail}
+            onRemind={(at) => runAction([detail.thread.id], { action: 'followUp', at })}
             folders={state.folders}
             snippets={state.snippets}
             connected={detailAccount?.status === 'connected'}

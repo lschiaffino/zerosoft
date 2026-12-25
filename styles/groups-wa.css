@@ -1502,6 +1502,15 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .wa-compose-link > .wa-icon-btn { flex: none; align-self: flex-start; }
 @media (max-width: 480px) { .wa-compose-link-img { width: 52px; height: 52px; } }
 
+/* "Prometiste: …" arriba del campo (components/groups/wa/PromiseCue.tsx), en Lines y en Inbox. En el correo de
+   Inbox no hay variables --wa-*: toma las de la página. A 390 el botón baja abajo del texto. */
+.wa-promise { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 6px; padding: 6px 6px 6px 12px; background: var(--wa-panel, var(--bg-soft)); border: 1px solid var(--wa-border, var(--line)); border-radius: 8px; min-width: 0; color: var(--wa-text, var(--text)); }
+.wa-promise-text { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.wa-promise-text strong { font-size: var(--wa-fs-small, 0.8125rem); font-weight: 600; }
+.wa-promise-text span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: var(--wa-fs-small, 0.8125rem); color: var(--wa-text-2, var(--muted)); }
+.wa-promise-remind { flex: none; white-space: nowrap; }
+.wa-promise > .wa-icon-btn { flex: none; }
+
 /* Ajuste "Visualización" (components/chat-style/DisplaySection.tsx): opciones a la izquierda y, a la derecha,
    una vista previa (lista de chats y un chat de grupo) con las mismas clases que los chats. En escritorio la
    vista previa queda fija mientras se recorren las opciones; angosto, va debajo. Todo lo que cambia cada opción

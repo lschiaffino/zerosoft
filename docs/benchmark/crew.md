@@ -210,7 +210,8 @@ pasa a en curso como con una tarea. El pedido armado desde el issue queda guarda
 persona lo manda al agente con un botón (cuando el agente ya arrancó en su terminal) o lo descarta: no se tipea solo
 en la terminal antes de que el agente esté listo. El PR del workspace lleva `Fixes #n` o el cierre del issue de Track.
 Base: una columna `gh_issue` y una `seed_prompt`; dos escrituras como mucho (al crear y al mandar o descartar el
-pedido). Diferencia con Orca: Orca manda el issue al agente solo al abrir el worktree; acá hace falta un clic.
+pedido). Diferencia con Orca: Orca manda el issue al agente solo al abrir el worktree; acá hacía falta un clic (ya no: ver
+abajo).
 
 ### 2026-12-25: aviso fuera de la página cuando el agente de un workspace te espera
 
@@ -223,6 +224,27 @@ minuto. El texto lleva el nombre del workspace y el repo, nunca lo que imprimió
 aviso (más la del tope por minuto), nunca por tick. Diferencia con Orca: Orca lo saca de los hooks del agente aunque
 cierres la ventana; acá, con la pestaña del navegador cerrada no hay aviso (falta: un hook de Claude Code o Codex en
 la VM que avise al servidor).
+
+### 2026-12-25: vista previa del dev server del workspace
+
+Como el navegador embebido de Orca, que muestra el `localhost` del worktree. Una pestaña nueva, Vista previa, en el
+mismo árbol de paneles: elegís el puerto (3000 por defecto, nada debajo de 1024), "Mostrar vista previa" le pide a la
+VM que lo exponga (`sandbox.update({ ports: [n] })`, uno a la vez) y la dirección de la VM se ve en un marco con
+recargar, abrir en otra pestaña y dejar de compartir. El dev server lo levanta la persona (o el agente) en una
+terminal, escuchando en todas las interfaces (`--host 0.0.0.0`). Diferencia importante con Orca: Orca lo ve en la
+máquina propia; acá el puerto se publica en un subdominio `*.vercel.run` que cualquiera con el link puede abrir
+mientras está prendido. La pestaña lo dice y el botón lo apaga. Base: cero escrituras (el puerto vive en la
+configuración de la VM). Falta: un proxy autenticado para que el link no sea público, modo diseño (elegir un elemento
+y mandárselo al agente) y que el agente levante el dev server solo.
+
+### 2026-12-25: el issue entra solo al agente del workspace
+
+Como en Orca, el agente arranca con el issue como primer mensaje, sin el clic de "Mandar el issue al agente". Al
+armarse la VM, el pedido del issue queda en `/tmp/crew/seed.txt`; la primera sesión de la pestaña de agente lo lee,
+lo borra y arranca `claude "<pedido>"` (o `codex "<pedido>"`), así entra después de la pantalla de confianza o del
+login del agente y nunca pasa por el navegador. La base lo vacía en la misma escritura que marca el workspace como
+listo (cero escrituras de más). Una sesión de agente nueva arranca sin pedido. La barra con el botón queda solo para
+los workspaces creados antes, que todavía lo tienen guardado.
 
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
@@ -242,7 +264,8 @@ la VM que avise al servidor).
 7. ~~Mensaje de commit y descripción del PR redactados desde el diff~~ (hecho el 2026-12-21). Pendiente: usar la
    clave propia del workspace.
 8. ~~Terminal interactiva~~ (hecho el 2026-12-19, con workspaces). Pendiente: vista de chat de la sesión del agente.
-9. **Vista previa**: levantar el dev server en la VM y mostrar el puerto expuesto (el navegador embebido de Orca).
+9. ~~Vista previa del dev server~~ (hecho el 2026-12-25, con link público mientras está prendida). Pendiente: proxy
+   autenticado y modo diseño.
 10. ~~Programaciones y disparadores con Flow~~ (hecho el 2026-12-24: horario y cualquier disparador de Flow).
     Pendiente: disparar al abrirse un PR o al fallar un check, y esperar el resultado dentro del flow.
 11. **Coordinador**: una tarea que reparte el trabajo en varias y junta los resultados.

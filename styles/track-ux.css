@@ -1648,13 +1648,14 @@ a.track-issue-link .track-status-glyph {
   }
 }
 
-/* Sin vencimiento no se muestra nada (aparece al pasar por la fila). */
-.track-table-wrap.is-linear tr:not(:hover):not(.is-kb-active) .track-col-due:has(.track-inline-text.is-dim) > * {
+/* Sin vencimiento no se muestra nada (aparece al pasar por la fila). La celda lleva .is-empty (IssuesTable): un
+   :has() acá hacía que Chrome recalculara el estilo de toda la lista con cada cambio del DOM. */
+.track-table-wrap.is-linear tr:not(:hover):not(.is-kb-active) .track-col-due.is-empty > * {
   opacity: 0;
 }
 /* Sin hover no hay forma de hacerlo aparecer: con el dedo se ve, atenuado. */
 @media (hover: none) {
-  .track-table-wrap.is-linear tr:not(:hover):not(.is-kb-active) .track-col-due:has(.track-inline-text.is-dim) > * {
+  .track-table-wrap.is-linear tr:not(:hover):not(.is-kb-active) .track-col-due.is-empty > * {
     opacity: 1;
   }
 }

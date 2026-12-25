@@ -63,6 +63,8 @@
   "paymentOverBody": "{method} charged {amount}; {applied} went to the invoice and {excess} is a customer credit to refund or apply.",
   "peopleOnboarding": "Onboarding tasks for {name}",
   "peopleOffboarding": "Offboarding tasks for {name}",
+  "peopleOnboardingReminder": "Reminder: onboarding tasks for {name} are waiting for you",
+  "peopleOffboardingReminder": "Reminder: offboarding tasks for {name} are waiting for you",
   "timeOffRequested": "{name} requested time off",
   "timeOffEdited": "{name} changed a time off request",
   "timeOffRequestedBody": "{range} · {days} day(s)",

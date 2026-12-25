@@ -47,6 +47,7 @@ import type {
   StatusesReorderPayload,
 } from './track-schema';
 import { safeHexColor, STATUS_CATEGORY_COLORS } from './track-color';
+import { snapshotDescription } from './track-description-history';
 import { normalizeIssueLabels, parseIssueLabels, projectWorkspaceId } from './track-labels';
 import { notifyTrackEvent } from './track-events';
 import { cycleChanges, emitCycleEvent, type TrackEventsOpt } from './track-flow-events';
@@ -1803,6 +1804,8 @@ export async function updateIssue(
     activities.push({ type: 'title_change', meta: { from: existing.title, to: nfc(payload.title.trim()) } });
   }
   if (payload.description !== undefined && blocksToJson(payload.description) !== existing.description) {
+    // El texto que se pisa queda como versión (una por sesión de edición; lib/track-description-history.ts).
+    await snapshotDescription(id, existing.description, actorId ?? null);
     fields.push('description = ?');
     args.push(blocksToJson(payload.description));
     activities.push({ type: 'description_change', meta: {} });

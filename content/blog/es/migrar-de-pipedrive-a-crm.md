@@ -1,6 +1,6 @@
 ---
 title: "Cómo migrar de Pipedrive al CRM de zerosoft"
-description: "Guía para pasar personas, organizaciones, deals, pipelines, campos propios y actividades de Pipedrive al CRM con tu token de API, y qué revisar al terminar."
+description: "Cómo exportar tus datos de Pipedrive (Excel o CSV) y pasar personas, organizaciones, deals, pipelines y actividades al CRM con tu token de API."
 date: "2026-10-31"
 author: "zerosoft"
 tags: ["crm", "pipedrive", "migración", "guía"]
@@ -41,7 +41,19 @@ Leído del código del importador, esto se queda en Pipedrive:
 - **Campos de sistema** que no están en la lista de arriba, como la etiqueta de la persona o la dirección completa (solo ciudad y país).
 - **La descripción del deal** y el resultado de las llamadas.
 
-Si te hace falta algo de esto, exportalo de Pipedrive antes de cerrar la cuenta.
+Si te hace falta algo de esto, exportalo de Pipedrive antes de cerrar la cuenta, como se explica abajo.
+
+## Cómo exportar tus datos de Pipedrive
+
+Aunque el import por API no necesita archivos, conviene bajar una copia antes de apagar la cuenta: te queda un respaldo y sacás lo que el importador no lee (adjuntos, leads, productos). Pipedrive tiene tres caminos, todos en Excel (XLSX) o CSV:
+
+1. **Todo un tipo de registro.** En Pipedrive andá a **Herramientas y apps › Exportar datos** (*Tools and apps › Export data*). Elegís qué exportar: leads, deals, personas, organizaciones, productos, actividades o archivos. Algunos tienen filtros propios; las actividades, por ejemplo, se filtran por fecha de vencimiento, de creación o de cuando se marcaron hechas.
+2. **Solo una parte, con filtro.** Abrí la vista de lista (deals, personas u organizaciones), aplicá un filtro (por ejemplo "Todos los deals perdidos"), elegí las columnas con el ícono del engranaje y tocá **… › Exportar resultados del filtro**. En la lista de deals podés sumar en el mismo archivo columnas de la persona y la organización.
+3. **Un solo deal.** Desde el detalle del deal, en el menú **…** de arriba a la derecha, sale en XLSX.
+
+Dos cosas a tener en cuenta: solo exportan los admins o quienes tengan ese permiso activado, y el archivo no se baja al toque: queda en **Exportaciones generadas** y se descarga desde ahí (con el ícono de la nube) por un tiempo limitado. Bajalo apenas esté listo.
+
+Si en vez de la API querés migrar con esos archivos, el import por CSV del CRM tiene un preset para el export de Pipedrive (más abajo, en "Correrlo de nuevo").
 
 ## Paso a paso
 

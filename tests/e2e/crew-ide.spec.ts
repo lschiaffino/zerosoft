@@ -138,11 +138,11 @@ test('con un workspace listo abierto, la red queda quieta (sin pedidos de fondo)
   expect(seen, seen.join('\n')).toEqual([]);
 });
 
-test('workspace desde un issue de GitHub o de Track: nombre y pedido salen del issue, se manda al agente una vez', async ({ page }) => {
+test('workspace desde un issue de GitHub o de Track: nombre y pedido salen del issue y el agente arranca con él', async ({ page }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);
 
-  // GitHub: elegir #12 en el diálogo da el nombre; el workspace muestra el issue y la barra para mandarlo.
+  // GitHub: elegir #12 en el diálogo da el nombre; el workspace muestra el issue y el agente arranca trabajándolo.
   await page.goto('/en/app/crew?new=1', { waitUntil: 'domcontentloaded' });
   const dialog = page.getByTestId('crew-ws-dialog');
   await expect(dialog).toBeVisible({ timeout: 90_000 });
@@ -160,20 +160,18 @@ test('workspace desde un issue de GitHub o de Track: nombre y pedido salen del i
   await expect(view(page, id).getByTestId('crew-ws-issue')).toHaveAttribute('href', 'https://github.com/acme/web/issues/12');
   const agent = view(page, id).locator('[data-testid="crew-term"][data-kind="agent"]');
   await expect(agent).toContainText('Claude Code', { timeout: 30_000 });
-  const seed = view(page, id).getByTestId('crew-ws-seed');
-  await expect(seed).toBeVisible();
-  await seed.getByTestId('crew-ws-seed-send').click();
-  await expect(seed).toBeHidden({ timeout: 15_000 });
+  // Sin clic: el agente arranca con el pedido del issue y no hay barra para mandarlo.
+  await expect(agent).toContainText('Added a line for: GitHub issue #12', { timeout: 20_000 });
   await expect(agent).toContainText('Done.', { timeout: 15_000 });
+  await expect(view(page, id).getByTestId('crew-ws-seed')).toHaveCount(0);
   const got = await ok<{ workspace: { ghIssue: number; seedPrompt: string } }>(page.request.get(`/api/crew/workspaces/${id}`));
   expect(got.workspace.ghIssue).toBe(12);
   expect(got.workspace.seedPrompt).toBe('');
-  // Al volver, la barra ya no está (se mandó una vez).
-  await page.goto(`/en/app/crew?w=${id}`, { waitUntil: 'domcontentloaded' });
-  await expect(view(page, id).getByTestId('crew-ws-branch')).toBeVisible();
-  await expect(view(page, id).getByTestId('crew-ws-seed')).toHaveCount(0);
+  // Una sola ronda: el pedido se consume al arrancar el agente.
+  await page.waitForTimeout(2000);
+  expect((await agent.innerText()).match(/Added a line for: GitHub issue #12/g)).toHaveLength(1);
 
-  // Track: el link del issue abre el diálogo lleno; descartar el pedido también lo vacía.
+  // Track: el link del issue abre el diálogo lleno y el agente arranca con el issue de Track.
   const project = await ok<{ id: string }>(page.request.post('/api/track/projects', { data: { name: `Crew ws ${uid()}` } }));
   const title = `Fix the logout flow ${uid()}`;
   const created = await ok<{ id: string }>(page.request.post(`/api/track/projects/${project.id}/issues`, { data: { title } }));
@@ -189,10 +187,8 @@ test('workspace desde un issue de GitHub o de Track: nombre y pedido salen del i
   const tr = page.getByTestId('crew-ws-row').filter({ hasText: issue.identifier }).first();
   const tid = (await tr.getAttribute('data-ws'))!;
   await expect(row(page, tid)).toHaveAttribute('data-status', 'idle', { timeout: 30_000 });
-  const tseed = view(page, tid).getByTestId('crew-ws-seed');
-  await expect(tseed).toBeVisible();
-  await tseed.getByTestId('crew-ws-seed-dismiss').click();
-  await expect(tseed).toBeHidden({ timeout: 15_000 });
+  const tagent = view(page, tid).locator('[data-testid="crew-term"][data-kind="agent"]');
+  await expect(tagent).toContainText(`Added a line for: ${issue.identifier}`, { timeout: 30_000 });
   const tgot = await ok<{ workspace: { trackIssueId: string; seedPrompt: string } }>(page.request.get(`/api/crew/workspaces/${tid}`));
   expect(tgot.workspace.trackIssueId).toBe(created.id);
   expect(tgot.workspace.seedPrompt).toBe('');
@@ -362,6 +358,48 @@ test('fuera de la página: el agente que pasa a esperarte avisa una vez en la ba
   // Otra persona no puede disparar el aviso de un workspace ajeno.
   const bad = await page.request.post('/api/crew/workspaces/not-a-workspace/attention', { data: { state: 'waiting' } });
   expect(bad.status()).toBe(404);
+});
+
+test('vista previa: elegir el puerto, ver el dev server en el marco, aviso de link público, recargar y dejar de compartir', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const id = await createWs(page.request, `Preview ${uid()}`, 'shell');
+  await page.goto(`/en/app/crew?w=${id}`, { waitUntil: 'domcontentloaded' });
+  await expect(view(page, id).getByTestId('crew-ws-branch')).toBeVisible({ timeout: 60_000 });
+  await view(page, id).getByTestId('crew-add-tab').click();
+  await page.getByRole('menuitem', { name: 'Preview' }).click();
+  const preview = view(page, id).getByTestId('crew-preview');
+  await expect(preview).toBeVisible();
+  // Apagada: cómo levantar el dev server y el puerto propuesto.
+  // next dev compila la ruta la primera vez.
+  await expect(preview).toContainText('--host 0.0.0.0', { timeout: 60_000 });
+  await expect(preview.getByTestId('crew-preview-port')).toHaveValue('3000');
+  await expect(preview.getByTestId('crew-preview-frame')).toHaveCount(0);
+
+  // Un puerto del sistema no; uno bueno muestra el marco y el aviso de que el link es público.
+  await preview.getByTestId('crew-preview-port').fill('80');
+  await preview.getByTestId('crew-preview-show').click();
+  await expect(preview.getByRole('alert')).toContainText('1024');
+  await preview.getByTestId('crew-preview-port').fill('5173');
+  await preview.getByTestId('crew-preview-show').click();
+  await expect(preview).toHaveAttribute('data-port', '5173', { timeout: 15_000 });
+  await expect(preview.getByTestId('crew-preview-public')).toBeVisible();
+  await expect(page.frameLocator(`[data-ws="${id}"] [data-testid="crew-preview-frame"]`).getByRole('heading')).toHaveText('Preview on port 5173');
+  await expect(preview.getByTestId('crew-preview-show')).toHaveText('Reload');
+
+  // Queda en la VM: al volver a la página sigue prendida.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(view(page, id).getByTestId('crew-preview')).toHaveAttribute('data-port', '5173', { timeout: 60_000 });
+
+  // Dejar de compartir la apaga.
+  await view(page, id).getByTestId('crew-preview-stop').click();
+  await expect(view(page, id).getByTestId('crew-preview')).toHaveAttribute('data-port', '');
+  await expect(view(page, id).getByTestId('crew-preview-frame')).toHaveCount(0);
+  const got = await ok<{ preview: unknown }>(page.request.get(`/api/crew/workspaces/${id}/preview`));
+  expect(got.preview).toBeNull();
+  // Solo puertos válidos y solo en un workspace propio.
+  expect((await page.request.put(`/api/crew/workspaces/${id}/preview`, { data: { port: 22 } })).status()).toBe(400);
+  expect((await page.request.put('/api/crew/workspaces/not-mine/preview', { data: { port: 3000 } })).status()).toBe(404);
 });
 
 test('renombrar, archivar, reabrir y borrar desde el menú de la fila (Esc y clic afuera cierran)', async ({ page }) => {

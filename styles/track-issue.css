@@ -1289,3 +1289,23 @@ dialog.ui-modal.track-pr-review[open] > .track-pr-foot { display: grid; }
   .track-pr-batch-actions .btn,
   .track-pr-composer-actions .btn { min-height: 40px; }
 }
+
+/* Historial de la descripción: versiones a la izquierda, el texto de la elegida a la derecha; en el teléfono, apilados. */
+.track-dh-body { min-width: 0; }
+.track-dh-cols { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; min-width: 0; }
+.track-dh-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: min(52dvh, 420px); overflow-y: auto; border-top: 1px solid var(--line); }
+.track-dh-list > li { border-bottom: 1px solid var(--line); }
+.track-dh-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; padding: 8px; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.track-dh-item:hover, .track-dh-item.is-on { background: var(--brand-enamel); }
+.track-dh-item:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.track-dh-when { font-size: 0.8125rem; font-weight: 500; }
+.track-dh-item.is-on .track-dh-when { font-weight: 700; }
+.track-dh-who { font-size: 0.75rem; color: var(--brand-gray-1); overflow-wrap: anywhere; }
+.track-dh-text { min-width: 0; max-height: min(52dvh, 420px); overflow-y: auto; padding: 10px 12px; border: 1px solid var(--line); font-size: 0.875rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.track-dh-text:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+@media (max-width: 640px) {
+  .track-dh-cols { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .track-dh-list { max-height: 28dvh; }
+  .track-dh-text { max-height: 32dvh; }
+  .track-dh .ui-modal-foot .btn { min-height: 40px; }
+}

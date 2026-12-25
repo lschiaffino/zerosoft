@@ -31,6 +31,8 @@ import * as r_crm_association_labels_ad63e4 from "@/app/api/crm/association-labe
 import * as r_crm_associations_aab74e from "@/app/api/crm/associations/route";
 import * as r_crm_associations_search_cf1bb3 from "@/app/api/crm/associations/search/route";
 import * as r_crm_audit_e80cc9 from "@/app/api/crm/audit/route";
+import * as r_crm_calls_bulk_fb3ef1 from "@/app/api/crm/calls/bulk/route";
+import * as r_crm_calls_export_3f2620 from "@/app/api/crm/calls/export/route";
 import * as r_crm_companies_be71fd from "@/app/api/crm/companies/route";
 import * as r_crm_companies_id_ea77e2 from "@/lib/routes/crm/companies/[id]/route";
 import * as r_crm_companies_id_enrich_25fa54 from "@/lib/routes/crm/companies/[id]/enrich/route";
@@ -196,6 +198,7 @@ import * as r_crm_ticket_stages_0eae18 from "@/app/api/crm/ticket-stages/route";
 import * as r_crm_ticket_stages_id_5fa714 from "@/lib/routes/crm/ticket-stages/[id]/route";
 import * as r_crm_tickets_f7117d from "@/app/api/crm/tickets/route";
 import * as r_crm_tickets_id_74796a from "@/lib/routes/crm/tickets/[id]/route";
+import * as r_crm_tickets_id_contacts_2912bc from "@/lib/routes/crm/tickets/[id]/contacts/route";
 import * as r_crm_tickets_export_2d77d7 from "@/app/api/crm/tickets/export/route";
 import * as r_crm_timeline_552e5a from "@/app/api/crm/timeline/route";
 import * as r_crm_trash_b347bb from "@/app/api/crm/trash/route";
@@ -256,6 +259,8 @@ export const routes: Record<string, unknown> = {
   "/api/crm/associations": r_crm_associations_aab74e,
   "/api/crm/associations/search": r_crm_associations_search_cf1bb3,
   "/api/crm/audit": r_crm_audit_e80cc9,
+  "/api/crm/calls/bulk": r_crm_calls_bulk_fb3ef1,
+  "/api/crm/calls/export": r_crm_calls_export_3f2620,
   "/api/crm/companies": r_crm_companies_be71fd,
   "/api/crm/companies/[id]": r_crm_companies_id_ea77e2,
   "/api/crm/companies/[id]/enrich": r_crm_companies_id_enrich_25fa54,
@@ -421,6 +426,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/ticket-stages/[id]": r_crm_ticket_stages_id_5fa714,
   "/api/crm/tickets": r_crm_tickets_f7117d,
   "/api/crm/tickets/[id]": r_crm_tickets_id_74796a,
+  "/api/crm/tickets/[id]/contacts": r_crm_tickets_id_contacts_2912bc,
   "/api/crm/tickets/export": r_crm_tickets_export_2d77d7,
   "/api/crm/timeline": r_crm_timeline_552e5a,
   "/api/crm/trash": r_crm_trash_b347bb,

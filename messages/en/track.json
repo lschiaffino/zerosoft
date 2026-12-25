@@ -2083,6 +2083,7 @@
       "runFlowError": "Could not run the flow. Try again.",
       "convertToProject": "Convert to project",
       "makeCopy": "Make a copy…",
+      "descriptionHistory": "Description history…",
       "copyCreated": "Created {id} as a copy of {from}"
     },
     "editor": {
@@ -3090,5 +3091,17 @@
       "missing": "No longer available (Track opens on the overview)",
       "loading": "Loading…"
     }
+  },
+  "descriptionHistory": {
+    "title": "Description history",
+    "loading": "Loading…",
+    "error": "The history could not be loaded. Close and try again.",
+    "empty": "No earlier versions yet. From now on, each time the description changes, the text it had before is kept here.",
+    "versions": "Earlier versions",
+    "text": "Text of this version",
+    "replacedBy": "Replaced by {name}",
+    "replaced": "Replaced",
+    "close": "Close",
+    "restore": "Restore this version"
   }
 }

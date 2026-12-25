@@ -68,7 +68,9 @@ import * as r_track_issues_id_subscription_3416ae from "@/lib/routes/track/issue
 import * as r_track_issues_id_triage_2fc3b8 from "@/lib/routes/track/issues/[id]/triage/route";
 import * as r_track_issues_branch_copy_a30bea from "@/app/api/track/issues/branch-copy/route";
 import * as r_track_issues_bulk_dc1d08 from "@/app/api/track/issues/bulk/route";
+import * as r_track_issues_description_history_2d7ba8 from "@/app/api/track/issues/description-history/route";
 import * as r_track_issues_favorites_60c810 from "@/app/api/track/issues/favorites/route";
+import * as r_track_issues_recent_44dbd6 from "@/app/api/track/issues/recent/route";
 import * as r_track_labels_7c2978 from "@/app/api/track/labels/route";
 import * as r_track_labels_id_6c329a from "@/lib/routes/track/labels/[id]/route";
 import * as r_track_list_views_6a9fe7 from "@/app/api/track/list-views/route";
@@ -206,7 +208,9 @@ export const routes: Record<string, unknown> = {
   "/api/track/issues/[id]/triage": r_track_issues_id_triage_2fc3b8,
   "/api/track/issues/branch-copy": r_track_issues_branch_copy_a30bea,
   "/api/track/issues/bulk": r_track_issues_bulk_dc1d08,
+  "/api/track/issues/description-history": r_track_issues_description_history_2d7ba8,
   "/api/track/issues/favorites": r_track_issues_favorites_60c810,
+  "/api/track/issues/recent": r_track_issues_recent_44dbd6,
   "/api/track/labels": r_track_labels_7c2978,
   "/api/track/labels/[id]": r_track_labels_id_6c329a,
   "/api/track/list-views": r_track_list_views_6a9fe7,

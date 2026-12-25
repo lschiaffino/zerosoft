@@ -32,6 +32,7 @@ import { LIMITS, WS_AGENTS, WS_LIMITS, type CrewIssuePrefill, type ModelProvider
 import CrewTerminal, { termKey, terminals } from './CrewTerminal';
 import IdePanes from './IdePanes';
 import { ChangesTab, PrTab } from './WorkspaceReview';
+import PreviewTab from './PreviewTab';
 import GhIssuePicker, { type GhIssuePick } from './GhIssuePicker';
 import { api, CrewDialog, useErrorText } from './ui';
 
@@ -696,6 +697,7 @@ function WorkspaceView({
     if (x.kind === 'agent' || x.kind === 'terminal')
       return <CrewTerminal wsId={ws.id} tabId={x.id} kind={x.kind} fake={fake} visible={shown && visible} onActivity={(tabId, a) => onActivity(tabId, a, x.kind)} onShortcut={onShortcut} />;
     if (x.kind === 'changes') return <ChangesTab ws={ws} visible={shown && visible} sendToAgent={sendToAgent} />;
+    if (x.kind === 'preview') return <PreviewTab ws={ws} visible={shown && visible} />;
     return <PrTab ws={ws} onWorkspace={onWorkspace} sendToAgent={sendToAgent} />;
   };
 
@@ -822,8 +824,8 @@ function Setup({ ready, connections, repos }: { ready: boolean; connections: num
 }
 
 /**
- * El workspace salió de un issue: el pedido armado desde él espera a que la persona lo mande a la terminal del agente
- * (cuando el agente ya arrancó, no antes) o lo descarte. Mandarlo o descartarlo lo vacía en la base (una escritura).
+ * El pedido del issue se manda solo: queda en la VM y el agente arranca con él (la base lo vacía al quedar lista). Esta
+ * barra queda para los workspaces de antes de eso, con el pedido todavía guardado: mandarlo o descartarlo lo vacía.
  */
 function SeedBar({ ws, sendToAgent, onWorkspace }: { ws: WorkspaceDto; sendToAgent: (text: string) => Promise<boolean>; onWorkspace: (w: WorkspaceDto) => void }) {
   const t = useTranslations('crew.ide');

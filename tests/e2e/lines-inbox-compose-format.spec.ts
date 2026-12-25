@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Browser, type BrowserContext
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { waLinkIp } from './helpers/wa-link';
+import { switchLook } from './helpers/look';
 
 /**
  * Lines e Inbox: dar formato a lo que se escribe, como en WhatsApp Web. Al elegir texto en el campo aparece la barra
@@ -136,10 +137,7 @@ async function flow(page: Page, sentTag: string) {
 /** La barra en los cinco aspectos, claro y oscuro, a 1280 y 390: entera a la vista y sin scroll de costado. */
 async function looks(page: Page, request: APIRequestContext, ctxAddTheme: (theme: string) => Promise<void>, url: string, name: string, testInfo: { outputPath: (p: string) => string }) {
   for (const [i, look] of LOOKS.entries()) {
-    // Fuera de la app antes de cambiar el aspecto: la página abierta se entera del cambio, se recarga sola y cortaba
-    // el goto siguiente (net::ERR_ABORTED en los dos intentos, CI de main 2026-12-24; mismo caso que wa-pin-duration).
-    await page.goto('about:blank');
-    expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+    await switchLook(page, look, request);
     for (const [j, width] of [1280, 390].entries()) {
       const theme = (i + j) % 2 === 0 ? 'light' : 'dark';
       await ctxAddTheme(theme);

@@ -1,6 +1,7 @@
 import { e2eDb } from './helpers/db';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { PHONE, check, setTheme } from './responsive-audit';
+import { switchLook } from './helpers/look';
 
 /**
  * Espacio personal oculto (lib/personal-space.ts, PERSONAL_SPACE_ENABLED apagado; acá con la cookie
@@ -92,7 +93,7 @@ test('un miembro no ve su espacio personal y cae en el workspace; pedir el propi
 
     // El menú en los cinco aspectos, claro y oscuro, a 1280 y 390.
     for (const [i, look] of LOOKS.entries()) {
-      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look);
       for (const theme of ['light', 'dark'] as const) {
         await setTheme(ctx, baseURL!, theme);
         for (const phone of [false, true]) {

@@ -62,6 +62,7 @@ import { TRACK_MARKDOWN_MAX } from '@/lib/track-markdown';
 import { offlineFetch, offlineOwner, pendingWrites } from '@/lib/offline-fetch';
 
 const QuickIssueModal = dynamic(() => import('./QuickIssueModal'));
+const DescriptionHistoryDialog = dynamic(() => import('./DescriptionHistoryDialog'));
 
 interface DetailLabels {
   back: string;
@@ -338,6 +339,7 @@ export default function IssueDetailClient({
   const [subComposer, setSubComposer] = useState<{ title?: string; description?: string } | null>(null);
   // "Make a copy…": el composer con lo de este issue; al crear se abre la copia.
   const [copyComposer, setCopyComposer] = useState(false);
+  const [descHistory, setDescHistory] = useState(false);
   // Secciones que no se muestran vacías (como Linear): se abren desde el menú "+".
   const [linksSignal, setLinksSignal] = useState(0);
   // Marcar o quitar un duplicado mueve sus vínculos: el panel de Links se vuelve a pedir.
@@ -1462,6 +1464,10 @@ export default function IssueDetailClient({
                     close();
                     setCopyComposer(true);
                   }, undefined, { testId: 'track-menu-make-copy' })}
+                  {moreItem('description-history', tc('descriptionHistory'), () => {
+                    close();
+                    setDescHistory(true);
+                  }, undefined, { testId: 'track-menu-description-history' })}
                   {moreItem('dup', tc('markDuplicate'), () => {
                     close();
                     window.setTimeout(() => openCommandMenu('duplicate', { targetId: issue.id }), 0);
@@ -1920,6 +1926,22 @@ export default function IssueDetailClient({
           labels={ui}
           today={today}
           meId={userId}
+        />
+      )}
+      {descHistory && (
+        <DescriptionHistoryDialog
+          open
+          issueId={issue.id}
+          onClose={() => setDescHistory(false)}
+          onRestore={(text) => {
+            // El servidor ya la puso como descripción (y guardó la que había): la página muestra ese texto.
+            if (descTimer.current) window.clearTimeout(descTimer.current);
+            descTimer.current = null;
+            descLatest.current = text;
+            descSaved.current = text.trim();
+            setDescDraft(text);
+            void handleIssueChange();
+          }}
         />
       )}
       {copyComposer && (
