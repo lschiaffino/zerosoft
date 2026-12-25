@@ -87,6 +87,8 @@ export interface SidebarLabels {
     deals: string;
     tasks: string;
     meetings: string;
+    /** Opcional: los menús que no la nombran siguen andando. */
+    calls?: string;
     lists: string;
     leads: string;
     tickets: string;
@@ -662,6 +664,7 @@ export function buildNav(
               badge: tasksDue > 0 ? tasksDue : undefined,
             },
             { href: '/app/crm/meetings', label: labels.crm.meetings, active: at('/app/crm/meetings'), icon: 'calendar' },
+            ...(labels.crm.calls ? [{ href: '/app/crm/calls', label: labels.crm.calls, active: at('/app/crm/calls'), icon: 'calls' as const }] : []),
             { href: '/app/crm/sequences', label: labels.crm.sequences, active: at('/app/crm/sequences'), icon: 'flow' },
             { href: '/app/crm/playbooks', label: labels.crm.playbooks, active: at('/app/crm/playbooks'), icon: 'notes' },
             { href: '/app/crm/templates', label: labels.crm.templates, active: at('/app/crm/templates'), icon: 'templates' },

@@ -31,6 +31,8 @@ import * as r_crm_association_labels_ad63e4 from "@/app/api/crm/association-labe
 import * as r_crm_associations_aab74e from "@/app/api/crm/associations/route";
 import * as r_crm_associations_search_cf1bb3 from "@/app/api/crm/associations/search/route";
 import * as r_crm_audit_e80cc9 from "@/app/api/crm/audit/route";
+import * as r_crm_calls_bulk_fb3ef1 from "@/app/api/crm/calls/bulk/route";
+import * as r_crm_calls_export_3f2620 from "@/app/api/crm/calls/export/route";
 import * as r_crm_companies_be71fd from "@/app/api/crm/companies/route";
 import * as r_crm_companies_id_ea77e2 from "@/lib/routes/crm/companies/[id]/route";
 import * as r_crm_companies_id_enrich_25fa54 from "@/lib/routes/crm/companies/[id]/enrich/route";
@@ -257,6 +259,8 @@ export const routes: Record<string, unknown> = {
   "/api/crm/associations": r_crm_associations_aab74e,
   "/api/crm/associations/search": r_crm_associations_search_cf1bb3,
   "/api/crm/audit": r_crm_audit_e80cc9,
+  "/api/crm/calls/bulk": r_crm_calls_bulk_fb3ef1,
+  "/api/crm/calls/export": r_crm_calls_export_3f2620,
   "/api/crm/companies": r_crm_companies_be71fd,
   "/api/crm/companies/[id]": r_crm_companies_id_ea77e2,
   "/api/crm/companies/[id]/enrich": r_crm_companies_id_enrich_25fa54,

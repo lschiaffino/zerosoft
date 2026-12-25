@@ -27,7 +27,8 @@
     "crmSettings": "Ajustes del CRM",
     "analytics": "Analítica",
     "meetings": "Reuniones",
-    "workspace": "Espacio de ventas"
+    "workspace": "Espacio de ventas",
+    "calls": "Llamadas"
   },
   "switcher": {
     "product": "Producto",
@@ -6079,7 +6080,11 @@
       "allMeetings": "Todas las reuniones",
       "allTickets": "Todos los tickets",
       "myOpenTickets": "Mis tickets abiertos",
-      "openTickets": "Tickets abiertos"
+      "openTickets": "Tickets abiertos",
+      "allCalls": "Todas las llamadas",
+      "myCalls": "Mis llamadas",
+      "callsToday": "Hoy",
+      "callsThisWeek": "Esta semana"
     },
     "columns": {
       "button": "Editar columnas",
@@ -6107,7 +6112,8 @@
         "deals": "Deals",
         "tasks": "Tareas",
         "meetings": "Reuniones",
-        "tickets": "Tickets"
+        "tickets": "Tickets",
+        "calls": "Llamadas"
       },
       "you": "Vos",
       "formerMember": "Ex miembro",
@@ -7310,7 +7316,8 @@
       "tickets": "Tickets",
       "meetings": "Reuniones",
       "leads": "Leads",
-      "object": "Objeto propio"
+      "object": "Objeto propio",
+      "calls": "Llamadas"
     },
     "mail": {
       "readySubject": "Tu export del CRM está listo",
@@ -7370,7 +7377,8 @@
       "quotes": "cotizaciones",
       "meetings": "reuniones",
       "object": "registros de un objeto propio",
-      "records": "registros"
+      "records": "registros",
+      "calls": "llamadas"
     },
     "action": {
       "export_file": "Exportó {what}",
@@ -7694,5 +7702,65 @@
   "recordAccess": {
     "readOnlyNote": "Ves este registro pero no lo podés editar",
     "bulkSkipped": "{count, plural, one {# registro quedó como estaba: no lo podés editar.} other {# registros quedaron como estaban: no los podés editar.}}"
+  },
+  "callsIndex": {
+    "title": "Llamadas",
+    "range": {
+      "all": "Todas las fechas",
+      "today": "Hoy",
+      "week": "Esta semana",
+      "month": "Este mes"
+    },
+    "filterRange": "Fecha",
+    "searchPlaceholder": "Buscar llamadas, contactos, teléfonos o empresas",
+    "filterOwner": "Responsable",
+    "ownerMe": "Yo",
+    "ownerUnassigned": "Sin responsable",
+    "filterOutcome": "Resultado",
+    "outcomeNone": "Sin resultado",
+    "outcomeLabel": "Resultado de la llamada",
+    "filterDirection": "Dirección",
+    "direction": {
+      "inbound": "Entrante",
+      "outbound": "Saliente"
+    },
+    "filterChannel": "Canal",
+    "channel": {
+      "phone": "Llamadas",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "linkedin": "Mensajes de LinkedIn",
+      "postal": "Correo postal",
+      "any": "Todos los canales"
+    },
+    "table": {
+      "title": "Llamada",
+      "start": "Fecha",
+      "duration": "Duración",
+      "direction": "Dirección",
+      "outcome": "Resultado",
+      "record": "Asociada a",
+      "owner": "Responsable",
+      "company": "Empresa",
+      "deal": "Deal",
+      "channel": "Canal",
+      "created": "Registrada el"
+    },
+    "duration": "{min} min",
+    "empty": {
+      "all": "Todavía no hay llamadas",
+      "today": "No hay llamadas hoy",
+      "week": "No hay llamadas esta semana",
+      "month": "No hay llamadas este mes"
+    },
+    "emptyBody": "Acá aparecen las llamadas registradas en un contacto, una empresa o un deal, y las hechas desde el navegador.",
+    "emptyFiltered": "Ninguna llamada coincide con estos filtros",
+    "emptyFilteredBody": "Cambiá los filtros o limpialos para ver todas las llamadas.",
+    "goContacts": "Ir a contactos",
+    "selectCall": "Elegir llamada",
+    "bulkLabel": "Llamadas elegidas",
+    "bulkSelected": "{count, plural, one {# llamada elegida} other {# llamadas elegidas}}",
+    "bulkConfirmDelete": "{count, plural, one {¿Borrar # llamada?} other {¿Borrar # llamadas?}}",
+    "bulkExport": "Exportar"
   }
 }
