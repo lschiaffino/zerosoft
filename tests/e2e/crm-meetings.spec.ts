@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page, type Response } from '@playwright/test';
 import { ownWorkspace } from './helpers/own-workspace';
 import { setTheme } from './responsive-audit';
+import { switchLook } from './helpers/look';
 
 /**
  * CRM › Reuniones, como el índice de reuniones de HubSpot: las del equipo en
@@ -417,7 +418,7 @@ test('lista y semana se leen en los cinco aspectos, claro y oscuro, a 1280 y a 3
   try {
     for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
       for (const theme of ['light', 'dark'] as const) {
-        expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+        await switchLook(page, look, request);
         await setTheme(context, baseURL, theme);
         for (const [vw, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
           await page.setViewportSize(viewport);

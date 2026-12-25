@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Info del chat 1:1 en Lines con un nombre largo: el botón "Bloquear a <nombre>" se salía del panel (el texto quedaba
@@ -48,7 +49,7 @@ test('Lines: "Bloquear a <nombre largo>" entra en el panel de info y termina en 
   const problems: string[] = [];
   try {
     for (const look of ['current', 'classic', 'liquid'] as const) {
-      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look);
       for (const width of [1280, 390] as const) {
         await page.setViewportSize({ width, height: width < 500 ? 844 : 800 });
         const tag = `${look}/${width}`;

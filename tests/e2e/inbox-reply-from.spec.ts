@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Inbox, elegir desde qué dirección sale una respuesta de correo (alias "Enviar como" de Gmail, como Superhuman;
@@ -134,7 +135,7 @@ test('reply from a send-as alias: picker, defaults to the address it came to, sc
   // En los cinco aspectos, claro y oscuro, a 1280 y a 390: el selector y su lista dentro de la pantalla, sin scroll de costado.
   await query('DELETE FROM inbox_messages WHERE thread_id = ? AND from_me = 1', [threadId]);
   for (const look of LOOKS) {
-    expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+    await switchLook(page, look, request);
     for (const width of [1280, 390]) {
       for (const theme of ['light', 'dark'] as const) {
         await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
