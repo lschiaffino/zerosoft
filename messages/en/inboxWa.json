@@ -613,7 +613,6 @@
     "title": "You promised",
     "remind": "Remind me {when}",
     "dismiss": "Dismiss",
-    "reminded": "Reminder set for {when}",
     "taskReminded": "Task created for {when}"
   }
 }

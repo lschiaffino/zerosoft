@@ -613,7 +613,6 @@
     "title": "Prometiste",
     "remind": "Recordarme el {when}",
     "dismiss": "Descartar",
-    "reminded": "Recordatorio para el {when}",
     "taskReminded": "Tarea creada para el {when}"
   }
 }

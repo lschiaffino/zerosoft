@@ -613,7 +613,6 @@
     "title": "Você prometeu",
     "remind": "Lembrar {when}",
     "dismiss": "Descartar",
-    "reminded": "Lembrete para {when}",
     "taskReminded": "Tarefa criada para {when}"
   }
 }
