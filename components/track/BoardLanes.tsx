@@ -15,15 +15,18 @@ interface BoardLanesProps extends Omit<BoardProps, 'lane'> {
   /** Nombre de una fila (prioridades traducidas, "Sin asignar", el nombre del team). */
   laneName: (key: string, name: string) => string;
   toggleLabel: (name: string) => string;
+  /** Total real de cada fila en el servidor (clave de la fila), cuando faltan páginas por cargar. */
+  laneCounts?: Record<string, number>;
 }
 
 /**
  * Tablero con filas (swimlanes, como el sub-agrupado del board de Linear): las columnas de siempre y, cruzadas,
  * una fila por asignado, prioridad, cycle, project, team o estado. Los encabezados de columna van una vez,
  * arriba; cada fila se pliega. Arrastrar una tarjeta a la celda de otra fila cambia las dos cosas (TrackIssueDnd
- * lee data-track-lane). Todo sale de los issues ya cargados: no agrega lecturas.
+ * lee data-track-lane). Las filas salen de los issues ya cargados; con páginas por cargar, la cuenta de cada fila es el total real
+ * (laneCounts); el pie de la lista ("Showing N of M · Load more") trae la página siguiente.
  */
-export default function BoardLanes({ rowsBy, laneName, toggleLabel, ...board }: BoardLanesProps) {
+export default function BoardLanes({ rowsBy, laneName, toggleLabel, laneCounts, ...board }: BoardLanesProps) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const lanes = groupIssues(board.issues, rowsBy, { statuses: board.statuses, projectNames: board.projectNames }).filter((l) => l.issues.length > 0);
   const toggle = (key: string) =>
@@ -50,7 +53,7 @@ export default function BoardLanes({ rowsBy, laneName, toggleLabel, ...board }: 
                   {rowsBy === 'status' && <StatusDot color={l.color ?? null} category={l.category ?? null} />}
                   <span className="track-board-lane-name">{name}</span>
                   <span className="track-board-lane-count" data-testid="track-board-lane-count">
-                    {l.issues.length}
+                    {Math.max(laneCounts?.[l.key] ?? 0, l.issues.length)}
                   </span>
                 </button>
               </h3>
