@@ -360,7 +360,7 @@ test('fuera de la página: el agente que pasa a esperarte avisa una vez en la ba
   expect(bad.status()).toBe(404);
 });
 
-test('vista previa: elegir el puerto, ver el dev server en el marco, aviso de link público, recargar y dejar de compartir', async ({ page }) => {
+test('vista previa privada: elegir el puerto, verla por el host propio con un pase, recargar, apagarla; afuera no entra', async ({ page, browser }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);
   const id = await createWs(page.request, `Preview ${uid()}`, 'shell');
@@ -370,28 +370,45 @@ test('vista previa: elegir el puerto, ver el dev server en el marco, aviso de li
   await page.getByRole('menuitem', { name: 'Preview' }).click();
   const preview = view(page, id).getByTestId('crew-preview');
   await expect(preview).toBeVisible();
-  // Apagada: cómo levantar el dev server y el puerto propuesto.
-  // next dev compila la ruta la primera vez.
-  await expect(preview).toContainText('--host 0.0.0.0', { timeout: 60_000 });
+  // Apagada: cómo levantar el dev server y el puerto propuesto. next dev compila la ruta la primera vez.
+  await expect(preview).toContainText('npm run dev', { timeout: 60_000 });
   await expect(preview.getByTestId('crew-preview-port')).toHaveValue('3000');
   await expect(preview.getByTestId('crew-preview-frame')).toHaveCount(0);
 
-  // Un puerto del sistema no; uno bueno muestra el marco y el aviso de que el link es público.
+  // Un puerto del sistema no; uno bueno muestra el marco por el host privado, con el aviso de que solo lo ves vos.
   await preview.getByTestId('crew-preview-port').fill('80');
   await preview.getByTestId('crew-preview-show').click();
   await expect(preview.getByRole('alert')).toContainText('1024');
   await preview.getByTestId('crew-preview-port').fill('5173');
+  const entered = page.waitForResponse((r) => r.url().includes('/__zs_preview/enter'));
   await preview.getByTestId('crew-preview-show').click();
   await expect(preview).toHaveAttribute('data-port', '5173', { timeout: 15_000 });
-  await expect(preview.getByTestId('crew-preview-public')).toBeVisible();
+  await expect(preview.getByTestId('crew-preview-private')).toBeVisible();
+  const frame = preview.getByTestId('crew-preview-frame');
+  const src = (await frame.getAttribute('src')) ?? '';
+  expect(src).toMatch(/^http:\/\/crew-preview\.localhost:\d+\/__zs_preview\/enter\?t=/);
+  expect(src).not.toContain('vercel.run');
+  expect(await frame.getAttribute('sandbox')).toContain('allow-scripts');
+  // La entrada deja la cookie del host de la vista previa y ya trae la CSP con sandbox (ningún header de la app la pisa).
+  const enter = await entered;
+  expect(enter.status()).toBe(303);
+  expect((await enter.allHeaders())['content-security-policy']).toContain('sandbox allow-scripts');
   await expect(page.frameLocator(`[data-ws="${id}"] [data-testid="crew-preview-frame"]`).getByRole('heading')).toHaveText('Preview on port 5173');
   await expect(preview.getByTestId('crew-preview-show')).toHaveText('Reload');
+
+  // Otra persona con la dirección del host de la vista previa (sin la cookie): 401; el pase ya usado tampoco entra.
+  const origin = new URL(src).origin;
+  const outsider = await browser.newContext();
+  const stranger = await outsider.newPage();
+  expect((await stranger.goto(`${origin}/`))?.status()).toBe(401);
+  expect((await stranger.goto(src))?.status()).toBe(401);
+  await outsider.close();
 
   // Queda en la VM: al volver a la página sigue prendida.
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(view(page, id).getByTestId('crew-preview')).toHaveAttribute('data-port', '5173', { timeout: 60_000 });
 
-  // Dejar de compartir la apaga.
+  // Apagarla.
   await view(page, id).getByTestId('crew-preview-stop').click();
   await expect(view(page, id).getByTestId('crew-preview')).toHaveAttribute('data-port', '');
   await expect(view(page, id).getByTestId('crew-preview-frame')).toHaveCount(0);
@@ -399,7 +416,7 @@ test('vista previa: elegir el puerto, ver el dev server en el marco, aviso de li
   expect(got.preview).toBeNull();
   // Solo puertos válidos y solo en un workspace propio.
   expect((await page.request.put(`/api/crew/workspaces/${id}/preview`, { data: { port: 22 } })).status()).toBe(400);
-  expect((await page.request.put('/api/crew/workspaces/not-mine/preview', { data: { port: 3000 } })).status()).toBe(404);
+  expect((await page.request.put('/api/crew/workspaces/not-mine/preview', { data: { port: 3000 } })).status()).toBe(403);
 });
 
 test('chat: la conversación del agente como mensajes, escribirle desde el chat sin cambiar de pestaña', async ({ page }) => {

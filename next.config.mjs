@@ -72,6 +72,14 @@ const FRAME_FREE = [
   '(?:(?:en|es|pt)/)?v/[^/]+/embed(?:/|$)',
 ];
 
+/**
+ * El host de la vista previa privada de Crew (CREW_PREVIEW_HOST, lib/crew/preview-host.ts: crew-preview.<dominio> o
+ * <workspace>.crew-preview.<dominio>): todo camino va al proxy y ningún header de la app se le pone (la respuesta trae
+ * su propia CSP con sandbox, y un frame-ancestors de acá no dejaría a la app enmarcarla). Se reconoce por el nombre
+ * porque estas reglas se arman en el build. Mantener igual a PREVIEW_HOST_RE.
+ */
+const CREW_PREVIEW_HOST = [{ type: 'host', value: '(?:[a-z0-9-]+\\.)?crew-preview\\.[a-z0-9.-]+' }];
+
 // El host de nuestro Blob no es secreto (está en cada URL pública) y el Markdown lo necesita en el navegador.
 const blobStore = /^vercel_blob_rw_([A-Za-z0-9]+)_/.exec(process.env.BLOB_READ_WRITE_TOKEN ?? '');
 
@@ -143,6 +151,7 @@ const nextConfig = {
     // subscriptions, de forma temporal (el nombre podría volver a usarse).
     const pulseOnly = 'actions|alerts|annotations|cohorts|errors|events|experiments|flags|groups|heatmaps|insights|llm|persons|projects|replay|surveys';
     const pulseMoved = 'sql|subscriptions';
+    // Ninguna en el host de la vista previa de Crew: ahí todo camino es del dev server.
     return [
       { source: `/:locale(en|es|pt)/app/analytics/:section(${pulseOnly})/:rest*`, destination: '/:locale/app/pulse/:section/:rest*', permanent: true },
       { source: `/app/analytics/:section(${pulseOnly})/:rest*`, destination: '/app/pulse/:section/:rest*', permanent: true },
@@ -167,7 +176,7 @@ const nextConfig = {
         { source: `/${from}`, destination: `/${to}`, permanent: true },
         { source: `/${from}/:path*`, destination: `/${to}/:path*`, permanent: true },
       ]),
-    ];
+    ].map((r) => ({ ...r, missing: CREW_PREVIEW_HOST }));
   },
   // Subidas locales (sin Blob): /uploads/* siempre pasa por la ruta que
   // chequea carpeta y pone headers seguros. beforeFiles corre antes de mirar
@@ -175,6 +184,7 @@ const nextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
+        { source: '/:path*', has: CREW_PREVIEW_HOST, destination: '/api/crew/preview-proxy/:path*' },
         { source: '/uploads/:path*', destination: '/api/uploads/:path*' },
         // sitemap.xml de cada tienda de Shop (lib/shop-storefront.ts).
         { source: '/store/:handle/sitemap.xml', destination: '/api/shop/public/:handle/sitemap' },
@@ -196,6 +206,7 @@ const nextConfig = {
       // Base de todo el sitio: solo HTTPS (el navegador lo ignora en http, así que no molesta en
       // self-host sin TLS), sin adivinar tipos de archivo y sin mandar la ruta completa a otros sitios.
       {
+        missing: CREW_PREVIEW_HOST,
         source: '/:path*',
         headers: [
           { key: 'Strict-Transport-Security', value: 'max-age=63072000' },
@@ -214,12 +225,14 @@ const nextConfig = {
       // lo que se embebe en cualquier sitio por diseño, que sigue sin restricción: formularios (Forms y CRM, /f),
       // reservas (/book), tableros compartidos de Analytics y BI (/stats) y videos de Rec (/v/<share>/embed).
       {
+        missing: CREW_PREVIEW_HOST,
         source: `/:path((?!${FRAME_FREE.join('|')}).*)`,
         headers: [{ key: 'Content-Security-Policy', value: "frame-ancestors 'self'" }],
       },
       // La app y el login no se enmarcan desde otros sitios (clickjacking). Lo que sí se embebe
       // (formularios, Pulse, Rec, widgets) vive fuera de /app.
       {
+        missing: CREW_PREVIEW_HOST,
         source: '/:locale(en|es|pt)/:area(app|auth)/:path*',
         headers: [
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
@@ -230,6 +243,7 @@ const nextConfig = {
       },
       // Pantallas de permisos de OAuth: nunca dentro de un iframe (clickjacking).
       {
+        missing: CREW_PREVIEW_HOST,
         source: '/:locale(en|es|pt)/oauth/:path*',
         headers: [
           { key: 'X-Frame-Options', value: 'DENY' },
@@ -239,6 +253,7 @@ const nextConfig = {
       },
       // Visor de Send: un documento confidencial, sin iframes ajenos, sin referer y sin recursos de otros orígenes salvo el logo.
       {
+        missing: CREW_PREVIEW_HOST,
         source: '/:locale(en|es|pt)/send/:token',
         headers: [
           { key: 'X-Frame-Options', value: 'DENY' },
@@ -252,18 +267,21 @@ const nextConfig = {
         ],
       },
       {
+        missing: CREW_PREVIEW_HOST,
         source: '/api/chat/:route(identify|messages|csat|read|typing|help|history|outbound|visitor)',
         headers: cors,
       },
-      { source: '/api/chat/messages/upload', headers: cors },
+      { missing: CREW_PREVIEW_HOST, source: '/api/chat/messages/upload', headers: cors },
       // Reproductor de grabaciones: lo grabado puede apuntar a cualquier URL, y el visor no la pide.
       {
+        missing: CREW_PREVIEW_HOST,
         source: '/:locale(en|es|pt)/app/pulse/replay/:id',
         headers: [{ key: 'Content-Security-Policy', value: "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'self' about:; frame-ancestors 'self'" }],
       },
       // Diagramas Mermaid: se dibujan en un iframe con sandbox que no puede pedir nada a la red (ni imágenes, ni
       // CSS que cargue algo, ni fetch). Solo lo enmarca la app.
       {
+        missing: CREW_PREVIEW_HOST,
         source: '/sandbox/:path*',
         headers: [
           {
@@ -275,7 +293,7 @@ const nextConfig = {
         ],
       },
       // Snippet de Analytics: se importa como módulo desde sitios de terceros.
-      { source: '/:file(zs\\.js|zs\\.mjs)', headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }, { key: 'Cache-Control', value: 'public, max-age=3600' }] },
+      { missing: CREW_PREVIEW_HOST, source: '/:file(zs\\.js|zs\\.mjs)', headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }, { key: 'Cache-Control', value: 'public, max-age=3600' }] },
     ];
   },
 };

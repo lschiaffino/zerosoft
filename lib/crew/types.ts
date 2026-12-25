@@ -1035,17 +1035,25 @@ export interface WorkspaceDto {
   updatedAt: string;
 }
 
-/** La vista previa de un workspace: el puerto de la VM que se ve y su dirección pública. */
+/**
+ * La vista previa de un workspace: el puerto del dev server que se ve y la dirección de entrada al proxy privado (un
+ * pase de un minuto, lib/crew/preview-auth.ts), o '' si el host de la vista previa no está configurado. `sameSite`:
+ * el host de la vista previa es del mismo sitio que la app, y el marco corre con origen opaco.
+ */
 export interface WorkspacePreview {
   port: number;
   url: string;
+  sameSite: boolean;
 }
 
-/** Puertos que se pueden exponer para la vista previa (no los del sistema) y el que se propone. */
+/** Puertos que se pueden mostrar en la vista previa (no los del sistema) y el que se propone. */
 export const PREVIEW_PORTS = { min: 1024, max: 65535, suggested: 3000 } as const;
 
+/** El puerto del portero de la VM (lib/crew/preview-gate.ts): es el único que se publica, y no se puede elegir. */
+export const PREVIEW_GATE_PORT = 47613;
+
 export function isPreviewPort(v: unknown): v is number {
-  return typeof v === 'number' && Number.isInteger(v) && v >= PREVIEW_PORTS.min && v <= PREVIEW_PORTS.max;
+  return typeof v === 'number' && Number.isInteger(v) && v >= PREVIEW_PORTS.min && v <= PREVIEW_PORTS.max && v !== PREVIEW_GATE_PORT;
 }
 
 /** Rama de un workspace: crew/<nombre>-<id corto>, como la de una tarea. */

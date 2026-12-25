@@ -223,7 +223,8 @@
     "ai_disabled": "A IA não está disponível neste workspace. Escreva o texto à mão.",
     "ai_quota": "Este workspace usou os tokens de IA do mês. Escreva o texto à mão.",
     "draft_failed": "O modelo não conseguiu escrever. Tente de novo ou escreva à mão.",
-    "model_not_available": "Esse modelo não está disponível para este agente."
+    "model_not_available": "Esse modelo não está disponível para este agente.",
+    "preview_not_configured": "A pré-visualização privada ainda não está configurada neste servidor. Um admin precisa adicionar o domínio da pré-visualização."
   },
   "follow": {
     "label": "Continuar com o agente",
@@ -430,11 +431,12 @@
       "show": "Mostrar pré-visualização",
       "reload": "Recarregar",
       "open": "Abrir em outra aba",
-      "stop": "Parar de compartilhar",
+      "stop": "Desligar",
       "badPort": "Use uma porta entre {min} e {max}.",
-      "publicNote": "Qualquer pessoa com este link pode abrir o app enquanto a pré-visualização está ligada. Pare de compartilhar quando terminar.",
       "frameTitle": "Pré-visualização da porta {port}",
-      "emptyBody": "Suba o dev server numa aba de terminal, escutando em todas as interfaces (por exemplo npm run dev -- --host 0.0.0.0), e mostre a porta aqui. Ligar a pré-visualização deixa essa porta acessível por um link público até você parar de compartilhar."
+      "emptyBody": "Suba o dev server numa aba de terminal (por exemplo npm run dev) e mostre a porta aqui. Só você vê a pré-visualização, dentro deste workspace.",
+      "privateNote": "Só você pode abrir esta pré-visualização. Ela passa pelo zerosoft com a sua sessão, e o endereço da VM fica oculto.",
+      "notConfigured": "A pré-visualização privada ainda não está configurada neste servidor. Um admin precisa adicionar o domínio da pré-visualização."
     },
     "chat": {
       "label": "Conversa com o agente",
@@ -494,5 +496,14 @@
     "medium": "Médio",
     "high": "Alto",
     "effort": "Raciocínio {level, select, low {baixo} medium {médio} other {alto}}"
+  },
+  "previewProxy": {
+    "title": "Pré-visualização do Crew",
+    "unauthorized": "Abra esta pré-visualização pelo workspace no Crew. O link vale por um minuto e só para você.",
+    "forbidden": "Esta pré-visualização é de um workspace que você não pode ver.",
+    "off": "A pré-visualização está desligada. Ligue pelo workspace no Crew.",
+    "down": "Nada responde ainda na porta escolhida. Suba o dev server numa aba de terminal e recarregue.",
+    "limited": "Pedidos demais. Espere um minuto e recarregue.",
+    "notConfigured": "A pré-visualização privada não está configurada neste servidor."
   }
 }
