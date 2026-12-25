@@ -1648,7 +1648,7 @@
     "signatureDesc": "Your sign-off for emails you send from a contact, company or deal. Each person has their own. You can leave it out of a single email from the composer.",
     "signatureLabel": "Your signature",
     "signaturePlaceholder": "Your name\nYour role, your company\nYour phone",
-    "signatureHelp": "Plain text. Links become clickable in the email. Sequences and workflow emails do not add it.",
+    "signatureHelp": "Bold, italics and links with text. Each line goes right under the one before. Sequences and workflow emails do not add it.",
     "signatureTooLong": "The signature can have up to {max} characters."
   },
   "importP": {
@@ -2327,6 +2327,15 @@
       "discard": "Discard draft",
       "restore": "Use the draft",
       "offer": "You have a draft saved on {when}."
+    },
+    "insert": {
+      "button": "Insert link",
+      "meetings": "Meeting links",
+      "documents": "Documents",
+      "noMeetings": "You have no active meeting types. Create one in Cal.",
+      "noDocuments": "No documents yet. Upload one under Documents.",
+      "failed": "The link could not be created. Try again.",
+      "loading": "Loading…"
     }
   },
   "products": {
@@ -2978,7 +2987,22 @@
         "mine": "Only their own",
         "none": "None"
       },
-      "note": "Applies to contacts, companies, deals, leads and tickets, in the app and through API keys created by members. Never more than what they see. Bulk delete stays limited to admins."
+      "note": "Applies to contacts, companies, deals, leads and tickets, in the app and through API keys created by members. Never more than what they see. Bulk delete stays limited to admins.",
+      "objects": {
+        "title": "By object",
+        "desc": "Give contacts, companies, deals, leads or tickets their own edit and delete level, like the per-object permissions in HubSpot. An exception per person still wins, and nothing goes beyond what members see.",
+        "object": "Object",
+        "same": "Same as above: {level}",
+        "editFor": "Edit level for {object}",
+        "deleteFor": "Delete level for {object}",
+        "entity": {
+          "contact": "Contacts",
+          "company": "Companies",
+          "deal": "Deals",
+          "lead": "Leads",
+          "ticket": "Tickets"
+        }
+      }
     },
     "people": {
       "title": "Exceptions per person",

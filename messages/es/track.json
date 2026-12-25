@@ -163,7 +163,8 @@
     "estimatePlaceholder": "Puntos",
     "estimateUnit": "pts",
     "editDescription": "Editar descripción",
-    "copyError": "No se pudo crear la copia."
+    "copyError": "No se pudo crear la copia.",
+    "copySubIssues": "Copiar también {count, plural, one {su # sub-issue} other {sus # sub-issues}}"
   },
   "subtasks": {
     "title": "Sub-issues",

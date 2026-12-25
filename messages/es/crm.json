@@ -1648,7 +1648,7 @@
     "signatureDesc": "Tu firma para los emails que mandás desde un contacto, una empresa o un deal. Cada persona tiene la suya. Desde el composer podés sacarla de un email puntual.",
     "signatureLabel": "Tu firma",
     "signaturePlaceholder": "Tu nombre\nTu puesto, tu empresa\nTu teléfono",
-    "signatureHelp": "Texto plano. Los links quedan clicables en el email. Los emails de secuencias y de workflows no la agregan.",
+    "signatureHelp": "Negrita, cursiva y links con texto. Cada línea va pegada a la anterior. Los emails de secuencias y de workflows no la agregan.",
     "signatureTooLong": "La firma puede tener hasta {max} caracteres."
   },
   "importP": {
@@ -2327,6 +2327,15 @@
       "discard": "Descartar borrador",
       "restore": "Usar el borrador",
       "offer": "Tenés un borrador guardado el {when}."
+    },
+    "insert": {
+      "button": "Insertar link",
+      "meetings": "Links de agenda",
+      "documents": "Documentos",
+      "noMeetings": "No tenés tipos de reunión activos. Creá uno en Cal.",
+      "noDocuments": "Todavía no hay documentos. Subí uno en Documentos.",
+      "failed": "No se pudo crear el link. Probá de nuevo.",
+      "loading": "Cargando…"
     }
   },
   "products": {
@@ -2978,7 +2987,22 @@
         "mine": "Solo los suyos",
         "none": "Ninguno"
       },
-      "note": "Vale para contactos, empresas, deals, leads y tickets, en la app y con las API keys que crean los members. Nunca más que lo que ven. Borrar en masa sigue siendo solo para admins."
+      "note": "Vale para contactos, empresas, deals, leads y tickets, en la app y con las API keys que crean los members. Nunca más que lo que ven. Borrar en masa sigue siendo solo para admins.",
+      "objects": {
+        "title": "Por objeto",
+        "desc": "Dale a contactos, empresas, deals, leads o tickets su propio nivel para editar y borrar, como los permisos por objeto de HubSpot. La excepción de una persona sigue mandando, y nada pasa de lo que ven los members.",
+        "object": "Objeto",
+        "same": "Igual que arriba: {level}",
+        "editFor": "Nivel de edición de {object}",
+        "deleteFor": "Nivel de borrado de {object}",
+        "entity": {
+          "contact": "Contactos",
+          "company": "Empresas",
+          "deal": "Deals",
+          "lead": "Leads",
+          "ticket": "Tickets"
+        }
+      }
     },
     "people": {
       "title": "Excepciones por persona",

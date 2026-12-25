@@ -47,6 +47,8 @@ export const API_SCOPES = [
   'calls:write',
   'notes:read',
   'notes:write',
+  'inbox:read',
+  'inbox:write',
 ] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
 
@@ -64,17 +66,28 @@ export function isApiScope(v: string): v is ApiScope {
   return (API_SCOPES as readonly string[]).includes(v);
 }
 
-/** Lista guardada → scopes efectivos ('*' → todos). Ignora valores desconocidos. */
+/**
+ * Scopes que hay que tildar a propósito: '*' (las keys de siempre y "todos") no los incluye. Son los del Inbox, que es
+ * personal (correo y WhatsApp de una persona): una key vieja no gana acceso a esos mensajes por agregarse la ruta.
+ */
+export const OPT_IN_SCOPES: readonly ApiScope[] = ['inbox:read', 'inbox:write'];
+
+/** Lo que vale '*': todos menos los opt-in. */
+export const DEFAULT_SCOPES: readonly ApiScope[] = API_SCOPES.filter((s) => !OPT_IN_SCOPES.includes(s));
+
+/** Lista guardada → scopes efectivos ('*' → todos menos los opt-in, que se suman si vienen al lado). Ignora valores desconocidos. */
 export function parseScopes(raw: string | null | undefined): ApiScope[] {
   const value = (raw ?? '*').trim();
-  if (value === '*' || value === '') return [...API_SCOPES];
-  return [...new Set(value.split(/[\s,]+/).filter(isApiScope))];
+  if (value === '*' || value === '') return [...DEFAULT_SCOPES];
+  const tokens = value.split(/[\s,]+/);
+  const listed = tokens.filter(isApiScope);
+  return [...new Set(tokens.includes('*') ? [...DEFAULT_SCOPES, ...listed.filter((s) => OPT_IN_SCOPES.includes(s))] : listed)];
 }
 
-/** Scopes elegidos → valor a guardar ('*' si son todos). */
+/** Scopes elegidos → valor a guardar ('*' si están todos los de siempre, más los opt-in elegidos). */
 export function serializeScopes(scopes: readonly string[]): string {
   const valid = [...new Set(scopes.filter(isApiScope))];
-  if (API_SCOPES.every((s) => valid.includes(s))) return '*';
+  if (DEFAULT_SCOPES.every((s) => valid.includes(s))) return ['*', ...OPT_IN_SCOPES.filter((s) => valid.includes(s))].join(' ');
   return API_SCOPES.filter((s) => valid.includes(s)).join(' ');
 }
 
@@ -116,6 +129,7 @@ export const SCOPE_APP: Record<string, string> = {
   send: 'send',
   calls: 'calls',
   fleet: 'fleet',
+  inbox: 'inbox',
 };
 
 /** Solo los scopes de apps permitidas ('*' = todas). */

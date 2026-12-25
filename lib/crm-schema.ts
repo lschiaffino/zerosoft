@@ -899,8 +899,23 @@ export const visibilitySchema = z
     /** Qué editan y qué borran los members (lib/crm-record-access.ts); nunca más que lo que ven. */
     edit: z.enum(['all', 'team', 'mine', 'none']).optional(),
     delete: z.enum(['all', 'team', 'mine', 'none']).optional(),
+    /**
+     * Nivel propio de edición y borrado de un objeto, como los permisos por objeto de HubSpot
+     * (lib/crm-record-access.ts): null = volver al de todos; lo que no viene queda como estaba.
+     */
+    objects: z
+      .partialRecord(
+        z.enum(['contact', 'company', 'deal', 'lead', 'ticket']),
+        z.object({
+          edit: z.enum(['all', 'team', 'mine', 'none']).nullable().optional(),
+          delete: z.enum(['all', 'team', 'mine', 'none']).nullable().optional(),
+        }),
+      )
+      .optional(),
   })
-  .refine((v) => v.visibility !== undefined || v.edit !== undefined || v.delete !== undefined, { message: 'empty' });
+  .refine((v) => v.visibility !== undefined || v.edit !== undefined || v.delete !== undefined || (v.objects && Object.keys(v.objects).length > 0), {
+    message: 'empty',
+  });
 
 /**
  * Excepción de acceso de una persona (lib/crm-member-access.ts): cada nivel es
