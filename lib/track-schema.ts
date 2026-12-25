@@ -153,9 +153,11 @@ export const issueCreateSchema = z.object({
   triage: z.boolean().optional(),
   /** Plantilla del team usada en el alta: crea también sus sub-issues. */
   templateId: id.optional(),
+  /** "Make a copy…" con sub-issues: issue original cuyos sub-issues se copian debajo del nuevo (lib/track-issue-copy.ts). */
+  copySubIssuesOf: id.optional(),
 });
 
-export const issueUpdateSchema = issueCreateSchema.omit({ triage: true, templateId: true }).partial().extend({
+export const issueUpdateSchema = issueCreateSchema.omit({ triage: true, templateId: true, copySubIssuesOf: true }).partial().extend({
   title: shortText.optional(),
   /** Release del team (lib/track-releases); null lo saca. */
   releaseId: id.nullish(),
