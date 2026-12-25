@@ -90,7 +90,7 @@ export function noteMarkdownToText(markdown: string): string {
     .replace(/(^|[^\w*])\*([^*\n]+)\*(?=[^\w*]|$)/g, '$1$2')
     .replace(/(^|[^\w])_([^_\n]+)_(?=[^\w]|$)/g, '$1$2')
     .replace(/`([^`\n]*)`/g, '$1')
-    .replace(/\\([\\`*_{}[\]()#+\-.!>~|])/g, '$1')
+    .replace(/\\([\\`*_{}[\]()#+\-.!<>~|])/g, '$1')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }

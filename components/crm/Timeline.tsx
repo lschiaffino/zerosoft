@@ -3,13 +3,14 @@
 import LocalText from '@/components/ui/LocalText';
 import { useMounted } from '@/components/ui/useMounted';
 import { CALL_CHANNELS, channelHasDuration, channelIcon, channelOutcomes, formatCallDuration, isDefaultOutcome } from '@/lib/crm-calls';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { COMPOSE_EVENT, type ComposeType } from './recordLayout';
 import { useTranslations } from 'next-intl';
 import { announceQueued, isQueuedResponse } from '@/lib/offline-queue';
 import { Link, useRouter } from '@/i18n/navigation';
 import type { EmailThreadView } from '@/lib/crm-email';
 import { replyRecipients, resolveRecipients } from '@/lib/crm-email-recipients';
+import { forwardBody, forwardSubject } from '@/lib/crm-email-forward';
 import { EMAIL_ATTACHMENTS_MAX, EMAIL_ATTACHMENTS_MAX_BYTES } from '@/lib/crm-email-attachments-shared';
 import { FOLLOW_UP_DEFAULT, FOLLOW_UP_OPTIONS, followUpDueDate, isFollowUpOption, type FollowUpOption } from '@/lib/crm-followup';
 import { SEND_LATER_OPTIONS, checkSendAt, isSendLaterOption, sendLaterAt, type SendLaterOption } from '@/lib/crm-email-schedule-shared';
@@ -564,6 +565,8 @@ export default function Timeline({
   const [emailFiles, setEmailFiles] = useState<Array<{ id: string; filename: string; size: number }>>([]);
   const [attaching, setAttaching] = useState(false);
   const attachRef = useRef<HTMLInputElement>(null);
+  /** Los archivos que el registro ya tiene, para adjuntar uno sin subirlo de nuevo (null = todavía no se pidieron). */
+  const [recordFiles, setRecordFiles] = useState<FileItem[] | null>(null);
   /** Tarea de seguimiento al guardar (como el tilde de HubSpot): lo último elegido queda para la próxima. */
   const [followUp, setFollowUp] = useState(false);
   const [followUpWhen, setFollowUpWhen] = useState<FollowUpOption>(FOLLOW_UP_DEFAULT);
@@ -628,6 +631,34 @@ export default function Timeline({
   }, [composing, signature]);
 
   const filesEndpoint = `/api/crm/${recordType === 'contact' ? 'contacts' : recordType === 'company' ? 'companies' : 'deals'}/${recordId}/files`;
+  /** Los archivos del registro, pedidos recién cuando se abre el composer de email (y de nuevo después de subir uno). */
+  const loadRecordFiles = useCallback(async (): Promise<FileItem[]> => {
+    const res = await fetch(filesEndpoint, { cache: 'no-store' }).catch(() => null);
+    const data = res?.ok ? ((await res.json().catch(() => null)) as { rows?: FileItem[] } | null) : null;
+    const rows = data?.rows ?? [];
+    setRecordFiles(rows);
+    return rows;
+  }, [filesEndpoint]);
+  const emailOpen = composing === 'email';
+  useEffect(() => {
+    if (emailOpen) void loadRecordFiles();
+  }, [emailOpen, loadRecordFiles]);
+
+  /** Adjunta un archivo que el registro ya tiene (como "Existing files" en HubSpot): no se sube de nuevo. */
+  function attachRecordFile(id: string) {
+    const file = recordFiles?.find((f) => f.id === id);
+    if (!file || emailFiles.some((f) => f.id === id)) return;
+    setEmailError(null);
+    if (emailFiles.length + 1 > EMAIL_ATTACHMENTS_MAX) {
+      setEmailError(errorText('too_many_attachments'));
+      return;
+    }
+    if (emailFiles.reduce((n, f) => n + f.size, 0) + Number(file.size) > EMAIL_ATTACHMENTS_MAX_BYTES) {
+      setEmailError(errorText('attachments_too_large'));
+      return;
+    }
+    setEmailFiles((prev) => [...prev, { id: file.id, filename: file.filename, size: Number(file.size) }]);
+  }
   /** Sube los archivos elegidos a los Archivos del registro y los deja adjuntos al email que se está escribiendo. */
   async function attachFiles(list: FileList | null) {
     const picked = [...(list ?? [])];
@@ -655,6 +686,7 @@ export default function Timeline({
       setEmailFiles((prev) => [...prev, { id: data.id!, filename: data.filename ?? file.name, size: Number(data.size ?? file.size) }]);
     }
     setAttaching(false);
+    void loadRecordFiles();
     // La tarjeta Archivos de la ficha muestra lo recién subido.
     refresh();
   }
@@ -813,12 +845,58 @@ export default function Timeline({
     focusComposer();
   }
 
+  /**
+   * Reenviar: un email nuevo (otro hilo) con el último mensaje citado debajo, como en un programa de correo. El
+   * destinatario queda vacío para elegirlo, y los adjuntos de ese mensaje que son archivos de este registro van de nuevo.
+   */
+  function startForward(thread: EmailThreadView) {
+    const last = thread.messages[thread.messages.length - 1];
+    if (!last) return;
+    setReplyTo(null);
+    setTab('email');
+    setComposing('email');
+    setNotice(null);
+    setEmailError(null);
+    const base = thread.subject || last.subject || '';
+    setSubject(forwardSubject(base));
+    setEmailTo('');
+    setEmailCc('');
+    setEmailBcc('');
+    setShowCc(false);
+    setShowBcc(false);
+    setBody(
+      forwardBody(
+        { from: last.from, to: last.to, cc: last.cc, subject: last.subject || base, sentAt: formatWhen(last.sentAt, locale), body: last.body, bodyMd: last.bodyMd },
+        {
+          header: t('email.forward.header'),
+          from: t('email.forward.from'),
+          date: t('email.forward.date'),
+          subject: t('email.forward.subject'),
+          to: t('email.forward.to'),
+          cc: t('email.cc'),
+        },
+        EMAIL_BODY_MAX,
+      ),
+    );
+    // Los adjuntos del mensaje que siguen entre los archivos del registro.
+    const wanted = last.files ?? [];
+    setEmailFiles([]);
+    if (wanted.length) {
+      void loadRecordFiles().then((rows) => {
+        const ids = new Set(rows.map((r) => r.id));
+        setEmailFiles(wanted.filter((f) => ids.has(f.id)).slice(0, EMAIL_ATTACHMENTS_MAX).map((f) => ({ id: f.id, filename: f.filename, size: Number(f.size) })));
+      });
+    }
+    focusComposer();
+  }
+
   const canSubmit =
     !posting &&
     (composing === 'note'
       ? body.trim() !== '' && !(richNotes && body.length > NOTE_MD_MAX)
       : composing === 'email'
-        ? !attaching && emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '') && body.length <= EMAIL_BODY_MAX
+        ? // La firma tiene que haber llegado: si no, un envío rápido saldría sin ella.
+          !attaching && signature !== null && emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '') && body.length <= EMAIL_BODY_MAX
         : subject.trim() !== '' || body.trim() !== '' || (composing === 'call' && outcome !== ''));
 
   function resetComposer() {
@@ -1439,6 +1517,28 @@ export default function Timeline({
                 data-testid="timeline-email-attach-input"
               />
             </label>
+            {(() => {
+              // Los archivos que el registro ya tiene y todavía no están en este email.
+              const available = (recordFiles ?? []).filter((f) => !emailFiles.some((x) => x.id === f.id));
+              if (!available.length) return null;
+              return (
+                <select
+                  className="filter-select em-attach-existing"
+                  value=""
+                  disabled={attaching || posting}
+                  onChange={(e) => attachRecordFile(e.target.value)}
+                  aria-label={t('email.attachExisting')}
+                  data-testid="timeline-email-attach-existing"
+                >
+                  <option value="">{t('email.attachExisting')}</option>
+                  {available.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.filename} ({formatBytes(Number(f.size))})
+                    </option>
+                  ))}
+                </select>
+              );
+            })()}
             <span className="em-attach-hint muted">{t('email.attachHint')}</span>
           </div>
         )}
@@ -1757,7 +1857,7 @@ export default function Timeline({
         </div>
       );
     }
-    if (item.thread) return <EmailThread thread={item.thread} locale={locale} onReply={emailTools ? startReply : undefined} />;
+    if (item.thread) return <EmailThread thread={item.thread} locale={locale} onReply={emailTools ? startReply : undefined} onForward={emailTools ? startForward : undefined} />;
     if (editingId === item.id) {
       return (
         <div
