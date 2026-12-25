@@ -697,10 +697,18 @@ export default function InboxClient({ locale, labels, children }: InboxClientPro
       ariaLabel={extra ? ti('more') : tr('inboxSnooze.snooze')}
       className={`track-inbox-icon track-inbox-snooze${extra ? ' is-more' : ''}`}
       width={340}
+      testId={extra ? 'track-inbox-more' : 'track-inbox-snooze'}
       trigger={<TrackIcon name={extra ? 'more' : 'clock'} size={14} />}
     >
       {(close) => (
         <>
+          {/* En el menú ⋯, "Snooze" va una vez arriba: repetido en cada opción ("Snooze: Until tomorrow at 9:00")
+              no entraba con la fecha al lado y a 390 se cortaban las dos. */}
+          {extra && (
+            <div className="track-menu-heading" aria-hidden="true">
+              {tr('inboxSnooze.snooze')}
+            </div>
+          )}
           {SNOOZE_PRESETS.map((p, i) => (
             <button
               key={p}
@@ -708,15 +716,14 @@ export default function InboxClient({ locale, labels, children }: InboxClientPro
               role="menuitem"
               className="track-menu-item"
               data-autofocus={i === 0 ? '' : undefined}
+              aria-label={extra ? `${tr('inboxSnooze.snooze')}: ${tr(SNOOZE_LABEL[p])}` : undefined}
+              data-testid={`track-inbox-snooze-${p}`}
               onClick={() => {
                 close();
                 void snooze(n, snoozeAt(p, new Date()));
               }}
             >
-              <span className="track-menu-label">
-                {extra ? `${tr('inboxSnooze.snooze')}: ` : ''}
-                {tr(SNOOZE_LABEL[p])}
-              </span>
+              <span className="track-menu-label is-fixed">{tr(SNOOZE_LABEL[p])}</span>
               <span className="track-menu-meta">
                 <LocalText>{formatWhenShort(snoozeAt(p, new Date()).toISOString(), locale)}</LocalText>
               </span>
