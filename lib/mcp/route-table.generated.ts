@@ -1220,6 +1220,7 @@ const PATHS: string[] = [
   "/api/track/issues/bulk",
   "/api/track/issues/description-history",
   "/api/track/issues/favorites",
+  "/api/track/issues/recent",
   "/api/track/labels",
   "/api/track/labels/[id]",
   "/api/track/list-views",
