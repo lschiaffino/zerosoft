@@ -570,7 +570,7 @@ export default function IssuesTable({
                   </td>
                 )}
                 {show("due") && (
-                  <td className="hide-sm track-col-due">
+                  <td className={`hide-sm track-col-due${issue.due_date ? "" : " is-empty"}`}>
                     {editing ? (
                       <DueDateMenu
                         dueDate={issue.due_date}
