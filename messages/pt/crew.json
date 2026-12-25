@@ -375,6 +375,7 @@
       "terminal": "Terminal",
       "changes": "Alterações",
       "pr": "Pull request",
+      "preview": "Pré-visualização",
       "chat": "Chat"
     },
     "status": {
@@ -423,6 +424,17 @@
       "fromTrack": "Este workspace saiu de uma issue do Track. Envie para o agente quando ele estiver pronto para sua primeira mensagem.",
       "send": "Enviar a issue para o agente",
       "dismiss": "Descartar"
+    },
+    "preview": {
+      "port": "Porta",
+      "show": "Mostrar pré-visualização",
+      "reload": "Recarregar",
+      "open": "Abrir em outra aba",
+      "stop": "Parar de compartilhar",
+      "badPort": "Use uma porta entre {min} e {max}.",
+      "publicNote": "Qualquer pessoa com este link pode abrir o app enquanto a pré-visualização está ligada. Pare de compartilhar quando terminar.",
+      "frameTitle": "Pré-visualização da porta {port}",
+      "emptyBody": "Suba o dev server numa aba de terminal, escutando em todas as interfaces (por exemplo npm run dev -- --host 0.0.0.0), e mostre a porta aqui. Ligar a pré-visualização deixa essa porta acessível por um link público até você parar de compartilhar."
     },
     "chat": {
       "label": "Conversa com o agente",

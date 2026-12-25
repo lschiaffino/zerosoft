@@ -897,6 +897,43 @@
 .docs-table-menu > * { flex-shrink: 0; }
 .docs-table-menu-where { margin: 0; padding: 6px 10px 4px; font-size: 0.75rem; font-weight: 600; color: var(--brand-gray-2); }
 .docs-table-menu-check { display: inline-flex; flex: 0 0 14px; justify-content: center; }
+/* Fondo de celda, fila o columna: el mismo tono de los fondos de bloque, mezclado con el papel (claro y oscuro). */
+.docs-table-bg-scope { display: flex; gap: 2px; padding: 0 6px 4px; }
+.docs-table-bg-scope-item {
+  flex: 1;
+  min-height: 30px;
+  padding: 4px 6px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--brand-gray-2);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.docs-table-bg-scope-item:hover { color: var(--ink); }
+.docs-table-bg-scope-item.is-on { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+.docs-table-bg-colors { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 0 6px 4px; }
+.docs-table-bg-color {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  cursor: pointer;
+}
+.docs-table-bg-color:hover { background: var(--ui-hover, color-mix(in srgb, var(--ink) 6%, transparent)); }
+.docs-table-bg-color .docs-color-swatch { margin: 0; }
+.docs-table-bg-color.is-on .docs-color-swatch { box-shadow: 0 0 0 2px var(--ink); }
+.docs-table-bg-scope-item:focus-visible,
+.docs-table-bg-color:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+@media (hover: none) {
+  .docs-table-bg-scope-item,
+  .docs-table-bg-color { min-height: 40px; }
+}
 @media (hover: none) {
   .docs-table-addrow,
   .docs-table-more { height: 40px; opacity: 1; }
@@ -929,6 +966,8 @@
 .docs-table td,
 .docs-table th { position: relative; height: 1px; padding: 0; border: 1px solid var(--line); vertical-align: top; cursor: text; }
 .docs-table th { background: var(--brand-enamel); }
+.docs-table td[data-color$='_bg'],
+.docs-table th[data-color$='_bg'] { background: color-mix(in oklab, var(--docs-c) 20%, var(--bg)); }
 /* La celda es un contentEditable: crece con el texto y ocupa todo el alto de su fila. */
 .docs-table-cell {
   box-sizing: border-box;

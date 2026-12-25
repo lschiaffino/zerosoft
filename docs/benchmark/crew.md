@@ -224,6 +224,18 @@ aviso (más la del tope por minuto), nunca por tick. Diferencia con Orca: Orca l
 cierres la ventana; acá, con la pestaña del navegador cerrada no hay aviso (falta: un hook de Claude Code o Codex en
 la VM que avise al servidor).
 
+### 2026-12-25: vista previa del dev server del workspace
+
+Como el navegador embebido de Orca, que muestra el `localhost` del worktree. Una pestaña nueva, Vista previa, en el
+mismo árbol de paneles: elegís el puerto (3000 por defecto, nada debajo de 1024), "Mostrar vista previa" le pide a la
+VM que lo exponga (`sandbox.update({ ports: [n] })`, uno a la vez) y la dirección de la VM se ve en un marco con
+recargar, abrir en otra pestaña y dejar de compartir. El dev server lo levanta la persona (o el agente) en una
+terminal, escuchando en todas las interfaces (`--host 0.0.0.0`). Diferencia importante con Orca: Orca lo ve en la
+máquina propia; acá el puerto se publica en un subdominio `*.vercel.run` que cualquiera con el link puede abrir
+mientras está prendido. La pestaña lo dice y el botón lo apaga. Base: cero escrituras (el puerto vive en la
+configuración de la VM). Falta: un proxy autenticado para que el link no sea público, modo diseño (elegir un elemento
+y mandárselo al agente) y que el agente levante el dev server solo.
+
 ### 2026-12-25: pestaña Chat con la sesión del agente
 
 Como la vista de chat de Orca sobre la misma sesión de la terminal. Una pestaña nueva, Chat, lee la sesión que el
@@ -253,7 +265,8 @@ escrituras. Falta: mostrar los diffs de cada edición dentro del chat, imágenes
    clave propia del workspace.
 8. ~~Terminal interactiva~~ (hecho el 2026-12-19, con workspaces) y ~~vista de chat de la sesión~~ (2026-12-25).
    Pendiente: diffs de cada edición dentro del chat.
-9. **Vista previa**: levantar el dev server en la VM y mostrar el puerto expuesto (el navegador embebido de Orca).
+9. ~~Vista previa del dev server~~ (hecho el 2026-12-25, con link público mientras está prendida). Pendiente: proxy
+   autenticado y modo diseño.
 10. ~~Programaciones y disparadores con Flow~~ (hecho el 2026-12-24: horario y cualquier disparador de Flow).
     Pendiente: disparar al abrirse un PR o al fallar un check, y esperar el resultado dentro del flow.
 11. **Coordinador**: una tarea que reparte el trabajo en varias y junta los resultados.

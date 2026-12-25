@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-24',
+  lastReviewed: '2026-12-25',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -410,6 +410,13 @@ const parity: ProductParity = {
         'Received and sent per day by channel (WhatsApp, email, groups), your first response time, chats to reply and waiting, done and archived, when messages arrive. Only you see it',
         'Recibidos y enviados por día y canal (WhatsApp, email, grupos), tu tiempo de primera respuesta, chats por responder y esperando, hechos y archivados, cuándo llegan los mensajes. Solo lo ves vos',
         'Recebidas e enviadas por dia e canal (WhatsApp, email, grupos), seu tempo de primeira resposta, conversas para responder e aguardando, feitas e arquivadas, quando as mensagens chegam. Só você vê',
+      ],
+    }),
+    row('public-api', 'platform', ['Public API for threads', 'API pública de los hilos', 'API pública das conversas'], 'partial', {
+      detail: [
+        'With an API key (scopes inbox:read and inbox:write): list threads and chats by view, folder, account or search, read one with its messages, and mark it done, read, pinned, archived or snoozed. Only the inbox of the person who created the key. Not yet: sending or drafting replies, and the MCP sign-in connection',
+        'Con una API key (scopes inbox:read e inbox:write): listar hilos y chats por vista, carpeta, cuenta o búsqueda, leer uno con sus mensajes, y marcarlo hecho, leído, fijado, archivado o pospuesto. Solo la bandeja de quien creó la key. Todavía no: mandar o redactar respuestas, ni la conexión por inicio de sesión de MCP',
+        'Com uma chave de API (escopos inbox:read e inbox:write): listar conversas por visão, pasta, conta ou busca, ler uma com as mensagens, e marcá-la como feita, lida, fixada, arquivada ou adiada. Só a caixa de quem criou a chave. Ainda não: enviar ou redigir respostas, nem a conexão pelo login do MCP',
       ],
     }),
     row('scheduled-exports', 'platform', ['Export chats and messages, also on a schedule', 'Exportar chats y mensajes, también programado', 'Exportar conversas e mensagens, também agendado'], 'have', {

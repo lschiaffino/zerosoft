@@ -21,7 +21,7 @@ import {
 } from '@/lib/crew/ide';
 import { edgeAt } from '@/components/crew/IdePanes';
 import { fakeAttach, fakeDrop, fakeInput, fakeResize, fakeWorkspacePatch } from '@/lib/crew/term-fake';
-import { parseResize, ptyCommand, workspaceAgentEnv, workspaceEnvFile } from '@/lib/crew/runner';
+import { parseResize, ptyCommand, setWorkspacePreview, workspaceAgentEnv, workspaceEnvFile, workspacePreview } from '@/lib/crew/runner';
 import {
   createWorkspace,
   deleteWorkspace,
@@ -315,5 +315,18 @@ describe('Crew: workspaces', () => {
     await saveNotifyPref(owner, 'all');
     expect(await notifyWorkspaceAttention(ws, 'waiting')).toBe(true);
     expect(await notifyWorkspaceAttention(ws, 'done')).toBe(false);
+  });
+
+  it('vista previa: un puerto a la vez, fuera de los del sistema, y apagarla', async () => {
+    expect(await workspacePreview('fake-ws-prev')).toBeNull();
+    await expect(setWorkspacePreview('fake-ws-prev', 80)).rejects.toThrow('invalid_input');
+    expect(await setWorkspacePreview('fake-ws-prev', 3000)).toMatchObject({ port: 3000 });
+    expect(await setWorkspacePreview('fake-ws-prev', 5173)).toMatchObject({ port: 5173 });
+    expect((await workspacePreview('fake-ws-prev'))?.port).toBe(5173);
+    expect(await setWorkspacePreview('fake-ws-prev', null)).toBeNull();
+    expect(await workspacePreview('fake-ws-prev')).toBeNull();
+    const layout = parseLayout({ root: { type: 'leaf', id: 'pone', tabs: [{ id: 'vone', kind: 'preview' }], active: 'vone' }, focus: 'pone' });
+    expect(layout && allTabs(layout).map((x) => x.kind)).toEqual(['preview']);
+    expect(tab('preview').id).toMatch(/^v/);
   });
 });

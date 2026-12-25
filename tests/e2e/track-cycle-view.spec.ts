@@ -68,6 +68,8 @@ test.describe('Track: el cycle es una vista de trabajo', () => {
     await expect(page.getByTestId('tp-cycle-summary').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '33');
     await expect(page.getByTestId('tp-cycle-summary-done')).toContainText('1');
     await expect(page.getByTestId('tp-cycle-tab-issues')).toHaveAttribute('aria-selected', 'true');
+    // En el sidebar se marca "Cycles" del team, no también el "Cycles" general de More (eran dos marcados a la vez).
+    await expect(page.locator('a[href$="/app/track/cycles"][aria-current="page"]')).toHaveCount(0);
     await expect(page.getByTestId('tp-cycle-tab-issues')).toContainText('3');
     await shot(page, 'cycle-view-issues');
 

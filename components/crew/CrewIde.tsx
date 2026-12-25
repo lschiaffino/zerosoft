@@ -32,6 +32,7 @@ import { LIMITS, WS_AGENTS, WS_LIMITS, type CrewIssuePrefill, type ModelProvider
 import CrewTerminal, { termKey, terminals } from './CrewTerminal';
 import IdePanes from './IdePanes';
 import { ChangesTab, PrTab } from './WorkspaceReview';
+import PreviewTab from './PreviewTab';
 import ChatTab from './ChatTab';
 import GhIssuePicker, { type GhIssuePick } from './GhIssuePicker';
 import { api, CrewDialog, useErrorText } from './ui';
@@ -702,6 +703,7 @@ function WorkspaceView({
     if (x.kind === 'agent' || x.kind === 'terminal')
       return <CrewTerminal wsId={ws.id} tabId={x.id} kind={x.kind} fake={fake} visible={shown && visible} onActivity={(tabId, a) => onActivity(tabId, a, x.kind)} onShortcut={onShortcut} />;
     if (x.kind === 'changes') return <ChangesTab ws={ws} visible={shown && visible} sendToAgent={sendToAgent} />;
+    if (x.kind === 'preview') return <PreviewTab ws={ws} visible={shown && visible} />;
     if (x.kind === 'chat') return <ChatTab ws={ws} visible={shown && visible} working={agentWorking} sendToAgent={(text) => sendToAgent(text, { stay: true })} />;
     return <PrTab ws={ws} onWorkspace={onWorkspace} sendToAgent={sendToAgent} />;
   };

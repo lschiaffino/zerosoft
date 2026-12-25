@@ -7,6 +7,7 @@ import { cleanFileName, isDocsUploadUrl, sanitizeFileFields } from './docs-files
 import { cleanExternalUrl } from './docs-embeds';
 import { DAY_RE as DATE_DAY_RE, RID_RE, TIME_RE } from './docs-dates';
 import { normalizeColWidths } from './docs-table-ops';
+import { normalizeCellBg } from './docs-table-colors';
 
 /**
  * Sanitización de Docs en el servidor. El editor ya sanitiza en el navegador
@@ -563,6 +564,10 @@ function sanitizeBlock(b: DocsBlock): DocsBlock {
     // saneado que el contenido de un bloque. Solo vale en tablas; en cualquier otro bloque el campo se va.
     ...(b.rows ? { rows: b.rows.map((row) => row.map(b.type === 'table' && b.cells === 'html' ? richCell : plainCell)) } : {}),
     ...(b.cells !== undefined ? { cells: b.type === 'table' && b.cells === 'html' ? ('html' as const) : undefined } : {}),
+    // Fondos de celda: solo en tablas, del tamaño de la tabla y con colores de Docs; sin ninguno, el campo se va.
+    ...(b.cell_bg !== undefined
+      ? { cell_bg: b.type === 'table' ? normalizeCellBg(b.cell_bg, (b.rows ?? []).length, Math.max(1, ...(b.rows ?? []).map((r) => r.length))) : undefined }
+      : {}),
     // Anchos de columna: solo en tablas, uno por columna y dentro de los topes.
     ...(b.col_widths !== undefined
       ? { col_widths: b.type === 'table' ? normalizeColWidths(b.col_widths, Math.max(1, ...(b.rows ?? []).map((r) => r.length))) : undefined }
