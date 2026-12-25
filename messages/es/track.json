@@ -3076,7 +3076,8 @@
         "overview": "Resumen de teams",
         "my-issues": "Mis issues",
         "inbox": "Inbox",
-        "issues": "Todos los issues"
+        "issues": "Todos los issues",
+        "cycle": "Cycle en curso"
       }
     }
   }

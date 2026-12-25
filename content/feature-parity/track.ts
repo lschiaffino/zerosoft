@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-24',
+  lastReviewed: '2026-12-25',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -239,9 +239,9 @@ const parity: ProductParity = {
       area: 'views',
       label: { en: 'Choose the default home view', es: 'Elegir la vista de inicio', pt: 'Escolher a visualização inicial' },
       detail: {
-        en: 'Track settings › Preferences › Home view, per person: Track opens on the overview of teams, My issues, Inbox or All issues. The overview keeps its own place in the sidebar. Linear can also open on the current cycle or a favorite view',
-        es: 'Ajustes de Track › Preferencias › Vista de inicio, por persona: Track abre en el resumen de teams, Mis issues, Inbox o Todos los issues. El resumen conserva su lugar en el sidebar. Linear también puede abrir en el cycle en curso o en una vista favorita',
-        pt: 'Ajustes do Track › Preferências › Visualização inicial, por pessoa: o Track abre na visão geral dos teams, Meus issues, Inbox ou Todos os issues. A visão geral mantém o lugar dela na barra lateral. O Linear também pode abrir no cycle em andamento ou em uma visualização favorita',
+        en: 'Track settings › Preferences › Home view, per person: Track opens on the overview of teams, My issues, Inbox, All issues or the current cycle (that of the first team with one running, or the list of cycles). The overview keeps its own place in the sidebar. Linear can also open on a favorite view',
+        es: 'Ajustes de Track › Preferencias › Vista de inicio, por persona: Track abre en el resumen de teams, Mis issues, Inbox, Todos los issues o el cycle en curso (el del primer team que tenga uno corriendo, o la lista de cycles). El resumen conserva su lugar en el sidebar. Linear también puede abrir en una vista favorita',
+        pt: 'Ajustes do Track › Preferências › Visualização inicial, por pessoa: o Track abre na visão geral dos teams, Meus issues, Inbox, Todos os issues ou o cycle em andamento (o do primeiro team que tiver um rodando, ou a lista de cycles). A visão geral mantém o lugar dela na barra lateral. O Linear também pode abrir em uma visualização favorita',
       },
       status: 'partial',
       competitorHas: true,

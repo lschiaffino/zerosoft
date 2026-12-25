@@ -134,7 +134,7 @@ test('a 390 la pestaña de preferencias entra sin scroll lateral', async ({ page
 test('vista de inicio: Track abre en la vista elegida y el resumen sigue en el sidebar', async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await ok(page.request.post('/api/track/projects', { data: { name: `Home ${uid()}` } }));
+  const team = await ok<{ id: string }>(page.request.post('/api/track/projects', { data: { name: `Home ${uid()}` } }));
   const pick = async (view: string) => {
     await page.goto('/en/app/track/settings?tab=preferences');
     const select = page.getByTestId('track-pref-home');
@@ -171,6 +171,19 @@ test('vista de inicio: Track abre en la vista elegida y el resumen sigue en el s
   await pick('issues');
   await page.goto('/es/app/track');
   await expect(page).toHaveURL(/\/es\/app\/track\/issues$/);
+
+  // Cycle en curso: sin ninguno, la lista de cycles; con uno en curso en un team, ese cycle.
+  await pick('cycle');
+  await page.goto('/en/app/track');
+  await expect(page).toHaveURL(/\/en\/app\/track\/cycles$/);
+  const day = (o: number) => new Date(Date.now() + o * 86_400_000).toISOString().slice(0, 10);
+  const cycle = await ok<{ id: string }>(
+    page.request.post(`/api/track/projects/${team.id}/cycles`, { data: { name: `Now ${uid()}`, startAt: day(-2), endAt: day(5) } }),
+  );
+  await page.goto('/en/app/track');
+  await expect(page).toHaveURL(new RegExp(`/en/app/track/cycles/${cycle.id}$`));
+  await expect(page.getByTestId('tp-cycle-detail')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('tp-cycles')).toHaveCount(0);
 
   // De vuelta al resumen: /app/track ya no redirige.
   await pick('overview');

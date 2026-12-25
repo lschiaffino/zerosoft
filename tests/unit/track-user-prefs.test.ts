@@ -10,7 +10,7 @@ import { addMember, createTeam } from '@/lib/teams';
 import { createIssue, createProject, getIssue, listStatuses } from '@/lib/track-data';
 import { runAsTrackViewer, setProjectVisibility } from '@/lib/track-access';
 import { branchCopyShouldStart, getTrackHomeView } from '@/lib/track-user-prefs';
-import { parseTrackHomeView, trackHomePath, TRACK_HOME_VIEWS } from '@/lib/track-home';
+import { currentCyclePath, parseTrackHomeView, trackHomePath, TRACK_HOME_VIEWS } from '@/lib/track-home';
 import migration from '@/lib/schema/migration-files/20261223_0836_track_user_prefs';
 import homeMigration from '@/lib/schema/migration-files/20261224_1805_track_home_view';
 import { getClient } from '@/lib/db';
@@ -105,7 +105,13 @@ describe('Track: preferencias por persona', () => {
     expect(res.status).toBe(400);
     expect(await getTrackHomeView(s.owner.id)).toBe('inbox');
     expect(parseTrackHomeView('https://example.com')).toBe('overview');
-    expect(TRACK_HOME_VIEWS.map((v) => trackHomePath(v))).toEqual([null, '/app/track/my-tasks', '/app/track/inbox', '/app/track/issues']);
+    expect(TRACK_HOME_VIEWS.map((v) => trackHomePath(v))).toEqual([null, '/app/track/my-tasks', '/app/track/inbox', '/app/track/issues', '/app/track/cycles']);
+    // El cycle en curso: el del primer team que tenga uno; sin ninguno, la lista de cycles.
+    expect(currentCyclePath([{ cycle_id: null }, { cycle_id: 'c2' }, { cycle_id: 'c3' }])).toBe('/app/track/cycles/c2');
+    expect(currentCyclePath([{ cycle_id: null }])).toBe('/app/track/cycles');
+    expect(currentCyclePath([])).toBe('/app/track/cycles');
+    res = await prefsRoute.PUT(json('PUT', { homeView: 'cycle' }));
+    expect(await res.json()).toMatchObject({ homeView: 'cycle' });
   });
 
   it('sin sesión 401; claves desconocidas o valores que no son booleanos 400', async () => {
