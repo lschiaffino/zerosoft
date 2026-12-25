@@ -205,6 +205,11 @@
       "a": "Which tasks are still running?",
       "b": "Which tasks failed and why?",
       "c": "Which finished tasks have no pull request yet?"
+    },
+    "relay": {
+      "a": "Which numbers can I send from?",
+      "b": "How do I send a WhatsApp message with the API?",
+      "c": "Which webhooks does this workspace have?"
     }
   },
   "page": {

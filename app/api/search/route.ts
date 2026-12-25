@@ -53,6 +53,7 @@ import { searchTime } from '@/lib/time/core';
 import { searchTasks as searchCrewTasks } from '@/lib/crew/core';
 import { searchWorkspaces as searchCrewWorkspaces } from '@/lib/crew/workspaces';
 import { crewActorOf } from '@/lib/crew/http';
+import { relayActorOf, searchRelay } from '@/lib/relay/core';
 import { timeActorOf } from '@/lib/time/http';
 import { actorOf as formsActorOf } from '@/lib/forms/http';
 import { actorOf } from '@/lib/rec-http';
@@ -90,7 +91,7 @@ async function getPrivate(req: NextRequest) {
   const meetingsP = sessionChatReader(user, req.nextUrl.searchParams.get('locale'))
     .then((chatReader) => searchMeetings(q, { workspaceId: user.id, personId: realUserId(user), ownerScope: scope, chatReader, timeZone: 'UTC' }))
     .catch(() => []);
-  const [crm, links, docs, tasks, notes, apps, aiRuns, leads, tickets, records, objects, reports, media, planning, rec, designs, shop, hiring, people, books, sign, forms, send, inbox, calls, fleet, time, crew] = await Promise.all([
+  const [crm, links, docs, tasks, notes, apps, aiRuns, leads, tickets, records, objects, reports, media, planning, rec, designs, shop, hiring, people, books, sign, forms, send, inbox, calls, fleet, time, crew, relay] = await Promise.all([
     searchAll(user.id, q, scope),
     // Links: con el acceso por carpeta de la persona, como la lista.
     listLinks(user.id, { q, pageSize: 8, archived: 'all', viewer: viewerOf(user) }),
@@ -151,6 +152,11 @@ async function getPrivate(req: NextRequest) {
     userCanUseApp(user, 'crew') && user.role !== 'guest'
       ? Promise.all([searchCrewWorkspaces(crewActorOf(user), q).catch(() => []), searchCrewTasks(crewActorOf(user), q).catch(() => [])]).then(([w, t]) => [...w, ...t].slice(0, 10))
       : Promise.resolve([]),
+    // Relay: API keys por nombre y webhooks de WhatsApp por URL, solo para dueños y admins (quienes los manejan).
+    (() => {
+      const relayActor = userCanUseApp(user, 'relay') ? relayActorOf(user) : null;
+      return relayActor ? searchRelay(relayActor, q).catch(() => []) : Promise.resolve([]);
+    })(),
   ]);
 
   const items: SearchResultItem[] = [];
@@ -268,6 +274,7 @@ async function getPrivate(req: NextRequest) {
   for (const f of fleet) items.push({ id: `fleet:${f.id}`, group: 'fleet', label: f.label, meta: f.meta, href: f.href });
   for (const f of time) items.push({ id: `time:${f.id}`, group: 'timeProjects', label: f.label, meta: f.meta, href: f.href });
   for (const f of crew) items.push({ id: `crew:${f.id}`, group: 'crew', label: f.label, meta: f.meta, href: f.href });
+  for (const f of relay) items.push({ id: `relay:${f.id}`, group: 'relay', label: f.label, meta: f.meta, href: f.href });
 
   const PEOPLE_GROUP = { person: 'people', template: 'peopleTemplates', cycle: 'peopleCycles', survey: 'peopleSurveys', report: 'peopleReports' } as const;
   const PEOPLE_HREF = { person: (id: string) => `/app/people/${id}`, template: (id: string) => `/app/people/onboarding/templates/${id}`, cycle: (id: string) => `/app/people/reviews/${id}`, survey: () => '/app/people/reviews#surveys', report: (id: string) => `/app/people/reports?report=${id}` } as const;

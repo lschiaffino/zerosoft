@@ -58,7 +58,8 @@
       "calls": "Record sales calls and see what moves deals",
       "fleet": "See and answer your coding agents, PRs and deploys",
       "time": "Track hours by project and see what you can bill",
-      "crew": "Run coding agents in parallel, each in its own VM and branch"
+      "crew": "Run coding agents in parallel, each in its own VM and branch",
+      "relay": "Send WhatsApp from your code with an API, webhooks and a log"
     },
     "building": "Coming soon",
     "downloadMac": "Download for Mac",
@@ -244,6 +245,7 @@
     "groupFleet": "Agent sessions",
     "groupTimeProjects": "Time projects",
     "groupCrew": "Crew tasks",
+    "groupRelay": "Relay keys and webhooks",
     "preview": "Preview",
     "comingSoon": "Coming soon",
     "disabledApps": "Turned off for this account",
@@ -364,6 +366,9 @@
     },
     "crew": {
       "desc": "Give Claude Code, Codex or Gemini CLI tasks on your GitHub repositories: each runs in its own VM on its own branch, with a live terminal, the diff and a pull request."
+    },
+    "relay": {
+      "desc": "A messaging API on top of your Lines numbers: send WhatsApp messages from your code, get the events on your webhooks and check every delivery in the log."
     }
   },
   "model": {
@@ -672,6 +677,9 @@
       },
       "crew": {
         "line": "Run coding agents in parallel and open their pull requests."
+      },
+      "relay": {
+        "line": "Send WhatsApp from your code and follow every delivery."
       },
       "analytics": {
         "line": "Questions, SQL and dashboards over your data."

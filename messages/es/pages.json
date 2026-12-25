@@ -2632,6 +2632,86 @@
         "button": "Abrir Crew"
       }
     },
+    "relay": {
+      "meta": {
+        "title": "Relay: una API de mensajería open source para WhatsApp, alternativa a Twilio",
+        "description": "Mandá mensajes de WhatsApp desde tu código con un pedido HTTP. Webhooks firmados con reintentos, un playground y un registro de mensajes, sobre los números que ya usás en Lines."
+      },
+      "hero": {
+        "sub": "Conectá un número de WhatsApp, creá una API key y mandá tu primer mensaje con un pedido. Los mensajes que entran llegan a tu servidor por webhooks firmados, y cada entrega se puede leer en un registro."
+      },
+      "featuresTitle": "Una API de mensajería para WhatsApp.",
+      "featuresTitleDim": "Sobre los números que ya tenés.",
+      "f1": {
+        "t": "Un pedido para mandar",
+        "d": "Mandá por POST el id de tu número, el teléfono de quien lo recibe y el texto. La respuesta trae el mensaje y su estado."
+      },
+      "f2": {
+        "t": "Tus propios números",
+        "d": "Relay manda desde los números de WhatsApp conectados en Lines, por QR o con la Cloud API de Meta. El mismo número sigue andando en la bandeja del equipo."
+      },
+      "f3": {
+        "t": "Webhooks firmados",
+        "d": "Los mensajes que entran y salen, los chats nuevos, los miembros de un grupo y los votos de una encuesta llegan a tu URL con una firma HMAC-SHA256. Una entrega que falla se reintenta cinco veces."
+      },
+      "f4": {
+        "t": "Registro de entregas",
+        "d": "Cada entrega a tu servidor con su estado, sus intentos y el código de respuesta. Mandá un evento de prueba o reenviá cualquier entrega."
+      },
+      "f5": {
+        "t": "Playground",
+        "d": "Mandá un mensaje desde el navegador y mirá el pedido exacto, la respuesta y el curl equivalente."
+      },
+      "f6": {
+        "t": "Keys con el alcance de una persona",
+        "d": "Una API key actúa como la persona que la creó: manda solo desde los números que esa persona ve, y la podés revocar cuando quieras."
+      },
+      "steps": {
+        "s1": {
+          "t": "Conectá un número",
+          "d": "En Lines, escaneando un QR o con tus credenciales de la Cloud API de Meta."
+        },
+        "s2": {
+          "t": "Creá una API key",
+          "d": "Con acceso a Lines. La key se muestra una sola vez."
+        },
+        "s3": {
+          "t": "Mandá",
+          "d": "Copiá el ejemplo de curl, Node o Python y corrélo."
+        }
+      },
+      "compare": {
+        "rival": "Twilio"
+      },
+      "faq": {
+        "f1": {
+          "q": "¿Por qué canales manda?",
+          "a": "Por ahora solo WhatsApp. No hay SMS, voz ni email. Twilio cubre esos canales y más."
+        },
+        "f2": {
+          "q": "¿Necesito una cuenta de la API de WhatsApp Business?",
+          "a": "No. Podés conectar un número escaneando un QR, como en WhatsApp Web, o usar tus credenciales de la Cloud API de Meta si las tenés."
+        },
+        "f3": {
+          "q": "¿Cómo sé si un mensaje se entregó?",
+          "a": "El registro de mensajes muestra cada mensaje como enviado, entregado, leído o fallido. Los cambios de estado todavía no se mandan a tu webhook."
+        },
+        "f4": {
+          "q": "¿Cuáles son los límites?",
+          "a": "100 pedidos a la API por minuto por key y 40 mensajes por minuto por número."
+        },
+        "f5": {
+          "q": "¿Qué le falta comparado con Twilio?",
+          "a": "SMS, voz, email, comprar números de teléfono, SDKs oficiales, subcuentas y reportes de uso, entre otras cosas. La tabla de paridad de arriba tiene la lista completa."
+        }
+      },
+      "cta": {
+        "title1": "Mandá un WhatsApp.",
+        "title2": "Desde tu código.",
+        "sub": "Abrí Relay, copiá el ejemplo y corrélo.",
+        "button": "Abrir Relay"
+      }
+    },
     "analytics": {
       "meta": {
         "title": "Analytics: preguntas y tableros de código abierto sobre tus datos",
@@ -2833,7 +2913,8 @@
       "calls": "fig. 0 · dos voces, transcriptas línea por línea",
       "fleet": "fig. 0 · tarjetas de agentes que pasan de trabajando a listas",
       "time": "fig. 0 · una semana de horas, día por día",
-      "crew": "fig. 0 · agentes trabajando lado a lado, cada uno en su rama"
+      "crew": "fig. 0 · agentes trabajando lado a lado, cada uno en su rama",
+      "relay": "fig. 0 · un mensaje que sale y su acuse que vuelve"
     },
     "heroFigHint": "arrastrá para girar",
     "desktop": {
@@ -3466,6 +3547,12 @@
       "term2": "El loop viene de la URL de callback. Lo arreglo.",
       "term3": "$ npm test -- auth",
       "pr": "Abrir pull request"
+    },
+    "relay": {
+      "body": "Tu pedido está en camino",
+      "delivered": "Entregada",
+      "retrying": "Reintentando",
+      "send": "Mandar mensaje"
     }
   },
   "status": {
@@ -4080,6 +4167,8 @@
     "groupsMessagesListDesc": "Mensajes y notas internas de un chat, del más viejo al más nuevo.",
     "groupsMessagesSendTitle": "Mandar un mensaje",
     "groupsMessagesSendDesc": "Manda un WhatsApp al chat o grupo, o guarda una nota interna con note: true.",
+    "groupsMessagesDirectTitle": "Mandar un mensaje a un teléfono",
+    "groupsMessagesDirectDesc": "Manda un WhatsApp de texto desde uno de tus números a un teléfono, sin buscar antes el chat. Abre el chat 1:1, o lo crea si no existía.",
     "groupsHubspotSendTitle": "Mandar WhatsApp desde un workflow de HubSpot",
     "groupsHubspotSendDesc": "Para la acción \"Send a webhook\" de un workflow de HubSpot. Manda text a los chats y grupos vinculados al registro de HubSpot (companyId, dealId, contactId, o el cuerpo estándar de HubSpot con objectId y propiedades), o al chat 1:1 con el teléfono del contacto. El texto y las opciones también pueden ir en la URL (?text=&to=&line=). '{{propiedad}}' se completa con las propiedades del registro. Un webhook reintentado no manda dos veces.",
     "paramGroupsHubspotText": "Mensaje, con '{{propiedad}}' (en el cuerpo o ?text=)",
@@ -4093,6 +4182,8 @@
     "paramGroupsKind": "group o dm",
     "paramGroupsAfter": "Solo mensajes posteriores a esta fecha ISO",
     "paramGroupsBody": "Texto del mensaje (hasta 4096 caracteres)",
+    "paramGroupsFrom": "Id del número que manda (de la lista de números)",
+    "paramGroupsTo": "Teléfono de quien lo recibe con código de país, de 8 a 15 dígitos",
     "paramGroupsNote": "Guardar como nota interna en vez de mandar",
     "paramGroupsStatus": "active (por defecto), all, open, in_progress, resolved o closed",
     "paramGroupsChatId": "Id del chat o grupo",

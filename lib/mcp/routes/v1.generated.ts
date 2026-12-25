@@ -88,6 +88,7 @@ import * as r_v1_groups_chats_id_messages_138caa from "@/lib/routes/v1/groups/ch
 import * as r_v1_groups_groups_cda629 from "@/app/api/v1/groups/groups/route";
 import * as r_v1_groups_hubspot_send_3b087f from "@/app/api/v1/groups/hubspot/send/route";
 import * as r_v1_groups_labels_23dde1 from "@/app/api/v1/groups/labels/route";
+import * as r_v1_groups_messages_f0b09f from "@/app/api/v1/groups/messages/route";
 import * as r_v1_groups_numbers_7da556 from "@/app/api/v1/groups/numbers/route";
 import * as r_v1_groups_recurring_9824a1 from "@/app/api/v1/groups/recurring/route";
 import * as r_v1_groups_tasks_906476 from "@/app/api/v1/groups/tasks/route";
@@ -231,6 +232,7 @@ export const routes: Record<string, unknown> = {
   "/api/v1/groups/groups": r_v1_groups_groups_cda629,
   "/api/v1/groups/hubspot/send": r_v1_groups_hubspot_send_3b087f,
   "/api/v1/groups/labels": r_v1_groups_labels_23dde1,
+  "/api/v1/groups/messages": r_v1_groups_messages_f0b09f,
   "/api/v1/groups/numbers": r_v1_groups_numbers_7da556,
   "/api/v1/groups/recurring": r_v1_groups_recurring_9824a1,
   "/api/v1/groups/tasks": r_v1_groups_tasks_906476,

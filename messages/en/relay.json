@@ -1,0 +1,165 @@
+{
+  "nav": {
+    "overview": "Overview",
+    "keys": "API keys",
+    "playground": "Playground",
+    "webhooks": "Webhooks",
+    "logs": "Message log",
+    "settings": "Settings",
+    "newKey": "New API key"
+  },
+  "overview": {
+    "desc": "Send WhatsApp messages from your code. Relay uses the numbers you connected in Lines, the public API and the workspace webhooks.",
+    "openPlayground": "Open the playground"
+  },
+  "numbers": {
+    "title": "Your numbers",
+    "help": "The id of a number is what goes in \"from\". Numbers are connected and managed in Lines.",
+    "emptyTitle": "No numbers yet",
+    "emptyBody": "Connect a WhatsApp number in Lines and it shows up here, ready to send from the API.",
+    "noLines": "You don't have access to Lines in this workspace, so there are no numbers to send from. Ask an admin for access.",
+    "connect": "Connect a number in Lines",
+    "noPhone": "Not linked to a phone yet",
+    "copyId": "Copy id"
+  },
+  "quick": {
+    "title": "Send your first message",
+    "step1": "Create an API key with access to Lines.",
+    "step1Link": "Go to API keys",
+    "step1Member": "Ask an owner or admin of the workspace for an API key with access to Lines.",
+    "step2": "Copy the example and replace {placeholder} with your key and the phone with the recipient's.",
+    "step3": "Run it. The answer brings the message and its status, and it shows up in the message log.",
+    "docs": "Media, polls, groups and the rest of the endpoints are in the API reference.",
+    "docsLink": "Open the API reference"
+  },
+  "next": {
+    "title": "What's next",
+    "playground": "Send a message from the browser and see the exact request and response.",
+    "webhooks": "Receive incoming messages and other events on your server.",
+    "logs": "Check what went out and came in, with its delivery status."
+  },
+  "snippet": {
+    "language": "Language",
+    "request": "Request",
+    "sampleBody": "Hello from Relay"
+  },
+  "fields": {
+    "from": "From number",
+    "to": "To",
+    "toHelp": "Phone with country code, 8 to 15 digits.",
+    "body": "Message"
+  },
+  "keys": {
+    "desc": "A key acts as the person who created it: it sends only from the numbers that person sees in Lines. To send messages it needs the {scope} permission.",
+    "adminOnlyTitle": "Owners and admins manage API keys",
+    "adminOnlyBody": "Ask an owner or admin of the workspace for a key. With it you can send from the numbers you see in Lines."
+  },
+  "playground": {
+    "desc": "Send a WhatsApp message from the browser through the same path as the API, and see the request, the response and the equivalent curl.",
+    "formLabel": "Message to send",
+    "realMessage": "This sends a real WhatsApp message from the number you pick.",
+    "send": "Send message",
+    "response": "Response",
+    "noResponse": "The response shows up here after you send.",
+    "curl": "Equivalent curl",
+    "notConnected": "None of your numbers is connected to WhatsApp right now.",
+    "failed": "The message could not be sent. Try again.",
+    "rateLimited": "Too many sends in a minute. Wait a moment and try again."
+  },
+  "webhooks": {
+    "desc": "zerosoft calls your URL when something happens on WhatsApp. Each delivery is signed with your secret and retried five times if your server fails.",
+    "adminOnlyTitle": "Owners and admins manage webhooks",
+    "adminOnlyBody": "A webhook receives the events of every number in the workspace, so only owners and admins can create or see them.",
+    "url": "Endpoint URL",
+    "events": "Events",
+    "add": "Add webhook",
+    "secretTitle": "Signing secret. It is shown only once.",
+    "secretHelp": "Verify the Zerosoft-Signature header of each delivery with this secret (HMAC-SHA256).",
+    "dismiss": "Hide",
+    "emptyTitle": "No webhooks yet",
+    "emptyBody": "Add the URL of your server and pick the events you want to receive.",
+    "loading": "Loading…",
+    "loadError": "The webhooks could not be loaded. Reload the page.",
+    "eventsCount": "{count, plural, one {# event} other {# events}}",
+    "last": "last response: {code}",
+    "active": "Active",
+    "paused": "Paused",
+    "test": "Send test event",
+    "testSent": "Test event sent. Its result is in the deliveries.",
+    "deliveries": "Deliveries",
+    "pause": "Pause",
+    "resume": "Resume",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "deleteTitle": "Delete this webhook?",
+    "noDeliveries": "No deliveries yet. Send a test event to try it.",
+    "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+    "code": "HTTP {code}",
+    "noCode": "no response",
+    "payload": "Body sent",
+    "retry": "Retry",
+    "retried": "Delivery sent again.",
+    "errors": {
+      "generic": "That did not work. Try again.",
+      "invalid_url": "That URL is not valid. Use a public https address.",
+      "no_events": "Pick at least one event.",
+      "not_owner": "Only the person who created this webhook can resend this delivery.",
+      "forbidden": "Only owners and admins can do this.",
+      "rate_limited": "Too many changes in a minute. Wait a moment.",
+      "network_error": "No connection. Check your network and try again."
+    }
+  },
+  "logs": {
+    "desc": "The last messages that went out and came in through your numbers in the last {days} days.",
+    "refresh": "Refresh",
+    "direction": "Direction",
+    "dir": {
+      "all": "All",
+      "out": "Sent",
+      "in": "Received"
+    },
+    "number": "Number",
+    "allNumbers": "All numbers",
+    "emptyTitle": "No messages",
+    "emptyBody": "Nothing went out or came in during the last {days} days with these filters.",
+    "loadError": "The log could not be loaded. Try again.",
+    "inbound": "Received",
+    "noText": "No text",
+    "source": {
+      "api": "API",
+      "person": "App",
+      "agent": "Agent",
+      "flow": "Flow",
+      "broadcast": "Broadcast",
+      "scheduled": "Scheduled"
+    },
+    "media": {
+      "image": "Image",
+      "audio": "Audio",
+      "video": "Video",
+      "file": "File"
+    }
+  },
+  "status": {
+    "number": {
+      "connected": "Connected",
+      "pending": "Pending",
+      "disconnected": "Disconnected",
+      "qr": "Waiting for QR",
+      "error": "Error"
+    },
+    "message": {
+      "pending": "Sending",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "read": "Read",
+      "failed": "Failed",
+      "received": "Received"
+    },
+    "delivery": {
+      "pending": "Pending",
+      "delivered": "Delivered",
+      "failed": "Failed"
+    }
+  }
+}

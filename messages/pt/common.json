@@ -58,7 +58,8 @@
       "calls": "Grava chamadas de venda e mostra o que move os negócios",
       "fleet": "Veja e responda seus agentes de código, PRs e deploys",
       "time": "Registre horas por projeto e veja quanto pode faturar",
-      "crew": "Rode agentes de código em paralelo, cada um na sua VM e no seu branch"
+      "crew": "Rode agentes de código em paralelo, cada um na sua VM e no seu branch",
+      "relay": "Envie WhatsApp pelo seu código com API, webhooks e um registro"
     },
     "building": "Em breve",
     "downloadMac": "Baixar para Mac",
@@ -244,6 +245,7 @@
     "groupFleet": "Sessões de agentes",
     "groupTimeProjects": "Projetos do Time",
     "groupCrew": "Tarefas do Crew",
+    "groupRelay": "Chaves e webhooks do Relay",
     "preview": "Prévia",
     "comingSoon": "Em breve",
     "disabledApps": "Desativados para esta conta",
@@ -364,6 +366,9 @@
     },
     "crew": {
       "desc": "Dê tarefas ao Claude Code, ao Codex ou ao Gemini CLI nos seus repositórios do GitHub: cada uma roda na sua própria VM e no seu próprio branch, com terminal ao vivo, o diff e um pull request."
+    },
+    "relay": {
+      "desc": "Uma API de mensagens sobre seus números do Lines: envie WhatsApp pelo seu código, receba os eventos nos seus webhooks e veja cada entrega no registro."
     }
   },
   "model": {
@@ -672,6 +677,9 @@
       },
       "crew": {
         "line": "Rode agentes de código em paralelo e abra os pull requests deles."
+      },
+      "relay": {
+        "line": "Envie WhatsApp pelo seu código e acompanhe cada entrega."
       },
       "analytics": {
         "line": "Perguntas, SQL e painéis sobre seus dados."
