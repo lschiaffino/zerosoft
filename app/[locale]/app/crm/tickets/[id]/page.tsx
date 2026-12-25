@@ -37,7 +37,7 @@ import PrivateRecord from '@/components/crm/PrivateRecord';
 import RecordColumns, { RecordIdentity, RecordRecentCommunications } from '@/components/crm/RecordColumns';
 import RecordCard from '@/components/crm/RecordCard';
 import PropertySearch from '@/components/crm/PropertySearch';
-import { COMPOSE_TYPES, layoutTabHref, parseLayoutTab, recentCommunications, type ComposeType } from '@/components/crm/recordLayout';
+import { COMPOSE_TYPES, layoutTabHref, parseCompose, parseLayoutTab, recentCommunications, type ComposeType } from '@/components/crm/recordLayout';
 import { ticketPropFields } from '@/components/crm/ticketFields';
 import { recordWriteAccess, sessionViewer } from '@/lib/crm-record-access';
 import { lockFields } from '@/lib/crm-record-access-shared';
@@ -85,6 +85,8 @@ export default async function TicketPage(props: {
     // Todos los contactos del ticket (el principal y los demás), solo los que la persona ve.
     listTicketContacts(user.id, ticket.id, scope ?? undefined),
   ]);
+  // Email desde el ticket: a su contacto principal si tiene dirección, o al primero que la tenga. Sin ninguno, no hay Email.
+  const ticketEmail = (ticketContacts.contacts.find((c) => c.primary && c.email) ?? ticketContacts.contacts.find((c) => c.email))?.email ?? '';
   const tab = parseLayoutTab(sp.tab, 'overview');
   const ownerLabel = owners.find((o) => o.value === (ticket.owner_id ?? user.id))?.label ?? '—';
   // Las etapas del pipeline del ticket (el camino y el selector de etapa); el pipeline se cambia aparte.
@@ -244,6 +246,8 @@ export default async function TicketPage(props: {
         recordId={ticket.id}
         items={items}
         emptyLabel={t('tickets.emptyTimeline')}
+        defaultEmail={ticketEmail}
+        compose={parseCompose(sp.compose)}
         mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: '' }))}
         locale={locale}
         currentPersonId={user.actingUser?.id ?? user.id}
@@ -332,7 +336,7 @@ export default async function TicketPage(props: {
         <RecordIdentity
           name={ticket.name}
           title={<RecordTitle name={ticket.name} endpoint={endpoint} readOnly={!writeAccess.edit} />}
-          quick={TICKET_QUICK}
+          quick={ticketEmail ? COMPOSE_TYPES : TICKET_QUICK}
           keyLine={
             <>
               <span className={`badge ticket-kind-${kind}`} data-testid="ticket-stage-badge">

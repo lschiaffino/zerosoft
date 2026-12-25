@@ -335,7 +335,8 @@ export default function Timeline({
   const crmOpts = useCrmOptions();
   const router = useRouter();
   const mounted = useMounted();
-  const canEmail = recordType !== 'lead' && recordType !== 'ticket' && recordType !== 'objectRecord';
+  // Un ticket manda emails a sus contactos: hace falta que tenga uno con dirección (llega en `defaultEmail`).
+  const canEmail = recordType !== 'lead' && recordType !== 'objectRecord' && (recordType !== 'ticket' || defaultEmail !== '');
   const recordKind = recordType === 'contact' || recordType === 'company' || recordType === 'deal' ? recordType : null;
   const hasAssociated = recordType === 'company' || recordType === 'deal';
   // Notas con formato (C1) en contactos, empresas y deals: ahí las personas mencionables traen email.
@@ -654,8 +655,8 @@ export default function Timeline({
   }, [filesEndpoint]);
   const emailOpen = composing === 'email';
   useEffect(() => {
-    if (emailOpen) void loadRecordFiles();
-  }, [emailOpen, loadRecordFiles]);
+    if (emailOpen && recordKind) void loadRecordFiles();
+  }, [emailOpen, recordKind, loadRecordFiles]);
 
   // ---------- Borrador guardado ----------
   const draftQuery = `recordType=${recordType}&recordId=${encodeURIComponent(recordId)}`;
@@ -1680,7 +1681,7 @@ export default function Timeline({
             )}
           </div>
         )}
-        {composing === 'email' && (
+        {composing === 'email' && recordKind && (
           <div className="em-attach" data-testid="timeline-email-attachments">
             {emailFiles.length > 0 && (
               <ul className="em-attach-list" aria-label={t('email.attachments')}>
@@ -1853,7 +1854,7 @@ export default function Timeline({
         )}
         <div className="tl-composer-actions">
           <div className="tl-composer-extras atl-fields">
-            {composing === 'email' && (
+            {composing === 'email' && recordKind && (
               <>
                 <label className="atl-field">
                   <span>{t('email.sendWhen')}</span>

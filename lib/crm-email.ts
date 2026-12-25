@@ -729,6 +729,8 @@ export interface SendCrmEmailInput {
   /** Deal para el timeline (la actividad se asocia también al deal). */
   dealId?: string | null;
   companyId?: string | null;
+  /** Ticket desde el que se manda: la actividad queda también en su timeline. */
+  ticketId?: string | null;
 }
 
 export type SendCrmEmailResult =
@@ -924,6 +926,7 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
     contactId: input.contactId,
     dealId: input.dealId ?? null,
     companyId: input.companyId ?? null,
+    ticketId: input.ticketId ?? null,
     ownerId: input.senderId,
   }).catch(() => null);
   if (activity) await db.prepare('UPDATE crm_emails SET activity_id = ? WHERE id = ?').run(activity.id, emailId);

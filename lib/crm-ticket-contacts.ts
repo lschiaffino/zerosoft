@@ -7,6 +7,7 @@
 import { getDb, type Db } from './db';
 import { CrmRefError } from './crm-refs';
 import { updateTicket } from './crm-tickets';
+import { resolveRecipients } from './crm-email-recipients';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
 
 export const TICKET_CONTACTS_MAX = 50;
@@ -125,4 +126,21 @@ export async function setPrimaryTicketContact(workspaceId: string, ticketId: str
   }
   await updateTicket(workspaceId, ticketId, { contactId }, db);
   return true;
+}
+
+/**
+ * A cuál de los contactos del ticket se le registra un email que sale desde el ticket: el primero de Para que es
+ * uno de sus contactos (por dirección); si ninguno lo es, el principal. Solo entre los que ve quien envía.
+ * null: el ticket no tiene un contacto que esa persona vea.
+ */
+export async function ticketEmailContact(workspaceId: string, ticketId: string, to: string, scope?: OwnerScope, db: Db = getDb()): Promise<string | null> {
+  const { contacts } = await listTicketContacts(workspaceId, ticketId, scope, db);
+  if (!contacts.length) return null;
+  const who = resolveRecipients({ to });
+  const addresses = who.ok ? who.to.map((a) => a.toLowerCase()) : [];
+  for (const address of addresses) {
+    const match = contacts.find((c) => c.email.trim().toLowerCase() === address);
+    if (match) return match.id;
+  }
+  return (contacts.find((c) => c.primary) ?? contacts[0]).id;
 }

@@ -1919,7 +1919,8 @@
     "attachments_too_large": "Os arquivos anexados somam mais de 15 MB.",
     "attachment_not_found": "Um dos arquivos anexados não está mais neste registro. Remova-o e anexe de novo.",
     "attachment_unavailable": "Um dos arquivos anexados não pôde ser lido. Tente de novo.",
-    "too_many_contacts": "Este ticket já tem o máximo de contatos (50)."
+    "too_many_contacts": "Este ticket já tem o máximo de contatos (50).",
+    "ticket_email_unsupported": "Os emails de um ticket ainda não podem ser agendados nem levar anexos. Envie agora, sem arquivos."
   },
   "filters": {
     "advanced": "Filtros avançados",
