@@ -21,8 +21,8 @@
  * comando de preparación termina con setup_failed (código 92) sin correr el agente. Cada ronda que llega a correr el
  * agente gasta FAKE_COST_USD (con Codex, como estimación por tokens), para probar el gasto y el tope del mes.
  */
-import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, GEMINI_FMT_SCRIPT, REPO_DIR, RESTORE_SCRIPT, runScript, SETUP_SCRIPT } from './runner-scripts';
-import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, cleanUsage, codexUsage, geminiUsage, modelFor, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState } from './types';
+import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, GEMINI_FMT_SCRIPT, REPO_DIR, RESTORE_SCRIPT, runScript, SETUP_SCRIPT, TOOLS_DIR } from './runner-scripts';
+import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, WS_LIMITS, cleanFiles, cleanUsage, codexUsage, geminiUsage, modelFor, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState } from './types';
 
 type SandboxModule = typeof import('@vercel/sandbox');
 type SandboxInstance = Awaited<ReturnType<SandboxModule['Sandbox']['get']>>;
@@ -426,6 +426,170 @@ export async function stopRun(handle: Pick<RunHandle, 'sandboxName'>): Promise<v
   try {
     const sbx = await getSandbox(handle.sandboxName);
     await sbx.stop();
+  } catch {
+    // Ya no existe.
+  }
+}
+
+// ---------- Workspaces: una VM persistente por workspace ----------
+
+/**
+ * Las variables del agente dentro de un workspace: solo la clave propia del workspace, nunca la del servidor. En un
+ * workspace la persona tiene una terminal interactiva y puede leer cualquier cosa de la VM (redact() no sirve contra
+ * eso), así que la clave del servidor no entra. Sin clave propia, el agente pide iniciar sesión con la cuenta de la
+ * persona (su suscripción, como en Orca).
+ */
+export function workspaceAgentEnv(agent: CrewAgent | 'shell', keys: ModelKeys = {}): Record<string, string> {
+  if (agent === 'shell') return {};
+  const own = keys[PROVIDER_OF[agent]];
+  const base: Record<string, string> = agent === 'codex' ? {} : { DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+  if (!own) return base;
+  return agent === 'codex' ? { OPENAI_API_KEY: own } : { ...base, ANTHROPIC_API_KEY: own };
+}
+
+/**
+ * La terminal interactiva con VMs de verdad (WebSocket a la PTY de la VM) llega en el próximo cambio: hasta entonces,
+ * fuera del corredor de prueba no se crean workspaces (serían VMs sin forma de usarlas).
+ */
+export const WORKSPACE_TERMINAL_LIVE = false;
+
+/** Con el corredor de prueba o con VMs de verdad, ¿se pueden crear workspaces? Solo hace falta el Sandbox. */
+export function workspacesReady(): boolean {
+  return crewFake() || (WORKSPACE_TERMINAL_LIVE && sandboxCredentials() !== null);
+}
+
+export interface WorkspaceVm {
+  sandboxName: string;
+  baseSha: string;
+}
+
+export function workspaceSandboxName(id: string): string {
+  return `crew-ws-${id.replace(/[^a-z0-9-]/gi, '').slice(0, 40).toLowerCase()}`;
+}
+
+function shellQuote(v: string): string {
+  return `'${v.replace(/'/g, `'\\''`)}'`;
+}
+
+/** El archivo que cargan las terminales del workspace: las variables del agente, nada del servidor. */
+export function workspaceEnvFile(env: Record<string, string>): string {
+  return `${Object.entries(env)
+    .filter(([k]) => /^[A-Z_][A-Z0-9_]*$/.test(k))
+    .map(([k, v]) => `export ${k}=${shellQuote(v)}`)
+    .join('\n')}\n`;
+}
+
+/**
+ * Crea la VM persistente de un workspace: clon en la rama base, credenciales borradas (falla cerrado si el token
+ * sigue en algún lado), rama propia, el agente instalado y el entorno del repo preparado. Vuelve con la VM lista.
+ */
+export async function startWorkspaceVm(
+  ws: { id: string; repo: string; baseBranch: string; branch: string; agent: CrewAgent | 'shell'; setup?: string },
+  githubToken: string,
+  keys: ModelKeys = {},
+): Promise<WorkspaceVm> {
+  if (crewFake()) {
+    // Un momento "creando" para que se vea la fila de progreso, como con una VM de verdad.
+    await new Promise((r) => setTimeout(r, 1200));
+    return { sandboxName: `fake-ws-${ws.id}`, baseSha: 'f'.repeat(40) };
+  }
+  const creds = sandboxCredentials();
+  if (!creds) throw new CrewError('runner_not_configured', 503);
+  const { Sandbox } = await sdk();
+  let sbx: Awaited<ReturnType<SandboxModule['Sandbox']['create']>>;
+  try {
+    sbx = await Sandbox.create({
+      ...creds,
+      name: workspaceSandboxName(ws.id),
+      source: { type: 'git', url: `https://github.com/${ws.repo}.git`, username: 'x-access-token', password: githubToken, depth: 1, revision: ws.baseBranch },
+      resources: { vcpus: 2 },
+      timeout: WS_LIMITS.idleMinutes * 60_000,
+      persistent: true,
+      networkPolicy: { subnets: { allow: ['0.0.0.0/0', '::/0'], deny: PRIVATE_CIDRS } },
+    } as unknown as CreateParams);
+  } catch (err) {
+    const msg = redact(String(err instanceof Error ? err.message : err), [githubToken]);
+    if (/network|policy|subnet/i.test(msg)) throw new CrewError('network_policy_unavailable', 502);
+    if (/revision|not found|clone|git/i.test(msg)) throw new CrewError('clone_failed', 400);
+    throw new CrewError('sandbox_error', 502);
+  }
+  try {
+    const setup = await sbx.runCommand({ cmd: 'bash', args: ['-c', SETUP_SCRIPT, 'crew-setup', `https://github.com/${ws.repo}.git`, ws.branch], cwd: REPO_DIR });
+    const out = `${await setup.stdout().catch(() => '')}\n${await setup.stderr().catch(() => '')}`;
+    if (out.includes(githubToken)) throw new CrewError('credential_scrub_failed', 500);
+    if (setup.exitCode !== 0) throw new CrewError('branch_failed', 400);
+    const baseSha = /BASE=([0-9a-f]{40})/.exec(out)?.[1];
+    if (!baseSha) throw new CrewError('branch_failed', 400);
+    await sbx.writeFiles([
+      { path: `${CREW_DIR}/agent.env`, content: Buffer.from(workspaceEnvFile(workspaceAgentEnv(ws.agent, keys))) },
+      { path: `${CREW_DIR}/collect.cjs`, content: Buffer.from(COLLECT_SCRIPT) },
+      ...(ws.setup?.trim() ? [{ path: `${CREW_DIR}/setup.sh`, content: Buffer.from(`${ws.setup.trim()}\n`) }] : []),
+    ]);
+    await sbx.runCommand({ cmd: 'bash', args: ['-c', WORKSPACE_PREP_SCRIPT(ws.agent)], cwd: REPO_DIR });
+    return { sandboxName: sbx.name, baseSha };
+  } catch (err) {
+    await sbx.delete().catch(() => sbx.stop().catch(() => {}));
+    if (err instanceof CrewError) throw err;
+    throw new CrewError('sandbox_error', 502);
+  }
+}
+
+/** Instala el agente (fuera del repo) y corre el entorno del repo, sin la clave del modelo y con tope de tiempo. */
+function WORKSPACE_PREP_SCRIPT(agent: CrewAgent | 'shell'): string {
+  const pkg = agent === 'codex' ? '@openai/codex@latest' : agent === 'claude-code' ? '@anthropic-ai/claude-code@latest' : '';
+  return `set -u
+mkdir -p ${TOOLS_DIR}
+${pkg ? `npm install --prefix ${TOOLS_DIR} --no-audit --no-fund --loglevel=error ${pkg} >/dev/null 2>&1 || echo "agent install failed"` : ''}
+if [ -f ${CREW_DIR}/setup.sh ]; then timeout ${LIMITS.setupMinutes * 60} bash ${CREW_DIR}/setup.sh < /dev/null > ${CREW_DIR}/setup.log 2>&1 || echo "setup failed"; fi
+exit 0
+`;
+}
+
+/** Los cambios del workspace contra su commit base, juntados en la VM en el momento (no se guardan en la base). */
+export async function collectWorkspace(
+  ws: { id: string; sandboxName: string; baseSha: string },
+  keys: ModelKeys = {},
+): Promise<{ patch: string; truncated: boolean; files: ChangedFile[]; skipped: string[] }> {
+  if (crewFake() || ws.sandboxName.startsWith('fake-')) {
+    const { fakeWorkspacePatch } = await import('./term-fake');
+    const { patch, rounds } = fakeWorkspacePatch(ws.id);
+    if (!rounds) return { patch: '', truncated: false, files: [], skipped: [] };
+    const readme = ['# Project', '', 'A small example project.', '', '## Getting started', '', 'Run `npm install` and then `npm run dev`.'];
+    for (let r = 1; r < rounds; r += 1) readme.push('', `Follow-up ${r}.`);
+    const content = Buffer.from(`${readme.join('\n')}\n`).toString('base64');
+    return { patch, truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [] };
+  }
+  const secrets = knownSecrets([], keys);
+  const sbx = await getSandbox(ws.sandboxName);
+  const run = await sbx.runCommand({ cmd: 'node', args: [`${CREW_DIR}/collect.cjs`, ws.baseSha, `${CREW_DIR}/result.json`], cwd: REPO_DIR });
+  if (run.exitCode !== 0) throw new CrewError('sandbox_error', 502);
+  const buf = await sbx.readFileToBuffer({ path: `${CREW_DIR}/result.json` }).catch(() => null);
+  if (!buf) return { patch: '', truncated: false, files: [], skipped: [] };
+  const r = JSON.parse(buf.toString('utf8')) as Record<string, unknown>;
+  const { files } = cleanFiles(r.files);
+  return {
+    patch: redact(typeof r.patch === 'string' ? r.patch.slice(0, LIMITS.patch) : '', secrets),
+    truncated: r.truncated === true,
+    files,
+    skipped: Array.isArray(r.skipped) ? r.skipped.filter((x): x is string => typeof x === 'string').slice(0, 100) : [],
+  };
+}
+
+/** Detiene la VM de un workspace (archivar): la próxima vez que se use vuelve con sus archivos. Nunca falla. */
+export async function stopWorkspaceVm(sandboxName: string): Promise<void> {
+  if (!sandboxName || sandboxName.startsWith('fake-') || crewFake()) return;
+  try {
+    await (await getSandbox(sandboxName)).stop();
+  } catch {
+    // Ya detenida.
+  }
+}
+
+/** Borra la VM de un workspace y sus instantáneas. Nunca falla. */
+export async function deleteWorkspaceVm(sandboxName: string): Promise<void> {
+  if (!sandboxName || sandboxName.startsWith('fake-') || crewFake()) return;
+  try {
+    await (await getSandbox(sandboxName)).delete();
   } catch {
     // Ya no existe.
   }

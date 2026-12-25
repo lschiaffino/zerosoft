@@ -994,3 +994,50 @@ export function feedbackPrompt(checks: readonly PrCheck[], comments: readonly Pr
     logMax = Math.max(200, Math.floor(logMax * 0.6));
   }
 }
+
+// ---------- Workspaces (el modelo de Orca) ----------
+
+/** Lo que corre la primera pestaña de un workspace: un agente o una terminal sola. */
+export const WS_AGENTS = ['claude-code', 'codex', 'shell'] as const;
+export type WsAgent = (typeof WS_AGENTS)[number];
+
+/** creating: la VM se arma (clon, rama, agente); ready: lista para abrir terminales; failed; archived: VM detenida. */
+export const WS_STATUSES = ['creating', 'ready', 'failed', 'archived'] as const;
+export type WsStatus = (typeof WS_STATUSES)[number];
+
+export const WS_LIMITS = {
+  name: 80,
+  /** Workspaces vivos (creándose o listos) a la vez por persona: cada uno es una VM. */
+  livePerPerson: 6,
+  /** Lo que se escribe de una vez en una terminal (un pegado largo va en varios). */
+  input: 16_000,
+  /** Minutos que la VM sigue prendida sin nadie conectado antes de detenerse sola (vuelve con sus archivos). */
+  idleMinutes: 30,
+} as const;
+
+export interface WorkspaceDto {
+  id: string;
+  repo: string;
+  name: string;
+  branch: string;
+  baseBranch: string;
+  agent: WsAgent;
+  status: WsStatus;
+  error: string;
+  prUrl: string;
+  prNumber: number | null;
+  trackIssueId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Rama de un workspace: crew/<nombre>-<id corto>, como la de una tarea. */
+export function workspaceBranch(name: string, id: string): string {
+  return branchFor(name, id);
+}
+
+/** Nombre por defecto de un workspace: el repo sin dueño y un número corto. */
+export function defaultWorkspaceName(repo: string, id: string): string {
+  const base = repo.split('/')[1] ?? repo;
+  return clip(`${base} ${id.replace(/[^a-z0-9]/gi, '').slice(0, 4).toLowerCase()}`, WS_LIMITS.name);
+}

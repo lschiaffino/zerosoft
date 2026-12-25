@@ -636,7 +636,7 @@ export default function NodeConfigPanel({
             </select>
             <p className="ui-help">
               {repos.length === 0 ? `${t('editor.noCrewRepos')} ` : `${t('editor.crewRunsAs')} `}
-              <Link href="/app/crew" className="flow-link">
+              <Link href="/app/crew/tasks" className="flow-link">
                 {t('editor.openCrew')}
               </Link>
             </p>

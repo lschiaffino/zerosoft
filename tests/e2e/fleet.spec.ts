@@ -66,19 +66,21 @@ test('ajustes: token del hook con el comando, y GitHub y Vercel conectados con t
   await expect(command).toContainText('/api/fleet/install | sh -s -- zsf_', { timeout: 30_000 });
   await expect(page.getByTestId('fleet-token').first()).toBeVisible();
 
+  // Otras suites (Crew) conectan GitHub con la misma persona: se cuenta desde lo que ya había.
+  const listed = (await (await page.request.get('/api/fleet/connections')).json()) as { connections: Array<{ kind: string }> };
+  const before = listed.connections.filter((c) => c.kind === 'github').length;
+  const github = page.getByTestId('fleet-github-section').getByTestId('fleet-connection');
+
   // GitHub: un token rechazado muestra el error y no se guarda.
   await page.getByTestId('fleet-github-token').fill('fake-bad');
   await page.getByTestId('fleet-github-connect').click();
   await expect(page.getByTestId('fleet-github-error')).toBeVisible({ timeout: 30_000 });
-  // La base es compartida: otros specs (Crew) ya pueden haber conectado cuentas del usuario demo. La nueva va última.
-  const githubConns = page.getByTestId('fleet-github-section').getByTestId('fleet-connection');
-  const githubBefore = await githubConns.count();
   await page.getByTestId('fleet-github-token').fill(`fake-gh-${uid()}`);
   await page.getByTestId('fleet-github-connect').click();
-  await expect(githubConns).toHaveCount(githubBefore + 1, { timeout: 30_000 });
+  await expect(github).toHaveCount(before + 1, { timeout: 30_000 });
 
-  // Elegir repos: el picker lista lo que ve el token.
-  await githubConns.last().getByTestId('fleet-connection-pick').click();
+  // Elegir repos: el picker lista lo que ve el token (la conexión nueva va última: se listan por fecha).
+  await github.last().getByTestId('fleet-connection-pick').click();
   const picker = page.getByTestId('fleet-picker');
   await expect(picker.getByRole('checkbox')).toHaveCount(3, { timeout: 30_000 });
   await picker.getByRole('checkbox').nth(2).check();
@@ -86,13 +88,11 @@ test('ajustes: token del hook con el comando, y GitHub y Vercel conectados con t
   await expect(picker).toHaveCount(0);
 
   // Vercel: revisar el token, elegir el equipo y conectar.
-  const vercelConns = page.getByTestId('fleet-vercel-section').getByTestId('fleet-connection');
-  const vercelBefore = await vercelConns.count();
   await page.getByTestId('fleet-vercel-token').fill(`fake-vc-${uid()}`);
   await page.getByTestId('fleet-vercel-connect').click();
   await expect(page.getByTestId('fleet-vercel-team')).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('fleet-vercel-connect').click();
-  await expect(vercelConns).toHaveCount(vercelBefore + 1, { timeout: 30_000 });
+  await expect(page.getByTestId('fleet-vercel-section').getByTestId('fleet-connection')).toHaveCount(1, { timeout: 30_000 });
   await shot(page, 'settings');
   expect(errors, errors.join('\n')).toEqual([]);
 });

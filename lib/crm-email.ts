@@ -1191,7 +1191,8 @@ async function threadsFromRows(rows: CrmEmailRow[]): Promise<EmailThreadView[]> 
     if (t) {
       t.messages.push(msg);
     } else {
-      byThread.set(key, { threadId: key, subject: e.subject.replace(/^(re|fwd?):\s*/i, '') || '', lastAt: e.sent_at, messages: [msg] });
+      // El título del hilo es el asunto sin el "Re:" de las respuestas. Un reenvío conserva su "Fwd:": es otro hilo y así se distingue del original.
+      byThread.set(key, { threadId: key, subject: e.subject.replace(/^re:\s*/i, '') || '', lastAt: e.sent_at, messages: [msg] });
     }
     // Las filas vienen del más nuevo al más viejo: la última que se ve con actividad es la del primer email.
     if (e.activity_id) byThread.get(key)!.activityId = e.activity_id;

@@ -297,7 +297,7 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
 
   return (
     <div className="app-page ui-page cw-page">
-      <PageHeader title={title} back={{ href: '/app/crew', label: t('nav.tasks') }} actions={actions} />
+      <PageHeader title={title} back={{ href: '/app/crew/tasks', label: t('nav.tasks') }} actions={actions} />
       {error && (
         <p className="ui-error" role="alert" data-testid="crew-error">
           {error}
@@ -619,7 +619,7 @@ export default function CrewTask({ initial, trackIssue = null, prText = false }:
           const r = await act('delete', `/api/crew/tasks/${task.id}`, { method: 'DELETE' });
           setConfirmDelete(false);
           if (r) {
-            router.push('/app/crew');
+            router.push('/app/crew/tasks');
             router.refresh();
           }
         }}

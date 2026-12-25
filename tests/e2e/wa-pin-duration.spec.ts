@@ -204,6 +204,9 @@ test('el cuadro de cuánto dura el pin en los cinco aspectos, claro y oscuro, a 
   const dialog = page.locator('dialog[data-testid="pin-dialog"][open]');
   try {
     for (const look of LOOKS) {
+      // Fuera de la app antes de cambiar el aspecto: la página abierta se entera del cambio, se recarga sola y cortaba
+      // el goto siguiente (net::ERR_ABORTED en el primer paso de un aspecto nuevo, CI de main 2026-12-24).
+      await page.goto('about:blank');
       expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
       // Lines claro a 1280 y oscuro a 390; Inbox al revés: las cuatro combinaciones en cada aspecto.
       for (const [app, theme, width] of [
