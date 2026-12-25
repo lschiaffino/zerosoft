@@ -70,6 +70,7 @@ import { useIssuePages } from './useIssuePages';
 import { useListViews, useViewChannels, useViewSubscriptions, type ListViewsSource } from './useListViews';
 import { buildTrackUiLabels } from './ui-labels';
 import type { QuickIssueDefaults } from './QuickIssueModal';
+import { issueCopyDefaults } from './issueCopy';
 
 const IssuesBoard = dynamic(() => import('./IssuesBoard'));
 const BoardLanes = dynamic(() => import('./BoardLanes'));
@@ -736,6 +737,8 @@ export default function TrackIssueList({
       // ⌘⇧O sobre una fila: el composer con el padre, encima de la lista (sin navegar), como Linear.
       createSubIssue: (parent) =>
         openComposer({}, { projectId: parent.project_id, parentId: parent.id, parentLabel: parent.identifier, priority: parent.priority }),
+      // "Make a copy…": el composer con lo del issue, encima de la lista; se crea al confirmar.
+      makeCopy: (issue) => openComposer({}, issueCopyDefaults(issue)),
       // R: el título se edita en la fila (o la tarjeta), sin abrir el issue.
       // Con la vista rápida abierta, su R renombra ahí (la fila de atrás queda tapada).
       rename: (issue) => {

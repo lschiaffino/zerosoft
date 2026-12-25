@@ -49,6 +49,8 @@ export interface CommandHandlers {
   /** Archivar (⌘K › Archive), como en Linear. */
   archive?: (targets: TrackIssueWithStatus[]) => void;
   createSubIssue?: (parent: TrackIssueWithStatus) => void;
+  /** "Make a copy…" (Linear): abre el composer con lo del issue (issueCopy.ts). */
+  makeCopy?: (issue: TrackIssueWithStatus) => void;
   /** Renombrar en el lugar (R), como Linear. */
   rename?: (issue: TrackIssueWithStatus) => void;
   remove?: (targets: TrackIssueWithStatus[]) => void;
@@ -743,6 +745,16 @@ export function buildIssueActions(
       keywords: 'sub-issue subissue child hijo filho create crear',
       icon: { kind: 'glyph', name: 'subissue' },
       run: () => create(one),
+    });
+  }
+  if (one && handlers.makeCopy) {
+    const makeCopy = handlers.makeCopy;
+    actions.push({
+      id: 'make-copy',
+      label: t('makeCopy'),
+      keywords: 'copy duplicate clone copia copiar duplicar clonar cópia',
+      icon: { kind: 'glyph', name: 'copy' },
+      run: () => makeCopy(one),
     });
   }
   if (one && handlers.markDuplicate) {
