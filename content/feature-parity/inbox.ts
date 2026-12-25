@@ -252,6 +252,13 @@ const parity: ProductParity = {
         'Liga-se por conta de e-mail em Configurações, com a sua mensagem e, se quiser, primeiro e último dia. Responde uma vez na conversa a cada pessoa que escreve, e de novo só 4 dias depois; nunca a newsletters, e-mails automáticos (Auto-Submitted, Precedence bulk), endereços no-reply, remetentes bloqueados, spam ou ao seu próprio endereço. A resposta vai só para quem escreveu, marcada como automática, e o e-mail continua em Para responder. Um aviso acima da lista diz que está ligada, com Desligar. Testado com a conta de Gmail de teste',
       ],
     }),
+    row('promise-reminder', 'writing', ['Promises you made, with a reminder', 'Lo que prometiste, con recordatorio', 'O que você prometeu, com lembrete'], 'partial', {
+      detail: [
+        'When the last message you sent in an email or WhatsApp thread promises something for a date ("I will send it tomorrow", "te confirmo el viernes"), a card above the field shows the sentence and Remind me, which sets the thread reminder for that day (it comes back if there is no reply). Rule-based in English, Spanish and Portuguese, in the browser; no AI yet, and promises others made to you are not detected. Same card in Lines',
+        'Cuando el último mensaje que mandaste en un hilo de correo o de WhatsApp promete algo para una fecha ("mañana te paso los planos", "I will send it on Friday"), una tarjeta arriba del campo muestra la frase y Recordarme, que deja el recordatorio del hilo para ese día (vuelve si no hubo respuesta). Por reglas en español, inglés y portugués, en el navegador; todavía sin IA, y las promesas que te hacen a vos no se detectan. La misma tarjeta en Lines',
+        'Quando a última mensagem que você enviou em uma conversa de email ou de WhatsApp promete algo para uma data ("amanhã te mando", "I will send it on Friday"), um cartão acima do campo mostra a frase e Lembrar, que deixa o lembrete da conversa para esse dia (ela volta se não houver resposta). Por regras em português, espanhol e inglês, no navegador; ainda sem IA, e as promessas que fazem a você não são detectadas. O mesmo cartão no Lines',
+      ],
+    }),
     row('wa-auto-messages', 'writing', ['WhatsApp greeting and away messages', 'Mensajes de bienvenida y ausencia en WhatsApp', 'Mensagens de saudação e ausência no WhatsApp'], 'have', {
       competitorHas: true,
       detail: [

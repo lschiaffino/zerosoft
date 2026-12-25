@@ -4385,7 +4385,9 @@
     "title": "Inbox: Detect promises made in email and remind you when they are due",
     "description": "Superhuman Mail Home highlights promises you made to others and promises others made to you (https://techcrunch.com/2026/11/19/superhuman-pushes-its-go-assistant-everywhere/). Inbox has follow-up reminders (lib/inbox/auto-remind.ts) but only for threads without a reply, and nothing reads the text for commitments such as 'I will send it Friday'. Small teams lose deals and customers on these forgotten promises. First scope: after sending, extract at most one dated promise with the existing AI helper in lib/inbox/ai.ts, show it as a chip on the thread, and offer a reminder on that date.",
     "product": "inbox",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-25-lines-inbox-promise-cue"
   },
   {
     "title": "Inbox: Expose Inbox threads and drafts in the public API v1",

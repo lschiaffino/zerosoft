@@ -607,5 +607,13 @@
       "pairing_unsupported": "Este servidor de WhatsApp só conecta com o código QR.",
       "generic": "Não foi possível pedir o código. Tente de novo."
     }
+  },
+  "promise": {
+    "label": "Promessa na sua última mensagem",
+    "title": "Você prometeu",
+    "remind": "Lembrar {when}",
+    "dismiss": "Descartar",
+    "reminded": "Lembrete para {when}",
+    "taskReminded": "Tarefa criada para {when}"
   }
 }
