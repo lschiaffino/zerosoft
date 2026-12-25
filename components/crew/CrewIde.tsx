@@ -669,7 +669,7 @@ function WorkspaceView({
 
   const render = (x: IdeTab, visible: boolean) => {
     if (x.kind === 'agent' || x.kind === 'terminal')
-      return <CrewTerminal wsId={ws.id} tabId={x.id} kind={x.kind} visible={shown && visible} onActivity={onActivity} onShortcut={onShortcut} />;
+      return <CrewTerminal wsId={ws.id} tabId={x.id} kind={x.kind} fake={fake} visible={shown && visible} onActivity={onActivity} onShortcut={onShortcut} />;
     if (x.kind === 'changes') return <ChangesTab ws={ws} visible={shown && visible} sendToAgent={sendToAgent} />;
     return <PrTab ws={ws} onWorkspace={onWorkspace} sendToAgent={sendToAgent} />;
   };
