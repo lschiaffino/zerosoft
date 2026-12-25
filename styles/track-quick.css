@@ -608,6 +608,13 @@
   color: var(--brand-gray-2);
 }
 
+.track-qc-copy-subs {
+  align-self: flex-start;
+  min-height: 40px;
+  font-size: 0.8125rem;
+  color: var(--ink);
+}
+
 .track-qc-more {
   white-space: nowrap;
   font-size: 0.8125rem;

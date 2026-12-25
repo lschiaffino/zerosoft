@@ -663,6 +663,8 @@ export default function TrackIssueList({
         pages.adjustTotal(1);
         // Queda donde lo pone el orden de la vista (Manual: abajo de su grupo); se lo trae a la vista y se marca.
         if (!isPendingIssue(created)) revealIssue(created.id, () => pushNotice(tx('created.offscreen', { id: created.identifier })));
+        // Copia con sub-issues: los creó el servidor debajo de la copia; la lista se vuelve a pedir para mostrarlos.
+        if (draft.copySubIssuesOf && !isPendingIssue(created)) void reload();
       }
       return created;
     });
