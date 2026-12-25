@@ -406,12 +406,16 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
 
 test('lista y semana se leen en los cinco aspectos, claro y oscuro, a 1280 y a 390', async ({ page, request, context }) => {
   test.setTimeout(600_000);
+  // Sin tope, un goto que no llegaba a networkidle colgaba el test los 10 minutos enteros (CI de main 2026-12-25).
+  page.setDefaultNavigationTimeout(60_000);
   const tag = uid();
   const { soon } = await seed(request, tag);
   const baseURL = test.info().project.use.baseURL as string;
   try {
     for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
       for (const theme of ['light', 'dark'] as const) {
+        // Fuera de la app antes de cambiar el aspecto: la página abierta se entera, se recarga sola y cortaba el goto siguiente.
+        await page.goto('about:blank');
         expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
         await setTheme(context, baseURL, theme);
         for (const [vw, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
@@ -439,7 +443,12 @@ test('lista y semana se leen en los cinco aspectos, claro y oscuro, a 1280 y a 3
             await expect(page.getByTestId('meeting-edit-subject')).toBeVisible({ timeout: 3_000 });
           }).toPass(NAV);
           await noHorizontalScroll(page);
-          await page.getByRole('dialog').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+          // Que termine la entrada del diálogo, con tope: esperar a.finished sin límite colgaba si una animación no terminaba.
+          const running = () =>
+            page
+              .getByRole('dialog')
+              .evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity).length);
+          await expect.poll(running, { timeout: 10_000 }).toBe(0);
           await page.screenshot({ path: test.info().outputPath(`meetings-edit-${look}-${theme}-${vw}.png`) });
           await page.keyboard.press('Escape');
           await expect(page.getByTestId('meeting-edit-subject')).toHaveCount(0);
