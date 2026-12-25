@@ -97,6 +97,45 @@ describe('Links a páginas que quien lee no puede abrir', () => {
     expect(JSON.stringify(((await (await pageRoute.GET(req(`http://x/api/docs/pages/${host.id}`), ctx)).json()) as { content: unknown }).content)).toContain(TITLE);
   });
 
+  it('un link en una celda de una tabla se trata igual: "Private page" para Bob, guardar no pisa el título, y el público no lo ve', async () => {
+    const { owner, asOwner, asBob, origin, host } = await setup();
+    const link = `<a href="/app/docs/${origin.id}" data-page="${origin.id}">${TITLE} Origin</a>`;
+    const table: DocsBlock = { id: 'tb', type: 'table', content: '', cells: 'html', rows: [['Plan', `Ver ${link}`], ['c', 'd']] };
+    await updateDocPage(owner.id, host.id, { content: [table, para('z', 'Fin')] }, { actorId: owner.id });
+    const ctx = { params: Promise.resolve({ id: host.id }) };
+
+    session.user = asBob;
+    const seen = (await (await pageRoute.GET(req(`http://x/api/docs/pages/${host.id}`), ctx)).json()) as { content: DocsBlock[]; updated_at: string };
+    const cell = seen.content.find((b) => b.id === 'tb')!.rows![0][1];
+    expect(cell).not.toContain(TITLE);
+    expect(cell).toContain('Private page');
+    expect(cell).toContain(`data-page="${origin.id}"`);
+    // Bob edita otra celda y guarda con lo que vio: el título guardado sigue siendo el de quien lo puso.
+    const edited = seen.content.map((b) => (b.id === 'tb' ? { ...b, rows: [[b.rows![0][0], b.rows![0][1]], ['c y más', 'd']] } : b));
+    expect((await pageRoute.PATCH(req(`http://x/api/docs/pages/${host.id}`, 'PATCH', { content: edited, base_updated_at: seen.updated_at }), ctx)).status).toBe(200);
+    const stored = (await getDocPageRow(host.id))!.content;
+    expect(stored).toContain(`${TITLE} Origin`);
+    expect(stored).toContain('c y más');
+    expect(stored).not.toContain('Private page');
+    for (const format of ['md', 'html']) {
+      const out = await (await exportRoute.GET(req(`http://x/api/docs/pages/${host.id}/export?format=${format}`), ctx)).text();
+      expect(out, format).not.toContain(TITLE);
+      expect(out, format).toContain('Private page');
+    }
+
+    // La dueña sí ve el título, y si la página cambia de nombre la celda muestra el nuevo.
+    session.user = asOwner;
+    await updateDocPage(owner.id, origin.id, { title: `${TITLE} Renombrada` }, { actorId: owner.id });
+    const mine = (await (await pageRoute.GET(req(`http://x/api/docs/pages/${host.id}`), ctx)).json()) as { content: DocsBlock[] };
+    expect(mine.content.find((b) => b.id === 'tb')!.rows![0][1]).toContain(`${TITLE} Renombrada`);
+
+    // Centro de ayuda (público): la página linkeada no está publicada.
+    const article = (await getHelpArticle(owner.id, (await getDocPageRow(host.id))!.slug!))!;
+    const text = JSON.stringify(article.content);
+    expect(text).not.toContain(TITLE);
+    expect(text).toContain('Private page');
+  });
+
   it('centro de ayuda: ni el artículo ni el excerpt muestran el título de una página sin publicar', async () => {
     const { owner, host } = await setup();
     const row = (await getDocPageRow(host.id))!;

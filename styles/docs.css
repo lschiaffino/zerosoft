@@ -627,6 +627,7 @@
    texto y con el papel para el fondo, así sirven igual en claro y en oscuro. */
 .docs-editor,
 .docs-prose,
+.docs-table-format,
 .dbv {
   --docs-c-gray: #8a8780;
   --docs-c-brown: #9f6b53;
@@ -897,6 +898,9 @@
 .docs-table-menu > * { flex-shrink: 0; }
 .docs-table-menu-where { margin: 0; padding: 6px 10px 4px; font-size: 0.75rem; font-weight: 600; color: var(--brand-gray-2); }
 .docs-table-menu-check { display: inline-flex; flex: 0 0 14px; justify-content: center; }
+/* Tabla: el menú de color cuelga de la barra entera (que ya entra en pantalla), no del botón. */
+.docs-table-format .docs-format-menu-wrap { position: static; }
+.docs-table-format .docs-format-menu { left: 0; }
 /* Fondo de celda, fila o columna: el mismo tono de los fondos de bloque, mezclado con el papel (claro y oscuro). */
 .docs-table-bg-scope { display: flex; gap: 2px; padding: 0 6px 4px; }
 .docs-table-bg-scope-item {
@@ -1333,8 +1337,10 @@
 .docs-format-color-a { font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 /* Color de texto en línea (barra de formato): mismos tonos que los bloques. */
 .docs-editable span[data-color]:not([data-color$='_bg']),
+.docs-table-cell span[data-color]:not([data-color$='_bg']),
 .dbv span[data-color]:not([data-color$='_bg']) { color: color-mix(in oklab, var(--docs-c) 82%, var(--ink)); }
 .docs-editable span[data-color$='_bg'],
+.docs-table-cell span[data-color$='_bg'],
 .dbv span[data-color$='_bg'] { background: color-mix(in oklab, var(--docs-c) 18%, var(--bg)); border-radius: 2px; }
 .docs-format-btn {
   display: inline-flex;

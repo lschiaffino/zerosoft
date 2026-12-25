@@ -14,7 +14,7 @@ import { getDb, type DocsPageRow } from './db';
 import { cleanContent, createDocPage, parseBlocks, stringifyBlocks } from './docs';
 import { visibleBlocks } from './docs-visible';
 import { cleanForReaders } from './docs-marks';
-import { pageLinkHref, resolveBlocksPageLinks } from './docs-page-links';
+import { mapLinkHtml, pageLinkHref, resolveBlocksPageLinks } from './docs-page-links';
 import { blockIndent } from './docs-blocks';
 import type { DocsBlock } from './docs-types';
 
@@ -101,12 +101,14 @@ export async function duplicatePublished(source: PublicSource, targetWs: string,
     const blocks = resolveBlocksPageLinks(detachSynced(raw), (id) => {
       const target = created.get(id);
       return target ? { href: pageLinkHref(target), title: null } : null;
-    }).map((b) => {
-      if (!b.content?.includes('data-page')) return b;
-      let content = b.content;
-      for (const [oldId, newId] of created) content = content.split(`data-page="${oldId}"`).join(`data-page="${newId}"`);
-      return { ...b, content };
-    });
+    }).map((b) =>
+      // También en las celdas de una tabla con formato.
+      mapLinkHtml(b, (html) => {
+        let out = html;
+        for (const [oldId, newId] of created) out = out.split(`data-page="${oldId}"`).join(`data-page="${newId}"`);
+        return out;
+      }),
+    );
     const content = stringifyBlocks(cleanContent(blocks.length ? blocks : parseBlocks('[]')));
     await getDb().prepare('UPDATE docs_pages SET content = ? WHERE id = ? AND user_id = ?').run(content, created.get(r.id) ?? '', targetWs);
   }
