@@ -210,7 +210,8 @@ pasa a en curso como con una tarea. El pedido armado desde el issue queda guarda
 persona lo manda al agente con un botón (cuando el agente ya arrancó en su terminal) o lo descarta: no se tipea solo
 en la terminal antes de que el agente esté listo. El PR del workspace lleva `Fixes #n` o el cierre del issue de Track.
 Base: una columna `gh_issue` y una `seed_prompt`; dos escrituras como mucho (al crear y al mandar o descartar el
-pedido). Diferencia con Orca: Orca manda el issue al agente solo al abrir el worktree; acá hace falta un clic.
+pedido). Diferencia con Orca: Orca manda el issue al agente solo al abrir el worktree; acá hacía falta un clic (ya no: ver
+abajo).
 
 ### 2026-12-25: aviso fuera de la página cuando el agente de un workspace te espera
 
@@ -235,6 +236,15 @@ máquina propia; acá el puerto se publica en un subdominio `*.vercel.run` que c
 mientras está prendido. La pestaña lo dice y el botón lo apaga. Base: cero escrituras (el puerto vive en la
 configuración de la VM). Falta: un proxy autenticado para que el link no sea público, modo diseño (elegir un elemento
 y mandárselo al agente) y que el agente levante el dev server solo.
+
+### 2026-12-25: el issue entra solo al agente del workspace
+
+Como en Orca, el agente arranca con el issue como primer mensaje, sin el clic de "Mandar el issue al agente". Al
+armarse la VM, el pedido del issue queda en `/tmp/crew/seed.txt`; la primera sesión de la pestaña de agente lo lee,
+lo borra y arranca `claude "<pedido>"` (o `codex "<pedido>"`), así entra después de la pantalla de confianza o del
+login del agente y nunca pasa por el navegador. La base lo vacía en la misma escritura que marca el workspace como
+listo (cero escrituras de más). Una sesión de agente nueva arranca sin pedido. La barra con el botón queda solo para
+los workspaces creados antes, que todavía lo tienen guardado.
 
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 

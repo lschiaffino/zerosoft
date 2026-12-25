@@ -481,11 +481,13 @@ export function workspaceEnvFile(env: Record<string, string>): string {
  * sigue en algún lado), rama propia, el agente instalado y el entorno del repo preparado. Vuelve con la VM lista.
  */
 export async function startWorkspaceVm(
-  ws: { id: string; repo: string; baseBranch: string; branch: string; agent: CrewAgent | 'shell'; setup?: string },
+  ws: { id: string; repo: string; baseBranch: string; branch: string; agent: CrewAgent | 'shell'; setup?: string; seed?: string },
   githubToken: string,
   keys: ModelKeys = {},
 ): Promise<WorkspaceVm> {
+  const seed = ws.agent === 'shell' ? '' : (ws.seed ?? '').trim();
   if (crewFake()) {
+    if (seed) (await import('./term-fake')).fakeSeed(ws.id, seed);
     // Un momento "creando" para que se vea la fila de progreso, como con una VM de verdad.
     await new Promise((r) => setTimeout(r, 1200));
     return { sandboxName: `fake-ws-${ws.id}`, baseSha: 'f'.repeat(40) };
@@ -521,6 +523,7 @@ export async function startWorkspaceVm(
       { path: `${CREW_DIR}/agent.env`, content: Buffer.from(workspaceEnvFile(workspaceAgentEnv(ws.agent, keys))) },
       { path: `${CREW_DIR}/collect.cjs`, content: Buffer.from(COLLECT_SCRIPT) },
       ...(ws.setup?.trim() ? [{ path: `${CREW_DIR}/setup.sh`, content: Buffer.from(`${ws.setup.trim()}\n`) }] : []),
+      ...(seed ? [{ path: `${CREW_DIR}/seed.txt`, content: Buffer.from(seed) }] : []),
     ]);
     // tmux: cada pestaña es una sesión que sobrevive a que se corte la conexión (reconectar la retoma).
     const tmux = await sbx.runCommand({ cmd: 'dnf', args: ['install', '-y', '-q', 'tmux'], sudo: true });
@@ -647,7 +650,10 @@ export async function deleteWorkspaceVm(sandboxName: string): Promise<void> {
 export function ptyCommand(tab: string, kind: 'agent' | 'terminal', agent: string): string[] {
   if (!/^[a-z][a-z0-9]{1,39}$/.test(tab)) throw new CrewError('invalid_input', 400);
   const bin = agent === 'codex' ? `${TOOLS_DIR}/node_modules/.bin/codex` : `${TOOLS_DIR}/node_modules/.bin/claude`;
-  const inner = kind === 'agent' && agent !== 'shell' ? `${bin}; exec bash -l` : 'bash -l';
+  // El pedido del issue (si el workspace salió de uno) entra como primer mensaje de la primera sesión del agente que
+  // arranca, y el archivo se borra: una sola vez, sin pasar por el navegador.
+  const seed = `${CREW_DIR}/seed.txt`;
+  const inner = kind === 'agent' && agent !== 'shell' ? `p=$(cat ${seed} 2>/dev/null); rm -f ${seed}; if [ -n "$p" ]; then ${bin} "$p"; else ${bin}; fi; exec bash -l` : 'bash -l';
   // Las variables del agente (solo la clave propia del workspace) se cargan en la sesión; nada viaja en el pedido.
   const script = `set -a; [ -f ${CREW_DIR}/agent.env ] && . ${CREW_DIR}/agent.env; set +a; cd ${REPO_DIR}; exec tmux new-session -A -s ${tab} ${shellQuote(inner)}`;
   return ['bash', '-lc', script];
