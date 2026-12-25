@@ -12,7 +12,8 @@ import { ensureTicketPipelines, getTicket } from '@/lib/crm-tickets';
 import { listTimeline, parseCustom } from '@/lib/crm';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { ownerOptions } from '@/lib/crm-owners';
-import { withActivityFiles } from '@/lib/crm-files';
+import { listRecordFiles, toView, withActivityFiles } from '@/lib/crm-files';
+import FilesPanel from '@/components/crm/FilesPanel';
 import LocalDate from '@/components/ui/LocalDate';
 import RecordMoreMenu from '@/components/crm/RecordMoreMenu';
 import RecordTitle from '@/components/crm/RecordTitle';
@@ -44,7 +45,7 @@ import { lockFields } from '@/lib/crm-record-access-shared';
 
 export const dynamic = 'force-dynamic';
 
-/** Un ticket no manda emails desde su timeline (todavía): las acciones rápidas son las demás. */
+/** Un ticket sin un contacto con dirección no tiene a quién escribirle: las acciones rápidas son las demás. */
 const TICKET_QUICK: readonly ComposeType[] = COMPOSE_TYPES.filter((x) => x !== 'email');
 
 /**
@@ -68,7 +69,7 @@ export default async function TicketPage(props: {
   const viewer = sessionFieldViewer(user);
   const db = getDb();
   const chatReader = await sessionChatReader(user, locale);
-  const [pipelines, owners, access, rawTimeline, contacts, companies, timeZone, writeAccess, ticketContacts] = await Promise.all([
+  const [pipelines, owners, access, rawTimeline, contacts, companies, timeZone, writeAccess, ticketContacts, ticketFiles] = await Promise.all([
     ensureTicketPipelines(user.id),
     ownerOptions(user),
     fieldAccessFor(viewer, 'tickets'),
@@ -84,6 +85,8 @@ export default async function TicketPage(props: {
     recordWriteAccess(sessionViewer(user), 'ticket', ticket.id),
     // Todos los contactos del ticket (el principal y los demás), solo los que la persona ve.
     listTicketContacts(user.id, ticket.id, scope ?? undefined),
+    // Los archivos del ticket (los que el email del ticket adjunta).
+    listRecordFiles(user.id, 'ticket', ticket.id),
   ]);
   // Email desde el ticket: a su contacto principal si tiene dirección, o al primero que la tenga. Sin ninguno, no hay Email.
   const ticketEmail = (ticketContacts.contacts.find((c) => c.primary && c.email) ?? ticketContacts.contacts.find((c) => c.email))?.email ?? '';
@@ -319,6 +322,9 @@ export default async function TicketPage(props: {
           full={dealFull}
           testId="ticket-assoc-deal"
         />
+      </RecordCard>
+      <RecordCard id="ticket.files" label={t('files.title')} count={ticketFiles.length}>
+        <FilesPanel endpoint={`${endpoint}/files`} files={ticketFiles.map(toView)} readOnly={!writeAccess.edit} />
       </RecordCard>
       <RecordCard id="ticket.workflows" label={t('workflows.recordCard.title')} count={workflowEnrollments.length}>
         <RecordWorkflows enrollments={workflowEnrollments} canEdit={isWorkspaceAdmin(user)} />

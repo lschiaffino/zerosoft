@@ -1920,8 +1920,7 @@
     "attachments_too_large": "The attached files add up to more than 15 MB.",
     "attachment_not_found": "One of the attached files is no longer in this record. Remove it and attach it again.",
     "attachment_unavailable": "One of the attached files could not be read. Try again.",
-    "too_many_contacts": "This ticket already has the most contacts it can have (50).",
-    "ticket_email_unsupported": "Emails from a ticket cannot be scheduled or carry attachments yet. Send it now, without files."
+    "too_many_contacts": "This ticket already has the most contacts it can have (50)."
   },
   "filters": {
     "advanced": "Advanced filters",
