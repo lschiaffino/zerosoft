@@ -95,7 +95,7 @@ test('la ficha del ticket suma contactos, cambia el principal y quita uno; el ti
   await expect(page.locator(`a[href$="/app/crm/tickets/${s.ticket}"]`).first()).toBeVisible();
 });
 
-test('la API de contactos del ticket: agregar, principal, quitar, y lo que no existe', async ({ request, playwright, baseURL }) => {
+test('la API de contactos del ticket: agregar, principal, quitar, y lo que no existe', async ({ request, browser, baseURL }) => {
   const tag = uid();
   const s = await seed(request, tag);
   const url = `/api/crm/tickets/${s.ticket}/contacts`;
@@ -112,14 +112,18 @@ test('la API de contactos del ticket: agregar, principal, quitar, y lo que no ex
   expect((await request.delete(`${url}?contactId=${s.caro}`)).status()).toBe(404);
   const after = await ok<Contacts>(request.delete(`${url}?contactId=${s.beto}`));
   expect(after.contacts.map((c) => [c.id, c.primary])).toEqual([[s.ana, true]]);
-  // Sin sesión, nada.
-  const anon = await playwright.request.newContext({ baseURL });
+  // Otro workspace no ve ni toca los contactos de este ticket.
+  const other = await browser.newContext({ baseURL: baseURL! });
+  await other.addCookies([{ name: 'zs_e2e_as', value: `other-${tag}@crm-ticket-contacts-e2e.test`, url: baseURL! }]);
   try {
-    expect((await anon.get(url)).status()).toBe(401);
-    expect((await anon.post(url, { data: { contactId: s.ana } })).status()).toBe(401);
+    await ok(other.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: `Other ${tag}`, locale: 'en', apps: ['crm'] } }));
+    expect((await other.request.get(url)).status()).toBe(404);
+    expect((await other.request.post(url, { data: { contactId: s.ana } })).status()).toBe(404);
+    expect((await other.request.delete(`${url}?contactId=${s.ana}`)).status()).toBe(404);
   } finally {
-    await anon.dispose();
+    await other.close();
   }
+  expect((await ok<Contacts>(request.get(url))).contacts.map((c) => c.id)).toEqual([s.ana]);
 });
 
 test('la tarjeta con varios contactos en los cinco aspectos a 390: nada se sale y lo que se toca mide 40px', async ({ browser, baseURL }) => {
