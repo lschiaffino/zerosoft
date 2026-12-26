@@ -130,7 +130,7 @@ export default function EmailThread({
           </button>
         )}
         {onReply && (
-          <button type="button" className="link-btn" onClick={() => onReply(thread)}>
+          <button type="button" className="link-btn" onClick={() => onReply(thread)} data-testid="email-reply">
             {t('email.reply')}
           </button>
         )}
