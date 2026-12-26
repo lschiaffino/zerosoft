@@ -32,7 +32,7 @@ async function noHorizontalScroll(page: Page) {
 /** Gold (un deal grande y uno chico, tier Gold, con un lead) y Silver (dos deals grandes, tier Silver). */
 async function seed(request: APIRequestContext, tag: string) {
   const field = `tier_${tag}`;
-  await ok(request.post('/api/crm/custom-fields', { data: { entity: 'companies', name: field, label: `Tier ${tag}`, type: 'select', options: ['Gold', 'Silver'] } }));
+  await ok(request.post('/api/crm/custom-fields', { data: { entity: 'companies', name: field, label: `Tier ${tag}`, type: 'select', options: ['Gold', 'Silver'] } }), 201);
   const gold = await ok<{ id: string }>(request.post('/api/crm/companies', { data: { name: `Gold ${tag}`, custom: { [field]: 'Gold' } } }), 201);
   const silver = await ok<{ id: string }>(request.post('/api/crm/companies', { data: { name: `Silver ${tag}`, custom: { [field]: 'Silver' } } }), 201);
   const ana = await ok<{ id: string }>(request.post('/api/crm/contacts', { data: { firstName: 'Ana', lastName: `More${tag}`, companyId: gold.id } }), 201);
@@ -47,7 +47,7 @@ async function seed(request: APIRequestContext, tag: string) {
   ] as const) {
     await ok(request.post('/api/crm/deals', { data: { name, amount, pipelineId: pipeline.id, stageId: stage.id, companyId, contactIds: [contactId] } }), 201);
   }
-  await ok(request.post('/api/crm/leads', { data: { name: `Inbound ${tag}`, contactId: ana.id, companyId: gold.id } }));
+  await ok(request.post('/api/crm/leads', { data: { name: `Inbound ${tag}`, contactId: ana.id, companyId: gold.id } }), 201);
   return { field, gold, silver };
 }
 
