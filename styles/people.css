@@ -943,3 +943,31 @@ td.ppl-ellipsis {
   width: auto;
   margin-top: var(--s-1, 4px);
 }
+
+/* Higiene de datos */
+.ppl-hygiene {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ppl-hygiene li {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) auto minmax(0, 3fr);
+  gap: 10px;
+  align-items: baseline;
+}
+.ppl-hygiene-people {
+  overflow-wrap: anywhere;
+  color: var(--text-secondary, inherit);
+}
+@media (max-width: 600px) {
+  .ppl-hygiene li {
+    grid-template-columns: 1fr auto;
+  }
+  .ppl-hygiene-people {
+    grid-column: 1 / -1;
+  }
+}
