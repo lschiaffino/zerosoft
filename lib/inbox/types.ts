@@ -581,6 +581,7 @@ export const SHORTCUTS: ReadonlyArray<{ keys: string; id: string }> = [
   { keys: ';', id: 'snippet' },
   { keys: '/', id: 'commands' },
   { keys: '⌘Enter', id: 'send' },
+  { keys: '⌘⌥Enter', id: 'sendDone' },
   { keys: 'z', id: 'undo' },
   { keys: '?', id: 'help' },
 ];

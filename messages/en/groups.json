@@ -167,6 +167,7 @@
     "summaryBusy": "Reading the conversation...",
     "close": "Close",
     "reopen": "Reopen",
+    "sentClosed": "Sent and closed",
     "details": "Details",
     "flaggedBanner": "A customer message has waited longer than your limit.",
     "waitingBanner": "Waiting for a reply.",
@@ -2100,6 +2101,8 @@
       "archive": "Archive or unarchive",
       "mute": "Mute or unmute",
       "editLast": "Edit your last message (with the message field empty)",
+      "sendDone": "Send and close the chat",
+      "sendDoneInbox": "Send and mark the chat done",
       "mac": "On a Mac, Ctrl+Option or Cmd+Ctrl."
     },
     "readMore": "Read more",

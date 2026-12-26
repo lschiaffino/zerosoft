@@ -396,6 +396,7 @@
       "snippet": "Inserir um snippet",
       "commands": "Comandos, enquanto você escreve uma mensagem",
       "send": "Enviar",
+      "sendDone": "Enviar e marcar como feito (e-mail e WhatsApp)",
       "undo": "Desfazer a última ação",
       "help": "Ver atalhos"
     }
