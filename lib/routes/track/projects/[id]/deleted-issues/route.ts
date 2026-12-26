@@ -45,7 +45,7 @@ export async function POST(req: NextRequest, props: Props) {
   const restored = await restoreDeletedIssue(r.project.id, issue.id);
   if (!restored) return notFound();
   await recordAudit({
-    workspaceId: r.project.team_id ?? r.project.owner_id,
+    workspaceId: r.project.team_id ?? r.project.owner_id ?? '',
     actorId: r.ctx.actorId,
     action: 'issue.restored',
     entityType: 'issue',

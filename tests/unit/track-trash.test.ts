@@ -23,11 +23,17 @@ vi.mock('@/lib/session', () => ({
 
 const route = await import('@/lib/routes/track/projects/[id]/deleted-issues/route');
 const props = (id: string) => ({ params: Promise.resolve({ id }) });
-const list = (id: string) => route.GET(new NextRequest(`http://x/api/track/projects/${id}/deleted-issues`), props(id));
+/** Los handlers siempre contestan; el tipo deja pasar undefined por cómo se arma `load`. */
+async function res(p: Promise<Response | undefined>): Promise<Response> {
+  const r = await p;
+  if (!r) throw new Error('sin respuesta');
+  return r;
+}
+const list = (id: string) => res(route.GET(new NextRequest(`http://x/api/track/projects/${id}/deleted-issues`), props(id)));
 const restore = (id: string, issueId: string) =>
-  route.POST(new NextRequest(`http://x/api/track/projects/${id}/deleted-issues`, { method: 'POST', body: JSON.stringify({ issueId }) }), props(id));
+  res(route.POST(new NextRequest(`http://x/api/track/projects/${id}/deleted-issues`, { method: 'POST', body: JSON.stringify({ issueId }) }), props(id)));
 const purge = (id: string, issueId: string) =>
-  route.DELETE(new NextRequest(`http://x/api/track/projects/${id}/deleted-issues?issueId=${issueId}`, { method: 'DELETE' }), props(id));
+  res(route.DELETE(new NextRequest(`http://x/api/track/projects/${id}/deleted-issues?issueId=${issueId}`, { method: 'DELETE' }), props(id)));
 const uid = () => crypto.randomUUID().slice(0, 6);
 const DAY = 86_400_000;
 
@@ -99,9 +105,9 @@ describe('Track: borrar manda a la papelera', () => {
   it('la papelera lista un renglón por borrado, con sus sub-issues, y restaurar los trae de vuelta con sus comentarios', async () => {
     const s = await setup();
     await deleteIssueTree(s.parent.id);
-    const res = await list(s.open.id);
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { rows: Array<{ id: string; sub_issues: number; deleted_by_name: string | null; purge_at: string; deleted_at: string }>; total: number; days: number };
+    const listed = await list(s.open.id);
+    expect(listed.status).toBe(200);
+    const body = (await listed.json()) as { rows: Array<{ id: string; sub_issues: number; deleted_by_name: string | null; purge_at: string; deleted_at: string }>; total: number; days: number };
     expect(body.days).toBe(TRASH_DAYS);
     expect(body.total).toBe(1);
     expect(body.rows.map((r) => r.id)).toEqual([s.parent.id]);
@@ -139,9 +145,9 @@ describe('Track: borrar manda a la papelera', () => {
     expect((await purge(s.open.id, s.parent.id)).status).toBe(403);
     expect(await exists(s.parent.id)).toBe(true);
     s.as(s.admin, 'admin');
-    const res = await purge(s.open.id, s.parent.id);
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as { purged: number }).purged).toBe(2);
+    const gone = await purge(s.open.id, s.parent.id);
+    expect(gone.status).toBe(200);
+    expect(((await gone.json()) as { purged: number }).purged).toBe(2);
     expect(await exists(s.parent.id)).toBe(false);
     expect(await exists(s.child.id)).toBe(false);
     expect(await exists(s.other.id)).toBe(true);
@@ -161,9 +167,9 @@ describe('Track: quién ve la papelera', () => {
     expect((await restore(s.open.id, s.parent.id)).status).toBe(401);
     expect((await purge(s.open.id, s.parent.id)).status).toBe(401);
     s.as(s.outsider, 'owner', s.otherTeam);
-    const res = await list(s.open.id);
-    expect(res.status).toBe(404);
-    expect(JSON.stringify(await res.json())).not.toContain(s.parent.title);
+    const denied = await list(s.open.id);
+    expect(denied.status).toBe(404);
+    expect(JSON.stringify(await denied.json())).not.toContain(s.parent.title);
     expect((await restore(s.open.id, s.parent.id)).status).toBe(404);
     expect((await purge(s.open.id, s.parent.id)).status).toBe(404);
     expect(await deletedAt(s.parent.id)).toBeTruthy();
@@ -174,9 +180,9 @@ describe('Track: quién ve la papelera', () => {
     await deleteIssueTree(s.hidden.id);
     for (const [who, role] of [[s.admin, 'admin'], [s.member, 'member']] as const) {
       s.as(who, role);
-      const res = await list(s.secret.id);
-      expect(res.status).toBe(404);
-      expect(JSON.stringify(await res.json())).not.toContain(s.hidden.title);
+      const denied = await list(s.secret.id);
+      expect(denied.status).toBe(404);
+      expect(JSON.stringify(await denied.json())).not.toContain(s.hidden.title);
       expect((await restore(s.secret.id, s.hidden.id)).status).toBe(404);
       expect((await purge(s.secret.id, s.hidden.id)).status).toBe(404);
       // Tampoco pidiéndolo por un team que sí ve.
