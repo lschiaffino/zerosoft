@@ -16,7 +16,7 @@ import {
 } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
-import { escapeHtml, TRACK_MARKDOWN_MAX } from '@/lib/track-markdown';
+import { escapeHtml, TEXT_COLORS, TRACK_MARKDOWN_MAX } from '@/lib/track-markdown';
 import {
   blockRuleFor,
   inlineRuleFor,
@@ -83,6 +83,8 @@ interface RichEditorProps {
   issueRefs?: boolean;
   /** Barra de formato fija (negrita, cursiva, listas, link, mención), como el editor de notas de HubSpot. */
   toolbar?: boolean;
+  /** Con la barra fija: suma color y tamaño de texto (emails, firma y notas del CRM). Por defecto no. */
+  textStyle?: boolean;
   /**
    * Links `[[` a páginas de Docs: busca por título y ofrece crear una nueva.
    * Por defecto, igual que `issueRefs` (en Track sí, fuera de Track no).
@@ -181,6 +183,7 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     onComment,
     issueRefs = true,
     toolbar: fixedToolbar = false,
+    textStyle = false,
     docLinks = issueRefs,
     onCreateDoc,
   },
@@ -214,6 +217,17 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
   const [toolbar, setToolbar] = useState<{ top: number; left: number } | null>(null);
   const [linkInput, setLinkInput] = useState<{ range: Range; value: string } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [styleMenu, setStyleMenu] = useState<'color' | 'size' | null>(null);
+  const styleRef = useRef<HTMLSpanElement>(null);
+  // El menú de color o de tamaño se cierra al tocar afuera.
+  useEffect(() => {
+    if (!styleMenu) return;
+    const onDown = (e: PointerEvent) => {
+      if (!styleRef.current?.contains(e.target as Node)) setStyleMenu(null);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [styleMenu]);
   const [tooLong, setTooLong] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const menuId = `rte-${useId().replace(/:/g, '')}`;
@@ -861,6 +875,42 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     emit();
   }
 
+  /**
+   * Color o tamaño del texto elegido (dentro de un mismo párrafo). `null` vuelve al de siempre: si la selección
+   * está dentro de un tramo con ese estilo, se lo saca al tramo entero.
+   */
+  function applyTextStyle(kind: 'color' | 'size', value: string | null) {
+    setStyleMenu(null);
+    const root = rootRef.current;
+    const r = caretRange();
+    if (!root || !r || r.collapsed || !root.contains(r.commonAncestorContainer)) return;
+    const name = kind === 'color' ? 'data-color' : 'data-size';
+    const restyle = (el: Element) => {
+      el.removeAttribute(name);
+      const color = el.getAttribute('data-color');
+      const size = el.getAttribute('data-size');
+      if (!color && !size) el.replaceWith(...Array.from(el.childNodes));
+      else el.className = [color ? `md-color-${color}` : '', size ? `md-size-${size}` : ''].filter(Boolean).join(' ');
+    };
+    const frag = r.cloneContents();
+    if (frag.querySelector('p, div, li, h1, h2, h3, h4, h5, h6, pre, blockquote, ul, ol, table, hr')) return;
+    root.focus();
+    const start = r.startContainer.nodeType === 1 ? (r.startContainer as Element) : r.startContainer.parentElement;
+    const around = start?.closest(`span[${name}]`);
+    if (!value && around && root.contains(around)) {
+      restyle(around);
+      emit();
+      return;
+    }
+    const holder = document.createElement('div');
+    holder.appendChild(frag);
+    holder.querySelectorAll(`span[${name}]`).forEach(restyle);
+    const html = holder.innerHTML;
+    if (!html) return;
+    exec('insertHTML', value ? `<span ${name}="${value}" class="md-${kind}-${value}">${html}</span>` : html);
+    emit();
+  }
+
   function applyLink() {
     if (!linkInput) return;
     const url = linkInput.value.trim();
@@ -1024,6 +1074,13 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     }
     const mod = e.metaKey || e.ctrlKey;
     const block = currentBlock();
+    if (e.key === 'Escape' && styleMenu) {
+      // Con el menú de color o tamaño abierto, Esc cierra el menú y nada más.
+      e.preventDefault();
+      e.stopPropagation();
+      setStyleMenu(null);
+      return;
+    }
     if (e.key === 'Escape') {
       e.stopPropagation();
       if (onEscape) {
@@ -1335,6 +1392,7 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
         const next = e.relatedTarget as Node | null;
         if (next && wrapRef.current?.contains(next)) return;
         setTrigger(null);
+        setStyleMenu(null);
         if (!linkInput) setToolbar(null);
         onBlur?.();
       }}
@@ -1366,6 +1424,58 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
               <TrackIcon name={icon} size={14} />
             </button>
           ))}
+          {textStyle && (
+            <span
+              className="track-rte-style"
+              ref={styleRef}
+              onKeyDown={(e) => {
+                if (e.key !== 'Escape' || !styleMenu) return;
+                e.preventDefault();
+                e.stopPropagation();
+                setStyleMenu(null);
+                rootRef.current?.focus();
+              }}
+            >
+              {(['color', 'size'] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className="btn btn-ghost btn-sm btn-icon"
+                  aria-label={te(kind === 'color' ? 'textColor' : 'textSize')}
+                  title={te(kind === 'color' ? 'textColor' : 'textSize')}
+                  aria-haspopup="menu"
+                  aria-expanded={styleMenu === kind}
+                  data-format={kind === 'color' ? 'textColor' : 'textSize'}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setStyleMenu(styleMenu === kind ? null : kind)}
+                >
+                  <span aria-hidden="true" className={`track-rte-glyph track-rte-glyph-${kind}`}>
+                    {kind === 'color' ? 'A' : 'Aa'}
+                  </span>
+                </button>
+              ))}
+              {styleMenu && (
+                <div className="track-rte-stylemenu" role="menu" aria-label={te(styleMenu === 'color' ? 'textColor' : 'textSize')} data-testid="rte-style-menu">
+                  {(styleMenu === 'color' ? [null, ...TEXT_COLORS] : (['small', null, 'large'] as const)).map((value) => (
+                    <button
+                      key={value ?? 'default'}
+                      type="button"
+                      role="menuitem"
+                      className="track-rte-styleitem"
+                      data-value={value ?? 'default'}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyTextStyle(styleMenu, value)}
+                    >
+                      {styleMenu === 'color' && <span aria-hidden="true" className={`track-rte-swatch${value ? ` md-color-${value}` : ''}`} />}
+                      <span className={styleMenu === 'size' && value ? `md-size-${value}` : undefined}>
+                        {te(styleMenu === 'color' ? `colors.${value ?? 'default'}` : `sizes.${value ?? 'normal'}`)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </span>
+          )}
           {linkInput && !toolbar && (
             <input
               className="input track-rte-link"
