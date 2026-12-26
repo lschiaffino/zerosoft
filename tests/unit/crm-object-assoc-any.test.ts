@@ -28,6 +28,7 @@ vi.mock('@/lib/session', () => ({
 }));
 
 const linksRoute = await import('@/lib/routes/crm/records/[id]/links/route');
+const actions = await import('@/components/crm/objectActions');
 
 beforeEach(() => {
   session.user = null;
@@ -134,6 +135,20 @@ describe('registros de objetos propios asociados con cualquier objeto', () => {
     res = await linksRoute.DELETE(send('DELETE', { entity: 'record', entityId: s.car.id }), ctx({ id: s.wheel.id }));
     expect(res.status).toBe(204);
     expect((await recordLinks(s.owner.id, s.car.id)).records).toEqual([]);
+  });
+
+  it('acciones de la ficha: asociar desde un registro o un lead, y nunca consigo mismo', async () => {
+    const s = await setup();
+    const lead = await createLead(s.owner.id, { name: 'Lead C', ownerId: s.owner.id });
+    actAs(s.owner, s.owner);
+    // La tarjeta de un objeto en la ficha de otro registro (RelatedObjectRecords con entity "record").
+    expect(await actions.linkFromEntity('record', s.car.id, s.wheel.id)).toBeUndefined();
+    expect((await recordLinks(s.owner.id, s.car.id)).records.map((r) => r.name)).toEqual(['Wheel']);
+    expect(await actions.linkFromEntity('lead', lead.id, s.van.id)).toBeUndefined();
+    expect((await recordsLinkedTo(s.owner.id, 'lead', lead.id)).map((r) => r.id)).toEqual([s.van.id]);
+    await actions.unlinkFromEntity('record', s.car.id, s.wheel.id);
+    expect((await recordLinks(s.owner.id, s.car.id)).records).toEqual([]);
+    expect(await actions.linkObjectRecord(s.car.id, 'record', s.car.id)).toEqual({ error: 'invalid_record' });
   });
 
   it('papelera: al borrar un registro sus pares desaparecen y vuelven al restaurarlo', async () => {
