@@ -1750,7 +1750,8 @@
       "companies": "Las empresas se cruzan por dominio. Una columna de empresa madre la vincula a una empresa que ya exista.",
       "deals": "El pipeline y la etapa se buscan por nombre (si no, el primer pipeline y su primera etapa). Las empresas se vinculan o se crean; los contactos se buscan por email y se crean si faltan.",
       "tickets": "Cada fila crea un ticket; con Record ID actualiza ese ticket. El pipeline se busca por nombre y la etapa por nombre dentro de él (si no, su primera etapa abierta), y la prioridad y la fuente por nombre. El contacto se busca por email y se crea si falta; la empresa se vincula o se crea.",
-      "activities": "Cada fila crea una nota, llamada, reunión, tarea o email (según la columna de tipo, o una nota si no hay); un Record ID actualiza esa actividad. Se asocia a un contacto (Record ID o email), una empresa (Record ID, dominio o nombre) y un deal (Record ID o nombre) que ya existen. Una fila sin ninguno se saltea, salvo las tareas. La fecha es cuándo pasó, cuándo empieza la reunión o cuándo vence la tarea."
+      "activities": "Cada fila crea una nota, llamada, reunión, tarea o email (según la columna de tipo, o una nota si no hay); un Record ID actualiza esa actividad. Se asocia a un contacto (Record ID o email), una empresa (Record ID, dominio o nombre) y un deal (Record ID o nombre) que ya existen. Una fila sin ninguno se saltea, salvo las tareas. La fecha es cuándo pasó, cuándo empieza la reunión o cuándo vence la tarea.",
+      "multi": "Asigná cada columna a una propiedad de contacto, empresa o deal. Cada fila crea o actualiza esos registros y los asocia: el contacto y el deal con la empresa de la fila, y el deal con el contacto de la fila. Los contactos se cruzan por email, las empresas por dominio o nombre y los deals por nombre. Cada objeto queda como su propio import en el historial."
     },
     "stepsLabel": "Pasos de la importación",
     "presets": {
@@ -1773,6 +1774,9 @@
     },
     "matchBy": "Encontrar registros existentes por",
     "matchHint": "Una columna de Record ID siempre gana. Las filas sin este valor usan la coincidencia de siempre.",
+    "entityMulti": "Varios objetos (contactos, empresas y deals)",
+    "multiField": "{object}: {field}",
+    "objectCounts": "{created} creados, {updated} actualizados, {skipped} salteados",
     "matchDefault": {
       "contacts": "Email",
       "companies": "Dominio de la empresa",

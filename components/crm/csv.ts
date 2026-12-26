@@ -930,3 +930,89 @@ export function mappingToObject(headers: string[], mapping: string[]): Record<st
   });
   return out;
 }
+
+// ---------- Varios objetos en un archivo ----------
+
+/** Los objetos del import de varios objetos (lib/crm-import-multi.ts). */
+export const MULTI_IMPORT_OBJECTS = ['contacts', 'companies', 'deals'] as const;
+export type MultiImportObject = (typeof MULTI_IMPORT_OBJECTS)[number];
+
+/** Prefijo de cada objeto en el mapeo: `contact.email`, `company.domain`, `deal.custom.x`. */
+export const MULTI_IMPORT_PREFIX: Record<MultiImportObject, string> = { contacts: 'contact.', companies: 'company.', deals: 'deal.' };
+
+/** Columnas de vínculo que arma cada fila (el contacto y el deal van a la empresa y al contacto de la fila). */
+const MULTI_LINK: Record<MultiImportObject, ReadonlySet<string>> = {
+  contacts: new Set(['companyName', 'companyDomain']),
+  companies: new Set(),
+  deals: new Set(['companyName', 'companyDomain', 'contactEmail']),
+};
+
+/** Campos destino de un objeto en el import de varios objetos (con su prefijo), sin las columnas de vínculo. */
+export function multiImportTargets(object: MultiImportObject, customFields: MappableCustomField[] = []): string[] {
+  const prefix = MULTI_IMPORT_PREFIX[object];
+  return importTargets(object, customFields)
+    .filter((f) => !MULTI_LINK[object].has(f))
+    .map((f) => `${prefix}${f}`);
+}
+
+/** De `deal.custom.x` → { object: 'deals', field: 'custom.x' }; null si no es de ningún objeto. */
+export function splitMultiTarget(target: string): { object: MultiImportObject; field: string } | null {
+  for (const object of MULTI_IMPORT_OBJECTS) {
+    const prefix = MULTI_IMPORT_PREFIX[object];
+    if (target.startsWith(prefix)) return { object, field: target.slice(prefix.length) };
+  }
+  return null;
+}
+
+/**
+ * Auto-mapeo del import de varios objetos: cada columna va al objeto que nombra
+ * ("Deal Name", "Company Domain Name", "Deal owner"); si no nombra ninguno, al
+ * primero que la reconoce (contacto, empresa, deal). El nombre o el dominio de
+ * la empresa desde un contacto o un deal es la empresa de la fila. Reconoce los
+ * encabezados de los exports de HubSpot. Cada destino se usa una sola vez.
+ */
+export function guessMultiMapping(headers: string[], customFields: Partial<Record<MultiImportObject, MappableCustomField[]>> = {}): string[] {
+  const guesses: Record<MultiImportObject, string[]> = {
+    contacts: presetColumnsMapping('hubspot', headers, 'contacts', customFields.contacts ?? []),
+    companies: presetColumnsMapping('hubspot', headers, 'companies', customFields.companies ?? []),
+    deals: presetColumnsMapping('hubspot', headers, 'deals', customFields.deals ?? []),
+  };
+  const used = new Set<string>();
+  return headers.map((h, i) => {
+    const norm = normHeader(h);
+    const named: MultiImportObject[] = norm.includes('deal')
+      ? ['deals']
+      : norm.includes('company') || norm.includes('empresa')
+        ? ['companies']
+        : norm.includes('contact')
+          ? ['contacts']
+          : [];
+    const order: MultiImportObject[] = [...named, ...MULTI_IMPORT_OBJECTS.filter((o) => !named.includes(o))];
+    for (const object of order) {
+      const field = guesses[object][i];
+      if (!field) continue;
+      let target = '';
+      if (object !== 'companies' && (field === 'companyName' || field === 'companyDomain')) {
+        target = field === 'companyName' ? 'company.name' : 'company.domain';
+      } else if (!MULTI_LINK[object].has(field)) {
+        target = `${MULTI_IMPORT_PREFIX[object]}${field}`;
+      }
+      if (!target || used.has(target)) continue;
+      used.add(target);
+      return target;
+    }
+    return '';
+  });
+}
+
+/** Una fila mapeada del import de varios objetos, lista para mandar: finalizeRow por objeto, con su prefijo. */
+export function finalizeMultiRow(row: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const object of MULTI_IMPORT_OBJECTS) {
+    const prefix = MULTI_IMPORT_PREFIX[object];
+    const own: Record<string, string> = {};
+    for (const [k, v] of Object.entries(row)) if (k.startsWith(prefix)) own[k.slice(prefix.length)] = v;
+    for (const [k, v] of Object.entries(finalizeRow(own))) out[`${prefix}${k}`] = v;
+  }
+  return out;
+}

@@ -7,9 +7,13 @@ import type { ImportResult } from '@/lib/crm';
 import {
   CSV_PRESETS,
   CUSTOM_PREFIX,
+  MULTI_IMPORT_OBJECTS,
+  finalizeMultiRow,
   finalizeRow,
   guessMapping,
+  guessMultiMapping,
   importTargets,
+  multiImportTargets,
   mappingToObject,
   parseCsv,
   presetColumnsMapping,
@@ -17,6 +21,8 @@ import {
   type CsvPreset,
   type ImportEntity as Entity,
   type MappableCustomField,
+  type MultiImportObject,
+  splitMultiTarget,
 } from './csv';
 import { IMPORT_DONE_EVENT } from './import-events';
 import type { XlsxBook, XlsxError } from '@/lib/crm-xlsx';
@@ -33,6 +39,12 @@ interface SavedPreset {
   mapping: Record<string, string>;
 }
 
+/** Objeto del import: uno, o varios en un archivo (contactos, empresas y deals; lib/crm-import-multi.ts). */
+type PanelEntity = Entity | 'multi';
+
+/** Lo que trae la respuesta de un import de varios objetos, por objeto. */
+type ObjectCounts = Partial<Record<MultiImportObject, { total: number; created: number; updated: number; skipped: number; errors: number }>>;
+
 /** Preset de mapeo elegido: auto-detect, el export de otro CRM o uno guardado (id). */
 type PresetChoice = 'auto' | CsvPreset | string;
 
@@ -42,7 +54,8 @@ export default function ImportPanel() {
   const router = useRouter();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [entity, setEntity] = useState<Entity>('contacts');
+  const [entity, setEntity] = useState<PanelEntity>('contacts');
+  const multi = entity === 'multi';
   const [raw, setRaw] = useState('');
   const [fileName, setFileName] = useState('');
   const [headers, setHeaders] = useState<string[]>([]);
@@ -51,10 +64,12 @@ export default function ImportPanel() {
   const [mode, setMode] = useState<'skip' | 'update'>('skip');
   // Propiedad única que encuentra el registro a actualizar ('' = la clave de siempre).
   const [matchField, setMatchField] = useState('');
-  const [result, setResult] = useState<ImportResult | null>(null);
+  const [result, setResult] = useState<(ImportResult & { objects?: ObjectCounts }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [customFields, setCustomFields] = useState<MappableCustomField[]>([]);
+  // Varios objetos: las propiedades propias de cada uno.
+  const [multiCustom, setMultiCustom] = useState<Partial<Record<MultiImportObject, MappableCustomField[]>>>({});
   const [presets, setPresets] = useState<SavedPreset[]>([]);
   const [preset, setPreset] = useState<PresetChoice>('auto');
   const [presetName, setPresetName] = useState('');
@@ -70,19 +85,31 @@ export default function ImportPanel() {
   // Custom fields y presets guardados de la entidad elegida.
   useEffect(() => {
     let cancelled = false;
+    // Solo las que la persona edita: las de solo lectura y las calculadas no se importan.
+    const editable = (object: Entity): Promise<MappableCustomField[]> =>
+      fetch(`/api/crm/custom-fields?entity=${object}`)
+        .then((r) => (r.ok ? r.json() : { rows: [] }))
+        .then((d: { rows: Array<{ name: string; label: string; type?: string; is_unique?: number; access?: string }> }) =>
+          d.rows
+            .filter((f) => !f.access || f.access === 'edit')
+            .map((f) => ({ name: f.name, label: f.label, unique: !!f.is_unique && UNIQUE_TYPES.has(f.type ?? '') })),
+        )
+        .catch(() => []);
+    if (entity === 'multi') {
+      // Varios objetos: las propias de los tres, sin mapeos guardados.
+      void Promise.all(MULTI_IMPORT_OBJECTS.map((o) => editable(o))).then((lists) => {
+        if (cancelled) return;
+        setMultiCustom(Object.fromEntries(MULTI_IMPORT_OBJECTS.map((o, i) => [o, lists[i]])));
+        setPresets([]);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
     // Las actividades no tienen propiedades propias: la ruta responde 400 y la lista queda vacía.
-    fetch(`/api/crm/custom-fields?entity=${entity}`)
-      .then((r) => (r.ok ? r.json() : { rows: [] }))
-      .then((d: { rows: Array<{ name: string; label: string; type?: string; is_unique?: number; access?: string }> }) => {
-        // Solo las que la persona edita: las de solo lectura y las calculadas no se importan.
-        if (!cancelled)
-          setCustomFields(
-            d.rows
-              .filter((f) => !f.access || f.access === 'edit')
-              .map((f) => ({ name: f.name, label: f.label, unique: !!f.is_unique && UNIQUE_TYPES.has(f.type ?? '') })),
-          );
-      })
-      .catch(() => null);
+    void editable(entity).then((list) => {
+      if (!cancelled) setCustomFields(list);
+    });
     fetch(`/api/crm/import/presets?entity=${entity}`)
       .then((r) => (r.ok ? r.json() : { rows: [] }))
       .then((d: { rows: SavedPreset[] }) => {
@@ -98,13 +125,14 @@ export default function ImportPanel() {
   useEffect(() => {
     if (step === 1 && headers.length) setMapping(mappingFor(preset, headers));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entity, customFields]);
+  }, [entity, customFields, multiCustom]);
 
   // Las propiedades únicas mapeadas a alguna columna pueden ser la clave (no en tickets ni actividades: no tienen únicas).
-  const matchOptions = entity === 'tickets' || entity === 'activities' ? [] : customFields.filter((f) => f.unique && mapping.includes(`custom.${f.name}`));
+  const matchOptions = entity === 'tickets' || entity === 'activities' || entity === 'multi' ? [] : customFields.filter((f) => f.unique && mapping.includes(`custom.${f.name}`));
   const activeMatch = matchOptions.some((f) => f.name === matchField) ? matchField : '';
 
   function mappingFor(choice: PresetChoice, hdrs: string[]): string[] {
+    if (entity === 'multi') return guessMultiMapping(hdrs, multiCustom);
     if ((CSV_PRESETS as readonly string[]).includes(choice)) {
       return presetColumnsMapping(choice as CsvPreset, hdrs, entity, customFields);
     }
@@ -150,13 +178,20 @@ export default function ImportPanel() {
     setPresetNotice(null);
   }
 
-  function fieldLabel(f: string): string {
+  function fieldLabel(f: string, own: MappableCustomField[] = customFields): string {
     if (f.startsWith(CUSTOM_PREFIX)) {
       const name = f.slice(CUSTOM_PREFIX.length);
-      const cf = customFields.find((c) => c.name === name);
+      const cf = own.find((c) => c.name === name);
       return t('importP.customField', { label: cf?.label ?? name });
     }
     return t(`importP.fields.${f}`);
+  }
+
+  /** Varios objetos: "Empresas: Dominio" (en el select cerrado se ve de qué objeto es). */
+  function multiLabel(target: string): string {
+    const split = splitMultiTarget(target);
+    if (!split) return target;
+    return t('importP.multiField', { object: t(`settings.entities.${split.object}`), field: fieldLabel(split.field, multiCustom[split.object] ?? []) });
   }
 
   function clearTable() {
@@ -265,7 +300,7 @@ export default function ImportPanel() {
         const v = (r[i] ?? '').trim();
         if (m && v) obj[m] = v;
       });
-      const row = finalizeRow(obj);
+      const row = multi ? finalizeMultiRow(obj) : finalizeRow(obj);
       if (!Object.keys(row).length) continue;
       payload.push(row);
       original.push(r);
@@ -346,7 +381,7 @@ export default function ImportPanel() {
               value={entity}
               onChange={(e) => {
                 // La tabla leída queda; el mapeo se vuelve a sugerir con los campos del objeto nuevo.
-                setEntity(e.target.value as Entity);
+                setEntity(e.target.value as PanelEntity);
                 setPreset('auto');
               }}
             >
@@ -355,6 +390,7 @@ export default function ImportPanel() {
               <option value="deals">{t('settings.entities.deals')}</option>
               <option value="tickets">{t('settings.entities.tickets')}</option>
               <option value="activities">{t('settings.entities.activities')}</option>
+              <option value="multi">{t('importP.entityMulti')}</option>
             </select>
           </div>
 
@@ -470,57 +506,59 @@ export default function ImportPanel() {
 
       {step === 2 && (
         <div className="imp-body">
-          <div className="imp-presets">
-            <label className="imp-preset-pick">
-              <span className="label">{t('importP.preset')}</span>
-              <select
-                className="filter-select"
-                value={preset}
-                onChange={(e) => onPreset(e.target.value)}
-                aria-label={t('importP.preset')}
-              >
-                <option value="auto">{t('importP.presetAuto')}</option>
-                {CSV_PRESETS.map((p) => (
-                  <option key={p} value={p}>
-                    {t(`importP.presets.${p}`)}
-                  </option>
-                ))}
-                {presets.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {presets.some((p) => p.id === preset) && (
-              <button type="button" className="btn btn-ghost btn-small" onClick={() => deletePreset(preset)}>
-                {t('importP.presetDelete')}
-              </button>
-            )}
-            <span className="imp-preset-save">
-              <input
-                className="input"
-                value={presetName}
-                onChange={(e) => setPresetName(e.target.value)}
-                placeholder={t('importP.presetNamePlaceholder')}
-                aria-label={t('importP.presetName')}
-                maxLength={100}
-              />
-              <button
-                type="button"
-                className="btn btn-small"
-                onClick={savePreset}
-                disabled={!presetName.trim() || !mapping.some(Boolean)}
-              >
-                {t('importP.presetSave')}
-              </button>
-            </span>
-            {presetNotice && (
-              <span className="muted imp-preset-notice" role="status">
-                {presetNotice}
+          {!multi && (
+            <div className="imp-presets">
+              <label className="imp-preset-pick">
+                <span className="label">{t('importP.preset')}</span>
+                <select
+                  className="filter-select"
+                  value={preset}
+                  onChange={(e) => onPreset(e.target.value)}
+                  aria-label={t('importP.preset')}
+                >
+                  <option value="auto">{t('importP.presetAuto')}</option>
+                  {CSV_PRESETS.map((p) => (
+                    <option key={p} value={p}>
+                      {t(`importP.presets.${p}`)}
+                    </option>
+                  ))}
+                  {presets.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {presets.some((p) => p.id === preset) && (
+                <button type="button" className="btn btn-ghost btn-small" onClick={() => deletePreset(preset)}>
+                  {t('importP.presetDelete')}
+                </button>
+              )}
+              <span className="imp-preset-save">
+                <input
+                  className="input"
+                  value={presetName}
+                  onChange={(e) => setPresetName(e.target.value)}
+                  placeholder={t('importP.presetNamePlaceholder')}
+                  aria-label={t('importP.presetName')}
+                  maxLength={100}
+                />
+                <button
+                  type="button"
+                  className="btn btn-small"
+                  onClick={savePreset}
+                  disabled={!presetName.trim() || !mapping.some(Boolean)}
+                >
+                  {t('importP.presetSave')}
+                </button>
               </span>
-            )}
-          </div>
+              {presetNotice && (
+                <span className="muted imp-preset-notice" role="status">
+                  {presetNotice}
+                </span>
+              )}
+            </div>
+          )}
           <p className="muted">{t(`importP.hint.${entity}`)}</p>
 
           <p className="label">{t('importP.mapTo')}</p>
@@ -544,11 +582,21 @@ export default function ImportPanel() {
                   }
                 >
                   <option value="">{t('importP.ignore')}</option>
-                  {importTargets(entity, customFields).map((f) => (
-                    <option key={f} value={f}>
-                      {fieldLabel(f)}
-                    </option>
-                  ))}
+                  {entity === 'multi'
+                    ? MULTI_IMPORT_OBJECTS.map((o) => (
+                        <optgroup key={o} label={t(`settings.entities.${o}`)}>
+                          {multiImportTargets(o, multiCustom[o] ?? []).map((f) => (
+                            <option key={f} value={f}>
+                              {multiLabel(f)}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))
+                    : importTargets(entity, customFields).map((f) => (
+                        <option key={f} value={f}>
+                          {fieldLabel(f)}
+                        </option>
+                      ))}
                 </select>
               </div>
             ))}
@@ -636,6 +684,19 @@ export default function ImportPanel() {
               <span className="stat-label">{t('importP.skipped')}</span>
             </div>
           </div>
+          {result.objects && (
+            <ul className="imp-objects" data-testid="imp-objects">
+              {MULTI_IMPORT_OBJECTS.filter((o) => result.objects?.[o]).map((o) => {
+                const c = result.objects![o]!;
+                return (
+                  <li key={o} data-object={o} data-testid="imp-object">
+                    <span className="imp-object-name">{t(`settings.entities.${o}`)}</span>{' '}
+                    <span className="muted">{t('importP.objectCounts', { created: c.created, updated: c.updated, skipped: c.skipped })}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {result.errors.length > 0 && (
             <div className="imp-errors">
               <p className="label">

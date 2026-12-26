@@ -298,6 +298,18 @@ export interface ImportOpts extends ContactWriteOpts {
    * deal). La ruta valida que sea única y que la persona la edite.
    */
   matchField?: string;
+  /**
+   * Número de fila en el archivo de cada fila que se pasa (para los errores y
+   * el archivo de errores), cuando el importador recibe solo algunas filas del
+   * archivo: el import de varios objetos (lib/crm-import-multi.ts).
+   */
+  rowNumbers?: number[];
+  /**
+   * Empresas: una fila sin dominio encuentra la empresa por su nombre (como el
+   * vínculo de un contacto a su empresa), en vez de crear otra. Lo usa el import
+   * de varios objetos, donde la empresa de cada fila puede venir solo con nombre.
+   */
+  matchCompanyByName?: boolean;
 }
 
 /** Fila con errores o avisos, con sus celdas originales (para el archivo de errores). */
@@ -816,7 +828,7 @@ export async function importContacts(
        ORDER BY (lower(trim(email)) = lower(trim(?))) DESC, created_at ASC, id ASC LIMIT 1`,
     );
     for (const [i, raw] of rows.entries()) {
-      const rowNo = i + 1;
+      const rowNo = opts.rowNumbers?.[i] ?? i + 1;
       const { ownerEmail, companyName, companyDomain, custom: rawCustom, recordId: rawRecordId, ...row } = raw;
       const recordId = (rawRecordId ?? '').trim();
       const email = (row.email ?? '').trim();
@@ -946,7 +958,7 @@ export async function importCompanies(
       `SELECT id FROM crm_companies WHERE user_id = ? AND domain != '' AND lower(domain) IN (?, ?)${companyScope.sql} ORDER BY created_at, id LIMIT 1`,
     );
     for (const [i, raw] of rows.entries()) {
-      const rowNo = i + 1;
+      const rowNo = opts.rowNumbers?.[i] ?? i + 1;
       const { ownerEmail, parentCompanyName, parentCompanyDomain, custom: rawCustom, recordId: rawRecordId, ...row } = raw;
       const recordId = (rawRecordId ?? '').trim();
       if (!recordId && !(row.name ?? '').trim() && !(row.domain ?? '').trim()) {
@@ -962,7 +974,11 @@ export async function importCompanies(
           ? byMatch
           : domain
           ? ((await findByDomain.get(userId, ...domainMatches(domain), ...companyScope.args)) as { id: string } | undefined)
-          : undefined;
+          : opts.matchCompanyByName && (row.name ?? '').trim()
+            ? ((await tdb
+                .prepare(`SELECT id FROM crm_companies WHERE user_id = ? AND lower(name) = lower(?)${companyScope.sql} ORDER BY created_at, id LIMIT 1`)
+                .get(userId, (row.name ?? '').trim(), ...companyScope.args)) as { id: string } | undefined)
+            : undefined;
       if (recordId && !existing) {
         result.errors.push(recordIdNotFound(rowNo, recordId));
         continue;
@@ -1052,7 +1068,7 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
   const optionSets = await listOptionSets(userId, db);
 
   for (const [i, raw] of rows.entries()) {
-    const rowNo = i + 1;
+    const rowNo = opts.rowNumbers?.[i] ?? i + 1;
     try {
       if (!pipelines.length) {
         result.errors.push(`Row ${rowNo}: no pipeline in this workspace`);
