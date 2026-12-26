@@ -998,8 +998,25 @@ export function feedbackPrompt(checks: readonly PrCheck[], comments: readonly Pr
 // ---------- Workspaces (el modelo de Orca) ----------
 
 /** Lo que corre la primera pestaña de un workspace: un agente o una terminal sola. */
-export const WS_AGENTS = ['claude-code', 'codex', 'shell'] as const;
+export const WS_AGENTS = ['claude-code', 'codex', 'opencode', 'amp', 'shell'] as const;
 export type WsAgent = (typeof WS_AGENTS)[number];
+export type WsCli = Exclude<WsAgent, 'shell'>;
+
+/**
+ * Cómo se instala y arranca cada agente de un workspace. Todos van por npm a /tmp/crew-tools (fuera del repo).
+ * `provider`: de qué clave propia del workspace toma (Amp no usa ninguna: se inicia sesión con la cuenta de Amp).
+ * `seed`: si el pedido del issue entra como primer mensaje (`arg`: como argumento; `none`: arranca vacío).
+ */
+export const WS_CLI: Record<WsCli, { pkg: string; bin: string; provider: ModelProvider | null; seed: 'arg' | 'none' }> = {
+  'claude-code': { pkg: '@anthropic-ai/claude-code@latest', bin: 'claude', provider: 'anthropic', seed: 'arg' },
+  codex: { pkg: '@openai/codex@latest', bin: 'codex', provider: 'openai', seed: 'arg' },
+  opencode: { pkg: 'opencode-ai@latest', bin: 'opencode', provider: 'anthropic', seed: 'none' },
+  amp: { pkg: '@sourcegraph/amp@latest', bin: 'amp', provider: null, seed: 'none' },
+};
+
+export function isWsCli(v: string): v is WsCli {
+  return Object.prototype.hasOwnProperty.call(WS_CLI, v);
+}
 
 /** creating: la VM se arma (clon, rama, agente); ready: lista para abrir terminales; failed; archived: VM detenida. */
 export const WS_STATUSES = ['creating', 'ready', 'failed', 'archived'] as const;
