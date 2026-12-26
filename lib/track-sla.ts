@@ -78,7 +78,7 @@ export async function syncIssueSla(issueId: string, now = new Date()): Promise<I
   const issue = (await db
     .prepare(
       `SELECT i.id, i.project_id, i.priority, s.category AS status_category
-       FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id WHERE i.id = ?`,
+       FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id WHERE i.id = ?`,
     )
     .get(issueId)) as { id: string; project_id: string; priority: TrackPriority; status_category: string | null } | undefined;
   if (!issue) return null;
@@ -133,7 +133,7 @@ export async function syncIssueSla(issueId: string, now = new Date()): Promise<I
 export async function resyncProjectSlas(projectId: string): Promise<number> {
   const rows = (await getDb()
     .prepare(
-      `SELECT i.id FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id
+      `SELECT i.id FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE i.project_id = ? AND (s.category IS NULL OR s.category NOT IN ('done', 'cancelled'))
        ORDER BY i.created_at DESC LIMIT 2000`,
     )
@@ -147,9 +147,9 @@ async function slaRecipients(issueId: string): Promise<string[]> {
     .prepare(
       `SELECT x.user_id FROM (
          SELECT user_id FROM track_issue_subscriptions WHERE issue_id = ? AND subscribed = 1
-         UNION SELECT assignee_id AS user_id FROM track_issues WHERE id = ? AND assignee_id IS NOT NULL
+         UNION SELECT assignee_id AS user_id FROM track_issues_live WHERE id = ? AND assignee_id IS NOT NULL
        ) x
-       JOIN track_issues si ON si.id = ?
+       JOIN track_issues_live si ON si.id = ?
        JOIN track_projects p ON p.id = si.project_id
        WHERE ${trackVisibleExpr('p', 'x.user_id')}`,
     )
@@ -170,7 +170,7 @@ export async function runSlaChecks(opts: { now?: Date; limit?: number } = {}): P
   const due = (await db
     .prepare(
       `SELECT s.*, i.identifier, i.title, p.name AS project_name
-       FROM track_issue_slas s JOIN track_issues i ON i.id = s.issue_id JOIN track_projects p ON p.id = i.project_id
+       FROM track_issue_slas s JOIN track_issues_live i ON i.id = s.issue_id JOIN track_projects p ON p.id = i.project_id
        WHERE s.issue_id IN (
          SELECT issue_id FROM track_issue_slas INDEXED BY idx_track_issue_slas_risk_due WHERE completed_at IS NULL AND risk_notified_at IS NULL AND risk_at <= ?
          UNION

@@ -227,6 +227,8 @@
     "draft_failed": "The model couldn't write it. Try again or write it yourself.",
     "model_not_available": "That model is not available for this agent.",
     "plan_too_small": "You need at least two parts with a request.",
+    "file_changed": "The file changed in the workspace since you opened it (the agent may have edited it). Reload it to see the new version.",
+    "file_not_found": "That file is not in the workspace anymore.",
     "preview_not_configured": "The private preview is not set up on this server yet. An admin has to add the preview domain."
   },
   "follow": {
@@ -380,7 +382,8 @@
       "changes": "Changes",
       "pr": "Pull request",
       "preview": "Preview",
-      "chat": "Chat"
+      "chat": "Chat",
+      "files": "Files"
     },
     "status": {
       "creating": "Setting up",
@@ -456,6 +459,25 @@
       "resume": "Resume in a new agent tab",
       "backToCurrent": "Back to current",
       "moreLines": "{n} more lines not shown."
+    },
+    "files": {
+      "label": "Files in the workspace",
+      "filter": "Filter files",
+      "empty": "No files match.",
+      "more": "Showing the first {n}. Type to narrow the list.",
+      "pick": "Pick a file to view or edit it.",
+      "save": "Save",
+      "saved": "Saved",
+      "revert": "Discard changes",
+      "reload": "Reload",
+      "edit": "Edit",
+      "preview": "Preview",
+      "back": "All files",
+      "binary": "This file is not text, so it cannot be shown here.",
+      "tooLarge": "This file is too large to open here ({size}). Use a terminal tab.",
+      "unsaved": "You have unsaved changes in {file}. Discard them?",
+      "editor": "Contents of {file}",
+      "loading": "Loading…"
     }
   },
   "notify": {

@@ -472,7 +472,7 @@ export async function fireIssueReminders(opts: { now?: Date; limit?: number } = 
     .prepare(
       `SELECT r.issue_id, r.user_id, r.remind_at, i.identifier, i.title, p.name AS project_name
        FROM track_issue_reminders r
-       JOIN track_issues i ON i.id = r.issue_id
+       JOIN track_issues_live i ON i.id = r.issue_id
        JOIN track_projects p ON p.id = i.project_id
        WHERE r.sent_at IS NULL AND r.remind_at <= ?
          AND (

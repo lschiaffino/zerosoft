@@ -151,7 +151,7 @@ export async function captureTemplateData(plan: TrackPlanRow, actorId: string): 
   const rawIssues = (await db
     .prepare(
       `SELECT i.id, i.title, i.description, i.priority, i.estimate, i.labels, i.plan_milestone_id, i.parent_id
-       FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+       FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
        LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE i.plan_id = ? AND i.triage = 0 AND i.archived_at IS NULL AND COALESCE(s.category, '') NOT IN ('cancelled', 'duplicate')
          AND ${vis.sql}

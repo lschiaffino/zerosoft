@@ -801,6 +801,10 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 }
 .wa-to-end:focus-visible { outline: 2px solid var(--wa-primary); }
 .wa-to-end-n { position: absolute; top: -6px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; font-size: var(--wa-fs-meta); line-height: 18px; color: var(--wa-badge-ink); background: var(--wa-badge); border-radius: 9px; }
+/* El "@" de las menciones sin leer (components/groups/wa/MentionJump.tsx): el mismo botón (y lo mismo en cada aspecto),
+   arriba del de ir al final cuando ese está. */
+.wa-to-mention.is-raised { bottom: calc(16px + var(--wa-bar-btn) + 12px); }
+.wa-to-mention-at { font-size: 1.25rem; font-weight: 600; line-height: 1; color: var(--wa-primary-ink, var(--wa-icon)); }
 
 /* ---------- Composer ---------- */
 .gr-inbox .wa-composer { padding: 5px var(--wa-pad-x) 8px; background: var(--wa-panel-header); border-top: 0; }

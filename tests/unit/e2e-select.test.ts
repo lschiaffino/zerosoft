@@ -28,8 +28,9 @@ describe('qué e2e corre un pull request (scripts/e2e-select.mjs)', () => {
     expect(p.mode).toBe('selected');
     for (const s of [...CORE, 'inbox.spec.ts', 'inbox-wa.spec.ts', 'inbox-nav.spec.ts', 'wa-albums.spec.ts']) expect(p.specs).toContain(s);
     expect(p.specs.some((s) => s.startsWith('lines-') || s.startsWith('track-') || s.startsWith('docs'))).toBe(false);
-    // Inbox con el grupo core ronda los 85 minutos de e2e (cuatro partes de 25): cada spec nuevo puede sumar una quinta, nunca la suite entera.
-    expect(p.shards).toBeLessThanOrEqual(5);
+    // Inbox con el grupo core ronda los 135 minutos de e2e con los tiempos medidos (seis partes de 25; antes,
+    // con specs sin tiempo contados como la mediana, parecían 85): cada spec nuevo puede sumar una séptima, nunca la suite entera.
+    expect(p.shards).toBeLessThanOrEqual(7);
     expect(p.shards).toBeLessThan(select.FULL_SHARDS);
     expect(p).toMatchObject({ build: true, real: false, quarantine: false, docker: false });
   });

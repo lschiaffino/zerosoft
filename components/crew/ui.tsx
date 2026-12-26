@@ -25,6 +25,8 @@ const KNOWN_ERRORS = new Set([
   'no_pr',
   'preview_not_configured',
   'forbidden',
+  'file_changed',
+  'file_not_found',
   'ai_disabled',
   'ai_quota',
   'draft_failed',

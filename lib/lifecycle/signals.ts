@@ -147,7 +147,7 @@ export const dbSignalsSource: SignalsSource = {
       calendar, whatsapp, voice, assistant, mcpGrant, mcpAudit,
     ] = await Promise.all([
       exists(`SELECT id FROM docs_pages WHERE user_id = ? AND ${after('created_at')}`, owner, since),
-      exists(`SELECT id FROM track_issues WHERE creator_id = ? AND ${after('created_at')}`, u.id, since),
+      exists(`SELECT id FROM track_issues_live WHERE creator_id = ? AND ${after('created_at')}`, u.id, since),
       exists(`SELECT id FROM crm_deals WHERE user_id = ? AND ${after('created_at')}`, owner, since),
       exists(`SELECT id FROM notes WHERE person_id = ? AND ${after('created_at')}`, u.id, since),
       exists(`SELECT id FROM boards WHERE created_by = ? AND ${after('created_at')}`, u.id, since),
