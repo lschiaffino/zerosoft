@@ -2110,10 +2110,21 @@ const DEAL_ADV_FIELDS: Record<string, AdvancedFieldDef> = {
   ...activityDateAdvFields('d'),
 };
 
+/** Propiedades de un lead asociado (alias l), las mismas que LEAD_LIST_FIELDS. */
+const LEAD_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = {
+  name: { expr: 'l.name', type: 'text' },
+  stage: { expr: 'l.stage_id', type: 'select' },
+  status: { expr: '(SELECT xls.kind FROM crm_lead_stages xls WHERE xls.id = l.stage_id)', type: 'select' },
+  source: { expr: 'l.source', type: 'select' },
+  owner: { expr: 'l.owner_id', type: 'select', owner: true },
+  created: { expr: 'l.created_at', type: 'date', date: 'utc' },
+};
+
 /**
  * Cómo se llega del registro del listado (alias de afuera) a cada objeto
  * asociado (alias de adentro, el de su mapa de propiedades). La empresa de un
- * contacto cuenta la principal y las demás asociadas.
+ * contacto cuenta la principal y las demás asociadas. Los leads son los del
+ * contacto o la empresa, y el de un deal es el lead que se convirtió en él.
  */
 const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<AssocFilterKind, { alias: string; head: string }>>> = {
   contacts: {
@@ -2126,6 +2137,7 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<Ass
       alias: 'd',
       head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xfa JOIN crm_deals d ON d.id = xfa.deal_id WHERE xfa.contact_id = c.id AND d.user_id = c.user_id',
     },
+    lead: { alias: 'l', head: 'EXISTS (SELECT 1 FROM crm_leads l WHERE l.contact_id = c.id AND l.user_id = c.user_id' },
   },
   companies: {
     contact: {
@@ -2137,6 +2149,7 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<Ass
       alias: 'd',
       head: 'EXISTS (SELECT 1 FROM crm_deal_companies xfa JOIN crm_deals d ON d.id = xfa.deal_id WHERE xfa.company_id = co.id AND d.user_id = co.user_id',
     },
+    lead: { alias: 'l', head: 'EXISTS (SELECT 1 FROM crm_leads l WHERE l.company_id = co.id AND l.user_id = co.user_id' },
   },
   deals: {
     company: {
@@ -2147,6 +2160,7 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<Ass
       alias: 'c',
       head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xfa JOIN crm_contacts c ON c.id = xfa.contact_id WHERE xfa.deal_id = d.id AND c.user_id = d.user_id',
     },
+    lead: { alias: 'l', head: 'EXISTS (SELECT 1 FROM crm_leads l WHERE l.deal_id = d.id AND l.user_id = d.user_id' },
   },
 };
 
@@ -2154,6 +2168,7 @@ const ASSOC_BASE_FIELDS: Record<AssocFilterKind, Record<string, AdvancedFieldDef
   company: COMPANY_ADV_FIELDS,
   contact: CONTACT_ADV_FIELDS,
   deal: DEAL_ADV_FIELDS,
+  lead: LEAD_ASSOC_FIELDS,
 };
 
 /**
@@ -2202,6 +2217,11 @@ function assocFilterFields(entity: keyof typeof ASSOC_LINKS): Record<string, Adv
       const base = ASSOC_BASE_FIELDS[kind][key];
       if (base) out[`assoc.${kind}.${key}`] = { ...base, exists: link.head, existsAlias: link.alias };
     }
+    // Sus propiedades propias (`assoc.<objeto>.custom:<name>`) usan este vínculo; el tipo viene de FilterEnv.assocCustomTypes.
+    out[`assoc.${kind}.custom`] = { expr: '', type: 'text', linkOnly: true, exists: link.head, existsAlias: link.alias };
+    // Cuántos asociados tiene (los que ve quien mira: scopedAssocFilterFields).
+    const countHead = link.head.replace(/^EXISTS \(SELECT 1 FROM/, '(SELECT COUNT(*) FROM');
+    out[`assoc.${kind}.count`] = { expr: `${countHead})`, type: 'number', countHead, countAlias: link.alias };
   }
   for (const [kind, link] of Object.entries(ASSOC_LABEL_LINKS[entity]) as Array<[AssocFilterKind, { alias: string; head: string }]>) {
     out[`assoc.${kind}.label`] = { expr: 'xal', type: 'select', assocLabels: true, exists: link.head, existsAlias: link.alias };
@@ -2225,6 +2245,7 @@ function scopedAssocFilterFields(fields: Record<string, AdvancedFieldDef>, scope
   const out = { ...fields };
   for (const [key, def] of Object.entries(fields)) {
     if (def.exists && def.existsAlias) out[key] = { ...def, exists: `${def.exists} AND ${inlineScopeSql(def.existsAlias, scope)}` };
+    if (def.countHead && def.countAlias) out[key] = { ...def, expr: `${def.countHead} AND ${inlineScopeSql(def.countAlias, scope)})` };
   }
   return out;
 }

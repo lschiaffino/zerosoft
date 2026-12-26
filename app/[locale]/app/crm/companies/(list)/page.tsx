@@ -43,6 +43,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { crmTranslations } from '@/lib/crm-property-labels';
 import { assocFilterLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocFilterContext } from '@/lib/crm-assoc-filter-context';
 
 export const dynamic = 'force-dynamic';
 
@@ -138,9 +139,10 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
     industries: industries.map((ind) => ({ value: ind, label: ind })),
     lifecycles,
   });
-  // Filtrar por los contactos y los deals asociados (los pipelines que ve quien mira).
+  // Filtrar por los contactos, los deals y los leads asociados (los pipelines que ve quien mira).
+  const assocCtx = await assocFilterContext(sessionFieldViewer(user), user.id, 'companies');
   filterFields.push(
-    ...associatedFilterSets((k) => t(k), ['contact', 'deal'], {
+    ...associatedFilterSets((k) => t(k), ['contact', 'deal', 'lead'], {
       owners,
       lifecycles,
       leadStatuses: crmOpts.all('leadStatus'),
@@ -149,12 +151,14 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
       industries: [],
       pipelines: await listPipelinesWithStages(user.id, scope),
       labels: assocFilterLabelOptions('companies', await listAssociationLabels(user.id), (k) => t(`enums.contactCompanyLabel.${k}`)),
+      customDefs: assocCtx.customDefs,
+      leadStages: assocCtx.leadStages,
     }),
   );
   // El mismo filtro que aplican "Seleccionar todos" y "Exportar la vista" (lib/crm-filter-http.ts).
   const filterModel = listFilterModel(rawFilters, 'companies', {
     customTypes,
-    env: { viewerId: realUserId(user), timeZone, strictCustom: true },
+    env: { viewerId: realUserId(user), timeZone, strictCustom: true, assocCustomTypes: assocCtx.customTypes },
     shapes: filterFieldShapes(filterFields),
   });
   const advancedCount = countFilterRules(filterModel);
@@ -177,7 +181,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
       ? Object.fromEntries(Object.entries(custom).filter(([k]) => customFieldDefs.some((d) => d.name === k)))
       : undefined,
     filters: advancedCount ? filterModel : undefined,
-    filterEnv: { viewerId: realUserId(user), timeZone, strictCustom: true },
+    filterEnv: { viewerId: realUserId(user), timeZone, strictCustom: true, assocCustomTypes: assocCtx.customTypes },
     customTypes,
     sort,
     page,

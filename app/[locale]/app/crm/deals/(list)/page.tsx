@@ -55,6 +55,7 @@ import { createStageIdsFor } from '@/lib/crm-pipeline-rules';
 import { resolveCardLayout } from '@/lib/crm-layouts';
 import { crmTranslations } from '@/lib/crm-property-labels';
 import { assocFilterLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocFilterContext } from '@/lib/crm-assoc-filter-context';
 
 export const dynamic = 'force-dynamic';
 
@@ -212,9 +213,10 @@ export default async function DealsPage(props: DealsPageProps) {
     forecastCategories: FORECAST_CATEGORIES.map((c) => ({ value: c as string, label: t(`forecast.category.${c}`) })),
     dealTypes: crmOpts.all('dealType'),
   });
-  // Filtrar por la empresa y los contactos asociados (industrias de las empresas que ve quien mira).
+  // Filtrar por la empresa, los contactos y el lead asociados (industrias de las empresas que ve quien mira).
+  const assocCtx = await assocFilterContext(sessionFieldViewer(user), user.id, 'deals');
   filterFields.push(
-    ...associatedFilterSets((k) => t(k), ['company', 'contact'], {
+    ...associatedFilterSets((k) => t(k), ['company', 'contact', 'lead'], {
       owners,
       lifecycles: crmOpts.all('lifecycle'),
       leadStatuses: crmOpts.all('leadStatus'),
@@ -223,6 +225,8 @@ export default async function DealsPage(props: DealsPageProps) {
       industries: (await listIndustries(user.id, scope)).map((ind) => ({ value: ind, label: ind })),
       pipelines: [],
       labels: assocFilterLabelOptions('deals', await listAssociationLabels(user.id), (k) => t(`enums.contactCompanyLabel.${k}`)),
+      customDefs: assocCtx.customDefs,
+      leadStages: assocCtx.leadStages,
     }),
   );
 
@@ -259,7 +263,7 @@ export default async function DealsPage(props: DealsPageProps) {
   // El mismo filtro que aplican "Seleccionar todos" y "Exportar la vista" (lib/crm-filter-http.ts).
   const filterModel = listFilterModel(rawFilters, 'deals', {
     customTypes,
-    env: { viewerId: realUserId(user), timeZone: await getUserTimeZone(), strictCustom: true },
+    env: { viewerId: realUserId(user), timeZone: await getUserTimeZone(), strictCustom: true, assocCustomTypes: assocCtx.customTypes },
     shapes: filterFieldShapes(filterFields),
   });
   const advancedCount = countFilterRules(filterModel);
@@ -288,7 +292,7 @@ export default async function DealsPage(props: DealsPageProps) {
       ? Object.fromEntries(Object.entries(custom).filter(([k]) => customFieldDefs.some((d) => d.name === k)))
       : undefined,
     filters: advancedCount ? filterModel : undefined,
-    filterEnv: { viewerId: realUserId(user), timeZone: await getUserTimeZone(), strictCustom: true },
+    filterEnv: { viewerId: realUserId(user), timeZone: await getUserTimeZone(), strictCustom: true, assocCustomTypes: assocCtx.customTypes },
     customTypes,
   };
 
