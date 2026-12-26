@@ -65,11 +65,20 @@ export async function notifyInboxMessage(owner: string, m: InboxPushMessage, now
       .prepare('SELECT id, kind, title, handle, muted_until, removed_at FROM inbox_threads WHERE id = ? AND owner_id = ?')
       .get(m.threadId, owner)) as { id: string; kind: string; title: string; handle: string; muted_until: string | null; removed_at: string | null } | undefined;
     if (!t || t.removed_at) return 0;
-    // Silenciado no avisa, salvo en un grupo un mensaje que te menciona o responde a uno tuyo (como WhatsApp).
+    // Silenciado no avisa, salvo en un grupo un mensaje que te menciona o responde a uno tuyo, si no silenciaste
+    // también el chat uno a uno con quien lo mandó (como WhatsApp, faq.whatsapp.com "How to mention in a group").
     if (t.muted_until && Date.parse(t.muted_until) > now) {
       if (t.kind !== 'group' || !m.messageId) return 0;
       const { messagePingsAccount } = await import('../wa-unread-mentions');
       if (!(await messagePingsAccount('inbox', m.messageId))) return 0;
+      const senderMuted = await db
+        .prepare(
+          `SELECT 1 FROM inbox_messages m JOIN inbox_threads g ON g.id = m.thread_id
+             JOIN inbox_threads d ON d.account_id = g.account_id AND d.kind = 'dm' AND d.handle <> '' AND d.handle = m.sender_handle
+           WHERE m.id = ? AND d.muted_until > ? LIMIT 1`,
+        )
+        .get(m.messageId, new Date(now).toISOString());
+      if (senderMuted) return 0;
     }
     const workspaces = (await db.prepare('SELECT DISTINCT user_id FROM groups_push_subscriptions WHERE person_id = ?').all(owner)) as Array<{ user_id: string }>;
     if (!workspaces.length) return 0;

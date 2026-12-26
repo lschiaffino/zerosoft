@@ -97,7 +97,8 @@ describe('Inbox: avisos push de mensajes nuevos', () => {
     const { owner, account } = await setup('ipush-ping');
     await setInboxPush(owner, true);
     const group = `120363${Math.floor(1e8 + Math.random() * 9e8)}@g.us`;
-    const inGroup = (over: Record<string, unknown> = {}) => message({ chatId: group, isGroup: true, chatName: 'Equipo de prueba', senderName: 'Ana', ...over });
+    const ana = `1555${Math.floor(1_000_000 + Math.random() * 8_999_999)}`;
+    const inGroup = (over: Record<string, unknown> = {}) => message({ chatId: group, isGroup: true, chatName: 'Equipo de prueba', senderName: 'Ana', senderPhone: ana, ...over });
     // Un mensaje mío en el grupo (para responderle) y el grupo silenciado.
     await ingestWhatsappEvents(account, [inGroup({ fromMe: true, senderPhone: '', senderName: '', providerMessageId: 'ping-mine', body: 'les paso el link' })]);
     const t = (await getDb().prepare("SELECT id FROM inbox_threads WHERE account_id = ? AND kind = 'group'").get(account.id)) as { id: string };
@@ -117,6 +118,13 @@ describe('Inbox: avisos push de mensajes nuevos', () => {
     // Una respuesta a un mensaje mío también.
     await ingestWhatsappEvents(account, [inGroup({ body: 'gracias', replyToProviderId: 'ping-mine' })]);
     expect(await pushes(owner)).toHaveLength(2);
+
+    // Si también silenciaste el chat uno a uno con quien te menciona, no avisa (como WhatsApp).
+    await ingestWhatsappEvents(account, [message({ chatId: `${ana}@s.whatsapp.net`, senderPhone: ana, senderName: 'Ana' })]);
+    await getDb().prepare("UPDATE inbox_threads SET muted_until = ? WHERE account_id = ? AND kind = 'dm' AND handle = ?").run(new Date(Date.now() + 3_600_000).toISOString(), account.id, ana);
+    await getDb().prepare('DELETE FROM groups_notifications WHERE person_id = ?').run(owner);
+    await ingestWhatsappEvents(account, [inGroup({ body: '@15550009999 otra', mentions: ['15550009999'] })]);
+    expect(await pushes(owner)).toEqual([]);
   });
 
   it('un 1:1 silenciado no avisa aunque te responda', async () => {
