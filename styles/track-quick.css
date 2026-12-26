@@ -695,7 +695,8 @@
   gap: 6px;
 }
 
-.track-page:has(.track-bulk-bar) {
+/* track-bulk-open: la pone la barra de selección mientras está a la vista (components/track/BulkEdit.tsx). */
+html.track-bulk-open .track-page {
   padding-bottom: 120px;
 }
 

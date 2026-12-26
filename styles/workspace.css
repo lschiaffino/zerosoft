@@ -300,8 +300,8 @@ img.ws-mark.ws-mark-sm { width: 18px; height: 18px; }
 .home-blocked-body { margin: 0; color: var(--ink-2); font-size: 0.875rem; }
 
 /* El onboarding va sin el botón de feedback ni el widget de soporte encima. */
-body:has(.wl-page) .fl-root,
-body:has(.wl-page) .zs-support-launcher { display: none; }
+html.has-wl-page .fl-root,
+html.has-wl-page .zs-support-launcher { display: none; }
 
 .ws-notice { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--line); border-left: 2px solid var(--ink); font-size: 0.875rem; line-height: 1.5; }
 .ws-status-note { color: var(--ink-3); }
