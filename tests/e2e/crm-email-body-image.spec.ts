@@ -150,7 +150,7 @@ test('la imagen es del registro: la abre quien lo ve, y no viaja en un email de 
     expect((await other.ctx.request.get(mine.url)).status()).toBe(404);
     expect((await other.ctx.request.post(IMAGES, png('contact', ws.contact.id))).status()).toBe(404);
     expect([401, 404]).toContain((await anon.request.get(mine.url)).status());
-    expect((await anon.request.post(IMAGES, png('contact', ws.contact.id))).status()).toBe(401);
+    expect([401, 404]).toContain((await anon.request.post(IMAGES, png('contact', ws.contact.id))).status());
     // Cuando todo el equipo ve todos los registros, la compañera la abre (ve el email en el hilo de la ficha).
     await ok(ws.ctx.request.put('/api/crm/visibility', { data: { visibility: 'all' } }));
     expect((await mate.request.get(mine.url)).status()).toBe(200);

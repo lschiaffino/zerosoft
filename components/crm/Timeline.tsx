@@ -1772,7 +1772,7 @@ export default function Timeline({
                 data-testid="timeline-email-attach-input"
               />
             </label>
-            <label className={`btn btn-ghost btn-small file-upload-label em-attach-btn em-image-btn${imaging ? ' is-busy' : ''}`}>
+            <label className={`btn btn-ghost btn-small file-upload-label em-image-btn${imaging ? ' is-busy' : ''}`}>
               {imaging ? t('tasks.detail.uploading') : t('email.insertImage')}
               <input
                 ref={imageRef}

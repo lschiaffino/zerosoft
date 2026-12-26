@@ -200,7 +200,7 @@
   .em-signature-add { min-height: 40px; display: inline-flex; align-items: center; }
   .atl-followup .filter-select { min-height: 40px; }
   .em-scheduled-actions .btn, .em-scheduled-edit .btn, .em-scheduled-edit .input { min-height: 40px; }
-  .em-attach-btn { min-height: 40px; display: inline-flex; align-items: center; }
+  .em-attach-btn, .em-image-btn { min-height: 40px; display: inline-flex; align-items: center; }
   .em-attach-remove { min-width: 40px; min-height: 40px; }
   .em-attach-existing { min-height: 40px; }
   .em-replying .link-btn { min-height: 40px; }
