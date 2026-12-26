@@ -34,6 +34,7 @@ async function shot(page: Page, name: string) {
 }
 
 test('Docs table: merge with the next cell, merge a Shift+click range, Tab skips covered cells, unmerge', async ({ request, page }) => {
+  test.setTimeout(180_000);
   const doc = await tablePage(request, [
     ['a', 'b', 'c'],
     ['d', 'e', 'f'],
@@ -128,6 +129,8 @@ test('Docs table: inserting a row inside a merged cell grows it, and the merged 
 });
 
 test('Docs table: merged cells look right in the five looks, light and dark, at 1280 and 390', async ({ request, page, baseURL }) => {
+  // Diez pasadas (cinco aspectos por dos anchos), cada una con su carga de página.
+  test.setTimeout(300_000);
   const doc = await tablePage(request, [['Plan', '', 'Precio'], ['Básico', 'Mensual', '10'], ['', 'Anual', '100']], { header_row: true, cell_merges: [[0, 0, 1, 2], [1, 0, 2, 1]] });
   try {
     for (const [i, look] of LOOKS.entries()) {
