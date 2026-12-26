@@ -4,6 +4,8 @@ import { getDb } from '@/lib/db';
 import { addMember, createTeam } from '@/lib/teams';
 import { createIssue, createProject, deleteIssue, updateIssue } from '@/lib/track-data';
 import { DESCRIPTION_VERSIONS_MAX, descriptionText, listDescriptionVersions, snapshotDescription } from '@/lib/track-description-history';
+import { diffText } from '@/lib/docs-diff';
+import { runsIntoPrevious } from '@/components/track/descriptionDiffGap';
 import { makeUser } from './helpers';
 
 /**
@@ -53,6 +55,30 @@ describe('Track: historial de la descripción', () => {
     expect(descriptionText('plain')).toBe('plain');
     expect(descriptionText('[]')).toBe('');
     expect(descriptionText(null)).toBe('');
+  });
+
+  it('el GET trae también la descripción de hoy, para marcar qué cambió, y leer no escribe versiones', async () => {
+    const s = await setup();
+    session.user = { ...s.owner, team: s.team, role: 'owner' };
+    await updateIssue(s.issue.id, { description: blocks('First draft, with a plan') }, s.owner.id);
+    const res = await route.GET(new NextRequest(`http://x/api/track/issues/description-history?issue=${s.issue.id}`) as never);
+    const body = (await res.json()) as { rows: Array<{ text: string }>; current: string };
+    expect(body.current).toBe('First draft, with a plan');
+    expect(body.rows.map((r) => r.text)).toEqual(['First draft']);
+    // De la versión a hoy: nada quitado salvo la palabra que cambió, lo agregado marcado.
+    const diff = diffText(body.rows[0].text, body.current);
+    expect(diff.filter((d) => d.op === 'del').map((d) => d.text)).toEqual(['draft']);
+    expect(diff.filter((d) => d.op === 'ins').map((d) => d.text.trim())).toEqual(['draft, with a plan']);
+    expect(diff.filter((d) => d.op !== 'ins').map((d) => d.text).join('')).toBe(body.rows[0].text);
+    expect(diff.filter((d) => d.op !== 'del').map((d) => d.text).join('')).toBe(body.current);
+    await route.GET(new NextRequest(`http://x/api/track/issues/description-history?issue=${s.issue.id}`) as never);
+    expect(await count(s.issue.id)).toBe(1);
+    // Quien no ve el issue no recibe ni las versiones ni el texto de hoy.
+    const stranger = await makeUser('tdh-diff-str');
+    session.user = { ...stranger, team: null, role: 'owner' };
+    const denied = await get(s.issue.id);
+    expect(denied.status).toBe(404);
+    expect(denied.body).not.toContain('with a plan');
   });
 
   it('cambiar la descripción guarda el texto anterior una vez por sesión de edición', async () => {
@@ -157,5 +183,22 @@ describe('Track: historial de la descripción', () => {
     expect(await count(s.issue.id)).toBe(1);
     await deleteIssue(s.issue.id);
     expect(await count(s.issue.id)).toBe(0);
+  });
+
+  it('una palabra quitada y su reemplazo pegados piden un aire; con espacio de por medio o al lado de texto igual, no', () => {
+    const diff = diffText('First draft', 'Second draft');
+    const changes = diff.filter((d) => d.op !== 'eq');
+    expect(changes.map((d) => d.text)).toEqual(expect.arrayContaining(['First', 'Second']));
+    const flags = diff.map((seg, i) => runsIntoPrevious(diff[i - 1], seg));
+    expect(flags.filter(Boolean)).toHaveLength(1);
+    expect(diff[flags.indexOf(true)].op).not.toBe('eq');
+    expect(runsIntoPrevious(undefined, { op: 'del', text: 'a' })).toBe(false);
+    expect(runsIntoPrevious({ op: 'eq', text: 'a' }, { op: 'ins', text: 'b' })).toBe(false);
+    expect(runsIntoPrevious({ op: 'del', text: 'a' }, { op: 'eq', text: 'b' })).toBe(false);
+    expect(runsIntoPrevious({ op: 'del', text: 'a ' }, { op: 'ins', text: 'b' })).toBe(false);
+    expect(runsIntoPrevious({ op: 'del', text: 'a' }, { op: 'ins', text: ' b' })).toBe(false);
+    expect(runsIntoPrevious({ op: 'del', text: 'a' }, { op: 'del', text: 'b' })).toBe(false);
+    expect(runsIntoPrevious({ op: 'ins', text: 'a' }, { op: 'del', text: 'b' })).toBe(true);
+    expect(runsIntoPrevious({ op: 'del', text: 'a' }, { op: 'ins', text: 'b' })).toBe(true);
   });
 });

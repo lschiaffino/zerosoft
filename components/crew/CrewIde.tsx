@@ -16,6 +16,7 @@ import {
   defaultLayout,
   findLeaf,
   focusLeaf,
+  leafOfTab,
   leaves,
   moveTab,
   parseLayout,
@@ -28,7 +29,7 @@ import {
   type IdeTab,
   type TabKind,
 } from '@/lib/crew/ide';
-import { LIMITS, WS_AGENTS, WS_LIMITS, type CrewIssuePrefill, type ModelProvider, type RepoOption, type WorkspaceDto, type WsAgent } from '@/lib/crew/types';
+import { LIMITS, WS_AGENTS, WS_CLI, WS_LIMITS, isWsCli, type CrewIssuePrefill, type ModelProvider, type RepoOption, type WorkspaceDto, type WsAgent } from '@/lib/crew/types';
 import CrewTerminal, { termKey, terminals } from './CrewTerminal';
 import IdePanes from './IdePanes';
 import { ChangesTab, PrTab } from './WorkspaceReview';
@@ -280,7 +281,7 @@ export default function CrewIde({
     (ws: WorkspaceDto, l: IdeLayout) => (x: IdeTab) => {
       const same = allTabs(l).filter((y) => y.kind === x.kind);
       const n = same.findIndex((y) => y.id === x.id) + 1;
-      const base = x.kind === 'agent' ? (ws.agent === 'codex' ? tc('agent.codex') : tc('agent.claude-code')) : t(`tab.${x.kind}`);
+      const base = x.kind === 'agent' ? tc(`agent.${ws.agent === 'shell' ? 'claude-code' : ws.agent}`) : t(`tab.${x.kind}`);
       return same.length > 1 ? `${base} ${n}` : base;
     },
     [t, tc],
@@ -520,7 +521,7 @@ export default function CrewIde({
                   shown={shown}
                   phone={phone}
                   fake={fake}
-                  ownKey={ws.agent !== 'shell' && ownKeys.includes(ws.agent === 'codex' ? 'openai' : 'anthropic')}
+                  ownKey={isWsCli(ws.agent) && WS_CLI[ws.agent].provider !== null && ownKeys.includes(WS_CLI[ws.agent].provider as ModelProvider)}
                   activity={activity[id] ?? {}}
                   labelOf={labelOf(ws, l)}
                   update={(fn) => updateLayout(id, fn)}
@@ -701,10 +702,19 @@ function WorkspaceView({
 
   const render = (x: IdeTab, visible: boolean) => {
     if (x.kind === 'agent' || x.kind === 'terminal')
-      return <CrewTerminal wsId={ws.id} tabId={x.id} kind={x.kind} fake={fake} visible={shown && visible} onActivity={(tabId, a) => onActivity(tabId, a, x.kind)} onShortcut={onShortcut} />;
+      return <CrewTerminal wsId={ws.id} tabId={x.id} kind={x.kind} resume={x.resume} fake={fake} visible={shown && visible} onActivity={(tabId, a) => onActivity(tabId, a, x.kind)} onShortcut={onShortcut} />;
     if (x.kind === 'changes') return <ChangesTab ws={ws} visible={shown && visible} sendToAgent={sendToAgent} />;
     if (x.kind === 'preview') return <PreviewTab ws={ws} visible={shown && visible} />;
-    if (x.kind === 'chat') return <ChatTab ws={ws} visible={shown && visible} working={agentWorking} sendToAgent={(text) => sendToAgent(text, { stay: true })} />;
+    if (x.kind === 'chat')
+      return (
+        <ChatTab
+          ws={ws}
+          visible={shown && visible}
+          working={agentWorking}
+          sendToAgent={(text) => sendToAgent(text, { stay: true })}
+          onResume={(session) => update((l) => addTab(l, { ...newTab('agent'), resume: session }, leafOfTab(l, x.id)?.id ?? l.focus))}
+        />
+      );
     return <PrTab ws={ws} onWorkspace={onWorkspace} sendToAgent={sendToAgent} />;
   };
 

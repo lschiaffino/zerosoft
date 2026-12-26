@@ -1264,7 +1264,7 @@
     "criteria": {
       "title": "Critérios de inscrição",
       "entity": "Registros",
-      "hint": "Um registro se inscreve quando cumpre todos os critérios abaixo. Isso é verificado cada vez que o registro é criado, muda uma de suas propriedades ou entra ou sai de uma lista estática.",
+      "hint": "Um registro se inscreve quando cumpre todos os critérios abaixo. Isso é verificado cada vez que o registro é criado, muda uma de suas propriedades ou entra ou sai de uma lista estática, e também quando seu contato ou sua empresa muda uma propriedade dos critérios.",
       "none": "Adicione pelo menos um critério. Os registros que cumprem todos se inscrevem.",
       "filtersHint": "Um registro se inscreve quando cumpre todos os critérios.",
       "add": "Adicionar critério",
@@ -1649,7 +1649,11 @@
     "signatureDesc": "Sua assinatura para os emails que você envia de um contato, uma empresa, um negócio ou um ticket. Cada pessoa tem a sua. No compositor você pode tirá-la de um email específico.",
     "signatureLabel": "Sua assinatura",
     "signaturePlaceholder": "Seu nome\nSeu cargo, sua empresa\nSeu telefone",
-    "signatureHelp": "Negrito, itálico e links com texto. Cada linha fica logo abaixo da anterior. Os emails de sequências e de workflows não a adicionam.",
+    "signatureHelp": "Negrito, itálico, links com texto e uma imagem, como o seu logo (PNG, JPG, GIF ou WebP, até 1 MB). Cada linha fica logo abaixo da anterior. Os emails de sequências e de workflows não a adicionam.",
+    "signatureImageAdd": "Adicionar imagem",
+    "signatureImageUploading": "Enviando…",
+    "signatureImageTooLarge": "A imagem pode ter até 1 MB.",
+    "signatureImageType": "Use uma imagem PNG, JPG, GIF ou WebP.",
     "signatureTooLong": "A assinatura pode ter até {max} caracteres."
   },
   "importP": {
@@ -1921,7 +1925,7 @@
     "attachment_not_found": "Um dos arquivos anexados não está mais neste registro. Remova-o e anexe de novo.",
     "attachment_unavailable": "Um dos arquivos anexados não pôde ser lido. Tente de novo.",
     "too_many_contacts": "Este ticket já tem o máximo de contatos (50).",
-    "ticket_email_unsupported": "Os emails de um ticket ainda não podem ser agendados nem levar anexos. Envie agora, sem arquivos."
+    "too_many_companies": "Este ticket já tem o máximo de empresas (50)."
   },
   "filters": {
     "advanced": "Filtros avançados",
@@ -2066,12 +2070,27 @@
     "assoc": {
       "company": "Empresa associada",
       "contact": "Contato associado",
-      "deal": "Negócio associado"
+      "deal": "Negócio associado",
+      "lead": "Lead associado"
     },
     "groupAssoc": {
       "company": "Propriedades da empresa associada",
       "contact": "Propriedades dos contatos associados",
-      "deal": "Propriedades dos negócios associados"
+      "deal": "Propriedades dos negócios associados",
+      "lead": "Propriedades dos leads associados"
+    },
+    "assocLabel": "Rótulo de associação",
+    "assocCount": {
+      "company": "Quantidade de empresas associadas",
+      "contact": "Quantidade de contatos associados",
+      "deal": "Quantidade de negócios associados",
+      "lead": "Quantidade de leads associados"
+    },
+    "quantifier": {
+      "label": "Quais registros associados",
+      "any": "Algum registro associado",
+      "all": "Todos os registros associados",
+      "chip": "(todos) {op}"
     }
   },
   "meetings": {
@@ -4105,7 +4124,8 @@
       "defaultName": "Suporte",
       "all": "Todos os pipelines"
     },
-    "hiddenContacts": "{count, plural, one {E # contato que você não pode ver.} other {E # contatos que você não pode ver.}}"
+    "hiddenContacts": "{count, plural, one {E # contato que você não pode ver.} other {E # contatos que você não pode ver.}}",
+    "hiddenCompanies": "{count, plural, one {E # empresa que você não pode ver.} other {E # empresas que você não pode ver.}}"
   },
   "fieldPerms": {
     "title": "Permissões por campo",
@@ -7191,7 +7211,10 @@
     "contact": "Contato",
     "company": "Empresa",
     "deal": "Negócio",
-    "created": "Criação"
+    "created": "Criação",
+    "companyLabels": "Rótulos de associação com empresas",
+    "contactLabels": "Rótulos de associação com contatos",
+    "dealLabels": "Rótulos de associação com negócios"
   },
   "notifyPrefs": {
     "title": "Seus avisos do CRM",

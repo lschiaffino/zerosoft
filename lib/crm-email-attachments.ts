@@ -15,12 +15,13 @@ import { EMAIL_ATTACHMENTS_MAX, EMAIL_ATTACHMENTS_MAX_BYTES } from './crm-email-
 
 export { EMAIL_ATTACHMENTS_MAX, EMAIL_ATTACHMENTS_MAX_BYTES } from './crm-email-attachments-shared';
 
-export type AttachmentRecord = 'contact' | 'company' | 'deal';
+export type AttachmentRecord = 'contact' | 'company' | 'deal' | 'ticket';
 
-const RECORD_COL: Record<AttachmentRecord, 'contact_id' | 'company_id' | 'deal_id'> = {
+const RECORD_COL: Record<AttachmentRecord, 'contact_id' | 'company_id' | 'deal_id' | 'ticket_id'> = {
   contact: 'contact_id',
   company: 'company_id',
   deal: 'deal_id',
+  ticket: 'ticket_id',
 };
 
 /** Lo que queda guardado con el email y se muestra en el hilo. */

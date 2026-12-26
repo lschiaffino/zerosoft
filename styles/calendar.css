@@ -160,8 +160,10 @@
 /* El botón de feedback queda fijo abajo a la derecha: el Guardar fijo le deja lugar. */
 .cal-editor .ui-section-foot.cal-savebar { padding-right: 76px; }
 .cal-switch-help { display: block; margin-top: 2px; font-size: 0.8125rem; color: var(--brand-gray-2); }
-.ui-switch:has(.cal-switch-help) { align-items: flex-start; }
-.ui-switch:has(.cal-switch-help) input { margin-top: 1px; }
+/* El corrimiento del switch va por variable: una regla con :has() que termina en `input` hace que el navegador
+   vuelva a calcular todos los input de la pantalla en cada cambio del DOM (tests/unit/css-has-rules.test.ts). */
+.ui-switch:has(.cal-switch-help) { align-items: flex-start; --cal-switch-top: 1px; }
+.ui-switch input { margin-top: var(--cal-switch-top, 0); }
 .cal-select-wide { max-width: 480px; }
 
 /* Bloques dentro de una pestaña (Avanzado): separados por un filete. */

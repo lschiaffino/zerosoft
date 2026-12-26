@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import { TZ_CHANGED_EVENT } from '@/lib/tz-client';
 import { desktopBridge, desktopHasSettings, type DesktopBridge } from '@/lib/desktop-bridge';
 import { collapsedFrom, denseRoute, storageKey } from '@/lib/sidebar-collapsed';
+import { useSearchParams } from 'next/navigation';
 import { Link, usePathname } from '@/i18n/navigation';
 import Icon from './icons';
 import {
@@ -175,6 +176,8 @@ export default function AppSidebar({
   const [desktop, setDesktop] = useState<DesktopBridge | null>(null);
   useEffect(() => setDesktop(desktopBridge()), []);
   const pathname = usePathname();
+  // La query cuenta para marcar el ítem activo (p. ej. /cycles?team=X es de un team, no la lista general).
+  const search = useSearchParams()?.toString() ?? '';
   const appTour = tourForPath(pathname);
   // En Lines: disponible o ausente para recibir chats, en el menú de la cuenta (con un punto en la foto).
   const presence = useLinesPresence(/^\/app\/lines(\/|$)/.test(pathname));
@@ -390,7 +393,7 @@ export default function AppSidebar({
     asideRef.current?.closest('.app-frame')?.classList.toggle('sidebar-collapsed', next);
   }
 
-  const nav = buildNav(product, pathname, labels, { tasksDue: dueCount, unread: unreadCount, allowed: allowedApps, recentApps, mode, staff, chosen: chosenApps, workspaceFeatured: featuredApps });
+  const nav = buildNav(product, pathname, labels, { tasksDue: dueCount, unread: unreadCount, allowed: allowedApps, recentApps, mode, staff, chosen: chosenApps, workspaceFeatured: featuredApps, search });
   const newItems = buildNewItems(product, labels, { docsCanCreate, pathname });
   // Lines e Inbox: "Nuevo" abre el panel de chat nuevo sin pasar por un menú.
   const directNew = directNewItem(product, labels);

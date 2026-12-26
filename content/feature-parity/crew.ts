@@ -46,9 +46,9 @@ const parity: ProductParity = {
     row('agents-supported', 'tasks', ['Choice of coding agent', 'Elegir el agente de código', 'Escolher o agente de código'], 'partial', {
       weight: 2,
       detail: [
-        'Claude Code, Codex and Gemini CLI. Orca runs any CLI agent (Grok, Cursor, Copilot, OpenCode, Amp and more)',
-        'Claude Code, Codex y Gemini CLI. Orca corre cualquier agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp y más)',
-        'Claude Code, Codex e Gemini CLI. O Orca roda qualquer agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp e mais)',
+        'Tasks: Claude Code, Codex and Gemini CLI. Workspaces: Claude Code, Codex, OpenCode and Amp. Orca runs any CLI agent (Grok, Cursor, Copilot and more)',
+        'Tareas: Claude Code, Codex y Gemini CLI. Workspaces: Claude Code, Codex, OpenCode y Amp. Orca corre cualquier agente de terminal (Grok, Cursor, Copilot y más)',
+        'Tarefas: Claude Code, Codex e Gemini CLI. Workspaces: Claude Code, Codex, OpenCode e Amp. O Orca roda qualquer agente de terminal (Grok, Cursor, Copilot e mais)',
       ],
     }),
     row('model-per-task', 'tasks', ['Pick the model for each task', 'Elegir el modelo de cada tarea', 'Escolher o modelo de cada tarefa'], 'have', {
@@ -84,9 +84,9 @@ const parity: ProductParity = {
     row('chat-agent', 'tasks', ['Talk to a running agent (chat or terminal input)', 'Hablarle a un agente que corre (chat o terminal)', 'Falar com um agente rodando (chat ou terminal)'], 'have', {
       weight: 2,
       detail: [
-        'You type into Claude Code or Codex in its terminal, or in a Chat tab that shows the same session as messages (your requests, its replies and the tools it used)',
-        'Le escribís a Claude Code o a Codex en su terminal, o en una pestaña Chat que muestra la misma sesión como mensajes (tus pedidos, sus respuestas y las herramientas que usó)',
-        'Você escreve para o Claude Code ou o Codex no terminal dele, ou numa aba Chat que mostra a mesma sessão como mensagens (seus pedidos, as respostas e as ferramentas que ele usou)',
+        'You type into Claude Code or Codex in its terminal, or in a Chat tab that shows the same session as messages (your requests, its replies, the tools it used and the diff of each edit). You can read past sessions there and resume one in a new agent tab',
+        'Le escribís a Claude Code o a Codex en su terminal, o en una pestaña Chat que muestra la misma sesión como mensajes (tus pedidos, sus respuestas, las herramientas que usó y el diff de cada edición). Ahí podés leer sesiones anteriores y retomar una en una pestaña de agente nueva',
+        'Você escreve para o Claude Code ou o Codex no terminal dele, ou numa aba Chat que mostra a mesma sessão como mensagens (seus pedidos, as respostas, as ferramentas que ele usou e o diff de cada edição). Ali você lê sessões anteriores e retoma uma numa nova aba de agente',
       ],
     }),
     row('follow-up', 'tasks', ['Follow-up prompts on the same workspace', 'Pedidos de seguimiento en el mismo espacio', 'Pedidos de acompanhamento no mesmo espaço'], 'have', {

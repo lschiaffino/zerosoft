@@ -74,7 +74,7 @@ function prompt(s: Session): string {
 
 function banner(s: Session, agent: string, branch: string): string {
   if (s.kind === 'terminal') return prompt(s);
-  const name = agent === 'codex' ? 'Codex' : 'Claude Code';
+  const name = { codex: 'Codex', opencode: 'OpenCode', amp: 'Amp' }[agent] ?? 'Claude Code';
   return [
     `${C.orange}✻${C.reset} ${C.bold}${name}${C.reset} ${C.dim}(test runner)${C.reset}`,
     `${C.dim}  cwd /vercel/sandbox · branch ${branch}${C.reset}`,
@@ -97,7 +97,7 @@ function evict() {
   }
 }
 
-function session(wsId: string, tab: string, opts: { kind: FakeKind; agent: string; branch: string; repo: string }): Session {
+function session(wsId: string, tab: string, opts: { kind: FakeKind; agent: string; branch: string; repo: string; resume?: string }): Session {
   const { sessions } = store();
   const k = key(wsId, tab);
   let s = sessions.get(k);
@@ -121,6 +121,12 @@ function session(wsId: string, tab: string, opts: { kind: FakeKind; agent: strin
     sessions.set(k, s);
     emit(s, banner(s, opts.agent, opts.branch));
     evict();
+    // Retomar una sesión guardada (como `claude --resume <id>`): la pestaña lo dice y no lleva el pedido del issue.
+    if (s.kind === 'agent' && opts.resume) {
+      emit(s, `Resumed session ${opts.resume.slice(0, 8)}\r\n${prompt(s)}`);
+      s.touched = Date.now();
+      return s;
+    }
     // La primera sesión del agente arranca con el pedido del issue, como `claude "<pedido>"` en la VM.
     const seed = s.kind === 'agent' ? (store().seeds ??= new Map()).get(wsId) : undefined;
     if (seed) {
@@ -144,7 +150,7 @@ export function fakeSeed(wsId: string, seed: string): void {
 export function fakeAttach(
   wsId: string,
   tab: string,
-  opts: { kind: FakeKind; agent: string; branch: string; repo: string },
+  opts: { kind: FakeKind; agent: string; branch: string; repo: string; resume?: string },
   since: number,
   listener: (e: FakeEvent) => void,
 ): { replay: string; reset: boolean; seq: number; exited: boolean; detach: () => void } {
@@ -171,9 +177,45 @@ function logLine(wsId: string, entry: unknown): void {
   logs.set(wsId, list.slice(-400));
 }
 
-/** La sesión del agente de mentira de un workspace, como el JSONL que deja Claude Code en la VM. */
-export function fakeSessionLog(wsId: string): string {
+/** El id (UUID) de la sesión de mentira de un workspace: `live` la de ahora, `old` una anterior que ya terminó. */
+export function fakeSessionId(wsId: string, which: 'live' | 'old'): string {
+  const hex = Array.from(wsId.replace(/[^0-9a-f]/gi, '').toLowerCase().padEnd(12, '0')).slice(0, 12).join('');
+  return `${which === 'live' ? '00000000' : '11111111'}-0000-4000-8000-${hex}`;
+}
+
+/** Una sesión anterior de mentira: un pedido y una edición con su diff. */
+function fakeOldSession(): string {
+  return [
+    { type: 'user', message: { role: 'user', content: 'Fix the typo in the README title' } },
+    {
+      type: 'assistant',
+      message: {
+        role: 'assistant',
+        content: [
+          { type: 'tool_use', name: 'Edit', input: { file_path: 'README.md', old_string: '# Projct', new_string: '# Project' } },
+          { type: 'text', text: 'Fixed the title.' },
+        ],
+      },
+    },
+  ]
+    .map((x) => JSON.stringify(x))
+    .join('\n');
+}
+
+/** Una sesión del agente de mentira de un workspace, como el JSONL que deja Claude Code en la VM (la de ahora sin id). */
+export function fakeSessionLog(wsId: string, session = ''): string {
+  if (session && session === fakeSessionId(wsId, 'old')) return fakeOldSession();
+  if (session && session !== fakeSessionId(wsId, 'live')) return '';
   return (store().logs?.get(wsId) ?? []).join('\n');
+}
+
+/** Las sesiones de mentira: la de ahora (si ya habló) y una anterior. */
+export function fakeSessionList(wsId: string): Array<{ id: string; updatedAt: string; title: string }> {
+  const live = store().logs?.get(wsId) ?? [];
+  const first = live.map((l) => JSON.parse(l) as { type?: string; message?: { content?: unknown } }).find((o) => o.type === 'user');
+  const out = [{ id: fakeSessionId(wsId, 'old'), updatedAt: '2026-01-01T00:00:00.000Z', title: 'Fix the typo in the README title' }];
+  if (first) out.unshift({ id: fakeSessionId(wsId, 'live'), updatedAt: new Date().toISOString(), title: String(first.message?.content ?? '') });
+  return out;
 }
 
 function finishLine(s: Session, line: string) {
@@ -199,7 +241,13 @@ function finishLine(s: Session, line: string) {
         rounds.set(s.wsId, (rounds.get(s.wsId) ?? 0) + 1);
         logLine(s.wsId, {
           type: 'assistant',
-          message: { role: 'assistant', content: [{ type: 'tool_use', name: 'Edit', input: { file_path: 'README.md' } }, { type: 'text', text: 'Done. Changed README.md.' }] },
+          message: {
+            role: 'assistant',
+            content: [
+              { type: 'tool_use', name: 'Edit', input: { file_path: 'README.md', old_string: '', new_string: `- ${clipLine(cmd)}` } },
+              { type: 'text', text: 'Done. Changed README.md.' },
+            ],
+          },
         });
         emit(s, `${C.bold}${C.green}✓ Done.${C.reset} Changed README.md\r\n\r\n${prompt(s)}`);
         const queued = s.pending;
@@ -251,7 +299,7 @@ function exit(s: Session) {
 }
 
 /** Lo que escribió la persona (teclas, pegados, Ctrl+C), tal cual lo manda la terminal del navegador. */
-export function fakeInput(wsId: string, tab: string, opts: { kind: FakeKind; agent: string; branch: string; repo: string }, data: string): void {
+export function fakeInput(wsId: string, tab: string, opts: { kind: FakeKind; agent: string; branch: string; repo: string; resume?: string }, data: string): void {
   const s = session(wsId, tab, opts);
   if (s.exited) return;
   feed(s, data);
@@ -320,7 +368,7 @@ function feed(s: Session, data: string): void {
   }
 }
 
-export function fakeResize(wsId: string, tab: string, opts: { kind: FakeKind; agent: string; branch: string; repo: string }, cols: number, rows: number): void {
+export function fakeResize(wsId: string, tab: string, opts: { kind: FakeKind; agent: string; branch: string; repo: string; resume?: string }, cols: number, rows: number): void {
   const s = session(wsId, tab, opts);
   s.cols = Math.max(2, Math.min(500, Math.trunc(cols)));
   s.rows = Math.max(1, Math.min(300, Math.trunc(rows)));
