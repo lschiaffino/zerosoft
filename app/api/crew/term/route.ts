@@ -6,6 +6,7 @@ import { crewFake } from '@/lib/crew/runner';
 import { fakeAttach, fakeInput, fakeResize, type FakeKind } from '@/lib/crew/term-fake';
 import { isPaneId } from '@/lib/crew/ide';
 import { CrewError, WS_LIMITS } from '@/lib/crew/types';
+import { isSessionId } from '@/lib/crew/chat';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,7 +29,9 @@ export async function GET(req: NextRequest) {
     if (!isPaneId(tab)) throw new CrewError('invalid_input', 400);
     const row = await workspaceForTerminal(actor, sp.get('w') ?? '');
     if (!crewFake()) throw new CrewError('terminal_unavailable', 409);
-    const opts = { kind: kindOf(sp.get('kind')), agent: row.agent, branch: row.branch, repo: row.repo };
+    const resume = sp.get('resume') ?? '';
+    if (resume && !isSessionId(resume)) throw new CrewError('invalid_input', 400);
+    const opts = { kind: kindOf(sp.get('kind')), agent: row.agent, branch: row.branch, repo: row.repo, resume };
     const att = fakeAttach(row.id, tab, opts, Number(sp.get('since') ?? '-1'), () => {});
     att.detach();
     return cJson({ out: att.replay, seq: att.seq, reset: att.reset, exited: att.exited });
@@ -42,6 +45,7 @@ const inputSchema = z.object({
   data: z.string().max(WS_LIMITS.input).optional(),
   cols: z.number().int().min(2).max(500).optional(),
   rows: z.number().int().min(1).max(300).optional(),
+  resume: z.string().refine(isSessionId).optional(),
 });
 
 /** POST: teclas, pegados y Ctrl+C (`data`) o el tamaño nuevo de la terminal (`cols`, `rows`). */
@@ -50,7 +54,7 @@ export async function POST(req: NextRequest) {
     const body = await parseBody(req, inputSchema, WS_LIMITS.input * 2);
     const row = await workspaceForTerminal(actor, body.w);
     if (!crewFake()) throw new CrewError('terminal_unavailable', 409);
-    const opts = { kind: body.kind, agent: row.agent, branch: row.branch, repo: row.repo };
+    const opts = { kind: body.kind, agent: row.agent, branch: row.branch, repo: row.repo, resume: body.resume };
     if (body.cols && body.rows) fakeResize(row.id, body.tab, opts, body.cols, body.rows);
     if (body.data) fakeInput(row.id, body.tab, opts, body.data);
     return cJson({ ok: true });

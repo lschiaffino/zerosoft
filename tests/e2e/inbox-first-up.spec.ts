@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { switchLook } from './helpers/look';
@@ -44,6 +44,20 @@ async function threadId(accountId: string, external: string): Promise<string> {
   const [row] = await exec<{ id: string }>('SELECT id FROM inbox_threads WHERE account_id = ? AND external_id = ?', [accountId, external]);
   expect(row, external).toBeTruthy();
   return String(row.id);
+}
+
+/** La etiqueta (VIP, Pregunta, Tuyo) se lee como etiqueta: un fondo distinto del de atrás, o un borde o relieve. */
+async function tagStandsOut(tag: Locator): Promise<boolean> {
+  return tag.evaluate((el) => {
+    const s = getComputedStyle(el);
+    const clear = (c: string) => c === 'transparent' || /rgba\(.*,\s*0\)$/.test(c);
+    let back = 'rgb(255, 255, 255)';
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      const c = getComputedStyle(p).backgroundColor;
+      if (!clear(c)) { back = c; break; }
+    }
+    return (!clear(s.backgroundColor) && s.backgroundColor !== back) || s.boxShadow !== 'none' || parseFloat(s.borderTopWidth) > 0;
+  });
 }
 
 test('first up: the three threads waiting on you most, VIP and question ahead, done and undo, open, looks', async ({ page, request, baseURL }, testInfo) => {
@@ -120,6 +134,8 @@ test('first up: the three threads waiting on you most, VIP and question ahead, d
             // Nada se sale de la tarjeta: el nombre y la vista previa se cortan con puntos suspensivos.
             const box = await card.boundingBox();
             expect(box && box.width).toBeLessThanOrEqual(381);
+            // Retro claro dejaba VIP y Pregunta como texto suelto: en cada aspecto la etiqueta tiene fondo propio o relieve.
+            for (const tag of await card.getByTestId('first-up-reason').all()) expect(await tagStandsOut(tag), `${look}/${theme}`).toBe(true);
           } else {
             await expect(card).toBeHidden();
           }

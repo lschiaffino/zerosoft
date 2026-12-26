@@ -449,7 +449,13 @@
       "send": "Send",
       "emptyBody": "Nothing yet. What you ask the agent, here or in its terminal, shows up as a conversation, with its replies and the tools it used.",
       "shellBody": "This workspace has no agent, only terminals.",
-      "otherAgentBody": "The Chat tab reads Claude Code and Codex sessions. For this agent, use its terminal tab."
+      "otherAgentBody": "The Chat tab reads Claude Code and Codex sessions. For this agent, use its terminal tab.",
+      "session": "Session",
+      "current": "Current session",
+      "untitled": "Untitled",
+      "resume": "Resume in a new agent tab",
+      "backToCurrent": "Back to current",
+      "moreLines": "{n} more lines not shown."
     }
   },
   "notify": {

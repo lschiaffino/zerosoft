@@ -136,10 +136,42 @@ describe('Docs: la búsqueda lleva al lugar donde está lo buscado', () => {
     expect(await ids({}, ['ts-equipo'])).toEqual([old.id, fresh.id]);
   });
 
+  it('por persona: las páginas que creó o donde fue la última en editar el texto, sin ampliar lo que se ve', async () => {
+    const owner = await makeUser('srchby');
+    const ana = await makeUser('srchbya');
+    const outsider = await makeUser('srchbyo');
+    const mine = await createDocPage(owner.id, { title: 'Informe del dueño', content: [para('a', 'Nada')] }, { actorId: owner.id });
+    const hers = await createDocPage(owner.id, { title: 'Informe de Ana', content: [para('b', 'Nada')] }, { actorId: ana.id });
+    const edited = await createDocPage(owner.id, { title: 'Informe editado por Ana', content: [para('c', 'Nada')] }, { actorId: owner.id });
+    // Página de antes de la columna: sin creador, cuenta quien editó el texto por última vez.
+    const legacy = await createDocPage(owner.id, { title: 'Informe viejo', content: [para('d', 'Nada')] });
+    const db = getDb();
+    await db.prepare('UPDATE docs_pages SET content_by = ? WHERE id = ?').run(ana.id, edited.id);
+    await db.prepare('UPDATE docs_pages SET content_by = ? WHERE id = ?').run(owner.id, legacy.id);
+    const ids = async (person: string | null, as = owner.id) =>
+      (await searchDocPagesContent(as, 'informe', 20, undefined, { ...NO_SEARCH_FILTERS, person })).map((h) => h.id).sort();
+
+    expect(await ids(null)).toEqual([mine.id, hers.id, edited.id, legacy.id].sort());
+    expect(await ids(ana.id)).toEqual([hers.id, edited.id].sort());
+    expect(await ids(owner.id)).toEqual([mine.id, edited.id, legacy.id].sort());
+    expect(await ids(outsider.id)).toEqual([]);
+    // Otro workspace no encuentra nada aunque pida a la persona correcta.
+    expect(await ids(ana.id, outsider.id)).toEqual([]);
+    // El creador queda guardado y no cambia al editar.
+    const row = (await db.prepare('SELECT created_by FROM docs_pages WHERE id = ?').get(hers.id)) as { created_by: string | null };
+    expect(row.created_by).toBe(ana.id);
+  });
+
   it('los filtros de la URL: lo desconocido cae al valor sin filtro', () => {
     expect(parseSearchFilters(new URLSearchParams('sort=nope&days=3&titles=si'))).toEqual(NO_SEARCH_FILTERS);
     const f = parseSearchFilters(new URLSearchParams('sort=edited_asc&days=30&titles=1&teamspace=abc'));
-    expect(f).toEqual({ sort: 'edited_asc', days: 30, titleOnly: true, teamspace: 'abc' });
+    expect(f).toEqual({ sort: 'edited_asc', days: 30, titleOnly: true, teamspace: 'abc', person: null });
+    // La persona viaja por su id; algo con otra forma no filtra.
+    const byPerson = parseSearchFilters(new URLSearchParams('person=u_123-ab'));
+    expect(byPerson.person).toBe('u_123-ab');
+    expect(hasSearchFilters(byPerson)).toBe(true);
+    expect(parseSearchFilters(new URLSearchParams(`q=x${searchFiltersQuery(byPerson)}`))).toEqual(byPerson);
+    expect(parseSearchFilters(new URLSearchParams("person=' OR 1=1")).person).toBeNull();
     expect(hasSearchFilters(f)).toBe(true);
     expect(hasSearchFilters(NO_SEARCH_FILTERS)).toBe(false);
     expect(searchFiltersQuery(NO_SEARCH_FILTERS)).toBe('');

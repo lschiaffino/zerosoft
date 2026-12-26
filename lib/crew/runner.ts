@@ -21,6 +21,7 @@
  * comando de preparación termina con setup_failed (código 92) sin correr el agente. Cada ronda que llega a correr el
  * agente gasta FAKE_COST_USD (con Codex, como estimación por tokens), para probar el gasto y el tope del mes.
  */
+import { isSessionId } from './chat';
 import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, GEMINI_FMT_SCRIPT, REPO_DIR, RESTORE_SCRIPT, runScript, SETUP_SCRIPT, TOOLS_DIR } from './runner-scripts';
 import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, WS_LIMITS, cleanFiles, cleanUsage, codexUsage, geminiUsage, isPreviewPort, modelFor, PREVIEW_GATE_PORT, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState, WS_CLI, isWsCli, type WsAgent } from './types';
 
@@ -582,14 +583,18 @@ export async function collectWorkspace(
 }
 
 /**
- * Busca la sesión más nueva del agente en la VM (en su carpeta de sesiones, fuera del repo) e imprime sus últimos
- * 512 KB. Corre con `node -e`, así sirve también en VMs armadas antes de que existiera.
+ * Las sesiones del agente en la VM (en su carpeta de sesiones, fuera del repo). Corre con `node -e`, así sirve también
+ * en VMs armadas antes de que existiera. Sin variables: imprime los últimos 512 KB de la más nueva. Con
+ * CREW_CHAT_SESSION=<uuid>: los de esa. Con CREW_CHAT_LIST=1: una línea JSON por sesión (las 20 más nuevas) con su
+ * id, cuándo cambió y el primer pedido (leído de sus primeros 64 KB).
  */
 const SESSION_SCRIPT = `'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
 const codex = process.env.CREW_CHAT_AGENT === 'codex';
+const want = process.env.CREW_CHAT_SESSION || '';
 const root = codex ? path.join(os.homedir(), '.codex', 'sessions') : path.join(os.homedir(), '.claude', 'projects');
-let best = null;
+const UUID = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\.jsonl$/;
+const all = [];
 const walk = (d, depth) => {
   if (depth > 5) return;
   let es;
@@ -597,32 +602,78 @@ const walk = (d, depth) => {
   for (const e of es) {
     const p = path.join(d, e.name);
     if (e.isDirectory()) walk(p, depth + 1);
-    else if (e.name.endsWith('.jsonl')) { const m = fs.statSync(p).mtimeMs; if (!best || m > best.m) best = { p, m }; }
+    else { const m = UUID.exec(e.name); if (m) all.push({ p, id: m[1], m: fs.statSync(p).mtimeMs }); }
   }
 };
 walk(root, 0);
-if (best) {
-  const size = fs.statSync(best.p).size, start = Math.max(0, size - 512 * 1024);
-  const buf = Buffer.alloc(size - start), fd = fs.openSync(best.p, 'r');
-  fs.readSync(fd, buf, 0, buf.length, start);
-  let s = buf.toString('utf8');
-  if (start > 0) s = s.slice(s.indexOf('\\n') + 1);
-  process.stdout.write(s);
+all.sort((a, b) => b.m - a.m);
+const read = (p, from, max) => {
+  const size = fs.statSync(p).size, start = from === 'end' ? Math.max(0, size - max) : 0, len = Math.min(max, size - start);
+  const buf = Buffer.alloc(len), fd = fs.openSync(p, 'r');
+  fs.readSync(fd, buf, 0, len, start);
+  fs.closeSync(fd);
+  return { s: buf.toString('utf8'), cut: start > 0 };
+};
+const firstAsk = (p) => {
+  for (const line of read(p, 'start', 64 * 1024).s.split('\\n')) {
+    let o; try { o = JSON.parse(line); } catch { continue; }
+    let t = '';
+    if (o && o.type === 'user' && o.message && !o.isMeta) { const c = o.message.content; t = typeof c === 'string' ? c : Array.isArray(c) ? (c.find((x) => x && x.type === 'text') || {}).text || '' : ''; }
+    const it = o && o.type === 'response_item' ? o.payload : o;
+    if (!t && it && it.type === 'message' && it.role === 'user' && Array.isArray(it.content)) t = (it.content.find((x) => x && x.type === 'input_text') || {}).text || '';
+    t = String(t || '').trim();
+    if (t && !t.startsWith('<')) return t.slice(0, 200);
+  }
+  return '';
+};
+if (process.env.CREW_CHAT_LIST === '1') {
+  for (const f of all.slice(0, 20)) process.stdout.write(JSON.stringify({ id: f.id, m: f.m, title: firstAsk(f.p) }) + '\\n');
+} else {
+  const best = want ? all.find((f) => f.id === want) : all[0];
+  if (best) {
+    const r = read(best.p, 'end', 512 * 1024);
+    process.stdout.write(r.cut ? r.s.slice(r.s.indexOf('\\n') + 1) : r.s);
+  }
 }
 `;
 
-/** El JSONL de la sesión del agente del workspace (vacío si todavía no habló). Se lee al mirarlo; nada se guarda. */
-export async function workspaceSessionLog(ws: { id: string; sandboxName: string; agent: string }): Promise<string> {
-  if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./term-fake')).fakeSessionLog(ws.id);
-  if (ws.agent === 'shell') return '';
+async function runSessionScript(ws: { sandboxName: string; agent: string }, env: Record<string, string>): Promise<string> {
   try {
     const sbx = await getSandbox(ws.sandboxName);
-    const run = await sbx.runCommand({ cmd: 'node', args: ['-e', SESSION_SCRIPT], env: { CREW_CHAT_AGENT: ws.agent }, cwd: REPO_DIR });
+    const run = await sbx.runCommand({ cmd: 'node', args: ['-e', SESSION_SCRIPT], env: { CREW_CHAT_AGENT: ws.agent, ...env }, cwd: REPO_DIR });
     if (run.exitCode !== 0) return '';
     return (await run.stdout().catch(() => '')).slice(0, 600 * 1024);
   } catch {
     throw new CrewError('sandbox_gone', 409);
   }
+}
+
+/**
+ * El JSONL de una sesión del agente del workspace: la más nueva, o la de `session` (vacío si no hay). Se lee al
+ * mirarlo; nada se guarda.
+ */
+export async function workspaceSessionLog(ws: { id: string; sandboxName: string; agent: string }, session = ''): Promise<string> {
+  if (session && !isSessionId(session)) throw new CrewError('invalid_input', 400);
+  if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./term-fake')).fakeSessionLog(ws.id, session);
+  if (ws.agent !== 'claude-code' && ws.agent !== 'codex') return '';
+  return runSessionScript(ws, session ? { CREW_CHAT_SESSION: session } : {});
+}
+
+/** Las sesiones guardadas del agente del workspace, de la más nueva a la más vieja (sin los textos: el título va crudo). */
+export async function workspaceSessionList(ws: { id: string; sandboxName: string; agent: string }): Promise<Array<{ id: string; updatedAt: string; title: string }>> {
+  if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./term-fake')).fakeSessionList(ws.id);
+  if (ws.agent !== 'claude-code' && ws.agent !== 'codex') return [];
+  const out: Array<{ id: string; updatedAt: string; title: string }> = [];
+  for (const line of (await runSessionScript(ws, { CREW_CHAT_LIST: '1' })).split('\n')) {
+    try {
+      const o = JSON.parse(line) as { id?: unknown; m?: unknown; title?: unknown };
+      if (!isSessionId(o.id) || typeof o.m !== 'number') continue;
+      out.push({ id: o.id, updatedAt: new Date(o.m).toISOString(), title: typeof o.title === 'string' ? o.title : '' });
+    } catch {
+      // línea rota
+    }
+  }
+  return out.slice(0, 20);
 }
 
 /** Detiene la VM de un workspace (archivar): la próxima vez que se use vuelve con sus archivos. Nunca falla. */
@@ -798,20 +849,25 @@ export async function deleteWorkspaceVm(sandboxName: string): Promise<void> {
 // ---------- Terminal interactiva de un workspace (PTY de la VM) ----------
 
 /** El comando de una pestaña: una sesión de tmux con su id (reconectar la retoma) que corre el agente o un shell. */
-export function ptyCommand(tab: string, kind: 'agent' | 'terminal', agent: string): string[] {
+export function ptyCommand(tab: string, kind: 'agent' | 'terminal', agent: string, resume = ''): string[] {
   if (!/^[a-z][a-z0-9]{1,39}$/.test(tab)) throw new CrewError('invalid_input', 400);
+  if (resume && !isSessionId(resume)) throw new CrewError('invalid_input', 400);
   const cli = isWsCli(agent) ? WS_CLI[agent] : null;
   const bin = `${TOOLS_DIR}/node_modules/.bin/${cli?.bin ?? 'claude'}`;
   // El pedido del issue (si el workspace salió de uno) entra como primer mensaje de la primera sesión del agente que
   // arranca, y el archivo se borra: una sola vez, sin pasar por el navegador. Los agentes sin `seed: 'arg'` arrancan
   // vacíos.
   const seed = `${CREW_DIR}/seed.txt`;
+  // Retomar una sesión guardada (desde el chat): `claude --resume <id>` o `codex resume <id>`; el id es un UUID.
+  const again = resume && (agent === 'claude-code' || agent === 'codex') ? (agent === 'codex' ? `${bin} resume ${resume}` : `${bin} --resume ${resume}`) : '';
   const inner =
     kind !== 'agent' || !cli
       ? 'bash -l'
-      : cli.seed === 'arg'
-        ? `p=$(cat ${seed} 2>/dev/null); rm -f ${seed}; if [ -n "$p" ]; then ${bin} "$p"; else ${bin}; fi; exec bash -l`
-        : `${bin}; exec bash -l`;
+      : again
+        ? `${again}; exec bash -l`
+        : cli.seed === 'arg'
+          ? `p=$(cat ${seed} 2>/dev/null); rm -f ${seed}; if [ -n "$p" ]; then ${bin} "$p"; else ${bin}; fi; exec bash -l`
+          : `${bin}; exec bash -l`;
   // Las variables del agente (solo la clave propia del workspace) se cargan en la sesión; nada viaja en el pedido.
   const script = `set -a; [ -f ${CREW_DIR}/agent.env ] && . ${CREW_DIR}/agent.env; set +a; cd ${REPO_DIR}; exec tmux new-session -A -s ${tab} ${shellQuote(inner)}`;
   return ['bash', '-lc', script];
@@ -845,7 +901,7 @@ type WsLike = {
  * abierto, estira el tiempo de la VM de a 5 minutos. Termina cuando se cierra cualquiera de los dos lados.
  */
 export async function openWorkspacePty(
-  opts: { sandboxName: string; tab: string; kind: 'agent' | 'terminal'; agent: string; cols: number; rows: number },
+  opts: { sandboxName: string; tab: string; kind: 'agent' | 'terminal'; agent: string; cols: number; rows: number; resume?: string },
   client: WsLike,
 ): Promise<void> {
   const OPEN = 1;
@@ -855,7 +911,7 @@ export async function openWorkspacePty(
   };
   let sbx: SandboxInstance;
   let pty: { url: string; token: string };
-  const [cmd, ...args] = ptyCommand(opts.tab, opts.kind, opts.agent);
+  const [cmd, ...args] = ptyCommand(opts.tab, opts.kind, opts.agent, opts.resume ?? '');
   try {
     sbx = await getSandbox(opts.sandboxName);
     pty = await sbx.openInteractive();

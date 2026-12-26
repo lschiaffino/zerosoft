@@ -1208,8 +1208,8 @@ export default function InboxApp(props: {
     open(id);
   };
   /** Abre (o crea) el chat 1:1 de WhatsApp con un teléfono (participantes de un grupo, su ficha). */
-  const startChatWith = async (phone: string) => {
-    const r = await api<{ thread: ThreadDto }>('/api/inbox/compose', { method: 'POST', json: { channel: 'whatsapp', to: phone } });
+  const startChatWith = async (phone: string, accountId?: string) => {
+    const r = await api<{ thread: ThreadDto }>('/api/inbox/compose', { method: 'POST', json: { channel: 'whatsapp', to: phone, ...(accountId ? { accountId } : {}) } });
     if (!r.ok) {
       toast(errText(r.data.error), { bad: true });
       return;
