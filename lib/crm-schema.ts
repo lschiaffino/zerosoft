@@ -983,7 +983,7 @@ export const objectRecordCreateSchema = z.object({
 export const objectRecordUpdateSchema = objectRecordCreateSchema.partial();
 
 export const objectLinkSchema = z.object({
-  entity: z.enum(['contact', 'company', 'deal']),
+  entity: z.enum(['contact', 'company', 'deal', 'lead', 'ticket', 'record']),
   entityId: id,
 });
 

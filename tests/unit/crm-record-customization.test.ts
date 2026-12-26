@@ -169,7 +169,7 @@ describe('ficha configurable: limpieza pura', () => {
   it('leads: la misma ficha configurable, con sus tarjetas y propiedades', () => {
     expect(defaultRecordLayout('leads')).toEqual({
       left: ['about', 'ownership', 'customProps'],
-      right: ['contact', 'company', 'deal'],
+      right: ['contact', 'company', 'deal', 'objects'],
       overview: ['highlights', 'communications'],
       tabs: ['overview', 'activity'],
       customTabs: [],
@@ -178,7 +178,7 @@ describe('ficha configurable: limpieza pura', () => {
       customCards: [],
     });
     const l = sanitizeRecordLayout('leads', { right: ['deal', 'contact'], hidden: ['company', 'about'], about: ['ownerId', 'amount', 'custom.tier'] }, new Set(['tier']));
-    expect(l.right).toEqual(['deal', 'contact']);
+    expect(l.right).toEqual(['deal', 'contact', 'objects']);
     expect(l.hidden).toEqual(['company']);
     expect(l.left[0]).toBe('about');
     // Propiedades de otro objeto no entran.
@@ -310,13 +310,13 @@ describe('ficha configurable: acceso', () => {
     await setFieldPermissions(s.ws, vin.id, [{ subject: MEMBER_SUBJECT, access: 'hidden' }]);
     session.user = asOwner(s.w.owner);
     const d = defaultRecordLayout(entity as `obj:${string}`);
-    expect(d.right).toEqual(['contacts', 'companies', 'deals']);
+    expect(d.right).toEqual(['contacts', 'companies', 'deals', 'leads', 'tickets', 'objects']);
     const put = await route.PUT(
       req(URL_, 'PUT', { entity, default: { ...d, right: ['deals', 'contacts'], hidden: ['companies'], about: ['name', 'custom.vin', 'custom.gone'] }, views: [] }),
     );
     expect(put.status).toBe(200);
     const saved = await getRecordLayoutConfig(s.ws, entity as `obj:${string}`);
-    expect(saved.default.right).toEqual(['deals', 'contacts']);
+    expect(saved.default.right).toEqual(['deals', 'contacts', 'leads', 'tickets', 'objects']);
     expect(saved.default.about).toEqual(['name', 'custom.vin']);
     // Contactos, empresas y deals tienen la suya aparte.
     expect((await getRecordLayoutConfig(s.ws, 'contacts')).default.hidden).toEqual([]);

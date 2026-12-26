@@ -19,7 +19,7 @@ async function visible(auth: ApiKeyAuth, slug: string, id: string) {
   return { object, record };
 }
 
-/** El registro con sus asociaciones (ids de contactos, empresas y deals). */
+/** El registro con sus asociaciones (ids de contactos, empresas, deals, leads, tickets y otros registros). */
 export async function GET(req: NextRequest, props: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await props.params;
   const auth = await requireApiUser(req, 'crm:read');
@@ -36,6 +36,9 @@ export async function GET(req: NextRequest, props: { params: Promise<{ slug: str
       contacts: links.contacts.map((c) => c.id),
       companies: links.companies.map((c) => c.id),
       deals: links.deals.map((d) => d.id),
+      leads: links.leads.map((l) => l.id),
+      tickets: links.tickets.map((x) => x.id),
+      records: links.records.map((r) => r.id),
     },
   });
 }
