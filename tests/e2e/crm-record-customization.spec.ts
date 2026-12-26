@@ -522,7 +522,14 @@ test('objetos propios: cada uno tiene su ficha en tres columnas, armada desde Aj
     await page.goto(`/en/app/crm/objects/${obj.slug}/${rec.id}`, { waitUntil: 'networkidle' });
     await expect(page.getByTestId('record-columns')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toContainText(`AB-${tag}`);
-    expect(await columnCards(page, 'record-right')).toEqual(['object.deals', 'object.contacts']);
+    // Deals arriba y empresas ocultas; después las asociaciones con leads, tickets y los registros de objetos propios.
+    expect(await columnCards(page, 'record-right')).toEqual([
+      'object.deals',
+      'object.contacts',
+      'object.leads',
+      'object.tickets',
+      `record.object.${obj.slug}`,
+    ]);
     await expect(page.locator('[data-card="object.about"] [data-prop="name"]')).toBeVisible();
     await expect(page.getByTestId('record-highlights')).toBeVisible();
 
