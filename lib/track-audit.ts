@@ -97,6 +97,7 @@ export const AUDIT_ACTIONS = [
   'issue.updated',
   'issue.deleted',
   'issue.restored',
+  'issue.purged',
   'comment.created',
   'comment.updated',
   'comment.deleted',

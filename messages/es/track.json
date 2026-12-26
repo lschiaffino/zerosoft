@@ -1893,6 +1893,7 @@
       "issue_updated": "cambió",
       "issue_deleted": "borró",
       "issue_restored": "restauró",
+      "issue_purged": "borró del todo",
       "comment_created": "comentó en",
       "comment_updated": "editó un comentario en",
       "comment_deleted": "borró un comentario en",
@@ -3136,6 +3137,9 @@
     "forbidden": "No tenés permiso para hacer eso.",
     "back": "Volver a {team}",
     "more": "Se muestran los últimos {shown} de {total}.",
-    "listLabel": "Issues borrados"
+    "listLabel": "Issues borrados",
+    "goneTitle": "Este issue se borró",
+    "goneBody": "{id} {title} está en Borrados hace poco de {team}. {count, plural, =0 {Hoy se borra del todo.} one {Se puede restaurar durante # día más.} other {Se puede restaurar durante # días más.}}",
+    "goneAction": "Abrir Borrados hace poco"
   }
 }

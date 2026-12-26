@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
  */
 const ALLOWED: Record<string, { reads: number; why: string }> = {
   'lib/track-trash.ts': { reads: 5, why: 'la papelera: listar, restaurar, borrar del todo y purgar lo borrado' },
+  'lib/track-trash-lookup.ts': { reads: 1, why: 'la página de un issue borrado: lo busca en la papelera para decir que se puede restaurar' },
   'lib/track-data.ts': {
     reads: 9,
     why: 'identificadores en uso (el próximo número, renombrar la clave del team, mover de team), borrar un team con sus archivos, y el árbol que se borra',
