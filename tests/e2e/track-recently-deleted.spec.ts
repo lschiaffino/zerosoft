@@ -92,7 +92,7 @@ test('Borrar del todo pide confirmación, Esc la cierra, y confirmado no vuelve'
   await expect(rows).toHaveCount(1);
 
   await page.getByTestId('track-trash-purge').click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('alertdialog');
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
@@ -133,6 +133,8 @@ test('Borrados hace poco en los cinco aspectos, claro y oscuro, y a 390 px sin s
         expect(box?.height ?? 0, `${id} ${at}`).toBeGreaterThanOrEqual(40);
       }
       await expect(page.getByTestId('track-trash-row').first().locator('.tp-issue-title'), at).toBeVisible();
+      // Cuántos sub-issues se van con él se ve también en el teléfono.
+      await expect(page.locator('.track-trash-subs'), at).toBeVisible();
     }
   }
   await page.emulateMedia({ colorScheme: 'light' });
