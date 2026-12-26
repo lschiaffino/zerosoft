@@ -23,7 +23,7 @@
  */
 import { isSessionId } from './chat';
 import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, GEMINI_FMT_SCRIPT, REPO_DIR, RESTORE_SCRIPT, runScript, SETUP_SCRIPT, TOOLS_DIR } from './runner-scripts';
-import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, WS_LIMITS, cleanFiles, cleanUsage, codexUsage, geminiUsage, isPreviewPort, modelFor, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState, type WorkspacePreview } from './types';
+import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, WS_LIMITS, cleanFiles, cleanUsage, codexUsage, geminiUsage, isPreviewPort, modelFor, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState, type WorkspacePreview, WS_CLI, isWsCli, type WsAgent } from './types';
 
 type SandboxModule = typeof import('@vercel/sandbox');
 type SandboxInstance = Awaited<ReturnType<SandboxModule['Sandbox']['get']>>;
@@ -440,12 +440,14 @@ export async function stopRun(handle: Pick<RunHandle, 'sandboxName'>): Promise<v
  * eso), así que la clave del servidor no entra. Sin clave propia, el agente pide iniciar sesión con la cuenta de la
  * persona (su suscripción, como en Orca).
  */
-export function workspaceAgentEnv(agent: CrewAgent | 'shell', keys: ModelKeys = {}): Record<string, string> {
-  if (agent === 'shell') return {};
-  const own = keys[PROVIDER_OF[agent]];
-  const base: Record<string, string> = agent === 'codex' ? {} : { DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+export function workspaceAgentEnv(agent: WsAgent, keys: ModelKeys = {}): Record<string, string> {
+  if (!isWsCli(agent)) return {};
+  const cli = WS_CLI[agent];
+  const own = cli.provider ? keys[cli.provider] : undefined;
+  const base: Record<string, string> =
+    agent === 'claude-code' ? { DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' } : agent === 'opencode' ? { OPENCODE_DISABLE_AUTOUPDATE: '1' } : {};
   if (!own) return base;
-  return agent === 'codex' ? { OPENAI_API_KEY: own } : { ...base, ANTHROPIC_API_KEY: own };
+  return cli.provider === 'openai' ? { ...base, OPENAI_API_KEY: own } : { ...base, ANTHROPIC_API_KEY: own };
 }
 
 /** La terminal interactiva con VMs de verdad: WebSocket del navegador → /api/crew/pty → PTY de la VM (openWorkspacePty). */
@@ -482,11 +484,12 @@ export function workspaceEnvFile(env: Record<string, string>): string {
  * sigue en algún lado), rama propia, el agente instalado y el entorno del repo preparado. Vuelve con la VM lista.
  */
 export async function startWorkspaceVm(
-  ws: { id: string; repo: string; baseBranch: string; branch: string; agent: CrewAgent | 'shell'; setup?: string; seed?: string },
+  ws: { id: string; repo: string; baseBranch: string; branch: string; agent: WsAgent; setup?: string; seed?: string },
   githubToken: string,
   keys: ModelKeys = {},
 ): Promise<WorkspaceVm> {
-  const seed = ws.agent === 'shell' ? '' : (ws.seed ?? '').trim();
+  // Solo los agentes que reciben el pedido como argumento: a los demás no se les deja un seed.txt que nadie lee.
+  const seed = isWsCli(ws.agent) && WS_CLI[ws.agent].seed === 'arg' ? (ws.seed ?? '').trim() : '';
   if (crewFake()) {
     if (seed) (await import('./term-fake')).fakeSeed(ws.id, seed);
     // Un momento "creando" para que se vea la fila de progreso, como con una VM de verdad.
@@ -539,8 +542,8 @@ export async function startWorkspaceVm(
 }
 
 /** Instala el agente (fuera del repo) y corre el entorno del repo, sin la clave del modelo y con tope de tiempo. */
-function WORKSPACE_PREP_SCRIPT(agent: CrewAgent | 'shell'): string {
-  const pkg = agent === 'codex' ? '@openai/codex@latest' : agent === 'claude-code' ? '@anthropic-ai/claude-code@latest' : '';
+function WORKSPACE_PREP_SCRIPT(agent: WsAgent): string {
+  const pkg = isWsCli(agent) ? WS_CLI[agent].pkg : '';
   return `set -u
 mkdir -p ${TOOLS_DIR}
 ${pkg ? `npm install --prefix ${TOOLS_DIR} --no-audit --no-fund --loglevel=error ${pkg} >/dev/null 2>&1 || echo "agent install failed"` : ''}
@@ -745,18 +748,22 @@ export async function deleteWorkspaceVm(sandboxName: string): Promise<void> {
 export function ptyCommand(tab: string, kind: 'agent' | 'terminal', agent: string, resume = ''): string[] {
   if (!/^[a-z][a-z0-9]{1,39}$/.test(tab)) throw new CrewError('invalid_input', 400);
   if (resume && !isSessionId(resume)) throw new CrewError('invalid_input', 400);
-  const bin = agent === 'codex' ? `${TOOLS_DIR}/node_modules/.bin/codex` : `${TOOLS_DIR}/node_modules/.bin/claude`;
+  const cli = isWsCli(agent) ? WS_CLI[agent] : null;
+  const bin = `${TOOLS_DIR}/node_modules/.bin/${cli?.bin ?? 'claude'}`;
   // El pedido del issue (si el workspace salió de uno) entra como primer mensaje de la primera sesión del agente que
-  // arranca, y el archivo se borra: una sola vez, sin pasar por el navegador.
+  // arranca, y el archivo se borra: una sola vez, sin pasar por el navegador. Los agentes sin `seed: 'arg'` arrancan
+  // vacíos.
   const seed = `${CREW_DIR}/seed.txt`;
   // Retomar una sesión guardada (desde el chat): `claude --resume <id>` o `codex resume <id>`; el id es un UUID.
   const again = resume && (agent === 'claude-code' || agent === 'codex') ? (agent === 'codex' ? `${bin} resume ${resume}` : `${bin} --resume ${resume}`) : '';
   const inner =
-    kind === 'agent' && agent !== 'shell'
-      ? again
+    kind !== 'agent' || !cli
+      ? 'bash -l'
+      : again
         ? `${again}; exec bash -l`
-        : `p=$(cat ${seed} 2>/dev/null); rm -f ${seed}; if [ -n "$p" ]; then ${bin} "$p"; else ${bin}; fi; exec bash -l`
-      : 'bash -l';
+        : cli.seed === 'arg'
+          ? `p=$(cat ${seed} 2>/dev/null); rm -f ${seed}; if [ -n "$p" ]; then ${bin} "$p"; else ${bin}; fi; exec bash -l`
+          : `${bin}; exec bash -l`;
   // Las variables del agente (solo la clave propia del workspace) se cargan en la sesión; nada viaja en el pedido.
   const script = `set -a; [ -f ${CREW_DIR}/agent.env ] && . ${CREW_DIR}/agent.env; set +a; cd ${REPO_DIR}; exec tmux new-session -A -s ${tab} ${shellQuote(inner)}`;
   return ['bash', '-lc', script];

@@ -118,6 +118,30 @@ test.describe('Track: el cycle es una vista de trabajo', () => {
     await expect(page.locator('tr[data-issue-row]')).toHaveCount(3);
   });
 
+  test('la lista filtrada por un team (?team=) marca en el sidebar solo lo de ese team, no también la lista general', async ({ page, request }) => {
+    const s = await seed(request);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const marked = page.locator('#app-side a[aria-current="page"]');
+    // Cycles de un team: antes quedaban marcados los dos "Cycles" (el del team y el de More).
+    await page.goto(`/en/app/track/cycles?team=${s.team.id}`);
+    await expect(page.getByTestId('tp-cycle-row').first()).toBeVisible();
+    await expect(page.getByTestId('track-branch').locator('a[aria-current="page"]')).toHaveAttribute('href', /\/app\/track\/cycles\?team=/);
+    await expect(marked).toHaveCount(1);
+    await shot(page, 'cycles-team-sidebar');
+    // Sin team es la lista del workspace: se marca "Cycles" de More y ningún team.
+    await page.goto('/en/app/track/cycles');
+    await expect(page.getByTestId('tp-cycle-row').first()).toBeVisible();
+    await expect(marked).toHaveAttribute('href', /\/app\/track\/cycles$/);
+    await expect(marked).toHaveCount(1);
+    // Projects de un team: lo mismo.
+    await page.goto(`/en/app/track/projects?team=${s.team.id}`);
+    await expect(page.getByTestId('track-branch').locator('a[aria-current="page"]')).toHaveAttribute('href', /\/app\/track\/projects\?team=/);
+    await expect(marked).toHaveCount(1);
+    await page.goto('/en/app/track/projects');
+    await expect(marked).toHaveAttribute('href', /\/app\/track\/projects$/);
+    await expect(marked).toHaveCount(1);
+  });
+
   test('anterior y siguiente pasan de un cycle a otro, y el team abre su cycle en curso', async ({ page, request }) => {
     const s = await seed(request);
     await page.goto(`/en/app/track/cycles/${s.cycle.id}`);

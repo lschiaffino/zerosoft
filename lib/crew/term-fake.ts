@@ -74,7 +74,7 @@ function prompt(s: Session): string {
 
 function banner(s: Session, agent: string, branch: string): string {
   if (s.kind === 'terminal') return prompt(s);
-  const name = agent === 'codex' ? 'Codex' : 'Claude Code';
+  const name = { codex: 'Codex', opencode: 'OpenCode', amp: 'Amp' }[agent] ?? 'Claude Code';
   return [
     `${C.orange}✻${C.reset} ${C.bold}${name}${C.reset} ${C.dim}(test runner)${C.reset}`,
     `${C.dim}  cwd /vercel/sandbox · branch ${branch}${C.reset}`,

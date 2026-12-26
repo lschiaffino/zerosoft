@@ -177,7 +177,7 @@ export default function ChatTab({
           </li>
         ))}
       </ol>
-      {messages && !messages.length && <p className="cw-review-empty">{ws.agent === 'shell' ? t('shellBody') : t('emptyBody')}</p>}
+      {messages && !messages.length && <p className="cw-review-empty">{ws.agent === 'shell' ? t('shellBody') : ws.agent === 'claude-code' || ws.agent === 'codex' ? t('emptyBody') : t('otherAgentBody')}</p>}
       {ws.agent !== 'shell' && !session && (
         <form className="cw-chat-form" onSubmit={send}>
           <textarea

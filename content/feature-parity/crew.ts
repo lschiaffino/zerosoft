@@ -46,9 +46,9 @@ const parity: ProductParity = {
     row('agents-supported', 'tasks', ['Choice of coding agent', 'Elegir el agente de código', 'Escolher o agente de código'], 'partial', {
       weight: 2,
       detail: [
-        'Claude Code, Codex and Gemini CLI. Orca runs any CLI agent (Grok, Cursor, Copilot, OpenCode, Amp and more)',
-        'Claude Code, Codex y Gemini CLI. Orca corre cualquier agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp y más)',
-        'Claude Code, Codex e Gemini CLI. O Orca roda qualquer agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp e mais)',
+        'Tasks: Claude Code, Codex and Gemini CLI. Workspaces: Claude Code, Codex, OpenCode and Amp. Orca runs any CLI agent (Grok, Cursor, Copilot and more)',
+        'Tareas: Claude Code, Codex y Gemini CLI. Workspaces: Claude Code, Codex, OpenCode y Amp. Orca corre cualquier agente de terminal (Grok, Cursor, Copilot y más)',
+        'Tarefas: Claude Code, Codex e Gemini CLI. Workspaces: Claude Code, Codex, OpenCode e Amp. O Orca roda qualquer agente de terminal (Grok, Cursor, Copilot e mais)',
       ],
     }),
     row('model-per-task', 'tasks', ['Pick the model for each task', 'Elegir el modelo de cada tarea', 'Escolher o modelo de cada tarefa'], 'have', {
