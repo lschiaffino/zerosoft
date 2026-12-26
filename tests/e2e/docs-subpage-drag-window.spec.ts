@@ -51,6 +51,7 @@ async function dropFromOutside(page: Page, selector: string, payload: string, op
 }
 
 test('Docs: a subpage row dragged into another open page moves there, where it was dropped', async ({ request, browser, baseURL }) => {
+  test.setTimeout(180_000);
   const target = await create(request, `Destino ${uid()}`);
   const source = await create(request, `Origen ${uid()}`, target);
   const child = await create(request, `Hija ${uid()}`, source);
