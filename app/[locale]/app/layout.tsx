@@ -518,6 +518,7 @@ export default async function AppLayout(
                 { href: '/app/forms/analytics', label: tForms('nav.analytics') },
                 { href: '/app/send', label: tSend('nav.documents') },
                 { href: '/app/send/spaces', label: tSend('nav.spaces') },
+                { href: '/app/send/contacts', label: tSend('nav.contacts') },
                 { href: '/app/send/analytics', label: tSend('nav.analytics') },
                 { href: '/app/time', label: tTime('nav.timesheet') },
                 { href: '/app/time/projects', label: tTime('nav.projects') },
@@ -798,7 +799,7 @@ export default async function AppLayout(
               welcome: tPeople('nav.welcome'),
               newPerson: tPeople('directory.add'),
             },
-            send: { documents: tSend('nav.documents'), spaces: tSend('nav.spaces'), newDocument: tSend('nav.new'), analytics: tSend('nav.analytics') },
+            send: { documents: tSend('nav.documents'), spaces: tSend('nav.spaces'), newDocument: tSend('nav.new'), analytics: tSend('nav.analytics'), contacts: tSend('nav.contacts') },
             inbox: {
               inbox: tInbox('nav.inbox'),
               reply: tInbox('nav.reply'),
