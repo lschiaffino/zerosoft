@@ -42,8 +42,12 @@ import {
   type BranchTaken,
   compareCondition,
   conditionsReachOtherEntity,
+  associationChanged,
   criteriaChanged,
   criteriaEntity,
+  relatedCriteriaChanged,
+  MAX_RELATED_RECHECK,
+  RELATED_RECHECK,
   matchesFilterGroups,
   matchesFilterGroupsSync,
   criteriaEventTypes,
@@ -73,6 +77,7 @@ import {
   memberListIds,
   type ActionLogEntry,
   type ConditionEntity,
+  type CriteriaEntity,
   type EnrollCondition,
   type WorkflowSettings,
 } from './crm-workflow-rules';
@@ -2558,6 +2563,9 @@ export async function runWorkflowsForEvent(userId: string, event: WorkflowEvent)
     wf.actions = actionGroups.get(wf.id) ?? [];
   }
 
+  // Criterios de otros registros que miran a este (su contacto, su empresa): se revisan también.
+  await recheckRelatedCriteria(userId, event, workflows, parent).catch(() => null);
+
   const candidates = workflows.filter((wf) => !parent?.seen.has(wf.id) && wf.triggers.some((t) => triggerMatches(t, event)));
   if (!candidates.length) return;
   const ctx = await loadContext(userId, event);
@@ -2594,7 +2602,9 @@ export async function runWorkflowsForEvent(userId: string, event: WorkflowEvent)
         // Volver a una lista activa que miran los criterios cuenta como volver a una estática (LIST_CHANGED).
         const changed = eventChangedFields(event.type, event.payload);
         const back = memberListIds(wf.settings.filters, event.entity).some((id) => rejoined.has(id));
-        reenroll = criteriaChanged(wf.settings.filters, event.entity, back ? [...changed, LIST_CHANGED] : changed);
+        reenroll =
+          criteriaChanged(wf.settings.filters, event.entity, back ? [...changed, LIST_CHANGED] : changed) ||
+          associationChanged(wf.settings.filters, event.entity, changed);
       }
     }
     matching.push({ wf, reenroll });
@@ -2609,6 +2619,94 @@ export async function runWorkflowsForEvent(userId: string, event: WorkflowEvent)
         .catch(() => null),
     ),
   );
+}
+
+/**
+ * Registros de `entity` cuyos criterios pueden mirar al registro que cambió
+ * (`changed`): los contactos de una empresa, los deals de una empresa o de un
+ * contacto, la empresa de un contacto. Es un superconjunto: después se
+ * confirma con el mismo contexto que usan las condiciones.
+ */
+async function relatedCandidates(userId: string, changed: ConditionEntity, changedId: string, entity: CriteriaEntity): Promise<string[]> {
+  const db = getDb();
+  const ids = (sql: string, ...args: string[]) =>
+    (db.prepare(sql).all(...args) as Promise<Array<{ id: string }>>).then((rows) => rows.map((r) => r.id));
+  if (changed === 'company' && entity === 'contact') {
+    return ids(`SELECT id FROM crm_contacts WHERE user_id = ? AND company_id = ? ORDER BY created_at LIMIT ${MAX_RELATED_RECHECK}`, userId, changedId);
+  }
+  if (changed === 'company' && entity === 'deal') {
+    return ids(
+      `SELECT d.id FROM crm_deals d WHERE d.user_id = ? AND (
+         d.id IN (SELECT deal_id FROM crm_deal_companies WHERE company_id = ?)
+         OR d.id IN (SELECT dc.deal_id FROM crm_deal_contacts dc JOIN crm_contacts c ON c.id = dc.contact_id WHERE c.company_id = ?))
+       ORDER BY d.created_at LIMIT ${MAX_RELATED_RECHECK}`,
+      userId,
+      changedId,
+      changedId,
+    );
+  }
+  if (changed === 'contact' && entity === 'company') {
+    return ids('SELECT co.id FROM crm_contacts c JOIN crm_companies co ON co.id = c.company_id AND co.user_id = c.user_id WHERE c.id = ? AND c.user_id = ?', changedId, userId);
+  }
+  if (changed === 'contact' && entity === 'deal') {
+    return ids(
+      `SELECT d.id FROM crm_deal_contacts dc JOIN crm_deals d ON d.id = dc.deal_id WHERE dc.contact_id = ? AND d.user_id = ? ORDER BY d.created_at LIMIT ${MAX_RELATED_RECHECK}`,
+      changedId,
+      userId,
+    );
+  }
+  return [];
+}
+
+/**
+ * Un contacto o una empresa cambió una propiedad (o entró o salió de una
+ * lista) que miran los criterios de un workflow sobre otra entidad, como en
+ * HubSpot cuando los criterios usan propiedades de un registro asociado: se
+ * revisan los criterios de cada registro que lo tiene como contacto o empresa
+ * (hasta MAX_RELATED_RECHECK). Con reinscripción, el registro vuelve a
+ * entrar porque cambió una propiedad de sus criterios. Las revisiones que
+ * esto dispara no revisan a su vez a otros (un solo salto). Nunca tira.
+ */
+async function recheckRelatedCriteria(
+  userId: string,
+  event: WorkflowEvent,
+  workflows: readonly Workflow[],
+  parent: { depth: number; seen: ReadonlySet<string> } | undefined,
+): Promise<void> {
+  const changedEntity = event.entity as ConditionEntity;
+  const targets = RELATED_RECHECK[changedEntity];
+  if (!targets || !event.entityId || event.payload?.relatedEntity || event.payload?.existing) return;
+  const own = criteriaEventTypes(changedEntity).filter((t) => t !== `${changedEntity}_created`);
+  if (!own.includes(event.type)) return;
+  const changed = eventChangedFields(event.type, event.payload);
+  for (const entity of targets) {
+    const watching = workflows.filter(
+      (wf) =>
+        !parent?.seen.has(wf.id) &&
+        wf.triggers.some((t) => t.type === CRITERIA_TRIGGER && criteriaEntity(t.config) === entity) &&
+        relatedCriteriaChanged(wf.settings.filters, entity, changedEntity, changed),
+    );
+    if (!watching.length) continue;
+    for (const id of await relatedCandidates(userId, changedEntity, event.entityId, entity)) {
+      const related: WorkflowEvent = {
+        type: CRITERIA_TRIGGER,
+        entity,
+        entityId: id,
+        payload: { changed, relatedEntity: changedEntity, relatedId: event.entityId },
+      };
+      const ctx = await loadContext(userId, related);
+      // Solo si sus condiciones miran a este registro (p. ej. el primer contacto de la empresa).
+      if (recordIdFor(changedEntity, related, ctx) !== event.entityId) continue;
+      for (const wf of watching) {
+        if (!(await meetsConditions(userId, wf.settings.filters, related, ctx))) continue;
+        await chain
+          .run({ depth: (parent?.depth ?? 0) + 1, seen: new Set([...(parent?.seen ?? []), wf.id]) }, () =>
+            runSingleWorkflow(userId, wf, related, ctx, wf.settings.reenroll),
+          )
+          .catch(() => null);
+      }
+    }
+  }
 }
 
 /** Ejecución manual desde la UI: corre solo este workflow (sin registro asociado). */

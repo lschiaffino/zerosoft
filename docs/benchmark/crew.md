@@ -285,6 +285,17 @@ toma ninguna y se entra con la cuenta de Amp en la terminal. Los dos arrancan si
 (las banderas para eso cambian entre versiones y no hay VM para probarlas), y la pestaña Chat, que lee sesiones de
 Claude Code y Codex, lo avisa. Cursor CLI no entra: se instala con `curl https://cursor.com/install | bash`, no por npm.
 
+### 2026-12-26: diffs en el chat y sesiones anteriores
+
+Como la vista de chat de Orca, cada edición del agente se ve en el chat con su diff: Edit, MultiEdit y Write de
+Claude Code (lo viejo contra lo nuevo) y `apply_patch` de Codex (como herramienta propia o por el shell), cerrado con el
+archivo y `+n −m`, abierto con las líneas (hasta 120 por mensaje y 300 caracteres por línea, con las claves tapadas).
+Arriba del chat, una lista con las 20 sesiones guardadas del agente en la VM (la fecha y el primer pedido, leídos en la
+VM con el mismo `node -e`): elegir una la muestra entera, sin el cuadro para escribir, y "Retomar en una pestaña de
+agente nueva" abre una pestaña que arranca `claude --resume <id>` (o `codex resume <id>`); el id es un UUID que se
+valida en el navegador, en la API y antes de armar el comando. Base: cero escrituras (la pestaña nueva vive en el árbol
+de paneles, en el navegador). Falta: imágenes del chat.
+
 ### 2026-12-26: pestaña Archivos (editor, imágenes y Markdown)
 
 Como el editor de Orca, una pestaña Archivos lista el repo de la VM (`git ls-files -co --exclude-standard`, hasta 5000,
@@ -314,7 +325,7 @@ Falta: resaltado de sintaxis, crear y renombrar archivos, PDFs.
 7. ~~Mensaje de commit y descripción del PR redactados desde el diff~~ (hecho el 2026-12-21). Pendiente: usar la
    clave propia del workspace.
 8. ~~Terminal interactiva~~ (hecho el 2026-12-19, con workspaces) y ~~vista de chat de la sesión~~ (2026-12-25).
-   Pendiente: diffs de cada edición dentro del chat.
+   ~~Diffs de cada edición dentro del chat y retomar sesiones viejas~~ (2026-12-26).
 9. ~~Vista previa del dev server~~ (hecho el 2026-12-25, con link público mientras está prendida). Pendiente: proxy
    autenticado y modo diseño.
 10. ~~Programaciones y disparadores con Flow~~ (hecho el 2026-12-24: horario y cualquier disparador de Flow).

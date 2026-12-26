@@ -16,6 +16,7 @@ import {
   defaultLayout,
   findLeaf,
   focusLeaf,
+  leafOfTab,
   leaves,
   moveTab,
   parseLayout,
@@ -702,11 +703,20 @@ function WorkspaceView({
 
   const render = (x: IdeTab, visible: boolean) => {
     if (x.kind === 'agent' || x.kind === 'terminal')
-      return <CrewTerminal wsId={ws.id} tabId={x.id} kind={x.kind} fake={fake} visible={shown && visible} onActivity={(tabId, a) => onActivity(tabId, a, x.kind)} onShortcut={onShortcut} />;
+      return <CrewTerminal wsId={ws.id} tabId={x.id} kind={x.kind} resume={x.resume} fake={fake} visible={shown && visible} onActivity={(tabId, a) => onActivity(tabId, a, x.kind)} onShortcut={onShortcut} />;
     if (x.kind === 'changes') return <ChangesTab ws={ws} visible={shown && visible} sendToAgent={sendToAgent} />;
     if (x.kind === 'preview') return <PreviewTab ws={ws} visible={shown && visible} />;
     if (x.kind === 'files') return <FilesTab ws={ws} visible={shown && visible} />;
-    if (x.kind === 'chat') return <ChatTab ws={ws} visible={shown && visible} working={agentWorking} sendToAgent={(text) => sendToAgent(text, { stay: true })} />;
+    if (x.kind === 'chat')
+      return (
+        <ChatTab
+          ws={ws}
+          visible={shown && visible}
+          working={agentWorking}
+          sendToAgent={(text) => sendToAgent(text, { stay: true })}
+          onResume={(session) => update((l) => addTab(l, { ...newTab('agent'), resume: session }, leafOfTab(l, x.id)?.id ?? l.focus))}
+        />
+      );
     return <PrTab ws={ws} onWorkspace={onWorkspace} sendToAgent={sendToAgent} />;
   };
 

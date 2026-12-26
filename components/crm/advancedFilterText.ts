@@ -29,9 +29,12 @@ export function describeRule(t: FilterT, field: AdvFilterField, rule: FilterCond
   const values = ruleValues(rule);
   const arity = opArity(field.type, rule.o);
   if (arity === 'days' && (DATE_DAYS_OPS as readonly string[]).includes(rule.o)) {
-    return { op: t(`filters.daysText.${rule.o}`, { count: parseDays(values[0] ?? '') ?? 0 }), value: '' };
+    const days = t(`filters.daysText.${rule.o}`, { count: parseDays(values[0] ?? '') ?? 0 });
+    return { op: rule.q === 'all' ? t('filters.quantifier.chip', { op: days }) : days, value: '' };
   }
-  const op = t(`filters.opLabel.${rule.o}`);
+  const bare = t(`filters.opLabel.${rule.o}`);
+  // "todos los asociados": el chip lo dice adelante del operador.
+  const op = rule.q === 'all' ? t('filters.quantifier.chip', { op: bare }) : bare;
   if (arity === 'none') return { op, value: '' };
   const show = (v: string) => (field.type === 'date' ? formatDay(v, locale) : v);
   if (arity === 'two') {

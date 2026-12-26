@@ -6,12 +6,16 @@
  * la mueve. El árbol se guarda por workspace en el navegador (localStorage): cero escrituras en la base.
  */
 
+import { isSessionId } from './chat';
+
 export const TAB_KINDS = ['agent', 'terminal', 'changes', 'pr', 'preview', 'chat', 'files'] as const;
 export type TabKind = (typeof TAB_KINDS)[number];
 
 export interface IdeTab {
   id: string;
   kind: TabKind;
+  /** Pestaña de agente que retoma una sesión guardada del agente (su UUID), abierta desde el chat. */
+  resume?: string;
 }
 
 export interface IdeLeaf {
@@ -216,7 +220,7 @@ export function parseLayout(raw: unknown): IdeLayout | null {
         const x = t as Record<string, unknown>;
         if (!x || !isPaneId(x.id) || seen.has(x.id) || !(TAB_KINDS as readonly string[]).includes(x.kind as string)) return null;
         seen.add(x.id);
-        list.push({ id: x.id, kind: x.kind as TabKind });
+        list.push(x.kind === 'agent' && isSessionId(x.resume) ? { id: x.id, kind: 'agent', resume: x.resume } : { id: x.id, kind: x.kind as TabKind });
       }
       tabs += list.length;
       const active = list.some((t) => t.id === o.active) ? (o.active as string) : list[0].id;
