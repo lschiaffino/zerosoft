@@ -602,7 +602,8 @@
     "audit": "Track: audit log",
     "releases": "Releases",
     "newRelease": "New release",
-    "shortcuts": "Track: keyboard shortcuts"
+    "shortcuts": "Track: keyboard shortcuts",
+    "recentlyDeleted": "Recently deleted in {team}"
   },
   "statusSettings": {
     "title": "Workflow statuses",
