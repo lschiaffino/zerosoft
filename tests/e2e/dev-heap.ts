@@ -14,3 +14,15 @@ export function e2eDevHeapMb(raw: string | undefined): number {
   const mb = Number(value);
   return mb >= E2E_DEV_HEAP_MIN_MB && mb <= E2E_DEV_HEAP_MAX_MB ? mb : E2E_DEV_HEAP_DEFAULT_MB;
 }
+
+/**
+ * Tope (ms) del pedido que hace tests/e2e/global-setup.ts. Con E2E_DEV=1 es el primero que recibe esa ruta de API
+ * en un `next dev` frío, que la compila antes de contestar: en una máquina chica pasa de los 30 s que Playwright
+ * da por defecto y la corrida se cortaba antes del primer test. CI corre `next start` y queda en 30 s.
+ */
+export const GLOBAL_SETUP_TIMEOUT_MS = 30_000;
+export const GLOBAL_SETUP_DEV_TIMEOUT_MS = 180_000;
+
+export function globalSetupTimeoutMs(env: Record<string, string | undefined>): number {
+  return env.E2E_DEV === '1' && !env.CI ? GLOBAL_SETUP_DEV_TIMEOUT_MS : GLOBAL_SETUP_TIMEOUT_MS;
+}
