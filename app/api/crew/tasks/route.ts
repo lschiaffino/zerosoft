@@ -13,11 +13,15 @@ export const maxDuration = 300;
 
 /**
  * GET: tus tareas y las compartidas de tu workspace con un repo que también ves (sin tokens ni claves). Con
- * `?issue=<id o identificador de Track>`, solo las que salieron de ese issue, si lo ves en Track (404 si no).
+ * `?issue=<id o identificador de Track>`, solo las que salieron de ese issue, si lo ves en Track (404 si no). Con `?group=<id>`,
+ * las partes de un pedido repartido.
  */
 export async function GET(req: NextRequest) {
   return withCrew(async ({ actor, user }) => {
     const ref = req.nextUrl.searchParams.get('issue');
+    // Con `?group=<id>`: las partes de un pedido repartido por el coordinador que ves, en orden.
+    const group = req.nextUrl.searchParams.get('group');
+    if (group !== null) return cJson({ tasks: group && group.length <= 64 ? await listTasks(actor, { groupId: group }) : [] });
     if (ref === null) return cJson({ tasks: await listTasks(actor) });
     const issue = await crewIssueFor(user, ref);
     if (!issue) throw new CrewError('issue_not_found', 404);

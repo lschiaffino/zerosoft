@@ -78,6 +78,7 @@ export default async function CrewPage(props: Props) {
           runner={runnerState(keys)}
           openNew={sp.new === '1' || !!fromIssue}
           fromIssue={fromIssue}
+          canPlan={prTextAvailable()}
         />
       );
     }

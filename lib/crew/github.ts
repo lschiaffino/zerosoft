@@ -81,6 +81,23 @@ export async function branchExists(token: string, repo: string, branch: string):
   }
 }
 
+/**
+ * Las rutas de los archivos del repo en una rama (solo rutas, sin contenido), para que el coordinador sepa dónde está
+ * cada cosa al repartir. Sin carpetas que no son código (dependencias, builds) y hasta `max` rutas.
+ */
+export async function repoFiles(token: string, repo: string, branch: string, max = 2000): Promise<string[]> {
+  if (!isRepoName(repo)) throw new CrewError('repo_not_found', 400);
+  if (isFake(token)) return ['README.md', 'package.json', 'src/app.ts', 'src/login.ts', 'tests/login.test.ts'];
+  const r = await gh<{ tree?: Array<{ path?: unknown; type?: unknown }> }>(token, `/repos/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`);
+  const skip = /(^|\/)(node_modules|vendor|dist|build|\.next|\.git)\//;
+  const out: string[] = [];
+  for (const e of r.tree ?? []) {
+    if (out.length >= max) break;
+    if (e.type === 'blob' && typeof e.path === 'string' && !skip.test(e.path)) out.push(e.path);
+  }
+  return out;
+}
+
 /** Issues de mentira para FLEET_FAKE (e2e y modo offline). Incluye un PR, que la lista tiene que saltear. */
 function fakeIssues(repo: string): unknown[] {
   const at = '2026-12-01T12:00:00Z';
