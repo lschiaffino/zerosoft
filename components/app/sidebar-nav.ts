@@ -300,7 +300,7 @@ export interface SidebarLabels {
     newInvoice: string;
   };
   /** Send (DocSend): documentos con links y espacios. */
-  send: { documents: string; spaces: string; newDocument: string; analytics: string };
+  send: { documents: string; spaces: string; newDocument: string; analytics: string; contacts?: string };
   /** Inbox (personal): WhatsApp y Gmail. */
   inbox: { inbox: string; reply: string; waiting: string; internal?: string; shared?: string; snoozed: string; scheduled: string; drafts?: string; sent?: string; done: string; compose: string; analytics: string; contacts: string };
   /** Calls (Gong): biblioteca, próximas, deals, preguntas. */
@@ -1148,6 +1148,7 @@ export function buildNav(
             { href: '/app/send', label: labels.send.documents, active: pathname === '/app/send' || at('/app/send/documents') || at('/app/send/new'), icon: 'send' },
             // Anclajes del tour de Send (lib/tours/send.ts).
             { href: '/app/send/spaces', label: labels.send.spaces, active: at('/app/send/spaces'), icon: 'folder', tour: 'send-spaces' },
+            ...(labels.send.contacts ? [{ href: '/app/send/contacts', label: labels.send.contacts, active: at('/app/send/contacts'), icon: 'contacts' as const }] : []),
           ],
         },
         {

@@ -205,8 +205,12 @@ const parity: ProductParity = {
       detail: ['Per document and per visit, with the page it was on. PowerPoint links are not kept yet', 'Por documento y por visita, con la página donde estaba. Los links de PowerPoint todavía no se guardan', 'Por documento e por visita, com a página onde estava. Os links de PowerPoint ainda não são guardados'],
     }),
     row('visit-map', 'analytics', ['Visit map', 'Mapa de visitas', 'Mapa de visitas'], 'missing'),
-    row('contacts-page', 'analytics', ['A page per contact, across documents', 'Una página por contacto, entre documentos', 'Uma página por contato, entre documentos'], 'missing', {
-      detail: ['Visitors are listed per document and per space; with a matching CRM contact, the visits land on its timeline', 'Las personas se listan por documento y por espacio; con un contacto del CRM, las visitas llegan a su línea de tiempo', 'As pessoas são listadas por documento e por espaço; com um contato do CRM, as visitas chegam à linha do tempo'],
+    row('contacts-page', 'analytics', ['A page per contact, across documents', 'Una página por contacto, entre documentos', 'Uma página por contato, entre documentos'], 'partial', {
+      detail: [
+        'Contacts lists every email that opened a link, with search; each has a page with the documents they opened and their latest 100 visits, and a link to the CRM contact when verified. No archiving, editing or signed documents on it yet',
+        'Contactos lista cada email que abrió un link, con búsqueda; cada uno tiene una página con los documentos que abrió y sus últimas 100 visitas, y un link al contacto del CRM si se verificó. Todavía sin archivar, editar ni documentos firmados',
+        'Contatos lista cada email que abriu um link, com busca; cada um tem uma página com os documentos que abriu e as últimas 100 visitas, e um link para o contato do CRM quando verificado. Ainda sem arquivar, editar nem documentos assinados',
+      ],
     }),
     row('enrichment', 'analytics', ['Enrich contacts with public data', 'Completar contactos con datos públicos', 'Completar contatos com dados públicos'], 'missing'),
     row('accounts', 'analytics', ['Accounts and company visits', 'Cuentas y visitas de empresa', 'Contas e visitas de empresa'], 'missing'),
