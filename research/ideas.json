@@ -3655,7 +3655,9 @@
     "title": "Docs: Merge and split cells in simple tables",
     "description": "Notion added merging cells in simple tables in 2026 (https://www.notion.com/releases). Our tables in components/docs/DocsTableBlock.tsx store a plain string matrix (rows) with no span data, so a header spanning two columns is impossible. Teams use merged cells for grouped headers in pricing or schedule tables. First scope: select adjacent cells, merge them with colspan stored per cell, and keep the Notion sync and Markdown export falling back to the top-left text.\n\nPriority: medium. Effort: S. Compared with Notion.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-26-1136-docs-table-merge-cells"
   },
   {
     "title": "Docs: Reorder table rows and columns by dragging",

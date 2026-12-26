@@ -406,7 +406,13 @@
         "col": "Coluna",
         "none": "Sem fundo"
       },
-      "format": "Formato do texto"
+      "format": "Formato do texto",
+      "cellRange": "{from} até {to}",
+      "mergeCells": "Mesclar células",
+      "mergeRight": "Mesclar com a célula à direita",
+      "mergeDown": "Mesclar com a célula abaixo",
+      "unmergeCells": "Desfazer mesclagem",
+      "mergeHint": "Shift+clique em outra célula para escolher um intervalo"
     },
     "font": {
       "title": "Fonte",
