@@ -2,6 +2,7 @@ import type { CrmCustomFieldRow } from '@/lib/schema/types';
 import { fieldOptions, filterTypeFor } from '@/lib/crm-custom-fields';
 import { DEAL_TYPES } from '@/lib/crm-constants';
 import { COMPANY_TYPES } from '@/lib/crm-company-props';
+import { CRM_TICKET_PRIORITIES, CRM_TICKET_SOURCES, TICKET_STAGE_KINDS } from '@/lib/crm-tickets-shared';
 import { ASSOC_FILTER_KEYS, OWNER_ME, OWNER_UNASSIGNED, type AssocFilterKind, type FilterFieldShape, type FilterFieldType } from '@/lib/crm-filter-model';
 
 /**
@@ -301,6 +302,29 @@ function leadFilterFields(t: T, o: { owners: AdvFilterOption[]; sources: AdvFilt
   ];
 }
 
+/** Las propiedades de un ticket asociado (las claves de TICKET_ASSOC_FIELDS en lib/crm.ts). */
+function ticketFilterFields(t: T, o: { owners: AdvFilterOption[]; pipelines: AssocFilterSources['pipelines'] }): AdvFilterField[] {
+  const group = '';
+  return [
+    { key: 'name', label: t('tickets.form.name'), type: 'text', group },
+    { key: 'pipeline', label: t('tickets.form.pipeline'), type: 'select', group, options: o.pipelines.map((p) => ({ value: p.id, label: p.name })) },
+    { key: 'stage', label: t('tickets.form.stage'), type: 'select', group, options: stageOptionsOf(o.pipelines) },
+    {
+      key: 'status',
+      label: t('listFilters.fields.status'),
+      type: 'select',
+      group,
+      options: TICKET_STAGE_KINDS.map((v) => ({ value: v, label: t(`tickets.status.${v}`) })),
+      ops: ['is', 'isnot'],
+    },
+    { key: 'priority', label: t('tickets.form.priority'), type: 'select', group, options: CRM_TICKET_PRIORITIES.map((v) => ({ value: v, label: t(`tickets.priority.${v}`) })) },
+    { key: 'source', label: t('tickets.form.source'), type: 'select', group, options: CRM_TICKET_SOURCES.map((v) => ({ value: v, label: t(`tickets.source.${v}`) })) },
+    { key: 'owner', label: t('tickets.form.owner'), type: 'select', group, options: ownerOptions(t, o.owners) },
+    { key: 'created', label: t('filters.field.created'), type: 'date', group },
+    { key: 'closedAt', label: t('tickets.columns.closed'), type: 'date', group },
+  ];
+}
+
 /** Etapas de todos los pipelines para un select ("Pipeline › Etapa"). */
 export function stageOptionsOf(pipelines: Array<{ name: string; stages: Array<{ id: string; name: string }> }>): AdvFilterOption[] {
   return pipelines.flatMap((p) => p.stages.map((s) => ({ value: s.id, label: pipelines.length > 1 ? `${p.name} › ${s.name}` : s.name })));
@@ -324,6 +348,8 @@ export interface AssocFilterSources {
   customDefs?: Partial<Record<AssocFilterKind, CrmCustomFieldRow[]>>;
   /** Etapas de leads (para los leads asociados). */
   leadStages?: AdvFilterOption[];
+  /** Pipelines de tickets con sus etapas (para los tickets asociados). */
+  ticketPipelines?: AssocFilterSources['pipelines'];
 }
 
 /** Las propiedades de los objetos asociados de un listado, en el orden de `kinds`. */
@@ -344,6 +370,7 @@ export function associatedFilterSets(t: T, kinds: AssocFilterKind[], o: AssocFil
         pipelines: o.pipelines.map((p) => ({ value: p.id, label: p.name })),
       }),
     lead: () => leadFilterFields(t, { owners: o.owners, sources: o.sources, stages: o.leadStages ?? [] }),
+    ticket: () => ticketFilterFields(t, { owners: o.owners, pipelines: o.ticketPipelines ?? [] }),
   };
   return kinds.flatMap((kind) =>
     associatedFilterFields(t, kind, source[kind](), o.labels?.[kind], { customDefs: o.customDefs?.[kind], owners: o.owners }),

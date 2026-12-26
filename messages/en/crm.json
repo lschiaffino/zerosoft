@@ -2071,20 +2071,23 @@
       "company": "Associated company",
       "contact": "Associated contact",
       "deal": "Associated deal",
-      "lead": "Associated lead"
+      "lead": "Associated lead",
+      "ticket": "Associated ticket"
     },
     "groupAssoc": {
       "company": "Associated company properties",
       "contact": "Associated contact properties",
       "deal": "Associated deal properties",
-      "lead": "Associated lead properties"
+      "lead": "Associated lead properties",
+      "ticket": "Associated ticket properties"
     },
     "assocLabel": "Association label",
     "assocCount": {
       "company": "Number of associated companies",
       "contact": "Number of associated contacts",
       "deal": "Number of associated deals",
-      "lead": "Number of associated leads"
+      "lead": "Number of associated leads",
+      "ticket": "Number of associated tickets"
     },
     "quantifier": {
       "label": "Which associated records",
