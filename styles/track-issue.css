@@ -1303,9 +1303,17 @@ dialog.ui-modal.track-pr-review[open] > .track-pr-foot { display: grid; }
 .track-dh-who { font-size: 0.75rem; color: var(--brand-gray-1); overflow-wrap: anywhere; }
 .track-dh-text { min-width: 0; max-height: min(52dvh, 420px); overflow-y: auto; padding: 10px 12px; border: 1px solid var(--line); font-size: 0.875rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .track-dh-text:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.track-dh-pane { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.track-dh-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-width: 0; }
+.track-dh-toggle { align-items: center; min-height: 32px; }
+.track-dh-note { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.75rem; color: var(--brand-gray-1); }
+/* Lo que cambió desde esa versión: tachado lo que ya no está, subrayado lo agregado (como el diff de Docs). */
+.track-dh-ins { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok-ink); text-decoration: underline; text-decoration-color: var(--ok); text-underline-offset: 3px; }
+.track-dh-del { background: color-mix(in srgb, var(--bad) 10%, transparent); color: var(--bad-ink); text-decoration: line-through; }
 @media (max-width: 640px) {
   .track-dh-cols { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .track-dh-list { max-height: 28dvh; }
   .track-dh-text { max-height: 32dvh; }
   .track-dh .ui-modal-foot .btn { min-height: 40px; }
+  .track-dh-toggle { min-height: 40px; }
 }
