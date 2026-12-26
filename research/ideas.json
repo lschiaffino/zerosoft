@@ -4546,5 +4546,14 @@
     "product": "people",
     "kind": "idea",
     "parity": "half-days"
+  },
+  {
+    "title": "Track: Notify subscribers when an issue is no longer blocked",
+    "description": "Linear lists changes to blocking relationships among the status change notifications a subscriber gets (https://linear.app/docs/notifications). Track showed the blocking relation on the issue but told nobody when the blocker was closed. First scope: when an issue that blocks others moves to a completed or canceled status, notify the subscribers of each blocked issue that has no other open blocker, in the Priority tab of the Inbox and through email, push and Slack under the status changes preference; never name a blocker from a private team to someone who cannot see it. Later: notify when an issue is marked as blocked or blocking, and when the relation is removed.",
+    "product": "track",
+    "kind": "idea",
+    "parity": "unblocked-notices",
+    "status": "done",
+    "changelog": "2026-12-26-2038-track-unblocked-notice"
   }
 ]

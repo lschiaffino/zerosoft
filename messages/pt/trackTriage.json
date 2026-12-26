@@ -344,6 +344,7 @@
     "agent_update": "{agent} atualizou {identifier}",
     "due_tomorrow": "{identifier} vence amanhã",
     "due_today": "{identifier} vence hoje",
-    "overdue": "{identifier} já venceu"
+    "overdue": "{identifier} já venceu",
+    "unblocked": "{identifier} não está mais bloqueado"
   }
 }
