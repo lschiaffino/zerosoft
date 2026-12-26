@@ -6693,6 +6693,7 @@
       "call": "O que foi conversado"
     },
     "send": "Enviar",
+    "scheduled": "Agendado para {when}. Cancele ou mude o horário na atividade do registro.",
     "save": "Salvar",
     "viewActivity": "Ver toda a atividade",
     "noActivity": "Ainda não há atividade.",
