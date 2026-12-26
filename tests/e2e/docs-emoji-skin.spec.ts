@@ -25,10 +25,13 @@ async function shot(page: Page, name: string) {
 }
 
 async function openPicker(page: Page) {
-  await page.locator('.docs-title').hover();
-  const add = page.getByRole('button', { name: 'Add icon' });
-  if (await add.count()) await add.click();
-  else await page.locator('.docs-page-header .docs-icon').click();
+  // Con ícono, se abre desde el ícono; sin ícono, desde "Add icon" (aparece al pasar por el título).
+  const iconBtn = page.locator('.docs-page-header .docs-icon');
+  if (await iconBtn.count()) await iconBtn.click();
+  else {
+    await page.locator('.docs-title').hover();
+    await page.getByRole('button', { name: 'Add icon' }).click();
+  }
   const picker = page.getByRole('dialog', { name: 'Pick icon' });
   await expect(picker).toBeVisible();
   // El botón de tono aparece cuando llega el conjunto completo.
@@ -103,7 +106,11 @@ test('Docs: el tono de piel se elige una vez y vale para el selector y para `:no
 });
 
 test('Docs: el botón de tono entra y se puede tocar en los cinco aspectos, claro y oscuro, y a 390', async ({ request, page, baseURL }) => {
+  // Diez pasadas (cinco aspectos por dos anchos), cada una con su carga de página.
+  test.setTimeout(300_000);
   const doc = await newPage(request, `Tono aspectos ${uid()}`);
+  // Con ícono puesto, el selector se abre desde el ícono a cualquier ancho.
+  expect((await request.patch(`/api/docs/pages/${doc.id}`, { data: { icon: '📄' } })).ok()).toBe(true);
   try {
     for (const [i, look] of LOOKS.entries()) {
       await switchLook(page, look, request);
