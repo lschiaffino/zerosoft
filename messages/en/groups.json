@@ -2839,6 +2839,8 @@
   "lines": {
     "selectorLabel": "Line",
     "all": "All lines",
+    "unnamedLine": "New line",
+    "notConnected": "Not connected",
     "accessGroupNote": "This line is in the group {group}: the people and teams who have that group see it too.",
     "groupLines": "{n, plural, one {# line} other {# lines}}",
     "allChats": "All chats",

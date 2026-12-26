@@ -2839,6 +2839,8 @@
   "lines": {
     "selectorLabel": "Linha",
     "all": "Todas as linhas",
+    "unnamedLine": "Linha nova",
+    "notConnected": "Não conectada",
     "accessGroupNote": "Esta linha está no grupo {group}: as pessoas e equipes que têm esse grupo também a veem.",
     "groupLines": "{n, plural, one {# linha} other {# linhas}}",
     "allChats": "Todas as conversas",
