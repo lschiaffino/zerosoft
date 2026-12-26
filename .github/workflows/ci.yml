@@ -216,8 +216,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
-    # npm ci sin caché, el build de Next (10 a 14 min en el job build) y la imagen: 20 quedaba justo.
-    timeout-minutes: 30
+    # npm ci sin caché, el build de Next (13 a 19 min en el job build, y en Docker con typecheck y lint adentro)
+    # y la imagen: tarda 17 a 21 min y en main llegó a los 30 y se cortó (26/12). 20 y 30 quedaban justos.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build self-host image
