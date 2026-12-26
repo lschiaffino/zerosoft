@@ -1264,7 +1264,7 @@
     "criteria": {
       "title": "Enrollment criteria",
       "entity": "Records",
-      "hint": "A record enrolls when it meets every criterion below. It is checked each time the record is created, one of its properties changes, or it joins or leaves a static list.",
+      "hint": "A record enrolls when it meets every criterion below. It is checked each time the record is created, one of its properties changes, or it joins or leaves a static list, and also when its contact or company changes a property in the criteria.",
       "none": "Add at least one criterion. Records that meet all of them enroll.",
       "filtersHint": "A record enrolls when it meets every criterion.",
       "add": "Add criterion",
