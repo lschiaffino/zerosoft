@@ -226,7 +226,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build self-host image
-        run: docker build -t zerosoft:ci .
+        # Sin typecheck ni lint dentro de la imagen: los corre el job check (Dockerfile, NEXT_SKIP_BUILD_CHECKS).
+        run: docker build --build-arg NEXT_SKIP_BUILD_CHECKS=1 -t zerosoft:ci .
       - name: Smoke test
         run: |
           docker run -d --name zs -p 3000:3000 \

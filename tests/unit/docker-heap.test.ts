@@ -16,4 +16,13 @@ describe('heap del build de la imagen de Docker', () => {
     expect(build).toBeGreaterThan(0);
     expect(docker).toBeGreaterThanOrEqual(build);
   });
+
+  it('el job docker del CI no repite typecheck ni lint; la imagen self-host sí los corre', () => {
+    const dockerfile = fs.readFileSync('Dockerfile', 'utf8');
+    const ci = fs.readFileSync('.github/workflows/ci.yml', 'utf8');
+    expect(dockerfile).toMatch(/^ARG NEXT_SKIP_BUILD_CHECKS=$/m);
+    expect(dockerfile).toMatch(/^RUN NEXT_SKIP_BUILD_CHECKS=\$\{NEXT_SKIP_BUILD_CHECKS\} .*npm run build/m);
+    const dockerJob = ci.slice(ci.indexOf('\n  docker:'), ci.indexOf('\n  e2e-quarantine:'));
+    expect(dockerJob).toMatch(/docker build --build-arg NEXT_SKIP_BUILD_CHECKS=1 /);
+  });
 });
