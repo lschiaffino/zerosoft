@@ -45,10 +45,8 @@ async function workspace(browser: Browser, baseURL: string, label: string, phone
   return { ctx, tag, contact, contactEmail };
 }
 
-/** Abre la vista previa del contacto desde la tabla y el email rápido. */
-async function openEmail(page: Page, tag: string) {
-  await page.goto(`/en/app/crm/contacts?q=${tag}`, { waitUntil: 'networkidle' });
-  await page.getByTestId('record-name').first().click();
+/** Abre el email rápido de la vista previa ya abierta. */
+async function quickEmail(page: Page) {
   const preview = page.getByTestId('record-preview');
   await expect(preview.getByTestId('preview-quick-email')).toBeVisible();
   // El panel entra deslizándose: se sigue cuando terminó.
@@ -57,6 +55,25 @@ async function openEmail(page: Page, tag: string) {
   const composer = preview.getByTestId('preview-composer');
   await expect(composer).toBeVisible();
   return { preview, composer };
+}
+
+/** Abre la vista previa del contacto desde la tabla y el email rápido. */
+async function openEmail(page: Page, tag: string) {
+  await page.goto(`/en/app/crm/contacts?q=${tag}`, { waitUntil: 'networkidle' });
+  await page.getByTestId('record-name').first().click();
+  return quickEmail(page);
+}
+
+/** En el teléfono el nombre de la tabla lleva a la ficha: la vista previa se abre desde la tarjeta de un deal del board. */
+async function openDealEmail(page: Page, pipelineId: string, name: string) {
+  await page.goto(`/en/app/crm/deals?pipeline=${pipelineId}`, { waitUntil: 'networkidle' });
+  const card = page.locator('.kb-card', { hasText: name });
+  await card.scrollIntoViewIfNeeded();
+  const box = (await card.boundingBox())!;
+  // Click en la tarjeta (no en el nombre, que lleva a la ficha).
+  await card.click({ position: { x: box.width - 12, y: box.height - 8 } });
+  await expect(page.getByTestId('record-preview').getByRole('heading', { name })).toBeVisible();
+  return quickEmail(page);
 }
 
 /** Un datetime-local (hora del navegador) a tantos minutos de ahora. */
@@ -151,10 +168,20 @@ test('enviar más tarde en la vista previa, en los cinco aspectos a 390, claro y
   const ws = await workspace(browser, baseURL!, 'looks', true);
   try {
     const page = await ws.ctx.newPage();
+    type Pipeline = { id: string; stages: Array<{ id: string; is_won: number; is_lost: number }> };
+    let pipes = (await ok<{ rows: Pipeline[] }>(ws.ctx.request.get('/api/crm/pipelines'))).rows;
+    if (!pipes.length) {
+      const made = await ok<{ id: string }>(ws.ctx.request.post('/api/crm/pipelines', { data: { name: `Later ${ws.tag}` } }));
+      for (const stage of ['Intro', 'Demo']) await ok(ws.ctx.request.post(`/api/crm/pipelines/${made.id}/stages`, { data: { name: stage } }));
+      pipes = (await ok<{ rows: Pipeline[] }>(ws.ctx.request.get('/api/crm/pipelines'))).rows;
+    }
+    const pipe = pipes[0];
+    const dealName = `Later deal ${ws.tag}`;
+    await ok(ws.ctx.request.post('/api/crm/deals', { data: { name: dealName, pipelineId: pipe.id, stageId: pipe.stages.filter((st) => !st.is_won && !st.is_lost)[0].id, amount: 100 } }));
     for (const [look, theme] of LOOKS.flatMap((l) => [[l, 'light'], [l, 'dark']] as const)) {
       await switchLook(page, look, ws.ctx.request);
       await setTheme(ws.ctx, baseURL!, theme);
-      const { preview, composer } = await openEmail(page, ws.tag);
+      const { preview, composer } = await openDealEmail(page, pipe.id, dealName);
       await expect(page.locator('html')).toHaveAttribute('data-look', look);
       const label = `${look} ${theme}`;
       const when = composer.getByTestId('preview-composer-when');
