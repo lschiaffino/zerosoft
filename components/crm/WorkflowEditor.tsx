@@ -29,6 +29,13 @@ import {
   delayTooLong,
   delayUnitMax,
   isListCondition,
+  isActivityCondition,
+  parseActivityValue,
+  ACTIVITY_CRITERIA_TYPES,
+  ACTIVITY_FIELD,
+  DEFAULT_ACTIVITY_VALUE,
+  MAX_ACTIVITY_DAYS,
+  type ActivityCriteriaType,
   isTicketTrigger,
   isDelayEvent,
   listEntityFor,
@@ -1055,17 +1062,35 @@ function EnrollmentSettings({
                     <select
                       id={id(`k${i}`)}
                       className="select"
-                      value={isListCondition(f) ? 'list' : 'property'}
+                      value={isListCondition(f) ? 'list' : isActivityCondition(f) ? 'activity' : 'property'}
                       // Cambiar de tipo arranca la condición de cero (una lista no tiene propiedad ni operador libre).
-                      onChange={(e) => setFilter(i, e.target.value === 'list' ? { field: LIST_FIELD, op: 'equals', value: '' } : { field: '', op: 'equals', value: '' })}
+                      onChange={(e) =>
+                        setFilter(
+                          i,
+                          e.target.value === 'list'
+                            ? { field: LIST_FIELD, op: 'equals', value: '' }
+                            : e.target.value === 'activity'
+                              ? { field: ACTIVITY_FIELD, op: 'equals', value: DEFAULT_ACTIVITY_VALUE }
+                              : { field: '', op: 'equals', value: '' },
+                        )
+                      }
                       disabled={dis}
                       data-testid="workflow-filter-kind"
                     >
                       <option value="property">{t('enrollment.kindProperty')}</option>
                       {f.entity !== 'ticket' && <option value="list">{t('enrollment.kindList')}</option>}
+                      <option value="activity">{t('enrollment.kindActivity')}</option>
                     </select>
                   </Field>
-                  {isListCondition(f) ? (
+                  {isActivityCondition(f) ? (
+                    <ActivityFilterFields
+                      condition={f}
+                      idBase={id(`a${i}`)}
+                      dis={dis}
+                      invalid={ctx.showErrors && !parseActivityValue(f.value)}
+                      onChange={(patch) => setFilter(i, patch)}
+                    />
+                  ) : isListCondition(f) ? (
                     <>
                       <Field id={id(`o${i}`)} label={t('condition')}>
                         <select
@@ -2493,5 +2518,80 @@ function DelayConfig({
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Criterio de actividad (como los de HubSpot): tuvo o no tuvo una actividad de
+ * un tipo en los últimos N días. El valor se guarda como `<tipo>:<días>`; los
+ * días se escriben libres y se validan al guardar (1 a 365).
+ */
+function ActivityFilterFields({
+  condition,
+  idBase,
+  dis,
+  invalid,
+  onChange,
+}: {
+  condition: EnrollCondition;
+  idBase: string;
+  dis: boolean;
+  invalid: boolean;
+  onChange: (patch: Partial<EnrollCondition>) => void;
+}) {
+  const t = useTranslations('crm.workflows');
+  const raw = String(condition.value ?? '');
+  const sep = raw.indexOf(':');
+  const typeRaw = sep >= 0 ? raw.slice(0, sep) : raw;
+  const type: ActivityCriteriaType = (ACTIVITY_CRITERIA_TYPES as readonly string[]).includes(typeRaw) ? (typeRaw as ActivityCriteriaType) : 'any';
+  const daysText = sep >= 0 ? raw.slice(sep + 1) : '';
+  const setValue = (nextType: ActivityCriteriaType, nextDays: string) => onChange({ value: `${nextType}:${nextDays}` });
+  return (
+    <>
+      <Field id={`${idBase}-op`} label={t('condition')}>
+        <select
+          id={`${idBase}-op`}
+          className="select"
+          value={condition.op === 'not_equals' ? 'not_equals' : 'equals'}
+          onChange={(e) => onChange({ op: e.target.value as EnrollCondition['op'] })}
+          disabled={dis}
+          data-testid="workflow-filter-activity-op"
+        >
+          <option value="equals">{t('enrollment.hadActivity')}</option>
+          <option value="not_equals">{t('enrollment.hadNoActivity')}</option>
+        </select>
+      </Field>
+      <Field id={`${idBase}-type`} label={t('enrollment.activityType')}>
+        <select
+          id={`${idBase}-type`}
+          className="select"
+          value={type}
+          onChange={(e) => setValue(e.target.value as ActivityCriteriaType, daysText)}
+          disabled={dis}
+          data-testid="workflow-filter-activity-type"
+        >
+          {ACTIVITY_CRITERIA_TYPES.map((k) => (
+            <option key={k} value={k}>
+              {t(`enrollment.activityTypes.${k}`)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field id={`${idBase}-days`} label={t('enrollment.activityDays')}>
+        <input
+          id={`${idBase}-days`}
+          className="input"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={MAX_ACTIVITY_DAYS}
+          value={daysText}
+          onChange={(e) => setValue(type, e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
+          disabled={dis}
+          aria-invalid={invalid ? true : undefined}
+          data-testid="workflow-filter-activity-days"
+        />
+      </Field>
+    </>
   );
 }
