@@ -11,7 +11,8 @@ import { Link, useRouter } from '@/i18n/navigation';
 import type { EmailThreadView } from '@/lib/crm-email';
 import { replyRecipients, resolveRecipients } from '@/lib/crm-email-recipients';
 import { forwardBody, forwardSubject } from '@/lib/crm-email-forward';
-import { EMAIL_ATTACHMENTS_MAX, EMAIL_ATTACHMENTS_MAX_BYTES } from '@/lib/crm-email-attachments-shared';
+import { EMAIL_ATTACHMENTS_MAX, EMAIL_ATTACHMENTS_MAX_BYTES, EMAIL_BODY_IMAGES_MAX } from '@/lib/crm-email-attachments-shared';
+import type { UploadResult } from '@/components/track/RichEditor';
 import { FOLLOW_UP_DEFAULT, FOLLOW_UP_OPTIONS, followUpDueDate, isFollowUpOption, type FollowUpOption } from '@/lib/crm-followup';
 import { SEND_LATER_OPTIONS, checkSendAt, isSendLaterOption, sendLaterAt, type SendLaterOption } from '@/lib/crm-email-schedule-shared';
 import EmailThread from './EmailThread';
@@ -555,6 +556,9 @@ export default function Timeline({
   const [assocSkipped, setAssocSkipped] = useState<string[]>([]);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
+  /** El cuerpo de ahora, para lo que el editor llama más tarde (subir una imagen). */
+  const bodyRef = useRef(body);
+  bodyRef.current = body;
   const [emailTo, setEmailTo] = useState(defaultEmail);
   /** Email: con copia y con copia oculta. Los campos aparecen al pedirlos (o si ya tienen algo). */
   const [emailCc, setEmailCc] = useState('');
@@ -568,6 +572,9 @@ export default function Timeline({
   /** Email: archivos adjuntos. Se suben a los Archivos del registro (como en HubSpot) y el email lleva sus ids. */
   const [emailFiles, setEmailFiles] = useState<Array<{ id: string; filename: string; size: number }>>([]);
   const [attaching, setAttaching] = useState(false);
+  /** Se está subiendo una imagen para el cuerpo del email (botón Insertar imagen). */
+  const [imaging, setImaging] = useState(false);
+  const imageRef = useRef<HTMLInputElement>(null);
   const attachRef = useRef<HTMLInputElement>(null);
   /** Los archivos que el registro ya tiene, para adjuntar uno sin subirlo de nuevo (null = todavía no se pidieron). */
   const [recordFiles, setRecordFiles] = useState<FileItem[] | null>(null);
@@ -834,6 +841,47 @@ export default function Timeline({
     refresh();
   }
 
+  /**
+   * Sube una imagen para el cuerpo del email (pegada, soltada o elegida): queda guardada para este registro y viaja
+   * dentro del email. Mismas reglas que la imagen de la firma: PNG, JPG, GIF o WebP de hasta 1 MB.
+   */
+  async function uploadBodyImage(file: File): Promise<UploadResult | null> {
+    setEmailError(null);
+    if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) {
+      setEmailError(errorText('email_image_type'));
+      return null;
+    }
+    if (file.size > 1024 * 1024) {
+      setEmailError(errorText('email_image_too_large'));
+      return null;
+    }
+    if ((bodyRef.current.match(/!\[[^\]\n]*\]\([^()\s]+\)/g) ?? []).length >= EMAIL_BODY_IMAGES_MAX) {
+      setEmailError(errorText('email_images_max'));
+      return null;
+    }
+    const form = new FormData();
+    form.append('file', file);
+    form.append('recordType', recordType);
+    form.append('recordId', recordId);
+    const res = await fetch('/api/crm/emails/images', { method: 'POST', body: form }).catch(() => null);
+    const data = (await res?.json().catch(() => null)) as { url?: string; filename?: string; error?: string } | null;
+    if (!res?.ok || !data?.url) {
+      setEmailError(errorText(data?.error));
+      return null;
+    }
+    return { url: data.url, filename: data.filename ?? file.name, image: true };
+  }
+  /** El botón Insertar imagen: la deja al final del cuerpo. */
+  async function insertBodyImage(file: File | undefined) {
+    if (imageRef.current) imageRef.current.value = '';
+    if (!file || imaging) return;
+    setImaging(true);
+    const done = await uploadBodyImage(file);
+    setImaging(false);
+    if (!done) return;
+    setBody((prev) => `${prev.replace(/\s+$/, '')}${prev.trim() ? '\n\n' : ''}![${done.filename.replace(/[[\]\n]/g, ' ')}](${done.url})`);
+  }
+
   function focusComposer() {
     window.setTimeout(() => {
       const form = wrapRef.current?.querySelector<HTMLFormElement>('.tl-composer');
@@ -1053,7 +1101,7 @@ export default function Timeline({
       ? body.trim() !== '' && body.length <= NOTE_MD_MAX
       : composing === 'email'
         ? // La firma tiene que haber llegado: si no, un envío rápido saldría sin ella.
-          !attaching && signature !== null && emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '') && body.length <= EMAIL_BODY_MAX
+          !attaching && !imaging && signature !== null && emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '') && body.length <= EMAIL_BODY_MAX
         : subject.trim() !== '' || body.trim() !== '' || (composing === 'call' && outcome !== ''));
 
   function resetComposer() {
@@ -1644,6 +1692,7 @@ export default function Timeline({
               ariaLabel={t('common.body')}
               testId="timeline-email-editor"
               onSubmit={() => wrapRef.current?.querySelector<HTMLFormElement>('.tl-composer')?.requestSubmit()}
+              onUpload={emailKind ? uploadBodyImage : undefined}
             />
           </div>
         ) : MENTION_TYPES.has(type) && people.length > 1 ? (
@@ -1721,6 +1770,18 @@ export default function Timeline({
                 disabled={attaching || posting}
                 onChange={(e) => void attachFiles(e.currentTarget.files)}
                 data-testid="timeline-email-attach-input"
+              />
+            </label>
+            <label className={`btn btn-ghost btn-small file-upload-label em-attach-btn em-image-btn${imaging ? ' is-busy' : ''}`}>
+              {imaging ? t('tasks.detail.uploading') : t('email.insertImage')}
+              <input
+                ref={imageRef}
+                type="file"
+                accept="image/png,image/jpeg,image/gif,image/webp"
+                className="file-upload-input"
+                disabled={imaging || posting}
+                onChange={(e) => void insertBodyImage(e.currentTarget.files?.[0])}
+                data-testid="timeline-email-image-input"
               />
             </label>
             {(() => {

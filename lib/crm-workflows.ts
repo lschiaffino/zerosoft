@@ -2947,12 +2947,18 @@ export async function sendCrmEmailAndSave(
     if (!resolved.ok) return { ok: false, error: resolved.error };
     attachments = { files: resolved.files, stored: resolved.stored };
   }
+  // Imágenes del cuerpo: las subidas para este mismo registro viajan dentro del email.
+  const bodyImages =
+    input.bodyFormat === 'md' && body.includes('![')
+      ? await (await import('./crm-email-body-images')).bodyInlineImages(userId, { type: recordType, id: recordId }, body)
+      : undefined;
   const res = await sendCrmEmail(userId, {
     senderId: input.senderId,
     senderEmail: fromEmail,
     contactId,
     to,
     attachments,
+    bodyImages,
     cc: input.cc ?? null,
     bcc: input.bcc ?? null,
     signature: input.signature === true,

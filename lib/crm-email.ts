@@ -14,6 +14,7 @@ import { resolveRecipients } from './crm-email-recipients';
 import { parseStoredAttachments, type OutgoingAttachment, type StoredEmailAttachment } from './crm-email-attachments';
 import { withSignature } from './crm-email-signature-shared';
 import { signatureInlineImages, withoutMarkdownImages, type SignatureInlineImage } from './crm-email-signature-image';
+import { keepMarkdownImages } from './crm-email-body-images';
 import { noteMarkdownToText, plainToMarkdown, sanitizeNoteMarkdown } from './crm-note-format';
 import { renderTrackMarkdown } from './track-markdown';
 import { fieldsHiddenForAnyone, hiddenFieldsFor, redactCustomJson, type FieldViewer } from './crm-field-perms';
@@ -754,6 +755,11 @@ export interface SendCrmEmailInput {
   bodyFormat?: 'text' | 'md';
   /** Agrega al final la firma de quien envía (lib/crm-email-signature.ts). Las secuencias y los workflows no la piden. */
   signature?: boolean;
+  /**
+   * Imágenes del cuerpo ya resueltas (lib/crm-email-body-images.ts: las subidas para el registro desde el que se manda).
+   * Viajan dentro del email y quedan en lo registrado; cualquier otra imagen del cuerpo queda como su texto.
+   */
+  bodyImages?: SignatureInlineImage[];
   /** Archivos del registro ya resueltos (lib/crm-email-attachments.ts): los bytes para mandar y lo que queda guardado. */
   attachments?: { files: OutgoingAttachment[]; stored: StoredEmailAttachment[] };
   /** Override por email; además manda el setting del workspace. */
@@ -807,18 +813,21 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
   // La imagen de la firma (un logo) viaja dentro del email con formato. En lo registrado y en el texto plano no va:
   // es de quien firma y nadie más la abre desde la app.
   const signatureFull = !saved?.body ? '' : saved.format === 'md' ? saved.body : plainToMarkdown(saved.body);
-  const inlineImages =
+  const signatureImages =
     saved?.format === 'md' && input.bodyFormat === 'md' && saved.body.includes('![') ? await signatureInlineImages(userId, input.senderId, saved.body) : [];
+  // Las imágenes del cuerpo también viajan adentro, pero esas sí quedan en lo registrado: son del registro, y las abre quien lo ve.
+  const bodyImages = input.bodyFormat === 'md' ? (input.bodyImages ?? []) : [];
+  const inlineImages = [...signatureImages, ...bodyImages];
   const signatureMd = saved?.format === 'md' ? withoutMarkdownImages(signatureFull) : signatureFull;
   const signature = !saved?.body ? '' : saved.format === 'md' ? emailMarkdownToText(signatureMd) : saved.body;
   // Con formato: el markdown (sin HTML crudo ni links peligrosos) es la fuente; de él salen el HTML y el texto plano.
-  const cleanBody = input.bodyFormat === 'md' ? sanitizeNoteMarkdown(input.body, BODY_MD_MAX) : '';
+  const cleanBody = input.bodyFormat === 'md' ? keepMarkdownImages(sanitizeNoteMarkdown(input.body, BODY_MD_MAX), new Set(bodyImages.map((img) => img.url))) : '';
   const bodyMd = input.bodyFormat === 'md' ? withSignature(cleanBody, signatureMd) : '';
   const bodyText = input.bodyFormat === 'md' ? withSignature(emailMarkdownToText(cleanBody), signature) : withSignature(input.body, signature);
   const htmlOpts = { token, tracking, unsubscribeLabel: input.unsubscribeLabel ?? null };
   const html =
     input.bodyFormat === 'md'
-      ? markdownToEmailHtml(inlineImages.length ? withSignature(cleanBody, signatureFull) : bodyMd, { ...htmlOpts, inlineImages })
+      ? markdownToEmailHtml(signatureImages.length ? withSignature(cleanBody, signatureFull) : bodyMd, { ...htmlOpts, inlineImages })
       : textToEmailHtml(bodyText, htmlOpts);
   const files = input.attachments?.files ?? [];
   const sentAt = dbNow();
