@@ -1264,7 +1264,7 @@
     "criteria": {
       "title": "Criterios de inscripción",
       "entity": "Registros",
-      "hint": "Un registro se inscribe cuando cumple todos los criterios de abajo. Se revisa cada vez que el registro se crea, cambia una de sus propiedades o entra o sale de una lista estática.",
+      "hint": "Un registro se inscribe cuando cumple todos los criterios de abajo. Se revisa cada vez que el registro se crea, cambia una de sus propiedades o entra o sale de una lista estática, y también cuando su contacto o su empresa cambia una propiedad de los criterios.",
       "none": "Agregá al menos un criterio. Se inscriben los registros que cumplen todos.",
       "filtersHint": "Un registro se inscribe cuando cumple todos los criterios.",
       "add": "Agregar criterio",
