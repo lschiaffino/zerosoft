@@ -443,7 +443,13 @@
       "placeholder": "Escribile al agente",
       "send": "Mandar",
       "emptyBody": "Todavía nada. Lo que le pidas al agente, acá o en su terminal, aparece como conversación, con sus respuestas y las herramientas que usó.",
-      "shellBody": "Este workspace no tiene agente, solo terminales."
+      "shellBody": "Este workspace no tiene agente, solo terminales.",
+      "session": "Sesión",
+      "current": "Sesión actual",
+      "untitled": "Sin título",
+      "resume": "Retomar en una pestaña de agente nueva",
+      "backToCurrent": "Volver a la actual",
+      "moreLines": "{n} líneas más que no se muestran."
     }
   },
   "notify": {

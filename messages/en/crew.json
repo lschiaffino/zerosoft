@@ -443,7 +443,13 @@
       "placeholder": "Message the agent",
       "send": "Send",
       "emptyBody": "Nothing yet. What you ask the agent, here or in its terminal, shows up as a conversation, with its replies and the tools it used.",
-      "shellBody": "This workspace has no agent, only terminals."
+      "shellBody": "This workspace has no agent, only terminals.",
+      "session": "Session",
+      "current": "Current session",
+      "untitled": "Untitled",
+      "resume": "Resume in a new agent tab",
+      "backToCurrent": "Back to current",
+      "moreLines": "{n} more lines not shown."
     }
   },
   "notify": {
