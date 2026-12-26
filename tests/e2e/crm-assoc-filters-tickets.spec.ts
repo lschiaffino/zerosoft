@@ -112,7 +112,7 @@ for (const [name, viewport] of [
       await expect(page.getByTestId('crm-total')).toHaveAttribute('data-total', '1', NAV);
       await expect(page.getByRole('link', { name: `Acme ${tag}`, exact: true })).toBeVisible();
 
-      const api = await ok<{ rows: Array<{ id: string }> }>(request.get(filtersUrl('/api/crm/deals', [{ f: 'assoc.ticket.count', o: 'gte', v: '1' }, { f: 'name', o: 'contains', v: [tag] }])}&pipelineId=${s.pipeline.id}`));
+      const api = await ok<{ rows: Array<{ id: string }> }>(request.get(`${filtersUrl('/api/crm/deals', [{ f: 'assoc.ticket.count', o: 'gte', v: '1' }, { f: 'name', o: 'contains', v: [tag] }])}&pipelineId=${s.pipeline.id}`));
       expect(api.rows.map((r) => r.id)).toEqual([s.deal.id]);
       const companies = await ok<{ rows: Array<{ id: string }> }>(
         request.get(filtersUrl('/api/crm/companies', [{ f: 'name', o: 'contains', v: [tag] }, { f: 'assoc.ticket.priority', o: 'is', v: ['low'] }])),
