@@ -63,7 +63,8 @@ describe('filtro por propiedades de asociados', () => {
     expect(keys('contacts').every((k) => /^assoc\.(company|deal)\./.test(k))).toBe(true);
     expect(keys('companies').every((k) => /^assoc\.(contact|deal)\./.test(k))).toBe(true);
     expect(keys('deals').every((k) => /^assoc\.(company|contact)\./.test(k))).toBe(true);
-    expect(keys('contacts')).toHaveLength(ASSOC_FILTER_KEYS.company.length + ASSOC_FILTER_KEYS.deal.length);
+    // Más la etiqueta de asociación con cada uno (assoc.<objeto>.label).
+    expect(keys('contacts')).toHaveLength(ASSOC_FILTER_KEYS.company.length + ASSOC_FILTER_KEYS.deal.length + 2);
     // Una regla de un asociado que no existe para ese objeto no compila.
     const C = CRM_FILTER_FIELDS.contacts;
     expect(compileRule({ alias: C.alias, fields: C.fields }, { f: 'assoc.contact.name', o: 'contains', v: ['x'] })).toBeNull();
