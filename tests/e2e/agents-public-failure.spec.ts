@@ -76,5 +76,8 @@ test('con derivación activa, el visitante pasa a una persona y no hay aviso de 
   await expect(page.getByRole('main').getByRole('status')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   expect(await notices(id)).toHaveLength(0);
+  // Al volver, la conversación guardada en el navegador se recupera del servidor (sigue derivada).
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByRole('main').getByRole('status')).toBeVisible({ timeout: 30_000 });
   await ctx.close();
 });

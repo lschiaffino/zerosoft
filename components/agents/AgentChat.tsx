@@ -141,8 +141,14 @@ export default function AgentChat({
   const historyRef = useRef(historyUrl);
   historyRef.current = historyUrl;
 
+  // Conversación guardada en este navegador, a recuperar del servidor cuando haya historyUrl.
+  const restoreRef = useRef<string | null>(null);
   useEffect(() => {
-    if (storageKey) setConversationId(storageGet(storageKey));
+    if (storageKey) {
+      const saved = storageGet(storageKey);
+      restoreRef.current = saved;
+      setConversationId(saved);
+    }
     return () => abortRef.current?.abort();
   }, [storageKey]);
 
@@ -161,10 +167,15 @@ export default function AgentChat({
 
   const canLoad = Boolean(historyUrl);
   useEffect(() => {
-    if (conversationId && canLoad) void loadHistory(conversationId);
-    // Solo al recuperar la conversación guardada (no en cada mensaje).
+    // Solo al recuperar la conversación guardada, nunca cuando el primer mensaje
+    // crea una: si la respuesta falla rápido, el historial del servidor (que no
+    // guarda el error) borraba el aviso que acababa de ver el visitante.
+    const id = restoreRef.current;
+    if (!id || !canLoad) return;
+    restoreRef.current = null;
+    void loadHistory(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canLoad, storageKey, conversationId === null]);
+  }, [canLoad, storageKey]);
 
   useEffect(() => {
     if (!handedOff || !conversationId || !canLoad) return;
@@ -293,6 +304,7 @@ export default function AgentChat({
 
   function reset() {
     abortRef.current?.abort();
+    restoreRef.current = null;
     setTurns([]);
     setHandedOff(false);
     setConversationId(null);
