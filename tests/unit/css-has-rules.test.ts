@@ -66,12 +66,7 @@ export function bareHasSelectors(css: string): string[] {
  * arreglar la regla. Cuando una app corrija la suya, puede borrarla de la lista (si queda, no molesta).
  */
 const KNOWN: Record<string, string[]> = {
-  'calendar.css': ['.ui-switch:has(.cal-switch-help) input'],
-  'flow.css': ['.flow-table-flows tr:has(> td:nth-child(5)) > td:nth-child(1)'],
-  'globals.css': ['.dbv-mermaid-block:has(> .zs-mermaid) > pre'],
-  'groups-wa.css': ['.wa-thread:has(> .wa-chat-search) > :not(.wa-chat-search, .wa-head)'],
   'quote.css': ['body:has(.quote-app-view) *', 'body:has(.quote-app-view) .quote-app-view .qd *'],
-  'track-ux.css': ['.track-table-wrap.is-linear tr:not(:hover):not(.is-kb-active) .track-col-due:has(.track-inline-text.is-dim) > *'],
 };
 
 describe('CSS: reglas con :has()', () => {
