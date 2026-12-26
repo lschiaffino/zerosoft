@@ -90,8 +90,8 @@ test('la clase de la barra se va al navegar con issues seleccionados, y el sitio
   await page.goto(`/en/app/track/team/${team.id}`, { waitUntil: 'networkidle' });
   await page.getByTestId('track-select-row').first().click();
   await expect(html).toHaveClass(/(^|\s)track-bulk-open(\s|$)/);
-  await page.locator('aside a[href="/en/app/track/cycles"]').first().click();
-  await page.waitForURL(/\/en\/app\/track\/cycles$/);
+  await page.locator('#app-side a[href="/en/app/track/initiatives"]').first().click();
+  await page.waitForURL(/\/en\/app\/track\/initiatives$/);
   await expect(page.getByTestId('track-bulk-bar')).toHaveCount(0);
   await expect(html).not.toHaveClass(/track-bulk-open/);
   await expect(html).toHaveClass(/(^|\s)has-app-frame(\s|$)/);
