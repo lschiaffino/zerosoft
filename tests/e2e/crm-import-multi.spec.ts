@@ -27,6 +27,9 @@ async function ownWorkspace(browser: Browser, viewport: { width: number; height:
   await ctx.addCookies([{ name: 'zs_e2e_as', value: `mimp-owner-${uid()}@crm-mimp-e2e.test`, url: baseURL }]);
   await ok(ctx.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'MultiImp', locale: 'en', apps: ['crm'] } }));
   await ctx.request.post('/api/tours', { data: { kind: 'off', off: true } });
+  // Los deals se importan al primer pipeline: el workspace nuevo no trae ninguno.
+  const pipeline = await ok<{ id: string }>(ctx.request.post('/api/crm/pipelines', { data: { name: 'Sales' } }));
+  await ok(ctx.request.post(`/api/crm/pipelines/${pipeline.id}/stages`, { data: { name: 'New' } }));
   return ctx;
 }
 
