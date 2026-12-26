@@ -136,7 +136,7 @@ async function issueCtx(issueId: string): Promise<IssueCtx | null> {
     .prepare(
       `SELECT i.id, i.project_id, i.identifier, i.title, i.description, i.priority, i.labels, i.assignee_id, i.triage,
          p.team_id, p.owner_id, p.name AS project_name
-       FROM track_issues i JOIN track_projects p ON p.id = i.project_id WHERE i.id = ?`,
+       FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id WHERE i.id = ?`,
     )
     .get(issueId)) as IssueCtx | undefined) ?? null;
 }
@@ -223,7 +223,7 @@ async function candidatesFor(issue: IssueCtx): Promise<Candidates> {
   // La sugerencia la ve todo el que ve este issue: solo su mismo equipo y los equipos abiertos.
   const issues = (await db
     .prepare(
-      `SELECT i.id, i.identifier, i.title, i.assignee_id, i.labels FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+      `SELECT i.id, i.identifier, i.title, i.assignee_id, i.labels FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
        WHERE COALESCE(p.team_id, p.owner_id) = ? AND i.id != ? AND i.triage = 0
          AND (p.id = ? OR COALESCE(p.visibility, 'workspace') <> 'private')
        ORDER BY i.updated_at DESC LIMIT 200`,
@@ -512,7 +512,7 @@ export async function summarizeProject(projectId: string, locale = 'en', days = 
   const issues = (await db
     .prepare(
       `SELECT i.identifier, i.title, i.priority, i.due_date, i.updated_at, s.category, s.name AS status
-       FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id
+       FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE i.project_id = ? AND i.triage = 0 AND (i.updated_at >= ? OR s.category IN ('in_progress'))
        ORDER BY i.updated_at DESC LIMIT 200`,
     )

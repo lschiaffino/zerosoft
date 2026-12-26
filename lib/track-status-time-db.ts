@@ -14,7 +14,7 @@ export async function loadStatusTime(issueId: string, now: Date = new Date()): P
       .all(issueId) as Promise<StatusLogEntry[]>,
     db
       .prepare(
-        'SELECT s.id, s.name, s.color, s.category FROM track_statuses s WHERE s.project_id = (SELECT project_id FROM track_issues WHERE id = ?)',
+        'SELECT s.id, s.name, s.color, s.category FROM track_statuses s WHERE s.project_id = (SELECT project_id FROM track_issues_live WHERE id = ?)',
       )
       .all(issueId) as Promise<Array<{ id: string; name: string; color: string; category: string }>>,
   ]);

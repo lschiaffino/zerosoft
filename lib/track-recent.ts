@@ -38,7 +38,7 @@ export async function listRecentIssues(teamId: string | null, ownerId: string, i
   const rows = (await getDb()
     .prepare(
       `SELECT i.id, i.identifier, i.title, s.name AS status_name, s.color AS status_color, s.category AS status_category, p.name AS team_name
-       FROM track_issues i
+       FROM track_issues_live i
        JOIN track_projects p ON p.id = i.project_id
        LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE i.id IN (${wanted.map(() => '?').join(', ')}) AND i.archived_at IS NULL AND p.status = 'active' AND ${scope.where}`,
