@@ -18,8 +18,9 @@ import { githubConnections, repoIssuePrefill, reposOf, repoSetup, type ConnRow }
 import { branchExists, openPullRequest, pushToBranch, repoInfo } from './github';
 import { workspaceModelKeys } from './keys';
 import { readPrFeedback } from './pr-feedback';
-import { collectWorkspace, crewFake, deleteWorkspaceVm, knownSecrets, startWorkspaceVm, stopWorkspaceVm, workspaceSessionLog, workspacesReady } from './runner';
+import { collectWorkspace, crewFake, deleteWorkspaceVm, knownSecrets, startWorkspaceVm, stopWorkspaceVm, workspaceFileList, workspaceFileRead, workspaceFileWrite, workspaceSessionLog, workspacesReady } from './runner';
 import { parseAgentSession, type ChatMessage } from './chat';
+import type { RepoFile } from './files';
 import {
   CrewError,
   LIMITS,
@@ -299,6 +300,24 @@ export async function workspaceChat(actor: CrewActor, id: string): Promise<ChatM
   const keys = await workspaceModelKeys(actor.ws).catch(() => ({}));
   const log = await workspaceSessionLog({ id: row.id, sandboxName: row.sandbox_name, agent: row.agent });
   return parseAgentSession(log, knownSecrets([], keys));
+}
+
+/** La lista de archivos del repo de un workspace tuyo (pestaña Archivos). */
+export async function workspaceFiles(actor: CrewActor, id: string): Promise<{ files: string[]; more: number }> {
+  const row = await workspaceForTerminal(actor, id);
+  return workspaceFileList({ id: row.id, sandboxName: row.sandbox_name });
+}
+
+/** Un archivo del repo de un workspace tuyo. */
+export async function workspaceFile(actor: CrewActor, id: string, path: string): Promise<RepoFile> {
+  const row = await workspaceForTerminal(actor, id);
+  return workspaceFileRead({ id: row.id, sandboxName: row.sandbox_name }, path);
+}
+
+/** Guarda un archivo de texto del repo de un workspace tuyo (sin pisar lo que cambió el agente mientras tanto). */
+export async function saveWorkspaceFile(actor: CrewActor, id: string, path: string, content: string, base: string): Promise<{ sha: string }> {
+  const row = await workspaceForTerminal(actor, id);
+  return workspaceFileWrite({ id: row.id, sandboxName: row.sandbox_name }, path, content, base);
 }
 
 async function ownConnection(actor: CrewActor, row: WorkspaceRow): Promise<ConnRow> {

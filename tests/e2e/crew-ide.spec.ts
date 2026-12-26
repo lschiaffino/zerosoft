@@ -438,6 +438,59 @@ test('chat: la conversación del agente como mensajes, escribirle desde el chat 
   expect((await page.request.get('/api/crew/workspaces/not-mine/chat')).status()).toBe(404);
 });
 
+test('archivos: la lista del repo, editar y guardar, vista previa de Markdown e imágenes; sin pisar lo del agente', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const id = await createWs(page.request, `Files ${uid()}`);
+  await page.goto(`/en/app/crew?w=${id}`, { waitUntil: 'domcontentloaded' });
+  await view(page, id).getByTestId('crew-add-tab').click();
+  await page.getByRole('menuitem', { name: 'Files' }).click();
+  const files = view(page, id).getByTestId('crew-files');
+  const items = files.getByTestId('crew-files-item');
+  // next dev compila la ruta la primera vez.
+  await expect(items.first()).toBeVisible({ timeout: 60_000 });
+  await files.getByTestId('crew-files-filter').fill('read');
+  await expect(items).toHaveText(['README.md']);
+
+  // Un Markdown abre en vista previa (HTML seguro), se edita y se guarda con Cmd/Ctrl+S.
+  await items.first().click();
+  await expect(files.getByTestId('crew-files-md').locator('h1')).toHaveText('Project', { timeout: 20_000 });
+  await files.getByTestId('crew-files-edit').click();
+  const editor = files.getByTestId('crew-files-editor');
+  await expect(editor).toHaveValue(/# Project/);
+  await editor.press('ControlOrMeta+End');
+  await editor.pressSequentially('\n## Saved from Crew\n');
+  await editor.press('ControlOrMeta+s');
+  await expect(files.getByTestId('crew-files-saved')).toBeVisible({ timeout: 20_000 });
+  await files.getByTestId('crew-files-preview').click();
+  await expect(files.getByTestId('crew-files-md').locator('h2').last()).toHaveText('Saved from Crew');
+  // Lo guardado está en el repo: recargar lo trae de nuevo.
+  await files.getByTestId('crew-files-reload').click();
+  await expect(files.getByTestId('crew-files-md')).toContainText('Saved from Crew');
+
+  // Guardar con una versión vieja (el agente lo cambió en el medio): 409 y no se pisa.
+  const read = await (await page.request.get(`/api/crew/workspaces/${id}/files?path=README.md`)).json();
+  expect((await page.request.put(`/api/crew/workspaces/${id}/files`, { data: { path: 'README.md', content: 'x', base: read.file.sha } })).status()).toBe(200);
+  expect((await page.request.put(`/api/crew/workspaces/${id}/files`, { data: { path: 'README.md', content: 'y', base: read.file.sha } })).status()).toBe(409);
+  expect((await page.request.get(`/api/crew/workspaces/${id}/files?path=../../etc/passwd`)).status()).toBe(400);
+  expect((await page.request.get('/api/crew/workspaces/not-mine/files')).status()).toBe(404);
+
+  // Una imagen se ve.
+  await files.getByTestId('crew-files-filter').fill('logo');
+  await items.first().click();
+  await expect(files.getByTestId('crew-files-image')).toHaveAttribute('src', /^data:image\/png;base64,/, { timeout: 20_000 });
+
+  // En el teléfono: el archivo o la lista, sin scroll lateral; Todos los archivos vuelve a la lista.
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(files.getByTestId('crew-files-filter')).toBeHidden();
+  const back = files.getByTestId('crew-files-back');
+  await expect(back).toBeVisible();
+  expect((await back.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(40);
+  await back.click();
+  await expect(files.getByTestId('crew-files-filter')).toBeVisible();
+});
+
 test('renombrar, archivar, reabrir y borrar desde el menú de la fila (Esc y clic afuera cierran)', async ({ page }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);
