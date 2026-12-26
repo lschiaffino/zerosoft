@@ -1430,6 +1430,30 @@
 }
 .emoji-picker-group:hover { background: var(--brand-enamel); }
 .emoji-picker-group:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+/* Tono de piel: un botón al lado de la búsqueda y, al tocarlo, una fila con los seis tonos. */
+.emoji-picker-tone-btn,
+.emoji-picker-tone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  font-size: 1.0625rem;
+  cursor: pointer;
+}
+.emoji-picker-tones { display: flex; gap: 2px; flex: none; }
+.emoji-picker-tone { flex: 1 1 0; width: auto; }
+.emoji-picker-tone-btn:hover,
+.emoji-picker-tone:hover,
+.emoji-picker-tone.sel { background: var(--brand-enamel); }
+.emoji-picker-tone.sel { box-shadow: inset 0 0 0 1px var(--ink); }
+.emoji-picker-tone-btn:focus-visible,
+.emoji-picker-tone:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .emoji-picker-cat-name { font-size: 0.75rem; font-weight: 600; color: var(--brand-gray-2); }
 .emoji-picker-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
 .emoji-picker-item {
@@ -1454,6 +1478,8 @@
   .emoji-picker-popover { width: min(340px, calc(100vw - 16px)); }
   .emoji-picker-grid { grid-template-columns: repeat(7, 1fr); }
   .emoji-picker-group { flex-basis: 40px; height: 40px; }
+  .emoji-picker-tone-btn { width: 40px; height: 40px; }
+  .emoji-picker-tone { height: 40px; }
 }
 
 /* ---------- 8. Panel lateral: comentarios y versiones ---------- */

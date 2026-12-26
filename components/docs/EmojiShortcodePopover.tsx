@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useTranslations } from 'next-intl';
 import { emojiSuggestions } from '@/lib/docs-shortcuts';
 import { loadDocsEmoji } from '@/lib/docs-emoji';
+import { onSkinToneChange, readSkinTone, withSkinTone, type SkinTone } from '@/lib/emoji-skin';
 
 interface EmojiShortcodePopoverProps {
   /** Lo tipeado después de `:`. */
@@ -33,8 +34,17 @@ export default function EmojiShortcodePopover({ query, style, onSelect, onClose,
       alive = false;
     };
   }, []);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `loaded` avisa que el índice creció.
-  const items = useMemo(() => emojiSuggestions(query, 8), [query, loaded]);
+  // Las manos y personas salen con el tono de piel elegido en el selector de íconos.
+  const [tone, setTone] = useState<SkinTone>(0);
+  useEffect(() => {
+    setTone(readSkinTone());
+    return onSkinToneChange(setTone);
+  }, []);
+  const items = useMemo(
+    () => emojiSuggestions(query, 8).map((item) => ({ ...item, emoji: withSkinTone(item.emoji, tone) })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `loaded` avisa que el índice creció (y que hay tonos).
+    [query, loaded, tone],
+  );
   const [active, setActive] = useState(0);
   const rootRef = useRef<HTMLDivElement | null>(null);
 

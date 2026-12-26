@@ -7,8 +7,11 @@
  */
 export type EmojiGroupKey = 'smileys' | 'people' | 'nature' | 'food' | 'travel' | 'activities' | 'objects' | 'symbols' | 'flags';
 
-/** [emoji, nombre corto, palabras de búsqueda sin tildes y en minúsculas separadas por espacios]. */
-export type EmojiRow = [emoji: string, name: string, keywords: string];
+/**
+ * [emoji, nombre corto, palabras de búsqueda sin tildes y en minúsculas separadas por espacios, y si el
+ * emoji admite tono de piel, sus cinco variantes del más claro al más oscuro].
+ */
+export type EmojiRow = [emoji: string, name: string, keywords: string, skins?: string[]];
 
 export interface EmojiGroup {
   key: EmojiGroupKey;

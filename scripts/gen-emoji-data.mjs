@@ -9,8 +9,10 @@
  *   npm install --prefix /tmp/emoji emojibase-data@18
  *   node scripts/gen-emoji-data.mjs /tmp/emoji/node_modules/emojibase-data
  *
- * Quedan afuera las variantes de tono de piel, los componentes sueltos y los emojis posteriores a
- * Emoji 15.1 (todavía se ven como un cuadrado en muchos sistemas).
+ * Las variantes de tono de piel no se listan aparte: van como cuarto elemento de la fila del emoji
+ * base (los cinco tonos, del más claro al más oscuro), y solo si las cinco existen en Emoji 15.1 o antes.
+ * Quedan afuera los componentes sueltos y los emojis posteriores a Emoji 15.1 (todavía se ven como un
+ * cuadrado en muchos sistemas).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -56,9 +58,21 @@ for (const e of en.sort((a, b) => a.order - b.order)) {
     for (const w of words(loc.label)) add(w);
     for (const tag of loc.tags ?? []) for (const w of words(tag)) add(w);
   }
-  groups.get(key).push([e.emoji, name, out.join(' ')]);
+  // Un tono para todo el emoji: en las parejas (🧑‍🤝‍🧑) es el mismo tono para las dos personas.
+  const skins = [1, 2, 3, 4, 5].map((t) =>
+    (e.skins ?? []).find((s) => s.version <= MAX_VERSION && (s.tone === t || (Array.isArray(s.tone) && s.tone.every((x) => x === t))))?.emoji,
+  );
+  const row = [e.emoji, name, out.join(' ')];
+  if (skins.every(Boolean)) row.push(skins);
+  groups.get(key).push(row);
 }
 
 const data = { source: `emojibase-data ${version}`, groups: [...groups].map(([key, emojis]) => ({ key, emojis })) };
 writeFileSync('lib/emoji-data.generated.json', `${JSON.stringify(data)}\n`);
-console.log(data.groups.map((g) => `${g.key} ${g.emojis.length}`).join(', '), '| total', data.groups.reduce((n, g) => n + g.emojis.length, 0));
+console.log(
+  data.groups.map((g) => `${g.key} ${g.emojis.length}`).join(', '),
+  '| total',
+  data.groups.reduce((n, g) => n + g.emojis.length, 0),
+  '| con tonos',
+  data.groups.reduce((n, g) => n + g.emojis.filter((r) => r[3]).length, 0),
+);
