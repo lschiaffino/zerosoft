@@ -4237,7 +4237,7 @@
     "trackIssuesUpdateTitle": "Update an issue",
     "trackIssuesUpdateDesc": "Send only what changes. Changing status or assignee accepts an issue waiting in triage.",
     "trackIssuesDeleteTitle": "Delete an issue",
-    "trackIssuesDeleteDesc": "Deletes the issue and its sub-issues.",
+    "trackIssuesDeleteDesc": "Deletes the issue and its sub-issues. They stay 30 days in Recently deleted in Track, where they can be restored.",
     "trackCommentsListTitle": "List comments",
     "trackCommentsListDesc": "Comments of an issue, oldest first.",
     "trackCommentsCreateTitle": "Add a comment",

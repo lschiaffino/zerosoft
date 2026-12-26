@@ -2474,7 +2474,9 @@
     "title": "Cal: Duplicate an event type with its schedule, questions and workflow steps",
     "description": "Calendly has Clone on every event type in the list (https://calendly.com/help/event-types-overview), which is how people create the 15, 30 and 60 minute variants. In components/calendar/EventTypesView.tsx an event type can be opened, renamed and deleted, but the only way to get a variant is to fill the editor again, including questions and locations. First scope: a Duplicate action that copies the rules, fields, locations, schedule and workflow steps with a new slug and a Copy suffix in the title, and opens the editor.",
     "product": "cal",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-26-1652-cal-duplicate-event-type"
   },
   {
     "title": "Cal: Add a custom confirmation message with links to the booking confirmation",
@@ -4480,5 +4482,69 @@
     "description": "Evernote and similar note apps let you give a note a visual marker so important pages are easy to find. Notes has covers for a note (components/notes/NoteEditorPane.tsx) but no emoji icon, so the list is a column of text titles. First scope: an icon picker next to the title, stored on the note, shown in the list, Cmd+K and the sidebar.",
     "product": "notes",
     "kind": "idea"
+  },
+  {
+    "title": "Lines: @ button to jump to unread mentions in a group",
+    "description": "WhatsApp shows an @ above the scroll-to-bottom button when a group has unread messages that mention you or reply to you, and each tap jumps to the next one (https://faq.whatsapp.com/). Lines and Inbox only showed the @ on the chat row, so finding the mention among 40 unread messages meant scrolling and reading. First scope: the @ with how many are left, oldest first, cleared when seen, at the end of the chat or after sending; the same in Inbox.",
+    "product": "groups",
+    "kind": "idea",
+    "parity": "wa-mention-jump",
+    "status": "done",
+    "changelog": "2026-12-26-0249-wa-mention-jump"
+  },
+  {
+    "title": "Lines: Product catalog to send in a chat, like WhatsApp Business",
+    "description": "WhatsApp Business lets a business keep a catalog of products (photo, price, description, link) and send one from the chat as a card (https://faq.whatsapp.com/ , \"About catalogs\"). Lines has quick replies with saved media, but a sales team that answers \"how much is X?\" all day has no list of products to pick from. First scope: a catalog in Lines settings (name, price, photo, description, link), a Catalog option in the attach menu of Lines and Inbox that sends the photo with the name, price and link as the caption, and the products searchable from /.",
+    "product": "groups",
+    "kind": "idea"
+  },
+  {
+    "title": "People: Add a training log with due and expiry dates",
+    "description": "BambooHR tracks trainings per employee, with categories, completion dates and a cost, and shows who is overdue (https://documentation.bamboohr.com/docs/training-tracking). People has no training records: nothing in lib/people*.ts or components/people stores them. A small team still needs to know who finished the safety or compliance course and when a certificate expires. First scope: a Training section on the profile with name, completed date, optional expiry date and a file link, plus a Reports list of expired and expiring-in-30-days items for HR.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "training-tracking"
+  },
+  {
+    "title": "People: Add a skip-level reviewer to review cycles",
+    "description": "BambooHR performance reviews can include the manager's manager as an extra reviewer (https://documentation.bamboohr.com/docs/performance-management). People review cycles in lib/people-perf.ts and components/people/Reviews.tsx support self, manager and peer reviews only. In a small team the founder often wants to read what the lead wrote about someone two levels down. First scope: a cycle option that adds the manager's manager as a read and comment reviewer, derived from manager_id, off by default.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "review-skip-level"
+  },
+  {
+    "title": "People: Send time off emails with dates and leave type",
+    "description": "BambooHR time off emails to approvers and requesters include the dates, the policy and the days requested (https://documentation.bamboohr.com/docs/time-off). People sends a fixed short text with no dates or type (lib/people-email.ts), so the approver has to open the app to decide. For a small team, approving from the inbox saves a daily detour. First scope: add start and end date, days and policy name to the approver email and the decision email, keeping the leave type private for requests that use a private type.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "pto-notifications"
+  },
+  {
+    "title": "People: Add favorites and folders to saved reports",
+    "description": "BambooHR lets you star reports and group them in folders so the ones used every month are one click away (https://documentation.bamboohr.com/docs/reports). People saves custom reports (components/people/CustomReports.tsx, app/api/people/custom-reports) as a flat list. Once a team has ten saved reports the list stops being scannable. First scope: a star toggle that pins reports to the top, and a plain folder name per report with a grouped list.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "report-organize"
+  },
+  {
+    "title": "People: Show who has not signed a document yet",
+    "description": "BambooHR e-signature has a status report with who signed, who is pending and reminders for the pending ones (https://documentation.bamboohr.com/docs/e-signatures). People has policy acknowledgements and employee documents (lib/people-docs.ts) but HR cannot see one list of what is still unsigned. For a small team this is the weekly chase before an audit or a new policy. First scope: a Pending list in Reports with person, document and days waiting, and a Remind button that sends the existing short email.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "document-status-report"
+  },
+  {
+    "title": "People: Add an as-of date to the headcount report",
+    "description": "BambooHR reports can be run as of a past date to see the org the way it was, for example at the end of the last quarter (https://documentation.bamboohr.com/docs/reports). peopleReport in lib/people.ts accepts an asOf argument but the Reports page always calls it with today, so HR cannot pick a date. Board updates and budget reviews ask for headcount at a given date. First scope: a date input on Reports that reloads headcount, by department, by location and by type for that date, using start and end dates.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "point-in-time-report"
+  },
+  {
+    "title": "People: Count time off balances in hours",
+    "description": "BambooHR policies can track time off in hours as well as days, and requests can be a few hours long (https://documentation.bamboohr.com/docs/time-off). People balances and requests are in days with morning or afternoon half days only (lib/people-timeoff.ts). Part-time staff and contractors often take two hours for an appointment. First scope: a per-policy unit setting of days or hours, with the hours per day taken from the settings, and request and balance screens that show hours.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "half-days"
   }
 ]

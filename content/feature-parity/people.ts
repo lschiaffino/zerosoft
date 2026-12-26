@@ -32,7 +32,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'BambooHR',
   alsoCompared: ['Workable (Hiring, app aparte)'],
-  lastReviewed: '2026-12-25',
+  lastReviewed: '2026-12-26',
   percentHidden: { note: loc(['This table lists everything BambooHR documents, feature by feature, including payroll, benefits, time tracking and global employment, so a percentage would not compare with other apps. Rows count as done only after being used end to end in a browser.', 'Esta tabla lista todo lo que BambooHR documenta, función por función, con nómina, beneficios, registro de horas y empleo global, así que un porcentaje no se compara con otras apps. Una fila cuenta como hecha solo después de usarla de punta a punta en el navegador.', 'Esta tabela lista tudo o que o BambooHR documenta, função por função, com folha, benefícios, registro de horas e emprego global, então uma porcentagem não se compara com outros apps. Uma linha conta como pronta só depois de usada de ponta a ponta no navegador.']) },
   areas: [
     { id: 'records', label: loc(['Employee records', 'Fichas de personas', 'Perfis de pessoas']) },
@@ -281,7 +281,9 @@ const parity: ProductParity = {
     row('rehire', 'records', ['Rehire', 'Recontratación', 'Recontratação'], 'partial', {
       detail: ['Rejoining the workspace reactivates the profile. Built; not yet walked end to end in a browser for each role', 'Volver al workspace reactiva la ficha. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Voltar ao workspace reativa o perfil. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
-    row('data-hygiene', 'records', ['Data hygiene widget', 'Widget de higiene de datos (beta)', 'Widget de qualidade dos dados'], 'missing'),
+    row('data-hygiene', 'records', ['Data hygiene widget', 'Widget de higiene de datos (beta)', 'Widget de qualidade dos dados'], 'partial', {
+      detail: ['A data check in Reports counts active profiles missing manager, department, location, job title, start date, work email or time zone, and links to them. No home widget and no custom fields. Built; not yet walked end to end in a browser for each role', 'Un control de datos en Reportes cuenta las fichas activas sin manager, área, ubicación, puesto, fecha de ingreso, email laboral o zona horaria, y lleva a ellas. Sin widget en el inicio ni campos propios. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Uma verificação de dados em Relatórios conta os perfis ativos sem gestor, área, localização, cargo, data de admissão, email de trabalho ou fuso horário, e leva até eles. Sem widget no início nem campos personalizados. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
+    }),
     row('directory-timezones', 'org', ['Local time zones in the directory', 'Hora local en el directorio', 'Fuso horário local no diretório'], 'have', {
       detail: [
         'Each person picks their time zone (or HR does); the directory and the profile show their local time with the UTC offset, updated every minute. It follows the location visibility setting. Not set from an office location automatically',

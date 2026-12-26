@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-type CalIconName = 'external' | 'copy' | 'check' | 'prev' | 'next' | 'plus' | 'close' | 'trash' | 'clock' | 'pin' | 'globe' | 'card' | 'people';
+type CalIconName = 'external' | 'copy' | 'duplicate' | 'check' | 'prev' | 'next' | 'plus' | 'close' | 'trash' | 'clock' | 'pin' | 'globe' | 'card' | 'people';
 
 // Mismo trazo que components/app/icons.tsx (1.5, puntas redondas), para lo que Cal usa y el set del shell no tiene.
 const PATHS: Record<CalIconName, ReactNode> = {
@@ -9,6 +9,12 @@ const PATHS: Record<CalIconName, ReactNode> = {
     <>
       <rect x="8" y="8" width="12" height="12" rx="1" />
       <path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
+    </>
+  ),
+  duplicate: (
+    <>
+      <rect x="8" y="8" width="12" height="12" rx="1" />
+      <path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M14 11v6M11 14h6" />
     </>
   ),
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,

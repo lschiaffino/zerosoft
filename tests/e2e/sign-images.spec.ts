@@ -74,6 +74,7 @@ test('Sign: un archivo que no es PDF ni imagen muestra el error', async ({ page 
   await page.goto('/en/app/sign/new', { waitUntil: 'networkidle' });
   await page.getByTestId('sign-new-file').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('just some text, not a document') });
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
+  // Dentro de la página: el anunciador de rutas de Next también es role="alert" (CI 2026-12-24, strict mode).
+  await expect(page.locator('main').getByRole('alert')).toBeVisible();
   await expect(page).toHaveURL(/\/en\/app\/sign\/new/);
 });

@@ -7,6 +7,7 @@ import QuickModal, { useKeyShortcut } from '@/components/app/QuickModal';
 import EmptyState from '@/components/ui/EmptyState';
 import CalIcon from './cal-icons';
 import { copyText } from './CalCopyButton';
+import CalDuplicateButton from './CalDuplicateButton';
 import { slugify } from './cal-utils';
 import { durationListLabel } from '@/lib/calendar-durations';
 
@@ -161,6 +162,12 @@ export default function EventTypesView({ items, handle, bookBase, openNew, limit
                 >
                   <CalIcon name="external" />
                 </a>
+                <CalDuplicateButton
+                  eventTypeId={et.id}
+                  title={et.title}
+                  compact
+                  onError={(text) => setToast({ text, tone: 'error' })}
+                />
                 <button
                   type="button"
                   className="btn btn-ghost btn-icon btn-sm cal-danger-icon"

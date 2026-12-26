@@ -10,6 +10,7 @@ import { pageViewer } from '@/lib/groups-page';
 import { PROVIDER_CAPS } from '@/lib/groups-provider';
 import PageHeader from '@/components/ui/PageHeader';
 import RecurringDetail from '@/components/groups/RecurringDetail';
+import { lineLabelText } from '@/lib/line-label';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,7 +40,7 @@ export default async function RecurringPage(props: { params: Promise<{ locale: s
         initial={rec}
         runs={runs}
         chats={chats.map((c) => ({ id: c.id, name: viewer.mask ? maskedChatName(viewer, c) : chatDisplayName(c), kind: c.kind }))}
-        numberName={number?.name ?? ''}
+        numberName={number ? lineLabelText(number, undefined, { mask: viewer.mask }) || number.name : ''}
         pollsOk={number ? PROVIDER_CAPS[number.provider].polls : false}
       />
     </div>

@@ -67,6 +67,10 @@ test('persona nueva: borrador retomable, apps, Google Calendar, origen, escritor
     await p.goto('/en/app', { waitUntil: 'networkidle' });
     await p.waitForURL(/\/en\/app\/welcome$/);
     await expect(p.getByRole('heading', { name: 'How will you use zerosoft?' })).toBeVisible();
+    // El onboarding va sin el botón de feedback: lo avisa la clase que pone la propia página en <html>.
+    await expect(p.locator('html')).toHaveClass(/(^|\s)has-wl-page(\s|$)/);
+    await expect(p.locator('html')).not.toHaveClass(/has-app-frame/);
+    await expect(p.locator('.fl-root')).toBeHidden();
     await p.getByText('Just me').click();
     await p.getByTestId('wl-next').click();
     // El foco va al título de cada paso; Enter en un campo sigue.
@@ -130,6 +134,10 @@ test('persona nueva: borrador retomable, apps, Google Calendar, origen, escritor
     await p.waitForURL(/\/en\/app$/);
     const gs = p.getByTestId('getting-started');
     await expect(gs).toBeVisible();
+    // Fuera del onboarding la clase se va y el botón de feedback vuelve; el marco de la app pone la suya.
+    await expect(p.locator('html')).not.toHaveClass(/has-wl-page/);
+    await expect(p.locator('html')).toHaveClass(/(^|\s)has-app-frame(\s|$)/);
+    await expect(p.locator('.fl-root')).toBeVisible();
     await expect(p.getByTestId('getting-started-progress')).toHaveText('3 of 4 done');
     await expect(p.getByTestId('gs-calendar')).toHaveAttribute('data-done', '1');
     await expect(p.getByTestId('gs-desktop')).toHaveAttribute('data-done', '1');

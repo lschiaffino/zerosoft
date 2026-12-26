@@ -139,7 +139,7 @@ export async function validateIssueRefs(
       while (current && !seen.has(current)) {
         if (current === opts.issueId) return 'invalid_parent';
         seen.add(current);
-        const row = (await db.prepare('SELECT parent_id FROM track_issues WHERE id = ?').get(current)) as
+        const row = (await db.prepare('SELECT parent_id FROM track_issues_live WHERE id = ?').get(current)) as
           | { parent_id: string | null }
           | undefined;
         current = row?.parent_id ?? null;
@@ -234,7 +234,7 @@ export async function listTriageIssues(projectId: string, opts: { snoozed?: bool
 export async function countTriage(projectId: string): Promise<number> {
   return (
     (await getDb()
-      .prepare('SELECT COUNT(*) AS c FROM track_issues WHERE project_id = ? AND triage = 1')
+      .prepare('SELECT COUNT(*) AS c FROM track_issues_live WHERE project_id = ? AND triage = 1')
       .get(projectId)) as { c: number }
   ).c;
 }
@@ -264,7 +264,7 @@ export async function findWorkspaceIssueByIdentifier(
   if (!ws) return undefined;
   const rows = (await getDb()
     .prepare(
-      `SELECT i.id FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+      `SELECT i.id FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
        WHERE COALESCE(p.team_id, p.owner_id) = ? AND UPPER(i.identifier) = ? LIMIT 2`,
     )
     .all(ws, identifier.trim().toUpperCase())) as Array<{ id: string }>;

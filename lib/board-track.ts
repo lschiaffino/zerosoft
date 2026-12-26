@@ -96,7 +96,7 @@ export async function listBoardTrackCards(boardId: string, viewerId?: string | n
       `SELECT l.element_id, i.id AS issue_id, i.identifier, i.title, s.name AS status_name, s.color AS status_color,
               s.category AS status_category, u.name AS assignee_name, u.email AS assignee_email
        FROM board_track_links l
-       JOIN track_issues i ON i.id = l.issue_id
+       JOIN track_issues_live i ON i.id = l.issue_id
        LEFT JOIN track_statuses s ON s.id = i.status_id
        LEFT JOIN users u ON u.id = i.assignee_id
        WHERE l.board_id = ?${filter}

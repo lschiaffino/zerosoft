@@ -224,7 +224,7 @@ async function countByGroups(
   const cols = fields.map((f, n) => `${expr(f)} AS g${n}`).join(', ');
   const by = fields.map((_, n) => `g${n}`).join(', ');
   const rows = (await getDb()
-    .prepare(`SELECT ${cols}, COUNT(DISTINCT i.id) AS c FROM track_issues i ${join} WHERE ${whereSql} GROUP BY ${by}`)
+    .prepare(`SELECT ${cols}, COUNT(DISTINCT i.id) AS c FROM track_issues_live i ${join} WHERE ${whereSql} GROUP BY ${by}`)
     .all(...args)) as Array<Record<string, string | number>>;
   const out: Record<string, number> = {};
   for (const r of rows) {
@@ -396,10 +396,10 @@ export async function listProjects(
   const rows = (await db
     .prepare(
       `SELECT p.*,
-        (SELECT COUNT(*) FROM track_issues i WHERE i.project_id = p.id AND i.triage = 0 AND i.status_id IN (
+        (SELECT COUNT(*) FROM track_issues_live i WHERE i.project_id = p.id AND i.triage = 0 AND i.status_id IN (
           SELECT s.id FROM track_statuses s WHERE s.project_id = p.id AND s.category IN ('backlog','todo','in_progress')
         )) AS open_issues,
-        (SELECT COUNT(*) FROM track_issues i WHERE i.project_id = p.id AND i.triage = 1 AND i.archived_at IS NULL
+        (SELECT COUNT(*) FROM track_issues_live i WHERE i.project_id = p.id AND i.triage = 1 AND i.archived_at IS NULL
           AND NOT EXISTS (SELECT 1 FROM track_triage_snoozes z WHERE z.issue_id = i.id AND z.until > ?)) AS triage_count
        FROM track_projects p
        WHERE ${where}
@@ -439,13 +439,13 @@ export async function listProjectOverview(
   const rows = (await getDb()
     .prepare(
       `SELECT p.id, p.name, p.icon,
-        (SELECT COUNT(*) FROM track_issues i WHERE i.project_id = p.id AND i.triage = 0 AND i.status_id IN (${open})) AS open_issues,
-        (SELECT COUNT(*) FROM track_issues i WHERE i.project_id = p.id AND i.triage = 0 AND i.due_date IS NOT NULL
+        (SELECT COUNT(*) FROM track_issues_live i WHERE i.project_id = p.id AND i.triage = 0 AND i.status_id IN (${open})) AS open_issues,
+        (SELECT COUNT(*) FROM track_issues_live i WHERE i.project_id = p.id AND i.triage = 0 AND i.due_date IS NOT NULL
            AND substr(i.due_date, 1, 10) < ? AND i.status_id IN (${open})) AS overdue,
-        (SELECT COUNT(*) FROM track_issues i WHERE i.project_id = p.id AND i.triage = 1) AS triage,
+        (SELECT COUNT(*) FROM track_issues_live i WHERE i.project_id = p.id AND i.triage = 1) AS triage,
         c.id AS cycle_id, c.name AS cycle_name, c.end_at AS cycle_end,
-        (SELECT COUNT(*) FROM track_issues i WHERE c.id IS NOT NULL AND i.cycle_id = c.id) AS cycle_total,
-        (SELECT COUNT(*) FROM track_issues i JOIN track_statuses s ON s.id = i.status_id
+        (SELECT COUNT(*) FROM track_issues_live i WHERE c.id IS NOT NULL AND i.cycle_id = c.id) AS cycle_total,
+        (SELECT COUNT(*) FROM track_issues_live i JOIN track_statuses s ON s.id = i.status_id
            WHERE c.id IS NOT NULL AND i.cycle_id = c.id AND s.category IN ('done', 'cancelled')) AS cycle_done
        FROM track_projects p
        LEFT JOIN track_cycles c ON c.id = (
@@ -921,8 +921,8 @@ export async function listCyclesWithProgress(projectId: string): Promise<TrackCy
   return (await getDb()
     .prepare(
       `SELECT c.*,
-         (SELECT COUNT(*) FROM track_issues i WHERE i.cycle_id = c.id) AS total,
-         (SELECT COUNT(*) FROM track_issues i JOIN track_statuses s ON s.id = i.status_id
+         (SELECT COUNT(*) FROM track_issues_live i WHERE i.cycle_id = c.id) AS total,
+         (SELECT COUNT(*) FROM track_issues_live i JOIN track_statuses s ON s.id = i.status_id
             WHERE i.cycle_id = c.id AND s.category IN ('done', 'cancelled')) AS done
        FROM track_cycles c
        WHERE c.project_id = ?
@@ -983,7 +983,7 @@ export async function completeCycle(
     // Los ids se toman dentro de la transacción para loguear exactamente los que se movieron.
     before = (await tdb
       .prepare(
-        issueSelect(`WHERE i.id IN (SELECT id FROM track_issues WHERE ${unfinished})`),
+        issueSelect(`WHERE i.id IN (SELECT id FROM track_issues_live WHERE ${unfinished})`),
       )
       .all(cycle.id, cycle.project_id, cycle.project_id)) as TrackIssueWithStatus[];
     const res = await tdb
@@ -1048,12 +1048,12 @@ export function issueSelect(extraWhere = ''): string {
       (SELECT pm.name FROM track_plan_milestones pm WHERE pm.id = i.plan_milestone_id) AS plan_milestone_name,
       (SELECT rl.name FROM track_releases rl WHERE rl.id = i.release_id AND rl.project_id = i.project_id) AS release_name,
       (SELECT rl.version FROM track_releases rl WHERE rl.id = i.release_id AND rl.project_id = i.project_id) AS release_version,
-      (SELECT COUNT(*) FROM track_issues child WHERE child.parent_id = i.id) AS child_count,
-      (SELECT COUNT(*) FROM track_issues child JOIN track_statuses cs ON cs.id = child.status_id
+      (SELECT COUNT(*) FROM track_issues_live child WHERE child.parent_id = i.id) AS child_count,
+      (SELECT COUNT(*) FROM track_issues_live child JOIN track_statuses cs ON cs.id = child.status_id
         WHERE child.parent_id = i.id AND cs.category IN ('done', 'cancelled')) AS child_done,
-      (SELECT pi.identifier FROM track_issues pi JOIN track_projects pp ON pp.id = pi.project_id
+      (SELECT pi.identifier FROM track_issues_live pi JOIN track_projects pp ON pp.id = pi.project_id
         WHERE pi.id = i.parent_id AND (pi.project_id = i.project_id OR COALESCE(pp.visibility, 'workspace') <> 'private')) AS parent_identifier,
-      (SELECT pi.title FROM track_issues pi JOIN track_projects pp ON pp.id = pi.project_id
+      (SELECT pi.title FROM track_issues_live pi JOIN track_projects pp ON pp.id = pi.project_id
         WHERE pi.id = i.parent_id AND (pi.project_id = i.project_id OR COALESCE(pp.visibility, 'workspace') <> 'private')) AS parent_title,
       ${ISSUE_CUSTOMERS_SQL} AS customer_count,
       ${ISSUE_REVENUE_SQL} AS customer_revenue,
@@ -1061,7 +1061,7 @@ export function issueSelect(extraWhere = ''): string {
       (SELECT sla.risk_at FROM track_issue_slas sla WHERE sla.issue_id = i.id AND sla.completed_at IS NULL) AS sla_risk_at,
       ((SELECT COUNT(*) FROM track_issue_links gl WHERE gl.issue_id = i.id)
         + (SELECT COUNT(*) FROM track_external_refs xr WHERE xr.issue_id = i.id)) AS link_count
-    FROM track_issues i
+    FROM track_issues_live i
     LEFT JOIN track_statuses s ON s.id = i.status_id
     LEFT JOIN users u ON u.id = i.assignee_id
     LEFT JOIN track_cycles c ON c.id = i.cycle_id
@@ -1142,7 +1142,7 @@ export async function listIssues(
 
   const total = (
     (await db
-      .prepare(`SELECT COUNT(*) AS c FROM track_issues i WHERE ${whereSql}`)
+      .prepare(`SELECT COUNT(*) AS c FROM track_issues_live i WHERE ${whereSql}`)
       .get(...args)) as { c: number }
   ).c;
 
@@ -1153,7 +1153,7 @@ export async function listIssues(
     .all(...args, pageSize, (page - 1) * pageSize)) as TrackIssueWithStatus[];
 
   const counts = (await db
-    .prepare(`SELECT i.status_id AS s, COUNT(*) AS c FROM track_issues i WHERE ${whereSql} GROUP BY i.status_id`)
+    .prepare(`SELECT i.status_id AS s, COUNT(*) AS c FROM track_issues_live i WHERE ${whereSql} GROUP BY i.status_id`)
     .all(...args)) as Array<{ s: string | null; c: number }>;
   const statusCounts = Object.fromEntries(counts.map((r) => [r.s ?? '', Number(r.c)]));
 
@@ -1296,11 +1296,11 @@ export async function listAllIssues(
 
   const total = (
     (await db
-      .prepare(`SELECT COUNT(*) AS c FROM track_issues i WHERE ${whereSql}`)
+      .prepare(`SELECT COUNT(*) AS c FROM track_issues_live i WHERE ${whereSql}`)
       .get(...args)) as { c: number }
   ).c;
   const counts = (await db
-    .prepare(`SELECT i.status_id AS s, COUNT(*) AS c FROM track_issues i WHERE ${whereSql} GROUP BY i.status_id`)
+    .prepare(`SELECT i.status_id AS s, COUNT(*) AS c FROM track_issues_live i WHERE ${whereSql} GROUP BY i.status_id`)
     .all(...args)) as Array<{ s: string | null; c: number }>;
   const statusCounts = Object.fromEntries(counts.map((r) => [r.s ?? '', Number(r.c)]));
   const groupCounts = options.groupBy && options.groupBy !== 'none' ? await countByGroups(whereSql, args, options.groupBy, undefined, options.today) : undefined;
@@ -1454,7 +1454,7 @@ export async function resolveIssueRef(ref: string, teamId: string | null, ownerI
   const db = getDb();
   const direct = (await db
     .prepare(
-      `SELECT i.id FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+      `SELECT i.id FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
        WHERE ${col} = ?${extra} AND UPPER(i.identifier) = ? LIMIT 2`,
     )
     .all(ws, raw.toUpperCase())) as Array<{ id: string }>;
@@ -1526,8 +1526,8 @@ export async function moveIssueToTeam(
   const descendants = (await db
     .prepare(
       `WITH RECURSIVE d(id, depth) AS (
-         SELECT id, 1 FROM track_issues WHERE parent_id = ?
-         UNION ALL SELECT i.id, d.depth + 1 FROM track_issues i JOIN d ON i.parent_id = d.id WHERE d.depth < 20
+         SELECT id, 1 FROM track_issues_live WHERE parent_id = ?
+         UNION ALL SELECT i.id, d.depth + 1 FROM track_issues_live i JOIN d ON i.parent_id = d.id WHERE d.depth < 20
        ) SELECT id FROM d ORDER BY depth`,
     )
     .all(issueId)) as Array<{ id: string }>;
@@ -1890,7 +1890,7 @@ export async function updateIssue(
     fields.push('parent_id = ?');
     args.push(payload.parentId ?? null);
     const brief = async (pid: string | null) =>
-      pid ? ((await db.prepare('SELECT id, identifier, title FROM track_issues WHERE id = ?').get(pid)) as { id: string; identifier: string; title: string } | undefined) : undefined;
+      pid ? ((await db.prepare('SELECT id, identifier, title FROM track_issues_live WHERE id = ?').get(pid)) as { id: string; identifier: string; title: string } | undefined) : undefined;
     const [oldParent, newParent] = await Promise.all([brief(existing.parent_id), brief(payload.parentId ?? null)]);
     activities.push({
       type: 'cycle_change',
@@ -2097,7 +2097,7 @@ export async function autoCloseRelated(
   if (project?.auto_close_children && after.status_id) {
     const open = (await db
       .prepare(
-        `SELECT i.id FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id
+        `SELECT i.id FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id
          WHERE i.parent_id = ? AND i.project_id = ? AND i.archived_at IS NULL
            AND (s.category IS NULL OR s.category NOT IN ('done', 'cancelled'))`,
       )
@@ -2114,7 +2114,7 @@ export async function autoCloseRelated(
     if (!parentProject?.auto_close_parent) return;
     const pending = (await db
       .prepare(
-        `SELECT COUNT(*) AS c FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id
+        `SELECT COUNT(*) AS c FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id
          WHERE i.parent_id = ? AND i.archived_at IS NULL AND (s.category IS NULL OR s.category NOT IN ('done', 'cancelled'))`,
       )
       .get(parent.id)) as { c: number };
@@ -2197,31 +2197,28 @@ const ISSUE_TREE_CTE = `WITH RECURSIVE tree(id) AS (
 )`;
 
 /**
- * Borra el issue con todos sus descendientes (parent_id es ON DELETE SET NULL,
- * así que sin esto los nietos quedarían sueltos). Devuelve los ids borrados;
- * vacío si el issue no existía.
+ * Borra el issue con todos sus descendientes. No se van de la base: quedan 30 días en "Borrados hace poco" del
+ * team (lib/track-trash.ts), marcados con deleted_at y con el id del que se borró a mano (deleted_root_id), y
+ * dejan de salir en todas las consultas, que leen la vista track_issues_live. Devuelve los ids borrados; vacío
+ * si el issue no existía o ya estaba borrado.
  */
 export async function deleteIssueTree(id: string): Promise<string[]> {
   const db = getDb();
   const snapshot = await getIssue(id);
-  const ids = ((await db.prepare(`${ISSUE_TREE_CTE} SELECT id FROM tree`).all(id)) as Array<{ id: string }>).map(
-    (r) => r.id,
-  );
+  if (!snapshot) return [];
+  const ids = ((await db
+    .prepare(`${ISSUE_TREE_CTE} SELECT t.id FROM tree t JOIN track_issues_live i ON i.id = t.id`)
+    .all(id)) as Array<{ id: string }>).map((r) => r.id);
   if (ids.length === 0) return [];
-  // Los adjuntos se borran por FK, pero sus archivos no: juntar las URLs antes.
-  const files = (await db
-    .prepare(`SELECT url FROM track_issue_attachments WHERE issue_id IN (${ISSUE_TREE_CTE} SELECT id FROM tree)`)
-    .all(id)) as Array<{ url: string }>;
-  // Un solo DELETE: atómico, y las filas hijas de otras tablas se borran por FK.
-  await db.prepare(`DELETE FROM track_issues WHERE id IN (${ISSUE_TREE_CTE} SELECT id FROM tree)`).run(id);
-  // Marcas de duplicado (lib/track-duplicates) de o hacia los borrados: no quedan colgando.
-  const marks = ids.map(() => '?').join(', ');
+  const actor = await currentTrackViewer();
+  // Un solo UPDATE: atómico. No toca updated_at: al restaurar, el issue vuelve como estaba.
   await db
-    .prepare(`DELETE FROM track_issue_duplicates WHERE issue_id IN (${marks}) OR original_id IN (${marks})`)
-    .run(...ids, ...ids)
-    .catch(() => undefined);
-  await deleteStoredFiles(trackFiles, files.map((f) => f.url));
-  if (snapshot) notifyTrackEvent({ type: 'issue.deleted', issue: snapshot, count: ids.length, ids });
+    .prepare(
+      `UPDATE track_issues SET deleted_at = ?, deleted_by = ?, deleted_root_id = ?
+       WHERE deleted_at IS NULL AND id IN (${ISSUE_TREE_CTE} SELECT id FROM tree)`,
+    )
+    .run(nowIso(), actor, id, id);
+  notifyTrackEvent({ type: 'issue.deleted', issue: snapshot, count: ids.length, ids });
   return ids;
 }
 
@@ -2257,14 +2254,14 @@ export async function getIssueParentChain(issueId: string): Promise<IssueParentS
     const row = (await db
       .prepare(
         `SELECT p.id, p.parent_id, p.identifier, p.title
-         FROM track_issues p
+         FROM track_issues_live p
          WHERE p.id = ?`,
       )
       .get(currentId)) as { id: string; parent_id: string | null; identifier: string; title: string } | undefined;
     if (!row) break;
     if (row.parent_id) {
       const parent = (await db
-        .prepare(`SELECT i.id, i.identifier, i.title FROM track_issues i WHERE i.id = ?${f.sql}`)
+        .prepare(`SELECT i.id, i.identifier, i.title FROM track_issues_live i WHERE i.id = ?${f.sql}`)
         .get(row.parent_id, ...f.args)) as IssueParentSummary | undefined;
       if (parent) {
         chain.unshift(parent);
@@ -2595,7 +2592,7 @@ export async function createIssueComment(
   // Notify mentions, assignee and creator.
   const [issue, project, actor] = await Promise.all([
     getIssue(issueId),
-    db.prepare('SELECT name FROM track_projects WHERE id = (SELECT project_id FROM track_issues WHERE id = ?)').get(issueId) as Promise<{ name: string } | undefined>,
+    db.prepare('SELECT name FROM track_projects WHERE id = (SELECT project_id FROM track_issues_live WHERE id = ?)').get(issueId) as Promise<{ name: string } | undefined>,
     getUserById(userId),
   ]);
   if (issue && project && actor) {
@@ -2672,7 +2669,7 @@ export async function deleteIssueComment(
   const own = await ownComment(issueId, commentId, userId);
   if (!own.ok) return own;
   const ids = await removeIssueComment(issueId, commentId);
-  const projectId = ((await getDb().prepare('SELECT project_id FROM track_issues WHERE id = ?').get(issueId)) as { project_id: string } | undefined)?.project_id;
+  const projectId = ((await getDb().prepare('SELECT project_id FROM track_issues_live WHERE id = ?').get(issueId)) as { project_id: string } | undefined)?.project_id;
   // La sincronización con Linear lo borra también allá.
   if (projectId && ids.length) notifyTrackEvent({ type: 'comment.deleted', issueId, projectId, commentIds: ids, actorId: userId });
   return { ok: true, value: null };
@@ -2714,9 +2711,9 @@ export async function removeIssueComment(issueId: string, commentId: string): Pr
  * Identificador y título del otro issue para el historial de este: el título solo si es del
  * mismo equipo o de uno abierto (el historial lo ve todo el que ve este issue).
  */
-const RELATED_TITLE_SQL = `SELECT o.identifier, CASE WHEN o.project_id = (SELECT project_id FROM track_issues WHERE id = ?)
+const RELATED_TITLE_SQL = `SELECT o.identifier, CASE WHEN o.project_id = (SELECT project_id FROM track_issues_live WHERE id = ?)
     OR COALESCE(op.visibility, 'workspace') <> 'private' THEN o.title ELSE '' END AS title
-  FROM track_issues o JOIN track_projects op ON op.id = o.project_id WHERE o.id = ?`;
+  FROM track_issues_live o JOIN track_projects op ON op.id = o.project_id WHERE o.id = ?`;
 
 export async function listIssueRelations(issueId: string): Promise<TrackIssueRelationWithTarget[]> {
   // Solo las relaciones con issues de equipos que la persona ve.
@@ -2725,12 +2722,12 @@ export async function listIssueRelations(issueId: string): Promise<TrackIssueRel
     .prepare(
       `SELECT r.*, i.identifier, i.title, 'outgoing' AS direction
        FROM track_issue_relations r
-       JOIN track_issues i ON i.id = r.related_issue_id
+       JOIN track_issues_live i ON i.id = r.related_issue_id
        WHERE r.issue_id = ?${f.sql}
        UNION ALL
        SELECT r.*, i.identifier, i.title, 'incoming' AS direction
        FROM track_issue_relations r
-       JOIN track_issues i ON i.id = r.issue_id
+       JOIN track_issues_live i ON i.id = r.issue_id
        WHERE r.related_issue_id = ?${f.sql}
        ORDER BY created_at DESC`,
     )
@@ -2922,8 +2919,8 @@ export async function listIssueActivities(issueId: string): Promise<TrackIssueAc
   const marks = ids.map(() => '?').join(', ');
   const [existing, visible] = ids.length
     ? await Promise.all([
-        getDb().prepare(`SELECT i.id FROM track_issues i WHERE i.id IN (${marks})`).all(...ids) as Promise<Array<{ id: string }>>,
-        getDb().prepare(`SELECT i.id FROM track_issues i WHERE i.id IN (${marks})${f.sql}`).all(...ids, ...f.args) as Promise<Array<{ id: string }>>,
+        getDb().prepare(`SELECT i.id FROM track_issues_live i WHERE i.id IN (${marks})`).all(...ids) as Promise<Array<{ id: string }>>,
+        getDb().prepare(`SELECT i.id FROM track_issues_live i WHERE i.id IN (${marks})${f.sql}`).all(...ids, ...f.args) as Promise<Array<{ id: string }>>,
       ])
     : [[], []];
   const seen = new Set(visible.map((x) => x.id));
@@ -2973,7 +2970,7 @@ async function hiddenMoveTeams(
   const legacy = moves.some((m) => !str(m.fromProjectId) || !str(m.toProjectId));
   const [current, aliasRows] = legacy
     ? await Promise.all([
-        db.prepare('SELECT identifier, project_id FROM track_issues WHERE id = ?').get(issueId) as Promise<{ identifier: string; project_id: string } | undefined>,
+        db.prepare('SELECT identifier, project_id FROM track_issues_live WHERE id = ?').get(issueId) as Promise<{ identifier: string; project_id: string } | undefined>,
         db.prepare('SELECT identifier, project_id FROM track_issue_aliases WHERE issue_id = ?').all(issueId) as Promise<Array<{ identifier: string; project_id: string }>>,
       ])
     : [undefined, [] as Array<{ identifier: string; project_id: string }>];
