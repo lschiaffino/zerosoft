@@ -850,12 +850,20 @@ export default function ChatThread(props: ThreadProps) {
     let etag = '';
     const pollOnce = async () => {
       // Con ETag: si no cambió nada desde la última consulta, no se vuelve a armar ni a dibujar el hilo.
-      const r = await fetchIfChanged<{ messages: MessageDto[]; presence?: ChatPresence | null; lastSeenAt?: string | null }>(`/api/groups/chats/${chat.id}/messages?limit=60`, etag);
+      const r = await fetchIfChanged<{
+        messages: MessageDto[];
+        presence?: ChatPresence | null;
+        lastSeenAt?: string | null;
+        waiting?: { awaitingSince: string | null; flagged: boolean };
+      }>(`/api/groups/chats/${chat.id}/messages?limit=60`, etag);
       if (r.state !== 'fresh') return;
       etag = r.etag;
       const res = { data: r.data };
       setPresence(res.data.presence ?? null);
       setLastSeenAt(res.data.lastSeenAt ?? null);
+      // El aviso de "espera respuesta" como está en el servidor (la lista y los contadores leen lo mismo).
+      const w = res.data.waiting;
+      if (w) setChat((c) => (c.awaitingSince === w.awaitingSince && c.flagged === w.flagged ? c : { ...c, awaitingSince: w.awaitingSince, flagged: w.flagged }));
       const fresh = res.data.messages.filter((m) => !knownIds.current.has(m.id));
       merge(res.data.messages);
       // Un pin hecho en el teléfono o por otra persona del chat: la franja de arriba también (lib/wa-pins.ts).
@@ -3176,7 +3184,7 @@ export default function ChatThread(props: ThreadProps) {
         </header>
 
         {(chat.flagged || chat.awaitingSince) && (
-          <div className={`gr-banner wa-strip${chat.flagged ? ' is-bad' : ''}`} role="status">
+          <div className={`gr-banner wa-strip${chat.flagged ? ' is-bad' : ''}`} role="status" data-testid="chat-waiting-banner" data-flagged={chat.flagged ? 'true' : 'false'}>
             {chat.flagged ? t('thread.flaggedBanner') : t('thread.waitingBanner')}
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => void patchChat({ flagged: false })}>
               {t('thread.clearFlag')}
