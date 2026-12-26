@@ -203,6 +203,7 @@ test('la lista se lee en los cinco aspectos, claro y oscuro, a 1280 y a 390', as
   page.setDefaultTimeout(60_000);
   const tag = uid();
   const { outbound } = await seed(request, tag);
+  const rec = await recordedCall(request, tag);
   const baseURL = test.info().project.use.baseURL as string;
   try {
     for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
@@ -225,6 +226,12 @@ test('la lista se lee en los cinco aspectos, claro y oscuro, a 1280 y a 390', as
             return { ink: getComputedStyle(el).color, bg };
           });
           expect(colors.ink, `${look} ${theme} ${vw}`).not.toBe(colors.bg);
+          // El reproductor de la grabación abierto, también en cada aspecto.
+          const play = row(page, rec.activityId).getByTestId('call-play');
+          await expect(async () => {
+            await play.click();
+            await expect(page.getByTestId('call-player')).toBeVisible({ timeout: 2_000 });
+          }).toPass(NAV);
           await noHorizontalScroll(page);
           await page.screenshot({ path: test.info().outputPath(`calls-list-${look}-${theme}-${vw}.png`), fullPage: true });
         }
@@ -234,3 +241,103 @@ test('la lista se lee en los cinco aspectos, claro y oscuro, a 1280 y a 390', as
     await request.put('/api/profile/look', { data: { look: 'current' } }).catch(() => null);
   }
 });
+
+/** Una llamada grabada desde el navegador (Twilio falso), con un título propio. */
+async function recordedCall(request: APIRequestContext, tag: string) {
+  await ok(
+    request.put('/api/crm/voice/settings', {
+      data: { callerId: '+1 415 555 0100', recordCalls: true, consentEnabled: false, consentText: '', transcribe: true, language: 'en-US', inboundEnabled: false },
+    }),
+  );
+  const contact = await ok<{ id: string }>(request.post('/api/crm/contacts', { data: { firstName: 'Rita', lastName: `Rec ${tag}`, phone: '+54 9 11 5555 0102' } }));
+  const { call } = await ok<{ call: { id: string } }>(request.post('/api/crm/voice/calls', { data: { to: '+54 9 11 5555 0102', contactId: contact.id } }));
+  await ok(request.post('/api/crm/voice/fake', { data: { callId: call.id, action: 'connect' } }));
+  await ok(request.post('/api/crm/voice/fake', { data: { callId: call.id, action: 'answer' } }));
+  const done = await ok<{ activityId: string }>(request.post('/api/crm/voice/fake', { data: { callId: call.id, action: 'hangup', durationSec: 75 } }));
+  await ok(request.patch(`/api/crm/activities/${done.activityId}`, { data: { subject: `Recorded ${tag}` } }));
+  return { activityId: done.activityId, callId: call.id };
+}
+
+for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
+  test.describe(`grabación y Cmd+K a ${name}px`, () => {
+    test.use({ viewport, ...(name === '390' ? { hasTouch: true, isMobile: true } : {}) });
+
+    test('la grabación se escucha desde la fila y Cmd+K abre la llamada', async ({ page, request }) => {
+      test.setTimeout(300_000);
+      const tag = uid();
+      const rec = await recordedCall(request, tag);
+      const { outbound } = await seed(request, tag);
+
+      await page.goto('/en/app/crm/calls');
+      const recRow = row(page, rec.activityId);
+      await expect(recRow).toBeVisible(NAV);
+      // Solo la llamada con grabación tiene el botón.
+      await expect(row(page, outbound.id).getByTestId('call-play')).toHaveCount(0);
+      const play = recRow.getByTestId('call-play');
+      await expect(play).toHaveAttribute('aria-expanded', 'false');
+
+      // Abrir: el reproductor aparece debajo con el audio de la grabación (por el server).
+      await expect(async () => {
+        await play.click();
+        await expect(play).toHaveAttribute('aria-expanded', 'true', { timeout: 2_000 });
+      }).toPass(NAV);
+      const player = page.getByTestId('call-player');
+      await expect(player).toBeVisible();
+      await expect(page.getByTestId('call-player-audio')).toHaveAttribute('src', `/api/crm/voice/calls/${rec.callId}/recording`);
+      const audio = await request.get(`/api/crm/voice/calls/${rec.callId}/recording`);
+      expect(audio.ok()).toBe(true);
+      expect(audio.headers()['content-type']).toContain('audio/');
+      await noHorizontalScroll(page);
+      await page.screenshot({ path: test.info().outputPath(`calls-recording-${name}.png`), fullPage: true });
+
+      // Esc dentro del reproductor lo cierra y el foco vuelve al botón.
+      await page.getByTestId('call-player-audio').focus();
+      await page.keyboard.press('Escape');
+      await expect(player).toHaveCount(0);
+      await expect(play).toBeFocused();
+      await expect(play).toHaveAttribute('aria-expanded', 'false');
+
+      // Esc sobre el botón también lo cierra; y el mismo botón lo abre y lo cierra.
+      await play.click();
+      await expect(player).toBeVisible();
+      await play.focus();
+      await page.keyboard.press('Escape');
+      await expect(player).toHaveCount(0);
+      await play.click();
+      await expect(player).toBeVisible();
+      await play.click();
+      await expect(player).toHaveCount(0);
+
+      // Cmd+K encuentra la llamada por su título y la abre sola en Llamadas, con la grabación lista.
+      await page.goto('/en/app/crm', { waitUntil: 'networkidle' });
+      const input = page.getByRole('combobox', { name: 'Search' });
+      await expect(async () => {
+        if (!(await input.isVisible())) {
+          await page.keyboard.press('ControlOrMeta+k');
+          await expect(input).toBeVisible({ timeout: 1000 });
+        }
+        // Vaciar primero: con el mismo texto no se vuelve a buscar.
+        await input.fill('');
+        await input.fill(`Recorded ${tag}`);
+        await page.getByRole('option', { name: new RegExp(`Recorded ${tag}`) }).click({ timeout: 30_000 });
+        await expect(page).toHaveURL(new RegExp(`/en/app/crm/calls\\?.*call=${rec.activityId}`), { timeout: 15_000 });
+      }).toPass({ timeout: 120_000 });
+      await expect(page.getByTestId('call-focus')).toBeVisible(NAV);
+      await expect(page.getByTestId('call-row')).toHaveCount(1);
+      await expect(recRow).toBeVisible();
+      await expect(page.getByTestId('call-player')).toBeVisible();
+      await noHorizontalScroll(page);
+
+      // Ver todas vuelve a la lista.
+      await page.getByTestId('call-focus-clear').click();
+      await expect(page).not.toHaveURL(/call=/, NAV);
+      await expect(row(page, outbound.id)).toBeVisible(NAV);
+      await expect(page.getByTestId('call-focus')).toHaveCount(0);
+
+      // Una llamada que no existe o no se ve: el aviso, sin filas.
+      await page.goto('/en/app/crm/calls?call=missing-call');
+      await expect(page.getByTestId('call-focus')).toBeVisible(NAV);
+      await expect(page.getByTestId('call-row')).toHaveCount(0);
+    });
+  });
+}

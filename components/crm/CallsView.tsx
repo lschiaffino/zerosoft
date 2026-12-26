@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
@@ -10,6 +10,7 @@ import { isDefaultOutcome } from '@/lib/crm-calls';
 import EditColumns, { useTableColumns, type ColumnDef } from './EditColumns';
 import BulkEditControls, { type BulkEditField } from './BulkEditControls';
 import ExportViewButton from './ExportViewButton';
+import CrmIcon from './CrmIcon';
 import {
   CALL_CHANNEL_FILTERS,
   CALL_DIRECTIONS,
@@ -41,6 +42,8 @@ export interface CallRow {
   dealName?: string;
   created?: string;
   ownerName: string;
+  /** Llamada desde el navegador con grabación: el audio (por el server, con la visibilidad del CRM). */
+  recordingUrl?: string;
 }
 
 type Option = { value: string; label: string };
@@ -61,9 +64,14 @@ interface CallsViewProps {
   state?: Record<string, string>;
   /** Exportar la vista y las elegidas (admins o el permiso de exportar del CRM). */
   canExport?: boolean;
+  /** `?call=<id>` (Cmd+K): la lista muestra solo esa llamada (`found`: si quien mira la ve). */
+  focus?: { found: boolean };
 }
 
 const PATH = '/app/crm/calls';
+
+/** Id de la fila del reproductor de una llamada (aria-controls del botón). */
+const playerId = (id: string) => `call-player-${id}`;
 
 /**
  * Llamadas como el índice de llamadas de HubSpot: las del equipo (las que
@@ -71,7 +79,7 @@ const PATH = '/app/crm/calls';
  * fecha, responsable, resultado, dirección y canal, búsqueda, orden y
  * columnas. El resultado se cambia en la fila; el título abre el registro.
  */
-export default function CallsView({ title, filter, rows, members, outcomes, pager, tabs, keep = {}, state = {}, canExport = false }: CallsViewProps) {
+export default function CallsView({ title, filter, rows, members, outcomes, pager, tabs, keep = {}, state = {}, canExport = false, focus }: CallsViewProps) {
   const t = useTranslations('crm');
   const tc = useTranslations('crm.callsIndex');
   const router = useRouter();
@@ -87,6 +95,11 @@ export default function CallsView({ title, filter, rows, members, outcomes, page
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // La grabación que se escucha (una por vez); la de `?call=` ya abierta.
+  const [playing, setPlaying] = useState<string | null>(() => (focus && rows[0]?.recordingUrl ? rows[0].id : null));
+  useEffect(() => {
+    setPlaying((p) => (p && rows.some((r) => r.id === p && r.recordingUrl) ? p : null));
+  }, [rows]);
   // Lo elegido que ya no está en la página (otro filtro, otra página) deja de estarlo.
   useEffect(() => {
     setSelected((prev) => {
@@ -218,6 +231,42 @@ export default function CallsView({ title, filter, rows, members, outcomes, page
 
   const empty = <span className="cell-empty">—</span>;
 
+  const playButton = (row: CallRow) => {
+    if (!row.recordingUrl) return null;
+    const open = playing === row.id;
+    const label = open ? tc('recordingClose') : tc('recordingPlay');
+    return (
+      <button
+        type="button"
+        className="row-expand-btn call-play-btn"
+        aria-expanded={open}
+        aria-controls={open ? playerId(row.id) : undefined}
+        aria-label={label}
+        title={label}
+        onClick={() => setPlaying(open ? null : row.id)}
+        onKeyDown={(e) => {
+          // Esc sobre el botón también cierra el reproductor.
+          if (e.key === 'Escape' && open) {
+            e.preventDefault();
+            e.stopPropagation();
+            setPlaying(null);
+          }
+        }}
+        data-testid="call-play"
+      >
+        <CrmIcon name={open ? 'x' : 'play'} size={12} />
+      </button>
+    );
+  };
+
+  /** Esc dentro del reproductor lo cierra y devuelve el foco a su botón. */
+  function closePlayer(e: KeyboardEvent<HTMLTableRowElement>, id: string) {
+    if (e.key !== 'Escape') return;
+    e.stopPropagation();
+    setPlaying(null);
+    document.querySelector<HTMLElement>(`tr[data-call-id="${CSS.escape(id)}"] [data-testid="call-play"]`)?.focus();
+  }
+
   // Columnas como en HubSpot: el título siempre primero; el resto se elige, se ordena y la vista las guarda.
   const columnDefs: ColumnDef[] = [
     { id: 'subject', label: tc('table.title') },
@@ -255,13 +304,16 @@ export default function CallsView({ title, filter, rows, members, outcomes, page
       case 'subject':
         return (
           <td data-card="main" className="mtg-cell-title">
-            {row.record ? (
-              <Link href={row.record.href} className={`mtg-title${row.chatPrivate ? ' crm-private-task' : ''}`} data-testid="call-open">
-                {row.subject || t('common.none')}
-              </Link>
-            ) : (
-              <span className={`mtg-title${row.chatPrivate ? ' crm-private-task' : ''}`}>{row.subject || t('common.none')}</span>
-            )}
+            <span className="call-title-line">
+              {playButton(row)}
+              {row.record ? (
+                <Link href={row.record.href} className={`mtg-title${row.chatPrivate ? ' crm-private-task' : ''}`} data-testid="call-open">
+                  {row.subject || t('common.none')}
+                </Link>
+              ) : (
+                <span className={`mtg-title${row.chatPrivate ? ' crm-private-task' : ''}`}>{row.subject || t('common.none')}</span>
+              )}
+            </span>
           </td>
         );
       case 'start':
@@ -355,48 +407,61 @@ export default function CallsView({ title, filter, rows, members, outcomes, page
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr
-                key={row.id}
-                className={`mtg-row${busyId === row.id || (bulkBusy && selected.has(row.id)) ? ' row-busy' : ''}${selected.has(row.id) ? ' is-selected' : ''}`}
-                data-testid="call-row"
-                data-call-id={row.id}
-                data-chat-private={row.chatPrivate ? 'true' : undefined}
-              >
-                <td className="cell-check" data-card="check">
-                  <input
-                    type="checkbox"
-                    className="row-check"
-                    checked={selected.has(row.id)}
-                    onChange={() => toggle(row.id)}
-                    // Sin el título en el nombre: es texto libre.
-                    aria-label={tc('selectCall')}
-                    data-testid="call-select"
-                  />
-                </td>
-                {cols.order.map((id) => (
-                  <Fragment key={id}>{bodyCell(id, row)}</Fragment>
-                ))}
-                {!cols.visible.has('outcome') && (
-                  // Teléfono: el resultado va siempre en la tarjeta, aunque la tabla no lo muestre.
-                  <td data-card="status" className="mtg-cell-outcome mtg-cell-card">
-                    {outcomeSelect(row, 'call-outcome-card')}
+              <Fragment key={row.id}>
+                <tr
+                  className={`mtg-row${playing === row.id ? ' is-expanded' : ''}${busyId === row.id || (bulkBusy && selected.has(row.id)) ? ' row-busy' : ''}${selected.has(row.id) ? ' is-selected' : ''}`}
+                  data-testid="call-row"
+                  data-call-id={row.id}
+                  data-chat-private={row.chatPrivate ? 'true' : undefined}
+                >
+                  <td className="cell-check" data-card="check">
+                    <input
+                      type="checkbox"
+                      className="row-check"
+                      checked={selected.has(row.id)}
+                      onChange={() => toggle(row.id)}
+                      // Sin el título en el nombre: es texto libre.
+                      aria-label={tc('selectCall')}
+                      data-testid="call-select"
+                    />
                   </td>
+                  {cols.order.map((id) => (
+                    <Fragment key={id}>{bodyCell(id, row)}</Fragment>
+                  ))}
+                  {!cols.visible.has('outcome') && (
+                    // Teléfono: el resultado va siempre en la tarjeta, aunque la tabla no lo muestre.
+                    <td data-card="status" className="mtg-cell-outcome mtg-cell-card">
+                      {outcomeSelect(row, 'call-outcome-card')}
+                    </td>
+                  )}
+                  {/* Teléfono: una línea con lo que en la tabla son columnas. */}
+                  <td className="mtg-cell-card" data-card="line">
+                    <span className="mtg-card-meta">
+                      {[
+                        row.start,
+                        row.durationMin ? tc('duration', { min: row.durationMin }) : '',
+                        row.direction ? tc(`direction.${row.direction}`) : '',
+                        row.record?.name ?? '',
+                        row.ownerName,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </td>
+                </tr>
+                {playing === row.id && row.recordingUrl && (
+                  <tr className="row-expansion call-player-row" onKeyDown={(e) => closePlayer(e, row.id)}>
+                    <td colSpan={cols.order.length + 1} className="row-expansion-cell">
+                      <div className="row-exp call-player" id={playerId(row.id)} role="region" aria-label={tc('recordingRegion')} data-testid="call-player">
+                        {/* Arranca al abrirse: el click en Escuchar es el gesto que lo permite. */}
+                        <audio controls autoPlay preload="none" src={row.recordingUrl} data-testid="call-player-audio">
+                          <track kind="captions" />
+                        </audio>
+                      </div>
+                    </td>
+                  </tr>
                 )}
-                {/* Teléfono: una línea con lo que en la tabla son columnas. */}
-                <td className="mtg-cell-card" data-card="line">
-                  <span className="mtg-card-meta">
-                    {[
-                      row.start,
-                      row.durationMin ? tc('duration', { min: row.durationMin }) : '',
-                      row.direction ? tc(`direction.${row.direction}`) : '',
-                      row.record?.name ?? '',
-                      row.ownerName,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </td>
-              </tr>
+              </Fragment>
             ))}
           </tbody>
         </table>
@@ -517,6 +582,15 @@ export default function CallsView({ title, filter, rows, members, outcomes, page
           {canExport && <ExportViewButton entity="calls" />}
         </span>
       </div>
+
+      {focus && (
+        <p className="muted call-focus-note" role="status" data-testid="call-focus">
+          {focus.found ? tc('focusOne') : tc('focusMissing')}{' '}
+          <Link href={href({})} className="link-btn" data-testid="call-focus-clear">
+            {tc('focusShowAll')}
+          </Link>
+        </p>
+      )}
 
       {rowError && (
         <p className="form-error" role="alert" data-testid="call-error">

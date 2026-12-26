@@ -7766,6 +7766,12 @@
     "bulkLabel": "Llamadas elegidas",
     "bulkSelected": "{count, plural, one {# llamada elegida} other {# llamadas elegidas}}",
     "bulkConfirmDelete": "{count, plural, one {¿Borrar # llamada?} other {¿Borrar # llamadas?}}",
-    "bulkExport": "Exportar"
+    "bulkExport": "Exportar",
+    "recordingPlay": "Escuchar la grabación",
+    "recordingClose": "Cerrar la grabación",
+    "recordingRegion": "Grabación de la llamada",
+    "focusOne": "Se muestra una llamada.",
+    "focusMissing": "Esta llamada no existe o no la podés ver.",
+    "focusShowAll": "Ver todas las llamadas"
   }
 }

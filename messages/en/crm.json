@@ -7766,6 +7766,12 @@
     "bulkLabel": "Selected calls",
     "bulkSelected": "{count, plural, one {# call selected} other {# calls selected}}",
     "bulkConfirmDelete": "{count, plural, one {Delete # call?} other {Delete # calls?}}",
-    "bulkExport": "Export"
+    "bulkExport": "Export",
+    "recordingPlay": "Play recording",
+    "recordingClose": "Close recording",
+    "recordingRegion": "Call recording",
+    "focusOne": "Showing one call.",
+    "focusMissing": "This call was not found or you cannot see it.",
+    "focusShowAll": "Show all calls"
   }
 }

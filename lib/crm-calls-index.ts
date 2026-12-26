@@ -141,6 +141,43 @@ export function listCallsForExport(f: CallFilter, ctx: CallIndexContext, cap: nu
   return query(f, ctx, Math.max(1, cap), 0, ids);
 }
 
+/**
+ * Cmd+K: las llamadas de cualquier canal y fecha cuyo texto coincide, con las
+ * mismas reglas de privacidad que la lista (las de un chat oculto no se
+ * encuentran por su texto).
+ */
+export async function searchCalls(q: string, ctx: CallIndexContext, limit = 8): Promise<CallIndexRow[]> {
+  const term = q.trim().slice(0, 200);
+  if (!term) return [];
+  return (await query({ range: 'all', channel: 'any', q: term, sort: '-start' }, ctx, Math.min(Math.max(limit, 1), 20), 0)).rows;
+}
+
+/**
+ * Una sola llamada (la de `?call=`, desde Cmd+K o un link), de cualquier canal
+ * y fecha, si quien mira la ve. Null si no existe o no la ve.
+ */
+export async function getCallForIndex(id: string, ctx: CallIndexContext): Promise<CallIndexRow | null> {
+  const { rows } = await query({ range: 'all', channel: 'any', sort: '-start' }, ctx, 1, 0, [id]);
+  return rows[0] ?? null;
+}
+
+/**
+ * Las grabaciones de las llamadas hechas desde el navegador, por actividad: el
+ * id de la llamada (para `/api/crm/voice/calls/<id>/recording`). Solo de las
+ * actividades que se le pasan, que ya salieron de la lista con su privacidad.
+ */
+export async function recordingsByActivity(workspaceId: string, activityIds: string[]): Promise<Map<string, string>> {
+  if (!activityIds.length) return new Map();
+  const rows = (await getDb()
+    .prepare(
+      `SELECT id, activity_id FROM crm_calls
+       WHERE user_id = ? AND recording_sid IS NOT NULL AND recording_sid != ''
+         AND activity_id IN (${activityIds.map(() => '?').join(', ')})`,
+    )
+    .all(workspaceId, ...activityIds)) as Array<{ id: string; activity_id: string }>;
+  return new Map(rows.map((r) => [r.activity_id, r.id]));
+}
+
 async function query(
   f: CallFilter,
   ctx: CallIndexContext,
