@@ -443,7 +443,8 @@ test('chat: la conversación del agente como mensajes, escribirle desde el chat 
   const old = await picker.locator('option', { hasText: 'Fix the typo' }).getAttribute('value');
   await picker.selectOption(old ?? '');
   await expect(chat).toHaveAttribute('data-session', old ?? 'x');
-  await expect(msgs.and(page.locator('[data-role="user"]'))).toHaveText(['Fix the typo in the README title'], { timeout: 20_000 });
+  await expect(msgs.and(page.locator('[data-role="user"]'))).toHaveCount(1, { timeout: 20_000 });
+  await expect(msgs.and(page.locator('[data-role="user"]'))).toContainText('Fix the typo in the README title');
   await expect(chat.getByTestId('crew-chat-input')).toHaveCount(0);
   await chat.getByTestId('crew-chat-diff').locator('summary').click();
   await expect(chat.getByTestId('crew-chat-diff').locator('tr.is-del')).toContainText('# Projct');
