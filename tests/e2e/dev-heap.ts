@@ -23,6 +23,6 @@ export function e2eDevHeapMb(raw: string | undefined): number {
 export const GLOBAL_SETUP_TIMEOUT_MS = 30_000;
 export const GLOBAL_SETUP_DEV_TIMEOUT_MS = 180_000;
 
-export function globalSetupTimeoutMs(env: { E2E_DEV?: string; CI?: string }): number {
+export function globalSetupTimeoutMs(env: Record<string, string | undefined>): number {
   return env.E2E_DEV === '1' && !env.CI ? GLOBAL_SETUP_DEV_TIMEOUT_MS : GLOBAL_SETUP_TIMEOUT_MS;
 }
