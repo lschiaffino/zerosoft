@@ -134,7 +134,9 @@ test('Lines: el "@" lleva a cada mención sin leer y a la respuesta a un mensaje
   };
   const open = async () => {
     await page.goto(`/en/app/lines/inbox/${chatId}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('unread-sep')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('unread-sep').filter({ visible: true })).toHaveCount(1, { timeout: 60_000 });
+    // Abre en lo sin leer (también con la barra de "Prometiste" arriba del campo, que aparece después de abrir).
+    await expect(page.getByTestId('unread-sep').filter({ visible: true })).toBeInViewport();
   };
 
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -147,6 +149,7 @@ test('Lines: el "@" lleva a cada mención sin leer y a la respuesta a un mensaje
   await unread();
   await open();
   await expect(page.getByTestId('to-mention')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('to-end')).toBeVisible();
   await page.getByTestId('to-end').click();
   await expect(page.getByTestId('to-mention')).toHaveCount(0);
 
@@ -180,7 +183,9 @@ test('Inbox: el "@" lleva a cada mención sin leer y a la respuesta a un mensaje
     const row = page.locator(`[data-testid="inbox-row"][data-thread-id="${threadId}"]`);
     await expect(row.getByTestId('row-unread')).toBeVisible({ timeout: 60_000 });
     await row.locator('.ib-row-btn').click();
-    await expect(page.getByTestId('unread-sep')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('unread-sep').filter({ visible: true })).toHaveCount(1, { timeout: 60_000 });
+    // Abre en lo sin leer (también con la barra de "Prometiste" arriba del campo, que aparece después de abrir).
+    await expect(page.getByTestId('unread-sep').filter({ visible: true })).toBeInViewport();
   };
 
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -192,6 +197,7 @@ test('Inbox: el "@" lleva a cada mención sin leer y a la respuesta a un mensaje
   await unread();
   await open();
   await expect(page.getByTestId('to-mention')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('to-end')).toBeVisible();
   await page.getByTestId('to-end').click();
   await expect(page.getByTestId('to-mention')).toHaveCount(0);
 

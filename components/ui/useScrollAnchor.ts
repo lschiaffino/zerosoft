@@ -13,6 +13,8 @@ import { anchorShift, atBottom, pickAnchor, type Anchor } from '@/lib/scroll-anc
  * - `restore()`: deja la lista como estaba (después de un render).
  * - `toBottom()`: abajo de todo, y queda pegada abajo (abrir, enviar).
  * - `unstick()`: antes de ir a otro mensaje a propósito.
+ * - `stuck()`: si sigue pegada abajo (nadie la movió desde el último `toBottom()`), aunque algo que creció o una barra
+ *   que apareció abajo (achica la lista) la haya dejado un momento lejos del final.
  */
 export function useScrollAnchor(scroller: RefObject<HTMLElement | null>, deps: readonly unknown[], prefix = 'm-') {
   const anchor = useRef<Anchor | null>(null);
@@ -90,5 +92,7 @@ export function useScrollAnchor(scroller: RefObject<HTMLElement | null>, deps: r
     stick.current = false;
   }, []);
 
-  return { capture, restore, toBottom, unstick };
+  const stuck = useCallback(() => stick.current, []);
+
+  return { capture, restore, toBottom, unstick, stuck };
 }

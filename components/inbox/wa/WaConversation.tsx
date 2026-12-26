@@ -500,7 +500,9 @@ const WaConversation = forwardRef<
     const sep = box.querySelector<HTMLElement>('#wa-unread');
     if (!sep) return;
     unreadJumped.current = key;
-    if (!isAtBottom(box)) return;
+    // Abajo de todo o todavía pegada abajo: algo que apareció mientras abría (la barra de "Prometiste" arriba del campo)
+    // achica la lista y la deja lejos del final un momento, sin que nadie la haya movido.
+    if (!isAtBottom(box) && !anchor.stuck()) return;
     const top = sep.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
     if (box.scrollHeight - top <= box.clientHeight) return;
     anchor.unstick();
