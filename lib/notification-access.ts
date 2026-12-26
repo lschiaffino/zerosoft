@@ -182,7 +182,7 @@ export async function issuesFor(userId: string, issueIds: string[], cache: Lines
                         OR (p.team_id IS NULL AND ${ownerSpaceSql('p.owner_id', '?')}))
                       AND ${trackVisibleExpr('p', '?')} THEN 1 ELSE 0 END AS can_see,
                 ${trackWsSql('p')} AS ws
-           FROM track_issues i
+           FROM track_issues_live i
            JOIN track_projects p ON p.id = i.project_id
            LEFT JOIN track_statuses s ON s.id = i.status_id
           WHERE i.id IN (${marks})`,

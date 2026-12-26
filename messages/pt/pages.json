@@ -4237,7 +4237,7 @@
     "trackIssuesUpdateTitle": "Editar um issue",
     "trackIssuesUpdateDesc": "Envie só o que muda. Mudar status ou responsável aceita um issue que está em triage.",
     "trackIssuesDeleteTitle": "Excluir um issue",
-    "trackIssuesDeleteDesc": "Exclui o issue e os sub-issues.",
+    "trackIssuesDeleteDesc": "Exclui o issue e os sub-issues. Eles ficam 30 dias em Excluídos recentemente no Track, onde podem ser restaurados.",
     "trackCommentsListTitle": "Listar comentários",
     "trackCommentsListDesc": "Comentários de um issue, os mais antigos primeiro.",
     "trackCommentsCreateTitle": "Comentar",

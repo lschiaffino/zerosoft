@@ -1310,6 +1310,8 @@ dialog.ui-modal.track-pr-review[open] > .track-pr-foot { display: grid; }
 /* Lo que cambió desde esa versión: tachado lo que ya no está, subrayado lo agregado (como el diff de Docs). */
 .track-dh-ins { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok-ink); text-decoration: underline; text-decoration-color: var(--ok); text-underline-offset: 3px; }
 .track-dh-del { background: color-mix(in srgb, var(--bad) 10%, transparent); color: var(--bad-ink); text-decoration: line-through; }
+/* Una palabra quitada y su reemplazo, pegados en el texto: un aire entre los dos para que no se lean como una sola. */
+.track-dh-ins.is-after-change, .track-dh-del.is-after-change { margin-left: 0.3em; }
 @media (max-width: 640px) {
   .track-dh-cols { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .track-dh-list { max-height: 28dvh; }

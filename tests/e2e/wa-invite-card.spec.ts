@@ -164,7 +164,8 @@ test('Lines: la invitación tiene su tarjeta; Unirme pide confirmación, entra y
   // Unirme: primero la confirmación (entrar se ve en el grupo); Cancelar no hace nada.
   await card().getByTestId('wa-invite-join').click();
   const dialog = page.getByRole('alertdialog');
-  await expect(dialog).toContainText(`Join «Club de Lectura» from ${line}?`);
+  // La línea con sus últimos dígitos al lado (lib/line-label.ts).
+  await expect(dialog).toContainText(new RegExp(`Join «Club de Lectura» from ${line}( ···\\d{4})?\\?`));
   await dialog.getByTestId('confirm-dialog-cancel').click();
   await expect(dialog).toBeHidden();
   await expect(card().getByTestId('wa-invite-status')).toHaveCount(0);

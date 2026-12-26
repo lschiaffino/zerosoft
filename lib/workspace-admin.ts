@@ -173,7 +173,7 @@ async function count(db: Db, sql: string, ...args: string[]): Promise<number> {
 
 export async function ownedStuff(team: Pick<TeamRow, 'id' | 'owner_id'>, userId: string, db: Db = getDb()): Promise<OwnedStuff> {
   const [track, contacts, companies, deals] = await Promise.all([
-    count(db, `SELECT COUNT(*) AS n FROM track_issues WHERE assignee_id = ? AND archived_at IS NULL AND project_id IN (${TRACK_PROJECTS})`, userId, team.owner_id, team.id),
+    count(db, `SELECT COUNT(*) AS n FROM track_issues_live WHERE assignee_id = ? AND archived_at IS NULL AND project_id IN (${TRACK_PROJECTS})`, userId, team.owner_id, team.id),
     count(db, 'SELECT COUNT(*) AS n FROM crm_contacts WHERE user_id = ? AND owner_id = ?', team.owner_id, userId),
     count(db, 'SELECT COUNT(*) AS n FROM crm_companies WHERE user_id = ? AND owner_id = ?', team.owner_id, userId),
     count(db, 'SELECT COUNT(*) AS n FROM crm_deals WHERE user_id = ? AND owner_id = ?', team.owner_id, userId),

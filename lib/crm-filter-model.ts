@@ -32,6 +32,12 @@ export interface FilterCond {
   o: string;
   v?: string | string[];
   v2?: string;
+  /**
+   * Regla sobre una propiedad de asociados (`assoc.<objeto>.<propiedad>`):
+   * `all` = la cumplen todos los asociados que quien mira ve (y hay al menos
+   * uno); sin valor, alcanza con uno.
+   */
+  q?: 'all';
 }
 
 export interface FilterGroup {
@@ -68,20 +74,36 @@ const MAX_VALUE_LENGTH = 500;
 
 export const EMPTY_FILTER: FilterModel = { v: 1, groups: [] };
 
-export type AssocFilterKind = 'company' | 'contact' | 'deal';
+export type AssocFilterKind = 'company' | 'contact' | 'deal' | 'lead';
+
+/** Objetos asociados de cada listado, en el orden del panel de filtros. */
+export const ASSOC_KINDS_OF: Record<'contacts' | 'companies' | 'deals', readonly AssocFilterKind[]> = {
+  contacts: ['company', 'deal', 'lead'],
+  companies: ['contact', 'deal', 'lead'],
+  deals: ['company', 'contact', 'lead'],
+};
+
+/** Propiedad de asociado que admite "todos los asociados" (no las etiquetas ni los recuentos). */
+export function assocAllowsAll(field: string): boolean {
+  return /^assoc\.[a-z]+\./.test(field) && !/\.(label|count)$/.test(field);
+}
 
 /**
  * Propiedades de fábrica de un registro asociado que admite el filtro
  * avanzado (`assoc.<objeto>.<propiedad>`), como "Filtrar por propiedades de
  * registros asociados" de HubSpot: la industria de la empresa de un contacto,
  * la etapa de los deals de una empresa, el cargo de los contactos de un deal.
- * Sin recuentos ni actividad (no se cruzan dos asociaciones). El SQL lo arma
+ * Además: las propiedades propias del asociado (`assoc.<objeto>.custom:<name>`),
+ * cuántos asociados tiene (`assoc.<objeto>.count`) y la etiqueta del vínculo
+ * (`assoc.<objeto>.label`). Los leads asociados son los del contacto, la
+ * empresa o el deal (el que salió de convertir el lead). El SQL lo arma
  * lib/crm.ts (ASSOC_LINKS).
  */
 export const ASSOC_FILTER_KEYS: Record<AssocFilterKind, readonly string[]> = {
   company: ['name', 'domain', 'industry', 'lifecycle', 'companyType', 'city', 'country', 'employees', 'annualRevenue', 'owner', 'created'],
   contact: ['name', 'email', 'jobTitle', 'lifecycle', 'leadStatus', 'source', 'city', 'country', 'owner', 'created'],
   deal: ['name', 'amount', 'pipeline', 'stage', 'status', 'priority', 'closeDate', 'owner', 'created'],
+  lead: ['name', 'stage', 'status', 'source', 'owner', 'created'],
 };
 
 /** Valores especiales de una propiedad de owner: quien mira y los registros sin owner. */
@@ -209,6 +231,7 @@ function cleanCond(raw: unknown): FilterCond | null {
       .map((x) => x.slice(0, MAX_VALUE_LENGTH));
   }
   if (typeof r.v2 === 'string') out.v2 = r.v2.slice(0, MAX_VALUE_LENGTH);
+  if (r.q === 'all' && assocAllowsAll(out.f)) out.q = 'all';
   return out;
 }
 

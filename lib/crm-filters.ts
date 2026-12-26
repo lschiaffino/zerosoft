@@ -59,6 +59,47 @@ export interface AdvancedFieldDef {
   exists?: string;
   /** Alias del registro asociado dentro de `exists` (para sumarle el alcance de quien mira). */
   existsAlias?: string;
+  /**
+   * Etiqueta de asociación (`assoc.<objeto>.label`): `expr` es el alias de la
+   * fila del vínculo dentro de `exists` (con sus columnas `label` y `labels`).
+   * "es" = algún vínculo lleva una de las etiquetas; "no es" = ninguno la lleva;
+   * "conocida" = algún vínculo con etiqueta.
+   */
+  assocLabels?: boolean;
+  /**
+   * Solo el vínculo con un objeto asociado (`assoc.<objeto>.custom`): no es una
+   * propiedad; lo usan las reglas sobre sus propiedades propias
+   * (`assoc.<objeto>.custom:<name>`).
+   */
+  linkOnly?: boolean;
+  /**
+   * Cantidad de asociados (`assoc.<objeto>.count`): `countHead` abre el
+   * `(SELECT COUNT(*) FROM … WHERE <vínculo>` sin cerrar y `countAlias` es el
+   * alias del asociado (para sumarle el alcance de quien mira).
+   */
+  countHead?: string;
+  countAlias?: string;
+}
+
+/**
+ * La lista de etiquetas de la fila de vínculo `j` como JSON, con la regla de
+ * assocLabelsOf (lib/crm-assoc-labels.ts): la lista vale si su primera es
+ * `label`; si no, cuenta solo `label`.
+ */
+function assocLabelListSql(j: string): string {
+  return `(CASE WHEN json_valid(${j}.labels) AND json_type(${j}.labels) = 'array' AND json_extract(${j}.labels, '$[0]') IS ${j}.label THEN ${j}.labels ELSE json_array(${j}.label) END)`;
+}
+
+function assocLabelCondition(def: AdvancedFieldDef, op: string, values: string[]): SqlCondition | null {
+  if (!def.exists) return null;
+  const j = def.expr;
+  if (op === 'known' || op === 'unknown') {
+    const any = `${def.exists} AND ${j}.label != '')`;
+    return { sql: op === 'known' ? any : `NOT ${any}`, args: [] };
+  }
+  if ((op !== 'is' && op !== 'isnot') || !values.length) return null;
+  const has = `${def.exists} AND EXISTS (SELECT 1 FROM json_each(${assocLabelListSql(j)}) xlv WHERE xlv.value IN (${marks(values.length)})))`;
+  return { sql: op === 'is' ? has : `NOT ${has}`, args: values };
 }
 
 /** Quién mira y en qué zona horaria (para "yo" y para las fechas relativas). */
@@ -72,6 +113,11 @@ export interface FilterEnv {
    * los puntos de reglas sobre sus campos ocultos.
    */
   scoreRules?: VisibleScoreRules;
+  /**
+   * Tipos de las propiedades propias que quien filtra ve en cada objeto
+   * asociado (`assoc.<objeto>.custom:<name>`). Una que no está no se aplica.
+   */
+  assocCustomTypes?: Partial<Record<string, Record<string, FilterFieldType>>>;
 }
 
 export interface FilterContext extends FilterEnv {
@@ -86,6 +132,16 @@ export interface FilterContext extends FilterEnv {
 export interface SqlCondition {
   sql: string;
   args: Array<string | number>;
+}
+
+/**
+ * La regla de un asociado dentro de su EXISTS (`head`, sin cerrar). Con `all`,
+ * la cumplen todos los asociados que entran en `head` y hay al menos uno: un
+ * asociado sin valor (la regla da NULL) cuenta como que no la cumple.
+ */
+function existsRule(head: string, cond: SqlCondition, all: boolean): SqlCondition {
+  if (!all) return { sql: `${head} AND (${cond.sql}))`, args: cond.args };
+  return { sql: `(${head}) AND NOT ${head} AND NOT COALESCE((${cond.sql}), 0)))`, args: cond.args };
 }
 
 /** Nombres de custom fields admitidos en el JSON path (evita inyección en el path). */
@@ -361,12 +417,31 @@ export function compileRule(ctx: FilterContext, rule: FilterCond): SqlCondition 
     return scoreCondition(rule, values, ctx.scoreRules);
   }
 
+  // Propiedad propia de un asociado (`assoc.<objeto>.custom:<name>`): solo las que quien filtra ve en ese objeto.
+  const assocCustom = /^assoc\.([a-z]+)\.custom:(.+)$/.exec(rule.f);
+  if (assocCustom) {
+    const [, kind, name] = assocCustom;
+    const linkKey = `assoc.${kind}.custom`;
+    const link = Object.prototype.hasOwnProperty.call(ctx.fields, linkKey) ? ctx.fields[linkKey] : undefined;
+    const types = ctx.assocCustomTypes?.[kind];
+    const type = types && Object.prototype.hasOwnProperty.call(types, name) ? types[name] : undefined;
+    if (!link?.exists || !link.existsAlias || !type || !CUSTOM_NAME.test(name)) return null;
+    const cond = compileRule(
+      { ...ctx, alias: link.existsAlias, fields: {}, customTypes: { [name]: type }, strictCustom: true },
+      { f: `custom:${name}`, o: rule.o, v: rule.v, v2: rule.v2 },
+    );
+    return cond ? existsRule(link.exists, cond, rule.q === 'all') : null;
+  }
+
   let def: AdvancedFieldDef | undefined = Object.prototype.hasOwnProperty.call(ctx.fields, rule.f) ? ctx.fields[rule.f] : undefined;
+  if (def?.linkOnly) return null;
+  // Etiqueta de asociación: sobre la fila del vínculo, no sobre el otro objeto.
+  if (def?.assocLabels) return assocLabelCondition(def, op, values);
   // Propiedad de un asociado: la misma regla sobre el otro objeto, dentro de su EXISTS.
   if (def?.exists) {
     const inner: AdvancedFieldDef = { expr: def.expr, type: def.type, date: def.date, owner: def.owner };
-    const cond = compileRule({ ...ctx, fields: { [rule.f]: inner } }, rule);
-    return cond ? { sql: `${def.exists} AND (${cond.sql}))`, args: cond.args } : null;
+    const cond = compileRule({ ...ctx, fields: { [rule.f]: inner } }, { f: rule.f, o: rule.o, v: rule.v, v2: rule.v2 });
+    return cond ? existsRule(def.exists, cond, rule.q === 'all') : null;
   }
   // El score principal de un contacto, con lo que ve quien filtra.
   if (def && alias === 'c' && rule.f === 'score' && ctx.scoreRules) def = { ...def, expr: visibleScoreSql('c.score', 'c.score_breakdown', ctx.scoreRules) };

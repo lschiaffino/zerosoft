@@ -11,6 +11,7 @@ import { useRouter } from '@/i18n/navigation';
 import type { FolderDto, MessageDto, ScheduledDto, SnippetDto, ThreadDto, WaDetailsDto } from '@/lib/inbox/types';
 import { useScrollAnchor } from '@/components/ui/useScrollAnchor';
 import { atBottom as isAtBottom } from '@/lib/scroll-anchor';
+import { PhoneActionsProvider, type PhoneActions } from '@/components/groups/wa/PhoneLink';
 import Avatar from '@/components/groups/wa/Avatar';
 import { useNamedLidMembers } from '@/components/groups/wa/useNamedLidMembers';
 import RichText from '@/components/groups/wa/RichText';
@@ -95,6 +96,8 @@ import { groupSenderName } from '@/lib/wa-sender-name';
 import { unreadMarkShown, unseenAfter, type UnreadMark } from '@/lib/wa-unread-mark';
 import { useChatCommands } from '@/components/ui/useChatCommands';
 import { inboxThreadUrl } from '@/lib/chat-link';
+import { MentionJumpButton, useMentionJump } from '@/components/groups/wa/MentionJump';
+import { mentionsAccount } from '@/lib/wa-mention-jump';
 
 export interface WaThreadDetail {
   thread: ThreadDto;
@@ -163,7 +166,7 @@ const WaConversation = forwardRef<
     /** Abrir otro chat de Inbox (el 1:1 de alguien del grupo, un grupo en común). */
     onOpenThread?: (id: string) => void;
     /** Abrir (o crear) el chat 1:1 con un teléfono. */
-    onStartChat?: (phone: string) => Promise<void>;
+    onStartChat?: (phone: string, accountId?: string) => Promise<void>;
     /** "Mensaje a <persona>" o "Responder en privado" (con la cita) desde un grupo. */
     onMessagePerson?: (phone: string, threadId: string | null, quote?: { message: MessageDto; chat: { id: string; title: string } }) => Promise<void>;
     /** Respuesta en privado pendiente: si es para este chat, se abre respondiendo al mensaje del grupo. */
@@ -498,7 +501,9 @@ const WaConversation = forwardRef<
     const sep = box.querySelector<HTMLElement>('#wa-unread');
     if (!sep) return;
     unreadJumped.current = key;
-    if (!isAtBottom(box)) return;
+    // Abajo de todo o todavía pegada abajo: algo que apareció mientras abría (la barra de "Prometiste" arriba del campo)
+    // achica la lista y la deja lejos del final un momento, sin que nadie la haya movido.
+    if (!isAtBottom(box) && !anchor.stuck()) return;
     const top = sep.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
     if (box.scrollHeight - top <= box.clientHeight) return;
     anchor.unstick();
@@ -523,6 +528,19 @@ const WaConversation = forwardRef<
     if (atBottom) setSeenId(lastId);
   }, [atBottom, lastId]);
   const unseen = atBottom ? 0 : unseenAfter(messages, seenId, (m) => !m.fromMe && m.mediaType !== 'system');
+  // El "@" de WhatsApp: las menciones a la cuenta (o respuestas a un mensaje tuyo) sin leer, de a una
+  // (components/groups/wa/MentionJump.tsx).
+  const myPhone = wa?.myPhone ?? '';
+  const mentionItems = useMemo(
+    () =>
+      messages.map((m) => ({
+        id: m.id,
+        own: m.fromMe && m.mediaType !== 'system',
+        mention: group && !m.fromMe && !m.revoked && m.mediaType !== 'system' && (Boolean(m.reply?.fromMe) || mentionsAccount({ body: m.body, mentions: m.meta?.mentions, mentionNames: m.mentionNames }, myPhone)),
+      })),
+    [messages, group, myPhone],
+  );
+  const mentionJump = useMentionJump({ chatKey: thread.id, markId: props.unreadMark?.id, items: mentionItems, atBottom, scroller });
 
 
   // La fecha fija arriba ("Hoy", "Ayer") se ve solo mientras se desplaza, como en WhatsApp y en Lines (styles/groups-wa.css).
@@ -1494,8 +1512,14 @@ const WaConversation = forwardRef<
   ) : null;
 
   const targets = props.threads.filter((x) => x.channel === 'whatsapp' && x.id !== thread.id).slice(0, 50);
+  // Un teléfono escrito en un mensaje (groups/wa/PhoneLink.tsx): "Chatear con" abre su chat 1:1 en la cuenta de este chat.
+  const phoneActions: PhoneActions = {
+    chatWith: props.onStartChat ? (phone) => props.onStartChat?.(phone, thread.accountId) : undefined,
+    onCopied: () => props.onToast(gw('phoneCopied')),
+  };
 
   return (
+    <PhoneActionsProvider value={phoneActions}>
     <section
       className={`gr-thread wa-thread ib-wa-thread${dragging ? ' is-dragging' : ''}${searchOpen ? ' has-search' : ''}`}
       aria-label={name}
@@ -1630,6 +1654,14 @@ const WaConversation = forwardRef<
             </section>
           ))}
         </div>
+        <MentionJumpButton
+          count={mentionJump.pending.length}
+          raised={!atBottom}
+          onJump={() => {
+            const id = mentionJump.take();
+            if (id) jumpTo(id);
+          }}
+        />
         {!atBottom && (
           <button type="button" className="wa-to-end" aria-label={w('toEnd')} onClick={() => anchor.toBottom()} data-testid="to-end">
             {unseen > 0 && (
@@ -1983,6 +2015,7 @@ const WaConversation = forwardRef<
         />
       )}
     </section>
+    </PhoneActionsProvider>
   );
 });
 

@@ -55,7 +55,7 @@ function nowIso(): string {
 async function planProgress(planId: string): Promise<number> {
   const rows = (await getDb()
     .prepare(
-      `SELECT s.category, i.estimate FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id
+      `SELECT s.category, i.estimate FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE i.plan_id = ? AND i.triage = 0`,
     )
     .all(planId)) as Array<{ category: StatusCategory | null; estimate: number | null }>;

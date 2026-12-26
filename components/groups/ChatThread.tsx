@@ -175,6 +175,7 @@ import { useFocusOnOpen } from '@/lib/ui/focus-on-open';
 import { notifyChatSent, useOnChatSent } from '@/lib/ui/chat-sent';
 import { forwardedMany } from '@/lib/wa-forward';
 import { groupSubtitle } from '@/lib/wa-group-subtitle';
+import { PhoneActionsProvider, type PhoneActions } from './wa/PhoneLink';
 import { unreadMarkFor, unreadMarkShown } from '@/lib/wa-unread-mark';
 import { showDetailsTab } from './wa/DetailsTabs';
 import { markScrollIntent, markStuckDays, personScrolling } from './wa/stuck-days';
@@ -184,6 +185,8 @@ import { LINES_JUMP_EVENT } from '@/lib/lines-search-hits';
 import { isPlainArrowUp, lastOwnEditable } from '@/lib/wa-edit-last';
 import { setLoadedThread } from './thread-loaded';
 import { linesChatUrl } from '@/lib/chat-link';
+import { MentionJumpButton, useMentionJump } from './wa/MentionJump';
+import { mentionsAccount } from '@/lib/wa-mention-jump';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const TRANSLATE_STORE = 'zs-groups-translate';
@@ -849,12 +852,20 @@ export default function ChatThread(props: ThreadProps) {
     let etag = '';
     const pollOnce = async () => {
       // Con ETag: si no cambió nada desde la última consulta, no se vuelve a armar ni a dibujar el hilo.
-      const r = await fetchIfChanged<{ messages: MessageDto[]; presence?: ChatPresence | null; lastSeenAt?: string | null }>(`/api/groups/chats/${chat.id}/messages?limit=60`, etag);
+      const r = await fetchIfChanged<{
+        messages: MessageDto[];
+        presence?: ChatPresence | null;
+        lastSeenAt?: string | null;
+        waiting?: { awaitingSince: string | null; flagged: boolean };
+      }>(`/api/groups/chats/${chat.id}/messages?limit=60`, etag);
       if (r.state !== 'fresh') return;
       etag = r.etag;
       const res = { data: r.data };
       setPresence(res.data.presence ?? null);
       setLastSeenAt(res.data.lastSeenAt ?? null);
+      // El aviso de "espera respuesta" como está en el servidor (la lista y los contadores leen lo mismo).
+      const w = res.data.waiting;
+      if (w) setChat((c) => (c.awaitingSince === w.awaitingSince && c.flagged === w.flagged ? c : { ...c, awaitingSince: w.awaitingSince, flagged: w.flagged }));
       const fresh = res.data.messages.filter((m) => !knownIds.current.has(m.id));
       merge(res.data.messages);
       // Un pin hecho en el teléfono o por otra persona del chat: la franja de arriba también (lib/wa-pins.ts).
@@ -2137,6 +2148,17 @@ export default function ChatThread(props: ThreadProps) {
     };
   }
 
+  /** Un teléfono escrito en un mensaje (./wa/PhoneLink.tsx): "Chatear con" abre su chat 1:1 en la línea del chat (se crea si no existe). */
+  const phoneActions: PhoneActions = {
+    chatWith: async (phone) => {
+      const numberId = chat.lines?.find((l) => l.chatId === (via || chat.id))?.lineId ?? chat.numberId;
+      const res = await api<{ id: string }>('/api/groups/chats', { body: { numberId, phone } });
+      if (!res.data) return showToast(errText(res.error), true);
+      openChat(res.data.id);
+    },
+    onCopied: () => showToast(t('wa.phoneCopied')),
+  };
+
   /** "Mensaje a <persona>" o "Responder en privado": su chat 1:1 en la misma línea (se crea si no existe). */
   async function openPrivateChat(m: MessageDto, quote: boolean) {
     const res = await api<{ id: string }>(`/api/groups/chats/${chat.id}/members`, { body: { action: 'message', messageId: m.id } });
@@ -2951,6 +2973,21 @@ export default function ChatThread(props: ThreadProps) {
 
   const canSend = Boolean(text.trim() || (mode === 'reply' && tray.items.length > 0));
   const unseen = atBottom ? 0 : messages.filter((m) => m.direction === 'in' && m.createdAt > bottomAt).length;
+  // El "@" de WhatsApp: las menciones a la línea (o respuestas a un mensaje suyo) sin leer, de a una (./wa/MentionJump.tsx).
+  const myPhone = chat.kind === 'group' ? (props.members.find((mb) => mb.me)?.phone ?? '') : '';
+  const mentionItems = useMemo(() => {
+    const outIds = new Set(messages.filter((m) => m.direction === 'out').map((m) => m.id));
+    return messages.map((m) => ({
+      id: m.id,
+      own: m.direction === 'out',
+      mention:
+        chat.kind === 'group' &&
+        m.direction === 'in' &&
+        !m.deletedAt &&
+        (Boolean(m.replyToId && outIds.has(m.replyToId)) || m.replyQuote?.direction === 'out' || mentionsAccount({ body: m.body, mentions: m.meta?.mentions, mentionNames: m.mentionNames }, myPhone)),
+    }));
+  }, [messages, chat.kind, myPhone]);
+  const mentionJump = useMentionJump({ chatKey: chat.id, markId: openUnreadMark?.id, items: mentionItems, atBottom, scroller: boxRef });
   const viewerItems = messages
     .filter((m) => m.media?.url && /^(image|video)\//.test(m.media.type) && m.media.kind !== 'sticker')
     .map((m) => {
@@ -2987,7 +3024,7 @@ export default function ChatThread(props: ThreadProps) {
   }
 
   return (
-    <>
+    <PhoneActionsProvider value={phoneActions}>
       <section
         className={`gr-thread wa-thread${dragging ? ' is-dragging' : ''}${searchOpen ? ' has-search' : ''}`}
         aria-label={chat.name}
@@ -3164,7 +3201,7 @@ export default function ChatThread(props: ThreadProps) {
         </header>
 
         {(chat.flagged || chat.awaitingSince) && (
-          <div className={`gr-banner wa-strip${chat.flagged ? ' is-bad' : ''}`} role="status">
+          <div className={`gr-banner wa-strip${chat.flagged ? ' is-bad' : ''}`} role="status" data-testid="chat-waiting-banner" data-flagged={chat.flagged ? 'true' : 'false'}>
             {chat.flagged ? t('thread.flaggedBanner') : t('thread.waitingBanner')}
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => void patchChat({ flagged: false })}>
               {t('thread.clearFlag')}
@@ -3235,6 +3272,15 @@ export default function ChatThread(props: ThreadProps) {
             {rows}
             <div ref={endRef} />
           </div>
+          <MentionJumpButton
+            count={mentionJump.pending.length}
+            raised={!atBottom}
+            onJump={() => {
+              const id = mentionJump.take();
+              const target = id ? messages.find((x) => x.id === id) : undefined;
+              if (target) jumpTo(target);
+            }}
+          />
           {!atBottom && (
             <button type="button" className="wa-to-end" onClick={() => scrollToEnd(true)} aria-label={t('wa.toEnd')} title={t('wa.toEnd')} data-testid="to-end">
               {unseen > 0 && <span className="wa-to-end-n" data-testid="to-end-count">{unseen}</span>}
@@ -4002,7 +4048,7 @@ export default function ChatThread(props: ThreadProps) {
         />
       )}
       {toast}
-    </>
+    </PhoneActionsProvider>
   );
 }
 

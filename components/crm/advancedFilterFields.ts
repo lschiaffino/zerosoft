@@ -250,14 +250,55 @@ export function dealFilterFields(
  * server sabe cruzar (ASSOC_FILTER_KEYS). El nombre lleva el objeto adelante
  * ("Empresa asociada: Industria") así el chip se entiende solo.
  */
-export function associatedFilterFields(t: T, kind: AssocFilterKind, fields: AdvFilterField[]): AdvFilterField[] {
+export function associatedFilterFields(
+  t: T,
+  kind: AssocFilterKind,
+  fields: AdvFilterField[],
+  labels?: AdvFilterOption[],
+  extra: { customDefs?: CrmCustomFieldRow[]; owners?: AdvFilterOption[] } = {},
+): AdvFilterField[] {
   const prefix = t(`filters.assoc.${kind}`);
   const group = t(`filters.groupAssoc.${kind}`);
   const byKey = new Map(fields.map((f) => [f.key, f]));
-  return ASSOC_FILTER_KEYS[kind].flatMap((key): AdvFilterField[] => {
+  const props = ASSOC_FILTER_KEYS[kind].flatMap((key): AdvFilterField[] => {
     const f = byKey.get(key);
     return f ? [{ ...f, key: `assoc.${kind}.${key}`, label: `${prefix}: ${f.label}`, group }] : [];
   });
+  // Etiqueta de asociación ("Empresa asociada: Etiqueta de asociación"), si el par tiene alguna.
+  const label: AdvFilterField[] = labels?.length
+    ? [{ key: `assoc.${kind}.label`, label: `${prefix}: ${t('filters.assocLabel')}`, type: 'select', group, options: labels }]
+    : [];
+  // Cuántos asociados tiene ("Cantidad de empresas asociadas").
+  const count: AdvFilterField = { key: `assoc.${kind}.count`, label: t(`filters.assocCount.${kind}`), type: 'number', group, ops: COUNT_OPS };
+  // Las propiedades propias del asociado que quien mira ve.
+  const custom = customFilterFields(extra.customDefs ?? [], extra.owners ?? [], group).map((f) => ({
+    ...f,
+    key: `assoc.${kind}.${f.key}`,
+    label: `${prefix}: ${f.label}`,
+  }));
+  return [...label, ...props, ...custom, count];
+}
+
+const COUNT_OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between'];
+
+/** Las propiedades de un lead asociado (las claves de LEAD_ASSOC_FIELDS en lib/crm.ts). */
+function leadFilterFields(t: T, o: { owners: AdvFilterOption[]; sources: AdvFilterOption[]; stages: AdvFilterOption[] }): AdvFilterField[] {
+  const group = '';
+  return [
+    { key: 'name', label: t('leads.form.name'), type: 'text', group },
+    { key: 'stage', label: t('leads.form.stage'), type: 'select', group, options: o.stages },
+    {
+      key: 'status',
+      label: t('listFilters.fields.status'),
+      type: 'select',
+      group,
+      options: (['open', 'qualified', 'disqualified'] as const).map((v) => ({ value: v, label: t(`leads.stageKinds.${v}`) })),
+      ops: ['is', 'isnot'],
+    },
+    { key: 'source', label: t('leads.form.source'), type: 'select', group, options: o.sources },
+    { key: 'owner', label: t('leads.form.owner'), type: 'select', group, options: ownerOptions(t, o.owners) },
+    { key: 'created', label: t('filters.field.created'), type: 'date', group },
+  ];
 }
 
 /** Etapas de todos los pipelines para un select ("Pipeline › Etapa"). */
@@ -277,6 +318,12 @@ export interface AssocFilterSources {
   industries: AdvFilterOption[];
   /** Pipelines que ve quien mira, con sus etapas. */
   pipelines: Array<{ id: string; name: string; stages: Array<{ id: string; name: string }> }>;
+  /** Etiquetas de asociación del vínculo con cada objeto (assocLabelOptions del par). */
+  labels?: Partial<Record<AssocFilterKind, AdvFilterOption[]>>;
+  /** Propiedades propias que quien mira ve en cada objeto asociado. */
+  customDefs?: Partial<Record<AssocFilterKind, CrmCustomFieldRow[]>>;
+  /** Etapas de leads (para los leads asociados). */
+  leadStages?: AdvFilterOption[];
 }
 
 /** Las propiedades de los objetos asociados de un listado, en el orden de `kinds`. */
@@ -296,8 +343,11 @@ export function associatedFilterSets(t: T, kinds: AssocFilterKind[], o: AssocFil
         forecastCategories: [],
         pipelines: o.pipelines.map((p) => ({ value: p.id, label: p.name })),
       }),
+    lead: () => leadFilterFields(t, { owners: o.owners, sources: o.sources, stages: o.leadStages ?? [] }),
   };
-  return kinds.flatMap((kind) => associatedFilterFields(t, kind, source[kind]()));
+  return kinds.flatMap((kind) =>
+    associatedFilterFields(t, kind, source[kind](), o.labels?.[kind], { customDefs: o.customDefs?.[kind], owners: o.owners }),
+  );
 }
 
 /** key → tipo y operadores, para validar el filtro de la URL contra lo que el panel ofrece. */

@@ -15,6 +15,8 @@ import PairByPhone from './wa/PairByPhone';
 import MenuSelect from '@/components/ui/MenuSelect';
 import { LINE_COLORS } from '@/lib/line-colors';
 import LineDot from './LineDot';
+import { useLineLabel, useLineLabelWords } from './useLineLabel';
+import { lineLabel } from '@/lib/line-label';
 import { useRelativeTime } from './relative-time';
 import { parseDbUtc } from '@/lib/utils';
 import { useMounted } from '@/components/ui/useMounted';
@@ -117,6 +119,9 @@ export default function NumbersSettings({
   focus?: string | null;
 }) {
   const t = useTranslations('groups');
+  // Los nombres de las líneas como en el selector de la bandeja (lib/line-label.ts).
+  const lineText = useLineLabel();
+  const lineWords = useLineLabelWords();
   const errText = useErrorText();
   const router = useRouter();
   const [toast, showToast] = useToast();
@@ -298,7 +303,7 @@ export default function NumbersSettings({
     if (!res.data) return showToast(errText(res.error), true);
     const saved = res.data;
     setNumbers((list) => list.map((x) => (x.id === n.id ? { ...x, ...saved } : x)));
-    showToast(saved.ownerName ? t('lines.ownerSaved', { name: saved.ownerName, line: n.name }) : t('lines.ownerCleared', { line: n.name }));
+    showToast(saved.ownerName ? t('lines.ownerSaved', { name: saved.ownerName, line: lineText(n) }) : t('lines.ownerCleared', { line: lineText(n) }));
     router.refresh();
   }
   const colorOptions = [
@@ -491,7 +496,7 @@ export default function NumbersSettings({
                               <>
                                 <strong className="gr-number-name" data-testid="line-name" title={n.name}>
                                   <LineDot color={n.color} />
-                                  <span className="gr-number-name-text">{n.name}</span>
+                                  <span className="gr-number-name-text">{lineLabel(n).name || lineWords.unnamed}</span>
                                 </strong>
                                 {canRename(n) && (
                                   <button type="button" className="gr-number-iconbtn gr-number-rename" onClick={() => setRenamingId(n.id)} aria-label={t('numbers.renameOf', { name: n.name })} title={t('numbers.renameOf', { name: n.name })} data-testid="line-rename-btn">
@@ -526,7 +531,7 @@ export default function NumbersSettings({
                           {isAdmin ? (
                             <PersonPicker
                               testId="line-owner"
-                              label={t('lines.ownerOf', { name: n.name })}
+                              label={t('lines.ownerOf', { name: lineText(n) })}
                               value={n.ownerId ?? ''}
                               people={people}
                               onChange={(v) => void setOwner(n, v)}
@@ -631,7 +636,7 @@ export default function NumbersSettings({
                                       <MenuSelect
                                         className={`gr-line-group-select${n.groupId ? '' : ' is-none'}`}
                                         testId="line-group-select"
-                                        label={t('lineGroups.groupOf', { name: n.name })}
+                                        label={t('lineGroups.groupOf', { name: lineText(n) })}
                                         value={n.groupId ?? ''}
                                         onChange={(v) => void setGroup(n, v)}
                                         options={groupOptions}

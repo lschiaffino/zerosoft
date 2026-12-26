@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import { DEMO_EMAIL, DEMO_MODE, requireUser } from '@/lib/session';
 import { RETURN_PATH_HEADER } from '@/lib/return-path';
 import { CSP_NONCE_HEADER } from '@/lib/csp';
+import RootClass from '@/components/ui/RootClass';
 import { appFromPath, isComingSoon, PRODUCT_KEYS } from '@/lib/products';
 import { isStaff, loadWorkspaceFeaturedApps } from '@/lib/workspace-apps';
 import PreviewBanner from '@/components/app/PreviewBanner';
@@ -111,7 +112,11 @@ export default async function AppLayout(
     // El onboarding va sin el chrome de la app.
     return (
       <ClientMessages locale={locale} namespaces={['settings.welcome', 'settings.switcher', 'link.common']}>
-        <main className="wl-page">{children}</main>
+        <main className="wl-page">
+          {/* Sin el botón de feedback ni el widget de soporte (styles/workspace.css). */}
+          <RootClass name="has-wl-page" nonce={nonce} />
+          {children}
+        </main>
       </ClientMessages>
     );
   }
@@ -258,6 +263,8 @@ export default async function AppLayout(
         {/* Una copia guardada para usar sin conexión no se muestra si la sesión del navegador ya no es la misma (lib/session-guard.ts). */}
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: sessionGuardScript(whoCookie, `/${locale}/auth/signin`) }} />
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: SIDEBAR_COLLAPSED_SCRIPT }} />
+        {/* La banda es sticky: <html> deja su alto libre al hacer scroll a un ancla (styles/app.css). */}
+        <RootClass name="has-app-frame" nonce={nonce} />
         <OfflineIdentity id={`${user.actingUser?.id ?? user.id}:${user.id}`} />
         <AppPwa />
         {/* La app de escritorio avisa una vez que se abrió con esta cuenta ("Primeros pasos"). */}
