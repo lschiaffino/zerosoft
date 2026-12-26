@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, realUserId } from '@/lib/session';
 import { searchMeetings } from '@/lib/crm-meetings-index';
-import { searchCalls } from '@/lib/crm-calls-index';
+import { searchCrmCalls } from '@/lib/crm-calls-index';
 import { appFromPath, userCanUseApp } from '@/lib/workspace';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
@@ -93,7 +93,7 @@ async function getPrivate(req: NextRequest) {
     .catch(() => []);
   // Llamadas del CRM (de cualquier canal), con las reglas de la página de Llamadas.
   const crmCallsP = sessionChatReader(user, req.nextUrl.searchParams.get('locale'))
-    .then((chatReader) => searchCalls(q, { workspaceId: user.id, personId: realUserId(user), ownerScope: scope, chatReader, timeZone: 'UTC' }))
+    .then((chatReader) => searchCrmCalls(q, { workspaceId: user.id, personId: realUserId(user), ownerScope: scope, chatReader, timeZone: 'UTC' }))
     .catch(() => []);
   const [crm, links, docs, tasks, notes, apps, aiRuns, leads, tickets, records, objects, reports, media, planning, rec, designs, shop, hiring, people, books, sign, forms, send, inbox, calls, fleet, time, crew] = await Promise.all([
     searchAll(user.id, q, scope),

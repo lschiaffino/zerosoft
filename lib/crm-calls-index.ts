@@ -146,7 +146,7 @@ export function listCallsForExport(f: CallFilter, ctx: CallIndexContext, cap: nu
  * mismas reglas de privacidad que la lista (las de un chat oculto no se
  * encuentran por su texto).
  */
-export async function searchCalls(q: string, ctx: CallIndexContext, limit = 8): Promise<CallIndexRow[]> {
+export async function searchCrmCalls(q: string, ctx: CallIndexContext, limit = 8): Promise<CallIndexRow[]> {
   const term = q.trim().slice(0, 200);
   if (!term) return [];
   return (await query({ range: 'all', channel: 'any', q: term, sort: '-start' }, ctx, Math.min(Math.max(limit, 1), 20), 0)).rows;

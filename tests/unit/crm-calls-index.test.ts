@@ -8,7 +8,7 @@ import { createActivity, createCompany, createContact } from '@/lib/crm';
 import { ownerScopeFor, setMemberVisibility } from '@/lib/crm-visibility';
 import { createView, listViewContext, sessionViewViewer } from '@/lib/crm-views';
 import { DEFAULT_VIEWS } from '@/lib/crm-views-shared';
-import { getCallForIndex, listCalls, recordingsByActivity, searchCalls, type CallIndexContext } from '@/lib/crm-calls-index';
+import { getCallForIndex, listCalls, recordingsByActivity, searchCrmCalls, type CallIndexContext } from '@/lib/crm-calls-index';
 import { createOutboundCall, saveRecording } from '@/lib/crm-voice';
 import { getDb } from '@/lib/db';
 import { callQuery, callRangeBoundsUtc, channelValues, parseCallFilter } from '@/lib/crm-calls-index-shared';
@@ -153,12 +153,12 @@ describe('listado de llamadas', () => {
 
   it('Cmd+K busca en todos los canales y fechas, y una llamada sola respeta la visibilidad', async () => {
     const s = await setup('calls-search');
-    expect((await searchCalls('ping', await ctxOf(owner(s)))).map((r) => r.subject)).toEqual(['WhatsApp ping']);
-    expect((await searchCalls('Acme', await ctxOf(member(s)))).map((r) => r.subject)).toEqual(['Discovery call', 'WhatsApp ping', 'Browser call', 'Callback']);
-    expect((await searchCalls('Voicemail', await ctxOf(owner(s)))).map((r) => r.subject)).toEqual(['Voicemail']);
-    expect(await searchCalls('Voicemail', await ctxOf(member(s)))).toEqual([]);
-    expect(await searchCalls('   ', await ctxOf(owner(s)))).toEqual([]);
-    expect(await searchCalls('Voicemail', await ctxOf(stranger(s)))).toEqual([]);
+    expect((await searchCrmCalls('ping', await ctxOf(owner(s)))).map((r) => r.subject)).toEqual(['WhatsApp ping']);
+    expect((await searchCrmCalls('Acme', await ctxOf(member(s)))).map((r) => r.subject)).toEqual(['Discovery call', 'WhatsApp ping', 'Browser call', 'Callback']);
+    expect((await searchCrmCalls('Voicemail', await ctxOf(owner(s)))).map((r) => r.subject)).toEqual(['Voicemail']);
+    expect(await searchCrmCalls('Voicemail', await ctxOf(member(s)))).toEqual([]);
+    expect(await searchCrmCalls('   ', await ctxOf(owner(s)))).toEqual([]);
+    expect(await searchCrmCalls('Voicemail', await ctxOf(stranger(s)))).toEqual([]);
     expect((await getCallForIndex(s.whatsapp.id, await ctxOf(owner(s))))?.subject).toBe('WhatsApp ping');
     expect(await getCallForIndex(s.voicemail.id, await ctxOf(member(s)))).toBeNull();
     expect(await getCallForIndex(s.discovery.id, await ctxOf(stranger(s)))).toBeNull();
