@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, realUserId } from '@/lib/session';
 import { searchMeetings } from '@/lib/crm-meetings-index';
+import { searchCrmCalls } from '@/lib/crm-calls-index';
 import { appFromPath, userCanUseApp } from '@/lib/workspace';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
@@ -89,6 +90,10 @@ async function getPrivate(req: NextRequest) {
   // Reuniones del CRM (también las que no tienen registro asociado), con las reglas de la página de Reuniones.
   const meetingsP = sessionChatReader(user, req.nextUrl.searchParams.get('locale'))
     .then((chatReader) => searchMeetings(q, { workspaceId: user.id, personId: realUserId(user), ownerScope: scope, chatReader, timeZone: 'UTC' }))
+    .catch(() => []);
+  // Llamadas del CRM (de cualquier canal), con las reglas de la página de Llamadas.
+  const crmCallsP = sessionChatReader(user, req.nextUrl.searchParams.get('locale'))
+    .then((chatReader) => searchCrmCalls(q, { workspaceId: user.id, personId: realUserId(user), ownerScope: scope, chatReader, timeZone: 'UTC' }))
     .catch(() => []);
   const [crm, links, docs, tasks, notes, apps, aiRuns, leads, tickets, records, objects, reports, media, planning, rec, designs, shop, hiring, people, books, sign, forms, send, inbox, calls, fleet, time, crew] = await Promise.all([
     searchAll(user.id, q, scope),
@@ -349,6 +354,16 @@ async function getPrivate(req: NextRequest) {
       label: m.subject || 'Untitled meeting',
       meta: m.contact_name || m.contact_email || m.company_name || m.deal_name || '',
       href: `/app/crm/meetings?sv=all&meeting=${encodeURIComponent(m.id)}`,
+    });
+  }
+
+  for (const c of await crmCallsP) {
+    items.push({
+      id: c.id,
+      group: 'crmCalls',
+      label: c.subject || 'Untitled call',
+      meta: c.contact_name || c.contact_email || c.company_name || c.deal_name || '',
+      href: `/app/crm/calls?sv=all&call=${encodeURIComponent(c.id)}`,
     });
   }
 

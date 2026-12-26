@@ -218,6 +218,30 @@ describe('visibilidad por owner', () => {
     expect(mine).not.toContain(onTwo.id);
   });
 
+  it('⌘K encuentra llamadas de cualquier canal solo si la persona las ve, y las abre en Llamadas', async () => {
+    const w = await workspace();
+    await setMemberVisibility(w.owner.id, 'mine');
+    const onOne = await createActivity(w.owner.id, { type: 'call', subject: 'Pricing call', dueAt: '2026-12-02 10:00', contactId: w.c1.id });
+    const onTwo = await createActivity(w.owner.id, { type: 'call', subject: 'Pricing follow-up', dueAt: '2026-12-03 10:00', contactId: w.c2.id });
+    const whatsapp = await createActivity(w.owner.id, { type: 'call', subject: 'Pricing ping', channel: 'whatsapp', contactId: w.c1.id });
+    const callsFor = async () => {
+      const res = (await (await searchRoute.GET(nextReq('http://x/api/search?q=pricing'))).json()) as {
+        items: Array<{ id: string; group: string; href: string; label: string }>;
+      };
+      return res.items.filter((i) => i.group === 'crmCalls');
+    };
+    actAs(w.owner, w.owner, 'owner');
+    const all = await callsFor();
+    expect(all.map((i) => i.id).sort()).toEqual([onOne.id, onTwo.id, whatsapp.id].sort());
+    const item = all.find((i) => i.id === onOne.id)!;
+    expect(item.label).toBe('Pricing call');
+    expect(item.href).toBe(`/app/crm/calls?sv=all&call=${onOne.id}`);
+    actAs(w.owner, w.m1, 'member');
+    const mine = (await callsFor()).map((i) => i.id);
+    expect(mine).toContain(onOne.id);
+    expect(mine).not.toContain(onTwo.id);
+  });
+
   it('API v1: la key actúa como su creador (sin fugas) y la del admin ve todo', async () => {
     const w = await workspace();
     await setMemberVisibility(w.owner.id, 'team');
