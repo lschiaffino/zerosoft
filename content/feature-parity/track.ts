@@ -903,6 +903,18 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'unblocked-notices',
+      area: 'collaboration',
+      label: { en: 'Notifications when an issue is blocked or no longer blocked', es: 'Avisos cuando un issue queda bloqueado o deja de estarlo', pt: 'Avisos quando um issue fica bloqueado ou deixa de estar' },
+      detail: {
+        en: 'Subscribers of an issue get an Inbox notice in Priority when someone marks it as blocked by an open issue, and when it is left with no open blocker: the blocker was completed or canceled, or the relation was removed. The notice names the blocker (not when it is in a private team they cannot see); email, push and Slack follow their status changes preference. Relations that arrive through the Linear sync send no notice',
+        es: 'Los suscriptos de un issue reciben un aviso en Priority del Inbox cuando alguien lo marca como bloqueado por un issue abierto, y cuando queda sin bloqueos abiertos: el bloqueante se terminó o se canceló, o se quitó la relación. El aviso nombra al bloqueante (no si es de un team privado que no ven); el email, el push y Slack siguen su preferencia de cambios de estado. Las relaciones que llegan por la sincronización con Linear no mandan aviso',
+        pt: 'Os seguidores de um issue recebem um aviso em Priority do Inbox quando alguém o marca como bloqueado por um issue aberto, e quando ele fica sem bloqueios abertos: o bloqueador foi concluído ou cancelado, ou a relação foi removida. O aviso diz qual é o bloqueador (não se é de um team privado que não veem); e-mail, push e Slack seguem a preferência de mudanças de status. As relações que chegam pela sincronização com o Linear não enviam aviso',
+      },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
       id: 'project-statuses-lead-team',
       area: 'planning',
       label: { en: 'Custom project statuses and a lead team', es: 'Estados de project propios y team líder', pt: 'Status de project próprios e time líder' },
