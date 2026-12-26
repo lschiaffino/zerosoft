@@ -443,8 +443,11 @@ test('archivos: la lista del repo, editar y guardar, vista previa de Markdown e 
   await connect(page.request);
   const id = await createWs(page.request, `Files ${uid()}`);
   await page.goto(`/en/app/crew?w=${id}`, { waitUntil: 'domcontentloaded' });
-  await view(page, id).getByTestId('crew-add-tab').click();
-  await page.getByRole('menuitem', { name: 'Files' }).click();
+  // Con next dev la vista se vuelve a pintar mientras compila: reintentar abrir el menú si el ítem se desprendió.
+  await expect(async () => {
+    await view(page, id).getByTestId('crew-add-tab').click();
+    await page.getByRole('menuitem', { name: 'Files' }).click({ timeout: 5_000 });
+  }).toPass({ timeout: 90_000 });
   const files = view(page, id).getByTestId('crew-files');
   const items = files.getByTestId('crew-files-item');
   // next dev compila la ruta la primera vez.
@@ -458,8 +461,7 @@ test('archivos: la lista del repo, editar y guardar, vista previa de Markdown e 
   await files.getByTestId('crew-files-edit').click();
   const editor = files.getByTestId('crew-files-editor');
   await expect(editor).toHaveValue(/# Project/);
-  await editor.press('ControlOrMeta+End');
-  await editor.pressSequentially('\n## Saved from Crew\n');
+  await editor.fill(`${await editor.inputValue()}\n## Saved from Crew\n`);
   await editor.press('ControlOrMeta+s');
   await expect(files.getByTestId('crew-files-saved')).toBeVisible({ timeout: 20_000 });
   await files.getByTestId('crew-files-preview').click();

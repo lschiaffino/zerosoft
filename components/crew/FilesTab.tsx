@@ -10,6 +10,21 @@ import { api, useErrorText } from './ui';
 /** Cuántos archivos se muestran a la vez (el filtro achica la lista). */
 const SHOWN = 500;
 
+interface FilesState {
+  files: string[] | null;
+  more: number;
+  filter: string;
+  open: RepoFile | null;
+  draft: string;
+  mode: 'edit' | 'preview';
+}
+
+/**
+ * Lo abierto por workspace, fuera del componente: pasar a teléfono (un panel a la vez) o mover la pestaña de panel la
+ * vuelve a montar, y no se tiene que perder el archivo ni lo que se estaba escribiendo. Solo en memoria de la página.
+ */
+const kept = new Map<string, FilesState>();
+
 /**
  * La pestaña Archivos de un workspace: los archivos del repo en la VM con un filtro, y el elegido a la derecha. Los de
  * texto se editan y se guardan (Cmd/Ctrl+S) sin pisar lo que el agente haya cambiado mientras tanto; los Markdown
@@ -20,17 +35,22 @@ export default function FilesTab({ ws, visible }: { ws: WorkspaceDto; visible: b
   const t = useTranslations('crew.ide.files');
   const f = useFormatter();
   const errorText = useErrorText();
-  const [files, setFiles] = useState<string[] | null>(null);
-  const [more, setMore] = useState(0);
-  const [filter, setFilter] = useState('');
-  const [open, setOpen] = useState<RepoFile | null>(null);
+  const prev = kept.get(ws.id);
+  const [files, setFiles] = useState<string[] | null>(prev?.files ?? null);
+  const [more, setMore] = useState(prev?.more ?? 0);
+  const [filter, setFilter] = useState(prev?.filter ?? '');
+  const [open, setOpen] = useState<RepoFile | null>(prev?.open ?? null);
   const [opening, setOpening] = useState('');
-  const [draft, setDraft] = useState('');
-  const [mode, setMode] = useState<'edit' | 'preview'>('edit');
+  const [draft, setDraft] = useState(prev?.draft ?? '');
+  const [mode, setMode] = useState<'edit' | 'preview'>(prev?.mode ?? 'edit');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
-  const loadedFor = useRef('');
+  const loadedFor = useRef(prev?.files ? ws.id : '');
+
+  useEffect(() => {
+    kept.set(ws.id, { files, more, filter, open, draft, mode });
+  }, [ws.id, files, more, filter, open, draft, mode]);
 
   const dirty = open?.kind === 'text' && draft !== (open.text ?? '');
 
