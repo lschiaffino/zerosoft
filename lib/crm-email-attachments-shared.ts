@@ -7,3 +7,5 @@
 export const EMAIL_ATTACHMENTS_MAX = 10;
 /** Tope de lo adjunto en total: entra en Gmail (25 MB con la codificación), Outlook y el remitente del sistema. */
 export const EMAIL_ATTACHMENTS_MAX_BYTES = 15 * 1024 * 1024;
+/** Imágenes dentro del cuerpo de un email (cada una de hasta 1 MB, como la de la firma). */
+export const EMAIL_BODY_IMAGES_MAX = 5;
