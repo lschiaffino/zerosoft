@@ -276,6 +276,15 @@ sigue vivo para juntar lo que hicieron los workers; acá reparte un modelo con l
 su propio PR. Falta: juntar los resultados (un PR que reúna las ramas, o un agente que las integre) y repartir un
 workspace.
 
+### 2026-12-26: OpenCode y Amp en workspaces
+
+Un workspace ahora puede arrancar con OpenCode (`opencode-ai`) o Amp (`@sourcegraph/amp`), además de Claude Code y
+Codex. Se instalan por npm en /tmp/crew-tools como los otros (una tabla `WS_CLI` con paquete, binario, de qué clave
+propia toman y si reciben el pedido del issue). OpenCode usa la clave propia de Anthropic del workspace si hay; Amp no
+toma ninguna y se entra con la cuenta de Amp en la terminal. Los dos arrancan sin el pedido del issue como argumento
+(las banderas para eso cambian entre versiones y no hay VM para probarlas), y la pestaña Chat, que lee sesiones de
+Claude Code y Codex, lo avisa. Cursor CLI no entra: se instala con `curl https://cursor.com/install | bash`, no por npm.
+
 ### 2026-12-26: pestaña Archivos (editor, imágenes y Markdown)
 
 Como el editor de Orca, una pestaña Archivos lista el repo de la VM (`git ls-files -co --exclude-standard`, hasta 5000,
@@ -300,7 +309,7 @@ Falta: resaltado de sintaxis, crear y renombrar archivos, PDFs.
 5. ~~Aviso cuando termina o te necesita~~ (hecho el 2026-12-19: bandeja de la suite y push del navegador; en
    workspaces el 2026-12-25, con la pestaña abierta). Pendiente: con la pestaña cerrada (hooks del agente en la VM) y
    WhatsApp a vos mismo como Fleet.
-6. **Más agentes**: Gemini CLI hecho el 2026-12-23. Faltan OpenCode, Cursor CLI y Amp. Elegir modelo por tarea: hecho
+6. **Más agentes**: Gemini CLI hecho el 2026-12-23; OpenCode y Amp en workspaces el 2026-12-26. Falta Cursor CLI (se instala con un script `curl | bash` de cursor.com, no por npm: queda para decidir). Elegir modelo por tarea: hecho
    el 2026-12-22.
 7. ~~Mensaje de commit y descripción del PR redactados desde el diff~~ (hecho el 2026-12-21). Pendiente: usar la
    clave propia del workspace.

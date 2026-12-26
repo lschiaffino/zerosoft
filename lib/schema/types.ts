@@ -381,6 +381,7 @@ export interface CrmRecordFileRow {
   contact_id: string | null;
   company_id: string | null;
   deal_id: string | null;
+  ticket_id?: string | null;
   filename: string;
   content_type: string;
   size: number;

@@ -1,4 +1,5 @@
 import { expect as baseExpect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { switchLook } from './helpers/look';
 
 /**
  * CRM: varios contactos por ticket, como en HubSpot. La tarjeta Contacto de la ficha del ticket suma contactos, marca
@@ -143,7 +144,7 @@ test('la tarjeta con varios contactos en los cinco aspectos a 390: nada se sale 
     for (const id of [s.ana, s.beto, s.caro]) await ok(ctx.request.post(`/api/crm/tickets/${s.ticket}/contacts`, { data: { contactId: id } }));
     const page = await ctx.newPage();
     for (const look of LOOKS) {
-      await ok(ctx.request.put('/api/profile/look', { data: { look } }));
+      await switchLook(page, look, ctx.request);
       await page.goto(`/en/app/crm/tickets/${s.ticket}?tab=related`, { waitUntil: 'networkidle' });
       await expect(page.locator('html')).toHaveAttribute('data-look', look);
       const card = page.locator('[data-card="ticket.contact"]');
