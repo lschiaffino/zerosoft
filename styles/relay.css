@@ -1,0 +1,77 @@
+/* Relay: inicio, playground, webhooks y registro. Tokens y controles de styles/ui.css; el color de la app es --c-relay. */
+.ry-page { --accent: var(--c-relay); --ry-ink: var(--c-relay-ink, var(--c-relay)); min-width: 0; }
+.ry-muted { color: var(--muted); }
+.ry-small { font-size: 0.8125rem; }
+.ry-link { color: var(--ry-ink); text-decoration: underline; text-underline-offset: 2px; }
+.ry-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.ry-section { display: grid; gap: 10px; margin: 0 0 28px; min-width: 0; }
+.ry-h2 { margin: 0; font-size: 1.0625rem; font-weight: 700; }
+.ry-steps { margin: 0; padding-left: 1.25rem; display: grid; gap: 4px; }
+.ry-field { max-width: 420px; }
+.ry-tabs { margin: 0; max-width: 100%; }
+
+/* Filas: nombre a la izquierda, estado y acciones a la derecha; en el teléfono se apilan. */
+.ry-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); min-width: 0; }
+.ry-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.ry-row-main { display: grid; gap: 2px; flex: 1 1 220px; min-width: 0; }
+.ry-row-title { overflow-wrap: anywhere; font-weight: 600; }
+.ry-id { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.ry-id-text { overflow-wrap: anywhere; font-size: 0.8125rem; }
+.ry-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* Código para copiar: las líneas largas se cortan, la página no se ensancha. */
+.ry-code { border: 1px solid var(--line); border-radius: var(--radius-1, 3px); background: var(--bg); min-width: 0; }
+.ry-code-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--line); }
+.ry-code-head .label { margin: 0; }
+.ry-code-actions { display: inline-flex; align-items: center; gap: 6px; }
+.ry-pre { margin: 0; padding: 12px; font-size: 0.8125rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; max-height: 420px; overflow-y: auto; }
+.ry-pre:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.ry-placeholder { margin: 0; padding: 12px; border: 1px dashed var(--line); border-radius: var(--radius-1, 3px); }
+
+.ry-next { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ry-next li { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+
+/* Playground: el formulario y, al lado, el pedido y la respuesta. Una columna cuando no entran. */
+.ry-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; align-items: start; }
+.ry-form { display: grid; gap: 14px; min-width: 0; }
+.ry-form .input, .ry-form .select, .ry-form .textarea { width: 100%; max-width: 100%; min-width: 0; }
+.ry-io { display: grid; gap: 14px; min-width: 0; }
+@media (max-width: 900px) {
+  .ry-split { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Webhooks */
+.ry-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ry-events { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 16px; margin-top: 6px; }
+.ry-check { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; min-width: 0; font-size: 0.8125rem; cursor: pointer; }
+.ry-check .data { overflow-wrap: anywhere; }
+.ry-reveal { display: grid; gap: 6px; padding: 12px; margin: 0 0 16px; border: 1px solid var(--line); border-radius: var(--radius-1, 3px); min-width: 0; }
+.ry-reveal .label, .ry-reveal .ui-help { margin: 0; }
+.ry-reveal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.ry-hook { border-bottom: 1px solid var(--line); }
+.ry-hook > .ry-row { border-bottom: 0; }
+.ry-deliveries { padding: 0 0 12px 12px; margin: 0 0 10px; min-width: 0; }
+.ry-deliveries .ry-rows { border-top: 0; }
+.ry-details summary { cursor: pointer; color: var(--muted); font-size: 0.8125rem; min-height: 28px; display: flex; align-items: center; }
+.ry-details summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ry-details .ry-pre { border: 1px solid var(--line); border-radius: var(--radius-1, 3px); margin-top: 4px; max-height: 260px; }
+
+/* Registro */
+.ry-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 12px; min-width: 0; }
+.ry-inline-field { display: inline-flex; min-width: 0; max-width: 100%; }
+.ry-inline-field .select { max-width: 100%; }
+.ry-log-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
+.ry-log-arrow { font-family: var(--font-data); color: var(--muted); }
+.ry-log-row[data-direction='out'] .ry-log-arrow { color: var(--ry-ink); }
+.ry-log-preview { overflow-wrap: anywhere; color: var(--muted); font-size: 0.875rem; }
+.ry-log-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+
+/* Con el dedo: controles de 44px. Los .btn tienen el alto fijo por --btn-h; acá crecen con su texto. */
+@media (pointer: coarse) {
+  .ry-page .btn { height: auto; min-height: 44px; }
+  .ry-page .input, .ry-page .select { min-height: 44px; }
+  .ry-check { min-height: 44px; }
+  .ry-details summary { min-height: 44px; }
+  .ry-link { display: inline-flex; align-items: center; min-height: 40px; }
+}

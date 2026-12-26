@@ -309,6 +309,8 @@ export interface SidebarLabels {
   time: { timesheet: string; projects: string; approvals: string; reports: string; track: string };
   /** Fleet: tablero de agentes, chats, PRs y deploys. */
   fleet: { now: string; chats: string; prs: string; deploys: string; connect: string };
+  /** Relay (Twilio): API de mensajería sobre los números de Lines. */
+  relay: { overview: string; keys: string; playground: string; webhooks: string; logs: string; newKey: string };
   /** Crew (Orca): tareas de agentes de código en paralelo, cada una en su VM y su rama. */
   crew: { tasks: string; newTask: string; workspaces?: string; newWorkspace?: string };
   /** Sign (DocuSign): sobres, plantillas. */
@@ -393,7 +395,8 @@ export type AppProduct =
   | 'calls'
   | 'time'
   | 'fleet'
-  | 'crew';
+  | 'crew'
+  | 'relay';
 
 const PRODUCT_PREFIXES: Array<[string, AppProduct]> = [
   ['/app/crm', 'crm'],
@@ -426,6 +429,7 @@ const PRODUCT_PREFIXES: Array<[string, AppProduct]> = [
   ['/app/time', 'time'],
   ['/app/fleet', 'fleet'],
   ['/app/crew', 'crew'],
+  ['/app/relay', 'relay'],
 ];
 
 /** La app del shell para una clave de producto (Cal vive en /app/calendar). */
@@ -480,6 +484,7 @@ const APP_ICONS: Record<ProductKey, IconName> = {
   time: 'clock',
   fleet: 'fleet',
   crew: 'crew',
+  relay: 'relay',
 };
 
 /** Producto de la app según la ruta. /app (inicio) y /app/settings son la plataforma (neutro); /app/links es Link. */
@@ -1202,6 +1207,19 @@ export function buildNav(
         },
         appSettingsGroup('/app/fleet/settings'),
       ];
+    case 'relay':
+      return [
+        {
+          items: [
+            { href: '/app/relay', label: labels.relay.overview, active: pathname === '/app/relay', icon: 'overview' },
+            { href: '/app/relay/keys', label: labels.relay.keys, active: at('/app/relay/keys'), icon: 'key' },
+            { href: '/app/relay/playground', label: labels.relay.playground, active: at('/app/relay/playground'), icon: 'send' },
+            { href: '/app/relay/webhooks', label: labels.relay.webhooks, active: at('/app/relay/webhooks'), icon: 'plug' },
+            { href: '/app/relay/logs', label: labels.relay.logs, active: at('/app/relay/logs'), icon: 'lists' },
+          ],
+        },
+        appSettingsGroup('/app/relay/settings'),
+      ];
     case 'crew':
       return [
         {
@@ -1455,6 +1473,8 @@ export function buildNewItems(product: AppProduct, labels: SidebarLabels, opts: 
       return [item('/app/calls?new=1', labels.calls.newCall, 'calls')];
     case 'fleet':
       return [item('/app/fleet/settings?new=1#agents', labels.fleet.connect, 'plug')];
+    case 'relay':
+      return [item('/app/relay/keys?new=1', labels.relay.newKey, 'key')];
     case 'crew':
       return [item('/app/crew?new=1', labels.crew.newWorkspace ?? labels.crew.newTask, 'crew'), item('/app/crew/tasks?new=1', labels.crew.newTask, 'tasks')];
     case 'sign':

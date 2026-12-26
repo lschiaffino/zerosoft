@@ -2632,6 +2632,86 @@
         "button": "Open Crew"
       }
     },
+    "relay": {
+      "meta": {
+        "title": "Relay: an open source messaging API for WhatsApp, an alternative to Twilio",
+        "description": "Send WhatsApp messages from your code with one HTTP request. Signed webhooks with retries, a playground and a message log, on the numbers you already use in Lines."
+      },
+      "hero": {
+        "sub": "Connect a WhatsApp number, create an API key and send your first message with one request. Incoming messages reach your server through signed webhooks, and you can read every delivery in a log."
+      },
+      "featuresTitle": "A messaging API for WhatsApp.",
+      "featuresTitleDim": "On the numbers you already have.",
+      "f1": {
+        "t": "One request to send",
+        "d": "POST the id of your number, the recipient's phone and the text. The answer brings the message and its status."
+      },
+      "f2": {
+        "t": "Your own numbers",
+        "d": "Relay sends from the WhatsApp numbers connected in Lines, by QR or with the Meta Cloud API. The same number keeps working in the team inbox."
+      },
+      "f3": {
+        "t": "Signed webhooks",
+        "d": "Messages that come in and go out, new chats, group members and poll votes reach your URL with an HMAC-SHA256 signature. A failed delivery is retried five times."
+      },
+      "f4": {
+        "t": "Delivery log",
+        "d": "Each delivery to your server with its status, attempts and response code. Send a test event or resend any delivery."
+      },
+      "f5": {
+        "t": "Playground",
+        "d": "Send a message from the browser and see the exact request, the response and the equivalent curl."
+      },
+      "f6": {
+        "t": "Keys with the reach of a person",
+        "d": "An API key acts as the person who created it: it sends only from the numbers that person can see, and you can revoke it at any time."
+      },
+      "steps": {
+        "s1": {
+          "t": "Connect a number",
+          "d": "In Lines, by scanning a QR or with your Meta Cloud API credentials."
+        },
+        "s2": {
+          "t": "Create an API key",
+          "d": "With access to Lines. The key is shown once."
+        },
+        "s3": {
+          "t": "Send",
+          "d": "Copy the curl, Node or Python example and run it."
+        }
+      },
+      "compare": {
+        "rival": "Twilio"
+      },
+      "faq": {
+        "f1": {
+          "q": "Which channels does it send on?",
+          "a": "Only WhatsApp for now. There is no SMS, voice or email. Twilio covers those channels and more."
+        },
+        "f2": {
+          "q": "Do I need a WhatsApp Business API account?",
+          "a": "No. You can connect a number by scanning a QR, as in WhatsApp Web, or use your Meta Cloud API credentials if you have them."
+        },
+        "f3": {
+          "q": "How do I know if a message was delivered?",
+          "a": "The message log shows each message as sent, delivered, read or failed. Status changes are not sent to your webhook yet."
+        },
+        "f4": {
+          "q": "What are the limits?",
+          "a": "100 API requests per minute per key and 40 messages per minute per number."
+        },
+        "f5": {
+          "q": "What is missing compared to Twilio?",
+          "a": "SMS, voice, email, buying phone numbers, official SDKs, subaccounts and usage reports, among other things. The parity table above has the full list."
+        }
+      },
+      "cta": {
+        "title1": "Send a WhatsApp.",
+        "title2": "From your code.",
+        "sub": "Open Relay, copy the example and run it.",
+        "button": "Open Relay"
+      }
+    },
     "analytics": {
       "meta": {
         "title": "Analytics: open-source questions and dashboards over your data",
@@ -2833,7 +2913,8 @@
       "calls": "fig. 0 · two voices, transcribed line by line",
       "fleet": "fig. 0 · agent cards that move from working to done",
       "time": "fig. 0 · a week of hours, day by day",
-      "crew": "fig. 0 · agents working side by side, each on its own branch"
+      "crew": "fig. 0 · agents working side by side, each on its own branch",
+      "relay": "fig. 0 · a message going out and its receipt coming back"
     },
     "heroFigHint": "drag to rotate",
     "desktop": {
@@ -3466,6 +3547,12 @@
       "term2": "The loop comes from the callback URL. Fixing it.",
       "term3": "$ npm test -- auth",
       "pr": "Open pull request"
+    },
+    "relay": {
+      "body": "Your order is on its way",
+      "delivered": "Delivered",
+      "retrying": "Retrying",
+      "send": "Send message"
     }
   },
   "status": {
@@ -4080,6 +4167,8 @@
     "groupsMessagesListDesc": "Messages and internal notes of a chat, oldest first.",
     "groupsMessagesSendTitle": "Send a message",
     "groupsMessagesSendDesc": "Sends a WhatsApp message to the chat or group, or saves an internal note with note: true.",
+    "groupsMessagesDirectTitle": "Send a message to a phone",
+    "groupsMessagesDirectDesc": "Sends a WhatsApp text from one of your numbers to a phone, without looking up the chat first. The 1:1 chat is opened, or created if it did not exist.",
     "groupsHubspotSendTitle": "Send WhatsApp from a HubSpot workflow",
     "groupsHubspotSendDesc": "For the \"Send a webhook\" action of a HubSpot workflow. Sends text to the chats and groups linked to the HubSpot record (companyId, dealId, contactId, or HubSpot's standard body with objectId and properties), or to the 1:1 chat with the contact's phone. Text and options can also go in the URL (?text=&to=&line=). '{{property}}' is filled in with the record's properties. A retried webhook does not send twice.",
     "paramGroupsHubspotText": "Message, with '{{property}}' placeholders (body or ?text=)",
@@ -4093,6 +4182,8 @@
     "paramGroupsKind": "group or dm",
     "paramGroupsAfter": "Only messages after this ISO date",
     "paramGroupsBody": "Message text (up to 4096 characters)",
+    "paramGroupsFrom": "Id of the number that sends (from the list of numbers)",
+    "paramGroupsTo": "Recipient's phone with country code, 8 to 15 digits",
     "paramGroupsNote": "Save as an internal note instead of sending",
     "paramGroupsStatus": "active (default), all, open, in_progress, resolved or closed",
     "paramGroupsChatId": "Chat or group id",
