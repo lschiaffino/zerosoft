@@ -172,7 +172,7 @@ export async function POST(req: NextRequest) {
 }
 
 /** Sin las propiedades propias que la persona no edita (permisos por campo). */
-function withoutRestricted(list: Array<Record<string, unknown>>, restricted: ReadonlySet<string>): Array<Record<string, unknown>> {
+function withoutRestricted(list: Array<Record<string, unknown>>, restricted: { readonly size: number; has(key: string): boolean }): Array<Record<string, unknown>> {
   if (!restricted.size) return list;
   return list.map((r) => {
     const custom = r.custom as Record<string, string> | undefined;
