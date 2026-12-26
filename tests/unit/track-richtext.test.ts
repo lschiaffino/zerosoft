@@ -9,7 +9,9 @@ import {
 } from '@/lib/track-richtext';
 import { markdownToEmailHtml, emailMarkdownToText } from '@/lib/crm-email';
 import { noteMarkdownToText, sanitizeNoteMarkdown } from '@/lib/crm-note-format';
-import { renderTrackMarkdown, scanTextStyle, stripTextStyle, textStyleMark } from '@/lib/track-markdown';
+import { hexTextColor, renderTrackMarkdown, scanTextStyle, stripTextStyle, TEXT_FONT_LABELS, TEXT_FONT_STACKS, TEXT_FONTS, textStyleAttrs, textStyleMark, validTextColor } from '@/lib/track-markdown';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 // HTML mínimo → árbol RtNode (lo justo para el HTML del editor y pegados simples).
 const VOID = new Set(['br', 'img', 'hr', 'input', 'meta', 'link']);
@@ -185,10 +187,10 @@ const toMd = (html: string) => nodesToMarkdown(parse(html));
 /** Color y tamaño de un tramo de texto: [texto]{color=red size=large}, con una lista corta de valores. */
 describe('color y tamaño de texto en el markdown', () => {
   it('la marca: solo los valores de la lista, color antes que tamaño', () => {
-    expect(scanTextStyle('[Hi]{color=red} there')).toEqual({ raw: '[Hi]{color=red}', text: 'Hi', color: 'red', size: null });
+    expect(scanTextStyle('[Hi]{color=red} there')).toEqual({ raw: '[Hi]{color=red}', text: 'Hi', color: 'red', size: null, font: null });
     expect(scanTextStyle('[Hi]{size=large}')).toMatchObject({ color: null, size: 'large' });
     expect(scanTextStyle('[Hi]{color=blue size=small}')).toMatchObject({ color: 'blue', size: 'small' });
-    for (const bad of ['[Hi]{}', '[Hi]{color=#ff0000}', '[Hi]{color=red;background:url(x)}', '[Hi]{size=40px}', '[Hi]{style=x}', '[Hi]{size=large color=red}', '[]{color=red}', '[a\nb]{color=red}']) {
+    for (const bad of ['[Hi]{}', '[Hi]{color=#ff00}', '[Hi]{color=#ff0000;x}', '[Hi]{color=rgb(1,2,3)}', '[Hi]{font=comic}', '[Hi]{font=georgia size=large}', '[Hi]{color=red;background:url(x)}', '[Hi]{size=40px}', '[Hi]{style=x}', '[Hi]{size=large color=red}', '[]{color=red}', '[a\nb]{color=red}']) {
       expect(scanTextStyle(bad), bad).toBeNull();
     }
     expect(textStyleMark('Hi', 'red', 'large')).toBe('[Hi]{color=red size=large}');
@@ -253,5 +255,77 @@ describe('color y tamaño de texto en el markdown', () => {
     expect(mention).toContain('@ana@example.com');
     expect(mention).not.toContain('data-mention');
     expect(mention).not.toContain('class=');
+  });
+});
+
+/** Un color libre y una tipografía: [texto]{color=#1a73e8 font=georgia}. */
+describe('color libre y tipografía de texto en el markdown', () => {
+  it('la marca: un color en hexadecimal de seis dígitos y una tipografía de la lista, en orden fijo', () => {
+    expect(scanTextStyle('[Hi]{color=#1A73E8}')).toMatchObject({ text: 'Hi', color: '#1a73e8', size: null, font: null });
+    expect(scanTextStyle('[Hi]{font=georgia}')).toMatchObject({ color: null, size: null, font: 'georgia' });
+    expect(scanTextStyle('[Hi]{color=#000000 size=small font=courier}')).toMatchObject({ color: '#000000', size: 'small', font: 'courier' });
+    expect(scanTextStyle('[Hi]{color=red font=times}')).toMatchObject({ color: 'red', font: 'times' });
+    expect(hexTextColor('#ABCDEF')).toBe('#abcdef');
+    for (const bad of ['#abc', 'abcdef', '#abcdeg', '#abcdef0', 'red', '', null, undefined, '#abcdef;color:red']) expect(hexTextColor(bad), String(bad)).toBeNull();
+    expect(validTextColor('red')).toBe('red');
+    expect(validTextColor('#00AA55')).toBe('#00aa55');
+    expect(validTextColor('pink')).toBeNull();
+    expect(textStyleMark('Hi', '#1A73E8', 'large', 'georgia')).toBe('[Hi]{color=#1a73e8 size=large font=georgia}');
+    expect(textStyleMark('Hi', null, null, 'verdana')).toBe('[Hi]{font=verdana}');
+    expect(textStyleMark('Hi', '#12', null, 'comic')).toBe('Hi');
+    // Cada tipografía tiene su nombre y su familia.
+    for (const f of TEXT_FONTS) {
+      expect(TEXT_FONT_LABELS[f]).toBeTruthy();
+      expect(TEXT_FONT_STACKS[f]).toMatch(/(serif|monospace)$/);
+    }
+  });
+
+  it('la lectura: el color libre va en una variable (#rrggbb y nada más) y la tipografía en una clase', () => {
+    expect(textStyleAttrs({ color: '#1A73E8', font: 'georgia' })).toEqual({ cls: 'md-color-custom md-font-georgia', data: ' data-color="#1a73e8" data-font="georgia"', style: '--md-c:#1a73e8' });
+    expect(textStyleAttrs({ color: 'red', size: 'large' })).toEqual({ cls: 'md-color-red md-size-large', data: ' data-color="red" data-size="large"', style: '' });
+    expect(textStyleAttrs({ color: 'url(x)', size: '99px', font: 'comic' })).toEqual({ cls: '', data: '', style: '' });
+    const html = renderTrackMarkdown('A [**bold** offer]{color=#1A73E8 font=georgia} today');
+    expect(html).toContain('<span class="md-color-custom md-font-georgia" data-color="#1a73e8" data-font="georgia" style="--md-c:#1a73e8"><strong>bold</strong> offer</span>');
+    // Nada que no sea un color de seis dígitos llega a un estilo.
+    for (const bad of ['[x]{color=#f00}', '[x]{color=#1a73e8;background:red}', '[x]{color=#1a73e8" onmouseover="alert(1)}', '[x]{color=expression(1)}', '[x]{font=georgia;color:red}']) {
+      const out = renderTrackMarkdown(bad);
+      expect(out, bad).not.toContain('<span');
+      expect(out, bad).not.toContain('style=');
+    }
+  });
+
+  it('el editor lo vuelve a markdown, con la tipografía heredada del tramo de afuera', () => {
+    for (const md of ['[Hi]{color=#1a73e8}', '[Hi]{font=georgia}', 'A [big]{color=#00aa55 size=large font=trebuchet} word']) {
+      expect(toMd(renderEditorHtml(md)), md).toBe(md);
+    }
+    expect(toMd('<p><span data-font="georgia">a <span data-color="#AA00AA">b</span> c</span></p>')).toBe('[a]{font=georgia} [b]{color=#aa00aa font=georgia} [c]{font=georgia}');
+    expect(toMd('<p><span data-font="comic">a</span> <span data-color="#xyzxyz">b</span></p>')).toBe('a b');
+  });
+
+  it('en texto plano queda el texto, y en el email salen el color y la familia en línea', () => {
+    expect(noteMarkdownToText('[Hi]{color=#1a73e8 font=georgia} there')).toBe('Hi there');
+    expect(emailMarkdownToText('[a]{font=times}[b]{color=#000000}')).toBe('ab');
+    expect(stripTextStyle('[a]{font=verdana} [b]{color=#123456} [c]{font=comic}')).toBe('a b [c]{font=comic}');
+    const html = markdownToEmailHtml('[Offer]{color=#1A73E8 size=large font=times} and [code]{font=courier}', { tracking: false });
+    expect(html).toContain(`<span style="color:#1a73e8;font-size:18px;font-family:'Times New Roman',Times,serif">Offer</span>`);
+    expect(html).toContain(`<span style="font-family:'Courier New',Courier,monospace">code</span>`);
+    expect(html).not.toContain('--md-c');
+    expect(html).not.toContain('md-font');
+    expect(html).not.toContain('data-font');
+  });
+
+  it('la barra de color, tamaño y tipografía solo se prende en el CRM: Track no la pide', () => {
+    const using: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) walk(path);
+        // Cada <RichEditor … /> del archivo: ¿alguno pide `textStyle`?
+        else if (/\.tsx$/.test(entry.name) && (readFileSync(path, 'utf8').match(/<RichEditor\b[\s\S]*?\/>/g) ?? []).some((jsx) => /\btextStyle\b/.test(jsx))) using.push(path);
+      }
+    };
+    walk(join(process.cwd(), 'components'));
+    walk(join(process.cwd(), 'app'));
+    expect(using.map((p) => p.slice(process.cwd().length + 1))).toEqual(['components/crm/RichNote.tsx']);
   });
 });
