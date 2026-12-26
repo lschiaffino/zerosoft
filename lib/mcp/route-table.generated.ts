@@ -448,6 +448,7 @@ const PATHS: string[] = [
   "/api/crm/email-drafts",
   "/api/crm/email-settings",
   "/api/crm/email-settings/personal",
+  "/api/crm/email-settings/personal/image",
   "/api/crm/email-templates",
   "/api/crm/email-templates/[id]",
   "/api/crm/email-templates/preview",

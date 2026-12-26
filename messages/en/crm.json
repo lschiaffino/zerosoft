@@ -1649,7 +1649,11 @@
     "signatureDesc": "Your sign-off for emails you send from a contact, company, deal or ticket. Each person has their own. You can leave it out of a single email from the composer.",
     "signatureLabel": "Your signature",
     "signaturePlaceholder": "Your name\nYour role, your company\nYour phone",
-    "signatureHelp": "Bold, italics and links with text. Each line goes right under the one before. Sequences and workflow emails do not add it.",
+    "signatureHelp": "Bold, italics, links with text and an image such as your logo (PNG, JPG, GIF or WebP, up to 1 MB). Each line goes right under the one before. Sequences and workflow emails do not add it.",
+    "signatureImageAdd": "Add image",
+    "signatureImageUploading": "Uploading…",
+    "signatureImageTooLarge": "The image can weigh up to 1 MB.",
+    "signatureImageType": "Use a PNG, JPG, GIF or WebP image.",
     "signatureTooLong": "The signature can have up to {max} characters."
   },
   "importP": {

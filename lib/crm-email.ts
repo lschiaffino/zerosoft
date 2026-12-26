@@ -13,6 +13,7 @@ import { contactsByEmails } from './crm-contact-email';
 import { resolveRecipients } from './crm-email-recipients';
 import { parseStoredAttachments, type OutgoingAttachment, type StoredEmailAttachment } from './crm-email-attachments';
 import { withSignature } from './crm-email-signature-shared';
+import { signatureInlineImages, withoutMarkdownImages, type SignatureInlineImage } from './crm-email-signature-image';
 import { noteMarkdownToText, plainToMarkdown, sanitizeNoteMarkdown } from './crm-note-format';
 import { renderTrackMarkdown } from './track-markdown';
 import { fieldsHiddenForAnyone, hiddenFieldsFor, redactCustomJson, type FieldViewer } from './crm-field-perms';
@@ -462,22 +463,50 @@ const RICH_TAGS = ['p', 'br', 'strong', 'em', 'del', 'ul', 'ol', 'li', 'blockquo
  */
 export function markdownToEmailHtml(
   markdown: string,
-  opts: { token?: string | null; tracking?: boolean; unsubscribeLabel?: string | null; base?: string } = {},
+  opts: {
+    token?: string | null;
+    tracking?: boolean;
+    unsubscribeLabel?: string | null;
+    base?: string;
+    /** Imágenes que viajan dentro del email (la de la firma): su `![…](url)` sale como <img src="cid:…">. El resto de las imágenes no va. */
+    inlineImages?: Array<Pick<SignatureInlineImage, 'cid' | 'url' | 'width' | 'height'>>;
+  } = {},
 ): string {
   const base = opts.base ?? appBase();
+  const inline = new Map((opts.inlineImages ?? []).map((img) => [img.url, img]));
   const styled = (tagName: string) => (_tag: string, _attribs: sanitizeHtml.Attributes) => ({ tagName, attribs: { style: RICH_STYLES[tagName] } });
-  const inner = sanitizeHtml(renderTrackMarkdown(markdown), {
-    allowedTags: RICH_TAGS,
-    allowedAttributes: { a: ['href'], ...Object.fromEntries(Object.keys(RICH_STYLES).map((tag) => [tag, ['style']])) },
+  // El render envuelve cada imagen propia en un link a su archivo de la app: en el email va la imagen sola si viaja
+  // adentro, y nada si no (un link a /api/files no le sirve a quien lo recibe).
+  const rendered = renderTrackMarkdown(markdown).replace(/<a\b[^>]*\bclass="track-md-image"[^>]*>(<img\b[^>]*>)<\/a>/g, (_all, img: string) => (inline.size ? img : ''));
+  const inner = sanitizeHtml(rendered, {
+    allowedTags: inline.size ? [...RICH_TAGS, 'img'] : RICH_TAGS,
+    allowedAttributes: { a: ['href'], img: ['src', 'alt', 'width', 'height', 'style'], ...Object.fromEntries(Object.keys(RICH_STYLES).map((tag) => [tag, ['style']])) },
     allowedSchemes: ['http', 'https', 'mailto'],
+    allowedSchemesByTag: { img: ['cid'] },
     disallowedTagsMode: 'discard',
     // Lo que no es formato de un email (casillas de tareas, imágenes, diagramas) se va con su contenido.
-    nonTextTags: ['style', 'script', 'textarea', 'option', 'noscript', 'input', 'img', 'svg', 'button'],
+    nonTextTags: ['style', 'script', 'textarea', 'option', 'noscript', 'input', ...(inline.size ? [] : ['img']), 'svg', 'button'],
+    // Una imagen que no viaja adentro (sin su Content-ID) se descarta.
+    exclusiveFilter: (frame) => frame.tag === 'img' && !(frame.attribs.src ?? '').startsWith('cid:'),
     transformTags: {
       ...Object.fromEntries(Object.keys(RICH_STYLES).map((tag) => [tag, styled(tag)])),
       b: 'strong',
       i: 'em',
       s: 'del',
+      // Solo las imágenes que van dentro del email; cualquier otra se descarta (no hay imágenes remotas ni de la app).
+      img: (_tag, attribs) => {
+        const hit = inline.get(attribs.src ?? '');
+        if (!hit) return { tagName: 'img', attribs: {} };
+        return {
+          tagName: 'img',
+          attribs: {
+            src: `cid:${hit.cid}`,
+            alt: '',
+            ...(hit.width && hit.height ? { width: String(hit.width), height: String(hit.height) } : {}),
+            style: 'display:block;border:0;max-width:100%;height:auto;margin:8px 0 0',
+          },
+        };
+      },
       a: (tagName, attribs) => {
         const href = attribs.href ?? '';
         const tracked = opts.tracking && opts.token && /^https?:\/\//i.test(href);
@@ -764,13 +793,22 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
   // La firma de quien envía va al final del cuerpo: sale en el email y queda en lo registrado.
   // La firma puede tener formato (negrita, links): en un email con formato va tal cual; en uno de texto plano, sin marcas.
   const saved = input.signature ? await (await import('./crm-email-signature')).getEmailSignatureParts(userId, input.senderId) : null;
-  const signatureMd = !saved?.body ? '' : saved.format === 'md' ? saved.body : plainToMarkdown(saved.body);
-  const signature = !saved?.body ? '' : saved.format === 'md' ? emailMarkdownToText(saved.body) : saved.body;
+  // La imagen de la firma (un logo) viaja dentro del email con formato. En lo registrado y en el texto plano no va:
+  // es de quien firma y nadie más la abre desde la app.
+  const signatureFull = !saved?.body ? '' : saved.format === 'md' ? saved.body : plainToMarkdown(saved.body);
+  const inlineImages =
+    saved?.format === 'md' && input.bodyFormat === 'md' && saved.body.includes('![') ? await signatureInlineImages(userId, input.senderId, saved.body) : [];
+  const signatureMd = saved?.format === 'md' ? withoutMarkdownImages(signatureFull) : signatureFull;
+  const signature = !saved?.body ? '' : saved.format === 'md' ? emailMarkdownToText(signatureMd) : saved.body;
   // Con formato: el markdown (sin HTML crudo ni links peligrosos) es la fuente; de él salen el HTML y el texto plano.
-  const bodyMd = input.bodyFormat === 'md' ? withSignature(sanitizeNoteMarkdown(input.body, BODY_MD_MAX), signatureMd) : '';
-  const bodyText = bodyMd ? withSignature(emailMarkdownToText(sanitizeNoteMarkdown(input.body, BODY_MD_MAX)), signature) : withSignature(input.body, signature);
+  const cleanBody = input.bodyFormat === 'md' ? sanitizeNoteMarkdown(input.body, BODY_MD_MAX) : '';
+  const bodyMd = input.bodyFormat === 'md' ? withSignature(cleanBody, signatureMd) : '';
+  const bodyText = input.bodyFormat === 'md' ? withSignature(emailMarkdownToText(cleanBody), signature) : withSignature(input.body, signature);
   const htmlOpts = { token, tracking, unsubscribeLabel: input.unsubscribeLabel ?? null };
-  const html = bodyMd ? markdownToEmailHtml(bodyMd, htmlOpts) : textToEmailHtml(bodyText, htmlOpts);
+  const html =
+    input.bodyFormat === 'md'
+      ? markdownToEmailHtml(inlineImages.length ? withSignature(cleanBody, signatureFull) : bodyMd, { ...htmlOpts, inlineImages })
+      : textToEmailHtml(bodyText, htmlOpts);
   const files = input.attachments?.files ?? [];
   const sentAt = dbNow();
 
@@ -795,7 +833,7 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
           .get(userId, input.threadId)) as { gmail_id: string } | undefined)
       : undefined;
     try {
-      const sent = await graphSendMail(outlook.token, { to, cc, bcc, subject: input.subject, html, replyToId: last?.gmail_id ?? null, attachments: files });
+      const sent = await graphSendMail(outlook.token, { to, cc, bcc, subject: input.subject, html, replyToId: last?.gmail_id ?? null, attachments: [...inlineImages.map((img) => ({ filename: img.filename, mimetype: img.mimetype, data: img.data, contentId: img.cid })), ...files] });
       gmailId = sent.id || emailId;
       threadId = sent.conversationId || threadId || `zs-${emailId}`;
       messageId = sent.internetMessageId;
@@ -813,6 +851,7 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
       text: bodyText,
       html,
       ...(files.length ? { attachments: files } : {}),
+      ...(inlineImages.length ? { inline: inlineImages.map((img) => ({ cid: img.cid, filename: img.filename, mimetype: img.mimetype, data: img.data })) } : {}),
       inReplyTo: input.inReplyTo || undefined,
       references: input.inReplyTo || undefined,
       headers: {
@@ -858,8 +897,13 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
       subject: input.subject,
       text: bodyText,
       html,
-      ...(files.length
-        ? { attachments: files.map((f) => ({ filename: f.filename, content: f.data.toString('base64'), contentType: f.mimetype, encoding: 'base64' as const })) }
+      ...(files.length || inlineImages.length
+        ? {
+            attachments: [
+              ...inlineImages.map((img) => ({ filename: img.filename, content: img.data.toString('base64'), contentType: img.mimetype, encoding: 'base64' as const, contentId: img.cid })),
+              ...files.map((f) => ({ filename: f.filename, content: f.data.toString('base64'), contentType: f.mimetype, encoding: 'base64' as const })),
+            ],
+          }
         : {}),
       outbound: { ownerId: userId, source: 'crm' },
     });
