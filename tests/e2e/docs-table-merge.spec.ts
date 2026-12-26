@@ -139,7 +139,7 @@ test('Docs table: merged cells look right in the five looks, light and dark, at 
           await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
           await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
           await expect(page.locator('html')).toHaveAttribute('data-look', look);
-          await expect(page.locator('.docs-table [data-cell]')).toHaveCount(6);
+          await expect(page.locator('.docs-table [data-cell]')).toHaveCount(7);
           // El ancla ocupa lo mismo que las celdas que tapa: la de dos columnas mide como las dos de abajo.
           const wide = (await page.locator('.docs-table th[data-col="0"]').boundingBox())!;
           const a = (await page.locator('.docs-table td[data-col="1"]').first().boundingBox())!;

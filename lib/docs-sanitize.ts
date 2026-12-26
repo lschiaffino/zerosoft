@@ -8,7 +8,7 @@ import { cleanExternalUrl } from './docs-embeds';
 import { DAY_RE as DATE_DAY_RE, RID_RE, TIME_RE } from './docs-dates';
 import { normalizeColWidths } from './docs-table-ops';
 import { normalizeCellBg } from './docs-table-colors';
-import { normalizeCellMerges } from './docs-table-merge';
+import { absorbCovered, normalizeCellMerges, type TableMerge } from './docs-table-merge';
 
 /**
  * Sanitización de Docs en el servidor. El editor ya sanitiza en el navegador
@@ -548,7 +548,14 @@ function fixSubpage(block: DocsBlock): DocsBlock {
 }
 
 export function sanitizeBlocks(blocks: DocsBlock[]): DocsBlock[] {
-  return blocks.map((raw) => sanitizeBlock(raw)).map(fixSubpage);
+  return blocks.map((raw) => sanitizeBlock(raw)).map(fixSubpage).map(fixCoveredCells);
+}
+
+/** Tabla con celdas combinadas: el texto de una celda tapada pasa a su ancla (no queda escondido). */
+function fixCoveredCells(block: DocsBlock): DocsBlock {
+  if (block.type !== 'table' || !block.cell_merges?.length || !block.rows) return block;
+  const rows = absorbCovered(block.rows, block.cell_merges as TableMerge[]);
+  return rows === block.rows ? block : { ...block, rows };
 }
 
 function sanitizeBlock(b: DocsBlock): DocsBlock {

@@ -918,7 +918,9 @@ export default function DocsTableBlock({
   const doMerge = (r1: number, c1: number, r2: number, c2: number) => {
     const res = mergeRange(rows, merges, r1, c1, r2, c2);
     setRange(null);
-    act({ rows: res.rows, cell_merges: res.merges.length ? res.merges : undefined }, [Math.min(r1, r2), Math.min(c1, c2)]);
+    // El foco va al ancla de la combinación nueva (si el rango creció, no es la esquina elegida).
+    const made = res.merges[res.merges.length - 1];
+    act({ rows: res.rows, cell_merges: res.merges.length ? res.merges : undefined }, made ? [made[0], made[1]] : [Math.min(r1, r2), Math.min(c1, c2)]);
   };
 
   return (
@@ -1136,7 +1138,7 @@ export default function DocsTableBlock({
               <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-row-above" onClick={() => act({ ...both((m) => insertRow(m, ar)) }, [ar, ac])} disabled={rows.length >= MAX_ROWS}>
                 {t('editor.table.rowAbove')}
               </button>
-              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-row-below" onClick={() => act({ ...both((m) => insertRow(m, ar + 1)) }, [ar + 1, ac])} disabled={rows.length >= MAX_ROWS}>
+              <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-row-below" onClick={() => act({ ...both((m) => insertRow(m, anchorR + anchorSpan.rowSpan)) }, [anchorR + anchorSpan.rowSpan, ac])} disabled={rows.length >= MAX_ROWS}>
                 {t('editor.table.rowBelow')}
               </button>
               <button
@@ -1154,7 +1156,7 @@ export default function DocsTableBlock({
                 role="menuitem"
                 className="docs-menu-item"
                 data-testid="docs-table-col-right"
-                onClick={() => act({ ...both((m) => insertCol(m, ac + 1)), col_widths: insertColWidth(savedWidths, cols, ac + 1) }, [ar, ac + 1])}
+                onClick={() => act({ ...both((m) => insertCol(m, anchorC + anchorSpan.colSpan)), col_widths: insertColWidth(savedWidths, cols, anchorC + anchorSpan.colSpan) }, [ar, anchorC + anchorSpan.colSpan])}
                 disabled={cols >= MAX_COLS}
               >
                 {t('editor.table.colRight')}

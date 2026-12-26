@@ -141,7 +141,16 @@ export function transformMerges(
 ): TableMerge[] {
   if (!merges.length) return [];
   const ids = Array.from({ length: rowCount }, (_, r) => Array.from({ length: cols }, (_, c) => `${r}:${c}`));
-  const next = op(ids);
+  // Una fila o columna duplicada copia los ids: la copia cuenta como celda nueva (no agranda la combinación).
+  const seen = new Set<string>();
+  const next = op(ids).map((row) =>
+    row.map((v) => {
+      if (!v) return v;
+      if (seen.has(v)) return '';
+      seen.add(v);
+      return v;
+    }),
+  );
   const nRows = next.length;
   const nCols = Math.max(1, ...next.map((r) => r.length));
   const out: TableMerge[] = [];
@@ -171,6 +180,28 @@ export function transformMerges(
     out.push([top, left, bottom - top + 1, right - left + 1]);
   }
   return normalizeMerges(out, nRows, nCols);
+}
+
+/**
+ * Para guardar lo que llega de afuera (API, MCP): las combinaciones válidas y, si una tapa celdas con
+ * texto, ese texto pasa al ancla (como al combinar en el editor). Nada queda escondido.
+ */
+export function absorbCovered(rows: string[][], merges: readonly TableMerge[]): string[][] {
+  if (!merges.length) return rows;
+  const out = rows.map((r) => [...r]);
+  for (const [r, c, rs, cs] of merges) {
+    const texts: string[] = [];
+    for (let i = r; i < r + rs; i++) {
+      for (let j = c; j < c + cs; j++) {
+        const v = out[i]?.[j] ?? '';
+        if (i === r && j === c) continue;
+        if (!isBlank(v)) texts.push(v);
+        if (out[i]) out[i][j] = '';
+      }
+    }
+    if (texts.length) out[r][c] = [out[r][c], ...texts].filter((v) => !isBlank(v ?? '')).join('\n');
+  }
+  return out;
 }
 
 /** Vacía las celdas tapadas (lo que quedara escondido ahí no se ve ni se exporta). */

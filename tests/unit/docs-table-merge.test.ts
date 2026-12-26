@@ -1,7 +1,7 @@
 import { inflateSync } from 'zlib';
 import { describe, expect, it } from 'vitest';
 import { clearCovered, mergeAt, mergeRange, normalizeCellMerges, normalizeMerges, spanGrid, transformMerges, unmergeAt, type TableMerge } from '@/lib/docs-table-merge';
-import { deleteCol, deleteRow, duplicateCol, insertCol, insertRow, moveRow } from '@/lib/docs-table-ops';
+import { deleteCol, deleteRow, duplicateCol, duplicateRow, insertCol, insertRow, moveRow } from '@/lib/docs-table-ops';
 import { sanitizeBlocks } from '@/lib/docs-sanitize';
 import { blocksToHtmlBody } from '@/lib/docs-html-export';
 import { blocksToMarkdown } from '@/lib/docs-markdown';
@@ -82,6 +82,15 @@ describe('Docs: celdas combinadas en tablas', () => {
     const next = transformMerges(m, 2, 2, op);
     expect(next).toEqual([[0, 0, 2, 3]]);
     expect(clearCovered(op(rows), next)).toEqual([['a', '', ''], ['', '', '']]);
+  });
+
+  it('duplicar una fila con una combinación de costado no la agranda: la copia queda suelta', () => {
+    expect(transformMerges([[0, 0, 1, 2]], 2, 2, (x) => duplicateRow(x, 0))).toEqual([[0, 0, 1, 2]]);
+  });
+
+  it('lo que llega por la API con texto en celdas tapadas lo pasa al ancla', () => {
+    const [out] = sanitizeBlocks([table({ rows: [['a', 'b', 'c'], ['d', '', 'f'], ['g', 'h', 'i']], cell_merges: [[0, 0, 2, 2]] })]);
+    expect(out.rows).toEqual([['a\nb\nd', '', 'c'], ['', '', 'f'], ['g', 'h', 'i']]);
   });
 
   it('el servidor guarda solo combinaciones válidas, y solo en tablas', () => {
