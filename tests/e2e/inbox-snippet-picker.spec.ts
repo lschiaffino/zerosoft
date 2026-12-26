@@ -62,6 +62,9 @@ test('the ";" snippet list: key on the right, closes outside and with Esc, not a
 
   try {
     for (const [i, look] of LOOKS.entries()) {
+      // Fuera de la app antes de cambiar el aspecto: la página abierta se entera del cambio, se recarga sola y cortaba
+      // el goto siguiente (net::ERR_ABORTED en los dos intentos, CI del PR #1694; mismo caso que #1741).
+      await page.goto('about:blank');
       expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
       for (const [j, width] of [1280, 390].entries()) {
         const theme = (i + j) % 2 === 0 ? 'light' : 'dark';

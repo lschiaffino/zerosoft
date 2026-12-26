@@ -175,6 +175,7 @@ import { useFocusOnOpen } from '@/lib/ui/focus-on-open';
 import { notifyChatSent, useOnChatSent } from '@/lib/ui/chat-sent';
 import { forwardedMany } from '@/lib/wa-forward';
 import { groupSubtitle } from '@/lib/wa-group-subtitle';
+import { PhoneActionsProvider, type PhoneActions } from './wa/PhoneLink';
 import { unreadMarkFor, unreadMarkShown } from '@/lib/wa-unread-mark';
 import { showDetailsTab } from './wa/DetailsTabs';
 import { markScrollIntent, markStuckDays, personScrolling } from './wa/stuck-days';
@@ -2137,6 +2138,17 @@ export default function ChatThread(props: ThreadProps) {
     };
   }
 
+  /** Un teléfono escrito en un mensaje (./wa/PhoneLink.tsx): "Chatear con" abre su chat 1:1 en la línea del chat (se crea si no existe). */
+  const phoneActions: PhoneActions = {
+    chatWith: async (phone) => {
+      const numberId = chat.lines?.find((l) => l.chatId === (via || chat.id))?.lineId ?? chat.numberId;
+      const res = await api<{ id: string }>('/api/groups/chats', { body: { numberId, phone } });
+      if (!res.data) return showToast(errText(res.error), true);
+      openChat(res.data.id);
+    },
+    onCopied: () => showToast(t('wa.phoneCopied')),
+  };
+
   /** "Mensaje a <persona>" o "Responder en privado": su chat 1:1 en la misma línea (se crea si no existe). */
   async function openPrivateChat(m: MessageDto, quote: boolean) {
     const res = await api<{ id: string }>(`/api/groups/chats/${chat.id}/members`, { body: { action: 'message', messageId: m.id } });
@@ -2987,7 +2999,7 @@ export default function ChatThread(props: ThreadProps) {
   }
 
   return (
-    <>
+    <PhoneActionsProvider value={phoneActions}>
       <section
         className={`gr-thread wa-thread${dragging ? ' is-dragging' : ''}${searchOpen ? ' has-search' : ''}`}
         aria-label={chat.name}
@@ -4002,7 +4014,7 @@ export default function ChatThread(props: ThreadProps) {
         />
       )}
       {toast}
-    </>
+    </PhoneActionsProvider>
   );
 }
 

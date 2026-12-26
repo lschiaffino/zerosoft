@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { DescriptionVersion } from '@/lib/track-description-history';
 import { diffText } from '@/lib/docs-diff';
+import { runsIntoPrevious } from './descriptionDiffGap';
 
 /**
  * Historia de la descripción (como "Issue content history" de Linear): las versiones anteriores a la izquierda,
@@ -153,11 +154,11 @@ export default function DescriptionHistoryDialog({
                     {segments && showChanges
                       ? segments.map((seg, i) =>
                           seg.op === 'ins' ? (
-                            <ins key={i} className="track-dh-ins">
+                            <ins key={i} className={`track-dh-ins${runsIntoPrevious(segments[i - 1], seg) ? ' is-after-change' : ''}`}>
                               {seg.text}
                             </ins>
                           ) : seg.op === 'del' ? (
-                            <del key={i} className="track-dh-del">
+                            <del key={i} className={`track-dh-del${runsIntoPrevious(segments[i - 1], seg) ? ' is-after-change' : ''}`}>
                               {seg.text}
                             </del>
                           ) : (

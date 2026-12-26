@@ -180,7 +180,8 @@ test.describe('Cal', () => {
     await page.goto('/en/app/calendar/analytics');
     await expect(page.locator('.band-section-name')).toHaveText('Analytics');
     const form = page.getByRole('form', { name: 'Report filters' });
-    for (const field of [form.getByLabel('From'), form.getByLabel('To')]) {
+    // exact: el select de tipo de evento también coincide con 'To' como subcadena de su etiqueta.
+    for (const field of [form.getByLabel('From', { exact: true }), form.getByLabel('To', { exact: true })]) {
       await expect(field).toBeVisible();
       const box = await field.boundingBox();
       expect(box!.height).toBeLessThan(50);

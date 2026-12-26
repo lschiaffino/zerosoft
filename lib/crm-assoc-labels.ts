@@ -77,6 +77,15 @@ export function assocLabelOptions(
   ];
 }
 
+/** El par de etiquetas del vínculo entre un listado y uno de sus objetos asociados (null si no lleva). Pura. */
+export function assocLabelPairOf(entity: 'contacts' | 'companies' | 'deals', kind: 'contact' | 'company' | 'deal'): AssocLabelPair | null {
+  const key = `${entity}:${kind}`;
+  if (key === 'contacts:company' || key === 'companies:contact') return 'contact_company';
+  if (key === 'contacts:deal' || key === 'deals:contact') return 'deal_contact';
+  if (key === 'companies:deal' || key === 'deals:company') return 'deal_company';
+  return null;
+}
+
 /** Etiquetas como mucho en una asociación. */
 export const MAX_LABELS_PER_ASSOC = 10;
 
@@ -247,4 +256,24 @@ export async function deleteAssociationLabel(workspaceId: string, id: string, db
   }
   await db.prepare('DELETE FROM crm_association_labels WHERE id = ? AND user_id = ?').run(id, workspaceId);
   return true;
+}
+
+type AssocKind = 'contact' | 'company' | 'deal';
+
+/**
+ * Las opciones del filtro "Etiqueta de asociación" de un listado: por cada
+ * objeto asociado, las etiquetas de su par (de fábrica traducidas y las del
+ * workspace). Un objeto cuyo par no tiene ninguna queda sin opciones.
+ */
+export function assocFilterLabelOptions(
+  entity: 'contacts' | 'companies' | 'deals',
+  custom: Array<Pick<CrmAssociationLabelRow, 'id' | 'name' | 'pair'>>,
+  builtinLabel: (key: string) => string,
+): Partial<Record<AssocKind, Array<{ value: string; label: string }>>> {
+  const out: Partial<Record<AssocKind, Array<{ value: string; label: string }>>> = {};
+  for (const kind of ['contact', 'company', 'deal'] as const) {
+    const pair = assocLabelPairOf(entity, kind);
+    if (pair) out[kind] = assocLabelOptions(pair, custom, builtinLabel);
+  }
+  return out;
 }

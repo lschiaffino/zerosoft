@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
 
   // Miembros con rol de lectura o comentario no crean páginas en el workspace.
   if (!(await canCreateDocPage(user, parsed.data))) return forbidden();
-  const page = await createDocPage(user.id, parsed.data);
+  const page = await createDocPage(user.id, parsed.data, { actorId: user.actingUser?.id ?? user.id });
   // Flow y webhooks: solo a quien puede abrir la página (teamspaces privados).
   after(async () => {
     const row = await getDocPageRow(page.id);

@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { expect, test, type Browser, type BrowserContext } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Locator } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 
 /**
@@ -38,6 +38,20 @@ async function newPerson(browser: Browser, baseURL: string): Promise<{ ctx: Brow
 }
 
 type Chat = { id: string; name: string; kind: string };
+
+/** La etiqueta (VIP, Pregunta, Tuyo) se lee como etiqueta: un fondo distinto del de atrás, o un borde o relieve. */
+async function tagStandsOut(tag: Locator): Promise<boolean> {
+  return tag.evaluate((el) => {
+    const s = getComputedStyle(el);
+    const clear = (c: string) => c === 'transparent' || /rgba\(.*,\s*0\)$/.test(c);
+    let back = 'rgb(255, 255, 255)';
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      const c = getComputedStyle(p).backgroundColor;
+      if (!clear(c)) { back = c; break; }
+    }
+    return (!clear(s.backgroundColor) && s.backgroundColor !== back) || s.boxShadow !== 'none' || parseFloat(s.borderTopWidth) > 0;
+  });
+}
 
 test('Lines, lo primero: los tres chats que más esperan, tuyo y pregunta adelante, cerrar y deshacer, abrir, aspectos', async ({ browser, baseURL }, testInfo) => {
   const { ctx, me } = await newPerson(browser, baseURL!);
@@ -104,6 +118,8 @@ test('Lines, lo primero: los tres chats que más esperan, tuyo y pregunta adelan
               await expect(items).toHaveCount(3, { timeout: 60_000 });
               const box = await card.boundingBox();
               expect(box && box.width).toBeLessThanOrEqual(381);
+              // Retro claro dejaba VIP y Pregunta como texto suelto: en cada aspecto la etiqueta tiene fondo propio o relieve.
+              for (const tag of await card.getByTestId('first-up-reason').all()) expect(await tagStandsOut(tag), `${look}/${theme}`).toBe(true);
             } else {
               await expect(card).toBeHidden();
             }

@@ -18,8 +18,8 @@ import { githubConnections, repoIssuePrefill, reposOf, repoSetup, type ConnRow }
 import { branchExists, openPullRequest, pushToBranch, repoInfo } from './github';
 import { workspaceModelKeys } from './keys';
 import { readPrFeedback } from './pr-feedback';
-import { collectWorkspace, crewFake, deleteWorkspaceVm, knownSecrets, startWorkspaceVm, stopWorkspaceVm, workspaceSessionLog, workspacesReady } from './runner';
-import { parseAgentSession, type ChatMessage } from './chat';
+import { collectWorkspace, crewFake, deleteWorkspaceVm, knownSecrets, startWorkspaceVm, stopWorkspaceVm, workspaceSessionList, workspaceSessionLog, workspacesReady } from './runner';
+import { CHAT_LIMITS, parseAgentSession, type ChatMessage, type ChatSession } from './chat';
 import {
   CrewError,
   LIMITS,
@@ -294,11 +294,20 @@ export async function workspaceDiff(actor: CrewActor, id: string): Promise<{ pat
 }
 
 /** La conversación del agente del workspace, leída de su sesión en la VM al mirarla (sin escrituras). */
-export async function workspaceChat(actor: CrewActor, id: string): Promise<ChatMessage[]> {
+export async function workspaceChat(actor: CrewActor, id: string, session = ''): Promise<ChatMessage[]> {
   const row = await workspaceForTerminal(actor, id);
   const keys = await workspaceModelKeys(actor.ws).catch(() => ({}));
-  const log = await workspaceSessionLog({ id: row.id, sandboxName: row.sandbox_name, agent: row.agent });
+  const log = await workspaceSessionLog({ id: row.id, sandboxName: row.sandbox_name, agent: row.agent }, session);
   return parseAgentSession(log, knownSecrets([], keys));
+}
+
+/** Las sesiones guardadas del agente del workspace, para elegir cuál mirar o retomar. Los títulos con las claves tapadas. */
+export async function workspaceChatSessions(actor: CrewActor, id: string): Promise<ChatSession[]> {
+  const row = await workspaceForTerminal(actor, id);
+  const keys = await workspaceModelKeys(actor.ws).catch(() => ({}));
+  const secrets = knownSecrets([], keys);
+  const list = await workspaceSessionList({ id: row.id, sandboxName: row.sandbox_name, agent: row.agent });
+  return list.map((x) => ({ ...x, title: clip(redact(x.title.replace(/\s+/g, ' ').trim(), secrets), CHAT_LIMITS.title) }));
 }
 
 async function ownConnection(actor: CrewActor, row: WorkspaceRow): Promise<ConnRow> {

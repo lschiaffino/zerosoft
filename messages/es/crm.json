@@ -2070,12 +2070,27 @@
     "assoc": {
       "company": "Empresa asociada",
       "contact": "Contacto asociado",
-      "deal": "Deal asociado"
+      "deal": "Deal asociado",
+      "lead": "Lead asociado"
     },
     "groupAssoc": {
       "company": "Propiedades de la empresa asociada",
       "contact": "Propiedades de los contactos asociados",
-      "deal": "Propiedades de los deals asociados"
+      "deal": "Propiedades de los deals asociados",
+      "lead": "Propiedades de los leads asociados"
+    },
+    "assocLabel": "Etiqueta de asociación",
+    "assocCount": {
+      "company": "Cantidad de empresas asociadas",
+      "contact": "Cantidad de contactos asociados",
+      "deal": "Cantidad de deals asociados",
+      "lead": "Cantidad de leads asociados"
+    },
+    "quantifier": {
+      "label": "Qué registros asociados",
+      "any": "Algún registro asociado",
+      "all": "Todos los registros asociados",
+      "chip": "(todos) {op}"
     }
   },
   "meetings": {
@@ -7196,7 +7211,10 @@
     "contact": "Contacto",
     "company": "Empresa",
     "deal": "Deal",
-    "created": "Creación"
+    "created": "Creación",
+    "companyLabels": "Etiquetas de asociación con empresas",
+    "contactLabels": "Etiquetas de asociación con contactos",
+    "dealLabels": "Etiquetas de asociación con deals"
   },
   "notifyPrefs": {
     "title": "Tus avisos del CRM",

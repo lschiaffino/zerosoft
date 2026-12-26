@@ -1165,6 +1165,8 @@
         "365": "Último ano"
       },
       "in": "Em",
+      "by": "De",
+      "anyone": "Qualquer pessoa",
       "anywhere": "Todos os lugares",
       "noTeamspace": "Fora dos teamspaces",
       "titles": "Só títulos",
