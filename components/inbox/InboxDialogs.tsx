@@ -505,7 +505,7 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
             </div>
           ))}
         </dl>
-        <WaShortcutList />
+        <WaShortcutList app="inbox" />
         <p className="ib-help">{t('dictation')}</p>
       </div>
       <div className="ui-modal-foot">

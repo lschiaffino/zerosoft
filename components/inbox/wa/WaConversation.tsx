@@ -153,6 +153,8 @@ const WaConversation = forwardRef<
     onBack: () => void;
     onAction: (action: string) => void;
     onSent: (messages: MessageDto[]) => void;
+    /** ⌘⌥Enter en el campo: el mensaje salió y el chat se marca hecho. */
+    onSendDone?: (threadId: string) => void;
     /** `file`: un archivo de la vista previa (sale con el texto como pie); `onScheduled` cierra la vista previa. */
     onSendLater: (text: string, mentions?: WaMentionPick[], withFile?: { file: File; onScheduled: () => void }) => void;
     onScheduledChange: () => void;
@@ -1773,6 +1775,7 @@ const WaConversation = forwardRef<
             setReplyTo(null);
           }}
           onSent={sentHere}
+          onSendDone={props.onSendDone}
           onSaveEdit={async (m, body) => act(m, { action: 'edit', body })}
           onSendLater={props.onSendLater}
           onError={onError}

@@ -396,6 +396,7 @@
       "snippet": "Insert a snippet",
       "commands": "Commands, while you write a message",
       "send": "Send",
+      "sendDone": "Send and mark done (email and WhatsApp)",
       "undo": "Undo the last action",
       "help": "Show shortcuts"
     }
