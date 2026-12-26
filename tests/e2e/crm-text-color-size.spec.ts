@@ -1,6 +1,9 @@
 import { expect as baseExpect, test, type Browser, type Locator } from '@playwright/test';
 import { switchLook } from './helpers/look';
 
+// Capturas: LOOKS_SHOTS local; en CI quedan en e2e-results/shots (artefacto e2e-results del job).
+const SHOTS = process.env.LOOKS_SHOTS || (process.env.CI ? 'e2e-results/shots' : '');
+
 /**
  * CRM: color, tamaño y tipografía de texto en el editor con barra fija (emails, firma, notas), como el de HubSpot. Se
  * elige el texto, se abre el menú y se elige un valor de una lista corta o un color libre; el email sale con ese estilo.
@@ -227,7 +230,7 @@ test('los menús de color, tamaño y tipografía en los cinco aspectos a 390, cl
             expect(box.x, `${look} ${theme}: ${id} se sale del menú por la izquierda`).toBeGreaterThanOrEqual(mbox.x);
             expect(box.x + box.width, `${look} ${theme}: ${id} se sale del menú por la derecha`).toBeLessThanOrEqual(mbox.x + mbox.width + 1);
           }
-          if (look === 'current' || look === 'liquid') await page.screenshot({ path: test.info().outputPath(`text-color-menu-${look}-${theme}.png`) });
+          if (SHOTS && (look === 'current' || look === 'liquid')) await page.screenshot({ path: `${SHOTS}/crm-text-color-menu-${look}-${theme}.png` });
         }
         // El fondo del menú tapa lo de atrás (no es transparente).
         const bg = await menu.evaluate((el) => getComputedStyle(el).backgroundColor);
