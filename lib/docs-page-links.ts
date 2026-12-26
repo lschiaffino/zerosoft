@@ -133,11 +133,23 @@ export function withoutSubpageBlocks(blocks: DocsBlock[], pageId: string): DocsB
 
 /**
  * Los bloques de una página con la fila de la subpágina `pageId` al final (antes de la línea vacía con
- * que termina la página, si la hay). Si ya tiene su fila devuelve la misma lista: no hay nada que guardar.
+ * que termina la página, si la hay). Con `after`, donde se soltó: después de ese bloque, al mismo nivel
+ * ('' = arriba de todo); si ese bloque ya no está, al final. Si ya tiene su fila devuelve la misma
+ * lista: no hay nada que guardar.
  */
-export function withSubpageBlock(blocks: DocsBlock[], pageId: string, title: string, blockId: string): DocsBlock[] {
+export function withSubpageBlock(blocks: DocsBlock[], pageId: string, title: string, blockId: string, after?: string): DocsBlock[] {
   if (!isPageLinkId(pageId) || blocks.some((b) => subpageBlockTarget(b) === pageId)) return blocks;
   const row: DocsBlock = { id: blockId, type: 'subpage', content: pageLinkHtml(pageId, title) };
+  if (after === '') return [row, ...blocks];
+  const at = after ? blocks.findIndex((b) => b.id === after) : -1;
+  if (at >= 0) {
+    // Con hijos debajo, la fila va como el primero de ellos (al nivel del bloque no se los quedaría).
+    const here = blocks[at].indent ?? 0;
+    const next = blocks[at + 1]?.indent ?? 0;
+    const indent = next > here ? next : here;
+    const placed: DocsBlock = indent ? { ...row, indent } : row;
+    return [...blocks.slice(0, at + 1), placed, ...blocks.slice(at + 1)];
+  }
   const last = blocks[blocks.length - 1];
   const emptyTail = last && last.type === 'paragraph' && !(last.content ?? '').trim() && !last.indent;
   return emptyTail ? [...blocks.slice(0, -1), row, last] : [...blocks, row];
