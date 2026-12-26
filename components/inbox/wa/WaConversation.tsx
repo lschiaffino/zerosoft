@@ -1497,7 +1497,7 @@ const WaConversation = forwardRef<
 
   return (
     <section
-      className={`gr-thread wa-thread ib-wa-thread${dragging ? ' is-dragging' : ''}`}
+      className={`gr-thread wa-thread ib-wa-thread${dragging ? ' is-dragging' : ''}${searchOpen ? ' has-search' : ''}`}
       aria-label={name}
       onDragEnter={(e) => {
         if (!connected || readOnly || !hasFiles(e.dataTransfer)) return;

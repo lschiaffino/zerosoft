@@ -381,6 +381,7 @@ export interface CrmRecordFileRow {
   contact_id: string | null;
   company_id: string | null;
   deal_id: string | null;
+  ticket_id?: string | null;
   filename: string;
   content_type: string;
   size: number;
@@ -1079,6 +1080,8 @@ export interface DocsPageRow {
   position?: number | null;
   small_text?: 0 | 1;
   full_width?: 0 | 1;
+  /** Tipografía de la página: 'serif', 'mono' o NULL (la de siempre). */
+  font?: string | null;
   /** Publicada en el centro de ayuda (/h/<handle>/<slug>). */
   published?: 0 | 1;
   slug?: string | null;

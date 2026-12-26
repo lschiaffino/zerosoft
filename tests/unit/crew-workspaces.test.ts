@@ -198,6 +198,9 @@ describe('Crew: la PTY de la VM', () => {
     expect(ptyCommand('tone', 'terminal', 'claude-code')[2]).toMatch(/new-session -A -s tone 'bash -l'$/);
     expect(ptyCommand('aone', 'agent', 'codex')[2]).toContain('.bin/codex "$p"; else /tmp/crew-tools/node_modules/.bin/codex; fi');
     expect(ptyCommand('aone', 'agent', 'shell')[2]).toMatch(/'bash -l'$/);
+    // OpenCode y Amp: su binario, sin el pedido del issue como argumento.
+    expect(ptyCommand('aone', 'agent', 'opencode')[2]).toMatch(/new-session -A -s aone '\/tmp\/crew-tools\/node_modules\/\.bin\/opencode; exec bash -l'$/);
+    expect(ptyCommand('aone', 'agent', 'amp')[2]).toMatch(/new-session -A -s aone '\/tmp\/crew-tools\/node_modules\/\.bin\/amp; exec bash -l'$/);
     // El id de la pestaña llega del navegador: nada que no sea [a-z0-9].
     expect(() => ptyCommand('a;rm -rf /', 'terminal', 'shell')).toThrow('invalid_input');
     expect(() => ptyCommand('', 'terminal', 'shell')).toThrow('invalid_input');
@@ -218,6 +221,10 @@ describe('Crew: workspaces', () => {
     expect(workspaceAgentEnv('claude-code', { anthropic: 'sk-own' })).toMatchObject({ ANTHROPIC_API_KEY: 'sk-own' });
     expect(workspaceAgentEnv('codex', { anthropic: 'sk-own' })).toEqual({});
     expect(workspaceAgentEnv('shell', { anthropic: 'sk-own', openai: 'sk-o' })).toEqual({});
+    expect(workspaceAgentEnv('codex', { openai: 'sk-o' })).toEqual({ OPENAI_API_KEY: 'sk-o' });
+    // OpenCode usa la clave propia de Anthropic; Amp ninguna (se entra con la cuenta de Amp).
+    expect(workspaceAgentEnv('opencode', { anthropic: 'sk-own' })).toEqual({ OPENCODE_DISABLE_AUTOUPDATE: '1', ANTHROPIC_API_KEY: 'sk-own' });
+    expect(workspaceAgentEnv('amp', { anthropic: 'sk-own', openai: 'sk-o' })).toEqual({});
     expect(workspaceEnvFile({ A_KEY: "it's", 'BAD;KEY': 'x' })).toBe(`export A_KEY='it'\\''s'\n`);
   });
 
