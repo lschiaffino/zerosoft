@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-25',
+  lastReviewed: '2026-12-26',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -649,11 +649,11 @@ const parity: ProductParity = {
         'Tamanho do texto, densidade da lista, tamanho de fotos e vídeos, prévia de links, largura das mensagens, fundo (com desenho ou liso, em uma de nove cores como o WhatsApp Web, com um tom claro e um escuro) e fotos de quem escreve nos grupos. Uma prévia ao vivo (lista de conversas e uma conversa de grupo) mostra cada opção ao escolher. Abre pelo menu de qualquer conversa ou pelas configurações, e vale também para o Lines. A conversa segue o aspecto escolhido em Configurações › Aparência (Atual, Linhas, Clássico, Líquido ou Retrô), no modo claro e escuro: lista, balões, painéis, painel de emojis e menus.',
       ],
     }),
-    row('wa-voice-notes', 'whatsapp', ['Voice notes: speed, waveform, resume', 'Notas de voz: velocidad, forma de onda, seguir', 'Notas de voz: velocidade, forma de onda, continuar'], 'have', {
+    row('wa-voice-notes', 'whatsapp', ['Voice notes: speed, waveform, resume, play in a row', 'Notas de voz: velocidad, forma de onda, seguir, una detrás de otra', 'Notas de voz: velocidade, forma de onda, continuar, uma depois da outra'], 'have', {
       detail: [
-        '1×, 1.5× and 2× (the choice is kept), the waveform WhatsApp sends, and an audio resumes where you left it in this browser',
-        '1×, 1,5× y 2× (queda elegida), la forma de onda que manda WhatsApp, y un audio sigue donde lo dejaste en este navegador',
-        '1×, 1,5× e 2× (a escolha fica), a forma de onda que o WhatsApp envia, e um áudio continua de onde você parou neste navegador',
+        '1×, 1.5× and 2× (the choice is kept and applies to every voice note), the waveform WhatsApp sends, and an audio resumes where you left it in this browser. Voice notes in a row play one after another until a message of another kind, as on WhatsApp. Tested with the fake provider',
+        '1×, 1,5× y 2× (queda elegida y vale para todas las notas de voz), la forma de onda que manda WhatsApp, y un audio sigue donde lo dejaste en este navegador. Las notas de voz seguidas suenan una detrás de otra hasta un mensaje de otro tipo, como en WhatsApp. Probado con el proveedor falso',
+        '1×, 1,5× e 2× (a escolha fica e vale para todas as mensagens de voz), a forma de onda que o WhatsApp envia, e um áudio continua de onde você parou neste navegador. Mensagens de voz seguidas tocam uma depois da outra até uma mensagem de outro tipo, como no WhatsApp. Testado com o provedor simulado',
       ],
     }),
     row('wa-transcripts', 'whatsapp', ['Audio transcription and summary', 'Transcripción y resumen de audios', 'Transcrição e resumo de áudios'], 'better', {
