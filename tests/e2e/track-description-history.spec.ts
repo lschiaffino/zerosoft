@@ -72,6 +72,12 @@ test('el historial muestra la versión anterior, se cierra con Esc y afuera, y r
   await expect(text(page)).toHaveAttribute('data-changes', 'on');
   await expect(text(page).locator('ins')).toHaveText(['Second', 'CSV and XLSX.']);
   await expect(text(page).locator('del')).toHaveText(['First', 'CSV.']);
+  // La palabra quitada y su reemplazo no se leen pegadas: el segundo de cada par lleva un aire a la izquierda.
+  const pairs = text(page).locator('.is-after-change');
+  await expect(pairs).toHaveCount(2);
+  for (const el of await pairs.all()) expect(parseFloat(await el.evaluate((n) => getComputedStyle(n).marginLeft))).toBeGreaterThan(2);
+  // Es solo visual: el texto de la versión sigue igual al leerlo sin lo agregado.
+  expect(await text(page).evaluate((n) => [...n.childNodes].filter((c) => c.nodeName !== 'INS').map((c) => c.textContent).join(''))).toBe(s.first);
   await expect(dialog(page).getByTestId('track-dh-legend')).toBeVisible();
   await shot(page, 'track-description-history-1280');
   // Sin "Show changes": el texto de la versión, tal cual.
