@@ -47,6 +47,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import { crmTranslations } from '@/lib/crm-property-labels';
 import { assocFilterLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocFilterContext } from '@/lib/crm-assoc-filter-context';
 
 export const dynamic = 'force-dynamic';
 
@@ -96,7 +97,8 @@ export default async function ContactsPage(props: ContactsPageProps) {
   const industriesP = scopeP.then((scope) => listIndustries(user.id, scope));
   const pipelinesP = scopeP.then((scope) => listPipelinesWithStages(user.id, scope));
   const assocLabelsP = listAssociationLabels(user.id);
-  for (const p of [scopeP, fieldAccessP, tagsP, scoresP, companiesP, membersP, sequencesP, listsP, industriesP, pipelinesP, assocLabelsP]) p?.catch(() => {});
+  const assocCtxP = assocFilterContext(sessionFieldViewer(user), user.id, 'contacts');
+  for (const p of [scopeP, fieldAccessP, tagsP, scoresP, companiesP, membersP, sequencesP, listsP, industriesP, pipelinesP, assocLabelsP, assocCtxP]) p?.catch(() => {});
   const scope = await scopeP;
   // Con los nombres propios de las propiedades de fábrica del workspace (Ajustes › Datos).
   const t = await crmTranslations(locale, user.id);
@@ -169,9 +171,9 @@ export default async function ContactsPage(props: ContactsPageProps) {
         })),
     ],
   });
-  const [assocIndustries, assocPipelines, assocLabelRows] = await Promise.all([industriesP, pipelinesP, assocLabelsP]);
+  const [assocIndustries, assocPipelines, assocLabelRows, assocCtx] = await Promise.all([industriesP, pipelinesP, assocLabelsP, assocCtxP]);
   filterFields.push(
-    ...associatedFilterSets((k) => t(k), ['company', 'deal'], {
+    ...associatedFilterSets((k) => t(k), ['company', 'deal', 'lead'], {
       owners,
       lifecycles: crmOpts.all('lifecycle'),
       leadStatuses: crmOpts.all('leadStatus'),
@@ -180,12 +182,14 @@ export default async function ContactsPage(props: ContactsPageProps) {
       industries: assocIndustries.map((ind) => ({ value: ind, label: ind })),
       pipelines: assocPipelines,
       labels: assocFilterLabelOptions('contacts', assocLabelRows, (k) => t(`enums.contactCompanyLabel.${k}`)),
+      customDefs: assocCtx.customDefs,
+      leadStages: assocCtx.leadStages,
     }),
   );
   // El mismo filtro que aplican "Seleccionar todos" y "Exportar la vista" (lib/crm-filter-http.ts).
   const filterModel = listFilterModel(rawFilters, 'contacts', {
     customTypes,
-    env: { viewerId: realUserId(user), timeZone, strictCustom: true },
+    env: { viewerId: realUserId(user), timeZone, strictCustom: true, assocCustomTypes: assocCtx.customTypes },
     shapes: filterFieldShapes(filterFields),
   });
   const advancedCount = countFilterRules(filterModel);
@@ -209,7 +213,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
       ? Object.fromEntries(Object.entries(custom).filter(([k]) => customFieldDefs.some((d) => d.name === k)))
       : undefined,
     filters: advancedCount ? filterModel : undefined,
-    filterEnv: { viewerId: realUserId(user), timeZone, strictCustom: true },
+    filterEnv: { viewerId: realUserId(user), timeZone, strictCustom: true, assocCustomTypes: assocCtx.customTypes },
     customTypes,
     // Con campos ocultos: orden y filtros por el score que la persona ve.
     scoreRules: scoreSqlRules(fieldAccess.hidden),

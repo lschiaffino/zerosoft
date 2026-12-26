@@ -66,6 +66,19 @@ export interface AdvancedFieldDef {
    * "conocida" = algún vínculo con etiqueta.
    */
   assocLabels?: boolean;
+  /**
+   * Solo el vínculo con un objeto asociado (`assoc.<objeto>.custom`): no es una
+   * propiedad; lo usan las reglas sobre sus propiedades propias
+   * (`assoc.<objeto>.custom:<name>`).
+   */
+  linkOnly?: boolean;
+  /**
+   * Cantidad de asociados (`assoc.<objeto>.count`): `countHead` abre el
+   * `(SELECT COUNT(*) FROM … WHERE <vínculo>` sin cerrar y `countAlias` es el
+   * alias del asociado (para sumarle el alcance de quien mira).
+   */
+  countHead?: string;
+  countAlias?: string;
 }
 
 /**
@@ -100,6 +113,11 @@ export interface FilterEnv {
    * los puntos de reglas sobre sus campos ocultos.
    */
   scoreRules?: VisibleScoreRules;
+  /**
+   * Tipos de las propiedades propias que quien filtra ve en cada objeto
+   * asociado (`assoc.<objeto>.custom:<name>`). Una que no está no se aplica.
+   */
+  assocCustomTypes?: Partial<Record<string, Record<string, FilterFieldType>>>;
 }
 
 export interface FilterContext extends FilterEnv {
@@ -114,6 +132,16 @@ export interface FilterContext extends FilterEnv {
 export interface SqlCondition {
   sql: string;
   args: Array<string | number>;
+}
+
+/**
+ * La regla de un asociado dentro de su EXISTS (`head`, sin cerrar). Con `all`,
+ * la cumplen todos los asociados que entran en `head` y hay al menos uno: un
+ * asociado sin valor (la regla da NULL) cuenta como que no la cumple.
+ */
+function existsRule(head: string, cond: SqlCondition, all: boolean): SqlCondition {
+  if (!all) return { sql: `${head} AND (${cond.sql}))`, args: cond.args };
+  return { sql: `(${head}) AND NOT ${head} AND NOT COALESCE((${cond.sql}), 0)))`, args: cond.args };
 }
 
 /** Nombres de custom fields admitidos en el JSON path (evita inyección en el path). */
@@ -389,14 +417,31 @@ export function compileRule(ctx: FilterContext, rule: FilterCond): SqlCondition 
     return scoreCondition(rule, values, ctx.scoreRules);
   }
 
+  // Propiedad propia de un asociado (`assoc.<objeto>.custom:<name>`): solo las que quien filtra ve en ese objeto.
+  const assocCustom = /^assoc\.([a-z]+)\.custom:(.+)$/.exec(rule.f);
+  if (assocCustom) {
+    const [, kind, name] = assocCustom;
+    const linkKey = `assoc.${kind}.custom`;
+    const link = Object.prototype.hasOwnProperty.call(ctx.fields, linkKey) ? ctx.fields[linkKey] : undefined;
+    const types = ctx.assocCustomTypes?.[kind];
+    const type = types && Object.prototype.hasOwnProperty.call(types, name) ? types[name] : undefined;
+    if (!link?.exists || !link.existsAlias || !type || !CUSTOM_NAME.test(name)) return null;
+    const cond = compileRule(
+      { ...ctx, alias: link.existsAlias, fields: {}, customTypes: { [name]: type }, strictCustom: true },
+      { f: `custom:${name}`, o: rule.o, v: rule.v, v2: rule.v2 },
+    );
+    return cond ? existsRule(link.exists, cond, rule.q === 'all') : null;
+  }
+
   let def: AdvancedFieldDef | undefined = Object.prototype.hasOwnProperty.call(ctx.fields, rule.f) ? ctx.fields[rule.f] : undefined;
+  if (def?.linkOnly) return null;
   // Etiqueta de asociación: sobre la fila del vínculo, no sobre el otro objeto.
   if (def?.assocLabels) return assocLabelCondition(def, op, values);
   // Propiedad de un asociado: la misma regla sobre el otro objeto, dentro de su EXISTS.
   if (def?.exists) {
     const inner: AdvancedFieldDef = { expr: def.expr, type: def.type, date: def.date, owner: def.owner };
-    const cond = compileRule({ ...ctx, fields: { [rule.f]: inner } }, rule);
-    return cond ? { sql: `${def.exists} AND (${cond.sql}))`, args: cond.args } : null;
+    const cond = compileRule({ ...ctx, fields: { [rule.f]: inner } }, { f: rule.f, o: rule.o, v: rule.v, v2: rule.v2 });
+    return cond ? existsRule(def.exists, cond, rule.q === 'all') : null;
   }
   // El score principal de un contacto, con lo que ve quien filtra.
   if (def && alias === 'c' && rule.f === 'score' && ctx.scoreRules) def = { ...def, expr: visibleScoreSql('c.score', 'c.score_breakdown', ctx.scoreRules) };
