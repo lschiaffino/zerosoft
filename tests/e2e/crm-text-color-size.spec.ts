@@ -84,6 +84,8 @@ test('se le da color y tamaño al texto del email, los menús cierran con Esc y 
     await size.click();
     await menu.getByRole('menuitem', { name: 'Large' }).click();
     await expect(editor.locator('span[data-size="large"]')).toContainText('Offer ends Friday');
+    // El tamaño no pisa el color que ya tenía.
+    await expect(editor.locator('span[data-color="red"]')).toContainText('Offer ends Friday');
     const big = await editor.locator('span[data-size="large"]').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize) / parseFloat(getComputedStyle(el.closest('[role="textbox"]')!).fontSize));
     expect(big).toBeGreaterThan(1.1);
 
@@ -93,6 +95,29 @@ test('se le da color y tamaño al texto del email, los menús cierran con Esc y 
     await menu.getByRole('menuitem', { name: 'Blue' }).click();
     await expect(editor.locator('span[data-color="blue"]')).toContainText('Offer ends Friday');
     await expect(editor.locator('span[data-color="red"]')).toHaveCount(0);
+    await expect(editor.locator('span[data-size="large"]')).toContainText('Offer ends Friday');
+
+    // Solo una parte, adentro de un tramo que ya tiene estilo: cambia esa parte
+    // y el resto queda como estaba.
+    await editor.evaluate((el) => {
+      const text = el.querySelector('span[data-color="blue"]')!.firstChild!;
+      const range = document.createRange();
+      range.setStart(text, 0);
+      range.setEnd(text, 5);
+      const sel = window.getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+    await color.click();
+    await menu.getByRole('menuitem', { name: 'Green' }).click();
+    await expect(editor.locator('span[data-color="green"][data-size="large"]')).toHaveText('Offer');
+    await expect(editor.locator('span[data-color="blue"][data-size="large"]')).toHaveText(' ends Friday');
+    await editor.press('ControlOrMeta+A');
+    await color.click();
+    await menu.getByRole('menuitem', { name: 'Blue' }).click();
+    await expect(editor.locator('span[data-color="green"]')).toHaveCount(0);
+    await expect(editor.locator('span[data-color="blue"]')).toHaveText('Offer ends Friday');
+    await expect(editor.locator('span[data-size="large"]')).toHaveText('Offer ends Friday');
 
     const subject = `Styled ${ws.tag}`;
     await form.getByTestId('timeline-subject').fill(subject);

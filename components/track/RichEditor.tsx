@@ -225,8 +225,17 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     const onDown = (e: PointerEvent) => {
       if (!styleRef.current?.contains(e.target as Node)) setStyleMenu(null);
     };
+    // Esc lo cierra aunque el foco no esté ni en el menú ni en el editor (el
+    // botón de la barra no se lleva el foco).
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setStyleMenu(null);
+    };
     document.addEventListener('pointerdown', onDown, true);
-    return () => document.removeEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [styleMenu]);
   const [tooLong, setTooLong] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -905,9 +914,52 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     const holder = document.createElement('div');
     holder.appendChild(frag);
     holder.querySelectorAll(`span[${name}]`).forEach(restyle);
+    // Dos tramos seguidos que quedaron con el mismo estilo se unen en uno.
+    holder.querySelectorAll('span[data-color], span[data-size]').forEach((el) => {
+      const prev = el.previousSibling;
+      if (!(prev instanceof HTMLElement) || prev.tagName !== 'SPAN') return;
+      if (prev.getAttribute('data-color') !== el.getAttribute('data-color') || prev.getAttribute('data-size') !== el.getAttribute('data-size')) return;
+      el.prepend(...Array.from(prev.childNodes));
+      prev.remove();
+    });
     const html = holder.innerHTML;
     if (!html) return;
-    exec('insertHTML', value ? `<span ${name}="${value}" class="md-${kind}-${value}">${html}</span>` : html);
+    const span = (inner: string, st: Record<string, string | null>) => {
+      const color = st['data-color'];
+      const size = st['data-size'];
+      if (!inner || (!color && !size)) return inner;
+      const attrs = [color ? `data-color="${color}"` : '', size ? `data-size="${size}"` : ''].filter(Boolean).join(' ');
+      const cls = [color ? `md-color-${color}` : '', size ? `md-size-${size}` : ''].filter(Boolean).join(' ');
+      return `<span ${attrs} class="${cls}">${inner}</span>`;
+    };
+    // La selección está dentro de un tramo que ya tiene estilo: el navegador no
+    // anida un tramo adentro de otro (lo descarta), así que se reemplaza el
+    // tramo entero por sus partes: lo de antes y lo de después como estaban, y
+    // lo elegido con el estilo nuevo más el otro que ya tenía.
+    const found = start?.closest('span[data-color], span[data-size]');
+    const host = found && root.contains(found) && found.contains(r.commonAncestorContainer) ? found : null;
+    if (!host) {
+      exec('insertHTML', span(html, { [name]: value }));
+      emit();
+      return;
+    }
+    const own = { 'data-color': host.getAttribute('data-color'), 'data-size': host.getAttribute('data-size') };
+    const side = (before: boolean) => {
+      const part = document.createRange();
+      part.selectNodeContents(host);
+      if (before) part.setEnd(r.startContainer, r.startOffset);
+      else part.setStart(r.endContainer, r.endOffset);
+      const box = document.createElement('div');
+      box.appendChild(part.cloneContents());
+      return box.innerHTML;
+    };
+    const out = span(side(true), own) + span(html, { ...own, [name]: value }) + span(side(false), own);
+    const whole = document.createRange();
+    whole.selectNode(host);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(whole);
+    exec('insertHTML', out);
     emit();
   }
 
