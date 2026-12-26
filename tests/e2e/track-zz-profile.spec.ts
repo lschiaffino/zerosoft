@@ -89,28 +89,43 @@ test('perfil: recalc style por cambio en una lista de 300 filas', async ({ page,
   await run(10);
   const a = await run(100);
   const b = await run(100);
-  // Cuánto cuesta sin las reglas con :has() que tocan la lista (se sacan en la página, para comparar).
-  const hasRules = await page.evaluate(() => {
-    const out: string[] = [];
-    for (const sheet of Array.from(document.styleSheets)) {
-      let rules: CSSRuleList;
-      try {
-        rules = sheet.cssRules;
-      } catch {
-        continue;
-      }
-      const walk = (list: CSSRuleList) => {
-        for (const r of Array.from(list)) {
-          if (r instanceof CSSStyleRule) {
-            if (r.selectorText.includes(':has(')) out.push(r.selectorText);
-          } else if ('cssRules' in r) walk((r as CSSGroupingRule).cssRules);
+  const drop = (subs: string[]) =>
+    page.evaluate((list) => {
+      const gone: string[] = [];
+      for (const sheet of Array.from(document.styleSheets)) {
+        let rules: CSSRuleList;
+        try {
+          rules = sheet.cssRules;
+        } catch {
+          continue;
         }
-      };
-      walk(rules);
-    }
-    return out;
-  });
-  mkdirSync('e2e-results', { recursive: true });
+        const walk = (owner: CSSStyleSheet | CSSGroupingRule, rl: CSSRuleList) => {
+          for (let k = rl.length - 1; k >= 0; k--) {
+            const r = rl[k];
+            if (r instanceof CSSStyleRule) {
+              if (list.some((x) => r.selectorText.includes(x))) {
+                gone.push(r.selectorText);
+                owner.deleteRule(k);
+              }
+            } else if ('cssRules' in r) walk(r as CSSGroupingRule, (r as CSSGroupingRule).cssRules);
+          }
+        };
+        walk(sheet, rules);
+      }
+      return gone;
+    }, subs);
+  const slim = (r: Awaited<ReturnType<typeof run>>) => ({ recalcMs: r.recalcMs, perChangeMs: r.perChangeMs, selTotalMs: r.selTotalMs, top: r.top.slice(0, 6) });
+  const variants: Array<Record<string, unknown>> = [];
+  for (const [name, subs] of [
+    ['track-only', ['.track-page:has(.track-bulk-bar)', 'body:has(.track-bulk-bar)']],
+    ['plus-body-fl-root', ['body:has(.bp-root)', 'body:has(.wl-page)']],
+    ['plus-html-app-frame', ['html:has(.app-frame)']],
+    ['plus-every-has', [':has(']],
+  ] as Array<[string, string[]]>) {
+    const gone = await drop(subs);
+    variants.push({ name, gone: gone.length, goneSample: gone.slice(0, 8), r1: slim(await run(100)), r2: slim(await run(100)) });
+  }
+  const hasRules = variants;
   writeFileSync(OUT, JSON.stringify({ count, nodes, a, b, hasRules }, null, 1));
   expect(count).toBeGreaterThan(0);
 });
