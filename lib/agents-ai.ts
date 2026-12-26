@@ -49,6 +49,8 @@ export async function agentsAiEnabled(): Promise<boolean> {
 /**
  * Paso del modelo falso para el runtime del agente. Determinista:
  * - "/tool <nombre> {json}" en el mensaje llama esa herramienta (e2e de MCP);
+ * - "/fail credits" falla como el Gateway sin créditos (402), "/fail auth"
+ *   como una key inválida (401): e2e de lo que ve el visitante y el aviso al dueño;
  * - pedir una persona llama handoff_to_human si está activa;
  * - si debe buscar en el conocimiento, busca con el mensaje y responde con el
  *   primer pasaje citándolo ([n]);
@@ -57,6 +59,13 @@ export async function agentsAiEnabled(): Promise<boolean> {
 export function fakeAgentStep(info: FakeCallInfo): FakeStep {
   const last = info.userTexts[info.userTexts.length - 1] ?? '';
   const done = info.toolResults;
+  const fail = /\/fail\s+(credits|auth)\b/.exec(last);
+  if (fail) {
+    throw Object.assign(new Error(fail[1] === 'auth' ? 'Invalid API key' : 'Insufficient credits'), {
+      name: fail[1] === 'auth' ? 'GatewayAuthenticationError' : 'GatewayInsufficientCreditsError',
+      statusCode: fail[1] === 'auth' ? 401 : 402,
+    });
+  }
   const cmd = /\/tool\s+([A-Za-z0-9_-]+)\s*(\{[\s\S]*\})?/.exec(last);
   if (cmd && !done.some((r) => r.tool === cmd[1])) {
     let input: Record<string, unknown> = {};
