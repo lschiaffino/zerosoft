@@ -370,6 +370,7 @@ export function maskChat<
     lastSender?: string | null;
     lastDirection?: string | null;
     presence?: { name: string } | null;
+    lastReaction?: { name: string; quote: string };
   },
 >(
   viewer: GroupsViewer | null | undefined,
@@ -399,6 +400,8 @@ export function maskChat<
       : {}),
     // Quien escribe en un grupo, si solo se sabe su teléfono ("+<teléfono>").
     ...(chat.presence?.name ? { presence: { ...chat.presence, name: maskPhoneText(chat.presence.name) } } : {}),
+    // La última reacción: quién (si su nombre es un teléfono) y el texto citado, sin teléfonos.
+    ...(chat.lastReaction ? { lastReaction: { ...chat.lastReaction, name: maskPhoneText(chat.lastReaction.name), quote: maskPhoneText(chat.lastReaction.quote) } } : {}),
   };
 }
 

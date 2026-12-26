@@ -1942,6 +1942,12 @@
     "action": "Ir a la bandeja"
   },
   "wa": {
+    "reactionPreview": {
+      "me": "Reaccionaste con {emoji} a \"{text}\"",
+      "named": "{name} reaccionó con {emoji} a \"{text}\"",
+      "them": "Reaccionó con {emoji} a \"{text}\"",
+      "message": "Mensaje"
+    },
     "firstUp": {
       "title": "Lo primero",
       "subtitle": "Los tres chats que más te esperan: primero los que esperan hace más, con los VIP y las preguntas adelante.",

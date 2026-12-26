@@ -1942,6 +1942,12 @@
     "action": "Ir para a caixa"
   },
   "wa": {
+    "reactionPreview": {
+      "me": "Você reagiu com {emoji} a \"{text}\"",
+      "named": "{name} reagiu com {emoji} a \"{text}\"",
+      "them": "Reagiu com {emoji} a \"{text}\"",
+      "message": "Mensagem"
+    },
     "firstUp": {
       "title": "Primeiro",
       "subtitle": "As três conversas que mais esperam por você: primeiro as que esperam há mais tempo, com os VIP e as perguntas na frente.",
