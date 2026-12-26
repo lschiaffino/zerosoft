@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Notion',
   alsoCompared: ['Confluence'],
-  lastReviewed: '2026-12-20',
+  lastReviewed: '2026-12-26',
   areas: [
     { id: 'editing', label: { en: 'Editing', es: 'Edición', pt: 'Edição' } },
     { id: 'databases', label: { en: 'Databases', es: 'Bases de datos', pt: 'Bancos de dados' } },
@@ -58,8 +58,8 @@ const parity: ProductParity = {
       id: 'keyboard-shortcuts',
       area: 'editing',
       label: { en: 'Keyboard shortcuts for formatting and block types, and emoji by name', es: 'Atajos de teclado para formato y tipos de bloque, y emojis por nombre', pt: 'Atalhos de teclado para formatação e tipos de bloco, e emojis pelo nome' },
-      detail: { en: 'Cmd/Ctrl+B, I, U, E (code), Shift+S (strikethrough), Shift+H (highlight) and K (link); Cmd+Option+0 to 9 (Ctrl+Shift on Windows and Linux) turns the block into text, a heading, a to-do, a list, a toggle or code, and 9 creates a subpage; :name lists emoji and :name: writes one, from all the standard emoji, with names in English, Spanish and Portuguese. No skin tone choice, which Notion has', es: 'Cmd/Ctrl+B, I, U, E (código), Shift+S (tachado), Shift+H (resaltado) y K (link); Cmd+Opción+0 a 9 (Ctrl+Shift en Windows y Linux) convierte el bloque en texto, un título, un to-do, una lista, un toggle o código, y el 9 crea una subpágina; :nombre lista emojis y :nombre: escribe uno, de todos los emojis estándar, con nombres en español, inglés y portugués. Sin elegir el tono de piel, que Notion sí tiene', pt: 'Cmd/Ctrl+B, I, U, E (código), Shift+S (riscado), Shift+H (destaque) e K (link); Cmd+Option+0 a 9 (Ctrl+Shift no Windows e no Linux) converte o bloco em texto, um título, um to-do, uma lista, um toggle ou código, e o 9 cria uma subpágina; :nome lista emojis e :nome: escreve um, de todos os emojis padrão, com nomes em português, espanhol e inglês. Sem escolher o tom de pele, que o Notion tem' },
-      status: 'partial',
+      detail: { en: 'Cmd/Ctrl+B, I, U, E (code), Shift+S (strikethrough), Shift+H (highlight) and K (link); Cmd+Option+0 to 9 (Ctrl+Shift on Windows and Linux) turns the block into text, a heading, a to-do, a list, a toggle or code, and 9 creates a subpage; :name lists emoji and :name: writes one, from all the standard emoji, with names in English, Spanish and Portuguese. Hands and people take the skin tone chosen in the icon picker, remembered in the browser', es: 'Cmd/Ctrl+B, I, U, E (código), Shift+S (tachado), Shift+H (resaltado) y K (link); Cmd+Opción+0 a 9 (Ctrl+Shift en Windows y Linux) convierte el bloque en texto, un título, un to-do, una lista, un toggle o código, y el 9 crea una subpágina; :nombre lista emojis y :nombre: escribe uno, de todos los emojis estándar, con nombres en español, inglés y portugués. Las manos y personas salen con el tono de piel elegido en el selector de íconos, que se recuerda en el navegador', pt: 'Cmd/Ctrl+B, I, U, E (código), Shift+S (riscado), Shift+H (destaque) e K (link); Cmd+Option+0 a 9 (Ctrl+Shift no Windows e no Linux) converte o bloco em texto, um título, um to-do, uma lista, um toggle ou código, e o 9 cria uma subpágina; :nome lista emojis e :nome: escreve um, de todos os emojis padrão, com nomes em português, espanhol e inglês. Mãos e pessoas saem com o tom de pele escolhido no seletor de ícones, lembrado no navegador' },
+      status: 'have',
       competitorHas: true,
     },
     {

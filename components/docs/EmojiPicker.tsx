@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { emojiMatches } from '@/lib/emoji-names';
 import { emojiKeywordsMatch, type EmojiGroup, type EmojiGroupKey } from '@/lib/emoji-all';
 import { loadDocsEmoji } from '@/lib/docs-emoji';
+import { onSkinToneChange, readSkinTone, SKIN_TONE_SAMPLE, SKIN_TONES, withSkinTone, writeSkinTone, type SkinTone } from '@/lib/emoji-skin';
 
 interface EmojiPickerProps {
   value: string;
@@ -70,6 +71,23 @@ export default function EmojiPicker({ value, onChange, onRemove, triggerClassNam
   const bodyRef = useRef<HTMLDivElement>(null);
   // Todos los emojis: se piden al abrir por primera vez. Mientras llegan se ven los de siempre.
   const [all, setAll] = useState<EmojiGroup[] | null>(null);
+  // Tono de piel elegido (se guarda en este navegador) y si la fila de tonos está abierta.
+  const [tone, setTone] = useState<SkinTone>(0);
+  const [toneOpen, setToneOpen] = useState(false);
+  const toneBtnRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) {
+      setToneOpen(false);
+      return;
+    }
+    setTone(readSkinTone());
+    return onSkinToneChange(setTone);
+  }, [open]);
+  const pickTone = (next: SkinTone) => {
+    writeSkinTone(next);
+    setToneOpen(false);
+    toneBtnRef.current?.focus();
+  };
   useEffect(() => {
     if (!open || all) return;
     let alive = true;
@@ -94,11 +112,20 @@ export default function EmojiPicker({ value, onChange, onRemove, triggerClassNam
   useEffect(() => {
     if (!open) return;
     const onClick = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+      if (!wrapRef.current?.contains(e.target as Node)) {
+        setOpen(false);
+        setToneOpen(false);
+      }
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
+        // Con la fila de tonos abierta, Esc cierra solo esa fila.
+        if (toneOpen) {
+          setToneOpen(false);
+          toneBtnRef.current?.focus();
+          return;
+        }
         setOpen(false);
         // Focus was auto-moved into the popover search; give it back to the trigger.
         triggerRef.current?.focus();
@@ -110,7 +137,7 @@ export default function EmojiPicker({ value, onChange, onRemove, triggerClassNam
       document.removeEventListener('click', onClick);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, toneOpen]);
 
   const filtered = useMemo(() => {
     if (!query.trim()) return categories;
@@ -163,7 +190,7 @@ export default function EmojiPicker({ value, onChange, onRemove, triggerClassNam
                 e.preventDefault();
                 const first = query.trim() ? filtered[0]?.emojis[0] : undefined;
                 if (!first) return;
-                onChange(first);
+                onChange(withSkinTone(first, tone));
                 setOpen(false);
                 setQuery('');
                 triggerRef.current?.focus();
@@ -192,6 +219,20 @@ export default function EmojiPicker({ value, onChange, onRemove, triggerClassNam
                 />
               </>
             )}
+            {all && (
+              <button
+                type="button"
+                ref={toneBtnRef}
+                className="emoji-picker-tone-btn"
+                aria-label={`${t('emoji.skinTone')}: ${t(`emoji.tones.${tone}`)}`}
+                title={t('emoji.skinTone')}
+                aria-expanded={toneOpen}
+                data-testid="emoji-skin-tone"
+                onClick={() => setToneOpen((v) => !v)}
+              >
+                <span aria-hidden="true">{SKIN_TONE_SAMPLE[tone]}</span>
+              </button>
+            )}
             {onRemove && value && (
               <button
                 type="button"
@@ -206,6 +247,26 @@ export default function EmojiPicker({ value, onChange, onRemove, triggerClassNam
               </button>
             )}
           </div>
+          {all && toneOpen && (
+            <div className="emoji-picker-tones" role="radiogroup" aria-label={t('emoji.skinTone')}>
+              {SKIN_TONES.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={n === tone}
+                  className={`emoji-picker-tone${n === tone ? ' sel' : ''}`}
+                  aria-label={t(`emoji.tones.${n}`)}
+                  title={t(`emoji.tones.${n}`)}
+                  data-testid={`emoji-tone-${n}`}
+                  autoFocus={n === tone}
+                  onClick={() => pickTone(n)}
+                >
+                  <span aria-hidden="true">{SKIN_TONE_SAMPLE[n]}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {all && !query.trim() && (
             <div className="emoji-picker-groups" role="toolbar" aria-label={t('emoji.groups')}>
               {all.map((g) => (
@@ -228,21 +289,25 @@ export default function EmojiPicker({ value, onChange, onRemove, triggerClassNam
               <div key={cat.key} className="emoji-picker-category" data-emoji-group={cat.key}>
                 <span className="emoji-picker-cat-name">{t(`emoji.categories.${cat.key}`)}</span>
                 <div className="emoji-picker-grid">
-                  {cat.emojis.map((emoji) => (
-                    <button
-                      key={emoji}
-                      type="button"
-                      className={`emoji-picker-item${emoji === value ? ' sel' : ''}`}
-                      aria-pressed={emoji === value}
-                      onClick={() => {
-                        onChange(emoji);
-                        setOpen(false);
-                        setQuery('');
-                      }}
-                    >
-                      {emoji}
-                    </button>
-                  ))}
+                  {cat.emojis.map((base) => {
+                    // Las manos y personas se ven (y se eligen) con el tono de piel elegido.
+                    const emoji = withSkinTone(base, tone);
+                    return (
+                      <button
+                        key={base}
+                        type="button"
+                        className={`emoji-picker-item${emoji === value ? ' sel' : ''}`}
+                        aria-pressed={emoji === value}
+                        onClick={() => {
+                          onChange(emoji);
+                          setOpen(false);
+                          setQuery('');
+                        }}
+                      >
+                        {emoji}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ))}
