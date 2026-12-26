@@ -1411,8 +1411,25 @@
 }
 .emoji-picker-top { display: flex; gap: 6px; }
 .emoji-picker-search { flex: 1; min-width: 0; }
-.emoji-picker-body { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
-.emoji-picker-category { display: flex; flex-direction: column; gap: 6px; }
+.emoji-picker-body { position: relative; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.emoji-picker-category { display: flex; flex-direction: column; gap: 6px; flex: none; }
+/* Atajos a cada grupo: una fila que se desplaza de costado dentro del selector si no entra. */
+.emoji-picker-groups { display: flex; gap: 2px; flex: none; overflow-x: auto; scrollbar-width: none; }
+.emoji-picker-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.emoji-picker-group:hover { background: var(--brand-enamel); }
+.emoji-picker-group:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .emoji-picker-cat-name { font-size: 0.75rem; font-weight: 600; color: var(--brand-gray-2); }
 .emoji-picker-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
 .emoji-picker-item {
@@ -1432,6 +1449,12 @@
 .emoji-picker-item.sel { box-shadow: inset 0 0 0 1px var(--ink); }
 .emoji-picker-item:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .emoji-picker-empty { padding: 10px; font-size: 0.8125rem; color: var(--brand-gray-2); text-align: center; }
+/* En pantallas táctiles cada emoji y cada atajo miden 40 px o más: el selector se ensancha y lleva 7 por fila. */
+@media (hover: none) {
+  .emoji-picker-popover { width: min(340px, calc(100vw - 16px)); }
+  .emoji-picker-grid { grid-template-columns: repeat(7, 1fr); }
+  .emoji-picker-group { flex-basis: 40px; height: 40px; }
+}
 
 /* ---------- 8. Panel lateral: comentarios y versiones ---------- */
 

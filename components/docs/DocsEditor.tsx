@@ -144,6 +144,7 @@ import DbRowPanel, { type DbRowPanelMode } from './database/DbRowPanel';
 import { rememberUploadPreview, rememberUploadSize, uploadPreview } from './DocsEditorImage';
 import DocsEditorPlugins, { type DocsPluginApi, type DocsPluginHandle } from './DocsEditorPlugins';
 import EmojiShortcodePopover from './EmojiShortcodePopover';
+import { loadDocsEmoji } from '@/lib/docs-emoji';
 import { emojiSuggestions, matchEmojiQuery, matchEmojiShortcode, TURN_INTO_KEYS, turnIntoDigit, turnIntoShortcut } from '@/lib/docs-shortcuts';
 
 /** Lo que el servidor fusionó (una automatización, una base, otra pestaña): se suma a lo que hay en pantalla. */
@@ -3192,6 +3193,8 @@ export default function DocsEditor({
         closeSlash();
         return;
       }
+      // Con el primer `:` se pide el conjunto completo de emojis (una vez): para cuando hay dos letras, ya está.
+      if (!isCode && beforeCaret.endsWith(':')) void loadDocsEmoji().catch(() => {});
       const emojiQuery = !isCode ? matchEmojiQuery(beforeCaret) : null;
       if (emojiQuery && emojiSuggestions(emojiQuery.query, 1).length > 0) {
         setEmojiPick({ index, query: emojiQuery.query, start: emojiQuery.start, end: caret });
