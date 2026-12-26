@@ -74,7 +74,7 @@ describe('borradores de email del CRM', () => {
 
   it('el esquema acepta un borrador a medias y pone los mismos topes que el envío', () => {
     expect(emailDraftSchema.safeParse({ recordType: 'deal', recordId: 'd1', subject: 'Solo asunto' }).success).toBe(true);
-    expect(emailDraftSchema.safeParse({ recordType: 'ticket', recordId: 't1', subject: 'x' }).success).toBe(false);
+    expect(emailDraftSchema.safeParse({ recordType: 'lead', recordId: 't1', subject: 'x' }).success).toBe(false);
     expect(emailDraftSchema.safeParse({ recordType: 'deal', recordId: 'd1', body: 'x'.repeat(20001) }).success).toBe(false);
     expect(emailDraftSchema.safeParse({ recordType: 'deal', recordId: 'd1', attachments: Array.from({ length: 11 }, (_, i) => `f${i}`) }).success).toBe(false);
   });

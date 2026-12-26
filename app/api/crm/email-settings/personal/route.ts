@@ -4,13 +4,15 @@ import { personalEmailSettingsSchema } from '@/lib/crm-email-schema';
 import { getPersonalNeverLog, NEVER_LOG_MAX, normalizeNeverLog, setPersonalNeverLog } from '@/lib/crm-email-never-log';
 import { getEmailSignatureParts, normalizeSignature, setEmailSignature, SIGNATURE_MAX } from '@/lib/crm-email-signature';
 import { invalidBody, unauthorized } from '@/lib/crm-http';
+import { keepOwnSignatureImages, pruneSignatureImages } from '@/lib/crm-email-signature-image';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
  * Lo tuyo en este workspace: tu lista "Nunca registrar" (se suma a la del workspace para tus emails: Gmail, Outlook,
- * extensión, BCC) y tu firma de email (va al final de los emails que mandás desde una ficha).
+ * extensión, BCC) y tu firma de email (va al final de los emails que mandás desde una ficha). La firma con formato
+ * puede llevar una imagen subida con POST /api/crm/email-settings/personal/image.
  */
 export async function GET() {
   const user = await getCurrentUser();
@@ -46,8 +48,12 @@ export async function PATCH(req: NextRequest) {
   }
   if (parsed.data.signature !== undefined) {
     const format = parsed.data.signatureFormat === 'md' ? 'md' : 'text';
-    out.signature = await setEmailSignature(user.id, me, parsed.data.signature, format);
+    // Con formato puede llevar una imagen (un logo): solo las que la persona subió para su firma; el resto queda como texto.
+    const body = format === 'md' ? await keepOwnSignatureImages(user.id, me, parsed.data.signature) : parsed.data.signature;
+    out.signature = await setEmailSignature(user.id, me, body, format);
     out.signatureFormat = format;
+    // Las imágenes de firma que ya no se usan se borran (best effort).
+    await pruneSignatureImages(user.id, me, format === 'md' ? out.signature : '').catch(() => undefined);
   }
   return NextResponse.json(out);
 }

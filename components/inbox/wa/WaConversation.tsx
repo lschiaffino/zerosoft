@@ -11,6 +11,7 @@ import { useRouter } from '@/i18n/navigation';
 import type { FolderDto, MessageDto, ScheduledDto, SnippetDto, ThreadDto, WaDetailsDto } from '@/lib/inbox/types';
 import { useScrollAnchor } from '@/components/ui/useScrollAnchor';
 import { atBottom as isAtBottom } from '@/lib/scroll-anchor';
+import { PhoneActionsProvider, type PhoneActions } from '@/components/groups/wa/PhoneLink';
 import Avatar from '@/components/groups/wa/Avatar';
 import { useNamedLidMembers } from '@/components/groups/wa/useNamedLidMembers';
 import RichText from '@/components/groups/wa/RichText';
@@ -163,7 +164,7 @@ const WaConversation = forwardRef<
     /** Abrir otro chat de Inbox (el 1:1 de alguien del grupo, un grupo en común). */
     onOpenThread?: (id: string) => void;
     /** Abrir (o crear) el chat 1:1 con un teléfono. */
-    onStartChat?: (phone: string) => Promise<void>;
+    onStartChat?: (phone: string, accountId?: string) => Promise<void>;
     /** "Mensaje a <persona>" o "Responder en privado" (con la cita) desde un grupo. */
     onMessagePerson?: (phone: string, threadId: string | null, quote?: { message: MessageDto; chat: { id: string; title: string } }) => Promise<void>;
     /** Respuesta en privado pendiente: si es para este chat, se abre respondiendo al mensaje del grupo. */
@@ -1494,10 +1495,16 @@ const WaConversation = forwardRef<
   ) : null;
 
   const targets = props.threads.filter((x) => x.channel === 'whatsapp' && x.id !== thread.id).slice(0, 50);
+  // Un teléfono escrito en un mensaje (groups/wa/PhoneLink.tsx): "Chatear con" abre su chat 1:1 en la cuenta de este chat.
+  const phoneActions: PhoneActions = {
+    chatWith: props.onStartChat ? (phone) => props.onStartChat?.(phone, thread.accountId) : undefined,
+    onCopied: () => props.onToast(gw('phoneCopied')),
+  };
 
   return (
+    <PhoneActionsProvider value={phoneActions}>
     <section
-      className={`gr-thread wa-thread ib-wa-thread${dragging ? ' is-dragging' : ''}`}
+      className={`gr-thread wa-thread ib-wa-thread${dragging ? ' is-dragging' : ''}${searchOpen ? ' has-search' : ''}`}
       aria-label={name}
       onDragEnter={(e) => {
         if (!connected || readOnly || !hasFiles(e.dataTransfer)) return;
@@ -1983,6 +1990,7 @@ const WaConversation = forwardRef<
         />
       )}
     </section>
+    </PhoneActionsProvider>
   );
 });
 

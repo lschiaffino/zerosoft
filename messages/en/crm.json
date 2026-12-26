@@ -1264,7 +1264,7 @@
     "criteria": {
       "title": "Enrollment criteria",
       "entity": "Records",
-      "hint": "A record enrolls when it meets every criterion below. It is checked each time the record is created, one of its properties changes, or it joins or leaves a static list.",
+      "hint": "A record enrolls when it meets every criterion below. It is checked each time the record is created, one of its properties changes, or it joins or leaves a static list, and also when its contact or company changes a property in the criteria.",
       "none": "Add at least one criterion. Records that meet all of them enroll.",
       "filtersHint": "A record enrolls when it meets every criterion.",
       "add": "Add criterion",
@@ -1649,7 +1649,11 @@
     "signatureDesc": "Your sign-off for emails you send from a contact, company, deal or ticket. Each person has their own. You can leave it out of a single email from the composer.",
     "signatureLabel": "Your signature",
     "signaturePlaceholder": "Your name\nYour role, your company\nYour phone",
-    "signatureHelp": "Bold, italics and links with text. Each line goes right under the one before. Sequences and workflow emails do not add it.",
+    "signatureHelp": "Bold, italics, links with text and an image such as your logo (PNG, JPG, GIF or WebP, up to 1 MB). Each line goes right under the one before. Sequences and workflow emails do not add it.",
+    "signatureImageAdd": "Add image",
+    "signatureImageUploading": "Uploading…",
+    "signatureImageTooLarge": "The image can weigh up to 1 MB.",
+    "signatureImageType": "Use a PNG, JPG, GIF or WebP image.",
     "signatureTooLong": "The signature can have up to {max} characters."
   },
   "importP": {
@@ -1921,7 +1925,7 @@
     "attachment_not_found": "One of the attached files is no longer in this record. Remove it and attach it again.",
     "attachment_unavailable": "One of the attached files could not be read. Try again.",
     "too_many_contacts": "This ticket already has the most contacts it can have (50).",
-    "ticket_email_unsupported": "Emails from a ticket cannot be scheduled or carry attachments yet. Send it now, without files."
+    "too_many_companies": "This ticket already has the most companies it can have (50)."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -4126,7 +4130,8 @@
       "defaultName": "Support",
       "all": "All pipelines"
     },
-    "hiddenContacts": "{count, plural, one {And # contact you cannot see.} other {And # contacts you cannot see.}}"
+    "hiddenContacts": "{count, plural, one {And # contact you cannot see.} other {And # contacts you cannot see.}}",
+    "hiddenCompanies": "{count, plural, one {And # company you cannot see.} other {And # companies you cannot see.}}"
   },
   "fieldPerms": {
     "title": "Field permissions",

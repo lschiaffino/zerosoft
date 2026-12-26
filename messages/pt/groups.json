@@ -2360,6 +2360,7 @@
     "openNewWindow": "Abrir em outra janela",
     "contactInfo": "Dados do contato",
     "copyPhone": "Copiar número",
+    "phoneChat": "Conversar com {phone}",
     "phoneCopied": "Número copiado",
     "groupInfo": "Dados do grupo",
     "exportChat": "Exportar conversa",
