@@ -23,7 +23,7 @@
  */
 import { isSessionId } from './chat';
 import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, GEMINI_FMT_SCRIPT, REPO_DIR, RESTORE_SCRIPT, runScript, SETUP_SCRIPT, TOOLS_DIR } from './runner-scripts';
-import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, WS_LIMITS, cleanFiles, cleanUsage, codexUsage, geminiUsage, isPreviewPort, modelFor, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState, type WorkspacePreview, WS_CLI, isWsCli, type WsAgent } from './types';
+import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, WS_LIMITS, cleanFiles, cleanUsage, codexUsage, geminiUsage, isPreviewPort, modelFor, PREVIEW_GATE_PORT, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState, WS_CLI, isWsCli, type WsAgent } from './types';
 
 type SandboxModule = typeof import('@vercel/sandbox');
 type SandboxInstance = Awaited<ReturnType<SandboxModule['Sandbox']['get']>>;
@@ -759,50 +759,154 @@ export async function stopWorkspaceVm(sandboxName: string): Promise<void> {
   }
 }
 
-/** El puerto que muestra la vista previa de cada VM de prueba (en memoria, como las rutas de una VM de verdad). */
+/** El puerto que muestra la vista previa de cada VM de prueba (en memoria, como el portero de una VM de verdad). */
 const fakePreviews = ((globalThis as unknown as { __crewFakePreviews?: Map<string, number> }).__crewFakePreviews ??= new Map());
 
-function fakePreviewUrl(port: number): string {
-  const html = `<!doctype html><meta charset="utf-8"><title>Preview</title><body style="font:16px system-ui;margin:24px"><h1>Preview on port ${port}</h1><p>Test runner</p></body>`;
-  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+/** El puerto de la vista previa de una VM de prueba (para el proxy en modo de prueba). */
+export function fakePreviewPort(sandboxName: string): number | null {
+  return fakePreviews.get(sandboxName) ?? null;
+}
+
+/** Dirección del portero de cada VM (la de la plataforma, *.vercel.run), por instancia: pedirla a la API cuesta. */
+const gateDomains = new Map<string, { domain: string; until: number }>();
+const GATE_DOMAIN_TTL_MS = 5 * 60_000;
+
+async function gateStatus(domain: string, key: string): Promise<number | null> {
+  try {
+    const r = await fetch(`${domain}/__zs_gate/status`, { headers: { 'x-zs-gate': key }, signal: AbortSignal.timeout(4000), cache: 'no-store' });
+    if (!r.ok || r.headers.get('x-zs-gate') !== '1') return null;
+    const target = Number(((await r.json()) as { target?: unknown }).target);
+    return isPreviewPort(target) ? target : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Arranca (o reinicia) el portero apuntando a `port`, y lo guarda en la VM para volver a levantarlo si se detiene. */
+async function startGate(sbx: SandboxInstance, port: number): Promise<void> {
+  const { gateKey } = await import('./preview-auth');
+  const { GATE_PORT_FILE, GATE_SCRIPT, GATE_SCRIPT_PATH, gateStopScript } = await import('./preview-gate');
+  await sbx.writeFiles([
+    { path: GATE_SCRIPT_PATH, content: Buffer.from(GATE_SCRIPT) },
+    { path: GATE_PORT_FILE, content: Buffer.from(String(port)) },
+  ]);
+  await sbx.runCommand({ cmd: 'bash', args: ['-c', gateStopScript()] });
+  await sbx.runCommand({
+    cmd: 'node',
+    args: [GATE_SCRIPT_PATH],
+    env: { CREW_GATE_KEY: gateKey(sbx.name), CREW_GATE_PORT: String(PREVIEW_GATE_PORT), CREW_GATE_TARGET: String(port) },
+    detached: true,
+  });
 }
 
 /**
- * La vista previa de un workspace: el puerto que la VM expone ahora (uno solo) y su dirección pública, o null. Sin
- * escrituras en la base: el puerto vive en la configuración de la VM.
+ * La vista previa de un workspace: el puerto del dev server que muestra ahora, o null. Sin escrituras en la base:
+ * el puerto vive en la VM (el portero y un archivo). Si la VM publica otro puerto (vistas previas de antes del
+ * portero, con link público), lo cierra.
  */
-export async function workspacePreview(sandboxName: string): Promise<WorkspacePreview | null> {
+export async function workspacePreview(sandboxName: string): Promise<{ port: number } | null> {
   if (crewFake() || sandboxName.startsWith('fake-')) {
     const port = fakePreviews.get(sandboxName);
-    return port ? { port, url: fakePreviewUrl(port) } : null;
+    return port ? { port } : null;
   }
   try {
     const sbx = await getSandbox(sandboxName);
-    const route = sbx.routes[0];
-    return route ? { port: route.port, url: sbx.domain(route.port) } : null;
-  } catch {
+    const routes = sbx.routes;
+    if (routes.some((r) => r.port !== PREVIEW_GATE_PORT)) {
+      await sbx.update({ ports: routes.some((r) => r.port === PREVIEW_GATE_PORT) ? [PREVIEW_GATE_PORT] : [] });
+    }
+    if (!routes.some((r) => r.port === PREVIEW_GATE_PORT)) return null;
+    const domain = sbx.domain(PREVIEW_GATE_PORT);
+    gateDomains.set(sandboxName, { domain, until: Date.now() + GATE_DOMAIN_TTL_MS });
+    const { gateKey } = await import('./preview-auth');
+    const live = await gateStatus(domain, gateKey(sandboxName));
+    if (live) return { port: live };
+    const port = await reviveGate(sbx);
+    return port ? { port } : null;
+  } catch (err) {
+    if (err instanceof CrewError) throw err;
     throw new CrewError('sandbox_gone', 409);
   }
 }
 
+/** El portero no contesta (la VM se detuvo y volvió): lo vuelve a levantar con el puerto guardado. */
+async function reviveGate(sbx: SandboxInstance): Promise<number | null> {
+  const { GATE_PORT_FILE } = await import('./preview-gate');
+  const read = await sbx.runCommand({ cmd: 'cat', args: [GATE_PORT_FILE] });
+  const port = Number((await read.stdout().catch(() => '')).trim());
+  if (read.exitCode !== 0 || !isPreviewPort(port)) return null;
+  await startGate(sbx, port);
+  return port;
+}
+
+const revived = new Map<string, number>();
+
 /**
- * Expone un puerto de la VM (reemplaza al que hubiera) o deja de exponer con null. La dirección es pública mientras
- * está prendida: la persona lo elige con un botón y lo apaga con otro.
+ * Para el proxy: la dirección del portero de la VM (con caché). `revive`: el portero no contestó, levantarlo de
+ * nuevo (a lo sumo una vez cada 20 segundos por VM e instancia). null si la VM ya no publica la vista previa.
  */
-export async function setWorkspacePreview(sandboxName: string, port: number | null): Promise<WorkspacePreview | null> {
+export async function previewUpstream(sandboxName: string, opts: { revive?: boolean } = {}): Promise<{ domain: string; key: string } | null> {
+  const { gateKey } = await import('./preview-auth');
+  const key = gateKey(sandboxName);
+  const now = Date.now();
+  const hit = gateDomains.get(sandboxName);
+  if (hit && hit.until > now && !opts.revive) return { domain: hit.domain, key };
+  try {
+    const sbx = await getSandbox(sandboxName);
+    if (!sbx.routes.some((r) => r.port === PREVIEW_GATE_PORT)) {
+      gateDomains.delete(sandboxName);
+      return null;
+    }
+    const domain = sbx.domain(PREVIEW_GATE_PORT);
+    gateDomains.set(sandboxName, { domain, until: now + GATE_DOMAIN_TTL_MS });
+    if (opts.revive && (revived.get(sandboxName) ?? 0) + 20_000 < now) {
+      revived.set(sandboxName, now);
+      await reviveGate(sbx);
+    }
+    return { domain, key };
+  } catch {
+    return null;
+  }
+}
+
+/** La VM sigue prendida mientras alguien mira la vista previa: a lo sumo un pedido cada 4 minutos por VM e instancia. */
+const kept = new Map<string, number>();
+export function keepPreviewVm(sandboxName: string): void {
+  const now = Date.now();
+  if ((kept.get(sandboxName) ?? 0) + 4 * 60_000 > now) return;
+  kept.set(sandboxName, now);
+  void getSandbox(sandboxName)
+    .then((sbx) => sbx.extendTimeout(5 * 60_000))
+    .catch(() => {});
+}
+
+/**
+ * Muestra un puerto de la VM en la vista previa (reemplaza al que hubiera) o la apaga con null. Lo único que se
+ * publica es el portero (PREVIEW_GATE_PORT), que sin la clave del servidor no deja pasar nada.
+ */
+export async function setWorkspacePreview(sandboxName: string, port: number | null): Promise<{ port: number } | null> {
   if (port !== null && !isPreviewPort(port)) throw new CrewError('invalid_input', 400);
   if (crewFake() || sandboxName.startsWith('fake-')) {
     if (port === null) fakePreviews.delete(sandboxName);
     else fakePreviews.set(sandboxName, port);
     return workspacePreview(sandboxName);
   }
+  gateDomains.delete(sandboxName);
   try {
     const sbx = await getSandbox(sandboxName);
-    await sbx.update({ ports: port === null ? [] : [port] });
-  } catch {
+    if (port === null) {
+      const { GATE_PORT_FILE, gateStopScript } = await import('./preview-gate');
+      await sbx.update({ ports: [] });
+      await sbx.runCommand({ cmd: 'bash', args: ['-c', `${gateStopScript().replace(/exit 0\n$/, '')}rm -f ${GATE_PORT_FILE}\nexit 0\n`] });
+      return null;
+    }
+    await startGate(sbx, port);
+    await sbx.update({ ports: [PREVIEW_GATE_PORT] });
+  } catch (err) {
+    if (err instanceof CrewError) throw err;
     throw new CrewError('sandbox_gone', 409);
   }
-  return port === null ? null : workspacePreview(sandboxName);
+  return { port };
 }
 
 /** Borra la VM de un workspace y sus instantáneas. Nunca falla. */

@@ -182,6 +182,8 @@ export default defineConfig({
       FLEET_REALTIME: 'poll',
       // Crew: corredor de agentes falso (lib/crew/runner.ts): sin VM ni modelo, deja un cambio en README.md.
       CREW_RUNNER_FAKE: '1',
+      // Crew: la vista previa privada sale por otro host (lib/crew/preview-host.ts); *.localhost es loopback en Chromium.
+      CREW_PREVIEW_HOST: `crew-preview.localhost:${PORT}`,
       CALLS_AI_FAKE: '1',
       // Voice → Notion sin salir a internet (lib/voice-send.ts).
       VOICE_NOTION_FAKE: '1',
