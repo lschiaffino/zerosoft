@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-25',
+  lastReviewed: '2026-12-26',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -635,6 +635,13 @@ const parity: ProductParity = {
         'Com @ em um grupo aparece primeiro Todos: escreve @todos (@all em inglês, as duas palavras valem) e cada membro do grupo recebe o aviso, também na legenda de uma foto, um vídeo ou um documento e em uma mensagem agendada. Testado com o provedor falso; falta testar com WhatsApp real',
       ],
     }),
+    row('wa-mention-jump', 'whatsapp', ['Jump to unread mentions in a group (@)', 'Ir a las menciones sin leer de un grupo (@)', 'Ir para as menções não lidas de um grupo (@)'], 'partial', {
+      detail: [
+        'Like WhatsApp: when a group has unread messages that mention you (or the line) or reply to one of your messages, an @ above the button to go to the latest message takes you to each one, oldest first, and marks it; the number on it says how many are left. A mention you scroll past, reaching the end of the chat or sending a message clears them. Tested with the fake provider; not yet tried with real WhatsApp',
+        'Como WhatsApp: cuando un grupo tiene sin leer mensajes que te mencionan (o a la línea) o responden a uno tuyo, una @ arriba del botón para ir al último mensaje lleva a cada uno, del más viejo al más nuevo, y lo marca; el número dice cuántos quedan. Una mención que pasa por la pantalla, llegar al final del chat o mandar un mensaje las da por leídas. Probado con el proveedor falso; falta probarlo con WhatsApp real',
+        'Como no WhatsApp: quando um grupo tem mensagens não lidas que mencionam você (ou a linha) ou respondem a uma mensagem sua, um @ acima do botão de ir para a última mensagem leva a cada uma, da mais antiga para a mais nova, e a destaca; o número diz quantas faltam. Uma menção que passa pela tela, chegar ao fim da conversa ou enviar uma mensagem as dá por lidas. Testado com o provedor falso; falta testar com WhatsApp real',
+      ],
+    }),
     row('wa-link-previews', 'whatsapp', ['Link previews', 'Vista previa de links', 'Prévia de links'], 'partial', {
       detail: [
         'Like WhatsApp: a large image on top for pages with a big image, a small thumbnail for logos, text only without an image, with the domain and the site icon. Read on our server (never from the browser) and cached for a week. While typing, the preview shows above the field and can be removed before sending. Large, compact or off in Display. A WhatsApp group invite gets its own card (round group photo, name, Join group with a confirmation, Open in WhatsApp). Tested with the fake reader and provider; not yet tried with real WhatsApp. A link in a message wraps like WhatsApp: when it fits on a line it moves whole to the next one, and only a link longer than the bubble is cut. A phone number written in a message is a link, as on WhatsApp Web: Chat with opens its chat on the same WhatsApp account and Copy number copies it.',
@@ -649,11 +656,11 @@ const parity: ProductParity = {
         'Tamanho do texto, densidade da lista, tamanho de fotos e vídeos, prévia de links, largura das mensagens, fundo (com desenho ou liso, em uma de nove cores como o WhatsApp Web, com um tom claro e um escuro) e fotos de quem escreve nos grupos. Uma prévia ao vivo (lista de conversas e uma conversa de grupo) mostra cada opção ao escolher. Abre pelo menu de qualquer conversa ou pelas configurações, e vale também para o Lines. A conversa segue o aspecto escolhido em Configurações › Aparência (Atual, Linhas, Clássico, Líquido ou Retrô), no modo claro e escuro: lista, balões, painéis, painel de emojis e menus.',
       ],
     }),
-    row('wa-voice-notes', 'whatsapp', ['Voice notes: speed, waveform, resume', 'Notas de voz: velocidad, forma de onda, seguir', 'Notas de voz: velocidade, forma de onda, continuar'], 'have', {
+    row('wa-voice-notes', 'whatsapp', ['Voice notes: speed, waveform, resume, play in a row', 'Notas de voz: velocidad, forma de onda, seguir, una detrás de otra', 'Notas de voz: velocidade, forma de onda, continuar, uma depois da outra'], 'have', {
       detail: [
-        '1×, 1.5× and 2× (the choice is kept), the waveform WhatsApp sends, and an audio resumes where you left it in this browser',
-        '1×, 1,5× y 2× (queda elegida), la forma de onda que manda WhatsApp, y un audio sigue donde lo dejaste en este navegador',
-        '1×, 1,5× e 2× (a escolha fica), a forma de onda que o WhatsApp envia, e um áudio continua de onde você parou neste navegador',
+        '1×, 1.5× and 2× (the choice is kept and applies to every voice note), the waveform WhatsApp sends, and an audio resumes where you left it in this browser. Voice notes in a row play one after another until a message of another kind, as on WhatsApp. Tested with the fake provider',
+        '1×, 1,5× y 2× (queda elegida y vale para todas las notas de voz), la forma de onda que manda WhatsApp, y un audio sigue donde lo dejaste en este navegador. Las notas de voz seguidas suenan una detrás de otra hasta un mensaje de otro tipo, como en WhatsApp. Probado con el proveedor falso',
+        '1×, 1,5× e 2× (a escolha fica e vale para todas as mensagens de voz), a forma de onda que o WhatsApp envia, e um áudio continua de onde você parou neste navegador. Mensagens de voz seguidas tocam uma depois da outra até uma mensagem de outro tipo, como no WhatsApp. Testado com o provedor simulado',
       ],
     }),
     row('wa-transcripts', 'whatsapp', ['Audio transcription and summary', 'Transcripción y resumen de audios', 'Transcrição e resumo de áudios'], 'better', {

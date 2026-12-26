@@ -19,6 +19,7 @@ import { completeCycle, createIssueActivity, getIssue, nextCycle, updateIssue } 
 import { createIssueStatusChangedNotifications } from './notifications';
 import { listIssueSubscriberIds } from './track-subscriptions';
 import { monthsAgo } from './track-planning-core';
+import { purgeExpiredIssues } from './track-trash';
 
 export interface HousekeepingProject extends TrackProjectRow {
   auto_close_months: number;
@@ -28,6 +29,8 @@ export interface HousekeepingProject extends TrackProjectRow {
 }
 
 export interface HousekeepingResult {
+  /** Issues que cumplieron 30 días en "Borrados hace poco" y se fueron del todo. */
+  purged: number;
   closed: number;
   archived: number;
   cyclesCompleted: number;
@@ -56,7 +59,7 @@ export async function staleIssueIds(project: HousekeepingProject, now: Date, lim
   const today = now.toISOString().slice(0, 10);
   const rows = (await getDb()
     .prepare(
-      `SELECT i.id FROM track_issues i JOIN track_statuses s ON s.id = i.status_id
+      `SELECT i.id FROM track_issues_live i JOIN track_statuses s ON s.id = i.status_id
        WHERE i.project_id = ? AND i.triage = 0 AND i.archived_at IS NULL
          AND s.category IN ('backlog', 'todo') AND i.updated_at < ?
          AND (i.cycle_id IS NULL OR i.cycle_id NOT IN (
@@ -110,7 +113,7 @@ export async function autoArchiveIssues(project: HousekeepingProject, now: Date)
   const res = await getDb()
     .prepare(
       `UPDATE track_issues SET archived_at = ? WHERE id IN (
-         SELECT i.id FROM track_issues i JOIN track_statuses s ON s.id = i.status_id
+         SELECT i.id FROM track_issues_live i JOIN track_statuses s ON s.id = i.status_id
          WHERE i.project_id = ? AND i.archived_at IS NULL AND s.category IN ('done', 'cancelled') AND i.updated_at < ?
          LIMIT ?)`,
     )
@@ -153,12 +156,14 @@ export async function runHousekeeping(opts: { now?: Date; limit?: number } = {})
       `SELECT * FROM track_projects WHERE status = 'active' AND (housekeeping_day IS NULL OR housekeeping_day != ?) LIMIT ?`,
     )
     .all(day, Math.min(Math.max(opts.limit ?? 200, 1), 1000))) as HousekeepingProject[];
-  const total = { closed: 0, archived: 0, cyclesCompleted: 0, rolledOver: 0, projects: 0 };
+  const total = { closed: 0, archived: 0, cyclesCompleted: 0, rolledOver: 0, projects: 0, purged: 0 };
+  let claimedAny = false;
   for (const project of rows) {
     const claimed = await db
       .prepare('UPDATE track_projects SET housekeeping_day = ? WHERE id = ? AND (housekeeping_day IS NULL OR housekeeping_day != ?)')
       .run(day, project.id, day);
     if (!claimed.changes) continue;
+    claimedAny = true;
     try {
       total.closed += await autoCloseIssues(project, now);
       total.archived += await autoArchiveIssues(project, now);
@@ -173,6 +178,9 @@ export async function runHousekeeping(opts: { now?: Date; limit?: number } = {})
       // Un proyecto con error no frena al resto; mañana se reintenta.
     }
   }
+  // "Borrados hace poco": lo que cumplió 30 días se va del todo. Va con el housekeeping del día (solo la corrida
+  // que tomó algún team), no en cada tick: las demás corridas del día no leen ni escriben nada por esto.
+  if (claimedAny) total.purged = await purgeExpiredIssues(now).catch(() => 0);
   return total;
 }
 
@@ -226,11 +234,11 @@ export interface ArchivedIssue {
 export async function listArchivedIssues(projectId: string, limit = 200): Promise<{ rows: ArchivedIssue[]; total: number }> {
   const db = getDb();
   const total = ((await db
-    .prepare('SELECT COUNT(*) AS c FROM track_issues WHERE project_id = ? AND archived_at IS NOT NULL')
+    .prepare('SELECT COUNT(*) AS c FROM track_issues_live WHERE project_id = ? AND archived_at IS NOT NULL')
     .get(projectId)) as { c: number }).c;
   const rows = (await db
     .prepare(
-      `SELECT i.id, i.identifier, i.title, s.name AS status_name, i.archived_at FROM track_issues i
+      `SELECT i.id, i.identifier, i.title, s.name AS status_name, i.archived_at FROM track_issues_live i
        LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE i.project_id = ? AND i.archived_at IS NOT NULL ORDER BY i.archived_at DESC LIMIT ?`,
     )

@@ -8,11 +8,13 @@ import type { LineGroupDto, PersonLineAccess } from '@/lib/groups-line-groups';
 import PersonPicker from './PersonPicker';
 import LineDot from './LineDot';
 import { Modal, api, useErrorText } from './ui';
+import { lineLabelText } from '@/lib/line-label';
 
 type Team = { id: string; name: string };
 type Line = Pick<NumberDto, 'id' | 'name' | 'phone' | 'color' | 'visibility' | 'ownerId' | 'groupId'>;
 
-const lineLabel = (n: Pick<NumberDto, 'name' | 'phone'>) => n.name || (n.phone ? `+${n.phone}` : '');
+// Como en el selector de la bandeja (lib/line-label.ts).
+const lineLabel = (n: Pick<NumberDto, 'name' | 'phone'>) => lineLabelText({ ...n, status: 'connected' });
 const toggled = (set: Set<string>, id: string) => {
   const next = new Set(set);
   if (next.has(id)) next.delete(id);

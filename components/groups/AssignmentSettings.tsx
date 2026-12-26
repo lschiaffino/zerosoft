@@ -7,6 +7,7 @@ import type { GroupsPerson, LabelDto } from '@/lib/groups';
 import type { AssignRuleDto, TeamDto } from '@/lib/groups-inbox';
 import type { Presence } from '@/lib/groups-inbox-rules';
 import { Modal, api, useErrorText, useToast } from './ui';
+import { useLineLabel } from './useLineLabel';
 
 interface NumberLite {
   id: string;
@@ -54,6 +55,8 @@ const emptyRule = (teams: TeamDto[]): RuleDraft => ({
  */
 export default function AssignmentSettings(props: Props) {
   const t = useTranslations('groups');
+  // Los nombres de las líneas como en el selector de la bandeja (lib/line-label.ts).
+  const lineText = useLineLabel();
   const errText = useErrorText();
   const [toast, showToast] = useToast();
   const [teams, setTeams] = useState(props.teams);
@@ -135,7 +138,10 @@ export default function AssignmentSettings(props: Props) {
 
   function describe(r: AssignRuleDto): string {
     const when: string[] = [];
-    if (r.numberId) when.push(props.numbers.find((n) => n.id === r.numberId)?.name ?? '');
+    if (r.numberId) {
+      const n = props.numbers.find((x) => x.id === r.numberId);
+      when.push(n ? lineText({ ...n, status: 'connected' }) : '');
+    }
     if (r.labelId) when.push(props.labels.find((l) => l.id === r.labelId)?.name ?? '');
     if (r.kind) when.push(t(r.kind === 'group' ? 'assign.kindGroups' : 'assign.kindDms'));
     const who = r.teamId ? teams.find((x) => x.id === r.teamId)?.name ?? '' : r.personIds.map(personName).filter(Boolean).join(', ');
@@ -344,8 +350,7 @@ export default function AssignmentSettings(props: Props) {
                   <option value="">{t('assign.anyNumber')}</option>
                   {props.numbers.map((n) => (
                     <option key={n.id} value={n.id}>
-                      {n.name}
-                      {n.phone ? ` +${n.phone}` : ''}
+                      {lineText({ ...n, status: 'connected' })}
                     </option>
                   ))}
                 </select>

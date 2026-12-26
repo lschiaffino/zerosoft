@@ -10,6 +10,8 @@ export const AUDIT_FILTER_ACTIONS = [
   'issue.created',
   'issue.updated',
   'issue.deleted',
+  'issue.restored',
+  'issue.purged',
   'comment.created',
   'comment.updated',
   'comment.deleted',

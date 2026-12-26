@@ -7,6 +7,9 @@ import {
   renderEditorHtml,
   type RtNode,
 } from '@/lib/track-richtext';
+import { markdownToEmailHtml, emailMarkdownToText } from '@/lib/crm-email';
+import { noteMarkdownToText, sanitizeNoteMarkdown } from '@/lib/crm-note-format';
+import { renderTrackMarkdown, scanTextStyle, stripTextStyle, textStyleMark } from '@/lib/track-markdown';
 
 // HTML mínimo → árbol RtNode (lo justo para el HTML del editor y pegados simples).
 const VOID = new Set(['br', 'img', 'hr', 'input', 'meta', 'link']);
@@ -173,5 +176,82 @@ describe('track-richtext: markdown ↔ editor', () => {
     expect(inlineRuleFor('2 * 3 *')).toBeNull();
     expect(looksLikeMarkdown('# hola')).toBe(true);
     expect(looksLikeMarkdown('hola che')).toBe(false);
+  });
+});
+
+/** El DOM del editor para un HTML dado → markdown. */
+const toMd = (html: string) => nodesToMarkdown(parse(html));
+
+/** Color y tamaño de un tramo de texto: [texto]{color=red size=large}, con una lista corta de valores. */
+describe('color y tamaño de texto en el markdown', () => {
+  it('la marca: solo los valores de la lista, color antes que tamaño', () => {
+    expect(scanTextStyle('[Hi]{color=red} there')).toEqual({ raw: '[Hi]{color=red}', text: 'Hi', color: 'red', size: null });
+    expect(scanTextStyle('[Hi]{size=large}')).toMatchObject({ color: null, size: 'large' });
+    expect(scanTextStyle('[Hi]{color=blue size=small}')).toMatchObject({ color: 'blue', size: 'small' });
+    for (const bad of ['[Hi]{}', '[Hi]{color=#ff0000}', '[Hi]{color=red;background:url(x)}', '[Hi]{size=40px}', '[Hi]{style=x}', '[Hi]{size=large color=red}', '[]{color=red}', '[a\nb]{color=red}']) {
+      expect(scanTextStyle(bad), bad).toBeNull();
+    }
+    expect(textStyleMark('Hi', 'red', 'large')).toBe('[Hi]{color=red size=large}');
+    expect(textStyleMark('Hi', 'pink', '40px')).toBe('Hi');
+    expect(textStyleMark('Hi', null, 'small')).toBe('[Hi]{size=small}');
+  });
+
+  it('la lectura la muestra con clases (nunca un estilo libre) y con el formato de adentro', () => {
+    const html = renderTrackMarkdown('Total: [**$1,200** due]{color=red size=large} today');
+    expect(html).toContain('<span class="md-color-red md-size-large" data-color="red" data-size="large"><strong>$1,200</strong> due</span>');
+    expect(html).not.toContain('style=');
+    // Un link adentro de un tramo con color.
+    expect(renderTrackMarkdown('[see [the plan](https://example.com/p)]{color=blue}')).toContain('<span class="md-color-blue" data-color="blue">see <a href="https://example.com/p"');
+    // Lo que no es de la lista queda como texto, sin ejecutar nada.
+    const bad = renderTrackMarkdown('[x]{color=red" onmouseover="alert(1)}');
+    expect(bad).not.toContain('<span');
+    expect(bad).not.toContain('onmouseover="alert');
+    expect(renderTrackMarkdown('[x]{color=#f00}')).not.toContain('<span');
+    // Un link común y un texto entre corchetes siguen igual.
+    expect(renderTrackMarkdown('[a](https://example.com) and [b] {c}')).not.toContain('md-color');
+  });
+
+  it('el editor lo abre y lo vuelve a guardar igual', () => {
+    for (const md of ['[Hi]{color=red}', 'A [big **bold**]{size=large} word', '[Both]{color=green size=small}', 'x [see [the plan](https://example.com/p)]{color=blue} y']) {
+      expect(toMd(renderEditorHtml(md)), md).toBe(md);
+    }
+  });
+
+  it('del DOM del editor: los espacios quedan afuera, un salto parte la marca, uno adentro de otro sale en tramos', () => {
+    expect(toMd('<p>a<span data-color="red" class="md-color-red"> red </span>b</p>')).toBe('a [red]{color=red} b');
+    expect(toMd('<p><span data-color="red">one<br>two</span></p>')).toBe('[one]{color=red}\n[two]{color=red}');
+    expect(toMd('<p><span data-color="red">a <span data-color="blue">b</span> c</span></p>')).toBe('[a]{color=red} [b]{color=blue} [c]{color=red}');
+    expect(toMd('<p><span data-color="red">a <span data-size="large">b</span></span></p>')).toBe('[a]{color=red} [b]{color=red size=large}');
+    // Un valor que no es de la lista no deja marca.
+    expect(toMd('<p><span data-color="#f00">a</span> <span data-size="99px">b</span></p>')).toBe('a b');
+    // Un corchete escrito a mano dentro de un tramo con color vuelve igual.
+    const md = toMd('<p><span data-color="red">a [b] c</span></p>');
+    expect(md).toBe('[a \\[b] c]{color=red}');
+    expect(toMd(renderEditorHtml(md))).toBe(md);
+    // Y lo que alguien tipea con forma de marca no se vuelve color.
+    expect(toMd('<p>[x]{color=red}</p>')).toBe('\\[x]{color=red}');
+    expect(renderTrackMarkdown('\\[x]{color=red}')).not.toContain('<span');
+  });
+
+  it('el texto plano no muestra la marca; sanear la nota no la rompe', () => {
+    expect(noteMarkdownToText('Total: [**$1,200** due]{color=red size=large} today')).toBe('Total: $1,200 due today');
+    expect(noteMarkdownToText('[a]{color=red}[b]{size=small}')).toBe('ab');
+    expect(emailMarkdownToText('[see [the plan](https://example.com/p)]{color=blue}')).toBe('see the plan (https://example.com/p)');
+    expect(noteMarkdownToText('[x]{color=#f00}')).toBe('[x]{color=#f00}');
+    expect(stripTextStyle('[a]{color=red} [b]{nope}')).toBe('a [b]{nope}');
+    expect(sanitizeNoteMarkdown('[Hi]{color=red} <b>x</b>')).toBe('[Hi]{color=red} x');
+  });
+
+  it('en el email sale con estilos en línea de valores fijos', () => {
+    const html = markdownToEmailHtml('Total: [**$1,200**]{color=red size=large} and [note]{size=small}', { tracking: false });
+    expect(html).toContain('<span style="color:#c62828;font-size:18px"><strong>$1,200</strong></span>');
+    expect(html).toContain('<span style="font-size:12px">note</span>');
+    expect(html).not.toContain('md-color');
+    expect(html).not.toContain('data-color');
+    // Una mención sigue saliendo como texto, sin atributos de la app.
+    const mention = markdownToEmailHtml('Hi @ana@example.com', { tracking: false });
+    expect(mention).toContain('@ana@example.com');
+    expect(mention).not.toContain('data-mention');
+    expect(mention).not.toContain('class=');
   });
 });

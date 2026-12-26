@@ -264,7 +264,7 @@ export async function trackUpdateNode(ws: string, actorId: string, cfg: Cfg, tct
   if (/^[A-Za-z][A-Za-z0-9]*-\d+$/.test(ref)) {
     const row = (await db
       .prepare(
-        `SELECT i.id FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+        `SELECT i.id FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
          WHERE p.owner_id = ? AND i.identifier = ? LIMIT 1`,
       )
       .get(ws, ref.toUpperCase())) as { id: string } | undefined;

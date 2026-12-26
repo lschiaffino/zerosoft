@@ -225,7 +225,7 @@ export async function searchApps(user: AppSearchScope, q: string, limit = LIMIT,
     ),
     all(
       // El ID viejo de un issue movido de team también lo encuentra (como Linear, que lo redirige).
-      `SELECT i.id, i.title AS label, i.identifier AS meta FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+      `SELECT i.id, i.title AS label, i.identifier AS meta FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
        WHERE ${projectWhere} AND (i.title LIKE ? ESCAPE '\\' OR i.identifier LIKE ? ESCAPE '\\'
          OR i.id IN (SELECT a.issue_id FROM track_issue_aliases a WHERE UPPER(a.identifier) = UPPER(?)))
        ORDER BY (UPPER(i.identifier) = UPPER(?)) DESC, i.updated_at DESC LIMIT ?`,

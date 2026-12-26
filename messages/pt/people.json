@@ -499,7 +499,21 @@
       "change": "Alterou",
       "export": "Exportou"
     },
-    "auditAll": "Ver todos os {count}"
+    "auditAll": "Ver todos os {count}",
+    "hygiene": "Verificação de dados",
+    "hygieneHint": "Perfis ativos com campos vazios que o diretório, o organograma e os relatórios usam.",
+    "hygieneClean": "Todos os perfis ativos têm o básico preenchido.",
+    "hygieneSummary": "{incomplete} de {total} perfis ativos têm algo faltando.",
+    "hygieneMore": " e mais {n}",
+    "hygieneChecks": {
+      "manager": "Sem gestor",
+      "department": "Sem área",
+      "location": "Sem localização",
+      "jobTitle": "Sem cargo",
+      "startDate": "Sem data de admissão",
+      "workEmail": "Sem email de trabalho",
+      "timezone": "Sem fuso horário"
+    }
   },
   "settings": {
     "title": "Configurações do People",

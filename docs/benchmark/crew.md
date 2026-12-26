@@ -285,6 +285,28 @@ toma ninguna y se entra con la cuenta de Amp en la terminal. Los dos arrancan si
 (las banderas para eso cambian entre versiones y no hay VM para probarlas), y la pestaña Chat, que lee sesiones de
 Claude Code y Codex, lo avisa. Cursor CLI no entra: se instala con `curl https://cursor.com/install | bash`, no por npm.
 
+### 2026-12-26: diffs en el chat y sesiones anteriores
+
+Como la vista de chat de Orca, cada edición del agente se ve en el chat con su diff: Edit, MultiEdit y Write de
+Claude Code (lo viejo contra lo nuevo) y `apply_patch` de Codex (como herramienta propia o por el shell), cerrado con el
+archivo y `+n −m`, abierto con las líneas (hasta 120 por mensaje y 300 caracteres por línea, con las claves tapadas).
+Arriba del chat, una lista con las 20 sesiones guardadas del agente en la VM (la fecha y el primer pedido, leídos en la
+VM con el mismo `node -e`): elegir una la muestra entera, sin el cuadro para escribir, y "Retomar en una pestaña de
+agente nueva" abre una pestaña que arranca `claude --resume <id>` (o `codex resume <id>`); el id es un UUID que se
+valida en el navegador, en la API y antes de armar el comando. Base: cero escrituras (la pestaña nueva vive en el árbol
+de paneles, en el navegador). Falta: imágenes del chat.
+
+### 2026-12-26: pestaña Archivos (editor, imágenes y Markdown)
+
+Como el editor de Orca, una pestaña Archivos lista el repo de la VM (`git ls-files -co --exclude-standard`, hasta 5000,
+con filtro) y abre el elegido. Los de texto (hasta 512 KB) se editan en un área de texto y se guardan con Cmd/Ctrl+S.
+Para guardar se manda el sha256 de lo que abriste: si el agente lo cambió en el medio, 409 y no se pisa nada. Los
+Markdown abren en Vista previa con el mismo render seguro de Track (sin HTML crudo, links solo http/mailto/relativos).
+Las imágenes (hasta 2 MB) se ven como data: URL. Los binarios y los muy grandes avisan. Seguridad: el camino se valida
+en la API (relativo, sin `..`, sin `.git/`) y otra vez en la VM, que resuelve enlaces simbólicos y se niega si el
+archivo cae fuera del repo. Solo se puede guardar un archivo que ya existe y no es un enlace. Base: cero escrituras.
+Falta: resaltado de sintaxis, crear y renombrar archivos, PDFs.
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
 1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
@@ -303,7 +325,7 @@ Claude Code y Codex, lo avisa. Cursor CLI no entra: se instala con `curl https:/
 7. ~~Mensaje de commit y descripción del PR redactados desde el diff~~ (hecho el 2026-12-21). Pendiente: usar la
    clave propia del workspace.
 8. ~~Terminal interactiva~~ (hecho el 2026-12-19, con workspaces) y ~~vista de chat de la sesión~~ (2026-12-25).
-   Pendiente: diffs de cada edición dentro del chat.
+   ~~Diffs de cada edición dentro del chat y retomar sesiones viejas~~ (2026-12-26).
 9. ~~Vista previa del dev server~~ (hecho el 2026-12-25, con link público mientras está prendida). Pendiente: proxy
    autenticado y modo diseño.
 10. ~~Programaciones y disparadores con Flow~~ (hecho el 2026-12-24: horario y cualquier disparador de Flow).
@@ -312,4 +334,4 @@ Claude Code y Codex, lo avisa. Cursor CLI no entra: se instala con `curl https:/
     paralelo, con vista del grupo). Pendiente: juntar los resultados en un PR y repartir workspaces.
 12. ~~Uso y costo por tarea y límites por workspace~~ (hecho el 2026-12-18). Pendiente: minutos de VM.
 13. **Bots desde Talk, Slack o GitHub** (pedir una tarea mencionando a Crew).
-14. Editar archivos a mano en una pestaña de editor, vista previa de imágenes y Markdown, CLI y app del teléfono (los paneles divididos se hicieron el 2026-12-19).
+14. ~~Editar archivos a mano en una pestaña de editor, vista previa de imágenes y Markdown~~ (2026-12-26); falta CLI y app del teléfono (los paneles divididos se hicieron el 2026-12-19).

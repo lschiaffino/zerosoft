@@ -111,6 +111,9 @@ jobs:
           NEXTAUTH_SECRET: ci-build-secret
           # El build de producción pasa los ~3,5 GB del heap por defecto (el runner tiene 16 GB).
           NODE_OPTIONS: --max-old-space-size=10240
+          # Sin typecheck ni lint dentro del build: los corre el job check, y repetirlos sumaba memoria hasta
+          # que el runner mataba el build (next.config.mjs, buildChecksConfig).
+          NEXT_SKIP_BUILD_CHECKS: '1'
       # En un tar: .next es una carpeta oculta y lleva symlinks, que el artifact no conserva sueltos.
       - run: tar -cf next-build.tar --exclude=.next/cache .next
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -124,7 +127,9 @@ jobs:
     needs: [build, changes]
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # 75: la suite completa son ~46 min de tests por parte más ~8 de preparación; con 60 una parte
+    # desbalanceada (specs nuevos sin tiempo en timings.json) quedaba cortada y el PR no mergeaba.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -216,8 +221,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.docker == 'true'
     runs-on: ubuntu-latest
-    # npm ci sin caché, el build de Next (10 a 14 min en el job build) y la imagen: 20 quedaba justo.
-    timeout-minutes: 30
+    # npm ci sin caché, el build de Next (13 a 19 min en el job build, y en Docker con typecheck y lint adentro)
+    # y la imagen: tarda 17 a 21 min y en main llegó a los 30 y se cortó (26/12). 20 y 30 quedaban justos.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build self-host image
