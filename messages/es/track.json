@@ -1894,6 +1894,7 @@
       "issue_deleted": "borró",
       "issue_restored": "restauró",
       "issue_purged": "borró del todo",
+      "issue_auto_purged": "vació de Borrados hace poco los issues que cumplieron 30 días",
       "comment_created": "comentó en",
       "comment_updated": "editó un comentario en",
       "comment_deleted": "borró un comentario en",
@@ -1951,7 +1952,8 @@
       "labels": "Etiquetas",
       "templates": "Plantillas",
       "members": "Miembros",
-      "projects": "Teams"
+      "projects": "Teams",
+      "count": "Issues"
     },
     "values": {
       "owner": "Dueño",
