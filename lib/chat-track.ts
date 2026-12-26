@@ -56,7 +56,7 @@ export async function linkedIssues(conversationId: string, scope: TrackScope): P
     .prepare(
       `SELECT r.id AS request_id, i.id AS issue_id, i.project_id, i.identifier, i.title, s.name AS status_name, s.category AS status_category
        FROM track_customer_requests r
-       JOIN track_issues i ON i.id = r.issue_id
+       JOIN track_issues_live i ON i.id = r.issue_id
        LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE r.source = 'chat' AND r.source_url = ?
        ORDER BY r.created_at DESC`,
@@ -148,7 +148,7 @@ export async function linkConversationToIssue(args: {
   const ident = args.identifier.trim().toUpperCase().slice(0, 40);
   if (!/^[A-Z0-9]+-\d+$/.test(ident)) throw new ChatTrackError('invalid_identifier');
   const candidates = (await getDb()
-    .prepare('SELECT id, project_id, identifier, title FROM track_issues WHERE UPPER(identifier) = ? LIMIT 20')
+    .prepare('SELECT id, project_id, identifier, title FROM track_issues_live WHERE UPPER(identifier) = ? LIMIT 20')
     .all(ident)) as Array<{ id: string; project_id: string; identifier: string; title: string }>;
   for (const c of candidates) {
     const project = await getProject(c.project_id);

@@ -340,7 +340,7 @@ export async function openWorkspacePr(actor: CrewActor, id: string, opts: { titl
     return workspaceDto(await ownWorkspace(actor, id));
   }
   const issue = row.track_issue_id
-    ? ((await db().prepare('SELECT identifier FROM track_issues WHERE id = ?').get(row.track_issue_id)) as { identifier: string } | undefined)
+    ? ((await db().prepare('SELECT identifier FROM track_issues_live WHERE id = ?').get(row.track_issue_id)) as { identifier: string } | undefined)
     : undefined;
   const body = prBodyFor({ prompt: `Changes made in the Crew workspace "${row.name}".`, agent: row.agent, branch: row.branch, baseBranch: row.base_branch, closes: issue?.identifier, ghIssue: row.gh_issue == null ? null : Number(row.gh_issue) });
   const pr = await openPullRequest(open(conn.token), {

@@ -259,6 +259,16 @@ export default function ProjectPageClient({
           )}
         </nav>
         <div className="track-team-actions">
+          {/* Borrados hace poco: lo que se borró en el team en los últimos 30 días, para restaurar. */}
+          <Link
+            href={`${href}/deleted`}
+            className="btn btn-ghost btn-sm btn-icon"
+            aria-label={t('trash.title')}
+            title={t('trash.title')}
+            data-testid="track-team-deleted"
+          >
+            <TrackIcon name="archive" />
+          </Link>
           <button
             type="button"
             className="btn btn-ghost btn-sm btn-icon"

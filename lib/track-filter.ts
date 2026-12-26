@@ -276,19 +276,20 @@ function ruleSql(rule: FilterRule, today: string, opts: FilterSqlOptions = {}): 
       : { sql, args: nums };
   }
   if (kind === 'relation') {
+    // La otra punta tiene que seguir viva: una relación con un issue borrado (papelera) no cuenta.
     const parts: string[] = [];
     for (const v of rule.values) {
       if (v === 'blocked')
-        parts.push("EXISTS (SELECT 1 FROM track_issue_relations r WHERE r.related_issue_id = i.id AND r.type = 'blocks')");
+        parts.push("EXISTS (SELECT 1 FROM track_issue_relations r WHERE r.related_issue_id = i.id AND r.type = 'blocks' AND EXISTS (SELECT 1 FROM track_issues_live o WHERE o.id = r.issue_id))");
       else if (v === 'blocking')
-        parts.push("EXISTS (SELECT 1 FROM track_issue_relations r WHERE r.issue_id = i.id AND r.type = 'blocks')");
+        parts.push("EXISTS (SELECT 1 FROM track_issue_relations r WHERE r.issue_id = i.id AND r.type = 'blocks' AND EXISTS (SELECT 1 FROM track_issues_live o WHERE o.id = r.related_issue_id))");
       else if (v === 'related')
         parts.push(
-          "EXISTS (SELECT 1 FROM track_issue_relations r WHERE (r.issue_id = i.id OR r.related_issue_id = i.id) AND r.type = 'related')",
+          "EXISTS (SELECT 1 FROM track_issue_relations r WHERE (r.issue_id = i.id OR r.related_issue_id = i.id) AND r.type = 'related' AND EXISTS (SELECT 1 FROM track_issues_live o WHERE o.id = CASE WHEN r.issue_id = i.id THEN r.related_issue_id ELSE r.issue_id END))",
         );
       else if (v === 'duplicate')
         parts.push(
-          "EXISTS (SELECT 1 FROM track_issue_relations r WHERE (r.issue_id = i.id OR r.related_issue_id = i.id) AND r.type = 'duplicates')",
+          "EXISTS (SELECT 1 FROM track_issue_relations r WHERE (r.issue_id = i.id OR r.related_issue_id = i.id) AND r.type = 'duplicates' AND EXISTS (SELECT 1 FROM track_issues_live o WHERE o.id = CASE WHEN r.issue_id = i.id THEN r.related_issue_id ELSE r.issue_id END))",
         );
     }
     if (parts.length === 0) return null;
@@ -300,7 +301,7 @@ function ruleSql(rule: FilterRule, today: string, opts: FilterSqlOptions = {}): 
     for (const v of rule.values) {
       if (v === 'top') parts.push('i.parent_id IS NULL');
       else if (v === 'sub') parts.push('i.parent_id IS NOT NULL');
-      else if (v === 'parent') parts.push('EXISTS (SELECT 1 FROM track_issues ch WHERE ch.parent_id = i.id)');
+      else if (v === 'parent') parts.push('EXISTS (SELECT 1 FROM track_issues_live ch WHERE ch.parent_id = i.id)');
     }
     if (parts.length === 0) return null;
     const any = `(${parts.join(' OR ')})`;

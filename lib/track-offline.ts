@@ -48,12 +48,12 @@ export async function trackOfflineManifest(opts: { teamId: string | null; ownerI
   if (!teams.length) return { paths: paths.slice(0, Math.max(opts.budget, 0)), issues: 0, totalIssues: 0 };
   const marks = teams.map(() => '?').join(', ');
   const total = (await db
-    .prepare(`SELECT COUNT(*) AS n FROM track_issues i WHERE i.project_id IN (${marks}) AND i.archived_at IS NULL`)
+    .prepare(`SELECT COUNT(*) AS n FROM track_issues_live i WHERE i.project_id IN (${marks}) AND i.archived_at IS NULL`)
     .get(...teams.map((t) => t.id))) as { n: number };
   const issues = room
     ? ((await db
         .prepare(
-          `SELECT i.identifier FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id
+          `SELECT i.identifier FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id
            WHERE i.project_id IN (${marks}) AND i.archived_at IS NULL
            ORDER BY CASE WHEN s.category IN ('done', 'cancelled') THEN 1 ELSE 0 END, i.updated_at DESC
            LIMIT ?`,

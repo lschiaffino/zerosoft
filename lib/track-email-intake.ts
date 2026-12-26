@@ -570,7 +570,7 @@ export async function processTrackInbound(token: string, email: TrackInboundEmai
     try {
       const locale = ((await db.prepare('SELECT locale FROM users WHERE id = ?').get(ownerId)) as { locale?: string | null } | undefined)?.locale;
       const note = stringsFor(locale).attachmentsNotSaved.replace('{names}', () => plainMd(failed.join(', ')));
-      const row = (await db.prepare('SELECT description FROM track_issues WHERE id = ?').get(issue.id)) as { description: string } | undefined;
+      const row = (await db.prepare('SELECT description FROM track_issues_live WHERE id = ?').get(issue.id)) as { description: string } | undefined;
       await db.prepare('UPDATE track_issues SET description = ? WHERE id = ?').run(`${row?.description ?? ''}\n\n${note}`.slice(0, TRACK_MARKDOWN_MAX), issue.id);
     } catch (err) {
       console.error('[track-email] note not saved', (err as Error)?.name ?? 'Error');

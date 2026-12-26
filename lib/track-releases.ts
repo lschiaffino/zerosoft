@@ -58,9 +58,9 @@ function nowIso(): string {
 }
 
 const PROGRESS_SQL = `
-  (SELECT COUNT(*) FROM track_issues i WHERE i.release_id = r.id) AS total,
-  (SELECT COUNT(*) FROM track_issues i JOIN track_statuses s ON s.id = i.status_id WHERE i.release_id = r.id AND s.category = 'done') AS done,
-  (SELECT COUNT(*) FROM track_issues i JOIN track_statuses s ON s.id = i.status_id WHERE i.release_id = r.id AND s.category = 'cancelled') AS cancelled`;
+  (SELECT COUNT(*) FROM track_issues_live i WHERE i.release_id = r.id) AS total,
+  (SELECT COUNT(*) FROM track_issues_live i JOIN track_statuses s ON s.id = i.status_id WHERE i.release_id = r.id AND s.category = 'done') AS done,
+  (SELECT COUNT(*) FROM track_issues_live i JOIN track_statuses s ON s.id = i.status_id WHERE i.release_id = r.id AND s.category = 'cancelled') AS cancelled`;
 
 /** Avance como Linear: terminados sobre lo que no se canceló (0 a 100). */
 export function releaseProgress(r: Pick<TrackReleaseWithProgress, 'total' | 'done' | 'cancelled'>): number {
@@ -358,12 +358,12 @@ async function findTeamIssueId(projectId: string, ref: string): Promise<string |
   if (!r) return undefined;
   const db = getDb();
   const row = (await db
-    .prepare('SELECT id FROM track_issues WHERE project_id = ? AND (id = ? OR identifier = ?) LIMIT 1')
+    .prepare('SELECT id FROM track_issues_live WHERE project_id = ? AND (id = ? OR identifier = ?) LIMIT 1')
     .get(projectId, r, r.toUpperCase())) as { id: string } | undefined;
   if (row) return row.id;
   const alias = (await db
     .prepare(
-      'SELECT a.issue_id AS id FROM track_issue_aliases a JOIN track_issues i ON i.id = a.issue_id WHERE a.project_id = ? AND a.identifier = ? AND i.project_id = ? LIMIT 1',
+      'SELECT a.issue_id AS id FROM track_issue_aliases a JOIN track_issues_live i ON i.id = a.issue_id WHERE a.project_id = ? AND a.identifier = ? AND i.project_id = ? LIMIT 1',
     )
     .get(projectId, r.toUpperCase(), projectId)) as { id: string } | undefined;
   return alias?.id;
@@ -429,7 +429,7 @@ export async function syncReleaseFromCi(project: TrackProjectRow, actorId: strin
       if (next) {
         const open = (await getDb()
           .prepare(
-            `SELECT i.id, i.identifier FROM track_issues i JOIN track_statuses s ON s.id = i.status_id
+            `SELECT i.id, i.identifier FROM track_issues_live i JOIN track_statuses s ON s.id = i.status_id
              WHERE i.release_id = ? AND s.category NOT IN ('done', 'cancelled') LIMIT 500`,
           )
           .all(release.id)) as Array<{ id: string; identifier: string }>;
