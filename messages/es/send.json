@@ -369,7 +369,14 @@
     "agreeTitle": "Aceptá el acuerdo para seguir",
     "agreeBody": "Leelo antes de ver. Se guardan tu email y la hora en que aceptás.",
     "agreeAs": "Aceptás como {email}",
-    "agreeCta": "Acepto"
+    "agreeCta": "Acepto",
+    "jumpTo": "Página {page} de {total}. Ir a una página",
+    "jumpTitle": "Ir a una página",
+    "pageInput": "Número de página, de 1 a {total}",
+    "zoom": "Zoom",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "zoomReset": "Ajustar al ancho"
   },
   "errors": {
     "generic": "Algo salió mal. Probá de nuevo.",

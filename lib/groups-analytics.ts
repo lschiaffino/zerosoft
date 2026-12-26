@@ -18,6 +18,7 @@ import { idxDay, num, rangeInfo } from './analytics-kit/period';
 import { listPeople } from './groups';
 import { internalPhonesJson, internalVersion, loadInternalSet } from './internal-contacts';
 import { chatAccessSql, maskedChatName, numberAccessSql, visibleNumberIds, type GroupsViewer } from './groups-access';
+import { lineLabelText } from './line-label';
 import {
   analyticsRange,
   dayList,
@@ -325,13 +326,14 @@ export async function analyticsFilterOptions(ws: string, viewer: GroupsViewer): 
   const access = numberAccessSql(viewer, 'n');
   const [numbers, labels, people] = await Promise.all([
     db
-      .prepare(`SELECT n.id, n.name, n.phone FROM groups_numbers n WHERE n.user_id = ?${access ? ` AND ${access.sql}` : ''} ORDER BY n.created_at`)
-      .all(ws, ...(access?.args ?? [])) as Promise<Array<{ id: string; name: string; phone: string }>>,
+      .prepare(`SELECT n.id, n.name, n.phone, n.status FROM groups_numbers n WHERE n.user_id = ?${access ? ` AND ${access.sql}` : ''} ORDER BY n.created_at`)
+      .all(ws, ...(access?.args ?? [])) as Promise<Array<{ id: string; name: string; phone: string; status: string }>>,
     db.prepare('SELECT id, name, color FROM groups_labels WHERE user_id = ? ORDER BY name COLLATE NOCASE').all(ws) as Promise<Array<{ id: string; name: string; color: string }>>,
     listPeople(ws),
   ]);
   return {
-    numbers: numbers.map((n) => ({ id: n.id, name: n.name || (n.phone ? `+${n.phone}` : n.id.slice(0, 8)) })),
+    // Como en el selector de la bandeja (lib/line-label.ts); sin nombre ni teléfono, el comienzo del id.
+    numbers: numbers.map((n) => ({ id: n.id, name: lineLabelText({ name: n.name, phone: n.phone, status: 'connected' }) || n.id.slice(0, 8) })),
     labels,
     people: people.map((p) => ({ id: p.id, name: p.name || p.email })),
   };

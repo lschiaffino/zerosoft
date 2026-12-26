@@ -648,6 +648,79 @@ async function runSessionScript(ws: { sandboxName: string; agent: string }, env:
   }
 }
 
+// ---------- Archivos del repo del workspace (pestaña Archivos) ----------
+
+type FileWs = { id: string; sandboxName: string };
+
+async function filesScript(ws: FileWs, env: Record<string, string>): Promise<{ code: number; out: string }> {
+  const { FILES_SCRIPT } = await import('./files');
+  try {
+    const sbx = await getSandbox(ws.sandboxName);
+    const run = await sbx.runCommand({ cmd: 'node', args: ['-e', FILES_SCRIPT], env, cwd: REPO_DIR });
+    return { code: run.exitCode ?? 1, out: await run.stdout().catch(() => '') };
+  } catch {
+    throw new CrewError('sandbox_gone', 409);
+  }
+}
+
+/** Los archivos del repo (versionados y nuevos, sin los ignorados), en orden. */
+export async function workspaceFileList(ws: FileWs): Promise<{ files: string[]; more: number }> {
+  if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./files-fake')).fakeListFiles(ws.id);
+  const { isRepoPath } = await import('./files');
+  const r = await filesScript(ws, { CREW_FILES_OP: 'list' });
+  if (r.code !== 0) throw new CrewError('sandbox_error', 502);
+  try {
+    const o = JSON.parse(r.out) as { files?: unknown; more?: unknown };
+    const files = Array.isArray(o.files) ? o.files.filter(isRepoPath) : [];
+    return { files, more: Number(o.more) || 0 };
+  } catch {
+    throw new CrewError('sandbox_error', 502);
+  }
+}
+
+/** Un archivo del repo: texto, imagen (data: URL), binario o demasiado grande. */
+export async function workspaceFileRead(ws: FileWs, path: string): Promise<import('./files').RepoFile> {
+  const { imageMime, isRepoPath } = await import('./files');
+  if (!isRepoPath(path)) throw new CrewError('invalid_input', 400);
+  if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./files-fake')).fakeReadFile(ws.id, path);
+  const mime = imageMime(path);
+  const r = await filesScript(ws, { CREW_FILES_OP: 'read', CREW_FILE: path, CREW_IMAGE: mime ? '1' : '0' });
+  if (r.code === 5) throw new CrewError('file_not_found', 404);
+  if (r.code !== 0) throw new CrewError('invalid_input', 400);
+  try {
+    const o = JSON.parse(r.out) as { kind?: string; size?: number; sha?: string; text?: string; b64?: string };
+    const base = { path, size: Number(o.size) || 0, sha: typeof o.sha === 'string' ? o.sha : '' };
+    if (o.kind === 'image' && mime && typeof o.b64 === 'string') return { ...base, kind: 'image', dataUrl: `data:${mime};base64,${o.b64}` };
+    if (o.kind === 'text' && typeof o.text === 'string') return { ...base, kind: 'text', text: o.text };
+    return { ...base, kind: o.kind === 'too_large' ? 'too_large' : 'binary' };
+  } catch {
+    throw new CrewError('sandbox_error', 502);
+  }
+}
+
+/** Guarda un archivo de texto que ya existe, solo si nadie lo cambió desde que se abrió (`base`, su sha256). */
+export async function workspaceFileWrite(ws: FileWs, path: string, content: string, base: string): Promise<{ sha: string }> {
+  const { isRepoPath } = await import('./files');
+  if (!isRepoPath(path) || !/^[0-9a-f]{64}$/.test(base)) throw new CrewError('invalid_input', 400);
+  if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./files-fake')).fakeWriteFile(ws.id, path, content, base);
+  const src = `${CREW_DIR}/edit-${Date.now().toString(36)}.tmp`;
+  try {
+    await (await getSandbox(ws.sandboxName)).writeFiles([{ path: src, content: Buffer.from(content) }]);
+  } catch {
+    throw new CrewError('sandbox_gone', 409);
+  }
+  const r = await filesScript(ws, { CREW_FILES_OP: 'write', CREW_FILE: path, CREW_BASE: base, CREW_SRC: src });
+  if (r.code === 3) throw new CrewError('file_changed', 409);
+  if (r.code === 5) throw new CrewError('file_not_found', 404);
+  if (r.code !== 0) throw new CrewError('invalid_input', 400);
+  try {
+    const o = JSON.parse(r.out) as { sha?: unknown };
+    return { sha: typeof o.sha === 'string' ? o.sha : '' };
+  } catch {
+    return { sha: '' };
+  }
+}
+
 /**
  * El JSONL de una sesión del agente del workspace: la más nueva, o la de `session` (vacío si no hay). Se lee al
  * mirarlo; nada se guarda.

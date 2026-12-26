@@ -59,7 +59,7 @@ interface NoteEditorProps {
   onUpload?: (file: File) => Promise<UploadResult | null>;
 }
 
-/** Editor de notas y comentarios: el de Track con barra de formato fija y sin issues. */
+/** Editor de notas, comentarios y emails: el de Track con barra de formato fija (con color y tamaño de texto) y sin issues. */
 const NoteEditor = forwardRef<RichEditorHandle, NoteEditorProps>(function NoteEditor(
   { value, onChange, people, ariaLabel, placeholder, testId, onSubmit, onEscape, autoFocus, compact = false, onUpload },
   ref,
@@ -80,6 +80,7 @@ const NoteEditor = forwardRef<RichEditorHandle, NoteEditorProps>(function NoteEd
       onUpload={onUpload}
       issueRefs={false}
       toolbar
+      textStyle
       compact
       className={`crm-note-editor${compact ? ' is-comment' : ''}`}
     />

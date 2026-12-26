@@ -23,8 +23,14 @@ import {
   isOwnUpload,
   MENTION_RE,
   safeHref,
+  TEXT_COLORS,
+  TEXT_SIZES,
+  textStyleExtension,
+  textStyleMark,
   TRACK_MARKDOWN_MAX,
   unescapeEntities,
+  type TextColor,
+  type TextSize,
 } from './track-markdown';
 
 // ---------- markdown → HTML editable ----------
@@ -48,6 +54,7 @@ const editorMd = new Marked({
         return `<div class="track-callout" data-callout="${token.kind}">${body}</div>`;
       },
     }),
+    textStyleExtension() as never,
     {
       name: 'issueRef',
       level: 'inline',
@@ -208,6 +215,51 @@ function inlineMd(nodes: RtNode[]): string {
   return out;
 }
 
+type TextStyle = { color: string | null; size: string | null };
+
+/** ¿Un tramo con color o tamaño (lo que arma la barra del editor)? */
+function styledSpan(n: RtNode): boolean {
+  return n.nodeType === 1 && name(n) === 'SPAN' && attr(n, 'data-md') === null && (attr(n, 'data-color') !== null || attr(n, 'data-size') !== null);
+}
+
+/** La marca de color y tamaño de un texto, línea por línea (la marca no cruza un salto) y con los espacios de las puntas afuera. */
+function wrapStyle(inner: string, style: TextStyle): string {
+  if (!style.color && !style.size) return inner;
+  return inner
+    .split('\n')
+    .map((line) => {
+      const lead = /^\s*/.exec(line)?.[0] ?? '';
+      const trail = /\s*$/.exec(line.slice(lead.length))?.[0] ?? '';
+      const core = line.slice(lead.length, line.length - trail.length);
+      return core ? `${lead}${textStyleMark(core, style.color, style.size)}${trail}` : line;
+    })
+    .join('\n');
+}
+
+/** Un tramo con color o tamaño; uno adentro de otro sale como tramos seguidos (el de adentro manda en lo suyo). */
+function styledMd(n: RtNode, outer: TextStyle): string {
+  const color = attr(n, 'data-color');
+  const size = attr(n, 'data-size');
+  const own: TextStyle = {
+    color: TEXT_COLORS.includes(color as TextColor) ? color : color === null ? outer.color : null,
+    size: TEXT_SIZES.includes(size as TextSize) ? size : size === null ? outer.size : null,
+  };
+  let out = '';
+  let run: RtNode[] = [];
+  const flush = () => {
+    if (run.length) out += wrapStyle(inlineMd(run), own);
+    run = [];
+  };
+  for (const kid of kids(n)) {
+    if (styledSpan(kid)) {
+      flush();
+      out += styledMd(kid, own);
+    } else run.push(kid);
+  }
+  flush();
+  return out;
+}
+
 function inlineNode(n: RtNode): string {
   if (n.nodeType === 3) return escapeInline(cleanText(n.textContent ?? ''));
   if (n.nodeType !== 1) return '';
@@ -215,6 +267,7 @@ function inlineNode(n: RtNode): string {
   if (SKIP.has(tag) || skipped(n)) return '';
   const md = attr(n, 'data-md');
   if (md !== null) return md;
+  if (styledSpan(n)) return styledMd(n, { color: null, size: null });
   switch (tag) {
     case 'BR':
       return '\n';

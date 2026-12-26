@@ -27,6 +27,7 @@ import { plainWa } from './wa/rich';
 import { ClockIcon, Plus } from './wa/icons';
 import { MessageMenu, type MenuItem } from './ThreadParts';
 import { LineBadge, LineDot, type LineOption } from './LineFolders';
+import { useLineLabel } from './useLineLabel';
 
 type Board = KanbanBoardDto<ChatDto>;
 type Column = KanbanColumnDto<ChatDto>;
@@ -110,7 +111,8 @@ export default function InboxKanban({
   // Mientras hay un movimiento sin confirmar, una relectura de fondo no lo pisa.
   const pending = useRef(0);
   const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p.name || p.email])), [people]);
-  const lineById = useMemo(() => new Map(numbers.map((n) => [n.id, n])), [numbers]);
+  const lineText = useLineLabel();
+  const lineById = useMemo(() => new Map(numbers.map((n) => [n.id, { ...n, name: lineText(n) }])), [numbers, lineText]);
 
   const url = `/api/groups/kanban?${query}${query ? '&' : ''}${board ? `board=${encodeURIComponent(board)}` : ''}`;
   const load = useCallback(

@@ -18,8 +18,9 @@ import { githubConnections, repoIssuePrefill, reposOf, repoSetup, type ConnRow }
 import { branchExists, openPullRequest, pushToBranch, repoInfo } from './github';
 import { workspaceModelKeys } from './keys';
 import { readPrFeedback } from './pr-feedback';
-import { collectWorkspace, crewFake, deleteWorkspaceVm, knownSecrets, startWorkspaceVm, stopWorkspaceVm, workspaceSessionList, workspaceSessionLog, workspacesReady } from './runner';
+import { collectWorkspace, crewFake, deleteWorkspaceVm, knownSecrets, startWorkspaceVm, stopWorkspaceVm, workspaceFileList, workspaceFileRead, workspaceFileWrite, workspaceSessionList, workspaceSessionLog, workspacesReady } from './runner';
 import { CHAT_LIMITS, parseAgentSession, type ChatMessage, type ChatSession } from './chat';
+import type { RepoFile } from './files';
 import {
   CrewError,
   LIMITS,
@@ -301,6 +302,24 @@ export async function workspaceChat(actor: CrewActor, id: string, session = ''):
   return parseAgentSession(log, knownSecrets([], keys));
 }
 
+/** La lista de archivos del repo de un workspace tuyo (pestaña Archivos). */
+export async function workspaceFiles(actor: CrewActor, id: string): Promise<{ files: string[]; more: number }> {
+  const row = await workspaceForTerminal(actor, id);
+  return workspaceFileList({ id: row.id, sandboxName: row.sandbox_name });
+}
+
+/** Un archivo del repo de un workspace tuyo. */
+export async function workspaceFile(actor: CrewActor, id: string, path: string): Promise<RepoFile> {
+  const row = await workspaceForTerminal(actor, id);
+  return workspaceFileRead({ id: row.id, sandboxName: row.sandbox_name }, path);
+}
+
+/** Guarda un archivo de texto del repo de un workspace tuyo (sin pisar lo que cambió el agente mientras tanto). */
+export async function saveWorkspaceFile(actor: CrewActor, id: string, path: string, content: string, base: string): Promise<{ sha: string }> {
+  const row = await workspaceForTerminal(actor, id);
+  return workspaceFileWrite({ id: row.id, sandboxName: row.sandbox_name }, path, content, base);
+}
+
 /** Las sesiones guardadas del agente del workspace, para elegir cuál mirar o retomar. Los títulos con las claves tapadas. */
 export async function workspaceChatSessions(actor: CrewActor, id: string): Promise<ChatSession[]> {
   const row = await workspaceForTerminal(actor, id);
@@ -340,7 +359,7 @@ export async function openWorkspacePr(actor: CrewActor, id: string, opts: { titl
     return workspaceDto(await ownWorkspace(actor, id));
   }
   const issue = row.track_issue_id
-    ? ((await db().prepare('SELECT identifier FROM track_issues WHERE id = ?').get(row.track_issue_id)) as { identifier: string } | undefined)
+    ? ((await db().prepare('SELECT identifier FROM track_issues_live WHERE id = ?').get(row.track_issue_id)) as { identifier: string } | undefined)
     : undefined;
   const body = prBodyFor({ prompt: `Changes made in the Crew workspace "${row.name}".`, agent: row.agent, branch: row.branch, baseBranch: row.base_branch, closes: issue?.identifier, ghIssue: row.gh_issue == null ? null : Number(row.gh_issue) });
   const pr = await openPullRequest(open(conn.token), {
