@@ -7,7 +7,7 @@ import type { ZodError } from 'zod';
 import { getDb } from './db';
 import { CrmRefError } from './crm-refs';
 import { rateLimit } from './rate-limit';
-import { canSeeEntity, hiddenPipelinesOf, type OwnerScope } from './crm-visibility';
+import { canSeeEntity, canSeeOwnedRow, hiddenPipelinesOf, type OwnerScope } from './crm-visibility';
 import { CONTACT_EMAIL_TAKEN, ContactEmailTakenError, emailTakenInfo } from './crm-contact-email';
 
 export { CrmRefError };
@@ -146,6 +146,20 @@ export async function guardRecord(
 ): Promise<NextResponse | null> {
   if (!scope) return null;
   return (await canSeeEntity(workspaceId, entity, id, scope)) ? null : notFound();
+}
+
+/**
+ * guardRecord que también conoce tickets, para lo que cuelga de una ficha con composer de email (borradores,
+ * programados, archivos): 404 si la persona no ve el registro. Un ticket que no existe en el workspace también da 404.
+ */
+export async function guardEmailRecord(
+  workspaceId: string,
+  entity: 'contact' | 'company' | 'deal' | 'ticket',
+  id: string,
+  scope: OwnerScope | undefined,
+): Promise<NextResponse | null> {
+  if (entity !== 'ticket') return guardRecord(workspaceId, entity, id, scope);
+  return (await canSeeOwnedRow(workspaceId, 'crm_tickets', id, scope)) ? null : notFound();
 }
 
 /** Igual que guardRecord para la API v1 (formato de error { error: { code, message } }). */

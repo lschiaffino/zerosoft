@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-24',
+  lastReviewed: '2026-12-25',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -263,11 +263,11 @@ const parity: ProductParity = {
       area: 'issues',
       label: { en: 'Issue description history', es: 'Historial de la descripción del issue', pt: 'Histórico da descrição do issue' },
       detail: {
-        en: 'The issue menu opens Description history: the text before each change, who changed it and when, and Restore this version (the current text is kept as one more version). One version per editing session (same person, 10 minutes), the last 30 per issue. Linear also shows the difference between versions',
-        es: 'El menú del issue abre Historial de la descripción: el texto anterior a cada cambio, quién la cambió y cuándo, y Restaurar esta versión (el texto actual queda como una versión más). Una versión por sesión de edición (misma persona, 10 minutos), las últimas 30 por issue. Linear además muestra la diferencia entre versiones',
-        pt: 'O menu do issue abre Histórico da descrição: o texto anterior a cada mudança, quem a mudou e quando, e Restaurar esta versão (o texto atual fica como mais uma versão). Uma versão por sessão de edição (mesma pessoa, 10 minutos), as últimas 30 por issue. O Linear também mostra a diferença entre versões',
+        en: 'The issue menu opens Description history: the text before each change, who changed it and when, and Restore this version (the current text is kept as one more version). One version per editing session (same person, 10 minutes), the last 30 per issue. Show changes marks what changed between the chosen version and the current description: struck through what is gone, underlined what was added',
+        es: 'El menú del issue abre Historial de la descripción: el texto anterior a cada cambio, quién la cambió y cuándo, y Restaurar esta versión (el texto actual queda como una versión más). Una versión por sesión de edición (misma persona, 10 minutos), las últimas 30 por issue. Mostrar cambios marca qué cambió entre la versión elegida y la descripción actual: tachado lo que ya no está, subrayado lo que se agregó',
+        pt: 'O menu do issue abre Histórico da descrição: o texto anterior a cada mudança, quem a mudou e quando, e Restaurar esta versão (o texto atual fica como mais uma versão). Uma versão por sessão de edição (mesma pessoa, 10 minutos), as últimas 30 por issue. Mostrar mudanças marca o que mudou entre a versão escolhida e a descrição atual: riscado o que saiu, sublinhado o que entrou',
       },
-      status: 'partial',
+      status: 'have',
       competitorHas: true,
     },
     {

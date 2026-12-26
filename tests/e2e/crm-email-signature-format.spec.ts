@@ -1,4 +1,5 @@
 import { expect as baseExpect, test, type Browser } from '@playwright/test';
+import { switchLook } from './helpers/look';
 
 /**
  * CRM: firma de email con formato, como la de HubSpot. En Ajustes › Integraciones la firma se escribe con negrita,
@@ -131,7 +132,7 @@ test('el editor de la firma en los cinco aspectos a 390: sin scroll lateral y lo
     await ok(ws.ctx.request.patch(SETTINGS, { data: { signature: '**Rita Seller**\nSales\n[A long link that should wrap inside the card](https://example.com/a-long-link-in-the-signature-that-should-wrap)', signatureFormat: 'md' } }));
     const page = await ws.ctx.newPage();
     for (const look of LOOKS) {
-      await ok(ws.ctx.request.put('/api/profile/look', { data: { look } }));
+      await switchLook(page, look, ws.ctx.request);
       await page.goto('/en/app/crm/settings?tab=integrations', { waitUntil: 'networkidle' });
       await expect(page.locator('html')).toHaveAttribute('data-look', look);
       const setting = page.getByTestId('crm-email-signature');
