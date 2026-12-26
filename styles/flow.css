@@ -507,14 +507,16 @@
   .flow-table .flow-name-cell { display: flex; max-width: 100%; }
 
   /* Flows: nombre, disparador, y abajo la última corrida y el switch. */
-  .flow-table-flows td:nth-child(1),
+  /* La columna del nombre va por variable (la cambia la fila que tiene menú "…"): una regla con :has() que termina
+     en `td` recalcula todas las celdas de la pantalla en cada cambio del DOM (tests/unit/css-has-rules.test.ts). */
+  .flow-table-flows td:nth-child(1) { grid-column: var(--flow-name-col, 1 / -1); }
   .flow-table-flows td:nth-child(2) { grid-column: 1 / -1; }
   .flow-table-flows td:nth-child(2) { font-size: 0.8125rem; color: var(--brand-gray-2); }
   .flow-table-flows td:nth-child(3) { grid-column: 1; }
   .flow-table-flows td:nth-child(4) { grid-column: 2; justify-self: end; }
   .flow-table-flows .ui-switch { min-height: 40px; }
   /* Con menú "…": va arriba a la derecha, al lado del nombre. */
-  .flow-table-flows tr:has(> td:nth-child(5)) > td:nth-child(1) { grid-column: 1; }
+  .flow-table-flows tr:has(> td:nth-child(5)) { --flow-name-col: 1; }
   .flow-table-flows td:nth-child(5) { grid-column: 2; grid-row: 1; justify-self: end; }
 
   /* Credenciales: nombre, tipo y detalle a la izquierda; Editar y Borrar a la derecha. */

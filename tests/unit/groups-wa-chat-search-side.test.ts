@@ -11,11 +11,18 @@ describe('buscar en el chat al costado', () => {
     expect(block).not.toBeNull();
     const [, min, body] = block!;
     const panel = Number(body.match(/\.wa-thread > \.wa-chat-search \{[^}]*width: (\d+)px/)?.[1]);
-    const gap = Number(body.match(/\.wa-thread:has\(> \.wa-chat-search\) > :not\(\.wa-chat-search, \.wa-head\) \{ margin-right: (\d+)px/)?.[1]);
+    // La clase la pone el chat al abrir la búsqueda (sin :has(): tests/unit/css-has-rules.test.ts).
+    const gap = Number(body.match(/\.wa-thread\.has-search > :not\(\.wa-chat-search, \.wa-head\) \{ margin-right: (\d+)px/)?.[1]);
     expect(panel).toBeGreaterThan(0);
     expect(gap).toBe(panel);
     // La conversación nunca queda con menos de 420px al lado del panel.
     expect(Number(min) - panel).toBeGreaterThanOrEqual(420);
+  });
+
+  it('Lines e Inbox ponen la clase has-search cuando la búsqueda está abierta', () => {
+    for (const file of ['components/groups/ChatThread.tsx', 'components/inbox/wa/WaConversation.tsx']) {
+      expect(readFileSync(file, 'utf8'), file).toMatch(/wa-thread[^`]*\$\{searchOpen \? ' has-search' : ''\}/);
+    }
   });
 
   it('en el teléfono sigue tapando el chat', () => {

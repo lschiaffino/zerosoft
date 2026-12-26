@@ -4,7 +4,20 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import type { DocsPageSummary } from '@/lib/docs-types';
-import { DOCS_GOTO_BLOCK_EVENT, highlightParts, isPageSwitcherHotkey, searchTokens, type DocsSearchHit } from '@/lib/docs-search';
+import {
+  DOCS_GOTO_BLOCK_EVENT,
+  DOCS_SEARCH_DAYS,
+  DOCS_SEARCH_SORTS,
+  NO_SEARCH_FILTERS,
+  hasSearchFilters,
+  highlightParts,
+  isPageSwitcherHotkey,
+  searchFiltersQuery,
+  searchTokens,
+  type DocsSearchFilters,
+  type DocsSearchHit,
+  type DocsSearchSort,
+} from '@/lib/docs-search';
 import DocsGlyph from './DocsGlyphs';
 import DocsPageIcon from './DocsPageIcon';
 
@@ -36,7 +49,7 @@ function Highlighted({ text, tokens }: { text: string; tokens: string[] }) {
  * en títulos y en el contenido de los bloques y muestra el fragmento. Vive
  * solo dentro de Docs; el Cmd+K global (CommandSearch) sigue igual.
  */
-export default function DocsPageSwitcher({ pages }: { pages: DocsPageSummary[] }) {
+export default function DocsPageSwitcher({ pages, teamspaces = [] }: { pages: DocsPageSummary[]; teamspaces?: Array<{ id: string; name: string }> }) {
   const t = useTranslations('docs');
   const router = useRouter();
   const uid = useId();
@@ -45,6 +58,8 @@ export default function DocsPageSwitcher({ pages }: { pages: DocsPageSummary[] }
   const [hits, setHits] = useState<SwitcherItem[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [sel, setSel] = useState(0);
+  // Filtros de la búsqueda: duran mientras el buscador está abierto.
+  const [filters, setFilters] = useState<DocsSearchFilters>(NO_SEARCH_FILTERS);
   const inputRef = useRef<HTMLInputElement>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
 
@@ -69,6 +84,7 @@ export default function DocsPageSwitcher({ pages }: { pages: DocsPageSummary[] }
       prevFocusRef.current = document.activeElement as HTMLElement | null;
       setQ('');
       setHits(null);
+      setFilters(NO_SEARCH_FILTERS);
       setSel(0);
       const id = window.setTimeout(() => inputRef.current?.focus(), 20);
       return () => window.clearTimeout(id);
@@ -89,7 +105,7 @@ export default function DocsPageSwitcher({ pages }: { pages: DocsPageSummary[] }
     const ctrl = new AbortController();
     setLoading(true);
     const id = window.setTimeout(() => {
-      fetch(`/api/docs/search?content=1&q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
+      fetch(`/api/docs/search?content=1&q=${encodeURIComponent(query)}${searchFiltersQuery(filters)}`, { signal: ctrl.signal })
         .then((r) => (r.ok ? r.json() : { rows: [] }))
         .then((data: { rows?: DocsSearchHit[] }) => {
           setHits((data.rows ?? []).map((h) => ({ id: h.id, title: h.title, icon: h.icon, snippet: h.snippet, row_id: h.row_id, block_id: h.block_id })));
@@ -104,7 +120,7 @@ export default function DocsPageSwitcher({ pages }: { pages: DocsPageSummary[] }
       ctrl.abort();
       window.clearTimeout(id);
     };
-  }, [q, open]);
+  }, [q, open, filters]);
 
   const recent = useMemo<SwitcherItem[]>(
     () =>
@@ -146,6 +162,17 @@ export default function DocsPageSwitcher({ pages }: { pages: DocsPageSummary[] }
     if (e.key === 'Escape') {
       e.preventDefault();
       setOpen(false);
+    } else if (e.key === 'Tab') {
+      // El foco no sale del buscador: Tab recorre el cuadro y los filtros, y vuelve a empezar.
+      e.preventDefault();
+      const stops = [inputRef.current, ...(e.currentTarget.querySelectorAll<HTMLElement>('.docs-switcher-filters select, .docs-switcher-filters input, .docs-switcher-filters button') ?? [])].filter(
+        (el): el is HTMLElement => Boolean(el),
+      );
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      stops[(at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
+    } else if ((e.target as HTMLElement).closest('.docs-switcher-filters')) {
+      // En los filtros las flechas y Enter son del control; Esc ya cerró arriba.
+      return;
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       setSel((s) => Math.min(s + 1, items.length - 1));
@@ -155,9 +182,6 @@ export default function DocsPageSwitcher({ pages }: { pages: DocsPageSummary[] }
     } else if (e.key === 'Enter' && items[sel]) {
       e.preventDefault();
       go(items[sel]);
-    } else if (e.key === 'Tab') {
-      e.preventDefault();
-      inputRef.current?.focus();
     }
   };
 
@@ -185,6 +209,71 @@ export default function DocsPageSwitcher({ pages }: { pages: DocsPageSummary[] }
           placeholder={t('switcher.placeholder')}
           aria-label={t('switcher.title')}
         />
+        <div className="docs-switcher-filters" role="group" aria-label={t('switcher.filters.title')} data-testid="docs-switcher-filters">
+          <div className="docs-switcher-filter">
+            <span id={`${uid}-f-sort`}>{t('switcher.filters.sort')}</span>
+            <select
+              aria-labelledby={`${uid}-f-sort`}
+              value={filters.sort}
+              data-testid="docs-switcher-sort"
+              onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as DocsSearchSort }))}
+            >
+              {DOCS_SEARCH_SORTS.map((v) => (
+                <option key={v} value={v}>
+                  {t(`switcher.filters.sorts.${v}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="docs-switcher-filter">
+            <span id={`${uid}-f-edited`}>{t('switcher.filters.edited')}</span>
+            <select
+              aria-labelledby={`${uid}-f-edited`}
+              value={String(filters.days)}
+              data-testid="docs-switcher-days"
+              onChange={(e) => setFilters((f) => ({ ...f, days: Number(e.target.value) }))}
+            >
+              {DOCS_SEARCH_DAYS.map((v) => (
+                <option key={v} value={String(v)}>
+                  {t(`switcher.filters.days.${v}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+          {teamspaces.length > 0 && (
+            <div className="docs-switcher-filter">
+              <span id={`${uid}-f-in`}>{t('switcher.filters.in')}</span>
+              <select
+                aria-labelledby={`${uid}-f-in`}
+                value={filters.teamspace ?? ''}
+                data-testid="docs-switcher-teamspace"
+                onChange={(e) => setFilters((f) => ({ ...f, teamspace: e.target.value || null }))}
+              >
+                <option value="">{t('switcher.filters.anywhere')}</option>
+                <option value="none">{t('switcher.filters.noTeamspace')}</option>
+                {teamspaces.map((ts) => (
+                  <option key={ts.id} value={ts.id}>
+                    {ts.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <label className="docs-switcher-filter docs-switcher-check">
+            <input
+              type="checkbox"
+              checked={filters.titleOnly}
+              data-testid="docs-switcher-titles"
+              onChange={(e) => setFilters((f) => ({ ...f, titleOnly: e.target.checked }))}
+            />
+            <span>{t('switcher.filters.titles')}</span>
+          </label>
+          {hasSearchFilters(filters) && (
+            <button type="button" className="docs-switcher-clear" data-testid="docs-switcher-clear" onClick={() => setFilters(NO_SEARCH_FILTERS)}>
+              {t('switcher.filters.clear')}
+            </button>
+          )}
+        </div>
         <div className="cmdk-results" role="listbox" id={listId} aria-label={t('switcher.title')}>
           {!q.trim() && recent.length > 0 && (
             <p className="cmdk-group" role="presentation">
@@ -192,7 +281,9 @@ export default function DocsPageSwitcher({ pages }: { pages: DocsPageSummary[] }
             </p>
           )}
           {loading && hits === null && <p className="cmdk-state">{t('switcher.loading')}</p>}
-          {!loading && q.trim() && items.length === 0 && <p className="cmdk-state">{t('switcher.empty')}</p>}
+          {!loading && q.trim() && items.length === 0 && (
+            <p className="cmdk-state">{hasSearchFilters(filters) ? t('switcher.emptyFiltered') : t('switcher.empty')}</p>
+          )}
           {!q.trim() && recent.length === 0 && <p className="cmdk-state">{t('switcher.noPages')}</p>}
           {items.map((item, i) => (
             <button

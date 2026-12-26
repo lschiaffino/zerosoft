@@ -407,6 +407,12 @@
         "none": "No background"
       },
       "format": "Text format"
+    },
+    "font": {
+      "title": "Font",
+      "default": "Default",
+      "serif": "Serif",
+      "mono": "Mono"
     }
   },
   "database": {
@@ -861,8 +867,13 @@
       "symbols": "Symbols",
       "nature": "Nature",
       "food": "Food",
+      "people": "People",
+      "travel": "Travel and places",
+      "activities": "Activities",
+      "flags": "Flags",
       "results": "Results"
     },
+    "groups": "Emoji groups",
     "upload": "Upload image"
   },
   "share": {
@@ -1134,7 +1145,31 @@
     "noPages": "No pages yet.",
     "hint": "Enter to open, Esc to close",
     "open": "Search",
-    "shortcut": "⌘P"
+    "shortcut": "⌘P",
+    "emptyFiltered": "No pages match your search with these filters.",
+    "filters": {
+      "title": "Search filters",
+      "sort": "Sort",
+      "sorts": {
+        "best": "Best match",
+        "edited": "Last edited, newest first",
+        "edited_asc": "Last edited, oldest first",
+        "created": "Created, newest first"
+      },
+      "edited": "Edited",
+      "days": {
+        "0": "Any time",
+        "1": "Last 24 hours",
+        "7": "Last 7 days",
+        "30": "Last 30 days",
+        "365": "Last year"
+      },
+      "in": "In",
+      "anywhere": "Everywhere",
+      "noTeamspace": "Outside teamspaces",
+      "titles": "Titles only",
+      "clear": "Clear filters"
+    }
   },
   "notionImport": {
     "link": "Import",

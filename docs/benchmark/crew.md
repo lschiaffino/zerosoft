@@ -256,6 +256,26 @@ resultados de herramientas, y tapa las claves conocidas. Lo que escribís abajo 
 cambiar de pestaña. Solo pide con la pestaña a la vista (cada 3 s si el agente trabaja, cada 15 s si no). Base: cero
 escrituras. Falta: mostrar los diffs de cada edición dentro del chat, imágenes y retomar una sesión vieja.
 
+### 2026-12-25: coordinador, un pedido grande repartido en tareas en paralelo
+
+Como el agente coordinador de Orca, que reparte una tarea grande en workers, cada uno en su worktree. En el diálogo de
+tarea nueva, **Repartir en varias tareas** le pasa el pedido a la IA de la suite (`aiGenerateObject`, función
+`crew_plan`, cuota y `ai_usage` del workspace) junto con la lista de archivos del repo en la rama base (solo rutas, una
+lectura del árbol con el token de la persona, sin `node_modules` ni builds, hasta 400 al modelo), con instrucciones de
+tratarlos como datos. Vuelve un reparto de 2 a 6 partes (el tope de tareas a la vez), cada una con título y pedido,
+que la persona edita, quita o suma antes de arrancar; si no hay partes separables, avisa y queda como una sola tarea.
+**Arrancar N tareas** crea una tarea por parte (`POST /api/crew/groups`, mira antes que entren todas en el tope de 6
+a la vez para no dejar un grupo a medias) con el mismo repo, rama base, agente y modelo, cada una en su rama y su VM.
+El pedido de cada agente lleva su parte, los títulos de las otras ("hacé solo la tuya") y el pedido completo como
+contexto. La tarea muestra el grupo: el pedido completo, cuántas partes terminaron y un link a cada una con su estado
+(`GET /api/crew/tasks?group=`, solo lo que quien mira puede ver; las partes son privadas como cualquier tarea). La
+lista dice qué parte es cada una. Con el corredor falso, el reparto sale de las viñetas del pedido, sin modelo.
+Base: cuatro columnas (`group_id`, `group_title`, `group_part`, `group_parts`) escritas en la misma escritura que crea
+cada tarea; el reparto no escribe nada. Diferencia con Orca: el coordinador de Orca es un agente que mira el código y
+sigue vivo para juntar lo que hicieron los workers; acá reparte un modelo con la lista de archivos, y cada parte abre
+su propio PR. Falta: juntar los resultados (un PR que reúna las ramas, o un agente que las integre) y repartir un
+workspace.
+
 ### 2026-12-26: diffs en el chat y sesiones anteriores
 
 Como la vista de chat de Orca, cada edición del agente se ve en el chat con su diff: Edit, MultiEdit y Write de
@@ -290,7 +310,8 @@ de paneles, en el navegador). Falta: imágenes del chat.
    autenticado y modo diseño.
 10. ~~Programaciones y disparadores con Flow~~ (hecho el 2026-12-24: horario y cualquier disparador de Flow).
     Pendiente: disparar al abrirse un PR o al fallar un check, y esperar el resultado dentro del flow.
-11. **Coordinador**: una tarea que reparte el trabajo en varias y junta los resultados.
+11. ~~Coordinador que reparte el trabajo en varias tareas~~ (hecho el 2026-12-25: reparto con modelo, editable, en
+    paralelo, con vista del grupo). Pendiente: juntar los resultados en un PR y repartir workspaces.
 12. ~~Uso y costo por tarea y límites por workspace~~ (hecho el 2026-12-18). Pendiente: minutos de VM.
 13. **Bots desde Talk, Slack o GitHub** (pedir una tarea mencionando a Crew).
 14. Editar archivos a mano en una pestaña de editor, vista previa de imágenes y Markdown, CLI y app del teléfono (los paneles divididos se hicieron el 2026-12-19).

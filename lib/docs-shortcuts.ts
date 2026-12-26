@@ -120,6 +120,26 @@ const EMOJI_INDEX: EmojiEntry[] = (() => {
   return out;
 })();
 
+const INDEXED = new Set(EMOJI_INDEX.map((e) => e.emoji));
+
+/**
+ * Suma al índice los emojis del conjunto completo (lib/emoji-all.ts) cuando terminan de cargar. Van
+ * después de los de escribir, así `:fire`, `:+1` y `:tada` siguen dando lo de siempre. Llamarla dos veces
+ * no repite nada.
+ */
+export function extendEmojiIndex(rows: ReadonlyArray<readonly [emoji: string, name: string, keywords: string]>): void {
+  for (const [emoji, name, keywords] of rows) {
+    if (INDEXED.has(emoji)) continue;
+    INDEXED.add(emoji);
+    EMOJI_INDEX.push({ emoji, name, words: keywords.split(' ').filter(Boolean) });
+  }
+}
+
+/** Cuántos emojis se pueden escribir por nombre ahora mismo. */
+export function emojiIndexSize(): number {
+  return EMOJI_INDEX.length;
+}
+
 /**
  * `:nombre` recién tipeado antes del cursor: los dos puntos al principio o después de un espacio y al
  * menos dos caracteres de nombre. Una hora ("10:30"), una URL ("http://") o ":)" no cuentan.
