@@ -362,6 +362,7 @@ export default function DocsSidebar({
         <div
           className={`docs-tree-row${active ? ' active' : ''}${dropId === node.id ? ` drop drop-${dropZone}` : ''}${dragId === node.id ? ' dragging' : ''}`}
           data-testid="docs-tree-row"
+          data-tree-page={node.id}
           draggable
           onDragStart={(e) => {
             e.dataTransfer.setData('text/plain', node.id);

@@ -68,6 +68,8 @@ export default function TaskModal({
   const [ownerId, setOwnerId] = useState(me);
   const [notes, setNotes] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('');
+  // "Recordame si no responde": si el chat escribe antes, la tarea se completa sola y no avisa.
+  const [unlessReply, setUnlessReply] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -81,6 +83,7 @@ export default function TaskModal({
   useEffect(() => {
     if (!open) return;
     setPriority('');
+    setUnlessReply(false);
     setTitle((messageRef.current?.body.split('\n').find((l) => l.trim()) ?? '').trim().slice(0, 120));
     setDue(quickDue('tomorrow'));
     setOwnerId(meRef.current);
@@ -101,6 +104,7 @@ export default function TaskModal({
         ownerId,
         notes,
         priority,
+        ...(unlessReply ? { unlessReply: true } : {}),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       },
     });
@@ -125,7 +129,7 @@ export default function TaskModal({
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             {t('common.cancel')}
           </button>
-          <button type="submit" className="btn btn-primary" disabled={!title.trim()} aria-busy={busy || undefined}>
+          <button type="submit" className="btn btn-primary" disabled={!title.trim()} aria-busy={busy || undefined} data-testid="lines-task-create">
             {t('tasks.create')}
           </button>
         </>
@@ -151,6 +155,11 @@ export default function TaskModal({
             </button>
           </span>
         </label>
+        <label className="gr-check-label">
+          <input type="checkbox" className="ui-check" checked={unlessReply} onChange={(e) => setUnlessReply(e.target.checked)} data-testid="lines-task-unless-reply" />
+          {t('tasks.unlessReply')}
+        </label>
+        {unlessReply && <p className="ui-help">{t('tasks.unlessReplyHint')}</p>}
         <label className="ui-field">
           <span className="label">{t('tasks.owner')}</span>
           <select className="select" value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
@@ -223,10 +232,10 @@ export function ChatTasksSection({ chatId, people, me }: { chatId: string; peopl
   const done = (tasks ?? []).filter((x) => x.done).slice(0, 3);
 
   return (
-    <section className="gr-detail-section">
+    <section className="gr-detail-section" data-testid="lines-chat-tasks">
       <div className="gr-detail-head">
         <h3 className="gr-detail-title">{t('tasks.section', { n: pending.length })}</h3>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>
+        <button type="button" className="btn btn-ghost btn-sm" data-testid="lines-task-add" onClick={() => setOpen(true)}>
           {t('tasks.add')}
         </button>
       </div>
@@ -238,7 +247,7 @@ export function ChatTasksSection({ chatId, people, me }: { chatId: string; peopl
       ) : (
         <ul className="gr-task-list">
           {[...pending, ...done].map((task) => (
-            <li key={task.id} className={task.done ? 'is-done' : undefined}>
+            <li key={task.id} className={task.done ? 'is-done' : undefined} data-testid="lines-chat-task">
               <input type="checkbox" className="ui-check" checked={task.done} onChange={() => void toggle(task)} aria-label={t('tasks.markDone', { title: task.title })} />
               <span className="gr-task-main">
                 <span className="gr-task-title">{task.title}</span>
@@ -246,6 +255,11 @@ export function ChatTasksSection({ chatId, people, me }: { chatId: string; peopl
                   <LocalText>{task.dueAt ? parseDbUtc(task.dueAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }) : t('tasks.noDate')}</LocalText>
                   {task.ownerName ? ` · ${task.ownerName}` : ''}
                   {task.priority === 'high' ? ` · ${t('tasks.priorities.high')}` : ''}
+                  {task.repliedAt ? (
+                    <span data-testid="lines-task-replied">{` · ${t('tasks.replied')}`}</span>
+                  ) : task.unlessReply && !task.done ? (
+                    <span data-testid="lines-task-if-no-reply">{` · ${t('tasks.ifNoReply')}`}</span>
+                  ) : null}
                   {task.source === 'crm' && (
                     <>
                       {' · '}

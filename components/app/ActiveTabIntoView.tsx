@@ -8,14 +8,14 @@ import { revealTab } from '@/lib/tab-row';
 const ACTIVE = '[aria-current="page"], [aria-current="true"], [aria-selected="true"], .active, .is-active';
 
 /**
- * En una fila de pestañas con scroll (teléfono), la activa queda a la vista, fuera de la sombra de los bordes,
+ * En una fila de pestañas con scroll (teléfono; también las de Track, como Mis issues), la activa queda a la vista, fuera de la sombra de los bordes,
  * al entrar y al cambiar de pestaña. Si ya se ve así, la fila no se mueve (lib/tab-row.ts).
  */
 export default function ActiveTabIntoView() {
   const pathname = usePathname();
   const search = useSearchParams()?.toString();
   useEffect(() => {
-    for (const row of document.querySelectorAll<HTMLElement>('.ui-tabs, .app-tabs')) {
+    for (const row of document.querySelectorAll<HTMLElement>('.ui-tabs, .app-tabs, .track-team-tabs')) {
       if (row.scrollWidth <= row.clientWidth + 1) continue;
       const tab = row.querySelector<HTMLElement>(ACTIVE);
       if (tab) revealTab(row, tab, 'center');

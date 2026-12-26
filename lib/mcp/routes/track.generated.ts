@@ -17,9 +17,11 @@ import * as r_track_dashboards_id_widgets_c1929a from "@/lib/routes/track/dashbo
 import * as r_track_drafts_48e5a5 from "@/app/api/track/drafts/route";
 import * as r_track_email_replies_da855c from "@/app/api/track/email-replies/route";
 import * as r_track_export_dc8f8c from "@/app/api/track/export/route";
+import * as r_track_favorites_cba8f2 from "@/app/api/track/favorites/route";
 import * as r_track_flows_44bf8b from "@/app/api/track/flows/route";
 import * as r_track_github_rules_ae7f54 from "@/app/api/track/github/rules/route";
 import * as r_track_initiative_updates_id_234a0f from "@/lib/routes/track/initiative-updates/[id]/route";
+import * as r_track_initiative_updates_id_comments_73b1df from "@/lib/routes/track/initiative-updates/[id]/comments/route";
 import * as r_track_initiatives_80c1b0 from "@/app/api/track/initiatives/route";
 import * as r_track_initiatives_id_b1209e from "@/lib/routes/track/initiatives/[id]/route";
 import * as r_track_initiatives_id_comments_9600dd from "@/lib/routes/track/initiatives/[id]/comments/route";
@@ -32,6 +34,7 @@ import * as r_track_initiatives_id_updates_b987a4 from "@/lib/routes/track/initi
 import * as r_track_insights_2ad2f5 from "@/app/api/track/insights/route";
 import * as r_track_integrations_5e00b3 from "@/app/api/track/integrations/route";
 import * as r_track_integrations_linear_88c9f3 from "@/app/api/track/integrations/linear/route";
+import * as r_track_integrations_msteams_152480 from "@/app/api/track/integrations/msteams/route";
 import * as r_track_integrations_slack_asks_d2f41d from "@/app/api/track/integrations/slack/asks/route";
 import * as r_track_integrations_slack_channels_3a7533 from "@/app/api/track/integrations/slack/channels/route";
 import * as r_track_issues_58b997 from "@/app/api/track/issues/route";
@@ -47,7 +50,9 @@ import * as r_track_issues_id_comments_20eea8 from "@/lib/routes/track/issues/[i
 import * as r_track_issues_id_comments_commentId_9a4d95 from "@/lib/routes/track/issues/[id]/comments/[commentId]/route";
 import * as r_track_issues_id_comments_commentId_reactions_687c84 from "@/lib/routes/track/issues/[id]/comments/[commentId]/reactions/route";
 import * as r_track_issues_id_comments_commentId_resolve_43a7cd from "@/lib/routes/track/issues/[id]/comments/[commentId]/resolve/route";
+import * as r_track_issues_id_convert_to_project_d36039 from "@/lib/routes/track/issues/[id]/convert-to-project/route";
 import * as r_track_issues_id_customer_requests_e56b2f from "@/lib/routes/track/issues/[id]/customer-requests/route";
+import * as r_track_issues_id_customer_requests_reply_2bf90b from "@/lib/routes/track/issues/[id]/customer-requests/reply/route";
 import * as r_track_issues_id_duplicate_of_99d6e8 from "@/lib/routes/track/issues/[id]/duplicate-of/route";
 import * as r_track_issues_id_duplicates_30f0b7 from "@/lib/routes/track/issues/[id]/duplicates/route";
 import * as r_track_issues_id_favorite_cff566 from "@/lib/routes/track/issues/[id]/favorite/route";
@@ -61,8 +66,11 @@ import * as r_track_issues_id_reminder_f8c364 from "@/lib/routes/track/issues/[i
 import * as r_track_issues_id_snooze_4bc173 from "@/lib/routes/track/issues/[id]/snooze/route";
 import * as r_track_issues_id_subscription_3416ae from "@/lib/routes/track/issues/[id]/subscription/route";
 import * as r_track_issues_id_triage_2fc3b8 from "@/lib/routes/track/issues/[id]/triage/route";
+import * as r_track_issues_branch_copy_a30bea from "@/app/api/track/issues/branch-copy/route";
 import * as r_track_issues_bulk_dc1d08 from "@/app/api/track/issues/bulk/route";
+import * as r_track_issues_description_history_2d7ba8 from "@/app/api/track/issues/description-history/route";
 import * as r_track_issues_favorites_60c810 from "@/app/api/track/issues/favorites/route";
+import * as r_track_issues_recent_44dbd6 from "@/app/api/track/issues/recent/route";
 import * as r_track_labels_7c2978 from "@/app/api/track/labels/route";
 import * as r_track_labels_id_6c329a from "@/lib/routes/track/labels/[id]/route";
 import * as r_track_list_views_6a9fe7 from "@/app/api/track/list-views/route";
@@ -83,6 +91,7 @@ import * as r_track_plans_id_comments_f24dc3 from "@/lib/routes/track/plans/[id]
 import * as r_track_plans_id_comments_commentId_6d7f97 from "@/lib/routes/track/plans/[id]/comments/[commentId]/route";
 import * as r_track_plans_id_comments_commentId_reactions_77b7ae from "@/lib/routes/track/plans/[id]/comments/[commentId]/reactions/route";
 import * as r_track_plans_id_comments_commentId_resolve_2b95da from "@/lib/routes/track/plans/[id]/comments/[commentId]/resolve/route";
+import * as r_track_plans_id_dependencies_630174 from "@/lib/routes/track/plans/[id]/dependencies/route";
 import * as r_track_plans_id_documents_fe43cf from "@/lib/routes/track/plans/[id]/documents/route";
 import * as r_track_plans_id_documents_pageId_574a8e from "@/lib/routes/track/plans/[id]/documents/[pageId]/route";
 import * as r_track_plans_id_follow_9d4061 from "@/lib/routes/track/plans/[id]/follow/route";
@@ -90,6 +99,7 @@ import * as r_track_plans_id_issues_17db28 from "@/lib/routes/track/plans/[id]/i
 import * as r_track_plans_id_milestones_3f4006 from "@/lib/routes/track/plans/[id]/milestones/route";
 import * as r_track_plans_id_slack_527b92 from "@/lib/routes/track/plans/[id]/slack/route";
 import * as r_track_plans_id_updates_6e0202 from "@/lib/routes/track/plans/[id]/updates/route";
+import * as r_track_preferences_3cd9bf from "@/app/api/track/preferences/route";
 import * as r_track_projects_720e2f from "@/app/api/track/projects/route";
 import * as r_track_projects_id_9ec354 from "@/lib/routes/track/projects/[id]/route";
 import * as r_track_projects_id_access_0a7155 from "@/lib/routes/track/projects/[id]/access/route";
@@ -147,9 +157,11 @@ export const routes: Record<string, unknown> = {
   "/api/track/drafts": r_track_drafts_48e5a5,
   "/api/track/email-replies": r_track_email_replies_da855c,
   "/api/track/export": r_track_export_dc8f8c,
+  "/api/track/favorites": r_track_favorites_cba8f2,
   "/api/track/flows": r_track_flows_44bf8b,
   "/api/track/github/rules": r_track_github_rules_ae7f54,
   "/api/track/initiative-updates/[id]": r_track_initiative_updates_id_234a0f,
+  "/api/track/initiative-updates/[id]/comments": r_track_initiative_updates_id_comments_73b1df,
   "/api/track/initiatives": r_track_initiatives_80c1b0,
   "/api/track/initiatives/[id]": r_track_initiatives_id_b1209e,
   "/api/track/initiatives/[id]/comments": r_track_initiatives_id_comments_9600dd,
@@ -162,6 +174,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/insights": r_track_insights_2ad2f5,
   "/api/track/integrations": r_track_integrations_5e00b3,
   "/api/track/integrations/linear": r_track_integrations_linear_88c9f3,
+  "/api/track/integrations/msteams": r_track_integrations_msteams_152480,
   "/api/track/integrations/slack/asks": r_track_integrations_slack_asks_d2f41d,
   "/api/track/integrations/slack/channels": r_track_integrations_slack_channels_3a7533,
   "/api/track/issues": r_track_issues_58b997,
@@ -177,7 +190,9 @@ export const routes: Record<string, unknown> = {
   "/api/track/issues/[id]/comments/[commentId]": r_track_issues_id_comments_commentId_9a4d95,
   "/api/track/issues/[id]/comments/[commentId]/reactions": r_track_issues_id_comments_commentId_reactions_687c84,
   "/api/track/issues/[id]/comments/[commentId]/resolve": r_track_issues_id_comments_commentId_resolve_43a7cd,
+  "/api/track/issues/[id]/convert-to-project": r_track_issues_id_convert_to_project_d36039,
   "/api/track/issues/[id]/customer-requests": r_track_issues_id_customer_requests_e56b2f,
+  "/api/track/issues/[id]/customer-requests/reply": r_track_issues_id_customer_requests_reply_2bf90b,
   "/api/track/issues/[id]/duplicate-of": r_track_issues_id_duplicate_of_99d6e8,
   "/api/track/issues/[id]/duplicates": r_track_issues_id_duplicates_30f0b7,
   "/api/track/issues/[id]/favorite": r_track_issues_id_favorite_cff566,
@@ -191,8 +206,11 @@ export const routes: Record<string, unknown> = {
   "/api/track/issues/[id]/snooze": r_track_issues_id_snooze_4bc173,
   "/api/track/issues/[id]/subscription": r_track_issues_id_subscription_3416ae,
   "/api/track/issues/[id]/triage": r_track_issues_id_triage_2fc3b8,
+  "/api/track/issues/branch-copy": r_track_issues_branch_copy_a30bea,
   "/api/track/issues/bulk": r_track_issues_bulk_dc1d08,
+  "/api/track/issues/description-history": r_track_issues_description_history_2d7ba8,
   "/api/track/issues/favorites": r_track_issues_favorites_60c810,
+  "/api/track/issues/recent": r_track_issues_recent_44dbd6,
   "/api/track/labels": r_track_labels_7c2978,
   "/api/track/labels/[id]": r_track_labels_id_6c329a,
   "/api/track/list-views": r_track_list_views_6a9fe7,
@@ -213,6 +231,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/plans/[id]/comments/[commentId]": r_track_plans_id_comments_commentId_6d7f97,
   "/api/track/plans/[id]/comments/[commentId]/reactions": r_track_plans_id_comments_commentId_reactions_77b7ae,
   "/api/track/plans/[id]/comments/[commentId]/resolve": r_track_plans_id_comments_commentId_resolve_2b95da,
+  "/api/track/plans/[id]/dependencies": r_track_plans_id_dependencies_630174,
   "/api/track/plans/[id]/documents": r_track_plans_id_documents_fe43cf,
   "/api/track/plans/[id]/documents/[pageId]": r_track_plans_id_documents_pageId_574a8e,
   "/api/track/plans/[id]/follow": r_track_plans_id_follow_9d4061,
@@ -220,6 +239,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/plans/[id]/milestones": r_track_plans_id_milestones_3f4006,
   "/api/track/plans/[id]/slack": r_track_plans_id_slack_527b92,
   "/api/track/plans/[id]/updates": r_track_plans_id_updates_6e0202,
+  "/api/track/preferences": r_track_preferences_3cd9bf,
   "/api/track/projects": r_track_projects_720e2f,
   "/api/track/projects/[id]": r_track_projects_id_9ec354,
   "/api/track/projects/[id]/access": r_track_projects_id_access_0a7155,

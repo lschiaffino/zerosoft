@@ -224,7 +224,7 @@
   .bulk-multi-menu, .wq-menu, .cp-list, .dz-pop-body, .docs-db-popover, .docs-ai-menu, .docs-menu, .docs-block-menu,
   .docs-bmenu-sub, .docs-command-menu, .docs-mention-popover, .docs-format-toolbar, .docs-link-popover, .docs-format-menu,
   .docs-comment-mentions, .docs-media-toolbar, .flow-var-menu, .gr-menu-list, .gr-columns-menu, .gr-emoji-picker,
-  .wa-emoji-suggest, .wa-mention-pop, .gr-crm-results, .gr-hs-suggest, .gr-hs-results, .ib-menu, .ib-snippets, .ib-agenda-pop, .grf-menu,
+  .wa-emoji-suggest, .wa-mention-pop, .wa-format-bar, .gr-crm-results, .gr-hs-suggest, .gr-hs-results, .ib-menu, .ib-snippets, .ib-agenda-pop, .grf-menu,
   .notes-pop, .notes-nav-menu, .rec-menu, .robots-menu, .slash-menu, .talk-bookmark-menu, .talk-bookmark-overflow,
   .talk-msg-actions, .talk-menu, .talk-suggest, .track-rte-toolbar, .track-bulk-bar, .track-request-options, .track-menu,
   .track-md-menu, .track-display-panel, .track-display-choice-menu, .track-context-menu, .track-filter-menu,
@@ -246,7 +246,7 @@
   .bulk-multi-menu, .wq-menu, .cp-list, .dz-pop-body, .docs-db-popover, .docs-ai-menu, .docs-menu, .docs-block-menu,
   .docs-bmenu-sub, .docs-command-menu, .docs-mention-popover, .docs-format-toolbar, .docs-link-popover, .docs-format-menu,
   .docs-comment-mentions, .docs-media-toolbar, .flow-var-menu, .gr-menu-list, .gr-columns-menu, .gr-emoji-picker,
-  .wa-emoji-suggest, .wa-mention-pop, .gr-crm-results, .gr-hs-suggest, .gr-hs-results, .ib-menu, .ib-snippets, .ib-agenda-pop, .grf-menu,
+  .wa-emoji-suggest, .wa-mention-pop, .wa-format-bar, .gr-crm-results, .gr-hs-suggest, .gr-hs-results, .ib-menu, .ib-snippets, .ib-agenda-pop, .grf-menu,
   .notes-pop, .notes-nav-menu, .rec-menu, .robots-menu, .slash-menu, .talk-bookmark-menu, .talk-bookmark-overflow,
   .talk-msg-actions, .talk-menu, .talk-suggest, .track-rte-toolbar, .track-bulk-bar, .track-request-options, .track-menu,
   .track-md-menu, .track-display-panel, .track-display-choice-menu, .track-context-menu, .track-filter-menu,
@@ -453,6 +453,10 @@
   background-color: var(--glass-strong);
   border-color: var(--glass-line);
 }
+/* La sombra de la tabla que sigue a un costado (styles/app-shared.css) usa una tapa lisa del color de la
+   página: sobre el vidrio dejaba una franja de otro color en cada borde de toda tabla (blanca en claro,
+   negra en oscuro). Como en las pestañas: sin tapa ni sombra. */
+:root[data-look='liquid'] .table-wrap { background-image: none; }
 /* El vacío compacto y el quieto son texto dentro de una sección: sin el fondo de la caja (sobre el vidrio
    quedaba un recuadro blanco con el texto pegado al borde). */
 :root[data-look='liquid'] :is(.ui-empty-compact, .ui-empty-quiet) { background: transparent; }

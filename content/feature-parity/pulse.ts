@@ -35,7 +35,7 @@ const BASE_AREAS = new Set(['ingest', 'privacy', 'insights', 'people', 'flags', 
 
 const parity: ProductParity = {
   competitor: 'PostHog',
-  lastReviewed: '2026-12-13',
+  lastReviewed: '2026-12-24',
   percentHidden: {
     note: loc([
       'This comparison goes through the full PostHog docs, feature by feature, so it has many more rows than the other apps and its numbers are not comparable with their percentages. That is why there is no overall percentage here.',
@@ -210,9 +210,9 @@ const parity: ProductParity = {
     }),
     row('alerts', 'insights', ['Alerts on insights', 'Alertas sobre insights', 'Alertas sobre insights'], 'partial', {
       detail: [
-        'Thresholds and percentage changes on trends insights, hourly or daily, with in-app notices, an optional email to subscribers and an optional webhook per alert (Slack, Discord or any URL that takes JSON) with a test send. No Microsoft Teams format, and no funnel or SQL alerts',
-        'Umbrales y cambios porcentuales sobre insights de tendencias, por hora o por día, con avisos en la app, un email opcional a quienes se suscriben y un webhook opcional por alerta (Slack, Discord o cualquier URL que reciba JSON) con envío de prueba. Sin formato de Microsoft Teams, y sin alertas de embudos ni de SQL',
-        'Limites e variações percentuais em insights de tendências, por hora ou por dia, com avisos no app, um email opcional para quem se inscreve e um webhook opcional por alerta (Slack, Discord ou qualquer URL que receba JSON) com envio de teste. Sem formato do Microsoft Teams, e sem alertas de funis nem de SQL',
+        'Thresholds and percentage changes on trends insights and on the overall conversion rate of funnels, hourly or daily, with in-app notices, an optional email to subscribers and an optional webhook per alert (Slack, Discord, Microsoft Teams or any URL that takes JSON) with a test send. No SQL alerts or anomaly detection',
+        'Umbrales y cambios porcentuales sobre insights de tendencias y sobre la conversión total de embudos, por hora o por día, con avisos en la app, un email opcional a quienes se suscriben y un webhook opcional por alerta (Slack, Discord, Microsoft Teams o cualquier URL que reciba JSON) con envío de prueba. Sin alertas de SQL ni detección de anomalías',
+        'Limites e variações percentuais em insights de tendências e na conversão total de funis, por hora ou por dia, com avisos no app, um email opcional para quem se inscreve e um webhook opcional por alerta (Slack, Discord, Microsoft Teams ou qualquer URL que receba JSON) com envio de teste. Sem alertas de SQL nem detecção de anomalias',
       ],
     }),
     row('sharing', 'insights', ['Public sharing and embeds', 'Compartir y embeber en público', 'Compartilhar e embutir em público'], 'partial', {
@@ -270,9 +270,9 @@ const parity: ProductParity = {
     }),
     row('heatmaps', 'web', ['Heatmaps', 'Mapas de calor', 'Mapas de calor'], 'partial', {
       detail: [
-        'Clicks painted over the real page in a sandboxed frame, most clicked elements and scroll depth per page and viewport, opt-in per project. No rage or dead clicks',
-        'Clics pintados sobre la página real en un marco aislado, elementos más clicados y profundidad de scroll por página y ancho, a elección por proyecto. Sin clics de bronca ni clics muertos',
-        'Cliques pintados sobre a página real em um quadro isolado, elementos mais clicados e profundidade de scroll por página e largura, opcional por projeto. Sem cliques de raiva nem cliques mortos',
+        'Clicks or only rage clicks painted over the real page in a sandboxed frame, most clicked elements and scroll depth per page and viewport, opt-in per project. No dead clicks',
+        'Clics o solo rage clicks pintados sobre la página real en un marco aislado, elementos más clicados y profundidad de scroll por página y ancho, a elección por proyecto. Sin dead clicks',
+        'Cliques ou só rage clicks pintados sobre a página real em um quadro isolado, elementos mais clicados e profundidade de scroll por página e largura, opcional por projeto. Sem dead clicks',
       ],
     }),
     row('toolbar', 'web', ['Toolbar on your site', 'Toolbar en tu sitio', 'Toolbar no seu site'], 'missing'),

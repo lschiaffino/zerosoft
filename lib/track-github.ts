@@ -192,7 +192,7 @@ export function parseClosingIdentifiers(text: string, prefixes: string[]): strin
   return out;
 }
 
-export type GithubEventKind = 'pr_opened' | 'pr_draft' | 'pr_review' | 'pr_merged' | 'pr_closed' | 'pr_updated' | 'push';
+export type GithubEventKind = 'pr_opened' | 'pr_draft' | 'pr_review' | 'pr_approved' | 'pr_merged' | 'pr_closed' | 'pr_updated' | 'push';
 
 /**
  * Categoría a la que hay que mover un issue ante un evento de GitHub, o null
@@ -475,6 +475,7 @@ interface PrPayload {
     merged?: boolean;
     state?: string;
     head?: { ref?: string; sha?: string };
+    base?: { ref?: string };
     user?: { login?: string };
     author_association?: string;
   };
@@ -484,8 +485,8 @@ interface PrPayload {
 
 interface ReviewPayload {
   action?: string;
-  review?: { state?: string; user?: { login?: string } };
-  pull_request?: { number?: number };
+  review?: { state?: string; user?: { login?: string }; author_association?: string };
+  pull_request?: { number?: number; base?: { ref?: string } };
   repository?: { full_name?: string };
 }
 
@@ -520,28 +521,118 @@ interface IssuesPayload {
 
 // ---------- Reglas por proyecto ----------
 
-/** Status al que se mueve un issue de ese proyecto en cada momento del PR (null = no se mueve). */
-export interface GithubProjectRules {
-  projectId: string;
+/** Status de cada momento del PR (null = no se mueve). */
+export interface GithubStatusTargets {
   onDraft: string | null;
   onOpen: string | null;
   onReview: string | null;
+  /** Listo para mergear: una review aprobada, como "Ready for merge" en Linear. */
+  onApproved: string | null;
   onMerge: string | null;
+}
+
+/**
+ * Regla para los PRs que apuntan a una rama (como las branch specific rules de
+ * Linear): `pattern` es el nombre de la rama destino, con `*` para cualquier
+ * texto (`release/*`). Cuando una regla coincide, sus status reemplazan a los
+ * del team para ese PR; vacío = no se mueve.
+ */
+export interface GithubBranchRule extends GithubStatusTargets {
+  pattern: string;
+}
+
+/** Status al que se mueve un issue de ese proyecto en cada momento del PR (null = no se mueve). */
+export interface GithubProjectRules extends GithubStatusTargets {
+  projectId: string;
   /** Repo (owner/name) cuyos issues nuevos entran a este proyecto. */
   syncRepo: string | null;
+  /** Reglas por rama destino, en orden: gana la primera que coincide. */
+  branchRules: GithubBranchRule[];
 }
+
+/** Tope de reglas por rama de un team. */
+export const MAX_BRANCH_RULES = 10;
 
 interface RulesRow {
   project_id: string;
   on_draft: string | null;
   on_open: string | null;
   on_review: string | null;
+  on_approved: string | null;
   on_merge: string | null;
   sync_repo: string | null;
+  branch_rules: string | null;
+}
+
+const TARGET_KEYS = ['onDraft', 'onOpen', 'onReview', 'onApproved', 'onMerge'] as const;
+
+function parseBranchRules(raw: string | null): GithubBranchRule[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw ?? '[]');
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  const out: GithubBranchRule[] = [];
+  for (const r of parsed.slice(0, MAX_BRANCH_RULES)) {
+    if (!r || typeof r !== 'object' || typeof (r as { pattern?: unknown }).pattern !== 'string') continue;
+    const rule = { pattern: (r as { pattern: string }).pattern } as GithubBranchRule;
+    for (const k of TARGET_KEYS) {
+      const v = (r as Record<string, unknown>)[k];
+      rule[k] = typeof v === 'string' && v ? v : null;
+    }
+    out.push(rule);
+  }
+  return out;
 }
 
 function rulesFromRow(r: RulesRow): GithubProjectRules {
-  return { projectId: r.project_id, onDraft: r.on_draft, onOpen: r.on_open, onReview: r.on_review, onMerge: r.on_merge, syncRepo: r.sync_repo };
+  return {
+    projectId: r.project_id,
+    onDraft: r.on_draft,
+    onOpen: r.on_open,
+    onReview: r.on_review,
+    onApproved: r.on_approved ?? null,
+    onMerge: r.on_merge,
+    syncRepo: r.sync_repo,
+    branchRules: parseBranchRules(r.branch_rules),
+  };
+}
+
+/** Normaliza el patrón de una rama: sin espacios ni refs/heads/ adelante. */
+export function normalizeBranchPattern(pattern: string): string {
+  return pattern.trim().replace(/^refs\/heads\//, '');
+}
+
+/**
+ * ¿La rama coincide con el patrón? Exacto, o con `*` para cualquier texto
+ * (también barras). Sin regex del usuario: ningún patrón puede tardar.
+ */
+export function branchMatches(pattern: string, branch: string): boolean {
+  const parts = normalizeBranchPattern(pattern).split('*');
+  if (parts.length === 1) return parts[0] === branch;
+  const first = parts[0];
+  const last = parts[parts.length - 1];
+  if (branch.length < first.length + last.length || !branch.startsWith(first) || !branch.endsWith(last)) return false;
+  let pos = first.length;
+  const end = branch.length - last.length;
+  for (const mid of parts.slice(1, -1)) {
+    if (!mid) continue;
+    const at = branch.indexOf(mid, pos);
+    if (at < 0 || at + mid.length > end) return false;
+    pos = at + mid.length;
+  }
+  return true;
+}
+
+/** Los status que valen para un PR a esa rama: la primera regla de rama que coincide, o los del team. */
+export function targetsForBranch(rules: GithubProjectRules, baseBranch: string | null | undefined): GithubStatusTargets {
+  if (baseBranch) {
+    const hit = rules.branchRules.find((r) => branchMatches(r.pattern, baseBranch));
+    if (hit) return hit;
+  }
+  return rules;
 }
 
 /** Reglas de los proyectos del workspace que ve quien mira (lib/track-access); sin persona, todas. */
@@ -570,22 +661,61 @@ async function rulesFor(projectId: string): Promise<GithubProjectRules | null> {
 /** Guarda las reglas de un proyecto. Cada status tiene que ser del proyecto. */
 export async function saveGithubRules(
   projectId: string,
-  input: { onDraft: string | null; onOpen: string | null; onReview: string | null; onMerge: string | null; syncRepo: string | null },
+  input: {
+    onDraft: string | null;
+    onOpen: string | null;
+    onReview: string | null;
+    onApproved?: string | null;
+    onMerge: string | null;
+    syncRepo: string | null;
+    branchRules?: Array<Partial<GithubStatusTargets> & { pattern: string }>;
+  },
   opts: { keepRepo?: boolean } = {},
-): Promise<'ok' | 'invalid_status'> {
+): Promise<'ok' | 'invalid_status' | 'invalid_branch'> {
   const db = getDb();
   const statuses = new Set(
     ((await db.prepare('SELECT id FROM track_statuses WHERE project_id = ?').all(projectId)) as Array<{ id: string }>).map((r) => r.id),
   );
-  for (const v of [input.onDraft, input.onOpen, input.onReview, input.onMerge]) if (v && !statuses.has(v)) return 'invalid_status';
+  const asked = input.branchRules ?? [];
+  if (asked.length > MAX_BRANCH_RULES) return 'invalid_branch';
+  const branchRules: GithubBranchRule[] = [];
+  const seen = new Set<string>();
+  for (const r of asked) {
+    const pattern = normalizeBranchPattern(r.pattern);
+    if (!pattern || pattern.length > 120 || /\s/.test(pattern) || seen.has(pattern)) return 'invalid_branch';
+    seen.add(pattern);
+    const rule = { pattern } as GithubBranchRule;
+    for (const k of TARGET_KEYS) rule[k] = r[k] || null;
+    branchRules.push(rule);
+  }
+  const targets = [
+    input.onDraft,
+    input.onOpen,
+    input.onReview,
+    input.onApproved ?? null,
+    input.onMerge,
+    ...branchRules.flatMap((r) => TARGET_KEYS.map((k) => r[k])),
+  ];
+  for (const v of targets) if (v && !statuses.has(v)) return 'invalid_status';
   // `keepRepo`: el repo queda como está en la base (lo que cambia un dueño de team, que no elige el repo).
   await db
     .prepare(
-      `INSERT INTO track_github_rules (project_id, on_draft, on_open, on_review, on_merge, sync_repo) VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO track_github_rules (project_id, on_draft, on_open, on_review, on_approved, on_merge, sync_repo, branch_rules)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (project_id) DO UPDATE SET on_draft = excluded.on_draft, on_open = excluded.on_open, on_review = excluded.on_review,
-         on_merge = excluded.on_merge, sync_repo = ${opts.keepRepo ? 'track_github_rules.sync_repo' : 'excluded.sync_repo'}, updated_at = datetime('now')`,
+         on_approved = excluded.on_approved, on_merge = excluded.on_merge, branch_rules = excluded.branch_rules,
+         sync_repo = ${opts.keepRepo ? 'track_github_rules.sync_repo' : 'excluded.sync_repo'}, updated_at = datetime('now')`,
     )
-    .run(projectId, input.onDraft, input.onOpen, input.onReview, input.onMerge, opts.keepRepo ? null : input.syncRepo?.trim().toLowerCase() || null);
+    .run(
+      projectId,
+      input.onDraft,
+      input.onOpen,
+      input.onReview,
+      input.onApproved ?? null,
+      input.onMerge,
+      opts.keepRepo ? null : input.syncRepo?.trim().toLowerCase() || null,
+      JSON.stringify(branchRules),
+    );
   return 'ok';
 }
 
@@ -604,7 +734,7 @@ const CATEGORY_ORDER: Record<string, number> = { backlog: 0, todo: 1, in_progres
 export function plannedStatus(
   current: { statusId: string | null; category: TrackStatusRow['category'] | null },
   event: GithubEventKind,
-  rules: GithubProjectRules,
+  rules: GithubStatusTargets,
   statuses: Array<Pick<TrackStatusRow, 'id' | 'category'>>,
 ): string | null {
   const target =
@@ -614,9 +744,11 @@ export function plannedStatus(
         ? rules.onOpen
         : event === 'pr_review'
           ? rules.onReview
-          : event === 'pr_merged'
-            ? rules.onMerge
-            : null;
+          : event === 'pr_approved'
+            ? (rules.onApproved ?? null)
+            : event === 'pr_merged'
+              ? rules.onMerge
+              : null;
   if (!target || target === current.statusId) return null;
   const targetStatus = statuses.find((s) => s.id === target);
   if (!targetStatus) return null;
@@ -631,6 +763,7 @@ async function moveIssue(
   config: GithubConfig,
   actorId: string,
   via: { author: string | null; ref: string },
+  baseBranch: string | null = null,
 ): Promise<boolean> {
   if (issue.triage) return false;
   const rules = await rulesFor(issue.project_id);
@@ -641,7 +774,13 @@ async function moveIssue(
   const statuses = (await getDb()
     .prepare('SELECT id, category FROM track_statuses WHERE project_id = ?')
     .all(issue.project_id)) as Array<Pick<TrackStatusRow, 'id' | 'category'>>;
-  const target = plannedStatus({ statusId: issue.status_id ?? null, category: issue.status_category }, event, rules, statuses);
+  // Un PR a una rama con regla propia (staging, release/*) usa esa regla en vez de la del team.
+  const target = plannedStatus(
+    { statusId: issue.status_id ?? null, category: issue.status_category },
+    event,
+    targetsForBranch(rules, baseBranch),
+    statuses,
+  );
   if (!target) return false;
   const { updateIssue } = await import('./track-data');
   await updateIssue(issue.id, { statusId: target }, actorId, { via: { source: 'github', ...via } });
@@ -712,7 +851,7 @@ async function processGithubDelivery(row: GithubRow, event: string | null, rawBo
   const prefixes = await workspacePrefixes(row.workspace_id);
 
   if (event === 'pull_request') return handlePullRequest(row, config, repo, prefixes, payload as PrPayload);
-  if (event === 'pull_request_review') return handleReview(row, repo, payload as ReviewPayload);
+  if (event === 'pull_request_review') return handleReview(row, config, repo, payload as ReviewPayload);
   if (event === 'check_suite' || event === 'status') return handleChecks(row, repo, event, payload as ChecksPayload);
   if (event === 'issues' || event === 'issue_comment') return handleIssueSync(row, repo, event, payload as IssuesPayload);
 
@@ -831,14 +970,14 @@ async function handlePullRequest(
     // un issue que alguien reabrió a mano, ni mover por una entrega vieja.
     if (prevState === 'merged') continue;
     const via = { author: pr.user?.login ?? null, ref: `#${pr.number}` };
-    if (await moveIssue(issue, kind, config, row.owner_id, via)) moved++;
+    if (await moveIssue(issue, kind, config, row.owner_id, via, pr.base?.ref ?? null)) moved++;
     // Merge: el issue entra al release en curso de su team (lib/track-releases), como Linear.
     if (kind === 'pr_merged') await (await import('./track-releases')).attachMergedIssue(issue.id, row.owner_id).catch(() => null);
   }
   return { status: 200, body: { linked: issues.length, moved } };
 }
 
-async function setReview(issueId: string, repo: string, ref: string, login: string, state: string): Promise<void> {
+export async function setReview(issueId: string, repo: string, ref: string, login: string, state: string): Promise<void> {
   const db = getDb();
   const link = (await db
     .prepare("SELECT id, reviews FROM track_issue_links WHERE issue_id = ? AND kind = 'pr' AND repo = ? AND ref = ?")
@@ -856,7 +995,7 @@ async function setReview(issueId: string, repo: string, ref: string, login: stri
   await db.prepare("UPDATE track_issue_links SET reviews = ?, updated_at = datetime('now') WHERE id = ?").run(JSON.stringify(reviews), link.id);
 }
 
-async function handleReview(row: GithubRow, repo: string, p: ReviewPayload): Promise<WebhookResult> {
+async function handleReview(row: GithubRow, config: GithubConfig, repo: string, p: ReviewPayload): Promise<WebhookResult> {
   const number = p.pull_request?.number;
   const login = p.review?.user?.login;
   const state = String(p.review?.state ?? '').toLowerCase();
@@ -864,12 +1003,31 @@ async function handleReview(row: GithubRow, repo: string, p: ReviewPayload): Pro
   const mapped = state === 'approved' ? 'approved' : state === 'changes_requested' ? 'changes_requested' : 'commented';
   const links = (await getDb()
     .prepare(
-      `SELECT l.issue_id FROM track_issue_links l JOIN track_issues i ON i.id = l.issue_id JOIN track_projects p ON p.id = i.project_id
+      `SELECT l.issue_id, l.closes, l.state, i.project_id, i.identifier, i.triage, i.status_id, s.category AS status_category
+       FROM track_issue_links l JOIN track_issues i ON i.id = l.issue_id JOIN track_projects p ON p.id = i.project_id
+       LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE l.kind = 'pr' AND l.repo = ? AND l.ref = ? AND COALESCE(p.team_id, p.owner_id) = ?`,
     )
-    .all(repo, String(number), row.workspace_id)) as Array<{ issue_id: string }>;
-  for (const l of links) await setReview(l.issue_id, repo, String(number), login, mapped);
-  return { status: 200, body: { updated: links.length } };
+    .all(repo, String(number), row.workspace_id)) as Array<{ issue_id: string; closes: number; state: string } & Omit<WorkspaceIssue, 'id'>>;
+  // Listo para mergear: una aprobación de alguien con acceso al repo mueve los
+  // issues que el PR cierra (no los "ref"), mientras el PR siga abierto.
+  const approves = mapped === 'approved' && isTrustedPrAuthor(p.review?.author_association);
+  let moved = 0;
+  for (const l of links) {
+    await setReview(l.issue_id, repo, String(number), login, mapped);
+    if (!approves || !l.closes || l.state !== 'open') continue;
+    const issue: WorkspaceIssue = {
+      id: l.issue_id,
+      project_id: l.project_id,
+      identifier: l.identifier,
+      triage: l.triage,
+      status_id: l.status_id,
+      status_category: l.status_category,
+    };
+    const via = { author: login, ref: `#${number}` };
+    if (await moveIssue(issue, 'pr_approved', config, row.owner_id, via, p.pull_request?.base?.ref ?? null)) moved++;
+  }
+  return { status: 200, body: { updated: links.length, moved } };
 }
 
 /** Conclusión de GitHub → estado corto de checks. */

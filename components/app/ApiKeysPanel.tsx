@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { ApiKeyDto } from '@/lib/api-auth';
-import { API_SCOPES, type ApiScope } from '@/lib/api-scopes';
+import { API_SCOPES, DEFAULT_SCOPES, type ApiScope } from '@/lib/api-scopes';
 import CopyButton from '@/components/link/CopyButton';
 import AdvancedSection from '@/components/ui/AdvancedSection';
 import DataTable from '@/components/ui/DataTable';
@@ -31,7 +31,7 @@ export default function ApiKeysPanel({ initialKeys, isAdmin }: { initialKeys: Ap
   const [newKey, setNewKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [scopes, setScopes] = useState<ApiScope[]>([...API_SCOPES]);
+  const [scopes, setScopes] = useState<ApiScope[]>([...DEFAULT_SCOPES]);
   const [mcp, setMcp] = useState(false);
 
   function toggleScope(scope: ApiScope) {
@@ -81,7 +81,8 @@ export default function ApiKeysPanel({ initialKeys, isAdmin }: { initialKeys: Ap
     setBusy(false);
   }
 
-  const allScopes = scopes.length === API_SCOPES.length;
+  // "Todos" son los de siempre: los del Inbox (personal) se tildan aparte (OPT_IN_SCOPES).
+  const allScopes = DEFAULT_SCOPES.every((s) => scopes.includes(s));
 
   return (
     <FormSection setting="api-keys"

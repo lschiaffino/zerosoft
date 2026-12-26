@@ -12,7 +12,7 @@ import { connectNumber, createNumber, getNumberRowById, ingestEvents, listChats,
 import { resetFakeProvider } from '@/lib/groups-provider-fake';
 import type { InboundEvent } from '@/lib/groups-provider';
 import { groupsViewer, updatePlatformSettings } from '@/lib/groups-access';
-import { briefDismissed, briefEmailOn, briefKey, briefName, cleanDay, cleanDayEnd, dismissBrief, inboxBrief, inboxBriefPayload, linesBrief, serverLocalDay, setBriefEmail, type DailyBrief } from '@/lib/daily-brief';
+import { briefCardOn, briefDismissed, briefEmailOn, briefKey, briefOff, briefName, cleanDay, cleanDayEnd, dismissBrief, inboxBrief, inboxBriefPayload, linesBrief, serverLocalDay, setBriefCard, setBriefEmail, type DailyBrief } from '@/lib/daily-brief';
 import { briefEmailDue, buildBriefEmail, dayEndIn, sendDailyBriefEmails } from '@/lib/daily-brief-email';
 import { briefUnsubscribeHeaders, briefUnsubscribeToken, parseBriefUnsubscribeToken } from '@/lib/daily-brief-unsub';
 import { unsubscribeToken } from '@/lib/lifecycle/prefs';
@@ -255,6 +255,8 @@ describe('resumen del día: rutas', () => {
     await updateChat(w.owner.id, chat.id, { assignedTo: w.member.id }, w.owner.id);
     const route = await import('@/app/api/groups/brief/route');
     const get = (day = '2026-11-23') => route.GET(new Request(`http://x/api/groups/brief?day=${day}`));
+    // La tarjeta arranca apagada: se prende para cada uno (como en Ajustes).
+    for (const u of [w.owner, w.member, w.friend, w.stranger]) await setBriefCard(u.id, true);
     for (const r of roles(w)) {
       session.user = r.user;
       const res = await get();
@@ -295,6 +297,10 @@ describe('resumen del día: rutas', () => {
     // La que eligió para el email gana.
     await setBriefEmail(w.member.id, false, 'Asia/Tokyo');
     expect(await serverLocalDay(w.member.id, now)).toBe('2026-11-23');
+    // Apagada (como arranca): nada.
+    expect(await inboxBriefPayload(w.member.id, '2026-11-23')).toEqual(briefOff('2026-11-23'));
+    await setBriefCard(w.member.id, true);
+    await setBriefCard(w.friend.id, true);
     const open = await inboxBriefPayload(w.member.id, '2026-11-23');
     expect(open).toMatchObject({ day: '2026-11-23', dismissed: false, email: false });
     expect(open.brief?.app).toBe('inbox');
@@ -312,6 +318,7 @@ describe('resumen del día: rutas', () => {
     expect((await inbox.GET(new Request('http://x/api/inbox/brief?day=2026-11-23'))).status).toBe(401);
     expect((await pref.GET()).status).toBe(401);
     session.user = asMember(w.owner, w.member);
+    await setBriefCard(w.member.id, true);
     expect((await inbox.GET(new Request('http://x/api/inbox/brief?day=2026-11-23'))).status).toBe(200);
     expect((await pref.PATCH(new Request('http://x', { method: 'PATCH', body: JSON.stringify({ email: 'yes' }) }))).status).toBe(400);
     expect((await pref.PATCH(new Request('http://x', { method: 'PATCH', body: JSON.stringify({ email: true, timeZone: 'America/Argentina/Buenos_Aires' }) }))).status).toBe(200);
@@ -470,6 +477,60 @@ describe('resumen del día: el email', () => {
     expect(es.text).toContain('2 chats por responder: Uno');
     const html = buildBriefEmail([{ app: 'inbox', items: [{ kind: 'reply', count: 1, chatTotal: 1, chats: [{ id: 'x', name: '<b>x</b>' }] }] }], 'en').html;
     expect(html).not.toContain('<b>x</b>');
+  });
+});
+
+describe('la tarjeta "Hoy": apagada salvo que la persona la prenda', () => {
+  it('arranca apagada para todos, también para quien ya tenía el email', async () => {
+    const w = await workspaceWithMember('brief-card-default');
+    expect(await briefCardOn(w.member.id)).toBe(false);
+    // Una fila que ya existía (el email de la mañana) no la prende.
+    await setBriefEmail(w.member.id, true, 'UTC');
+    expect(await briefCardOn(w.member.id)).toBe(false);
+    await setBriefCard(w.member.id, true);
+    expect(await briefCardOn(w.member.id)).toBe(true);
+    // Prenderla no toca el email ni la zona, y es de esa persona sola.
+    expect(await briefEmailOn(w.member.id)).toBe(true);
+    expect(await briefCardOn(w.owner.id)).toBe(false);
+    await setBriefCard(w.member.id, false);
+    expect(await briefCardOn(w.member.id)).toBe(false);
+    expect(await briefEmailOn(w.member.id)).toBe(true);
+  });
+
+  it('apagada, las rutas no arman nada ni piden IA', async () => {
+    const w = await workspaceWithMember('brief-card-off');
+    const n = await line(w.owner.id);
+    await ingestEvents(n, [msg(`${A}@s.whatsapp.net`, A)]);
+    const lines = await import('@/app/api/groups/brief/route');
+    const inbox = await import('@/app/api/inbox/brief/route');
+    session.user = asOwner(w.owner);
+    expect(await (await lines.GET(new Request('http://x/api/groups/brief?day=2026-11-23'))).json()).toEqual(briefOff('2026-11-23'));
+    expect(await (await inbox.GET(new Request('http://x/api/inbox/brief?day=2026-11-23'))).json()).toEqual(briefOff('2026-11-23'));
+    const digest = { method: 'POST', body: JSON.stringify({ action: 'digest', start: '2026-11-23T03:00:00.000Z', locale: 'es' }) };
+    const linesDigest = await lines.POST(new Request('http://x', digest));
+    expect(linesDigest.status).toBe(403);
+    expect(await linesDigest.json()).toMatchObject({ error: 'brief_off' });
+    expect((await inbox.POST(new Request('http://x', digest))).status).toBe(403);
+    // Prendida, vuelve.
+    await setBriefCard(w.owner.id, true);
+    const on = (await (await lines.GET(new Request('http://x/api/groups/brief?day=2026-11-23'))).json()) as { off?: boolean; brief: DailyBrief | null };
+    expect(on.off).toBeUndefined();
+    expect(on.brief?.app).toBe('lines');
+  });
+
+  it('Ajustes: se prende y se apaga por la ruta, sin tocar el email', async () => {
+    const w = await workspaceWithMember('brief-card-route');
+    const pref = await import('@/app/api/daily-brief/route');
+    const patch = (body: unknown) => pref.PATCH(new Request('http://x', { method: 'PATCH', body: JSON.stringify(body) }));
+    session.user = asMember(w.owner, w.member);
+    expect(await (await pref.GET()).json()).toEqual({ email: false, card: false });
+    expect((await patch({ card: 'yes' })).status).toBe(400);
+    expect((await patch({})).status).toBe(400);
+    expect(await (await patch({ card: true })).json()).toEqual({ email: false, card: true });
+    expect(await (await patch({ email: true })).json()).toEqual({ email: true, card: true });
+    expect(await (await patch({ email: false, card: false })).json()).toEqual({ email: false, card: false });
+    session.user = null;
+    expect((await patch({ card: true })).status).toBe(401);
   });
 });
 

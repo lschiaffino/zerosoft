@@ -97,7 +97,9 @@
       "ja": "Japonês",
       "ko": "Coreano",
       "zh": "Chinês",
-      "id": "Indonésio"
+      "id": "Indonésio",
+      "ar": "Árabe",
+      "he": "Hebraico"
     },
     "attributesTitle": "Atributos da conversa",
     "attributesSub": "Campos que a equipe preenche em cada conversa, como motivo ou plano. Os obrigatórios precisam estar preenchidos para resolver.",
@@ -222,6 +224,7 @@
     "noMessages": "Ainda não há mensagens.",
     "visitor": "Visitante",
     "you": "Você",
+    "team": "Equipe",
     "system": "Sistema",
     "bot": "Bot",
     "priorities": {
@@ -1102,12 +1105,13 @@
   },
   "importer": {
     "title": "Importar conversas",
-    "sub": "Traga seu histórico do Intercom ou Crisp com o JSON das APIs deles. O importado não dispara regras nem bot, e importar duas vezes o mesmo arquivo não duplica.",
+    "sub": "Traga seu histórico do Intercom ou Crisp com o JSON das APIs deles, com as notas internas. O importado não dispara regras nem bot, e importar duas vezes o mesmo arquivo não duplica.",
     "widget": "Para o widget",
     "file": "Arquivo JSON",
     "fileHelp": "Intercom: resultados de GET /conversations/'{id}'. Crisp: conversas com session_id e messages. Até 4 MB por arquivo (divida os maiores) e 2.000 conversas.",
     "submit": "Importar",
     "done": "{imported} importadas, {skipped} já existiam, {messages} mensagens.",
+    "notes": "{count, plural, one {# nota interna, só a sua equipe vê.} other {# notas internas, só a sua equipe vê.}}",
     "invalid_file": "Esse arquivo não é JSON válido.",
     "nothing_to_import": "Esse arquivo não tem conversas do Intercom ou Crisp com mensagens.",
     "file_too_large": "O arquivo passa de 4 MB. Divida e importe cada parte.",

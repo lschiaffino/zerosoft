@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Calendly',
   alsoCompared: ['Cal.com'],
-  lastReviewed: '2026-12-07',
+  lastReviewed: '2026-12-20',
   areas: [
     { id: 'event-types', label: { en: 'Event types and availability', es: 'Tipos de evento y disponibilidad', pt: 'Tipos de evento e disponibilidade' } },
     { id: 'booking', label: { en: 'Booking page and payments', es: 'Página de reserva y cobros', pt: 'Página de reserva e cobranças' } },
@@ -72,6 +72,18 @@ const parity: ProductParity = {
       id: 'start-increments',
       area: 'event-types',
       label: { en: 'Start time increments independent of duration', es: 'Incrementos de inicio independientes de la duración', pt: 'Incrementos de início independentes da duração' },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
+      id: 'duration-options',
+      area: 'event-types',
+      label: { en: 'Guest picks the duration', es: 'El invitado elige la duración', pt: 'O convidado escolhe a duração' },
+      detail: {
+        en: 'Up to 6 durations on one link (?duration= preselects one); rescheduling keeps the length. Group events with seats use one duration, and the price is the same for every length',
+        es: 'Hasta 6 duraciones en un mismo link (?duration= preelige una); al reprogramar se mantiene el largo. Los eventos grupales con cupos usan una sola duración, y el precio es el mismo para todas',
+        pt: 'Até 6 durações no mesmo link (?duration= pré-seleciona uma); ao remarcar a duração se mantém. Eventos em grupo com vagas usam uma só duração, e o preço é o mesmo para todas',
+      },
       status: 'have',
       competitorHas: true,
     },

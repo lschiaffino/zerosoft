@@ -1,11 +1,13 @@
 import sanitizeHtml from 'sanitize-html';
 import type { DbAction, DbAutomation, DbFile, DbProperty, DbRow, DbValue, DbViewConfig, DocsBlock, DocsButtonConfig, DocsDatabase, DocsLinkPreview } from './docs-types';
 import { DOCS_BLOCK_COLORS } from './docs-types';
-import { isPageLinkId, pageLinkHref } from './docs-page-links';
+import { isPageLinkId, pageLinkHref, subpageBlockContent } from './docs-page-links';
 import { DB_MAX_BODY_BLOCKS, isComputedType, isOptionType, isTextType, normalizeDatabase } from './docs-database';
 import { cleanFileName, isDocsUploadUrl, sanitizeFileFields } from './docs-files';
 import { cleanExternalUrl } from './docs-embeds';
 import { DAY_RE as DATE_DAY_RE, RID_RE, TIME_RE } from './docs-dates';
+import { normalizeColWidths } from './docs-table-ops';
+import { normalizeCellBg } from './docs-table-colors';
 
 /**
  * Sanitización de Docs en el servidor. El editor ya sanitiza en el navegador
@@ -96,8 +98,22 @@ export function unwrapBareSpans(html: string): string {
   });
 }
 
+const CELL_TAG_RE = /<\/?[a-zA-Z!?][^>]*>/g;
+const CELL_OPEN_TAG_RE = /<(?:[!?][^>]*|\/?[a-zA-Z][a-zA-Z0-9:-]*(?:[\s/][^>]*)?)$/;
+
 function plainCell(cell: unknown): string {
-  return String(cell ?? '').replace(/<[^>]*>?/g, '').slice(0, 5000);
+  // Solo lo que tiene forma de etiqueta: un "<" suelto ("a < b", "<3", "p<0.05", "f(a<b)") es texto y se
+  // queda (antes se borraba desde el "<" hasta el final de la celda). Se sacan las etiquetas cerradas y
+  // la que queda abierta al final ("<img src=x onerror=..." sin ">").
+  let out = String(cell ?? '');
+  // Se repite hasta que no cambie: sacar una etiqueta puede armar otra ("<<b>script>").
+  for (let pass = 0; pass < 8; pass++) {
+    const next = out.replace(CELL_TAG_RE, '').replace(CELL_OPEN_TAG_RE, '');
+    if (next === out) return out.slice(0, 5000);
+    out = next;
+  }
+  // Demasiado anidado para ser texto de verdad: se corta en cada "<", como antes.
+  return out.replace(/<[^>]*>?/g, '').slice(0, 5000);
 }
 
 /** Id de pizarra aceptable en un bloque board (UUID o id corto, sin otros caracteres). */
@@ -509,6 +525,11 @@ function sanitizeAutomations(list: DbAutomation[], byId: Map<string, DbProperty>
   });
 }
 
+/** Celda en HTML-lite: el saneado de los bloques de texto, con el mismo tope de largo que una celda plana. */
+function richCell(cell: unknown): string {
+  return sanitizeDocsHtml(String(cell ?? '').slice(0, 20000)).slice(0, 20000);
+}
+
 /** Vista vinculada: ids válidos y vistas saneadas (las propiedades se validan al leer la base de origen). */
 function sanitizeLinked(linked: NonNullable<DocsBlock['linked']>): DocsBlock['linked'] | undefined {
   if (!ID_RE.test(linked.page_id ?? '') || !ID_RE.test(linked.block_id ?? '')) return undefined;
@@ -518,8 +539,19 @@ function sanitizeLinked(linked: NonNullable<DocsBlock['linked']>): DocsBlock['li
   return { page_id: linked.page_id, block_id: linked.block_id, views, active_view: active };
 }
 
+/** Un bloque subpágina solo lleva el link a su página; si trae otra cosa queda como párrafo con ese texto. */
+function fixSubpage(block: DocsBlock): DocsBlock {
+  if (block.type !== 'subpage') return block;
+  const content = subpageBlockContent(block.content ?? '');
+  return content === null ? { ...block, type: 'paragraph' } : { ...block, content };
+}
+
 export function sanitizeBlocks(blocks: DocsBlock[]): DocsBlock[] {
-  return blocks.map((b) => ({
+  return blocks.map((raw) => sanitizeBlock(raw)).map(fixSubpage);
+}
+
+function sanitizeBlock(b: DocsBlock): DocsBlock {
+  return ({
     // image/file: URL solo del storage de Docs, nombre/MIME saneados.
     // board: solo un id de pizarra válido.
     ...sanitizeExtraFields(sanitizeDesignField(sanitizeBoardField(sanitizeFileFields(b)))),
@@ -528,9 +560,20 @@ export function sanitizeBlocks(blocks: DocsBlock[]): DocsBlock[] {
     // como texto, nunca con innerHTML): escaparlas como HTML mostraba "&amp;"
     // y lo duplicaba en cada guardado.
     // Igual se sacan las etiquetas (defensa por si algún cliente de la API las renderiza).
-    ...(b.rows ? { rows: b.rows.map((row) => row.map(plainCell)) } : {}),
+    // Una tabla simple puede declarar sus celdas como HTML-lite (`cells: 'html'`): esas pasan por el mismo
+    // saneado que el contenido de un bloque. Solo vale en tablas; en cualquier otro bloque el campo se va.
+    ...(b.rows ? { rows: b.rows.map((row) => row.map(b.type === 'table' && b.cells === 'html' ? richCell : plainCell)) } : {}),
+    ...(b.cells !== undefined ? { cells: b.type === 'table' && b.cells === 'html' ? ('html' as const) : undefined } : {}),
+    // Fondos de celda: solo en tablas, del tamaño de la tabla y con colores de Docs; sin ninguno, el campo se va.
+    ...(b.cell_bg !== undefined
+      ? { cell_bg: b.type === 'table' ? normalizeCellBg(b.cell_bg, (b.rows ?? []).length, Math.max(1, ...(b.rows ?? []).map((r) => r.length))) : undefined }
+      : {}),
+    // Anchos de columna: solo en tablas, uno por columna y dentro de los topes.
+    ...(b.col_widths !== undefined
+      ? { col_widths: b.type === 'table' ? normalizeColWidths(b.col_widths, Math.max(1, ...(b.rows ?? []).map((r) => r.length))) : undefined }
+      : {}),
     // La base solo vive en bloques database.
     ...(b.db ? { db: b.type === 'database' ? sanitizeDatabase(b.db) : undefined } : {}),
     ...(b.linked ? { linked: b.type === 'database' ? sanitizeLinked(b.linked) : undefined } : {}),
-  }));
+  });
 }

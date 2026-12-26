@@ -7,6 +7,8 @@
  * servidor: lo importan también los componentes.
  */
 import type { TrackIssueWithStatus } from './track-data';
+import { FOCUS_KEYS, focusKey } from './track-focus';
+import { searchGlob, searchTerms, typoGlobs } from './track-search-text';
 
 // ---------- Display properties ----------
 
@@ -164,32 +166,77 @@ export function likeContains(value: string): string {
   return `%${escapeLike(value)}%`;
 }
 
+/** `n` comparaciones GLOB de `expr` unidas con OR. */
+const anyGlob = (expr: string, n: number) => Array.from({ length: n }, () => `${expr} GLOB ?`).join(' OR ');
+
 /**
  * Texto de la descripción: es un array JSON de bloques `{ type, text }`. Se
  * buscan solo los textos (no las claves del JSON); si la columna no es JSON
  * válido (datos viejos) se busca el texto crudo. Los CASE evitan que
  * json_each / json_extract fallen con valores mal formados.
+ * `n`: cuántos patrones se prueban (uno, o varios con tolerancia a errores de tipeo).
  */
-const DESCRIPTION_MATCH = `(
+function descriptionMatch(n: number): string {
+  return `(
   EXISTS (
     SELECT 1 FROM json_each(CASE WHEN json_valid(i.description) THEN CASE WHEN json_type(i.description) = 'array' THEN i.description ELSE '[]' END ELSE '[]' END) d
-    WHERE (CASE WHEN d.type = 'object' THEN json_extract(d.value, '$.text') END) LIKE ? ESCAPE '\\'
+    WHERE ${anyGlob("(CASE WHEN d.type = 'object' THEN json_extract(d.value, '$.text') END)", n)}
   )
-  OR (CASE WHEN json_valid(i.description) THEN 0 ELSE i.description LIKE ? ESCAPE '\\' END)
+  OR (CASE WHEN json_valid(i.description) THEN 0 ELSE (${anyGlob('i.description', n)}) END)
 )`;
+}
+
+export interface IssueSearchOptions {
+  /**
+   * Tolerar un error de tipeo por palabra (lib/track-search-text typoGlobs). Suma muchas comparaciones: lo usa
+   * Track › Search solo cuando la búsqueda exacta no encontró nada; las listas filtran exacto.
+   */
+  fuzzy?: boolean;
+}
+
+/** Los patrones de una palabra: el exacto y, con `fuzzy`, sus variantes a un error. */
+const termGlobs = (term: string, fuzzy: boolean) => [searchGlob(term), ...(fuzzy ? typoGlobs(term) : [])];
 
 /**
- * Filtro de búsqueda: título, identificador, descripción y comentarios.
+ * Filtro de búsqueda: título, identificador, descripción y comentarios, sin distinguir acentos ni mayúsculas.
  * Devuelve null si la búsqueda está vacía.
  */
-export function issueSearchClause(q: string | undefined): { sql: string; args: string[] } | null {
-  const term = q?.trim();
-  if (!term) return null;
-  const like = likeContains(term);
+export function issueSearchClause(q: string | undefined, options: IssueSearchOptions = {}): { sql: string; args: string[] } | null {
+  // Cada palabra tiene que estar en el issue, en cualquier orden y en cualquier parte (lib/track-search-text).
+  const terms = searchTerms(q);
+  if (!terms.length) return null;
+  // GLOB con una clase por letra (searchGlob): no distingue acentos ni mayúsculas, en una sola pasada.
+  const parts = terms.map((term) => {
+    const globs = termGlobs(term, Boolean(options.fuzzy));
+    const n = globs.length;
+    return {
+      sql: `((${anyGlob('i.title', n)}) OR i.identifier LIKE ? ESCAPE '\\' OR ${descriptionMatch(n)}
+      OR EXISTS (SELECT 1 FROM track_issue_comments cm WHERE cm.issue_id = i.id AND (${anyGlob('cm.body', n)})))`,
+      args: [...globs, likeContains(term), ...globs, ...globs, ...globs],
+    };
+  });
   return {
-    sql: `(i.title LIKE ? ESCAPE '\\' OR i.identifier LIKE ? ESCAPE '\\' OR ${DESCRIPTION_MATCH}
-      OR EXISTS (SELECT 1 FROM track_issue_comments cm WHERE cm.issue_id = i.id AND cm.body LIKE ? ESCAPE '\\'))`,
-    args: [like, like, like, like, like],
+    sql: parts.length === 1 ? parts[0].sql : `(${parts.map((p) => p.sql).join(' AND ')})`,
+    args: parts.flatMap((p) => p.args),
+  };
+}
+
+/**
+ * Orden de los resultados de una búsqueda (antes del orden elegido), como Linear: el ID exacto, los IDs que
+ * empiezan así, los títulos que empiezan así, los títulos que tienen todas las palabras y después el resto
+ * (lo que coincide en la descripción o en un comentario). Vacío si no hay búsqueda.
+ */
+export function issueSearchRank(q: string | undefined, options: IssueSearchOptions = {}): { sql: string; args: string[] } {
+  const needle = q?.trim() ?? '';
+  const terms = searchTerms(needle);
+  if (!needle || !terms.length) return { sql: '', args: [] };
+  const prefix = `${escapeLike(needle)}%`;
+  const globs = terms.map((t) => termGlobs(t, Boolean(options.fuzzy)));
+  return {
+    sql: `CASE WHEN UPPER(i.identifier) = UPPER(?) THEN 0 WHEN UPPER(i.identifier) LIKE UPPER(?) ESCAPE '\\' THEN 1 WHEN i.title GLOB ? THEN 2 WHEN ${globs
+      .map((g) => `(${anyGlob('i.title', g.length)})`)
+      .join(' AND ')} THEN 3 ELSE 4 END, `,
+    args: [needle, prefix, searchGlob(needle, 'prefix'), ...globs.flat()],
   };
 }
 
@@ -200,18 +247,29 @@ export function labelIdLike(labelId: string): string {
 
 // ---------- Agrupado ----------
 
+/** Agrupados que pueden ser filas del tablero (swimlanes): un issue tiene un solo valor de cada uno. */
+export const BOARD_ROW_GROUPS = ['assignee', 'priority', 'cycle', 'plan', 'project', 'status'] as const;
 export const ISSUE_GROUPS = ['none', 'status', 'assignee', 'priority', 'cycle', 'label', 'project', 'release'] as const;
 /** Agrupados de la pestaña Issues de un project (track_plans): por milestone del project y por team. */
 export const PLAN_ISSUE_GROUPS = ['none', 'status', 'assignee', 'priority', 'planMilestone', 'label', 'project'] as const;
 /** Listas de varios teams (Issues, My issues): también por project (track_plans). */
 export const WORKSPACE_ISSUE_GROUPS = ['none', 'status', 'assignee', 'priority', 'plan', 'project', 'cycle', 'label', 'release'] as const;
+/** My issues › Assigned: además, el orden de foco de Linear (lib/track-focus), que es el que abre. */
+export const MY_ISSUE_GROUPS = ['focus', ...WORKSPACE_ISSUE_GROUPS] as const;
+/**
+ * Agrupados que solo tiene el tablero (como Linear): por issue padre, una
+ * columna por padre con sus sub-issues. En la lista se usa "Show sub-issues".
+ */
+export const BOARD_ONLY_GROUPS = ['parent'] as const;
 export type IssueGroupBy =
   | (typeof ISSUE_GROUPS)[number]
   | (typeof PLAN_ISSUE_GROUPS)[number]
-  | (typeof WORKSPACE_ISSUE_GROUPS)[number];
+  | (typeof WORKSPACE_ISSUE_GROUPS)[number]
+  | (typeof MY_ISSUE_GROUPS)[number]
+  | (typeof BOARD_ONLY_GROUPS)[number];
 
 /** Agrupados disponibles en el tablero (las columnas): sin "ninguno". */
-export const BOARD_GROUPS = ['status', 'assignee', 'priority', 'cycle', 'label', 'project', 'plan', 'planMilestone', 'release'] as const;
+export const BOARD_GROUPS = ['status', 'assignee', 'priority', 'cycle', 'label', 'project', 'plan', 'planMilestone', 'release', 'parent'] as const;
 export type BoardGroupBy = (typeof BOARD_GROUPS)[number];
 
 export function parseIssueGroup(value: unknown, allowed: readonly IssueGroupBy[] = ISSUE_GROUPS): IssueGroupBy {
@@ -244,6 +302,9 @@ type GroupableIssue = Pick<
   | 'cycle_name'
   | 'labels'
 > & {
+  parent_id?: string | null;
+  parent_identifier?: string | null;
+  parent_title?: string | null;
   plan_milestone_id?: string | null;
   plan_milestone_name?: string | null;
   plan_id?: string | null;
@@ -251,9 +312,15 @@ type GroupableIssue = Pick<
   release_id?: string | null;
   release_name?: string | null;
   release_version?: string | null;
+  sla_due_at?: string | null;
+  blocking?: number;
+  cycle_start_at?: string | null;
+  cycle_end_at?: string | null;
 };
 
 export interface GroupContext {
+  /** Día local de quien mira (YYYY-MM-DD): el cycle en curso del orden de foco. */
+  today?: string;
   /**
    * Releases que se conocen (agrupar por release): los que no están publicados
    * son grupos aunque estén vacíos, así se les puede soltar issues, y "Sin
@@ -339,6 +406,9 @@ export function groupIssues<T extends GroupableIssue>(
 
   for (const issue of issues) {
     switch (groupBy) {
+      case 'focus':
+        add(focusKey(issue, ctx.today ?? new Date().toISOString().slice(0, 10)), { name: '' }, issue);
+        break;
       case 'status':
         add(
           issue.status_id ? (ctx.statusByName ? `${STATUS_NAME_KEY}${(issue.status_name ?? '').toLowerCase()}` : issue.status_id) : '',
@@ -371,6 +441,9 @@ export function groupIssues<T extends GroupableIssue>(
           issue,
         );
         break;
+      case 'parent':
+        add(issue.parent_id ?? '', { name: [issue.parent_identifier, issue.parent_title].filter(Boolean).join(' ') }, issue);
+        break;
       case 'label': {
         const list = parseLabelList(issue.labels);
         if (list.length === 0) add('', { name: '' }, issue);
@@ -384,6 +457,8 @@ export function groupIssues<T extends GroupableIssue>(
   if (!ctx.includeEmpty) out = out.filter((g) => g.issues.length > 0);
   if (groupBy === 'priority') {
     out.sort((a, b) => PRIORITY_KEYS.indexOf(a.key as never) - PRIORITY_KEYS.indexOf(b.key as never));
+  } else if (groupBy === 'focus') {
+    out.sort((a, b) => FOCUS_KEYS.indexOf(a.key as never) - FOCUS_KEYS.indexOf(b.key as never));
   } else if (groupBy === 'status' && ctx.statusByName) {
     const rank = (g: IssueGroup<T>) => {
       const i = CATEGORY_ORDER.indexOf(g.category ?? '');
@@ -394,7 +469,7 @@ export function groupIssues<T extends GroupableIssue>(
     // El orden de los milestones del project (como Linear), no el alfabético.
   } else if (groupBy !== 'status' || !ctx.statuses) {
     // Por nombre; status sin lista de referencia también. Las versiones de los releases, en orden (1.9 antes que 1.10).
-    const opts = groupBy === 'release' ? { numeric: true } : undefined;
+    const opts = groupBy === 'release' || groupBy === 'parent' ? { numeric: true } : undefined;
     out.sort((a, b) => (a.key === '' ? 1 : b.key === '' ? -1 : a.name.localeCompare(b.name, undefined, opts)));
   }
   if (groupBy === 'status' && ctx.activeFirst) {
@@ -453,7 +528,7 @@ export function mergeGroupOrder(visible: readonly string[], saved: readonly stri
 export function parseGroupOrder(raw: unknown): GroupOrder {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const out: GroupOrder = {};
-  const fields = new Set<string>([...ISSUE_GROUPS, ...PLAN_ISSUE_GROUPS, ...WORKSPACE_ISSUE_GROUPS]);
+  const fields = new Set<string>([...ISSUE_GROUPS, ...PLAN_ISSUE_GROUPS, ...WORKSPACE_ISSUE_GROUPS, ...MY_ISSUE_GROUPS, ...BOARD_ONLY_GROUPS]);
   for (const [field, list] of Object.entries(raw as Record<string, unknown>)) {
     if (!fields.has(field) || field === 'none' || !Array.isArray(list)) continue;
     const keys = [...new Set(list.filter((k): k is string => typeof k === 'string' && k.length <= 200))].slice(0, GROUP_ORDER_MAX);
@@ -473,6 +548,8 @@ export interface GroupPreset {
   planId?: string | null;
   /** Varios teams agrupados por nombre de status: el status se elige en el team del alta. */
   statusName?: string;
+  /** Issue padre (tablero agrupado por padre). */
+  parentId?: string | null;
 }
 
 /**
@@ -487,6 +564,9 @@ export function groupPreset(groupBy: IssueGroupBy, key: string, opts: { movable?
       return key ? { statusId: key } : null;
     case 'priority':
       return (PRIORITY_KEYS as readonly string[]).includes(key) ? { priority: key as GroupPreset['priority'] } : null;
+    case 'focus':
+      // Solo "Urgent" define un valor; los demás grupos salen de varias cosas.
+      return key === 'urgent' && !opts.movable ? { priority: 'urgent' } : null;
     case 'assignee':
       return { assigneeId: key || null };
     case 'cycle':
@@ -495,6 +575,8 @@ export function groupPreset(groupBy: IssueGroupBy, key: string, opts: { movable?
       return { planMilestoneId: key || null };
     case 'plan':
       return opts.movable ? null : { planId: key || null };
+    case 'parent':
+      return { parentId: key || null };
     default:
       return null;
   }
@@ -516,6 +598,8 @@ export function groupDropTarget(groupBy: IssueGroupBy, key: string, byName = fal
   if (groupBy === 'plan') return `plan:${key || 'none'}`;
   // Release: solo issues de su team (TrackIssueDnd lo mira en la lista de releases); "Sin release" los saca.
   if (groupBy === 'release') return `release:${key || 'none'}`;
+  // Padre: soltar en su columna lo vuelve sub-issue de ese padre; "Sin padre" lo saca.
+  if (groupBy === 'parent') return `parent:${key || 'none'}`;
   return undefined;
 }
 

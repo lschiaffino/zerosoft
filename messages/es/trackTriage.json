@@ -160,7 +160,17 @@
     "crmAdd": "Enlazar a un issue",
     "issueLabel": "Issue",
     "issuePlaceholder": "ID del issue, por ejemplo WEB-12",
-    "issueNotFound": "No hay un issue con ese ID en este workspace."
+    "issueNotFound": "No hay un issue con ese ID en este workspace.",
+    "replyAll": "Responder en {count, plural, one {# chat} other {# chats}}",
+    "replyTitle": "Responder en cada conversación de Chat vinculada",
+    "replyHelp": "Sale como respuesta del equipo en cada conversación. Las resueltas se reabren para que el cliente la vea.",
+    "replyDoneHint": "Este issue está terminado. Avisale {count, plural, one {al cliente que lo pidió} other {a los # clientes que lo pidieron}}.",
+    "replyLabel": "Mensaje",
+    "replyDefault": "Buenas noticias: lo que nos pediste ya está listo. Gracias por avisarnos, y respondé acá si algo todavía no anda bien.",
+    "replySend": "Enviar",
+    "replySent": "Enviado a {count, plural, one {# conversación} other {# conversaciones}}.",
+    "replySkipped": "{count, plural, one {Se salteó # conversación} other {Se saltearon # conversaciones}} que no podés abrir en Chat.",
+    "replyError": "No se pudo enviar la respuesta."
   },
   "agents": {
     "tab": "Agentes",
@@ -256,6 +266,9 @@
     "slaHelp": "Cada issue abierto con una prioridad que tiene SLA recibe un plazo. Los suscriptos y el asignado reciben un aviso cuando está en riesgo y cuando vence.",
     "slaEnable": "Usar SLAs en este equipo",
     "slaNone": "Sin SLA",
+    "slaBusinessDays": "Contar solo días hábiles",
+    "slaBusinessDaysHelp": "Sábados y domingos no cuentan para el plazo, y una semana son 5 días hábiles.",
+    "slaBusinessDaysOn": "Sábados y domingos en {zone} no cuentan para el plazo, y una semana son 5 días hábiles.",
     "hours": "{count, plural, one {# hora} other {# horas}}",
     "days": "{count, plural, one {# día} other {# días}}",
     "weeks": "{count, plural, one {# semana} other {# semanas}}",
@@ -328,6 +341,9 @@
     "triage_owner": "{identifier} espera triage",
     "sla_risk": "El SLA de {identifier} está en riesgo",
     "sla_breach": "Venció el SLA de {identifier}",
-    "agent_update": "{agent} actualizó {identifier}"
+    "agent_update": "{agent} actualizó {identifier}",
+    "due_tomorrow": "{identifier} vence mañana",
+    "due_today": "{identifier} vence hoy",
+    "overdue": "{identifier} ya venció"
   }
 }

@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import type { ThreadDto } from '@/lib/inbox/types';
 import type { SlashCommand } from '@/lib/slash-commands';
-import { Bell, CalendarCheck, CheckCircle, ClockIcon, DocIcon, FolderIcon, Mic, MuteIcon, Note, ArchiveIcon, Person, PinIcon, Retry, Smiley } from '@/components/groups/wa/icons';
+import { Ban, Bell, CalendarCheck, CheckCircle, ClockIcon, DocIcon, FolderIcon, Mic, MuteIcon, Note, ArchiveIcon, PencilIcon, Person, PinIcon, ReadIcon, Retry, Smiley, Trash, UnreadIcon } from '@/components/groups/wa/icons';
 
 /** Palabras sueltas de una cadena de mensajes ("terminar listo resolver"). */
 const words = (s: string) => s.split(/\s+/).filter(Boolean);
@@ -48,7 +48,7 @@ export function useInboxThreadCommands(ctx: {
   if (thread.followUpAt) out.push(make('clear-reminder', act('clearFollowUp'), { key: 'clearReminder' }));
   out.push(make('folder', act('move'), { shortcut: 'V', aliases: ['move'], icon: <FolderIcon size={18} /> }));
   if (ctx.openNotes) out.push(make('notes', ctx.openNotes, { aliases: ['note'], icon: <Note size={18} /> }));
-  out.push(make(thread.unread > 0 ? 'read' : 'unread', act('unread'), { shortcut: 'U' }));
+  out.push(make(thread.unread > 0 ? 'read' : 'unread', act('unread'), { shortcut: 'U', icon: thread.unread > 0 ? <ReadIcon size={18} /> : <UnreadIcon size={18} /> }));
   out.push(make(thread.pinned ? 'unpin' : 'pin', act('pin'), { shortcut: 'P', icon: <PinIcon size={18} /> }));
   out.push(make(thread.archived ? 'unarchive' : 'archive', act(thread.archived ? 'unarchive' : 'archive'), { icon: <ArchiveIcon size={18} /> }));
   if (thread.mutedUntil) out.push(make('unmute', act('unmute'), { icon: <MuteIcon size={18} /> }));
@@ -61,14 +61,20 @@ export function useInboxThreadCommands(ctx: {
         args: () => [
           { id: 'mute8h', label: t('mute.hours8'), keywords: ['8', '8h', 'hours', ...words(t('mute.hours8Keys'))] },
           { id: 'muteWeek', label: t('mute.week'), keywords: ['7', 'week', ...words(t('mute.weekKeys'))] },
+          { id: 'muteAlways', label: t('mute.always'), keywords: ['always', ...words(t('mute.alwaysKeys'))] },
         ],
       }),
     );
   }
   if (ctx.openInfo) out.push(make('info', ctx.openInfo, { aliases: ['details', 'contact'], icon: <Person size={18} /> }));
-  if (ctx.rename) out.push(make('rename', ctx.rename));
+  if (ctx.rename) out.push(make('rename', ctx.rename, { icon: <PencilIcon size={18} /> }));
   if (ctx.attach) out.push(make('attach', ctx.attach, { aliases: ['file', 'photo', 'document'], icon: <DocIcon size={18} /> }));
-  if (ctx.unsubscribe) out.push(make('unsubscribe', ctx.unsubscribe, { aliases: ['optout', 'opt-out'] }));
+  if (ctx.unsubscribe) out.push(make('unsubscribe', ctx.unsubscribe, { aliases: ['optout', 'opt-out'], icon: <Ban size={18} /> }));
+  // Correo: papelera (#) y spam (!), como Superhuman.
+  if (thread.channel === 'gmail') {
+    out.push(make('trash', act('trash'), { shortcut: '#', aliases: ['delete', 'bin'], icon: <Trash size={18} /> }));
+    out.push(make('spam', act('spam'), { shortcut: '!', aliases: ['junk', 'report'], icon: <Ban size={18} /> }));
+  }
   return out;
 }
 

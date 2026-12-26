@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { e2eDb } from './helpers/db';
 
 /**
  * Pedidos al asistente con link (modelo falso, ASSISTANT_FAKE=1): la persona
@@ -9,6 +10,20 @@ import { expect, test, type Page } from '@playwright/test';
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
+
+/**
+ * El tope de llamadas al modelo por minuto (lib/ai.ts, assertAiRate) es del workspace demo, que comparten todos los
+ * specs del asistente de la misma parte: los que corrieron justo antes podían dejarlo gastado y la respuesta llegaba
+ * cortada ("rate_limited"). Cada prueba arranca con el minuto en cero.
+ */
+async function freshAiMinute() {
+  const db = e2eDb();
+  try {
+    await db.execute("DELETE FROM rate_limits WHERE key LIKE 'ai:%'");
+  } finally {
+    db.close();
+  }
+}
 
 async function noHorizontalScroll(page: Page, label: string) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -24,6 +39,7 @@ test('pedir algo: link al pedido, la página del pedido, "¿dónde está mi pedi
   });
   await page.setViewportSize({ width: 1280, height: 800 });
   const word = `Zq${uid()}`;
+  await freshAiMinute();
 
   await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
   await page.keyboard.press('ControlOrMeta+j');

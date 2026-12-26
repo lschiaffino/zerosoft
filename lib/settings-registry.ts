@@ -43,6 +43,12 @@ export interface SettingDef {
   access?: SettingAccess;
   app?: ProductKey;
   anchor?: string | false;
+  /**
+   * Párrafos de la misma página (sus claves de mensajes) que explican qué
+   * hace: no se buscan en ⌘K, los lee el asistente (find_features) para
+   * contestar "qué trae", "cómo funciona".
+   */
+  more?: MsgRef[];
 }
 
 const P = (key: SettingsSectionKey): MsgRef => `settings:sections.${key}`;
@@ -63,7 +69,7 @@ const PLATFORM: SettingDef[] = [
   // Notificaciones
   { id: 'notifications-email', area: 'platform', page: P('notifications'), href: S('notifications'), title: 'settings:emailPrefs.title', desc: 'settings:emailPrefs.desc', kw: { en: 'emails, newsletter, unsubscribe, digest', es: 'correos, emails, desuscribirse, resumen', pt: 'e-mails, cancelar inscrição, resumo' } },
   { id: 'notifications-track-updates', area: 'platform', app: 'track', page: P('notifications'), href: S('notifications'), title: 'settings:trackUpdatesEmail.title', desc: 'settings:trackUpdatesEmail.desc', kw: { en: 'track updates, pulse, project updates, weekly email, daily email, digest', es: 'updates de track, pulse, updates de projects, email semanal, email diario, resumen', pt: 'updates do track, pulse, updates de projects, e-mail semanal, e-mail diário, resumo' } },
-  { id: 'notifications-daily-brief', area: 'platform', page: P('notifications'), href: S('notifications'), title: 'settings:dailyBrief.title', desc: 'settings:dailyBrief.desc', kw: { en: 'daily brief, morning email, digest, lines, inbox', es: 'resumen del día, email de la mañana, lines, inbox', pt: 'resumo do dia, e-mail da manhã, lines, inbox' } },
+  { id: 'notifications-daily-brief', area: 'platform', page: P('notifications'), href: S('notifications'), title: 'settings:dailyBrief.title', desc: 'settings:dailyBrief.desc', kw: { en: 'daily brief, morning email, digest, today card, lines, inbox', es: 'resumen del día, email de la mañana, tarjeta hoy, lines, inbox', pt: 'resumo do dia, e-mail da manhã, cartão hoje, lines, inbox' } },
   { id: 'notifications-apps', area: 'platform', page: P('notifications'), href: S('notifications'), title: 'settings:emailPrefs.appsTitle', desc: 'settings:emailPrefs.appsDesc', kw: { en: 'alerts, track notifications', es: 'alertas, avisos', pt: 'alertas, avisos' } },
   // Workspace
   { id: 'workspace-details', area: 'platform', page: P('workspace'), href: S('workspace'), title: 'settings:workspaceForm.detailsTitle', desc: 'settings:workspaceForm.detailsDesc', kw: { en: 'workspace name, logo, company, rename', es: 'nombre del workspace, logo, empresa, renombrar', pt: 'nome do workspace, logo, empresa, renomear' } },
@@ -105,17 +111,38 @@ const PLATFORM: SettingDef[] = [
 
 const LINES = '/app/lines/settings';
 const lines = (tab: string) => `${LINES}?tab=${tab}`;
-const LINES_ADMIN_TABS = new Set(['access', 'internal', 'audit', 'integrations', 'migrate']);
-const LINES_TABS = ['numbers', 'labels', 'quick', 'properties', 'ticketFields', 'assignment', 'tickets', 'access', 'internal', 'audit', 'integrations', 'migrate', 'api', 'apps', 'appearance'] as const;
+const LINES_ADMIN_TABS = new Set(['access', 'internal', 'audit', 'exports', 'integrations', 'migrate']);
+const LINES_TABS = ['numbers', 'labels', 'quick', 'properties', 'ticketFields', 'assignment', 'tickets', 'access', 'internal', 'audit', 'exports', 'integrations', 'migrate', 'api', 'apps', 'appearance'] as const;
 const linesTab = (tab: string): MsgRef => (tab === 'appearance' ? 'inboxWa:display.tab' : `groups:settings.tabs.${tab}`);
 
 const LINES_TAB_KW: Partial<Record<string, SettingDef['kw']>> = {
   numbers: { en: 'whatsapp numbers, phone, connect number, QR', es: 'números de whatsapp, teléfono, conectar número, QR', pt: 'números do whatsapp, telefone, conectar número, QR' },
   quick: { en: 'canned responses, templates, snippets', es: 'respuestas rápidas, plantillas', pt: 'respostas rápidas, modelos' },
   integrations: { en: 'hubspot, slack, webhooks, MCP', es: 'hubspot, slack, webhooks, MCP', pt: 'hubspot, slack, webhooks, MCP' },
-  migrate: { en: 'periskope, import', es: 'periskope, importar, migrar', pt: 'periskope, importar, migrar' },
+  migrate: { en: 'periskope, periscope, import, migrate, chat history, message history', es: 'periskope, periscope, importar, migrar, historial de chats, historial de mensajes', pt: 'periskope, periscope, importar, migrar, histórico de conversas, histórico de mensagens' },
   internal: { en: 'internal, team numbers, teammates, company domain, org members', es: 'internos, números del equipo, compañeros, dominio de la empresa', pt: 'internos, números da equipe, colegas, domínio da empresa' },
+  exports: { en: 'export, scheduled export, CSV, report by email, weekly report', es: 'exportar, exportación programada, CSV, informe por mail, reporte semanal', pt: 'exportar, exportação agendada, CSV, relatório por e-mail, relatório semanal' },
   apps: { en: 'mobile app, push notifications', es: 'app móvil, notificaciones push', pt: 'app móvel, notificações push' },
+};
+
+/** Lo que explica cada pestaña (los textos de la propia pestaña), para el asistente. */
+const LINES_TAB_ABOUT: Partial<Record<string, Pick<SettingDef, 'desc' | 'more'>>> = {
+  migrate: {
+    desc: 'groups:migrate.intro',
+    more: [
+      'groups:migrate.api.title',
+      'groups:migrate.kinds.chats',
+      'groups:migrate.kinds.contacts',
+      'groups:migrate.history.title',
+      'groups:migrate.history.intro',
+      'groups:migrate.history.what',
+      'groups:migrate.history.limits',
+      'groups:migrate.csvTitle',
+      'groups:migrate.kinds.labels',
+      'groups:migrate.kinds.quick_replies',
+      'groups:migrate.step1',
+    ],
+  },
 };
 
 const LINES_DEFS: SettingDef[] = [
@@ -127,6 +154,7 @@ const LINES_DEFS: SettingDef[] = [
     anchor: false,
     access: LINES_ADMIN_TABS.has(tab) ? 'admin' : undefined,
     kw: LINES_TAB_KW[tab],
+    ...LINES_TAB_ABOUT[tab],
   })),
   { id: 'lines-ticket-detection', area: 'groups', page: linesTab('tickets'), href: lines('tickets'), title: 'groups:rules.keywords', desc: 'groups:rules.keywordsHelp', kw: { en: 'ticket emoji, create ticket', es: 'emoji de ticket, crear ticket', pt: 'emoji de ticket, criar ticket' } },
   { id: 'lines-response-times', area: 'groups', page: linesTab('tickets'), href: lines('tickets'), title: 'groups:rules.unanswered', kw: { en: 'SLA, first response, overdue, resolution time', es: 'SLA, primera respuesta, vencido, tiempo de resolución', pt: 'SLA, primeira resposta, atrasado, tempo de resolução' } },
@@ -134,7 +162,10 @@ const LINES_DEFS: SettingDef[] = [
   { id: 'lines-read-receipts', area: 'groups', page: linesTab('tickets'), href: lines('tickets'), title: 'groups:rules.readReceipts', desc: 'groups:rules.readReceiptsHelp', kw: { en: 'blue ticks, seen, read receipts', es: 'tildes azules, visto, confirmación de lectura', pt: 'tiques azuis, visto, confirmação de leitura' } },
   { id: 'lines-keep-archived', area: 'groups', page: linesTab('tickets'), href: lines('tickets'), title: 'groups:rules.keepArchived', kw: { en: 'keep archived, archive, unarchive', es: 'mantener archivado, archivar, desarchivar, archivados', pt: 'manter arquivado, arquivar, desarquivar' } },
   { id: 'lines-sla-email', area: 'groups', page: linesTab('tickets'), href: lines('tickets'), title: 'groups:rules.slaEmail', desc: 'groups:rules.slaEmailHelp', kw: { en: 'SLA alert, breach email', es: 'aviso de SLA, correo de incumplimiento', pt: 'alerta de SLA, e-mail de violação' } },
+  { id: 'lines-ai-access', area: 'groups', page: linesTab('access'), href: lines('access'), title: 'groups:access.aiTitle', desc: 'groups:access.aiIntro', access: 'admin', kw: { en: 'AI, assistant, help me write, summary, translate, turn off AI', es: 'IA, asistente, ayudame a escribir, resumen, traducir, apagar IA', pt: 'IA, assistente, me ajude a escrever, resumo, traduzir, desligar IA' } },
   { id: 'lines-default-priority', area: 'groups', page: linesTab('tickets'), href: lines('tickets'), title: 'groups:rules.defaultPriority', kw: { en: 'ticket priority, urgent', es: 'prioridad, urgente', pt: 'prioridade, urgente' } },
+  { id: 'lines-auto-replies', area: 'groups', page: linesTab('quick'), href: lines('quick'), title: 'inboxWa:autoReplies.title', desc: 'inboxWa:autoReplies.intro', kw: { en: 'away message, greeting message, out of office, business hours, auto reply', es: 'mensaje de ausencia, mensaje de bienvenida, fuera de la oficina, horario de atención, respuesta automática', pt: 'mensagem de ausência, mensagem de saudação, fora do escritório, horário de atendimento, resposta automática' } },
+  { id: 'lines-chat-link', area: 'groups', page: linesTab('quick'), href: lines('quick'), title: 'inboxWa:chatLink.title', desc: 'inboxWa:chatLink.intro', kw: { en: 'short link, wa.me, QR code, click to chat, share number', es: 'link corto, wa.me, código QR, click para chatear, compartir número', pt: 'link curto, wa.me, código QR, clique para conversar, compartilhar número' } },
   { id: 'lines-teams', area: 'groups', page: linesTab('assignment'), href: lines('assignment'), title: 'groups:assign.teams', kw: { en: 'support team, agents', es: 'equipo de soporte, agentes', pt: 'equipe de suporte, agentes' } },
   { id: 'lines-rules', area: 'groups', page: linesTab('assignment'), href: lines('assignment'), title: 'groups:assign.rules', kw: { en: 'round robin, auto assign, routing', es: 'asignación automática, reparto, ruteo', pt: 'atribuição automática, rodízio, roteamento' } },
   { id: 'lines-availability', area: 'groups', page: linesTab('assignment'), href: lines('assignment'), title: 'groups:assign.availability', kw: { en: 'away, available, out of office', es: 'ausente, disponible, fuera de la oficina', pt: 'ausente, disponível, fora do escritório' } },
@@ -146,7 +177,7 @@ function CHAT_STYLE_KW(): SettingDef['kw'] {
   return { en: 'whatsapp look, bubbles, chat theme', es: 'estilo whatsapp, burbujas, tema del chat', pt: 'estilo whatsapp, balões, tema do chat' };
 }
 function CHAT_DISPLAY_KW(): SettingDef['kw'] {
-  return { en: 'text size, font size, density, wallpaper, link previews', es: 'tamaño de letra, densidad, fondo, vista previa de links', pt: 'tamanho da fonte, densidade, papel de parede, prévia de links' };
+  return { en: 'text size, font size, density, wallpaper, link previews, undo send, signature, sign messages, agent name', es: 'tamaño de letra, densidad, fondo, vista previa de links, deshacer envío, firma, firmar mensajes, nombre del agente', pt: 'tamanho da fonte, densidade, papel de parede, prévia de links, desfazer envio, assinatura, assinar mensagens, nome do agente' };
 }
 
 
@@ -158,8 +189,11 @@ const INBOX_DEFS: SettingDef[] = [
   { id: 'inbox-chat-display', area: 'inbox', href: INBOX, title: 'inboxWa:display.title', anchor: 'chat-display', kw: CHAT_DISPLAY_KW() },
   { id: 'inbox-folders', area: 'inbox', href: INBOX, title: 'inbox:folders.title', kw: { en: 'labels, organize', es: 'carpetas, etiquetas, organizar', pt: 'pastas, etiquetas, organizar' } },
   { id: 'inbox-snippets', area: 'inbox', href: INBOX, title: 'inbox:settings.snippets.title', kw: { en: 'quick replies, canned responses, templates', es: 'respuestas rápidas, plantillas', pt: 'respostas rápidas, modelos' } },
-  { id: 'inbox-import', area: 'inbox', href: INBOX, title: 'inbox:settings.import.title', kw: { en: 'history, old chats, import', es: 'historial, chats viejos, importar', pt: 'histórico, conversas antigas, importar' } },
+  { id: 'inbox-auto-replies', area: 'inbox', href: INBOX, title: 'inboxWa:autoReplies.title', desc: 'inboxWa:autoReplies.introInbox', kw: { en: 'away message, greeting message, out of office, business hours, auto reply, whatsapp', es: 'mensaje de ausencia, mensaje de bienvenida, fuera de la oficina, horario de atención, respuesta automática, whatsapp', pt: 'mensagem de ausência, mensagem de saudação, fora do escritório, horário de atendimento, resposta automática, whatsapp' } },
+  { id: 'inbox-chat-link', area: 'inbox', href: INBOX, title: 'inboxWa:chatLink.title', desc: 'inboxWa:chatLink.introInbox', kw: { en: 'short link, wa.me, QR code, click to chat, share number, whatsapp', es: 'link corto, wa.me, código QR, click para chatear, compartir número, whatsapp', pt: 'link curto, wa.me, código QR, clique para conversar, compartilhar número, whatsapp' } },
+  { id: 'inbox-import', area: 'inbox', href: INBOX, title: 'inbox:settings.import.title', desc: 'inbox:settings.import.help', kw: { en: 'history, old chats, import, inbox-zero', es: 'historial, chats viejos, importar, inbox-zero', pt: 'histórico, conversas antigas, importar, inbox-zero' } },
   { id: 'inbox-internal', area: 'inbox', href: INBOX, title: 'groups:wa.internal.title', kw: { en: 'internal, team numbers, teammates, company domain', es: 'internos, números del equipo, compañeros, dominio de la empresa', pt: 'internos, números da equipe, colegas, domínio da empresa' } },
+  { id: 'inbox-exports', area: 'inbox', href: INBOX, title: 'groups:wa.exports.title', desc: 'groups:wa.exports.introInbox', kw: { en: 'export, CSV, download chats, scheduled export, report by email', es: 'exportar, CSV, descargar chats, exportación programada, informe por mail', pt: 'exportar, CSV, baixar conversas, exportação agendada, relatório por e-mail' } },
   { id: 'inbox-shortcuts', area: 'inbox', href: INBOX, title: 'inbox:help.title', kw: { en: 'hotkeys, keyboard', es: 'atajos de teclado, teclas', pt: 'atalhos de teclado, teclas' } },
 ];
 
@@ -175,7 +209,9 @@ const CRM_DEFS: SettingDef[] = [
   crmDef('crm-quotas', 'sales', 'crm:quotas.title', 'crm:quotas.desc', { en: 'targets, goals', es: 'objetivos, metas, cuotas', pt: 'metas, objetivos, cotas' }),
   crmDef('crm-currency', 'sales', 'crm:settings.currency', 'crm:settings.currencyDesc', { en: 'exchange rates, dollars', es: 'moneda, tipo de cambio, dólares', pt: 'moeda, câmbio, dólares' }),
   crmDef('crm-call-outcomes', 'sales', 'crm:calls.settingsTitle', 'crm:calls.settingsDesc'),
+  crmDef('crm-data-quality', 'data', 'crm:dataQuality.title', 'crm:dataQuality.description', { en: 'data quality, formatting issues, unused properties, clean up data, import errors', es: 'calidad de datos, problemas de formato, propiedades sin uso, limpiar datos, errores de importación', pt: 'qualidade de dados, problemas de formatação, propriedades sem uso, limpar dados, erros de importação' }),
   crmDef('crm-custom-fields', 'data', 'crm:settings.customFields', 'crm:settings.customFieldsDesc', { en: 'properties, custom properties', es: 'propiedades, campos personalizados', pt: 'propriedades, campos personalizados' }),
+  crmDef('crm-property-groups', 'data', 'crm:propertyGroups.title', 'crm:propertyGroups.desc', { en: 'property groups, rename group, group order, record cards', es: 'grupos de propiedades, renombrar grupo, orden de grupos, tarjetas de la ficha', pt: 'grupos de propriedades, renomear grupo, ordem dos grupos, cartões do registro' }),
   crmDef('crm-property-conditions', 'data', 'crm:propConditions.title', 'crm:propConditions.desc', { en: 'conditional property logic, dependent properties, show field depending on another', es: 'lógica condicional, propiedades dependientes, mostrar campo según otro', pt: 'lógica condicional, propriedades dependentes, mostrar campo conforme outro' }),
   crmDef('crm-calc-properties', 'data', 'crm:calcProps.title', 'crm:calcProps.desc', { en: 'calculated properties, calculation, rollup, formula, sum of deals, count of contacts', es: 'propiedades calculadas, cálculo, rollup, fórmula, suma de deals, cantidad de contactos', pt: 'propriedades calculadas, cálculo, rollup, fórmula, soma de negócios, quantidade de contatos' }),
   crmDef('crm-property-options', 'data', 'crm:propertyOptions.title', 'crm:propertyOptions.desc', { en: 'lifecycle stage, lead status, deal type, priority, property options, edit options', es: 'etapa del ciclo de vida, estado del lead, tipo de deal, prioridad, opciones de propiedades', pt: 'estágio do ciclo de vida, status do lead, tipo de negócio, prioridade, opções de propriedades' }),
@@ -194,8 +230,10 @@ const CRM_DEFS: SettingDef[] = [
   crmDef('crm-apps', 'integrations', 'crm:apps.title', 'crm:apps.desc'),
   crmDef('crm-gmail', 'integrations', 'crm:settings.gmailTitle', 'crm:settings.gmailDesc', { en: 'google mail, email sync', es: 'correo, sincronizar emails', pt: 'e-mail, sincronizar' }),
   crmDef('crm-outlook', 'integrations', 'crm:outlook.title', 'crm:outlook.desc', { en: 'microsoft, office 365', es: 'microsoft, office 365', pt: 'microsoft, office 365' }),
+  crmDef('crm-email-signature', 'integrations', 'crm:settings.signatureTitle', 'crm:settings.signatureDesc', { en: 'email signature, sign off, footer', es: 'firma de email, firma de correo, pie', pt: 'assinatura de email, rodapé' }),
   crmDef('crm-email-tracking', 'integrations', 'crm:settings.trackingTitle', 'crm:settings.trackingDesc', { en: 'opens, clicks', es: 'aperturas, clics', pt: 'aberturas, cliques' }),
   crmDef('crm-never-log', 'integrations', 'crm:settings.neverLogTitle', 'crm:settings.neverLogDesc', { en: 'never log, exclude emails, email logging, domains', es: 'nunca registrar, excluir emails, dominios', pt: 'nunca registrar, excluir emails, domínios' }),
+  crmDef('crm-never-log-personal', 'integrations', 'crm:settings.neverLogPersonalTitle', 'crm:settings.neverLogPersonalDesc', { en: 'my never log, personal never log, exclude my emails', es: 'mi lista nunca registrar, excluir mis emails', pt: 'minha lista nunca registrar, excluir meus emails' }),
   crmDef('crm-bcc', 'integrations', 'crm:settings.bccTitle', 'crm:settings.bccDesc', { en: 'bcc address, forward emails, log emails, email logging', es: 'dirección bcc, cco, reenviar emails, registrar emails', pt: 'endereço bcc, cco, encaminhar emails, registrar emails' }),
   crmDef('crm-voice', 'integrations', 'crm:voice.settings.title', 'crm:voice.settings.desc', { en: 'twilio, phone calls, dialer', es: 'twilio, llamadas, teléfono', pt: 'twilio, chamadas, telefone' }),
   crmDef('crm-extension', 'integrations', 'crm:extension.title', 'crm:extension.desc', { en: 'chrome extension, gmail sidebar', es: 'extensión de chrome', pt: 'extensão do chrome' }),
@@ -221,7 +259,9 @@ const TRACK_TABS: Array<[string, MsgRef, SettingDef['kw']?]> = [
 const TRACK_DEFS: SettingDef[] = [
   ...TRACK_TABS.map(([tab, title, kw]): SettingDef => ({ id: `track-tab-${tab}`, area: 'track', href: track(tab), title, kw, anchor: false })),
   { id: 'track-notifications', area: 'track', href: track('notifications'), title: 'track:notifySettings.title', kw: { en: 'email notifications, alerts', es: 'notificaciones por correo, avisos', pt: 'notificações por e-mail, alertas' } },
+  { id: 'track-push-notifications', area: 'track', href: track('notifications'), title: 'track:pushNotify.title', kw: { en: 'push notifications, phone, mobile, desktop, browser', es: 'avisos push, notificaciones, teléfono, celular, escritorio, navegador', pt: 'notificações push, avisos, celular, telefone, desktop, navegador' } },
   { id: 'track-slack-notifications', area: 'track', href: track('notifications'), title: 'track:slackDm.title', kw: { en: 'slack direct messages, dm, notifications', es: 'mensajes directos de slack, dm, avisos', pt: 'mensagens diretas do slack, dm, notificações' } },
+  { id: 'track-preferences', area: 'track', href: track('preferences'), title: 'track:prefs.title', kw: { en: 'preferences, assign to me, auto assign, git branch, start issue', es: 'preferencias, asignarme, asignar solo, rama de git, empezar issue', pt: 'preferências, atribuir a mim, atribuir automaticamente, branch do git, começar issue' } },
   { id: 'track-pulse-default', area: 'track', href: track('notifications'), title: 'track:pulseDefault.title', kw: { en: 'pulse, updates summary, workspace default, digest', es: 'pulse, resumen de updates, por defecto del workspace', pt: 'pulse, resumo de updates, padrão do workspace' } },
 ];
 
@@ -272,6 +312,7 @@ const LINK_DEFS: SettingDef[] = [
 ];
 
 const NOTES_DEFS: SettingDef[] = [
+  { id: 'notes-default-notebook', area: 'notes', href: '/app/notes/settings', title: 'notes:defaultNotebook.title', kw: { en: 'default notebook, new notes, clips', es: 'libreta por defecto, notas nuevas, recortes', pt: 'caderno padrão, notas novas, recortes' } },
   { id: 'notes-email', area: 'notes', href: '/app/notes/settings', title: 'notes:email.title', kw: { en: 'email to notes, forward', es: 'enviar por correo, reenviar', pt: 'enviar por e-mail, encaminhar' } },
   { id: 'notes-admin', area: 'notes', href: '/app/notes/settings', title: 'notes:admin.title', access: 'admin', kw: { en: 'OCR, public links, transfer', es: 'OCR, links públicos, transferir', pt: 'OCR, links públicos, transferir' } },
 ];

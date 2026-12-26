@@ -2,17 +2,24 @@
 
 import LocalText from '@/components/ui/LocalText';
 import { useMounted } from '@/components/ui/useMounted';
-import { DEFAULT_CALL_OUTCOMES, formatCallDuration, isDefaultOutcome } from '@/lib/crm-calls';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { CALL_CHANNELS, channelHasDuration, channelIcon, channelOutcomes, formatCallDuration, isDefaultOutcome } from '@/lib/crm-calls';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { COMPOSE_EVENT, type ComposeType } from './recordLayout';
 import { useTranslations } from 'next-intl';
 import { announceQueued, isQueuedResponse } from '@/lib/offline-queue';
 import { Link, useRouter } from '@/i18n/navigation';
 import type { EmailThreadView } from '@/lib/crm-email';
+import { replyRecipients, resolveRecipients } from '@/lib/crm-email-recipients';
+import { forwardBody, forwardSubject } from '@/lib/crm-email-forward';
+import { EMAIL_ATTACHMENTS_MAX, EMAIL_ATTACHMENTS_MAX_BYTES } from '@/lib/crm-email-attachments-shared';
+import { FOLLOW_UP_DEFAULT, FOLLOW_UP_OPTIONS, followUpDueDate, isFollowUpOption, type FollowUpOption } from '@/lib/crm-followup';
+import { SEND_LATER_OPTIONS, checkSendAt, isSendLaterOption, sendLaterAt, type SendLaterOption } from '@/lib/crm-email-schedule-shared';
 import EmailThread from './EmailThread';
+import ScheduledEmails, { formatSendAt } from './ScheduledEmails';
 import CrmIcon, { type CrmIconName } from './CrmIcon';
 import { useCrmOptions } from './CrmViewer';
-import FilesPanel, { type FileItem } from './FilesPanel';
+import FilesPanel, { formatBytes, type FileItem } from './FilesPanel';
+import type { EmailDraftView as SavedEmailDraft } from '@/lib/crm-email-drafts';
 import CallDetails from './CallDetails';
 import type { CallView } from '@/lib/crm-voice';
 import MentionTextarea from './MentionTextarea';
@@ -23,16 +30,26 @@ import type { Mentionable } from '@/lib/crm-mentions';
 import CallSummaryBlock, { type CallSummaryState } from './CallSummaryBlock';
 import CallFollowupBlock from './CallFollowupBlock';
 import TimelineMenu from './TimelineMenu';
+import EmailInsertLinks, { type InsertableLinks } from './EmailInsertLinks';
 import RecordCombobox, { type ComboOption } from './RecordCombobox';
 import { searchAssociable } from './assocSearch';
 import {
   applyFilters,
   groupTimeline,
   relativeTime,
-  tabCounts,
+  tabCountsWithTotals,
   timelineAuthors,
   TIMELINE_TYPES,
+  type AutoAssociation,
+  ASSOC_KINDS,
+  ASSOC_MAX,
+  ASSOC_PATH,
+  assocDraftOf,
+  EMPTY_ASSOC,
+  type AssocDraft,
+  type AssocKind,
   type TimelineTab,
+  type TimelineTotals,
   type TimelineType,
 } from './timelineModel';
 import { parseDbUtc } from '@/lib/utils';
@@ -50,7 +67,7 @@ export type TimelineRecordType = 'contact' | 'company' | 'deal' | 'lead' | 'tick
 
 export interface TimelineItem {
   id: string;
-  type: 'note' | 'task' | 'call' | 'meeting' | 'email' | 'whatsapp' | 'change';
+  type: 'note' | 'task' | 'call' | 'meeting' | 'email' | 'whatsapp' | 'change' | 'app';
   /** Tarea de llamada o email (077). */
   task_kind?: '' | 'call' | 'email';
   subject: string;
@@ -80,10 +97,14 @@ export interface TimelineItem {
   thread?: EmailThreadView;
   /** Adjuntos de la actividad. */
   files?: FileItem[];
+  /** Reunión con invitación de calendario (lib/crm-meeting-invite.ts): JSON { to, tz }; '' = sin invitación. */
+  invite_to?: string;
   /** Registros de la actividad. */
   contact_id?: string | null;
   company_id?: string | null;
   deal_id?: string | null;
+  /** Más contactos, empresas y deals que el principal de cada tipo (lib/crm-activity-links.ts). */
+  links?: Array<{ kind: AssocKind; id: string; name: string }>;
   /** Llamadas y reuniones: resumen con IA guardado. */
   ai_summary?: CallSummaryState | null;
   /** Llamada desde el navegador: grabación, transcripción y resumen. */
@@ -99,6 +120,8 @@ export interface TimelineItem {
   author_name?: string | null;
   /** Chat de Lines vinculado (lib/crm-timeline.ts listRecordChats). */
   wa?: { chatId: string; group: boolean; messages: Array<{ id: string; at: string; out: boolean; who: string; text: string }> };
+  /** Evento que escribió una app por la API (lib/crm-app-events.ts): read-only, con la app, sus datos y su link. */
+  app_event?: { app: string; eventType: string; url: string; details: Array<{ label: string; value: string }> };
   /** Cambio de una propiedad (lib/crm-timeline.ts listPropertyChanges): una línea, sin acciones. */
   change?: {
     field: string;
@@ -122,7 +145,7 @@ export interface ChangeLabels {
 
 /** Herramientas del composer de email: templates/snippets, IA y tracking. */
 export interface EmailTools {
-  templates: Array<{ id: string; kind: 'template' | 'snippet'; name: string; subject: string; body: string }>;
+  templates: Array<{ id: string; kind: 'template' | 'snippet'; name: string; subject: string; body: string; bodyFormat?: 'text' | 'md' }>;
   aiEnabled: boolean;
   trackingDefault: boolean;
   /** Para el render de variables (preview) y el contexto de la IA. */
@@ -147,12 +170,35 @@ interface TimelineProps {
   currentPersonId?: string;
   /** Hay más actividad que la primera página (GET /api/crm/timeline). */
   hasMore?: boolean;
+  /**
+   * Dónde sigue cada lista y los totales del historial (buildRecordTimeline): las actividades de a 100 y los
+   * threads de email de a 50; null = no quedan. Sin el dato, "Cargar más" pide solo actividades.
+   */
+  paging?: { nextOffset: number | null; nextEmailOffset: number | null; totals: TimelineTotals | null };
+  /**
+   * Registros a los que se asocia sola la actividad nueva (en un contacto: su empresa principal y su deal abierto
+   * más reciente), tildados en el composer; destildar uno lo deja afuera.
+   */
+  autoAssociations?: AutoAssociation[];
   /** Nombres para los cambios de propiedades; sin ellos, solo se ven los de campos propios y el lifecycle automático. */
   changeLabels?: ChangeLabels;
 }
 
+/** Lo que falta cargar con "Cargar más": la siguiente página de actividades y la de threads (null: no quedan). */
+interface MoreState {
+  hasMore: boolean;
+  offset: number | null;
+  emailOffset: number | null;
+  /** Ya se cargó algo aparte de la primera página. */
+  loaded: boolean;
+}
+
 /** Tipos donde el texto acepta @menciones (y avisan). */
 const MENTION_TYPES = new Set(['note', 'task']);
+/** El cuerpo de un email no menciona a nadie del workspace. */
+const NO_PEOPLE: Mentionable[] = [];
+/** Tope del cuerpo de un email (el markdown del editor), el mismo que revisa la API. */
+const EMAIL_BODY_MAX = 20_000;
 
 type ComposerKind = 'note' | 'email' | 'logEmail' | 'call' | 'task' | 'meeting';
 const ACTIVITY_OF: Record<ComposerKind, 'note' | 'email' | 'call' | 'task' | 'meeting'> = {
@@ -181,11 +227,13 @@ const TYPE_ICON: Record<string, CrmIconName> = {
   task: 'task',
   meeting: 'calendar',
   whatsapp: 'message',
+  app: 'plug',
 };
 
 const STORE_TYPES = 'zs:crm:timeline:types';
 const STORE_ASSOC = 'zs:crm:timeline:associated';
 const STORE_CHANGES = 'zs:crm:timeline:changes';
+const STORE_APPS = 'zs:crm:timeline:apps';
 
 function readStore(key: string): string | null {
   try {
@@ -203,6 +251,26 @@ function writeStore(key: string, value: string): void {
 }
 
 /** Cmd+Enter (Mac) o Ctrl+Enter, sin una sugerencia de @mención abierta que ya lo usó. */
+/** "Crear una tarea de seguimiento": lo último elegido, en este navegador (una comodidad, no un dato). */
+const FOLLOW_UP_PREF = 'zs:crm:follow-up';
+function readFollowUpPref(): { on: boolean; when: FollowUpOption } | null {
+  try {
+    const raw = window.localStorage.getItem(FOLLOW_UP_PREF);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as { on?: unknown; when?: unknown };
+    return { on: v.on === true, when: isFollowUpOption(v.when) ? v.when : FOLLOW_UP_DEFAULT };
+  } catch {
+    return null;
+  }
+}
+function writeFollowUpPref(v: { on: boolean; when: FollowUpOption }): void {
+  try {
+    window.localStorage.setItem(FOLLOW_UP_PREF, JSON.stringify(v));
+  } catch {
+    /* sin almacenamiento (ventana privada): se elige de nuevo la próxima vez */
+  }
+}
+
 function isModEnter(e: { key: string; metaKey: boolean; ctrlKey: boolean; defaultPrevented: boolean; nativeEvent: { isComposing?: boolean } }): boolean {
   return e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.defaultPrevented && !e.nativeEvent.isComposing;
 }
@@ -257,36 +325,45 @@ export default function Timeline({
   compose = null,
   currentPersonId,
   hasMore = false,
+  paging,
+  autoAssociations = [],
   changeLabels,
 }: TimelineProps) {
   const t = useTranslations('crm');
   const tl = useTranslations('crm.timeline');
+  const ti = useTranslations('crm.meetingInvite');
   const crmOpts = useCrmOptions();
   const router = useRouter();
   const mounted = useMounted();
-  const canEmail = recordType !== 'lead' && recordType !== 'ticket' && recordType !== 'objectRecord';
+  // Un ticket manda emails a sus contactos: hace falta que tenga uno con dirección (llega en `defaultEmail`).
+  const canEmail = recordType !== 'lead' && recordType !== 'objectRecord' && (recordType !== 'ticket' || defaultEmail !== '');
   const recordKind = recordType === 'contact' || recordType === 'company' || recordType === 'deal' ? recordType : null;
   const hasAssociated = recordType === 'company' || recordType === 'deal';
-  // Notas con formato (C1) en contactos, empresas y deals: ahí las personas mencionables traen email.
-  const richNotes = recordKind !== null;
   const tabs: TimelineTab[] = ['all', 'note', ...(canEmail ? (['email'] as const) : []), 'call', 'task', 'meeting'];
 
   // ---------- Lista y filtros ----------
   const [more, setMore] = useState<TimelineItem[]>([]);
-  const [moreState, setMoreState] = useState<{ hasMore: boolean; offset: number }>({ hasMore, offset: 100 });
+  // Dónde sigue cada lista después de la primera página: actividades (offset) y threads de email (emailOffset).
+  const firstPage = (): MoreState => ({
+    hasMore,
+    offset: paging ? paging.nextOffset : 100,
+    emailOffset: paging ? paging.nextEmailOffset : null,
+    loaded: false,
+  });
+  const [moreState, setMoreState] = useState<MoreState>(firstPage);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState(false);
   useEffect(() => {
     // La primera página volvió del server (router.refresh): lo cargado aparte sigue, sin repetir.
-    setMoreState((s) => (s.offset === 100 ? { hasMore, offset: 100 } : s));
-  }, [hasMore]);
+    setMoreState((s) => (s.loaded ? s : firstPage()));
+  }, [hasMore, paging?.nextOffset, paging?.nextEmailOffset]); // eslint-disable-line react-hooks/exhaustive-deps
   /**
    * Después de un cambio: la primera página vuelve del server y lo cargado con "Cargar más" se descarta
    * (se vuelve a pedir), así nada queda viejo, repetido o salteado por un offset corrido.
    */
   function refresh() {
     setMore([]);
-    setMoreState({ hasMore, offset: 100 });
+    setMoreState(firstPage());
     router.refresh();
   }
   /** Nombre de la propiedad de un cambio; null si la ficha no la nombra (no se muestra). */
@@ -351,6 +428,7 @@ export default function Timeline({
   const [query, setQuery] = useState('');
   const [associated, setAssociated] = useState(true);
   const [showChanges, setShowChanges] = useState(true);
+  const [showApps, setShowApps] = useState(true);
   useEffect(() => {
     const ty = readStore(STORE_TYPES);
     if (ty) {
@@ -359,6 +437,7 @@ export default function Timeline({
     }
     if (readStore(STORE_ASSOC) === '0') setAssociated(false);
     if (readStore(STORE_CHANGES) === '0') setShowChanges(false);
+    if (readStore(STORE_APPS) === '0') setShowApps(false);
   }, []);
   function chooseTypes(next: TimelineType[]) {
     setTypes(next);
@@ -372,19 +451,25 @@ export default function Timeline({
     setShowChanges(v);
     writeStore(STORE_CHANGES, v ? '1' : '0');
   }
+  function chooseApps(v: boolean) {
+    setShowApps(v);
+    writeStore(STORE_APPS, v ? '1' : '0');
+  }
 
   const showAssociated = hasAssociated ? associated : true;
-  const counts = tabCounts(all, showAssociated);
+  const counts = tabCountsWithTotals(all, showAssociated, paging?.totals);
   const hasWhatsapp = all.some((i) => i.type === 'whatsapp');
   const visibleTabs = hasWhatsapp ? [...tabs, 'whatsapp' as const] : tabs;
-  const filtered = applyFilters(all, { tab, types, users, query, associated: showAssociated, changes: showChanges });
+  const filtered = applyFilters(all, { tab, types, users, query, associated: showAssociated, changes: showChanges, apps: showApps });
   const hasChanges = all.some((i) => i.type === 'change');
+  const hasApps = all.some((i) => i.type === 'app');
   const authors = timelineAuthors(all.filter((i) => showAssociated || !i.rollup));
   const typeOptions = TIMELINE_TYPES.filter((v) => (v !== 'email' || canEmail) && (v !== 'whatsapp' || hasWhatsapp));
-  // "Seleccionar todo" también prende los cambios de propiedades (si hay).
-  const allTypesOn = typeOptions.every((v) => types.includes(v)) && (!hasChanges || showChanges);
+  // "Seleccionar todo" también prende los cambios de propiedades y los eventos de apps (si hay).
+  const allTypesOn = typeOptions.every((v) => types.includes(v)) && (!hasChanges || showChanges) && (!hasApps || showApps);
   const typesFiltered = tab === 'all' && !allTypesOn;
-  const typesOnCount = typeOptions.filter((v) => types.includes(v)).length + (hasChanges && showChanges ? 1 : 0);
+  const typesOnCount =
+    typeOptions.filter((v) => types.includes(v)).length + (hasChanges && showChanges ? 1 : 0) + (hasApps && showApps ? 1 : 0);
   const anyFilter = query.trim() !== '' || users !== null || typesFiltered;
   const now = useMemo(() => new Date(), [all]); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = mounted ? groupTimeline(filtered, now) : [{ key: 'all', kind: 'month' as const, items: filtered }];
@@ -411,43 +496,115 @@ export default function Timeline({
     setUsers(null);
     chooseTypes([...TIMELINE_TYPES]);
     if (!showChanges) chooseChanges(true);
+    if (!showApps) chooseApps(true);
   }
 
-  async function loadMore() {
+  /**
+   * "Cargar más": la página siguiente de actividades y de threads. Con `all`, sigue hasta el final del historial
+   * (la búsqueda y el filtro de personas lo piden para encontrar también lo que todavía no se cargó).
+   */
+  async function loadMore(all = false) {
     if (!recordKind || loadingMore) return;
     setLoadingMore(true);
     setMoreError(false);
-    const res = await fetch(`/api/crm/timeline?kind=${recordKind}&id=${encodeURIComponent(recordId)}&offset=${moreState.offset}`).catch(() => null);
-    const data = (await res?.json().catch(() => null)) as { items?: TimelineItem[]; hasMore?: boolean; nextOffset?: number } | null;
-    setLoadingMore(false);
-    if (!res?.ok || !data?.items) {
-      setMoreError(true);
-      return;
+    let state = moreState;
+    const fetched: TimelineItem[] = [];
+    let failed = false;
+    for (let pages = 0; state.hasMore && pages < (all ? 100 : 1); pages++) {
+      const q = new URLSearchParams({ kind: recordKind, id: recordId, offset: state.offset === null ? 'none' : String(state.offset) });
+      if (paging) q.set('emailOffset', state.emailOffset === null ? 'none' : String(state.emailOffset));
+      const res = await fetch(`/api/crm/timeline?${q}`).catch(() => null);
+      const data = (await res?.json().catch(() => null)) as {
+        items?: TimelineItem[];
+        hasMore?: boolean;
+        nextOffset?: number | null;
+        nextEmailOffset?: number | null;
+      } | null;
+      if (!res?.ok || !data?.items) {
+        failed = true;
+        break;
+      }
+      fetched.push(...data.items);
+      state = {
+        hasMore: !!data.hasMore,
+        offset: data.nextOffset === undefined ? (state.offset ?? 0) + 100 : data.nextOffset,
+        emailOffset: data.nextEmailOffset ?? null,
+        loaded: true,
+      };
     }
+    setLoadingMore(false);
+    if (failed) setMoreError(true);
+    if (!fetched.length && !state.loaded) return;
     setMore((m) => {
       const seen = new Set(m.map((x) => x.id));
-      return [...m, ...data.items!.filter((x) => !seen.has(x.id))];
+      return [...m, ...fetched.filter((x) => !seen.has(x.id) && !!seen.add(x.id))];
     });
-    setMoreState({ hasMore: !!data.hasMore, offset: data.nextOffset ?? moreState.offset + 100 });
+    setMoreState(state);
   }
+  // Buscar o filtrar por persona mira todo el historial: trae lo que falta (una vez; si falla, queda el botón).
+  const searching = query.trim() !== '' || users !== null;
+  useEffect(() => {
+    if (searching && moreState.hasMore && !loadingMore && !moreError) void loadMore(true);
+  }, [searching, moreState.hasMore, loadingMore, moreError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- Composer ----------
   const [composing, setComposing] = useState<ComposerKind | null>(null);
+  /** Asociaciones automáticas que la persona destildó en el composer (por id). */
+  const [assocSkipped, setAssocSkipped] = useState<string[]>([]);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [emailTo, setEmailTo] = useState(defaultEmail);
+  /** Email: con copia y con copia oculta. Los campos aparecen al pedirlos (o si ya tienen algo). */
+  const [emailCc, setEmailCc] = useState('');
+  const [emailBcc, setEmailBcc] = useState('');
+  const [showCc, setShowCc] = useState(false);
+  const [showBcc, setShowBcc] = useState(false);
+  /** Firma de quien escribe: se pide la primera vez que abre el composer de email (null = todavía no llegó). */
+  const [signature, setSignature] = useState<string | null>(null);
+  const [signatureFormat, setSignatureFormat] = useState<'text' | 'md'>('text');
+  const [useSignature, setUseSignature] = useState(true);
+  /** Email: archivos adjuntos. Se suben a los Archivos del registro (como en HubSpot) y el email lleva sus ids. */
+  const [emailFiles, setEmailFiles] = useState<Array<{ id: string; filename: string; size: number }>>([]);
+  const [attaching, setAttaching] = useState(false);
+  const attachRef = useRef<HTMLInputElement>(null);
+  /** Los archivos que el registro ya tiene, para adjuntar uno sin subirlo de nuevo (null = todavía no se pidieron). */
+  const [recordFiles, setRecordFiles] = useState<FileItem[] | null>(null);
+  /**
+   * Borrador guardado de quien escribe en este registro: 'restored' = ya está en el composer, 'offer' = hay uno pero
+   * el composer ya tenía algo (respuesta, reenvío) y se ofrece traerlo. `savedDraft` es lo último que se guardó,
+   * para no escribir de nuevo si no cambió nada.
+   */
+  const [draftOffer, setDraftOffer] = useState<SavedEmailDraft | null>(null);
+  const [draftStatus, setDraftStatus] = useState<'none' | 'restored' | 'saved' | 'failed'>('none');
+  const [savingDraft, setSavingDraft] = useState(false);
+  const savedDraft = useRef<string | null>(null);
+  /** Links de agenda y documentos para "Insertar link": se piden la primera vez que se abre ese menú. */
+  const [insertable, setInsertable] = useState<InsertableLinks | null>(null);
+  /** Tarea de seguimiento al guardar (como el tilde de HubSpot): lo último elegido queda para la próxima. */
+  const [followUp, setFollowUp] = useState(false);
+  const [followUpWhen, setFollowUpWhen] = useState<FollowUpOption>(FOLLOW_UP_DEFAULT);
   const [dueAt, setDueAt] = useState('');
   const [occurredAt, setOccurredAt] = useState('');
   const [direction, setDirection] = useState('');
   const [outcome, setOutcome] = useState('');
   const [durationMin, setDurationMin] = useState('');
+  /** Llamadas: por dónde fue el toque ('' = teléfono, WhatsApp, SMS, LinkedIn o correo postal). */
+  const [channel, setChannel] = useState<string>('');
   const [taskKind, setTaskKind] = useState<'' | 'call' | 'email'>('');
   const [priority, setPriority] = useState<'' | 'low' | 'medium' | 'high'>('');
   const [assignee, setAssignee] = useState(currentPersonId ?? '');
   const [posting, setPosting] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
+  /** Reunión: mandar la invitación de calendario y a quiénes (emails separados por coma). */
+  const [invite, setInvite] = useState(false);
+  const [invitees, setInvitees] = useState(defaultEmail);
   const [replyTo, setReplyTo] = useState<EmailThreadView | null>(null);
   const [tracking, setTracking] = useState(emailTools?.trackingDefault ?? true);
+  /** Enviar más tarde: ahora, una opción rápida o una fecha y hora elegida (datetime-local, hora de quien escribe). */
+  const [sendWhen, setSendWhen] = useState<SendLaterOption>('now');
+  const [sendAtCustom, setSendAtCustom] = useState('');
+  /** Sube cada vez que se programa un email: la lista de programados se vuelve a pedir. */
+  const [scheduledVersion, setScheduledVersion] = useState(0);
   const [missing, setMissing] = useState<string[]>([]);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
@@ -455,6 +612,225 @@ export default function Timeline({
   const [notice, setNotice] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const type = composing ? ACTIVITY_OF[composing] : 'note';
+
+  useEffect(() => {
+    const saved = readFollowUpPref();
+    if (!saved) return;
+    setFollowUp(saved.on);
+    setFollowUpWhen(saved.when);
+  }, []);
+  function changeFollowUp(on: boolean, when: FollowUpOption) {
+    setFollowUp(on);
+    setFollowUpWhen(when);
+    writeFollowUpPref({ on, when });
+  }
+
+  // La firma se trae recién cuando hace falta (la primera vez que se abre el composer de email): las fichas no la
+  // leen en cada carga. Si el efecto se corta antes de que llegue (se cerró el composer), la próxima vez se pide de nuevo.
+  useEffect(() => {
+    if (composing !== 'email' || signature !== null) return;
+    let alive = true;
+    fetch('/api/crm/email-settings/personal')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { signature?: string; signatureFormat?: string } | null) => {
+        if (!alive) return;
+        setSignatureFormat(d?.signatureFormat === 'md' ? 'md' : 'text');
+        setSignature(typeof d?.signature === 'string' ? d.signature : '');
+      })
+      .catch(() => {
+        if (alive) setSignature('');
+      });
+    return () => {
+      alive = false;
+    };
+  }, [composing, signature]);
+
+  const filesEndpoint = `/api/crm/${recordType === 'contact' ? 'contacts' : recordType === 'company' ? 'companies' : 'deals'}/${recordId}/files`;
+  /** Los archivos del registro, pedidos recién cuando se abre el composer de email (y de nuevo después de subir uno). */
+  const loadRecordFiles = useCallback(async (): Promise<FileItem[]> => {
+    const res = await fetch(filesEndpoint, { cache: 'no-store' }).catch(() => null);
+    const data = res?.ok ? ((await res.json().catch(() => null)) as { rows?: FileItem[] } | null) : null;
+    const rows = data?.rows ?? [];
+    setRecordFiles(rows);
+    return rows;
+  }, [filesEndpoint]);
+  const emailOpen = composing === 'email';
+  useEffect(() => {
+    if (emailOpen && recordKind) void loadRecordFiles();
+  }, [emailOpen, recordKind, loadRecordFiles]);
+
+  // ---------- Borrador guardado ----------
+  const draftQuery = `recordType=${recordType}&recordId=${encodeURIComponent(recordId)}`;
+  /** Lo que hay ahora en el composer de email, como se guarda. */
+  function currentDraft() {
+    return {
+      to: emailTo.trim(),
+      cc: emailCc.trim(),
+      bcc: emailBcc.trim(),
+      subject: subject.trim(),
+      body: body.trim(),
+      threadId: replyTo?.threadId ?? null,
+      attachments: emailFiles.map((f) => f.id),
+    };
+  }
+  const draftWorthSaving = subject.trim() !== '' || body.trim() !== '' || emailCc.trim() !== '' || emailBcc.trim() !== '' || emailFiles.length > 0;
+
+  /** Pone un borrador guardado en el composer: campos, hilo que respondía y los adjuntos que el registro todavía tiene. */
+  function applyDraft(d: SavedEmailDraft) {
+    setEmailTo(d.to || defaultEmail);
+    setEmailCc(d.cc);
+    setEmailBcc(d.bcc);
+    setShowCc(d.cc !== '');
+    setShowBcc(d.bcc !== '');
+    setSubject(d.subject);
+    setBody(d.body);
+    const thread = d.threadId ? items.find((i) => i.thread?.threadId === d.threadId)?.thread ?? null : null;
+    setReplyTo(thread);
+    setEmailFiles([]);
+    if (d.attachments.length) {
+      void loadRecordFiles().then((rows) => {
+        const byId = new Map(rows.map((r) => [r.id, r]));
+        setEmailFiles(
+          d.attachments.flatMap((id) => {
+            const f = byId.get(id);
+            return f ? [{ id: f.id, filename: f.filename, size: Number(f.size) }] : [];
+          }),
+        );
+      });
+    }
+    // Con la misma forma que currentDraft(): si no se toca nada, cerrar no vuelve a escribir.
+    savedDraft.current = JSON.stringify({
+      to: (d.to || defaultEmail).trim(),
+      cc: d.cc.trim(),
+      bcc: d.bcc.trim(),
+      subject: d.subject.trim(),
+      body: d.body.trim(),
+      threadId: thread ? d.threadId : null,
+      attachments: d.attachments,
+    });
+    setDraftOffer(null);
+    setDraftStatus('restored');
+    setEmailError(null);
+  }
+  const applyDraftRef = useRef(applyDraft);
+  applyDraftRef.current = applyDraft;
+  const composerBlank = useRef(true);
+  composerBlank.current = !draftWorthSaving && !replyTo;
+
+  // Al abrir el composer de email se pide el borrador (una lectura por apertura). Si el composer está en blanco se
+  // restaura; si ya tiene algo (una respuesta, un reenvío), se ofrece traerlo sin pisar lo escrito.
+  useEffect(() => {
+    if (!emailOpen || !recordKind) return;
+    // Ya se guardó o se restauró en esta visita: lo que está en el composer es el borrador.
+    if (savedDraft.current !== null) {
+      if (!composerBlank.current) setDraftStatus('saved');
+      return;
+    }
+    let alive = true;
+    fetch(`/api/crm/email-drafts?${draftQuery}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { draft?: SavedEmailDraft | null } | null) => {
+        if (!alive || !d?.draft) return;
+        if (composerBlank.current) applyDraftRef.current(d.draft);
+        else setDraftOffer(d.draft);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [emailOpen, recordKind, draftQuery]);
+
+  /** Guarda el borrador (una escritura, solo si cambió algo). `quiet`: al cerrar el composer, sin avisos. */
+  async function saveDraft(quiet = false): Promise<void> {
+    if (!recordKind || !draftWorthSaving || body.length > EMAIL_BODY_MAX) return;
+    const draft = currentDraft();
+    const snapshot = JSON.stringify(draft);
+    if (snapshot === savedDraft.current) {
+      if (!quiet) setDraftStatus('saved');
+      return;
+    }
+    if (quiet) savedDraft.current = snapshot;
+    else setSavingDraft(true);
+    const res = await fetch('/api/crm/email-drafts', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ recordType, recordId, ...draft }),
+      keepalive: quiet,
+    }).catch(() => null);
+    if (res?.ok) {
+      savedDraft.current = snapshot;
+      setDraftOffer(null);
+    }
+    if (!quiet) {
+      setSavingDraft(false);
+      setDraftStatus(res?.ok ? 'saved' : 'failed');
+    }
+  }
+
+  /** Borra el borrador guardado (al descartarlo o al mandar el email). */
+  function dropSavedDraft() {
+    setDraftOffer(null);
+    setDraftStatus('none');
+    if (savedDraft.current === null && !draftOffer) return;
+    savedDraft.current = null;
+    void fetch(`/api/crm/email-drafts?${draftQuery}`, { method: 'DELETE', keepalive: true }).catch(() => null);
+  }
+
+  /** Descartar: borra el guardado y deja el composer en blanco. */
+  function discardDraft() {
+    dropSavedDraft();
+    resetComposer();
+    setEmailTo(defaultEmail);
+    setReplyTo(null);
+    setEmailError(null);
+  }
+
+  /** Adjunta un archivo que el registro ya tiene (como "Existing files" en HubSpot): no se sube de nuevo. */
+  function attachRecordFile(id: string) {
+    const file = recordFiles?.find((f) => f.id === id);
+    if (!file || emailFiles.some((f) => f.id === id)) return;
+    setEmailError(null);
+    if (emailFiles.length + 1 > EMAIL_ATTACHMENTS_MAX) {
+      setEmailError(errorText('too_many_attachments'));
+      return;
+    }
+    if (emailFiles.reduce((n, f) => n + f.size, 0) + Number(file.size) > EMAIL_ATTACHMENTS_MAX_BYTES) {
+      setEmailError(errorText('attachments_too_large'));
+      return;
+    }
+    setEmailFiles((prev) => [...prev, { id: file.id, filename: file.filename, size: Number(file.size) }]);
+  }
+  /** Sube los archivos elegidos a los Archivos del registro y los deja adjuntos al email que se está escribiendo. */
+  async function attachFiles(list: FileList | null) {
+    const picked = [...(list ?? [])];
+    if (attachRef.current) attachRef.current.value = '';
+    if (!picked.length || attaching) return;
+    setEmailError(null);
+    if (emailFiles.length + picked.length > EMAIL_ATTACHMENTS_MAX) {
+      setEmailError(errorText('too_many_attachments'));
+      return;
+    }
+    if (emailFiles.reduce((n, f) => n + f.size, 0) + picked.reduce((n, f) => n + f.size, 0) > EMAIL_ATTACHMENTS_MAX_BYTES) {
+      setEmailError(errorText('attachments_too_large'));
+      return;
+    }
+    setAttaching(true);
+    for (const file of picked) {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await fetch(filesEndpoint, { method: 'POST', body: form }).catch(() => null);
+      const data = (await res?.json().catch(() => null)) as { id?: string; filename?: string; size?: number; error?: string } | null;
+      if (!res?.ok || !data?.id) {
+        setEmailError(errorText(data?.error));
+        break;
+      }
+      setEmailFiles((prev) => [...prev, { id: data.id!, filename: data.filename ?? file.name, size: Number(data.size ?? file.size) }]);
+    }
+    setAttaching(false);
+    void loadRecordFiles();
+    // La tarjeta Archivos de la ficha muestra lo recién subido.
+    refresh();
+  }
 
   function focusComposer() {
     window.setTimeout(() => {
@@ -469,6 +845,7 @@ export default function Timeline({
     if ((kind === 'email' || kind === 'logEmail') && !canEmail) return;
     if (composing !== kind) {
       setOutcome('');
+      setChannel('');
       setDirection(kind === 'email' ? '' : direction);
       if (kind === 'call' || kind === 'meeting' || kind === 'logEmail') setOccurredAt(nowLocalInput());
     }
@@ -479,6 +856,11 @@ export default function Timeline({
   }
 
   function closeComposer() {
+    // Un email a medias no se pierde al cerrar: queda guardado como borrador (si cambió desde la última vez).
+    if (composing === 'email') {
+      void saveDraft(true);
+      setDraftStatus('none');
+    }
     setComposing(null);
     setReplyTo(null);
     setEmailError(null);
@@ -536,34 +918,45 @@ export default function Timeline({
     return t.has(`errors.${code}`) ? t(`errors.${code}` as 'errors.generic') : t('errors.generic');
   }
 
-  /** Render de variables con el contacto/deal del registro (y aviso de faltantes). */
-  async function render(subjectTpl: string, bodyTpl: string): Promise<{ subject: string; body: string } | null> {
+  /**
+   * Render de variables con el contacto/deal del registro (y aviso de faltantes). El cuerpo vuelve como markdown
+   * para el editor: el de una plantilla con formato tal cual, el de una en texto plano con sus signos escapados.
+   */
+  async function render(subjectTpl: string, bodyTpl: string, format: 'text' | 'md' = 'text'): Promise<{ subject: string; body: string } | null> {
     const res = await fetch('/api/crm/email-templates/preview', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ subject: subjectTpl, body: bodyTpl, contactId: emailTools?.contactId, dealId: emailTools?.dealId }),
+      body: JSON.stringify({ subject: subjectTpl, body: bodyTpl, bodyFormat: format, contactId: emailTools?.contactId, dealId: emailTools?.dealId }),
     }).catch(() => null);
     if (!res?.ok) return null;
     const data = (await res.json()) as { subject: string; body: string; missing: string[] };
     setMissing(data.missing);
-    return { subject: data.subject, body: data.body };
+    return { subject: data.subject, body: format === 'md' ? data.body : plainToMarkdown(data.body) };
   }
 
   async function insertTemplate(id: string) {
     const tpl = templates.find((x) => x.id === id);
     if (!tpl) return;
-    const out = await render(tpl.subject, tpl.body);
+    const out = await render(tpl.subject, tpl.body, tpl.bodyFormat);
     if (!out) return;
     if (!replyTo) setSubject(out.subject);
+    // El cuerpo del email es markdown (editor con formato): la plantilla entra con su formato, o tal cual se lee.
     setBody(out.body);
   }
 
   async function insertSnippet(id: string) {
     const sn = snippets.find((x) => x.id === id);
     if (!sn) return;
-    const out = await render('', sn.body);
+    const out = await render('', sn.body, sn.bodyFormat);
     if (!out) return;
-    setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n\n${out.body}` : out.body));
+    const text = out.body;
+    setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n\n${text}` : text));
+  }
+
+  /** Suma un link (de agenda o de un documento) al final del cuerpo, en su propio párrafo. */
+  function insertLink(markdown: string) {
+    setEmailError(null);
+    setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n\n${markdown}` : markdown));
   }
 
   async function aiDraft() {
@@ -581,7 +974,7 @@ export default function Timeline({
       setEmailError(errorText(data?.error));
       return;
     }
-    setBody(data.body);
+    setBody(plainToMarkdown(data.body));
     setAiOpen(false);
     setAiPrompt('');
   }
@@ -592,31 +985,108 @@ export default function Timeline({
     setComposing('email');
     const base = thread.subject || thread.messages[thread.messages.length - 1]?.subject || '';
     setSubject(/^re:/i.test(base) ? base : `Re: ${base}`);
-    const lastIn = [...thread.messages].reverse().find((m) => m.direction === 'in');
-    const addr = lastIn ? /[^\s<>"]+@[^\s<>"]+/.exec(lastIn.from)?.[0] : null;
-    if (addr) setEmailTo(addr);
+    // Como "Responder a todos": a quien escribió último, con las copias de ese email a la vista para sacarlas.
+    const who = replyRecipients(thread.messages);
+    if (who) {
+      setEmailTo(who.to);
+      setEmailCc(who.cc);
+      setShowCc(who.cc !== '');
+    } else {
+      setEmailCc('');
+      setShowCc(false);
+    }
+    setEmailBcc('');
+    setShowBcc(false);
+    focusComposer();
+  }
+
+  /**
+   * Reenviar: un email nuevo (otro hilo) con el último mensaje citado debajo, como en un programa de correo. El
+   * destinatario queda vacío para elegirlo, y los adjuntos de ese mensaje que son archivos de este registro van de nuevo.
+   */
+  function startForward(thread: EmailThreadView) {
+    const last = thread.messages[thread.messages.length - 1];
+    if (!last) return;
+    setReplyTo(null);
+    setTab('email');
+    setComposing('email');
+    setNotice(null);
+    setEmailError(null);
+    const base = thread.subject || last.subject || '';
+    setSubject(forwardSubject(base));
+    setEmailTo('');
+    setEmailCc('');
+    setEmailBcc('');
+    setShowCc(false);
+    setShowBcc(false);
+    setBody(
+      forwardBody(
+        { from: last.from, to: last.to, cc: last.cc, subject: last.subject || base, sentAt: formatWhen(last.sentAt, locale), body: last.body, bodyMd: last.bodyMd },
+        {
+          header: t('email.forward.header'),
+          from: t('email.forward.from'),
+          date: t('email.forward.date'),
+          subject: t('email.forward.subject'),
+          to: t('email.forward.to'),
+          cc: t('email.cc'),
+        },
+        EMAIL_BODY_MAX,
+      ),
+    );
+    // Los adjuntos del mensaje que siguen entre los archivos del registro.
+    const wanted = last.files ?? [];
+    setEmailFiles([]);
+    if (wanted.length) {
+      void loadRecordFiles().then((rows) => {
+        const ids = new Set(rows.map((r) => r.id));
+        setEmailFiles(wanted.filter((f) => ids.has(f.id)).slice(0, EMAIL_ATTACHMENTS_MAX).map((f) => ({ id: f.id, filename: f.filename, size: Number(f.size) })));
+      });
+    }
     focusComposer();
   }
 
   const canSubmit =
     !posting &&
     (composing === 'note'
-      ? body.trim() !== '' && !(richNotes && body.length > NOTE_MD_MAX)
+      ? body.trim() !== '' && body.length <= NOTE_MD_MAX
       : composing === 'email'
-        ? emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '')
+        ? // La firma tiene que haber llegado: si no, un envío rápido saldría sin ella.
+          !attaching && signature !== null && emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '') && body.length <= EMAIL_BODY_MAX
         : subject.trim() !== '' || body.trim() !== '' || (composing === 'call' && outcome !== ''));
 
   function resetComposer() {
+    setAssocSkipped([]);
+    setEmailFiles([]);
+    setEmailCc('');
+    setEmailBcc('');
+    setShowCc(false);
+    setShowBcc(false);
     setSubject('');
     setBody('');
     setDueAt('');
     setDirection('');
     setOutcome('');
     setDurationMin('');
+    setChannel('');
     setTaskKind('');
     setPriority('');
     setAssignee(currentPersonId ?? '');
     setMissing([]);
+    setInvite(false);
+    setInvitees(defaultEmail);
+    setSendWhen('now');
+    setSendAtCustom('');
+  }
+
+  /**
+   * La hora elegida para "Enviar más tarde": null sale ya; un código de error si la fecha elegida no sirve (vacía,
+   * en el pasado o a más de un año), avisado antes de mandar nada.
+   */
+  function chosenSendAt(): Date | null | 'send_at_invalid' | 'send_at_past' | 'send_at_too_far' {
+    if (sendWhen === 'now') return null;
+    if (sendWhen !== 'custom') return sendLaterAt(sendWhen);
+    const check = checkSendAt(sendAtCustom ? new Date(sendAtCustom) : null);
+    return check.ok ? check.at : check.error;
   }
 
   async function submit(e: React.FormEvent) {
@@ -624,20 +1094,61 @@ export default function Timeline({
     if (!composing || !canSubmit) return;
     setEmailError(null);
     if (composing === 'email') {
+      // Lo que no es una dirección se avisa antes de mandar nada.
+      const who = resolveRecipients({ to: emailTo, cc: emailCc, bcc: emailBcc });
+      if (!who.ok) {
+        setEmailError(errorText(who.error));
+        return;
+      }
+      const sendAt = chosenSendAt();
+      if (typeof sendAt === 'string') {
+        setEmailError(errorText(sendAt));
+        return;
+      }
       setPosting(true);
+      const sentSubject = subject.trim();
       const res = await fetch('/api/crm/emails', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ recordType, recordId, to: emailTo.trim(), subject: subject.trim(), body: body.trim(), tracking, threadId: replyTo?.threadId }),
+        body: JSON.stringify({
+          recordType,
+          recordId,
+          to: who.to.join(', '),
+          ...(who.cc.length ? { cc: who.cc.join(', ') } : {}),
+          ...(who.bcc.length ? { bcc: who.bcc.join(', ') } : {}),
+          subject: sentSubject,
+          body: body.trim(),
+          tracking,
+          threadId: replyTo?.threadId,
+          bodyFormat: 'md',
+          signature: useSignature && !!signature,
+          ...(sendAt ? { sendAt: sendAt.toISOString() } : {}),
+          ...(emailFiles.length ? { attachments: emailFiles.map((f) => f.id) } : {}),
+        }),
       }).catch(() => null);
+      const data = (await res?.json().catch(() => ({}))) as
+        | { error?: string; via?: 'gmail' | 'outlook' | 'system'; scheduled?: { sendAt: string } }
+        | undefined;
+      // La tarea de seguimiento se crea con el email ya enviado (o programado: vence contando desde la hora de envío);
+      // si falla, el email salió igual y se avisa.
+      const taskFailed = res && res.ok && followUp ? !(await createFollowUpTask('email', sentSubject, {}, sendAt ?? undefined)) : false;
       setPosting(false);
-      const data = (await res?.json().catch(() => ({}))) as { error?: string; via?: 'gmail' | 'outlook' | 'system' } | undefined;
       if (res && res.ok) {
+        // El email salió (o quedó programado): su borrador ya no hace falta.
+        dropSavedDraft();
         resetComposer();
         setEmailTo(defaultEmail);
         setReplyTo(null);
         setComposing(null);
-        setNotice(data?.via === 'system' ? t('email.sentSystem') : data?.via === 'outlook' ? t('email.sentOutlook') : t('email.sentGmail'));
+        const sentNote = data?.scheduled
+          ? t('email.scheduledNotice', { when: formatSendAt(data.scheduled.sendAt, locale) })
+          : data?.via === 'system'
+            ? t('email.sentSystem')
+            : data?.via === 'outlook'
+              ? t('email.sentOutlook')
+              : t('email.sentGmail');
+        setNotice(taskFailed ? `${sentNote} ${tl('followUp.failed')}` : sentNote);
+        if (data?.scheduled) setScheduledVersion((v) => v + 1);
         refresh();
       } else {
         setEmailError(errorText(data?.error));
@@ -652,7 +1163,17 @@ export default function Timeline({
       body: body.trim() || undefined,
       [`${recordType}Id`]: recordId,
     };
-    if (composing === 'note' && richNotes) payload.bodyFormat = 'md';
+    // La empresa y los deals tildados: el primer deal queda como principal y los demás como extra.
+    const autoDeals: string[] = [];
+    for (const a of autoAssociations) {
+      if (assocSkipped.includes(a.id)) continue;
+      if (a.kind === 'company') payload.companyId = a.id;
+      else autoDeals.push(a.id);
+    }
+    if (autoDeals.length) payload.dealId = autoDeals[0];
+    if (autoDeals.length > 1) payload.extraDealIds = autoDeals.slice(1);
+    // Las notas llevan formato en todas las fichas (contactos, empresas, deals, leads, tickets y objetos propios).
+    if (composing === 'note') payload.bodyFormat = 'md';
     const owner = composing === 'task' ? assignee : currentPersonId;
     if (owner) payload.ownerId = owner;
     if (composing === 'task') {
@@ -666,7 +1187,18 @@ export default function Timeline({
     }
     if ((composing === 'call' || composing === 'logEmail') && direction) payload.direction = direction;
     if ((composing === 'call' || composing === 'meeting') && outcome) payload.outcome = outcome;
-    if ((composing === 'call' || composing === 'meeting') && durationMin) payload.durationMin = Number(durationMin);
+    if ((composing === 'meeting' || (composing === 'call' && channelHasDuration(channel))) && durationMin) payload.durationMin = Number(durationMin);
+    if (composing === 'call' && channel) payload.channel = channel;
+    if (composing === 'meeting' && invite) {
+      const to = invitees.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+      if (!to.length || !payload.dueAt) {
+        setPosting(false);
+        setEmailError(ti(!to.length ? 'needsGuests' : 'needsDate'));
+        return;
+      }
+      payload.inviteTo = to;
+      payload.inviteTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    }
     const res = await fetch('/api/crm/activities', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -686,11 +1218,53 @@ export default function Timeline({
       setEmailError(errorText(data?.error));
       return;
     }
-    const saved = (await res.json().catch(() => null)) as MentionsReply | null;
+    const saved = (await res.json().catch(() => null)) as (MentionsReply & { invites_sent?: number }) | null;
+    // Seguimiento: una tarea sobre los mismos registros que la actividad recién guardada. Mientras se crea, el
+    // composer sigue ocupado (un segundo Cmd+Enter no guarda la actividad dos veces).
+    let taskFailed = false;
+    if (followUp && composing !== 'task') {
+      setPosting(true);
+      taskFailed = !(await createFollowUpTask(composing, composing === 'note' ? '' : subject.trim(), {
+        companyId: payload.companyId as string | undefined,
+        dealId: payload.dealId as string | undefined,
+        extraDealIds: payload.extraDealIds as string[] | undefined,
+      }));
+      setPosting(false);
+    }
     resetComposer();
     setComposing(null);
     refresh();
+    if (saved?.invites_sent !== undefined) setNotice(saved.invites_sent > 0 ? ti('sent') : ti('notSent'));
+    if (taskFailed) setNotice(tl('followUp.failed'));
     noticeNotNotified(saved);
+  }
+
+  /**
+   * La tarea de seguimiento de lo que se acaba de guardar: de quien escribe, con el vencimiento elegido y sobre el
+   * mismo registro (y la empresa y los deals que se asociaron). Devuelve si se creó.
+   */
+  async function createFollowUpTask(
+    kind: ComposerKind,
+    about: string,
+    assoc: { companyId?: string; dealId?: string; extraDealIds?: string[] },
+    from?: Date,
+  ): Promise<boolean> {
+    const task: Record<string, unknown> = {
+      type: 'task',
+      subject: (about ? tl('followUp.subjectWith', { subject: about }) : tl('followUp.subjectPlain')).slice(0, 500),
+      dueAt: followUpDueDate(followUpWhen, from),
+      [`${recordType}Id`]: recordId,
+      ...assoc,
+    };
+    if (currentPersonId) task.ownerId = currentPersonId;
+    if (kind === 'email' || kind === 'logEmail') task.taskKind = 'email';
+    else if (kind === 'call') task.taskKind = 'call';
+    const res = await fetch('/api/crm/activities', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(task),
+    }).catch(() => null);
+    return !!res && (res.ok || isQueuedResponse(res));
   }
 
   /** Mencionados que no ven el registro: no recibieron nada, y se le dice a quien escribe. */
@@ -719,7 +1293,7 @@ export default function Timeline({
   const [editSubject, setEditSubject] = useState('');
   const [editBody, setEditBody] = useState('');
   const [assocId, setAssocId] = useState<string | null>(null);
-  const [assoc, setAssoc] = useState<{ contactId: string; companyId: string; dealId: string }>({ contactId: '', companyId: '', dealId: '' });
+  const [assoc, setAssoc] = useState<AssocDraft>(EMPTY_ASSOC);
   const [assocError, setAssocError] = useState<string | null>(null);
 
   async function patch(id: string, data: Record<string, unknown>): Promise<Response | null> {
@@ -764,11 +1338,11 @@ export default function Timeline({
     setEditingId(item.id);
     setEditSubject(item.subject);
     // Una nota de antes (texto plano) se abre en el editor con formato tal como se leía.
-    setEditBody(richNotes && item.type === 'note' && item.body_format !== 'md' ? plainToMarkdown(item.body) : item.body);
+    setEditBody(item.type === 'note' && item.body_format !== 'md' ? plainToMarkdown(item.body) : item.body);
   }
 
   async function saveEdit(item: TimelineItem) {
-    const rich = richNotes && item.type === 'note';
+    const rich = item.type === 'note';
     if (rich && editBody.length > NOTE_MD_MAX) return;
     const res = await patch(item.id, { subject: editSubject.trim(), body: editBody.trim(), ...(rich ? { bodyFormat: 'md' } : {}) });
     if (res && res.ok) {
@@ -783,14 +1357,28 @@ export default function Timeline({
     setEditingId(null);
     setAssocError(null);
     setAssocId(item.id);
-    setAssoc({ contactId: item.contact_id ?? '', companyId: item.company_id ?? '', dealId: item.deal_id ?? '' });
+    setAssoc(assocDraftOf(item));
+  }
+
+  function addAssoc(kind: AssocKind, id: string) {
+    const name = assocNames.current.get(id);
+    if (!id || !name) return;
+    setAssoc((a) => (a[kind].some((r) => r.id === id) || a[kind].length > ASSOC_MAX ? a : { ...a, [kind]: [...a[kind], { id, name }] }));
+  }
+
+  function removeAssoc(kind: AssocKind, id: string) {
+    setAssoc((a) => ({ ...a, [kind]: a[kind].filter((r) => r.id !== id) }));
   }
 
   async function saveAssoc(item: TimelineItem) {
+    // El primero de cada tipo queda como principal; los demás, como extra.
     const res = await patch(item.id, {
-      contactId: assoc.contactId || null,
-      companyId: assoc.companyId || null,
-      dealId: assoc.dealId || null,
+      contactId: assoc.contact[0]?.id ?? null,
+      companyId: assoc.company[0]?.id ?? null,
+      dealId: assoc.deal[0]?.id ?? null,
+      extraContactIds: assoc.contact.slice(1).map((r) => r.id),
+      extraCompanyIds: assoc.company.slice(1).map((r) => r.id),
+      extraDealIds: assoc.deal.slice(1).map((r) => r.id),
     });
     if (res && res.ok) {
       setAssocId(null);
@@ -809,14 +1397,22 @@ export default function Timeline({
     refresh();
   }
 
+  /** Nombres de lo que devolvió la búsqueda, para sumar el elegido a la lista del editor de asociaciones. */
+  const assocNames = useRef(new Map<string, string>());
+
   async function searchRecords(kind: 'contacts' | 'companies' | 'deals', q: string): Promise<ComboOption[]> {
-    return (await searchAssociable(kind, q)).map((h) => ({ value: h.id, label: h.name || h.id }));
+    const out = (await searchAssociable(kind, q)).map((h) => ({ value: h.id, label: h.name || h.id }));
+    for (const o of out) assocNames.current.set(o.value, o.label);
+    return out;
   }
 
   // ---------- Textos ----------
   function typeLabel(item: TimelineItem): string {
     if (item.type === 'whatsapp') return item.wa?.group ? tl('waGroup') : tl('waChat');
-    if (item.type === 'call' && item.channel === 'whatsapp') return t('calls.whatsapp');
+    if (item.type === 'app') return item.app_event?.app ?? tl('appEvents');
+    if (item.type === 'call' && item.channel && item.channel !== 'browser' && (CALL_CHANNELS as readonly string[]).includes(item.channel)) {
+      return tl(`channels.${item.channel as 'whatsapp'}`);
+    }
     if (item.type === 'call' && item.channel === 'browser') return t('voice.timelineType');
     if (item.type === 'task' && item.task_kind) return `${t('enums.activityType.task')} · ${t(`enums.activityType.${item.task_kind}`)}`;
     return t(`enums.activityType.${item.type as 'note'}`);
@@ -854,7 +1450,22 @@ export default function Timeline({
     if (item.deal_id && item.deal_name && !(recordType === 'deal' && item.deal_id === recordId)) {
       out.push({ key: 'd', href: `/app/crm/deals/${item.deal_id}`, label: item.deal_name });
     }
+    for (const l of item.links ?? []) {
+      if (!l.name || (recordType === l.kind && l.id === recordId)) continue;
+      out.push({ key: `${l.kind}:${l.id}`, href: `/app/crm/${ASSOC_PATH[l.kind]}/${l.id}`, label: l.name });
+    }
     return out;
+  }
+
+  /** Emails invitados a una reunión (vacío si no tiene invitación). */
+  function invitedTo(item: TimelineItem): string[] {
+    if (!item.invite_to) return [];
+    try {
+      const v = JSON.parse(item.invite_to) as { to?: unknown };
+      return Array.isArray(v.to) ? v.to.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
   }
 
   // ---------- Render ----------
@@ -863,6 +1474,22 @@ export default function Timeline({
   function renderComposer() {
     if (!composing) return null;
     const people = mentionables.length ? mentionables : [];
+    // Insertar un link de agenda o un documento en el cuerpo, como Meetings y Documents del composer de HubSpot.
+    const insertLinkMenu = (
+      <TimelineMenu label={t('email.insert.button')} buttonClassName="filter-select em-insert-link" testId="timeline-email-insert">
+        {(close) => (
+          <EmailInsertLinks
+            locale={locale}
+            contactId={emailTools?.contactId ?? (recordType === 'contact' ? recordId : undefined)}
+            cached={insertable}
+            onLoaded={setInsertable}
+            onInsert={insertLink}
+            onError={() => setEmailError(t('email.insert.failed'))}
+            close={close}
+          />
+        )}
+      </TimelineMenu>
+    );
     return (
       <form
         className="tl-composer atl-composer"
@@ -878,6 +1505,31 @@ export default function Timeline({
             <CrmIcon name="x" />
           </button>
         </div>
+        {composing === 'email' && draftOffer && (
+          <div className="em-replying" data-testid="timeline-email-draft-offer">
+            <span className="muted">{t('email.draft.offer', { when: formatWhen(draftOffer.updatedAt, locale) })}</span>
+            <span className="em-draft-actions">
+              <button type="button" className="link-btn" onClick={() => applyDraft(draftOffer)} data-testid="timeline-email-draft-restore">
+                {t('email.draft.restore')}
+              </button>
+              <button type="button" className="link-btn" onClick={dropSavedDraft} data-testid="timeline-email-draft-drop">
+                {t('email.draft.discard')}
+              </button>
+            </span>
+          </div>
+        )}
+        {composing === 'email' && !draftOffer && draftStatus !== 'none' && (
+          <div className="em-replying" role="status" data-testid="timeline-email-draft-status" data-status={draftStatus}>
+            <span className={draftStatus === 'failed' ? 'form-error' : 'muted'}>
+              {draftStatus === 'restored' ? t('email.draft.restored') : draftStatus === 'saved' ? t('email.draft.saved') : t('email.draft.failed')}
+            </span>
+            {draftStatus !== 'failed' && (
+              <button type="button" className="link-btn" onClick={discardDraft} data-testid="timeline-email-draft-discard">
+                {t('email.draft.discard')}
+              </button>
+            )}
+          </div>
+        )}
         {composing === 'email' && replyTo && (
           <div className="em-replying">
             <span className="muted">{t('email.replyingTo', { subject: replyTo.subject || '—' })}</span>
@@ -887,7 +1539,74 @@ export default function Timeline({
           </div>
         )}
         {composing === 'email' && (
-          <input className="input" type="email" value={emailTo} onChange={(e) => setEmailTo(e.target.value)} placeholder={t('common.to')} aria-label={t('common.to')} required />
+          <div className="em-recipients" data-testid="timeline-email-recipients">
+            <div className="em-to-row">
+              <span className="em-rcpt-label" aria-hidden>{t('common.to')}</span>
+              <input
+                className="input"
+                type="text"
+                inputMode="email"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                value={emailTo}
+                onChange={(e) => setEmailTo(e.target.value)}
+                placeholder={t('email.severalHint')}
+                aria-label={t('common.to')}
+                title={t('email.severalHint')}
+                required
+                data-testid="timeline-email-to"
+              />
+              {!showCc && (
+                <button type="button" className="link-btn em-copy-toggle" onClick={() => setShowCc(true)} aria-label={t('email.addCc')} data-testid="timeline-email-add-cc">
+                  {t('email.cc')}
+                </button>
+              )}
+              {!showBcc && (
+                <button type="button" className="link-btn em-copy-toggle" onClick={() => setShowBcc(true)} aria-label={t('email.addBcc')} data-testid="timeline-email-add-bcc">
+                  {t('email.bcc')}
+                </button>
+              )}
+            </div>
+            {showCc && (
+              <div className="em-to-row">
+                <span className="em-rcpt-label" aria-hidden>{t('email.cc')}</span>
+                <input
+                  className="input"
+                  type="text"
+                  inputMode="email"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={emailCc}
+                  onChange={(e) => setEmailCc(e.target.value)}
+                  placeholder={t('email.ccPlaceholder')}
+                  aria-label={t('email.cc')}
+                  autoFocus
+                  data-testid="timeline-email-cc"
+                />
+              </div>
+            )}
+            {showBcc && (
+              <div className="em-to-row">
+                <span className="em-rcpt-label" aria-hidden>{t('email.bcc')}</span>
+                <input
+                  className="input"
+                  type="text"
+                  inputMode="email"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={emailBcc}
+                  onChange={(e) => setEmailBcc(e.target.value)}
+                  placeholder={t('email.bccPlaceholder')}
+                  aria-label={t('email.bcc')}
+                  autoFocus
+                  data-testid="timeline-email-bcc"
+                />
+              </div>
+            )}
+          </div>
         )}
         {composing !== 'note' && (
           <input
@@ -897,9 +1616,10 @@ export default function Timeline({
             placeholder={composing === 'email' || composing === 'logEmail' ? t('common.subject') : tl('title')}
             aria-label={composing === 'email' || composing === 'logEmail' ? t('common.subject') : tl('title')}
             maxLength={500}
+            data-testid="timeline-subject"
           />
         )}
-        {composing === 'note' && richNotes ? (
+        {composing === 'note' ? (
           <NoteEditor
             value={body}
             onChange={setBody}
@@ -911,6 +1631,19 @@ export default function Timeline({
             onEscape={closeComposer}
             autoFocus
           />
+        ) : composing === 'email' ? (
+          // El cuerpo del email, con formato como en HubSpot: negrita, cursiva, listas y links con texto.
+          <div className="em-body-editor">
+            <NoteEditor
+              value={body}
+              onChange={setBody}
+              people={NO_PEOPLE}
+              placeholder={t('common.body')}
+              ariaLabel={t('common.body')}
+              testId="timeline-email-editor"
+              onSubmit={() => wrapRef.current?.querySelector<HTMLFormElement>('.tl-composer')?.requestSubmit()}
+            />
+          </div>
         ) : MENTION_TYPES.has(type) && people.length > 1 ? (
           <MentionTextarea
             className="textarea"
@@ -918,21 +1651,102 @@ export default function Timeline({
             value={body}
             onChange={setBody}
             people={people}
-            placeholder={composing === 'note' ? tl('notePlaceholder') : t('mentions.placeholder')}
+            placeholder={t('mentions.placeholder')}
             maxLength={5000}
-            aria-label={composing === 'note' ? t('enums.activityType.note') : t('tasks.form.body')}
+            aria-label={t('tasks.form.body')}
           />
         ) : (
           <textarea
             className="textarea"
-            rows={composing === 'email' ? 6 : 3}
+            rows={3}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder={composing === 'email' ? t('common.body') : composing === 'note' ? tl('notePlaceholder') : tl('description')}
-            aria-label={composing === 'email' ? t('common.body') : composing === 'note' ? t('enums.activityType.note') : tl('description')}
-            maxLength={composing === 'email' ? 20000 : 5000}
+            placeholder={tl('description')}
+            aria-label={tl('description')}
+            maxLength={5000}
           />
         )}
+        {composing === 'email' && signature !== null && (
+          <div className="em-signature" data-testid="timeline-email-signature">
+            {signature ? (
+              <>
+                <label className="em-check">
+                  <input type="checkbox" checked={useSignature} onChange={(e) => setUseSignature(e.target.checked)} data-testid="timeline-email-signature-toggle" />
+                  {t('email.signatureInclude')}
+                </label>
+                {useSignature &&
+                  (signatureFormat === 'md' ? (
+                    <RichNoteBody body={signature} format="md" people={NO_PEOPLE} className="em-signature-text em-signature-rich" testId="timeline-email-signature-text" />
+                  ) : (
+                    <p className="em-signature-text" data-testid="timeline-email-signature-text">{signature}</p>
+                  ))}
+              </>
+            ) : (
+              <Link href="/app/crm/settings?tab=integrations#crm-email-signature" className="link-btn em-signature-add">
+                {t('email.signatureAdd')}
+              </Link>
+            )}
+          </div>
+        )}
+        {composing === 'email' && recordKind && (
+          <div className="em-attach" data-testid="timeline-email-attachments">
+            {emailFiles.length > 0 && (
+              <ul className="em-attach-list" aria-label={t('email.attachments')}>
+                {emailFiles.map((f) => (
+                  <li key={f.id} className="em-attach-item" data-testid="timeline-email-attachment">
+                    <span className="em-attach-name" title={f.filename}>{f.filename}</span>
+                    <span className="em-attach-size muted">{formatBytes(f.size)}</span>
+                    <button
+                      type="button"
+                      className="icon-btn em-attach-remove"
+                      onClick={() => setEmailFiles((prev) => prev.filter((x) => x.id !== f.id))}
+                      aria-label={t('email.removeAttachment', { name: f.filename })}
+                      title={t('email.removeAttachment', { name: f.filename })}
+                    >
+                      <CrmIcon name="x" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <label className={`btn btn-ghost btn-small file-upload-label em-attach-btn${attaching ? ' is-busy' : ''}`}>
+              {attaching ? t('tasks.detail.uploading') : t('email.attach')}
+              <input
+                ref={attachRef}
+                type="file"
+                multiple
+                className="file-upload-input"
+                disabled={attaching || posting}
+                onChange={(e) => void attachFiles(e.currentTarget.files)}
+                data-testid="timeline-email-attach-input"
+              />
+            </label>
+            {(() => {
+              // Los archivos que el registro ya tiene y todavía no están en este email.
+              const available = (recordFiles ?? []).filter((f) => !emailFiles.some((x) => x.id === f.id));
+              if (!available.length) return null;
+              return (
+                <select
+                  className="filter-select em-attach-existing"
+                  value=""
+                  disabled={attaching || posting}
+                  onChange={(e) => attachRecordFile(e.target.value)}
+                  aria-label={t('email.attachExisting')}
+                  data-testid="timeline-email-attach-existing"
+                >
+                  <option value="">{t('email.attachExisting')}</option>
+                  {available.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.filename} ({formatBytes(Number(f.size))})
+                    </option>
+                  ))}
+                </select>
+              );
+            })()}
+            <span className="em-attach-hint muted">{t('email.attachHint')}</span>
+          </div>
+        )}
+        {composing === 'email' && recordKind && !emailTools && <div className="em-tools">{insertLinkMenu}</div>}
         {composing === 'email' && emailTools && (
           <div className="em-tools">
             {templates.length > 0 && (
@@ -951,6 +1765,7 @@ export default function Timeline({
                 ))}
               </select>
             )}
+            {recordKind && insertLinkMenu}
             {emailTools.aiEnabled && emailTools.contactId && (
               <button type="button" className="btn btn-ghost btn-small" onClick={() => setAiOpen((v) => !v)} aria-expanded={aiOpen}>
                 {t('email.aiDraft')}
@@ -983,21 +1798,137 @@ export default function Timeline({
           </div>
         )}
         {composing === 'email' && missing.length > 0 && <p className="em-warn mono">{t('email.missingVars', { vars: missing.join(', ') })}</p>}
+        {composing !== 'email' && autoAssociations.length > 0 && (
+          <div className="atl-autoassoc" role="group" aria-label={tl('alsoAssociate')} data-testid="timeline-auto-assoc">
+            <span className="atl-autoassoc-title" aria-hidden>{tl('alsoAssociate')}</span>
+            {autoAssociations.map((a) => (
+              <label key={a.id} className="em-check atl-autoassoc-item" title={a.name}>
+                <input
+                  type="checkbox"
+                  checked={!assocSkipped.includes(a.id)}
+                  onChange={(e) => setAssocSkipped((s) => (e.target.checked ? s.filter((x) => x !== a.id) : [...s, a.id]))}
+                  data-testid={`timeline-auto-assoc-${a.kind}`}
+                />
+                <span className="atl-autoassoc-kind">{t(a.kind === 'company' ? 'tasks.form.company' : 'tasks.form.deal')}</span>
+                <span className="atl-autoassoc-name">{a.name}</span>
+              </label>
+            ))}
+          </div>
+        )}
+        {composing === 'meeting' && (
+          <div className="atl-invite" data-testid="timeline-meeting-invite-box">
+            <label className="em-check atl-invite-toggle">
+              <input type="checkbox" checked={invite} onChange={(e) => setInvite(e.target.checked)} data-testid="timeline-meeting-invite" />
+              <span>{ti('toggle')}</span>
+            </label>
+            {invite && (
+              <label className="atl-field atl-invite-guests">
+                <span>{ti('guests')}</span>
+                <input
+                  className="input"
+                  type="text"
+                  inputMode="email"
+                  value={invitees}
+                  onChange={(e) => setInvitees(e.target.value)}
+                  placeholder={ti('guestsHint')}
+                  data-testid="timeline-meeting-invitees"
+                />
+              </label>
+            )}
+            {invite && <p className="atl-invite-hint">{ti('hint')}</p>}
+          </div>
+        )}
+        {composing !== 'task' && (
+          <div className="atl-followup" data-testid="timeline-follow-up">
+            <label className="em-check">
+              <input type="checkbox" checked={followUp} onChange={(e) => changeFollowUp(e.target.checked, followUpWhen)} data-testid="timeline-follow-up-toggle" />
+              {tl('followUp.toggle')}
+            </label>
+            {followUp && (
+              <select
+                className="filter-select"
+                value={followUpWhen}
+                onChange={(e) => changeFollowUp(true, isFollowUpOption(e.target.value) ? e.target.value : FOLLOW_UP_DEFAULT)}
+                aria-label={tl('followUp.when')}
+                data-testid="timeline-follow-up-when"
+              >
+                {FOLLOW_UP_OPTIONS.map((o) => (
+                  <option key={o} value={o}>{tl(`followUp.options.${o}`)}</option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
         <div className="tl-composer-actions">
           <div className="tl-composer-extras atl-fields">
+            {composing === 'email' && recordKind && (
+              <>
+                <label className="atl-field">
+                  <span>{t('email.sendWhen')}</span>
+                  <select
+                    className="filter-select"
+                    value={sendWhen}
+                    onChange={(e) => setSendWhen(isSendLaterOption(e.target.value) ? e.target.value : 'now')}
+                    data-testid="timeline-email-when"
+                  >
+                    {SEND_LATER_OPTIONS.map((o) => (
+                      <option key={o} value={o}>{t(`email.sendLater.${o}`)}</option>
+                    ))}
+                  </select>
+                </label>
+                {sendWhen === 'custom' && (
+                  <label className="atl-field">
+                    <span>{t('email.sendAt')}</span>
+                    <input
+                      className="input"
+                      type="datetime-local"
+                      value={sendAtCustom}
+                      onChange={(e) => setSendAtCustom(e.target.value)}
+                      data-testid="timeline-email-send-at"
+                    />
+                  </label>
+                )}
+                {mounted && sendWhen !== 'now' && sendWhen !== 'custom' && (
+                  <span className="em-send-hint" data-testid="timeline-email-send-hint">
+                    {t('email.sendsAt', { when: formatSendAt(sendLaterAt(sendWhen) ?? new Date(), locale) })}
+                  </span>
+                )}
+              </>
+            )}
             {(composing === 'call' || composing === 'meeting' || composing === 'logEmail') && (
               <label className="atl-field">
                 <span>{tl('occurredAt')}</span>
-                <input className="input" type="datetime-local" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} />
+                <input className="input" type="datetime-local" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} data-testid="timeline-occurred-at" />
               </label>
             )}
             {composing === 'call' && (
               <label className="atl-field">
+                <span>{tl('channel')}</span>
+                <select
+                  className="filter-select"
+                  value={channel}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setChannel(next);
+                    // Lo elegido que no existe en el canal nuevo (un "No contestó" en un correo postal) se va.
+                    if (outcome && !channelOutcomes(next).includes(outcome)) setOutcome('');
+                    if (!channelHasDuration(next)) setDurationMin('');
+                  }}
+                  data-testid="timeline-call-channel"
+                >
+                  {CALL_CHANNELS.map((c) => (
+                    <option key={c || 'phone'} value={c}>{tl(`channels.${c || 'phone'}`)}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {composing === 'call' && channelOutcomes(channel).length > 0 && (
+              <label className="atl-field">
                 <span>{tl('outcome')}</span>
                 <select className="filter-select" value={outcome} onChange={(e) => setOutcome(e.target.value)} data-testid="timeline-outcome">
                   <option value="">{tl('noOutcome')}</option>
-                  {DEFAULT_CALL_OUTCOMES.map((o) => (
-                    <option key={o} value={o}>{t(`calls.outcomes.${o}`)}</option>
+                  {channelOutcomes(channel).map((o) => (
+                    <option key={o} value={o}>{t(`calls.outcomes.${o as 'connected'}`)}</option>
                   ))}
                 </select>
               </label>
@@ -1023,7 +1954,7 @@ export default function Timeline({
                 </select>
               </label>
             )}
-            {(composing === 'call' || composing === 'meeting') && (
+            {(composing === 'meeting' || (composing === 'call' && channelHasDuration(channel))) && (
               <label className="atl-field">
                 <span>{t('common.durationMin')}</span>
                 <input className="input tl-duration" type="number" min={0} value={durationMin} onChange={(e) => setDurationMin(e.target.value)} />
@@ -1066,9 +1997,25 @@ export default function Timeline({
               </>
             )}
           </div>
-          <button type="submit" aria-keyshortcuts="Meta+Enter Control+Enter" className="btn btn-solid btn-small" disabled={!canSubmit}>
+          <div className="tl-composer-buttons">
+          {composing === 'email' && recordKind && (
+            <button
+              type="button"
+              className="btn btn-small em-save-draft"
+              disabled={posting || savingDraft || !draftWorthSaving || body.length > EMAIL_BODY_MAX}
+              onClick={() => void saveDraft()}
+              data-testid="timeline-email-save-draft"
+            >
+              {savingDraft ? t('email.draft.saving') : t('email.draft.save')}
+            </button>
+          )}
+          <button type="submit" aria-keyshortcuts="Meta+Enter Control+Enter" className="btn btn-solid btn-small" disabled={!canSubmit} data-testid="timeline-composer-submit">
             {posting
-              ? t('common.creating')
+              ? composing === 'email' && sendWhen !== 'now'
+                ? t('email.scheduling')
+                : t('common.creating')
+              : composing === 'email' && sendWhen !== 'now'
+                ? t('email.schedule')
               : composing === 'note'
                 ? tl('saveNote')
                 : composing === 'task'
@@ -1077,8 +2024,10 @@ export default function Timeline({
                     ? t('common.sendEmail')
                     : tl('logActivity')}
           </button>
+          </div>
         </div>
-        {composing === 'note' && richNotes && body.length > NOTE_MD_MAX && <p className="form-error">{tl('noteTooLong')}</p>}
+        {composing === 'note' && body.length > NOTE_MD_MAX && <p className="form-error">{tl('noteTooLong')}</p>}
+        {composing === 'email' && body.length > EMAIL_BODY_MAX && <p className="form-error">{t('email.bodyTooLong')}</p>}
         {emailError && <p className="form-error">{emailError}</p>}
       </form>
     );
@@ -1101,7 +2050,33 @@ export default function Timeline({
         </div>
       );
     }
-    if (item.thread) return <EmailThread thread={item.thread} locale={locale} onReply={emailTools ? startReply : undefined} />;
+    if (item.app_event) {
+      const ev = item.app_event;
+      return (
+        <div className="atl-app" data-testid="timeline-app-event-body">
+          <p className="atl-subject">
+            <strong>{item.subject}</strong>
+          </p>
+          {item.body ? <p className="tl-body atl-app-text">{item.body}</p> : null}
+          {ev.details.length > 0 && (
+            <dl className="atl-app-details" data-testid="timeline-app-event-details">
+              {ev.details.map((d, i) => (
+                <div key={`${i}-${d.label}`} className="atl-app-detail">
+                  <dt>{d.label}</dt>
+                  <dd>{d.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {ev.url ? (
+            <a className="atl-link" href={ev.url} target="_blank" rel="noopener noreferrer" data-testid="timeline-app-event-link">
+              {tl('openInApp', { app: ev.app })}
+            </a>
+          ) : null}
+        </div>
+      );
+    }
+    if (item.thread) return <EmailThread thread={item.thread} locale={locale} onReply={emailTools ? startReply : undefined} onForward={emailTools ? startForward : undefined} />;
     if (editingId === item.id) {
       return (
         <div
@@ -1119,7 +2094,7 @@ export default function Timeline({
           {(item.type !== 'note' || item.subject) && (
             <input className="input" value={editSubject} onChange={(e) => setEditSubject(e.target.value)} placeholder={tl('title')} aria-label={tl('title')} maxLength={500} />
           )}
-          {richNotes && item.type === 'note' ? (
+          {item.type === 'note' ? (
             <NoteEditor
               value={editBody}
               onChange={setEditBody}
@@ -1195,6 +2170,11 @@ export default function Timeline({
             item.duration_min != null && <span>{item.duration_min} min</span>
           )}
           {item.outcome && <span data-testid="timeline-item-outcome">{outcomeLabel(item)}</span>}
+          {item.type === 'meeting' && invitedTo(item).length > 0 && (
+            <span className="atl-invited" data-testid="timeline-meeting-invited" title={invitedTo(item).join(', ')}>
+              {ti('invited', { to: invitedTo(item).join(', ') })}
+            </span>
+          )}
           {item.external && item.from_email && <span className="tl-from">{item.from_email}</span>}
           {!item.external && item.type === 'meeting' && zoomOn && !/zoom\.us\//.test(item.body) && (
             <button type="button" className="icon-btn" onClick={() => createZoom(item.id)} disabled={zoomBusy !== null} aria-busy={zoomBusy === item.id || undefined}>
@@ -1213,36 +2193,49 @@ export default function Timeline({
         )}
         {assocId === item.id && (
           <div className="atl-assoc-edit" data-testid="timeline-assoc-edit">
-            <RecordCombobox
-              inputClassName="input"
-              options={item.contact_id && item.contact_name ? [{ value: item.contact_id, label: item.contact_name }] : []}
-              value={assoc.contactId}
-              onChange={(v) => setAssoc((a) => ({ ...a, contactId: v }))}
-              noneLabel={tl('noRecord')}
-              placeholder={tl('searchRecords')}
-              ariaLabel={t('tasks.form.contact')}
-              search={(q) => searchRecords('contacts', q)}
-            />
-            <RecordCombobox
-              inputClassName="input"
-              options={item.company_id && item.company_name ? [{ value: item.company_id, label: item.company_name }] : []}
-              value={assoc.companyId}
-              onChange={(v) => setAssoc((a) => ({ ...a, companyId: v }))}
-              noneLabel={tl('noRecord')}
-              placeholder={tl('searchRecords')}
-              ariaLabel={t('tasks.form.company')}
-              search={(q) => searchRecords('companies', q)}
-            />
-            <RecordCombobox
-              inputClassName="input"
-              options={item.deal_id && item.deal_name ? [{ value: item.deal_id, label: item.deal_name }] : []}
-              value={assoc.dealId}
-              onChange={(v) => setAssoc((a) => ({ ...a, dealId: v }))}
-              noneLabel={tl('noRecord')}
-              placeholder={tl('searchRecords')}
-              ariaLabel={t('tasks.form.deal')}
-              search={(q) => searchRecords('deals', q)}
-            />
+            {ASSOC_KINDS.map((kind) => {
+              const list = assoc[kind];
+              return (
+                <div key={kind} className="atl-assoc-group" role="group" aria-label={tl(`assocKinds.${kind}`)} data-testid={`timeline-assoc-${kind}`}>
+                  <span className="atl-assoc-group-title" aria-hidden>
+                    {tl(`assocKinds.${kind}`)}
+                  </span>
+                  {list.length > 0 && (
+                    <ul className="atl-assoc-list">
+                      {list.map((r, i) => (
+                        <li key={r.id} className="atl-assoc-row" data-testid="timeline-assoc-record" data-id={r.id}>
+                          <span className="atl-assoc-name" title={r.name}>
+                            {r.name}
+                          </span>
+                          {i === 0 && list.length > 1 && <span className="atl-assoc-primary">{tl('assocPrimary')}</span>}
+                          <button
+                            type="button"
+                            className="icon-btn atl-assoc-remove"
+                            aria-label={tl('assocRemove', { name: r.name })}
+                            data-testid="timeline-assoc-remove"
+                            onClick={() => removeAssoc(kind, r.id)}
+                          >
+                            <CrmIcon name="x" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {list.length <= ASSOC_MAX && (
+                    <RecordCombobox
+                      inputClassName="input"
+                      options={[]}
+                      value=""
+                      onChange={(v) => addAssoc(kind, v)}
+                      noneLabel={tl('noRecord')}
+                      placeholder={tl('searchRecords')}
+                      ariaLabel={tl(`assocAdd.${kind}`)}
+                      search={(q) => searchRecords(ASSOC_PATH[kind], q)}
+                    />
+                  )}
+                </div>
+              );
+            })}
             <div className="form-actions">
               <button type="button" className="btn btn-solid btn-small" disabled={busyId === item.id} onClick={() => saveAssoc(item)}>
                 {tl('saveAssociations')}
@@ -1312,12 +2305,13 @@ export default function Timeline({
         className={`tl-item atl-card${item.done ? ' tl-done' : ''}${item.pinned ? ' tl-pinned' : ''}${busyId === item.id ? ' row-busy' : ''}`}
         data-testid="crm-timeline-item"
         data-type={item.type}
+        data-channel={item.type === 'call' && item.channel ? item.channel : undefined}
         data-rollup={item.rollup ? 'true' : undefined}
         data-chat-private={item.chat_private ? 'true' : undefined}
       >
         <div className="atl-card-head">
           <span className="atl-icon" data-type={item.type} aria-hidden>
-            <CrmIcon name={item.type === 'call' && item.channel === 'whatsapp' ? 'message' : (TYPE_ICON[item.type] ?? 'note')} />
+            <CrmIcon name={item.type === 'call' ? channelIcon(item.channel ?? '') : (TYPE_ICON[item.type] ?? 'note')} />
           </span>
           <button
             type="button"
@@ -1332,7 +2326,8 @@ export default function Timeline({
             </span>
             {!open && preview && <span className="atl-preview">{preview}</span>}
           </button>
-          {item.external && item.thread ? (
+          {/* De dónde salió el hilo. Lo mandado por el remitente de zerosoft (sin Gmail ni Outlook) no lleva etiqueta: no es de Gmail. */}
+          {item.external && item.thread && item.thread.messages[0]?.source !== 'zerosoft' ? (
             <span className="badge" data-testid="timeline-email-source" data-source={item.thread.messages[0]?.source ?? ''}>
               {item.thread.messages[0]?.source === 'outlook' ? 'Outlook' : item.thread.messages[0]?.source === 'bcc' ? tl('viaBcc') : 'Gmail'}
             </span>
@@ -1370,7 +2365,7 @@ export default function Timeline({
                     </button>
                   )}
                   {canEmail && (
-                    <button type="button" role="menuitem" className="atl-menu-item" onClick={() => { close(); if (!open) toggleOne(item.id); startAssoc(item); }}>
+                    <button type="button" role="menuitem" className="atl-menu-item" onClick={() => { close(); if (!open) toggleOne(item.id); startAssoc(item); }} data-testid="timeline-item-associations">
                       {tl('associations')}
                     </button>
                   )}
@@ -1452,6 +2447,7 @@ export default function Timeline({
                       onClick={() => {
                         chooseTypes(allTypesOn ? [] : [...TIMELINE_TYPES]);
                         if (hasChanges) chooseChanges(!allTypesOn);
+                        if (hasApps) chooseApps(!allTypesOn);
                       }}
                     >
                       <Check on={allTypesOn} />
@@ -1482,6 +2478,19 @@ export default function Timeline({
                       >
                         <Check on={showChanges} />
                         {tl('changes')}
+                      </button>
+                    )}
+                    {hasApps && (
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={showApps}
+                        className="atl-menu-item atl-check"
+                        data-testid="timeline-filter-apps"
+                        onClick={() => chooseApps(!showApps)}
+                      >
+                        <Check on={showApps} />
+                        {tl('appEvents')}
                       </button>
                     )}
                   </>
@@ -1591,7 +2600,14 @@ export default function Timeline({
       </div>
 
       {renderComposer()}
-      {notice && !emailError && <p className="muted em-notice">{notice}</p>}
+      {notice && !emailError && (
+        <p className="muted em-notice" role="status" data-testid="timeline-notice">
+          {notice}
+        </p>
+      )}
+      {recordKind && canEmail && (
+        <ScheduledEmails recordType={recordKind} recordId={recordId} locale={locale} version={scheduledVersion} onSent={refresh} />
+      )}
 
       {all.length === 0 ? (
         <p className="muted">{emptyLabel}</p>
@@ -1623,7 +2639,7 @@ export default function Timeline({
 
       {recordKind && moreState.hasMore && (
         <div className="atl-more-row">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={loadMore} disabled={loadingMore} data-testid="timeline-load-more">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadMore()} disabled={loadingMore} data-testid="timeline-load-more">
             {loadingMore ? tl('loading') : tl('loadMore')}
           </button>
           {moreError && <p className="form-error">{tl('loadError')}</p>}

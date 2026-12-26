@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import { appendFileSync } from 'fs';
+import type { OutboundTag } from './outbound-guard';
 
 /**
  * Email — envío simple de confirmaciones. Sin dependencias externas.
@@ -21,7 +22,11 @@ export interface EmailAttachment {
 }
 
 interface SendOptions {
+  /** Una dirección, o varias separadas por coma (CRM: un 1:1 a más de una persona). */
   to: string;
+  /** Con copia y con copia oculta (CRM: email 1:1 desde una ficha). */
+  cc?: string[];
+  bcc?: string[];
   subject: string;
   text: string;
   html?: string;
@@ -36,6 +41,11 @@ interface SendOptions {
   idempotencyKey?: string;
   /** Cuánto se espera a Resend antes de cortar (por defecto 10 s; 20 s con adjuntos). */
   timeoutMs?: number;
+  /**
+   * Email que sale a nombre de un workspace hacia alguien que puede ser de afuera (Sign, Send...): pasa por los
+   * límites de lib/outbound-guard.ts (workspace suspendido o en pausa, tope del día, volumen raro). Sin esto, no.
+   */
+  outbound?: OutboundTag;
 }
 
 /**
@@ -49,8 +59,10 @@ interface SendOptions {
  *   salió: no sirve reintentar con esa clave; quien la armó decide (otra clave, o darlo por mandado).
  * - rejected: Resend lo rechazó (datos, dominio, clave de API): reintentar igual no sirve.
  * - provider: error de Resend (5xx); se puede reintentar.
+ * - blocked: no se mandó por los límites de abuso (lib/outbound-guard.ts); `error` dice cuál (outbound_suspended,
+ *   outbound_paused, outbound_cap). Reintentar igual no sirve.
  */
-export type EmailErrorCode = 'timeout' | 'network' | 'rate_limited' | 'idempotency_in_progress' | 'idempotency_conflict' | 'rejected' | 'provider';
+export type EmailErrorCode = 'timeout' | 'network' | 'rate_limited' | 'idempotency_in_progress' | 'idempotency_conflict' | 'rejected' | 'provider' | 'blocked';
 
 export interface SendEmailResult {
   ok: boolean;
@@ -78,7 +90,7 @@ function resendErrorCode(status: number, name: string | undefined): EmailErrorCo
 }
 
 function retryableCode(code: EmailErrorCode): boolean {
-  return code !== 'idempotency_conflict' && code !== 'rejected';
+  return code !== 'idempotency_conflict' && code !== 'rejected' && code !== 'blocked';
 }
 
 /**
@@ -159,7 +171,9 @@ async function sendResend(opts: SendOptions): Promise<{ id?: string; ok: boolean
       },
       body: JSON.stringify({
         from: opts.from ?? fromEmail(),
-        to: opts.to,
+        to: opts.to.includes(',') ? opts.to.split(',').map((a) => a.trim()).filter(Boolean) : opts.to,
+        ...(opts.cc?.length ? { cc: opts.cc } : {}),
+        ...(opts.bcc?.length ? { bcc: opts.bcc } : {}),
         subject: opts.subject,
         text: opts.text,
         html: opts.html,
@@ -227,7 +241,17 @@ function captureEmail(opts: SendOptions): void {
   const file = process.env.EMAIL_CAPTURE_FILE;
   if (!file || process.env.VERCEL) return;
   try {
-    const line = { to: opts.to, from: opts.from ?? fromEmail(), replyTo: opts.replyTo ?? null, subject: opts.subject, text: opts.text, attachments: (opts.attachments ?? []).map((a) => a.filename), at: new Date().toISOString() };
+    const line = {
+      to: opts.to,
+      ...(opts.cc?.length ? { cc: opts.cc } : {}),
+      ...(opts.bcc?.length ? { bcc: opts.bcc } : {}),
+      from: opts.from ?? fromEmail(),
+      replyTo: opts.replyTo ?? null,
+      subject: opts.subject,
+      text: opts.text,
+      attachments: (opts.attachments ?? []).map((a) => a.filename),
+      at: new Date().toISOString(),
+    };
     appendFileSync(file, `${JSON.stringify(line)}\n`);
   } catch {
     /* best effort */
@@ -235,6 +259,28 @@ function captureEmail(opts: SendOptions): void {
 }
 
 export async function sendEmail(opts: SendOptions): Promise<SendEmailResult> {
+  // A nombre de un workspace: los límites de abuso antes de salir (lib/outbound-guard.ts).
+  let reservation: string | null = null;
+  if (opts.outbound) {
+    const guard = await import('./outbound-guard');
+    const verdict = await guard.reserveOutbound(opts.outbound, opts.to);
+    if (!verdict.ok) {
+      // eslint-disable-next-line no-console
+      console.warn(`[email:guard] not sent source=${opts.outbound.source} reason=${verdict.reason}`);
+      return { ok: false, provider: 'guard', error: `outbound_${verdict.reason}`, code: 'blocked', retryable: false };
+    }
+    reservation = verdict.id;
+  }
+  const res = await deliverNow(opts);
+  if (opts.outbound && reservation) {
+    const guard = await import('./outbound-guard');
+    if (!res.ok) await guard.releaseOutbound(reservation);
+    else await guard.checkUnusualVolume(opts.outbound).catch(() => false);
+  }
+  return res;
+}
+
+async function deliverNow(opts: SendOptions): Promise<SendEmailResult> {
   if (process.env.RESEND_API_KEY) {
     const resend = await sendResend(opts);
     if (resend.ok) return { ok: true, provider: 'resend', id: resend.id };

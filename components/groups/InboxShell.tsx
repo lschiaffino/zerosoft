@@ -1,15 +1,17 @@
 'use client';
 
 import { matchesChatName } from '@/lib/chat-search-rank';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useSelectedLayoutSegment } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
+import { exportQuery } from '@/lib/chat-export-text';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useKeyShortcut } from '@/components/app/QuickModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { ChatDto, GroupsPerson, LabelDto, PropertyDef } from '@/lib/groups';
 import type { SavedListDto, SavedListFilters } from '@/lib/groups-org';
+import type { LineOrganization } from '@/lib/groups-cover';
 import { cleanHubspotFilters, type HubspotPropFilter } from '@/lib/groups-hubspot-shared';
 import FilterPanel, { FilterChips } from '@/components/ui/FilterPanel';
 import { filterChips, type ChipStrings, type FilterCategory, type FilterField, type FilterOption, type FilterValues } from '@/lib/filter-panel';
@@ -39,7 +41,15 @@ import { LISTS_CHANGED, notifyListsChanged } from './GroupsListsBranch';
 import { filterOptions } from './PropertyInput';
 import WhenDialog from '@/components/ui/WhenDialog';
 import { longWhen } from '@/lib/when-presets';
+import { isMutedForever, muteUntil, type MuteChoice } from '@/lib/mute';
+import { MuteDialog } from './wa/lazy-dialogs';
 import { ScheduledAllButton, useWhenLabels } from './Scheduled';
+import { StarredAllButton, jumpToLoadedMessage, unstarLinesMessage } from './wa/StarredAll';
+import { MarkAllReadBar } from './wa/MarkAllRead';
+import { useMessageCue } from './wa/useMessageCue';
+import SearchHits from './wa/SearchHits';
+import { highlightParts, LINES_JUMP_EVENT } from '@/lib/lines-search-hits';
+import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
 import { LabelTag, Modal, api, markChatSwitch, useErrorText, useMediaText, useRelativeTime, useSwitchingTo, useToast } from './ui';
 import Avatar from './wa/Avatar';
 import { useGroupEventText } from './wa/GroupEvent';
@@ -49,7 +59,7 @@ import { nameOrPhone } from '@/components/inbox/wa/util';
 import { plainWa } from './wa/rich';
 import { previewKind, withoutPollMark } from './wa/preview-kind';
 import { PREVIEW_KIND_ICON } from './wa/PreviewKindIcon';
-import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
+import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, LinkIcon, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
 import { MessageMenu, type MenuItem } from './ThreadParts';
 import type { ImportStatus } from '@/lib/groups-import';
 import LinesImportNotices from './LinesImportNotices';
@@ -68,9 +78,14 @@ import NewChatDialog from './NewChatDialog';
 import { useDetailsHidden } from './details-hidden';
 import { useConversationZoom } from './wa/useConversationZoom';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
+import { onPageReturn } from '@/lib/page-return-client';
 import { useWaLive } from '@/lib/wa-live-client';
 import { linesDraftKey, linesOutbox, unsentLines } from './optimistic';
+import { asDraft } from '@/lib/draft-store';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
+import ClientChat, { preloadChatThread } from './ClientChat';
+import { prefetchChat } from './chat-cache';
+import { titleWithUnread } from '@/lib/wa-message-cue';
 import { useNearEnd } from '@/components/app/useNearEnd';
 import DebouncedInput from '@/components/app/DebouncedInput';
 // Registra el último clic del mouse antes de abrir un chat (el campo se enfoca al abrirlo: lib/ui/focus-on-open).
@@ -80,6 +95,9 @@ import AgentsRow, { type AgentsRowProps } from '@/components/fleet/AgentsRow';
 import { KanbanToggle, useKanbanView } from './KanbanToggle';
 import InboxKanban from './InboxKanban';
 import { useScrollEdges } from './wa/useScrollEdges';
+import { speedSinceLoad } from '@/lib/speed/client';
+import { linesChatUrl } from '@/lib/chat-link';
+import { TOUCH_QUERY, useMediaQuery } from './wa/backLayer';
 
 /** El color de cada etiqueta (los de .gr-label-* en styles/groups.css), para el punto de la opción en el panel de filtros. */
 const LABEL_HEX: Record<string, string> = {
@@ -125,7 +143,8 @@ function Highlight({ text, q }: { text: string; q: string }) {
 
 function readDraft(me: string, chatId: string): string {
   try {
-    return window.sessionStorage.getItem(linesDraftKey(me, chatId)) ?? '';
+    // Un "/comando" a medio escribir queda en el campo al volver, pero la fila no lo muestra como borrador.
+    return asDraft(window.sessionStorage.getItem(linesDraftKey(me, chatId)) ?? '');
   } catch {
     return '';
   }
@@ -148,6 +167,8 @@ interface ListData {
   /** Eliminados con "Eliminar chat" (con historial) que ve quien mira. */
   hidden?: number;
   dropped?: DroppedNumber[];
+  /** Líneas conectadas que reciben en tandas atrasadas y no se curaron solas (lib/wa-delivery-delay.ts). */
+  delayed?: DelayedNumber[];
   hubspot?: boolean;
 }
 /** Una lista ya vista (por carpeta, línea, filtros y búsqueda): sus filas, el cursor para seguir y dónde quedó el scroll. */
@@ -161,8 +182,10 @@ interface CachedList {
 interface InboxCtx {
   rows: ChatDto[];
   refresh: () => void;
+  /** Abre un chat sin pedir la página al servidor (ver `openChat` en InboxShell). null fuera de la bandeja. */
+  openChat: ((id: string) => void) | null;
 }
-const Ctx = createContext<InboxCtx>({ rows: [], refresh: () => {} });
+const Ctx = createContext<InboxCtx>({ rows: [], refresh: () => {}, openChat: null });
 
 interface DroppedNumber {
   id: string;
@@ -170,6 +193,12 @@ interface DroppedNumber {
   phone: string;
   status: string;
   qr: boolean;
+}
+interface DelayedNumber {
+  id: string;
+  name: string;
+  phone: string;
+  maxMin: number;
 }
 export const useGroupsInbox = () => useContext(Ctx);
 
@@ -187,6 +216,14 @@ function chatIdFromPath(pathname: string): string | null {
   const m = /\/app\/lines\/inbox\/([^/?#]+)/.exec(pathname);
   return m ? decodeURIComponent(m[1]) : null;
 }
+
+/** La raíz de la bandeja en la URL de esta página (con el idioma), o null fuera de ella. */
+function inboxRoot(pathname: string): string | null {
+  return /^(.*\/app\/lines\/inbox)(?:\/[^/]+)?\/?$/.exec(pathname)?.[1] ?? null;
+}
+
+/** Cuánto se apoya el mouse sobre una fila antes de adelantar el pedido de su chat. */
+const INTENT_DWELL_MS = 70;
 
 /**
  * Bandeja de Groups: la lista con filtros y búsqueda (esta columna) y el
@@ -207,6 +244,8 @@ function inboxQuery(listId: string | null, folder: string): string {
 }
 
 const IMPORTS_CLOSED_KEY = 'zs-lines-imports-closed';
+/** Cubrir una línea: en este navegador se recuerda, por línea, que se la está viendo como la organiza su dueña. */
+const coverKey = (lineId: string) => `zs-lines-cover:${lineId}`;
 
 export default function InboxShell({
   labels,
@@ -222,6 +261,7 @@ export default function InboxShell({
   banner = null,
   agentsRow = null,
   initialKanban = false,
+  briefEnabled = false,
   children,
 }: {
   labels: LabelDto[];
@@ -244,10 +284,13 @@ export default function InboxShell({
   agentsRow?: AgentsRowProps | null;
   /** La bandeja se ve como kanban (preferencia de la persona, lib/groups-kanban.ts). */
   initialKanban?: boolean;
+  /** La persona prendió la tarjeta "Hoy" (Ajustes › Avisos › Resumen del día › Avanzado). Apagada, no se pide. */
+  briefEnabled?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations('groups');
   const tf = useTranslations('common.ui.filter');
+  const tAll = useTranslations('inboxWa.markAllRead');
   // Las pestañas de filtro se deslizan de costado: el borde con más para ver se esfuma.
   const filtersEdges = useScrollEdges<HTMLDivElement>();
   const { style: chatStyle } = useChatStyle();
@@ -268,7 +311,10 @@ export default function InboxShell({
   const [deletedView, setDeletedView] = useState(false);
   const [hiddenTotal, setHiddenTotal] = useState(0);
   const [dropped, setDropped] = useState<DroppedNumber[]>([]);
+  const [delayed, setDelayed] = useState<DelayedNumber[]>([]);
   const [hiding, setHiding] = useState<ChatDto | null>(null);
+  // Silenciar: el cuadro de WhatsApp Web (8 horas, 1 semana o siempre) para este chat.
+  const [muting, setMuting] = useState<ChatDto | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
   const [unreadTotal, setUnreadTotal] = useState<number | null>(null);
@@ -277,10 +323,43 @@ export default function InboxShell({
   const pathname = usePathname();
   const router = useRouter();
   // Resumen del día (lib/daily-brief.ts): se pide una vez; la tarjeta va donde esté la lista.
-  const brief = useDailyBrief('/api/groups/brief');
+  const brief = useDailyBrief('/api/groups/brief', null, briefEnabled);
   const params = useSearchParams();
   const listId = params.get('list');
   const current = chatIdFromPath(pathname);
+  // El chat que armó el servidor (la página hija) y si sigue siendo el de la URL. Abrir otro desde la lista cambia
+  // solo la URL (openChat): ese chat lo arma ClientChat. Volver al del servidor después de haberlo dejado también
+  // va por ClientChat (con su copia al día), no con lo que el servidor mandó al cargar la página.
+  const serverChat = useSelectedLayoutSegment();
+  const [leftServerChat, setLeftServerChat] = useState<string | null>(null);
+  useEffect(() => {
+    if (serverChat && current !== serverChat) setLeftServerChat(serverChat);
+  }, [serverChat, current]);
+  // El chat que está armando ClientChat: un router.refresh() (p. ej. al marcar a alguien como interno) trae la página
+  // de ese mismo chat, pero no lo cambia por la del servidor (se volvería a montar y se perdería lo abierto, como la
+  // ficha de una persona): ClientChat lo vuelve a pedir y lo actualiza en su lugar.
+  const [clientChat, setClientChat] = useState<string | null>(null);
+  const serverChatShown = !current || (current === serverChat && leftServerChat !== serverChat && clientChat !== current);
+  useEffect(() => {
+    setClientChat(serverChatShown ? null : current);
+  }, [serverChatShown, current]);
+  const [serverTick, setServerTick] = useState(0);
+  const lastChildren = useRef(children);
+  useEffect(() => {
+    if (lastChildren.current === children) return;
+    lastChildren.current = children;
+    setServerTick((n) => n + 1);
+  }, [children]);
+  // El código del chat se baja cuando el navegador queda libre después de pintar la lista (abrir uno no lo espera).
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(() => void preloadChatThread().catch(() => null), { timeout: 4000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(() => void preloadChatThread().catch(() => null), 1500);
+    return () => window.clearTimeout(id);
+  }, []);
   const switchingTo = useSwitchingTo();
   const [line, setLine] = useState(
     numbers.some((n) => n.id === initialLine) || (lineGroupOf(initialLine) && numbers.some((n) => n.groupId === lineGroupOf(initialLine))) ? initialLine : 'all',
@@ -303,6 +382,8 @@ export default function InboxShell({
   // Los filtros de la lista (pestañas y panel) y, aparte, lo escrito en la búsqueda.
   const [filters, setFilters] = useState<LinesFilters>({});
   const [q, setQ] = useState('');
+  // En el teléfono no hay tecla "/": el campo dice solo "Buscar".
+  const touch = useMediaQuery(TOUCH_QUERY);
   const [panelOpen, setPanelOpen] = useState(false);
   // El campo con el que se abre el panel (al tocar un chip).
   const [panelField, setPanelField] = useState<string | null>(null);
@@ -327,6 +408,10 @@ export default function InboxShell({
   const [shownKey, setShownKey] = useState('');
   const [loadingMore, setLoadingMore] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // Velocidad (lib/speed/client.ts): la lista a la vista en la primera carga de la pestaña.
+  useEffect(() => {
+    if (loaded) speedSinceLoad('lines.rum.list');
+  }, [loaded]);
   const [error, setError] = useState(false);
   const [lists, setLists] = useState<SavedListDto[]>(initialLists);
   const [saving, setSaving] = useState<'new' | 'rename' | null>(null);
@@ -346,9 +431,9 @@ export default function InboxShell({
   // Una línea que se reconecta saca su aviso cerrado de la lista: si se vuelve a caer, avisa de nuevo.
   useEffect(() => {
     if (!loaded) return;
-    const down = new Set(dropped.map((n) => `drop:${n.id}`));
+    const down = new Set([...dropped.map((n) => `drop:${n.id}`), ...delayed.map((n) => `late:${n.id}`)]);
     setImportsClosed((cur) => {
-      const next = cur.filter((k) => !k.startsWith('drop:') || down.has(k));
+      const next = cur.filter((k) => !(k.startsWith('drop:') || k.startsWith('late:')) || down.has(k));
       if (next.length === cur.length) return cur;
       try {
         window.localStorage.setItem(IMPORTS_CLOSED_KEY, JSON.stringify(next));
@@ -357,7 +442,7 @@ export default function InboxShell({
       }
       return next;
     });
-  }, [dropped, loaded]);
+  }, [dropped, delayed, loaded]);
   const closeImport = (key: string) => {
     const next = [...importsClosed.filter((k) => k !== key), key].slice(-50);
     setImportsClosed(next);
@@ -419,6 +504,51 @@ export default function InboxShell({
   const moreAbort = useRef<AbortController | null>(null);
   const activeList = lists.find((l) => l.id === listId) ?? null;
 
+  // ---------- Cubrir una línea: verla como la organiza su dueña (lib/groups-cover.ts) ----------
+  // Qué se puede ver lo decide el servidor en cada pedido; acá solo se muestra. Nada de esto escribe en la base.
+  const [coverData, setCoverData] = useState<LineOrganization[]>([]);
+  const othersLines = numbers.some((n) => n.ownerId && n.ownerId !== me);
+  useEffect(() => {
+    if (!othersLines) return;
+    let live = true;
+    void api<{ lines: LineOrganization[] }>('/api/groups/cover').then((r) => {
+      if (live && r.data) setCoverData(r.data.lines);
+    });
+    return () => {
+      live = false;
+    };
+  }, [othersLines, line]);
+  // La línea que se cubre: la elegida en el selector o, si la persona ve una sola, esa.
+  const coverLineId = line !== 'all' && !lineGroup ? line : numbers.length === 1 ? numbers[0].id : '';
+  const coverOrg = useMemo(() => coverData.find((o) => o.numberId === coverLineId && o.lists.length + o.folders.length > 0) ?? null, [coverData, coverLineId]);
+  const [coverOn, setCoverOn] = useState(false);
+  const [coverList, setCoverList] = useState<string | null>(null);
+  const [coverFolder, setCoverFolder] = useState('');
+  const wasCovering = useRef(false);
+  useEffect(() => {
+    // Al cambiar de línea, los filtros de una lista de la dueña anterior no siguen puestos.
+    if (wasCovering.current) {
+      setFilters({});
+      setQ('');
+      setDebounced('');
+    }
+    setCoverList(null);
+    setCoverFolder('');
+    let on = false;
+    try {
+      on = Boolean(coverLineId) && window.localStorage.getItem(coverKey(coverLineId)) === '1';
+    } catch {
+      // Sin storage: arranca en la organización propia.
+    }
+    setCoverOn(on);
+  }, [coverLineId]);
+  const covering = Boolean(coverOn && coverOrg && !listId && !folderSel && !archivedView && !deletedView);
+  useEffect(() => {
+    wasCovering.current = covering;
+  }, [covering]);
+  const coverActiveList = covering ? (coverOrg?.lists.find((l) => l.id === coverList) ?? null) : null;
+  const coverActiveFolder = covering ? (coverOrg?.folders.find((f) => f.id === coverFolder)?.id ?? '') : '';
+
   useEffect(() => {
     if (listId) return;
     const saved = readSaved();
@@ -443,13 +573,14 @@ export default function InboxShell({
   }, [activeList?.id, activeList?.updatedAt]);
   const filtersKey = serializeLinesFilters(filters);
   useEffect(() => {
-    if (listId) return;
+    // Los filtros de una lista de la dueña no pasan a ser "los míos" de la pestaña.
+    if (listId || covering) return;
     try {
       window.sessionStorage.setItem(STORE, filtersKey || '{}');
     } catch {
       // Sin storage: los filtros duran lo que dura la página.
     }
-  }, [filtersKey, listId]);
+  }, [filtersKey, listId, covering]);
   useEffect(() => {
     const id = setTimeout(() => setDebounced(q.trim()), 250);
     return () => clearTimeout(id);
@@ -475,11 +606,15 @@ export default function InboxShell({
     else if (archivedView) p.set('archived', '1');
     if (lineGroupOf(line)) p.set('linegroup', lineGroupOf(line));
     else if (line !== 'all') p.set('number', line);
+    if (covering) {
+      p.set('number', coverLineId);
+      if (coverActiveFolder) p.set('ofolder', coverActiveFolder);
+    }
     if (folderSel) p.set('folder', folderSel);
     if (debounced) p.set('q', debounced);
     return p.toString();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtersKey, debounced, archivedView, deletedView, line, folderSel]);
+  }, [filtersKey, debounced, archivedView, deletedView, line, folderSel, covering, coverLineId, coverActiveFolder]);
   live.current.unreadOnly = filters.unread === 'yes';
   live.current.current = current;
   const switching = loaded && shownKey !== query;
@@ -562,6 +697,7 @@ export default function InboxShell({
       if (data.archived) setArchivedInfo((cur) => (cur.total === data.archived!.total && cur.unread === data.archived!.unread ? cur : data.archived!));
       if (typeof data.hidden === 'number') setHiddenTotal(data.hidden);
       setDropped((cur) => (JSON.stringify(cur) === JSON.stringify(data.dropped ?? []) ? cur : (data.dropped ?? [])));
+      setDelayed((cur) => (JSON.stringify(cur) === JSON.stringify(data.delayed ?? []) ? cur : (data.delayed ?? [])));
       setHubspotOn(data.hubspot === true);
       if (typeof data.unreadChats === 'number') setUnreadTotal(data.unreadChats);
     },
@@ -649,20 +785,12 @@ export default function InboxShell({
     const id = setInterval(() => {
       if (document.visibilityState === 'visible') void load(true);
     }, liveOn ? 60_000 : 5000);
-    // Al volver a la pestaña (o a la ventana), al día en el acto: sin esperar al próximo intervalo.
-    // visibilitychange y focus llegan juntos al volver: una sola carga.
-    let lastBack = 0;
-    const onBack = () => {
-      if (document.visibilityState !== 'visible' || Date.now() - lastBack < 1000) return;
-      lastBack = Date.now();
-      void load(true);
-    };
-    document.addEventListener('visibilitychange', onBack);
-    window.addEventListener('focus', onBack);
+    // Al volver a la pestaña (o a la ventana), al día en el acto: sin esperar al próximo intervalo. Solo después de
+    // haberse ido: el `focus` de la carga de la página pedía la lista dos veces al entrar (lib/page-return-client.ts).
+    const off = onPageReturn(() => void load(true));
     return () => {
       clearInterval(id);
-      document.removeEventListener('visibilitychange', onBack);
-      window.removeEventListener('focus', onBack);
+      off();
     };
   }, [load, liveOn]);
 
@@ -671,11 +799,15 @@ export default function InboxShell({
   // servidor: la URL cambia con pushState (atrás y adelante funcionan) y solo se vuelve a pedir la lista. El chat
   // abierto y lo escrito en el composer quedan como están. Un link a la bandeja con ?list= o ?folder= (el sidebar)
   // se aplica sobre el chat abierto.
-  useShallowLinks((url) => {
+  useShallowLinks((url, link) => {
     const here = window.location.pathname;
     if (url.pathname === here) return `${here}${url.search}`;
     const root = /^(.*\/app\/lines\/inbox)(?:\/[^/]+)?$/.exec(here)?.[1];
     if (root && url.pathname === root && (url.searchParams.has('list') || url.searchParams.has('folder'))) return `${here}${url.search}`;
+    // Un link a un chat de la bandeja (desde otra parte de la pantalla): se abre acá, sin pedir la página. Las filas de
+    // la lista lo hacen en su propio clic (con la selección y el aviso de cambio de chat).
+    if (link.hasAttribute('data-open-chat')) return null;
+    if (root && url.pathname.startsWith(`${root}/`) && /^[^/]+$/.test(url.pathname.slice(root.length + 1))) return `${url.pathname}${url.search}`;
     return null;
   });
 
@@ -773,17 +905,43 @@ export default function InboxShell({
 
   const refresh = useCallback(() => void load(true), [load]);
 
+  /**
+   * Abrir un chat: sin ir al servidor por la página. La URL cambia con pushState (atrás, adelante y el link andan) y
+   * el chat se arma acá (./ClientChat.tsx): con la copia de la pestaña si ya se vio, si no apenas llega. Con la lista,
+   * carpeta y filtros de la URL. Fuera de la bandeja (no debería pasar), la navegación de siempre.
+   */
+  const openChat = useCallback(
+    (id: string, messageId?: string) => {
+      // Con `messageId` (mensajes destacados): el chat abre en ese mensaje (#m-<id>, components/groups/ChatThread.tsx).
+      const suffix = `${inboxQuery(listId, folderSel)}${messageId ? `#m-${messageId}` : ''}`;
+      const root = inboxRoot(window.location.pathname);
+      if (!root) return router.push(`/app/lines/inbox/${id}${suffix}`);
+      pushUrl(`${root}/${encodeURIComponent(id)}${suffix}`);
+    },
+    [listId, folderSel, router],
+  );
+
+  // La búsqueda: elegir un mensaje encontrado (lib/lines-search-hits.ts).
+  const pickSearchHit = useCallback(
+    (chatId: string, messageId: string) => {
+      // El chat ya está abierto: va al mensaje ahí mismo. Si no, se abre en ese mensaje (#m-<id>).
+      if (chatId === current) window.dispatchEvent(new CustomEvent(LINES_JUMP_EVENT, { detail: { chatId, id: messageId } }));
+      else openChat(chatId, messageId);
+    },
+    [current, openChat],
+  );
+
   const go = useCallback(
     (delta: number) => {
       if (rows.length === 0) return;
       const i = rows.findIndex((r) => r.id === current);
       const next = rows[Math.min(rows.length - 1, Math.max(0, i < 0 ? 0 : i + delta))];
-      if (next) {
+      if (next && next.id !== current) {
         markChatSwitch(next.id);
-        router.push(`/app/lines/inbox/${next.id}${inboxQuery(listId, folderSel)}`);
+        openChat(next.id);
       }
     },
-    [rows, current, router, listId, folderSel],
+    [rows, current, openChat],
   );
   useKeyShortcut('/', () => searchRef.current?.focus());
   useKeyShortcut('j', () => go(1));
@@ -831,6 +989,31 @@ export default function InboxShell({
     void load(true);
   }
 
+  /**
+   * "Marcar todo como leído" (pestaña No leídos, como WhatsApp Web): toda la lista con sus filtros, no solo lo cargado,
+   * en tandas de 200 (app/api/groups/chats/bulk). Deshacer los vuelve a dejar sin leer.
+   */
+  async function markAllRead() {
+    const key = query;
+    const res = await markAllUnreadRead<ChatDto>({
+      fetchPage: async (cursor) => {
+        const r = await api<ListData>(`/api/groups/chats?${key}&cursor=${encodeURIComponent(cursor)}&limit=200&meta=0`);
+        return r.data ? { rows: r.data.rows, next: r.data.next } : null;
+      },
+      isUnread: (c) => c.unread > 0 || c.markedUnread,
+      mark: async (ids) => Boolean((await api('/api/groups/chats/bulk', { body: { ids, action: 'read' } })).data),
+      batch: 200,
+    });
+    void load(true);
+    const ids = res.marked;
+    if (res.error) return showToast(tAll('error'), true);
+    const undo = async () => {
+      for (const part of inBatches(ids, 200)) await api('/api/groups/chats/bulk', { body: { ids: part, action: 'unread' } });
+      void load(true);
+    };
+    showToast(res.complete ? tAll('done', { n: ids.length }) : tAll('more', { n: ids.length }), false, ids.length ? { label: t('swipe.undo'), onClick: () => void undo() } : undefined);
+  }
+
 
   // Disponible/ausente se cambia en el menú de la cuenta: al cambiar, la lista se recarga (puede haber asignaciones nuevas).
   useEffect(() => {
@@ -840,15 +1023,18 @@ export default function InboxShell({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const value = useMemo(() => ({ rows, refresh }), [rows, refresh]);
+  const value = useMemo(() => ({ rows, refresh, openChat }), [rows, refresh, openChat]);
   const unreadChats = unreadTotal ?? rows.filter((r) => r.unread > 0 && !r.muted).length;
   useEffect(() => {
     const prev = document.title;
-    document.title = `${unreadChats ? `(${unreadChats}) ` : ''}${activeList ? activeList.name : t('inbox.title')} · Lines`;
+    document.title = titleWithUnread(unreadChats, `${activeList ? activeList.name : t('inbox.title')} · Lines`);
     return () => {
       document.title = prev;
     };
   }, [unreadChats, activeList, t]);
+  // Mensaje nuevo con la pestaña atrás, como WhatsApp Web: la cuenta en el ícono y un sonido (components/groups/wa/useMessageCue.ts).
+  const cueRows = useMemo(() => rows.map((r) => ({ id: r.id, unread: r.unread, muted: r.muted, at: r.lastMessageAt })), [rows]);
+  useMessageCue({ rows: cueRows, unread: unreadChats, openId: current });
 
   async function rowAction(c: ChatDto, body: Record<string, unknown>): Promise<boolean> {
     const res = await api(`/api/groups/chats/${c.id}`, { method: 'PATCH', body });
@@ -888,6 +1074,17 @@ export default function InboxShell({
       return;
     }
     showToast(t('snooze.done', { when: longWhen(iso, locale) }), false, { label: t('swipe.undo'), onClick: () => void rowAction(c, { snoozedUntil: null }) });
+  }
+
+  /** Silenciar por lo elegido en el cuadro, con Deshacer (vuelve a como estaba). */
+  async function muteChat(c: ChatDto, choice: MuteChoice) {
+    if (await rowAction(c, { mutedUntil: muteUntil(choice) }))
+      showToast(t(choice === '8h' ? 'wa.muteDialog.done8h' : choice === 'week' ? 'wa.muteDialog.doneWeek' : 'wa.muteDialog.doneAlways'), false, { label: t('swipe.undo'), onClick: () => void rowAction(c, { mutedUntil: null }) });
+  }
+
+  function unmuteChat(c: ChatDto) {
+    const before = c.mutedUntil;
+    void rowAction(c, { mutedUntil: null }).then((ok) => ok && showToast(t('wa.unmuted'), false, before ? { label: t('swipe.undo'), onClick: () => void rowAction(c, { mutedUntil: before }) } : undefined));
   }
 
   function cancelSnooze(c: ChatDto) {
@@ -959,7 +1156,7 @@ export default function InboxShell({
         : []),
       { key: 'snooze', glyph: <ClockIcon size={18} />, label: c.snoozedUntil ? t('snooze.cancel') : t('snooze.action'), onSelect: () => (c.snoozedUntil ? cancelSnooze(c) : setSnoozeFor(c)) },
       { key: 'close', glyph: c.status === 'open' ? <CheckCircle size={18} /> : <Retry size={18} />, label: c.status === 'open' ? t('wa.closeChat') : t('thread.reopen'), onSelect: () => void rowAction(c, { status: c.status === 'open' ? 'closed' : 'open' }) },
-      { key: 'mute', glyph: c.muted ? <Bell size={18} /> : <MuteIcon size={18} />, label: c.muted ? t('wa.unmute') : t('wa.mute'), onSelect: () => void rowAction(c, { muted: !c.muted }) },
+      { key: 'mute', glyph: c.muted ? <Bell size={18} /> : <MuteIcon size={18} />, label: c.muted ? t('wa.unmute') : t('wa.mute'), onSelect: () => (c.muted ? unmuteChat(c) : setMuting(c)) },
       { key: 'pin', glyph: <PinIcon size={18} />, label: c.pinned ? t('thread.unpinChat') : t('thread.pinChat'), onSelect: () => void rowAction(c, { pinned: !c.pinned }) },
       { key: 'favorite', glyph: <HeartIcon size={18} />, label: c.favorite ? t('favorites.remove') : t('favorites.add'), onSelect: () => void toggleFavorite(c) },
       ...(c.kind === 'dm' && c.phone ? [{ key: 'vip', glyph: <VipIcon size={18} />, label: c.vip ? t('vip.remove') : t('vip.add'), onSelect: () => void toggleVip(c) }] : []),
@@ -976,6 +1173,10 @@ export default function InboxShell({
    * ventana, la info del contacto o del grupo y exportar.
    */
   const ctxMenu = useRowContextMenu();
+  const copyText = async (text: string, done: string) => {
+    const ok = await navigator.clipboard?.writeText(text).then(() => true, () => false);
+    showToast(ok ? done : t('errors.generic'), !ok);
+  };
   function ctxItems(id: string): ContextMenuItem[] {
     const c = rowsRef.current.find((r) => r.id === id);
     if (!c) return [];
@@ -984,6 +1185,8 @@ export default function InboxShell({
     if (deletedView) return [...from('restore'), { key: 'newWindow', icon: <WindowIcon size={18} />, label: t('wa.openNewWindow'), onSelect: () => openInNewWindow(`${window.location.pathname.replace(/\/app\/lines\/inbox.*$/, '')}/app/lines/inbox/${c.id}${listSuffix}`) }];
     return [
       { key: 'newWindow', icon: <WindowIcon size={18} />, label: t('wa.openNewWindow'), onSelect: () => openInNewWindow(`${window.location.pathname.replace(/\/app\/lines\/inbox.*$/, '')}/app/lines/inbox/${c.id}${listSuffix}`) },
+      // Como "Copiar link" de Front y Missive: el link al chat, para pasárselo a alguien del equipo.
+      { key: 'copyLink', icon: <LinkIcon size={18} />, label: t('wa.copyChatLink'), onSelect: () => void copyText(linesChatUrl(c.id), t('wa.chatLinkCopied')) },
       ...from('unread'),
       ...from('archive'),
       ...from('snooze'),
@@ -1001,11 +1204,11 @@ export default function InboxShell({
         divider: true,
         onSelect: () => {
           requestChatInfo(c.id);
-          if (current !== c.id) router.push(`/app/lines/inbox/${c.id}${listSuffix}`);
+          if (current !== c.id) openChat(c.id);
         },
       },
-      // Exportar mensajes: solo admins (el servidor también lo frena).
-      ...(canExport ? [{ key: 'export', icon: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&chat=${encodeURIComponent(c.id)}`) }] : []),
+      // Exportar chat como WhatsApp (.txt, lib/chat-export-text.ts): solo admins (el servidor también lo frena). El CSV, en Detalles.
+      ...(canExport ? [{ key: 'export', icon: <Download size={18} />, label: t('wa.exportChat'), onSelect: () => window.location.assign(`/api/groups/export?type=messages&format=txt&chat=${encodeURIComponent(c.id)}&${exportQuery(locale)}`) }] : []),
       ...from('hide', { divider: true }),
     ];
   }
@@ -1100,6 +1303,20 @@ export default function InboxShell({
         )}
         <Link
           href={`/app/lines/inbox/${c.id}${listSuffix}`}
+          // Abrir no pide la página (openChat): precargarla para cada fila a la vista era trabajo de más en el celular.
+          prefetch={false}
+          data-open-chat
+          onPointerEnter={(e) => {
+            if (e.pointerType !== 'mouse' || showCheck || c.id === current) return;
+            void preloadChatThread().catch(() => null);
+            const el = e.currentTarget;
+            const timer = window.setTimeout(() => prefetchChat(c.id), INTENT_DWELL_MS);
+            el.addEventListener('pointerleave', () => window.clearTimeout(timer), { once: true });
+          }}
+          onPointerDown={(e) => {
+            // Mouse o lápiz: entre apretar y soltar ya sale el pedido. Con el dedo, tocar también es empezar a deslizar.
+            if (e.pointerType !== 'touch' && e.button === 0 && !showCheck && c.id !== current) prefetchChat(c.id);
+          }}
           onClick={(e) => {
             if (showCheck) {
               e.preventDefault();
@@ -1107,10 +1324,23 @@ export default function InboxShell({
               return;
             }
             // Abrir en otra pestaña no cambia el chat de esta.
-            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
+            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+              // En la búsqueda, la fila con el fragmento va al mensaje que muestra (el más nuevo que coincide).
+              const hit = opts.snippet ? c.matches?.[0]?.id : undefined;
+              // La fila del chat abierto llega con el clic ya atendido: su link tiene la ruta de esta página y lo toma
+              // useShallowLinks antes que este onClick. En la búsqueda igual tiene que ir al mensaje.
+              if (hit && c.id === current) {
+                e.preventDefault();
+                pickSearchHit(c.id, hit);
+                return;
+              }
+              if (e.defaultPrevented) return;
+              e.preventDefault();
               // Volver al chat abierto mientras se abría otro cancela ese cambio.
-              if (c.id !== current) markChatSwitch(c.id);
-              else if (switchingTo) markChatSwitch(null);
+              if (c.id !== current) {
+                markChatSwitch(c.id);
+                openChat(c.id, hit);
+              } else if (switchingTo) markChatSwitch(null);
             }
           }}
           className={`gr-row${isOpen ? ' is-active' : ''}${c.unread > 0 ? ' is-unread' : ''}`}
@@ -1142,9 +1372,8 @@ export default function InboxShell({
             <span className="gr-row-bottom">
               <span className="gr-row-preview">
                 {opts.snippet && c.match ? (
-                  <span>
-                    <Highlight text={c.match} q={debounced} />
-                  </span>
+                  // Cada palabra buscada va marcada (no solo la frase entera), igual que en las filas de abajo.
+                  <span>{highlightParts(c.match, debounced).map((p, i) => (p.hit ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}</span>
                 ) : draft ? (
                   <>
                     <span className="gr-row-draft">{t('wa.draft')}</span>
@@ -1201,7 +1430,7 @@ export default function InboxShell({
                     {t('wa.archivedTag')}
                   </span>
                 )}
-                {c.muted && <MuteIcon size={16} label={t('wa.muted')} />}
+                {c.muted && <MuteIcon size={16} label={c.mutedUntil && !isMutedForever(c.mutedUntil) ? t('wa.mutedUntil', { when: longWhen(c.mutedUntil, locale) }) : t('wa.muted')} />}
                 {/* Como WhatsApp: "@" si un no leído te menciona o responde a un mensaje tuyo (verde aunque esté silenciado). */}
                 {c.unread > 0 && c.mentioned && (
                   <span className="wa-mention-badge" role="img" aria-label={t('wa.unreadMention')} title={t('wa.unreadMention')} data-testid="row-unread-mention">
@@ -1469,8 +1698,84 @@ export default function InboxShell({
     pushUrl(window.location.pathname);
   }
 
+  const clearListFilters = () => {
+    setFilters({});
+    setQ('');
+    setDebounced('');
+  };
+  const rememberCover = (on: boolean) => {
+    try {
+      if (on) window.localStorage.setItem(coverKey(coverLineId), '1');
+      else window.localStorage.removeItem(coverKey(coverLineId));
+    } catch {
+      // Sin storage: dura lo que dura la página.
+    }
+  };
+  const enterCover = () => {
+    clearListFilters();
+    setCoverList(null);
+    setCoverFolder('');
+    setCoverOn(true);
+    rememberCover(true);
+    try {
+      // Al volver a entrar a la pestaña se abre lo de la dueña, sin los filtros propios de antes encima.
+      window.sessionStorage.setItem(STORE, '{}');
+    } catch {
+      // Sin storage no hay nada guardado que limpiar.
+    }
+    // Una lista o carpeta propia abierta no se mezcla con la organización de la dueña.
+    if (listId || folderSel) pushUrl(window.location.pathname);
+  };
+  const exitCover = () => {
+    clearListFilters();
+    setCoverList(null);
+    setCoverFolder('');
+    setCoverOn(false);
+    rememberCover(false);
+  };
+  const pickCoverList = (id: string | null) => {
+    const f = parseLinesFilters(coverOrg?.lists.find((l) => l.id === id)?.filters ?? {});
+    setCoverFolder('');
+    setCoverList(id);
+    setFilters(withoutSearch(f));
+    setQ(f.q ?? '');
+    setDebounced(f.q ?? '');
+  };
+  const pickCoverFolder = (id: string) => {
+    clearListFilters();
+    setCoverList(null);
+    setCoverFolder(id);
+  };
+  // "Copiar a mis listas": una lista propia y privada con los mismos filtros, fija en esta línea. La de la dueña no se toca.
+  async function copyCoverList() {
+    if (!coverActiveList) return;
+    const name = coverActiveList.name;
+    const r = await api<SavedListDto>('/api/groups/lists', { body: { name, shared: false, filters: { ...coverActiveList.filters, lines: [coverLineId] } } });
+    if (!r.data) return showToast(errText(r.error), true);
+    const created = r.data;
+    setLists((ls) => [...ls, created]);
+    notifyListsChanged();
+    showToast(t('cover.copied', { name }));
+  }
+
+  // "Mi copia": la organización de la dueña pasa a listas y carpetas propias, para cambiarlas sin tocar las de ella
+  // (lib/groups-cover.ts copyLineOrganization). Un clic, una escritura; después se vuelve a la organización propia.
+  const [copyingCover, setCopyingCover] = useState(false);
+  async function copyCoverAll() {
+    if (!coverOrg || copyingCover) return;
+    setCopyingCover(true);
+    const r = await api<{ lists: number; folders: number; chats: number }>('/api/groups/cover', { body: { number: coverLineId } });
+    setCopyingCover(false);
+    if (!r.data) return showToast(errText(r.error), true);
+    exitCover();
+    void reloadLists();
+    notifyListsChanged();
+    notifyFoldersChanged();
+    showToast(t('cover.copiedAll', { name: coverOrg.owner.name, lists: r.data.lists, folders: r.data.folders }));
+  }
+
   // En la bandeja, sin búsqueda; se cierra por hoy. En la lista, primer renglón; vacía o en tablero, arriba.
-  const briefOn = !archivedView && !deletedView && !debounced;
+  const briefOn = briefEnabled && !archivedView && !deletedView && !debounced;
   const briefCard = (as: 'li' | 'div', compact = false) =>
     briefOn ? (
       <DailyBrief
@@ -1482,9 +1787,9 @@ export default function InboxShell({
           else if (kind === 'groups') setFilters({ waiting: 'yes', kinds: ['group'], assignees: [NONE] });
           else if (kind === 'sla' || kind === 'tickets') router.push('/app/lines/tickets');
           else if (kind === 'tasks') router.push('/app/lines/tasks');
-          else if (chats[0]) router.push(`/app/lines/inbox/${chats[0].id}${listSuffix}`);
+          else if (chats[0]) openChat(chats[0].id);
         }}
-        onOpenChat={(id) => router.push(`/app/lines/inbox/${id}${listSuffix}`)}
+        onOpenChat={(id) => openChat(id)}
       />
     ) : null;
 
@@ -1520,7 +1825,59 @@ export default function InboxShell({
                 </button>
               </div>
             )}
-            {lists.length > 0 && (
+            {coverOrg && !covering && !archivedView && !deletedView && (
+              <p className="gr-cover-offer">
+                <button type="button" className="btn btn-secondary btn-sm gr-cover-btn" aria-pressed={false} onClick={enterCover} data-testid="lines-cover-enter">
+                  {t('cover.enter', { name: coverOrg.owner.name })}
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" disabled={copyingCover} onClick={() => void copyCoverAll()} data-testid="lines-cover-copy-all">
+                  {t('cover.copyAll')}
+                </button>
+              </p>
+            )}
+            {covering && coverOrg && (
+              <section className="gr-cover" aria-label={t('cover.label', { name: coverOrg.owner.name })} data-testid="lines-cover">
+                <p className="gr-cover-note ui-help" data-testid="lines-cover-note">
+                  {t('cover.banner', { name: coverOrg.owner.name })}
+                </p>
+                <button type="button" className="btn btn-secondary btn-sm gr-cover-btn" aria-pressed={true} onClick={exitCover} data-testid="lines-cover-exit">
+                  {t('cover.exit')}
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" disabled={copyingCover} onClick={() => void copyCoverAll()} data-testid="lines-cover-copy-all">
+                  {t('cover.copyAll')}
+                </button>
+                <nav className="gr-list-views" aria-label={t('cover.views', { name: coverOrg.owner.name })} data-testid="lines-cover-views">
+                  <button type="button" className={`gr-view${!coverActiveList && !coverActiveFolder ? ' is-on' : ''}`} aria-pressed={!coverActiveList && !coverActiveFolder} onClick={() => pickCoverList(null)} data-testid="lines-cover-all">
+                    {t('lists.allChats')}
+                  </button>
+                  {coverOrg.lists.map((l) => (
+                    <button key={l.id} type="button" className={`gr-view${coverActiveList?.id === l.id ? ' is-on' : ''}`} aria-pressed={coverActiveList?.id === l.id} onClick={() => pickCoverList(l.id)} data-testid="lines-cover-list">
+                      {l.name}
+                    </button>
+                  ))}
+                </nav>
+                {coverOrg.folders.length > 0 && (
+                  <nav className="gr-list-views" aria-label={t('cover.folders', { name: coverOrg.owner.name })} data-testid="lines-cover-folders">
+                    {coverOrg.folders.map((f) => (
+                      <button key={f.id} type="button" className={`gr-view gr-cover-folder${coverActiveFolder === f.id ? ' is-on' : ''}`} aria-pressed={coverActiveFolder === f.id} onClick={() => pickCoverFolder(f.id)} data-testid="lines-cover-folder">
+                        <FolderIcon size={14} />
+                        <span>{f.name}</span>
+                        <span className="gr-cover-count">{f.chats}</span>
+                      </button>
+                    ))}
+                  </nav>
+                )}
+                {coverActiveList && (
+                  <p className="gr-list-meta ui-help">
+                    {t('cover.readOnly', { name: coverOrg.owner.name })}
+                    <button type="button" className="btn btn-ghost btn-sm gr-cover-btn" onClick={() => void copyCoverList()} data-testid="lines-cover-copy">
+                      {t('cover.copy')}
+                    </button>
+                  </p>
+                )}
+              </section>
+            )}
+            {!covering && lists.length > 0 && (
               <nav className="gr-list-views" aria-label={t('lists.sidebar')}>
                 <Link
                   href={`/app/lines/inbox${current ? `/${current}` : ''}`}
@@ -1571,7 +1928,7 @@ export default function InboxShell({
                 )}
               </p>
             )}
-            {!archivedView && !sideBranch && !railBranch && <FolderSelect folders={folderData.folders} team={folderData.team} value={folderSel} onChange={pickFolder} />}
+            {!covering && !archivedView && !sideBranch && !railBranch && <FolderSelect folders={folderData.folders} team={folderData.team} value={folderSel} onChange={pickFolder} />}
             {!archivedView && (sideBranch || railBranch) && folderSel && folderName && (
               <p className="gr-folder-current" data-testid="lines-folder-current">
                 <span className="gr-folder-name">{folderName}</span>
@@ -1598,7 +1955,7 @@ export default function InboxShell({
               onKeyDown={(e) => {
                 if (e.key === 'Escape') (e.target as HTMLInputElement).blur();
               }}
-              placeholder={t('inbox.searchPlaceholder')}
+              placeholder={touch ? t('inbox.searchPlaceholderTouch') : t('inbox.searchPlaceholder')}
               aria-label={t('inbox.search')}
             />
             </span>
@@ -1621,6 +1978,8 @@ export default function InboxShell({
               )}
             </button>
             <ScheduledAllButton />
+            {/* Los destacados de todos los chats, como "Mensajes destacados" de WhatsApp Web. */}
+            <StarredAllButton endpoint="/api/groups/starred" buttonClassName="wa-icon-btn wa-filter-btn" onOpen={(it) => jumpToLoadedMessage(it.id) || openChat(it.chatId, it.id)} unstar={unstarLinesMessage} />
             <button
               type="button"
               className={`wa-icon-btn wa-filter-btn${selectMode ? ' is-on' : ''}`}
@@ -1651,6 +2010,8 @@ export default function InboxShell({
                 );
               })}
             </div>
+            {/* En No leídos: "Marcar todo como leído", como el menú de la lista de WhatsApp Web. */}
+            {filters.unread === 'yes' && !archivedView && !deletedView && rows.some((r) => r.unread > 0 || r.markedUnread) && <MarkAllReadBar onRun={markAllRead} />}
           </div>
           {visibleSelected.length > 0 && (
             <div className="gr-bulkbar" role="toolbar" aria-label={t('bulkInbox.label')}>
@@ -1751,6 +2112,18 @@ export default function InboxShell({
               </button>
             </div>
           ))}
+          {/* Una línea conectada que recibe en tandas atrasadas y no se curó sola (lib/wa-delivery-delay.ts). */}
+          {delayed.filter((n) => inLine(n.id) && !importsClosed.includes(`late:${n.id}`)).map((n) => (
+            <div key={`late-${n.id}`} className="wa-import is-bad wa-dropped" role="alert" data-testid="lines-delay-banner">
+              <span>{t('wa.lineDelayed', { name: n.name || (n.phone ? `+${n.phone}` : t('wa.line')) })}</span>
+              <Link className="btn btn-secondary btn-sm" href={`/app/lines/settings?tab=numbers&relink=${n.id}`}>
+                {t('wa.relinkDelayed')}
+              </Link>
+              <button type="button" className="wa-icon-btn wa-import-close" onClick={() => closeImport(`late:${n.id}`)} aria-label={t('common.close')} title={t('common.close')}>
+                <Close size={16} />
+              </button>
+            </div>
+          ))}
           {archivedView && !deletedView && (
             <div className="wa-archived-head">
               <button
@@ -1830,7 +2203,17 @@ export default function InboxShell({
                   {rows.some((c) => nameHit(c)) && <li className="gr-rows-head">{t('wa.searchChats')}</li>}
                   {rows.filter((c) => nameHit(c)).map((c) => renderRow(c))}
                   {rows.some((c) => c.match) && <li className="gr-rows-head">{t('wa.searchMessages')}</li>}
-                  {rows.filter((c) => c.match).map((c) => renderRow(c, { snippet: true }))}
+                  {/* La fila del chat muestra el mensaje más nuevo que coincide; debajo, los otros. Elegir cualquiera abre el chat en ese mensaje. */}
+                  {rows
+                    .filter((c) => c.match)
+                    .map((c) => (
+                      <Fragment key={c.id}>
+                        {renderRow(c, { snippet: true })}
+                        {c.matches && c.matches.length > 1 && (
+                          <SearchHits hits={c.matches.slice(1)} q={debounced} locale={locale} you={t('wa.chatSearch.you')} note={t('wa.chatSearch.note')} onPick={(h) => pickSearchHit(c.id, h.id)} />
+                        )}
+                      </Fragment>
+                    ))}
                 </>
               ) : (
                 rows.map((c) => renderRow(c))
@@ -1843,7 +2226,8 @@ export default function InboxShell({
             </ul>
           )}
         </section>
-        {children}
+        {/* El chat de la página (la primera carga o una navegación del servidor) o el abierto desde la lista. */}
+        {serverChatShown ? children : <ClientChat key={current} id={current!} refresh={serverTick} />}
         <PanelSplitters me={me} hasDetails={!detailsHidden} labels={{ list: t('inbox.resizeList'), details: t('inbox.resizeDetails'), hint: t('inbox.resizeHint') }} />
       </div>
       <FilterPanel
@@ -1883,6 +2267,15 @@ export default function InboxShell({
           notifyListsChanged();
           pushUrl(`${window.location.pathname}?list=${l.id}`);
         }}
+      />
+      <MuteDialog
+        open={!!muting}
+        onConfirm={(choice) => {
+          const c = muting;
+          setMuting(null);
+          if (c) void muteChat(c, choice);
+        }}
+        onCancel={() => setMuting(null)}
       />
       <ConfirmDialog
         open={!!hiding}

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import ContactSheet, { type SheetSharedItem } from '@/components/groups/wa/ContactSheet';
+import type { SheetSharedItem } from '@/components/groups/wa/ContactSheet';
+import { ContactSheet } from '@/components/groups/wa/lazy-dialogs';
 import type { WaPersonCard } from '@/lib/wa-person';
 import { api } from '../api';
 import { formatPhone } from './util';

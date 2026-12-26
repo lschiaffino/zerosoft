@@ -381,7 +381,11 @@ export default function ContactsView({
                     </td>
                     <td data-label={isLines ? t('colLines') : t('colAccounts')}>
                       <span className="wc-chips">
-                        {firstLine && <span className="wc-chip">{lineName.get(firstLine) ?? firstLine}</span>}
+                        {firstLine && (
+                          <span className="wc-chip" data-testid="contact-line-chip" title={lineName.get(firstLine) ?? firstLine}>
+                            {lineName.get(firstLine) ?? firstLine}
+                          </span>
+                        )}
                         {moreLines.length > 0 && (
                           <span className="wc-more" title={moreLines.map((l) => lineName.get(l) ?? l).join(', ')}>
                             +{moreLines.length}
@@ -630,7 +634,7 @@ function ContactDetail({
               const dm = row.dms.find((d) => d.numberId === l);
               return (
                 <li key={l} className="wc-list-item">
-                  <span className="wc-chip">{lineName.get(l) ?? l}</span>
+                  <span className="wc-chip" title={lineName.get(l) ?? l}>{lineName.get(l) ?? l}</span>
                   {dm && (
                     <Link href={chatHref(dm.chatId)} className="wc-link">
                       {t('openChat')}

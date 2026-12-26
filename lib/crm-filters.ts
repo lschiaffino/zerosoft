@@ -32,9 +32,10 @@ import {
   type FilterFieldType,
   type FilterModel,
   type FilterRule,
+  type NestedFilter,
 } from './crm-filter-model';
 
-export type { FilterCond, FilterFieldType, FilterModel, FilterRule };
+export type { FilterCond, FilterFieldType, FilterModel, FilterRule, NestedFilter };
 
 export interface AdvancedFieldDef {
   /** Expresión SQL ya aliaseada; sale solo de nuestros mapas internos (nunca del usuario). */
@@ -49,6 +50,15 @@ export interface AdvancedFieldDef {
   date?: 'utc' | 'day';
   /** Propiedad de owner: admite los valores "me" y "unassigned". */
   owner?: boolean;
+  /**
+   * Propiedad de un registro asociado (`assoc.<objeto>.<propiedad>`): `expr` es
+   * la del otro objeto y `exists` abre la subconsulta que lo une al registro
+   * del listado, `EXISTS (SELECT 1 FROM … WHERE <vínculo>` sin cerrar. La regla
+   * se cumple si al menos un asociado la cumple.
+   */
+  exists?: string;
+  /** Alias del registro asociado dentro de `exists` (para sumarle el alcance de quien mira). */
+  existsAlias?: string;
 }
 
 /** Quién mira y en qué zona horaria (para "yo" y para las fechas relativas). */
@@ -82,6 +92,8 @@ export interface SqlCondition {
 export const CUSTOM_NAME = /^[A-Za-z0-9_\-]{1,100}$/;
 
 const ALIAS_ENTITY: Record<string, TagEntity> = { c: 'contact', co: 'company', d: 'deal' };
+/** Objeto de las listas estáticas de cada alias que guarda sus miembros en crm_list_records (los contactos van en crm_list_members). */
+const LIST_ALIAS_ENTITY: Record<string, string> = { co: 'companies', d: 'deals', t: 'tickets', l: 'leads' };
 
 const NUMBER_SQL: Record<string, string> = { eq: '=', neq: '!=', gt: '>', gte: '>=', lt: '<', lte: '<=' };
 
@@ -330,11 +342,18 @@ export function compileRule(ctx: FilterContext, rule: FilterCond): SqlCondition 
     const f = followingSql(alias, entity, ctx.viewerId);
     return { sql: op === 'true' ? f.sql : `NOT (${f.sql})`, args: f.args };
   }
-  // Miembro de una lista estática (solo contactos).
+  // Miembro de una lista estática de su objeto (contactos, empresas, deals, tickets o leads).
   if (rule.f === 'list') {
-    if ((op !== 'is' && op !== 'isnot') || !values.length || alias !== 'c') return null;
-    const cond = `EXISTS (SELECT 1 FROM crm_list_members xlm JOIN crm_lists xl ON xl.id = xlm.list_id
+    if ((op !== 'is' && op !== 'isnot') || !values.length) return null;
+    const listEntity = LIST_ALIAS_ENTITY[alias] ?? null;
+    let cond: string;
+    if (alias === 'c') {
+      cond = `EXISTS (SELECT 1 FROM crm_list_members xlm JOIN crm_lists xl ON xl.id = xlm.list_id
       WHERE xlm.contact_id = c.id AND xlm.list_id IN (${marks(values.length)}) AND xl.kind = 'static')`;
+    } else if (listEntity) {
+      cond = `EXISTS (SELECT 1 FROM crm_list_records xlr JOIN crm_lists xl ON xl.id = xlr.list_id
+      WHERE xlr.record_id = ${alias}.id AND xlr.list_id IN (${marks(values.length)}) AND xl.kind = 'static' AND xl.entity = '${listEntity}')`;
+    } else return null;
     return { sql: op === 'is' ? cond : `NOT ${cond}`, args: values };
   }
   // Lead scores (lib/crm-scoring.ts): `score:<id>` por puntos y `scoreTier:<id>` por tramo ("min|max").
@@ -343,6 +362,12 @@ export function compileRule(ctx: FilterContext, rule: FilterCond): SqlCondition 
   }
 
   let def: AdvancedFieldDef | undefined = Object.prototype.hasOwnProperty.call(ctx.fields, rule.f) ? ctx.fields[rule.f] : undefined;
+  // Propiedad de un asociado: la misma regla sobre el otro objeto, dentro de su EXISTS.
+  if (def?.exists) {
+    const inner: AdvancedFieldDef = { expr: def.expr, type: def.type, date: def.date, owner: def.owner };
+    const cond = compileRule({ ...ctx, fields: { [rule.f]: inner } }, rule);
+    return cond ? { sql: `${def.exists} AND (${cond.sql}))`, args: cond.args } : null;
+  }
   // El score principal de un contacto, con lo que ve quien filtra.
   if (def && alias === 'c' && rule.f === 'score' && ctx.scoreRules) def = { ...def, expr: visibleScoreSql('c.score', 'c.score_breakdown', ctx.scoreRules) };
   let customName = '';
@@ -554,13 +579,36 @@ export function appendAdvancedFilters(
   args: Array<string | number>,
   alias: string,
   fields: Record<string, AdvancedFieldDef>,
-  filters: FilterCond[] | FilterModel | undefined,
+  filters: FilterCond[] | FilterModel | NestedFilter | undefined,
   customTypes?: Record<string, FilterFieldType>,
   match: 'all' | 'any' = 'all',
   env: FilterEnv & { strictCustom?: boolean } = {},
 ): void {
   if (!filters) return;
   const ctx: FilterContext = { alias, fields, customTypes, ...env };
+  // Lista dinámica con grupos anidados: cada regla y cada grupo es un ítem, unidos con Y u O.
+  if (!Array.isArray(filters) && 'nested' in filters) {
+    const items: string[] = [];
+    const itemArgs: Array<string | number> = [];
+    for (const rule of filters.rules.slice(0, MAX_GROUP_RULES)) {
+      const cond = compileRule(ctx, rule);
+      if (!cond) continue;
+      items.push(`(${cond.sql})`);
+      itemArgs.push(...cond.args);
+    }
+    for (const group of filters.groups) {
+      const sub: string[] = [];
+      const subArgs: Array<string | number> = [];
+      appendAdvancedFilters(sub, subArgs, alias, fields, group.rules, customTypes, group.match, env);
+      if (!sub.length) continue;
+      items.push(`(${sub[0]})`);
+      itemArgs.push(...subArgs);
+    }
+    if (!items.length) return;
+    where.push(items.length === 1 ? items[0] : `(${items.join(filters.match === 'any' ? ' OR ' : ' AND ')})`);
+    args.push(...itemArgs);
+    return;
+  }
   // La lista plana "cualquiera" puede traer más reglas que el tope de grupos: se compila regla por regla.
   if (Array.isArray(filters) && match === 'any') {
     const conds: string[] = [];

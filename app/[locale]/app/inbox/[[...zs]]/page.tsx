@@ -20,7 +20,7 @@ import InboxContacts from '@/components/inbox/InboxContacts';
 import InboxShared from '@/components/inbox/InboxShared';
 import { loadInternalSet } from '@/lib/internal-contacts';
 import { roleAtLeast } from '@/lib/teams';
-import { inboxBriefPayload, pageBriefDay } from '@/lib/daily-brief';
+import { briefCardOn, inboxBriefPayload, pageBriefDay } from '@/lib/daily-brief';
 
 export const dynamic = 'force-dynamic';
 
@@ -104,10 +104,12 @@ export default async function InboxPage(props: Props) {
       notFound();
   }
   // La primera página; el resto se pide al bajar en la lista. En la bandeja, el resumen del día viene con ella:
-  // así la tarjeta ya está al pintar y no corre la lista cuando llega (lib/daily-brief.ts).
+  // así la tarjeta ya está al pintar y no corre la lista cuando llega (lib/daily-brief.ts). Arranca apagada: sin
+  // prenderla en Ajustes no se arma ni se pide.
+  const briefCard = await briefCardOn(owner);
   const [first, initialBrief] = await Promise.all([
     listThreadsPage(owner, { view, folderId: folder?.id, limit: 60, cursor: '', internal }),
-    view === 'inbox' && !folder ? pageBriefDay(owner).then(({ day, start }) => inboxBriefPayload(owner, day, new Date(), internal, start)) : Promise.resolve(null),
+    briefCard && view === 'inbox' && !folder ? pageBriefDay(owner).then(({ day, start }) => inboxBriefPayload(owner, day, new Date(), internal, start)) : Promise.resolve(null),
   ]);
   const openId = typeof sp.t === 'string' && /^ibt_[a-f0-9]{20}$/.test(sp.t) ? sp.t : null;
   return (
@@ -119,6 +121,7 @@ export default async function InboxPage(props: Props) {
       initialPinned={first.pinned}
       initialState={state}
       initialBrief={initialBrief}
+      briefEnabled={briefCard}
       initialOpenId={openId}
       initialFocusId={openId && typeof sp.m === 'string' && /^ibm_[a-f0-9]{8,40}$/.test(sp.m) ? sp.m : null}
       composeOnLoad={sp.new === '1'}

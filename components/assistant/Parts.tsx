@@ -87,9 +87,9 @@ function useStepLabel() {
       if (part.tool === 'run_operation') return failed(t('step.run', { op: humanOperation(input.operation) }));
       const chatApp = part.tool.startsWith('inbox_') ? 'Inbox' : part.tool.startsWith('lines_') ? 'Lines' : '';
       if (part.tool === 'inbox_attention' || part.tool === 'lines_attention') return failed(t('step.attention', { app: chatApp }));
-      if (part.tool === 'inbox_read_chats' || part.tool === 'lines_read_chats') {
+      if (part.tool === 'inbox_read_chats' || part.tool === 'lines_read_chats' || part.tool === 'inbox_search_messages') {
         if ((part.output as { status?: unknown } | undefined)?.status === 'awaiting_permission') return t('step.waitingPermission', { app: chatApp });
-        return failed(t('step.readChats', { app: chatApp }));
+        return failed(t(part.tool === 'inbox_search_messages' ? 'step.searchMessages' : 'step.readChats', { app: chatApp }));
       }
       if (part.tool === 'grant_chat_access') return t('step.waitingPermission', { app: String(input.app) === 'lines' ? 'Lines' : 'Inbox' });
       if (part.tool === 'propose_inbox_actions' && state === 'running') return t('step.inboxActions');

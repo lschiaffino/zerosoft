@@ -205,6 +205,30 @@ function GeneralSettings({
           {t('settings.slaEnable')}
         </label>
         {s.slaEnabled && (
+          <div className="ui-field">
+            <label className="ui-switch">
+              <input
+                type="checkbox"
+                role="switch"
+                checked={s.slaBusinessDays}
+                onChange={(e) =>
+                  // Al prenderlo, los fines de semana son los de la zona de quien lo configura.
+                  void save(
+                    e.target.checked
+                      ? { slaBusinessDays: true, slaTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }
+                      : { slaBusinessDays: false },
+                  )
+                }
+                data-testid="track-sla-business-days"
+              />
+              {t('settings.slaBusinessDays')}
+            </label>
+            <p className="ui-help" data-testid="track-sla-business-days-help">
+              {s.slaBusinessDays ? t('settings.slaBusinessDaysOn', { zone: s.slaTimeZone }) : t('settings.slaBusinessDaysHelp')}
+            </p>
+          </div>
+        )}
+        {s.slaEnabled && (
           <div className="track-x-grid">
             {TRACK_PRIORITIES.map((p) => (
               <label key={p} className="ui-field">

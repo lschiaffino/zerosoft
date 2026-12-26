@@ -17,6 +17,7 @@ import { assertCan, audit, createContact, ensureBooks, getContactRow, listTaxRat
 import { approveDocument, createDraft, getDocRow, getDocument, publicUrl, recordPayment, type DocDto, type DocRow } from './books-docs';
 import { BooksError, clean, nowDb, type BooksActor } from './books-schema';
 import { docTotals, formatMoney, parseAmount, rescale, currencyDecimals } from './books-money';
+import { linePeriods } from './crm-money';
 import { escapeHtml, namedSender, renderBrandedHtml, sendEmail } from './email';
 import { personAppAccess } from './api-auth';
 
@@ -291,15 +292,32 @@ export async function invoiceFromQuote(actor: BooksActor, quoteId: string, opts:
   }
   const currency = String(q.currency || 'USD').toUpperCase();
   const taxes = await listTaxRates(actor.ws);
-  const items = JSON.parse(String(q.items ?? '[]')) as Array<{ name: string; description: string; quantity: number; unit_price: number; discount_pct: number; tax_pct: number }>;
+  const items = JSON.parse(String(q.items ?? '[]')) as Array<{
+    name: string;
+    description: string;
+    quantity: number;
+    unit_price: number;
+    discount_pct: number;
+    discount_amount?: number;
+    term_months?: number | null;
+    recurring?: string;
+    tax_pct: number;
+    subtotal?: number;
+    discount?: number;
+  }>;
   const lines = items.map((it) => {
     const bps = Math.round(Number(it.tax_pct || 0) * 100);
     const tax = taxes.find((t) => t.rate_bps === bps) ?? null;
+    // Una línea con plazo factura todos sus períodos; un descuento fijo pasa como el % equivalente del quote.
+    const periods = linePeriods(it);
+    const fixed = Number(it.discount_amount || 0) > 0;
+    const sub = Number(it.subtotal || 0);
+    const discountBps = fixed && sub > 0 ? Math.round((Number(it.discount || 0) / sub) * 10_000) : Math.round(Number(it.discount_pct || 0) * 100);
     return {
       description: clean([it.name, it.description].filter(Boolean).join(' · '), 1000),
       quantity: Number(it.quantity) || 1,
-      unitPrice: parseAmount(Number(it.unit_price) || 0, currency) ?? 0,
-      discountBps: Math.round(Number(it.discount_pct || 0) * 100),
+      unitPrice: parseAmount((Number(it.unit_price) || 0) * periods, currency) ?? 0,
+      discountBps,
       taxRateId: tax?.id ?? null,
     };
   });

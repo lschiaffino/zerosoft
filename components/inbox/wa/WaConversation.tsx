@@ -1,7 +1,10 @@
 'use client';
 
+import { lastOwnEditable } from '@/lib/wa-edit-last';
 import { type MouseEvent as ReactMouseEvent, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { PromiseCue } from '@/components/groups/wa/PromiseCue';
 import { useLocale, useTranslations } from 'next-intl';
+import { exportQuery } from '@/lib/chat-export-text';
 import ReplyFromSelect from '@/components/groups/ReplyFromSelect';
 import { defaultReplyLine } from '@/lib/same-chat';
 import { useRouter } from '@/i18n/navigation';
@@ -12,16 +15,14 @@ import Avatar from '@/components/groups/wa/Avatar';
 import { useNamedLidMembers } from '@/components/groups/wa/useNamedLidMembers';
 import RichText from '@/components/groups/wa/RichText';
 import LongText, { openReadMore } from '@/components/groups/wa/LongText';
-import MediaViewer, { type ViewerItem } from '@/components/groups/wa/MediaViewer';
+import type { ViewerItem } from '@/components/groups/wa/MediaViewer';
 import { useInboxPersonSheet } from './person-sheet';
 import { canReplyPrivately } from '@/lib/wa-person';
-import EmojiPicker from '@/components/groups/wa/EmojiPicker';
 import { FloatingReactPicker, ReactionChip, ReactionDetails } from '@/components/groups/wa/Reactions';
-import MessageInfo from '@/components/groups/wa/MessageInfo';
 import type { WaMessageInfo } from '@/lib/wa-receipts';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
 import type { WaReactor } from '@/lib/wa-reactions';
-import { markStuckDays } from '@/components/groups/wa/stuck-days';
+import { markScrollIntent, markStuckDays, personScrolling } from '@/components/groups/wa/stuck-days';
 import { ContactCards, DocCard, GifView, ImageView, LocationCard, MediaUnavailable, StickerMissing, VideoView, VoicePlayer } from '@/components/groups/wa/MediaParts';
 import { LottieSticker } from '@/components/groups/wa/LottieSticker';
 import { stickerView } from '@/lib/wa-lottie';
@@ -29,19 +30,21 @@ import MediaAlbum from '@/components/groups/wa/MediaAlbum';
 import { groupAlbums } from '@/lib/wa-albums';
 import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/groups/wa/Menu';
 import { orderMessageMenu } from '@/components/groups/wa/message-menu-order';
-import { colorIndex, dayLabel, firstUrl, localDayKey, onlyEmoji } from '@/components/groups/wa/format';
-import { ArrowDown, ArrowLeft, Ban, Bell, CheckCircle, Chevron, ClockIcon, CopyIcon, FolderIcon, Forwarded, InfoIcon, Note, FlagIcon, PinIcon, Plus, Retry, Search as SearchIcon, Smiley, StarIcon, Ticks, Trash, UserPlus } from '@/components/groups/wa/icons';
-import { TEAM_TAB } from '../ThreadTeam';
+import { withMessageMenuIcons } from '@/components/groups/wa/message-menu-icons';
+import { colorIndex, dayLabel, firstUrl, lastSeenText, localDayKey, emojiCount } from '@/components/groups/wa/format';
+import { ArchiveIcon, ArrowDown, ArrowLeft, Ban, Bell, ChatIcon, CheckCircle, Chevron, ClockIcon, CopyIcon, DisplayIcon, Download, FolderIcon, Forwarded, GroupIcon, HeartIcon, InfoIcon, LinkIcon, MuteIcon, Note, FlagIcon, PencilIcon, PinIcon, Plus, ReadIcon, Retry, Search as SearchIcon, Smiley, Sparkle, StarIcon, Ticks, Trash, UnreadIcon, UserPlus, VipIcon } from '@/components/groups/wa/icons';
+import { TEAM_TAB } from '../team-tab';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
-import { ChatSearchPanel, useChatSearchShortcut, type ChatSearchFn } from '@/components/groups/wa/ChatSearch';
+import { ChatSearchPanel, dayBounds, useChatSearchShortcut, type ChatSearchFn, type JumpToDateFn } from '@/components/groups/wa/ChatSearch';
+import { parseDbUtc } from '@/lib/utils';
 import type { MessageHit } from '@/lib/inbox/message-search';
-import TouchMessageMenu from '@/components/groups/wa/TouchMessageMenu';
 import SelectionBar from '@/components/groups/wa/SelectionBar';
+import ChatViewers from '@/components/groups/wa/ChatViewers';
 import PinnedBar from '@/components/groups/wa/PinnedBar';
 import LeftGroupBar from '@/components/groups/wa/LeftGroupBar';
 import { SelectCheck, useMessageSelection } from '@/components/groups/wa/useMessageSelection';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import ReportDialog from '@/components/groups/wa/ReportDialog';
+import DeleteMessageDialog from '@/components/groups/wa/DeleteMessageDialog';
 import { tapClosesKeyboard } from '@/components/groups/wa/keyboard';
 import { api, longWhen } from '../api';
 import { Modal } from '../InboxDialogs';
@@ -53,6 +56,7 @@ import { mentionLabels, replaceMentions } from '@/lib/wa-mentions';
 import type { MentionLabels } from '@/components/groups/wa/RichText';
 import { swipeAndHold } from './gestures';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
+import { signBody, signatureOf } from '@/lib/chat-display';
 import LinkPreview from '@/components/groups/wa/LinkPreview';
 import type { InviteJoin } from '@/components/groups/wa/InviteCard';
 import { inviteLinks } from '@/lib/wa-invite';
@@ -67,16 +71,16 @@ import { quoteHasThumb, quoteKind, type QuoteKind } from '@/lib/wa-quote';
 import { discardInboxText, queuedText, retryInboxText } from './outbox';
 import { isTempId, localPreviews, TEMP_PREFIX } from '@/lib/optimistic-send';
 import UploadRing from '@/components/groups/wa/UploadRing';
-import AttachPreview from '@/components/groups/wa/AttachPreview';
+import { AttachPreview, EmojiPicker, MediaViewer, MessageInfo, preloadChatPanels } from '@/components/groups/wa/lazy-panels';
 import type { AttachMenuHandle } from '@/components/groups/wa/AttachMenu';
-import ContactPicker, { type ContactSource } from '@/components/groups/wa/ContactPicker';
-import PollDialog, { type PollDraft } from '@/components/groups/wa/PollDialog';
-import EventDialog from '@/components/groups/wa/EventDialog';
+import type { ContactSource } from '@/components/groups/wa/ContactPicker';
+import type { PollDraft } from '@/components/groups/wa/PollDialog';
+import { ContactPicker, EventDialog, MuteDialog, PinDialog, PollDialog, ReportDialog, TouchMessageMenu, createSticker, preloadChatDialogs } from '@/components/groups/wa/lazy-dialogs';
+import type { PinDuration } from '@/lib/wa-pins';
 import type { EventDraft } from '@/lib/wa-event';
 import type { WaEventResponse } from '@/lib/wa-event-rsvps';
 import PollCard from '@/components/groups/wa/PollCard';
 import { pollWithVotes } from '@/lib/groups-polls';
-import { createSticker } from '@/components/groups/wa/StickerPanel';
 import { newClientId } from '@/lib/optimistic-send';
 import { filesFrom, hasFiles } from '@/components/groups/wa/attachments';
 import ScheduledList from '../ScheduledList';
@@ -88,8 +92,9 @@ import { forwardedMany } from '@/lib/wa-forward';
 import type { WaMentionPick } from '@/lib/wa-compose-mentions';
 import { mentionAllWord } from '@/lib/wa-mention-all';
 import { groupSenderName } from '@/lib/wa-sender-name';
-import { unseenAfter, type UnreadMark } from '@/lib/wa-unread-mark';
+import { unreadMarkShown, unseenAfter, type UnreadMark } from '@/lib/wa-unread-mark';
 import { useChatCommands } from '@/components/ui/useChatCommands';
+import { inboxThreadUrl } from '@/lib/chat-link';
 
 export interface WaThreadDetail {
   thread: ThreadDto;
@@ -111,18 +116,14 @@ function senderKey(m: MessageDto): string {
   return m.fromMe ? 'me' : m.senderHandle || m.senderName || 'them';
 }
 
-/** "últ. vez hoy a las 14:05" / "ayer" / la fecha. */
 /** Acciones del "/" que viven en el campo de texto y no van en ⌘K. */
 const INBOX_CMDK_SKIP = ['emoji', 'dictate'];
 
+const LAST_SEEN_KEYS = { today: 'lastSeenToday', yesterday: 'lastSeenYesterday', on: 'lastSeenOn' } as const;
+
+/** "últ. vez hoy a las 14:05" / "ayer" / la fecha (lo mismo que Lines, components/groups/wa/format.ts). */
 function lastSeen(iso: string, locale: string, w: ReturnType<typeof useTranslations>): string {
-  const d = new Date(iso);
-  const time = d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
-  const today = new Date();
-  const y = new Date(today.getTime() - 86_400_000);
-  if (d.toDateString() === today.toDateString()) return w('lastSeenToday', { time });
-  if (d.toDateString() === y.toDateString()) return w('lastSeenYesterday', { time });
-  return w('lastSeenOn', { date: d.toLocaleDateString(locale, { day: 'numeric', month: 'short' }), time });
+  return lastSeenText(iso, locale, (key, values) => w(LAST_SEEN_KEYS[key], values));
 }
 
 /**
@@ -168,6 +169,8 @@ const WaConversation = forwardRef<
     /** Respuesta en privado pendiente: si es para este chat, se abre respondiendo al mensaje del grupo. */
     privateReply?: { threadId: string; message: MessageDto; chat: { id: string; title: string } } | null;
     onPrivateReplyUsed?: () => void;
+    /** Recordatorio del chat para la promesa del último mensaje mío (components/groups/wa/PromiseCue.tsx). */
+    onRemind?: (at: string) => Promise<boolean>;
     /** Ir a un mensaje que no está en la pantalla (un fijado viejo): se abre el chat alrededor de él. */
     onJumpToMessage?: (id: string) => void;
     /** El separador "N mensajes sin leer" (lo que estaba sin leer al abrir el chat), como WhatsApp y Lines. */
@@ -183,9 +186,29 @@ const WaConversation = forwardRef<
   const tsheet = useTranslations('groups.wa.contactSheet');
   const gt = useTranslations('groups.thread');
   const router = useRouter();
-  const { style: chatStyle, setStyle: setChatStyle } = useChatStyle();
+  const { style: chatStyle, setStyle: setChatStyle, display: chatDisplay } = useChatStyle();
+  // Firma (Ajustes › Visualización): el pie del archivo programado la lleva, como lo que sale ya.
+  const signature = signatureOf(chatDisplay);
   const locale = useLocale();
   const { thread, messages, scheduled } = detail;
+  // El último mensaje mío del chat, para la promesa con fecha (components/groups/wa/PromiseCue.tsx).
+  const lastMine = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.fromMe) return m.revoked || isTempId(m.id) || !m.body || m.meta?.autoReply ? null : { id: m.id, body: m.body, sentAt: m.sentAt };
+    }
+    return null;
+  }, [messages]);
+  // Lo que te prometieron: el último mensaje del chat 1:1, si es de la otra persona (en un grupo, no: ¿de quién?).
+  const lastTheirs = useMemo(() => {
+    if (thread.kind === 'group') return null;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.meta?.sys) continue;
+      return m.fromMe || m.revoked || !m.body ? null : { id: m.id, body: m.body, sentAt: m.sentAt };
+    }
+    return null;
+  }, [messages, thread.kind]);
   const wa = detail.wa ?? null;
   const group = thread.kind === 'group';
   // Ya no es miembro del grupo (salió o la sacaron): historial de solo lectura, como en WhatsApp.
@@ -240,6 +263,9 @@ const WaConversation = forwardRef<
   const [deletingSel, setDeletingSel] = useState(false);
   // "Reportar" (menú de un mensaje recibido): el mensaje y si está en curso.
   const [reporting, setReporting] = useState<MessageDto | null>(null);
+  // El diálogo de "Borrar" de un mensaje (para mí o, si se puede, para todos), como WhatsApp Web.
+  const [deleteAsk, setDeleteAsk] = useState<{ m: MessageDto; forEveryone: boolean } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [reportBusy, setReportBusy] = useState(false);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const [atBottom, setAtBottom] = useState(true);
@@ -274,6 +300,9 @@ const WaConversation = forwardRef<
   // Menú + de WhatsApp: contacto y encuesta (diálogos compartidos con Lines) y sticker nuevo.
   const [contactOpen, setContactOpen] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
+  const [muteOpen, setMuteOpen] = useState(false);
+  // Fijar un mensaje: el cuadro de cuánto dura (24 horas, 7 o 30 días, como WhatsApp).
+  const [pinAsk, setPinAsk] = useState<MessageDto | null>(null);
   const [eventOpen, setEventOpen] = useState(false);
   /** Encuesta o tarjetas de contacto: '' si salió; si no, el código de error (el diálogo lo muestra). */
   const sendCard = async (card: { poll: PollDraft } | { contacts: Array<{ name: string; phone: string }> } | { event: EventDraft }): Promise<string> => {
@@ -311,6 +340,11 @@ const WaConversation = forwardRef<
   };
   // Al dejar el chat, lo ya guardado que se mandó desde acá suelta su copia local (lo que sigue saliendo la conserva).
   useEffect(() => () => localPreviews.releaseScope(`inbox:${thread.id}`), [thread.id]);
+  // Los paneles que se abren a pedido (components/groups/wa/lazy-panels.tsx) se bajan cuando el navegador queda libre.
+  useEffect(() => {
+    preloadChatPanels();
+    preloadChatDialogs();
+  }, []);
   // El texto que se acaba de mandar aparece ya (burbuja provisoria, ./pending.ts): la conversación va abajo de todo.
   useEffect(() => pendingSends.subscribe((e) => void (e.type === 'add' && e.threadId === thread.id && anchor.toBottom())), [thread.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Presencia: al abrir se suscribe a la del otro; escribiendo y grabando salen cada 4 s como mucho.
@@ -453,7 +487,8 @@ const WaConversation = forwardRef<
 
   // Lo sin leer al abrir (props.unreadMark): el separador va antes del primero y, si lo sin leer no entra entero en
   // pantalla, la conversación arranca ahí (como WhatsApp y Lines). Una vez por chat, y solo si no se movió de abajo.
-  const unreadMark = props.unreadMark ?? null;
+  // Al responder se va, como en WhatsApp: ya los leíste (lib/wa-unread-mark.ts).
+  const unreadMark = unreadMarkShown(props.unreadMark ?? null, messages, (m) => m.fromMe && m.mediaType !== 'system');
   const unreadJumped = useRef('');
   useLayoutEffect(() => {
     const box = scroller.current;
@@ -475,6 +510,15 @@ const WaConversation = forwardRef<
   // El número del botón para ir al final: lo que entró después del último mensaje que se vio abajo de todo.
   const [seenId, setSeenId] = useState('');
   const lastId = messages[messages.length - 1]?.id ?? '';
+  // Respuestas rápidas del campo: el último mensaje sin contar los avisos del grupo; uno borrado o que todavía sale no.
+  const quickLast = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.mediaType === 'system') continue;
+      return isTempId(m.id) || m.revoked ? null : { id: m.id, fromMe: m.fromMe };
+    }
+    return null;
+  }, [messages]);
   useEffect(() => {
     if (atBottom) setSeenId(lastId);
   }, [atBottom, lastId]);
@@ -492,6 +536,8 @@ const WaConversation = forwardRef<
     anchor.capture();
     setAtBottom(isAtBottom(el));
     markStuckDays(el);
+    // Solo mientras la persona desplaza: abrir el chat abajo de todo no la muestra (components/groups/wa/stuck-days.ts).
+    if (!personScrolling(el)) return;
     el.classList.add('is-scrolling');
     if (scrollIdle.current) clearTimeout(scrollIdle.current);
     // Al quedar quieta se vuelve a mirar (una foto que terminó de cargar corre los días sin scroll) y la pegada se va.
@@ -693,6 +739,17 @@ const WaConversation = forwardRef<
   };
 
   const canEdit = (m: MessageDto) => m.fromMe && !m.revoked && !m.mediaType && Date.now() - Date.parse(m.sentAt) < 15 * 60_000;
+  /** Flecha arriba con el campo vacío: el último mensaje propio, si todavía se puede editar (lib/wa-edit-last.ts). */
+  const editLast = () => {
+    if (readOnly) return false;
+    const last = lastOwnEditable(
+      messages,
+      (m) => m.fromMe && m.mediaType !== 'system',
+      (m) => canEdit(m) && !isTempId(m.id),
+    );
+    if (last) startEdit(last);
+    return Boolean(last);
+  };
   const canDeleteAll = (m: MessageDto) => m.fromMe && !m.revoked && Date.now() - Date.parse(m.sentAt) < 60 * 3600_000;
 
   const menuFor = (m: MessageDto): MenuItem[] => {
@@ -711,7 +768,7 @@ const WaConversation = forwardRef<
         items.push({ key: 'retry', label: w('retry'), onSelect: () => retryInboxText(m.id) });
         items.push({ key: 'remove', label: w('removeUnsent'), danger: true, onSelect: () => discardInboxText(m.id) });
       }
-      return items;
+      return withMessageMenuIcons(items);
     }
     const items: MenuItem[] = [];
     // El orden y las rayas, iguales a Lines, los pone orderMessageMenu (components/groups/wa/message-menu-order.ts).
@@ -741,9 +798,9 @@ const WaConversation = forwardRef<
     if (!m.revoked && m.mediaType !== 'system') items.push({ key: 'select', label: gw('select'), onSelect: () => setSelecting(new Set([m.id])) });
     // Reportar lo que mandó otra persona, como WhatsApp (una vez; después queda la banderita).
     if (!m.fromMe && !m.revoked && m.mediaType !== 'system' && !m.meta?.reported) items.push({ key: 'report', label: gw('report.action'), onSelect: () => setReporting(m) });
-    items.push({ key: 'hide', label: w('deleteForMe'), danger: true, onSelect: () => void act(m, { action: 'hide' }) });
-    if (canDeleteAll(m)) items.push({ key: 'deleteAll', label: w('deleteForEveryone'), danger: true, onSelect: () => void act(m, {}, 'DELETE') });
-    return orderMessageMenu(items);
+    // Un solo "Borrar", como WhatsApp Web (y Lines): el diálogo ofrece "Borrar para mí" y, si se puede, "Borrar para todos".
+    items.push({ key: 'delete', label: gw('deleteMessage.action'), danger: true, onSelect: () => setDeleteAsk({ m, forEveryone: canDeleteAll(m) }) });
+    return withMessageMenuIcons(orderMessageMenu(items));
   };
 
   // Selección ("Reenviar" o "Seleccionar" en un mensaje, o toque largo y tocar otros, como WhatsApp): tocar un mensaje lo suma o lo saca.
@@ -766,9 +823,14 @@ const WaConversation = forwardRef<
   };
   // Fijar (hasta 3, como WhatsApp): la franja de arriba del chat. En WhatsApp también si el proveedor puede.
   const pinned = detail.pinned ?? [];
-  const togglePin = async (m: MessageDto) => {
+  // Fijar abre "cuánto dura"; desfijar va directo.
+  const togglePin = async (m: MessageDto, duration?: PinDuration) => {
     const on = !m.pinnedAt;
-    const r = await api<{ inWhatsApp?: boolean }>(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: { action: on ? 'pin' : 'unpin' } });
+    if (on && !duration) {
+      setPinAsk(m);
+      return;
+    }
+    const r = await api<{ inWhatsApp?: boolean }>(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: on ? { action: 'pin', duration } : { action: 'unpin' } });
     if (!r.ok) {
       onError(r.data.error ?? 'generic');
       return;
@@ -910,41 +972,82 @@ const WaConversation = forwardRef<
     [searchThreads],
   );
 
+  /**
+   * Ir a una fecha (el calendario de la búsqueda, como en WhatsApp Web): el primer mensaje de ese día. Se piden los de
+   * antes del día siguiente y, si el día no entra en una página, los anteriores; después se abre la conversación
+   * alrededor de ese mensaje, como un resultado viejo de la búsqueda.
+   */
+  const jumpToDate: JumpToDateFn = async (day, covering) => {
+    const bounds = dayBounds(day);
+    if (!bounds) return 'error';
+    const start = Date.parse(bounds.start);
+    let target: string | null = null;
+    let before = bounds.end;
+    for (let page = 0; page < 6; page++) {
+      const r = await api<{ messages: Array<{ id: string; sentAt: string }>; more: boolean; cursor: string | null }>(`/api/inbox/threads/${thread.id}/messages?before=${encodeURIComponent(before)}`);
+      if (!r.ok) return 'error';
+      const list = r.data.messages ?? [];
+      const inDay = list.filter((m) => parseDbUtc(m.sentAt).getTime() >= start);
+      if (inDay.length) target = inDay[0].id;
+      // El día sigue antes de esta página: se piden los anteriores.
+      if (!r.data.more || !r.data.cursor || inDay.length < list.length) break;
+      before = r.data.cursor;
+    }
+    if (!target) return 'none';
+    const id = target;
+    if (covering) setSearchOpen(false);
+    window.setTimeout(() => jumpTo(id, true, !covering), covering ? 60 : 0);
+    return 'ok';
+  };
+
   const mo = useTranslations('inbox.more');
+  // Con íconos y el mismo orden de ideas que el ⋯ de Lines (ChatThread): chat, estado, IA y herramientas, aspecto.
   const headMenu: MenuItem[] = [
-    { key: 'info', label: group ? w('groupInfo') : w('contactInfo'), onSelect: props.onToggleInfo },
+    { key: 'info', glyph: <InfoIcon size={18} />, label: group ? w('groupInfo') : w('contactInfo'), onSelect: props.onToggleInfo },
     // También en el menú: en el teléfono la lupa no entra en la cabecera.
-    { key: 'search', label: gw('chatSearch.open'), onSelect: () => setSearchOpen(true) },
-    { key: 'followUp', label: t('actions.followUp'), onSelect: () => onAction('followUp') },
-    { key: 'move', label: t('actions.move'), onSelect: () => onAction('move') },
-    { key: 'notes', label: t('actions.notes'), onSelect: openNotes },
-    { key: 'team', label: t('team.open'), onSelect: openTeam },
-    { key: 'rename', label: t('actions.rename'), onSelect: () => setRenaming(thread.title) },
-    { key: 'unread', label: thread.unread ? mo('read') : mo('unread'), divider: true, onSelect: () => onAction('unread') },
-    { key: 'pin', label: thread.pinned ? mo('unpin') : mo('pin'), onSelect: () => onAction('pin') },
-    { key: 'favorite', label: thread.favorite ? mo('unfavorite') : mo('favorite'), onSelect: () => onAction('favorite') },
-    ...(!group && thread.handle ? [{ key: 'vip', label: thread.vip ? mo('unvip') : mo('vip'), onSelect: () => onAction('vip') }] : []),
-    { key: 'archive', label: thread.archived || thread.done ? t('actions.unarchive') : t('actions.archive'), onSelect: () => onAction(thread.archived || thread.done ? 'unarchive' : 'archive') },
-    ...(thread.archived ? [{ key: 'keepArchived', label: thread.keepArchived ? w('keepArchivedOff') : w('keepArchived'), onSelect: () => onAction('keepArchived') }] : []),
-    { key: 'aiDraft', label: mo('aiDraft'), onSelect: () => onAction('aiDraft') },
-    { key: 'fetchMissing', label: w('fetchMissing'), onSelect: () => void refreshMissing.run() },
-    ...(thread.mutedUntil
-      ? [{ key: 'unmute', label: mo('unmute'), onSelect: () => onAction('unmute') }]
-      : [
-          { key: 'mute8h', label: mo('mute8h'), onSelect: () => onAction('mute8h') },
-          { key: 'muteWeek', label: mo('muteWeek'), onSelect: () => onAction('muteWeek') },
-        ]),
-    ...(thread.followUpAt ? [{ key: 'clearFollowUp', label: mo('clearFollowUp'), onSelect: () => onAction('clearFollowUp') }] : []),
-    ...(thread.snoozedUntil ? [{ key: 'unsnooze', label: mo('unsnooze'), onSelect: () => onAction('unsnooze') }] : []),
+    { key: 'search', glyph: <SearchIcon size={18} />, label: gw('chatSearch.open'), onSelect: () => setSearchOpen(true) },
+    {
+      key: 'copyLink',
+      glyph: <LinkIcon size={18} />,
+      label: t('rowMenu.copyLink'),
+      onSelect: () =>
+        void navigator.clipboard?.writeText(inboxThreadUrl(thread.id)).then(
+          () => props.onToast(t('rowMenu.linkCopied')),
+          () => onError('generic'),
+        ),
+    },
+    { key: 'followUp', glyph: <ClockIcon size={18} />, label: t('actions.followUp'), onSelect: () => onAction('followUp') },
+    { key: 'move', glyph: <FolderIcon size={18} />, label: t('actions.move'), onSelect: () => onAction('move') },
+    { key: 'notes', glyph: <Note size={18} />, label: t('actions.notes'), onSelect: openNotes },
+    { key: 'team', glyph: <GroupIcon size={18} />, label: t('team.open'), onSelect: openTeam },
+    { key: 'rename', glyph: <PencilIcon size={18} />, label: t('actions.rename'), onSelect: () => setRenaming(thread.title) },
+    { key: 'unread', glyph: thread.unread ? <ReadIcon size={18} /> : <UnreadIcon size={18} />, label: thread.unread ? mo('read') : mo('unread'), divider: true, onSelect: () => onAction('unread') },
+    { key: 'pin', glyph: <PinIcon size={18} />, label: thread.pinned ? mo('unpin') : mo('pin'), onSelect: () => onAction('pin') },
+    { key: 'favorite', glyph: <HeartIcon size={18} />, label: thread.favorite ? mo('unfavorite') : mo('favorite'), onSelect: () => onAction('favorite') },
+    ...(!group && thread.handle ? [{ key: 'vip', glyph: <VipIcon size={18} />, label: thread.vip ? mo('unvip') : mo('vip'), onSelect: () => onAction('vip') }] : []),
+    // Silenciar: un ítem que abre el diálogo de duración (8 horas, una semana, siempre), como Lines y WhatsApp; antes eran
+    // tres ítems sueltos que alargaban el menú hasta el borde de la ventana.
+    thread.mutedUntil
+      ? { key: 'unmute', glyph: <Bell size={18} />, label: mo('unmute'), onSelect: () => onAction('unmute') }
+      : { key: 'mute', glyph: <MuteIcon size={18} />, label: t('rowMenu.mute'), onSelect: () => setMuteOpen(true) },
+    { key: 'archive', glyph: <ArchiveIcon size={18} />, label: thread.archived || thread.done ? t('actions.unarchive') : t('actions.archive'), onSelect: () => onAction(thread.archived || thread.done ? 'unarchive' : 'archive') },
+    ...(thread.archived ? [{ key: 'keepArchived', glyph: <ArchiveIcon size={18} />, label: thread.keepArchived ? w('keepArchivedOff') : w('keepArchived'), onSelect: () => onAction('keepArchived') }] : []),
+    ...(thread.followUpAt ? [{ key: 'clearFollowUp', glyph: <ClockIcon size={18} />, label: mo('clearFollowUp'), onSelect: () => onAction('clearFollowUp') }] : []),
+    ...(thread.snoozedUntil ? [{ key: 'unsnooze', glyph: <ClockIcon size={18} />, label: mo('unsnooze'), onSelect: () => onAction('unsnooze') }] : []),
+    { key: 'aiDraft', glyph: <Sparkle size={18} />, label: mo('aiDraft'), divider: true, onSelect: () => onAction('aiDraft') },
+    { key: 'fetchMissing', glyph: <Retry size={18} />, label: w('fetchMissing'), onSelect: () => void refreshMissing.run() },
+    // Exportar chat, como en WhatsApp: un .txt con todo el chat (lib/chat-export-text.ts).
+    { key: 'export', glyph: <Download size={18} />, label: w('exportChat'), onSelect: () => window.location.assign(`/api/inbox/threads/${encodeURIComponent(thread.id)}/messages?export=txt&${exportQuery(locale)}`) },
     {
       key: 'chatStyle',
+      glyph: <ChatIcon size={18} />,
       label: chatStyle === 'whatsapp' ? w('styleUseZerosoft') : w('styleUseWhatsapp'),
       divider: true,
       onSelect: () => void setChatStyle(chatStyle === 'whatsapp' ? 'zerosoft' : 'whatsapp').then((ok) => !ok && onError('generic')),
     },
     // Visualización (texto, fotos, lista, fondo): vale para Inbox y Lines; abre Ajustes en esa sección.
-    { key: 'display', label: w('display.title'), onSelect: () => router.push('/app/inbox/settings#chat-display') },
-    { key: 'delete', label: mo('delete'), divider: true, onSelect: () => onAction('delete') },
+    { key: 'display', glyph: <DisplayIcon size={18} />, label: w('display.title'), onSelect: () => router.push('/app/inbox/settings#chat-display') },
+    { key: 'delete', glyph: <Trash size={18} />, label: mo('delete'), divider: true, onSelect: () => onAction('delete') },
   ];
 
   // El mismo chat en varias cuentas (thread.lines): cada mensaje sabe por cuál entró o salió (MessageDto.threadId). La
@@ -1022,7 +1125,7 @@ const WaConversation = forwardRef<
     const meta = m.meta ?? {};
     const kind = m.mediaType;
     const sticker = kind === 'sticker';
-    const bigEmoji = !kind && !m.reply && !m.revoked && !meta.location && !meta.contacts && !meta.waEvent && onlyEmoji(m.body);
+    const bigEmoji = !kind && !m.reply && !m.revoked && !meta.location && !meta.contacts && !meta.waEvent ? emojiCount(m.body) : 0;
     const groupIn = group && !m.fromMe;
     // Como WhatsApp Web: el nombre agendado tal cual; si no, el de perfil con "~" adelante (lib/wa-sender-name.ts).
     const sender = groupIn ? groupSenderName(participantBy.get(m.senderHandle), m.senderName || '') : null;
@@ -1062,6 +1165,8 @@ const WaConversation = forwardRef<
         data-status={m.fromMe ? m.status : undefined}
         data-unsent={isTempId(m.id) ? 'true' : undefined}
         data-line={lineNames.size > 1 ? lineOf(m) : undefined}
+        // El mensaje al que llevó el link (?m=): el resaltado se va a los 3 s, esta marca queda mientras el chat esté abierto ahí.
+        data-focus-target={detail.focus && has(detail.focus) ? 'true' : undefined}
         className={`gr-msg gr-msg-${dir}${m.revoked ? ' is-deleted' : ''}${cont ? ' is-cont' : ' has-tail'}${bigEmoji || sticker ? ' is-bare' : ''}${reactions.length ? ' has-reactions' : ''}${groupIn ? ' has-avatar' : ''}${has(flash) ? ' is-target' : ''}${has(hitId) ? ' ib-msg-hit' : ''}${selected ? ' is-selected' : ''}${selecting && !canPickMsg(m, selection.forwardOnly) ? ' is-unpickable' : ''}`}
         onContextMenu={(e) => {
           // Un enlace guarda su menú del navegador; el de una burbuja que todavía no salió (la copia local de un
@@ -1111,6 +1216,12 @@ const WaConversation = forwardRef<
                 </span>
               )}
               {m.senderHandle && author !== formatPhone(m.senderHandle) && <span className="wa-phone">{formatPhone(m.senderHandle)}</span>}
+            </p>
+          )}
+          {/* El mensaje automático del número (lib/inbox/wa-auto-replies.ts): no lo escribió la persona. */}
+          {m.fromMe && m.meta?.autoReply && !hidden && (
+            <p className="gr-forwarded wa-auto-tag" data-testid="wa-auto-tag" data-kind={m.meta.autoReply}>
+              {w(m.meta.autoReply === 'away' ? 'autoReplies.tagAway' : 'autoReplies.tagGreeting')}
             </p>
           )}
           {m.forwarded && !hidden && (
@@ -1260,7 +1371,7 @@ const WaConversation = forwardRef<
             />
           )}
           {caption && !hidden && !(meta.location && body === [meta.location.name, meta.location.address].filter(Boolean).join(' · ')) && !(meta.contacts && body === meta.contacts.map((c) => c.name).join(', ')) && (
-            <p className={`gr-pre wa-text${bigEmoji ? ' is-emoji' : ''}${editing?.id === m.id ? ' is-editing' : ''}`} dir="auto">
+            <p className={`gr-pre wa-text${bigEmoji ? ` is-emoji is-emoji-${bigEmoji}` : ''}${editing?.id === m.id ? ' is-editing' : ''}`} dir="auto">
               <LongText text={body} mentions={mentionsFor(m)} label={w('readMore')} />
               <span className="wa-spacer" aria-hidden="true" style={{ width: `${spacer}px` }} />
             </p>
@@ -1453,7 +1564,7 @@ const WaConversation = forwardRef<
           >
             <SearchIcon size={20} />
           </button>
-          <MessageMenu label={t('actions.more')} items={headMenu} className="wa-icon-btn" />
+          <MessageMenu label={t('actions.more')} items={headMenu} className="wa-icon-btn" hang />
         </div>
       </header>
       {searchOpen && (
@@ -1466,6 +1577,7 @@ const WaConversation = forwardRef<
             if (covering) setSearchOpen(false);
             window.setTimeout(() => jumpTo(h.id, true, !covering), covering ? 60 : 0);
           }}
+          onJumpToDate={jumpToDate}
           onClose={() => setSearchOpen(false)}
         />
       )}
@@ -1485,7 +1597,7 @@ const WaConversation = forwardRef<
       )}
       <RefreshMissingBar state={refreshMissing.state} count={refreshMissing.count} onRetry={() => void refreshMissing.run()} onDismiss={refreshMissing.dismiss} />
       <div className="wa-scroll">
-        <div className={`gr-messages wa-messages${selecting ? ' is-selecting' : ''}`} ref={scroller} onScroll={onScroll} onClick={tapClosesKeyboard} tabIndex={-1}>
+        <div className={`gr-messages wa-messages${selecting ? ' is-selecting' : ''}`} ref={scroller} onScroll={onScroll} onWheel={markScrollIntent} onTouchMove={markScrollIntent} onPointerDown={markScrollIntent} onKeyDown={markScrollIntent} onClick={tapClosesKeyboard} tabIndex={-1}>
           {detail.more && (
             <div className="wa-older">
               <button type="button" className="btn btn-sm" onClick={() => void props.loadOlder()}>
@@ -1530,6 +1642,8 @@ const WaConversation = forwardRef<
         )}
       </div>
       <ScheduledList thread={thread} scheduled={scheduled} connected={connected} onChange={props.onScheduledChange} onError={onError} />
+      {/* Un hilo compartido con el equipo: quién más lo tiene abierto o está respondiendo (detección de colisiones). */}
+      <ChatViewers target={{ app: 'inbox', threadId: thread.id }} input={() => document.querySelector<HTMLTextAreaElement>('.ib-wa-thread [data-testid="composer-input"]')} />
       {selecting ? (
         <div className="wa-composer ib-wa-composer">
           <SelectionBar
@@ -1583,17 +1697,23 @@ const WaConversation = forwardRef<
           snippets={props.snippets}
           disabled={!connected}
           paused={props.paused}
+          onEditLast={editLast}
           banner={banner}
           above={
-            !editing && sameLines.length > 1 ? (
-              <ReplyFromSelect
-                lines={sameLines}
-                value={replyLine}
-                onChange={(id) => setPickedFrom({ chat: thread.id, line: id })}
-                label={w('replyFrom')}
-                unavailable={w('lineUnavailable')}
-              />
-            ) : null
+            <>
+              {props.onRemind && !readOnly && (
+                <PromiseCue message={lastMine} theirs={lastTheirs} hidden={!!editing || !!selecting || !!thread.followUpAt} onRemind={(at) => props.onRemind!(at)} />
+              )}
+              {!editing && sameLines.length > 1 ? (
+                <ReplyFromSelect
+                  lines={sameLines}
+                  value={replyLine}
+                  onChange={(id) => setPickedFrom({ chat: thread.id, line: id })}
+                  label={w('replyFrom')}
+                  unavailable={w('lineUnavailable')}
+                />
+              ) : null}
+            </>
           }
           editing={editing}
           replyToId={replyTo?.id ?? null}
@@ -1615,6 +1735,7 @@ const WaConversation = forwardRef<
           mentionAll={mentionAllOpt}
           onTyping={() => presence('composing')}
           commands={slashCommands}
+          quickLast={quickLast}
           onCancelBanner={() => {
             setEditing(null);
             setReplyTo(null);
@@ -1651,7 +1772,7 @@ const WaConversation = forwardRef<
                   // Un archivo, con su pie (y sus menciones en un grupo): se programa como el primer mensaje.
                   const it = tray.items.length === 1 ? tray.items[0] : null;
                   if (!it) return;
-                  props.onSendLater((it.caption ?? '').trim(), it.captionOut?.picks ?? [], { file: it.file, onScheduled: tray.clear });
+                  props.onSendLater(signBody((it.caption ?? '').trim(), signature), it.captionOut?.picks ?? [], { file: it.file, onScheduled: tray.clear });
                 }
           }
         />
@@ -1682,6 +1803,23 @@ const WaConversation = forwardRef<
         onSend={(event) => saveEventEdit({ event })}
         onCancelEvent={() => saveEventEdit({ cancel: true })}
         errorText={(code) => (t.has(`errors.${code}`) ? t(`errors.${code}`) : null)}
+      />
+      <PinDialog
+        open={!!pinAsk}
+        onConfirm={(duration) => {
+          const m = pinAsk;
+          setPinAsk(null);
+          if (m) void togglePin(m, duration);
+        }}
+        onCancel={() => setPinAsk(null)}
+      />
+      <MuteDialog
+        open={muteOpen}
+        onConfirm={(choice) => {
+          setMuteOpen(false);
+          onAction(choice === '8h' ? 'mute8h' : choice === 'week' ? 'muteWeek' : 'muteAlways');
+        }}
+        onCancel={() => setMuteOpen(false)}
       />
       <PollDialog
         open={pollOpen}
@@ -1783,6 +1921,27 @@ const WaConversation = forwardRef<
         busy={reportBusy}
         onConfirm={(opts) => void confirmReport(opts)}
         onCancel={() => setReporting(null)}
+      />
+      <DeleteMessageDialog
+        open={!!deleteAsk}
+        forMe
+        forEveryone={!!deleteAsk?.forEveryone}
+        busy={deleteBusy}
+        onForMe={() => {
+          const m = deleteAsk?.m;
+          setDeleteAsk(null);
+          if (m) void act(m, { action: 'hide' });
+        }}
+        onForEveryone={() => {
+          const m = deleteAsk?.m;
+          if (!m) return;
+          setDeleteBusy(true);
+          void act(m, {}, 'DELETE').finally(() => {
+            setDeleteBusy(false);
+            setDeleteAsk(null);
+          });
+        }}
+        onCancel={() => setDeleteAsk(null)}
       />
       <ConfirmDialog
         open={deletingSel && !!selecting}

@@ -40,6 +40,8 @@ export default defineConfig({
   // qué test estaba corriendo.
   reporter: process.env.CI ? [['list'], ['json', { outputFile: `e2e-results/results-${process.env.E2E_SHARD ?? '0'}.json` }]] : 'list',
   workers: 1,
+  // Antes de los tests, con el servidor ya arriba: apaga lo que tapa clics entre specs (tests/e2e/global-setup.ts).
+  globalSetup: './tests/e2e/global-setup.ts',
   // Inestables en cuarentena (tests/e2e/quarantine.json): en CI corren en un job aparte que no bloquea.
   ...quarantineFilter(),
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure' },
@@ -55,6 +57,8 @@ export default defineConfig({
       // Tope de memoria de next dev: 3072 MB, o E2E_DEV_HEAP_MB si es un número razonable (tests/e2e/dev-heap.ts).
       ...(E2E_DEV ? { E2E_DEV_SERVER: '1', NODE_OPTIONS: `--max-old-space-size=${e2eDevHeapMb(process.env.E2E_DEV_HEAP_MB)}` } : {}),
       DEMO_MODE: 'true',
+      // Espacio personal (lib/personal-space.ts): los specs de siempre lo usan; los del espacio oculto lo apagan con la cookie zs_e2e_personal_space=off.
+      PERSONAL_SPACE_ENABLED: '1',
       ZEROSOFT_LICENSE_PUBLIC_KEY: eeKeys.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
       ZEROSOFT_LICENSE_KEY: eeLicense,
       // SSO SAML: los dominios de ejemplo (.test, .example) cuentan como probados por DNS (ee/saml/config.ts).
@@ -74,6 +78,9 @@ export default defineConfig({
       // Las cuentas de prueba abren las apps "Próximamente" (chat, agents, robots, design, shop, social, hiring, books) para que sus
       // suites sigan probándolas; apps-coming-soon.spec usa cuentas @soon-e2e.io, que no (lib/workspace-apps.ts, solo CI y tests).
       E2E_COMING_SOON_OPEN: '1',
+      // Límites de email a personas de afuera (lib/outbound-guard.ts): en el e2e solo para las cuentas de este dominio, así
+      // las demás suites mandan sin tope desde workspaces recién creados (sign-outbound.spec.ts los prueba).
+      E2E_OUTBOUND_GUARD_DOMAIN: '@outbound-e2e.io',
       // Sin AI real: .env.local puede traer un VERCEL_OIDC_TOKEN y el resultado
       // dependería de la máquina (y de los créditos del Gateway).
       // Import de CRM contra el proveedor falso (lib/crm-import-fake.ts, token "fake").
@@ -156,9 +163,10 @@ export default defineConfig({
       IMPORT_JIRA_API_URL: `http://127.0.0.1:${PORT + 1}/jira`,
       IMPORT_ASANA_API_URL: `http://127.0.0.1:${PORT + 1}/asana`,
       IMPORT_SHORTCUT_API_URL: `http://127.0.0.1:${PORT + 1}/shortcut`,
-      // Track: Slack, GitHub App y Sentry/Zendesk/Intercom sin salir a internet
-      // (lib/track-slack.ts, lib/track-github-app.ts, lib/track-support.ts).
+      // Track: Slack, Microsoft Teams, GitHub App y Sentry/Zendesk/Intercom sin salir a internet
+      // (lib/track-slack.ts, lib/track-msteams.ts, lib/track-github-app.ts, lib/track-support.ts).
       SLACK_FAKE: '1',
+      TRACK_MSTEAMS_FAKE: '1',
       GITHUB_APP_FAKE: '1',
       TRACK_SUPPORT_FAKE: '1',
       // Bookmarks de Docs sin salir a internet (lib/docs-unfurl.ts arma un HTML fijo por dominio).

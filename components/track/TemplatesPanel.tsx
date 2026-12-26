@@ -8,6 +8,8 @@ import type { ProjectMember } from '@/lib/track-data';
 import IssuePresetFields, { presetLabels, savedLabelList, type IssuePreset } from './IssuePresetFields';
 import FormFieldsEditor, { fromDraftFields, toDraftFields, type DraftFormField } from './FormFieldsEditor';
 import { parseFormFields } from '@/lib/track-forms';
+import { parseTemplateSubIssues } from '@/lib/track-template-sub-issues';
+import TemplateSubIssuesEditor, { fromDraftSubIssues, toDraftSubIssues, type DraftSubIssue } from './TemplateSubIssuesEditor';
 import { Link } from '@/i18n/navigation';
 import { pushNotice } from './trackUndo';
 
@@ -115,6 +117,11 @@ export default function TemplatesPanel({ projectId, templates, statuses, members
                       {t('forms.kind', { count: parseFormFields(tpl.fields).length })}
                     </span>
                   )}
+                  {parseTemplateSubIssues(tpl.sub_issues).length > 0 && (
+                    <span className="track-cycle-dates" data-testid="track-template-sub-count">
+                      {t('templates.subIssueCount', { count: parseTemplateSubIssues(tpl.sub_issues).length })}
+                    </span>
+                  )}
                   {tpl.title && <span className="track-cycle-dates">{tpl.title}</span>}
                 </div>
                 {deleting === tpl.id ? (
@@ -191,6 +198,7 @@ function TemplateForm({
   const [isDefault, setIsDefault] = useState(template?.is_default === 1);
   const [formFields, setFormFields] = useState<DraftFormField[]>(() => toDraftFields(parseFormFields(template?.fields)));
   const isForm = formFields.some((f) => f.label.trim());
+  const [subIssues, setSubIssues] = useState<DraftSubIssue[]>(() => toDraftSubIssues(parseTemplateSubIssues(template?.sub_issues)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const prefix = template ? `tpl-${template.id}` : 'tpl-new';
@@ -214,6 +222,8 @@ function TemplateForm({
         labels: preset.labels,
         isDefault: isDefault && !isForm,
         fields: fromDraftFields(formFields),
+        // Un formulario crea un pedido en triage: sin sub-issues.
+        subIssues: isForm ? [] : fromDraftSubIssues(subIssues),
       }),
     }).catch(() => null);
     setBusy(false);
@@ -301,6 +311,7 @@ function TemplateForm({
           onChange={(e) => setEstimate(e.target.value)}
         />
       </div>
+      {!isForm && <TemplateSubIssuesEditor idPrefix={prefix} value={subIssues} onChange={setSubIssues} members={members} />}
       <FormFieldsEditor idPrefix={prefix} value={formFields} onChange={setFormFields} />
       {!isForm && (
         <label className="ui-check">

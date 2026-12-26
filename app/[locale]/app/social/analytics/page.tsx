@@ -7,6 +7,7 @@ import { periodChoice, periodParams } from '@/lib/analytics-kit/period';
 import { viewerTz } from '@/lib/analytics-kit/server';
 import { AnalyticsPage, analyticsFmt, hourLabel, queryString, weekdays } from '@/components/analytics-kit/kit';
 import SocialAnalyticsView from '@/components/social/AnalyticsView';
+import ReportsButton from '@/components/social/ReportsDialog';
 import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
 import '@/styles/analytics-kit.css';
@@ -83,6 +84,7 @@ export default async function SocialAnalyticsPage(props: { params: Promise<{ loc
       periodHref={(days) => href({ days: days === 30 ? undefined : String(days), from: undefined, to: undefined })}
       formAction={`/${locale}${base}`}
       exportHref={csv}
+      headActions={<ReportsButton />}
       filters={
         accounts.length > 1 ? (
           <label className="ui-field">

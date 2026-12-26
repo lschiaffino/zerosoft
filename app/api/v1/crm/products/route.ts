@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireApiUser, apiError } from '@/lib/api-auth';
 import { createProduct, listProducts } from '@/lib/crm-products';
 import { productCreateSchema } from '@/lib/crm-schema';
-import { apiAdminOnly, cleanRow, pageParams, zodErrorCode } from '@/lib/crm-http';
+import { CrmRefError, apiAdminOnly, catchRef, cleanRow, pageParams, zodErrorCode } from '@/lib/crm-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -18,6 +18,7 @@ export async function GET(req: NextRequest) {
   const { rows, total } = await listProducts(auth.user.id, {
     q: sp.get('q') ?? undefined,
     active,
+    folder: sp.get('folder') || undefined,
     page,
     pageSize,
   });
@@ -34,6 +35,7 @@ export async function POST(req: NextRequest) {
   const parsed = productCreateSchema.safeParse(body);
   if (!parsed.success) return apiError(400, zodErrorCode(parsed.error), 'The request body is not valid.');
 
-  const product = await createProduct(auth.user.id, parsed.data);
+  const product = await catchRef(createProduct(auth.user.id, parsed.data));
+  if (product instanceof CrmRefError) return apiError(400, product.code, 'The product folder does not exist.');
   return NextResponse.json(cleanRow(product), { status: 201 });
 }

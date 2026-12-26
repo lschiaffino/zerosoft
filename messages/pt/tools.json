@@ -616,6 +616,32 @@
       "metaDescription": "Receba ideias de nomes para sua empresa com AI: nomes curtos e fáceis de lembrar, com slogan e sugestões de domínio.",
       "title": "Gerador de nomes de empresa",
       "sub": "Conte o que você faz e escolha um estilo. Receba dez nomes curtos e fáceis de lembrar, cada um com um slogan e uma ideia de domínio.",
+      "guide": {
+        "title": "Como escolher o nome da sua empresa",
+        "intro": "O gerador traz ideias em segundos. Escolher uma leva um pouco mais. Estes são os cinco passos que valem a pena antes de imprimir cartões ou pagar um domínio.",
+        "steps": [
+          {
+            "h": "Comece pelo que você faz e para quem",
+            "p": "Escreva em uma linha o que você vende e para quem. Um nome descritivo, como “Padaria do Bairro”, se explica sozinho, mas é difícil de registrar como marca. Um nome inventado é mais fácil de registrar e leva mais tempo para as pessoas ligarem ao seu ramo. Escolha conforme o quanto você pode investir para torná-lo conhecido."
+          },
+          {
+            "h": "Diga em voz alta",
+            "p": "Se você precisa soletrar pelo telefone, vai perder gente que não encontra. Diga para três pessoas e peça que escrevam. Evite números, hífens e letras duplas que confundem, e confira se não significa algo estranho em outro idioma se você pensa em vender fora."
+          },
+          {
+            "h": "Procure o domínio e o usuário nas redes",
+            "p": "Veja se o .com.br ou o .com está livre, e o usuário na rede onde você vai vender. Se o exato já tem dono, tente somar uma palavra (a cidade, o ramo ou um verbo) antes de descartar o nome."
+          },
+          {
+            "h": "Consulte as marcas registradas",
+            "p": "Domínio livre não quer dizer marca livre. Pesquise o nome no INPI (no Brasil) ou no escritório de marcas do seu país, dentro da classe da sua atividade, e registre se você vai investir nele."
+          },
+          {
+            "h": "Pense em onde quer estar daqui a cinco anos",
+            "p": "Um nome preso a um produto ou a um bairro limita você se crescer. Se hoje você vende bolos, mas amanhã quer abrir um café, um nome mais amplo evita trocar de marca."
+          }
+        ]
+      },
       "ctaTitle": "Já tem um nome? Crie os links",
       "ctaBody": "Conecte seu domínio ao zerosoft Link e crie links curtos com sua marca, QR codes e métricas de cliques.",
       "faq": [

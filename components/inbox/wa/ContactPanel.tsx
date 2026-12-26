@@ -1,11 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { MUTE_ALWAYS, isMutedForever } from '@/lib/mute';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ThreadDto, WaDetailsDto } from '@/lib/inbox/types';
 import Avatar from '@/components/groups/wa/Avatar';
 import RichText from '@/components/groups/wa/RichText';
-import MediaViewer from '@/components/groups/wa/MediaViewer';
+import { MediaViewer } from '@/components/groups/wa/lazy-panels';
 import DetailsTabs from '@/components/groups/wa/DetailsTabs';
 import SharedMedia from '@/components/groups/wa/SharedMedia';
 import type { SheetSharedItem } from '@/components/groups/wa/ContactSheet';
@@ -19,6 +20,7 @@ import type { CreateResult } from '@/components/groups/wa/ChatAiProposals';
 import { api, longWhen } from '../api';
 import { chatName, formatPhone } from './util';
 import PhoneCopy from '@/components/groups/wa/PhoneCopy';
+import ChatToneSelect from '@/components/groups/wa/ChatToneSelect';
 import { useInboxPersonSheet } from './person-sheet';
 import InboxHubspotCard from './InboxHubspotCard';
 import InboxCrm from './InboxCrm';
@@ -121,6 +123,21 @@ export default function ContactPanel({
   const [muteOpen, setMuteOpen] = useState(false);
   // Un participante abre su ficha (como en WhatsApp), con Mensaje para ir a su chat 1:1.
   const personSheet = useInboxPersonSheet(thread.id, { onOpenThread, onStartChat: async (phone) => onStartChat(phone), onError, onToast, onChanged });
+
+  // Los grupos en común de un 1:1: aparte de abrir el chat (recorren la info de cada grupo de la cuenta), recién
+  // cuando se ve el panel. Mientras llegan, la tarjeta no está (como antes sin grupos en común).
+  const [common, setCommon] = useState<NonNullable<WaDetailsDto['commonGroups']>>([]);
+  useEffect(() => {
+    setCommon([]);
+    if (group || thread.channel !== 'whatsapp') return;
+    let alive = true;
+    void api<{ commonGroups: NonNullable<WaDetailsDto['commonGroups']> }>(`/api/inbox/threads/${thread.id}/wa?part=common`).then((r) => {
+      if (alive && r.ok) setCommon(r.data.commonGroups);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [thread.id, thread.channel, group]);
 
   // Lo compartido y los destacados, para la pestaña Archivos (components/groups/wa/SharedMedia.tsx).
   const loadShared = useCallback(
@@ -343,11 +360,11 @@ export default function ContactPanel({
 
 
                   {!group && (
-          (wa?.commonGroups?.length ?? 0) > 0 && (
-            <section className="ib-wa-card">
-              <h3 className="ib-wa-card-title">{w('commonGroups', { n: wa!.commonGroups!.length })}</h3>
+          common.length > 0 && (
+            <section className="ib-wa-card" data-testid="ib-common-groups">
+              <h3 className="ib-wa-card-title">{w('commonGroups', { n: common.length })}</h3>
               <ul className="ib-wa-rows">
-                {wa!.commonGroups!.map((g) => (
+                {common.map((g) => (
                   <li key={g.id}>
                     <button type="button" className="ib-wa-row" onClick={() => onOpenThread(g.id)}>
                       <Avatar name={g.title || w('group')} kind="group" src={g.avatar || undefined} seed={g.id} size={40} />
@@ -366,12 +383,13 @@ export default function ContactPanel({
             type="button"
             className="ib-wa-row ib-wa-action"
             aria-expanded={muted ? undefined : muteOpen}
+            data-testid="ib-mute-row"
             onClick={() => (muted ? onMute(null) : setMuteOpen((v) => !v))}
           >
             <MuteIcon size={20} />
             <span className="ib-wa-row-main">
               <span className="ib-wa-row-name">{muted ? w('unmuteNotifications') : w('muteNotifications')}</span>
-              {muted && thread.mutedUntil && <span className="ib-wa-muted">{w('mutedUntil', { when: longWhen(thread.mutedUntil, locale) })}</span>}
+              {muted && thread.mutedUntil && !isMutedForever(thread.mutedUntil) && <span className="ib-wa-muted" data-testid="ib-muted-until">{w('mutedUntil', { when: longWhen(thread.mutedUntil, locale) })}</span>}
             </span>
           </button>
           {onKeepArchived && (
@@ -392,7 +410,7 @@ export default function ContactPanel({
                 [
                   ['mute8h', 8 * 3600_000],
                   ['muteWeek', 7 * 86_400_000],
-                  ['muteAlways', 1000 * 86_400_000],
+                  ['muteAlways', 0],
                 ] as const
               ).map(([key, ms], i) => (
                 <button
@@ -402,7 +420,8 @@ export default function ContactPanel({
                   autoFocus={i === 0}
                   onClick={() => {
                     setMuteOpen(false);
-                    onMute(new Date(Date.now() + ms).toISOString());
+                    // "Siempre" es la misma fecha que en Lines (lib/mute.ts): sin "hasta" debajo.
+                    onMute(ms ? new Date(Date.now() + ms).toISOString() : MUTE_ALWAYS);
                   }}
                 >
                   {w(key)}
@@ -410,6 +429,8 @@ export default function ContactPanel({
               ))}
             </div>
           )}
+          {/* El correo no suena (components/inbox/InboxApp.tsx → useMessageCue): el tono es solo de WhatsApp. */}
+          {thread.channel === 'whatsapp' && <ChatToneSelect chatId={thread.id} muted={muted} variant="inbox" />}
           {group &&
             thread.channel === 'whatsapp' &&
             (thread.leftAt ? (

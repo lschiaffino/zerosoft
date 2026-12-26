@@ -14,6 +14,7 @@ import { assertRefs, CrmRefError } from './crm-refs';
 import { filterByScope, ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { deleteFieldPermissions } from './crm-field-perms';
 import { coerceCustomFieldValue } from './crm-custom-fields';
+import { purgeObjectTrash, trashRecords } from './crm-trash';
 
 export const OBJECT_LINK_ENTITIES = ['contact', 'company', 'deal'] as const;
 export type ObjectLinkEntity = (typeof OBJECT_LINK_ENTITIES)[number];
@@ -142,6 +143,10 @@ export async function deleteObject(workspaceId: string, id: string, db: Db = get
     .all(workspaceId, objectEntity(id))) as Array<{ id: string }>;
   await deleteFieldPermissions(workspaceId, fields.map((f) => f.id), db);
   await db.prepare('DELETE FROM crm_custom_fields WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
+  // Y sus propiedades archivadas (lib/crm-property-archive.ts): sin objeto no hay dónde restaurarlas.
+  await db.prepare('DELETE FROM crm_custom_fields_archived WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
+  // Sus registros en la papelera se descartan: sin objeto no tienen dónde volver.
+  await purgeObjectTrash(workspaceId, id, db);
   // La ficha configurada para el objeto (Ajustes › Datos › Ficha de registro) se va con él.
   await db.prepare('DELETE FROM crm_record_layouts WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
   await db
@@ -182,12 +187,7 @@ const RECORD_ORDER: Record<NonNullable<RecordFilter['sort']>, string> = {
   name_desc: 'r.name COLLATE NOCASE DESC, r.id',
 };
 
-export async function listRecords(
-  workspaceId: string,
-  objectId: string,
-  f: RecordFilter = {},
-  db: Db = getDb(),
-): Promise<{ rows: RecordListRow[]; total: number }> {
+function recordWhere(workspaceId: string, objectId: string, f: RecordFilter): { w: string; args: Array<string | number> } {
   const where: string[] = ['r.user_id = ?', 'r.object_id = ?'];
   const args: Array<string | number> = [workspaceId, objectId];
   if (f.q) {
@@ -204,7 +204,16 @@ export async function listRecords(
     where.push(scope.sql);
     args.push(...scope.args);
   }
-  const w = where.join(' AND ');
+  return { w: where.join(' AND '), args };
+}
+
+export async function listRecords(
+  workspaceId: string,
+  objectId: string,
+  f: RecordFilter = {},
+  db: Db = getDb(),
+): Promise<{ rows: RecordListRow[]; total: number }> {
+  const { w, args } = recordWhere(workspaceId, objectId, f);
   const total = ((await db.prepare(`SELECT COUNT(*) AS n FROM crm_object_records r WHERE ${w}`).get(...args)) as { n: number }).n;
   const pageSize = Math.min(Math.max(f.pageSize ?? 25, 1), 100);
   const pages = Math.max(Math.ceil(total / pageSize), 1);
@@ -217,6 +226,36 @@ export async function listRecords(
     )
     .all(...args, pageSize, (page - 1) * pageSize)) as RecordListRow[];
   return { rows, total };
+}
+
+/**
+ * "Exportar la vista" del listado de un objeto: los registros que la persona ve con la búsqueda, el owner, el
+ * filtro avanzado y el orden del listado, hasta `cap`, y cuántos son en total (puede pasar el tope).
+ */
+export async function listRecordsView(
+  workspaceId: string,
+  objectId: string,
+  f: Omit<RecordFilter, 'page' | 'pageSize'>,
+  cap: number,
+  db: Db = getDb(),
+): Promise<{ rows: CrmObjectRecordRow[]; total: number }> {
+  const { w, args } = recordWhere(workspaceId, objectId, f);
+  const total = ((await db.prepare(`SELECT COUNT(*) AS n FROM crm_object_records r WHERE ${w}`).get(...args)) as { n: number }).n;
+  const rows = (await db
+    .prepare(`SELECT r.* FROM crm_object_records r WHERE ${w} ORDER BY ${RECORD_ORDER[f.sort ?? 'newest'] ?? RECORD_ORDER.newest} LIMIT ?`)
+    .all(...args, cap)) as CrmObjectRecordRow[];
+  return { rows, total };
+}
+
+/** Todos los registros del objeto que la persona ve, para el export (lib/crm-export-records.ts). */
+export async function listRecordsForExport(workspaceId: string, objectId: string, ownerScope: OwnerScope | undefined, db: Db = getDb()): Promise<CrmObjectRecordRow[]> {
+  const scope = ownerScopeSql('r', ownerScope);
+  return (await db
+    .prepare(
+      `SELECT r.* FROM crm_object_records r WHERE r.user_id = ? AND r.object_id = ?${scope.sql ? ` AND ${scope.sql}` : ''}
+       ORDER BY ${RECORD_ORDER.newest}`,
+    )
+    .all(workspaceId, objectId, ...scope.args)) as CrmObjectRecordRow[];
 }
 
 export async function getRecord(workspaceId: string, id: string, db: Db = getDb()): Promise<CrmObjectRecordRow | null> {
@@ -296,11 +335,11 @@ export async function updateRecord(
   return getRecord(workspaceId, id, db);
 }
 
-export async function deleteRecord(workspaceId: string, id: string, db: Db = getDb()): Promise<boolean> {
+/** Manda el registro a la papelera (lib/crm-trash.ts) con sus vínculos y actividades. */
+export async function deleteRecord(workspaceId: string, id: string, db: Db = getDb(), actorEmail = ''): Promise<boolean> {
   const existing = await getRecord(workspaceId, id, db);
   if (!existing) return false;
-  await db.prepare('DELETE FROM crm_activities WHERE user_id = ? AND object_record_id = ?').run(workspaceId, id);
-  await db.prepare('DELETE FROM crm_object_records WHERE id = ? AND user_id = ?').run(id, workspaceId);
+  await trashRecords(workspaceId, 'object_record', [id], actorEmail, db);
   return true;
 }
 

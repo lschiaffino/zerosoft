@@ -162,7 +162,9 @@
     "addRelation": "Relación",
     "estimatePlaceholder": "Puntos",
     "estimateUnit": "pts",
-    "editDescription": "Editar descripción"
+    "editDescription": "Editar descripción",
+    "copyError": "No se pudo crear la copia.",
+    "copySubIssues": "Copiar también {count, plural, one {su # sub-issue} other {sus # sub-issues}}"
   },
   "subtasks": {
     "title": "Sub-issues",
@@ -429,6 +431,8 @@
       "subissue": "{actor} agregó un sub-issue",
       "relation": "{actor} agregó una relación",
       "reminder": "Recordatorio que pusiste",
+      "due_soon": "Se acerca la fecha de vencimiento",
+      "overdue": "Pasó la fecha de vencimiento",
       "triage": "Espera tu triage",
       "sla_risk": "SLA en riesgo",
       "sla_breach": "SLA vencido",
@@ -556,13 +560,34 @@
       "created": "Creados",
       "subscribed": "Suscripto",
       "activity": "Actividad",
+      "reviews": "Reviews",
       "label": "Mis issues"
     },
     "emptyTab": {
       "assigned": "No tenés nada asignado",
       "created": "Todavía no creaste issues",
       "subscribed": "No seguís ningún issue",
-      "activity": "Todavía no hay actividad tuya"
+      "activity": "Todavía no hay actividad tuya",
+      "reviews": "No hay issues esperando tu review"
+    },
+    "reviewsBody": "Acá salen los issues cuyo pull request vinculado le pide review a tu cuenta de GitHub en Fleet, hasta que lo revises o se cierre. Los pull requests sin issue salen abajo.",
+    "reviewsNoGithub": "Conectá GitHub para ver tus reviews",
+    "reviewsNoGithubBody": "Esta pestaña lista los issues cuyo pull request vinculado te pide una review. Track te encuentra por la cuenta de GitHub que conectás en Fleet.",
+    "reviewsConnect": "Conectar GitHub en Fleet",
+    "reviewPrs": {
+      "title": "Pull requests",
+      "hint": "Pull requests abiertos que te piden review en GitHub y no salen arriba como issue.",
+      "draft": "Borrador",
+      "untitled": "Pull request sin título",
+      "openGithub": "Abrir {ref} en GitHub",
+      "retry": "Reintentar",
+      "fleet": "Revisar GitHub en Fleet",
+      "errors": {
+        "github_unauthorized": "GitHub no aceptó la cuenta conectada en Fleet.",
+        "github_rate_limited": "GitHub está limitando los pedidos. Probá de nuevo en un minuto.",
+        "rate_limited": "Demasiadas actualizaciones en un minuto. Probá de nuevo en un rato.",
+        "generic": "No se pudieron traer tus pull requests de GitHub."
+      }
     }
   },
   "cmdk": {
@@ -576,7 +601,8 @@
     "access": "Track: equipos privados e invitados",
     "audit": "Track: audit log",
     "releases": "Releases",
-    "newRelease": "Nuevo release"
+    "newRelease": "Nuevo release",
+    "shortcuts": "Track: atajos de teclado"
   },
   "statusSettings": {
     "title": "Estados del flujo",
@@ -597,7 +623,12 @@
     "title": "Ajustes de Track",
     "subtitle": "Labels, integraciones, API y MCP, acceso, audit log, avisos e importaciones."
   },
+  "labelPage": {
+    "empty": "No hay issues con este label",
+    "emptyBody": "Los issues a los que les pongas este label aparecen acá."
+  },
   "labelsSettings": {
+    "viewIssues": "Issues con {name} ({count})",
     "title": "Etiquetas",
     "help": "Los labels del workspace se comparten entre todos los equipos. Los del equipo aparecen solo en ese equipo.",
     "newPlaceholder": "Nueva etiqueta",
@@ -689,6 +720,142 @@
       "requested": "review pedida"
     },
     "refOnly": "Vinculado con ref: el merge no mueve el issue",
+    "review": {
+      "open": "Revisar cambios",
+      "view": "Ver cambios",
+      "close": "Cerrar",
+      "loading": "Cargando el pull request…",
+      "prState": {
+        "open": "abierto",
+        "draft": "borrador",
+        "closed": "cerrado",
+        "merged": "mergeado"
+      },
+      "branches": "{head} hacia {base}",
+      "by": "de {author}",
+      "files": "{count, plural, one {# archivo} other {# archivos}}",
+      "openOnGithub": "Abrir en GitHub",
+      "openFleet": "Abrir ajustes de Fleet",
+      "reviewsTitle": "Reviews",
+      "noReviews": "Todavía no tiene reviews.",
+      "states": {
+        "approved": "aprobó",
+        "changes_requested": "pidió cambios",
+        "commented": "comentó",
+        "dismissed": "descartada"
+      },
+      "truncated": "El diff es demasiado grande para verlo entero. El resto está en GitHub.",
+      "noChanges": "Este pull request no cambia archivos.",
+      "binary": "Archivo binario, no se muestra.",
+      "kind": {
+        "added": "nuevo",
+        "deleted": "borrado",
+        "renamed": "renombrado",
+        "modified": "modificado"
+      },
+      "added": "Agregada:",
+      "removed": "Quitada:",
+      "diffView": "Vista del diff",
+      "unified": "Unificada",
+      "split": "Dividida",
+      "commentOnLine": "Comentar la línea {line}",
+      "commentPlaceholder": "Comentario sobre esta línea",
+      "addToReview": "Sumar a la review",
+      "cancel": "Cancelar",
+      "remove": "Quitar",
+      "pending": "sin enviar",
+      "summary": "Resumen de la review",
+      "summaryPlaceholder": "Resumen (hace falta para pedir cambios)",
+      "verdict": "Resultado de la review",
+      "events": {
+        "COMMENT": "Comentar",
+        "APPROVE": "Aprobar",
+        "REQUEST_CHANGES": "Pedir cambios"
+      },
+      "draftCount": "{count, plural, =0 {Sin comentarios en líneas} one {# comentario en una línea} other {# comentarios en líneas}}",
+      "submit": "Enviar review",
+      "submitted": "Review enviada a GitHub.",
+      "discardTitle": "¿Descartar esta review?",
+      "discardBody": "Los comentarios en líneas y el resumen todavía no se enviaron a GitHub.",
+      "discard": "Descartar",
+      "keep": "Seguir revisando",
+      "errors": {
+        "github_not_connected": "Conectá tu cuenta de GitHub en Fleet para revisar pull requests desde acá. Las reviews salen a tu nombre.",
+        "github_unauthorized": "GitHub rechazó el token de tu cuenta de GitHub en Fleet. Actualizalo en los ajustes de Fleet.",
+        "pr_not_found": "Tu cuenta de GitHub en Fleet no ve este pull request.",
+        "github_no_write": "Tu token de GitHub puede leer este pull request pero no revisarlo. Dale permiso de lectura y escritura en Pull requests y actualizalo en Fleet.",
+        "own_pull_request": "GitHub no deja aprobar ni pedir cambios en un pull request propio. Dejá un comentario.",
+        "comment_outside_diff": "GitHub rechazó un comentario en una línea porque el pull request cambió. Cerrá y volvé a abrir la review.",
+        "review_body_required": "Escribí un resumen para pedir cambios, o para comentar sin comentarios en líneas.",
+        "github_rate_limited": "GitHub está limitando los pedidos. Probá de nuevo en unos minutos.",
+        "rate_limited": "Demasiadas reviews en un minuto. Probá de nuevo en un rato.",
+        "generic": "No se pudo hablar con GitHub. Probá de nuevo.",
+        "thread_not_found": "Esta conversación ya no está en el pull request. Cerrá y abrí la revisión de nuevo.",
+        "merge_conflicts": "Esta rama tiene conflictos con la rama base. Resolvelos antes de mergear.",
+        "merge_draft": "Un pull request en borrador no se puede mergear. Primero marcalo listo para revisar en GitHub.",
+        "merge_closed": "Este pull request ya está cerrado o mergeado.",
+        "merge_head_changed": "Alguien subió cambios a este pull request mientras lo revisabas. Cerrá y abrí la revisión de nuevo antes de mergear.",
+        "merge_not_mergeable": "GitHub no mergeó este pull request: no se cumplen las reglas de la rama base o cambió. Fijate en GitHub.",
+        "merge_method_not_allowed": "Este repositorio no permite esa forma de mergear. Elegí otra.",
+        "github_no_merge": "Tu token de GitHub no puede mergear en este repositorio. Dale acceso de lectura y escritura a Contents y actualizalo en Fleet.",
+        "suggestion_head_changed": "La rama cambió mientras revisabas. Cerrá y abrí la revisión de nuevo, y aplicá la sugerencia.",
+        "suggestion_outdated": "Las líneas de esta sugerencia cambiaron en la rama. Aplicala en GitHub o escribí una nueva.",
+        "suggestion_invalid": "Solo se puede aplicar un comentario con un cambio sugerido sobre el código nuevo.",
+        "suggestion_file_too_large": "Este archivo es muy grande para cambiarlo desde acá. Aplicá la sugerencia en GitHub.",
+        "suggestion_overlap": "Dos sugerencias de la tanda cambian las mismas líneas. Aplicá una de ellas sola."
+      },
+      "reply": "Responder",
+      "replyLabel": "Responder a {author}",
+      "replyPlaceholder": "Responder en GitHub",
+      "replySend": "Responder",
+      "resolve": "Resolver conversación",
+      "unresolve": "Reabrir",
+      "resolved": "Resuelta",
+      "commentsCount": "{count, plural, one {# comentario} other {# comentarios}}",
+      "showConversation": "Mostrar",
+      "hideConversation": "Ocultar",
+      "suggest": "Sugerir cambio",
+      "suggestedChange": "Cambio sugerido",
+      "merge": {
+        "method": "Forma de mergear",
+        "methods": {
+          "merge": "Crear un commit de merge",
+          "squash": "Squash y merge",
+          "rebase": "Rebase y merge"
+        },
+        "buttons": {
+          "merge": "Mergear pull request",
+          "squash": "Squash y merge",
+          "rebase": "Rebase y merge"
+        },
+        "confirmTitle": "¿Mergear #{number} en {base}?",
+        "confirmBody": "{method} en GitHub con tu cuenta {account}. El issue se mueve cuando GitHub avisa del merge, con las reglas del proyecto.",
+        "done": "Mergeado en {base}. El issue se mueve cuando GitHub avisa del merge.",
+        "conflicts": "Esta rama tiene conflictos con la rama base. Resolvelos en GitHub o en la rama para mergear.",
+        "draft": "Este pull request es un borrador. Marcalo listo para revisar en GitHub para mergearlo.",
+        "closed": "Este pull request está cerrado.",
+        "blocked": "Todavía no se cumplen las reglas de la rama base (reviews o checks obligatorios). GitHub solo lo mergea si tu cuenta puede saltearlas.",
+        "behind": "Esta rama está atrás de la rama base. Si el repositorio pide que esté al día, GitHub va a rechazar el merge."
+      },
+      "apply": {
+        "button": "Aplicar sugerencia",
+        "confirmTitle": "¿Aplicar esta sugerencia en {branch}?",
+        "confirmBody": "Cambia {path} en la rama del pull request con tu cuenta de GitHub {account} y resuelve la conversación.",
+        "confirm": "Aplicar sugerencia",
+        "done": "Sugerencia aplicada"
+      },
+      "batch": {
+        "add": "Sumar a la tanda",
+        "remove": "Sacar de la tanda",
+        "overlap": "Cambia líneas de una sugerencia que ya está en la tanda",
+        "full": "Hasta {max} sugerencias por commit",
+        "count": "{count, plural, one {# sugerencia} other {# sugerencias}} en la tanda, {files, plural, one {# archivo} other {# archivos}}",
+        "clear": "Vaciar la tanda",
+        "commit": "{count, plural, one {Aplicar sugerencia} other {Aplicar # sugerencias}}",
+        "confirmTitle": "¿{count, plural, one {Aplicar # sugerencia} other {Aplicar # sugerencias}} en {branch}?",
+        "confirmBody": "Un solo commit en la rama del pull request con los cambios en {files, plural, one {# archivo} other {# archivos}}, con tu cuenta de GitHub {account}. Sus hilos quedan resueltos."
+      }
+    },
     "appTitle": "GitHub App",
     "appHelp": "Instalá la app en tu organización o cuenta de GitHub y elegí los repos. Los eventos de esos repos llegan sin configurar un webhook a mano.",
     "appInstalled": "Instalada en {account}",
@@ -696,8 +863,8 @@
     "appInstall": "Instalar GitHub App",
     "appReinstall": "Cambiar repos",
     "rulesTitle": "Automatizaciones por equipo",
-    "rulesHelp": "Elegí a qué status pasa cada equipo cuando un pull request está en draft, se abre, pide review o se mergea. Sin reglas propias, el equipo usa las del workspace.",
-    "rulesHelpTeam": "Elegí a qué status pasa este equipo cuando un pull request está en draft, se abre, pide review o se mergea. Sin reglas propias, usa las del workspace en Ajustes de Track, GitHub.",
+    "rulesHelp": "Elegí a qué status pasa cada equipo cuando un pull request está en draft, se abre, pide review, se aprueba o se mergea. Sin reglas propias, el equipo usa las del workspace.",
+    "rulesHelpTeam": "Elegí a qué status pasa este equipo cuando un pull request está en draft, se abre, pide review, se aprueba o se mergea. Sin reglas propias, usa las del workspace en Ajustes de Track, GitHub.",
     "rulesNoProjects": "Creá un equipo para configurar sus automatizaciones.",
     "customRules": "Reglas propias",
     "saved": "Guardado",
@@ -705,9 +872,17 @@
       "onDraft": "PR en draft",
       "onOpen": "PR abierto",
       "onReview": "Review pedida",
+      "onApproved": "PR aprobado",
       "onMerge": "PR mergeado"
     },
     "syncRepo": "Sincronizar GitHub Issues de",
+    "branchTitle": "Reglas por rama destino",
+    "branchHelp": "Para los pull requests a una rama, como staging o release/*, estos status reemplazan a las reglas del equipo. * vale por cualquier texto. Gana la primera regla que coincide.",
+    "branchPattern": "Rama destino",
+    "branchAdd": "Agregar regla de rama",
+    "branchRemove": "Quitar la regla de {pattern}",
+    "branchRemoveShort": "Quitar",
+    "invalidBranch": "Revisá las reglas de rama: cada una necesita un nombre de rama sin espacios, y ninguna rama se puede repetir.",
     "syncRepoHelp": "Los issues nuevos de este repo (owner/nombre) entran a este equipo, y cerrar, reabrir, renombrar y comentar se acompañan. Los anteriores se traen con el importador.",
     "magicWords": "En el título o el cuerpo de un PR, \"fixes WEB-12\" (o closes, resolves, completes, implements) vincula y mueve el issue; \"ref WEB-12\" o \"part of WEB-12\" solo lo vincula; \"skip WEB-12\" lo ignora."
   },
@@ -765,7 +940,8 @@
       "import": "import",
       "recurring": "issue recurrente",
       "form": "un formulario de pedidos",
-      "email": "email"
+      "email": "email",
+      "msteams": "Microsoft Teams"
     },
     "emptyBody": "Los issues que llegan por API, Chat, Flow o GitHub esperan acá hasta que alguien los acepte.",
     "createdInApp": "Creado en la app"
@@ -815,7 +991,9 @@
       "project": "Equipo",
       "planMilestone": "Milestone",
       "plan": "Project",
-      "release": "Release"
+      "release": "Release",
+      "parent": "Issue padre",
+      "focus": "Foco"
     },
     "sorts": {
       "manual": "Manual",
@@ -830,7 +1008,17 @@
       "estimate": "Estimación",
       "status_time": "Tiempo en el estado"
     },
-    "noRelease": "Sin release"
+    "noRelease": "Sin release",
+    "noParent": "Sin issue padre",
+    "focus": {
+      "urgent": "Urgente",
+      "sla": "Con SLA",
+      "blocking": "Bloquean a otros issues",
+      "cycle": "Cycle en curso",
+      "active": "Otros issues activos",
+      "backlog": "Backlog",
+      "done": "Terminados"
+    }
   },
   "subscription": {
     "subscribe": "Suscribirme",
@@ -842,6 +1030,9 @@
   "notifyEmail": {
     "someone": "Alguien",
     "reminder": "Recordatorio: {identifier}",
+    "dueTomorrow": "{identifier} vence mañana",
+    "dueToday": "{identifier} vence hoy",
+    "overdue": "{identifier} ya venció",
     "digestSubject": "Track: {count} sin leer",
     "immediateSubject": "Track: {count} nuevos",
     "digestHeading": "Tu resumen diario de Track",
@@ -870,7 +1061,9 @@
     "digestHelp": "Un email cerca de las 8:00 con lo que siga sin leer.",
     "off": "Nada",
     "offHelp": "Sin emails. La bandeja sigue funcionando igual.",
-    "timezone": "Zona horaria del resumen",
+    "dueNotices": "Avisos de vencimiento",
+    "dueNoticesHelp": "Un aviso en tu bandeja el día antes de que venza un issue asignado a vos y al día siguiente si sigue abierto, en tu zona horaria. También llega por email si elegiste recibir emails.",
+    "timezone": "Zona horaria del resumen y de los avisos de vencimiento",
     "saved": "Guardado",
     "error": "No se pudo guardar. Probá de nuevo.",
     "mode": "Enviarme por email",
@@ -944,7 +1137,20 @@
     "save": "Guardar",
     "saved": "Guardado",
     "error": "No se pudo guardar. Probá de nuevo.",
-    "adminOnly": "Solo los dueños del equipo y los admins del workspace cambian los cycles automáticos."
+    "adminOnly": "Solo los dueños del equipo y los admins del workspace cambian los cycles automáticos.",
+    "cooldown": "Enfriamiento",
+    "noCooldown": "Sin enfriamiento",
+    "cooldownHelp": "Tiempo libre entre ciclos. Mientras dura no hay ciclo en curso y lo sin terminar pasa al siguiente.",
+    "upcoming": "Ciclos próximos",
+    "upcomingHelp": "Cuántos ciclos futuros tener creados por adelantado.",
+    "replanHelp": "Al guardar, los ciclos próximos se vuelven a fechar con estos valores; sus issues van con ellos y los vacíos que sobren se borran.",
+    "startDay": "Día de inicio",
+    "anyDay": "Cualquier día",
+    "startDayHelp": "Los ciclos empiezan ese día de la semana. El primero puede ser más corto para alinearse.",
+    "autoAdd": "Agregar al ciclo en curso",
+    "addStarted": "Issues que pasan a empezado",
+    "addCompleted": "Issues que pasan a terminado",
+    "autoAddHelp": "Solo los issues sin ciclo, y solo si hay un ciclo en curso."
   },
   "templates": {
     "default": "Por defecto",
@@ -971,7 +1177,15 @@
     "create": "Crear plantilla",
     "error": "No se pudo guardar la plantilla. Probá de nuevo.",
     "pick": "Plantilla",
-    "none": "Sin plantilla"
+    "none": "Sin plantilla",
+    "subIssues": "Sub-issues",
+    "subIssuesHelp": "Se crean con cada issue hecho con esta plantilla, debajo de él, en el mismo project y cycle.",
+    "subIssueTitle": "Título del sub-issue",
+    "subIssueTitlePlaceholder": "Escribir los tests",
+    "addSubIssue": "Agregar sub-issue",
+    "removeSubIssue": "Quitar el sub-issue {name}",
+    "subIssueCount": "{count, plural, one {# sub-issue} other {# sub-issues}}",
+    "subIssuesPreview": "También crea {count, plural, one {# sub-issue} other {# sub-issues}}"
   },
   "forms": {
     "fieldsTitle": "Campos del formulario",
@@ -1124,7 +1338,25 @@
     "triage": "Triage",
     "error": "No se pudieron cargar tus equipos.",
     "retry": "Reintentar",
-    "loading": "Cargando equipos"
+    "loading": "Cargando equipos",
+    "favoritesHint": "Arrastrá un favorito, o usá Alt y la flecha arriba o abajo, para cambiarlo de lugar. Soltalo sobre una carpeta para meterlo adentro. Shift+F10 abre su menú.",
+    "favoriteMoved": "{name} pasó al lugar {position} de {total}",
+    "newFolder": "Carpeta nueva",
+    "folderDefaultName": "Carpeta nueva",
+    "folderName": "Nombre de la carpeta",
+    "folderEmpty": "Arrastrá favoritos acá",
+    "favoriteActions": "Acciones de {name}",
+    "folderActions": "Acciones de la carpeta {name}",
+    "moveToFolder": "Mover a carpeta",
+    "removeFromFolder": "Sacar de la carpeta",
+    "renameFolder": "Renombrar",
+    "deleteFolder": "Borrar carpeta",
+    "folderCreated": "Carpeta {name} creada",
+    "folderRenamed": "Carpeta renombrada a {name}",
+    "folderDeleted": "Carpeta {name} borrada. Sus favoritos siguen en Favoritos.",
+    "movedToFolder": "{name} pasó a {folder}, lugar {position} de {total}",
+    "removedFromFolder": "{name} salió de {folder}",
+    "untitledDoc": "Sin título"
   },
   "importer": {
     "tab": "Importar y exportar",
@@ -1209,9 +1441,12 @@
       "milestones": "Milestones",
       "plans": "Projects",
       "relations": "Relaciones",
+      "planDependencies": "Dependencias entre projects",
       "attachments": "Links",
       "initiatives": "Initiatives",
-      "documents": "Documentos"
+      "documents": "Documentos",
+      "views": "Vistas",
+      "templates": "Plantillas"
     },
     "already": "{count, plural, one {# issue ya se importó antes y se va a saltear.} other {# issues ya se importaron antes y se van a saltear.}}",
     "truncated": "La fuente tiene más issues de los que entran en un import. El resto quedó afuera.",
@@ -1248,18 +1483,23 @@
       "read_users": "Leyendo miembros",
       "read_teams": "Leyendo teams y workflows",
       "read_projects": "Leyendo projects",
+      "read_projectRelations": "Leyendo dependencias entre projects",
       "read_cycles": "Leyendo cycles",
       "read_issues": "Leyendo issues",
       "read_comments": "Leyendo comentarios",
       "read_attachments": "Leyendo links",
       "read_relations": "Leyendo relaciones",
       "read_initiatives": "Leyendo initiatives",
-      "read_documents": "Leyendo documentos"
+      "read_documents": "Leyendo documentos",
+      "read_labels": "Leyendo labels",
+      "read_views": "Leyendo vistas guardadas",
+      "read_templates": "Leyendo plantillas de issue"
     },
     "doneTitle": "Import terminado.",
     "doneSummary": "{issues, plural, one {# issue} other {# issues}} y {comments, plural, one {# comentario} other {# comentarios}} importados, {skipped, number} salteados.",
     "doneCreated": "{count, plural, one {Se creó {list}.} other {Se crearon {list}.}}",
     "doneUnassigned": "{count, plural, one {# issue tenía un responsable que no es miembro y quedó sin responsable.} other {# issues tenían un responsable que no es miembro y quedaron sin responsable.}}",
+    "doneViewsPartial": "{count, plural, one {# vista guardada usaba una condición que Track todavía no expresa y entró sin ella. Revisá sus filtros.} other {# vistas guardadas usaban condiciones que Track todavía no expresa y entraron sin ellas. Revisá sus filtros.}}",
     "openProject": "Abrir {name}",
     "again": "Importar más",
     "failedTitle": "El import se cortó.",
@@ -1273,9 +1513,12 @@
       "statuses": "{count, plural, one {# status} other {# status}}",
       "cycles": "{count, plural, one {# cycle} other {# cycles}}",
       "milestones": "{count, plural, one {# milestone} other {# milestones}}",
+      "planDependencies": "{count, plural, one {# dependencia entre projects} other {# dependencias entre projects}}",
       "plans": "{count, plural, one {# project} other {# projects}}",
       "initiatives": "{count, plural, one {# initiative} other {# initiatives}}",
-      "documents": "{count, plural, one {# documento} other {# documentos}}"
+      "documents": "{count, plural, one {# documento} other {# documentos}}",
+      "views": "{count, plural, one {# vista guardada} other {# vistas guardadas}}",
+      "templates": "{count, plural, one {# plantilla de issue} other {# plantillas de issue}}"
     },
     "jiraSite": "Sitio de Jira",
     "jiraEmail": "Email de la cuenta de Atlassian",
@@ -1523,6 +1766,41 @@
       },
       "deletes": "Copiar los borrados en los dos sentidos",
       "deletesHelp": "Un issue borrado en Track va a la papelera de Linear, desde donde se puede restaurar. Un issue en la papelera de Linear se borra en Track. Los comentarios borrados se borran también del otro lado."
+    },
+    "msteams": {
+      "help": "Publicá la actividad de issues de un team en un canal de Microsoft Teams y creá issues mencionando a Track en un canal.",
+      "channels": "Avisos a canales",
+      "noChannels": "Todavía no hay canales de Teams.",
+      "addChannel": "Agregar canal",
+      "addChannelForm": "Agregar canal de Microsoft Teams",
+      "added": "Canal agregado.",
+      "webhookHowTo": "En el canal de Teams, abrí Workflows, elegí \"Post to a channel when a webhook request is received\" y pegá acá la URL que te da. La URL queda cifrada en Track.",
+      "channelName": "Nombre del canal",
+      "channelNamePlaceholder": "Ingeniería, General",
+      "webhookUrl": "URL del webhook",
+      "invalidWebhook": "Esa no es una URL de webhook de Teams. Tiene que empezar con https:// y terminar en webhook.office.com, logic.azure.com o powerplatform.com.",
+      "invalidToken": "Ese no es un token de seguridad de Teams. Copiá el token entero que mostró Teams al crear el outgoing webhook.",
+      "test": "Mandar prueba",
+      "testSent": "Prueba enviada a {channel}.",
+      "testFailed": "Teams no aceptó la prueba ({error}). Revisá la URL del webhook.",
+      "createTitle": "Crear issues desde Teams",
+      "createHelp": "Mencioná a Track en un canal con el título del issue, por ejemplo \"@Track Falla el login en Safari\", y Track responde en el hilo con el link. Teams no comparte el email de quien escribe: el issue queda a nombre de quien lo configuró, con el autor de Teams en la descripción.",
+      "enable": "Configurar",
+      "pending": "Falta el token de seguridad de Teams.",
+      "ready": "Listo: las menciones en Teams crean issues.",
+      "lastMessage": "Último mensaje:",
+      "callbackUrl": "URL de callback",
+      "defaultProject": "Team de los issues nuevos",
+      "noDefault": "Elegí un team",
+      "token": "Token de seguridad",
+      "saveToken": "Guardar token",
+      "tokenSaved": "Token guardado.",
+      "setupTitle": "Cómo configurarlo en Teams",
+      "setupHint": "Lo hace una vez un dueño del team de Teams",
+      "step1": "En Teams, abrí el team, después Administrar equipo, Aplicaciones y \"Crear un webhook saliente\".",
+      "step2": "Ponele de nombre Track y pegá la URL de callback de arriba.",
+      "step3": "Teams muestra un token de seguridad una sola vez: pegalo acá y guardalo.",
+      "disconnectConfirm": "¿Dejar de crear issues desde Teams? Los avisos a canales siguen andando."
     }
   },
   "apiSettings": {
@@ -1649,7 +1927,8 @@
       "email": "email",
       "zendesk": "Zendesk",
       "intercom": "Intercom",
-      "scim": "SCIM"
+      "scim": "SCIM",
+      "msteams": "Microsoft Teams"
     },
     "person": "Persona",
     "allPeople": "Todos",
@@ -1801,7 +2080,11 @@
       "runFlowSkipped": "{count, plural, one {# issue quedó} other {# issues quedaron}} afuera.",
       "runFlowLimited": "El workspace llegó al tope de corridas por hora. Probá más tarde.",
       "runFlowLimitedSome": "El resto chocó con el tope de corridas por hora.",
-      "runFlowError": "No se pudo correr el flow. Probá de nuevo."
+      "runFlowError": "No se pudo correr el flow. Probá de nuevo.",
+      "convertToProject": "Convertir en project",
+      "makeCopy": "Hacer una copia…",
+      "descriptionHistory": "Historial de la descripción…",
+      "copyCreated": "Se creó {id} como copia de {from}"
     },
     "editor": {
       "todo": "Lista de tareas",
@@ -2206,7 +2489,8 @@
       "add": "Agregar a favoritos",
       "remove": "Sacar de favoritos",
       "added": "Agregado a favoritos",
-      "removed": "Sacado de favoritos"
+      "removed": "Sacado de favoritos",
+      "error": "No se pudo guardar el favorito. Probá de nuevo."
     },
     "inline": {
       "title": "Comentar este texto",
@@ -2223,7 +2507,8 @@
     },
     "created": {
       "offscreen": "{id} creado. El orden de esta lista lo ubica en otro lugar; puede quedar fuera de la pantalla."
-    }
+    },
+    "convertError": "No se pudo convertir el issue en project. Probá de nuevo."
   },
   "teamSettings": {
     "adminOnly": "Solo un admin puede cambiar esto.",
@@ -2292,7 +2577,7 @@
   },
   "statusTime": {
     "label": "Tiempo en el estado",
-    "inStatusFor": "En {status} desde hace {time}",
+    "inStatusFor": "{status} desde hace {time}",
     "breakdown": "Tiempo en cada estado",
     "deleted": "Estado borrado",
     "estimate": "Estimación: {count}",
@@ -2645,5 +2930,178 @@
     "loading": "Cargando…",
     "loadError": "No se pudieron cargar tus borradores.",
     "retry": "Reintentar"
+  },
+  "crew": {
+    "title": "Crew",
+    "start": "Empezar en Crew",
+    "workspace": "Abrir un workspace de Crew",
+    "again": "Nueva tarea",
+    "pr": "PR #{n}",
+    "status": {
+      "queued": "En cola",
+      "starting": "Arrancando",
+      "running": "Corriendo",
+      "done": "Lista",
+      "failed": "Falló",
+      "canceled": "Cancelada"
+    },
+    "delegateTo": "Crew · {repo}",
+    "session": {
+      "show": "Sesión",
+      "showN": "Sesión · {n} rondas",
+      "hide": "Ocultar sesión",
+      "loading": "Cargando la sesión…",
+      "request": "Pedido",
+      "followUpN": "Seguimiento {n}",
+      "output": "Salida del agente",
+      "live": "En vivo",
+      "noOutput": "El agente está trabajando, todavía sin salida.",
+      "waiting": "Esperando una máquina…",
+      "noLog": "No quedó salida guardada.",
+      "cancel": "Detener el agente",
+      "openPr": "Abrir pull request",
+      "openingPr": "Abriendo…",
+      "push": "Subir los cambios nuevos al PR",
+      "pushing": "Subiendo…",
+      "openInCrew": "Abrir en Crew",
+      "readOnly": "Compartida por {name}. Solo esa persona le responde al agente.",
+      "replyLabel": "Responderle al agente",
+      "replyPlaceholder": "Pedile un cambio, un arreglo o un test…",
+      "replyHint": "Sigue en {branch} con los cambios que ya hizo. ⌘ Enter envía.",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "limit": "Esta tarea llegó al límite de seguimientos. Empezá una tarea nueva para seguir."
+    }
+  },
+  "shortcutsHelp": {
+    "title": "Atajos de teclado",
+    "close": "Cerrar",
+    "search": "Buscar atajos",
+    "empty": "Ningún atajo coincide.",
+    "or": "o",
+    "then": "y después",
+    "groups": {
+      "general": "General",
+      "navigation": "Navegación",
+      "list": "Listas",
+      "properties": "Propiedades del issue",
+      "relations": "Padre y relaciones",
+      "copy": "Copiar"
+    },
+    "items": {
+      "commandMenu": "Abrir el menú de comandos",
+      "newIssue": "Crear un issue",
+      "search": "Buscar en la lista",
+      "filter": "Agregar un filtro",
+      "toggleBoard": "Cambiar entre lista y tablero",
+      "undo": "Deshacer",
+      "redo": "Rehacer",
+      "help": "Ver los atajos de teclado",
+      "close": "Cerrar un menú, diálogo o issue",
+      "goInbox": "Ir a la bandeja",
+      "goMyIssues": "Ir a Mis issues",
+      "goIssues": "Ir a todos los issues",
+      "goProjects": "Ir a Projects",
+      "goCycles": "Ir a Cycles",
+      "goTriage": "Ir a Triage",
+      "goOverview": "Ir al resumen",
+      "goSettings": "Ir a Ajustes",
+      "moveDown": "Issue siguiente",
+      "moveUp": "Issue anterior",
+      "open": "Abrir el issue",
+      "select": "Seleccionar issues",
+      "rename": "Renombrar",
+      "delete": "Borrar",
+      "status": "Cambiar estado",
+      "priority": "Cambiar prioridad",
+      "priorityDirect": "Poner prioridad (0 sin, 1 urgente a 4 baja)",
+      "assignee": "Asignar",
+      "assignMe": "Asignarme",
+      "labels": "Agregar labels",
+      "removeLabels": "Quitar labels",
+      "estimate": "Poner estimación",
+      "dueDate": "Poner vencimiento",
+      "clearDueDate": "Quitar vencimiento",
+      "cycle": "Mover a un cycle",
+      "project": "Mover a un project",
+      "subscribe": "Suscribirme o desuscribirme",
+      "moveTeam": "Mover a otro team",
+      "parent": "Elegir issue padre",
+      "subIssue": "Crear un sub-issue",
+      "duplicate": "Marcar como duplicado de",
+      "blockedBy": "Marcar como bloqueado por",
+      "blocks": "Marcar que bloquea a",
+      "related": "Marcar como relacionado con",
+      "copyId": "Copiar el ID del issue",
+      "copyBranch": "Copiar el nombre de la rama",
+      "copyLink": "Copiar el link del issue"
+    }
+  },
+  "pushNotify": {
+    "title": "Avisos push",
+    "help": "Recibí tus avisos de Track en esta computadora o en el teléfono, desde el navegador o la app instalada. Solo te afecta a vos.",
+    "serverOff": "Los avisos push no están configurados en este servidor.",
+    "enabled": "Mandarme avisos push",
+    "typesLabel": "Avisarme de",
+    "noTypes": "Elegí al menos uno, o apagá los avisos push.",
+    "thisBrowser": "{count, plural, one {Llegan a este navegador.} other {Llegan a este navegador y a otros, # en total.}}",
+    "otherBrowsers": "{count, plural, =0 {Todavía no llegan a ningún navegador.} one {Llegan a otro navegador, no a este.} other {Llegan a otros # navegadores, no a este.}}",
+    "addBrowser": "También en este navegador",
+    "denied": "El navegador bloqueó los avisos de este sitio. Permitilos en los ajustes del navegador y probá de nuevo.",
+    "unsupported": "Este navegador no puede recibir avisos push. En el teléfono, agregá zerosoft a la pantalla de inicio y prendelos desde ahí.",
+    "phoneHint": "En el teléfono, abrí zerosoft en Safari o Chrome, agregalo a la pantalla de inicio y prendé los avisos push desde la app instalada. Los avisos que ya leíste no se mandan.",
+    "error": "No se pudo guardar. Probá de nuevo.",
+    "loadError": "No se pudieron cargar tus ajustes de avisos push."
+  },
+  "prefs": {
+    "tab": "Preferencias",
+    "title": "Automatizaciones y flujo de trabajo",
+    "help": "Dónde abre Track y lo que hace por vos cuando creás o movés issues. Solo te afecta a vos, en todos tus workspaces.",
+    "error": "No se pudo guardar. Probá de nuevo.",
+    "loadError": "No se pudieron cargar tus preferencias. Recargá la página para probar de nuevo.",
+    "assignNewToMe": {
+      "label": "Asignarme los issues nuevos",
+      "help": "Los issues nuevos arrancan asignados a vos. Antes de crearlos podés elegir a otra persona o a nadie."
+    },
+    "startAssignsMe": {
+      "label": "Asignarme los issues que empiezo",
+      "help": "Pasar a un estado en curso un issue sin asignar te lo asigna."
+    },
+    "branchCopyStart": {
+      "label": "Pasar el issue a en curso al copiar su rama de git",
+      "help": "Copiar el nombre de la rama de un issue en backlog, por hacer o triage lo pasa al primer estado en curso de su team."
+    },
+    "branchCopyAssign": {
+      "label": "Asignarme el issue al copiar su rama de git",
+      "help": "Copiar el nombre de la rama de un issue sin asignar te lo asigna."
+    },
+    "homeView": {
+      "label": "Vista de inicio",
+      "help": "La vista en la que abre Track cuando entrás: una vista fija, el cycle en curso de un team o una de tus vistas favoritas. El resumen de teams sigue en el sidebar, en Más.",
+      "options": {
+        "overview": "Resumen de teams",
+        "my-issues": "Mis issues",
+        "inbox": "Inbox",
+        "issues": "Todos los issues"
+      },
+      "groups": {
+        "cycle": "Cycle en curso",
+        "favorite": "Vistas favoritas"
+      },
+      "missing": "Ya no está disponible (Track abre en el resumen)",
+      "loading": "Cargando…"
+    }
+  },
+  "descriptionHistory": {
+    "title": "Historial de la descripción",
+    "loading": "Cargando…",
+    "error": "No se pudo cargar el historial. Cerrá y probá de nuevo.",
+    "empty": "Todavía no hay versiones anteriores. Desde ahora, cada vez que cambie la descripción, el texto que tenía antes queda acá.",
+    "versions": "Versiones anteriores",
+    "text": "Texto de esta versión",
+    "replacedBy": "La reemplazó {name}",
+    "replaced": "Reemplazada",
+    "close": "Cerrar",
+    "restore": "Restaurar esta versión"
   }
 }

@@ -245,6 +245,57 @@
 .tp-cycle { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .tp-cycle-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .tp-cycle-title { margin: 0; font-size: 1.25rem; font-weight: 700; }
+/* El cycle como vista de trabajo: migas con anterior/siguiente, estado en texto, resumen del avance y la lista. */
+.tp-cycle-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.tp-cycle-top .tp-crumbs { min-width: 0; flex: 1 1 auto; }
+.tp-cycle-navs { display: flex; gap: 2px; flex: none; }
+.tp-cycle-nav { min-width: 40px; min-height: 40px; text-decoration: none; }
+.tp-cycle-nav-previous svg { transform: rotate(180deg); }
+.tp-cycle-nav.is-off { opacity: 0.35; pointer-events: none; }
+.tp-cycle-state { font-size: 0.8125rem; font-weight: 600; color: var(--brand-gray-1); }
+.tp-cycle-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; font-size: 0.8125rem; color: var(--brand-gray-1); min-width: 0; }
+.tp-cycle-summary .tp-progress { flex: 0 1 220px; min-width: 120px; }
+.track-team-meta-link { text-decoration: none; }
+.track-team-meta-link:hover { color: var(--ink); text-decoration: underline; }
+.track-team-meta-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* Panel de avance al lado de la lista: solo en pantallas anchas; más angosto, queda la pestaña Progress. */
+.tp-cycle-body { display: flex; align-items: flex-start; gap: 0; min-width: 0; }
+.tp-cycle-body > :not(.tp-cycle-panel) { flex: 1 1 auto; min-width: 0; }
+.tp-cycle-panel, .tp-cycle-panel-toggle { display: none; }
+@media (min-width: 1400px) {
+  .tp-cycle-panel-toggle { display: inline-flex; }
+  .tp-cycle-panel { display: flex; flex-direction: column; gap: 12px; flex: 0 0 300px; width: 300px; min-width: 0; margin-left: 24px; padding-left: 24px; border-left: 1px solid var(--line); }
+}
+/* Abierto o cerrado se lee en el trazo (tinta o gris), sin un bloque de fondo al lado de la estrella y las flechas. */
+.tp-cycle-panel-toggle { color: var(--brand-gray-2); }
+.tp-cycle-panel-toggle[aria-pressed='true'] { color: var(--ink); }
+.tp-cycle-panel-title { margin: 0; min-height: 40px; display: flex; align-items: center; font-family: var(--font-ui); font-size: 0.875rem; font-weight: 600; letter-spacing: 0; }
+.tp-cycle-panel-sub { margin: 4px 0 0; font-family: var(--font-ui); font-size: 0.75rem; font-weight: 600; letter-spacing: 0; color: var(--brand-gray-2); }
+.tp-cycle-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.tp-cycle-figure { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tp-cycle-figure dt { font-size: 0.75rem; color: var(--brand-gray-2); }
+.tp-cycle-figure dd { display: flex; align-items: baseline; gap: 6px; margin: 0; }
+.tp-cycle-figure-value { font-family: var(--font-data); font-size: 1.125rem; font-weight: 600; }
+.tp-cycle-figure-hint { font-size: 0.75rem; color: var(--brand-gray-1); }
+.tp-cycle-panel-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.tp-cycle-panel-person { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 0.8125rem; }
+.tp-cycle-panel-person:first-child { border-top: 0; }
+.tp-cycle-panel-person .tp-progress { grid-column: 1 / -1; }
+.tp-cycle-panel-more { align-self: flex-start; min-height: 40px; margin-left: -8px; }
+.tp-cycle-progress { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding-top: 12px; }
+/* Siete cifras: cuatro por fila en pantallas anchas (no seis y una suelta). */
+@media (min-width: 900px) {
+  .tp-cycle-progress .tp-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.tp-cycle-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.tp-cycle-person { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(96px, 180px); align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 0.8125rem; }
+.tp-cycle-person:first-child { border-top: 0; }
+.tp-cycle-person-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-cycle-person-count { color: var(--brand-gray-1); white-space: nowrap; }
+@media (max-width: 640px) {
+  .tp-cycle-person { grid-template-columns: minmax(0, 1fr) minmax(88px, 120px); }
+  .tp-cycle-person-count { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
+}
 .tp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
 .tp-stat { display: flex; flex-direction: column; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-1); min-width: 0; }
 .tp-stat-label { font-size: 0.75rem; color: var(--brand-gray-2); }
@@ -252,6 +303,9 @@
 .tp-stat-hint { font-size: 0.75rem; color: var(--brand-gray-1); }
 .tp-stat-bad .tp-stat-value { color: var(--bad-ink); }
 .tp-row-wide { min-width: 0; }
+/* Cycles: cuatro celdas (nombre, fechas, hechos, avance). Las fechas a su ancho: con 120px
+   "Dec 22 – Jan 4, 2027" se cortaba a 1280 y sobraba una columna vacía al final. */
+.tp-cycles-list .tp-row { grid-template-columns: minmax(0, 1fr) max-content 110px 150px; }
 
 /* ---------- Gráficos ---------- */
 .tp-chart { display: flex; flex-direction: column; gap: 8px; margin: 0; min-width: 0; }
@@ -306,7 +360,10 @@
   .tp-row-progress { grid-area: progress; }
   .tp-row-lead, .tp-row-date, .tp-row-summary { display: none; }
   /* Cycles de todos los teams: sin el team, "Cycle 41" de dos teams era igual. */
-  .tp-cycles-list .tp-row-summary { display: inline; min-width: 0; }
+  .tp-cycles-list .tp-row-summary { display: inline; min-width: 0; flex: 1 1 0; }
+  /* El nombre del cycle primero: antes nombre y team se achicaban igual y quedaba "Sprint 1…". */
+  .tp-cycles-list .tp-row-name { flex: none; max-width: 60%; }
+  .tp-cycles-list .tp-row { grid-template-columns: minmax(0, 1fr) auto; }
   .tp-row > .btn-icon { grid-row: 1; grid-column: 2; }
   .tp-tl { grid-template-columns: 120px minmax(0, 1fr); }
   .tp-widgets { grid-template-columns: minmax(0, 1fr); }
@@ -500,6 +557,8 @@
 .tp-plan-topbar .tp-crumbs { flex-wrap: nowrap; min-width: 0; }
 .tp-plan-topbar .tp-crumbs > :not(.tp-crumb-current) { flex: none; }
 .tp-more { flex: none; }
+/* Estrella de favoritos y ⋯ juntos a la derecha de la miga de pan. */
+.tp-topbar-actions { display: inline-flex; align-items: center; gap: 2px; flex: none; }
 .tp-plan-icon { align-items: center; justify-content: center; width: 32px; height: 32px; flex: none; padding: 0; font-size: 1.375rem; line-height: 1; color: var(--brand-gray-1); background: transparent; border: 1px solid transparent; border-radius: var(--radius-1); cursor: pointer; }
 .tp-plan-icon:hover { background: var(--ui-hover); }
 .tp-plan-icon:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
@@ -568,7 +627,9 @@
 .tp-slack-actions .ui-help, .tp-side-slack .ui-help { margin: 0; }
 .tp-slack-actions .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-slack-error { color: var(--bad-ink); }
+/* Las reacciones de un update y de sus comentarios van alineadas con el texto (sin la sangría del avatar de los comentarios de issues). */
 .tp-reactions { margin-top: 2px; }
+.track-reactions.tp-reactions { padding-left: 0; }
 
 @media (max-width: 767px) {
   .tp-plans-table .tp-row { grid-template-columns: minmax(0, 1fr) auto; }
@@ -654,3 +715,58 @@
 .tp-status-swatch-default { display: inline-flex; align-items: center; justify-content: center; padding: 0; background: var(--bg); border-color: var(--line); }
 .app-frame .tp-statuses .track-status-name { flex: 1 1 100px; min-width: 0; }
 .tp-statuses .track-status-tools { flex: none; }
+
+/* Dependencias del project (PlanDependencies): bloqueado por / bloquea a, con aviso de fechas. */
+.tp-dep-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.tp-dep-group { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tp-dep-group + .tp-dep-group { margin-top: 8px; }
+.tp-dep-label { margin: 0; font-size: 0.75rem; font-weight: 600; color: var(--brand-gray-2); }
+.tp-deps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.tp-dep { display: flex; align-items: center; gap: 8px; min-height: 34px; border-bottom: 1px solid var(--line); min-width: 0; }
+.tp-dep:last-child { border-bottom: 0; }
+.tp-dep-name { flex: 1; min-width: 0; font-size: 0.875rem; color: var(--ink); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-dep-name:hover { text-decoration: underline; }
+.tp-dep-name:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tp-dep-date { flex: none; font-size: 0.75rem; color: var(--brand-gray-2); white-space: nowrap; }
+.tp-dep-conflict { flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 55%; font-size: 0.75rem; color: var(--bad-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Anclas a un milestone: el resumen en su propia línea debajo del nombre (el milestone largo se corta,
+   la flecha y la otra punta siempre se ven), y el rombo que abre los dos selectores debajo de la fila. */
+.tp-dep.is-anchored, .tp-dep.is-open { flex-wrap: wrap; }
+.tp-dep.is-anchored { padding-bottom: 6px; }
+.tp-dep-anchor { order: 4; flex: 1 0 100%; display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: -4px; padding-left: 26px; font-size: 0.75rem; color: var(--brand-gray-2); white-space: nowrap; }
+.tp-dep-anchor > svg, .tp-dep-anchor-arrow { flex: none; }
+.tp-dep-anchor-from { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* La otra punta no se achica ("inicio" entero); un milestone largo se corta recién pasada la mitad. */
+.tp-dep-anchor-to { flex: 0 0 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+.tp-dep-tools { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.tp-dep-tools .is-active { color: var(--ink); }
+.tp-dep-anchors { order: 5; flex-basis: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 4px 0 10px 26px; }
+.tp-dep-anchor-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tp-dep-anchor-label { font-size: 0.75rem; color: var(--brand-gray-2); overflow-wrap: anywhere; }
+.tp-dep-anchor-field .select { width: 100%; min-width: 0; }
+.tp-dep-anchors .ui-help { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 640px) {
+  .tp-dep { flex-wrap: wrap; row-gap: 0; padding: 4px 0; }
+  .tp-dep-name { flex-basis: calc(100% - 100px); }
+  .tp-dep-conflict, .tp-dep-date { order: 3; max-width: none; padding-left: 26px; flex-basis: 100%; }
+  .tp-dep-anchor { margin-top: 2px; }
+  .tp-dep-anchors { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
+}
+/* Roadmap: líneas de dependencia entre barras (Roadmap.tsx). Debajo de las barras. */
+.tp-tl-deps { position: absolute; top: 0; left: 0; height: 100%; overflow: visible; pointer-events: none; z-index: 0; }
+.tp-tl-dep { fill: none; stroke: var(--brand-gray-2); stroke-width: 1.5; }
+.tp-tl-dep.is-conflict { stroke: var(--bad-ink); }
+.tp-tl-dep-head { fill: var(--brand-gray-2); }
+.tp-tl-dep-head.is-conflict { fill: var(--bad-ink); }
+/* Con el dedo (o en el teléfono) cada objetivo mide 40px: el título del project, el nombre de una
+   dependencia junto a su ✕, y las filas del roadmap (nombre a la izquierda, barra a la derecha). */
+@media (max-width: 767px), (pointer: coarse) {
+  .tp-title-input { min-height: 40px; }
+  .tp-dep { padding-block: 0; }
+  .tp-dep-name { display: block; line-height: 40px; flex-basis: calc(100% - 136px); }
+  .tp-dep-anchor-field .select { min-height: 40px; }
+  .tp-tl-side-row, .tp-tl-row { height: 44px; }
+  .tp-tl-name { display: block; min-width: 0; line-height: 40px; }
+  .tp-bar { top: 2px; height: 40px; }
+  .tp-tl-ms { top: 17px; }
+}

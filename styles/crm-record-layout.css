@@ -77,6 +77,23 @@
 .rec-report .rb-scroll { max-width: 100%; overflow-x: auto; }
 .rec-report-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0; font-size: 0.8125rem; }
 .rec-report-note { margin: 0; }
+/* Tarjeta de app: lo que sirve la app del workspace, de solo lectura. */
+.rec-app { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rec-app-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.rec-app-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rec-app-item + .rec-app-item { padding-top: 10px; border-top: 1px solid var(--line); }
+.rec-app-title { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+a.rec-app-title { text-decoration: none; }
+a.rec-app-title:hover { text-decoration: underline; }
+.rec-app-props a { overflow-wrap: anywhere; }
+.rec-app-status { display: inline-flex; align-items: baseline; gap: 6px; }
+.rec-app-status::before { content: ''; flex: none; width: 7px; height: 7px; background: var(--brand-gray-2); transform: translateY(-1px); }
+.rec-app-status[data-tone='success']::before { background: var(--ok); }
+.rec-app-status[data-tone='warning']::before { background: var(--warn); }
+.rec-app-status[data-tone='danger']::before { background: var(--bad); }
+.rec-app-status[data-tone='info']::before { background: var(--accent); }
+.rec-app-foot { align-items: center; }
+.rec-app-error { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .rec3-identity { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
 @media (min-width: 1500px) {

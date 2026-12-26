@@ -52,6 +52,23 @@ export function dayLabel(iso: string, locale: string, now = new Date()): string 
   return d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
 }
 
+export type LastSeenKey = 'today' | 'yesterday' | 'on';
+
+/**
+ * "últ. vez hoy a las 14:05" / "ayer a las…" / "el 3 dic a las…", como WhatsApp Web (Lines e Inbox). `say` arma la
+ * frase con la clave de cada app. Una hora que no se puede leer da ''.
+ */
+export function lastSeenText(iso: string, locale: string, say: (key: LastSeenKey, values: { time: string; date: string }) => string, now = new Date()): string {
+  const d = parseDbUtc(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const time = d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+  const days = Math.round((startOfDay(now) - startOfDay(d)) / DAY);
+  if (days <= 0) return say('today', { time, date: '' });
+  if (days === 1) return say('yesterday', { time, date: '' });
+  const date = d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+  return say('on', { time, date });
+}
+
 /** Clave del día local (para agrupar mensajes por día en la zona de quien mira). */
 export function localDayKey(iso: string): string {
   const d = parseDbUtc(iso);
@@ -133,13 +150,32 @@ export function linkify(text: string): Array<{ text: string; href?: string }> {
   return out;
 }
 
+/**
+ * Un emoji entero (un grafema): dibujo, bandera (dos letras regionales) o tecla (1️⃣, #️⃣). Un dígito suelto no, ni un
+ * símbolo que se ve como texto (© o ™ sin el selector de emoji).
+ */
+const EMOJI_GRAPHEME = /^(?:(?=.*\p{Extended_Pictographic})(?=.*[\p{Emoji_Presentation}\ufe0f\p{Emoji_Modifier}\u200d\u{e0020}-\u{e007f}])[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Emoji_Component}\u200d\ufe0f\u{e0020}-\u{e007f}]+|\p{Regional_Indicator}{2}|[0-9#*]\ufe0f?\u20e3)$/u;
+
+function graphemes(text: string): string[] {
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (s) => s.segment);
+  return Array.from(text);
+}
+
+/**
+ * Cuántos emojis tiene un mensaje que es solo emojis (1 a 3), o 0 si tiene otra cosa o más de 3. Como WhatsApp, un
+ * emoji compuesto cuenta como uno (👨‍👩‍👧‍👦, 👍🏽, 🇦🇷, 1️⃣): con cuántos son, el tamaño (uno solo, el más grande).
+ */
+export function emojiCount(text: string): 0 | 1 | 2 | 3 {
+  const t = text.trim();
+  if (!t || t.length > 80) return 0;
+  const parts = graphemes(t.replace(/\s+/g, ''));
+  if (parts.length > 3 || !parts.every((g) => EMOJI_GRAPHEME.test(g))) return 0;
+  return parts.length as 1 | 2 | 3;
+}
+
 /** Solo emojis (1 a 3): WhatsApp los muestra grandes y sin burbuja de color. */
 export function onlyEmoji(text: string): boolean {
-  const t = text.trim();
-  if (!t || t.length > 24) return false;
-  const stripped = t.replace(/[\s‍️]/g, '');
-  if (!/^\p{Extended_Pictographic}+$/u.test(stripped.replace(/\p{Emoji_Modifier}/gu, ''))) return false;
-  return Array.from(stripped.replace(/\p{Emoji_Modifier}/gu, '')).length <= 3;
+  return emojiCount(text) > 0;
 }
 
 /** URL de un video para mostrar su primer cuadro como miniatura (sin reproducirlo). */

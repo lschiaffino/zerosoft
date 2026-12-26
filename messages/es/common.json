@@ -170,6 +170,7 @@
     "groupCrmViews": "Vistas del CRM",
     "openForecast": "Abrir el forecast",
     "openMeetings": "Abrir reuniones",
+    "openCalls": "Abrir llamadas",
     "openApprovals": "Abrir aprobaciones",
     "openForms": "Abrir formularios",
     "openQuotes": "Abrir cotizaciones",
@@ -259,7 +260,8 @@
     "presenceStatus": "Estado en Lines",
     "presenceHelp": "Lines: solo quienes están en línea reciben chats nuevos. Ausente conserva sus chats; Desconectado puede pasarlos a otros si una regla lo pide.",
     "groupTrackReleases": "Releases",
-    "groupCrmMeetings": "Reuniones"
+    "groupCrmMeetings": "Reuniones",
+    "openWorkspace": "Abrir el espacio de ventas"
   },
   "manifesto": {
     "p1": "Un equipo de diez personas paga <strong>$6.000 al año</strong> por un CRM, $1.440 por agendar reuniones y $420 por acortar links. Esos precios se calculan por cabeza o por plan.",
@@ -361,7 +363,7 @@
       "desc": "Registrá horas con cronómetro o a mano, por proyecto y tarea, y sacá reportes de horas y montos facturables por cliente."
     },
     "crew": {
-      "desc": "Dale tareas a Claude Code o Codex sobre tus repositorios de GitHub: cada una corre en su propia VM y su propia rama, con terminal en vivo, el diff y un pull request."
+      "desc": "Dale tareas a Claude Code, Codex o Gemini CLI sobre tus repositorios de GitHub: cada una corre en su propia VM y su propia rama, con terminal en vivo, el diff y un pull request."
     }
   },
   "model": {
@@ -415,7 +417,8 @@
         "bad_code": "El código no es correcto o venció. Mirá el último email o pedí otro.",
         "daily_limit": "Demasiados intentos con este email hoy. Entrá con Google o probá de nuevo mañana.",
         "verify_rate_limited": "Se probaron demasiados códigos desde esta red. Esperá 15 minutos y probá de nuevo.",
-        "sso_required": "Tu workspace exige entrar con SSO. Usá Seguir con SSO."
+        "sso_required": "Tu workspace exige entrar con SSO. Usá Seguir con SSO.",
+        "suspended": "Esta cuenta está suspendida. Si creés que es un error, escribile a soporte."
       },
       "ssoFound": "Tu empresa entra a zerosoft con su proveedor de identidad.",
       "ssoContinue": "Seguir con SSO",
@@ -462,7 +465,8 @@
         "rate_limited": "Demasiados intentos. Esperá un minuto y probá de nuevo.",
         "generic": "Algo salió mal. Probá de nuevo."
       }
-    }
+    },
+    "suspended": "Esta cuenta está suspendida. Si creés que es un error, escribile a soporte."
   },
   "blog": {
     "label": "Blog",
@@ -1265,7 +1269,8 @@
       "noMessages": "Este chat todavía no tiene mensajes para responder. Describí lo que querés decir.",
       "offline": "Sin conexión. Revisá tu internet y probá de nuevo.",
       "gone": "Esta conversación ya no está disponible. Recargá la página.",
-      "failed": "La IA no pudo escribir esto. Probá de nuevo."
+      "failed": "La IA no pudo escribir esto. Probá de nuevo.",
+      "blocked": "Un admin te desactivó la IA en Lines."
     },
     "insertedShort": "Insertado"
   },
@@ -1279,6 +1284,7 @@
     "count": "{n, plural, =0 {Sin resultados} one {# resultado} other {# resultados}}",
     "checked": "puesto",
     "placeholder": "{base} o / para comandos",
+    "fieldsHelp": "Una palabra entre llaves, como '{fecha}', es un campo para completar: queda marcado al insertar la respuesta y Tab pasa al siguiente.",
     "menuItem": "Comandos",
     "aiCommands": {
       "write": {
@@ -2228,5 +2234,23 @@
         "body": "Podés volver a hacer este tour desde el menú de tu cuenta."
       }
     }
+  },
+  "reportAbuse": {
+    "title": "Reportar abuso",
+    "lead": "Contanos si este email no lo esperabas, parece phishing o te pide contraseñas o pagos. Revisamos cada reporte, y quien lo mandó deja de mandar emails si lo reportan varias personas.",
+    "reason": "¿Qué pasó? (opcional)",
+    "submit": "Mandar reporte",
+    "done": "Gracias. Recibimos tu reporte y lo vamos a revisar. Podés ignorar el email que te llegó.",
+    "invalid": "Este link no es válido. Usá el link del pie del email que te llegó.",
+    "rateLimited": "Se mandaron demasiados reportes desde esta red. Probá de nuevo en una hora."
+  },
+  "savedMedia": {
+    "attach": "Agregar foto, video o documento",
+    "help": "Sale junto con el texto, como las respuestas rápidas de WhatsApp Business. Hasta 4 MB.",
+    "change": "Cambiar",
+    "remove": "Quitar",
+    "tooLarge": "El archivo pesa más de 4 MB.",
+    "loadError": "No se pudo adjuntar el archivo de esa respuesta. Probá de nuevo.",
+    "withFile": "Con el archivo {name}"
   }
 }

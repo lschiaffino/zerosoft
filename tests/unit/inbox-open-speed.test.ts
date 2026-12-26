@@ -217,7 +217,12 @@ describe('abrir un chat de Inbox', () => {
         expect(body.messages.some((m: { reply: unknown }) => m.reply)).toBe(true);
       } else {
         expect(body.messages.some((m: { reply?: { chat?: unknown } }) => m.reply?.chat)).toBe(true);
-        expect(body.wa.commonGroups.length).toBeGreaterThan(0);
+        // Los grupos en común no van en la apertura: el panel los pide aparte (?part=common).
+        expect(body.wa.commonGroups).toBeUndefined();
+        const { GET } = await import('@/lib/routes/inbox/threads/[id]/wa/route');
+        const common = await GET(new Request(`http://zerosoft.test/api/inbox/threads/${id}/wa?part=common`), { params: Promise.resolve({ id }) });
+        expect(common.status).toBe(200);
+        expect((await common.json()).commonGroups.length).toBeGreaterThan(0);
       }
     }
   });
@@ -238,12 +243,49 @@ describe('abrir un chat de Inbox', () => {
     }
   });
 
+  it('el chat abierto sin cambios responde 304 (su etiqueta lleva comas) y sin armar el chat', async () => {
+    const { owner, group, dm } = await inboxSetup('inbox-open-304');
+    for (const id of [group, dm]) {
+      const first = await open(id);
+      expect(first.status).toBe(200);
+      const etag = first.headers.get('etag')!;
+      expect(etag).toContain(',');
+      let again: Response | null = null;
+      const w = await waves(async () => {
+        again = await open(id, { headers: { 'if-none-match': etag } });
+      });
+      expect(again!.status).toBe(304);
+      // Solo la versión: la fila del chat, lo interno y las otras cuentas (2 olas), nada del armado.
+      expect(w.waves, w.log).toBeLessThanOrEqual(2);
+      // Un mensaje nuevo cambia la versión.
+      await getDb().prepare("UPDATE inbox_messages SET body = body || '!' WHERE id = (SELECT id FROM inbox_messages WHERE thread_id = ? LIMIT 1)").run(id);
+      expect((await open(id, { headers: { 'if-none-match': etag } })).status).toBe(200);
+    }
+    // "Escribiendo…" vence a los 25 s sin otro aviso: la etiqueta cambia y el chat se vuelve a armar (pasa a "en línea").
+    const typingAt = new Date(Date.now() - 20_000).toISOString();
+    await getDb().prepare("UPDATE inbox_threads SET presence = 'composing', presence_at = ? WHERE id = ? AND owner_id = ?").run(typingAt, dm, owner);
+    const typing = await open(dm);
+    expect((await typing.json()).thread.presence).toBe('typing');
+    const tag = typing.headers.get('etag')!;
+    expect((await open(dm, { headers: { 'if-none-match': tag } })).status).toBe(304);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() + 10_000);
+      const later = await open(dm, { headers: { 'if-none-match': tag } });
+      expect(later.status).toBe(200);
+      expect((await later.json()).thread.presence).toBe('online');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('ninguna consulta recorre todos los mensajes o chats de la persona', async () => {
     const { group, dm } = await inboxSetup('inbox-open-plans');
     for (const id of [group, dm]) {
       const seen = await recording(() => open(id));
-      // Grupos en común: busca el teléfono dentro de los integrantes guardados (no hay índice para eso); va en paralelo.
-      expect(await wideReads(seen, [/info LIKE \?/])).toEqual([]);
+      // Ni los grupos en común (buscan el teléfono dentro de la info de cada grupo): van aparte, con el panel.
+      expect(seen.some((q) => /info LIKE/.test(q.sql))).toBe(false);
+      expect(await wideReads(seen)).toEqual([]);
     }
   });
 

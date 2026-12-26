@@ -58,6 +58,7 @@ import { fillLinesNames, learnLinesContacts, learnLinesEvents } from './groups-w
 import { phoneForLid, resolveLidChats } from './wa-contacts';
 import { IMPORT_IDLE_MS } from './wa-import-notice';
 import { routeSelfChat } from './wa-self-chat';
+import { ackApplies } from './wa-ack';
 
 export type ImportPhase = 'groups' | 'chats' | 'contacts' | 'messages' | 'pictures' | 'older' | 'done';
 export type ImportState = 'queued' | 'running' | 'done' | 'error';
@@ -368,7 +369,7 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
         const row = (await db.prepare('SELECT id, status FROM groups_messages WHERE number_id = ? AND provider_message_id = ?').get(number.id, ev.providerMessageId)) as
           | { id: string; status: string }
           | undefined;
-        if (row && (rank[ev.status] ?? 0) > (rank[row.status] ?? 0)) await db.prepare('UPDATE groups_messages SET status = ? WHERE id = ?').run(ev.status, row.id);
+        if (row && ackApplies(row.status, ev.status, rank)) await db.prepare('UPDATE groups_messages SET status = ? WHERE id = ?').run(ev.status, row.id);
       } else if (ev.type === 'poll_vote') {
         const target = await messageId(ev.pollProviderMessageId);
         const msg = target ? ((await db.prepare('SELECT * FROM groups_messages WHERE id = ?').get(target.id)) as MessageRow | undefined) : undefined;

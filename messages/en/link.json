@@ -584,6 +584,8 @@
     "tag": "Tag",
     "tagPlaceholder": "Tag name",
     "applyTag": "Apply",
+    "removeTag": "Remove tag",
+    "untagged": "{count, plural, =0 {No links had that tag} one {Tag removed from # link} other {Tag removed from # links}}",
     "clear": "Clear selection",
     "confirmDelete": "{count, plural, one {Delete # link?} other {Delete # links?}}",
     "tagPartial": "Tagged {affected} of {total}. The rest already had that tag or 5 tags.",

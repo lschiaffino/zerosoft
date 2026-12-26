@@ -73,7 +73,7 @@
     "scopes": "Permissions",
     "scopesAll": "All",
     "scopesCount": "{count} of {total}",
-    "scopesHelp": "What the key can do. Write includes read.",
+    "scopesHelp": "What the key can do. Write includes read. The inbox scopes are off unless you tick them: they reach your own email and WhatsApp.",
     "scopesNone": "Pick at least one permission.",
     "createdTitle": "Your new API key",
     "createdWarning": "Copy it now: you won't see it again.",
@@ -145,7 +145,8 @@
       "page": "Docs pages",
       "database": "Docs databases",
       "voice": "Voice meetings",
-      "call": "Calls"
+      "call": "Calls",
+      "shop": "Shop"
     },
     "eventLabels": {
       "booking_created": "Booking created",
@@ -215,7 +216,11 @@
       "chat_csat_submitted": "CSAT received",
       "voice_meeting_completed": "Meeting recorded (Voice)",
       "voice_notes_ready": "Meeting notes ready (Voice)",
-      "call_ready": "Call recorded and analyzed (Calls)"
+      "call_ready": "Call recorded and analyzed (Calls)",
+      "shop_order_created": "Order placed (Shop)",
+      "shop_order_paid": "Order paid (Shop)",
+      "shop_order_fulfilled": "Order fulfilled (Shop)",
+      "shop_inventory_low": "Stock running low (Shop)"
     },
     "errors": {
       "https_required": "The URL must use https.",
@@ -392,6 +397,62 @@
       "soon": "Coming soon",
       "live": "Shipped: {notified} of {total} notified",
       "csv": "CSV"
+    },
+    "abuse": {
+      "nav": "Abuse",
+      "desc": "Suspend accounts that misuse zerosoft. A suspended account can't sign in, its keys and connections stop working, its public pages stop loading and its sent Sign envelopes are voided without emailing anyone. Only ADMIN_EMAILS see this.",
+      "suspendTitle": "Suspend an account",
+      "suspendHelp": "By email or user id. It is recorded in the security log with your name.",
+      "target": "Email or user id",
+      "reason": "Internal note",
+      "suspend": "Suspend",
+      "listTitle": "Suspended accounts",
+      "emptyTitle": "No suspended accounts",
+      "emptyBody": "Accounts you suspend show up here, with a button to reactivate them.",
+      "since": "Since {date}",
+      "unsuspend": "Reactivate",
+      "unsuspendFor": "Reactivate {email}",
+      "doneSuspended": "Account suspended. {voided, plural, =0 {No envelopes to void.} one {# envelope voided.} other {# envelopes voided.}}",
+      "errors": {
+        "not_found": "There is no account with that email or id.",
+        "self": "You can't suspend your own account.",
+        "already": "That account is already suspended.",
+        "not_suspended": "That account is not suspended.",
+        "not_paused": "That workspace's mail is not paused."
+      },
+      "pausedTitle": "Outbound mail",
+      "pausedHelp": "Email a workspace sends to people outside it has a daily limit: {newCap} recipients in its first {newDays} days, {cap} after that. Unusual volume, or several abuse reports, pauses it and emails the address in COST_REPORT_EMAIL.",
+      "pausedEmptyTitle": "No paused workspaces",
+      "pausedEmptyBody": "Workspaces whose outbound mail was paused show up here, with a button to resume it.",
+      "pausedReason": {
+        "volume_domains": "Many recipient domains in a short time",
+        "volume_same_document": "Same document to many domains",
+        "abuse_reports": "Abuse reports from recipients"
+      },
+      "resume": "Resume",
+      "resumeFor": "Resume mail for {email}",
+      "trustTarget": "Trust a workspace (owner email or id)",
+      "trustHelp": "A trusted workspace skips the new-workspace limit and can bulk send.",
+      "trust": "Trust",
+      "untrust": "Remove trust",
+      "done": {
+        "unsuspended": "Account reactivated. It has to sign in again.",
+        "resumed": "Outbound mail resumed.",
+        "trusted": "Workspace marked as trusted.",
+        "untrusted": "Workspace is no longer trusted.",
+        "signOn": "Sign enabled for that workspace.",
+        "signOff": "Sign disabled for that workspace."
+      },
+      "signTitle": "Sign access",
+      "signHelp": "Sign is paused: only workspaces that already used it, and the ones you enable here, can open it.",
+      "signTarget": "Workspace owner email or id",
+      "signOn": "Enable Sign",
+      "signOff": "Disable Sign",
+      "reportsTitle": "Abuse reports",
+      "reportsHelp": "Recipients of Sign and Send emails can report them from the link at the bottom. After {n} reports from different people, the workspace's outbound mail pauses and staff get an email.",
+      "reportsEmptyTitle": "No reports",
+      "reportsEmptyBody": "Workspaces that recipients report show up here.",
+      "reportsLine": "{n, plural, one {# report} other {# reports}} · last {date} · {app}"
     }
   },
   "groups": {
@@ -1217,7 +1278,9 @@
     "guardClose": "Dismiss",
     "offTitle": "{app} is turned off in this workspace",
     "offBody": "An admin of {workspace} turned {app} off. Ask them if you need it back.",
-    "offBodyAdmin": "{app} is off for {workspace}. Turn it back on in Settings › Workspace › Apps."
+    "offBodyAdmin": "{app} is off for {workspace}. Turn it back on in Settings › Workspace › Apps.",
+    "pausedTitle": "{app} isn't available in this workspace",
+    "pausedBody": "{app} is paused and only open to workspaces that already used it. If you need it, contact support."
   },
   "invite": {
     "metaTitle": "Invitation",
@@ -1705,9 +1768,11 @@
   },
   "dailyBrief": {
     "title": "Daily brief",
-    "desc": "A summary of what is waiting on you in Lines and Inbox: chats to reply, SLAs about to expire, unanswered groups, new tickets and tasks, and mentions. It also shows at the top of both apps.",
+    "desc": "A summary of what is waiting on you in Lines and Inbox: chats to reply, SLAs about to expire, unanswered groups, new tickets and tasks, and mentions.",
     "label": "Email it to me every morning",
     "help": "Around 8:00 in your time zone, only on days with something waiting.",
+    "cardLabel": "Show the Today card at the top of Lines and Inbox",
+    "cardHelp": "Off by default. The X on the card hides it until tomorrow.",
     "saveError": "Could not save. Try again."
   },
   "emailPrefs": {
@@ -1739,9 +1804,10 @@
     "allHelp": "Turns off everything above. Account emails still arrive.",
     "saveError": "Couldn't save your preferences. Try again.",
     "appsTitle": "App notifications",
-    "appsDesc": "Track and the CRM have their own notifications.",
+    "appsDesc": "These apps have their own notifications.",
     "track": "Track notifications",
     "crm": "CRM notifications",
+    "crew": "Crew notifications",
     "unsub": {
       "metaTitle": "Unsubscribe",
       "title": "Unsubscribe",
@@ -1762,7 +1828,8 @@
         "digest": "the weekly summary",
         "dailyBrief": "the daily brief email",
         "crmDashboard": "the scheduled emails of this dashboard",
-        "trackUpdates": "the Track updates summary email"
+        "trackUpdates": "the Track updates summary email",
+        "socialReport": "this scheduled Social report"
       }
     }
   },
@@ -1927,7 +1994,14 @@
         "saml_blocked": "Blocked by SSO",
         "saml_config": "SSO settings changed",
         "saml_domain_verify": "Domain verified for SSO",
-        "saml_domain_lost": "Domain verified by another workspace"
+        "saml_domain_lost": "Domain verified by another workspace",
+        "account_suspended": "Account suspended",
+        "account_unsuspended": "Account reactivated",
+        "outbound_resumed": "Outbound mail resumed",
+        "outbound_trusted": "Workspace trusted",
+        "outbound_untrusted": "Workspace trust removed",
+        "platform_app_on": "Paused app enabled",
+        "platform_app_off": "Paused app disabled"
       }
     },
     "errors": {

@@ -193,7 +193,7 @@
     "condOp": "Operator",
     "condRight": "Compare with",
     "canvasHint": "Add a step from the palette. To connect two nodes, drag from an output to the next node.",
-    "templateHelp": "Use '{{trigger.x}}' for trigger data and '{{nodes.<id>.output.x}}' for the output of an earlier node. Filters: json, join, lines, map:field, default:value, upper, lower, length, urlencode, replace:\"a\",\"b\", split:\",\", date:\"DD/MM/YYYY HH:mm\",America/New_York, add_time:2,days, timezone:Europe/Madrid.",
+    "templateHelp": "Use '{{trigger.x}}' for trigger data and '{{nodes.<id>.output.x}}' for the output of an earlier node. Filters: json, join, lines, map:field, default:value, upper, lower, length, urlencode, replace:\"a\",\"b\", split:\",\", date:\"DD/MM/YYYY HH:mm\",America/New_York, add_time:2,days, timezone:Europe/Madrid. Numbers: round:2, add:5, subtract:5, multiply:2, divide:2, abs, floor, ceil, currency:USD. Text: capitalize, title, truncate:80, slugify.",
     "everySummary": "Every {n} {unit}",
     "dailySummary": "Daily at {time} ({tz})",
     "conditionsCount": "{n, plural, one {# condition} other {# conditions}}",
@@ -296,7 +296,12 @@
     "runDry": "Dry run",
     "dryRunResult": "Dry run: {status}. Nothing was changed.",
     "memberRunnable": "Members can run it from Track",
-    "memberRunnableHint": "Workspace members who are not admins can start this flow on the issues they pick, with ⌘K › Run flow… in Track. It runs with their access. Only flows with a manual trigger or an issue created or updated trigger show up there."
+    "memberRunnableHint": "Workspace members who are not admins can start this flow on the issues they pick, with ⌘K › Run flow… in Track. It runs with their access. Only flows with a manual trigger or an issue created or updated trigger show up there.",
+    "pickCrewRepo": "Pick a repository",
+    "crewRepoMissing": "{repo} (not in your Crew repositories)",
+    "noCrewRepos": "You have no repositories in Crew yet. Connect a GitHub account and pick repositories in Fleet.",
+    "crewRunsAs": "The task is yours and private, and you get the notice when it ends.",
+    "openCrew": "Open Crew"
   },
   "categories": {
     "trigger": "Trigger",
@@ -632,6 +637,21 @@
       "fields": {
         "text": "Note"
       }
+    },
+    "app_crew_task": {
+      "title": "Crew: start a task",
+      "desc": "Starts a coding agent on one of your repositories, in its own VM and branch, as if you created the task in Crew. With the Schedule trigger it runs when you say (for example, every day at 9). It runs as the person who last edited this flow, with their repositories and limits.",
+      "fields": {
+        "repo": "Repository",
+        "prompt": "What the agent should do",
+        "title": "Task title (optional)",
+        "agent": "Agent",
+        "claudeModel": "Model",
+        "codexEffort": "Reasoning level",
+        "geminiModel": "Model",
+        "baseBranch": "Base branch (empty: the default branch)",
+        "githubIssue": "GitHub issue number (optional)"
+      }
     }
   },
   "fields": {
@@ -812,7 +832,17 @@
     "track_project": "Project",
     "track_initiative": "Initiative",
     "doc_append": "Add to the end",
-    "doc_replace": "Replace content"
+    "doc_replace": "Replace content",
+    "claude-code": "Claude Code",
+    "codex": "Codex",
+    "gemini": "Gemini CLI",
+    "agent_default": "The agent's default",
+    "opus": "Opus",
+    "sonnet": "Sonnet",
+    "haiku": "Haiku",
+    "pro": "Pro",
+    "flash": "Flash",
+    "flash-lite": "Flash-Lite"
   },
   "handles": {
     "out": "Next",
@@ -1028,7 +1058,21 @@
     "subflow_other_owner": "Run flow only calls flows created by the same person as this one.",
     "ai_disabled": "AI isn't set up in this workspace, so this AI step can't run.",
     "quota_exceeded": "The AI quota for this month is used up. The step runs again when it renews.",
-    "track_entity_not_found": "The project or initiative does not exist or the flow owner cannot see it. Use a variable like '{{trigger.project.id}}'."
+    "track_entity_not_found": "The project or initiative does not exist or the flow owner cannot see it. Use a variable like '{{trigger.project.id}}'.",
+    "crew_no_access": "The person who last edited this flow can't use Crew in this workspace.",
+    "crew_repo_not_connected": "That repository isn't picked in the GitHub accounts of the person who last edited this flow.",
+    "crew_repo_not_found": "Write the repository as owner/name.",
+    "crew_runner_not_configured": "Crew isn't set up yet: it needs a model key.",
+    "crew_agent_not_available": "That agent has no model key in this workspace.",
+    "crew_model_not_available": "That model doesn't go with the chosen agent.",
+    "crew_too_many_active": "There are already 6 Crew tasks working for this person. Try again when one ends.",
+    "crew_spend_limit_reached": "Crew reached this month's spend limit.",
+    "crew_branch_not_found": "The base branch doesn't exist in the repository.",
+    "crew_invalid_branch": "The base branch name isn't valid.",
+    "crew_gh_issue_not_found": "That GitHub issue isn't in the repository, or the token can't see it.",
+    "crew_github_unauthorized": "GitHub rejected the token. Reconnect the account in Fleet.",
+    "crew_rate_limited": "Too many Crew tasks in the last hour. Try again later.",
+    "crew_failed": "Crew couldn't start the task ({code})."
   },
   "errors": {
     "not_flow_owner": "Only the person who created this flow can do this: it uses the data captured with their access.",

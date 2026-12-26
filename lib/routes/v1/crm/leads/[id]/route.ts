@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiViewer, guardWrite } from '@/lib/crm-record-access';
 import { apiError, requireApiUser, type ApiKeyAuth } from '@/lib/api-auth';
 import { apiScope, canSeeEntity, canSeeOwner } from '@/lib/crm-visibility';
 import { deleteLead, getLead, maskLeadRefs, updateLead } from '@/lib/crm-leads';
 import { leadUpdateSchema } from '@/lib/crm-schema';
 import { catchRef, cleanRow, CrmRefError, zodErrorCode } from '@/lib/crm-http';
 import { apiFieldViewer, guardCustomWrite, hiddenFieldsFor, redactRow } from '@/lib/crm-field-perms';
+import { auditRecordName, logCrmAuditApi } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,6 +35,9 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   if ('res' in auth) return auth.res;
   const lead = await visibleLead(auth, id);
   if (!lead) return notFound();
+  // Lo ve pero no lo puede editar (CRM › Ajustes › Acceso): 403.
+  const denied = await guardWrite(apiViewer(auth), 'edit', 'lead', id, 'api');
+  if (denied) return denied;
   const parsed = leadUpdateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return apiError(400, zodErrorCode(parsed.error), 'The request body is not valid.');
   const scope = await apiScope(auth);
@@ -56,6 +61,11 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ id: st
   const auth = await requireApiUser(req, 'crm:write');
   if ('res' in auth) return auth.res;
   if (!(await visibleLead(auth, id))) return notFound();
+  // Lo ve pero no lo puede borrar (CRM › Ajustes › Acceso): 403.
+  const denied = await guardWrite(apiViewer(auth), 'delete', 'lead', id, 'api');
+  if (denied) return denied;
+  const name = await auditRecordName(auth.user.id, 'lead', id);
   await deleteLead(auth.user.id, id, auth.user.email);
+  await logCrmAuditApi(auth, 'delete.record', { entity: 'leads', count: 1, target: name, headers: req.headers });
   return new NextResponse(null, { status: 204 });
 }

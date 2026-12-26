@@ -2,6 +2,44 @@
 
 Fecha: 2026-10-22. Revisado el 2026-10-25 (tanda de pulido) y el 2026-11-23 (paridad contra Linear de fines de 2026, ver abajo).
 
+## Revisión 2026-12-24: My issues en orden de foco
+
+- Linear agrupa Assigned en un orden de foco: urgente, con SLA, bloqueantes, cycle, resto de lo activo, triage, backlog y terminado; dentro de cada grupo por prioridad, con lo empezado primero, y solo salen los grupos que corresponden ([My issues](https://linear.app/docs/my-issues)).
+- Hecho: Assigned abre agrupado por Focus (lib/track-focus.ts). La misma regla ordena las páginas en la base y agrupa lo cargado, así los primeros grupos se llenan primero y los encabezados dicen el total real. "Bloquea" cuenta solo issues abiertos y que se pueden nombrar (su team, o uno que no es privado). Sin grupo Triage: en Track lo que está en triage no sale en las listas. Quien ya había elegido un agrupado lo conserva. Fila nueva de paridad `my-issues-focus`.
+- Hecho: en el teléfono la fila muestra prioridad e ID además de estado y título (la prioridad se ve y no se toca: se cambia en el issue).
+- Hecho: en pantallas de 1400 px o más el cycle muestra cifras, burn-up y carga por persona en un panel al lado de la lista (se cierra con el botón de arriba y se recuerda en el navegador); más angosto queda la pestaña Progress.
+- Hecho: la búsqueda (Track › Search y la de cada lista) pide cada palabra por separado, en cualquier orden y en cualquier parte del issue; comillas para la frase tal cual; los que tienen las palabras en el título van primero. Hasta 6 palabras (lib/track-search-text.ts `searchTerms`); las mismas lecturas que antes.
+- Hecho: Ajustes › Preferencias › Home view, por persona: Track abre en el resumen (por defecto), My issues, Inbox o todos los issues (lib/track-home.ts). El resumen pasó a tener dirección propia (/app/track/overview) y sigue en el sidebar. Fila nueva de paridad `home-view` (parcial: Linear también abre en el cycle en curso o en una vista favorita).
+- Hecho: la vista de inicio también ofrece el cycle en curso de un team y una vista favorita (de team con estrella o personal); `track_user_prefs.home_target` guarda el team o la clave del favorito y lib/track-home-resolve.ts lo resuelve al entrar con lo que la persona ve ahora (si no, el resumen). Paridad `home-view`: completa.
+- Hecho: tolerancia a errores de tipeo en Track › Search: si nada coincide tal cual, se busca de nuevo aceptando un error por palabra de 5 letras o más (cambiada, falta, sobra o dos al revés; `typoGlobs` en lib/track-search-text.ts), la página lo avisa y el extracto marca la palabra como está escrita. Los IDs, números y frases entre comillas siguen exactos, y la búsqueda de las listas también. El texto se guarda en NFC (título, descripción, comentarios, import); lo guardado antes no se reescribe: se compone al leer, y la búsqueda lo encuentra por el camino de los parecidos (una palabra de 5 letras o más con un solo acento suelto) sin marcarlo como aproximado. Componer las filas viejas en la base queda pendiente del OK del dueño.
+- Hecho: filas en el tablero (swimlanes, el sub-agrupado del board de Linear). Display › Rows cruza las columnas con una fila por asignado, prioridad, cycle, project, team o estado (components/track/BoardLanes.tsx); encabezados de columna una vez, filas plegables, soltar en la celda de otra fila cambia columna y fila con un solo deshacer (TrackIssueDnd lee `data-track-lane`). Sale de los issues cargados, sin lecturas nuevas; con más páginas por cargar, cada fila muestra el total real (el mismo conteo por sub-grupo de la lista: una lectura más por pedido, solo con filas activas) y el pie de la lista trae el resto.
+- Copiar un issue ("Make a copy…" de Linear): menú "…" del issue y ⌘K abren el composer con título, descripción, team, prioridad, asignado, labels, project y estimación; sin fecha, cycle, comentarios ni sub-issues. Con sub-issues, una casilla del composer los copia también (los directos, hasta 50; los crea el servidor debajo de la copia, lib/track-issue-copy.ts).
+- Hecho: historial de la descripción ("Issue content history" de Linear). Antes de pisar una descripción se guarda el texto que había (lib/track-description-history.ts, tabla track_issue_description_versions): una versión por sesión de edición (misma persona, 10 minutos, comprobado en la misma sentencia que inserta), las últimas 30 por issue, borradas con el issue. Menú "…" del issue › Description history: versiones, texto y Restore this version (guarda siempre el texto actual antes). Sin diferencia entre versiones: paridad `description-history` parcial.
+- Hecho: vistos hace poco. Track › Search sin búsqueda lista los últimos 12 issues que la persona abrió en ese navegador (IDs en localStorage, components/track/recentIssues.ts; abrir un issue no escribe en la base), resueltos con el acceso del momento en una lectura (lib/track-recent.ts). Linear además los muestra en ⌘K y entre dispositivos: paridad `recent-issues` parcial.
+- Pendiente, por impacto: (1) la búsqueda no encuentra por significado (palabras parecidas o sinónimos), que Linear sí.
+- Hecho: la búsqueda (Track › Search y la de cada lista) no distingue acentos ni mayúsculas en título, descripción y comentarios: un patrón GLOB con una clase por letra (lib/track-search-text.ts `searchGlob`), en una pasada como LIKE.
+
+## Revisión 2026-12-20: mirar las páginas, no la lista de funciones
+
+La tabla de paridad se arma fila por fila contra la lista de funciones de Linear, y por eso se le escapan los casos en que la función existe pero la página no sirve para trabajar. Esta pasada abrió las páginas una por una (código y navegador) preguntando qué hace ahí alguien que usa Track todos los días.
+
+Qué hace Linear (docs públicas):
+
+- La página de un cycle es la lista de sus issues; el gráfico y los números van en un panel al costado (⌘I) ([Cycles](https://linear.app/docs/use-cycles)).
+- Los issues entran a un cycle a mano, o con la automatización del team para los que ya están empezados; las docs no dicen que un issue nuevo entre solo al cycle en curso.
+- La búsqueda (/) encuentra issues por ID, título, descripción y comentarios ([Search](https://linear.app/docs/search)).
+- My issues agrupa Assigned por foco: urgente, con SLA, bloqueantes, del cycle, el resto ([My issues](https://linear.app/docs/my-issues)).
+
+Qué se encontró en Track:
+
+- **El cycle era un reporte, no una vista de trabajo.** Abrir un cycle mostraba siete cifras, el burn-up y un botón "Ver issues" que llevaba a la lista del team con un filtro. Quien trabaja por cycles entra ahí varias veces por día. La fila `cycles` de la tabla decía "tiene" (cadencia y rollover andan), pero no había fila para la vista.
+- Hecho en esta tanda: el cycle abre con sus issues y la lista compartida (filtros, Display, tablero, teclado, selección múltiple), lo creado ahí queda en el cycle, arriba van fechas, días que quedan y avance, las cifras y el burn-up pasan a la pestaña Progress junto con la carga por persona, flechas al cycle anterior y siguiente, el cycle en curso del encabezado del team es un link y G C desde un team abre su cycle en curso. Fila nueva de paridad `cycle-view`.
+
+- **Buscar por el texto de un issue solo se podía desde la búsqueda de una lista.** ⌘K busca por título e ID. Hecho: Track › Search (/ en una página sin lista, o desde ⌘K) busca por ID, título, descripción y comentarios en los teams que la persona ve, y muestra el extracto que coincide. Se busca al confirmar, no por tecla (una búsqueda son tres lecturas). La fila `search-issue-text` pasa a tiene; sin palabras parecidas ni orden por relevancia.
+- **El composer metía todo issue nuevo en el cycle en curso** (el comentario decía "como en Linear"; Linear no lo hace). Corregido junto con la vista del cycle.
+- Lo que se miró y está bien: lista y tablero del team, composer, vista rápida, página del issue, My issues, todo a 1440 y a 390 px.
+- Pendiente de esta pasada, por impacto: (1) en el teléfono las filas de la lista no muestran prioridad ni ID; (2) My issues agrupa Assigned por estado, no por foco como Linear (urgente, con SLA, bloqueantes, del cycle); (3) el panel del cycle va en una pestaña y no al lado de la lista; (4) el tiempo en estado dice "In In progress for 1m" cuando el estado se llama In progress; (5) el resumen de Track (/app/track) es una tabla de teams, no una vista de trabajo.
+
 ## Revisión 2026-11-29: crear y editar sin abrir el issue
 
 Pedido del dueño después de usar Track: los sub-issues se creaban con un + arriba a la derecha (las listas tienen la fila al pie), el issue nuevo aparecía arriba aunque se escribiera abajo, y la vista rápida no dejaba cambiar título, descripción ni sub-issues.

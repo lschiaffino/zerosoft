@@ -74,6 +74,8 @@
 /* Páginas del PDF */
 .sg-pages { display: grid; gap: 16px; justify-items: center; width: 100%; min-width: 0; }
 .sg-pdf-page { position: relative; background: #ffffff; box-shadow: 0 0 0 1px var(--line); max-width: 100%; }
+/* La página es papel blanco también en modo oscuro: los controles de los campos (casilla, desplegable) en claro. */
+.sg-pdf-page { color-scheme: light; }
 .sg-canvas { display: block; }
 .sg-page-overlay { position: absolute; inset: 0; }
 .sg-page-num { position: absolute; right: 6px; bottom: 4px; font-size: 0.6875rem; color: #6b6b6b; pointer-events: none; }
@@ -193,6 +195,9 @@
 .sgp-stamp img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .sgp-stamp span { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sgp-check { display: flex; align-items: center; justify-content: center; }
-.sgp-check input { width: 100%; height: 100%; margin: 0; }
+.sgp-check input { width: 100%; height: 100%; margin: 0; accent-color: #111111; }
+/* La letra del PDF firmado (FIELD_FONT_FAMILY en lib/sign/field-text.ts); el tamaño lo pone SigningRoom. */
+.sgp-input, .sgp-auto { font-family: Helvetica, Arial, "Liberation Sans", sans-serif; }
 .sgp-input { appearance: none; outline-offset: 2px; }
-.sgp-auto { display: flex; align-items: center; background: #ffffff; border-color: transparent; white-space: nowrap; overflow: hidden; }
+/* Sin marco: el texto tiene el mismo ancho que en el PDF firmado (el campo menos 1 pt por lado). */
+.sgp-auto { display: flex; align-items: center; background: #ffffff; border: 0; padding: 0 0 0 1px; white-space: nowrap; overflow: hidden; }

@@ -25,7 +25,7 @@ export async function GET(_req: Request, ctx: Ctx) {
   return res ? NextResponse.json(res) : groupsError(404, 'not_found');
 }
 
-/** Editar mientras está programado, { action: 'cancel' } o { action: 'send_now' } (sale ya). */
+/** Editar mientras está programado (texto, hora, ritmo, stopOnReply), { action: 'cancel' } o { action: 'send_now' } (sale ya). */
 export async function PATCH(req: Request, ctx: Ctx) {
   const s = await groupsSession({ write: true });
   if (s instanceof NextResponse) return s;
@@ -50,6 +50,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
           body: str(b.body),
           scheduledAt: str(b.scheduledAt, 40),
           perMinute: b.perMinute === undefined ? undefined : Number(b.perMinute),
+          stopOnReply: typeof b.stopOnReply === 'boolean' ? b.stopOnReply : undefined,
         },
         { mask },
       ),

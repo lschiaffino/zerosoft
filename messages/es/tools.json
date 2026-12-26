@@ -610,12 +610,38 @@
       ]
     },
     "business-name-generator": {
-      "name": "Generador de nombres de negocio",
+      "name": "Generador de nombres de empresas",
       "short": "Ideas de nombres con AI, con eslogan y sugerencias de dominio.",
-      "metaTitle": "Generador de nombres de empresa gratis con AI y dominios",
-      "metaDescription": "Conseguí ideas de nombres para tu negocio con AI: nombres cortos y fáciles de recordar, con eslogan y sugerencias de dominio.",
-      "title": "Generador de nombres de negocio",
+      "metaTitle": "Generador de nombres de empresas gratis, con AI y dominio",
+      "metaDescription": "Ideas de nombres para tu empresa o negocio con AI: diez nombres cortos con eslogan y dominio sugerido, y una guía para elegir y registrar el tuyo.",
+      "title": "Generador de nombres de empresas",
       "sub": "Contá qué hacés y elegí un estilo. Recibí diez nombres cortos y fáciles de recordar, cada uno con un eslogan y una idea de dominio.",
+      "guide": {
+        "title": "Cómo elegir el nombre de tu empresa",
+        "intro": "El generador te da ideas en segundos. Elegir una lleva un poco más. Estos son los cinco pasos que conviene seguir antes de imprimir tarjetas o pagar un dominio.",
+        "steps": [
+          {
+            "h": "Empezá por lo que hacés y para quién",
+            "p": "Escribí en una línea qué vendés y a quién. Un nombre descriptivo, como “Panadería del Sur”, se entiende solo pero es difícil de registrar como marca. Uno inventado se registra más fácil y necesita más tiempo para que la gente lo asocie con tu rubro. Elegí según cuánto podés invertir en darlo a conocer."
+          },
+          {
+            "h": "Decilo en voz alta",
+            "p": "Si tenés que deletrearlo por teléfono, vas a perder gente que no lo encuentra. Decíselo a tres personas y pediles que lo escriban. Evitá números, guiones y letras dobles que se confundan, y fijate que no signifique algo raro en otro idioma si pensás vender afuera."
+          },
+          {
+            "h": "Buscá el dominio y el usuario en redes",
+            "p": "Fijate si está libre el .com o el de tu país (.com.ar, .com.mx, .es) y el usuario en la red donde vas a vender. Si el exacto está tomado, probá sumar una palabra (la ciudad, tu rubro o un verbo) antes de descartar el nombre."
+          },
+          {
+            "h": "Revisá las marcas registradas",
+            "p": "Que el dominio esté libre no quiere decir que la marca lo esté. Buscá el nombre en la oficina de marcas de tu país (INPI en Argentina, IMPI en México, OEPM en España) dentro de la clase de tu actividad, y registralo si vas a invertir en él."
+          },
+          {
+            "h": "Pensá en dónde querés estar en cinco años",
+            "p": "Un nombre atado a un producto o a un barrio te limita si después crecés. Si hoy vendés tortas pero mañana querés abrir un café, un nombre más amplio te ahorra cambiar de marca."
+          }
+        ]
+      },
       "ctaTitle": "¿Ya tenés nombre? Sumá los links",
       "ctaBody": "Conectá tu dominio a zerosoft Link y creá links cortos con tu marca, códigos QR y métricas de clics.",
       "faq": [

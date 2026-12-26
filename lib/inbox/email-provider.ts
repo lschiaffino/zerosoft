@@ -7,6 +7,7 @@
 import type { GmailAttachmentRef, MimeInlineImage } from '../gmail';
 import type { AccountRow, ThreadRow } from './core';
 import type { EmailUpload, OutFile } from './gmail';
+import type { EmailBin } from './email-bin';
 
 export type EmailProviderId = 'gmail' | 'outlook';
 
@@ -17,6 +18,15 @@ export type EmailProviderId = 'gmail' | 'outlook';
 export interface EmailSendOpts {
   receipts?: boolean;
   replyAll?: boolean;
+  /** Respuestas: direcciones de Para o Cc que salen en copia oculta (moveToBcc en lib/inbox/reply-recipients.ts). */
+  toBcc?: string[];
+  /** Respuestas de Gmail: el alias "Enviar como" de la cuenta desde el que sale (sin el campo, la dirección de la cuenta; lib/inbox/send-as.ts). */
+  from?: string;
+  /**
+   * La respuesta automática de ausencia (lib/inbox/away.ts): sale con Auto-Submitted: auto-replied (RFC 3834, así
+   * otra respuesta automática no contesta) y queda marcada en el hilo (`away` en el meta).
+   */
+  autoReply?: boolean;
 }
 
 /** Correo nuevo: Para, con copia (Cc) y con copia oculta (Bcc), cada uno una lista separada por comas. */
@@ -54,6 +64,11 @@ export interface EmailProvider {
   /** Hecho / bandeja (INBOX) y leído / no leído (UNREAD), con los nombres de Gmail. Mejor esfuerzo. */
   pushLabels(account: AccountRow, threadExternalId: string, change: { add?: string[]; remove?: string[] }): Promise<void>;
   /**
+   * Papelera o spam (lib/inbox/email-bin.ts): mueve el hilo ahí o, con `back`, lo saca de ahí (a la bandeja con
+   * `toInbox`, si no al archivo). Mejor esfuerzo, como pushLabels.
+   */
+  moveToBin(account: AccountRow, threadExternalId: string, bin: EmailBin, opts: { back: boolean; toInbox?: boolean }): Promise<void>;
+  /**
    * Responde en el hilo, con la firma y los adjuntos, a todos (quien escribió, el resto de Para y Cc) salvo
    * `replyAll: false`. Devuelve el id externo del hilo. `receipts` prende o apaga la confirmación de lectura de este
    * correo; sin él, la de la cuenta.
@@ -77,6 +92,7 @@ const gmailProvider: EmailProvider = {
   id: 'gmail',
   sync: async (a, o) => (await import('./gmail')).syncGmail(a, o),
   pushLabels: async (a, id, c) => (await import('./gmail')).pushGmailLabels(a, id, c),
+  moveToBin: async (a, id, bin, o) => (await import('./gmail')).binGmailThread(a, id, bin, o),
   sendReply: async (a, t, text, up, o) => (await import('./gmail')).sendGmailReply(a, t, text, up, o),
   compose: async (a, input) => (await import('./gmail')).composeGmail(a, input),
   disconnect: async (a) => (await import('./gmail')).disconnectGmail(a),
@@ -89,6 +105,7 @@ const outlookProvider: EmailProvider = {
   id: 'outlook',
   sync: async (a, o) => (await import('./outlook')).syncOutlook(a, o),
   pushLabels: async (a, id, c) => (await import('./outlook')).pushOutlookLabels(a, id, c),
+  moveToBin: async (a, id, bin, o) => (await import('./outlook')).binOutlookConversation(a, id, bin, o),
   sendReply: async (a, t, text, up, o) => (await import('./outlook-send')).sendOutlookReply(a, t, text, up, o),
   compose: async (a, input) => (await import('./outlook-send')).composeOutlook(a, input),
   disconnect: async (a) => (await import('./outlook')).disconnectOutlook(a),

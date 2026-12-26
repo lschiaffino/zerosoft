@@ -170,6 +170,7 @@
     "groupCrmViews": "CRM views",
     "openForecast": "Open the forecast",
     "openMeetings": "Open meetings",
+    "openCalls": "Open calls",
     "openApprovals": "Open approvals",
     "openForms": "Open forms",
     "openQuotes": "Open quotes",
@@ -259,7 +260,8 @@
     "presenceStatus": "Lines status",
     "presenceHelp": "Lines: only people online get new chats. Away keeps their chats; Offline can hand them to others if a rule says so.",
     "groupTrackReleases": "Releases",
-    "groupCrmMeetings": "Meetings"
+    "groupCrmMeetings": "Meetings",
+    "openWorkspace": "Open the sales workspace"
   },
   "manifesto": {
     "p1": "A team of ten pays <strong>$6,000 a year</strong> for a CRM, $1,440 to book meetings and $420 to shorten links. Those prices are set per head or per plan.",
@@ -361,7 +363,7 @@
       "desc": "Track hours with a timer or by hand, by project and task, and report billable hours and amounts by client."
     },
     "crew": {
-      "desc": "Give Claude Code or Codex tasks on your GitHub repositories: each runs in its own VM on its own branch, with a live terminal, the diff and a pull request."
+      "desc": "Give Claude Code, Codex or Gemini CLI tasks on your GitHub repositories: each runs in its own VM on its own branch, with a live terminal, the diff and a pull request."
     }
   },
   "model": {
@@ -415,7 +417,8 @@
         "bad_code": "That code is wrong or expired. Check the latest email or ask for another.",
         "daily_limit": "Too many tries for this email today. Use Google or try again tomorrow.",
         "verify_rate_limited": "Too many codes checked from this network. Wait 15 minutes and try again.",
-        "sso_required": "Your workspace requires signing in with SSO. Use Continue with SSO."
+        "sso_required": "Your workspace requires signing in with SSO. Use Continue with SSO.",
+        "suspended": "This account is suspended. If you think this is a mistake, contact support."
       },
       "ssoFound": "Your company signs in to zerosoft through its identity provider.",
       "ssoContinue": "Continue with SSO",
@@ -462,7 +465,8 @@
         "rate_limited": "Too many attempts. Wait a minute and try again.",
         "generic": "Something went wrong. Try again."
       }
-    }
+    },
+    "suspended": "This account is suspended. If you think this is a mistake, contact support."
   },
   "blog": {
     "label": "Blog",
@@ -1265,7 +1269,8 @@
       "noMessages": "This chat has no messages to reply to yet. Describe what you want to say.",
       "offline": "No connection. Check your internet and try again.",
       "gone": "This conversation is no longer available. Reload the page.",
-      "failed": "The AI could not write this. Try again."
+      "failed": "The AI could not write this. Try again.",
+      "blocked": "An admin turned off AI in Lines for you."
     },
     "insertedShort": "Inserted"
   },
@@ -1279,6 +1284,7 @@
     "count": "{n, plural, =0 {No results} one {# result} other {# results}}",
     "checked": "on",
     "placeholder": "{base} or / for commands",
+    "fieldsHelp": "A word in braces, like '{date}', is a field to fill in: it is selected when you insert the reply, and Tab goes to the next one.",
     "menuItem": "Commands",
     "aiCommands": {
       "write": {
@@ -2228,5 +2234,23 @@
         "body": "You can take it again from your account menu."
       }
     }
+  },
+  "reportAbuse": {
+    "title": "Report abuse",
+    "lead": "Tell us if this email was unexpected, looks like phishing or asks you for passwords or payments. We review every report, and the sender stops emailing if several people report it.",
+    "reason": "What happened? (optional)",
+    "submit": "Send report",
+    "done": "Thanks. We got your report and will review it. You can ignore the email you received.",
+    "invalid": "This link is not valid. Use the link at the bottom of the email you received.",
+    "rateLimited": "Too many reports from this network. Try again in an hour."
+  },
+  "savedMedia": {
+    "attach": "Add a photo, video or document",
+    "help": "It goes out with the text, like WhatsApp Business quick replies. Up to 4 MB.",
+    "change": "Change",
+    "remove": "Remove",
+    "tooLarge": "The file is larger than 4 MB.",
+    "loadError": "Could not attach the file of that reply. Try again.",
+    "withFile": "With the file {name}"
   }
 }

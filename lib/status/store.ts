@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { dbBatch, getDb, type BatchStatement } from '@/lib/db';
+import { flushSpeedIfDue } from '@/lib/speed/collector';
 import {
   REPORT_STALE_MS,
   STATUS_COMPONENTS,
@@ -415,6 +416,8 @@ export async function runStatusCron(opts: { now?: number; runChecks: () => Promi
 
   // Una vez por hora: los minutos de más de 7 días pasan a horas; se borra lo de más de 90 días.
   if (minute % 60 === 7) await rollup(now).catch(() => null);
+  // Velocidad: lo que esta instancia juntó en memoria se guarda con el mismo cron (como mucho cada 15 min, lib/speed/collector.ts).
+  await flushSpeedIfDue(now).catch(() => 0);
 
   const { deliver, retryStatusAlerts } = await import('./notify');
   // Primero lo que quedó pendiente de minutos anteriores (Resend falló): sale en orden, antes que lo nuevo. Si Resend
@@ -447,6 +450,8 @@ export async function rollup(now: number): Promise<void> {
     { sql: 'DELETE FROM status_hours WHERE hour < ?', args: [hourCutoff] },
     { sql: "DELETE FROM status_incident_notes WHERE incident_id IN (SELECT id FROM status_incidents WHERE state = 'resolved' AND resolved_at < ?)", args: [oldIncidents] },
     { sql: "DELETE FROM status_incidents WHERE state = 'resolved' AND resolved_at < ?", args: [oldIncidents] },
+    // Velocidad (lib/speed/): una fila por día, 90 días como las barras.
+    { sql: 'DELETE FROM speed_days WHERE day < ?', args: [Math.floor(now / 86_400_000) - HOURS_KEEP_DAYS] },
   ]);
 }
 

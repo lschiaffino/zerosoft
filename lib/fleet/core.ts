@@ -309,7 +309,7 @@ async function syncGithub(row: ConnectionRow, token: string, ts: string): Promis
           author: p.author,
           branch: p.branch,
           sha: p.sha,
-          data: { number: p.number, draft: p.draft, autoMerge: p.autoMerge, mergeable: p.mergeable, mergeState: p.mergeState, checks: p.checks, createdAt: p.createdAt },
+          data: { number: p.number, draft: p.draft, autoMerge: p.autoMerge, mergeable: p.mergeable, mergeState: p.mergeState, checks: p.checks, additions: p.additions, deletions: p.deletions, changedFiles: p.changedFiles, createdAt: p.createdAt },
           occurredAt: p.updatedAt,
         })),
         ...snap.runs.map<ItemInput>((r) => ({
@@ -510,9 +510,16 @@ export function pullDto(r: ItemRow): PullDto {
     mergeable: typeof d.mergeable === 'string' ? d.mergeable : '',
     mergeState: typeof d.mergeState === 'string' ? d.mergeState : '',
     checks: (['success', 'failure', 'pending'].includes(String(d.checks)) ? d.checks : '') as ChecksState,
+    additions: nonNeg(d.additions),
+    deletions: nonNeg(d.deletions),
+    changedFiles: nonNeg(d.changedFiles),
     createdAt: typeof d.createdAt === 'string' ? d.createdAt : null,
     updatedAt: r.occurred_at,
   };
+}
+
+function nonNeg(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
 }
 
 function runDto(r: ItemRow): RunDto {

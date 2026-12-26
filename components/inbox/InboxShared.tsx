@@ -1,17 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { SharedItem, SharedMessage, TeamPerson, ThreadTeam as Team } from '@/lib/inbox/team';
 import Avatar from '@/components/groups/wa/Avatar';
-import { ArrowLeft } from '@/components/groups/wa/icons';
+import { ArrowLeft, PinIcon } from '@/components/groups/wa/icons';
 import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
 import { pushUrl } from '@/components/app/shallowNav';
 import { api, shortWhen } from './api';
 import { phoneLabel } from './wa/util';
 import ThreadTeam, { LIVE_MS } from './ThreadTeam';
+import ChatViewers from '@/components/groups/wa/ChatViewers';
 import SharedMedia from './SharedMedia';
+import { byMyOrder, byOwnerOrder, hasOwnerOrder, OWNER_ORDER_KEY } from './shared-order';
 import { useVisiblePoll } from '@/lib/use-visible-poll';
 
 type View = { thread: { id: string; title: string; channel: string; kind: string; handle: string; owner: TeamPerson }; messages: SharedMessage[]; team: Team };
@@ -44,6 +46,44 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
   const [toast, setToast] = useState<{ text: string; revoked?: boolean } | null>(null);
   const openRef = useRef(openId);
   openRef.current = openId;
+  // "Como lo tiene quien compartió": sus fijados primero y en qué carpeta suya está cada conversación. Se recuerda en
+  // este navegador; no se guarda en el servidor ni cambia nada de la dueña.
+  const [ownerOrder, setOwnerOrder] = useState(false);
+  useEffect(() => {
+    try {
+      setOwnerOrder(window.localStorage.getItem(OWNER_ORDER_KEY) === '1');
+    } catch {
+      // Sin storage: arranca apagado.
+    }
+  }, []);
+  const toggleOwnerOrder = () => {
+    setOwnerOrder((on) => {
+      try {
+        window.localStorage.setItem(OWNER_ORDER_KEY, on ? '0' : '1');
+      } catch {
+        // Sin storage: dura lo que dura la página.
+      }
+      return !on;
+    });
+  };
+  const canOwnerOrder = hasOwnerOrder(items);
+  const asOwner = ownerOrder && canOwnerOrder;
+  // Sin "como quien compartió" vale el orden propio: lo que quien mira se fijó para sí, primero.
+  const shown = useMemo(() => (asOwner ? byOwnerOrder(items) : byMyOrder(items)), [asOwner, items]);
+  const pinMine = async (threadId: string, pinned: boolean) => {
+    setItems((list) => list.map((x) => (x.threadId === threadId ? { ...x, myPinned: pinned } : x)));
+    const r = await api<{ shared: SharedItem[] }>('/api/inbox/team', { method: 'POST', json: { op: 'pinMine', thread: threadId, pinned } });
+    if (r.ok) setItems(r.data.shared);
+    else void reloadList();
+  };
+  // "Copiar a mi orden": mi orden queda como lo tiene hoy quien compartió, y de ahí lo cambio sin tocar lo suyo.
+  const copyOwnerOrder = async () => {
+    const r = await api<{ shared: SharedItem[] }>('/api/inbox/team', { method: 'POST', json: { op: 'copyOwnerOrder' } });
+    if (!r.ok) return;
+    setItems(r.data.shared);
+    if (ownerOrder) toggleOwnerOrder();
+    setToast({ text: t('ownerCopied') });
+  };
 
   const reloadList = useCallback(async () => {
     const r = await api<{ shared: SharedItem[] }>('/api/inbox/team');
@@ -116,14 +156,31 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
       )}
       <div className={`ib-shared-split${openId ? ' has-open' : ''}`}>
         <nav className="ib-shared-list" aria-label={t('title')}>
+          {canOwnerOrder && (
+            <div className="ib-shared-order">
+              <button type="button" className={`btn btn-ghost btn-sm ib-shared-order-btn${asOwner ? ' is-on' : ''}`} aria-pressed={asOwner} onClick={toggleOwnerOrder} data-testid="inbox-shared-owner-order">
+                {asOwner ? t('ownerOrderOff') : t('ownerOrderOn')}
+              </button>
+              {asOwner && (
+                <>
+                  <p className="ib-dim ib-shared-order-help" data-testid="inbox-shared-owner-help">
+                    {t('ownerOrderHelp')}
+                  </p>
+                  <button type="button" className="btn btn-ghost btn-sm ib-shared-order-btn" onClick={() => void copyOwnerOrder()} data-testid="inbox-shared-owner-copy">
+                    {t('ownerCopy')}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
           {items.length === 0 ? (
             <EmptyState product="inbox" compact title={t('emptyTitle')} body={t('emptyBody')} />
           ) : (
             <ul data-testid="inbox-shared-list">
-              {items.map((x) => {
+              {shown.map((x) => {
                 const label = x.title || (x.channel === 'whatsapp' ? phoneLabel(x.handle) : x.handle);
                 return (
-                  <li key={x.threadId}>
+                  <li key={x.threadId} className="ib-shared-item">
                     <button
                       type="button"
                       className={`ib-shared-row${x.threadId === openId ? ' is-open' : ''}`}
@@ -131,6 +188,8 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
                       onClick={() => open(x.threadId)}
                       data-testid="inbox-shared-row"
                       data-thread={x.threadId}
+                      data-owner-pinned={asOwner && x.ownerPinned ? '1' : undefined}
+                      data-my-pinned={!asOwner && x.myPinned ? '1' : undefined}
                     >
                       <Avatar name={label} kind={x.kind === 'group' ? 'group' : 'dm'} seed={x.threadId} size={36} />
                       <span className="ib-shared-main">
@@ -138,14 +197,37 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
                           <span className="ib-shared-title" dir="auto">
                             {label}
                           </span>
+                          {asOwner && x.ownerPinned && (
+                            <span className="ib-shared-pin" role="img" aria-label={t('ownerPinned', { name: personName(x.owner) })} title={t('ownerPinned', { name: personName(x.owner) })}>
+                              <PinIcon size={14} />
+                            </span>
+                          )}
                           {x.lastMessageAt && <span className="ib-dim ib-shared-when">{shortWhen(x.lastMessageAt, locale)}</span>}
                         </span>
                         <span className="ib-dim ib-shared-sub">
                           {x.channel === 'gmail' ? t('email') : t('whatsapp')} · {t('from', { name: personName(x.owner) })}
                           {x.comments > 0 && ` · ${t('comments', { n: x.comments })}`}
                         </span>
+                        {asOwner && x.ownerFolders.length > 0 && (
+                          <span className="ib-dim ib-shared-sub" data-testid="inbox-shared-owner-folders">
+                            {t('ownerFolders', { n: x.ownerFolders.length, names: x.ownerFolders.join(', ') })}
+                          </span>
+                        )}
                       </span>
                     </button>
+                    {!asOwner && (
+                      <button
+                        type="button"
+                        className={`ib-shared-mypin${x.myPinned ? ' is-on' : ''}`}
+                        aria-pressed={x.myPinned}
+                        aria-label={x.myPinned ? t('unpinMine', { name: label }) : t('pinMine', { name: label })}
+                        title={x.myPinned ? t('unpinMineShort') : t('pinMineShort')}
+                        onClick={() => void pinMine(x.threadId, !x.myPinned)}
+                        data-testid="inbox-shared-mypin"
+                      >
+                        <PinIcon size={16} />
+                      </button>
+                    )}
                   </li>
                 );
               })}
@@ -211,6 +293,8 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
                   </li>
                 ))}
               </ol>
+              {/* Quién más tiene el hilo abierto (la dueña u otra persona del equipo) o está respondiendo. */}
+              <ChatViewers target={{ app: 'inbox', threadId: view.thread.id }} input={() => document.getElementById(`ib-team-draft-input-${view.thread.id}`) as HTMLTextAreaElement | null} />
               <ThreadTeam
                 key={view.thread.id}
                 threadId={view.thread.id}

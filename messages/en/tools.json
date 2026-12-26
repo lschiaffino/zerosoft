@@ -616,6 +616,32 @@
       "metaDescription": "Get brand name ideas for your business with AI: short, memorable names with taglines and domain suggestions.",
       "title": "Business name generator",
       "sub": "Describe what you do and pick a style. Get ten short, memorable names with a tagline and a domain idea for each.",
+      "guide": {
+        "title": "How to choose a business name",
+        "intro": "The generator gives you ideas in seconds. Picking one takes a little longer. These are the five steps worth taking before you print cards or pay for a domain.",
+        "steps": [
+          {
+            "h": "Start with what you do and for whom",
+            "p": "Write one line about what you sell and to whom. A descriptive name, like “Southside Bakery”, explains itself but is hard to register as a trademark. An invented name is easier to register and takes longer for people to link to what you do. Choose based on how much you can spend making it known."
+          },
+          {
+            "h": "Say it out loud",
+            "p": "If you have to spell it over the phone, you will lose people who can't find it. Say it to three people and ask them to write it down. Avoid numbers, hyphens and double letters that get mixed up, and check it doesn't mean something odd in another language if you plan to sell abroad."
+          },
+          {
+            "h": "Check the domain and social handles",
+            "p": "See whether the .com or your country's domain is free, and the handle on the network where you will sell. If the exact one is taken, try adding a word (your city, your trade or a verb) before you drop the name."
+          },
+          {
+            "h": "Search existing trademarks",
+            "p": "An available domain doesn't mean the trademark is available. Search the name in your country's trademark office (USPTO in the US, UKIPO in the UK, EUIPO in the EU) within the class of your business, and register it if you plan to invest in it."
+          },
+          {
+            "h": "Think about where you want to be in five years",
+            "p": "A name tied to one product or one neighborhood limits you if you grow. If you sell cakes today but may open a café tomorrow, a broader name saves you a rebrand."
+          }
+        ]
+      },
       "ctaTitle": "Got a name? Get the links",
       "ctaBody": "Connect your domain to zerosoft Link for branded short links, QR codes and click analytics.",
       "faq": [

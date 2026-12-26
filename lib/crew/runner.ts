@@ -8,18 +8,21 @@
  * - El token de GitHub de la persona solo se usa para el clon (lo hace la plataforma) y para abrir el PR desde el
  *   servidor. Antes de que corra el agente se borra todo rastro de credenciales en la VM, y si el token sigue
  *   apareciendo en la config de git la tarea falla sin correr el agente (falla cerrado).
- * - La clave del modelo es una dedicada a Crew (CREW_ANTHROPIC_API_KEY / CREW_OPENAI_API_KEY), nunca la del resto
- *   de la app: el agente la puede leer dentro de su VM. Toda salida pasa por redact() antes de mostrarse o guardarse.
+ * - La clave del modelo es la propia del workspace si guardó una (Ajustes de Crew, lib/crew/keys.ts), o una dedicada
+ *   a Crew del servidor (CREW_ANTHROPIC_API_KEY, CREW_OPENAI_API_KEY o CREW_GEMINI_API_KEY), nunca la del resto de
+ *   la app: el agente la puede leer dentro de su VM. Toda salida pasa por redact() (con esas claves) antes de mostrarse o guardarse.
  * - Red: la VM sale a internet (el modelo, npm) pero no a rangos privados; si el SDK no acepta la política, no corre.
  *
  * Base de datos: el corredor no escribe nada. La salida en vivo se lee de la VM (Command.logs) y el estado se
  * consulta a la VM; core.ts escribe solo cuando algo cambia.
  *
  * CREW_RUNNER_FAKE=1 (e2e y modo offline): un corredor de mentira, sin red, que "trabaja" unos segundos, imprime
- * unas líneas y deja un cambio en README.md. Un prompt con "[fail]" termina con error.
+ * unas líneas y deja un cambio en README.md. Un prompt con "[fail]" termina con error; un entorno con "[fail]" en su
+ * comando de preparación termina con setup_failed (código 92) sin correr el agente. Cada ronda que llega a correr el
+ * agente gasta FAKE_COST_USD (con Codex, como estimación por tokens), para probar el gasto y el tope del mes.
  */
-import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, REPO_DIR, runScript, SETUP_SCRIPT } from './runner-scripts';
-import { CREW_AGENTS, CrewError, LIMITS, redact, type CrewAgent, type RunnerMissing, type RunnerState } from './types';
+import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, GEMINI_FMT_SCRIPT, REPO_DIR, RESTORE_SCRIPT, runScript, SETUP_SCRIPT, TOOLS_DIR } from './runner-scripts';
+import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, WS_LIMITS, cleanFiles, cleanUsage, codexUsage, geminiUsage, isPreviewPort, modelFor, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState, type WorkspacePreview } from './types';
 
 type SandboxModule = typeof import('@vercel/sandbox');
 type SandboxInstance = Awaited<ReturnType<SandboxModule['Sandbox']['get']>>;
@@ -38,36 +41,67 @@ function sandboxCredentials(): Record<string, string> | null {
   return token && teamId && projectId ? { token, teamId, projectId } : null;
 }
 
-function agentEnv(agent: CrewAgent): Record<string, string> | null {
+/**
+ * La clave del modelo para un agente: la propia del workspace si guardó una (Ajustes de Crew), si no la del servidor
+ * (CREW_*_API_KEY). Con la del workspace no se usa la URL base del servidor: la clave es del proveedor de verdad.
+ */
+function agentKey(agent: CrewAgent, keys: ModelKeys = {}): { key: string; source: Exclude<KeySource, ''> } | null {
+  const own = keys[PROVIDER_OF[agent]];
+  if (own) return { key: own, source: 'workspace' };
+  const server = agent === 'codex' ? process.env.CREW_OPENAI_API_KEY : agent === 'gemini' ? process.env.CREW_GEMINI_API_KEY : process.env.CREW_ANTHROPIC_API_KEY;
+  return server ? { key: server, source: 'server' } : null;
+}
+
+function agentEnv(agent: CrewAgent, keys: ModelKeys = {}): Record<string, string> | null {
+  const k = agentKey(agent, keys);
+  if (!k) return null;
+  const server = k.source === 'server';
   if (agent === 'codex') {
-    const key = process.env.CREW_OPENAI_API_KEY;
-    if (!key) return null;
-    return { OPENAI_API_KEY: key, ...(process.env.CREW_OPENAI_BASE_URL ? { OPENAI_BASE_URL: process.env.CREW_OPENAI_BASE_URL } : {}) };
+    return { OPENAI_API_KEY: k.key, ...(server && process.env.CREW_OPENAI_BASE_URL ? { OPENAI_BASE_URL: process.env.CREW_OPENAI_BASE_URL } : {}) };
   }
-  const key = process.env.CREW_ANTHROPIC_API_KEY;
-  if (!key) return null;
+  if (agent === 'gemini') {
+    // Solo la clave de la Gemini API: sin proyecto de Google Cloud, Gemini CLI la usa en modo sin pantalla.
+    return { GEMINI_API_KEY: k.key };
+  }
   return {
-    ANTHROPIC_API_KEY: key,
-    ...(process.env.CREW_ANTHROPIC_BASE_URL ? { ANTHROPIC_BASE_URL: process.env.CREW_ANTHROPIC_BASE_URL } : {}),
+    ANTHROPIC_API_KEY: k.key,
+    ...(server && process.env.CREW_ANTHROPIC_BASE_URL ? { ANTHROPIC_BASE_URL: process.env.CREW_ANTHROPIC_BASE_URL } : {}),
     ...(process.env.CREW_CLAUDE_MODEL ? { ANTHROPIC_MODEL: process.env.CREW_CLAUDE_MODEL } : {}),
     DISABLE_AUTOUPDATER: '1',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
   };
 }
 
-/** Secretos que nunca pueden salir en la salida de una tarea. */
-export function knownSecrets(extra: readonly string[] = []): string[] {
-  return [process.env.CREW_ANTHROPIC_API_KEY ?? '', process.env.CREW_OPENAI_API_KEY ?? '', process.env.VERCEL_TOKEN ?? '', process.env.VERCEL_OIDC_TOKEN ?? '', ...extra].filter(Boolean);
+/** Con qué clave correría un agente ahora ('' si con ninguna). */
+export function keySourceFor(agent: CrewAgent, keys: ModelKeys = {}): KeySource {
+  return agentKey(agent, keys)?.source ?? '';
 }
 
-/** Qué agentes se pueden correr y, si ninguno, qué falta (sin decir nunca el valor de una variable). */
-export function runnerState(): RunnerState {
-  if (crewFake()) return { ready: true, fake: true, missing: [], agents: [...CREW_AGENTS] };
+/** Secretos que nunca pueden salir en la salida de una tarea (también las claves propias del workspace). */
+export function knownSecrets(extra: readonly string[] = [], keys: ModelKeys = {}): string[] {
+  return [
+    process.env.CREW_ANTHROPIC_API_KEY ?? '',
+    process.env.CREW_OPENAI_API_KEY ?? '',
+    process.env.CREW_GEMINI_API_KEY ?? '',
+    process.env.VERCEL_TOKEN ?? '',
+    process.env.VERCEL_OIDC_TOKEN ?? '',
+    ...MODEL_PROVIDERS.map((p) => keys[p] ?? ''),
+    ...extra,
+  ].filter(Boolean);
+}
+
+/**
+ * Qué agentes se pueden correr en un workspace y, si ninguno, qué falta (sin decir nunca el valor de una clave). Un
+ * agente corre con la clave propia del workspace o, si no tiene, con la del servidor.
+ */
+export function runnerState(keys: ModelKeys = {}): RunnerState {
+  const workspaceKeys = MODEL_PROVIDERS.filter((p) => Boolean(keys[p]));
+  if (crewFake()) return { ready: true, fake: true, missing: [], agents: [...CREW_AGENTS], workspaceKeys };
   const missing: RunnerMissing[] = [];
   if (!sandboxCredentials()) missing.push('sandbox');
-  const agents = CREW_AGENTS.filter((a) => agentEnv(a));
+  const agents = CREW_AGENTS.filter((a) => agentEnv(a, keys));
   if (!agents.length) missing.push('agent_key');
-  return { ready: missing.length === 0, fake: false, missing, agents: missing.length ? [] : agents };
+  return { ready: missing.length === 0, fake: false, missing, agents: missing.length ? [] : agents, workspaceKeys };
 }
 
 export interface RunHandle {
@@ -80,9 +114,24 @@ export interface RunTask {
   id: string;
   repo: string;
   baseBranch: string;
+  /** Seguimiento: el commit base de la tarea (la VM clona ese commit, no la punta de la rama base). */
+  baseSha?: string;
   branch: string;
+  /** El pedido de esta ronda. */
   prompt: string;
   agent: CrewAgent;
+  /** El modelo de Claude Code o el nivel de razonamiento de Codex de esta ronda ('' = el del agente). */
+  model?: string;
+  /** 0 = el pedido original; n = el seguimiento n. */
+  round?: number;
+  /** Los pedidos de las rondas anteriores, del más viejo al más nuevo. */
+  history?: string[];
+  /** Los archivos que dejaron las rondas anteriores (contra el commit base), para retomar desde ahí. */
+  restore?: ChangedFile[];
+  /** El comando de preparación del entorno del repo (Ajustes de Crew), '' si no tiene. */
+  setup?: string;
+  /** Lo que queda del tope mensual del workspace en dólares (null o sin dato: sin tope). */
+  budgetUsd?: number | null;
 }
 
 async function sdk(): Promise<SandboxModule> {
@@ -99,9 +148,9 @@ async function getSandbox(name: string): Promise<SandboxInstance> {
 }
 
 /** Crea la VM, clona, limpia credenciales, crea la rama y arranca el agente (sin esperarlo). */
-export async function startRun(task: RunTask, githubToken: string): Promise<RunHandle> {
+export async function startRun(task: RunTask, githubToken: string, keys: ModelKeys = {}): Promise<RunHandle> {
   if (crewFake()) return { sandboxName: `fake-${task.id}`, commandId: `fake:${Date.now()}`, baseSha: 'f'.repeat(40) };
-  const env = agentEnv(task.agent);
+  const env = agentEnv(task.agent, keys);
   const creds = sandboxCredentials();
   if (!env || !creds) throw new CrewError('runner_not_configured', 503);
   const { Sandbox } = await sdk();
@@ -110,7 +159,7 @@ export async function startRun(task: RunTask, githubToken: string): Promise<RunH
     sbx = await Sandbox.create({
       ...creds,
       name: sandboxName(task.id),
-      source: { type: 'git', url: `https://github.com/${task.repo}.git`, username: 'x-access-token', password: githubToken, depth: 1, revision: task.baseBranch },
+      source: { type: 'git', url: `https://github.com/${task.repo}.git`, username: 'x-access-token', password: githubToken, depth: 1, revision: task.baseSha || task.baseBranch },
       resources: { vcpus: 2 },
       timeout: (LIMITS.runMinutes + 5) * 60_000,
       persistent: false,
@@ -130,11 +179,22 @@ export async function startRun(task: RunTask, githubToken: string): Promise<RunH
     if (setup.exitCode !== 0) throw new CrewError('branch_failed', 400);
     const baseSha = /BASE=([0-9a-f]{40})/.exec(out)?.[1];
     if (!baseSha) throw new CrewError('branch_failed', 400);
+    // Un seguimiento tiene que retomar sobre el mismo commit: si no, los archivos guardados pisarían otro código.
+    if (task.baseSha && baseSha !== task.baseSha) throw new CrewError('branch_failed', 400);
+    const restore = task.restore ?? [];
     await sbx.writeFiles([
-      { path: `${CREW_DIR}/run.sh`, content: Buffer.from(runScript(task.agent)) },
+      { path: `${CREW_DIR}/run.sh`, content: Buffer.from(runScript(task.agent, task.budgetUsd ?? null, task.model ?? '')) },
       { path: `${CREW_DIR}/fmt.cjs`, content: Buffer.from(FMT_SCRIPT) },
+      { path: `${CREW_DIR}/gemini-fmt.cjs`, content: Buffer.from(GEMINI_FMT_SCRIPT) },
       { path: `${CREW_DIR}/collect.cjs`, content: Buffer.from(COLLECT_SCRIPT) },
-      { path: `${CREW_DIR}/prompt.txt`, content: Buffer.from(agentPrompt(task.prompt, task.branch)) },
+      { path: `${CREW_DIR}/prompt.txt`, content: Buffer.from(agentPrompt(task.prompt, task.branch, task.history ?? [])) },
+      ...(restore.length
+        ? [
+            { path: `${CREW_DIR}/restore.cjs`, content: Buffer.from(RESTORE_SCRIPT) },
+            { path: `${CREW_DIR}/restore.json`, content: Buffer.from(JSON.stringify(restore)) },
+          ]
+        : []),
+      ...(task.setup?.trim() ? [{ path: `${CREW_DIR}/setup.sh`, content: Buffer.from(`${task.setup.trim()}\n`) }] : []),
     ]);
     const cmd = await sbx.runCommand({
       cmd: 'bash',
@@ -155,7 +215,7 @@ export async function startRun(task: RunTask, githubToken: string): Promise<RunH
 // ---------- Corredor de mentira ----------
 
 const FAKE_LINES = [
-  '▸ Installing claude-code',
+  '▸ Installing {agent}',
   '▸ Working on {branch}',
   "I'll start by reading the README to see how the project is described.",
   '$ Read README.md',
@@ -165,6 +225,9 @@ const FAKE_LINES = [
   '▸ Collecting changes',
 ];
 const FAKE_MS = 2500;
+/** Lo que "gasta" cada ronda del corredor de prueba que llega a correr el agente. */
+export const FAKE_COST_USD = 0.42;
+const FAKE_TOKENS = 84_000;
 
 function fakeStarted(commandId: string): number {
   return Number(commandId.split(':')[1]) || 0;
@@ -174,26 +237,67 @@ function fakeFailed(prompt: string): boolean {
   return prompt.includes('[fail]');
 }
 
-function fakeLines(task: Pick<RunTask, 'branch' | 'prompt'>): string[] {
-  const lines = FAKE_LINES.map((l) => l.replace('{branch}', task.branch));
-  return fakeFailed(task.prompt) ? [...lines.slice(0, 3), 'Error: the agent stopped before finishing.', '▸ Agent exited with code 1'] : [...lines, '▸ Agent exited with code 0'];
+function fakeSetupFailed(setup = ''): boolean {
+  return setup.includes('[fail]');
 }
 
-export const FAKE_PATCH = [
-  'diff --git a/README.md b/README.md',
-  'index 3b18e51..a1c2e3f 100644',
-  '--- a/README.md',
-  '+++ b/README.md',
-  '@@ -1,3 +1,7 @@',
-  ' # Project',
-  ' ',
-  ' A small example project.',
-  '+',
-  '+## Getting started',
-  '+',
-  '+Run `npm install` and then `npm run dev`.',
-  '',
-].join('\n');
+/** El código con el que termina el corredor de prueba: 92 si falló el entorno, 1 si falló el agente. */
+function fakeExit(task: Pick<RunTask, 'prompt' | 'setup'>): number {
+  return fakeSetupFailed(task.setup) ? 92 : fakeFailed(task.prompt) ? 1 : 0;
+}
+
+/** keySource: con qué clave arrancó la ronda (el corredor de prueba lo dice); keys: las del workspace, para sacarlas de la salida. */
+type FakeTask = Pick<RunTask, 'branch' | 'prompt' | 'round' | 'setup' | 'model'> & { keySource?: KeySource; keys?: ModelKeys; agent?: CrewAgent };
+
+/** El gasto del corredor de prueba: nada si el entorno falló (el agente no corrió); con Codex y Gemini, estimado por tokens. */
+function fakeUsage(task: FakeTask): RunUsage | null {
+  if (fakeSetupFailed(task.setup)) return null;
+  if (task.agent === 'codex') return codexUsage(`tokens used: ${FAKE_TOKENS}`);
+  if (task.agent === 'gemini') return geminiUsage({ inputTokens: FAKE_TOKENS - 2_000, outputTokens: 2_000 });
+  return { costUsd: FAKE_COST_USD, inputTokens: 12_000, outputTokens: 800, estimated: false };
+}
+
+function fakeLines(task: FakeTask): string[] {
+  const lines = FAKE_LINES.map((l) => l.replace('{branch}', task.branch).replace('{agent}', task.agent ?? 'claude-code'));
+  // Como run.sh: el modelo (o nivel) elegido se dice justo después de "Working on".
+  const choice = modelFor(task.agent ?? 'claude-code', task.model);
+  if (choice) lines.splice(lines.findIndex((l) => l.startsWith('▸ Working on')) + 1, 0, task.agent === 'codex' ? `▸ Reasoning effort: ${choice}` : `▸ Model: ${choice}`);
+  if (task.keySource === 'workspace') lines.splice(1, 0, "▸ Using the workspace's model key");
+  if (task.round) lines.splice(1, 0, '▸ Restored 1 changed file from earlier rounds');
+  const setup = task.setup?.trim() ?? '';
+  if (setup) {
+    const first = setup.split('\n')[0].slice(0, 160);
+    const at = lines.findIndex((l) => l.startsWith('▸ Working on'));
+    if (fakeSetupFailed(setup)) return [...lines.slice(0, at), '▸ Setting up the environment', `$ ${first}`, 'Error: the setup command exited with code 1.', '▸ The environment setup failed'];
+    lines.splice(at, 0, '▸ Setting up the environment', `$ ${first}`, '▸ Environment ready');
+  }
+  return fakeFailed(task.prompt) ? [...lines.slice(0, lines.findIndex((l) => l.startsWith('▸ Working on')) + 2), 'Error: the agent stopped before finishing.', '▸ Agent exited with code 1'] : [...lines, '▸ Agent exited with code 0'];
+}
+
+/** El README que deja el corredor de prueba: la sección del pedido original y una línea por seguimiento. */
+function fakeReadme(round: number): string[] {
+  const extra: string[] = [];
+  for (let r = 1; r <= round; r += 1) extra.push('', `Follow-up ${r}.`);
+  return ['## Getting started', '', 'Run `npm install` and then `npm run dev`.', ...extra];
+}
+
+export function fakePatch(round = 0): string {
+  const added = ['', ...fakeReadme(round)];
+  return [
+    'diff --git a/README.md b/README.md',
+    'index 3b18e51..a1c2e3f 100644',
+    '--- a/README.md',
+    '+++ b/README.md',
+    `@@ -1,3 +1,${3 + added.length} @@`,
+    ' # Project',
+    ' ',
+    ' A small example project.',
+    ...added.map((l) => `+${l}`),
+    '',
+  ].join('\n');
+}
+
+export const FAKE_PATCH = fakePatch(0);
 
 // ---------- Estado y salida ----------
 
@@ -204,10 +308,10 @@ export interface RunStatus {
   gone: boolean;
 }
 
-export async function runStatus(handle: Pick<RunHandle, 'sandboxName' | 'commandId'>, prompt = ''): Promise<RunStatus> {
+export async function runStatus(handle: Pick<RunHandle, 'sandboxName' | 'commandId'>, prompt = '', setup = ''): Promise<RunStatus> {
   if (crewFake() || handle.sandboxName.startsWith('fake-')) {
     const finished = Date.now() - fakeStarted(handle.commandId) >= FAKE_MS;
-    return { finished, exitCode: finished ? (fakeFailed(prompt) ? 1 : 0) : null, gone: false };
+    return { finished, exitCode: finished ? fakeExit({ prompt, setup }) : null, gone: false };
   }
   try {
     const sbx = await getSandbox(handle.sandboxName);
@@ -224,7 +328,7 @@ export async function runStatus(handle: Pick<RunHandle, 'sandboxName' | 'command
  * termina o cuando se aborta la señal.
  */
 export async function* runLogs(
-  task: Pick<RunTask, 'branch' | 'prompt'> & { sandboxName: string; commandId: string },
+  task: FakeTask & { sandboxName: string; commandId: string },
   signal: AbortSignal,
 ): AsyncGenerator<{ stream: 'stdout' | 'stderr'; data: string }> {
   if (crewFake() || task.sandboxName.startsWith('fake-')) {
@@ -239,7 +343,7 @@ export async function* runLogs(
     }
     return;
   }
-  const secrets = knownSecrets();
+  const secrets = knownSecrets([], task.keys);
   const sbx = await getSandbox(task.sandboxName);
   const cmd = await sbx.getCommand(task.commandId);
   const it = cmd.logs({ signal });
@@ -262,17 +366,22 @@ export interface RunResult {
   deletions: number;
   filesChanged: number;
   logTail: string;
+  /** Lo que gastó la ronda (null si el agente no llegó a informarlo). */
+  usage: RunUsage | null;
 }
 
 /** Lo que dejó el agente (result.json) y la cola de su salida. Null si no dejó nada. */
-export async function collectRun(task: Pick<RunTask, 'branch' | 'prompt'> & { sandboxName: string; commandId: string }): Promise<RunResult | null> {
+export async function collectRun(task: FakeTask & { sandboxName: string; commandId: string }): Promise<RunResult | null> {
   if (crewFake() || task.sandboxName.startsWith('fake-')) {
     const logTail = fakeLines(task).join('\n');
-    if (fakeFailed(task.prompt)) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail };
-    const content = Buffer.from('# Project\n\nA small example project.\n\n## Getting started\n\nRun `npm install` and then `npm run dev`.\n').toString('base64');
-    return { patch: FAKE_PATCH, truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [], additions: 4, deletions: 0, filesChanged: 1, logTail };
+    const usage = fakeUsage(task);
+    if (fakeExit(task) !== 0) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage };
+    const round = task.round ?? 0;
+    const readme = fakeReadme(round);
+    const content = Buffer.from(['# Project', '', 'A small example project.', '', ...readme, ''].join('\n')).toString('base64');
+    return { patch: fakePatch(round), truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [], additions: readme.length + 1, deletions: 0, filesChanged: 1, logTail, usage };
   }
-  const secrets = knownSecrets();
+  const secrets = knownSecrets([], task.keys);
   const sbx = await getSandbox(task.sandboxName);
   let logTail = '';
   try {
@@ -281,8 +390,17 @@ export async function collectRun(task: Pick<RunTask, 'branch' | 'prompt'> & { sa
   } catch {
     logTail = '';
   }
+  // Claude Code (fmt.cjs) y Gemini CLI (gemini-fmt.cjs) dejan usage.json; Codex dice los tokens al final de su salida.
+  const usageBuf = task.agent === 'codex' ? null : await sbx.readFileToBuffer({ path: `${CREW_DIR}/usage.json` }).catch(() => null);
+  let usage: RunUsage | null = null;
+  try {
+    const raw = usageBuf ? (JSON.parse(usageBuf.toString('utf8')) as unknown) : null;
+    usage = task.agent === 'codex' ? codexUsage(logTail) : task.agent === 'gemini' ? geminiUsage(raw) : cleanUsage(raw);
+  } catch {
+    usage = null;
+  }
   const buf = await sbx.readFileToBuffer({ path: `${CREW_DIR}/result.json` }).catch(() => null);
-  if (!buf) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail };
+  if (!buf) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage };
   try {
     const r = JSON.parse(buf.toString('utf8')) as Record<string, unknown>;
     const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
@@ -295,9 +413,10 @@ export async function collectRun(task: Pick<RunTask, 'branch' | 'prompt'> & { sa
       deletions: n(r.deletions),
       filesChanged: n(r.filesChanged),
       logTail,
+      usage,
     };
   } catch {
-    return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail };
+    return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail, usage };
   }
 }
 
@@ -310,4 +429,378 @@ export async function stopRun(handle: Pick<RunHandle, 'sandboxName'>): Promise<v
   } catch {
     // Ya no existe.
   }
+}
+
+// ---------- Workspaces: una VM persistente por workspace ----------
+
+/**
+ * Las variables del agente dentro de un workspace: solo la clave propia del workspace, nunca la del servidor. En un
+ * workspace la persona tiene una terminal interactiva y puede leer cualquier cosa de la VM (redact() no sirve contra
+ * eso), así que la clave del servidor no entra. Sin clave propia, el agente pide iniciar sesión con la cuenta de la
+ * persona (su suscripción, como en Orca).
+ */
+export function workspaceAgentEnv(agent: CrewAgent | 'shell', keys: ModelKeys = {}): Record<string, string> {
+  if (agent === 'shell') return {};
+  const own = keys[PROVIDER_OF[agent]];
+  const base: Record<string, string> = agent === 'codex' ? {} : { DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' };
+  if (!own) return base;
+  return agent === 'codex' ? { OPENAI_API_KEY: own } : { ...base, ANTHROPIC_API_KEY: own };
+}
+
+/** La terminal interactiva con VMs de verdad: WebSocket del navegador → /api/crew/pty → PTY de la VM (openWorkspacePty). */
+export const WORKSPACE_TERMINAL_LIVE = true;
+
+/** Con el corredor de prueba o con VMs de verdad, ¿se pueden crear workspaces? Solo hace falta el Sandbox. */
+export function workspacesReady(): boolean {
+  return crewFake() || (WORKSPACE_TERMINAL_LIVE && sandboxCredentials() !== null);
+}
+
+export interface WorkspaceVm {
+  sandboxName: string;
+  baseSha: string;
+}
+
+export function workspaceSandboxName(id: string): string {
+  return `crew-ws-${id.replace(/[^a-z0-9-]/gi, '').slice(0, 40).toLowerCase()}`;
+}
+
+function shellQuote(v: string): string {
+  return `'${v.replace(/'/g, `'\\''`)}'`;
+}
+
+/** El archivo que cargan las terminales del workspace: las variables del agente, nada del servidor. */
+export function workspaceEnvFile(env: Record<string, string>): string {
+  return `${Object.entries(env)
+    .filter(([k]) => /^[A-Z_][A-Z0-9_]*$/.test(k))
+    .map(([k, v]) => `export ${k}=${shellQuote(v)}`)
+    .join('\n')}\n`;
+}
+
+/**
+ * Crea la VM persistente de un workspace: clon en la rama base, credenciales borradas (falla cerrado si el token
+ * sigue en algún lado), rama propia, el agente instalado y el entorno del repo preparado. Vuelve con la VM lista.
+ */
+export async function startWorkspaceVm(
+  ws: { id: string; repo: string; baseBranch: string; branch: string; agent: CrewAgent | 'shell'; setup?: string; seed?: string },
+  githubToken: string,
+  keys: ModelKeys = {},
+): Promise<WorkspaceVm> {
+  const seed = ws.agent === 'shell' ? '' : (ws.seed ?? '').trim();
+  if (crewFake()) {
+    if (seed) (await import('./term-fake')).fakeSeed(ws.id, seed);
+    // Un momento "creando" para que se vea la fila de progreso, como con una VM de verdad.
+    await new Promise((r) => setTimeout(r, 1200));
+    return { sandboxName: `fake-ws-${ws.id}`, baseSha: 'f'.repeat(40) };
+  }
+  const creds = sandboxCredentials();
+  if (!creds) throw new CrewError('runner_not_configured', 503);
+  const { Sandbox } = await sdk();
+  let sbx: Awaited<ReturnType<SandboxModule['Sandbox']['create']>>;
+  try {
+    sbx = await Sandbox.create({
+      ...creds,
+      name: workspaceSandboxName(ws.id),
+      source: { type: 'git', url: `https://github.com/${ws.repo}.git`, username: 'x-access-token', password: githubToken, depth: 1, revision: ws.baseBranch },
+      resources: { vcpus: 2 },
+      timeout: WS_LIMITS.idleMinutes * 60_000,
+      persistent: true,
+      networkPolicy: { subnets: { allow: ['0.0.0.0/0', '::/0'], deny: PRIVATE_CIDRS } },
+    } as unknown as CreateParams);
+  } catch (err) {
+    const msg = redact(String(err instanceof Error ? err.message : err), [githubToken]);
+    if (/network|policy|subnet/i.test(msg)) throw new CrewError('network_policy_unavailable', 502);
+    if (/revision|not found|clone|git/i.test(msg)) throw new CrewError('clone_failed', 400);
+    throw new CrewError('sandbox_error', 502);
+  }
+  try {
+    const setup = await sbx.runCommand({ cmd: 'bash', args: ['-c', SETUP_SCRIPT, 'crew-setup', `https://github.com/${ws.repo}.git`, ws.branch], cwd: REPO_DIR });
+    const out = `${await setup.stdout().catch(() => '')}\n${await setup.stderr().catch(() => '')}`;
+    if (out.includes(githubToken)) throw new CrewError('credential_scrub_failed', 500);
+    if (setup.exitCode !== 0) throw new CrewError('branch_failed', 400);
+    const baseSha = /BASE=([0-9a-f]{40})/.exec(out)?.[1];
+    if (!baseSha) throw new CrewError('branch_failed', 400);
+    await sbx.writeFiles([
+      { path: `${CREW_DIR}/agent.env`, content: Buffer.from(workspaceEnvFile(workspaceAgentEnv(ws.agent, keys))) },
+      { path: `${CREW_DIR}/collect.cjs`, content: Buffer.from(COLLECT_SCRIPT) },
+      ...(ws.setup?.trim() ? [{ path: `${CREW_DIR}/setup.sh`, content: Buffer.from(`${ws.setup.trim()}\n`) }] : []),
+      ...(seed ? [{ path: `${CREW_DIR}/seed.txt`, content: Buffer.from(seed) }] : []),
+    ]);
+    // tmux: cada pestaña es una sesión que sobrevive a que se corte la conexión (reconectar la retoma).
+    const tmux = await sbx.runCommand({ cmd: 'dnf', args: ['install', '-y', '-q', 'tmux'], sudo: true });
+    if (tmux.exitCode !== 0) throw new CrewError('sandbox_error', 502);
+    await sbx.runCommand({ cmd: 'bash', args: ['-c', WORKSPACE_PREP_SCRIPT(ws.agent)], cwd: REPO_DIR });
+    return { sandboxName: sbx.name, baseSha };
+  } catch (err) {
+    await sbx.delete().catch(() => sbx.stop().catch(() => {}));
+    if (err instanceof CrewError) throw err;
+    throw new CrewError('sandbox_error', 502);
+  }
+}
+
+/** Instala el agente (fuera del repo) y corre el entorno del repo, sin la clave del modelo y con tope de tiempo. */
+function WORKSPACE_PREP_SCRIPT(agent: CrewAgent | 'shell'): string {
+  const pkg = agent === 'codex' ? '@openai/codex@latest' : agent === 'claude-code' ? '@anthropic-ai/claude-code@latest' : '';
+  return `set -u
+mkdir -p ${TOOLS_DIR}
+${pkg ? `npm install --prefix ${TOOLS_DIR} --no-audit --no-fund --loglevel=error ${pkg} >/dev/null 2>&1 || echo "agent install failed"` : ''}
+if [ -f ${CREW_DIR}/setup.sh ]; then timeout ${LIMITS.setupMinutes * 60} bash ${CREW_DIR}/setup.sh < /dev/null > ${CREW_DIR}/setup.log 2>&1 || echo "setup failed"; fi
+exit 0
+`;
+}
+
+/** Los cambios del workspace contra su commit base, juntados en la VM en el momento (no se guardan en la base). */
+export async function collectWorkspace(
+  ws: { id: string; sandboxName: string; baseSha: string },
+  keys: ModelKeys = {},
+): Promise<{ patch: string; truncated: boolean; files: ChangedFile[]; skipped: string[] }> {
+  if (crewFake() || ws.sandboxName.startsWith('fake-')) {
+    const { fakeWorkspacePatch } = await import('./term-fake');
+    const { patch, rounds } = fakeWorkspacePatch(ws.id);
+    if (!rounds) return { patch: '', truncated: false, files: [], skipped: [] };
+    const readme = ['# Project', '', 'A small example project.', '', '## Getting started', '', 'Run `npm install` and then `npm run dev`.'];
+    for (let r = 1; r < rounds; r += 1) readme.push('', `Follow-up ${r}.`);
+    const content = Buffer.from(`${readme.join('\n')}\n`).toString('base64');
+    return { patch, truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [] };
+  }
+  const secrets = knownSecrets([], keys);
+  const sbx = await getSandbox(ws.sandboxName);
+  const run = await sbx.runCommand({ cmd: 'node', args: [`${CREW_DIR}/collect.cjs`, ws.baseSha, `${CREW_DIR}/result.json`], cwd: REPO_DIR });
+  if (run.exitCode !== 0) throw new CrewError('sandbox_error', 502);
+  const buf = await sbx.readFileToBuffer({ path: `${CREW_DIR}/result.json` }).catch(() => null);
+  if (!buf) return { patch: '', truncated: false, files: [], skipped: [] };
+  const r = JSON.parse(buf.toString('utf8')) as Record<string, unknown>;
+  const { files } = cleanFiles(r.files);
+  return {
+    patch: redact(typeof r.patch === 'string' ? r.patch.slice(0, LIMITS.patch) : '', secrets),
+    truncated: r.truncated === true,
+    files,
+    skipped: Array.isArray(r.skipped) ? r.skipped.filter((x): x is string => typeof x === 'string').slice(0, 100) : [],
+  };
+}
+
+/**
+ * Busca la sesión más nueva del agente en la VM (en su carpeta de sesiones, fuera del repo) e imprime sus últimos
+ * 512 KB. Corre con `node -e`, así sirve también en VMs armadas antes de que existiera.
+ */
+const SESSION_SCRIPT = `'use strict';
+const fs = require('fs'), path = require('path'), os = require('os');
+const codex = process.env.CREW_CHAT_AGENT === 'codex';
+const root = codex ? path.join(os.homedir(), '.codex', 'sessions') : path.join(os.homedir(), '.claude', 'projects');
+let best = null;
+const walk = (d, depth) => {
+  if (depth > 5) return;
+  let es;
+  try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+  for (const e of es) {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) walk(p, depth + 1);
+    else if (e.name.endsWith('.jsonl')) { const m = fs.statSync(p).mtimeMs; if (!best || m > best.m) best = { p, m }; }
+  }
+};
+walk(root, 0);
+if (best) {
+  const size = fs.statSync(best.p).size, start = Math.max(0, size - 512 * 1024);
+  const buf = Buffer.alloc(size - start), fd = fs.openSync(best.p, 'r');
+  fs.readSync(fd, buf, 0, buf.length, start);
+  let s = buf.toString('utf8');
+  if (start > 0) s = s.slice(s.indexOf('\\n') + 1);
+  process.stdout.write(s);
+}
+`;
+
+/** El JSONL de la sesión del agente del workspace (vacío si todavía no habló). Se lee al mirarlo; nada se guarda. */
+export async function workspaceSessionLog(ws: { id: string; sandboxName: string; agent: string }): Promise<string> {
+  if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./term-fake')).fakeSessionLog(ws.id);
+  if (ws.agent === 'shell') return '';
+  try {
+    const sbx = await getSandbox(ws.sandboxName);
+    const run = await sbx.runCommand({ cmd: 'node', args: ['-e', SESSION_SCRIPT], env: { CREW_CHAT_AGENT: ws.agent }, cwd: REPO_DIR });
+    if (run.exitCode !== 0) return '';
+    return (await run.stdout().catch(() => '')).slice(0, 600 * 1024);
+  } catch {
+    throw new CrewError('sandbox_gone', 409);
+  }
+}
+
+/** Detiene la VM de un workspace (archivar): la próxima vez que se use vuelve con sus archivos. Nunca falla. */
+export async function stopWorkspaceVm(sandboxName: string): Promise<void> {
+  if (!sandboxName || sandboxName.startsWith('fake-') || crewFake()) return;
+  try {
+    await (await getSandbox(sandboxName)).stop();
+  } catch {
+    // Ya detenida.
+  }
+}
+
+/** El puerto que muestra la vista previa de cada VM de prueba (en memoria, como las rutas de una VM de verdad). */
+const fakePreviews = ((globalThis as unknown as { __crewFakePreviews?: Map<string, number> }).__crewFakePreviews ??= new Map());
+
+function fakePreviewUrl(port: number): string {
+  const html = `<!doctype html><meta charset="utf-8"><title>Preview</title><body style="font:16px system-ui;margin:24px"><h1>Preview on port ${port}</h1><p>Test runner</p></body>`;
+  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+}
+
+/**
+ * La vista previa de un workspace: el puerto que la VM expone ahora (uno solo) y su dirección pública, o null. Sin
+ * escrituras en la base: el puerto vive en la configuración de la VM.
+ */
+export async function workspacePreview(sandboxName: string): Promise<WorkspacePreview | null> {
+  if (crewFake() || sandboxName.startsWith('fake-')) {
+    const port = fakePreviews.get(sandboxName);
+    return port ? { port, url: fakePreviewUrl(port) } : null;
+  }
+  try {
+    const sbx = await getSandbox(sandboxName);
+    const route = sbx.routes[0];
+    return route ? { port: route.port, url: sbx.domain(route.port) } : null;
+  } catch {
+    throw new CrewError('sandbox_gone', 409);
+  }
+}
+
+/**
+ * Expone un puerto de la VM (reemplaza al que hubiera) o deja de exponer con null. La dirección es pública mientras
+ * está prendida: la persona lo elige con un botón y lo apaga con otro.
+ */
+export async function setWorkspacePreview(sandboxName: string, port: number | null): Promise<WorkspacePreview | null> {
+  if (port !== null && !isPreviewPort(port)) throw new CrewError('invalid_input', 400);
+  if (crewFake() || sandboxName.startsWith('fake-')) {
+    if (port === null) fakePreviews.delete(sandboxName);
+    else fakePreviews.set(sandboxName, port);
+    return workspacePreview(sandboxName);
+  }
+  try {
+    const sbx = await getSandbox(sandboxName);
+    await sbx.update({ ports: port === null ? [] : [port] });
+  } catch {
+    throw new CrewError('sandbox_gone', 409);
+  }
+  return port === null ? null : workspacePreview(sandboxName);
+}
+
+/** Borra la VM de un workspace y sus instantáneas. Nunca falla. */
+export async function deleteWorkspaceVm(sandboxName: string): Promise<void> {
+  if (!sandboxName || sandboxName.startsWith('fake-') || crewFake()) return;
+  try {
+    await (await getSandbox(sandboxName)).delete();
+  } catch {
+    // Ya no existe.
+  }
+}
+
+// ---------- Terminal interactiva de un workspace (PTY de la VM) ----------
+
+/** El comando de una pestaña: una sesión de tmux con su id (reconectar la retoma) que corre el agente o un shell. */
+export function ptyCommand(tab: string, kind: 'agent' | 'terminal', agent: string): string[] {
+  if (!/^[a-z][a-z0-9]{1,39}$/.test(tab)) throw new CrewError('invalid_input', 400);
+  const bin = agent === 'codex' ? `${TOOLS_DIR}/node_modules/.bin/codex` : `${TOOLS_DIR}/node_modules/.bin/claude`;
+  // El pedido del issue (si el workspace salió de uno) entra como primer mensaje de la primera sesión del agente que
+  // arranca, y el archivo se borra: una sola vez, sin pasar por el navegador.
+  const seed = `${CREW_DIR}/seed.txt`;
+  const inner = kind === 'agent' && agent !== 'shell' ? `p=$(cat ${seed} 2>/dev/null); rm -f ${seed}; if [ -n "$p" ]; then ${bin} "$p"; else ${bin}; fi; exec bash -l` : 'bash -l';
+  // Las variables del agente (solo la clave propia del workspace) se cargan en la sesión; nada viaja en el pedido.
+  const script = `set -a; [ -f ${CREW_DIR}/agent.env ] && . ${CREW_DIR}/agent.env; set +a; cd ${REPO_DIR}; exec tmux new-session -A -s ${tab} ${shellQuote(inner)}`;
+  return ['bash', '-lc', script];
+}
+
+/** Mensaje de control del navegador: solo el tamaño, acotado. */
+export function parseResize(text: string): { cols: number; rows: number } | null {
+  try {
+    const m = JSON.parse(text) as { type?: unknown; cols?: unknown; rows?: unknown };
+    if (m.type !== 'resize') return null;
+    const cols = Math.trunc(Number(m.cols));
+    const rows = Math.trunc(Number(m.rows));
+    if (!(cols >= 2 && cols <= 500 && rows >= 1 && rows <= 300)) return null;
+    return { cols, rows };
+  } catch {
+    return null;
+  }
+}
+
+type WsLike = {
+  readyState: number;
+  send: (data: string | Buffer | Uint8Array, opts?: { binary?: boolean }) => void;
+  close: (code?: number, reason?: string) => void;
+  on: (ev: string, fn: (...args: never[]) => void) => unknown;
+  once: (ev: string, fn: (...args: never[]) => void) => unknown;
+};
+
+/**
+ * Puente entre el WebSocket del navegador y la PTY de la VM (el protocolo de `sandbox exec --interactive`: un
+ * mensaje `start` con el comando, binario en los dos sentidos y `resize`/`exit` como texto JSON). Mientras está
+ * abierto, estira el tiempo de la VM de a 5 minutos. Termina cuando se cierra cualquiera de los dos lados.
+ */
+export async function openWorkspacePty(
+  opts: { sandboxName: string; tab: string; kind: 'agent' | 'terminal'; agent: string; cols: number; rows: number },
+  client: WsLike,
+): Promise<void> {
+  const OPEN = 1;
+  const fail = (code: string) => {
+    if (client.readyState === OPEN) client.send(JSON.stringify({ type: 'error', error: code }));
+    client.close(1011, code);
+  };
+  let sbx: SandboxInstance;
+  let pty: { url: string; token: string };
+  const [cmd, ...args] = ptyCommand(opts.tab, opts.kind, opts.agent);
+  try {
+    sbx = await getSandbox(opts.sandboxName);
+    pty = await sbx.openInteractive();
+  } catch {
+    return fail('sandbox_gone');
+  }
+  const { WebSocket } = await import('ws');
+  let upstream: InstanceType<typeof WebSocket>;
+  try {
+    upstream = new WebSocket(`${pty.url}?token=${encodeURIComponent(pty.token)}`);
+    await new Promise<void>((resolve, reject) => {
+      upstream.once('open', () => resolve());
+      upstream.once('error', (e) => reject(e));
+    });
+  } catch {
+    return fail('terminal_unavailable');
+  }
+  upstream.send(
+    JSON.stringify({ type: 'start', command: cmd, args, env: ['TERM=xterm-256color', 'COLORTERM=truecolor', 'LANG=C.UTF-8'], cwd: REPO_DIR, cols: opts.cols, rows: opts.rows }),
+  );
+  // La VM sigue prendida mientras alguien mira (como `sandbox exec --interactive`).
+  const keep = setInterval(() => void sbx.extendTimeout(5 * 60_000).catch(() => {}), 4 * 60_000);
+  upstream.on('message', (data: Buffer, isBinary: boolean) => {
+    if (client.readyState !== OPEN) return;
+    if (isBinary) return client.send(data, { binary: true });
+    try {
+      const m = JSON.parse(data.toString()) as { type?: string; code?: unknown };
+      if (m.type === 'exit') client.send(JSON.stringify({ type: 'exit', code: typeof m.code === 'number' ? m.code : 0 }));
+    } catch {
+      client.send(data, { binary: true });
+    }
+  });
+  client.on('message', ((data: Buffer, isBinary: boolean) => {
+    if (upstream.readyState !== OPEN) return;
+    if (isBinary) {
+      if (data.length <= WS_LIMITS.input) upstream.send(data, { binary: true });
+      return;
+    }
+    const r = parseResize(data.toString());
+    if (r) upstream.send(JSON.stringify({ type: 'resize', ...r }));
+  }) as never);
+  await new Promise<void>((resolve) => {
+    const done = () => {
+      clearInterval(keep);
+      try {
+        upstream.close();
+      } catch {
+        // ya cerrado
+      }
+      try {
+        client.close();
+      } catch {
+        // ya cerrado
+      }
+      resolve();
+    };
+    upstream.once('close', done);
+    upstream.once('error', done);
+    client.once('close', done);
+    client.once('error', done);
+  });
 }

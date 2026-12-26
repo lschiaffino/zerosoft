@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ownWorkspace } from './helpers/own-workspace';
 import { setTheme } from './responsive-audit';
+import { switchLook } from './helpers/look';
 
 /**
  * Tickets: vistas guardadas como en Contactos y Deals (pestañas, filtros, orden y columnas) y las vistas
@@ -121,7 +122,7 @@ test('pestañas, columnas y filtros de tickets en los cinco aspectos, claro y os
   const baseURL = test.info().project.use.baseURL as string;
   try {
     for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
-      expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look, request);
       for (const theme of ['light', 'dark'] as const) {
         await setTheme(context, baseURL, theme);
         for (const width of [1280, 390]) {

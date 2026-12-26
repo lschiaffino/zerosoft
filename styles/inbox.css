@@ -32,6 +32,8 @@ body:has(:is(.ib-composer, .ib-wa-composer)) #zs-chat-root { display: none !impo
 .ib-error { margin: 0; color: var(--bad-ink); font-size: 0.875rem; }
 .ib-ok { margin: 0; color: var(--ok-ink, var(--ink)); font-size: 0.875rem; }
 .ib-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* Ajustes › Notificaciones: el segundo interruptor (el sonido) no va pegado a la ayuda del primero. */
+[data-setting='inbox-notifications'] .ib-help + .ib-row { margin-top: 12px; }
 .ib-danger { color: var(--bad-ink); }
 .ib-link-btn { background: none; border: 0; padding: 0 0 0 8px; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; cursor: pointer; }
 .ib-h1 { margin: 0; font-size: 1.125rem; font-weight: 700; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -216,6 +218,28 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-reply-to { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .ib-reply-to-list { margin: 0; font-size: 0.75rem; display: flex; flex-wrap: wrap; gap: 2px 12px; min-width: 0; overflow-wrap: anywhere; }
 .ib-reply-all { flex: none; min-height: 32px; }
+.ib-reply-actions { flex: none; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ib-reply-bcc { min-height: 32px; max-width: 200px; font-size: 0.8125rem; }
+/* Desde qué dirección sale (alias "Enviar como" de Gmail; lib/inbox/send-as.ts): con el selector, el renglón baja de línea si no entra. */
+.ib-reply-to.has-from { flex-wrap: wrap; }
+.ib-reply-to.has-from .ib-reply-actions { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; }
+.ib-reply-from { min-height: 32px; max-width: min(260px, 100%); font-size: 0.8125rem; }
+/* Su lista: más ancha que la de los otros selectores para que la dirección entre entera; si igual no entra (390), el
+   nombre del alias se corta antes que la dirección. */
+.zs-msel-list.ib-reply-from-list { max-width: min(480px, calc(100vw - 16px)); }
+.ib-reply-from-list .zs-msel-label { flex: 1 1 auto; }
+.ib-reply-from-list .zs-msel-hint { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Respuestas rápidas (components/inbox/InstantReplies.tsx): renglón de opciones sobre el campo, que bajan de línea. */
+.ib-quick { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.ib-quick-reply {
+  max-width: 100%; min-height: 32px; padding: 5px 10px; font: inherit; font-size: 0.8125rem; line-height: 1.35; text-align: start;
+  color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-1); cursor: pointer;
+  overflow-wrap: anywhere; transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.ib-quick-reply:hover { background: var(--ui-hover); }
+.ib-quick-reply:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.ib-quick-skel { width: 140px; max-width: 30%; height: 32px; border-radius: var(--radius-1); background: var(--ui-hover); }
+.ib-quick-error { margin: 0; font-size: 0.75rem; display: flex; align-items: center; gap: 4px; }
 .ib-reply-all[aria-pressed='true'] { color: var(--ok-ink); }
 .ib-textarea { width: 100%; min-height: 40px; max-height: 240px; resize: none; line-height: 1.45; }
 .ib-composer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
@@ -227,9 +251,14 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-menu-item { display: block; width: 100%; padding: 8px 10px; background: none; border: 0; font: inherit; font-size: 0.875rem; text-align: left; color: inherit; cursor: pointer; border-radius: var(--radius-1); }
 .ib-menu-item:hover, .ib-menu-item:focus-visible { background: var(--ui-hover); }
 .ib-snippets { position: absolute; bottom: calc(100% - 4px); left: 16px; right: 16px; z-index: 20; max-height: 260px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--bg); border: 1px solid var(--ink); border-radius: var(--radius-1); }
-.ib-snippet { display: grid; grid-template-columns: minmax(0, auto) auto; gap: 2px 8px; width: 100%; padding: 8px 10px; background: none; border: 0; font: inherit; text-align: left; color: inherit; cursor: pointer; border-radius: var(--radius-1); }
+/* En la computadora, del ancho del menú "/" (styles/slash-menu.css): a todo el ancho de un chat grande el atajo
+   quedaba a medio metro del título. En el teléfono sigue de borde a borde. */
+@media (min-width: 721px) { .ib-snippets { right: auto; width: min(440px, calc(100% - 32px)); } }
+/* El título a la izquierda y el atajo pegado al borde derecho (como el menú "/"); con dos columnas auto el espacio
+   que sobraba se repartía y el atajo quedaba flotando en el medio de la fila. */
+.ib-snippet { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 8px; width: 100%; padding: 8px 10px; background: none; border: 0; font: inherit; text-align: left; color: inherit; cursor: pointer; border-radius: var(--radius-1); }
 .ib-snippet.is-active, .ib-snippet:hover { background: var(--ui-hover); }
-.ib-snippet-title { font-weight: 600; font-size: 0.875rem; }
+.ib-snippet-title { font-weight: 600; font-size: 0.875rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ib-snippet-key { font-size: 0.75rem; color: var(--brand-gray-2); font-family: var(--font-data); }
 .ib-snippet-body { grid-column: 1 / -1; font-size: 0.8125rem; color: var(--brand-gray-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -283,6 +312,14 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
 .ib-card { display: grid; align-content: start; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-1); min-width: 0; }
 .ib-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ib-wa-status { flex: none; min-height: 22px; font-size: 0.8125rem; }
+/* El archivado que no sincroniza: una línea con el aviso; el porqué y cómo arreglarlo, al abrirla. */
+.ib-wa-warn > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 32px; color: var(--warn-ink); cursor: pointer; }
+.ib-wa-warn > summary::marker { color: var(--warn-ink); }
+.ib-wa-warn-why { color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
+.ib-wa-warn > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ib-wa-warn > p { margin: 4px 0 0; }
+@media (max-width: 1023px) { .ib-wa-warn > summary { min-height: 40px; } }
 .ib-accounts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .ib-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); }
 .ib-account-main { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
@@ -371,6 +408,7 @@ html[data-keyboard="open"] .ib-app { min-height: 0; }
 .ib-receipt-toggle.is-on { color: var(--ok-ink); }
 .ib-signature { flex: 1 1 100%; display: grid; gap: 6px; margin-top: 6px; min-width: 0; }
 .ib-signature .textarea { width: 100%; max-width: 60ch; font-size: 0.8125rem; }
+.ib-signature .ib-auto-remind { width: auto; max-width: 100%; justify-self: start; }
 /* "Mensaje nuevo": formato y "Ayudame a escribir" en la misma fila del rótulo; en el teléfono bajan a otra fila. */
 .ib-compose-label-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; min-width: 0; margin-left: auto; }
 .ib-compose-label-tools .ib-format { border-left: 0; margin-left: 0; padding-left: 0; }
@@ -452,3 +490,14 @@ html[data-keyboard="open"] .ib-app { min-height: 0; }
 @media (max-width: 640px) {
   .ib-zero-age { min-height: 44px; }
 }
+/* Respuesta automática de ausencia (lib/inbox/away.ts): el formulario en Ajustes › Cuentas, la marca en el hilo y el aviso arriba de la lista. */
+.ib-mail-away { font-size: 0.75rem; white-space: nowrap; }
+.ib-away-form { display: grid; gap: 6px; min-width: 0; }
+.ib-away-dates { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.ib-away-dates .ui-field { display: grid; gap: 4px; min-width: 0; }
+.ib-away-dates .input { width: auto; max-width: 100%; }
+.ib-away-status[data-active="1"] { color: var(--text); }
+.ib-away-banner { flex-wrap: wrap; }
+.ib-away-banner-text { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.ib-away-banner-actions { flex: none; gap: 6px; }
+.ib-away-banner-error { margin: 0 12px 8px; }

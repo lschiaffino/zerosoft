@@ -14,6 +14,7 @@ import CalCopyButton from './CalCopyButton';
 import CalDeleteButton from './CalDeleteButton';
 import WeeklyHours, { type HourRule } from './WeeklyHours';
 import { mergeSaved, sameValue } from '@/lib/save-merge';
+import { DURATION_CHOICES, MAX_DURATION_OPTIONS, normalizeDurationOptions } from '@/lib/calendar-durations';
 import {
   LIMIT_KEYS,
   bookingRulesPayload,
@@ -209,6 +210,8 @@ interface Draft {
   title: string;
   slug: string;
   durationMin: number;
+  /** Otras duraciones que puede elegir el invitado (sin la principal). */
+  durationOptions: number[];
   description: string;
   color: string;
   active: boolean;
@@ -279,6 +282,7 @@ export default function EventTypeEditor(props: EventTypeEditorProps) {
       title: et.title,
       slug: et.slug,
       durationMin: et.durationMin,
+      durationOptions: normalizeDurationOptions(et.bookingRules.durationOptions, et.durationMin),
       description: et.description,
       color: et.color,
       active: et.active,
@@ -442,6 +446,8 @@ export default function EventTypeEditor(props: EventTypeEditorProps) {
     if (!(Number.isInteger(seats) && seats >= 0 && seats <= MAX_SEATS_UI)) return fail('advanced', t('editor.seatsInvalid', { max: MAX_SEATS_UI }));
     if (seats > 0 && (oneOff || d.singleUse)) return fail('advanced', t('errors.seats_single_use'));
     if (seats > 0 && d.scheduling !== 'collective' && d.hostIds.length > 1) return fail('advanced', t('errors.seats_round_robin'));
+    // Varias duraciones: no en eventos grupales ni reuniones únicas (el motor las ignora ahí).
+    const durationExtras = seats > 0 || oneOff ? [] : normalizeDurationOptions(d.durationOptions, Math.round(d.durationMin));
 
     setState('saving');
     const taken: string[] = [];
@@ -474,6 +480,7 @@ export default function EventTypeEditor(props: EventTypeEditorProps) {
           ...bookingRulesPayload(et.bookingRules, d.useDefaults, d.limits),
           // undefined = se quita la regla (JSON.stringify no manda la clave).
           slotIntervalMin: d.slotInterval ? Number(d.slotInterval) : undefined,
+          durationOptions: durationExtras.length > 0 ? durationExtras : undefined,
           meetingLimits,
           hostMeetingLimits: teamMembers && teamMembers.length > 0 ? hostMeetingLimits : undefined,
           requiresConfirmation: d.requiresConfirmation || undefined,
@@ -679,6 +686,15 @@ export default function EventTypeEditor(props: EventTypeEditorProps) {
                 </div>
               </div>
             </div>
+            {!oneOff && (
+              <DurationOptionsField
+                idPrefix={idFor('durations')}
+                main={d.durationMin}
+                value={d.durationOptions}
+                onChange={(next) => set('durationOptions', next)}
+                seated={Number(d.seats || 0) > 0}
+              />
+            )}
             <LocationsEditor value={d.locations} onChange={(next) => set('locations', next)} idPrefix={idFor('loc')} />
             <div className="ui-field">
               <label className="label" htmlFor={idFor('description')}>
@@ -1716,5 +1732,60 @@ function EmbedSnippet({ publicUrl, origin }: { publicUrl: string; origin: string
         <CalCopyButton text={snippet} label={t('editor.copyCode')} className="btn btn-sm btn-ghost" />
       </div>
     </section>
+  );
+}
+
+/**
+ * Otras duraciones que puede elegir el invitado (como "Duration options" de
+ * Calendly): casillas con las duraciones comunes más las que ya tenga el
+ * evento. La principal (el campo de arriba) no se ofrece como extra.
+ */
+function DurationOptionsField({
+  idPrefix,
+  main,
+  value,
+  onChange,
+  seated,
+}: {
+  idPrefix: string;
+  main: number;
+  value: number[];
+  onChange: (next: number[]) => void;
+  seated: boolean;
+}) {
+  const t = useTranslations('calendar');
+  const mainMin = Number.isFinite(main) ? Math.round(main) : 0;
+  const choices = [...new Set([...DURATION_CHOICES, ...value])].filter((n) => n !== mainMin).sort((a, b) => a - b);
+  const chosen = value.filter((n) => n !== mainMin);
+  const full = chosen.length >= MAX_DURATION_OPTIONS - 1;
+  return (
+    <fieldset className="cal-scheduling cal-dur-options" disabled={seated} aria-describedby={`${idPrefix}-help`}>
+      <legend className="label">
+        {t('editor.durationOptions')} <span className="ui-optional">{t('editor.optional')}</span>
+      </legend>
+      <div className="cal-dur-choices">
+        {choices.map((n) => {
+          const on = chosen.includes(n);
+          return (
+            <label key={n} className="ui-check">
+              <input
+                type="checkbox"
+                checked={on}
+                disabled={!on && full}
+                onChange={(e) => onChange(e.target.checked ? [...chosen, n].sort((a, b) => a - b) : chosen.filter((x) => x !== n))}
+              />
+              <span className="data">{t('editor.minutes', { n })}</span>
+            </label>
+          );
+        })}
+      </div>
+      <p className="ui-help" id={`${idPrefix}-help`}>
+        {seated
+          ? t('editor.durationOptionsSeats')
+          : chosen.length > 0
+            ? t('editor.durationOptionsOn', { n: mainMin })
+            : t('editor.durationOptionsHelp')}
+      </p>
+    </fieldset>
   );
 }

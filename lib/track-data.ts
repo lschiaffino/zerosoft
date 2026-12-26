@@ -47,12 +47,15 @@ import type {
   StatusesReorderPayload,
 } from './track-schema';
 import { safeHexColor, STATUS_CATEGORY_COLORS } from './track-color';
+import { snapshotDescription } from './track-description-history';
 import { normalizeIssueLabels, parseIssueLabels, projectWorkspaceId } from './track-labels';
 import { notifyTrackEvent } from './track-events';
 import { cycleChanges, emitCycleEvent, type TrackEventsOpt } from './track-flow-events';
 import { currentTrackViewer, projectVisibleTo, trackEventAudience, trackVisibleExpr, trackVisibleSql } from './track-access';
-import { ISSUE_CUSTOMERS_SQL, ISSUE_REVENUE_SQL, issueOrderBy, issueSearchClause, labelIdLike, type IssueSort } from './track-views';
-import { defaultIssueStatus } from './track-tasks';
+import { nfc } from './track-search-text';
+import { ISSUE_CUSTOMERS_SQL, ISSUE_REVENUE_SQL, issueOrderBy, issueSearchClause, issueSearchRank, labelIdLike, type IssueSort } from './track-views';
+import { activeCycle, defaultIssueStatus } from './track-tasks';
+import { BLOCKING_SQL, focusOrderSql, focusSql } from './track-focus';
 
 // ---------- Tipos públicos ----------
 
@@ -86,6 +89,10 @@ export interface TrackIssueWithStatus extends TrackIssueRow {
   /** Release del issue (lib/track-releases): nombre y versión. */
   release_name?: string | null;
   release_version?: string | null;
+  /** Fechas de su cycle y si bloquea a un issue abierto: el orden de foco de My issues (lib/track-focus). */
+  cycle_start_at?: string | null;
+  cycle_end_at?: string | null;
+  blocking?: number;
 }
 
 export interface TrackProjectWithStats extends TrackProjectRow {
@@ -146,6 +153,8 @@ export interface ListIssuesOptions {
   cycleId?: string | string[];
   labelIds?: string | string[];
   q?: string;
+  /** Con `q`: tolerar un error de tipeo por palabra (lib/track-views issueSearchClause). Solo Track › Search. */
+  fuzzyQ?: boolean;
   dueAfter?: string;
   dueBefore?: string;
   /** Filtro avanzado (reglas con AND/OR, lib/track-filter). */
@@ -185,9 +194,10 @@ const GROUP_COLUMNS: Record<string, string> = {
   plan: 'i.plan_id',
   planMilestone: 'i.plan_milestone_id',
   release: 'i.release_id',
+  parent: 'i.parent_id',
 };
 
-export const COUNTABLE_GROUPS = [...Object.keys(GROUP_COLUMNS), 'label'] as const;
+export const COUNTABLE_GROUPS = [...Object.keys(GROUP_COLUMNS), 'label', 'focus'] as const;
 
 /** Separador de grupo y sub-grupo en `subGroupCounts`. */
 export const SUBGROUP_SEP = '\u0001';
@@ -201,14 +211,16 @@ async function countByGroups(
   args: Array<string | number>,
   groupBy: string,
   subGroupBy?: string,
+  today?: string,
 ): Promise<Record<string, number>> {
   const fields = [groupBy, ...(subGroupBy ? [subGroupBy] : [])];
-  if (!fields.every((f) => f === 'label' || GROUP_COLUMNS[f])) return {};
+  if (!fields.every((f) => f === 'label' || f === 'focus' || GROUP_COLUMNS[f])) return {};
   const usesLabel = fields.includes('label');
   const join = usesLabel
     ? "LEFT JOIN json_each(CASE WHEN json_valid(i.labels) AND json_type(i.labels) = 'array' THEN i.labels ELSE '[]' END) lj"
     : '';
-  const expr = (f: string) => (f === 'label' ? "COALESCE(json_extract(lj.value, '$.id'), '')" : `COALESCE(${GROUP_COLUMNS[f]}, '')`);
+  const expr = (f: string) =>
+    f === 'label' ? "COALESCE(json_extract(lj.value, '$.id'), '')" : f === 'focus' ? focusSql(today) : `COALESCE(${GROUP_COLUMNS[f]}, '')`;
   const cols = fields.map((f, n) => `${expr(f)} AS g${n}`).join(', ');
   const by = fields.map((_, n) => `g${n}`).join(', ');
   const rows = (await getDb()
@@ -256,8 +268,9 @@ function slugify(input: string): string {
 
 function blocksToJson(value: unknown): string {
   if (value == null) return '[]';
-  if (typeof value === 'string') return value;
-  return JSON.stringify(value);
+  // En forma compuesta (NFC), como el título y los comentarios: la búsqueda encuentra "ó" escrita como "o" + acento.
+  if (typeof value === 'string') return nfc(value);
+  return nfc(JSON.stringify(value));
 }
 
 function toArray<T>(value: T | T[] | undefined): T[] | undefined {
@@ -588,6 +601,26 @@ export async function updateProject(
   if (payload.cycleName !== undefined) {
     fields.push('cycle_name = ?');
     args.push(payload.cycleName.trim());
+  }
+  if (payload.cycleCooldown !== undefined) {
+    fields.push('cycle_cooldown = ?');
+    args.push(payload.cycleCooldown);
+  }
+  if (payload.cycleUpcoming !== undefined) {
+    fields.push('cycle_upcoming = ?');
+    args.push(payload.cycleUpcoming);
+  }
+  if (payload.cycleStartDay !== undefined) {
+    fields.push('cycle_start_day = ?');
+    args.push(payload.cycleStartDay);
+  }
+  if (payload.cycleAddStarted !== undefined) {
+    fields.push('cycle_add_started = ?');
+    args.push(payload.cycleAddStarted ? 1 : 0);
+  }
+  if (payload.cycleAddCompleted !== undefined) {
+    fields.push('cycle_add_completed = ?');
+    args.push(payload.cycleAddCompleted ? 1 : 0);
   }
   if (payload.autoCloseParent !== undefined) {
     fields.push('auto_close_parent = ?');
@@ -1007,6 +1040,9 @@ export function issueSelect(extraWhere = ''): string {
       u.name AS assignee_name,
       u.email AS assignee_email,
       c.name AS cycle_name,
+      c.start_at AS cycle_start_at,
+      c.end_at AS cycle_end_at,
+      ${BLOCKING_SQL} AS blocking,
       ms.name AS milestone_name,
       (SELECT tp.name FROM track_plans tp WHERE tp.id = i.plan_id) AS plan_name,
       (SELECT pm.name FROM track_plan_milestones pm WHERE pm.id = i.plan_milestone_id) AS plan_milestone_name,
@@ -1173,6 +1209,10 @@ export async function allIssuesWhere(
           AND NOT EXISTS (SELECT 1 FROM track_issue_subscriptions sx WHERE sx.issue_id = i.id AND sx.user_id = ? AND sx.subscribed = 0))`,
       );
       args.push(me, me, me, me);
+    } else if (options.mine.tab === 'reviews') {
+      // La conexión de Fleet es del workspace de la sesión (el mismo userId que el alcance de arriba).
+      where.push(REVIEWS_SQL);
+      args.push(userId, me);
     } else {
       where.push('EXISTS (SELECT 1 FROM track_issue_activities ma WHERE ma.issue_id = i.id AND ma.user_id = ?)');
       args.push(me);
@@ -1208,7 +1248,7 @@ export async function allIssuesWhere(
     args.push(options.dueBefore);
   }
   // Título, identificador, descripción y comentarios; % y _ se buscan literales.
-  const search = issueSearchClause(options.q);
+  const search = issueSearchClause(options.q, { fuzzy: options.fuzzyQ });
   if (search) {
     where.push(search.sql);
     args.push(...search.args);
@@ -1263,23 +1303,19 @@ export async function listAllIssues(
     .prepare(`SELECT i.status_id AS s, COUNT(*) AS c FROM track_issues i WHERE ${whereSql} GROUP BY i.status_id`)
     .all(...args)) as Array<{ s: string | null; c: number }>;
   const statusCounts = Object.fromEntries(counts.map((r) => [r.s ?? '', Number(r.c)]));
-  const groupCounts = options.groupBy && options.groupBy !== 'none' ? await countByGroups(whereSql, args, options.groupBy) : undefined;
+  const groupCounts = options.groupBy && options.groupBy !== 'none' ? await countByGroups(whereSql, args, options.groupBy, undefined, options.today) : undefined;
   const subGroupCounts =
     groupCounts && options.subGroupBy && options.subGroupBy !== 'none' && options.subGroupBy !== options.groupBy
-      ? await countByGroups(whereSql, args, options.groupBy!, options.subGroupBy)
+      ? await countByGroups(whereSql, args, options.groupBy!, options.subGroupBy, options.today)
       : undefined;
+  // Orden de foco (My issues): los grupos en su orden; el orden elegido desempata adentro.
+  const focus = options.groupBy === 'focus' ? `${focusOrderSql(options.today)}, ` : '';
 
   // Con texto, como Linear: el ID exacto primero, después los que empiezan con ese ID y después por título.
-  const needle = options.q?.trim() ?? '';
-  const rank = needle
-    ? {
-        sql: "CASE WHEN UPPER(i.identifier) = UPPER(?) THEN 0 WHEN UPPER(i.identifier) LIKE UPPER(?) ESCAPE '\\' THEN 1 WHEN i.title LIKE ? ESCAPE '\\' THEN 2 ELSE 3 END, ",
-        args: [needle, `${needle.replace(/[\\%_]/g, (c) => `\\${c}`)}%`, `${needle.replace(/[\\%_]/g, (c) => `\\${c}`)}%`],
-      }
-    : { sql: '', args: [] as string[] };
+  const rank = issueSearchRank(options.q, { fuzzy: options.fuzzyQ });
   const rows = (await db
     .prepare(
-      `${issueSelect(`WHERE ${whereSql}`)} ORDER BY ${rank.sql}${orderBy} LIMIT ? OFFSET ?`,
+      `${issueSelect(`WHERE ${whereSql}`)} ORDER BY ${rank.sql}${focus}${orderBy} LIMIT ? OFFSET ?`,
     )
     .all(...args, ...rank.args, pageSize, (page - 1) * pageSize)) as TrackIssueWithStatus[];
 
@@ -1320,8 +1356,29 @@ export async function listMyIssues(
     .all(...scope.args, assigneeId, limit)) as TrackIssueWithStatus[];
 }
 
-export type MyIssuesTab = 'assigned' | 'created' | 'subscribed' | 'activity';
-export const MY_ISSUES_TABS: readonly MyIssuesTab[] = ['assigned', 'created', 'subscribed', 'activity'];
+export type MyIssuesTab = 'assigned' | 'created' | 'subscribed' | 'activity' | 'reviews';
+export const MY_ISSUES_TABS: readonly MyIssuesTab[] = ['assigned', 'created', 'subscribed', 'activity', 'reviews'];
+
+/**
+ * Reviews: issues con un pull request vinculado abierto (o borrador) que le pide review a una cuenta de GitHub que la
+ * persona conectó en Fleet en este workspace. Track sabe del pedido por el webhook (review_requested deja "requested"
+ * en track_issue_links.reviews); el login sale de la conexión de Fleet, así que no hay que preguntarle a nadie su
+ * usuario de GitHub. Sin GitHub en Fleet la pestaña queda vacía y lo dice.
+ */
+const REVIEWS_SQL = `EXISTS (
+  SELECT 1 FROM track_issue_links rl
+  JOIN json_each(CASE WHEN json_valid(rl.reviews) THEN rl.reviews ELSE '{}' END) rj
+  JOIN fleet_connections fc ON fc.workspace_id = ? AND fc.person_id = ? AND fc.kind = 'github' AND lower(fc.account) = lower(rj.key)
+  WHERE rl.issue_id = i.id AND rl.kind = 'pr' AND rl.state IN ('open', 'draft') AND rj.value = 'requested'
+)`;
+
+/** Si la persona conectó una cuenta de GitHub en Fleet en este workspace (de ahí sale la pestaña Reviews). */
+export async function hasFleetGithub(workspaceId: string, personId: string): Promise<boolean> {
+  const row = await getDb()
+    .prepare("SELECT 1 AS ok FROM fleet_connections WHERE workspace_id = ? AND person_id = ? AND kind = 'github' LIMIT 1")
+    .get(workspaceId, personId);
+  return Boolean(row);
+}
 
 /**
  * My issues como en Linear: asignados, creados, suscriptos (explícitos, más
@@ -1348,6 +1405,9 @@ export async function listMyIssuesTab(
   if (tab === 'created') {
     where.push('i.creator_id = ?');
     args.push(me);
+  } else if (tab === 'reviews') {
+    where.push(REVIEWS_SQL);
+    args.push(ownerId, me);
   } else if (tab === 'subscribed') {
     where.push(
       `((i.creator_id = ? OR i.assignee_id = ? OR EXISTS (SELECT 1 FROM track_issue_subscriptions su WHERE su.issue_id = i.id AND su.user_id = ? AND su.subscribed = 1))
@@ -1576,6 +1636,7 @@ export type TrackIssueSource =
   | 'import'
   | 'mcp'
   | 'slack'
+  | 'msteams'
   | 'sentry'
   | 'support'
   | 'form'
@@ -1619,7 +1680,7 @@ export async function createIssue(
           id,
           projectId,
           identifier,
-          payload.title?.trim() ?? '',
+          nfc(payload.title?.trim() ?? ''),
           blocksToJson(payload.description),
           statusId,
           payload.priority ?? 'none',
@@ -1721,6 +1782,12 @@ export async function updateIssue(
   const db = getDb();
   const existing = await getIssue(id);
   if (!existing) return undefined;
+  // Como Linear: un issue sin cycle que pasa a empezado o terminado entra al
+  // cycle en curso si el team lo pide (sin uno en curso, queda como está).
+  if (payload.statusId && payload.statusId !== existing.status_id && payload.cycleId === undefined && !existing.cycle_id) {
+    const autoCycleId = await autoAddCycleId(existing.project_id, payload.statusId);
+    if (autoCycleId) payload = { ...payload, cycleId: autoCycleId };
+  }
 
   const fields: string[] = [];
   const args: Array<string | number | null> = [];
@@ -1731,12 +1798,14 @@ export async function updateIssue(
   let oldStatusName = existing.status_name ?? '';
   let newStatusName = existing.status_name ?? '';
 
-  if (payload.title !== undefined && payload.title.trim() !== existing.title) {
+  if (payload.title !== undefined && nfc(payload.title.trim()) !== existing.title) {
     fields.push('title = ?');
-    args.push(payload.title.trim());
-    activities.push({ type: 'title_change', meta: { from: existing.title, to: payload.title.trim() } });
+    args.push(nfc(payload.title.trim()));
+    activities.push({ type: 'title_change', meta: { from: existing.title, to: nfc(payload.title.trim()) } });
   }
   if (payload.description !== undefined && blocksToJson(payload.description) !== existing.description) {
+    // El texto que se pisa queda como versión (una por sesión de edición; lib/track-description-history.ts).
+    await snapshotDescription(id, existing.description, actorId ?? null);
     fields.push('description = ?');
     args.push(blocksToJson(payload.description));
     activities.push({ type: 'description_change', meta: {} });
@@ -1985,6 +2054,18 @@ export async function updateIssue(
     });
   }
   return updated;
+}
+
+/** El cycle en curso al que entra un issue que pasa a `statusId`, si el team auto-agrega empezados o terminados. */
+async function autoAddCycleId(projectId: string, statusId: string): Promise<string | null> {
+  const project = await getProject(projectId);
+  if (!project || (!project.cycle_add_started && !project.cycle_add_completed)) return null;
+  const status = await getStatus(statusId);
+  if (!status) return null;
+  const wants =
+    (status.category === 'in_progress' && Boolean(project.cycle_add_started)) || (status.category === 'done' && Boolean(project.cycle_add_completed));
+  if (!wants) return null;
+  return activeCycle(await listCycles(projectId), new Date().toISOString().slice(0, 10))?.id ?? null;
 }
 
 function isClosedCategory(c: string | null | undefined): boolean {
@@ -2491,7 +2572,7 @@ export async function createIssueComment(
     .prepare(
       'INSERT INTO track_issue_comments (id, issue_id, user_id, body, created_at, parent_id, anchor_text) VALUES (?, ?, ?, ?, ?, ?, ?)',
     )
-    .run(id, issueId, userId, payload.body.trim(), nowIso(), parentId, parentId ? null : (payload.anchor?.replace(/\s+/g, ' ').trim() || null));
+    .run(id, issueId, userId, nfc(payload.body.trim()), nowIso(), parentId, parentId ? null : (payload.anchor?.replace(/\s+/g, ' ').trim() || null));
   // Responder reabre el hilo si estaba resuelto.
   if (parentId) {
     await db.prepare('UPDATE track_issue_comments SET resolved_at = NULL, resolved_by = NULL WHERE id = ?').run(parentId);
@@ -2558,7 +2639,7 @@ export async function updateIssueComment(
   const own = await ownComment(issueId, commentId, userId);
   if (!own.ok) return own;
   const db = getDb();
-  const body = payload.body.trim();
+  const body = nfc(payload.body.trim());
   const edited = await db
     .prepare('UPDATE track_issue_comments SET body = ?, updated_at = ? WHERE id = ? AND body != ?')
     .run(body, nowIso(), commentId, body);

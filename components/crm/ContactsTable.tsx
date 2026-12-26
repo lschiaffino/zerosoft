@@ -278,8 +278,10 @@ export default function ContactsTable({
           </td>
         );
       case 'leadStatus':
+        // En la tarjeta del teléfono, el estado de arriba a la derecha: el lifecycle si está en la
+        // tabla; si no (las columnas de HubSpot traen el estado del lead), este.
         return (
-          <td>
+          <td data-card={order.includes('lifecycle') ? undefined : 'state'}>
             <InlineEditCell
               endpoint={`/api/crm/contacts/${row.id}`}
               field="leadStatus"

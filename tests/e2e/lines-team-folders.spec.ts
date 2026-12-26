@@ -104,7 +104,24 @@ for (const size of [
       if (wide) {
         await page.goto('/en/app/lines/inbox', { waitUntil: 'domcontentloaded' });
         const side = page.locator('#side-branch').getByTestId('lines-folders');
-        await side.getByTestId('lines-team-folder-new').click();
+        // Quién ve las carpetas del equipo: un tooltip del botón (mouse y teclado), sin párrafo en el sidebar; Esc lo cierra.
+        const newTeam = side.getByTestId('lines-team-folder-new');
+        await expect(side.getByTestId('lines-team-folders').locator('p.docs-sidebar-empty')).toHaveCount(0);
+        await expect(newTeam).toBeVisible({ timeout: 30_000 });
+        const tipId = await newTeam.getAttribute('aria-describedby');
+        expect(tipId).toBeTruthy();
+        const teamTip = page.locator(`[role="tooltip"][id="${tipId}"]`);
+        await newTeam.hover();
+        await expect(teamTip).toBeVisible();
+        await page.mouse.move(900, 500);
+        await expect(teamTip).toBeHidden();
+        await newTeam.focus();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+        await expect(teamTip).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(teamTip).toBeHidden();
+        await newTeam.click();
         const create = page.getByRole('dialog', { name: 'New team folder' });
         await create.getByLabel('Folder name').fill(teamName);
         await create.getByRole('button', { name: 'Save' }).click();

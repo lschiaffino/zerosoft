@@ -721,6 +721,34 @@ dialog.ui-drawer.track-drawer {
   border-bottom: 1px solid var(--line);
 }
 
+/* El interruptor con un blanco de 40px (se toca con el dedo a 390) y solo
+   tan ancho como su texto: el espacio vacío a la derecha no lo cambia. */
+.track-auto-cycles > .ui-switch {
+  align-self: flex-start;
+  min-height: 40px;
+}
+
+/* Auto-agregar al cycle en curso: dos casillas con blanco de 40px, sin el marco del fieldset. */
+.track-auto-cycles-add {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.track-auto-cycles-add > .ui-check {
+  align-self: flex-start;
+  align-items: center;
+  min-height: 40px;
+}
+
+.track-auto-cycles-add > .ui-check input[type='checkbox'] {
+  margin: 0;
+}
+
 .track-auto-cycles > .ui-help:empty {
   display: none;
 }
@@ -2396,6 +2424,93 @@ dialog.tp-modal:has(.track-attach-preview-img, .track-attach-preview-pdf) {
   color: var(--brand-gray-2);
 }
 
+/* Tablero con filas (swimlanes): un solo scroll de costado para todo; los encabezados de columna van una vez
+   arriba y cada fila es el mismo tablero con sus issues. Todas las grillas miden lo mismo, así las columnas
+   quedan alineadas. */
+.track-board-lanes {
+  position: relative;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.track-board-lanes-in {
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr);
+  gap: 6px;
+}
+
+.track-board-lanes .track-board {
+  overflow-x: visible;
+  padding-bottom: 0;
+}
+
+.track-board.is-lane-headers .track-board-column {
+  min-height: 0;
+  padding-bottom: 6px;
+}
+
+.track-board.is-lane-cells .track-board-column {
+  min-height: 56px;
+}
+
+.track-board-lane {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.track-board-lane-head {
+  position: sticky;
+  left: 0;
+  width: fit-content;
+  max-width: min(100%, calc(100vw - 32px));
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.track-board-lane-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.track-board-lane-toggle:hover {
+  background: var(--ui-hover);
+}
+
+.track-board-lane-chevron {
+  display: inline-flex;
+  color: var(--brand-gray-2);
+  transition: transform var(--ui-dur) var(--ease);
+}
+
+.track-board-lane-chevron.is-closed {
+  transform: rotate(-90deg);
+}
+
+.track-board-lane-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-board-lane-count {
+  font-size: 0.75rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--brand-gray-2);
+}
+
 /* Columna incompleta (hay más issues en el servidor que los cargados). */
 .track-board-more {
   align-self: flex-start;
@@ -2469,6 +2584,8 @@ dialog.tp-modal:has(.track-attach-preview-img, .track-attach-preview-pdf) {
   line-height: 1.35;
   color: var(--ink);
   text-decoration: none;
+  /* Una palabra larga sin espacios (un identificador, una URL) se corta dentro de la tarjeta, no se sale. */
+  overflow-wrap: anywhere;
 }
 
 a.track-board-card-title:hover {
@@ -3550,8 +3667,44 @@ a.track-board-card-title:hover {
 
 .track-gh-rules-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
+}
+
+/* Reglas por rama destino del PR (staging, release/*), debajo de las del team. */
+.track-gh-branch-rules {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.track-gh-branch-rules > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+
+.track-gh-branch-rule {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+  min-width: 0;
+}
+
+.track-gh-branch-rule > .track-int-row {
+  align-items: flex-end;
+}
+
+.track-gh-branch-pattern {
+  flex: 1 1 200px;
+  min-width: 0;
 }
 
 .track-access-item {
@@ -3613,6 +3766,10 @@ a.track-board-card-title:hover {
   margin: 0;
 }
 
+/* El export mide lo mismo que los filtros de al lado (40px). */
+.track-audit-filters > .btn {
+  min-height: 40px;
+}
 .track-audit-list {
   list-style: none;
   margin: 12px 0;
@@ -3719,6 +3876,8 @@ body:has(.track-bulk-bar) .track-undo-toasts { bottom: 72px; }
 /* Pestañas que no entran (390px): se desvanecen a la derecha para avisar que hay más. */
 @media (max-width: 640px) {
   .track-list-tabs .track-list-pagetabs { mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+  /* Avisos push en el teléfono: Guardar y "También en este navegador" con 40 px para el dedo, en todos los aspectos. */
+  .track-push .btn { --btn-h: 40px; min-height: 40px; }
 }
 
 /* Tablero: cards seleccionadas (X, Shift o ⌘ clic) se arrastran juntas. */
@@ -3936,6 +4095,318 @@ body:has(.track-bulk-bar) .track-undo-toasts { bottom: 72px; }
   }
 }
 
+/* Microsoft Teams (components/track/TrackMsteamsSettings.tsx) */
+.track-msteams-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.track-msteams-host {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.track-msteams-actions {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.track-int-form > .track-int-row {
+  width: 100%;
+}
+
+.track-msteams-token {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.track-msteams-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: var(--ink);
+}
+
 .track-audit-filters .ui-field.track-audit-date {
   flex: 0 1 150px;
+}
+
+/* Tareas de Crew que salieron del issue (components/track/IssueCrew.tsx). */
+.track-detail-section > .track-section-title:has(.track-crew-new) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.track-crew-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.track-crew-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: baseline;
+  padding: 8px 0;
+  font-size: 0.875rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.track-crew-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-crew-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.track-crew-status i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--muted);
+}
+
+.track-crew-status[data-status='queued'] i,
+.track-crew-status[data-status='starting'] i {
+  background: var(--warn-ink);
+}
+
+.track-crew-status[data-status='running'] i {
+  background: var(--ink);
+}
+
+.track-crew-status[data-status='done'] i {
+  background: var(--ok-ink);
+}
+
+.track-crew-status[data-status='failed'] i {
+  background: var(--bad-ink);
+}
+
+.track-crew-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  color: var(--brand-gray-2);
+}
+
+.track-crew-pr {
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.track-crew-links {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.track-crew-session-toggle {
+  white-space: nowrap;
+}
+
+/* Sesión del agente de Crew dentro del issue (components/track/IssueCrewSession.tsx). */
+.track-crew-session-slot {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-top: 6px;
+}
+
+.track-crew-session {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.track-crew-turns {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.track-crew-turn {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+
+.track-crew-turn[data-current='true'] {
+  border-left-color: var(--ink);
+}
+
+.track-crew-turn-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.track-crew-turn-name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.track-crew-turn-prompt {
+  margin: 0;
+  min-width: 0;
+  max-height: 9.5em;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.track-crew-turn-error {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--bad-ink);
+}
+
+.track-crew-turn-log > summary {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.track-crew-turn-log > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.track-crew-turn-log > .track-crew-term {
+  margin-top: 6px;
+}
+
+.track-crew-term-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.track-crew-live {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: #e6e6e6;
+}
+
+.track-crew-live::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+}
+
+/* Como la terminal de Crew: siempre oscura, en los dos temas. */
+.track-crew-term {
+  margin: 0;
+  min-width: 0;
+  max-height: 260px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1, 3px);
+  background: #111315;
+  color: #e6e6e6;
+  font-family: var(--font-data);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.track-crew-term:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.track-crew-session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.track-crew-reply {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.track-crew-reply-input {
+  min-height: 64px;
+  resize: vertical;
+  font: inherit;
+}
+
+.track-crew-reply-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.track-crew-reply-foot .ui-help {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- My issues › Reviews: pull requests que piden tu review sin issue ---------- */
+
+.track-review-prs { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin-top: 16px; }
+.track-review-prs-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.track-review-prs-title { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 0.875rem; font-weight: 600; }
+.track-review-prs-count { font-size: 0.75rem; font-weight: 400; color: var(--brand-gray-2); }
+.track-review-prs-hint { margin: 0; font-size: 0.8125rem; color: var(--brand-gray-2); min-width: 0; }
+.track-review-prs-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 8px 0; font-size: 0.875rem; color: var(--ink); }
+.track-review-prs-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.track-review-pr { display: flex; align-items: center; gap: 4px 16px; min-width: 0; min-height: 40px; padding: 2px 0; border-bottom: 1px solid var(--line); font-size: 0.875rem; }
+.track-review-pr-open {
+  display: flex; flex: 1 1 auto; align-self: stretch; align-items: center; gap: 10px; min-width: 0; min-height: 36px; padding: 0 4px;
+  color: var(--ink); text-align: left; background: none; border: 0; border-radius: var(--radius-1); cursor: pointer; font: inherit;
+}
+.track-review-pr-open:hover { background: var(--ui-hover); }
+.track-review-pr-open:hover .track-review-pr-name { text-decoration: underline; text-underline-offset: 3px; }
+.track-review-pr-open:focus-visible, .track-review-pr-meta a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.track-review-pr-ref { flex: none; font-size: 0.75rem; color: var(--brand-gray-2); white-space: nowrap; }
+.track-review-pr-name { min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.track-review-pr-meta { display: flex; flex: none; align-items: center; gap: 10px; font-size: 0.75rem; color: var(--brand-gray-2); white-space: nowrap; }
+.track-review-pr-meta a { color: var(--brand-gray-2); text-decoration: none; }
+.track-review-pr-meta a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.track-review-pr-draft { padding: 0 6px; line-height: 18px; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-1); }
+/* En el teléfono: el repo y el título arriba, los datos abajo (sin scroll lateral). */
+@media (max-width: 640px) {
+  .track-review-pr { flex-direction: column; align-items: stretch; gap: 0; padding: 6px 0; }
+  .track-review-pr-open { flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px; }
+  .track-review-pr-name { white-space: normal; overflow-wrap: anywhere; }
+  .track-review-pr-meta { flex-wrap: wrap; padding: 0 4px 2px; white-space: normal; }
 }

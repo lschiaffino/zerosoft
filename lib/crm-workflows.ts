@@ -3,6 +3,9 @@
  * Server-only.
  */
 import { localized } from './notification-copy';
+import { createTicket, updateTicket, CRM_TICKET_PRIORITIES, CRM_TICKET_SOURCES, type CrmTicketPriority, type CrmTicketSource, type TicketInput } from './crm-tickets';
+import { CrmRefError } from './crm-refs';
+import { createRecordFromWorkflow } from './crm-workflow-create-record';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createNotification } from './notifications';
 import { safeFetch } from './safe-fetch';
@@ -12,12 +15,14 @@ import { randomBytes } from 'node:crypto';
 import { open, seal } from './secret-box';
 import { signPayload } from './webhooks';
 import { normalizeRole, roleAtLeast, type TeamRole } from './teams';
-import { ownerScopeFor, canSeeEntity, type OwnerScope } from './crm-visibility';
+import { ownerScopeFor, canSeeEntity, canSeeOwnedRow, canSeeOwner, type OwnerScope } from './crm-visibility';
 import { hiddenFieldSets, hiddenFieldsFor, isUnrestricted, redactCustomJson, type FieldViewer } from './crm-field-perms';
 import { visibleRecordIds } from './crm-record-scope';
+import { editedProperties, logWorkflowEdit, recordBeforeEdit } from './crm-audit';
 import {
   BACKFILL_BATCH,
   BRANCH_OPS,
+  NO_PATH,
   CRITERIA_TRIGGER,
   MAX_BACKFILL_ENROLL,
   MAX_BACKFILL_SCAN,
@@ -26,17 +31,31 @@ import {
   STUCK_RUN_MINUTES,
   actionLog,
   addMinutes,
+  branchMode,
+  branchPaths,
+  isPathsBranch,
+  pickCriteriaPath,
+  pathConditions,
+  parseBranchTaken,
+  pickBranchPath,
+  whenAllows,
+  type BranchTaken,
   compareCondition,
   conditionsReachOtherEntity,
   criteriaChanged,
   criteriaEntity,
+  matchesFilterGroups,
+  matchesFilterGroupsSync,
   criteriaEventTypes,
   dbTime,
   eventChangedFields,
+  fieldColumn,
   planWait,
   waitEventMatches,
   waitKey,
   WAIT_EVENTS,
+  LIST_WAIT_EVENT,
+  type DelayEvent,
   type WaitEvent,
   parseWorkflowSettings,
   pickRotation,
@@ -46,7 +65,14 @@ import {
   triggerValueCondition,
   webhookBody,
   workflowUsesHiddenField,
+  CONDITION_ENTITIES,
+  LIST_CHANGED,
+  LIST_FIELD,
+  isListCondition,
+  listEntityFor,
+  memberListIds,
   type ActionLogEntry,
+  type ConditionEntity,
   type EnrollCondition,
   type WorkflowSettings,
 } from './crm-workflow-rules';
@@ -54,6 +80,7 @@ import {
   createActivity,
   createDeal,
   addListMembers,
+  recordInList,
   removeListMember,
   updateContact,
   updateCompany,
@@ -111,6 +138,11 @@ export const TRIGGER_TYPES = [
   'manual',
   // W3: el registro cumple los criterios (los filtros de inscripción), revisados al crearse o cambiar.
   'criteria_met',
+  // Workflows de tickets: creado, propiedad cambiada, etapa cambiada y cerrado.
+  'ticket_created',
+  'ticket_updated',
+  'ticket_stage_changed',
+  'ticket_closed',
 ] as const;
 export type TriggerType = (typeof TRIGGER_TYPES)[number];
 
@@ -130,11 +162,14 @@ export const ACTION_TYPES = [
   'rotate_owner',
   'create_deal',
   'remove_from_list',
+  'copy_property',
+  'create_ticket',
+  'create_record',
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
 /** Disparadores "registro actualizado": aceptan una propiedad (y un valor) en la config. */
-export const PROPERTY_TRIGGERS: readonly TriggerType[] = ['contact_updated', 'company_updated', 'deal_updated'];
+export const PROPERTY_TRIGGERS: readonly TriggerType[] = ['contact_updated', 'company_updated', 'deal_updated', 'ticket_updated'];
 
 export interface WorkflowTriggerInput {
   id?: string;
@@ -186,7 +221,7 @@ export interface Workflow {
 
 export interface WorkflowEvent {
   type: TriggerType;
-  entity: 'contact' | 'company' | 'deal' | 'task' | 'email';
+  entity: 'contact' | 'company' | 'deal' | 'task' | 'email' | 'ticket';
   entityId: string;
   payload?: Record<string, unknown>;
 }
@@ -532,7 +567,7 @@ export interface WorkflowRunView {
   resume_at: string | null;
   ok: number;
   total: number;
-  record: { entity: RecordEntity; id: string; label: string } | null;
+  record: { entity: RecordEntity | 'ticket'; id: string; label: string } | null;
   /** Registro por acción: solo para owner y admins (W3). Sin valores ni salida. */
   log?: ActionLogEntry[];
   /** Quién la sacó a mano (solo owner y admins). */
@@ -589,11 +624,18 @@ export async function listWorkflowRunViews(
     visible[e] = await visibleRecordIds(workspaceId, RECORD_TABLE[e], byEntity[e], scope);
     labels[e] = await recordLabels(workspaceId, e, [...visible[e]]);
   }
+  // Workflows de tickets: el ticket inscripto, si la persona lo ve (por su owner, como la lista de tickets).
+  const tickets = await visibleTicketLabels(
+    workspaceId,
+    rows.filter((r) => r.trigger_entity === 'ticket' && r.trigger_entity_id).map((r) => r.trigger_entity_id),
+    scope,
+  );
   const out: WorkflowRunView[] = [];
   for (const r of rows) {
     const entity = r.trigger_entity;
-    const hasRecord = isRecordEntity(entity) && !!r.trigger_entity_id;
-    const seen = hasRecord && visible[entity as RecordEntity].has(r.trigger_entity_id);
+    const isTicket = entity === 'ticket' && !!r.trigger_entity_id;
+    const hasRecord = (isRecordEntity(entity) || isTicket) && !!r.trigger_entity_id;
+    const seen = isTicket ? tickets.has(r.trigger_entity_id) : hasRecord && visible[entity as RecordEntity].has(r.trigger_entity_id);
     // Sin registro visible: un miembro con alcance no ve la corrida (salvo una manual, que no tiene registro).
     if (scope && !seen && r.trigger_entity_id) continue;
     // Con el flag guardado al inscribirse (W2): cambiar los criterios después no destapa inscripciones viejas.
@@ -606,7 +648,13 @@ export async function listWorkflowRunViews(
       // Una espera hasta una fecha de un campo propio: la hora la revela, solo para owner y admins (W2).
       resume_at: r.status === 'waiting' && (log || !waitsOnField(r.state)) ? r.resume_at ?? null : null,
       ...runCounts(r.output),
-      record: seen ? { entity: entity as RecordEntity, id: r.trigger_entity_id, label: labels[entity as RecordEntity].get(r.trigger_entity_id) ?? '' } : null,
+      record: seen
+        ? {
+            entity: isTicket ? 'ticket' : (entity as RecordEntity),
+            id: r.trigger_entity_id,
+            label: (isTicket ? tickets.get(r.trigger_entity_id) : labels[entity as RecordEntity].get(r.trigger_entity_id)) ?? '',
+          }
+        : null,
     };
     if (log) {
       view.log = actionLog(parseJsonObject(r.output).results);
@@ -615,6 +663,18 @@ export async function listWorkflowRunViews(
     out.push(view);
     if (out.length >= limit) break;
   }
+  return out;
+}
+
+/** Nombre de los tickets que la persona ve (por su owner; sin alcance, todos los del workspace). */
+async function visibleTicketLabels(workspaceId: string, ids: string[], scope: OwnerScope | undefined): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const unique = [...new Set(ids)];
+  if (!unique.length) return out;
+  const rows = (await getDb()
+    .prepare(`SELECT id, name, owner_id FROM crm_tickets WHERE user_id = ? AND id IN (${unique.map(() => '?').join(',')})`)
+    .all(workspaceId, ...unique)) as Array<{ id: string; name: string; owner_id: string | null }>;
+  for (const r of rows) if (canSeeOwner(scope, r.owner_id, workspaceId)) out.set(r.id, r.name);
   return out;
 }
 
@@ -734,8 +794,8 @@ export async function enrollExistingRecords(
         entity,
         MAX_BACKFILL_SCAN - checked + 1,
       )) as Array<Record<string, unknown> & { id: string; created_at: string }>;
-    const own = filters.filter((f) => f.entity === entity);
-    const other = filters.length > own.length;
+    // Las de otra entidad y las de pertenencia a lista se revisan con la base, después del filtro en memoria.
+    const other = filters.some((f) => f.entity !== entity || isListCondition(f));
     for (const row of rows) {
       if (checked >= MAX_BACKFILL_SCAN || enrolled >= Math.min(MAX_BACKFILL_ENROLL, room)) {
         // Sigue desde el registro anterior (este todavía no se revisó).
@@ -743,8 +803,9 @@ export async function enrollExistingRecords(
       }
       checked++;
       lastCursor = { entity, createdAt: row.created_at, id: row.id };
-      // Las condiciones de la propia entidad, en memoria; las de otra (la empresa del contacto), con el contexto.
-      if (!own.every((f) => compareCondition(rowValue(row, f.field), f.op, f.value))) continue;
+      // Las condiciones de la propia entidad, en memoria (alcanza con un grupo); las de otra (la empresa
+      // del contacto), con el contexto.
+      if (!matchesFilterGroupsSync(filters, (f) => f.entity !== entity || isListCondition(f) || compareCondition(rowValue(row, f.field), f.op, f.value))) continue;
       const event: WorkflowEvent = { type: CRITERIA_TRIGGER, entity, entityId: row.id, payload: { existing: true } };
       if (other && !(await meetsConditions(workspaceId, filters, event, await loadContext(workspaceId, event)))) continue;
       const state: RunState = { event, branch: null, results: [], chain: { depth: 1, seen: [workflowId] } };
@@ -781,8 +842,8 @@ export async function enrollExistingRecords(
 /** Campos propios ocultos para la persona, de contactos, empresas y deals juntos. */
 async function hiddenAnywhere(viewer: FieldViewer): Promise<Set<string>> {
   if (isUnrestricted(viewer)) return new Set();
-  const sets = await hiddenFieldSets(viewer, ['contacts', 'companies', 'deals'] as const);
-  return new Set([...sets.contacts, ...sets.companies, ...sets.deals]);
+  const sets = await hiddenFieldSets(viewer, ['contacts', 'companies', 'deals', 'tickets'] as const);
+  return new Set([...sets.contacts, ...sets.companies, ...sets.deals, ...sets.tickets]);
 }
 
 /**
@@ -825,7 +886,7 @@ export interface RecordEnrollment {
  */
 export async function listRecordEnrollments(
   workspaceId: string,
-  entity: RecordEntity,
+  entity: RecordEntity | 'ticket',
   recordId: string,
   limit = 20,
   /** Quien mira: no salen los workflows que nombran un campo que tiene oculto. */
@@ -925,10 +986,22 @@ interface DealCtx {
   custom?: string;
 }
 
+interface TicketCtx {
+  id: string;
+  name: string;
+  priority: string;
+  source: string;
+  stage_id: string;
+  owner_id?: string | null;
+  custom?: string;
+}
+
 interface ActionContext {
   contact?: ContactCtx | null;
   company?: CompanyCtx | null;
   deal?: DealCtx | null;
+  /** Solo en los workflows de tickets: el ticket inscripto. */
+  ticket?: TicketCtx | null;
 }
 
 async function loadContext(userId: string, event: WorkflowEvent): Promise<ActionContext> {
@@ -993,6 +1066,31 @@ async function loadContext(userId: string, event: WorkflowEvent): Promise<Action
         .prepare('SELECT id, name, amount, currency, stage_id, pipeline_id, owner_id, custom FROM crm_deals WHERE id = ? AND user_id = ?')
         .get(task.deal_id, userId)) as ActionContext['deal'];
     }
+  } else if (event.entity === 'ticket') {
+    // El ticket y su contacto, empresa y deal (uno de cada uno); sin empresa, la del contacto.
+    const ticket = (await getDb()
+      .prepare('SELECT id, name, priority, source, stage_id, owner_id, custom, contact_id, company_id, deal_id FROM crm_tickets WHERE id = ? AND user_id = ?')
+      .get(event.entityId, userId)) as (TicketCtx & { contact_id: string | null; company_id: string | null; deal_id: string | null }) | undefined;
+    if (ticket) {
+      const { contact_id, company_id, deal_id, ...rest } = ticket;
+      ctx.ticket = rest;
+      if (contact_id) {
+        ctx.contact = (await getDb()
+          .prepare('SELECT id, first_name, last_name, email, company_id, owner_id, custom FROM crm_contacts WHERE id = ? AND user_id = ?')
+          .get(contact_id, userId)) as ActionContext['contact'];
+      }
+      const companyId = company_id ?? ctx.contact?.company_id;
+      if (companyId) {
+        ctx.company = (await getDb()
+          .prepare('SELECT id, name, domain, owner_id, custom FROM crm_companies WHERE id = ? AND user_id = ?')
+          .get(companyId, userId)) as ActionContext['company'];
+      }
+      if (deal_id) {
+        ctx.deal = (await getDb()
+          .prepare('SELECT id, name, amount, currency, stage_id, pipeline_id, owner_id, custom FROM crm_deals WHERE id = ? AND user_id = ?')
+          .get(deal_id, userId)) as ActionContext['deal'];
+      }
+    }
   } else if (event.entity === 'email') {
     const email = (await getDb()
       .prepare('SELECT contact_id FROM crm_emails WHERE id = ? AND user_id = ?')
@@ -1015,6 +1113,7 @@ function renderTemplate(template: string, ctx: ActionContext): string {
   const contact = ctx.contact ?? { first_name: '', last_name: '', email: '' };
   const company = ctx.company ?? { name: '' };
   const deal = ctx.deal ?? { name: '', amount: 0, currency: 'USD' };
+  const ticket = ctx.ticket ?? { name: '', priority: '', source: '' };
   const fullName = `${contact.first_name ?? ''} ${contact.last_name ?? ''}`.trim() || contact.email || '';
 
   const vars: Record<string, string> = {
@@ -1026,15 +1125,18 @@ function renderTemplate(template: string, ctx: ActionContext): string {
     'deal.name': deal.name ?? '',
     'deal.amount': String(deal.amount ?? 0),
     'deal.currency': deal.currency ?? 'USD',
+    'ticket.name': ticket.name ?? '',
+    'ticket.priority': ticket.priority ?? '',
+    'ticket.source': ticket.source ?? '',
   };
 
   return template.replace(/\{\{(\s*[\w.]+\s*)\}\}/g, (_match, key: string) => {
     const k = key.trim();
     if (k in vars) return vars[k];
-    // Propiedades custom: {{contact.custom.<key>}}, {{company.custom.<key>}}, {{deal.custom.<key>}}.
-    const m = /^(contact|company|deal)\.custom\.(\w+)$/.exec(k);
+    // Propiedades custom: {{contact.custom.<key>}}, {{company.custom.<key>}}, {{deal.custom.<key>}}, {{ticket.custom.<key>}}.
+    const m = /^(contact|company|deal|ticket)\.custom\.(\w+)$/.exec(k);
     if (m) {
-      const record = ctx[m[1] as 'contact' | 'company' | 'deal'];
+      const record = ctx[m[1] as 'contact' | 'company' | 'deal' | 'ticket'];
       const value = parseJsonObject(record?.custom ?? null)[m[2]];
       return value === undefined || value === null ? '' : String(value);
     }
@@ -1076,6 +1178,12 @@ async function resolveContactIdForEvent(userId: string, event: WorkflowEvent): P
       .get(event.entityId, userId)) as { contact_id: string } | undefined;
     return row?.contact_id ?? null;
   }
+  if (event.entity === 'ticket') {
+    const row = (await getDb()
+      .prepare('SELECT contact_id FROM crm_tickets WHERE id = ? AND user_id = ?')
+      .get(event.entityId, userId)) as { contact_id: string | null } | undefined;
+    return row?.contact_id ?? null;
+  }
   return null;
 }
 
@@ -1098,6 +1206,134 @@ interface ActionResult {
   /** Cuándo corrió y en qué posición (registro por acción, W3). */
   at?: string;
   position?: number;
+}
+
+/** Tope de registros asociados que una acción "copiar valor" escribe de una vez. */
+export const COPY_MAX_TARGETS = 500;
+
+/**
+ * Registros de `entity` que escribe "copiar valor": el registro inscripto si es
+ * de ese tipo; si no, todos sus asociados de ese tipo (como en HubSpot), hasta
+ * COPY_MAX_TARGETS. Un evento de tarea o email no tiene asociados acá.
+ */
+async function copyTargets(userId: string, event: WorkflowEvent, entity: RecordEntity): Promise<string[]> {
+  if (event.entity === entity) return event.entityId ? [event.entityId] : [];
+  if (!isRecordEntity(event.entity) || !event.entityId) return [];
+  const id = event.entityId;
+  const ids = async (sql: string, ...args: string[]) =>
+    ((await getDb().prepare(`${sql} LIMIT ${COPY_MAX_TARGETS}`).all(...args)) as Array<{ id: string }>).map((r) => r.id);
+  const from = event.entity;
+  if (from === 'contact' && entity === 'company')
+    return ids(
+      `SELECT c.id FROM crm_companies c WHERE c.user_id = ? AND (c.id = (SELECT company_id FROM crm_contacts WHERE id = ? AND user_id = ?)
+         OR c.id IN (SELECT company_id FROM crm_contact_companies WHERE contact_id = ?))`,
+      userId, id, userId, id,
+    );
+  if (from === 'contact' && entity === 'deal')
+    return ids('SELECT d.id FROM crm_deals d JOIN crm_deal_contacts dc ON dc.deal_id = d.id WHERE d.user_id = ? AND dc.contact_id = ?', userId, id);
+  if (from === 'company' && entity === 'contact')
+    return ids(
+      'SELECT c.id FROM crm_contacts c WHERE c.user_id = ? AND (c.company_id = ? OR c.id IN (SELECT contact_id FROM crm_contact_companies WHERE company_id = ?))',
+      userId, id, id,
+    );
+  if (from === 'company' && entity === 'deal')
+    return ids('SELECT d.id FROM crm_deals d JOIN crm_deal_companies dc ON dc.deal_id = d.id WHERE d.user_id = ? AND dc.company_id = ?', userId, id);
+  if (from === 'deal' && entity === 'contact')
+    return ids('SELECT c.id FROM crm_contacts c JOIN crm_deal_contacts dc ON dc.contact_id = c.id WHERE c.user_id = ? AND dc.deal_id = ?', userId, id);
+  if (from === 'deal' && entity === 'company')
+    return ids('SELECT c.id FROM crm_companies c JOIN crm_deal_companies dc ON dc.company_id = c.id WHERE c.user_id = ? AND dc.deal_id = ?', userId, id);
+  return [];
+}
+
+/**
+ * Escribe una propiedad de un contacto, empresa o deal desde un workflow (de fábrica o `custom.<key>`)
+ * con los updaters de siempre: el cambio queda en el historial y puede disparar otros workflows.
+ */
+/** Escribe una propiedad de un registro; true si el valor cambió (para el registro de auditoría). */
+async function writeRecordField(userId: string, entity: RecordEntity, targetId: string, field: string, value: unknown): Promise<boolean> {
+  const updater = entity === 'contact' ? updateContact : entity === 'company' ? updateCompany : updateDeal;
+  const before = await recordBeforeEdit(userId, entity, targetId);
+  if (field.startsWith('custom.')) {
+    const customKey = field.slice(7);
+    const custom = parseJsonObject(typeof before?.custom === 'string' ? before.custom : '{}');
+    custom[customKey] = value;
+    const after = await updater(userId, targetId, { custom }, undefined, '');
+    return Boolean(before && after && editedProperties(before, after as object as Record<string, unknown>, ['custom']).length);
+  }
+  const apiKey = apiFieldKey(field);
+  // Propiedades con opciones: la del workspace por clave o nombre (lib/crm-property-options.ts).
+  const { optionPropertyOf, resolveOptionInput } = await import('./crm-property-options');
+  const resolved = typeof value === 'string' && optionPropertyOf(apiKey) ? await resolveOptionInput(userId, apiKey, value) : value;
+  const after = await updater(userId, targetId, { [apiKey]: resolved }, undefined, '');
+  return Boolean(before && after && editedProperties(before, after as object as Record<string, unknown>, [apiKey]).length);
+}
+
+/**
+ * Contacto, empresa, deal y ticket de una tarea o actividad que crea el
+ * workflow: el registro inscripto y sus asociados. En un workflow de tickets
+ * cuelga del ticket y de su contacto, empresa y deal.
+ */
+function activityRefs(
+  event: WorkflowEvent,
+  ctx: ActionContext,
+): { contactId: string | null; companyId: string | null; dealId: string | null; ticketId?: string | null } {
+  if (event.entity === 'ticket') {
+    return { contactId: ctx.contact?.id ?? null, companyId: ctx.company?.id ?? null, dealId: ctx.deal?.id ?? null, ticketId: ctx.ticket?.id ?? null };
+  }
+  return {
+    contactId: event.entity === 'contact' ? event.entityId : ctx.contact?.id ?? null,
+    companyId: event.entity === 'company' ? event.entityId : ctx.contact?.company_id ?? null,
+    dealId: event.entity === 'deal' ? event.entityId : null,
+  };
+}
+
+/** Propiedades de fábrica del ticket que escribe "Cambiar una propiedad" (columna → campo de updateTicket). */
+const TICKET_WRITABLE: Record<string, 'name' | 'description' | 'priority' | 'source' | 'ownerId' | 'stageId'> = {
+  name: 'name',
+  description: 'description',
+  priority: 'priority',
+  source: 'source',
+  owner_id: 'ownerId',
+  stage_id: 'stageId',
+};
+
+/**
+ * Escribe una propiedad del ticket inscripto (de fábrica o `custom.<key>`)
+ * con updateTicket, como la ficha: la etapa tiene que existir, la prioridad
+ * y la fuente ser de las opciones, y el owner ser del workspace. true si el
+ * valor cambió (para el registro de auditoría). Un valor inválido tira
+ * CrmRefError (la acción queda con ese código).
+ */
+async function writeTicketField(userId: string, ticketId: string, field: string, value: unknown): Promise<boolean> {
+  const before = await recordBeforeEdit(userId, 'ticket', ticketId);
+  if (!before) throw new CrmRefError('missing_target');
+  if (field.trim().startsWith('custom.')) {
+    const custom = parseJsonObject(typeof before.custom === 'string' ? before.custom : '{}');
+    custom[field.trim().slice(7)] = value;
+    const after = await updateTicket(userId, ticketId, { custom });
+    return Boolean(after && editedProperties(before, after as object as Record<string, unknown>, ['custom']).length);
+  }
+  const col = fieldColumn(field);
+  const key = Object.prototype.hasOwnProperty.call(TICKET_WRITABLE, col) ? TICKET_WRITABLE[col] : undefined;
+  if (!key) throw new CrmRefError('unknown_field');
+  const text = value === undefined || value === null ? '' : String(value).trim();
+  if (key === 'priority' && text && !(CRM_TICKET_PRIORITIES as readonly string[]).includes(text)) throw new CrmRefError('invalid_priority');
+  if (key === 'source' && text && !(CRM_TICKET_SOURCES as readonly string[]).includes(text)) throw new CrmRefError('invalid_source');
+  if (key === 'stageId' && !text) throw new CrmRefError('invalid_stage');
+  const patch: TicketInput = {};
+  if (key === 'ownerId') patch.ownerId = text || null;
+  else if (key === 'priority') patch.priority = text as CrmTicketPriority | '';
+  else if (key === 'source') patch.source = text as CrmTicketSource | '';
+  else if (key === 'description') patch.description = value === undefined || value === null ? '' : String(value).slice(0, 10_000);
+  else if (key === 'stageId') patch.stageId = text;
+  else patch.name = text;
+  const after = await updateTicket(userId, ticketId, patch);
+  return Boolean(after && editedProperties(before, after as object as Record<string, unknown>, [key]).length);
+}
+
+/** Clave de la propiedad para el registro de auditoría: la de la API o `custom.<nombre>`. */
+function auditFieldKey(field: string): string {
+  return field.startsWith('custom.') ? field : apiFieldKey(field);
 }
 
 /**
@@ -1124,15 +1360,19 @@ const FIELD_ENTITY_OF: Record<RecordEntity, 'contacts' | 'companies' | 'deals'> 
 };
 
 /** Campos propios con una regla "oculto" para alguien del workspace: nunca salen por webhook. */
-async function hiddenForAnyone(workspaceId: string): Promise<Record<RecordEntity, Set<string>>> {
+async function hiddenForAnyone(workspaceId: string): Promise<Record<RecordEntity | 'ticket', Set<string>>> {
   const rows = (await getDb()
     .prepare(
       `SELECT f.entity, f.name FROM crm_field_permissions p JOIN crm_custom_fields f ON f.id = p.field_id
        WHERE p.user_id = ? AND f.user_id = ? AND p.access = 'hidden'`,
     )
     .all(workspaceId, workspaceId)) as Array<{ entity: string; name: string }>;
-  const out: Record<RecordEntity, Set<string>> = { contact: new Set(), company: new Set(), deal: new Set() };
+  const out: Record<RecordEntity | 'ticket', Set<string>> = { contact: new Set(), company: new Set(), deal: new Set(), ticket: new Set() };
   for (const r of rows) {
+    if (r.entity === 'tickets') {
+      out.ticket.add(r.name);
+      continue;
+    }
     const e = (Object.keys(FIELD_ENTITY_OF) as RecordEntity[]).find((k) => FIELD_ENTITY_OF[k] === r.entity);
     if (e) out[e].add(r.name);
   }
@@ -1154,6 +1394,10 @@ async function contextFor(workspaceId: string, personId: string, role: TeamRole,
     if (scope && !(await canSeeEntity(workspaceId, e, rec.id, scope))) continue;
     const hidden = await hiddenFieldsFor(viewer, FIELD_ENTITY_OF[e]);
     (out as Record<string, unknown>)[e] = { ...rec, custom: redactCustomJson(rec.custom ?? '{}', hidden) };
+  }
+  // El ticket: solo si la persona lo ve (por su owner), sin sus campos ocultos.
+  if (ctx.ticket && (!scope || (await canSeeOwnedRow(workspaceId, 'crm_tickets', ctx.ticket.id, scope)))) {
+    out.ticket = { ...ctx.ticket, custom: redactCustomJson(ctx.ticket.custom ?? '{}', await hiddenFieldsFor(viewer, 'tickets')) };
   }
   return out;
 }
@@ -1179,6 +1423,7 @@ async function contextForEveryone(workspaceId: string, ctx: ActionContext): Prom
     if (rec === undefined) continue;
     (out as Record<string, unknown>)[e] = rec ? { ...rec, custom: redactCustomJson(rec.custom ?? '{}', hidden[e]) } : rec;
   }
+  if (ctx.ticket !== undefined) out.ticket = ctx.ticket ? { ...ctx.ticket, custom: redactCustomJson(ctx.ticket.custom ?? '{}', hidden.ticket) } : ctx.ticket;
   return out;
 }
 
@@ -1210,10 +1455,17 @@ async function notifyRecipients(
 ): Promise<ActionResult> {
   const message = safeString(cfg.message);
   const mode = safeString(cfg.recipients) || 'workspace';
-  const record = primaryRecord(event, ctx, '');
+  // En un workflow de tickets el aviso es del ticket: su owner, quién lo ve y el link.
+  const ticketId = event.entity === 'ticket' && event.entityId ? event.entityId : null;
+  const record = ticketId ? null : primaryRecord(event, ctx, '');
   let people: string[] = [];
   if (mode === 'owner') {
-    if (record) {
+    if (ticketId) {
+      const row = (await getDb().prepare('SELECT owner_id FROM crm_tickets WHERE id = ? AND user_id = ?').get(ticketId, userId)) as
+        | { owner_id: string | null }
+        | undefined;
+      if (row?.owner_id) people = [row.owner_id];
+    } else if (record) {
       const row = (await getDb()
         .prepare(`SELECT owner_id FROM ${RECORD_TABLE[record.entity]} WHERE id = ? AND user_id = ?`)
         .get(record.id, userId)) as { owner_id: string | null } | undefined;
@@ -1234,9 +1486,12 @@ async function notifyRecipients(
       continue;
     }
     const unrestricted = roleAtLeast(role, 'admin') || personId === userId;
-    if (!unrestricted && record) {
+    if (!unrestricted && (record || ticketId)) {
       const scope = await ownerScopeFor({ workspaceId: userId, personId, role });
-      if (scope && !(await canSeeEntity(userId, record.entity, record.id, scope))) {
+      const sees = ticketId
+        ? await canSeeOwnedRow(userId, 'crm_tickets', ticketId, scope)
+        : await canSeeEntity(userId, record!.entity, record!.id, scope);
+      if (scope && !sees) {
         skipped++;
         continue;
       }
@@ -1249,7 +1504,11 @@ async function notifyRecipients(
       body: renderTemplate(message, view ?? {}),
       sourceType: 'workflow',
       sourceId: workflowId,
-      href: record ? `/app/crm/${RECORD_HREF[record.entity]}/${record.id}` : `/app/crm/workflows/${workflowId}`,
+      href: ticketId
+        ? `/app/crm/tickets/${ticketId}`
+        : record
+          ? `/app/crm/${RECORD_HREF[record.entity]}/${record.id}`
+          : `/app/crm/workflows/${workflowId}`,
     });
     sent++;
   }
@@ -1288,7 +1547,8 @@ async function executeAction(
         return { ok: res.ok, type: action.type, result: res, error: res.error };
       }
       case 'create_task': {
-        const subject = safeString(cfg.subject);
+        // El título acepta variables ({{ticket.name}}…); lo ve quien vea la tarea: sin campos que alguien tiene ocultos.
+        const subject = renderTemplate(safeString(cfg.subject), await contextForEveryone(userId, ctx)).trim().slice(0, 500);
         const dueInDays = typeof cfg.dueInDays === 'number' ? cfg.dueInDays : 1;
         const dueAt = new Date();
         dueAt.setDate(dueAt.getDate() + dueInDays);
@@ -1300,9 +1560,7 @@ async function executeAction(
           body: '',
           dueAt: dueAtStr,
           ownerId: typeof cfg.ownerId === 'string' ? cfg.ownerId : undefined,
-          contactId: event.entity === 'contact' ? event.entityId : ctx.contact?.id ?? null,
-          companyId: event.entity === 'company' ? event.entityId : ctx.contact?.company_id ?? null,
-          dealId: event.entity === 'deal' ? event.entityId : null,
+          ...activityRefs(event, ctx),
         });
         return { ok: true, type: action.type, result: { activityId: task.id } };
       }
@@ -1314,17 +1572,21 @@ async function executeAction(
           type: type || 'note',
           subject,
           body,
-          contactId: event.entity === 'contact' ? event.entityId : ctx.contact?.id ?? null,
-          companyId: event.entity === 'company' ? event.entityId : ctx.contact?.company_id ?? null,
-          dealId: event.entity === 'deal' ? event.entityId : null,
+          ...activityRefs(event, ctx),
         });
         return { ok: true, type: action.type, result: { activityId: activity.id } };
       }
       case 'update_field': {
-        const entity = safeString(cfg.entity) as 'contact' | 'company' | 'deal';
+        const entity = safeString(cfg.entity) as 'contact' | 'company' | 'deal' | 'ticket';
         const field = safeString(cfg.field);
         const value = cfg.value;
         if (!field) return { ok: false, type: action.type, error: 'missing_field' };
+        if (entity === 'ticket') {
+          // Solo el ticket inscripto (un workflow de contactos no tiene ticket).
+          if (event.entity !== 'ticket' || !event.entityId) return { ok: false, type: action.type, error: 'missing_target' };
+          if (await writeTicketField(userId, event.entityId, field, value)) await logWorkflowEdit(userId, workflowId, 'ticket', auditFieldKey(field), [event.entityId]);
+          return { ok: true, type: action.type, result: { entity, field, value } };
+        }
         const targetId =
           entity === event.entity
             ? event.entityId
@@ -1336,36 +1598,33 @@ async function executeAction(
                   ? ctx.deal?.id
                   : undefined;
         if (!targetId) return { ok: false, type: action.type, error: 'missing_target' };
-
-        if (field.startsWith('custom.')) {
-          const customKey = field.slice(7);
-          const row = (await getDb()
-            .prepare(`SELECT custom FROM crm_${entity === 'company' ? 'companies' : `${entity}s`} WHERE id = ? AND user_id = ?`)
-            .get(targetId, userId)) as { custom: string } | undefined;
-          const custom = parseJsonObject(row?.custom ?? '{}');
-          custom[customKey] = value;
-          const updater =
-            entity === 'contact'
-              ? updateContact
-              : entity === 'company'
-                ? updateCompany
-                : updateDeal;
-          await updater(userId, targetId, { custom }, undefined, '');
-        } else {
-          const apiKey = apiFieldKey(field);
-          // Propiedades con opciones: la del workspace por clave o nombre (lib/crm-property-options.ts).
-          const { optionPropertyOf, resolveOptionInput } = await import('./crm-property-options');
-          const resolved = typeof value === 'string' && optionPropertyOf(apiKey) ? await resolveOptionInput(userId, apiKey, value) : value;
-          const payload: Record<string, unknown> = { [apiKey]: resolved };
-          const updater =
-            entity === 'contact'
-              ? updateContact
-              : entity === 'company'
-                ? updateCompany
-                : updateDeal;
-          await updater(userId, targetId, payload, undefined, '');
-        }
+        if (await writeRecordField(userId, entity, targetId, field, value)) await logWorkflowEdit(userId, workflowId, entity, auditFieldKey(field), [targetId]);
         return { ok: true, type: action.type, result: { entity, field, value } };
+      }
+      case 'copy_property': {
+        // Como "Copy property value" de HubSpot: el valor de una propiedad del registro (o de su
+        // contacto, empresa o deal) a otra del registro, o de todos sus asociados de un tipo.
+        const fromEntity = safeString(cfg.fromEntity) || event.entity;
+        const fromField = safeString(cfg.fromField);
+        const entity = safeString(cfg.entity);
+        const field = safeString(cfg.field);
+        if (!fromField || !field) return { ok: false, type: action.type, error: 'missing_field' };
+        if (!isRecordEntity(fromEntity) || !isRecordEntity(entity)) return { ok: false, type: action.type, error: 'missing_target' };
+        const source = primaryRecord(event, ctx, fromEntity);
+        if (!source || source.entity !== fromEntity) return { ok: false, type: action.type, error: 'missing_source' };
+        const row = (await getDb().prepare(`SELECT * FROM ${RECORD_TABLE[source.entity]} WHERE id = ? AND user_id = ?`).get(source.id, userId)) as
+          | Record<string, unknown>
+          | undefined;
+        if (!row) return { ok: false, type: action.type, error: 'missing_source' };
+        const raw = rowValue(row, fromField);
+        const value = raw === undefined ? null : raw;
+        // La misma propiedad del mismo registro: nada que copiar.
+        const targets = (await copyTargets(userId, event, entity)).filter((id) => !(id === source.id && entity === source.entity && field === fromField));
+        if (!targets.length) return { ok: true, type: action.type, result: { entity, field, copied: 0, skipped: 'no_targets' } };
+        const changed: string[] = [];
+        for (const id of targets) if (await writeRecordField(userId, entity, id, field, value)) changed.push(id);
+        await logWorkflowEdit(userId, workflowId, entity, auditFieldKey(field), changed);
+        return { ok: true, type: action.type, result: { entity, field, copied: targets.length } };
       }
       case 'add_to_list': {
         const listId = safeString(cfg.listId);
@@ -1390,6 +1649,7 @@ async function executeAction(
             contact: ctx.contact as Record<string, unknown> | null | undefined,
             company: ctx.company as Record<string, unknown> | null | undefined,
             deal: ctx.deal as Record<string, unknown> | null | undefined,
+            ticket: ctx.ticket as Record<string, unknown> | null | undefined,
           },
           hidden: await hiddenForAnyone(userId),
         });
@@ -1407,14 +1667,19 @@ async function executeAction(
         // Lo maneja el runner (deja la corrida esperando).
         return { ok: true, type: action.type };
       case 'rotate_owner': {
-        const target = primaryRecord(event, ctx, safeString(cfg.entity));
+        // En un workflow de tickets rota el owner del ticket (salvo que la acción pida otro registro).
+        const wanted = safeString(cfg.entity);
+        const target: { entity: RecordEntity | 'ticket'; id: string } | null =
+          event.entity === 'ticket' && event.entityId && (!wanted || wanted === 'ticket')
+            ? { entity: 'ticket', id: event.entityId }
+            : primaryRecord(event, ctx, wanted);
         if (!target) return { ok: false, type: action.type, error: 'missing_target' };
         const pool = Array.isArray(cfg.ownerIds) ? (cfg.ownerIds as unknown[]).map(safeString).filter(Boolean) : [];
         const members: string[] = [];
         for (const p of [...new Set(pool)]) if (await workspacePersonRole(userId, p)) members.push(p);
         if (!members.length) return { ok: false, type: action.type, error: 'empty_pool' };
         const current = (await getDb()
-          .prepare(`SELECT owner_id FROM ${RECORD_TABLE[target.entity]} WHERE id = ? AND user_id = ?`)
+          .prepare(`SELECT owner_id FROM ${target.entity === 'ticket' ? 'crm_tickets' : RECORD_TABLE[target.entity]} WHERE id = ? AND user_id = ?`)
           .get(target.id, userId)) as { owner_id: string | null } | undefined;
         if (!current) return { ok: false, type: action.type, error: 'missing_target' };
         if (cfg.onlyUnowned === true && current.owner_id) return { ok: true, type: action.type, result: { skipped: 'owned' } };
@@ -1435,8 +1700,12 @@ async function executeAction(
           if (moved.changes > 0) owner = pick.owner;
         }
         if (!owner) return { ok: false, type: action.type, error: 'busy' };
-        const updater = target.entity === 'contact' ? updateContact : target.entity === 'company' ? updateCompany : updateDeal;
-        await updater(userId, target.id, { ownerId: owner }, undefined, '');
+        if (target.entity === 'ticket') await updateTicket(userId, target.id, { ownerId: owner });
+        else {
+          const updater = target.entity === 'contact' ? updateContact : target.entity === 'company' ? updateCompany : updateDeal;
+          await updater(userId, target.id, { ownerId: owner }, undefined, '');
+        }
+        if (owner !== current.owner_id) await logWorkflowEdit(userId, workflowId, target.entity, 'ownerId', [target.id]);
         return { ok: true, type: action.type, result: { entity: target.entity, ownerId: owner } };
       }
       case 'create_deal': {
@@ -1447,7 +1716,9 @@ async function executeAction(
         if (!name || !pipelineId || !stageId) return { ok: false, type: action.type, error: 'missing_field' };
         const amount = Number(cfg.amount);
         const source = primaryRecord(event, ctx, '');
-        const ownerRow = source
+        const ownerRow = event.entity === 'ticket'
+          ? { owner_id: ctx.ticket?.owner_id ?? null }
+          : source
           ? ((await getDb()
               .prepare(`SELECT owner_id FROM ${RECORD_TABLE[source.entity]} WHERE id = ? AND user_id = ?`)
               .get(source.id, userId)) as { owner_id: string | null } | undefined)
@@ -1463,6 +1734,66 @@ async function executeAction(
         });
         if (!res.ok) return { ok: false, type: action.type, error: res.reason };
         return { ok: true, type: action.type, result: { dealId: res.deal.id } };
+      }
+      case 'create_ticket': {
+        // Como "Crear registro › Ticket" de HubSpot: asociado al contacto, la
+        // empresa y el deal del registro inscripto, con su owner.
+        const pipelineId = safeString(cfg.pipelineId);
+        const stageId = safeString(cfg.stageId);
+        // El nombre lo ve quien vea el ticket: sin campos que alguien tiene ocultos.
+        const name = renderTemplate(safeString(cfg.name), await contextForEveryone(userId, ctx)).trim().slice(0, 300);
+        if (!name || !pipelineId) return { ok: false, type: action.type, error: 'missing_field' };
+        const priority = (CRM_TICKET_PRIORITIES as readonly string[]).includes(safeString(cfg.priority))
+          ? (safeString(cfg.priority) as (typeof CRM_TICKET_PRIORITIES)[number])
+          : '';
+        const source = primaryRecord(event, ctx, '');
+        const ownerRow = event.entity === 'ticket'
+          ? { owner_id: ctx.ticket?.owner_id ?? null }
+          : source
+          ? ((await getDb()
+              .prepare(`SELECT owner_id FROM ${RECORD_TABLE[source.entity]} WHERE id = ? AND user_id = ?`)
+              .get(source.id, userId)) as { owner_id: string | null } | undefined)
+          : undefined;
+        try {
+          const ticket = await createTicket(userId, {
+            name,
+            pipelineId,
+            stageId: stageId || undefined,
+            priority,
+            ownerId: ownerRow?.owner_id ?? null,
+            contactId: ctx.contact?.id ?? null,
+            companyId: ctx.company?.id ?? null,
+            dealId: ctx.deal?.id ?? null,
+          });
+          return { ok: true, type: action.type, result: { ticketId: ticket.id } };
+        } catch (e) {
+          // Pipeline o etapa borrados, o un owner que ya no está: código corto, sin datos.
+          if (e instanceof CrmRefError && /^[a-z0-9_]{1,40}$/.test(e.code)) return { ok: false, type: action.type, error: e.code };
+          throw e;
+        }
+      }
+      case 'create_record': {
+        // Como "Crear registro" de HubSpot para contactos, empresas, leads y objetos
+        // propios: asociado al contacto, la empresa y el deal del registro, con su owner.
+        const source = primaryRecord(event, ctx, '');
+        const ownerRow = event.entity === 'ticket'
+          ? { owner_id: ctx.ticket?.owner_id ?? null }
+          : source
+          ? ((await getDb()
+              .prepare(`SELECT owner_id FROM ${RECORD_TABLE[source.entity]} WHERE id = ? AND user_id = ?`)
+              .get(source.id, userId)) as { owner_id: string | null } | undefined)
+          : undefined;
+        // Lo que se escribe lo ve todo el equipo: sin campos que alguien tiene ocultos.
+        const everyone = await contextForEveryone(userId, ctx);
+        const res = await createRecordFromWorkflow(userId, cfg, (tpl) => renderTemplate(tpl, everyone), {
+          contactId: ctx.contact?.id ?? null,
+          companyId: ctx.company?.id ?? null,
+          dealId: ctx.deal?.id ?? null,
+          ownerId: ownerRow?.owner_id ?? null,
+          enrolled: event.entity,
+        });
+        if (!res.ok) return { ok: false, type: action.type, error: res.error };
+        return { ok: true, type: action.type, result: { object: res.object, recordId: res.id } };
       }
       case 'remove_from_list': {
         const listId = safeString(cfg.listId);
@@ -1577,7 +1908,7 @@ function triggerMatches(trigger: WorkflowTrigger, event: WorkflowEvent): boolean
     return event.entity === entity && !!event.entityId && criteriaEventTypes(entity).includes(event.type);
   }
   if (trigger.type !== event.type) return false;
-  if (event.type === 'deal_stage_changed') {
+  if (event.type === 'deal_stage_changed' || event.type === 'ticket_stage_changed') {
     const cfg = trigger.config;
     const from = safeString(cfg.fromStageId);
     const to = safeString(cfg.toStageId);
@@ -1626,18 +1957,102 @@ export async function evaluateBranch(
   event: WorkflowEvent,
   ctx: ActionContext,
 ): Promise<boolean> {
-  const entity = (safeString(cfg.entity) || 'contact') as 'contact' | 'company' | 'deal';
-  const field = safeString(cfg.field);
   const op = (BRANCH_OPS as readonly string[]).includes(safeString(cfg.op)) ? safeString(cfg.op) : 'equals';
-  const id =
-    entity === event.entity ? event.entityId : entity === 'contact' ? ctx.contact?.id : entity === 'company' ? ctx.company?.id : ctx.deal?.id;
-  if (!id || !field) return false;
-  const table = entity === 'contact' ? 'crm_contacts' : entity === 'company' ? 'crm_companies' : 'crm_deals';
+  if (safeString(cfg.field).trim() === LIST_FIELD) {
+    // Pertenencia a lista: el registro de esa entidad (el inscripto o su contacto, empresa o deal).
+    const entity = (CONDITION_ENTITIES as readonly string[]).includes(safeString(cfg.entity)) ? (safeString(cfg.entity) as ConditionEntity) : 'contact';
+    // Los tickets no tienen listas.
+    if (entity === 'ticket') return false;
+    const id = recordIdFor(entity, event, ctx);
+    if (!id) return false;
+    const member = await recordInList(userId, safeString(cfg.value).trim(), listEntityFor(entity), id);
+    return op === 'not_equals' ? !member : member;
+  }
+  const found = await branchValue(userId, cfg, event, ctx);
+  if (!found) return false;
+  return compareCondition(found.value, op, cfg.value);
+}
+
+/**
+ * Valor de la propiedad que mira una rama, en el registro inscripto o en su
+ * contacto, empresa o deal. null si no hay registro o propiedad.
+ */
+async function branchValue(
+  userId: string,
+  cfg: Record<string, unknown>,
+  event: WorkflowEvent,
+  ctx: ActionContext,
+): Promise<{ value: unknown } | null> {
+  const field = safeString(cfg.field);
+  if (!field) return null;
+  const row = await branchRow(userId, safeString(cfg.entity) || 'contact', event, ctx);
+  if (!row) return null;
+  return { value: rowValue(row, field) };
+}
+
+/** Id del registro inscripto (si es de esa entidad) o de su contacto, empresa o deal. */
+function recordIdFor(entity: ConditionEntity, event: WorkflowEvent, ctx: ActionContext): string | undefined {
+  if (entity === event.entity) return event.entityId || undefined;
+  if (entity === 'ticket') return ctx.ticket?.id;
+  return entity === 'contact' ? ctx.contact?.id : entity === 'company' ? ctx.company?.id : ctx.deal?.id;
+}
+
+const CONDITION_TABLE: Record<ConditionEntity, string> = {
+  contact: 'crm_contacts',
+  company: 'crm_companies',
+  deal: 'crm_deals',
+  ticket: 'crm_tickets',
+};
+
+/** Fila del registro inscripto o de su contacto, empresa o deal (del workspace), o null. */
+async function branchRow(
+  userId: string,
+  entityRaw: string,
+  event: WorkflowEvent,
+  ctx: ActionContext,
+): Promise<Record<string, unknown> | null> {
+  const entity: ConditionEntity = entityRaw === 'company' || entityRaw === 'deal' || entityRaw === 'ticket' ? entityRaw : 'contact';
+  const id = recordIdFor(entity, event, ctx);
+  if (!id) return null;
+  const table = CONDITION_TABLE[entity];
   const row = (await getDb().prepare(`SELECT * FROM ${table} WHERE id = ? AND user_id = ?`).get(id, userId)) as
     | Record<string, unknown>
     | undefined;
-  if (!row) return false;
-  return compareCondition(rowValue(row, field), op, cfg.value);
+  return row ?? null;
+}
+
+/**
+ * Rama de varios caminos: el `when` del primer camino que se cumple, o
+ * NO_PATH (sin registro también va por "ninguno"), y su número para el registro por acción.
+ */
+async function evaluateBranchPaths(
+  userId: string,
+  cfg: Record<string, unknown>,
+  event: WorkflowEvent,
+  ctx: ActionContext,
+): Promise<{ taken: string; path?: number }> {
+  const paths = branchPaths(cfg);
+  let taken: string;
+  if (branchMode(cfg) === 'criteria') {
+    // Cada camino mira su propiedad: una lectura por entidad, no por camino.
+    const rows = new Map<string, Record<string, unknown> | null>();
+    for (const p of paths) {
+      for (const c of pathConditions(p).conditions) {
+        if (!rows.has(c.entity)) rows.set(c.entity, await branchRow(userId, c.entity, event, ctx));
+      }
+    }
+    taken = pickCriteriaPath(paths, (c) => {
+      const row = rows.get(c.entity);
+      // Con registro, una propiedad sin valor cuenta como vacía ("está vacía" se cumple).
+      return row && c.field ? (rowValue(row, c.field) ?? null) : undefined;
+    });
+  } else {
+    const found = await branchValue(userId, cfg, event, ctx);
+    if (!found) return { taken: NO_PATH };
+    taken = pickBranchPath(paths, found.value);
+  }
+  const index = paths.findIndex((p) => `path:${p.id}` === taken);
+  return index >= 0 ? { taken, path: index + 1 } : { taken: NO_PATH };
 }
 
 // ---------- Runner ----------
@@ -1645,7 +2060,8 @@ export async function evaluateBranch(
 /** Estado de una inscripción entre una espera y la siguiente acción. */
 interface RunState {
   event: WorkflowEvent;
-  branch: boolean | null;
+  /** Rama tomada: Sí/No (si/si no o espera por evento), un camino ('path:<id>' o 'none'), o ninguna. */
+  branch: BranchTaken;
   results: ActionResult[];
   /**
    * Cadena con la que empezó la inscripción (workflows ya corridos y
@@ -1655,7 +2071,13 @@ interface RunState {
    */
   chain?: { depth: number; seen: string[] };
   /** W2: espera por evento en curso (evento y propiedad); al retomar decide la rama. */
-  wait?: { event: WaitEvent; field: string; splits?: boolean };
+  wait?: {
+    event: DelayEvent;
+    field: string;
+    splits?: boolean;
+    /** Entrar en una lista: la lista y el registro que tiene que entrar (para revisarlo al vencer el tope). */
+    list?: { id: string; entity: RecordEntity; recordId?: string };
+  };
   /** W2: espera hasta la fecha de un campo propio: la hora de reanudar no se le muestra a quien no administra. */
   waitFromField?: boolean;
   /** W2: el evento pasó antes del tope. */
@@ -1667,10 +2089,8 @@ interface RunState {
  * del disparador)? Las condiciones se evalúan con las mismas reglas que si/si no.
  */
 async function meetsConditions(userId: string, conditions: EnrollCondition[], event: WorkflowEvent, ctx: ActionContext): Promise<boolean> {
-  for (const c of conditions) {
-    if (!(await evaluateBranch(userId, c as unknown as Record<string, unknown>, event, ctx).catch(() => false))) return false;
-  }
-  return true;
+  // Todas las de un grupo; alcanza con un grupo (los grupos van unidos por O).
+  return matchesFilterGroups(conditions, (c) => evaluateBranch(userId, c as unknown as Record<string, unknown>, event, ctx).catch(() => false));
 }
 
 /** Flag reaches_other de una inscripción nueva, con la config del workflow de ahora. */
@@ -1746,7 +2166,8 @@ async function executeRun(
   let steps = stepsBefore;
   // If/else: una acción `branch` evalúa su condición; las acciones siguientes
   // con config.when = 'yes' | 'no' corren solo en esa rama (las demás siempre).
-  let branch = state.branch;
+  // Con varios caminos, when = 'path:<id>' | 'none' (whenAllows).
+  let branch: BranchTaken = state.branch;
   const actions = [...workflow.actions].sort((a, b) => a.position - b.position).filter((a) => a.position >= fromPosition);
   const push = (r: ActionResult, position: number) => results.push({ ...r, at: now(), position });
   for (const [i, action] of actions.entries()) {
@@ -1765,12 +2186,22 @@ async function executeRun(
     }
     steps++;
     if (action.type === 'branch') {
-      branch = await evaluateBranch(userId, action.config, event, ctx).catch(() => false);
-      push({ ok: true, type: action.type, result: { branch: branch ? 'yes' : 'no' } }, action.position);
+      if (isPathsBranch(action.config)) {
+        const picked = await evaluateBranchPaths(userId, action.config, event, ctx).catch(() => ({ taken: NO_PATH, path: undefined }));
+        branch = picked.taken;
+        push(
+          { ok: true, type: action.type, result: picked.path ? { branch: 'path', path: picked.path } : { branch: NO_PATH } },
+          action.position,
+        );
+        continue;
+      }
+      const yes = await evaluateBranch(userId, action.config, event, ctx).catch(() => false);
+      branch = yes;
+      push({ ok: true, type: action.type, result: { branch: yes ? 'yes' : 'no' } }, action.position);
       continue;
     }
     const when = safeString(action.config.when);
-    if ((when === 'yes' || when === 'no') && branch !== null && (when === 'yes') !== branch) {
+    if (!whenAllows(when, branch)) {
       push({ ok: true, type: action.type, result: { skipped: true } }, action.position);
       continue;
     }
@@ -1789,7 +2220,16 @@ async function executeRun(
         continue;
       }
       // Evento: tiene que pasar en el registro inscripto o en el relacionado de esa entidad.
-      const target = plan.kind === 'event' ? waitTarget(plan.event, event, ctx) : null;
+      const target = plan.kind === 'event' ? waitTarget(plan.list ? plan.list.entity : WAIT_EVENTS[plan.event as WaitEvent], event, ctx) : null;
+      if (plan.kind === 'event' && plan.list) {
+        // Entrar en una lista: si ya está, sigue enseguida como si hubiera pasado (rama Sí).
+        const inList = target ? await recordInList(userId, plan.list.id, listEntityFor(plan.list.entity), target.id).catch(() => false) : false;
+        if (inList) {
+          push({ ok: true, type: action.type, result: { wait: 'event', met: true } }, action.position);
+          if (!safeString(action.config.when)) branch = true;
+          continue;
+        }
+      }
       push(
         {
           ok: true,
@@ -1806,7 +2246,16 @@ async function executeRun(
         branch,
         results,
         chain: { depth: store?.depth ?? 1, seen: [...new Set([...(store?.seen ?? []), workflow.id])] },
-        ...(plan.kind === 'event' ? { wait: { event: plan.event, field: plan.field, splits: !safeString(action.config.when) } } : {}),
+        ...(plan.kind === 'event'
+          ? {
+              wait: {
+                event: plan.event,
+                field: plan.field,
+                splits: !safeString(action.config.when),
+                ...(plan.list ? { list: { ...plan.list, ...(target ? { recordId: target.id } : {}) } } : {}),
+              },
+            }
+          : {}),
         // Fecha de una propiedad propia: la hora de reanudar la revela; a quien no administra no se le muestra.
         ...(plan.kind === 'until' && plan.mode === 'date' && safeString(action.config.field).trim().startsWith('custom.') && safeString(action.config.dateSource) !== 'calendar'
           ? { waitFromField: true }
@@ -1849,8 +2298,9 @@ async function executeRun(
 
 /** Fila del registro inscripto (contacto, empresa o deal) para una espera hasta una de sus fechas. */
 async function recordRow(userId: string, event: WorkflowEvent): Promise<Record<string, unknown> | null> {
-  if (!isRecordEntity(event.entity) || !event.entityId) return null;
-  const row = await getDb().prepare(`SELECT * FROM ${RECORD_TABLE[event.entity]} WHERE id = ? AND user_id = ?`).get(event.entityId, userId);
+  if (!(isRecordEntity(event.entity) || event.entity === 'ticket') || !event.entityId) return null;
+  const table = event.entity === 'ticket' ? 'crm_tickets' : RECORD_TABLE[event.entity];
+  const row = await getDb().prepare(`SELECT * FROM ${table} WHERE id = ? AND user_id = ?`).get(event.entityId, userId);
   return (row as Record<string, unknown> | undefined) ?? null;
 }
 
@@ -1858,8 +2308,7 @@ async function recordRow(userId: string, event: WorkflowEvent): Promise<Record<s
  * Registro en el que tiene que pasar el evento esperado: el inscripto si es
  * de esa entidad; si no, el relacionado (el contacto de un deal, etc.).
  */
-function waitTarget(waitEvent: WaitEvent, event: WorkflowEvent, ctx: ActionContext): { entity: RecordEntity; id: string } | null {
-  const entity = WAIT_EVENTS[waitEvent];
+function waitTarget(entity: RecordEntity, event: WorkflowEvent, ctx: ActionContext): { entity: RecordEntity; id: string } | null {
   if (event.entity === entity && event.entityId) return { entity, id: event.entityId };
   const id = ctx[entity]?.id;
   return id ? { entity, id } : null;
@@ -1900,15 +2349,66 @@ async function wakeWaitingRuns(userId: string, event: WorkflowEvent, parent: { d
     const state = parseJsonObject(row.state);
     const wait = isObjectRecord(state.wait) ? state.wait : null;
     if (!wait || !waitEventMatches({ event: safeString(wait.event), field: safeString(wait.field) }, event, hidden)) continue;
-    const saved = isObjectRecord(state.chain) ? state.chain : {};
-    const seen = Array.isArray(saved.seen) ? (saved.seen as unknown[]).map(safeString).filter(Boolean) : [];
-    const merged = {
-      depth: Math.min(Math.max(Number(saved.depth) || 1, (parent?.depth ?? 0) + 1), MAX_CHAIN_DEPTH),
-      seen: [...new Set([...seen, ...(parent?.seen ?? [])])],
-    };
-    await db
-      .prepare(`UPDATE crm_workflow_runs SET resume_at = ?, state = ?, wait_key = NULL WHERE id = ? AND status = 'waiting' AND wait_key = ?`)
-      .run(dbTime(new Date()), JSON.stringify({ ...state, chain: merged, waitMet: true }), row.id, waitKey(event.type, target.entity, target.id));
+    await wakeRun(row.id, state, parent, waitKey(event.type, target.entity, target.id));
+  }
+}
+
+/**
+ * Despierta una inscripción que esperaba: se retoma ya (el cron de cada
+ * minuto la corre) con la espera cumplida. La cadena del evento se suma a la
+ * guardada. Compare-and-set: solo una vez, y solo si sigue esperando lo mismo.
+ */
+async function wakeRun(
+  runId: string,
+  state: Record<string, unknown>,
+  parent: { depth: number; seen: ReadonlySet<string> } | undefined,
+  key: string,
+): Promise<void> {
+  const saved = isObjectRecord(state.chain) ? state.chain : {};
+  const seen = Array.isArray(saved.seen) ? (saved.seen as unknown[]).map(safeString).filter(Boolean) : [];
+  const merged = {
+    depth: Math.min(Math.max(Number(saved.depth) || 1, (parent?.depth ?? 0) + 1), MAX_CHAIN_DEPTH),
+    seen: [...new Set([...seen, ...(parent?.seen ?? [])])],
+  };
+  await getDb()
+    .prepare(`UPDATE crm_workflow_runs SET resume_at = ?, state = ?, wait_key = NULL WHERE id = ? AND status = 'waiting' AND wait_key = ?`)
+    .run(dbTime(new Date()), JSON.stringify({ ...state, chain: merged, waitMet: true }), runId, key);
+}
+
+/**
+ * Esperas "hasta que entre en una lista" de estos registros: se despiertan
+ * los que ya están en la lista que esperan (estática o dinámica). Se llama
+ * con cada evento de un contacto, empresa o deal (un cambio puede sumarlo a
+ * una dinámica) y cuando entran en una lista estática. Como las demás
+ * esperas, no despierta un workflow que ya corrió en la cadena. Nunca tira.
+ */
+export async function wakeListWaits(userId: string, entity: string, ids: readonly string[]): Promise<void> {
+  if (!isRecordEntity(entity) || !ids.length) return;
+  try {
+    const parent = chain.getStore();
+    if (parent && parent.depth >= MAX_CHAIN_DEPTH) return;
+    const db = getDb();
+    for (let i = 0; i < ids.length; i += 200) {
+      const keys = ids.slice(i, i + 200).map((id) => waitKey(LIST_WAIT_EVENT, entity, id));
+      const rows = (await db
+        .prepare(
+          `SELECT id, workflow_id, state, wait_key FROM crm_workflow_runs
+           WHERE user_id = ? AND status = 'waiting' AND wait_key IN (${keys.map(() => '?').join(',')}) LIMIT 500`,
+        )
+        .all(userId, ...keys)) as Array<{ id: string; workflow_id: string; state: string; wait_key: string }>;
+      for (const row of rows) {
+        if (parent?.seen.has(row.workflow_id)) continue;
+        const state = parseJsonObject(row.state);
+        const wait = isObjectRecord(state.wait) ? state.wait : null;
+        const list = wait && isObjectRecord(wait.list) ? wait.list : null;
+        const recordId = row.wait_key.slice(waitKey(LIST_WAIT_EVENT, entity, '').length);
+        if (!list || !safeString(list.id) || !recordId) continue;
+        if (!(await recordInList(userId, safeString(list.id), listEntityFor(entity), recordId).catch(() => false))) continue;
+        await wakeRun(row.id, state, parent, row.wait_key);
+      }
+    }
+  } catch {
+    /* una espera que no se despierta sigue hasta su tope */
   }
 }
 
@@ -1947,6 +2447,51 @@ async function runSingleWorkflow(
 }
 
 /**
+ * Listas activas (dinámicas) a las que el registro del evento volvió a entrar,
+ * como "agregado a la lista" de HubSpot: solo las que miran ("es miembro") los
+ * workflows por criterios con reinscripción que este evento revisa. Anota si
+ * el registro está o no en cada una (crm_list_seen) y devuelve las que pasaron
+ * de afuera a adentro desde la revisión anterior; la primera vez que se lo ve
+ * no cuenta como volver. Las estáticas avisan solas (LIST_CHANGED). Nunca tira.
+ */
+async function rejoinedActiveLists(userId: string, candidates: readonly Workflow[], event: WorkflowEvent): Promise<Set<string>> {
+  const out = new Set<string>();
+  const entity = event.entity;
+  const recordId = event.entityId;
+  if (!isRecordEntity(entity) || !recordId || event.payload?.existing) return out;
+  const watched = new Set<string>();
+  for (const wf of candidates) {
+    if (!wf.settings.reenroll || !wf.triggers.some((t) => t.type === CRITERIA_TRIGGER && triggerMatches(t, event))) continue;
+    for (const id of memberListIds(wf.settings.filters, entity)) watched.add(id);
+  }
+  if (!watched.size) return out;
+  try {
+    const db = getDb();
+    const ids = [...watched];
+    const active = (await db
+      .prepare(`SELECT id FROM crm_lists WHERE user_id = ? AND kind = 'dynamic' AND id IN (${ids.map(() => '?').join(',')})`)
+      .all(userId, ...ids)) as Array<{ id: string }>;
+    for (const { id } of active) {
+      const now = (await recordInList(userId, id, listEntityFor(entity), recordId).catch(() => false)) ? 1 : 0;
+      const seen = (await db.prepare('SELECT in_list FROM crm_list_seen WHERE list_id = ? AND record_id = ?').get(id, recordId)) as
+        | { in_list: number }
+        | undefined;
+      if (seen?.in_list === now) continue;
+      await db
+        .prepare(
+          `INSERT INTO crm_list_seen (list_id, record_id, in_list, updated_at) VALUES (?, ?, ?, datetime('now'))
+           ON CONFLICT(list_id, record_id) DO UPDATE SET in_list = excluded.in_list, updated_at = excluded.updated_at`,
+        )
+        .run(id, recordId, now);
+      if (seen && now === 1) out.add(id);
+    }
+  } catch {
+    /* sin esto solo se pierde la reinscripción por lista activa */
+  }
+  return out;
+}
+
+/**
  * Cadena de ejecución: una acción (p. ej. update_field) puede disparar otro
  * evento y con él más workflows. Se corta un workflow que ya corrió en la
  * cadena (evita loops A→A y A→B→A) y cualquier cadena más profunda que
@@ -1960,6 +2505,8 @@ export async function runWorkflowsForEvent(userId: string, event: WorkflowEvent)
   if (parent && parent.depth >= MAX_CHAIN_DEPTH) return;
   // W2: las esperas por este evento se despiertan (en el tope de la cadena no: siguen por el tiempo límite).
   await wakeWaitingRuns(userId, event, parent).catch(() => null);
+  // Las que esperan que el registro entre en una lista: un cambio puede sumarlo a una lista dinámica.
+  if (event.entityId) await wakeListWaits(userId, event.entity, [event.entityId]);
   const db = getDb();
   const rows = (await db
     .prepare('SELECT * FROM crm_workflows WHERE user_id = ? AND enabled = 1')
@@ -2014,6 +2561,8 @@ export async function runWorkflowsForEvent(userId: string, event: WorkflowEvent)
   const candidates = workflows.filter((wf) => !parent?.seen.has(wf.id) && wf.triggers.some((t) => triggerMatches(t, event)));
   if (!candidates.length) return;
   const ctx = await loadContext(userId, event);
+  // Listas activas a las que el registro volvió a entrar con este cambio (antes de los filtros: salir también se anota).
+  const rejoined = await rejoinedActiveLists(userId, candidates, event);
 
   // Filtros de inscripción (AND) y, si el disparador pide un valor nuevo, que
   // alguno de los disparadores que coinciden lo cumpla.
@@ -2038,9 +2587,16 @@ export async function runWorkflowsForEvent(userId: string, event: WorkflowEvent)
     }
     if (!byEvent && !byCriteria) continue;
     if (!(await meetsConditions(userId, wf.settings.filters, event, ctx))) continue;
-    const reenroll = byEvent
-      ? wf.settings.reenroll
-      : wf.settings.reenroll && isRecordEntity(event.entity) && criteriaChanged(wf.settings.filters, event.entity, eventChangedFields(event.type, event.payload));
+    let reenroll = wf.settings.reenroll;
+    if (!byEvent && reenroll) {
+      if (!isRecordEntity(event.entity)) reenroll = false;
+      else {
+        // Volver a una lista activa que miran los criterios cuenta como volver a una estática (LIST_CHANGED).
+        const changed = eventChangedFields(event.type, event.payload);
+        const back = memberListIds(wf.settings.filters, event.entity).some((id) => rejoined.has(id));
+        reenroll = criteriaChanged(wf.settings.filters, event.entity, back ? [...changed, LIST_CHANGED] : changed);
+      }
+    }
     matching.push({ wf, reenroll });
   }
 
@@ -2120,11 +2676,16 @@ export async function resumeWaitingWorkflowRuns(opts: { limit?: number; budgetMs
       const event = parsed.event as WorkflowEvent | undefined;
       if (!event || !event.type) throw new Error('bad_state');
       const results = Array.isArray(parsed.results) ? (parsed.results as ActionResult[]) : [];
-      let branch: boolean | null = typeof parsed.branch === 'boolean' ? parsed.branch : null;
+      let branch: BranchTaken = parseBranchTaken(parsed.branch);
       if (isObjectRecord(parsed.wait)) {
         // W2: después de esperar un evento, Sí si pasó y No si se venció el tope (como HubSpot). Solo una
         // espera que corre siempre abre las ramas; una que corre dentro de una rama sigue la del si/si no.
-        const met = parsed.waitMet === true;
+        let met = parsed.waitMet === true;
+        // Entrar en una lista: al vencer el tope se mira una vez más (una lista dinámica pudo sumarlo sin un evento).
+        const list = isObjectRecord(parsed.wait.list) ? parsed.wait.list : null;
+        if (!met && list && safeString(list.id) && safeString(list.recordId) && isRecordEntity(safeString(list.entity))) {
+          met = await recordInList(row.user_id, safeString(list.id), listEntityFor(safeString(list.entity) as RecordEntity), safeString(list.recordId)).catch(() => false);
+        }
         if (parsed.wait.splits !== false) branch = met;
         const last = results[results.length - 1];
         if (last && last.type === 'delay') last.result = { ...(isObjectRecord(last.result) ? last.result : {}), met };
@@ -2214,9 +2775,35 @@ async function senderScope(workspaceId: string, senderId: string): Promise<Owner
   return ownerScopeFor({ workspaceId, personId: senderId, role });
 }
 
+/**
+ * Lo que sendCrmEmailAndSave revisa antes de mandar, sin mandar: que quien envía vea el registro y que haya un contacto
+ * suyo al que asociar el email. Para programar un email (lib/crm-email-scheduled.ts) sin esperar al envío para avisar.
+ */
+export async function emailRecordCheck(
+  userId: string,
+  senderId: string,
+  recordType: 'contact' | 'company' | 'deal',
+  recordId: string,
+): Promise<'ok' | 'not_found' | 'missing_contact'> {
+  const scope = await senderScope(userId, senderId);
+  if (!(await visibleRecordIds(userId, RECORD_TABLE[recordType], [recordId], scope)).has(recordId)) return 'not_found';
+  return (await resolveContactIdForEmail(userId, recordType, recordId, scope)) ? 'ok' : 'missing_contact';
+}
+
 export async function sendCrmEmailAndSave(
   userId: string,
-  input: SendCrmEmailInput & { senderId: string; tracking?: boolean; threadId?: string | null; inReplyTo?: string | null },
+  input: SendCrmEmailInput & {
+    senderId: string;
+    tracking?: boolean;
+    threadId?: string | null;
+    inReplyTo?: string | null;
+    cc?: string | null;
+    bcc?: string | null;
+    signature?: boolean;
+    bodyFormat?: 'text' | 'md';
+    /** Ids de archivos del registro (su tarjeta Archivos) para adjuntar. */
+    attachments?: string[];
+  },
 ): Promise<{ ok: boolean; email?: CrmEmailRow; via?: 'gmail' | 'outlook' | 'system'; error?: string }> {
   const { recordType, recordId, to, subject, body, fromEmail } = input;
   if (!to) return { ok: false, error: 'missing_recipient' };
@@ -2235,13 +2822,26 @@ export async function sendCrmEmailAndSave(
     reply = await threadReplyInfo(userId, input.threadId, scope ?? undefined, input.senderId);
     if (!reply) return { ok: false, error: 'not_found' };
   }
+  // Adjuntos: archivos de ese mismo registro. Uno que no lo es corta el envío.
+  let attachments: { files: import('./crm-email-attachments').OutgoingAttachment[]; stored: import('./crm-email-attachments').StoredEmailAttachment[] } | undefined;
+  if (input.attachments?.length) {
+    const { resolveEmailAttachments } = await import('./crm-email-attachments');
+    const resolved = await resolveEmailAttachments(userId, { type: recordType, id: recordId }, input.attachments);
+    if (!resolved.ok) return { ok: false, error: resolved.error };
+    attachments = { files: resolved.files, stored: resolved.stored };
+  }
   const res = await sendCrmEmail(userId, {
     senderId: input.senderId,
     senderEmail: fromEmail,
     contactId,
     to,
+    attachments,
+    cc: input.cc ?? null,
+    bcc: input.bcc ?? null,
+    signature: input.signature === true,
     subject,
     body,
+    bodyFormat: input.bodyFormat === 'md' ? 'md' : 'text',
     tracking: input.tracking,
     threadId: reply?.threadId ?? null,
     inReplyTo: reply?.inReplyTo || null,

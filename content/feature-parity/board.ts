@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Excalidraw+',
   alsoCompared: ['Miro'],
-  lastReviewed: '2026-11-15',
+  lastReviewed: '2026-12-24',
   areas: [
     { id: 'canvas', label: { en: 'Canvas editing', es: 'Edición del lienzo', pt: 'Edição da tela' } },
     { id: 'collaboration', label: { en: 'Collaboration and sharing', es: 'Colaboración y compartir', pt: 'Colaboração e compartilhamento' } },
@@ -40,6 +40,14 @@ const parity: ProductParity = {
       id: 'frames',
       area: 'canvas',
       label: { en: 'Frames', es: 'Frames', pt: 'Frames' },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
+      id: 'lock-elements',
+      area: 'canvas',
+      label: { en: 'Lock elements', es: 'Bloquear elementos', pt: 'Bloquear elementos' },
+      detail: { en: 'Cmd+Shift+L or right click; the columns, quadrants and lanes of templates start locked', es: 'Cmd+Shift+L o clic derecho; las columnas, cuadrantes y carriles de las plantillas arrancan bloqueados', pt: 'Cmd+Shift+L ou clique direito; as colunas, quadrantes e raias dos modelos já vêm bloqueados' },
       status: 'have',
       competitorHas: true,
     },

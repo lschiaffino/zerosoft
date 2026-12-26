@@ -11,16 +11,18 @@ import { EMAIL_ATTACHMENT_MAX_BYTES } from '@/lib/inbox/attachments-shared';
 import { chatName, phoneLabel } from './wa/util';
 import { parseRecipients, recipientLabel, recipientLine } from './email-recipients';
 import ScheduledList from './ScheduledList';
+import ChatViewers from '@/components/groups/wa/ChatViewers';
 import Composer, { type ComposerHandle, type ReplyContext } from './Composer';
 import { useInboxThreadCommands } from './slash-commands';
 import { useChatCommands } from '@/components/ui/useChatCommands';
 import { Forwarded, Person, Sparkle, UserPlus } from '@/components/groups/wa/icons';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
-import { TEAM_TAB } from './ThreadTeam';
+import { TEAM_TAB } from './team-tab';
 import InviteCard from './InviteCard';
 import MailFrame from './MailFrame';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { hasInvite } from './invite-match';
+import { PromiseCue } from '@/components/groups/wa/PromiseCue';
 
 export interface ThreadDetail {
   thread: ThreadDto;
@@ -198,7 +200,20 @@ function Bubble({
       <article className={`ib-mail${m.fromMe ? ' is-me' : ''}`}>
         <header className="ib-mail-head">
           <strong>{m.fromMe ? t('me') : m.senderName || m.senderHandle}</strong>
+          {/* Salió desde un alias "Enviar como" de la cuenta (lib/inbox/send-as.ts). */}
+          {m.fromMe && m.meta?.from && (
+            <span className="ib-dim" data-testid="mail-from" title={m.meta.from}>
+              {' '}
+              {t('fromAlias', { address: m.meta.from })}
+            </span>
+          )}
           {!m.fromMe && m.senderHandle && m.senderName && <span className="ib-dim"> {m.senderHandle}</span>}
+          {/* La respuesta automática de ausencia (lib/inbox/away.ts): no la escribió la persona. */}
+          {m.fromMe && m.meta?.away && (
+            <span className="ib-dim ib-mail-away" data-testid="mail-away">
+              {t('autoReply')}
+            </span>
+          )}
           {/* Un correo de una lista (List-Unsubscribe): darse de baja al lado de quien lo manda, como Gmail. */}
           {/* Sigue escribiendo después de la baja: Bloquear (sus correos van directo a Hecho), o "Bloqueado". */}
           {!m.fromMe && late && (blocked ? (
@@ -358,8 +373,8 @@ const Conversation = forwardRef<
     paused?: boolean;
     onBack: () => void;
     onAction: (action: string) => void;
-    onSent: (messages: MessageDto[]) => void;
-    onSendLater: (text: string, opts?: { replyAll?: boolean }) => void;
+    onSent: (messages: MessageDto[], info?: { autoReminder?: string; done?: boolean }) => void;
+    onSendLater: (text: string, opts?: { replyAll?: boolean; bcc?: string[]; from?: string }) => void;
     onScheduledChange: () => void;
     onRename: (title: string) => void;
     onError: (code: string) => void;
@@ -373,17 +388,35 @@ const Conversation = forwardRef<
     readReceipts?: boolean;
     /** Correo: la dirección de la cuenta (la respuesta a todos no se manda a una misma). */
     mailAddress?: string;
+    /** Gmail con alias "Enviar como": las direcciones desde las que puede salir la respuesta, la de la cuenta primero (lib/inbox/send-as.ts). */
+    mailSendAs?: Array<{ email: string; name: string }>;
     /** Correo: reenviar uno de los correos del hilo (abre el diálogo de reenviar). */
     onForward?: (m: MessageDto) => void;
     /** Correo: se pidió la baja de la lista de un correo del hilo (lib/inbox/unsubscribe.ts); el hilo pasa a Hecho. */
     onUnsubscribed?: (name: string) => void;
     /** Correo: se bloqueó a quien sigue escribiendo después de la baja; `threadIds`, los hilos que pasaron a Hecho. */
     onBlocked?: (name: string, handle: string, threadIds: string[]) => void;
+    /** Recordatorio del hilo para la promesa del último mensaje mío (components/groups/wa/PromiseCue.tsx). */
+    onRemind?: (at: string) => Promise<boolean>;
   }
->(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo, mailProvider, readReceipts = false, mailAddress = '', onForward, onUnsubscribed, onBlocked }, composerRef) {
+>(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo, mailProvider, readReceipts = false, mailAddress = '', mailSendAs, onForward, onUnsubscribed, onBlocked, onRemind }, composerRef) {
   const t = useTranslations('inbox');
   const locale = useLocale();
   const { thread, messages, scheduled } = detail;
+  // El último correo mío del hilo, para la promesa con fecha (components/groups/wa/PromiseCue.tsx).
+  const lastMine = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.fromMe) return m.revoked || !m.body || m.meta?.away ? null : { id: m.id, body: m.body, sentAt: m.sentAt };
+    }
+    return null;
+  }, [messages]);
+  // Lo que te prometieron: el último correo del hilo, si es de la otra persona y lo escribió alguien (no un boletín
+  // ni un correo automático: "we'll ship it tomorrow" de una tienda no es una promesa a seguir).
+  const lastTheirs = useMemo(() => {
+    const m = messages[messages.length - 1];
+    return !m || m.fromMe || m.revoked || !m.body || m.meta?.auto || m.meta?.unsub ? null : { id: m.id, body: m.body, sentAt: m.sentAt };
+  }, [messages]);
   const scroller = useRef<HTMLDivElement>(null);
   const [notesOpen, setNotesOpen] = useState(false);
   const [notes, setNotes] = useState('');
@@ -404,8 +437,16 @@ const Conversation = forwardRef<
       for (const r of [...parseRecipients(m.emailTo), ...parseRecipients(m.emailCc)]) if (r.name) names[r.email.toLowerCase()] ??= r.name;
     }
     const last = messages.length ? messages[messages.length - 1] : null;
-    return { last: last ? { fromMe: last.fromMe, senderHandle: last.senderHandle, emailTo: last.emailTo, emailCc: last.emailCc } : null, own: mailAddress, names };
-  }, [email, messages, mailAddress]);
+    // Con alias "Enviar como": ninguna de mis direcciones recibe la respuesta, y se elige desde cuál sale.
+    const aliases = mailSendAs && mailSendAs.length > 1 ? mailSendAs : undefined;
+    return {
+      last: last ? { fromMe: last.fromMe, senderHandle: last.senderHandle, emailTo: last.emailTo, emailCc: last.emailCc, ...(last.fromMe && last.meta?.from ? { from: last.meta.from } : {}) } : null,
+      lastId: last?.id ?? '',
+      own: aliases ? aliases.map((a) => a.email).join(', ') : mailAddress,
+      names,
+      ...(aliases ? { sendAs: aliases } : {}),
+    };
+  }, [email, messages, mailAddress, mailSendAs]);
 
   // Al abrir o al llegar uno nuevo: abajo de todo.
   useLayoutEffect(() => {
@@ -585,7 +626,7 @@ const Conversation = forwardRef<
               </span>
             ))}
             {thread.snoozedUntil && <span className="ib-tag">{t('list.snoozedUntil', { when: longWhen(thread.snoozedUntil, locale) })}</span>}
-            {thread.followUpAt && <span className="ib-tag">{t('list.followUpAt', { when: longWhen(thread.followUpAt, locale) })}</span>}
+            {thread.followUpAt && <span className="ib-tag" data-testid="ib-follow-up-tag">{t('list.followUpAt', { when: longWhen(thread.followUpAt, locale) })}</span>}
           </p>
         </div>
         <div className="ib-convo-actions" data-tour="inbox-triage">
@@ -633,7 +674,7 @@ const Conversation = forwardRef<
               <Person size={18} />
             </button>
           )}
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAction('more')} aria-label={t('actions.more')} title={t('actions.more')}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAction('more')} aria-label={t('actions.more')} title={t('actions.more')} data-testid="inbox-convo-more">
             ⋯
           </button>
         </div>
@@ -671,7 +712,7 @@ const Conversation = forwardRef<
           const sep = day !== prevDay;
           prevDay = day;
           return (
-            <div key={m.id} data-msg={m.id}>
+            <div key={m.id} data-msg={m.id} data-focus-target={detail.focus === m.id ? 'true' : undefined}>
               {sep && (
                 <div className="ib-day" role="separator">
                   <span>{dayLabel(m.sentAt, locale, t('message.today'), t('message.yesterday'))}</span>
@@ -719,6 +760,9 @@ const Conversation = forwardRef<
         onCancel={() => setBlockOf(null)}
       />
       <ScheduledList thread={thread} scheduled={scheduled} connected={connected} onChange={onScheduledChange} onError={onError} />
+      {/* Un hilo compartido con el equipo: quién más lo tiene abierto o está respondiendo (detección de colisiones). */}
+      <ChatViewers target={{ app: 'inbox', threadId: thread.id }} input={() => document.querySelector<HTMLTextAreaElement>('[data-testid="ib-composer-input"]')} />
+      {onRemind && <PromiseCue message={lastMine} theirs={lastTheirs} hidden={!!thread.followUpAt} onRemind={(at) => onRemind(at)} />}
       <Composer
         key={thread.id}
         ref={composerRef}

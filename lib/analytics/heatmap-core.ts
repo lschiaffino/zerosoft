@@ -4,6 +4,15 @@
  * Clics por celda, elementos más clickeados y hasta dónde llega el scroll.
  */
 export const VIEWPORT_BUCKETS = ['desktop', 'tablet', 'mobile'] as const;
+
+/** Qué se dibuja: todos los clics ($autocapture) o solo los rage clicks ($rageclick). */
+export const HEATMAP_KINDS = ['clicks', 'rage'] as const;
+export type HeatmapKind = (typeof HEATMAP_KINDS)[number];
+export const HEATMAP_KIND_EVENT: Record<HeatmapKind, string> = { clicks: '$autocapture', rage: '$rageclick' };
+
+export function heatmapKind(v: string | null | undefined): HeatmapKind {
+  return (HEATMAP_KINDS as readonly string[]).includes(v ?? '') ? (v as HeatmapKind) : 'clicks';
+}
 export type ViewportBucket = (typeof VIEWPORT_BUCKETS)[number];
 
 export const HEATMAP_LIMITS = {

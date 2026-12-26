@@ -114,6 +114,61 @@ describe('Track: plan de cycles automáticos', () => {
     const plan = planAutoCycles([{ name: 'Ciclo 3', start_at: '2026-10-25', end_at: '2026-11-07' }], '2026-10-21', 2, 'Ciclo');
     expect(plan).toEqual([{ name: 'Ciclo 4', startAt: '2026-10-21', endAt: '2026-10-24' }]);
   });
+
+  it('con enfriamiento, el próximo empieza después de la pausa', () => {
+    const plan = planAutoCycles([{ name: 'Cycle 2', start_at: '2026-10-15', end_at: '2026-10-28' }], '2026-10-21', 2, '', { cooldownWeeks: 1 });
+    expect(plan).toEqual([{ name: 'Cycle 3', startAt: '2026-11-05', endAt: '2026-11-18' }]);
+  });
+
+  it('durante el enfriamiento no arranca uno hoy; pasado, sí', () => {
+    const ended = [{ name: 'Cycle 2', start_at: '2026-10-01', end_at: '2026-10-14' }];
+    expect(planAutoCycles(ended, '2026-10-18', 2, '', { cooldownWeeks: 1 })).toEqual([
+      { name: 'Cycle 3', startAt: '2026-10-22', endAt: '2026-11-04' },
+    ]);
+    expect(planAutoCycles(ended, '2026-10-22', 2, '', { cooldownWeeks: 1 })[0]).toEqual({ name: 'Cycle 3', startAt: '2026-10-22', endAt: '2026-11-04' });
+  });
+
+  it('con día de inicio, el primero se acorta y los próximos arrancan ese día de la semana', () => {
+    // 2026-10-21 es miércoles; 1 = lunes.
+    expect(planAutoCycles([], '2026-10-21', 2, 'S', { startDay: 1 })).toEqual([
+      { name: 'S 1', startAt: '2026-10-21', endAt: '2026-11-01' },
+      { name: 'S 2', startAt: '2026-11-02', endAt: '2026-11-15' },
+    ]);
+    // Si hoy es el día de inicio, el primero dura lo normal.
+    expect(planAutoCycles([], '2026-10-26', 1, 'S', { startDay: 1 })).toEqual([
+      { name: 'S 1', startAt: '2026-10-26', endAt: '2026-11-01' },
+      { name: 'S 2', startAt: '2026-11-02', endAt: '2026-11-08' },
+    ]);
+    // Con pausa, el próximo cae en el primer lunes después de la pausa.
+    const active = [{ name: 'Cycle 1', start_at: '2026-10-26', end_at: '2026-11-01' }];
+    expect(planAutoCycles(active, '2026-10-28', 1, '', { startDay: 1, cooldownWeeks: 1 })).toEqual([
+      { name: 'Cycle 2', startAt: '2026-11-09', endAt: '2026-11-15' },
+    ]);
+  });
+
+  it('con día de inicio, entre cycles no se arma uno corto: el próximo espera al día', () => {
+    const ended = [{ name: 'Cycle 1', start_at: '2026-10-19', end_at: '2026-10-25' }];
+    expect(planAutoCycles(ended, '2026-10-28', 1, '', { startDay: 1 })).toEqual([
+      { name: 'Cycle 2', startAt: '2026-11-02', endAt: '2026-11-08' },
+    ]);
+    // Sin día de inicio, lo de siempre: uno en curso desde hoy.
+    expect(planAutoCycles(ended, '2026-10-28', 1, '')[0]).toEqual({ name: 'Cycle 2', startAt: '2026-10-28', endAt: '2026-11-03' });
+    // El día de inicio arranca uno entero.
+    expect(planAutoCycles(ended, '2026-11-02', 1, '', { startDay: 1 })[0]).toEqual({ name: 'Cycle 2', startAt: '2026-11-02', endAt: '2026-11-08' });
+  });
+
+  it('deja creados tantos próximos como se pidan', () => {
+    const plan = planAutoCycles([], '2026-10-21', 1, 'S', { upcoming: 3, cooldownWeeks: 1 });
+    expect(plan.map((c) => [c.name, c.startAt])).toEqual([
+      ['S 1', '2026-10-21'],
+      ['S 2', '2026-11-04'],
+      ['S 3', '2026-11-18'],
+      ['S 4', '2026-12-02'],
+    ]);
+    // Con los próximos ya creados no agrega nada.
+    const existing = plan.map((c) => ({ name: c.name, start_at: c.startAt, end_at: c.endAt }));
+    expect(planAutoCycles(existing, '2026-10-21', 1, 'S', { upcoming: 3, cooldownWeeks: 1 })).toEqual([]);
+  });
 });
 
 describe('Track: cycles automáticos', () => {
@@ -146,6 +201,193 @@ describe('Track: cycles automáticos', () => {
     expect((await getIssue(open.id))?.cycle_id).toBe(current.id);
     expect((await getIssue(closed.id))?.cycle_id).toBe(old.id);
     expect(cycles.find((c) => c.id === old.id)?.completed_at).toBeTruthy();
+  });
+
+  it('enfriamiento y próximos se guardan (solo admin) y crean los que faltan; lo sin terminar va al próximo', async () => {
+    const { project, owner } = await personal();
+    session.user = { ...owner, team: null, role: 'member' };
+    expect((await projectRoute.PATCH(req('PATCH', { cycleUpcoming: 3 }), params(project.id))).status).toBe(403);
+    session.user = { ...owner, team: null, role: 'owner' };
+    expect((await projectRoute.PATCH(req('PATCH', { cycleCooldown: 9 }), params(project.id))).status).toBe(400);
+    const res = await projectRoute.PATCH(req('PATCH', { cycleAuto: true, cycleWeeks: 1, cycleCooldown: 1, cycleUpcoming: 3 }), params(project.id));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { cycle_cooldown: number; cycle_upcoming: number };
+    expect([body.cycle_cooldown, body.cycle_upcoming]).toEqual([1, 3]);
+    const t = today();
+    expect((await listCycles(project.id)).filter((c) => c.start_at.slice(0, 10) > t)).toHaveLength(3);
+
+    // Un cycle que terminó ayer, en plena pausa: lo abierto pasa al próximo.
+    const { project: p2, owner: owner2 } = await personal();
+    const old = await createCycle(p2.id, { name: 'Cycle 1', startAt: addDays(t, -7), endAt: addDays(t, -1) });
+    const open = await createIssue(p2.id, owner2.id, { title: 'Abierto', cycleId: old.id });
+    await getDb().prepare('UPDATE track_projects SET cycle_auto = 1, cycle_weeks = 1, cycle_cooldown = 1 WHERE id = ?').run(p2.id);
+    const fresh = (await getDb().prepare('SELECT * FROM track_projects WHERE id = ?').get(p2.id)) as never;
+    await syncAutoCycles(fresh, t);
+    const cycles = await listCycles(p2.id);
+    expect(cycles.some((c) => c.start_at.slice(0, 10) <= t && c.end_at.slice(0, 10) >= t)).toBe(false);
+    const next = cycles.find((c) => c.name === 'Cycle 2')!;
+    expect(next.start_at.slice(0, 10)).toBe(addDays(t, 7));
+    expect((await getIssue(open.id))?.cycle_id).toBe(next.id);
+  });
+
+  it('al cambiar la pausa, la duración o los próximos, los próximos vacíos se reprograman; los que tienen issues no se mueven', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-21T12:00:00Z'));
+    try {
+      const { project, owner } = await personal();
+      const on = await projectRoute.PATCH(req('PATCH', { cycleAuto: true, cycleWeeks: 1 }), params(project.id));
+      expect(on.status).toBe(200);
+      const span = async () =>
+        (await listCycles(project.id))
+          .sort((a, b) => a.start_at.localeCompare(b.start_at))
+          .map((c) => [c.name, c.start_at.slice(0, 10), c.end_at.slice(0, 10)]);
+      expect(await span()).toEqual([
+        ['Cycle 1', '2026-10-21', '2026-10-27'],
+        ['Cycle 2', '2026-10-28', '2026-11-03'],
+      ]);
+      const nextId = (await listCycles(project.id)).find((c) => c.name === 'Cycle 2')!.id;
+
+      // Una semana de pausa: el próximo (vacío) se corre, con el mismo id.
+      expect((await projectRoute.PATCH(req('PATCH', { cycleCooldown: 1 }), params(project.id))).status).toBe(200);
+      expect(await span()).toEqual([
+        ['Cycle 1', '2026-10-21', '2026-10-27'],
+        ['Cycle 2', '2026-11-04', '2026-11-10'],
+      ]);
+      expect((await listCycles(project.id)).find((c) => c.name === 'Cycle 2')!.id).toBe(nextId);
+
+      // Tres próximos y después dos semanas de duración: se rearman todos los vacíos.
+      await projectRoute.PATCH(req('PATCH', { cycleUpcoming: 3 }), params(project.id));
+      await projectRoute.PATCH(req('PATCH', { cycleWeeks: 2 }), params(project.id));
+      expect(await span()).toEqual([
+        ['Cycle 1', '2026-10-21', '2026-10-27'],
+        ['Cycle 2', '2026-11-04', '2026-11-17'],
+        ['Cycle 3', '2026-11-25', '2026-12-08'],
+        ['Cycle 4', '2026-12-16', '2026-12-29'],
+      ]);
+
+      // Cycle 3 con un issue: sin pausa y con dos próximos, se vuelve a fechar
+      // con su issue (mismo id) y se borra el vacío que sobra, no el que tiene issues.
+      const c3 = (await listCycles(project.id)).find((c) => c.name === 'Cycle 3')!;
+      const planned = await createIssue(project.id, owner.id, { title: 'Planeado', cycleId: c3.id });
+      await projectRoute.PATCH(req('PATCH', { cycleCooldown: 0, cycleUpcoming: 2 }), params(project.id));
+      expect(await span()).toEqual([
+        ['Cycle 1', '2026-10-21', '2026-10-27'],
+        ['Cycle 2', '2026-10-28', '2026-11-10'],
+        ['Cycle 3', '2026-11-11', '2026-11-24'],
+      ]);
+      expect((await getIssue(planned.id))?.cycle_id).toBe(c3.id);
+
+      // Un solo próximo: Cycle 2 (vacío) se borra; Cycle 3 tiene issues y queda como el próximo.
+      await projectRoute.PATCH(req('PATCH', { cycleUpcoming: 1 }), params(project.id));
+      expect(await span()).toEqual([
+        ['Cycle 1', '2026-10-21', '2026-10-27'],
+        ['Cycle 2', '2026-10-28', '2026-11-10'],
+      ]);
+      expect((await listCycles(project.id)).find((c) => c.name === 'Cycle 2')!.id).toBe(c3.id);
+
+      // Un nombre puesto a mano se respeta al moverlo.
+      await getDb().prepare("UPDATE track_cycles SET name = 'Lanzamiento' WHERE id = ?").run(c3.id);
+      await projectRoute.PATCH(req('PATCH', { cycleCooldown: 2 }), params(project.id));
+      expect(await span()).toEqual([
+        ['Cycle 1', '2026-10-21', '2026-10-27'],
+        ['Lanzamiento', '2026-11-11', '2026-11-24'],
+      ]);
+
+      // Cambiar solo el nombre no mueve nada.
+      const before = await span();
+      await projectRoute.PATCH(req('PATCH', { cycleName: 'Sprint', cycleWeeks: 2, cycleCooldown: 2, cycleUpcoming: 1 }), params(project.id));
+      expect(await span()).toEqual(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('el día de inicio se guarda (solo dueños) y reprograma los próximos; el actual queda', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-21T12:00:00Z'));
+    try {
+      const { project, owner } = await personal();
+      await projectRoute.PATCH(req('PATCH', { cycleAuto: true, cycleWeeks: 1 }), params(project.id));
+      session.user = { ...owner, team: null, role: 'member' };
+      expect((await projectRoute.PATCH(req('PATCH', { cycleStartDay: 1 }), params(project.id))).status).toBe(403);
+      session.user = { ...owner, team: null, role: 'owner' };
+      expect((await projectRoute.PATCH(req('PATCH', { cycleStartDay: 7 }), params(project.id))).status).toBe(400);
+      const span = async () =>
+        (await listCycles(project.id))
+          .sort((a, b) => a.start_at.localeCompare(b.start_at))
+          .map((c) => [c.name, c.start_at.slice(0, 10), c.end_at.slice(0, 10)]);
+
+      const res = await projectRoute.PATCH(req('PATCH', { cycleStartDay: 1 }), params(project.id));
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { cycle_start_day: number | null }).cycle_start_day).toBe(1);
+      expect(await span()).toEqual([
+        ['Cycle 1', '2026-10-21', '2026-10-27'],
+        ['Cycle 2', '2026-11-02', '2026-11-08'],
+      ]);
+
+      // Sin día fijo vuelve a quedar pegado al actual.
+      const back = await projectRoute.PATCH(req('PATCH', { cycleStartDay: null }), params(project.id));
+      expect(((await back.json()) as { cycle_start_day: number | null }).cycle_start_day).toBeNull();
+      expect(await span()).toEqual([
+        ['Cycle 1', '2026-10-21', '2026-10-27'],
+        ['Cycle 2', '2026-10-28', '2026-11-03'],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('auto-agregar al cycle en curso: los sin cycle que pasan a empezado o terminado entran, según el team', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-21T12:00:00Z'));
+    try {
+      const { project, owner } = await personal();
+      const statuses = await listStatuses(project.id);
+      const started = statuses.find((s) => s.category === 'in_progress')!;
+      const done = statuses.find((s) => s.category === 'done')!;
+      const current = await createCycle(project.id, { name: 'Cycle 1', startAt: '2026-10-19', endAt: '2026-10-25' });
+      const other = await createCycle(project.id, { name: 'Cycle 2', startAt: '2026-10-26', endAt: '2026-11-01' });
+
+      // Apagado (por defecto): no se agrega.
+      const a = await createIssue(project.id, owner.id, { title: 'A' });
+      await updateIssue(a.id, { statusId: started.id }, owner.id);
+      expect((await getIssue(a.id))?.cycle_id).toBeNull();
+
+      session.user = { ...owner, team: null, role: 'member' };
+      expect((await projectRoute.PATCH(req('PATCH', { cycleAddStarted: true }), params(project.id))).status).toBe(403);
+      session.user = { ...owner, team: null, role: 'owner' };
+      const res = await projectRoute.PATCH(req('PATCH', { cycleAddStarted: true }), params(project.id));
+      expect(((await res.json()) as { cycle_add_started: number }).cycle_add_started).toBe(1);
+
+      // Empezado entra al cycle en curso; terminado no (todavía apagado).
+      const b = await createIssue(project.id, owner.id, { title: 'B' });
+      await updateIssue(b.id, { statusId: started.id }, owner.id);
+      expect((await getIssue(b.id))?.cycle_id).toBe(current.id);
+      const c = await createIssue(project.id, owner.id, { title: 'C' });
+      await updateIssue(c.id, { statusId: done.id }, owner.id);
+      expect((await getIssue(c.id))?.cycle_id).toBeNull();
+
+      await projectRoute.PATCH(req('PATCH', { cycleAddCompleted: true }), params(project.id));
+      const d = await createIssue(project.id, owner.id, { title: 'D' });
+      await updateIssue(d.id, { statusId: done.id }, owner.id);
+      expect((await getIssue(d.id))?.cycle_id).toBe(current.id);
+
+      // Uno que ya tiene cycle, o que elige otro en el mismo cambio, se respeta.
+      const e = await createIssue(project.id, owner.id, { title: 'E', cycleId: other.id });
+      await updateIssue(e.id, { statusId: started.id }, owner.id);
+      expect((await getIssue(e.id))?.cycle_id).toBe(other.id);
+      const f = await createIssue(project.id, owner.id, { title: 'F' });
+      await updateIssue(f.id, { statusId: started.id, cycleId: null }, owner.id);
+      expect((await getIssue(f.id))?.cycle_id).toBeNull();
+
+      // Sin cycle en curso, queda como está.
+      vi.setSystemTime(new Date('2026-11-05T12:00:00Z'));
+      const g = await createIssue(project.id, owner.id, { title: 'G' });
+      await updateIssue(g.id, { statusId: started.id }, owner.id);
+      expect((await getIssue(g.id))?.cycle_id).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('el tick revisa cada proyecto una vez por día', async () => {
@@ -306,7 +548,7 @@ describe('Track: avisos por email', () => {
     const u = await makeUser('pref');
     expect((await getNotifyPrefs(u.id)).emailMode).toBe('off');
     const saved = await setNotifyPrefs(u.id, { emailMode: 'digest', timezone: 'Europe/Madrid', locale: 'es' });
-    expect(saved).toEqual({ emailMode: 'digest', timezone: 'Europe/Madrid', locale: 'es' });
+    expect(saved).toEqual({ emailMode: 'digest', timezone: 'Europe/Madrid', locale: 'es', dueNotices: true });
   });
 
   it('inmediato: sale una vez, pasado un minuto, solo lo sin leer', async () => {

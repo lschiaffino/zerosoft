@@ -16,10 +16,12 @@ import { normalizeQuote, useInlineHighlights, type InlineAnchor } from './inline
 import IssueAttachments from './IssueAttachments';
 import dynamic from 'next/dynamic';
 import { IssueGithubPanel, useIssueGithub } from './IssueGithub';
+import IssueCrew, { crewStartHref, crewWorkspaceHref } from './IssueCrew';
 import { IssueLinksPanel } from './IssueLinks';
 import { IssueRequesterPanel } from './IssueRequester';
 import { Popover, TrackToast, useToday } from './InlineEditors';
 import { branchNameFor } from '@/lib/track-branch';
+import { branchCopied } from './trackPrefs';
 import { TriageBanner } from './TriagePanel';
 import { IssueMainExtras, IssueSideExtras } from './triage/IssueExtras';
 import RichEditor, { type UploadResult } from './RichEditor';
@@ -34,8 +36,9 @@ import { useIssueStore, type ProjectContext } from './useIssueStore';
 import { issueHref, isTypingTarget as isTextTarget, rowTargetId, useTrackCommands } from './trackCommands';
 import { readListNav } from './trackNav';
 import { restoreCursorOnReturn } from './kbCursor';
-import { TRACK_VIEWS_CHANGED } from './trackEvents';
+import { TRACK_ISSUE_SERVER_CHANGED, TRACK_VIEWS_CHANGED } from './trackEvents';
 import { dropUndo, pushNotice, pushUndo, scheduleDelete } from './trackUndo';
+import { issueCopyDefaults } from './issueCopy';
 import { requestRename } from './InlineTitleEdit';
 import { fetchDuplicateMark, requestMarkDuplicate, requestUnmarkDuplicate, undoMarkDuplicate } from './duplicateApi';
 import type { DuplicateMarkView } from '@/lib/track-duplicates';
@@ -53,11 +56,13 @@ import type {
   TrackIssueRelationWithTarget,
   TrackIssueWithStatus,
 } from '@/lib/track-data';
-import { teamKeyOf, teamPath } from '@/lib/track-routes';
+import { projectPath, teamKeyOf, teamPath } from '@/lib/track-routes';
+import { requestConvertToProject } from './convertToProjectApi';
 import { TRACK_MARKDOWN_MAX } from '@/lib/track-markdown';
 import { offlineFetch, offlineOwner, pendingWrites } from '@/lib/offline-fetch';
 
 const QuickIssueModal = dynamic(() => import('./QuickIssueModal'));
+const DescriptionHistoryDialog = dynamic(() => import('./DescriptionHistoryDialog'));
 
 interface DetailLabels {
   back: string;
@@ -201,6 +206,8 @@ interface IssueDetailClientProps {
   ui: TrackUiLabels;
   /** Borrar es solo para owner/admin (igual que el borrado masivo). */
   canDelete?: boolean;
+  /** Puede usar Crew: "Empezar en Crew" en el menú y las tareas que salieron del issue. */
+  crew?: boolean;
   /**
    * Abierto en el panel de la bandeja, al lado de la lista: J/K son de la
    * lista, Esc y la cruz vuelven a la bandeja.
@@ -223,14 +230,46 @@ function parseDescription(raw: string): string {
   }
 }
 
-/** Textarea que crece con el contenido (título y descripción editables en línea). */
+/**
+ * Textarea que crece con el contenido (el título editable en línea). Se vuelve
+ * a medir cuando cambia su ancho o terminan de cargar las fuentes: medido una
+ * sola vez, un título de dos renglones quedaba cortado en uno si la fuente del
+ * aspecto llegaba después o el panel cambiaba de ancho.
+ */
 function useAutosize(value: string) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
+    const fit = () => {
+      el.style.height = 'auto';
+      const cs = getComputedStyle(el);
+      // scrollHeight incluye el padding; con content-box la altura no, con border-box suma el borde.
+      const adjust =
+        cs.boxSizing === 'border-box'
+          ? parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
+          : -(parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom));
+      el.style.height = `${el.scrollHeight + (adjust || 0)}px`;
+    };
+    fit();
+    let width = el.clientWidth;
+    const ro =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            if (el.clientWidth === width) return;
+            width = el.clientWidth;
+            fit();
+          });
+    ro?.observe(el);
+    let alive = true;
+    void document.fonts?.ready.then(() => {
+      if (alive) fit();
+    });
+    return () => {
+      alive = false;
+      ro?.disconnect();
+    };
   }, [value]);
   return ref;
 }
@@ -272,6 +311,7 @@ export default function IssueDetailClient({
   labels,
   ui,
   canDelete = false,
+  crew = false,
   panel = false,
 }: IssueDetailClientProps) {
   const t = useTranslations('track');
@@ -297,6 +337,9 @@ export default function IssueDetailClient({
   const [composerSignal, setComposerSignal] = useState(0);
   // Composer modal de sub-issue (⌘⇧O, "Crear sub-issue desde el comentario"): null = cerrado.
   const [subComposer, setSubComposer] = useState<{ title?: string; description?: string } | null>(null);
+  // "Make a copy…": el composer con lo de este issue; al crear se abre la copia.
+  const [copyComposer, setCopyComposer] = useState(false);
+  const [descHistory, setDescHistory] = useState(false);
   // Secciones que no se muestran vacías (como Linear): se abren desde el menú "+".
   const [linksSignal, setLinksSignal] = useState(0);
   // Marcar o quitar un duplicado mueve sus vínculos: el panel de Links se vuelve a pedir.
@@ -482,6 +525,15 @@ export default function IssueDetailClient({
   }, [refreshIssue, refreshActivities, refreshChildren, refreshRelations, refreshAttachments]);
 
   const { viewers } = useTrackLive({ issueId: issue.id }, () => void refreshAll(), { syncOnStart: true });
+
+  // El servidor cambió este issue por un efecto (copiar la rama con las preferencias, también desde ⌘K): se pone al día.
+  useEffect(() => {
+    const onChanged = (e: Event) => {
+      if ((e as CustomEvent<{ id?: string }>).detail?.id === issue.id) void handleIssueChange();
+    };
+    window.addEventListener(TRACK_ISSUE_SERVER_CHANGED, onChanged);
+    return () => window.removeEventListener(TRACK_ISSUE_SERVER_CHANGED, onChanged);
+  }, [handleIssueChange, issue.id]);
 
   // ---------- Cambios del issue (optimistas, con ⌘Z) ----------
 
@@ -1010,6 +1062,24 @@ export default function IssueDetailClient({
     [afterDuplicateChange, tc, tx],
   );
 
+  // "Convert to project" (Linear): crea el project con lo del issue y abre su página.
+  const converting = useRef(false);
+  const convertToProject = useCallback(
+    async (target: { id: string }) => {
+      if (converting.current) return;
+      converting.current = true;
+      setSaveError(null);
+      const res = await requestConvertToProject(target.id);
+      converting.current = false;
+      if (!res.ok) {
+        setSaveError(tx('convertError'));
+        return;
+      }
+      router.push(projectPath(res.plan.id));
+    },
+    [router, tx],
+  );
+
   const relationActions = useCallback((): CommandAction[] => {
     const search = async (q: string) => {
       const sp = new URLSearchParams({ pageSize: '12' });
@@ -1086,6 +1156,9 @@ export default function IssueDetailClient({
         if (p.id === issueRef.current.id) setSubComposer({});
         else router.push(`/app/track/issues/${p.id}`);
       },
+      makeCopy: (target) => {
+        if (target.id === issueRef.current.id) setCopyComposer(true);
+      },
       remove: canDelete
         ? (targets) => {
             if (targets.some((x) => x.id === issueRef.current.id)) {
@@ -1109,6 +1182,7 @@ export default function IssueDetailClient({
       moveToTeam: (targets, teamId) => void moveToTeam(targets, teamId),
       archive: (targets) => void setArchived(targets.map((x) => x.id), true),
       markDuplicate: (target, canonical) => void markDuplicate(target, canonical),
+      convertToProject: (target) => void convertToProject(target),
       subscription: {
         subscribed: () => subscriptionApi.current?.subscribed ?? false,
         toggle: () => subscriptionApi.current?.toggle(),
@@ -1362,6 +1436,8 @@ export default function IssueDetailClient({
               ariaLabel={labels.edit.more}
               className="btn btn-ghost btn-icon track-head-icon track-detail-more"
               width={300}
+              fit
+              testId="track-issue-more"
               trigger={<TrackIcon name="more" size={16} />}
             >
               {(close) => (
@@ -1384,6 +1460,14 @@ export default function IssueDetailClient({
                       close();
                       void patchIssue({ parentId: null });
                     }, undefined, { testId: 'track-remove-parent' })}
+                  {moreItem('make-copy', tc('makeCopy'), () => {
+                    close();
+                    setCopyComposer(true);
+                  }, undefined, { testId: 'track-menu-make-copy' })}
+                  {moreItem('description-history', tc('descriptionHistory'), () => {
+                    close();
+                    setDescHistory(true);
+                  }, undefined, { testId: 'track-menu-description-history' })}
                   {moreItem('dup', tc('markDuplicate'), () => {
                     close();
                     window.setTimeout(() => openCommandMenu('duplicate', { targetId: issue.id }), 0);
@@ -1392,6 +1476,11 @@ export default function IssueDetailClient({
                     close();
                     window.setTimeout(() => openCommandMenu('move-team', { targetId: issue.id }), 0);
                   }, mac ? '⌘⇧M' : 'Ctrl+Shift+M')}
+                  {!issue.archived_at &&
+                    moreItem('convert-project', tc('convertToProject'), () => {
+                      close();
+                      void convertToProject(issue);
+                    }, undefined, { testId: 'track-convert-project' })}
                   <div className="track-menu-sep" role="separator" />
                   {moreItem('copy-id', tc('copyId'), () => {
                     void navigator.clipboard?.writeText(issue.identifier).catch(() => undefined);
@@ -1411,12 +1500,24 @@ export default function IssueDetailClient({
                     onClick={() => {
                       void navigator.clipboard?.writeText(branchName).catch(() => undefined);
                       announceCopied(labels.edit.copied);
+                      // Preferencias de la persona: copiar la rama lo pasa a en curso y se lo asigna (como Linear).
+                      void branchCopied(issue.id);
                       close();
                     }}
                   >
                     <span className="track-menu-label is-fixed">{labels.edit.copyBranch}</span>
                     <span className="track-menu-meta track-menu-meta-trunc data">{branchName}</span>
                   </button>
+                  {crew &&
+                    moreItem('crew', t('crew.start'), () => {
+                      close();
+                      router.push(crewStartHref(issue.identifier));
+                    }, undefined, { testId: 'track-start-crew' })}
+                  {crew &&
+                    moreItem('crew-ws', t('crew.workspace'), () => {
+                      close();
+                      router.push(crewWorkspaceHref(issue.identifier));
+                    }, undefined, { testId: 'track-crew-workspace' })}
                   {!issue.archived_at &&
                     moreItem('archive', tc('archive'), () => {
                       close();
@@ -1695,7 +1796,8 @@ export default function IssueDetailClient({
             </p>
           )}
 
-          <IssueGithubPanel data={github} />
+          <IssueGithubPanel data={github} issueId={issue.id} />
+          {crew && <IssueCrew issueId={issue.id} identifier={issue.identifier} />}
           <IssueLinksPanel issueId={issue.id} hideEmpty addSignal={linksSignal} refreshKey={linksRefresh} />
           <IssueRequesterPanel issueId={issue.id} onSent={() => void refreshActivities()} />
 
@@ -1742,6 +1844,7 @@ export default function IssueDetailClient({
           <IssueMainExtras
             issueId={issue.id}
             locale={locale}
+            issueDone={issue.status_category === 'done'}
             onIssueChange={() => void handleIssueChange()}
             hideEmpty
             summarizeSignal={summarizeSignal}
@@ -1792,7 +1895,12 @@ export default function IssueDetailClient({
               onPatch={(patch) => void patchIssue(patch)}
               estimateScale={estimateScale}
             />
-            <IssueSideExtras issueId={issue.id} watch={`${issue.priority}|${issue.status_id}|${issue.triage}`} />
+            <IssueSideExtras
+              issueId={issue.id}
+              watch={`${issue.priority}|${issue.status_id}|${issue.triage}`}
+              crew={crew}
+              onIssueChange={() => void handleIssueChange()}
+            />
           </section>
         </aside>
       </div>
@@ -1815,6 +1923,65 @@ export default function IssueDetailClient({
               return saved;
             })
           }
+          labels={ui}
+          today={today}
+          meId={userId}
+        />
+      )}
+      {descHistory && (
+        <DescriptionHistoryDialog
+          open
+          issueId={issue.id}
+          onClose={() => setDescHistory(false)}
+          onRestore={(text) => {
+            // El servidor ya la puso como descripción (y guardó la que había): la página muestra ese texto.
+            if (descTimer.current) window.clearTimeout(descTimer.current);
+            descTimer.current = null;
+            descLatest.current = text;
+            descSaved.current = text.trim();
+            setDescDraft(text);
+            void handleIssueChange();
+          }}
+        />
+      )}
+      {copyComposer && (
+        <QuickIssueModal
+          open
+          onClose={() => setCopyComposer(false)}
+          projects={[project]}
+          defaults={issueCopyDefaults(issue)}
+          onCreate={async (projectId, draft) => {
+            const res = await fetch(`/api/track/projects/${projectId}/issues`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                title: draft.title,
+                description: draft.description?.trim() ? [{ type: 'text', text: draft.description.trim() }] : [],
+                statusId: draft.statusId || undefined,
+                priority: draft.priority,
+                assigneeId: draft.assigneeId || undefined,
+                dueDate: draft.dueDate || undefined,
+                cycleId: draft.cycleId || undefined,
+                milestoneId: draft.milestoneId || undefined,
+                estimate: draft.estimate ?? undefined,
+                labels: draft.labels?.length ? draft.labels : undefined,
+                planId: draft.planId || undefined,
+                startDate: draft.startDate || undefined,
+                triage: draft.triage || undefined,
+                templateId: draft.templateId || undefined,
+                copySubIssuesOf: draft.copySubIssuesOf || undefined,
+              }),
+            }).catch(() => null);
+            if (!res?.ok) {
+              setSaveError(t('issues.copyError'));
+              return null;
+            }
+            const created = (await res.json()) as { id: string; identifier: string };
+            // La copia es otro issue: se abre, así se ve cuál es cuál.
+            pushNotice(tc('copyCreated', { id: created.identifier, from: issue.identifier }));
+            router.push(`/app/track/issues/${created.id}`);
+            return created;
+          }}
           labels={ui}
           today={today}
           meId={userId}

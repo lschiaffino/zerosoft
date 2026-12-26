@@ -1,9 +1,10 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'crypto';
 import { nanoid } from 'nanoid';
 import { NextResponse } from 'next/server';
 import { getDb, type ApiKeyRow, type UserRow } from './db';
 import { clientIp, rateLimit } from './rate-limit';
-import { API_SCOPES, hasScope, keyHasMcpAccess, MCP_KEY_SCOPE, parseScopes, serializeScopes, type ApiScope, scopesForApps, scopesWithoutApps, SCOPE_APP } from './api-scopes';
+import { hasScope, keyHasMcpAccess, MCP_KEY_SCOPE, parseScopes, serializeScopes, type ApiScope, scopesForApps, scopesWithoutApps, SCOPE_APP } from './api-scopes';
 import { isComingSoon, PRODUCT_CONFIG, type ProductKey } from './products';
 import { blockedAppsFor } from './workspace-apps';
 import { normalizeRole, resolveWorkspace, type TeamRole } from './teams';
@@ -56,7 +57,8 @@ export async function validateApiKeyAuth(rawKey: string): Promise<ApiKeyAuth | n
   if (!row) return null;
   await db.prepare(`UPDATE api_keys SET last_used_at = datetime('now') WHERE id = ?`).run(row.id);
   const user = (await db.prepare('SELECT * FROM users WHERE id = ?').get(row.user_id)) as UserRow | undefined;
-  if (!user) return null;
+  // Workspace suspendido (lib/account-suspension.ts): sus keys no sirven.
+  if (!user || user.suspended_at) return null;
   const personId = row.created_by ?? row.user_id;
   const scopes = parseScopes(row.scopes);
   if (personId === row.user_id) {
@@ -67,7 +69,10 @@ export async function validateApiKeyAuth(rawKey: string): Promise<ApiKeyAuth | n
   // salió (o es guest) no sirve, y solo conserva los scopes de sus apps.
   const access = await personAppAccess(row.user_id, personId);
   if (!access) return null;
-  const blocked = await blockedAppsFor({ ownerId: user.id, personId, role: access.role, email: await personEmail(personId) });
+  const person = await personRow(personId);
+  // La persona que creó la key está suspendida: tampoco sirve.
+  if (!person || person.suspended_at) return null;
+  const blocked = await blockedAppsFor({ ownerId: user.id, personId, role: access.role, email: person.email });
   return { user, personId, role: access.role, scopes: scopesWithoutApps(scopesForApps(scopes, access.apps), blocked) };
 }
 
@@ -98,9 +103,8 @@ export async function personAppAccess(ownerId: string, personId: string): Promis
   return { role, apps: [...new Set(lists.flatMap((l) => (l === '*' ? [] : l)))] };
 }
 
-async function personEmail(personId: string): Promise<string | null> {
-  const row = (await getDb().prepare('SELECT email FROM users WHERE id = ?').get(personId)) as { email: string } | undefined;
-  return row?.email ?? null;
+async function personRow(personId: string): Promise<{ email: string; suspended_at: string | null } | undefined> {
+  return (await getDb().prepare('SELECT email, suspended_at FROM users WHERE id = ?').get(personId)) as { email: string; suspended_at: string | null } | undefined;
 }
 
 /** Compat: solo el dueño del workspace. */
@@ -121,11 +125,29 @@ function withRetryAfter(res: NextResponse, resetAt: number): NextResponse {
 }
 
 /**
+ * Identidad ya validada de una llamada por lote: cada operación del lote corre
+ * el handler de siempre (mismos permisos, mismos errores) sin volver a validar
+ * la key ni gastar el límite por minuto. Solo lo entra runWithApiAuth, desde
+ * código del servidor que ya pasó por requireApiUser: no hay header ni
+ * parámetro que lo prenda desde afuera.
+ */
+const batchAuth = new AsyncLocalStorage<ApiKeyAuth>();
+
+export function runWithApiAuth<T>(auth: ApiKeyAuth, fn: () => Promise<T>): Promise<T> {
+  return batchAuth.run(auth, fn);
+}
+
+/**
  * Bearer auth + rate limit + scope for /api/v1/* handlers. Cada ruta pasa el
  * scope que necesita (crm:read para GET, crm:write para escribir, …); una key
  * sin ese scope recibe 403 insufficient_scope.
  */
 export async function requireApiUser(req: Request, scope: ApiScope): Promise<ApiAuth> {
+  // Dentro de un lote (lib/crm-api-batch.ts): la key ya se validó y se contó una vez para todo el lote.
+  const batch = batchAuth.getStore();
+  if (batch) {
+    return hasScope(batch.scopes, scope) ? batch : { res: apiError(403, 'insufficient_scope', `This API key is missing the "${scope}" scope.`) };
+  }
   const delegated = delegatedIdentity();
   if (delegated) return delegatedApiAuth(delegated, scope);
   const raw = extractBearer(req);
@@ -152,6 +174,7 @@ export async function requireApiUser(req: Request, scope: ApiScope): Promise<Api
 
 /** Una operación v1 invocada desde el MCP: la persona vale lo mismo que con una key suya en ese workspace. */
 async function delegatedApiAuth(d: NonNullable<ReturnType<typeof delegatedIdentity>>, scope: ApiScope): Promise<ApiAuth> {
+  if (d.real.suspended_at) return { res: apiError(401, 'invalid_key', 'Invalid or revoked API key.') };
   const { owner, workspace } = await resolveWorkspace(d.real);
   const denied = (): ApiAuth => ({ res: apiError(403, 'insufficient_scope', `This connection is missing the "${scope}" scope.`) });
   if (d.pinnedTeamId && workspace.id !== d.pinnedTeamId) return denied();
@@ -198,7 +221,7 @@ export async function createApiKey(
   await db
   // Con MCP se guarda la lista explícita: '*' significa "solo v1" para las keys de siempre.
   const base = scopes === '*' ? '*' : serializeScopes(scopes);
-  const stored = mcp ? `${base === '*' ? API_SCOPES.join(' ') : base} ${MCP_KEY_SCOPE}` : base;
+  const stored = mcp ? `${parseScopes(base).join(' ')} ${MCP_KEY_SCOPE}` : base;
   await db
     .prepare('INSERT INTO api_keys (id, user_id, name, prefix, key_hash, created_by, scopes) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(id, userId, name, key.slice(0, 10), sha256(key), createdBy, stored);

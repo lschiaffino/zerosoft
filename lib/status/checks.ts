@@ -165,14 +165,30 @@ export async function checkEmail(): Promise<CheckResult | null> {
   });
 }
 
+/**
+ * Las líneas de WhatsApp de Inbox y Lines, en resumen y sin identificar ninguna (lib/wa-delivery-delay.ts): cuántas
+ * hay conectadas, cuántas reciben en tandas atrasadas, cuántas necesitan que las vuelvan a vincular (los reinicios
+ * automáticos no alcanzaron) y hace cuánto recibieron el último mensaje en vivo. Degraded abre un incidente interno
+ * (un email) cuando alguna necesita volver a vincularse. Lee solo la base.
+ */
+export async function checkWaDelivery(now = Date.now()): Promise<CheckResult> {
+  return timed(async () => {
+    const { deliveryRows, summarizeDelivery } = await import('@/lib/wa-delivery-delay');
+    const s = summarizeDelivery(await deliveryRows(), now);
+    const detail = `${s.lines} lines; late ${s.late}; relink ${s.relink}; last inbound <1h ${s.inboundUnder1h}, 1-6h ${s.inbound1to6h}, >6h ${s.inboundOver6h}, unknown ${s.inboundUnknown}`;
+    if (s.relink > 0) return { status: 'degraded', error: `${s.relink} WhatsApp line(s) receiving in delayed batches after automatic restarts`, detail };
+    return { status: 'up', detail };
+  });
+}
+
 /** Todos los chequeos del cron, en paralelo. */
 export async function runChecks(): Promise<Record<string, CheckResult>> {
   if (process.env.STATUS_CHECKS_FAKE === '1') {
     const db = await checkDatabase();
     return { web: { status: 'up', ms: 0 }, database: db, whatsapp: { status: 'up', ms: 0 }, email: { status: 'up', ms: 0 } };
   }
-  const [web, database, whatsapp, email] = await Promise.all([checkWeb(), checkDatabase(), checkWhatsapp(), checkEmail()]);
-  const out: Record<string, CheckResult> = { web, database };
+  const [web, database, whatsapp, email, delivery] = await Promise.all([checkWeb(), checkDatabase(), checkWhatsapp(), checkEmail(), checkWaDelivery()]);
+  const out: Record<string, CheckResult> = { web, database, 'whatsapp-delivery': delivery };
   if (whatsapp) out.whatsapp = whatsapp;
   if (email) out.email = email;
   return out;

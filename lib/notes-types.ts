@@ -3,6 +3,7 @@
  */
 import type { DocsBlock } from './docs-types';
 import { databaseTable } from './docs-database';
+import { textRows } from './docs-table-cells';
 
 /** Tope de la subida directa del navegador a Blob en Notes. */
 export const NOTES_MAX_BLOB_UPLOAD = 100 * 1024 * 1024;
@@ -261,7 +262,7 @@ export function blocksToText(blocks: DocsBlock[]): string {
       continue;
     }
     if (b.type === 'table') {
-      for (const row of b.rows ?? []) lines.push(row.join(' · '));
+      for (const row of textRows(b)) lines.push(row.join(' · '));
       continue;
     }
     if (b.type === 'database') {

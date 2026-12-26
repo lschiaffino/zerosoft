@@ -160,7 +160,17 @@
     "crmAdd": "Link to issue",
     "issueLabel": "Issue",
     "issuePlaceholder": "Issue ID, e.g. WEB-12",
-    "issueNotFound": "No issue with that ID in this workspace."
+    "issueNotFound": "No issue with that ID in this workspace.",
+    "replyAll": "Reply in {count, plural, one {# chat} other {# chats}}",
+    "replyTitle": "Reply to every linked Chat conversation",
+    "replyHelp": "Goes out as a team reply in each conversation. Resolved ones reopen so the customer sees it.",
+    "replyDoneHint": "This issue is done. Let the {count, plural, one {customer} other {# customers}} who asked know.",
+    "replyLabel": "Message",
+    "replyDefault": "Good news: what you asked us about is now done. Thanks for letting us know, and reply here if anything still looks off.",
+    "replySend": "Send",
+    "replySent": "Sent to {count, plural, one {# conversation} other {# conversations}}.",
+    "replySkipped": "{count, plural, one {# conversation was} other {# conversations were}} skipped because you can't open {count, plural, one {it} other {them}} in Chat.",
+    "replyError": "Could not send the reply."
   },
   "agents": {
     "tab": "Agents",
@@ -256,6 +266,9 @@
     "slaHelp": "Each open issue with a priority that has an SLA gets a deadline. Subscribers and the assignee are notified when it is at risk and when it is breached.",
     "slaEnable": "Use SLAs in this team",
     "slaNone": "No SLA",
+    "slaBusinessDays": "Count business days only",
+    "slaBusinessDaysHelp": "Saturdays and Sundays don’t count toward the deadline, and a week is 5 business days.",
+    "slaBusinessDaysOn": "Saturdays and Sundays in {zone} don’t count toward the deadline, and a week is 5 business days.",
     "hours": "{count, plural, one {# hour} other {# hours}}",
     "days": "{count, plural, one {# day} other {# days}}",
     "weeks": "{count, plural, one {# week} other {# weeks}}",
@@ -328,6 +341,9 @@
     "triage_owner": "{identifier} is waiting for triage",
     "sla_risk": "The SLA of {identifier} is at risk",
     "sla_breach": "The SLA of {identifier} was breached",
-    "agent_update": "{agent} updated {identifier}"
+    "agent_update": "{agent} updated {identifier}",
+    "due_tomorrow": "{identifier} is due tomorrow",
+    "due_today": "{identifier} is due today",
+    "overdue": "{identifier} is past its due date"
   }
 }

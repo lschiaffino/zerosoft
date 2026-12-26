@@ -6,6 +6,7 @@ import { API_PATH_HEADER, RETURN_PATH_HEADER, signInPath, WORKSPACE_HEADER } fro
 import { authOptions } from './auth';
 import { getUserByEmail, upsertUser, type TeamRow, type UserRow } from './db';
 import { resolveWorkspace, type TeamRole } from './teams';
+import { personalSpaceEnabled } from './personal-space';
 import { appFromPath, ensureWorkspace, getWorkspace, hasAllApps, userCanUseApp, workspaceTeamId, type AppAccess } from './workspace';
 import type { ProductKey } from './products';
 import type { Capability } from './capabilities';
@@ -177,8 +178,10 @@ async function loadCurrentUser(): Promise<SessionUser | null> {
     ssoTeamId = gate.ssoTeamId;
     ownWorkspace = gate.ownWorkspace;
   }
-  if (!real) return null;
-  const { owner, team, workspace, role, apps, caps } = await resolveWorkspace(real, ownWorkspace);
+  // Suspendida (también por la identidad de prueba o el MCP): como sin sesión.
+  if (!real || real.suspended_at) return null;
+  // Espacio personal oculto (lib/personal-space.ts): quien es parte de un workspace cae en él.
+  const { owner, team, workspace, role, apps, caps } = await resolveWorkspace(real, ownWorkspace, { hidePersonal: !(await personalSpaceEnabled()) });
   const expected = await requestHeader(WORKSPACE_HEADER);
   // El workspace ajeno exige dos pasos y esta persona no los tiene: no entra a sus datos.
   if (owner.id !== real.id && workspace?.require_mfa && !mfaEnabled(real)) {
@@ -253,6 +256,7 @@ export const sessionGate = cache(async (): Promise<SessionGate> => {
 });
 
 async function delegatedUser(d: NonNullable<ReturnType<typeof delegatedIdentity>>): Promise<SessionUser | null> {
+  if (d.real.suspended_at) return null;
   const { owner, team, workspace, role, apps, caps } = await resolveWorkspace(d.real);
   // Fijado a un workspace del que ya no es parte: sin acceso, nunca cae al propio.
   if (d.pinnedTeamId && workspace.id !== d.pinnedTeamId) return null;

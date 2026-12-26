@@ -96,6 +96,11 @@ which reports but doesn't block the merge. An entry expires after 21 days
 (`tests/unit/e2e-quarantine.test.ts` fails): by then the cause is fixed and
 the entry removed, or the test is deleted.
 
+To change the look in a spec that walks the five looks, use
+`switchLook(page, look)` from `tests/e2e/helpers/look.ts`, followed by a
+`page.goto`. It leaves the app (about:blank) before the change: a page left
+open reloads itself and aborts the next `goto` (`net::ERR_ABORTED`).
+
 ## Definition of done
 
 A feature is done when a person can use it end to end, not when its tests

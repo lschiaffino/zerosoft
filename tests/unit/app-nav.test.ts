@@ -10,6 +10,7 @@ import {
   HOME_APPS_LIMIT,
   settingsNavItem,
   SWITCHER_PRODUCTS,
+  TRACK_FAVORITES_SLOT,
   type AppProduct,
   type SidebarLabels,
 } from '@/components/app/sidebar-nav';
@@ -186,16 +187,22 @@ describe('sidebar de la app', () => {
     expect(pageExists('/app/chat/widgets')).toBe(true);
   });
 
-  it('Docs, Board y Track cuelgan su lista del sidebar (un solo hueco por producto)', () => {
+  it('Docs, Board y Track cuelgan su lista del sidebar (un solo hueco #side-branch por producto)', () => {
     const branches = (product: AppProduct) =>
       buildNav(product, '/app', labels)
         .flatMap((g) => g.items)
-        .filter((i) => i.branch)
+        .filter((i) => i.branch && !i.branchSlot)
         .map((i) => i.href);
     expect(branches('docs')).toEqual(['/app/docs']);
     expect(branches('board')).toEqual(['/app/board']);
     expect(branches('track')).toEqual(['/app/track/teams']);
     for (const p of PRODUCTS) expect(branches(p).length, p).toBeLessThanOrEqual(1);
+    // Track: los Favoritos en su propio hueco, en una sección antes de "Your teams".
+    const track = buildNav('track', '/app', labels);
+    const favAt = track.findIndex((g) => g.items.some((i) => i.branchSlot === TRACK_FAVORITES_SLOT));
+    const teamsAt = track.findIndex((g) => g.items.some((i) => i.href === '/app/track/teams'));
+    expect(favAt).toBeGreaterThan(-1);
+    expect(favAt).toBe(teamsAt - 1);
     // Y cada uno monta el componente que llena el hueco.
     const layout = (app: string) => readFileSync(join(appDir, 'app', app, 'layout.tsx'), 'utf8');
     expect(layout('board')).toContain('<BoardBranch />');
@@ -244,7 +251,8 @@ describe('base compartida del rediseño', () => {
     // Excepciones con significado propio: el bloque sugerido de Docs (como una barra de cambios)
     // y las citas de WhatsApp en Groups, que copian a WhatsApp.
     // Las citas (blockquote) llevan su filete neutro, y los triángulos CSS usan border-left.
-    const allowed = ['docs-block-outer.is-suggested-block', 'docs-diff-block', 'docs-comment-quote', 'gr-quote', 'wa-bq', 'bp-vote-caret', 'blockquote', 'talk-unfurl', 'track-toggle'];
+    // La línea de destino al arrastrar una columna de una tabla de Docs dura lo que dura el arrastre.
+    const allowed = ['docs-block-outer.is-suggested-block', 'docs-diff-block', 'docs-comment-quote', 'gr-quote', 'wa-bq', 'bp-vote-caret', 'blockquote', 'talk-unfurl', 'track-toggle', 'docs-table .drop-left'];
     const offenders: string[] = [];
     for (const f of readdirSync(dir).filter((n) => n.endsWith('.css'))) {
       readFileSync(join(dir, f), 'utf8').split('\n').forEach((line, i, all) => {

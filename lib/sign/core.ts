@@ -15,6 +15,7 @@ import { randomBytes } from 'crypto';
 import { getDb } from '../db';
 import { appSender, emailAccepted, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail, type SendEmailResult } from '../email';
 import { EMAIL_THREW } from '../email-retry';
+import { abuseFooter } from '../abuse-reports';
 import { createNotification } from '../notifications';
 import { sha256Hex } from '../esign';
 import { deleteSignFiles, readSignFile, storeSignFile } from './files';
@@ -612,15 +613,17 @@ async function deliverResult(
   subjectKey: SignCopyKey,
   lines: string[],
   vars: Record<string, string>,
-  extra: { link?: string; linkLabel?: string; attachment?: { name: string; bytes: Buffer }; key?: string[] } = {},
+  extra: { link?: string; linkLabel?: string; attachment?: { name: string; bytes: Buffer }; key?: string[]; outbound?: boolean } = {},
 ): Promise<SendEmailResult> {
   const locale = signLocale(env.locale);
   const subject = signCopy(locale, subjectKey, vars);
   const paragraphs = lines.map((l) => escapeHtml(l));
   if (extra.link) paragraphs.push(`<a href="${escapeHtml(extra.link)}" style="color:#000000;font-weight:500;">${escapeHtml(extra.linkLabel ?? extra.link)}</a>`);
   paragraphs.push(`<span style="color:#888888;font-size:12px;">${escapeHtml(signCopy(locale, 'legal'))}</span>`);
-  const text = [...lines, ...(extra.link ? [extra.link] : []), '', signCopy(locale, 'legal')].join('\n');
-  const html = renderBrandedHtml({ heading: subject, paragraphs, eyebrow: signCopy(locale, 'eyebrow') });
+  // "Reportar abuso" en el pie (lib/abuse-reports.ts): quien no esperaba el email lo puede decir sin cuenta.
+  const abuse = abuseFooter(locale, { ownerId: env.workspace_id, source: 'sign', ref: env.id });
+  const text = [...lines, ...(extra.link ? [extra.link] : []), '', signCopy(locale, 'legal'), ...(abuse ? ['', abuse.text] : [])].join('\n');
+  const html = renderBrandedHtml({ heading: subject, paragraphs, eyebrow: signCopy(locale, 'eyebrow'), note: abuse?.html ?? null });
   return sendEmail({
     to,
     from: appSender(),
@@ -630,6 +633,8 @@ async function deliverResult(
     attachments: extra.attachment ? [{ filename: extra.attachment.name, content: extra.attachment.bytes.toString('base64'), contentType: 'application/pdf', encoding: 'base64' }] : undefined,
     // Con clave: el mismo email reintentado (tras un corte por tiempo) no sale dos veces.
     ...(extra.key ? { idempotencyKey: emailContentKey('sign', extra.key, { from: appSender(), to, subject, text, html }) } : {}),
+    // Invitaciones y recordatorios: los límites de email a personas de afuera (lib/outbound-guard.ts).
+    ...(extra.outbound ? { outbound: { ownerId: env.workspace_id, source: 'sign', docKey: env.document_hash ?? env.template_id ?? env.id, detect: true } } : {}),
   }).catch(() => EMAIL_THREW);
 }
 
@@ -686,6 +691,7 @@ export async function notifyRecipient(env: EnvelopeRow, r: RecipientRow, kind: '
     link,
     linkLabel: signCopy(locale, 'open'),
     key,
+    outbound: true,
   });
   // Un 409 de Resend con la misma clave: ya la tenía (salió, aunque la respuesta se haya perdido).
   if (!emailAccepted(res)) {
@@ -744,11 +750,24 @@ export async function notifyActive(env: EnvelopeRow): Promise<number> {
   return failed;
 }
 
+/**
+ * Antes de mandar invitaciones o recordatorios: el workspace puede mandarle email a esta gente hoy
+ * (lib/outbound-guard.ts). Si no, el error claro ahora y no una invitación que no sale.
+ */
+export async function assertOutbound(env: Pick<EnvelopeRow, 'workspace_id'>, to: Array<Pick<RecipientRow, 'email'>>): Promise<void> {
+  const { countExternal, outboundStanding } = await import('../outbound-guard');
+  const standing = await outboundStanding(env.workspace_id);
+  if (standing.blocked) throw new SignError('outbound_paused', 403);
+  if (!Number.isFinite(standing.remaining)) return;
+  if ((await countExternal(env.workspace_id, to.map((r) => r.email))) > standing.remaining) throw new SignError('outbound_cap', 429, { cap: standing.cap });
+}
+
 export async function sendEnvelope(actor: SignActor, id: string): Promise<EnvelopeRow> {
   const { env, recipients } = await requireManage(actor, id);
   assertEditable(env);
   const problems = sendProblems(env, recipients, await listFields(env.id));
   if (problems.length) throw new SignError('not_ready', 400, { problems });
+  await assertOutbound(env, activeRecipients(recipients, env.signing_order));
   const ts = nowIso();
   const expires = new Date(Date.now() + env.expires_days * 86_400_000).toISOString();
   const res = await getDb().prepare("UPDATE sign_envelopes SET status = 'sent', sent_at = ?, expires_at = ?, updated_at = ? WHERE id = ? AND status = 'draft'").run(ts, expires, ts, env.id);
@@ -849,6 +868,7 @@ export async function remindEnvelope(actor: SignActor, id: string, opts: { recip
   if (env.status !== 'sent') throw new SignError('invalid_state', 409);
   const targets = activeRecipients(recipients, env.signing_order).filter((r) => !opts.recipientId || r.id === opts.recipientId);
   if (!targets.length) throw new SignError('not_found', 404);
+  await assertOutbound(env, targets);
   let sent = 0;
   for (const r of targets) if (emailAccepted(await notifyRecipient(env, r, r.notified_at ? 'reminder' : 'invite', { rotate: opts.rotate }))) sent++;
   if (opts.rotate) await addEvent(env.id, 'link_revoked', { actorId: actor.person, detail: { recipients: targets.map((r) => r.id) } });

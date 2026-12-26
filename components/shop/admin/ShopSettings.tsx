@@ -100,7 +100,7 @@ function StoreTab({ store, storeUrl, canAdmin, feedUrl }: { store: StoreDto; sto
       </label>
       <label className="ui-field">
         <span className="label">{t('settings.handle')}</span>
-        <input className="input data" required disabled={!canAdmin} pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" value={handle} onChange={(e) => setHandle(e.target.value.toLowerCase())} />
+        <input className="input data" required disabled={!canAdmin} pattern="[a-z0-9][a-z0-9\-]{1,38}[a-z0-9]" value={handle} onChange={(e) => setHandle(e.target.value.toLowerCase())} />
         <span className="ui-help">{t('settings.handleHelp', { url })}</span>
       </label>
       <div className="ui-fields-2">
@@ -416,11 +416,18 @@ function PaymentsTab({ initial, store }: { initial: PaymentsView; store: StoreDt
   );
 }
 
+/** "a, b,, c" → ["a", "b", "c"], sin repetidos. */
+function splitList(text: string, sep: RegExp): string[] {
+  return [...new Set(text.split(sep).map((s) => s.trim()).filter(Boolean))];
+}
+
 function ShippingTab({ initial, currency }: { initial: ShippingRate[]; currency: string }) {
   const t = useTranslations('shop');
   const money = useMoney(currency);
   const { run, busy, toast } = useSaver();
-  const [rates, setRates] = useState(initial.map((r) => ({ ...r, countriesText: r.countries.join(', ') })));
+  const [rates, setRates] = useState(
+    initial.map((r) => ({ ...r, countriesText: r.countries.join(', '), regionsText: (r.regions ?? []).join(', '), postalText: (r.postalCodes ?? []).join(', ') })),
+  );
   const set = (i: number, patch: Partial<(typeof rates)[number]>) => setRates((cur) => cur.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -435,6 +442,8 @@ function ShippingTab({ initial, currency }: { initial: ShippingRate[]; currency:
         minWeightG: r.kind === 'weight' ? r.minWeightG : null,
         maxWeightG: r.kind === 'weight' ? r.maxWeightG : null,
         freeOverCents: r.freeOverCents,
+        regions: r.kind === 'pickup' ? [] : splitList(r.regionsText, /[,;\n]+/),
+        postalCodes: r.kind === 'pickup' ? [] : splitList(r.postalText, /[,;\s]+/),
       })),
     });
   };
@@ -493,6 +502,20 @@ function ShippingTab({ initial, currency }: { initial: ShippingRate[]; currency:
             <input className="input data" value={r.countriesText} placeholder={r.kind === 'pickup' ? 'AR' : 'AR, UY, CL'} onChange={(e) => set(i, { countriesText: e.target.value })} />
             <span className="ui-help">{r.kind === 'pickup' ? t('settings.pickupCountryHelp') : t('settings.countriesHelp')}</span>
           </label>
+          {r.kind !== 'pickup' && (
+            <div className="ui-fields-2">
+              <label className="ui-field">
+                <span className="label">{t('settings.zoneRegions')}</span>
+                <input className="input" data-testid="shop-rate-regions" value={r.regionsText} placeholder={t('settings.zoneRegionsPh')} onChange={(e) => set(i, { regionsText: e.target.value })} />
+                <span className="ui-help">{t('settings.zoneRegionsHelp')}</span>
+              </label>
+              <label className="ui-field">
+                <span className="label">{t('settings.zonePostal')}</span>
+                <input className="input data" data-testid="shop-rate-postal" value={r.postalText} placeholder="1000-1499, C14, B1*" onChange={(e) => set(i, { postalText: e.target.value })} />
+                <span className="ui-help">{t('settings.zonePostalHelp')}</span>
+              </label>
+            </div>
+          )}
           <p className="ui-help">
             {money(r.priceCents)}
             {r.freeOverCents != null ? ` · ${t('settings.freeFrom', { amount: money(r.freeOverCents) })}` : ''}
@@ -506,11 +529,12 @@ function ShippingTab({ initial, currency }: { initial: ShippingRate[]; currency:
         <button
           type="button"
           className="btn btn-secondary"
-          onClick={() => setRates([...rates, { id: '', name: '', kind: 'flat', note: '', countries: [], countriesText: '', priceCents: 0, minWeightG: null, maxWeightG: null, freeOverCents: null }])}
+          data-testid="shop-add-rate"
+          onClick={() => setRates([...rates, { id: '', name: '', kind: 'flat', note: '', countries: [], countriesText: '', regionsText: '', postalText: '', priceCents: 0, minWeightG: null, maxWeightG: null, freeOverCents: null }])}
         >
           {t('settings.addRate')}
         </button>
-        <button type="submit" className="btn btn-primary" aria-busy={busy} disabled={busy}>
+        <button type="submit" className="btn btn-primary" data-testid="shop-save-shipping" aria-busy={busy} disabled={busy}>
           {t('common.save')}
         </button>
       </div>

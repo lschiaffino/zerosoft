@@ -26,9 +26,12 @@ describe('acciones de Inbox en la conversación de WhatsApp', () => {
 
   it('la cabecera ofrece cada acción en el menú y los íconos', () => {
     const src = readFileSync('components/inbox/wa/WaConversation.tsx', 'utf8');
-    for (const a of ['snooze', 'followUp', 'move', 'unread', 'pin', 'aiDraft', 'mute8h', 'muteWeek', 'unmute', 'clearFollowUp', 'unsnooze', 'delete']) {
+    for (const a of ['snooze', 'followUp', 'move', 'unread', 'pin', 'aiDraft', 'unmute', 'clearFollowUp', 'unsnooze', 'delete']) {
       expect(src, a).toContain(`onAction('${a}')`);
     }
+    // Silenciar abre el cuadro de duración (como Lines), que termina en mute8h, muteWeek o muteAlways.
+    expect(src).toContain('<MuteDialog');
+    expect(src).toContain("onAction(choice === '8h' ? 'mute8h' : choice === 'week' ? 'muteWeek' : 'muteAlways')");
     expect(src).toContain("onAction(thread.done ? 'undone' : 'done')");
     expect(src).toContain('onRename');
   });

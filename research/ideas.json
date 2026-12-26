@@ -1634,7 +1634,9 @@
     "title": "Chat: Create or link a Track issue from a conversation and reply to all when it ships",
     "description": "Intercom has back-office and tracker tickets: one ticket groups many conversations and a note can be posted to all of them at once (https://www.intercom.com/help/en/articles/6436600-tickets-explained, https://intercom.com/help/en/articles/8300306-how-to-manage-tracker-tickets). Track is in the same suite but a human agent cannot file a bug from the conversation (only the AI agent can, with track_create_issue). First scope: 'Create issue' and 'Link issue' in the conversation panel with the title prefilled from the last visitor message and a transcript link, a linked-conversations list on the issue, and when the issue moves to Done a one-click reply to every linked open conversation.",
     "product": "chat",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-15-0822-track-reply-linked-chats"
   },
   {
     "title": "Chat: Report bot deflection, tags, busiest hours and SLA compliance",
@@ -2247,7 +2249,8 @@
     "title": "Docs: Server-render block content so the editor does not shift on load",
     "description": "DocsBlockEditor.tsx:97-107 writes el.innerHTML = block.content in a useLayoutEffect, so the server HTML has empty contentEditable blocks and the text only appears after hydration. Measured on a 60-block page with 4x CPU and 4G: LCP 1.85 s (other pages are around 0.9 s) and CLS 0.215. Five blocks grow from 34 to 90 px at about 2 s. The Docs tree that is portaled into #side-branch adds 0.048 more. Notion opens pages with their text already painted. First scope: render the first pass with dangerouslySetInnerHTML (keeping the anti-clobber effect for later changes) and reserve the height of #side-branch.\n\nPriority: high. Effort: S.",
     "product": "docs",
-    "kind": "bug"
+    "kind": "bug",
+    "status": "done"
   },
   {
     "title": "Notes: Use server data as initial state and stop loading 500 full notes",
@@ -2504,7 +2507,10 @@
     "title": "Track: Notify and create issues from Microsoft Teams channels",
     "description": "Linear for Microsoft Teams lets people mention @Linear in a channel to create work and get issue notifications (https://linear-web.pages.dev/changelog/2026-04-16-linear-for-microsoft-teams). Track only reaches Teams through Flow, and the Slack integration (lib/track-slack.ts) has no Teams equivalent. Teams are common in small companies that already pay for Microsoft 365. First scope: an incoming webhook per project for activity notices to a Teams channel, then a bot command to create an issue from a message.",
     "product": "track",
-    "kind": "idea"
+    "kind": "idea",
+    "parity": "msteams",
+    "status": "done",
+    "changelog": "2026-12-14-1509-track-msteams"
   },
   {
     "title": "Track: Add team documents pinned to each project page",
@@ -3118,7 +3124,9 @@
     "description": "HubSpot: Active and static lists (now called segments) for contacts, companies, deals and custom objects (https://knowledge.hubspot.com/segments/create-active-or-static-lists). Today: crm_list_members references contacts only (lib/schema/baseline.ts:227-231); lib/crm.ts:2832-3040. HubSpot segments exist for contacts, companies and deals; account-based teams keep company lists. First scope: an entity on the list (the column exists) honoured by members, dynamic filters and the list page, for companies and deals.",
     "product": "crm",
     "kind": "idea",
-    "parity": "contact-lists"
+    "parity": "contact-lists",
+    "status": "done",
+    "changelog": "2026-12-15-1439-crm-company-deal-lists"
   },
   {
     "title": "CRM: Stop a second contact with the same email from being created",
@@ -3258,7 +3266,9 @@
     "description": "HubSpot: Account audit logs list who exported, deleted, imported or changed settings, with an export history page (https://knowledge.hubspot.com/account-management/view-and-export-account-activity-history). Today: lib/crm.ts:433 property events; lib/crm-trash.ts; no CRM audit module among lib/*-audit.ts (board, chat, docs, groups, track). When data leaves or disappears an admin needs to know who did it. First scope: a CRM audit table and page (admins only) with exports, imports, bulk edits and deletes, merges, permission and pipeline changes, with who and when, never the record contents.",
     "product": "crm",
     "kind": "idea",
-    "parity": "audit-log"
+    "parity": "audit-log",
+    "status": "done",
+    "changelog": "2026-12-20-0000-crm-audit-record-edits"
   },
   {
     "title": "CRM API: search with filters, batch endpoints, and endpoints for properties and owners",
@@ -3470,7 +3480,9 @@
     "title": "Board: Lock elements so a template or frame cannot be moved by accident",
     "description": "Excalidraw has Lock (Cmd+Shift+L) for selected elements (https://github.com/excalidraw/excalidraw/releases). Board has locks only for private mode and read-only views (components/board/BoardEditor.tsx), and starter templates in lib/board-templates.ts are fully movable, so someone dragging a column header during a retro breaks the layout for everyone. First scope: surface the lock action in the context menu and shortcut sheet and lock the frames of the starter templates by default.",
     "product": "board",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-24-1711-board-template-locks"
   },
   {
     "title": "Board: Export a board or a selection as SVG with the scene embedded",
@@ -3633,7 +3645,9 @@
     "title": "Docs: Resize table column widths and wrap long cell text",
     "description": "Notion simple tables let you drag a column border to resize it and toggle text wrap (https://www.notion.com/help/tables). Our table cells are single-line inputs in components/docs/DocsTableBlock.tsx with equal widths, so a sentence in a cell is cut off and never shows in full. Wiki tables with a notes column are common in small-team docs. First scope: a drag handle on the column border storing widths in a col_widths array on the block, and cells that render as auto-growing textareas.\n\nPriority: medium. Effort: S. Compared with Notion.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-20-0230-docs-table-wrap-resize-paste"
   },
   {
     "title": "Docs: Merge and split cells in simple tables",
@@ -3663,7 +3677,9 @@
     "title": "Docs: Paste spreadsheet cells into a table and fill the grid",
     "description": "Notion fills a table when you paste tab-separated cells from Google Sheets or Excel (https://www.notion.com/help/tables). In Docs, pasting into a table cell input in components/docs/DocsTableBlock.tsx inserts the whole clipboard text into that one cell, joining tabs and lines. A small team copying a range from a spreadsheet would expect a grid. First scope: onPaste in a cell parses TSV and writes it from the active cell, growing rows and columns up to the 200 by 20 limits.\n\nPriority: medium. Effort: S. Compared with Notion.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-20-0230-docs-table-wrap-resize-paste"
   },
   {
     "title": "Fleet: Show review state on each pull request",
@@ -3796,6 +3812,14 @@
     "changelog": "2026-10-25-groups-platform"
   },
   {
+    "title": "Lines and Inbox: Copy a link to a chat",
+    "description": "Front and Missive let you copy a link to a conversation to share it with a teammate or paste it in a task. Lines had Open in new window but no way to copy the chat's address, and Inbox neither. First scope: Copy link to chat in the right-click menu and in the menu of the open chat, in both apps, with the language of the screen; access is still checked when the link opens.",
+    "product": "groups",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-20-0040-copy-chat-link"
+  },
+  {
     "title": "Hiring: Put a job on hold without closing it",
     "description": "Workable lets a recruiter put a job on hold, which pauses it on the careers page and in sourcing while keeping the pipeline and the hiring team (https://help.workable.com/hc/en-us/articles/115012760388). Today a job is draft, published, closed or archived (JOB_STATUSES in lib/hiring/types.ts), so pausing a search means closing it and losing the open state of its applications. A small team often freezes a hire for a month and wants candidates to keep their place. First scope: an on_hold status that hides the job from the careers page and the feed, keeps the pipeline editable, and shows a badge in the jobs list.",
     "product": "hiring",
@@ -3899,7 +3923,9 @@
     "title": "Notes: Choose a default notebook for new notes and clips",
     "description": "Evernote lets you set a default notebook so every new note, email-to-note and web clip lands there unless you pick another (https://help.evernote.com/hc/en-us/articles/209005247). Our new notes go to the notebook currently open or to none, and the clip page and inbound email have no per-person default (lib/notes-prefs.ts has no default notebook, components/notes/NotesClipForm.tsx). People who capture from many places end up with a pile of unfiled notes they have to sort by hand. First scope: a 'Default notebook' setting in Notes settings, used by new notes made with no notebook open, by the clip page and by the inbound email address, with a move action when the notebook is deleted.\n\nPriority: medium. Effort: S. Compared with Evernote.",
     "product": "notes",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-21-1712-notes-default-notebook"
   },
   {
     "title": "Notes: Present a note as full-screen slides split by headings",
@@ -3930,48 +3956,529 @@
     "description": "Orca keeps each workspace alive so you keep talking to the same agent, in chat or in the terminal (https://orca.dev/docs). Conductor does the same per workspace (https://conductor.build). Today a Crew task is one prompt in one VM: when it ends you can only open the PR, and fixing what the agent got wrong means starting a new task from scratch (components/crew/CrewTask.tsx, lib/crew/core.ts createTask). A small team reviews the diff and almost always has a second request, so this is the next thing they ask for. First scope: a follow-up box on a finished task that starts a new run on the same branch, from the previous result, with the earlier prompt and the new one together.",
     "product": "crew",
     "kind": "idea",
-    "parity": "follow-up"
+    "parity": "follow-up",
+    "status": "done",
+    "changelog": "2026-12-14-2256-crew-follow-ups"
   },
   {
     "title": "Crew: Leave notes on diff lines and send them back to the agent",
     "description": "Orca lets you comment on lines of the agent's diff and sends those notes back to the agent as its next request (https://orca.dev/docs). Our Changes tab shows the diff file by file with line numbers but is read only (components/crew/DiffView.tsx). Without notes, a reviewer has to retype which file and line each correction is about. First scope: click a line number to write a note, list the notes in a panel, and a button that builds a follow-up prompt from them (path, line, text). It depends on follow-up prompts on the same branch.",
     "product": "crew",
     "kind": "idea",
-    "parity": "diff-notes"
+    "parity": "diff-notes",
+    "status": "done",
+    "changelog": "2026-12-17-2246-crew-diff-notes"
   },
   {
     "title": "Crew: Send failing checks and review comments from the PR back to the agent",
     "description": "Orca can feed failing CI checks and pull request review comments back to the agent so it fixes them (https://orca.dev/docs). Cursor background agents also keep working on the branch after the PR opens (https://docs.cursor.com/background-agent). Crew opens the PR and stops there: nothing reads the checks or the comments afterwards (lib/crew/core.ts openTaskPr, lib/crew/github.ts). The PR is where a small team finds out what is wrong, so the loop stays open by hand. First scope: on a task with a PR, a button that reads the failing check names with their log tail and the unresolved review comments through the GitHub API and starts a follow-up task with them in the prompt.",
     "product": "crew",
     "kind": "idea",
-    "parity": "ci-feedback"
+    "parity": "ci-feedback",
+    "status": "done",
+    "changelog": "2026-12-18-2240-crew-pr-feedback"
   },
   {
     "title": "Crew: Start a task from a GitHub issue or a Track issue",
     "description": "Orca starts a workspace from a GitHub or Linear issue, with the issue text as the first prompt (https://orca.dev/docs). In Crew the new task dialog only has a free text prompt and a repository (components/crew/CrewHome.tsx), so people copy the issue by hand and the PR does not link back to it. For a team that already tracks work in Track or GitHub issues this is the natural way in. First scope: an issue picker in the dialog that fills the title and prompt, and a closing reference to the issue in the PR body written by openTaskPr in lib/crew/core.ts.",
     "product": "crew",
     "kind": "idea",
-    "parity": "issues"
+    "parity": "issues",
+    "status": "done",
+    "changelog": "2026-12-20-2310-crew-github-issues"
   },
   {
     "title": "Crew: Notify the person when a task finishes or fails",
     "description": "Orca marks the workspaces that need you and notifies you, including from its phone app (https://orca.dev/docs). Crew tasks can run for up to 30 minutes, and the only way to know one ended is to keep the list open (components/crew/CrewHome.tsx polls it; nothing in lib/crew sends a notification). Someone running several tasks at once should be able to leave and come back when something is ready. First scope: an in-app notification and an optional email when a task of yours ends, with its status and a link, sent once per task from settleTask in lib/crew/core.ts.",
     "product": "crew",
     "kind": "idea",
-    "parity": "needs-you"
+    "parity": "needs-you",
+    "status": "done",
+    "changelog": "2026-12-19-2234-crew-task-notices"
   },
   {
     "title": "Crew: Draft the commit message and PR description from the diff",
     "description": "Orca drafts the commit message and the pull request description from the changes (https://orca.dev/docs). Crew builds the PR from the task title and the raw prompt, plus a line saying which agent made it (openTaskPr in lib/crew/core.ts), so the description says what was asked and not what changed. A reviewer on a small team reads that description first, so a vague one costs them time. First scope: when the agent finishes, ask the model for a one line summary and a short list of what changed from the stored patch, show it editable before Open pull request, and fall back to today's text if it fails.",
     "product": "crew",
     "kind": "idea",
-    "parity": "commit-message"
+    "parity": "commit-message",
+    "status": "done",
+    "changelog": "2026-12-21-2242-crew-pr-text"
   },
   {
     "title": "Crew: Show agent usage and VM minutes for each task",
     "description": "Orca shows the usage and limits of each agent account so you know what a run costs (https://orca.dev/docs), and Cursor lists background agent usage per run (https://docs.cursor.com/background-agent). Crew stores when a task started and finished but not the tokens the agent used or the VM time, and the model key is set once on the server (lib/crew/runner.ts, lib/crew/types.ts LIMITS). Whoever pays for the key cannot tell which tasks are expensive. First scope: record the minutes of VM time and the tokens the agent reports at the end, show them on the task and the list, and a monthly total per person in Crew settings.",
     "product": "crew",
     "kind": "idea",
-    "parity": "usage"
+    "parity": "usage",
+    "status": "done",
+    "changelog": "2026-12-18-0648-crew-spend-limit"
+  },
+  {
+    "title": "CRM: Stop sequences and flag the contact when an email bounces",
+    "description": "HubSpot unenrolls a contact from sequences when an email bounces and keeps a bounced flag on the address, with an Unbounce button when it is confirmed valid (https://knowledge.hubspot.com/marketing-email/send-emails-to-contacts-who-previously-bounced). Our mailbox sync in lib/crm-email-sync.ts dropped delivery failure notices, so a sequence kept writing to a dead address. A bounce hurts the sender reputation of a small team that has one shared domain. First scope: recognize hard bounces and take the contact out of its sequences (done); next, a Bounced flag on the contact and a list filter.",
+    "product": "crm",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-15-1230-crm-sequence-bounce-exit"
+  },
+  {
+    "title": "CRM: Find duplicate contacts by name, phone and company, with a Reject action",
+    "description": "HubSpot compares first and last name, email, phone, zip code and company name to suggest duplicates, and lets you reject a false match so it never shows again, with a 14 day rollback (https://knowledge.hubspot.com/records/manage-duplicate-records). Our Duplicates view (components/crm/DuplicatesPanel.tsx, lib/crm-contact-email.ts) only groups contacts with the same email, and the email rule already blocks new ones, so it is almost always empty. People who import from several sources end up with the same person under two emails. First scope: match on normalized phone, or on same full name plus company, show the reason for each pair, and store rejected pairs.",
+    "product": "crm",
+    "kind": "idea"
+  },
+  {
+    "title": "CRM: Show the days a deal has spent in its current stage on the card and table",
+    "description": "Pipedrive shows a stale indicator on deal cards and HubSpot exposes Time in current stage as a property, so reps see which deals stopped moving (https://support.pipedrive.com/en/article/deal-rotting). We already store every stage entry in crm_deal_stage_history (lib/crm-stage-history.ts) but only the dashboards use it; the board in components/crm/DealsBoard.tsx and the table show no age. A small team with 30 open deals needs to see stuck ones without opening a report. First scope: a days-in-stage label on the card and a sortable column in the table.",
+    "product": "crm",
+    "kind": "idea"
+  },
+  {
+    "title": "CRM: Add keyboard shortcuts on record pages and lists",
+    "description": "Pipedrive lets you press N for a note, T for a task, C for a call log and ? to list every shortcut (https://support.pipedrive.com/en/article/keyboard-shortcuts). Our CRM only has Cmd+K and Esc (components/crm has no shortcut handler), so logging a note after a call takes several clicks. Reps who work through a list of contacts benefit most. First scope: N, T and E on a record page, J and K to move through a list, and a ? overlay, off while typing in a field.",
+    "product": "crm",
+    "kind": "idea"
+  },
+  {
+    "title": "CRM: Add a Recently viewed list on the CRM home and in Cmd+K",
+    "description": "HubSpot lists the records you opened lately on the home page and at the top of its search (https://knowledge.hubspot.com/get-started/hubspot-home). The CRM here has no recent-records memory: Cmd+K starts empty (lib/cmdk-context.ts) and the CRM landing page lists nothing by recency. Going back to the deal you were just on is the most common move on a call. First scope: store the last 20 records opened per person and show them as the default Cmd+K suggestions.",
+    "product": "crm",
+    "kind": "idea"
+  },
+  {
+    "title": "CRM: Let people mark an email address as bounced and restore it",
+    "description": "HubSpot keeps the bounce on the email address and offers an Unbounce action once the address is confirmed correct, and a contact property with the hard bounce reason to build lists (https://www.hubspot.com/product-updates/unbounce-contacts). We now stop sequences on a bounce but keep no flag, so the same address can be enrolled again. First scope: a bounced state with its reason on the contact, enrollment blocked while it is set, an Unbounce action with a confirmation, and it clears when the email changes.",
+    "product": "crm",
+    "kind": "idea"
+  },
+  {
+    "title": "Track: Review a linked pull request from the issue",
+    "description": "Linear Diffs lets people review a pull request without leaving Linear: the diff, line comments and approve or request changes (https://linear.app/changelog). Track links pull requests to issues and moves their status, but the review itself happened on GitHub. First scope: a Review changes button on each linked pull request that opens the diff file by file with its existing reviews and line comments, line comments of your own, and one review (comment, approve or request changes) sent to GitHub under your name with the GitHub account connected in Fleet.\n\nPriority: medium. Effort: M. Compared with Linear.",
+    "product": "track",
+    "kind": "idea",
+    "parity": "code-review-diffs",
+    "status": "done",
+    "changelog": "2026-12-16-0059-track-pr-review"
+  },
+  {
+    "title": "Track: Reply to and resolve review threads, and suggest changes, from the issue",
+    "description": "The pull request review in Track shows existing line comments read-only. Linear Diffs and GitHub let reviewers reply in a thread, resolve it, and propose a suggested change the author applies in one click. First scope: reply and resolve on existing threads (GitHub review comment replies and the resolveReviewThread GraphQL mutation), a suggestion block in line comments, and a split view toggle.\n\nPriority: medium. Effort: M. Compared with Linear.",
+    "product": "track",
+    "kind": "idea",
+    "parity": "code-review-diffs",
+    "status": "done",
+    "changelog": "2026-12-16-1100-track-pr-review-threads"
+  },
+  {
+    "title": "Track: Split view, syntax highlighting and a review queue for pull requests",
+    "description": "The pull request review in Track (Diffs) shows a unified diff without highlighting, and each pull request is reviewed from its own issue. Linear Diffs has a split view, syntax highlighting, merging from the tracker and a queue of pull requests waiting for your review. The unified/split toggle shipped (2026-12-16-1700-track-pr-split-view) and syntax highlighting for common languages (2026-12-16-2222-track-pr-syntax). Next scope: a My reviews view listing linked pull requests that request your review (shipped as the Reviews tab in My issues, 2026-12-17-1426-track-my-reviews). Pull requests not linked to any issue show up below the issues in that tab (2026-12-18-0104-track-review-queue).\n\nPriority: medium. Effort: M. Compared with Linear.",
+    "product": "track",
+    "kind": "idea",
+    "parity": "code-review-diffs",
+    "status": "done",
+    "changelog": "2026-12-18-0104-track-review-queue"
+  },
+  {
+    "title": "Track: Commit a suggested change from the pull request review",
+    "description": "GitHub lets the reviewer or author commit a suggested change from the conversation (https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/incorporating-feedback-in-your-pull-request). Track showed suggestions in its review but applying one meant going to GitHub. First scope: a Commit suggestion button on a comment with one suggestion, confirmed, that commits the change to the pull request branch with the GitHub account in Fleet, only at the reviewed head, and resolves the thread.\n\nPriority: medium. Effort: S. Compared with Linear and GitHub.",
+    "product": "track",
+    "kind": "idea",
+    "parity": "code-review-diffs",
+    "status": "done",
+    "changelog": "2026-12-17-1342-track-pr-apply-suggestion"
+  },
+  {
+    "title": "Track: Commit several suggestions in one commit from the pull request review",
+    "description": "GitHub lets you add suggestions to a batch and commit them together (https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/incorporating-feedback-in-your-pull-request#applying-suggested-changes). Track committed one suggestion per commit, so a review with five small suggestions left five commits on the branch. First scope: Add to batch on each suggestion, a batch bar with the count and Commit suggestions, one commit across files through the git data API (tree, commit, ref update without force) keeping each file's mode, only at the reviewed head, rejecting overlapping lines, and resolving every thread.\n\nPriority: medium. Effort: S. Compared with Linear and GitHub.",
+    "product": "track",
+    "kind": "idea",
+    "parity": "code-review-diffs",
+    "status": "done",
+    "changelog": "2026-12-17-1915-track-pr-batch-suggestions"
+  },
+  {
+    "title": "Inbox: Automatic reply when you are away (out of office)",
+    "description": "Gmail and Outlook have a vacation responder (https://support.google.com/mail/answer/25922) and Front and Missive offer auto-replies, but Inbox had no way to answer while you are away, so people had to set it up in Gmail and lose track of it. First scope: per email account in Settings, a message and optional first and last day; the Inbox cron replies once in the thread to each person who writes (again only after 4 days), never to newsletters, automated emails (Auto-Submitted, Precedence bulk), no-reply addresses, blocked senders or spam; the reply goes only to the sender with Auto-Submitted: auto-replied, the thread stays in To reply, and a notice above the list says it is on with Turn off.",
+    "product": "inbox",
+    "kind": "idea",
+    "parity": "away-reply",
+    "status": "done",
+    "changelog": "2026-12-16-1633-inbox-away-reply"
+  },
+  {
+    "title": "Inbox: A Drafts view for chats and emails with unsent text",
+    "description": "Superhuman and Gmail have a Drafts list (https://help.superhuman.com). Inbox saves a draft per thread (and Auto Drafts now leaves AI reply drafts), but there was no place to see them all: a draft in an archived or snoozed thread was easy to forget. First scope: a Drafts view in the sidebar and the phone view menu, listing every thread with a non-empty draft in any channel and state; sending or clearing the draft takes it out.",
+    "product": "inbox",
+    "kind": "idea",
+    "parity": "drafts-view",
+    "status": "done",
+    "changelog": "2026-12-16-1733-inbox-drafts-view"
+  },
+  {
+    "title": "Design: Add numeric X, Y, size and rotation fields to Position",
+    "description": "Canva's Position panel lets you type exact values for the selected element. Design only had drag handles and 1 px arrow nudges, so placing two logos at the same offset or sizing to 1200 px was guesswork (components/design/Toolbar.tsx). A small team making social posts needs repeatable placement. First scope: X, Y, width, height and rotation fields with a keep proportions switch in the Position popover.",
+    "product": "design",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-17-1230-design-position-fields"
+  },
+  {
+    "title": "Design: Copy style from one element and paste it onto others",
+    "description": "Canva has a Copy style button in the toolbar that copies an element's look (https://www.canva.com/help/copy-style/), plus Cmd+Alt+C and Cmd+Alt+V for text. Design has copy, paste and duplicate of whole elements (components/design/useEditor.ts) but no way to move only the fill, stroke, font or shadow to another element. Restyling ten headings to match one is repetitive for a small team. First scope: a Copy style and Paste style pair in the toolbar and the shortcuts, applying the shared properties of the same element type.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Add gradient fills for shapes and page backgrounds",
+    "description": "Canva lets you switch a color from Solid to Gradient on shapes and backgrounds (https://www.canva.com/help/creating-using-gradients/), with several color stops. Design fills are a single hex color (ShapeEl.fill and DesignPage.background.color in lib/design-model.ts), so a hero banner needs a stock image. Gradients are the cheapest way to make a flat post look finished. First scope: two stops and an angle, rendered in the SVG stage, the public view and the PNG, JPG and PDF exports.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Add alt text and a decorative flag to images and shapes",
+    "description": "Canva lets you set alternative text of up to 250 characters, or mark an element as decorative, and carries it into PDF, HTML and share links (https://www.canva.com/help/using-alt-text/). Design images have no description field in lib/design-model.ts, so the public view at components/design/DesignPublicView.tsx renders them without text for screen readers. Teams that publish designs publicly need this for accessibility. First scope: an alt text field in the toolbar for images, written to the public view and the exported PDF.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Add presenter notes to each page",
+    "description": "Canva keeps notes per page that show in Presenter View, and they can be written by hand or generated (https://www.canva.com/design-school/resources/remote-control-notes). Design has Present mode (components/design/Present.tsx) with page counter and arrows but no place for speaker notes. A founder presenting a deck from Design has to keep a second document open. First scope: a notes field per page stored in the design JSON and a notes strip in the presentation view, visible only to editors.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Add a QR code element that points to a URL",
+    "description": "Canva has a QR code app that inserts a code for a link into the design. Design has shapes, icons, text and images but no generated code element (lib/design-factories.ts), so a flyer needs a QR made elsewhere and uploaded. Small teams print flyers, menus and event posters all the time. First scope: a QR element with a URL field, foreground and background colors, rendered as vector paths so it exports sharp in PNG, SVG and PDF.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Show the colors already used in a design in every color picker",
+    "description": "Canva shows the colors already used in the design at the top of the color picker, so you can reuse them in one click. In Design the color field (components/design/ui.tsx) offers the brand kit colors and a native picker, so matching a color used on another page means retyping the hex. First scope: a Document colors row in every color popover, built from the fills, strokes, text colors and backgrounds on all pages, sorted by use.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Fleet: Show labels on each pull request and filter by them",
+    "description": "GitHub shows the labels of every pull request and lets you filter the list by label (https://docs.github.com/en/issues/using-labels-and-milestones-to-track-work/managing-labels). Fleet reads title, author, branch and checks in PULLS_QUERY (lib/fleet/github.ts) and has no label data, so 'needs-review' or 'blocked' cannot be seen on /app/fleet/prs. First scope: add labels(first: 5) { nodes { name color } } to the query, store the names in the item data, show them as small tags in components/fleet/FleetPrs.tsx and add a label filter next to the checks filter.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
+  },
+  {
+    "title": "Fleet: Filter pull requests by author and show only mine",
+    "description": "GitHub's pull request list filters by author and has the shortcuts 'author:@me' and 'review-requested:@me' (https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests). Fleet's filters in components/fleet/FleetPrs.tsx are checks, repo and free text, so with several accounts connected you cannot narrow the list to your own pull requests or to a teammate's. First scope: an author select built from the logins on the board, remembered per person, plus a 'Mine' option that matches the logins of the connected GitHub accounts.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
+  },
+  {
+    "title": "Fleet: List pull requests that ask you for a review",
+    "description": "GitHub has a 'Review requests' view and the search qualifier review-requested:@me (https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests), and the GraphQL PullRequest object exposes reviewRequests (https://docs.github.com/en/graphql/reference/objects#pullrequest). Fleet shows every open pull request equally and does not read reviewers (lib/fleet/github.ts), so a small team cannot see which ones are waiting on them. First scope: read reviewRequests(first: 5) with the requested login, mark the pull requests that name a connected account and add a 'Waiting on me' filter and a count tile on the Fleet board.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
+  },
+  {
+    "title": "Fleet: Show merged and closed pull requests of the last week",
+    "description": "GitHub keeps a Closed tab with merged and closed pull requests and the date each one landed (https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-pull-requests). Fleet queries only states: OPEN (PULLS_QUERY in lib/fleet/github.ts), so a pull request disappears from /app/fleet/prs the moment it merges and there is no record of what shipped. First scope: also ask for MERGED pull requests updated in the last 7 days, keep state and mergedAt in the item data and add a 'Recently merged' section under the open ones in components/fleet/FleetPrs.tsx.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
+  },
+  {
+    "title": "Fleet: Show how long each Vercel deploy took to build",
+    "description": "Vercel lists the build duration of each deployment in the dashboard, and the deployments API returns the timestamps to compute it: created, buildingAt and ready (https://vercel.com/docs/rest-api/reference/endpoints/deployments/list-deployments). Fleet already parses created and ready in lib/fleet/vercel.ts (ParsedDeploy.readyAt) but components/fleet/FleetDeploys.tsx only shows the state and how long ago it happened. A build that takes twice as long as last week goes unnoticed. First scope: show 'Built in 1m 42s' on ready deploys using buildingAt and ready, and flag a deploy whose time is more than double the median of the last ten for that project.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
+  },
+  {
+    "title": "Fleet: Warn when the latest run on the default branch fails",
+    "description": "GitHub lets you subscribe to failed workflow runs of a repository and sends an email or web notification when one fails (https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/notifications-for-workflow-runs). Fleet lists the last 10 runs per repository in the Pull requests page (lib/fleet/github.ts, parseRuns) but its notifications only cover agent sessions, so a red main goes unseen until someone opens the page. First scope: when a sync sees a completed run with conclusion failure on the default branch that was not failing before, send the same WhatsApp message Fleet uses for agents and show a red banner on the Fleet board until a later run passes.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
+  },
+  {
+    "title": "Lines and Inbox: Quick replies and snippets with a photo, video or document",
+    "description": "WhatsApp Business quick replies can carry media, and Superhuman snippets can carry attachments. Lines quick replies and Inbox snippets were text only, so sending the same price list or menu meant attaching it by hand every time. First scope: one file per saved reply (up to 4 MB), chosen in Settings; using the reply puts the file in the attachment preview with the text as caption (in an Inbox email, in the attachments). Shared snippets bring their file for the team.",
+    "product": "groups",
+    "kind": "idea",
+    "parity": "quick-replies",
+    "status": "done",
+    "changelog": "2026-12-19-1203-saved-reply-media"
+  },
+  {
+    "title": "Flow: Add number and text filters (round, math, currency, title case, slugify)",
+    "description": "Zapier's Formatter has number and text transforms such as math, currency, capitalize, truncate and slugify (https://help.zapier.com/hc/en-us/articles/8496276332557-Format-numbers-in-Zaps), and n8n has equivalent string and number functions (https://docs.n8n.io/code/builtin/data-transformation-functions/). Flow only had json, join, upper, lower, default and the date filters in lib/flow-template.ts. A small team needs to turn 19.995 into $20.00 or a name into Title Case without a Code step. First scope: round, add, subtract, multiply, divide, abs, floor, ceil, currency, capitalize, title, truncate and slugify as template filters.",
+    "product": "flow",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-19-1220-flow-number-text-filters"
+  },
+  {
+    "title": "Flow: Add list filters to sort, sum, dedupe and slice an array inline",
+    "description": "Zapier Formatter and n8n expressions can sort, total and slice lists inside a field (https://docs.n8n.io/code/builtin/data-transformation-functions/arrays/). Flow has the Sort, limit and remove duplicates step (lib/flow-engine.ts) but template filters in lib/flow-template.ts only cover first, last, map, join and length. A team summing line items for a Slack message has to add a whole step. First scope: sum, min, max, sort, unique and slice filters that work on arrays of numbers or strings, with map:field before them.",
+    "product": "flow",
+    "kind": "idea"
+  },
+  {
+    "title": "Flow: Add extract filters for emails, URLs and numbers from free text",
+    "description": "Zapier's Formatter text transforms include Extract Email, Extract URL, Extract Number and Extract Phone Number (https://help.zapier.com/hc/en-us/articles/8496247637517-Format-text-in-Zaps). Flow can run an AI extract step (lib/flow-ai.ts) but that costs a model call for something a regex does. Inbound emails and form messages often hide the one value a flow needs. First scope: extract_email, extract_url and extract_number filters that return the first match or an empty value.",
+    "product": "flow",
+    "kind": "idea"
+  },
+  {
+    "title": "Flow: Add base64, SHA-256 and HMAC filters for signing requests",
+    "description": "n8n ships a Crypto node for hashes, HMAC and random strings (https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.crypto/), and Zapier's Code step is often used for the same job. Flow has a Code step (lib/flow-code.ts) but no template filters for encoding or signing, so calling an API that wants a signed header means writing code. Small teams hit this with payment, shipping and webhook APIs. First scope: base64, base64_decode, sha256 and hmac_sha256 with a variable as the secret, never printed in the run log.",
+    "product": "flow",
+    "kind": "idea"
+  },
+  {
+    "title": "Flow: Verify HMAC signatures on incoming webhooks",
+    "description": "n8n webhooks and Zapier Catch Hook can sit behind header auth, and most services (GitHub, Shopify, Typeform) sign the body with HMAC instead (https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries). The Flow webhook trigger in lib/flow-schema.ts accepts only an API key or basic auth credential, and Stripe is the only provider with a signature check. Without it a team must trust the URL secret alone. First scope: an HMAC credential type with header name and algorithm that rejects deliveries with a bad signature before a run starts.",
+    "product": "flow",
+    "kind": "idea"
+  },
+  {
+    "title": "Flow: Run an error flow when another flow fails",
+    "description": "n8n lets a workflow name an Error Workflow that starts with the failed run's data (https://docs.n8n.io/flow-logic/error-handling/), and Zapier offers error handling paths. Flow emails the owner and can replay (lib/flow-alerts.ts), and each step can branch on error, but there is no flow-level handler. A team wants one flow that posts every failure to Slack or opens a Track issue. First scope: a setting on a flow that picks another flow to run with flow name, run id, failed step and error message as the trigger data.",
+    "product": "flow",
+    "kind": "idea"
+  },
+  {
+    "title": "Lines and Inbox: Export chat as a WhatsApp-format text file",
+    "description": "WhatsApp's own Export chat gives a .txt with one line per message (https://faq.whatsapp.com/1180414079177245), which other tools and people already read. Inbox had no export at all and Lines only a CSV for admins. First scope: Export chat in the chat menu of both apps, the whole chat in the WhatsApp format in the viewer's language and time zone, mentions by name, files as placeholders, Lines without internal notes and with masked numbers.",
+    "product": "groups",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-20-0010-export-chat-text"
+  },
+  {
+    "title": "Forms: Tag responses and filter the table by tag",
+    "description": "Typeform lets you tag responses to organize them (https://www.typeform.com/help/a/responses-tab-360029568651/). Our responses table (components/forms/FormResponses.tsx) filters by text, status, date and answer but a response cannot be labeled, and the parity row response-tags is still missing. A small team triaging leads or feedback needs to mark what is handled. First scope: free-form tags per response stored with the response, a tag editor in the single response view and a tag filter in the table.",
+    "product": "forms",
+    "kind": "idea",
+    "parity": "response-tags"
+  },
+  {
+    "title": "Forms: Add private notes to each response",
+    "description": "Typeform does not show internal context next to an answer, so teams copy responses into a CRM or a doc to comment on them. Tally and Google Forms have the same gap, which makes it a chance to be better. Today FormResponses.tsx shows answers only and nothing can be written beside them. First scope: a private note per response visible to workspace members, shown in the single response view and included in the CSV export as a column.",
+    "product": "forms",
+    "kind": "idea"
+  },
+  {
+    "title": "Forms: Block weekends and chosen weekdays in Date questions",
+    "description": "Typeform date questions take a format and a range, and Google Forms has no weekday rules either (https://www.typeform.com/help/a/date-360029568651/). Our Date question has minDate and maxDate (lib/forms/types.ts, validated in lib/forms/engine.ts) but cannot exclude Saturdays and Sundays, which matters for booking, delivery and appointment forms. First scope: a list of excluded weekdays on the question, checked on the server and with a clear message in the runner.",
+    "product": "forms",
+    "kind": "idea"
+  },
+  {
+    "title": "Forms: Add a time limit with a countdown for quizzes",
+    "description": "Typeform quizzes have no timer, while Google Forms quizzes and Jotform offer a time limit. Forms already scores quizzes with endings per path (content/feature-parity/forms.ts) but the runner (components/forms/FormRunner.tsx) has no clock. A trainer or recruiter running a short test needs it to be fair. First scope: a total time in minutes per form, a visible countdown, and submission of what was answered when time runs out.",
+    "product": "forms",
+    "kind": "idea"
+  },
+  {
+    "title": "Forms: Let respondents edit their answers from a private link",
+    "description": "Typeform shows an Edit response option after submitting for respondents who want to fix a mistake (https://www.typeform.com/help/a/edit-response-after-submit-360029568651/). Our runner saves and resumes drafts but a submitted response is final and an owner has no way to reopen it for the respondent. Event registrations and applications often need a correction a day later. First scope: an optional setting that emails or shows a private link to reopen the submission and replaces the same response row.",
+    "product": "forms",
+    "kind": "idea"
+  },
+  {
+    "title": "Forms: Post new responses to a Slack channel",
+    "description": "Typeform has a native Slack integration that posts each new response to a channel (https://www.typeform.com/connect/slack/). Forms notifies by email, a signed webhook and the Flow trigger (lib/forms/integrations.ts) but has no Slack message of its own, and the parity row native-integrations is missing. A small team lives in one channel and wants to see leads there. First scope: connect a channel in form settings and post a short summary with a link to the response.",
+    "product": "forms",
+    "kind": "idea",
+    "parity": "native-integrations"
+  },
+  {
+    "title": "Track: Notify the assignee when an issue is due soon or overdue",
+    "description": "Linear notifies people when an issue's due date is near and when it is past due, if they keep that on in their notification settings (https://linear.app/docs/due-dates). Track showed overdue dates in red but never told anyone. First scope: an hourly check that notifies the assignee of an open issue the day before the due date (or on the day if it was set late) from 8 in their time zone, and once the day after if it is still open; claimed per issue, person and date so it never repeats; a switch in Track settings › Notifications; email and Slack follow the person's preferences.",
+    "product": "track",
+    "kind": "idea",
+    "parity": "due-date-notices",
+    "status": "done",
+    "changelog": "2026-12-21-0440-track-due-date-notices"
+  },
+  {
+    "title": "Lines: Tasks in the public API and MCP",
+    "description": "Periskope added create, update and assign endpoints for tasks to its API (https://periskope.featurebase.app/changelog). Lines had tasks in the app (lib/groups-tasks.ts, app/api/groups/tasks/route.ts) but the public API v1 only covered tickets, chats, broadcasts and labels. A team that wires Lines to a script or an AI assistant needs to open and close follow ups without the UI. First scope: list, create, update, complete and delete under /api/v1/groups/tasks with the groups:read and groups:write scopes, plus the MCP schemas.",
+    "product": "groups",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-21-1230-lines-api-tasks"
+  },
+  {
+    "title": "Lines: Connect a number with a pairing code instead of a QR",
+    "description": "Periskope lists a pairing code connection method in its 2026 changelog (https://periskope.featurebase.app/changelog), so a number can be linked from the phone without scanning a QR on another screen. Lines only offers the QR flow (components/groups/NumbersSettings.tsx, lib/groups-provider.ts). The person who owns the phone is often not at the computer, and typing 8 characters on the phone is easier than showing a QR over a video call. First scope: ask for the phone number, request the code from the gateway and show it with the steps to enter it in WhatsApp > Linked devices.",
+    "product": "groups",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-23-0307-wa-pairing-code"
+  },
+  {
+    "title": "Lines: Send contact cards (vCard) from a chat",
+    "description": "Periskope's mobile app added contact card and poll messages to the composer (https://apps.apple.com/ca/app/periskope-whatsapp-operations/id6759709309). Lines sends polls but has no contact card: the attach menu in components/groups/ChatThread.tsx has no contact option and the provider layer has no vCard message type. Teams share the person in charge of an account with a client all the time. First scope: pick a CRM contact or a workspace person in the attach menu and send it as a WhatsApp contact card on WAHA and Evolution numbers.",
+    "product": "groups",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-11-15-wa-attach-menu"
+  },
+  {
+    "title": "Lines: Scheduled exports of chats, tickets and tasks",
+    "description": "Periskope shipped scheduled data exports (https://periskope.featurebase.app/changelog). Lines exports a chat as a WhatsApp text file and tables as CSV (app/api/groups/export/route.ts) but only on demand. A small team wants the week's tickets and tasks in their inbox every Monday without remembering to download them. First scope: a schedule (daily, weekly, monthly) per export in Lines settings that emails a CSV link to chosen people, claimed per run so it never repeats.",
+    "product": "groups",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-23-1356-chat-scheduled-exports"
+  },
+  {
+    "title": "Lines: Admin switch for the AI assistant per workspace",
+    "description": "Periskope added admin controls for its AI Org Assistant (https://periskope.featurebase.app/changelog). Lines has the assistant that acts on chats with approval (lib/groups-ai.ts, lib/groups-agent.ts) but owners cannot turn it off for the workspace or limit it to some people. Teams that handle client data want to decide who can use AI over their chats. First scope: a switch in Lines settings, owner and admin only, that hides the AI tab and refuses the assistant routes for members when it is off.",
+    "product": "groups",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-23-0257-lines-ai-access"
+  },
+  {
+    "title": "Hiring: Show days in stage on pipeline cards and flag stalled candidates",
+    "description": "Applicant tracking systems such as Workable show how long a candidate has sat in a stage so recruiters can chase stalled ones (help.workable.com was unreachable from the routine's network on 2026-12-22, so this was not re-read there.) We store stage_changed_at on every application (lib/hiring/candidates.ts, hiring_applications) and the overview already prints it, but the cards in components/hiring/JobPipeline.tsx show no age at all. A small team with 10 open candidates loses people by forgetting them for two weeks. First scope: a 'Nd' badge on each card, a warning style after a per-job threshold (default 7 days) and a 'Stalled' filter in the list view.\n\nPriority: high. Effort: S. Compared with Workable.",
+    "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Hiring: Add keyboard shortcuts to the job pipeline and candidate profile",
+    "description": "Recruiters who review dozens of applications a day work from the keyboard in tools like Workable (help.workable.com was unreachable from the routine's network on 2026-12-22, so this was not re-read there.) Our hiring UI has no shortcuts: the only onKeyDown in components/hiring is the settings input (HiringSettings.tsx), so moving a candidate means dragging a card or opening a menu. For a small team triaging an inbound wave, J/K to move between cards, Enter to open, and 1 to 9 to move to a stage saves real time. First scope: a shortcut hook scoped to JobPipeline and CandidatesList, a '?' cheat sheet and a no-op while a field has focus.\n\nPriority: medium. Effort: S. Compared with Workable.",
+    "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Hiring: Save candidate filters as named views",
+    "description": "Workable keeps candidate filters in the URL and lets you bookmark and share a filtered list, and builds talent pools from searches (https://help.workable.com/hc/en-us/articles/4981424570135-Candidates-page-overview). Ours also keep filters in the URL (components/hiring/CandidatesList.tsx pushes them to the query string) but there is nowhere to name and reuse a view, so 'Referrals from last month' has to be rebuilt each time. First scope: a hiring_saved_views table per user with name and query string, a Views menu in the candidates list and a delete action. Sharing a view with the hiring team can follow.\n\nPriority: medium. Effort: S. Compared with Workable.",
+    "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Hiring: Shortlist candidates with a star and filter by it",
+    "description": "Most ATS tools, Workable included, let reviewers favorite or rate candidates to build a shortlist quickly (help.workable.com was unreachable from the routine's network on 2026-12-22, so this was not re-read there.) We have scorecards (lib/hiring/evaluation.ts) and tags, but no one-click marker: the only way to shortlist is to invent a tag, and tags are visible to everyone with access. For a hiring manager skimming 40 resumes, a star that is private to each person is much faster than a full scorecard. First scope: a per-user star on application cards and the profile, a 'Starred by me' filter and a star count visible to the team.\n\nPriority: medium. Effort: S. Compared with Workable.",
+    "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Hiring: Compare candidates side by side for a job",
+    "description": "Hiring teams deciding between finalists want one screen with answers, scores and notes in columns, which tools like Workable offer through scorecard summaries (help.workable.com was unreachable from the routine's network on 2026-12-22, so this was not re-read there.) Today the only way to compare is to open each profile (components/hiring/CandidateProfile.tsx) and keep the tabs in your head, and blind scoring rules in lib/hiring/evaluation.ts make that harder. First scope: select 2 to 4 applications in the pipeline, open a comparison page with stage, source, application answers, submitted scorecards the viewer is allowed to see and the latest notes, and respect hidden scores.\n\nPriority: medium. Effort: M. Compared with Workable.",
+    "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Hiring: Mention teammates in candidate notes",
+    "description": "Applicant tracking tools let you tag a teammate in a note so they get a notification (the pattern is common across ATS help centers, for example https://help.recruitcrm.io/en/articles/3629063-using-mentions-to-notify-teammates-in-recruit-crm; Workable's own page was unreachable on 2026-12-22). Our notes were plain text on the timeline (lib/hiring/candidates.ts addNote), so asking a hiring manager for an opinion meant messaging them elsewhere. Now addNote parses @Name against people who can already see the application and notifies them, with quick-insert buttons in components/hiring/CandidateProfile.tsx. Follow-up: autocomplete while typing and a Mentions filter in the inbox.",
+    "product": "hiring",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-22-1218-hiring-note-mentions"
+  },
+  {
+    "title": "Inbox: Show a Home with the three emails that need you most",
+    "description": "Superhuman announced Mail Home in November 2026, a starting page with the three most urgent items and the promises you made and received (https://techcrunch.com/2026/11/19/superhuman-pushes-its-go-assistant-everywhere/). Our daily brief (lib/inbox/day-digest.ts) and the assistant 'what you are behind on' exist, but there is no landing view in components/inbox/InboxApp.tsx that ranks open threads. A small team owner who opens the inbox in the morning wants three things to do first, not a list of 80. First scope: a Home card above the list with the top three threads that wait on you, ranked by VIP, age and unanswered question, with Open and Done buttons.",
+    "product": "inbox",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-24-1721-lines-inbox-first-up"
+  },
+  {
+    "title": "Inbox: Detect promises made in email and remind you when they are due",
+    "description": "Superhuman Mail Home highlights promises you made to others and promises others made to you (https://techcrunch.com/2026/11/19/superhuman-pushes-its-go-assistant-everywhere/). Inbox has follow-up reminders (lib/inbox/auto-remind.ts) but only for threads without a reply, and nothing reads the text for commitments such as 'I will send it Friday'. Small teams lose deals and customers on these forgotten promises. First scope: after sending, extract at most one dated promise with the existing AI helper in lib/inbox/ai.ts, show it as a chip on the thread, and offer a reminder on that date.",
+    "product": "inbox",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-25-lines-inbox-promise-cue"
+  },
+  {
+    "title": "Inbox: Expose Inbox threads and drafts in the public API v1",
+    "description": "Superhuman Mail ships an MCP to search, draft, schedule, send and triage from Claude and ChatGPT (https://blog.superhuman.com/). Our public API in app/api/v1 covers CRM, Track, Docs and others, but has no inbox folder, so a script or an agent cannot read or triage threads. First scope: GET /api/v1/inbox/threads with view and query filters, GET a thread, and POST an action (done, snooze, archive), scoped to the API key's workspace and listed in openapi.json.",
+    "product": "inbox",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-25-0935-inbox-api-v1"
+  },
+  {
+    "title": "Inbox: Add a Sent view for emails and WhatsApp messages you wrote",
+    "description": "Superhuman keeps a Sent split where every message you wrote can be reopened and followed up (https://help.superhuman.com/). Inbox has Drafts, Scheduled and Done views (components/inbox/nav.ts) but no Sent list, so finding what you told a customer last week means searching by name. First scope: a Sent view in the sidebar listing threads ordered by your last outgoing message, with the waiting-for-reply badge reused from the Waiting view.",
+    "product": "inbox",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-23-1541-inbox-sent-view"
+  },
+  {
+    "title": "Inbox: Choose which address an email reply is sent from",
+    "description": "Superhuman can send from any alias connected to a Gmail account (https://help.superhuman.com/). Inbox replies always go from the connected account address (lib/inbox/gmail.ts, lib/inbox/outlook-send.ts), so a founder with hello@ and sales@ aliases answers from the wrong one. First scope: read the Gmail sendAs list when the account connects, store it, and add a From select in the email composer that defaults to the address the thread was sent to.",
+    "product": "inbox",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-24-2300-inbox-reply-from-alias"
+  },
+  {
+    "title": "Link: Add language targeting to redirect rules next to country and device",
+    "description": "Dub targets visitors by country and device (https://dub.co/docs/concepts/links/geo-targeting) and teams that run one campaign in several languages ask for the same by browser language. Today a targeting rule matches only countries and devices (lib/link-targeting.ts) and the redirect never reads Accept-Language (app/r/[slug]/route.ts). A small team with an English and a Spanish landing page needs one short link, not two. First scope: add a languages list (two-letter codes) to each rule, match it against the first Accept-Language entry, show it in components/link/TargetingPanel.tsx and accept it in the API.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Link: Ship a command-line tool to create, list and update links",
+    "description": "Dub publishes a CLI for working with links from the terminal (https://dub.co/docs/sdks/overview). We have a public API and an MCP server (app/api/v1/links, lib/link-mcp.ts) but no command-line tool, and the parity table lists it as missing (content/feature-parity/link.ts, row cli). Developers on a small team want to shorten a URL from a deploy script or a CI job without writing HTTP calls. First scope: an npm package with login by API key, create, list and stats commands, JSON output with a flag, and a docs page.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Link: Publish a Raycast extension to shorten the copied URL",
+    "description": "Dub has a Raycast extension that creates and searches short links from the launcher (https://dub.co/docs/integrations/raycast). We have nothing for launchers, and the parity table marks it missing (content/feature-parity/link.ts, row raycast-extension). A founder who pastes links all day wants a hotkey that shortens the clipboard and copies the result. First scope: an extension with Create link (from clipboard, optional slug) and Search links, using an API key against app/api/v1/links.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Link: Give tags a color shown in the list, filters and the bulk bar",
+    "description": "Dub tags have a color you pick, so a campaign tag is recognizable at a glance in the list and the filter (https://dub.co/docs/api-reference/endpoint/create-a-tag). Our tags are plain strings stored as JSON on each link (lib/links.ts, parseTags) and every chip looks the same in components/link/TagsInput.tsx and the list filter. With a dozen tags, a team cannot tell launch from partner at a glance. First scope: a small workspace table of tag name to one of eight palette tokens, a color picker in the tag filter, and the color on chips in the list and the link detail in light and dark mode.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Link: Offer a lite affiliate program with a referral link per partner and a payout report",
+    "description": "Dub Partners gives each partner a tracked link, a dashboard and commission payouts (https://dub.co/partners). We already record clicks, leads and sales per link (lib/link-conversions.ts) but cannot say which person brought them or what we owe them. A small SaaS or shop that pays referrals by hand in a spreadsheet needs this more than a full partner portal. First scope: a partner list with one auto-created link each, a fixed percent commission per workspace, a per-partner earnings table computed from sales, and CSV export. Payouts stay manual in this first version.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Find text inside the open note with Cmd+F and next/previous",
+    "description": "Evernote's desktop and web editor has Find in note that highlights every match and steps through them (https://help.evernote.com/hc/en-us/articles/208313808-Evernote-keyboard-shortcuts). Notes has search across notes but no search inside the open note (components/notes/NoteEditorPane.tsx). On a long note a small team ends up scrolling to find one line. First scope: a find bar over the editor with a match count and Enter or Shift+Enter to move between matches.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Color-code tags and show the color in the list and sidebar",
+    "description": "Evernote lets you organize with tags and filter them in the Tags and Filters panel (https://evernote.com/en-us/whats-new). Our tags are plain text with rename and delete (app/api/notes/tags/route.ts) and no color, so every tag looks the same in the note list. A color per tag helps a small team spot status tags like #urgent at a glance. First scope: a color field on the tag, a picker in the tag menu and a dot next to the tag in the list and sidebar.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Merge two tags into one from the tag menu",
+    "description": "Evernote tag management allows renaming and reorganizing tags (https://evernote.com/en-us/whats-new). Notes can rename a tag, which is a merge only by accident when the target exists, and the flow does not say so (app/api/notes/tags/route.ts). Teams that imported from Evernote end up with near duplicates like #meeting and #meetings. First scope: a Merge into option in the tag menu with a confirmation that shows how many notes change.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Open several notes in tabs and switch between them",
+    "description": "Evernote v11 added tab-based navigation so you can keep several notes open at once (https://evernote.com/blog/115-improvements-since-v11). Notes shows one note at a time and has no open tabs (components/notes/NotesApp.tsx). Comparing or copying between two notes means going back and forth through the list. First scope: a tab strip above the editor for the notes you opened, with close buttons, Ctrl+W and the open set kept in local storage.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Show the matching passage in the list when the hit is inside the body",
+    "description": "Evernote search shows Smart Results with the matching part of each note (https://evernote.com/en-us/whats-new). Our list shows the first lines of a note as the preview (lib/notes-types.ts makeSnippet), so a note found by a word deep in the body shows text that does not mention it. First scope: when the query has free terms, build the preview from the first passage that contains a term, and keep the highlight on it.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Pick an emoji icon for a note and show it in the list",
+    "description": "Evernote and similar note apps let you give a note a visual marker so important pages are easy to find. Notes has covers for a note (components/notes/NoteEditorPane.tsx) but no emoji icon, so the list is a column of text titles. First scope: an icon picker next to the title, stored on the note, shown in the list, Cmd+K and the sidebar.",
+    "product": "notes",
+    "kind": "idea"
   }
 ]

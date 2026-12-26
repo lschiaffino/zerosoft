@@ -66,7 +66,8 @@ function senderName(
   if (m.sender_type === 'system') return t('conversation.system');
   if (m.sender_type === 'bot') return t('conversation.bot');
   if (m.user_id === currentUser.id) return t('conversation.you');
-  return m.user_name || m.user_email || t('conversation.you');
+  // Sin persona (lo importado de otra herramienta sin nombre): es del equipo, no "Vos".
+  return m.user_name || m.user_email || t(m.user_id ? 'conversation.you' : 'conversation.team');
 }
 
 function formatBytes(n: number): string {
@@ -966,7 +967,9 @@ export default function ConversationClient({
                           })()}
                         </p>
                       ) : m.body ? (
-                        <p className="chat-message-text">{m.body}</p>
+                        <p className="chat-message-text" dir="auto">
+                          {m.body}
+                        </p>
                       ) : null}
                       {(isEditing || confirmDeleteId === m.id) && editError && (
                         <p className="ui-error" role="alert">

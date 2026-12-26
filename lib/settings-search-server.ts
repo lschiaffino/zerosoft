@@ -38,6 +38,14 @@ function asLocale(locale: string): SettingsLocale {
  * textos en su idioma y las palabras de los otros dos. Server-only.
  */
 export async function settingsSearchIndex(user: SessionUser, locale: string): Promise<SettingsSearchItem[]> {
+  return (await settingsSearchSource(user, locale)).items;
+}
+
+/** Lo que la persona puede abrir del registro, sus mensajes y el índice armado (lo usa también el asistente). */
+export async function settingsSearchSource(
+  user: SessionUser,
+  locale: string,
+): Promise<{ defs: SettingDef[]; items: SettingsSearchItem[]; messages: MessagesByLocale; locale: SettingsLocale }> {
   const defs = settingsRegistry();
   const viewer = {
     role: user.role ?? 'owner',
@@ -47,7 +55,8 @@ export async function settingsSearchIndex(user: SessionUser, locale: string): Pr
   };
   const visible = defs.filter((d) => settingVisible(d, viewer));
   const messages = await registryMessages(defs);
-  return buildSettingsIndex(visible, { locale: asLocale(locale), messages, workspace: user.workspace?.name ?? user.team?.name ?? '' });
+  const loc = asLocale(locale);
+  return { defs: visible, items: buildSettingsIndex(visible, { locale: loc, messages, workspace: user.workspace?.name ?? user.team?.name ?? '' }), messages, locale: loc };
 }
 
 /**

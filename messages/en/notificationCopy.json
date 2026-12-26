@@ -17,6 +17,8 @@
   "videoWatching": "{who} is watching \"{name}\"",
   "emailOpened": "{to} opened \"{subject}\"",
   "emailClicked": "{to} clicked a link in \"{subject}\"",
+  "crmScheduledEmailFailed": "Your scheduled email \"{subject}\" was not sent",
+  "crmScheduledEmailFailedBody": "Open the record to see why, then send it again or cancel it.",
   "leadAssigned": "New lead assigned: {name}",
   "leadAssignedContact": "New lead assigned",
   "leadSource": "Source: {source}",
@@ -56,6 +58,8 @@
   "paymentOverBody": "{method} charged {amount}; {applied} went to the invoice and {excess} is a customer credit to refund or apply.",
   "peopleOnboarding": "Onboarding tasks for {name}",
   "peopleOffboarding": "Offboarding tasks for {name}",
+  "peopleOnboardingReminder": "Reminder: onboarding tasks for {name} are waiting for you",
+  "peopleOffboardingReminder": "Reminder: offboarding tasks for {name} are waiting for you",
   "timeOffRequested": "{name} requested time off",
   "timeOffEdited": "{name} changed a time off request",
   "timeOffRequestedBody": "{range} · {days} day(s)",
@@ -77,6 +81,7 @@
   "hiringApprovalWaiting": "Waiting for your approval",
   "hiringApprovalDone": "Approved",
   "hiringApprovalRejected": "Rejected",
+  "hiringMention": "{person} mentioned you in a note on {title}",
   "analyticsAlertTitle": "Alert: {name}",
   "analyticsAlertBody": "Value {value} on {insight}",
   "analyticsRegression": "Error is back after being resolved: {title}",
@@ -129,5 +134,9 @@
   "crmFollowActivity": "{actor} logged an activity on {record}",
   "crmFollowComment": "{actor} commented on an activity on {record}",
   "crmFollowStage": "{actor} moved {record} to {stage}",
-  "viewEnteredTitle": "{identifier} entered the view {view}"
+  "viewEnteredTitle": "{identifier} entered the view {view}",
+  "crewTaskDone": "{title} is ready to review",
+  "crewTaskFailed": "{title} failed",
+  "crewWsWaiting": "{name}: the agent is waiting for you",
+  "crewWsDone": "{name}: the agent finished"
 }

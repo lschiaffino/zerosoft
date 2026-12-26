@@ -59,6 +59,10 @@ export interface GroupTaskDto {
   priority: TaskPriority;
   /** 'lines': salió de este chat; 'crm': es del contacto o la empresa del chat. */
   source: 'lines' | 'crm';
+  /** "Recordame si no responde": si el chat escribe después de crearla, se completa sola y no avisa. */
+  unlessReply: boolean;
+  /** Cuándo se completó sola porque el chat respondió (null si no). */
+  repliedAt: string | null;
 }
 
 interface TaskJoin {
@@ -82,9 +86,11 @@ interface TaskJoin {
   message_body: string | null;
   message_meta?: string | null;
   number_id?: string | null;
+  unless_reply?: number | null;
+  replied_at?: string | null;
 }
 
-const SELECT = `SELECT t.id, t.activity_id, t.chat_id, t.message_id, t.created_at,
+const SELECT = `SELECT t.id, t.activity_id, t.chat_id, t.message_id, t.created_at, t.unless_reply, t.replied_at,
     a.subject, a.body, a.due_at, a.done, a.owner_id, u.name AS owner_name, u.email AS owner_email, a.priority, 'lines' AS source,
     c.name AS chat_name, c.phone AS chat_phone, c.provider_chat_id AS chat_pid, m.body AS message_body, m.meta AS message_meta, c.number_id AS number_id
   FROM groups_tasks t
@@ -97,7 +103,7 @@ const SELECT = `SELECT t.id, t.activity_id, t.chat_id, t.message_id, t.created_a
  * Tareas del CRM sobre el contacto o la empresa de un chat que no salieron de
  * ese chat. Mismas columnas que SELECT; el id es el de la tarea del CRM.
  */
-const SELECT_RECORD = `SELECT a.id AS id, a.id AS activity_id, c.id AS chat_id, NULL AS message_id, a.created_at,
+const SELECT_RECORD = `SELECT a.id AS id, a.id AS activity_id, c.id AS chat_id, NULL AS message_id, a.created_at, 0 AS unless_reply, NULL AS replied_at,
     a.subject, a.body, a.due_at, a.done, a.owner_id, u.name AS owner_name, u.email AS owner_email, a.priority, 'crm' AS source,
     c.name AS chat_name, c.phone AS chat_phone, c.provider_chat_id AS chat_pid, NULL AS message_body, NULL AS message_meta, c.number_id AS number_id
   FROM crm_activities a
@@ -148,6 +154,8 @@ function toDto(r: TaskJoin): GroupTaskDto {
     createdAt: r.created_at,
     priority: cleanPriority(r.priority),
     source: r.source === 'crm' ? 'crm' : 'lines',
+    unlessReply: Number(r.unless_reply ?? 0) === 1,
+    repliedAt: r.replied_at ?? null,
   };
 }
 
@@ -238,6 +246,8 @@ export interface CreateTaskInput {
   locale?: string;
   timezone?: string;
   priority?: TaskPriority;
+  /** "Recordame si no responde": si el chat escribe después de crearla, se completa sola y no avisa. */
+  unlessReply?: boolean;
 }
 
 /** Crea la tarea (del CRM) ligada al chat y, si viene, al mensaje. */
@@ -276,9 +286,9 @@ export async function createGroupTask(ws: string, actor: string, input: CreateTa
       beforeEvent: async (row) => {
         await getDb()
           .prepare(
-            'INSERT INTO groups_tasks (id, user_id, chat_id, message_id, activity_id, created_by, locale, timezone, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO groups_tasks (id, user_id, chat_id, message_id, activity_id, created_by, locale, timezone, created_at, unless_reply) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           )
-          .run(row.id, ws, chat.id, input.messageId ?? null, row.id, actor, locale, safeTimezone(input.timezone), now.toISOString());
+          .run(row.id, ws, chat.id, input.messageId ?? null, row.id, actor, locale, safeTimezone(input.timezone), now.toISOString(), input.unlessReply ? 1 : 0);
       },
     },
   );
@@ -500,6 +510,33 @@ function sendTaskEmail(to: string, r: DueTaskRow, mail: { subject: string; text:
 }
 
 /**
+ * "Recordame si no responde": las tareas abiertas que lo piden y cuyo chat escribió después de crearlas se
+ * completan solas (replied_at, y la tarea del CRM queda hecha), así no avisan. El claim es replied_at (UPDATE contra
+ * NULL): dos corridas no la cierran dos veces. `ws` y `chatId` acotan el barrido (la lista de tareas lo corre antes
+ * de responder, así no muestra una que ya no corresponde). Devuelve cuántas cerró.
+ */
+export async function closeRepliedTasks(opts: { ws?: string; chatId?: string; now?: Date } = {}): Promise<number> {
+  const db = getDb();
+  const at = (opts.now ?? new Date()).toISOString();
+  const rows = (await db
+    .prepare(
+      `SELECT t.id, t.user_id, t.activity_id FROM groups_tasks t JOIN crm_activities a ON a.id = t.activity_id
+       WHERE t.unless_reply = 1 AND t.replied_at IS NULL AND a.done = 0 ${opts.ws ? 'AND t.user_id = ?' : ''} ${opts.chatId ? 'AND t.chat_id = ?' : ''}
+         AND EXISTS (SELECT 1 FROM groups_messages m WHERE m.chat_id = t.chat_id AND m.direction = 'in' AND m.created_at > t.created_at)
+       LIMIT 200`,
+    )
+    .all(...(opts.ws ? [opts.ws] : []), ...(opts.chatId ? [opts.chatId] : []))) as Array<{ id: string; user_id: string; activity_id: string }>;
+  let closed = 0;
+  for (const r of rows) {
+    const claim = await db.prepare('UPDATE groups_tasks SET replied_at = ? WHERE id = ? AND replied_at IS NULL').run(at, r.id);
+    if (!claim.changes) continue;
+    closed++;
+    await updateActivity(r.user_id, r.activity_id, { done: true }).catch(() => null);
+  }
+  return closed;
+}
+
+/**
  * Cron: avisa las tareas que llegaron a su hora. Devuelve cuántas avisó.
  *
  * Si el email no sale y se puede reintentar, queda pendiente en email_retry (lib/email-retry.ts): el próximo minuto
@@ -512,6 +549,8 @@ export async function fireTaskReminders(opts: { now?: Date; limit?: number } = {
   // Mismo formato que due_at (el del CRM): la comparación es de texto.
   const now = toCrmDate(at);
   const limit = Math.min(Math.max(opts.limit ?? 200, 1), 1000);
+  // Las que piden avisar solo si no responden y ya respondieron: se cierran antes de avisar.
+  await closeRepliedTasks({ now: at }).catch(() => 0);
   const retried = await retryTaskReminderEmails(at, limit);
   let emailDown = retried.down;
   const rows = (await db

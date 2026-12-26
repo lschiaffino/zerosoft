@@ -73,7 +73,7 @@
     "scopes": "Permissões",
     "scopesAll": "Todas",
     "scopesCount": "{count} de {total}",
-    "scopesHelp": "O que a key pode fazer. Escrever inclui ler.",
+    "scopesHelp": "O que a key pode fazer. Escrever inclui ler. Os escopos do inbox ficam desligados a menos que você os marque: eles chegam ao seu próprio e-mail e WhatsApp.",
     "scopesNone": "Escolha pelo menos uma permissão.",
     "createdTitle": "Sua nova API key",
     "createdWarning": "Copie agora: você não vai vê-la de novo.",
@@ -145,7 +145,8 @@
       "page": "Páginas do Docs",
       "database": "Bancos do Docs",
       "voice": "Reuniões do Voice",
-      "call": "Chamadas (Calls)"
+      "call": "Chamadas (Calls)",
+      "shop": "Shop"
     },
     "eventLabels": {
       "booking_created": "Reserva criada",
@@ -215,7 +216,11 @@
       "chat_csat_submitted": "CSAT recebido",
       "voice_meeting_completed": "Reunião gravada (Voice)",
       "voice_notes_ready": "Nota da reunião pronta (Voice)",
-      "call_ready": "Chamada gravada e analisada (Calls)"
+      "call_ready": "Chamada gravada e analisada (Calls)",
+      "shop_order_created": "Pedido feito (Shop)",
+      "shop_order_paid": "Pedido pago (Shop)",
+      "shop_order_fulfilled": "Pedido enviado (Shop)",
+      "shop_inventory_low": "Estoque baixo (Shop)"
     },
     "errors": {
       "https_required": "A URL precisa usar https.",
@@ -392,6 +397,62 @@
       "soon": "Em breve",
       "live": "Lançado: {notified} de {total} avisadas",
       "csv": "CSV"
+    },
+    "abuse": {
+      "nav": "Abuso",
+      "desc": "Suspenda contas que usam mal o zerosoft. Uma conta suspensa não consegue entrar, suas chaves e conexões param de funcionar, suas páginas públicas não carregam e seus envelopes do Sign enviados são anulados sem mandar e-mail para ninguém. Só os ADMIN_EMAILS veem isto.",
+      "suspendTitle": "Suspender uma conta",
+      "suspendHelp": "Por e-mail ou id de usuário. Fica no registro de segurança com o seu nome.",
+      "target": "E-mail ou id de usuário",
+      "reason": "Nota interna",
+      "suspend": "Suspender",
+      "listTitle": "Contas suspensas",
+      "emptyTitle": "Nenhuma conta suspensa",
+      "emptyBody": "As contas que você suspender aparecem aqui, com um botão para reativá-las.",
+      "since": "Desde {date}",
+      "unsuspend": "Reativar",
+      "unsuspendFor": "Reativar {email}",
+      "doneSuspended": "Conta suspensa. {voided, plural, =0 {Não havia envelopes para anular.} one {# envelope anulado.} other {# envelopes anulados.}}",
+      "errors": {
+        "not_found": "Não há nenhuma conta com esse e-mail ou id.",
+        "self": "Você não pode suspender a sua própria conta.",
+        "already": "Essa conta já está suspensa.",
+        "not_suspended": "Essa conta não está suspensa.",
+        "not_paused": "O e-mail desse workspace não está pausado."
+      },
+      "pausedTitle": "E-mail de saída",
+      "pausedHelp": "Os e-mails que um workspace envia para pessoas de fora têm um limite por dia: {newCap} destinatários nos primeiros {newDays} dias e {cap} depois. Um volume incomum, ou várias denúncias de abuso, pausa o envio e manda um e-mail para o endereço de COST_REPORT_EMAIL.",
+      "pausedEmptyTitle": "Nenhum workspace pausado",
+      "pausedEmptyBody": "Os workspaces com o e-mail de saída pausado aparecem aqui, com um botão para retomar.",
+      "pausedReason": {
+        "volume_domains": "Muitos domínios em pouco tempo",
+        "volume_same_document": "O mesmo documento para muitos domínios",
+        "abuse_reports": "Denúncias de abuso de destinatários"
+      },
+      "resume": "Retomar",
+      "resumeFor": "Retomar o e-mail de {email}",
+      "trustTarget": "Marcar um workspace como confiável (e-mail ou id do dono)",
+      "trustHelp": "Um workspace confiável não tem o limite dos novos e pode fazer envios em massa.",
+      "trust": "Marcar como confiável",
+      "untrust": "Tirar confiança",
+      "done": {
+        "unsuspended": "Conta reativada. Ela precisa entrar de novo.",
+        "resumed": "E-mail de saída retomado.",
+        "trusted": "O workspace ficou como confiável.",
+        "untrusted": "O workspace não é mais confiável.",
+        "signOn": "O Sign ficou habilitado para esse workspace.",
+        "signOff": "O Sign ficou desabilitado para esse workspace."
+      },
+      "signTitle": "Acesso ao Sign",
+      "signHelp": "O Sign está pausado: só abrem os workspaces que já o usavam e os que você habilitar aqui.",
+      "signTarget": "E-mail ou id do dono do workspace",
+      "signOn": "Habilitar Sign",
+      "signOff": "Desabilitar Sign",
+      "reportsTitle": "Denúncias de abuso",
+      "reportsHelp": "Quem recebe e-mails do Sign e do Send pode denunciá-los pelo link no rodapé. Com {n} denúncias de pessoas diferentes, o e-mail de saída do workspace fica pausado e a equipe recebe um e-mail.",
+      "reportsEmptyTitle": "Nenhuma denúncia",
+      "reportsEmptyBody": "Os workspaces denunciados pelos destinatários aparecem aqui.",
+      "reportsLine": "{n, plural, one {# denúncia} other {# denúncias}} · última em {date} · {app}"
     }
   },
   "groups": {
@@ -1217,7 +1278,9 @@
     "guardClose": "Fechar",
     "offTitle": "{app} está desativado no seu workspace",
     "offBody": "Um admin de {workspace} desativou {app}. Peça para reativar se precisar.",
-    "offBodyAdmin": "{app} está desativado em {workspace}. Reative em Ajustes › Workspace › Apps."
+    "offBodyAdmin": "{app} está desativado em {workspace}. Reative em Ajustes › Workspace › Apps.",
+    "pausedTitle": "{app} não está disponível neste workspace",
+    "pausedBody": "{app} está pausado e só está aberto para os workspaces que já o usavam. Se você precisar, fale com o suporte."
   },
   "invite": {
     "metaTitle": "Convite",
@@ -1705,9 +1768,11 @@
   },
   "dailyBrief": {
     "title": "Resumo do dia",
-    "desc": "O que espera por você no Lines e no Inbox: conversas para responder, SLAs prestes a vencer, grupos sem resposta, tickets e tarefas novos, e menções. Também aparece no topo dos dois apps.",
+    "desc": "O que espera por você no Lines e no Inbox: conversas para responder, SLAs prestes a vencer, grupos sem resposta, tickets e tarefas novos, e menções.",
     "label": "Me enviar por e-mail toda manhã",
     "help": "Por volta das 8:00 no seu fuso horário, só nos dias com algo pendente.",
+    "cardLabel": "Mostrar o cartão Hoje no topo do Lines e do Inbox",
+    "cardHelp": "Desligado por padrão. O X do cartão esconde até amanhã.",
     "saveError": "Não foi possível salvar. Tente de novo."
   },
   "emailPrefs": {
@@ -1739,9 +1804,10 @@
     "allHelp": "Desliga tudo acima. Os emails da sua conta continuam chegando.",
     "saveError": "Não foi possível salvar suas preferências. Tente de novo.",
     "appsTitle": "Avisos dos apps",
-    "appsDesc": "O Track e o CRM têm seus próprios avisos.",
+    "appsDesc": "Estes apps têm seus próprios avisos.",
     "track": "Avisos do Track",
     "crm": "Avisos do CRM",
+    "crew": "Avisos do Crew",
     "unsub": {
       "metaTitle": "Cancelar inscrição",
       "title": "Cancelar inscrição",
@@ -1762,7 +1828,8 @@
         "digest": "o resumo semanal",
         "dailyBrief": "o e-mail do resumo do dia",
         "crmDashboard": "os envios agendados deste dashboard",
-        "trackUpdates": "o e-mail do resumo de updates do Track"
+        "trackUpdates": "o e-mail do resumo de updates do Track",
+        "socialReport": "este relatório agendado do Social"
       }
     }
   },
@@ -1927,7 +1994,14 @@
         "saml_blocked": "Bloqueio de SSO",
         "saml_config": "Configuração de SSO mudou",
         "saml_domain_verify": "Domínio verificado para SSO",
-        "saml_domain_lost": "Outro workspace verificou o domínio"
+        "saml_domain_lost": "Outro workspace verificou o domínio",
+        "account_suspended": "Conta suspensa",
+        "account_unsuspended": "Conta reativada",
+        "outbound_resumed": "E-mail de saída retomado",
+        "outbound_trusted": "Workspace confiável",
+        "outbound_untrusted": "Confiança do workspace removida",
+        "platform_app_on": "App pausado habilitado",
+        "platform_app_off": "App pausado desabilitado"
       }
     },
     "errors": {

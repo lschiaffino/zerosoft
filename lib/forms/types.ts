@@ -105,6 +105,8 @@ export const questionSchema = z.object({
   /** Fecha: rango permitido (YYYY-MM-DD). */
   minDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   maxDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  /** Fecha: días de la semana que no se aceptan (0 = domingo ... 6 = sábado). */
+  blockedDays: z.array(z.number().int().min(0).max(6)).max(6).optional(),
   /** Opciones en orden distinto para cada persona que responde. */
   randomize: z.boolean().optional(),
   /** Texto del botón (enunciado). */

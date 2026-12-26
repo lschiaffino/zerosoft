@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
 import { trackWorkspaceId } from '@/lib/track-labels';
-import { deleteGithubRules, githubSyncRepoOf, listGithubRules, saveGithubRules } from '@/lib/track-github';
+import { deleteGithubRules, githubSyncRepoOf, listGithubRules, MAX_BRANCH_RULES, saveGithubRules } from '@/lib/track-github';
 import { canAccessTrackProject, getProject } from '@/lib/track-data';
 import { recordAudit } from '@/lib/track-audit';
 import { githubAppConfigured } from '@/lib/track-github-app';
@@ -25,12 +25,27 @@ export async function GET() {
 const statusRef = z.string().trim().min(1).max(64).nullable();
 const schema = z.object({
   projectId: z.string().trim().min(1).max(64),
-  /** null en las cuatro y sin repo = volver a las reglas del workspace. */
+  /** null en todas y sin repo = volver a las reglas del workspace. */
   reset: z.boolean().optional(),
   onDraft: statusRef.default(null),
   onOpen: statusRef.default(null),
   onReview: statusRef.default(null),
+  onApproved: statusRef.default(null),
   onMerge: statusRef.default(null),
+  /** Reglas por rama destino (staging, release/*): reemplazan a las del team para esos PRs. */
+  branchRules: z
+    .array(
+      z.object({
+        pattern: z.string().trim().min(1).max(120),
+        onDraft: statusRef.default(null),
+        onOpen: statusRef.default(null),
+        onReview: statusRef.default(null),
+        onApproved: statusRef.default(null),
+        onMerge: statusRef.default(null),
+      }),
+    )
+    .max(MAX_BRANCH_RULES)
+    .default([]),
   syncRepo: z
     .string()
     .trim()

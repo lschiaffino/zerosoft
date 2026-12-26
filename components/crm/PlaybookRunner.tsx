@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { renderPlaybookMarkdown } from '@/lib/crm-playbook-markdown';
 import { ENUM_PROPERTIES, type Playbook, type PlaybookEntity, type PlaybookQuestion } from '@/lib/crm-playbooks-schema';
-import { isDefaultOutcome } from '@/lib/crm-calls';
+import { isDefaultOutcome, type CallChannel } from '@/lib/crm-calls';
 import { optionPropertyOf } from '@/lib/crm-property-options-shared';
 import { RULE_ERRORS } from '@/lib/crm-pipeline-rules';
 import { useCrmOptions } from './CrmViewer';
@@ -15,7 +15,8 @@ export interface PlaybookCallDraft {
   outcome?: string;
   durationMin?: number;
   note?: string;
-  channel?: '' | 'whatsapp';
+  /** Desde un teléfono: '' (llamada) o 'whatsapp'; el guion no ofrece los otros canales. */
+  channel?: CallChannel;
 }
 
 interface PlaybookRunnerProps {

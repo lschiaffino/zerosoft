@@ -18,6 +18,7 @@ import { assertRefs, CrmRefError } from './crm-refs';
 import { trashRecords } from './crm-trash';
 import { ownerScopeSql, type OwnerScope, scopeAnd } from './crm-visibility';
 import { maskPrivateRef, maskPrivateRefs, PRIVATE_REFS, type PrivateRefFlags } from './crm-record-scope';
+import { changedFields } from './crm-workflow-rules';
 import {
   CRM_TICKET_PRIORITIES,
   DEFAULT_TICKET_STAGES,
@@ -41,6 +42,26 @@ const DEFAULT_PIPELINE_NAME = 'Support';
 function now(): string {
   return new Date().toISOString().slice(0, 19).replace('T', ' ');
 }
+
+type TicketEventType = 'ticket_created' | 'ticket_updated' | 'ticket_stage_changed' | 'ticket_closed';
+
+/**
+ * Corre los workflows de tickets (creado, propiedad cambiada, etapa cambiada,
+ * cerrado). Import dinámico: crm-workflows importa este módulo. Nunca tira:
+ * un workflow roto no frena el guardado del ticket.
+ */
+async function fireTicketEvents(workspaceId: string, id: string, events: Array<{ type: TicketEventType; payload?: Record<string, unknown> }>): Promise<void> {
+  if (!events.length) return;
+  try {
+    const { runWorkflowsForEvent } = await import('./crm-workflows');
+    for (const e of events) await runWorkflowsForEvent(workspaceId, { type: e.type, entity: 'ticket', entityId: id, payload: e.payload });
+  } catch {
+    /* no debe bloquear la operación principal */
+  }
+}
+
+/** El orden en el tablero y la fecha de cierre (la pone la etapa) no son cambios de propiedad para un workflow. */
+const NOT_TICKET_CHANGES = new Set(['position', 'closed_at']);
 
 function escapeLike(s: string): string {
   return s.replace(/[\\%_]/g, (m) => `\\${m}`);
@@ -95,6 +116,12 @@ export async function ensureTicketPipelines(workspaceId: string, names: TicketSe
     pipelines = await rawPipelines(workspaceId, db);
     stages = (await db.prepare(STAGES_ORDERED).all(workspaceId)) as CrmTicketStageRow[];
   }
+  return pipelines.map((p) => ({ ...p, stages: stages.filter((s) => s.pipeline_id === p.id) }));
+}
+
+/** Pipelines de tickets con sus etapas, en orden, sin sembrar nada (vacío si el workspace nunca abrió Tickets). */
+export async function listTicketPipelines(workspaceId: string, db: Db = getDb()): Promise<TicketPipeline[]> {
+  const [pipelines, stages] = await Promise.all([rawPipelines(workspaceId, db), listTicketStages(workspaceId, db)]);
   return pipelines.map((p) => ({ ...p, stages: stages.filter((s) => s.pipeline_id === p.id) }));
 }
 
@@ -315,6 +342,8 @@ export interface TicketFilter {
   contactId?: string;
   companyId?: string;
   dealId?: string;
+  /** Miembro de esta lista estática de tickets (el filtro "Miembro de la lista" del índice). */
+  listId?: string;
   ownerScope?: OwnerScope;
   sort?: (typeof TICKET_SORTS)[number];
   page?: number;
@@ -367,11 +396,20 @@ function ticketWhere(workspaceId: string, f: TicketFilter): { where: string; arg
     where.push('t.owner_id = ?');
     args.push(f.owner);
   }
+  if (f.listId) {
+    where.push(`EXISTS (SELECT 1 FROM crm_list_records xlr JOIN crm_lists xl ON xl.id = xlr.list_id
+      WHERE xlr.record_id = t.id AND xlr.list_id = ? AND xl.user_id = t.user_id AND xl.kind = 'static' AND xl.entity = 'tickets')`);
+    args.push(f.listId);
+  }
   // Filtrar por un asociado que la persona no ve no trae nada (no confirma el vínculo).
   if (f.contactId) {
     const fc = scopeAnd('fc', f.ownerScope);
-    where.push(`t.contact_id = ? AND EXISTS (SELECT 1 FROM crm_contacts fc WHERE fc.id = t.contact_id AND fc.user_id = t.user_id${fc.sql})`);
-    args.push(f.contactId, ...fc.args);
+    // El contacto principal del ticket o uno de los demás asociados (crm_ticket_contacts).
+    where.push(
+      `(t.contact_id = ? OR EXISTS (SELECT 1 FROM crm_ticket_contacts xtc WHERE xtc.ticket_id = t.id AND xtc.contact_id = ? AND xtc.user_id = t.user_id))
+       AND EXISTS (SELECT 1 FROM crm_contacts fc WHERE fc.id = ? AND fc.user_id = t.user_id${fc.sql})`,
+    );
+    args.push(f.contactId, f.contactId, f.contactId, ...fc.args);
   }
   if (f.companyId) {
     const fco = scopeAnd('fco', f.ownerScope);
@@ -422,6 +460,7 @@ export function ticketFilterFromState(state: Record<string, string>, viewerId: s
     owner: owner || undefined,
     status: pickOf(TICKET_STAGE_KINDS, state.status),
     priority: pickOf(CRM_TICKET_PRIORITIES, state.priority),
+    listId: state.list || undefined,
     sort: pickOf(TICKET_SORTS, state.sort) ?? 'newest',
   };
 }
@@ -455,7 +494,7 @@ export interface TicketBoardStage extends CrmTicketStageRow {
 /** Tablero de un pipeline (sin `pipelineId`, el primero) por etapa: hasta 100 tickets por columna, por posición. */
 export async function listTicketsForBoard(
   workspaceId: string,
-  f: Pick<TicketFilter, 'q' | 'owner' | 'priority' | 'ownerScope' | 'pipelineId'> = {},
+  f: Pick<TicketFilter, 'q' | 'owner' | 'priority' | 'ownerScope' | 'pipelineId' | 'listId'> = {},
   db: Db = getDb(),
 ): Promise<TicketBoardStage[]> {
   const pipelines = await ensureTicketPipelines(workspaceId, {}, db);
@@ -545,7 +584,9 @@ export async function createTicket(workspaceId: string, data: TicketInput, db: D
       ts,
       ts,
     );
-  return (await db.prepare('SELECT * FROM crm_tickets WHERE id = ?').get(id)) as CrmTicketRow;
+  const created = (await db.prepare('SELECT * FROM crm_tickets WHERE id = ?').get(id)) as CrmTicketRow;
+  await fireTicketEvents(workspaceId, id, [{ type: 'ticket_created' }]);
+  return created;
 }
 
 export async function updateTicket(
@@ -598,7 +639,17 @@ export async function updateTicket(
       .prepare(`UPDATE crm_tickets SET ${sets.map(([c]) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ? AND user_id = ?`)
       .run(...sets.map(([, v]) => v), now(), id, workspaceId);
   }
-  return (await db.prepare('SELECT * FROM crm_tickets WHERE id = ?').get(id)) as CrmTicketRow;
+  const updated = (await db.prepare('SELECT * FROM crm_tickets WHERE id = ?').get(id)) as CrmTicketRow;
+  // Workflows: propiedad cambiada (solo lo que de verdad cambió), etapa cambiada y cerrado.
+  const changed = changedFields(existing as unknown as Record<string, unknown>, sets).filter((c) => !NOT_TICKET_CHANGES.has(c));
+  const events: Array<{ type: TicketEventType; payload?: Record<string, unknown> }> = [];
+  if (changed.length) events.push({ type: 'ticket_updated', payload: { changed } });
+  if (stage && stage.id !== existing.stage_id) {
+    events.push({ type: 'ticket_stage_changed', payload: { oldStageId: existing.stage_id, newStageId: stage.id } });
+    if (stage.kind === 'closed' && !existing.closed_at) events.push({ type: 'ticket_closed' });
+  }
+  await fireTicketEvents(workspaceId, id, events);
+  return updated;
 }
 
 /** Borra un ticket: va a la papelera (lib/crm-trash.ts) con sus notas, tareas y llamadas. */
