@@ -46,6 +46,14 @@ export type DocsBlockType =
   | 'meeting';
 
 /** Colores de bloque de Notion: el texto, o el fondo (`_bg`). */
+/** Tipografías de una página, como en Notion: la de siempre, con serifa o monoespaciada. */
+export const DOCS_PAGE_FONTS = ['default', 'serif', 'mono'] as const;
+export type DocsPageFont = (typeof DOCS_PAGE_FONTS)[number];
+/** Lo guardado (NULL, 'serif', 'mono' o cualquier otra cosa) como tipografía válida. */
+export function docsPageFont(value: unknown): DocsPageFont {
+  return value === 'serif' || value === 'mono' ? value : 'default';
+}
+
 export const DOCS_COLOR_NAMES = ['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'] as const;
 export type DocsColorName = (typeof DOCS_COLOR_NAMES)[number];
 export type DocsBlockColor = DocsColorName | `${DocsColorName}_bg`;
@@ -496,6 +504,8 @@ export interface DocsPage {
   archived: boolean;
   /** Ajustes de página persistidos (menú "…" del editor). */
   small_text?: boolean;
+  /** Tipografía de la página (ausente o 'default': la de siempre). */
+  font?: DocsPageFont;
   full_width?: boolean;
   /** Orden manual entre hermanos (null = sin orden manual). */
   position?: number | null;

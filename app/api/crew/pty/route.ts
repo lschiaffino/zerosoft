@@ -4,6 +4,7 @@ import { workspaceForTerminal } from '@/lib/crew/workspaces';
 import { crewFake, openWorkspacePty } from '@/lib/crew/runner';
 import { isPaneId } from '@/lib/crew/ide';
 import { CrewError } from '@/lib/crew/types';
+import { isSessionId } from '@/lib/crew/chat';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,9 +27,11 @@ export async function GET(req: NextRequest) {
   const kind = sp.get('kind') === 'agent' ? 'agent' : 'terminal';
   const cols = Math.max(2, Math.min(500, Number(sp.get('cols')) || 80));
   const rows = Math.max(1, Math.min(300, Number(sp.get('rows')) || 24));
+  // Una pestaña de agente que retoma una sesión guardada (un UUID; cualquier otra cosa, 400).
+  const resume = sp.get('resume') ?? '';
   let row;
   try {
-    if (!isPaneId(tab)) throw new CrewError('invalid_input', 400);
+    if (!isPaneId(tab) || (resume && !isSessionId(resume))) throw new CrewError('invalid_input', 400);
     if (crewFake()) throw new CrewError('terminal_unavailable', 409);
     if ((req.headers.get('upgrade') ?? '').toLowerCase() !== 'websocket') throw new CrewError('invalid_input', 426);
     row = await workspaceForTerminal(a.actor, sp.get('w') ?? '');
@@ -40,6 +43,6 @@ export async function GET(req: NextRequest) {
   const agent = row.agent;
   const { upgradeWebSocket } = await import('@vercel/functions');
   return upgradeWebSocket(async (client) => {
-    await openWorkspacePty({ sandboxName, tab, kind, agent, cols, rows }, client as unknown as Parameters<typeof openWorkspacePty>[1]);
+    await openWorkspacePty({ sandboxName, tab, kind, agent, cols, rows, resume }, client as unknown as Parameters<typeof openWorkspacePty>[1]);
   });
 }

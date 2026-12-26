@@ -480,6 +480,46 @@ export function criteriaChanged(filters: readonly EnrollCondition[], entity: Con
 }
 
 /**
+ * Registros cuyos criterios miran a otro: un contacto mira su empresa; una
+ * empresa, su primer contacto; un deal, su contacto y su empresa (los mismos
+ * que resuelven las condiciones). Clave: la entidad que cambió; valor: las
+ * entidades de criterios que hay que revisar.
+ */
+export const RELATED_RECHECK: Partial<Record<ConditionEntity, readonly CriteriaEntity[]>> = {
+  company: ['contact', 'deal'],
+  contact: ['company', 'deal'],
+};
+
+/** Registros asociados que revisa como máximo un cambio (los primeros por fecha de alta). */
+export const MAX_RELATED_RECHECK = 200;
+
+/**
+ * ¿Un cambio en un registro de `changedEntity` obliga a revisar los criterios
+ * de un workflow sobre `criteriaEntity`? Solo si es otra entidad, la revisa
+ * (RELATED_RECHECK) y alguno de los criterios mira una propiedad que cambió
+ * (o la lista de la que entró o salió). Puro.
+ */
+export function relatedCriteriaChanged(
+  filters: readonly EnrollCondition[],
+  criteriaEntity: ConditionEntity,
+  changedEntity: ConditionEntity,
+  changed: readonly string[],
+): boolean {
+  if (criteriaEntity === changedEntity) return false;
+  if (!(RELATED_RECHECK[changedEntity] as readonly string[] | undefined)?.includes(criteriaEntity)) return false;
+  return criteriaChanged(filters, changedEntity, changed);
+}
+
+/**
+ * ¿Cambió con quién está asociado el registro, de un modo que importa a los
+ * criterios? Un contacto que pasa a otra empresa (company_id) cuando los
+ * criterios miran propiedades de la empresa. Puro.
+ */
+export function associationChanged(filters: readonly EnrollCondition[], entity: ConditionEntity, changed: readonly string[]): boolean {
+  return entity === 'contact' && changed.includes('company_id') && filters.some((f) => f.entity === 'company');
+}
+
+/**
  * ¿Hay que revisar los criterios del workflow cuando un registro de `entity`
  * entra o sale de la lista `listId`? Solo si algún filtro mira esa lista
  * desde esa entidad. Puro.

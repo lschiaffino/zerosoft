@@ -142,6 +142,26 @@ describe('sidebar de la app', () => {
     for (const p of SWITCHER_PRODUCTS) expect(p.href, p.key).not.toBe('/app');
   });
 
+  it('Track: las listas del workspace no se marcan cuando la query las filtra por un team', () => {
+    const active = (pathname: string, search?: string) =>
+      buildNav('track', pathname, labels, { search })
+        .flatMap((g) => g.items)
+        .filter((i) => i.active)
+        .map((i) => i.href);
+    expect(active('/app/track/cycles')).toEqual(['/app/track/cycles']);
+    expect(active('/app/track/cycles', '')).toEqual(['/app/track/cycles']);
+    // "Cycles" de un team lo marca su rama (TrackBranch): acá no queda ninguno marcado.
+    expect(active('/app/track/cycles', 'team=ENG')).toEqual([]);
+    expect(active('/app/track/cycles', 'view=list&team=ENG')).toEqual([]);
+    // Otra query no cambia nada, ni un team vacío.
+    expect(active('/app/track/cycles', 'view=list')).toEqual(['/app/track/cycles']);
+    expect(active('/app/track/cycles', 'team=')).toEqual(['/app/track/cycles']);
+    expect(active('/app/track/projects')).toEqual(['/app/track/projects']);
+    expect(active('/app/track/projects', 'team=abc')).toEqual([]);
+    // Dentro de un project sigue marcado Projects, con o sin query.
+    expect(active('/app/track/projects/p1', 'team=abc')).toEqual(['/app/track/projects']);
+  });
+
   it('Ajustes globales están en el pie, no dentro de un producto', () => {
     for (const product of PRODUCTS) {
       const hrefs = buildNav(product, '/app/settings', labels).flatMap((g) => g.items.map((i) => i.href));

@@ -12,10 +12,10 @@ import { dbNow, parseDbDate } from './crm-email';
 import { scheduledAttachmentIds } from './crm-email-scheduled';
 import { sanitizeNoteMarkdown } from './crm-note-format';
 
-export type DraftRecordType = 'contact' | 'company' | 'deal';
+export type DraftRecordType = 'contact' | 'company' | 'deal' | 'ticket';
 
 export const draftRecordSchema = z.object({
-  recordType: z.enum(['contact', 'company', 'deal']),
+  recordType: z.enum(['contact', 'company', 'deal', 'ticket']),
   recordId: z.string().trim().min(1).max(100),
 });
 

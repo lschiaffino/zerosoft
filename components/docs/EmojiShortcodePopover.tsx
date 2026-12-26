@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
 import { emojiSuggestions } from '@/lib/docs-shortcuts';
+import { loadDocsEmoji } from '@/lib/docs-emoji';
 
 interface EmojiShortcodePopoverProps {
   /** Lo tipeado después de `:`. */
@@ -21,7 +22,19 @@ interface EmojiShortcodePopoverProps {
  */
 export default function EmojiShortcodePopover({ query, style, onSelect, onClose, stillThere }: EmojiShortcodePopoverProps) {
   const t = useTranslations('docs');
-  const items = useMemo(() => emojiSuggestions(query, 8), [query]);
+  // El conjunto completo se suma cuando termina de cargar: la lista se vuelve a armar.
+  const [loaded, setLoaded] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    loadDocsEmoji()
+      .then(() => alive && setLoaded(1))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `loaded` avisa que el índice creció.
+  const items = useMemo(() => emojiSuggestions(query, 8), [query, loaded]);
   const [active, setActive] = useState(0);
   const rootRef = useRef<HTMLDivElement | null>(null);
 

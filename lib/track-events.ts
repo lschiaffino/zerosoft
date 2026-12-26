@@ -118,7 +118,11 @@ export async function handleTrackEvent(event: TrackEventInput, ctx: TrackEventCo
       entityId: e.project.id,
       entityLabel: e.project.name,
       projectId: e.type === 'project.deleted' ? null : e.project.id,
-      data: e.changes?.length ? { changes: e.changes } : {},
+      data: {
+        ...(e.changes?.length ? { changes: e.changes } : {}),
+        // Un team privado borrado: el audit log no muestra sus filas a quien no las hizo (lib/track-audit).
+        ...(e.type === 'project.deleted' && e.project.visibility === 'private' ? { private: true } : {}),
+      },
     });
     if (e.project.owner_id) {
       await emitWebhook(e.project.owner_id, e.type, { project: toApiProject(e.project), changes: e.changes ?? [] }, trackEventAudience(e.project));

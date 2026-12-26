@@ -595,7 +595,7 @@ export async function notificationWorkspaces(rows: ReadonlyArray<{ id: string; s
   const db = getDb();
   const out = new Map<string, string>();
   const groups: Array<{ ids: Map<string, string[]>; sql: (marks: string) => string }> = [
-    { ids: new Map(), sql: (m) => `SELECT i.id, COALESCE(p.team_id, p.owner_id) AS ws FROM track_issues i JOIN track_projects p ON p.id = i.project_id WHERE i.id IN (${m})` },
+    { ids: new Map(), sql: (m) => `SELECT i.id, COALESCE(p.team_id, p.owner_id) AS ws FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id WHERE i.id IN (${m})` },
     { ids: new Map(), sql: (m) => `SELECT id, COALESCE(team_id, owner_id) AS ws FROM track_plans WHERE id IN (${m})` },
     { ids: new Map(), sql: (m) => `SELECT id, COALESCE(team_id, owner_id) AS ws FROM track_initiatives WHERE id IN (${m})` },
   ];

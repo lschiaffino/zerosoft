@@ -31,7 +31,7 @@ async function search(page: Page, query: string) {
   await page.keyboard.press('ControlOrMeta+p');
   const dialog = page.getByTestId('docs-switcher');
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('combobox').fill(query);
+  await dialog.getByRole('combobox', { name: 'Search pages' }).fill(query);
   return dialog;
 }
 
@@ -54,7 +54,7 @@ test('Docs: buscar una frase abre la página en el bloque donde está', async ({
 
   await page.goto(`/en/app/docs/${loose.id}`, { waitUntil: 'networkidle' });
   const dialog = await search(page, `plan ${tag} definitivo`);
-  const options = dialog.getByRole('option');
+  const options = dialog.getByRole('listbox').getByRole('option');
   await expect(options).toHaveCount(2);
   // Primero la página con la frase; el fragmento es el del bloque donde está, con las palabras marcadas.
   await expect(options.first()).toContainText('Minuta');
@@ -74,7 +74,7 @@ test('Docs: buscar una frase abre la página en el bloque donde está', async ({
 
   // En la página ya abierta: no navega, sube hasta el bloque.
   const again = await search(page, `arranque ${tag}`);
-  await expect(again.getByRole('option').first()).toContainText('Minuta');
+  await expect(again.getByRole('listbox').getByRole('option').first()).toContainText('Minuta');
   await page.keyboard.press('Enter');
   await expect(again).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/en/app/docs/${minuta.id}#top$`));
@@ -83,7 +83,7 @@ test('Docs: buscar una frase abre la página en el bloque donde está', async ({
 
   // Lo buscado está dentro de un toggle cerrado: se marca el toggle, que es lo que se ve.
   const third = await search(page, `presupuesto ${tag} oculto`);
-  await expect(third.getByRole('option').first().locator('.docs-switcher-snippet')).toContainText(`presupuesto ${tag} oculto`);
+  await expect(third.getByRole('listbox').getByRole('option').first().locator('.docs-switcher-snippet')).toContainText(`presupuesto ${tag} oculto`);
   await page.keyboard.press('Enter');
   await expect(block(page, 'tg')).toHaveClass(/is-linked/);
   await expect(block(page, 'tg')).toBeInViewport();
@@ -93,7 +93,7 @@ test('Docs: buscar una frase abre la página en el bloque donde está', async ({
   await page.keyboard.press('Escape');
   await expect(fourth).toHaveCount(0);
   const fifth = await search(page, 'Suelta');
-  await fifth.getByRole('option').first().click();
+  await fifth.getByRole('listbox').getByRole('option').first().click();
   await expect(page).toHaveURL(new RegExp(`/en/app/docs/[0-9a-f-]{36}$`));
 });
 
@@ -107,7 +107,7 @@ test('Docs: la búsqueda en el teléfono entra en la pantalla y lleva al bloque'
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/en/app/docs/${other.id}`, { waitUntil: 'networkidle' });
   const dialog = await search(page, `decisión ${tag}`);
-  const option = dialog.getByRole('option').first();
+  const option = dialog.getByRole('listbox').getByRole('option').first();
   await expect(option.locator('.docs-switcher-snippet')).toContainText(`decisión ${tag}`);
   const box = (await dialog.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);

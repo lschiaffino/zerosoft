@@ -76,12 +76,16 @@ describe('recordatorios de update en initiatives', () => {
     // Reprogramado al turno siguiente.
     expect(((await getInitiative(ini.id))!.next_reminder_at ?? '') > '2026-01-02').toBe(true);
 
-    // Publicar un update reprograma y, si igual vence, no avisa.
-    await createInitiativeUpdate(ini, owner.id, { health: 'on_track', body: '' });
-    expect((await getInitiative(ini.id))!.next_reminder_at).not.toBeNull();
-    await due(ini.id, new Date(Date.now() - 1000).toISOString());
-    expect(await runInitiativeUpdateReminders()).toBe(0);
+    // Publicar un update reprograma y, si igual vence, no avisa. Con el reloj fijo: con el de verdad, las
+    // initiatives activas de otros tests (programadas para el viernes 9:00 UTC) vencían si la corrida cruzaba esa hora.
+    const later = new Date('2026-01-05T12:00:00Z');
+    await createInitiativeUpdate(ini, owner.id, { health: 'on_track', body: '' }, { now: later });
+    expect((await getInitiative(ini.id))!.next_reminder_at).toBe('2026-01-09T09:00:00.000Z');
+    await due(ini.id, new Date(later.getTime() - 1000).toISOString());
+    await runInitiativeUpdateReminders({ now: later });
     expect(await remindersOf(ini.id)).toHaveLength(1);
+    // Reclamada igual: queda para el turno siguiente.
+    expect((await getInitiative(ini.id))!.next_reminder_at).toBe('2026-01-09T09:00:00.000Z');
   });
 
   it('no avisa a initiatives que dejaron de estar activas o están en off', async () => {

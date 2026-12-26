@@ -397,7 +397,7 @@ async function findWorkspaceIssues(workspaceId: string, identifiers: string[]): 
   const direct = (await getDb()
     .prepare(
       `SELECT i.id, i.project_id, i.identifier, i.triage, i.status_id, s.category AS status_category
-       FROM track_issues i
+       FROM track_issues_live i
        JOIN track_projects p ON p.id = i.project_id
        LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE (p.team_id = ? OR (p.team_id IS NULL AND p.owner_id = ?)) AND i.identifier IN (${ph})`,
@@ -413,7 +413,7 @@ async function findWorkspaceIssues(workspaceId: string, identifiers: string[]): 
       `SELECT i.id, i.project_id, a.identifier AS identifier, i.triage, i.status_id, s.category AS status_category
        FROM track_issue_aliases a
        JOIN track_projects ap ON ap.id = a.project_id
-       JOIN track_issues i ON i.id = a.issue_id
+       JOIN track_issues_live i ON i.id = a.issue_id
        LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE (ap.team_id = ? OR (ap.team_id IS NULL AND ap.owner_id = ?)) AND UPPER(a.identifier) IN (${missing.map(() => '?').join(', ')})`,
     )
@@ -1004,7 +1004,7 @@ async function handleReview(row: GithubRow, config: GithubConfig, repo: string, 
   const links = (await getDb()
     .prepare(
       `SELECT l.issue_id, l.closes, l.state, i.project_id, i.identifier, i.triage, i.status_id, s.category AS status_category
-       FROM track_issue_links l JOIN track_issues i ON i.id = l.issue_id JOIN track_projects p ON p.id = i.project_id
+       FROM track_issue_links l JOIN track_issues_live i ON i.id = l.issue_id JOIN track_projects p ON p.id = i.project_id
        LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE l.kind = 'pr' AND l.repo = ? AND l.ref = ? AND COALESCE(p.team_id, p.owner_id) = ?`,
     )
@@ -1055,7 +1055,7 @@ async function handleChecks(row: GithubRow, repo: string, event: string, p: Chec
           ELSE ? END,
         updated_at = datetime('now')
        WHERE kind = 'pr' AND repo = ? AND head_sha = ? AND issue_id IN (
-         SELECT i.id FROM track_issues i JOIN track_projects p ON p.id = i.project_id WHERE COALESCE(p.team_id, p.owner_id) = ?
+         SELECT i.id FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id WHERE COALESCE(p.team_id, p.owner_id) = ?
        )`,
     )
     .run(parsed.state, parsed.state, parsed.state, repo, parsed.sha, row.workspace_id);

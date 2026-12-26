@@ -158,7 +158,7 @@ export async function digestCounts(s: Pick<LifecycleSignals, 'workspaceOwnerId' 
   const memberArg = s.teamId ?? s.workspaceOwnerId;
   const [docs, issues, deals, people] = await Promise.all([
     n(`SELECT COUNT(*) AS n FROM docs_pages WHERE user_id = ? AND archived = 0 AND ${after}`, s.workspaceOwnerId, since),
-    n(`SELECT COUNT(*) AS n FROM track_issues WHERE creator_id IN (${members}) AND ${after}`, memberArg, since),
+    n(`SELECT COUNT(*) AS n FROM track_issues_live WHERE creator_id IN (${members}) AND ${after}`, memberArg, since),
     n(`SELECT COUNT(*) AS n FROM crm_deals WHERE user_id = ? AND ${after}`, s.workspaceOwnerId, since),
     s.teamId ? n(`SELECT COUNT(*) AS n FROM team_members WHERE team_id = ? AND user_id <> ? AND ${after}`, s.teamId, s.workspaceOwnerId, since) : Promise.resolve(0),
   ]);

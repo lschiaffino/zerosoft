@@ -78,13 +78,15 @@ const blobStore = /^vercel_blob_rw_([A-Za-z0-9]+)_/.exec(process.env.BLOB_READ_W
 /**
  * Vercel solo construye main, y a main solo entra lo que pasó el CI (el check requerido "CI result" corre
  * `npm run typecheck` y `npm run lint`). Repetirlos dentro de `next build` en Vercel costaba ~3 de los ~10 min de
- * cada build en una máquina de 14 núcleos (Build CPU Minutes es casi todo el gasto del proyecto). Fuera de Vercel
- * (CI, local, Docker, self-host) `next build` los sigue corriendo.
+ * cada build en una máquina de 14 núcleos (Build CPU Minutes es casi todo el gasto del proyecto).
+ * El job `build` del CI tampoco los repite (NEXT_SKIP_BUILD_CHECKS=1): el job `check` de la misma corrida ya los
+ * corre, y el chequeo de tipos dentro del build sumaba un proceso más al heap de 10 GB y el runner lo mataba
+ * por memoria (25/12). Fuera de eso (local, Docker, self-host) `next build` los sigue corriendo.
  *
  * @param {Record<string, string | undefined>} [env]
  */
 export function buildChecksConfig(env = process.env) {
-  if (env.VERCEL !== '1') return {};
+  if (env.VERCEL !== '1' && env.NEXT_SKIP_BUILD_CHECKS !== '1') return {};
   return { eslint: { ignoreDuringBuilds: true }, typescript: { ignoreBuildErrors: true } };
 }
 

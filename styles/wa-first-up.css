@@ -31,6 +31,9 @@
   padding: 0 5px; line-height: 1.5; border-radius: var(--radius-1);
   color: var(--wa-chip-on-ink, var(--ink-2)); background: var(--wa-chip-bg, transparent);
 }
+/* Retro: la etiqueta (VIP, Pregunta, Tuyo) es un rótulo en relieve como las fechas del chat y los .badge del aspecto.
+   Su cara gris sobre la tarjeta (gris en Inbox claro) no se distinguía y quedaba texto suelto. */
+html[data-look='retro'] .wa-firstup-tag { padding: 0 6px; color: var(--ink); background: var(--rt-face); border-radius: 0; box-shadow: var(--rt-raised); }
 .wa-firstup-done { flex: none; min-width: 32px; min-height: 32px; padding-inline: 6px; color: var(--wa-icon, var(--ink-2)); }
 .wa-firstup-done:hover { color: var(--wa-primary-ink, var(--ink)); }
 .wa-firstup-msg { margin: 0; padding: 12px 14px; font-size: 0.8125rem; color: var(--wa-text-2, var(--ink-2)); }
@@ -41,6 +44,12 @@
 /* Inbox: el panel vacío centra todo; la tarjeta va arriba de la agenda, con el mismo ancho. Con las dos el panel puede
    quedar más alto que la ventana: se centra si entra y si no, scroll. */
 .ib-convo-blank .wa-firstup { margin-top: 12px; }
+/* Con la agenda debajo (styles/inbox-agenda.css), la tarjeta toma su superficie (tokens del tema): en oscuro y en
+   Clásico, Líquido y Retro la de WhatsApp quedaba de otro fondo y otro borde que la de al lado. */
+.ib-convo-blank .wa-firstup { color: var(--ink); background: var(--bg); border-color: var(--line); }
+.ib-convo-blank .wa-firstup-head,
+.ib-convo-blank .wa-firstup-item + .wa-firstup-item,
+.ib-convo-blank .wa-firstup-undo:not(:empty) { border-color: var(--line); }
 .ib-convo-blank .wa-firstup + .ib-agenda.is-pane { margin-top: 12px; }
 .ib-convo-blank:has(.wa-firstup) { justify-content: safe center; overflow-y: auto; min-height: 0; }
 /* Lines: la tarjeta ocupa el ancho de los atajos. */

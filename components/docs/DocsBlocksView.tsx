@@ -111,7 +111,8 @@ export default function DocsBlocksView({
           return (
             <div key={b.id} className="dbv-mermaid-block">
               <MermaidDiagram html={b.content} delay={400} />
-              <pre>
+              {/* Con clase: la regla que lo esconde usa :has() y no puede terminar en una etiqueta pelada. */}
+              <pre className="dbv-mermaid-code">
                 <code dangerouslySetInnerHTML={{ __html: b.content }} />
               </pre>
             </div>

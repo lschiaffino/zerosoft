@@ -471,7 +471,7 @@ async function issueContext(issueId: string): Promise<IssueContext | null> {
   const row = (await db
     .prepare(
       `SELECT i.id, i.identifier, i.title, i.description, i.priority, i.triage, i.project_id, p.name AS project_name, s.name AS status, s.category
-       FROM track_issues i JOIN track_projects p ON p.id = i.project_id LEFT JOIN track_statuses s ON s.id = i.status_id WHERE i.id = ?`,
+       FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id LEFT JOIN track_statuses s ON s.id = i.status_id WHERE i.id = ?`,
     )
     .get(issueId)) as
     | { id: string; identifier: string; title: string; description: string; priority: string; triage: number; project_id: string; project_name: string; status: string | null; category: string | null }

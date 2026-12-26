@@ -5,9 +5,9 @@
  */
 import { CRM_FILTER_FIELDS } from './crm';
 import { filterTypeFor } from './crm-custom-fields';
-import { fieldAccessFor, scoreSqlRules, type FieldViewer, type VisibleScoreRules } from './crm-field-perms';
+import { FIELD_ENTITY, fieldAccessFor, scoreSqlRules, type FieldViewer, type VisibleScoreRules } from './crm-field-perms';
 import { compileRule, FilterError, parseStrictFilter, type FilterEnv, type FilterFieldType, type FilterModel } from './crm-filters';
-import { MAX_FILTER_GROUPS, MAX_GROUP_RULES, parseFilterModel, sanitizeFilterModel, type FilterFieldShape } from './crm-filter-model';
+import { ASSOC_KINDS_OF, MAX_FILTER_GROUPS, MAX_GROUP_RULES, parseFilterModel, sanitizeFilterModel, type FilterFieldShape } from './crm-filter-model';
 import { isValidTimeZone } from './user-tz';
 
 export type FilterEntity = keyof typeof CRM_FILTER_FIELDS;
@@ -23,6 +23,30 @@ export interface RequestFilter {
    * también sin `filters` en el pedido.
    */
   scoreRules?: VisibleScoreRules;
+}
+
+/**
+ * Tipos de las propiedades propias que quien pide ve en cada objeto asociado
+ * del listado (FilterEnv.assocCustomTypes).
+ */
+export async function assocCustomTypesFor(viewer: FieldViewer, entity: FilterEntity): Promise<Record<string, Record<string, FilterFieldType>>> {
+  const out: Record<string, Record<string, FilterFieldType>> = {};
+  await Promise.all(
+    ASSOC_KINDS_OF[entity].map(async (kind) => {
+      const access = await fieldAccessFor(viewer, FIELD_ENTITY[kind]);
+      out[kind] = Object.fromEntries(access.visible.map((d) => [d.name, filterTypeFor(d.type)]));
+    }),
+  );
+  return out;
+}
+
+/** Lo mismo, solo si el filtro (JSON) nombra alguna (`assoc.<objeto>.custom:`): si no, no hace falta leerlas. */
+export async function assocCustomTypesIfNamed(
+  viewer: FieldViewer,
+  entity: FilterEntity,
+  raw: string | null | undefined,
+): Promise<Record<string, Record<string, FilterFieldType>> | undefined> {
+  return raw && /assoc\.[a-z]+\.custom:/.test(raw) ? assocCustomTypesFor(viewer, entity) : undefined;
 }
 
 /** Largo máximo del JSON del filtro en la URL. */
@@ -47,7 +71,8 @@ export async function requestFilter(
   const tz = who.timeZone && who.timeZone.length <= 64 && isValidTimeZone(who.timeZone) ? who.timeZone : 'UTC';
   const visible = access.visible;
   const customTypes: Record<string, FilterFieldType> = Object.fromEntries(visible.map((d) => [d.name, filterTypeFor(d.type)]));
-  const filterEnv = { viewerId: who.viewerId, timeZone: tz, strictCustom: true as const };
+  const assocCustomTypes = await assocCustomTypesIfNamed(who.viewer, entity, raw);
+  const filterEnv = { viewerId: who.viewerId, timeZone: tz, strictCustom: true as const, ...(assocCustomTypes ? { assocCustomTypes } : {}) };
   const { alias, fields } = CRM_FILTER_FIELDS[entity];
   try {
     const filters = parseStrictFilter({ alias, fields, customTypes, ...filterEnv }, raw);

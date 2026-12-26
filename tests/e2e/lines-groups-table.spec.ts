@@ -121,12 +121,13 @@ test('un grupo en dos líneas es una fila; filtro por línea, columnas de HubSpo
   // Las líneas en una sola fila: la principal como link y "+1" con la otra en el tooltip.
   const lines = groupRow(page, shared).locator('.gr-gt-lines');
   await expect(lines.getByRole('link')).toHaveCount(1);
-  const firstLine = (await lines.getByRole('link').innerText()).trim();
+  // El nombre de la línea lleva al lado sus últimos dígitos (lib/line-label.ts): se comparan sin ellos.
+  const firstLine = (await lines.getByRole('link').innerText()).trim().replace(/\s*···\d{4}$/, '');
   const [mainChat, otherLine] = firstLine === `Ventas ${tag}` ? [sharedInVentas, `Soporte ${tag}`] : [sharedInSoporte, `Ventas ${tag}`];
   expect([`Ventas ${tag}`, `Soporte ${tag}`]).toContain(firstLine);
   await expect(lines.getByRole('link')).toHaveAttribute('href', new RegExp(`/app/lines/list/${mainChat}$`));
   const more = lines.getByTestId('groups-more-lines');
-  await expect(more).toHaveAttribute('title', otherLine);
+  await expect(more).toHaveAttribute('title', new RegExp(`^${otherLine}( ···\\d{4})?$`));
   await expect(more).toContainText('+1');
   const box = (await lines.boundingBox())!;
   expect(box.height).toBeLessThan(40);

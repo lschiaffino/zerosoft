@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-24',
+  lastReviewed: '2026-12-26',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -263,11 +263,11 @@ const parity: ProductParity = {
       area: 'issues',
       label: { en: 'Issue description history', es: 'Historial de la descripción del issue', pt: 'Histórico da descrição do issue' },
       detail: {
-        en: 'The issue menu opens Description history: the text before each change, who changed it and when, and Restore this version (the current text is kept as one more version). One version per editing session (same person, 10 minutes), the last 30 per issue. Linear also shows the difference between versions',
-        es: 'El menú del issue abre Historial de la descripción: el texto anterior a cada cambio, quién la cambió y cuándo, y Restaurar esta versión (el texto actual queda como una versión más). Una versión por sesión de edición (misma persona, 10 minutos), las últimas 30 por issue. Linear además muestra la diferencia entre versiones',
-        pt: 'O menu do issue abre Histórico da descrição: o texto anterior a cada mudança, quem a mudou e quando, e Restaurar esta versão (o texto atual fica como mais uma versão). Uma versão por sessão de edição (mesma pessoa, 10 minutos), as últimas 30 por issue. O Linear também mostra a diferença entre versões',
+        en: 'The issue menu opens Description history: the text before each change, who changed it and when, and Restore this version (the current text is kept as one more version). One version per editing session (same person, 10 minutes), the last 30 per issue. Show changes marks what changed between the chosen version and the current description: struck through what is gone, underlined what was added',
+        es: 'El menú del issue abre Historial de la descripción: el texto anterior a cada cambio, quién la cambió y cuándo, y Restaurar esta versión (el texto actual queda como una versión más). Una versión por sesión de edición (misma persona, 10 minutos), las últimas 30 por issue. Mostrar cambios marca qué cambió entre la versión elegida y la descripción actual: tachado lo que ya no está, subrayado lo que se agregó',
+        pt: 'O menu do issue abre Histórico da descrição: o texto anterior a cada mudança, quem a mudou e quando, e Restaurar esta versão (o texto atual fica como mais uma versão). Uma versão por sessão de edição (mesma pessoa, 10 minutos), as últimas 30 por issue. Mostrar mudanças marca o que mudou entre a versão escolhida e a descrição atual: riscado o que saiu, sublinhado o que entrou',
       },
-      status: 'partial',
+      status: 'have',
       competitorHas: true,
     },
     {
@@ -735,6 +735,18 @@ const parity: ProductParity = {
       area: 'ux',
       label: { en: 'Actions in Cmd+K', es: 'Acciones en Cmd+K', pt: 'Ações no Cmd+K' },
       detail: { en: 'On the open issue, hovered row or selection: change status, priority, assignee, labels, estimate, due date, cycle, milestone, set or remove parent, create sub-issue, copy ID, URL and branch, open and delete', es: 'Sobre el issue abierto, la fila bajo el mouse o la selección: cambiar estado, prioridad, asignado, labels, estimación, vencimiento, cycle, milestone, elegir o quitar padre, crear sub-issue, copiar ID, URL y rama, abrir y borrar', pt: 'No issue aberto, na linha sob o mouse ou na seleção: mudar status, prioridade, responsável, labels, estimativa, prazo, cycle, milestone, escolher ou remover pai, criar sub-issue, copiar ID, URL e branch, abrir e excluir' },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
+      id: 'recently-deleted',
+      area: 'ux',
+      label: { en: 'Recently deleted issues', es: 'Issues borrados hace poco', pt: 'Issues excluídos recentemente' },
+      detail: {
+        en: 'A deleted issue stays 30 days in Recently deleted, a view of its team: Restore brings it back with its sub-issues, comments and attachments, and owners and admins can delete it for good. After 30 days it goes on its own, and the audit log says how many issues went, per team. Only people who can see the team see it. A deleted issue has no page of its own while it is there, and restoring it does not take it out of the Linear trash when the Linear sync deleted it there',
+        es: 'Un issue borrado queda 30 días en Borrados hace poco, una vista de su team: Restaurar lo trae de vuelta con sus sub-issues, comentarios y adjuntos, y los dueños y admins lo pueden borrar del todo. A los 30 días se va solo, y el audit log dice cuántos issues se fueron, por team. Solo lo ve quien ve el team. Mientras está ahí el issue no tiene página propia, y restaurarlo no lo saca de la papelera de Linear si la sincronización con Linear lo borró allá',
+        pt: 'Um issue excluído fica 30 dias em Excluídos recentemente, uma visão da equipe: Restaurar o traz de volta com sub-issues, comentários e anexos, e donos e admins podem excluí-lo de vez. Depois de 30 dias ele sai sozinho, e o audit log diz quantos issues foram embora, por equipe. Só quem vê a equipe o vê. Enquanto está lá o issue não tem página própria, e restaurá-lo não o tira da lixeira do Linear se a sincronização com o Linear o excluiu lá',
+      },
       status: 'have',
       competitorHas: true,
     },

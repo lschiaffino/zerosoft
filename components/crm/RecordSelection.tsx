@@ -126,11 +126,11 @@ export function SelectRowCell({ id, label }: { id: string; label: string }) {
   );
 }
 
-/** Una fila de la tabla con su casilla primero; elegida, queda marcada (`is-selected`). */
+/** Una fila de la tabla con su casilla primero (`rs-row`, para el CSS de las tarjetas); elegida, queda marcada (`is-selected`). */
 export function SelectableRow({ id, label, testId, children }: { id: string; label: string; testId: string; children: ReactNode }) {
   const sel = useContext(Ctx);
   return (
-    <tr className={sel?.selected.has(id) ? 'is-selected' : undefined} data-testid={testId} data-record-id={id}>
+    <tr className={sel ? (sel.selected.has(id) ? 'rs-row is-selected' : 'rs-row') : undefined} data-testid={testId} data-record-id={id}>
       <SelectRowCell id={id} label={label} />
       {children}
     </tr>

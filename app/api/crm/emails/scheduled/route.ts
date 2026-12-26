@@ -3,14 +3,14 @@ import { z } from 'zod';
 import { getCurrentUser, realUserId } from '@/lib/session';
 import { scheduledEmailPatchSchema } from '@/lib/crm-workflows-schema';
 import { cancelScheduledEmail, listScheduledEmails, rescheduleEmail, scheduledRecordExists, sendScheduledNow } from '@/lib/crm-email-scheduled';
-import { crmError, guardRecord, invalidBody, limitAction, notFound, unauthorized } from '@/lib/crm-http';
+import { crmError, guardEmailRecord, invalidBody, limitAction, notFound, unauthorized } from '@/lib/crm-http';
 import { sessionScope } from '@/lib/crm-visibility';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const recordQuery = z.object({
-  recordType: z.enum(['contact', 'company', 'deal']),
+  recordType: z.enum(['contact', 'company', 'deal', 'ticket']),
   recordId: z.string().trim().min(1).max(100),
 });
 const idQuery = z.string().trim().min(1).max(100);
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
   if (!user) return unauthorized();
   const parsed = recordQuery.safeParse(Object.fromEntries(req.nextUrl.searchParams));
   if (!parsed.success) return invalidBody(parsed.error);
-  const hidden = await guardRecord(user.id, parsed.data.recordType, parsed.data.recordId, (await sessionScope(user)) ?? undefined);
+  const hidden = await guardEmailRecord(user.id, parsed.data.recordType, parsed.data.recordId, (await sessionScope(user)) ?? undefined);
   if (hidden) return hidden;
   if (!(await scheduledRecordExists(user.id, parsed.data.recordType, parsed.data.recordId))) return notFound();
   const scheduled = await listScheduledEmails(user.id, realUserId(user), parsed.data.recordType, parsed.data.recordId);

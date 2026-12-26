@@ -23,6 +23,9 @@ import {
 import { htmlRows, plainCellToHtml } from '@/lib/docs-table-cells';
 import { isPageLinkId, pageLinkHref, pageLinkHtml, type PageLinkCandidate } from '@/lib/docs-page-links';
 import MentionPopover from './MentionPopover';
+import UserMentionPopover, { type DateMentionOption } from './UserMentionPopover';
+import { dateLabel, dateMentionHtml, dateSuggestions, localInstant } from '@/lib/docs-dates';
+import type { DocsMentionableUser } from '@/lib/docs-types';
 import DocsGlyph from './DocsGlyphs';
 import {
   clampColWidth,
@@ -105,6 +108,12 @@ function TableCell({
       a.contentEditable = 'false';
       a.href = `/${locale}${pageLinkHref(id, a.getAttribute('data-row'))}`;
     });
+    // Menciones de fecha: atómicas también, con la campana si tienen recordatorio.
+    el.querySelectorAll<HTMLElement>('span[data-date]').forEach((span) => {
+      span.contentEditable = 'false';
+      span.classList.add('docs-date-mention');
+      span.classList.toggle('has-reminder', span.hasAttribute('data-remind'));
+    });
   }, [value, locale]);
   return (
     <div
@@ -169,6 +178,7 @@ export default function DocsTableBlock({
   onKeyDown,
   onFocus,
   pageLinks,
+  mentionPageId,
 }: {
   block: DocsBlock;
   index: number;
@@ -179,6 +189,8 @@ export default function DocsTableBlock({
   onFocus: (index: number) => void;
   /** `[[` en una celda linkea una página (solo en páginas de Docs). */
   pageLinks?: boolean;
+  /** `@` en una celda menciona a una persona o pone una fecha: el id de la página donde se menciona. */
+  mentionPageId?: string;
 }) {
   const t = useTranslations('docs');
   const locale = useLocale();
@@ -355,32 +367,54 @@ export default function DocsTableBlock({
   };
   // `[[` en una celda: el buscador de páginas, como en el texto de un bloque.
   const [mention, setMention] = useState<{ r: number; c: number; query: string; start: number; end: number; style: CSSProperties } | null>(null);
-  const onCellInput = (r: number, c: number, html: string) => {
-    setCell(r, c, html);
-    if (!pageLinks || readOnly) return;
-    const el = cellAt(r, c);
-    const caret = el ? getSelectionOffsets(el) : null;
-    const match = caret && caret.start === caret.end ? htmlToFlatText(html).slice(0, caret.end).match(/\[\[([^\][]*)$/) : null;
-    if (!el || !caret || !match) return setMention(null);
-    // Debajo del cursor (o arriba si no hay lugar), sin salirse de la pantalla.
+  // `@` en una celda: personas, fechas y recordatorios, como en el texto de un bloque.
+  const [at, setAt] = useState<{ r: number; c: number; query: string; start: number; end: number; style: CSSProperties } | null>(null);
+  /** Dónde va un buscador: debajo del cursor (o arriba si no hay lugar), sin salirse de la pantalla. */
+  const popoverStyle = (el: HTMLElement): CSSProperties => {
     const sel = window.getSelection();
     let rect = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
     if (!rect || (rect.width === 0 && rect.height === 0)) rect = el.getBoundingClientRect();
     const width = Math.min(260, window.innerWidth - 16);
     const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
     const below = window.innerHeight - rect.bottom - 8;
-    const style: CSSProperties =
-      below >= 280 || below >= rect.top - 8
-        ? { position: 'fixed', left, top: rect.bottom + 6, width, maxHeight: Math.max(120, below - 6) }
-        : { position: 'fixed', left, bottom: window.innerHeight - rect.top + 6, width, maxHeight: Math.max(120, rect.top - 14) };
-    setMention({ r, c, query: match[1], start: caret.end - match[0].length, end: caret.end, style });
+    return below >= 280 || below >= rect.top - 8
+      ? { position: 'fixed', left, top: rect.bottom + 6, width, maxHeight: Math.max(120, below - 6) }
+      : { position: 'fixed', left, bottom: window.innerHeight - rect.top + 6, width, maxHeight: Math.max(120, rect.top - 14) };
   };
-  const mentionOpen = mention !== null;
+  const onCellInput = (r: number, c: number, html: string) => {
+    setCell(r, c, html);
+    if (readOnly || (!pageLinks && !mentionPageId)) return;
+    const el = cellAt(r, c);
+    const caret = el ? getSelectionOffsets(el) : null;
+    const before = el && caret && caret.start === caret.end ? htmlToFlatText(html).slice(0, caret.end) : null;
+    if (!el || !caret || before === null) {
+      setMention(null);
+      setAt(null);
+      return;
+    }
+    const link = pageLinks ? before.match(/\[\[([^\][]*)$/) : null;
+    if (link) {
+      setAt(null);
+      setMention({ r, c, query: link[1], start: caret.end - link[0].length, end: caret.end, style: popoverStyle(el) });
+      return;
+    }
+    setMention(null);
+    // '@' al inicio o tras un espacio. La búsqueda lleva espacios solo si es una fecha ("@recordar mañana 9am").
+    const spaced = mentionPageId ? before.match(/(?:^|\s)@([^@\n]{1,40})$/) : null;
+    const spacedDate = spaced && /\s/.test(spaced[1]) && dateSuggestions(spaced[1], new Date(), locale).length > 0;
+    const person = mentionPageId ? (spacedDate ? spaced : before.match(/(?:^|\s)@([^\s@]*)$/)) : null;
+    if (!person) return setAt(null);
+    const query = person[1] ?? '';
+    setAt({ r, c, query, start: caret.end - query.length - 1, end: caret.end, style: popoverStyle(el) });
+  };
+  const mentionOpen = mention !== null || at !== null;
   useEffect(() => {
     if (!mentionOpen) return;
     // Un clic fuera del buscador lo cierra (el clic en un resultado no saca el foco de la celda).
     const onDown = (e: PointerEvent) => {
-      if (!(e.target as HTMLElement | null)?.closest?.('.docs-mention-popover')) setMention(null);
+      if ((e.target as HTMLElement | null)?.closest?.('.docs-mention-popover')) return;
+      setMention(null);
+      setAt(null);
     };
     document.addEventListener('pointerdown', onDown, true);
     return () => document.removeEventListener('pointerdown', onDown, true);
@@ -396,6 +430,56 @@ export default function DocsTableBlock({
     const at = m.start + title.length + 1;
     pendingSel.current = { r: m.r, c: m.c, start: at, end: at };
     setCell(m.r, m.c, `${before}${pageLinkHtml(page.id, title, page.row_id)} ${after}`);
+  };
+  const onSelectPerson = (user: DocsMentionableUser) => {
+    const m = at;
+    setAt(null);
+    if (!m) return;
+    // Se cambia el `@texto` tipeado por `@Nombre ` y el cursor sigue después.
+    const insert = `@${user.name ?? user.email} `;
+    const end = m.start + insert.length;
+    pendingSel.current = { r: m.r, c: m.c, start: end, end };
+    setCell(m.r, m.c, insertTextAtOffset(removeHtmlRange(rows[m.r]?.[m.c] ?? '', m.start, m.end), m.start, insert));
+    // Aviso a la persona mencionada (el servidor valida que sea del workspace).
+    if (mentionPageId) {
+      fetch(`/api/docs/pages/${mentionPageId}/mentions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: user.id }),
+      }).catch(() => {});
+    }
+  };
+  /** Fechas que ofrece el buscador de `@` para lo tipeado (hoy, mañana, recordatorios). */
+  const atDates = at ? dateSuggestions(at.query, new Date(), locale) : [];
+  const atDateLabels: DateMentionOption[] = atDates.map((d) => ({
+    key: d.key,
+    remind: d.remind,
+    label: d.remind
+      ? t('mentions.remindAt', { when: dateLabel(d.date, d.time, locale) })
+      : d.key === 'today'
+        ? t('mentions.today')
+        : d.key === 'tomorrow'
+          ? t('mentions.tomorrow')
+          : dateLabel(d.date, d.time, locale),
+    detail: d.remind || d.key === 'date' ? '' : dateLabel(d.date, d.time, locale),
+    hint: d.remind ? t('mentions.reminderHint') : undefined,
+  }));
+  const onSelectDate = (i: number) => {
+    const m = at;
+    const opt = atDates[i];
+    setAt(null);
+    if (!m || !opt) return;
+    const html = dateMentionHtml({
+      date: opt.date,
+      time: opt.time,
+      remindAt: opt.remind ? localInstant(opt.date, opt.time) : undefined,
+      rid: opt.remind ? crypto.randomUUID() : undefined,
+      label: dateLabel(opt.date, opt.time, locale),
+    });
+    const [before, after] = splitHtmlAt(removeHtmlRange(rows[m.r]?.[m.c] ?? '', m.start, m.end), m.start);
+    const end = m.start + htmlToFlatText(html).length + 1;
+    pendingSel.current = { r: m.r, c: m.c, start: end, end };
+    setCell(m.r, m.c, `${before}${html} ${after}`);
   };
   /** Marca (negrita, cursiva…) sobre un tramo de una celda; la selección queda donde estaba. */
   const applyMark = (r: number, c: number, start: number, end: number, tag: DocsMarkTag) => {
@@ -842,6 +926,7 @@ export default function DocsTableBlock({
                           setActive([r, c]);
                           onFocus(index);
                           if (mention && (mention.r !== r || mention.c !== c)) setMention(null);
+                          if (at && (at.r !== r || at.c !== c)) setAt(null);
                         }}
                         onClick={(e) => {
                           const a = (e.target as HTMLElement).closest('a');
@@ -1091,6 +1176,20 @@ export default function DocsTableBlock({
             onSelect={onSelectMention}
             labels={{ create: (q) => t('mentions.createPage', { title: q }), empty: t('mentions.noPages') }}
             onClose={() => setMention(null)}
+          />,
+          document.body,
+        )}
+      {at &&
+        mentionPageId &&
+        createPortal(
+          <UserMentionPopover
+            query={at.query}
+            pageId={mentionPageId}
+            style={at.style}
+            onSelect={onSelectPerson}
+            dates={atDateLabels}
+            onSelectDate={onSelectDate}
+            onClose={() => setAt(null)}
           />,
           document.body,
         )}

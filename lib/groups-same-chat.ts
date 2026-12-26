@@ -10,9 +10,9 @@
 import { getDb } from './db';
 import type { SearchRank } from './chat-search-rank';
 import { chatAccessSql, type GroupsViewer } from './groups-access';
-import { maskPhone, maskPhoneText } from './groups-mask';
 import { linesSortKey } from './schema/inbox-lines-perf-migration';
 import { lineColor } from './line-colors';
+import { lineLabelText } from './line-label';
 import { mergedUnread, sameChatKey, type ChatLineRef } from './same-chat';
 
 export interface SiblingRow {
@@ -94,8 +94,8 @@ export async function siblingsByKey(ws: string, viewer: GroupsViewer | null | un
 export function lineRefs(siblings: SiblingRow[] | undefined, viewer?: Pick<GroupsViewer, 'mask'> | null): ChatLineRef[] {
   if (!siblings || siblings.length < 2) return [];
   const mask = viewer?.mask === true;
-  const lineName = (s: SiblingRow) =>
-    s.line_name ? (mask ? maskPhoneText(s.line_name) : s.line_name) : s.line_phone ? (mask ? maskPhone(s.line_phone) : `+${s.line_phone}`) : '';
+  // Como en el selector de líneas (lib/line-label.ts); con la máscara, el nombre enmascarado o el número enmascarado.
+  const lineName = (s: SiblingRow) => lineLabelText({ name: s.line_name, phone: s.line_phone, status: s.line_status }, undefined, { mask });
   return [...siblings]
     .sort((a, b) => (b.sort_key ?? '').localeCompare(a.sort_key ?? '') || a.id.localeCompare(b.id))
     .map((s) => ({

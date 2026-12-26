@@ -245,21 +245,28 @@ describe('abrir un chat de Inbox', () => {
 
   it('el chat abierto sin cambios responde 304 (su etiqueta lleva comas) y sin armar el chat', async () => {
     const { owner, group, dm } = await inboxSetup('inbox-open-304');
-    for (const id of [group, dm]) {
-      const first = await open(id);
-      expect(first.status).toBe(200);
-      const etag = first.headers.get('etag')!;
-      expect(etag).toContain(',');
-      let again: Response | null = null;
-      const w = await waves(async () => {
-        again = await open(id, { headers: { 'if-none-match': etag } });
-      });
-      expect(again!.status).toBe(304);
-      // Solo la versión: la fila del chat, lo interno y las otras cuentas (2 olas), nada del armado.
-      expect(w.waves, w.log).toBeLessThanOrEqual(2);
-      // Un mensaje nuevo cambia la versión.
-      await getDb().prepare("UPDATE inbox_messages SET body = body || '!' WHERE id = (SELECT id FROM inbox_messages WHERE thread_id = ? LIMIT 1)").run(id);
-      expect((await open(id, { headers: { 'if-none-match': etag } })).status).toBe(200);
+    // La etiqueta lleva el minuto (lib/inbox/revisions.ts: minuteBucket): con el reloj quieto, dos aperturas que
+    // caen a los dos lados de un cambio de minuto no dan una etiqueta distinta (el 200 en vez de 304 del CI).
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      for (const id of [group, dm]) {
+        const first = await open(id);
+        expect(first.status).toBe(200);
+        const etag = first.headers.get('etag')!;
+        expect(etag).toContain(',');
+        let again: Response | null = null;
+        const w = await waves(async () => {
+          again = await open(id, { headers: { 'if-none-match': etag } });
+        });
+        expect(again!.status).toBe(304);
+        // Solo la versión: la fila del chat, lo interno y las otras cuentas (2 olas), nada del armado.
+        expect(w.waves, w.log).toBeLessThanOrEqual(2);
+        // Un mensaje nuevo cambia la versión.
+        await getDb().prepare("UPDATE inbox_messages SET body = body || '!' WHERE id = (SELECT id FROM inbox_messages WHERE thread_id = ? LIMIT 1)").run(id);
+        expect((await open(id, { headers: { 'if-none-match': etag } })).status).toBe(200);
+      }
+    } finally {
+      vi.useRealTimers();
     }
     // "Escribiendo…" vence a los 25 s sin otro aviso: la etiqueta cambia y el chat se vuelve a armar (pasa a "en línea").
     const typingAt = new Date(Date.now() - 20_000).toISOString();

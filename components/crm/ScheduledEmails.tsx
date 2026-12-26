@@ -31,7 +31,7 @@ export default function ScheduledEmails({
   version,
   onSent,
 }: {
-  recordType: 'contact' | 'company' | 'deal';
+  recordType: 'contact' | 'company' | 'deal' | 'ticket';
   recordId: string;
   locale: string;
   version: number;

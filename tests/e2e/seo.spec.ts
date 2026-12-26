@@ -128,6 +128,25 @@ test('una herramienta con guía la muestra como pasos con su propio h3, en los t
   await expect(page.getByTestId('tool-guide')).toHaveCount(0);
 });
 
+test('el footer enlaza las herramientas más buscadas y el índice, en el idioma de la página', async ({ page }) => {
+  for (const locale of LOCALES) {
+    await page.goto(`/${locale}/blog`, { waitUntil: 'domcontentloaded' });
+    const hrefs = await page
+      .getByTestId('footer-tools')
+      .locator('a')
+      .evaluateAll((els) => els.map((e) => new URL((e as HTMLAnchorElement).href).pathname));
+    expect(hrefs).toEqual([
+      `/${locale}/tools/website-grader`,
+      `/${locale}/tools/business-name-generator`,
+      `/${locale}/tools/privacy-policy-generator`,
+      `/${locale}/tools/utm-builder`,
+      `/${locale}/tools`,
+    ]);
+  }
+  await page.goto('/es', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('footer-tools').getByRole('link', { name: 'Analizador de sitios web' })).toBeVisible();
+});
+
 test('los temas del índice son indexables y están en el sitemap', async ({ page, request }) => {
   await page.goto('/es/blog', { waitUntil: 'domcontentloaded' });
   const href = await page.locator('.blog-tags a').first().getAttribute('href');

@@ -6,7 +6,7 @@ import { Link, useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
-import { isActive, LIMITS, type CrewAgent, type CrewIssuePrefill, type CrewModel, type RepoOption, type RunnerState, type TaskDto } from '@/lib/crew/types';
+import { isActive, LIMITS, PLAN, type CrewAgent, type CrewIssuePrefill, type CrewModel, type PlanPart, type RepoOption, type RunnerState, type TaskDto } from '@/lib/crew/types';
 import { api, CrewDialog, StatusMark, useAgo, useErrorText } from './ui';
 import { ModelField, useModelName } from './ModelField';
 import SetupChecklist from './SetupChecklist';
@@ -27,6 +27,7 @@ export default function CrewHome({
   runner,
   openNew,
   fromIssue = null,
+  canPlan = false,
 }: {
   initialTasks: TaskDto[];
   repos: RepoOption[];
@@ -35,6 +36,8 @@ export default function CrewHome({
   openNew: boolean;
   /** Empezar desde un issue de Track (?issue=): el diálogo viene lleno con su título y su descripción. */
   fromIssue?: CrewIssuePrefill | null;
+  /** El coordinador puede repartir un pedido en varias tareas (con la IA de la suite, o el corredor de prueba). */
+  canPlan?: boolean;
 }) {
   const t = useTranslations('crew');
   const router = useRouter();
@@ -140,6 +143,12 @@ export default function CrewHome({
                       {x.model ? ` (${modelName(x.agent, x.model)})` : ''}
                       <span aria-hidden="true"> · </span>
                       <LocalText>{ago(x.createdAt)}</LocalText>
+                      {x.group ? (
+                        <>
+                          <span aria-hidden="true"> · </span>
+                          <span data-testid="crew-row-group">{t('group.part', { n: x.group.part, total: x.group.parts })}</span>
+                        </>
+                      ) : null}
                       {!x.mine && x.ownerName ? (
                         <>
                           <span aria-hidden="true"> · </span>
@@ -168,15 +177,17 @@ export default function CrewHome({
           repos={repos}
           agents={runner.agents}
           fromIssue={issue}
+          canPlan={canPlan}
           onClose={() => {
             setFormOpen(false);
             // Cerrar sin crear suelta el issue: "Nueva tarea" después arranca en blanco.
             setIssue(null);
           }}
-          onCreated={(task) => {
-            setTasks((cur) => [task, ...cur]);
+          onCreated={(created) => {
+            setTasks((cur) => [...created.slice().reverse(), ...cur]);
             setFormOpen(false);
-            router.push(`/app/crew/t/${task.id}`);
+            // Un grupo abre su primera parte, que lista todas.
+            router.push(`/app/crew/t/${created[0].id}`);
           }}
         />
       )}
@@ -188,14 +199,17 @@ function NewTaskDialog({
   repos,
   agents,
   fromIssue,
+  canPlan,
   onClose,
   onCreated,
 }: {
   repos: RepoOption[];
   agents: CrewAgent[];
   fromIssue: CrewIssuePrefill | null;
+  canPlan: boolean;
   onClose: () => void;
-  onCreated: (t: TaskDto) => void;
+  /** Una tarea, o las partes de un pedido repartido en orden. */
+  onCreated: (t: TaskDto[]) => void;
 }) {
   const t = useTranslations('crew');
   const errorText = useErrorText();
@@ -212,6 +226,11 @@ function NewTaskDialog({
   const [ghIssue, setGhIssue] = useState<GhIssuePick | null>(null);
   const [picker, setPicker] = useState(false);
   const openRef = useRef<HTMLButtonElement>(null);
+  // El coordinador: null = sin repartir; una lista = el reparto para revisar antes de arrancar las tareas.
+  const [plan, setPlan] = useState<PlanPart[] | null>(null);
+  const [planNote, setPlanNote] = useState('');
+  const [planning, setPlanning] = useState(false);
+  const planRef = useRef<HTMLDivElement>(null);
 
   const pickIssue = (issue: GhIssuePick) => {
     // Lo que había escrito a mano se reemplaza solo si estaba vacío o venía de otro issue.
@@ -241,8 +260,126 @@ function NewTaskDialog({
       setError(errorText(r.data.error));
       return;
     }
-    onCreated(r.data.task);
+    onCreated([r.data.task]);
   };
+
+  const askPlan = async () => {
+    if (busy || !prompt.trim() || !repo) return;
+    setBusy(true);
+    setPlanning(true);
+    setError('');
+    setPlanNote('');
+    const r = await api<{ parts: PlanPart[] }>('/api/crew/plan', { method: 'POST', json: { repo, baseBranch: baseBranch.trim() || undefined, request: prompt } });
+    setBusy(false);
+    setPlanning(false);
+    if (!r.ok) {
+      setError(errorText(r.data.error));
+      return;
+    }
+    if (r.data.parts.length < PLAN.minParts) {
+      // No hay partes independientes: se arranca como una sola tarea.
+      setPlanNote(t('plan.single'));
+      return;
+    }
+    setPlan(r.data.parts);
+    requestAnimationFrame(() => planRef.current?.querySelector<HTMLInputElement>('input')?.focus());
+  };
+
+  const planReady = (plan ?? []).filter((p) => p.prompt.trim()).length >= PLAN.minParts;
+  const submitPlan = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (busy || !plan || !planReady) return;
+    setBusy(true);
+    setError('');
+    const parts = plan.filter((p) => p.prompt.trim()).map((p) => ({ title: p.title.trim(), prompt: p.prompt.trim() }));
+    const r = await api<{ tasks: TaskDto[] }>('/api/crew/groups', {
+      method: 'POST',
+      json: { repo, baseBranch: baseBranch.trim() || undefined, agent, model: model || undefined, request: prompt, parts },
+    });
+    setBusy(false);
+    if (!r.ok) {
+      setError(errorText(r.data.error));
+      return;
+    }
+    onCreated(r.data.tasks);
+  };
+
+  const editPart = (i: number, patch: Partial<PlanPart>) => setPlan((cur) => (cur ? cur.map((p, j) => (j === i ? { ...p, ...patch } : p)) : cur));
+
+  if (plan) {
+    const n = plan.filter((p) => p.prompt.trim()).length;
+    return (
+      <CrewDialog open title={t('plan.title')} onClose={onClose} testId="crew-new-dialog">
+        <form onSubmit={submitPlan}>
+          <div className="ui-modal-body ui-fields" ref={planRef} data-testid="crew-plan">
+            <p className="ui-help">{t('plan.intro', { repo })}</p>
+            <ol className="cw-plan">
+              {plan.map((p, i) => (
+                <li key={i} className="cw-plan-part" data-testid="crew-plan-part">
+                  <div className="cw-plan-head">
+                    <span className="label">{t('plan.partN', { n: i + 1 })}</span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost cw-icon-btn"
+                      onClick={() => setPlan((cur) => (cur ? cur.filter((_, j) => j !== i) : cur))}
+                      aria-label={t('plan.remove', { n: i + 1 })}
+                      data-testid="crew-plan-remove"
+                    >
+                      <span aria-hidden="true">×</span>
+                    </button>
+                  </div>
+                  <label className="ui-field">
+                    <span className="label">{t('form.titleLabel')}</span>
+                    <input className="input" value={p.title} onChange={(e) => editPart(i, { title: e.target.value })} maxLength={PLAN.title} name={`part-title-${i}`} data-testid="crew-plan-title" />
+                  </label>
+                  <label className="ui-field">
+                    <span className="label">{t('plan.partPrompt')}</span>
+                    <textarea
+                      className="input cw-plan-prompt"
+                      rows={3}
+                      maxLength={PLAN.part}
+                      value={p.prompt}
+                      onChange={(e) => editPart(i, { prompt: e.target.value })}
+                      name={`part-prompt-${i}`}
+                      data-testid="crew-plan-prompt"
+                    />
+                  </label>
+                </li>
+              ))}
+            </ol>
+            {plan.length < PLAN.maxParts && (
+              <button type="button" className="btn btn-ghost cw-gh-open" onClick={() => setPlan((cur) => (cur ? [...cur, { title: '', prompt: '' }] : cur))} data-testid="crew-plan-add">
+                {t('plan.add')}
+              </button>
+            )}
+            <p className="ui-help">{t('plan.hint')}</p>
+            {error && (
+              <p className="ui-error" role="alert" data-testid="crew-form-error">
+                {error}
+              </p>
+            )}
+          </div>
+          <div className="ui-modal-foot cw-dialog-foot">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setPlan(null);
+                setError('');
+              }}
+              disabled={busy}
+              data-testid="crew-plan-back"
+            >
+              {t('plan.back')}
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={busy || !planReady} data-testid="crew-plan-start">
+              {busy ? t('form.starting') : t('plan.start', { n })}
+            </button>
+          </div>
+        </form>
+      </CrewDialog>
+    );
+  }
 
   return (
     <CrewDialog open title={t('form.title')} onClose={onClose} testId="crew-new-dialog">
@@ -351,6 +488,11 @@ function NewTaskDialog({
             <span className="label">{t('form.titleLabel')}</span>
             <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={LIMITS.title} name="title" placeholder={t('form.titlePlaceholder')} />
           </label>
+          {planNote && (
+            <p className="ui-help" role="status" data-testid="crew-plan-single">
+              {planNote}
+            </p>
+          )}
           {error && (
             <p className="ui-error" role="alert" data-testid="crew-form-error">
               {error}
@@ -358,11 +500,16 @@ function NewTaskDialog({
           )}
         </div>
         <div className="ui-modal-foot cw-dialog-foot">
+          {canPlan && !fromIssue && !ghIssue && (
+            <button type="button" className="btn btn-ghost cw-plan-open" onClick={() => void askPlan()} disabled={busy || !prompt.trim() || !repo} data-testid="crew-plan-open">
+              {planning ? t('plan.planning') : t('plan.open')}
+            </button>
+          )}
           <button type="button" className="btn" onClick={onClose}>
             {t('form.cancel')}
           </button>
           <button type="submit" className="btn btn-primary" disabled={busy || !prompt.trim() || !repo} data-testid="crew-start">
-            {busy ? t('form.starting') : t('form.start')}
+            {busy && !planning ? t('form.starting') : t('form.start')}
           </button>
         </div>
       </form>

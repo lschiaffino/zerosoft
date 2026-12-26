@@ -60,6 +60,9 @@ export async function GET(req: Request, ctx: Ctx) {
       presence: maskPresence(guard.viewer, presence),
       // 1:1: "últ. vez" (llega con el aviso de que se fue, que también despierta al hilo abierto).
       ...(chat.kind === 'dm' && chat.last_seen_at ? { lastSeenAt: chat.last_seen_at } : {}),
+      // Si el chat espera respuesta: el aviso de arriba del hilo se actualiza con cada relectura (una respuesta desde el
+      // teléfono, de otra persona o de alguien del equipo lo saca sin volver a abrir el chat).
+      waiting: { awaitingSince: chat.awaiting_since, flagged: Boolean(chat.flagged_at) },
     });
   })().finally(speed);
 }

@@ -160,6 +160,92 @@ test('una tarea que falla muestra el error y no ofrece PR', async ({ page }) => 
   expect((await page.request.post(`/api/crew/tasks/${task.id}/pr`, { data: {} })).status()).toBe(409);
 });
 
+/** Un pedido con viñetas: el coordinador falso (sin modelo) lo reparte en una parte por viñeta. */
+const SPLIT = 'Clean up the login:\n- Fix the redirect loop\n- Add a test for the expired session\n- Update the README';
+
+test('coordinador: repartir un pedido, revisar las partes y arrancarlas en paralelo, cada una en su rama', async ({ page, browser, baseURL }) => {
+  await page.goto('/en/app/crew/tasks', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  await page.goto('/en/app/crew/tasks?new=1', { waitUntil: 'domcontentloaded' });
+  const dialog = page.getByTestId('crew-new-dialog');
+  await expect(dialog).toBeVisible();
+  // Sin pedido no se reparte.
+  await expect(page.getByTestId('crew-plan-open')).toBeDisabled();
+  // Un pedido sin partes separables: avisa y sigue en el pedido.
+  await page.getByTestId('crew-prompt').fill('Just fix the login');
+  await page.getByTestId('crew-plan-open').click();
+  await expect(page.getByTestId('crew-plan-single')).toBeVisible();
+  await expect(page.getByTestId('crew-start')).toBeEnabled();
+
+  const tag = uid();
+  await page.getByTestId('crew-prompt').fill(SPLIT.replace('Clean up the login', `Clean up the login ${tag}`));
+  await page.getByTestId('crew-model').selectOption('haiku');
+  await page.getByTestId('crew-plan-open').click();
+  const parts = page.getByTestId('crew-plan-part');
+  await expect(parts).toHaveCount(3);
+  await expect(page.getByTestId('crew-plan-prompt').nth(0)).toHaveValue('Fix the redirect loop');
+  // Volver al pedido lo deja como estaba; repartir de nuevo trae las partes.
+  await page.getByTestId('crew-plan-back').click();
+  await expect(page.getByTestId('crew-prompt')).toHaveValue(new RegExp(tag));
+  await page.getByTestId('crew-plan-open').click();
+  await expect(parts).toHaveCount(3);
+  // Editar una parte, quitar otra y agregar una nueva.
+  await page.getByTestId('crew-plan-title').nth(0).fill(`Redirect loop ${tag}`);
+  await page.getByTestId('crew-plan-remove').nth(2).click();
+  await expect(parts).toHaveCount(2);
+  await page.getByTestId('crew-plan-add').click();
+  await expect(parts).toHaveCount(3);
+  // Una parte nueva vacía no cuenta (y no se manda).
+  await expect(page.getByTestId('crew-plan-start')).toBeEnabled();
+  await page.getByTestId('crew-plan-prompt').nth(2).fill('Add a changelog entry');
+  // Con una sola parte con pedido no arranca.
+  await page.getByTestId('crew-plan-remove').nth(1).click();
+  await page.getByTestId('crew-plan-prompt').nth(1).fill('');
+  await expect(page.getByTestId('crew-plan-start')).toBeDisabled();
+  await page.getByTestId('crew-plan-prompt').nth(1).fill('Add a changelog entry');
+  await page.getByTestId('crew-plan-start').click();
+  await expect(dialog).toBeHidden({ timeout: 60_000 });
+
+  // Abre la primera parte, que lista las dos, en orden y con su estado; cada una en su rama, con el modelo elegido.
+  await expect(page).toHaveURL(/\/app\/crew\/t\/[0-9a-f-]{36}$/);
+  await expect(page.getByTestId('crew-title')).toHaveText(`Redirect loop ${tag}`);
+  const group = page.getByTestId('crew-group');
+  await expect(group).toHaveAttribute('data-parts', '2');
+  const rows = page.getByTestId('crew-group-part');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).getByRole('link')).toHaveAttribute('aria-current', 'page');
+  const first = page.url().split('/').pop()!;
+  const { tasks } = await ok<{ tasks: Array<{ id: string; branch: string; model: string; prompt: string; group: { part: number } }> }>(
+    page.request.get(`/api/crew/tasks?group=${(await ok<{ task: { group: { id: string } } }>(page.request.get(`/api/crew/tasks/${first}`))).task.group.id}`),
+  );
+  // Las dos corren a la vez; cuando terminan, el grupo lo cuenta.
+  for (const x of tasks) await waitDone(page.request, x.id);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('crew-group-progress')).toHaveAttribute('data-done', '2');
+  expect(tasks.map((x) => x.group.part)).toEqual([1, 2]);
+  expect(tasks[0].branch).not.toBe(tasks[1].branch);
+  expect(tasks.every((x) => x.model === 'haiku')).toBe(true);
+  expect(tasks[1].prompt).toContain('Add a changelog entry');
+  expect(tasks[1].prompt).toContain(`Redirect loop ${tag}`);
+
+  // Ir a la otra parte desde el grupo.
+  await rows.nth(1).getByRole('link').click();
+  await expect(page).toHaveURL(new RegExp(`/app/crew/t/${tasks[1].id}$`));
+  await expect(page.getByTestId('crew-group-part').nth(1).getByRole('link')).toHaveAttribute('aria-current', 'page');
+  // En la lista, cada parte dice cuál es.
+  await page.goto('/en/app/crew/tasks', { waitUntil: 'domcontentloaded' });
+  for (const x of tasks) {
+    await expect(page.getByTestId('crew-row').filter({ has: page.locator(`a[href$="/t/${x.id}"]`) }).getByTestId('crew-row-group')).toHaveCount(1);
+  }
+
+  // Otra persona del workspace con el mismo repo no ve las partes privadas, ni por el grupo.
+  const other = await member(browser, baseURL!);
+  await connect(other.request);
+  const seen = await ok<{ tasks: unknown[] }>(other.request.get(`/api/crew/tasks?group=${encodeURIComponent((await ok<{ task: { group: { id: string } } }>(page.request.get(`/api/crew/tasks/${first}`))).task.group.id)}`));
+  expect(seen.tasks).toEqual([]);
+  await other.close();
+});
+
 test('Correr de nuevo crea otra tarea con el mismo pedido y su propia rama', async ({ page }) => {
   await page.goto('/en/app/crew/tasks', { waitUntil: 'domcontentloaded' });
   await connect(page.request);
@@ -597,11 +683,19 @@ test('Crew en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser,
   // Sin PR todavía: para mirar el diálogo de abrirlo.
   const noPr = await createTask(request, { title: `Looks PR dialog ${uid()}`, prompt: 'Add a getting started section to the README.' });
   await waitDone(request, noPr.id);
+  // Un pedido repartido por el coordinador: la tarea muestra sus partes.
+  const { tasks: group } = await ok<{ tasks: Array<{ id: string }> }>(
+    request.post('/api/crew/groups', {
+      data: { repo: 'acme/web', request: SPLIT, parts: [{ title: `Looks part one with a long title to wrap ${uid()}`, prompt: 'Fix the redirect loop' }, { title: 'Part two', prompt: 'Update the README' }] },
+    }),
+  );
+  for (const g of group) await waitDone(request, g.id);
   const pages: Array<{ url: string; tab?: string }> = [
     { url: '/en/app/crew/tasks' },
     { url: `/en/app/crew/t/${done.id}` },
     { url: `/en/app/crew/t/${done.id}`, tab: 'changes' },
     { url: '/en/app/crew/settings' },
+    { url: `/en/app/crew/t/${group[1].id}`, tab: 'group' },
   ];
   const combos: Array<{ look: (typeof LOOKS)[number]; theme: 'light' | 'dark'; phone: boolean }> = [
     { look: 'current', theme: 'light', phone: false },
@@ -622,7 +716,10 @@ test('Crew en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser,
       for (const { url, tab } of pages) {
         await page.goto(url, { waitUntil: 'domcontentloaded' });
         await settle(page);
-        if (tab) {
+        if (tab === 'group') {
+          await expect(page.getByTestId('crew-group-part')).toHaveCount(2);
+          await expect(page.getByTestId('crew-group-progress')).toHaveAttribute('data-done', '2');
+        } else if (tab) {
           await page.getByTestId(`crew-tab-${tab}`).click();
           await expect(page.getByTestId('crew-diff')).toBeVisible();
           await settle(page);
@@ -654,6 +751,11 @@ test('Crew en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser,
       await check(page, `crew ${look} ${theme} ${phone ? 390 : 1280} new dialog github issues`, { tap: phone });
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('crew-gh-issues')).toBeHidden();
+      // El reparto del coordinador, para revisar.
+      await page.getByTestId('crew-prompt').fill(SPLIT);
+      await page.getByTestId('crew-plan-open').click();
+      await expect(page.getByTestId('crew-plan-part')).toHaveCount(3);
+      await check(page, `crew ${look} ${theme} ${phone ? 390 : 1280} plan`, { tap: phone });
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('crew-new-dialog')).toBeHidden();
       await ctx.close();

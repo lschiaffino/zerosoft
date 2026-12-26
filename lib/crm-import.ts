@@ -530,6 +530,15 @@ export function cleanDomain(raw: string | undefined): string {
     .replace(/[/?#].*$/, '');
 }
 
+/**
+ * Valores de lower(domain) que cuentan como la misma empresa que `domain` (ya
+ * limpio): el dominio y con `www.` adelante, que es como queda una empresa
+ * cargada a mano con el dominio copiado del navegador.
+ */
+export function domainMatches(domain: string): [string, string] {
+  return [domain, `www.${domain}`];
+}
+
 // ---------- Contexto por import ----------
 
 export interface Person {
@@ -738,8 +747,8 @@ export async function findCompany(
   const byDomain = (s?: OwnerScope) => {
     const c = inScope('crm_companies', s);
     return db
-      .prepare(`SELECT id FROM crm_companies WHERE user_id = ? AND domain != '' AND lower(domain) = ?${c.sql} ORDER BY created_at, id LIMIT 1`)
-      .get(userId, domain, ...c.args) as Promise<{ id: string } | undefined>;
+      .prepare(`SELECT id FROM crm_companies WHERE user_id = ? AND domain != '' AND lower(domain) IN (?, ?)${c.sql} ORDER BY created_at, id LIMIT 1`)
+      .get(userId, ...domainMatches(domain), ...c.args) as Promise<{ id: string } | undefined>;
   };
   const byName = (s?: OwnerScope) => {
     const c = inScope('crm_companies', s);
@@ -934,7 +943,7 @@ export async function importCompanies(
     // Con alcance (quien importa es un miembro): solo empresas que ve; una que no ve no se actualiza.
     const companyScope = inScope('crm_companies', opts.linkScope);
     const findByDomain = tdb.prepare(
-      `SELECT id FROM crm_companies WHERE user_id = ? AND domain != '' AND lower(domain) = lower(?)${companyScope.sql} LIMIT 1`,
+      `SELECT id FROM crm_companies WHERE user_id = ? AND domain != '' AND lower(domain) IN (?, ?)${companyScope.sql} ORDER BY created_at, id LIMIT 1`,
     );
     for (const [i, raw] of rows.entries()) {
       const rowNo = i + 1;
@@ -952,7 +961,7 @@ export async function importCompanies(
         : byMatch
           ? byMatch
           : domain
-          ? ((await findByDomain.get(userId, domain, ...companyScope.args)) as { id: string } | undefined)
+          ? ((await findByDomain.get(userId, ...domainMatches(domain), ...companyScope.args)) as { id: string } | undefined)
           : undefined;
       if (recordId && !existing) {
         result.errors.push(recordIdNotFound(rowNo, recordId));

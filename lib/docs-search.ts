@@ -18,6 +18,7 @@ export interface DocsSearchHit {
   icon: string | null;
   parent_id: string | null;
   updated_at: string;
+  created_at?: string;
   /** Dónde matcheó: el título gana sobre el contenido al ordenar. */
   match: 'title' | 'content';
   /** Fragmento del texto alrededor del match (null si matcheó solo el título). */
@@ -242,14 +243,79 @@ export function highlightParts(text: string, tokens: string[]): Array<{ text: st
  * Título primero, después contenido; en el contenido, las páginas que tienen la frase tal cual antes
  * que las que tienen las palabras sueltas. Dentro de cada grupo, lo más reciente arriba.
  */
-export function rankHits(hits: DocsSearchHit[], limit = 20): DocsSearchHit[] {
+export function rankHits(hits: DocsSearchHit[], limit = 20, sort: DocsSearchSort = 'best'): DocsSearchHit[] {
   return [...hits]
     .sort((a, b) => {
+      if (sort === 'edited') return b.updated_at.localeCompare(a.updated_at);
+      if (sort === 'edited_asc') return a.updated_at.localeCompare(b.updated_at);
+      if (sort === 'created') return (b.created_at ?? '').localeCompare(a.created_at ?? '');
       if (a.match !== b.match) return a.match === 'title' ? -1 : 1;
       if (Boolean(a.phrase) !== Boolean(b.phrase)) return a.phrase ? -1 : 1;
       return b.updated_at.localeCompare(a.updated_at);
     })
     .slice(0, limit);
+}
+
+/** Orden de los resultados: mejor coincidencia (título, frase, reciente), última edición o creación. */
+export const DOCS_SEARCH_SORTS = ['best', 'edited', 'edited_asc', 'created'] as const;
+export type DocsSearchSort = (typeof DOCS_SEARCH_SORTS)[number];
+/** Ventanas de "editada en": días hacia atrás (0 = cualquier fecha). */
+export const DOCS_SEARCH_DAYS = [0, 1, 7, 30, 365] as const;
+
+export interface DocsSearchFilters {
+  sort: DocsSearchSort;
+  /** Solo páginas editadas en los últimos N días (0 = sin filtro). */
+  days: number;
+  /** Solo coincidencias en el título. */
+  titleOnly: boolean;
+  /** Solo un teamspace (su id) o solo lo que está fuera de todos ('none'). null = todo. */
+  teamspace: string | null;
+  /** Solo las páginas que creó esa persona o donde fue la última en editar el texto (su id). null = todas. */
+  person: string | null;
+}
+
+export const NO_SEARCH_FILTERS: DocsSearchFilters = { sort: 'best', days: 0, titleOnly: false, teamspace: null, person: null };
+
+/** Una persona para el filtro del buscador: el id y el nombre, nada más. */
+export interface DocsSearchPerson {
+  id: string;
+  name: string;
+}
+
+/** Filtros de la URL de /api/docs/search; lo desconocido cae al valor sin filtro. */
+export function parseSearchFilters(params: URLSearchParams): DocsSearchFilters {
+  const sort = params.get('sort') as DocsSearchSort | null;
+  const days = Number(params.get('days'));
+  const teamspace = (params.get('teamspace') ?? '').trim().slice(0, 64);
+  const person = (params.get('person') ?? '').trim();
+  return {
+    sort: sort && DOCS_SEARCH_SORTS.includes(sort) ? sort : 'best',
+    days: (DOCS_SEARCH_DAYS as readonly number[]).includes(days) ? days : 0,
+    titleOnly: params.get('titles') === '1',
+    teamspace: teamspace || null,
+    // Un id con otra forma no filtra (y nunca llega a la consulta).
+    person: /^[A-Za-z0-9_-]{1,64}$/.test(person) ? person : null,
+  };
+}
+
+/** Los filtros como query string (solo los que no están en su valor sin filtro). */
+export function searchFiltersQuery(f: DocsSearchFilters): string {
+  const out: string[] = [];
+  if (f.sort !== 'best') out.push(`sort=${f.sort}`);
+  if (f.days > 0) out.push(`days=${f.days}`);
+  if (f.titleOnly) out.push('titles=1');
+  if (f.teamspace) out.push(`teamspace=${encodeURIComponent(f.teamspace)}`);
+  if (f.person) out.push(`person=${encodeURIComponent(f.person)}`);
+  return out.length ? `&${out.join('&')}` : '';
+}
+
+export function hasSearchFilters(f: DocsSearchFilters): boolean {
+  return f.sort !== 'best' || f.days > 0 || f.titleOnly || Boolean(f.teamspace) || Boolean(f.person);
+}
+
+/** Desde cuándo cuenta "editada en los últimos N días" (ISO), o null sin filtro. */
+export function searchSince(days: number, now = Date.now()): string | null {
+  return days > 0 ? new Date(now - days * 86_400_000).toISOString() : null;
 }
 
 /** Atajo del switcher de páginas: Cmd+P / Ctrl+P (sin Shift ni Alt). */

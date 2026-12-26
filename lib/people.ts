@@ -29,6 +29,7 @@ import {
   type VisibilityLevel,
   type VisibilitySettings,
 } from './people-access';
+import { dataHygiene, type HygieneReport } from './people-hygiene';
 import { addDays, isIsoDate, tenureYears, type PayPeriod } from './people-time';
 import { seedLocale, type SeedLocale } from './seed-locale';
 import { isValidTimeZone } from './user-tz';
@@ -1219,6 +1220,7 @@ export interface PeopleReport {
   turnover12m: number | null;
   tenure: { average: number; buckets: Array<{ key: string; count: number }> };
   timeOff: Array<{ policy: string; days: number; requests: number }>;
+  hygiene: HygieneReport;
 }
 
 function headcountAt(list: EmployeeRow[], date: string): number {
@@ -1271,6 +1273,7 @@ export async function peopleReport(ctx: PeopleCtx, asOf = today()): Promise<Peop
     turnover12m: avgHead > 0 ? Math.round((exits / avgHead) * 1000) / 10 : null,
     tenure: { average: tenures.length ? Math.round((tenures.reduce((s, t) => s + t, 0) / tenures.length) * 10) / 10 : 0, buckets },
     timeOff: usage.map((u) => ({ policy: u.policy, days: Number(u.days), requests: Number(u.requests) })),
+    hygiene: dataHygiene(all),
   };
 }
 

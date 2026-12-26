@@ -24,6 +24,7 @@ import { visibleRecordIds } from './crm-record-scope';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
 import { tagsForRecords } from './crm-tags';
 import { activityBodyText } from './crm-note-format';
+import { assocLabelsOf, CUSTOM_LABEL_PREFIX, listAssociationLabels } from './crm-assoc-labels';
 import type { OptionHelpers, CrmT } from './crm-property-options';
 import type { XlsxCell } from './xlsx-writer';
 
@@ -55,6 +56,8 @@ const FULL: Record<ReadableEntity, readonly ColumnDef[]> = {
     col('mobilePhone', 'contacts.form.mobilePhone'),
     col('jobTitle', 'contacts.form.jobTitle'),
     col('company', 'contacts.form.company'),
+    col('companyLabels', 'exportCols.companyLabels'),
+    col('dealLabels', 'exportCols.dealLabels'),
     col('lifecycle', 'contacts.form.lifecycle'),
     col('leadStatus', 'contacts.form.leadStatus'),
     col('source', 'contacts.form.source'),
@@ -94,6 +97,8 @@ const FULL: Record<ReadableEntity, readonly ColumnDef[]> = {
     col('parent', 'companies.detail.parent'),
     col('contacts', 'companies.table.contacts', 'number'),
     col('deals', 'deals.title', 'number'),
+    col('contactLabels', 'exportCols.contactLabels'),
+    col('dealLabels', 'exportCols.dealLabels'),
     col('tags', 'tags.column'),
     col('created', 'companies.table.created', 'datetime'),
     col('updated', 'exportCols.updated', 'datetime'),
@@ -113,6 +118,8 @@ const FULL: Record<ReadableEntity, readonly ColumnDef[]> = {
     col('owner', 'deals.form.owner'),
     col('company', 'deals.detail.company'),
     col('contacts', 'deals.form.contacts'),
+    col('companyLabels', 'exportCols.companyLabels'),
+    col('contactLabels', 'exportCols.contactLabels'),
     col('description', 'deals.form.description'),
     col('nextStep', 'deals.form.nextStep'),
     col('lostReason', 'exportCols.lostReason'),
@@ -249,6 +256,79 @@ export interface ReadableLookups {
   /** Empresas: cuántos contactos y deals visibles tiene cada una. */
   contactCount: ReadonlyMap<string, number>;
   dealCount: ReadonlyMap<string, number>;
+  /**
+   * Etiquetas de asociación de cada registro, por objeto asociado: los
+   * asociados que la persona ve y tienen alguna etiqueta, con su nombre y sus
+   * etiquetas guardadas (claves de fábrica o `custom:<id>`).
+   */
+  assocLabels: ReadonlyMap<string, Partial<Record<AssocLabelKind, Array<{ name: string; labels: string[] }>>>>;
+  /** id → nombre de las etiquetas propias del workspace. */
+  labelNames: ReadonlyMap<string, string>;
+}
+
+type AssocLabelKind = 'company' | 'contact' | 'deal';
+
+/** Tabla de vínculo de cada listado con cada objeto asociado: la columna propia y la del otro. */
+const LABEL_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<AssocLabelKind, { table: string; self: string; other: string; otherTable: 'crm_contacts' | 'crm_companies' | 'crm_deals' }>>> = {
+  contacts: {
+    company: { table: 'crm_contact_companies', self: 'contact_id', other: 'company_id', otherTable: 'crm_companies' },
+    deal: { table: 'crm_deal_contacts', self: 'contact_id', other: 'deal_id', otherTable: 'crm_deals' },
+  },
+  companies: {
+    contact: { table: 'crm_contact_companies', self: 'company_id', other: 'contact_id', otherTable: 'crm_contacts' },
+    deal: { table: 'crm_deal_companies', self: 'company_id', other: 'deal_id', otherTable: 'crm_deals' },
+  },
+  deals: {
+    company: { table: 'crm_deal_companies', self: 'deal_id', other: 'company_id', otherTable: 'crm_companies' },
+    contact: { table: 'crm_deal_contacts', self: 'deal_id', other: 'contact_id', otherTable: 'crm_contacts' },
+  },
+};
+
+/** Los asociados con etiqueta de cada registro (solo los que la persona ve) y los nombres de las etiquetas propias. */
+async function loadAssocLabels(
+  ws: string,
+  entity: 'contacts' | 'companies' | 'deals',
+  ids: readonly string[],
+  scope: OwnerScope | undefined,
+  db: Db,
+): Promise<Pick<ReadableLookups, 'assocLabels' | 'labelNames'>> {
+  const assocLabels = new Map<string, Partial<Record<AssocLabelKind, Array<{ name: string; labels: string[] }>>>>();
+  for (const [kind, link] of Object.entries(LABEL_LINKS[entity]) as Array<[AssocLabelKind, NonNullable<(typeof LABEL_LINKS)['contacts']['company']>]>) {
+    const rows = await inChunks(ids, (part, ph) =>
+      db
+        .prepare(`SELECT ${link.self} AS rid, ${link.other} AS oid, label, labels FROM ${link.table} WHERE ${link.self} IN (${ph}) AND label != '' ORDER BY rowid`)
+        .all(...part) as Promise<Array<{ rid: string; oid: string; label: string; labels: string }>>,
+    );
+    if (!rows.length) continue;
+    const names = await visibleNames(ws, link.otherTable, rows.map((r) => r.oid), scope, db);
+    for (const r of rows) {
+      const name = names.get(r.oid);
+      const labels = assocLabelsOf(r.label, r.labels);
+      if (name === undefined || !labels.length) continue;
+      const byKind = assocLabels.get(r.rid) ?? {};
+      (byKind[kind] ??= []).push({ name, labels });
+      assocLabels.set(r.rid, byKind);
+    }
+  }
+  const labelNames = new Map<string, string>();
+  if (assocLabels.size) for (const l of await listAssociationLabels(ws, undefined, db)) labelNames.set(l.id, l.name);
+  return { assocLabels, labelNames };
+}
+
+/** "Acme (Facturación, Decisor); Beta (Empleado)": los asociados con etiqueta de un tipo. */
+function assocLabelsCell(L: ReadableLookups, t: CrmT, rowId: string, kind: AssocLabelKind): string {
+  const name = (v: string) => {
+    if (v.startsWith(CUSTOM_LABEL_PREFIX)) return L.labelNames.get(v.slice(CUSTOM_LABEL_PREFIX.length)) ?? '';
+    const key = `enums.contactCompanyLabel.${v}`;
+    return t.has(key) ? t(key) : v;
+  };
+  return (L.assocLabels.get(rowId)?.[kind] ?? [])
+    .map((a) => {
+      const labels = a.labels.map(name).filter(Boolean);
+      return labels.length ? `${a.name} (${labels.join(', ')})` : '';
+    })
+    .filter(Boolean)
+    .join(LIST_SEP);
 }
 
 const CHUNK = 400;
@@ -333,7 +413,10 @@ export async function loadReadableLookups(
     dealContacts: empty,
     contactCount: empty,
     dealCount: empty,
+    assocLabels: empty,
+    labelNames: empty,
   };
+  if (entity !== 'activities') Object.assign(lookups, await loadAssocLabels(ws, entity, ids, scope, db));
 
   if (entity === 'contacts') {
     lookups.companies = await visibleNames(ws, 'crm_companies', pick('company_id'), scope, db);
@@ -445,6 +528,12 @@ function builtinValue(entity: ReadableEntity, id: string, row: AnyRow, ctx: Read
       return dt('last_contacted_at');
     case 'nextActivity':
       return dt('next_activity_at');
+    case 'companyLabels':
+      return assocLabelsCell(L, ctx.t, row.id, 'company');
+    case 'contactLabels':
+      return assocLabelsCell(L, ctx.t, row.id, 'contact');
+    case 'dealLabels':
+      return assocLabelsCell(L, ctx.t, row.id, 'deal');
   }
   if (entity === 'contacts') {
     switch (id) {

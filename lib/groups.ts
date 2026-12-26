@@ -2313,14 +2313,23 @@ export async function insertMessage(m: InsertMessage): Promise<MessageRow | null
   return row ?? null;
 }
 
-/** Después de responder: el chat deja de esperar y los tickets abiertos toman su primera respuesta. */
-export async function markAnswered(chatId: string, at: string): Promise<void> {
-  await dbBatch(answeredStatements(chatId, at));
+/**
+ * Después de responder: el chat deja de esperar y los tickets abiertos toman su primera respuesta. `fromWebhook`: la
+ * respuesta llegó de WhatsApp con su hora (desde el teléfono o de alguien del equipo); si es más vieja que el mensaje
+ * del cliente que hace esperar al chat (un eco que llegó tarde), no responde a ese mensaje y el chat sigue esperando.
+ */
+export async function markAnswered(chatId: string, at: string, opts: { fromWebhook?: boolean } = {}): Promise<void> {
+  await dbBatch(answeredStatements(chatId, at, opts.fromWebhook));
 }
 
-function answeredStatements(chatId: string, at: string): BatchStatement[] {
+function answeredStatements(chatId: string, at: string, onlyIfAfterWait = false): BatchStatement[] {
   return [
-    { sql: 'UPDATE groups_chats SET awaiting_since = NULL, flagged_at = NULL, updated_at = ? WHERE id = ?', args: [at, chatId] },
+    onlyIfAfterWait
+      ? {
+          sql: 'UPDATE groups_chats SET awaiting_since = NULL, flagged_at = NULL, updated_at = ? WHERE id = ? AND (awaiting_since IS NULL OR awaiting_since <= ?)',
+          args: [at, chatId, at],
+        }
+      : { sql: 'UPDATE groups_chats SET awaiting_since = NULL, flagged_at = NULL, updated_at = ? WHERE id = ?', args: [at, chatId] },
     {
       sql: "UPDATE groups_tickets SET first_response_at = ?, updated_at = ? WHERE chat_id = ? AND first_response_at IS NULL AND status IN ('open', 'in_progress')",
       args: [at, at, chatId],
@@ -3468,7 +3477,7 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
             // cuenta como respuesta (el chat deja de esperar y los tickets abiertos toman su primera respuesta), y no
             // abre tickets ni pasa por el modo "preguntas".
             internal = fromInternal;
-            if (internal) await markAnswered(chat.id, at);
+            if (internal) await markAnswered(chat.id, at, { fromWebhook: true });
             // Modo "preguntas": el chat espera recién cuando la AI dice que el mensaje pide respuesta (lib/groups-flag.ts).
             else if (st.flagMode === 'questions') {
               await getDb().prepare('UPDATE groups_chats SET awaiting_since = NULL WHERE id = ? AND awaiting_since = ?').run(chat.id, at);
@@ -3482,8 +3491,9 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
               await createTicket(ws, null, { chatId: chat.id, messageId: row.id, source: 'keyword' });
             }
           } else {
-            // Respondido desde el teléfono: el chat deja de esperar. Antes de responder, por lo mismo.
-            await markAnswered(chat.id, at);
+            // Respondido desde el teléfono (o desde otra app con el mismo número): el chat deja de esperar. Antes de
+            // responder, por lo mismo.
+            await markAnswered(chat.id, at, { fromWebhook: true });
           }
         })().catch(logAfterError);
         post.push(async () => {

@@ -129,7 +129,7 @@ export async function visitorContextBlock(workspaceId: string, identity: AgentVi
   const issues = (await db
     .prepare(
       `SELECT DISTINCT i.identifier, i.title, s.name AS status FROM track_customer_requests r
-       JOIN track_issues i ON i.id = r.issue_id
+       JOIN track_issues_live i ON i.id = r.issue_id
        JOIN track_projects p ON p.id = i.project_id
        LEFT JOIN track_statuses s ON s.id = i.status_id
        LEFT JOIN crm_contacts c ON c.id = r.contact_id

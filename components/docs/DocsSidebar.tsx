@@ -692,7 +692,7 @@ export default function DocsSidebar({
   );
 
   // ≥1024px con el sidebar abierto: el árbol cuelga de "Páginas".
-  const switcher = <DocsPageSwitcher pages={recent ?? pages} />;
+  const switcher = <DocsPageSwitcher pages={recent ?? pages} teamspaces={teamspaces} />;
 
   if (branch) {
     return (

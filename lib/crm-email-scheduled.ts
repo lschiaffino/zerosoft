@@ -15,7 +15,7 @@ import { noteMarkdownToText } from './crm-note-format';
 import { createNotification } from './notifications';
 import { localized } from './notification-copy';
 
-export type ScheduledRecordType = 'contact' | 'company' | 'deal';
+export type ScheduledRecordType = 'contact' | 'company' | 'deal' | 'ticket';
 export type ScheduledStatus = 'scheduled' | 'sending' | 'sent' | 'failed';
 
 export interface CrmScheduledEmailRow {
@@ -68,7 +68,7 @@ export const SCHEDULED_PER_PERSON_MAX = 500;
 /** Un envío que quedó en 'sending' más de esto (la función se cortó) pasa a fallido: no se reintenta a ciegas. */
 export const STUCK_SENDING_MINUTES = 10;
 
-const RECORD_HREF: Record<ScheduledRecordType, string> = { contact: 'contacts', company: 'companies', deal: 'deals' };
+const RECORD_HREF: Record<ScheduledRecordType, string> = { contact: 'contacts', company: 'companies', deal: 'deals', ticket: 'tickets' };
 
 /** Los ids de archivos guardados con un email programado. Algo que no es una lista de textos cuenta como ninguno. */
 export function scheduledAttachmentIds(raw: string | null | undefined): string[] {
@@ -172,7 +172,7 @@ async function getScheduledEmail(userId: string, senderId: string, id: string): 
   );
 }
 
-const RECORD_TABLE: Record<ScheduledRecordType, string> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' };
+const RECORD_TABLE: Record<ScheduledRecordType, string> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals', ticket: 'crm_tickets' };
 
 /** Si el registro existe en el workspace (la visibilidad por owner la revisa guardRecord). */
 export async function scheduledRecordExists(userId: string, recordType: ScheduledRecordType, recordId: string): Promise<boolean> {

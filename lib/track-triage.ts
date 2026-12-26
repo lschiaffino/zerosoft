@@ -379,7 +379,7 @@ export async function snoozeTriageIssue(issueId: string, until: string | null, u
 export async function listTriageSnoozes(projectId: string): Promise<Map<string, string>> {
   const rows = (await getDb()
     .prepare(
-      `SELECT z.issue_id, z.until FROM track_triage_snoozes z JOIN track_issues i ON i.id = z.issue_id
+      `SELECT z.issue_id, z.until FROM track_triage_snoozes z JOIN track_issues_live i ON i.id = z.issue_id
        WHERE i.project_id = ? AND i.triage = 1 AND z.until > ?`,
     )
     .all(projectId, nowIso())) as Array<{ issue_id: string; until: string }>;

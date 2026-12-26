@@ -4422,3 +4422,6 @@ a.crm-ws-meta:hover { color: var(--ink); }
   .pg-move { flex: 1 1 100%; }
   .pg-move select { flex: 1 1 auto; min-width: 0; }
 }
+
+/* Firma de email: la imagen (un logo) se ve al tamaño con el que sale en el email. */
+.sig-editor .track-rte-content img { max-width: min(240px, 100%); max-height: 120px; width: auto; height: auto; display: block; }

@@ -28,13 +28,7 @@
   --bp-launcher-size: 44px;
 }
 
-/* Sin el chrome de marketing en el board (subdominio o /feedback-board). */
-body:has(.bp-root) .site-header,
-body:has(.bp-root) .site-footer,
-body:has(.bp-root) .fl-root {
-  display: none;
-}
-
+/* El chrome de marketing y el botón de feedback no se renderizan en el board (components/ChromeGate.tsx). */
 .bp-root { min-height: 100vh; background: var(--bp-bg); color: var(--bp-ink); }
 .bp-page { padding-bottom: 96px; }
 .bp-wrap { max-width: var(--bp-max); margin: 0 auto; padding: 0 20px; }

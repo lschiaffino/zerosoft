@@ -300,7 +300,7 @@ export interface SidebarLabels {
     newInvoice: string;
   };
   /** Send (DocSend): documentos con links y espacios. */
-  send: { documents: string; spaces: string; newDocument: string; analytics: string };
+  send: { documents: string; spaces: string; newDocument: string; analytics: string; contacts?: string };
   /** Inbox (personal): WhatsApp y Gmail. */
   inbox: { inbox: string; reply: string; waiting: string; internal?: string; shared?: string; snoozed: string; scheduled: string; drafts?: string; sent?: string; done: string; compose: string; analytics: string; contacts: string };
   /** Calls (Gong): biblioteca, próximas, deals, preguntas. */
@@ -609,9 +609,13 @@ export function buildNav(
     staff?: boolean;
     chosen?: readonly ProductKey[] | null;
     workspaceFeatured?: readonly ProductKey[] | null;
+    /** La query de la página (sin "?"): las listas del workspace no se marcan cuando están filtradas por un team. */
+    search?: string;
   } = {},
 ): NavGroup[] {
   const at = (prefix: string) => pathname.startsWith(prefix);
+  // /cycles?team=X y /projects?team=X son "Cycles" y "Projects" de ese team: los marca su rama (TrackBranch), no la lista general también.
+  const trackTeamInQuery = Boolean(new URLSearchParams(counts.search ?? '').get('team'));
   const tasksDue = counts.tasksDue ?? 0;
   const unread = counts.unread ?? 0;
 
@@ -775,7 +779,7 @@ export function buildNav(
           items: [
             ...(labels.track.plans
               ? [
-                  { href: '/app/track/projects', label: labels.track.plans, active: pathname === '/app/track/projects' || at('/app/track/projects/'), icon: 'plans' as const },
+                  { href: '/app/track/projects', label: labels.track.plans, active: (pathname === '/app/track/projects' && !trackTeamInQuery) || at('/app/track/projects/'), icon: 'plans' as const },
                   { href: '/app/track/initiatives', label: labels.track.initiatives ?? '', active: at('/app/track/initiatives'), icon: 'initiatives' as const },
                   ...(labels.track.updates ? [{ href: '/app/track/updates', label: labels.track.updates, active: at('/app/track/updates'), icon: 'live' as const }] : []),
                 ]
@@ -805,8 +809,8 @@ export function buildNav(
           items: [
             ...(labels.track.plans
               ? [
-                  // La lista de cycles del workspace. Dentro de un cycle se marca "Cycles" de su team (TrackBranch), no este también.
-                  { href: '/app/track/cycles', label: labels.track.cycles, active: pathname === '/app/track/cycles', icon: 'cycles' as const },
+                  // La lista de cycles del workspace. Dentro de un cycle, o filtrada por un team (?team=), se marca "Cycles" de ese team (TrackBranch), no este también.
+                  { href: '/app/track/cycles', label: labels.track.cycles, active: pathname === '/app/track/cycles' && !trackTeamInQuery, icon: 'cycles' as const },
                 ]
               : []),
             ...(labels.track.releases
@@ -1149,6 +1153,7 @@ export function buildNav(
             { href: '/app/send', label: labels.send.documents, active: pathname === '/app/send' || at('/app/send/documents') || at('/app/send/new'), icon: 'send' },
             // Anclajes del tour de Send (lib/tours/send.ts).
             { href: '/app/send/spaces', label: labels.send.spaces, active: at('/app/send/spaces'), icon: 'folder', tour: 'send-spaces' },
+            ...(labels.send.contacts ? [{ href: '/app/send/contacts', label: labels.send.contacts, active: at('/app/send/contacts'), icon: 'contacts' as const }] : []),
           ],
         },
         {

@@ -128,7 +128,7 @@ const TABLES: ZsTableDef[] = [
       return {
         sql: `SELECT i.id, i.identifier, i.title, i.project_id, st.name AS status, st.category AS status_category, i.priority, i.assignee_id, i.estimate,
           i.due_date, datetime(i.created_at) AS created_at, datetime(i.updated_at) AS updated_at
-          FROM track_issues i JOIN track_projects p ON p.id = i.project_id LEFT JOIN track_statuses st ON st.id = i.status_id
+          FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id LEFT JOIN track_statuses st ON st.id = i.status_id
           WHERE COALESCE(p.team_id, p.owner_id) = ? AND i.archived_at IS NULL AND ${v.sql} ORDER BY i.created_at DESC LIMIT ${ZS_TABLE_ROW_CAP}`,
         args: [ctx.viewer.workspaceId, ...v.args],
       };

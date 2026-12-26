@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { getDb } from '@/lib/db';
 import { createDocPage, searchDocPagesContent } from '@/lib/docs';
-import { bestBlockMatch, buildSnippet, rankHits, searchPhrase, searchTokens, type DocsSearchHit } from '@/lib/docs-search';
+import {
+  NO_SEARCH_FILTERS,
+  bestBlockMatch,
+  buildSnippet,
+  hasSearchFilters,
+  parseSearchFilters,
+  rankHits,
+  searchFiltersQuery,
+  searchPhrase,
+  searchTokens,
+  type DocsSearchHit,
+} from '@/lib/docs-search';
 import type { DocsBlock } from '@/lib/docs-types';
 import { makeUser } from './helpers';
 
@@ -94,5 +106,75 @@ describe('Docs: la búsqueda lleva al lugar donde está lo buscado', () => {
     await createDocPage(owner.id, { title: 'Privada', content: [para('s', 'El secreto del plan de acción')] });
     expect(await searchDocPagesContent(other.id, 'plan de acción')).toEqual([]);
     expect(await searchDocPagesContent(other.id, 'secreto')).toEqual([]);
+  });
+
+  it('los filtros acotan: fecha de edición, solo títulos, teamspace y orden', async () => {
+    const owner = await makeUser('srchfilt');
+    const old = await createDocPage(owner.id, { title: 'Presupuesto viejo', content: [para('a', 'Nada')] });
+    const fresh = await createDocPage(owner.id, { title: 'Notas', content: [para('b', 'El presupuesto nuevo')] });
+    const team = await createDocPage(owner.id, { title: 'Presupuesto del equipo', content: [para('c', 'Nada')] });
+    const db = getDb();
+    const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+    await db.prepare('UPDATE docs_pages SET created_at = ?, updated_at = ? WHERE id = ?').run(daysAgo(90), daysAgo(40), old.id);
+    await db.prepare('UPDATE docs_pages SET created_at = ?, updated_at = ? WHERE id = ?').run(daysAgo(2), daysAgo(1), fresh.id);
+    await db.prepare('UPDATE docs_pages SET created_at = ?, updated_at = ?, teamspace_id = ? WHERE id = ?').run(daysAgo(10), daysAgo(3), 'ts-equipo', team.id);
+    const ids = async (f: Partial<typeof NO_SEARCH_FILTERS>, hide?: string[]) =>
+      (await searchDocPagesContent(owner.id, 'presupuesto', 20, hide, { ...NO_SEARCH_FILTERS, ...f })).map((h) => h.id);
+
+    // Sin filtros: títulos primero (el más nuevo arriba) y después el contenido.
+    expect(await ids({})).toEqual([team.id, old.id, fresh.id]);
+    expect(await ids({ days: 7 })).toEqual([team.id, fresh.id]);
+    expect(await ids({ days: 30, titleOnly: true })).toEqual([team.id]);
+    expect(await ids({ titleOnly: true })).toEqual([team.id, old.id]);
+    expect(await ids({ teamspace: 'ts-equipo' })).toEqual([team.id]);
+    expect(await ids({ teamspace: 'none' })).toEqual([old.id, fresh.id]);
+    expect(await ids({ sort: 'edited' })).toEqual([fresh.id, team.id, old.id]);
+    expect(await ids({ sort: 'edited_asc' })).toEqual([old.id, team.id, fresh.id]);
+    expect(await ids({ sort: 'created' })).toEqual([fresh.id, team.id, old.id]);
+    // Pedir un teamspace que la persona no ve no lo muestra: el filtro se suma a lo oculto.
+    expect(await ids({ teamspace: 'ts-equipo' }, ['ts-equipo'])).toEqual([]);
+    expect(await ids({}, ['ts-equipo'])).toEqual([old.id, fresh.id]);
+  });
+
+  it('por persona: las páginas que creó o donde fue la última en editar el texto, sin ampliar lo que se ve', async () => {
+    const owner = await makeUser('srchby');
+    const ana = await makeUser('srchbya');
+    const outsider = await makeUser('srchbyo');
+    const mine = await createDocPage(owner.id, { title: 'Informe del dueño', content: [para('a', 'Nada')] }, { actorId: owner.id });
+    const hers = await createDocPage(owner.id, { title: 'Informe de Ana', content: [para('b', 'Nada')] }, { actorId: ana.id });
+    const edited = await createDocPage(owner.id, { title: 'Informe editado por Ana', content: [para('c', 'Nada')] }, { actorId: owner.id });
+    // Página de antes de la columna: sin creador, cuenta quien editó el texto por última vez.
+    const legacy = await createDocPage(owner.id, { title: 'Informe viejo', content: [para('d', 'Nada')] });
+    const db = getDb();
+    await db.prepare('UPDATE docs_pages SET content_by = ? WHERE id = ?').run(ana.id, edited.id);
+    await db.prepare('UPDATE docs_pages SET content_by = ? WHERE id = ?').run(owner.id, legacy.id);
+    const ids = async (person: string | null, as = owner.id) =>
+      (await searchDocPagesContent(as, 'informe', 20, undefined, { ...NO_SEARCH_FILTERS, person })).map((h) => h.id).sort();
+
+    expect(await ids(null)).toEqual([mine.id, hers.id, edited.id, legacy.id].sort());
+    expect(await ids(ana.id)).toEqual([hers.id, edited.id].sort());
+    expect(await ids(owner.id)).toEqual([mine.id, edited.id, legacy.id].sort());
+    expect(await ids(outsider.id)).toEqual([]);
+    // Otro workspace no encuentra nada aunque pida a la persona correcta.
+    expect(await ids(ana.id, outsider.id)).toEqual([]);
+    // El creador queda guardado y no cambia al editar.
+    const row = (await db.prepare('SELECT created_by FROM docs_pages WHERE id = ?').get(hers.id)) as { created_by: string | null };
+    expect(row.created_by).toBe(ana.id);
+  });
+
+  it('los filtros de la URL: lo desconocido cae al valor sin filtro', () => {
+    expect(parseSearchFilters(new URLSearchParams('sort=nope&days=3&titles=si'))).toEqual(NO_SEARCH_FILTERS);
+    const f = parseSearchFilters(new URLSearchParams('sort=edited_asc&days=30&titles=1&teamspace=abc'));
+    expect(f).toEqual({ sort: 'edited_asc', days: 30, titleOnly: true, teamspace: 'abc', person: null });
+    // La persona viaja por su id; algo con otra forma no filtra.
+    const byPerson = parseSearchFilters(new URLSearchParams('person=u_123-ab'));
+    expect(byPerson.person).toBe('u_123-ab');
+    expect(hasSearchFilters(byPerson)).toBe(true);
+    expect(parseSearchFilters(new URLSearchParams(`q=x${searchFiltersQuery(byPerson)}`))).toEqual(byPerson);
+    expect(parseSearchFilters(new URLSearchParams("person=' OR 1=1")).person).toBeNull();
+    expect(hasSearchFilters(f)).toBe(true);
+    expect(hasSearchFilters(NO_SEARCH_FILTERS)).toBe(false);
+    expect(searchFiltersQuery(NO_SEARCH_FILTERS)).toBe('');
+    expect(parseSearchFilters(new URLSearchParams(`q=x${searchFiltersQuery(f)}`))).toEqual(f);
   });
 });

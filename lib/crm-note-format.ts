@@ -13,7 +13,7 @@
  * http(s), mailto o rutas relativas; al mostrar, el render de Track
  * (lib/track-markdown.ts) vuelve a escapar todo. Nunca se guarda HTML.
  */
-import { safeHref } from './track-markdown';
+import { safeHref, TEXT_STYLE_ALL } from './track-markdown';
 
 export const NOTE_FORMATS = ['text', 'md'] as const;
 export type NoteFormat = (typeof NOTE_FORMATS)[number];
@@ -79,6 +79,9 @@ export function noteMarkdownToText(markdown: string): string {
     // Lo escapado (\*, \_, \[...) es texto literal: se aparta antes de sacar las marcas, así un par de asteriscos
     // escritos a propósito no se toma por cursiva, y vuelve al final.
     .replace(/\\([\\`*_{}[\]()#+\-.!<>~|])/g, (_all, c: string) => `\uE000${c.charCodeAt(0).toString(16)}\uE001`)
+    // Color y tamaño de un tramo ([texto]{color=red}): queda el texto. Dos pasadas por si hay uno pegado a otro.
+    .replace(TEXT_STYLE_ALL, (all, text: string, color?: string, size?: string) => (color || size ? text : all))
+    .replace(TEXT_STYLE_ALL, (all, text: string, color?: string, size?: string) => (color || size ? text : all))
     .replace(/^```.*$/gm, '')
     .replace(/^\s*\+\+\+\s*/gm, '')
     .replace(/^ {0,3}#{1,6}\s+/gm, '')

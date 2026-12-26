@@ -7,7 +7,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { createContact } from '@/lib/crm';
+import { createCompany, createContact } from '@/lib/crm';
 import { createTicket, getTicket } from '@/lib/crm-tickets';
 import { setMemberVisibility } from '@/lib/crm-visibility';
 import { recordWriteAccess, sessionViewer, setMemberWriteLevels } from '@/lib/crm-record-access';
@@ -91,6 +91,12 @@ describe('tickets: editar y borrar por nivel', () => {
     expect(await actions.primaryTicketContactAction(theirs.id, contact.id)).toEqual({ error: 'edit_not_allowed' });
     expect(await actions.removeTicketContactAction(theirs.id, contact.id)).toEqual({ error: 'edit_not_allowed' });
     expect((await getTicket(w.owner.id, theirs.id))?.contact_id ?? null).toBeNull();
+    // Y con las empresas del ticket.
+    const company = await createCompany(w.owner.id, { name: 'Assoc Co', ownerId: w.member.id });
+    expect(await actions.addTicketCompanyAction(theirs.id, company.id)).toEqual({ error: 'edit_not_allowed' });
+    expect(await actions.primaryTicketCompanyAction(theirs.id, company.id)).toEqual({ error: 'edit_not_allowed' });
+    expect(await actions.removeTicketCompanyAction(theirs.id, company.id)).toEqual({ error: 'edit_not_allowed' });
+    expect((await getTicket(w.owner.id, theirs.id))?.company_id ?? null).toBeNull();
     // Admins hacen todo.
     session.user = asMember(w.owner, w.member, 'admin');
     expect(await actions.setTicketContact(theirs.id, contact.id)).toBeUndefined();

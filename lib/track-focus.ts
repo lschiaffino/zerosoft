@@ -46,7 +46,7 @@ export function focusKey(issue: FocusIssue, today: string): FocusKey {
 /** ¿El issue `i` bloquea a uno abierto que se puede nombrar (de su team o de uno que no es privado)? */
 export const BLOCKING_SQL = `EXISTS (
   SELECT 1 FROM track_issue_relations fr
-  JOIN track_issues fb ON fb.id = fr.related_issue_id
+  JOIN track_issues_live fb ON fb.id = fr.related_issue_id
   JOIN track_projects fp ON fp.id = fb.project_id
   LEFT JOIN track_statuses fbs ON fbs.id = fb.status_id
   WHERE fr.issue_id = i.id AND fr.type = 'blocks' AND fb.archived_at IS NULL

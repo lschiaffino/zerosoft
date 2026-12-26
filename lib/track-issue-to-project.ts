@@ -61,7 +61,7 @@ export async function convertIssueToProject(issue: TrackIssueWithStatus, scope: 
   const plan = res.plan;
 
   const children = (await getDb()
-    .prepare('SELECT id, project_id FROM track_issues WHERE parent_id = ? AND archived_at IS NULL ORDER BY created_at')
+    .prepare('SELECT id, project_id FROM track_issues_live WHERE parent_id = ? AND archived_at IS NULL ORDER BY created_at')
     .all(issue.id)) as Array<{ id: string; project_id: string }>;
   const seen = new Map<string, boolean>();
   const visible = async (projectId: string) => {

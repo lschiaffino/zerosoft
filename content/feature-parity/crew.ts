@@ -19,7 +19,7 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
  * Crew contra Orca (Stably AI, github.com/stablyai/orca, MIT), el IDE de escritorio para correr muchos agentes de
  * código en paralelo, cada uno en su worktree. También se miraron Conductor (Mac, agentes en worktrees) y los
  * background agents de Cursor (agentes en VMs en la nube que abren PRs), que es lo más cercano a Crew por correr en
- * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-24.
+ * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-25.
  */
 const parity: ProductParity = {
   competitor: 'Orca',
@@ -46,9 +46,9 @@ const parity: ProductParity = {
     row('agents-supported', 'tasks', ['Choice of coding agent', 'Elegir el agente de código', 'Escolher o agente de código'], 'partial', {
       weight: 2,
       detail: [
-        'Claude Code, Codex and Gemini CLI. Orca runs any CLI agent (Grok, Cursor, Copilot, OpenCode, Amp and more)',
-        'Claude Code, Codex y Gemini CLI. Orca corre cualquier agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp y más)',
-        'Claude Code, Codex e Gemini CLI. O Orca roda qualquer agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp e mais)',
+        'Tasks: Claude Code, Codex and Gemini CLI. Workspaces: Claude Code, Codex, OpenCode and Amp. Orca runs any CLI agent (Grok, Cursor, Copilot and more)',
+        'Tareas: Claude Code, Codex y Gemini CLI. Workspaces: Claude Code, Codex, OpenCode y Amp. Orca corre cualquier agente de terminal (Grok, Cursor, Copilot y más)',
+        'Tarefas: Claude Code, Codex e Gemini CLI. Workspaces: Claude Code, Codex, OpenCode e Amp. O Orca roda qualquer agente de terminal (Grok, Cursor, Copilot e mais)',
       ],
     }),
     row('model-per-task', 'tasks', ['Pick the model for each task', 'Elegir el modelo de cada tarea', 'Escolher o modelo de cada tarefa'], 'have', {
@@ -81,9 +81,13 @@ const parity: ProductParity = {
         'Um terminal interativo (xterm.js) na VM com cores, Ctrl+C e mudança de tamanho; cada aba é uma sessão do tmux e ao reconectar continua',
       ],
     }),
-    row('chat-agent', 'tasks', ['Talk to a running agent (chat or terminal input)', 'Hablarle a un agente que corre (chat o terminal)', 'Falar com um agente rodando (chat ou terminal)'], 'partial', {
+    row('chat-agent', 'tasks', ['Talk to a running agent (chat or terminal input)', 'Hablarle a un agente que corre (chat o terminal)', 'Falar com um agente rodando (chat ou terminal)'], 'have', {
       weight: 2,
-      detail: ['You type into Claude Code or Codex in its terminal. There is no chat view of the same session yet', 'Le escribís a Claude Code o a Codex en su terminal. Todavía no hay vista de chat de la misma sesión', 'Você escreve para o Claude Code ou o Codex no terminal dele. Ainda não há visão de chat da mesma sessão'],
+      detail: [
+        'You type into Claude Code or Codex in its terminal, or in a Chat tab that shows the same session as messages (your requests, its replies, the tools it used and the diff of each edit). You can read past sessions there and resume one in a new agent tab',
+        'Le escribís a Claude Code o a Codex en su terminal, o en una pestaña Chat que muestra la misma sesión como mensajes (tus pedidos, sus respuestas, las herramientas que usó y el diff de cada edición). Ahí podés leer sesiones anteriores y retomar una en una pestaña de agente nueva',
+        'Você escreve para o Claude Code ou o Codex no terminal dele, ou numa aba Chat que mostra a mesma sessão como mensagens (seus pedidos, as respostas, as ferramentas que ele usou e o diff de cada edição). Ali você lê sessões anteriores e retoma uma numa nova aba de agente',
+      ],
     }),
     row('follow-up', 'tasks', ['Follow-up prompts on the same workspace', 'Pedidos de seguimiento en el mismo espacio', 'Pedidos de acompanhamento no mesmo espaço'], 'have', {
       weight: 2,
@@ -93,7 +97,13 @@ const parity: ProductParity = {
         'Mesmo branch e mesmas mudanças, numa VM nova com os pedidos anteriores. O novo sobe ao PR aberto como outro commit',
       ],
     }),
-    row('orchestration', 'tasks', ['A coordinator agent that splits work into workers', 'Un agente coordinador que reparte el trabajo en otros', 'Um agente coordenador que divide o trabalho em outros'], 'missing'),
+    row('orchestration', 'tasks', ['A coordinator agent that splits work into workers', 'Un agente coordinador que reparte el trabajo en otros', 'Um agente coordenador que divide o trabalho em outros'], 'partial', {
+      detail: [
+        'Split into tasks: a model reads the request and the repo file list and proposes 2 to 6 parts; you edit them and each runs in parallel on its own branch, with a group view. It does not merge the results yet',
+        'Repartir en tareas: un modelo lee el pedido y la lista de archivos del repo y propone de 2 a 6 partes; las editás y cada una corre en paralelo en su rama, con una vista del grupo. Todavía no junta los resultados',
+        'Dividir em tarefas: um modelo lê o pedido e a lista de arquivos do repo e propõe de 2 a 6 partes; você edita e cada uma roda em paralelo no seu branch, com uma visão do grupo. Ainda não junta os resultados',
+      ],
+    }),
     row('needs-you', 'tasks', ['Notice when an agent needs you', 'Aviso cuando un agente te necesita', 'Aviso quando um agente precisa de você'], 'have', {
       detail: [
         'A notice in the suite inbox (and as a browser notification if you turned them on) when a task is ready or fails (you choose ready or failed, only failed, or never); in workspaces, "Waiting for you" and bold in the list, and the same notice when the agent starts waiting or finishes while you are in another tab or app (the browser tab has to stay open)',
@@ -138,8 +148,12 @@ const parity: ProductParity = {
         'Jobs do Actions falhando com o final do log, outros checks falhando e os comentários do PR; você escolhe quais vão com o próximo acompanhamento no mesmo branch',
       ],
     }),
-    row('edit-files', 'review', ['Edit files yourself in the workspace', 'Editar archivos vos mismo en el espacio', 'Editar arquivos você mesmo no espaço'], 'partial', {
-      detail: ['From a terminal tab (vi, sed, git). No editor tab yet', 'Desde una pestaña de terminal (vi, sed, git). Todavía sin pestaña de editor', 'Por uma aba de terminal (vi, sed, git). Ainda sem aba de editor'],
+    row('edit-files', 'review', ['Edit files yourself in the workspace', 'Editar archivos vos mismo en el espacio', 'Editar arquivos você mesmo no espaço'], 'have', {
+      detail: [
+        'A Files tab lists the repo, filters it and edits text files (Cmd/Ctrl+S saves). It never overwrites a file the agent changed after you opened it. Plain text area, no syntax highlighting yet',
+        'Una pestaña Archivos lista el repo, lo filtra y edita archivos de texto (Cmd/Ctrl+S guarda). Nunca pisa un archivo que el agente cambió después de que lo abriste. Un área de texto simple, todavía sin resaltado de sintaxis',
+        'Uma aba Arquivos lista o repo, filtra e edita arquivos de texto (Cmd/Ctrl+S salva). Nunca sobrescreve um arquivo que o agente mudou depois que você abriu. Uma área de texto simples, ainda sem destaque de sintaxe',
+      ],
     }),
 
     // Espacio de trabajo
@@ -168,7 +182,9 @@ const parity: ProductParity = {
     row('quick-open', 'workspace', ['Jump to any task', 'Saltar a cualquier tarea', 'Pular para qualquer tarefa'], 'have', {
       detail: ['Ctrl/Cmd+J jumps to a workspace, Cmd+K finds workspaces and tasks, Alt+Shift shortcuts for tabs, panes and workspaces', 'Ctrl/Cmd+J salta a un workspace, Cmd+K encuentra workspaces y tareas, atajos con Alt+Shift para pestañas, paneles y workspaces', 'Ctrl/Cmd+J vai para um workspace, Cmd+K encontra workspaces e tarefas, atalhos com Alt+Shift para abas, painéis e workspaces'],
     }),
-    row('previews', 'workspace', ['Previews of images, PDFs and Markdown', 'Vistas previas de imágenes, PDFs y Markdown', 'Pré-visualização de imagens, PDFs e Markdown'], 'missing'),
+    row('previews', 'workspace', ['Previews of images, PDFs and Markdown', 'Vistas previas de imágenes, PDFs y Markdown', 'Pré-visualização de imagens, PDFs e Markdown'], 'partial', {
+      detail: ['Images (up to 2 MB) and Markdown (rendered safely, with Edit and Preview) in the Files tab. No PDFs yet', 'Imágenes (hasta 2 MB) y Markdown (render seguro, con Editar y Vista previa) en la pestaña Archivos. Todavía sin PDFs', 'Imagens (até 2 MB) e Markdown (render seguro, com Editar e Pré-visualização) na aba Arquivos. Ainda sem PDFs'],
+    }),
     row('remote', 'workspace', ['Runs when your laptop sleeps', 'Sigue corriendo con la laptop dormida', 'Continua rodando com o laptop dormindo'], 'better', {
       detail: ['Every task runs in the cloud. Orca needs a remote server or an SSH host for that', 'Toda tarea corre en la nube. Orca necesita un servidor remoto o un host SSH para eso', 'Toda tarefa roda na nuvem. O Orca precisa de um servidor remoto ou um host SSH para isso'],
     }),

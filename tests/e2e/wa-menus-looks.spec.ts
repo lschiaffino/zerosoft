@@ -7,7 +7,7 @@ import { waLinkIp } from './helpers/wa-link';
  * El ⋯ de la cabecera del chat, con "Copiar link al chat" y "Exportar chat", en Lines y en Inbox, en los cinco
  * aspectos (Ajustes › Apariencia), claro y oscuro, a 1280 y a 390: el menú entra entero en la ventana, pasar el
  * mouse no lo mueve, Esc lo cierra y devuelve el foco al ⋯, el clic afuera lo cierra, y nada hace scroll de
- * costado. Con el WhatsApp falso; nombres y textos inventados. Por rol, data-key y testid.
+ * costado; si no entra entero, se nota que sigue (checkScrollCue). Con el WhatsApp falso; nombres y textos inventados. Por rol, data-key y testid.
  */
 
 test.describe.configure({ timeout: 480_000 });
@@ -52,6 +52,39 @@ async function openMenu(head: Locator, menu: Locator) {
   }).toPass({ timeout: 20_000 });
 }
 
+/**
+ * Si el menú no entra entero y se corre por dentro (el ⋯ de Inbox a 390 px), se nota: el corte cae a mitad de un ítem
+ * (no justo en el borde de uno, que parecía el final), lleva data-more="below" (el velo que se esfuma abajo) y, al
+ * correrlo hasta el final, el último ítem queda entero dentro del menú y de la ventana. Sin scroll, sin data-more.
+ */
+async function checkScrollCue(page: Page, menu: Locator, shot: string) {
+  const state = await menu.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const items = [...el.querySelectorAll('[role="menuitem"]')].map((it) => it.getBoundingClientRect());
+    const cut = items.find((b) => b.bottom > r.bottom + 0.5);
+    return { overflow: el.scrollHeight > el.clientHeight + 1, cutShown: cut ? (r.bottom - cut.top) / cut.height : null };
+  });
+  if (!state.overflow) {
+    await expect(menu).not.toHaveAttribute('data-more', /.+/);
+    return;
+  }
+  await expect(menu).toHaveAttribute('data-more', 'below');
+  // Asoma entre un cuarto y tres cuartos del ítem cortado.
+  expect(state.cutShown, `ítem cortado en ${shot}`).not.toBeNull();
+  expect(state.cutShown!).toBeGreaterThan(0.25);
+  expect(state.cutShown!).toBeLessThan(0.75);
+  await menu.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+  await expect(menu).toHaveAttribute('data-more', 'above');
+  const vp = page.viewportSize()!;
+  const last = (await menu.getByRole('menuitem').last().boundingBox())!;
+  const box = (await menu.boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual(box.y + box.height + 1);
+  expect(last.y + last.height).toBeLessThanOrEqual(vp.height + 1);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/wa-menus-${shot}-end.png`, animations: 'disabled' });
+  await menu.evaluate((el) => el.scrollTo({ top: 0 }));
+  await expect(menu).toHaveAttribute('data-more', 'below');
+}
+
 /** Abre el ⋯ y revisa el menú: entero en la ventana, con los dos ítems nuevos, hover estable, Esc y clic afuera. */
 async function checkHeadMenu(page: Page, head: Locator, shot: string) {
   const vp = page.viewportSize()!;
@@ -68,6 +101,7 @@ async function checkHeadMenu(page: Page, head: Locator, shot: string) {
   expect(box.x + box.width).toBeLessThanOrEqual(vp.width + 1);
   expect(box.y + box.height).toBeLessThanOrEqual(vp.height + 1);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/wa-menus-${shot}.png`, animations: 'disabled' });
+  await checkScrollCue(page, menu, shot);
   // Pasar el mouse por un ítem no mueve ni agranda el menú.
   await menu.getByRole('menuitem').nth(1).hover();
   const after = (await menu.boundingBox())!;

@@ -338,6 +338,8 @@ export default function Timeline({
   // Un ticket manda emails a sus contactos: hace falta que tenga uno con dirección (llega en `defaultEmail`).
   const canEmail = recordType !== 'lead' && recordType !== 'objectRecord' && (recordType !== 'ticket' || defaultEmail !== '');
   const recordKind = recordType === 'contact' || recordType === 'company' || recordType === 'deal' ? recordType : null;
+  // Las fichas con el composer de email completo (adjuntos, enviar más tarde, borradores, insertar link): también el ticket.
+  const emailKind = recordKind ?? (recordType === 'ticket' ? ('ticket' as const) : null);
   const hasAssociated = recordType === 'company' || recordType === 'deal';
   const tabs: TimelineTab[] = ['all', 'note', ...(canEmail ? (['email'] as const) : []), 'call', 'task', 'meeting'];
 
@@ -645,7 +647,7 @@ export default function Timeline({
     };
   }, [composing, signature]);
 
-  const filesEndpoint = `/api/crm/${recordType === 'contact' ? 'contacts' : recordType === 'company' ? 'companies' : 'deals'}/${recordId}/files`;
+  const filesEndpoint = `/api/crm/${recordType === 'contact' ? 'contacts' : recordType === 'company' ? 'companies' : recordType === 'ticket' ? 'tickets' : 'deals'}/${recordId}/files`;
   /** Los archivos del registro, pedidos recién cuando se abre el composer de email (y de nuevo después de subir uno). */
   const loadRecordFiles = useCallback(async (): Promise<FileItem[]> => {
     const res = await fetch(filesEndpoint, { cache: 'no-store' }).catch(() => null);
@@ -656,8 +658,8 @@ export default function Timeline({
   }, [filesEndpoint]);
   const emailOpen = composing === 'email';
   useEffect(() => {
-    if (emailOpen && recordKind) void loadRecordFiles();
-  }, [emailOpen, recordKind, loadRecordFiles]);
+    if (emailOpen && emailKind) void loadRecordFiles();
+  }, [emailOpen, emailKind, loadRecordFiles]);
 
   // ---------- Borrador guardado ----------
   const draftQuery = `recordType=${recordType}&recordId=${encodeURIComponent(recordId)}`;
@@ -720,7 +722,7 @@ export default function Timeline({
   // Al abrir el composer de email se pide el borrador (una lectura por apertura). Si el composer está en blanco se
   // restaura; si ya tiene algo (una respuesta, un reenvío), se ofrece traerlo sin pisar lo escrito.
   useEffect(() => {
-    if (!emailOpen || !recordKind) return;
+    if (!emailOpen || !emailKind) return;
     // Ya se guardó o se restauró en esta visita: lo que está en el composer es el borrador.
     if (savedDraft.current !== null) {
       if (!composerBlank.current) setDraftStatus('saved');
@@ -738,11 +740,11 @@ export default function Timeline({
     return () => {
       alive = false;
     };
-  }, [emailOpen, recordKind, draftQuery]);
+  }, [emailOpen, emailKind, draftQuery]);
 
   /** Guarda el borrador (una escritura, solo si cambió algo). `quiet`: al cerrar el composer, sin avisos. */
   async function saveDraft(quiet = false): Promise<void> {
-    if (!recordKind || !draftWorthSaving || body.length > EMAIL_BODY_MAX) return;
+    if (!emailKind || !draftWorthSaving || body.length > EMAIL_BODY_MAX) return;
     const draft = currentDraft();
     const snapshot = JSON.stringify(draft);
     if (snapshot === savedDraft.current) {
@@ -1688,7 +1690,7 @@ export default function Timeline({
             )}
           </div>
         )}
-        {composing === 'email' && recordKind && (
+        {composing === 'email' && emailKind && (
           <div className="em-attach" data-testid="timeline-email-attachments">
             {emailFiles.length > 0 && (
               <ul className="em-attach-list" aria-label={t('email.attachments')}>
@@ -1746,7 +1748,7 @@ export default function Timeline({
             <span className="em-attach-hint muted">{t('email.attachHint')}</span>
           </div>
         )}
-        {composing === 'email' && recordKind && !emailTools && <div className="em-tools">{insertLinkMenu}</div>}
+        {composing === 'email' && emailKind && !emailTools && <div className="em-tools">{insertLinkMenu}</div>}
         {composing === 'email' && emailTools && (
           <div className="em-tools">
             {templates.length > 0 && (
@@ -1765,7 +1767,7 @@ export default function Timeline({
                 ))}
               </select>
             )}
-            {recordKind && insertLinkMenu}
+            {emailKind && insertLinkMenu}
             {emailTools.aiEnabled && emailTools.contactId && (
               <button type="button" className="btn btn-ghost btn-small" onClick={() => setAiOpen((v) => !v)} aria-expanded={aiOpen}>
                 {t('email.aiDraft')}
@@ -1861,7 +1863,7 @@ export default function Timeline({
         )}
         <div className="tl-composer-actions">
           <div className="tl-composer-extras atl-fields">
-            {composing === 'email' && recordKind && (
+            {composing === 'email' && emailKind && (
               <>
                 <label className="atl-field">
                   <span>{t('email.sendWhen')}</span>
@@ -1998,7 +2000,7 @@ export default function Timeline({
             )}
           </div>
           <div className="tl-composer-buttons">
-          {composing === 'email' && recordKind && (
+          {composing === 'email' && emailKind && (
             <button
               type="button"
               className="btn btn-small em-save-draft"
@@ -2605,8 +2607,8 @@ export default function Timeline({
           {notice}
         </p>
       )}
-      {recordKind && canEmail && (
-        <ScheduledEmails recordType={recordKind} recordId={recordId} locale={locale} version={scheduledVersion} onSent={refresh} />
+      {emailKind && canEmail && (
+        <ScheduledEmails recordType={emailKind} recordId={recordId} locale={locale} version={scheduledVersion} onSent={refresh} />
       )}
 
       {all.length === 0 ? (

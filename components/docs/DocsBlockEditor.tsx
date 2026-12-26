@@ -55,6 +55,8 @@ interface DocsBlockEditorProps {
   pageLinks?: Pick<PageLinkSource, 'href' | 'open' | 'rows'>;
   /** Tablas: `[[` en una celda linkea una página de Docs (solo en páginas de Docs). */
   cellPageLinks?: boolean;
+  /** `@` en las celdas de una tabla: el id de la página donde se menciona (sin esto, no hay menciones). */
+  cellMentionPage?: string;
   /** Pegar archivos (captura de pantalla, archivo copiado): los sube el editor. */
   onPasteFiles?: (index: number, files: File[]) => void;
   /** Pegado con estructura (varios párrafos, listas, Markdown): el editor lo parte en bloques. */
@@ -113,7 +115,7 @@ function pastedBlocks(html: string, text: string, into: DocsBlockType): DocsBloc
 }
 
 const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
-  ({ readOnly = false, block, index, listIndex, listDepth = 0, onChange, onKeyDown, onFocus, focused, fileHref, pageLinks, cellPageLinks, onPasteFiles, onPasteBlocks, database, toc, trail, subpage, onOpenSubpage, onRunButton, onDeleteBlock, onInlineEquation, onPasteUrl, onPasteSynced }, ref) => {
+  ({ readOnly = false, block, index, listIndex, listDepth = 0, onChange, onKeyDown, onFocus, focused, fileHref, pageLinks, cellPageLinks, cellMentionPage, onPasteFiles, onPasteBlocks, database, toc, trail, subpage, onOpenSubpage, onRunButton, onDeleteBlock, onInlineEquation, onPasteUrl, onPasteSynced }, ref) => {
     const t = useTranslations('docs');
     const locale = useLocale();
     const router = useRouter();
@@ -394,7 +396,7 @@ const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
     }
 
     if (block.type === 'table') {
-      return <DocsTableBlock block={block} index={index} focused={focused} readOnly={readOnly} onChange={onChange} onKeyDown={onKeyDown} onFocus={onFocus} pageLinks={cellPageLinks} />;
+      return <DocsTableBlock block={block} index={index} focused={focused} readOnly={readOnly} onChange={onChange} onKeyDown={onKeyDown} onFocus={onFocus} pageLinks={cellPageLinks} mentionPageId={cellMentionPage} />;
     }
 
     const isCheck = block.type === 'todo';
