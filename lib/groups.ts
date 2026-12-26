@@ -88,6 +88,7 @@ import { delayNotice, restartableProvider } from './wa-delivery-delay';
 import { MUTE_ALWAYS, parseMuteUntil } from './mute';
 import { pinActive } from './wa-pins';
 import { ackApplies } from './wa-ack';
+import { lastReactionField, nextLastReaction, type LastReactionDto } from './wa-reaction-preview';
 
 export { mediaKind, propertyText };
 
@@ -644,6 +645,8 @@ export interface ChatRow {
   unread_count: number;
   last_message_at: string | null;
   last_message_preview: string;
+  /** La última reacción del chat, para la fila de la lista (JSON de lib/wa-reaction-preview.ts). */
+  last_reaction?: string | null;
   awaiting_since: string | null;
   flagged_at: string | null;
   pinned_at?: string | null;
@@ -763,6 +766,8 @@ export interface ChatDto {
   /** Duración (segundos) si el último fue audio o nota de voz; tipo de media o "deleted". */
   lastDuration?: number | null;
   lastKind?: string | null;
+  /** Lo último del chat es una reacción: la fila la muestra en lugar del último mensaje, como WhatsApp. */
+  lastReaction?: LastReactionDto;
   /** Fragmento del mensaje que coincide con la búsqueda. */
   match?: string;
   /** Los mensajes del chat que coinciden con la búsqueda, del más nuevo al más viejo (hasta SEARCH_HITS_PER_CHAT). */
@@ -1470,6 +1475,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
         lastSender: sender || null,
         lastDuration: Number(dur) || null,
         lastKind: lastKind || null,
+        ...lastReactionField(r.last_reaction, r.last_message_at, r.kind === 'group'),
         ...(presences.has(r.id) ? { presence: presences.get(r.id) } : {}),
         ...(match ? { match: matchExcerpt(match, q) } : {}),
         ...(matches.length ? { matches } : {}),
@@ -3084,7 +3090,8 @@ export async function reactToMessage(ws: string, actor: string, messageId: strin
   } catch (err) {
     throw new GroupsError(providerErrorCode(err), 502);
   }
-  await applyReaction(msg, { emoji: clean, by: actor, fromMe: true, at: new Date().toISOString() });
+  const at = new Date().toISOString();
+  if (await applyReaction(msg, { emoji: clean, by: actor, fromMe: true, at })) await recordLastReaction(msg, { emoji: clean, by: 'me', name: '', at });
   if (clean) await maybeTicketFromReaction(ws, msg, clean, actor);
   return toMessageDto((await getMessageRow(ws, messageId)) as MessageRow);
 }
@@ -3103,6 +3110,29 @@ export async function applyReaction(msg: MessageRow, r: Reaction): Promise<boole
   if (r.emoji) list.push(r);
   await getDb().prepare('UPDATE groups_messages SET reactions = ? WHERE id = ?').run(JSON.stringify(list.slice(-50)), msg.id);
   return true;
+}
+
+/**
+ * La reacción pasa a la fila de la lista si es lo último del chat (lib/wa-reaction-preview.ts). Compare-and-set
+ * sobre el valor leído: dos reacciones a la vez no se pisan (la que pierde no cambia nada). `by`: "me" para la
+ * línea (desde la app o el teléfono), si no el teléfono de quien reaccionó.
+ */
+async function recordLastReaction(msg: MessageRow, r: { emoji: string; by: string; name: string; at: string }): Promise<void> {
+  const db = getDb();
+  const chat = (await db.prepare('SELECT last_reaction, last_message_at FROM groups_chats WHERE id = ?').get(msg.chat_id)) as
+    | { last_reaction: string | null; last_message_at: string | null }
+    | undefined;
+  if (!chat) return;
+  // Sin texto: el tipo ("[image]" → image) o el nombre del documento, como la vista previa de la lista.
+  const p = msg.body.trim() ? '' : previewOfRow(msg);
+  const token = /^\[([a-zA-Z]+)\]$/.exec(p);
+  const next = nextLastReaction(
+    chat.last_reaction,
+    { ...r, target: { body: msg.deleted_at ? '' : msg.body.trim() || (token ? '' : p), kind: msg.deleted_at ? 'deleted' : (token?.[1] ?? ''), fromMe: msg.direction === 'out' } },
+    chat.last_message_at,
+  );
+  if (next === undefined) return;
+  await db.prepare('UPDATE groups_chats SET last_reaction = ? WHERE id = ? AND last_reaction IS ?').run(next, msg.chat_id, chat.last_reaction);
 }
 
 async function maybeTicketFromReaction(ws: string, msg: MessageRow, emoji: string, actor: string | null): Promise<void> {
@@ -3538,6 +3568,7 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
           res.ignored++;
           continue;
         }
+        await recordLastReaction(msg, { emoji: ev.emoji, by: ev.fromMe ? 'me' : ev.senderPhone || ev.senderName || '?', name: ev.fromMe ? '' : ev.senderName ?? '', at: ev.at || new Date().toISOString() });
         if (ev.emoji) await maybeTicketFromReaction(ws, msg, ev.emoji, null);
       } else if (ev.type === 'poll_vote') {
         // Un voto por persona (el último reemplaza al anterior); el de la línea, también el eco de uno mandado desde

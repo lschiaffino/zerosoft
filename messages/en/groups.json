@@ -1942,6 +1942,12 @@
     "action": "Go to inbox"
   },
   "wa": {
+    "reactionPreview": {
+      "me": "You reacted {emoji} to \"{text}\"",
+      "named": "{name} reacted {emoji} to \"{text}\"",
+      "them": "Reacted {emoji} to \"{text}\"",
+      "message": "Message"
+    },
     "firstUp": {
       "title": "First up",
       "subtitle": "The three chats waiting on you the most: oldest first, with VIPs and questions ahead.",

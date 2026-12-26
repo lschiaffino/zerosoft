@@ -26,6 +26,7 @@ import { awayActive } from './away-rules';
 import { MUTE_ALWAYS } from '../mute';
 import { pinActive, pinActiveSql } from '../wa-pins';
 import { mediaOf } from '../saved-reply-media';
+import { lastReactionField } from '../wa-reaction-preview';
 import {
   InboxError,
   LIMITS,
@@ -288,6 +289,8 @@ export interface ThreadRow {
   info_at?: string | null;
   last_sender?: string;
   last_kind?: string;
+  /** La última reacción del chat, para la fila de la lista (JSON de lib/wa-reaction-preview.ts). */
+  last_reaction?: string | null;
   last_status?: string;
   presence?: string;
   presence_who?: string;
@@ -686,7 +689,7 @@ const LAST_DURATION_SQL = `CASE WHEN t.last_kind = 'voice' THEN (SELECT json_ext
 const LIST_COLS = [
   'id', 'account_id', 'channel', 'kind', 'external_id', 'title', 'handle', 'preview', 'last_message_at', 'last_from_me', 'unread', 'pinned_at', 'favorite_at', 'done_at',
   'archived_at', 'keep_archived', 'snoozed_until', 'woke_at', 'woke_reason', 'follow_up_at', 'muted_until', 'draft', 'avatar_url', 'last_sender', 'last_kind', 'last_status',
-  'presence', 'presence_who', 'presence_at', 'last_seen_at',
+  'last_reaction', 'presence', 'presence_who', 'presence_at', 'last_seen_at',
 ]
   .map((c) => `t.${c}`)
   .join(', ');
@@ -1125,6 +1128,7 @@ export function threadDto(
     avatar: r.avatar_url ? `/api/inbox/avatar/${r.id}?v=${avatarVersion(r.avatar_url)}` : '',
     lastSender: r.last_sender ?? '',
     lastKind: r.last_kind ?? '',
+    ...(r.channel === 'whatsapp' ? lastReactionField(r.last_reaction, r.last_message_at, r.kind === 'group') : {}),
     lastStatus: r.last_status ?? '',
     // 1:1 con las confirmaciones de lectura apagadas en el teléfono: solo cambia la explicación de las tildes
     // azules (el estado sigue siendo el real; lib/wa-privacy.ts).
