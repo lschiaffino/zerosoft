@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseWa } from '@/components/groups/wa/rich';
-import { chatLabel, dayLabel, listTime, onlyEmoji } from '@/components/groups/wa/format';
+import { chatLabel, dayLabel, emojiCount, listTime, onlyEmoji } from '@/components/groups/wa/format';
 import { messageActions } from '@/lib/groups-inbox-rules';
 
 describe('formato de WhatsApp en los mensajes', () => {
@@ -34,6 +34,29 @@ describe('formatos de la bandeja', () => {
   it('emoji solo', () => {
     expect(onlyEmoji('😂')).toBe(true);
     expect(onlyEmoji('ok 😂')).toBe(false);
+  });
+  it('cuántos emojis, como WhatsApp: un compuesto cuenta como uno', () => {
+    expect(emojiCount('😂')).toBe(1);
+    expect(emojiCount('😂😂')).toBe(2);
+    expect(emojiCount(' 😂 😂 😂 ')).toBe(3);
+    expect(emojiCount('😂😂😂😂')).toBe(0);
+    // Familia (unida con ZWJ), tono de piel, oficio, bandera, bandera de subdivisión y tecla: uno cada uno.
+    expect(emojiCount('👨‍👩‍👧‍👦')).toBe(1);
+    expect(emojiCount('👍🏽')).toBe(1);
+    expect(emojiCount('👩🏽‍💻')).toBe(1);
+    expect(emojiCount('🇦🇷')).toBe(1);
+    expect(emojiCount('🇦🇷🇧🇷🇵🇹')).toBe(3);
+    expect(emojiCount('🏴󠁧󠁢󠁳󠁣󠁴󠁿')).toBe(1);
+    expect(emojiCount('1️⃣')).toBe(1);
+    expect(emojiCount('❤️')).toBe(1);
+  });
+  it('números, letras y símbolos de texto no son emojis grandes', () => {
+    expect(emojiCount('1')).toBe(0);
+    expect(emojiCount('12')).toBe(0);
+    expect(emojiCount('©')).toBe(0);
+    expect(emojiCount('😂a')).toBe(0);
+    expect(emojiCount('')).toBe(0);
+    expect(emojiCount('   ')).toBe(0);
   });
 });
 

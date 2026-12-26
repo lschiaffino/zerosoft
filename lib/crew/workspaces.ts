@@ -18,7 +18,8 @@ import { githubConnections, repoIssuePrefill, reposOf, repoSetup, type ConnRow }
 import { branchExists, openPullRequest, pushToBranch, repoInfo } from './github';
 import { workspaceModelKeys } from './keys';
 import { readPrFeedback } from './pr-feedback';
-import { collectWorkspace, crewFake, deleteWorkspaceVm, knownSecrets, startWorkspaceVm, stopWorkspaceVm, workspacesReady } from './runner';
+import { collectWorkspace, crewFake, deleteWorkspaceVm, knownSecrets, startWorkspaceVm, stopWorkspaceVm, workspaceSessionLog, workspacesReady } from './runner';
+import { parseAgentSession, type ChatMessage } from './chat';
 import {
   CrewError,
   LIMITS,
@@ -290,6 +291,14 @@ export async function workspaceDiff(actor: CrewActor, id: string): Promise<{ pat
   const keys = await workspaceModelKeys(actor.ws).catch(() => ({}));
   const r = await collectWorkspace({ id: row.id, sandboxName: row.sandbox_name, baseSha: row.base_sha }, keys);
   return { patch: r.patch, truncated: r.truncated, files: r.files.map((f) => ({ path: f.path, status: f.status })) };
+}
+
+/** La conversación del agente del workspace, leída de su sesión en la VM al mirarla (sin escrituras). */
+export async function workspaceChat(actor: CrewActor, id: string): Promise<ChatMessage[]> {
+  const row = await workspaceForTerminal(actor, id);
+  const keys = await workspaceModelKeys(actor.ws).catch(() => ({}));
+  const log = await workspaceSessionLog({ id: row.id, sandboxName: row.sandbox_name, agent: row.agent });
+  return parseAgentSession(log, knownSecrets([], keys));
 }
 
 async function ownConnection(actor: CrewActor, row: WorkspaceRow): Promise<ConnRow> {

@@ -67,7 +67,6 @@ export function bareHasSelectors(css: string): string[] {
  */
 const KNOWN: Record<string, string[]> = {
   'calendar.css': ['.ui-switch:has(.cal-switch-help) input'],
-  'crm-list-hs.css': ['.table-wrap.table-stack .table tbody tr.is-selected:has(> td.rs-check) > td'],
   'flow.css': ['.flow-table-flows tr:has(> td:nth-child(5)) > td:nth-child(1)'],
   'globals.css': ['.dbv-mermaid-block:has(> .zs-mermaid) > pre'],
   'groups-wa.css': ['.wa-thread:has(> .wa-chat-search) > :not(.wa-chat-search, .wa-head)'],

@@ -58,7 +58,9 @@ export function pageReminders(blocks: DocsBlock[]): ParsedReminder[] {
   const seen = new Set<string>();
   const out: ParsedReminder[] = [];
   for (const b of withDatabaseBodies(blocks)) {
-    for (const texts of [b.content, b.caption ?? '']) {
+    // Las celdas de una tabla simple también llevan fechas con recordatorio.
+    const cells = b.type === 'table' && b.cells === 'html' ? (b.rows ?? []).flat() : [];
+    for (const texts of [b.content, b.caption ?? '', ...cells]) {
       for (const r of remindersInHtml(texts)) {
         if (seen.has(r.rid)) continue;
         seen.add(r.rid);

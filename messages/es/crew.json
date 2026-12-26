@@ -223,7 +223,8 @@
     "ai_disabled": "La IA no está disponible en este workspace. Escribí el texto a mano.",
     "ai_quota": "Este workspace usó sus tokens de IA del mes. Escribí el texto a mano.",
     "draft_failed": "El modelo no pudo redactarlo. Probá de nuevo o escribilo a mano.",
-    "model_not_available": "Ese modelo no está disponible para este agente."
+    "model_not_available": "Ese modelo no está disponible para este agente.",
+    "plan_too_small": "Hacen falta al menos dos partes con pedido."
   },
   "follow": {
     "label": "Seguir con el agente",
@@ -375,7 +376,8 @@
       "terminal": "Terminal",
       "changes": "Cambios",
       "pr": "Pull request",
-      "preview": "Vista previa"
+      "preview": "Vista previa",
+      "chat": "Chat"
     },
     "status": {
       "creating": "Armándose",
@@ -434,6 +436,15 @@
       "publicNote": "Cualquiera con este link puede abrir la app mientras la vista previa está prendida. Dejá de compartir cuando termines.",
       "frameTitle": "Vista previa del puerto {port}",
       "emptyBody": "Levantá el dev server en una pestaña de terminal, escuchando en todas las interfaces (por ejemplo npm run dev -- --host 0.0.0.0), y mostrá su puerto acá. Prender la vista previa hace que ese puerto se pueda abrir con un link público hasta que dejes de compartirlo."
+    },
+    "chat": {
+      "label": "Conversación con el agente",
+      "you": "Vos",
+      "agent": "Agente",
+      "placeholder": "Escribile al agente",
+      "send": "Mandar",
+      "emptyBody": "Todavía nada. Lo que le pidas al agente, acá o en su terminal, aparece como conversación, con sus respuestas y las herramientas que usó.",
+      "shellBody": "Este workspace no tiene agente, solo terminales."
     }
   },
   "notify": {
@@ -484,5 +495,26 @@
     "medium": "Medio",
     "high": "Alto",
     "effort": "Razonamiento {level, select, low {bajo} medium {medio} other {alto}}"
+  },
+  "group": {
+    "title": "Pedido repartido: {title}",
+    "progress": "{done} de {total} listas",
+    "part": "Parte {n} de {total}",
+    "loading": "Cargando las partes…",
+    "loadError": "No se pudieron cargar las otras partes."
+  },
+  "plan": {
+    "open": "Repartir en varias tareas",
+    "planning": "Repartiendo…",
+    "title": "Repartir en tareas",
+    "intro": "El coordinador repartió el pedido en partes. Cada una corre en paralelo en su propia tarea, con su rama y su VM en {repo}. Revisalas antes de arrancar.",
+    "partN": "Parte {n}",
+    "remove": "Quitar la parte {n}",
+    "partPrompt": "Qué hace esta parte",
+    "add": "Agregar una parte",
+    "hint": "Cada agente recibe su parte, los títulos de las otras y el pedido completo como contexto. Cada parte abre su propio pull request.",
+    "back": "Volver al pedido",
+    "start": "{n, plural, one {Arrancar # tarea} other {Arrancar # tareas}}",
+    "single": "El coordinador no encontró partes que se puedan hacer por separado. Arrancalo como una sola tarea."
   }
 }

@@ -15,7 +15,7 @@
 import { randomUUID } from 'crypto';
 import { getDb } from '../db';
 import { open } from '../secret-box';
-import { branchExists, listIssues, openPullRequest, pushToBranch, readIssue, repoInfo } from './github';
+import { branchExists, listIssues, openPullRequest, pushToBranch, readIssue, repoFiles, repoInfo } from './github';
 import { collectRun, crewFake, keySourceFor, knownSecrets, runStatus, runnerState, startRun, stopRun } from './runner';
 import { workspaceModelKeys } from './keys';
 import { assertBudget, recordUsage, taskCost } from './spend';
@@ -63,7 +63,15 @@ import {
   type RepoOption,
   type TaskCost,
   type TaskDto,
+  type TaskGroupDto,
   type TurnDto,
+  type PlanPart,
+  PLAN,
+  cleanPlan,
+  fakePlan,
+  groupPartPrompt,
+  planInstructions,
+  planPrompt,
 } from './types';
 
 export interface CrewActor {
@@ -113,6 +121,10 @@ interface TaskRow {
   pr_sha: string;
   track_issue_id?: string;
   gh_issue?: number | null;
+  group_id?: string;
+  group_title?: string;
+  group_part?: number;
+  group_parts?: number;
   setup?: string;
   key_source?: string;
   claimed_at: string | null;
@@ -126,7 +138,7 @@ interface TaskRow {
 
 const COLS = `t.id, t.workspace_id, t.person_id, t.connection_id, t.repo, t.base_branch, t.base_sha, t.branch, t.title, t.prompt, t.agent, t.model,
   t.status, t.shared, t.sandbox_name, t.command_id, t.exit_code, t.error, t.files_changed, t.additions, t.deletions, t.pr_url,
-  t.pr_number, t.round, t.follow_up, t.pr_round, t.pr_sha, t.track_issue_id, t.gh_issue, t.key_source, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
+  t.pr_number, t.round, t.follow_up, t.pr_round, t.pr_sha, t.track_issue_id, t.gh_issue, t.group_id, t.group_title, t.group_part, t.group_parts, t.key_source, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
 
 export function agentOf(v: string): CrewAgent {
   return (CREW_AGENTS as readonly string[]).includes(v) ? (v as CrewAgent) : 'claude-code';
@@ -161,6 +173,7 @@ export function taskDto(r: TaskRow, actor: Pick<CrewActor, 'person'>): TaskDto {
     prRound: Number(r.pr_round) || 0,
     trackIssueId: r.track_issue_id ?? '',
     ghIssue: r.gh_issue == null || !(Number(r.gh_issue) > 0) ? null : Number(r.gh_issue),
+    group: r.group_id && Number(r.group_parts) > 0 ? { id: r.group_id, title: r.group_title ?? '', part: Number(r.group_part) || 0, parts: Number(r.group_parts) || 0 } : null,
     keySource: (r.key_source === 'workspace' || r.key_source === 'server' ? r.key_source : '') as KeySource,
     startedAt: r.started_at,
     finishedAt: r.finished_at,
@@ -299,16 +312,18 @@ export async function saveRepoEnv(actor: CrewActor, repo: string, setupInput: st
 // ---------- Lectura con permisos ----------
 
 /** Tareas de la persona y las compartidas de su workspace con un repo que ella también ve. */
-export async function listTasks(actor: CrewActor, opts: { trackIssueId?: string } = {}): Promise<TaskDto[]> {
-  // Con `trackIssueId`: solo las que salieron de ese issue (el panel Crew del issue en Track).
-  const byIssue = opts.trackIssueId ? ' AND t.track_issue_id = ?' : '';
+export async function listTasks(actor: CrewActor, opts: { trackIssueId?: string; groupId?: string } = {}): Promise<TaskDto[]> {
+  // Con `trackIssueId`: solo las que salieron de ese issue (el panel Crew del issue en Track). Con `groupId`: las partes
+  // de un pedido repartido por el coordinador, en orden.
+  const byIssue = opts.trackIssueId ? ' AND t.track_issue_id = ?' : opts.groupId ? " AND t.group_id = ? AND t.group_id <> ''" : '';
+  const order = opts.groupId ? 't.group_part ASC' : 't.created_at DESC';
   const rows = (await db()
     .prepare(
       `SELECT ${COLS} FROM crew_tasks t LEFT JOIN users u ON u.id = t.person_id
        WHERE t.workspace_id = ? AND (t.person_id = ? OR t.shared = 1)${byIssue}
-       ORDER BY t.created_at DESC LIMIT 200`,
+       ORDER BY ${order} LIMIT 200`,
     )
-    .all(actor.ws, actor.person, ...(opts.trackIssueId ? [opts.trackIssueId] : []))) as TaskRow[];
+    .all(actor.ws, actor.person, ...(opts.trackIssueId ? [opts.trackIssueId] : opts.groupId ? [opts.groupId] : []))) as TaskRow[];
   const needRepos = rows.some((r) => r.person_id !== actor.person);
   const repos = needRepos ? await viewerRepos(actor) : new Set<string>();
   return rows.filter((r) => r.person_id === actor.person || repos.has(r.repo.toLowerCase())).map((r) => taskDto(r, actor));
@@ -394,6 +409,11 @@ async function activeCount(actor: CrewActor): Promise<number> {
 
 // ---------- Crear y arrancar ----------
 
+/** Tareas a la vez por persona. El corredor de prueba (e2e) termina solo en segundos: el tope real es solo con VMs. */
+function activeLimit(runner: { fake: boolean }): number {
+  return runner.fake ? 50 : LIMITS.activePerPerson;
+}
+
 export interface CreateInput {
   repo: string;
   baseBranch?: string;
@@ -406,6 +426,8 @@ export interface CreateInput {
   trackIssueId?: string;
   /** Número de un issue de GitHub del mismo repo: se comprueba con el token de la persona. Sin pedido, el pedido es el del issue. */
   ghIssue?: number;
+  /** La parte de un pedido repartido por el coordinador (createTaskGroup). */
+  group?: TaskGroupDto;
 }
 
 export async function createTask(actor: CrewActor, input: CreateInput): Promise<TaskDto> {
@@ -424,7 +446,7 @@ export async function createTask(actor: CrewActor, input: CreateInput): Promise<
   // Con el tope del mes alcanzado no se crean tareas.
   await assertBudget(actor.ws);
   // El corredor de prueba (e2e) termina solo en segundos: el tope de tareas a la vez es el de producción solo con VMs.
-  if ((await activeCount(actor)) >= (runner.fake ? 50 : LIMITS.activePerPerson)) throw new CrewError('too_many_active', 429);
+  if ((await activeCount(actor)) >= activeLimit(runner)) throw new CrewError('too_many_active', 429);
   const token = open(conn.token);
   const info = await repoInfo(token, input.repo);
   // Desde un issue de GitHub: que exista en este repo y que el token lo vea; sin pedido, el pedido es el issue.
@@ -439,10 +461,14 @@ export async function createTask(actor: CrewActor, input: CreateInput): Promise<
   const ts = nowIso();
   await db()
     .prepare(
-      `INSERT INTO crew_tasks (id, workspace_id, person_id, connection_id, repo, base_branch, branch, title, prompt, agent, model, status, track_issue_id, gh_issue, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?)`,
+      `INSERT INTO crew_tasks (id, workspace_id, person_id, connection_id, repo, base_branch, branch, title, prompt, agent, model, status, track_issue_id, gh_issue,
+         group_id, group_title, group_part, group_parts, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, actor.ws, actor.person, conn.id, input.repo, baseBranch, branch, title, prompt, agent, model, input.trackIssueId ?? '', ghIssue?.number ?? null, ts, ts);
+    .run(
+      id, actor.ws, actor.person, conn.id, input.repo, baseBranch, branch, title, prompt, agent, model, input.trackIssueId ?? '', ghIssue?.number ?? null,
+      input.group?.id ?? '', input.group ? clip(input.group.title, LIMITS.title) : '', input.group?.part ?? 0, input.group?.parts ?? 0, ts, ts,
+    );
   const row = await loadRow(actor.ws, id);
   return taskDto(row!, actor);
 }
@@ -860,6 +886,94 @@ export async function draftTaskPrText(actor: CrewActor, id: string): Promise<PrT
   const draft = cleanPrDraft(kind, { title: redact(raw.title, []), body: redact(raw.body, []) });
   if (!draft) throw new CrewError('draft_failed', 502);
   return draft;
+}
+
+// ---------- Coordinador: repartir un pedido grande en tareas en paralelo ----------
+
+const planSchema = z.object({ parts: z.array(z.object({ title: z.string(), prompt: z.string() })) });
+
+/**
+ * Propone cómo repartir un pedido grande en partes que corren en paralelo, cada una en su tarea y su rama. Lee la lista
+ * de archivos del repo (con el token de la persona, solo rutas) para que el reparto nombre dónde va cada cosa. No
+ * escribe en la base ni en GitHub: el reparto vuelve al navegador para revisarlo y editarlo. Lo consume la IA de la
+ * suite (cuota y registro de uso del workspace). Con el corredor de prueba, reparte por las viñetas del pedido.
+ */
+export async function draftPlan(actor: CrewActor, input: { repo: string; baseBranch?: string; request: string }): Promise<PlanPart[]> {
+  const request = clip(input.request.trim(), LIMITS.prompt);
+  if (!request) throw new CrewError('prompt_required', 400);
+  const conn = await connectionFor(actor, input.repo);
+  if (crewFake()) return fakePlan(request);
+  if (!aiEnabled()) throw new CrewError('ai_disabled', 400);
+  const token = open(conn.token);
+  const branch = (input.baseBranch ?? '').trim() || (await repoInfo(token, input.repo)).defaultBranch;
+  if (!isBranchName(branch)) throw new CrewError('invalid_branch', 400);
+  // Sin la lista de archivos se reparte igual, solo con el pedido.
+  const files = await repoFiles(token, input.repo, branch).catch(() => [] as string[]);
+  let raw: { parts: Array<{ title: string; prompt: string }> };
+  try {
+    const out = await aiGenerateObject({
+      workspaceId: actor.ws,
+      feature: 'crew_plan',
+      instructions: planInstructions(),
+      prompt: planPrompt(input.repo, request, files),
+      schema: planSchema,
+      schemaName: 'plan',
+      maxOutputTokens: 4000,
+      timeoutMs: 60_000,
+    });
+    raw = out.object;
+  } catch (err) {
+    if (err instanceof AiError) {
+      if (err.code === 'quota_exceeded') throw new CrewError('ai_quota', 402);
+      if (err.code === 'rate_limited') throw new CrewError('rate_limited', 429);
+      throw new CrewError('ai_disabled', 400);
+    }
+    throw new CrewError('draft_failed', 502);
+  }
+  const parts = cleanPlan(raw.parts.map((p) => ({ title: redact(p.title, []), prompt: redact(p.prompt, []) })));
+  if (!parts.length) throw new CrewError('draft_failed', 502);
+  return parts;
+}
+
+export interface GroupInput {
+  repo: string;
+  baseBranch?: string;
+  agent?: CrewAgent;
+  model?: string;
+  /** El pedido completo: cada parte lo lleva como contexto. */
+  request: string;
+  /** Las partes revisadas por la persona (de 2 a 6). */
+  parts: PlanPart[];
+}
+
+/**
+ * Crea una tarea por parte, todas con el mismo repo, rama base, agente y modelo, y las une en un grupo: cada una en su
+ * rama y su VM, en paralelo, con su pedido y el contexto del resto. Mira antes que entren todas en el tope de tareas a
+ * la vez, así no queda un grupo a medias por eso. Una escritura por tarea, como crear una a mano.
+ */
+export async function createTaskGroup(actor: CrewActor, input: GroupInput): Promise<TaskDto[]> {
+  const parts = cleanPlan(input.parts);
+  if (parts.length < PLAN.minParts) throw new CrewError('plan_too_small', 400);
+  const request = clip(input.request.trim(), LIMITS.prompt);
+  if (!request) throw new CrewError('prompt_required', 400);
+  const runner = runnerState(await workspaceModelKeys(actor.ws));
+  if ((await activeCount(actor)) + parts.length > activeLimit(runner)) throw new CrewError('too_many_active', 429);
+  const group = { id: randomUUID(), title: titleFromPrompt(request), parts: parts.length };
+  const tasks: TaskDto[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    tasks.push(
+      await createTask(actor, {
+        repo: input.repo,
+        baseBranch: input.baseBranch,
+        agent: input.agent,
+        model: input.model,
+        title: parts[i].title,
+        prompt: groupPartPrompt(request, parts, i),
+        group: { ...group, part: i + 1 },
+      }),
+    );
+  }
+  return tasks;
 }
 
 /** Una persona sale del workspace: sus tareas (y sus VMs) se van con ella. */
