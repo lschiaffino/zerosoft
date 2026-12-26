@@ -2156,6 +2156,45 @@ const ASSOC_BASE_FIELDS: Record<AssocFilterKind, Record<string, AdvancedFieldDef
   deal: DEAL_ADV_FIELDS,
 };
 
+/**
+ * Etiquetas de asociación (`assoc.<objeto>.label`): la fila del vínculo (alias
+ * `xal`, con `label` y `labels`) unida al otro registro (su alias, para sumarle
+ * el alcance de quien mira). La empresa principal de un contacto también está
+ * en crm_contact_companies (lib/crm-assoc.ts la espeja en company_id).
+ */
+const ASSOC_LABEL_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<AssocFilterKind, { alias: string; head: string }>>> = {
+  contacts: {
+    company: {
+      alias: 'co',
+      head: 'EXISTS (SELECT 1 FROM crm_contact_companies xal JOIN crm_companies co ON co.id = xal.company_id WHERE xal.contact_id = c.id AND co.user_id = c.user_id',
+    },
+    deal: {
+      alias: 'd',
+      head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xal JOIN crm_deals d ON d.id = xal.deal_id WHERE xal.contact_id = c.id AND d.user_id = c.user_id',
+    },
+  },
+  companies: {
+    contact: {
+      alias: 'c',
+      head: 'EXISTS (SELECT 1 FROM crm_contact_companies xal JOIN crm_contacts c ON c.id = xal.contact_id WHERE xal.company_id = co.id AND c.user_id = co.user_id',
+    },
+    deal: {
+      alias: 'd',
+      head: 'EXISTS (SELECT 1 FROM crm_deal_companies xal JOIN crm_deals d ON d.id = xal.deal_id WHERE xal.company_id = co.id AND d.user_id = co.user_id',
+    },
+  },
+  deals: {
+    company: {
+      alias: 'co',
+      head: 'EXISTS (SELECT 1 FROM crm_deal_companies xal JOIN crm_companies co ON co.id = xal.company_id WHERE xal.deal_id = d.id AND co.user_id = d.user_id',
+    },
+    contact: {
+      alias: 'c',
+      head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xal JOIN crm_contacts c ON c.id = xal.contact_id WHERE xal.deal_id = d.id AND c.user_id = d.user_id',
+    },
+  },
+};
+
 function assocFilterFields(entity: keyof typeof ASSOC_LINKS): Record<string, AdvancedFieldDef> {
   const out: Record<string, AdvancedFieldDef> = {};
   for (const [kind, link] of Object.entries(ASSOC_LINKS[entity]) as Array<[AssocFilterKind, { alias: string; head: string }]>) {
@@ -2163,6 +2202,9 @@ function assocFilterFields(entity: keyof typeof ASSOC_LINKS): Record<string, Adv
       const base = ASSOC_BASE_FIELDS[kind][key];
       if (base) out[`assoc.${kind}.${key}`] = { ...base, exists: link.head, existsAlias: link.alias };
     }
+  }
+  for (const [kind, link] of Object.entries(ASSOC_LABEL_LINKS[entity]) as Array<[AssocFilterKind, { alias: string; head: string }]>) {
+    out[`assoc.${kind}.label`] = { expr: 'xal', type: 'select', assocLabels: true, exists: link.head, existsAlias: link.alias };
   }
   return out;
 }

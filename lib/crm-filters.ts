@@ -59,6 +59,34 @@ export interface AdvancedFieldDef {
   exists?: string;
   /** Alias del registro asociado dentro de `exists` (para sumarle el alcance de quien mira). */
   existsAlias?: string;
+  /**
+   * Etiqueta de asociación (`assoc.<objeto>.label`): `expr` es el alias de la
+   * fila del vínculo dentro de `exists` (con sus columnas `label` y `labels`).
+   * "es" = algún vínculo lleva una de las etiquetas; "no es" = ninguno la lleva;
+   * "conocida" = algún vínculo con etiqueta.
+   */
+  assocLabels?: boolean;
+}
+
+/**
+ * La lista de etiquetas de la fila de vínculo `j` como JSON, con la regla de
+ * assocLabelsOf (lib/crm-assoc-labels.ts): la lista vale si su primera es
+ * `label`; si no, cuenta solo `label`.
+ */
+function assocLabelListSql(j: string): string {
+  return `(CASE WHEN json_valid(${j}.labels) AND json_type(${j}.labels) = 'array' AND json_extract(${j}.labels, '$[0]') IS ${j}.label THEN ${j}.labels ELSE json_array(${j}.label) END)`;
+}
+
+function assocLabelCondition(def: AdvancedFieldDef, op: string, values: string[]): SqlCondition | null {
+  if (!def.exists) return null;
+  const j = def.expr;
+  if (op === 'known' || op === 'unknown') {
+    const any = `${def.exists} AND ${j}.label != '')`;
+    return { sql: op === 'known' ? any : `NOT ${any}`, args: [] };
+  }
+  if ((op !== 'is' && op !== 'isnot') || !values.length) return null;
+  const has = `${def.exists} AND EXISTS (SELECT 1 FROM json_each(${assocLabelListSql(j)}) xlv WHERE xlv.value IN (${marks(values.length)})))`;
+  return { sql: op === 'is' ? has : `NOT ${has}`, args: values };
 }
 
 /** Quién mira y en qué zona horaria (para "yo" y para las fechas relativas). */
@@ -362,6 +390,8 @@ export function compileRule(ctx: FilterContext, rule: FilterCond): SqlCondition 
   }
 
   let def: AdvancedFieldDef | undefined = Object.prototype.hasOwnProperty.call(ctx.fields, rule.f) ? ctx.fields[rule.f] : undefined;
+  // Etiqueta de asociación: sobre la fila del vínculo, no sobre el otro objeto.
+  if (def?.assocLabels) return assocLabelCondition(def, op, values);
   // Propiedad de un asociado: la misma regla sobre el otro objeto, dentro de su EXISTS.
   if (def?.exists) {
     const inner: AdvancedFieldDef = { expr: def.expr, type: def.type, date: def.date, owner: def.owner };

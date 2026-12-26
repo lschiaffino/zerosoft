@@ -2076,7 +2076,8 @@
       "company": "Propriedades da empresa associada",
       "contact": "Propriedades dos contatos associados",
       "deal": "Propriedades dos negócios associados"
-    }
+    },
+    "assocLabel": "Rótulo de associação"
   },
   "meetings": {
     "book": "Agendar reunião",
@@ -7196,7 +7197,10 @@
     "contact": "Contato",
     "company": "Empresa",
     "deal": "Negócio",
-    "created": "Criação"
+    "created": "Criação",
+    "companyLabels": "Rótulos de associação com empresas",
+    "contactLabels": "Rótulos de associação com contatos",
+    "dealLabels": "Rótulos de associação com negócios"
   },
   "notifyPrefs": {
     "title": "Seus avisos do CRM",

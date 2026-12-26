@@ -2076,7 +2076,8 @@
       "company": "Associated company properties",
       "contact": "Associated contact properties",
       "deal": "Associated deal properties"
-    }
+    },
+    "assocLabel": "Association label"
   },
   "meetings": {
     "book": "Book meeting",
@@ -7196,7 +7197,10 @@
     "contact": "Contact",
     "company": "Company",
     "deal": "Deal",
-    "created": "Created"
+    "created": "Created",
+    "companyLabels": "Company association labels",
+    "contactLabels": "Contact association labels",
+    "dealLabels": "Deal association labels"
   },
   "notifyPrefs": {
     "title": "Your CRM notifications",
