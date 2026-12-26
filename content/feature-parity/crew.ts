@@ -19,12 +19,12 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
  * Crew contra Orca (Stably AI, github.com/stablyai/orca, MIT), el IDE de escritorio para correr muchos agentes de
  * código en paralelo, cada uno en su worktree. También se miraron Conductor (Mac, agentes en worktrees) y los
  * background agents de Cursor (agentes en VMs en la nube que abren PRs), que es lo más cercano a Crew por correr en
- * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-25.
+ * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-26.
  */
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-25',
+  lastReviewed: '2026-12-26',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -128,9 +128,9 @@ const parity: ProductParity = {
     row('diff-notes', 'review', ['Notes on diff lines sent back to the agent', 'Notas en líneas del diff que vuelven al agente', 'Notas em linhas do diff enviadas de volta ao agente'], 'have', {
       weight: 2,
       detail: [
-        'A note on any line of the diff, sent with the next follow-up on the same branch, with or without text',
-        'Una nota en cualquier línea del diff, que sale con el próximo seguimiento en la misma rama, con o sin texto',
-        'Uma nota em qualquer linha do diff, enviada com o próximo acompanhamento no mesmo branch, com ou sem texto',
+        'A note on any line of the diff or on a range of lines in a row, sent with the next follow-up on the same branch, with or without text',
+        'Una nota en cualquier línea del diff o sobre varias líneas seguidas, que sale con el próximo seguimiento en la misma rama, con o sin texto',
+        'Uma nota em qualquer linha do diff ou sobre várias linhas seguidas, enviada com o próximo acompanhamento no mesmo branch, com ou sem texto',
       ],
     }),
     row('commit-message', 'review', ['Drafted commit message and PR description', 'Mensaje de commit y descripción del PR redactados', 'Mensagem de commit e descrição do PR redigidas'], 'have', {
