@@ -140,10 +140,19 @@
 .em-rcpt-label { flex: none; width: 2.5rem; font-size: 12px; color: var(--brand-gray-2); }
 /* Un email corto se lee entero, con sus saltos de línea (sin "ver más" que no existe para un solo mensaje corto). */
 .em-body.em-body-short { white-space: pre-wrap; }
+/* Email con formato: en el hilo se lee con su negrita, listas y links; en el composer, el editor con barra. */
+.em-body.em-body-rich { white-space: normal; }
+.em-body-editor { min-width: 0; }
+.em-body-editor .track-rte-content { min-height: 132px; }
 .em-copy-toggle { flex: none; min-height: 32px; padding: 0 2px; }
 .em-signature { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
 .em-signature-text { margin: 0; padding-left: 10px; border-left: 2px solid var(--line); font-size: 12px; line-height: 1.5; color: var(--brand-gray-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 7.5em; overflow: hidden; max-width: 100%; }
 .em-signature-add { font-size: 12px; }
+/* Firma con formato: la vista previa del composer, sin los márgenes de párrafo del render. */
+.em-signature-rich { white-space: normal; }
+.em-signature-rich > :first-child { margin-top: 0; }
+.em-signature-rich > :last-child { margin-bottom: 0; }
+.em-signature-rich p { margin: 0; }
 .em-attach { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
 .em-attach-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; flex: 1 1 100%; min-width: 0; }
 .em-attach-item { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; padding: 2px 0 2px 10px; border-left: 2px solid var(--line); }
@@ -151,6 +160,15 @@
 .em-attach-size { flex: none; }
 .em-attach-remove { flex: none; }
 .em-attach-hint { font-size: 11px; }
+.em-attach-existing { font-size: 0.8125rem; min-width: 0; max-width: 100%; }
+/* Borrador guardado: el aviso y sus acciones caben en 390px (las acciones bajan de línea). */
+.em-replying { flex-wrap: wrap; align-items: center; }
+.em-draft-actions { display: inline-flex; gap: 12px; flex-wrap: wrap; }
+.tl-composer-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Menú "Insertar link" del composer de email: links de agenda y documentos. */
+.atl-menu-text { min-width: 0; overflow-wrap: anywhere; }
+.atl-menu-empty { margin: 2px 10px 6px; font-size: 12px; }
+.atl-menu-item:disabled { color: var(--dim); cursor: default; background: none; }
 .atl-followup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; min-height: 32px; }
 .atl-followup .filter-select { font-size: 0.8125rem; max-width: 100%; }
 /* Enviar más tarde: la hora elegida debajo de la opción, y los emails programados de la ficha. */
@@ -180,6 +198,12 @@
   .em-scheduled-actions .btn, .em-scheduled-edit .btn, .em-scheduled-edit .input { min-height: 40px; }
   .em-attach-btn { min-height: 40px; display: inline-flex; align-items: center; }
   .em-attach-remove { min-width: 40px; min-height: 40px; }
+  .em-attach-existing { min-height: 40px; }
+  .em-replying .link-btn { min-height: 40px; }
+  .em-save-draft { min-height: 40px; }
+  .em-insert-link { min-height: 40px; }
+  /* Responder, Reenviar y Ver todo, al pie de un email: se tocan con el dedo. */
+  .em-thread .tl-meta .link-btn { min-height: 40px; min-width: 40px; display: inline-flex; align-items: center; }
 }
 
 /* Grupos y tarjetas. */

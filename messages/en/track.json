@@ -162,7 +162,9 @@
     "addRelation": "Relation",
     "estimatePlaceholder": "Points",
     "estimateUnit": "pts",
-    "editDescription": "Edit description"
+    "editDescription": "Edit description",
+    "copyError": "Could not create the copy.",
+    "copySubIssues": "Also copy {count, plural, one {its # sub-issue} other {its # sub-issues}}"
   },
   "subtasks": {
     "title": "Sub-issues",
@@ -2079,7 +2081,10 @@
       "runFlowLimited": "The workspace reached its hourly flow runs. Try again later.",
       "runFlowLimitedSome": "The rest hit the hourly limit of flow runs.",
       "runFlowError": "Could not run the flow. Try again.",
-      "convertToProject": "Convert to project"
+      "convertToProject": "Convert to project",
+      "makeCopy": "Make a copy…",
+      "descriptionHistory": "Description history…",
+      "copyCreated": "Created {id} as a copy of {from}"
     },
     "editor": {
       "todo": "Checklist",
@@ -2929,6 +2934,7 @@
   "crew": {
     "title": "Crew",
     "start": "Start in Crew",
+    "workspace": "Open a Crew workspace",
     "again": "New task",
     "pr": "PR #{n}",
     "status": {
@@ -3050,7 +3056,7 @@
   "prefs": {
     "tab": "Preferences",
     "title": "Automations and workflows",
-    "help": "Things Track does for you when you create or move issues. They only affect you, in every workspace.",
+    "help": "Where Track opens and what it does for you when you create or move issues. They only affect you, in every workspace.",
     "error": "Could not save. Try again.",
     "loadError": "Could not load your preferences. Reload the page to try again.",
     "assignNewToMe": {
@@ -3068,6 +3074,34 @@
     "branchCopyAssign": {
       "label": "Assign the issue to me when I copy its git branch",
       "help": "Copying the branch name of an issue with no assignee assigns it to you."
+    },
+    "homeView": {
+      "label": "Home view",
+      "help": "The view Track opens on when you enter it: a fixed view, the current cycle of a team or one of your favorite views. The team overview stays in the sidebar, under More.",
+      "options": {
+        "overview": "Overview of teams",
+        "my-issues": "My issues",
+        "inbox": "Inbox",
+        "issues": "All issues"
+      },
+      "groups": {
+        "cycle": "Current cycle",
+        "favorite": "Favorite views"
+      },
+      "missing": "No longer available (Track opens on the overview)",
+      "loading": "Loading…"
     }
+  },
+  "descriptionHistory": {
+    "title": "Description history",
+    "loading": "Loading…",
+    "error": "The history could not be loaded. Close and try again.",
+    "empty": "No earlier versions yet. From now on, each time the description changes, the text it had before is kept here.",
+    "versions": "Earlier versions",
+    "text": "Text of this version",
+    "replacedBy": "Replaced by {name}",
+    "replaced": "Replaced",
+    "close": "Close",
+    "restore": "Restore this version"
   }
 }

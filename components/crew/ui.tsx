@@ -21,6 +21,7 @@ export async function api<T = Record<string, unknown>>(url: string, init: Reques
 }
 
 const KNOWN_ERRORS = new Set([
+  'plan_too_small',
   'no_pr',
   'ai_disabled',
   'ai_quota',
@@ -76,6 +77,8 @@ const KNOWN_ERRORS = new Set([
   'invalid_key',
   'spend_limit_reached',
   'invalid_limit',
+  'not_ready',
+  'terminal_unavailable',
 ]);
 
 /** Dólares con centavos en el idioma de la UI (lo que costó una tarea, el gasto del mes). */

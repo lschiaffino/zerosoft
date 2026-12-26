@@ -162,7 +162,9 @@
     "addRelation": "Relación",
     "estimatePlaceholder": "Puntos",
     "estimateUnit": "pts",
-    "editDescription": "Editar descripción"
+    "editDescription": "Editar descripción",
+    "copyError": "No se pudo crear la copia.",
+    "copySubIssues": "Copiar también {count, plural, one {su # sub-issue} other {sus # sub-issues}}"
   },
   "subtasks": {
     "title": "Sub-issues",
@@ -2079,7 +2081,10 @@
       "runFlowLimited": "El workspace llegó al tope de corridas por hora. Probá más tarde.",
       "runFlowLimitedSome": "El resto chocó con el tope de corridas por hora.",
       "runFlowError": "No se pudo correr el flow. Probá de nuevo.",
-      "convertToProject": "Convertir en project"
+      "convertToProject": "Convertir en project",
+      "makeCopy": "Hacer una copia…",
+      "descriptionHistory": "Historial de la descripción…",
+      "copyCreated": "Se creó {id} como copia de {from}"
     },
     "editor": {
       "todo": "Lista de tareas",
@@ -2929,6 +2934,7 @@
   "crew": {
     "title": "Crew",
     "start": "Empezar en Crew",
+    "workspace": "Abrir un workspace de Crew",
     "again": "Nueva tarea",
     "pr": "PR #{n}",
     "status": {
@@ -3050,7 +3056,7 @@
   "prefs": {
     "tab": "Preferencias",
     "title": "Automatizaciones y flujo de trabajo",
-    "help": "Lo que Track hace por vos cuando creás o movés issues. Solo te afecta a vos, en todos tus workspaces.",
+    "help": "Dónde abre Track y lo que hace por vos cuando creás o movés issues. Solo te afecta a vos, en todos tus workspaces.",
     "error": "No se pudo guardar. Probá de nuevo.",
     "loadError": "No se pudieron cargar tus preferencias. Recargá la página para probar de nuevo.",
     "assignNewToMe": {
@@ -3068,6 +3074,34 @@
     "branchCopyAssign": {
       "label": "Asignarme el issue al copiar su rama de git",
       "help": "Copiar el nombre de la rama de un issue sin asignar te lo asigna."
+    },
+    "homeView": {
+      "label": "Vista de inicio",
+      "help": "La vista en la que abre Track cuando entrás: una vista fija, el cycle en curso de un team o una de tus vistas favoritas. El resumen de teams sigue en el sidebar, en Más.",
+      "options": {
+        "overview": "Resumen de teams",
+        "my-issues": "Mis issues",
+        "inbox": "Inbox",
+        "issues": "Todos los issues"
+      },
+      "groups": {
+        "cycle": "Cycle en curso",
+        "favorite": "Vistas favoritas"
+      },
+      "missing": "Ya no está disponible (Track abre en el resumen)",
+      "loading": "Cargando…"
     }
+  },
+  "descriptionHistory": {
+    "title": "Historial de la descripción",
+    "loading": "Cargando…",
+    "error": "No se pudo cargar el historial. Cerrá y probá de nuevo.",
+    "empty": "Todavía no hay versiones anteriores. Desde ahora, cada vez que cambie la descripción, el texto que tenía antes queda acá.",
+    "versions": "Versiones anteriores",
+    "text": "Texto de esta versión",
+    "replacedBy": "La reemplazó {name}",
+    "replaced": "Reemplazada",
+    "close": "Cerrar",
+    "restore": "Restaurar esta versión"
   }
 }

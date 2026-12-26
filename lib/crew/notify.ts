@@ -82,3 +82,45 @@ export async function notifyTaskSettled(task: SettledTask, status: 'done' | 'fai
     return false;
   }
 }
+
+export interface AttentionWorkspace {
+  id: string;
+  workspace_id: string;
+  person_id: string;
+  name: string;
+  repo: string;
+}
+
+/**
+ * Avisa a la dueña de un workspace que su agente la espera (o salió) mientras no lo miraba. Lo dispara el navegador al
+ * cambiar de estado, nunca por tick. Con "solo si falló" o "nunca" no sale. El texto lleva el nombre del workspace y
+ * el repo, nunca lo que imprimió la terminal. Nunca lanza.
+ */
+export async function notifyWorkspaceAttention(ws: AttentionWorkspace, state: 'waiting' | 'done'): Promise<boolean> {
+  try {
+    if ((await notifyPref(ws.workspace_id, ws.person_id)) !== 'all') return false;
+    const { createNotificationUnlessUnread } = await import('../notifications');
+    const { localized, recipientLocale, renderLocalized } = await import('../notification-copy');
+    const title = localized(state === 'waiting' ? 'crewWsWaiting' : 'crewWsDone', { name: ws.name });
+    const href = `/app/crew?w=${ws.id}`;
+    // Una sin leer de este workspace ya está en la bandeja: ni otra ni otro push.
+    const created = await createNotificationUnlessUnread({
+      userId: ws.person_id,
+      type: 'crew_task',
+      title,
+      body: ws.repo,
+      href,
+      sourceType: 'crew_workspace',
+      sourceId: ws.id,
+      meta: { state, repo: ws.repo },
+    });
+    if (!created) return false;
+    const { notifyPersonLink } = await import('../groups-push');
+    const locale = await recipientLocale(ws.person_id);
+    await notifyPersonLink(ws.workspace_id, ws.person_id, { title: renderLocalized(title, locale), body: ws.repo, url: href });
+    return true;
+  } catch (err) {
+    console.error('[crew] notify workspace', err instanceof Error ? err.name : 'error');
+    return false;
+  }
+}

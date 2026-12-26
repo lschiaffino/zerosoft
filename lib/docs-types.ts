@@ -38,6 +38,9 @@ export type DocsBlockType =
   | 'toc'
   | 'button'
   | 'breadcrumb'
+  // Subpágina: una fila que abre una página hija. `content` es el link canónico a esa página
+  // (lib/docs-page-links.ts), así el título, los permisos y los exports salen por el mismo camino que un link.
+  | 'subpage'
   // Notas de reunión con IA (tanda D4): la transcripción y el resumen viven
   // en docs_meetings; el bloque guarda el id y el resumen como texto.
   | 'meeting';
@@ -449,6 +452,10 @@ export interface DocsBlock {
   header_row?: boolean;
   /** Tabla simple: la primera columna es encabezado. */
   header_col?: boolean;
+  /** Tabla simple: las celdas son HTML-lite (negrita, links). Sin esto son texto plano (lib/docs-table-cells.ts). */
+  cells?: 'html';
+  /** Tablas: color de fondo de cada celda, del tamaño de `rows` ('' = sin fondo). Ver lib/docs-table-colors.ts. */
+  cell_bg?: string[][];
   /** Tabla simple: ancho de cada columna en px (0 = sin ancho propio). Sin esto, la tabla reparte el espacio. */
   col_widths?: number[];
   /** Color del bloque (como Notion): del texto, o de fondo con `_bg`. */

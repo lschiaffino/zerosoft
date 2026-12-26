@@ -19,6 +19,7 @@
 import { createHash } from 'crypto';
 import type { DbProperty, DbValue, DocsBlock } from './docs-types';
 import { blockIndent } from './docs-blocks';
+import { htmlRows } from './docs-table-cells';
 
 // ---------- Rich text ----------
 
@@ -292,7 +293,7 @@ export function docsBlockToNotion(b: DocsBlock, ctx: BlockReverseContext): Notio
     case 'embed':
       return make(b.type, { url: b.link!.url, caption: b.caption ? htmlToRichText(b.caption, ctx) : [] });
     case 'table': {
-      const rows = (b.rows?.length ? b.rows : [['']]).slice(0, 100);
+      const rows = (b.rows?.length ? htmlRows(b) : [['']]).slice(0, 100);
       const width = Math.max(1, Math.min(20, Math.max(...rows.map((r) => r.length))));
       return make('table', {
         table_width: width,

@@ -38,7 +38,9 @@
     "saving": "Guardando…",
     "saveTooLong": "Sin guardar: un bloque supera los 20.000 caracteres. Dividilo en bloques más chicos.",
     "saveFailed": "No se pudieron guardar los cambios.",
+    "subpageBlock": "Subpágina: {title}",
     "subpageFailed": "No se pudo crear la subpágina. Probá de nuevo.",
+    "subpageMoveFailed": "No se pudo mudar la subpágina. Probá de nuevo.",
     "retrySave": "Reintentar",
     "saveConflict": "Sin guardar: hay cambios nuevos de otra persona.",
     "conflict": "No se pudieron combinar tus cambios con los de otra persona después de varios intentos.",
@@ -389,8 +391,22 @@
       "colRight": "Columna a la derecha",
       "deleteRow": "Borrar fila",
       "deleteColumn": "Borrar columna",
+      "moveRowUp": "Mover fila arriba",
+      "moveRowDown": "Mover fila abajo",
+      "moveColLeft": "Mover columna a la izquierda",
+      "moveColRight": "Mover columna a la derecha",
+      "duplicateRow": "Duplicar fila",
+      "duplicateColumn": "Duplicar columna",
       "resizeColumn": "Cambiar el ancho de la columna {col}",
-      "resizeHint": "Arrastrá para cambiar el ancho. Doble clic para volver a ajustar a la página."
+      "resizeHint": "Arrastrá para cambiar el ancho. Doble clic para volver a ajustar a la página.",
+      "dragHint": "Arrastrá para mover",
+      "bg": {
+        "cell": "Celda",
+        "row": "Fila",
+        "col": "Columna",
+        "none": "Sin fondo"
+      },
+      "format": "Formato del texto"
     }
   },
   "database": {

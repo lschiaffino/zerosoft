@@ -13,6 +13,8 @@ import { contactsByEmails } from './crm-contact-email';
 import { resolveRecipients } from './crm-email-recipients';
 import { parseStoredAttachments, type OutgoingAttachment, type StoredEmailAttachment } from './crm-email-attachments';
 import { withSignature } from './crm-email-signature-shared';
+import { noteMarkdownToText, plainToMarkdown, sanitizeNoteMarkdown } from './crm-note-format';
+import { renderTrackMarkdown } from './track-markdown';
 import { fieldsHiddenForAnyone, hiddenFieldsFor, redactCustomJson, type FieldViewer } from './crm-field-perms';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
 import { sendEmail } from './email';
@@ -40,6 +42,8 @@ function appBase(): string {
 
 export const BODY_TEXT_MAX = 100_000;
 export const BODY_HTML_MAX = 200_000;
+/** Tope del cuerpo con formato (markdown) de un email del composer: el mismo del cuerpo en texto plano. */
+export const BODY_MD_MAX = 20_000;
 
 // ---------- Templates: variables ----------
 
@@ -107,8 +111,16 @@ function contextValue(ctx: TemplateContext, key: string): string | undefined {
  * Reemplaza {{var}} y {{var | fallback}}. `missing` lista las variables que
  * quedaron vacías sin fallback o que no existen (para avisar antes de enviar).
  */
-export function renderEmailTemplate(template: string, ctx: TemplateContext): { text: string; missing: string[] } {
+export function renderEmailTemplate(
+  template: string,
+  ctx: TemplateContext,
+  opts: { markdown?: boolean } = {},
+): { text: string; missing: string[] } {
   const missing = new Set<string>();
+  // En una plantilla con formato, el valor de una variable es texto literal: un asterisco o un corchete en el
+  // nombre de un contacto no se vuelve formato ni un link. El valor por defecto es parte de la plantilla (ya es
+  // markdown), así que va como está.
+  const literal = (v: string) => (opts.markdown ? plainToMarkdown(v).replace(/\n+/g, ' ') : v);
   const text = template.replace(/\{\{\s*([\w.-]+)\s*(?:\|\s*([^}]*?)\s*)?\}\}/g, (_m, rawKey: string, fallback?: string) => {
     const key = rawKey.trim();
     const value = contextValue(ctx, key);
@@ -121,7 +133,7 @@ export function renderEmailTemplate(template: string, ctx: TemplateContext): { t
       missing.add(key);
       return '';
     }
-    return value;
+    return literal(value);
   });
   return { text, missing: [...missing] };
 }
@@ -216,6 +228,12 @@ export interface TemplateInput {
   name: string;
   subject?: string;
   body?: string;
+  bodyFormat?: 'text' | 'md';
+}
+
+/** El cuerpo como se guarda: el markdown va sin HTML crudo ni links peligrosos (las variables {{...}} quedan igual). */
+function templateBody(body: string, format: 'text' | 'md'): string {
+  return format === 'md' ? sanitizeNoteMarkdown(body, BODY_MD_MAX) : body;
 }
 
 export async function listEmailTemplates(userId: string, kind?: TemplateKind): Promise<CrmEmailTemplateRow[]> {
@@ -244,12 +262,13 @@ export async function createEmailTemplate(
   const id = crypto.randomUUID();
   const ts = dbNow();
   const kind = input.kind ?? 'template';
+  const format = input.bodyFormat === 'md' ? 'md' : 'text';
   await getDb()
     .prepare(
-      `INSERT INTO crm_email_templates (id, user_id, created_by, kind, name, subject, body, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO crm_email_templates (id, user_id, created_by, kind, name, subject, body, body_format, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, userId, actorId, kind, input.name, kind === 'snippet' ? '' : (input.subject ?? ''), input.body ?? '', ts, ts);
+    .run(id, userId, actorId, kind, input.name, kind === 'snippet' ? '' : (input.subject ?? ''), templateBody(input.body ?? '', format), format, ts, ts);
   return (await getEmailTemplate(userId, id))!;
 }
 
@@ -260,12 +279,15 @@ export async function updateEmailTemplate(
 ): Promise<CrmEmailTemplateRow | null> {
   const existing = await getEmailTemplate(userId, id);
   if (!existing) return null;
+  const format = input.body === undefined ? existing.body_format : input.bodyFormat === 'md' ? 'md' : input.bodyFormat === 'text' ? 'text' : existing.body_format;
   await getDb()
-    .prepare('UPDATE crm_email_templates SET name = ?, subject = ?, body = ?, updated_at = ? WHERE id = ? AND user_id = ?')
+    .prepare('UPDATE crm_email_templates SET name = ?, subject = ?, body = ?, body_format = ?, updated_at = ? WHERE id = ? AND user_id = ?')
     .run(
       input.name ?? existing.name,
       existing.kind === 'snippet' ? '' : (input.subject ?? existing.subject),
-      input.body ?? existing.body,
+      // El formato cambia solo junto con el cuerpo: un PATCH del nombre no toca cómo se lee el cuerpo.
+      input.body === undefined ? existing.body : templateBody(input.body, format),
+      format,
       dbNow(),
       id,
       userId,
@@ -399,7 +421,13 @@ export function textToEmailHtml(
     .split(/\n{2,}/)
     .map((p) => `<p style="margin:0 0 12px">${p.split('\n').map(linkify).join('<br>')}</p>`)
     .join('');
-  let html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#111">${paragraphs}`;
+  return wrapEmailHtml(paragraphs, { ...opts, base });
+}
+
+/** El envoltorio de todo email que sale del CRM: tipografía, link de baja y pixel de apertura. */
+function wrapEmailHtml(inner: string, opts: { token?: string | null; tracking?: boolean; unsubscribeLabel?: string | null; base: string }): string {
+  const base = opts.base;
+  let html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#111">${inner}`;
   if (opts.unsubscribeLabel && opts.token) {
     html += `<p style="margin:16px 0 0;font-size:12px;color:#888"><a href="${escapeHtml(unsubscribeUrl(opts.token, base))}" style="color:#888">${escapeHtml(opts.unsubscribeLabel)}</a></p>`;
   }
@@ -407,6 +435,68 @@ export function textToEmailHtml(
     html += `<img src="${escapeHtml(pixelUrl(opts.token, base))}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">`;
   }
   return `${html}</div>`;
+}
+
+/** Estilos en línea de lo que arma el editor con formato: los clientes de correo no traen los de la app. */
+const RICH_STYLES: Record<string, string> = {
+  p: 'margin:0 0 12px',
+  ul: 'margin:0 0 12px;padding-left:24px',
+  ol: 'margin:0 0 12px;padding-left:24px',
+  li: 'margin:0 0 4px',
+  blockquote: 'margin:0 0 12px;padding-left:12px;border-left:3px solid #ddd;color:#555',
+  h1: 'margin:0 0 12px;font-size:20px;line-height:1.3',
+  h2: 'margin:0 0 12px;font-size:17px;line-height:1.3',
+  h3: 'margin:0 0 12px;font-size:15px;line-height:1.3',
+  pre: 'margin:0 0 12px;padding:10px;background:#f5f5f5;font-size:13px;white-space:pre-wrap',
+  hr: 'border:0;border-top:1px solid #ddd;margin:12px 0',
+  table: 'border-collapse:collapse;margin:0 0 12px',
+  th: 'border:1px solid #ddd;padding:4px 8px;text-align:left',
+  td: 'border:1px solid #ddd;padding:4px 8px',
+};
+const RICH_TAGS = ['p', 'br', 'strong', 'em', 'del', 'ul', 'ol', 'li', 'blockquote', 'a', 'h1', 'h2', 'h3', 'pre', 'code', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td'];
+
+/**
+ * Markdown del composer con formato (negrita, cursiva, listas, links con texto, citas) → HTML del email.
+ * El markdown pasa por el render de Track, que escapa todo el HTML crudo, y de ahí solo quedan las etiquetas
+ * de formato de arriba, con estilos en línea y sin clases. Con tracking, los links van al redirect firmado.
+ */
+export function markdownToEmailHtml(
+  markdown: string,
+  opts: { token?: string | null; tracking?: boolean; unsubscribeLabel?: string | null; base?: string } = {},
+): string {
+  const base = opts.base ?? appBase();
+  const styled = (tagName: string) => (_tag: string, _attribs: sanitizeHtml.Attributes) => ({ tagName, attribs: { style: RICH_STYLES[tagName] } });
+  const inner = sanitizeHtml(renderTrackMarkdown(markdown), {
+    allowedTags: RICH_TAGS,
+    allowedAttributes: { a: ['href'], ...Object.fromEntries(Object.keys(RICH_STYLES).map((tag) => [tag, ['style']])) },
+    allowedSchemes: ['http', 'https', 'mailto'],
+    disallowedTagsMode: 'discard',
+    // Lo que no es formato de un email (casillas de tareas, imágenes, diagramas) se va con su contenido.
+    nonTextTags: ['style', 'script', 'textarea', 'option', 'noscript', 'input', 'img', 'svg', 'button'],
+    transformTags: {
+      ...Object.fromEntries(Object.keys(RICH_STYLES).map((tag) => [tag, styled(tag)])),
+      b: 'strong',
+      i: 'em',
+      s: 'del',
+      a: (tagName, attribs) => {
+        const href = attribs.href ?? '';
+        const tracked = opts.tracking && opts.token && /^https?:\/\//i.test(href);
+        return { tagName, attribs: { href: tracked ? clickUrl(opts.token!, href, base) : href } };
+      },
+    },
+  });
+  return wrapEmailHtml(inner, { ...opts, base });
+}
+
+/**
+ * La versión en texto plano de un cuerpo con formato (la alternativa text/plain y lo que muestra el hilo plegado):
+ * sin marcas, y con el destino de cada link con texto entre paréntesis para que no se pierda.
+ */
+export function emailMarkdownToText(markdown: string): string {
+  const withTargets = markdown.replace(/(^|[^!\\])\[((?:\\.|[^\]\\\n])+)\]\(\s*<?((?:https?:\/\/|mailto:)[^()\s<>]+)>?(?:\s+"[^"\n]*")?\s*\)/g, (_all, pre: string, text: string, href: string) =>
+    text.trim() === href || `mailto:${text.trim()}` === href ? `${pre}${href.replace(/^mailto:/, '')}` : `${pre}${text} (${href.replace(/^mailto:/, '')})`,
+  );
+  return noteMarkdownToText(withTargets);
 }
 
 const DISPLAY_HTML: sanitizeHtml.IOptions = {
@@ -617,6 +707,11 @@ export interface SendCrmEmailInput {
   bcc?: string | null;
   subject: string;
   body: string;
+  /**
+   * 'md': el cuerpo es el markdown del composer con formato (negrita, listas, links con texto). Sale como HTML,
+   * con su versión en texto plano al lado, y queda guardado para mostrarlo con formato en el hilo.
+   */
+  bodyFormat?: 'text' | 'md';
   /** Agrega al final la firma de quien envía (lib/crm-email-signature.ts). Las secuencias y los workflows no la piden. */
   signature?: boolean;
   /** Archivos del registro ya resueltos (lib/crm-email-attachments.ts): los bytes para mandar y lo que queda guardado. */
@@ -634,6 +729,8 @@ export interface SendCrmEmailInput {
   /** Deal para el timeline (la actividad se asocia también al deal). */
   dealId?: string | null;
   companyId?: string | null;
+  /** Ticket desde el que se manda: la actividad queda también en su timeline. */
+  ticketId?: string | null;
 }
 
 export type SendCrmEmailResult =
@@ -665,10 +762,15 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
   const emailId = crypto.randomUUID();
   const token = tracking || input.unsubscribeLabel ? newTrackingToken() : null;
   // La firma de quien envía va al final del cuerpo: sale en el email y queda en lo registrado.
-  const bodyText = input.signature
-    ? withSignature(input.body, await (await import('./crm-email-signature')).getEmailSignature(userId, input.senderId))
-    : input.body;
-  const html = textToEmailHtml(bodyText, { token, tracking, unsubscribeLabel: input.unsubscribeLabel ?? null });
+  // La firma puede tener formato (negrita, links): en un email con formato va tal cual; en uno de texto plano, sin marcas.
+  const saved = input.signature ? await (await import('./crm-email-signature')).getEmailSignatureParts(userId, input.senderId) : null;
+  const signatureMd = !saved?.body ? '' : saved.format === 'md' ? saved.body : plainToMarkdown(saved.body);
+  const signature = !saved?.body ? '' : saved.format === 'md' ? emailMarkdownToText(saved.body) : saved.body;
+  // Con formato: el markdown (sin HTML crudo ni links peligrosos) es la fuente; de él salen el HTML y el texto plano.
+  const bodyMd = input.bodyFormat === 'md' ? withSignature(sanitizeNoteMarkdown(input.body, BODY_MD_MAX), signatureMd) : '';
+  const bodyText = bodyMd ? withSignature(emailMarkdownToText(sanitizeNoteMarkdown(input.body, BODY_MD_MAX)), signature) : withSignature(input.body, signature);
+  const htmlOpts = { token, tracking, unsubscribeLabel: input.unsubscribeLabel ?? null };
+  const html = bodyMd ? markdownToEmailHtml(bodyMd, htmlOpts) : textToEmailHtml(bodyText, htmlOpts);
   const files = input.attachments?.files ?? [];
   const sentAt = dbNow();
 
@@ -775,8 +877,8 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
       `INSERT INTO crm_emails
          (id, user_id, contact_id, gmail_id, thread_id, source, direction, from_email, to_emails, cc_emails, bcc_emails,
           subject, snippet, body_text, body_html, sent_at, created_at, message_id, in_reply_to, person_id, tracking_token,
-          enrollment_id, step_id, attachments)
-       VALUES (?, ?, ?, ?, ?, ?, 'out', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          enrollment_id, step_id, attachments, body_md)
+       VALUES (?, ?, ?, ?, ?, ?, 'out', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       emailId,
@@ -802,6 +904,7 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
       input.enrollmentId ?? null,
       input.stepId ?? null,
       input.attachments?.stored.length ? JSON.stringify(input.attachments.stored) : '',
+      bodyMd,
     );
   await db
     .prepare('INSERT OR IGNORE INTO crm_email_contacts (email_id, contact_id, user_id) VALUES (?, ?, ?)')
@@ -826,6 +929,7 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
     contactId: input.contactId,
     dealId: input.dealId ?? null,
     companyId: input.companyId ?? null,
+    ticketId: input.ticketId ?? null,
     ownerId: input.senderId,
   }).catch(() => null);
   if (activity) await db.prepare('UPDATE crm_emails SET activity_id = ? WHERE id = ?').run(activity.id, emailId);
@@ -916,6 +1020,8 @@ export interface EmailMessageView {
   subject: string;
   snippet: string;
   body: string;
+  /** El cuerpo con formato (markdown), en los emails que salieron del composer con formato. */
+  bodyMd?: string;
   sentAt: string;
   source: string;
   tracked: boolean;
@@ -1093,6 +1199,7 @@ async function threadsFromRows(rows: CrmEmailRow[]): Promise<EmailThreadView[]> 
       subject: e.subject,
       snippet: e.snippet,
       body: (e.body_text || (e.body_html ? htmlToText(e.body_html) : '') || e.snippet).slice(0, 20_000),
+      ...(e.body_md ? { bodyMd: e.body_md } : {}),
       sentAt: e.sent_at,
       source: e.source,
       tracked: Boolean(e.tracking_token),
@@ -1108,7 +1215,8 @@ async function threadsFromRows(rows: CrmEmailRow[]): Promise<EmailThreadView[]> 
     if (t) {
       t.messages.push(msg);
     } else {
-      byThread.set(key, { threadId: key, subject: e.subject.replace(/^(re|fwd?):\s*/i, '') || '', lastAt: e.sent_at, messages: [msg] });
+      // El título del hilo es el asunto sin el "Re:" de las respuestas. Un reenvío conserva su "Fwd:": es otro hilo y así se distingue del original.
+      byThread.set(key, { threadId: key, subject: e.subject.replace(/^re:\s*/i, '') || '', lastAt: e.sent_at, messages: [msg] });
     }
     // Las filas vienen del más nuevo al más viejo: la última que se ve con actividad es la del primer email.
     if (e.activity_id) byThread.get(key)!.activityId = e.activity_id;

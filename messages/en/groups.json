@@ -1942,6 +1942,26 @@
     "action": "Go to inbox"
   },
   "wa": {
+    "firstUp": {
+      "title": "First up",
+      "subtitle": "The three chats waiting on you the most: oldest first, with VIPs and questions ahead.",
+      "empty": "Nobody is waiting on your reply.",
+      "error": "Could not load the chats waiting on you.",
+      "retry": "Try again",
+      "waiting": "Waiting {when}",
+      "reason": {
+        "vip": "VIP",
+        "question": "Question",
+        "mine": "Yours"
+      },
+      "done": "Done",
+      "doneLabel": "Mark {name} as done",
+      "close": "Close chat",
+      "closeLabel": "Close the chat with {name}",
+      "doneToast": "{name} marked as done.",
+      "closed": "Chat with {name} closed.",
+      "undo": "Undo"
+    },
     "tone": {
       "label": "Notification tone",
       "help": "Plays when a message arrives here with the tab in the background. Only in this browser.",

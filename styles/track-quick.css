@@ -477,8 +477,20 @@
 }
 
 .track-qc-crumb {
+  min-width: 0;
+  overflow: hidden;
   font-weight: 600;
   color: var(--brand-gray-1);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Una sola línea: el team se corta con "…" y "New issue" queda entero (con la letra más ancha de Retro,
+   el team y "New issue" se partían en dos renglones cada uno). */
+.track-qc-crumb.is-title,
+.track-qc-crumb.track-identifier,
+.track-qc-sep {
+  flex: none;
 }
 
 .track-qc-sep {
@@ -594,6 +606,15 @@
   font-size: 0.75rem;
   line-height: 1.35;
   color: var(--brand-gray-2);
+}
+
+.track-qc-copy-subs {
+  align-self: flex-start;
+  min-height: 40px;
+  /* Alineada con los chips de abajo. */
+  margin: 0 16px;
+  font-size: 0.8125rem;
+  color: var(--ink);
 }
 
 .track-qc-more {

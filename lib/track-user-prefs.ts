@@ -11,6 +11,7 @@
  */
 import { getDb } from './db';
 import { getIssue, getStatus, listProjectMembers, updateIssue, type TrackIssueWithStatus } from './track-data';
+import { parseTrackHome, type TrackHome, type TrackHomeView } from './track-home';
 
 /** Solo se asigna a quien es miembro del team del issue (como al asignar a mano). */
 async function isMember(projectId: string, ownerId: string, personId: string): Promise<boolean> {
@@ -40,10 +41,27 @@ const COLUMNS: Record<keyof TrackUserPrefs, string> = {
 
 type Row = { assign_new_to_me: number; branch_copy_start: number; branch_copy_assign: number; start_assigns_me: number };
 
-export async function getTrackUserPrefs(userId: string): Promise<TrackUserPrefs> {
-  const row = (await getDb()
-    .prepare('SELECT assign_new_to_me, branch_copy_start, branch_copy_assign, start_assigns_me FROM track_user_prefs WHERE user_id = ?')
-    .get(userId)) as Row | undefined;
+/** En qué vista abre Track para la persona (lib/track-home.ts); sin fila, el resumen. Una lectura. */
+export async function getTrackHome(userId: string): Promise<TrackHome> {
+  const row = (await getDb().prepare('SELECT home_view, home_target FROM track_user_prefs WHERE user_id = ?').get(userId)) as
+    | { home_view: string; home_target: string | null }
+    | undefined;
+  return parseTrackHome(row?.home_view, row?.home_target);
+}
+
+/** Guarda la vista de entrada y su destino; las demás preferencias quedan como estaban (o apagadas si no había fila). */
+export async function setTrackHome(userId: string, home: TrackHome, now = new Date()): Promise<TrackHome> {
+  const clean = parseTrackHome(home.view, home.target);
+  await getDb()
+    .prepare(
+      `INSERT INTO track_user_prefs (user_id, home_view, home_target, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET home_view = excluded.home_view, home_target = excluded.home_target, updated_at = excluded.updated_at`,
+    )
+    .run(userId, clean.view, clean.target, now.toISOString());
+  return clean;
+}
+
+function prefsOf(row: Row | undefined): TrackUserPrefs {
   if (!row) return { ...DEFAULT_TRACK_USER_PREFS };
   return {
     assignNewToMe: row.assign_new_to_me === 1,
@@ -51,6 +69,22 @@ export async function getTrackUserPrefs(userId: string): Promise<TrackUserPrefs>
     branchCopyAssign: row.branch_copy_assign === 1,
     startAssignsMe: row.start_assigns_me === 1,
   };
+}
+
+export async function getTrackUserPrefs(userId: string): Promise<TrackUserPrefs> {
+  const row = (await getDb()
+    .prepare('SELECT assign_new_to_me, branch_copy_start, branch_copy_assign, start_assigns_me FROM track_user_prefs WHERE user_id = ?')
+    .get(userId)) as Row | undefined;
+  return prefsOf(row);
+}
+
+/** Las preferencias y la vista de entrada en una sola lectura (lo que pide el navegador al cargar Track). */
+export async function getTrackPrefsState(userId: string): Promise<{ prefs: TrackUserPrefs; homeView: TrackHomeView; homeTarget: string | null }> {
+  const row = (await getDb()
+    .prepare('SELECT assign_new_to_me, branch_copy_start, branch_copy_assign, start_assigns_me, home_view, home_target FROM track_user_prefs WHERE user_id = ?')
+    .get(userId)) as (Row & { home_view: string; home_target: string | null }) | undefined;
+  const home = parseTrackHome(row?.home_view, row?.home_target);
+  return { prefs: prefsOf(row), homeView: home.view, homeTarget: home.target };
 }
 
 /** Cambia las que vienen; las demás quedan como estaban. */

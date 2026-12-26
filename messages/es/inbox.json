@@ -68,7 +68,7 @@
     "forward": "Reenviar",
     "to": "Para:",
     "cc": "Cc:",
-    "bcc": "Cco:",
+    "bcc": "Cco:", "fromAlias": "desde {address}",
     "htmlTitle": "Correo de {from}",
     "loadImages": "Cargar imágenes",
     "receipt": { "opened": "Abierto {when}", "notOpened": "Sin abrir todavía", "openedTitle": "Abierto {count, plural, one {# vez} other {# veces}}, la última {last}", "notOpenedTitle": "Todavía no se vio que lo abrieran. Si quien lo recibe bloquea las imágenes, la apertura no se ve." },
@@ -263,7 +263,7 @@
   },
   "scheduled": {
     "onlySender": "Solo a quien escribió",
-    "bcc": "Cco: {list}",
+    "bcc": "Cco: {list}", "from": "Desde {address}",
     "stopOnReply": "Se cancela si responde",
     "title": "Mensajes programados",
     "at": "Sale {when}",
@@ -275,7 +275,7 @@
     "unsubscribe_failed": "Quien lo manda no aceptó la baja. Probá más tarde, o usá el link del correo.",
     "forward_attachments_too_many": "Un correo lleva hasta 10 archivos. Reenvialo sin los adjuntos, o sumá menos archivos.",
     "forward_attachment_failed": "No se pudo traer un adjunto del original. Probá de nuevo, o reenvialo sin los adjuntos.",
-    "too_many_recipients": "Un correo va a 100 personas como máximo. Sacá algunas direcciones.",
+    "too_many_recipients": "Un correo va a 100 personas como máximo. Sacá algunas direcciones.", "invalid_from": "Esa dirección no es de las que esta cuenta puede usar para enviar. Elegí otra.",
     "not_in_workspace": "Esa persona no es de este workspace.",
     "reply_not_allowed": "Quien es dueño ya no te deja responder en esta conversación. Podés dejar un borrador.",
     "empty_comment": "Escribí algo primero.",
@@ -572,7 +572,7 @@
     "bcc": "Cco",
     "bccNobody": "Nadie",
     "bccTo": "Cco: {name}",
-    "bccMenu": "Pasar a alguien a Cco",
+    "bccMenu": "Pasar a alguien a Cco", "fromMenu": "Enviar desde", "fromAddress": "De: {address}",
     "bccLine": "(Paso a {name} a Cco)"
   },
   "compose": {

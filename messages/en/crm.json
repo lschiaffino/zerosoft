@@ -27,7 +27,8 @@
     "crmSettings": "CRM settings",
     "analytics": "Analytics",
     "meetings": "Meetings",
-    "workspace": "Sales workspace"
+    "workspace": "Sales workspace",
+    "calls": "Calls"
   },
   "switcher": {
     "product": "Product",
@@ -1645,10 +1646,10 @@
     "exportNoPermission": "Only admins and people an admin gave the export permission to (Settings › Members) can export.",
     "exportJobsLink": "Exports of large views sent by email",
     "signatureTitle": "Email signature",
-    "signatureDesc": "Your sign-off for emails you send from a contact, company or deal. Each person has their own. You can leave it out of a single email from the composer.",
+    "signatureDesc": "Your sign-off for emails you send from a contact, company, deal or ticket. Each person has their own. You can leave it out of a single email from the composer.",
     "signatureLabel": "Your signature",
     "signaturePlaceholder": "Your name\nYour role, your company\nYour phone",
-    "signatureHelp": "Plain text. Links become clickable in the email. Sequences and workflow emails do not add it.",
+    "signatureHelp": "Bold, italics and links with text. Each line goes right under the one before. Sequences and workflow emails do not add it.",
     "signatureTooLong": "The signature can have up to {max} characters."
   },
   "importP": {
@@ -1918,7 +1919,9 @@
     "too_many_attachments": "An email takes up to 10 files.",
     "attachments_too_large": "The attached files add up to more than 15 MB.",
     "attachment_not_found": "One of the attached files is no longer in this record. Remove it and attach it again.",
-    "attachment_unavailable": "One of the attached files could not be read. Try again."
+    "attachment_unavailable": "One of the attached files could not be read. Try again.",
+    "too_many_contacts": "This ticket already has the most contacts it can have (50).",
+    "ticket_email_unsupported": "Emails from a ticket cannot be scheduled or carry attachments yet. Send it now, without files."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -2307,7 +2310,36 @@
     "attach": "Attach file",
     "attachHint": "Up to 10 files, 15 MB in total. They are also saved in the record's files.",
     "removeAttachment": "Remove {name}",
-    "scheduledFiles": "{count, plural, one {# attached file} other {# attached files}}"
+    "scheduledFiles": "{count, plural, one {# attached file} other {# attached files}}",
+    "bodyTooLong": "The email is too long. Shorten it to send it.",
+    "attachExisting": "Attach a file from this record",
+    "forwardAction": "Forward",
+    "forward": {
+      "header": "---------- Forwarded message ----------",
+      "from": "From",
+      "date": "Date",
+      "subject": "Subject",
+      "to": "To"
+    },
+    "draft": {
+      "save": "Save draft",
+      "saving": "Saving…",
+      "saved": "Draft saved. It will be here when you come back.",
+      "restored": "This is your saved draft.",
+      "failed": "The draft could not be saved. Try again.",
+      "discard": "Discard draft",
+      "restore": "Use the draft",
+      "offer": "You have a draft saved on {when}."
+    },
+    "insert": {
+      "button": "Insert link",
+      "meetings": "Meeting links",
+      "documents": "Documents",
+      "noMeetings": "You have no active meeting types. Create one in Cal.",
+      "noDocuments": "No documents yet. Upload one under Documents.",
+      "failed": "The link could not be created. Try again.",
+      "loading": "Loading…"
+    }
   },
   "products": {
     "title": "Products",
@@ -2958,7 +2990,22 @@
         "mine": "Only their own",
         "none": "None"
       },
-      "note": "Applies to contacts, companies, deals, leads and tickets, in the app and through API keys created by members. Never more than what they see. Bulk delete stays limited to admins."
+      "note": "Applies to contacts, companies, deals, leads and tickets, in the app and through API keys created by members. Never more than what they see. Bulk delete stays limited to admins.",
+      "objects": {
+        "title": "By object",
+        "desc": "Give contacts, companies, deals, leads or tickets their own edit and delete level, like the per-object permissions in HubSpot. An exception per person still wins, and nothing goes beyond what members see.",
+        "object": "Object",
+        "same": "Same as above: {level}",
+        "editFor": "Edit level for {object}",
+        "deleteFor": "Delete level for {object}",
+        "entity": {
+          "contact": "Contacts",
+          "company": "Companies",
+          "deal": "Deals",
+          "lead": "Leads",
+          "ticket": "Tickets"
+        }
+      }
     },
     "people": {
       "title": "Exceptions per person",
@@ -4057,7 +4104,8 @@
       "newPlaceholder": "New pipeline name",
       "defaultName": "Support",
       "all": "All pipelines"
-    }
+    },
+    "hiddenContacts": "{count, plural, one {And # contact you cannot see.} other {And # contacts you cannot see.}}"
   },
   "fieldPerms": {
     "title": "Field permissions",
@@ -6032,7 +6080,11 @@
       "allMeetings": "All meetings",
       "allTickets": "All tickets",
       "myOpenTickets": "My open tickets",
-      "openTickets": "Open tickets"
+      "openTickets": "Open tickets",
+      "allCalls": "All calls",
+      "myCalls": "My calls",
+      "callsToday": "Today",
+      "callsThisWeek": "This week"
     },
     "columns": {
       "button": "Edit columns",
@@ -6060,7 +6112,8 @@
         "deals": "Deals",
         "tasks": "Tasks",
         "meetings": "Meetings",
-        "tickets": "Tickets"
+        "tickets": "Tickets",
+        "calls": "Calls"
       },
       "you": "You",
       "formerMember": "Former member",
@@ -6127,7 +6180,10 @@
     "tasksCreated": "{count, plural, one {# task created.} other {# tasks created.}}",
     "tasksFailed": "{count, plural, one {# record was skipped.} other {# records were skipped.}}",
     "addedToListCompanies": "{count, plural, one {# company added to the list.} other {# companies added to the list.}}",
-    "addedToListDeals": "{count, plural, one {# deal added to the list.} other {# deals added to the list.}}"
+    "addedToListDeals": "{count, plural, one {# deal added to the list.} other {# deals added to the list.}}",
+    "addedToListTickets": "{count, plural, one {# ticket added to the list.} other {# tickets added to the list.}}",
+    "addedToListLeads": "{count, plural, one {# lead added to the list.} other {# leads added to the list.}}",
+    "selectAllShown": "{count, plural, one {Select the record} other {Select all # shown}}"
   },
   "propSearch": {
     "placeholder": "Search properties",
@@ -7260,7 +7316,8 @@
       "tickets": "Tickets",
       "meetings": "Meetings",
       "leads": "Leads",
-      "object": "Custom object"
+      "object": "Custom object",
+      "calls": "Calls"
     },
     "mail": {
       "readySubject": "Your CRM export is ready",
@@ -7320,7 +7377,8 @@
       "quotes": "quotes",
       "meetings": "meetings",
       "object": "custom object records",
-      "records": "records"
+      "records": "records",
+      "calls": "calls"
     },
     "action": {
       "export_file": "Exported {what}",
@@ -7644,5 +7702,65 @@
   "recordAccess": {
     "readOnlyNote": "You can see this record but not edit it",
     "bulkSkipped": "{count, plural, one {# record stayed as it was: you can’t edit it.} other {# records stayed as they were: you can’t edit them.}}"
+  },
+  "callsIndex": {
+    "title": "Calls",
+    "range": {
+      "all": "All dates",
+      "today": "Today",
+      "week": "This week",
+      "month": "This month"
+    },
+    "filterRange": "Date",
+    "searchPlaceholder": "Search calls, contacts, phones or companies",
+    "filterOwner": "Call owner",
+    "ownerMe": "Me",
+    "ownerUnassigned": "No owner",
+    "filterOutcome": "Outcome",
+    "outcomeNone": "No outcome",
+    "outcomeLabel": "Call outcome",
+    "filterDirection": "Direction",
+    "direction": {
+      "inbound": "Inbound",
+      "outbound": "Outbound"
+    },
+    "filterChannel": "Channel",
+    "channel": {
+      "phone": "Phone calls",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "linkedin": "LinkedIn messages",
+      "postal": "Postal mail",
+      "any": "All channels"
+    },
+    "table": {
+      "title": "Call",
+      "start": "Date",
+      "duration": "Duration",
+      "direction": "Direction",
+      "outcome": "Outcome",
+      "record": "Associated with",
+      "owner": "Call owner",
+      "company": "Company",
+      "deal": "Deal",
+      "channel": "Channel",
+      "created": "Logged on"
+    },
+    "duration": "{min} min",
+    "empty": {
+      "all": "No calls yet",
+      "today": "No calls today",
+      "week": "No calls this week",
+      "month": "No calls this month"
+    },
+    "emptyBody": "Calls logged on a contact, company or deal show up here, along with the ones made from the browser.",
+    "emptyFiltered": "No calls match these filters",
+    "emptyFilteredBody": "Change the filters or clear them to see every call.",
+    "goContacts": "Go to contacts",
+    "selectCall": "Select call",
+    "bulkLabel": "Selected calls",
+    "bulkSelected": "{count, plural, one {# call selected} other {# calls selected}}",
+    "bulkConfirmDelete": "{count, plural, one {Delete # call?} other {Delete # calls?}}",
+    "bulkExport": "Export"
   }
 }

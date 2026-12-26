@@ -92,7 +92,7 @@ import {
   wrapLink,
   type DocsMarkTag,
 } from '@/lib/docs-richtext';
-import { blocksPageLinkIds, pageLinkHref, pageLinkHtml, type PageLinkCandidate, type PageLinkSource } from '@/lib/docs-page-links';
+import { blocksPageLinkIds, pageLinkHref, pageLinkHtml, subpageBlockTarget, type PageLinkCandidate, type PageLinkSource } from '@/lib/docs-page-links';
 import { databasePatch, defaultDatabase, normalizeDatabase } from '@/lib/docs-database';
 import {
   blockIndent,
@@ -136,6 +136,7 @@ import type { DocTemplate } from '@/lib/docs-templates';
 import EmojiPicker from './EmojiPicker';
 import DocsGlyph, { type DocsGlyphName } from './DocsGlyphs';
 import DocsBlockMenu from './DocsBlockMenu';
+import { DOCS_GOTO_BLOCK_EVENT } from '@/lib/docs-search';
 import DbRowPanel, { type DbRowPanelMode } from './database/DbRowPanel';
 import { rememberUploadPreview, rememberUploadSize, uploadPreview } from './DocsEditorImage';
 import DocsEditorPlugins, { type DocsPluginApi, type DocsPluginHandle } from './DocsEditorPlugins';
@@ -227,6 +228,8 @@ interface DocsEditorProps {
   onCreateSubpage?: (title: string) => Promise<PageLinkCandidate | null>;
   /** Abre la subpágina recién creada con `/página` (como Notion: se entra a escribirla). */
   onOpenSubpage?: (id: string) => void;
+  /** Muda una subpágina a otra página (soltar su fila sobre una página del árbol): true si se pudo. */
+  onMoveSubpage?: (id: string, parentId: string) => Promise<boolean>;
   /** Docs: subpáginas directas de esta página. Debajo del texto se listan las que el texto todavía no linkea. */
   subpages?: Array<{ id: string; title: string; icon: string | null }>;
 }
@@ -297,8 +300,29 @@ const BLOCK_COMMANDS: {
   { key: 'inlineEquation', type: 'equation', special: 'inlineEquation', group: 'inline' },
 ];
 
+/**
+ * Lleva un bloque al medio de la pantalla moviendo solo el contenedor que de verdad se desplaza.
+ * scrollIntoView mueve también a los ancestros con overflow oculto (el armazón de la app): en el
+ * teléfono corría toda la pantalla, barra de arriba incluida.
+ */
+function scrollBlockToCenter(el: HTMLElement): void {
+  let scroller: HTMLElement | null = el.parentElement;
+  while (scroller && scroller !== document.body && scroller !== document.documentElement) {
+    const overflow = getComputedStyle(scroller).overflowY;
+    if ((overflow === 'auto' || overflow === 'scroll') && scroller.scrollHeight > scroller.clientHeight + 1) break;
+    scroller = scroller.parentElement;
+  }
+  const rect = el.getBoundingClientRect();
+  if (scroller && scroller !== document.body && scroller !== document.documentElement) {
+    const box = scroller.getBoundingClientRect();
+    scroller.scrollTop += rect.top - box.top - (scroller.clientHeight - rect.height) / 2;
+  } else {
+    window.scrollBy({ top: rect.top - (window.innerHeight - rect.height) / 2 });
+  }
+}
+
 /** Bloques atómicos (se enfocan enteros): archivos, links, pizarra y los avanzados. */
-const CARD_TYPES = new Set<DocsBlockType>(['board', 'design', 'bookmark', 'embed', 'equation', 'toc', 'button', 'breadcrumb', 'meeting']);
+const CARD_TYPES = new Set<DocsBlockType>(['board', 'design', 'bookmark', 'embed', 'equation', 'toc', 'button', 'breadcrumb', 'subpage', 'meeting']);
 function isCardBlockType(type: DocsBlockType): boolean {
   return isFileBlockType(type) || CARD_TYPES.has(type);
 }
@@ -388,6 +412,7 @@ const BLOCK_ICONS: Record<DocsBlockType, DocsGlyphName> = {
   toc: 'toc',
   button: 'button',
   breadcrumb: 'breadcrumb',
+  subpage: 'page',
   meeting: 'meeting',
 };
 
@@ -431,6 +456,8 @@ interface BlockDragState {
   dropIndent?: number;
   /** Soltar al costado de un bloque: crea columnas. */
   side?: { target: number; side: 'left' | 'right' } | null;
+  /** Una fila de subpágina sobre una página del árbol del costado: soltarla ahí muda la subpágina. */
+  tree?: { pageId: string; el: HTMLElement } | null;
 }
 
 /** Línea indicadora de drop (px relativos a .docs-blocks); vertical = al costado (columnas). */
@@ -564,6 +591,7 @@ export default function DocsEditor({
   onInlineComment,
   onCreateSubpage,
   onOpenSubpage,
+  onMoveSubpage,
   subpages,
 }: DocsEditorProps) {
   const t = useTranslations('docs');
@@ -784,6 +812,9 @@ export default function DocsEditor({
   const lastSnap = useRef<DocsSnapshot | null>(null);
   const live = useRef<DocsSnapshot>({ title, blocks });
   live.current = { title, blocks };
+  /** Para el arrastre de una fila de subpágina al árbol: siempre la versión más nueva. */
+  const subpageMove = useRef({ move: onMoveSubpage, pageId: page.id, failed: '' });
+  subpageMove.current = { move: onMoveSubpage, pageId: page.id, failed: t('editor.subpageMoveFailed') };
   /** Bloques recién cargados (al abrir o cambiar de página): hasta pintarlos no se registra nada. */
   const pendingLoad = useRef<DocsBlock[] | null>(null);
 
@@ -1733,6 +1764,7 @@ export default function DocsEditor({
 
   const cleanupDrag = useCallback((d: BlockDragState | null) => {
     d?.ghostEl?.remove();
+    d?.tree?.el.classList.remove('block-drop');
     setDragIndex(null);
     setDropLine(null);
   }, []);
@@ -1789,6 +1821,21 @@ export default function DocsEditor({
         d.ghostEl.style.top = `${e.clientY - d.offsetY}px`;
       }
       const list = live.current.blocks;
+      // Una fila de subpágina sobre una página del árbol del costado: soltarla ahí muda la subpágina.
+      const child = subpageMove.current.move ? subpageBlockTarget(list[d.index] ?? { type: 'paragraph', content: '' }) : null;
+      const rowEl = child ? document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-tree-page]') : null;
+      const overId = rowEl?.dataset.treePage;
+      const tree = rowEl && overId && overId !== child && overId !== subpageMove.current.pageId ? { pageId: overId, el: rowEl } : null;
+      if (d.tree?.el !== tree?.el) {
+        d.tree?.el.classList.remove('block-drop');
+        tree?.el.classList.add('block-drop');
+      }
+      d.tree = tree;
+      if (tree) {
+        d.side = null;
+        setDropLine(null);
+        return;
+      }
       // Al costado solo bloques sueltos (una fila de columnas no entra en otra).
       const target = computeDrop(e.clientX, e.clientY, list[d.index]?.type !== 'columns', list);
       if (!target) return;
@@ -1823,6 +1870,28 @@ export default function DocsEditor({
       const dropIndex = d.dropIndex;
       const side = d.side;
       const dropIndent = d.dropIndent;
+      if (d.tree) {
+        // Sobre una página del árbol: se muda la subpágina. La fila se va de acá cuando el servidor
+        // confirma (allá queda al final de la página nueva); si no se pudo, queda donde estaba.
+        const moved = live.current.blocks[from];
+        const child = moved ? subpageBlockTarget(moved) : null;
+        const target = d.tree.pageId;
+        if (!moved || !child) return;
+        void subpageMove.current.move?.(child, target).then((ok) => {
+          if (!ok) {
+            setUploadError(subpageMove.current.failed);
+            return;
+          }
+          setBlocks((prev) => {
+            const next = prev.filter((b) => b.id !== moved.id);
+            if (next.length === prev.length) return prev;
+            const out = next.length ? normalizeIndents(next) : [{ id: newId(), type: 'paragraph' as const, content: '' }];
+            triggerSave(out);
+            return out;
+          });
+        });
+        return;
+      }
       setBlocks((prev) => {
         if (from < 0 || from >= prev.length) return prev;
         // Al costado de un bloque: columnas (nueva fila o una columna más).
@@ -2147,12 +2216,13 @@ export default function DocsEditor({
             const prev = blocksNow.current;
             const at = prev.findIndex((b) => b.id === anchorId);
             const target = at >= 0 ? prev[at] : null;
+            // Queda un bloque subpágina (una fila que la abre), no un link dentro de un renglón de texto.
             const link = pageLinkHtml(created.id, created.title || t('untitled'));
             const next = [...prev];
             if (target && target.type === 'paragraph' && !htmlToFlatText(target.content ?? '').trim()) {
-              next[at] = { ...target, content: link };
+              next[at] = { ...target, type: 'subpage', content: link };
             } else {
-              const linkBlock = setIndent({ id: newId(), type: 'paragraph', content: link }, target ? blockIndent(target) : 0);
+              const linkBlock = setIndent({ id: newId(), type: 'subpage', content: link }, target ? blockIndent(target) : 0);
               next.splice(target ? subtreeEnd(prev, at) + 1 : prev.length, 0, linkBlock);
             }
             setBlocks(next);
@@ -2313,6 +2383,7 @@ export default function DocsEditor({
   );
   // Subpáginas sin link en el texto (las creadas desde el árbol): se listan debajo, y salen de la lista
   // en cuanto el texto las linkea. Así la página madre sirve de índice, como en Notion.
+  const subpageById = useMemo(() => new Map((subpages ?? []).map((p) => [p.id, p])), [subpages]);
   const looseSubpages = useMemo(() => {
     if (!subpages?.length) return [];
     const linked = blocksPageLinkIds(blocks);
@@ -2973,7 +3044,8 @@ export default function DocsEditor({
           if (mergeWithPrevious(index)) e.preventDefault();
           return;
         }
-        if (!isEditable && block.content === '') {
+        // Un bloque subpágina lleva su link en content: con el foco en el bloque se borra igual (la página queda).
+        if (!isEditable && (block.content === '' || (block.type === 'subpage' && e.target === e.currentTarget))) {
           // Backspace dentro de una celda de tabla/database edita el texto de
           // la celda: NUNCA borra el bloque entero.
           const target = e.target as HTMLElement;
@@ -4095,19 +4167,47 @@ export default function DocsEditor({
     [setBlocks, triggerSave],
   );
 
-  // Link a un bloque (#<id>, "Copiar link al bloque"): al abrir la página se va a ese bloque y se marca un momento.
+  // Link a un bloque (#<id>, "Copiar link al bloque", un resultado de la búsqueda): al abrir la página se
+  // va a ese bloque y se marca un momento.
+  const goToBlock = useCallback((id: string): boolean => {
+    const el = document.querySelector<HTMLElement>(`[data-block-anchor="${CSS.escape(id)}"]`);
+    if (!el) return false;
+    const shown = (n: HTMLElement) => n.offsetParent !== null;
+    // Dentro de un toggle cerrado no se ve: se marca el bloque visible que lo contiene (el toggle),
+    // que es un hermano anterior o un ancestro según cómo cuelgue.
+    let target: HTMLElement | null = shown(el) ? el : null;
+    for (let cur: HTMLElement | null = el; cur && !target; ) {
+      for (let prev = cur.previousElementSibling; prev && !target; prev = prev.previousElementSibling) {
+        if (prev instanceof HTMLElement && prev.hasAttribute('data-block-anchor') && shown(prev)) target = prev;
+      }
+      if (target) break;
+      cur = cur.parentElement?.closest<HTMLElement>('[data-block-anchor]') ?? null;
+      if (cur && shown(cur)) target = cur;
+    }
+    if (!target) return false;
+    const mark = target;
+    scrollBlockToCenter(mark);
+    mark.classList.add('is-linked');
+    window.setTimeout(() => mark.classList.remove('is-linked'), 2400);
+    return true;
+  }, []);
   const hashDone = useRef(false);
   useEffect(() => {
     if (hashDone.current || embedded) return;
     const id = decodeURIComponent(window.location.hash.slice(1));
     if (!id) return;
-    const el = document.querySelector<HTMLElement>(`[data-block-anchor="${CSS.escape(id)}"]`);
-    if (!el) return;
-    hashDone.current = true;
-    el.scrollIntoView({ block: 'center' });
-    el.classList.add('is-linked');
-    window.setTimeout(() => el.classList.remove('is-linked'), 2400);
-  }, [blocks, embedded]);
+    if (goToBlock(id)) hashDone.current = true;
+  }, [blocks, embedded, goToBlock]);
+  // La búsqueda, con la página ya abierta, pide ir a un bloque sin navegar.
+  useEffect(() => {
+    if (embedded) return;
+    const onGoto = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      if (typeof id === 'string' && id) goToBlock(id);
+    };
+    window.addEventListener(DOCS_GOTO_BLOCK_EVENT, onGoto);
+    return () => window.removeEventListener(DOCS_GOTO_BLOCK_EVENT, onGoto);
+  }, [embedded, goToBlock]);
 
   /** "Mover a": el bloque (con sus hijos) va al final de otra página y sale de esta. */
   const moveBlockToPage = useCallback(
@@ -4198,6 +4298,7 @@ export default function DocsEditor({
             block, index, indent, isHidden, selected, dragIndex === index, commentCount, numbers[index], depths[index], focusIndex === index,
             noEdit[index], mode, uploadsEnabled, embedded, pageLinks, container, t, Boolean(onBlockComment),
             block.type === 'database' || block.type === 'meeting' ? dbHooks : null, block.type === 'toc' ? toc : null, block.type === 'breadcrumb' ? trail : null,
+            block.type === 'subpage' ? subpageById : null,
           ];
           const cached = blockMenu === index ? undefined : leafCache.current.get(block.id);
           if (cached && cached.deps.length === deps.length && cached.deps.every((d, i) => d === deps[i])) return cached.el;
@@ -4314,6 +4415,8 @@ export default function DocsEditor({
                   focused={focusIndex === index}
                   fileHref={uploadsEnabled ? stable.fileHref : undefined}
                   pageLinks={pageLinks}
+                  cellPageLinks={pageLinksEnabled && !pageLinks}
+                  cellMentionPage={embedded || mode !== 'edit' ? undefined : page.id}
                   database={block.type === 'database' || block.type === 'meeting' ? dbHooks : undefined}
                   onPasteFiles={uploadsEnabled && mode === 'edit' ? stable.onPasteFiles : undefined}
                   onPasteBlocks={mode === 'edit' ? stable.onPasteBlocks : undefined}
@@ -4322,6 +4425,8 @@ export default function DocsEditor({
                   readOnly={mode === 'readonly' || noEdit[index]}
                   toc={block.type === 'toc' ? toc : undefined}
                   trail={block.type === 'breadcrumb' ? trail : undefined}
+                  subpage={block.type === 'subpage' ? (subpageById.get(subpageBlockTarget(block) ?? '') ?? null) : undefined}
+                  onOpenSubpage={block.type === 'subpage' ? onOpenSubpage : undefined}
                   onRunButton={stable.onRunButton}
                   onDeleteBlock={mode === 'edit' ? stable.onDeleteBlock : undefined}
                   onInlineEquation={stable.onInlineEquation}

@@ -182,13 +182,32 @@ export function phoneParts(text: string): Array<{ text: string; phone?: string }
   return out.length ? out : [{ text }];
 }
 
+/**
+ * Un emoji entero (un grafema): dibujo, bandera (dos letras regionales) o tecla (1️⃣, #️⃣). Un dígito suelto no, ni un
+ * símbolo que se ve como texto (© o ™ sin el selector de emoji).
+ */
+const EMOJI_GRAPHEME = /^(?:(?=.*\p{Extended_Pictographic})(?=.*[\p{Emoji_Presentation}\ufe0f\p{Emoji_Modifier}\u200d\u{e0020}-\u{e007f}])[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Emoji_Component}\u200d\ufe0f\u{e0020}-\u{e007f}]+|\p{Regional_Indicator}{2}|[0-9#*]\ufe0f?\u20e3)$/u;
+
+function graphemes(text: string): string[] {
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (s) => s.segment);
+  return Array.from(text);
+}
+
+/**
+ * Cuántos emojis tiene un mensaje que es solo emojis (1 a 3), o 0 si tiene otra cosa o más de 3. Como WhatsApp, un
+ * emoji compuesto cuenta como uno (👨‍👩‍👧‍👦, 👍🏽, 🇦🇷, 1️⃣): con cuántos son, el tamaño (uno solo, el más grande).
+ */
+export function emojiCount(text: string): 0 | 1 | 2 | 3 {
+  const t = text.trim();
+  if (!t || t.length > 80) return 0;
+  const parts = graphemes(t.replace(/\s+/g, ''));
+  if (parts.length > 3 || !parts.every((g) => EMOJI_GRAPHEME.test(g))) return 0;
+  return parts.length as 1 | 2 | 3;
+}
+
 /** Solo emojis (1 a 3): WhatsApp los muestra grandes y sin burbuja de color. */
 export function onlyEmoji(text: string): boolean {
-  const t = text.trim();
-  if (!t || t.length > 24) return false;
-  const stripped = t.replace(/[\s‍️]/g, '');
-  if (!/^\p{Extended_Pictographic}+$/u.test(stripped.replace(/\p{Emoji_Modifier}/gu, ''))) return false;
-  return Array.from(stripped.replace(/\p{Emoji_Modifier}/gu, '')).length <= 3;
+  return emojiCount(text) > 0;
 }
 
 /** URL de un video para mostrar su primer cuadro como miniatura (sin reproducirlo). */

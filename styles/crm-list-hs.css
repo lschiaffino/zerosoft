@@ -566,3 +566,25 @@ tr:hover .hs-open, .hs-open:focus-visible { opacity: 1; }
 @media (max-width: 640px) {
   .export-view-notice { position: fixed; top: auto; right: 12px; bottom: 12px; left: 12px; width: auto; }
 }
+
+/* Tickets y leads (RecordSelection): en el teléfono la tabla es de tarjetas y la casilla de elegir va arriba a la
+   derecha de cada una, con un área de toque de 44px; la tarjeta elegida se tiñe entera. */
+/* La fila con casilla lleva la clase `rs-row` (SelectableRow). Antes se la buscaba con `tr:has(> td.rs-check)`: con
+   eso Chrome recalculaba el estilo de todas las filas en cada cambio del DOM de la lista. */
+@media (max-width: 640px) {
+  .table-wrap.table-stack .table tbody tr.rs-row { position: relative; padding-right: 52px; }
+  .table-wrap.table-stack .table tbody td.rs-check {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .table-wrap.table-stack .rs-check .row-check { width: 20px; height: 20px; margin: 0; }
+  .table-wrap.table-stack .table tbody tr.rs-row.is-selected > td { background: none; }
+  .table-wrap.table-stack .table tbody tr.rs-row.is-selected { background: color-mix(in srgb, var(--ink) 4%, var(--bg)); }
+}

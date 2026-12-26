@@ -72,6 +72,8 @@ export interface InboxAccountDto {
    * las fechas).
    */
   away?: { on: boolean; text: string; from: string | null; until: string | null; active: boolean };
+  /** Gmail con alias "Enviar como": las direcciones desde las que puede salir una respuesta, la de la cuenta primero (lib/inbox/send-as.ts). */
+  sendAs?: Array<{ email: string; name: string }>;
 }
 
 export interface ThreadDto {
@@ -165,6 +167,8 @@ export interface WaMessageMeta {
   ownHtml?: boolean;
   /** Correo mío: a quién fue en copia oculta (Cco). Solo en los míos; lo ve quien lo mandó y su equipo en un hilo compartido. */
   bcc?: string;
+  /** Correo mío que salió desde un alias "Enviar como" de la cuenta (lib/inbox/send-as.ts). Sin el campo, desde la dirección de la cuenta. */
+  from?: string;
   /** Correo recibido de una lista: cómo darse de baja y si ya se pidió (List-Unsubscribe; lib/inbox/unsubscribe.ts). */
   unsub?: PublicUnsub;
   /** Correo mío: la respuesta automática de ausencia (lib/inbox/away.ts), no una escrita por la persona. */
@@ -436,6 +440,8 @@ export interface ScheduledDto {
   replyAll: boolean;
   /** Correo: quienes salen en Cco (se pasaron a Cco en el campo de respuesta). */
   bcc: string[];
+  /** Correo: el alias "Enviar como" desde el que sale. Sin el campo, desde la dirección de la cuenta. */
+  from?: string;
   /** Si la otra persona escribe antes de que salga, lo que falta de la secuencia se cancela. */
   stopOnReply: boolean;
 }

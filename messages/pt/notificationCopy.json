@@ -58,6 +58,8 @@
   "paymentOverBody": "{method} cobrou {amount}: {applied} foi para a fatura e {excess} fica como crédito do cliente para devolver ou aplicar.",
   "peopleOnboarding": "Tarefas de integração de {name}",
   "peopleOffboarding": "Tarefas de desligamento de {name}",
+  "peopleOnboardingReminder": "Lembrete: você tem tarefas pendentes da integração de {name}",
+  "peopleOffboardingReminder": "Lembrete: você tem tarefas pendentes do desligamento de {name}",
   "timeOffRequested": "{name} pediu folga",
   "timeOffEdited": "{name} alterou um pedido de folga",
   "timeOffRequestedBody": "{range} · {days} dia(s)",
@@ -134,5 +136,7 @@
   "crmFollowStage": "{actor} moveu {record} para {stage}",
   "viewEnteredTitle": "{identifier} entrou na visualização {view}",
   "crewTaskDone": "{title} está pronta para revisar",
-  "crewTaskFailed": "{title} falhou"
+  "crewTaskFailed": "{title} falhou",
+  "crewWsWaiting": "{name}: o agente está esperando você",
+  "crewWsDone": "{name}: o agente terminou"
 }

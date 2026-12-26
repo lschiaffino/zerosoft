@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser, realUserId } from '@/lib/session';
+import { getCurrentUser, realUserId, type SessionUser } from '@/lib/session';
 import { emailRecordCheck, sendCrmEmailAndSave } from '@/lib/crm-workflows';
-import { sendCrmEmailSchema } from '@/lib/crm-workflows-schema';
-import { threadReplyInfo } from '@/lib/crm-email';
+import { sendCrmEmailSchema, type SendCrmEmailPayload } from '@/lib/crm-workflows-schema';
+import { sendCrmEmail, threadReplyInfo } from '@/lib/crm-email';
 import { resolveRecipients } from '@/lib/crm-email-recipients';
 import { scheduleCrmEmail } from '@/lib/crm-email-scheduled';
 import { guardRecord, invalidBody, unauthorized, limitAction } from '@/lib/crm-http';
-import { sessionScope } from '@/lib/crm-visibility';
+import { canSeeOwner, sessionScope, type OwnerScope } from '@/lib/crm-visibility';
+import { getTicket } from '@/lib/crm-tickets';
+import { ticketEmailContact } from '@/lib/crm-ticket-contacts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,12 +32,14 @@ export async function POST(req: NextRequest) {
 
   // El registro y el thread tienen que verse (no se manda ni se registra nada en uno que la persona no ve).
   const scope = await sessionScope(user);
+  if (parsed.data.recordType === 'ticket') return sendFromTicket(user, scope, { ...parsed.data, recordType: 'ticket' });
   const hidden = await guardRecord(user.id, parsed.data.recordType, parsed.data.recordId, scope);
   if (hidden) return hidden;
   const reply = parsed.data.threadId ? await threadReplyInfo(user.id, parsed.data.threadId, scope ?? undefined, realUserId(user)) : null;
   if (parsed.data.threadId && !reply) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
-  const { sendAt, ...input } = parsed.data;
+  const { sendAt, ...rest } = parsed.data;
+  const input = { ...rest, recordType: parsed.data.recordType };
   const senderId = realUserId(user);
   const fromEmail = user.actingUser?.email ?? user.email;
 
@@ -64,6 +68,7 @@ export async function POST(req: NextRequest) {
       bcc: who.bcc.join(', '),
       subject: input.subject,
       body: input.body,
+      bodyFormat: input.bodyFormat,
       signature: input.signature === true,
       tracking: input.tracking,
       threadId: reply?.threadId ?? null,
@@ -87,4 +92,40 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: result.error ?? 'send_failed' }, { status: 400 });
   }
   return NextResponse.json(result, { status: 201 });
+}
+
+/**
+ * Email desde un ticket (como el de la ficha de un ticket en HubSpot): va a uno de los contactos del ticket y la
+ * actividad queda en el timeline del ticket y en el del contacto. El ticket tiene que verse. Por ahora sin adjuntos
+ * ni enviar más tarde (el ticket no tiene tarjeta de archivos ni lista de programados).
+ */
+async function sendFromTicket(user: SessionUser, scope: OwnerScope, data: SendCrmEmailPayload & { recordType: 'ticket' }) {
+  const ticket = await getTicket(user.id, data.recordId, scope);
+  if (!ticket || !canSeeOwner(scope, ticket.owner_id, user.id)) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  if (data.sendAt || data.attachments?.length) return NextResponse.json({ error: 'ticket_email_unsupported' }, { status: 400 });
+  const who = resolveRecipients({ to: data.to, cc: data.cc, bcc: data.bcc });
+  if (!who.ok) return NextResponse.json({ error: who.error }, { status: 400 });
+  const senderId = realUserId(user);
+  const reply = data.threadId ? await threadReplyInfo(user.id, data.threadId, scope ?? undefined, senderId) : null;
+  if (data.threadId && !reply) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  const contactId = await ticketEmailContact(user.id, ticket.id, data.to, scope ?? undefined);
+  if (!contactId) return NextResponse.json({ error: 'missing_contact' }, { status: 400 });
+  const res = await sendCrmEmail(user.id, {
+    senderId,
+    senderEmail: user.actingUser?.email ?? user.email,
+    contactId,
+    ticketId: ticket.id,
+    to: who.to.join(', '),
+    cc: who.cc.join(', ') || null,
+    bcc: who.bcc.join(', ') || null,
+    signature: data.signature === true,
+    subject: data.subject,
+    body: data.body,
+    bodyFormat: data.bodyFormat === 'md' ? 'md' : 'text',
+    tracking: data.tracking,
+    threadId: reply?.threadId ?? null,
+    inReplyTo: reply?.inReplyTo || null,
+  });
+  if (!res.ok) return NextResponse.json({ error: res.error ?? 'send_failed' }, { status: 400 });
+  return NextResponse.json({ ok: true, email: res.email, via: res.via }, { status: 201 });
 }

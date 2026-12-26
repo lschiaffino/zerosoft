@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * La cabecera de la lista de Lines e Inbox en el teléfono (390), en cada aspecto, claro y oscuro:
@@ -56,7 +57,7 @@ test('Lines e Inbox a 390: el buscador se ve y la lista de vistas de Inbox tiene
   const problems: string[] = [];
   try {
     for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
-      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look);
       for (const theme of ['dark', 'light'] as const) {
         await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL }]);
         const tag = `${look}/${theme}`;

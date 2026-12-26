@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { ownWorkspace } from './helpers/own-workspace';
 import { setTheme } from './responsive-audit';
+import { switchLook } from './helpers/look';
 
 /**
  * CRM: las listas de tickets y de reuniones también piden la vista entera por mail cuando "Exportar la
@@ -125,7 +126,7 @@ test('el aviso con el pedido por mail se lee en los cinco aspectos, claro y oscu
   try {
     for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
       for (const theme of ['light', 'dark'] as const) {
-        expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+        await switchLook(page, look, request);
         await setTheme(context, baseURL, theme);
         await page.goto(`/en/app/crm/tickets?sv=all&m=1&q=${tag}`, { waitUntil: 'networkidle' });
         await expect(page.locator('html')).toHaveAttribute('data-look', look);

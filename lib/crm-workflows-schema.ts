@@ -82,7 +82,8 @@ export const workflowToggleSchema = z.object({
 });
 
 export const sendCrmEmailSchema = z.object({
-  recordType: z.enum(['contact', 'company', 'deal']),
+  /** Desde un ticket: va a uno de sus contactos y queda en el timeline del ticket (sin adjuntos ni enviar más tarde). */
+  recordType: z.enum(['contact', 'company', 'deal', 'ticket']),
   recordId: id,
   /** Una o varias direcciones separadas por coma. */
   to: z.string().trim().min(1).max(2000),
@@ -91,6 +92,8 @@ export const sendCrmEmailSchema = z.object({
   bcc: z.string().trim().max(2000).optional(),
   subject: shortText,
   body: longText,
+  /** 'md': el cuerpo es markdown (negrita, cursiva, listas, links con texto) y sale con ese formato. Sin él, texto plano. */
+  bodyFormat: z.enum(['text', 'md']).optional(),
   /** Agrega la firma de quien envía (CRM › Ajustes › Integraciones › Firma de email). */
   signature: z.boolean().optional(),
   /** Archivos del registro para adjuntar: ids de su tarjeta Archivos (hasta 10, 15 MB en total). */

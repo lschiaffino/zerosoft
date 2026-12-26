@@ -38,7 +38,9 @@
     "saving": "Saving…",
     "saveTooLong": "Not saved: a block is over 20,000 characters. Split it into smaller blocks.",
     "saveFailed": "Couldn't save your changes.",
+    "subpageBlock": "Subpage: {title}",
     "subpageFailed": "Couldn't create the subpage. Try again.",
+    "subpageMoveFailed": "Couldn't move the subpage. Try again.",
     "retrySave": "Retry",
     "saveConflict": "Not saved: someone else made newer changes.",
     "conflict": "Your changes could not be merged with someone else’s after several tries.",
@@ -389,8 +391,22 @@
       "colRight": "Column right",
       "deleteRow": "Delete row",
       "deleteColumn": "Delete column",
+      "moveRowUp": "Move row up",
+      "moveRowDown": "Move row down",
+      "moveColLeft": "Move column left",
+      "moveColRight": "Move column right",
+      "duplicateRow": "Duplicate row",
+      "duplicateColumn": "Duplicate column",
       "resizeColumn": "Resize column {col}",
-      "resizeHint": "Drag to resize. Double-click to fit the page again."
+      "resizeHint": "Drag to resize. Double-click to fit the page again.",
+      "dragHint": "Drag to move",
+      "bg": {
+        "cell": "Cell",
+        "row": "Row",
+        "col": "Column",
+        "none": "No background"
+      },
+      "format": "Text format"
     }
   },
   "database": {

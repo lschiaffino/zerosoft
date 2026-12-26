@@ -6,7 +6,9 @@
  *   ("update") o se saltea ("skip").
  * - La actividad se asocia a registros que ya existen y que quien importa ve: el contacto por Record ID o
  *   email, la empresa por Record ID, dominio o nombre, y el deal por Record ID o nombre. El import no crea
- *   registros: lo que no aparece queda como aviso. Una fila sin ningún registro solo entra si es una tarea
+ *   registros: lo que no aparece queda como aviso. Una celda puede traer varios (Record IDs o emails separados
+ *   por ";" o ",", nombres por ";"), como los exports de HubSpot: el primero que aparece es el principal y los
+ *   demás quedan como registros extra de la actividad (lib/crm-activity-links.ts), hasta 21 por tipo. Una fila sin ningún registro solo entra si es una tarea
  *   (va a la lista de tareas), como en el import desde la API de HubSpot.
  * - La fecha es cuándo pasó (notas, llamadas y emails), cuándo empieza (reuniones) o cuándo vence (tareas).
  * - Deshacer desde el historial manda a la papelera las actividades que creó.
@@ -16,6 +18,7 @@ import { getDb, type Db } from './db';
 import { hasEmailSql } from './crm-contact-email';
 import { htmlToText } from './crm-import-source';
 import { activityScopeSql, type OwnerScope } from './crm-visibility';
+import { MAX_ACTIVITY_LINKS } from './crm-activity-links';
 import { DEFAULT_CALL_OUTCOMES } from './crm-calls';
 import { MEETING_OUTCOMES } from './crm-meetings-shared';
 import type { ActivityType } from './crm-constants';
@@ -223,88 +226,125 @@ export function parseImportDateTime(raw: string | undefined): string | null {
 
 // ---------- Import ----------
 
-type Assoc = { contactId?: string; companyId?: string; dealId?: string };
+/** Registros de cada tipo a asociar: el primero es el principal, el resto van como extra (lib/crm-activity-links.ts). */
+type Assoc = { contacts: string[]; companies: string[]; deals: string[] };
 
-async function findContact(
+/** Varios Record IDs en una celda ("101; 102", "101, 102" o con espacios), como los exporta HubSpot. */
+export function splitRecordIds(raw: string | undefined): string[] {
+  return [...new Set((raw ?? '').split(/[;,\s]+/).map((v) => v.trim()).filter(Boolean))];
+}
+
+/** Varios nombres en una celda, separados por ";" (un nombre puede llevar comas). */
+export function splitNames(raw: string | undefined): string[] {
+  return [...new Set((raw ?? '').split(';').map((v) => v.trim()).filter(Boolean))];
+}
+
+/** Sin repetidos y con el tope de una actividad: el principal más MAX_ACTIVITY_LINKS extra. */
+function capIds(ids: string[], rowNo: number, label: string, warnings: string[]): string[] {
+  const out = [...new Set(ids)];
+  if (out.length <= MAX_ACTIVITY_LINKS + 1) return out;
+  warnings.push(`Row ${rowNo}: more than ${MAX_ACTIVITY_LINKS + 1} ${label}, only the first ${MAX_ACTIVITY_LINKS + 1} associated`);
+  return out.slice(0, MAX_ACTIVITY_LINKS + 1);
+}
+
+async function byRecordIds(
+  db: Db,
+  table: 'crm_contacts' | 'crm_companies' | 'crm_deals',
+  userId: string,
+  raw: string | undefined,
+  scope: OwnerScope | undefined,
+  rowNo: number,
+  label: string,
+  warnings: string[],
+): Promise<string[]> {
+  const out: string[] = [];
+  for (const recordId of splitRecordIds(raw)) {
+    const hit = await findByRecordId<{ id: string }>(db, table, userId, recordId, scope);
+    if (hit) out.push(hit.id);
+    else warnings.push(`Row ${rowNo}: ${label} record ID "${recordId.slice(0, 64)}" not found, not associated`);
+  }
+  return out;
+}
+
+async function findContacts(
   db: Db,
   userId: string,
   raw: MappedActivityRow,
   scope: OwnerScope | undefined,
   rowNo: number,
   warnings: string[],
-): Promise<string | undefined> {
-  const recordId = raw.contactRecordId?.trim();
-  if (recordId) {
-    const hit = await findByRecordId<{ id: string }>(db, 'crm_contacts', userId, recordId, scope);
-    if (hit) return hit.id;
-    warnings.push(`Row ${rowNo}: contact record ID "${recordId.slice(0, 64)}" not found, not associated`);
-  }
-  if (!raw.contactEmail?.trim()) return undefined;
-  const [first] = extractEmails(raw.contactEmail);
-  if (!first) {
+): Promise<string[]> {
+  const out = await byRecordIds(db, 'crm_contacts', userId, raw.contactRecordId, scope, rowNo, 'contact', warnings);
+  if (!raw.contactEmail?.trim()) return capIds(out, rowNo, 'contacts', warnings);
+  const emails = extractEmails(raw.contactEmail);
+  if (!emails.length) {
     warnings.push(`Row ${rowNo}: no valid email in the contact column, not associated`);
-    return undefined;
+    return capIds(out, rowNo, 'contacts', warnings);
   }
   const c = inScope('crm_contacts', scope);
-  const found = (await db
-    .prepare(
-      `SELECT id FROM crm_contacts WHERE user_id = ? AND ${hasEmailSql('crm_contacts')}${c.sql}
-       ORDER BY (lower(trim(email)) = lower(trim(?))) DESC, created_at ASC, id ASC LIMIT 1`,
-    )
-    .get(userId, first.email, first.email, ...c.args, first.email)) as { id: string } | undefined;
-  if (!found) warnings.push(`Row ${rowNo}: no contact with that email, not associated`);
-  return found?.id;
+  let missing = 0;
+  for (const { email } of emails) {
+    const found = (await db
+      .prepare(
+        `SELECT id FROM crm_contacts WHERE user_id = ? AND ${hasEmailSql('crm_contacts')}${c.sql}
+         ORDER BY (lower(trim(email)) = lower(trim(?))) DESC, created_at ASC, id ASC LIMIT 1`,
+      )
+      .get(userId, email, email, ...c.args, email)) as { id: string } | undefined;
+    if (found) out.push(found.id);
+    else missing++;
+  }
+  // Sin el email en el aviso: el archivo de errores no repite datos de personas.
+  if (missing) warnings.push(missing === emails.length && emails.length === 1 ? `Row ${rowNo}: no contact with that email, not associated` : `Row ${rowNo}: ${missing} of ${emails.length} contact emails not found, not associated`);
+  return capIds(out, rowNo, 'contacts', warnings);
 }
 
-async function findDeal(
+async function findDeals(
   db: Db,
   userId: string,
   raw: MappedActivityRow,
   scope: OwnerScope | undefined,
   rowNo: number,
   warnings: string[],
-): Promise<string | undefined> {
-  const recordId = raw.dealRecordId?.trim();
-  if (recordId) {
-    const hit = await findByRecordId<{ id: string }>(db, 'crm_deals', userId, recordId, scope);
-    if (hit) return hit.id;
-    warnings.push(`Row ${rowNo}: deal record ID "${recordId.slice(0, 64)}" not found, not associated`);
-  }
-  const name = raw.dealName?.trim();
-  if (!name) return undefined;
+): Promise<string[]> {
+  const out = await byRecordIds(db, 'crm_deals', userId, raw.dealRecordId, scope, rowNo, 'deal', warnings);
   const c = inScope('crm_deals', scope);
-  const rows = (await db
-    .prepare(`SELECT id FROM crm_deals WHERE user_id = ? AND lower(name) = lower(?)${c.sql} ORDER BY created_at, id LIMIT 2`)
-    .all(userId, name, ...c.args)) as Array<{ id: string }>;
-  if (rows.length === 1) return rows[0].id;
-  warnings.push(
-    rows.length
-      ? `Row ${rowNo}: several deals are called "${name.slice(0, 80)}", not associated (use the deal record ID)`
-      : `Row ${rowNo}: deal "${name.slice(0, 80)}" not found, not associated`,
-  );
-  return undefined;
+  for (const name of splitNames(raw.dealName)) {
+    const rows = (await db
+      .prepare(`SELECT id FROM crm_deals WHERE user_id = ? AND lower(name) = lower(?)${c.sql} ORDER BY created_at, id LIMIT 2`)
+      .all(userId, name, ...c.args)) as Array<{ id: string }>;
+    if (rows.length === 1) out.push(rows[0].id);
+    else {
+      warnings.push(
+        rows.length
+          ? `Row ${rowNo}: several deals are called "${name.slice(0, 80)}", not associated (use the deal record ID)`
+          : `Row ${rowNo}: deal "${name.slice(0, 80)}" not found, not associated`,
+      );
+    }
+  }
+  return capIds(out, rowNo, 'deals', warnings);
 }
 
-async function findCompanyFor(
+async function findCompanies(
   db: Db,
   userId: string,
   raw: MappedActivityRow,
   scope: OwnerScope | undefined,
   rowNo: number,
   warnings: string[],
-): Promise<string | undefined> {
-  const recordId = raw.companyRecordId?.trim();
-  if (recordId) {
-    const hit = await findByRecordId<{ id: string }>(db, 'crm_companies', userId, recordId, scope);
-    if (hit) return hit.id;
-    warnings.push(`Row ${rowNo}: company record ID "${recordId.slice(0, 64)}" not found, not associated`);
+): Promise<string[]> {
+  const out = await byRecordIds(db, 'crm_companies', userId, raw.companyRecordId, scope, rowNo, 'company', warnings);
+  // Nombres separados por ";" y dominios por ";", "," o espacios: el n-ésimo nombre va con el n-ésimo dominio.
+  const names = splitNames(raw.companyName);
+  const domains = (raw.companyDomain ?? '').split(/[;,\s]+/).map((d) => cleanDomain(d)).filter(Boolean);
+  const count = Math.max(names.length, domains.length);
+  for (let i = 0; i < count; i++) {
+    const name = names[i];
+    const domain = domains[i];
+    const hit = await findCompany(userId, { name, domain }, db, false, scope);
+    if (hit) out.push(hit.id);
+    else warnings.push(`Row ${rowNo}: company "${(domain || name || '').slice(0, 80)}" not found, not associated`);
   }
-  const name = raw.companyName?.trim();
-  const domain = cleanDomain(raw.companyDomain);
-  if (!name && !domain) return undefined;
-  const hit = await findCompany(userId, { name, domain }, db, false, scope);
-  if (!hit) warnings.push(`Row ${rowNo}: company "${(domain || name || '').slice(0, 80)}" not found, not associated`);
-  return hit?.id;
+  return capIds(out, rowNo, 'companies', warnings);
 }
 
 /**
@@ -396,11 +436,11 @@ export async function importActivities(
     const ownerId = resolveOwner(people, raw.ownerEmail, rowNo, result.errors);
 
     const assoc: Assoc = {
-      contactId: await findContact(db, userId, raw, scope, rowNo, result.errors),
-      companyId: await findCompanyFor(db, userId, raw, scope, rowNo, result.errors),
-      dealId: await findDeal(db, userId, raw, scope, rowNo, result.errors),
+      contacts: await findContacts(db, userId, raw, scope, rowNo, result.errors),
+      companies: await findCompanies(db, userId, raw, scope, rowNo, result.errors),
+      deals: await findDeals(db, userId, raw, scope, rowNo, result.errors),
     };
-    const linked = !!(assoc.contactId || assoc.companyId || assoc.dealId);
+    const linked = !!(assoc.contacts.length || assoc.companies.length || assoc.deals.length);
     if (!existing && !linked && type !== 'task') {
       result.errors.push(`Row ${rowNo}: no contact, company or deal to associate it with, skipped`);
       continue;
@@ -414,9 +454,13 @@ export async function importActivities(
       ...(outcome ? { outcome } : {}),
       ...(durationMin !== undefined ? { durationMin } : {}),
       ...(ownerId ? { ownerId } : {}),
-      ...(assoc.contactId ? { contactId: assoc.contactId } : {}),
-      ...(assoc.companyId ? { companyId: assoc.companyId } : {}),
-      ...(assoc.dealId ? { dealId: assoc.dealId } : {}),
+      // El primero de cada tipo es el principal; los demás, registros extra (una celda con varios, como HubSpot).
+      ...(assoc.contacts[0] ? { contactId: assoc.contacts[0] } : {}),
+      ...(assoc.companies[0] ? { companyId: assoc.companies[0] } : {}),
+      ...(assoc.deals[0] ? { dealId: assoc.deals[0] } : {}),
+      ...(assoc.contacts.length > 1 ? { extraContactIds: assoc.contacts.slice(1) } : {}),
+      ...(assoc.companies.length > 1 ? { extraCompanyIds: assoc.companies.slice(1) } : {}),
+      ...(assoc.deals.length > 1 ? { extraDealIds: assoc.deals.slice(1) } : {}),
       // Reuniones: empiezan en due_at; tareas: vencen ahí.
       ...(at && (type === 'meeting' || type === 'task') ? { dueAt: at } : {}),
       ...(status ? { status } : {}),

@@ -14,6 +14,7 @@
  *   plantillas propias y preferencias de dictado.
  */
 import { getDb } from './db';
+import { isSharedDemoE2e } from './e2e-env';
 import { likeContains } from './track-views';
 import {
   countWords,
@@ -161,7 +162,10 @@ export function normalizeSettings(raw: unknown): VoiceSettings {
     aiCleanup: typeof v.aiCleanup === 'boolean' ? v.aiCleanup : DEFAULT_VOICE_SETTINGS.aiCleanup,
     commandMode: typeof v.commandMode === 'boolean' ? v.commandMode : DEFAULT_VOICE_SETTINGS.commandMode,
     learnCorrections: typeof v.learnCorrections === 'boolean' ? v.learnCorrections : DEFAULT_VOICE_SETTINGS.learnCorrections,
-    reminders: typeof v.reminders === 'boolean' ? v.reminders : DEFAULT_VOICE_SETTINGS.reminders,
+    // En el servidor de los e2e todo request es el mismo usuario: una reserva de Cal de otro spec (el primer horario libre,
+    // a la media hora siguiente) hacía saltar el aviso en cualquier página durante ~7 minutos y tapaba botones o duplicaba
+    // role="status" (flows.spec en CI, 2026-12-24 13:58 y 15:30 UTC). Ahí arranca apagado; los specs del aviso lo prenden.
+    reminders: typeof v.reminders === 'boolean' ? v.reminders : DEFAULT_VOICE_SETTINGS.reminders && !isSharedDemoE2e(),
     reminderMinutes: (VOICE_REMINDER_MINUTES as readonly number[]).includes(Number(v.reminderMinutes))
       ? Number(v.reminderMinutes)
       : DEFAULT_VOICE_SETTINGS.reminderMinutes,

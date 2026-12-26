@@ -1,7 +1,9 @@
 {
   "nav": {
     "tasks": "Tasks",
-    "newTask": "New task"
+    "newTask": "New task",
+    "workspaces": "Workspaces",
+    "newWorkspace": "New workspace"
   },
   "home": {
     "desc": "Coding agents working in parallel, each in its own VM and its own branch.",
@@ -214,12 +216,15 @@
     "github_no_read": "Your GitHub token cannot read this from the pull request. Give it read access to Actions, Commit statuses, Pull requests and Issues.",
     "feedback_gone": "What you picked from the pull request is no longer there. Read it again.",
     "feedback_too_long": "What you picked from the pull request does not fit in one request. Pick fewer items.",
+    "not_ready": "This workspace is not ready yet. Wait until it finishes setting up.",
+    "terminal_unavailable": "The terminal cannot connect to this workspace right now.",
     "gh_issue_not_found": "That GitHub issue does not exist in this repository or your token cannot see it.",
     "github_no_issues": "Your GitHub token cannot read issues in this repository. Give it read access to Issues.",
     "ai_disabled": "AI is not available in this workspace. Write the text yourself.",
     "ai_quota": "This workspace used its AI tokens for the month. Write the text yourself.",
     "draft_failed": "The model couldn't write it. Try again or write it yourself.",
-    "model_not_available": "That model is not available for this agent."
+    "model_not_available": "That model is not available for this agent.",
+    "plan_too_small": "You need at least two parts with a request."
   },
   "follow": {
     "label": "Keep going",
@@ -323,6 +328,125 @@
     "unavailableComments": "Your token cannot read the comments. Give it read access to Pull requests and Issues on GitHub.",
     "untrusted": "The request tells the agent this text comes from GitHub and is only for fixing the code."
   },
+  "ide": {
+    "workspaces": "Workspaces",
+    "new": "New workspace",
+    "newTitle": "New workspace",
+    "jump": "Jump to a workspace",
+    "jumpHint": "Jump to a workspace (Ctrl+J or Cmd+J)",
+    "jumpPlaceholder": "Name, repo or branch",
+    "jumpEmpty": "No workspace matches.",
+    "tasksLink": "Tasks that run on their own",
+    "emptyTitle": "Run agents side by side",
+    "emptyBody": "A workspace is a repo on its own branch, in its own VM, with terminals where you talk to Claude Code or Codex. Open several and watch them work at once.",
+    "pick": "Pick a workspace",
+    "pickBody": "Pick a workspace on the left, or create one.",
+    "setupTitle": "Set up Crew",
+    "setupSandbox": "This server cannot create VMs yet: it needs Vercel Sandbox access.",
+    "setupGithub": "Connect a GitHub account in Fleet to pick the repos agents can work on.",
+    "setupRepos": "Pick at least one repo in your GitHub account in Fleet.",
+    "setupOpenFleet": "Open Fleet settings",
+    "rename": "Rename",
+    "save": "Save",
+    "archive": "Archive",
+    "unarchive": "Reopen",
+    "delete": "Delete",
+    "moreFor": "More for {name}",
+    "deleteTitle": "Delete {name}?",
+    "deleteBody": "The VM and anything not in a pull request are deleted. A branch you pushed stays on GitHub.",
+    "archived": "Archived ({n})",
+    "agentShell": "Terminal only",
+    "tabs": "Tabs",
+    "newTab": "New tab",
+    "closeTab": "Close tab",
+    "closeNamed": "Close {name}",
+    "splitRight": "Split right",
+    "splitDown": "Split down",
+    "resize": "Resize panes",
+    "panes": "Panes",
+    "prevPane": "Previous pane",
+    "nextPane": "Next pane",
+    "paneOf": "Pane {n} of {total}",
+    "creatingBody": "Setting up the VM: cloning the repo, creating the branch and installing the agent. This takes a minute.",
+    "failedBody": "The VM could not be set up. Delete this workspace and try again.",
+    "agentNotReady": "The agent terminal did not open. Try again.",
+    "loginHint": "No model key for this workspace: the agent asks you to sign in with your own account the first time. Workspace keys are in Crew settings.",
+    "tab": {
+      "agent": "Agent",
+      "terminal": "Terminal",
+      "changes": "Changes",
+      "pr": "Pull request",
+      "preview": "Preview",
+      "chat": "Chat"
+    },
+    "status": {
+      "creating": "Setting up",
+      "failed": "Failed",
+      "archived": "Archived",
+      "idle": "Ready",
+      "working": "Working",
+      "waiting": "Waiting for you",
+      "done": "Done"
+    },
+    "form": {
+      "name": "Name",
+      "namePlaceholder": "Fix the login redirect",
+      "base": "Branch from",
+      "agent": "First tab",
+      "hint": "Crew creates its own branch from the one you pick. Your GitHub token clones the repo and is then removed from the VM.",
+      "create": "Create workspace",
+      "creating": "Creating…"
+    },
+    "changes": {
+      "loading": "Reading changes…",
+      "refresh": "Refresh",
+      "files": "{n, plural, one {# changed file} other {# changed files}}",
+      "none": "No changes yet",
+      "emptyBody": "Nothing changed in this branch yet. When the agent edits files, the diff shows up here.",
+      "notesHint": "Add a note to any line with +. Notes go to the agent as one message.",
+      "sendNotes": "{n, plural, one {Send # note to the agent} other {Send # notes to the agent}}"
+    },
+    "pr": {
+      "lead": "Opens a pull request from {branch} into {base} with everything in this workspace. The commit is made with your GitHub account from the server.",
+      "title": "Title",
+      "draft": "Open as draft",
+      "open": "Open pull request",
+      "opening": "Opening…",
+      "opened": "Pull request opened.",
+      "push": "Push new changes",
+      "pushing": "Pushing…",
+      "pushed": "New changes pushed to the pull request.",
+      "number": "PR #{n}",
+      "sendFeedback": "{n, plural, one {Send # item to the agent} other {Send # items to the agent}}"
+    },
+    "seed": {
+      "label": "Issue for the agent",
+      "fromGh": "This workspace started from issue #{number}. Send it to the agent once it is ready for your first message.",
+      "fromTrack": "This workspace started from a Track issue. Send it to the agent once it is ready for your first message.",
+      "send": "Send the issue to the agent",
+      "dismiss": "Dismiss"
+    },
+    "preview": {
+      "port": "Port",
+      "show": "Show preview",
+      "reload": "Reload",
+      "open": "Open in a new tab",
+      "stop": "Stop sharing",
+      "badPort": "Use a port between {min} and {max}.",
+      "publicNote": "Anyone with this link can open the app while the preview is on. Stop sharing when you are done.",
+      "frameTitle": "Preview of port {port}",
+      "emptyBody": "Start the dev server in a terminal tab, listening on all interfaces (for example npm run dev -- --host 0.0.0.0), then show its port here. Turning on the preview makes that port reachable through a public link until you stop sharing it."
+    },
+    "chat": {
+      "label": "Conversation with the agent",
+      "you": "You",
+      "agent": "Agent",
+      "placeholder": "Message the agent",
+      "send": "Send",
+      "emptyBody": "Nothing yet. What you ask the agent, here or in its terminal, shows up as a conversation, with its replies and the tools it used.",
+      "shellBody": "This workspace has no agent, only terminals."
+    }
+  },
   "notify": {
     "title": "Notifications",
     "desc": "When a task of yours finishes, you get a notice in the zerosoft inbox (the bell) with a link to the task. If you turned on browser notifications in Lines, Talk or Inbox, it also arrives there. Only you get it, even if the task is shared.",
@@ -371,5 +495,26 @@
     "medium": "Medium",
     "high": "High",
     "effort": "{level, select, low {Low} medium {Medium} other {High}} reasoning"
+  },
+  "group": {
+    "title": "Split request: {title}",
+    "progress": "{done} of {total} done",
+    "part": "Part {n} of {total}",
+    "loading": "Loading the parts…",
+    "loadError": "Could not load the other parts."
+  },
+  "plan": {
+    "open": "Split into tasks",
+    "planning": "Splitting…",
+    "title": "Split into tasks",
+    "intro": "The coordinator split the request into parts. Each one runs in parallel as its own task, with its own branch and VM in {repo}. Review them before you start.",
+    "partN": "Part {n}",
+    "remove": "Remove part {n}",
+    "partPrompt": "What this part does",
+    "add": "Add a part",
+    "hint": "Each agent gets its part, the titles of the others and the full request as context. Each part opens its own pull request.",
+    "back": "Back to the request",
+    "start": "{n, plural, one {Start # task} other {Start # tasks}}",
+    "single": "The coordinator found no parts that can be done separately. Start it as a single task."
   }
 }

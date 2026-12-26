@@ -482,7 +482,10 @@
 .gr-inbox .wa-text .wa-read-more { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--wa-link); cursor: pointer; }
 .gr-inbox .wa-text .wa-read-more:hover { text-decoration: underline; }
 .gr-inbox .wa-text .wa-read-more:focus-visible { outline: 2px solid var(--wa-link); outline-offset: 1px; border-radius: 2px; }
+/* Solo emojis, como WhatsApp: uno solo el más grande, dos un poco menos, tres un poco menos todavía. */
 .gr-inbox .wa-text.is-emoji { font-size: 2.25rem; line-height: 1.15; }
+.gr-inbox .wa-text.is-emoji-1 { font-size: 3rem; line-height: 1.1; }
+.gr-inbox .wa-text.is-emoji-3 { font-size: 1.875rem; line-height: 1.2; }
 .wa-spacer { display: inline-block; width: 48px; height: 1px; vertical-align: bottom; }
 
 .gr-inbox .gr-msg-foot {
@@ -1507,6 +1510,15 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .wa-compose-link > .wa-icon-btn { flex: none; align-self: flex-start; }
 @media (max-width: 480px) { .wa-compose-link-img { width: 52px; height: 52px; } }
 
+/* "Prometiste: …" arriba del campo (components/groups/wa/PromiseCue.tsx), en Lines y en Inbox. En el correo de
+   Inbox no hay variables --wa-*: toma las de la página. A 390 el botón baja abajo del texto. */
+.wa-promise { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 6px; padding: 6px 6px 6px 12px; background: var(--wa-panel, var(--bg-soft)); border: 1px solid var(--wa-border, var(--line)); border-radius: 8px; min-width: 0; color: var(--wa-text, var(--text)); }
+.wa-promise-text { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.wa-promise-text strong { font-size: var(--wa-fs-small, 0.8125rem); font-weight: 600; }
+.wa-promise-text span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: var(--wa-fs-small, 0.8125rem); color: var(--wa-text-2, var(--muted)); }
+.wa-promise-remind { flex: none; white-space: nowrap; }
+.wa-promise > .wa-icon-btn { flex: none; }
+
 /* Ajuste "Visualización" (components/chat-style/DisplaySection.tsx): opciones a la izquierda y, a la derecha,
    una vista previa (lista de chats y un chat de grupo) con las mismas clases que los chats. En escritorio la
    vista previa queda fija mientras se recorren las opciones; angosto, va debajo. Todo lo que cambia cada opción
@@ -1772,6 +1784,20 @@ div.wa-transcript-text p + p { margin-top: 0.6em; }
 .gr-menu-list.is-portal { max-width: min(300px, calc(100vw - 16px)); }
 .gr-menu-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gr-menu-item.gr-danger .gr-menu-glyph { color: inherit; }
+/* Una lista que no entra entera (el ⋯ del chat a 390 px): corta a mitad de un ítem (Menu.tsx, peekHeight) y la punta
+   donde sigue se esfuma hacia el fondo del menú en cada aspecto (--pop-bg). Velo pegado al borde, sin máscara: una
+   máscara se comía la sombra del menú. El -6px compensa el padding de la lista; lo que sobra lo corta el overflow. */
+.gr-menu-list.is-portal { overscroll-behavior: contain; scrollbar-width: thin; }
+.gr-menu-list.is-portal:is([data-more='below'], [data-more='both'])::after,
+.gr-menu-list.is-portal:is([data-more='above'], [data-more='both'])::before {
+  content: ''; position: sticky; z-index: 1; display: block; flex: none; height: 28px; pointer-events: none;
+}
+.gr-menu-list.is-portal:is([data-more='below'], [data-more='both'])::after {
+  bottom: -6px; margin-top: -28px; background: linear-gradient(to bottom, transparent, var(--pop-bg, var(--bg)));
+}
+.gr-menu-list.is-portal:is([data-more='above'], [data-more='both'])::before {
+  top: -6px; margin-bottom: -28px; background: linear-gradient(to top, transparent, var(--pop-bg, var(--bg)));
+}
 @keyframes gr-menu-in { from { opacity: 0; transform: translateY(-3px) scale(0.99); } }
 @media (prefers-reduced-motion: reduce) { .gr-menu-list.is-portal { animation: none; } }
 

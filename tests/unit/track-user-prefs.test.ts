@@ -9,8 +9,15 @@ import { NextRequest } from 'next/server';
 import { addMember, createTeam } from '@/lib/teams';
 import { createIssue, createProject, getIssue, listStatuses } from '@/lib/track-data';
 import { runAsTrackViewer, setProjectVisibility } from '@/lib/track-access';
-import { branchCopyShouldStart } from '@/lib/track-user-prefs';
+import { branchCopyShouldStart, getTrackHome } from '@/lib/track-user-prefs';
+import { parseTrackHome, parseTrackHomeValue, parseTrackHomeView, trackHomePath, trackHomeValue, TRACK_HOME_VIEWS } from '@/lib/track-home';
+import { resolveTrackHomePath } from '@/lib/track-home-resolve';
+import { createCycle, createIssueView } from '@/lib/track-data';
+import { createListView } from '@/lib/track-list-views';
+import { setViewFavorite, setViewShared } from '@/lib/track-ux';
+import targetMigration from '@/lib/schema/migration-files/20261224_2240_track_home_target';
 import migration from '@/lib/schema/migration-files/20261223_0836_track_user_prefs';
+import homeMigration from '@/lib/schema/migration-files/20261224_1805_track_home_view';
 import { getClient } from '@/lib/db';
 import { makeUser } from './helpers';
 
@@ -68,6 +75,8 @@ describe('Track: preferencias por persona', () => {
     let res = await prefsRoute.GET();
     expect(await res.json()).toEqual({
       prefs: { assignNewToMe: false, branchCopyStart: false, branchCopyAssign: false, startAssignsMe: false },
+      homeView: 'overview',
+      homeTarget: null,
       meId: s.member.id,
     });
     expect(await prefs({ assignNewToMe: true })).toEqual({ assignNewToMe: true, branchCopyStart: false, branchCopyAssign: false, startAssignsMe: false });
@@ -76,6 +85,115 @@ describe('Track: preferencias por persona', () => {
     session.user = s.as(s.owner);
     res = await prefsRoute.GET();
     expect(((await res.json()) as { prefs: Record<string, boolean> }).prefs.assignNewToMe).toBe(false);
+  });
+
+  it('vista de inicio: se guarda sola, no toca las casillas, es de cada persona y solo acepta las que hay', async () => {
+    const s = await setup('pref-home');
+    session.user = s.as(s.member);
+    await prefs({ assignNewToMe: true });
+    let res = await prefsRoute.PUT(json('PUT', { homeView: 'my-issues' }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ homeView: 'my-issues', prefs: { assignNewToMe: true } });
+    // Guardar una casilla no vuelve la vista al resumen.
+    res = await prefsRoute.PUT(json('PUT', { startAssignsMe: true }));
+    expect(await res.json()).toMatchObject({ homeView: 'my-issues', prefs: { assignNewToMe: true, startAssignsMe: true } });
+    expect(await getTrackHome(s.member.id)).toEqual({ view: 'my-issues', target: null });
+    expect(trackHomePath((await getTrackHome(s.member.id)).view)).toBe('/app/track/my-tasks');
+    // El owner sigue en el resumen: /app/track no lo lleva a ningún lado.
+    expect((await getTrackHome(s.owner.id)).view).toBe('overview');
+    expect(trackHomePath('overview')).toBeNull();
+    // Quien nunca guardó casillas también puede elegir la vista.
+    session.user = s.as(s.owner);
+    res = await prefsRoute.PUT(json('PUT', { homeView: 'inbox' }));
+    expect(await res.json()).toMatchObject({ homeView: 'inbox', prefs: { assignNewToMe: false } });
+    // Una vista que no existe: 400 y nada cambia.
+    res = await prefsRoute.PUT(json('PUT', { homeView: '/app/crm' }));
+    expect(res.status).toBe(400);
+    expect((await getTrackHome(s.owner.id)).view).toBe('inbox');
+    expect(parseTrackHomeView('https://example.com')).toBe('overview');
+    expect(TRACK_HOME_VIEWS.map((v) => trackHomePath(v))).toEqual([null, '/app/track/my-tasks', '/app/track/inbox', '/app/track/issues', null, null]);
+  });
+
+  it('vista de inicio con destino: el valor del selector, y lo que no es un destino válido vuelve al resumen', () => {
+    expect(trackHomeValue({ view: 'inbox', target: null })).toBe('inbox');
+    expect(parseTrackHomeValue('current-cycle|abc-123')).toEqual({ view: 'current-cycle', target: 'abc-123' });
+    expect(parseTrackHomeValue(trackHomeValue({ view: 'favorite', target: 'pview:abc' }))).toEqual({ view: 'favorite', target: 'pview:abc' });
+    // Una vista fija no guarda destino; una con destino sin uno válido es el resumen.
+    expect(parseTrackHome('inbox', 'view:x')).toEqual({ view: 'inbox', target: null });
+    expect(parseTrackHome('current-cycle', null)).toEqual({ view: 'overview', target: null });
+    expect(parseTrackHome('current-cycle', '../../crm')).toEqual({ view: 'overview', target: null });
+    // Solo vistas: un issue o un project con estrella no son una vista de inicio, y nunca una dirección.
+    for (const bad of ['issue:abc', 'plan:abc', 'view:', '/app/crm', 'https://example.com', 'view:a b'])
+      expect(parseTrackHome('favorite', bad), bad).toEqual({ view: 'overview', target: null });
+  });
+
+  it('cycle en curso: lleva al cycle del team, a su lista si no hay ninguno, y al resumen si el team no está a su alcance', async () => {
+    const s = await setup('pref-cyc');
+    session.user = s.as(s.member);
+    const today = '2027-03-10';
+    const go = (u: typeof s.owner) => runAsTrackViewer(u.id, async () => resolveTrackHomePath(await getTrackHome(u.id), s.as(u) as never, today), 'app');
+    let res = await prefsRoute.PUT(json('PUT', { homeView: 'current-cycle', homeTarget: s.project.id }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ homeView: 'current-cycle', homeTarget: s.project.id });
+    // Sin cycles: la lista de cycles del team.
+    expect(await go(s.member)).toBe(`/app/track/cycles?team=${s.project.slug.toUpperCase()}`);
+    await createCycle(s.project.id, { name: 'Pasado', startAt: '2027-02-01', endAt: '2027-02-14' });
+    const current = await createCycle(s.project.id, { name: 'Ahora', startAt: '2027-03-08', endAt: '2027-03-21' });
+    expect(await go(s.member)).toBe(`/app/track/cycles/${current.id}`);
+    // Team privado sin acceso: el resumen (null), sin su clave ni su cycle en la dirección.
+    await setProjectVisibility(s.project.id, 'private', s.owner.id);
+    expect(await go(s.member)).toBeNull();
+    await setProjectVisibility(s.project.id, 'workspace', s.owner.id);
+    expect(await go(s.member)).toBe(`/app/track/cycles/${current.id}`);
+    // Desde otro workspace (las preferencias son de la persona): el resumen.
+    const elsewhere = await createTeam(s.member.id, 'Otro');
+    const there = { ...s.member, team: elsewhere, role: 'owner' };
+    expect(await runAsTrackViewer(s.member.id, async () => resolveTrackHomePath(await getTrackHome(s.member.id), there as never, today), 'app')).toBeNull();
+    // Sin destino o con uno que no es un team: 400.
+    res = await prefsRoute.PUT(json('PUT', { homeView: 'current-cycle' }));
+    expect(res.status).toBe(400);
+    res = await prefsRoute.PUT(json('PUT', { homeView: 'inbox', homeTarget: s.project.id }));
+    expect(res.status).toBe(400);
+    res = await prefsRoute.PUT(json('PUT', { homeTarget: s.project.id }));
+    expect(res.status).toBe(400);
+    // Volver a una vista fija borra el destino.
+    res = await prefsRoute.PUT(json('PUT', { homeView: 'issues', homeTarget: null }));
+    expect(await res.json()).toMatchObject({ homeView: 'issues', homeTarget: null });
+    expect(await go(s.member)).toBe('/app/track/issues');
+  });
+
+  it('vista favorita: una de team con estrella o una personal; si deja de ser favorita o de verse, el resumen', async () => {
+    const s = await setup('pref-fav');
+    const go = (u: typeof s.owner) => runAsTrackViewer(u.id, async () => resolveTrackHomePath(await getTrackHome(u.id), s.as(u) as never), 'app');
+    // Vista de team compartida por el owner, con estrella del miembro.
+    const view = await createIssueView(s.project.id, s.owner.id, { name: 'Urgentes', viewType: 'list', filters: {}, sort: 'newest' });
+    await setViewShared(view.id, true);
+    await setViewFavorite(view.id, s.member.id, true);
+    session.user = s.as(s.member);
+    let res = await prefsRoute.PUT(json('PUT', { homeView: 'favorite', homeTarget: `view:${view.id}` }));
+    expect(res.status).toBe(200);
+    expect(await go(s.member)).toBe(`/app/track/team/${s.project.id}?savedView=${view.id}`);
+    // Pierde el acceso al team: el resumen. Lo recupera: vuelve.
+    await setProjectVisibility(s.project.id, 'private', s.owner.id);
+    expect(await go(s.member)).toBeNull();
+    await setProjectVisibility(s.project.id, 'workspace', s.owner.id);
+    expect(await go(s.member)).toBe(`/app/track/team/${s.project.id}?savedView=${view.id}`);
+    // Le saca la estrella: el resumen.
+    await setViewFavorite(view.id, s.member.id, false);
+    expect(await go(s.member)).toBeNull();
+    // Vista personal de My issues y de todos los issues.
+    const mine = await createListView(s.member.id, s.team.id, 'mine:created', { name: 'Lo que abrí', viewType: 'list', filters: {}, sort: 'manual' });
+    res = await prefsRoute.PUT(json('PUT', { homeView: 'favorite', homeTarget: `pview:${mine.id}` }));
+    expect(res.status).toBe(200);
+    expect(await go(s.member)).toBe(`/app/track/my-tasks?tab=created&savedView=${mine.id}`);
+    // La vista personal de otra persona no es un destino: el resumen.
+    session.user = s.as(s.owner);
+    res = await prefsRoute.PUT(json('PUT', { homeView: 'favorite', homeTarget: `pview:${mine.id}` }));
+    expect(res.status).toBe(200);
+    expect(await go(s.owner)).toBeNull();
+    // Un issue con estrella no es una vista.
+    res = await prefsRoute.PUT(json('PUT', { homeView: 'favorite', homeTarget: 'issue:abc' }));
+    expect(res.status).toBe(400);
   });
 
   it('sin sesión 401; claves desconocidas o valores que no son booleanos 400', async () => {
@@ -191,5 +309,9 @@ describe('Track: preferencias por persona', () => {
   it('la migración se puede correr dos veces', async () => {
     await migration.up(getClient());
     await migration.up(getClient());
+    await homeMigration.up(getClient());
+    await homeMigration.up(getClient());
+    await targetMigration.up(getClient());
+    await targetMigration.up(getClient());
   });
 });

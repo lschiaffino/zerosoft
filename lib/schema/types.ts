@@ -648,6 +648,8 @@ export interface CrmEmailRow {
   bcc_emails: string;
   /** Adjuntos de un email mandado desde el CRM: JSON de archivos del registro (lib/crm-email-attachments.ts). */
   attachments?: string | null;
+  /** El cuerpo con formato (markdown) de un email mandado desde el composer con formato; vacío en los demás. */
+  body_md?: string | null;
   /** Persona dueña del buzón (sync) o que envió el email desde el CRM. */
   person_id: string | null;
   activity_id: string | null;
@@ -745,6 +747,8 @@ export interface CrmEmailTemplateRow {
   name: string;
   subject: string;
   body: string;
+  /** 'md' = el cuerpo es markdown (negrita, listas, links); 'text' = texto plano (los de antes). */
+  body_format: 'text' | 'md';
   created_at: string;
   updated_at: string;
 }

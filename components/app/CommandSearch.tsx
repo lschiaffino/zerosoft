@@ -362,6 +362,7 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
       { group, label: t('newTask'), meta: '', href: '/app/crm/tasks' },
       { group, label: t('startQueue'), meta: '', href: '/app/crm/tasks/queue' },
       { group, label: t('openMeetings'), meta: '', href: '/app/crm/meetings' },
+      { group, label: t('openCalls'), meta: '', href: '/app/crm/calls' },
       { group, label: t('openWorkspace'), meta: '', href: '/app/crm/workspace' },
       { group, label: t('openForecast'), meta: '', href: '/app/crm/forecast' },
       { group, label: t('openApprovals'), meta: '', href: '/app/crm/approvals' },

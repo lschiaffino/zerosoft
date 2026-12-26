@@ -1942,6 +1942,26 @@
     "action": "Ir para a caixa"
   },
   "wa": {
+    "firstUp": {
+      "title": "Primeiro",
+      "subtitle": "As três conversas que mais esperam por você: primeiro as que esperam há mais tempo, com os VIP e as perguntas na frente.",
+      "empty": "Ninguém espera a sua resposta.",
+      "error": "Não foi possível carregar as conversas que esperam por você.",
+      "retry": "Tentar de novo",
+      "waiting": "Aguardando {when}",
+      "reason": {
+        "vip": "VIP",
+        "question": "Pergunta",
+        "mine": "Sua"
+      },
+      "done": "Feito",
+      "doneLabel": "Marcar {name} como feito",
+      "close": "Fechar conversa",
+      "closeLabel": "Fechar a conversa com {name}",
+      "doneToast": "{name} marcado como feito.",
+      "closed": "Conversa com {name} fechada.",
+      "undo": "Desfazer"
+    },
     "tone": {
       "label": "Tom de notificação",
       "help": "Toca quando chega uma mensagem aqui com a aba em segundo plano. Só neste navegador.",

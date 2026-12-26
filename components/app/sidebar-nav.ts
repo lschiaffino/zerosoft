@@ -87,6 +87,8 @@ export interface SidebarLabels {
     deals: string;
     tasks: string;
     meetings: string;
+    /** Opcional: los menús que no la nombran siguen andando. */
+    calls?: string;
     lists: string;
     leads: string;
     tickets: string;
@@ -308,7 +310,7 @@ export interface SidebarLabels {
   /** Fleet: tablero de agentes, chats, PRs y deploys. */
   fleet: { now: string; chats: string; prs: string; deploys: string; connect: string };
   /** Crew (Orca): tareas de agentes de código en paralelo, cada una en su VM y su rama. */
-  crew: { tasks: string; newTask: string };
+  crew: { tasks: string; newTask: string; workspaces?: string; newWorkspace?: string };
   /** Sign (DocuSign): sobres, plantillas. */
   sign: {
     home: string;
@@ -662,6 +664,7 @@ export function buildNav(
               badge: tasksDue > 0 ? tasksDue : undefined,
             },
             { href: '/app/crm/meetings', label: labels.crm.meetings, active: at('/app/crm/meetings'), icon: 'calendar' },
+            ...(labels.crm.calls ? [{ href: '/app/crm/calls', label: labels.crm.calls, active: at('/app/crm/calls'), icon: 'calls' as const }] : []),
             { href: '/app/crm/sequences', label: labels.crm.sequences, active: at('/app/crm/sequences'), icon: 'flow' },
             { href: '/app/crm/playbooks', label: labels.crm.playbooks, active: at('/app/crm/playbooks'), icon: 'notes' },
             { href: '/app/crm/templates', label: labels.crm.templates, active: at('/app/crm/templates'), icon: 'templates' },
@@ -796,7 +799,10 @@ export function buildNav(
           collapsible: true,
           items: [
             ...(labels.track.plans
-              ? [{ href: '/app/track/cycles', label: labels.track.cycles, active: at('/app/track/cycles'), icon: 'cycles' as const }]
+              ? [
+                  // La lista de cycles del workspace. Dentro de un cycle se marca "Cycles" de su team (TrackBranch), no este también.
+                  { href: '/app/track/cycles', label: labels.track.cycles, active: pathname === '/app/track/cycles', icon: 'cycles' as const },
+                ]
               : []),
             ...(labels.track.releases
               ? [{ href: '/app/track/releases', label: labels.track.releases, active: at('/app/track/releases'), icon: 'deploy' as const }]
@@ -818,7 +824,8 @@ export function buildNav(
                 ]
               : []),
             { href: '/app/track/teams', label: labels.track.projects, active: at('/app/track/teams'), icon: 'lists' },
-            { href: '/app/track', label: labels.track.overview, active: pathname === '/app/track', icon: 'overview' },
+            // Con dirección propia: /app/track abre en la vista que la persona eligió (lib/track-home.ts).
+            { href: '/app/track/overview', label: labels.track.overview, active: pathname === '/app/track' || pathname === '/app/track/overview', icon: 'overview' },
             // Un solo "Settings" a la vista (el de la cuenta, abajo): los de Track van en More, como en Linear.
             { href: '/app/track/settings', label: labels.appSettings, active: at('/app/track/settings'), icon: 'settings' },
           ],
@@ -1194,7 +1201,10 @@ export function buildNav(
     case 'crew':
       return [
         {
-          items: [{ href: '/app/crew', label: labels.crew.tasks, active: pathname === '/app/crew' || at('/app/crew/t'), icon: 'crew' }],
+          items: [
+            { href: '/app/crew', label: labels.crew.workspaces ?? labels.crew.tasks, active: pathname === '/app/crew', icon: 'crew' },
+            { href: '/app/crew/tasks', label: labels.crew.tasks, active: at('/app/crew/tasks') || at('/app/crew/t'), icon: 'tasks' },
+          ],
         },
         appSettingsGroup('/app/crew/settings'),
       ];
@@ -1442,7 +1452,7 @@ export function buildNewItems(product: AppProduct, labels: SidebarLabels, opts: 
     case 'fleet':
       return [item('/app/fleet/settings?new=1#agents', labels.fleet.connect, 'plug')];
     case 'crew':
-      return [item('/app/crew?new=1', labels.crew.newTask, 'crew')];
+      return [item('/app/crew?new=1', labels.crew.newWorkspace ?? labels.crew.newTask, 'crew'), item('/app/crew/tasks?new=1', labels.crew.newTask, 'tasks')];
     case 'sign':
       return [item('/app/sign/new', labels.sign.newEnvelope, 'sign')];
     case 'analytics':

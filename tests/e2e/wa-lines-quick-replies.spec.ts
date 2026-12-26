@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Lines, respuestas rápidas (Instant Reply, components/inbox/InstantReplies.tsx dentro de
@@ -128,7 +129,7 @@ test('Lines: quick replies on touching the field, never sent on their own, in th
   // De nuevo un mensaje del cliente al final (borrando el del equipo) para recorrer los aspectos.
   await query("DELETE FROM groups_messages WHERE chat_id = ? AND direction = 'out'", [chatId]);
   for (const [i, look] of LOOKS.entries()) {
-    expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+    await switchLook(page, look, request);
     for (const [j, width] of [1280, 390].entries()) {
       const theme = (i + j) % 2 === 0 ? 'light' : 'dark';
       await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);

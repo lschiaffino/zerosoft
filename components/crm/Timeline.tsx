@@ -3,13 +3,14 @@
 import LocalText from '@/components/ui/LocalText';
 import { useMounted } from '@/components/ui/useMounted';
 import { CALL_CHANNELS, channelHasDuration, channelIcon, channelOutcomes, formatCallDuration, isDefaultOutcome } from '@/lib/crm-calls';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { COMPOSE_EVENT, type ComposeType } from './recordLayout';
 import { useTranslations } from 'next-intl';
 import { announceQueued, isQueuedResponse } from '@/lib/offline-queue';
 import { Link, useRouter } from '@/i18n/navigation';
 import type { EmailThreadView } from '@/lib/crm-email';
 import { replyRecipients, resolveRecipients } from '@/lib/crm-email-recipients';
+import { forwardBody, forwardSubject } from '@/lib/crm-email-forward';
 import { EMAIL_ATTACHMENTS_MAX, EMAIL_ATTACHMENTS_MAX_BYTES } from '@/lib/crm-email-attachments-shared';
 import { FOLLOW_UP_DEFAULT, FOLLOW_UP_OPTIONS, followUpDueDate, isFollowUpOption, type FollowUpOption } from '@/lib/crm-followup';
 import { SEND_LATER_OPTIONS, checkSendAt, isSendLaterOption, sendLaterAt, type SendLaterOption } from '@/lib/crm-email-schedule-shared';
@@ -18,6 +19,7 @@ import ScheduledEmails, { formatSendAt } from './ScheduledEmails';
 import CrmIcon, { type CrmIconName } from './CrmIcon';
 import { useCrmOptions } from './CrmViewer';
 import FilesPanel, { formatBytes, type FileItem } from './FilesPanel';
+import type { EmailDraftView as SavedEmailDraft } from '@/lib/crm-email-drafts';
 import CallDetails from './CallDetails';
 import type { CallView } from '@/lib/crm-voice';
 import MentionTextarea from './MentionTextarea';
@@ -28,6 +30,7 @@ import type { Mentionable } from '@/lib/crm-mentions';
 import CallSummaryBlock, { type CallSummaryState } from './CallSummaryBlock';
 import CallFollowupBlock from './CallFollowupBlock';
 import TimelineMenu from './TimelineMenu';
+import EmailInsertLinks, { type InsertableLinks } from './EmailInsertLinks';
 import RecordCombobox, { type ComboOption } from './RecordCombobox';
 import { searchAssociable } from './assocSearch';
 import {
@@ -142,7 +145,7 @@ export interface ChangeLabels {
 
 /** Herramientas del composer de email: templates/snippets, IA y tracking. */
 export interface EmailTools {
-  templates: Array<{ id: string; kind: 'template' | 'snippet'; name: string; subject: string; body: string }>;
+  templates: Array<{ id: string; kind: 'template' | 'snippet'; name: string; subject: string; body: string; bodyFormat?: 'text' | 'md' }>;
   aiEnabled: boolean;
   trackingDefault: boolean;
   /** Para el render de variables (preview) y el contexto de la IA. */
@@ -192,6 +195,10 @@ interface MoreState {
 
 /** Tipos donde el texto acepta @menciones (y avisan). */
 const MENTION_TYPES = new Set(['note', 'task']);
+/** El cuerpo de un email no menciona a nadie del workspace. */
+const NO_PEOPLE: Mentionable[] = [];
+/** Tope del cuerpo de un email (el markdown del editor), el mismo que revisa la API. */
+const EMAIL_BODY_MAX = 20_000;
 
 type ComposerKind = 'note' | 'email' | 'logEmail' | 'call' | 'task' | 'meeting';
 const ACTIVITY_OF: Record<ComposerKind, 'note' | 'email' | 'call' | 'task' | 'meeting'> = {
@@ -328,11 +335,10 @@ export default function Timeline({
   const crmOpts = useCrmOptions();
   const router = useRouter();
   const mounted = useMounted();
-  const canEmail = recordType !== 'lead' && recordType !== 'ticket' && recordType !== 'objectRecord';
+  // Un ticket manda emails a sus contactos: hace falta que tenga uno con dirección (llega en `defaultEmail`).
+  const canEmail = recordType !== 'lead' && recordType !== 'objectRecord' && (recordType !== 'ticket' || defaultEmail !== '');
   const recordKind = recordType === 'contact' || recordType === 'company' || recordType === 'deal' ? recordType : null;
   const hasAssociated = recordType === 'company' || recordType === 'deal';
-  // Notas con formato (C1) en contactos, empresas y deals: ahí las personas mencionables traen email.
-  const richNotes = recordKind !== null;
   const tabs: TimelineTab[] = ['all', 'note', ...(canEmail ? (['email'] as const) : []), 'call', 'task', 'meeting'];
 
   // ---------- Lista y filtros ----------
@@ -555,11 +561,25 @@ export default function Timeline({
   const [showBcc, setShowBcc] = useState(false);
   /** Firma de quien escribe: se pide la primera vez que abre el composer de email (null = todavía no llegó). */
   const [signature, setSignature] = useState<string | null>(null);
+  const [signatureFormat, setSignatureFormat] = useState<'text' | 'md'>('text');
   const [useSignature, setUseSignature] = useState(true);
   /** Email: archivos adjuntos. Se suben a los Archivos del registro (como en HubSpot) y el email lleva sus ids. */
   const [emailFiles, setEmailFiles] = useState<Array<{ id: string; filename: string; size: number }>>([]);
   const [attaching, setAttaching] = useState(false);
   const attachRef = useRef<HTMLInputElement>(null);
+  /** Los archivos que el registro ya tiene, para adjuntar uno sin subirlo de nuevo (null = todavía no se pidieron). */
+  const [recordFiles, setRecordFiles] = useState<FileItem[] | null>(null);
+  /**
+   * Borrador guardado de quien escribe en este registro: 'restored' = ya está en el composer, 'offer' = hay uno pero
+   * el composer ya tenía algo (respuesta, reenvío) y se ofrece traerlo. `savedDraft` es lo último que se guardó,
+   * para no escribir de nuevo si no cambió nada.
+   */
+  const [draftOffer, setDraftOffer] = useState<SavedEmailDraft | null>(null);
+  const [draftStatus, setDraftStatus] = useState<'none' | 'restored' | 'saved' | 'failed'>('none');
+  const [savingDraft, setSavingDraft] = useState(false);
+  const savedDraft = useRef<string | null>(null);
+  /** Links de agenda y documentos para "Insertar link": se piden la primera vez que se abre ese menú. */
+  const [insertable, setInsertable] = useState<InsertableLinks | null>(null);
   /** Tarea de seguimiento al guardar (como el tilde de HubSpot): lo último elegido queda para la próxima. */
   const [followUp, setFollowUp] = useState(false);
   const [followUpWhen, setFollowUpWhen] = useState<FollowUpOption>(FOLLOW_UP_DEFAULT);
@@ -612,8 +632,10 @@ export default function Timeline({
     let alive = true;
     fetch('/api/crm/email-settings/personal')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { signature?: string } | null) => {
-        if (alive) setSignature(typeof d?.signature === 'string' ? d.signature : '');
+      .then((d: { signature?: string; signatureFormat?: string } | null) => {
+        if (!alive) return;
+        setSignatureFormat(d?.signatureFormat === 'md' ? 'md' : 'text');
+        setSignature(typeof d?.signature === 'string' ? d.signature : '');
       })
       .catch(() => {
         if (alive) setSignature('');
@@ -624,6 +646,160 @@ export default function Timeline({
   }, [composing, signature]);
 
   const filesEndpoint = `/api/crm/${recordType === 'contact' ? 'contacts' : recordType === 'company' ? 'companies' : 'deals'}/${recordId}/files`;
+  /** Los archivos del registro, pedidos recién cuando se abre el composer de email (y de nuevo después de subir uno). */
+  const loadRecordFiles = useCallback(async (): Promise<FileItem[]> => {
+    const res = await fetch(filesEndpoint, { cache: 'no-store' }).catch(() => null);
+    const data = res?.ok ? ((await res.json().catch(() => null)) as { rows?: FileItem[] } | null) : null;
+    const rows = data?.rows ?? [];
+    setRecordFiles(rows);
+    return rows;
+  }, [filesEndpoint]);
+  const emailOpen = composing === 'email';
+  useEffect(() => {
+    if (emailOpen && recordKind) void loadRecordFiles();
+  }, [emailOpen, recordKind, loadRecordFiles]);
+
+  // ---------- Borrador guardado ----------
+  const draftQuery = `recordType=${recordType}&recordId=${encodeURIComponent(recordId)}`;
+  /** Lo que hay ahora en el composer de email, como se guarda. */
+  function currentDraft() {
+    return {
+      to: emailTo.trim(),
+      cc: emailCc.trim(),
+      bcc: emailBcc.trim(),
+      subject: subject.trim(),
+      body: body.trim(),
+      threadId: replyTo?.threadId ?? null,
+      attachments: emailFiles.map((f) => f.id),
+    };
+  }
+  const draftWorthSaving = subject.trim() !== '' || body.trim() !== '' || emailCc.trim() !== '' || emailBcc.trim() !== '' || emailFiles.length > 0;
+
+  /** Pone un borrador guardado en el composer: campos, hilo que respondía y los adjuntos que el registro todavía tiene. */
+  function applyDraft(d: SavedEmailDraft) {
+    setEmailTo(d.to || defaultEmail);
+    setEmailCc(d.cc);
+    setEmailBcc(d.bcc);
+    setShowCc(d.cc !== '');
+    setShowBcc(d.bcc !== '');
+    setSubject(d.subject);
+    setBody(d.body);
+    const thread = d.threadId ? items.find((i) => i.thread?.threadId === d.threadId)?.thread ?? null : null;
+    setReplyTo(thread);
+    setEmailFiles([]);
+    if (d.attachments.length) {
+      void loadRecordFiles().then((rows) => {
+        const byId = new Map(rows.map((r) => [r.id, r]));
+        setEmailFiles(
+          d.attachments.flatMap((id) => {
+            const f = byId.get(id);
+            return f ? [{ id: f.id, filename: f.filename, size: Number(f.size) }] : [];
+          }),
+        );
+      });
+    }
+    // Con la misma forma que currentDraft(): si no se toca nada, cerrar no vuelve a escribir.
+    savedDraft.current = JSON.stringify({
+      to: (d.to || defaultEmail).trim(),
+      cc: d.cc.trim(),
+      bcc: d.bcc.trim(),
+      subject: d.subject.trim(),
+      body: d.body.trim(),
+      threadId: thread ? d.threadId : null,
+      attachments: d.attachments,
+    });
+    setDraftOffer(null);
+    setDraftStatus('restored');
+    setEmailError(null);
+  }
+  const applyDraftRef = useRef(applyDraft);
+  applyDraftRef.current = applyDraft;
+  const composerBlank = useRef(true);
+  composerBlank.current = !draftWorthSaving && !replyTo;
+
+  // Al abrir el composer de email se pide el borrador (una lectura por apertura). Si el composer está en blanco se
+  // restaura; si ya tiene algo (una respuesta, un reenvío), se ofrece traerlo sin pisar lo escrito.
+  useEffect(() => {
+    if (!emailOpen || !recordKind) return;
+    // Ya se guardó o se restauró en esta visita: lo que está en el composer es el borrador.
+    if (savedDraft.current !== null) {
+      if (!composerBlank.current) setDraftStatus('saved');
+      return;
+    }
+    let alive = true;
+    fetch(`/api/crm/email-drafts?${draftQuery}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { draft?: SavedEmailDraft | null } | null) => {
+        if (!alive || !d?.draft) return;
+        if (composerBlank.current) applyDraftRef.current(d.draft);
+        else setDraftOffer(d.draft);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [emailOpen, recordKind, draftQuery]);
+
+  /** Guarda el borrador (una escritura, solo si cambió algo). `quiet`: al cerrar el composer, sin avisos. */
+  async function saveDraft(quiet = false): Promise<void> {
+    if (!recordKind || !draftWorthSaving || body.length > EMAIL_BODY_MAX) return;
+    const draft = currentDraft();
+    const snapshot = JSON.stringify(draft);
+    if (snapshot === savedDraft.current) {
+      if (!quiet) setDraftStatus('saved');
+      return;
+    }
+    if (quiet) savedDraft.current = snapshot;
+    else setSavingDraft(true);
+    const res = await fetch('/api/crm/email-drafts', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ recordType, recordId, ...draft }),
+      keepalive: quiet,
+    }).catch(() => null);
+    if (res?.ok) {
+      savedDraft.current = snapshot;
+      setDraftOffer(null);
+    }
+    if (!quiet) {
+      setSavingDraft(false);
+      setDraftStatus(res?.ok ? 'saved' : 'failed');
+    }
+  }
+
+  /** Borra el borrador guardado (al descartarlo o al mandar el email). */
+  function dropSavedDraft() {
+    setDraftOffer(null);
+    setDraftStatus('none');
+    if (savedDraft.current === null && !draftOffer) return;
+    savedDraft.current = null;
+    void fetch(`/api/crm/email-drafts?${draftQuery}`, { method: 'DELETE', keepalive: true }).catch(() => null);
+  }
+
+  /** Descartar: borra el guardado y deja el composer en blanco. */
+  function discardDraft() {
+    dropSavedDraft();
+    resetComposer();
+    setEmailTo(defaultEmail);
+    setReplyTo(null);
+    setEmailError(null);
+  }
+
+  /** Adjunta un archivo que el registro ya tiene (como "Existing files" en HubSpot): no se sube de nuevo. */
+  function attachRecordFile(id: string) {
+    const file = recordFiles?.find((f) => f.id === id);
+    if (!file || emailFiles.some((f) => f.id === id)) return;
+    setEmailError(null);
+    if (emailFiles.length + 1 > EMAIL_ATTACHMENTS_MAX) {
+      setEmailError(errorText('too_many_attachments'));
+      return;
+    }
+    if (emailFiles.reduce((n, f) => n + f.size, 0) + Number(file.size) > EMAIL_ATTACHMENTS_MAX_BYTES) {
+      setEmailError(errorText('attachments_too_large'));
+      return;
+    }
+    setEmailFiles((prev) => [...prev, { id: file.id, filename: file.filename, size: Number(file.size) }]);
+  }
   /** Sube los archivos elegidos a los Archivos del registro y los deja adjuntos al email que se está escribiendo. */
   async function attachFiles(list: FileList | null) {
     const picked = [...(list ?? [])];
@@ -651,6 +827,7 @@ export default function Timeline({
       setEmailFiles((prev) => [...prev, { id: data.id!, filename: data.filename ?? file.name, size: Number(data.size ?? file.size) }]);
     }
     setAttaching(false);
+    void loadRecordFiles();
     // La tarjeta Archivos de la ficha muestra lo recién subido.
     refresh();
   }
@@ -679,6 +856,11 @@ export default function Timeline({
   }
 
   function closeComposer() {
+    // Un email a medias no se pierde al cerrar: queda guardado como borrador (si cambió desde la última vez).
+    if (composing === 'email') {
+      void saveDraft(true);
+      setDraftStatus('none');
+    }
     setComposing(null);
     setReplyTo(null);
     setEmailError(null);
@@ -736,34 +918,45 @@ export default function Timeline({
     return t.has(`errors.${code}`) ? t(`errors.${code}` as 'errors.generic') : t('errors.generic');
   }
 
-  /** Render de variables con el contacto/deal del registro (y aviso de faltantes). */
-  async function render(subjectTpl: string, bodyTpl: string): Promise<{ subject: string; body: string } | null> {
+  /**
+   * Render de variables con el contacto/deal del registro (y aviso de faltantes). El cuerpo vuelve como markdown
+   * para el editor: el de una plantilla con formato tal cual, el de una en texto plano con sus signos escapados.
+   */
+  async function render(subjectTpl: string, bodyTpl: string, format: 'text' | 'md' = 'text'): Promise<{ subject: string; body: string } | null> {
     const res = await fetch('/api/crm/email-templates/preview', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ subject: subjectTpl, body: bodyTpl, contactId: emailTools?.contactId, dealId: emailTools?.dealId }),
+      body: JSON.stringify({ subject: subjectTpl, body: bodyTpl, bodyFormat: format, contactId: emailTools?.contactId, dealId: emailTools?.dealId }),
     }).catch(() => null);
     if (!res?.ok) return null;
     const data = (await res.json()) as { subject: string; body: string; missing: string[] };
     setMissing(data.missing);
-    return { subject: data.subject, body: data.body };
+    return { subject: data.subject, body: format === 'md' ? data.body : plainToMarkdown(data.body) };
   }
 
   async function insertTemplate(id: string) {
     const tpl = templates.find((x) => x.id === id);
     if (!tpl) return;
-    const out = await render(tpl.subject, tpl.body);
+    const out = await render(tpl.subject, tpl.body, tpl.bodyFormat);
     if (!out) return;
     if (!replyTo) setSubject(out.subject);
+    // El cuerpo del email es markdown (editor con formato): la plantilla entra con su formato, o tal cual se lee.
     setBody(out.body);
   }
 
   async function insertSnippet(id: string) {
     const sn = snippets.find((x) => x.id === id);
     if (!sn) return;
-    const out = await render('', sn.body);
+    const out = await render('', sn.body, sn.bodyFormat);
     if (!out) return;
-    setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n\n${out.body}` : out.body));
+    const text = out.body;
+    setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n\n${text}` : text));
+  }
+
+  /** Suma un link (de agenda o de un documento) al final del cuerpo, en su propio párrafo. */
+  function insertLink(markdown: string) {
+    setEmailError(null);
+    setBody((b) => (b.trim() ? `${b.replace(/\s+$/, '')}\n\n${markdown}` : markdown));
   }
 
   async function aiDraft() {
@@ -781,7 +974,7 @@ export default function Timeline({
       setEmailError(errorText(data?.error));
       return;
     }
-    setBody(data.body);
+    setBody(plainToMarkdown(data.body));
     setAiOpen(false);
     setAiPrompt('');
   }
@@ -807,12 +1000,58 @@ export default function Timeline({
     focusComposer();
   }
 
+  /**
+   * Reenviar: un email nuevo (otro hilo) con el último mensaje citado debajo, como en un programa de correo. El
+   * destinatario queda vacío para elegirlo, y los adjuntos de ese mensaje que son archivos de este registro van de nuevo.
+   */
+  function startForward(thread: EmailThreadView) {
+    const last = thread.messages[thread.messages.length - 1];
+    if (!last) return;
+    setReplyTo(null);
+    setTab('email');
+    setComposing('email');
+    setNotice(null);
+    setEmailError(null);
+    const base = thread.subject || last.subject || '';
+    setSubject(forwardSubject(base));
+    setEmailTo('');
+    setEmailCc('');
+    setEmailBcc('');
+    setShowCc(false);
+    setShowBcc(false);
+    setBody(
+      forwardBody(
+        { from: last.from, to: last.to, cc: last.cc, subject: last.subject || base, sentAt: formatWhen(last.sentAt, locale), body: last.body, bodyMd: last.bodyMd },
+        {
+          header: t('email.forward.header'),
+          from: t('email.forward.from'),
+          date: t('email.forward.date'),
+          subject: t('email.forward.subject'),
+          to: t('email.forward.to'),
+          cc: t('email.cc'),
+        },
+        EMAIL_BODY_MAX,
+      ),
+    );
+    // Los adjuntos del mensaje que siguen entre los archivos del registro.
+    const wanted = last.files ?? [];
+    setEmailFiles([]);
+    if (wanted.length) {
+      void loadRecordFiles().then((rows) => {
+        const ids = new Set(rows.map((r) => r.id));
+        setEmailFiles(wanted.filter((f) => ids.has(f.id)).slice(0, EMAIL_ATTACHMENTS_MAX).map((f) => ({ id: f.id, filename: f.filename, size: Number(f.size) })));
+      });
+    }
+    focusComposer();
+  }
+
   const canSubmit =
     !posting &&
     (composing === 'note'
-      ? body.trim() !== '' && !(richNotes && body.length > NOTE_MD_MAX)
+      ? body.trim() !== '' && body.length <= NOTE_MD_MAX
       : composing === 'email'
-        ? !attaching && emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '')
+        ? // La firma tiene que haber llegado: si no, un envío rápido saldría sin ella.
+          !attaching && signature !== null && emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '') && body.length <= EMAIL_BODY_MAX
         : subject.trim() !== '' || body.trim() !== '' || (composing === 'call' && outcome !== ''));
 
   function resetComposer() {
@@ -881,6 +1120,7 @@ export default function Timeline({
           body: body.trim(),
           tracking,
           threadId: replyTo?.threadId,
+          bodyFormat: 'md',
           signature: useSignature && !!signature,
           ...(sendAt ? { sendAt: sendAt.toISOString() } : {}),
           ...(emailFiles.length ? { attachments: emailFiles.map((f) => f.id) } : {}),
@@ -894,6 +1134,8 @@ export default function Timeline({
       const taskFailed = res && res.ok && followUp ? !(await createFollowUpTask('email', sentSubject, {}, sendAt ?? undefined)) : false;
       setPosting(false);
       if (res && res.ok) {
+        // El email salió (o quedó programado): su borrador ya no hace falta.
+        dropSavedDraft();
         resetComposer();
         setEmailTo(defaultEmail);
         setReplyTo(null);
@@ -930,7 +1172,8 @@ export default function Timeline({
     }
     if (autoDeals.length) payload.dealId = autoDeals[0];
     if (autoDeals.length > 1) payload.extraDealIds = autoDeals.slice(1);
-    if (composing === 'note' && richNotes) payload.bodyFormat = 'md';
+    // Las notas llevan formato en todas las fichas (contactos, empresas, deals, leads, tickets y objetos propios).
+    if (composing === 'note') payload.bodyFormat = 'md';
     const owner = composing === 'task' ? assignee : currentPersonId;
     if (owner) payload.ownerId = owner;
     if (composing === 'task') {
@@ -1095,11 +1338,11 @@ export default function Timeline({
     setEditingId(item.id);
     setEditSubject(item.subject);
     // Una nota de antes (texto plano) se abre en el editor con formato tal como se leía.
-    setEditBody(richNotes && item.type === 'note' && item.body_format !== 'md' ? plainToMarkdown(item.body) : item.body);
+    setEditBody(item.type === 'note' && item.body_format !== 'md' ? plainToMarkdown(item.body) : item.body);
   }
 
   async function saveEdit(item: TimelineItem) {
-    const rich = richNotes && item.type === 'note';
+    const rich = item.type === 'note';
     if (rich && editBody.length > NOTE_MD_MAX) return;
     const res = await patch(item.id, { subject: editSubject.trim(), body: editBody.trim(), ...(rich ? { bodyFormat: 'md' } : {}) });
     if (res && res.ok) {
@@ -1231,6 +1474,22 @@ export default function Timeline({
   function renderComposer() {
     if (!composing) return null;
     const people = mentionables.length ? mentionables : [];
+    // Insertar un link de agenda o un documento en el cuerpo, como Meetings y Documents del composer de HubSpot.
+    const insertLinkMenu = (
+      <TimelineMenu label={t('email.insert.button')} buttonClassName="filter-select em-insert-link" testId="timeline-email-insert">
+        {(close) => (
+          <EmailInsertLinks
+            locale={locale}
+            contactId={emailTools?.contactId ?? (recordType === 'contact' ? recordId : undefined)}
+            cached={insertable}
+            onLoaded={setInsertable}
+            onInsert={insertLink}
+            onError={() => setEmailError(t('email.insert.failed'))}
+            close={close}
+          />
+        )}
+      </TimelineMenu>
+    );
     return (
       <form
         className="tl-composer atl-composer"
@@ -1246,6 +1505,31 @@ export default function Timeline({
             <CrmIcon name="x" />
           </button>
         </div>
+        {composing === 'email' && draftOffer && (
+          <div className="em-replying" data-testid="timeline-email-draft-offer">
+            <span className="muted">{t('email.draft.offer', { when: formatWhen(draftOffer.updatedAt, locale) })}</span>
+            <span className="em-draft-actions">
+              <button type="button" className="link-btn" onClick={() => applyDraft(draftOffer)} data-testid="timeline-email-draft-restore">
+                {t('email.draft.restore')}
+              </button>
+              <button type="button" className="link-btn" onClick={dropSavedDraft} data-testid="timeline-email-draft-drop">
+                {t('email.draft.discard')}
+              </button>
+            </span>
+          </div>
+        )}
+        {composing === 'email' && !draftOffer && draftStatus !== 'none' && (
+          <div className="em-replying" role="status" data-testid="timeline-email-draft-status" data-status={draftStatus}>
+            <span className={draftStatus === 'failed' ? 'form-error' : 'muted'}>
+              {draftStatus === 'restored' ? t('email.draft.restored') : draftStatus === 'saved' ? t('email.draft.saved') : t('email.draft.failed')}
+            </span>
+            {draftStatus !== 'failed' && (
+              <button type="button" className="link-btn" onClick={discardDraft} data-testid="timeline-email-draft-discard">
+                {t('email.draft.discard')}
+              </button>
+            )}
+          </div>
+        )}
         {composing === 'email' && replyTo && (
           <div className="em-replying">
             <span className="muted">{t('email.replyingTo', { subject: replyTo.subject || '—' })}</span>
@@ -1335,7 +1619,7 @@ export default function Timeline({
             data-testid="timeline-subject"
           />
         )}
-        {composing === 'note' && richNotes ? (
+        {composing === 'note' ? (
           <NoteEditor
             value={body}
             onChange={setBody}
@@ -1347,6 +1631,19 @@ export default function Timeline({
             onEscape={closeComposer}
             autoFocus
           />
+        ) : composing === 'email' ? (
+          // El cuerpo del email, con formato como en HubSpot: negrita, cursiva, listas y links con texto.
+          <div className="em-body-editor">
+            <NoteEditor
+              value={body}
+              onChange={setBody}
+              people={NO_PEOPLE}
+              placeholder={t('common.body')}
+              ariaLabel={t('common.body')}
+              testId="timeline-email-editor"
+              onSubmit={() => wrapRef.current?.querySelector<HTMLFormElement>('.tl-composer')?.requestSubmit()}
+            />
+          </div>
         ) : MENTION_TYPES.has(type) && people.length > 1 ? (
           <MentionTextarea
             className="textarea"
@@ -1354,19 +1651,19 @@ export default function Timeline({
             value={body}
             onChange={setBody}
             people={people}
-            placeholder={composing === 'note' ? tl('notePlaceholder') : t('mentions.placeholder')}
+            placeholder={t('mentions.placeholder')}
             maxLength={5000}
-            aria-label={composing === 'note' ? t('enums.activityType.note') : t('tasks.form.body')}
+            aria-label={t('tasks.form.body')}
           />
         ) : (
           <textarea
             className="textarea"
-            rows={composing === 'email' ? 6 : 3}
+            rows={3}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder={composing === 'email' ? t('common.body') : composing === 'note' ? tl('notePlaceholder') : tl('description')}
-            aria-label={composing === 'email' ? t('common.body') : composing === 'note' ? t('enums.activityType.note') : tl('description')}
-            maxLength={composing === 'email' ? 20000 : 5000}
+            placeholder={tl('description')}
+            aria-label={tl('description')}
+            maxLength={5000}
           />
         )}
         {composing === 'email' && signature !== null && (
@@ -1377,7 +1674,12 @@ export default function Timeline({
                   <input type="checkbox" checked={useSignature} onChange={(e) => setUseSignature(e.target.checked)} data-testid="timeline-email-signature-toggle" />
                   {t('email.signatureInclude')}
                 </label>
-                {useSignature && <p className="em-signature-text">{signature}</p>}
+                {useSignature &&
+                  (signatureFormat === 'md' ? (
+                    <RichNoteBody body={signature} format="md" people={NO_PEOPLE} className="em-signature-text em-signature-rich" testId="timeline-email-signature-text" />
+                  ) : (
+                    <p className="em-signature-text" data-testid="timeline-email-signature-text">{signature}</p>
+                  ))}
               </>
             ) : (
               <Link href="/app/crm/settings?tab=integrations#crm-email-signature" className="link-btn em-signature-add">
@@ -1386,7 +1688,7 @@ export default function Timeline({
             )}
           </div>
         )}
-        {composing === 'email' && (
+        {composing === 'email' && recordKind && (
           <div className="em-attach" data-testid="timeline-email-attachments">
             {emailFiles.length > 0 && (
               <ul className="em-attach-list" aria-label={t('email.attachments')}>
@@ -1419,9 +1721,32 @@ export default function Timeline({
                 data-testid="timeline-email-attach-input"
               />
             </label>
+            {(() => {
+              // Los archivos que el registro ya tiene y todavía no están en este email.
+              const available = (recordFiles ?? []).filter((f) => !emailFiles.some((x) => x.id === f.id));
+              if (!available.length) return null;
+              return (
+                <select
+                  className="filter-select em-attach-existing"
+                  value=""
+                  disabled={attaching || posting}
+                  onChange={(e) => attachRecordFile(e.target.value)}
+                  aria-label={t('email.attachExisting')}
+                  data-testid="timeline-email-attach-existing"
+                >
+                  <option value="">{t('email.attachExisting')}</option>
+                  {available.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.filename} ({formatBytes(Number(f.size))})
+                    </option>
+                  ))}
+                </select>
+              );
+            })()}
             <span className="em-attach-hint muted">{t('email.attachHint')}</span>
           </div>
         )}
+        {composing === 'email' && recordKind && !emailTools && <div className="em-tools">{insertLinkMenu}</div>}
         {composing === 'email' && emailTools && (
           <div className="em-tools">
             {templates.length > 0 && (
@@ -1440,6 +1765,7 @@ export default function Timeline({
                 ))}
               </select>
             )}
+            {recordKind && insertLinkMenu}
             {emailTools.aiEnabled && emailTools.contactId && (
               <button type="button" className="btn btn-ghost btn-small" onClick={() => setAiOpen((v) => !v)} aria-expanded={aiOpen}>
                 {t('email.aiDraft')}
@@ -1535,7 +1861,7 @@ export default function Timeline({
         )}
         <div className="tl-composer-actions">
           <div className="tl-composer-extras atl-fields">
-            {composing === 'email' && (
+            {composing === 'email' && recordKind && (
               <>
                 <label className="atl-field">
                   <span>{t('email.sendWhen')}</span>
@@ -1671,6 +1997,18 @@ export default function Timeline({
               </>
             )}
           </div>
+          <div className="tl-composer-buttons">
+          {composing === 'email' && recordKind && (
+            <button
+              type="button"
+              className="btn btn-small em-save-draft"
+              disabled={posting || savingDraft || !draftWorthSaving || body.length > EMAIL_BODY_MAX}
+              onClick={() => void saveDraft()}
+              data-testid="timeline-email-save-draft"
+            >
+              {savingDraft ? t('email.draft.saving') : t('email.draft.save')}
+            </button>
+          )}
           <button type="submit" aria-keyshortcuts="Meta+Enter Control+Enter" className="btn btn-solid btn-small" disabled={!canSubmit} data-testid="timeline-composer-submit">
             {posting
               ? composing === 'email' && sendWhen !== 'now'
@@ -1686,8 +2024,10 @@ export default function Timeline({
                     ? t('common.sendEmail')
                     : tl('logActivity')}
           </button>
+          </div>
         </div>
-        {composing === 'note' && richNotes && body.length > NOTE_MD_MAX && <p className="form-error">{tl('noteTooLong')}</p>}
+        {composing === 'note' && body.length > NOTE_MD_MAX && <p className="form-error">{tl('noteTooLong')}</p>}
+        {composing === 'email' && body.length > EMAIL_BODY_MAX && <p className="form-error">{t('email.bodyTooLong')}</p>}
         {emailError && <p className="form-error">{emailError}</p>}
       </form>
     );
@@ -1736,7 +2076,7 @@ export default function Timeline({
         </div>
       );
     }
-    if (item.thread) return <EmailThread thread={item.thread} locale={locale} onReply={emailTools ? startReply : undefined} />;
+    if (item.thread) return <EmailThread thread={item.thread} locale={locale} onReply={emailTools ? startReply : undefined} onForward={emailTools ? startForward : undefined} />;
     if (editingId === item.id) {
       return (
         <div
@@ -1754,7 +2094,7 @@ export default function Timeline({
           {(item.type !== 'note' || item.subject) && (
             <input className="input" value={editSubject} onChange={(e) => setEditSubject(e.target.value)} placeholder={tl('title')} aria-label={tl('title')} maxLength={500} />
           )}
-          {richNotes && item.type === 'note' ? (
+          {item.type === 'note' ? (
             <NoteEditor
               value={editBody}
               onChange={setEditBody}

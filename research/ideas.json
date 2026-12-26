@@ -3480,7 +3480,9 @@
     "title": "Board: Lock elements so a template or frame cannot be moved by accident",
     "description": "Excalidraw has Lock (Cmd+Shift+L) for selected elements (https://github.com/excalidraw/excalidraw/releases). Board has locks only for private mode and read-only views (components/board/BoardEditor.tsx), and starter templates in lib/board-templates.ts are fully movable, so someone dragging a column header during a retro breaks the layout for everyone. First scope: surface the lock action in the context menu and shortcut sheet and lock the frames of the starter templates by default.",
     "product": "board",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-24-1711-board-template-locks"
   },
   {
     "title": "Board: Export a board or a selection as SVG with the scene embedded",
@@ -4377,19 +4379,25 @@
     "title": "Inbox: Show a Home with the three emails that need you most",
     "description": "Superhuman announced Mail Home in November 2026, a starting page with the three most urgent items and the promises you made and received (https://techcrunch.com/2026/11/19/superhuman-pushes-its-go-assistant-everywhere/). Our daily brief (lib/inbox/day-digest.ts) and the assistant 'what you are behind on' exist, but there is no landing view in components/inbox/InboxApp.tsx that ranks open threads. A small team owner who opens the inbox in the morning wants three things to do first, not a list of 80. First scope: a Home card above the list with the top three threads that wait on you, ranked by VIP, age and unanswered question, with Open and Done buttons.",
     "product": "inbox",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-24-1721-lines-inbox-first-up"
   },
   {
     "title": "Inbox: Detect promises made in email and remind you when they are due",
     "description": "Superhuman Mail Home highlights promises you made to others and promises others made to you (https://techcrunch.com/2026/11/19/superhuman-pushes-its-go-assistant-everywhere/). Inbox has follow-up reminders (lib/inbox/auto-remind.ts) but only for threads without a reply, and nothing reads the text for commitments such as 'I will send it Friday'. Small teams lose deals and customers on these forgotten promises. First scope: after sending, extract at most one dated promise with the existing AI helper in lib/inbox/ai.ts, show it as a chip on the thread, and offer a reminder on that date.",
     "product": "inbox",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-25-lines-inbox-promise-cue"
   },
   {
     "title": "Inbox: Expose Inbox threads and drafts in the public API v1",
     "description": "Superhuman Mail ships an MCP to search, draft, schedule, send and triage from Claude and ChatGPT (https://blog.superhuman.com/). Our public API in app/api/v1 covers CRM, Track, Docs and others, but has no inbox folder, so a script or an agent cannot read or triage threads. First scope: GET /api/v1/inbox/threads with view and query filters, GET a thread, and POST an action (done, snooze, archive), scoped to the API key's workspace and listed in openapi.json.",
     "product": "inbox",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-25-0935-inbox-api-v1"
   },
   {
     "title": "Inbox: Add a Sent view for emails and WhatsApp messages you wrote",
@@ -4403,7 +4411,9 @@
     "title": "Inbox: Choose which address an email reply is sent from",
     "description": "Superhuman can send from any alias connected to a Gmail account (https://help.superhuman.com/). Inbox replies always go from the connected account address (lib/inbox/gmail.ts, lib/inbox/outlook-send.ts), so a founder with hello@ and sales@ aliases answers from the wrong one. First scope: read the Gmail sendAs list when the account connects, store it, and add a From select in the email composer that defaults to the address the thread was sent to.",
     "product": "inbox",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-24-2300-inbox-reply-from-alias"
   },
   {
     "title": "Link: Add language targeting to redirect rules next to country and device",
@@ -4433,6 +4443,42 @@
     "title": "Link: Offer a lite affiliate program with a referral link per partner and a payout report",
     "description": "Dub Partners gives each partner a tracked link, a dashboard and commission payouts (https://dub.co/partners). We already record clicks, leads and sales per link (lib/link-conversions.ts) but cannot say which person brought them or what we owe them. A small SaaS or shop that pays referrals by hand in a spreadsheet needs this more than a full partner portal. First scope: a partner list with one auto-created link each, a fixed percent commission per workspace, a per-partner earnings table computed from sales, and CSV export. Payouts stay manual in this first version.",
     "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Find text inside the open note with Cmd+F and next/previous",
+    "description": "Evernote's desktop and web editor has Find in note that highlights every match and steps through them (https://help.evernote.com/hc/en-us/articles/208313808-Evernote-keyboard-shortcuts). Notes has search across notes but no search inside the open note (components/notes/NoteEditorPane.tsx). On a long note a small team ends up scrolling to find one line. First scope: a find bar over the editor with a match count and Enter or Shift+Enter to move between matches.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Color-code tags and show the color in the list and sidebar",
+    "description": "Evernote lets you organize with tags and filter them in the Tags and Filters panel (https://evernote.com/en-us/whats-new). Our tags are plain text with rename and delete (app/api/notes/tags/route.ts) and no color, so every tag looks the same in the note list. A color per tag helps a small team spot status tags like #urgent at a glance. First scope: a color field on the tag, a picker in the tag menu and a dot next to the tag in the list and sidebar.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Merge two tags into one from the tag menu",
+    "description": "Evernote tag management allows renaming and reorganizing tags (https://evernote.com/en-us/whats-new). Notes can rename a tag, which is a merge only by accident when the target exists, and the flow does not say so (app/api/notes/tags/route.ts). Teams that imported from Evernote end up with near duplicates like #meeting and #meetings. First scope: a Merge into option in the tag menu with a confirmation that shows how many notes change.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Open several notes in tabs and switch between them",
+    "description": "Evernote v11 added tab-based navigation so you can keep several notes open at once (https://evernote.com/blog/115-improvements-since-v11). Notes shows one note at a time and has no open tabs (components/notes/NotesApp.tsx). Comparing or copying between two notes means going back and forth through the list. First scope: a tab strip above the editor for the notes you opened, with close buttons, Ctrl+W and the open set kept in local storage.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Show the matching passage in the list when the hit is inside the body",
+    "description": "Evernote search shows Smart Results with the matching part of each note (https://evernote.com/en-us/whats-new). Our list shows the first lines of a note as the preview (lib/notes-types.ts makeSnippet), so a note found by a word deep in the body shows text that does not mention it. First scope: when the query has free terms, build the preview from the first passage that contains a term, and keep the highlight on it.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Pick an emoji icon for a note and show it in the list",
+    "description": "Evernote and similar note apps let you give a note a visual marker so important pages are easy to find. Notes has covers for a note (components/notes/NoteEditorPane.tsx) but no emoji icon, so the list is a column of text titles. First scope: an icon picker next to the title, stored on the note, shown in the list, Cmd+K and the sidebar.",
+    "product": "notes",
     "kind": "idea"
   }
 ]

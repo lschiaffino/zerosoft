@@ -1,0 +1,19 @@
+import type { ChangelogEntry } from '../changelog';
+
+export default {
+  id: '2026-12-25-0130-crew-workspaces',
+  date: '2026-12-25',
+  title: {
+    en: 'Crew: workspaces with split panes and live terminals for your agents',
+    es: 'Crew: workspaces con paneles divididos y terminales en vivo para tus agentes',
+    pt: 'Crew: workspaces com painéis divididos e terminais ao vivo para seus agentes',
+  },
+  items: [
+    {
+      product: 'crew',
+      en: 'Crew now opens on workspaces. A workspace is a repo on its own branch, in its own cloud VM, with a terminal where you talk to Claude Code or Codex as it works: type, press Ctrl+C, paste. The list on the left groups workspaces by repo and shows which agent is working, which one is waiting for you and which one finished, in bold when something happened while you were looking at another. Split a workspace into panes and mix agent, terminal, Changes and Pull request tabs; drag a tab to the edge of a pane to split it. Each workspace keeps its own layout. Changes shows the diff against the base branch, and your notes on lines go to the agent as one message. Pull request opens the PR from your GitHub account and sends failing checks and review comments back to the agent. Ctrl+J (Cmd+J on a Mac) jumps between workspaces. The VM stops by itself after 30 minutes without use and comes back with its files. The server\'s model key never enters a workspace: it uses the workspace\'s own key from Crew settings, or you sign in with your own account in the agent\'s terminal. Tasks that run on their own are under Tasks.',
+      es: 'Crew ahora abre en los workspaces. Un workspace es un repo en su propia rama, en su propia VM en la nube, con una terminal donde le hablás a Claude Code o a Codex mientras trabaja: escribís, apretás Ctrl+C, pegás. La lista de la izquierda agrupa los workspaces por repo y muestra qué agente está trabajando, cuál te espera y cuál terminó, en negrita si pasó algo mientras mirabas otro. Dividí un workspace en paneles y mezclá pestañas de agente, terminal, Cambios y Pull request; arrastrá una pestaña al borde de un panel para dividirlo. Cada workspace guarda su propia disposición. Cambios muestra el diff contra la rama base, y tus notas en las líneas le llegan al agente en un solo mensaje. Pull request abre el PR con tu cuenta de GitHub y le manda al agente los checks en rojo y los comentarios del review. Ctrl+J (Cmd+J en Mac) salta entre workspaces. La VM se detiene sola después de 30 minutos sin uso y vuelve con sus archivos. La clave del modelo del servidor nunca entra a un workspace: usa la clave propia del workspace de los ajustes de Crew, o entrás con tu cuenta en la terminal del agente. Las tareas que corren solas están en Tareas.',
+      pt: 'O Crew agora abre nos workspaces. Um workspace é um repo no seu próprio branch, na sua própria VM na nuvem, com um terminal onde você fala com o Claude Code ou o Codex enquanto ele trabalha: digite, aperte Ctrl+C, cole. A lista à esquerda agrupa os workspaces por repo e mostra qual agente está trabalhando, qual está esperando você e qual terminou, em negrito se algo aconteceu enquanto você olhava outro. Divida um workspace em painéis e misture abas de agente, terminal, Alterações e Pull request; arraste uma aba para a borda de um painel para dividi-lo. Cada workspace guarda sua própria disposição. Alterações mostra o diff contra o branch base, e suas notas nas linhas chegam ao agente numa só mensagem. Pull request abre o PR com sua conta do GitHub e manda ao agente os checks falhando e os comentários do review. Ctrl+J (Cmd+J no Mac) pula entre workspaces. A VM para sozinha depois de 30 minutos sem uso e volta com seus arquivos. A chave do modelo do servidor nunca entra num workspace: ele usa a chave própria do workspace dos ajustes do Crew, ou você entra com sua conta no terminal do agente. As tarefas que rodam sozinhas ficam em Tarefas.',
+    },
+  ],
+} satisfies ChangelogEntry;

@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { ownWorkspace } from './helpers/own-workspace';
 import { setTheme } from './responsive-audit';
+import { switchLook } from './helpers/look';
 
 /**
  * Tareas del CRM (A3): el listado como tabla con vistas, filtros, orden y
@@ -190,7 +191,7 @@ test('la tabla de tareas se lee en los cinco aspectos, claro y oscuro', async ({
   try {
     for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
       for (const theme of ['light', 'dark'] as const) {
-        expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+        await switchLook(page, look, request);
         await setTheme(context, baseURL, theme);
         await page.goto('/en/app/crm/tasks', { waitUntil: 'networkidle' });
         await expect(page.locator('html')).toHaveAttribute('data-look', look);

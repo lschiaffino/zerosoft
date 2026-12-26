@@ -27,7 +27,8 @@
     "crmSettings": "Ajustes del CRM",
     "analytics": "Analítica",
     "meetings": "Reuniones",
-    "workspace": "Espacio de ventas"
+    "workspace": "Espacio de ventas",
+    "calls": "Llamadas"
   },
   "switcher": {
     "product": "Producto",
@@ -1645,10 +1646,10 @@
     "exportNoPermission": "Solo exportan los admins y las personas a las que un admin les dio el permiso de exportar (Ajustes › Miembros).",
     "exportJobsLink": "Exports de vistas grandes enviados por mail",
     "signatureTitle": "Firma de email",
-    "signatureDesc": "Tu firma para los emails que mandás desde un contacto, una empresa o un deal. Cada persona tiene la suya. Desde el composer podés sacarla de un email puntual.",
+    "signatureDesc": "Tu firma para los emails que mandás desde un contacto, una empresa, un deal o un ticket. Cada persona tiene la suya. Desde el composer podés sacarla de un email puntual.",
     "signatureLabel": "Tu firma",
     "signaturePlaceholder": "Tu nombre\nTu puesto, tu empresa\nTu teléfono",
-    "signatureHelp": "Texto plano. Los links quedan clicables en el email. Los emails de secuencias y de workflows no la agregan.",
+    "signatureHelp": "Negrita, cursiva y links con texto. Cada línea va pegada a la anterior. Los emails de secuencias y de workflows no la agregan.",
     "signatureTooLong": "La firma puede tener hasta {max} caracteres."
   },
   "importP": {
@@ -1918,7 +1919,9 @@
     "too_many_attachments": "Un email acepta hasta 10 archivos.",
     "attachments_too_large": "Los archivos adjuntos suman más de 15 MB.",
     "attachment_not_found": "Uno de los archivos adjuntos ya no está en este registro. Quitalo y adjuntalo de nuevo.",
-    "attachment_unavailable": "Uno de los archivos adjuntos no se pudo leer. Probá de nuevo."
+    "attachment_unavailable": "Uno de los archivos adjuntos no se pudo leer. Probá de nuevo.",
+    "too_many_contacts": "Este ticket ya tiene el máximo de contactos (50).",
+    "ticket_email_unsupported": "Los emails desde un ticket todavía no se pueden programar ni llevar adjuntos. Mandalo ahora, sin archivos."
   },
   "filters": {
     "advanced": "Filtros avanzados",
@@ -2307,7 +2310,36 @@
     "attach": "Adjuntar archivo",
     "attachHint": "Hasta 10 archivos, 15 MB en total. También quedan en los archivos del registro.",
     "removeAttachment": "Quitar {name}",
-    "scheduledFiles": "{count, plural, one {# archivo adjunto} other {# archivos adjuntos}}"
+    "scheduledFiles": "{count, plural, one {# archivo adjunto} other {# archivos adjuntos}}",
+    "bodyTooLong": "El email es demasiado largo. Acortalo para mandarlo.",
+    "attachExisting": "Adjuntar un archivo de este registro",
+    "forwardAction": "Reenviar",
+    "forward": {
+      "header": "---------- Mensaje reenviado ----------",
+      "from": "De",
+      "date": "Fecha",
+      "subject": "Asunto",
+      "to": "Para"
+    },
+    "draft": {
+      "save": "Guardar borrador",
+      "saving": "Guardando…",
+      "saved": "Borrador guardado. Va a estar acá cuando vuelvas.",
+      "restored": "Este es tu borrador guardado.",
+      "failed": "No se pudo guardar el borrador. Probá de nuevo.",
+      "discard": "Descartar borrador",
+      "restore": "Usar el borrador",
+      "offer": "Tenés un borrador guardado el {when}."
+    },
+    "insert": {
+      "button": "Insertar link",
+      "meetings": "Links de agenda",
+      "documents": "Documentos",
+      "noMeetings": "No tenés tipos de reunión activos. Creá uno en Cal.",
+      "noDocuments": "Todavía no hay documentos. Subí uno en Documentos.",
+      "failed": "No se pudo crear el link. Probá de nuevo.",
+      "loading": "Cargando…"
+    }
   },
   "products": {
     "title": "Productos",
@@ -2958,7 +2990,22 @@
         "mine": "Solo los suyos",
         "none": "Ninguno"
       },
-      "note": "Vale para contactos, empresas, deals, leads y tickets, en la app y con las API keys que crean los members. Nunca más que lo que ven. Borrar en masa sigue siendo solo para admins."
+      "note": "Vale para contactos, empresas, deals, leads y tickets, en la app y con las API keys que crean los members. Nunca más que lo que ven. Borrar en masa sigue siendo solo para admins.",
+      "objects": {
+        "title": "Por objeto",
+        "desc": "Dale a contactos, empresas, deals, leads o tickets su propio nivel para editar y borrar, como los permisos por objeto de HubSpot. La excepción de una persona sigue mandando, y nada pasa de lo que ven los members.",
+        "object": "Objeto",
+        "same": "Igual que arriba: {level}",
+        "editFor": "Nivel de edición de {object}",
+        "deleteFor": "Nivel de borrado de {object}",
+        "entity": {
+          "contact": "Contactos",
+          "company": "Empresas",
+          "deal": "Deals",
+          "lead": "Leads",
+          "ticket": "Tickets"
+        }
+      }
     },
     "people": {
       "title": "Excepciones por persona",
@@ -4057,7 +4104,8 @@
       "newPlaceholder": "Nombre del pipeline nuevo",
       "defaultName": "Soporte",
       "all": "Todos los pipelines"
-    }
+    },
+    "hiddenContacts": "{count, plural, one {Y # contacto que no podés ver.} other {Y # contactos que no podés ver.}}"
   },
   "fieldPerms": {
     "title": "Permisos por campo",
@@ -6032,7 +6080,11 @@
       "allMeetings": "Todas las reuniones",
       "allTickets": "Todos los tickets",
       "myOpenTickets": "Mis tickets abiertos",
-      "openTickets": "Tickets abiertos"
+      "openTickets": "Tickets abiertos",
+      "allCalls": "Todas las llamadas",
+      "myCalls": "Mis llamadas",
+      "callsToday": "Hoy",
+      "callsThisWeek": "Esta semana"
     },
     "columns": {
       "button": "Editar columnas",
@@ -6060,7 +6112,8 @@
         "deals": "Deals",
         "tasks": "Tareas",
         "meetings": "Reuniones",
-        "tickets": "Tickets"
+        "tickets": "Tickets",
+        "calls": "Llamadas"
       },
       "you": "Vos",
       "formerMember": "Ex miembro",
@@ -6127,7 +6180,10 @@
     "tasksCreated": "{count, plural, one {Se creó # tarea.} other {Se crearon # tareas.}}",
     "tasksFailed": "{count, plural, one {Se salteó # registro.} other {Se saltearon # registros.}}",
     "addedToListCompanies": "{count, plural, one {# empresa agregada a la lista.} other {# empresas agregadas a la lista.}}",
-    "addedToListDeals": "{count, plural, one {# deal agregado a la lista.} other {# deals agregados a la lista.}}"
+    "addedToListDeals": "{count, plural, one {# deal agregado a la lista.} other {# deals agregados a la lista.}}",
+    "addedToListTickets": "{count, plural, one {# ticket agregado a la lista.} other {# tickets agregados a la lista.}}",
+    "addedToListLeads": "{count, plural, one {# lead agregado a la lista.} other {# leads agregados a la lista.}}",
+    "selectAllShown": "{count, plural, one {Elegir el registro} other {Elegir los # que se ven}}"
   },
   "propSearch": {
     "placeholder": "Buscar propiedades",
@@ -7260,7 +7316,8 @@
       "tickets": "Tickets",
       "meetings": "Reuniones",
       "leads": "Leads",
-      "object": "Objeto propio"
+      "object": "Objeto propio",
+      "calls": "Llamadas"
     },
     "mail": {
       "readySubject": "Tu export del CRM está listo",
@@ -7320,7 +7377,8 @@
       "quotes": "cotizaciones",
       "meetings": "reuniones",
       "object": "registros de un objeto propio",
-      "records": "registros"
+      "records": "registros",
+      "calls": "llamadas"
     },
     "action": {
       "export_file": "Exportó {what}",
@@ -7644,5 +7702,65 @@
   "recordAccess": {
     "readOnlyNote": "Ves este registro pero no lo podés editar",
     "bulkSkipped": "{count, plural, one {# registro quedó como estaba: no lo podés editar.} other {# registros quedaron como estaban: no los podés editar.}}"
+  },
+  "callsIndex": {
+    "title": "Llamadas",
+    "range": {
+      "all": "Todas las fechas",
+      "today": "Hoy",
+      "week": "Esta semana",
+      "month": "Este mes"
+    },
+    "filterRange": "Fecha",
+    "searchPlaceholder": "Buscar llamadas, contactos, teléfonos o empresas",
+    "filterOwner": "Responsable",
+    "ownerMe": "Yo",
+    "ownerUnassigned": "Sin responsable",
+    "filterOutcome": "Resultado",
+    "outcomeNone": "Sin resultado",
+    "outcomeLabel": "Resultado de la llamada",
+    "filterDirection": "Dirección",
+    "direction": {
+      "inbound": "Entrante",
+      "outbound": "Saliente"
+    },
+    "filterChannel": "Canal",
+    "channel": {
+      "phone": "Llamadas",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "linkedin": "Mensajes de LinkedIn",
+      "postal": "Correo postal",
+      "any": "Todos los canales"
+    },
+    "table": {
+      "title": "Llamada",
+      "start": "Fecha",
+      "duration": "Duración",
+      "direction": "Dirección",
+      "outcome": "Resultado",
+      "record": "Asociada a",
+      "owner": "Responsable",
+      "company": "Empresa",
+      "deal": "Deal",
+      "channel": "Canal",
+      "created": "Registrada el"
+    },
+    "duration": "{min} min",
+    "empty": {
+      "all": "Todavía no hay llamadas",
+      "today": "No hay llamadas hoy",
+      "week": "No hay llamadas esta semana",
+      "month": "No hay llamadas este mes"
+    },
+    "emptyBody": "Acá aparecen las llamadas registradas en un contacto, una empresa o un deal, y las hechas desde el navegador.",
+    "emptyFiltered": "Ninguna llamada coincide con estos filtros",
+    "emptyFilteredBody": "Cambiá los filtros o limpialos para ver todas las llamadas.",
+    "goContacts": "Ir a contactos",
+    "selectCall": "Elegir llamada",
+    "bulkLabel": "Llamadas elegidas",
+    "bulkSelected": "{count, plural, one {# llamada elegida} other {# llamadas elegidas}}",
+    "bulkConfirmDelete": "{count, plural, one {¿Borrar # llamada?} other {¿Borrar # llamadas?}}",
+    "bulkExport": "Exportar"
   }
 }

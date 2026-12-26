@@ -404,8 +404,12 @@ function ticketWhere(workspaceId: string, f: TicketFilter): { where: string; arg
   // Filtrar por un asociado que la persona no ve no trae nada (no confirma el vínculo).
   if (f.contactId) {
     const fc = scopeAnd('fc', f.ownerScope);
-    where.push(`t.contact_id = ? AND EXISTS (SELECT 1 FROM crm_contacts fc WHERE fc.id = t.contact_id AND fc.user_id = t.user_id${fc.sql})`);
-    args.push(f.contactId, ...fc.args);
+    // El contacto principal del ticket o uno de los demás asociados (crm_ticket_contacts).
+    where.push(
+      `(t.contact_id = ? OR EXISTS (SELECT 1 FROM crm_ticket_contacts xtc WHERE xtc.ticket_id = t.id AND xtc.contact_id = ? AND xtc.user_id = t.user_id))
+       AND EXISTS (SELECT 1 FROM crm_contacts fc WHERE fc.id = ? AND fc.user_id = t.user_id${fc.sql})`,
+    );
+    args.push(f.contactId, f.contactId, f.contactId, ...fc.args);
   }
   if (f.companyId) {
     const fco = scopeAnd('fco', f.ownerScope);

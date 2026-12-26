@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import type { EmailThreadView } from '@/lib/crm-email';
 import { parseDbUtc } from '@/lib/utils';
 import { formatBytes } from './FilesPanel';
+import { RichNoteBody } from './RichNote';
 
 function when(iso: string, locale: string): string {
   const d = parseDbUtc(iso);
@@ -35,10 +36,13 @@ export default function EmailThread({
   thread,
   locale,
   onReply,
+  onForward,
 }: {
   thread: EmailThreadView;
   locale: string;
   onReply?: (thread: EmailThreadView) => void;
+  /** Reenviar el último mensaje del hilo a otra persona (un email nuevo). */
+  onForward?: (thread: EmailThreadView) => void;
 }) {
   const t = useTranslations('crm');
   const [open, setOpen] = useState(false);
@@ -81,7 +85,12 @@ export default function EmailThread({
                 )}
               </p>
             )}
-            <p className={`em-body${open ? '' : short ? ' em-body-short' : ' clamp'}`}>{open || short ? m.body : m.snippet || m.body}</p>
+            {m.bodyMd && (open || short) ? (
+              // Mandado con formato desde el composer: se lee con su negrita, sus listas y sus links.
+              <RichNoteBody body={m.bodyMd} format="md" people={[]} className="em-body em-body-rich" testId="email-body-rich" />
+            ) : (
+              <p className={`em-body${open ? '' : short ? ' em-body-short' : ' clamp'}`}>{open || short ? m.body : m.snippet || m.body}</p>
+            )}
             {m.files && m.files.length > 0 && (
               <ul className="file-list em-files" aria-label={t('email.attachments')} data-testid="email-attachments">
                 {m.files.map((f) => (
@@ -123,6 +132,11 @@ export default function EmailThread({
         {onReply && (
           <button type="button" className="link-btn" onClick={() => onReply(thread)}>
             {t('email.reply')}
+          </button>
+        )}
+        {onForward && (
+          <button type="button" className="link-btn" onClick={() => onForward(thread)} data-testid="email-forward">
+            {t('email.forwardAction')}
           </button>
         )}
       </div>

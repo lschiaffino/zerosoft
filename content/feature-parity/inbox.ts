@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-24',
+  lastReviewed: '2026-12-25',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -66,9 +66,9 @@ const parity: ProductParity = {
     row('whatsapp', 'channels', ['Personal WhatsApp by QR', 'WhatsApp personal por QR', 'WhatsApp pessoal por QR'], 'partial', {
       competitorHas: false,
       detail: [
-        'Linked like WhatsApp Web on our WhatsApp server: text, photos, audio, documents of any type, groups, delivery ticks and recent history. With chats in the list, the empty pane asks you to pick one even while WhatsApp is linking or disconnected, like Lines and WhatsApp Web. Tested with the fake provider and in use with a real account',
-        'Vinculado como WhatsApp Web en nuestro servidor de WhatsApp: texto, fotos, audios, documentos de cualquier tipo, grupos, tildes de entrega e historial reciente. Con chats en la lista, el panel vacío pide elegir uno aunque el WhatsApp se esté vinculando o esté desconectado, como Lines y WhatsApp Web. Probado con el proveedor falso y en uso con una cuenta real',
-        'Vinculado como o WhatsApp Web no nosso servidor de WhatsApp: texto, fotos, áudios, documentos de qualquer tipo, grupos, confirmações de entrega e histórico recente. Com conversas na lista, o painel vazio pede para escolher uma mesmo com o WhatsApp vinculando ou desconectado, como no Lines e no WhatsApp Web. Testado com o provedor falso e em uso com uma conta real',
+        'Linked like WhatsApp Web on our WhatsApp server: text, photos, audio, documents of any type, groups, delivery ticks and recent history. With chats in the list, the empty pane asks you to pick one even while WhatsApp is linking or disconnected, like Lines and WhatsApp Web. Tested with the fake provider and in use with a real account. Emoji-only messages (one to three) show large and without a bubble, as on WhatsApp: one emoji largest, then two, then three, with flags and joined emojis counted as one.',
+        'Vinculado como WhatsApp Web en nuestro servidor de WhatsApp: texto, fotos, audios, documentos de cualquier tipo, grupos, tildes de entrega e historial reciente. Con chats en la lista, el panel vacío pide elegir uno aunque el WhatsApp se esté vinculando o esté desconectado, como Lines y WhatsApp Web. Probado con el proveedor falso y en uso con una cuenta real. Los mensajes de solo emojis (uno a tres) se ven grandes y sin burbuja, como en WhatsApp: un emoji el más grande, después dos, después tres, con banderas y emojis unidos contados como uno.',
+        'Vinculado como o WhatsApp Web no nosso servidor de WhatsApp: texto, fotos, áudios, documentos de qualquer tipo, grupos, confirmações de entrega e histórico recente. Com conversas na lista, o painel vazio pede para escolher uma mesmo com o WhatsApp vinculando ou desconectado, como no Lines e no WhatsApp Web. Testado com o provedor falso e em uso com uma conta real. As mensagens só com emojis (um a três) aparecem grandes e sem balão, como no WhatsApp: um emoji o maior, depois dois, depois três, com bandeiras e emojis unidos contados como um.',
       ],
     }),
     row('wa-pairing-code', 'channels', ['Link a number with a code instead of the QR', 'Vincular un número con un código en vez del QR', 'Conectar um número com um código em vez do QR'], 'partial', {
@@ -95,6 +95,13 @@ const parity: ProductParity = {
         'H with options that fit the moment (tomorrow morning, this weekend…) or a day and time from a calendar. The chat waits in Archived (on the phone too) and comes back when the time is up. A new message brings it back early',
         'H con opciones según el momento (mañana a la mañana, este fin de semana…) o un día y hora del calendario. El chat espera en Archivados (también en el teléfono) y vuelve a la hora. Un mensaje nuevo lo trae antes',
         'H com opções conforme o momento (amanhã de manhã, neste fim de semana…) ou um dia e hora do calendário. A conversa espera em Arquivadas (no celular também) e volta na hora. Uma mensagem nova traz de volta antes',
+      ],
+    }),
+    row('first-up', 'triage', ['First up: the three threads waiting on you most', 'Lo primero: los tres hilos que más te esperan', 'Primeiro: as três conversas que mais esperam por você'], 'have', {
+      detail: [
+        'Like Superhuman Mail Home, in the right pane when nothing is open: from To reply, the three emails and chats that waited longest, with VIPs and questions ahead. Done takes one out with Undo, and clicking one opens it. Not on the phone, where only the list shows',
+        'Como el Home de Superhuman Mail, en el panel de la derecha cuando no hay nada abierto: de Por responder, los tres correos y chats que más esperan, con los VIP y las preguntas adelante. Hecho saca uno con Deshacer y tocar uno lo abre. En el teléfono no está, ahí se ve solo la lista',
+        'Como o Home do Superhuman Mail, no painel da direita quando nada está aberto: de Para responder, os três e-mails e conversas que mais esperam, com os VIP e as perguntas na frente. Feito tira uma com Desfazer e tocar numa a abre. No celular não aparece, ali só se vê a lista',
       ],
     }),
     row('follow-up', 'triage', ['Remind me if there is no reply', 'Recordame si no contesta', 'Lembrar se não responder'], 'have', {
@@ -252,6 +259,13 @@ const parity: ProductParity = {
         'Liga-se por conta de e-mail em Configurações, com a sua mensagem e, se quiser, primeiro e último dia. Responde uma vez na conversa a cada pessoa que escreve, e de novo só 4 dias depois; nunca a newsletters, e-mails automáticos (Auto-Submitted, Precedence bulk), endereços no-reply, remetentes bloqueados, spam ou ao seu próprio endereço. A resposta vai só para quem escreveu, marcada como automática, e o e-mail continua em Para responder. Um aviso acima da lista diz que está ligada, com Desligar. Testado com a conta de Gmail de teste',
       ],
     }),
+    row('promise-reminder', 'writing', ['Promises you made, with a reminder', 'Lo que prometiste, con recordatorio', 'O que você prometeu, com lembrete'], 'partial', {
+      detail: [
+        'When the last message you sent in an email or WhatsApp thread promises something for a date ("I will send it tomorrow", "te confirmo el viernes"), a card above the field shows the sentence and Remind me, which sets the thread reminder for that day (it comes back if there is no reply). When the last message is theirs and promises something to you ("I will send it tomorrow"), the card says They promised and the reminder goes at 5 PM that day, to check it arrived; it clears itself if they write first. Not for newsletters or automated emails. Rule-based in English, Spanish and Portuguese, in the browser; no AI yet. Same card in Lines',
+        'Cuando el último mensaje que mandaste en un hilo de correo o de WhatsApp promete algo para una fecha ("mañana te paso los planos", "I will send it on Friday"), una tarjeta arriba del campo muestra la frase y Recordarme, que deja el recordatorio del hilo para ese día (vuelve si no hubo respuesta). Cuando el último mensaje es de la otra persona y te promete algo ("mañana te paso los planos"), la tarjeta dice Te prometió y el recordatorio va a las 17 de ese día, para ver si llegó; se va solo si escribe antes. No en boletines ni correos automáticos. Por reglas en español, inglés y portugués, en el navegador; todavía sin IA. La misma tarjeta en Lines',
+        'Quando a última mensagem que você enviou em uma conversa de email ou de WhatsApp promete algo para uma data ("amanhã te mando", "I will send it on Friday"), um cartão acima do campo mostra a frase e Lembrar, que deixa o lembrete da conversa para esse dia (ela volta se não houver resposta). Quando a última mensagem é da outra pessoa e promete algo a você ("amanhã te mando"), o cartão diz Prometeram a você e o lembrete vai às 17h desse dia, para ver se chegou; some sozinho se ela escrever antes. Não em newsletters nem e-mails automáticos. Por regras em português, espanhol e inglês, no navegador; ainda sem IA. O mesmo cartão no Lines',
+      ],
+    }),
     row('wa-auto-messages', 'writing', ['WhatsApp greeting and away messages', 'Mensajes de bienvenida y ausencia en WhatsApp', 'Mensagens de saudação e ausência no WhatsApp'], 'have', {
       competitorHas: true,
       detail: [
@@ -321,6 +335,13 @@ const parity: ProductParity = {
         'The Bcc menu above the reply field lists everyone the reply goes to. Pick the person who made the introduction: they leave To and Cc, get the reply as a hidden copy, and "(Moving Ana to Bcc)" goes at the top of the text (Nobody undoes it). The sent email shows who was in Bcc. With Gmail and Outlook. Scheduling the reply (Later) keeps who is in Bcc, and the scheduled list shows it. Tested with the test Gmail and a mocked Microsoft Graph',
         'El menú Cco sobre el campo de respuesta lista a todos los que reciben la respuesta. Elegís a quien hizo la presentación: sale de Para y Cc, recibe la respuesta como copia oculta, y arriba del texto va "(Paso a Ana a Cco)" (Nadie lo deshace). El correo enviado muestra quién fue en Cco. Con Gmail y Outlook. Programar la respuesta (Más tarde) conserva quién va en Cco, y la lista de programados lo muestra. Probado con el Gmail de prueba y Microsoft Graph simulado',
         'O menu Cco acima do campo de resposta lista todos que recebem a resposta. Escolha quem fez a apresentação: sai de Para e Cc, recebe a resposta como cópia oculta, e "(Passando Ana para Cco)" vai no topo do texto (Ninguém desfaz). O e-mail enviado mostra quem foi em Cco. Com Gmail e Outlook. Agendar a resposta (Mais tarde) mantém quem vai em Cco, e a lista de agendados mostra isso. Testado com o Gmail de teste e o Microsoft Graph simulado',
+      ],
+    }),
+    row('reply-from-alias', 'writing', ['Reply from a send-as alias', 'Responder desde un alias "Enviar como"', 'Responder de um alias "Enviar como"'], 'have', {
+      detail: [
+        "A Gmail account with send-as aliases (read when it connects and once a day) shows a From menu above the reply field, like Superhuman. It starts on the address the last email came to (or the one your last reply went out from) and lists the verified aliases with their names. The reply goes out from the one you pick, your own addresses never get the reply, scheduling it (Later) keeps the address and the scheduled list shows it, and the sent email shows which address it came from. An address that is not one of the account's is refused. Outlook replies go from the account address. Tested with the test Gmail account",
+        'Una cuenta de Gmail con alias "Enviar como" (se leen al conectarla y una vez por día) muestra un menú De sobre el campo de respuesta, como Superhuman. Arranca en la dirección a la que llegó el último correo (o desde la que salió tu última respuesta) y lista los alias verificados con sus nombres. La respuesta sale desde el que elijas, tus propias direcciones nunca la reciben, programarla (Más tarde) conserva la dirección y la lista de programados la muestra, y el correo enviado muestra desde qué dirección salió. Una dirección que no es de la cuenta se rechaza. Las respuestas de Outlook salen desde la dirección de la cuenta. Probado con el Gmail de prueba',
+        'Uma conta do Gmail com aliases "Enviar como" (lidos ao conectar e uma vez por dia) mostra um menu De acima do campo de resposta, como o Superhuman. Ele começa no endereço para o qual chegou o último e-mail (ou do qual saiu sua última resposta) e lista os aliases verificados com seus nomes. A resposta sai do que você escolher, seus próprios endereços nunca a recebem, agendá-la (Mais tarde) mantém o endereço e a lista de agendados o mostra, e o e-mail enviado mostra de qual endereço saiu. Um endereço que não é da conta é recusado. As respostas do Outlook saem do endereço da conta. Testado com o Gmail de teste',
       ],
     }),
     row('forward', 'writing', ['Forward an email', 'Reenviar un correo', 'Encaminhar um e-mail'], 'have', {
@@ -396,6 +417,13 @@ const parity: ProductParity = {
         'Received and sent per day by channel (WhatsApp, email, groups), your first response time, chats to reply and waiting, done and archived, when messages arrive. Only you see it',
         'Recibidos y enviados por día y canal (WhatsApp, email, grupos), tu tiempo de primera respuesta, chats por responder y esperando, hechos y archivados, cuándo llegan los mensajes. Solo lo ves vos',
         'Recebidas e enviadas por dia e canal (WhatsApp, email, grupos), seu tempo de primeira resposta, conversas para responder e aguardando, feitas e arquivadas, quando as mensagens chegam. Só você vê',
+      ],
+    }),
+    row('public-api', 'platform', ['Public API for threads', 'API pública de los hilos', 'API pública das conversas'], 'partial', {
+      detail: [
+        'With an API key (scopes inbox:read and inbox:write): list threads and chats by view, folder, account or search, read one with its messages, and mark it done, read, pinned, archived or snoozed. Only the inbox of the person who created the key. Not yet: sending or drafting replies, and the MCP sign-in connection',
+        'Con una API key (scopes inbox:read e inbox:write): listar hilos y chats por vista, carpeta, cuenta o búsqueda, leer uno con sus mensajes, y marcarlo hecho, leído, fijado, archivado o pospuesto. Solo la bandeja de quien creó la key. Todavía no: mandar o redactar respuestas, ni la conexión por inicio de sesión de MCP',
+        'Com uma chave de API (escopos inbox:read e inbox:write): listar conversas por visão, pasta, conta ou busca, ler uma com as mensagens, e marcá-la como feita, lida, fixada, arquivada ou adiada. Só a caixa de quem criou a chave. Ainda não: enviar ou redigir respostas, nem a conexão pelo login do MCP',
       ],
     }),
     row('scheduled-exports', 'platform', ['Export chats and messages, also on a schedule', 'Exportar chats y mensajes, también programado', 'Exportar conversas e mensagens, também agendado'], 'have', {
