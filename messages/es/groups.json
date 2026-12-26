@@ -722,6 +722,7 @@
       "numbers": "Números",
       "labels": "Etiquetas",
       "quick": "Respuestas rápidas",
+      "catalog": "Catálogo",
       "properties": "Propiedades",
       "tickets": "Tickets y SLA",
       "api": "API y MCP",
@@ -1942,6 +1943,7 @@
     "action": "Ir a la bandeja"
   },
   "wa": {
+    "catalog": {"title": "Catálogo", "attach": "Catálogo", "introLines": "Productos para mandar en un chat, como el catálogo de WhatsApp Business: en un chat, Adjuntar › Catálogo manda la foto con el nombre, el precio, la descripción y el link. Todo el equipo comparte este catálogo.", "introInbox": "Productos para mandar en un chat, como el catálogo de WhatsApp Business: en un chat, Adjuntar › Catálogo manda la foto con el nombre, el precio, la descripción y el link. Este catálogo lo ves solo vos.", "add": "Agregar producto", "newTitle": "Producto nuevo", "editTitle": "Editar producto", "edit": "Editar", "editLabel": "Editar {name}", "delete": "Borrar", "deleteLabel": "Borrar {name}", "deleteTitle": "Borrar producto", "deleteBody": "{name} sale del catálogo. Los mensajes ya mandados quedan como están.", "name": "Nombre", "price": "Precio", "pricePlaceholder": "$ 25", "description": "Descripción", "link": "Link", "linkPlaceholder": "ejemplo.com/producto", "photo": "Foto", "photoAdd": "Agregar una foto", "photoHelp": "Una imagen de hasta 4 MB. Sale con el nombre, el precio y el link como pie.", "save": "Guardar", "cancel": "Cancelar", "retry": "Probar de nuevo", "loading": "Cargando el catálogo", "empty": "Todavía no hay productos. Sumá los que más mandás.", "loadError": "No se pudo cargar el catálogo.", "photoError": "No se pudo adjuntar la foto del producto. Probá de nuevo.", "pickTitle": "Mandar un producto", "search": "Buscar productos", "noResults": "Ningún producto coincide con esa búsqueda.", "pickEmpty": "El catálogo está vacío. Sumá productos desde Editar catálogo.", "manage": "Editar catálogo", "errors": {"invalid_input": "El producto necesita un nombre.", "invalid_url": "Revisá el link: tiene que ser una dirección web.", "too_many": "El catálogo está lleno (500 productos). Borrá algunos primero.", "not_image": "La foto tiene que ser una imagen.", "file_too_large": "La foto pesa más de 4 MB.", "not_found": "Ese producto ya no existe.", "conflict": "El producto cambió mientras tanto. Probá de nuevo.", "generic": "Algo salió mal. Probá de nuevo."}},
     "firstUp": {
       "title": "Lo primero",
       "subtitle": "Los tres chats que más te esperan: primero los que esperan hace más, con los VIP y las preguntas adelante.",
@@ -3304,6 +3306,7 @@
     }
   },
   "slash": {
+    "catalog": {"name": "catálogo", "desc": "Mandar un producto del catálogo", "keys": "productos producto precio tienda"},
     "availability": {
       "name": "disponibilidad",
       "desc": "Compartir los horarios en que estás libre",

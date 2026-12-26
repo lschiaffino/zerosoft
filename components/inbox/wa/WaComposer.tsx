@@ -45,6 +45,8 @@ import { signBody, signatureOf } from '@/lib/chat-display';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import InstantReplies from '../InstantReplies';
 import { fetchSavedMedia } from '@/lib/saved-reply-media-client';
+import CatalogPicker from '@/components/groups/wa/CatalogPicker';
+import { catalogCaption, catalogPhotoUrl, type CatalogProductDto } from '@/components/groups/wa/catalog-client';
 import { SavedMediaTag } from '@/components/ui/SavedMediaField';
 
 /**
@@ -72,8 +74,11 @@ const WaComposer = forwardRef<
     above?: ReactNode;
     editing: MessageDto | null;
     replyToId: string | null;
-    /** Adjuntar (lo agrega la conversación cuando hay envío de archivos). Recibe lo que el composer suma a ese menú. */
-    attach?: (extra: MenuItem[]) => ReactNode;
+    /**
+     * Adjuntar (lo agrega la conversación cuando hay envío de archivos). Recibe lo que el composer suma a ese menú y
+     * `openCatalog` (Adjuntar › Catálogo, que el composer resuelve: la foto a la bandeja o el texto al campo).
+     */
+    attach?: (extra: MenuItem[], tools: { openCatalog?: () => void }) => ReactNode;
     onCancelBanner: () => void;
     onSent: (messages: MessageDto[]) => void;
     /** "Responder desde": el chat de otra cuenta por el que sale (vacío: este). */
@@ -107,6 +112,7 @@ const WaComposer = forwardRef<
   // Un composer por chat (WaConversation lo monta con key): abre con el borrador más nuevo, el local o el del servidor.
   const [text, setText] = useState(() => initialDraft('inbox', thread.id, thread.draft));
   const [caret, setCaret] = useState(0);
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const tc = useTranslations('common.aiCompose');
   const ts = useTranslations('common.slash');
   const [busy, setBusy] = useState<'' | 'send'>('');
@@ -431,7 +437,7 @@ const WaComposer = forwardRef<
 
   // Comandos con "/": las acciones del chat (las pasa la conversación), las del campo, los snippets y la AI.
   // Con el menú abierto no se muestran las menciones, los snippets de ";" ni los emojis de ":".
-  const fieldCommands = useInboxComposerCommands({ onLater: () => busy === '' && later(), openEmoji: () => setEmoji(true), dictate, availability: () => setAvailOpen(true) });
+  const fieldCommands = useInboxComposerCommands({ onLater: () => busy === '' && later(), openEmoji: () => setEmoji(true), dictate, availability: () => setAvailOpen(true), catalog: attach && onPasteFiles ? () => setCatalogOpen(true) : undefined });
   const aiCommands = useAiSlashCommands(ai);
   const slash = useSlashMenu({
     text,
@@ -462,6 +468,29 @@ const WaComposer = forwardRef<
         if (caption) setText('');
       },
       () => onError('snippet_media'),
+    );
+  };
+
+  /**
+   * Adjuntar › Catálogo (como WhatsApp Business): la foto del producto va a la vista previa de adjuntos con el nombre,
+   * el precio, la descripción y el link como pie; sin foto, ese texto va al campo. Se revisa y se manda como siempre.
+   */
+  const sendProduct = (p: CatalogProductDto) => {
+    setCatalogOpen(false);
+    const caption = catalogCaption(p);
+    if (!p.media || !onPasteFiles) {
+      const next = text.trim() ? `${text.replace(/\s+$/, '')}\n${caption}` : caption;
+      setText(next);
+      setCaret(next.length);
+      requestAnimationFrame(() => {
+        area.current?.focus();
+        area.current?.setSelectionRange(next.length, next.length);
+      });
+      return;
+    }
+    void fetchSavedMedia(catalogPhotoUrl('/api/inbox/catalog', p), p.media).then(
+      (file) => onPasteFiles([file], caption),
+      () => onError('catalog_photo'),
     );
   };
 
@@ -641,7 +670,7 @@ const WaComposer = forwardRef<
             />
           )}
         </span>
-        {attach ? attach(toolItems) : <MessageMenu label={w('moreTools')} items={toolItems} trigger={<Plus size={24} />} className="wa-icon-btn wa-attach" align="left" />}
+        {attach ? attach(toolItems, { openCatalog: editing ? undefined : () => setCatalogOpen(true) }) : <MessageMenu label={w('moreTools')} items={toolItems} trigger={<Plus size={24} />} className="wa-icon-btn wa-attach" align="left" />}
         <label className="sr-only" htmlFor={`ib-compose-${thread.id}`}>
           {t('label')}
         </label>
@@ -796,6 +825,16 @@ const WaComposer = forwardRef<
           </button>
         )}
       </div>
+      <CatalogPicker
+        open={catalogOpen}
+        api="/api/inbox/catalog"
+        manageHref="/app/inbox/settings#catalog"
+        onClose={() => {
+          setCatalogOpen(false);
+          requestAnimationFrame(() => area.current?.focus());
+        }}
+        onPick={sendProduct}
+      />
       <AvailabilityDialog
         open={availOpen}
         onClose={() => {

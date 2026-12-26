@@ -1749,7 +1749,7 @@ const WaConversation = forwardRef<
           }
           editing={editing}
           replyToId={replyTo?.id ?? null}
-          attach={(extra) => (
+          attach={(extra, tools) => (
             <AttachButton
               ref={attachRef}
               onFiles={tray.add}
@@ -1758,6 +1758,7 @@ const WaConversation = forwardRef<
               onPoll={() => setPollOpen(true)}
               onEvent={() => setEventOpen(true)}
               onNewSticker={(f) => void newSticker(f)}
+              onCatalog={tools.openCatalog}
               extra={extra}
             />
           )}

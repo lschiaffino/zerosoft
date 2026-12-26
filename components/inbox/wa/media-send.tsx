@@ -250,6 +250,8 @@ export const AttachButton = forwardRef<
     onPoll?: () => void;
     onEvent?: () => void;
     onNewSticker?: (file: File) => void;
+    /** Catálogo de productos (como WhatsApp Business). */
+    onCatalog?: () => void;
     /** Lo que el composer suma al menú (escribir con AI, dictar, snippets). */
     extra?: MenuItem[];
   }

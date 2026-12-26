@@ -79,12 +79,14 @@ export function useInboxThreadCommands(ctx: {
 }
 
 /** Comandos "/" del campo de Inbox: enviar más tarde, emojis, dictar y compartir disponibilidad (los botones del propio campo). */
-export function useInboxComposerCommands(ctx: { onLater?: () => void; openEmoji?: () => void; dictate: () => void; availability?: () => void }): SlashCommand[] {
+export function useInboxComposerCommands(ctx: { onLater?: () => void; openEmoji?: () => void; dictate: () => void; availability?: () => void; catalog?: () => void }): SlashCommand[] {
   const { make } = useAdd();
   const out: SlashCommand[] = [];
   if (ctx.onLater) out.push(make('later', ctx.onLater, { shortcut: '⌘⇧Enter', aliases: ['schedule'], icon: <ClockIcon size={18} /> }));
   if (ctx.openEmoji) out.push(make('emoji', ctx.openEmoji, { icon: <Smiley size={18} /> }));
   out.push(make('dictate', ctx.dictate, { aliases: ['voice'], icon: <Mic size={18} /> }));
   if (ctx.availability) out.push(make('availability', ctx.availability, { aliases: ['free', 'times', 'slots'], icon: <CalendarCheck size={18} /> }));
+  // Catálogo de productos (como WhatsApp Business): abre el selector con búsqueda.
+  if (ctx.catalog) out.push(make('catalog', ctx.catalog, { aliases: ['products', 'product'], icon: <DocIcon size={18} /> }));
   return out;
 }

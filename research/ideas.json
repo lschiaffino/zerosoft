@@ -4496,7 +4496,9 @@
     "title": "Lines: Product catalog to send in a chat, like WhatsApp Business",
     "description": "WhatsApp Business lets a business keep a catalog of products (photo, price, description, link) and send one from the chat as a card (https://faq.whatsapp.com/ , \"About catalogs\"). Lines has quick replies with saved media, but a sales team that answers \"how much is X?\" all day has no list of products to pick from. First scope: a catalog in Lines settings (name, price, photo, description, link), a Catalog option in the attach menu of Lines and Inbox that sends the photo with the name, price and link as the caption, and the products searchable from /.",
     "product": "groups",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-26-2003-wa-catalog"
   },
   {
     "title": "People: Add a training log with due and expiry dates",

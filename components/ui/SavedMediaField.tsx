@@ -23,11 +23,19 @@ export default function SavedMediaField({
   onChange,
   onError,
   testId = 'saved-media',
+  accept,
+  addLabel,
+  help,
 }: {
   value: SavedMediaValue;
   onChange: (next: SavedMediaValue) => void;
   onError: (message: string) => void;
   testId?: string;
+  /** Qué archivos ofrece el selector (el catálogo: solo fotos). */
+  accept?: string;
+  /** El botón y la ayuda, si no son los de una respuesta guardada. */
+  addLabel?: string;
+  help?: string;
 }) {
   const t = useTranslations('common.savedMedia');
   const locale = useLocale();
@@ -48,6 +56,7 @@ export default function SavedMediaField({
         ref={input}
         type="file"
         hidden
+        accept={accept}
         aria-hidden="true"
         tabIndex={-1}
         data-testid={`${testId}-input`}
@@ -76,11 +85,11 @@ export default function SavedMediaField({
         </div>
       ) : (
         <button type="button" className="btn btn-secondary btn-sm saved-media-add" onClick={() => input.current?.click()} aria-describedby={helpId} data-testid={`${testId}-add`}>
-          {t('attach')}
+          {addLabel ?? t('attach')}
         </button>
       )}
       <span className="ui-help" id={helpId}>
-        {t('help')}
+        {help ?? t('help')}
       </span>
     </div>
   );

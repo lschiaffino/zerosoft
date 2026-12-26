@@ -909,6 +909,7 @@
     "count": "{n, plural, one {# mensagem} other {# mensagens}}"
   },
   "slash": {
+    "catalog": {"name": "catálogo", "desc": "Enviar um produto do catálogo", "keys": "produtos produto preço loja"},
     "trash": {
       "name": "lixeira",
       "desc": "Mover este e-mail para a lixeira",

@@ -38,6 +38,8 @@ import { linesCompose, linesQuickReplies } from './ai-compose';
 import LinesInstantReplies from './LinesInstantReplies';
 import { useSlashMenu } from '@/components/ui/useSlashMenu';
 import { fetchSavedMedia } from '@/lib/saved-reply-media-client';
+import CatalogPicker from './wa/CatalogPicker';
+import { catalogCaption, catalogPhotoUrl, type CatalogProductDto } from './wa/catalog-client';
 import { SlashIcon } from '@/components/ui/SlashMenu';
 import { useLinesSlashCommands } from './slash-commands';
 import { useChatCommands } from '@/components/ui/useChatCommands';
@@ -283,6 +285,7 @@ export default function ChatThread(props: ThreadProps) {
   const { refresh } = inbox;
   const [toast, showToast] = useToast();
   const tsm = useTranslations('common.savedMedia');
+  const tcat = useTranslations('groups.wa.catalog');
   const router = useRouter();
   // Otro chat: en la bandeja, sin pedir la página (InboxShell); fuera de ella, la navegación de siempre.
   const openChat = (id: string) => (inbox.openChat ? inbox.openChat(id) : router.push(`/app/lines/inbox/${id}${window.location.search}`));
@@ -409,6 +412,7 @@ export default function ChatThread(props: ThreadProps) {
   const [later, setLater] = useState(false);
   const whenLabels = useWhenLabels();
   const [pollOpen, setPollOpen] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const [eventOpen, setEventOpen] = useState(false);
   const [availOpen, setAvailOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
@@ -1081,6 +1085,7 @@ export default function ChatThread(props: ThreadProps) {
     openPoll: () => setPollOpen(true),
     openAvailability: () => setAvailOpen(true),
     openContact: () => setContactOpen(true),
+    openCatalog: props.sample ? undefined : () => setCatalogOpen(true),
     openEmoji: () => setEmojiOpen(true),
     toggleMute: () => void toggleMute(),
     toggleUnread: () => void toggleUnread(),
@@ -1121,6 +1126,27 @@ export default function ChatThread(props: ThreadProps) {
         if (caption) setText('');
       },
       () => showToast(tsm('loadError'), true),
+    );
+  }
+
+  /**
+   * Adjuntar › Catálogo (como WhatsApp Business): la foto del producto entra en la bandeja con el nombre, el precio, la
+   * descripción y el link como pie; sin foto, ese texto va al campo. Se revisa y se manda como cualquier adjunto.
+   */
+  function sendProduct(p: CatalogProductDto) {
+    setCatalogOpen(false);
+    const caption = catalogCaption(p);
+    if (!p.media) {
+      const next = text.trim() ? `${text.replace(/\s+$/, '')}\n${caption}` : caption;
+      setText(next);
+      setCaret(next.length);
+      pendingCaret.current = next.length;
+      requestAnimationFrame(() => inputRef.current?.focus());
+      return;
+    }
+    void fetchSavedMedia(catalogPhotoUrl('/api/groups/catalog', p), p.media).then(
+      (file) => void tray.add([file], caption),
+      () => showToast(tcat('photoError'), true),
     );
   }
 
@@ -3529,6 +3555,7 @@ export default function ChatThread(props: ThreadProps) {
                   onPoll={props.caps.polls ? () => setPollOpen(true) : undefined}
                   onEvent={props.caps.events && !props.sample ? () => setEventOpen(true) : undefined}
                   onNewSticker={(f) => void newSticker(f)}
+                  onCatalog={props.sample ? undefined : () => setCatalogOpen(true)}
                   extra={[
                     ...(aiAllowed ? [{ key: 'ai', glyph: <PencilSparkle size={18} />, label: tc('open'), onSelect: ai.openBar }] : []),
                     { key: 'dictate', glyph: <Mic size={18} />, label: t('wa.dictate'), onSelect: dictate },
@@ -4027,6 +4054,7 @@ export default function ChatThread(props: ThreadProps) {
           onClose={() => setInfoFor(null)}
         />
       )}
+      <CatalogPicker open={catalogOpen} api="/api/groups/catalog" manageHref="/app/lines/settings?tab=catalog" onClose={() => setCatalogOpen(false)} onPick={sendProduct} />
       <ContactPicker
         open={contactOpen}
         chatId={via || chat.id}
