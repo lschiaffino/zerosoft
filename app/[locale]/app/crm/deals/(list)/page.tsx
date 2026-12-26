@@ -54,6 +54,7 @@ import { redactStagesFor } from '@/lib/crm-stage-move';
 import { createStageIdsFor } from '@/lib/crm-pipeline-rules';
 import { resolveCardLayout } from '@/lib/crm-layouts';
 import { crmTranslations } from '@/lib/crm-property-labels';
+import { assocFilterLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
 
 export const dynamic = 'force-dynamic';
 
@@ -221,6 +222,7 @@ export default async function DealsPage(props: DealsPageProps) {
       priorities,
       industries: (await listIndustries(user.id, scope)).map((ind) => ({ value: ind, label: ind })),
       pipelines: [],
+      labels: assocFilterLabelOptions('deals', await listAssociationLabels(user.id), (k) => t(`enums.contactCompanyLabel.${k}`)),
     }),
   );
 

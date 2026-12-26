@@ -250,14 +250,19 @@ export function dealFilterFields(
  * server sabe cruzar (ASSOC_FILTER_KEYS). El nombre lleva el objeto adelante
  * ("Empresa asociada: Industria") así el chip se entiende solo.
  */
-export function associatedFilterFields(t: T, kind: AssocFilterKind, fields: AdvFilterField[]): AdvFilterField[] {
+export function associatedFilterFields(t: T, kind: AssocFilterKind, fields: AdvFilterField[], labels?: AdvFilterOption[]): AdvFilterField[] {
   const prefix = t(`filters.assoc.${kind}`);
   const group = t(`filters.groupAssoc.${kind}`);
   const byKey = new Map(fields.map((f) => [f.key, f]));
-  return ASSOC_FILTER_KEYS[kind].flatMap((key): AdvFilterField[] => {
+  const props = ASSOC_FILTER_KEYS[kind].flatMap((key): AdvFilterField[] => {
     const f = byKey.get(key);
     return f ? [{ ...f, key: `assoc.${kind}.${key}`, label: `${prefix}: ${f.label}`, group }] : [];
   });
+  // Etiqueta de asociación ("Empresa asociada: Etiqueta de asociación"), si el par tiene alguna.
+  const label: AdvFilterField[] = labels?.length
+    ? [{ key: `assoc.${kind}.label`, label: `${prefix}: ${t('filters.assocLabel')}`, type: 'select', group, options: labels }]
+    : [];
+  return [...label, ...props];
 }
 
 /** Etapas de todos los pipelines para un select ("Pipeline › Etapa"). */
@@ -277,6 +282,8 @@ export interface AssocFilterSources {
   industries: AdvFilterOption[];
   /** Pipelines que ve quien mira, con sus etapas. */
   pipelines: Array<{ id: string; name: string; stages: Array<{ id: string; name: string }> }>;
+  /** Etiquetas de asociación del vínculo con cada objeto (assocLabelOptions del par). */
+  labels?: Partial<Record<AssocFilterKind, AdvFilterOption[]>>;
 }
 
 /** Las propiedades de los objetos asociados de un listado, en el orden de `kinds`. */
@@ -297,7 +304,7 @@ export function associatedFilterSets(t: T, kinds: AssocFilterKind[], o: AssocFil
         pipelines: o.pipelines.map((p) => ({ value: p.id, label: p.name })),
       }),
   };
-  return kinds.flatMap((kind) => associatedFilterFields(t, kind, source[kind]()));
+  return kinds.flatMap((kind) => associatedFilterFields(t, kind, source[kind](), o.labels?.[kind]));
 }
 
 /** key → tipo y operadores, para validar el filtro de la URL contra lo que el panel ofrece. */
