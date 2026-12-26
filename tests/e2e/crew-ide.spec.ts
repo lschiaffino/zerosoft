@@ -419,7 +419,13 @@ test('chat: la conversación del agente como mensajes, escribirle desde el chat 
   // next dev compila la ruta la primera vez.
   await expect(msgs.first()).toBeVisible({ timeout: 60_000 });
   await expect(msgs.and(page.locator('[data-role="user"]')).first()).toContainText('Add a getting started section');
-  await expect(msgs.and(page.locator('[data-role="tool"]')).first()).toHaveText('Edit README.md');
+  const tool = msgs.and(page.locator('[data-role="tool"]')).first();
+  await expect(tool.locator('.cw-chat-tool')).toHaveText('Edit README.md');
+  // El diff de la edición, cerrado con el archivo y lo que sumó; abierto, la línea agregada.
+  const diff = tool.getByTestId('crew-chat-diff');
+  await expect(diff).toContainText('+1');
+  await diff.locator('summary').click();
+  await expect(diff.locator('tr.is-add')).toContainText('Add a getting started section');
   await expect(msgs.and(page.locator('[data-role="agent"]')).first()).toContainText('Done. Changed README.md.');
 
   // Escribirle desde el chat: va a la terminal del agente y la respuesta aparece acá, sin salir del chat.
@@ -431,11 +437,31 @@ test('chat: la conversación del agente como mensajes, escribirle desde el chat 
   await expect(msgs.and(page.locator('[data-role="agent"]'))).toHaveCount(2, { timeout: 20_000 });
   await expect(chat).toBeVisible();
 
+  // Una sesión anterior: se lee (con su diff, sin el cuadro para escribir) y se retoma en una pestaña de agente nueva.
+  const picker = chat.getByTestId('crew-chat-session');
+  await expect(picker.locator('option')).toHaveCount(3, { timeout: 20_000 });
+  const old = await picker.locator('option', { hasText: 'Fix the typo' }).getAttribute('value');
+  await picker.selectOption(old ?? '');
+  await expect(chat).toHaveAttribute('data-session', old ?? 'x');
+  await expect(msgs.and(page.locator('[data-role="user"]'))).toHaveCount(1, { timeout: 20_000 });
+  await expect(msgs.and(page.locator('[data-role="user"]'))).toContainText('Fix the typo in the README title');
+  await expect(chat.getByTestId('crew-chat-input')).toHaveCount(0);
+  await chat.getByTestId('crew-chat-diff').locator('summary').click();
+  await expect(chat.getByTestId('crew-chat-diff').locator('tr.is-del')).toContainText('# Projct');
+  await chat.getByTestId('crew-chat-resume').click();
+  const resumed = view(page, id).locator(`[data-testid="crew-term"][data-resume="${old}"]`);
+  await expect(resumed).toContainText(`Resumed session ${(old ?? '').slice(0, 8)}`, { timeout: 30_000 });
+  // De vuelta al chat: la sesión actual otra vez, con el cuadro para escribir.
+  await view(page, id).locator('[data-testid="crew-tab"][data-kind="chat"] [role="tab"]').click();
+  await chat.getByTestId('crew-chat-back').click();
+  await expect(chat.getByTestId('crew-chat-input')).toBeVisible();
+
   // Sin scroll lateral en el teléfono con el chat abierto.
   await page.setViewportSize({ width: 390, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-  // Solo la dueña.
+  // Solo la dueña, y solo ids de sesión válidos.
   expect((await page.request.get('/api/crew/workspaces/not-mine/chat')).status()).toBe(404);
+  expect((await page.request.get(`/api/crew/workspaces/${id}/chat?session=../etc`)).status()).toBe(400);
 });
 
 test('más agentes: OpenCode y Amp en el formulario, con su pestaña y su nombre', async ({ page }) => {
