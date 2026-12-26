@@ -448,7 +448,11 @@ export async function setInternalContact(ws: string, actor: string | null, rawHa
   const changed = results.some((r) => r.changes > 0);
   if (changed) await touchInternal(ws, now);
   // Marcado como interno: sus chats 1:1 que esperaban respuesta dejan de esperar (no esperan al próximo mensaje).
-  if (internal && handleKind(handle) === 'phone') await stopWaiting(ws, [handle]);
+  if (internal && handleKind(handle) === 'phone') {
+    await stopWaiting(ws, [handle]);
+    // Y los grupos donde ya respondió después de que empezó la espera (lib/groups-waiting.ts).
+    await import('./groups-waiting').then((w) => w.answeredByTeamPhone(ws, handle));
+  }
   return changed;
 }
 

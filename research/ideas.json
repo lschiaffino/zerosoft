@@ -4482,6 +4482,21 @@
     "kind": "idea"
   },
   {
+    "title": "Lines: @ button to jump to unread mentions in a group",
+    "description": "WhatsApp shows an @ above the scroll-to-bottom button when a group has unread messages that mention you or reply to you, and each tap jumps to the next one (https://faq.whatsapp.com/). Lines and Inbox only showed the @ on the chat row, so finding the mention among 40 unread messages meant scrolling and reading. First scope: the @ with how many are left, oldest first, cleared when seen, at the end of the chat or after sending; the same in Inbox.",
+    "product": "groups",
+    "kind": "idea",
+    "parity": "wa-mention-jump",
+    "status": "done",
+    "changelog": "2026-12-26-0249-wa-mention-jump"
+  },
+  {
+    "title": "Lines: Product catalog to send in a chat, like WhatsApp Business",
+    "description": "WhatsApp Business lets a business keep a catalog of products (photo, price, description, link) and send one from the chat as a card (https://faq.whatsapp.com/ , \"About catalogs\"). Lines has quick replies with saved media, but a sales team that answers \"how much is X?\" all day has no list of products to pick from. First scope: a catalog in Lines settings (name, price, photo, description, link), a Catalog option in the attach menu of Lines and Inbox that sends the photo with the name, price and link as the caption, and the products searchable from /.",
+    "product": "groups",
+    "kind": "idea"
+  },
+  {
     "title": "People: Add a training log with due and expiry dates",
     "description": "BambooHR tracks trainings per employee, with categories, completion dates and a cost, and shows who is overdue (https://documentation.bamboohr.com/docs/training-tracking). People has no training records: nothing in lib/people*.ts or components/people stores them. A small team still needs to know who finished the safety or compliance course and when a certificate expires. First scope: a Training section on the profile with name, completed date, optional expiry date and a file link, plus a Reports list of expired and expiring-in-30-days items for HR.",
     "product": "people",

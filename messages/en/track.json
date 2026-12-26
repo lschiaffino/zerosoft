@@ -2123,6 +2123,10 @@
       "tooLong": "Too long: the limit is 200,000 characters. The rest will not be saved.",
       "comment": "Comment on selection",
       "mention": "Mention a teammate",
+      "textColor": "Text color",
+      "textSize": "Text size",
+      "colors": {"default": "Default", "red": "Red", "orange": "Orange", "green": "Green", "blue": "Blue", "purple": "Purple", "gray": "Gray"},
+      "sizes": {"small": "Small", "normal": "Normal", "large": "Large"},
       "docCreate": "New page “{title}”",
       "docUntitled": "Untitled"
     },

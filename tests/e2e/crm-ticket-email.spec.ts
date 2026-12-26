@@ -321,3 +321,38 @@ test('privacidad: el borrador y lo programado son de quien los escribió; quien 
     await other.ctx.close();
   }
 });
+
+test('plantillas y snippets en el composer del ticket: entran con los datos del contacto al que se le escribe', async ({ browser, baseURL }) => {
+  const ws = await workspace(browser, baseURL!, 'tpl');
+  const page = await ws.ctx.newPage();
+  try {
+    await ok(ws.ctx.request.post(`/api/crm/tickets/${ws.ticket}/contacts`, { data: { contactId: ws.ana } }));
+    const tpl = await ok<{ id: string }>(
+      ws.ctx.request.post('/api/crm/email-templates', { data: { name: `Follow up ${ws.tag}`, subject: 'About your ticket, {{contact.first_name}}', body: 'Hi **{{contact.first_name}}**, we are on it.', bodyFormat: 'md' } }),
+    );
+    const snippet = await ok<{ id: string }>(
+      ws.ctx.request.post('/api/crm/email-templates', { data: { kind: 'snippet', name: `Hours ${ws.tag}`, body: 'We answer from 9 to 18.', bodyFormat: 'md' } }),
+    );
+    await page.goto(`/en/app/crm/tickets/${ws.ticket}?tab=activity&compose=email`, { waitUntil: 'networkidle' });
+    const form = page.locator('form.tl-composer');
+    const body = form.getByTestId('timeline-email-editor');
+    await expect(body).toBeVisible();
+    await form.getByLabel('Template', { exact: true }).selectOption(tpl.id);
+    await expect(form.getByTestId('timeline-subject')).toHaveValue('About your ticket, Ana');
+    await expect(body.locator('strong, b')).toHaveText('Ana');
+    await form.getByLabel('Snippet', { exact: true }).selectOption(snippet.id);
+    await expect(body).toContainText('We answer from 9 to 18.');
+    await expect(body).toContainText('we are on it.');
+    // Lo demás del composer sigue ahí: adjuntos, enviar más tarde, borrador e insertar link.
+    await expect(form.getByTestId('timeline-email-attachments')).toBeVisible();
+    await expect(form.getByTestId('timeline-email-when')).toBeVisible();
+    await expect(form.getByTestId('timeline-email-save-draft')).toBeVisible();
+
+    const sent = page.waitForResponse((r) => r.url().endsWith('/api/crm/emails') && r.request().method() === 'POST');
+    await form.getByTestId('timeline-composer-submit').click();
+    expect((await sent).status()).toBe(201);
+    await expect(page.getByText('About your ticket, Ana').first()).toBeVisible();
+  } finally {
+    await ws.ctx.close();
+  }
+});

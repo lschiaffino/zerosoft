@@ -1,3 +1,5 @@
+import { getEmailSettings, listEmailTemplates } from '@/lib/crm-email';
+import { aiEnabled } from '@/lib/ai';
 import { getTranslations } from 'next-intl/server';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { notFound } from 'next/navigation';
@@ -71,7 +73,7 @@ export default async function TicketPage(props: {
   const viewer = sessionFieldViewer(user);
   const db = getDb();
   const chatReader = await sessionChatReader(user, locale);
-  const [pipelines, owners, access, rawTimeline, contacts, companies, timeZone, writeAccess, ticketContacts, ticketFiles, ticketCompanies] = await Promise.all([
+  const [pipelines, owners, access, rawTimeline, contacts, companies, timeZone, writeAccess, ticketContacts, ticketFiles, ticketCompanies, emailTemplates, emailSettings] = await Promise.all([
     ensureTicketPipelines(user.id),
     ownerOptions(user),
     fieldAccessFor(viewer, 'tickets'),
@@ -91,9 +93,13 @@ export default async function TicketPage(props: {
     listRecordFiles(user.id, 'ticket', ticket.id),
     // Todas las empresas del ticket (la principal y las demás), solo las que la persona ve.
     listTicketCompanies(user.id, ticket.id, scope ?? undefined),
+    // Plantillas, snippets y el seguimiento de aperturas: el composer de email del ticket los usa como el de un contacto.
+    listEmailTemplates(user.id),
+    getEmailSettings(user.id),
   ]);
   // Email desde el ticket: a su contacto principal si tiene dirección, o al primero que la tenga. Sin ninguno, no hay Email.
-  const ticketEmail = (ticketContacts.contacts.find((c) => c.primary && c.email) ?? ticketContacts.contacts.find((c) => c.email))?.email ?? '';
+  const emailContact = ticketContacts.contacts.find((c) => c.primary && c.email) ?? ticketContacts.contacts.find((c) => c.email);
+  const ticketEmail = emailContact?.email ?? '';
   const tab = parseLayoutTab(sp.tab, 'overview');
   const ownerLabel = owners.find((o) => o.value === (ticket.owner_id ?? user.id))?.label ?? '—';
   // Las etapas del pipeline del ticket (el camino y el selector de etapa); el pipeline se cambia aparte.
@@ -258,6 +264,25 @@ export default async function TicketPage(props: {
         mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: o.email }))}
         locale={locale}
         currentPersonId={user.actingUser?.id ?? user.id}
+        // Plantillas, snippets, borrador con IA y seguimiento, con las variables del contacto al que se le escribe.
+        emailTools={
+          emailContact
+            ? {
+                templates: emailTemplates.map((x) => ({
+                  id: x.id,
+                  kind: x.kind,
+                  name: x.name,
+                  subject: x.subject,
+                  body: x.body,
+                  bodyFormat: x.body_format === 'md' ? ('md' as const) : ('text' as const),
+                })),
+                aiEnabled: aiEnabled(),
+                trackingDefault: emailSettings.trackingEnabled,
+                contactId: emailContact.id,
+                ...(ticket.deal_id ? { dealId: ticket.deal_id } : {}),
+              }
+            : undefined
+        }
       />
     </>
   );
