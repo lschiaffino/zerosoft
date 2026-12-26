@@ -249,7 +249,11 @@
 .fr-check { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; max-width: 560px; overflow-wrap: anywhere; }
 .fr-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--fr-accent); flex: none; }
 .fr-check input:focus-visible { outline: 2px solid var(--fr-accent); outline-offset: 2px; }
-.fr-partial { font-size: 0.85rem; color: var(--fr-dim); }
+.fr-partial-wrap { display: flex; flex-direction: column; gap: 4px; }
+/* La fila entera es el blanco del toque (40 px). */
+.fr-partial { font-size: 0.85rem; color: var(--fr-dim); align-items: center; min-height: 40px; cursor: pointer; }
+.fr-partial input { margin-top: 0; }
+.fr-partial-note { margin: 0; font-size: 0.85rem; color: var(--fr-dim); max-width: 560px; overflow-wrap: anywhere; }
 
 .fr-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .fr-btn {

@@ -91,8 +91,15 @@ export type SubmitResult =
 
 /** Tope de respuestas parciales guardadas por formulario. */
 export const MAX_PARTIALS_PER_FORM = 10_000;
-/** Parciales abiertas por IP (hash) y formulario. */
-export const MAX_OPEN_PARTIALS_PER_IP = 3;
+/**
+ * Parciales nuevas por IP (hash) y formulario en la ventana de abajo. Seguir
+ * guardando con el mismo token actualiza la misma fila y no cuenta; contar solo
+ * las recientes evita que tres pruebas abandonadas (o una oficina detrás de la
+ * misma IP) dejen el form sin parciales por 30 días.
+ */
+export const MAX_OPEN_PARTIALS_PER_IP = 10;
+/** Ventana del tope por IP, en horas. */
+export const PARTIALS_IP_WINDOW_HOURS = 24;
 /** Tamaño máximo del JSON de respuestas de una parcial. */
 export const MAX_PARTIAL_BYTES = 200_000;
 /** Las parciales abandonadas se purgan a los 30 días, sea cual sea la retención (antes pasan por la papelera). */
@@ -203,7 +210,7 @@ export async function submitResponse(slug: string, body: SubmitBody, meta: { ip?
 /**
  * Respuesta parcial: solo si el form las pide y quien responde aceptó. Se
  * guarda por un token que vive en su navegador (en la base, solo el hash).
- * Topes: 10.000 parciales por form, 3 abiertas por IP y 200 KB por parcial;
+ * Topes: 10.000 parciales por form, 10 nuevas por IP en 24 h y 200 KB por parcial;
  * las abandonadas van a la papelera y se purgan a los 30 días (purgeFormsRetention).
  */
 export async function savePartial(slug: string, body: { token?: string; answers: Record<string, unknown>; hidden?: Record<string, string>; lang?: string; consent: boolean }, meta: { ip?: string } = {}): Promise<{ token: string } | null> {
@@ -231,7 +238,8 @@ export async function savePartial(slug: string, body: { token?: string; answers:
   if (Number(total.n) >= MAX_PARTIALS_PER_FORM) throw new FormsError('partials_full', 429);
   const ipHash = hashIp(meta.ip ?? '');
   if (ipHash) {
-    const mine = (await db.prepare("SELECT COUNT(*) AS n FROM forms_responses WHERE form_id = ? AND status = 'partial' AND ip_hash = ?").get(row.id, ipHash)) as { n: number };
+    const since = new Date(Date.now() - PARTIALS_IP_WINDOW_HOURS * 3_600_000).toISOString();
+    const mine = (await db.prepare("SELECT COUNT(*) AS n FROM forms_responses WHERE form_id = ? AND status = 'partial' AND ip_hash = ? AND created_at >= ?").get(row.id, ipHash, since)) as { n: number };
     if (Number(mine.n) >= MAX_OPEN_PARTIALS_PER_IP) throw new FormsError('partials_full', 429);
   }
   const token = randomBytes(16).toString('hex');
@@ -242,6 +250,18 @@ export async function savePartial(slug: string, body: { token?: string; answers:
     )
     .run(newId('fmr_'), row.id, row.workspace_id, json, JSON.stringify(hidden), pickLang(def, body.lang), ipHash, hashToken(token), at, at);
   return { token };
+}
+
+/**
+ * Quien responde destildó "guardar mis respuestas": la parcial de su token se
+ * borra (sin pasar por la papelera) y no se guarda más. Sin token válido no hace nada.
+ */
+export async function withdrawPartial(slug: string, token: string): Promise<boolean> {
+  if (!/^[a-f0-9]{32}$/.test(token)) return false;
+  const row = await getPublicFormRow(slug);
+  if (!row) return false;
+  const res = await getDb().prepare("DELETE FROM forms_responses WHERE resume_hash = ? AND form_id = ? AND status = 'partial'").run(hashToken(token), row.id);
+  return res.changes > 0;
 }
 
 // ---------- Visitas (abandono por pregunta) ----------
