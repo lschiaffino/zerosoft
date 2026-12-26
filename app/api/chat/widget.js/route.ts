@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getChatWidget } from '@/lib/chat-data';
 import { CHAT_MESSAGE_MAX } from '@/lib/chat-schema';
-import { pickWidgetLocale, WIDGET_STRINGS } from '@/lib/chat-widget-i18n';
+import { pickWidgetLocale, WIDGET_STRINGS, widgetDir } from '@/lib/chat-widget-i18n';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,6 +51,9 @@ function buildScript(widget: Awaited<ReturnType<typeof getChatWidget>>, origin: 
     var nav = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]);
     return pickLocale(override, ${JSON.stringify(localeSetting)}, htmlLang, nav);
   })();
+  // Árabe y hebreo: todo el messenger va de derecha a izquierda (dir en la raíz).
+  var widgetDir = ${widgetDir.toString()};
+  var DIR = widgetDir(LOCALE);
   function T(key, vars) {
     var s = (STRINGS[LOCALE] && STRINGS[LOCALE][key]) || STRINGS.en[key] || key;
     for (var k in vars || {}) s = s.split('{' + k + '}').join(String(vars[k]));
@@ -254,6 +257,8 @@ function buildScript(widget: Awaited<ReturnType<typeof getChatWidget>>, origin: 
 
   var root = dom('div', {
     id: 'zs-chat-root',
+    dir: DIR,
+    lang: LOCALE,
     style:
       'position:fixed;z-index:99999;font-family:' + FONT + ';font-size:14px;line-height:1.4;',
   });
@@ -682,7 +687,7 @@ function buildScript(widget: Awaited<ReturnType<typeof getChatWidget>>, origin: 
         list.forEach(function (c) {
           var row = dom('button', {
             type: 'button',
-            style: 'display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid rgba(0,0,0,0.06);padding:10px 0;cursor:pointer;font:inherit;color:#111;',
+            style: 'display:block;width:100%;text-align:start;background:none;border:none;border-bottom:1px solid rgba(0,0,0,0.06);padding:10px 0;cursor:pointer;font:inherit;color:#111;',
           });
           var when = '';
           try { when = new Date(c.updated_at).toLocaleDateString(LOCALE, { month: 'short', day: 'numeric' }); } catch (e) {}
@@ -1036,7 +1041,7 @@ function buildScript(widget: Awaited<ReturnType<typeof getChatWidget>>, origin: 
     if (m.format === 'tour') { obTour(m); return; }
     clSync();
     obCard.innerHTML = '';
-    var x = dom('button', { type: 'button', 'aria-label': T('close'), style: 'float:right;background:none;border:none;color:#888;cursor:pointer;font-size:16px;line-height:1;padding:0 0 0 8px;' }, ['×']);
+    var x = dom('button', { type: 'button', 'aria-label': T('close'), style: 'float:' + (DIR === 'rtl' ? 'left' : 'right') + ';background:none;border:none;color:#888;cursor:pointer;font-size:16px;line-height:1;padding:0;padding-inline-start:8px;' }, ['×']);
     x.addEventListener('click', obClose);
     obCard.appendChild(x);
     if (m.from) obCard.appendChild(dom('div', { style: 'font-size:12px;font-weight:600;color:#555;margin-bottom:4px;' }, [m.from]));
@@ -1200,7 +1205,7 @@ function buildScript(widget: Awaited<ReturnType<typeof getChatWidget>>, origin: 
     }
     if (ui.kind === 'form' && Array.isArray(ui.fields)) {
       // Mismos colores que las burbujas del bot (fondo blanco, texto oscuro) y el color del widget en el botón.
-      var form = dom('form', { style: 'background:#fff;color:#111;border-radius:12px;padding:10px 12px;margin:-2px 0 10px;max-width:85%;box-shadow:0 1px 2px rgba(0,0,0,0.05);border-left:3px solid ' + COLOR + ';' });
+      var form = dom('form', { style: 'background:#fff;color:#111;border-radius:12px;padding:10px 12px;margin:-2px 0 10px;max-width:85%;box-shadow:0 1px 2px rgba(0,0,0,0.05);border-inline-start:3px solid ' + COLOR + ';' });
       if (ui.title) form.appendChild(dom('p', { style: 'margin:0 0 8px;font-weight:600;font-size:13px;' }, [String(ui.title)]));
       var inputs = {};
       var inputStyle = 'width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;margin-top:2px;background:#fff;color:#111;outline-color:' + COLOR + ';';
@@ -1291,7 +1296,7 @@ function buildScript(widget: Awaited<ReturnType<typeof getChatWidget>>, origin: 
     });
 
     if (m.body) {
-      var p = dom('p', { style: 'margin:0 0 4px;white-space:pre-wrap;word-break:break-word;' }, [m.body]);
+      var p = dom('p', { dir: 'auto', style: 'margin:0 0 4px;white-space:pre-wrap;word-break:break-word;' }, [m.body]);
       bubble.appendChild(p);
     }
     if (m.edited_at) {
@@ -1325,7 +1330,7 @@ function buildScript(widget: Awaited<ReturnType<typeof getChatWidget>>, origin: 
     if (bubble.getAttribute('data-read')) return;
     bubble.setAttribute('data-read', '1');
     bubble.appendChild(dom('div', {
-      style: 'font-size:10px;opacity:0.8;text-align:right;margin-top:4px;',
+      style: 'font-size:10px;opacity:0.8;text-align:end;margin-top:4px;',
     }, [T('read')]));
     if (id) messageReadMap[id] = true;
   }

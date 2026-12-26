@@ -34,6 +34,8 @@ const PATHS = {
   user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0',
   keypad: 'M6 4h2M11 4h2M16 4h2M6 9h2M11 9h2M16 9h2M6 14h2M11 14h2M16 14h2M11 19h2',
   folder: 'M3 6h6l2 2h10v11H3z',
+  /** Evento de una app en el timeline. */
+  plug: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4',
 } as const;
 
 export type CrmIconName = keyof typeof PATHS;

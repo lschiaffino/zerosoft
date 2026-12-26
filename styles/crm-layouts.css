@@ -139,6 +139,12 @@
 .rl-ccard-report-pick { flex: 1 1 220px; min-width: 0; }
 .rl-ccard-report { max-width: 520px; }
 .rl-ccard-report .ui-help { margin: 0; }
+/* Tarjeta de app: la URL y el secreto de firma. */
+.rl-ccard-url { flex: 1 1 260px; min-width: 0; }
+.rl-ccard-app { display: flex; flex-direction: column; gap: 12px; max-width: 520px; min-width: 0; }
+.rl-ccard-app .ui-help, .rl-ccard-app .ui-error { margin: 0; overflow-wrap: anywhere; }
+.rl-ccard-secret { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rl-ccard-secret-value { font-family: var(--font-data); font-size: 0.8125rem; }
 @media (max-width: 860px) {
   .rl-columns { grid-template-columns: minmax(0, 1fr); }
 }

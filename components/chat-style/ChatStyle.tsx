@@ -52,6 +52,9 @@ export function ChatStyleProvider({ initial, initialDisplay = DEFAULT_DISPLAY, c
       try {
         const res = await fetch('/api/chat-style', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ display: next }) });
         if (!res.ok) throw new Error('save');
+        // Lo que completó el servidor (el nombre de la firma al prenderla) queda a la vista.
+        const saved = (await res.json().catch(() => null)) as { display?: unknown } | null;
+        if (n === seq.current && saved?.display) setDisplayLocal(patchDisplay(next, saved.display));
         return true;
       } catch {
         if (n === seq.current) setDisplayLocal(prev);

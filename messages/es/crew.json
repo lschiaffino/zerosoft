@@ -1,7 +1,9 @@
 {
   "nav": {
     "tasks": "Tareas",
-    "newTask": "Tarea nueva"
+    "newTask": "Tarea nueva",
+    "workspaces": "Workspaces",
+    "newWorkspace": "Workspace nuevo"
   },
   "home": {
     "desc": "Agentes de código trabajando en paralelo, cada uno en su propia VM y su propia rama.",
@@ -26,7 +28,8 @@
   },
   "agent": {
     "claude-code": "Claude Code",
-    "codex": "Codex"
+    "codex": "Codex",
+    "gemini": "Gemini CLI"
   },
   "time": {
     "now": "recién",
@@ -48,7 +51,17 @@
     "titlePlaceholder": "La primera línea del pedido",
     "cancel": "Cancelar",
     "start": "Arrancar tarea",
-    "starting": "Arrancando…"
+    "starting": "Arrancando…",
+    "fromIssue": "Desde {identifier} en Track. El pull request lo va a cerrar.",
+    "ghIssue": "Empezar desde un issue de GitHub",
+    "ghIssueSearch": "Buscá un issue o escribí su número",
+    "ghIssueList": "Issues abiertos en {repo}",
+    "ghIssueEmpty": "Ningún issue abierto coincide.",
+    "ghIssueLoading": "Cargando issues…",
+    "ghIssueClose": "Cerrar la lista de issues",
+    "ghIssueComments": "{n, plural, one {# comentario} other {# comentarios}}",
+    "fromGhIssue": "Desde el issue #{number} de GitHub. El pull request lo va a cerrar.",
+    "ghIssueRemove": "Desvincular el issue"
   },
   "setup": {
     "title": "Antes de la primera tarea",
@@ -72,7 +85,8 @@
       "ok": "Este servidor puede arrancar una VM por tarea.",
       "fake": "Modo de prueba: las tareas corren un agente de ejemplo que edita el README, sin red.",
       "sandbox": "Este servidor no tiene acceso a Vercel Sandbox (tiene que correr en Vercel, o tener VERCEL_TOKEN, VERCEL_TEAM_ID y VERCEL_PROJECT_ID).",
-      "agent_key": "Todavía no hay una clave de modelo para los agentes. Quien administra el servidor configura CREW_ANTHROPIC_API_KEY (Claude Code) o CREW_OPENAI_API_KEY (Codex), una clave solo para Crew."
+      "agent_key": "Todavía no hay clave del modelo para los agentes. Dueñas y admins pueden guardar la clave propia del workspace abajo, o quien corre el servidor configura CREW_ANTHROPIC_API_KEY (Claude Code), CREW_OPENAI_API_KEY (Codex) o CREW_GEMINI_API_KEY (Gemini CLI), una clave solo para Crew.",
+      "ownKey": "Las tareas usan la clave propia del modelo de este workspace."
     }
   },
   "task": {
@@ -106,7 +120,18 @@
     "noLog": "No quedó salida guardada de esta tarea.",
     "changesLater": "Los cambios aparecen acá cuando el agente termina.",
     "loadingDiff": "Cargando cambios…",
-    "noChanges": "El agente no cambió ningún archivo."
+    "noChanges": "El agente no cambió ningún archivo.",
+    "prompts": "Pedidos ({n})",
+    "original": "Pedido original",
+    "followUpN": "Seguimiento {n}",
+    "current": "Actual",
+    "roundOutput": "Salida de esta ronda",
+    "pushPr": "Subir cambios al PR",
+    "pushingPr": "Subiendo…",
+    "trackIssue": "Issue de Track",
+    "workspaceKey": "clave del workspace",
+    "cost": "Costo",
+    "ghIssue": "Issue de GitHub"
   },
   "diff": {
     "truncated": "El diff es demasiado largo para mostrarlo entero: esto es el principio.",
@@ -127,15 +152,17 @@
     "how": {
       "vm": "Cada tarea tiene su propia VM con un clon nuevo del repositorio. Las tareas nunca comparten archivos, así que varias pueden correr a la vez sobre el mismo repositorio.",
       "branch": "El agente trabaja en su propia rama (crew/…) desde la rama base que elegís, hasta 30 minutos.",
-      "pr": "Cuando termina ves el diff, y Abrir pull request crea el commit, sube la rama y abre el PR con tu cuenta de GitHub."
+      "pr": "Cuando termina ves el diff, y Abrir pull request crea el commit, sube la rama y abre el PR con tu cuenta de GitHub.",
+      "followUp": "Cuando termina, le podés pedir más en la misma tarea. El agente retoma en la misma rama, en una VM nueva, con sus cambios y los pedidos anteriores. Si el pull request ya está abierto, los cambios nuevos suben como otro commit.",
+      "env": "Si el repo tiene un entorno, primero corre su comando de preparación, y la tarea se detiene si falla."
     },
     "privacyTitle": "Privacidad y secretos",
     "privacy": {
       "private": "Una tarea es solo tuya. Tampoco la ven los dueños ni los admins del workspace.",
       "shared": "Si la compartís, la puede leer la gente del workspace que también tiene ese repositorio en Fleet. Nadie más.",
       "token": "Tu token de GitHub se usa para clonar y para abrir el pull request, desde el servidor. Se borra de la VM antes de que arranque el agente: si sigue ahí, la tarea se corta.",
-      "key": "El agente usa una clave de modelo solo para Crew. Las claves y los tokens se sacan de la salida antes de mostrarla o guardarla.",
-      "stored": "Crew guarda el pedido, el final de la salida, el diff y los archivos cambiados hasta que borrás la tarea."
+      "key": "El agente usa la clave propia del modelo del workspace si hay una, si no una clave solo para Crew del servidor. El agente la puede leer dentro de su VM. Las claves y los tokens se sacan de la salida antes de mostrarla o guardarla.",
+      "stored": "Crew guarda los pedidos, el final de la salida de cada ronda, el diff y los archivos cambiados hasta que borrás la tarea."
     }
   },
   "errors": {
@@ -172,6 +199,322 @@
     "agent_install_failed": "No se pudo instalar el agente en la VM.",
     "agent_failed": "El agente terminó con un error. Mirá la terminal.",
     "changes_too_large": "Algunos cambios son demasiado grandes para un pull request (más de 300 archivos, un archivo de más de 1 MB o un link simbólico). El diff se puede mirar igual.",
-    "stream_failed": "Se cortó la salida en vivo. Recargá la página."
+    "stream_failed": "Se cortó la salida en vivo. Recargá la página.",
+    "still_running": "El agente sigue trabajando en esta tarea. Esperá a que termine.",
+    "too_many_follow_ups": "Esta tarea llegó a 20 seguimientos. Arrancá una tarea nueva para seguir.",
+    "branch_moved": "Alguien subió commits a esta rama fuera de Crew, así que Crew no la pisó.",
+    "restore_failed": "No se pudieron volver a poner en la VM los cambios de las rondas anteriores.",
+    "issue_not_found": "Ese issue de Track no existe o no lo podés ver.",
+    "setup_failed": "Falló el comando de preparación del entorno del repo, así que el agente no corrió. Revisalo en los ajustes de Crew.",
+    "forbidden": "Solo los dueños y admins del workspace pueden hacer esto.",
+    "notes_too_long": "Estas notas no entran en un pedido. Mandá menos o más cortas.",
+    "invalid_key": "Eso no parece una clave de este proveedor. Las de Anthropic empiezan con sk-ant-, las de OpenAI con sk-.",
+    "spend_limit_reached": "Este workspace llegó a su tope de gasto mensual en agentes. Una dueña o admin lo puede subir en los ajustes de Crew.",
+    "invalid_limit": "Escribí un monto en dólares, como 50 o 12.50, hasta 100000.",
+    "no_pr": "Esta tarea todavía no tiene pull request.",
+    "pr_not_found": "GitHub no encontró el pull request de esta tarea con tu token.",
+    "github_no_read": "Tu token de GitHub no puede leer esto del pull request. Dale lectura en Actions, Commit statuses, Pull requests e Issues.",
+    "feedback_gone": "Lo que elegiste del pull request ya no está. Volvé a leerlo.",
+    "feedback_too_long": "Lo que elegiste del pull request no entra en un pedido. Elegí menos cosas.",
+    "not_ready": "Este workspace todavía no está listo. Esperá a que termine de armarse.",
+    "terminal_unavailable": "La terminal no se puede conectar a este workspace ahora.",
+    "gh_issue_not_found": "Ese issue de GitHub no existe en este repositorio o tu token no lo ve.",
+    "github_no_issues": "Tu token de GitHub no puede leer los issues de este repositorio. Dale permiso de lectura en Issues.",
+    "ai_disabled": "La IA no está disponible en este workspace. Escribí el texto a mano.",
+    "ai_quota": "Este workspace usó sus tokens de IA del mes. Escribí el texto a mano.",
+    "draft_failed": "El modelo no pudo redactarlo. Probá de nuevo o escribilo a mano.",
+    "model_not_available": "Ese modelo no está disponible para este agente.",
+    "plan_too_small": "Hacen falta al menos dos partes con pedido."
+  },
+  "follow": {
+    "label": "Seguir con el agente",
+    "placeholder": "Agregale también un test para el estado vacío.",
+    "hint": "El agente retoma en {branch} con los cambios que ya hizo. Ctrl o ⌘ + Enter lo manda.",
+    "hintPr": "Cuando termina, subís los cambios nuevos al mismo pull request.",
+    "send": "Mandar",
+    "sending": "Mandando…",
+    "sendNotes": "Mandar al agente",
+    "sendFeedback": "Mandar al agente"
+  },
+  "envs": {
+    "title": "Entornos de los repos",
+    "desc": "Un comando de preparación por repo corre en la VM antes de que arranque el agente, por ejemplo instalar dependencias. Vale para todas las tareas de este workspace que arranquen después de guardar, por hasta 10 minutos, sin la clave del modelo. Dejalo vacío para quitarlo.",
+    "descReadOnly": "Un comando de preparación por repo corre en la VM antes de que arranque el agente. Lo cambian los dueños y admins del workspace.",
+    "empty": "Elegí repos de tu cuenta de GitHub en Fleet para preparar sus entornos acá.",
+    "none": "Sin preparación",
+    "updated": "Cambiado {when} por {name}",
+    "placeholder": "npm ci",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "saved": "Guardado",
+    "unsaved": "Sin guardar. ⌘ Enter guarda, Esc deshace.",
+    "readLabel": "Comando de preparación de {repo}"
+  },
+  "notes": {
+    "add": "Agregar una nota en la línea {line}",
+    "label": "Nota para el agente",
+    "placeholder": "¿Qué tiene que cambiar acá?",
+    "keys": "Ctrl o ⌘ + Enter la guarda. Esc cancela.",
+    "save": "Guardar nota",
+    "cancel": "Cancelar",
+    "edit": "Editar",
+    "delete": "Borrar",
+    "mine": "Tu nota",
+    "pending": "{n, plural, one {# nota en el diff va con tu próximo pedido.} other {# notas en el diff van con tu próximo pedido.}}",
+    "write": "Escribir el pedido",
+    "discard": "Descartar notas",
+    "hint": "Dejá notas en líneas del diff: van al agente con tu próximo pedido, y las podés mandar sin texto."
+  },
+  "keys": {
+    "title": "Claves del modelo",
+    "desc": "Guardá la clave propia del workspace y todas las tareas del workspace que arranquen después corren con ella, cobradas a esa cuenta. La clave se guarda cifrada y no se vuelve a mostrar, solo sus últimos 4 caracteres. El agente la puede leer dentro de su VM: usá una clave solo para Crew y ponele un límite de gasto en el proveedor. Sin clave acá, las tareas usan la del servidor.",
+    "descReadOnly": "Dueñas y admins del workspace pueden guardar su clave propia del modelo. Las tareas pasan a correr con ella en lugar de la del servidor.",
+    "provider": {
+      "anthropic": "Anthropic (Claude Code)",
+      "openai": "OpenAI (Codex)",
+      "google": "Google (Gemini CLI)"
+    },
+    "none": "Sin clave: las tareas usan la del servidor",
+    "set": "Clave terminada en {hint}, guardada {when} por {name}",
+    "placeholder": "Pegá una clave ({prefix}…)",
+    "replacePlaceholder": "Pegá una clave nueva para reemplazarla",
+    "save": "Guardar",
+    "replace": "Reemplazar",
+    "saving": "Guardando…",
+    "saved": "Guardada",
+    "remove": "Borrar",
+    "cancel": "Cancelar",
+    "removeTitle": "¿Borrar la clave de {provider}?",
+    "removeBody": "Las tareas que arranquen después usan la clave del servidor, o no pueden correr si el servidor no tiene. Las que están corriendo siguen."
+  },
+  "spend": {
+    "title": "Tope de gasto",
+    "desc": "Lo que gastaron los agentes de este workspace este mes, contando cada tarea y cada seguimiento. Con un tope mensual, al llegar no arranca ninguna tarea ni seguimiento nuevo, y una corrida de Claude Code se corta cuando usa lo que queda. Codex y Gemini CLI solo informan tokens, así que su costo es una estimación.",
+    "descReadOnly": "Lo que gastaron los agentes de este workspace este mes. Dueñas y admins pueden poner un tope mensual.",
+    "month": "Este mes (UTC)",
+    "spentNoLimit": "{spent} gastados, sin tope",
+    "spentOf": "{spent} de {limit}",
+    "estimated": "incluye estimaciones",
+    "reached": "Tope alcanzado: no arrancan tareas ni seguimientos nuevos hasta el mes que viene o hasta que lo subas.",
+    "reachedReadOnly": "Tope alcanzado: no arrancan tareas ni seguimientos nuevos hasta el mes que viene o hasta que una dueña o admin lo suba.",
+    "setBy": "Tope puesto {when} por {name}",
+    "limitLabel": "Tope mensual en dólares",
+    "placeholder": "Sin tope",
+    "hint": "Vacío, sin tope. Cuenta desde el primer día del mes, en UTC.",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "saved": "Guardado",
+    "remove": "Sacar el tope"
+  },
+  "prfb": {
+    "title": "Del pull request",
+    "hint": "Traé los checks en rojo y los comentarios del PR para que el agente los arregle en la misma rama.",
+    "load": "Traer checks y comentarios",
+    "loading": "Leyendo el pull request…",
+    "reload": "Volver a leer",
+    "empty": "El pull request no tiene checks en rojo ni comentarios.",
+    "checks": "Checks en rojo",
+    "comments": "Comentarios",
+    "failedStep": "Falló en: {steps}",
+    "log": "El final del log",
+    "at": "{path}, línea {line}",
+    "atFile": "{path}",
+    "review": "Review",
+    "conversation": "Conversación",
+    "someone": "Alguien",
+    "open": "Abrir en GitHub",
+    "pending": "{n, plural, one {# cosa del PR va con tu próximo pedido.} other {# cosas del PR van con tu próximo pedido.}}",
+    "unavailableChecks": "Tu token no puede leer los checks. Dale lectura en Actions y Commit statuses en GitHub.",
+    "unavailableComments": "Tu token no puede leer los comentarios. Dale lectura en Pull requests e Issues en GitHub.",
+    "untrusted": "El pedido le avisa al agente que este texto viene de GitHub y que lo use solo para arreglar el código."
+  },
+  "ide": {
+    "workspaces": "Workspaces",
+    "new": "Workspace nuevo",
+    "newTitle": "Workspace nuevo",
+    "jump": "Saltar a un workspace",
+    "jumpHint": "Saltar a un workspace (Ctrl+J o Cmd+J)",
+    "jumpPlaceholder": "Nombre, repo o rama",
+    "jumpEmpty": "Ningún workspace coincide.",
+    "tasksLink": "Tareas que corren solas",
+    "emptyTitle": "Agentes lado a lado",
+    "emptyBody": "Un workspace es un repo en su propia rama, en su propia VM, con terminales donde le hablás a Claude Code o a Codex. Abrí varios y miralos trabajar a la vez.",
+    "pick": "Elegí un workspace",
+    "pickBody": "Elegí un workspace a la izquierda o creá uno.",
+    "setupTitle": "Preparar Crew",
+    "setupSandbox": "Este servidor todavía no puede crear VMs: le falta el acceso a Vercel Sandbox.",
+    "setupGithub": "Conectá una cuenta de GitHub en Fleet para elegir los repos en los que trabajan los agentes.",
+    "setupRepos": "Elegí al menos un repo en tu cuenta de GitHub en Fleet.",
+    "setupOpenFleet": "Abrir ajustes de Fleet",
+    "rename": "Renombrar",
+    "save": "Guardar",
+    "archive": "Archivar",
+    "unarchive": "Reabrir",
+    "delete": "Borrar",
+    "moreFor": "Más de {name}",
+    "deleteTitle": "¿Borrar {name}?",
+    "deleteBody": "Se borran la VM y lo que no esté en un pull request. Una rama que subiste queda en GitHub.",
+    "archived": "Archivados ({n})",
+    "agentShell": "Solo terminal",
+    "tabs": "Pestañas",
+    "newTab": "Pestaña nueva",
+    "closeTab": "Cerrar pestaña",
+    "closeNamed": "Cerrar {name}",
+    "splitRight": "Dividir a la derecha",
+    "splitDown": "Dividir abajo",
+    "resize": "Cambiar el tamaño de los paneles",
+    "panes": "Paneles",
+    "prevPane": "Panel anterior",
+    "nextPane": "Panel siguiente",
+    "paneOf": "Panel {n} de {total}",
+    "creatingBody": "Armando la VM: clonando el repo, creando la rama e instalando el agente. Tarda un minuto.",
+    "failedBody": "No se pudo armar la VM. Borrá este workspace y probá de nuevo.",
+    "agentNotReady": "La terminal del agente no se abrió. Probá de nuevo.",
+    "loginHint": "Este workspace no tiene clave del modelo: la primera vez el agente te pide entrar con tu propia cuenta. Las claves del workspace están en los ajustes de Crew.",
+    "tab": {
+      "agent": "Agente",
+      "terminal": "Terminal",
+      "changes": "Cambios",
+      "pr": "Pull request",
+      "preview": "Vista previa",
+      "chat": "Chat"
+    },
+    "status": {
+      "creating": "Armándose",
+      "failed": "Falló",
+      "archived": "Archivado",
+      "idle": "Listo",
+      "working": "Trabajando",
+      "waiting": "Te espera",
+      "done": "Terminó"
+    },
+    "form": {
+      "name": "Nombre",
+      "namePlaceholder": "Arreglar la redirección del login",
+      "base": "Rama de origen",
+      "agent": "Primera pestaña",
+      "hint": "Crew crea su propia rama desde la que elijas. Tu token de GitHub clona el repo y después se borra de la VM.",
+      "create": "Crear workspace",
+      "creating": "Creando…"
+    },
+    "changes": {
+      "loading": "Leyendo cambios…",
+      "refresh": "Actualizar",
+      "files": "{n, plural, one {# archivo cambiado} other {# archivos cambiados}}",
+      "none": "Sin cambios todavía",
+      "emptyBody": "Todavía no cambió nada en esta rama. Cuando el agente edite archivos, el diff aparece acá.",
+      "notesHint": "Dejá una nota en cualquier línea con el +. Las notas le llegan al agente en un solo mensaje.",
+      "sendNotes": "{n, plural, one {Mandar # nota al agente} other {Mandar # notas al agente}}"
+    },
+    "pr": {
+      "lead": "Abre un pull request de {branch} a {base} con todo lo que hay en este workspace. El commit sale del servidor con tu cuenta de GitHub.",
+      "title": "Título",
+      "draft": "Abrir como borrador",
+      "open": "Abrir pull request",
+      "opening": "Abriendo…",
+      "opened": "Pull request abierto.",
+      "push": "Subir cambios nuevos",
+      "pushing": "Subiendo…",
+      "pushed": "Los cambios nuevos subieron al pull request.",
+      "number": "PR #{n}",
+      "sendFeedback": "{n, plural, one {Mandar # ítem al agente} other {Mandar # ítems al agente}}"
+    },
+    "seed": {
+      "label": "Issue para el agente",
+      "fromGh": "Este workspace salió del issue #{number}. Mandáselo al agente cuando esté listo para tu primer mensaje.",
+      "fromTrack": "Este workspace salió de un issue de Track. Mandáselo al agente cuando esté listo para tu primer mensaje.",
+      "send": "Mandar el issue al agente",
+      "dismiss": "Descartar"
+    },
+    "preview": {
+      "port": "Puerto",
+      "show": "Mostrar vista previa",
+      "reload": "Recargar",
+      "open": "Abrir en otra pestaña",
+      "stop": "Dejar de compartir",
+      "badPort": "Usá un puerto entre {min} y {max}.",
+      "publicNote": "Cualquiera con este link puede abrir la app mientras la vista previa está prendida. Dejá de compartir cuando termines.",
+      "frameTitle": "Vista previa del puerto {port}",
+      "emptyBody": "Levantá el dev server en una pestaña de terminal, escuchando en todas las interfaces (por ejemplo npm run dev -- --host 0.0.0.0), y mostrá su puerto acá. Prender la vista previa hace que ese puerto se pueda abrir con un link público hasta que dejes de compartirlo."
+    },
+    "chat": {
+      "label": "Conversación con el agente",
+      "you": "Vos",
+      "agent": "Agente",
+      "placeholder": "Escribile al agente",
+      "send": "Mandar",
+      "emptyBody": "Todavía nada. Lo que le pidas al agente, acá o en su terminal, aparece como conversación, con sus respuestas y las herramientas que usó.",
+      "shellBody": "Este workspace no tiene agente, solo terminales."
+    }
+  },
+  "notify": {
+    "title": "Avisos",
+    "desc": "Cuando una tarea tuya termina, te llega un aviso a la bandeja de zerosoft (la campana) con el link a la tarea. Si prendiste los avisos del navegador en Lines, Talk o Inbox, también llega ahí. Te llega solo a vos, aunque la tarea esté compartida.",
+    "label": "Avisarme",
+    "options": {
+      "all": "Cuando una tarea está lista o falla",
+      "failed": "Solo cuando una tarea falla",
+      "off": "Nunca"
+    },
+    "help": "Cancelar una tarea no avisa. Cada seguimiento vuelve a avisar cuando termina.",
+    "saved": "Guardado"
+  },
+  "prText": {
+    "prTitle": "Abrir pull request",
+    "commitTitle": "Subir cambios al pull request",
+    "write": "Redactar desde los cambios",
+    "rewrite": "Redactar de nuevo",
+    "writing": "Redactando…",
+    "writeHint": "El modelo lee el diff y los pedidos y llena los campos. Revisalos antes de seguir.",
+    "title": "Título",
+    "body": "Descripción",
+    "subject": "Mensaje del commit",
+    "commitBody": "Detalle (opcional)",
+    "bodyHint": "Crew suma al final la rama y, si la tarea salió de un issue, la línea que lo cierra.",
+    "draft": "Abrir como borrador",
+    "cancel": "Cancelar",
+    "open": "Abrir pull request",
+    "opening": "Abriendo…",
+    "push": "Subir",
+    "pushing": "Subiendo…"
+  },
+  "model": {
+    "label": {
+      "claude-code": "Modelo",
+      "codex": "Razonamiento",
+      "gemini": "Modelo"
+    },
+    "default": "El del agente",
+    "opus": "Opus",
+    "sonnet": "Sonnet",
+    "haiku": "Haiku",
+    "pro": "Pro",
+    "flash": "Flash",
+    "flash-lite": "Flash-Lite",
+    "low": "Bajo",
+    "medium": "Medio",
+    "high": "Alto",
+    "effort": "Razonamiento {level, select, low {bajo} medium {medio} other {alto}}"
+  },
+  "group": {
+    "title": "Pedido repartido: {title}",
+    "progress": "{done} de {total} listas",
+    "part": "Parte {n} de {total}",
+    "loading": "Cargando las partes…",
+    "loadError": "No se pudieron cargar las otras partes."
+  },
+  "plan": {
+    "open": "Repartir en varias tareas",
+    "planning": "Repartiendo…",
+    "title": "Repartir en tareas",
+    "intro": "El coordinador repartió el pedido en partes. Cada una corre en paralelo en su propia tarea, con su rama y su VM en {repo}. Revisalas antes de arrancar.",
+    "partN": "Parte {n}",
+    "remove": "Quitar la parte {n}",
+    "partPrompt": "Qué hace esta parte",
+    "add": "Agregar una parte",
+    "hint": "Cada agente recibe su parte, los títulos de las otras y el pedido completo como contexto. Cada parte abre su propio pull request.",
+    "back": "Volver al pedido",
+    "start": "{n, plural, one {Arrancar # tarea} other {Arrancar # tareas}}",
+    "single": "El coordinador no encontró partes que se puedan hacer por separado. Arrancalo como una sola tarea."
   }
 }

@@ -55,3 +55,29 @@ function coversTime(block: HTMLElement, c: DOMRect): boolean {
   }
   return false;
 }
+
+/**
+ * La fecha pegada se ve mientras la persona desplaza la conversación (rueda, dedo, teclas, la barra), como en
+ * WhatsApp Web. El scroll que hace la app sola (abrir el chat abajo de todo, una foto que terminó de cargar, un
+ * mensaje que llegó) no la muestra: antes, abrir un chat dejaba la fecha encima de los mensajes un segundo y medio.
+ * Una vez que se ve, sigue mientras sigan los eventos de scroll (la inercia del dedo en el teléfono).
+ */
+export const SCROLL_INTENT_MS = 1000;
+
+/** ¿Este scroll lo hizo la persona? `intentAt`: cuándo tocó, giró la rueda o apretó una tecla (null: nunca). */
+export function isPersonScroll(scrolling: boolean, intentAt: number | null, now: number): boolean {
+  if (scrolling) return true;
+  return intentAt !== null && now - intentAt >= 0 && now - intentAt < SCROLL_INTENT_MS;
+}
+
+const intents = new WeakMap<HTMLElement, number>();
+
+/** Para onWheel, onTouchMove, onPointerDown y onKeyDown de la conversación: la persona va a desplazar. */
+export function markScrollIntent(e: { currentTarget: EventTarget }): void {
+  intents.set(e.currentTarget as HTMLElement, performance.now());
+}
+
+/** En el onScroll de la conversación: ¿se muestra la fecha pegada (clase `is-scrolling`)? */
+export function personScrolling(scroller: HTMLElement): boolean {
+  return isPersonScroll(scroller.classList.contains('is-scrolling'), intents.get(scroller) ?? null, performance.now());
+}

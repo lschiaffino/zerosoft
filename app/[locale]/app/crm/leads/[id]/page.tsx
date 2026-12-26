@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { recordWriteAccess, sessionViewer } from '@/lib/crm-record-access';
+import { lockFields } from '@/lib/crm-record-access-shared';
 import { getTranslations } from 'next-intl/server';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { notFound } from 'next/navigation';
@@ -27,7 +29,7 @@ import NextTaskBanner from '@/components/crm/NextTaskBanner';
 import PropertiesPanel, { type PropField, type PropSection } from '@/components/crm/PropertiesPanel';
 import AssociationPanel from '@/components/crm/AssociationPanel';
 import LeadActions, { LeadStagePath } from '@/components/crm/LeadActions';
-import { getObjectRules } from '@/lib/crm-object-rules';
+import { editorTeams, getObjectRules } from '@/lib/crm-object-rules';
 import { customFieldSections, customPropFields } from '@/components/crm/customPropFields';
 import { clearLeadCompany, clearLeadContact, setLeadCompany, setLeadContact } from '@/components/crm/leadServerActions';
 import PrivateRecord from '@/components/crm/PrivateRecord';
@@ -63,6 +65,8 @@ export default async function LeadPage(props: {
   const scope = await sessionScope(user);
   const lead = await getLead(user.id, id, scope);
   if (!lead || !canSeeOwner(scope, lead.owner_id, user.id)) notFound();
+  // Lo ve; editar y borrar dependen de CRM › Ajustes › Acceso (sin permiso: propiedades de solo lectura y sin "Borrar").
+  const writeAccess = await recordWriteAccess(sessionViewer(user), 'lead', id);
 
   const base = `/app/crm/leads/${lead.id}`;
   const viewer = sessionFieldViewer(user);
@@ -97,9 +101,10 @@ export default async function LeadPage(props: {
     const leadRules = await getObjectRules(user.id, 'lead');
     const edit = editRuleOf(leadRules);
     const me = realUserId(user);
-    pathLocked = stageLockedFor(edit, lead.stage_id, me);
+    const myTeams = await editorTeams(user.id, edit, me);
+    pathLocked = stageLockedFor(edit, lead.stage_id, me, myTeams);
     const targets = allowedLeadTargets(stages, lead.stage_id, pipelineRulesOf(leadRules));
-    pathAllowed = stages.filter((s) => targets.has(s.id) && !stageLockedFor(edit, s.id, me)).map((s) => s.id);
+    pathAllowed = stages.filter((s) => targets.has(s.id) && !stageLockedFor(edit, s.id, me, myTeams)).map((s) => s.id);
   }
 
   const actions = (
@@ -123,25 +128,29 @@ export default async function LeadPage(props: {
       />
       <RecordMoreMenu
         items={[
-          {
-            key: 'delete',
-            label: t('leads.deleteButton'),
-            title: t('leads.deleteTitle'),
-            tone: 'danger',
-            content: (
-              <DangerDelete
-                bare
-                endpoint={`/api/crm/leads/${lead.id}`}
-                confirmToken={lead.name}
-                redirectTo="/app/crm/leads"
-                title={t('leads.deleteTitle')}
-                desc={t('leads.deleteDesc')}
-                buttonLabel={t('trash.moveButton')}
-                confirmLabel={t('record.confirmType', { token: lead.name })}
-                errorLabel={t('errors.generic')}
-              />
-            ),
-          },
+          ...(writeAccess.delete
+            ? [
+              {
+                key: 'delete',
+                label: t('leads.deleteButton'),
+                title: t('leads.deleteTitle'),
+                tone: 'danger' as const,
+                content: (
+                  <DangerDelete
+                    bare
+                    endpoint={`/api/crm/leads/${lead.id}`}
+                    confirmToken={lead.name}
+                    redirectTo="/app/crm/leads"
+                    title={t('leads.deleteTitle')}
+                    desc={t('leads.deleteDesc')}
+                    buttonLabel={t('trash.moveButton')}
+                    confirmLabel={t('record.confirmType', { token: lead.name })}
+                    errorLabel={t('errors.generic')}
+                  />
+                ),
+              },
+              ]
+            : []),
         ]}
       />
     </>
@@ -166,7 +175,7 @@ export default async function LeadPage(props: {
   // ---------- Izquierda: propiedades, editables en línea ----------
   const custom = parseCustom(redactCustomJson(lead.custom, access.hidden));
   const customFields = customPropFields(access.visible, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners, timeZone: await getUserTimeZone() });
-  const fields: PropField[] = [
+  const fields: PropField[] = lockFields(writeAccess.edit, t('recordAccess.readOnlyNote'), [
     { key: 'name', label: t('leads.form.name'), type: 'text', value: lead.name },
     {
       key: 'stageId',
@@ -187,7 +196,7 @@ export default async function LeadPage(props: {
     // Record ID (como HubSpot): solo lectura.
     { key: 'recordId', label: t('recordId.label'), type: 'text', value: lead.id, readOnly: true },
     ...customFields,
-  ];
+  ]);
   const restSections: Array<PropSection & { id: string }> = [
     { id: 'ownership', title: t('leads.ownershipSection'), keys: ['ownerId', 'recordId'] },
     // Una tarjeta por grupo de propiedades (Ajustes › Datos); las sin grupo, en la de siempre.
@@ -288,7 +297,7 @@ export default async function LeadPage(props: {
         recordId={lead.id}
         items={items}
         emptyLabel={t('leads.emptyTimeline')}
-        mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: '' }))}
+        mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: o.email }))}
         locale={locale}
         currentPersonId={user.actingUser?.id ?? user.id}
       />
@@ -352,6 +361,7 @@ export default async function LeadPage(props: {
     customCardNodes(recordLayout, {
       prefix: 'lead',
       endpoint: `/api/crm/leads/${lead.id}`,
+      record: { entity: 'leads', id: lead.id },
       fieldByKey,
       custom,
       locale,

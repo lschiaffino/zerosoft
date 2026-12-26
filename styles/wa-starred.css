@@ -1,0 +1,47 @@
+/* Mensajes destacados de todos los chats (components/groups/wa/StarredAll.tsx), en Lines y en Inbox. Hoja aparte de
+   groups-wa.css; la cargan app/[locale]/app/lines/layout.tsx y app/[locale]/app/inbox/layout.tsx. */
+
+.gr-starred-all { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.gr-starred-all-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.gr-starred-all-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.gr-starred-all-row:last-child { border-bottom: 0; }
+.gr-starred-all-open {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--radius-1);
+}
+.gr-starred-all-open:hover { background: var(--ui-hover); }
+.gr-starred-all-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.gr-starred-all-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.gr-starred-all-chat { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.gr-starred-all-when { flex: none; font-size: 12px; color: var(--ink-3); }
+.gr-starred-all-from { font-size: 13px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-starred-all-body {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.gr-starred-all-unstar { flex: none; margin-top: 8px; color: var(--ink-3); }
+.gr-starred-all-unstar svg { fill: currentColor; }
+.gr-starred-all-unstar:hover { color: var(--ink); }
+.gr-starred-all-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 8px; text-align: center; color: var(--ink-3); }

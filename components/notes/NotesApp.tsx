@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { highlightParts, parseNoteQuery } from '@/lib/notes-query';
 import { setTopbarLabel } from '@/components/app/AppTopbar';
 import NotesHome from './NotesHome';
 import { NotesTasksList } from './NoteTasks';
@@ -91,6 +92,8 @@ interface Props {
   /** Persona y workspace de la copia offline (IndexedDB). */
   offlineOwner?: OfflineOwner;
   startNew?: boolean;
+  /** Libreta por defecto (Ajustes de Notes): ahí van las notas nuevas sin libreta abierta. */
+  defaultNotebookId?: string | null;
   /** "Ahora" del render del servidor (fechas relativas sin hydration mismatch). */
   serverNow: number;
 }
@@ -139,6 +142,7 @@ export default function NotesApp({
   initialTemplate = null,
   offlineOwner,
   startNew = false,
+  defaultNotebookId = null,
   serverNow,
 }: Props) {
   const t = useTranslations('notes');
@@ -146,9 +150,19 @@ export default function NotesApp({
   const locale = useLocale();
   const [filter, setFilter] = useState<NotesFilter>(initialFilter ?? { kind: 'all' });
   const [q, setQ] = useState(initialQuery);
+  const { titleTerms, bodyTerms } = useMemo(() => {
+    const pq = parseNoteQuery(q);
+    return { titleTerms: [...pq.terms, ...pq.intitle], bodyTerms: pq.terms };
+  }, [q]);
+  const hl = (text: string, terms: string[]) =>
+    terms.length === 0
+      ? text
+      : highlightParts(text, terms).map((p, i) => (p.match ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>));
   const [sort, setSort] = useState<NotesSort>('updated');
   const [notes, setNotes] = useState<NoteSummary[]>(initialNotes);
   const [notebooks, setNotebooks] = useState<NotebookInfo[]>(initialNotebooks);
+  // Solo vale mientras la libreta exista (si se borra acá, lo nuevo queda sin libreta).
+  const defaultNotebook = defaultNotebookId && notebooks.some((nb) => nb.id === defaultNotebookId) ? defaultNotebookId : null;
   const [tags, setTags] = useState<TagInfo[]>(initialTags);
   const [searches, setSearches] = useState<SavedSearchInfo[]>(initialSearches);
   const [activeSearch, setActiveSearch] = useState<string | null>(initialSearchId);
@@ -908,7 +922,7 @@ export default function NotesApp({
       const content = init?.content.length ? init.content : [{ id: crypto.randomUUID(), type: 'paragraph' as const, content: '' }];
       const created: NoteDetail = {
         id,
-        notebook_id: filter.kind === 'notebook' ? filter.id : null,
+        notebook_id: filter.kind === 'notebook' ? filter.id : defaultNotebook,
         title: init?.title ?? '',
         snippet: init ? makeSnippet(blocksToText(content)) : '',
         tags: filter.kind === 'tag' ? [filter.tag] : [],
@@ -969,11 +983,11 @@ export default function NotesApp({
       setNote(created);
       setPane('editor');
       setFocusTitle((n) => n + 1);
-      if (filter.kind === 'notebook') {
-        setNotebooks((prev) => prev.map((nb) => (nb.id === filter.id ? { ...nb, count: nb.count + 1 } : nb)));
+      if (created.notebook_id) {
+        setNotebooks((prev) => prev.map((nb) => (nb.id === created.notebook_id ? { ...nb, count: nb.count + 1 } : nb)));
       }
     },
-    [filter, t],
+    [defaultNotebook, filter, t],
   );
 
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -1490,7 +1504,7 @@ export default function NotesApp({
       {/* ---------- Libretas / filtros ---------- */}
       <aside className="notes-nav" aria-label={t('nav.label')}>
         <div className="notes-nav-top">
-          <button type="button" className="btn btn-primary btn-block notes-new" onClick={() => void createNote()} data-tour="notes-new">
+          <button type="button" className="btn btn-primary btn-block notes-new" onClick={() => void createNote()} data-tour="notes-new" data-testid="notes-new-note">
             <NotesIcon name="plus" size={14} />
             {t('actions.newNote')}
             <kbd className="kbd">N</kbd>
@@ -1641,6 +1655,7 @@ export default function NotesApp({
                 headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({
                   title,
+                  notebook_id: defaultNotebook,
                   content: text
                     .split(/\n{2,}/)
                     .slice(0, 500)
@@ -1654,6 +1669,7 @@ export default function NotesApp({
               const created = (await res.json()) as { id: string };
               setFilter({ kind: 'all' });
               void openNote(created.id);
+              if (defaultNotebook) void refreshSide();
               return true;
             }}
           />
@@ -2081,9 +2097,9 @@ export default function NotesApp({
                         <span className="sr-only">{t('lock.itemLabel')}</span>
                       </span>
                     )}
-                    {n.title || <span className="notes-untitled">{t('untitled')}</span>}
+                    {n.title ? hl(n.title, titleTerms) : <span className="notes-untitled">{t('untitled')}</span>}
                   </span>
-                  {n.snippet && <span className="notes-item-snippet">{n.snippet}</span>}
+                  {n.snippet && <span className="notes-item-snippet">{hl(n.snippet, bodyTerms)}</span>}
                   <span className="notes-item-meta">
                     <time dateTime={n.updated_at}>{relTime(n.updated_at)}</time>
                     {n.shared_by && <span className="notes-item-owner">{t('list.sharedBy', { name: n.shared_by })}</span>}

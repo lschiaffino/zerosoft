@@ -79,6 +79,24 @@ export default function ScheduledList({
                     {t('onlySender')}
                   </span>
                 )}
+                {/* "Cancelar si responde": si la otra persona escribe antes, no sale. */}
+                {head.stopOnReply && (
+                  <span className="ib-sched-count" data-testid="scheduled-stop-on-reply">
+                    {t('stopOnReply')}
+                  </span>
+                )}
+                {/* Quienes van en Cco (se eligieron en el campo de respuesta). */}
+                {thread.channel === 'gmail' && head.bcc.length > 0 && (
+                  <span className="ib-sched-count" data-testid="scheduled-bcc" title={head.bcc.join(', ')}>
+                    {t('bcc', { list: head.bcc.join(', ') })}
+                  </span>
+                )}
+                {/* Desde un alias "Enviar como" (se eligió en el campo de respuesta). */}
+                {thread.channel === 'gmail' && head.from && (
+                  <span className="ib-sched-count" data-testid="scheduled-from" title={head.from}>
+                    {t('from', { address: head.from })}
+                  </span>
+                )}
               </span>
               <ol className="ib-sched-parts">
                 {g.map((s, i) => (

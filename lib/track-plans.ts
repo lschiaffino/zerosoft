@@ -197,7 +197,8 @@ async function validInitiativeIds(scope: WorkspaceScope, ids: string[]): Promise
   return rows.map((r) => r.id);
 }
 
-async function leadTimezone(leadId: string | null): Promise<string | null> {
+/** Zona horaria del lead (sus preferencias de avisos): los recordatorios salen a las 9 de su hora. */
+export async function leadTimezone(leadId: string | null): Promise<string | null> {
   if (!leadId) return null;
   const row = (await getDb().prepare('SELECT timezone FROM track_notify_prefs WHERE user_id = ?').get(leadId)) as
     | { timezone: string | null }
@@ -241,7 +242,7 @@ export async function getAccessiblePlan(id: string, scope: WorkspaceScope): Prom
   return (await planningClosed(scope)) ? undefined : plan;
 }
 
-async function logEvent(planId: string, userId: string | null, type: string, meta: Record<string, unknown>): Promise<void> {
+export async function logEvent(planId: string, userId: string | null, type: string, meta: Record<string, unknown>): Promise<void> {
   await getDb()
     .prepare('INSERT INTO track_plan_events (id, plan_id, user_id, type, meta, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .run(crypto.randomUUID(), planId, userId, type, JSON.stringify(meta), nowIso());
@@ -526,6 +527,8 @@ export async function deletePlan(id: string): Promise<boolean> {
   await db.prepare("DELETE FROM track_documents WHERE entity_type = 'plan' AND entity_id = ?").run(id);
   // Su canal de Slack deja de estar vinculado (el canal sigue en Slack).
   await db.prepare('DELETE FROM track_plan_slack_channels WHERE plan_id = ?').run(id);
+  // Sus dependencias con otros projects se van con él.
+  await db.prepare('DELETE FROM track_plan_dependencies WHERE blocker_id = ? OR blocked_id = ?').run(id, id);
   const res = await db.prepare('DELETE FROM track_plans WHERE id = ?').run(id);
   return res.changes > 0;
 }
@@ -860,6 +863,9 @@ export async function updatePlanMilestone(
 export async function deletePlanMilestone(id: string): Promise<void> {
   const db = getDb();
   await db.prepare('UPDATE track_issues SET plan_milestone_id = NULL WHERE plan_milestone_id = ?').run(id);
+  // Una dependencia anclada a este milestone vuelve al project entero.
+  await db.prepare('UPDATE track_plan_dependencies SET blocker_milestone_id = NULL WHERE blocker_milestone_id = ?').run(id);
+  await db.prepare('UPDATE track_plan_dependencies SET blocked_milestone_id = NULL WHERE blocked_milestone_id = ?').run(id);
   await db.prepare('DELETE FROM track_plan_milestones WHERE id = ?').run(id);
 }
 

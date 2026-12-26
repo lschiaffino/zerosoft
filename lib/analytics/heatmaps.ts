@@ -6,7 +6,7 @@
 import { getDb } from '../db';
 import { originAllowed } from './ingest-core';
 import { parseDomainList, type ProjectRow } from './projects';
-import { aggregateClicks, aggregateScroll, BUCKET_WIDTH, frameableUrl, HEATMAP_LIMITS, type ClickAggregate, type ScrollStep, type ViewportBucket } from './heatmap-core';
+import { aggregateClicks, aggregateScroll, BUCKET_WIDTH, frameableUrl, HEATMAP_KIND_EVENT, HEATMAP_LIMITS, type ClickAggregate, type HeatmapKind, type ScrollStep, type ViewportBucket } from './heatmap-core';
 
 export interface HeatmapPath {
   path: string;
@@ -14,6 +14,7 @@ export interface HeatmapPath {
 }
 
 export interface HeatmapResult extends ClickAggregate {
+  kind: HeatmapKind;
   width: number;
   frameUrl: string | null;
   scroll: { views: number; steps: ScrollStep[] };
@@ -37,7 +38,8 @@ function hostCheck(project: Pick<ProjectRow, 'allowed_domains'>) {
   return (host: string) => !domains.length || originAllowed(`https://${host}`, domains);
 }
 
-export async function heatmapData(project: Pick<ProjectRow, 'id' | 'allowed_domains'>, opts: { path: string; from: number; to: number; bucket: ViewportBucket }): Promise<HeatmapResult> {
+export async function heatmapData(project: Pick<ProjectRow, 'id' | 'allowed_domains'>, opts: { path: string; from: number; to: number; bucket: ViewportBucket; kind?: HeatmapKind }): Promise<HeatmapResult> {
+  const kind = opts.kind ?? 'clicks';
   const db = getDb();
   const clicks = (await db
     .prepare(
@@ -45,11 +47,11 @@ export async function heatmapData(project: Pick<ProjectRow, 'id' | 'allowed_doma
          json_extract(properties, '$."$viewport_width"') AS viewport, json_extract(properties, '$."$document_height"') AS docHeight,
          json_extract(properties, '$."$el_tag"') AS tag, json_extract(properties, '$."$el_text"') AS text, json_extract(properties, '$."$el_href"') AS href
        FROM analytics_events
-       WHERE project_id = ? AND event = '$autocapture' AND ts >= ? AND ts <= ? AND pathname = ?
+       WHERE project_id = ? AND event = ? AND ts >= ? AND ts <= ? AND pathname = ?
          AND json_extract(properties, '$."$click_x"') IS NOT NULL
        ORDER BY ts DESC LIMIT ${HEATMAP_LIMITS.maxEvents}`,
     )
-    .all(project.id, opts.from, opts.to, opts.path)) as Array<Record<string, unknown>>;
+    .all(project.id, HEATMAP_KIND_EVENT[kind], opts.from, opts.to, opts.path)) as Array<Record<string, unknown>>;
   const leaves = (await db
     .prepare(
       `SELECT json_extract(properties, '$."$pageview_id"') AS viewId, json_extract(properties, '$."$max_scroll_pct"') AS depth,
@@ -76,7 +78,7 @@ export async function heatmapData(project: Pick<ProjectRow, 'id' | 'allowed_doma
     frameUrl = frameableUrl(u.url, opts.path, ok);
     if (frameUrl) break;
   }
-  return { ...agg, width: BUCKET_WIDTH[opts.bucket], frameUrl, scroll, capped: clicks.length >= HEATMAP_LIMITS.maxEvents };
+  return { ...agg, kind, width: BUCKET_WIDTH[opts.bucket], frameUrl, scroll, capped: clicks.length >= HEATMAP_LIMITS.maxEvents };
 }
 
 /** ¿Esta URL salió de los eventos del proyecto? Solo esas se consultan desde el servidor. */

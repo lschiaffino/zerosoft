@@ -39,6 +39,11 @@ export async function sessionViewer(s: GroupsSession): Promise<GroupsViewer> {
   return groupsViewer(s.ws, s.me, s.user.role);
 }
 
+/** Un admin le apagó la IA de Lines a quien pide (Ajustes › Acceso): 403 ai_blocked. Si no, null. */
+export function aiBlocked(viewer: GroupsViewer): NextResponse | null {
+  return viewer.noAi ? groupsError(403, 'ai_blocked') : null;
+}
+
 /** 404 si el chat no existe o la persona no lo puede ver (acceso por etiqueta). */
 export async function chatGuard(s: GroupsSession, chatId: string): Promise<{ viewer: GroupsViewer } | NextResponse> {
   const viewer = await sessionViewer(s);

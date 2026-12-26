@@ -18,7 +18,9 @@ import { isIssueFavorite } from '@/lib/track-issue-favorites';
 import { listMilestones } from '@/lib/track-milestones';
 import { getIssueReminder } from '@/lib/track-notify';
 import { listIssueReactions } from '@/lib/track-ux';
+import { canUseCrew } from '@/lib/crew-track';
 import IssueDetailClient from './IssueDetailClient';
+import RecentIssueMark from './RecentIssueMark';
 import { buildTrackUiLabels } from './ui-labels';
 
 /**
@@ -57,6 +59,8 @@ export default async function IssueDetailView({ locale, idParam, panel = false }
   const t = await getTranslations({ locale, namespace: 'track' });
 
   return (
+    <>
+    <RecentIssueMark userId={realUserId(user)} issueId={id} />
     <IssueDetailClient
       locale={locale}
       userId={realUserId(user)}
@@ -79,6 +83,7 @@ export default async function IssueDetailView({ locale, idParam, panel = false }
       estimateScale={project.estimate_scale ?? 'fibonacci'}
       ui={buildTrackUiLabels(t)}
       canDelete={isWorkspaceAdmin(user)}
+      crew={canUseCrew(user)}
       panel={panel}
       labels={{
         back: t('issues.breadcrumb'),
@@ -198,5 +203,6 @@ export default async function IssueDetailView({ locale, idParam, panel = false }
         },
       }}
     />
+    </>
   );
 }

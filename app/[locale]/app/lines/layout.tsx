@@ -12,6 +12,7 @@ import { DEFAULT_DISPLAY } from '@/lib/chat-display';
 import { getCurrentUser, realUserId } from '@/lib/session';
 import '@/styles/groups.css';
 import '@/styles/groups-wa.css';
+import '@/styles/wa-pairing.css';
 import '@/styles/wa-newchat.css';
 import '@/styles/lines-folders.css';
 import '@/styles/chat-gestures.css';
@@ -22,6 +23,10 @@ import '@/styles/wa-looks.css';
 import '@/styles/groups-later.css';
 import '@/styles/groups-hubspot.css';
 import '@/styles/lines-groups-table.css';
+import '@/styles/wa-auto-replies.css';
+import '@/styles/wa-starred.css';
+import '@/styles/wa-mark-all-read.css';
+import '@/styles/wa-first-up.css';
 
 /** Instalable en iOS desde "Agregar a inicio" (el manifest de la suite sale de app/manifest.ts). */
 export const metadata: Metadata = {

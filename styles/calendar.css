@@ -615,6 +615,27 @@ html:not(.zs-embed) body:has(.bk) { background: var(--brand-enamel); }
 .bk-meta svg { flex-shrink: 0; margin-top: 2px; color: var(--brand-gray-2); }
 .bk-welcome { font-size: 0.9375rem; line-height: 1.55; padding-top: 14px; border-top: 1px solid var(--line); }
 .bk-desc { font-size: 0.9375rem; line-height: 1.55; color: var(--brand-gray-1); max-width: 60ch; }
+/* Varias duraciones: el invitado elige el largo antes del día (como Calendly y Cal.com). */
+.bk-durations { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bk-durations > svg { flex-shrink: 0; margin-right: 4px; color: var(--brand-gray-2); }
+.bk-duration {
+  min-height: 40px;
+  min-width: 56px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--bk-line);
+  border-radius: var(--radius-1);
+  cursor: pointer;
+  transition: background-color var(--ui-dur) var(--ease), border-color var(--ui-dur) var(--ease);
+}
+.bk-duration:hover { border-color: var(--bk); background: var(--bk-soft); }
+.bk-duration.is-selected { color: var(--bk-on); background: var(--bk); border-color: var(--bk); }
+.bk-duration:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .bk-when { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding: 14px 16px; background: var(--bk-soft); border-radius: var(--radius-1); }
 .bk-when-date { font-weight: 600; }
 .bk-when-date::first-letter { text-transform: uppercase; }
@@ -759,7 +780,8 @@ html:not(.zs-embed) body:has(.bk) { background: var(--brand-enamel); }
 .bk-summary > div { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .bk-summary dt { font-size: 0.8125rem; font-weight: 600; color: var(--brand-gray-2); padding-top: 2px; }
 .bk-summary dd { margin: 0; font-size: 0.9375rem; line-height: 1.5; overflow-wrap: anywhere; }
-.bk-summary dd::first-letter { text-transform: uppercase; }
+/* Solo la fecha ("lunes, 21 de…" en es/pt): ni el nombre, ni el mail, ni un link. */
+.bk-summary-when::first-letter { text-transform: uppercase; }
 .bk-struck { color: var(--brand-gray-2); text-decoration: line-through; }
 .bk-status { width: 100%; padding: 10px 12px; font-size: 0.875rem; line-height: 1.45; background: var(--brand-enamel); border-radius: var(--radius-1); }
 .bk-status-ok { color: var(--ok-ink); background: var(--ok-soft); }
@@ -804,7 +826,7 @@ html:not(.zs-embed) body:has(.bk) { background: var(--brand-enamel); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bk-day, .bk-slot, .cal-row, .cal-sched-item, .cal-step-n, .cal-bk-groups { transition: none; }
+  .bk-day, .bk-slot, .bk-duration, .cal-row, .cal-sched-item, .cal-step-n, .cal-bk-groups { transition: none; }
 }
 
 /* Dentro del iframe del embed: sin alto mínimo (el alto lo maneja el host) ni márgenes extra. */
@@ -862,6 +884,8 @@ html.zs-embed .bk-card { border-color: transparent; border-top-color: var(--bk);
 .cal-location-add { align-self: flex-start; }
 .cal-scheduling { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
 .cal-scheduling > legend { margin-bottom: 6px; padding: 0; }
+.cal-dur-choices { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.cal-dur-choices .ui-check { min-height: 40px; align-items: center; }
 @media (max-width: 560px) {
   .cal-location-row { grid-template-columns: minmax(0, 1fr) auto; }
   .cal-location-row > .input, .cal-location-row > .cal-location-note { grid-column: 1 / -1; grid-row: 2; }

@@ -120,6 +120,14 @@ test.describe('Track: triage con teclado como Linear', () => {
   test('H pospone con fechas distintas y tipeo; Esc cierra', async ({ page, request }) => {
     const { project, intake } = await setup(request);
     await intake(`Snooze me ${uid()}`);
+    // Reloj fijo en el próximo domingo (o hoy si es domingo), el caso
+    // borde: "mañana" es lunes y "la semana que viene" el lunes siguiente.
+    // Domingo 12:00 UTC sigue siendo domingo en cualquier zona de UTC-11 a
+    // UTC+11, y el lunes 9:00 que pospone sigue en el futuro real.
+    const sunday = new Date();
+    sunday.setUTCDate(sunday.getUTCDate() + ((7 - sunday.getUTCDay()) % 7));
+    sunday.setUTCHours(12, 0, 0, 0);
+    await page.clock.setFixedTime(sunday);
     await page.goto(`/en/app/track/team/${project.id}?tab=triage`, { waitUntil: 'networkidle' });
     await expect(page.getByTestId('track-triage-item')).toHaveCount(1);
     await page.keyboard.press('h');
@@ -130,7 +138,10 @@ test.describe('Track: triage con teclado como Linear', () => {
     const tomorrow = (await opts.nth(1).locator('.track-menu-meta').textContent()) ?? '';
     const nextWeek = (await opts.nth(2).locator('.track-menu-meta').textContent()) ?? '';
     expect(tomorrow).not.toBe('');
-    expect(tomorrow.slice(0, 10)).not.toBe(nextWeek.slice(0, 10));
+    // Las dos caen a las 9:00: si el texto entero difiere, difiere la fecha.
+    // (Cortar el texto no sirve: "Mon, Dec 21" y "Mon, Dec 28" empiezan igual.)
+    expect(nextWeek).not.toBe('');
+    expect(tomorrow).not.toBe(nextWeek);
     // Labels enteros, sin cortar.
     await expect(opts.nth(0)).toContainText('1 hour');
     await page.keyboard.press('Escape');

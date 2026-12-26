@@ -229,7 +229,7 @@ export default async function ObjectRecordPage(props: {
         recordId={record.id}
         items={items}
         emptyLabel={t('objects.emptyTimeline')}
-        mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: '' }))}
+        mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: o.email }))}
         locale={locale}
         currentPersonId={user.actingUser?.id ?? user.id}
       />
@@ -286,6 +286,7 @@ export default async function ObjectRecordPage(props: {
     customCardNodes(recordLayout, {
       prefix: 'object',
       endpoint: `/api/crm/records/${record.id}`,
+      record: { entity, id: record.id },
       fieldByKey,
       custom,
       locale,

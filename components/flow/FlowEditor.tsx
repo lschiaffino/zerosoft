@@ -192,6 +192,8 @@ function summaryOf(type: FlowNodeType, cfg: Record<string, unknown>, t: ReturnTy
       return [t(`options.${s(cfg.operation) || 'row_create'}`), s(cfg.title)].filter(Boolean).join(': ').slice(0, 60);
     case 'app.track_update':
       return [s(cfg.issue), s(cfg.status)].filter(Boolean).join(' → ');
+    case 'app.crew_task':
+      return [s(cfg.repo), s(cfg.title) || s(cfg.prompt)].filter(Boolean).join(' · ').slice(0, 60);
     case 'app.track_document':
       return [t(`options.${s(cfg.mode) || 'doc_append'}`), s(cfg.title)].filter(Boolean).join(': ').slice(0, 60);
     case 'app.crm_update':
@@ -938,14 +940,15 @@ function Editor({
     const q = paletteQ.trim().toLowerCase();
     return CATEGORY_ORDER.map((cat) => ({
       cat,
-      items: NODE_TYPES.filter((type) => NODE_DEFS[type].category === cat).filter((type) => {
+      // Crew solo aparece para quien la puede usar (la página manda sus repos).
+      items: NODE_TYPES.filter((type) => NODE_DEFS[type].category === cat && (type !== 'app.crew_task' || refs.crewRepos !== undefined)).filter((type) => {
         if (!q) return true;
         const title = t(`nodes.${i18nKey(type)}.title`).toLowerCase();
         const desc = t(`nodes.${i18nKey(type)}.desc`).toLowerCase();
         return title.includes(q) || desc.includes(q) || type.includes(q);
       }),
     })).filter((g) => g.items.length > 0);
-  }, [paletteQ, t]);
+  }, [paletteQ, t, refs.crewRepos]);
 
   function onDrop(e: DragEvent) {
     const type = e.dataTransfer.getData(DND_MIME) as FlowNodeType;
@@ -1255,6 +1258,7 @@ function Editor({
                             key={type}
                             type="button"
                             className="flow-palette-item"
+                            data-node-type={type}
                             draggable
                             onDragStart={(e) => {
                               e.dataTransfer.setData(DND_MIME, type);

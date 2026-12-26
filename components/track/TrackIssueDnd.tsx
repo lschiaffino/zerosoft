@@ -10,7 +10,7 @@
  * - Destinos: data-track-drop="team:<id>" (mover de team: identificador nuevo,
  *   el viejo sigue resolviendo, estado equivalente, sin cycle ni labels del
  *   team anterior), "plan:<id>" (project), "status:", "priority:", "cycle:",
- *   "assignee:", "planMilestone:", "release:" (grupos de la lista; a un release solo
+ *   "assignee:", "planMilestone:", "release:", "parent:" (grupos de la lista; a un release solo
  *   entran los issues de su team) y, con orden Manual, otra fila (reordenar).
  * - Cada cambio deja Deshacer en el toast (y ⌘Z). Mover de team deshace con el
  *   mismo identificador de antes.
@@ -24,8 +24,10 @@ import { useTranslations } from 'next-intl';
 import { openCommandMenu } from '@/lib/cmdk-context';
 import { pushNotice, pushUndo, scheduleDelete } from './trackUndo';
 import { branchNameFor } from '@/lib/track-branch';
+import { branchCopied } from './trackPrefs';
 import { TRACK_ISSUES_CHANGED } from './trackEvents';
 import { invalidateReleases, releaseOptions, type ReleaseOption } from './useReleases';
+import { isMacPlatform, platformKeyHint } from '@/lib/track-keys';
 
 export const ISSUES_DRAG_TYPE = 'application/x-track-issues';
 const ROW = '[data-issue-row][data-issue-key]';
@@ -43,6 +45,7 @@ type IssueSnapshot = {
   plan_id: string | null;
   plan_milestone_id?: string | null;
   release_id?: string | null;
+  parent_id?: string | null;
   sub_order?: number | null;
   labels: string;
 };
@@ -137,6 +140,9 @@ export default function TrackIssueDnd() {
   const t = useTranslations('track.dnd');
   const drag = useRef<{ ids: string[]; target: HTMLElement | null; hoverAt: number; place: 'before' | 'after' } | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  // Atajos del menú contextual con ⌘ en Mac y Ctrl en el resto (Linux y Windows veían ⌘).
+  const [mac, setMac] = useState(true);
+  useEffect(() => setMac(isMacPlatform(navigator)), []);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const clearTarget = () => {
@@ -146,7 +152,7 @@ export default function TrackIssueDnd() {
   };
 
   const run = useCallback(
-    async (ids: string[], dest: string, row: HTMLElement | null, place: 'before' | 'after') => {
+    async (ids: string[], dest: string, row: HTMLElement | null, place: 'before' | 'after', lane?: string) => {
       const [kind, value] = [dest.slice(0, dest.indexOf(':')), dest.slice(dest.indexOf(':') + 1)];
       const before = (await Promise.all(ids.map(getIssue))).filter((x): x is IssueSnapshot => !!x);
       if (!before.length) return;
@@ -189,6 +195,22 @@ export default function TrackIssueDnd() {
         return;
       }
 
+      const field: Record<string, [string, (b: IssueSnapshot) => unknown]> = {
+        plan: ['planId', (b) => b.plan_id],
+        planMilestone: ['planMilestoneId', (b) => b.plan_milestone_id ?? null],
+        status: ['statusId', (b) => b.status_id],
+        priority: ['priority', (b) => b.priority],
+        cycle: ['cycleId', (b) => b.cycle_id],
+        assignee: ['assigneeId', (b) => b.assignee_id],
+        release: ['releaseId', (b) => b.release_id ?? null],
+        parent: ['parentId', (b) => b.parent_id ?? null],
+      };
+      // Tablero con filas: soltar en la celda de otra fila también cambia el valor de la fila (como Linear).
+      const laneKind = lane ? lane.slice(0, lane.indexOf(':')) : '';
+      const laneF = laneKind && laneKind !== kind ? field[laneKind] : undefined;
+      const laneNext = lane && lane.slice(lane.indexOf(':') + 1) !== 'none' ? lane.slice(lane.indexOf(':') + 1) : null;
+      const laneMoves = (b: IssueSnapshot | undefined) => Boolean(laneF) && Boolean(b) && (laneF![1](b!) ?? null) !== laneNext;
+
       if (kind === 'row') {
         // Reordenar (orden Manual): entre la fila de arriba y la de abajo, renumerando las de arriba sin orden.
         const scope = row?.closest('table, .track-groups, .track-board') ?? document;
@@ -212,11 +234,20 @@ export default function TrackIssueDnd() {
         const relTeam = relNext ? await releaseTeamOf(relNext) : null;
         const relFor = (b: IssueSnapshot | undefined) =>
           relNext === undefined || !b || (b.release_id ?? null) === relNext || (relNext && b.project_id !== relTeam) ? {} : { releaseId: relNext };
+        // Igual con una columna de issue padre: soltar sobre una tarjeta de otro padre la pasa a ese padre.
+        const parDrop = row?.closest<HTMLElement>('[data-track-drop^="parent:"]')?.dataset.trackDrop?.slice(7);
+        const parNext = parDrop === undefined ? undefined : parDrop === 'none' ? null : parDrop;
+        const parFor = (b: IssueSnapshot | undefined) =>
+          parNext === undefined || !b || (b.parent_id ?? null) === parNext || b.id === parNext ? {} : { parentId: parNext };
         const byId = new Map(before.map((b) => [b.id, b]));
         const skipped = relNext ? before.some((b) => (b.release_id ?? null) !== relNext && b.project_id !== relTeam) : false;
         await Promise.all(
           patches.map(([id, subOrder]) =>
-            patchIssue(id, { subOrder, ...(group && ids.includes(id) ? { statusId: group } : {}), ...(ids.includes(id) ? relFor(byId.get(id)) : {}) }),
+            patchIssue(id, {
+              subOrder,
+              ...(group && ids.includes(id) ? { statusId: group } : {}),
+              ...(ids.includes(id) ? { ...relFor(byId.get(id)), ...parFor(byId.get(id)), ...(laneMoves(byId.get(id)) ? { [laneF![0]]: laneNext } : {}) } : {}),
+            }),
           ),
         );
         changed();
@@ -224,7 +255,13 @@ export default function TrackIssueDnd() {
         pushUndo(skipped ? `${moved} ${t('releaseOtherTeam')}` : moved, async () => {
           await Promise.all(
             before.map((b) =>
-              patchIssue(b.id, { subOrder: b.sub_order ?? null, statusId: b.status_id, ...(relDrop !== undefined ? { releaseId: b.release_id ?? null } : {}) }),
+              patchIssue(b.id, {
+                subOrder: b.sub_order ?? null,
+                statusId: b.status_id,
+                ...(relDrop !== undefined ? { releaseId: b.release_id ?? null } : {}),
+                ...('parentId' in parFor(b) ? { parentId: b.parent_id ?? null } : {}),
+                ...(laneMoves(b) ? { [laneF![0]]: laneF![1](b) ?? null } : {}),
+              }),
             ),
           );
           changed();
@@ -232,15 +269,6 @@ export default function TrackIssueDnd() {
         return;
       }
 
-      const field: Record<string, [string, (b: IssueSnapshot) => unknown]> = {
-        plan: ['planId', (b) => b.plan_id],
-        planMilestone: ['planMilestoneId', (b) => b.plan_milestone_id ?? null],
-        status: ['statusId', (b) => b.status_id],
-        priority: ['priority', (b) => b.priority],
-        cycle: ['cycleId', (b) => b.cycle_id],
-        assignee: ['assigneeId', (b) => b.assignee_id],
-        release: ['releaseId', (b) => b.release_id ?? null],
-      };
       const f = field[kind];
       if (!f) return;
       const next = value === 'none' ? null : value;
@@ -250,14 +278,16 @@ export default function TrackIssueDnd() {
         pushNotice(t('updateFailed'));
         return;
       }
-      const wanted = before.filter((b) => f[1](b) !== next);
+      // Un issue no es su propio padre: soltar el padre en su propia columna no lo cambia.
+      const wanted = before.filter((b) => (f[1](b) !== next || laneMoves(b)) && !(kind === 'parent' && b.id === next));
       const todo = wanted.filter((b) => !releaseTeam || b.project_id === releaseTeam);
       const skipped = wanted.length > todo.length;
       if (!todo.length) {
         if (skipped) pushNotice(t('releaseOtherTeam'));
         return;
       }
-      const results = await Promise.all(todo.map((b) => patchIssue(b.id, { [f[0]]: next })));
+      const patchFor = (b: IssueSnapshot) => ({ ...(f[1](b) !== next ? { [f[0]]: next } : {}), ...(laneMoves(b) ? { [laneF![0]]: laneNext } : {}) });
+      const results = await Promise.all(todo.map((b) => patchIssue(b.id, patchFor(b))));
       changed();
       // Lo que el servidor rechazó no cuenta en el aviso ni en Deshacer.
       const done = todo.filter((_, i) => results[i]);
@@ -277,11 +307,11 @@ export default function TrackIssueDnd() {
       pushUndo(
         label,
         async () => {
-          await Promise.all(done.map((b) => patchIssue(b.id, { [f[0]]: f[1](b) })));
+          await Promise.all(done.map((b) => patchIssue(b.id, { [f[0]]: f[1](b), ...(laneMoves(b) ? { [laneF![0]]: laneF![1](b) ?? null } : {}) })));
           changed();
         },
         async () => {
-          await Promise.all(done.map((b) => patchIssue(b.id, { [f[0]]: next })));
+          await Promise.all(done.map((b) => patchIssue(b.id, patchFor(b))));
           changed();
         },
       );
@@ -368,7 +398,7 @@ export default function TrackIssueDnd() {
       const dest = target.matches(ROW) ? `row:${target.dataset.issueKey}` : target.dataset.trackDrop!;
       const { ids, place } = d;
       clearTarget();
-      void run(ids, dest, target.matches(ROW) ? target : null, place);
+      void run(ids, dest, target.matches(ROW) ? target : null, place, target.closest<HTMLElement>('[data-track-lane]')?.dataset.trackLane);
     };
 
     const onEnd = () => {
@@ -476,6 +506,8 @@ export default function TrackIssueDnd() {
     setMenu(null);
     if (what === 'branch') {
       void getIssue(m.id).then((i) => i && navigator.clipboard?.writeText(branchNameFor(i.identifier, (i as IssueSnapshot & { title?: string }).title ?? '')));
+      // Preferencias de la persona: copiar la rama lo pasa a en curso y se lo asigna (como Linear).
+      void branchCopied(m.id);
       return;
     }
     void navigator.clipboard?.writeText(what === 'id' ? ident : `${window.location.origin}/app/track/issue/${ident}`).catch(() => undefined);
@@ -505,21 +537,21 @@ export default function TrackIssueDnd() {
       {MENU_PAGES.map((p) => (
         <button key={p} type="button" role="menuitem" className="track-context-item" onClick={() => pick(p)}>
           <span>{t(`menu.${p}`)}</span>
-          <kbd className="track-context-key">{MENU_KEYS[p]}</kbd>
+          <kbd className="track-context-key">{platformKeyHint(MENU_KEYS[p], mac)}</kbd>
         </button>
       ))}
       <hr className="track-context-sep" />
       <button type="button" role="menuitem" className="track-context-item" onClick={() => copy('id')}>
         <span>{t('menu.copyId')}</span>
-        <kbd className="track-context-key">{MENU_KEYS.copyId}</kbd>
+        <kbd className="track-context-key">{platformKeyHint(MENU_KEYS.copyId, mac)}</kbd>
       </button>
       <button type="button" role="menuitem" className="track-context-item" onClick={() => copy('link')}>
         <span>{t('menu.copyLink')}</span>
-        <kbd className="track-context-key">{MENU_KEYS.copyLink}</kbd>
+        <kbd className="track-context-key">{platformKeyHint(MENU_KEYS.copyLink, mac)}</kbd>
       </button>
       <button type="button" role="menuitem" className="track-context-item" onClick={() => copy('branch')}>
         <span>{t('menu.copyBranch')}</span>
-        <kbd className="track-context-key">{MENU_KEYS.copyBranch}</kbd>
+        <kbd className="track-context-key">{platformKeyHint(MENU_KEYS.copyBranch, mac)}</kbd>
       </button>
       <button type="button" role="menuitem" className="track-context-item" onClick={() => pick()}>
         <span>{t('menu.more')}</span>
@@ -527,7 +559,7 @@ export default function TrackIssueDnd() {
       <hr className="track-context-sep" />
       <button type="button" role="menuitem" className="track-context-item is-danger" onClick={remove} data-testid="track-context-delete">
         <span>{t('menu.delete')}</span>
-        <kbd className="track-context-key">{MENU_KEYS.delete}</kbd>
+        <kbd className="track-context-key">{platformKeyHint(MENU_KEYS.delete, mac)}</kbd>
       </button>
     </div>
   );

@@ -43,6 +43,22 @@ export interface FilterModel {
   groups: FilterGroup[];
 }
 
+/**
+ * Filtro de una lista dinámica con grupos anidados (como los grupos de
+ * filtros de los segmentos de HubSpot): reglas sueltas y grupos, unidos con
+ * Y u O (`match`); cada grupo une sus reglas con su propio Y u O. Un grupo es
+ * un ítem más del nivel de arriba: "A y (B o C)".
+ */
+export interface NestedFilter {
+  nested: true;
+  rules: FilterRule[];
+  match: 'all' | 'any';
+  groups: Array<{ rules: FilterRule[]; match: 'all' | 'any' }>;
+}
+
+/** Grupos anidados de una lista dinámica como máximo. */
+export const MAX_LIST_GROUPS = 10;
+
 export const MAX_FILTER_GROUPS = 5;
 export const MAX_GROUP_RULES = 20;
 export const MAX_RULE_VALUES = 50;
@@ -51,6 +67,22 @@ const MAX_OP_LENGTH = 20;
 const MAX_VALUE_LENGTH = 500;
 
 export const EMPTY_FILTER: FilterModel = { v: 1, groups: [] };
+
+export type AssocFilterKind = 'company' | 'contact' | 'deal';
+
+/**
+ * Propiedades de fábrica de un registro asociado que admite el filtro
+ * avanzado (`assoc.<objeto>.<propiedad>`), como "Filtrar por propiedades de
+ * registros asociados" de HubSpot: la industria de la empresa de un contacto,
+ * la etapa de los deals de una empresa, el cargo de los contactos de un deal.
+ * Sin recuentos ni actividad (no se cruzan dos asociaciones). El SQL lo arma
+ * lib/crm.ts (ASSOC_LINKS).
+ */
+export const ASSOC_FILTER_KEYS: Record<AssocFilterKind, readonly string[]> = {
+  company: ['name', 'domain', 'industry', 'lifecycle', 'companyType', 'city', 'country', 'employees', 'annualRevenue', 'owner', 'created'],
+  contact: ['name', 'email', 'jobTitle', 'lifecycle', 'leadStatus', 'source', 'city', 'country', 'owner', 'created'],
+  deal: ['name', 'amount', 'pipeline', 'stage', 'status', 'priority', 'closeDate', 'owner', 'created'],
+};
 
 /** Valores especiales de una propiedad de owner: quien mira y los registros sin owner. */
 export const OWNER_ME = 'me';

@@ -11,6 +11,8 @@ export interface RecordItem {
   id: string;
   name: string;
   meta?: ReactNode;
+  /** Celdas de las columnas de `labels.columns`, en el mismo orden. */
+  cells?: ReactNode[];
   href: string;
 }
 
@@ -28,7 +30,7 @@ export default function RecordList({
   testId,
 }: {
   items: RecordItem[];
-  labels: { name: string; meta?: string; rename: string; delete: string; deleteTitle: (name: string) => string; deleteBody: string };
+  labels: { name: string; meta?: string; columns?: string[]; rename: string; delete: string; deleteTitle: (name: string) => string; deleteBody: string };
   canEdit?: boolean;
   onRename: (id: string, name: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -64,6 +66,11 @@ export default function RecordList({
             <tr>
               <th scope="col">{labels.name}</th>
               {labels.meta && <th scope="col">{labels.meta}</th>}
+              {labels.columns?.map((c) => (
+                <th scope="col" key={c}>
+                  {c}
+                </th>
+              ))}
               {canEdit && (
                 <th scope="col" className="an-actions-col">
                   <span className="sr-only">{t('actions')}</span>
@@ -80,6 +87,11 @@ export default function RecordList({
                   </Link>
                 </td>
                 {labels.meta && <td className="an-muted" data-label={labels.meta}>{item.meta}</td>}
+                {labels.columns?.map((c, i) => (
+                  <td key={c} className="an-muted" data-label={c}>
+                    {item.cells?.[i]}
+                  </td>
+                ))}
                 {canEdit && (
                   <td className="an-actions table-stack-actions">
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRenaming(item)} aria-label={`${labels.rename}: ${item.name}`}>

@@ -9,6 +9,7 @@ import { isValidSlug, SLUG_REGEX } from './reserved';
 import { isValidUrl, normalizeUrl, shortDomain, shortUrl } from './utils';
 import { appHosts, isAppHost, isOwnDeploymentHost, normalizeHost } from './hosts';
 import { getVerifiedDomainByHost } from './link-domains';
+import { ownerSuspended } from './account-suspension';
 import { emitEvent } from './events';
 import type { BulkResultItem, BulkRow } from './link-bulk-csv';
 import {
@@ -82,9 +83,12 @@ export async function getLinkBySlug(slug: string, domainId: string | null = null
  * dominio propio verificado, ese dominio. Hosts desconocidos no resuelven nada.
  */
 export async function getLinkForHost(host: string | null, slug: string): Promise<LinkWithDomain | undefined> {
-  if (isAppHost(host)) return getLinkBySlug(slug, null);
-  const domain = await getVerifiedDomainByHost(host ?? '');
-  return domain ? getLinkBySlug(slug, domain.id) : undefined;
+  const domain = isAppHost(host) ? null : await getVerifiedDomainByHost(host ?? '');
+  if (!isAppHost(host) && !domain) return undefined;
+  const link = await getLinkBySlug(slug, domain?.id ?? null);
+  // Workspace suspendido (lib/account-suspension.ts): el link corto no redirige.
+  if (link && (await ownerSuspended(link.user_id))) return undefined;
+  return link;
 }
 
 export async function getUserLink(userId: string, id: string): Promise<LinkWithDomain | undefined> {
@@ -1191,6 +1195,11 @@ export const linkBulkActionSchema = z.discriminatedUnion('action', [
     tag: z.string().trim().min(1).max(40),
   }),
   z.object({
+    action: z.literal('untag'),
+    ids: z.array(z.string().min(1).max(64)).min(1).max(500),
+    tag: z.string().trim().min(1).max(40),
+  }),
+  z.object({
     action: z.literal('move'),
     ids: z.array(z.string().min(1).max(64)).min(1).max(500),
     /** null = sin carpeta. */
@@ -1271,10 +1280,27 @@ export async function bulkLinkAction(userId: string, input: LinkBulkAction, view
     }
     return res.changes;
   }
-  // tag: se agrega a los tags existentes (máx. 5 por link, sin duplicar).
   const rows = (await db
     .prepare(`SELECT id, tags FROM links WHERE user_id = ? AND id IN (${ph})`)
     .all(userId, ...ids)) as Array<{ id: string; tags: string | null }>;
+  // untag: quita el tag de los links que lo tienen; el resto no cambia.
+  if (input.action === 'untag') {
+    const untagged: string[] = [];
+    for (const row of rows) {
+      const tags = parseTags(row.tags);
+      if (!tags.includes(input.tag)) continue;
+      await db
+        .prepare(`UPDATE links SET tags = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?`)
+        .run(JSON.stringify(tags.filter((t) => t !== input.tag)), row.id, userId);
+      untagged.push(row.id);
+    }
+    for (const l of await linksByIds(untagged)) {
+      await logLinkActivity({ userId, linkId: l.id, slug: l.slug, actorId: viewer?.id ?? null, action: 'updated', changes: { tags: [input.tag, null] } });
+      await emitEvent(userId, 'link.updated', { link: toLinkDto(l), changes: ['tags'] });
+    }
+    return untagged.length;
+  }
+  // tag: se agrega a los tags existentes (máx. 5 por link, sin duplicar).
   const tagged: string[] = [];
   for (const row of rows) {
     const tags = parseTags(row.tags);

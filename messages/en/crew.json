@@ -1,7 +1,9 @@
 {
   "nav": {
     "tasks": "Tasks",
-    "newTask": "New task"
+    "newTask": "New task",
+    "workspaces": "Workspaces",
+    "newWorkspace": "New workspace"
   },
   "home": {
     "desc": "Coding agents working in parallel, each in its own VM and its own branch.",
@@ -26,7 +28,8 @@
   },
   "agent": {
     "claude-code": "Claude Code",
-    "codex": "Codex"
+    "codex": "Codex",
+    "gemini": "Gemini CLI"
   },
   "time": {
     "now": "just now",
@@ -48,7 +51,17 @@
     "titlePlaceholder": "The first line of the prompt",
     "cancel": "Cancel",
     "start": "Start task",
-    "starting": "Starting…"
+    "starting": "Starting…",
+    "fromIssue": "From {identifier} in Track. The pull request will close it.",
+    "ghIssue": "Start from a GitHub issue",
+    "ghIssueSearch": "Search issues or type a number",
+    "ghIssueList": "Open issues in {repo}",
+    "ghIssueEmpty": "No open issues match.",
+    "ghIssueLoading": "Loading issues…",
+    "ghIssueClose": "Close the issue list",
+    "ghIssueComments": "{n, plural, one {# comment} other {# comments}}",
+    "fromGhIssue": "From issue #{number} on GitHub. The pull request will close it.",
+    "ghIssueRemove": "Unlink the issue"
   },
   "setup": {
     "title": "Before the first task",
@@ -72,7 +85,8 @@
       "ok": "This server can start a VM per task.",
       "fake": "Test mode: tasks run a sample agent that edits the README, with no network.",
       "sandbox": "This server has no access to Vercel Sandbox (it needs to run on Vercel, or VERCEL_TOKEN, VERCEL_TEAM_ID and VERCEL_PROJECT_ID).",
-      "agent_key": "There is no model key for the agents yet. Whoever runs the server sets CREW_ANTHROPIC_API_KEY (Claude Code) or CREW_OPENAI_API_KEY (Codex), a key only for Crew."
+      "agent_key": "There is no model key for the agents yet. Owners and admins can save the workspace's own key below, or whoever runs the server sets CREW_ANTHROPIC_API_KEY (Claude Code), CREW_OPENAI_API_KEY (Codex) or CREW_GEMINI_API_KEY (Gemini CLI), a key only for Crew.",
+      "ownKey": "Tasks use this workspace's own model key."
     }
   },
   "task": {
@@ -106,7 +120,18 @@
     "noLog": "No output was saved for this task.",
     "changesLater": "The changes show up here when the agent finishes.",
     "loadingDiff": "Loading changes…",
-    "noChanges": "The agent didn't change any files."
+    "noChanges": "The agent didn't change any files.",
+    "prompts": "Requests ({n})",
+    "original": "Original request",
+    "followUpN": "Follow-up {n}",
+    "current": "Current",
+    "roundOutput": "Output of this round",
+    "pushPr": "Push changes to PR",
+    "pushingPr": "Pushing…",
+    "trackIssue": "Track issue",
+    "workspaceKey": "workspace key",
+    "cost": "Cost",
+    "ghIssue": "GitHub issue"
   },
   "diff": {
     "truncated": "The diff is too long to show whole: this is the start.",
@@ -127,15 +152,17 @@
     "how": {
       "vm": "Each task gets its own VM with a fresh clone of the repository. Tasks never share files, so several can run on the same repository at once.",
       "branch": "The agent works on its own branch (crew/…) from the base branch you pick, for up to 30 minutes.",
-      "pr": "When it finishes you see the diff, and Open pull request creates the commit, pushes the branch and opens the PR with your GitHub account."
+      "pr": "When it finishes you see the diff, and Open pull request creates the commit, pushes the branch and opens the PR with your GitHub account.",
+      "followUp": "When it finishes you can ask for more on the same task. The agent picks up on the same branch, in a new VM, with its changes and the earlier requests. If the pull request is already open, the new changes go up as another commit.",
+      "env": "If the repository has an environment, its setup command runs first, and the task stops if it fails."
     },
     "privacyTitle": "Privacy and secrets",
     "privacy": {
       "private": "A task is only yours. Owners and admins of the workspace do not see it either.",
       "shared": "If you share it, people in the workspace who also have that repository in Fleet can read it. Nobody else.",
       "token": "Your GitHub token is used to clone and to open the pull request, from the server. It is removed from the VM before the agent starts: if it is still there, the task stops.",
-      "key": "The agent uses a model key only for Crew. Keys and tokens are removed from the output before it is shown or saved.",
-      "stored": "Crew stores the prompt, the end of the output, the diff and the changed files until you delete the task."
+      "key": "The agent uses the workspace's own model key if there is one, otherwise a key only for Crew from the server. The agent can read it inside its VM. Keys and tokens are removed from the output before it is shown or saved.",
+      "stored": "Crew keeps the requests, the end of the output of each round, the diff and the changed files until you delete the task."
     }
   },
   "errors": {
@@ -172,6 +199,322 @@
     "agent_install_failed": "The agent could not be installed in the VM.",
     "agent_failed": "The agent stopped with an error. Look at the terminal.",
     "changes_too_large": "Some changes are too large for a pull request (over 300 files, a file over 1 MB or a symbolic link). You can still look at the diff.",
-    "stream_failed": "The live output was cut. Reload the page."
+    "stream_failed": "The live output was cut. Reload the page.",
+    "still_running": "The agent is still working on this task. Wait for it to finish.",
+    "too_many_follow_ups": "This task reached 20 follow-ups. Start a new task to keep going.",
+    "branch_moved": "Someone pushed commits to this branch outside Crew, so Crew did not overwrite it.",
+    "restore_failed": "Could not put the changes from earlier rounds back in the VM.",
+    "issue_not_found": "That Track issue does not exist or you cannot see it.",
+    "setup_failed": "The environment setup command of the repository failed, so the agent did not run. Check it in Crew settings.",
+    "forbidden": "Only owners and admins of the workspace can do this.",
+    "notes_too_long": "These notes don't fit in one request. Send fewer or shorter ones.",
+    "invalid_key": "That does not look like a key for this provider. Anthropic keys start with sk-ant-, OpenAI keys with sk-.",
+    "spend_limit_reached": "This workspace reached its monthly spend limit for agents. An owner or admin can raise it in Crew settings.",
+    "invalid_limit": "Write an amount in dollars, like 50 or 12.50, up to 100000.",
+    "no_pr": "This task has no pull request yet.",
+    "pr_not_found": "GitHub could not find this task's pull request with your token.",
+    "github_no_read": "Your GitHub token cannot read this from the pull request. Give it read access to Actions, Commit statuses, Pull requests and Issues.",
+    "feedback_gone": "What you picked from the pull request is no longer there. Read it again.",
+    "feedback_too_long": "What you picked from the pull request does not fit in one request. Pick fewer items.",
+    "not_ready": "This workspace is not ready yet. Wait until it finishes setting up.",
+    "terminal_unavailable": "The terminal cannot connect to this workspace right now.",
+    "gh_issue_not_found": "That GitHub issue does not exist in this repository or your token cannot see it.",
+    "github_no_issues": "Your GitHub token cannot read issues in this repository. Give it read access to Issues.",
+    "ai_disabled": "AI is not available in this workspace. Write the text yourself.",
+    "ai_quota": "This workspace used its AI tokens for the month. Write the text yourself.",
+    "draft_failed": "The model couldn't write it. Try again or write it yourself.",
+    "model_not_available": "That model is not available for this agent.",
+    "plan_too_small": "You need at least two parts with a request."
+  },
+  "follow": {
+    "label": "Keep going",
+    "placeholder": "Also add a test for the empty state.",
+    "hint": "The agent picks up on {branch} with the changes it already made. Ctrl or ⌘ + Enter sends it.",
+    "hintPr": "When it finishes, you push the new changes to the same pull request.",
+    "send": "Send",
+    "sending": "Sending…",
+    "sendNotes": "Send to the agent",
+    "sendFeedback": "Send to the agent"
+  },
+  "envs": {
+    "title": "Repository environments",
+    "desc": "A setup command per repository runs in the VM before the agent starts, for example installing dependencies. It applies to every task in this workspace that starts after you save, for up to 10 minutes, without the model key. Leave it empty to remove it.",
+    "descReadOnly": "A setup command per repository runs in the VM before the agent starts. Owners and admins of the workspace change it.",
+    "empty": "Pick repositories for your GitHub account in Fleet to set up their environments here.",
+    "none": "No setup",
+    "updated": "Changed {when} by {name}",
+    "placeholder": "npm ci",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "unsaved": "Not saved. ⌘ Enter saves, Esc undoes.",
+    "readLabel": "Setup command of {repo}"
+  },
+  "notes": {
+    "add": "Add a note on line {line}",
+    "label": "Note for the agent",
+    "placeholder": "What should change here?",
+    "keys": "Ctrl or ⌘ + Enter saves it. Esc cancels.",
+    "save": "Save note",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "mine": "Your note",
+    "pending": "{n, plural, one {# note on the diff goes with your next request.} other {# notes on the diff go with your next request.}}",
+    "write": "Write the request",
+    "discard": "Discard notes",
+    "hint": "Add notes on lines of the diff: they go to the agent with your next request, and you can send them without text."
+  },
+  "keys": {
+    "title": "Model keys",
+    "desc": "Save the workspace's own key and every task in this workspace that starts afterwards runs with it, billed to that account. The key is stored encrypted and is never shown again, only its last 4 characters. The agent can read it inside its VM, so use a key only for Crew and set a spend limit for it with the provider. Without a key here, tasks use the server's key.",
+    "descReadOnly": "Owners and admins of the workspace can save its own model key. Tasks then run with it instead of the server's key.",
+    "provider": {
+      "anthropic": "Anthropic (Claude Code)",
+      "openai": "OpenAI (Codex)",
+      "google": "Google (Gemini CLI)"
+    },
+    "none": "No key: tasks use the server's key",
+    "set": "Key ending in {hint}, saved {when} by {name}",
+    "placeholder": "Paste a key ({prefix}…)",
+    "replacePlaceholder": "Paste a new key to replace it",
+    "save": "Save",
+    "replace": "Replace",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "remove": "Remove",
+    "cancel": "Cancel",
+    "removeTitle": "Remove the {provider} key?",
+    "removeBody": "Tasks that start afterwards use the server's key, or cannot run if the server has none. Running tasks keep going."
+  },
+  "spend": {
+    "title": "Spend limit",
+    "desc": "What the agents of this workspace spent this month, counting every task and follow-up. With a monthly limit, no new task or follow-up starts once it is reached, and a Claude Code run stops when it uses up what is left. Codex and Gemini CLI report only tokens, so their cost is an estimate.",
+    "descReadOnly": "What the agents of this workspace spent this month. Owners and admins can set a monthly limit.",
+    "month": "This month (UTC)",
+    "spentNoLimit": "{spent} spent, no limit",
+    "spentOf": "{spent} of {limit}",
+    "estimated": "includes estimates",
+    "reached": "Limit reached: no new tasks or follow-ups start until next month or until you raise it.",
+    "reachedReadOnly": "Limit reached: no new tasks or follow-ups start until next month or until an owner or admin raises it.",
+    "setBy": "Limit set {when} by {name}",
+    "limitLabel": "Monthly limit in US dollars",
+    "placeholder": "No limit",
+    "hint": "Leave it empty for no limit. It counts from the first day of the month, in UTC.",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "remove": "Remove limit"
+  },
+  "prfb": {
+    "title": "From the pull request",
+    "hint": "Bring in the failing checks and the comments on the PR so the agent fixes them on the same branch.",
+    "load": "Get checks and comments",
+    "loading": "Reading the pull request…",
+    "reload": "Read again",
+    "empty": "The pull request has no failing checks and no comments.",
+    "checks": "Failing checks",
+    "comments": "Comments",
+    "failedStep": "Failed at: {steps}",
+    "log": "End of the log",
+    "at": "{path}, line {line}",
+    "atFile": "{path}",
+    "review": "Review",
+    "conversation": "Conversation",
+    "someone": "Someone",
+    "open": "Open on GitHub",
+    "pending": "{n, plural, one {# item from the PR goes with your next request.} other {# items from the PR go with your next request.}}",
+    "unavailableChecks": "Your token cannot read the checks. Give it read access to Actions and Commit statuses on GitHub.",
+    "unavailableComments": "Your token cannot read the comments. Give it read access to Pull requests and Issues on GitHub.",
+    "untrusted": "The request tells the agent this text comes from GitHub and is only for fixing the code."
+  },
+  "ide": {
+    "workspaces": "Workspaces",
+    "new": "New workspace",
+    "newTitle": "New workspace",
+    "jump": "Jump to a workspace",
+    "jumpHint": "Jump to a workspace (Ctrl+J or Cmd+J)",
+    "jumpPlaceholder": "Name, repo or branch",
+    "jumpEmpty": "No workspace matches.",
+    "tasksLink": "Tasks that run on their own",
+    "emptyTitle": "Run agents side by side",
+    "emptyBody": "A workspace is a repo on its own branch, in its own VM, with terminals where you talk to Claude Code or Codex. Open several and watch them work at once.",
+    "pick": "Pick a workspace",
+    "pickBody": "Pick a workspace on the left, or create one.",
+    "setupTitle": "Set up Crew",
+    "setupSandbox": "This server cannot create VMs yet: it needs Vercel Sandbox access.",
+    "setupGithub": "Connect a GitHub account in Fleet to pick the repos agents can work on.",
+    "setupRepos": "Pick at least one repo in your GitHub account in Fleet.",
+    "setupOpenFleet": "Open Fleet settings",
+    "rename": "Rename",
+    "save": "Save",
+    "archive": "Archive",
+    "unarchive": "Reopen",
+    "delete": "Delete",
+    "moreFor": "More for {name}",
+    "deleteTitle": "Delete {name}?",
+    "deleteBody": "The VM and anything not in a pull request are deleted. A branch you pushed stays on GitHub.",
+    "archived": "Archived ({n})",
+    "agentShell": "Terminal only",
+    "tabs": "Tabs",
+    "newTab": "New tab",
+    "closeTab": "Close tab",
+    "closeNamed": "Close {name}",
+    "splitRight": "Split right",
+    "splitDown": "Split down",
+    "resize": "Resize panes",
+    "panes": "Panes",
+    "prevPane": "Previous pane",
+    "nextPane": "Next pane",
+    "paneOf": "Pane {n} of {total}",
+    "creatingBody": "Setting up the VM: cloning the repo, creating the branch and installing the agent. This takes a minute.",
+    "failedBody": "The VM could not be set up. Delete this workspace and try again.",
+    "agentNotReady": "The agent terminal did not open. Try again.",
+    "loginHint": "No model key for this workspace: the agent asks you to sign in with your own account the first time. Workspace keys are in Crew settings.",
+    "tab": {
+      "agent": "Agent",
+      "terminal": "Terminal",
+      "changes": "Changes",
+      "pr": "Pull request",
+      "preview": "Preview",
+      "chat": "Chat"
+    },
+    "status": {
+      "creating": "Setting up",
+      "failed": "Failed",
+      "archived": "Archived",
+      "idle": "Ready",
+      "working": "Working",
+      "waiting": "Waiting for you",
+      "done": "Done"
+    },
+    "form": {
+      "name": "Name",
+      "namePlaceholder": "Fix the login redirect",
+      "base": "Branch from",
+      "agent": "First tab",
+      "hint": "Crew creates its own branch from the one you pick. Your GitHub token clones the repo and is then removed from the VM.",
+      "create": "Create workspace",
+      "creating": "Creating…"
+    },
+    "changes": {
+      "loading": "Reading changes…",
+      "refresh": "Refresh",
+      "files": "{n, plural, one {# changed file} other {# changed files}}",
+      "none": "No changes yet",
+      "emptyBody": "Nothing changed in this branch yet. When the agent edits files, the diff shows up here.",
+      "notesHint": "Add a note to any line with +. Notes go to the agent as one message.",
+      "sendNotes": "{n, plural, one {Send # note to the agent} other {Send # notes to the agent}}"
+    },
+    "pr": {
+      "lead": "Opens a pull request from {branch} into {base} with everything in this workspace. The commit is made with your GitHub account from the server.",
+      "title": "Title",
+      "draft": "Open as draft",
+      "open": "Open pull request",
+      "opening": "Opening…",
+      "opened": "Pull request opened.",
+      "push": "Push new changes",
+      "pushing": "Pushing…",
+      "pushed": "New changes pushed to the pull request.",
+      "number": "PR #{n}",
+      "sendFeedback": "{n, plural, one {Send # item to the agent} other {Send # items to the agent}}"
+    },
+    "seed": {
+      "label": "Issue for the agent",
+      "fromGh": "This workspace started from issue #{number}. Send it to the agent once it is ready for your first message.",
+      "fromTrack": "This workspace started from a Track issue. Send it to the agent once it is ready for your first message.",
+      "send": "Send the issue to the agent",
+      "dismiss": "Dismiss"
+    },
+    "preview": {
+      "port": "Port",
+      "show": "Show preview",
+      "reload": "Reload",
+      "open": "Open in a new tab",
+      "stop": "Stop sharing",
+      "badPort": "Use a port between {min} and {max}.",
+      "publicNote": "Anyone with this link can open the app while the preview is on. Stop sharing when you are done.",
+      "frameTitle": "Preview of port {port}",
+      "emptyBody": "Start the dev server in a terminal tab, listening on all interfaces (for example npm run dev -- --host 0.0.0.0), then show its port here. Turning on the preview makes that port reachable through a public link until you stop sharing it."
+    },
+    "chat": {
+      "label": "Conversation with the agent",
+      "you": "You",
+      "agent": "Agent",
+      "placeholder": "Message the agent",
+      "send": "Send",
+      "emptyBody": "Nothing yet. What you ask the agent, here or in its terminal, shows up as a conversation, with its replies and the tools it used.",
+      "shellBody": "This workspace has no agent, only terminals."
+    }
+  },
+  "notify": {
+    "title": "Notifications",
+    "desc": "When a task of yours finishes, you get a notice in the zerosoft inbox (the bell) with a link to the task. If you turned on browser notifications in Lines, Talk or Inbox, it also arrives there. Only you get it, even if the task is shared.",
+    "label": "Notify me",
+    "options": {
+      "all": "When a task is ready or fails",
+      "failed": "Only when a task fails",
+      "off": "Never"
+    },
+    "help": "Canceling a task doesn't notify. Each follow-up notifies again when it finishes.",
+    "saved": "Saved"
+  },
+  "prText": {
+    "prTitle": "Open pull request",
+    "commitTitle": "Push changes to the pull request",
+    "write": "Write from the changes",
+    "rewrite": "Write again",
+    "writing": "Writing…",
+    "writeHint": "The model reads the diff and the requests and fills the fields. Review them before you continue.",
+    "title": "Title",
+    "body": "Description",
+    "subject": "Commit message",
+    "commitBody": "Details (optional)",
+    "bodyHint": "Crew adds the branch at the end and, if the task came from an issue, the line that closes it.",
+    "draft": "Open as a draft",
+    "cancel": "Cancel",
+    "open": "Open pull request",
+    "opening": "Opening…",
+    "push": "Push",
+    "pushing": "Pushing…"
+  },
+  "model": {
+    "label": {
+      "claude-code": "Model",
+      "codex": "Reasoning",
+      "gemini": "Model"
+    },
+    "default": "The agent's default",
+    "opus": "Opus",
+    "sonnet": "Sonnet",
+    "haiku": "Haiku",
+    "pro": "Pro",
+    "flash": "Flash",
+    "flash-lite": "Flash-Lite",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "effort": "{level, select, low {Low} medium {Medium} other {High}} reasoning"
+  },
+  "group": {
+    "title": "Split request: {title}",
+    "progress": "{done} of {total} done",
+    "part": "Part {n} of {total}",
+    "loading": "Loading the parts…",
+    "loadError": "Could not load the other parts."
+  },
+  "plan": {
+    "open": "Split into tasks",
+    "planning": "Splitting…",
+    "title": "Split into tasks",
+    "intro": "The coordinator split the request into parts. Each one runs in parallel as its own task, with its own branch and VM in {repo}. Review them before you start.",
+    "partN": "Part {n}",
+    "remove": "Remove part {n}",
+    "partPrompt": "What this part does",
+    "add": "Add a part",
+    "hint": "Each agent gets its part, the titles of the others and the full request as context. Each part opens its own pull request.",
+    "back": "Back to the request",
+    "start": "{n, plural, one {Start # task} other {Start # tasks}}",
+    "single": "The coordinator found no parts that can be done separately. Start it as a single task."
   }
 }

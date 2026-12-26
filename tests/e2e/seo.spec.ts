@@ -15,10 +15,12 @@ const PATHS = [
   '/compare',
   '/compare/zerosoft-vs-hubspot',
   '/compare/notion-alternative',
+  '/compare/metabase-alternative',
   '/compare/zerosoft-vs-excalidraw-plus',
   '/software',
   '/software/crm',
   '/tools',
+  '/tools/business-name-generator',
   '/blog',
   '/blog/migrar-de-linear-a-track',
   '/blog/zerosoft-crm-vs-hubspot',
@@ -111,6 +113,19 @@ test('sin scroll horizontal a 390 px (claro y oscuro)', async ({ browser }) => {
     }
     await ctx.close();
   }
+});
+
+test('una herramienta con guía la muestra como pasos con su propio h3, en los tres idiomas', async ({ page }) => {
+  for (const locale of LOCALES) {
+    await page.goto(`/${locale}/tools/business-name-generator`, { waitUntil: 'domcontentloaded' });
+    const guide = page.getByTestId('tool-guide');
+    await expect(guide.getByRole('heading', { level: 2 })).toHaveCount(1);
+    await expect(guide.getByRole('listitem')).toHaveCount(5);
+    await expect(guide.getByRole('heading', { level: 3 })).toHaveCount(5);
+  }
+  // Una herramienta sin guía no muestra la sección vacía.
+  await page.goto('/en/tools/qr-code-generator', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('tool-guide')).toHaveCount(0);
 });
 
 test('los temas del índice son indexables y están en el sitemap', async ({ page, request }) => {
@@ -238,6 +253,24 @@ test('el blog y el home no se mueven al cargar (CLS menor a 0,1 a 390 px)', asyn
     expect(cls, path).toBeLessThan(0.1);
     await page.close();
   }
+  await ctx.close();
+});
+
+test('/compare/<competidor>-alternative lista las otras alternativas del directorio, sin el competidor', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  await page.goto('/en/compare/metabase-alternative');
+  await expect(page).toHaveTitle(/^Metabase alternatives: open-source zerosoft Analytics and \d+ more$/);
+  const section = page.getByTestId('compare-alternatives');
+  await expect(section.getByRole('heading', { level: 2 })).toHaveText('Other Metabase alternatives');
+  await expect(section.getByTestId('compare-alternative').filter({ hasText: 'Apache Superset' })).toHaveCount(1);
+  await expect(section.getByTestId('compare-alternative').filter({ hasText: /^Metabase/ })).toHaveCount(0);
+  await expect(section.getByRole('link', { name: /Full directory/ })).toHaveAttribute('href', '/en/software/business-intelligence');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await page.goto('/es/compare/metabase-alternative');
+  await expect(page).toHaveTitle(/^Alternativas a Metabase: zerosoft Analytics open source y \d+ más$/);
+  await expect(page.getByTestId('compare-alternatives')).toContainText('herramientas de business intelligence');
   await ctx.close();
 });
 

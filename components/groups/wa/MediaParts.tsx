@@ -763,18 +763,21 @@ export function VideoView({ url, seconds, thumbnail, width, height, onOpen }: { 
 export function LocationCard({ lat, lng, name, address, url, live }: { lat: number; lng: number; name: string; address?: string; url?: string; live?: boolean }) {
   const tw = useTranslations('groups.wa');
   const href = url && /^https:\/\//.test(url) ? url : `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=16/${lat}/${lng}`;
+  const title = name || (live ? tw('liveLocation') : '');
+  const extra = address && address !== name ? address : '';
+  // Como WhatsApp: un lugar con nombre muestra el nombre y la dirección debajo del mapa; un pin suelto, solo el
+  // mapa. Las coordenadas no se muestran (quedan en el link).
   return (
-    <a className="wa-location" href={href} target="_blank" rel="noreferrer">
+    <a className="wa-location" href={href} target="_blank" rel="noreferrer" aria-label={title ? undefined : tw('location')} data-testid="wa-location">
       <span className="wa-location-map" aria-hidden="true">
         <MapPin size={28} />
       </span>
-      <span className="wa-location-text">
-        <strong>{name || (live ? tw('liveLocation') : tw('location'))}</strong>
-        {address && address !== name && <span>{address}</span>}
-        <span className="wa-location-coords">
-          {lat.toFixed(5)}, {lng.toFixed(5)}
+      {(title || extra) && (
+        <span className="wa-location-text">
+          {title && <strong>{title}</strong>}
+          {extra && <span>{extra}</span>}
         </span>
-      </span>
+      )}
     </a>
   );
 }

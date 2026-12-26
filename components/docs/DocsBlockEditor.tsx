@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useContext, forwardRef, useLayoutEffect, useMemo, useRef } from 'react';
+import { memo, useContext, forwardRef, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { DocsTodoAccessory } from './DocsTodoAccessory';
 import MermaidDiagram from '../MermaidDiagram';
 import { isMermaidLang } from '@/lib/mermaid-safe';
@@ -29,9 +29,10 @@ import { DocsDesignPicker, DocsDesignPreview } from './DocsDesignEmbed';
 import DocsMediaBlock from './DocsMediaBlock';
 import DocsTableBlock from './DocsTableBlock';
 import DocsLinkBlock from './DocsLinkBlocks';
-import { BreadcrumbBlock, ButtonBlock, EquationBlock, TocBlock } from './DocsAdvancedBlocks';
+import { BreadcrumbBlock, ButtonBlock, EquationBlock, SubpageBlock, TocBlock } from './DocsAdvancedBlocks';
 import { renderInlineTex } from './inlineTex';
 import DocsMeetingBlock from './DocsMeetingBlock';
+import { clearCodeHighlights, paintCodeHighlights } from './codeHighlights';
 
 /** Sugerencias del campo de lenguaje del bloque de código (se puede escribir cualquier otro). */
 const CODE_LANGUAGES = ['Plain text', 'Bash', 'C', 'C#', 'C++', 'CSS', 'Dart', 'Diff', 'Docker', 'Go', 'GraphQL', 'HTML', 'Java', 'JavaScript', 'JSON', 'Kotlin', 'Markdown', 'Mermaid', 'PHP', 'Python', 'R', 'Ruby', 'Rust', 'Scala', 'Shell', 'SQL', 'Swift', 'TypeScript', 'YAML'];
@@ -52,6 +53,10 @@ interface DocsBlockEditorProps {
   fileHref?: (blockId: string, opts?: { download?: boolean }) => string;
   /** Links [[ que no son páginas de Docs (Notes): href y cómo abrirlos. */
   pageLinks?: Pick<PageLinkSource, 'href' | 'open' | 'rows'>;
+  /** Tablas: `[[` en una celda linkea una página de Docs (solo en páginas de Docs). */
+  cellPageLinks?: boolean;
+  /** `@` en las celdas de una tabla: el id de la página donde se menciona (sin esto, no hay menciones). */
+  cellMentionPage?: string;
   /** Pegar archivos (captura de pantalla, archivo copiado): los sube el editor. */
   onPasteFiles?: (index: number, files: File[]) => void;
   /** Pegado con estructura (varios párrafos, listas, Markdown): el editor lo parte en bloques. */
@@ -62,6 +67,9 @@ interface DocsBlockEditorProps {
   toc?: TocEntry[];
   /** Ruta de la página (bloque breadcrumb). */
   trail?: Array<{ id: string; title: string; icon: string | null }>;
+  /** Bloque subpágina: la página hija (título e ícono actuales) y cómo abrirla. */
+  subpage?: { id: string; title: string; icon: string | null } | null;
+  onOpenSubpage?: (id: string) => void;
   /** Clic en un bloque botón. */
   onRunButton?: (index: number, button: DocsButtonConfig) => void;
   /** Borra el bloque (con deshacer); lo usa el botón "Eliminar" de la configuración del bloque botón. */
@@ -107,7 +115,7 @@ function pastedBlocks(html: string, text: string, into: DocsBlockType): DocsBloc
 }
 
 const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
-  ({ readOnly = false, block, index, listIndex, listDepth = 0, onChange, onKeyDown, onFocus, focused, fileHref, pageLinks, onPasteFiles, onPasteBlocks, database, toc, trail, onRunButton, onDeleteBlock, onInlineEquation, onPasteUrl, onPasteSynced }, ref) => {
+  ({ readOnly = false, block, index, listIndex, listDepth = 0, onChange, onKeyDown, onFocus, focused, fileHref, pageLinks, cellPageLinks, cellMentionPage, onPasteFiles, onPasteBlocks, database, toc, trail, subpage, onOpenSubpage, onRunButton, onDeleteBlock, onInlineEquation, onPasteUrl, onPasteSynced }, ref) => {
     const t = useTranslations('docs');
     const locale = useLocale();
     const router = useRouter();
@@ -137,6 +145,16 @@ const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
           return t('editor.placeholder');
       }
     };
+
+    // Código: colores de sintaxis pintados sobre el texto (sin tocar el DOM editable). Va después del
+    // efecto que sincroniza el contenido, y se repinta con cada cambio del texto o del lenguaje.
+    const isCode = block.type === 'code';
+    useEffect(() => {
+      const el = innerRef.current;
+      if (!isCode || !el) return;
+      paintCodeHighlights(el, block.language);
+      return () => clearCodeHighlights(el);
+    }, [isCode, block.content, block.language]);
 
     useLayoutEffect(() => {
       const el = innerRef.current;
@@ -281,6 +299,10 @@ const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
       );
     }
 
+    if (block.type === 'subpage') {
+      return <SubpageBlock ref={setCardRef} block={block} index={index} focused={focused} onChange={onChange} onKeyDown={onKeyDown} onFocus={onFocus} page={subpage} onOpen={onOpenSubpage} />;
+    }
+
     if (block.type === 'breadcrumb') {
       return <BreadcrumbBlock ref={setCardRef} block={block} index={index} focused={focused} onChange={onChange} onKeyDown={onKeyDown} onFocus={onFocus} trail={trail ?? []} />;
     }
@@ -374,7 +396,7 @@ const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
     }
 
     if (block.type === 'table') {
-      return <DocsTableBlock block={block} index={index} focused={focused} readOnly={readOnly} onChange={onChange} onKeyDown={onKeyDown} onFocus={onFocus} />;
+      return <DocsTableBlock block={block} index={index} focused={focused} readOnly={readOnly} onChange={onChange} onKeyDown={onKeyDown} onFocus={onFocus} pageLinks={cellPageLinks} mentionPageId={cellMentionPage} />;
     }
 
     const isCheck = block.type === 'todo';

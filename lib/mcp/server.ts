@@ -490,7 +490,8 @@ async function callTool(req: Request, caller: McpCaller, name: string, args: Rec
       });
     }
     case 'list_workspaces': {
-      const rows = await listMyWorkspaces({ id: caller.personId });
+      // Una conexión fijada al espacio personal oculto lo sigue viendo en la lista (lib/personal-space.ts).
+      const rows = await listMyWorkspaces({ id: caller.personId }, undefined, { current: caller.teamId });
       return namesText('list_workspaces', { current: caller.teamId, workspaces: rows.map((w) => ({ teamId: w.teamId, name: w.name, own: w.own, role: w.role, mode: w.mode })) });
     }
     case 'switch_workspace':

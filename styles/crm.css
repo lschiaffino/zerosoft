@@ -54,6 +54,8 @@
   justify-content: space-between;
   gap: 16px;
 }
+/* El botón de la cabecera no se achica: en el teléfono el texto se salía del botón (Productos). */
+.page-head > .btn { flex: none; white-space: nowrap; }
 
 /* ---------- Breakdown bars ---------- */
 
@@ -1211,6 +1213,35 @@ tr:hover .cell-quick { opacity: 0.8; }
 .cf-meta-label { flex: 0 0 auto; font-size: 11px; color: var(--dim); }
 .cf-meta .input { flex: 1 1 auto; width: 100%; min-width: 0; padding: 6px 10px; font-size: 12px; }
 .cf-unique { flex: 0 0 auto; font-size: 12px; white-space: nowrap; }
+.cf-usage { flex: 0 0 auto; margin-left: auto; font-size: 11px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Buscar, filtrar y exportar la lista de propiedades (como la página de propiedades de HubSpot). */
+.cf-toolbar { display: flex; flex-direction: column; gap: 8px; }
+.cf-toolbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.cf-toolbar .cf-search { flex: 1 1 220px; min-width: 0; }
+.cf-toolbar .filter-select { flex: 0 1 auto; max-width: 100%; }
+.cf-count { flex: 0 0 auto; margin-left: auto; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cf-no-match { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* Propiedades archivadas: plegadas debajo de la lista. */
+.cf-archived { border-top: 1px solid var(--line); padding-top: 10px; }
+.cf-archived-toggle { gap: 6px; padding-left: 0; }
+.cf-archived-caret { display: inline-block; width: 10px; color: var(--dim); }
+.cf-archived-list { display: flex; flex-direction: column; margin-top: 6px; }
+.cf-archived-help { font-size: 12px; margin: 0 0 6px; }
+.cf-archived-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.cf-archived-label { flex: 1 1 160px; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.cf-archived-row .cf-name { flex: 0 1 auto; min-width: 0; max-width: 180px; color: var(--dim); }
+.cf-archived-meta { flex: 0 1 auto; font-size: 12px; }
+.cf-archived-actions { display: flex; gap: 6px; margin-left: auto; }
 
 /* ---------- Settings: import ---------- */
 
@@ -1252,9 +1283,18 @@ tr:hover .cell-quick { opacity: 0.8; }
 .imp-map-row:last-child { border-bottom: none; }
 .imp-map-head { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .imp-map-sample { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* En el teléfono la fila de 540 px quedaba en un scroll interno y el selector, fuera de la vista:
+   la columna y su ejemplo arriba, el selector debajo a todo el ancho. */
+@media (max-width: 640px) {
+  .imp-map-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; min-width: 0; }
+  .imp-map-row select { grid-column: 1 / -1; width: 100%; min-width: 0; }
+}
 
 .imp-mode { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .imp-radio { font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.imp-match { gap: 8px 12px; }
+.imp-match .filter-select { max-width: 100%; }
+.imp-match-hint { flex-basis: 100%; font-size: 12px; }
 
 .imp-done { font-weight: 500; }
 .imp-result-cards { grid-template-columns: repeat(3, 1fr); }
@@ -2446,7 +2486,17 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .tpl-preview { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .tpl-preview-box { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .tpl-preview-subject { font-weight: 500; }
-.tpl-preview-body { white-space: pre-wrap; max-height: 200px; overflow: auto; }
+.tpl-preview-body { max-height: 200px; overflow: auto; min-width: 0; overflow-wrap: anywhere; }
+/* El cuerpo con formato: el editor de las notas, con su barra fija, dentro del modal. */
+/* Ajustes › Integraciones › Firma de email: el editor con formato. */
+.sig-editor { min-width: 0; max-width: 640px; }
+.sig-editor .track-rte-content { min-height: 110px; max-height: 40vh; overflow-y: auto; }
+.tpl-body-editor { min-width: 0; margin-top: 8px; }
+.tpl-body-editor .track-rte-content { min-height: 160px; max-height: 40vh; overflow-y: auto; }
+.tpl-body-read { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-xs); max-height: 40vh; overflow: auto; overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  .tpl-var { min-height: 40px; padding: 3px 10px; }
+}
 
 /* Secuencias (panel en la ficha del contacto) */
 .em-setting .muted { font-size: 13px; }
@@ -2473,7 +2523,7 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .imp-preset-notice { font-size: 12px; }
 @media (max-width: 640px) {
   .imp-preset-save { margin-left: 0; width: 100%; }
-  .imp-preset-save .input { flex: 1; width: auto; }
+  .imp-preset-save .input { flex: 1; width: auto; min-width: 0; }
 }
 
 /* ---- CRM modelo: productos, line items, quotes (fork B) ---- */
@@ -2494,16 +2544,48 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .prod-table .num, .li-table .num, .crm-table .num { text-align: right; white-space: nowrap; }
 .prod-name { border: none; background: none; padding: 0; font: inherit; font-weight: 500; color: var(--ink); cursor: pointer; text-align: left; }
 .prod-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* Un nombre o un SKU largo no empuja el impuesto, el estado y las acciones fuera de la tabla. */
+.prod-table td.prod-name-cell { min-width: 180px; max-width: 340px; white-space: normal; }
+.prod-table .prod-name { overflow-wrap: anywhere; }
+.prod-status-inline { display: none; }
+.prod-table td.prod-sku { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prod-table td.prod-folder { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prod-name-static { cursor: default; }
 .prod-name-static:hover { text-decoration: none; }
 .prod-desc { display: block; font-size: 12px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Precios en otras monedas, debajo del principal y más chicos. */
+.prod-other-prices { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; margin-top: 2px; font-size: 12px; }
+/* Editor de precios por moneda del modal de producto: moneda, monto y quitar en una fila. */
+.prod-prices { display: flex; flex-direction: column; gap: 6px; }
+.prod-prices-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.prod-prices-add { align-self: flex-start; }
 .prod-actions-cell { text-align: right; }
 .prod-actions { display: flex; gap: 12px; justify-content: flex-end; white-space: nowrap; }
+/* Junto a la columna de carpetas (crm-lists-main es el contenedor): SKU, costo e impuesto
+   quedan en el producto (se abre tocando el nombre) y el estado va debajo del nombre, así
+   la tabla entra sin scroll y se ven Archivar y Borrar. */
+@container (max-width: 1000px) {
+  .table.crm-table.prod-table { min-width: 0; width: 100%; }
+  .prod-table .prod-col-narrow,
+  .prod-table .prod-status-cell { display: none; }
+  .prod-table .prod-status-inline { display: inline-flex; margin-top: 2px; font-size: 12px; }
+}
+/* Más angosto (una tablet con el menú abierto): nombre, precio y acciones, como en el teléfono. */
+@container (max-width: 700px) {
+  .prod-table .prod-col-opt { display: none; }
+}
 /* En el teléfono: nombre, precio, estado y acciones; SKU, recurrencia e
    impuesto quedan en el detalle del producto (se abre tocando el nombre). */
 @media (max-width: 640px) {
   .table.crm-table.prod-table { min-width: 0; width: 100%; }
   .prod-table .prod-col-opt { display: none; }
+  /* Entra entera en 390, no scrollea: la primera columna no necesita quedar fija con fondo
+     opaco (sobre el vidrio de Líquido quedaba una banda de otro color). */
+  .table-wrap:not(.table-stack) > .table.prod-table :is(th, td):first-child { position: static; background: transparent; }
+  /* Nombre, precio y acciones entran en 390: el estado va debajo del nombre (solo si está archivado). */
+  .prod-table .prod-status-cell { display: none; }
+  .prod-table td.prod-name-cell { min-width: 0; }
+  .prod-table .prod-status-inline { display: inline-flex; margin-top: 2px; font-size: 12px; }
   .prod-actions { flex-direction: column; align-items: flex-end; gap: 0; }
   /* Archivar y borrar, uno sobre otro: cada uno con su área de toque de 40 px. */
   .prod-actions .link-btn { min-height: 40px; min-width: 40px; padding: 0 4px; }
@@ -2515,7 +2597,7 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 }
 
 /* Line items del deal */
-.li-panel { display: flex; flex-direction: column; gap: 14px; }
+.li-panel { display: flex; flex-direction: column; gap: 14px; container-type: inline-size; }
 .li-empty { font-size: 13px; }
 .li-table-wrap { overflow-x: auto; }
 .li-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -2544,22 +2626,75 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 }
 .li-input:hover { border-color: var(--line); }
 .li-input:focus { outline: none; border-color: var(--ink); background: var(--bg); }
-.li-name { font-weight: 500; min-width: 140px; }
+/* Un nombre largo no entra en el campo: termina en "…" (completo al enfocarlo y en el title). */
+.li-name { font-weight: 500; min-width: 140px; text-overflow: ellipsis; }
+.li-name:focus { text-overflow: clip; }
 .li-num { width: 84px; text-align: right; }
 .li-sub { display: block; padding: 0 7px; font-size: 10px; color: var(--dim); }
 .li-sub:empty { display: none; }
 .li-amount { padding-right: 8px !important; }
 .li-actions { width: 28px; text-align: right; }
+/* Descuento: el número y su tipo (% o monto fijo por unidad) juntos. */
+.li-disc { display: flex; align-items: center; gap: 2px; }
+.li-disc .li-num { width: 72px; }
+.li-disc-mode {
+  max-width: 88px;
+  padding: 4px 2px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--dim);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.li-disc-mode:hover { border-color: var(--line); }
+.li-disc-mode:focus-visible { outline: none; border-color: var(--ink); color: var(--ink); }
+@media (pointer: coarse) { .li-disc-mode { min-height: 40px; font-size: 16px; } }
+.li-term-none { display: block; padding: 4px 7px; font-size: 12px; white-space: nowrap; }
+/* Line items en una columna angosta (la del medio de la ficha, o el teléfono): la tabla
+   necesita ~720px. Por ancho del panel: el nombre arriba y las cifras en una grilla con
+   su rótulo, sin scroll de costado ni columnas cortadas. */
+@container (max-width: 720px) {
+  .li-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .li-table, .li-table tbody { display: block; width: 100%; }
+  .li-table tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .li-table td { display: block; min-width: 0; padding: 0; border: 0; }
+  .li-table td:first-child { grid-column: 1 / -1; padding-right: 36px; }
+  .li-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; padding: 0 7px; font-family: var(--font-ui); font-size: 11px; color: var(--dim); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .li-table td.num { text-align: left; }
+  .li-table .li-num { width: 100%; text-align: left; }
+  .li-table .li-name { min-width: 0; }
+  .li-table .li-amount { padding: 0 7px !important; align-self: start; }
+  /* Descuento (número y tipo) y monto ocupan dos columnas: [cant, precio, costo] [descuento, imp.] [plazo, monto]. */
+  .li-table td:has(.li-disc), .li-table td.li-amount { grid-column: span 2; }
+  .li-table .li-disc .li-num { flex: 1; width: auto; min-width: 64px; }
+  .li-table .li-disc-mode { flex: none; max-width: none; }
+  .li-table .li-term-none { text-align: left; }
+  .li-table .li-amount::before { padding: 0 !important; }
+  .li-table td.li-amount { white-space: normal; }
+  .li-table .li-amount .li-margin { text-align: left; }
+  .li-table .li-actions { position: absolute; top: 8px; right: 0; width: auto; }
+  .li-totals { justify-content: stretch; grid-template-columns: minmax(0, 1fr) auto; }
+}
 .li-totals {
   display: grid;
   grid-template-columns: auto minmax(110px, auto);
-  gap: 4px 20px;
+  /* Sin hueco entre columnas: el filete del total y el del margen corren de punta a punta. */
+  gap: 4px 0;
   justify-content: end;
   margin: 0;
   font-size: 12px;
 }
 .li-totals dt { color: var(--dim); text-align: right; }
-.li-totals dd { margin: 0; text-align: right; }
+.li-totals dd { margin: 0; padding-left: 20px; text-align: right; }
 .li-totals .li-grand { padding-top: 6px; border-top: 1px solid var(--line); color: var(--ink); font-weight: 500; font-size: 13px; }
 .li-add { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .li-add .filter-select { max-width: 280px; }
@@ -2825,6 +2960,45 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .access-radio { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9rem; cursor: pointer; }
 .access-radio input { margin-top: 3px; }
 .access-note { font-size: 0.82rem; margin: 0; }
+/* Editar y borrar: texto a la izquierda, selector de ancho fijo a la derecha; en mobile, uno debajo del otro. */
+.access-write-row { display: flex; gap: 8px 16px; align-items: center; justify-content: space-between; font-size: 0.9rem; max-width: 640px; }
+.access-write-row .access-vis-text { display: flex; flex-direction: column; min-width: 0; }
+.access-write-row select.input { width: 240px; flex: 0 0 auto; }
+@media (max-width: 560px) {
+  .access-write-row { flex-direction: column; align-items: stretch; }
+  .access-write-row select.input { width: 100%; }
+}
+/* Niveles por objeto: una fila por objeto con editar y borrar; en mobile, el objeto arriba y los dos selectores debajo con su nombre. */
+.access-objects { display: flex; flex-direction: column; gap: 8px; max-width: 640px; margin-top: 8px; }
+.access-objects-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.9rem; }
+.access-objects-table th, .access-objects-table td { padding: 6px 0; text-align: start; vertical-align: middle; border-bottom: 1px solid var(--line); }
+.access-objects-table thead th { font-size: 0.78rem; font-weight: 500; color: var(--dim); padding-top: 0; }
+.access-objects-table tbody th { font-weight: 500; padding-inline-end: 12px; }
+.access-objects-table td + td, .access-objects-table th + th { padding-inline-start: 12px; }
+.access-objects-table th:first-child { width: 28%; }
+.access-objects-table select.input { width: 100%; min-width: 0; }
+@media (max-width: 560px) {
+  .access-objects-table thead { display: none; }
+  .access-objects-table tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .access-objects-table th, .access-objects-table td { border-bottom: 0; padding: 0; width: auto; }
+  .access-objects-table th:first-child { width: auto; }
+  .access-objects-table td + td { padding-inline-start: 0; }
+  .access-objects-table td::before { content: attr(data-label); display: block; font-size: 0.78rem; color: var(--dim); margin-bottom: 4px; }
+}
+/* Excepciones por persona: nombre y quitar arriba, los tres niveles abajo en columnas (en mobile, uno debajo del otro). */
+.access-people { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+.access-people-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.access-person { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.access-person-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.access-person-name { font-size: 0.9rem; min-width: 0; overflow-wrap: anywhere; }
+.access-person-levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
+.access-person-level, .access-person-add { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.access-person-level select.input { width: 100%; min-width: 0; }
+.access-person-add select.input { width: 280px; max-width: 100%; }
+@media (max-width: 560px) {
+  .access-person-levels { grid-template-columns: minmax(0, 1fr); }
+  .access-person-add select.input { width: 100%; }
+}
 .access-teams { display: flex; flex-direction: column; gap: 10px; }
 .access-team-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .access-team { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
@@ -2846,6 +3020,15 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 .access-new { display: flex; flex-wrap: wrap; gap: 8px; max-width: 560px; }
 .access-new > .input { flex: 1 1 180px; min-width: 0; }
 .access-new > select.input { flex: 0 1 200px; width: auto; }
+/* Equipo principal de quien está en varios: nombre y selector en una fila, con línea como la lista de equipos. */
+.access-primary { display: flex; flex-direction: column; gap: 8px; }
+.access-primary-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); max-width: 560px; }
+.access-primary-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.access-primary-name { flex: 1 1 160px; min-width: 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+.access-primary-row select.input { flex: 0 1 220px; width: auto; min-width: 0; }
+@media (max-width: 560px) {
+  .access-primary-row select.input { flex: 1 1 100%; }
+}
 
 /* ---------- Round-robin ---------- */
 .assign-panel { display: flex; flex-direction: column; gap: 18px; }
@@ -3044,9 +3227,25 @@ td.crm-row-actions > * + * { margin-left: 4px; }
 .wf-enroll-title { margin: 0; font-size: 0.875rem; font-weight: 600; }
 .wf-enroll > .btn { align-self: flex-start; }
 .wf-filters { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+/* Grupos de filtros unidos por O (como los grupos de HubSpot): cada grupo con su lista y su botón. */
+.wf-filter-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wf-filter-group > .btn { align-self: flex-start; }
+.wf-filter-group-title { margin: 0; font-size: 0.75rem; font-weight: 500; color: var(--dim); }
+.wf-filter-or { display: flex; align-items: center; gap: 12px; margin: 4px 0; font-size: 0.75rem; color: var(--dim); }
+.wf-filter-or::before,
+.wf-filter-or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
 .wf-filter { align-items: end; }
 .wf-filter .wf-filter-remove { justify-self: start; }
 .wf-config-branch.wf-filter { grid-template-columns: 140px minmax(0, 1fr) 160px minmax(0, 1fr) auto; }
+/* Rama con varios caminos (como la rama por valor de HubSpot): cada camino con su condición, y "Ninguno se cumplió" al final. */
+.wf-path { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.wf-path-row { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+.wf-path-none .ui-help { margin: 0; }
+.wf-path-add { align-self: flex-start; }
+.wf-path-more { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wf-path-cond { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0 0 0 12px; border: 0; border-left: 1px solid var(--line); }
+.wf-path-cond-join { padding: 0; font-size: 0.75rem; font-weight: 500; color: var(--dim); }
+.wf-path-add-cond { align-self: flex-start; }
 .wf-people { margin: 0; padding: 0; border: 0; min-width: 0; }
 .wf-people-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 16px; }
 .wf-people-list .ui-check { min-height: 32px; overflow-wrap: anywhere; }
@@ -3178,7 +3377,8 @@ td.crm-row-actions > * + * { margin-left: 4px; }
   .fb-field-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .fb-label { grid-column: 1 / -1; }
   .fb-field-tools { justify-self: end; }
-  .wf-config-3, .wf-config-branch, .wf-config-url, .wf-templates, .wf-config-branch.wf-filter { grid-template-columns: minmax(0, 1fr); }
+  .wf-config-3, .wf-config-branch, .wf-config-url, .wf-templates, .wf-config-branch.wf-filter, .wf-path-row { grid-template-columns: minmax(0, 1fr); }
+  .wf-path-row .wf-filter-remove { justify-self: start; }
   .wf-filter { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
   .wf-type { max-width: none; }
   .wf-steps-btn span:last-child { font-size: 0.8125rem; }
@@ -3329,6 +3529,23 @@ td.crm-row-actions > * + * { margin-left: 4px; }
 .trash-bar p { margin: 0; font-size: 13px; }
 .trash-confirm { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .crm-table td.trash-actions { gap: 8px; white-space: nowrap; font-size: 12px; }
+/* Quién borró: un email largo no empuja las acciones fuera de la tabla. */
+/* En el teléfono la papelera es una lista de bloques (.crm-stack): sin el ancho mínimo de las tablas del CRM. */
+@media (max-width: 900px) {
+  .crm-table.trash-table { min-width: 0; }
+  /* Cada dato en su línea, el valor contra el borde derecho (sin los anchos fijos de la tabla). */
+  .crm-table.trash-table td,
+  .crm-table.trash-table td.cell-sub,
+  .crm-table.trash-table td.cell-date { width: auto; max-width: none; margin-top: 0; overflow: visible; text-align: right; }
+  .crm-table.trash-table td.crm-stack-main { text-align: left; }
+  /* Sin la primera columna fija de las tablas anchas (como en Calidad de datos). */
+  .table-wrap > .table.crm-table.trash-table tbody tr:nth-child(n) > td:first-child { position: static; background: none; }
+  .trash-table td.trash-by { overflow-wrap: anywhere; }
+  .trash-table td.trash-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; }
+}
+@media (min-width: 901px) {
+  .trash-table td.trash-by { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 
 /* Adjuntos dentro de una nota o tarea del timeline: lista corta y "Adjuntar" discreto. */
 .task-files-compact { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 6px; }
@@ -4051,4 +4268,157 @@ section.pb-body, section.pb-qs, section.pb-runs { padding: 0; }
   .dr-filter-field .input { min-height: 40px; }
   :is(.dr-filter-actions, .pipe-menu-add) .btn { min-height: 40px; }
   .pipe-menu-add .chip-add-input, .pipe-menu-add .chip-add-input :is(input, button) { min-height: 40px; }
+}
+
+/* CRM › Exports: exports por mail de las vistas grandes (app/[locale]/app/crm/exports). */
+.crm-exports-table .cell-sub { display: block; }
+.crm-exports-table tr.is-marked td { background: var(--ui-selected); }
+
+/* CRM › Calidad de datos (app/[locale]/app/crm/data-quality). */
+.crm-dq-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-bottom: 28px; }
+.crm-dq-card { color: inherit; text-decoration: none; padding: 20px 22px; }
+.crm-dq-card .stat-num { font-size: clamp(1.8rem, 2.6vw, 2.6rem); }
+.crm-dq-card .stat-label { color: var(--dim); overflow-wrap: anywhere; }
+.crm-dq-card:hover { border-color: var(--ink); }
+.crm-dq-card:focus-visible { outline: 2px solid var(--chrome-focus); outline-offset: 2px; }
+.crm-dq-tabs { margin-bottom: 20px; }
+.crm-dq-tab-count { margin-left: 6px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.crm-dq-section .ui-help { margin: 0 0 16px; max-width: 70ch; }
+.crm-dq-section .cell-sub { display: block; }
+.crm-dq-section tr.is-marked td { background: var(--ui-selected); }
+/* Entre 601 y 640 px la tabla scrollea con la primera columna fija (ui.css): que lleve el color de la fila marcada. */
+@media (min-width: 601px) and (max-width: 640px) {
+  .crm-dq-section .table-wrap > .table.crm-table tbody tr.is-marked:nth-child(n) > td:first-child { background: var(--ui-selected); }
+}
+.crm-dq-subtitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 32px 0 12px; font-size: 1rem; font-weight: 600; }
+.crm-dq-capped { font-size: 0.8125rem; font-weight: 400; }
+.crm-dq-value { font-family: var(--mono); font-size: 0.8125rem; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--ui-hover); padding: 1px 4px; }
+.crm-dq-value.is-suggestion { color: var(--ok-ink); }
+.crm-dq-issues td, .crm-dq-kinds td { vertical-align: top; }
+.crm-dq-kinds .cell-sub { white-space: normal; overflow: visible; text-overflow: clip; }
+.crm-dq-issues .cell-name, .crm-dq-props .cell-name, .crm-dq-imports .cell-name { display: block; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-dq-fix { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.crm-dq-fix-error { max-width: 28ch; text-align: right; }
+.crm-dq-flag { font-size: 0.8125rem; }
+.crm-dq-flag.is-bad { color: var(--bad-ink); }
+.crm-dq-flag.is-warn { color: var(--warn-ink); }
+@media (max-width: 960px) {
+  .crm-dq-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .crm-dq-cards { gap: 10px; }
+  .crm-dq-card { padding: 14px 16px; }
+  .crm-dq-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .crm-dq-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  /* A 390 las tablas pasan a filas apiladas: todo a la vista (y el botón) sin scroll. */
+  .crm-dq-section .crm-table { display: block; min-width: 0; width: 100%; }
+  .crm-dq-section .crm-table thead { display: none; }
+  .crm-dq-section .crm-table tbody { display: block; }
+  .crm-dq-section .crm-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px; align-items: center; }
+  .crm-dq-section .crm-table tr + tr { border-top: var(--stroke-rule) solid var(--line); }
+  .crm-dq-section .crm-table td { display: block; height: auto; padding: 0; border: 0; min-width: 0; background: none; }
+  .crm-dq-section .crm-table tbody tr:hover { background: var(--brand-enamel); }
+  .crm-dq-section .crm-table td:first-child { grid-column: 1 / -1; }
+  .crm-dq-section .crm-table td.num { text-align: left; }
+  .crm-dq-section tr.is-marked { background: var(--ui-selected); }
+  /* La primera celda no es columna fija acá (las filas se apilan): sin el fondo opaco de ui.css, que dejaba una
+     banda de otro color en la fila marcada y sobre el vidrio de Líquido. :nth-child(n) gana en especificidad. */
+  .crm-dq-section .table-wrap > .table.crm-table tbody tr:nth-child(n) > td:first-child { position: static; background: none; }
+  .crm-dq-section .crm-table td.cell-actions:empty { display: none; }
+  .crm-dq-issues td:nth-child(2), .crm-dq-issues td:nth-child(3), .crm-dq-issues td:nth-child(4) { grid-column: 1; }
+  .crm-dq-issues td:nth-child(5) { grid-column: 2; grid-row: 2 / span 3; }
+  .crm-dq-issues td:nth-child(4)::before { content: '\2192\00a0'; color: var(--dim); }
+  .crm-dq-section .cell-name { max-width: 100%; }
+}
+.crm-export-status { font-weight: 500; }
+.crm-export-status.is-done { color: var(--ok, var(--ink)); }
+.crm-export-status.is-failed { color: var(--bad-ink, var(--ink)); }
+.crm-export-status.is-expired,
+.crm-export-status.is-queued { color: var(--dim); }
+.exp-jobs { margin-top: 12px; }
+
+/* CRM › Espacio de ventas (app/[locale]/app/crm/workspace): cifras arriba y cuatro paneles. */
+.crm-ws-stat { color: inherit; text-decoration: none; }
+.crm-ws-stat:hover .stat-label { color: var(--ink); }
+.crm-ws-stat:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 2px; }
+.crm-ws-panel { min-width: 0; }
+.crm-ws-panel .section-label { margin: 0; }
+.crm-ws-panel .panel-head { margin-bottom: 12px; }
+.crm-ws-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; padding: 10px 0; align-items: baseline; }
+.crm-ws-time { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crm-ws-time.crm-ws-overdue { color: var(--bad-ink, var(--ink)); }
+.crm-ws-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.crm-ws-name { color: var(--ink); overflow-wrap: anywhere; }
+.crm-ws-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.crm-ws-meta { font-size: 13px; overflow-wrap: anywhere; }
+a.crm-ws-meta:hover { color: var(--ink); }
+.crm-ws-empty { margin: 0; }
+.crm-ws-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.crm-ws-owner { min-width: 180px; }
+@media (max-width: 640px) {
+  .crm-ws-page .ui-page-actions, .crm-ws-owner, .crm-ws-owner .select { width: 100%; }
+  .crm-ws-row { grid-template-columns: 64px minmax(0, 1fr); }
+  .crm-ws-stats .stat-card { padding: 16px; }
+  .crm-ws-stats .stat-num { font-size: 1.75rem; }
+  .crm-ws-foot .btn { --btn-h: 40px; }
+}
+/* CRM › Registro de auditoría (app/[locale]/app/crm/audit). */
+.crm-audit-filters { align-items: flex-end; }
+.crm-audit-field { min-width: 140px; }
+.crm-audit-field .select { min-width: 160px; }
+.crm-audit-filter-actions { display: flex; gap: 8px; align-items: center; }
+.crm-audit-table .cell-sub { display: block; }
+.crm-audit-table .crm-audit-action { color: var(--ink); }
+/* La acción lleva nombres de registros y workflows: parte en líneas para que Personas, Fecha,
+   Registros y Detalle entren a 1280 en vez de quedar cortados a la derecha. */
+@media (min-width: 641px) {
+  /* En la celda la tabla ignora max-width: el ancho lo pone el texto, como bloque. */
+  .crm-audit-table td.crm-audit-what { white-space: normal; min-width: 240px; }
+  .crm-audit-table .crm-audit-what .crm-audit-action { display: block; max-width: 420px; white-space: normal; overflow-wrap: anywhere; }
+}
+.crm-audit-details { max-width: 360px; overflow-wrap: anywhere; }
+.crm-audit-pager { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+/* Teléfono: filtros en grilla (persona arriba, fechas de a dos); la tabla pasa a tarjetas con .table-stack. */
+@media (max-width: 640px) {
+  .crm-audit-page .crm-audit-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; }
+  .crm-audit-page .crm-audit-field { min-width: 0; }
+  .crm-audit-page .crm-audit-field:first-of-type, .crm-audit-page .crm-audit-filter-actions { grid-column: 1 / -1; }
+  .crm-audit-page .crm-audit-field :is(.select, .input) { width: 100%; min-width: 0; min-height: 40px; }
+  .crm-audit-page .crm-audit-filter-actions .btn { min-height: 40px; flex: 1; justify-content: center; }
+  .crm-audit-table .crm-audit-details { max-width: none; }
+}
+.crm-audit-link-line { display: block; margin-top: 6px; }
+/* Link a la ficha de una edición: se lee como link dentro del detalle gris, y no se parte. */
+.crm-audit-details .crm-audit-record { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+/* Pestañas arriba y filtros abajo, siempre: el formulario no salta de fila al aparecer "Sacar filtros".
+   Sin wrap: en una columna con wrap la línea mide lo que la pestaña más ancha y la fila de pestañas se sale
+   de la página en vez de scrollear en su caja (a 390, con fuentes un poco más anchas, 1px de scroll lateral). */
+.crm-audit-page .task-controls { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 10px; border-bottom: 0; }
+.crm-audit-page .task-controls .ui-tabs { border-bottom: 1px solid var(--line); min-width: 0; }
+
+/* Line items: costo unitario y margen (interno, no va al quote). */
+.li-amount .li-margin { padding: 0; text-align: right; }
+.li-margin.is-neg, .li-margin-row.is-neg { color: var(--bad-ink); }
+.li-totals .li-margin-row { padding-top: 6px; border-top: 1px dashed var(--line); }
+.li-margin-note { color: var(--dim); font-size: 11px; }
+.li-margin-pct { color: var(--dim); }
+
+/* ---------- Ajustes › Datos: grupos de propiedades ---------- */
+.pg-panel { display: flex; flex-direction: column; gap: 10px; }
+.pg-entity { display: inline-flex; align-items: center; gap: 8px; }
+.pg-entity .ui-help { margin: 0; }
+.pg-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.pg-row { padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.pg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pg-name { flex: 1 1 200px; min-width: 0; max-width: 320px; }
+.pg-count { margin: 0; white-space: nowrap; }
+.pg-actions { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; }
+.pg-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pg-move { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.pg-move .ui-help { margin: 0; white-space: nowrap; }
+.pg-note { font-size: 0.82rem; margin: 0; }
+@media (max-width: 560px) {
+  .pg-name { flex-basis: 100%; max-width: none; }
+  .pg-move { flex: 1 1 100%; }
+  .pg-move select { flex: 1 1 auto; min-width: 0; }
 }

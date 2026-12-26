@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { DEFAULT_DISPLAY, DISPLAY_OPTIONS, isDefaultDisplay, type ChatDisplay, type DisplayChoice } from '@/lib/chat-display';
+import { DEFAULT_DISPLAY, DISPLAY_OPTIONS, SIGNATURE_MAX, WALLPAPER_COLORS, cleanSignatureName, isDefaultDisplay, signatureOf, type ChatDisplay, type DisplayChoice } from '@/lib/chat-display';
 import Avatar from '@/components/groups/wa/Avatar';
 import LinkPreview from '@/components/groups/wa/LinkPreview';
 import { ImageView } from '@/components/groups/wa/MediaParts';
@@ -13,7 +13,7 @@ import { useChatStyle } from './ChatStyle';
 const UI = { section: 'ui-section', head: 'ui-section-head', title: 'ui-section-title', help: 'ui-help' };
 const INBOX = { section: 'ib-section', head: 'ib-section-head', title: 'ib-h2', help: 'ib-help' };
 
-const CHOICES: DisplayChoice[] = ['textSize', 'linkPreviews', 'mediaSize', 'density', 'bubbleWidth', 'wallpaper', 'undoSend'];
+const CHOICES: DisplayChoice[] = ['textSize', 'linkPreviews', 'mediaSize', 'density', 'bubbleWidth', 'wallpaper', 'undoSend', 'signature'];
 
 /** Imágenes de muestra (se dibujan en el navegador: no salen a ningún sitio). */
 function useSampleImages(): { link: string; photo: string } {
@@ -112,9 +112,52 @@ function scrollToTop(el: HTMLElement) {
 }
 
 /**
+ * El nombre de la firma: se guarda al salir del campo o con Enter; Esc vuelve
+ * al guardado. Vacío vuelve al primer nombre de la cuenta (lo completa el servidor).
+ */
+function SignatureName({ value, onSave, label, help }: { value: string; onSave: (name: string) => void; label: string; help: string }) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  const commit = () => {
+    const next = cleanSignatureName(draft);
+    setDraft(next || value);
+    if (next !== value) onSave(next);
+  };
+  return (
+    <span className="wa-display-signature">
+      <label className="wa-display-label" htmlFor="wa-display-signature-name">
+        {label}
+      </label>
+      <input
+        id="wa-display-signature-name"
+        className="input wa-display-signature-input"
+        data-testid="signature-name"
+        value={draft}
+        maxLength={SIGNATURE_MAX}
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            setDraft(value);
+          }
+        }}
+      />
+      <span className="ui-help">{help}</span>
+    </span>
+  );
+}
+
+/**
  * Ajuste "Visualización" de los chats (Inbox y Lines), por persona: tamaño
  * del texto, vista previa de links, fotos y videos, densidad de la lista,
- * ancho de los mensajes, fondo y avatares en grupos. Cada opción se ve en la
+ * ancho de los mensajes, fondo (con dibujo o liso, y su color) y avatares en grupos. Cada opción se ve en la
  * vista previa (una lista y un chat de grupo con las mismas clases que los
  * chats) y en los chats al instante, y se guarda sola. Se llega también desde
  * el menú ⋯ de un chat (#chat-display).
@@ -125,6 +168,7 @@ export default function DisplaySection({ variant = 'ui' }: { variant?: 'ui' | 'i
   const { style, display, setDisplay } = useChatStyle();
   const [state, setState] = useState<'' | 'saved' | 'error'>('');
   const sample = useSampleImages();
+  const signature = signatureOf(display);
   const sectionRef = useRef<HTMLElement>(null);
   // Desde el menú de un chat se llega con #chat-display: la sección queda a la vista (también si la página carga después).
   useEffect(() => {
@@ -153,7 +197,8 @@ export default function DisplaySection({ variant = 'ui' }: { variant?: 'ui' | 'i
         <div className="wa-display-grid">
           <div className="wa-display-options">
             {CHOICES.map((key) => (
-              <div key={key} className="wa-display-row" role="group" aria-labelledby={`wa-display-${key}`}>
+              <Fragment key={key}>
+              <div className="wa-display-row" role="group" aria-labelledby={`wa-display-${key}`}>
                 <span className="wa-display-label" id={`wa-display-${key}`}>
                   {t(`${key}.label`)}
                 </span>
@@ -172,7 +217,35 @@ export default function DisplaySection({ variant = 'ui' }: { variant?: 'ui' | 'i
                   ))}
                 </span>
                 {key === 'undoSend' && <span className={c.help}>{t('undoSend.help')}</span>}
+                {key === 'signature' && <span className={c.help}>{t('signature.help')}</span>}
+                {key === 'signature' && display.signature === 'on' && (
+                  <SignatureName value={display.signatureName} label={t('signature.name')} help={t('signature.nameHelp')} onSave={(signatureName) => void pick({ signatureName })} />
+                )}
               </div>
+              {/* El color del fondo, debajo de "con dibujo o liso": muestras redondas como las de WhatsApp Web. */}
+              {key === 'wallpaper' && (
+                <div className="wa-display-row" role="group" aria-labelledby="wa-display-wallpaperColor">
+                  <span className="wa-display-label" id="wa-display-wallpaperColor">
+                    {t('wallpaperColor.label')}
+                  </span>
+                  <span className="wa-wall-swatches">
+                    {DISPLAY_OPTIONS.wallpaperColor.map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        className="wa-wall-swatch"
+                        style={{ '--sw-light': WALLPAPER_COLORS[v][0], '--sw-dark': WALLPAPER_COLORS[v][1] } as CSSProperties}
+                        aria-pressed={display.wallpaperColor === v}
+                        aria-label={t(`wallpaperColor.${v}`)}
+                        title={t(`wallpaperColor.${v}`)}
+                        data-option={`wallpaperColor-${v}`}
+                        onClick={() => display.wallpaperColor !== v && void pick({ wallpaperColor: v })}
+                      />
+                    ))}
+                  </span>
+                </div>
+              )}
+              </Fragment>
             ))}
             <label className="ui-check wa-display-check">
               <input type="checkbox" checked={display.groupAvatars} onChange={(e) => void pick({ groupAvatars: e.target.checked })} />
@@ -194,7 +267,9 @@ export default function DisplaySection({ variant = 'ui' }: { variant?: 'ui' | 'i
               data-media-size={display.mediaSize}
               data-bubble-width={display.bubbleWidth}
               data-wallpaper={display.wallpaper}
+              data-wallpaper-color={display.wallpaperColor}
               data-group-avatars={display.groupAvatars ? 'on' : 'off'}
+              data-signature={signature ? 'on' : 'off'}
               aria-hidden="true"
               inert
             >
@@ -244,7 +319,16 @@ export default function DisplaySection({ variant = 'ui' }: { variant?: 'ui' | 'i
                         given={{ url: 'https://example.com/pricing', title: t('sample.linkTitle'), description: t('sample.linkDesc'), image: sample.link, imageWidth: 1200, imageHeight: 630 }}
                       />
                     )}
-                    <p className="gr-pre wa-text">{t('sample.out')} https://example.com/pricing</p>
+                    <p className="gr-pre wa-text" data-testid="display-sample-out">
+                      {/* Con la firma, el nombre en negrita arriba: como sale en WhatsApp ("*Ana:*"). */}
+                      {signature && (
+                        <>
+                          <strong data-testid="display-sample-signature">{signature}:</strong>
+                          {'\n'}
+                        </>
+                      )}
+                      {t('sample.out')} https://example.com/pricing
+                    </p>
                   </div>
                 </div>
               </div>

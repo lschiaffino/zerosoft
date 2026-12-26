@@ -14,8 +14,41 @@
  * muestran tal cual.
  */
 
-export const CALL_CHANNELS = ['', 'whatsapp'] as const;
+/**
+ * Canal de un toque registrado como `call`: '' = llamada de teléfono, y los otros canales que HubSpot deja
+ * registrar a mano (WhatsApp, SMS, mensaje de LinkedIn y correo postal). 'browser' (llamadas desde el
+ * navegador, lib/voice) lo pone el server y no se elige.
+ */
+export const CALL_CHANNELS = ['', 'whatsapp', 'sms', 'linkedin', 'postal'] as const;
 export type CallChannel = (typeof CALL_CHANNELS)[number];
+
+/** Resultados de un SMS o un mensaje de LinkedIn (claves de los de WhatsApp, que la UI ya traduce). */
+const SMS_OUTCOMES = ['replied', 'delivered'] as const;
+const LINKEDIN_OUTCOMES = ['replied', 'read_no_reply', 'delivered'] as const;
+
+/**
+ * Resultados que ofrece el composer del timeline para ese canal: los de siempre de llamadas o de WhatsApp,
+ * un subconjunto para SMS y LinkedIn, y ninguno para el correo postal.
+ */
+export function channelOutcomes(channel: string): readonly string[] {
+  if (channel === 'whatsapp') return DEFAULT_WHATSAPP_OUTCOMES;
+  if (channel === 'sms') return SMS_OUTCOMES;
+  if (channel === 'linkedin') return LINKEDIN_OUTCOMES;
+  if (channel === 'postal') return [];
+  return DEFAULT_CALL_OUTCOMES;
+}
+
+/** Solo una llamada (de teléfono o del navegador) tiene duración. */
+export function channelHasDuration(channel: string): boolean {
+  return channel === '' || channel === 'browser';
+}
+
+/** Ícono del toque en el timeline (components/crm/CrmIcon.tsx). */
+export function channelIcon(channel: string): 'phone' | 'message' | 'mail' {
+  if (channel === 'whatsapp' || channel === 'sms' || channel === 'linkedin') return 'message';
+  if (channel === 'postal') return 'mail';
+  return 'phone';
+}
 
 export const DEFAULT_CALL_OUTCOMES = ['connected', 'left_voicemail', 'no_answer', 'busy', 'wrong_number'] as const;
 export type DefaultCallOutcome = (typeof DEFAULT_CALL_OUTCOMES)[number];

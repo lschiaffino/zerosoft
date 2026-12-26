@@ -12,6 +12,7 @@ import TrackIcon from './TrackIcon';
 import KeyPicker from './KeyPicker';
 import type { GithubConfig } from '@/lib/track-github';
 import { parseDbUtc } from '@/lib/utils';
+import { Link } from '@/i18n/navigation';
 
 // Colores de Linear; sin elegir, el servidor asigna uno al azar.
 const LABEL_COLORS = ['#5e6ad2', '#26b5ce', '#4cb782', '#f2c94c', '#f2994a', '#eb5757', '#bb87fc', '#95a2b3'];
@@ -199,7 +200,15 @@ export function LabelsSettings({
                     if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                   }}
                 />
-                <span className="track-settings-count">{t('labelsSettings.issues', { count: l.issue_count ?? 0 })}</span>
+                {/* Como Linear: el label abre sus issues (y desde ahí, la estrella de Favoritos). */}
+                <Link
+                  href={`/app/track/labels/${encodeURIComponent(l.id)}`}
+                  className="track-settings-count track-label-issues-link"
+                  aria-label={t('labelsSettings.viewIssues', { name: l.name, count: l.issue_count ?? 0 })}
+                  data-testid="track-label-issues"
+                >
+                  {t('labelsSettings.issues', { count: l.issue_count ?? 0 })}
+                </Link>
                 {/* Un grupo (con hijos) no va dentro de otro: elige si un issue lleva uno o varios de sus labels. */}
                 {labels.some((o) => o.parent_id === l.id) ? (
                   <label className="ui-check track-label-multi" title={t('labelsSettings.multiHelp')}>

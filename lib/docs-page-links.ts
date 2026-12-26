@@ -55,6 +55,103 @@ export function pageLinkIds(html: string): string[] {
   return out;
 }
 
+/** ¿Las celdas de este bloque son HTML-lite (una tabla con `cells: 'html'`) y alguna puede tener un link a página? */
+function hasLinkCells(b: DocsBlock): boolean {
+  return b.type === 'table' && b.cells === 'html' && Boolean(b.rows?.some((row) => row.some((cell) => cell.includes('data-page'))));
+}
+
+/**
+ * Todo el HTML-lite de un bloque donde puede haber un link a página: su content y, en una tabla con
+ * formato, sus celdas. Quien busca ids de páginas linkeadas lee esto, así un link en una celda cuenta
+ * igual que uno en el texto (permisos, títulos, "Página privada").
+ */
+export function blockLinkHtml(b: Pick<DocsBlock, 'type' | 'content' | 'rows' | 'cells'>): string {
+  const content = b.content ?? '';
+  if (!hasLinkCells(b as DocsBlock)) return content;
+  return [content, ...(b.rows ?? []).flat().filter((cell) => cell.includes('data-page'))].join(' ');
+}
+
+/** Aplica `fix` al content y a las celdas con formato que tengan links a página; el bloque vuelve igual si nada cambia. */
+export function mapLinkHtml(b: DocsBlock, fix: (html: string) => string): DocsBlock {
+  let out = b.content && b.content.includes('data-page') ? { ...b, content: fix(b.content) } : b;
+  if (hasLinkCells(b)) out = { ...out, rows: b.rows!.map((row) => row.map((cell) => (cell.includes('data-page') ? fix(cell) : cell))) };
+  return out;
+}
+
+/** Ids de página linkeados en una lista de bloques (también en las celdas de una tabla y en el cuerpo de las filas de una base). */
+export function blocksPageLinkIds(blocks: DocsBlock[]): Set<string> {
+  const out = new Set<string>();
+  const walk = (list: DocsBlock[]) => {
+    for (const b of list) {
+      for (const id of pageLinkIds(blockLinkHtml(b))) out.add(id);
+      if (b.type === 'database' && b.db?.rows) for (const r of b.db.rows) if (r.body?.length) walk(r.body);
+    }
+  };
+  walk(blocks);
+  return out;
+}
+
+/** La página a la que apunta un bloque subpágina (null si su contenido no es un link a una página). */
+export function subpageBlockTarget(block: Pick<DocsBlock, 'type' | 'content'>): string | null {
+  if (block.type !== 'subpage') return null;
+  const ids = pageLinkIds(block.content ?? '');
+  return ids.length === 1 ? ids[0] : null;
+}
+
+/** Título guardado en un bloque subpágina (texto plano, ya sin escapar). */
+export function subpageBlockTitle(block: Pick<DocsBlock, 'content'>): string {
+  return (block.content ?? '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+/**
+ * Contenido saneado de un bloque subpágina: solo el link canónico a una página, con el título como
+ * texto. null si no es eso (el bloque pasa a ser un párrafo común y no se pierde lo escrito).
+ */
+export function subpageBlockContent(html: string): string | null {
+  const ids = pageLinkIds(html);
+  if (ids.length !== 1) return null;
+  const m = [...html.matchAll(ANCHOR_RE)].find((x) => DATA_PAGE_RE.exec(x[1])?.[1] === ids[0]);
+  if (!m) return null;
+  const title = m[2].replace(/<[^>]*>/g, '');
+  return `<a href="${pageLinkHref(ids[0])}" data-page="${ids[0]}">${title}</a>`;
+}
+
+/**
+ * Los bloques de una página sin los bloques subpágina que apuntan a `pageId`. Se usa cuando esa
+ * subpágina se muda a otra página: su fila se va de la madre vieja (un link escrito en el texto queda).
+ */
+export function withoutSubpageBlocks(blocks: DocsBlock[], pageId: string): DocsBlock[] {
+  const out = blocks.filter((b) => subpageBlockTarget(b) !== pageId);
+  return out.length === blocks.length ? blocks : out;
+}
+
+/**
+ * Los bloques de una página con la fila de la subpágina `pageId` al final (antes de la línea vacía con
+ * que termina la página, si la hay). Si ya tiene su fila devuelve la misma lista: no hay nada que guardar.
+ */
+export function withSubpageBlock(blocks: DocsBlock[], pageId: string, title: string, blockId: string): DocsBlock[] {
+  if (!isPageLinkId(pageId) || blocks.some((b) => subpageBlockTarget(b) === pageId)) return blocks;
+  const row: DocsBlock = { id: blockId, type: 'subpage', content: pageLinkHtml(pageId, title) };
+  const last = blocks[blocks.length - 1];
+  const emptyTail = last && last.type === 'paragraph' && !(last.content ?? '').trim() && !last.indent;
+  return emptyTail ? [...blocks.slice(0, -1), row, last] : [...blocks, row];
+}
+
+/**
+ * Subpáginas de `parentId` que el cuerpo de la página todavía no linkea: van en
+ * la lista "Subpáginas" del pie (las que ya tienen su link en el texto no se repiten).
+ */
+export function unlinkedSubpages<T extends { id: string; parent_id: string | null }>(pages: T[], parentId: string, blocks: DocsBlock[]): T[] {
+  const linked = blocksPageLinkIds(blocks);
+  return pages.filter((p) => p.parent_id === parentId && !linked.has(p.id));
+}
+
 export interface PageLinkTarget {
   href: string;
   /** Título actual; si falta, queda el guardado. */
@@ -101,7 +198,7 @@ export function resolveBlocksPageLinks(
   lookup: (id: string) => PageLinkTarget | null,
 ): DocsBlock[] {
   return blocks.map((b) => {
-    let out = b.content && b.content.includes('data-page') ? { ...b, content: resolvePageLinks(b.content, lookup) } : b;
+    let out = mapLinkHtml(b, (html) => resolvePageLinks(html, lookup));
     if (b.type === 'database' && b.db?.rows?.some((r) => r.body?.length)) {
       out = {
         ...out,
@@ -156,8 +253,9 @@ export function hiddenPageLabel(locale: string | null | undefined): string {
 /** Texto guardado de cada link a página (el primero por id), en los bloques y el cuerpo de las filas. */
 function storedLinkInner(blocks: DocsBlock[], out = new Map<string, string>()): Map<string, string> {
   for (const b of blocks) {
-    if (b.content && b.content.includes('data-page')) {
-      for (const m of b.content.matchAll(ANCHOR_RE)) {
+    const html = blockLinkHtml(b);
+    if (html.includes('data-page')) {
+      for (const m of html.matchAll(ANCHOR_RE)) {
         const id = DATA_PAGE_RE.exec(m[1])?.[1];
         if (isPageLinkId(id) && !out.has(id)) out.set(id, m[2]);
       }
@@ -173,7 +271,7 @@ function storedLinkInner(blocks: DocsBlock[], out = new Map<string, string>()): 
  * (si no, guardar pisaría el título que puso quien sí la ve).
  */
 export function restoreHiddenLinks(incoming: DocsBlock[], stored: DocsBlock[], readable: (id: string) => boolean): DocsBlock[] {
-  if (!incoming.some((b) => b.content?.includes('data-page') || b.type === 'database')) return incoming;
+  if (!incoming.some((b) => b.content?.includes('data-page') || b.type === 'database' || hasLinkCells(b))) return incoming;
   const saved = storedLinkInner(stored);
   const fix = (html: string) =>
     html.replace(ANCHOR_RE, (whole, attrs: string, inner: string) => {
@@ -184,7 +282,7 @@ export function restoreHiddenLinks(incoming: DocsBlock[], stored: DocsBlock[], r
     });
   const walk = (list: DocsBlock[]): DocsBlock[] =>
     list.map((b) => {
-      let out = b.content && b.content.includes('data-page') ? { ...b, content: fix(b.content) } : b;
+      let out = mapLinkHtml(b, fix);
       if (b.type === 'database' && b.db?.rows?.some((r) => r.body?.length)) {
         out = { ...out, db: { ...b.db, rows: b.db.rows.map((r) => (r.body?.length ? { ...r, body: walk(r.body) } : r)) } };
       }
@@ -206,7 +304,7 @@ export function maskPageLinks(blocks: DocsBlock[], isHidden: (id: string) => boo
       return plain ? escapeText(label) : `<a${attrs}>${escapeText(label)}</a>`;
     });
   return blocks.map((b) => {
-    let out = b.content && b.content.includes('data-page') ? { ...b, content: fix(b.content) } : b;
+    let out = mapLinkHtml(b, fix);
     if (b.type === 'database' && b.db?.rows?.some((r) => r.body?.length)) {
       out = { ...out, db: { ...b.db, rows: b.db.rows.map((r) => (r.body?.length ? { ...r, body: maskPageLinks(r.body, isHidden, label, plain) } : r)) } };
     }

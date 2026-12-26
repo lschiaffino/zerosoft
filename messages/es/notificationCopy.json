@@ -17,6 +17,8 @@
   "videoWatching": "{who} está viendo \"{name}\"",
   "emailOpened": "{to} abrió \"{subject}\"",
   "emailClicked": "{to} hizo clic en un link de \"{subject}\"",
+  "crmScheduledEmailFailed": "Tu email programado \"{subject}\" no salió",
+  "crmScheduledEmailFailedBody": "Abrí el registro para ver por qué, y mandalo de nuevo o cancelalo.",
   "leadAssigned": "Lead nuevo asignado: {name}",
   "leadAssignedContact": "Lead nuevo asignado",
   "leadSource": "Origen: {source}",
@@ -56,6 +58,8 @@
   "paymentOverBody": "{method} cobró {amount}: {applied} fue a la factura y {excess} queda como crédito del cliente para devolver o aplicar.",
   "peopleOnboarding": "Tareas de ingreso de {name}",
   "peopleOffboarding": "Tareas de salida de {name}",
+  "peopleOnboardingReminder": "Recordatorio: tenés tareas pendientes del ingreso de {name}",
+  "peopleOffboardingReminder": "Recordatorio: tenés tareas pendientes de la salida de {name}",
   "timeOffRequested": "{name} pidió días libres",
   "timeOffEdited": "{name} cambió un pedido de días libres",
   "timeOffRequestedBody": "{range} · {days} día(s)",
@@ -77,6 +81,7 @@
   "hiringApprovalWaiting": "Espera tu aprobación",
   "hiringApprovalDone": "Aprobado",
   "hiringApprovalRejected": "Rechazado",
+  "hiringMention": "{person} te mencionó en una nota de {title}",
   "analyticsAlertTitle": "Alerta: {name}",
   "analyticsAlertBody": "Valor {value} en {insight}",
   "analyticsRegression": "Un error resuelto volvió a aparecer: {title}",
@@ -129,5 +134,9 @@
   "crmFollowActivity": "{actor} registró una actividad en {record}",
   "crmFollowComment": "{actor} comentó una actividad de {record}",
   "crmFollowStage": "{actor} movió {record} a {stage}",
-  "viewEnteredTitle": "{identifier} entró a la vista {view}"
+  "viewEnteredTitle": "{identifier} entró a la vista {view}",
+  "crewTaskDone": "{title} está lista para revisar",
+  "crewTaskFailed": "{title} falló",
+  "crewWsWaiting": "{name}: el agente te espera",
+  "crewWsDone": "{name}: el agente terminó"
 }

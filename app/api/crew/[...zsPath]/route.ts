@@ -5,7 +5,18 @@ import { createDispatcher } from '@/lib/routes/dispatch';
 import * as m0 from '@/lib/routes/crew/tasks/[id]/route';
 import * as m1 from '@/lib/routes/crew/tasks/[id]/cancel/route';
 import * as m2 from '@/lib/routes/crew/tasks/[id]/diff/route';
-import * as m3 from '@/lib/routes/crew/tasks/[id]/pr/route';
+import * as m3 from '@/lib/routes/crew/tasks/[id]/follow-up/route';
+import * as m4 from '@/lib/routes/crew/tasks/[id]/pr/route';
+import * as m5 from '@/lib/routes/crew/tasks/[id]/pr-feedback/route';
+import * as m6 from '@/lib/routes/crew/tasks/[id]/pr-text/route';
+import * as m7 from '@/lib/routes/crew/workspaces/[id]/route';
+import * as m8 from '@/lib/routes/crew/workspaces/[id]/diff/route';
+import * as m9 from '@/lib/routes/crew/workspaces/[id]/pr/route';
+import * as m10 from '@/lib/routes/crew/workspaces/[id]/pr-feedback/route';
+import * as m11 from '@/lib/routes/crew/workspaces/[id]/prompt/route';
+import * as m12 from '@/lib/routes/crew/workspaces/[id]/attention/route';
+import * as m13 from '@/lib/routes/crew/workspaces/[id]/preview/route';
+import * as m14 from '@/lib/routes/crew/workspaces/[id]/chat/route';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,7 +25,18 @@ const d = createDispatcher('zsPath', [
   { pattern: 'tasks/[id]', mod: m0 }, // lib/routes/crew/tasks/[id]
   { pattern: 'tasks/[id]/cancel', mod: m1 }, // lib/routes/crew/tasks/[id]/cancel
   { pattern: 'tasks/[id]/diff', mod: m2 }, // lib/routes/crew/tasks/[id]/diff
-  { pattern: 'tasks/[id]/pr', mod: m3 }, // lib/routes/crew/tasks/[id]/pr
+  { pattern: 'tasks/[id]/follow-up', mod: m3 }, // lib/routes/crew/tasks/[id]/follow-up
+  { pattern: 'tasks/[id]/pr', mod: m4 }, // lib/routes/crew/tasks/[id]/pr
+  { pattern: 'tasks/[id]/pr-feedback', mod: m5 }, // lib/routes/crew/tasks/[id]/pr-feedback
+  { pattern: 'tasks/[id]/pr-text', mod: m6 }, // lib/routes/crew/tasks/[id]/pr-text
+  { pattern: 'workspaces/[id]', mod: m7 }, // lib/routes/crew/workspaces/[id]
+  { pattern: 'workspaces/[id]/diff', mod: m8 }, // lib/routes/crew/workspaces/[id]/diff
+  { pattern: 'workspaces/[id]/pr', mod: m9 }, // lib/routes/crew/workspaces/[id]/pr
+  { pattern: 'workspaces/[id]/pr-feedback', mod: m10 }, // lib/routes/crew/workspaces/[id]/pr-feedback
+  { pattern: 'workspaces/[id]/prompt', mod: m11 }, // lib/routes/crew/workspaces/[id]/prompt
+  { pattern: 'workspaces/[id]/attention', mod: m12 }, // lib/routes/crew/workspaces/[id]/attention
+  { pattern: 'workspaces/[id]/preview', mod: m13 }, // lib/routes/crew/workspaces/[id]/preview
+  { pattern: 'workspaces/[id]/chat', mod: m14 }, // lib/routes/crew/workspaces/[id]/chat
 ]);
 
 export const GET = d.GET;

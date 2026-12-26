@@ -22,6 +22,8 @@ import { chatKey, lineRefs, siblingsByKey, type SiblingRow } from './groups-same
 import { collapseSameChats, dedupeLineMessages, firstBy, mergedUnread } from './same-chat';
 import { open, seal } from './secret-box';
 import { emitEventSoon } from './events';
+import { mediaOf, storeSavedMedia, type SavedMedia } from './saved-reply-media';
+import { deleteOwnedUploads } from './uploads';
 import {
   PROVIDER_CAPS,
   PROVIDER_KINDS,
@@ -82,6 +84,10 @@ import { cleanEvent, type WaEventInfo } from './wa-event';
 import { EMPTY_INTERNAL_SET, internalPhoneSql, internalPhonesJson, isInternalHandle, lidOf, loadInternalSet } from './internal-contacts';
 import { PRESENCE_CHANGED_SQL, presenceRefreshCutoff } from './wa-presence-write';
 import { reactorName } from './wa-reactions';
+import { delayNotice, restartableProvider } from './wa-delivery-delay';
+import { MUTE_ALWAYS, parseMuteUntil } from './mute';
+import { pinActive } from './wa-pins';
+import { ackApplies } from './wa-ack';
 
 export { mediaKind, propertyText };
 
@@ -130,6 +136,10 @@ export interface NumberRow {
   status_since?: string | null;
   /** Grupo de líneas (lib/groups-line-groups.ts); null = sin grupo. */
   line_group_id?: string | null;
+  /** Episodio de recepción con demora en curso, JSON ('' = recibe bien; lib/wa-delivery-delay.ts). */
+  wa_delay?: string;
+  /** Último mensaje recibido en vivo, con 15 minutos de resolución (lib/wa-delivery-delay.ts). */
+  wa_last_inbound_at?: string | null;
 }
 
 export interface NumberDto {
@@ -141,6 +151,8 @@ export interface NumberDto {
   lastError: string;
   /** La línea no puede sincronizar el archivado con WhatsApp: hay que volver a vincularla (lib/wa-archive-sync.ts). */
   archiveSyncBroken: boolean;
+  /** Recibe en tandas atrasadas y reiniciar la conexión no lo arregló (lib/wa-delivery-delay.ts); null si recibe bien. */
+  deliveryDelay?: { maxMin: number } | null;
   caps: (typeof PROVIDER_CAPS)[ProviderKind];
   /** Campos de configuración cargados (los secretos nunca se devuelven). */
   configured: Record<string, boolean>;
@@ -194,6 +206,7 @@ export function toNumberDto(row: NumberRow): NumberDto {
     status: row.status,
     lastError: row.last_error,
     archiveSyncBroken: !!row.archive_sync_error,
+    deliveryDelay: row.status === 'connected' ? delayNotice(row.wa_delay, Date.now(), restartableProvider(row.provider)) : null,
     caps: PROVIDER_CAPS[row.provider],
     configured,
     // La instancia administrada es nuestra: su servidor y su nombre no se muestran.
@@ -312,6 +325,26 @@ export async function droppedNumbers(ws: string, viewer?: GroupsViewer): Promise
     )
     .all(ws, ...(access?.args ?? []))) as Array<{ id: string; name: string; phone: string; status: string; provider: ProviderKind }>;
   return rows.map((r) => ({ id: r.id, name: r.name, phone: r.phone, status: r.status, qr: PROVIDER_CAPS[r.provider]?.qr ?? false }));
+}
+
+/**
+ * Líneas conectadas que reciben en tandas atrasadas y no se curaron solas (lib/wa-delivery-delay.ts): la bandeja
+ * pide volver a vincularlas. Lee solo las filas con un episodio abierto (índice parcial sobre wa_delay).
+ */
+export async function delayedNumbers(ws: string, viewer?: GroupsViewer): Promise<Array<{ id: string; name: string; phone: string; maxMin: number }>> {
+  const access = numberAccessSql(viewer, 'n');
+  const rows = (await getDb()
+    .prepare(
+      `SELECT n.id, n.name, n.phone, n.provider, n.wa_delay FROM groups_numbers n
+       WHERE n.wa_delay <> '' AND n.user_id = ? AND n.status = 'connected'${access ? ` AND ${access.sql}` : ''} ORDER BY n.created_at`,
+    )
+    .all(ws, ...(access?.args ?? []))) as Array<{ id: string; name: string; phone: string; provider: string; wa_delay: string }>;
+  const { delayNotice, restartableProvider } = await import('./wa-delivery-delay');
+  const now = Date.now();
+  return rows.flatMap((r) => {
+    const d = delayNotice(r.wa_delay, now, restartableProvider(r.provider));
+    return d ? [{ id: r.id, name: r.name, phone: r.phone, maxMin: d.maxMin }] : [];
+  });
 }
 
 export async function getNumberRow(ws: string, id: string): Promise<NumberRow | null> {
@@ -531,6 +564,27 @@ export async function connectNumber(ws: string, id: string, origin?: string | nu
   }
 }
 
+/**
+ * Código para vincular la línea desde el teléfono en vez de escanear el QR: la sesión ya arrancó (connectNumber) y
+ * el teléfono es el de esa línea, con código de país. Una línea ya vinculada no lo necesita (409).
+ */
+export async function pairNumber(ws: string, id: string, phone: string): Promise<{ code: string }> {
+  const row = await getNumberRow(ws, id);
+  if (!row) throw new GroupsError('not_found', 404);
+  const digits = phoneDigits(phone);
+  if (digits.length < 8 || digits.length > 15) throw new GroupsError('invalid_phone', 400);
+  const provider = providerFor(row);
+  if (!provider.caps.pairing || !provider.pairingCode) throw new GroupsError('pairing_unsupported', 400);
+  try {
+    if ((await provider.state()).status === 'connected') throw new GroupsError('already_connected', 409);
+    return { code: await provider.pairingCode(digits) };
+  } catch (err) {
+    if (err instanceof GroupsError) throw err;
+    const code = providerErrorCode(err);
+    throw new GroupsError(code, code === 'invalid_phone' ? 400 : 502);
+  }
+}
+
 export async function refreshNumber(ws: string, id: string): Promise<ConnectState> {
   const row = await getNumberRow(ws, id);
   if (!row) throw new GroupsError('not_found', 404);
@@ -552,6 +606,8 @@ export async function disconnectNumber(ws: string, id: string): Promise<void> {
   await saveState(row, { status: 'disconnected' });
   const { clearArchiveSyncError } = await import('./wa-archive-sync');
   await clearArchiveSyncError('lines', row.id).catch(() => null);
+  const { clearDelay } = await import('./wa-delivery-delay');
+  await clearDelay('lines', row.id).catch(() => null);
 }
 
 async function safeDisconnect(row: NumberRow): Promise<void> {
@@ -616,6 +672,8 @@ export interface ChatRow {
   presence?: string | null;
   presence_who?: string | null;
   presence_at?: string | null;
+  /** 1:1: cuándo llegó el último aviso de que el contacto se fue de WhatsApp ("últ. vez"). */
+  last_seen_at?: string | null;
   /** Desde cuándo le falta un mensaje que WhatsApp no pudo entregar (lib/wa-history-gaps.ts). */
   history_gap_at?: string | null;
   /** 1:1 bloqueado en WhatsApp desde Lines (lib/groups-block.ts): cuándo. */
@@ -677,6 +735,8 @@ export interface ChatDto {
   selfRole?: MemberRole | null;
   /** Silenciado (sin avisos push), como en WhatsApp. */
   muted: boolean;
+  /** Hasta cuándo está silenciado (MUTE_ALWAYS de lib/mute.ts: siempre). null si no lo está. */
+  mutedUntil: string | null;
   /** Marcado como no leído a mano (WhatsApp muestra un punto, sin número). */
   markedUnread: boolean;
   /** Archivado: fuera de la lista principal, en "Archivados". */
@@ -689,6 +749,8 @@ export interface ChatDto {
   hiddenAt?: string | null;
   /** Lo que hace el contacto ahora (escribiendo, grabando, en línea), si es reciente. */
   presence?: ChatPresence | null;
+  /** 1:1: la última vez que el contacto estuvo en WhatsApp ("últ. vez hoy a las 14:05"), si WhatsApp la mandó. */
+  lastSeenAt?: string | null;
   /** El último mensaje (para la vista previa con tildes): dirección y estado. */
   lastDirection?: string | null;
   lastStatus?: string | null;
@@ -703,6 +765,8 @@ export interface ChatDto {
   lastKind?: string | null;
   /** Fragmento del mensaje que coincide con la búsqueda. */
   match?: string;
+  /** Los mensajes del chat que coinciden con la búsqueda, del más nuevo al más viejo (hasta SEARCH_HITS_PER_CHAT). */
+  matches?: ChatMatch[];
   /** Empresa (o, si no hay, negocio) de HubSpot vinculada al chat (lib/groups-hubspot.ts). */
   hubspotName?: string;
   /** 1:1 con el contacto bloqueado en WhatsApp (desde Lines). */
@@ -814,12 +878,14 @@ export function toChatDto(row: ChatRow, labels: LabelDto[] = [], locale?: string
     ephemeral: Number(row.ephemeral ?? 0),
     leftAt: row.left_at ?? null,
     muted: Boolean(row.muted_until && row.muted_until > new Date().toISOString()),
+    mutedUntil: row.muted_until && row.muted_until > new Date().toISOString() ? row.muted_until : null,
     markedUnread: Boolean(row.marked_unread),
     archived: Boolean(row.archived_at),
     keepArchived: Boolean(row.keep_archived),
     snoozedUntil: row.snoozed_until && row.snoozed_until > new Date().toISOString() ? row.snoozed_until : null,
     ...(row.hidden_at ? { hiddenAt: row.hidden_at } : {}),
     presence: chatPresence(row),
+    ...(row.kind === 'dm' && row.last_seen_at ? { lastSeenAt: row.last_seen_at } : {}),
     ...(row.history_gap_at ? { historyGap: true } : {}),
     ...(row.kind === 'dm' && row.blocked_at ? { blocked: true } : {}),
   };
@@ -847,58 +913,67 @@ export async function getChatRow(ws: string, id: string): Promise<ChatRow | null
   return ((await getDb().prepare('SELECT * FROM groups_chats WHERE id = ? AND user_id = ?').get(id, ws)) as ChatRow) ?? null;
 }
 
-export async function getChat(ws: string, id: string, locale?: string): Promise<ChatDto | null> {
-  const row = await getChatRow(ws, id);
+/**
+ * Un chat con todo lo que muestra su cabecera y su ficha. `known` es la fila si quien llama ya la leyó (no se
+ * vuelve a pedir). Lo que se le suma sale de lecturas que no dependen entre sí y van juntas: en Turso cada
+ * una es una ida y vuelta, y en serie eran hasta diez antes de poder mostrar el chat.
+ */
+export async function getChat(ws: string, id: string, locale?: string, known?: ChatRow | null): Promise<ChatDto | null> {
+  const row = known && known.id === id && known.user_id === ws ? { ...known } : await getChatRow(ws, id);
   if (!row) return null;
-  if (row.kind === 'dm') {
-    const { contactPictures, dmPerson } = await import('./wa-contact-pictures');
-    const who = dmPerson(row.phone, row.provider_chat_id);
-    const d = who.phone || who.lid;
-    const pic = d ? (await contactPictures({ app: 'lines', accountId: row.number_id }, [d])).get(d) : undefined;
-    if (pic) (row as ChatRow & { contact_picture?: string }).contact_picture = pic;
-  }
-  if (row.kind === 'dm' && row.phone) {
-    const { isVipPhone } = await import('./groups-vip');
-    if (await isVipPhone(ws, row.phone)) row.vip_hit = 1;
-  }
-  const dto = toChatDto(row, (await labelsFor([row.id])).get(row.id) ?? [], unnamedGroup(row) ? locale || (await viewerLocale(ws)) : undefined);
-  if (row.kind === 'dm' && isInternalHandle(await loadInternalSet(ws), row.phone || row.provider_chat_id)) dto.internal = true;
-  // Chat 1:1 guardado por lid: el teléfono para la ficha, si la libreta ya lo conoce (si no, ninguno: nunca el lid).
-  if (row.kind === 'dm' && !dto.phone && isLidJid(row.provider_chat_id)) {
-    const { phoneForLid } = await import('./wa-contacts');
-    const { contactPhone } = await import('./wa-contact-phone');
-    const lidPhone = await phoneForLid({ app: 'lines', accountId: row.number_id }, lidDigits(row.provider_chat_id)).catch(() => '');
-    dto.phone = contactPhone({ phone: '', chatId: row.provider_chat_id, lidPhone });
-  }
-  if (dto.lastMessagePreview.includes('@')) {
-    const { mentionSelf, resolveTextMentions, someoneWord } = await import('./wa-contacts');
-    dto.lastMessagePreview = (
-      await resolveTextMentions('lines', [{ accountId: row.number_id, text: dto.lastMessagePreview }], { someone: () => someoneWord(ws), self: mentionSelf('lines', ws) }).catch(() => [
-        dto.lastMessagePreview,
-      ])
-    )[0];
-  }
-  if (row.kind === 'dm') {
-    // Las confirmaciones de lectura de la línea (y, si el dato tiene más de un día, se vuelve a leer después de responder).
-    const number = await getNumberRow(ws, row.number_id);
-    if (number) {
-      // "Bloquear a X" en la info del chat: si la línea está conectada y su proveedor bloquea.
-      const { blockProvider } = await import('./groups-block');
-      if (blockProvider(number)) dto.canBlock = true;
-      const { readHiddenInWhatsapp, refreshPrivacyIfStale } = await import('./wa-privacy');
-      if (readHiddenInWhatsapp(number.read_receipts, false)) dto.readHidden = true;
-      if (number.status === 'connected') await refreshPrivacyIfStale('lines', number, () => providerFor(number));
-    }
+  const dm = row.kind === 'dm';
+  const lidKey = dm && !row.phone && isLidJid(row.provider_chat_id);
+  const [picturesMod, vipMod, contactsMod, phoneMod, blockMod] = await Promise.all([
+    dm ? import('./wa-contact-pictures') : null,
+    dm && row.phone ? import('./groups-vip') : null,
+    import('./wa-contacts'),
+    lidKey ? import('./wa-contact-phone') : null,
+    dm ? import('./groups-block') : null,
+  ]);
+  const scope = { app: 'lines' as const, accountId: row.number_id };
+  const who = picturesMod ? picturesMod.dmPerson(row.phone, row.provider_chat_id) : null;
+  const picKey = who ? who.phone || who.lid : '';
+  const aboutKey = dm ? row.phone || lidDigits(row.provider_chat_id) : '';
+  const [pics, vip, labels, viewLocale, internal, lidPhone, preview, number, about, selfRole] = await Promise.all([
+    picturesMod && picKey ? picturesMod.contactPictures(scope, [picKey]) : null,
+    vipMod ? vipMod.isVipPhone(ws, row.phone) : false,
+    labelsFor([row.id]),
+    unnamedGroup(row) ? (locale ? Promise.resolve(locale) : viewerLocale(ws)) : Promise.resolve(undefined),
+    dm ? loadInternalSet(ws) : null,
+    // Chat 1:1 guardado por lid: el teléfono para la ficha, si la libreta ya lo conoce (si no, ninguno: nunca el lid).
+    lidKey ? contactsMod.phoneForLid(scope, lidDigits(row.provider_chat_id)).catch(() => '') : '',
+    (row.last_message_preview ?? '').includes('@')
+      ? contactsMod
+          .resolveTextMentions('lines', [{ accountId: row.number_id, text: row.last_message_preview ?? '' }], {
+            someone: () => contactsMod.someoneWord(ws),
+            self: contactsMod.mentionSelf('lines', ws),
+          })
+          .then((r) => r[0])
+          .catch(() => null)
+      : null,
+    dm ? getNumberRow(ws, row.number_id) : null,
     // La "info" del contacto: la trae el repaso diario a la libreta del número.
-    const key = row.phone || lidDigits(row.provider_chat_id);
-    if (key) {
-      const { lookupContacts } = await import('./wa-contacts');
-      const about = (await lookupContacts({ app: 'lines', accountId: row.number_id }, [key]).catch(() => new Map())).get(key)?.about ?? '';
-      if (about) dto.about = about;
-    }
+    aboutKey ? contactsMod.lookupContacts(scope, [aboutKey]).then((m) => m.get(aboutKey)?.about ?? '', () => '') : '',
+    // Grupo: el rol de la línea (solo admins escriben o editan; la pantalla saca el campo o apaga los ajustes).
+    row.kind === 'group' ? selfGroupRole(ws, row.id) : null,
+  ]);
+  const pic = picKey ? pics?.get(picKey) : undefined;
+  if (pic) (row as ChatRow & { contact_picture?: string }).contact_picture = pic;
+  if (vip) row.vip_hit = 1;
+  const dto = toChatDto(row, labels.get(row.id) ?? [], viewLocale);
+  if (internal && isInternalHandle(internal, row.phone || row.provider_chat_id)) dto.internal = true;
+  if (lidKey && phoneMod) dto.phone = phoneMod.contactPhone({ phone: '', chatId: row.provider_chat_id, lidPhone });
+  if (preview != null) dto.lastMessagePreview = preview;
+  if (number && blockMod) {
+    // "Bloquear a X" en la info del chat: si la línea está conectada y su proveedor bloquea.
+    if (blockMod.blockProvider(number)) dto.canBlock = true;
+    // Las confirmaciones de lectura de la línea (y, si el dato tiene más de un día, se vuelve a leer después de responder).
+    const { readHiddenInWhatsapp, refreshPrivacyIfStale } = await import('./wa-privacy');
+    if (readHiddenInWhatsapp(number.read_receipts, false)) dto.readHidden = true;
+    if (number.status === 'connected') await refreshPrivacyIfStale('lines', number, () => providerFor(number));
   }
-  // Grupo: el rol de la línea (solo admins escriben o editan; la pantalla saca el campo o apaga los ajustes).
-  if (row.kind === 'group') dto.selfRole = await selfGroupRole(ws, row.id);
+  if (about) dto.about = about;
+  if (row.kind === 'group') dto.selfRole = selfRole;
   return dto;
 }
 
@@ -932,6 +1007,11 @@ export interface ChatQuery {
   folderId?: string;
   /** Líneas de las que esta persona es dueña. */
   ownerId?: string;
+  /**
+   * Cubrir una línea: los chats de `numberId` que su dueña puso en esa carpeta personal suya. Lo arma solo
+   * ownerFolderScope (lib/groups-cover.ts), que antes mira que quien pide vea la línea; nunca sale directo del pedido.
+   */
+  ownerFolder?: { numberId: string; ownerId: string; folderId: string };
   limit?: number;
   offset?: number;
   /** Quién mira: acceso por etiqueta y teléfonos ocultos (lib/groups-access.ts). */
@@ -1006,31 +1086,72 @@ export function chatSearchMatch(q: string): string {
 /** Tope de mensajes que se miran por búsqueda (los más recientes que coinciden). */
 const SEARCH_HITS = 400;
 
+/** Un mensaje que coincide con la búsqueda de la bandeja: la lista lo muestra y, al elegirlo, el chat se abre en él. */
+export interface ChatMatch {
+  id: string;
+  /** Fecha del mensaje (ISO). */
+  at: string;
+  /** Lo mandó la línea. */
+  out: boolean;
+  /** Es una nota interna del equipo. */
+  note: boolean;
+  /** Quién lo escribió, en un grupo ('' en un 1:1 y en los propios). */
+  sender: string;
+  /** El texto alrededor de lo encontrado. */
+  text: string;
+}
+
+/** Mensajes que se listan por chat en la búsqueda de la bandeja (los más nuevos que coinciden). */
+export const SEARCH_HITS_PER_CHAT = 5;
+
+/** Un mensaje que coincide con la búsqueda, como sale de la base. */
+interface RawSearchHit {
+  id: string;
+  body: string;
+  at: string;
+  direction: string;
+  sender: string;
+}
+
+/** Lo que encontró la búsqueda en los mensajes: por chat, el texto más nuevo y sus mensajes (del más nuevo al más viejo). */
+type MessageSearch = Map<string, { body: string; hits: RawSearchHit[] }>;
+
 /**
- * Chats con algún mensaje que coincide con la búsqueda y el fragmento más
- * nuevo de cada uno. null: sin índice de texto completo (se busca con LIKE).
+ * Chats con algún mensaje que coincide con la búsqueda, con el fragmento más
+ * nuevo de cada uno y sus mensajes (hasta SEARCH_HITS_PER_CHAT, la misma
+ * consulta de antes con tres columnas más). null: sin índice de texto
+ * completo (se busca con LIKE).
  * Siempre dentro del workspace; el acceso por línea y etiqueta lo aplica la
- * lista, que solo usa estos ids para filtrar.
+ * lista, que solo usa estos ids para filtrar: un mensaje de un chat que la
+ * lista no devuelve no llega a nadie.
  */
-async function chatsMatchingMessages(ws: string, q: string): Promise<Map<string, string> | null> {
+async function chatsMatchingMessages(ws: string, q: string): Promise<MessageSearch | null> {
   const match = chatSearchMatch(q);
   if (!match || !(await hasMessagesFts())) return null;
   try {
     const rows = (await getDb()
       .prepare(
-        `SELECT m.chat_id, m.body, m.created_at FROM groups_messages_fts f JOIN groups_messages m ON m.rowid = f.rowid
+        `SELECT m.id, m.chat_id, m.body, m.created_at, m.direction, m.sender_name, m.deleted_at FROM groups_messages_fts f JOIN groups_messages m ON m.rowid = f.rowid
          WHERE groups_messages_fts MATCH ? AND m.user_id = ? ORDER BY f.rowid DESC LIMIT ${SEARCH_HITS}`,
       )
-      .all(match, ws)) as Array<{ chat_id: string; body: string; created_at: string }>;
-    const latest = new Map<string, { body: string; at: string }>();
-    for (const r of rows) {
-      const prev = latest.get(r.chat_id);
-      if (!prev || r.created_at > prev.at) latest.set(r.chat_id, { body: r.body, at: r.created_at });
-    }
-    return new Map([...latest].map(([id, v]) => [id, v.body]));
+      .all(match, ws)) as Array<{ id: string; chat_id: string; body: string; created_at: string; direction: string; sender_name: string | null; deleted_at: string | null }>;
+    return groupSearchHits(rows);
   } catch {
     return null;
   }
+}
+
+/** Junta por chat los mensajes encontrados: el texto más nuevo (el fragmento de la fila) y hasta SEARCH_HITS_PER_CHAT mensajes sin borrar. */
+export function groupSearchHits(
+  rows: ReadonlyArray<{ id: string; chat_id: string; body: string; created_at: string; direction: string; sender_name: string | null; deleted_at: string | null }>,
+): MessageSearch {
+  const out: MessageSearch = new Map();
+  for (const r of [...rows].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0))) {
+    const entry = out.get(r.chat_id) ?? { body: r.body, hits: [] };
+    if (!out.has(r.chat_id)) out.set(r.chat_id, entry);
+    if (!r.deleted_at && entry.hits.length < SEARCH_HITS_PER_CHAT) entry.hits.push({ id: r.id, body: r.body, at: r.created_at, direction: r.direction, sender: r.sender_name ?? '' });
+  }
+  return out;
 }
 
 /** El chat tiene un vínculo con HubSpot y el workspace sigue conectado (alias c de groups_chats). */
@@ -1102,6 +1223,11 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
       args.push(ws, me, ...scope.ids);
     }
   }
+  if (query.ownerFolder) {
+    // Solo los de esa línea: una carpeta de la dueña con chats de otras líneas no los trae.
+    where.push('c.number_id = ?', 'c.id IN (SELECT zof.chat_id FROM groups_chat_folders zof WHERE zof.user_id = ? AND zof.person_id = ? AND zof.folder_id = ?)');
+    args.push(query.ownerFolder.numberId, ws, query.ownerFolder.ownerId, query.ownerFolder.folderId);
+  }
   if (query.teamId) {
     where.push('c.assigned_team_id = ?');
     args.push(query.teamId);
@@ -1154,7 +1280,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
   let matchSelect = 'NULL AS match';
   const matchArgs: string[] = [];
   // Fragmento del mensaje que coincide, por chat (cuando la búsqueda usa el índice de texto completo).
-  let snippets: Map<string, string> | null = null;
+  let snippets: MessageSearch | null = null;
   // Con búsqueda, como en WhatsApp: primero los chats que coinciden por nombre o teléfono, después los que coinciden
   // por mensajes; los fijados no van adelante.
   let rank: SearchRank | null = null;
@@ -1206,15 +1332,16 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
     const keyRef = rank ? 'sort_key' : key;
     const keyArgs = rank?.args ?? [];
     const cursor = decodeChatCursor(query.cursor);
-    const smallSet = Boolean(query.folderId && query.folderId !== 'none');
-    const pinned = cursor || rank
-      ? []
-      : ((await db
+    const smallSet = Boolean((query.folderId && query.folderId !== 'none') || query.ownerFolder);
+    // Los fijados y la página van juntos (no dependen uno del otro): una ida y vuelta menos por cada lista.
+    const pinnedRead = cursor || rank
+      ? Promise.resolve([] as ListRow[])
+      : (db
           // Los fijados son pocos: se leen por su índice (sin él, el motor recorre la bandeja entera buscándolos).
           .prepare(
             `${select}, ${key} AS sort_key FROM groups_chats c INDEXED BY idx_groups_chats_pinned WHERE ${whereSql} AND c.pinned_at IS NOT NULL ORDER BY c.pinned_at DESC, ${key} DESC, c.id DESC LIMIT 100`,
           )
-          .all(...matchArgs, ...args)) as ListRow[]);
+          .all(...matchArgs, ...args) as Promise<ListRow[]>);
     const rest = rank ? [whereSql] : [whereSql, 'c.pinned_at IS NULL'];
     const restArgs: Array<string | number> = [...args];
     if (cursor) {
@@ -1222,9 +1349,12 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
       rest.push(`${keyRef} <= ?`, `(${keyRef} < ? OR c.id < ?)`);
       restArgs.push(cursor.k, cursor.k, cursor.id);
     }
-    const page = (await db
-      .prepare(`${select}, ${key} AS sort_key FROM groups_chats c WHERE ${rest.join(' AND ')} ORDER BY ${smallSet ? '+' : ''}${keyRef} DESC, c.id DESC LIMIT ?`)
-      .all(...matchArgs, ...keyArgs, ...restArgs, limit + 1)) as ListRow[];
+    const [pinned, page] = await Promise.all([
+      pinnedRead,
+      db
+        .prepare(`${select}, ${key} AS sort_key FROM groups_chats c WHERE ${rest.join(' AND ')} ORDER BY ${smallSet ? '+' : ''}${keyRef} DESC, c.id DESC LIMIT ?`)
+        .all(...matchArgs, ...keyArgs, ...restArgs, limit + 1) as Promise<ListRow[]>,
+    ]);
     const more = page.length > limit;
     const shown = more ? page.slice(0, limit) : page;
     const last = shown[shown.length - 1];
@@ -1281,43 +1411,55 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
     );
     if (keyset) pinnedCount = rank ? 0 : rows.filter((r) => r.pinned_at).length;
   }
-  const labels = await labelsFor(rows.map((r) => r.id));
-  const presences = await presenceNames(rows);
-  // Líneas con las confirmaciones de lectura apagadas: solo si hay algún 1:1 cuyo último mensaje salió leído.
-  const { receiptsOffIds } = await import('./wa-privacy');
-  const receiptsOff = await receiptsOffIds(
-    'lines',
-    rows.filter((r) => r.kind === 'dm' && (r.last_info ?? '').startsWith('out|read|')).map((r) => r.number_id),
-  );
-  // "@<dígitos>" (teléfono o lid) → "@Nombre" en la vista previa y en el fragmento de la búsqueda, con la libreta de cada número.
-  const { mentionSelf, resolveTextMentions, someoneWord } = await import('./wa-contacts');
-  const texts = rows.flatMap((r) => [r.last_message_preview ?? '', r.match ?? snippets?.get(r.id) ?? '']);
-  const named = await resolveTextMentions(
-    'lines',
-    texts.map((text, i) => ({ accountId: text.includes('@') ? rows[Math.floor(i / 2)].number_id : '', text })),
-    { someone: () => someoneWord(ws), self: mentionSelf('lines', ws) },
-  ).catch(() => texts);
-  // En qué carpeta tiene cada chat quien pide (nunca la de otra persona) y en cuál del equipo está.
-  const { chatFoldersFor, teamFoldersFor } = await import('./groups-lines');
-  const [myFolders, teamFolders] = rows.length
-    ? await Promise.all([chatFoldersFor(ws, me, rows.map((r) => r.id)), teamFoldersFor(ws, rows.map((r) => r.id))])
-    : [new Map<string, string>(), new Map<string, string>()];
-  const locale = rows.some(unnamedGroup) ? query.locale || (await viewerLocale(me)) : undefined;
-  // Chats 1:1 con alguien interno (lib/internal-contacts.ts): una lectura para la página.
-  const internal = rows.some((r) => r.kind === 'dm') ? await loadInternalSet(ws) : EMPTY_INTERNAL_SET;
-  // El "@" de WhatsApp: grupos con un no leído que menciona a la línea o responde a uno de sus mensajes.
-  const { unreadMentionChats } = await import('./wa-unread-mentions');
-  const mentioned = await unreadMentionChats(
-    'lines',
-    rows.filter((r) => r.kind === 'group' && r.unread_count > 0).map((r) => ({ id: r.id, accountId: r.number_id, unread: r.unread_count })),
-  ).catch(() => new Set<string>());
+  // Lo que acompaña a cada fila sale de lecturas que no dependen entre sí: van todas juntas (en Turso cada una es
+  // una ida y vuelta; en serie sumaban ocho por página de la lista).
+  const ids = rows.map((r) => r.id);
+  const [{ receiptsOffIds }, { mentionSelf, resolveTextMentions, someoneWord }, { chatFoldersFor, teamFoldersFor }, { unreadMentionChats }] = await Promise.all([
+    import('./wa-privacy'),
+    import('./wa-contacts'),
+    import('./groups-lines'),
+    import('./wa-unread-mentions'),
+  ]);
+  const texts = rows.flatMap((r) => [r.last_message_preview ?? '', r.match ?? snippets?.get(r.id)?.body ?? '']);
+  // Cada mensaje encontrado de los chats de la página (solo esos: el resto no pasó los filtros de acceso de la lista).
+  const hitRows = rows.flatMap((r) => (snippets?.get(r.id)?.hits ?? []).map((h) => ({ chat: r, hit: h })));
+  const hitTexts = hitRows.map(({ chat, hit }) => ({ accountId: hit.body.includes('@') ? chat.number_id : '', text: hit.body }));
+  const [labels, presences, receiptsOff, named, myFolders, teamFolders, locale, internal, mentioned] = await Promise.all([
+    labelsFor(ids),
+    presenceNames(rows),
+    // Líneas con las confirmaciones de lectura apagadas: solo si hay algún 1:1 cuyo último mensaje salió leído.
+    receiptsOffIds(
+      'lines',
+      rows.filter((r) => r.kind === 'dm' && (r.last_info ?? '').startsWith('out|read|')).map((r) => r.number_id),
+    ),
+    // "@<dígitos>" (teléfono o lid) → "@Nombre" en la vista previa y en el fragmento de la búsqueda, con la libreta de cada número.
+    resolveTextMentions(
+      'lines',
+      [...texts.map((text, i) => ({ accountId: text.includes('@') ? rows[Math.floor(i / 2)].number_id : '', text })), ...hitTexts],
+      { someone: () => someoneWord(ws), self: mentionSelf('lines', ws) },
+    ).catch(() => [...texts, ...hitTexts.map((h) => h.text)]),
+    // En qué carpeta tiene cada chat quien pide (nunca la de otra persona) y en cuál del equipo está.
+    rows.length ? chatFoldersFor(ws, me, ids) : Promise.resolve(new Map<string, string>()),
+    rows.length ? teamFoldersFor(ws, ids) : Promise.resolve(new Map<string, string>()),
+    rows.some(unnamedGroup) ? (query.locale ? Promise.resolve(query.locale) : viewerLocale(me)) : Promise.resolve(undefined),
+    // Chats 1:1 con alguien interno (lib/internal-contacts.ts): una lectura para la página.
+    rows.some((r) => r.kind === 'dm') ? loadInternalSet(ws) : Promise.resolve(EMPTY_INTERNAL_SET),
+    // El "@" de WhatsApp: grupos con un no leído que menciona a la línea o responde a uno de sus mensajes.
+    unreadMentionChats(
+      'lines',
+      rows.filter((r) => r.kind === 'group' && r.unread_count > 0).map((r) => ({ id: r.id, accountId: r.number_id, unread: r.unread_count })),
+    ).catch(() => new Set<string>()),
+  ]);
   // Los vínculos al CRM, solo los que quien mira ve en el CRM (lib/groups-access.ts scopeChatCrmRefs).
   return {
     rows: await scopeChatCrmRefs(query.viewer, rows.map((r, i) => {
       r.last_message_preview = named[i * 2];
       const [dir, st, dur, lastKind, ...rest] = (r.last_info ?? '').split('|');
       const sender = rest.join('|');
-      const match = (r.match ?? snippets?.get(r.id)) ? named[i * 2 + 1] : null;
+      const match = (r.match ?? snippets?.get(r.id)?.body) ? named[i * 2 + 1] : null;
+      const matches = hitRows.flatMap(({ chat, hit }, k): ChatMatch[] =>
+        chat.id === r.id ? [{ id: hit.id, at: hit.at, out: hit.direction === 'out', note: hit.direction === 'note', sender: hit.direction === 'in' && r.kind === 'group' ? hit.sender : '', text: matchExcerpt(named[texts.length + k], q) }] : [],
+      );
       return maskChat(query.viewer, {
         ...toChatDto(r, labels.get(r.id) ?? [], locale),
         folderId: myFolders.get(r.id) ?? null,
@@ -1330,6 +1472,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
         lastKind: lastKind || null,
         ...(presences.has(r.id) ? { presence: presences.get(r.id) } : {}),
         ...(match ? { match: matchExcerpt(match, q) } : {}),
+        ...(matches.length ? { matches } : {}),
         ...(r.hubspot_name ? { hubspotName: r.hubspot_name } : {}),
         ...(r.kind === 'dm' && isInternalHandle(internal, r.phone || r.provider_chat_id) ? { internal: true } : {}),
         ...sameChatFields(r.kind, sameChat.get(chatKey(r)), query.viewer),
@@ -1525,8 +1668,10 @@ export interface ChatPatch {
   properties?: Record<string, unknown>;
   labelIds?: string[];
   flagged?: boolean;
-  /** Silenciar (sin push) o volver a avisar. */
+  /** Silenciar para siempre (sin push) o volver a avisar. */
   muted?: boolean;
+  /** Silenciar hasta esa fecha (8 horas, 1 semana, o MUTE_ALWAYS); null vuelve a avisar. Gana sobre `muted`. */
+  mutedUntil?: string | null;
   /** Archivar o desarchivar (como WhatsApp). Desarchivar cancela el pospuesto. */
   archived?: boolean;
   /** "Mantener archivado": prenderlo archiva el chat; desarchivar lo apaga. */
@@ -1606,7 +1751,11 @@ export async function updateChat(ws: string, id: string, patch: ChatPatch, actor
   if (patch.pinned !== undefined) set('pinned_at', patch.pinned ? row.pinned_at || nowIso() : null);
   if (patch.favorite !== undefined) set('favorite_at', patch.favorite ? row.favorite_at || nowIso() : null);
   if (patch.status) set('status', patch.status);
-  if (patch.muted !== undefined) set('muted_until', patch.muted ? '9999-12-31T00:00:00.000Z' : null);
+  if (patch.mutedUntil !== undefined) {
+    const until = patch.mutedUntil === null ? null : parseMuteUntil(patch.mutedUntil);
+    if (patch.mutedUntil !== null && !until) throw new GroupsError('invalid_input');
+    set('muted_until', until);
+  } else if (patch.muted !== undefined) set('muted_until', patch.muted ? MUTE_ALWAYS : null);
   // "Mantener archivado" implica archivado; desarchivar a mano lo apaga (en el mismo UPDATE: el trigger lo deja pasar).
   if (patch.keepArchived === true) patch = { ...patch, archived: patch.archived ?? true };
   if (patch.keepArchived !== undefined && patch.archived !== false) set('keep_archived', patch.keepArchived ? 1 : 0);
@@ -1764,6 +1913,7 @@ export interface MessageRow {
   edited_at?: string | null;
   deleted_at?: string | null;
   pinned_at?: string | null;
+  pinned_until?: string | null;
   pinned_by?: string | null;
   forwarded?: number;
   translations?: string;
@@ -1811,6 +1961,8 @@ export interface MessageDto {
   /** Borrado para todos (el texto queda para el equipo). */
   deletedAt: string | null;
   pinnedAt: string | null;
+  /** Cuándo vence el pin (null: no vence o no está fijado). */
+  pinnedUntil?: string | null;
   forwarded: boolean;
   translations: MessageTranslations;
   /** Llamadas (author_kind 'call'), eventos ('event') y menciones de notas. */
@@ -1915,7 +2067,9 @@ export function toMessageDto(row: MessageRow & { ticket_id?: string | null; poll
     ticketId: row.ticket_id ?? null,
     editedAt: row.edited_at ?? null,
     deletedAt: row.deleted_at ?? null,
-    pinnedAt: row.pinned_at ?? null,
+    // Un pin vencido (24 horas, 7 o 30 días, como WhatsApp) ya no está fijado.
+    pinnedAt: pinActive(row.pinned_at, row.pinned_until) ? (row.pinned_at ?? null) : null,
+    pinnedUntil: pinActive(row.pinned_at, row.pinned_until) ? (row.pinned_until ?? null) : null,
     forwarded: Boolean(row.forwarded),
     translations: parseJson<MessageTranslations>(row.translations, {}),
     meta,
@@ -2073,8 +2227,11 @@ export function previewOf(body: string, mediaType: string, mediaName = '', meta:
   if (meta.media?.kind === 'voice' || meta.media?.ptt) return '[voice]';
   if (meta.media?.kind === 'sticker') return '[sticker]';
   if (meta.media?.kind === 'video' && meta.media.animated) return '[gif]';
-  if (mediaName.trim()) return mediaName.trim().slice(0, 140);
-  if (mediaType) return `[${mediaKind(mediaType)}]`;
+  // Una foto o un video sin texto: "Foto" / "Video" con su ícono, como WhatsApp e Inbox. El nombre del archivo
+  // ("IMG_2231.jpg") no dice nada; el de un documento o un audio sí.
+  const kind = mediaType ? mediaKind(mediaType) : '';
+  if (mediaName.trim() && kind !== 'image' && kind !== 'video') return mediaName.trim().slice(0, 140);
+  if (mediaType) return `[${kind}]`;
   if (meta.location) return '[location]';
   if (meta.contacts?.length) return '[contact]';
   return '';
@@ -3397,9 +3554,15 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         // Nunca vuelve atrás (read no pasa a delivered).
         const rank: Record<string, number> = { sent: 1, delivered: 2, read: 3, failed: 4 };
         const row = (await getDb()
-          .prepare('SELECT id, status FROM groups_messages WHERE number_id = ? AND provider_message_id = ?')
-          .get(number.id, ev.providerMessageId)) as { id: string; status: string } | undefined;
-        if (row && (rank[ev.status] ?? 0) > (rank[row.status] ?? 0)) {
+          .prepare('SELECT id, status, direction, chat_id, created_at FROM groups_messages WHERE number_id = ? AND provider_message_id = ?')
+          .get(number.id, ev.providerMessageId)) as { id: string; status: string; direction: string; chat_id: string; created_at: string } | undefined;
+        if (row && row.direction === 'in') {
+          // "Leído" de un mensaje recibido: lo leyeron en el teléfono. El chat queda leído hasta ahí (lib/wa-phone-read.ts).
+          if (ev.status === 'read') {
+            const { linesPhoneReadUpTo } = await import('./wa-phone-read');
+            if (!(await linesPhoneReadUpTo(row.chat_id, row.created_at))) res.ignored++;
+          }
+        } else if (row && ackApplies(row.status, ev.status, rank)) {
           // La hora de cada estado queda en meta.ack (Info del mensaje de un 1:1, lib/groups-receipts.ts).
           await getDb()
             .prepare("UPDATE groups_messages SET status = ?, meta = json_set(CASE WHEN json_valid(meta) THEN meta ELSE '{}' END, '$.ack.' || ?, ?) WHERE id = ?")
@@ -3463,6 +3626,11 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         await applyContact(number, ev);
       } else if (ev.type === 'archive') {
         if (!(await applyPhoneArchive(number, ev.chatId, ev.archived))) res.ignored++;
+      } else if (ev.type === 'read') {
+        // Marcado como leído o no leído en el teléfono (lib/wa-phone-read.ts). No crea chats.
+        const chat = await findPhoneChat(number, ev.chatId);
+        const { linesPhoneRead } = await import('./wa-phone-read');
+        if (!chat || chat.hidden_at || !(await linesPhoneRead(chat.id, ev.read))) res.ignored++;
       } else if (ev.type === 'missing') {
         // WhatsApp entregó un mensaje que no se pudo descifrar: hueco en el chat y pedido de historial (lib/wa-history-gaps.ts).
         const chat = await findPhoneChat(number, ev.chatId);
@@ -3474,6 +3642,18 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         const state = ev.state === 'paused' || ev.state === 'unavailable' ? null : ev.state;
         const who = ev.who.slice(0, 30);
         const now = new Date();
+        if (ev.state === 'unavailable' && !who) {
+          // Un 1:1 que se fue: además guarda la hora para "últ. vez", como Inbox (lib/inbox/wa-meta.ts). El mismo aviso
+          // repetido dentro del minuto no se reescribe.
+          const at = now.toISOString();
+          await getDb()
+            .prepare(
+              `UPDATE groups_chats SET presence = NULL, presence_who = '', presence_at = ?, last_seen_at = ?
+               WHERE number_id = ? AND provider_chat_id = ? AND kind = 'dm' AND (presence IS NOT NULL OR last_seen_at IS NULL OR last_seen_at < ?)`,
+            )
+            .run(at, at, number.id, ev.chatId, presenceRefreshCutoff('unavailable', now));
+          continue;
+        }
         await getDb()
           .prepare(`UPDATE groups_chats SET presence = ?, presence_who = ?, presence_at = ? WHERE number_id = ? AND provider_chat_id = ? AND ${PRESENCE_CHANGED_SQL}`)
           .run(state, who, now.toISOString(), number.id, ev.chatId, state, who, presenceRefreshCutoff(state, now));
@@ -3522,7 +3702,7 @@ export async function dedupeLinesBatch(
 
 /** ¿La tanda trae a alguien solo con su lid? Entonces la libreta va antes: el mensaje se guarda con el teléfono si ya se conoce. */
 function needsBookFirst(ev: InboundEvent): boolean {
-  if (ev.type !== 'message') return ev.type === 'contact' || ev.type === 'archive';
+  if (ev.type !== 'message') return ev.type === 'contact' || ev.type === 'archive' || ev.type === 'read';
   const m = ev as { chatId: string; senderPhone?: string; senderLid?: string; chatLid?: string };
   return isLidJid(m.chatId) || Boolean(m.chatLid) || (Boolean(m.senderLid) && !m.senderPhone);
 }
@@ -4423,15 +4603,26 @@ export interface QuickReply {
   id: string;
   shortcut: string;
   body: string;
+  /** Foto, video o documento que sale con el texto (como WhatsApp Business). Se baja por /api/groups/quick-replies/<id>/media. */
+  media?: SavedMedia;
+}
+
+type QuickReplyRow = { id: string; shortcut: string; body: string; media_url: string; media_name: string; media_type: string; media_size: number };
+
+function quickReplyDto(r: QuickReplyRow): QuickReply {
+  const media = mediaOf(r);
+  return { id: r.id, shortcut: r.shortcut, body: r.body, ...(media ? { media } : {}) };
 }
 
 export async function listQuickReplies(ws: string): Promise<QuickReply[]> {
-  return (await getDb()
-    .prepare('SELECT id, shortcut, body FROM groups_quick_replies WHERE user_id = ? ORDER BY shortcut')
-    .all(ws)) as QuickReply[];
+  const rows = (await getDb()
+    .prepare('SELECT id, shortcut, body, media_url, media_name, media_type, media_size FROM groups_quick_replies WHERE user_id = ? ORDER BY shortcut')
+    .all(ws)) as unknown as QuickReplyRow[];
+  return rows.map(quickReplyDto);
 }
 
-function cleanQuickReply(input: { shortcut?: string; body?: string }): { shortcut: string; body: string } {
+/** Con archivo el texto puede quedar vacío (sale solo el archivo, como en WhatsApp Business). */
+function cleanQuickReply(input: { shortcut?: string; body?: string }, hasMedia = false): { shortcut: string; body: string } {
   const shortcut = String(input.shortcut ?? '')
     .trim()
     .replace(/^\//, '')
@@ -4440,12 +4631,19 @@ function cleanQuickReply(input: { shortcut?: string; body?: string }): { shortcu
     .slice(0, 30);
   const body = String(input.body ?? '').trim().slice(0, 4000);
   if (!shortcut) throw new GroupsError('invalid_shortcut');
-  if (!body) throw new GroupsError('empty_message');
+  if (!body && !hasMedia) throw new GroupsError('empty_message');
   return { shortcut, body };
 }
 
-export async function createQuickReply(ws: string, input: { shortcut?: string; body?: string }): Promise<QuickReply> {
-  const { shortcut, body } = cleanQuickReply(input);
+async function quickReplyRow(ws: string, id: string): Promise<QuickReplyRow | null> {
+  return ((await getDb()
+    .prepare('SELECT id, shortcut, body, media_url, media_name, media_type, media_size FROM groups_quick_replies WHERE id = ? AND user_id = ?')
+    .get(id, ws)) ?? null) as QuickReplyRow | null;
+}
+
+/** `withMedia`: enseguida se le pone un archivo (el texto puede ir vacío). */
+export async function createQuickReply(ws: string, input: { shortcut?: string; body?: string }, withMedia = false): Promise<QuickReply> {
+  const { shortcut, body } = cleanQuickReply(input, withMedia);
   const id = newId();
   const r = await getDb()
     .prepare('INSERT OR IGNORE INTO groups_quick_replies (id, user_id, shortcut, body, created_at) VALUES (?, ?, ?, ?, ?)')
@@ -4454,8 +4652,11 @@ export async function createQuickReply(ws: string, input: { shortcut?: string; b
   return { id, shortcut, body };
 }
 
-export async function updateQuickReply(ws: string, id: string, input: { shortcut?: string; body?: string }): Promise<QuickReply> {
-  const { shortcut, body } = cleanQuickReply(input);
+/** `media`: qué pasa enseguida con su archivo (para saber si el texto puede quedar vacío). */
+export async function updateQuickReply(ws: string, id: string, input: { shortcut?: string; body?: string }, media: 'keep' | 'set' | 'remove' = 'keep'): Promise<QuickReply> {
+  const before = await quickReplyRow(ws, id);
+  if (!before) throw new GroupsError('not_found', 404);
+  const { shortcut, body } = cleanQuickReply(input, media === 'set' || (media === 'keep' && !!before.media_url));
   try {
     const r = await getDb().prepare('UPDATE groups_quick_replies SET shortcut = ?, body = ? WHERE id = ? AND user_id = ?').run(shortcut, body, id, ws);
     if (r.changes === 0) throw new GroupsError('not_found', 404);
@@ -4463,11 +4664,40 @@ export async function updateQuickReply(ws: string, id: string, input: { shortcut
     if (err instanceof GroupsError) throw err;
     throw new GroupsError('duplicate_shortcut', 409);
   }
-  return { id, shortcut, body };
+  return quickReplyDto({ ...before, shortcut, body });
 }
 
 export async function deleteQuickReply(ws: string, id: string): Promise<boolean> {
-  return (await getDb().prepare('DELETE FROM groups_quick_replies WHERE id = ? AND user_id = ?').run(id, ws)).changes > 0;
+  const before = await quickReplyRow(ws, id);
+  const gone = (await getDb().prepare('DELETE FROM groups_quick_replies WHERE id = ? AND user_id = ?').run(id, ws)).changes > 0;
+  if (gone && before?.media_url) await deleteOwnedUploads({ workspaceId: ws }, [before.media_url], { app: 'groups' }).catch(() => undefined);
+  return gone;
+}
+
+/**
+ * Pone (o cambia) el archivo de una respuesta rápida; el anterior se borra. Con `file` null lo saca (si el texto está
+ * vacío, no: la respuesta quedaría sin nada).
+ */
+export async function setQuickReplyMedia(ws: string, id: string, file: File | null): Promise<QuickReply> {
+  const before = await quickReplyRow(ws, id);
+  if (!before) throw new GroupsError('not_found', 404);
+  if (!file && !before.body.trim()) throw new GroupsError('empty_message');
+  const stored = file ? await storeSavedMedia(file, { app: 'groups', access: 'workspace', workspaceId: ws }) : null;
+  const r = await getDb()
+    .prepare('UPDATE groups_quick_replies SET media_url = ?, media_name = ?, media_type = ?, media_size = ? WHERE id = ? AND user_id = ? AND media_url = ?')
+    .run(stored?.url ?? '', stored?.name ?? '', stored?.type ?? '', stored?.size ?? 0, id, ws, before.media_url);
+  if (r.changes === 0) {
+    // Otro cambio entró antes: lo nuevo no queda colgado.
+    if (stored) await deleteOwnedUploads({ workspaceId: ws }, [stored.url], { app: 'groups' }).catch(() => undefined);
+    throw new GroupsError('conflict', 409);
+  }
+  if (before.media_url) await deleteOwnedUploads({ workspaceId: ws }, [before.media_url], { app: 'groups' }).catch(() => undefined);
+  return quickReplyDto({ ...before, media_url: stored?.url ?? '', media_name: stored?.name ?? '', media_type: stored?.type ?? '', media_size: stored?.size ?? 0 });
+}
+
+/** La URL guardada del archivo de una respuesta rápida del workspace (la ruta lo sirve). */
+export async function quickReplyMediaUrl(ws: string, id: string): Promise<string | null> {
+  return (await quickReplyRow(ws, id))?.media_url || null;
 }
 
 // ======================================================================

@@ -88,7 +88,7 @@ export interface AuditQuery {
   to?: string | null;
   limit?: number;
   offset?: number;
-  /** Quién mira: los issues y comentarios de equipos privados que no ve no aparecen. */
+  /** Quién mira: nada de un team privado al que no entra aparece (issues, comentarios ni lo del team mismo). */
   viewerId?: string;
 }
 
@@ -147,10 +147,29 @@ export async function listAudit(workspaceId: string, query: AuditQuery = {}): Pr
     args.push(like, like);
   }
   if (query.viewerId) {
+    // Nada de un team privado se le muestra a quien no entra, admin o no: ni sus issues y comentarios, ni lo
+    // del team mismo (creado, renombrado, quién entró o salió, su visibilidad).
     const v = trackVisibleSql('vp', query.viewerId);
-    where.push(`(a.entity_type NOT IN ('issue', 'comment') OR a.project_id IS NULL
-      OR EXISTS (SELECT 1 FROM track_projects vp WHERE vp.id = a.project_id AND ${v.sql}))`);
+    // El team de la fila: project_id, o el propio team en las filas de tipo "project" (el borrado no lleva project_id).
+    const team = "COALESCE(a.project_id, CASE WHEN a.entity_type = 'project' THEN a.entity_id END)";
+    // Teams ya borrados que eran privados al borrarse (lo anota lib/track-events): sus filas quedan solo para quien las hizo.
+    const gonePrivate = (
+      (await getDb()
+        .prepare(
+          `SELECT DISTINCT entity_id AS id FROM track_audit_log
+           WHERE workspace_id = ? AND action = 'project.deleted' AND entity_id IS NOT NULL AND json_extract(data, '$.private') = 1
+           LIMIT 500`,
+        )
+        .all(workspaceId)) as Array<{ id: string }>
+    ).map((r) => r.id);
+    const goneSql = gonePrivate.length ? `AND (a.actor_id = ? OR ${team} NOT IN (${gonePrivate.map(() => '?').join(', ')}))` : '';
+    where.push(`(${team} IS NULL
+      OR EXISTS (SELECT 1 FROM track_projects vp WHERE vp.id = ${team} AND ${v.sql})
+      OR (a.entity_type NOT IN ('issue', 'comment')
+        AND NOT EXISTS (SELECT 1 FROM track_projects gone WHERE gone.id = ${team})
+        ${goneSql}))`);
     args.push(...v.args);
+    if (gonePrivate.length) args.push(query.viewerId, ...gonePrivate);
   }
   const whereSql = where.join(' AND ');
   const limit = Math.min(Math.max(query.limit ?? 50, 1), 5000);

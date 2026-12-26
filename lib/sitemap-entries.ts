@@ -62,8 +62,8 @@ function entry(path: string, locale: string, priority: number, freq: Freq, lastm
 }
 
 /**
- * El board público y su roadmap. En zerosoft.ai su canonical es el subdominio
- * (feedback.zerosoft.ai): el sitemap lista esa URL; sin subdominio, la del sitio.
+ * El board público y su roadmap. Con FEEDBACK_HOST su canonical es el
+ * subdominio y el sitemap lista esa URL; sin él, la del sitio.
  */
 function boardEntries(locale: string): MetadataRoute.Sitemap {
   return (['', '/roadmap'] as const).map((path) => {

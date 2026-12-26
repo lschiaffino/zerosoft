@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
@@ -27,6 +27,7 @@ import { ApiError, apiErrorText, api, notifyChanged, runQuery } from './client';
 import { EventInput, FilterList, cleanFilters, useProjectMeta, type ProjectMeta } from './Filters';
 import InsightResultView from './InsightResultView';
 import NameDialog from './NameDialog';
+import { InsightDashboardLinks, InsightDashboardsDialog, type InsightDashboardRef } from './InsightDashboards';
 import { DateRangePicker } from './RangeSelect';
 
 const DEFAULTS: { trends: TrendsQuery; funnel: FunnelQuery; retention: RetentionQuery; paths: PathsQuery; sql: SqlQuery; stickiness: StickinessQuery; lifecycle: LifecycleQuery } = {
@@ -94,20 +95,55 @@ function clean(q: InsightQuery): InsightQuery {
   }
 }
 
-function CohortSelect({ value, onChange, cohorts }: { value: string | null | undefined; onChange: (v: string | null) => void; cohorts: Array<{ id: string; name: string }> }) {
+function CohortSelect({
+  value,
+  negate,
+  onChange,
+  cohorts,
+}: {
+  value: string | null | undefined;
+  negate?: boolean | null;
+  onChange: (v: { cohortId: string | null; cohortNegate: boolean }) => void;
+  cohorts: Array<{ id: string; name: string }>;
+}) {
   const t = useTranslations('analytics.editor');
+  const not = Boolean(value && negate);
+  const labelId = useId();
   return (
-    <label className="ui-field an-inline-field">
-      <span className="label">{t('cohort')}</span>
-      <select className="select" value={value ?? ''} disabled={!cohorts.length} onChange={(e) => onChange(e.target.value || null)}>
-        <option value="">{cohorts.length ? t('everyone') : t('noCohorts')}</option>
-        {cohorts.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="ui-field an-inline-field">
+      <span className="label" id={labelId}>
+        {t('cohort')}
+      </span>
+      <div className="an-cohort-row">
+        {value && (
+          <select
+            className="select an-cohort-op"
+            data-testid="an-cohort-op"
+            aria-label={t('cohortOperator')}
+            value={not ? 'not_in' : 'in'}
+            onChange={(e) => onChange({ cohortId: value, cohortNegate: e.target.value === 'not_in' })}
+          >
+            <option value="in">{t('cohortIn')}</option>
+            <option value="not_in">{t('cohortNotIn')}</option>
+          </select>
+        )}
+        <select
+          className="select"
+          data-testid="an-cohort"
+          aria-labelledby={labelId}
+          value={value ?? ''}
+          disabled={!cohorts.length}
+          onChange={(e) => onChange({ cohortId: e.target.value || null, cohortNegate: e.target.value ? not : false })}
+        >
+          <option value="">{cohorts.length ? t('everyone') : t('noCohorts')}</option>
+          {cohorts.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
   );
 }
 
@@ -332,7 +368,7 @@ function TrendsForm({ q, set, meta, cohorts, internal }: { q: TrendsQuery; set: 
       <details className="an-more">
         <summary>{t('globalFilters')}</summary>
         <FilterList filters={q.filters} onChange={(filters) => set({ ...q, filters })} meta={meta} />
-        <CohortSelect value={q.cohortId} onChange={(cohortId) => set({ ...q, cohortId })} cohorts={cohorts} />
+        <CohortSelect value={q.cohortId} negate={q.cohortNegate} onChange={(c) => set({ ...q, ...c })} cohorts={cohorts} />
       </details>
       <InternalToggle value={Boolean(q.excludeInternal)} onChange={(excludeInternal) => set({ ...q, excludeInternal })} available={internal} />
     </div>
@@ -665,7 +701,7 @@ function FunnelForm({ q, set, meta, cohorts, internal }: { q: FunnelQuery; set: 
       <details className="an-more">
         <summary>{t('globalFilters')}</summary>
         <FilterList filters={q.filters} onChange={(filters) => set({ ...q, filters })} meta={meta} />
-        <CohortSelect value={q.cohortId} onChange={(cohortId) => set({ ...q, cohortId })} cohorts={cohorts} />
+        <CohortSelect value={q.cohortId} negate={q.cohortNegate} onChange={(c) => set({ ...q, ...c })} cohorts={cohorts} />
       </details>
       <InternalToggle value={Boolean(q.excludeInternal)} onChange={(excludeInternal) => set({ ...q, excludeInternal })} available={internal} />
     </div>
@@ -790,7 +826,7 @@ function RetentionForm({ q, set, meta, cohorts, internal }: { q: RetentionQuery;
       <details className="an-more">
         <summary>{t('globalFilters')}</summary>
         <FilterList filters={q.filters} onChange={(filters) => set({ ...q, filters })} meta={meta} />
-        <CohortSelect value={q.cohortId} onChange={(cohortId) => set({ ...q, cohortId })} cohorts={cohorts} />
+        <CohortSelect value={q.cohortId} negate={q.cohortNegate} onChange={(c) => set({ ...q, ...c })} cohorts={cohorts} />
       </details>
       <InternalToggle value={Boolean(q.excludeInternal)} onChange={(excludeInternal) => set({ ...q, excludeInternal })} available={internal} />
     </div>
@@ -839,7 +875,7 @@ function StickinessForm({ q, set, meta, cohorts, internal }: { q: StickinessQuer
       <details className="an-more">
         <summary>{t('globalFilters')}</summary>
         <FilterList filters={q.filters} onChange={(filters) => set({ ...q, filters })} meta={meta} />
-        <CohortSelect value={q.cohortId} onChange={(cohortId) => set({ ...q, cohortId })} cohorts={cohorts} />
+        <CohortSelect value={q.cohortId} negate={q.cohortNegate} onChange={(c) => set({ ...q, ...c })} cohorts={cohorts} />
       </details>
       <InternalToggle value={Boolean(q.excludeInternal)} onChange={(excludeInternal) => set({ ...q, excludeInternal })} available={internal} />
     </div>
@@ -870,7 +906,7 @@ function LifecycleForm({ q, set, meta, cohorts, internal }: { q: LifecycleQuery;
       <details className="an-more">
         <summary>{t('globalFilters')}</summary>
         <FilterList filters={q.filters} onChange={(filters) => set({ ...q, filters })} meta={meta} />
-        <CohortSelect value={q.cohortId} onChange={(cohortId) => set({ ...q, cohortId })} cohorts={cohorts} />
+        <CohortSelect value={q.cohortId} negate={q.cohortNegate} onChange={(c) => set({ ...q, ...c })} cohorts={cohorts} />
       </details>
       <InternalToggle value={Boolean(q.excludeInternal)} onChange={(excludeInternal) => set({ ...q, excludeInternal })} available={internal} />
     </div>
@@ -1058,6 +1094,9 @@ export default function InsightEditor({
   });
   const [sharing, setSharing] = useState(false);
   const [subscribing, setSubscribing] = useState(false);
+  const [dashList, setDashList] = useState<InsightDashboardRef[]>(dashboards);
+  const [pickingDashboards, setPickingDashboards] = useState(false);
+  const onDashboards = insight ? dashList.filter((d) => d.insightIds.includes(insight.id)).length : 0;
   const [kind, setKind] = useState<InsightKind>(insight?.kind ?? initialQuery?.kind ?? initialKind ?? 'trends');
   const [result, setResult] = useState<InsightResult | null>(null);
   const [running, setRunning] = useState(false);
@@ -1156,20 +1195,6 @@ export default function InsightEditor({
     }
   };
 
-  const addToDashboard = async (dashboardId: string) => {
-    if (!insight) return;
-    const d = dashboards.find((x) => x.id === dashboardId);
-    if (!d) return;
-    try {
-      await api(`/api/analytics/dashboards/${d.id}`, { method: 'PATCH', body: { insightIds: [...d.insightIds.filter((x) => x !== insight.id), insight.id] } });
-      setSaved(t('addedTo', { name: d.name }));
-      notifyChanged();
-      router.refresh();
-    } catch {
-      setError(tc('error'));
-    }
-  };
-
   return (
     <div className="app-page ui-page an-page an-editor">
       <PageHeader
@@ -1216,23 +1241,9 @@ export default function InsightEditor({
               </button>
             )}
             {insight && (
-              <select
-                className="select an-header-select"
-                aria-label={t('addToDashboard')}
-                value=""
-                disabled={!dashboards.length}
-                title={dashboards.length ? undefined : t('noDashboards')}
-                onChange={(e) => {
-                  if (e.target.value) void addToDashboard(e.target.value);
-                }}
-              >
-                <option value="">{dashboards.length ? t('addToDashboard') : t('noDashboards')}</option>
-                {dashboards.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
+              <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setPickingDashboards(true)} data-testid="an-insight-dashboards">
+                {onDashboards ? t('dashboards.buttonCount', { count: onDashboards }) : t('dashboards.button')}
+              </button>
             )}
             <button type="button" className="btn btn-primary" disabled={saving} onClick={() => (insight ? void save() : setAskName(true))}>
               {insight ? t('save') : t('saveAs')}
@@ -1325,9 +1336,7 @@ export default function InsightEditor({
           {!running && !result && !error && kind === 'sql' && <p className="an-muted">{t('runHint')}</p>}
           {insight && (
             <p className="an-muted an-small" data-png-skip="">
-              <Link href="/app/pulse/dashboards" className="an-link">
-                {t('dashboardsLink')}
-              </Link>
+              <InsightDashboardLinks insightId={insight.id} dashboards={dashList} />
             </p>
           )}
         </section>
@@ -1336,9 +1345,23 @@ export default function InsightEditor({
       {insight && insight.kind === 'trends' && result?.kind === 'trends' && (
         <AlertsPanel projectId={projectId} insightId={insight.id} insightName={insight.name} seriesLabels={result.series.map((s) => s.label)} />
       )}
-      {insight && insight.kind !== 'trends' && <p className="an-note">{t('alertsTrendsOnly')}</p>}
+      {insight && insight.kind === 'funnel' && <AlertsPanel projectId={projectId} insightId={insight.id} insightName={insight.name} seriesLabels={[]} kind="funnel" />}
+      {insight && insight.kind !== 'trends' && insight.kind !== 'funnel' && <p className="an-note">{t('alertsTrendsOnly')}</p>}
       {insight && (
         <SubscribeDialog open={subscribing} onClose={() => setSubscribing(false)} projectId={projectId} insights={[{ id: insight.id, name: insight.name }]} dashboards={[]} target={{ insightId: insight.id }} />
+      )}
+      {insight && (
+        <InsightDashboardsDialog
+          open={pickingDashboards}
+          onClose={() => {
+            setPickingDashboards(false);
+            router.refresh();
+          }}
+          projectId={projectId}
+          insightId={insight.id}
+          dashboards={dashList}
+          onChange={setDashList}
+        />
       )}
       {insight && <ShareDialog open={sharing} onClose={() => setSharing(false)} projectId={projectId} target={{ insightId: insight.id }} />}
       <NameDialog

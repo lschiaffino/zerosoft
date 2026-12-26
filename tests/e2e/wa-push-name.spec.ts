@@ -45,7 +45,7 @@ async function saveContact(app: 'lines' | 'inbox', accountId: string, userId: st
 
 async function checkSenders(page: Page, context: import('@playwright/test').BrowserContext, baseURL: string, unsaved: { body: string; name: string }, saved: { body: string; name: string; sentAs: string }) {
   // El chat abierto tiene su dirección: cada pasada (tema y ancho) la vuelve a abrir con la cookie del tema.
-  await expect(page.locator('.gr-msg', { hasText: unsaved.body })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.gr-msg:visible', { hasText: unsaved.body })).toBeVisible({ timeout: 30_000 });
   const url = page.url();
   for (const theme of ['light', 'dark'] as const) {
     await context.addCookies([{ name: 'zs_theme', value: theme, url: baseURL }]);
@@ -54,10 +54,12 @@ async function checkSenders(page: Page, context: import('@playwright/test').Brow
       // Desde una página en blanco: la app no tiene una navegación propia en curso que corte la nueva.
       await page.goto('about:blank');
       await page.goto(url);
-      const a = page.locator('.gr-msg', { hasText: unsaved.body });
+      // :visible: recién cargada la página, React puede dejar un instante la copia del chat que llegó por
+      // streaming (<div hidden id="S:n">) junto al chat ya renderizado; el locator estricto veía dos.
+      const a = page.locator('.gr-msg:visible', { hasText: unsaved.body });
       await expect(a.getByTestId('wa-push-mark')).toBeVisible({ timeout: 30_000 });
       await expect(a.getByTestId('wa-sender-name')).toHaveText(unsaved.name);
-      const b = page.locator('.gr-msg', { hasText: saved.body });
+      const b = page.locator('.gr-msg:visible', { hasText: saved.body });
       await expect(b.getByTestId('wa-sender-name')).toHaveText(saved.name);
       await expect(b.getByTestId('wa-push-mark')).toHaveCount(0);
       await expect(b).not.toContainText(saved.sentAs);

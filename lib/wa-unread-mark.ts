@@ -30,3 +30,16 @@ export function unseenAfter<M extends { id: string }>(messages: readonly M[], la
   for (; i >= 0 && messages[i].id !== lastSeenId; i--) if (incoming(messages[i])) n++;
   return i < 0 ? 0 : n;
 }
+
+/**
+ * El separador que se muestra: se va cuando hay un mensaje propio después del primero sin leer. Al responder ya los
+ * leíste, como en WhatsApp (antes quedaba hasta salir del chat). Vale para lo que se manda desde acá (también una
+ * nota de voz o un sticker) y para lo que se responde desde el teléfono con el chat abierto.
+ */
+export function unreadMarkShown<M extends { id: string }>(mark: UnreadMark | null, messages: readonly M[], own: (m: M) => boolean): UnreadMark | null {
+  if (!mark) return null;
+  const at = messages.findIndex((m) => m.id === mark.id);
+  if (at < 0) return mark;
+  for (let i = at; i < messages.length; i++) if (own(messages[i])) return null;
+  return mark;
+}

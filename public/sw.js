@@ -1006,9 +1006,12 @@ self.addEventListener('fetch', (event) => {
     // (?_rsc=) no se cachean: si fallan, Next hace una navegación completa.
     // Archivos (videos, PDFs) y pedidos con Range quedan afuera: una respuesta
     // parcial (206) no se puede guardar en la caché y el video no cargaba.
+    // Los exports (/api/crm/export y los de tickets y reuniones, .../export)
+    // tampoco: son descargas con datos de toda una vista, no lecturas para offline.
     if (
       url.pathname.startsWith('/api/crm/') &&
       !/^\/api\/crm\/(export|voice|extension)(\/|$)/.test(url.pathname) &&
+      !/\/export$/.test(url.pathname) &&
       !/\/file$/.test(url.pathname) &&
       !request.headers.has('range')
     ) {

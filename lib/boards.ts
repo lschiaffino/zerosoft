@@ -15,6 +15,7 @@ import { boardFileUrls, copyBoardFiles, deleteOrphanUploads, externalizeSceneFil
 import { getSnapshot, maybeSnapshot } from './board-history';
 import { boardVisibleSql, normalizeAccessMode, type BoardViewer } from './board-access';
 import { sanitizeElements } from './board-import';
+import { schematicThumbnail } from './board-templates';
 import { markEdit } from './edit-marks';
 
 const nowIso = () => new Date().toISOString();
@@ -168,7 +169,8 @@ export async function createBoard(
       name.trim().slice(0, 120) || 'Untitled board',
       json,
       sceneBytes(json),
-      cleanThumbnail(opts.thumbnail),
+      // Sin miniatura del cliente, una esquemática: la lista no muestra la placa vacía hasta que alguien la abra.
+      cleanThumbnail(opts.thumbnail ?? (opts.scene ? schematicThumbnail(opts.scene) : null)),
       opts.folderId ?? null,
       sceneSearchText(opts.scene?.elements ?? []),
       now,

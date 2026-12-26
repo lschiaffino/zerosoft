@@ -124,7 +124,10 @@
     "document_changed": "The stored document does not match the one that was sent. Nothing was signed; contact support.",
     "bulk_daily_cap": "Bulk send is limited to 1,000 envelopes a day per workspace.",
     "csv_role_incomplete": "A role in the CSV has a name column without an email column, or the other way round.",
-    "image_too_large": "The image is too large. Use one up to 10,000 pixels per side (a PNG up to 16 megapixels) or export it as a PDF."
+    "image_too_large": "The image is too large. Use one up to 10,000 pixels per side (a PNG up to 16 megapixels) or export it as a PDF.",
+    "outbound_cap": "This workspace reached today's limit of emails to people outside it, so nothing was sent. New workspaces have a lower limit in their first days. Try again tomorrow.",
+    "outbound_paused": "Email from this workspace to people outside it is paused for review. Contact support.",
+    "bulk_new_workspace": "Bulk send isn't available in a new workspace's first days. Send envelopes one by one until then."
   },
   "new": {
     "title": "New envelope",

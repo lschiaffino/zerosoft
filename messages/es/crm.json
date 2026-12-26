@@ -26,7 +26,9 @@
     "videos": "Videos",
     "crmSettings": "Ajustes del CRM",
     "analytics": "Analítica",
-    "meetings": "Reuniones"
+    "meetings": "Reuniones",
+    "workspace": "Espacio de ventas",
+    "calls": "Llamadas"
   },
   "switcher": {
     "product": "Producto",
@@ -777,7 +779,7 @@
     "back": "← Todas las listas",
     "created": "Creada",
     "emptyMembers": "Sin miembros todavía.",
-    "deleteConfirm": "¿Eliminar esta lista? Los contactos se conservan.",
+    "deleteConfirm": "¿Eliminar esta lista? Los registros se conservan.",
     "folderUi": {
       "folders": "Carpetas",
       "allLists": "Todas las listas",
@@ -831,7 +833,25 @@
       "folderDeletedIn": "Carpeta borrada. Sus listas y subcarpetas están en {parent}.",
       "folderDeletedTree": "Carpeta borrada. Sus listas están en Listas sin carpeta y sus subcarpetas, en el primer nivel.",
       "selectAllShort": "{count, plural, one {Seleccionar la lista} other {Seleccionar las # listas}}"
-    }
+    },
+    "object": "Objeto",
+    "objects": {
+      "contacts": "Contactos",
+      "companies": "Empresas",
+      "deals": "Deals",
+      "tickets": "Tickets",
+      "leads": "Leads"
+    },
+    "addCompanies": "Agregar empresas",
+    "addDeals": "Agregar deals",
+    "addTickets": "Agregar tickets",
+    "addLeads": "Agregar leads",
+    "company": "Empresa",
+    "pipeline": "Pipeline",
+    "staticEmptyCompanies": "Buscá empresas arriba para agregarlas.",
+    "staticEmptyDeals": "Buscá deals arriba para agregarlos.",
+    "staticEmptyTickets": "Buscá tickets arriba para agregarlos.",
+    "staticEmptyLeads": "Buscá leads arriba para agregarlos."
   },
   "workflows": {
     "title": "Workflows",
@@ -861,7 +881,11 @@
       "score_changed": "Cambió el lead score",
       "company_created": "Empresa creada",
       "company_updated": "Empresa actualizada",
-      "criteria_met": "El registro cumple los criterios"
+      "criteria_met": "El registro cumple los criterios",
+      "ticket_created": "Ticket creado",
+      "ticket_updated": "Propiedad del ticket cambiada",
+      "ticket_stage_changed": "Etapa del ticket cambiada",
+      "ticket_closed": "Ticket cerrado"
     },
     "actionTypes": {
       "send_email": "Enviar email",
@@ -873,12 +897,15 @@
       "notify_user": "Notificar usuario",
       "enroll_in_sequence": "Inscribir en secuencia",
       "run_flow": "Ejecutar un Flow",
-      "branch": "Si / si no",
+      "branch": "Rama (si/si no o varias)",
       "ai_step": "Paso de IA",
       "delay": "Esperar",
       "rotate_owner": "Rotar owner",
       "create_deal": "Crear un deal",
-      "remove_from_list": "Quitar de una lista"
+      "create_ticket": "Crear un ticket",
+      "create_record": "Crear un registro",
+      "remove_from_list": "Quitar de una lista",
+      "copy_property": "Copiar valor de propiedad"
     },
     "addTrigger": "Agregar disparador",
     "addAction": "Agregar acción",
@@ -927,7 +954,9 @@
       "yes": "Si sí",
       "no": "Si no",
       "met": "Si pasó",
-      "timedOut": "Si se venció el tiempo"
+      "timedOut": "Si se venció el tiempo",
+      "path": "En la rama {n} ({rule})",
+      "none": "Ninguna se cumplió"
     },
     "trigger": "Trigger",
     "subtitle": "Cuando pasa algo en el CRM, hacé lo que harías a mano: crear tareas, avisar, mandar emails.",
@@ -950,7 +979,8 @@
       "email": "Email y reuniones",
       "other": "Otros",
       "companies": "Empresas",
-      "criteria": "Criterios"
+      "criteria": "Criterios",
+      "tickets": "Tickets"
     },
     "templates": {
       "copy": {
@@ -985,7 +1015,8 @@
       "save": "No se pudo guardar. Probá de nuevo.",
       "required": "Completá este campo.",
       "fields": "Completá los campos marcados en las acciones.",
-      "criteria": "Agregá al menos un criterio con una propiedad."
+      "criteria": "Agregá al menos un criterio con una propiedad.",
+      "filterList": "Elegí la lista de cada filtro de pertenencia a una lista."
     },
     "saving": "Guardando…",
     "saved": "Cambios guardados",
@@ -1017,13 +1048,14 @@
     "entities": {
       "contact": "Contacto",
       "company": "Empresa",
-      "deal": "Deal"
+      "deal": "Deal",
+      "ticket": "Ticket"
     },
     "toContact": "El contacto del registro",
     "toOther": "Otra dirección",
     "toAddress": "Dirección",
     "toAddressHint": "Un email fijo o una variable con un email del contacto.",
-    "variablesHint": "Acepta variables del contacto, la empresa y el deal.",
+    "variablesHint": "Acepta variables del contacto, la empresa y el deal, y en los workflows de tickets las del ticket: ticket.name, ticket.priority, ticket.source y ticket.custom.clave, entre llaves dobles.",
     "taskTitle": "Título de la tarea",
     "owner": "Responsable",
     "ownerDefault": "El dueño del registro",
@@ -1078,7 +1110,17 @@
       "filtersHint": "Un registro se inscribe solo si cumple todos los filtros.",
       "addFilter": "Agregar filtro",
       "remove": "Quitar",
-      "removeFilter": "Quitar el filtro {n}"
+      "removeFilter": "Quitar el filtro {n}",
+      "group": "Grupo {n}",
+      "or": "o",
+      "addGroup": "Agregar grupo O",
+      "groupsHint": "Un registro se inscribe cuando cumple todos los filtros de al menos un grupo.",
+      "kind": "Filtrar por",
+      "kindProperty": "Propiedad",
+      "kindList": "Pertenencia a una lista",
+      "isMember": "es miembro de",
+      "isNotMember": "no es miembro de",
+      "listUnavailable": "Lista no disponible"
     },
     "notify": {
       "recipients": "Avisar a",
@@ -1098,7 +1140,7 @@
         "hours": "Horas",
         "days": "Días"
       },
-      "hint": "Las acciones siguientes corren después de esta espera, de hasta 30 días. Apagar el workflow pausa los registros que esperan, y siguen cuando se vuelve a prender.",
+      "hint": "Las acciones siguientes corren después de esta espera, de hasta 365 días. Apagar el workflow pausa los registros que esperan, y siguen cuando se vuelve a prender.",
       "summary": {
         "minutes": "{n, plural, one {# minuto} other {# minutos}}",
         "hours": "{n, plural, one {# hora} other {# horas}}",
@@ -1156,12 +1198,16 @@
         "deal_stage_changed": "El deal cambia de etapa",
         "deal_won": "El deal se gana",
         "deal_lost": "El deal se pierde",
-        "quote_accepted": "Se acepta una cotización"
+        "quote_accepted": "Se acepta una cotización",
+        "list_joined": "Entra en una lista"
       },
       "eventField": "Propiedad (opcional)",
       "eventFieldHint": "Dejala vacía para cualquier propiedad.",
       "timeout": "Dejar de esperar después de",
-      "eventHint": "Las acciones de abajo pueden correr solo si pasó o solo si se venció el tiempo. El evento tiene que pasar en el registro inscripto o en su contacto, empresa o deal. Hasta 30 días."
+      "eventHint": "Las acciones de abajo pueden correr solo si pasó o solo si se venció el tiempo. El evento tiene que pasar en el registro inscripto o en su contacto, empresa o deal. Hasta 365 días.",
+      "listGroup": "Listas",
+      "listHint": "Espera hasta que el registro esté en la lista elegida; si ya está, el workflow sigue enseguida. Una lista de contactos, empresas o deals: el registro inscripto o su relacionado de ese objeto. Las acciones de abajo pueden correr solo si entró o solo si se venció el tiempo. Hasta 365 días.",
+      "tooLong": "Hasta {days} días; va a esperar {days}."
     },
     "rotate": {
       "eventRecord": "El registro inscripto",
@@ -1176,6 +1222,37 @@
       "amount": "Monto",
       "hint": "El deal queda asociado al contacto y a la empresa del registro inscripto, con el owner del registro."
     },
+    "createTicket": {
+      "name": "Nombre del ticket",
+      "firstStage": "Primera etapa abierta",
+      "priority": "Prioridad",
+      "noPriority": "Sin prioridad",
+      "hint": "El ticket queda asociado al contacto, la empresa y el deal del registro inscripto, y toma el owner del registro."
+    },
+    "createRecord": {
+      "object": "Objeto",
+      "customObject": "Objeto propio",
+      "objects": {
+        "contact": "Contacto",
+        "company": "Empresa",
+        "lead": "Lead",
+        "custom": "Registro de un objeto propio"
+      },
+      "email": "Email",
+      "firstName": "Nombre",
+      "lastName": "Apellido",
+      "companyName": "Nombre de la empresa",
+      "domain": "Dominio",
+      "leadName": "Nombre del lead",
+      "leadNameHint": "Opcional. Vacío, el lead toma el nombre del contacto o de la empresa. Acepta variables de contacto, empresa y deal.",
+      "recordName": "Nombre del registro",
+      "hints": {
+        "contact": "El contacto queda asociado a la empresa del registro inscripto (y a su deal, si el registro es un deal) y toma el owner del registro. Si otro contacto ya tiene ese email, no se crea nada y el registro por acción lo muestra.",
+        "company": "La empresa queda asociada al contacto o al deal inscripto y toma el owner del registro.",
+        "lead": "El lead va a la primera etapa abierta de leads, asociado al contacto y a la empresa del registro inscripto, con el owner del registro.",
+        "custom": "El registro queda asociado al contacto, la empresa y el deal del registro inscripto y toma el owner del registro."
+      }
+    },
     "webhookSecret": "Secreto de firma",
     "webhookSecretHint": "Cada pedido lleva la cabecera zerosoft-signature con la hora del envío (t) y un HMAC-SHA256 de la hora, un punto y el cuerpo, hecho con este secreto (v1). Solo lo ven owners y admins.",
     "webhookSignedHint": "Los pedidos van firmados con la cabecera zerosoft-signature. Nunca salen los campos que alguien del workspace tiene ocultos.",
@@ -1187,11 +1264,12 @@
     "criteria": {
       "title": "Criterios de inscripción",
       "entity": "Registros",
-      "hint": "Un registro se inscribe cuando cumple todos los criterios de abajo. Se revisa cada vez que el registro se crea o cambia una de sus propiedades.",
+      "hint": "Un registro se inscribe cuando cumple todos los criterios de abajo. Se revisa cada vez que el registro se crea, cambia una de sus propiedades o entra o sale de una lista estática.",
       "none": "Agregá al menos un criterio. Se inscriben los registros que cumplen todos.",
       "filtersHint": "Un registro se inscribe cuando cumple todos los criterios.",
       "add": "Agregar criterio",
-      "reenrollOn": "Un registro se vuelve a inscribir cuando cambia una propiedad de los criterios y los vuelve a cumplir, hasta 10 veces por día, y nunca mientras sigue en este workflow."
+      "reenrollOn": "Un registro se vuelve a inscribir cuando cambia una propiedad de los criterios o vuelve a entrar a una lista de los criterios, y los vuelve a cumplir, hasta 10 veces por día, y nunca mientras sigue en este workflow.",
+      "groupsHint": "Un registro se inscribe cuando cumple todos los criterios de al menos un grupo."
     },
     "backfill": {
       "button": "Inscribir los registros que ya cumplen los criterios",
@@ -1220,7 +1298,9 @@
       },
       "branch": {
         "yes": "Tomó la rama Sí",
-        "no": "Tomó la rama No"
+        "no": "Tomó la rama No",
+        "path": "Tomó la rama {n}",
+        "none": "No se cumplió ninguna rama"
       },
       "waited": "Esperó {time}",
       "unenroll": "Sacar del workflow",
@@ -1236,6 +1316,38 @@
         "timedOut": "Se venció el tiempo",
         "passed": "La fecha ya había pasado, siguió"
       }
+    },
+    "copy": {
+      "fromEntity": "Copiar de",
+      "fromField": "Propiedad a copiar",
+      "toEntity": "Copiar a",
+      "toField": "Propiedad a actualizar",
+      "help": "Si el registro del workflow es del tipo al que copiás, cambia su propia propiedad. Si no, todos sus registros asociados de ese tipo reciben el valor (las empresas y deals de un contacto, los contactos y deals de una empresa, los contactos y empresas de un deal), hasta 500. Un valor vacío borra la propiedad."
+    },
+    "branchPaths": {
+      "mode": "Tipo de rama",
+      "modes": {
+        "if": "Sí / no (una condición)",
+        "paths": "Varias ramas (según el valor de una propiedad)",
+        "criteria": "Varias ramas (cada una con su propiedad)"
+      },
+      "list": "Ramas",
+      "path": "Rama {n}",
+      "remove": "Quitar la rama {n}",
+      "add": "Agregar rama",
+      "noneHint": "Los registros que no cumplen ninguna rama siguen por esta.",
+      "empty": "Agregá al menos una rama.",
+      "hint": "Las ramas se revisan en orden y el registro sigue por la primera que se cumple. Las acciones de abajo eligen en qué rama corren.",
+      "criteriaHint": "Las ramas se revisan en orden y el registro sigue por la primera que se cumple. Cada rama mira sus propias propiedades, del registro o de su contacto, empresa o deal, y puede unir varias condiciones con Y u O. Las acciones de abajo eligen en qué rama corren.",
+      "join": "Condiciones de esta rama",
+      "joins": {
+        "and": "Se cumplen todas (Y)",
+        "or": "Se cumple alguna (O)",
+        "andShort": "Y",
+        "orShort": "O"
+      },
+      "addCondition": "Agregar condición",
+      "removeCondition": "Quitar la condición {n} de la rama {path}"
     }
   },
   "history": {
@@ -1411,13 +1523,40 @@
     "moveUp": "Subir",
     "moveDown": "Bajar",
     "noFields": "Sin campos personalizados todavía.",
+    "propList": {
+      "search": "Buscar propiedades",
+      "object": "Objeto",
+      "allObjects": "Todos los objetos",
+      "allTypes": "Todos los tipos",
+      "allGroups": "Todos los grupos",
+      "noGroup": "Sin grupo",
+      "count": "{count, plural, one {# propiedad} other {# propiedades}}",
+      "countOf": "{shown} de {total}",
+      "noMatch": "Ninguna propiedad coincide con estos filtros.",
+      "clear": "Limpiar filtros",
+      "export": "Exportar lista",
+      "options": "Opciones",
+      "records": "Registros con valor",
+      "recordsHelp": "Registros de este objeto que tienen un valor en esta propiedad",
+      "usage": "{count, plural, =0 {Sin uso todavía} one {En # registro} other {En # registros}}",
+      "archive": "Archivar",
+      "confirmArchive": "¿Archivarla? Los valores se guardan.",
+      "archived": "Propiedades archivadas ({count})",
+      "archivedHelp": "Las propiedades archivadas salen de las fichas, tablas, filtros y formularios. Sus valores se guardan: al restaurarla vuelven a verse.",
+      "archivedOn": "archivada el {date, date, medium}",
+      "restore": "Restaurar",
+      "purge": "Borrar definitivamente",
+      "confirmPurge": "¿Borrarla definitivamente?"
+    },
     "entities": {
       "contacts": "Contactos",
       "companies": "Empresas",
       "deals": "Deals",
       "activities": "Actividades",
       "leads": "Leads",
-      "tickets": "Tickets"
+      "tickets": "Tickets",
+      "products": "Productos",
+      "quotes": "Cotizaciones"
     },
     "types": {
       "text": "Texto",
@@ -1449,6 +1588,8 @@
     "neverLogInvalid": "Estas líneas no son una dirección ni un dominio: {list}",
     "neverLogTooMany": "La lista puede tener hasta {max} entradas.",
     "neverLogCount": "{count, plural, =0 {La lista está vacía.} one {# entrada} other {# entradas}}",
+    "neverLogPersonalTitle": "Tu lista de nunca registrar",
+    "neverLogPersonalDesc": "Solo para tus emails: tu sync de Gmail u Outlook, la extensión de Gmail y tu dirección BCC también saltean estas direcciones y dominios, además de la lista del workspace. No cambia lo que se registra de los emails de los demás.",
     "bccTitle": "Dirección BCC y de reenvío",
     "bccDesc": "Registrá emails desde cualquier cliente de correo. Poné tu dirección en CCO al mandar un email, o reenviale un email que recibiste. El email aparece en el timeline de los contactos que están en él, y de sus empresas y negocios.",
     "bccAddressLabel": "Tu dirección BCC",
@@ -1482,7 +1623,7 @@
     },
     "subtitle": "Equipo, pipelines, campos y automatizaciones del CRM. Cada bloque se guarda solo.",
     "gmailTitle": "Gmail",
-    "importDesc": "Subí un CSV de contactos, empresas o deals.",
+    "importDesc": "Subí un CSV o Excel de contactos, empresas, deals, tickets o actividades.",
     "quotesTitle": "Cotizaciones",
     "quotesDesc": "Qué pasa con el deal cuando el cliente acepta.",
     "fieldCurrency": "Moneda",
@@ -1502,7 +1643,14 @@
     "exportXlsx": "Excel",
     "exportCsv": "CSV",
     "exportJson": "JSON",
-    "exportNoPermission": "Solo exportan los admins y las personas a las que un admin les dio el permiso de exportar (Ajustes › Miembros)."
+    "exportNoPermission": "Solo exportan los admins y las personas a las que un admin les dio el permiso de exportar (Ajustes › Miembros).",
+    "exportJobsLink": "Exports de vistas grandes enviados por mail",
+    "signatureTitle": "Firma de email",
+    "signatureDesc": "Tu firma para los emails que mandás desde un contacto, una empresa, un deal o un ticket. Cada persona tiene la suya. Desde el composer podés sacarla de un email puntual.",
+    "signatureLabel": "Tu firma",
+    "signaturePlaceholder": "Tu nombre\nTu puesto, tu empresa\nTu teléfono",
+    "signatureHelp": "Negrita, cursiva y links con texto. Cada línea va pegada a la anterior. Los emails de secuencias y de workflows no la agregan.",
+    "signatureTooLong": "La firma puede tener hasta {max} caracteres."
   },
   "importP": {
     "title": "Importar {entity}",
@@ -1569,7 +1717,19 @@
       "wonReason": "Motivo de ganado",
       "recordId": "Record ID (de este CRM)",
       "annualRevenue": "Facturación anual",
-      "companyType": "Tipo de empresa"
+      "companyType": "Tipo de empresa",
+      "activityType": "Tipo de actividad",
+      "subject": "Asunto",
+      "body": "Cuerpo",
+      "activityDate": "Fecha de la actividad",
+      "taskStatus": "Estado de la tarea",
+      "direction": "Dirección",
+      "outcome": "Resultado",
+      "duration": "Duración",
+      "contactRecordId": "Record ID del contacto",
+      "companyRecordId": "Record ID de la empresa",
+      "dealRecordId": "Record ID del deal",
+      "dealName": "Nombre del deal"
     },
     "preset": "Mapeo guardado",
     "presetAuto": "Detección automática",
@@ -1585,7 +1745,8 @@
       "contacts": "Los contactos se cruzan por email. Una columna de empresa la vincula (o la crea) como primaria; el owner acepta el email o el nombre completo de alguien del equipo.",
       "companies": "Las empresas se cruzan por dominio. Una columna de empresa madre la vincula a una empresa que ya exista.",
       "deals": "El pipeline y la etapa se buscan por nombre (si no, el primer pipeline y su primera etapa). Las empresas se vinculan o se crean; los contactos se buscan por email y se crean si faltan.",
-      "tickets": "Cada fila crea un ticket; con Record ID actualiza ese ticket. El pipeline se busca por nombre y la etapa por nombre dentro de él (si no, su primera etapa abierta), y la prioridad y la fuente por nombre. El contacto se busca por email y se crea si falta; la empresa se vincula o se crea."
+      "tickets": "Cada fila crea un ticket; con Record ID actualiza ese ticket. El pipeline se busca por nombre y la etapa por nombre dentro de él (si no, su primera etapa abierta), y la prioridad y la fuente por nombre. El contacto se busca por email y se crea si falta; la empresa se vincula o se crea.",
+      "activities": "Cada fila crea una nota, llamada, reunión, tarea o email (según la columna de tipo, o una nota si no hay); un Record ID actualiza esa actividad. Se asocia a un contacto (Record ID o email), una empresa (Record ID, dominio o nombre) y un deal (Record ID o nombre) que ya existen. Una fila sin ninguno se saltea, salvo las tareas. La fecha es cuándo pasó, cuándo empieza la reunión o cuándo vence la tarea."
     },
     "stepsLabel": "Pasos de la importación",
     "presets": {
@@ -1605,6 +1766,13 @@
       "too_many_rows": "Tiene más de 5.000 filas. Dividilo en archivos de hasta 5.000 filas.",
       "too_many_cols": "Tiene datos más allá de la columna 500. Sacá las columnas de más y probá de nuevo.",
       "empty": "La hoja necesita una fila de encabezados y al menos una fila de datos."
+    },
+    "matchBy": "Encontrar registros existentes por",
+    "matchHint": "Una columna de Record ID siempre gana. Las filas sin este valor usan la coincidencia de siempre.",
+    "matchDefault": {
+      "contacts": "Email",
+      "companies": "Dominio de la empresa",
+      "deals": "Nombre del deal (al actualizar)"
     }
   },
   "importHistory": {
@@ -1715,6 +1883,7 @@
     "invalid_queue": "Esa cola no existe o no la podés ver.",
     "too_many": "Este workspace llegó al límite.",
     "too_many_tasks": "Se pueden crear tareas para hasta 200 registros a la vez. Achicá la vista y probá de nuevo.",
+    "too_many_to_enroll": "Se pueden inscribir hasta 500 contactos a la vez. Achicá la vista y probá de nuevo.",
     "invalid_option": "Ese valor no es una opción activa de esta propiedad. Recargá la página para ver las opciones actuales.",
     "lead_rule_skip": "El pipeline de leads no deja saltear etapas. Mové el lead de a una etapa, o pedíselo a un admin.",
     "lead_rule_backward": "El pipeline de leads no deja que un lead vuelva a una etapa anterior a la que ya llegó. Si tiene que moverse, pedíselo a un admin.",
@@ -1733,7 +1902,26 @@
     "last_ticket_pipeline": "Tiene que quedar al menos un pipeline de tickets.",
     "ticket_stage_not_empty": "Esta etapa tiene tickets. Movelos primero.",
     "last_ticket_stage": "Cada pipeline de tickets necesita al menos una etapa.",
-    "invalid_ticket_pipeline": "Ese pipeline de tickets no existe."
+    "invalid_ticket_pipeline": "Ese pipeline de tickets no existe.",
+    "invalid_match_field": "Esa propiedad no sirve para encontrar registros. Elegí una propiedad única que puedas editar.",
+    "too_many_unique": "Un objeto puede tener hasta 10 propiedades de valor único. Sacale la regla a otra primero.",
+    "invalid_folder": "Esa carpeta de productos ya no existe. Recargá y elegí otra.",
+    "invalid_recipient": "Una de las direcciones no es un email válido. Separá varias direcciones con comas.",
+    "too_many_recipients": "Demasiados destinatarios. Cada campo acepta hasta 20 direcciones.",
+    "send_at_invalid": "Esa fecha y hora no es válida.",
+    "send_at_past": "Elegí una hora al menos un minuto después de ahora.",
+    "send_at_too_far": "Elegí una hora dentro del próximo año.",
+    "too_many_scheduled": "Tenés demasiados emails programados. Mandá o cancelá algunos primero.",
+    "already_sending": "Ese email se está mandando ahora mismo.",
+    "interrupted": "El envío se cortó y puede que no haya salido. Mirá tus enviados antes de mandarlo de nuevo.",
+    "edit_not_allowed": "Ves este registro pero no lo podés editar. Pedíselo a un admin.",
+    "delete_not_allowed": "Ves este registro pero no lo podés borrar. Pedíselo a un admin.",
+    "too_many_attachments": "Un email acepta hasta 10 archivos.",
+    "attachments_too_large": "Los archivos adjuntos suman más de 15 MB.",
+    "attachment_not_found": "Uno de los archivos adjuntos ya no está en este registro. Quitalo y adjuntalo de nuevo.",
+    "attachment_unavailable": "Uno de los archivos adjuntos no se pudo leer. Probá de nuevo.",
+    "too_many_contacts": "Este ticket ya tiene el máximo de contactos (50).",
+    "ticket_email_unsupported": "Los emails desde un ticket todavía no se pueden programar ni llevar adjuntos. Mandalo ahora, sin archivos."
   },
   "filters": {
     "advanced": "Filtros avanzados",
@@ -1783,7 +1971,8 @@
       "forecastCategory": "Categoría de forecast",
       "lostReason": "Motivo de pérdida",
       "closedAt": "Fecha de cierre real",
-      "dealStatus": "Estado del deal"
+      "dealStatus": "Estado del deal",
+      "pipeline": "Pipeline"
     },
     "panelHint": "Un registro entra en un grupo cuando cumple todos sus filtros. Los grupos se suman con O.",
     "addFilter": "Agregar filtro",
@@ -1873,6 +2062,16 @@
       "open": "Abierto",
       "won": "Ganado",
       "lost": "Perdido"
+    },
+    "assoc": {
+      "company": "Empresa asociada",
+      "contact": "Contacto asociado",
+      "deal": "Deal asociado"
+    },
+    "groupAssoc": {
+      "company": "Propiedades de la empresa asociada",
+      "contact": "Propiedades de los contactos asociados",
+      "deal": "Propiedades de los deals asociados"
     }
   },
   "meetings": {
@@ -2011,6 +2210,7 @@
       "replied": "Respondió",
       "meeting_booked": "Agendó una reunión",
       "unsubscribed": "Se dio de baja",
+      "bounced": "El email rebotó",
       "manual": "Quitado",
       "gmail_not_connected": "Casilla desconectada",
       "sequence_deleted": "Secuencia borrada",
@@ -2069,7 +2269,77 @@
     "cancelReply": "Cancelar",
     "sentGmail": "Enviado desde tu Gmail.",
     "sentSystem": "Enviado desde zerosoft. Conectá Gmail u Outlook para enviar con tu dirección.",
-    "sentOutlook": "Enviado desde tu Outlook."
+    "sentOutlook": "Enviado desde tu Outlook.",
+    "cc": "CC",
+    "bcc": "CCO",
+    "addCc": "Agregar destinatarios con copia",
+    "addBcc": "Agregar destinatarios con copia oculta",
+    "ccPlaceholder": "Direcciones separadas por coma",
+    "bccPlaceholder": "Copia oculta: direcciones separadas por coma",
+    "severalHint": "Separá varias direcciones con comas",
+    "signatureInclude": "Agregar mi firma",
+    "signatureAdd": "Agregar una firma de email",
+    "sendWhen": "Enviar",
+    "sendLater": {
+      "now": "Ahora",
+      "tomorrowMorning": "Mañana a la mañana",
+      "tomorrowAfternoon": "Mañana a la tarde",
+      "mondayMorning": "El lunes a la mañana",
+      "custom": "Elegir fecha y hora"
+    },
+    "sendAt": "Fecha y hora",
+    "sendsAt": "Sale {when}",
+    "schedule": "Programar email",
+    "scheduling": "Programando…",
+    "scheduledNotice": "Programado para {when}. Hasta entonces podés mandarlo ya o cancelarlo.",
+    "scheduledTitle": "Emails programados",
+    "scheduledTo": "Para {to}",
+    "scheduledFailed": "No salió",
+    "sendNow": "Enviar ahora",
+    "sendingNow": "Enviando…",
+    "changeTime": "Cambiar hora",
+    "saveTime": "Guardar",
+    "cancelChange": "Dejar como está",
+    "cancelScheduled": "Cancelar",
+    "discardFailed": "Descartar",
+    "scheduledCanceled": "Email programado cancelado.",
+    "scheduledRescheduled": "Ahora sale {when}.",
+    "scheduledSent": "Enviado.",
+    "scheduledLoadError": "No se pudieron cargar tus emails programados.",
+    "scheduledRetry": "Reintentar",
+    "attach": "Adjuntar archivo",
+    "attachHint": "Hasta 10 archivos, 15 MB en total. También quedan en los archivos del registro.",
+    "removeAttachment": "Quitar {name}",
+    "scheduledFiles": "{count, plural, one {# archivo adjunto} other {# archivos adjuntos}}",
+    "bodyTooLong": "El email es demasiado largo. Acortalo para mandarlo.",
+    "attachExisting": "Adjuntar un archivo de este registro",
+    "forwardAction": "Reenviar",
+    "forward": {
+      "header": "---------- Mensaje reenviado ----------",
+      "from": "De",
+      "date": "Fecha",
+      "subject": "Asunto",
+      "to": "Para"
+    },
+    "draft": {
+      "save": "Guardar borrador",
+      "saving": "Guardando…",
+      "saved": "Borrador guardado. Va a estar acá cuando vuelvas.",
+      "restored": "Este es tu borrador guardado.",
+      "failed": "No se pudo guardar el borrador. Probá de nuevo.",
+      "discard": "Descartar borrador",
+      "restore": "Usar el borrador",
+      "offer": "Tenés un borrador guardado el {when}."
+    },
+    "insert": {
+      "button": "Insertar link",
+      "meetings": "Links de agenda",
+      "documents": "Documentos",
+      "noMeetings": "No tenés tipos de reunión activos. Creá uno en Cal.",
+      "noDocuments": "Todavía no hay documentos. Subí uno en Documentos.",
+      "failed": "No se pudo crear el link. Probá de nuevo.",
+      "loading": "Cargando…"
+    }
   },
   "products": {
     "title": "Productos",
@@ -2087,7 +2357,7 @@
     "archived": "Archivado",
     "archive": "Archivar",
     "unarchive": "Restaurar",
-    "confirmDelete": "Borrar definitivamente",
+    "confirmDelete": "Mover a la papelera",
     "form": {
       "name": "Nombre del producto",
       "price": "Precio",
@@ -2095,7 +2365,14 @@
       "recurring": "Facturación",
       "taxPct": "Impuesto %",
       "sku": "SKU",
-      "description": "Descripción"
+      "description": "Descripción",
+      "unitCost": "Costo unitario",
+      "folder": "Carpeta",
+      "otherPrices": "Precios en otras monedas",
+      "otherPricesHelp": "Un deal en una de estas monedas usa este precio en vez de convertir el principal.",
+      "addCurrency": "Agregar moneda",
+      "removeCurrency": "Quitar el precio en {currency}",
+      "priceIn": "Precio en {currency}"
     },
     "table": {
       "name": "Nombre",
@@ -2103,7 +2380,43 @@
       "price": "Precio",
       "recurring": "Facturación",
       "tax": "Impuesto",
-      "status": "Estado"
+      "status": "Estado",
+      "unitCost": "Costo unitario",
+      "margin": "Margen",
+      "folder": "Carpeta"
+    },
+    "export": {
+      "id": "ID del producto",
+      "name": "Nombre",
+      "sku": "SKU",
+      "description": "Descripción",
+      "price": "Precio unitario",
+      "currency": "Moneda",
+      "recurring": "Frecuencia de cobro",
+      "tax": "Impuesto %",
+      "status": "Estado",
+      "created": "Creado",
+      "updated": "Última modificación",
+      "folder": "Carpeta",
+      "otherPrices": "Precios en otras monedas"
+    },
+    "folders": {
+      "title": "Carpetas",
+      "all": "Todos los productos",
+      "unfiled": "Sin carpeta",
+      "noFolder": "Sin carpeta",
+      "name": "Nombre de la carpeta",
+      "create": "Crear carpeta",
+      "new": "Nueva carpeta",
+      "rename": "Renombrar",
+      "delete": "Borrar carpeta",
+      "deleteTitle": "¿Borrar la carpeta {name}?",
+      "deleteBody": "Sus productos siguen en el catálogo sin carpeta, y los deals conservan sus line items.",
+      "exists": "Ya hay una carpeta de productos con ese nombre.",
+      "tooMany": "Este workspace llegó a 200 carpetas de productos.",
+      "emptyTitle": "No hay productos acá",
+      "emptyBody": "Creá un producto con esta carpeta abierta, o editá un producto y elegí esta carpeta.",
+      "emptyBodyView": "Los productos de otras carpetas están en Todos los productos."
     }
   },
   "lineItems": {
@@ -2131,7 +2444,17 @@
     "replaceTitle": "¿Reemplazar el monto del deal?",
     "replaceBody": "Este deal tiene un monto de {amount} cargado a mano. Con line items, el monto pasa a ser su total. También podés dejar {amount} como monto manual.",
     "keepAmount": "Dejar {amount}",
-    "useItems": "Usar el total de los line items"
+    "useItems": "Usar el total de los line items",
+    "unitCost": "Costo unitario",
+    "margin": "Margen",
+    "marginShort": "Margen {amount} · {pct}%",
+    "marginCovered": "({covered} de {count} líneas tienen costo)",
+    "discountType": "Tipo de descuento",
+    "discountTypePct": "%",
+    "discountTypeAmount": "{currency} por unidad",
+    "termMonths": "Plazo (meses)",
+    "termOneTime": "Pago único",
+    "periodsNote": "Plazo de {months} meses"
   },
   "quotes": {
     "title": "Cotizaciones",
@@ -2151,7 +2474,7 @@
     "openPublic": "Abrir página pública",
     "print": "Imprimir / PDF",
     "refreshItems": "Actualizar líneas desde el deal",
-    "confirmDelete": "Borrar definitivamente",
+    "confirmDelete": "Mover a la papelera",
     "draftHint": "Borrador: solo vos lo ves. Marcala como enviada para activar el link público que tu cliente puede aceptar.",
     "backToDeal": "Volver al deal",
     "table": {
@@ -2203,7 +2526,30 @@
     "collectPaymentHint": "El cliente ve un botón de Pagar cuando firma. Pagar marca la cotización como pagada y el deal como ganado.",
     "collectPaymentNoStripe": "Conectá Stripe para cobrar las cotizaciones.",
     "connectStripe": "Conectar Stripe",
-    "paidNote": "Pagada con Stripe."
+    "paidNote": "Pagada con Stripe.",
+    "export": {
+      "id": "ID de la cotización",
+      "number": "Número",
+      "title": "Título",
+      "deal": "Deal",
+      "status": "Estado",
+      "currency": "Moneda",
+      "subtotal": "Subtotal",
+      "discount": "Descuento",
+      "tax": "Impuesto",
+      "total": "Total",
+      "items": "Líneas",
+      "recipientName": "Nombre del destinatario",
+      "recipientEmail": "Email del destinatario",
+      "recipientCompany": "Empresa del destinatario",
+      "createdBy": "Creada por",
+      "expires": "Vence",
+      "sent": "Enviada",
+      "accepted": "Aceptada",
+      "declined": "Rechazada",
+      "declineReason": "Motivo del rechazo",
+      "created": "Creada"
+    }
   },
   "quotePublic": {
     "quote": "Cotización",
@@ -2627,6 +2973,53 @@
     "errors": {
       "invalid_parent": "Un equipo no puede quedar dentro de sí mismo ni de uno de sus subequipos.",
       "too_deep": "Los equipos se pueden anidar hasta 5 niveles."
+    },
+    "auditLink": "Registro de auditoría: exports, imports, borrados masivos y cambios de ajustes",
+    "primaryTeams": "Equipo principal",
+    "primaryTeamsDesc": "Para quien está en más de un equipo de venta. Sus otros equipos son extra: le siguen dando acceso a esos registros, pero los reportes por equipo (dashboards y forecast) cuentan a la persona solo en el principal.",
+    "pickPrimary": "Elegí el equipo principal",
+    "write": {
+      "title": "Los members editan y borran",
+      "edit": "Editar",
+      "editDesc": "Cambiar propiedades, etapa y owner, de a uno o en masa, y combinar",
+      "delete": "Borrar",
+      "deleteDesc": "Mandar registros a la papelera",
+      "level": {
+        "all": "Todos los que ven",
+        "team": "Los suyos y los de su equipo",
+        "mine": "Solo los suyos",
+        "none": "Ninguno"
+      },
+      "note": "Vale para contactos, empresas, deals, leads y tickets, en la app y con las API keys que crean los members. Nunca más que lo que ven. Borrar en masa sigue siendo solo para admins.",
+      "objects": {
+        "title": "Por objeto",
+        "desc": "Dale a contactos, empresas, deals, leads o tickets su propio nivel para editar y borrar, como los permisos por objeto de HubSpot. La excepción de una persona sigue mandando, y nada pasa de lo que ven los members.",
+        "object": "Objeto",
+        "same": "Igual que arriba: {level}",
+        "editFor": "Nivel de edición de {object}",
+        "deleteFor": "Nivel de borrado de {object}",
+        "entity": {
+          "contact": "Contactos",
+          "company": "Empresas",
+          "deal": "Deals",
+          "lead": "Leads",
+          "ticket": "Tickets"
+        }
+      }
+    },
+    "people": {
+      "title": "Excepciones por persona",
+      "desc": "Dale a un member otros niveles que al resto, como un conjunto de permisos para una sola persona en HubSpot. Los demás siguen con los niveles de arriba, y los admins y el dueño siempre ven y hacen todo.",
+      "none": "Todavía no hay excepciones: todos los members tienen los niveles de arriba.",
+      "noMembers": "No hay members a quienes darles una excepción. Los admins y el dueño siempre ven y hacen todo.",
+      "add": "Agregar una excepción para",
+      "pick": "Elegí un member",
+      "sees": "Ve",
+      "edit": "Edita",
+      "delete": "Borra",
+      "default": "Igual que todos ({level})",
+      "remove": "Quitar excepción",
+      "removeFor": "Quitar la excepción de {name}"
     }
   },
   "assignment": {
@@ -2723,7 +3116,7 @@
     "createList": "Crear lista",
     "createTask": "Crear tarea",
     "viewLabel": "Vista",
-    "listsDesc": "Grupos de contactos para secuencias, envíos y reportes.",
+    "listsDesc": "Grupos de contactos, empresas, deals, tickets o leads, armados a mano o con un filtro.",
     "taskBuckets": "Tareas por fecha",
     "loading": "Cargando…",
     "noResults": "Sin resultados.",
@@ -2813,7 +3206,7 @@
   },
   "trash": {
     "title": "Papelera",
-    "description": "Los contactos, empresas, deals, leads, tickets y actividades borrados quedan acá {days} días. Al restaurarlos vuelven con sus asociaciones, tags y actividades.",
+    "description": "Los contactos, empresas, deals, leads, tickets, actividades, productos, cotizaciones y registros de objetos propios borrados quedan acá {days} días. Al restaurarlos vuelven con sus asociaciones, tags y actividades.",
     "movedNotice": "Movido a la papelera. Podés restaurarlo durante 90 días.",
     "moveButton": "Mover a la papelera",
     "empty": "La papelera está vacía",
@@ -2827,7 +3220,10 @@
       "deal": "Deal",
       "lead": "Lead",
       "ticket": "Ticket",
-      "activity": "Actividad"
+      "activity": "Actividad",
+      "product": "Producto",
+      "quote": "Cotización",
+      "object_record": "Objeto propio"
     },
     "col": {
       "name": "Nombre",
@@ -2866,9 +3262,15 @@
     "back": "No dejar que los deals vuelvan atrás",
     "backHint": "Cuando un deal llega a una de estas etapas, no puede volver a una anterior.",
     "edit": "Limitar quién edita deals en estas etapas",
-    "editHint": "En las etapas que elijas, solo las personas que elijas (además de owners y admins) pueden editar, mover o borrar deals. Los demás los siguen viendo.",
+    "editHint": "En las etapas que elijas, solo las personas y los equipos de venta que elijas (además de owners y admins) pueden editar, mover o borrar deals. Los demás los siguen viendo.",
     "editPeople": "Personas que pueden editar deals en esas etapas",
-    "editAdminsOnly": "Sin nadie elegido: solo owners y admins editan deals en esas etapas.",
+    "editTeams": "Equipos de venta que pueden editar deals en esas etapas",
+    "editAdminsOnly": "Sin personas ni equipos elegidos: solo owners y admins editan deals en esas etapas.",
+    "editByStage": "Una lista distinta para algunas etapas",
+    "editByStageHint": "Las listas de arriba valen para todas las etapas elegidas. Dale a una etapa su propia lista para elegir otras personas o equipos ahí.",
+    "editOwn": "Lista propia para {stage}",
+    "editStagePeople": "Personas que pueden editar en esta etapa",
+    "editStageTeams": "Equipos de venta que pueden editar en esta etapa",
     "locked": "Solo algunas personas pueden editar deals en esta etapa.",
     "create": "Crear deals solo en estas etapas",
     "createHint": "Los miembros crean deals nuevos solo en las etapas elegidas: desde el board, el formulario de alta, al convertir un lead y con el asistente.",
@@ -2899,9 +3301,10 @@
       "createHint": "Los miembros crean leads nuevos solo en las etapas elegidas, desde el board y el formulario de alta.",
       "pickCreateStages": "Elegí al menos una etapa; si no, los leads se crean en cualquiera.",
       "edit": "Limitar quién edita leads en estas etapas",
-      "editHint": "En las etapas que elijas, solo las personas que elijas (además de owners y admins) pueden editar, mover, convertir o borrar leads. Los demás los siguen viendo.",
+      "editHint": "En las etapas que elijas, solo las personas y los equipos de venta que elijas (además de owners y admins) pueden editar, mover, convertir o borrar leads. Los demás los siguen viendo.",
       "editPeople": "Personas que pueden editar leads en esas etapas",
-      "editAdminsOnly": "Sin nadie elegido: solo owners y admins editan leads en esas etapas."
+      "editTeams": "Equipos de venta que pueden editar leads en esas etapas",
+      "editAdminsOnly": "Sin personas ni equipos elegidos: solo owners y admins editan leads en esas etapas."
     },
     "lifecycle": {
       "name": "Etapa del ciclo de vida",
@@ -2912,7 +3315,7 @@
       "backHint": "Cuando un contacto o una empresa llega a una de estas etapas, no puede volver a una anterior."
     },
     "access": "Quién ve este pipeline",
-    "accessHint": "Limitá el pipeline a algunas personas o equipos de venta. Los demás no lo ven ni ven sus deals en ningún lado (board, listas, reportes, búsqueda, la API), y no pueden crear ni mover deals ahí. Owners y admins siempre ven todos los pipelines. Los deals que ya están ahí quedan como están.",
+    "accessHint": "Limitá el pipeline a algunas personas o equipos de venta. Los equipos padre de un equipo elegido también lo ven. Los demás no lo ven ni ven sus deals en ningún lado (board, listas, reportes, búsqueda, la API), y no pueden crear ni mover deals ahí. Owners y admins siempre ven todos los pipelines. Los deals que ya están ahí quedan como están.",
     "accessMode": {
       "everyone": "Todos",
       "some": "Solo personas y equipos elegidos"
@@ -2920,7 +3323,11 @@
     "accessPeople": "Personas que lo ven",
     "accessTeams": "Equipos de venta que lo ven",
     "accessNoTeams": "Todavía no hay equipos de venta. Crealos en Ajustes › Acceso.",
-    "accessAdminsOnly": "Sin nadie elegido: solo owners y admins ven este pipeline."
+    "accessAdminsOnly": "Sin nadie elegido: solo owners y admins ven este pipeline.",
+    "closeDate": "Fecha de cierre al ganar, perder o reabrir un deal",
+    "closeDateToggle": "Poner la fecha de cierre en hoy cuando un deal se gana o se pierde",
+    "closeDateReopenToggle": "Borrar la fecha de cierre cuando se reabre un deal ganado o perdido",
+    "closeDateHint": "Cuando un deal pasa a una etapa de ganado o perdido, su fecha de cierre cambia a ese día, así los reportes por fecha de cierre lo cuentan cuando cerró de verdad. Reabrir el deal conserva la fecha, salvo que prendas la segunda opción. Una fecha de cierre escrita al mover el deal se respeta."
   },
   "stageRules": {
     "fields": {
@@ -3399,7 +3806,7 @@
     "sortNameDesc": "Nombre de la Z a la A",
     "allOwners": "Todos los owners",
     "recordDeleteTitle": "Borrar este registro",
-    "recordDeleteDesc": "Borra el registro con sus notas y tareas.",
+    "recordDeleteDesc": "Manda el registro a la papelera con sus notas y tareas. Se puede restaurar durante 90 días.",
     "recordDeleteButton": "Borrar registro",
     "emptyTimeline": "Todavía no hay notas ni tareas.",
     "aboutSection": "Datos",
@@ -3433,7 +3840,13 @@
       "parseError": "Ese archivo no se pudo leer como CSV.",
       "warnings": "Notas"
     },
-    "groupLabel": "Objetos propios"
+    "groupLabel": "Objetos propios",
+    "export": {
+      "id": "ID del registro",
+      "owner": "Responsable",
+      "created": "Creado",
+      "updated": "Última modificación"
+    }
   },
   "leads": {
     "title": "Leads",
@@ -3446,6 +3859,8 @@
     "search": "Buscar leads",
     "allStages": "Todas las etapas",
     "allOwners": "Todos los owners",
+    "memberOfList": "Miembro de la lista",
+    "allLists": "Todas las listas",
     "status": {
       "all": "Todos los leads",
       "open": "Abiertos",
@@ -3543,6 +3958,23 @@
       "connected": "Conectado",
       "qualified": "Calificado",
       "disqualified": "Descalificado"
+    },
+    "export": {
+      "id": "ID del lead",
+      "name": "Nombre del lead",
+      "stage": "Etapa",
+      "status": "Tipo de etapa",
+      "source": "Fuente",
+      "owner": "Responsable",
+      "contact": "Contacto",
+      "contactEmail": "Email del contacto",
+      "company": "Empresa",
+      "deal": "Deal",
+      "disqualifyReason": "Motivo de descalificación",
+      "converted": "Convertido",
+      "lastActivity": "Última actividad",
+      "created": "Creado",
+      "updated": "Última modificación"
     }
   },
   "tickets": {
@@ -3556,6 +3988,8 @@
     "allStages": "Todas las etapas",
     "allPriorities": "Todas las prioridades",
     "allOwners": "Todos los owners",
+    "memberOfList": "Miembro de la lista",
+    "allLists": "Todas las listas",
     "clearFilters": "Limpiar filtros",
     "emptyTitle": "Todavía no hay tickets",
     "emptyBody": "Anotá el pedido de un cliente como ticket, movelo por el pipeline y tené sus notas, tareas y llamadas en un solo lugar.",
@@ -3670,7 +4104,8 @@
       "newPlaceholder": "Nombre del pipeline nuevo",
       "defaultName": "Soporte",
       "all": "Todos los pipelines"
-    }
+    },
+    "hiddenContacts": "{count, plural, one {Y # contacto que no podés ver.} other {Y # contactos que no podés ver.}}"
   },
   "fieldPerms": {
     "title": "Permisos por campo",
@@ -3840,6 +4275,12 @@
     "groupProps": "Propiedades",
     "groupCustom": "Campos propios",
     "groupActivity": "Actividad",
+    "groupRules": "Filtros de este grupo",
+    "group": "Grupo {n}",
+    "addGroup": "Agregar grupo de filtros",
+    "removeGroup": "Quitar el grupo {n}",
+    "removeGroupShort": "Quitar grupo",
+    "groupEmpty": "Agregá un filtro a este grupo. Un grupo vacío no se guarda.",
     "fields": {
       "hasOpenDeal": "Tiene un deal abierto",
       "dealCount": "Cantidad de deals",
@@ -3850,7 +4291,8 @@
       "daysSinceActivity": "Días desde la última actividad",
       "list": "Está en la lista",
       "createdDate": "Fecha de creación",
-      "tag": "Tag"
+      "tag": "Tag",
+      "status": "Estado"
     }
   },
   "companiesEnrich": {
@@ -5469,6 +5911,7 @@
     "actions": "Acciones de esta actividad",
     "associations": "Asociaciones",
     "saveAssociations": "Guardar asociaciones",
+    "alsoAssociate": "Asociar también a",
     "searchRecords": "Escribí para buscar",
     "noRecord": "Ninguno",
     "deleteConfirm": "¿Eliminar esta actividad?",
@@ -5493,12 +5936,51 @@
     "notePlaceholderSolo": "Escribí una nota",
     "noteTooLong": "La nota es demasiado larga.",
     "changes": "Cambios de propiedades",
+    "appEvents": "Eventos de apps",
+    "openInApp": "Abrir en {app}",
     "change": {
       "changed": "{field} cambió de {from} a {to}",
       "set": "{field} pasó a {to}",
       "cleared": "{field} quedó vacío (era {from})"
     },
-    "viaBcc": "CCO"
+    "viaBcc": "CCO",
+    "channel": "Canal",
+    "channels": {
+      "phone": "Llamada",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "linkedin": "Mensaje de LinkedIn",
+      "postal": "Correo postal"
+    },
+    "assocKinds": {
+      "contact": "Contactos",
+      "company": "Empresas",
+      "deal": "Deals"
+    },
+    "assocAdd": {
+      "contact": "Agregar un contacto",
+      "company": "Agregar una empresa",
+      "deal": "Agregar un deal"
+    },
+    "assocPrimary": "Principal",
+    "assocRemove": "Quitar {name}",
+    "followUp": {
+      "toggle": "Crear una tarea de seguimiento",
+      "when": "Cuándo hacer el seguimiento",
+      "subjectWith": "Seguimiento: {subject}",
+      "subjectPlain": "Seguimiento",
+      "failed": "No se pudo crear la tarea de seguimiento.",
+      "options": {
+        "today": "Hoy",
+        "tomorrow": "Mañana",
+        "bd2": "En 2 días hábiles",
+        "bd3": "En 3 días hábiles",
+        "w1": "En 1 semana",
+        "w2": "En 2 semanas",
+        "m1": "En 1 mes",
+        "m3": "En 3 meses"
+      }
+    }
   },
   "assocLabels": {
     "title": "Labels de asociación",
@@ -5598,7 +6080,11 @@
       "allMeetings": "Todas las reuniones",
       "allTickets": "Todos los tickets",
       "myOpenTickets": "Mis tickets abiertos",
-      "openTickets": "Tickets abiertos"
+      "openTickets": "Tickets abiertos",
+      "allCalls": "Todas las llamadas",
+      "myCalls": "Mis llamadas",
+      "callsToday": "Hoy",
+      "callsThisWeek": "Esta semana"
     },
     "columns": {
       "button": "Editar columnas",
@@ -5626,7 +6112,8 @@
         "deals": "Deals",
         "tasks": "Tareas",
         "meetings": "Reuniones",
-        "tickets": "Tickets"
+        "tickets": "Tickets",
+        "calls": "Llamadas"
       },
       "you": "Vos",
       "formerMember": "Ex miembro",
@@ -5659,13 +6146,18 @@
     "exportView": "Exportar vista",
     "exportViewHint": "Bajá todos los registros de esta vista con sus columnas, no solo esta página",
     "exportPreparing": "Preparando el export…",
-    "exportTruncated": "Se exportaron los primeros {cap} de {total} registros. Acotá los filtros para exportar el resto.",
     "exportError": "No se pudo exportar esta vista. Revisá los filtros y probá de nuevo.",
     "exportNoticeClose": "Cerrar",
     "exportCsv": "CSV",
     "exportCsvHint": "Se abre en cualquier planilla",
     "exportXlsx": "Excel (.xlsx)",
-    "exportXlsxHint": "Fechas y números listos para ordenar y sumar"
+    "exportXlsxHint": "Fechas y números listos para ordenar y sumar",
+    "exportTruncatedMail": "Se bajaron los primeros {cap} de {total} registros. Podés recibirlos todos por mail.",
+    "exportEmailAll": "Mandarme los {total} por mail",
+    "exportQueued": "Preparando los {total} registros. Te mandamos un mail con el link cuando el archivo esté listo.",
+    "exportQueuedOpen": "Ver exports",
+    "exportQueueError": "No se pudo empezar el export. Probá de nuevo en un rato.",
+    "exportQueueTooMany": "Ya tenés 3 exports en curso. Esperá a que termine uno."
   },
   "bulkBar": {
     "label": "Acciones en masa",
@@ -5686,7 +6178,12 @@
     "taskAssignMe": "Yo",
     "createTasksCta": "{count, plural, one {Crear # tarea} other {Crear # tareas}}",
     "tasksCreated": "{count, plural, one {Se creó # tarea.} other {Se crearon # tareas.}}",
-    "tasksFailed": "{count, plural, one {Se salteó # registro.} other {Se saltearon # registros.}}"
+    "tasksFailed": "{count, plural, one {Se salteó # registro.} other {Se saltearon # registros.}}",
+    "addedToListCompanies": "{count, plural, one {# empresa agregada a la lista.} other {# empresas agregadas a la lista.}}",
+    "addedToListDeals": "{count, plural, one {# deal agregado a la lista.} other {# deals agregados a la lista.}}",
+    "addedToListTickets": "{count, plural, one {# ticket agregado a la lista.} other {# tickets agregados a la lista.}}",
+    "addedToListLeads": "{count, plural, one {# lead agregado a la lista.} other {# leads agregados a la lista.}}",
+    "selectAllShown": "{count, plural, one {Elegir el registro} other {Elegir los # que se ven}}"
   },
   "propSearch": {
     "placeholder": "Buscar propiedades",
@@ -6046,6 +6543,7 @@
       "new": "Nuevo envío programado",
       "frequency": "Frecuencia",
       "freq": {
+        "once": "Una vez, ahora",
         "daily": "Diario",
         "weekly": "Semanal",
         "monthly": "Mensual"
@@ -6086,8 +6584,14 @@
       "errors": {
         "recipient_not_allowed": "Uno de los destinatarios ya no ve este dashboard.",
         "too_many": "Este dashboard ya tiene 10 envíos programados.",
-        "generic": "No se pudo guardar. Probá de nuevo."
-      }
+        "generic": "No se pudo guardar. Probá de nuevo.",
+        "rate": "Se mandaron demasiados emails en la última hora. Probá más tarde.",
+        "noneSent": "No le llegó a nadie: revisá que los destinatarios tengan email y sigan viendo este dashboard."
+      },
+      "sendNow": "Mandar ahora",
+      "newOnce": "Mandarlo ahora",
+      "onceHint": "Sale en el momento, una sola vez. No queda programado.",
+      "sent": "{count, plural, one {Enviado a # persona} other {Enviado a # personas}}"
     }
   },
   "layouts": {
@@ -6616,7 +7120,8 @@
     "cardType": "Tipo de tarjeta",
     "cardTypes": {
       "properties": "Propiedades",
-      "report": "Reporte"
+      "report": "Reporte",
+      "app": "App"
     },
     "deleteCard": "Borrar tarjeta",
     "deleteCardConfirm": "¿Borrar la tarjeta \"{name}\"? Sale de la ficha y de las pestañas donde esté.",
@@ -6638,6 +7143,33 @@
         "report_missing": "El reporte de esta tarjeta ya no existe.",
         "hidden_field": "Este reporte usa propiedades que no tenés permiso para ver.",
         "report_failed": "No se pudo cargar el reporte. Probá de nuevo más tarde."
+      }
+    },
+    "cardUrl": "URL de datos",
+    "cardUrlInvalid": "Poné una dirección completa con http o https.",
+    "appCardsHelp": "Una tarjeta de app muestra lo que devuelve tu propio sistema para el registro abierto: cuando alguien lo abre, el CRM le pide a la URL de datos y dibuja los ítems, propiedades y links que vuelven.",
+    "appCardUrlHelp": "Recibe un GET firmado con el tipo y el id del registro, el workspace, la persona y algunas propiedades, y contesta JSON con el formato de las CRM cards de HubSpot. Quien abre Ajustes ve esta dirección: no pongas claves en ella, verificá la firma.",
+    "appCardSecret": "Secreto de firma",
+    "appCardSecretShow": "Ver secreto",
+    "appCardSecretRotate": "Cambiar secreto",
+    "appCardSecretRotateConfirm": "El secreto actual deja de andar en el acto.",
+    "appCardSecretHelp": "Cada pedido lleva Zerosoft-Signature: t=(hora unix),v1=(HMAC-SHA256 en hex de \"t.url\" con este secreto).",
+    "appCard": {
+      "loading": "Cargando desde la app...",
+      "retry": "Probar de nuevo",
+      "empty": "La app no tiene nada para este registro.",
+      "seeAll": "Ver todo en la app",
+      "seeAllCount": "Ver los {count} en la app",
+      "yes": "Sí",
+      "no": "No",
+      "errors": {
+        "not_configured": "Un admin tiene que cargar la URL de datos de esta tarjeta en Ajustes.",
+        "unsafe_url": "La URL de datos de esta tarjeta apunta a una dirección a la que el CRM no llama.",
+        "timeout": "La app tardó demasiado en contestar.",
+        "http_error": "La app contestó con un error ({status}).",
+        "bad_response": "La app contestó en un formato que la tarjeta no entiende.",
+        "unreachable": "No se pudo llegar a la app.",
+        "failed": "No se pudo cargar esta tarjeta."
       }
     }
   },
@@ -6702,6 +7234,8 @@
       "last": "Último toque",
       "linear": "Lineal",
       "u_shaped": "En U",
+      "w_shaped": "En W",
+      "full_path": "Recorrido completo",
       "time_decay": "Decaimiento temporal"
     },
     "modelsShort": {
@@ -6709,6 +7243,8 @@
       "last": "Último",
       "linear": "Lineal",
       "u_shaped": "En U",
+      "w_shaped": "En W",
+      "full_path": "Completo",
       "time_decay": "Decaim."
     },
     "modelDesc": {
@@ -6716,6 +7252,8 @@
       "last": "Todo el crédito va al último punto de contacto antes de la conversión.",
       "linear": "Cada punto de contacto recibe la misma parte del crédito.",
       "u_shaped": "40% al primer punto de contacto, 40% al último y 20% repartido entre los del medio.",
+      "w_shaped": "30% al primer punto de contacto, 30% al último antes de crearse el contacto, 30% al último antes de crearse el deal y 10% repartido entre el resto.",
+      "full_path": "22,5% al primer punto de contacto y a los últimos antes de crearse el contacto, de crearse el deal y de ganarse, y 10% repartido entre el resto.",
       "time_decay": "Los puntos de contacto más cercanos a la conversión reciben más crédito: la mitad por cada 7 días antes."
     },
     "dimensions": {
@@ -6740,5 +7278,489 @@
     "empty": "No hay nada para atribuir en este período.",
     "truncated": "Solo se cuentan las 5.000 conversiones más recientes.",
     "howItWorks": "Los puntos de contacto son los envíos de formularios de cada contacto, con sus parámetros UTM y el referrer. Una conversión sin ninguno cuenta una vez con la fuente cargada en el registro."
+  },
+  "exportJobs": {
+    "title": "Exports",
+    "description": "Las vistas de más de {cap} registros se arman en segundo plano y te llegan por mail. Los archivos quedan acá {days} días.",
+    "empty": "Todavía no hay exports",
+    "emptyBody": "Cuando una vista tiene más de {cap} registros, Exportar vista ofrece mandártelos todos por mail. También aparecen acá.",
+    "col": {
+      "file": "Archivo",
+      "records": "Registros",
+      "status": "Estado",
+      "requested": "Pedido",
+      "actions": "Acciones"
+    },
+    "status": {
+      "queued": "En espera",
+      "running": "Preparando…",
+      "done": "Listo",
+      "failed": "Falló",
+      "expired": "Vencido"
+    },
+    "rows": "{rows, plural, one {# registro} other {# registros}}",
+    "capped": "Primeros {rows} de {total}",
+    "download": "Bajar",
+    "expiresOn": "Disponible hasta el {date}",
+    "error": {
+      "forbidden": "Ya no podés exportar del CRM.",
+      "invalid_view": "La vista cambió y sus filtros ya no son válidos.",
+      "not_found": "El objeto de esta vista ya no existe.",
+      "storage_unavailable": "No hubo dónde guardar el archivo. Probá más tarde.",
+      "failed": "El export falló. Probá de nuevo desde la vista."
+    },
+    "entity": {
+      "contacts": "Contactos",
+      "companies": "Empresas",
+      "deals": "Deals",
+      "tickets": "Tickets",
+      "meetings": "Reuniones",
+      "leads": "Leads",
+      "object": "Objeto propio",
+      "calls": "Llamadas"
+    },
+    "mail": {
+      "readySubject": "Tu export del CRM está listo",
+      "readyBody": "Tu export {file} está listo, con {rows, plural, one {# registro} other {# registros}}.",
+      "capped": "La vista tenía {total} registros; el archivo tiene los primeros {rows}. Acotá los filtros para exportar el resto.",
+      "expires": "El link sirve {days} días, solo para vos.",
+      "download": "Bajarlo",
+      "failedSubject": "No se pudo armar tu export del CRM",
+      "failedBody": "No pudimos armar tu export del CRM. Abrí tus exports para ver por qué y probá de nuevo desde la vista.",
+      "open": "Abrir tus exports"
+    }
+  },
+  "audit": {
+    "title": "Registro de auditoría",
+    "description": "Quién exportó, importó, borró, editó (un registro o en masa), fusionó o cambió un ajuste o un workflow del CRM, y cuándo, desde la app o por la API, y qué propiedades cambiaron los workflows. Se guarda un año. Solo lo ven los admins.",
+    "empty": "Todavía no hay nada registrado",
+    "emptyBody": "Acá aparecen los exports, imports, borrados, ediciones de registros, fusiones, propiedades que cambian los workflows y cambios en los ajustes y workflows del CRM.",
+    "emptyFiltered": "Nada coincide con estos filtros",
+    "forbidden": "Solo los admins del workspace ven el registro de auditoría.",
+    "filters": {
+      "label": "Filtrar el registro",
+      "category": "Categoría",
+      "allCategories": "Todas las categorías",
+      "person": "Persona",
+      "allPeople": "Todos",
+      "from": "Desde",
+      "to": "Hasta",
+      "apply": "Aplicar",
+      "clear": "Sacar filtros"
+    },
+    "exportCsv": "Exportar CSV",
+    "loadOlder": "Eventos anteriores",
+    "newest": "Volver a los más nuevos",
+    "col": {
+      "when": "Fecha",
+      "who": "Persona",
+      "category": "Categoría",
+      "action": "Acción",
+      "records": "Registros",
+      "details": "Detalle"
+    },
+    "category": {
+      "export": "Exportar",
+      "import": "Importar",
+      "delete": "Borrar",
+      "settings": "Ajustes",
+      "records": "Registros"
+    },
+    "entity": {
+      "contacts": "contactos",
+      "companies": "empresas",
+      "deals": "deals",
+      "activities": "actividades",
+      "leads": "leads",
+      "tickets": "tickets",
+      "products": "productos",
+      "quotes": "cotizaciones",
+      "meetings": "reuniones",
+      "object": "registros de un objeto propio",
+      "records": "registros",
+      "calls": "llamadas"
+    },
+    "action": {
+      "export_file": "Exportó {what}",
+      "export_emailed": "Pidió por mail un export de {what}",
+      "import_file": "Importó {what}",
+      "import_api": "Arrancó un import desde {source}",
+      "import_undone": "Deshizo un import",
+      "delete_bulk": "Borró {what} en masa",
+      "delete_purged": "Borró registros de la papelera para siempre",
+      "settings_general": "Cambió ajustes del CRM",
+      "settings_visibility": "Cambió qué registros ven los members",
+      "settings_member_access": "Cambió qué ve, edita y borra {target}",
+      "settings_field_permissions": "Cambió quién ve o edita la propiedad {target}",
+      "settings_pipeline_created": "Creó el pipeline {target}",
+      "settings_pipeline_updated": "Editó el pipeline {target}",
+      "settings_pipeline_deleted": "Borró el pipeline {target}",
+      "settings_property_created": "Creó la propiedad {target}",
+      "settings_property_updated": "Editó la propiedad {target}",
+      "settings_property_deleted": "Borró la propiedad {target}",
+      "settings_property_archived": "Archivó la propiedad {target}",
+      "settings_property_restored": "Restauró la propiedad {target}",
+      "settings_team_created": "Creó el equipo de ventas {target}",
+      "settings_team_updated": "Editó el equipo de ventas {target}",
+      "settings_team_deleted": "Borró el equipo de ventas {target}",
+      "settings_hubspot_connected": "Conectó el sync con HubSpot",
+      "settings_hubspot_disconnected": "Desconectó el sync con HubSpot",
+      "records_bulk_edited": "Editó {property} en {what} en masa",
+      "records_merged": "Fusionó {dropped} en {target} ({one})",
+      "records_api_batch": "Corrió un lote sobre {what}",
+      "records_workflow_enrolled": "Inscribió registros existentes en el workflow {target}",
+      "delete_record": "Borró {target} ({one})",
+      "settings_workflow_created": "Creó el workflow {target}",
+      "settings_workflow_updated": "Editó el workflow {target}",
+      "settings_workflow_deleted": "Borró el workflow {target}",
+      "settings_workflow_enabled": "Prendió el workflow {target}",
+      "settings_workflow_disabled": "Apagó el workflow {target}",
+      "records_edited": "Editó {property} en {target} ({one})",
+      "records_workflow_edited": "El workflow {target} cambió {property} en {what}",
+      "records_workflow_edited_one": "El workflow {target} cambió {property} en {record} ({one})",
+      "settings_property_group_updated": "Editó el grupo de propiedades {target}",
+      "settings_property_group_deleted": "Borró el grupo de propiedades {target}"
+    },
+    "kind": {
+      "all": "Todo",
+      "view": "Una vista",
+      "selection": "Registros elegidos"
+    },
+    "mode": {
+      "skip": "Duplicados salteados",
+      "update": "Duplicados actualizados"
+    },
+    "purgedAll": "Vació la papelera",
+    "importCounts": "{created} creados, {updated} actualizados",
+    "rules": "{count, plural, =0 {Sin reglas} one {# regla} other {# reglas}}",
+    "visibility": {
+      "all": "Los members ven todos los registros",
+      "mine": "Los members ven sus registros",
+      "team": "Los members ven los registros de su equipo"
+    },
+    "setting": {
+      "baseCurrency": "Moneda base",
+      "quoteAcceptMovesDeal": "Una cotización aceptada mueve el deal",
+      "callOutcomes": "Resultados de llamada",
+      "whatsappOutcomes": "Resultados de WhatsApp",
+      "lifecycleAuto": "Lifecycle stage automático",
+      "autoCreateCompany": "Crear empresas desde el dominio del email"
+    },
+    "entityOne": {
+      "contacts": "contacto",
+      "companies": "empresa",
+      "deals": "deal",
+      "leads": "lead",
+      "tickets": "ticket",
+      "record": "registro"
+    },
+    "batch": {
+      "create": "Crear",
+      "update": "Editar",
+      "upsert": "Crear o editar",
+      "delete": "Borrar"
+    },
+    "source": {
+      "api": "Por la API"
+    },
+    "field": {
+      "ownerId": "responsable",
+      "lifecycleStage": "lifecycle stage",
+      "leadStatus": "estado del lead",
+      "source": "origen",
+      "companyId": "empresa",
+      "jobTitle": "cargo",
+      "city": "ciudad",
+      "country": "país",
+      "industry": "industria",
+      "employees": "empleados",
+      "stageId": "etapa",
+      "priority": "prioridad",
+      "closeDate": "fecha de cierre",
+      "currency": "moneda",
+      "dealType": "tipo de deal",
+      "nextStep": "próximo paso",
+      "wonReason": "motivo de ganado",
+      "firstName": "nombre",
+      "lastName": "apellido",
+      "email": "email",
+      "phone": "teléfono",
+      "mobilePhone": "celular",
+      "website": "sitio web",
+      "streetAddress": "dirección",
+      "state": "estado o región",
+      "postalCode": "código postal",
+      "timeZone": "zona horaria",
+      "linkedinUrl": "LinkedIn",
+      "name": "nombre",
+      "domain": "dominio",
+      "description": "descripción",
+      "annualRevenue": "facturación anual",
+      "companyType": "tipo",
+      "foundedYear": "año de fundación",
+      "parentCompanyId": "empresa madre",
+      "amount": "monto",
+      "lostReason": "motivo de perdido",
+      "amountOverride": "monto a mano",
+      "pipelineId": "pipeline",
+      "contactId": "contacto",
+      "dealId": "deal",
+      "disqualifyReason": "motivo de descalificación"
+    },
+    "andMore": "{names} y {count} más",
+    "workflowActor": "Workflow",
+    "openRecord": "Abrir el registro"
+  },
+  "workspace": {
+    "title": "Espacio de ventas",
+    "descriptionMine": "Tu día en un lugar: reuniones, tareas por hacer, leads abiertos y lo que hicieron tus compradores.",
+    "descriptionOf": "El día de {name}: reuniones, tareas por hacer, leads abiertos y lo que hicieron sus compradores.",
+    "ownerLabel": "Persona",
+    "me": "Yo",
+    "privateChat": "Chat privado",
+    "stats": {
+      "meetings": "Reuniones hoy",
+      "tasks": "Tareas para hoy",
+      "leads": "Leads abiertos",
+      "feed": "Actividad de compradores, {days} días"
+    },
+    "schedule": {
+      "title": "Agenda de hoy",
+      "all": "Reuniones",
+      "empty": "No hay reuniones hoy.",
+      "untitled": "Reunión"
+    },
+    "tasks": {
+      "title": "Tareas por hacer",
+      "all": "Todas las tareas",
+      "empty": "Nada vencido ni para hoy.",
+      "untitled": "Tarea",
+      "overdue": "Vencida",
+      "start": "{count, plural, one {Empezar # tarea} other {Empezar # tareas}}"
+    },
+    "feed": {
+      "title": "Actividad de compradores",
+      "empty": "Nada de los compradores en los últimos {days} días. Acá aparecen las aperturas y clicks de los emails con seguimiento, los formularios enviados y los documentos compartidos que se abrieron.",
+      "opened": "{who} abrió un email",
+      "clicked": "{who} hizo click en un link",
+      "clickedDetail": "{subject} · {host}",
+      "someone": "Un contacto",
+      "noSubject": "(sin asunto)",
+      "submitted": "{who} completó un formulario",
+      "viewed": "{who} abrió un documento"
+    },
+    "leads": {
+      "title": "Leads abiertos",
+      "all": "Todos los leads",
+      "empty": "No hay leads abiertos."
+    }
+  },
+  "dataQuality": {
+    "title": "Calidad de datos",
+    "description": "Problemas en contactos, empresas y deals, duplicados, propiedades sin uso e imports para revisar, en todo el workspace.",
+    "forbidden": "Solo los admins ven la calidad de datos.",
+    "settingsLink": "Abrir calidad de datos",
+    "cards": {
+      "formatting": "Problemas en registros",
+      "dupContacts": "Contactos duplicados",
+      "dupCompanies": "Empresas duplicadas",
+      "unused": "Propiedades sin uso",
+      "imports": "Imports con errores"
+    },
+    "tabs": {
+      "formatting": "Problemas",
+      "properties": "Propiedades",
+      "imports": "Imports"
+    },
+    "col": {
+      "issue": "Problema",
+      "count": "Registros",
+      "actions": "Acciones",
+      "record": "Registro",
+      "property": "Propiedad",
+      "current": "Valor actual",
+      "suggestion": "Corrección sugerida",
+      "object": "Objeto",
+      "filled": "Registros con valor",
+      "status": "Estado",
+      "file": "Archivo",
+      "imported": "Importados",
+      "failed": "Sin importar",
+      "when": "Importado el"
+    },
+    "kind": {
+      "whitespace": "Espacios de más",
+      "capitalization": "Mayúsculas",
+      "email_case": "Email con mayúsculas",
+      "email_invalid": "Email inválido",
+      "phone_invalid": "Teléfono inválido",
+      "phone_format": "Teléfono sin código de país",
+      "domain_format": "Formato del dominio",
+      "option_invalid": "Opción que ya no existe",
+      "value_invalid": "Valor de otro tipo",
+      "deal_close_past": "Fecha de cierre pasada",
+      "deal_no_association": "Deal sin contactos ni empresas"
+    },
+    "kindHelp": {
+      "whitespace": "Espacios al principio o al final, o dos seguidos, en propiedades del sistema y propias de contactos, empresas y deals.",
+      "capitalization": "Nombres o apellidos todo en minúsculas o todo en mayúsculas.",
+      "email_case": "Emails con mayúsculas. Se guardan en minúsculas.",
+      "email_invalid": "Emails sin una dirección válida. Se corrigen a mano.",
+      "phone_invalid": "Teléfonos con letras, o muy cortos o muy largos para ser un número (de 7 a 15 dígitos). Se corrigen a mano.",
+      "phone_format": "Teléfonos escritos sin el código de país, en contactos y empresas con el país cargado (en el registro o, para un contacto, en su empresa). La corrección suma el código y saca el 0 de adelante: 011 4555-1234 en Argentina queda +54 1145551234.",
+      "domain_format": "Dominios de empresa con http://, www o una ruta.",
+      "option_invalid": "Propiedades propias de lista o de selección múltiple con un valor que no está entre sus opciones, por ejemplo después de sacar una opción. Se corrigen a mano.",
+      "value_invalid": "Propiedades propias con un valor que no es de su tipo: un número, una fecha, una URL o un teléfono que no lo son. Se corrigen a mano.",
+      "deal_close_past": "Deals abiertos con la fecha de cierre ya pasada. Cambiá la fecha o cerrá el deal.",
+      "deal_no_association": "Deals abiertos sin ningún contacto ni empresa. Sumá con quién es el deal."
+    },
+    "field": {
+      "first_name": "Nombre",
+      "last_name": "Apellido",
+      "email": "Email",
+      "name": "Nombre de la empresa",
+      "domain": "Dominio",
+      "phone": "Teléfono",
+      "dealName": "Nombre del deal",
+      "close_date": "Fecha de cierre",
+      "associations": "Contactos y empresas"
+    },
+    "entity": {
+      "contact": "Contacto",
+      "company": "Empresa",
+      "deal": "Deal"
+    },
+    "objects": {
+      "contacts": "Contactos",
+      "companies": "Empresas",
+      "deals": "Deals"
+    },
+    "fix": "Corregir",
+    "fixAll": "Corregir todos",
+    "edit": "Editar",
+    "manual": "Corregir a mano",
+    "unnamed": "(sin nombre)",
+    "capped": "Se ven {shown} de {total}. Corregí estos para ver el resto.",
+    "fixError": "No se pudo aplicar la corrección. Probá de nuevo.",
+    "fixFailed": "No se pudo aplicar la corrección: otro registro ya tiene ese valor.",
+    "formatting": {
+      "empty": "No hay problemas para corregir",
+      "emptyBody": "Los contactos, empresas, deals y sus propiedades propias están prolijos."
+    },
+    "properties": {
+      "empty": "Todavía no hay propiedades propias",
+      "emptyBody": "Las propiedades propias de contactos, empresas y deals aparecen acá con cuántos registros las usan.",
+      "create": "Crear una propiedad",
+      "help": "Propiedades propias de contactos, empresas y deals, las menos usadas primero. Una propiedad que nadie completa se puede archivar o borrar en Ajustes › Datos."
+    },
+    "unused": "Sin uso",
+    "low": "Poco uso",
+    "ok": "En uso",
+    "filled": "{filled} de {total} ({pct}%)",
+    "imports": {
+      "empty": "Sin imports con errores",
+      "emptyBody": "Tus últimos imports trajeron todas las filas.",
+      "history": "Ver el historial de imports",
+      "help": "Imports recientes con filas que no entraron o con avisos. Deshacelos o reintentá desde el <link>historial de imports</link>.",
+      "noName": "Import",
+      "failed": "{rows} filas, {errors} mensajes",
+      "errorFile": "Archivo de errores"
+    },
+    "none": "Ninguno"
+  },
+  "meetingInvite": {
+    "toggle": "Mandar invitación de calendario",
+    "guests": "Invitados",
+    "guestsHint": "Emails separados por coma",
+    "hint": "Cada invitado recibe un email con la invitación para sumar a su calendario, y a vos te llega una copia. Si después cambiás el horario, se manda la actualización.",
+    "needsGuests": "Agregá al menos un email de invitado.",
+    "needsDate": "Elegí la fecha y la hora de la reunión para mandar la invitación.",
+    "sent": "Invitación enviada.",
+    "notSent": "La reunión se guardó, pero la invitación no se pudo mandar.",
+    "invited": "Invitados: {to}"
+  },
+  "propertyGroups": {
+    "title": "Grupos de propiedades",
+    "desc": "Renombrá, ordená y borrá los grupos de las propiedades propias. Cada grupo es una tarjeta en la ficha, en este orden.",
+    "object": "Objeto",
+    "empty": "Todavía no hay grupos. Poné una propiedad propia en un grupo en la lista de arriba.",
+    "name": "Nombre del grupo",
+    "count": "{count, plural, one {# propiedad} other {# propiedades}}",
+    "moveUp": "Subir {name}",
+    "moveDown": "Bajar {name}",
+    "delete": "Borrar",
+    "deleteTitle": "Borrar el grupo {name}",
+    "moveTo": "Pasar sus propiedades a",
+    "noGroup": "Sin grupo",
+    "confirmDelete": "Borrar grupo",
+    "note": "Renombrar un grupo con el nombre de otro los junta. Borrar un grupo conserva sus propiedades y sus valores.",
+    "errors": {
+      "group_not_found": "Ese grupo ya no existe. Recargá la página.",
+      "invalid_group": "Elegí otro grupo o escribí un nombre."
+    }
+  },
+  "recordAccess": {
+    "readOnlyNote": "Ves este registro pero no lo podés editar",
+    "bulkSkipped": "{count, plural, one {# registro quedó como estaba: no lo podés editar.} other {# registros quedaron como estaban: no los podés editar.}}"
+  },
+  "callsIndex": {
+    "title": "Llamadas",
+    "range": {
+      "all": "Todas las fechas",
+      "today": "Hoy",
+      "week": "Esta semana",
+      "month": "Este mes"
+    },
+    "filterRange": "Fecha",
+    "searchPlaceholder": "Buscar llamadas, contactos, teléfonos o empresas",
+    "filterOwner": "Responsable",
+    "ownerMe": "Yo",
+    "ownerUnassigned": "Sin responsable",
+    "filterOutcome": "Resultado",
+    "outcomeNone": "Sin resultado",
+    "outcomeLabel": "Resultado de la llamada",
+    "filterDirection": "Dirección",
+    "direction": {
+      "inbound": "Entrante",
+      "outbound": "Saliente"
+    },
+    "filterChannel": "Canal",
+    "channel": {
+      "phone": "Llamadas",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "linkedin": "Mensajes de LinkedIn",
+      "postal": "Correo postal",
+      "any": "Todos los canales"
+    },
+    "table": {
+      "title": "Llamada",
+      "start": "Fecha",
+      "duration": "Duración",
+      "direction": "Dirección",
+      "outcome": "Resultado",
+      "record": "Asociada a",
+      "owner": "Responsable",
+      "company": "Empresa",
+      "deal": "Deal",
+      "channel": "Canal",
+      "created": "Registrada el"
+    },
+    "duration": "{min} min",
+    "empty": {
+      "all": "Todavía no hay llamadas",
+      "today": "No hay llamadas hoy",
+      "week": "No hay llamadas esta semana",
+      "month": "No hay llamadas este mes"
+    },
+    "emptyBody": "Acá aparecen las llamadas registradas en un contacto, una empresa o un deal, y las hechas desde el navegador.",
+    "emptyFiltered": "Ninguna llamada coincide con estos filtros",
+    "emptyFilteredBody": "Cambiá los filtros o limpialos para ver todas las llamadas.",
+    "goContacts": "Ir a contactos",
+    "selectCall": "Elegir llamada",
+    "bulkLabel": "Llamadas elegidas",
+    "bulkSelected": "{count, plural, one {# llamada elegida} other {# llamadas elegidas}}",
+    "bulkConfirmDelete": "{count, plural, one {¿Borrar # llamada?} other {¿Borrar # llamadas?}}",
+    "bulkExport": "Exportar"
   }
 }

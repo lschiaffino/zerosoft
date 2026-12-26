@@ -45,6 +45,7 @@ import {
   type PeriodLimits,
 } from './calendar-limits';
 import { sanitizeUtm } from './calendar-redirect';
+import { rescheduleDuration, resolveDuration } from './calendar-durations';
 import { parseTracking } from './calendar-tracking';
 import { parseConferencing, parseLocations, pickLocation, resolveLocation, type LocationOption } from './calendar-locations';
 
@@ -294,7 +295,7 @@ export async function getEventTypeByHandle(
   const row = (await getDb()
     .prepare(
       `SELECT e.* FROM calendar_event_types e JOIN users u ON u.id = e.user_id
-       WHERE u.handle = ? AND e.slug = ? AND e.active = 1`,
+       WHERE u.handle = ? AND e.slug = ? AND e.active = 1 AND u.suspended_at IS NULL`,
     )
     .get(handle.toLowerCase(), slug)) as CalendarEventTypeRow | undefined;
   return row ? decorateEventType(row) : undefined;
@@ -317,7 +318,7 @@ export async function getPublicProfile(
   members: Array<{ id: string; name: string; eventTypeIds: string[] }>;
 } | null> {
   const user = (await getDb()
-    .prepare('SELECT id, name, email, handle FROM users WHERE handle = ?')
+    .prepare('SELECT id, name, email, handle FROM users WHERE handle = ? AND suspended_at IS NULL')
     .get(handle.toLowerCase())) as { id: string; name: string | null; email: string; handle: string } | undefined;
   if (!user) return null;
   const brand = await getWorkspaceBrand(user.id);
@@ -927,14 +928,14 @@ export async function getAvailableDays(
   eventTypeId: string,
   timezone: string,
   month: string,
-  opts: { excludeBookingId?: string; hostId?: string | null } = {},
+  opts: SlotOpts = {},
 ): Promise<string[]> {
   const m = /^(\d{4})-(\d{2})$/.exec(month);
   if (!m) return [];
   const year = Number(m[1]);
   const mon = Number(m[2]);
   if (mon < 1 || mon > 12) return [];
-  const ctx = await loadSlotContext(eventTypeId, opts.excludeBookingId, opts.hostId);
+  const ctx = await loadSlotContext(eventTypeId, opts);
   if (!ctx) return [];
   const daysInMonth = new Date(Date.UTC(year, mon, 0)).getUTCDate();
   const first = `${m[1]}-${m[2]}-01`;
@@ -968,7 +969,7 @@ export async function findOfferedSlot(
   eventTypeId: string,
   start: Date,
   timezone: string,
-  opts: { excludeBookingId?: string; hostId?: string | null } = {},
+  opts: SlotOpts = {},
 ): Promise<TimeRange | null> {
   const slots = await getAvailableSlots(eventTypeId, timezone, localDate(start, timezone), opts);
   return slots.find((s) => Math.abs(s.start.getTime() - start.getTime()) < 60_000) ?? null;
@@ -1444,7 +1445,10 @@ export async function createBooking(
   const picked = pickLocation(parseLocations(eventType.locations), payload.location);
   if (picked && 'error' in picked) throw new CalendarError(picked.error, 400);
 
-  const end = new Date(start.getTime() + eventType.duration_min * 60_000);
+  // Duración elegida por el invitado (una de las que ofrece el evento) o la principal.
+  const durationMin = resolveDuration(eventType, payload.durationMin);
+  if (durationMin === null) throw new CalendarError('invalid_duration', 400);
+  const end = new Date(start.getTime() + durationMin * 60_000);
   const assignment = await pickFreeHost(eventType, { start, end }, undefined, null, opts.hostId ?? null);
   if (!assignment) throw new CalendarError('slot_unavailable', 409);
   // Envío de un routing form del mismo workspace (embudo); otro id se ignora.
@@ -1941,7 +1945,8 @@ export async function rescheduleBooking(id: string, newStart: Date): Promise<Cal
   if (!eventType) throw new CalendarError('not_found', 404);
   if (Number.isNaN(newStart.getTime()) || newStart.getTime() < Date.now()) throw new CalendarError('invalid_input', 400);
 
-  const newEnd = new Date(newStart.getTime() + eventType.duration_min * 60_000);
+  // Mantiene el largo que eligió el invitado mientras el evento lo siga ofreciendo.
+  const newEnd = new Date(newStart.getTime() + rescheduleDuration(eventType, booking) * 60_000);
   const assignment = await pickFreeHost(eventType, { start: newStart, end: newEnd }, id, booking.host_user_id);
   if (!assignment) throw new CalendarError('slot_unavailable', 409);
   const hostUserId = assignment.host;
@@ -2502,6 +2507,19 @@ interface SlotContext {
   collective: boolean;
   /** Lugares por horario (0 = evento normal). */
   seats: number;
+  /** Cada cuánto arranca un slot: el intervalo del evento o su duración principal (también con otra duración elegida). */
+  stepMin: number;
+}
+
+/**
+ * `excludeBookingId`: horarios para mover esa reserva. `hostId`: solo la
+ * agenda de esa persona del pool. `durationMin`: la duración que eligió el
+ * invitado (una que el evento ofrece; si no, no hay slots).
+ */
+export interface SlotOpts {
+  excludeBookingId?: string;
+  hostId?: string | null;
+  durationMin?: number | null;
 }
 
 /**
@@ -2509,13 +2527,20 @@ interface SlotContext {
  * del mismo event type). Reprogramar no es una reserva nueva: vale aunque el
  * evento esté desactivado o sea un link de un solo uso ya consumido.
  */
-async function loadSlotContext(eventTypeId: string, excludeBookingId?: string, onlyHost?: string | null): Promise<SlotContext | null> {
-  const eventType = await getEventTypeById(eventTypeId);
-  if (!eventType) return null;
-  if (!(excludeBookingId && (await isReschedulableBooking(excludeBookingId, eventTypeId)))) {
-    if (eventType.active !== 1) return null;
-    if (eventType.single_use === 1 && eventType.used_at) return null;
+async function loadSlotContext(eventTypeId: string, opts: SlotOpts = {}): Promise<SlotContext | null> {
+  const { excludeBookingId, hostId: onlyHost } = opts;
+  const baseEventType = await getEventTypeById(eventTypeId);
+  if (!baseEventType) return null;
+  const moving = excludeBookingId ? await reschedulableBooking(excludeBookingId, eventTypeId) : null;
+  if (!moving) {
+    if (baseEventType.active !== 1) return null;
+    if (baseEventType.single_use === 1 && baseEventType.used_at) return null;
   }
+  // Duración del slot: la elegida, o al reprogramar la de la propia reserva (si el evento todavía la ofrece).
+  const durationMin =
+    opts.durationMin != null || !moving ? resolveDuration(baseEventType, opts.durationMin) : rescheduleDuration(baseEventType, moving);
+  if (durationMin === null) return null;
+  const eventType = durationMin === baseEventType.duration_min ? baseEventType : { ...baseEventType, duration_min: durationMin };
 
   const calendarUser = await getCalendarUser(eventType.user_id);
   const rules = getBookingRules(eventType);
@@ -2549,15 +2574,20 @@ async function loadSlotContext(eventTypeId: string, excludeBookingId?: string, o
     maxFutureDays: effectiveMaxFutureDays(eventType, calendarUser),
     limits: limitConfigFor(eventType, calendarUser, scheduleTimezone),
     offered: parseOneOffTimes(eventType.one_off_times),
+    stepMin: slotStepMin(baseEventType.duration_min, rules.slotIntervalMin),
   };
 }
 
 /** La reserva existe, está confirmada y es de ese event type (se puede reprogramar). */
 export async function isReschedulableBooking(bookingId: string, eventTypeId: string): Promise<boolean> {
+  return (await reschedulableBooking(bookingId, eventTypeId)) !== null;
+}
+
+async function reschedulableBooking(bookingId: string, eventTypeId: string): Promise<{ starts_at: string; ends_at: string } | null> {
   const row = (await getDb()
-    .prepare(`SELECT 1 AS one FROM calendar_bookings WHERE id = ? AND event_type_id = ? AND status = 'confirmed'`)
-    .get(bookingId, eventTypeId)) as { one: number } | undefined;
-  return row?.one === 1;
+    .prepare(`SELECT starts_at, ends_at FROM calendar_bookings WHERE id = ? AND event_type_id = ? AND status = 'confirmed'`)
+    .get(bookingId, eventTypeId)) as { starts_at: string; ends_at: string } | undefined;
+  return row ?? null;
 }
 
 /** Máximo de días para reservar: la regla del evento o, si no tiene, la del workspace. */
@@ -2610,7 +2640,7 @@ function slotsForDay(
     weekly: ctx.weekly,
     overrides: ctx.overrides,
     durationMin: ctx.eventType.duration_min,
-    stepMin: slotStepMin(ctx.eventType.duration_min, getBookingRules(ctx.eventType).slotIntervalMin),
+    stepMin: ctx.stepMin,
     minStart: ctx.minStart,
     isFree,
   });
@@ -2661,10 +2691,10 @@ export async function getAvailableSlots(
   eventTypeId: string,
   timezone: string,
   date: string,
-  opts: { excludeBookingId?: string; hostId?: string | null } = {},
+  opts: SlotOpts = {},
 ): Promise<OfferedSlot[]> {
   if (!parseDate(date)) return [];
-  const ctx = await loadSlotContext(eventTypeId, opts.excludeBookingId, opts.hostId);
+  const ctx = await loadSlotContext(eventTypeId, opts);
   if (!ctx) return [];
   // Margen de 1 día por buffers.
   const dayStart = localToUtc(date, '00:00:00', timezone);

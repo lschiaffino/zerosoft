@@ -1,3 +1,24 @@
 {
-  "subGrouping": "Subagrupar"
+  "subGrouping": "Subagrupar",
+  "boardRows": "Filas",
+  "boardRowToggle": "Mostrar u ocultar la fila {name}",
+  "search": {
+    "title": "Buscar",
+    "label": "Buscar issues",
+    "placeholder": "Buscá issues por ID, título, descripción o comentarios…",
+    "submit": "Buscar",
+    "searching": "Buscando…",
+    "hint": "Escribí lo que te acordás y apretá Enter. Cada palabra tiene que estar en el issue, en cualquier orden: en el ID, el título, la descripción o los comentarios. No importan los acentos ni las mayúsculas. Poné una frase entre comillas para buscarla tal cual.",
+    "tooShort": "Escribí al menos 2 caracteres.",
+    "emptyTitle": "Ningún issue coincide con “{query}”",
+    "emptyBody": "Probá con menos palabras o con otras. Cada palabra tiene que estar en el issue; una palabra de 5 letras o más puede tener un error de tipeo.",
+    "count": "{count, plural, one {# issue} other {# issues}}",
+    "countCapped": "Se muestran los primeros {shown} de {total} issues, con los que coinciden en el título primero. Sumá una palabra para acotar.",
+    "inDescription": "Descripción",
+    "inComment": "Comentario",
+    "updated": "Actualizado {date}",
+    "fuzzy": "Ningún issue tiene “{query}” tal cual. Estos coinciden con un error de tipeo por palabra.",
+    "recent": "Vistos hace poco",
+    "recentClear": "Borrar"
+  }
 }

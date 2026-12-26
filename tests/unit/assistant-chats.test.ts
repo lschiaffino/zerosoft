@@ -191,6 +191,48 @@ describe('qué tengo atrasado (Inbox)', () => {
     expect(await hasChatGrant({ workspaceId: w.u.id, personId: w.u.id }, 'inbox', null)).toBe(false);
   });
 
+  it('buscar en los mensajes (Ask AI): pide permiso, usa los filtros, contesta con link al mensaje y no guarda el texto', async () => {
+    const w = await inboxWorld('chats-search');
+    const user = owner(w.u);
+    setAssistantModelOverride(fakeModel(fakeAssistantStep));
+    // Sin permiso: la tarjeta, nada buscado.
+    const first = await turn(user, `search inbox ${SENTINEL}`);
+    expect((first.results.find((x) => x.tool === 'inbox_search_messages')!.output as { status: string }).status).toBe('awaiting_permission');
+    expect(JSON.stringify(first.events)).not.toContain('llega el martes');
+    expect(first.actions.map((a) => a.tool)).toEqual(['grant_chat_access']);
+
+    await (await import('@/lib/assistant/chat-access')).grantChatAccess({ workspaceId: w.u.id, personId: w.u.id }, 'inbox', 'always', null);
+    // Lo que manda la tarjeta al permitir: vuelve a hacer la búsqueda que se había pedido.
+    const go = await turn(user, 'Allowed. Go ahead.', { conversationId: first.conversationId });
+    expect(go.results.find((x) => x.tool === 'inbox_search_messages')!.output).toEqual({ read: 1, withheld: true });
+    expect(go.results.some((x) => x.tool === 'inbox_read_chats')).toBe(false);
+    const spy = vi.spyOn(await import('@/lib/mcp/untrusted'), 'wrapUntrusted');
+    const r = await turn(user, `search inbox ${SENTINEL} from:ana`, { conversationId: first.conversationId });
+    const res = r.results.find((x) => x.tool === 'inbox_search_messages')!;
+    // La pantalla ve cuántos, nunca el texto; el modelo lo recibe marcado como de terceros.
+    expect(res.output).toEqual({ read: 1, withheld: true });
+    const seen = String(spy.mock.results.at(-1)?.value);
+    expect(seen).toMatch(/^<untrusted_data source="inbox.search" nonce="[0-9a-f]+">/);
+    expect(seen).toContain(SENTINEL);
+    expect(seen).toContain(`/app/inbox?t=${w.ana.id}&m=`);
+    expect(r.text).toContain('**Ana**');
+    expect(r.text).toContain(`/app/inbox?t=${w.ana.id}&m=`);
+    // Un filtro que no coincide no trae nada.
+    const none = await turn(user, `search inbox ${SENTINEL} from:beto`, { conversationId: first.conversationId });
+    expect(none.results.find((x) => x.tool === 'inbox_search_messages')!.output).toEqual({ read: 0, withheld: true });
+    spy.mockRestore();
+    // El resultado de la búsqueda no queda en la charla guardada (solo la respuesta que dio el asistente).
+    const saved = JSON.stringify((await listMessages(first.conversationId, 50)).map((m) => (m as { parts?: unknown }).parts ?? null));
+    expect(saved).not.toContain('llega el martes');
+
+    // Un member con permiso busca en su propio Inbox, nunca en el del dueño.
+    const member = await makeUser('chats-search-m');
+    const as = { ...w.u, actingUser: member, role: 'member', apps: '*' } as unknown as SessionUser;
+    await (await import('@/lib/assistant/chat-access')).grantChatAccess({ workspaceId: w.u.id, personId: member.id }, 'inbox', 'always', null);
+    const theirs = await turn(as, `search inbox ${SENTINEL}`);
+    expect(theirs.results.find((x) => x.tool === 'inbox_search_messages')!.output).toEqual({ read: 0, withheld: true });
+  });
+
   it('acciones propuestas en una tarjeta: borrador sin enviar y posponer; al confirmar quedan en Inbox', async () => {
     const w = await inboxWorld('chats-act');
     const user = owner(w.u);

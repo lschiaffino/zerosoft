@@ -325,6 +325,8 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
       { group: 'track', label: tTrack('cmdk.newProject'), meta: '', href: '/app/track?newProject=1' },
       { group: 'track', label: tTrack('cmdk.myTasks'), meta: '', href: '/app/track/my-tasks' },
       { group: 'track', label: tTrack('cmdk.allIssues'), meta: '', href: '/app/track/issues' },
+      // Track › Search: issues por el texto de su descripción y sus comentarios (⌘K busca por título e ID).
+      { group: 'track', label: tPlanning('searchIssues'), meta: '', href: '/app/track/search', keywords: 'find,search,buscar,busca,description,comments' },
       { group: 'track', label: tTrack('cmdk.inbox'), meta: '', href: '/app/track/inbox' },
       // Planificación (como Linear): plans, initiatives, roadmap, cycles, insights y dashboards.
       // En un team, el project nuevo queda en ese team (como Linear).
@@ -350,6 +352,8 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
       { group: 'track', label: tTrack('cmdk.apiMcp'), meta: '', href: '/app/track/settings?tab=api' },
       { group: 'track', label: tTrack('cmdk.access'), meta: '', href: '/app/track/settings?tab=access' },
       { group: 'track', label: tTrack('cmdk.audit'), meta: '', href: '/app/track/settings?tab=audit' },
+      // La hoja de atajos (components/track/TrackShortcutsHelp) vive en el layout de Track: solo ahí.
+      ...(inTrack ? [{ group: 'track', label: tTrack('cmdk.shortcuts'), meta: '?', href: '/app/track', event: 'zs:track-shortcuts-help', keywords: 'keyboard shortcuts hotkeys keys help atajos teclado atalhos' }] : []),
     ];
     const rest: ResultItem[] = [
       { group, label: t('newContact'), meta: '', href: '/app/crm/contacts/new' },
@@ -358,6 +362,8 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
       { group, label: t('newTask'), meta: '', href: '/app/crm/tasks' },
       { group, label: t('startQueue'), meta: '', href: '/app/crm/tasks/queue' },
       { group, label: t('openMeetings'), meta: '', href: '/app/crm/meetings' },
+      { group, label: t('openCalls'), meta: '', href: '/app/crm/calls' },
+      { group, label: t('openWorkspace'), meta: '', href: '/app/crm/workspace' },
       { group, label: t('openForecast'), meta: '', href: '/app/crm/forecast' },
       { group, label: t('openApprovals'), meta: '', href: '/app/crm/approvals' },
       { group, label: t('openForms'), meta: '', href: '/app/crm/forms' },
@@ -853,6 +859,7 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
                     tabIndex={-1}
                     className={`cmdk-item${i === sel ? ' sel' : ''}`}
                     data-action={item.action?.id}
+                    data-event={item.event}
                     // Solo con el mouse en movimiento: una lista que cambia debajo del puntero quieto no cambia la elegida.
                     onMouseMove={() => (i === sel ? undefined : setSel(i))}
                     onClick={() => go(item)}

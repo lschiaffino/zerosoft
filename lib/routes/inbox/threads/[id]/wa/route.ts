@@ -3,7 +3,7 @@ import { isInternalHandle } from '@/lib/internal-contacts';
 import { limitByIp } from '@/lib/rate-limit';
 import { limitWrites } from '@/lib/write-limit';
 import { InboxError } from '@/lib/inbox/types';
-import { personCard, reactionDetails, sendMyPresence, setBlocked, sharedContent, type SharedKind } from '@/lib/inbox/wa-meta';
+import { personCard, reactionDetails, sendMyPresence, setBlocked, sharedContent, threadCommonGroups, type SharedKind } from '@/lib/inbox/wa-meta';
 import { makeSummary, readSummary } from '@/lib/inbox/wa-summary';
 import { MEMBER_ACTIONS } from '@/lib/wa-group-members';
 import { getCurrentUser } from '@/lib/session';
@@ -22,6 +22,7 @@ const KINDS: SharedKind[] = ['media', 'docs', 'links', 'starred'];
  * ?part=reactions&messages=<id>,<id> (quién reaccionó a esos mensajes) o
  * ?part=info&message=<id> (la Info de un mensaje propio: quién lo recibió y lo leyó) o
  * ?part=notes (las notas propias del chat, para su pestaña: sin armar la conversación) o
+ * ?part=common (los grupos en común de un 1:1, para el panel: fuera de abrir el chat) o
  * ?part=crm (el contacto, la empresa y los negocios del CRM de zerosoft vinculados, con la visibilidad del CRM) o
  * ?part=ai (si hay IA para la pestaña AI del panel; no llama a ningún modelo) o
  * ?part=sender (un hilo de correo: la persona, perfiles y teléfonos de su firma y los otros hilos con ella) o
@@ -33,6 +34,7 @@ export async function GET(req: Request, ctx: Ctx) {
   return withOwner(async (owner) => {
     const sp = new URL(req.url).searchParams;
     if (sp.get('part') === 'summary') return iJson({ summary: await readSummary(owner, id) });
+    if (sp.get('part') === 'common') return iJson({ commonGroups: await threadCommonGroups(owner, id) });
     // El CRM de zerosoft del chat (lib/inbox/crm.ts): null si quien mira no usa el CRM del workspace activo.
     if (sp.get('part') === 'crm') {
       const [{ inboxCrm }, user] = await Promise.all([import('@/lib/inbox/crm'), getCurrentUser()]);

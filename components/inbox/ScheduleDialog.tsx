@@ -39,6 +39,10 @@ export interface ScheduleTarget {
   onScheduled?: () => void;
   /** Correo: false, la respuesta sale solo a quien escribió (lo elegido en el campo de respuesta). */
   replyAll?: boolean;
+  /** Correo: quienes van en Cco (lo elegido en el campo de respuesta). */
+  bcc?: string[];
+  /** Correo: el alias "Enviar como" desde el que sale (lo elegido en el campo de respuesta). */
+  from?: string;
 }
 
 /** Esperas que se ofrecen entre un mensaje y el siguiente, en segundos. */
@@ -94,6 +98,8 @@ export default function ScheduleDialog({ target, onClose, onDone }: { target: Sc
   const [now, setNow] = useState(() => new Date());
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  // "Cancelar si responde": si la otra persona escribe antes, lo que falta no sale (como las secuencias de Front).
+  const [stop, setStop] = useState(false);
   const key = useRef(newKey() + newKey());
   const files = useRef<Record<string, HTMLInputElement | null>>({});
   const attachRef = useRef<(k: string, file: File | undefined) => Promise<void>>(async () => undefined);
@@ -111,6 +117,7 @@ export default function ScheduleDialog({ target, onClose, onDone }: { target: Sc
     setBusy(false);
     key.current = newKey() + newKey();
     const open = target.edit?.filter((s) => s.status !== 'sent' && s.status !== 'cancelled') ?? [];
+    setStop(open[0]?.stopOnReply ?? false);
     if (open.length) {
       setParts(open.map((s, i) => ({ key: newKey(), body: s.body, delaySec: i === 0 ? 0 : s.delaySec, media: s.mediaUrl ? { url: s.mediaUrl, name: s.mediaName, type: s.mediaType, ...(s.mediaVoice ? { voice: true, duration: s.mediaDuration } : {}) } : null, uploading: false })));
       setInitial(open[0].sendAt);
@@ -149,8 +156,8 @@ export default function ScheduleDialog({ target, onClose, onDone }: { target: Sc
     }));
     const sendAt = at.toISOString();
     const r = editing
-      ? await api<{ scheduled: ScheduledDto[] }>(`/api/inbox/scheduled/${target.edit![0].id}`, { method: 'PUT', json: { sendAt, parts: payload } })
-      : await api<{ scheduled: ScheduledDto[] }>('/api/inbox/scheduled', { method: 'POST', json: { threadId: target.threadId, sendAt, parts: payload, key: key.current, ...(target.replyAll === false ? { replyAll: false } : {}) } });
+      ? await api<{ scheduled: ScheduledDto[] }>(`/api/inbox/scheduled/${target.edit![0].id}`, { method: 'PUT', json: { sendAt, parts: payload, stopOnReply: stop } })
+      : await api<{ scheduled: ScheduledDto[] }>('/api/inbox/scheduled', { method: 'POST', json: { threadId: target.threadId, sendAt, parts: payload, key: key.current, ...(target.replyAll === false ? { replyAll: false } : {}), ...(target.bcc?.length ? { bcc: target.bcc } : {}), ...(target.from ? { from: target.from } : {}), ...(stop ? { stopOnReply: true } : {}) } });
     setBusy(false);
     if (!r.ok) {
       setErr(te.has(r.data.error ?? '') ? te(r.data.error as string) : te('generic'));
@@ -249,6 +256,15 @@ export default function ScheduleDialog({ target, onClose, onDone }: { target: Sc
             + {t('addMessage')}
           </button>
         )}
+        <label className="ib-row ib-plan-stop">
+          <span className="ui-switch">
+            <input type="checkbox" role="switch" checked={stop} onChange={(e) => setStop(e.target.checked)} data-testid="ib-schedule-stop-on-reply" />
+          </span>
+          <span className="ib-plan-stop-text">
+            {t('stopOnReply')}
+            <span className="ib-dim">{whatsapp ? t('stopOnReplyHintWa') : t('stopOnReplyHint')}</span>
+          </span>
+        </label>
         <h3 className="label ib-plan-h">{t('whenFirst')}</h3>
         <WhenPicker key={now.getTime()} mode="send" now={now} initial={initial} startCustom={editing} autoFocus={false} disabled={busy || !ready} confirmLabel={editing ? t('save') : t('schedule')} onPick={(iso) => void submit(new Date(iso))} />
         {err && (

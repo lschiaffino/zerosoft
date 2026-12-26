@@ -57,7 +57,11 @@ test('Lines: los atajos de WhatsApp Web sobre el chat y la lista', async ({ page
 
   await page.keyboard.press('Control+Alt+Shift+P');
   await expect.poll(async () => (await chatRow(id)).pinned_at).not.toBeNull();
+  // Silenciar abre el cuadro de WhatsApp Web (8 horas por defecto); Enter lo confirma.
   await page.keyboard.press('Control+Alt+Shift+M');
+  await expect(page.getByTestId('mute-choice-8h')).toBeFocused({ timeout: 30_000 });
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('mute-dialog')).toBeHidden();
   await expect.poll(async () => (await chatRow(id)).muted_until).not.toBeNull();
   await page.keyboard.press('Control+Alt+Shift+U');
   await expect.poll(async () => Number((await chatRow(id)).marked_unread)).toBe(1);

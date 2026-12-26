@@ -3,7 +3,7 @@ import { getCurrentUser } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
 import { createList } from '@/lib/crm';
-import { hiddenContactFields, listsForViewer, visibleListIds, withoutHiddenRules } from '@/lib/crm-list-access';
+import { hiddenListFields, listsForViewer, visibleListIds, withoutHiddenRules } from '@/lib/crm-list-access';
 import { folderExists, moveListsToFolder } from '@/lib/crm-list-folders';
 import { listCreateSchema, listMoveSchema } from '@/lib/crm-schema';
 import { crmError, invalidBody, unauthorized } from '@/lib/crm-http';
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return invalidBody(parsed.error);
 
   // Sin reglas sobre campos que la persona tiene ocultos (no se adivinan valores con una lista).
-  const filter = withoutHiddenRules(parsed.data.filter, await hiddenContactFields(sessionFieldViewer(user)));
+  const filter = withoutHiddenRules(parsed.data.filter, await hiddenListFields(sessionFieldViewer(user), parsed.data.entity ?? 'contacts'));
   if (parsed.data.folderId && !(await folderExists(user.id, parsed.data.folderId))) return crmError(400, 'folder_not_found');
   const list = await createList(user.id, { ...parsed.data, filter });
   return NextResponse.json(list, { status: 201 });

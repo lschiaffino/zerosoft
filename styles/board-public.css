@@ -246,8 +246,12 @@ body:has(.fl-root.has-support) #zs-chat-btn {
   right: 0 !important; bottom: 160px !important; width: 16px !important; height: 40px !important;
   border: 1px solid var(--bp-line) !important; border-right: 0 !important; border-radius: var(--bp-radius) 0 0 var(--bp-radius) !important;
   background: var(--bp-bg) !important; color: var(--bp-ink) !important; box-shadow: none !important;
+  --zs-chat-icon: 10px;
 }
-body:has(.fl-root.has-support) #zs-chat-btn svg { width: 10px; height: 10px; }
+/* El tamaño del ícono va por variable: una regla con :has() que termina en `svg` hacía que el navegador volviera a
+   calcular el estilo de todos los svg de la página en cada cambio del DOM (tests/unit/css-has-rules.test.ts).
+   28px es el tamaño propio del ícono del widget. */
+#zs-chat-btn svg { width: var(--zs-chat-icon, 28px); height: var(--zs-chat-icon, 28px); }
 body:has(.fl-root.has-support) #zs-chat-btn:hover { border-color: var(--bp-ink) !important; }
 .fl-root.is-tucked { transform: translateX(100%); }
 .fl-root .fl-panel { right: 8px; bottom: 52px; max-height: min(560px, calc(100dvh - 220px)); }
@@ -255,8 +259,7 @@ body:has(.fl-root.has-support) #zs-chat-btn:hover { border-color: var(--bp-ink) 
 @media (pointer: coarse) {
   .fl-root .fl-button { width: 40px; height: 40px; }
   .fl-root .fl-button svg { width: 14px; height: 14px; }
-  body:has(.fl-root.has-support) #zs-chat-btn { width: 40px !important; height: 40px !important; }
-  body:has(.fl-root.has-support) #zs-chat-btn svg { width: 14px; height: 14px; }
+  body:has(.fl-root.has-support) #zs-chat-btn { width: 40px !important; height: 40px !important; --zs-chat-icon: 14px; }
   .fl-root .fl-panel { right: 8px; width: calc(100vw - 16px); max-width: calc(100vw - 16px); }
 }
 /* Teléfono: con un menú, una hoja o el drawer abiertos, la pestaña se corre (no se monta encima). */

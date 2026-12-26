@@ -1,6 +1,6 @@
 import { after, NextResponse } from 'next/server';
 import { isFileUrlPath } from '@/lib/files/url';
-import { createBroadcast, listBroadcasts, listScheduledMessages, maskBroadcast, processBroadcasts } from '@/lib/groups-broadcasts';
+import { createBroadcast, listBroadcasts, listScheduledMessages, maskBroadcast, processBroadcasts, skipReplied } from '@/lib/groups-broadcasts';
 import { chatGuard, groupsSession, handleGroupsError, readJson, sessionViewer, str, strArr } from '@/lib/groups-http';
 import { maskChat, visibleChatIds } from '@/lib/groups-access';
 
@@ -23,6 +23,8 @@ export async function GET(req: Request) {
     if (g instanceof NextResponse) return g;
   }
   if (p.get('view') === 'scheduled') {
+    // "Cancelar si responde": fuera los que ya respondieron, sin esperar al cron.
+    await skipReplied({ ws: s.ws }).catch(() => 0);
     const viewer = await sessionViewer(s);
     const scheduled = await listScheduledMessages(s.ws, s.me, {
       chatId,
@@ -40,7 +42,7 @@ export async function GET(req: Request) {
 
 /**
  * Crea un envío masivo o un mensaje programado: { chatIds, body, media?,
- * scheduledAt?, perMinute?, name?, kind?, replyToId?, mentions? }. Si es para ahora, el primer lote
+ * scheduledAt?, perMinute?, name?, kind?, replyToId?, mentions?, stopOnReply? }. Si es para ahora, el primer lote
  * sale después de responder; el resto, con el cron de cada minuto.
  */
 export async function POST(req: Request) {
@@ -73,6 +75,8 @@ export async function POST(req: Request) {
       scheduledAt: str(b.scheduledAt, 40) || null,
       perMinute: Number(b.perMinute) || undefined,
       kind: b.kind === 'scheduled' ? 'scheduled' : 'broadcast',
+      // A un chat que escriba antes de que salga no le sale.
+      stopOnReply: b.stopOnReply === true,
     });
     if (Date.parse(broadcast.scheduledAt) <= Date.now() + 1000) {
       after(() => processBroadcasts({ broadcastId: broadcast.id, budgetMs: 25_000 }).catch(() => null));

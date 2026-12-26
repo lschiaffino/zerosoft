@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Los paneles del chat siguen el aspecto (Lines, con el WhatsApp falso): con Líneas y con Clásico el panel de
@@ -55,7 +56,7 @@ test('Lines: el panel de emojis y los segmentos de Ajustes siguen los aspectos L
       ['lines', '2px'],
       ['classic', '12px'],
     ] as const) {
-      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look);
       await page.goto(`/en/app/lines/inbox/${id}`, { waitUntil: 'networkidle' });
       await expect(page.locator('html')).toHaveAttribute('data-look', look);
       const thread = page.locator('.wa-thread');
@@ -80,7 +81,7 @@ test('Lines: el panel de emojis y los segmentos de Ajustes siguen los aspectos L
       ['classic', '8px'],
       ['retro', '0px'],
     ] as const) {
-      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look);
       await page.goto(`/en/app/lines/inbox/${id}`, { waitUntil: 'networkidle' });
       await expect(page.locator('html')).toHaveAttribute('data-look', look);
       const thread = page.locator('.wa-thread');
@@ -146,7 +147,7 @@ test('Lines: las iniciales del avatar grande del panel de detalles se leen sobre
   await page.setViewportSize({ width: 1500, height: 900 });
   try {
     for (const look of ['current', 'classic', 'liquid'] as const) {
-      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look);
       await page.goto(`/en/app/lines/inbox/${id}`, { waitUntil: 'networkidle' });
       await expect(page.locator('html')).toHaveAttribute('data-look', look);
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -164,6 +165,77 @@ test('Lines: las iniciales del avatar grande del panel de detalles se leen sobre
       // Texto grande (30px): 3:1 como mínimo. Blanco, como las iniciales de la lista.
       expect(color, look).toBe('rgb(255, 255, 255)');
       expect(contrast(color, background), `${look}: ${color} sobre ${background}`).toBeGreaterThanOrEqual(3);
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await page.request.put('/api/profile/look', { data: { look: 'current' } }).catch(() => null);
+  }
+});
+
+test('Lines: quién reaccionó sigue los aspectos Líquido y Retro, en cuadro (1280) y en hoja (390)', async ({ page }) => {
+  // Antes el cuadro y la hoja quedaban con el gris, la esquina de 16px y los filtros en píldora de WhatsApp en
+  // Líquido y en Retro (Líneas y Clásico ya seguían al aspecto). El componente y el CSS son los mismos en Inbox.
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  const request = page.request;
+  const created = await request.post('/api/groups/numbers', { data: { provider: 'fake', name: `Reacciones ${uid()}` } });
+  expect(created.ok()).toBe(true);
+  const { id: numberId } = (await created.json()) as { id: string };
+  await request.post(`/api/groups/numbers/${numberId}/connect`, { data: { action: 'connect' } });
+  await expect.poll(async () => ((await (await request.get(`/api/groups/numbers/${numberId}/connect`)).json()) as { status: string }).status, { timeout: 30_000 }).toBe('connected');
+  const { webhookUrl } = (await (await request.get(`/api/groups/numbers/${numberId}`)).json()) as { webhookUrl: string };
+  const tag = uid();
+  const gid = `1203630${Math.floor(1e8 + Math.random() * 8e8)}@g.us`;
+  const from = `54911${Math.floor(1_000_000 + Math.random() * 8_999_999)}5`;
+  const msgId = `lp-rx-${tag}`;
+  const res = await request.post(new URL(webhookUrl).pathname, {
+    data: {
+      events: [
+        { type: 'message', chatId: gid, isGroup: true, chatName: `Grupo ${tag}`, fromMe: false, senderPhone: from, senderName: `Paula ${tag}`, providerMessageId: msgId, body: 'Hola', timestamp: new Date().toISOString() },
+        { type: 'reaction', chatId: gid, targetProviderMessageId: msgId, emoji: '❤️', senderPhone: from, senderName: `Paula ${tag}`, fromMe: false },
+      ],
+    },
+  });
+  expect(res.ok(), await res.text()).toBe(true);
+  const db = e2eDb();
+  let id = '';
+  try {
+    const { rows } = await db.execute({ sql: 'SELECT id FROM groups_chats WHERE number_id = ? AND provider_chat_id = ?', args: [numberId, gid] });
+    id = String(rows[0].id);
+  } finally {
+    db.close();
+  }
+  try {
+    for (const look of ['liquid', 'retro'] as const) {
+      await switchLook(page, look);
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: width < 500 ? 844 : 800 });
+        await page.goto(`/en/app/lines/inbox/${id}`, { waitUntil: 'networkidle' });
+        await expect(page.locator('html')).toHaveAttribute('data-look', look);
+        const chip = page.getByTestId('wa-reactions-chip').first();
+        await expect(chip).toBeVisible({ timeout: 45_000 });
+        await chip.click();
+        const pop = page.getByTestId('wa-reactions-popover');
+        await expect(pop).toBeVisible();
+        if (width < 500) await expect(pop).toHaveClass(/is-sheet/);
+        const s = await pop.evaluate((el) => {
+          const c = getComputedStyle(el);
+          const tab = el.querySelector('[role="tab"]');
+          return { radius: c.borderTopLeftRadius, blur: c.backdropFilter, shadow: c.boxShadow, tab: tab ? getComputedStyle(tab).borderTopLeftRadius : '' };
+        });
+        const where = `${look} ${width}`;
+        if (look === 'liquid') {
+          expect(s.radius, where).toBe('22px');
+          expect(s.blur, where).toContain('blur');
+          expect(s.tab, where).toBe('6px');
+        } else {
+          expect(s.radius, where).toBe('0px');
+          expect(s.tab, where).toBe('0px');
+          expect(s.shadow, where).toContain('inset');
+        }
+        await page.keyboard.press('Escape');
+        await expect(pop).toBeHidden();
+      }
     }
     expect(errors).toEqual([]);
   } finally {

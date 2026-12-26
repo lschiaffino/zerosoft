@@ -28,8 +28,10 @@ import {
   type ThreadRow,
 } from './core';
 import { InboxError } from './types';
+import { backFromBin, inInboxNow, type EmailBin } from './email-bin';
 import { wantsReceipts, type EmailComposeInput, type EmailSendOpts, type QuotedEmail } from './email-provider';
-import { replyRecipients } from './reply-recipients';
+import { moveToBcc, replyRecipients } from './reply-recipients';
+import { fromHeader, resolveFrom, sendAsAddresses, sendAsStale, serializeSendAs, type SendAsAddress } from './send-as';
 import { FAKE_GOOGLE_INVITE_UID } from '../google-calendar-fake';
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
@@ -140,6 +142,8 @@ export async function completeGmailConnect(owner: string, code: string): Promise
     scope: tok.scope ?? '',
   });
   await setAccountState(account.id, { status: 'connected', error: '', provider: 'google' });
+  // Los alias "Enviar como" (hola@, ventas@...): el campo de respuesta ofrece elegir desde cuál sale.
+  await refreshSendAs(account, tok.access_token).catch(() => null);
   // Cuenta nueva: además de la bandeja reciente, todo el correo viejo entra en segundo plano (una vez por cuenta).
   if (!existing) {
     const { ensureAutoImport } = await import('./import-jobs');
@@ -263,12 +267,18 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
   }
   // Gmail manda: si en Gmail ya no está en la bandeja, acá queda en Hecho; leído igual.
   const inInbox = sorted.some((m) => m.labelIds.includes('INBOX'));
+  // Uno mandado a la papelera o al spam desde acá que el proveedor volvió a poner en la bandeja (una respuesta nueva,
+  // o se lo recuperó en Gmail u Outlook): vuelve a Inbox (lib/inbox/email-bin.ts).
+  // Mientras sigue en la papelera o el spam, Hecho no se toca: recuperarlo lo devuelve a donde estaba.
+  const inBin = !!existed?.email_bin && !(inInboxNow(sorted.map((m) => m.labelIds)) && (await backFromBin(thread.id)));
   const unread = sorted.filter((m) => m.labelIds.includes('UNREAD')).length;
-  await getDb()
-    .prepare(
-      `UPDATE inbox_threads SET done_at = CASE WHEN ? = 1 THEN NULL WHEN done_at IS NULL THEN ? ELSE done_at END, unread = ? WHERE id = ?`,
-    )
-    .run(inInbox ? 1 : 0, nowIso(), unread, thread.id);
+  if (inBin) await getDb().prepare('UPDATE inbox_threads SET unread = ? WHERE id = ?').run(unread, thread.id);
+  else
+    await getDb()
+      .prepare(
+        `UPDATE inbox_threads SET done_at = CASE WHEN ? = 1 THEN NULL WHEN done_at IS NULL THEN ? ELSE done_at END, unread = ? WHERE id = ?`,
+      )
+      .run(inInbox ? 1 : 0, nowIso(), unread, thread.id);
   // Un remitente bloqueado (lib/inbox/subscriptions.ts): si lo último del hilo es suyo, va a Hecho y leído, también en
   // el proveedor (así la próxima sincronización no lo vuelve a la bandeja), y no pasa por las etiquetas por IA.
   const newest = sorted[sorted.length - 1];
@@ -358,9 +368,32 @@ async function syncFakeFollowUps(account: AccountRow): Promise<number> {
   return 1;
 }
 
-/** Hilos falsos de la cuenta de prueba (una vez; después, solo lo de syncFakeFollowUps). */
+/**
+ * La cuenta de prueba con la respuesta de ausencia prendida (lib/inbox/away.ts): después de guardarla llegan dos
+ * correos, uno de una persona (que recibe la respuesta) y uno automático de una dirección no-reply (que no). Sirve para
+ * probar la respuesta sin una cuenta real.
+ */
+async function syncFakeAway(account: AccountRow): Promise<number> {
+  if (account.away_on !== 1 || !account.away_since) return 0;
+  const have = (await getDb()
+    .prepare("SELECT external_id FROM inbox_threads WHERE account_id = ? AND external_id IN ('fake-away-1', 'fake-away-2')")
+    .all(account.id)) as Array<{ external_id: string }>;
+  const at = new Date(Math.max(Date.now(), Date.parse(account.away_since) + 1000)).toISOString();
+  const mails = [
+    { id: 'fake-away-1', from: 'Sofía Ruiz <sofia@example.test>', subject: 'Reunión del jueves', text: '¿Podemos pasar la reunión al jueves a la tarde?', auto: false },
+    { id: 'fake-away-2', from: 'Avisos <no-reply@tienda.example.test>', subject: 'Tu pedido salió', text: 'Tu pedido está en camino.', auto: true },
+  ].filter((m) => !have.some((h) => h.external_id === m.id));
+  for (const m of mails) {
+    await applyGmailThread(account, m.id, [
+      { id: `${m.id}-m1`, threadId: m.id, labelIds: ['INBOX', 'UNREAD'], subject: m.subject, from: m.from, to: account.address, cc: '', messageId: `<${m.id}@example.test>`, inReplyTo: '', references: '', snippet: m.text, text: m.text, html: '', internalDate: at, ...(m.auto ? { auto: true } : {}) },
+    ]);
+  }
+  return mails.length;
+}
+
+/** Hilos falsos de la cuenta de prueba (una vez; después, solo lo de syncFakeFollowUps y syncFakeAway). */
 async function syncFake(account: AccountRow): Promise<number> {
-  if (account.sync_cursor) return syncFakeFollowUps(account);
+  if (account.sync_cursor) return (await syncFakeFollowUps(account)) + (await syncFakeAway(account));
   let n = 0;
   for (const [i, t] of FAKE_THREADS.entries()) {
     const at = new Date(Date.now() - (i + 1) * 3600_000).toISOString();
@@ -374,6 +407,20 @@ async function syncFake(account: AccountRow): Promise<number> {
 }
 
 /**
+ * Lee los alias "Enviar como" de la cuenta en Gmail (los verificados y la dirección principal) y los guarda
+ * (lib/inbox/send-as.ts). Alcanza con el permiso de lectura que ya se pide al conectar.
+ */
+export async function refreshSendAs(account: AccountRow, token: string, now = new Date()): Promise<void> {
+  const res = await gmail<{ sendAs?: Array<{ sendAsEmail?: string; displayName?: string; isPrimary?: boolean; verificationStatus?: string }> }>(token, '/settings/sendAs');
+  const list: SendAsAddress[] = (res.sendAs ?? [])
+    .filter((a) => a.isPrimary || !a.verificationStatus || a.verificationStatus === 'accepted')
+    .map((a) => ({ email: String(a.sendAsEmail ?? ''), name: String(a.displayName ?? '') }));
+  const raw = serializeSendAs(account.address, list, now.toISOString());
+  await getDb().prepare('UPDATE inbox_accounts SET send_as = ? WHERE id = ?').run(raw, account.id);
+  account.send_as = raw;
+}
+
+/**
  * Sincroniza una cuenta: la primera vez trae los hilos de la bandeja (últimos
  * 60 días, hasta 80); después, solo lo que cambió desde el último historyId.
  * Devuelve cuántos hilos tocó.
@@ -382,6 +429,8 @@ export async function syncGmail(account: AccountRow, opts: { maxThreads?: number
   if (account.kind !== 'gmail' || account.status === 'disconnected') return 0;
   if (account.provider === 'fake') return syncFake(account);
   const token = await accessToken(account);
+  // Una vez por día, los alias "Enviar como" (pudo sumar o sacar alguno en Gmail). Mejor esfuerzo.
+  if (sendAsStale(account.send_as)) await refreshSendAs(account, token).catch(() => null);
   const max = opts.maxThreads ?? 80;
   let ids: string[] = [];
   let historyId = '';
@@ -492,7 +541,37 @@ export async function pushGmailLabels(account: AccountRow, threadExternalId: str
   }).catch(() => null);
 }
 
-const fakeSent: Array<{ to: string; cc?: string; bcc?: string; subject: string; text: string; html?: string; attachments?: Array<{ filename: string; mimetype: string; size: number }>; inline?: Array<{ cid: string; filename: string; mimetype: string; size: number }> }> = ((globalThis as unknown as { __inboxGmailFake?: typeof fakeSent }).__inboxGmailFake ??= []);
+/** Lo que la cuenta falsa mandó a la papelera o al spam y sacó de ahí (tests). */
+const fakeBins: Array<{ threadId: string; bin: EmailBin; back: boolean; toInbox: boolean }> = ((globalThis as unknown as { __inboxGmailFakeBins?: typeof fakeBins }).__inboxGmailFakeBins ??= []);
+
+export function fakeGmailBins(): ReadonlyArray<(typeof fakeBins)[number]> {
+  return fakeBins;
+}
+
+/**
+ * Papelera o spam en Gmail (lib/inbox/email-bin.ts): trash/untrash del hilo, o la etiqueta SPAM sin la bandeja.
+ * Volver de ahí lo pone en la bandeja con `toInbox` (si no, queda archivado, como estaba en Hecho).
+ */
+export async function binGmailThread(account: AccountRow, threadExternalId: string, bin: EmailBin, opts: { back: boolean; toInbox?: boolean }): Promise<void> {
+  if (account.provider === 'fake') {
+    fakeBins.push({ threadId: threadExternalId, bin, back: opts.back, toInbox: !!opts.toInbox });
+    return;
+  }
+  if (account.provider !== 'google' || account.status !== 'connected') return;
+  const token = await accessToken(account);
+  const path = `/threads/${encodeURIComponent(threadExternalId)}`;
+  const modify = (add: string[], remove: string[]) =>
+    gmail(token, `${path}/modify`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ addLabelIds: add, removeLabelIds: remove }) });
+  if (bin === 'trash') {
+    await gmail(token, `${path}/${opts.back ? 'untrash' : 'trash'}`, { method: 'POST' });
+    if (opts.back && opts.toInbox) await modify(['INBOX'], []);
+    return;
+  }
+  if (opts.back) await modify(opts.toInbox ? ['INBOX'] : [], ['SPAM']);
+  else await modify(['SPAM'], ['INBOX']);
+}
+
+const fakeSent: Array<{ autoReply?: boolean; from?: string; to: string; cc?: string; bcc?: string; subject: string; text: string; html?: string; attachments?: Array<{ filename: string; mimetype: string; size: number }>; inline?: Array<{ cid: string; filename: string; mimetype: string; size: number }> }> = ((globalThis as unknown as { __inboxGmailFake?: typeof fakeSent }).__inboxGmailFake ??= []);
 
 /** Envíos de la cuenta falsa (tests). */
 export function fakeGmailSent(): ReadonlyArray<(typeof fakeSent)[number]> {
@@ -625,10 +704,16 @@ export async function sendGmailReply(account: AccountRow, thread: ThreadRow, tex
     .prepare('SELECT from_me, sender_handle, subject, email_to, email_cc, email_message_id FROM inbox_messages WHERE thread_id = ? ORDER BY sent_at DESC LIMIT 1')
     .get(thread.id)) as { from_me: number; sender_handle: string; subject: string; email_to: string; email_cc: string; email_message_id: string } | undefined;
   // A todos (quien escribió, el resto de Para y Cc) salvo que se pida responder solo a quien escribió.
-  const rcpt = replyRecipients(last ? { fromMe: !!last.from_me, senderHandle: last.sender_handle, emailTo: last.email_to, emailCc: last.email_cc ?? '' } : null, account.address, opts.replyAll !== false, thread.handle);
-  if (!rcpt.to.length) throw new InboxError('invalid_input', 400);
+  // Quien se pasó a copia oculta sale de Para y Cc (lib/inbox/reply-recipients.ts › moveToBcc).
+  // Ninguna de mis direcciones (la de la cuenta y sus alias "Enviar como") recibe la respuesta.
+  const mine = sendAsAddresses(account);
+  const rcpt = moveToBcc(replyRecipients(last ? { fromMe: !!last.from_me, senderHandle: last.sender_handle, emailTo: last.email_to, emailCc: last.email_cc ?? '' } : null, mine.map((a) => a.email).join(', '), opts.replyAll !== false, thread.handle), opts.toBcc);
+  if (!rcpt?.to.length) throw new InboxError('invalid_input', 400);
   const subject = last?.subject ? (/^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject}`) : '';
-  return sendGmail(account, { to: rcpt.to.join(', '), cc: rcpt.cc.join(', '), subject, text, threadId: thread.external_id, inReplyTo: last?.email_message_id ?? '', uploads, receipts: wantsReceipts(account, opts) }, thread);
+  // Desde un alias "Enviar como" de la cuenta (lib/inbox/send-as.ts); uno que no es de la cuenta no sale.
+  const from = resolveFrom(opts.from, mine);
+  if (from === null) throw new InboxError('invalid_from', 400);
+  return sendGmail(account, { ...(from ? { from } : {}), to: rcpt.to.join(', '), cc: rcpt.cc.join(', '), ...(rcpt.bcc.length ? { bcc: rcpt.bcc.join(', ') } : {}), subject, text, threadId: thread.external_id, inReplyTo: last?.email_message_id ?? '', uploads, receipts: !opts.autoReply && wantsReceipts(account, opts), ...(opts.autoReply ? { autoReply: true } : {}) }, thread);
 }
 
 /** Correo nuevo: crea el hilo con lo que devuelve Gmail. */
@@ -654,7 +739,7 @@ export function composeRecipients(input: { to: string; cc?: string; bcc?: string
 
 async function sendGmail(
   account: AccountRow,
-  input: { to: string; cc?: string; bcc?: string; subject: string; text: string; threadId: string; inReplyTo: string; uploads?: EmailUpload[]; files?: OutFile[]; receipts: boolean; quoted?: QuotedEmail },
+  input: { from?: SendAsAddress; to: string; cc?: string; bcc?: string; subject: string; text: string; threadId: string; inReplyTo: string; uploads?: EmailUpload[]; files?: OutFile[]; receipts: boolean; quoted?: QuotedEmail; autoReply?: boolean },
   thread: ThreadRow | null,
   localId?: string,
 ): Promise<string> {
@@ -670,20 +755,23 @@ async function sendGmail(
   const { parts, inline } = await outgoingBody(account.owner_id, input.text, account.signature ?? '', !!receipts, files, input.quoted);
   if (receipts && parts.html) parts.html = receipts.withOpenPixel(parts.html, openToken);
   const mime = buildMime({
-    from: account.address,
+    from: input.from ? fromHeader(input.from) : account.address,
     to: input.to,
     subject: input.subject,
     text: parts.text,
     ...(parts.html ? { html: parts.html } : {}),
     // Gmail manda a los de Bcc y saca el encabezado del correo que reciben los demás.
-    ...(input.cc || input.bcc ? { headers: { ...(input.cc ? { Cc: input.cc } : {}), ...(input.bcc ? { Bcc: input.bcc } : {}) } } : {}),
+    // Una respuesta automática (lib/inbox/away.ts) lo dice (RFC 3834): las otras respuestas automáticas no le contestan.
+    ...(input.cc || input.bcc || input.autoReply
+      ? { headers: { ...(input.cc ? { Cc: input.cc } : {}), ...(input.bcc ? { Bcc: input.bcc } : {}), ...(input.autoReply ? { 'Auto-Submitted': 'auto-replied', 'X-Auto-Response-Suppress': 'All' } : {}) } }
+      : {}),
     ...(input.inReplyTo ? { inReplyTo: input.inReplyTo, references: input.inReplyTo } : {}),
     ...(files.length ? { attachments: files } : {}),
     ...(inline.length ? { inline } : {}),
   });
   let sent: { id: string; threadId: string };
   if (account.provider === 'fake') {
-    fakeSent.push({ to: input.to, ...(input.cc ? { cc: input.cc } : {}), ...(input.bcc ? { bcc: input.bcc } : {}), subject: input.subject, text: parts.text, ...(parts.html ? { html: parts.html } : {}), ...(files.length ? { attachments: files.map((f) => ({ filename: f.filename, mimetype: f.mimetype, size: f.data.length })) } : {}), ...(inline.length ? { inline: inline.map((i) => ({ cid: i.cid, filename: i.filename, mimetype: i.mimetype, size: i.data.length })) } : {}) });
+    fakeSent.push({ ...(input.autoReply ? { autoReply: true } : {}), ...(input.from ? { from: input.from.email } : {}), to: input.to, ...(input.cc ? { cc: input.cc } : {}), ...(input.bcc ? { bcc: input.bcc } : {}), subject: input.subject, text: parts.text, ...(parts.html ? { html: parts.html } : {}), ...(files.length ? { attachments: files.map((f) => ({ filename: f.filename, mimetype: f.mimetype, size: f.data.length })) } : {}), ...(inline.length ? { inline: inline.map((i) => ({ cid: i.cid, filename: i.filename, mimetype: i.mimetype, size: i.data.length })) } : {}) });
     sent = { id: `fake-sent-${Date.now()}-${fakeSent.length}`, threadId: input.threadId || `fake-thread-${localId ?? Date.now()}` };
   } else {
     const token = await accessToken(account);
@@ -705,7 +793,7 @@ async function sendGmail(
   // También un reenvío con el HTML del original (se ve como lo vio quien lo recibe).
   const ownHtml = inline.length > 0 || !!input.quoted;
   // La copia oculta queda en el mensaje (solo en el nuestro: a los demás no les llega), como en Enviados de Gmail.
-  const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}), ...(input.bcc ? { bcc: input.bcc } : {}) };
+  const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}), ...(input.bcc ? { bcc: input.bcc } : {}), ...(input.autoReply ? { away: true } : {}), ...(input.from ? { from: input.from.email } : {}) };
   // Lo que se guarda es lo que leyó quien lo recibe en texto: sin las marcas y con la firma.
   await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(Object.keys(stored).length ? { meta: JSON.stringify(stored) } : {}) });
   await afterInlineSend(account.owner_id, t.id, sent.id, parts.html ?? '', inline, parts.images.map((i) => i.url), !!input.quoted);
@@ -745,20 +833,22 @@ export function emailAttachmentOf(meta: string | null | undefined, index: number
  * Lo que se guarda de un correo: los adjuntos y, aparte, las imágenes del HTML sin nombre de archivo. En uno mío, la
  * copia oculta (Cco), que el proveedor solo deja en la copia de quien lo mandó.
  */
-type RefSource = Pick<ParsedGmailMessage, 'attachments' | 'inline' | 'bcc' | 'unsub'>;
+type RefSource = Pick<ParsedGmailMessage, 'attachments' | 'inline' | 'bcc' | 'unsub' | 'auto'>;
 
 /** ¿El correo tiene algo para el meta? Adjuntos, imágenes del HTML, la copia oculta (los míos) o la baja de la lista (los recibidos). */
 function hasRefs(m: RefSource, mine: boolean): boolean {
-  return !!(m.attachments?.length || m.inline?.length || (mine && m.bcc) || (!mine && m.unsub));
+  return !!(m.attachments?.length || m.inline?.length || (mine && m.bcc) || (!mine && (m.unsub || m.auto)));
 }
 
-function storedRefs(m: RefSource, mine = false): { attachments?: GmailAttachmentRef[]; inline?: GmailAttachmentRef[]; bcc?: string; unsub?: UnsubInfo } {
+function storedRefs(m: RefSource, mine = false): { attachments?: GmailAttachmentRef[]; inline?: GmailAttachmentRef[]; bcc?: string; unsub?: UnsubInfo; auto?: true } {
   return {
     ...(m.attachments?.length ? { attachments: m.attachments } : {}),
     ...(m.inline?.length ? { inline: m.inline } : {}),
     ...(mine && m.bcc ? { bcc: m.bcc.slice(0, 2000) } : {}),
     // La baja de una lista (List-Unsubscribe): solo en los recibidos (lib/inbox/unsubscribe.ts).
     ...(!mine && m.unsub ? { unsub: m.unsub } : {}),
+    // Lo mandó una máquina (lib/inbox/away-rules.ts): la respuesta automática de ausencia no le contesta.
+    ...(!mine && m.auto ? { auto: true as const } : {}),
   };
 }
 

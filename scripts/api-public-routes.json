@@ -109,6 +109,7 @@
   "app/api/tools/ai/route.ts": "public by design",
   "app/api/tools/grade/route.ts": "public by design",
   "app/api/track/github/app/webhook/route.ts": "webhook: verified signature or secret",
+  "app/api/track/msteams/outgoing/route.ts": "webhook: Microsoft Teams outgoing webhook signed with HMAC (Authorization: HMAC)",
   "app/api/track/slack/commands/route.ts": "webhook: verified signature or secret",
   "app/api/track/slack/events/route.ts": "webhook: verified signature or secret",
   "app/api/track/slack/interactions/route.ts": "webhook: verified signature or secret",
@@ -221,5 +222,6 @@
   "app/api/v1/links/mcp/route.ts#DELETE": "MCP: only POST is served; GET and DELETE answer 405 without data",
   "app/api/v1/voice/mcp/route.ts#GET": "MCP: only POST is served; GET and DELETE answer 405 without data",
   "app/api/v1/voice/mcp/route.ts#DELETE": "MCP: only POST is served; GET and DELETE answer 405 without data",
-  "app/api/v1/notes/mcp/route.ts#GET": "MCP: only POST is served; GET and DELETE answer 405 without data"
+  "app/api/v1/notes/mcp/route.ts#GET": "MCP: only POST is served; GET and DELETE answer 405 without data",
+  "app/api/social/reports/unsubscribe/route.ts": "Social scheduled report one-click unsubscribe (RFC 8058): authenticated by a signed token in the link (lib/social-report-unsub.ts), only removes that person from that report; rate-limited on invalid tokens"
 }

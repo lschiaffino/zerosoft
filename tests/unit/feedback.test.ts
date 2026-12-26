@@ -88,6 +88,18 @@ describe('feedback: almacenamiento', () => {
     expect(isAdminEmail('x@y.com')).toBe(false);
     vi.unstubAllEnvs();
   });
+
+  it('ADMIN_EMAILS_EXTRA suma staff sin reescribir ADMIN_EMAILS', () => {
+    vi.stubEnv('ADMIN_EMAILS', 'a@b.com');
+    vi.stubEnv('ADMIN_EMAILS_EXTRA', ' E@f.com ,');
+    expect(isAdminEmail('a@b.com')).toBe(true);
+    expect(isAdminEmail('e@F.com')).toBe(true);
+    expect(isAdminEmail('x@y.com')).toBe(false);
+    vi.stubEnv('ADMIN_EMAILS', '');
+    expect(isAdminEmail('a@b.com')).toBe(false);
+    expect(isAdminEmail('e@f.com')).toBe(true);
+    vi.unstubAllEnvs();
+  });
 });
 
 describe('POST /api/feedback', () => {

@@ -7,6 +7,7 @@ import PublicBookingPage, { BookingInfo } from './PublicBookingPage';
 import type { PublicBrand } from './cal-utils';
 import { parseDbUtc } from '@/lib/utils';
 import { changeCutoffHours, isInsideChangeCutoff } from '@/lib/calendar-change-cutoff';
+import { durationOptionsOf } from '@/lib/calendar-durations';
 
 interface Props {
   token: string;
@@ -57,6 +58,9 @@ export default function ManageBooking({
   const [error, setError] = useState<string | null>(null);
   const [reconfirmed, setReconfirmed] = useState(!!booking.reconfirmed);
   const past = parseDbUtc(booking.startsAt).getTime() < Date.now();
+  // Largo de esta reserva (el invitado pudo elegir uno de varios); al reprogramar se mantiene si el evento lo sigue ofreciendo.
+  const bookedMin = Math.round((parseDbUtc(booking.endsAt).getTime() - parseDbUtc(booking.startsAt).getTime()) / 60_000);
+  const rescheduleMin = durationOptionsOf(eventType).includes(bookedMin) ? bookedMin : eventType.duration_min;
   const cutoff = changeCutoffHours(eventType.bookingRulesParsed);
   const locked = isInsideChangeCutoff(eventType.bookingRulesParsed, parseDbUtc(booking.startsAt));
 
@@ -68,7 +72,7 @@ export default function ManageBooking({
         weekStart={weekStart}
         brand={brand}
         maxFutureDays={maxFutureDays}
-        reschedule={{ token, name: booking.name, email: booking.email }}
+        reschedule={{ token, name: booking.name, email: booking.email, durationMin: rescheduleMin }}
       />
     );
   }
@@ -120,7 +124,7 @@ export default function ManageBooking({
           hostName={brand.name}
           title={eventType.title}
           meta={[
-            { icon: 'clock', text: t('booking.minutes', { n: eventType.duration_min }) },
+            { icon: 'clock', text: t('booking.minutes', { n: bookedMin > 0 ? bookedMin : eventType.duration_min }) },
             ...(booking.location || eventType.location
               ? [{ icon: 'pin' as const, text: booking.location || eventType.location }]
               : []),
@@ -134,7 +138,7 @@ export default function ManageBooking({
             <dl className="bk-summary">
               <div>
                 <dt>{t('booking.when')}</dt>
-                <dd className={cancelled ? 'bk-struck' : undefined}>
+                <dd className={`bk-summary-when${cancelled ? ' bk-struck' : ''}`}>
                   {date}
                   <br />
                   <span className="data">{range}</span> <span className="bk-muted">{tz}</span>

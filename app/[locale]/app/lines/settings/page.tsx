@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation';
+import { personalSpaceEnabled } from '@/lib/personal-space';
+import { strandedPersonalLines } from '@/lib/personal-space-data';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { requireUser } from '@/lib/session';
@@ -24,8 +26,10 @@ import PlatformSettingsLink from '@/components/app/PlatformSettingsLink';
 import SettingsTabs from '@/components/ui/SettingsTabs';
 import ChatStyleSection from '@/components/chat-style/ChatStyleSection';
 import DisplaySection from '@/components/chat-style/DisplaySection';
-import NumbersSettings from '@/components/groups/NumbersSettings';
+import NumbersSettings, { type LinesScope } from '@/components/groups/NumbersSettings';
+import { getWorkspaceMode } from '@/lib/home';
 import InternalContactsPanel from '@/components/groups/InternalContacts';
+import ScheduledExportsPanel from '@/components/groups/ScheduledExportsPanel';
 import PeriskopeImport from '@/components/groups/PeriskopeImport';
 import { LabelsPanel, PropertiesPanel, QuickRepliesPanel, TicketRulesPanel } from '@/components/groups/SettingsPanels';
 import { AccessPanel, AppsPanel, AuditLog, IntegrationsPanel } from '@/components/groups/PlatformPanels';
@@ -48,7 +52,7 @@ const API_ROUTES = [
   'POST /api/v1/groups/hubspot/send',
 ];
 
-const TABS = ['numbers', 'invite', 'labels', 'quick', 'properties', 'ticketFields', 'assignment', 'tickets', 'access', 'internal', 'audit', 'integrations', 'migrate', 'api', 'apps', 'appearance'] as const;
+const TABS = ['numbers', 'invite', 'labels', 'quick', 'properties', 'ticketFields', 'assignment', 'tickets', 'access', 'internal', 'audit', 'exports', 'integrations', 'migrate', 'api', 'apps', 'appearance'] as const;
 /** Nombres viejos o cercanos de pestañas que llevan a la que corresponde. */
 const TAB_ALIASES: Record<string, (typeof TABS)[number]> = {
   rules: 'tickets',
@@ -64,6 +68,8 @@ const TAB_ALIASES: Record<string, (typeof TABS)[number]> = {
   slack: 'integrations',
   hubspot: 'integrations',
   log: 'audit',
+  export: 'exports',
+  csv: 'exports',
   mobile: 'apps',
   notifications: 'apps',
   periskope: 'migrate',
@@ -76,7 +82,7 @@ async function hubspotWithStatus(ws: string) {
   return { ...dto, sync: dto.connected ? await getHubspotSyncStatus(ws) : null };
 }
 
-export default async function GroupsSettingsPage(props: { params: Promise<{ locale: string }>; searchParams: Promise<{ tab?: string; new?: string; reconnect?: string }> }) {
+export default async function GroupsSettingsPage(props: { params: Promise<{ locale: string }>; searchParams: Promise<{ tab?: string; new?: string; reconnect?: string; relink?: string }> }) {
   const { locale } = await props.params;
   const sp = await props.searchParams;
   const user = await requireUser(locale);
@@ -94,10 +100,26 @@ export default async function GroupsSettingsPage(props: { params: Promise<{ loca
   if (tab === 'numbers') {
     // Admins administran todas las líneas; un member con permiso para conectar números, las suyas.
     const manager = numberManager(user);
+    const viewer = await pageViewer(user);
+    const people = await listPeople(user.id);
+    // Qué líneas ve, para decirlo arriba de la tabla. Solo explica: la lista sale igual de listNumbers.
+    const workspaceName = user.workspace?.name || t('lines.scopeThisWorkspace');
+    const scope: LinesScope =
+      (await getWorkspaceMode(user)) === 'personal' || people.length <= 1
+        ? (await personalSpaceEnabled())
+          ? { kind: 'personal' }
+          : { kind: 'solo' }
+        : viewer.linesScoped
+          ? { kind: 'member', workspace: workspaceName }
+          : { kind: 'admin', workspace: workspaceName };
+    // Líneas que la persona dejó en su espacio personal, ahora oculto: solo se lo avisa a ella.
+    const strandedLines = user.actingUser ? await strandedPersonalLines(user.actingUser.id).catch(() => 0) : 0;
     body = (
       <NumbersSettings
-        initial={await withNumberStats(user.id, await pageViewer(user), withManage(manager, await listNumbers(user.id, await pageViewer(user))))}
-        people={await listPeople(user.id)}
+        strandedLines={strandedLines}
+        initial={await withNumberStats(user.id, viewer, withManage(manager, await listNumbers(user.id, viewer)))}
+        people={people}
+        scope={scope}
         teams={(await listTeams(user.id)).map((tm) => ({ id: tm.id, name: tm.name }))}
         providers={availableProviders()}
         canEdit={manager.canAdd}
@@ -106,6 +128,7 @@ export default async function GroupsSettingsPage(props: { params: Promise<{ loca
         initialGroups={await listLineGroups(user.id, await pageViewer(user))}
         openNew={sp.new === '1'}
         reconnect={sp.reconnect ?? null}
+        focus={sp.relink ?? null}
       />
     );
   }
@@ -159,6 +182,8 @@ export default async function GroupsSettingsPage(props: { params: Promise<{ loca
     ) : (
       <p className="ui-help">{t('access.adminsOnly')}</p>
     );
+  // Exportaciones programadas (lib/chat-exports.ts): como la descarga, de admins.
+  else if (tab === 'exports') body = admin ? <ScheduledExportsPanel app="lines" /> : <p className="ui-help">{t('access.adminsOnly')}</p>;
   else if (tab === 'integrations')
     body = admin ? (
       <IntegrationsPanel

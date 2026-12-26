@@ -32,7 +32,7 @@ import { fromLocal, offsetMsAt, projectTz, tzShiftSql } from './tz';
 import { checkSql, SQL_MAX_ROWS, wrapSql } from './sql-safe';
 import { runReadOnly, SqlRunError } from './sql-run';
 import { getCohort, loadActions, type ActionMap } from './records';
-import { activeHoursGrid, channelSql, conversionRate, referrerSql, webColumnSql, webFiltersSql, type ActiveHourRow } from './web-core';
+import { activeHoursGrid, channelSql, conversionRate, outboundSql, referrerSql, webColumnSql, webFiltersSql, type ActiveHourRow } from './web-core';
 import { WEB_SOURCE_FILTER_KEYS, type WebFilter } from './more-types';
 import { groupPropText } from './sql-build';
 import type { ProjectRow } from './projects';
@@ -86,11 +86,17 @@ export class QueryError extends Error {
 const offAt = (p: ProjectRow, at: number) => offsetMsAt(projectTz(p), at);
 const shiftFor = (p: ProjectRow, range: { from: number; to: number }, col = 'e.ts') => tzShiftSql(projectTz(p), range.from, range.to, col);
 
-async function cohortFrag(project: ProjectRow, cohortId: string | null | undefined, now: number): Promise<Frag | null> {
+/**
+ * Condición de cohorte de un insight: la gente de la cohorte o, con `negate`,
+ * todos menos ella. El NOT va sobre COALESCE para que un NULL en la subconsulta
+ * no deje afuera a todos, y los eventos sin persona cuentan como fuera de la cohorte.
+ */
+export async function cohortFrag(project: ProjectRow, cohortId: string | null | undefined, now: number, negate?: boolean | null): Promise<Frag | null> {
   if (!cohortId) return null;
   const c = await getCohort(project.id, cohortId);
   if (!c) throw new QueryError('cohort_not_found');
   const sub = cohortSql(project.id, c.definition, now, c.id);
+  if (negate) return { sql: `NOT COALESCE(${PERSON_KEY} IN (${sub.sql}), 0)`, args: sub.args };
   return { sql: `${PERSON_KEY} IN (${sub.sql})`, args: sub.args };
 }
 
@@ -446,7 +452,7 @@ async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: num
     for (const id of q.breakdownCohorts) {
       const c = await getCohort(project.id, id);
       if (!c) throw new QueryError('cohort_not_found');
-      const r = await trendOnce(project, { ...q, breakdownCohorts: null, breakdown: null, breakdownsMore: [], cohortId: id }, range, now, bins);
+      const r = await trendOnce(project, { ...q, breakdownCohorts: null, breakdown: null, breakdownsMore: [], cohortId: id, cohortNegate: false }, range, now, bins);
       runs.push(...r.series.map((x) => ({ ...x, breakdownValue: c.name })));
     }
     return { buckets: bucketList(range.from, range.to, q.interval, projectTz(project)), series: runs, usedRollup: false };
@@ -456,7 +462,7 @@ async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: num
   const tz = projectTz(project);
   const buckets = bucketList(range.from, range.to, q.interval, tz);
   const hideWeekends = q.interval === 'day' && Boolean(q.options?.hideWeekends);
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const actions = await loadActions(project.id, q.series.flatMap((s) => [s.event, ...(s.orEvents ?? [])]));
   let usedRollup = false;
   const out: Array<{ label: string; index?: number; breakdownValue: string | null; data: number[]; total: number; latest?: boolean }> = [];
@@ -596,13 +602,13 @@ async function trendDrill(project: ProjectRow, query: TrendsQuery, now: number):
       }
     }
     if (!id) throw new QueryError('cohort_not_found');
-    q = { ...q, breakdownCohorts: null, breakdown: null, breakdownsMore: [], cohortId: id };
+    q = { ...q, breakdownCohorts: null, breakdown: null, breakdownsMore: [], cohortId: id, cohortNegate: false };
     value = undefined;
   }
   const range = resolveRange(q.dateRange, now, projectTz(project));
   const off = offAt(project, range.from);
   const shift = shiftFor(project, range);
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const actions = await loadActions(project.id, [s.event, ...(s.orEvents ?? [])]);
   const filters = [...internalFilters(project, q.excludeInternal), ...q.filters, ...s.filters];
   const withPerson = needsPerson(filters) || q.breakdown?.type === 'person' || Boolean(q.breakdownsMore?.some((b) => b.type === 'person'));
@@ -668,7 +674,7 @@ export async function runTrends(project: ProjectRow, q: TrendsQuery, now = Date.
 
 /** Filas de un embudo (persona, sesión o grupo, ts, qué pasos y exclusiones cumple). La fecha rige en todos los pasos. */
 async function funnelRows(project: ProjectRow, q: FunnelQuery, range: { from: number; to: number }, now: number): Promise<{ list: FunnelRow[]; truncated: boolean; actions: ActionMap; exclusions: Array<{ fromStep: number; toStep: number }> }> {
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const stepEvents = q.steps.map((s) => [s.event, ...(s.orEvents ?? [])]);
   const allStepEvents = new Set(stepEvents.flat());
   const n = q.steps.length;
@@ -849,7 +855,7 @@ export async function runStickiness(project: ProjectRow, q: StickinessQuery, now
   const tz = projectTz(project);
   const range = resolveRange(q.dateRange, now, tz);
   const intervals = Math.max(bucketList(range.from, range.to, q.interval, tz).length, 1);
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const actions = await loadActions(project.id, q.series.map((s) => s.event));
   let truncated = false;
   const series: StickinessResult['series'] = [];
@@ -877,7 +883,7 @@ export async function runLifecycle(project: ProjectRow, q: LifecycleQuery, now =
   const before = bucketBefore(range.from, q.interval, tz);
   const off = offAt(project, before);
   const buckets = bucketList(before, range.to, q.interval, tz);
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const actions = await loadActions(project.id, [q.event]);
   const filters = [...internalFilters(project, q.excludeInternal), ...q.filters, ...q.eventFilters];
   const joins = personJoins(needsPerson(filters));
@@ -907,7 +913,7 @@ export async function runRetention(project: ProjectRow, q: RetentionQuery, now =
   const from = fromLocal(periodStartLocal(firstPeriod, q.period), tz);
   const off = offAt(project, from);
   const shift = shiftFor(project, { from, to: now });
-  const cohort = await cohortFrag(project, q.cohortId, now);
+  const cohort = await cohortFrag(project, q.cohortId, now, q.cohortNegate);
   const filters = [...internalFilters(project, q.excludeInternal), ...q.filters];
   const actions = await loadActions(project.id, [q.startEvent, q.returnEvent]);
   const withPerson = needsPerson(filters) || q.breakdown?.type === 'person';
@@ -998,7 +1004,7 @@ export async function runPaths(project: ProjectRow, q: PathsQuery, now = Date.no
   const rows = (await all(
     source === 'all'
       ? `SELECT e.session_id AS session, e.pathname AS path, e.event AS event, e.ts AS ts${owner} FROM analytics_events e ${ownerJoin}
-         WHERE e.project_id = ? AND e.event NOT IN ('$autocapture', '$identify', '$set', '$groupidentify', '$create_alias', '$pageleave', '$feature_flag_called', '$web_vitals') AND e.ts >= ? AND e.ts <= ? AND e.session_id IS NOT NULL
+         WHERE e.project_id = ? AND e.event NOT IN ('$autocapture', '$rageclick', '$identify', '$set', '$groupidentify', '$create_alias', '$pageleave', '$feature_flag_called', '$web_vitals') AND e.ts >= ? AND e.ts <= ? AND e.session_id IS NOT NULL
          ORDER BY e.ts LIMIT ?`
       : `SELECT e.session_id AS session, e.pathname AS path, e.event AS event, e.ts AS ts${owner} FROM analytics_events e ${ownerJoin}
          WHERE e.project_id = ? AND e.event = '$pageview' AND e.ts >= ? AND e.ts <= ? AND e.session_id IS NOT NULL AND e.pathname IS NOT NULL
@@ -1096,6 +1102,9 @@ export async function runInsight(project: ProjectRow, q: InsightQuery, now = Dat
 
 type Top = Array<{ key: string; visitors: number; views: number }>;
 
+/** Tope del tiempo en una página: lo que dura una visita sin actividad (una pestaña olvidada no suma horas). */
+export const TIME_ON_PAGE_CAP_MS = 30 * 60_000;
+
 export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now()): Promise<WebResult> {
   const tz = projectTz(project);
   const range = resolveRange(q.dateRange, now, tz);
@@ -1118,7 +1127,8 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
          ) w ON a.session_id = w.sid AND a.ts = w.t
          WHERE a.project_id = ? AND a.event = '$pageview' AND ${srcA.sql}) END)`
     : '';
-  const pv = `e.project_id = ? AND e.event = '$pageview' AND e.ts >= ? AND e.ts <= ?${filter.sql ? ` AND ${filter.sql}` : ''}${sourceSql}`;
+  const where = (event: string) => `e.project_id = ? AND e.event = '${event}' AND e.ts >= ? AND e.ts <= ?${filter.sql ? ` AND ${filter.sql}` : ''}${sourceSql}`;
+  const pv = where('$pageview');
   const pvArgs = (r: { from: number; to: number }): Arg[] => [
     project.id,
     r.from,
@@ -1211,10 +1221,41 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
     };
   };
 
+  /**
+   * Tiempo promedio en cada página (average time on page de PostHog): de un pageview al siguiente de la
+   * misma visita, con tope en TIME_ON_PAGE_CAP_MS. La última página de una visita no tiene siguiente y no
+   * cuenta. Solo para las páginas de la tabla; con filtros, las visitas que los cumplen.
+   */
+  const averageTimeOnPage = async (paths: string[]): Promise<Record<string, number>> => {
+    const known = paths.filter((p) => p !== '(none)');
+    if (!known.length) return {};
+    const rows = await all(
+      `SELECT path, AVG(MIN(next - ts, ${TIME_ON_PAGE_CAP_MS})) AS avg FROM (
+         SELECT e.pathname AS path, e.ts AS ts, LEAD(e.ts) OVER (PARTITION BY e.session_id ORDER BY e.ts, e.id) AS next FROM analytics_events e
+         WHERE e.project_id = ? AND e.event = '$pageview' AND e.session_id IN (SELECT e.session_id FROM analytics_events e WHERE ${pv} AND e.session_id IS NOT NULL)
+       ) WHERE next IS NOT NULL AND ts >= ? AND ts <= ? AND path IN (${known.map(() => '?').join(',')}) GROUP BY path`,
+      [project.id, ...pvArgs(range), range.from, range.to, ...known],
+    );
+    return Object.fromEntries(rows.map((r) => [String(r.path), Math.round(Number(r.avg) / 1000)]));
+  };
+
+  /**
+   * Clics salientes (outbound clicks de PostHog): clics del autocapture en un link a otro dominio.
+   * Los filtros valen como en el resto: la página del clic y la fuente de su visita.
+   */
+  const outbound = (): Promise<Top> =>
+    all(
+      `SELECT url AS key, COUNT(DISTINCT person) AS visitors, COUNT(*) AS views FROM (${outboundSql(
+        `SELECT json_extract(e.properties, '$."$el_href"') AS href, e.host AS site, ${PERSON_KEY} AS person FROM analytics_events e ${join}
+         WHERE ${where('$autocapture')} AND json_extract(e.properties, '$."$event_type"') = 'click' AND json_extract(e.properties, '$."$el_href"') IS NOT NULL`,
+      )}) WHERE outbound = 1 GROUP BY 1 ORDER BY visitors DESC, views DESC, key LIMIT 10`,
+      pvArgs(range),
+    ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) })));
+
   // Horas activas: día y hora locales del proyecto (con el cambio de hora dentro del rango, como el gráfico).
   const local = `((e.ts + CAST(? AS INTEGER)${shiftFor(project, range)}) / 1000)`;
 
-  const [cur, before, chart, pages, entries, exits, referrers, utmSources, countries, devices, browsers, os, hosts, channels, utmMediums, utmCampaigns, utmContents, utmTerms, hours] = await Promise.all([
+  const [cur, before, chart, pages, entries, exits, referrers, utmSources, countries, devices, browsers, os, hosts, channels, utmMediums, utmCampaigns, utmContents, utmTerms, hours, outboundClicks] = await Promise.all([
     stats(range),
     q.compare ? stats(prev) : Promise.resolve(null),
     all(
@@ -1242,8 +1283,9 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
          COUNT(DISTINCT ${PERSON_KEY}) AS visitors, COUNT(*) AS views FROM analytics_events e ${join} WHERE ${pv} GROUP BY 1, 2`,
       [off, off, ...pvArgs(range)],
     ),
+    outbound(),
   ]);
-  const [goalCur, goalBefore] = await Promise.all([goalStats(range, cur.visitors), before ? goalStats(prev, before.visitors) : Promise.resolve(null)]);
+  const [goalCur, goalBefore, timeOnPage] = await Promise.all([goalStats(range, cur.visitors), before ? goalStats(prev, before.visitors) : Promise.resolve(null), averageTimeOnPage(pages.map((p) => p.key))]);
   const goalStat = (k: 'conversions' | 'uniqueConversions' | 'conversionRate') => ({ value: goalCur ? goalCur[k] : 0, previous: goalBefore ? goalBefore[k] : null });
   const withUtm = (rows: Top) => rows.filter((u) => u.key !== '(none)');
   // Sin pageviews en el período: ¿el proyecto recibió alguno alguna vez? Cambia lo que se le dice a la persona.
@@ -1264,8 +1306,10 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       avgDurationSec: stat('avgDurationSec'),
     },
     pages,
+    timeOnPage,
     entries,
     exits,
+    outboundClicks,
     referrers,
     utmSources: withUtm(utmSources),
     countries,
@@ -1321,33 +1365,59 @@ export function toLiveEvent(r: Row): LiveEvent {
   };
 }
 
-/** Últimos eventos (o los posteriores al cursor `after`), lo más nuevo primero. */
-export async function liveEvents(
-  project: ProjectRow,
-  opts: { after?: number | null; before?: number | null; event?: string | null; distinctId?: string | null; limit?: number } = {},
-): Promise<LiveEvent[]> {
+export interface LiveEventsOpts {
+  after?: number | null;
+  before?: number | null;
+  event?: string | null;
+  distinctId?: string | null;
+  /** Filtros de propiedades del evento o de la persona (AND), como en los insights. */
+  filters?: ReadonlyArray<Pick<PropertyFilter, 'key' | 'op' | 'value' | 'type'>>;
+  /** Solo eventos desde este instante (ms, inclusive). */
+  since?: number | null;
+  /** Solo eventos hasta este instante (ms, inclusive): saltar a un momento. */
+  until?: number | null;
+  limit?: number;
+}
+
+/** Eventos del proyecto (la pestaña Actividad), lo más nuevo primero, con filtros opcionales. */
+export async function liveEvents(project: ProjectRow, opts: LiveEventsOpts = {}): Promise<LiveEvent[]> {
   const limit = Math.min(Math.max(opts.limit ?? 100, 1), 500);
-  const parts = ['project_id = ?'];
+  const parts = ['e.project_id = ?'];
   const args: Arg[] = [project.id];
   if (opts.after) {
-    parts.push('id > ?');
+    parts.push('e.id > ?');
     args.push(opts.after);
   }
   if (opts.before) {
-    parts.push('id < ?');
+    parts.push('e.id < ?');
     args.push(opts.before);
   }
   if (opts.event) {
-    parts.push('event = ?');
+    parts.push('e.event = ?');
     args.push(opts.event);
   }
   if (opts.distinctId) {
-    parts.push('distinct_id = ?');
+    parts.push('e.distinct_id = ?');
     args.push(opts.distinctId);
   }
+  if (opts.since != null) {
+    parts.push('e.ts >= ?');
+    args.push(opts.since);
+  }
+  if (opts.until != null) {
+    parts.push('e.ts <= ?');
+    args.push(opts.until);
+  }
+  const filters = opts.filters ?? [];
+  const f = filtersSql(filters);
+  if (f.sql) {
+    parts.push(`(${f.sql})`);
+    args.push(...f.args);
+  }
+  const joins = needsPerson(filters) ? personJoins(true) : '';
   const rows = await all(
-    `SELECT id, event, distinct_id, ts, url, pathname, browser, os, device, country, properties FROM analytics_events
-     WHERE ${parts.join(' AND ')} ORDER BY id DESC LIMIT ?`,
+    `SELECT e.id, e.event, e.distinct_id, e.ts, e.url, e.pathname, e.browser, e.os, e.device, e.country, e.properties FROM analytics_events e ${joins}
+     WHERE ${parts.join(' AND ')} ORDER BY e.id DESC LIMIT ?`,
     [...args, limit],
   );
   return rows.map(toLiveEvent);

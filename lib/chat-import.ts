@@ -3,6 +3,7 @@
  * APIs públicas (Intercom: GET /conversations/{id}; Crisp: conversación con
  * sus mensajes). El parser es puro; lo importado no dispara reglas, bot ni
  * webhooks. Importar el mismo archivo dos veces no duplica (external_id).
+ * Las notas internas entran como notas (is_note = 1): el visitante nunca las ve.
  */
 import { getDb } from './db';
 
@@ -10,6 +11,10 @@ export interface ImportedMessage {
   sender: 'visitor' | 'user';
   body: string;
   at: string;
+  /** Nota interna del equipo en el origen. */
+  note?: boolean;
+  /** Nombre de quien escribió, si es del equipo y el origen lo trae. */
+  author?: string | null;
 }
 
 export interface ImportedConversation {
@@ -79,9 +84,11 @@ function parseIntercom(raw: Record<string, unknown>): ImportedConversation | nul
   for (const part of Array.isArray(parts) ? parts : []) {
     const p = asObj(part);
     const body = asStr(p.body);
-    // Asignaciones y cambios de estado vienen como partes sin cuerpo; las notas no pasan.
-    if (!body || p.part_type === 'note') continue;
-    messages.push({ sender: senderOf(asObj(p.author).type), body: stripHtml(body), at: iso(p.created_at) });
+    // Asignaciones y cambios de estado vienen como partes sin cuerpo.
+    if (!body) continue;
+    const sender = p.part_type === 'note' ? 'user' : senderOf(asObj(p.author).type);
+    const author = sender === 'user' ? cleanName(asObj(p.author).name) : null;
+    messages.push({ sender, body: stripHtml(body), at: iso(p.created_at), author, ...(p.part_type === 'note' ? { note: true } : {}) });
   }
   const contact = asObj(Array.isArray(asObj(raw.contacts).contacts) ? (asObj(raw.contacts).contacts as unknown[])[0] : undefined);
   const visitorAuthor = senderOf(author.type) === 'visitor' ? author : contact;
@@ -104,10 +111,13 @@ function parseCrisp(raw: Record<string, unknown>): ImportedConversation | null {
   const messages: ImportedMessage[] = [];
   for (const m of Array.isArray(raw.messages) ? raw.messages : []) {
     const x = asObj(m);
-    if (x.type !== 'text' && x.type !== undefined) continue;
+    const note = x.type === 'note';
+    if (x.type !== 'text' && x.type !== undefined && !note) continue;
     const body = asStr(x.content);
     if (!body) continue;
-    messages.push({ sender: x.from === 'user' ? 'visitor' : 'user', body, at: iso(x.timestamp) });
+    const sender = note || x.from !== 'user' ? 'user' : 'visitor';
+    const author = sender === 'user' ? cleanName(asObj(x.user).nickname) : null;
+    messages.push({ sender, body, at: iso(x.timestamp), author, ...(note ? { note: true } : {}) });
   }
   return {
     externalId: `crisp:${id}`,
@@ -129,7 +139,8 @@ export function parseImport(raw: unknown): ImportedConversation[] {
   for (const item of list) {
     const x = asObj(item);
     const parsed = x.session_id ? parseCrisp(x) : x.id != null && (x.source || x.conversation_parts) ? parseIntercom(x) : null;
-    if (parsed && parsed.messages.length > 0) out.push(parsed);
+    // Solo notas no es una conversación: el visitante no dijo nada ni recibió nada.
+    if (parsed && parsed.messages.some((m) => !m.note)) out.push(parsed);
   }
   return out;
 }
@@ -137,12 +148,13 @@ export function parseImport(raw: unknown): ImportedConversation[] {
 export const IMPORT_MAX_CONVERSATIONS = 2000;
 
 /** Guarda en el widget. Devuelve cuántas entraron, cuántas ya estaban y cuántas fallaron (esas se limpian y se pueden reintentar). */
-export async function importConversations(widgetId: string, conversations: ImportedConversation[]): Promise<{ imported: number; skipped: number; failed: number; messages: number }> {
+export async function importConversations(widgetId: string, conversations: ImportedConversation[]): Promise<{ imported: number; skipped: number; failed: number; messages: number; notes: number }> {
   const db = getDb();
   let imported = 0;
   let skipped = 0;
   let failed = 0;
   let messages = 0;
+  let notes = 0;
   for (const c of conversations.slice(0, IMPORT_MAX_CONVERSATIONS)) {
     // El visitante importado usa una clave reservada: nadie la puede usar desde el widget.
     const key = `mail.import.${c.externalId}`;
@@ -153,7 +165,7 @@ export async function importConversations(widgetId: string, conversations: Impor
     }
     const visitorId = crypto.randomUUID();
     const conversationId = crypto.randomUUID();
-    const last = c.messages[c.messages.length - 1]?.at ?? c.createdAt;
+    const last = c.messages.filter((m) => !m.note).pop()?.at ?? c.createdAt;
     try {
       await db
         .prepare('INSERT INTO chat_visitors (id, widget_id, external_id, email, name, created_at) VALUES (?, ?, ?, ?, ?, ?)')
@@ -165,12 +177,14 @@ export async function importConversations(widgetId: string, conversations: Impor
       for (let i = 0; i < c.messages.length; i += 100) {
         const chunk = c.messages.slice(i, i + 100);
         await db
-          .prepare(`INSERT INTO chat_messages (id, conversation_id, sender_type, body, read_at, created_at) VALUES ${chunk.map(() => '(?, ?, ?, ?, ?, ?)').join(', ')}`)
-          .run(...chunk.flatMap((m) => [crypto.randomUUID(), conversationId, m.sender, m.body.slice(0, 20000), m.at, m.at]));
+          .prepare(`INSERT INTO chat_messages (id, conversation_id, sender_type, body, is_note, author_name, read_at, created_at) VALUES ${chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}`)
+          .run(...chunk.flatMap((m) => [crypto.randomUUID(), conversationId, m.sender, m.body.slice(0, 20000), m.note ? 1 : 0, m.author ?? null, m.at, m.at]));
       }
       await db.prepare('INSERT OR IGNORE INTO chat_conversation_tags (conversation_id, tag) VALUES (?, ?)').run(conversationId, `import-${c.source}`);
       imported += 1;
-      messages += c.messages.length;
+      const noteCount = c.messages.filter((m) => m.note).length;
+      messages += c.messages.length - noteCount;
+      notes += noteCount;
     } catch (err) {
       // Sin esto, el visitante a medio cargar la haría figurar como "ya estaba" para siempre.
       // eslint-disable-next-line no-console
@@ -181,5 +195,5 @@ export async function importConversations(widgetId: string, conversations: Impor
       failed += 1;
     }
   }
-  return { imported, skipped, failed, messages };
+  return { imported, skipped, failed, messages, notes };
 }

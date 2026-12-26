@@ -115,6 +115,61 @@ export async function assertUniqueCustom(
 }
 
 /**
+ * El registro que tiene `value` en el campo único (como el idProperty de
+ * HubSpot): el import y la API lo usan como clave para encontrar el registro
+ * a actualizar. `scope` filtra por lo que quien busca ve (un registro que no
+ * ve no aparece). Vacío o un campo que no es único: null. Si hubiera dos (un
+ * duplicado de antes de prender la regla), el más viejo.
+ */
+export async function findByUniqueValue<T extends { id: string } = { id: string }>(
+  userId: string,
+  entity: UniqueEntity,
+  field: { name: string; type: string },
+  value: unknown,
+  opts: { scope?: { sql: string; args: string[] }; cols?: string } = {},
+  db: Db = getDb(),
+): Promise<T | null> {
+  if (!UNIQUE_FIELD_TYPES.has(field.type)) return null;
+  const key = uniqueKey(field.type, value);
+  if (key === null) return null;
+  const path = jsonPath(field.name);
+  const table = TABLE[entity];
+  const cols = opts.cols ?? 'id';
+  const scope = opts.scope?.sql ? { sql: ` AND ${opts.scope.sql}`, args: opts.scope.args } : { sql: '', args: [] as string[] };
+  const row =
+    typeof key === 'number'
+      ? await db
+          .prepare(
+            `SELECT ${cols} FROM ${table} WHERE user_id = ? AND ${numberKeySql()} = ?${scope.sql}
+             ORDER BY created_at ASC, id ASC LIMIT 1`,
+          )
+          .get(userId, path, path, path, path, path, path, key, ...scope.args)
+      : await db
+          .prepare(
+            `SELECT ${cols} FROM ${table} WHERE user_id = ?
+               AND json_type(custom, ?) IN ('text', 'integer', 'real')
+               AND lower(trim(json_extract(custom, ?))) = lower(trim(?))${scope.sql}
+             ORDER BY created_at ASC, id ASC LIMIT 1`,
+          )
+          // Como assertUniqueCustom: SQLite compara en minúsculas igual que al chequear el valor.
+          .get(userId, path, path, String(value).trim(), ...scope.args);
+  return (row as T | undefined) ?? null;
+}
+
+/** El campo único `name` de la entidad (texto, número, url o teléfono), o null si no existe o no es único. */
+export async function uniqueFieldDef(
+  userId: string,
+  entity: UniqueEntity,
+  name: string,
+  db: Db = getDb(),
+): Promise<{ name: string; type: string } | null> {
+  const def = (await db
+    .prepare('SELECT name, type FROM crm_custom_fields WHERE user_id = ? AND entity = ? AND name = ? AND is_unique = 1')
+    .get(userId, entity, name)) as { name: string; type: string } | undefined;
+  return def && UNIQUE_FIELD_TYPES.has(def.type) ? def : null;
+}
+
+/**
  * `next` sin los valores únicos que ya tiene otro registro. Para los
  * formularios públicos: el envío se guarda igual y no dice nada del valor
  * (si fallara, cualquiera podría preguntar si un valor existe en el CRM).

@@ -92,7 +92,7 @@ import {
   wrapLink,
   type DocsMarkTag,
 } from '@/lib/docs-richtext';
-import { pageLinkHref, pageLinkHtml, type PageLinkCandidate, type PageLinkSource } from '@/lib/docs-page-links';
+import { blocksPageLinkIds, pageLinkHref, pageLinkHtml, subpageBlockTarget, type PageLinkCandidate, type PageLinkSource } from '@/lib/docs-page-links';
 import { databasePatch, defaultDatabase, normalizeDatabase } from '@/lib/docs-database';
 import {
   blockIndent,
@@ -136,9 +136,12 @@ import type { DocTemplate } from '@/lib/docs-templates';
 import EmojiPicker from './EmojiPicker';
 import DocsGlyph, { type DocsGlyphName } from './DocsGlyphs';
 import DocsBlockMenu from './DocsBlockMenu';
+import { DOCS_GOTO_BLOCK_EVENT } from '@/lib/docs-search';
 import DbRowPanel, { type DbRowPanelMode } from './database/DbRowPanel';
 import { rememberUploadPreview, rememberUploadSize, uploadPreview } from './DocsEditorImage';
 import DocsEditorPlugins, { type DocsPluginApi, type DocsPluginHandle } from './DocsEditorPlugins';
+import EmojiShortcodePopover from './EmojiShortcodePopover';
+import { emojiSuggestions, matchEmojiQuery, matchEmojiShortcode, TURN_INTO_KEYS, turnIntoDigit, turnIntoShortcut } from '@/lib/docs-shortcuts';
 
 /** Lo que el servidor fusionó (una automatización, una base, otra pestaña): se suma a lo que hay en pantalla. */
 export interface DocsRemoteMerge {
@@ -218,10 +221,21 @@ interface DocsEditorProps {
   currentUserId?: string | null;
   /** Botón "Comentar" de la toolbar de selección. */
   onInlineComment?: (sel: { blockId: string; start: number; end: number; quote: string }) => void;
+  /**
+   * Docs: crea una subpágina de esta página (comando `/página` y "Crear «x»" de `[[`).
+   * null si falló. Sin esto no se ofrece ninguna de las dos.
+   */
+  onCreateSubpage?: (title: string) => Promise<PageLinkCandidate | null>;
+  /** Abre la subpágina recién creada con `/página` (como Notion: se entra a escribirla). */
+  onOpenSubpage?: (id: string) => void;
+  /** Muda una subpágina a otra página (soltar su fila sobre una página del árbol): true si se pudo. */
+  onMoveSubpage?: (id: string, parentId: string) => Promise<boolean>;
+  /** Docs: subpáginas directas de esta página. Debajo del texto se listan las que el texto todavía no linkea. */
+  subpages?: Array<{ id: string; title: string; icon: string | null }>;
 }
 
 /** Acciones del menú `/` que no son "convertir este bloque en otro tipo". */
-type CommandSpecial = 'columns' | 'date' | 'reminder' | 'inlineEquation' | 'ai' | 'syncedDatabase';
+type CommandSpecial = 'columns' | 'date' | 'reminder' | 'inlineEquation' | 'ai' | 'syncedDatabase' | 'subpage' | 'linkToPage';
 
 const BLOCK_COMMANDS: {
   key: string;
@@ -239,6 +253,8 @@ const BLOCK_COMMANDS: {
   group?: 'basic' | 'media' | 'advanced' | 'inline';
 }[] = [
   { key: 'p', type: 'paragraph' },
+  // Subpágina dentro de esta página (como `/page` de Notion): la crea, deja el link y entra.
+  { key: 'subpage', type: 'paragraph', special: 'subpage' },
   { key: 'h1', type: 'heading', level: 1, shortcut: '#' },
   { key: 'h2', type: 'heading', level: 2, shortcut: '##' },
   { key: 'h3', type: 'heading', level: 3, shortcut: '###' },
@@ -278,13 +294,35 @@ const BLOCK_COMMANDS: {
   { key: 'toc', type: 'toc', group: 'advanced' },
   { key: 'button', type: 'button', group: 'advanced' },
   { key: 'breadcrumb', type: 'breadcrumb', group: 'advanced' },
+  { key: 'linkToPage', type: 'paragraph', special: 'linkToPage', group: 'inline' },
   { key: 'date', type: 'paragraph', special: 'date', group: 'inline' },
   { key: 'reminder', type: 'paragraph', special: 'reminder', group: 'inline' },
   { key: 'inlineEquation', type: 'equation', special: 'inlineEquation', group: 'inline' },
 ];
 
+/**
+ * Lleva un bloque al medio de la pantalla moviendo solo el contenedor que de verdad se desplaza.
+ * scrollIntoView mueve también a los ancestros con overflow oculto (el armazón de la app): en el
+ * teléfono corría toda la pantalla, barra de arriba incluida.
+ */
+function scrollBlockToCenter(el: HTMLElement): void {
+  let scroller: HTMLElement | null = el.parentElement;
+  while (scroller && scroller !== document.body && scroller !== document.documentElement) {
+    const overflow = getComputedStyle(scroller).overflowY;
+    if ((overflow === 'auto' || overflow === 'scroll') && scroller.scrollHeight > scroller.clientHeight + 1) break;
+    scroller = scroller.parentElement;
+  }
+  const rect = el.getBoundingClientRect();
+  if (scroller && scroller !== document.body && scroller !== document.documentElement) {
+    const box = scroller.getBoundingClientRect();
+    scroller.scrollTop += rect.top - box.top - (scroller.clientHeight - rect.height) / 2;
+  } else {
+    window.scrollBy({ top: rect.top - (window.innerHeight - rect.height) / 2 });
+  }
+}
+
 /** Bloques atómicos (se enfocan enteros): archivos, links, pizarra y los avanzados. */
-const CARD_TYPES = new Set<DocsBlockType>(['board', 'design', 'bookmark', 'embed', 'equation', 'toc', 'button', 'breadcrumb', 'meeting']);
+const CARD_TYPES = new Set<DocsBlockType>(['board', 'design', 'bookmark', 'embed', 'equation', 'toc', 'button', 'breadcrumb', 'subpage', 'meeting']);
 function isCardBlockType(type: DocsBlockType): boolean {
   return isFileBlockType(type) || CARD_TYPES.has(type);
 }
@@ -300,6 +338,8 @@ const TURN_INTO_COMMANDS = BLOCK_COMMANDS.filter(
 /** Keywords extra para matchear el menú `/` (el label traducido no alcanza: "To-do" ≠ "todo"). */
 const COMMAND_KEYWORDS: Record<string, string[]> = {
   p: ['text', 'plain', 'paragraph', 'p'],
+  subpage: ['page', 'subpage', 'sub-page', 'new page', 'página', 'pagina', 'subpágina', 'subpagina'],
+  linkToPage: ['link to page', 'link', 'page link', 'mention', '[[', 'enlace', 'vincular', 'link para página', 'mencionar'],
   h1: ['h1', 'heading', 'heading 1', 'title', '#'],
   h2: ['h2', 'heading', 'heading 2', 'subtitle', '##'],
   h3: ['h3', 'heading', 'heading 3', '###'],
@@ -372,6 +412,7 @@ const BLOCK_ICONS: Record<DocsBlockType, DocsGlyphName> = {
   toc: 'toc',
   button: 'button',
   breadcrumb: 'breadcrumb',
+  subpage: 'page',
   meeting: 'meeting',
 };
 
@@ -381,8 +422,15 @@ function commandIcon(cmd: { type: DocsBlockType; special?: CommandSpecial }): Do
   if (cmd.special === 'reminder') return 'bell';
   if (cmd.special === 'ai') return 'sparkle';
   if (cmd.special === 'syncedDatabase') return 'sync';
+  if (cmd.special === 'subpage') return 'page';
+  if (cmd.special === 'linkToPage') return 'pageLink';
   return BLOCK_ICONS[cmd.type];
 }
+
+/** Cómo se nombran las teclas en los atajos que se muestran (⌘ en Mac, Ctrl en el resto). */
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const MOD_KEY = IS_MAC ? '⌘' : 'Ctrl+';
+const SHIFT_KEY = IS_MAC ? '⇧' : 'Shift+';
 
 const LIST_TYPES: DocsBlockType[] = ['bulleted_list_item', 'numbered_list_item', 'todo'];
 /** Bloques donde los atajos Markdown del principio cambian el tipo (como en Notion). */
@@ -408,6 +456,8 @@ interface BlockDragState {
   dropIndent?: number;
   /** Soltar al costado de un bloque: crea columnas. */
   side?: { target: number; side: 'left' | 'right' } | null;
+  /** Una fila de subpágina sobre una página del árbol del costado: soltarla ahí muda la subpágina. */
+  tree?: { pageId: string; el: HTMLElement } | null;
 }
 
 /** Línea indicadora de drop (px relativos a .docs-blocks); vertical = al costado (columnas). */
@@ -539,6 +589,10 @@ export default function DocsEditor({
   apiRef,
   currentUserId = null,
   onInlineComment,
+  onCreateSubpage,
+  onOpenSubpage,
+  onMoveSubpage,
+  subpages,
 }: DocsEditorProps) {
   const t = useTranslations('docs');
   const locale = useLocale();
@@ -555,6 +609,11 @@ export default function DocsEditor({
     setBlocksRaw((prev) => normalizeStructure(typeof update === 'function' ? update(prev) : update, newId));
   }, []);
   const [title, setTitle] = useState(page.title);
+  // El título va en el HTML del primer render (también en el del servidor), como el texto de los bloques:
+  // si no, hasta que cargaba el JavaScript la página mostraba "Página sin título" en gris. Queda fijo por
+  // página para que React no reescriba el texto mientras se tipea; los cambios los sincroniza el efecto.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const initialTitleHtml = useMemo(() => ({ __html: escapeHtml(page.title ?? '') }), [page.id]);
   /** IA del editor y bases sincronizadas (components/docs/DocsEditorPlugins.tsx). */
   const pluginRef = useRef<DocsPluginHandle | null>(null);
   const [icon, setIcon] = useState(page.icon ?? '');
@@ -592,6 +651,8 @@ export default function DocsEditor({
   } | null>(null);
   /** Rect del caret donde se abrió el trigger activo (ancla de los menús flotantes). */
   const [caretMenuPos, setCaretMenuPos] = useState<CaretMenuPos | null>(null);
+  /** `:nombre` en curso: la lista de emojis por nombre (rango plano de lo tipeado, con los dos puntos). */
+  const [emojiPick, setEmojiPick] = useState<{ index: number; query: string; start: number; end: number } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -711,6 +772,8 @@ export default function DocsEditor({
   const uploadMax = useRef<number | undefined>(undefined);
   const uploadsDisposed = useRef(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  /** `/página` en curso: una subpágina por vez (el pedido tarda). */
+  const creatingSubpage = useRef(false);
   /** Línea de drop (px, relativa a .docs-blocks) al arrastrar archivos del sistema. */
   const [fileDropLine, setFileDropLine] = useState<DropLine | null>(null);
   /**
@@ -749,6 +812,9 @@ export default function DocsEditor({
   const lastSnap = useRef<DocsSnapshot | null>(null);
   const live = useRef<DocsSnapshot>({ title, blocks });
   live.current = { title, blocks };
+  /** Para el arrastre de una fila de subpágina al árbol: siempre la versión más nueva. */
+  const subpageMove = useRef({ move: onMoveSubpage, pageId: page.id, failed: '' });
+  subpageMove.current = { move: onMoveSubpage, pageId: page.id, failed: t('editor.subpageMoveFailed') };
   /** Bloques recién cargados (al abrir o cambiar de página): hasta pintarlos no se registra nada. */
   const pendingLoad = useRef<DocsBlock[] | null>(null);
 
@@ -1698,6 +1764,7 @@ export default function DocsEditor({
 
   const cleanupDrag = useCallback((d: BlockDragState | null) => {
     d?.ghostEl?.remove();
+    d?.tree?.el.classList.remove('block-drop');
     setDragIndex(null);
     setDropLine(null);
   }, []);
@@ -1754,6 +1821,21 @@ export default function DocsEditor({
         d.ghostEl.style.top = `${e.clientY - d.offsetY}px`;
       }
       const list = live.current.blocks;
+      // Una fila de subpágina sobre una página del árbol del costado: soltarla ahí muda la subpágina.
+      const child = subpageMove.current.move ? subpageBlockTarget(list[d.index] ?? { type: 'paragraph', content: '' }) : null;
+      const rowEl = child ? document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-tree-page]') : null;
+      const overId = rowEl?.dataset.treePage;
+      const tree = rowEl && overId && overId !== child && overId !== subpageMove.current.pageId ? { pageId: overId, el: rowEl } : null;
+      if (d.tree?.el !== tree?.el) {
+        d.tree?.el.classList.remove('block-drop');
+        tree?.el.classList.add('block-drop');
+      }
+      d.tree = tree;
+      if (tree) {
+        d.side = null;
+        setDropLine(null);
+        return;
+      }
       // Al costado solo bloques sueltos (una fila de columnas no entra en otra).
       const target = computeDrop(e.clientX, e.clientY, list[d.index]?.type !== 'columns', list);
       if (!target) return;
@@ -1788,6 +1870,28 @@ export default function DocsEditor({
       const dropIndex = d.dropIndex;
       const side = d.side;
       const dropIndent = d.dropIndent;
+      if (d.tree) {
+        // Sobre una página del árbol: se muda la subpágina. La fila se va de acá cuando el servidor
+        // confirma (allá queda al final de la página nueva); si no se pudo, queda donde estaba.
+        const moved = live.current.blocks[from];
+        const child = moved ? subpageBlockTarget(moved) : null;
+        const target = d.tree.pageId;
+        if (!moved || !child) return;
+        void subpageMove.current.move?.(child, target).then((ok) => {
+          if (!ok) {
+            setUploadError(subpageMove.current.failed);
+            return;
+          }
+          setBlocks((prev) => {
+            const next = prev.filter((b) => b.id !== moved.id);
+            if (next.length === prev.length) return prev;
+            const out = next.length ? normalizeIndents(next) : [{ id: newId(), type: 'paragraph' as const, content: '' }];
+            triggerSave(out);
+            return out;
+          });
+        });
+        return;
+      }
       setBlocks((prev) => {
         if (from < 0 || from >= prev.length) return prev;
         // Al costado de un bloque: columnas (nueva fila o una columna más).
@@ -2029,6 +2133,7 @@ export default function DocsEditor({
       setSlash(null);
       setMention(null);
       setUserMention(null);
+      setEmojiPick(null);
       pendingCaret.current = { index, offset: caretOffset };
       setFocusIndex(index);
       setFocusTick((v) => v + 1);
@@ -2090,6 +2195,58 @@ export default function DocsEditor({
         closeMenu();
         if (cmd.special === 'ai') pluginRef.current?.openAi({ index });
         else pluginRef.current?.openSync(index);
+        return;
+      }
+      if (cmd.special === 'subpage') {
+        // Se borra el `/query`, se crea la subpágina y su link queda en esta línea (o debajo si tenía texto).
+        updateBlock(index, { content: stripped });
+        closeMenu();
+        if (!onCreateSubpage || creatingSubpage.current) return;
+        creatingSubpage.current = true;
+        setUploadError(null);
+        const anchorId = block.id;
+        void onCreateSubpage('')
+          .catch(() => null)
+          .then((created) => {
+            creatingSubpage.current = false;
+            if (!created) {
+              setUploadError(t('editor.subpageFailed'));
+              return;
+            }
+            const prev = blocksNow.current;
+            const at = prev.findIndex((b) => b.id === anchorId);
+            const target = at >= 0 ? prev[at] : null;
+            // Queda un bloque subpágina (una fila que la abre), no un link dentro de un renglón de texto.
+            const link = pageLinkHtml(created.id, created.title || t('untitled'));
+            const next = [...prev];
+            if (target && target.type === 'paragraph' && !htmlToFlatText(target.content ?? '').trim()) {
+              next[at] = { ...target, type: 'subpage', content: link };
+            } else {
+              const linkBlock = setIndent({ id: newId(), type: 'subpage', content: link }, target ? blockIndent(target) : 0);
+              next.splice(target ? subtreeEnd(prev, at) + 1 : prev.length, 0, linkBlock);
+            }
+            setBlocks(next);
+            // El guardado pendiente sale al desmontar (o a los 600 ms si no se navega).
+            triggerSaveRef.current(next);
+            onOpenSubpage?.(created.id);
+          });
+        return;
+      }
+      if (cmd.special === 'linkToPage') {
+        // Lo mismo que tipear `[[`: queda escrito en el caret y se abre el buscador de páginas.
+        const [before, after] = splitHtmlAt(stripped, caret);
+        updateBlock(index, { content: `${before}[[${after}` });
+        closeMenu();
+        pendingCaret.current = { index, offset: caret + 2 };
+        setMention({ index, query: '', start: caret, end: caret + 2 });
+        setUserMention(null);
+        setFocusIndex(index);
+        setFocusTick((v) => v + 1);
+        // El menú se ancla al caret una vez que el DOM tiene el `[[`.
+        requestAnimationFrame(() => {
+          const pos = readCaretMenuPos(index);
+          if (pos) setCaretMenuPos(pos);
+        });
         return;
       }
       if (cmd.special === 'columns') {
@@ -2204,7 +2361,7 @@ export default function DocsEditor({
       convertBlock(index, cmd.type, cmd.level, stripped, caret, { toggle: cmd.toggle, linked: cmd.linked });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [blocks, slash, convertBlock, triggerSave, setBlocks, updateBlock, locale, readCaretMenuPos, dateHtmlFor],
+    [blocks, slash, convertBlock, triggerSave, setBlocks, updateBlock, locale, readCaretMenuPos, dateHtmlFor, onCreateSubpage, onOpenSubpage],
   );
 
   /** Comandos del menú `/` que coinciden con `query` (tolerante: "3 col", "col 3", "todo"). */
@@ -2217,10 +2374,22 @@ export default function DocsEditor({
         if (embedded && (c.type === 'board' || c.type === 'design' || c.type === 'synced' || c.linked || c.type === 'breadcrumb' || c.special === 'date' || c.special === 'reminder')) return false;
         // IA, notas de reunión y bases sincronizadas: solo en páginas de Docs.
         if (embedded && ((c.special === 'ai' && !aiUrl) || c.type === 'meeting' || c.special === 'syncedDatabase')) return false;
+        // Subpágina: solo donde se pueden crear (una página de Docs con permiso de edición).
+        if (c.special === 'subpage' && !onCreateSubpage) return false;
+        if (c.special === 'linkToPage' && (embedded || !pageLinksEnabled)) return false;
         return commandMatches(c.label, COMMAND_KEYWORDS[c.key] ?? [], query);
       }),
-    [t, uploadsEnabled, embedded, allowDatabase, aiUrl],
+    [t, uploadsEnabled, embedded, allowDatabase, aiUrl, onCreateSubpage, pageLinksEnabled],
   );
+  // Subpáginas sin link en el texto (las creadas desde el árbol): se listan debajo, y salen de la lista
+  // en cuanto el texto las linkea. Así la página madre sirve de índice, como en Notion.
+  const subpageById = useMemo(() => new Map((subpages ?? []).map((p) => [p.id, p])), [subpages]);
+  const looseSubpages = useMemo(() => {
+    if (!subpages?.length) return [];
+    const linked = blocksPageLinkIds(blocks);
+    return subpages.filter((p) => !linked.has(p.id));
+  }, [subpages, blocks]);
+
   const commandsForRef = useRef(commandsFor);
   commandsForRef.current = commandsFor;
   const filteredCommands = useMemo(() => commandsFor(cmdQuery), [commandsFor, cmdQuery]);
@@ -2672,8 +2841,44 @@ export default function DocsEditor({
       // browser aplicaría <b>/<i> con execCommand: se previene y se usa el
       // modelo HTML-lite. Nunca dentro de bloques de código.
       const meta = e.metaKey || e.ctrlKey;
+      // Convertir el bloque con un número, como en Notion: Cmd+Opt+0…8 (Ctrl+Shift+0…8 en Windows y Linux).
+      const turnDigit = isEditable && isTextBlockType(block.type) ? turnIntoDigit(e) : null;
+      if (turnDigit !== null) {
+        // El 9 crea una subpágina (como `/página`): no convierte el bloque.
+        if (TURN_INTO_KEYS[turnDigit] === 'subpage') {
+          e.preventDefault();
+          if (onCreateSubpage) applyCommand(index, { type: 'paragraph', special: 'subpage' });
+          return;
+        }
+        const cmd = TURN_INTO_COMMANDS.find((c) => c.key === TURN_INTO_KEYS[turnDigit]);
+        if (cmd) {
+          e.preventDefault();
+          const same = block.type === cmd.type && (block.level ?? undefined) === (cmd.level ?? undefined) && Boolean(block.toggle) === Boolean(cmd.toggle);
+          if (!same) convertBlock(index, cmd.type, cmd.level, undefined, getCaretOffset(el), { toggle: cmd.toggle });
+          return;
+        }
+      }
       if (meta && isEditable && block.type !== 'code' && isTextBlockType(block.type)) {
         const key = e.key.toLowerCase();
+        // Código en línea (Cmd/Ctrl+E), tachado (Cmd/Ctrl+Shift+S como Notion, o +Shift+X como Google
+        // Docs) y resaltado (Cmd/Ctrl+Shift+H): sobre la selección, y se sacan con el mismo atajo.
+        const inlineTag: DocsMarkTag | null =
+          !e.altKey && !e.shiftKey && key === 'e' ? 'code' : !e.altKey && e.shiftKey && (key === 's' || key === 'x') ? 's' : null;
+        if (inlineTag) {
+          e.preventDefault();
+          const offsets = getSelectionOffsets(el);
+          if (offsets && offsets.end > offsets.start) applyMark(index, offsets.start, offsets.end, inlineTag);
+          return;
+        }
+        if (!e.altKey && e.shiftKey && key === 'h') {
+          e.preventDefault();
+          const offsets = getSelectionOffsets(el);
+          if (offsets && offsets.end > offsets.start) {
+            const painted = applyColor(block.content, offsets.start, offsets.end, 'yellow_bg');
+            applyInlineColor(index, offsets.start, offsets.end, painted === block.content ? null : 'yellow_bg');
+          }
+          return;
+        }
         if (key === 'b' || key === 'i' || key === 'u') {
           // preventDefault aun con selección colapsada: si no, el browser
           // activa bold/italic por execCommand e inyecta <b>/<i> al tipear.
@@ -2839,7 +3044,8 @@ export default function DocsEditor({
           if (mergeWithPrevious(index)) e.preventDefault();
           return;
         }
-        if (!isEditable && block.content === '') {
+        // Un bloque subpágina lleva su link en content: con el foco en el bloque se borra igual (la página queda).
+        if (!isEditable && (block.content === '' || (block.type === 'subpage' && e.target === e.currentTarget))) {
           // Backspace dentro de una celda de tabla/database edita el texto de
           // la celda: NUNCA borra el bloque entero.
           const target = e.target as HTMLElement;
@@ -2877,6 +3083,7 @@ export default function DocsEditor({
       deleteBlocks,
       editBlock,
       applyMark,
+      applyInlineColor,
       openLinkDialog,
       mention,
       userMention,
@@ -2888,6 +3095,7 @@ export default function DocsEditor({
       duplicateBlocks,
       indentBlocks,
       updateBlock,
+      onCreateSubpage,
     ],
   );
 
@@ -2967,6 +3175,26 @@ export default function DocsEditor({
         setFocusTick((v) => v + 1);
         closeSlash();
         return;
+      }
+
+      // `:nombre:` cerrado: queda el emoji de ese nombre. `:nombre` abierto: la lista de emojis.
+      const shortcode = !isCode ? matchEmojiShortcode(beforeCaret) : null;
+      if (shortcode) {
+        const [before, after] = splitHtmlAt(removeHtmlRange(text, shortcode.start, caret), shortcode.start);
+        updateBlock(index, { content: `${before}${shortcode.emoji}${after}` });
+        pendingCaret.current = { index, offset: shortcode.start + shortcode.emoji.length };
+        setFocusTick((v) => v + 1);
+        setEmojiPick(null);
+        closeSlash();
+        return;
+      }
+      const emojiQuery = !isCode ? matchEmojiQuery(beforeCaret) : null;
+      if (emojiQuery && emojiSuggestions(emojiQuery.query, 1).length > 0) {
+        setEmojiPick({ index, query: emojiQuery.query, start: emojiQuery.start, end: caret });
+        const pos = readCaretMenuPos(index);
+        if (pos) setCaretMenuPos(pos);
+      } else {
+        setEmojiPick(null);
       }
 
       // `[[query`: la query no cruza '[' ni ']' (otro '[[' reinicia el trigger).
@@ -3141,6 +3369,30 @@ export default function DocsEditor({
     setMention(null);
     setUserMention(null);
   }, []);
+
+  /** Se eligió un emoji de la lista de `:nombre`: reemplaza lo tipeado (con los dos puntos). */
+  const onSelectEmoji = useCallback(
+    (emoji: string) => {
+      if (!emojiPick) return;
+      const { index, start, end } = emojiPick;
+      const block = blocks[index];
+      setEmojiPick(null);
+      if (!block) return;
+      const [before, after] = splitHtmlAt(removeHtmlRange(block.content, start, end), start);
+      updateBlock(index, { content: `${before}${emoji}${after}` });
+      pendingCaret.current = { index, offset: start + emoji.length };
+      setFocusIndex(index);
+      setFocusTick((v) => v + 1);
+    },
+    [emojiPick, blocks, updateBlock],
+  );
+  const closeEmojiPick = useCallback(() => setEmojiPick(null), []);
+  /** El cursor sigue justo después del `:nombre` (si se movió, la lista no tiene que tomar el Enter). */
+  const emojiStillThere = useCallback(() => {
+    if (!emojiPick) return false;
+    const el = blockRefs.current[emojiPick.index];
+    return Boolean(el && document.activeElement === el && getCaretOffset(el) === emojiPick.end);
+  }, [emojiPick]);
 
   const onSelectMention = useCallback(
     (selected: PageLinkCandidate) => {
@@ -3915,19 +4167,47 @@ export default function DocsEditor({
     [setBlocks, triggerSave],
   );
 
-  // Link a un bloque (#<id>, "Copiar link al bloque"): al abrir la página se va a ese bloque y se marca un momento.
+  // Link a un bloque (#<id>, "Copiar link al bloque", un resultado de la búsqueda): al abrir la página se
+  // va a ese bloque y se marca un momento.
+  const goToBlock = useCallback((id: string): boolean => {
+    const el = document.querySelector<HTMLElement>(`[data-block-anchor="${CSS.escape(id)}"]`);
+    if (!el) return false;
+    const shown = (n: HTMLElement) => n.offsetParent !== null;
+    // Dentro de un toggle cerrado no se ve: se marca el bloque visible que lo contiene (el toggle),
+    // que es un hermano anterior o un ancestro según cómo cuelgue.
+    let target: HTMLElement | null = shown(el) ? el : null;
+    for (let cur: HTMLElement | null = el; cur && !target; ) {
+      for (let prev = cur.previousElementSibling; prev && !target; prev = prev.previousElementSibling) {
+        if (prev instanceof HTMLElement && prev.hasAttribute('data-block-anchor') && shown(prev)) target = prev;
+      }
+      if (target) break;
+      cur = cur.parentElement?.closest<HTMLElement>('[data-block-anchor]') ?? null;
+      if (cur && shown(cur)) target = cur;
+    }
+    if (!target) return false;
+    const mark = target;
+    scrollBlockToCenter(mark);
+    mark.classList.add('is-linked');
+    window.setTimeout(() => mark.classList.remove('is-linked'), 2400);
+    return true;
+  }, []);
   const hashDone = useRef(false);
   useEffect(() => {
     if (hashDone.current || embedded) return;
     const id = decodeURIComponent(window.location.hash.slice(1));
     if (!id) return;
-    const el = document.querySelector<HTMLElement>(`[data-block-anchor="${CSS.escape(id)}"]`);
-    if (!el) return;
-    hashDone.current = true;
-    el.scrollIntoView({ block: 'center' });
-    el.classList.add('is-linked');
-    window.setTimeout(() => el.classList.remove('is-linked'), 2400);
-  }, [blocks, embedded]);
+    if (goToBlock(id)) hashDone.current = true;
+  }, [blocks, embedded, goToBlock]);
+  // La búsqueda, con la página ya abierta, pide ir a un bloque sin navegar.
+  useEffect(() => {
+    if (embedded) return;
+    const onGoto = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      if (typeof id === 'string' && id) goToBlock(id);
+    };
+    window.addEventListener(DOCS_GOTO_BLOCK_EVENT, onGoto);
+    return () => window.removeEventListener(DOCS_GOTO_BLOCK_EVENT, onGoto);
+  }, [embedded, goToBlock]);
 
   /** "Mover a": el bloque (con sus hijos) va al final de otra página y sale de esta. */
   const moveBlockToPage = useCallback(
@@ -4018,6 +4298,7 @@ export default function DocsEditor({
             block, index, indent, isHidden, selected, dragIndex === index, commentCount, numbers[index], depths[index], focusIndex === index,
             noEdit[index], mode, uploadsEnabled, embedded, pageLinks, container, t, Boolean(onBlockComment),
             block.type === 'database' || block.type === 'meeting' ? dbHooks : null, block.type === 'toc' ? toc : null, block.type === 'breadcrumb' ? trail : null,
+            block.type === 'subpage' ? subpageById : null,
           ];
           const cached = blockMenu === index ? undefined : leafCache.current.get(block.id);
           if (cached && cached.deps.length === deps.length && cached.deps.every((d, i) => d === deps[i])) return cached.el;
@@ -4134,6 +4415,8 @@ export default function DocsEditor({
                   focused={focusIndex === index}
                   fileHref={uploadsEnabled ? stable.fileHref : undefined}
                   pageLinks={pageLinks}
+                  cellPageLinks={pageLinksEnabled && !pageLinks}
+                  cellMentionPage={embedded || mode !== 'edit' ? undefined : page.id}
                   database={block.type === 'database' || block.type === 'meeting' ? dbHooks : undefined}
                   onPasteFiles={uploadsEnabled && mode === 'edit' ? stable.onPasteFiles : undefined}
                   onPasteBlocks={mode === 'edit' ? stable.onPasteBlocks : undefined}
@@ -4142,6 +4425,8 @@ export default function DocsEditor({
                   readOnly={mode === 'readonly' || noEdit[index]}
                   toc={block.type === 'toc' ? toc : undefined}
                   trail={block.type === 'breadcrumb' ? trail : undefined}
+                  subpage={block.type === 'subpage' ? (subpageById.get(subpageBlockTarget(block) ?? '') ?? null) : undefined}
+                  onOpenSubpage={block.type === 'subpage' ? onOpenSubpage : undefined}
                   onRunButton={stable.onRunButton}
                   onDeleteBlock={mode === 'edit' ? stable.onDeleteBlock : undefined}
                   onInlineEquation={stable.onInlineEquation}
@@ -4721,6 +5006,7 @@ export default function DocsEditor({
           aria-multiline="true"
           aria-label={t('editor.pageTitle')}
           data-placeholder={titlePlaceholder ?? t('editor.untitled')}
+          dangerouslySetInnerHTML={initialTitleHtml}
           onInput={(e) => {
             const next = e.currentTarget.textContent ?? '';
             setTitle(next);
@@ -4807,6 +5093,22 @@ export default function DocsEditor({
         )}
       </div>
 
+      {looseSubpages.length > 0 && (
+        <nav className="docs-subpages docs-subpages-inline" aria-label={t('share.subpages')} data-testid="docs-subpages">
+          <p className="docs-subpages-label">{t('share.subpages')}</p>
+          <ul>
+            {looseSubpages.map((p) => (
+              <li key={p.id}>
+                <Link href={pageLinkHref(p.id)} className="docs-subpages-link">
+                  <DocsPageIcon icon={p.icon} pageId={p.id} size={16} fallback />
+                  <span>{p.title || t('untitled')}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
       {uploadsEnabled && (
         <input
           ref={fileInputRef}
@@ -4885,6 +5187,8 @@ export default function DocsEditor({
               {cmd.shortcut && (
                 <span className="docs-command-shortcut">{cmd.shortcut}</span>
               )}
+              {/* La subpágina no tiene atajo Markdown: se muestra el del teclado. */}
+              {cmd.special === 'subpage' && <span className="docs-command-shortcut">{turnIntoShortcut('subpage', IS_MAC)}</span>}
             </button>
             </Fragment>
           ))}
@@ -4904,12 +5208,26 @@ export default function DocsEditor({
           style={caretMenuStyle(caretMenuPos, 260, 280)}
           onSelect={onSelectMention}
           search={pageLinks?.search}
-          create={pageLinks?.create}
-          labels={pageLinks?.labels}
+          create={pageLinks ? pageLinks.create : onCreateSubpage}
+          labels={pageLinks ? pageLinks.labels : { create: (q) => t('mentions.createPage', { title: q }), empty: t('mentions.noPages') }}
           onClose={() => setMention(null)}
         />,
         document.body,
       )}
+
+      {emojiPick &&
+        focusIndex === emojiPick.index &&
+        caretMenuPos &&
+        createPortal(
+          <EmojiShortcodePopover
+            query={emojiPick.query}
+            style={caretMenuStyle(caretMenuPos, 240, 300)}
+            onSelect={onSelectEmoji}
+            onClose={closeEmojiPick}
+            stillThere={emojiStillThere}
+          />,
+          document.body,
+        )}
 
       {userMention &&
         focusIndex === userMention.index &&
@@ -5032,6 +5350,7 @@ export default function DocsEditor({
                       <DocsGlyph name={BLOCK_ICONS[cmd.type]} size={14} />
                     </span>
                     <span className="docs-command-label">{t(`editor.commands.${cmd.key}`)}</span>
+                    {turnIntoShortcut(cmd.key, IS_MAC) && <span className="docs-bmenu-kbd">{turnIntoShortcut(cmd.key, IS_MAC)}</span>}
                   </button>
                 ))}
               </span>
@@ -5041,7 +5360,7 @@ export default function DocsEditor({
           <button
             type="button"
             className={`docs-format-btn${markActive('strong') ? ' active' : ''}`}
-            title={t('editor.format.bold')}
+            title={`${t('editor.format.bold')} (${MOD_KEY}B)`}
             aria-label={t('editor.format.bold')}
             onClick={() => applyMark(toolbar.index, toolbar.start, toolbar.end, 'strong')}
           >
@@ -5050,7 +5369,7 @@ export default function DocsEditor({
           <button
             type="button"
             className={`docs-format-btn${markActive('em') ? ' active' : ''}`}
-            title={t('editor.format.italic')}
+            title={`${t('editor.format.italic')} (${MOD_KEY}I)`}
             aria-label={t('editor.format.italic')}
             onClick={() => applyMark(toolbar.index, toolbar.start, toolbar.end, 'em')}
           >
@@ -5059,7 +5378,7 @@ export default function DocsEditor({
           <button
             type="button"
             className={`docs-format-btn${markActive('u') ? ' active' : ''}`}
-            title={t('editor.format.underline')}
+            title={`${t('editor.format.underline')} (${MOD_KEY}U)`}
             aria-label={t('editor.format.underline')}
             onClick={() => applyMark(toolbar.index, toolbar.start, toolbar.end, 'u')}
           >
@@ -5068,7 +5387,7 @@ export default function DocsEditor({
           <button
             type="button"
             className={`docs-format-btn${markActive('s') ? ' active' : ''}`}
-            title={t('editor.format.strikethrough')}
+            title={`${t('editor.format.strikethrough')} (${MOD_KEY}${SHIFT_KEY}S)`}
             aria-label={t('editor.format.strikethrough')}
             onClick={() => applyMark(toolbar.index, toolbar.start, toolbar.end, 's')}
           >
@@ -5077,7 +5396,7 @@ export default function DocsEditor({
           <button
             type="button"
             className={`docs-format-btn docs-format-btn-mono${markActive('code') ? ' active' : ''}`}
-            title={t('editor.format.code')}
+            title={`${t('editor.format.code')} (${MOD_KEY}E)`}
             aria-label={t('editor.format.code')}
             onClick={() => applyMark(toolbar.index, toolbar.start, toolbar.end, 'code')}
           >

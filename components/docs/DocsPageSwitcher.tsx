@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import type { DocsPageSummary } from '@/lib/docs-types';
-import { highlightParts, isPageSwitcherHotkey, searchTokens, type DocsSearchHit } from '@/lib/docs-search';
+import { DOCS_GOTO_BLOCK_EVENT, highlightParts, isPageSwitcherHotkey, searchTokens, type DocsSearchHit } from '@/lib/docs-search';
 import DocsGlyph from './DocsGlyphs';
 import DocsPageIcon from './DocsPageIcon';
 
@@ -18,6 +18,8 @@ interface SwitcherItem {
   snippet: string | null;
   /** Fila de una base (se abre con ?row=). */
   row_id?: string | null;
+  /** Bloque donde está lo buscado: el resultado se abre ahí. */
+  block_id?: string | null;
 }
 
 function Highlighted({ text, tokens }: { text: string; tokens: string[] }) {
@@ -90,7 +92,7 @@ export default function DocsPageSwitcher({ pages }: { pages: DocsPageSummary[] }
       fetch(`/api/docs/search?content=1&q=${encodeURIComponent(query)}`, { signal: ctrl.signal })
         .then((r) => (r.ok ? r.json() : { rows: [] }))
         .then((data: { rows?: DocsSearchHit[] }) => {
-          setHits((data.rows ?? []).map((h) => ({ id: h.id, title: h.title, icon: h.icon, snippet: h.snippet, row_id: h.row_id })));
+          setHits((data.rows ?? []).map((h) => ({ id: h.id, title: h.title, icon: h.icon, snippet: h.snippet, row_id: h.row_id, block_id: h.block_id })));
           setSel(0);
         })
         .catch(() => {})
@@ -120,7 +122,19 @@ export default function DocsPageSwitcher({ pages }: { pages: DocsPageSummary[] }
     (item: SwitcherItem) => {
       setOpen(false);
       prevFocusRef.current = null;
-      router.push(item.row_id ? `/app/docs/${item.id}?row=${encodeURIComponent(item.row_id)}` : `/app/docs/${item.id}`);
+      if (item.row_id) {
+        router.push(`/app/docs/${item.id}?row=${encodeURIComponent(item.row_id)}`);
+        return;
+      }
+      // Resultado por contenido: se abre en el bloque donde está lo buscado.
+      const hash = item.block_id ? `#${encodeURIComponent(item.block_id)}` : '';
+      if (hash && window.location.pathname.endsWith(`/app/docs/${item.id}`)) {
+        // Ya es la página abierta: no hay navegación, el editor baja hasta el bloque.
+        window.history.replaceState(window.history.state, '', hash);
+        window.dispatchEvent(new CustomEvent(DOCS_GOTO_BLOCK_EVENT, { detail: item.block_id }));
+        return;
+      }
+      router.push(`/app/docs/${item.id}${hash}`);
     },
     [router],
   );

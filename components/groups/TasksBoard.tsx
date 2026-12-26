@@ -159,6 +159,7 @@ export default function TasksBoard({ initial, people, me, openId = null }: { ini
                         <span className="ui-help">
                           <Link href={`/app/lines/inbox/${task.chatId}${task.messageId ? `#m-${task.messageId}` : ''}`}>{task.chatName}</Link>
                           {task.messageBody ? ` · ${task.messageBody.slice(0, 80)}` : ''}
+                          {task.repliedAt ? ` · ${t('tasks.replied')}` : task.unlessReply && !task.done ? ` · ${t('tasks.ifNoReply')}` : ''}
                         </span>
                       </div>
                     </td>

@@ -12,10 +12,31 @@ import {
   DELAY_UNITS,
   MAX_BACKFILL_ENROLL,
   MAX_DATE_OFFSET_DAYS,
+  CREATE_RECORD_OBJECTS,
+  MAX_DELAY_DAYS,
   MAX_FILTERS,
+  MAX_BRANCH_PATHS,
+  MAX_PATH_CONDITIONS,
+  MAX_FILTER_GROUPS,
+  NO_PATH,
   WAIT_EVENTS,
+  branchMode,
+  isPathsBranch,
+  branchPaths,
+  branchSplitterIndex,
+  conditionGroup,
   delayMode,
-  isWaitEvent,
+  delayTooLong,
+  delayUnitMax,
+  isListCondition,
+  isTicketTrigger,
+  isDelayEvent,
+  listEntityFor,
+  LIST_WAIT_EVENT,
+  LIST_FIELD,
+  normalizeFilterGroups,
+  pathWhen,
+  pruneBranchWhens,
   waitEventTakesField,
   waitTime,
   waitTimeZone,
@@ -42,15 +63,23 @@ import RowTools from './RowTools';
 import WorkflowRuns from './WorkflowRuns';
 
 const ENTITIES = ['contact', 'company', 'deal'] as const;
+const TICKET_FLOW_ENTITIES = ['ticket', 'contact', 'company', 'deal'] as const;
+/** Entidades de filtros, ramas y acciones: en un workflow de tickets, primero el ticket. */
+function entityList(ctx: Pick<Ctx, 'ticketFlow'>): readonly string[] {
+  return ctx.ticketFlow ? TICKET_FLOW_ENTITIES : ENTITIES;
+}
 /** Disparadores "registro actualizado" que aceptan propiedad y valor (lib/crm-workflows PROPERTY_TRIGGERS). */
-const PROPERTY_TRIGGERS: readonly string[] = ['contact_updated', 'company_updated', 'deal_updated'];
+const PROPERTY_TRIGGERS: readonly string[] = ['contact_updated', 'company_updated', 'deal_updated', 'ticket_updated'];
 const ACTIVITY_TYPES = ['note', 'call', 'meeting', 'email', 'task'] as const;
+const TICKET_PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
 
 type Option = { id: string; name: string };
 
 export interface WorkflowEditorProps {
   workflow: Workflow | null;
   lists: CrmListRow[];
+  /** Listas de contactos, empresas y deals que ve la persona (filtro "es miembro de la lista"). */
+  filterLists?: Array<{ id: string; name: string; entity: 'contacts' | 'companies' | 'deals' }>;
   sequences?: Option[];
   forms?: Option[];
   flows?: Option[];
@@ -60,6 +89,10 @@ export interface WorkflowEditorProps {
   owners?: Array<{ id: string; label: string }>;
   /** Lead scores del workspace (trigger "Score cambió"). */
   scores?: Array<{ id: string; name: string; isPrimary: boolean }>;
+  /** Pipelines de tickets con sus etapas (acción "Crear un ticket"). */
+  ticketPipelines?: Array<{ id: string; name: string; stages: Option[] }>;
+  /** Objetos propios del workspace (acción "Crear un registro"). */
+  customObjects?: Option[];
   runs: WorkflowRunView[];
   canEdit?: boolean;
   /** Secreto con el que se firman los webhooks (solo owner/admin). */
@@ -68,6 +101,8 @@ export interface WorkflowEditorProps {
 
 type Ctx = Required<Omit<WorkflowEditorProps, 'workflow' | 'runs' | 'canEdit' | 'webhookSecret'>> & {
   canEdit: boolean;
+  /** El workflow se dispara con tickets: filtros, ramas y acciones pueden mirar el ticket. */
+  ticketFlow: boolean;
   idBase: string;
   showErrors: boolean;
   webhookSecret: string | null;
@@ -82,17 +117,28 @@ type Ctx = Required<Omit<WorkflowEditorProps, 'workflow' | 'runs' | 'canEdit' | 
 export default function WorkflowEditor({
   workflow,
   lists,
+  filterLists = [],
   sequences = [],
   forms = [],
   flows = [],
   pipelines = [],
   owners = [],
   scores = [],
+  ticketPipelines = [],
+  customObjects = [],
   runs,
   canEdit = true,
   webhookSecret = null,
 }: WorkflowEditorProps) {
   const t = useTranslations('crm.workflows');
+  const tc = useTranslations('crm');
+  /** "Rama 2: es Rosario" para elegir en qué camino corre una acción. */
+  const pathOptionLabel = (k: number, op: string, value?: string) => {
+    const opText = tc(`scoring.ops.${op}`);
+    const v = (value ?? '').trim();
+    const rule = op === 'is_set' || op === 'is_not_set' || !v ? opText : `${opText} ${v.length > 40 ? `${v.slice(0, 40)}…` : v}`;
+    return t('when.path', { n: k + 1, rule });
+  };
   const router = useRouter();
   const idBase = useId();
   const isNew = !workflow;
@@ -123,7 +169,8 @@ export default function WorkflowEditor({
   // Asistente: inscribir también los registros que ya cumplen los criterios (W3).
   const [enrollExisting, setEnrollExisting] = useState(false);
 
-  const ctx: Ctx = { lists, sequences, forms, flows, pipelines, owners, scores, canEdit, idBase, showErrors, webhookSecret };
+  const ticketFlow = triggers.some((x) => isTicketTrigger(x.type));
+  const ctx: Ctx = { lists, filterLists, sequences, forms, flows, pipelines, owners, scores, ticketPipelines, customObjects, canEdit, ticketFlow, idBase, showErrors, webhookSecret };
   const triggerLabel = (type: string) => (t.has(`triggerTypes.${type}`) ? t(`triggerTypes.${type}` as 'triggerTypes.manual') : type);
   const actionLabel = (type: string) => (t.has(`actionTypes.${type}`) ? t(`actionTypes.${type}` as 'actionTypes.webhook') : type);
 
@@ -142,12 +189,13 @@ export default function WorkflowEditor({
     setTriggers((prev) => prev.map((x, j) => (j === i ? { ...x, config: { ...(x.config ?? {}), ...patch } } : x)));
     dirty();
   }
+  // Cambiar o borrar una rama deja en "Siempre" las acciones que apuntaban a un camino que ya no está.
   function updateAction(i: number, patch: Partial<WorkflowActionInput>) {
-    setActions((prev) => prev.map((a, j) => (j === i ? { ...a, ...patch } : a)));
+    setActions((prev) => pruneBranchWhens(prev.map((a, j) => (j === i ? { ...a, ...patch } : a))));
     dirty();
   }
   function updateActionConfig(i: number, patch: Record<string, unknown>) {
-    setActions((prev) => prev.map((a, j) => (j === i ? { ...a, config: { ...(a.config ?? {}), ...patch } } : a)));
+    setActions((prev) => pruneBranchWhens(prev.map((a, j) => (j === i ? { ...a, config: { ...(a.config ?? {}), ...patch } } : a))));
     dirty();
   }
   function moveAction(i: number, dir: -1 | 1) {
@@ -201,9 +249,9 @@ export default function WorkflowEditor({
     const payload = {
       name: effectiveName.trim(),
       enabled,
-      settings: { reenroll: settings.reenroll, filters: settings.filters.filter((f) => f.field.trim()) },
+      settings: { reenroll: settings.reenroll, filters: normalizeFilterGroups(settings.filters.filter((f) => f.field.trim())) },
       triggers: triggers.map((x, i) => ({ ...x, position: i })),
-      actions: actions.map((a, i) => ({ ...a, config: normalizeActionConfig(a.type, a.config ?? {}), position: i })),
+      actions: pruneBranchWhens(actions).map((a, i) => ({ ...a, config: normalizeActionConfig(a.type, a.config ?? {}), position: i })),
     };
     const res = await fetch(isNew ? '/api/crm/workflows' : `/api/crm/workflows/${workflow!.id}`, {
       method: isNew ? 'POST' : 'PATCH',
@@ -245,7 +293,7 @@ export default function WorkflowEditor({
   const triggerBlock = (
     <ol className="crm-steps" aria-label={t('triggers')}>
       {triggers.map((tr, i) => (
-        <li key={i} className="crm-step crm-step-trigger">
+        <li key={i} className="crm-step crm-step-trigger" data-testid="workflow-trigger-step">
           <span className="crm-step-n is-empty" aria-hidden="true" />
           <div className="crm-step-body">
             <div className="crm-step-head">
@@ -322,9 +370,12 @@ export default function WorkflowEditor({
       )}
       {actions.map((a, i) => {
         // Si/si no, o una espera por evento (W2: Sí si pasó, No si se venció el tope): la más cercana arriba decide.
-        const splitter = [...actions.slice(0, i)].reverse().find((p) => p.type === 'branch' || (p.type === 'delay' && delayMode(p.config ?? {}) === 'event' && !safeString(p.config?.when)));
+        const splitterAt = branchSplitterIndex(actions, i);
+        const splitter = splitterAt >= 0 ? actions[splitterAt] : undefined;
         const afterBranch = a.type !== 'branch' && !!splitter;
         const afterWait = splitter?.type === 'delay';
+        // Rama de varios caminos: cada camino (con su número) y "Ninguno se cumplió".
+        const splitPaths = splitter?.type === 'branch' && isPathsBranch(splitter.config ?? {}) ? branchPaths(splitter.config ?? {}) : null;
         return (
           <li key={i} className="crm-step" data-testid="workflow-action">
             <span className="crm-step-n" aria-hidden="true">{i + 1}</span>
@@ -356,7 +407,7 @@ export default function WorkflowEditor({
                     count={actions.length}
                     onMove={(d) => moveAction(i, d)}
                     onRemove={() => {
-                      setActions((prev) => prev.filter((_, j) => j !== i));
+                      setActions((prev) => pruneBranchWhens(prev.filter((_, j) => j !== i)));
                       dirty();
                     }}
                     name={actionLabel(a.type)}
@@ -383,8 +434,21 @@ export default function WorkflowEditor({
                     disabled={!canEdit}
                   >
                     <option value="">{t('when.always')}</option>
-                    <option value="yes">{afterWait ? t('when.met') : t('when.yes')}</option>
-                    <option value="no">{afterWait ? t('when.timedOut') : t('when.no')}</option>
+                    {splitPaths ? (
+                      <>
+                        {splitPaths.map((p, k) => (
+                          <option key={p.id} value={pathWhen(p.id)}>
+                            {pathOptionLabel(k, p.op, p.value)}
+                          </option>
+                        ))}
+                        <option value={NO_PATH}>{t('when.none')}</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="yes">{afterWait ? t('when.met') : t('when.yes')}</option>
+                        <option value="no">{afterWait ? t('when.timedOut') : t('when.no')}</option>
+                      </>
+                    )}
                   </select>
                 </div>
               )}
@@ -676,13 +740,19 @@ export default function WorkflowEditor({
     if (a.type === 'notify_user') return safeString(c.message) ? `«${safeString(c.message)}»` : '';
     if (a.type === 'delay') {
       const mode = delayMode(c);
-      if (mode === 'event') return isWaitEvent(c.event) ? t('delay.summary.event', { event: t(`delay.events.${safeString(c.event)}` as 'delay.events.email_opened') }) : '';
+      if (mode === 'event') return isDelayEvent(c.event) ? t('delay.summary.event', { event: t(`delay.events.${safeString(c.event)}` as 'delay.events.email_opened') }) : '';
       if (mode === 'date') return t(safeString(c.dateSource) === 'calendar' ? 'delay.summary.calendar' : 'delay.summary.property', { date: safeString(c.dateSource) === 'calendar' ? safeString(c.date) : safeString(c.field), time: waitTime(c.time) });
       if (mode === 'weekday') return t('delay.summary.weekday', { time: waitTime(c.time) });
       const unit = (DELAY_UNITS as readonly string[]).includes(safeString(c.unit)) ? safeString(c.unit) : 'days';
       return t(`delay.summary.${unit}` as 'delay.summary.days', { n: Number(c.amount) || 0 });
     }
-    if (a.type === 'create_deal') return safeString(c.name) ? `«${safeString(c.name)}»` : '';
+    if (a.type === 'create_deal' || a.type === 'create_ticket') return safeString(c.name) ? `«${safeString(c.name)}»` : '';
+    if (a.type === 'create_record') {
+      const object = (CREATE_RECORD_OBJECTS as readonly string[]).includes(safeString(c.object)) ? safeString(c.object) : 'contact';
+      const label = object === 'custom' ? (customObjects.find((o) => o.id === safeString(c.objectId))?.name ?? '') : t(`createRecord.objects.${object}` as 'createRecord.objects.contact');
+      const named = safeString(object === 'contact' ? c.email : c.name);
+      return [label, named ? `«${named}»` : ''].filter(Boolean).join(' ');
+    }
     if (a.type === 'ai_step') {
       const mode = safeString(c.mode) || 'prompt';
       if (mode !== 'prompt') return t(`aiStep.modes.${mode}` as 'aiStep.modes.summary');
@@ -729,13 +799,15 @@ function TriggerConfig({
   const cfg = trigger.config ?? {};
   const stageSelect = (key: 'fromStageId' | 'toStageId') => {
     const value = safeString(cfg[key]);
-    const known = ctx.pipelines.some((p) => p.stages.some((s) => s.id === value));
+    // Un ticket se mueve por las etapas de los pipelines de tickets.
+    const pipes = trigger.type === 'ticket_stage_changed' ? ctx.ticketPipelines : ctx.pipelines;
+    const known = pipes.some((p) => p.stages.some((s) => s.id === value));
     return (
       <Field id={id(key)} label={t(key === 'fromStageId' ? 'fromStage' : 'toStage')}>
-        <select id={id(key)} className="select" value={value} onChange={(e) => onConfig({ [key]: e.target.value })} disabled={!ctx.canEdit}>
+        <select id={id(key)} className="select" value={value} onChange={(e) => onConfig({ [key]: e.target.value })} disabled={!ctx.canEdit} data-testid={`workflow-trigger-${key}`}>
           <option value="">{t('anyStage')}</option>
           {value && !known && <option value={value}>{value}</option>}
-          {ctx.pipelines.map((p) => (
+          {pipes.map((p) => (
             <optgroup key={p.id} label={p.name}>
               {p.stages.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -843,7 +915,7 @@ function TriggerConfig({
           </Field>
         </div>
       )}
-      {trigger.type === 'deal_stage_changed' && (
+      {(trigger.type === 'deal_stage_changed' || trigger.type === 'ticket_stage_changed') && (
         <div className="ui-fields-2">
           {stageSelect('fromStageId')}
           {stageSelect('toStageId')}
@@ -857,14 +929,21 @@ function TriggerConfig({
               className="input data"
               value={safeString(cfg.field)}
               onChange={(e) => onConfig({ field: e.target.value })}
-              placeholder="lifecycle_stage"
+              placeholder={trigger.type === 'ticket_updated' ? 'priority' : 'lifecycle_stage'}
               disabled={!ctx.canEdit}
               data-testid="workflow-trigger-field"
             />
           </Field>
           {safeString(cfg.field).trim() !== '' && (
             <Field id={id('pvalue')} label={t('propertyNewValue')} help={t('propertyNewValueHint')}>
-              <input id={id('pvalue')} className="input" value={safeString(cfg.value)} onChange={(e) => onConfig({ value: e.target.value })} disabled={!ctx.canEdit} />
+              <input
+                id={id('pvalue')}
+                className="input"
+                value={safeString(cfg.value)}
+                onChange={(e) => onConfig({ value: e.target.value })}
+                disabled={!ctx.canEdit}
+                data-testid="workflow-trigger-value"
+              />
             </Field>
           )}
         </div>
@@ -898,6 +977,14 @@ function EnrollmentSettings({
   const setFilter = (i: number, patch: Partial<EnrollCondition>) =>
     onChange({ ...settings, filters: settings.filters.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
   const missingCriteria = !!criteriaEntity && !settings.filters.some((f) => f.field.trim());
+  // Grupos unidos por O, en el orden en que aparecen; un grupo nuevo toma el primer número libre.
+  const groups = [...new Set(settings.filters.map(conditionGroup))];
+  const freeGroup = Array.from({ length: MAX_FILTER_GROUPS }, (_, n) => n).find((n) => !groups.includes(n)) ?? 0;
+  const addFilter = (group: number) => {
+    const next: EnrollCondition = { entity: criteriaEntity ?? (ctx.ticketFlow ? 'ticket' : 'contact'), field: '', op: 'equals', value: '' };
+    if (group) next.group = group;
+    onChange({ ...settings, filters: [...settings.filters, next] });
+  };
   return (
     <div className="wf-enroll" data-testid="workflow-enrollment">
       <h3 className="wf-enroll-title">{criteriaEntity ? t('criteria.title') : t('enrollment.title')}</h3>
@@ -920,65 +1007,166 @@ function EnrollmentSettings({
       </div>
       {criteriaEntity ? (
         <p className={missingCriteria && ctx.showErrors ? 'ui-error' : 'ui-help'} id={id('criteria-help')}>
-          {settings.filters.length ? t('criteria.filtersHint') : t('criteria.none')}
+          {groups.length > 1 ? t('criteria.groupsHint') : settings.filters.length ? t('criteria.filtersHint') : t('criteria.none')}
         </p>
       ) : (
-        <p className="ui-help">{settings.filters.length ? t('enrollment.filtersHint') : t('enrollment.noFilters')}</p>
+        <p className="ui-help">{groups.length > 1 ? t('enrollment.groupsHint') : settings.filters.length ? t('enrollment.filtersHint') : t('enrollment.noFilters')}</p>
       )}
-      {settings.filters.length > 0 && (
-        <ul className="wf-filters">
-          {settings.filters.map((f, i) => (
-            <li key={i} className="wf-config-branch wf-filter" data-testid="workflow-filter">
-              <Field id={id(`e${i}`)} label={t('entity')}>
-                <select id={id(`e${i}`)} className="select" value={f.entity} onChange={(e) => setFilter(i, { entity: e.target.value as EnrollCondition['entity'] })} disabled={dis}>
-                  {ENTITIES.map((en) => (
-                    <option key={en} value={en}>
-                      {t(`entities.${en}`)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field id={id(`f${i}`)} label={t('field')}>
-                <input id={id(`f${i}`)} className="input data" value={f.field} onChange={(e) => setFilter(i, { field: e.target.value })} disabled={dis} />
-              </Field>
-              <Field id={id(`o${i}`)} label={t('condition')}>
-                <select id={id(`o${i}`)} className="select" value={f.op} onChange={(e) => setFilter(i, { op: e.target.value as EnrollCondition['op'] })} disabled={dis}>
-                  {BRANCH_OPS.map((op) => (
-                    <option key={op} value={op}>
-                      {tc(`scoring.ops.${op}`)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              {f.op !== 'is_set' && f.op !== 'is_not_set' && (
-                <Field id={id(`v${i}`)} label={t('value')}>
-                  <input id={id(`v${i}`)} className="input" value={f.value ?? ''} onChange={(e) => setFilter(i, { value: e.target.value })} disabled={dis} />
-                </Field>
-              )}
-              {!dis && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-danger btn-sm wf-filter-remove"
-                  onClick={() => onChange({ ...settings, filters: settings.filters.filter((_, j) => j !== i) })}
-                  aria-label={t('enrollment.removeFilter', { n: i + 1 })}
-                >
-                  {t('enrollment.remove')}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {!dis && settings.filters.length < MAX_FILTERS && (
+      {groups.map((g, gi) => (
+        <div key={g} className="wf-filter-group" role="group" aria-label={t('enrollment.group', { n: gi + 1 })} data-testid="workflow-filter-group">
+          {gi > 0 && (
+            <p className="wf-filter-or" data-testid="workflow-filter-or">
+              {t('enrollment.or')}
+            </p>
+          )}
+          {groups.length > 1 && <h4 className="wf-filter-group-title">{t('enrollment.group', { n: gi + 1 })}</h4>}
+          <ul className="wf-filters">
+            {settings.filters.map((f, i) =>
+              conditionGroup(f) !== g ? null : (
+                <li key={i} className="wf-config-branch wf-filter" data-testid="workflow-filter">
+                  <Field id={id(`e${i}`)} label={t('entity')}>
+                    <select
+                      id={id(`e${i}`)}
+                      className="select"
+                      value={f.entity}
+                      // La lista elegida es de un objeto: al cambiar de entidad se elige otra.
+                      // Los tickets no tienen listas: pasar a ticket vuelve a una propiedad.
+                      onChange={(e) =>
+                        setFilter(
+                          i,
+                          isListCondition(f)
+                            ? e.target.value === 'ticket'
+                              ? { entity: 'ticket', field: '', op: 'equals', value: '' }
+                              : { entity: e.target.value as EnrollCondition['entity'], value: '' }
+                            : { entity: e.target.value as EnrollCondition['entity'] },
+                        )
+                      }
+                      disabled={dis}
+                      data-testid="workflow-filter-entity"
+                    >
+                      {entityList(ctx).map((en) => (
+                        <option key={en} value={en}>
+                          {t(`entities.${en}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field id={id(`k${i}`)} label={t('enrollment.kind')}>
+                    <select
+                      id={id(`k${i}`)}
+                      className="select"
+                      value={isListCondition(f) ? 'list' : 'property'}
+                      // Cambiar de tipo arranca la condición de cero (una lista no tiene propiedad ni operador libre).
+                      onChange={(e) => setFilter(i, e.target.value === 'list' ? { field: LIST_FIELD, op: 'equals', value: '' } : { field: '', op: 'equals', value: '' })}
+                      disabled={dis}
+                      data-testid="workflow-filter-kind"
+                    >
+                      <option value="property">{t('enrollment.kindProperty')}</option>
+                      {f.entity !== 'ticket' && <option value="list">{t('enrollment.kindList')}</option>}
+                    </select>
+                  </Field>
+                  {isListCondition(f) ? (
+                    <>
+                      <Field id={id(`o${i}`)} label={t('condition')}>
+                        <select
+                          id={id(`o${i}`)}
+                          className="select"
+                          value={f.op === 'not_equals' ? 'not_equals' : 'equals'}
+                          onChange={(e) => setFilter(i, { op: e.target.value as EnrollCondition['op'] })}
+                          disabled={dis}
+                          data-testid="workflow-filter-list-op"
+                        >
+                          <option value="equals">{t('enrollment.isMember')}</option>
+                          <option value="not_equals">{t('enrollment.isNotMember')}</option>
+                        </select>
+                      </Field>
+                      <Field id={id(`l${i}`)} label={t('listId')}>
+                        <select
+                          id={id(`l${i}`)}
+                          className="select"
+                          value={f.value ?? ''}
+                          onChange={(e) => setFilter(i, { value: e.target.value })}
+                          disabled={dis}
+                          aria-invalid={ctx.showErrors && !f.value ? true : undefined}
+                          data-testid="workflow-filter-list"
+                        >
+                          <option value="">{t('pick')}</option>
+                          {ctx.filterLists
+                            .filter((l) => l.entity === listEntityFor(f.entity))
+                            .map((l) => (
+                              <option key={l.id} value={l.id}>
+                                {l.name}
+                              </option>
+                            ))}
+                          {/* Una lista que la persona no ve (o que se borró) sigue elegida, sin su nombre. */}
+                          {!!f.value && !ctx.filterLists.some((l) => l.id === f.value) && <option value={f.value}>{t('enrollment.listUnavailable')}</option>}
+                        </select>
+                      </Field>
+                    </>
+                  ) : (
+                    <>
+                      <Field id={id(`f${i}`)} label={t('field')}>
+                        <input
+                          id={id(`f${i}`)}
+                          className="input data"
+                          value={f.field}
+                          onChange={(e) => setFilter(i, { field: e.target.value })}
+                          disabled={dis}
+                          data-testid="workflow-filter-field"
+                        />
+                      </Field>
+                      <Field id={id(`o${i}`)} label={t('condition')}>
+                        <select id={id(`o${i}`)} className="select" value={f.op} onChange={(e) => setFilter(i, { op: e.target.value as EnrollCondition['op'] })} disabled={dis}>
+                          {BRANCH_OPS.map((op) => (
+                            <option key={op} value={op}>
+                              {tc(`scoring.ops.${op}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      {f.op !== 'is_set' && f.op !== 'is_not_set' && (
+                        <Field id={id(`v${i}`)} label={t('value')}>
+                          <input
+                            id={id(`v${i}`)}
+                            className="input"
+                            value={f.value ?? ''}
+                            onChange={(e) => setFilter(i, { value: e.target.value })}
+                            disabled={dis}
+                            data-testid="workflow-filter-value"
+                          />
+                        </Field>
+                      )}
+                    </>
+                  )}
+                  {!dis && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-danger btn-sm wf-filter-remove"
+                      onClick={() => onChange({ ...settings, filters: settings.filters.filter((_, j) => j !== i) })}
+                      aria-label={t('enrollment.removeFilter', { n: i + 1 })}
+                    >
+                      {t('enrollment.remove')}
+                    </button>
+                  )}
+                </li>
+              ),
+            )}
+          </ul>
+          {!dis && settings.filters.length < MAX_FILTERS && (
+            <button type="button" className="btn btn-ghost btn-sm wf-filter-add" onClick={() => addFilter(g)} data-testid="workflow-add-filter">
+              {criteriaEntity ? t('criteria.add') : t('enrollment.addFilter')}
+            </button>
+          )}
+        </div>
+      ))}
+      {!dis && settings.filters.length < MAX_FILTERS && (!groups.length || groups.length < MAX_FILTER_GROUPS) && (
         <button
           type="button"
           className="btn btn-ghost btn-sm"
-          onClick={() =>
-            onChange({ ...settings, filters: [...settings.filters, { entity: criteriaEntity ?? 'contact', field: '', op: 'equals', value: '' }] })
-          }
-          data-testid="workflow-add-filter"
+          onClick={() => addFilter(groups.length ? freeGroup : 0)}
+          data-testid={groups.length ? 'workflow-add-filter-group' : 'workflow-add-filter'}
         >
-          {criteriaEntity ? t('criteria.add') : t('enrollment.addFilter')}
+          {groups.length ? t('enrollment.addGroup') : criteriaEntity ? t('criteria.add') : t('enrollment.addFilter')}
         </button>
       )}
       {backfill}
@@ -1120,8 +1308,15 @@ function ActionConfig({
   const reqMsg = (k: string) => (missing.includes(k) ? t('problems.required') : undefined);
   const entitySelect = (k: string, withEmpty: boolean) => (
     <Field id={id(k)} label={t('entity')}>
-      <select id={id(k)} className="select" value={safeString(config.entity) || (withEmpty ? '' : 'contact')} onChange={(e) => onChange({ entity: e.target.value })} disabled={dis}>
-        {ENTITIES.map((en) => (
+      <select
+        id={id(k)}
+        className="select"
+        value={safeString(config.entity) || (withEmpty ? '' : 'contact')}
+        onChange={(e) => onChange({ entity: e.target.value })}
+        disabled={dis}
+        data-testid={`workflow-action-${k}`}
+      >
+        {entityList(ctx).map((en) => (
           <option key={en} value={en}>
             {t(`entities.${en}`)}
           </option>
@@ -1225,11 +1420,90 @@ function ActionConfig({
         <div className="wf-config wf-config-3">
           {entitySelect('entity', false)}
           <Field id={id('field')} label={t('field')} help={t('fieldHint')} error={reqMsg('field')}>
-            <input id={id('field')} className="input data" {...req('field', id('field'))} value={safeString(config.field)} onChange={(e) => onChange({ field: e.target.value })} disabled={dis} />
+            <input
+              id={id('field')}
+              className="input data"
+              {...req('field', id('field'))}
+              value={safeString(config.field)}
+              onChange={(e) => onChange({ field: e.target.value })}
+              disabled={dis}
+              data-testid="workflow-update-field"
+            />
           </Field>
           <Field id={id('value')} label={t('value')}>
-            <input id={id('value')} className="input" value={safeString(config.value)} onChange={(e) => onChange({ value: e.target.value })} disabled={dis} />
+            <input
+              id={id('value')}
+              className="input"
+              value={safeString(config.value)}
+              onChange={(e) => onChange({ value: e.target.value })}
+              disabled={dis}
+              data-testid="workflow-update-value"
+            />
           </Field>
+        </div>
+      );
+    case 'copy_property':
+      return (
+        <div className="wf-config">
+          <div className="ui-fields-2">
+            <Field id={id('cfrom')} label={t('copy.fromEntity')}>
+              <select
+                id={id('cfrom')}
+                className="select"
+                value={safeString(config.fromEntity) || 'contact'}
+                onChange={(e) => onChange({ fromEntity: e.target.value })}
+                disabled={dis}
+                data-testid="workflow-copy-from-entity"
+              >
+                {ENTITIES.map((en) => (
+                  <option key={en} value={en}>
+                    {t(`entities.${en}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field id={id('cfromfield')} label={t('copy.fromField')} help={t('fieldHint')} error={reqMsg('fromField')}>
+              <input
+                id={id('cfromfield')}
+                className="input data"
+                {...req('fromField', id('cfromfield'))}
+                value={safeString(config.fromField)}
+                onChange={(e) => onChange({ fromField: e.target.value })}
+                disabled={dis}
+                data-testid="workflow-copy-from-field"
+              />
+            </Field>
+          </div>
+          <div className="ui-fields-2">
+            <Field id={id('cto')} label={t('copy.toEntity')}>
+              <select
+                id={id('cto')}
+                className="select"
+                value={safeString(config.entity) || 'contact'}
+                onChange={(e) => onChange({ entity: e.target.value })}
+                disabled={dis}
+                data-testid="workflow-copy-to-entity"
+              >
+                {ENTITIES.map((en) => (
+                  <option key={en} value={en}>
+                    {t(`entities.${en}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field id={id('ctofield')} label={t('copy.toField')} error={reqMsg('field')}>
+              <input
+                id={id('ctofield')}
+                className="input data"
+                {...req('field', id('ctofield'))}
+                value={safeString(config.field)}
+                onChange={(e) => onChange({ field: e.target.value })}
+                disabled={dis}
+                data-testid="workflow-copy-to-field"
+              />
+            </Field>
+          </div>
+          <p className="ui-help">{t('copy.help')}</p>
         </div>
       );
     case 'add_to_list':
@@ -1319,7 +1593,7 @@ function ActionConfig({
       );
     }
     case 'delay':
-      return <DelayConfig config={config} id={id} dis={dis} missing={missing} onChange={onChange} />;
+      return <DelayConfig config={config} id={id} dis={dis} missing={missing} lists={ctx.filterLists} onChange={onChange} />;
     case 'rotate_owner': {
       const ownerIds = Array.isArray(config.ownerIds) ? (config.ownerIds as unknown[]).map(safeString) : [];
       return (
@@ -1328,7 +1602,7 @@ function ActionConfig({
             <Field id={id('rentity')} label={t('entity')}>
               <select id={id('rentity')} className="select" value={safeString(config.entity)} onChange={(e) => onChange({ entity: e.target.value })} disabled={dis}>
                 <option value="">{t('rotate.eventRecord')}</option>
-                {ENTITIES.map((en) => (
+                {entityList(ctx).map((en) => (
                   <option key={en} value={en}>
                     {t(`entities.${en}`)}
                   </option>
@@ -1349,6 +1623,142 @@ function ActionConfig({
             <span>{t('rotate.onlyUnowned')}</span>
           </label>
           <p className="ui-help">{t('rotate.hint')}</p>
+        </div>
+      );
+    }
+    case 'create_ticket': {
+      const pipelineId = safeString(config.pipelineId);
+      const pipeline = ctx.ticketPipelines.find((p) => p.id === pipelineId);
+      return (
+        <div className="wf-config">
+          <Field id={id('tname')} label={t('createTicket.name')} help={t('variablesHint')} error={reqMsg('name')}>
+            <input id={id('tname')} className="input" {...req('name', id('tname'))} value={safeString(config.name)} onChange={(e) => onChange({ name: e.target.value })} disabled={dis} data-testid="workflow-ticket-name" />
+          </Field>
+          <div className="wf-config-3">
+            <Field id={id('tpipe')} label={t('createDeal.pipeline')} error={reqMsg('pipelineId')}>
+              <select
+                id={id('tpipe')}
+                className="select"
+                {...req('pipelineId', id('tpipe'))}
+                value={pipelineId}
+                onChange={(e) => onChange({ pipelineId: e.target.value, stageId: '' })}
+                disabled={dis}
+                data-testid="workflow-ticket-pipeline"
+              >
+                <option value="">{t('pick')}</option>
+                {ctx.ticketPipelines.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field id={id('tstage')} label={t('createDeal.stage')}>
+              <select id={id('tstage')} className="select" value={safeString(config.stageId)} onChange={(e) => onChange({ stageId: e.target.value })} disabled={dis || !pipeline} data-testid="workflow-ticket-stage">
+                <option value="">{t('createTicket.firstStage')}</option>
+                {pipeline?.stages.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field id={id('tprio')} label={t('createTicket.priority')}>
+              <select id={id('tprio')} className="select" value={safeString(config.priority)} onChange={(e) => onChange({ priority: e.target.value })} disabled={dis} data-testid="workflow-ticket-priority">
+                <option value="">{t('createTicket.noPriority')}</option>
+                {TICKET_PRIORITIES.map((p) => (
+                  <option key={p} value={p}>
+                    {tc(`tickets.priority.${p}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <p className="ui-help">{t('createTicket.hint')}</p>
+        </div>
+      );
+    }
+    case 'create_record': {
+      const object = (CREATE_RECORD_OBJECTS as readonly string[]).includes(safeString(config.object)) ? safeString(config.object) : 'contact';
+      const text = (k: string, label: string, opts: { help?: string; data?: boolean } = {}) => (
+        <Field id={id(`r${k}`)} label={label} help={opts.help} error={reqMsg(k)}>
+          <input
+            id={id(`r${k}`)}
+            className={opts.data ? 'input data' : 'input'}
+            {...req(k, id(`r${k}`))}
+            value={safeString(config[k])}
+            onChange={(e) => onChange({ [k]: e.target.value })}
+            disabled={dis}
+            maxLength={300}
+            data-testid={`workflow-record-${k}`}
+          />
+        </Field>
+      );
+      return (
+        <div className="wf-config">
+          <div className="ui-fields-2">
+            <Field id={id('robject')} label={t('createRecord.object')} error={reqMsg('object')}>
+              <select
+                id={id('robject')}
+                className="select"
+                value={object}
+                // Cada objeto tiene sus campos: al cambiar se arranca de cero.
+                onChange={(e) =>
+                  onChange(
+                    e.target.value === 'contact'
+                      ? { object: 'contact', email: '', firstName: '', lastName: '', name: undefined, domain: undefined, objectId: undefined }
+                      : { object: e.target.value, name: '', email: undefined, firstName: undefined, lastName: undefined, domain: undefined, objectId: e.target.value === 'custom' ? (ctx.customObjects[0]?.id ?? '') : undefined },
+                  )
+                }
+                disabled={dis}
+                data-testid="workflow-record-object"
+              >
+                {CREATE_RECORD_OBJECTS.filter((o) => o !== 'custom' || ctx.customObjects.length || object === 'custom').map((o) => (
+                  <option key={o} value={o}>
+                    {t(`createRecord.objects.${o}`)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {object === 'custom' && (
+              <Field id={id('rcustom')} label={t('createRecord.customObject')} error={reqMsg('objectId')}>
+                <select
+                  id={id('rcustom')}
+                  className="select"
+                  {...req('objectId', id('rcustom'))}
+                  value={safeString(config.objectId)}
+                  onChange={(e) => onChange({ objectId: e.target.value })}
+                  disabled={dis}
+                  data-testid="workflow-record-custom-object"
+                >
+                  <option value="">{t('pick')}</option>
+                  {ctx.customObjects.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+          </div>
+          {object === 'contact' && (
+            <>
+              {text('email', t('createRecord.email'), { help: t('variablesHint'), data: true })}
+              <div className="ui-fields-2">
+                {text('firstName', t('createRecord.firstName'))}
+                {text('lastName', t('createRecord.lastName'))}
+              </div>
+            </>
+          )}
+          {object === 'company' && (
+            <div className="ui-fields-2">
+              {text('name', t('createRecord.companyName'), { help: t('variablesHint') })}
+              {text('domain', t('createRecord.domain'), { data: true })}
+            </div>
+          )}
+          {object === 'lead' && text('name', t('createRecord.leadName'), { help: t('createRecord.leadNameHint') })}
+          {object === 'custom' && text('name', t('createRecord.recordName'), { help: t('variablesHint') })}
+          <p className="ui-help">{t(`createRecord.hints.${object}` as 'createRecord.hints.contact')}</p>
         </div>
       );
     }
@@ -1499,9 +1909,251 @@ function ActionConfig({
         </div>
       );
     }
-    case 'branch':
+    case 'branch': {
+      const mode = branchMode(config);
+      const modeSelect = (
+        <Field id={id('bmode')} label={t('branchPaths.mode')}>
+          <select
+            id={id('bmode')}
+            className="select wf-type"
+            value={mode}
+            onChange={(e) => {
+              const next = e.target.value === 'paths' || e.target.value === 'criteria' ? e.target.value : 'if';
+              // Con varios caminos arranca con dos, como HubSpot (se pueden sacar).
+              const raw = Array.isArray(config.paths) ? (config.paths as Array<Record<string, unknown>>) : [];
+              if (next === 'if') return onChange({ mode: next });
+              const start = raw.length ? raw : [newPath(), newPath()];
+              // Al pasar a "cada rama con su propiedad", cada camino arranca con la propiedad que miraba la rama.
+              const paths =
+                next === 'criteria'
+                  ? start.map((p) => ({ ...p, entity: safeString(p.entity) || safeString(config.entity) || 'contact', field: safeString(p.field) || safeString(config.field) }))
+                  : start;
+              onChange({ mode: next, paths });
+            }}
+            disabled={dis}
+            data-testid="workflow-branch-mode"
+          >
+            <option value="if">{t('branchPaths.modes.if')}</option>
+            <option value="paths">{t('branchPaths.modes.paths')}</option>
+            <option value="criteria">{t('branchPaths.modes.criteria')}</option>
+          </select>
+        </Field>
+      );
+      if (mode !== 'if') {
+        const perPath = mode === 'criteria';
+        const raw = Array.isArray(config.paths) ? (config.paths as Array<Record<string, unknown>>) : [];
+        const setPath = (k: number, patch: Record<string, unknown>) => onChange({ paths: raw.map((p, j) => (j === k ? { ...p, ...patch } : p)) });
+        const pathsErr = missing.includes('paths');
+        const addPath = () =>
+          onChange({ paths: [...raw, perPath ? { ...newPath(), entity: safeString(raw[raw.length - 1]?.entity) || 'contact', field: '' } : newPath()] });
+        /** Condiciones extra de un camino 'criteria', unidas con Y u O a la primera. */
+        const pathMore = (k: number, p: Record<string, unknown>) => {
+          const more = Array.isArray(p.more) ? (p.more as Array<Record<string, unknown>>) : [];
+          const setMore = (next: Array<Record<string, unknown>>) => setPath(k, next.length ? { more: next } : { more: undefined, join: undefined });
+          const setCond = (j: number, patch: Record<string, unknown>) => setMore(more.map((c, i) => (i === j ? { ...c, ...patch } : c)));
+          const join = p.join === 'or' ? 'or' : 'and';
+          return (
+            <div className="wf-path-more">
+              {more.length > 0 && (
+                <Field id={id(`pj${k}`)} label={t('branchPaths.join')}>
+                  <select id={id(`pj${k}`)} className="select" value={join} onChange={(e) => setPath(k, { join: e.target.value })} disabled={dis} data-testid="workflow-branch-path-join">
+                    <option value="and">{t('branchPaths.joins.and')}</option>
+                    <option value="or">{t('branchPaths.joins.or')}</option>
+                  </select>
+                </Field>
+              )}
+              {more.map((c, j) => {
+                const cop = (BRANCH_OPS as readonly string[]).includes(safeString(c.op)) ? safeString(c.op) : 'equals';
+                const cNeedsValue = cop !== 'is_set' && cop !== 'is_not_set';
+                const cFieldMissing = ctx.showErrors && !safeString(c.field).trim();
+                const cValueMissing = ctx.showErrors && cNeedsValue && !safeString(c.value).trim();
+                const cEntity = entityList(ctx).includes(safeString(c.entity)) ? safeString(c.entity) : 'contact';
+                const cid = (x: string) => id(`pc${k}-${j}-${x}`);
+                return (
+                  <fieldset key={j} className="wf-path-cond" data-testid="workflow-branch-path-cond">
+                    <legend className="wf-path-cond-join">{t(`branchPaths.joins.${join}Short` as 'branchPaths.joins.andShort')}</legend>
+                    <div className="ui-fields-2">
+                      <Field id={cid('e')} label={t('entity')}>
+                        <select id={cid('e')} className="select" value={cEntity} onChange={(e) => setCond(j, { entity: e.target.value })} disabled={dis} data-testid="workflow-branch-path-cond-entity">
+                          {entityList(ctx).map((en) => (
+                            <option key={en} value={en}>
+                              {t(`entities.${en}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      <Field id={cid('f')} label={t('field')} error={cFieldMissing ? t('problems.required') : undefined}>
+                        <input
+                          id={cid('f')}
+                          className="input data"
+                          value={safeString(c.field)}
+                          onChange={(e) => setCond(j, { field: e.target.value })}
+                          disabled={dis}
+                          maxLength={200}
+                          data-testid="workflow-branch-path-cond-field"
+                          {...(cFieldMissing ? { 'aria-invalid': true as const, 'aria-describedby': `${cid('f')}-err` } : {})}
+                        />
+                      </Field>
+                    </div>
+                    <div className="wf-path-row">
+                      <Field id={cid('o')} label={t('condition')}>
+                        <select id={cid('o')} className="select" value={cop} onChange={(e) => setCond(j, { op: e.target.value })} disabled={dis} data-testid="workflow-branch-path-cond-op">
+                          {BRANCH_OPS.map((o) => (
+                            <option key={o} value={o}>
+                              {tc(`scoring.ops.${o}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      {cNeedsValue ? (
+                        <Field id={cid('v')} label={t('value')} error={cValueMissing ? t('problems.required') : undefined}>
+                          <input
+                            id={cid('v')}
+                            className="input"
+                            value={safeString(c.value)}
+                            onChange={(e) => setCond(j, { value: e.target.value })}
+                            disabled={dis}
+                            maxLength={500}
+                            data-testid="workflow-branch-path-cond-value"
+                            {...(cValueMissing ? { 'aria-invalid': true as const, 'aria-describedby': `${cid('v')}-err` } : {})}
+                          />
+                        </Field>
+                      ) : (
+                        <span />
+                      )}
+                      {!dis && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-danger btn-sm wf-filter-remove"
+                          onClick={() => setMore(more.filter((_, i) => i !== j))}
+                          aria-label={t('branchPaths.removeCondition', { n: j + 2, path: k + 1 })}
+                          data-testid="workflow-branch-path-cond-remove"
+                        >
+                          {t('enrollment.remove')}
+                        </button>
+                      )}
+                    </div>
+                  </fieldset>
+                );
+              })}
+              {!dis && more.length < MAX_PATH_CONDITIONS - 1 && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm wf-path-add-cond"
+                  onClick={() => setPath(k, { more: [...more, { entity: safeString(more[more.length - 1]?.entity) || safeString(p.entity) || 'contact', field: '', op: 'equals', value: '' }], join })}
+                  data-testid="workflow-branch-path-add-cond"
+                >
+                  {t('branchPaths.addCondition')}
+                </button>
+              )}
+            </div>
+          );
+        };
+        return (
+          <div className="wf-config">
+            {modeSelect}
+            {!perPath && (
+              <div className="ui-fields-2">
+                {entitySelect('bentity', false)}
+                <Field id={id('bfield')} label={t('field')} help={t('fieldHint')} error={reqMsg('field')}>
+                  <input id={id('bfield')} className="input data" {...req('field', id('bfield'))} value={safeString(config.field)} onChange={(e) => onChange({ field: e.target.value })} disabled={dis} />
+                </Field>
+              </div>
+            )}
+            <ol className="wf-filters wf-paths" aria-label={t('branchPaths.list')}>
+              {raw.map((p, k) => {
+                const op = (BRANCH_OPS as readonly string[]).includes(safeString(p.op)) ? safeString(p.op) : 'equals';
+                const needsValue = op !== 'is_set' && op !== 'is_not_set';
+                const valueMissing = ctx.showErrors && needsValue && !safeString(p.value).trim();
+                const fieldMissing = ctx.showErrors && perPath && !safeString(p.field).trim();
+                const pathEntity = entityList(ctx).includes(safeString(p.entity)) ? safeString(p.entity) : 'contact';
+                return (
+                  <li key={safeString(p.id) || k} className="wf-path" data-testid="workflow-branch-path">
+                    <h4 className="wf-filter-group-title">{t('branchPaths.path', { n: k + 1 })}</h4>
+                    {perPath && (
+                      <div className="ui-fields-2 wf-path-prop">
+                        <Field id={id(`pe${k}`)} label={t('entity')}>
+                          <select id={id(`pe${k}`)} className="select" value={pathEntity} onChange={(e) => setPath(k, { entity: e.target.value })} disabled={dis} data-testid="workflow-branch-path-entity">
+                            {entityList(ctx).map((en) => (
+                              <option key={en} value={en}>
+                                {t(`entities.${en}`)}
+                              </option>
+                            ))}
+                          </select>
+                        </Field>
+                        <Field id={id(`pf${k}`)} label={t('field')} help={k === 0 ? t('fieldHint') : undefined} error={fieldMissing ? t('problems.required') : undefined}>
+                          <input
+                            id={id(`pf${k}`)}
+                            className="input data"
+                            value={safeString(p.field)}
+                            onChange={(e) => setPath(k, { field: e.target.value })}
+                            disabled={dis}
+                            maxLength={200}
+                            data-testid="workflow-branch-path-field"
+                            {...(fieldMissing ? { 'aria-invalid': true as const, 'aria-describedby': `${id(`pf${k}`)}-err` } : {})}
+                          />
+                        </Field>
+                      </div>
+                    )}
+                    <div className="wf-path-row">
+                      <Field id={id(`po${k}`)} label={t('condition')}>
+                        <select id={id(`po${k}`)} className="select" value={op} onChange={(e) => setPath(k, { op: e.target.value })} disabled={dis}>
+                          {BRANCH_OPS.map((o) => (
+                            <option key={o} value={o}>
+                              {tc(`scoring.ops.${o}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      {needsValue ? (
+                        <Field id={id(`pv${k}`)} label={t('value')} error={valueMissing ? t('problems.required') : undefined}>
+                          <input
+                            id={id(`pv${k}`)}
+                            className="input"
+                            value={safeString(p.value)}
+                            onChange={(e) => setPath(k, { value: e.target.value })}
+                            disabled={dis}
+                            maxLength={500}
+                            {...(valueMissing ? { 'aria-invalid': true as const, 'aria-describedby': `${id(`pv${k}`)}-err` } : {})}
+                          />
+                        </Field>
+                      ) : (
+                        <span />
+                      )}
+                      {!dis && raw.length > 1 && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-danger btn-sm wf-filter-remove"
+                          onClick={() => onChange({ paths: raw.filter((_, j) => j !== k) })}
+                          aria-label={t('branchPaths.remove', { n: k + 1 })}
+                          data-testid="workflow-branch-path-remove"
+                        >
+                          {t('enrollment.remove')}
+                        </button>
+                      )}
+                    </div>
+                    {perPath && pathMore(k, p)}
+                  </li>
+                );
+              })}
+              <li className="wf-path wf-path-none" data-testid="workflow-branch-none">
+                <h4 className="wf-filter-group-title">{t('when.none')}</h4>
+                <p className="ui-help">{t('branchPaths.noneHint')}</p>
+              </li>
+            </ol>
+            {!dis && raw.length < MAX_BRANCH_PATHS && (
+              <button type="button" className="btn btn-ghost btn-sm wf-path-add" onClick={addPath} data-testid="workflow-add-branch-path">
+                {t('branchPaths.add')}
+              </button>
+            )}
+            {pathsErr && !raw.length && <span className="ui-error">{t('branchPaths.empty')}</span>}
+            <p className="ui-help">{t(perPath ? 'branchPaths.criteriaHint' : 'branchPaths.hint')}</p>
+          </div>
+        );
+      }
       return (
         <div className="wf-config">
+          {modeSelect}
           <div className="wf-config-branch">
             {entitySelect('bentity', false)}
             <Field id={id('bfield')} label={t('field')} error={reqMsg('field')}>
@@ -1525,9 +2177,15 @@ function ActionConfig({
           <p className="ui-help">{t('branchHint')}</p>
         </div>
       );
+    }
     default:
       return null;
   }
+}
+
+/** Camino nuevo de una rama: id corto al azar (lo guardan las acciones de abajo en `when`). */
+function newPath(): Record<string, unknown> {
+  return { id: Math.random().toString(36).slice(2, 10) || 'p', op: 'equals', value: '' };
 }
 
 function safeString(v: unknown): string {
@@ -1574,18 +2232,28 @@ function DelayConfig({
   id,
   dis,
   missing,
+  lists,
   onChange,
 }: {
   config: Record<string, unknown>;
   id: (k: string) => string;
   dis: boolean;
   missing: string[];
+  /** Listas que la persona ve, para "hasta que entre en una lista". */
+  lists: Ctx['filterLists'];
   onChange: (patch: Record<string, unknown>) => void;
 }) {
   const t = useTranslations('crm.workflows');
   const mode = delayMode(config);
-  const req = (k: string, fid: string) => (missing.includes(k) ? { 'aria-invalid': true as const, 'aria-describedby': `${fid}-err` } : {});
-  const reqMsg = (k: string) => (missing.includes(k) ? t('problems.required') : undefined);
+  // Una espera de más de un año: se guarda igual y espera el año; el campo lo avisa (antes se cortaba en silencio).
+  const amountUnit = safeString(config.unit) || 'days';
+  const timeoutUnit = safeString(config.timeoutUnit) || DEFAULT_EVENT_TIMEOUT.unit;
+  const tooLong: Record<string, boolean> = {
+    amount: delayTooLong(config.amount, amountUnit),
+    timeoutAmount: delayTooLong(config.timeoutAmount ?? DEFAULT_EVENT_TIMEOUT.amount, timeoutUnit),
+  };
+  const req = (k: string, fid: string) => (missing.includes(k) || tooLong[k] ? { 'aria-invalid': true as const, 'aria-describedby': `${fid}-err` } : {});
+  const reqMsg = (k: string) => (missing.includes(k) ? t('problems.required') : tooLong[k] ? t('delay.tooLong', { days: MAX_DELAY_DAYS }) : undefined);
   const tz = waitTimeZone(config.tz);
   const switchMode = (next: DelayMode) => {
     if (next === mode) return;
@@ -1634,6 +2302,7 @@ function DelayConfig({
                 className="input data"
                 type="number"
                 min={1}
+                max={delayUnitMax(amountUnit)}
                 {...req('amount', id('amount'))}
                 value={safeString(config.amount)}
                 onChange={(e) => onChange({ amount: e.target.value === '' ? '' : Number(e.target.value) })}
@@ -1729,8 +2398,16 @@ function DelayConfig({
         <>
           <div className="wf-delay-grid">
             <Field id={id('event')} label={t('delay.event')} error={reqMsg('event')}>
-              <select id={id('event')} className="select" {...req('event', id('event'))} value={event} onChange={(e) => onChange({ event: e.target.value, eventField: '' })} disabled={dis} data-testid="workflow-delay-event">
-                {!isWaitEvent(event) && <option value="">{t('pick')}</option>}
+              <select
+                id={id('event')}
+                className="select"
+                {...req('event', id('event'))}
+                value={event}
+                onChange={(e) => onChange({ event: e.target.value, eventField: '', listId: '', eventEntity: '' })}
+                disabled={dis}
+                data-testid="workflow-delay-event"
+              >
+                {!isDelayEvent(event) && <option value="">{t('pick')}</option>}
                 {WAIT_EVENT_GROUPS.map((g) => (
                   <optgroup key={g.entity} label={t(`entities.${g.entity}`)}>
                     {g.events.map((ev) => (
@@ -1740,8 +2417,47 @@ function DelayConfig({
                     ))}
                   </optgroup>
                 ))}
+                <optgroup label={t('delay.listGroup')}>
+                  <option value={LIST_WAIT_EVENT}>{t(`delay.events.${LIST_WAIT_EVENT}`)}</option>
+                </optgroup>
               </select>
             </Field>
+            {event === LIST_WAIT_EVENT && (
+              <Field id={id('elist')} label={t('listId')} error={reqMsg('listId')}>
+                <select
+                  id={id('elist')}
+                  className="select"
+                  {...req('listId', id('elist'))}
+                  value={safeString(config.listId)}
+                  onChange={(e) => {
+                    const picked = lists.find((l) => l.id === e.target.value);
+                    const entity = picked?.entity === 'companies' ? 'company' : picked?.entity === 'deals' ? 'deal' : 'contact';
+                    onChange({ listId: e.target.value, eventEntity: entity });
+                  }}
+                  disabled={dis}
+                  data-testid="workflow-delay-list"
+                >
+                  <option value="">{t('pick')}</option>
+                  {(['contacts', 'companies', 'deals'] as const).map((obj) => {
+                    const of = lists.filter((l) => l.entity === obj);
+                    if (!of.length) return null;
+                    return (
+                      <optgroup key={obj} label={t(`entities.${obj === 'contacts' ? 'contact' : obj === 'companies' ? 'company' : 'deal'}`)}>
+                        {of.map((l) => (
+                          <option key={l.id} value={l.id}>
+                            {l.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    );
+                  })}
+                  {/* Una lista que la persona no ve (o que se borró) sigue elegida, sin su nombre. */}
+                  {!!safeString(config.listId) && !lists.some((l) => l.id === safeString(config.listId)) && (
+                    <option value={safeString(config.listId)}>{t('enrollment.listUnavailable')}</option>
+                  )}
+                </select>
+              </Field>
+            )}
             {waitEventTakesField(event) && (
               <Field id={id('efield')} label={t('delay.eventField')} help={t('delay.eventFieldHint')}>
                 <input id={id('efield')} className="input data" value={safeString(config.eventField)} onChange={(e) => onChange({ eventField: e.target.value })} disabled={dis} data-testid="workflow-delay-event-field" />
@@ -1755,6 +2471,7 @@ function DelayConfig({
                 className="input data"
                 type="number"
                 min={1}
+                max={delayUnitMax(timeoutUnit)}
                 {...req('timeoutAmount', id('tamount'))}
                 value={safeString(config.timeoutAmount ?? DEFAULT_EVENT_TIMEOUT.amount)}
                 onChange={(e) => onChange({ timeoutAmount: e.target.value === '' ? '' : Number(e.target.value) })}
@@ -1772,7 +2489,7 @@ function DelayConfig({
               </select>
             </Field>
           </div>
-          <p className="ui-help">{t('delay.eventHint')}</p>
+          <p className="ui-help">{t(event === LIST_WAIT_EVENT ? 'delay.listHint' : 'delay.eventHint')}</p>
         </>
       )}
     </div>

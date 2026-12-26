@@ -10,12 +10,17 @@ import '@/styles/inbox.css';
 // La cara de WhatsApp Web: la de Groups (fondos, burbujas, media, visor) y lo propio de Inbox encima.
 import '@/styles/groups.css';
 import '@/styles/groups-wa.css';
+import '@/styles/wa-pairing.css';
+import '@/styles/wa-auto-replies.css';
+import '@/styles/wa-starred.css';
+import '@/styles/wa-mark-all-read.css';
 // HubSpot en la info del chat y el panel con todas las propiedades (el mismo de Lines).
 import '@/styles/groups-hubspot.css';
 import '@/styles/wa-newchat.css';
 import '@/styles/inbox-wa.css';
 import '@/styles/inbox-tools.css';
 import '@/styles/inbox-agenda.css';
+import '@/styles/wa-first-up.css';
 import '@/styles/chat-gestures.css';
 import '@/styles/fleet.css';
 import '@/styles/wa-touch.css';

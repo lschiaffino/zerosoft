@@ -38,6 +38,9 @@
     "saving": "Salvando…",
     "saveTooLong": "Não salvo: um bloco passa de 20.000 caracteres. Divida-o em blocos menores.",
     "saveFailed": "Não foi possível salvar as alterações.",
+    "subpageBlock": "Subpágina: {title}",
+    "subpageFailed": "Não foi possível criar a subpágina. Tente de novo.",
+    "subpageMoveFailed": "Não foi possível mover a subpágina. Tente de novo.",
     "retrySave": "Tentar novamente",
     "saveConflict": "Não salvo: há alterações mais novas de outra pessoa.",
     "conflict": "Não foi possível combinar suas mudanças com as de outra pessoa depois de várias tentativas.",
@@ -65,7 +68,6 @@
     "headingPlaceholder": "Cabeçalho",
     "quotePlaceholder": "Citação vazia",
     "languagePlaceholder": "Texto simples",
-    "addRow": "+ linha",
     "addColumn": "+ coluna",
     "format": {
       "bold": "Negrito",
@@ -78,6 +80,9 @@
       "addLink": "Adicionar link",
       "removeLink": "Remover link",
       "color": "Cor do texto"
+    },
+    "emojiPick": {
+      "title": "Emoji"
     },
     "blockMenu": {
       "turnInto": "Transformar em",
@@ -99,6 +104,8 @@
     },
     "commands": {
       "p": "Texto",
+      "subpage": "Página",
+      "linkToPage": "Link para página",
       "h1": "Cabeçalho 1",
       "h2": "Cabeçalho 2",
       "h3": "Cabeçalho 3",
@@ -374,6 +381,7 @@
     "table": {
       "cell": "Linha {row}, coluna {col}",
       "addColumn": "Adicionar coluna",
+      "addRow": "Adicionar linha",
       "headerRow": "Linha de cabeçalho",
       "headerColumn": "Coluna de cabeçalho",
       "actions": "Ações da tabela",
@@ -382,7 +390,23 @@
       "colLeft": "Coluna à esquerda",
       "colRight": "Coluna à direita",
       "deleteRow": "Apagar linha",
-      "deleteColumn": "Apagar coluna"
+      "deleteColumn": "Apagar coluna",
+      "moveRowUp": "Mover linha para cima",
+      "moveRowDown": "Mover linha para baixo",
+      "moveColLeft": "Mover coluna para a esquerda",
+      "moveColRight": "Mover coluna para a direita",
+      "duplicateRow": "Duplicar linha",
+      "duplicateColumn": "Duplicar coluna",
+      "resizeColumn": "Mudar a largura da coluna {col}",
+      "resizeHint": "Arraste para mudar a largura. Clique duas vezes para ajustar à página de novo.",
+      "dragHint": "Arraste para mover",
+      "bg": {
+        "cell": "Célula",
+        "row": "Linha",
+        "col": "Coluna",
+        "none": "Sem fundo"
+      },
+      "format": "Formato do texto"
     }
   },
   "database": {
@@ -815,6 +839,7 @@
   },
   "mentions": {
     "noPages": "Sem páginas",
+    "createPage": "Nova subpágina “{title}”",
     "noMembers": "Sem membros",
     "linkedFrom": "Vinculada em",
     "dates": "Datas",

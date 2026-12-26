@@ -1,7 +1,7 @@
 {
   "panels": { "list": "Mudar a largura da lista de conversas", "details": "Mudar a largura da info do contato", "hint": "Arraste para mudar a largura. Clique duas vezes para voltar ao original." },
-  "rowMenu": { "label": "Opções de {name}", "newWindow": "Abrir em outra janela", "archive": "Arquivar conversa", "unarchive": "Desarquivar conversa", "snooze": "Adiar…", "unsnooze": "Cancelar adiamento", "pin": "Fixar conversa", "unpin": "Desafixar conversa", "favorite": "Adicionar aos Favoritos", "unfavorite": "Remover dos Favoritos", "vip": "Marcar como VIP", "unvip": "Remover dos VIP", "mute": "Silenciar notificações", "unmute": "Ativar notificações", "move": "Adicionar a uma pasta", "contactInfo": "Dados do contato", "keepArchived": "Manter arquivada", "keepArchivedOff": "Deixar de manter arquivada", "groupInfo": "Dados do grupo" },
-  "nav": { "inbox": "Caixa de entrada", "reply": "Para responder", "waiting": "Aguardando", "internal": "Internos", "snoozed": "Adiados", "scheduled": "Agendados", "done": "Arquivados", "removed": "Removidos do Inbox", "compose": "Nova mensagem", "analytics": "Análise", "contacts": "Contatos", "shared": "Compartilhados comigo" },
+  "rowMenu": { "label": "Opções de {name}", "newWindow": "Abrir em outra janela", "copyLink": "Copiar link da conversa", "linkCopied": "Link da conversa copiado", "archive": "Arquivar conversa", "unarchive": "Desarquivar conversa", "snooze": "Adiar…", "unsnooze": "Cancelar adiamento", "pin": "Fixar conversa", "unpin": "Desafixar conversa", "favorite": "Adicionar aos Favoritos", "unfavorite": "Remover dos Favoritos", "vip": "Marcar como VIP", "unvip": "Remover dos VIP", "mute": "Silenciar notificações", "unmute": "Ativar notificações", "move": "Adicionar a uma pasta", "contactInfo": "Dados do contato", "keepArchived": "Manter arquivada", "keepArchivedOff": "Deixar de manter arquivada", "groupInfo": "Dados do grupo" },
+  "nav": { "inbox": "Caixa de entrada", "reply": "Para responder", "waiting": "Aguardando", "internal": "Internos", "snoozed": "Adiados", "scheduled": "Agendados", "drafts": "Rascunhos", "sent": "Enviados", "done": "Arquivados", "removed": "Removidos do Inbox", "compose": "Nova mensagem", "analytics": "Análise", "contacts": "Contatos", "shared": "Compartilhados comigo" },
   "views": {
     "inbox": "Caixa de entrada",
     "unread": "Não lidos",
@@ -18,6 +18,8 @@
     "pinned": "Fixados",
     "snoozed": "Adiados",
     "scheduled": "Agendados",
+    "drafts": "Rascunhos",
+    "sent": "Enviados",
     "done": "Arquivados",
     "archived": "Arquivadas",
     "nofolder": "Sem pasta",
@@ -49,7 +51,7 @@
     "sending": "Enviando…",
     "send": "Enviar",
     "hint": "Enter envia · Shift+Enter quebra linha · ⌘J ajude-me a escrever · ; snippets · / comandos",
-    "hintEmail": "⌘Enter envia · ⌘B negrito · ⌘I itálico · ⌘U sublinhado · ⌘J ajude-me a escrever · ; snippets · / comandos",
+    "hintEmail": "⌘Enter envia · ⌘⌥Enter envia e marca feito · ⌘B negrito · ⌘I itálico · ⌘U sublinhado · ⌘J ajude-me a escrever · ; snippets · / comandos",
     "attach": "Anexar arquivos",
     "attachments": "Arquivos para enviar",
     "attachmentUploading": "Enviando…",
@@ -66,7 +68,7 @@
     "forward": "Encaminhar",
     "to": "Para:",
     "cc": "Cc:",
-    "bcc": "Cco:",
+    "bcc": "Cco:", "fromAlias": "de {address}",
     "htmlTitle": "E-mail de {from}",
     "loadImages": "Carregar imagens",
     "receipt": { "opened": "Aberto {when}", "notOpened": "Ainda não aberto", "openedTitle": "Aberto {count, plural, one {# vez} other {# vezes}}, a última {last}", "notOpenedTitle": "Ainda não se viu nenhuma abertura. Se quem recebe bloqueia as imagens, a abertura não aparece." },
@@ -74,6 +76,7 @@
     "showFormatted": "Ver com formatação",
     "media": { "image": "Foto", "video": "Vídeo", "audio": "Mensagem de voz", "document": "Documento", "sticker": "Figurinha" },
     "me": "Eu",
+    "autoReply": "Resposta automática",
     "hideQuote": "Ocultar texto citado",
     "showQuote": "Ver texto citado",
     "revoked": "Apagada para todos · guardada aqui",
@@ -108,6 +111,7 @@
     "retry": "Tentar de novo"
   },
   "list": {
+    "awaitingReply": "Aguarda resposta",
     "importWa": "Importando mensagens: {done} de {total} chats.",
     "importGmail": "Importando e-mails: {done} de {total} conversas.",
     "importOutlook": "Importando e-mails: {done} de {total} e-mails percorridos.",
@@ -120,6 +124,15 @@
     "importPausedOutlook": "A importação está em pausa porque o Outlook não está conectado. Ela continua quando você conectar de novo.",
     "importStalled": "A importação não está avançando. Ela tenta de novo sozinha. Se continuar assim, veja em Configurações, em Importações.",
     "importFailed": "A importação parou. Continue em Configurações, em Importações.",
+    "waDelayed": "Seu WhatsApp está recebendo as mensagens com atraso: chegam em lotes, até uma hora depois, e reconectar automaticamente não resolveu. Vincule de novo com o QR.",
+    "waDelayedNumber": "O WhatsApp {phone} está recebendo as mensagens com atraso: chegam em lotes, até uma hora depois, e reconectar automaticamente não resolveu. Vincule de novo com o QR.",
+    "waRelink": "Vincular de novo",
+    "awayOn": "A resposta automática está ligada",
+    "awayOnUntil": "A resposta automática está ligada até {when}",
+    "awayOnAccount": "A resposta automática está ligada em {address}",
+    "awayOnUntilAccount": "A resposta automática está ligada em {address} até {when}",
+    "awayEdit": "Editar",
+    "awayOff": "Desligar",
     "importProgress": "Progresso da importação",
     "importClose": "Fechar este aviso",
     "group": "Grupo",
@@ -148,6 +161,7 @@
     "moreMessages": "Mais mensagens",
     "search": "Buscar conversas e mensagens",
     "searchPlaceholder": "Buscar (/)",
+    "searchPlaceholderTouch": "Buscar",
     "numberFilter": "Qual número do WhatsApp",
     "allNumbers": "Todos os números",
     "fromNumber": "Número do WhatsApp desta conversa",
@@ -249,6 +263,8 @@
   },
   "scheduled": {
     "onlySender": "Só para quem escreveu",
+    "bcc": "Cco: {list}", "from": "De {address}",
+    "stopOnReply": "Cancela se responderem",
     "title": "Mensagens agendadas",
     "at": "Sai {when}",
     "status": { "pending": "Pendente", "sending": "Enviando", "sent": "Enviada", "failed": "Não saiu", "missed": "Passou do horário", "cancelled": "Cancelada" },
@@ -259,7 +275,7 @@
     "unsubscribe_failed": "Quem enviou não aceitou o cancelamento. Tente mais tarde, ou use o link do e-mail.",
     "forward_attachments_too_many": "Um e-mail leva até 10 arquivos. Encaminhe sem os anexos, ou anexe menos arquivos.",
     "forward_attachment_failed": "Não deu para buscar um anexo do original. Tente de novo, ou encaminhe sem os anexos.",
-    "too_many_recipients": "Um e-mail vai para no máximo 100 pessoas. Tire alguns endereços.",
+    "too_many_recipients": "Um e-mail vai para no máximo 100 pessoas. Tire alguns endereços.", "invalid_from": "Esse endereço não está entre os que esta conta pode usar para enviar. Escolha outro.",
     "not_in_workspace": "Essa pessoa não é deste workspace.",
     "reply_not_allowed": "Quem é dono não deixa mais você responder nesta conversa. Você ainda pode deixar um rascunho.",
     "empty_comment": "Escreva algo primeiro.",
@@ -327,7 +343,7 @@
     "otherAccounts": "Conectar Gmail ou Outlook",
     "importLink": "ou importe do inbox-zero",
     "searchTitle": "Nada encontrado",
-    "searchBody": "A busca olha nomes, números, e-mails, o texto das mensagens, áudios transcritos e nomes de arquivos, inclusive em Arquivados. Filtros: from:ana, from:me, in:\"Família\", has:media, has:link, before:2026-01-31, after:2025-12-01.",
+    "searchBody": "A busca olha nomes, números, e-mails, o texto das mensagens, áudios transcritos e nomes de arquivos, inclusive em Arquivados. Filtros: from:ana, from:me, in:\"Família\", to:, cc:, subject:, filename:, has:media, has:attachment, has:link, is:unread, is:starred, before:2026-01-31, after:2025-12-01.",
     "zeroBody": "Tudo resolvido. O que chegar aparece aqui.",
     "view": {
       "inbox": "Caixa zerada",
@@ -345,6 +361,8 @@
       "pinned": "Nada fixado. Aperte P em uma conversa para fixar.",
       "snoozed": "Nada adiado. Aperte H em uma conversa para adiar.",
       "scheduled": "Nada agendado. Use Mais tarde ao lado de Enviar.",
+      "drafts": "Nenhum rascunho. O que você escreve e não envia, e os rascunhos de resposta da IA, aparecem aqui.",
+      "sent": "Nada enviado ainda. As conversas e e-mails em que você escreveu aparecem aqui, pela sua última mensagem.",
       "done": "Nada arquivado ainda",
       "archived": "Nada arquivado. Arquive uma conversa pelo menu dela.",
       "nofolder": "Todas as conversas estão em uma pasta",
@@ -358,6 +376,8 @@
     "close": "Fechar",
     "dictation": "Dite em qualquer campo segurando Alt+Espaço (Voice). O atalho muda nas configurações do Voice.",
     "keys": {
+      "trash": "Mover um e-mail para a lixeira",
+      "spam": "Denunciar um e-mail como spam",
       "navigate": "Conversa seguinte ou anterior",
       "open": "Abrir a conversa",
       "back": "Fechar a conversa ou limpar a busca",
@@ -388,6 +408,10 @@
     "keysSnooze": "adiar"
   },
   "toast": {
+    "trash": "{n, plural, one {Movido para a lixeira} other {# e-mails movidos para a lixeira}}",
+    "spam": "{n, plural, one {Denunciado como spam} other {# e-mails denunciados como spam}}",
+    "binEmailOnly": "Lixeira e spam são para e-mails. Para tirar uma conversa do WhatsApp do Inbox, use Remover do Inbox.",
+    "autoReminder": "Lembrete para {when} se não responderem",
     "done": "{n, plural, one {Arquivada} other {# conversas arquivadas}}",
     "undone": "{n, plural, one {De volta na caixa} other {# conversas de volta na caixa}}",
     "read": "{n, plural, one {Marcada como lida} other {# conversas marcadas como lidas}}",
@@ -417,6 +441,7 @@
     "folderCreated": "Pasta {name} criada",
     "undo": "Desfazer",
     "reverted": "Desfeito",
+    "sentDone": "Enviado e marcado como feito",
     "unsubscribed": "Inscrição cancelada em {name}",
     "blocked": "Você bloqueou {name}. Os e-mails vão para Arquivados",
     "unblocked": "Você desbloqueou {name}"
@@ -509,6 +534,8 @@
   },
   "move": { "title": "Adicionar à pasta", "filter": "Filtrar pastas", "none": "Ainda não há pastas.", "remove": "Remover", "newFolder": "Nova pasta", "close": "Fechar", "noFolder": "Sem pasta", "noMatch": "Nenhuma pasta corresponde.", "current": "Está aqui", "folderName": "Nome da pasta", "create": "Criar e adicionar" },
   "more": {
+    "trash": "Mover para a lixeira",
+    "spam": "Denunciar spam",
     "deleteConfirm": "A conversa sai do Inbox e fica 30 dias em Removidos do Inbox (dentro de Arquivadas) caso você queira recuperá-la. Nada é apagado no WhatsApp nem no Gmail.",
     "cancel": "Cancelar",
     "deleteYes": "Remover do Inbox",
@@ -522,18 +549,31 @@
     "unread": "Marcar como não lida",
     "mute8h": "Silenciar por 8 horas",
     "muteWeek": "Silenciar por uma semana",
+    "muteAlways": "Silenciar sempre",
     "unmute": "Tirar o silêncio",
     "clearFollowUp": "Remover lembrete",
     "unsnooze": "Parar de adiar",
     "aiDraft": "Ajude-me a escrever",
     "delete": "Remover do Inbox"
   },
+  "quickReplies": {
+    "label": "Respostas rápidas",
+    "loading": "Sugerindo respostas",
+    "pickHint": "Colocar esta resposta no campo para revisar antes de enviar",
+    "error": "Não deu para sugerir respostas.",
+    "retry": "Tentar de novo"
+  },
   "reply": {
     "to": "Para:",
     "cc": "Cc:",
     "all": "Responder a todos",
     "allHint": "Responder a todos do último e-mail",
-    "onlySenderHint": "Responder só a quem escreveu"
+    "onlySenderHint": "Responder só a quem escreveu",
+    "bcc": "Cco",
+    "bccNobody": "Ninguém",
+    "bccTo": "Cco: {name}",
+    "bccMenu": "Passar alguém para Cco", "fromMenu": "Enviar de", "fromAddress": "De: {address}",
+    "bccLine": "(Passando {name} para Cco)"
   },
   "compose": {
     "forwardTitle": "Encaminhar",
@@ -606,6 +646,8 @@
       "title": "Notificações",
       "label": "Avisar das mensagens novas do WhatsApp",
       "help": "Neste navegador e nos outros onde você ligou as notificações, com o nome da conversa e a mensagem. Conversas silenciadas não avisam. Tocar na notificação abre a conversa.",
+      "soundLabel": "Tocar um som quando chega um WhatsApp",
+      "soundHelp": "Neste navegador. Um tom curto quando chega um WhatsApp em uma conversa que não está silenciada, e a contagem de não lidas na aba. Com a conversa aberta e à vista não toca.",
       "serverOff": "Este servidor não tem notificações push configuradas.",
       "denied": "O navegador bloqueou as notificações. Permita para este site e tente de novo.",
       "unsupported": "Este navegador não recebe notificações. No iPhone, adicione o zerosoft à tela de início primeiro.",
@@ -679,7 +721,9 @@
       "resyncBody": "O WhatsApp só envia o histórico de conversas quando um aparelho é conectado. Para trazê-lo, o Inbox encerra a sessão atual e mostra um QR novo: escaneie em WhatsApp › Aparelhos conectados. As conversas que já estão aqui continuam. O histórico pode levar alguns minutos para aparecer.",
       "resyncYes": "Mostrar QR novo",
       "addAnother": "Vincular outro número",
-      "archiveBroken": "O arquivamento do WhatsApp não está sincronizando neste número: o que você arquiva aqui não chega ao celular e o que você arquiva no celular não aparece aqui. Use Sincronizar de novo para vincular outra vez e corrigir."
+      "archiveBroken": "O arquivamento do WhatsApp não está sincronizando neste número: o que você arquiva aqui não chega ao celular e o que você arquiva no celular não aparece aqui. Use Sincronizar de novo para vincular outra vez e corrigir.",
+      "archiveShort": "O arquivamento não está sincronizando neste número",
+      "archiveWhy": "Por que e como resolver"
     },
     "gmail": {
       "signature": "Assinatura",
@@ -690,6 +734,26 @@
       "signatureSaved": "Assinatura salva",
       "readReceipts": "Confirmação de leitura",
       "readReceiptsHelp": "Os e-mails que você envia pelo Inbox com esta conta levam uma imagem minúscula. Quando o app de e-mail de quem recebe a carrega, a conversa mostra quando foi aberto, e a primeira abertura chega como aviso. Alguns apps carregam as imagens ao receber o e-mail (Proteção de Privacidade do Apple Mail), e com as imagens bloqueadas a abertura não aparece.",
+      "autoDrafts": "Escrever rascunhos de resposta com IA",
+      "autoDraftsHelp": "Quando chega a esta conta um e-mail que pergunta algo, a IA deixa um rascunho de resposta na conversa, com a sua voz. Ele nunca sai sozinho: você revisa, muda ou apaga. Nunca substitui algo que você estava escrevendo, e pula newsletters e e-mails antigos.",
+      "away": "Resposta automática quando você está fora",
+      "awayHelp": "Responde uma vez a cada pessoa que escreve para esta conta, e de novo só se ela escrever 4 dias depois. Pula newsletters, e-mails automáticos, endereços no-reply, remetentes bloqueados e spam. O e-mail continua em Para responder.",
+      "awayMessage": "Mensagem",
+      "awayPlaceholder": "Obrigado pelo seu e-mail. Estou fora até segunda e respondo quando voltar.",
+      "awayFrom": "Primeiro dia",
+      "awayUntil": "Último dia",
+      "awayDatesHelp": "Os dois são opcionais. Sem último dia, responde até você desligar.",
+      "awayBadDates": "O último dia é antes do primeiro.",
+      "awaySave": "Salvar",
+      "awaySaved": "Salvo",
+      "awayActive": "Respondendo agora.",
+      "awayActiveUntil": "Respondendo agora, até {when}.",
+      "awayStarts": "Começa a responder em {when}.",
+      "awayEnded": "O último dia já passou: não está respondendo.",
+      "autoRemind": "Lembrar se não responderem",
+      "autoRemindHelp": "Quando um e-mail que você envia pelo Inbox com esta conta pergunta algo (uma pergunta, ou \"me avise\"), a conversa fica com um lembrete. Se ninguém responder até lá, ela volta para o topo da caixa. Uma resposta apaga o lembrete, e um lembrete que você pôs à mão fica.",
+      "autoRemindOff": "Desligado",
+      "autoRemindDays": "{n, plural, one {Depois de # dia} other {Depois de # dias}}",
       "intro": "Conecte o Gmail com o Google. Concluir também arquiva no Gmail e o status de leitura fica sincronizado.",
       "synced": "Sincronizado {when}",
       "syncPending": "Primeira sincronização em andamento",
@@ -727,7 +791,7 @@
       "shortcut": "Atalho",
       "shortcutHelp": "Letras e números, sem espaços. Digitar ;atalho encontra o snippet.",
       "body": "Texto",
-      "variables": "'{nome}' e '{primeiro_nome}' são trocados pelo nome da conversa.",
+      "variables": "'{nome}', '{primeiro_nome}' e '{sobrenome}' são trocados pelo nome da conversa. Qualquer outra palavra entre chaves, como '{data}', é um campo para preencher: fica selecionado ao inserir o snippet e Tab passa para o próximo.",
       "cancel": "Cancelar",
       "save": "Salvar",
       "mineLabel": "Seus snippets",
@@ -836,12 +900,25 @@
     "uploadFailed": "Não foi possível enviar o arquivo. Tente de novo.",
     "emptyPart": "Cada mensagem precisa de texto ou de um arquivo.",
     "whenFirst": "Quando sai a primeira",
+    "stopOnReply": "Cancelar se responder",
+    "stopOnReplyHint": "Se a pessoa escrever antes de uma mensagem sair, ela e as seguintes não saem.",
+    "stopOnReplyHintWa": "Se a conversa escrever antes de uma mensagem sair, ela e as seguintes não saem. Num grupo, vale a mensagem de qualquer membro.",
     "schedule": "Programar",
     "save": "Salvar",
     "edit": "Editar",
     "count": "{n, plural, one {# mensagem} other {# mensagens}}"
   },
   "slash": {
+    "trash": {
+      "name": "lixeira",
+      "desc": "Mover este e-mail para a lixeira",
+      "keys": "apagar excluir lixo"
+    },
+    "spam": {
+      "name": "spam",
+      "desc": "Denunciar este e-mail como spam",
+      "keys": "lixo eletrônico denunciar phishing"
+    },
     "availability": {
       "name": "disponibilidade",
       "desc": "Compartilhar os horários em que você está livre",
@@ -921,11 +998,13 @@
       "name": "silenciar",
       "desc": "Parar de receber avisos desta conversa por um tempo",
       "keys": "avisos notificações",
-      "empty": "Escolha 8 horas ou uma semana. Pressione Esc para deixar como texto.",
+      "empty": "Escolha 8 horas, uma semana ou sempre. Pressione Esc para deixar como texto.",
       "hours8": "8 horas",
       "week": "Uma semana",
       "hours8Keys": "8h horas dia",
-      "weekKeys": "7 dias semana"
+      "weekKeys": "7 dias semana",
+      "always": "Sempre",
+      "alwaysKeys": "sempre"
     },
     "unmute": {
       "name": "ativar-avisos",
@@ -1003,10 +1082,12 @@
     "emptyBody": "Conecte o WhatsApp ou o Gmail nos ajustes do Inbox e seus números aparecem aqui."
   },
   "removed": {
+    "inTrash": "Na lixeira",
+    "inSpam": "Denunciado como spam",
     "title": "Removidos do Inbox",
     "entry": "Removidos do Inbox",
     "back": "Arquivadas",
-    "note": "As conversas que você remove do Inbox ficam aqui por {days} dias e depois são apagadas de vez. Recuperar devolve a conversa para onde estava, com o que chegou nesse meio-tempo.",
+    "note": "As conversas que você remove do Inbox ficam aqui por {days} dias e depois são apagadas de vez. Recuperar devolve a conversa para onde estava, com o que chegou nesse meio-tempo. Recuperar um e-mail que você mandou para a lixeira ou denunciou como spam também o tira de lá no Gmail ou no Outlook.",
     "removedAt": "Removida em {date}",
     "purgeAt": "Apagada em {date}",
     "restore": "Recuperar",
@@ -1090,6 +1171,17 @@
     "deleted": "Esta mensagem foi apagada.",
     "attachment": "Anexo: {name}",
     "revoked": "{name} parou de compartilhar esta conversa com você.",
-    "attachmentTooBig": "{size} · grande demais para abrir aqui, peça para {name}"
+    "attachmentTooBig": "{size} · grande demais para abrir aqui, peça para {name}",
+    "ownerOrderOn": "Ver como organiza quem compartilhou",
+    "ownerOrderOff": "Voltar para a minha ordem",
+    "ownerOrderHelp": "Primeiro o que cada pessoa tem fixado, com a pasta onde guardou. Só das conversas que ela compartilhou com você.",
+    "ownerPinned": "Fixado por {name}",
+    "ownerFolders": "{n, plural, one {Pasta} other {Pastas}}: {names}",
+    "ownerCopy": "Copiar para a minha ordem para mudar",
+    "ownerCopied": "Pronto: a sua ordem ficou igual à de quem compartilhou. Mude quando quiser, a dela não é alterada.",
+    "pinMine": "Fixar {name} na minha ordem",
+    "unpinMine": "Soltar {name} da minha ordem",
+    "pinMineShort": "Fixar para mim",
+    "unpinMineShort": "Soltar"
   }
 }

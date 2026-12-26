@@ -1,5 +1,7 @@
 /**
- * Alertas sobre insights de tendencias. El cron de cada hora reclama las que
+ * Alertas sobre insights de tendencias y de embudos. En un embudo se mira la
+ * conversión total (del primer al último paso, en %) sobre el rango de fechas
+ * del insight. El cron de cada hora reclama las que
  * vencieron (compare-and-set), mira el último intervalo cerrado y avisa solo
  * al pasar de "bien" a "disparada", así una alerta sostenida no repite el
  * aviso. Se avisa por notificación dentro de la app y, si la alerta lo pide,
@@ -18,9 +20,9 @@ import { open, seal } from '../secret-box';
 import { listOwnerSpacePeople } from '../workspace';
 import { alertWebhookHint, alertWebhookKind, cleanAlertWebhookUrl, postAlertWebhook, type AlertWebhookPayload } from './alert-webhook';
 import { getInsight } from './records';
-import { runTrends } from './query';
+import { runFunnel, runTrends } from './query';
 import type { ProjectRow } from './projects';
-import type { AlertCheckDto, AlertCheckOutcome, AlertDto, AlertInput, TrendsQuery } from './types';
+import type { AlertCheckDto, AlertCheckOutcome, AlertDto, AlertInput, FunnelQuery, InsightQuery, TrendsQuery } from './types';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -38,6 +40,7 @@ interface AlertRow {
   project_id: string;
   insight_id: string;
   insight_name?: string;
+  insight_kind?: string;
   name: string;
   series_index: number;
   condition: string;
@@ -71,6 +74,7 @@ function toDto(r: AlertRow): AlertDto {
     name: r.name,
     insightId: r.insight_id,
     insightName: r.insight_name ?? '',
+    insightKind: r.insight_kind === 'funnel' ? 'funnel' : 'trends',
     seriesIndex: Number(r.series_index),
     condition: r.condition as AlertDto['condition'],
     threshold: Number(r.threshold),
@@ -90,7 +94,7 @@ function toDto(r: AlertRow): AlertDto {
   };
 }
 
-const SELECT = `SELECT a.*, i.name AS insight_name FROM analytics_alerts a JOIN analytics_insights i ON i.id = a.insight_id`;
+const SELECT = `SELECT a.*, i.name AS insight_name, i.kind AS insight_kind FROM analytics_alerts a JOIN analytics_insights i ON i.id = a.insight_id`;
 
 export async function listAlerts(projectId: string, insightId?: string): Promise<AlertDto[]> {
   const rows = insightId
@@ -129,7 +133,8 @@ export async function createAlert(
   input: Omit<AlertInput, 'email'> & { email?: boolean },
 ): Promise<AlertDto | 'too_many' | 'insight_not_found' | WebhookUrlError> {
   const insight = await getInsight(projectId, input.insightId);
-  if (!insight || insight.query.kind !== 'trends') return 'insight_not_found';
+  if (!insight || !alertableKind(insight.query.kind)) return 'insight_not_found';
+  const seriesIndex = insight.query.kind === 'funnel' ? 0 : input.seriesIndex;
   const webhook = await sealedWebhook(input.webhookUrl);
   if ('error' in webhook) return webhook.error;
   const n = (await getDb().prepare('SELECT COUNT(*) AS n FROM analytics_alerts WHERE project_id = ?').get(projectId)) as { n: number };
@@ -142,7 +147,7 @@ export async function createAlert(
       `INSERT INTO analytics_alerts (id, project_id, insight_id, name, series_index, condition, threshold, frequency, enabled, subscribers, email, webhook_url, created_by, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, projectId, input.insightId, input.name, input.seriesIndex, input.condition, input.threshold, input.frequency, input.enabled ? 1 : 0, JSON.stringify(subs), input.email ? 1 : 0, webhook.value ?? null, personId, ts, ts);
+    .run(id, projectId, input.insightId, input.name, seriesIndex, input.condition, input.threshold, input.frequency, input.enabled ? 1 : 0, JSON.stringify(subs), input.email ? 1 : 0, webhook.value ?? null, personId, ts, ts);
   return (await getAlert(projectId, id))!;
 }
 
@@ -198,6 +203,37 @@ export function alertFires(condition: AlertDto['condition'], threshold: number, 
     case 'decrease_pct':
       return previous !== null && previous > 0 && ((previous - value) / previous) * 100 > threshold;
   }
+}
+
+/** Tipos de insight que aceptan alertas. */
+export function alertableKind(kind: InsightQuery['kind']): kind is 'trends' | 'funnel' {
+  return kind === 'trends' || kind === 'funnel';
+}
+
+/** Conversión total de un embudo en %, con dos decimales; null si nadie entró al primer paso. */
+export function funnelConversionPct(counts: number[]): number | null {
+  const first = counts[0] ?? 0;
+  if (!first || counts.length < 2) return null;
+  return Math.round(((counts[counts.length - 1] ?? 0) / first) * 10_000) / 100;
+}
+
+/**
+ * Conversión de un embudo sobre su propio rango de fechas, ahora y un
+ * intervalo antes (el mismo rango corrido una hora o un día). Sin apertura:
+ * la alerta mira el embudo entero.
+ */
+export async function funnelAlertValues(project: ProjectRow, query: FunnelQuery, frequency: 'hourly' | 'daily', now: number): Promise<{ value: number; previous: number | null } | null> {
+  const q: FunnelQuery = { ...query, breakdown: null, display: 'steps' };
+  const res = await runFunnel(project, q, now);
+  const value = funnelConversionPct(res.steps.map((s) => s.count));
+  if (value === null) return null;
+  const before = await runFunnel(project, q, now - (frequency === 'hourly' ? HOUR : DAY));
+  return { value, previous: funnelConversionPct(before.steps.map((s) => s.count)) };
+}
+
+/** Cómo se lee el valor en los avisos: la conversión de un embudo va con %. */
+export function alertValueText(kind: 'trends' | 'funnel', value: number | null): string {
+  return kind === 'funnel' && value !== null ? `${value}%` : String(value);
 }
 
 /** Valor del último intervalo cerrado y el anterior. El intervalo en curso no cuenta: va por la mitad y dispararía solo. */
@@ -318,8 +354,14 @@ async function checkAlert(a: AlertRow & { workspace_id: string }, now: number): 
   const project = (await db.prepare('SELECT * FROM analytics_projects WHERE id = ? AND deleted_at IS NULL').get(a.project_id)) as ProjectRow | undefined;
   if (!project) return NO_DATA;
   const insight = await getInsight(project.id, a.insight_id);
-  if (!insight || insight.query.kind !== 'trends') return NO_DATA;
-  const v = await alertValues(project, insight.query, Number(a.series_index), a.frequency === 'hourly' ? 'hourly' : 'daily', now);
+  if (!insight) return NO_DATA;
+  const freq = a.frequency === 'hourly' ? 'hourly' : 'daily';
+  const v =
+    insight.query.kind === 'trends'
+      ? await alertValues(project, insight.query, Number(a.series_index), freq, now)
+      : insight.query.kind === 'funnel'
+        ? await funnelAlertValues(project, insight.query, freq, now)
+        : null;
   if (!v) return NO_DATA;
   const firing = alertFires(a.condition as AlertDto['condition'], Number(a.threshold), v.value, v.previous);
   const wasFiring = a.state === 'firing';
@@ -337,7 +379,8 @@ async function checkAlert(a: AlertRow & { workspace_id: string }, now: number): 
   }
   const people = new Map((await listOwnerSpacePeople(a.workspace_id, { app: 'pulse' })).map((p) => [p.id, p]));
   const title = localized('analyticsAlertTitle', { name: a.name });
-  const body = localized('analyticsAlertBody', { value: String(v.value), insight: insight.name });
+  const kind = insight.query.kind === 'funnel' ? 'funnel' : 'trends';
+  const body = localized('analyticsAlertBody', { value: alertValueText(kind, v.value), insight: insight.name });
   for (const userId of subs) {
     const person = people.get(userId);
     if (!person) continue;
@@ -361,7 +404,7 @@ async function checkAlert(a: AlertRow & { workspace_id: string }, now: number): 
     }
   }
   // El webhook va una vez por disparo, no por persona. Si falla, la alerta sigue disparada y el error queda a la vista.
-  const hook = await deliverWebhook(a, 'pulse.alert.fired', { id: insight.id, name: insight.name }, v.value, v.previous, now);
+  const hook = await deliverWebhook(a, 'pulse.alert.fired', { id: insight.id, name: insight.name, kind }, v.value, v.previous, now);
   if (hook) result.webhook = hook.ok ? 'ok' : hook.error;
   return result;
 }
@@ -376,7 +419,7 @@ const WEBHOOK_TEXT: Record<'en' | 'es' | 'pt', { test: string }> = {
 async function deliverWebhook(
   a: AlertRow & { workspace_id: string },
   event: AlertWebhookPayload['event'],
-  insight: { id: string; name: string },
+  insight: { id: string; name: string; kind: 'trends' | 'funnel' },
   value: number | null,
   previous: number | null,
   now: number,
@@ -392,12 +435,12 @@ async function deliverWebhook(
   const text =
     event === 'pulse.alert.test'
       ? WEBHOOK_TEXT[locale].test
-      : `${renderLocalized(localized('analyticsAlertTitle', { name: a.name }), locale)}. ${renderLocalized(localized('analyticsAlertBody', { value: String(value), insight: insight.name }), locale)}`;
+      : `${renderLocalized(localized('analyticsAlertTitle', { name: a.name }), locale)}. ${renderLocalized(localized('analyticsAlertBody', { value: alertValueText(insight.kind, value), insight: insight.name }), locale)}`;
   const res = await postAlertWebhook(url, {
     event,
     text,
     alert: { id: a.id, name: a.name, condition: a.condition, threshold: Number(a.threshold), frequency: a.frequency },
-    insight: { id: insight.id, name: insight.name, url: `${appUrl()}/${locale}/app/pulse/insights/${encodeURIComponent(insight.id)}` },
+    insight: { id: insight.id, name: insight.name, kind: insight.kind, url: `${appUrl()}/${locale}/app/pulse/insights/${encodeURIComponent(insight.id)}` },
     value,
     previous,
     sentAt: new Date(now).toISOString(),
@@ -414,13 +457,13 @@ async function deliverWebhook(
 export async function sendAlertWebhookTest(projectId: string, id: string, now = Date.now()): Promise<{ ok: true } | { ok: false; error: string } | 'not_found' | 'no_webhook'> {
   const a = (await getDb()
     .prepare(
-      `SELECT a.*, i.name AS insight_name, p.workspace_id AS workspace_id FROM analytics_alerts a
+      `SELECT a.*, i.name AS insight_name, i.kind AS insight_kind, p.workspace_id AS workspace_id FROM analytics_alerts a
        JOIN analytics_insights i ON i.id = a.insight_id JOIN analytics_projects p ON p.id = a.project_id
        WHERE a.id = ? AND a.project_id = ?`,
     )
     .get(id, projectId)) as (AlertRow & { workspace_id: string }) | undefined;
   if (!a) return 'not_found';
-  const res = await deliverWebhook(a, 'pulse.alert.test', { id: a.insight_id, name: a.insight_name ?? '' }, a.last_value === null ? null : Number(a.last_value), null, now);
+  const res = await deliverWebhook(a, 'pulse.alert.test', { id: a.insight_id, name: a.insight_name ?? '', kind: a.insight_kind === 'funnel' ? 'funnel' : 'trends' }, a.last_value === null ? null : Number(a.last_value), null, now);
   return res ?? 'no_webhook';
 }
 

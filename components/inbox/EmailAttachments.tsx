@@ -49,7 +49,7 @@ export function useEmailAttachments(onError: (code: string) => void) {
     },
     [],
   );
-  const add = (list: FileList | null) => {
+  const add = (list: FileList | File[] | null) => {
     if (!list?.length) return;
     const have = current.current;
     const all = Array.from(list);

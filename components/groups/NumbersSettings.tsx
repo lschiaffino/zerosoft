@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -11,6 +11,7 @@ import LineGroups from './LineGroups';
 import type { LineGroupDto } from '@/lib/groups-line-groups';
 import type { ConnectState, ProviderKind } from '@/lib/groups-provider';
 import { Modal, api, useErrorText, useToast } from './ui';
+import PairByPhone from './wa/PairByPhone';
 import MenuSelect from '@/components/ui/MenuSelect';
 import { LINE_COLORS } from '@/lib/line-colors';
 import LineDot from './LineDot';
@@ -47,11 +48,39 @@ const FIELDS: Record<ProviderKind, Array<{ key: string; secret?: boolean; placeh
 /** Credenciales propias (Meta, WAHA, Evolution, demo): van bajo "Conexión avanzada" cuando hay QR administrado. */
 const ADVANCED: ProviderKind[] = ['cloud', 'waha', 'evolution', 'fake'];
 
+/** Columnas de la tabla que ordenan (el encabezado o, en el teléfono, el menú Orden). */
+type SortKey = 'name' | 'number' | 'owner' | 'status' | 'last' | 'chats';
+const SORT_KEYS: SortKey[] = ['name', 'number', 'owner', 'status', 'last', 'chats'];
+/** Orden por estado: primero lo que hay que mirar (error, desconectada), al final las conectadas. */
+const STATUS_ORDER: Record<string, number> = { error: 0, disconnected: 1, pending: 2, qr: 3, connected: 4 };
+
+function compareLines(a: NumberDto, b: NumberDto, key: SortKey, ownerText: (n: NumberDto) => string): number {
+  const text = (x: string, y: string) => x.localeCompare(y, undefined, { sensitivity: 'base', numeric: true });
+  if (key === 'name') return text(a.name, b.name);
+  if (key === 'number') return text(a.phone, b.phone);
+  if (key === 'owner') return text(ownerText(a), ownerText(b));
+  if (key === 'status') return (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9);
+  if (key === 'last') return (a.stats?.lastMessageAt ?? '').localeCompare(b.stats?.lastMessageAt ?? '');
+  return (a.stats?.openChats ?? 0) - (b.stats?.openChats ?? 0);
+}
+
+/** Quién le cambia el nombre a una línea: quien la administra (el servidor lo vuelve a mirar). Las de muestra no. */
+const canRename = (n: NumberDto) => Boolean(n.canManage) && n.provider !== 'sample';
+
+/** Tono del estado (un punto y el texto, sin placa): conectada, con problemas o esperando. */
+function statusTone(n: NumberDto): 'ok' | 'bad' | 'warn' | 'none' {
+  if (n.provider === 'sample') return 'none';
+  return n.status === 'connected' ? 'ok' : n.status === 'error' || n.status === 'disconnected' ? 'bad' : 'warn';
+}
+
 /**
  * Números conectados: agregar (API oficial de Meta, WAHA, Evolution API),
  * conectar con QR, ver la URL del webhook, traer los grupos, desconectar y
  * borrar. Las credenciales se escriben y no se vuelven a mostrar.
  */
+/** Qué líneas lista la tabla: lo decide el servidor, la lista no cambia por esto. */
+export type LinesScope = { kind: 'personal' } | { kind: 'solo' } | { kind: 'admin'; workspace: string } | { kind: 'member'; workspace: string };
+
 export default function NumbersSettings({
   initial,
   providers,
@@ -59,11 +88,18 @@ export default function NumbersSettings({
   isAdmin = canEdit,
   openNew,
   reconnect = null,
+  focus = null,
   people = [],
   teams = [],
   me = '',
   initialGroups = [],
+  scope = null,
+  strandedLines = 0,
 }: {
+  /** Líneas que quien mira dejó en su espacio personal, ahora oculto (lib/personal-space.ts). */
+  strandedLines?: number;
+  /** Qué líneas ve quien mira, decidido en el servidor (espacio personal, admin o member del workspace). */
+  scope?: LinesScope | null;
   /** Grupos de líneas: todos para un admin; para los demás, los que tienen alguna línea que ven. */
   initialGroups?: LineGroupDto[];
   /** Quien mira: su nombre no hace falta en la columna Dueño ("Vos"). */
@@ -79,6 +115,8 @@ export default function NumbersSettings({
   openNew: boolean;
   /** Llega desde el aviso "se cayó la línea" de la bandeja: abre la conexión (QR) de ese número. */
   reconnect?: string | null;
+  /** Línea a abrir en la lista (el aviso de "recibe con demora" de la bandeja: desconectar y volver a vincular). */
+  focus?: string | null;
 }) {
   const t = useTranslations('groups');
   // Los nombres de las líneas como en el selector de la bandeja (lib/line-label.ts).
@@ -110,14 +148,85 @@ export default function NumbersSettings({
     if (gr.data) setGroups(gr.data.groups);
   }, []);
 
-  // La tabla va por grupo de líneas, en el orden de los grupos; las líneas sin grupo, al final.
+  // Buscar, ordenar y abrir el detalle de una línea: estado de la pantalla, sin pedidos al servidor.
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
+  const [openId, setOpenId] = useState<string | null>(reconnect ?? focus);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+
+  const ownerText = useCallback((n: NumberDto) => (n.ownerId && n.ownerId === me ? t('lines.ownerYou') : n.ownerName || t('lines.noOwner')), [me, t]);
+  const statusText = useCallback((n: NumberDto) => (n.provider === 'sample' ? t('sample.badge') : t(`numberStatus.${n.status}`)), [t]);
+
+  // La tabla va por grupo de líneas, en el orden de los grupos; las líneas sin grupo, al final. La búsqueda y el
+  // orden se aplican dentro de cada grupo.
   const sections = useMemo(() => {
-    const shown = numbers.filter((n) => !ownerFilter || n.ownerId === ownerFilter);
+    const q = query.trim().toLowerCase();
+    // Por número solo si lo escrito parece un teléfono: "Ventas 2" no trae cada línea con un 2 en el número.
+    const digits = /^[\d\s()+.-]+$/.test(q) ? q.replace(/\D/g, '') : '';
+    const matches = (n: NumberDto) =>
+      !q ||
+      n.name.toLowerCase().includes(q) ||
+      (digits.length > 0 && n.phone.includes(digits)) ||
+      statusText(n).toLowerCase().includes(q) ||
+      ownerText(n).toLowerCase().includes(q) ||
+      t(`providers.${n.provider}.name`).toLowerCase().includes(q);
+    const shown = numbers.filter((n) => (!ownerFilter || n.ownerId === ownerFilter) && matches(n));
+    const sorted = sort ? [...shown].sort((a, b) => compareLines(a, b, sort.key, ownerText) * (sort.dir === 'asc' ? 1 : -1)) : shown;
     const known = new Set(groups.map((g) => g.id));
-    const out = groups.map((g) => ({ id: g.id, name: g.name, lines: shown.filter((n) => n.groupId === g.id) })).filter((s) => s.lines.length > 0);
-    const loose = shown.filter((n) => !n.groupId || !known.has(n.groupId));
-    return { grouped: out, loose };
-  }, [numbers, groups, ownerFilter]);
+    const out = groups.map((g) => ({ id: g.id, name: g.name, lines: sorted.filter((n) => n.groupId === g.id) })).filter((s) => s.lines.length > 0);
+    const loose = sorted.filter((n) => !n.groupId || !known.has(n.groupId));
+    return { grouped: out, loose, count: shown.length, ids: [...out.flatMap((g) => g.lines), ...loose].map((n) => n.id) };
+  }, [numbers, groups, ownerFilter, query, sort, ownerText, statusText, t]);
+
+  // Una sola fila entra con Tab (la última que tuvo el foco); las flechas pasan a las demás.
+  const tabId = focusId && sections.ids.includes(focusId) ? focusId : sections.ids[0];
+  const toggleSort = (key: SortKey) => setSort((s) => (s?.key !== key ? { key, dir: key === 'last' || key === 'chats' ? 'desc' : 'asc' } : s.dir === 'asc' ? { key, dir: 'desc' } : null));
+  const toggleOpen = (id: string) => setOpenId((cur) => (cur === id ? null : id));
+  const focusRow = (id: string) => tableRef.current?.querySelector<HTMLElement>(`tr[data-row-id="${id}"]`)?.focus();
+
+  // Teclado en la tabla: ↑/↓ pasan de una línea a otra, Enter abre o cierra el detalle, Esc lo cierra y F2 cambia el
+  // nombre. Solo con el foco en la fila: lo que se escribe en un campo o un menú de la fila no la mueve.
+  function onRowKey(e: KeyboardEvent<HTMLTableRowElement>, n: NumberDto) {
+    if (e.target !== e.currentTarget) return;
+    const rows = [...(tableRef.current?.querySelectorAll<HTMLElement>('tr.gr-number-row') ?? [])];
+    const i = rows.indexOf(e.currentTarget);
+    const go = (j: number) => rows[Math.max(0, Math.min(rows.length - 1, j))]?.focus();
+    if (e.key === 'ArrowDown') go(i + 1);
+    else if (e.key === 'ArrowUp') go(i - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(rows.length - 1);
+    else if (e.key === 'Enter' || e.key === ' ') toggleOpen(n.id);
+    else if (e.key === 'Escape' && openId === n.id) setOpenId(null);
+    else if (e.key === 'F2' && canRename(n)) setRenamingId(n.id);
+    else return;
+    e.preventDefault();
+  }
+  // Un clic en la fila abre el detalle; los controles de la fila (dueño, cambiar nombre) y los menús que abren en un
+  // portal hacen lo suyo.
+  function onRowClick(e: MouseEvent<HTMLTableRowElement>, n: NumberDto) {
+    const target = e.target as HTMLElement;
+    if (!e.currentTarget.contains(target)) return;
+    if (target.closest('button:not([data-row-toggle]), a, input, select, textarea')) return;
+    toggleOpen(n.id);
+  }
+
+  // Cambiar el nombre en la fila: se guarda al salir del campo o con Enter (si cambió); Esc lo deja como estaba.
+  async function saveName(n: NumberDto, name: string | null, refocus: boolean) {
+    setRenamingId(null);
+    // Con Enter o Esc el foco vuelve a la fila; al salir con un clic queda donde la persona hizo clic.
+    if (refocus) requestAnimationFrame(() => focusRow(n.id));
+    if (name === null || name === n.name) return;
+    setNumbers((list) => list.map((x) => (x.id === n.id ? { ...x, name } : x)));
+    const res = await api<NumberDto>(`/api/groups/numbers/${n.id}`, { method: 'PATCH', body: { name } });
+    if (!res.data) {
+      setNumbers((list) => list.map((x) => (x.id === n.id ? { ...x, name: n.name } : x)));
+      return showToast(errText(res.error), true);
+    }
+    showToast(t('common.saved'));
+    router.refresh();
+  }
 
   // Grupo de la línea: lo elige un admin en la fila y se guarda en el acto.
   async function setGroup(n: NumberDto, groupId: string) {
@@ -166,6 +275,27 @@ export default function NumbersSettings({
   }
   // Dueño de la línea: lo elige un admin en la misma fila y se guarda en el acto.
   const [ownerBusy, setOwnerBusy] = useState('');
+  // Asignar dueño de una vez a las líneas sin dueño: escribe solo al tocar el botón, una línea por pedido (mismos permisos y registro).
+  const unowned = useMemo(() => numbers.filter((n) => !n.ownerId), [numbers]);
+  const [bulkOwner, setBulkOwner] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  async function assignUnowned() {
+    const person = people.find((p) => p.id === bulkOwner);
+    if (!person || bulkBusy) return;
+    setBulkBusy(true);
+    let done = 0;
+    let failed: string | null = null;
+    for (const n of unowned) {
+      const res = await api<NumberDto>(`/api/groups/numbers/${n.id}`, { method: 'PATCH', body: { ownerId: person.id } });
+      if (res.data) done++;
+      else failed = res.error ?? 'error';
+    }
+    setBulkBusy(false);
+    setBulkOwner('');
+    await reload();
+    if (failed && !done) return showToast(errText(failed), true);
+    showToast(t('lines.bulkOwnerSaved', { name: person.name || person.email, count: done }), Boolean(failed));
+  }
   async function setOwner(n: NumberDto, ownerId: string) {
     setOwnerBusy(n.id);
     const res = await api<NumberDto>(`/api/groups/numbers/${n.id}`, { method: 'PATCH', body: { ownerId: ownerId || null } });
@@ -220,30 +350,114 @@ export default function NumbersSettings({
       <p className="ui-help" data-testid="lines-owner-help">
         {t(isAdmin ? 'lines.ownerExplainAdmin' : 'lines.ownerExplain')}
       </p>
-      {owners.length > 0 && (
-        <MenuSelect
-          testId="lines-owner-filter"
-          label={t('lines.filterOwner')}
-          value={ownerFilter}
-          onChange={setOwnerFilter}
-          options={[{ value: '', label: t('lines.allOwners') }, ...owners.map((p) => ({ value: p.id, label: p.name || p.email }))]}
-        />
+      {strandedLines > 0 && (
+        <p className="ui-help gr-lines-stranded" role="note" data-testid="lines-stranded-personal">
+          {t('lines.strandedPersonal', { count: strandedLines })}
+        </p>
+      )}
+      {scope && (
+        <p className="gr-lines-scope" data-testid="lines-scope" data-scope={scope.kind}>
+          {scope.kind === 'personal'
+            ? t('lines.scopePersonal')
+            : scope.kind === 'solo'
+              ? t('lines.scopeSolo')
+              : scope.kind === 'admin'
+                ? t('lines.scopeAdmin', { workspace: scope.workspace })
+                : t('lines.scopeMember', { workspace: scope.workspace })}
+        </p>
+      )}
+      {isAdmin && unowned.length > 0 && people.length > 1 && (
+        <div className="gr-bulk-owner" data-testid="lines-bulk-owner">
+          <span className="gr-bulk-owner-text">{t('lines.bulkOwnerCount', { count: unowned.length })}</span>
+          <PersonPicker
+            testId="lines-bulk-owner-pick"
+            label={t('lines.bulkOwnerPick')}
+            value={bulkOwner}
+            people={people}
+            onChange={setBulkOwner}
+            noneLabel={t('lines.bulkOwnerChoose')}
+            searchLabel={t('lines.ownerSearch')}
+            emptyLabel={t('lines.ownerNoMatch')}
+          />
+          <button type="button" className="btn btn-sm" disabled={!bulkOwner || bulkBusy} onClick={() => void assignUnowned()} data-testid="lines-bulk-owner-apply">
+            {bulkBusy ? t('lines.bulkOwnerSaving') : t('lines.bulkOwnerApply', { count: unowned.length })}
+          </button>
+        </div>
+      )}
+      {numbers.length > 0 && (
+        <div className="gr-numbers-toolbar">
+          <input
+            type="search"
+            className="input gr-numbers-search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && query) {
+                e.preventDefault();
+                setQuery('');
+              }
+            }}
+            placeholder={t('numbers.searchPlaceholder')}
+            aria-label={t('numbers.searchLabel')}
+            data-testid="numbers-search"
+          />
+          {owners.length > 0 && (
+            <MenuSelect
+              testId="lines-owner-filter"
+              label={t('lines.filterOwner')}
+              value={ownerFilter}
+              onChange={setOwnerFilter}
+              options={[{ value: '', label: t('lines.allOwners') }, ...owners.map((p) => ({ value: p.id, label: p.name || p.email }))]}
+            />
+          )}
+          {/* En el teléfono la cabecera no se ve: el orden se elige acá. */}
+          <span className="gr-numbers-sort-mobile">
+            <MenuSelect
+              testId="numbers-sort-mobile"
+              label={t('numbers.sortLabel')}
+              value={sort ? `${sort.key}:${sort.dir}` : ''}
+              onChange={(v) => {
+                const [key, dir] = v.split(':') as [SortKey, 'asc' | 'desc'];
+                setSort(v ? { key, dir } : null);
+              }}
+              options={[
+                { value: '', label: t('numbers.sortDefault') },
+                ...SORT_KEYS.map((k) => ({ value: `${k}:${k === 'last' || k === 'chats' ? 'desc' : 'asc'}`, label: t(`numbers.sortCol.${k}`) })),
+              ]}
+            />
+          </span>
+        </div>
       )}
       {numbers.length === 0 ? (
         <p className="ui-help">{t('numbers.empty')}</p>
+      ) : sections.count === 0 ? (
+        <p className="ui-help" data-testid="numbers-no-match">
+          {t('numbers.noMatch')}
+        </p>
       ) : (
-        // Una tabla: cada línea es un <tbody> con su fila de datos y, debajo, la de acciones. En el teléfono las
-        // filas se apilan como tarjetas (styles/groups.css), sin scroll lateral.
-        <div className="table-wrap table-stack">
-          <table className="table gr-numbers-table" data-testid="numbers-table">
+        // Una tabla que scrollea en su caja con la cabecera fija. Cada línea es un <tbody>: su fila de una sola línea
+        // y, al abrirla, el detalle debajo (estado, avisos, historial y acciones). En el teléfono cada fila es un
+        // renglón compacto (styles/groups.css), sin scroll lateral.
+        <div className="table-wrap gr-grid-wrap gr-numbers-wrap" data-testid="numbers-table-wrap">
+          <table className="table gr-grid gr-numbers-table" data-testid="numbers-table" ref={tableRef}>
             <thead>
               <tr>
-                <th scope="col">{t('numbers.colLine')}</th>
-                <th scope="col">{t('lines.owner')}</th>
-                <th scope="col">{t('numbers.colStatus')}</th>
-                <th scope="col">{t('numbers.colLastMessage')}</th>
-                <th scope="col" className="num">
-                  {t('numbers.colOpenChats')}
+                {(['name', 'number', 'owner', 'status', 'last', 'chats'] as const).map((k) => {
+                  const on = sort?.key === k ? sort.dir : null;
+                  const label = k === 'name' ? t('numbers.colLine') : k === 'number' ? t('numbers.colNumber') : k === 'owner' ? t('lines.owner') : k === 'status' ? t('numbers.colStatus') : k === 'last' ? t('numbers.colLastMessage') : t('numbers.colOpenChats');
+                  return (
+                    <th key={k} scope="col" className={`gr-numbers-col-${k}${k === 'chats' ? ' num' : ''}`} aria-sort={on === 'asc' ? 'ascending' : on === 'desc' ? 'descending' : undefined}>
+                      <button type="button" className="gr-gt-sort" onClick={() => toggleSort(k)} title={t('numbers.sortBy', { col: label })} data-testid={`numbers-sort-${k}`}>
+                        {label}
+                        <span className="gr-gt-arrow" aria-hidden="true">
+                          {on === 'asc' ? '↑' : on === 'desc' ? '↓' : ''}
+                        </span>
+                      </button>
+                    </th>
+                  );
+                })}
+                <th scope="col" className="gr-numbers-col-open">
+                  <span className="sr-only">{t('numbers.detail')}</span>
                 </th>
               </tr>
             </thead>
@@ -252,202 +466,299 @@ export default function NumbersSettings({
                 {section.name && (
                   <tbody className="gr-number-grouphead" data-testid="numbers-group-head">
                     <tr>
-                      <td colSpan={5}>{section.name}</td>
+                      <td colSpan={7}>{section.name}</td>
                     </tr>
                   </tbody>
                 )}
-                {section.lines.map((n) => (
-              <tbody key={n.id} className="gr-number" data-number-id={n.id}>
-                <tr className="gr-number-row">
-                  <th scope="row" className="gr-number-line">
-                    <div className="gr-number-main">
-                      <strong className="gr-number-name" data-testid="line-name">
-                        <LineDot color={n.color} />
-                        {lineLabel(n).name || lineWords.unnamed}
-                      </strong>
-                      <span className="ui-help">
-                        {t(`providers.${n.provider}.name`)} {n.phone ? `· +${n.phone}` : ''}
-                      </span>
-                      {n.visibility === 'restricted' && (
-                        <span className="ui-help" data-testid="line-restricted-tag">
-                          {t('lines.restrictedTag')}
-                        </span>
-                      )}
-                      {/* Grupo de la línea: lo cambia un admin acá mismo (los grupos se arman más abajo). */}
-                      {isAdmin && groups.length > 0 && (
-                        <MenuSelect
-                          className={`gr-line-group-select${n.groupId ? '' : ' is-none'}`}
-                          testId="line-group-select"
-                          label={t('lineGroups.groupOf', { name: lineText(n) })}
-                          value={n.groupId ?? ''}
-                          onChange={(v) => void setGroup(n, v)}
-                          options={groupOptions}
-                        />
-                      )}
-                      {n.lastError && <span className="ui-error">{errText(n.lastError)}</span>}
-                      {n.archiveSyncBroken && n.provider !== 'sample' && (
-                        <span className="ui-error" role="status" data-testid="line-archive-broken">
-                          {t('wa.archiveBroken')}
-                        </span>
-                      )}
-                      {/* Qué historial trae cada tipo de conexión, sin prometer lo que el proveedor no da. */}
-                      {(n.provider === 'cloud' || n.provider === 'waha') && (
-                        <span className="ui-help gr-number-note" data-testid="line-history-note">
-                          {t(n.provider === 'cloud' ? 'wa.historyNoneCloud' : 'wa.historyNoneWaha')}
-                        </span>
-                      )}
-                      {(n.provider === 'managed' || n.provider === 'evolution') && (
-                        <span className="ui-help gr-number-note" data-testid="line-history-note">
-                          {t('wa.historyLinked')}
-                        </span>
-                      )}
-                      {/* Línea recién vinculada: cuántos mensajes masivos por día sugerimos mientras se calienta. */}
-                      {(() => {
-                        const w = mounted && n.status === 'connected' ? lineWarmup(n) : null;
-                        return w ? (
-                          <span className="ui-help gr-number-note gr-number-warmup" data-testid="line-warmup-note">
-                            {t('numbers.warmup', { n: w.perDay, date: shortDate(w.endsAt) })}
-                          </span>
-                        ) : null;
-                      })()}
-                    </div>
-                  </th>
-                  <td className="gr-number-cell gr-number-owner" data-label={t('lines.owner')} data-testid="line-owner-cell">
-                    {isAdmin ? (
-                      <PersonPicker
-                        testId="line-owner"
-                        label={t('lines.ownerOf', { name: lineText(n) })}
-                        value={n.ownerId ?? ''}
-                        people={people}
-                        onChange={(v) => void setOwner(n, v)}
-                        noneLabel={t('lines.noOwner')}
-                        searchLabel={t('lines.ownerSearch')}
-                        emptyLabel={t('lines.ownerNoMatch')}
-                        help={t('lines.ownerHelp')}
-                        busy={ownerBusy === n.id}
-                      />
-                    ) : (
-                      <span className={n.ownerName ? undefined : 'ui-help'} data-testid="line-owner-name">
-                        {n.ownerId && n.ownerId === me ? t('lines.ownerYou') : n.ownerName || t('lines.noOwner')}
-                      </span>
-                    )}
-                  </td>
-                  <td className="gr-number-cell" data-label={t('numbers.colStatus')} data-testid="line-status">
-                    <span className="gr-number-status">
-                      {n.provider === 'sample' ? (
-                        <span className="badge">{t('sample.badge')}</span>
-                      ) : (
-                        <span className={`badge ${n.status === 'connected' ? 'badge-ok' : n.status === 'error' ? 'badge-bad' : 'badge-warn'}`}>{t(`numberStatus.${n.status}`)}</span>
-                      )}
-                      {n.provider !== 'sample' && n.statusSince && (
-                        <span className="ui-help gr-number-since" data-testid="line-status-since" title={longDate(n.statusSince)}>
-                          {since(n.statusSince)}
-                        </span>
-                      )}
-                    </span>
-                  </td>
-                  <td className="gr-number-cell" data-label={t('numbers.colLastMessage')} data-testid="line-last-message">
-                    {n.stats?.lastMessageAt ? (
-                      <time dateTime={n.stats.lastMessageAt} title={longDate(n.stats.lastMessageAt)}>
-                        {ago(n.stats.lastMessageAt)}
-                      </time>
-                    ) : (
-                      <span className="ui-help">{t('numbers.noMessages')}</span>
-                    )}
-                  </td>
-                  <td className="gr-number-cell num" data-label={t('numbers.colOpenChats')} data-testid="line-open-chats">
-                    {n.stats?.openChats ?? 0}
-                  </td>
-                </tr>
-                {n.canManage && (
-                  <tr className="gr-number-actions-row">
-                    <td colSpan={5} className="table-stack-actions">
-                      <div className="gr-number-actions">
-                        <MenuSelect
-                          className="gr-line-color-select"
-                          testId="line-color-select"
-                          label={t('numbers.color')}
-                          value={n.color}
-                          onChange={(v) => void setColor(n, v)}
-                          options={colorOptions}
-                        />
-                        {/* Un admin de Lines en una línea ajena (sin control completo): color, traer grupos y nombre. El QR,
-                            conectar, desconectar, importar, con quién se comparte, servidor y borrar son del dueño o de un
-                            admin del workspace (el servidor responde 403). */}
-                        {n.fullControl && (
-                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAccessFor(n)} data-testid="line-access-btn">
-                            {t('lines.access')}
-                          </button>
-                        )}
-                        {!n.fullControl ? (
-                          <>
-                            {n.caps.groups && n.status === 'connected' && (
-                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void act(n, 'sync')} data-testid="line-sync-btn">
-                                {t('numbers.sync')}
-                              </button>
+                {section.lines.map((n) => {
+                  const open = openId === n.id;
+                  const warnings = [n.lastError ? errText(n.lastError) : '', n.archiveSyncBroken && n.provider !== 'sample' ? t('wa.archiveBroken') : '', n.deliveryDelay ? t('wa.lineDelayedHere') : ''].filter(Boolean);
+                  const tone = statusTone(n);
+                  const tabbable = tabId === n.id;
+                  return (
+                    <tbody key={n.id} className={`gr-number${open ? ' is-open' : ''}`} data-number-id={n.id}>
+                      <tr
+                        className="gr-number-row"
+                        data-row-id={n.id}
+                        data-testid="line-row"
+                        tabIndex={tabbable ? 0 : -1}
+                        aria-expanded={open}
+                        aria-controls={open ? `line-detail-${n.id}` : undefined}
+                        onFocus={(e) => e.target === e.currentTarget && setFocusId(n.id)}
+                        onClick={(e) => onRowClick(e, n)}
+                        onKeyDown={(e) => onRowKey(e, n)}
+                      >
+                        <th scope="row" className="gr-number-line">
+                          <div className="gr-number-main">
+                            {renamingId === n.id ? (
+                              <RenameField name={n.name} label={t('numbers.nameOf', { name: n.name })} hint={t('numbers.renameHint')} onDone={(v, refocus) => void saveName(n, v, refocus)} />
+                            ) : (
+                              <>
+                                <strong className="gr-number-name" data-testid="line-name" title={n.name}>
+                                  <LineDot color={n.color} />
+                                  <span className="gr-number-name-text">{lineLabel(n).name || lineWords.unnamed}</span>
+                                </strong>
+                                {canRename(n) && (
+                                  <button type="button" className="gr-number-iconbtn gr-number-rename" onClick={() => setRenamingId(n.id)} aria-label={t('numbers.renameOf', { name: n.name })} title={t('numbers.renameOf', { name: n.name })} data-testid="line-rename-btn">
+                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                      <path d="M10.5 2.5l3 3L6 13H3v-3z" />
+                                    </svg>
+                                  </button>
+                                )}
+                              </>
                             )}
-                            {n.provider !== 'sample' && (
-                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(n)} data-testid="line-edit-btn">
-                                {t('numbers.rename')}
-                              </button>
-                            )}
-                            <span className="ui-help gr-number-note" data-testid="line-owner-only-note">
-                              {t('numbers.ownerOnlyControls')}
-                            </span>
-                          </>
-                        ) : n.provider === 'sample' ? (
-                          <button type="button" className="btn btn-ghost btn-sm gr-danger" onClick={() => setRemoving(n)}>
-                            {t('sample.clear')}
-                          </button>
-                        ) : (
-                          <>
-                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConnecting(n)} data-testid="line-connect-btn">
-                              {n.status === 'connected' ? t('numbers.status') : n.status === 'disconnected' || n.status === 'error' ? t('numbers.reconnect') : t('numbers.connect')}
-                            </button>
-                            {n.caps.groups && n.status === 'connected' && (
-                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void act(n, 'sync')} data-testid="line-sync-btn">
-                                {t('numbers.sync')}
-                              </button>
-                            )}
-                            {(n.provider === 'managed' || n.provider === 'evolution') && n.status === 'connected' && (
-                              <span className="gr-reimport" title={t('wa.reimportHelp')}>
-                                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void reimport(n)}>
-                                  {t('wa.reimport')}
-                                </button>
-                                <span className="gr-reimport-label" aria-hidden="true">
-                                  {t('wa.perChat')}
-                                </span>
-                                <MenuSelect
-                                  label={t('wa.perChat')}
-                                  value={String(perChat)}
-                                  onChange={(v) => setPerChat(Number(v))}
-                                  options={[0, 20, 50, 100, 200].map((v) => ({ value: String(v), label: v === 0 ? t('wa.perChatAll') : String(v) }))}
-                                />
+                            {n.visibility === 'restricted' && (
+                              <span className="gr-number-lock" role="img" aria-label={t('lines.restrictedTag')} title={t('lines.restrictedTag')} data-testid="line-restricted-tag">
+                                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+                                  <rect x="3" y="7" width="10" height="7" rx="1" />
+                                  <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+                                </svg>
                               </span>
                             )}
-                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(n)} data-testid="line-edit-btn">
-                              {t('numbers.edit')}
-                            </button>
-                            {n.status === 'connected' && (
-                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDisconnecting(n)} data-testid="line-disconnect-btn">
-                                {t('numbers.disconnect')}
-                              </button>
-                            )}
-                            <button type="button" className="btn btn-ghost btn-sm gr-danger" onClick={() => setRemoving(n)} data-testid="line-delete-btn">
-                              {t('common.delete')}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-                ))}
+                          </div>
+                        </th>
+                        <td className="gr-number-cell gr-number-phone" data-testid="line-phone">
+                          {n.phone ? (
+                            <span className="gr-number-phone-text">+{n.phone}</span>
+                          ) : (
+                            <span className="ui-help" title={t('numbers.noPhone')}>
+                              <span aria-hidden="true">—</span>
+                              <span className="sr-only">{t('numbers.noPhone')}</span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="gr-number-cell gr-number-owner" data-testid="line-owner-cell">
+                          {isAdmin ? (
+                            <PersonPicker
+                              testId="line-owner"
+                              label={t('lines.ownerOf', { name: lineText(n) })}
+                              value={n.ownerId ?? ''}
+                              people={people}
+                              onChange={(v) => void setOwner(n, v)}
+                              noneLabel={t('lines.noOwner')}
+                              searchLabel={t('lines.ownerSearch')}
+                              emptyLabel={t('lines.ownerNoMatch')}
+                              help={t('lines.ownerHelp')}
+                              busy={ownerBusy === n.id}
+                            />
+                          ) : (
+                            <span className={n.ownerName ? 'gr-number-owner-text' : 'ui-help gr-number-owner-text'} data-testid="line-owner-name">
+                              {ownerText(n)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="gr-number-cell gr-number-status-cell" data-testid="line-status">
+                          <span className="gr-status" data-tone={tone} title={n.provider !== 'sample' && n.statusSince ? `${since(n.statusSince)}${longDate(n.statusSince) ? ` · ${longDate(n.statusSince)}` : ''}` : undefined}>
+                            <span className="gr-status-mark" aria-hidden="true" />
+                            <span>{statusText(n)}</span>
+                          </span>
+                          {warnings.length > 0 && (
+                            <span className="gr-number-warn" data-tone={n.lastError ? 'bad' : 'warn'} role="img" aria-label={t('numbers.warningLabel', { text: warnings.join(' ') })} title={warnings.join('\n')} data-testid="line-warning">
+                              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M8 2.5 14 13H2z" />
+                                <path d="M8 6.5v3M8 11.5v.01" />
+                              </svg>
+                            </span>
+                          )}
+                        </td>
+                        <td className="gr-number-cell gr-number-last" data-testid="line-last-message">
+                          {n.stats?.lastMessageAt ? (
+                            <time dateTime={n.stats.lastMessageAt} title={longDate(n.stats.lastMessageAt)}>
+                              {ago(n.stats.lastMessageAt)}
+                            </time>
+                          ) : (
+                            // Una raya en vez de repetir "Sin mensajes" en cada fila: el texto queda en el título y para lectores.
+                            <span className="ui-help" title={t('numbers.noMessages')}>
+                              <span aria-hidden="true">—</span>
+                              <span className="sr-only">{t('numbers.noMessages')}</span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="gr-number-cell gr-number-chats num" data-testid="line-open-chats">
+                          {n.stats?.openChats ?? 0}
+                        </td>
+                        <td className="gr-number-open">
+                          <button type="button" className="gr-number-iconbtn gr-number-chevron" tabIndex={-1} data-row-toggle="" aria-expanded={open} aria-label={t('numbers.openDetail', { name: n.name })} data-testid="line-open">
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M4.5 6.5 8 10l3.5-3.5" />
+                            </svg>
+                          </button>
+                        </td>
+                      </tr>
+                      {open && (
+                        <tr className="gr-number-detail-row">
+                          <td
+                            colSpan={7}
+                            id={`line-detail-${n.id}`}
+                            onKeyDown={(e) => {
+                              // Esc dentro del detalle lo cierra y vuelve a la fila (si un menú abierto no lo usó antes).
+                              if (e.key !== 'Escape' || e.defaultPrevented || !e.currentTarget.contains(e.target as Node)) return;
+                              e.preventDefault();
+                              setOpenId(null);
+                              focusRow(n.id);
+                            }}
+                          >
+                            <div className="gr-number-detail" data-testid="line-detail">
+                              <dl className="gr-number-facts">
+                                <div>
+                                  <dt>{t('numbers.colStatus')}</dt>
+                                  <dd data-testid="line-status-detail">
+                                    {statusText(n)}
+                                    {n.provider !== 'sample' && n.statusSince && (
+                                      <>
+                                        {' '}
+                                        <span data-testid="line-status-since" title={longDate(n.statusSince)}>
+                                          {since(n.statusSince)}
+                                        </span>
+                                      </>
+                                    )}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt>{t('numbers.provider')}</dt>
+                                  <dd>
+                                    {t(`providers.${n.provider}.name`)}
+                                    {n.phone ? ` · +${n.phone}` : ''}
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt>{t('numbers.colLastMessage')}</dt>
+                                  <dd>{n.stats?.lastMessageAt ? ago(n.stats.lastMessageAt) : t('numbers.noMessages')}</dd>
+                                </div>
+                                <div>
+                                  <dt>{t('numbers.colOpenChats')}</dt>
+                                  <dd>{n.stats?.openChats ?? 0}</dd>
+                                </div>
+                                {isAdmin && groups.length > 0 && (
+                                  <div>
+                                    <dt>{t('numbers.detailGroup')}</dt>
+                                    <dd>
+                                      <MenuSelect
+                                        className={`gr-line-group-select${n.groupId ? '' : ' is-none'}`}
+                                        testId="line-group-select"
+                                        label={t('lineGroups.groupOf', { name: lineText(n) })}
+                                        value={n.groupId ?? ''}
+                                        onChange={(v) => void setGroup(n, v)}
+                                        options={groupOptions}
+                                      />
+                                    </dd>
+                                  </div>
+                                )}
+                                {n.canManage && (
+                                  <div>
+                                    <dt>{t('numbers.color')}</dt>
+                                    <dd>
+                                      <MenuSelect className="gr-line-color-select" testId="line-color-select" label={t('numbers.color')} value={n.color} onChange={(v) => void setColor(n, v)} options={colorOptions} />
+                                    </dd>
+                                  </div>
+                                )}
+                              </dl>
+                              {n.lastError && <p className="ui-error">{errText(n.lastError)}</p>}
+                              {n.archiveSyncBroken && n.provider !== 'sample' && (
+                                <p className="gr-banner is-warn" role="status" data-testid="line-archive-broken">
+                                  {t('wa.archiveBroken')}
+                                </p>
+                              )}
+                              {n.deliveryDelay && (
+                                <p className="gr-banner is-warn" role="status" data-testid="line-delivery-delayed">
+                                  {t('wa.lineDelayedHere')}
+                                </p>
+                              )}
+                              {/* Línea recién vinculada: cuántos mensajes masivos por día sugerimos mientras se calienta. */}
+                              {(() => {
+                                const w = mounted && n.status === 'connected' ? lineWarmup(n) : null;
+                                return w ? (
+                                  <p className="ui-help" data-testid="line-warmup-note">
+                                    {t('numbers.warmup', { n: w.perDay, date: shortDate(w.endsAt) })}
+                                  </p>
+                                ) : null;
+                              })()}
+                              {/* Qué historial trae cada tipo de conexión, sin prometer lo que el proveedor no da. */}
+                              {n.provider !== 'sample' && n.provider !== 'fake' && (
+                                <p className="ui-help" data-testid="line-history-note">
+                                  {t(n.provider === 'cloud' ? 'wa.historyNoneCloud' : n.provider === 'waha' ? 'wa.historyNoneWaha' : 'wa.historyLinked')}
+                                </p>
+                              )}
+                              {n.canManage && (
+                                <div className="gr-number-actions">
+                                  {/* Un admin de Lines en una línea ajena (sin control completo): color, traer grupos y nombre. El QR,
+                                      conectar, desconectar, importar, con quién se comparte, servidor y borrar son del dueño o de un
+                                      admin del workspace (el servidor responde 403). */}
+                                  {n.fullControl && n.provider !== 'sample' && (
+                                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConnecting(n)} data-testid="line-connect-btn">
+                                      {n.status === 'connected' ? t('numbers.status') : n.status === 'disconnected' || n.status === 'error' ? t('numbers.reconnect') : t('numbers.connect')}
+                                    </button>
+                                  )}
+                                  {n.caps.groups && n.status === 'connected' && n.provider !== 'sample' && (
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => void act(n, 'sync')} data-testid="line-sync-btn">
+                                      {t('numbers.sync')}
+                                    </button>
+                                  )}
+                                  {n.fullControl && (n.provider === 'managed' || n.provider === 'evolution') && n.status === 'connected' && (
+                                    <span className="gr-reimport" title={t('wa.reimportHelp')}>
+                                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => void reimport(n)}>
+                                        {t('wa.reimport')}
+                                      </button>
+                                      <span className="gr-reimport-label" aria-hidden="true">
+                                        {t('wa.perChat')}
+                                      </span>
+                                      <MenuSelect
+                                        label={t('wa.perChat')}
+                                        value={String(perChat)}
+                                        onChange={(v) => setPerChat(Number(v))}
+                                        options={[0, 20, 50, 100, 200].map((v) => ({ value: String(v), label: v === 0 ? t('wa.perChatAll') : String(v) }))}
+                                      />
+                                    </span>
+                                  )}
+                                  {canRename(n) && (
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRenamingId(n.id)} data-testid="line-rename-detail">
+                                      {t('numbers.rename')}
+                                    </button>
+                                  )}
+                                  {n.fullControl && (
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAccessFor(n)} data-testid="line-access-btn">
+                                      {t('lines.access')}
+                                    </button>
+                                  )}
+                                  {n.fullControl && n.provider !== 'sample' && (
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(n)} data-testid="line-edit-btn">
+                                      {t('numbers.edit')}
+                                    </button>
+                                  )}
+                                  {n.fullControl && n.provider !== 'sample' && n.status === 'connected' && (
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDisconnecting(n)} data-testid="line-disconnect-btn">
+                                      {t('numbers.disconnect')}
+                                    </button>
+                                  )}
+                                  {n.fullControl && (
+                                    <button type="button" className="btn btn-ghost btn-sm gr-danger" onClick={() => setRemoving(n)} data-testid="line-delete-btn">
+                                      {n.provider === 'sample' ? t('sample.clear') : t('common.delete')}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                              {n.canManage && !n.fullControl && (
+                                <p className="ui-help" data-testid="line-owner-only-note">
+                                  {t('numbers.ownerOnlyControls')}
+                                </p>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  );
+                })}
               </Fragment>
             ))}
           </table>
         </div>
+      )}
+      {/* Qué historial trae vincular: una vez para toda la tabla (el detalle de cada línea dice el de su conexión). */}
+      {numbers.some((n) => n.provider === 'managed' || n.provider === 'evolution') && (
+        <p className="ui-help gr-numbers-foot" data-testid="numbers-history-note">
+          {t('numbers.historyOnce')}
+        </p>
       )}
 
       {isAdmin && (
@@ -483,7 +794,8 @@ export default function NumbersSettings({
         }}
       />
       <LineAccess
-        isOwner={Boolean(accessFor?.ownerId) && accessFor?.ownerId === me}
+        // "Solo un admin la pasa a otra persona" es para un member dueño; un admin dueño ve la nota común (con su nombre).
+        isOwner={!isAdmin && Boolean(accessFor?.ownerId) && accessFor?.ownerId === me}
         groupName={groups.find((g) => g.id === accessFor?.groupId)?.name ?? ''}
         number={accessFor}
         people={people}
@@ -537,6 +849,46 @@ export default function NumbersSettings({
       />
       {toast}
     </div>
+  );
+}
+
+/** El nombre de la línea como campo, en su fila: Enter o salir del campo guarda, Esc cancela. */
+function RenameField({ name, label, hint, onDone }: { name: string; label: string; hint: string; onDone: (name: string | null, refocus: boolean) => void }) {
+  const [value, setValue] = useState(name);
+  const ref = useRef<HTMLInputElement>(null);
+  const done = useRef(false);
+  useEffect(() => {
+    ref.current?.focus();
+    ref.current?.select();
+  }, []);
+  const finish = (next: string | null, refocus: boolean) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(next, refocus);
+  };
+  return (
+    <input
+      ref={ref}
+      className="input gr-number-rename-input"
+      value={value}
+      maxLength={80}
+      aria-label={label}
+      title={hint}
+      data-testid="line-name-input"
+      onChange={(e) => setValue(e.target.value)}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          finish(value.trim() || null, true);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          finish(null, true);
+        }
+      }}
+      onBlur={() => finish(value.trim() || null, false)}
+    />
   );
 }
 
@@ -847,6 +1199,14 @@ function ConnectModal({
               </button>
             )}
             {managed && <p className="ui-help gr-qr-note">{t('numbers.managedTips')}</p>}
+            {number && (
+              <PairByPhone
+                request={async (phone) => {
+                  const r = await api<{ code: string }>(`/api/groups/numbers/${number.id}/connect`, { body: { action: 'pair', phone } });
+                  return r.data ? { code: r.data.code } : { error: r.error ?? 'generic' };
+                }}
+              />
+            )}
           </div>
         ) : state.status === 'disconnected' || state.status === 'error' ? (
           <div className="ui-fields">

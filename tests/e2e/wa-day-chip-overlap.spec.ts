@@ -3,6 +3,7 @@ import path from 'path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { waLinkIp } from './helpers/wa-link';
+import { switchLook } from './helpers/look';
 
 /**
  * La fecha fija de arriba ("Hoy", "Ayer", una fecha) no se monta sobre la hora de un mensaje al desplazar en el
@@ -93,12 +94,14 @@ async function settled(page: Page) {
 type Overlap = { day: string; time: string; stuck: boolean; scrolling: boolean };
 
 /**
- * Lleva la conversación a `top` (px desde arriba), avisa el scroll como lo hace el navegador y devuelve los cruces
+ * Lleva la conversación a `top` (px desde arriba) como con la rueda, avisa el scroll como lo hace el navegador y devuelve los cruces
  * entre una fecha que se ve y una hora. `rest`: espera a que termine el desplazamiento (la fecha pegada se esconde).
  */
 async function overlapsAt(page: Page, top: number, rest: boolean): Promise<Overlap[]> {
   await page.evaluate((y) => {
     const el = document.querySelector<HTMLElement>('.wa-messages')!;
+    // La rueda antes del scroll: la fecha pegada se ve solo cuando desplaza la persona (components/groups/wa/stuck-days.ts).
+    el.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
     el.scrollTop = y;
     el.dispatchEvent(new Event('scroll'));
   }, top);
@@ -214,7 +217,7 @@ for (const app of ['lines', 'inbox'] as const) {
     const errors = watchErrors(page);
     try {
       for (const v of VIEWS) {
-        expect((await request.put('/api/profile/look', { data: { look: v.look } })).ok()).toBe(true);
+        await switchLook(page, v.look, request);
         expect((await request.put('/api/chat-style', { data: { style: v.style } })).ok()).toBe(true);
         await page.setViewportSize({ width: v.width, height: v.width < 500 ? 760 : 800 });
         await page.context().addCookies([{ name: 'zs_theme', value: v.theme, url: baseURL! }]);

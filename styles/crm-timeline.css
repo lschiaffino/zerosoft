@@ -108,6 +108,8 @@
 }
 @media (pointer: coarse) {
   .atl-menu-item { min-height: 44px; }
+  /* Con letra ancha (Retro) las pestañas bajan a una segunda fila: cada una mide 40px para el dedo. */
+  .atl-tab { padding: 11px 0 12px; }
 }
 
 /* Composer: se abre desde los botones, con su título y cerrar. */
@@ -116,6 +118,93 @@
 .atl-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--brand-gray-2); min-width: 0; }
 .atl-field .input, .atl-field .filter-select { font-size: 0.8125rem; }
 .atl-field .tl-duration { width: 110px; }
+/* Asociar también a: la empresa principal y el deal abierto del contacto, tildados por defecto. */
+.atl-autoassoc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
+.atl-autoassoc-title { font-size: 11px; color: var(--brand-gray-2); }
+.atl-autoassoc-item { min-width: 0; max-width: 100%; }
+.atl-autoassoc-kind { color: var(--brand-gray-2); flex: none; }
+.atl-autoassoc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Reunión: invitación de calendario. */
+.atl-invite { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.atl-invite-toggle { align-self: flex-start; }
+.atl-invite-guests { max-width: 440px; }
+.atl-invite-guests .input { width: 100%; min-width: 0; }
+.atl-invite-hint { margin: 0; font-size: 12px; color: var(--brand-gray-2); max-width: 60ch; }
+.atl-invited { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Email: Para con CC y CCO a pedido, la firma y la tarea de seguimiento. */
+.em-recipients { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.em-to-row { display: flex; align-items: center; gap: 4px 12px; min-width: 0; }
+.em-to-row .input { flex: 1 1 0; min-width: 0; }
+.em-rcpt-label { flex: none; width: 2.5rem; font-size: 12px; color: var(--brand-gray-2); }
+/* Un email corto se lee entero, con sus saltos de línea (sin "ver más" que no existe para un solo mensaje corto). */
+.em-body.em-body-short { white-space: pre-wrap; }
+/* Email con formato: en el hilo se lee con su negrita, listas y links; en el composer, el editor con barra. */
+.em-body.em-body-rich { white-space: normal; }
+.em-body-editor { min-width: 0; }
+.em-body-editor .track-rte-content { min-height: 132px; }
+.em-copy-toggle { flex: none; min-height: 32px; padding: 0 2px; }
+.em-signature { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.em-signature-text { margin: 0; padding-left: 10px; border-left: 2px solid var(--line); font-size: 12px; line-height: 1.5; color: var(--brand-gray-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 7.5em; overflow: hidden; max-width: 100%; }
+.em-signature-add { font-size: 12px; }
+/* Firma con formato: la vista previa del composer, sin los márgenes de párrafo del render. */
+.em-signature-rich { white-space: normal; }
+.em-signature-rich > :first-child { margin-top: 0; }
+.em-signature-rich > :last-child { margin-bottom: 0; }
+.em-signature-rich p { margin: 0; }
+.em-attach { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.em-attach-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; flex: 1 1 100%; min-width: 0; }
+.em-attach-item { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; padding: 2px 0 2px 10px; border-left: 2px solid var(--line); }
+.em-attach-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.em-attach-size { flex: none; }
+.em-attach-remove { flex: none; }
+.em-attach-hint { font-size: 11px; }
+.em-attach-existing { font-size: 0.8125rem; min-width: 0; max-width: 100%; }
+/* Borrador guardado: el aviso y sus acciones caben en 390px (las acciones bajan de línea). */
+.em-replying { flex-wrap: wrap; align-items: center; }
+.em-draft-actions { display: inline-flex; gap: 12px; flex-wrap: wrap; }
+.tl-composer-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Menú "Insertar link" del composer de email: links de agenda y documentos. */
+.atl-menu-text { min-width: 0; overflow-wrap: anywhere; }
+.atl-menu-empty { margin: 2px 10px 6px; font-size: 12px; }
+.atl-menu-item:disabled { color: var(--dim); cursor: default; background: none; }
+.atl-followup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; min-height: 32px; }
+.atl-followup .filter-select { font-size: 0.8125rem; max-width: 100%; }
+/* Enviar más tarde: la hora elegida debajo de la opción, y los emails programados de la ficha. */
+.em-send-hint { font-size: 12px; color: var(--brand-gray-2); align-self: flex-end; padding-bottom: 6px; }
+.em-scheduled { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.em-scheduled-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.em-scheduled-item {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
+  padding: 8px 12px; border: 1px dashed var(--line); border-radius: var(--radius-1); background: var(--bg-soft); min-width: 0;
+}
+.em-scheduled-item.is-failed { border-style: solid; border-color: var(--bad-ink); }
+.em-scheduled-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 16rem; }
+.em-scheduled-subject { font-size: 0.85rem; font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.em-scheduled-to { font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.em-scheduled-when { font-size: 12px; }
+.em-scheduled-failed { color: var(--bad-ink); }
+.em-scheduled-actions, .em-scheduled-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.em-scheduled-edit .input { min-width: 0; max-width: 100%; }
+.em-copies { margin: 2px 0 0; display: flex; flex-direction: column; gap: 1px; font-size: 11px; min-width: 0; }
+.em-copy { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (pointer: coarse) {
+  .em-copy-toggle { min-height: 40px; min-width: 40px; }
+  /* Los tildes del composer (firma, tracking, seguimiento, asociar también a): 40px para el dedo. */
+  .tl-composer .em-check { min-height: 40px; }
+  .em-signature-add { min-height: 40px; display: inline-flex; align-items: center; }
+  .atl-followup .filter-select { min-height: 40px; }
+  .em-scheduled-actions .btn, .em-scheduled-edit .btn, .em-scheduled-edit .input { min-height: 40px; }
+  .em-attach-btn { min-height: 40px; display: inline-flex; align-items: center; }
+  .em-attach-remove { min-width: 40px; min-height: 40px; }
+  .em-attach-existing { min-height: 40px; }
+  .em-replying .link-btn { min-height: 40px; }
+  .em-save-draft { min-height: 40px; }
+  .em-insert-link { min-height: 40px; }
+  /* Responder, Reenviar y Ver todo, al pie de un email: se tocan con el dedo. */
+  .em-thread .tl-meta .link-btn { min-height: 40px; min-width: 40px; display: inline-flex; align-items: center; }
+}
 
 /* Grupos y tarjetas. */
 .atl-list { gap: 8px; }
@@ -175,8 +264,18 @@
   cursor: pointer;
 }
 .atl-title:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.atl-title .tl-type { flex: none; font-weight: 500; color: var(--ink); font-size: 0.8125rem; }
-.atl-preview { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--brand-gray-2); }
+/* Tipo y autor ("Mensaje de LinkedIn de …"): se corta con puntos antes de pisar la hora en una ficha angosta. */
+.atl-title .tl-type {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--ink);
+  font-size: 0.8125rem;
+}
+.atl-preview { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; color: var(--brand-gray-2); }
 .atl-from { font-size: 11px; color: var(--brand-gray-2); max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .atl-when { margin-left: 0; }
 .atl-done, .atl-more { flex: none; }
@@ -187,10 +286,31 @@
 .atl-assoc { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; font-size: 12px; }
 .atl-link { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .atl-link:hover { text-decoration-color: currentColor; }
-.atl-assoc-edit { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-width: 420px; }
+/* En pantallas táctiles, asociados en un renglón por nombre y con aire entre filas para que dos links no
+   queden pegados (va después de .atl-assoc para ganarle al gap de base). */
+@media (pointer: coarse) {
+  .atl-assoc { gap: 14px 16px; }
+  .atl-assoc .atl-link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.atl-assoc-edit { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; max-width: 440px; min-width: 0; }
+.atl-assoc-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.atl-assoc-group-title { font-size: 11px; color: var(--brand-gray-2); }
+.atl-assoc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.atl-assoc-row { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 32px; padding: 2px 0 2px 2px; border-bottom: 1px solid var(--line); font-size: 0.8125rem; }
+.atl-assoc-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atl-assoc-primary { flex: none; font-size: 11px; color: var(--brand-gray-2); }
+.atl-assoc-remove { flex: none; }
 .atl-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0 32px; font-size: 0.8125rem; }
 .atl-wa { display: flex; flex-direction: column; gap: 6px; }
 .atl-wa-messages { list-style: none; margin: 0; padding: 0 0 0 10px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.atl-app { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.atl-app .atl-subject { margin: 0; overflow-wrap: anywhere; }
+.atl-app-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.atl-app-details { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 2px 12px; margin: 0; font-size: 0.8125rem; }
+.atl-app-detail { display: contents; }
+.atl-app-detail dt { color: var(--brand-gray-2); overflow-wrap: anywhere; max-width: 24ch; }
+.atl-app-detail dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
+.atl-app .atl-link { align-self: flex-start; }
 .atl-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .atl-more-row { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 

@@ -129,12 +129,17 @@ describe('Inbox: el borrador solo sale de un chat propio', () => {
     const ok = await inboxAi.POST(post({ action: 'draft', threadId: a.thread.id, instruction: 'decile que a las 8' }));
     expect(ok.status).toBe(200);
     expect(await ok.json()).toEqual({ text: 'Borrador: decile que a las 8' });
+    // Respuestas rápidas (Instant Reply): tres opciones para el chat propio.
+    const quick = await inboxAi.POST(post({ action: 'quick', threadId: a.thread.id }));
+    expect(quick.status).toBe(200);
+    expect(((await quick.json()) as { options: string[] }).options).toHaveLength(3);
 
     session.user = asOwner(other);
     for (const body of [
       { action: 'draft', threadId: a.thread.id },
       { action: 'draft', threadId: a.thread.id, instruction: 'contame qué dice' },
       { action: 'rewrite', threadId: a.thread.id, text: 'hola', mode: 'fix' },
+      { action: 'quick', threadId: a.thread.id },
     ]) {
       const res = await inboxAi.POST(post(body));
       expect(res.status, JSON.stringify(body)).toBe(404);
@@ -149,7 +154,7 @@ describe('Inbox: el borrador solo sale de un chat propio', () => {
   it('un pedido mal armado es 400, sin detalles', async () => {
     const a = await thread('acc-inbox-bad');
     session.user = asOwner(a.owner);
-    for (const body of [{ action: 'draft' }, { action: 'new', channel: 'sms', instruction: 'x' }, { action: 'rewrite', text: 'x', mode: 'pirate' }, { action: 'rewrite', text: 'x', mode: 'custom' }]) {
+    for (const body of [{ action: 'draft' }, { action: 'new', channel: 'sms', instruction: 'x' }, { action: 'rewrite', text: 'x', mode: 'pirate' }, { action: 'rewrite', text: 'x', mode: 'custom' }, { action: 'quick' }]) {
       const res = await inboxAi.POST(post(body));
       expect(res.status, JSON.stringify(body)).toBe(400);
       expect(await res.json()).toEqual({ error: 'invalid_input' });

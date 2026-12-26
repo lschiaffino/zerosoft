@@ -9,6 +9,7 @@ import type { TocEntry } from '@/lib/docs-toc';
 import { Link } from '@/i18n/navigation';
 import DocsGlyph from './DocsGlyphs';
 import DocsPageIcon from './DocsPageIcon';
+import { pageLinkHref, subpageBlockTarget, subpageBlockTitle } from '@/lib/docs-page-links';
 
 export { renderTex, texFromContent } from '@/lib/docs-math';
 
@@ -201,6 +202,58 @@ export const BreadcrumbBlock = forwardRef<HTMLDivElement, CardProps & { trail: A
   },
 );
 BreadcrumbBlock.displayName = 'BreadcrumbBlock';
+
+/**
+ * Subpágina: una fila que abre una página hija (como la de Notion). El bloque guarda el link; el título
+ * y el ícono salen de la lista de subpáginas de la página cuando está (así siguen un cambio de nombre).
+ * Borrar el bloque no borra la subpágina: pasa a la lista de subpáginas del pie.
+ */
+export const SubpageBlock = forwardRef<
+  HTMLDivElement,
+  CardProps & { page?: { id: string; title: string; icon: string | null } | null; onOpen?: (id: string) => void }
+>(({ block, index, focused, onKeyDown, onFocus, page, onOpen }, ref) => {
+  const t = useTranslations('docs');
+  const setRef = useCardRef(ref);
+  const target = subpageBlockTarget(block);
+  const title = (page?.title ?? subpageBlockTitle(block)).trim() || t('untitled');
+  return (
+    <div
+      ref={setRef}
+      className={`docs-block docs-subpage-block${focused ? ' focused' : ''}`}
+      data-index={index}
+      data-testid="docs-subpage-block"
+      tabIndex={0}
+      role="group"
+      aria-label={t('editor.subpageBlock', { title })}
+      onKeyDown={(e) => {
+        // Enter abre la subpágina (en una tarjeta común crearía un párrafo debajo).
+        if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && e.target === e.currentTarget && target) {
+          e.preventDefault();
+          e.stopPropagation();
+          onOpen?.(target);
+          return;
+        }
+        onKeyDown(index, e);
+      }}
+      onFocus={(e) => {
+        if (e.target === e.currentTarget) onFocus(index);
+      }}
+    >
+      {target ? (
+        <Link href={pageLinkHref(target)} className="docs-subpage-link" tabIndex={-1} data-page={target}>
+          <DocsPageIcon icon={page?.icon ?? null} pageId={target} size={16} fallback />
+          <span>{title}</span>
+        </Link>
+      ) : (
+        // La página ya no se puede abrir desde acá (en la papelera o sin acceso): queda el nombre, sin link.
+        <span className="docs-subpage-link is-gone">
+          <span>{title}</span>
+        </span>
+      )}
+    </div>
+  );
+});
+SubpageBlock.displayName = 'SubpageBlock';
 
 /**
  * Botón (como los de Notion): inserta bloques debajo (escritos en Markdown en

@@ -36,6 +36,13 @@ interface Faq {
   a: string;
 }
 
+/** Guía opcional debajo de la herramienta: pasos concretos para la tarea que busca la gente. */
+interface Guide {
+  title: string;
+  intro?: string;
+  steps: { h: string; p: string }[];
+}
+
 export default async function ToolPage(props: { params: Promise<Params> }) {
   const { locale, slug } = await props.params;
   setRequestLocale(locale);
@@ -44,6 +51,7 @@ export default async function ToolPage(props: { params: Promise<Params> }) {
   const t = await getTranslations({ locale, namespace: 'tools' });
   const item = (k: string) => t(`items.${slug}.${k}`);
   const faq = t.raw(`items.${slug}.faq`) as Faq[];
+  const guide = t.has(`items.${slug}.guide`) ? (t.raw(`items.${slug}.guide`) as Guide) : null;
   const base = siteUrl();
   const url = `${base}/${locale}/tools/${slug}`;
   const kind = tool.ai ? 'ai' : tool.server ? 'server' : 'local';
@@ -100,6 +108,21 @@ export default async function ToolPage(props: { params: Promise<Params> }) {
       <section className="tool-body container">
         <ToolComponent slug={slug} />
       </section>
+
+      {guide && (
+        <section className="tool-guide container" data-testid="tool-guide">
+          <h2 className="tool-h2">{guide.title}</h2>
+          {guide.intro && <p className="tool-guide-intro">{guide.intro}</p>}
+          <ol className="tool-guide-steps">
+            {guide.steps.map((s) => (
+              <li key={s.h}>
+                <h3>{s.h}</h3>
+                <p>{s.p}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <section className="tool-cta container">
         <div className="tool-cta-inner">

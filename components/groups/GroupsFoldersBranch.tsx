@@ -8,6 +8,7 @@ import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useCollapsedBranch, useShellBranch } from '@/components/app/useShellBranch';
 import FolderRail from '@/components/ui/FolderRail';
+import { useHoverTip } from '@/components/ui/useHoverTip';
 import type { LineFolderDto } from '@/lib/groups-lines';
 import { menuPlace } from '@/lib/menu-place';
 import { canMoveFolder, childrenMap, depthOf, flattenTree, MAX_FOLDER_DEPTH } from '@/lib/inbox/folder-tree';
@@ -68,6 +69,9 @@ export default function GroupsFoldersBranch() {
   const [moving, setMoving] = useState<FolderDto | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
+  // Quién ve cada tipo de carpeta: en un tooltip del botón de crear, no en un párrafo que ocupa el sidebar.
+  const teamTip = useHoverTip(tl('teamFoldersHelp'));
+  const mineTip = useHoverTip(t('mineTip'));
   // El menú va fuera de la barra lateral (que recorta lo que se sale) y fijo junto a su botón.
   const menuBtn = useRef<HTMLButtonElement | null>(null);
   const menuBox = useRef<HTMLUListElement | null>(null);
@@ -553,13 +557,14 @@ export default function GroupsFoldersBranch() {
             <ul className="docs-tree grf-ftree" role="list" aria-label={t('teamLabel')}>
               {flattenTree(team, collapsed).map((r) => renderRow(r, 'team'))}
             </ul>
-          ) : (
-            <p className="docs-sidebar-empty">{t('teamEmpty')}</p>
-          )}
+          ) : null}
           {canManageTeam && (
-            <button type="button" className="grf-branch-new" onClick={() => setCreating({ parentId: null, name: '', team: true })} data-testid="lines-team-folder-new">
-              + {t('newTeam')}
-            </button>
+            <>
+              <button type="button" className="grf-branch-new" onClick={() => setCreating({ parentId: null, name: '', team: true })} data-testid="lines-team-folder-new" {...teamTip.triggerProps}>
+                + {t('newTeam')}
+              </button>
+              {teamTip.tip}
+            </>
           )}
         </section>
       )}
@@ -570,16 +575,15 @@ export default function GroupsFoldersBranch() {
             <span>{tl('myFolders')}</span>
           </p>
         )}
-        {mine.length === 0 ? (
-          <p className="docs-sidebar-empty">{t('branchEmpty')}</p>
-        ) : (
+        {mine.length > 0 && (
           <ul className="docs-tree grf-ftree" role="list" aria-label={showTeam ? t('mineLabel') : tl('folders')}>
             {flattenTree(mine, collapsed).map((r) => renderRow(r, 'personal'))}
           </ul>
         )}
-        <button type="button" className="grf-branch-new" onClick={() => setCreating({ parentId: null, name: '', team: false })} data-testid="lines-folder-new">
+        <button type="button" className="grf-branch-new" onClick={() => setCreating({ parentId: null, name: '', team: false })} data-testid="lines-folder-new" {...mineTip.triggerProps}>
           + {t('new')}
         </button>
+        {mineTip.tip}
       </section>
       {error && (
         <p className="ui-error grf-ftree-error" role="alert">
@@ -604,7 +608,7 @@ export default function GroupsFoldersBranch() {
         }
       >
         <div className="ui-fields">
-          {creating?.team && <p className="ui-help">{tl('teamFoldersHelp')}</p>}
+          {creating && <p className="ui-help">{creating.team ? tl('teamFoldersHelp') : t('mineTip')}</p>}
           <label className="ui-field">
             <span className="label">{tl('folderName')}</span>
             <input className="input" value={creating?.name ?? ''} onChange={(e) => setCreating((s) => (s ? { ...s, name: e.target.value } : s))} maxLength={60} autoFocus required />

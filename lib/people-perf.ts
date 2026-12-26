@@ -237,7 +237,7 @@ export function reviewReminderSlot(dueDate: string | null, localToday: string, l
 }
 
 /** Hora local (0 a 23) en una zona IANA; la de UTC si la zona no es válida. */
-function localHour(tz: string, now: Date): number {
+export function localHour(tz: string, now: Date): number {
   try {
     return Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', hour: '2-digit' }).format(now)) % 24;
   } catch {

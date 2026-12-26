@@ -25,6 +25,9 @@ export interface UserRow {
   sessions_revoked_at?: string | null;
   /** Aspecto de la interfaz (lib/look.ts, 20261117_0610_user_ui_look). Sin valor, el default. */
   ui_look?: string | null;
+  /** Suspendida por el staff (20261217_0407_account_suspension): no entra ni sirve sus páginas públicas. */
+  suspended_at?: string | null;
+  suspended_reason?: string | null;
   created_at: string;
 }
 
@@ -330,6 +333,10 @@ export interface CrmActivityRow {
   /** Recordatorio a quien tiene la tarea (A3, lib/crm-task-reminders.ts), en UTC. */
   reminder_at?: string | null;
   reminder_sent_at?: string | null;
+  /** Reunión agendada con invitación (lib/crm-meeting-invite.ts): JSON de emails ('' = sin invitación), SEQUENCE y último envío. */
+  invite_to?: string;
+  invite_seq?: number;
+  invite_sent_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -637,6 +644,12 @@ export interface CrmEmailRow {
   message_id: string;
   in_reply_to: string;
   cc_emails: string;
+  /** Copia oculta de un email mandado desde el CRM (vacío en los sincronizados). */
+  bcc_emails: string;
+  /** Adjuntos de un email mandado desde el CRM: JSON de archivos del registro (lib/crm-email-attachments.ts). */
+  attachments?: string | null;
+  /** El cuerpo con formato (markdown) de un email mandado desde el composer con formato; vacío en los demás. */
+  body_md?: string | null;
   /** Persona dueña del buzón (sync) o que envió el email desde el CRM. */
   person_id: string | null;
   activity_id: string | null;
@@ -734,6 +747,8 @@ export interface CrmEmailTemplateRow {
   name: string;
   subject: string;
   body: string;
+  /** 'md' = el cuerpo es markdown (negrita, listas, links); 'text' = texto plano (los de antes). */
+  body_format: 'text' | 'md';
   created_at: string;
   updated_at: string;
 }
@@ -865,6 +880,9 @@ export interface CrmSettingsRow {
   quote_accept_moves_deal: number;
   /** Qué ven los members: 'all' | 'mine' | 'team' (admins/owner ven todo). */
   member_visibility: string;
+  /** Qué editan y qué borran los members: 'all' | 'team' | 'mine' | 'none' (lib/crm-record-access.ts). */
+  member_edit?: string;
+  member_delete?: string;
   /** JSON string[] con los resultados de llamada; NULL = los de siempre. */
   call_outcomes?: string | null;
   /** 1 = el lifecycle de contactos y empresas avanza solo con sus deals (C2). */
@@ -892,6 +910,15 @@ export interface CrmProductRow {
   currency: string;
   recurring: 'none' | 'monthly' | 'yearly';
   tax_pct: number;
+  /** Costo de una unidad en la moneda del producto; NULL = sin cargar (migración 20261216_2200). */
+  unit_cost: number | null;
+  /** Carpeta del catálogo (crm_product_folders); NULL = sin carpeta (migración 20261217_1906). */
+  folder_id: string | null;
+  /**
+   * Precio en otras monedas, sin la principal ({ EUR: 90 }). En la base es JSON (migración
+   * 20261218_1915); lib/crm-products.ts lo devuelve ya leído.
+   */
+  prices: Record<string, number>;
   active: number;
   created_at: string;
   updated_at: string;
@@ -909,6 +936,12 @@ export interface CrmLineItemRow {
   unit_price: number;
   discount_pct: number;
   tax_pct: number;
+  /** Costo de una unidad en la moneda del deal; NULL = sin cargar. Interno: no va al quote. */
+  unit_cost: number | null;
+  /** Descuento fijo por unidad (y por período) en la moneda del deal; 0 = sin descuento fijo. */
+  discount_amount: number;
+  /** Plazo en meses de una línea recurrente; NULL = un período. */
+  term_months: number | null;
   recurring: string;
   position: number;
   created_at: string;
@@ -1417,6 +1450,16 @@ export interface TrackProjectRow {
   cycle_weeks?: number;
   /** Prefijo del nombre de los cycles automáticos ("Cycle" → "Cycle 4"). */
   cycle_name?: string;
+  /** Semanas de enfriamiento entre cycles automáticos (0 = ninguno), como el cooldown de Linear. */
+  cycle_cooldown?: number;
+  /** Cuántos cycles próximos tener ya creados (1 por defecto). */
+  cycle_upcoming?: number;
+  /** Día de la semana en que empiezan los cycles automáticos (0 domingo a 6 sábado); null = cualquiera. */
+  cycle_start_day?: number | null;
+  /** 1 = un issue sin cycle que pasa a empezado entra al cycle en curso (como Linear). */
+  cycle_add_started?: number;
+  /** 1 = un issue sin cycle que pasa a terminado entra al cycle en curso (como Linear). */
+  cycle_add_completed?: number;
   /** Último día (UTC) en que el tick revisó los cycles automáticos. */
   cycle_auto_day?: string | null;
   /** 'private' = solo lo ven los miembros del proyecto (track_project_access). */
@@ -1511,6 +1554,8 @@ export interface TrackIssueTemplateRow {
   is_default: number;
   /** JSON TrackFormField[] (lib/track-forms.ts); '[]' = plantilla sin formulario. */
   fields: string;
+  /** JSON TemplateSubIssue[] (lib/track-template-sub-issues.ts); '[]' = sin sub-issues. */
+  sub_issues: string;
   created_at: string;
   updated_at: string;
 }

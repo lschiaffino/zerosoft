@@ -5,7 +5,10 @@ import { runImportJob, startImportJob } from '@/lib/import-runner';
 import { parseOperation, validateOperation, type GqlSchemaMap } from '@/lib/graphql-lite';
 import { LINEAR_QUERIES } from '@/lib/track-linear-import';
 import { fakeLinearGraphql } from '@/lib/track-linear-fake';
-import { createIssue, listIssues, listStatuses, nextIdentifier, resolveIssueRef } from '@/lib/track-data';
+import { createIssue, getProject, listIssues, listStatuses, nextIdentifier, resolveIssueRef } from '@/lib/track-data';
+import { listTemplates } from '@/lib/track-templates';
+import { parseTemplateSubIssues } from '@/lib/track-template-sub-issues';
+import { createTemplateSubIssues } from '@/lib/track-template-apply';
 import schemaJson from '@/lib/fixtures/linear-schema.json';
 import { makeUser } from './helpers';
 
@@ -83,7 +86,7 @@ describe('track import de Linear: workspace entero', () => {
     // La key se guarda cifrada y se borra al terminar de leer.
     expect((await getImportJobRow(job.id))?.secret).toBeNull();
     const p = preview.preview as Record<string, unknown>;
-    expect(p).toMatchObject({ sourceName: 'Acme', issues: 11, comments: 4, relations: 4, attachments: 4, initiatives: 1, documents: 2, triage: 1, archived: 1, cycles: 3 });
+    expect(p).toMatchObject({ sourceName: 'Acme', issues: 11, comments: 4, relations: 4, planDependencies: 2, attachments: 4, initiatives: 1, documents: 2, triage: 1, archived: 1, cycles: 3 });
     expect((p.projects as Array<{ name: string }>).map((t) => t.name).sort()).toEqual(['Design', 'Engineering']);
     expect((p.plans as Array<{ name: string }>).map((x) => x.name)).toEqual(['Mobile app v2', 'Billing revamp']);
     const people = p.people as Array<{ label: string; member: string | null }>;
@@ -91,7 +94,7 @@ describe('track import de Linear: workspace entero', () => {
     expect(people.find((x) => x.label === 'bo@acme-linear.test')?.member).toBeNull();
 
     expect(done.status).toBe('done');
-    expect(done.report).toMatchObject({ issues: 11, updated: 0, projectsCreated: 2, plansCreated: 2, initiativesCreated: 1, planUpdates: 2, relations: 4, attachments: 4, parents: 2, comments: 4 });
+    expect(done.report).toMatchObject({ issues: 11, updated: 0, projectsCreated: 2, plansCreated: 2, initiativesCreated: 1, planUpdates: 2, relations: 4, planDependencies: 1, attachments: 4, parents: 2, comments: 4 });
 
     const teams = (await db.prepare('SELECT id, slug, triage_enabled FROM track_projects WHERE owner_id = ? ORDER BY slug').all(u.id)) as Array<{ id: string; slug: string; triage_enabled: number }>;
     expect(teams.map((t) => t.slug.toUpperCase())).toEqual(['DES', 'ENG']);
@@ -139,6 +142,18 @@ describe('track import de Linear: workspace entero', () => {
     const metaRow = (await db.prepare("SELECT meta FROM track_plan_updates WHERE plan_id = ? AND body LIKE 'Kickoff%'").get(plan.id)) as { meta: string };
     expect(JSON.parse(metaRow.meta).importedAuthor).toMatchObject({ name: 'Bo Lindqvist' });
 
+    // Dependencias entre projects: el milestone Beta de Mobile bloquea a Billing (anclada como en Linear); la otra entre los mismos dos no se repite.
+    const deps = (await db
+      .prepare(
+        `SELECT a.name AS blocker, b.name AS blocked, d.created_by, m.name AS blocker_milestone, d.blocked_milestone_id FROM track_plan_dependencies d
+         JOIN track_plans a ON a.id = d.blocker_id JOIN track_plans b ON b.id = d.blocked_id
+         LEFT JOIN track_plan_milestones m ON m.id = d.blocker_milestone_id AND m.plan_id = d.blocker_id WHERE a.owner_id = ?`,
+      )
+      .all(u.id)) as Row[];
+    expect(deps).toEqual([{ blocker: 'Mobile app v2', blocked: 'Billing revamp', created_by: u.id, blocker_milestone: 'Beta', blocked_milestone_id: null }]);
+    const depEvents = (await db.prepare("SELECT meta FROM track_plan_events WHERE plan_id = ? AND type = 'dependency_added'").all(plan.id)) as Array<{ meta: string }>;
+    expect(depEvents.map((e) => JSON.parse(e.meta))).toEqual([{ type: 'blocking', name: 'Billing revamp' }]);
+
     // Initiative de Linear con sus dos projects.
     const init = (await db.prepare('SELECT id, status, lead_id FROM track_initiatives WHERE owner_id = ? AND name = ?').get(u.id, 'Mobile launch')) as Row;
     expect(init).toMatchObject({ status: 'active', lead_id: u.id });
@@ -178,7 +193,7 @@ describe('track import de Linear: workspace entero', () => {
     // Reimportar lo mismo: nada nuevo, nada duplicado.
     const again = await importLinear(u.id, 'lin_api_fake');
     expect((again.preview.preview as Record<string, unknown>).alreadyImported).toBe(11);
-    expect(again.done.report).toMatchObject({ issues: 0, updated: 0, skipped: 11, comments: 0, projectsCreated: 0, plansCreated: 0, initiativesCreated: 0, relations: 0, attachments: 0, planUpdates: 0 });
+    expect(again.done.report).toMatchObject({ issues: 0, updated: 0, skipped: 11, comments: 0, projectsCreated: 0, plansCreated: 0, initiativesCreated: 0, relations: 0, planDependencies: 0, attachments: 0, planUpdates: 0 });
 
     // Una edición hecha en Track después del import se respeta.
     await db.prepare("UPDATE track_issues SET title = 'Edited in Track', updated_at = ? WHERE id = ?").run(new Date().toISOString(), (await issue('Resolve conflicts on reconnect')).id);
@@ -218,6 +233,129 @@ describe('track import de Linear: workspace entero', () => {
     const page = await listIssues(eng.id, { pageSize: 2, page: 1 });
     expect(page.rows).toHaveLength(2);
     expect(Object.values(page.statusCounts ?? {}).reduce((a, b) => a + b, 0)).toBe(page.total);
+  }, 60_000);
+
+  it('trae las vistas guardadas de Linear con sus filtros traducidos; reimportar no las duplica', async () => {
+    const u = await makeUser('linviews');
+    vi.stubEnv('TRACK_LINEAR_FAKE_EMAIL', u.email);
+    const db = getDb();
+    const { preview, done } = await importLinear(u.id, 'lin_api_fake');
+    // La vista de projects (Roadmap) no es de issues: no cuenta.
+    expect((preview.preview as Record<string, unknown>).views).toBe(4);
+    expect(done.report).toMatchObject({ views: 4, viewsPartial: 1 });
+
+    const teams = (await db.prepare('SELECT id, slug FROM track_projects WHERE owner_id = ? ORDER BY slug').all(u.id)) as Array<{ id: string; slug: string }>;
+    const eng = teams.find((t) => t.slug.toUpperCase() === 'ENG')!;
+    const engStatuses = await listStatuses(eng.id);
+    const statusId = (name: string) => engStatuses.find((s) => s.name === name)!.id;
+    const bugLabel = (await db.prepare("SELECT id FROM track_labels WHERE workspace_id = ? AND name = 'Bug'").get(u.id)) as { id: string };
+    // Labels de Linear llegan aunque ningún issue los use.
+    expect(bugLabel).toBeTruthy();
+
+    type ViewRow = { id: string; name: string; user_id: string; view_type: string; sort: string; shared: number; filters: string; project_id?: string; list_key?: string };
+    const teamViews = (await db.prepare('SELECT * FROM track_issue_views WHERE project_id = ? ORDER BY name').all(eng.id)) as ViewRow[];
+    expect(teamViews.map((v) => v.name)).toEqual(['Beta in this cycle', 'Open bugs']);
+    const bugs = teamViews[1];
+    expect(bugs).toMatchObject({ user_id: u.id, view_type: 'board', sort: 'priority', shared: 1 });
+    const bugFilters = JSON.parse(bugs.filters);
+    expect(bugFilters).toMatchObject({ match: 'and', groupBy: 'status' });
+    expect(bugFilters.rules).toEqual([
+      { field: 'label', op: 'is', values: [bugLabel.id] },
+      { field: 'status', op: 'is_not', values: [statusId('Done'), statusId('Canceled'), statusId('Duplicate')] },
+    ]);
+    // El filtro anda: los bugs abiertos de ENG, sin el duplicado (cancelado).
+    const bugTitles = (await listIssues(eng.id, { filter: { match: 'and', rules: bugFilters.rules } })).rows.map((i) => i.title);
+    expect(bugTitles).toContain('Crash when opening a deleted issue');
+    expect(bugTitles).not.toContain('Crash opening deleted issue from email');
+
+    // El milestone del project no se expresa en Track: la vista entra con el cycle y cuenta como parcial.
+    const beta = JSON.parse(teamViews[0].filters);
+    const polish = (await db.prepare("SELECT id FROM track_cycles WHERE project_id = ? AND name = 'Polish sprint'").get(eng.id)) as { id: string };
+    expect(beta.rules).toEqual([{ field: 'cycle', op: 'is', values: [polish.id] }]);
+    expect(beta.groupBy).toBe('none');
+
+    // Vistas del workspace: en Issues, personal ("yo" = su dueño) o compartida.
+    const listViews = (await db.prepare("SELECT * FROM track_list_views WHERE user_id = ? AND list_key = 'workspace-issues' ORDER BY name").all(u.id)) as ViewRow[];
+    expect(listViews.map((v) => v.name)).toEqual(['My next two weeks', 'Urgent or mobile']);
+    const mine = listViews[0];
+    expect(mine).toMatchObject({ view_type: 'list', sort: 'due', shared: 0 });
+    const mineFilters = JSON.parse(mine.filters);
+    expect(mineFilters).toMatchObject({ groupBy: 'plan', subIssues: 'hide', completed: 'none' });
+    expect(mineFilters.rules[0]).toEqual({ field: 'assignee', op: 'is', values: [u.id] });
+    expect(mineFilters.rules[1].field).toBe('status');
+    expect(mineFilters.rules[1].values).toEqual(expect.arrayContaining([statusId('Todo'), statusId('In Progress'), statusId('In Review')]));
+    expect(mineFilters.rules[2]).toEqual({ field: 'due', op: 'before', values: ['+14d'] });
+    // Bo no es miembro: su vista compartida queda a nombre de quien importa, y sigue compartida.
+    const hot = listViews[1];
+    expect(hot.shared).toBe(1);
+    const hotFilters = JSON.parse(hot.filters);
+    const mobile = (await db.prepare("SELECT id FROM track_plans WHERE name = 'Mobile app v2' AND owner_id = ?").get(u.id)) as { id: string };
+    expect(hotFilters).toMatchObject({ match: 'or', groupBy: 'project', subGroupBy: 'assignee' });
+    expect(hotFilters.rules).toEqual([
+      { field: 'priority', op: 'is', values: ['urgent'] },
+      { field: 'project', op: 'is', values: [mobile.id] },
+    ]);
+
+    // Reimportar: ninguna vista nueva.
+    const again = await importLinear(u.id, 'lin_api_fake');
+    expect(again.done.report).toMatchObject({ views: 0 });
+    const count = (await db.prepare('SELECT COUNT(*) AS n FROM track_issue_views WHERE project_id = ?').get(eng.id)) as { n: number };
+    expect(Number(count.n)).toBe(2);
+    // Un día después, "Open bugs" cambió en Linear: se actualiza la misma vista.
+    const v2 = await importLinear(u.id, 'lin_api_fake_v2');
+    expect(v2.done.report).toMatchObject({ views: 1 });
+    expect(Number(((await db.prepare('SELECT COUNT(*) AS n FROM track_issue_views WHERE project_id = ?').get(eng.id)) as { n: number }).n)).toBe(2);
+  }, 60_000);
+
+  it('trae las plantillas de issue de Linear con sus sub-issues; reimportar no las duplica y un cambio en Linear las actualiza', async () => {
+    const u = await makeUser('lintpl');
+    vi.stubEnv('TRACK_LINEAR_FAKE_EMAIL', u.email);
+    const db = getDb();
+    const { preview, done } = await importLinear(u.id, 'lin_api_fake');
+    // La de project no es de issue: no cuenta.
+    expect((preview.preview as Record<string, unknown>).templates).toBe(2);
+    // La del team ENG va a ENG; la del workspace, a cada team importado (ENG y DES).
+    expect(done.report).toMatchObject({ templates: 3 });
+
+    const teams = (await db.prepare('SELECT id, slug FROM track_projects WHERE owner_id = ? ORDER BY slug').all(u.id)) as Array<{ id: string; slug: string }>;
+    const eng = teams.find((t) => t.slug.toUpperCase() === 'ENG')!;
+    const des = teams.find((t) => t.slug.toUpperCase() === 'DES')!;
+    const engTemplates = await listTemplates(eng.id);
+    expect(engTemplates.map((t) => t.name).sort()).toEqual(['Bug report', 'Feature']);
+    expect((await listTemplates(des.id)).map((t) => t.name)).toEqual(['Feature']);
+    const desFeatureId = (await listTemplates(des.id))[0].id;
+
+    const bug = engTemplates.find((t) => t.name === 'Bug report')!;
+    const todo = (await listStatuses(eng.id)).find((s) => s.name === 'Todo')!;
+    expect(bug).toMatchObject({ title: 'Bug: ', priority: 'high', estimate: 1, status_id: todo.id, assignee_id: u.id, is_default: 0 });
+    expect(bug.description).toBe('## Steps\n\n1. Open the app\n\nExpected and actual result.');
+    expect(JSON.parse(bug.labels).map((l: { name: string }) => l.name)).toEqual(['Bug']);
+    expect(parseTemplateSubIssues(bug.sub_issues)).toEqual([
+      { title: 'Reproduce the bug', priority: 'urgent', assigneeId: u.id },
+      { title: 'Add a regression test', description: 'Cover the case in CI.', estimate: 2 },
+    ]);
+    const feature = engTemplates.find((t) => t.name === 'Feature')!;
+    expect(feature).toMatchObject({ title: '', description: '## Problem\n\n## Proposal', priority: null, status_id: null });
+    expect(parseTemplateSubIssues(feature.sub_issues)).toEqual([{ title: 'Design review' }]);
+
+    // La plantilla importada crea el issue con sus sub-issues como hijos (lib/track-template-apply.ts).
+    const project = (await getProject(eng.id))!;
+    const parent = await createIssue(eng.id, u.id, { title: 'Bug: login loops', description: [] }, { source: 'app' });
+    const kids = await createTemplateSubIssues({ template: bug, project, parent, creatorId: u.id, ownerId: u.id });
+    expect(kids.map((k) => k.title)).toEqual(['Reproduce the bug', 'Add a regression test']);
+    expect(kids.every((k) => k.parent_id === parent.id)).toBe(true);
+
+    // Reimportar: ninguna plantilla nueva.
+    const again = await importLinear(u.id, 'lin_api_fake');
+    expect(again.done.report).toMatchObject({ templates: 0 });
+    expect(await listTemplates(eng.id)).toHaveLength(2);
+    // Un día después, "Feature" sumó un sub-issue en Linear: se actualiza la misma plantilla en los dos teams.
+    const v2 = await importLinear(u.id, 'lin_api_fake_v2');
+    expect(v2.done.report).toMatchObject({ templates: 2 });
+    const updated = (await listTemplates(des.id))[0];
+    expect(updated.id).toBe(desFeatureId);
+    expect(parseTemplateSubIssues(updated.sub_issues).map((s) => s.title)).toEqual(['Design review', 'Write the docs']);
+    expect(await listTemplates(eng.id)).toHaveLength(2);
   }, 60_000);
 
   it('una key que Linear rechaza falla con unauthorized y no deja la key guardada', async () => {

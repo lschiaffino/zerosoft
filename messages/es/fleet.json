@@ -88,6 +88,7 @@
     "draft": "Borrador",
     "autoMerge": "Auto-merge activado",
     "conflicts": "Conflictos",
+    "size": "{files, plural, one {# archivo cambiado} other {# archivos cambiados}}",
     "behind": "Atrás de la rama base",
     "runs": "Últimas corridas de workflows",
     "noRuns": "No hay corridas.",
