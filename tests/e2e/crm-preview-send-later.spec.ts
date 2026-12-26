@@ -3,6 +3,9 @@ import { e2eDb } from './helpers/db';
 import { switchLook } from './helpers/look';
 import { PHONE, setTheme } from './responsive-audit';
 
+// Capturas: LOOKS_SHOTS local; en CI quedan en e2e-results/shots (artefacto e2e-results del job).
+const SHOTS = process.env.LOOKS_SHOTS || (process.env.CI ? 'e2e-results/shots' : '');
+
 /**
  * CRM: "Enviar más tarde" en el email de la vista previa (el panel lateral), como en el timeline de la ficha. Se
  * elige una opción rápida o una fecha y hora, el email queda programado (no sale) y aparece en "Emails programados"
@@ -201,7 +204,7 @@ test('enviar más tarde en la vista previa, en los cinco aspectos a 390, claro y
         expect(box.x + box.width, `${label}: ${name} se sale por la derecha`).toBeLessThanOrEqual(Math.min(view.client, pbox.x + pbox.width) + 0.5);
       }
       await expect(composer.getByTestId('preview-composer-save')).toHaveText('Schedule email');
-      if (look === 'current' || look === 'retro') await page.screenshot({ path: test.info().outputPath(`preview-send-later-${look}-${theme}.png`) });
+      if (SHOTS && (look === 'current' || look === 'retro')) await page.screenshot({ path: `${SHOTS}/crm-preview-send-later-${look}-${theme}.png` });
     }
   } finally {
     await ws.ctx.close();
