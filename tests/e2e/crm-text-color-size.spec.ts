@@ -207,6 +207,8 @@ test('los menús de color y tamaño en los cinco aspectos a 390: entran en la pa
         expect(bbox.width, `${look}: ${name} mide menos de 40px de ancho`).toBeGreaterThanOrEqual(39.5);
         await button.click();
         await expect(menu).toBeVisible();
+        // En Líquido el menú entra con una animación de escala: se mide cuando terminó.
+        await menu.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
         const view = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
         expect(view.scroll, `${look}: ${name} hace scrollear de costado`).toBeLessThanOrEqual(view.client);
         const mbox = (await menu.boundingBox())!;
