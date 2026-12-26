@@ -4,7 +4,8 @@
  * la persona prende "Avisarme de los mensajes nuevos" en Ajustes de Inbox y desde ahí cada mensaje que entra en un
  * chat suyo sin silenciar le llega a sus navegadores suscriptos, con el nombre del chat y el texto, y abre ese chat.
  * Inbox es de la persona: el aviso va solo a ella. El historial, lo que manda ella misma y los chats silenciados o
- * sacados de Inbox no avisan. La preferencia vive en groups_user_prefs (user_id = person_id = la persona).
+ * sacados de Inbox no avisan; en un grupo silenciado, una mención o una respuesta a un mensaje tuyo avisa igual
+ * (como WhatsApp). La preferencia vive en groups_user_prefs (user_id = person_id = la persona).
  * Server-only.
  */
 import { getDb } from '../db';
@@ -44,6 +45,8 @@ export interface InboxPushMessage {
   kind?: string;
   /** En un grupo, quién lo mandó (va adelante del texto, como en WhatsApp). */
   sender?: string;
+  /** Id del mensaje guardado: en un grupo silenciado, si te menciona o te responde, avisa igual. */
+  messageId?: string;
 }
 
 /**
@@ -62,7 +65,21 @@ export async function notifyInboxMessage(owner: string, m: InboxPushMessage, now
       .prepare('SELECT id, kind, title, handle, muted_until, removed_at FROM inbox_threads WHERE id = ? AND owner_id = ?')
       .get(m.threadId, owner)) as { id: string; kind: string; title: string; handle: string; muted_until: string | null; removed_at: string | null } | undefined;
     if (!t || t.removed_at) return 0;
-    if (t.muted_until && Date.parse(t.muted_until) > now) return 0;
+    // Silenciado no avisa, salvo en un grupo un mensaje que te menciona o responde a uno tuyo, si no silenciaste
+    // también el chat uno a uno con quien lo mandó (como WhatsApp, faq.whatsapp.com "How to mention in a group").
+    if (t.muted_until && Date.parse(t.muted_until) > now) {
+      if (t.kind !== 'group' || !m.messageId) return 0;
+      const { messagePingsAccount } = await import('../wa-unread-mentions');
+      if (!(await messagePingsAccount('inbox', m.messageId))) return 0;
+      const senderMuted = await db
+        .prepare(
+          `SELECT 1 FROM inbox_messages m JOIN inbox_threads g ON g.id = m.thread_id
+             JOIN inbox_threads d ON d.account_id = g.account_id AND d.kind = 'dm' AND d.handle <> '' AND d.handle = m.sender_handle
+           WHERE m.id = ? AND d.muted_until > ? LIMIT 1`,
+        )
+        .get(m.messageId, new Date(now).toISOString());
+      if (senderMuted) return 0;
+    }
     const workspaces = (await db.prepare('SELECT DISTINCT user_id FROM groups_push_subscriptions WHERE person_id = ?').all(owner)) as Array<{ user_id: string }>;
     if (!workspaces.length) return 0;
     const title = t.title || (t.handle ? `+${t.handle}` : 'WhatsApp');
