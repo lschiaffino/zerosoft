@@ -46,6 +46,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import { crmTranslations } from '@/lib/crm-property-labels';
+import { assocFilterLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
 
 export const dynamic = 'force-dynamic';
 
@@ -94,7 +95,8 @@ export default async function ContactsPage(props: ContactsPageProps) {
   // Para filtrar por la empresa y los deals asociados: industrias y pipelines que ve quien mira.
   const industriesP = scopeP.then((scope) => listIndustries(user.id, scope));
   const pipelinesP = scopeP.then((scope) => listPipelinesWithStages(user.id, scope));
-  for (const p of [scopeP, fieldAccessP, tagsP, scoresP, companiesP, membersP, sequencesP, listsP, industriesP, pipelinesP]) p?.catch(() => {});
+  const assocLabelsP = listAssociationLabels(user.id);
+  for (const p of [scopeP, fieldAccessP, tagsP, scoresP, companiesP, membersP, sequencesP, listsP, industriesP, pipelinesP, assocLabelsP]) p?.catch(() => {});
   const scope = await scopeP;
   // Con los nombres propios de las propiedades de fábrica del workspace (Ajustes › Datos).
   const t = await crmTranslations(locale, user.id);
@@ -167,7 +169,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
         })),
     ],
   });
-  const [assocIndustries, assocPipelines] = await Promise.all([industriesP, pipelinesP]);
+  const [assocIndustries, assocPipelines, assocLabelRows] = await Promise.all([industriesP, pipelinesP, assocLabelsP]);
   filterFields.push(
     ...associatedFilterSets((k) => t(k), ['company', 'deal'], {
       owners,
@@ -177,6 +179,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
       priorities: crmOpts.all('priority'),
       industries: assocIndustries.map((ind) => ({ value: ind, label: ind })),
       pipelines: assocPipelines,
+      labels: assocFilterLabelOptions('contacts', assocLabelRows, (k) => t(`enums.contactCompanyLabel.${k}`)),
     }),
   );
   // El mismo filtro que aplican "Seleccionar todos" y "Exportar la vista" (lib/crm-filter-http.ts).

@@ -42,6 +42,7 @@ import CrmPager from '@/components/crm/CrmPager';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { crmTranslations } from '@/lib/crm-property-labels';
+import { assocFilterLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
 
 export const dynamic = 'force-dynamic';
 
@@ -147,6 +148,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
       priorities: crmOpts.all('priority'),
       industries: [],
       pipelines: await listPipelinesWithStages(user.id, scope),
+      labels: assocFilterLabelOptions('companies', await listAssociationLabels(user.id), (k) => t(`enums.contactCompanyLabel.${k}`)),
     }),
   );
   // El mismo filtro que aplican "Seleccionar todos" y "Exportar la vista" (lib/crm-filter-http.ts).
