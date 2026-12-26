@@ -2204,6 +2204,7 @@
     "openInfo": "Dados de {name}",
     "loadOlder": "Carregar mensagens anteriores",
     "toEnd": "Ir para a última mensagem",
+    "toMention": "{n, plural, one {Ir para a menção não lida} other {Ir para a próxima de # menções não lidas}}",
     "composeAs": "Escrever como",
     "typeMessage": "Digite uma mensagem",
     "recording": "Gravando mensagem de voz",

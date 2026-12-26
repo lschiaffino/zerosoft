@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-25',
+  lastReviewed: '2026-12-26',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -633,6 +633,13 @@ const parity: ProductParity = {
         'Type @ in a group and Everyone comes first: it writes @all (@todos in Spanish and Portuguese, both words work) and every member of the group gets notified, also in a photo, video or document caption and in a message sent later. Tested with the fake provider; not yet tried with real WhatsApp',
         'Con @ en un grupo aparece primero Todos: escribe @todos (@all en inglés, valen las dos palabras) y le llega el aviso a cada miembro del grupo, también en el pie de una foto, un video o un documento y en un mensaje programado. Probado con el proveedor falso; falta probarlo con WhatsApp real',
         'Com @ em um grupo aparece primeiro Todos: escreve @todos (@all em inglês, as duas palavras valem) e cada membro do grupo recebe o aviso, também na legenda de uma foto, um vídeo ou um documento e em uma mensagem agendada. Testado com o provedor falso; falta testar com WhatsApp real',
+      ],
+    }),
+    row('wa-mention-jump', 'whatsapp', ['Jump to unread mentions in a group (@)', 'Ir a las menciones sin leer de un grupo (@)', 'Ir para as menções não lidas de um grupo (@)'], 'partial', {
+      detail: [
+        'Like WhatsApp: when a group has unread messages that mention you (or the line) or reply to one of your messages, an @ above the button to go to the latest message takes you to each one, oldest first, and marks it; the number on it says how many are left. A mention you scroll past, reaching the end of the chat or sending a message clears them. Tested with the fake provider; not yet tried with real WhatsApp',
+        'Como WhatsApp: cuando un grupo tiene sin leer mensajes que te mencionan (o a la línea) o responden a uno tuyo, una @ arriba del botón para ir al último mensaje lleva a cada uno, del más viejo al más nuevo, y lo marca; el número dice cuántos quedan. Una mención que pasa por la pantalla, llegar al final del chat o mandar un mensaje las da por leídas. Probado con el proveedor falso; falta probarlo con WhatsApp real',
+        'Como no WhatsApp: quando um grupo tem mensagens não lidas que mencionam você (ou a linha) ou respondem a uma mensagem sua, um @ acima do botão de ir para a última mensagem leva a cada uma, da mais antiga para a mais nova, e a destaca; o número diz quantas faltam. Uma menção que passa pela tela, chegar ao fim da conversa ou enviar uma mensagem as dá por lidas. Testado com o provedor falso; falta testar com WhatsApp real',
       ],
     }),
     row('wa-link-previews', 'whatsapp', ['Link previews', 'Vista previa de links', 'Prévia de links'], 'partial', {

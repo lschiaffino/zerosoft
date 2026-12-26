@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-12-25',
+  lastReviewed: '2026-12-26',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -217,6 +217,14 @@ const parity: ProductParity = {
         'Any emoji, and a click on the reactions shows who reacted (photo, name, number hidden for people who cannot see numbers) and removes your own; the box and the phone sheet follow the five looks (glass in Liquid, a square window in Retro). Tested against a simulated gateway; not yet tried with real WhatsApp',
         'Cualquier emoji, y un clic en las reacciones muestra quién reaccionó (foto, nombre, número oculto para quien no puede ver números) y saca la propia; el cuadro y la hoja del teléfono siguen los cinco aspectos (vidrio en Líquido, ventana cuadrada en Retro). Probado contra un gateway simulado; falta probarlo con WhatsApp real',
         'Qualquer emoji, e um clique nas reações mostra quem reagiu (foto, nome, número oculto para quem não pode ver números) e remove a sua; o quadro e a folha do celular seguem os cinco visuais (vidro no Líquido, janela quadrada no Retrô). Testado contra um gateway simulado; falta testar com WhatsApp real',
+      ],
+    }),
+    row('wa-mention-jump', 'inbox', ['Jump to unread mentions in a group (@)', 'Ir a las menciones sin leer de un grupo (@)', 'Ir para as menções não lidas de um grupo (@)'], 'partial', {
+      competitorHas: false,
+      detail: [
+        'Like WhatsApp: when a group has unread messages that mention you (or the line) or reply to one of your messages, an @ above the button to go to the latest message takes you to each one, oldest first, and marks it; the number on it says how many are left. A mention you scroll past, reaching the end of the chat or sending a message clears them. Tested with the fake provider; not yet tried with real WhatsApp',
+        'Como WhatsApp: cuando un grupo tiene sin leer mensajes que te mencionan (o a la línea) o responden a uno tuyo, una @ arriba del botón para ir al último mensaje lleva a cada uno, del más viejo al más nuevo, y lo marca; el número dice cuántos quedan. Una mención que pasa por la pantalla, llegar al final del chat o mandar un mensaje las da por leídas. Probado con el proveedor falso; falta probarlo con WhatsApp real',
+        'Como no WhatsApp: quando um grupo tem mensagens não lidas que mencionam você (ou a linha) ou respondem a uma mensagem sua, um @ acima do botão de ir para a última mensagem leva a cada uma, da mais antiga para a mais nova, e a destaca; o número diz quantas faltam. Uma menção que passa pela tela, chegar ao fim da conversa ou enviar uma mensagem as dá por lidas. Testado com o provedor falso; falta testar com WhatsApp real',
       ],
     }),
     row('edit-delete-forward', 'inbox', ['Edit, delete, forward and pin messages', 'Editar, borrar, reenviar y fijar mensajes', 'Editar, apagar, encaminhar e fixar mensagens'], 'partial', {

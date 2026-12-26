@@ -95,6 +95,8 @@ import { groupSenderName } from '@/lib/wa-sender-name';
 import { unreadMarkShown, unseenAfter, type UnreadMark } from '@/lib/wa-unread-mark';
 import { useChatCommands } from '@/components/ui/useChatCommands';
 import { inboxThreadUrl } from '@/lib/chat-link';
+import { MentionJumpButton, useMentionJump } from '@/components/groups/wa/MentionJump';
+import { mentionsAccount } from '@/lib/wa-mention-jump';
 
 export interface WaThreadDetail {
   thread: ThreadDto;
@@ -523,6 +525,19 @@ const WaConversation = forwardRef<
     if (atBottom) setSeenId(lastId);
   }, [atBottom, lastId]);
   const unseen = atBottom ? 0 : unseenAfter(messages, seenId, (m) => !m.fromMe && m.mediaType !== 'system');
+  // El "@" de WhatsApp: las menciones a la cuenta (o respuestas a un mensaje tuyo) sin leer, de a una
+  // (components/groups/wa/MentionJump.tsx).
+  const myPhone = wa?.myPhone ?? '';
+  const mentionItems = useMemo(
+    () =>
+      messages.map((m) => ({
+        id: m.id,
+        own: m.fromMe && m.mediaType !== 'system',
+        mention: group && !m.fromMe && !m.revoked && m.mediaType !== 'system' && (Boolean(m.reply?.fromMe) || mentionsAccount({ body: m.body, mentions: m.meta?.mentions, mentionNames: m.mentionNames }, myPhone)),
+      })),
+    [messages, group, myPhone],
+  );
+  const mentionJump = useMentionJump({ chatKey: thread.id, markId: props.unreadMark?.id, items: mentionItems, atBottom, scroller });
 
 
   // La fecha fija arriba ("Hoy", "Ayer") se ve solo mientras se desplaza, como en WhatsApp y en Lines (styles/groups-wa.css).
@@ -1630,6 +1645,14 @@ const WaConversation = forwardRef<
             </section>
           ))}
         </div>
+        <MentionJumpButton
+          count={mentionJump.pending.length}
+          raised={!atBottom}
+          onJump={() => {
+            const id = mentionJump.take();
+            if (id) jumpTo(id);
+          }}
+        />
         {!atBottom && (
           <button type="button" className="wa-to-end" aria-label={w('toEnd')} onClick={() => anchor.toBottom()} data-testid="to-end">
             {unseen > 0 && (

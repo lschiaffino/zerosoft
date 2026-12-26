@@ -184,6 +184,8 @@ import { LINES_JUMP_EVENT } from '@/lib/lines-search-hits';
 import { isPlainArrowUp, lastOwnEditable } from '@/lib/wa-edit-last';
 import { setLoadedThread } from './thread-loaded';
 import { linesChatUrl } from '@/lib/chat-link';
+import { MentionJumpButton, useMentionJump } from './wa/MentionJump';
+import { mentionsAccount } from '@/lib/wa-mention-jump';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const TRANSLATE_STORE = 'zs-groups-translate';
@@ -2951,6 +2953,21 @@ export default function ChatThread(props: ThreadProps) {
 
   const canSend = Boolean(text.trim() || (mode === 'reply' && tray.items.length > 0));
   const unseen = atBottom ? 0 : messages.filter((m) => m.direction === 'in' && m.createdAt > bottomAt).length;
+  // El "@" de WhatsApp: las menciones a la línea (o respuestas a un mensaje suyo) sin leer, de a una (./wa/MentionJump.tsx).
+  const myPhone = chat.kind === 'group' ? (props.members.find((mb) => mb.me)?.phone ?? '') : '';
+  const mentionItems = useMemo(() => {
+    const outIds = new Set(messages.filter((m) => m.direction === 'out').map((m) => m.id));
+    return messages.map((m) => ({
+      id: m.id,
+      own: m.direction === 'out',
+      mention:
+        chat.kind === 'group' &&
+        m.direction === 'in' &&
+        !m.deletedAt &&
+        (Boolean(m.replyToId && outIds.has(m.replyToId)) || m.replyQuote?.direction === 'out' || mentionsAccount({ body: m.body, mentions: m.meta?.mentions, mentionNames: m.mentionNames }, myPhone)),
+    }));
+  }, [messages, chat.kind, myPhone]);
+  const mentionJump = useMentionJump({ chatKey: chat.id, markId: openUnreadMark?.id, items: mentionItems, atBottom, scroller: boxRef });
   const viewerItems = messages
     .filter((m) => m.media?.url && /^(image|video)\//.test(m.media.type) && m.media.kind !== 'sticker')
     .map((m) => {
@@ -3235,6 +3252,15 @@ export default function ChatThread(props: ThreadProps) {
             {rows}
             <div ref={endRef} />
           </div>
+          <MentionJumpButton
+            count={mentionJump.pending.length}
+            raised={!atBottom}
+            onJump={() => {
+              const id = mentionJump.take();
+              const target = id ? messages.find((x) => x.id === id) : undefined;
+              if (target) jumpTo(target);
+            }}
+          />
           {!atBottom && (
             <button type="button" className="wa-to-end" onClick={() => scrollToEnd(true)} aria-label={t('wa.toEnd')} title={t('wa.toEnd')} data-testid="to-end">
               {unseen > 0 && <span className="wa-to-end-n" data-testid="to-end-count">{unseen}</span>}

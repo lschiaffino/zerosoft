@@ -2204,6 +2204,7 @@
     "openInfo": "Info about {name}",
     "loadOlder": "Load older messages",
     "toEnd": "Go to the latest message",
+    "toMention": "{n, plural, one {Go to the unread mention} other {Go to the next of # unread mentions}}",
     "composeAs": "Write as",
     "typeMessage": "Type a message",
     "recording": "Recording voice note",
