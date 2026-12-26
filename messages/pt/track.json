@@ -1893,6 +1893,7 @@
       "issue_updated": "alterou",
       "issue_deleted": "excluiu",
       "issue_restored": "restaurou",
+      "issue_purged": "excluiu de vez",
       "comment_created": "comentou em",
       "comment_updated": "editou um comentário em",
       "comment_deleted": "excluiu um comentário em",

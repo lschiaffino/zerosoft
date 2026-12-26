@@ -151,6 +151,12 @@ describe('Track: borrar manda a la papelera', () => {
     expect(((await gone.json()) as { purged: number }).purged).toBe(2);
     expect(await exists(s.parent.id)).toBe(false);
     expect(await exists(s.child.id)).toBe(false);
+    // Queda en el audit log quién lo borró del todo; el intento del miembro no dejó nada.
+    const audit = (await getDb().prepare(`SELECT actor_id, entity_id, data FROM track_audit_log WHERE action = 'issue.purged'`).all()) as Array<{ actor_id: string; entity_id: string; data: string }>;
+    expect(audit).toHaveLength(1);
+    expect(audit[0]?.actor_id).toBe(s.admin.id);
+    expect(audit[0]?.entity_id).toBe(s.parent.id);
+    expect(JSON.parse(audit[0]?.data ?? '{}')).toEqual({ withSubIssues: 1 });
     expect(await exists(s.other.id)).toBe(true);
     expect((await restore(s.open.id, s.parent.id)).status).toBe(404);
     // Un issue vivo no se borra del todo por acá.

@@ -1893,6 +1893,7 @@
       "issue_updated": "changed",
       "issue_deleted": "deleted",
       "issue_restored": "restored",
+      "issue_purged": "deleted for good",
       "comment_created": "commented on",
       "comment_updated": "edited a comment on",
       "comment_deleted": "deleted a comment on",

@@ -1893,6 +1893,7 @@
       "issue_updated": "cambió",
       "issue_deleted": "borró",
       "issue_restored": "restauró",
+      "issue_purged": "borró del todo",
       "comment_created": "comentó en",
       "comment_updated": "editó un comentario en",
       "comment_deleted": "borró un comentario en",
