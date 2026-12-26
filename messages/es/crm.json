@@ -1264,7 +1264,7 @@
     "criteria": {
       "title": "Criterios de inscripción",
       "entity": "Registros",
-      "hint": "Un registro se inscribe cuando cumple todos los criterios de abajo. Se revisa cada vez que el registro se crea, cambia una de sus propiedades o entra o sale de una lista estática.",
+      "hint": "Un registro se inscribe cuando cumple todos los criterios de abajo. Se revisa cada vez que el registro se crea, cambia una de sus propiedades o entra o sale de una lista estática, y también cuando su contacto o su empresa cambia una propiedad de los criterios.",
       "none": "Agregá al menos un criterio. Se inscriben los registros que cumplen todos.",
       "filtersHint": "Un registro se inscribe cuando cumple todos los criterios.",
       "add": "Agregar criterio",
@@ -1649,7 +1649,11 @@
     "signatureDesc": "Tu firma para los emails que mandás desde un contacto, una empresa, un deal o un ticket. Cada persona tiene la suya. Desde el composer podés sacarla de un email puntual.",
     "signatureLabel": "Tu firma",
     "signaturePlaceholder": "Tu nombre\nTu puesto, tu empresa\nTu teléfono",
-    "signatureHelp": "Negrita, cursiva y links con texto. Cada línea va pegada a la anterior. Los emails de secuencias y de workflows no la agregan.",
+    "signatureHelp": "Negrita, cursiva, links con texto y una imagen, como tu logo (PNG, JPG, GIF o WebP, hasta 1 MB). Cada línea va pegada a la anterior. Los emails de secuencias y de workflows no la agregan.",
+    "signatureImageAdd": "Agregar imagen",
+    "signatureImageUploading": "Subiendo…",
+    "signatureImageTooLarge": "La imagen puede pesar hasta 1 MB.",
+    "signatureImageType": "Usá una imagen PNG, JPG, GIF o WebP.",
     "signatureTooLong": "La firma puede tener hasta {max} caracteres."
   },
   "importP": {
@@ -1921,7 +1925,7 @@
     "attachment_not_found": "Uno de los archivos adjuntos ya no está en este registro. Quitalo y adjuntalo de nuevo.",
     "attachment_unavailable": "Uno de los archivos adjuntos no se pudo leer. Probá de nuevo.",
     "too_many_contacts": "Este ticket ya tiene el máximo de contactos (50).",
-    "ticket_email_unsupported": "Los emails desde un ticket todavía no se pueden programar ni llevar adjuntos. Mandalo ahora, sin archivos."
+    "too_many_companies": "Este ticket ya tiene el máximo de empresas (50)."
   },
   "filters": {
     "advanced": "Filtros avanzados",
@@ -4105,7 +4109,8 @@
       "defaultName": "Soporte",
       "all": "Todos los pipelines"
     },
-    "hiddenContacts": "{count, plural, one {Y # contacto que no podés ver.} other {Y # contactos que no podés ver.}}"
+    "hiddenContacts": "{count, plural, one {Y # contacto que no podés ver.} other {Y # contactos que no podés ver.}}",
+    "hiddenCompanies": "{count, plural, one {Y # empresa que no podés ver.} other {Y # empresas que no podés ver.}}"
   },
   "fieldPerms": {
     "title": "Permisos por campo",

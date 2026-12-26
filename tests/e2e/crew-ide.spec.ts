@@ -24,7 +24,7 @@ async function connect(request: APIRequestContext, repo = 'acme/web') {
   await ok(request.post('/api/fleet/connections', { data: { kind: 'github', token: `fake-${uid()}`, repos: [repo] } }));
 }
 
-async function createWs(request: APIRequestContext, name: string, agent: 'claude-code' | 'shell' = 'claude-code') {
+async function createWs(request: APIRequestContext, name: string, agent: 'claude-code' | 'codex' | 'opencode' | 'amp' | 'shell' = 'claude-code') {
   const { workspace } = await ok<{ workspace: { id: string } }>(request.post('/api/crew/workspaces', { data: { repo: 'acme/web', name, agent } }));
   await expect
     .poll(async () => ((await (await request.get(`/api/crew/workspaces/${workspace.id}`)).json()) as { workspace?: { status: string } }).workspace?.status, { timeout: 30_000 })
@@ -400,6 +400,59 @@ test('vista previa: elegir el puerto, ver el dev server en el marco, aviso de li
   // Solo puertos válidos y solo en un workspace propio.
   expect((await page.request.put(`/api/crew/workspaces/${id}/preview`, { data: { port: 22 } })).status()).toBe(400);
   expect((await page.request.put('/api/crew/workspaces/not-mine/preview', { data: { port: 3000 } })).status()).toBe(404);
+});
+
+test('chat: la conversación del agente como mensajes, escribirle desde el chat sin cambiar de pestaña', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const id = await createWs(page.request, `Chat ${uid()}`);
+  await page.goto(`/en/app/crew?w=${id}`, { waitUntil: 'domcontentloaded' });
+  const agent = view(page, id).locator('[data-testid="crew-term"][data-kind="agent"]');
+  await expect(agent).toContainText('Claude Code', { timeout: 60_000 });
+  await typeIn(page, agent, 'Add a getting started section');
+  await expect(agent).toContainText('Done.', { timeout: 20_000 });
+
+  await view(page, id).getByTestId('crew-add-tab').click();
+  await page.getByRole('menuitem', { name: 'Chat' }).click();
+  const chat = view(page, id).getByTestId('crew-chat');
+  const msgs = chat.getByTestId('crew-chat-msg');
+  // next dev compila la ruta la primera vez.
+  await expect(msgs.first()).toBeVisible({ timeout: 60_000 });
+  await expect(msgs.and(page.locator('[data-role="user"]')).first()).toContainText('Add a getting started section');
+  await expect(msgs.and(page.locator('[data-role="tool"]')).first()).toHaveText('Edit README.md');
+  await expect(msgs.and(page.locator('[data-role="agent"]')).first()).toContainText('Done. Changed README.md.');
+
+  // Escribirle desde el chat: va a la terminal del agente y la respuesta aparece acá, sin salir del chat.
+  await chat.getByTestId('crew-chat-input').fill('Now add a license section');
+  await chat.getByTestId('crew-chat-input').press('Enter');
+  await expect(chat.getByTestId('crew-chat-input')).toHaveValue('');
+  await expect(chat).toBeVisible();
+  await expect(msgs.and(page.locator('[data-role="user"]'))).toHaveCount(2, { timeout: 20_000 });
+  await expect(msgs.and(page.locator('[data-role="agent"]'))).toHaveCount(2, { timeout: 20_000 });
+  await expect(chat).toBeVisible();
+
+  // Sin scroll lateral en el teléfono con el chat abierto.
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  // Solo la dueña.
+  expect((await page.request.get('/api/crew/workspaces/not-mine/chat')).status()).toBe(404);
+});
+
+test('más agentes: OpenCode y Amp en el formulario, con su pestaña y su nombre', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  await page.getByTestId('crew-ws-new').first().click();
+  await expect(page.getByTestId('crew-ws-agent').locator('option')).toHaveText(['Claude Code', 'Codex', 'OpenCode', 'Amp', 'Terminal only']);
+  await page.keyboard.press('Escape');
+  for (const [agent, name] of [['opencode', 'OpenCode'], ['amp', 'Amp']] as const) {
+    const id = await createWs(page.request, `${name} ${uid()}`, agent);
+    await page.goto(`/en/app/crew?w=${id}`, { waitUntil: 'domcontentloaded' });
+    const term = view(page, id).locator('[data-testid="crew-term"][data-kind="agent"]');
+    await expect(term).toContainText(name, { timeout: 60_000 });
+    await expect(view(page, id).locator('[data-testid="crew-tab"][data-kind="agent"]')).toContainText(name);
+  }
+  // Un agente que no existe: 400.
+  expect((await page.request.post('/api/crew/workspaces', { data: { repo: 'acme/web', agent: 'cursor' } })).status()).toBe(400);
 });
 
 test('renombrar, archivar, reabrir y borrar desde el menú de la fila (Esc y clic afuera cierran)', async ({ page }) => {

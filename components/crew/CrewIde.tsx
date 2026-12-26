@@ -28,11 +28,12 @@ import {
   type IdeTab,
   type TabKind,
 } from '@/lib/crew/ide';
-import { LIMITS, WS_AGENTS, WS_LIMITS, type CrewIssuePrefill, type ModelProvider, type RepoOption, type WorkspaceDto, type WsAgent } from '@/lib/crew/types';
+import { LIMITS, WS_AGENTS, WS_CLI, WS_LIMITS, isWsCli, type CrewIssuePrefill, type ModelProvider, type RepoOption, type WorkspaceDto, type WsAgent } from '@/lib/crew/types';
 import CrewTerminal, { termKey, terminals } from './CrewTerminal';
 import IdePanes from './IdePanes';
 import { ChangesTab, PrTab } from './WorkspaceReview';
 import PreviewTab from './PreviewTab';
+import ChatTab from './ChatTab';
 import GhIssuePicker, { type GhIssuePick } from './GhIssuePicker';
 import { api, CrewDialog, useErrorText } from './ui';
 
@@ -279,15 +280,18 @@ export default function CrewIde({
     (ws: WorkspaceDto, l: IdeLayout) => (x: IdeTab) => {
       const same = allTabs(l).filter((y) => y.kind === x.kind);
       const n = same.findIndex((y) => y.id === x.id) + 1;
-      const base = x.kind === 'agent' ? (ws.agent === 'codex' ? tc('agent.codex') : tc('agent.claude-code')) : t(`tab.${x.kind}`);
+      const base = x.kind === 'agent' ? tc(`agent.${ws.agent === 'shell' ? 'claude-code' : ws.agent}`) : t(`tab.${x.kind}`);
       return same.length > 1 ? `${base} ${n}` : base;
     },
     [t, tc],
   );
 
-  /** Pega un texto en la terminal del agente del workspace (abre una pestaña de agente si no hay) y lo manda. */
+  /**
+   * Pega un texto en la terminal del agente del workspace (abre una pestaña de agente si no hay) y lo manda. Con
+   * `stay` (desde el chat) no cambia de pestaña ni mueve el foco.
+   */
   const sendToAgent = useCallback(
-    async (wsId: string, text: string): Promise<boolean> => {
+    async (wsId: string, text: string, opts: { stay?: boolean } = {}): Promise<boolean> => {
       const l = layouts[wsId];
       if (!l) return false;
       let agentTab = allTabs(l).find((x) => x.kind === 'agent');
@@ -295,14 +299,14 @@ export default function CrewIde({
         agentTab = newTab('agent');
         const added = agentTab;
         updateLayout(wsId, (cur) => addTab(cur, added));
-      } else {
+      } else if (!opts.stay) {
         const id = agentTab.id;
         updateLayout(wsId, (cur) => activateTab(cur, id));
       }
       for (let i = 0; i < 100; i += 1) {
         const h = terminals.get(termKey(wsId, agentTab.id));
         if (h) {
-          h.paste(text, true);
+          h.paste(text, true, !opts.stay);
           return true;
         }
         await new Promise((r) => setTimeout(r, 50));
@@ -516,14 +520,14 @@ export default function CrewIde({
                   shown={shown}
                   phone={phone}
                   fake={fake}
-                  ownKey={ws.agent !== 'shell' && ownKeys.includes(ws.agent === 'codex' ? 'openai' : 'anthropic')}
+                  ownKey={isWsCli(ws.agent) && WS_CLI[ws.agent].provider !== null && ownKeys.includes(WS_CLI[ws.agent].provider as ModelProvider)}
                   activity={activity[id] ?? {}}
                   labelOf={labelOf(ws, l)}
                   update={(fn) => updateLayout(id, fn)}
                   onActivity={(tabId, a, kind) => onActivity(id, tabId, a, kind)}
                   onShortcut={termShortcut}
                   onWorkspace={(w) => setWorkspaces((cur) => cur.map((x) => (x.id === w.id ? w : x)))}
-                  sendToAgent={(text) => sendToAgent(id, text)}
+                  sendToAgent={(text, o) => sendToAgent(id, text, o)}
                   onMenu={(from) => rowMenu(ws, from)}
                 />
               );
@@ -684,7 +688,7 @@ function WorkspaceView({
   onActivity: (tabId: string, a: Activity, kind: IdeTab['kind']) => void;
   onShortcut: (e: KeyboardEvent) => boolean;
   onWorkspace: (w: WorkspaceDto) => void;
-  sendToAgent: (text: string) => Promise<boolean>;
+  sendToAgent: (text: string, opts?: { stay?: boolean }) => Promise<boolean>;
   onMenu: (from: HTMLElement) => void;
 }) {
   const t = useTranslations('crew.ide');
@@ -692,12 +696,15 @@ function WorkspaceView({
   const all = leaves(layout.root);
   const focusIdx = Math.max(0, all.findIndex((x) => x.id === layout.focus));
   const ready = ws.status === 'ready';
+  // El chat se lee más seguido mientras el agente trabaja.
+  const agentWorking = allTabs(layout).some((x) => x.kind === 'agent' && activity[x.id] === 'working');
 
   const render = (x: IdeTab, visible: boolean) => {
     if (x.kind === 'agent' || x.kind === 'terminal')
       return <CrewTerminal wsId={ws.id} tabId={x.id} kind={x.kind} fake={fake} visible={shown && visible} onActivity={(tabId, a) => onActivity(tabId, a, x.kind)} onShortcut={onShortcut} />;
     if (x.kind === 'changes') return <ChangesTab ws={ws} visible={shown && visible} sendToAgent={sendToAgent} />;
     if (x.kind === 'preview') return <PreviewTab ws={ws} visible={shown && visible} />;
+    if (x.kind === 'chat') return <ChatTab ws={ws} visible={shown && visible} working={agentWorking} sendToAgent={(text) => sendToAgent(text, { stay: true })} />;
     return <PrTab ws={ws} onWorkspace={onWorkspace} sendToAgent={sendToAgent} />;
   };
 

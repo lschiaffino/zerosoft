@@ -52,6 +52,27 @@ export function pointerOf(e: { clientX: number; clientY: number; nativeEvent: Ev
   return { x: e.clientX, y: e.clientY };
 }
 
+/** Qué queda escondido en una lista que se corre por dentro: abajo, arriba, de los dos lados o nada. */
+type More = 'below' | 'above' | 'both' | null;
+
+function moreOf(el: HTMLElement): More {
+  const below = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+  const above = el.scrollTop > 1;
+  return below && above ? 'both' : below ? 'below' : above ? 'above' : null;
+}
+
+/**
+ * El alto de una lista que no entra entera: el corte cae a mitad de un ítem, así se ve que sigue (en el teléfono la
+ * barra de scroll no se ve; a 390 px el último ítem del ⋯ de Inbox quedaba justo bajo el borde, sin ninguna señal).
+ * Nunca más alto que `max`.
+ */
+function peekHeight(list: HTMLElement, max: number): number {
+  const items = [...list.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  const cut = items.find((it) => it.offsetTop + it.offsetHeight > max);
+  if (!cut || cut === items[0]) return max;
+  return Math.min(max, Math.floor(cut.offsetTop + cut.offsetHeight / 2));
+}
+
 /**
  * Menú (⋯ o la flecha de un mensaje): role="menu", flechas para moverse, Esc
  * cierra y devuelve el foco al botón, clic afuera también cierra. La lista va
@@ -83,6 +104,7 @@ export function MessageMenu({
 }) {
   const [open, setOpenState] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
+  const [more, setMore] = useState<More>(null);
   // Abierto con el clic derecho: en ese punto. Con el botón (o el teclado): pegado a él.
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -121,8 +143,14 @@ export function MessageMenu({
     l.style.maxHeight = prev;
     const vw = document.documentElement.clientWidth || window.innerWidth;
     const vh = window.innerHeight;
-    setPos(at ? menuPlaceAt(at, w, h, vw, vh) : menuPlaceNear(button.current.getBoundingClientRect(), w, h, vw, vh, { align: align ?? 'right', gap: 4, hang }));
+    const spot = at ? menuPlaceAt(at, w, h, vw, vh) : menuPlaceNear(button.current.getBoundingClientRect(), w, h, vw, vh, { align: align ?? 'right', gap: 4, hang });
+    setPos({ ...spot, maxHeight: h > spot.maxHeight + 1 ? peekHeight(l, spot.maxHeight) : spot.maxHeight });
   }, [open, at, align, hang, items.length]);
+
+  // Si la lista se corre por dentro, de qué lado queda algo escondido: la punta se esfuma ahí (data-more).
+  useLayoutEffect(() => {
+    if (pos && list.current) setMore(moreOf(list.current));
+  }, [pos]);
 
   // Clic derecho sobre el mensaje (openMenuAt): abre en el puntero; otro clic derecho lo mueve al nuevo punto.
   useEffect(() => {
@@ -141,6 +169,7 @@ export function MessageMenu({
     if (!open) {
       setPos(null);
       setAt(null);
+      setMore(null);
       return;
     }
     // Sin mover el scroll: la lista todavía puede estar fuera de la pantalla hasta que se ubica.
@@ -195,6 +224,8 @@ export function MessageMenu({
       aria-label={label}
       ref={list}
       onKeyDown={onKey}
+      onScroll={(e) => setMore(moreOf(e.currentTarget))}
+      data-more={more ?? undefined}
       style={pos ? { top: pos.top, left: pos.left, maxHeight: pos.maxHeight } : { top: -9999, left: -9999 }}
     >
       {items.map((it) => (
