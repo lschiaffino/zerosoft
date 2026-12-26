@@ -624,7 +624,7 @@ export async function guardCustomWrite(
 }
 
 /** Entidad de custom fields de cada tipo de registro. */
-export const FIELD_ENTITY = { contact: 'contacts', company: 'companies', deal: 'deals', lead: 'leads' } as const;
+export const FIELD_ENTITY = { contact: 'contacts', company: 'companies', deal: 'deals', lead: 'leads', ticket: 'tickets' } as const;
 
 const ENTITY_TABLE = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' } as const;
 

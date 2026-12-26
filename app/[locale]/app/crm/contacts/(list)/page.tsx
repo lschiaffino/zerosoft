@@ -173,7 +173,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
   });
   const [assocIndustries, assocPipelines, assocLabelRows, assocCtx] = await Promise.all([industriesP, pipelinesP, assocLabelsP, assocCtxP]);
   filterFields.push(
-    ...associatedFilterSets((k) => t(k), ['company', 'deal', 'lead'], {
+    ...associatedFilterSets((k) => t(k), ['company', 'deal', 'lead', 'ticket'], {
       owners,
       lifecycles: crmOpts.all('lifecycle'),
       leadStatuses: crmOpts.all('leadStatus'),
@@ -184,6 +184,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
       labels: assocFilterLabelOptions('contacts', assocLabelRows, (k) => t(`enums.contactCompanyLabel.${k}`)),
       customDefs: assocCtx.customDefs,
       leadStages: assocCtx.leadStages,
+      ticketPipelines: assocCtx.ticketPipelines,
     }),
   );
   // El mismo filtro que aplican "Seleccionar todos" y "Exportar la vista" (lib/crm-filter-http.ts).

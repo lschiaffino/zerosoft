@@ -74,13 +74,13 @@ const MAX_VALUE_LENGTH = 500;
 
 export const EMPTY_FILTER: FilterModel = { v: 1, groups: [] };
 
-export type AssocFilterKind = 'company' | 'contact' | 'deal' | 'lead';
+export type AssocFilterKind = 'company' | 'contact' | 'deal' | 'lead' | 'ticket';
 
 /** Objetos asociados de cada listado, en el orden del panel de filtros. */
 export const ASSOC_KINDS_OF: Record<'contacts' | 'companies' | 'deals', readonly AssocFilterKind[]> = {
-  contacts: ['company', 'deal', 'lead'],
-  companies: ['contact', 'deal', 'lead'],
-  deals: ['company', 'contact', 'lead'],
+  contacts: ['company', 'deal', 'lead', 'ticket'],
+  companies: ['contact', 'deal', 'lead', 'ticket'],
+  deals: ['company', 'contact', 'lead', 'ticket'],
 };
 
 /** Propiedad de asociado que admite "todos los asociados" (no las etiquetas ni los recuentos). */
@@ -96,14 +96,16 @@ export function assocAllowsAll(field: string): boolean {
  * Además: las propiedades propias del asociado (`assoc.<objeto>.custom:<name>`),
  * cuántos asociados tiene (`assoc.<objeto>.count`) y la etiqueta del vínculo
  * (`assoc.<objeto>.label`). Los leads asociados son los del contacto, la
- * empresa o el deal (el que salió de convertir el lead). El SQL lo arma
- * lib/crm.ts (ASSOC_LINKS).
+ * empresa o el deal (el que salió de convertir el lead). Los tickets
+ * asociados son los del contacto o la empresa (el principal y los demás
+ * vínculos) y los del deal. El SQL lo arma lib/crm.ts (ASSOC_LINKS).
  */
 export const ASSOC_FILTER_KEYS: Record<AssocFilterKind, readonly string[]> = {
   company: ['name', 'domain', 'industry', 'lifecycle', 'companyType', 'city', 'country', 'employees', 'annualRevenue', 'owner', 'created'],
   contact: ['name', 'email', 'jobTitle', 'lifecycle', 'leadStatus', 'source', 'city', 'country', 'owner', 'created'],
   deal: ['name', 'amount', 'pipeline', 'stage', 'status', 'priority', 'closeDate', 'owner', 'created'],
   lead: ['name', 'stage', 'status', 'source', 'owner', 'created'],
+  ticket: ['name', 'pipeline', 'stage', 'status', 'priority', 'source', 'owner', 'created', 'closedAt'],
 };
 
 /** Valores especiales de una propiedad de owner: quien mira y los registros sin owner. */
