@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { clientIp } from '@/lib/rate-limit';
-import { savePartial } from '@/lib/forms/responses';
+import { savePartial, withdrawPartial } from '@/lib/forms/responses';
 import { FormsError } from '@/lib/forms/types';
 import { formsLimit } from '@/lib/forms/http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const bodySchema = z.object({
+const saveSchema = z.object({
   slug: z.string().max(62),
   token: z.string().max(64).optional(),
   answers: z.record(z.string(), z.unknown()),
@@ -17,9 +17,26 @@ const bodySchema = z.object({
   consent: z.literal(true),
 });
 
-/** POST: guarda el progreso (respuesta parcial) si el form lo pide y quien responde aceptó. */
+/** Quien responde destildó la casilla: se borra su parcial. */
+const withdrawSchema = z.object({
+  slug: z.string().max(62),
+  token: z.string().max(64),
+  withdraw: z.literal(true),
+});
+
+/**
+ * POST: guarda el progreso (respuesta parcial) si el form lo pide y quien
+ * responde aceptó; con `withdraw: true` borra la parcial de ese token.
+ */
 export async function POST(req: NextRequest) {
-  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+  const raw = await req.json().catch(() => null);
+  const withdraw = withdrawSchema.safeParse(raw);
+  if (withdraw.success) {
+    const limited = await formsLimit(req, 'partial', 120, 3600, withdraw.data.slug);
+    if (limited) return limited;
+    return NextResponse.json({ ok: await withdrawPartial(withdraw.data.slug, withdraw.data.token) });
+  }
+  const parsed = saveSchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: 'invalid_input' }, { status: 400 });
   const limited = await formsLimit(req, 'partial', 120, 3600, parsed.data.slug);
   if (limited) return limited;
