@@ -32,6 +32,7 @@ import InternalContactsPanel from '@/components/groups/InternalContacts';
 import ScheduledExportsPanel from '@/components/groups/ScheduledExportsPanel';
 import PeriskopeImport from '@/components/groups/PeriskopeImport';
 import { LabelsPanel, PropertiesPanel, QuickRepliesPanel, TicketRulesPanel } from '@/components/groups/SettingsPanels';
+import CatalogPanel from '@/components/groups/wa/CatalogPanel';
 import { AccessPanel, AppsPanel, AuditLog, IntegrationsPanel } from '@/components/groups/PlatformPanels';
 
 export const dynamic = 'force-dynamic';
@@ -52,13 +53,14 @@ const API_ROUTES = [
   'POST /api/v1/groups/hubspot/send',
 ];
 
-const TABS = ['numbers', 'invite', 'labels', 'quick', 'properties', 'ticketFields', 'assignment', 'tickets', 'access', 'internal', 'audit', 'exports', 'integrations', 'migrate', 'api', 'apps', 'appearance'] as const;
+const TABS = ['numbers', 'invite', 'labels', 'quick', 'catalog', 'properties', 'ticketFields', 'assignment', 'tickets', 'access', 'internal', 'audit', 'exports', 'integrations', 'migrate', 'api', 'apps', 'appearance'] as const;
 /** Nombres viejos o cercanos de pestañas que llevan a la que corresponde. */
 const TAB_ALIASES: Record<string, (typeof TABS)[number]> = {
   rules: 'tickets',
   sla: 'tickets',
   webhooks: 'integrations',
   replies: 'quick',
+  products: 'catalog',
   fields: 'ticketFields',
   teams: 'assignment',
   'round-robin': 'assignment',
@@ -135,6 +137,8 @@ export default async function GroupsSettingsPage(props: { params: Promise<{ loca
   else if (tab === 'invite') body = <LinesInvite allowed={admin || inviteAppsOf(user).includes('groups')} locale={locale} />;
   else if (tab === 'labels') body = <LabelsPanel initial={await listLabels(user.id, await pageViewer(user))} />;
   else if (tab === 'quick') body = <QuickRepliesPanel initial={await listQuickReplies(user.id)} />;
+  // Catálogo de productos del workspace, como el de WhatsApp Business (se manda desde Adjuntar › Catálogo).
+  else if (tab === 'catalog') body = <CatalogPanel api="/api/groups/catalog" />;
   else if (tab === 'properties') body = <PropertiesPanel initial={await listPropertyDefs(user.id)} canEdit={linesAdmin} />;
   else if (tab === 'ticketFields') body = <PropertiesPanel initial={await listPropertyDefs(user.id, 'ticket')} canEdit={linesAdmin} scope="ticket" />;
   else if (tab === 'tickets')

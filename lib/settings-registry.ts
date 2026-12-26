@@ -112,12 +112,13 @@ const PLATFORM: SettingDef[] = [
 const LINES = '/app/lines/settings';
 const lines = (tab: string) => `${LINES}?tab=${tab}`;
 const LINES_ADMIN_TABS = new Set(['access', 'internal', 'audit', 'exports', 'integrations', 'migrate']);
-const LINES_TABS = ['numbers', 'labels', 'quick', 'properties', 'ticketFields', 'assignment', 'tickets', 'access', 'internal', 'audit', 'exports', 'integrations', 'migrate', 'api', 'apps', 'appearance'] as const;
+const LINES_TABS = ['numbers', 'labels', 'quick', 'catalog', 'properties', 'ticketFields', 'assignment', 'tickets', 'access', 'internal', 'audit', 'exports', 'integrations', 'migrate', 'api', 'apps', 'appearance'] as const;
 const linesTab = (tab: string): MsgRef => (tab === 'appearance' ? 'inboxWa:display.tab' : `groups:settings.tabs.${tab}`);
 
 const LINES_TAB_KW: Partial<Record<string, SettingDef['kw']>> = {
   numbers: { en: 'whatsapp numbers, phone, connect number, QR', es: 'números de whatsapp, teléfono, conectar número, QR', pt: 'números do whatsapp, telefone, conectar número, QR' },
   quick: { en: 'canned responses, templates, snippets', es: 'respuestas rápidas, plantillas', pt: 'respostas rápidas, modelos' },
+  catalog: { en: 'catalog, products, prices, WhatsApp Business', es: 'catálogo, productos, precios, WhatsApp Business', pt: 'catálogo, produtos, preços, WhatsApp Business' },
   integrations: { en: 'hubspot, slack, webhooks, MCP', es: 'hubspot, slack, webhooks, MCP', pt: 'hubspot, slack, webhooks, MCP' },
   migrate: { en: 'periskope, periscope, import, migrate, chat history, message history', es: 'periskope, periscope, importar, migrar, historial de chats, historial de mensajes', pt: 'periskope, periscope, importar, migrar, histórico de conversas, histórico de mensagens' },
   internal: { en: 'internal, team numbers, teammates, company domain, org members', es: 'internos, números del equipo, compañeros, dominio de la empresa', pt: 'internos, números da equipe, colegas, domínio da empresa' },
@@ -189,6 +190,7 @@ const INBOX_DEFS: SettingDef[] = [
   { id: 'inbox-chat-display', area: 'inbox', href: INBOX, title: 'inboxWa:display.title', anchor: 'chat-display', kw: CHAT_DISPLAY_KW() },
   { id: 'inbox-folders', area: 'inbox', href: INBOX, title: 'inbox:folders.title', kw: { en: 'labels, organize', es: 'carpetas, etiquetas, organizar', pt: 'pastas, etiquetas, organizar' } },
   { id: 'inbox-snippets', area: 'inbox', href: INBOX, title: 'inbox:settings.snippets.title', kw: { en: 'quick replies, canned responses, templates', es: 'respuestas rápidas, plantillas', pt: 'respostas rápidas, modelos' } },
+  { id: 'inbox-catalog', area: 'inbox', href: INBOX, title: 'groups:wa.catalog.title', desc: 'groups:wa.catalog.introInbox', kw: { en: 'catalog, products, prices, WhatsApp Business', es: 'catálogo, productos, precios, WhatsApp Business', pt: 'catálogo, produtos, preços, WhatsApp Business' } },
   { id: 'inbox-auto-replies', area: 'inbox', href: INBOX, title: 'inboxWa:autoReplies.title', desc: 'inboxWa:autoReplies.introInbox', kw: { en: 'away message, greeting message, out of office, business hours, auto reply, whatsapp', es: 'mensaje de ausencia, mensaje de bienvenida, fuera de la oficina, horario de atención, respuesta automática, whatsapp', pt: 'mensagem de ausência, mensagem de saudação, fora do escritório, horário de atendimento, resposta automática, whatsapp' } },
   { id: 'inbox-chat-link', area: 'inbox', href: INBOX, title: 'inboxWa:chatLink.title', desc: 'inboxWa:chatLink.introInbox', kw: { en: 'short link, wa.me, QR code, click to chat, share number, whatsapp', es: 'link corto, wa.me, código QR, click para chatear, compartir número, whatsapp', pt: 'link curto, wa.me, código QR, clique para conversar, compartilhar número, whatsapp' } },
   { id: 'inbox-import', area: 'inbox', href: INBOX, title: 'inbox:settings.import.title', desc: 'inbox:settings.import.help', kw: { en: 'history, old chats, import, inbox-zero', es: 'historial, chats viejos, importar, inbox-zero', pt: 'histórico, conversas antigas, importar, inbox-zero' } },

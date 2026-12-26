@@ -722,6 +722,7 @@
       "numbers": "Numbers",
       "labels": "Labels",
       "quick": "Quick replies",
+      "catalog": "Catalog",
       "properties": "Properties",
       "tickets": "Tickets and SLA",
       "api": "API and MCP",
@@ -1942,6 +1943,7 @@
     "action": "Go to inbox"
   },
   "wa": {
+    "catalog": {"title": "Catalog", "attach": "Catalog", "introLines": "Products to send in a chat, like the WhatsApp Business catalog: in a chat, Attach › Catalog sends the photo with the name, price, description and link. The whole team shares this catalog.", "introInbox": "Products to send in a chat, like the WhatsApp Business catalog: in a chat, Attach › Catalog sends the photo with the name, price, description and link. Only you see this catalog.", "add": "Add product", "newTitle": "New product", "editTitle": "Edit product", "edit": "Edit", "editLabel": "Edit {name}", "delete": "Delete", "deleteLabel": "Delete {name}", "deleteTitle": "Delete product", "deleteBody": "{name} leaves the catalog. Messages already sent stay as they are.", "name": "Name", "price": "Price", "pricePlaceholder": "$ 25", "description": "Description", "link": "Link", "linkPlaceholder": "example.com/product", "photo": "Photo", "photoAdd": "Add a photo", "photoHelp": "An image up to 4 MB. It goes out with the name, price and link as its caption.", "save": "Save", "cancel": "Cancel", "retry": "Try again", "loading": "Loading the catalog", "empty": "No products yet. Add the ones you send the most.", "loadError": "Could not load the catalog.", "photoError": "Could not attach the product photo. Try again.", "pickTitle": "Send a product", "search": "Search products", "noResults": "No product matches that search.", "pickEmpty": "The catalog is empty. Add products from Edit catalog.", "manage": "Edit catalog", "errors": {"invalid_input": "The product needs a name.", "invalid_url": "Check the link: it has to be a web address.", "too_many": "The catalog is full (500 products). Delete some first.", "not_image": "The photo has to be an image.", "file_too_large": "The photo is larger than 4 MB.", "not_found": "That product no longer exists.", "conflict": "The product changed in the meantime. Try again.", "generic": "Something went wrong. Try again."}},
     "firstUp": {
       "title": "First up",
       "subtitle": "The three chats waiting on you the most: oldest first, with VIPs and questions ahead.",
@@ -3304,6 +3306,7 @@
     }
   },
   "slash": {
+    "catalog": {"name": "catalog", "desc": "Send a product from the catalog", "keys": "products product price shop store"},
     "availability": {
       "name": "availability",
       "desc": "Share the times you are free",

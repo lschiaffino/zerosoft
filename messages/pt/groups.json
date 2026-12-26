@@ -722,6 +722,7 @@
       "numbers": "Números",
       "labels": "Etiquetas",
       "quick": "Respostas rápidas",
+      "catalog": "Catálogo",
       "properties": "Propriedades",
       "tickets": "Tickets e SLA",
       "api": "API e MCP",
@@ -1942,6 +1943,7 @@
     "action": "Ir para a caixa"
   },
   "wa": {
+    "catalog": {"title": "Catálogo", "attach": "Catálogo", "introLines": "Produtos para enviar em uma conversa, como o catálogo do WhatsApp Business: em uma conversa, Anexar › Catálogo envia a foto com o nome, o preço, a descrição e o link. Toda a equipe compartilha este catálogo.", "introInbox": "Produtos para enviar em uma conversa, como o catálogo do WhatsApp Business: em uma conversa, Anexar › Catálogo envia a foto com o nome, o preço, a descrição e o link. Só você vê este catálogo.", "add": "Adicionar produto", "newTitle": "Novo produto", "editTitle": "Editar produto", "edit": "Editar", "editLabel": "Editar {name}", "delete": "Excluir", "deleteLabel": "Excluir {name}", "deleteTitle": "Excluir produto", "deleteBody": "{name} sai do catálogo. As mensagens já enviadas ficam como estão.", "name": "Nome", "price": "Preço", "pricePlaceholder": "R$ 25", "description": "Descrição", "link": "Link", "linkPlaceholder": "exemplo.com/produto", "photo": "Foto", "photoAdd": "Adicionar uma foto", "photoHelp": "Uma imagem de até 4 MB. Vai com o nome, o preço e o link como legenda.", "save": "Salvar", "cancel": "Cancelar", "retry": "Tentar de novo", "loading": "Carregando o catálogo", "empty": "Ainda não há produtos. Adicione os que você mais envia.", "loadError": "Não foi possível carregar o catálogo.", "photoError": "Não foi possível anexar a foto do produto. Tente de novo.", "pickTitle": "Enviar um produto", "search": "Buscar produtos", "noResults": "Nenhum produto corresponde a essa busca.", "pickEmpty": "O catálogo está vazio. Adicione produtos em Editar catálogo.", "manage": "Editar catálogo", "errors": {"invalid_input": "O produto precisa de um nome.", "invalid_url": "Confira o link: tem que ser um endereço da web.", "too_many": "O catálogo está cheio (500 produtos). Exclua alguns primeiro.", "not_image": "A foto tem que ser uma imagem.", "file_too_large": "A foto tem mais de 4 MB.", "not_found": "Esse produto não existe mais.", "conflict": "O produto mudou nesse meio-tempo. Tente de novo.", "generic": "Algo deu errado. Tente de novo."}},
     "firstUp": {
       "title": "Primeiro",
       "subtitle": "As três conversas que mais esperam por você: primeiro as que esperam há mais tempo, com os VIP e as perguntas na frente.",
@@ -3304,6 +3306,7 @@
     }
   },
   "slash": {
+    "catalog": {"name": "catálogo", "desc": "Enviar um produto do catálogo", "keys": "produtos produto preço loja"},
     "availability": {
       "name": "disponibilidade",
       "desc": "Compartilhar os horários em que você está livre",

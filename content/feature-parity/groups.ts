@@ -380,6 +380,14 @@ const parity: ProductParity = {
         'No menu / do campo de mensagem, junto aos comandos da conversa (atribuir, fechar, etiqueta, nota, ticket, enviar mais tarde e mais). Como no WhatsApp Business, uma resposta rápida pode levar uma foto, um vídeo ou um documento (até 4 MB) que abre na prévia de anexos com o texto como legenda',
       ],
     }),
+    row('catalog', 'inbox', ['Product catalog to send in a chat', 'Catálogo de productos para mandar en un chat', 'Catálogo de produtos para enviar numa conversa'], 'have', {
+      competitorHas: false,
+      detail: [
+        'Like the WhatsApp Business catalog: in Settings › Catalog the team keeps one list of products with name, price, description, link and a photo (up to 4 MB). In a chat, Attach › Catalog opens it with a search; the chosen product goes to the attachment preview as its photo, with the name in bold, price, description and link as the caption, ready to review and send (without a photo, that text goes to the field). The same in Inbox, with a catalog of your own. Not a native WhatsApp catalog message: it goes out as a photo with a caption',
+        'Como el catálogo de WhatsApp Business: en Ajustes › Catálogo el equipo arma una lista de productos con nombre, precio, descripción, link y una foto (hasta 4 MB). En un chat, Adjuntar › Catálogo la abre con búsqueda; el producto elegido va a la vista previa de adjuntos como su foto, con el nombre en negrita, el precio, la descripción y el link como pie, listo para revisar y mandar (sin foto, ese texto va al campo). Lo mismo en Inbox, con un catálogo propio. No es el mensaje de catálogo nativo de WhatsApp: sale como foto con pie',
+        'Como o catálogo do WhatsApp Business: em Configurações › Catálogo a equipe monta uma lista de produtos com nome, preço, descrição, link e uma foto (até 4 MB). Numa conversa, Anexar › Catálogo abre a lista com busca; o produto escolhido vai para a prévia de anexos como sua foto, com o nome em negrito, o preço, a descrição e o link como legenda, pronto para revisar e enviar (sem foto, esse texto vai para o campo). O mesmo no Inbox, com um catálogo próprio. Não é a mensagem de catálogo nativa do WhatsApp: sai como foto com legenda',
+      ],
+    }),
     row('filters', 'inbox', ['Filters: unread, unanswered, mine, label', 'Filtros: sin leer, sin responder, míos, etiqueta', 'Filtros: não lidas, sem resposta, minhas, etiqueta'], 'have'),
     row('jump-to-date', 'inbox', ['Go to a date in a chat', 'Ir a una fecha en un chat', 'Ir para uma data numa conversa'], 'have', {
       detail: [

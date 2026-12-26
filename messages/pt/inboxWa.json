@@ -111,7 +111,8 @@
     "invalid_contact": "Esse contato não está no seu CRM.",
     "invalid_company": "Essa empresa não está no seu CRM.",
     "invalid_image": "Use uma imagem PNG, JPG ou WebP.",
-    "snippet_media": "Não foi possível anexar o arquivo desse snippet. Tente de novo."
+    "snippet_media": "Não foi possível anexar o arquivo desse snippet. Tente de novo.",
+    "catalog_photo": "Não foi possível anexar a foto do produto. Tente de novo."
   },
   "groupEdit": {
     "editName": "Editar o nome do grupo",
