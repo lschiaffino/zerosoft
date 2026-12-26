@@ -407,6 +407,12 @@
         "none": "Sem fundo"
       },
       "format": "Formato do texto"
+    },
+    "font": {
+      "title": "Fonte",
+      "default": "Padrão",
+      "serif": "Serif",
+      "mono": "Mono"
     }
   },
   "database": {
@@ -861,8 +867,13 @@
       "symbols": "Símbolos",
       "nature": "Natureza",
       "food": "Comida",
+      "people": "Pessoas",
+      "travel": "Viagens e lugares",
+      "activities": "Atividades",
+      "flags": "Bandeiras",
       "results": "Resultados"
     },
+    "groups": "Grupos de emojis",
     "upload": "Enviar imagem"
   },
   "share": {
@@ -1134,7 +1145,31 @@
     "noPages": "Ainda não há páginas.",
     "hint": "Enter para abrir, Esc para fechar",
     "open": "Buscar",
-    "shortcut": "⌘P"
+    "shortcut": "⌘P",
+    "emptyFiltered": "Nenhuma página corresponde à sua busca com estes filtros.",
+    "filters": {
+      "title": "Filtros de busca",
+      "sort": "Ordem",
+      "sorts": {
+        "best": "Melhor correspondência",
+        "edited": "Última edição, mais novas primeiro",
+        "edited_asc": "Última edição, mais antigas primeiro",
+        "created": "Criação, mais novas primeiro"
+      },
+      "edited": "Editada",
+      "days": {
+        "0": "Em qualquer momento",
+        "1": "Últimas 24 horas",
+        "7": "Últimos 7 dias",
+        "30": "Últimos 30 dias",
+        "365": "Último ano"
+      },
+      "in": "Em",
+      "anywhere": "Todos os lugares",
+      "noTeamspace": "Fora dos teamspaces",
+      "titles": "Só títulos",
+      "clear": "Limpar filtros"
+    }
   },
   "notionImport": {
     "link": "Importar",

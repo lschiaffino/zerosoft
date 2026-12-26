@@ -225,7 +225,8 @@
     "ai_disabled": "A IA não está disponível neste workspace. Escreva o texto à mão.",
     "ai_quota": "Este workspace usou os tokens de IA do mês. Escreva o texto à mão.",
     "draft_failed": "O modelo não conseguiu escrever. Tente de novo ou escreva à mão.",
-    "model_not_available": "Esse modelo não está disponível para este agente."
+    "model_not_available": "Esse modelo não está disponível para este agente.",
+    "plan_too_small": "São necessárias pelo menos duas partes com pedido."
   },
   "follow": {
     "label": "Continuar com o agente",
@@ -497,5 +498,26 @@
     "medium": "Médio",
     "high": "Alto",
     "effort": "Raciocínio {level, select, low {baixo} medium {médio} other {alto}}"
+  },
+  "group": {
+    "title": "Pedido dividido: {title}",
+    "progress": "{done} de {total} prontas",
+    "part": "Parte {n} de {total}",
+    "loading": "Carregando as partes…",
+    "loadError": "Não deu para carregar as outras partes."
+  },
+  "plan": {
+    "open": "Dividir em várias tarefas",
+    "planning": "Dividindo…",
+    "title": "Dividir em tarefas",
+    "intro": "O coordenador dividiu o pedido em partes. Cada uma roda em paralelo como uma tarefa própria, com seu branch e sua VM em {repo}. Revise antes de começar.",
+    "partN": "Parte {n}",
+    "remove": "Remover a parte {n}",
+    "partPrompt": "O que esta parte faz",
+    "add": "Adicionar uma parte",
+    "hint": "Cada agente recebe sua parte, os títulos das outras e o pedido completo como contexto. Cada parte abre seu próprio pull request.",
+    "back": "Voltar ao pedido",
+    "start": "{n, plural, one {Começar # tarefa} other {Começar # tarefas}}",
+    "single": "O coordenador não encontrou partes que dá para fazer separadas. Comece como uma tarefa só."
   }
 }
