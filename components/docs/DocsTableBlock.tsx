@@ -964,7 +964,8 @@ export default function DocsTableBlock({
                       onMouseEnter={readOnly ? undefined : () => setHover([r, c])}
                       // Shift+clic elige un rango desde la celda activa (para combinarlo desde el menú).
                       onMouseDownCapture={(e) => {
-                        if (readOnly || !e.shiftKey || e.button !== 0) return;
+                        // En la misma celda, Shift+clic sigue extendiendo la selección de texto.
+                        if (readOnly || !e.shiftKey || e.button !== 0 || (r === ar && c === ac)) return;
                         e.preventDefault();
                         e.stopPropagation();
                         setRange([ar, ac, r, c]);
