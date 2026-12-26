@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
@@ -120,6 +121,36 @@ export default function Reports({ report, audit, canExport, custom }: { report: 
               </li>
             ))}
           </ul>
+        )}
+      </section>
+      <section className="ppl-panel" data-testid="people-hygiene">
+        <h2 className="ppl-panel-title">{t('reports.hygiene')}</h2>
+        <p className="ppl-hint">{t('reports.hygieneHint')}</p>
+        {report.hygiene.issues.length === 0 ? (
+          <EmptyState compact quiet body={t('reports.hygieneClean')} />
+        ) : (
+          <>
+            <p className="ppl-hint" data-testid="people-hygiene-summary">
+              {t('reports.hygieneSummary', { incomplete: report.hygiene.incomplete, total: report.hygiene.checked })}
+            </p>
+            <ul className="ppl-hygiene">
+              {report.hygiene.issues.map((i) => (
+                <li key={i.check} data-testid={`people-hygiene-${i.check}`}>
+                  <span className="ppl-hygiene-label">{t(`reports.hygieneChecks.${i.check}`)}</span>
+                  <span className="ppl-bars-num">{i.count}</span>
+                  <span className="ppl-hygiene-people">
+                    {i.people.map((p, n) => (
+                      <span key={p.id}>
+                        {n > 0 && ', '}
+                        <Link href={`/app/people/${p.id}`}>{p.name}</Link>
+                      </span>
+                    ))}
+                    {i.count > i.people.length && <span className="ppl-muted">{t('reports.hygieneMore', { n: i.count - i.people.length })}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
       {custom}
