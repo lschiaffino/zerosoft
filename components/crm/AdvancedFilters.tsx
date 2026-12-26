@@ -42,8 +42,8 @@ export interface DraftRule {
   /** Texto a medio escribir en un campo de varios valores: cuenta como un valor más al aplicar. */
   text: string;
   picking: boolean;
-  /** Propiedad de asociados: la tienen que cumplir todos (FilterCond.q = 'all'). */
-  all: boolean;
+  /** Propiedad de asociados: la tienen que cumplir todos (FilterCond.q = 'all'). El filtro de una columna no lo usa. */
+  all?: boolean;
 }
 
 interface DraftGroup {
