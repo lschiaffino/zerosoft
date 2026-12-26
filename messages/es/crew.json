@@ -226,7 +226,9 @@
     "ai_quota": "Este workspace usó sus tokens de IA del mes. Escribí el texto a mano.",
     "draft_failed": "El modelo no pudo redactarlo. Probá de nuevo o escribilo a mano.",
     "model_not_available": "Ese modelo no está disponible para este agente.",
-    "plan_too_small": "Hacen falta al menos dos partes con pedido."
+    "plan_too_small": "Hacen falta al menos dos partes con pedido.",
+    "file_changed": "El archivo cambió en el workspace desde que lo abriste (puede que lo haya editado el agente). Recargalo para ver la versión nueva.",
+    "file_not_found": "Ese archivo ya no está en el workspace."
   },
   "follow": {
     "label": "Seguir con el agente",
@@ -379,7 +381,8 @@
       "changes": "Cambios",
       "pr": "Pull request",
       "preview": "Vista previa",
-      "chat": "Chat"
+      "chat": "Chat",
+      "files": "Archivos"
     },
     "status": {
       "creating": "Armándose",
@@ -454,6 +457,25 @@
       "resume": "Retomar en una pestaña de agente nueva",
       "backToCurrent": "Volver a la actual",
       "moreLines": "{n} líneas más que no se muestran."
+    },
+    "files": {
+      "label": "Archivos del workspace",
+      "filter": "Filtrar archivos",
+      "empty": "Ningún archivo coincide.",
+      "more": "Se ven los primeros {n}. Escribí para achicar la lista.",
+      "pick": "Elegí un archivo para verlo o editarlo.",
+      "save": "Guardar",
+      "saved": "Guardado",
+      "revert": "Descartar cambios",
+      "reload": "Recargar",
+      "edit": "Editar",
+      "preview": "Vista previa",
+      "back": "Todos los archivos",
+      "binary": "Este archivo no es texto, así que no se puede mostrar acá.",
+      "tooLarge": "Este archivo es demasiado grande para abrirlo acá ({size}). Usá una pestaña de terminal.",
+      "unsaved": "Tenés cambios sin guardar en {file}. ¿Los descartás?",
+      "editor": "Contenido de {file}",
+      "loading": "Cargando…"
     }
   },
   "notify": {
