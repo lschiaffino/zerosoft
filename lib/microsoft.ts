@@ -350,6 +350,8 @@ export interface GraphAttachment {
   filename: string;
   mimetype: string;
   data: Buffer;
+  /** Imagen dentro del HTML (src="cid:…"): va como adjunto en línea con este Content-ID. Hasta 3 MB. */
+  contentId?: string;
 }
 
 /** Hasta este tamaño un adjunto va en un solo pedido (Graph acepta hasta 3 MB así; el base64 suma un tercio). */
@@ -364,7 +366,13 @@ export async function graphAttachFile(token: string, draftId: string, f: GraphAt
     await graphRequest(token, base, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ '@odata.type': '#microsoft.graph.fileAttachment', name: f.filename, contentType: f.mimetype, contentBytes: f.data.toString('base64') }),
+      body: JSON.stringify({
+        '@odata.type': '#microsoft.graph.fileAttachment',
+        name: f.filename,
+        contentType: f.mimetype,
+        contentBytes: f.data.toString('base64'),
+        ...(f.contentId ? { isInline: true, contentId: f.contentId } : {}),
+      }),
     });
     return;
   }
