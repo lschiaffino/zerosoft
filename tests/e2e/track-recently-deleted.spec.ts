@@ -209,24 +209,28 @@ test('⌘K ofrece Borrados hace poco del team abierto, desde el team y desde un 
   await expect(palette).toBeHidden();
 });
 
-test('⌘K › Borrados hace poco a 390 px: se toca con el dedo y no hay scroll al costado', async ({ page, request }, info) => {
+test('⌘K › Borrados hace poco a 390 px: se toca con el dedo y no hay scroll al costado', async ({ browser, request, baseURL }, info) => {
   test.slow();
   const s = await seed(request);
   const command = `Recently deleted in Trash ${s.tag}`;
-  await page.setViewportSize({ width: 390, height: 844 });
   for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.goto(`/en/app/track/team/${s.key}`, { waitUntil: 'networkidle' });
-    const palette = await openPalette(page);
-    const option = palette.getByRole('option', { name: command });
-    await expect(option).toBeVisible({ timeout: 30_000 });
-    expect((await option.boundingBox())?.height ?? 0, scheme).toBeGreaterThanOrEqual(40);
-    await noSidewaysScroll(page, scheme);
-    await info.attach(`cmdk-recently-deleted-390-${scheme}`, { body: await page.screenshot(), contentType: 'image/png' });
-    await page.keyboard.press('Escape');
-    await expect(palette).toBeHidden();
+    // Un teléfono de verdad: pantalla táctil (pointer: coarse), donde las filas de ⌘K miden 44 px.
+    const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: scheme });
+    const page = await ctx.newPage();
+    try {
+      await page.goto(`/en/app/track/team/${s.key}`, { waitUntil: 'networkidle' });
+      const palette = await openPalette(page);
+      const option = palette.getByRole('option', { name: command });
+      await expect(option).toBeVisible({ timeout: 30_000 });
+      expect((await option.boundingBox())?.height ?? 0, scheme).toBeGreaterThanOrEqual(40);
+      await noSidewaysScroll(page, scheme);
+      await info.attach(`cmdk-recently-deleted-390-${scheme}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await page.keyboard.press('Escape');
+      await expect(palette).toBeHidden();
+    } finally {
+      await ctx.close();
+    }
   }
-  await page.emulateMedia({ colorScheme: 'light' });
 });
 
 test('⌘K no ofrece Borrados hace poco de un team privado a quien no es miembro', async ({ page, request, browser, baseURL }) => {
