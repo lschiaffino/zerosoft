@@ -11,6 +11,7 @@ import { buildPageTree, type DocsPageSummary, type DocsShareRole } from '@/lib/d
 import DocsGlyph from './DocsGlyphs';
 import DocsPageSwitcher, { DOCS_SWITCHER_EVENT } from './DocsPageSwitcher';
 import DocsPageIcon from './DocsPageIcon';
+import { DOCS_PAGE_DRAG_TYPE, encodePageDrag, isPageDrag, parsePageDrag } from '@/lib/docs-drag';
 import { DOCS_FAVORITES_EVENT, type DocsFavoriteRow } from './favorites';
 import type { DocsTeamspaceWithMe } from '@/lib/docs-access';
 
@@ -308,7 +309,9 @@ export default function DocsSidebar({
   const handleDrop = useCallback(
     (e: React.DragEvent, targetId: string | null, zone: DropZone = 'inside') => {
       e.preventDefault();
-      const pageId = e.dataTransfer.getData('text/plain');
+      // Una página arrastrada desde el texto de una página (la fila de una subpágina), en esta ventana o en
+      // otra, trae su id aparte; una entrada del árbol, como texto.
+      const pageId = parsePageDrag(e.dataTransfer.getData(DOCS_PAGE_DRAG_TYPE))?.id ?? e.dataTransfer.getData('text/plain');
       setDragId(null);
       setDropId(null);
       if (!pageId || pageId === targetId) return;
@@ -366,6 +369,8 @@ export default function DocsSidebar({
           draggable
           onDragStart={(e) => {
             e.dataTransfer.setData('text/plain', node.id);
+            // Soltada en una página abierta (en esta ventana o en otra), se muda adentro de esa página.
+            e.dataTransfer.setData(DOCS_PAGE_DRAG_TYPE, encodePageDrag({ id: node.id, from: node.parent_id ?? null, title: node.title || t('untitled') }));
             setDragId(node.id);
           }}
           onDragEnd={() => {
@@ -374,7 +379,8 @@ export default function DocsSidebar({
           }}
           onDragOver={(e) => {
             e.preventDefault();
-            if (dragId && dragId !== node.id) {
+            // También una página que viene de otra ventana (la fila de una subpágina): no hay dragId local.
+            if ((dragId && dragId !== node.id) || (!dragId && isPageDrag(e.dataTransfer.types))) {
               setDropId(node.id);
               setDropZone(reorderAction ? zoneFor(e) : 'inside');
             }

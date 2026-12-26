@@ -931,18 +931,20 @@ export default function DocsEditorClient({
   const openSubpage = useCallback((id: string) => router.push(`/app/docs/${id}`), [router]);
   /** Muda una subpágina a otra página (su fila soltada sobre una página del árbol). */
   const moveSubpage = useCallback(
-    async (id: string, parentId: string) => {
+    async (id: string, parentId: string, after?: string) => {
       const res = await fetch(`/api/docs/pages/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ parent_id: parentId }),
+        body: JSON.stringify(after === undefined ? { parent_id: parentId } : { parent_id: parentId, subpage_after: after }),
       }).catch(() => null);
       if (!res?.ok) return false;
       // El árbol del costado y la lista de subpáginas se ponen al día.
       router.refresh();
+      // Mudada a esta página (soltada desde otra ventana o del árbol): su fila llega con el próximo pulso, ya.
+      if (parentId === page.id) pulseNow();
       return true;
     },
-    [router],
+    [router, page.id, pulseNow],
   );
 
   const trashPage = useCallback(async () => {
