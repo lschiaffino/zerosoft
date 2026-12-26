@@ -15,7 +15,7 @@ import { parseStoredAttachments, type OutgoingAttachment, type StoredEmailAttach
 import { withSignature } from './crm-email-signature-shared';
 import { signatureInlineImages, withoutMarkdownImages, type SignatureInlineImage } from './crm-email-signature-image';
 import { noteMarkdownToText, plainToMarkdown, sanitizeNoteMarkdown } from './crm-note-format';
-import { renderTrackMarkdown } from './track-markdown';
+import { hexTextColor, renderTrackMarkdown, TEXT_FONT_STACKS, TEXT_FONTS, type TextFont } from './track-markdown';
 import { fieldsHiddenForAnyone, hiddenFieldsFor, redactCustomJson, type FieldViewer } from './crm-field-perms';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
 import { sendEmail } from './email';
@@ -454,7 +454,7 @@ const RICH_STYLES: Record<string, string> = {
   th: 'border:1px solid #ddd;padding:4px 8px;text-align:left',
   td: 'border:1px solid #ddd;padding:4px 8px',
 };
-/** Color y tamaño de un tramo ([texto]{color=red size=large}) en el email: valores fijos, legibles sobre blanco. */
+/** Color, tamaño y tipografía de un tramo ([texto]{color=red size=large font=georgia}) en el email: los de la lista, legibles sobre blanco, o un color libre (#rrggbb). */
 const EMAIL_TEXT_COLORS: Record<string, string> = { red: '#c62828', orange: '#b45309', green: '#0c7a3d', blue: '#1d4ed8', purple: '#7c3aed', gray: '#6b7280' };
 const EMAIL_TEXT_SIZES: Record<string, string> = { small: '12px', large: '18px' };
 const RICH_TAGS = ['p', 'br', 'span', 'strong', 'em', 'del', 'ul', 'ol', 'li', 'blockquote', 'a', 'h1', 'h2', 'h3', 'pre', 'code', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td'];
@@ -496,11 +496,12 @@ export function markdownToEmailHtml(
       b: 'strong',
       i: 'em',
       s: 'del',
-      // Un tramo con color o tamaño lleva su estilo en línea; cualquier otro <span> (una mención) queda sin atributos.
+      // Un tramo con color, tamaño o tipografía lleva su estilo en línea; cualquier otro <span> (una mención) queda sin atributos.
       span: (tagName, attribs) => {
-        const color = EMAIL_TEXT_COLORS[attribs['data-color'] ?? ''];
+        const color = EMAIL_TEXT_COLORS[attribs['data-color'] ?? ''] ?? hexTextColor(attribs['data-color']);
         const size = EMAIL_TEXT_SIZES[attribs['data-size'] ?? ''];
-        const style = [color ? `color:${color}` : '', size ? `font-size:${size}` : ''].filter(Boolean).join(';');
+        const font = TEXT_FONTS.includes(attribs['data-font'] as TextFont) ? TEXT_FONT_STACKS[attribs['data-font'] as TextFont] : '';
+        const style = [color ? `color:${color}` : '', size ? `font-size:${size}` : '', font ? `font-family:${font}` : ''].filter(Boolean).join(';');
         const out: sanitizeHtml.Attributes = style ? { style } : {};
         return { tagName, attribs: out };
       },
