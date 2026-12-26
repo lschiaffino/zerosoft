@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-25',
+  lastReviewed: '2026-12-26',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -735,6 +735,18 @@ const parity: ProductParity = {
       area: 'ux',
       label: { en: 'Actions in Cmd+K', es: 'Acciones en Cmd+K', pt: 'Ações no Cmd+K' },
       detail: { en: 'On the open issue, hovered row or selection: change status, priority, assignee, labels, estimate, due date, cycle, milestone, set or remove parent, create sub-issue, copy ID, URL and branch, open and delete', es: 'Sobre el issue abierto, la fila bajo el mouse o la selección: cambiar estado, prioridad, asignado, labels, estimación, vencimiento, cycle, milestone, elegir o quitar padre, crear sub-issue, copiar ID, URL y rama, abrir y borrar', pt: 'No issue aberto, na linha sob o mouse ou na seleção: mudar status, prioridade, responsável, labels, estimativa, prazo, cycle, milestone, escolher ou remover pai, criar sub-issue, copiar ID, URL e branch, abrir e excluir' },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
+      id: 'recently-deleted',
+      area: 'ux',
+      label: { en: 'Recently deleted issues', es: 'Issues borrados hace poco', pt: 'Issues excluídos recentemente' },
+      detail: {
+        en: 'A deleted issue stays 30 days in Recently deleted, a view of its team: Restore brings it back with its sub-issues, comments and attachments, and owners and admins can delete it for good. Only people who can see the team see it. A deleted issue has no page of its own while it is there, and restoring it does not take it out of the Linear trash when the Linear sync deleted it there',
+        es: 'Un issue borrado queda 30 días en Borrados hace poco, una vista de su team: Restaurar lo trae de vuelta con sus sub-issues, comentarios y adjuntos, y los dueños y admins lo pueden borrar del todo. Solo lo ve quien ve el team. Mientras está ahí el issue no tiene página propia, y restaurarlo no lo saca de la papelera de Linear si la sincronización con Linear lo borró allá',
+        pt: 'Um issue excluído fica 30 dias em Excluídos recentemente, uma visão da equipe: Restaurar o traz de volta com sub-issues, comentários e anexos, e donos e admins podem excluí-lo de vez. Só quem vê a equipe o vê. Enquanto está lá o issue não tem página própria, e restaurá-lo não o tira da lixeira do Linear se a sincronização com o Linear o excluiu lá',
+      },
       status: 'have',
       competitorHas: true,
     },

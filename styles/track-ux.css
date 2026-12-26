@@ -2410,7 +2410,7 @@ a.track-issue-link .track-status-glyph {
   }
 }
 
-body:has(.track-bulk-bar) .fl-root {
+html.track-bulk-open .fl-root {
   display: none;
 }
 

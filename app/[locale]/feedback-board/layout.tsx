@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 /**
  * Board público (feedback.zerosoft.ai o /<locale>/feedback-board). El chrome
  * propio lo pone cada página (BoardChrome) para marcar la sección activa;
- * .bp-root apaga el header y footer de marketing (board-public.css).
+ * el header y el footer de marketing los deja afuera ChromeGate (components/ChromeGate.tsx).
  */
 export default function FeedbackBoardLayout({ children }: { children: ReactNode }) {
   return <div className="bp-root">{children}</div>;

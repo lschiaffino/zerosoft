@@ -91,7 +91,7 @@ async function accessibleIssue(ctx: TrackApiCtx, ref: string): Promise<{ issue: 
     const scope = scopeSql(ctx);
     const row = (await getDb()
       .prepare(
-        `SELECT i.id FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+        `SELECT i.id FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
          WHERE i.identifier = ? AND ${scope.sql} LIMIT 2`,
       )
       .all(ref.toUpperCase(), ...scope.args)) as Array<{ id: string }>;
@@ -293,7 +293,7 @@ export async function apiListIssues(ctx: TrackApiCtx, query: z.infer<typeof apiI
     const db = getDb();
     const total = (
       (await db
-        .prepare(`SELECT COUNT(*) AS c FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id WHERE ${whereSql}`)
+        .prepare(`SELECT COUNT(*) AS c FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id WHERE ${whereSql}`)
         .get(...args)) as { c: number }
     ).c;
     const rows = (await db
@@ -683,7 +683,7 @@ async function ticketIssueIds(ctx: TrackApiCtx, q: z.infer<typeof apiTicketQuery
   const rows = (await getDb()
     .prepare(
       `SELECT r.issue_id AS id, MIN(r.rowid) AS seq FROM track_external_refs r
-       JOIN track_issues i ON i.id = r.issue_id
+       JOIN track_issues_live i ON i.id = r.issue_id
        JOIN track_projects p ON p.id = i.project_id
        WHERE r.provider = ? AND (r.external_id = ? OR substr(r.external_id, 1, ?) = ?)
          AND (? IS NULL OR json_extract(r.meta, ?) IS NULL OR lower(json_extract(r.meta, ?)) = lower(?))

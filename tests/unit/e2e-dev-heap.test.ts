@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { E2E_DEV_HEAP_DEFAULT_MB, e2eDevHeapMb } from '../e2e/dev-heap';
+import { E2E_DEV_HEAP_DEFAULT_MB, e2eDevHeapMb, globalSetupTimeoutMs } from '../e2e/dev-heap';
 
 describe('tope de memoria de next dev en el e2e (E2E_DEV_HEAP_MB)', () => {
   it('sin la variable queda el default de 3072', () => {
@@ -20,6 +20,19 @@ describe('tope de memoria de next dev en el e2e (E2E_DEV_HEAP_MB)', () => {
     for (const raw of ['abc', '5120MB', '5e3', '-4096', '4096.5', '0', '512', '16385', '999999', '0x1400']) {
       expect(e2eDevHeapMb(raw), raw).toBe(3072);
     }
+  });
+});
+
+describe('tope del pedido de global-setup', () => {
+  it('con E2E_DEV=1 fuera de CI espera 180 s: next dev compila la ruta la primera vez', () => {
+    expect(globalSetupTimeoutMs({ E2E_DEV: '1' })).toBe(180_000);
+  });
+
+  it('CI y la corrida local sin E2E_DEV quedan en los 30 s de siempre', () => {
+    expect(globalSetupTimeoutMs({})).toBe(30_000);
+    expect(globalSetupTimeoutMs({ CI: '1' })).toBe(30_000);
+    expect(globalSetupTimeoutMs({ E2E_DEV: '1', CI: '1' })).toBe(30_000);
+    expect(globalSetupTimeoutMs({ E2E_DEV: 'true' })).toBe(30_000);
   });
 });
 

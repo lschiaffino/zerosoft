@@ -3,8 +3,10 @@ import { NextRequest } from 'next/server';
 import { getDb } from '@/lib/db';
 import { addMember, createTeam } from '@/lib/teams';
 import { createIssue, createProject, deleteIssue, updateIssue } from '@/lib/track-data';
+import { purgeDeletedIssue } from '@/lib/track-trash';
 import { DESCRIPTION_VERSIONS_MAX, descriptionText, listDescriptionVersions, snapshotDescription } from '@/lib/track-description-history';
 import { diffText } from '@/lib/docs-diff';
+import { runsIntoPrevious } from '@/components/track/descriptionDiffGap';
 import { makeUser } from './helpers';
 
 /**
@@ -175,12 +177,31 @@ describe('Track: historial de la descripción', () => {
     expect(await count(s.issue.id)).toBe(2);
   });
 
-  it('borrar el issue borra su historial', async () => {
+  it('borrar el issue guarda su historial mientras está en la papelera; borrarlo del todo se lo lleva', async () => {
     const s = await setup();
     session.user = { ...s.owner, team: s.team, role: 'owner' };
     await updateIssue(s.issue.id, { description: blocks('Second draft') }, s.owner.id);
     expect(await count(s.issue.id)).toBe(1);
     await deleteIssue(s.issue.id);
+    expect(await count(s.issue.id)).toBe(1);
+    expect(await purgeDeletedIssue(s.issue.project_id, s.issue.id)).toBe(1);
     expect(await count(s.issue.id)).toBe(0);
+  });
+
+  it('una palabra quitada y su reemplazo pegados piden un aire; con espacio de por medio o al lado de texto igual, no', () => {
+    const diff = diffText('First draft', 'Second draft');
+    const changes = diff.filter((d) => d.op !== 'eq');
+    expect(changes.map((d) => d.text)).toEqual(expect.arrayContaining(['First', 'Second']));
+    const flags = diff.map((seg, i) => runsIntoPrevious(diff[i - 1], seg));
+    expect(flags.filter(Boolean)).toHaveLength(1);
+    expect(diff[flags.indexOf(true)].op).not.toBe('eq');
+    expect(runsIntoPrevious(undefined, { op: 'del', text: 'a' })).toBe(false);
+    expect(runsIntoPrevious({ op: 'eq', text: 'a' }, { op: 'ins', text: 'b' })).toBe(false);
+    expect(runsIntoPrevious({ op: 'del', text: 'a' }, { op: 'eq', text: 'b' })).toBe(false);
+    expect(runsIntoPrevious({ op: 'del', text: 'a ' }, { op: 'ins', text: 'b' })).toBe(false);
+    expect(runsIntoPrevious({ op: 'del', text: 'a' }, { op: 'ins', text: ' b' })).toBe(false);
+    expect(runsIntoPrevious({ op: 'del', text: 'a' }, { op: 'del', text: 'b' })).toBe(false);
+    expect(runsIntoPrevious({ op: 'ins', text: 'a' }, { op: 'del', text: 'b' })).toBe(true);
+    expect(runsIntoPrevious({ op: 'del', text: 'a' }, { op: 'ins', text: 'b' })).toBe(true);
   });
 });

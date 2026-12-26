@@ -520,6 +520,7 @@
     "blog": "Blog",
     "allProducts": "All products",
     "freeTools": "Free tools",
+    "allTools": "All free tools",
     "oss": "Open source under AGPLv3. Enterprise features in /ee under a commercial license.",
     "starCta": "Star on GitHub",
     "feedback": "Feedback",

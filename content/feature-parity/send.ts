@@ -28,7 +28,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'DocSend',
-  lastReviewed: '2026-12-07',
+  lastReviewed: '2026-12-26',
   areas: [
     { id: 'content', label: loc(['Content', 'Contenido', 'Conteúdo']) },
     { id: 'links', label: loc(['Links', 'Links', 'Links']) },
@@ -112,10 +112,12 @@ const parity: ProductParity = {
         'Texto e endereço web por link, em documentos e espaços. Abre em outra aba, e os cliques aparecem nos números por documento e por visita',
       ],
     }),
-    row('embed', 'links', ['Embed a link on a website', 'Incrustar un link en un sitio', 'Incorporar um link em um site'], 'missing'),
+    row('embed', 'links', ['Embed a link on a website', 'Incrustar un link en un sitio', 'Incorporar um link em um site'], 'missing', {
+      detail: ['The viewer refuses to load inside another site, on purpose for now', 'El visor no carga dentro de otro sitio, a propósito por ahora', 'O visor não carrega dentro de outro site, de propósito por enquanto'],
+    }),
     row('contact-card', 'links', ['Contact card and contact the owner', 'Tarjeta de contacto y contactar al dueño', 'Cartão de contato e contatar o dono'], 'missing'),
     row('view-as-visitor', 'links', ['See it as a visitor', 'Verlo como visitante', 'Ver como visitante'], 'partial', {
-      detail: ['A preview of the pages; to see the gates, open the link in a private window', 'Una vista previa de las páginas; para ver los pasos, abrí el link en una ventana privada', 'Uma prévia das páginas; para ver as etapas, abra o link em uma janela privada'],
+      detail: ['A preview of a document\'s pages, not of a space; to see the gates, open the link in a private window', 'Una vista previa de las páginas de un documento, no de un espacio; para ver los pasos, abrí el link en una ventana privada', 'Uma prévia das páginas de um documento, não de um espaço; para ver as etapas, abra o link em uma janela privada'],
     }),
     row('campaign-links', 'links', ['Campaign links', 'Links de campaña', 'Links de campanha'], 'partial', {
       detail: ['A named link per campaign; no contact variables', 'Un link con nombre por campaña; sin variables de contacto', 'Um link com nome por campanha; sem variáveis de contato'],
@@ -164,8 +166,12 @@ const parity: ProductParity = {
     // Visor
     row('no-account', 'viewer', ['View without an account', 'Ver sin cuenta', 'Ver sem conta'], 'have', { weight: 2 }),
     row('mobile', 'viewer', ['Works on a phone', 'Funciona en el teléfono', 'Funciona no celular'], 'have', { weight: 2 }),
-    row('viewer-tools', 'viewer', ['Jump to a page, full screen, zoom', 'Saltar a una página, pantalla completa, zoom', 'Pular para uma página, tela cheia, zoom'], 'partial', {
-      detail: ['Previous and next, keys and full screen. Zoom is the browser\'s', 'Anterior y siguiente, teclado y pantalla completa. El zoom es el del navegador', 'Anterior e próxima, teclado e tela cheia. O zoom é o do navegador'],
+    row('viewer-tools', 'viewer', ['Jump to a page, full screen, zoom', 'Saltar a una página, pantalla completa, zoom', 'Pular para uma página, tela cheia, zoom'], 'have', {
+      detail: [
+        'Type a page number to jump, previous and next, Home and End, and full screen. Zoom from 50% to 200% on a computer; on a phone, the pinch',
+        'Escribir un número de página para saltar, anterior y siguiente, Inicio y Fin, y pantalla completa. Zoom de 50 % a 200 % en la computadora; en el teléfono, con los dedos',
+        'Digitar um número de página para pular, anterior e próxima, Home e End, e tela cheia. Zoom de 50% a 200% no computador; no celular, com os dedos',
+      ],
     }),
     row('video-player', 'viewer', ['Video player', 'Reproductor de video', 'Player de vídeo'], 'partial', {
       detail: ['The browser\'s, with its speed and keys', 'El del navegador, con su velocidad y su teclado', 'O do navegador, com sua velocidade e teclado'],
@@ -217,7 +223,7 @@ const parity: ProductParity = {
       detail: ['In the notification bell and on the document page. DocSend\'s are desktop notifications', 'En la campana de avisos y en la página del documento. Los de DocSend son notificaciones de escritorio', 'No sino de avisos e na página do documento. Os do DocSend são notificações de desktop'],
     }),
     row('unauthorized-alert', 'alerts', ['Alert on an unauthorized email', 'Aviso de un email no autorizado', 'Aviso de um email não autorizado'], 'partial', {
-      detail: ['In the bell and in the activity list; no email yet, and no one-click grant', 'En la campana y en la actividad; todavía sin email ni permiso en un clic', 'No sino e na atividade; ainda sem email nem permissão em um clique'],
+      detail: ['In the bell of whoever made the link and in the activity list; no email of its own yet, and no one-click grant', 'En la campana de quien armó el link y en la actividad; todavía sin email propio ni permiso en un clic', 'No sino de quem criou o link e na atividade; ainda sem email próprio nem permissão em um clique'],
     }),
     row('disabled-alert', 'alerts', ['Alert when a disabled link is opened', 'Aviso al abrir un link deshabilitado', 'Aviso ao abrir um link desabilitado'], 'have', {
       detail: [
@@ -226,9 +232,11 @@ const parity: ProductParity = {
         'No sino e por email, para links desativados e expirados, uma vez por dia por pessoa, com o email se a pessoa o tinha digitado. Prévias de links e bots não contam. Também aparece na atividade do documento',
       ],
     }),
-    row('digests', 'alerts', ['Daily and weekly digests', 'Resúmenes diarios y semanales', 'Resumos diários e semanais'], 'missing'),
+    row('digests', 'alerts', ['Daily and weekly digests', 'Resúmenes diarios y semanales', 'Resumos diários e semanais'], 'missing', {
+      detail: ['Only an hourly summary of the alerts past 3 an hour per link', 'Solo un resumen por hora de los avisos que pasan de 3 por hora por link', 'Só um resumo por hora dos avisos que passam de 3 por hora por link'],
+    }),
     row('notify-team', 'alerts', ['Notify teammates of a visit', 'Avisar a compañeros de una visita', 'Avisar colegas de uma visita'], 'partial', {
-      detail: ['The document owner and the person who made the link', 'El dueño del documento y quien armó el link', 'O dono do documento e quem criou o link'],
+      detail: ['The document owner and the person who made the link (the space owner for a closed link); an unauthorized email alerts only whoever made the link', 'El dueño del documento y quien armó el link (el dueño del espacio para un link cerrado); un email no autorizado avisa solo a quien armó el link', 'O dono do documento e quem criou o link (o dono do espaço para um link fechado); um email não autorizado avisa só quem criou o link'],
     }),
 
     // Versiones

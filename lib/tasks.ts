@@ -56,7 +56,7 @@ function inList(n: number): string {
 function trackIssueSql(person: string): { sql: string; args: string[] } {
   const v = trackVisibleSql('p', person);
   return {
-    sql: `SELECT i.id, i.identifier, i.title FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+    sql: `SELECT i.id, i.identifier, i.title FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
       WHERE (p.owner_id = ? OR p.team_id IN (SELECT t.id FROM teams t WHERE t.owner_id = ?)) AND ${v.sql}`,
     args: v.args,
   };
@@ -222,7 +222,7 @@ export async function taskLinks(ws: string, taskIds: string[]): Promise<Map<stri
     const refs = [...new Set(byKind.get('track_issue') ?? [])];
     if (refs.length) {
       const found = (await db
-        .prepare(`SELECT id, identifier, title FROM track_issues WHERE id IN (${inList(refs.length)})`)
+        .prepare(`SELECT id, identifier, title FROM track_issues_live WHERE id IN (${inList(refs.length)})`)
         .all(...refs)) as Array<{ id: string; identifier: string; title: string }>;
       for (const r of found) info.set(key('track_issue', r.id), { label: r.identifier, detail: r.title });
     }
@@ -342,7 +342,7 @@ async function linkedIssue(taskId: string, person: string): Promise<{ issueId: s
   const v = trackVisibleSql('p', person);
   const row = (await getDb()
     .prepare(
-      `SELECT i.id, i.identifier, ${v.sql} AS visible FROM task_links l JOIN track_issues i ON i.id = l.ref_id
+      `SELECT i.id, i.identifier, ${v.sql} AS visible FROM task_links l JOIN track_issues_live i ON i.id = l.ref_id
        JOIN track_projects p ON p.id = i.project_id
        WHERE l.task_id = ? AND l.kind = 'track_issue' LIMIT 1`,
     )
