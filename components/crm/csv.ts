@@ -934,17 +934,18 @@ export function mappingToObject(headers: string[], mapping: string[]): Record<st
 // ---------- Varios objetos en un archivo ----------
 
 /** Los objetos del import de varios objetos (lib/crm-import-multi.ts). */
-export const MULTI_IMPORT_OBJECTS = ['contacts', 'companies', 'deals'] as const;
+export const MULTI_IMPORT_OBJECTS = ['contacts', 'companies', 'deals', 'tickets'] as const;
 export type MultiImportObject = (typeof MULTI_IMPORT_OBJECTS)[number];
 
 /** Prefijo de cada objeto en el mapeo: `contact.email`, `company.domain`, `deal.custom.x`. */
-export const MULTI_IMPORT_PREFIX: Record<MultiImportObject, string> = { contacts: 'contact.', companies: 'company.', deals: 'deal.' };
+export const MULTI_IMPORT_PREFIX: Record<MultiImportObject, string> = { contacts: 'contact.', companies: 'company.', deals: 'deal.', tickets: 'ticket.' };
 
 /** Columnas de vínculo que arma cada fila (el contacto y el deal van a la empresa y al contacto de la fila). */
 const MULTI_LINK: Record<MultiImportObject, ReadonlySet<string>> = {
   contacts: new Set(['companyName', 'companyDomain']),
   companies: new Set(),
   deals: new Set(['companyName', 'companyDomain', 'contactEmail']),
+  tickets: new Set(['companyName', 'companyDomain', 'contactEmail']),
 };
 
 /** Campos destino de un objeto en el import de varios objetos (con su prefijo), sin las columnas de vínculo. */
@@ -976,18 +977,22 @@ export function guessMultiMapping(headers: string[], customFields: Partial<Recor
     contacts: presetColumnsMapping('hubspot', headers, 'contacts', customFields.contacts ?? []),
     companies: presetColumnsMapping('hubspot', headers, 'companies', customFields.companies ?? []),
     deals: presetColumnsMapping('hubspot', headers, 'deals', customFields.deals ?? []),
+    tickets: presetColumnsMapping('hubspot', headers, 'tickets', customFields.tickets ?? []),
   };
   const used = new Set<string>();
   return headers.map((h, i) => {
     const norm = normHeader(h);
     const named: MultiImportObject[] = norm.includes('deal')
       ? ['deals']
-      : norm.includes('company') || norm.includes('empresa')
-        ? ['companies']
-        : norm.includes('contact')
-          ? ['contacts']
-          : [];
-    const order: MultiImportObject[] = [...named, ...MULTI_IMPORT_OBJECTS.filter((o) => !named.includes(o))];
+      : norm.includes('ticket')
+        ? ['tickets']
+        : norm.includes('company') || norm.includes('empresa')
+          ? ['companies']
+          : norm.includes('contact')
+            ? ['contacts']
+            : [];
+    // Sin nombrar el objeto, una columna no va a los tickets (su nombre, prioridad o fuente serían los del deal o el contacto).
+    const order: MultiImportObject[] = [...named, ...MULTI_IMPORT_OBJECTS.filter((o) => !named.includes(o) && o !== 'tickets')];
     for (const object of order) {
       const field = guesses[object][i];
       if (!field) continue;

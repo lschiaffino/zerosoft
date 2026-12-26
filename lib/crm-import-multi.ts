@@ -1,16 +1,16 @@
 /**
  * Import de varios objetos en un archivo (como el "multiple objects" de
- * HubSpot): cada columna va a una propiedad de contacto, empresa o deal
- * (`contact.email`, `company.domain`, `deal.amount`, `deal.custom.x`), y cada
+ * HubSpot): cada columna va a una propiedad de contacto, empresa, deal o ticket
+ * (`contact.email`, `company.domain`, `deal.amount`, `ticket.custom.x`), y cada
  * fila crea o actualiza esos registros y los asocia entre sí. Puro: parte las
  * filas por objeto con los vínculos de la fila; la ruta las importa en orden
- * (empresas, contactos y deals) con los importadores de siempre.
+ * (empresas, contactos, deals y tickets) con los importadores de siempre.
  */
 
-export const MULTI_OBJECTS = ['companies', 'contacts', 'deals'] as const;
+export const MULTI_OBJECTS = ['companies', 'contacts', 'deals', 'tickets'] as const;
 export type MultiObject = (typeof MULTI_OBJECTS)[number];
 
-export const MULTI_PREFIX: Record<MultiObject, string> = { companies: 'company.', contacts: 'contact.', deals: 'deal.' };
+export const MULTI_PREFIX: Record<MultiObject, string> = { companies: 'company.', contacts: 'contact.', deals: 'deal.', tickets: 'ticket.' };
 
 /** Lo que va a cada importador: las filas del objeto y su número de fila en el archivo (1 = la primera de datos). */
 export interface MultiPart {
@@ -19,13 +19,15 @@ export interface MultiPart {
 }
 
 /**
- * Columnas de vínculo que arma la fila (no se mapean a mano): el contacto y el
- * deal van a la empresa de la fila, y el deal al contacto de la fila.
+ * Columnas de vínculo que arma la fila (no se mapean a mano): el contacto, el
+ * deal y el ticket van a la empresa de la fila, y el deal y el ticket al
+ * contacto de la fila.
  */
 export const MULTI_LINK_FIELDS: Record<MultiObject, ReadonlySet<string>> = {
   companies: new Set(),
   contacts: new Set(['companyName', 'companyDomain']),
   deals: new Set(['companyName', 'companyDomain', 'contactEmail']),
+  tickets: new Set(['companyName', 'companyDomain', 'contactEmail']),
 };
 
 function pick(row: Record<string, string>, object: MultiObject): Record<string, string> {
@@ -70,6 +72,7 @@ export function splitMultiRows(rows: Array<Record<string, string>>): Record<Mult
     companies: { rows: [], rowNumbers: [] },
     contacts: { rows: [], rowNumbers: [] },
     deals: { rows: [], rowNumbers: [] },
+    tickets: { rows: [], rowNumbers: [] },
   };
   const seen: Record<'companies' | 'deals', Map<string, Record<string, string>>> = { companies: new Map(), deals: new Map() };
   const addOnce = (object: 'companies' | 'deals', rec: Record<string, string>, rowNo: number) => {
@@ -94,6 +97,7 @@ export function splitMultiRows(rows: Array<Record<string, string>>): Record<Mult
     const company = pick(row, 'companies');
     const contact = pick(row, 'contacts');
     const deal = pick(row, 'deals');
+    const ticket = pick(row, 'tickets');
     const companyLink: Record<string, string> = {};
     if (company.name) companyLink.companyName = company.name;
     if (company.domain) companyLink.companyDomain = company.domain;
@@ -103,11 +107,16 @@ export function splitMultiRows(rows: Array<Record<string, string>>): Record<Mult
       parts.contacts.rowNumbers.push(rowNo);
     }
     if (Object.keys(deal).length) addOnce('deals', { ...deal, ...companyLink, ...(contact.email ? { contactEmail: contact.email } : {}) }, rowNo);
+    // Cada fila es su ticket (como en HubSpot, los tickets no se juntan por nombre).
+    if (Object.keys(ticket).length) {
+      parts.tickets.rows.push({ ...ticket, ...companyLink, ...(contact.email ? { contactEmail: contact.email } : {}) });
+      parts.tickets.rowNumbers.push(rowNo);
+    }
   });
   return parts;
 }
 
-const OBJECT_LABEL: Record<MultiObject, string> = { companies: 'Company', contacts: 'Contact', deals: 'Deal' };
+const OBJECT_LABEL: Record<MultiObject, string> = { companies: 'Company', contacts: 'Contact', deals: 'Deal', tickets: 'Ticket' };
 
 /** "Row 3: missing name" de un importador → "Row 3: Company: missing name" (de qué objeto es el error). */
 export function labelMultiError(object: MultiObject, message: string): string {

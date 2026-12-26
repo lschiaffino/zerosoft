@@ -1298,7 +1298,7 @@ export async function importTickets(userId: string, rows: MappedTicketRow[], mod
   const inTickets = ticketScope.sql ? { sql: ` AND ${ticketScope.sql}`, args: ticketScope.args } : { sql: '', args: [] as string[] };
 
   for (const [i, raw] of rows.entries()) {
-    const rowNo = i + 1;
+    const rowNo = opts.rowNumbers?.[i] ?? i + 1;
     try {
       const recordId = (raw.recordId ?? '').trim();
       const byId = recordId

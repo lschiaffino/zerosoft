@@ -39,7 +39,7 @@ export const dynamic = 'force-dynamic';
 // Qualified Lead", "In Progress"…) se traducen antes de validar, y las claves
 // `custom.<name>` pasan como texto: la lib las convierte según el tipo.
 const importSchema = z.object({
-  /** `multi`: varios objetos en un archivo (columnas `contact.*`, `company.*` y `deal.*`; lib/crm-import-multi.ts). */
+  /** `multi`: varios objetos en un archivo (columnas `contact.*`, `company.*`, `deal.*` y `ticket.*`; lib/crm-import-multi.ts). */
   entity: z.enum(['contacts', 'companies', 'deals', 'tickets', 'activities', 'multi']),
   mode: z.enum(['skip', 'update']),
   /**
@@ -182,7 +182,7 @@ function withoutRestricted(list: Array<Record<string, unknown>>, restricted: Rea
 
 /**
  * Varios objetos en un archivo: empresas primero, después contactos (a la
- * empresa de su fila) y deals (a la empresa y al contacto de su fila). Cada
+ * empresa de su fila), deals y tickets (a la empresa y al contacto de su fila). Cada
  * objeto queda como su import en el historial (con su deshacer); la respuesta
  * suma los tres y trae lo de cada uno.
  */
@@ -195,12 +195,14 @@ async function importMulti(
   headers: Headers,
 ) {
   const parts = splitMultiRows(rows);
-  if (!parts.companies.rows.length && !parts.contacts.rows.length && !parts.deals.rows.length) return crmError(400, 'invalid_input');
+  if (!parts.companies.rows.length && !parts.contacts.rows.length && !parts.deals.rows.length && !parts.tickets.rows.length) {
+    return crmError(400, 'invalid_input');
+  }
   const viewer = sessionFieldViewer(user);
   const total: ImportResult = { total: rows.length, created: 0, updated: 0, skipped: 0, errors: [] };
   const objects: Partial<Record<MultiObject, Omit<ImportResult, 'errors'> & { errors: number }>> = {};
   try {
-    for (const object of ['companies', 'contacts', 'deals'] as const) {
+    for (const object of ['companies', 'contacts', 'deals', 'tickets'] as const) {
       const part = parts[object];
       if (!part.rows.length) continue;
       const { restricted } = await fieldAccessFor(viewer, object);
@@ -210,7 +212,9 @@ async function importMulti(
           ? await importCompanies(user.id, withoutRestricted(sanitizeRows(part.rows, importCompanyRowSchema), restricted) as MappedCompanyRow[], mode, opts)
           : object === 'contacts'
             ? await importContacts(user.id, withoutRestricted(sanitizeRows(part.rows, importContactRowSchema), restricted) as MappedContactRow[], mode, opts)
-            : await importDeals(user.id, withoutRestricted(sanitizeRows(part.rows, importDealRowSchema), restricted) as MappedDealRow[], mode, opts);
+            : object === 'deals'
+              ? await importDeals(user.id, withoutRestricted(sanitizeRows(part.rows, importDealRowSchema), restricted) as MappedDealRow[], mode, opts)
+              : await importTickets(user.id, withoutRestricted(sanitizeRows(part.rows, importTicketRowSchema), restricted) as MappedTicketRow[], mode, opts);
       total.created += result.created;
       total.updated += result.updated;
       total.skipped += result.skipped;

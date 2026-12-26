@@ -48,6 +48,24 @@ describe('partir las filas por objeto', () => {
       rows: [{ name: 'Acme renewal', amount: '1200', companyName: 'Acme', companyDomain: 'acme.test', contactEmail: 'ana@acme.test' }, { name: 'Orphan deal' }],
       rowNumbers: [1, 4],
     });
+    expect(parts.tickets).toEqual({ rows: [], rowNumbers: [] });
+  });
+
+  it('cada fila con columnas de ticket es su ticket, con la empresa y el contacto de la fila', () => {
+    const parts = splitMultiRows([
+      { 'contact.email': 'ana@acme.test', 'company.domain': 'acme.test', 'ticket.name': 'Login broken', 'ticket.priority': 'High' },
+      { 'contact.email': 'bo@acme.test', 'company.domain': 'acme.test', 'ticket.name': 'Login broken' },
+      { 'ticket.name': 'Loose ticket', 'ticket.contactEmail': 'ignored@x.test' },
+    ]);
+    expect(parts.tickets).toEqual({
+      rows: [
+        { name: 'Login broken', priority: 'High', companyDomain: 'acme.test', contactEmail: 'ana@acme.test' },
+        { name: 'Login broken', companyDomain: 'acme.test', contactEmail: 'bo@acme.test' },
+        { name: 'Loose ticket' },
+      ],
+      rowNumbers: [1, 2, 3],
+    });
+    expect(labelMultiError('tickets', 'Row 2: x')).toBe('Row 2: Ticket: x');
   });
 
   it('una empresa o un deal repetidos van una vez, completados con las filas siguientes; el deal suma sus contactos', () => {
@@ -92,6 +110,8 @@ describe('mapeo de columnas', () => {
       'contact.phone',
       '',
     ]);
+    // Los tickets, solo con columnas que los nombran.
+    expect(guessMultiMapping(['Ticket name', 'Ticket status', 'Ticket description', 'Email'])).toEqual(['ticket.name', 'ticket.stage', 'ticket.description', 'contact.email']);
     // Las propiedades propias de cada objeto también.
     expect(guessMultiMapping(['Tier'], { companies: [{ name: 'tier', label: 'Tier' }] })).toEqual(['company.custom.tier']);
   });
@@ -190,6 +210,27 @@ describe('ruta de import con varios objetos', () => {
     const again = await importAs(asOwner(s.w.owner), { rows: file(tag) });
     expect(again.body!.objects.companies).toMatchObject({ created: 0, skipped: 2 });
     expect(again.body!.objects.contacts).toMatchObject({ created: 0, skipped: 3 });
+  });
+
+  it('los tickets de cada fila quedan con la empresa y el contacto de su fila', async () => {
+    const s = await setup('multi-tickets');
+    const res = await importAs(asOwner(s.w.owner), {
+      rows: [
+        { 'contact.email': 'tk-ana@acme.test', 'company.name': 'Acme TK', 'company.domain': 'acme-tk.test', 'ticket.name': 'Login broken', 'ticket.priority': 'High' },
+        { 'contact.email': 'tk-bo@acme.test', 'company.domain': 'acme-tk.test', 'ticket.name': 'Login broken' },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect(res.body!.objects.tickets).toMatchObject({ created: 2 });
+    const db = getDb();
+    const acme = (await db.prepare("SELECT id FROM crm_companies WHERE user_id = ? AND domain = 'acme-tk.test'").get(s.ws)) as { id: string };
+    const tickets = (await db
+      .prepare('SELECT t.company_id, c.email FROM crm_tickets t JOIN crm_contacts c ON c.id = t.contact_id WHERE t.user_id = ? ORDER BY c.email')
+      .all(s.ws)) as Array<{ company_id: string; email: string }>;
+    expect(tickets).toEqual([
+      { company_id: acme.id, email: 'tk-ana@acme.test' },
+      { company_id: acme.id, email: 'tk-bo@acme.test' },
+    ]);
   });
 
   it('anónimo no entra, otro workspace no toca nada, un archivo sin columnas de ningún objeto es inválido, y sin clave de match', async () => {

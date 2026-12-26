@@ -2,7 +2,7 @@ import { expect, test, type APIResponse, type Browser, type Page } from '@playwr
 import { setTheme } from './responsive-audit';
 
 /**
- * CRM: import de varios objetos en un archivo (contactos, empresas y deals),
+ * CRM: import de varios objetos en un archivo (contactos, empresas, deals y tickets),
  * como el "multiple objects" de HubSpot, desde Ajustes › Importar y exportar.
  * Se elige "Varios objetos", se pega un CSV con columnas de los tres, el mapeo
  * sale solo (también con los encabezados de HubSpot), se importa, el resultado
@@ -37,10 +37,10 @@ async function noHorizontalScroll(page: Page) {
 
 const csvFor = (tag: string) =>
   [
-    'First Name,Email,Company Name,Company Domain Name,Industry,Deal Name,Amount',
-    `Ana,ana@${tag}.example,Acme ${tag},${tag}.example,Retail,Renewal ${tag},1200`,
-    `Bo,bo@${tag}.example,Acme ${tag},${tag}.example,,Renewal ${tag},`,
-    `Cy,cy@beta-${tag}.example,Beta ${tag},,,,`,
+    'First Name,Email,Company Name,Company Domain Name,Industry,Deal Name,Amount,Ticket name',
+    `Ana,ana@${tag}.example,Acme ${tag},${tag}.example,Retail,Renewal ${tag},1200,Login ${tag}`,
+    `Bo,bo@${tag}.example,Acme ${tag},${tag}.example,,Renewal ${tag},,`,
+    `Cy,cy@beta-${tag}.example,Beta ${tag},,,,,`,
   ].join('\n');
 
 /** Ajustes › Importar: elegir varios objetos, pegar el CSV y pasar al mapeo. */
@@ -75,8 +75,9 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
       await expect(col(4)).toHaveValue('company.industry');
       await expect(col(5)).toHaveValue('deal.name');
       await expect(col(6)).toHaveValue('deal.amount');
+      await expect(col(7)).toHaveValue('ticket.name');
       // Las opciones van agrupadas por objeto, sin las columnas de vínculo.
-      await expect(col(0).locator('optgroup')).toHaveCount(3);
+      await expect(col(0).locator('optgroup')).toHaveCount(4);
       await expect(col(0).locator('option[value="contact.companyName"]')).toHaveCount(0);
       // Sin mapeos guardados ni clave de match en varios objetos.
       await expect(page.getByTestId('imp-match-field')).toHaveCount(0);
@@ -86,15 +87,15 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
       await page.getByTestId('imp-run').click();
       await expect(page.getByTestId('imp-result')).toBeVisible({ timeout: 60_000 });
       const objects = page.getByTestId('imp-object');
-      await expect(objects).toHaveCount(3);
+      await expect(objects).toHaveCount(4);
       await expect(page.locator('[data-testid="imp-object"][data-object="companies"]')).toBeVisible();
-      // Dos empresas (Acme una sola vez), tres contactos y un deal.
-      await expect(page.getByTestId('imp-created')).toHaveText('6');
+      // Dos empresas (Acme una sola vez), tres contactos, un deal y un ticket.
+      await expect(page.getByTestId('imp-created')).toHaveText('7');
       await noHorizontalScroll(page);
       await page.screenshot({ path: test.info().outputPath(`multi-result-${name}.png`), fullPage: true });
 
       // Un import por objeto en el historial.
-      await expect(page.getByTestId('crm-import-row')).toHaveCount(3, NAV);
+      await expect(page.getByTestId('crm-import-row')).toHaveCount(4, NAV);
 
       // Los contactos quedaron con su empresa y el deal con la empresa y los dos contactos de Acme.
       const contacts = await ok<{ rows: Array<{ id: string; email: string; company_name: string | null }> }>(ctx.request.get(`/api/crm/contacts?q=${tag}`));
@@ -105,6 +106,9 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
       const deals = await ok<{ rows: Array<{ id: string; name: string; amount: number | null }> }>(ctx.request.get(`/api/crm/deals?q=${tag}`));
       expect(deals.rows.map((d) => d.name)).toEqual([`Renewal ${tag}`]);
       expect(deals.rows[0].amount).toBe(1200);
+      const tickets = await ok<{ rows: Array<{ name: string; contact_email?: string | null }> }>(ctx.request.get(`/api/crm/tickets?q=${tag}`));
+      expect(tickets.rows.map((t) => t.name)).toEqual([`Login ${tag}`]);
+      expect(tickets.rows[0].contact_email).toBe(`ana@${tag}.example`);
 
       // La ficha del deal muestra la empresa y los contactos asociados.
       await page.goto(`/en/app/crm/deals/${deals.rows[0].id}`, { waitUntil: 'networkidle' });
