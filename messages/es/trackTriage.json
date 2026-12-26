@@ -345,6 +345,7 @@
     "due_tomorrow": "{identifier} vence mañana",
     "due_today": "{identifier} vence hoy",
     "overdue": "{identifier} ya venció",
-    "unblocked": "{identifier} ya no está bloqueado"
+    "unblocked": "{identifier} ya no está bloqueado",
+    "blocked": "{identifier} quedó bloqueado"
   }
 }

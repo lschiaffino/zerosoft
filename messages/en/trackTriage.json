@@ -345,6 +345,7 @@
     "due_tomorrow": "{identifier} is due tomorrow",
     "due_today": "{identifier} is due today",
     "overdue": "{identifier} is past its due date",
-    "unblocked": "{identifier} is no longer blocked"
+    "unblocked": "{identifier} is no longer blocked",
+    "blocked": "{identifier} is now blocked"
   }
 }
