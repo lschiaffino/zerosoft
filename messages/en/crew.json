@@ -29,7 +29,9 @@
   "agent": {
     "claude-code": "Claude Code",
     "codex": "Codex",
-    "gemini": "Gemini CLI"
+    "gemini": "Gemini CLI",
+    "opencode": "OpenCode",
+    "amp": "Amp"
   },
   "time": {
     "now": "just now",
@@ -444,7 +446,8 @@
       "placeholder": "Message the agent",
       "send": "Send",
       "emptyBody": "Nothing yet. What you ask the agent, here or in its terminal, shows up as a conversation, with its replies and the tools it used.",
-      "shellBody": "This workspace has no agent, only terminals."
+      "shellBody": "This workspace has no agent, only terminals.",
+      "otherAgentBody": "The Chat tab reads Claude Code and Codex sessions. For this agent, use its terminal tab."
     }
   },
   "notify": {

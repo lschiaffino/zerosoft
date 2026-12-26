@@ -2782,17 +2782,29 @@ async function senderScope(workspaceId: string, senderId: string): Promise<Owner
 export async function emailRecordCheck(
   userId: string,
   senderId: string,
-  recordType: 'contact' | 'company' | 'deal',
+  recordType: 'contact' | 'company' | 'deal' | 'ticket',
   recordId: string,
+  to = '',
 ): Promise<'ok' | 'not_found' | 'missing_contact'> {
   const scope = await senderScope(userId, senderId);
+  if (recordType === 'ticket') {
+    if (!(await canSeeOwnedRow(userId, 'crm_tickets', recordId, scope ?? undefined))) return 'not_found';
+    const { ticketEmailContact } = await import('./crm-ticket-contacts');
+    return (await ticketEmailContact(userId, recordId, to, scope ?? undefined)) ? 'ok' : 'missing_contact';
+  }
   if (!(await visibleRecordIds(userId, RECORD_TABLE[recordType], [recordId], scope)).has(recordId)) return 'not_found';
   return (await resolveContactIdForEmail(userId, recordType, recordId, scope)) ? 'ok' : 'missing_contact';
 }
 
+/**
+ * Manda un email desde una ficha y lo deja registrado. Desde un ticket (como en la ficha de un ticket de HubSpot) va
+ * a uno de sus contactos (lib/crm-ticket-contacts.ts) y la actividad queda en el timeline del ticket y en el del
+ * contacto; los adjuntos son archivos del ticket.
+ */
 export async function sendCrmEmailAndSave(
   userId: string,
-  input: SendCrmEmailInput & {
+  input: Omit<SendCrmEmailInput, 'recordType'> & {
+    recordType: SendCrmEmailInput['recordType'] | 'ticket';
     senderId: string;
     tracking?: boolean;
     threadId?: string | null;
@@ -2810,8 +2822,15 @@ export async function sendCrmEmailAndSave(
 
   // El registro desde el que se manda tiene que ser uno que la persona ve (si no, como si no existiera).
   const scope = await senderScope(userId, input.senderId);
-  if (!(await visibleRecordIds(userId, RECORD_TABLE[recordType], [recordId], scope)).has(recordId)) return { ok: false, error: 'not_found' };
-  const contactId = await resolveContactIdForEmail(userId, recordType, recordId, scope);
+  let contactId: string | null;
+  if (recordType === 'ticket') {
+    if (!(await canSeeOwnedRow(userId, 'crm_tickets', recordId, scope ?? undefined))) return { ok: false, error: 'not_found' };
+    const { ticketEmailContact } = await import('./crm-ticket-contacts');
+    contactId = await ticketEmailContact(userId, recordId, to, scope ?? undefined);
+  } else {
+    if (!(await visibleRecordIds(userId, RECORD_TABLE[recordType], [recordId], scope)).has(recordId)) return { ok: false, error: 'not_found' };
+    contactId = await resolveContactIdForEmail(userId, recordType, recordId, scope);
+  }
   if (!contactId) return { ok: false, error: 'missing_contact' };
 
   const { sendCrmEmail, threadReplyInfo } = await import('./crm-email');
@@ -2847,6 +2866,7 @@ export async function sendCrmEmailAndSave(
     inReplyTo: reply?.inReplyTo || null,
     dealId: recordType === 'deal' ? recordId : null,
     companyId: recordType === 'company' ? recordId : null,
+    ticketId: recordType === 'ticket' ? recordId : null,
   });
   if (!res.ok) return { ok: false, error: res.error };
   return { ok: true, email: res.email, via: res.via };

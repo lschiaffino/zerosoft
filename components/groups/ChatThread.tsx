@@ -2997,7 +2997,7 @@ export default function ChatThread(props: ThreadProps) {
   return (
     <>
       <section
-        className={`gr-thread wa-thread${dragging ? ' is-dragging' : ''}`}
+        className={`gr-thread wa-thread${dragging ? ' is-dragging' : ''}${searchOpen ? ' has-search' : ''}`}
         aria-label={chat.name}
         onDragEnter={(e) => {
           if (!hasFiles(e.dataTransfer)) return;
