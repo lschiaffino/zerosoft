@@ -477,7 +477,10 @@
 .gr-inbox .wa-text .wa-read-more { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--wa-link); cursor: pointer; }
 .gr-inbox .wa-text .wa-read-more:hover { text-decoration: underline; }
 .gr-inbox .wa-text .wa-read-more:focus-visible { outline: 2px solid var(--wa-link); outline-offset: 1px; border-radius: 2px; }
+/* Solo emojis, como WhatsApp: uno solo el más grande, dos un poco menos, tres un poco menos todavía. */
 .gr-inbox .wa-text.is-emoji { font-size: 2.25rem; line-height: 1.15; }
+.gr-inbox .wa-text.is-emoji-1 { font-size: 3rem; line-height: 1.1; }
+.gr-inbox .wa-text.is-emoji-3 { font-size: 1.875rem; line-height: 1.2; }
 .wa-spacer { display: inline-block; width: 48px; height: 1px; vertical-align: bottom; }
 
 .gr-inbox .gr-msg-foot {
