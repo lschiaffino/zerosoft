@@ -2474,7 +2474,9 @@
     "title": "Cal: Duplicate an event type with its schedule, questions and workflow steps",
     "description": "Calendly has Clone on every event type in the list (https://calendly.com/help/event-types-overview), which is how people create the 15, 30 and 60 minute variants. In components/calendar/EventTypesView.tsx an event type can be opened, renamed and deleted, but the only way to get a variant is to fill the editor again, including questions and locations. First scope: a Duplicate action that copies the rules, fields, locations, schedule and workflow steps with a new slug and a Copy suffix in the title, and opens the editor.",
     "product": "cal",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-26-1652-cal-duplicate-event-type"
   },
   {
     "title": "Cal: Add a custom confirmation message with links to the booking confirmation",

@@ -15,6 +15,7 @@ import * as r_calendar_config_22fe66 from "@/app/api/calendar/config/route";
 import * as r_calendar_event_types_78224c from "@/app/api/calendar/event-types/route";
 import * as r_calendar_event_types_id_47e9ff from "@/lib/routes/calendar/event-types/[id]/route";
 import * as r_calendar_event_types_id_availability_e6b2f7 from "@/lib/routes/calendar/event-types/[id]/availability/route";
+import * as r_calendar_event_types_id_duplicate_64f4b3 from "@/lib/routes/calendar/event-types/[id]/duplicate/route";
 import * as r_calendar_event_types_id_slots_fe642b from "@/lib/routes/calendar/event-types/[id]/slots/route";
 import * as r_calendar_event_types_id_workflows_a03445 from "@/lib/routes/calendar/event-types/[id]/workflows/route";
 import * as r_calendar_icloud_6e4077 from "@/app/api/calendar/icloud/route";
@@ -53,6 +54,7 @@ export const routes: Record<string, unknown> = {
   "/api/calendar/event-types": r_calendar_event_types_78224c,
   "/api/calendar/event-types/[id]": r_calendar_event_types_id_47e9ff,
   "/api/calendar/event-types/[id]/availability": r_calendar_event_types_id_availability_e6b2f7,
+  "/api/calendar/event-types/[id]/duplicate": r_calendar_event_types_id_duplicate_64f4b3,
   "/api/calendar/event-types/[id]/slots": r_calendar_event_types_id_slots_fe642b,
   "/api/calendar/event-types/[id]/workflows": r_calendar_event_types_id_workflows_a03445,
   "/api/calendar/icloud": r_calendar_icloud_6e4077,

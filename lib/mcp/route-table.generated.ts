@@ -273,6 +273,7 @@ const PATHS: string[] = [
   "/api/calendar/event-types",
   "/api/calendar/event-types/[id]",
   "/api/calendar/event-types/[id]/availability",
+  "/api/calendar/event-types/[id]/duplicate",
   "/api/calendar/event-types/[id]/slots",
   "/api/calendar/event-types/[id]/workflows",
   "/api/calendar/icloud",
