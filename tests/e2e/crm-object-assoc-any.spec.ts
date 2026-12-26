@@ -136,7 +136,9 @@ test('las tarjetas de asociaciones del registro se leen en los cinco aspectos, c
           const parts = right.locator(`[data-card="record.object.${s.parts.slug}"]`);
           await expect(parts.getByRole('link', { name: `Wheel ${tag}`, exact: true })).toBeVisible();
           await noHorizontalScroll(page);
-          await parts.getByTestId('assoc-add').click();
+          // Con registros, el "+ Agregar" del panel queda oculto bajo el del encabezado: se abre desde ahí.
+          const head = parts.getByTestId('record-card-add');
+          await ((await head.isVisible()) ? head : parts.getByTestId('assoc-add')).click();
           await expect(parts.getByTestId('assoc-picker')).toBeVisible();
           await page.screenshot({ path: test.info().outputPath(`object-assoc-${look}-${theme}-${vw}.png`) });
           await page.keyboard.press('Escape');
