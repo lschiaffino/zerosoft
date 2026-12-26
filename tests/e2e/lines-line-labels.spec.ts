@@ -22,11 +22,22 @@ async function fakeLine(request: APIRequestContext, name: string | undefined, co
   return id;
 }
 
+// Las partes del CI comparten la persona demo: la línea elegida queda en sus preferencias y las líneas nuevas en su
+// lista. Sin limpiar, los specs que siguen abrían la bandeja filtrada a "Ventas … con un nombre largo" y no
+// encontraban sus chats.
+const created: string[] = [];
+test.afterEach(async ({ request }) => {
+  await request.put('/api/groups/prefs', { data: { line: 'all' } });
+  for (const id of created.splice(0)) await request.delete(`/api/groups/numbers/${id}`).catch(() => null);
+});
+
 test('Lines: el selector de línea muestra nombre y últimos dígitos', async ({ page, request }) => {
   const tag = uid();
   const named = await fakeLine(request, `Ventas ${tag} con un nombre largo para cortar`, true);
+  created.push(named);
   const unnamed = await fakeLine(request, undefined, true);
-  await fakeLine(request, `Pendiente ${tag}`, false);
+  created.push(unnamed);
+  created.push(await fakeLine(request, `Pendiente ${tag}`, false));
   const put = await request.put('/api/groups/prefs', { data: { line: named } });
   expect(put.ok(), await put.text()).toBe(true);
 
