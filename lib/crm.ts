@@ -3270,7 +3270,49 @@ export async function createActivity(
     const data = taskEventPayload(created);
     await emitEvent(userId, 'task.created', data, await crmEventOptions(userId, 'task.created', data));
   }
+  // Una tarea cuenta recién cuando se completa (como la "Última actividad").
+  if (created.type !== 'task' || created.done === 1) await fireActivityLogged(userId, id);
   return created;
+}
+
+/**
+ * Se registró una actividad (o se completó una tarea): los workflows por
+ * criterios que miran la actividad de su contacto, empresa o deal los
+ * revisan (como los criterios de actividad de HubSpot). Solo dispara si algún
+ * workflow prendido tiene un criterio de actividad, así registrar notas no
+ * cuesta nada en un workspace que no los usa. Nunca tira.
+ */
+async function fireActivityLogged(userId: string, activityId: string): Promise<void> {
+  try {
+    const db = getDb();
+    const watched = await db
+      .prepare(
+        `SELECT 1 FROM crm_workflows w JOIN crm_workflow_triggers t ON t.workflow_id = w.id
+         WHERE w.user_id = ? AND w.enabled = 1 AND t.type = 'criteria_met' AND instr(w.settings, '"@activity"') > 0 LIMIT 1`,
+      )
+      .get(userId);
+    if (!watched) return;
+    const row = (await db
+      .prepare('SELECT contact_id, company_id, deal_id FROM crm_activities WHERE id = ? AND user_id = ?')
+      .get(activityId, userId)) as { contact_id: string | null; company_id: string | null; deal_id: string | null } | undefined;
+    if (!row) return;
+    const links = (await db
+      .prepare('SELECT kind, record_id FROM crm_activity_links WHERE activity_id = ? AND user_id = ?')
+      .all(activityId, userId)) as Array<{ kind: 'contact' | 'company' | 'deal'; record_id: string }>;
+    const records = new Map<string, { entity: 'contact' | 'company' | 'deal'; id: string }>();
+    const add = (entity: 'contact' | 'company' | 'deal', id: string | null) => {
+      if (id) records.set(`${entity}:${id}`, { entity, id });
+    };
+    add('contact', row.contact_id);
+    add('company', row.company_id);
+    add('deal', row.deal_id);
+    for (const l of links) add(l.kind, l.record_id);
+    for (const r of records.values()) {
+      await fireEvent(userId, { type: 'criteria_met', entity: r.entity, entityId: r.id, payload: { changed: ['@activity'] } });
+    }
+  } catch {
+    /* no debe bloquear la operación principal */
+  }
 }
 
 export async function updateActivity(
@@ -3353,6 +3395,8 @@ export async function updateActivity(
     const data = taskEventPayload(updated);
     await emitEvent(userId, 'task.completed', data, await crmEventOptions(userId, 'task.completed', data));
   }
+  // Una tarea completada cuenta como actividad desde ahora: los criterios de actividad la revisan.
+  if (data.done === true && existing.done === 0 && updated.type === 'task') await fireActivityLogged(userId, id);
   if (data.done === true && existing.done === 0 && (await spawnNextRepeat(userId, updated, db))) {
     return (await db.prepare('SELECT * FROM crm_activities WHERE id = ?').get(id)) as CrmActivityRow;
   }

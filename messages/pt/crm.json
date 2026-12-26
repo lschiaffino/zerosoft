@@ -1016,7 +1016,8 @@
       "required": "Preencha este campo.",
       "fields": "Preencha os campos marcados nas ações.",
       "criteria": "Adicione pelo menos um critério com uma propriedade.",
-      "filterList": "Escolha a lista de cada filtro de participação em uma lista."
+      "filterList": "Escolha a lista de cada filtro de participação em uma lista.",
+      "filterActivity": "Cada filtro de atividade precisa de uma quantidade de dias de 1 a 365."
     },
     "saving": "Salvando…",
     "saved": "Alterações salvas",
@@ -1120,7 +1121,20 @@
       "kindList": "Participação em uma lista",
       "isMember": "é membro de",
       "isNotMember": "não é membro de",
-      "listUnavailable": "Lista indisponível"
+      "listUnavailable": "Lista indisponível",
+      "kindActivity": "Atividade",
+      "hadActivity": "teve",
+      "hadNoActivity": "não teve",
+      "activityType": "Atividade",
+      "activityDays": "Nos últimos (dias)",
+      "activityTypes": {
+        "any": "atividade de qualquer tipo",
+        "call": "ligação",
+        "meeting": "reunião",
+        "email": "e-mail",
+        "note": "nota",
+        "task": "tarefa concluída"
+      }
     },
     "notify": {
       "recipients": "Avisar",
