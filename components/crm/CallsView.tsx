@@ -305,7 +305,6 @@ export default function CallsView({ title, filter, rows, members, outcomes, page
         return (
           <td data-card="main" className="mtg-cell-title">
             <span className="call-title-line">
-              {playButton(row)}
               {row.record ? (
                 <Link href={row.record.href} className={`mtg-title${row.chatPrivate ? ' crm-private-task' : ''}`} data-testid="call-open">
                   {row.subject || t('common.none')}
@@ -313,6 +312,7 @@ export default function CallsView({ title, filter, rows, members, outcomes, page
               ) : (
                 <span className={`mtg-title${row.chatPrivate ? ' crm-private-task' : ''}`}>{row.subject || t('common.none')}</span>
               )}
+              {playButton(row)}
             </span>
           </td>
         );

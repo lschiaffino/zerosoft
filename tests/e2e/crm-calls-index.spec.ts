@@ -244,9 +244,11 @@ test('la lista se lee en los cinco aspectos, claro y oscuro, a 1280 y a 390', as
 
 /** Una llamada grabada desde el navegador (Twilio falso), con un título propio. */
 async function recordedCall(request: APIRequestContext, tag: string) {
+  // El número es de un solo workspace: uno propio por prueba (la base es compartida).
+  const callerId = `+1 415 555 ${String(1000 + Math.floor(Math.random() * 9000))}`;
   await ok(
     request.put('/api/crm/voice/settings', {
-      data: { callerId: '+1 415 555 0100', recordCalls: true, consentEnabled: false, consentText: '', transcribe: true, language: 'en-US', inboundEnabled: false },
+      data: { callerId, recordCalls: true, consentEnabled: false, consentText: '', transcribe: true, language: 'en-US', inboundEnabled: false },
     }),
   );
   const contact = await ok<{ id: string }>(request.post('/api/crm/contacts', { data: { firstName: 'Rita', lastName: `Rec ${tag}`, phone: '+54 9 11 5555 0102' } }));
@@ -313,8 +315,11 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
       const input = page.getByRole('combobox', { name: 'Search' });
       await expect(async () => {
         if (!(await input.isVisible())) {
-          await page.keyboard.press('ControlOrMeta+k');
-          await expect(input).toBeVisible({ timeout: 1000 });
+          // El botón Buscar de la barra (⌘K) en las dos anchuras; el atajo, si no está.
+          const button = page.getByRole('button', { name: 'Search' }).first();
+          if (await button.isVisible()) await button.click();
+          else await page.keyboard.press('ControlOrMeta+k');
+          await expect(input).toBeVisible({ timeout: 5_000 });
         }
         // Vaciar primero: con el mismo texto no se vuelve a buscar.
         await input.fill('');
