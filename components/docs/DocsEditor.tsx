@@ -21,6 +21,9 @@ import { createPortal, flushSync } from 'react-dom';
 import { Link } from '@/i18n/navigation';
 import {
   defaultBlocks,
+  docsPageFont,
+  DOCS_PAGE_FONTS,
+  type DocsPageFont,
   type DocsBlockColor,
   type DocsBlock,
   type DocsButtonConfig,
@@ -141,6 +144,7 @@ import DbRowPanel, { type DbRowPanelMode } from './database/DbRowPanel';
 import { rememberUploadPreview, rememberUploadSize, uploadPreview } from './DocsEditorImage';
 import DocsEditorPlugins, { type DocsPluginApi, type DocsPluginHandle } from './DocsEditorPlugins';
 import EmojiShortcodePopover from './EmojiShortcodePopover';
+import { loadDocsEmoji } from '@/lib/docs-emoji';
 import { emojiSuggestions, matchEmojiQuery, matchEmojiShortcode, TURN_INTO_KEYS, turnIntoDigit, turnIntoShortcut } from '@/lib/docs-shortcuts';
 
 /** Lo que el servidor fusionó (una automatización, una base, otra pestaña): se suma a lo que hay en pantalla. */
@@ -626,6 +630,7 @@ export default function DocsEditor({
   const [coverUrl, setCoverUrl] = useState(page.cover_url ?? '');
   const [coverPosition, setCoverPosition] = useState(page.cover_position ?? 50);
   const [smallText, setSmallText] = useState(!!page.small_text);
+  const [pageFont, setPageFont] = useState<DocsPageFont>(docsPageFont(page.font));
   const [fullWidth, setFullWidth] = useState(!!page.full_width);
   const [focusIndex, setFocusIndex] = useState<number>(0);
   /** Fuerza una corrida del efecto de foco aunque focusIndex/blocks no cambien de referencia. */
@@ -3188,6 +3193,8 @@ export default function DocsEditor({
         closeSlash();
         return;
       }
+      // Con el primer `:` se pide el conjunto completo de emojis (una vez): para cuando hay dos letras, ya está.
+      if (!isCode && beforeCaret.endsWith(':')) void loadDocsEmoji().catch(() => {});
       const emojiQuery = !isCode ? matchEmojiQuery(beforeCaret) : null;
       if (emojiQuery && emojiSuggestions(emojiQuery.query, 1).length > 0) {
         setEmojiPick({ index, query: emojiQuery.query, start: emojiQuery.start, end: caret });
@@ -4416,6 +4423,7 @@ export default function DocsEditor({
                   fileHref={uploadsEnabled ? stable.fileHref : undefined}
                   pageLinks={pageLinks}
                   cellPageLinks={pageLinksEnabled && !pageLinks}
+                  cellMentionPage={embedded || mode !== 'edit' ? undefined : page.id}
                   database={block.type === 'database' || block.type === 'meeting' ? dbHooks : undefined}
                   onPasteFiles={uploadsEnabled && mode === 'edit' ? stable.onPasteFiles : undefined}
                   onPasteBlocks={mode === 'edit' ? stable.onPasteBlocks : undefined}
@@ -4752,6 +4760,7 @@ export default function DocsEditor({
     <>
     <div
       ref={rootRef}
+      data-font={pageFont === 'default' ? undefined : pageFont}
       className={`docs-editor${smallText ? ' docs-editor-small' : ''}${fullWidth ? ' docs-editor-full' : ''}${embedded ? ' docs-editor-embedded' : ''}${mode === 'suggest' ? ' is-suggesting' : ''}${mode === 'readonly' ? ' is-readonly' : ''}`}
       onKeyDownCapture={handleHistoryKeys}
     >
@@ -4850,6 +4859,30 @@ export default function DocsEditor({
                 <hr className="docs-menu-divider" />
                 <div className="docs-menu-stats" role="note">
                   {t('editor.stats', { ...pageStats(title, blocks) })}
+                </div>
+                {/* Tipografía de la página, como en Notion: la de siempre, con serifa o monoespaciada. */}
+                <div className="docs-menu-fonts" role="group" aria-label={t('editor.font.title')} data-testid="docs-page-fonts">
+                  {DOCS_PAGE_FONTS.map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={pageFont === f}
+                      className={`docs-menu-font${pageFont === f ? ' is-on' : ''}`}
+                      data-font={f}
+                      data-testid={`docs-page-font-${f}`}
+                      onClick={() => {
+                        if (pageFont === f) return;
+                        setPageFont(f);
+                        onSave({ font: f });
+                      }}
+                    >
+                      <span className="docs-menu-font-sample" aria-hidden="true">
+                        Ag
+                      </span>
+                      {t(`editor.font.${f}`)}
+                    </button>
+                  ))}
                 </div>
                 <button
                   type="button"
