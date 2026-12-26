@@ -369,7 +369,14 @@
     "agreeTitle": "Accept the agreement to continue",
     "agreeBody": "Read this before viewing. Your email and the time you accept are recorded.",
     "agreeAs": "Accepting as {email}",
-    "agreeCta": "I agree"
+    "agreeCta": "I agree",
+    "jumpTo": "Page {page} of {total}. Go to a page",
+    "jumpTitle": "Go to a page",
+    "pageInput": "Page number, 1 to {total}",
+    "zoom": "Zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomReset": "Fit to width"
   },
   "errors": {
     "generic": "Something went wrong. Try again.",
