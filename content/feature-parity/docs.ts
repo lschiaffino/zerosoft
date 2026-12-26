@@ -145,6 +145,14 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'page-style',
+      area: 'editing',
+      label: { en: 'Page style: font, small text and full width', es: 'Estilo de página: tipografía, texto chico y ancho completo', pt: 'Estilo da página: fonte, texto pequeno e largura total' },
+      detail: { en: 'Default, Serif or Mono font for the title and the text of a page, small text and full width, from the page menu. Saved on the page, so everyone who opens it in the app sees it the same. Published pages keep the typography of the site', es: 'Tipografía predeterminada, Serif o Mono para el título y el texto de una página, texto chico y ancho completo, desde el menú de la página. Queda guardado en la página, así que todos los que la abren en la app la ven igual. Las páginas publicadas mantienen la tipografía del sitio', pt: 'Fonte padrão, Serif ou Mono para o título e o texto de uma página, texto pequeno e largura total, no menu da página. Fica salvo na página, então todos que a abrem no app veem igual. As páginas publicadas mantêm a tipografia do site' },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
       id: 'multi-block-select',
       area: 'editing',
       label: { en: 'Multi-block selection, bulk actions and editor undo', es: 'Selección de varios bloques, acciones en lote y deshacer del editor', pt: 'Seleção de vários blocos, ações em lote e desfazer do editor' },
@@ -553,7 +561,7 @@ const parity: ProductParity = {
       id: 'page-search',
       area: 'ux',
       label: { en: 'Page switcher and command palette', es: 'Buscador de páginas y paleta de comandos', pt: 'Buscador de páginas e paleta de comandos' },
-      detail: { en: 'Cmd+P searches titles and content, shows the text around the match, puts exact phrases first and opens the page at the block that matched; Cmd+K finds pages across apps. No filters by person, teamspace or date and no sort options, which Notion search has', es: 'Cmd+P busca en títulos y contenido, muestra el texto alrededor de la coincidencia, pone primero la frase exacta y abre la página en el bloque que coincidió; Cmd+K encuentra páginas desde cualquier app. Sin filtros por persona, teamspace o fecha ni opciones de orden, que la búsqueda de Notion sí tiene', pt: 'Cmd+P busca em títulos e conteúdo, mostra o texto ao redor da coincidência, põe a frase exata primeiro e abre a página no bloco que coincidiu; Cmd+K encontra páginas em qualquer app. Sem filtros por pessoa, teamspace ou data nem opções de ordenação, que a busca do Notion tem' },
+      detail: { en: 'Cmd+P searches titles and content, shows the text around the match, puts exact phrases first and opens the page at the block that matched; Cmd+K finds pages across apps. Filters by last edited date, teamspace and titles only, and sort by best match, last edited or created. No filter by person, which Notion search has', es: 'Cmd+P busca en títulos y contenido, muestra el texto alrededor de la coincidencia, pone primero la frase exacta y abre la página en el bloque que coincidió; Cmd+K encuentra páginas desde cualquier app. Filtros por fecha de última edición, teamspace y solo títulos, y orden por mejor coincidencia, última edición o creación. Sin filtro por persona, que la búsqueda de Notion sí tiene', pt: 'Cmd+P busca em títulos e conteúdo, mostra o texto ao redor da coincidência, põe a frase exata primeiro e abre a página no bloco que coincidiu; Cmd+K encontra páginas em qualquer app. Filtros por data da última edição, teamspace e só títulos, e ordem por melhor correspondência, última edição ou criação. Sem filtro por pessoa, que a busca do Notion tem' },
       status: 'partial',
       competitorHas: true,
       weight: 2,
