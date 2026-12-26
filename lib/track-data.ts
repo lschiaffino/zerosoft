@@ -2037,6 +2037,11 @@ export async function updateIssue(
     await autoCloseRelated(existing, updated, actorId, (opts.autoDepth ?? 0) + 1).catch(() => undefined);
     updated = (await getIssue(id)) ?? updated;
   }
+  // Lo que este issue bloqueaba y quedó sin bloqueos: aviso a sus suscriptos (lib/track-unblocked.ts). Un cambio
+  // automático (GitHub) no tiene a quién saltear: `via` lo firma la integración.
+  if (statusChanged && updated && !isClosedCategory(existing.status_category) && isClosedCategory(updated.status_category)) {
+    await (await import('./track-unblocked')).notifyUnblocked(updated, opts.via ? null : (actorId ?? null)).catch(() => 0);
+  }
   // Tareas de la suite pasadas a este issue (lib/tasks.ts): hecho completa la tarea, reabrir la reabre.
   if (statusChanged && updated && (existing.status_category === 'done') !== (updated.status_category === 'done')) {
     await (await import('./tasks')).syncTasksFromIssue(id, updated.status_category === 'done').catch(() => 0);
