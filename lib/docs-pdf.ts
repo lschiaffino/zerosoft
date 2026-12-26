@@ -6,6 +6,7 @@ import { flattenContainers } from './docs-columns';
 import { decodeEntities, inlineHtmlToText } from './docs-markdown';
 import { jpegSize } from './pdf-lite';
 import { textRows } from './docs-table-cells';
+import { normalizeMerges, spanGrid, type CellSpan } from './docs-table-merge';
 
 /**
  * Página de Docs → PDF generado en el servidor (sin navegador ni
@@ -627,10 +628,13 @@ export async function blocksToPdf(input: DocsBlock[], title: string, opts: DocsP
       case 'database': {
         let header: string[];
         let rows: string[][];
+        let spans: CellSpan[][] | undefined;
         if (b.type === 'table') {
           const all = textRows(b);
           header = all[0] ?? [];
           rows = all.slice(1);
+          const cols = Math.max(1, ...all.map((r) => r.length));
+          if (b.cell_merges) spans = spanGrid(normalizeMerges(b.cell_merges, all.length, cols), all.length, cols);
         } else {
           const tbl = databaseTable(b);
           header = tbl.header;
@@ -640,7 +644,7 @@ export async function blocksToPdf(input: DocsBlock[], title: string, opts: DocsP
             w.drawLines(layoutRuns([{ text: b.db.title, bold: true }], 11, width), x, 11);
           }
         }
-        drawTable(w, header, rows, x, width);
+        drawTable(w, header, rows, x, width, spans);
         break;
       }
       case 'toc':
@@ -671,36 +675,62 @@ export async function blocksToPdf(input: DocsBlock[], title: string, opts: DocsP
   return serialize(w, t);
 }
 
-function drawTable(w: Writer, header: string[], rows: string[][], x: number, width: number) {
+/**
+ * Tabla con columnas parejas. Con celdas combinadas (`spans`, filas contando el encabezado como la 0):
+ * una celda que ocupa varias columnas se dibuja de su ancho, y una que ocupa varias filas lleva su texto
+ * en la primera y no tiene líneas horizontales adentro.
+ */
+function drawTable(w: Writer, header: string[], rows: string[][], x: number, width: number, spans?: CellSpan[][]) {
   const cols = Math.max(header.length, ...rows.map((r) => r.length), 1);
   const colW = width / cols;
   const size = 8.5;
   const lead = size * 1.35;
-  const drawRow = (cells: string[], bold: boolean) => {
-    const laid = Array.from({ length: cols }, (_, c) => layoutRuns([{ text: cells[c] ?? '' }], size, colW - 8, { bold }).slice(0, 12));
+  const drawRow = (cells: string[], bold: boolean, ri: number) => {
+    // Tramos de la fila: cada celda dibujada con las columnas que ocupa; `cont` = sigue de una fila de arriba.
+    const segs: { c: number; n: number; text: string; cont: boolean; down: boolean }[] = [];
+    for (let c = 0; c < cols; c++) {
+      const sp = spans?.[ri]?.[c];
+      if (!sp || (!sp.covered && sp.rowSpan === 1 && sp.colSpan === 1)) {
+        segs.push({ c, n: 1, text: cells[c] ?? '', cont: false, down: false });
+        continue;
+      }
+      const [ar, ac] = sp.anchor;
+      if (c !== ac) continue;
+      const anchor = spans?.[ar]?.[ac];
+      const n = Math.max(1, Math.min(cols - c, anchor?.colSpan ?? 1));
+      const down = ar + (anchor?.rowSpan ?? 1) - 1 > ri;
+      segs.push({ c, n, text: ar === ri ? (cells[c] ?? '') : '', cont: ar < ri, down });
+    }
+    const laid = segs.map((sg) => layoutRuns([{ text: sg.text }], size, sg.n * colW - 8, { bold }).slice(0, 12));
     const h = Math.max(1, ...laid.map((l) => l.length)) * lead + 6;
     w.ensure(h);
     const top = w.y;
     if (bold) w.rect(x, top - h, width, h, 0.95);
-    laid.forEach((lines, c) => {
+    laid.forEach((lines, i) => {
       let y = top - 3;
       for (const l of lines) {
         y -= lead;
-        let cx = x + c * colW + 4;
+        let cx = x + segs[i].c * colW + 4;
         for (const p of l.pieces) {
           w.page.ops.push(`BT /${p.font} ${size} Tf 0 g ${f(cx)} ${f(y + 2)} Td ${pdfStr(p.text)} Tj ET`);
           cx += p.width;
         }
       }
     });
-    for (let c = 0; c <= cols; c++) w.line(x + c * colW, top, x + c * colW, top - h, 0.82, 0.5);
-    w.line(x, top, x + width, top, 0.82, 0.5);
-    w.line(x, top - h, x + width, top - h, 0.82, 0.5);
+    for (const sg of segs) {
+      const x0 = x + sg.c * colW;
+      const x1 = x0 + sg.n * colW;
+      w.line(x0, top, x0, top - h, 0.82, 0.5);
+      if (!sg.cont) w.line(x0, top, x1, top, 0.82, 0.5);
+      if (!sg.down) w.line(x0, top - h, x1, top - h, 0.82, 0.5);
+    }
+    w.line(x + width, top, x + width, top - h, 0.82, 0.5);
     w.y = top - h;
   };
   w.y -= 4;
-  if (header.length) drawRow(header, true);
-  for (const r of rows.slice(0, 2000)) drawRow(r, false);
+  const off = header.length ? 1 : 0;
+  if (header.length) drawRow(header, true, 0);
+  rows.slice(0, 2000).forEach((r, i) => drawRow(r, false, i + off));
   w.y -= 6;
 }
 

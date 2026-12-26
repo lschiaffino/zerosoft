@@ -50,6 +50,7 @@ import {
   TABLE_MAX_ROWS as MAX_ROWS,
 } from '@/lib/docs-table-ops';
 import { bgMatrix, hasTableBg, paintTableBg, tableBgAt, transformTableBg, type TableBgScope } from '@/lib/docs-table-colors';
+import { clearCovered, mergeAt, mergeRange, normalizeCellMerges, normalizeMerges, spanGrid, transformMerges, unmergeAt } from '@/lib/docs-table-merge';
 
 const EMPTY: string[][] = [['', ''], ['', '']];
 /** Paso del separador de columnas con las flechas del teclado (px). */
@@ -219,20 +220,55 @@ export default function DocsTableBlock({
   // Fondos de celda: una matriz del tamaño de la tabla que acompaña a cada cambio de filas.
   const bg = bgMatrix(block.cell_bg, rows.length, cols);
   const painted = hasTableBg(bg);
+  // Celdas combinadas: el ancla se dibuja con rowSpan/colSpan y las tapadas no se dibujan.
+  const merges = normalizeMerges(block.cell_merges, rows.length, cols);
+  const spans = spanGrid(merges, rows.length, cols);
+  const spanOf = (r: number, c: number) => spans[r]?.[c] ?? { covered: false, rowSpan: 1, colSpan: 1, anchor: [r, c] as [number, number] };
   const change = (patch: Partial<DocsBlock>) => {
     if (!patch.rows) return onChange(index, patch);
     const next: Partial<DocsBlock> = { ...patch, cells: 'html' };
+    const nextCols = Math.max(1, ...patch.rows.map((r) => r.length));
     // Un cambio de filas que no dijo qué pasa con los fondos (pegar una grilla): quedan donde estaban.
     if (painted && !('cell_bg' in patch)) {
-      next.cell_bg = bgMatrix(bg, patch.rows.length, Math.max(1, ...patch.rows.map((r) => r.length)));
+      next.cell_bg = bgMatrix(bg, patch.rows.length, nextCols);
+    }
+    // Lo mismo con las celdas combinadas (escribir en una celda, pegar): siguen donde estaban.
+    if (merges.length && !('cell_merges' in patch)) {
+      next.cell_merges = normalizeCellMerges(merges, patch.rows.length, nextCols);
     }
     onChange(index, next);
   };
-  /** Una operación de fila o columna, sobre el texto y sobre los fondos a la vez. */
-  const both = (op: (matrix: string[][]) => string[][]): Partial<DocsBlock> => ({
-    rows: op(rows),
-    ...(painted ? { cell_bg: transformTableBg(bg, op) } : {}),
-  });
+  /** Una operación de fila o columna, sobre el texto, los fondos y las celdas combinadas a la vez. */
+  const both = (op: (matrix: string[][]) => string[][]): Partial<DocsBlock> => {
+    if (!merges.length) return { rows: op(rows), ...(painted ? { cell_bg: transformTableBg(bg, op) } : {}) };
+    const nextMerges = transformMerges(merges, rows.length, cols, op);
+    return {
+      rows: clearCovered(op(rows), nextMerges),
+      ...(painted ? { cell_bg: transformTableBg(bg, op) } : {}),
+      cell_merges: nextMerges.length ? nextMerges : undefined,
+    };
+  };
+  // Rango elegido con Shift+clic (de la celda activa a otra): "Combinar celdas" en el menú lo combina.
+  const [range, setRange] = useState<[number, number, number, number] | null>(null);
+  const inRange = (r: number, c: number) =>
+    range !== null && r >= Math.min(range[0], range[2]) && r <= Math.max(range[0], range[2]) && c >= Math.min(range[1], range[3]) && c <= Math.max(range[1], range[3]);
+  const rangeOpen = range !== null;
+  useEffect(() => {
+    if (!rangeOpen) return;
+    // Esc o un clic fuera de la tabla sueltan el rango.
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape' && !menuOpenRef.current) setRange(null);
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node | null)) setRange(null);
+    };
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('pointerdown', onDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('pointerdown', onDown, true);
+    };
+  }, [rangeOpen]);
   const [bgScope, setBgScope] = useState<TableBgScope>('cell');
   /** Entrar a una celda con el teclado deja el cursor al final. */
   const enterCell = (el: HTMLElement) => {
@@ -263,7 +299,9 @@ export default function DocsTableBlock({
       }
     }
   });
-  const focusCell = (r: number, c: number) => {
+  const focusCell = (row: number, col: number) => {
+    // Una celda tapada por una combinación: se entra a su ancla.
+    const [r, c] = spans[row]?.[col]?.anchor ?? [row, col];
     const el = cellAt(r, c);
     if (el) enterCell(el);
     else pendingFocus.current = [r, c];
@@ -295,6 +333,8 @@ export default function DocsTableBlock({
 
   // Menú de opciones (insertar, borrar, encabezados): actúa sobre la celda activa.
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuOpenRef = useRef(false);
+  menuOpenRef.current = menuOpen;
   const menuRef = useRef<HTMLDivElement | null>(null);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
   // Dónde entra el menú: debajo del botón, o arriba si abajo no hay lugar. Nunca más alto que el espacio libre.
@@ -641,23 +681,26 @@ export default function DocsTableBlock({
         setCell(r, c, insertTextAtOffset(base, offsets.start, '\n'));
         return;
       }
-      // Enter se queda en la tabla: baja una fila (al final, crea una).
-      if (r === rows.length - 1) addRow();
-      focusCell(r + 1, c);
+      // Enter se queda en la tabla: baja una fila (al final, crea una). Desde una celda combinada, debajo de toda ella.
+      const below = r + spanOf(r, c).rowSpan;
+      if (below >= rows.length) addRow();
+      focusCell(below, c);
       return;
     }
     if (e.key === 'Tab') {
       e.preventDefault();
       e.stopPropagation();
-      if (e.shiftKey) {
-        if (c > 0) focusCell(r, c - 1);
-        else if (r > 0) focusCell(r - 1, cols - 1);
+      // De celda en celda en orden de lectura, salteando las tapadas por una combinación.
+      const step = e.shiftKey ? -1 : 1;
+      for (let k = r * cols + c + step; k >= 0 && k < rows.length * cols; k += step) {
+        const [nr, nc] = [Math.floor(k / cols), k % cols];
+        if (spanOf(nr, nc).covered) continue;
+        focusCell(nr, nc);
         return;
       }
-      if (c < cols - 1) focusCell(r, c + 1);
-      else {
-        if (r === rows.length - 1) addRow();
-        focusCell(r + 1, 0);
+      if (!e.shiftKey) {
+        addRow();
+        focusCell(rows.length, 0);
       }
       return;
     }
@@ -669,10 +712,11 @@ export default function DocsTableBlock({
         e.stopPropagation();
         return;
       }
-      if (up ? r > 0 : r < rows.length - 1) {
+      const next = up ? r - 1 : r + spanOf(r, c).rowSpan;
+      if (next >= 0 && next < rows.length) {
         e.preventDefault();
         e.stopPropagation();
-        focusCell(up ? r - 1 : r + 1, c);
+        focusCell(next, c);
         return;
       }
       // Primera o última fila: sale de la tabla (lo maneja el editor).
@@ -715,16 +759,23 @@ export default function DocsTableBlock({
     const nextCols = next[0]?.length ?? cols;
     let nextWidths = savedWidths;
     for (let k = cols; nextWidths && k < nextCols; k++) nextWidths = insertColWidth(nextWidths, k, k);
-    change({ rows: next, ...(nextWidths ? { col_widths: nextWidths } : {}) });
+    // Las combinaciones que toca lo pegado se separan: cada valor pegado queda a la vista en su celda.
+    const pr2 = r + grid.length - 1;
+    const pc2 = c + Math.max(...grid.map((line) => line.length)) - 1;
+    const keptMerges = merges.filter(([mr, mc, rs, cs]) => mr > pr2 || mr + rs - 1 < r || mc > pc2 || mc + cs - 1 < c);
+    change({
+      rows: next,
+      ...(nextWidths ? { col_widths: nextWidths } : {}),
+      ...(merges.length ? { cell_merges: normalizeCellMerges(keptMerges, next.length, nextCols) } : {}),
+    });
   };
 
   // ---- Ancho de columnas ----
   /** Ancho en pantalla de cada columna (para fijarlos todos al primer arrastre). */
-  const measure = (): number[] => {
-    const first = rootRef.current?.querySelector('tr');
-    const cells = first ? [...first.children] : [];
-    return Array.from({ length: cols }, (_, c) => clampColWidth((cells[c] as HTMLElement | undefined)?.offsetWidth ?? TABLE_DEFAULT_COL_WIDTH));
-  };
+  /** Una celda sin combinar de cada columna (con celdas combinadas, la primera fila puede no tenerlas todas). */
+  const columnCell = (c: number) =>
+    [...(rootRef.current?.querySelectorAll<HTMLTableCellElement>(`tbody > tr > [data-col="${c}"]`) ?? [])].find((el) => el.colSpan === 1) ?? null;
+  const measure = (): number[] => Array.from({ length: cols }, (_, c) => clampColWidth(columnCell(c)?.offsetWidth ?? TABLE_DEFAULT_COL_WIDTH));
   const currentWidths = () => (widths ? Array.from({ length: cols }, (_, c) => widthOf(c)) : measure());
   const drag = useRef<{ col: number; x: number; start: number[] } | null>(null);
   const onResizeDown = (e: ReactPointerEvent<HTMLSpanElement>, c: number) => {
@@ -781,9 +832,11 @@ export default function DocsTableBlock({
       for (let i = 0; i < trs.length; i++) if (y < trs[i].getBoundingClientRect().bottom) return i;
       return Math.max(0, trs.length - 1);
     }
-    const cells = trs[0] ? [...trs[0].children] : [];
-    for (let i = 0; i < cells.length; i++) if (x < cells[i].getBoundingClientRect().right) return i;
-    return Math.max(0, cells.length - 1);
+    for (let i = 0; i < cols; i++) {
+      const right = columnCell(i)?.getBoundingClientRect().right;
+      if (right !== undefined && x < right) return i;
+    }
+    return Math.max(0, cols - 1);
   };
   const onGripDown = (e: ReactPointerEvent<HTMLElement>, kind: 'row' | 'col', from: number) => {
     if (e.button !== 0) return;
@@ -846,6 +899,27 @@ export default function DocsTableBlock({
   };
 
   const total = widths ? widths.reduce((sum, _, c) => sum + widthOf(c), 0) : 0;
+  /** Por columna, la primera fila donde termina una celda dibujada (ahí va su separador para el teclado). */
+  const resizeRow = Array.from({ length: cols }, (_, k) => {
+    for (let r = 0; r < rows.length; r++) {
+      for (let c = 0; c <= k; c++) {
+        const sp = spanOf(r, c);
+        if (!sp.covered && c + sp.colSpan - 1 === k) return r;
+      }
+    }
+    return -1;
+  });
+  // Combinar desde el menú: el rango de Shift+clic, o la celda activa con la de al lado o la de abajo.
+  const activeSpan = spanOf(ar, ac);
+  const [anchorR, anchorC] = activeSpan.anchor;
+  const anchorSpan = spanOf(anchorR, anchorC);
+  const activeMerge = mergeAt(merges, ar, ac);
+  const rangeIsMany = range !== null && (range[0] !== range[2] || range[1] !== range[3]);
+  const doMerge = (r1: number, c1: number, r2: number, c2: number) => {
+    const res = mergeRange(rows, merges, r1, c1, r2, c2);
+    setRange(null);
+    act({ rows: res.rows, cell_merges: res.merges.length ? res.merges : undefined }, [Math.min(r1, r2), Math.min(c1, c2)]);
+  };
 
   return (
     <div
@@ -868,17 +942,33 @@ export default function DocsTableBlock({
             {rows.map((row, r) => (
               <tr key={r}>
                 {Array.from({ length: cols }, (_, c) => {
+                  const span = spanOf(r, c);
+                  // Tapada por una celda combinada: la dibuja su ancla.
+                  if (span.covered) return null;
+                  const lastCol = c + span.colSpan - 1;
                   const isColHead = header && r === 0;
                   const isRowHead = headerCol && c === 0 && !isColHead;
                   const Cell = isColHead || isRowHead ? 'th' : 'td';
                   const value = row[c] ?? '';
+                  const cls = `${dragClass(r, c)}${inRange(r, c) ? ' is-in-range' : ''}`.trim();
                   return (
                     <Cell
                       key={c}
                       scope={isColHead ? 'col' : isRowHead ? 'row' : undefined}
-                      className={dragClass(r, c).trim() || undefined}
+                      rowSpan={span.rowSpan > 1 ? span.rowSpan : undefined}
+                      colSpan={span.colSpan > 1 ? span.colSpan : undefined}
+                      data-col={c}
+                      data-merged={span.rowSpan > 1 || span.colSpan > 1 ? '' : undefined}
+                      className={cls || undefined}
                       data-color={bg[r]?.[c] ? `${bg[r][c]}_bg` : undefined}
                       onMouseEnter={readOnly ? undefined : () => setHover([r, c])}
+                      // Shift+clic elige un rango desde la celda activa (para combinarlo desde el menú).
+                      onMouseDownCapture={(e) => {
+                        if (readOnly || !e.shiftKey || e.button !== 0) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setRange([ar, ac, r, c]);
+                      }}
                       // Un clic en el aire de una celda más baja que su fila también entra a escribir.
                       onMouseDown={(e) => {
                         if (e.target !== e.currentTarget) return;
@@ -924,6 +1014,7 @@ export default function DocsTableBlock({
                         onPaste={(e) => onCellPaste(e, r, c)}
                         onFocus={() => {
                           setActive([r, c]);
+                          setRange(null);
                           onFocus(index);
                           if (mention && (mention.r !== r || mention.c !== c)) setMention(null);
                           if (at && (at.r !== r || at.c !== c)) setAt(null);
@@ -947,21 +1038,22 @@ export default function DocsTableBlock({
                       />
                       {!readOnly && (
                         <span
-                          className={`docs-table-resize${dragCol === c ? ' dragging' : ''}`}
-                          data-testid={r === 0 ? `docs-table-resize-${c}` : undefined}
-                          // Solo el de la primera fila entra en el orden del teclado (uno por columna).
-                          {...(r === 0
+                          // El borde derecho de una celda combinada cambia el ancho de su última columna.
+                          className={`docs-table-resize${dragCol === lastCol ? ' dragging' : ''}`}
+                          data-testid={r === resizeRow[lastCol] ? `docs-table-resize-${lastCol}` : undefined}
+                          // Solo uno por columna entra en el orden del teclado: el de la primera fila donde termina una celda.
+                          {...(r === resizeRow[lastCol]
                             ? {
                                 role: 'separator',
                                 tabIndex: 0,
                                 'aria-orientation': 'vertical' as const,
-                                'aria-label': t('editor.table.resizeColumn', { col: c + 1 }),
-                                'aria-valuenow': widths ? widthOf(c) : undefined,
+                                'aria-label': t('editor.table.resizeColumn', { col: lastCol + 1 }),
+                                'aria-valuenow': widths ? widthOf(lastCol) : undefined,
                                 title: t('editor.table.resizeHint'),
-                                onKeyDown: (e: KeyboardEvent<HTMLSpanElement>) => onResizeKey(e, c),
+                                onKeyDown: (e: KeyboardEvent<HTMLSpanElement>) => onResizeKey(e, lastCol),
                               }
                             : { 'aria-hidden': true })}
-                          onPointerDown={(e) => onResizeDown(e, c)}
+                          onPointerDown={(e) => onResizeDown(e, lastCol)}
                           onPointerMove={onResizeMove}
                           onPointerUp={onResizeUp}
                           onPointerCancel={onResizeUp}
@@ -1032,7 +1124,14 @@ export default function DocsTableBlock({
                 }
               }}
             >
-              <p className="docs-table-menu-where">{t('editor.table.cell', { row: ar + 1, col: ac + 1 })}</p>
+              <p className="docs-table-menu-where">
+                {rangeIsMany && range
+                  ? t('editor.table.cellRange', {
+                      from: t('editor.table.cell', { row: Math.min(range[0], range[2]) + 1, col: Math.min(range[1], range[3]) + 1 }),
+                      to: t('editor.table.cell', { row: Math.max(range[0], range[2]) + 1, col: Math.max(range[1], range[3]) + 1 }),
+                    })
+                  : t('editor.table.cell', { row: ar + 1, col: ac + 1 })}
+              </p>
               <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-row-above" onClick={() => act({ ...both((m) => insertRow(m, ar)) }, [ar, ac])} disabled={rows.length >= MAX_ROWS}>
                 {t('editor.table.rowAbove')}
               </button>
@@ -1059,6 +1158,50 @@ export default function DocsTableBlock({
               >
                 {t('editor.table.colRight')}
               </button>
+              <div className="docs-menu-divider" role="separator" />
+              {rangeIsMany && range ? (
+                <button type="button" role="menuitem" className="docs-menu-item" data-testid="docs-table-merge" onClick={() => doMerge(range[0], range[1], range[2], range[3])}>
+                  {t('editor.table.mergeCells')}
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="docs-menu-item"
+                    data-testid="docs-table-merge-right"
+                    title={t('editor.table.mergeHint')}
+                    onClick={() => doMerge(anchorR, anchorC, anchorR + anchorSpan.rowSpan - 1, anchorC + anchorSpan.colSpan)}
+                    disabled={anchorC + anchorSpan.colSpan >= cols}
+                  >
+                    {t('editor.table.mergeRight')}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="docs-menu-item"
+                    data-testid="docs-table-merge-down"
+                    onClick={() => doMerge(anchorR, anchorC, anchorR + anchorSpan.rowSpan, anchorC + anchorSpan.colSpan - 1)}
+                    disabled={anchorR + anchorSpan.rowSpan >= rows.length}
+                  >
+                    {t('editor.table.mergeDown')}
+                  </button>
+                </>
+              )}
+              {activeMerge && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="docs-menu-item"
+                  data-testid="docs-table-unmerge"
+                  onClick={() => {
+                    const next = unmergeAt(merges, ar, ac);
+                    act({ cell_merges: next.length ? next : undefined }, [anchorR, anchorC]);
+                  }}
+                >
+                  {t('editor.table.unmergeCells')}
+                </button>
+              )}
               <div className="docs-menu-divider" role="separator" />
               <p className="docs-table-menu-where" id={`docs-table-bg-${block.id}`}>{t('editor.colors.background')}</p>
               <div className="docs-table-bg-scope" role="group" aria-labelledby={`docs-table-bg-${block.id}`}>

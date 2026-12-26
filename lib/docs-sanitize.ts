@@ -8,6 +8,7 @@ import { cleanExternalUrl } from './docs-embeds';
 import { DAY_RE as DATE_DAY_RE, RID_RE, TIME_RE } from './docs-dates';
 import { normalizeColWidths } from './docs-table-ops';
 import { normalizeCellBg } from './docs-table-colors';
+import { normalizeCellMerges } from './docs-table-merge';
 
 /**
  * Sanitización de Docs en el servidor. El editor ya sanitiza en el navegador
@@ -567,6 +568,10 @@ function sanitizeBlock(b: DocsBlock): DocsBlock {
     // Fondos de celda: solo en tablas, del tamaño de la tabla y con colores de Docs; sin ninguno, el campo se va.
     ...(b.cell_bg !== undefined
       ? { cell_bg: b.type === 'table' ? normalizeCellBg(b.cell_bg, (b.rows ?? []).length, Math.max(1, ...(b.rows ?? []).map((r) => r.length))) : undefined }
+      : {}),
+    // Celdas combinadas: solo en tablas, dentro de la tabla y sin pisarse; sin ninguna, el campo se va.
+    ...(b.cell_merges !== undefined
+      ? { cell_merges: b.type === 'table' ? normalizeCellMerges(b.cell_merges, (b.rows ?? []).length, Math.max(1, ...(b.rows ?? []).map((r) => r.length))) : undefined }
       : {}),
     // Anchos de columna: solo en tablas, uno por columna y dentro de los topes.
     ...(b.col_widths !== undefined
