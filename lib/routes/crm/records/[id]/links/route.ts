@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/session';
-import { canSeeEntity, canSeeOwner, sessionScope } from '@/lib/crm-visibility';
-import { getRecord, linkRecord, recordLinks, unlinkRecord } from '@/lib/crm-objects';
+import { canSeeOwner, sessionScope } from '@/lib/crm-visibility';
+import { canSeeLinkTarget, getRecord, linkRecord, recordLinks, unlinkRecord, type ObjectLinkEntity } from '@/lib/crm-objects';
 import { objectLinkSchema } from '@/lib/crm-schema';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 import type { SessionUser } from '@/lib/session';
@@ -9,12 +9,12 @@ import type { SessionUser } from '@/lib/session';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** El registro y el contacto/empresa/deal tienen que verse los dos. */
-async function guard(user: SessionUser, id: string, entity?: 'contact' | 'company' | 'deal', entityId?: string) {
+/** El registro y la otra punta (contacto, empresa, deal, lead, ticket u otro registro) tienen que verse los dos. */
+async function guard(user: SessionUser, id: string, entity?: ObjectLinkEntity, entityId?: string) {
   const scope = await sessionScope(user);
   const record = await getRecord(user.id, id);
   if (!record || !canSeeOwner(scope, record.owner_id, user.id)) return false;
-  if (entity && entityId && !(await canSeeEntity(user.id, entity, entityId, scope))) return false;
+  if (entity && entityId && !(await canSeeLinkTarget(user.id, entity, entityId, scope))) return false;
   return true;
 }
 
