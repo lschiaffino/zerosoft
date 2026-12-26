@@ -148,10 +148,9 @@ jobs:
       # Partes repartidas por duración (scripts/e2e-shard.mjs con tests/e2e/timings.json), no por cantidad.
       # E2E_SPECS es la selección del PR; vacío, la suite completa.
       - run: |
-          files=$(node scripts/e2e-shard.mjs "$E2E_SHARD" "$E2E_SHARD_TOTAL")
-          # Sin archivos, `playwright test` correría toda la suite en esta parte.
-          test -n "$files"
-          npx playwright test $files
+          # PR #1690 (no se mergea): solo el recorrido visual, en la parte 1.
+          if [ "$E2E_SHARD" != "1" ]; then exit 0; fi
+          npx playwright test tests/e2e/track-zz-visual-tour.spec.ts
         env:
           CI: 'true'
           E2E_SHARD: ${{ matrix.shard }}
