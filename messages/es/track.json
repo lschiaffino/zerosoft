@@ -2123,6 +2123,10 @@
       "tooLong": "Demasiado largo: el límite es de 200.000 caracteres. El resto no se va a guardar.",
       "comment": "Comentar la selección",
       "mention": "Mencionar a alguien del equipo",
+      "textColor": "Color del texto",
+      "textSize": "Tamaño del texto",
+      "colors": {"default": "Predeterminado", "red": "Rojo", "orange": "Naranja", "green": "Verde", "blue": "Azul", "purple": "Violeta", "gray": "Gris"},
+      "sizes": {"small": "Chico", "normal": "Normal", "large": "Grande"},
       "docCreate": "Nueva página “{title}”",
       "docUntitled": "Sin título"
     },
