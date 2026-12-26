@@ -2,6 +2,7 @@
 
 import { lastOwnEditable } from '@/lib/wa-edit-last';
 import { type MouseEvent as ReactMouseEvent, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { PromiseCue } from '@/components/groups/wa/PromiseCue';
 import { useLocale, useTranslations } from 'next-intl';
 import { exportQuery } from '@/lib/chat-export-text';
 import ReplyFromSelect from '@/components/groups/ReplyFromSelect';
@@ -30,7 +31,7 @@ import { groupAlbums } from '@/lib/wa-albums';
 import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/groups/wa/Menu';
 import { orderMessageMenu } from '@/components/groups/wa/message-menu-order';
 import { withMessageMenuIcons } from '@/components/groups/wa/message-menu-icons';
-import { colorIndex, dayLabel, firstUrl, lastSeenText, localDayKey, onlyEmoji } from '@/components/groups/wa/format';
+import { colorIndex, dayLabel, firstUrl, lastSeenText, localDayKey, emojiCount } from '@/components/groups/wa/format';
 import { ArchiveIcon, ArrowDown, ArrowLeft, Ban, Bell, ChatIcon, CheckCircle, Chevron, ClockIcon, CopyIcon, DisplayIcon, Download, FolderIcon, Forwarded, GroupIcon, HeartIcon, InfoIcon, LinkIcon, MuteIcon, Note, FlagIcon, PencilIcon, PinIcon, Plus, ReadIcon, Retry, Search as SearchIcon, Smiley, Sparkle, StarIcon, Ticks, Trash, UnreadIcon, UserPlus, VipIcon } from '@/components/groups/wa/icons';
 import { TEAM_TAB } from '../team-tab';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
@@ -168,6 +169,8 @@ const WaConversation = forwardRef<
     /** Respuesta en privado pendiente: si es para este chat, se abre respondiendo al mensaje del grupo. */
     privateReply?: { threadId: string; message: MessageDto; chat: { id: string; title: string } } | null;
     onPrivateReplyUsed?: () => void;
+    /** Recordatorio del chat para la promesa del último mensaje mío (components/groups/wa/PromiseCue.tsx). */
+    onRemind?: (at: string) => Promise<boolean>;
     /** Ir a un mensaje que no está en la pantalla (un fijado viejo): se abre el chat alrededor de él. */
     onJumpToMessage?: (id: string) => void;
     /** El separador "N mensajes sin leer" (lo que estaba sin leer al abrir el chat), como WhatsApp y Lines. */
@@ -188,6 +191,24 @@ const WaConversation = forwardRef<
   const signature = signatureOf(chatDisplay);
   const locale = useLocale();
   const { thread, messages, scheduled } = detail;
+  // El último mensaje mío del chat, para la promesa con fecha (components/groups/wa/PromiseCue.tsx).
+  const lastMine = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.fromMe) return m.revoked || isTempId(m.id) || !m.body || m.meta?.autoReply ? null : { id: m.id, body: m.body, sentAt: m.sentAt };
+    }
+    return null;
+  }, [messages]);
+  // Lo que te prometieron: el último mensaje del chat 1:1, si es de la otra persona (en un grupo, no: ¿de quién?).
+  const lastTheirs = useMemo(() => {
+    if (thread.kind === 'group') return null;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.meta?.sys) continue;
+      return m.fromMe || m.revoked || !m.body ? null : { id: m.id, body: m.body, sentAt: m.sentAt };
+    }
+    return null;
+  }, [messages, thread.kind]);
   const wa = detail.wa ?? null;
   const group = thread.kind === 'group';
   // Ya no es miembro del grupo (salió o la sacaron): historial de solo lectura, como en WhatsApp.
@@ -1104,7 +1125,7 @@ const WaConversation = forwardRef<
     const meta = m.meta ?? {};
     const kind = m.mediaType;
     const sticker = kind === 'sticker';
-    const bigEmoji = !kind && !m.reply && !m.revoked && !meta.location && !meta.contacts && !meta.waEvent && onlyEmoji(m.body);
+    const bigEmoji = !kind && !m.reply && !m.revoked && !meta.location && !meta.contacts && !meta.waEvent ? emojiCount(m.body) : 0;
     const groupIn = group && !m.fromMe;
     // Como WhatsApp Web: el nombre agendado tal cual; si no, el de perfil con "~" adelante (lib/wa-sender-name.ts).
     const sender = groupIn ? groupSenderName(participantBy.get(m.senderHandle), m.senderName || '') : null;
@@ -1350,7 +1371,7 @@ const WaConversation = forwardRef<
             />
           )}
           {caption && !hidden && !(meta.location && body === [meta.location.name, meta.location.address].filter(Boolean).join(' · ')) && !(meta.contacts && body === meta.contacts.map((c) => c.name).join(', ')) && (
-            <p className={`gr-pre wa-text${bigEmoji ? ' is-emoji' : ''}${editing?.id === m.id ? ' is-editing' : ''}`} dir="auto">
+            <p className={`gr-pre wa-text${bigEmoji ? ` is-emoji is-emoji-${bigEmoji}` : ''}${editing?.id === m.id ? ' is-editing' : ''}`} dir="auto">
               <LongText text={body} mentions={mentionsFor(m)} label={w('readMore')} />
               <span className="wa-spacer" aria-hidden="true" style={{ width: `${spacer}px` }} />
             </p>
@@ -1679,15 +1700,20 @@ const WaConversation = forwardRef<
           onEditLast={editLast}
           banner={banner}
           above={
-            !editing && sameLines.length > 1 ? (
-              <ReplyFromSelect
-                lines={sameLines}
-                value={replyLine}
-                onChange={(id) => setPickedFrom({ chat: thread.id, line: id })}
-                label={w('replyFrom')}
-                unavailable={w('lineUnavailable')}
-              />
-            ) : null
+            <>
+              {props.onRemind && !readOnly && (
+                <PromiseCue message={lastMine} theirs={lastTheirs} hidden={!!editing || !!selecting || !!thread.followUpAt} onRemind={(at) => props.onRemind!(at)} />
+              )}
+              {!editing && sameLines.length > 1 ? (
+                <ReplyFromSelect
+                  lines={sameLines}
+                  value={replyLine}
+                  onChange={(id) => setPickedFrom({ chat: thread.id, line: id })}
+                  label={w('replyFrom')}
+                  unavailable={w('lineUnavailable')}
+                />
+              ) : null}
+            </>
           }
           editing={editing}
           replyToId={replyTo?.id ?? null}

@@ -259,6 +259,30 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'description-history',
+      area: 'issues',
+      label: { en: 'Issue description history', es: 'Historial de la descripción del issue', pt: 'Histórico da descrição do issue' },
+      detail: {
+        en: 'The issue menu opens Description history: the text before each change, who changed it and when, and Restore this version (the current text is kept as one more version). One version per editing session (same person, 10 minutes), the last 30 per issue. Linear also shows the difference between versions',
+        es: 'El menú del issue abre Historial de la descripción: el texto anterior a cada cambio, quién la cambió y cuándo, y Restaurar esta versión (el texto actual queda como una versión más). Una versión por sesión de edición (misma persona, 10 minutos), las últimas 30 por issue. Linear además muestra la diferencia entre versiones',
+        pt: 'O menu do issue abre Histórico da descrição: o texto anterior a cada mudança, quem a mudou e quando, e Restaurar esta versão (o texto atual fica como mais uma versão). Uma versão por sessão de edição (mesma pessoa, 10 minutos), as últimas 30 por issue. O Linear também mostra a diferença entre versões',
+      },
+      status: 'partial',
+      competitorHas: true,
+    },
+    {
+      id: 'recent-issues',
+      area: 'views',
+      label: { en: 'Recently viewed issues', es: 'Issues vistos hace poco', pt: 'Issues vistos recentemente' },
+      detail: {
+        en: 'Track › Search opens with the last 12 issues the person opened in that browser, the latest first, reachable with the arrow keys; the list lives in the browser and can be cleared. Linear also lists them in its command menu and keeps them across devices',
+        es: 'Track › Search abre con los últimos 12 issues que la persona abrió en ese navegador, el último primero, y se recorren con las flechas; la lista vive en el navegador y se puede borrar. Linear además los lista en su menú de comandos y los conserva entre dispositivos',
+        pt: 'O Track › Search abre com os últimos 12 issues que a pessoa abriu naquele navegador, o último primeiro, e dá para percorrer com as setas; a lista fica no navegador e pode ser limpa. O Linear também os lista no menu de comandos e os mantém entre dispositivos',
+      },
+      status: 'partial',
+      competitorHas: true,
+    },
+    {
       id: 'roadmap',
       area: 'views',
       label: { en: 'Roadmap across projects', es: 'Roadmap entre proyectos', pt: 'Roadmap entre projetos' },

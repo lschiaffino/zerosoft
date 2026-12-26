@@ -335,11 +335,10 @@ export default function Timeline({
   const crmOpts = useCrmOptions();
   const router = useRouter();
   const mounted = useMounted();
-  const canEmail = recordType !== 'lead' && recordType !== 'ticket' && recordType !== 'objectRecord';
+  // Un ticket manda emails a sus contactos: hace falta que tenga uno con dirección (llega en `defaultEmail`).
+  const canEmail = recordType !== 'lead' && recordType !== 'objectRecord' && (recordType !== 'ticket' || defaultEmail !== '');
   const recordKind = recordType === 'contact' || recordType === 'company' || recordType === 'deal' ? recordType : null;
   const hasAssociated = recordType === 'company' || recordType === 'deal';
-  // Notas con formato (C1) en contactos, empresas y deals: ahí las personas mencionables traen email.
-  const richNotes = recordKind !== null;
   const tabs: TimelineTab[] = ['all', 'note', ...(canEmail ? (['email'] as const) : []), 'call', 'task', 'meeting'];
 
   // ---------- Lista y filtros ----------
@@ -657,8 +656,8 @@ export default function Timeline({
   }, [filesEndpoint]);
   const emailOpen = composing === 'email';
   useEffect(() => {
-    if (emailOpen) void loadRecordFiles();
-  }, [emailOpen, loadRecordFiles]);
+    if (emailOpen && recordKind) void loadRecordFiles();
+  }, [emailOpen, recordKind, loadRecordFiles]);
 
   // ---------- Borrador guardado ----------
   const draftQuery = `recordType=${recordType}&recordId=${encodeURIComponent(recordId)}`;
@@ -1049,7 +1048,7 @@ export default function Timeline({
   const canSubmit =
     !posting &&
     (composing === 'note'
-      ? body.trim() !== '' && !(richNotes && body.length > NOTE_MD_MAX)
+      ? body.trim() !== '' && body.length <= NOTE_MD_MAX
       : composing === 'email'
         ? // La firma tiene que haber llegado: si no, un envío rápido saldría sin ella.
           !attaching && signature !== null && emailTo.trim() !== '' && (subject.trim() !== '' || body.trim() !== '') && body.length <= EMAIL_BODY_MAX
@@ -1173,7 +1172,8 @@ export default function Timeline({
     }
     if (autoDeals.length) payload.dealId = autoDeals[0];
     if (autoDeals.length > 1) payload.extraDealIds = autoDeals.slice(1);
-    if (composing === 'note' && richNotes) payload.bodyFormat = 'md';
+    // Las notas llevan formato en todas las fichas (contactos, empresas, deals, leads, tickets y objetos propios).
+    if (composing === 'note') payload.bodyFormat = 'md';
     const owner = composing === 'task' ? assignee : currentPersonId;
     if (owner) payload.ownerId = owner;
     if (composing === 'task') {
@@ -1338,11 +1338,11 @@ export default function Timeline({
     setEditingId(item.id);
     setEditSubject(item.subject);
     // Una nota de antes (texto plano) se abre en el editor con formato tal como se leía.
-    setEditBody(richNotes && item.type === 'note' && item.body_format !== 'md' ? plainToMarkdown(item.body) : item.body);
+    setEditBody(item.type === 'note' && item.body_format !== 'md' ? plainToMarkdown(item.body) : item.body);
   }
 
   async function saveEdit(item: TimelineItem) {
-    const rich = richNotes && item.type === 'note';
+    const rich = item.type === 'note';
     if (rich && editBody.length > NOTE_MD_MAX) return;
     const res = await patch(item.id, { subject: editSubject.trim(), body: editBody.trim(), ...(rich ? { bodyFormat: 'md' } : {}) });
     if (res && res.ok) {
@@ -1619,7 +1619,7 @@ export default function Timeline({
             data-testid="timeline-subject"
           />
         )}
-        {composing === 'note' && richNotes ? (
+        {composing === 'note' ? (
           <NoteEditor
             value={body}
             onChange={setBody}
@@ -1651,9 +1651,9 @@ export default function Timeline({
             value={body}
             onChange={setBody}
             people={people}
-            placeholder={composing === 'note' ? tl('notePlaceholder') : t('mentions.placeholder')}
+            placeholder={t('mentions.placeholder')}
             maxLength={5000}
-            aria-label={composing === 'note' ? t('enums.activityType.note') : t('tasks.form.body')}
+            aria-label={t('tasks.form.body')}
           />
         ) : (
           <textarea
@@ -1661,8 +1661,8 @@ export default function Timeline({
             rows={3}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder={composing === 'note' ? tl('notePlaceholder') : tl('description')}
-            aria-label={composing === 'note' ? t('enums.activityType.note') : tl('description')}
+            placeholder={tl('description')}
+            aria-label={tl('description')}
             maxLength={5000}
           />
         )}
@@ -1688,7 +1688,7 @@ export default function Timeline({
             )}
           </div>
         )}
-        {composing === 'email' && (
+        {composing === 'email' && recordKind && (
           <div className="em-attach" data-testid="timeline-email-attachments">
             {emailFiles.length > 0 && (
               <ul className="em-attach-list" aria-label={t('email.attachments')}>
@@ -1861,7 +1861,7 @@ export default function Timeline({
         )}
         <div className="tl-composer-actions">
           <div className="tl-composer-extras atl-fields">
-            {composing === 'email' && (
+            {composing === 'email' && recordKind && (
               <>
                 <label className="atl-field">
                   <span>{t('email.sendWhen')}</span>
@@ -2026,7 +2026,7 @@ export default function Timeline({
           </button>
           </div>
         </div>
-        {composing === 'note' && richNotes && body.length > NOTE_MD_MAX && <p className="form-error">{tl('noteTooLong')}</p>}
+        {composing === 'note' && body.length > NOTE_MD_MAX && <p className="form-error">{tl('noteTooLong')}</p>}
         {composing === 'email' && body.length > EMAIL_BODY_MAX && <p className="form-error">{t('email.bodyTooLong')}</p>}
         {emailError && <p className="form-error">{emailError}</p>}
       </form>
@@ -2094,7 +2094,7 @@ export default function Timeline({
           {(item.type !== 'note' || item.subject) && (
             <input className="input" value={editSubject} onChange={(e) => setEditSubject(e.target.value)} placeholder={tl('title')} aria-label={tl('title')} maxLength={500} />
           )}
-          {richNotes && item.type === 'note' ? (
+          {item.type === 'note' ? (
             <NoteEditor
               value={editBody}
               onChange={setEditBody}

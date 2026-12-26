@@ -223,7 +223,8 @@
     "ai_disabled": "AI is not available in this workspace. Write the text yourself.",
     "ai_quota": "This workspace used its AI tokens for the month. Write the text yourself.",
     "draft_failed": "The model couldn't write it. Try again or write it yourself.",
-    "model_not_available": "That model is not available for this agent."
+    "model_not_available": "That model is not available for this agent.",
+    "plan_too_small": "You need at least two parts with a request."
   },
   "follow": {
     "label": "Keep going",
@@ -374,7 +375,9 @@
       "agent": "Agent",
       "terminal": "Terminal",
       "changes": "Changes",
-      "pr": "Pull request"
+      "pr": "Pull request",
+      "preview": "Preview",
+      "chat": "Chat"
     },
     "status": {
       "creating": "Setting up",
@@ -422,6 +425,26 @@
       "fromTrack": "This workspace started from a Track issue. Send it to the agent once it is ready for your first message.",
       "send": "Send the issue to the agent",
       "dismiss": "Dismiss"
+    },
+    "preview": {
+      "port": "Port",
+      "show": "Show preview",
+      "reload": "Reload",
+      "open": "Open in a new tab",
+      "stop": "Stop sharing",
+      "badPort": "Use a port between {min} and {max}.",
+      "publicNote": "Anyone with this link can open the app while the preview is on. Stop sharing when you are done.",
+      "frameTitle": "Preview of port {port}",
+      "emptyBody": "Start the dev server in a terminal tab, listening on all interfaces (for example npm run dev -- --host 0.0.0.0), then show its port here. Turning on the preview makes that port reachable through a public link until you stop sharing it."
+    },
+    "chat": {
+      "label": "Conversation with the agent",
+      "you": "You",
+      "agent": "Agent",
+      "placeholder": "Message the agent",
+      "send": "Send",
+      "emptyBody": "Nothing yet. What you ask the agent, here or in its terminal, shows up as a conversation, with its replies and the tools it used.",
+      "shellBody": "This workspace has no agent, only terminals."
     }
   },
   "notify": {
@@ -472,5 +495,26 @@
     "medium": "Medium",
     "high": "High",
     "effort": "{level, select, low {Low} medium {Medium} other {High}} reasoning"
+  },
+  "group": {
+    "title": "Split request: {title}",
+    "progress": "{done} of {total} done",
+    "part": "Part {n} of {total}",
+    "loading": "Loading the parts…",
+    "loadError": "Could not load the other parts."
+  },
+  "plan": {
+    "open": "Split into tasks",
+    "planning": "Splitting…",
+    "title": "Split into tasks",
+    "intro": "The coordinator split the request into parts. Each one runs in parallel as its own task, with its own branch and VM in {repo}. Review them before you start.",
+    "partN": "Part {n}",
+    "remove": "Remove part {n}",
+    "partPrompt": "What this part does",
+    "add": "Add a part",
+    "hint": "Each agent gets its part, the titles of the others and the full request as context. Each part opens its own pull request.",
+    "back": "Back to the request",
+    "start": "{n, plural, one {Start # task} other {Start # tasks}}",
+    "single": "The coordinator found no parts that can be done separately. Start it as a single task."
   }
 }

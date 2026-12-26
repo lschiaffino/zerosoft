@@ -15,6 +15,8 @@ import * as m9 from '@/lib/routes/crew/workspaces/[id]/pr/route';
 import * as m10 from '@/lib/routes/crew/workspaces/[id]/pr-feedback/route';
 import * as m11 from '@/lib/routes/crew/workspaces/[id]/prompt/route';
 import * as m12 from '@/lib/routes/crew/workspaces/[id]/attention/route';
+import * as m13 from '@/lib/routes/crew/workspaces/[id]/preview/route';
+import * as m14 from '@/lib/routes/crew/workspaces/[id]/chat/route';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,6 +35,8 @@ const d = createDispatcher('zsPath', [
   { pattern: 'workspaces/[id]/pr-feedback', mod: m10 }, // lib/routes/crew/workspaces/[id]/pr-feedback
   { pattern: 'workspaces/[id]/prompt', mod: m11 }, // lib/routes/crew/workspaces/[id]/prompt
   { pattern: 'workspaces/[id]/attention', mod: m12 }, // lib/routes/crew/workspaces/[id]/attention
+  { pattern: 'workspaces/[id]/preview', mod: m13 }, // lib/routes/crew/workspaces/[id]/preview
+  { pattern: 'workspaces/[id]/chat', mod: m14 }, // lib/routes/crew/workspaces/[id]/chat
 ]);
 
 export const GET = d.GET;

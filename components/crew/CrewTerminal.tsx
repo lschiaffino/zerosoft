@@ -16,8 +16,8 @@ import { QUIET_MS, bracketedPaste, type Activity } from '@/lib/crew/ide';
  */
 
 export interface TermHandle {
-  /** Pega un texto como bloque (pegado entre corchetes) y, con `submit`, aprieta Enter. */
-  paste: (text: string, submit?: boolean) => void;
+  /** Pega un texto como bloque (pegado entre corchetes) y, con `submit`, aprieta Enter. `focus: false` deja el foco donde está. */
+  paste: (text: string, submit?: boolean, focus?: boolean) => void;
   focus: () => void;
 }
 
@@ -320,12 +320,12 @@ export default function CrewTerminal({
       });
       mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-look', 'class', 'style'] });
       const handle: TermHandle = {
-        paste: (text, submit) => {
+        paste: (text, submit, focus = true) => {
           typed = true;
           // Como bloque: los agentes (Claude Code, Codex) activan el pegado entre corchetes y no mandan cada línea.
           transport.send(bracketedPaste(text));
           if (submit) setTimeout(() => transport.send('\r'), 30);
-          term.focus();
+          if (focus) term.focus();
         },
         focus: () => term.focus(),
       };

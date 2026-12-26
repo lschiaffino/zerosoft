@@ -86,6 +86,11 @@ describe('tickets: editar y borrar por nivel', () => {
     session.user = asMember(w.owner, w.member);
     expect(await actions.setTicketContact(theirs.id, contact.id)).toEqual({ error: 'edit_not_allowed' });
     expect((await getTicket(w.owner.id, theirs.id))?.contact_id ?? null).toBeNull();
+    // Lo mismo al sumar, quitar o cambiar el principal entre varios contactos.
+    expect(await actions.addTicketContactAction(theirs.id, contact.id)).toEqual({ error: 'edit_not_allowed' });
+    expect(await actions.primaryTicketContactAction(theirs.id, contact.id)).toEqual({ error: 'edit_not_allowed' });
+    expect(await actions.removeTicketContactAction(theirs.id, contact.id)).toEqual({ error: 'edit_not_allowed' });
+    expect((await getTicket(w.owner.id, theirs.id))?.contact_id ?? null).toBeNull();
     // Admins hacen todo.
     session.user = asMember(w.owner, w.member, 'admin');
     expect(await actions.setTicketContact(theirs.id, contact.id)).toBeUndefined();

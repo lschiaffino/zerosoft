@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Inbox, darse de baja de una lista (cuenta de Gmail de prueba, lib/inbox/unsubscribe.ts). Un correo con
@@ -79,7 +80,7 @@ test('unsubscribe from a list in one click: confirm, the thread leaves the inbox
     // En CI, claro y oscuro alternados por aspecto; con capturas (ZS_SHOTS_DIR), los dos en cada uno.
     const themes = SHOTS ? (['light', 'dark'] as const) : ([i % 2 === 0 ? 'light' : 'dark'] as const);
     for (const theme of themes) {
-      expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look, request);
       await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
       for (const width of [1280, 390]) {
         await test.step(`${look}/${theme}/${width}`, async () => {

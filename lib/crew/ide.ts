@@ -6,7 +6,7 @@
  * la mueve. El árbol se guarda por workspace en el navegador (localStorage): cero escrituras en la base.
  */
 
-export const TAB_KINDS = ['agent', 'terminal', 'changes', 'pr'] as const;
+export const TAB_KINDS = ['agent', 'terminal', 'changes', 'pr', 'preview', 'chat'] as const;
 export type TabKind = (typeof TAB_KINDS)[number];
 
 export interface IdeTab {
@@ -58,7 +58,8 @@ export function isPaneId(v: unknown): v is string {
 }
 
 export function tab(kind: TabKind): IdeTab {
-  return { id: newId(kind === 'agent' ? 'a' : kind === 'terminal' ? 't' : kind === 'changes' ? 'c' : 'p'), kind };
+  const prefix = { agent: 'a', terminal: 't', changes: 'c', pr: 'p', preview: 'v', chat: 'h' } as const;
+  return { id: newId(prefix[kind]), kind };
 }
 
 /** El árbol de un workspace nuevo: el agente (o una terminal si se eligió "solo terminal") en un solo panel. */

@@ -2,12 +2,16 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 
 /**
  * Docs: cuánto tarda el editor en una página larga. Mide, con el build de producción en CI, abrir la
- * página, escribir en el medio y crear bloques con Enter, en una página corta y en una de 300 bloques.
+ * página, escribir en el medio y crear bloques con Enter, en una página corta, en una de 300 bloques y en una de 1000.
  * Los números salen en el log ("DOCS_PERF {...}") para comparar entre corridas; los topes son anchos:
  * avisan de una regresión grande, no de ruido.
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
+
+// Sin la traza de Playwright: saca una foto del DOM en cada acción, y en una página de 1000 bloques esa foto
+// tarda más que la tecla que se quiere medir (se colaba en la demora de cada Enter).
+test.use({ trace: 'off' });
 
 function blocksFor(count: number) {
   const out: Record<string, unknown>[] = [];
@@ -134,16 +138,75 @@ async function measure(page: Page, request: APIRequestContext, count: number): P
 }
 
 test('Docs: abrir, escribir y crear bloques en una página de 300 bloques', async ({ request, page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const small = await measure(page, request, 30);
   const large = await measure(page, request, 300);
+  // 1000 bloques: solo se mide (queda en el log); el tope sigue sobre la de 300.
+  const huge = await measure(page, request, 1000);
   // eslint-disable-next-line no-console
-  console.log(`DOCS_PERF ${JSON.stringify({ small, large })}`);
-  test.info().annotations.push({ type: 'docs-perf', description: JSON.stringify({ small, large }) });
+  console.log(`DOCS_PERF ${JSON.stringify({ small, large, huge })}`);
+  test.info().annotations.push({ type: 'docs-perf', description: JSON.stringify({ small, large, huge }) });
 
   // Topes anchos (el build de producción en CI queda muy por debajo): una tecla no puede costar un cuarto
   // de segundo ni un bloque nuevo medio segundo, y la página larga abre en menos de 15 s.
   expect(large.typeMsPerChar).toBeLessThan(250);
   expect(large.enterMsPerBlock).toBeLessThan(500);
   expect(large.openMs).toBeLessThan(15_000);
+});
+
+/**
+ * Cuántos elementos vuelve a calcular el navegador (estilo) al agregar un bloque. Es un conteo, no un tiempo: no
+ * depende de la máquina. Una regla con `:has()` que termina en una etiqueta pelada o en una clase de todos los
+ * bloques lo llevaba a la página entera (15 elementos por bloque) en cada Enter.
+ */
+test('Docs: agregar un bloque no recalcula el estilo de toda la página', async ({ request, page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 600_000);
+  const doc = (await (await request.post('/api/docs/pages', { data: { title: `Estilo ${uid()}` } })).json()) as { id: string };
+  const content = [
+    { id: 'hecha', type: 'todo', checked: true, content: 'Tarea hecha' },
+    { id: 'pendiente', type: 'todo', checked: false, content: 'Tarea pendiente' },
+    ...blocksFor(300),
+  ];
+  const res = await request.patch(`/api/docs/pages/${doc.id}`, { data: { content } });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
+
+  // La tarea marcada se ve tachada y la otra no (la regla ya no usa :has()); marcar y desmarcar lo cambia.
+  const line = (text: string) => page.locator('.docs-block-todo .docs-editable', { hasText: text }).evaluate((el) => getComputedStyle(el).textDecorationLine);
+  expect(await line('Tarea hecha')).toContain('line-through');
+  expect(await line('Tarea pendiente')).toBe('none');
+  await page.locator('.docs-block-todo', { hasText: 'Tarea pendiente' }).getByRole('checkbox').check();
+  await expect.poll(() => line('Tarea pendiente')).toContain('line-through');
+  await page.locator('.docs-block-todo', { hasText: 'Tarea hecha' }).getByRole('checkbox').uncheck();
+  await expect.poll(() => line('Tarea hecha')).toBe('none');
+
+  const total = await page.evaluate(() => document.querySelectorAll('.docs-blocks *').length);
+  expect(total).toBeGreaterThan(3000);
+
+  const middle = page.locator('.docs-blocks .docs-editable', { hasText: 'Párrafo 151:' }).first();
+  await middle.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await painted(page);
+
+  const cdp = await page.context().newCDPSession(page);
+  type TraceEvent = { name: string; ph: string; args?: { elementCount?: number } };
+  const events: TraceEvent[] = [];
+  cdp.on('Tracing.dataCollected', (data) => events.push(...(data.value as unknown as TraceEvent[])));
+  await cdp.send('Tracing.start', { categories: 'devtools.timeline', transferMode: 'ReportEvents' });
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+  }
+  await painted(page);
+  const done = new Promise<void>((resolve) => cdp.once('Tracing.tracingComplete', () => resolve()));
+  await cdp.send('Tracing.end');
+  await done;
+
+  const counts = events.filter((e) => e.name === 'UpdateLayoutTree' && typeof e.args?.elementCount === 'number').map((e) => e.args!.elementCount!);
+  // eslint-disable-next-line no-console
+  console.log(`DOCS_STYLE_RECALC ${JSON.stringify({ elements: total, max: Math.max(0, ...counts), recalcs: counts.length })}`);
+  expect(counts.length).toBeGreaterThan(0);
+  // Con las reglas viejas eran más de 4000 por Enter en esta página; ahora, el bloque nuevo y poco más.
+  expect(Math.max(...counts)).toBeLessThan(600);
 });

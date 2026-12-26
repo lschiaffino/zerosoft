@@ -22,7 +22,7 @@
  * agente gasta FAKE_COST_USD (con Codex, como estimación por tokens), para probar el gasto y el tope del mes.
  */
 import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, GEMINI_FMT_SCRIPT, REPO_DIR, RESTORE_SCRIPT, runScript, SETUP_SCRIPT, TOOLS_DIR } from './runner-scripts';
-import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, WS_LIMITS, cleanFiles, cleanUsage, codexUsage, geminiUsage, modelFor, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState } from './types';
+import { CREW_AGENTS, CrewError, LIMITS, MODEL_PROVIDERS, PROVIDER_OF, WS_LIMITS, cleanFiles, cleanUsage, codexUsage, geminiUsage, isPreviewPort, modelFor, redact, type ChangedFile, type CrewAgent, type KeySource, type ModelKeys, type RunUsage, type RunnerMissing, type RunnerState, type WorkspacePreview } from './types';
 
 type SandboxModule = typeof import('@vercel/sandbox');
 type SandboxInstance = Awaited<ReturnType<SandboxModule['Sandbox']['get']>>;
@@ -481,11 +481,13 @@ export function workspaceEnvFile(env: Record<string, string>): string {
  * sigue en algún lado), rama propia, el agente instalado y el entorno del repo preparado. Vuelve con la VM lista.
  */
 export async function startWorkspaceVm(
-  ws: { id: string; repo: string; baseBranch: string; branch: string; agent: CrewAgent | 'shell'; setup?: string },
+  ws: { id: string; repo: string; baseBranch: string; branch: string; agent: CrewAgent | 'shell'; setup?: string; seed?: string },
   githubToken: string,
   keys: ModelKeys = {},
 ): Promise<WorkspaceVm> {
+  const seed = ws.agent === 'shell' ? '' : (ws.seed ?? '').trim();
   if (crewFake()) {
+    if (seed) (await import('./term-fake')).fakeSeed(ws.id, seed);
     // Un momento "creando" para que se vea la fila de progreso, como con una VM de verdad.
     await new Promise((r) => setTimeout(r, 1200));
     return { sandboxName: `fake-ws-${ws.id}`, baseSha: 'f'.repeat(40) };
@@ -521,6 +523,7 @@ export async function startWorkspaceVm(
       { path: `${CREW_DIR}/agent.env`, content: Buffer.from(workspaceEnvFile(workspaceAgentEnv(ws.agent, keys))) },
       { path: `${CREW_DIR}/collect.cjs`, content: Buffer.from(COLLECT_SCRIPT) },
       ...(ws.setup?.trim() ? [{ path: `${CREW_DIR}/setup.sh`, content: Buffer.from(`${ws.setup.trim()}\n`) }] : []),
+      ...(seed ? [{ path: `${CREW_DIR}/seed.txt`, content: Buffer.from(seed) }] : []),
     ]);
     // tmux: cada pestaña es una sesión que sobrevive a que se corte la conexión (reconectar la retoma).
     const tmux = await sbx.runCommand({ cmd: 'dnf', args: ['install', '-y', '-q', 'tmux'], sudo: true });
@@ -575,6 +578,50 @@ export async function collectWorkspace(
   };
 }
 
+/**
+ * Busca la sesión más nueva del agente en la VM (en su carpeta de sesiones, fuera del repo) e imprime sus últimos
+ * 512 KB. Corre con `node -e`, así sirve también en VMs armadas antes de que existiera.
+ */
+const SESSION_SCRIPT = `'use strict';
+const fs = require('fs'), path = require('path'), os = require('os');
+const codex = process.env.CREW_CHAT_AGENT === 'codex';
+const root = codex ? path.join(os.homedir(), '.codex', 'sessions') : path.join(os.homedir(), '.claude', 'projects');
+let best = null;
+const walk = (d, depth) => {
+  if (depth > 5) return;
+  let es;
+  try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+  for (const e of es) {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) walk(p, depth + 1);
+    else if (e.name.endsWith('.jsonl')) { const m = fs.statSync(p).mtimeMs; if (!best || m > best.m) best = { p, m }; }
+  }
+};
+walk(root, 0);
+if (best) {
+  const size = fs.statSync(best.p).size, start = Math.max(0, size - 512 * 1024);
+  const buf = Buffer.alloc(size - start), fd = fs.openSync(best.p, 'r');
+  fs.readSync(fd, buf, 0, buf.length, start);
+  let s = buf.toString('utf8');
+  if (start > 0) s = s.slice(s.indexOf('\\n') + 1);
+  process.stdout.write(s);
+}
+`;
+
+/** El JSONL de la sesión del agente del workspace (vacío si todavía no habló). Se lee al mirarlo; nada se guarda. */
+export async function workspaceSessionLog(ws: { id: string; sandboxName: string; agent: string }): Promise<string> {
+  if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./term-fake')).fakeSessionLog(ws.id);
+  if (ws.agent === 'shell') return '';
+  try {
+    const sbx = await getSandbox(ws.sandboxName);
+    const run = await sbx.runCommand({ cmd: 'node', args: ['-e', SESSION_SCRIPT], env: { CREW_CHAT_AGENT: ws.agent }, cwd: REPO_DIR });
+    if (run.exitCode !== 0) return '';
+    return (await run.stdout().catch(() => '')).slice(0, 600 * 1024);
+  } catch {
+    throw new CrewError('sandbox_gone', 409);
+  }
+}
+
 /** Detiene la VM de un workspace (archivar): la próxima vez que se use vuelve con sus archivos. Nunca falla. */
 export async function stopWorkspaceVm(sandboxName: string): Promise<void> {
   if (!sandboxName || sandboxName.startsWith('fake-') || crewFake()) return;
@@ -583,6 +630,52 @@ export async function stopWorkspaceVm(sandboxName: string): Promise<void> {
   } catch {
     // Ya detenida.
   }
+}
+
+/** El puerto que muestra la vista previa de cada VM de prueba (en memoria, como las rutas de una VM de verdad). */
+const fakePreviews = ((globalThis as unknown as { __crewFakePreviews?: Map<string, number> }).__crewFakePreviews ??= new Map());
+
+function fakePreviewUrl(port: number): string {
+  const html = `<!doctype html><meta charset="utf-8"><title>Preview</title><body style="font:16px system-ui;margin:24px"><h1>Preview on port ${port}</h1><p>Test runner</p></body>`;
+  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+}
+
+/**
+ * La vista previa de un workspace: el puerto que la VM expone ahora (uno solo) y su dirección pública, o null. Sin
+ * escrituras en la base: el puerto vive en la configuración de la VM.
+ */
+export async function workspacePreview(sandboxName: string): Promise<WorkspacePreview | null> {
+  if (crewFake() || sandboxName.startsWith('fake-')) {
+    const port = fakePreviews.get(sandboxName);
+    return port ? { port, url: fakePreviewUrl(port) } : null;
+  }
+  try {
+    const sbx = await getSandbox(sandboxName);
+    const route = sbx.routes[0];
+    return route ? { port: route.port, url: sbx.domain(route.port) } : null;
+  } catch {
+    throw new CrewError('sandbox_gone', 409);
+  }
+}
+
+/**
+ * Expone un puerto de la VM (reemplaza al que hubiera) o deja de exponer con null. La dirección es pública mientras
+ * está prendida: la persona lo elige con un botón y lo apaga con otro.
+ */
+export async function setWorkspacePreview(sandboxName: string, port: number | null): Promise<WorkspacePreview | null> {
+  if (port !== null && !isPreviewPort(port)) throw new CrewError('invalid_input', 400);
+  if (crewFake() || sandboxName.startsWith('fake-')) {
+    if (port === null) fakePreviews.delete(sandboxName);
+    else fakePreviews.set(sandboxName, port);
+    return workspacePreview(sandboxName);
+  }
+  try {
+    const sbx = await getSandbox(sandboxName);
+    await sbx.update({ ports: port === null ? [] : [port] });
+  } catch {
+    throw new CrewError('sandbox_gone', 409);
+  }
+  return port === null ? null : workspacePreview(sandboxName);
 }
 
 /** Borra la VM de un workspace y sus instantáneas. Nunca falla. */
@@ -601,7 +694,10 @@ export async function deleteWorkspaceVm(sandboxName: string): Promise<void> {
 export function ptyCommand(tab: string, kind: 'agent' | 'terminal', agent: string): string[] {
   if (!/^[a-z][a-z0-9]{1,39}$/.test(tab)) throw new CrewError('invalid_input', 400);
   const bin = agent === 'codex' ? `${TOOLS_DIR}/node_modules/.bin/codex` : `${TOOLS_DIR}/node_modules/.bin/claude`;
-  const inner = kind === 'agent' && agent !== 'shell' ? `${bin}; exec bash -l` : 'bash -l';
+  // El pedido del issue (si el workspace salió de uno) entra como primer mensaje de la primera sesión del agente que
+  // arranca, y el archivo se borra: una sola vez, sin pasar por el navegador.
+  const seed = `${CREW_DIR}/seed.txt`;
+  const inner = kind === 'agent' && agent !== 'shell' ? `p=$(cat ${seed} 2>/dev/null); rm -f ${seed}; if [ -n "$p" ]; then ${bin} "$p"; else ${bin}; fi; exec bash -l` : 'bash -l';
   // Las variables del agente (solo la clave propia del workspace) se cargan en la sesión; nada viaja en el pedido.
   const script = `set -a; [ -f ${CREW_DIR}/agent.env ] && . ${CREW_DIR}/agent.env; set +a; cd ${REPO_DIR}; exec tmux new-session -A -s ${tab} ${shellQuote(inner)}`;
   return ['bash', '-lc', script];

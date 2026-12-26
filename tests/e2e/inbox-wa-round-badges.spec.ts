@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Locator } from '@playwright/
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { waLinkIp } from './helpers/wa-link';
+import { switchLook } from './helpers/look';
 
 /**
  * El contador de no leídos de la lista es redondo como en WhatsApp Web, en Lines y en Inbox por igual. En Inbox era
@@ -68,7 +69,7 @@ test('el contador de no leídos es redondo en Lines e Inbox, y cuadrado en Retro
 
   try {
     for (const look of ['current', 'retro'] as const) {
-      expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look, request);
 
       await page.goto('/en/app/lines/inbox');
       await expect(linesBadge()).toBeVisible({ timeout: 60_000 });

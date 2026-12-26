@@ -8,11 +8,13 @@
 import { localized } from './notification-copy';
 import { getDb } from './db';
 import { isManagerOf, isSelf } from './people-access';
-import { dueDateFor, isIsoDate } from './people-time';
+import { addDays, diffDays, dueDateFor, isIsoDate } from './people-time';
 import { zonedToday } from './people-time';
 import { personTz } from './people-timeoff';
 import { activeManagerUser, getEmployeeRow, newId, nowIso, parseJson, PeopleError, requireHr, today, type PeopleCtx } from './people';
 import { emitPeopleEvent, hrPeople, notifyPeople } from './people-effects';
+import { emailPeople } from './people-email';
+import { localHour, REMINDER_LOCAL_HOUR } from './people-perf';
 
 const db = () => getDb();
 
@@ -252,6 +254,119 @@ export async function myOpenTasks(ctx: PeopleCtx): Promise<Array<ChecklistTask &
     return ctx.viewer.hr;
   };
   return lists.flatMap((c) => c.tasks.filter((t) => !t.done && mine(t, c)).map((t) => ({ ...t, employeeId: c.employeeId, employeeName: c.employeeName })));
+}
+
+// ---------- Recordatorios de tareas ----------
+
+/**
+ * Turno de recordatorio automático de una tarea abierta, o null: el día
+ * anterior al vencimiento ('d1'), el día que vence ('d0') y el día después si
+ * sigue abierta ('late'), desde las 9 de la hora local de quien la tiene.
+ */
+export function taskReminderSlot(dueDate: string | null, localToday: string, localHourNow: number): 'd1' | 'd0' | 'late' | null {
+  if (!dueDate || !isIsoDate(dueDate) || localHourNow < REMINDER_LOCAL_HOUR) return null;
+  const days = diffDays(localToday, dueDate);
+  return days === 1 ? 'd1' : days === 0 ? 'd0' : days === -1 ? 'late' : null;
+}
+
+interface OpenTask {
+  id: string;
+  workspace_id: string;
+  checklist_id: string;
+  employee_id: string;
+  assignee_role: string;
+  assignee_id: string | null;
+  due_date: string | null;
+  kind: string;
+  employee_name: string;
+  employee_user: string | null;
+}
+
+const OPEN_TASKS = `SELECT t.id, t.workspace_id, t.checklist_id, t.employee_id, t.assignee_role, t.assignee_id, t.due_date, c.kind, e.name AS employee_name, e.user_id AS employee_user
+  FROM people_tasks t JOIN people_checklists c ON c.id = t.checklist_id JOIN people_employees e ON e.id = t.employee_id
+  WHERE t.done_at IS NULL AND e.status != 'terminated'`;
+
+/** Quién tiene la tarea hoy: la persona asignada; si no, la nueva (su cuenta), su manager activo o HR (IT y HR). */
+async function taskRecipients(t: OpenTask, hrCache: Map<string, string[]>): Promise<string[]> {
+  if (t.assignee_id) return [t.assignee_id];
+  if (t.assignee_role === 'new_hire') return t.employee_user ? [t.employee_user] : [];
+  if (t.assignee_role === 'manager') {
+    const m = await activeManagerUser(t.workspace_id, t.employee_id);
+    return m ? [m] : [];
+  }
+  if (!hrCache.has(t.workspace_id)) hrCache.set(t.workspace_id, await hrPeople(t.workspace_id));
+  return hrCache.get(t.workspace_id) ?? [];
+}
+
+/** Reclama el aviso: true si nadie lo mandó antes (la clave primaria evita el doble aviso). */
+async function claimTaskReminder(refId: string, userId: string, slot: string): Promise<boolean> {
+  const res = await db().prepare('INSERT OR IGNORE INTO people_task_reminders (ref_id, user_id, slot, created_at) VALUES (?, ?, ?, ?)').run(refId, userId, slot, nowIso());
+  return res.changes > 0;
+}
+
+/** Un aviso por persona y checklist: en la campana y por email, sin nombres de tareas ni fechas en el email. */
+async function sendTaskReminder(userIds: string[], c: { id: string; kind: string; employeeId: string; employeeName: string }, eventId: string): Promise<void> {
+  await notifyPeople(userIds, {
+    title: localized(c.kind === 'offboarding' ? 'peopleOffboardingReminder' : 'peopleOnboardingReminder', { name: c.employeeName }),
+    href: `/app/people/${c.employeeId}?tab=onboarding`,
+    sourceId: c.id,
+  });
+  await emailPeople(userIds, 'onboarding_reminder', eventId);
+}
+
+/**
+ * HR recuerda a mano a quienes tienen tareas abiertas en una checklist. Una vez
+ * por checklist y por día (UTC). Devuelve a cuántas personas avisó.
+ */
+export async function remindChecklist(ctx: PeopleCtx, id: string, now = new Date()): Promise<{ reminded: number }> {
+  requireHr(ctx);
+  const c = (await db().prepare('SELECT id, kind, employee_id FROM people_checklists WHERE id = ? AND workspace_id = ?').get(id, ctx.ws)) as
+    | { id: string; kind: string; employee_id: string }
+    | undefined;
+  if (!c) throw new PeopleError('not_found', 404);
+  const tasks = (await db().prepare(`${OPEN_TASKS} AND t.checklist_id = ? AND t.workspace_id = ?`).all(id, ctx.ws)) as unknown as OpenTask[];
+  const hrCache = new Map<string, string[]>();
+  const users = new Set<string>();
+  for (const t of tasks) for (const u of await taskRecipients(t, hrCache)) users.add(u);
+  // Quien manda el recordatorio no se lo manda a sí mismo.
+  users.delete(ctx.personId);
+  if (!users.size) throw new PeopleError('nothing_open', 409);
+  const day = now.toISOString().slice(0, 10);
+  if (!(await claimTaskReminder(id, '', `manual:${day}`))) throw new PeopleError('already_reminded_today', 409);
+  await sendTaskReminder([...users], { id, kind: c.kind, employeeId: c.employee_id, employeeName: tasks[0].employee_name }, `${id}:manual:${day}`);
+  return { reminded: users.size };
+}
+
+/**
+ * Cron (cada hora): a quien tiene tareas de onboarding u offboarding abiertas,
+ * el día anterior al vencimiento, el día que vence y el día después, a las 9 de
+ * su hora local. Cada (tarea, persona, turno) se reclama antes de avisar, y
+ * las tareas de una misma checklist salen en un solo aviso.
+ */
+export async function taskRemindersTick(now = new Date()): Promise<number> {
+  const utc = now.toISOString().slice(0, 10);
+  // Margen por las zonas adelantadas o atrasadas respecto de UTC.
+  const tasks = (await db()
+    .prepare(`${OPEN_TASKS} AND t.due_date >= ? AND t.due_date <= ? ORDER BY t.due_date LIMIT 2000`)
+    .all(addDays(utc, -2), addDays(utc, 2))) as unknown as OpenTask[];
+  const hrCache = new Map<string, string[]>();
+  const tzCache = new Map<string, string>();
+  const batches = new Map<string, { userId: string; c: { id: string; kind: string; employeeId: string; employeeName: string }; slots: string[] }>();
+  for (const t of tasks) {
+    for (const userId of await taskRecipients(t, hrCache)) {
+      if (!tzCache.has(userId)) tzCache.set(userId, await personTz(userId));
+      const tz = tzCache.get(userId)!;
+      const slot = taskReminderSlot(t.due_date, zonedToday(tz, now), localHour(tz, now));
+      // El turno lleva la fecha: si HR corre el vencimiento, el aviso vuelve a salir.
+      if (!slot || !(await claimTaskReminder(t.id, userId, `${t.due_date}:${slot}`))) continue;
+      const key = `${userId}:${t.checklist_id}`;
+      const b = batches.get(key) ?? { userId, c: { id: t.checklist_id, kind: t.kind, employeeId: t.employee_id, employeeName: t.employee_name }, slots: [] };
+      b.slots.push(`${t.id}:${slot}`);
+      batches.set(key, b);
+    }
+  }
+  for (const b of batches.values()) await sendTaskReminder([b.userId], b.c, `${b.c.id}:${b.slots[0]}`);
+  return batches.size;
 }
 
 // ---------- Offboarding ----------

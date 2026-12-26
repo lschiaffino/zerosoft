@@ -66,6 +66,17 @@
 .cw-gh-issue-title { min-width: 0; overflow-wrap: anywhere; }
 .cw-gh-issue-num { color: var(--muted); }
 .cw-field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.cw-dialog-foot .cw-plan-open { margin-right: auto; min-height: 40px; }
+/* Coordinador: el reparto para revisar y las partes de un grupo en la tarea */
+.cw-plan { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.cw-plan-part { display: grid; gap: 8px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-1, 3px); }
+.cw-plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cw-plan-prompt { resize: vertical; min-height: 72px; font: inherit; }
+.cw-group { margin: 0 0 16px; border: 1px solid var(--line); border-radius: var(--radius-1, 3px); padding: 10px 12px 4px; }
+.cw-group-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 6px; }
+.cw-group-title { margin: 0; font-size: 0.9375rem; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.cw-group-list .cw-row:last-child { border-bottom: 0; }
+.cw-group-list .cw-row-main[aria-current='page'] .cw-row-title::before { content: '›'; margin-right: 6px; color: var(--muted); }
 .cw-prompt { resize: vertical; min-height: 120px; font: inherit; }
 .cw-pr-write { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .cw-pr-write .ui-help { flex: 1 1 220px; min-width: 0; }
@@ -359,6 +370,26 @@
 .cw-review { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; padding: 12px 14px 24px; }
 .cw-review-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .cw-review-empty { color: var(--muted); margin: 24px 0; }
+/* Vista previa: barra con el puerto y el marco con el dev server de la VM. */
+.cw-preview { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 12px 14px; }
+.cw-preview-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.cw-preview-port { display: flex; flex-direction: column; gap: 4px; }
+.cw-preview-port .input { width: 9ch; min-height: 40px; }
+.cw-preview-bar .btn { min-height: 40px; }
+.cw-preview-note { margin: 0; }
+.cw-preview-frame { flex: 1; min-height: 240px; width: 100%; border: 1px solid var(--line); background: #fff; }
+/* Chat: la conversación del agente leída de su sesión, con un campo para escribirle. */
+.cw-chat { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 12px 14px; }
+.cw-chat-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.cw-chat-msg { display: flex; flex-direction: column; gap: 2px; max-width: 72ch; min-width: 0; }
+.cw-chat-msg.is-user { align-self: flex-end; padding: 8px 12px; border: 1px solid var(--line); background: var(--bg-soft); }
+.cw-chat-who { font-size: 12px; color: var(--muted); }
+.cw-chat-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cw-chat-tool { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.cw-chat-tool::before { content: '› '; }
+.cw-chat-form { display: flex; gap: 8px; align-items: flex-end; }
+.cw-chat-form .input { flex: 1; min-width: 0; min-height: 40px; resize: vertical; }
+.cw-chat-form .btn { min-height: 40px; }
 .cw-pr-form { max-width: 560px; }
 .cw-pr-link { font-weight: 600; }
 

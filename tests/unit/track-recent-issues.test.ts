@@ -1,0 +1,91 @@
+import { describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+import { getDb } from '@/lib/db';
+import { addMember, createTeam } from '@/lib/teams';
+import { createIssue, createProject } from '@/lib/track-data';
+import { recentIds, RECENT_ISSUES_MAX } from '@/lib/track-recent';
+import { pushRecent, RECENT_MAX } from '@/components/track/recentIssues';
+import { makeUser } from './helpers';
+
+/**
+ * Vistos hace poco (Track › Search): la lista de IDs es del navegador; el servidor solo devuelve los issues que la
+ * persona puede ver ahora, en el orden pedido. Ni otro workspace, ni un team privado ajeno, ni archivados.
+ */
+
+const session = vi.hoisted(() => ({ user: null as null | Record<string, unknown> }));
+vi.mock('@/lib/session', () => ({
+  getCurrentUser: async () => session.user,
+  realUserId: (u: { id: string; actingUser?: { id: string } }) => u.actingUser?.id ?? u.id,
+  isWorkspaceAdmin: (u: { role?: string }) => u.role === 'owner' || u.role === 'admin',
+}));
+
+const route = await import('@/app/api/track/issues/recent/route');
+const get = async (ids: string[]) => {
+  const res = await route.GET(new NextRequest(`http://x/api/track/issues/recent?ids=${encodeURIComponent(ids.join(','))}`) as never);
+  return { status: res.status, rows: res.status === 200 ? ((await res.json()) as { rows: Array<{ id: string; title: string; team_name: string }> }).rows : [] };
+};
+const uid = () => crypto.randomUUID().slice(0, 6);
+
+async function setup() {
+  const owner = await makeUser('tri-own');
+  const member = await makeUser('tri-mem');
+  const team = await createTeam(owner.id, 'Recent');
+  await addMember(team.id, member.id);
+  const open = await createProject(owner.id, team.id, { name: 'Open', slug: `tro-${uid()}` });
+  const secret = await createProject(owner.id, team.id, { name: 'Secret', slug: `trs-${uid()}` });
+  const db = getDb();
+  await db.prepare("UPDATE track_projects SET visibility = 'private' WHERE id = ?").run(secret.id);
+  await db.prepare('INSERT OR IGNORE INTO track_project_access (project_id, user_id) VALUES (?, ?)').run(secret.id, owner.id);
+  const a = await createIssue(open.id, owner.id, { title: 'First' }, { source: 'app' });
+  const b = await createIssue(open.id, owner.id, { title: 'Second' }, { source: 'app' });
+  const hidden = await createIssue(secret.id, owner.id, { title: 'Hidden' }, { source: 'app' });
+  return { owner, member, team, a, b, hidden };
+}
+
+describe('Track: vistos hace poco', () => {
+  it('pushRecent pone el último al frente, sin repetir y con tope', () => {
+    expect(pushRecent(['a', 'b', 'c'], 'b')).toEqual(['b', 'a', 'c']);
+    expect(pushRecent([], 'a')).toEqual(['a']);
+    expect(pushRecent(['a'], '')).toEqual(['a']);
+    const full = Array.from({ length: RECENT_MAX }, (_, i) => `i${i}`);
+    const next = pushRecent(full, 'new');
+    expect(next).toHaveLength(RECENT_MAX);
+    expect(next[0]).toBe('new');
+    expect(next).not.toContain(`i${RECENT_MAX - 1}`);
+  });
+
+  it('recentIds limpia vacíos y repetidos y corta en el tope', () => {
+    expect(recentIds(' a, ,b,a ')).toEqual(['a', 'b']);
+    expect(recentIds(null)).toEqual([]);
+    expect(recentIds(Array.from({ length: 40 }, (_, i) => `x${i}`).join(','))).toHaveLength(RECENT_ISSUES_MAX);
+  });
+
+  it('sin sesión 401; con sesión, los issues en el orden pedido', async () => {
+    const s = await setup();
+    session.user = null;
+    expect((await get([s.a.id])).status).toBe(401);
+    session.user = { ...s.owner, team: s.team, role: 'owner' };
+    const res = await get([s.b.id, 'no-such-id', s.a.id]);
+    expect(res.rows.map((r) => r.title)).toEqual(['Second', 'First']);
+    expect(res.rows[0].team_name).toBe('Open');
+  });
+
+  it('no devuelve issues de un team privado ajeno, de otro workspace ni archivados', async () => {
+    const s = await setup();
+    // Quien entra al team privado lo ve.
+    session.user = { ...s.owner, team: s.team, role: 'owner' };
+    expect((await get([s.hidden.id])).rows).toHaveLength(1);
+    // Un miembro que no entra, no: ni el título.
+    session.user = { ...s.member, team: s.team, role: 'member' };
+    expect((await get([s.hidden.id, s.a.id])).rows.map((r) => r.title)).toEqual(['First']);
+    // Otro workspace, con los IDs en la mano: nada.
+    const outsider = await makeUser('tri-out');
+    const other = await createTeam(outsider.id, 'Elsewhere');
+    session.user = { ...outsider, team: other, role: 'owner' };
+    expect((await get([s.a.id, s.b.id, s.hidden.id])).rows).toEqual([]);
+    // Archivado: sale de la lista.
+    await getDb().prepare("UPDATE track_issues SET archived_at = datetime('now') WHERE id = ?").run(s.a.id);
+    session.user = { ...s.owner, team: s.team, role: 'owner' };
+    expect((await get([s.a.id, s.b.id])).rows.map((r) => r.title)).toEqual(['Second']);
+  });
+});

@@ -7,6 +7,7 @@ import { createExportJob, ExportJobError, getExportJob, listExportJobs, runExpor
 import { GET as viewHandler } from '../route';
 import { GET as ticketsHandler } from '../../tickets/export/route';
 import { GET as meetingsHandler } from '../../meetings/export/route';
+import { GET as callsHandler } from '../../calls/export/route';
 import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest) {
       headers: req.headers,
     });
     // Sin esperar al cron: si esta corrida se corta, el cron de cada minuto lo retoma.
-    after(() => runExportJob(job.id, { view: viewHandler, tickets: ticketsHandler, meetings: meetingsHandler }).catch(() => null));
+    after(() => runExportJob(job.id, { view: viewHandler, tickets: ticketsHandler, meetings: meetingsHandler, calls: callsHandler }).catch(() => null));
     return NextResponse.json({ job }, { status: 201 });
   } catch (err) {
     if (err instanceof ExportJobError) return crmError(err.status, err.code);

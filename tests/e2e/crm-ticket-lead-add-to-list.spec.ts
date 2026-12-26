@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { expect as baseExpect, test, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { e2eDb } from './helpers/db';
+import { switchLook } from './helpers/look';
 
 /**
  * CRM: "Agregar a lista" desde las tablas de Tickets y de Leads, como en
@@ -187,7 +188,7 @@ test('la barra de Agregar a lista en los cinco aspectos, claro y oscuro, 1280 y 
   try {
     const s = await seed(page, request);
     for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
-      expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look, request);
       for (const theme of ['light', 'dark'] as const) {
         await ctx.addCookies([{ name: 'zs_theme', value: theme, url: baseURL }]);
         for (const width of [1280, 390] as const) {

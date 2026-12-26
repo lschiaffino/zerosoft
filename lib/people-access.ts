@@ -86,6 +86,16 @@ export function canSeeField(viewer: PeopleViewer, employeeId: string, field: Con
   return false;
 }
 
+/**
+ * ¿Ve el cumpleaños (mes y día) de esta ficha? La visibilidad del workspace y,
+ * encima, la decisión de la persona: si lo ocultó, solo lo ven ella y HR.
+ */
+export function canSeeBirthday(viewer: PeopleViewer, employeeId: string, settings: VisibilitySettings = {}, hidden = false): boolean {
+  if (viewer.hr || isSelf(viewer, employeeId)) return true;
+  if (hidden) return false;
+  return canSeeField(viewer, employeeId, 'birthday', settings);
+}
+
 /** ¿Ve un campo propio marcado como sensible? (HR y la persona). Los no sensibles los ve todo el workspace. */
 export function canSeeCustomField(viewer: PeopleViewer, employeeId: string, sensitive: boolean): boolean {
   if (!sensitive) return true;

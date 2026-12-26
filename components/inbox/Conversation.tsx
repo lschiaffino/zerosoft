@@ -22,6 +22,7 @@ import InviteCard from './InviteCard';
 import MailFrame from './MailFrame';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { hasInvite } from './invite-match';
+import { PromiseCue } from '@/components/groups/wa/PromiseCue';
 
 export interface ThreadDetail {
   thread: ThreadDto;
@@ -395,11 +396,27 @@ const Conversation = forwardRef<
     onUnsubscribed?: (name: string) => void;
     /** Correo: se bloqueó a quien sigue escribiendo después de la baja; `threadIds`, los hilos que pasaron a Hecho. */
     onBlocked?: (name: string, handle: string, threadIds: string[]) => void;
+    /** Recordatorio del hilo para la promesa del último mensaje mío (components/groups/wa/PromiseCue.tsx). */
+    onRemind?: (at: string) => Promise<boolean>;
   }
->(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo, mailProvider, readReceipts = false, mailAddress = '', mailSendAs, onForward, onUnsubscribed, onBlocked }, composerRef) {
+>(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo, mailProvider, readReceipts = false, mailAddress = '', mailSendAs, onForward, onUnsubscribed, onBlocked, onRemind }, composerRef) {
   const t = useTranslations('inbox');
   const locale = useLocale();
   const { thread, messages, scheduled } = detail;
+  // El último correo mío del hilo, para la promesa con fecha (components/groups/wa/PromiseCue.tsx).
+  const lastMine = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.fromMe) return m.revoked || !m.body || m.meta?.away ? null : { id: m.id, body: m.body, sentAt: m.sentAt };
+    }
+    return null;
+  }, [messages]);
+  // Lo que te prometieron: el último correo del hilo, si es de la otra persona y lo escribió alguien (no un boletín
+  // ni un correo automático: "we'll ship it tomorrow" de una tienda no es una promesa a seguir).
+  const lastTheirs = useMemo(() => {
+    const m = messages[messages.length - 1];
+    return !m || m.fromMe || m.revoked || !m.body || m.meta?.auto || m.meta?.unsub ? null : { id: m.id, body: m.body, sentAt: m.sentAt };
+  }, [messages]);
   const scroller = useRef<HTMLDivElement>(null);
   const [notesOpen, setNotesOpen] = useState(false);
   const [notes, setNotes] = useState('');
@@ -745,6 +762,7 @@ const Conversation = forwardRef<
       <ScheduledList thread={thread} scheduled={scheduled} connected={connected} onChange={onScheduledChange} onError={onError} />
       {/* Un hilo compartido con el equipo: quién más lo tiene abierto o está respondiendo (detección de colisiones). */}
       <ChatViewers target={{ app: 'inbox', threadId: thread.id }} input={() => document.querySelector<HTMLTextAreaElement>('[data-testid="ib-composer-input"]')} />
+      {onRemind && <PromiseCue message={lastMine} theirs={lastTheirs} hidden={!!thread.followUpAt} onRemind={(at) => onRemind(at)} />}
       <Composer
         key={thread.id}
         ref={composerRef}

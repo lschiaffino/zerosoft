@@ -38,12 +38,16 @@ interface Store {
   sessions: Map<string, Session>;
   /** Pedidos que terminó el agente de mentira por workspace (cada uno suma una línea al README). */
   rounds: Map<string, number>;
+  /** El pedido del issue que espera a la primera sesión del agente (como seed.txt en la VM). */
+  seeds: Map<string, string>;
+  /** La sesión del agente de mentira en el formato de Claude Code (JSONL), para la pestaña Chat. */
+  logs: Map<string, string[]>;
 }
 
 const SCROLLBACK = 64 * 1024;
 const MAX_SESSIONS = 300;
 const g = globalThis as unknown as { __crewFakeTerm?: Store };
-const store = (): Store => (g.__crewFakeTerm ??= { sessions: new Map(), rounds: new Map() });
+const store = (): Store => (g.__crewFakeTerm ??= { sessions: new Map(), rounds: new Map(), seeds: new Map(), logs: new Map() });
 
 const C = {
   reset: '\x1b[0m',
@@ -117,9 +121,20 @@ function session(wsId: string, tab: string, opts: { kind: FakeKind; agent: strin
     sessions.set(k, s);
     emit(s, banner(s, opts.agent, opts.branch));
     evict();
+    // La primera sesión del agente arranca con el pedido del issue, como `claude "<pedido>"` en la VM.
+    const seed = s.kind === 'agent' ? (store().seeds ??= new Map()).get(wsId) : undefined;
+    if (seed) {
+      store().seeds.delete(wsId);
+      feed(s, `\x1b[200~${seed}\x1b[201~\r`);
+    }
   }
   s.touched = Date.now();
   return s;
+}
+
+/** Deja el pedido del issue para la primera sesión del agente del workspace. */
+export function fakeSeed(wsId: string, seed: string): void {
+  (store().seeds ??= new Map()).set(wsId, seed);
 }
 
 /**
@@ -149,12 +164,25 @@ export function fakeAttach(
   };
 }
 
+function logLine(wsId: string, entry: unknown): void {
+  const logs = (store().logs ??= new Map());
+  const list = logs.get(wsId) ?? [];
+  list.push(JSON.stringify(entry));
+  logs.set(wsId, list.slice(-400));
+}
+
+/** La sesión del agente de mentira de un workspace, como el JSONL que deja Claude Code en la VM. */
+export function fakeSessionLog(wsId: string): string {
+  return (store().logs?.get(wsId) ?? []).join('\n');
+}
+
 function finishLine(s: Session, line: string) {
   const cmd = line.trim();
   if (s.kind === 'agent') {
     if (!cmd) return emit(s, `\r\n${prompt(s)}`);
     if (cmd === 'exit' || cmd === '/exit') return exit(s);
     emit(s, '\r\n');
+    logLine(s.wsId, { type: 'user', message: { role: 'user', content: cmd } });
     const steps = [
       `${C.orange}●${C.reset} Reading ${C.bold}README.md${C.reset}`,
       `${C.orange}●${C.reset} Editing ${C.bold}README.md${C.reset}`,
@@ -169,6 +197,10 @@ function finishLine(s: Session, line: string) {
         s.timers = [];
         const { rounds } = store();
         rounds.set(s.wsId, (rounds.get(s.wsId) ?? 0) + 1);
+        logLine(s.wsId, {
+          type: 'assistant',
+          message: { role: 'assistant', content: [{ type: 'tool_use', name: 'Edit', input: { file_path: 'README.md' } }, { type: 'text', text: 'Done. Changed README.md.' }] },
+        });
         emit(s, `${C.bold}${C.green}✓ Done.${C.reset} Changed README.md\r\n\r\n${prompt(s)}`);
         const queued = s.pending;
         s.pending = '';
@@ -310,4 +342,6 @@ export function fakeDrop(wsId: string): void {
     sessions.delete(k);
   }
   rounds.delete(wsId);
+  store().seeds?.delete(wsId);
+  store().logs?.delete(wsId);
 }

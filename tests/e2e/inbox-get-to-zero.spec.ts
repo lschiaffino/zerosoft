@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { waLinkIp } from './helpers/wa-link';
+import { switchLook } from './helpers/look';
 
 /**
  * Inbox, llegar a cero (lib/inbox/zero.ts, components/inbox/ZeroDialog.tsx): el botón al lado de la búsqueda abre el
@@ -130,7 +131,7 @@ test('the get to zero dialog in the five looks, light and dark, at 1280 and 390'
   await chat(request, 10);
   for (const [i, look] of LOOKS.entries()) {
     const theme = i % 2 === 0 ? 'light' : 'dark';
-    expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+    await switchLook(page, look);
     await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
     for (const width of [1280, 390]) {
       await test.step(`${look}/${theme}/${width}`, async () => {

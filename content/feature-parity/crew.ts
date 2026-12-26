@@ -19,7 +19,7 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
  * Crew contra Orca (Stably AI, github.com/stablyai/orca, MIT), el IDE de escritorio para correr muchos agentes de
  * código en paralelo, cada uno en su worktree. También se miraron Conductor (Mac, agentes en worktrees) y los
  * background agents de Cursor (agentes en VMs en la nube que abren PRs), que es lo más cercano a Crew por correr en
- * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-24.
+ * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-25.
  */
 const parity: ProductParity = {
   competitor: 'Orca',
@@ -81,9 +81,13 @@ const parity: ProductParity = {
         'Um terminal interativo (xterm.js) na VM com cores, Ctrl+C e mudança de tamanho; cada aba é uma sessão do tmux e ao reconectar continua',
       ],
     }),
-    row('chat-agent', 'tasks', ['Talk to a running agent (chat or terminal input)', 'Hablarle a un agente que corre (chat o terminal)', 'Falar com um agente rodando (chat ou terminal)'], 'partial', {
+    row('chat-agent', 'tasks', ['Talk to a running agent (chat or terminal input)', 'Hablarle a un agente que corre (chat o terminal)', 'Falar com um agente rodando (chat ou terminal)'], 'have', {
       weight: 2,
-      detail: ['You type into Claude Code or Codex in its terminal. There is no chat view of the same session yet', 'Le escribís a Claude Code o a Codex en su terminal. Todavía no hay vista de chat de la misma sesión', 'Você escreve para o Claude Code ou o Codex no terminal dele. Ainda não há visão de chat da mesma sessão'],
+      detail: [
+        'You type into Claude Code or Codex in its terminal, or in a Chat tab that shows the same session as messages (your requests, its replies and the tools it used)',
+        'Le escribís a Claude Code o a Codex en su terminal, o en una pestaña Chat que muestra la misma sesión como mensajes (tus pedidos, sus respuestas y las herramientas que usó)',
+        'Você escreve para o Claude Code ou o Codex no terminal dele, ou numa aba Chat que mostra a mesma sessão como mensagens (seus pedidos, as respostas e as ferramentas que ele usou)',
+      ],
     }),
     row('follow-up', 'tasks', ['Follow-up prompts on the same workspace', 'Pedidos de seguimiento en el mismo espacio', 'Pedidos de acompanhamento no mesmo espaço'], 'have', {
       weight: 2,
@@ -93,7 +97,13 @@ const parity: ProductParity = {
         'Mesmo branch e mesmas mudanças, numa VM nova com os pedidos anteriores. O novo sobe ao PR aberto como outro commit',
       ],
     }),
-    row('orchestration', 'tasks', ['A coordinator agent that splits work into workers', 'Un agente coordinador que reparte el trabajo en otros', 'Um agente coordenador que divide o trabalho em outros'], 'missing'),
+    row('orchestration', 'tasks', ['A coordinator agent that splits work into workers', 'Un agente coordinador que reparte el trabajo en otros', 'Um agente coordenador que divide o trabalho em outros'], 'partial', {
+      detail: [
+        'Split into tasks: a model reads the request and the repo file list and proposes 2 to 6 parts; you edit them and each runs in parallel on its own branch, with a group view. It does not merge the results yet',
+        'Repartir en tareas: un modelo lee el pedido y la lista de archivos del repo y propone de 2 a 6 partes; las editás y cada una corre en paralelo en su rama, con una vista del grupo. Todavía no junta los resultados',
+        'Dividir em tarefas: um modelo lê o pedido e a lista de arquivos do repo e propõe de 2 a 6 partes; você edita e cada uma roda em paralelo no seu branch, com uma visão do grupo. Ainda não junta os resultados',
+      ],
+    }),
     row('needs-you', 'tasks', ['Notice when an agent needs you', 'Aviso cuando un agente te necesita', 'Aviso quando um agente precisa de você'], 'have', {
       detail: [
         'A notice in the suite inbox (and as a browser notification if you turned them on) when a task is ready or fails (you choose ready or failed, only failed, or never); in workspaces, "Waiting for you" and bold in the list, and the same notice when the agent starts waiting or finishes while you are in another tab or app (the browser tab has to stay open)',
@@ -143,20 +153,26 @@ const parity: ProductParity = {
     }),
 
     // Espacio de trabajo
-    row('browser', 'workspace', ['Embedded browser and design mode', 'Navegador embebido y modo diseño', 'Navegador embutido e modo design'], 'missing'),
-    row('splits', 'workspace', ['Split panes for agents, terminals, browser and diffs', 'Paneles divididos para agentes, terminales, navegador y diffs', 'Painéis divididos para agentes, terminais, navegador e diffs'], 'partial', {
+    row('browser', 'workspace', ['Embedded browser and design mode', 'Navegador embebido y modo diseño', 'Navegador embutido e modo design'], 'partial', {
+      detail: [
+        "A Preview tab shows the dev server running in the workspace's VM, on the port you choose, inside a pane (reload, open in a new tab, stop sharing). The link is public while it is on. No design mode yet",
+        'Una pestaña Vista previa muestra el dev server que corre en la VM del workspace, en el puerto que elijas, dentro de un panel (recargar, abrir en otra pestaña, dejar de compartir). El link es público mientras está prendida. Todavía sin modo diseño',
+        'Uma aba Pré-visualização mostra o dev server que roda na VM do workspace, na porta que você escolher, dentro de um painel (recarregar, abrir em outra aba, parar de compartilhar). O link é público enquanto está ligada. Ainda sem modo design',
+      ],
+    }),
+    row('splits', 'workspace', ['Split panes for agents, terminals, browser and diffs', 'Paneles divididos para agentes, terminales, navegador y diffs', 'Painéis divididos para agentes, terminais, navegador e diffs'], 'have', {
       weight: 2,
       detail: [
-        'Agent, terminal, changes and pull request tabs in a split tree per workspace (drag a tab to an edge to split), saved in your browser. No browser pane yet',
-        'Pestañas de agente, terminal, cambios y pull request en un árbol de paneles por workspace (arrastrás una pestaña a un borde para dividir), guardado en tu navegador. Todavía sin panel de navegador',
-        'Abas de agente, terminal, alterações e pull request numa árvore de painéis por workspace (arraste uma aba para uma borda para dividir), salva no seu navegador. Ainda sem painel de navegador',
+        'Agent, terminal, changes, pull request and preview tabs in a split tree per workspace (drag a tab to an edge to split), saved in your browser',
+        'Pestañas de agente, terminal, cambios, pull request y vista previa en un árbol de paneles por workspace (arrastrás una pestaña a un borde para dividir), guardado en tu navegador',
+        'Abas de agente, terminal, alterações, pull request e pré-visualização numa árvore de painéis por workspace (arraste uma aba para uma borda para dividir), salva no seu navegador',
       ],
     }),
     row('issues', 'workspace', ['Start a task from a GitHub or Linear issue', 'Arrancar una tarea desde un issue de GitHub o Linear', 'Iniciar uma tarefa a partir de uma issue do GitHub ou Linear'], 'have', {
       detail: [
-        "From the repository's GitHub issues (search or number) or from a Track issue (the suite's Linear), for a task or a workspace (one click sends the issue to the agent). The PR closes the issue when it merges",
-        'Desde los issues de GitHub del repo (con búsqueda o por número) o desde un issue de Track (el Linear de la suite), para una tarea o un workspace (un clic le manda el issue al agente). El PR cierra el issue al mergearse',
-        'A partir das issues do GitHub do repositório (com busca ou pelo número) ou de uma issue do Track (o Linear da suíte), para uma tarefa ou um workspace (um clique manda a issue para o agente). O PR fecha a issue quando é mergeado',
+        "From the repository's GitHub issues (search or number) or from a Track issue (the suite's Linear), for a task or a workspace (the agent starts with the issue). The PR closes the issue when it merges",
+        'Desde los issues de GitHub del repo (con búsqueda o por número) o desde un issue de Track (el Linear de la suite), para una tarea o un workspace (el agente arranca con el issue). El PR cierra el issue al mergearse',
+        'A partir das issues do GitHub do repositório (com busca ou pelo número) ou de uma issue do Track (o Linear da suíte), para uma tarefa ou um workspace (o agente começa com a issue). O PR fecha a issue quando é mergeado',
       ],
     }),
     row('quick-open', 'workspace', ['Jump to any task', 'Saltar a cualquier tarea', 'Pular para qualquer tarefa'], 'have', {
