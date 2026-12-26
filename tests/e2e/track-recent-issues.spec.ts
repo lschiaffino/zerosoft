@@ -87,8 +87,11 @@ test('los issues abiertos salen en Search, el último primero; se abren con tecl
   // Clear los saca, y siguen fuera al recargar.
   await page.goto('/en/app/track/search', { waitUntil: 'networkidle' });
   await expect(hits(page)).toHaveCount(2);
-  await page.getByTestId('track-search-recent-clear').click();
+  await page.getByTestId('track-search-recent-clear').focus();
+  await page.keyboard.press('Enter');
   await expect(recent(page)).toHaveCount(0);
+  // El botón se va con la lista: el foco vuelve al campo, no al body.
+  await expect(page.getByTestId('track-search-input')).toBeFocused();
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.getByTestId('track-search-hint')).toBeVisible();
   await expect(recent(page)).toHaveCount(0);
