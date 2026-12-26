@@ -109,6 +109,7 @@ describe('Track audit log: detalle y textos', () => {
     expect(describeAuditData({ action: 'issue.updated', data: { priority: { from: 1, to: null } } }, t)).toBe('priority: 1 → ∅');
     expect(describeAuditData({ action: 'import.started', data: { source: 'linear' } }, t)).toBe('');
     expect(describeAuditData({ action: 'issue.created', data: { source: 'api', secretThing: 'x' } }, t)).toBe('Source: api');
+    expect(describeAuditData({ action: 'issue.auto_purged', data: { count: 3 } }, t)).toBe('Issues: 3');
   });
 
   it('cada acción que escribe el servidor tiene filtro y texto en los tres idiomas', () => {

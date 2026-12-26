@@ -1894,6 +1894,7 @@
       "issue_deleted": "deleted",
       "issue_restored": "restored",
       "issue_purged": "deleted for good",
+      "issue_auto_purged": "cleared issues that spent 30 days in Recently deleted",
       "comment_created": "commented on",
       "comment_updated": "edited a comment on",
       "comment_deleted": "deleted a comment on",
@@ -1951,7 +1952,8 @@
       "labels": "Labels",
       "templates": "Templates",
       "members": "Members",
-      "projects": "Teams"
+      "projects": "Teams",
+      "count": "Issues"
     },
     "values": {
       "owner": "Owner",
