@@ -3132,6 +3132,9 @@
     "forbidden": "You don't have permission to do that.",
     "back": "Back to {team}",
     "more": "Showing the latest {shown} of {total}.",
-    "listLabel": "Deleted issues"
+    "listLabel": "Deleted issues",
+    "goneTitle": "This issue was deleted",
+    "goneBody": "{id} {title} is in Recently deleted of {team}. {count, plural, =0 {It is deleted for good today.} one {It can be restored for # more day.} other {It can be restored for # more days.}}",
+    "goneAction": "Open Recently deleted"
   }
 }

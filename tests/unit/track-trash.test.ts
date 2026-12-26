@@ -5,6 +5,7 @@ import { addMember, createTeam } from '@/lib/teams';
 import { createIssue, createIssueComment, createProject, deleteIssueTree, getIssue, listAllIssues, listIssueChildren, listIssueComments, listIssues } from '@/lib/track-data';
 import { purgeExpiredIssues, restoreDeletedIssue, TRASH_DAYS } from '@/lib/track-trash';
 import { runHousekeeping } from '@/lib/track-housekeeping';
+import { findDeletedIssue } from '@/lib/track-trash-lookup';
 import { searchApps } from '@/lib/app-search';
 import { makeUser } from './helpers';
 
@@ -196,6 +197,37 @@ describe('Track: quién ve la papelera', () => {
     expect(mine.rows.map((r) => r.id)).toEqual([s.hidden.id]);
     expect((await restore(s.secret.id, s.hidden.id)).status).toBe(200);
     expect((await getIssue(s.hidden.id))?.title).toBe(s.hidden.title);
+  });
+});
+
+describe('Track: la página de un issue borrado', () => {
+  it('quien ve el team lo encuentra por id o por identificador; un issue vivo, otro workspace o quien no entra al team privado, no', async () => {
+    const s = await setup();
+    await deleteIssueTree(s.parent.id);
+    await deleteIssueTree(s.hidden.id);
+    const lookup = (ref: string, u: { id: string }, teamId: string) => findDeletedIssue(ref, teamId, u.id);
+    s.as(s.member, 'member');
+    expect((await lookup(s.parent.id, s.owner, s.team.id))?.identifier).toBe(s.parent.identifier);
+    expect((await lookup(s.parent.identifier.toLowerCase(), s.owner, s.team.id))?.id).toBe(s.parent.id);
+    // El sub-issue que se fue con él también tiene aviso.
+    expect((await lookup(s.child.id, s.owner, s.team.id))?.project.id).toBe(s.open.id);
+    expect(await lookup(s.other.id, s.owner, s.team.id)).toBeNull();
+    expect(await lookup('', s.owner, s.team.id)).toBeNull();
+    // Team privado: ni el miembro común ni el admin que no entra.
+    expect(await lookup(s.hidden.id, s.owner, s.team.id)).toBeNull();
+    expect(await lookup(s.hidden.identifier, s.owner, s.team.id)).toBeNull();
+    s.as(s.admin, 'admin');
+    expect(await lookup(s.hidden.id, s.owner, s.team.id)).toBeNull();
+    s.as(s.owner, 'owner');
+    expect((await lookup(s.hidden.id, s.owner, s.team.id))?.title).toBe(s.hidden.title);
+    // Otro workspace.
+    s.as(s.outsider, 'owner', s.otherTeam);
+    expect(await lookup(s.parent.id, s.outsider, s.otherTeam.id)).toBeNull();
+    expect(await lookup(s.parent.identifier, s.outsider, s.otherTeam.id)).toBeNull();
+    // Restaurado ya no está borrado.
+    s.as(s.owner, 'owner');
+    expect(await restoreDeletedIssue(s.open.id, s.parent.id)).toBe(2);
+    expect(await lookup(s.parent.id, s.owner, s.team.id)).toBeNull();
   });
 });
 

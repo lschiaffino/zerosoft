@@ -49,6 +49,13 @@ test('un issue borrado sale de las listas, se ve en Borrados hace poco y Restaur
   await expect(page.locator('tr[data-issue-row]')).toHaveCount(1);
   await expect(page.locator('tr[data-issue-row]')).toContainText(`Stays ${s.tag}`);
 
+  // La página del issue borrado no es un 404: dice que se borró y lleva a la papelera del team.
+  await page.goto(`/en/app/track/issues/${s.parent.id}`, { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('track-issue-deleted')).toContainText('This issue was deleted');
+  await expect(page.getByTestId('track-issue-deleted')).toContainText(s.parent.identifier);
+  await expect(page.getByTestId('track-issue-deleted').getByRole('link', { name: 'Open Recently deleted' })).toHaveAttribute('href', `/en/app/track/team/${s.key}/deleted`);
+  await page.goto(`/en/app/track/team/${s.key}`, { waitUntil: 'networkidle' });
+
   // Desde el encabezado del team a la papelera.
   await page.getByTestId('track-team-deleted').click();
   await page.waitForURL(new RegExp(`/en/app/track/team/${s.key}/deleted$`));
