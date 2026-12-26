@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { e2eDb } from './helpers/db';
 import { switchLook } from './helpers/look';
 
 /**
@@ -144,4 +145,141 @@ test('Borrados hace poco en los cinco aspectos, claro y oscuro, y a 390 px sin s
   await page.goto(`/en/app/track/team/${s.key}`, { waitUntil: 'networkidle' });
   await expect(page.getByTestId('track-team-deleted')).toBeVisible();
   await noSidewaysScroll(page, 'team');
+});
+
+// ---------- ⌘K › Recently deleted in <team> ----------
+
+/** Abre ⌘K sin tipear: en Track lista las acciones de Track (la de atajos siempre está y sirve de señal). */
+async function openPalette(page: Page) {
+  const palette = page.locator('.cmdk');
+  await expect(async () => {
+    if (!(await palette.isVisible())) await page.keyboard.press('ControlOrMeta+k');
+    await expect(palette).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
+  await expect(palette.getByRole('option', { name: 'Track: keyboard shortcuts' })).toBeVisible();
+  return palette;
+}
+
+test('⌘K ofrece Borrados hace poco del team abierto, desde el team y desde un issue; Esc cierra', async ({ page, request }, info) => {
+  test.slow();
+  const s = await seed(request);
+  const command = `Recently deleted in Trash ${s.tag}`;
+  await ok(request.delete(`/api/track/issues/${s.parent.id}`));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/en/app/track/team/${s.key}`, { waitUntil: 'networkidle' });
+
+  // El team abierto sale de los teams del sidebar: aparece apenas cargan. Esc cierra sin ir a ningún lado.
+  let palette = await openPalette(page);
+  await expect(palette.getByRole('option', { name: command })).toBeVisible({ timeout: 30_000 });
+  await info.attach('cmdk-recently-deleted-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/en/app/track/team/${s.key}(\\?|$)`));
+
+  // Tipeando el nombre queda primera, y Enter va a la papelera del team.
+  palette = await openPalette(page);
+  await page.keyboard.type('recently del');
+  await expect(palette.getByRole('option', { name: command })).toBeVisible();
+  await expect(palette.getByRole('option').first()).toContainText(command);
+  await page.keyboard.press('Enter');
+  await page.waitForURL(new RegExp(`/en/app/track/team/${s.key}/deleted$`));
+  await expect(page.getByTestId('track-trash-row')).toHaveCount(1);
+
+  // Ya en la papelera no se ofrece a sí misma.
+  palette = await openPalette(page);
+  await expect(palette.getByRole('option', { name: command })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+
+  // Desde la página de un issue del team, con un clic.
+  await page.goto(`/en/app/track/issues/${s.stays.id}`, { waitUntil: 'networkidle' });
+  // "trash" la encuentra por palabra clave.
+  palette = await openPalette(page);
+  await page.keyboard.type('trash');
+  await expect(palette.getByRole('option', { name: command })).toBeVisible({ timeout: 30_000 });
+  await palette.getByRole('option', { name: command }).click();
+  await page.waitForURL(new RegExp(`/en/app/track/team/${s.key}/deleted$`));
+
+  // Fuera de un team (Mis issues) no hay team abierto: no aparece.
+  await page.goto('/en/app/track/my-tasks', { waitUntil: 'networkidle' });
+  palette = await openPalette(page);
+  await expect(palette.getByRole('option', { name: /^Recently deleted in / })).toHaveCount(0);
+  // Clic afuera cierra.
+  await page.mouse.click(5, 5);
+  await expect(palette).toBeHidden();
+});
+
+test('⌘K › Borrados hace poco a 390 px: se toca con el dedo y no hay scroll al costado', async ({ page, request }, info) => {
+  test.slow();
+  const s = await seed(request);
+  const command = `Recently deleted in Trash ${s.tag}`;
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto(`/en/app/track/team/${s.key}`, { waitUntil: 'networkidle' });
+    const palette = await openPalette(page);
+    const option = palette.getByRole('option', { name: command });
+    await expect(option).toBeVisible({ timeout: 30_000 });
+    expect((await option.boundingBox())?.height ?? 0, scheme).toBeGreaterThanOrEqual(40);
+    await noSidewaysScroll(page, scheme);
+    await info.attach(`cmdk-recently-deleted-390-${scheme}`, { body: await page.screenshot(), contentType: 'image/png' });
+    await page.keyboard.press('Escape');
+    await expect(palette).toBeHidden();
+  }
+  await page.emulateMedia({ colorScheme: 'light' });
+});
+
+test('⌘K no ofrece Borrados hace poco de un team privado a quien no es miembro', async ({ page, request, browser, baseURL }) => {
+  test.setTimeout(180_000);
+  const s = await seed(request);
+  const command = `Recently deleted in Trash ${s.tag}`;
+  expect((await request.post('/api/track/access', { data: { action: 'visibility', projectId: s.team.id, visibility: 'private' } })).ok()).toBe(true);
+
+  // Otra persona entra al workspace como miembro; no es del team privado.
+  const leo = `leo-trash-${s.tag}@darwin-e2e.io`;
+  const invite = await request.post('/api/teams/invites', { data: { emails: [leo], role: 'member' } });
+  expect(invite.ok(), await invite.text()).toBe(true);
+  const sql = async (statement: string, args: string[]) => {
+    const db = e2eDb();
+    try {
+      return (await db.execute({ sql: statement, args })).rows as unknown as Array<Record<string, unknown>>;
+    } finally {
+      db.close();
+    }
+  };
+  const token = String((await sql("SELECT token FROM team_invites WHERE email = ? AND status = 'pending'", [leo]))[0]?.token);
+  const leoCtx = await browser.newContext({ baseURL });
+  await leoCtx.addCookies([{ name: 'zs_e2e_as', value: leo, url: baseURL! }]);
+  try {
+    const accepted = await leoCtx.request.post('/api/teams/accept', { data: { token } });
+    expect(accepted.ok(), await accepted.text()).toBe(true);
+    await sql("UPDATE users SET onboarded_at = datetime('now') WHERE email = ?", [leo]);
+    // Ni la API ni la página le dan la papelera.
+    expect((await leoCtx.request.get(`/api/track/projects/${s.team.id}/deleted-issues`)).status()).toBe(404);
+    const leoPage = await leoCtx.newPage();
+    await leoPage.setViewportSize({ width: 1280, height: 800 });
+    await leoPage.goto(`/en/app/track/team/${s.key}/deleted`, { waitUntil: 'networkidle' });
+    await expect(leoPage.getByTestId('track-trash')).toHaveCount(0);
+    // En Track, con sus teams ya cargados en el sidebar (el privado no está entre ellos), ⌘K no la ofrece.
+    await leoPage.goto('/en/app/track/issues', { waitUntil: 'networkidle' });
+    await expect(leoPage.locator('[data-testid="track-branch"]:not([aria-busy])')).toBeVisible({ timeout: 30_000 });
+    await expect(leoPage.getByTestId('track-branch')).not.toContainText(`Trash ${s.tag}`);
+    const leoPalette = await openPalette(leoPage);
+    await expect(leoPalette.getByRole('option', { name: /^Recently deleted in / })).toHaveCount(0);
+    await leoPage.keyboard.type('recently deleted');
+    // La búsqueda terminó (la acción de atajos ya no coincide) y sigue sin aparecer.
+    await expect(leoPalette.getByRole('option', { name: 'Track: keyboard shortcuts' })).toHaveCount(0);
+    await expect(leoPalette.getByRole('option', { name: /^Recently deleted in / })).toHaveCount(0);
+    await expect(leoPalette).not.toContainText(`Trash ${s.tag}`);
+    await leoPage.keyboard.press('Escape');
+    await expect(leoPalette).toBeHidden();
+  } finally {
+    await leoCtx.close();
+  }
+
+  // Quien sí es del team privado lo tiene.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/en/app/track/team/${s.key}`, { waitUntil: 'networkidle' });
+  const palette = await openPalette(page);
+  await expect(palette.getByRole('option', { name: command })).toBeVisible({ timeout: 30_000 });
 });

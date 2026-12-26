@@ -602,7 +602,8 @@
     "audit": "Track: audit log",
     "releases": "Releases",
     "newRelease": "Novo release",
-    "shortcuts": "Track: atalhos de teclado"
+    "shortcuts": "Track: atalhos de teclado",
+    "recentlyDeleted": "Excluídos recentemente em {team}"
   },
   "statusSettings": {
     "title": "Status do workflow",
