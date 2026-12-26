@@ -2,6 +2,9 @@ import { expect as baseExpect, test, type Browser } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { switchLook } from './helpers/look';
 
+// Capturas: LOOKS_SHOTS local; en CI quedan en e2e-results/shots (artefacto e2e-results del job).
+const SHOTS = process.env.LOOKS_SHOTS || (process.env.CI ? 'e2e-results/shots' : '');
+
 /**
  * CRM: imágenes dentro del cuerpo de un email, como en el composer de HubSpot. Se suben desde el composer de la ficha
  * (mismas reglas que la imagen de la firma), viajan dentro del email y quedan en el hilo. Cada imagen es del registro:
@@ -207,7 +210,7 @@ test('el composer con una imagen en el cuerpo en los cinco aspectos a 390, claro
         expect(box.height, `${look} ${theme}: Insertar imagen mide menos de 40px`).toBeGreaterThanOrEqual(39.5);
         expect(box.x, `${look} ${theme}: Insertar imagen se sale por la izquierda`).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width, `${look} ${theme}: Insertar imagen se sale por la derecha`).toBeLessThanOrEqual(view.client + 1);
-        if (look === 'current' || look === 'retro') await page.screenshot({ path: test.info().outputPath(`body-image-${look}-${theme}.png`), fullPage: false });
+        if (SHOTS && (look === 'current' || look === 'retro')) await page.screenshot({ path: `${SHOTS}/crm-body-image-${look}-${theme}.png`, fullPage: false });
       }
     }
   } finally {
