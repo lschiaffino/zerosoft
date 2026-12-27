@@ -54,7 +54,8 @@ async function seed(request: APIRequestContext, tag: string) {
 async function rowNames(page: Page): Promise<string[]> {
   const table = page.getByTestId('object-records');
   await expect(table).toBeVisible(NAV);
-  return (await table.locator('tbody tr td:first-child').allInnerTexts()).map((s) => s.trim()).sort();
+  // Solo el enlace del nombre: la celda también trae el avatar con las iniciales.
+  return (await table.locator('tbody tr').getByTestId('record-name').allInnerTexts()).map((s) => s.trim()).sort();
 }
 
 for (const [name, viewport] of [
