@@ -81,12 +81,12 @@ test('Docs: buscar una frase abre la página en el bloque donde está', async ({
   await expect(block(page, 'top')).toHaveClass(/is-linked/);
   await expect(block(page, 'top')).toBeInViewport();
 
-  // Lo buscado está dentro de un toggle cerrado: se marca el toggle, que es lo que se ve.
+  // Lo buscado está dentro de un toggle cerrado: el toggle se abre y se marca el bloque (como en Notion).
   const third = await search(page, `presupuesto ${tag} oculto`);
   await expect(third.getByRole('listbox').getByRole('option').first().locator('.docs-switcher-snippet')).toContainText(`presupuesto ${tag} oculto`);
   await page.keyboard.press('Enter');
-  await expect(block(page, 'tg')).toHaveClass(/is-linked/);
-  await expect(block(page, 'tg')).toBeInViewport();
+  await expect(block(page, 'hidden')).toHaveClass(/is-linked/);
+  await expect(block(page, 'hidden')).toBeInViewport();
 
   // Esc cierra la búsqueda; un resultado por título abre la página sin ancla.
   const fourth = await search(page, 'Suelta');

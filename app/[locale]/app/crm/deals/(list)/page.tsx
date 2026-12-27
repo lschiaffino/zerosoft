@@ -25,7 +25,7 @@ import DealsTable, { type DealRow } from '@/components/crm/DealsTable';
 import { TableColumnsProvider } from '@/components/crm/EditColumns';
 import { browserColumnsFor } from '@/lib/crm-columns-cookie';
 import AdvancedFilters, { AdvancedFilterChips } from '@/components/crm/AdvancedFilters';
-import { associatedFilterSets, dealFilterFields, filterFieldShapes } from '@/components/crm/advancedFilterFields';
+import { associatedFilterSets, dealFilterFields, filterFieldShapes, objectAssocFilterFields, objectAssocSources } from '@/components/crm/advancedFilterFields';
 import { countFilterRules, serializeFilterModel } from '@/lib/crm-filter-model';
 import { listFilterModel } from '@/lib/crm-filter-http';
 import { getUserTimeZone } from '@/lib/user-tz';
@@ -230,6 +230,8 @@ export default async function DealsPage(props: DealsPageProps) {
       ticketPipelines: assocCtx.ticketPipelines,
     }),
   );
+  // Los registros de los objetos propios asociados (un grupo por objeto).
+  filterFields.push(...objectAssocFilterFields((k) => t(k), objectAssocSources(assocCtx.objects, (k, v) => t(k, v)), owners));
 
   // ---------- Vista activa (pestaña): la usan la tabla y el board ----------
   // Sus filtros, orden y columnas sirven de default y los params explícitos ganan. Lo que toca

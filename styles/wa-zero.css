@@ -1,0 +1,14 @@
+/* Llegar a cero en Lines (components/groups/wa/LinesZeroDialog.tsx): las mismas opciones que el de Inbox (.ib-zero en inbox.css). */
+.wa-zero { display: grid; gap: 10px; min-width: 0; }
+.wa-zero .ui-help { margin: 0; }
+.wa-zero-ages { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.wa-zero-age { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-1); cursor: pointer; font-size: 0.875rem; }
+.wa-zero-age:hover { background: var(--ui-hover); }
+.wa-zero-age:has(input:checked) { border-color: var(--ink-2); background: var(--ui-hover); font-weight: 500; }
+.wa-zero-age:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.wa-zero-age input { margin: 0; accent-color: var(--ink); }
+.wa-zero-count { margin: 0; font-size: 0.875rem; font-weight: 500; min-height: 1.3em; }
+.wa-zero-dim { color: var(--dim); }
+@media (max-width: 640px) {
+  .wa-zero-age { min-height: 44px; }
+}

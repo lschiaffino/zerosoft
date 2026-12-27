@@ -8,6 +8,11 @@ import type { SessionUser } from '../session';
 
 type Check = (user: SessionUser, id: string) => Promise<boolean>;
 
+async function emailImage(user: SessionUser, type: 'contact' | 'company' | 'deal' | 'ticket', id: string): Promise<boolean> {
+  const { emailImageScopeAllows } = await import('../crm-email-body-images');
+  return emailImageScopeAllows(user, type, id);
+}
+
 const CHECKS: Record<string, Check> = {
   /** Foto de un chat de Lines: quien ve ese chat (líneas y chats restringidos). */
   'groups-chat': async (user, id) => {
@@ -27,6 +32,11 @@ const CHECKS: Record<string, Check> = {
     const { canAccessWidget } = await import('../chat-access');
     return canAccessWidget(await getChatWidget(id), user);
   },
+  /** Imagen del cuerpo de un email del CRM: quien ve el registro desde el que se escribió (lib/crm-email-body-images.ts). */
+  'crm-email-contact': (user, id) => emailImage(user, 'contact', id),
+  'crm-email-company': (user, id) => emailImage(user, 'company', id),
+  'crm-email-deal': (user, id) => emailImage(user, 'deal', id),
+  'crm-email-ticket': (user, id) => emailImage(user, 'ticket', id),
 };
 
 export async function scopeAllows(scope: string, user: SessionUser): Promise<boolean> {

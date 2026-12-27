@@ -1032,6 +1032,11 @@
 /* Mientras se arrastra: lo que se lleva queda marcado y una línea muestra dónde va a caer. */
 .docs-table td.is-moving,
 .docs-table th.is-moving { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+/* Rango elegido con Shift+clic para combinar: un velo y un borde de tinta, sin tapar el color de la celda. */
+.docs-table td.is-in-range,
+.docs-table th.is-in-range { box-shadow: inset 0 0 0 2px var(--ink); }
+.docs-table td.is-in-range .docs-table-cell,
+.docs-table th.is-in-range .docs-table-cell { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .docs-table .drop-above { box-shadow: inset 0 2px 0 var(--ink); }
 .docs-table .drop-below { box-shadow: inset 0 -2px 0 var(--ink); }
 .docs-table .drop-left { box-shadow: inset 2px 0 0 var(--ink); }
@@ -2974,3 +2979,20 @@ body:has(.docs-touchbar) .docs-editor { padding-bottom: 220px; }
 .docs-menu-font[data-font='serif'] .docs-menu-font-sample { font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif; }
 .docs-menu-font[data-font='mono'] .docs-menu-font-sample { font-family: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; }
 @media (pointer: coarse) { .docs-menu-font { min-height: 44px; } }
+
+/* Buscar en la página (Cmd+F): flota arriba a la derecha, debajo de la barra de la página. */
+.docs-find-wrap { position: sticky; top: calc(var(--band-h) + 48px); z-index: 29; height: 0; display: flex; align-items: flex-start; justify-content: flex-end; padding: 0 16px; pointer-events: none; }
+.docs-find { pointer-events: auto; display: flex; align-items: center; gap: 2px; margin-top: 8px; width: min(360px, 100%); padding: 0 4px 0 0; border: 1px solid var(--ink); border-radius: var(--radius-1); background: var(--bg); color: var(--ink); }
+.docs-find-input { flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 10px; border: 0; background: none; color: inherit; font: inherit; font-size: 0.875rem; outline: none; }
+.docs-find:focus-within { outline: 2px solid var(--ink); outline-offset: 1px; }
+.docs-find-count { flex: none; min-width: 3.5em; text-align: right; font-size: 0.8125rem; color: var(--brand-gray-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.docs-find-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--radius-1); background: none; color: inherit; cursor: pointer; }
+.docs-find-btn:hover:not(:disabled) { background: var(--ui-hover); }
+.docs-find-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.docs-find-btn:disabled { opacity: 0.35; cursor: default; }
+::highlight(docs-find) { background-color: color-mix(in srgb, #f5c518 35%, transparent); color: inherit; }
+::highlight(docs-find-current) { background-color: color-mix(in srgb, #f59e0b 75%, transparent); color: inherit; }
+@media (max-width: 720px) {
+  .docs-find-wrap { padding: 0 8px; }
+  .docs-find { width: 100%; }
+}

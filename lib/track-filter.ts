@@ -166,6 +166,15 @@ export function normalizeFilter(raw: unknown): FilterState {
   };
 }
 
+/**
+ * Valores de una regla después de elegir uno en el menú: un clic lo suma o lo saca; con Alt/Option (`only`) queda
+ * ese valor solo, como en Linear.
+ */
+export function pickFilterValue(values: readonly string[], value: string, only: boolean): string[] {
+  if (only) return [value];
+  return values.includes(value) ? values.filter((v) => v !== value) : [...values, value];
+}
+
 export function activeRuleCount(f: Pick<IssueFilter, 'rules'>): number {
   return f.rules.length;
 }
