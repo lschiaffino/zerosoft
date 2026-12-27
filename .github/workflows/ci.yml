@@ -42,7 +42,8 @@ jobs:
       - run: npm run typecheck
         env:
           # tsc pasa el heap por defecto de Node con el tamaño actual del proyecto (el runner tiene 16 GB).
-          NODE_OPTIONS: --max-old-space-size=6144
+          # Con 6 GB ya se quedaba sin memoria en algunos PRs (exit 134), así que usa lo mismo que el build.
+          NODE_OPTIONS: --max-old-space-size=10240
       - run: npm run lint
       # El catálogo del MCP (lib/mcp/*.generated.ts) va commiteado: si una ruta de la API cambió y no se regeneró,
       # falla acá con qué correr (docs/mcp.md).
@@ -227,7 +228,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build self-host image
-        run: docker build -t zerosoft:ci .
+        # Sin typecheck ni lint dentro de la imagen: los corre el job check (Dockerfile, NEXT_SKIP_BUILD_CHECKS).
+        run: docker build --build-arg NEXT_SKIP_BUILD_CHECKS=1 -t zerosoft:ci .
       - name: Smoke test
         run: |
           docker run -d --name zs -p 3000:3000 \

@@ -167,6 +167,7 @@
     "summaryBusy": "Lendo a conversa...",
     "close": "Fechar",
     "reopen": "Reabrir",
+    "sentClosed": "Enviado e fechado",
     "details": "Detalhes",
     "flaggedBanner": "Uma mensagem de cliente esperou mais que o seu limite.",
     "waitingBanner": "Aguardando resposta.",
@@ -1944,6 +1945,12 @@
   },
   "wa": {
     "catalog": {"title": "Catálogo", "attach": "Catálogo", "introLines": "Produtos para enviar em uma conversa, como o catálogo do WhatsApp Business: em uma conversa, Anexar › Catálogo envia a foto com o nome, o preço, a descrição e o link. Toda a equipe compartilha este catálogo.", "introInbox": "Produtos para enviar em uma conversa, como o catálogo do WhatsApp Business: em uma conversa, Anexar › Catálogo envia a foto com o nome, o preço, a descrição e o link. Só você vê este catálogo.", "add": "Adicionar produto", "newTitle": "Novo produto", "editTitle": "Editar produto", "edit": "Editar", "editLabel": "Editar {name}", "delete": "Excluir", "deleteLabel": "Excluir {name}", "deleteTitle": "Excluir produto", "deleteBody": "{name} sai do catálogo. As mensagens já enviadas ficam como estão.", "name": "Nome", "price": "Preço", "pricePlaceholder": "R$ 25", "description": "Descrição", "link": "Link", "linkPlaceholder": "exemplo.com/produto", "photo": "Foto", "photoAdd": "Adicionar uma foto", "photoHelp": "Uma imagem de até 4 MB. Vai com o nome, o preço e o link como legenda.", "save": "Salvar", "cancel": "Cancelar", "retry": "Tentar de novo", "loading": "Carregando o catálogo", "empty": "Ainda não há produtos. Adicione os que você mais envia.", "loadError": "Não foi possível carregar o catálogo.", "photoError": "Não foi possível anexar a foto do produto. Tente de novo.", "pickTitle": "Enviar um produto", "search": "Buscar produtos", "noResults": "Nenhum produto corresponde a essa busca.", "pickEmpty": "O catálogo está vazio. Adicione produtos em Editar catálogo.", "manage": "Editar catálogo", "errors": {"invalid_input": "O produto precisa de um nome.", "invalid_url": "Confira o link: tem que ser um endereço da web.", "too_many": "O catálogo está cheio (500 produtos). Exclua alguns primeiro.", "not_image": "A foto tem que ser uma imagem.", "file_too_large": "A foto tem mais de 4 MB.", "not_found": "Esse produto não existe mais.", "conflict": "O produto mudou nesse meio-tempo. Tente de novo.", "generic": "Algo deu errado. Tente de novo."}},
+    "reactionPreview": {
+      "me": "Você reagiu com {emoji} a \"{text}\"",
+      "named": "{name} reagiu com {emoji} a \"{text}\"",
+      "them": "Reagiu com {emoji} a \"{text}\"",
+      "message": "Mensagem"
+    },
     "firstUp": {
       "title": "Primeiro",
       "subtitle": "As três conversas que mais esperam por você: primeiro as que esperam há mais tempo, com os VIP e as perguntas na frente.",
@@ -2102,6 +2109,8 @@
       "archive": "Arquivar ou desarquivar",
       "mute": "Silenciar ou reativar o som",
       "editLast": "Editar sua última mensagem (com o campo da mensagem vazio)",
+      "sendDone": "Enviar e fechar a conversa",
+      "sendDoneInbox": "Enviar e marcar a conversa como feita",
       "mac": "No Mac, Ctrl+Option ou Cmd+Ctrl."
     },
     "readMore": "Ler mais",

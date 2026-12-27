@@ -1,4 +1,4 @@
-import { getEmailSettings, listEmailTemplates } from '@/lib/crm-email';
+import { getEmailSettings, listEmailTemplates, listTicketEmailThreads, mergeTimelineWithThreads } from '@/lib/crm-email';
 import { aiEnabled } from '@/lib/ai';
 import { getTranslations } from 'next-intl/server';
 import { getUserTimeZone } from '@/lib/user-tz';
@@ -181,7 +181,15 @@ export default async function TicketPage(props: {
   // ---------- Medio: Resumen y Actividad ----------
   // Sin la cola ni el recordatorio de las tareas (la cola puede ser privada de otra persona).
   const timeline = rawTimeline.map((a) => ({ ...a, queue_id: null, reminder_at: null, reminder_sent_at: null }));
-  const items = await withActivityFiles(timeline);
+  // Los emails mandados desde el ticket salen como hilo (con lo que respondió el contacto y el botón Responder), no
+  // como una tarjeta suelta por email. Solo los emails que la persona ve.
+  const emailThreads = await listTicketEmailThreads(
+    user.id,
+    timeline.filter((a) => a.type === 'email').map((a) => a.id),
+    scope ?? undefined,
+    user.actingUser?.id ?? user.id,
+  );
+  const items = mergeTimelineWithThreads(await withActivityFiles(timeline), emailThreads);
   const open = timeline
     .filter((a) => a.type === 'task' && !a.done)
     .sort((a, b) => (a.due_at ?? '9999').localeCompare(b.due_at ?? '9999'))[0];

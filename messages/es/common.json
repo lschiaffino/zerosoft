@@ -261,6 +261,7 @@
     "presenceHelp": "Lines: solo quienes están en línea reciben chats nuevos. Ausente conserva sus chats; Desconectado puede pasarlos a otros si una regla lo pide.",
     "groupTrackReleases": "Releases",
     "groupCrmMeetings": "Reuniones",
+    "groupCrmCalls": "Llamadas del CRM",
     "openWorkspace": "Abrir el espacio de ventas"
   },
   "manifesto": {

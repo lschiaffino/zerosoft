@@ -133,6 +133,8 @@ const REASON_ICON: Record<InboxReason, TrackIconName> = {
   updated: 'pencil',
   subissue: 'subtasks',
   relation: 'link',
+  unblocked: 'check',
+  blocked: 'link',
   reminder: 'clock',
   due_soon: 'calendar',
   overdue: 'calendar',
@@ -148,7 +150,7 @@ const REASON_ICON: Record<InboxReason, TrackIconName> = {
 };
 
 /** Avisos que llegan por estar suscripto al issue: la línea gris lo dice. */
-const VIA_SUBSCRIPTION = new Set<InboxReason>(['commented', 'status', 'priority', 'updated', 'subissue', 'relation']);
+const VIA_SUBSCRIPTION = new Set<InboxReason>(['commented', 'status', 'priority', 'updated', 'subissue', 'relation', 'unblocked', 'blocked']);
 
 /** Menús abiertos en la página: mientras haya uno, las teclas son de él. */
 const OPEN_MENU = '.track-menu, .cmdk, [role="menu"], [role="listbox"], [role="dialog"], dialog[open]';
@@ -433,6 +435,8 @@ export default function InboxClient({ locale, labels, children }: InboxClientPro
       due_tomorrow: tTriage.raw('notifications.due_tomorrow') as string,
       due_today: tTriage.raw('notifications.due_today') as string,
       overdue: tTriage.raw('notifications.overdue') as string,
+      unblocked: tTriage.raw('notifications.unblocked') as string,
+      blocked: tTriage.raw('notifications.blocked') as string,
     },
     groupsMention: tr.raw('notifications.groupsMention') as string,
     groupsAssigned: tr.raw('notifications.groupsAssigned') as string,
@@ -449,6 +453,8 @@ export default function InboxClient({ locale, labels, children }: InboxClientPro
     // El resumen de updates: de qué projects e iniciativas son.
     else if (reason === 'pulse') text = n.body || ti('reason.pulse');
     else if (reason === 'status' && meta.newStatus) text = ti('reason.statusTo', { actor, status: meta.newStatus });
+    // Bloqueos: el texto guardado dice qué issue (o solo que pasó, si no ve ese team).
+    else if (reason === 'unblocked' || reason === 'blocked') text = n.body || ti(`reason.${reason}`);
     else text = ti(`reason.${reason}`, { actor, agent: meta.agentName || labels.someone, view: meta.viewName || '' });
     const aboutIssue = Boolean(n.issue || meta.issueIdentifier);
     return VIA_SUBSCRIPTION.has(reason) && aboutIssue ? `${text} · ${ti('why.subscribed')}` : text;

@@ -27,6 +27,18 @@ type Screen = 'resume' | 'welcome' | 'question' | 'consent' | 'ending' | 'closed
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const storeKey = (slug: string) => `zs-form:${slug}`;
+/** Token de la parcial de esta pestaña: recargar sigue con la misma fila en vez de abrir otra. */
+const partialKey = (slug: string) => `zs-form-partial:${slug}`;
+const TOKEN_RE = /^[a-f0-9]{32}$/;
+
+function readPartialToken(slug: string): string | undefined {
+  try {
+    const v = window.sessionStorage.getItem(partialKey(slug));
+    return v && TOKEN_RE.test(v) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 function newVisitId(): string {
   const a = new Uint8Array(12);
@@ -65,6 +77,7 @@ export default function FormRunner(props: RunnerProps) {
   const [errors, setErrors] = useState<Record<string, AnswerError | 'upload'>>({});
   const [consent, setConsent] = useState(false);
   const [partialOk, setPartialOk] = useState(false);
+  const [partialError, setPartialError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [ending, setEnding] = useState<{ id: string; vars: Record<string, number> } | null>(null);
@@ -87,6 +100,7 @@ export default function FormRunner(props: RunnerProps) {
   useEffect(() => {
     visitId.current = newVisitId();
     if (props.closedReason || preview) return;
+    partialToken.current = readPartialToken(slug);
     if (settings.resume) {
       const saved = readSaved(slug);
       if (saved) setScreen('resume');
@@ -103,12 +117,89 @@ export default function FormRunner(props: RunnerProps) {
     void fetch('/api/forms/public/visit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, visit: visitId.current, question: qid }), keepalive: true }).catch(() => null);
   }, [screen, current, conversational, state.path, slug, preview, props.closedReason]);
 
-  // Guardar el progreso en el navegador (y parcial en el servidor si quien responde aceptó).
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Guarda (o borra) el token de la parcial en esta pestaña y en el progreso guardado. */
+  const rememberToken = useCallback(
+    (token: string | undefined) => {
+      partialToken.current = token;
+      try {
+        if (token) window.sessionStorage.setItem(partialKey(slug), token);
+        else window.sessionStorage.removeItem(partialKey(slug));
+        const raw = settings.resume ? window.localStorage.getItem(storeKey(slug)) : null;
+        if (raw) window.localStorage.setItem(storeKey(slug), JSON.stringify({ ...(JSON.parse(raw) as object), partialToken: token }));
+      } catch {
+        /* sin storage: el token vive solo en memoria */
+      }
+    },
+    [slug, settings.resume],
+  );
+
+  /**
+   * Parcial en el servidor, de a un pedido por vez: lo que cambia mientras uno
+   * viaja queda en cola y sale después con el token que devolvió el primero
+   * (si no, dos guardados seguidos abrían dos filas). `on` refleja la casilla
+   * al momento; `stopped` corta todo mientras se envía o después.
+   */
+  const partialSync = useRef<{ on: boolean; stopped: boolean; queued: Answers | null; last: string; pending: Promise<void> | null }>({ on: false, stopped: false, queued: null, last: '', pending: null });
+  const pushPartial = useCallback(
+    (a: Answers, leaving = false): Promise<void> => {
+      const s = partialSync.current;
+      if (!s.on || s.stopped) return Promise.resolve();
+      if (s.pending) {
+        s.queued = a;
+        return s.pending;
+      }
+      const body = JSON.stringify(a);
+      if (body === s.last && partialToken.current) return Promise.resolve();
+      const payload = JSON.stringify({ slug, token: partialToken.current, answers: a, hidden: props.hidden, lang: props.lang, consent: true });
+      const run = (async () => {
+        // Al irse de la página, keepalive deja terminar el pedido (los navegadores lo limitan a 64 KB).
+        const res = await fetch('/api/forms/public/partial', { method: 'POST', headers: { 'content-type': 'application/json' }, body: payload, keepalive: leaving && payload.length < 60_000 }).catch(() => null);
+        const data = res ? ((await res.json().catch(() => null)) as { token?: string | null } | null) : null;
+        if (res?.ok) {
+          // Siempre se recuerda: si la casilla se destildó mientras viajaba, con este token se borra la fila.
+          if (data?.token && TOKEN_RE.test(data.token)) rememberToken(data.token);
+          s.last = body;
+          setPartialError(false);
+        } else setPartialError(true);
+      })();
+      s.pending = run.finally(() => {
+        s.pending = null;
+        const next = s.queued;
+        s.queued = null;
+        if (next) void pushPartial(next);
+      });
+      return s.pending;
+    },
+    [slug, props.hidden, props.lang, rememberToken],
+  );
+
+  /** La casilla: tildarla guarda lo que ya hay; destildarla borra la parcial del servidor. */
+  async function onPartialConsent(on: boolean) {
+    setPartialOk(on);
+    const s = partialSync.current;
+    s.on = on;
+    if (on) {
+      if (Object.keys(answers).length) void pushPartial(answers);
+      return;
+    }
+    s.queued = null;
+    setPartialError(false);
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    await s.pending;
+    const token = partialToken.current;
+    if (!token || s.on) return;
+    s.last = '';
+    rememberToken(undefined);
+    await fetch('/api/forms/public/partial', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug, token, withdraw: true }), keepalive: true }).catch(() => null);
+  }
+
+  // Guardar el progreso en el navegador (y parcial en el servidor si quien responde aceptó).
   useEffect(() => {
     if (preview || screen === 'ending' || screen === 'closed' || screen === 'resume' || !Object.keys(answers).length) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
+      saveTimer.current = null;
       if (settings.resume) {
         try {
           window.localStorage.setItem(storeKey(slug), JSON.stringify({ answers, at: new Date().toISOString(), partialToken: partialToken.current }));
@@ -116,20 +207,34 @@ export default function FormRunner(props: RunnerProps) {
           /* sin storage: no se retoma */
         }
       }
-      if (settings.partials && partialOk) {
-        void fetch('/api/forms/public/partial', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ slug, token: partialToken.current, answers, hidden: props.hidden, lang: props.lang, consent: true }),
-        })
-          .then((r) => r.json())
-          .then((d: { token?: string | null }) => {
-            if (d.token) partialToken.current = d.token;
-          })
-          .catch(() => null);
-      }
+      if (settings.partials && partialSync.current.on) void pushPartial(answers);
     }, 600);
-  }, [answers, screen, slug, settings.resume, settings.partials, partialOk, preview, props.hidden, props.lang]);
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    };
+  }, [answers, screen, slug, settings.resume, settings.partials, preview, pushPartial]);
+
+  // Quien cierra la pestaña antes de que pase la espera del guardado: se guarda en ese momento.
+  const answersRef = useRef(answers);
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+  useEffect(() => {
+    if (preview || !settings.partials) return;
+    const flush = () => {
+      if (!saveTimer.current || document.visibilityState !== 'hidden') return;
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+      if (Object.keys(answersRef.current).length) void pushPartial(answersRef.current, true);
+    };
+    document.addEventListener('visibilitychange', flush);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', flush);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, [preview, settings.partials, pushPartial]);
 
   // Popup del embed: Esc (también con el foco dentro del iframe) le pide a la página que lo cierre.
   useEffect(() => {
@@ -196,6 +301,13 @@ export default function FormRunner(props: RunnerProps) {
     }
     setBusy(true);
     setSubmitError('');
+    // Nada de parciales durante el envío; se espera la que viaja para mandar su token y que el envío la reemplace.
+    const sync = partialSync.current;
+    sync.stopped = true;
+    sync.queued = null;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    await sync.pending;
     type Reply = { ok?: boolean; error?: string; reason?: string; errors?: Record<string, AnswerError>; endingId?: string; vars?: Record<string, number>; waitMs?: number; renderToken?: string };
     const post = async () => {
       const res = await fetch('/api/forms/public/submit', {
@@ -229,6 +341,7 @@ export default function FormRunner(props: RunnerProps) {
       } catch {
         /* nada */
       }
+      rememberToken(undefined);
       const end = def.endings.find((e) => e.id === data?.endingId) ?? def.endings[0];
       setEnding({ id: end?.id ?? '', vars: data.vars ?? {} });
       setScreen('ending');
@@ -237,6 +350,9 @@ export default function FormRunner(props: RunnerProps) {
       else if (redirectUrl) setTimeout(() => window.location.assign(redirectUrl), 1500);
       return;
     }
+    // No se envió: la parcial sigue guardándose con lo último.
+    sync.stopped = false;
+    if (settings.partials && sync.on && data?.error !== 'closed') void pushPartial(sending);
     if (data?.error === 'invalid' && data.errors && Object.keys(data.errors).length) {
       setErrors(data.errors);
       const first = state.path.find((id) => data?.errors?.[id]);
@@ -408,11 +524,20 @@ export default function FormRunner(props: RunnerProps) {
     </div>
   );
 
+  // La casilla está en la bienvenida, arriba del form clásico y en cada pregunta de a una:
+  // quien no la tildó al principio (o retomó a mitad) puede tildarla o destildarla en cualquier momento.
   const partialConsent = settings.partials && !preview && (
-    <label className="fr-check fr-partial">
-      <input type="checkbox" checked={partialOk} onChange={(e) => setPartialOk(e.target.checked)} />
-      <span>{t('partialConsent')}</span>
-    </label>
+    <div className="fr-partial-wrap">
+      <label className="fr-check fr-partial">
+        <input type="checkbox" checked={partialOk} onChange={(e) => void onPartialConsent(e.target.checked)} data-testid="fr-partial-consent" />
+        <span>{t('partialConsent')}</span>
+      </label>
+      {partialOk && partialError && (
+        <p className="fr-partial-note" role="status" data-testid="fr-partial-error">
+          {t('partialSaveError')}
+        </p>
+      )}
+    </div>
   );
 
   const renderQuestion = (q: Question, num: number, inClassic: boolean) => {
@@ -481,7 +606,7 @@ export default function FormRunner(props: RunnerProps) {
               const saved = readSaved(slug);
               if (saved) {
                 setAnswers(saved.answers);
-                partialToken.current = saved.partialToken;
+                if (saved.partialToken && TOKEN_RE.test(saved.partialToken)) rememberToken(saved.partialToken);
                 const p = computePath(def, saved.answers, props.hidden).path;
                 setCurrent(p.find((id) => isEmptyAnswer(saved.answers[id])) ?? p[p.length - 1] ?? null);
               }
@@ -581,8 +706,8 @@ export default function FormRunner(props: RunnerProps) {
     const q = current ? qById.get(current) : undefined;
     body = (
       <div className="fr-screen" key={current ?? 'none'}>
-        {pos === 0 && !def.welcome.enabled && partialConsent}
         {q && renderQuestion(q, pos + 1, false)}
+        {partialConsent}
         {honey}
         {submitError && (
           <p className="fr-error" role="alert">

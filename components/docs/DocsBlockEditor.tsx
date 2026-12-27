@@ -70,6 +70,8 @@ interface DocsBlockEditorProps {
   /** Bloque subpágina: la página hija (título e ícono actuales) y cómo abrirla. */
   subpage?: { id: string; title: string; icon: string | null } | null;
   onOpenSubpage?: (id: string) => void;
+  /** Bloque subpágina en una página editable: la página donde está (la fila se puede arrastrar a otra página abierta). */
+  subpageDragFrom?: string;
   /** Clic en un bloque botón. */
   onRunButton?: (index: number, button: DocsButtonConfig) => void;
   /** Borra el bloque (con deshacer); lo usa el botón "Eliminar" de la configuración del bloque botón. */
@@ -84,6 +86,8 @@ interface DocsBlockEditorProps {
 
 /** HTML pegado sin estructura semántica (VS Code, terminales): manda el texto plano. */
 const SEMANTIC_HTML_RE = /<(h[1-6]|ul|ol|li|blockquote|pre|table|hr)\b/i;
+/** Lista de Word de escritorio (párrafos con mso-list): su texto plano ("1.\tUno") parece Markdown, pero manda el HTML. */
+const OFFICE_LIST_RE = /mso-list\s*:\s*l\d+\s+level\d/i;
 
 /**
  * Bloques de un pegado, si el contenido tiene estructura; null si es un
@@ -96,7 +100,7 @@ function pastedBlocks(html: string, text: string, into: DocsBlockType): DocsBloc
     if (!/\n/.test(text.trim())) return null;
     return looksLikeMarkdown(text) ? markdownToBlocks(text, { sanitize: sanitizeHtml }) : plainTextToBlocks(text.replace(/^\n+|\s+$/g, ''), undefined, { as });
   };
-  if (html && SEMANTIC_HTML_RE.test(html)) {
+  if (html && (SEMANTIC_HTML_RE.test(html) || OFFICE_LIST_RE.test(html))) {
     const blocks = htmlToBlocks(html, { sanitize: sanitizeHtml });
     return shouldSplitPaste(blocks) ? blocks : null;
   }
@@ -115,7 +119,7 @@ function pastedBlocks(html: string, text: string, into: DocsBlockType): DocsBloc
 }
 
 const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
-  ({ readOnly = false, block, index, listIndex, listDepth = 0, onChange, onKeyDown, onFocus, focused, fileHref, pageLinks, cellPageLinks, cellMentionPage, onPasteFiles, onPasteBlocks, database, toc, trail, subpage, onOpenSubpage, onRunButton, onDeleteBlock, onInlineEquation, onPasteUrl, onPasteSynced }, ref) => {
+  ({ readOnly = false, block, index, listIndex, listDepth = 0, onChange, onKeyDown, onFocus, focused, fileHref, pageLinks, cellPageLinks, cellMentionPage, onPasteFiles, onPasteBlocks, database, toc, trail, subpage, onOpenSubpage, subpageDragFrom, onRunButton, onDeleteBlock, onInlineEquation, onPasteUrl, onPasteSynced }, ref) => {
     const t = useTranslations('docs');
     const locale = useLocale();
     const router = useRouter();
@@ -300,7 +304,7 @@ const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
     }
 
     if (block.type === 'subpage') {
-      return <SubpageBlock ref={setCardRef} block={block} index={index} focused={focused} onChange={onChange} onKeyDown={onKeyDown} onFocus={onFocus} page={subpage} onOpen={onOpenSubpage} />;
+      return <SubpageBlock ref={setCardRef} block={block} index={index} focused={focused} onChange={onChange} onKeyDown={onKeyDown} onFocus={onFocus} page={subpage} onOpen={onOpenSubpage} dragFrom={subpageDragFrom} />;
     }
 
     if (block.type === 'breadcrumb') {

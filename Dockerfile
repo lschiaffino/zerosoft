@@ -13,8 +13,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # (tests/unit/docker-heap.test.ts los mantiene parejos). En una máquina con menos memoria:
 # docker build --build-arg NODE_HEAP_MB=... (si no alcanza, el build se corta sin memoria).
 ARG NODE_HEAP_MB=10240
+# Vacío: `next build` corre typecheck y lint (self-host). El job docker del CI pasa 1, como el job build:
+# el job check ya los corre, y repetirlos llevaba la imagen al tope de 30 min (next.config.mjs, buildChecksConfig).
+ARG NEXT_SKIP_BUILD_CHECKS=
 # El build prerenderiza páginas estáticas; usa una base temporal.
-RUN NODE_OPTIONS=--max-old-space-size=${NODE_HEAP_MB} NEXTAUTH_SECRET=build-only TURSO_DATABASE_URL=file:/tmp/build.db npm run build && npm prune --omit=dev && mkdir -p public
+RUN NEXT_SKIP_BUILD_CHECKS=${NEXT_SKIP_BUILD_CHECKS} NODE_OPTIONS=--max-old-space-size=${NODE_HEAP_MB} NEXTAUTH_SECRET=build-only TURSO_DATABASE_URL=file:/tmp/build.db npm run build && npm prune --omit=dev && mkdir -p public
 
 FROM node:24-bookworm-slim AS run
 WORKDIR /app

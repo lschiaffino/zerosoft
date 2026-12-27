@@ -29,7 +29,7 @@ import { customCells, customColumns, customFilterTypes, extraSortOptions } from 
 import { isExtraSort, type ExtraSort } from '@/lib/crm-list-sort';
 import { formatActivityDate } from '@/lib/crm-activity-dates';
 import AdvancedFilters, { AdvancedFilterChips } from '@/components/crm/AdvancedFilters';
-import { associatedFilterSets, contactFilterFields, filterFieldShapes } from '@/components/crm/advancedFilterFields';
+import { associatedFilterSets, contactFilterFields, filterFieldShapes, objectAssocFilterFields, objectAssocSources } from '@/components/crm/advancedFilterFields';
 import { countFilterRules, serializeFilterModel } from '@/lib/crm-filter-model';
 import { listFilterModel } from '@/lib/crm-filter-http';
 import { getUserTimeZone } from '@/lib/user-tz';
@@ -173,7 +173,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
   });
   const [assocIndustries, assocPipelines, assocLabelRows, assocCtx] = await Promise.all([industriesP, pipelinesP, assocLabelsP, assocCtxP]);
   filterFields.push(
-    ...associatedFilterSets((k) => t(k), ['company', 'deal', 'lead'], {
+    ...associatedFilterSets((k) => t(k), ['company', 'deal', 'lead', 'ticket'], {
       owners,
       lifecycles: crmOpts.all('lifecycle'),
       leadStatuses: crmOpts.all('leadStatus'),
@@ -184,8 +184,11 @@ export default async function ContactsPage(props: ContactsPageProps) {
       labels: assocFilterLabelOptions('contacts', assocLabelRows, (k) => t(`enums.contactCompanyLabel.${k}`)),
       customDefs: assocCtx.customDefs,
       leadStages: assocCtx.leadStages,
+      ticketPipelines: assocCtx.ticketPipelines,
     }),
   );
+  // Los registros de los objetos propios asociados (un grupo por objeto).
+  filterFields.push(...objectAssocFilterFields((k) => t(k), objectAssocSources(assocCtx.objects, (k, v) => t(k, v)), owners));
   // El mismo filtro que aplican "Seleccionar todos" y "Exportar la vista" (lib/crm-filter-http.ts).
   const filterModel = listFilterModel(rawFilters, 'contacts', {
     customTypes,

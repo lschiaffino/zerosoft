@@ -76,6 +76,11 @@ export function htmlToBlocks(html: string, opts: HtmlToBlocksOptions): DocsBlock
   /** Callout de Notion (<figure class="callout">): el texto del <span class="icon"> es su ícono. */
   let calloutDepth = 0;
   let iconSpan = 0;
+  /** Viñeta o número falso de una lista de Word (<span style="mso-list:Ignore">): su texto decide el tipo de ítem. */
+  let markerSpan = 0;
+  let marker = '';
+  /** El bloque en curso es un párrafo de lista de Word (mso-list: lN levelM). */
+  let wordItem = false;
   let quoteDepth = 0;
   let skipTag: string | null = null;
   let skipDepth = 0;
@@ -112,6 +117,7 @@ export function htmlToBlocks(html: string, opts: HtmlToBlocksOptions): DocsBlock
       push(b);
     }
     cur = null;
+    wordItem = false;
     // Las marcas abiertas siguen en el bloque que viene (se reabren).
   };
 
@@ -138,7 +144,8 @@ export function htmlToBlocks(html: string, opts: HtmlToBlocksOptions): DocsBlock
     if (cur) cur.html += frag;
   };
 
-  const re = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<!doctype[^>]*>|<(\/?)([a-zA-Z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|([^<]+)|</g;
+  // `<![if …]>` y `<![endif]>`: condicionales de Office sin comentario (Word en Windows).
+  const re = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<!\[(?:if|endif)\b[^>]*>|<!doctype[^>]*>|<(\/?)([a-zA-Z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|([^<]+)|</g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html))) {
     const [token, slash, rawTag, attrs = '', text] = m;
@@ -154,6 +161,10 @@ export function htmlToBlocks(html: string, opts: HtmlToBlocksOptions): DocsBlock
 
     if (text !== undefined || token === '<') {
       const raw = text ?? '&lt;';
+      if (markerSpan > 0) {
+        marker += raw;
+        continue;
+      }
       if (iconSpan > 0 && cur && (cur as Current).type === 'callout') {
         const icon = decodeEntities(raw).trim();
         if (icon && !(cur as Current).icon) (cur as Current).icon = icon.slice(0, 16);
@@ -164,6 +175,12 @@ export function htmlToBlocks(html: string, opts: HtmlToBlocksOptions): DocsBlock
         if (table.cell !== null) table.cell += raw;
       } else if (raw.trim() || cur) appendInline(raw.replace(/\s+/g, ' '));
       continue;
+    }
+
+    // La viñeta de Word solo tiene spans y texto: otro tag (fragmento cortado) la cierra y no se come lo que sigue.
+    if (markerSpan > 0 && tag !== 'span' && tag !== 'div') {
+      markerSpan = 0;
+      marker = '';
     }
 
     if (!closing) {
@@ -319,8 +336,34 @@ export function htmlToBlocks(html: string, opts: HtmlToBlocksOptions): DocsBlock
       case 'br':
         appendRaw('<br>');
         continue;
+      case 'p': {
+        // Lista de Word de escritorio: un <p> con `mso-list: l0 level2 lfo1` es un ítem de ese nivel.
+        const level = closing ? null : /mso-list\s*:\s*l\d+\s+level(\d+)/i.exec(attr(attrs, 'style') ?? '');
+        if (level) {
+          start({ type: 'bulleted_list_item', indent: Math.min(Math.max(0, Number(level[1]) - 1), DOCS_MAX_INDENT) });
+          wordItem = true;
+          continue;
+        }
+        break;
+      }
       case 'span':
       case 'div':
+        if (markerSpan > 0) {
+          markerSpan += closing ? -1 : 1;
+          if (markerSpan === 0) {
+            const text = marker.replace(/&nbsp;|&#160;|\s/g, '');
+            if (wordItem && cur) {
+              if (/^\(?(\d+|[a-z]|[ivxlcdm]+)[.)]$/i.test(decodeEntities(text))) (cur as Current).type = 'numbered_list_item';
+            } else if (text) appendInline(`${text} `);
+            marker = '';
+          }
+          continue;
+        }
+        if (!closing && /mso-list\s*:\s*ignore/i.test(attr(attrs, 'style') ?? '')) {
+          markerSpan = 1;
+          marker = '';
+          continue;
+        }
         if (!closing && iconSpan > 0) {
           iconSpan++;
           continue;

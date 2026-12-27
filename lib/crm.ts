@@ -50,7 +50,7 @@ import {
   type FilterRule,
 } from './crm-filters';
 import { filterTypeFor, UNIQUE_FIELD_TYPES } from './crm-custom-fields';
-import { ASSOC_FILTER_KEYS, MAX_LIST_GROUPS, OWNER_UNASSIGNED, type AssocFilterKind, type NestedFilter } from './crm-filter-model';
+import { ASSOC_FILTER_KEYS, MAX_LIST_GROUPS, OBJECT_ASSOC_ID, OWNER_UNASSIGNED, type AssocFilterKind, type NestedFilter } from './crm-filter-model';
 export { ASSOC_FILTER_KEYS, type AssocFilterKind } from './crm-filter-model';
 import { assertUniqueCustom, hasDuplicateValues, isUniqueEntity } from './crm-unique';
 import { trashRecords } from './crm-trash';
@@ -2120,11 +2120,27 @@ const LEAD_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = {
   created: { expr: 'l.created_at', type: 'date', date: 'utc' },
 };
 
+/** Propiedades de un ticket asociado (alias tk), las del listado de tickets. */
+const TICKET_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = {
+  name: { expr: 'tk.name', type: 'text' },
+  pipeline: { expr: '(SELECT xts.pipeline_id FROM crm_ticket_stages xts WHERE xts.id = tk.stage_id)', type: 'select' },
+  stage: { expr: 'tk.stage_id', type: 'select' },
+  status: { expr: '(SELECT xts.kind FROM crm_ticket_stages xts WHERE xts.id = tk.stage_id)', type: 'select' },
+  priority: { expr: 'tk.priority', type: 'select' },
+  source: { expr: 'tk.source', type: 'select' },
+  owner: { expr: 'tk.owner_id', type: 'select', owner: true },
+  created: { expr: 'tk.created_at', type: 'date', date: 'utc' },
+  closedAt: { expr: 'tk.closed_at', type: 'date' },
+};
+
 /**
  * Cómo se llega del registro del listado (alias de afuera) a cada objeto
  * asociado (alias de adentro, el de su mapa de propiedades). La empresa de un
  * contacto cuenta la principal y las demás asociadas. Los leads son los del
  * contacto o la empresa, y el de un deal es el lead que se convirtió en él.
+ * Los tickets de un contacto o una empresa son aquellos donde es el principal
+ * o uno de los demás (crm_ticket_contacts, crm_ticket_companies); los de un
+ * deal, los que lo tienen como deal.
  */
 const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<AssocFilterKind, { alias: string; head: string }>>> = {
   contacts: {
@@ -2138,6 +2154,11 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<Ass
       head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xfa JOIN crm_deals d ON d.id = xfa.deal_id WHERE xfa.contact_id = c.id AND d.user_id = c.user_id',
     },
     lead: { alias: 'l', head: 'EXISTS (SELECT 1 FROM crm_leads l WHERE l.contact_id = c.id AND l.user_id = c.user_id' },
+    ticket: {
+      alias: 'tk',
+      head: `EXISTS (SELECT 1 FROM crm_tickets tk WHERE tk.user_id = c.user_id
+        AND (tk.contact_id = c.id OR tk.id IN (SELECT xfa.ticket_id FROM crm_ticket_contacts xfa WHERE xfa.contact_id = c.id AND xfa.user_id = c.user_id))`,
+    },
   },
   companies: {
     contact: {
@@ -2150,6 +2171,11 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<Ass
       head: 'EXISTS (SELECT 1 FROM crm_deal_companies xfa JOIN crm_deals d ON d.id = xfa.deal_id WHERE xfa.company_id = co.id AND d.user_id = co.user_id',
     },
     lead: { alias: 'l', head: 'EXISTS (SELECT 1 FROM crm_leads l WHERE l.company_id = co.id AND l.user_id = co.user_id' },
+    ticket: {
+      alias: 'tk',
+      head: `EXISTS (SELECT 1 FROM crm_tickets tk WHERE tk.user_id = co.user_id
+        AND (tk.company_id = co.id OR tk.id IN (SELECT xfa.ticket_id FROM crm_ticket_companies xfa WHERE xfa.company_id = co.id AND xfa.user_id = co.user_id))`,
+    },
   },
   deals: {
     company: {
@@ -2161,6 +2187,7 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<Ass
       head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xfa JOIN crm_contacts c ON c.id = xfa.contact_id WHERE xfa.deal_id = d.id AND c.user_id = d.user_id',
     },
     lead: { alias: 'l', head: 'EXISTS (SELECT 1 FROM crm_leads l WHERE l.deal_id = d.id AND l.user_id = d.user_id' },
+    ticket: { alias: 'tk', head: 'EXISTS (SELECT 1 FROM crm_tickets tk WHERE tk.deal_id = d.id AND tk.user_id = d.user_id' },
   },
 };
 
@@ -2169,6 +2196,7 @@ const ASSOC_BASE_FIELDS: Record<AssocFilterKind, Record<string, AdvancedFieldDef
   contact: CONTACT_ADV_FIELDS,
   deal: DEAL_ADV_FIELDS,
   lead: LEAD_ASSOC_FIELDS,
+  ticket: TICKET_ASSOC_FIELDS,
 };
 
 /**
@@ -2210,6 +2238,31 @@ const ASSOC_LABEL_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Reco
   },
 };
 
+/** Propiedades de un registro de objeto propio asociado (alias orc), las del listado del objeto. */
+const OBJECT_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = {
+  name: { expr: 'orc.name', type: 'text' },
+  owner: { expr: 'orc.owner_id', type: 'select', owner: true },
+  created: { expr: 'orc.created_at', type: 'date', date: 'utc' },
+  updated: { expr: 'orc.updated_at', type: 'date', date: 'utc' },
+};
+
+/**
+ * Los registros de un objeto propio asociados al registro del listado
+ * (crm_object_links, del lado del registro del objeto), con OBJECT_ASSOC_ID en
+ * lugar del id del objeto (lib/crm-filters.ts fieldDefOf lo reemplaza).
+ */
+function objectAssocHead(entity: 'contact' | 'company' | 'deal', outer: string): string {
+  return `EXISTS (SELECT 1 FROM crm_object_links xol JOIN crm_object_records orc ON orc.id = xol.record_id
+        WHERE xol.user_id = ${outer}.user_id AND xol.entity = '${entity}' AND xol.entity_id = ${outer}.id
+        AND orc.user_id = ${outer}.user_id AND orc.object_id = '${OBJECT_ASSOC_ID}'`;
+}
+
+const OBJECT_ASSOC_LINKS: Record<keyof typeof ASSOC_LINKS, { alias: string; head: string }> = {
+  contacts: { alias: 'orc', head: objectAssocHead('contact', 'c') },
+  companies: { alias: 'orc', head: objectAssocHead('company', 'co') },
+  deals: { alias: 'orc', head: objectAssocHead('deal', 'd') },
+};
+
 function assocFilterFields(entity: keyof typeof ASSOC_LINKS): Record<string, AdvancedFieldDef> {
   const out: Record<string, AdvancedFieldDef> = {};
   for (const [kind, link] of Object.entries(ASSOC_LINKS[entity]) as Array<[AssocFilterKind, { alias: string; head: string }]>) {
@@ -2226,6 +2279,12 @@ function assocFilterFields(entity: keyof typeof ASSOC_LINKS): Record<string, Adv
   for (const [kind, link] of Object.entries(ASSOC_LABEL_LINKS[entity]) as Array<[AssocFilterKind, { alias: string; head: string }]>) {
     out[`assoc.${kind}.label`] = { expr: 'xal', type: 'select', assocLabels: true, exists: link.head, existsAlias: link.alias };
   }
+  // Registros de objetos propios (`assoc.obj:<id>.<prop>`): plantillas que fieldDefOf completa con el id del objeto.
+  const obj = OBJECT_ASSOC_LINKS[entity];
+  for (const [key, base] of Object.entries(OBJECT_ASSOC_FIELDS)) out[`assoc.obj:*.${key}`] = { ...base, exists: obj.head, existsAlias: obj.alias };
+  out['assoc.obj:*.custom'] = { expr: '', type: 'text', linkOnly: true, exists: obj.head, existsAlias: obj.alias };
+  const objCountHead = obj.head.replace(/^EXISTS \(SELECT 1 FROM/, '(SELECT COUNT(*) FROM');
+  out['assoc.obj:*.count'] = { expr: `${objCountHead})`, type: 'number', countHead: objCountHead, countAlias: obj.alias };
   return out;
 }
 
@@ -3270,7 +3329,49 @@ export async function createActivity(
     const data = taskEventPayload(created);
     await emitEvent(userId, 'task.created', data, await crmEventOptions(userId, 'task.created', data));
   }
+  // Una tarea cuenta recién cuando se completa (como la "Última actividad").
+  if (created.type !== 'task' || created.done === 1) await fireActivityLogged(userId, id);
   return created;
+}
+
+/**
+ * Se registró una actividad (o se completó una tarea): los workflows por
+ * criterios que miran la actividad de su contacto, empresa o deal los
+ * revisan (como los criterios de actividad de HubSpot). Solo dispara si algún
+ * workflow prendido tiene un criterio de actividad, así registrar notas no
+ * cuesta nada en un workspace que no los usa. Nunca tira.
+ */
+async function fireActivityLogged(userId: string, activityId: string): Promise<void> {
+  try {
+    const db = getDb();
+    const watched = await db
+      .prepare(
+        `SELECT 1 FROM crm_workflows w JOIN crm_workflow_triggers t ON t.workflow_id = w.id
+         WHERE w.user_id = ? AND w.enabled = 1 AND t.type = 'criteria_met' AND instr(w.settings, '"@activity"') > 0 LIMIT 1`,
+      )
+      .get(userId);
+    if (!watched) return;
+    const row = (await db
+      .prepare('SELECT contact_id, company_id, deal_id FROM crm_activities WHERE id = ? AND user_id = ?')
+      .get(activityId, userId)) as { contact_id: string | null; company_id: string | null; deal_id: string | null } | undefined;
+    if (!row) return;
+    const links = (await db
+      .prepare('SELECT kind, record_id FROM crm_activity_links WHERE activity_id = ? AND user_id = ?')
+      .all(activityId, userId)) as Array<{ kind: 'contact' | 'company' | 'deal'; record_id: string }>;
+    const records = new Map<string, { entity: 'contact' | 'company' | 'deal'; id: string }>();
+    const add = (entity: 'contact' | 'company' | 'deal', id: string | null) => {
+      if (id) records.set(`${entity}:${id}`, { entity, id });
+    };
+    add('contact', row.contact_id);
+    add('company', row.company_id);
+    add('deal', row.deal_id);
+    for (const l of links) add(l.kind, l.record_id);
+    for (const r of records.values()) {
+      await fireEvent(userId, { type: 'criteria_met', entity: r.entity, entityId: r.id, payload: { changed: ['@activity'] } });
+    }
+  } catch {
+    /* no debe bloquear la operación principal */
+  }
 }
 
 export async function updateActivity(
@@ -3353,6 +3454,8 @@ export async function updateActivity(
     const data = taskEventPayload(updated);
     await emitEvent(userId, 'task.completed', data, await crmEventOptions(userId, 'task.completed', data));
   }
+  // Una tarea completada cuenta como actividad desde ahora: los criterios de actividad la revisan.
+  if (data.done === true && existing.done === 0 && updated.type === 'task') await fireActivityLogged(userId, id);
   if (data.done === true && existing.done === 0 && (await spawnNextRepeat(userId, updated, db))) {
     return (await db.prepare('SELECT * FROM crm_activities WHERE id = ?').get(id)) as CrmActivityRow;
   }

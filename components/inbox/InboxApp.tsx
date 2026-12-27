@@ -918,6 +918,17 @@ export default function InboxApp(props: {
     },
     [q, folder, view, threads, openId, toast, errText, t, reloadList, reloadState, loadDetail],
   );
+  // Enviar y hecho en un chat de WhatsApp (⌘⌥Enter): se llama cuando el mensaje salió, que puede ser después (Deshacer
+  // envío) y con otro chat abierto; va por la última versión de runAction. Sale de la bandeja, con Deshacer.
+  const runActionRef = useRef(runAction);
+  runActionRef.current = runAction;
+  const sendDone = useCallback(
+    (id: string) =>
+      void runActionRef.current([id], { action: 'done' }, { silent: true }).then((ok) =>
+        toast(t('toast.sentDone'), ok ? { undo: () => void runActionRef.current([id], { action: 'undone' }, { silent: true }) } : {}),
+      ),
+    [toast, t],
+  );
 
   /**
    * "Marcar todo como leído" en No leídos (como el menú de la lista de WhatsApp Web, y lo mismo que en Lines): toda la
@@ -2084,6 +2095,7 @@ export default function InboxApp(props: {
             onBack={closeConvo}
             onAction={act}
             onSent={sentTo(detail.thread.id)}
+            onSendDone={sendDone}
             onSendLater={(text, mentions, withFile) =>
               setPlan({ threadId: detail.thread.id, channel: detail.thread.channel, text, ...(mentions?.length ? { mentions } : {}), ...(withFile ? { file: withFile.file, onScheduled: withFile.onScheduled } : {}) })
             }

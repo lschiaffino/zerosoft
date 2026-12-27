@@ -430,6 +430,8 @@
       "updated": "{actor} editó el issue",
       "subissue": "{actor} agregó un sub-issue",
       "relation": "{actor} agregó una relación",
+      "unblocked": "Ya no está bloqueado",
+      "blocked": "Quedó bloqueado",
       "reminder": "Recordatorio que pusiste",
       "due_soon": "Se acerca la fecha de vencimiento",
       "overdue": "Pasó la fecha de vencimiento",
@@ -602,7 +604,8 @@
     "audit": "Track: audit log",
     "releases": "Releases",
     "newRelease": "Nuevo release",
-    "shortcuts": "Track: atajos de teclado"
+    "shortcuts": "Track: atajos de teclado",
+    "recentlyDeleted": "Borrados hace poco en {team}"
   },
   "statusSettings": {
     "title": "Estados del flujo",
@@ -1033,6 +1036,8 @@
     "dueTomorrow": "{identifier} vence mañana",
     "dueToday": "{identifier} vence hoy",
     "overdue": "{identifier} ya venció",
+    "unblocked": "{identifier} ya no está bloqueado",
+    "blocked": "{identifier} quedó bloqueado",
     "digestSubject": "Track: {count} sin leer",
     "immediateSubject": "Track: {count} nuevos",
     "digestHeading": "Tu resumen diario de Track",
@@ -1894,6 +1899,7 @@
       "issue_deleted": "borró",
       "issue_restored": "restauró",
       "issue_purged": "borró del todo",
+      "issue_auto_purged": "vació de Borrados hace poco los issues que cumplieron 30 días",
       "comment_created": "comentó en",
       "comment_updated": "editó un comentario en",
       "comment_deleted": "borró un comentario en",
@@ -1951,7 +1957,8 @@
       "labels": "Etiquetas",
       "templates": "Plantillas",
       "members": "Miembros",
-      "projects": "Teams"
+      "projects": "Teams",
+      "count": "Issues"
     },
     "values": {
       "owner": "Dueño",
@@ -2127,6 +2134,11 @@
       "mention": "Mencionar a alguien del equipo",
       "textColor": "Color del texto",
       "textSize": "Tamaño del texto",
+      "textFont": "Tipografía",
+      "fontDefault": "Predeterminada",
+      "customColor": "Color a elección",
+      "colorHex": "Código del color",
+      "applyColor": "Aplicar",
       "colors": {"default": "Predeterminado", "red": "Rojo", "orange": "Naranja", "green": "Verde", "blue": "Azul", "purple": "Violeta", "gray": "Gris"},
       "sizes": {"small": "Chico", "normal": "Normal", "large": "Grande"},
       "docCreate": "Nueva página “{title}”",

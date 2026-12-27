@@ -1416,7 +1416,9 @@
     "title": "Agents: Fall back gracefully on the public page and API when the model fails",
     "description": "On the Chat channel a model failure falls back to the keyword bot (lib/agents-chat.ts), but on /a/<handle> the visitor sees the owner-facing error asking to load credits in the Vercel AI Gateway or choose a model in Instructions > Model (reproduced in the benchmark with ai_no_credits). Fin and Chatbase never show configuration errors to customers. First scope: map provider errors to a generic visitor message on the public page and API, offer handoff with an email field, record the error so the existing alerts notify the owner, and optionally retry with a fallback model.",
     "product": "agents",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-25-1653-agents-public-failure"
   },
   {
     "title": "Board: Generate a diagram from a text prompt with AI",
@@ -4548,5 +4550,14 @@
     "product": "people",
     "kind": "idea",
     "parity": "half-days"
+  },
+  {
+    "title": "Track: Notify subscribers when an issue is no longer blocked",
+    "description": "Linear lists changes to blocking relationships among the status change notifications a subscriber gets (https://linear.app/docs/notifications). Track showed the blocking relation on the issue but told nobody when the blocker was closed. First scope: when an issue that blocks others moves to a completed or canceled status, notify the subscribers of each blocked issue that has no other open blocker, in the Priority tab of the Inbox and through email, push and Slack under the status changes preference; never name a blocker from a private team to someone who cannot see it. A second change added the notice when someone marks an issue as blocked by an open one, and when the blocking relation is removed.",
+    "product": "track",
+    "kind": "idea",
+    "parity": "unblocked-notices",
+    "status": "done",
+    "changelog": "2026-12-26-2038-track-unblocked-notice"
   }
 ]

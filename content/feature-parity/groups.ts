@@ -197,6 +197,13 @@ const parity: ProductParity = {
         'Desligada por padrão; ative em Configurações › Aparência › Visualização (por pessoa, a mesma no Inbox). O que você envia pelo WhatsApp sai com seu nome em negrito na primeira linha ("*Ana:*"), assim o cliente sabe quem da equipe está respondendo: textos, legendas de arquivos e mensagens agendadas. O nome começa com seu primeiro nome e pode ser mudado ali; notas internas, figurinhas e notas de voz não são assinadas. Desfazer envio devolve o texto sem a assinatura',
       ],
     }),
+    row('send-close', 'inbox', ['Send and close a chat', 'Enviar y cerrar un chat', 'Enviar e fechar uma conversa'], 'have', {
+      detail: [
+        'Like Send and archive in Front: Ctrl+Alt+Enter (⌘⌥Enter on a Mac) in the field sends and closes the chat, with Undo in the notice. A chat already closed only sends. In the shortcut list. Tested with the fake provider',
+        'Como Enviar y archivar de Front: Ctrl+Alt+Enter (⌘⌥Enter en Mac) en el campo manda y cierra el chat, con Deshacer en el aviso. Un chat ya cerrado solo manda. En la lista de atajos. Probado con el proveedor falso',
+        'Como Enviar e arquivar do Front: Ctrl+Alt+Enter (⌘⌥Enter no Mac) no campo envia e fecha a conversa, com Desfazer no aviso. Uma conversa já fechada só envia. Na lista de atalhos. Testado com o provedor falso',
+      ],
+    }),
     row('undo-send', 'inbox', ['Undo send', 'Deshacer envío', 'Desfazer envio'], 'better', {
       competitorHas: false,
       detail: [
@@ -214,9 +221,9 @@ const parity: ProductParity = {
     }),
     row('reactions', 'inbox', ['Reactions', 'Reacciones', 'Reações'], 'partial', {
       detail: [
-        'Any emoji, and a click on the reactions shows who reacted (photo, name, number hidden for people who cannot see numbers) and removes your own; the box and the phone sheet follow the five looks (glass in Liquid, a square window in Retro). Tested against a simulated gateway; not yet tried with real WhatsApp',
-        'Cualquier emoji, y un clic en las reacciones muestra quién reaccionó (foto, nombre, número oculto para quien no puede ver números) y saca la propia; el cuadro y la hoja del teléfono siguen los cinco aspectos (vidrio en Líquido, ventana cuadrada en Retro). Probado contra un gateway simulado; falta probarlo con WhatsApp real',
-        'Qualquer emoji, e um clique nas reações mostra quem reagiu (foto, nome, número oculto para quem não pode ver números) e remove a sua; o quadro e a folha do celular seguem os cinco visuais (vidro no Líquido, janela quadrada no Retrô). Testado contra um gateway simulado; falta testar com WhatsApp real',
+        'Any emoji, and a click on the reactions shows who reacted (photo, name, number hidden for people who cannot see numbers) and removes your own; the box and the phone sheet follow the five looks (glass in Liquid, a square window in Retro). When the last thing in a chat is a reaction, the chat list shows it instead of the last message, like WhatsApp ("Ana reacted 👍 to …"), without moving the chat up; removing it or a new message brings back the last message. Same in Inbox. Tested against a simulated gateway; not yet tried with real WhatsApp',
+        'Cualquier emoji, y un clic en las reacciones muestra quién reaccionó (foto, nombre, número oculto para quien no puede ver números) y saca la propia; el cuadro y la hoja del teléfono siguen los cinco aspectos (vidrio en Líquido, ventana cuadrada en Retro). Cuando lo último del chat es una reacción, la lista la muestra en lugar del último mensaje, como WhatsApp ("Ana reaccionó con 👍 a …"), sin subir el chat; sacarla o un mensaje nuevo vuelven a mostrar el último mensaje. Igual en Inbox. Probado contra un gateway simulado; falta probarlo con WhatsApp real',
+        'Qualquer emoji, e um clique nas reações mostra quem reagiu (foto, nome, número oculto para quem não pode ver números) e remove a sua; o quadro e a folha do celular seguem os cinco visuais (vidro no Líquido, janela quadrada no Retrô). Quando a última coisa da conversa é uma reação, a lista a mostra no lugar da última mensagem, como o WhatsApp ("Ana reagiu com 👍 a …"), sem subir a conversa; removê-la ou uma mensagem nova voltam a mostrar a última mensagem. Igual no Inbox. Testado contra um gateway simulado; falta testar com WhatsApp real',
       ],
     }),
     row('wa-mention-jump', 'inbox', ['Jump to unread mentions in a group (@)', 'Ir a las menciones sin leer de un grupo (@)', 'Ir para as menções não lidas de um grupo (@)'], 'partial', {
