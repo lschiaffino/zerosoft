@@ -1298,6 +1298,9 @@ tr:hover .cell-quick { opacity: 0.8; }
 
 .imp-done { font-weight: 500; }
 .imp-result-cards { grid-template-columns: repeat(3, 1fr); }
+/* Varios objetos: qué pasó con cada uno (ImportPanel). */
+.imp-objects { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.imp-object-name { font-weight: 500; }
 
 .imp-errors .label { margin-bottom: 8px; }
 .imp-error-list {
