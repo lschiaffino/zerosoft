@@ -100,6 +100,7 @@ import { DOCS_PAGE_DRAG_TYPE, isPageDrag, parsePageDrag } from '@/lib/docs-drag'
 import { databasePatch, defaultDatabase, normalizeDatabase } from '@/lib/docs-database';
 import {
   blockIndent,
+  collapsedAncestors,
   deleteRange,
   duplicateRange,
   expandRange,
@@ -4181,10 +4182,26 @@ export default function DocsEditor({
 
   // Link a un bloque (#<id>, "Copiar link al bloque", un resultado de la búsqueda): al abrir la página se
   // va a ese bloque y se marca un momento.
+  // Bloque al que ir cuando se terminen de abrir los toggles que lo esconden.
+  const pendingGoto = useRef<string | null>(null);
   const goToBlock = useCallback((id: string): boolean => {
     const el = document.querySelector<HTMLElement>(`[data-block-anchor="${CSS.escape(id)}"]`);
     if (!el) return false;
     const shown = (n: HTMLElement) => n.offsetParent !== null;
+    // Quien edita: se abren los toggles plegados que lo esconden (como en Notion) y se va al bloque.
+    if (!shown(el) && mode === 'edit') {
+      const i = blocks.findIndex((b) => b.id === id);
+      const open = new Set((i === -1 ? [] : collapsedAncestors(blocks, i)).map((k) => blocks[k].id));
+      if (open.size > 0) {
+        setBlocks((prev) => {
+          const next = prev.map((b) => (open.has(b.id) ? { ...b, collapsed: false } : b));
+          triggerSave(next);
+          return next;
+        });
+        pendingGoto.current = id;
+        return true;
+      }
+    }
     // Dentro de un toggle cerrado no se ve: se marca el bloque visible que lo contiene (el toggle),
     // que es un hermano anterior o un ancestro según cómo cuelgue.
     let target: HTMLElement | null = shown(el) ? el : null;
@@ -4202,7 +4219,13 @@ export default function DocsEditor({
     mark.classList.add('is-linked');
     window.setTimeout(() => mark.classList.remove('is-linked'), 2400);
     return true;
-  }, []);
+  }, [blocks, mode, setBlocks, triggerSave]);
+  useEffect(() => {
+    const id = pendingGoto.current;
+    if (!id) return;
+    pendingGoto.current = null;
+    goToBlock(id);
+  }, [blocks, goToBlock]);
   const hashDone = useRef(false);
   useEffect(() => {
     if (hashDone.current || embedded) return;
@@ -4215,7 +4238,8 @@ export default function DocsEditor({
     if (embedded) return;
     const onGoto = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
-      if (typeof id === 'string' && id) goToBlock(id);
+      // preventDefault: el índice de la página sabe que el editor se ocupó.
+      if (typeof id === 'string' && id && goToBlock(id)) e.preventDefault();
     };
     window.addEventListener(DOCS_GOTO_BLOCK_EVENT, onGoto);
     return () => window.removeEventListener(DOCS_GOTO_BLOCK_EVENT, onGoto);
