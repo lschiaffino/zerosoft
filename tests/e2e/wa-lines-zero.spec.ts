@@ -75,7 +75,8 @@ test('Lines: llegar a cero archiva lo viejo de la lista, deja los fijados, desha
     // Esc cierra sin archivar.
     await button.click();
     await expect(dialog).toBeVisible();
-    await expect(count).toHaveAttribute('data-n', '1', { timeout: 30_000 });
+    // La primera vez la lista entera se pide de cero (con next dev, la ruta además compila).
+    await expect(count).toHaveAttribute('data-n', '1', { timeout: 90_000 });
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     expect(await archivedAt(oldChat)).toBeNull();
