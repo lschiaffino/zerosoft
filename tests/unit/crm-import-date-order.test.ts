@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getDb } from '@/lib/db';
 import { createCustomField, createPipeline, createStage } from '@/lib/crm';
 import { detectDateOrder, importContacts, importDeals, normalizeImportDates, parseImportDate } from '@/lib/crm-import';
+import { importActivities, parseImportDateTime } from '@/lib/crm-import-activities';
 import { makeUser } from './helpers';
 
 /**
@@ -67,6 +68,29 @@ describe('Import de CSV con fechas día primero', () => {
     const uno = rows.find((r) => r.name === 'Uno')!;
     expect(uno.close_date.slice(0, 10)).toBe('2026-03-05');
     expect(JSON.parse(uno.custom)).toMatchObject({ kickoff: '2026-01-02' });
+  });
+
+  it('actividades: la fecha con hora sigue al resto de la columna', async () => {
+    expect(parseImportDateTime('05/03/2026 14:30')).toBe('2026-05-03 14:30:00');
+    expect(parseImportDateTime('05/03/2026 14:30', 'dmy')).toBe('2026-03-05 14:30:00');
+    expect(detectDateOrder(['05/03/2026 14:30', '25/03/2026 9:00 AM'])).toBe('dmy');
+
+    const u = await makeUser('impdatea');
+    await importContacts(u.id, [{ email: 'ana@impdate-act.example', firstName: 'Ana' }], 'skip');
+    const res = await importActivities(
+      u.id,
+      [
+        { activityType: 'Note', body: 'Primera', activityDate: '05/03/2026 14:30', contactEmail: 'ana@impdate-act.example' },
+        { activityType: 'Note', body: 'Segunda', activityDate: '25/03/2026 09:00', contactEmail: 'ana@impdate-act.example' },
+      ],
+      'skip',
+    );
+    expect(res.errors).toEqual([]);
+    const rows = (await getDb().prepare('SELECT * FROM crm_activities WHERE user_id = ? AND body = ?').all(u.id, 'Primera')) as Array<Record<string, unknown>>;
+    expect(rows).toHaveLength(1);
+    const stored = JSON.stringify(rows[0]);
+    expect(stored).toContain('2026-03-05 14:30:00');
+    expect(stored).not.toContain('2026-05-03');
   });
 
   it('contacto: un campo de fecha día primero', async () => {
