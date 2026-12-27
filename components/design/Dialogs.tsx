@@ -556,6 +556,7 @@ const SHORTCUTS: Array<[string, string]> = [
   ['⌘/Ctrl A', 'selectAll'],
   ['⌘/Ctrl G · ⇧G', 'group'],
   ['⌘/Ctrl ] · [', 'order'],
+  ['⌘/Ctrl ⇧ X', 'strike'],
   ['⌘/Ctrl ⇧ L', 'lock'],
   ['← ↑ → ↓ (⇧)', 'nudge'],
   ['Delete', 'delete'],
