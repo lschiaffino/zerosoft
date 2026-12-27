@@ -6714,6 +6714,7 @@
       "call": "What was said"
     },
     "send": "Send",
+    "scheduled": "Scheduled for {when}. Cancel it or change the time from the record's activity.",
     "save": "Save",
     "viewActivity": "View all activity",
     "noActivity": "No activity yet.",
