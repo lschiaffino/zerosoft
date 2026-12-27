@@ -132,19 +132,38 @@ export function splitFileName(name: string, tail = 10): [string, string] {
   return [chars.slice(0, -tail).join(''), chars.slice(-tail).join('')];
 }
 
+/**
+ * El final de un link sin el signo de la oración (punto, coma, "?"...). Un ")" o "]" del final queda
+ * afuera solo si no cierra uno que abrió adentro del link: "(ver https://x.com/a)" deja el ")" afuera,
+ * pero "https://es.wikipedia.org/wiki/Mercurio_(planeta)" lo conserva.
+ */
+function trimUrlEnd(url: string): string {
+  let u = url;
+  for (;;) {
+    const ch = u.slice(-1);
+    if (/[.,;:!?]/.test(ch)) u = u.slice(0, -1);
+    else if (ch === ')' && u.split(')').length > u.split('(').length) u = u.slice(0, -1);
+    else if (ch === ']' && u.split(']').length > u.split('[').length) u = u.slice(0, -1);
+    else return u;
+  }
+}
+
 /** Texto con links: partes de texto, de URL y de teléfono (sin HTML). */
 export function linkify(text: string): Array<{ text: string; href?: string; phone?: string }> {
   const out: Array<{ text: string; href?: string; phone?: string }> = [];
   // Como WhatsApp: links con http(s), los que empiezan con www. y los mails (mailto:). El signo final de la
-  // oración (punto, coma, paréntesis) no entra en el link. Los teléfonos también se marcan (phoneIn).
-  const re = /\b(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]|www\.[^\s<>"']+[^\s<>"'.,;:!?)\]]|[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,})/gi;
+  // oración (punto, coma, un paréntesis que no es del link) no entra en el link. Los teléfonos también se marcan (phoneIn).
+  const re = /\b(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,})/gi;
   const push = (chunk: string) => {
     for (const p of phoneParts(chunk)) out.push(p);
   };
   let last = 0;
   for (let m = re.exec(text); m; m = re.exec(text)) {
+    const isUrl = /^(https?:\/\/|www\.)/i.test(m[1]);
+    const raw = isUrl ? trimUrlEnd(m[1]) : m[1];
+    // "https://." o "www.," solos no son un link.
+    if (isUrl && !/^(https?:\/\/|www\.)./i.test(raw)) continue;
     if (m.index > last) push(text.slice(last, m.index));
-    const raw = m[1];
     const href = /^https?:\/\//i.test(raw) ? raw : /^www\./i.test(raw) ? `https://${raw}` : `mailto:${raw}`;
     out.push({ text: raw, href });
     last = m.index + raw.length;
@@ -244,7 +263,7 @@ export function waveBars(wave: number[] | undefined, seed: string, n = 36): numb
 /** Primer link http(s) de un texto (sin la puntuación del final). */
 export function firstUrl(text: string): string {
   const m = /\bhttps?:\/\/[^\s<>"']+/i.exec(text ?? '');
-  return m ? m[0].replace(/[).,;:!?]+$/, '') : '';
+  return m ? trimUrlEnd(m[0]) : '';
 }
 
 /** El link de la tarjeta del mensaje: la primera invitación a un grupo de WhatsApp si hay, si no el primer link. */
