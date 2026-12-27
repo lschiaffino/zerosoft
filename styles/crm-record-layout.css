@@ -384,6 +384,22 @@ a.rec-app-title:hover { text-decoration: underline; }
   .rec3-about .prop-row .prop-edit,
   .rec3-about .prop-row .prop-lock { grid-column: 2; grid-row: 1 / span 2; }
   .rec-topbar-actions { justify-content: flex-start; margin-left: 0; }
+  /* En el teléfono el nombre va primero: la barra de arriba y la pila de la ficha se vuelven una
+     sola pila, con volver y ‹ › en la primera línea, el nombre y sus acciones rápidas, y después
+     los botones de la barra (seguir, llamar, playbooks...), como la ficha de HubSpot en el
+     teléfono. Una fila que se parte (no una columna) para que volver y ‹ › compartan la línea. */
+  .rec3-page { flex-flow: row wrap; gap: 16px 8px; }
+  .rec-topbar,
+  .rec3 { display: contents; }
+  .rec3-page > *,
+  .rec-topbar > *,
+  .rec3 > *,
+  .rec3-left > *,
+  .rec3-mid > *,
+  .rec3 .rec3-tabs { flex: 1 1 100%; min-width: 0; }
+  .rec-topbar > :is(.ui-page-back, .rec-nav) { flex: 0 1 auto; }
+  .rec3-identity { order: 0; }
+  .rec-topbar-actions { order: 1; }
   .rec-recent li { grid-template-columns: minmax(0, 1fr) auto; }
   .rec-recent-type { grid-column: 1 / -1; }
 }

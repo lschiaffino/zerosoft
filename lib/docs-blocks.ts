@@ -42,6 +42,19 @@ export function hiddenBlocks(blocks: DocsBlock[]): boolean[] {
   return out;
 }
 
+/** Índices de los toggles plegados que esconden al bloque `i` (sus ancestros), del más externo al más cercano. */
+export function collapsedAncestors(blocks: DocsBlock[], i: number): number[] {
+  const out: number[] = [];
+  let need = blockIndent(blocks[i]);
+  for (let j = i - 1; j >= 0 && need > 0; j--) {
+    const d = blockIndent(blocks[j]);
+    if (d >= need) continue;
+    need = d;
+    if (isToggleBlock(blocks[j]) && blocks[j].collapsed) out.unshift(j);
+  }
+  return out;
+}
+
 /** Índice visible anterior/siguiente a `i` (-1 si no hay). */
 export function nextVisible(hidden: boolean[], i: number, dir: -1 | 1): number {
   for (let j = i + dir; j >= 0 && j < hidden.length; j += dir) if (!hidden[j]) return j;

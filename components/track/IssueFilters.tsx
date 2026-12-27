@@ -14,6 +14,7 @@ import {
   fieldKind,
   needsValues,
   operatorsFor,
+  pickFilterValue,
   type FilterField,
   type FilterOperator,
   type FilterRule,
@@ -22,6 +23,7 @@ import {
 import TrackIcon, { type TrackIconName } from './TrackIcon';
 import { PriorityIcon, StatusDot } from './InlineEditors';
 import { ESTIMATE_OPTIONS } from './trackCommands';
+import { isMacPlatform } from '@/lib/track-keys';
 
 export type { FilterState } from '@/lib/track-filter';
 export { EMPTY_FILTERS } from '@/lib/track-filter';
@@ -108,7 +110,8 @@ export interface KeyMenuItem {
   /** Abre un submenú (→ o Enter). */
   hasChildren?: boolean;
   testId?: string;
-  onPick: () => void;
+  /** `only`: elegido con Alt/Option (clic, Enter o Espacio): en los valores múltiples deja solo ese (como Linear). */
+  onPick: (opts?: { only: boolean }) => void;
 }
 
 /**
@@ -174,7 +177,7 @@ export function KeyMenu({
       const item = items[current];
       if (!item) return;
       e.preventDefault();
-      item.onPick();
+      item.onPick({ only: e.altKey });
     } else if (e.key === 'ArrowRight') {
       const item = items[current];
       if (!item?.hasChildren) return;
@@ -192,7 +195,7 @@ export function KeyMenu({
       const item = items[current];
       if (!item) return;
       e.preventDefault();
-      item.onPick();
+      item.onPick({ only: e.altKey });
     }
   };
 
@@ -234,7 +237,7 @@ export function KeyMenu({
             className={`track-filter-prop${i === current ? ' is-active' : ''}`}
             onMouseMove={() => i !== current && setActive(i)}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => item.onPick()}
+            onClick={(e) => item.onPick({ only: e.altKey })}
             data-testid={item.testId}
           >
             {item.checked !== undefined && (
@@ -382,6 +385,15 @@ export default function IssueFilters({
   trailing,
 }: IssueFiltersProps) {
   const tf = useTranslations('track.ux.filter');
+  const tl = useTranslations('trackList');
+  const [mac, setMac] = useState(true);
+  const [hover, setHover] = useState(true);
+  useEffect(() => {
+    setMac(isMacPlatform(navigator));
+    setHover(window.matchMedia?.('(hover: hover)').matches ?? true);
+  }, []);
+  // En los valores múltiples, Alt/Option-clic deja solo ese valor (el aviso no sale en pantallas táctiles: no hay Alt).
+  const onlyHint = hover ? tl('filterOnly.hint', { alt: mac ? '⌥' : 'Alt' }) : undefined;
   const search = useRef<HTMLInputElement>(null);
   const [adding, setAdding] = useState(false);
   const [addField, setAddField] = useState<FilterField | null>(null);
@@ -529,16 +541,18 @@ export default function IssueFilters({
     } else update({ rules: [...cur, rule] });
   };
 
-  /** Tilda o destilda un valor de la regla "<campo> is …" (la crea o la saca). */
-  const toggleValue = (field: FilterField, value: string) => {
+  /**
+   * Tilda o destilda un valor de la regla "<campo> is …" (la crea o la saca). Con `only` (Alt/Option) la regla
+   * queda con ese valor solo.
+   */
+  const toggleValue = (field: FilterField, value: string, only = false) => {
     const cur = latest.current.rules;
     const i = cur.findIndex((r) => r.field === field && r.op === 'is');
     if (i < 0) {
       update({ rules: [...cur, { field, op: 'is', values: [value] }] });
       return;
     }
-    const has = cur[i].values.includes(value);
-    const values = has ? cur[i].values.filter((v) => v !== value) : [...cur[i].values, value];
+    const values = pickFilterValue(cur[i].values, value, only);
     setRule(i, values.length ? { ...cur[i], values } : null);
   };
 
@@ -664,7 +678,7 @@ export default function IssueFilters({
         icon: o.icon,
         checked: Boolean(rule?.values.includes(o.value)),
         testId: `track-filter-value-${o.value}`,
-        onPick: () => toggleValue(field, o.value),
+        onPick: (opts) => toggleValue(field, o.value, opts?.only),
       }));
   };
 
@@ -712,6 +726,7 @@ export default function IssueFilters({
           onQuery={setValueQuery}
           placeholder={tf('searchPlaceholder')}
           inputTestId="track-filter-value-search"
+          hint={fieldKind(addField) === 'date' || fieldKind(addField) === 'age' ? undefined : onlyHint}
           onBack={() => {
             setAddField(null);
             setValueQuery('');
@@ -829,6 +844,7 @@ export default function IssueFilters({
                   query={chipQuery}
                   onQuery={setChipQuery}
                   placeholder={tf('searchPlaceholder')}
+                  hint={kind === 'age' || (kind === 'number' && (rule.op === 'gte' || rule.op === 'lte')) ? undefined : onlyHint}
                   items={optionsFor(rule.field)
                     .filter((o) => !chipQuery.trim() || matches(o.label, chipQuery))
                     .map((o) => {
@@ -838,14 +854,14 @@ export default function IssueFilters({
                         label: o.label,
                         icon: o.icon,
                         checked: rule.values.includes(o.value),
-                        onPick: () => {
+                        onPick: (opts) => {
                           const cur = latest.current.rules[index] ?? rule;
                           if (single) {
                             setRule(index, { ...cur, values: [o.value] });
                             setOpenChip(null);
                             return;
                           }
-                          const values = cur.values.includes(o.value) ? cur.values.filter((v) => v !== o.value) : [...cur.values, o.value];
+                          const values = pickFilterValue(cur.values, o.value, Boolean(opts?.only));
                           setRule(index, values.length ? { ...cur, values } : null);
                           if (!values.length) setOpenChip(null);
                         },

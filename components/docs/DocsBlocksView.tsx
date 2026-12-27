@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { DocsBlock, DocsDatabase } from '@/lib/docs-types';
 import { normalizeColWidths, TABLE_DEFAULT_COL_WIDTH } from '@/lib/docs-table-ops';
 import { tableBgColor } from '@/lib/docs-table-colors';
+import { normalizeMerges, spanGrid } from '@/lib/docs-table-merge';
 import { isRichTable } from '@/lib/docs-table-cells';
 import { normalizeDatabase } from '@/lib/docs-database';
 import { dbKey } from '@/lib/docs-db-compute';
@@ -241,7 +242,10 @@ export default function DocsBlocksView({
         return <DbReadOnly key={b.id} block={b} people={people} locale={locale} pageId={pageId} foreign={foreign} defaultView={dbDefaultView} />;
       case 'table': {
         // Anchos de columna puestos en el editor: la tabla mide lo que suman (si no entra, se desplaza adentro).
-        const tw = normalizeColWidths(b.col_widths, Math.max(1, ...(b.rows ?? []).map((row) => row.length)));
+        const tableCols = Math.max(1, ...(b.rows ?? []).map((row) => row.length));
+        const tw = normalizeColWidths(b.col_widths, tableCols);
+        // Celdas combinadas: el ancla con rowSpan/colSpan; las tapadas no se dibujan.
+        const spans = spanGrid(normalizeMerges(b.cell_merges, (b.rows ?? []).length, tableCols), (b.rows ?? []).length, tableCols);
         return (
           <div key={b.id} className="dbv-table">
             <table style={tw ? { width: tw.reduce((sum, w) => sum + (w || TABLE_DEFAULT_COL_WIDTH), 0), tableLayout: 'fixed' } : undefined}>
@@ -256,16 +260,19 @@ export default function DocsBlocksView({
                 {(b.rows ?? []).map((row, r) => (
                   <tr key={r}>
                     {row.map((cell, c) => {
+                      const sp = spans[r]?.[c];
+                      if (sp?.covered) return null;
                       // Celdas en HTML-lite (negrita, links): ya saneadas al guardar. Las planas van como texto.
                       const body = isRichTable(b) ? { dangerouslySetInnerHTML: rich(cell) } : { children: cell };
                       const color = tableBgColor(b.cell_bg?.[r]?.[c]);
                       const bg = color ? `${color}_bg` : undefined;
+                      const span = { rowSpan: sp && sp.rowSpan > 1 ? sp.rowSpan : undefined, colSpan: sp && sp.colSpan > 1 ? sp.colSpan : undefined };
                       return b.header_row && r === 0 ? (
-                        <th key={c} scope="col" data-color={bg} {...body} />
+                        <th key={c} scope="col" data-color={bg} {...span} {...body} />
                       ) : b.header_col && c === 0 ? (
-                        <th key={c} scope="row" data-color={bg} {...body} />
+                        <th key={c} scope="row" data-color={bg} {...span} {...body} />
                       ) : (
-                        <td key={c} data-color={bg} {...body} />
+                        <td key={c} data-color={bg} {...span} {...body} />
                       );
                     })}
                   </tr>
