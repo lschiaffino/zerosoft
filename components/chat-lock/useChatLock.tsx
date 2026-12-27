@@ -56,13 +56,21 @@ export function useChatLock(app: LockApp, opts: { onOpen?: () => void; onReset?:
         void (async () => {
           const s = (await refresh()) ?? state;
           if (s.hasPin) return resolve(await doLock(ids));
-          after.current = () => void doLock(ids).then(resolve);
+          // Poner el PIN abre la carpeta en el servidor (la cookie); acá solo se quería bloquear: se cierra de nuevo, y
+          // la fila "Chats bloqueados" pide el PIN como siempre.
+          after.current = () =>
+            void chatLockAction(app, { action: 'relock' })
+              .then(() => {
+                setState((cur) => ({ ...cur, unlocked: false }));
+                return doLock(ids);
+              })
+              .then(resolve);
           setDialog('set');
           // Si cierra el modal sin poner el PIN, no se bloquea nada.
           cancelRef.current = () => resolve(false);
         })();
       }),
-    [doLock, refresh, state],
+    [app, doLock, refresh, state],
   );
 
   const unlockChats = useCallback(

@@ -2365,6 +2365,8 @@ export default function InboxApp(props: {
           void reloadList();
         }}
       />
+      {/* El PIN de "Chats bloqueados" (ponerlo, abrir la carpeta, cambiarlo). */}
+      {chatLock.dialogs}
       <MoveDialog
         open={!!moveIds}
         folders={state.folders}
