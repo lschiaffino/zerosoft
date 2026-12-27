@@ -42,7 +42,8 @@ jobs:
       - run: npm run typecheck
         env:
           # tsc pasa el heap por defecto de Node con el tamaño actual del proyecto (el runner tiene 16 GB).
-          NODE_OPTIONS: --max-old-space-size=6144
+          # Con 6 GB ya se quedaba sin memoria en algunos PRs (exit 134), así que usa lo mismo que el build.
+          NODE_OPTIONS: --max-old-space-size=10240
       - run: npm run lint
       # El catálogo del MCP (lib/mcp/*.generated.ts) va commiteado: si una ruta de la API cambió y no se regeneró,
       # falla acá con qué correr (docs/mcp.md).
