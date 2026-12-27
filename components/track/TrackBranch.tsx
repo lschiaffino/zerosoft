@@ -12,6 +12,7 @@ import { useShellBranch } from '@/components/app/useShellBranch';
 import TrackIcon, { type TrackIconName } from './TrackIcon';
 import { StatusDot } from './glyphs';
 import { isTeamPath, personalViewHref, projectPath, teamPath } from '@/lib/track-routes';
+import { setCurrentTrackTeam } from '@/lib/track-current-team';
 import { setTopbarLabel } from '@/components/app/AppTopbar';
 import { TRACK_FAVORITES_SLOT } from '@/components/app/sidebar-nav';
 import { TRACK_ISSUES_CHANGED, TRACK_VIEWS_CHANGED } from './trackEvents';
@@ -250,6 +251,14 @@ export default function TrackBranch() {
   useEffect(() => {
     if (currentTeamName) setTopbarLabel(pathname, currentTeamName);
   }, [pathname, currentTeamName]);
+  // ⌘K ofrece lo del team abierto ("Borrados hace poco"). Sale de la lista que el servidor le dio a esta
+  // persona, así que un team que no ve nunca se publica.
+  const currentTeamId = currentTeam?.id ?? null;
+  const currentTeamHref = currentTeam ? teamPath(currentTeam) : null;
+  useEffect(() => {
+    setCurrentTrackTeam(currentTeamId && currentTeamName && currentTeamHref ? { id: currentTeamId, name: currentTeamName, href: currentTeamHref } : null);
+  }, [currentTeamId, currentTeamName, currentTeamHref]);
+  useEffect(() => () => setCurrentTrackTeam(null), []);
 
   if (!slot) return null;
   if (!projects) {
