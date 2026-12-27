@@ -117,6 +117,8 @@ test('las tarjetas de asociaciones del registro se leen en los cinco aspectos, c
   test.setTimeout(420_000);
   const tag = uid();
   const s = await seed(request, tag);
+  // Un segundo repuesto sin asociar: con todos asociados la tarjeta dice "Nothing left to link" y no muestra "+ Add".
+  await ok(request.post(`/api/crm/objects/${s.parts.id}/records`, { data: { name: `Tire ${tag}` } }), 201);
   for (const [entity, id] of [['record', s.wheel.id], ['lead', s.lead.id], ['ticket', s.ticket.id]] as const) {
     await ok(request.post(`/api/crm/records/${s.car.id}/links`, { data: { entity, entityId: id } }), 201);
   }
