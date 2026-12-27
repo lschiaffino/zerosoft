@@ -74,7 +74,8 @@ function openTag(lower: string, name: string, from: number): number {
   return -1;
 }
 
-function tagText(block: string, name: string): string {
+/** Contenido crudo (sin decodificar) de la primera `<name>…</name>`. */
+function tagInner(block: string, name: string): string {
   const lower = block.toLowerCase();
   const start = openTag(lower, name, 0);
   if (start < 0) return '';
@@ -82,7 +83,11 @@ function tagText(block: string, name: string): string {
   if (gt < 0 || lower[gt - 1] === '/') return '';
   const end = lower.indexOf(`</${name}>`, gt);
   if (end < 0) return '';
-  const inner = block.slice(gt + 1, end).trim();
+  return block.slice(gt + 1, end).trim();
+}
+
+function tagText(block: string, name: string): string {
+  const inner = tagInner(block, name);
   if (inner.startsWith('<![CDATA[') && inner.endsWith(']]>')) return inner.slice(9, -3).trim();
   return decodeEntities(inner).trim();
 }
@@ -118,6 +123,13 @@ function atomLink(block: string): string {
   return '';
 }
 
+/** En Atom el autor trae `<name>` (y `<uri>`, `<email>`) adentro: se toma el nombre. */
+function feedAuthor(block: string): string {
+  const raw = tagInner(block, 'author');
+  if (!raw.startsWith('<![CDATA[') && openTag(raw.toLowerCase(), 'name', 0) >= 0) return tagText(raw, 'name');
+  return tagText(block, 'author') || tagText(block, 'dc:creator');
+}
+
 /** Ítems de un feed RSS 2.0 o Atom (el orden del feed: suele ser el más nuevo primero). */
 export function parseFeed(xml: string): Array<Record<string, string>> {
   const lower = xml.toLowerCase();
@@ -133,7 +145,7 @@ export function parseFeed(xml: string): Array<Record<string, string>> {
       link,
       published: tagText(b, 'pubDate') || tagText(b, 'published') || tagText(b, 'updated') || tagText(b, 'dc:date'),
       summary: (tagText(b, 'description') || tagText(b, 'summary') || tagText(b, 'content')).slice(0, 5000),
-      author: tagText(b, 'author') || tagText(b, 'dc:creator'),
+      author: feedAuthor(b),
     };
   });
 }
