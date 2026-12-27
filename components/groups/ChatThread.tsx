@@ -3322,6 +3322,7 @@ export default function ChatThread(props: ThreadProps) {
           className={`gr-composer wa-composer${editing ? '' : ' has-mode'}${mode === 'note' ? ' is-note' : ''}`}
           data-voice-off
           data-tour="lines-composer"
+          data-testid="lines-composer"
         >
           {/* A dónde va lo que se escribe: al chat de WhatsApp o a una nota que solo ve el equipo. Dos solapas;
               las flechas (y Inicio/Fin) pasan de una a otra, como en cualquier lista de pestañas. */}

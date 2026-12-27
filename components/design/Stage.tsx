@@ -566,7 +566,7 @@ function TextEditor({ el, zoom, ed, onDone }: { el: TextEl; zoom: number; ed: Ed
     fontSize: el.size * zoom,
     fontWeight: el.weight,
     fontStyle: el.italic ? 'italic' : 'normal',
-    textDecoration: el.underline ? 'underline' : 'none',
+    textDecoration: [el.underline && 'underline', el.strike && 'line-through'].filter(Boolean).join(' ') || 'none',
     textTransform: el.uppercase ? 'uppercase' : 'none',
     lineHeight: el.lineHeight,
     letterSpacing: el.letterSpacing * zoom,

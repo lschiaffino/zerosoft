@@ -82,7 +82,8 @@
     "calls": "Calls",
     "fleet": "Fleet",
     "time": "Time",
-    "crew": "Crew"
+    "crew": "Crew",
+    "relay": "Relay"
   },
   "empty": "No ideas yet. Suggest the first one.",
   "emptySearch": "Nothing matches. Try other words or suggest the idea.",
@@ -164,7 +165,8 @@
       "calls": "Calls",
       "fleet": "Fleet",
       "time": "Time",
-      "crew": "Crew"
+      "crew": "Crew",
+      "relay": "Relay"
     },
     "unread": "{count, plural, one {# unread update} other {# unread updates}}",
     "searchPlaceholder": "Search ideas to vote",

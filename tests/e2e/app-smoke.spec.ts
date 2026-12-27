@@ -544,6 +544,15 @@ const APPS: AppCase[] = [
     remove: async (request, i) => void (await ok(request.delete(`/api/crew/tasks/${i.id}`))),
   },
   {
+    // Las API keys viven en una sola página (no hay detalle por key): el "detalle" es la lista.
+    app: 'Relay keys',
+    list: '/en/app/relay/keys',
+    create: async (request, name) => ({ id: (await ok<{ id: string }>(request.post('/api/keys', { data: { name, scopes: ['groups:write'] } }))).id, name }),
+    detail: () => '/en/app/relay/keys',
+    detailUrl: () => /\/app\/relay\/keys/,
+    remove: async (request, i) => void (await ok(request.delete(`/api/keys/${i.id}`))),
+  },
+  {
     app: 'Time projects',
     list: '/en/app/time/projects',
     create: async (request, name) => ({ id: (await ok<{ project: { id: string } }>(request.post('/api/time/projects', { data: { name } }))).project.id, name }),

@@ -43,7 +43,8 @@
       "calls": "Calls",
       "fleet": "Fleet",
       "time": "Time",
-      "crew": "Crew"
+      "crew": "Crew",
+      "relay": "Relay"
     },
     "messageLabel": "Mensaje",
     "placeholder": {

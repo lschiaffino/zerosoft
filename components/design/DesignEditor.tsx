@@ -512,6 +512,10 @@ export default function DesignEditor({ initial, canEditBrand, commentId }: { ini
         ed.selectAll();
       } else if (mod && k === 'c') {
         if (ed.copy()) e.preventDefault();
+      } else if (mod && e.shiftKey && k === 'x') {
+        e.preventDefault();
+        const on = !sel.filter((x) => x.type === 'text').every((x) => x.type === 'text' && x.strike);
+        ed.patchSelected((el) => (el.type === 'text' ? { strike: on } : null));
       } else if (mod && k === 'x') {
         if (sel.length) {
           e.preventDefault();

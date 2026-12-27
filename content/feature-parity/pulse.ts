@@ -35,7 +35,7 @@ const BASE_AREAS = new Set(['ingest', 'privacy', 'insights', 'people', 'flags', 
 
 const parity: ProductParity = {
   competitor: 'PostHog',
-  lastReviewed: '2026-12-24',
+  lastReviewed: '2026-12-27',
   percentHidden: {
     note: loc([
       'This comparison goes through the full PostHog docs, feature by feature, so it has many more rows than the other apps and its numbers are not comparable with their percentages. That is why there is no overall percentage here.',
@@ -180,9 +180,9 @@ const parity: ProductParity = {
     }),
     row('paths', 'insights', ['User paths', 'Caminos de usuarios', 'Caminhos de usuários'], 'partial', {
       detail: [
-        'Sankey diagram and tables, with page views or custom events, a start and an end, ids grouped in URLs, skipped steps and wildcard groups (up to 20 each). No regex cleaning rules, project-wide rules or people per step',
-        'Diagrama Sankey y tablas, con páginas vistas o eventos propios, inicio y final, ids juntados en las URLs, pasos salteados y grupos con comodín (hasta 20 de cada uno). Sin reglas de limpieza con regex, reglas para todo el proyecto ni personas por paso',
-        'Diagrama Sankey e tabelas, com visualizações de página ou eventos próprios, início e fim, ids agrupados nas URLs, etapas puladas e grupos com curinga (até 20 de cada). Sem regras de limpeza com regex, regras para todo o projeto nem pessoas por etapa',
+        'Sankey diagram and tables, with page views or custom events, a start and an end, ids grouped in URLs, skipped steps and wildcard groups (up to 20 each). The count of each step and each common path opens the people behind it. No regex cleaning rules or project-wide rules',
+        'Diagrama Sankey y tablas, con páginas vistas o eventos propios, inicio y final, ids juntados en las URLs, pasos salteados y grupos con comodín (hasta 20 de cada uno). La cantidad de cada paso y de cada camino común abre las personas detrás. Sin reglas de limpieza con regex ni reglas para todo el proyecto',
+        'Diagrama Sankey e tabelas, com visualizações de página ou eventos próprios, início e fim, ids agrupados nas URLs, etapas puladas e grupos com curinga (até 20 de cada). A quantidade de cada etapa e de cada caminho comum abre as pessoas por trás. Sem regras de limpeza com regex nem regras para todo o projeto',
       ],
     }),
     row('sql', 'insights', ['SQL queries', 'Consultas SQL', 'Consultas SQL'], 'partial', {

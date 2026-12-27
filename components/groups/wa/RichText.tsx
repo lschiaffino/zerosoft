@@ -84,8 +84,9 @@ function renderNodes(nodes: WaNode[], key = 'n', mentions?: MentionLabels, links
  * span: si cada negrita fuera un hijo del flex, se partiría en columnas.
  */
 function renderLine(line: string, key: string, mentions?: MentionLabels): ReactNode {
-  const quote = /^>\s?(.*)$/.exec(line);
-  if (quote) return <span key={key} className="wa-bq">{renderNodes(parseWa(quote[1]), key, mentions)}</span>;
+  // Como en WhatsApp, "> " empieza una cita (o un ">" solo, un renglón vacío de la cita): ">50" o ">=18" son texto.
+  const quote = /^>(?: (.*))?$/.exec(line);
+  if (quote) return <span key={key} className="wa-bq">{renderNodes(parseWa(quote[1] ?? ''), key, mentions)}</span>;
   const bullet = /^[-*•]\s+(.*)$/.exec(line);
   if (bullet) return <span key={key} className="wa-li"><span className="wa-li-mark" aria-hidden="true">•</span><span className="wa-li-body">{renderNodes(parseWa(bullet[1]), key, mentions)}</span></span>;
   const num = /^(\d{1,3})\.\s+(.*)$/.exec(line);

@@ -191,7 +191,8 @@ for (const l of git(['diff', '--cached', '--numstat', base]).split('\\n')) {
   const m = /^(\\d+|-)\\t(\\d+|-)\\t/.exec(l);
   if (m) { additions += m[1] === '-' ? 0 : Number(m[1]); deletions += m[2] === '-' ? 0 : Number(m[2]); }
 }
-let patch = git(['diff', '--cached', '--no-color', '--no-ext-diff', base]);
+// core.quotePath=false: "docs/año.md" sale tal cual en el diff, no entre comillas y escapada en octal (el visor y las notas usan esa ruta).
+let patch = git(['-c', 'core.quotePath=false', 'diff', '--cached', '--no-color', '--no-ext-diff', base]);
 const truncated = patch.length > MAX_PATCH;
 if (truncated) patch = patch.slice(0, MAX_PATCH);
 fs.writeFileSync(out, JSON.stringify({ files, skipped, patch, truncated, additions, deletions, filesChanged: files.length + skipped.length }));

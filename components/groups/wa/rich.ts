@@ -21,6 +21,19 @@ function escapeRe(s: string): string {
 /** Partes del texto (puro, para tests): texto suelto o un tramo con formato. */
 export type WaNode = string | { kind: Kind | 'pre'; children: WaNode[] };
 
+/**
+ * Dónde hay links en el texto ([inicio, fin)), sin el marcador o el signo pegado al final: adentro de un link no hay
+ * formato. Los ids de archivos y videos llevan "-" y "_" ("1Qx-_ab3_-Zt9"), y eso parecía cursiva y partía el link.
+ */
+function urlSpans(text: string): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  for (const m of text.matchAll(/\b(?:https?:\/\/|www\.)[^\s<>"']+/gi)) {
+    const url = m[0].replace(/[*_~`.,;:!?)\]]+$/, '');
+    out.push([m.index, m.index + url.length]);
+  }
+  return out;
+}
+
 export function parseWa(text: string, depth = 0): WaNode[] {
   if (!text) return [];
   // Bloques ```...``` primero (adentro no hay más formato).
@@ -38,13 +51,21 @@ export function parseWa(text: string, depth = 0): WaNode[] {
   }
   if (depth > 4) return [text];
   let best: { start: number; end: number; inner: string; kind: Kind } | null = null;
+  const urls = urlSpans(text);
+  const inUrl = (i: number) => urls.some(([s, e]) => i > s && i < e);
   for (const { ch, kind } of MARKS) {
     const c = escapeRe(ch);
     const re = new RegExp(`(^|[\\s([{"'¿¡.,;:!?\\-])${c}([^\\s${c}](?:[^${c}\\n]*?[^\\s${c}])?)${c}(?=$|[\\s)\\]}"'.,;:!?\\-])`, 'g');
-    const m = re.exec(text);
-    if (m) {
+    for (let m = re.exec(text); m; m = re.exec(text)) {
       const start = m.index + m[1].length;
-      if (!best || start < best.start) best = { start, end: start + m[2].length + 2, inner: m[2], kind };
+      const close = start + m[2].length + 1;
+      // Un marcador adentro de un link no cuenta: se sigue buscando desde el carácter siguiente.
+      if (inUrl(start) || inUrl(close)) {
+        re.lastIndex = m.index + 1;
+        continue;
+      }
+      if (!best || start < best.start) best = { start, end: close + 1, inner: m[2], kind };
+      break;
     }
   }
   if (!best) return [text];

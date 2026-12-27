@@ -221,7 +221,10 @@
     "drillSeries": "Ver as pessoas por trás de {name} em {date}",
     "drillTotal": "Ver as pessoas por trás de {name}",
     "drillNothing": "Nenhuma série tem eventos nesta data.",
-    "drillClose": "Fechar"
+    "drillClose": "Fechar",
+    "pathsDrillHint": "Escolha uma quantidade para ver as pessoas que fizeram essa etapa.",
+    "pathDrill": "Ver as pessoas que foram de {from} para {to} ({count, plural, one {# sessão} other {# sessões}})",
+    "topPathDrill": "Ver as pessoas que seguiram {path}"
   },
   "filters": {
     "filterN": "Filtro {n}",
@@ -572,7 +575,8 @@
     "pathAdd": "Adicionar",
     "pathRemove": "Remover {value}",
     "pathListFull": "Até 20.",
-    "drillEmpty": "Não há pessoas por trás deste ponto. Os eventos podem ter sido apagados."
+    "drillEmpty": "Não há pessoas por trás deste ponto. Os eventos podem ter sido apagados.",
+    "pathsDrillEmpty": "Ninguém fez esta etapa. Os eventos podem ter sido apagados."
   },
   "sql": {
     "title": "SQL",
@@ -756,7 +760,9 @@
     "flagOff": "Desativado",
     "flagDisabled": "Flag desligada",
     "flagVariant": "Variante {variant}",
-    "flagsFor": "Valores para o distinct_id {id}, com as propriedades e coortes de hoje."
+    "flagsFor": "Valores para o distinct_id {id}, com as propriedades e coortes de hoje.",
+    "fromPaths": "{count, plural, one {# pessoa que fez esta etapa do caminho} other {# pessoas que fizeram esta etapa do caminho}}, primeiro as que têm mais sessões.",
+    "fromPath": "{count, plural, one {# pessoa que seguiu este caminho} other {# pessoas que seguiram este caminho}}, primeiro as que têm mais sessões."
   },
   "cohorts": {
     "title": "Coortes",
