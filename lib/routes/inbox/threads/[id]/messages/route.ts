@@ -95,8 +95,10 @@ export async function POST(req: Request, ctx: Ctx) {
       if (uploads.length && (body.sendAt || body.replyTo || body.mentions?.length || body.linkPreview === false)) throw new InboxError('invalid_input', 400);
       // Copia oculta: solo en una respuesta de correo (con WhatsApp no va).
       if (body.bcc?.length && (body.replyTo || body.mentions?.length || body.linkPreview === false)) throw new InboxError('invalid_input', 400);
+      // Desde un alias: solo una respuesta de correo.
+      if (body.from && (body.replyTo || body.mentions?.length || body.linkPreview === false)) throw new InboxError('invalid_input', 400);
       if (body.sendAt)
-        return iJson({ scheduled: await createScheduled(owner, id, body.body, body.sendAt, new Date(), { ...(body.replyAll === false ? { replyAll: false } : {}), ...(body.bcc?.length ? { bcc: body.bcc } : {}) }) }, 201);
+        return iJson({ scheduled: await createScheduled(owner, id, body.body, body.sendAt, new Date(), { ...(body.replyAll === false ? { replyAll: false } : {}), ...(body.bcc?.length ? { bcc: body.bcc } : {}), ...(body.from ? { from: body.from } : {}) }) }, 201);
       const noPreview = body.linkPreview === false ? { linkPreview: false } : {};
       // Un correo que pide respuesta puede dejar un recordatorio (lib/inbox/auto-remind.ts): el campo avisa con Deshacer.
       let autoReminder: string | null = null;
@@ -107,6 +109,7 @@ export async function POST(req: Request, ctx: Ctx) {
           ...(typeof body.receipts === 'boolean' ? { receipts: body.receipts } : {}),
           ...(body.replyAll === false ? { replyAll: false } : {}),
           ...(body.bcc?.length ? { toBcc: body.bcc } : {}),
+          ...(body.from ? { from: body.from } : {}),
         }));
       const page = await listMessages(owner, id);
       return iJson({ messages: page.messages, more: page.more, cursor: page.cursor, ...(autoReminder ? { autoReminder } : {}) }, 201);

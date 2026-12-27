@@ -1,19 +1,24 @@
 {
   "subGrouping": "Subagrupar",
+  "boardRows": "Linhas",
+  "boardRowToggle": "Mostrar ou ocultar a linha {name}",
   "search": {
     "title": "Buscar",
     "label": "Buscar issues",
     "placeholder": "Busque issues por ID, título, descrição ou comentários…",
     "submit": "Buscar",
     "searching": "Buscando…",
-    "hint": "Digite o que você lembra e aperte Enter. A busca olha o ID, o título, a descrição e os comentários de todos os issues que você pode ver.",
+    "hint": "Digite o que você lembra e aperte Enter. Cada palavra precisa estar no issue, em qualquer ordem: no ID, no título, na descrição ou nos comentários. Acentos e maiúsculas não importam. Coloque uma frase entre aspas para buscá-la como está escrita.",
     "tooShort": "Digite pelo menos 2 caracteres.",
     "emptyTitle": "Nenhum issue corresponde a “{query}”",
-    "emptyBody": "Tente menos palavras ou outras. A busca encontra o texto exato, não palavras parecidas.",
+    "emptyBody": "Tente menos palavras ou outras. Cada palavra precisa estar no issue; uma palavra de 5 letras ou mais pode ter um erro de digitação.",
     "count": "{count, plural, one {# issue} other {# issues}}",
-    "countCapped": "Mostrando os {shown} atualizados mais recentemente de {total} issues. Acrescente uma palavra para refinar.",
+    "countCapped": "Mostrando os primeiros {shown} de {total} issues, com os que correspondem no título primeiro. Acrescente uma palavra para refinar.",
     "inDescription": "Descrição",
     "inComment": "Comentário",
-    "updated": "Atualizado {date}"
+    "updated": "Atualizado {date}",
+    "fuzzy": "Nenhum issue tem “{query}” como está escrito. Estes correspondem com um erro de digitação por palavra.",
+    "recent": "Vistos recentemente",
+    "recentClear": "Limpar"
   }
 }

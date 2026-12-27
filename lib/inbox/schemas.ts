@@ -53,6 +53,8 @@ const emailUploads = z
   .array(z.object({ url: z.string().min(1).max(2000), name: z.string().min(1).max(200), type: z.string().max(100).default('application/octet-stream') }))
   .max(10);
 
+/** Correo: desde qué dirección de la cuenta sale la respuesta (un alias "Enviar como"; lib/inbox/send-as.ts). */
+const replyFrom = z.string().trim().email().max(320).optional();
 /** Correo: direcciones de la respuesta que salen en Cco (moveToBcc). */
 const replyBccSend = z.array(z.string().trim().email().max(320)).max(20).optional();
 
@@ -67,6 +69,8 @@ export const sendSchema = z.object({
   replyAll: z.boolean().optional(),
   /** Correo: direcciones de la respuesta que salen en copia oculta (quien hizo una presentación; moveToBcc). */
   bcc: replyBccSend,
+  /** Correo: el alias "Enviar como" de la cuenta desde el que sale la respuesta (lib/inbox/send-as.ts). */
+  from: replyFrom,
   sendAt: iso.optional(),
   replyTo: id.optional(),
   /** Teléfonos mencionados, "<lid>@lid" (quien solo se ve por su lid) y "all" ("@all": todo el grupo; lib/wa-mention-all.ts). */
@@ -237,8 +241,8 @@ const replyBcc = z.array(z.string().trim().email().max(320)).max(20).optional();
 /** "Cancelar si responde": si la otra persona escribe antes, lo que falta no sale (sin el campo al editar, sigue como estaba). */
 const stopOnReply = z.boolean().optional();
 export const scheduledCreateSchema = z.union([
-  z.object({ threadId: id, sendAt: iso, parts, key: z.string().max(64).optional(), replyAll: scheduledReplyAll, bcc: replyBcc, stopOnReply }),
-  z.object({ threadId: id, body: z.string().min(1).max(LIMITS.message), sendAt: iso, replyAll: scheduledReplyAll, bcc: replyBcc, stopOnReply }),
+  z.object({ threadId: id, sendAt: iso, parts, key: z.string().max(64).optional(), replyAll: scheduledReplyAll, bcc: replyBcc, from: replyFrom, stopOnReply }),
+  z.object({ threadId: id, body: z.string().min(1).max(LIMITS.message), sendAt: iso, replyAll: scheduledReplyAll, bcc: replyBcc, from: replyFrom, stopOnReply }),
 ]);
 /** Sin replyAll ni bcc, lo que falta de la secuencia sigue con la elección que tenía. */
 export const scheduledReplaceSchema = z.object({ sendAt: iso, parts, replyAll: scheduledReplyAll, bcc: replyBcc, stopOnReply });

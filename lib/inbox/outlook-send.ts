@@ -154,6 +154,8 @@ async function sendOutlook(account: AccountRow, input: { to: string; cc?: string
  * quien escribió; si el último fui yo, a los mismos destinatarios (lib/inbox/reply-recipients.ts).
  */
 export async function sendOutlookReply(account: AccountRow, thread: ThreadRow, text: string, uploads: EmailUpload[] = [], opts: EmailSendOpts = {}): Promise<string> {
+  // Outlook sale siempre desde la dirección de la cuenta (los alias "Enviar como" son de Gmail; lib/inbox/send-as.ts).
+  if (opts.from && opts.from.trim().toLowerCase() !== account.address.trim().toLowerCase()) throw new InboxError('invalid_from', 400);
   const last = (await getDb()
     .prepare("SELECT from_me, sender_handle, subject, email_to, email_cc, external_id FROM inbox_messages WHERE thread_id = ? AND external_id IS NOT NULL AND external_id <> '' ORDER BY sent_at DESC LIMIT 1")
     .get(thread.id)) as { from_me: number; sender_handle: string; subject: string; email_to: string; email_cc: string; external_id: string } | undefined;

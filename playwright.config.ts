@@ -40,6 +40,8 @@ export default defineConfig({
   // qué test estaba corriendo.
   reporter: process.env.CI ? [['list'], ['json', { outputFile: `e2e-results/results-${process.env.E2E_SHARD ?? '0'}.json` }]] : 'list',
   workers: 1,
+  // Antes de los tests, con el servidor ya arriba: apaga lo que tapa clics entre specs (tests/e2e/global-setup.ts).
+  globalSetup: './tests/e2e/global-setup.ts',
   // Inestables en cuarentena (tests/e2e/quarantine.json): en CI corren en un job aparte que no bloquea.
   ...quarantineFilter(),
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure' },
@@ -180,6 +182,8 @@ export default defineConfig({
       FLEET_REALTIME: 'poll',
       // Crew: corredor de agentes falso (lib/crew/runner.ts): sin VM ni modelo, deja un cambio en README.md.
       CREW_RUNNER_FAKE: '1',
+      // Crew: la vista previa privada sale por otro host (lib/crew/preview-host.ts); *.localhost es loopback en Chromium.
+      CREW_PREVIEW_HOST: `crew-preview.localhost:${PORT}`,
       CALLS_AI_FAKE: '1',
       // Voice → Notion sin salir a internet (lib/voice-send.ts).
       VOICE_NOTION_FAKE: '1',

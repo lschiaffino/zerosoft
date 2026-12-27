@@ -176,8 +176,75 @@ export async function recordHydration(page: Page): Promise<void> {
       const frame = document.querySelector('.app-frame');
       if (frame) atError.push(`hijos de .app-frame al momento del error: ${Array.from(frame.children).slice(0, 12).map((el) => `${label(el)}[${keyed(el) ? 'H' : '-'}]`).join(' ')}`);
     }
+    // El fiber exacto donde React dejó de coincidir, en el momento (antes de que rehaga nada). En
+    // producción React no lo dice, pero lo guarda: createCapturedValueAtFiber hace
+    // CapturedStacks.set(error, { value, source: fiber, stack }) con el componentStack. Se mira ese
+    // WeakMap.set: del fiber sale la ruta del árbol del cliente (tipos y clases) y, del padre en el
+    // DOM, sus hijos del servidor con H (ya hidratado) o - (todavía no) (CI 2026-12-24, hiring-looks:
+    // body y head rehechos enteros sin ningún nodo de .app-frame hidratado, y no se sabía qué fiber).
+    type Fiber = { tag: number; type: unknown; key: string | null; stateNode: unknown; return: Fiber | null; child: Fiber | null; sibling: Fiber | null; pendingProps: Record<string, unknown> | null };
+    const atFiber: string[] = [];
+    const fiberLabel = (f: Fiber) => {
+      const t = f.type as { displayName?: string; name?: string; render?: { name?: string }; $$typeof?: symbol } | string | null;
+      const props = f.pendingProps ?? {};
+      if (typeof t === 'string') {
+        const cls = typeof props.className === 'string' ? props.className.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((c) => `.${c}`).join('') : '';
+        const tid = typeof props['data-testid'] === 'string' ? `[${props['data-testid']}]` : '';
+        return `${t}${cls}${tid}`;
+      }
+      const name = t ? (t.displayName ?? t.name ?? t.render?.name ?? (t.$$typeof ? String(t.$$typeof) : '')) : '';
+      const kind = f.tag === 6 ? `#text(${JSON.stringify(String(props ?? '').slice(0, 30))})` : f.tag === 13 ? 'Suspense' : f.tag === 3 ? 'Root' : '';
+      return kind || `${name || '?'}<${f.tag}>`;
+    };
+    const describeCaptured = (captured: { source?: Fiber | null; stack?: string }) => {
+      const at = Math.round(performance.now() - t0);
+      const fiber = captured.source ?? null;
+      atFiber.push(`fiber del desajuste @${at}ms, readyState ${document.readyState}`);
+      if (fiber) {
+        const chain: string[] = [];
+        for (let f: Fiber | null = fiber; f && chain.length < 40; f = f.return) chain.push(fiberLabel(f));
+        atFiber.push(`ruta en el cliente (del fiber hacia la raíz): ${chain.join(' < ')}`);
+        const props = fiber.pendingProps ?? {};
+        atFiber.push(
+          `el fiber: ${fiberLabel(fiber)} tag ${fiber.tag}, props ${Object.keys(props).slice(0, 12).join(',')}` +
+            (typeof props.children === 'string' ? `, texto ${JSON.stringify(props.children.slice(0, 60))}` : ''),
+        );
+        // El padre en el DOM: el host más cercano hacia arriba que ya tiene su nodo del servidor.
+        let host: Fiber | null = fiber.return;
+        while (host && !(host.stateNode instanceof Node)) host = host.return;
+        const parentNode = host?.stateNode as Node | undefined;
+        if (host && parentNode) {
+          const kids = Array.from(parentNode.childNodes)
+            .slice(0, 30)
+            .map((n) => `${nodeLabel(n)}[${keyed(n) ? 'H' : '-'}]`);
+          atFiber.push(`hijos en el DOM de ${fiberLabel(host)} (H ya hidratado): ${kids.join(' ')}`);
+          // Lo que el cliente ya puso bajo ese padre antes del fiber que falló.
+          const before: string[] = [];
+          const walk = (f: Fiber | null, depth: number) => {
+            for (let c = f; c && before.length < 30; c = c.sibling) {
+              before.push(`${'  '.repeat(depth)}${fiberLabel(c)}${c.stateNode instanceof Node ? `→${nodeLabel(c.stateNode)}` : ''}`);
+              if (typeof c.type !== 'string' && c.tag !== 6) walk(c.child, depth + 1);
+            }
+          };
+          walk(host.child, 0);
+          atFiber.push('árbol del cliente bajo ese padre (→ el nodo del servidor que tomó):', ...before);
+        }
+      }
+      if (captured.stack) atFiber.push(`componentStack: ${captured.stack.trim().split('\n').slice(0, 25).map((l) => l.trim()).join(' | ')}`);
+    };
+    const weakSet = WeakMap.prototype.set;
+    WeakMap.prototype.set = function (this: WeakMap<object, unknown>, k: object, v: unknown) {
+      try {
+        if (!atFiber.length && k instanceof Error && /#418|#419|Hydration failed/.test(k.message) && v && typeof v === 'object' && 'source' in v && 'stack' in v) {
+          describeCaptured(v as { source?: Fiber | null; stack?: string });
+        }
+      } catch {
+        // El instrumento nunca suma un error propio a la página.
+      }
+      return weakSet.call(this, k, v) as WeakMap<object, unknown>;
+    };
     w.__zsHydration = () => log;
-    w.__zsTimeline = () => [...atError, '--- cronología de tandas (- sacó, + puso) ---', ...timeline];
+    w.__zsTimeline = () => [...atFiber, ...atError, '--- cronología de tandas (- sacó, + puso) ---', ...timeline];
   });
 }
 

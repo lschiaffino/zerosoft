@@ -50,6 +50,8 @@ function parseProps(raw: string | null): PropertyFilter[] {
  * ?cursor=, ?limit= y ?offset= con { rows, total }. ?meta=0 deja afuera lo
  * que acompaña a la lista (importaciones, no leídos, archivados, líneas
  * caídas). Con If-None-Match y sin cambios responde 304.
+ * Cubrir una línea: ?number=<línea>&ofolder=<id> trae los chats de esa línea que su dueña puso en esa carpeta
+ * personal suya; 404 si quien pide no ve la línea o la carpeta no es de su dueña (lib/groups-cover.ts).
  */
 export async function GET(req: Request) {
   // Lo que tarda, en la sección Velocidad de status.zerosoft.ai (lib/speed/).
@@ -76,6 +78,16 @@ export async function GET(req: Request) {
     const tz = Number(p.get('tz'));
     const paged = p.has('cursor');
     const viewer = await sessionViewer(s);
+    // Cubrir una línea: ?number=<línea>&ofolder=<carpeta personal de su dueña>. Sin acceso a la línea, o si la
+    // carpeta no es de su dueña, 404 (lib/groups-cover.ts).
+    const ofolder = p.get('ofolder')?.slice(0, 100);
+    let ownerFolder: ChatQuery['ownerFolder'];
+    if (ofolder) {
+      const { ownerFolderScope } = await import('@/lib/groups-cover');
+      const scope = await ownerFolderScope(viewer, p.get('number')?.slice(0, 100) ?? '', ofolder);
+      if (!scope) return groupsError(404, 'not_found');
+      ownerFolder = scope;
+    }
     const withMeta = p.get('meta') !== '0';
     const { activeImports, kickImport } = await import('@/lib/groups-import');
     const { countUnreadChats, countArchivedChats, countHiddenChats, droppedNumbers, delayedNumbers } = await import('@/lib/groups');
@@ -96,7 +108,8 @@ export async function GET(req: Request) {
         teamId: p.get('team') || base.teamId,
         numberId: p.get('number') || base.numberId,
         lineGroupId: p.get('linegroup')?.slice(0, 100) || undefined,
-        folderId: p.get('folder') || base.folderId,
+        folderId: ownerFolder ? undefined : p.get('folder') || base.folderId,
+        ownerFolder,
         ownerId: p.get('owner') || base.ownerId,
         kind: kind ?? base.kind,
         hubspot: hubspot ?? panel?.hubspot ?? base.hubspot,

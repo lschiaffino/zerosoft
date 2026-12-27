@@ -20,6 +20,8 @@ export interface EmailSendOpts {
   replyAll?: boolean;
   /** Respuestas: direcciones de Para o Cc que salen en copia oculta (moveToBcc en lib/inbox/reply-recipients.ts). */
   toBcc?: string[];
+  /** Respuestas de Gmail: el alias "Enviar como" de la cuenta desde el que sale (sin el campo, la dirección de la cuenta; lib/inbox/send-as.ts). */
+  from?: string;
   /**
    * La respuesta automática de ausencia (lib/inbox/away.ts): sale con Auto-Submitted: auto-replied (RFC 3834, así
    * otra respuesta automática no contesta) y queda marcada en el hilo (`away` en el meta).

@@ -38,7 +38,9 @@
     "saving": "Saving…",
     "saveTooLong": "Not saved: a block is over 20,000 characters. Split it into smaller blocks.",
     "saveFailed": "Couldn't save your changes.",
+    "subpageBlock": "Subpage: {title}",
     "subpageFailed": "Couldn't create the subpage. Try again.",
+    "subpageMoveFailed": "Couldn't move the subpage. Try again.",
     "retrySave": "Retry",
     "saveConflict": "Not saved: someone else made newer changes.",
     "conflict": "Your changes could not be merged with someone else’s after several tries.",
@@ -78,6 +80,9 @@
       "addLink": "Add link",
       "removeLink": "Remove link",
       "color": "Text color"
+    },
+    "emojiPick": {
+      "title": "Emoji"
     },
     "blockMenu": {
       "turnInto": "Turn into",
@@ -386,8 +391,28 @@
       "colRight": "Column right",
       "deleteRow": "Delete row",
       "deleteColumn": "Delete column",
+      "moveRowUp": "Move row up",
+      "moveRowDown": "Move row down",
+      "moveColLeft": "Move column left",
+      "moveColRight": "Move column right",
+      "duplicateRow": "Duplicate row",
+      "duplicateColumn": "Duplicate column",
       "resizeColumn": "Resize column {col}",
-      "resizeHint": "Drag to resize. Double-click to fit the page again."
+      "resizeHint": "Drag to resize. Double-click to fit the page again.",
+      "dragHint": "Drag to move",
+      "bg": {
+        "cell": "Cell",
+        "row": "Row",
+        "col": "Column",
+        "none": "No background"
+      },
+      "format": "Text format"
+    },
+    "font": {
+      "title": "Font",
+      "default": "Default",
+      "serif": "Serif",
+      "mono": "Mono"
     }
   },
   "database": {
@@ -842,9 +867,23 @@
       "symbols": "Symbols",
       "nature": "Nature",
       "food": "Food",
+      "people": "People",
+      "travel": "Travel and places",
+      "activities": "Activities",
+      "flags": "Flags",
       "results": "Results"
     },
-    "upload": "Upload image"
+    "groups": "Emoji groups",
+    "upload": "Upload image",
+    "skinTone": "Skin tone",
+    "tones": {
+      "0": "Default",
+      "1": "Light",
+      "2": "Medium-light",
+      "3": "Medium",
+      "4": "Medium-dark",
+      "5": "Dark"
+    }
   },
   "share": {
     "title": "Share",
@@ -1115,7 +1154,33 @@
     "noPages": "No pages yet.",
     "hint": "Enter to open, Esc to close",
     "open": "Search",
-    "shortcut": "⌘P"
+    "shortcut": "⌘P",
+    "emptyFiltered": "No pages match your search with these filters.",
+    "filters": {
+      "title": "Search filters",
+      "sort": "Sort",
+      "sorts": {
+        "best": "Best match",
+        "edited": "Last edited, newest first",
+        "edited_asc": "Last edited, oldest first",
+        "created": "Created, newest first"
+      },
+      "edited": "Edited",
+      "days": {
+        "0": "Any time",
+        "1": "Last 24 hours",
+        "7": "Last 7 days",
+        "30": "Last 30 days",
+        "365": "Last year"
+      },
+      "in": "In",
+      "by": "By",
+      "anyone": "Anyone",
+      "anywhere": "Everywhere",
+      "noTeamspace": "Outside teamspaces",
+      "titles": "Titles only",
+      "clear": "Clear filters"
+    }
   },
   "notionImport": {
     "link": "Import",

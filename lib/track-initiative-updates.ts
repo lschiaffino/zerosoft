@@ -130,16 +130,19 @@ export async function createInitiativeUpdate(
   initiative: TrackInitiativeRow,
   userId: string,
   payload: { health: PlanHealth; body: string },
+  /** `now` se inyecta en los tests; en producción es el reloj. */
+  opts: { now?: Date } = {},
 ): Promise<InitiativeUpdate> {
   const db = getDb();
   const id = crypto.randomUUID();
-  const now = nowIso();
+  const at = opts.now ?? new Date();
+  const now = at.toISOString();
   await db
     .prepare('INSERT INTO track_initiative_updates (id, initiative_id, user_id, health, body, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .run(id, initiative.id, userId, payload.health, payload.body, now);
   await db.prepare('UPDATE track_initiatives SET updated_at = ? WHERE id = ?').run(now, initiative.id);
   // El próximo recordatorio cuenta desde este update.
-  await (await import('./track-initiatives')).scheduleInitiativeReminder(initiative.id, new Date());
+  await (await import('./track-initiatives')).scheduleInitiativeReminder(initiative.id, at);
   const name = await actorName(userId);
   for (const r of await recipients(initiative)) {
     if (r === userId) continue;

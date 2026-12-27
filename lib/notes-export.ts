@@ -13,6 +13,7 @@ import type { DocsBlock } from './docs-types';
 import { isFileBlockType } from './docs-files';
 import { databaseTable } from './docs-database';
 import type { NoteDetail } from './notes-types';
+import { htmlRows } from './docs-table-cells';
 
 function esc(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -96,7 +97,7 @@ export function blocksToEnml(blocks: DocsBlock[], media: (b: DocsBlock) => EnexR
         parts.push('<hr/>');
         break;
       case 'table': {
-        const rows = (b.rows ?? []).map((r) => `<tr>${r.map((c) => `<td>${inlineToEnml(c)}</td>`).join('')}</tr>`).join('');
+        const rows = htmlRows(b).map((r) => `<tr>${r.map((c) => `<td>${inlineToEnml(c)}</td>`).join('')}</tr>`).join('');
         parts.push(`<table>${rows}</table>`);
         break;
       }

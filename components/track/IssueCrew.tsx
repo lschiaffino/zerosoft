@@ -10,7 +10,12 @@ const POLL_MS = 5000;
 
 /** Link para empezar una tarea de Crew desde el issue (el diálogo de Crew viene lleno). */
 export function crewStartHref(identifier: string): string {
-  return `/app/crew?issue=${encodeURIComponent(identifier)}`;
+  return `/app/crew/tasks?issue=${encodeURIComponent(identifier)}`;
+}
+
+/** Link para abrir un workspace de Crew desde el issue: nombre y pedido para el agente salen de él. */
+export function crewWorkspaceHref(identifier: string): string {
+  return `/app/crew?new=1&issue=${encodeURIComponent(identifier)}`;
 }
 
 /**

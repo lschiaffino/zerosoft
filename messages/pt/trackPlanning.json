@@ -488,7 +488,11 @@
     "assignees": "Responsáveis",
     "unassigned": "Sem responsável",
     "unknownPerson": "Não está mais na equipe",
-    "personLoad": "{done} de {total} concluídos, {started} iniciados"
+    "personLoad": "{done} de {total} concluídos, {started} iniciados",
+    "panel": "Progresso do cycle",
+    "showPanel": "Mostrar o progresso do cycle",
+    "hidePanel": "Ocultar o progresso do cycle",
+    "panelMore": "Ver todo o progresso"
   },
   "insights": {
     "title": "Insights",

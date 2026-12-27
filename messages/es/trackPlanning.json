@@ -488,7 +488,11 @@
     "assignees": "Asignados",
     "unassigned": "Sin asignar",
     "unknownPerson": "Ya no está en el equipo",
-    "personLoad": "{done} de {total} hechos, {started} empezados"
+    "personLoad": "{done} de {total} hechos, {started} empezados",
+    "panel": "Avance del cycle",
+    "showPanel": "Mostrar el avance del cycle",
+    "hidePanel": "Ocultar el avance del cycle",
+    "panelMore": "Ver todo el avance"
   },
   "insights": {
     "title": "Insights",

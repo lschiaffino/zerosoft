@@ -6,6 +6,7 @@ import { validateIssueRefs } from '@/lib/track-bulk';
 import { trackEventAudience } from '@/lib/track-access';
 import { createIssue, getIssue, getProject, listIssues, canAccessTrackProject } from '@/lib/track-data';
 import { isFormTemplate } from '@/lib/track-forms';
+import { copySubIssues } from '@/lib/track-issue-copy';
 import { createTemplateSubIssues } from '@/lib/track-template-apply';
 import { getTemplate } from '@/lib/track-templates';
 import { issueCreateSchema } from '@/lib/track-schema';
@@ -71,14 +72,21 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     if (invalid) return trackError(400, invalid);
 
     // Plantilla del mismo team (no un formulario): sus sub-issues se crean con el issue.
-    const { templateId, ...payload } = parsed.data;
+    const { templateId, copySubIssuesOf, ...payload } = parsed.data;
     const template = templateId ? await getTemplate(templateId) : undefined;
     if (templateId && (!template || template.project_id !== project.id || isFormTemplate(template))) return trackError(400, 'invalid_template');
+
+    // "Make a copy…" con sub-issues: el original tiene que ser un issue que la persona ve.
+    const copyFrom = copySubIssuesOf ? await getIssue(copySubIssuesOf) : undefined;
+    if (copySubIssuesOf && (!copyFrom || !(await accessibleProject(copyFrom.project_id, user.team?.id ?? null, user.id)))) {
+      return trackError(400, 'invalid_copy_source');
+    }
 
     let issue = await createIssue(params.id, realUserId(user), payload, { source: 'app' });
     const subIssues = template
       ? await createTemplateSubIssues({ template, project, parent: issue, creatorId: realUserId(user), ownerId: user.id })
       : [];
+    if (copyFrom) subIssues.push(...(await copySubIssues({ sourceId: copyFrom.id, project, parent: issue, creatorId: realUserId(user), ownerId: user.id })));
     if (subIssues.length) issue = (await getIssue(issue.id)) ?? issue;
     after(async () => {
       for (const created of [issue, ...subIssues]) {

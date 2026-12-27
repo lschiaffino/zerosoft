@@ -1416,7 +1416,9 @@
     "title": "Agents: Fall back gracefully on the public page and API when the model fails",
     "description": "On the Chat channel a model failure falls back to the keyword bot (lib/agents-chat.ts), but on /a/<handle> the visitor sees the owner-facing error asking to load credits in the Vercel AI Gateway or choose a model in Instructions > Model (reproduced in the benchmark with ai_no_credits). Fin and Chatbase never show configuration errors to customers. First scope: map provider errors to a generic visitor message on the public page and API, offer handoff with an email field, record the error so the existing alerts notify the owner, and optionally retry with a fallback model.",
     "product": "agents",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-25-1653-agents-public-failure"
   },
   {
     "title": "Board: Generate a diagram from a text prompt with AI",
@@ -2474,7 +2476,9 @@
     "title": "Cal: Duplicate an event type with its schedule, questions and workflow steps",
     "description": "Calendly has Clone on every event type in the list (https://calendly.com/help/event-types-overview), which is how people create the 15, 30 and 60 minute variants. In components/calendar/EventTypesView.tsx an event type can be opened, renamed and deleted, but the only way to get a variant is to fill the editor again, including questions and locations. First scope: a Duplicate action that copies the rules, fields, locations, schedule and workflow steps with a new slug and a Copy suffix in the title, and opens the editor.",
     "product": "cal",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-26-1652-cal-duplicate-event-type"
   },
   {
     "title": "Cal: Add a custom confirmation message with links to the booking confirmation",
@@ -3480,7 +3484,9 @@
     "title": "Board: Lock elements so a template or frame cannot be moved by accident",
     "description": "Excalidraw has Lock (Cmd+Shift+L) for selected elements (https://github.com/excalidraw/excalidraw/releases). Board has locks only for private mode and read-only views (components/board/BoardEditor.tsx), and starter templates in lib/board-templates.ts are fully movable, so someone dragging a column header during a retro breaks the layout for everyone. First scope: surface the lock action in the context menu and shortcut sheet and lock the frames of the starter templates by default.",
     "product": "board",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-24-1711-board-template-locks"
   },
   {
     "title": "Board: Export a board or a selection as SVG with the scene embedded",
@@ -4377,19 +4383,25 @@
     "title": "Inbox: Show a Home with the three emails that need you most",
     "description": "Superhuman announced Mail Home in November 2026, a starting page with the three most urgent items and the promises you made and received (https://techcrunch.com/2026/11/19/superhuman-pushes-its-go-assistant-everywhere/). Our daily brief (lib/inbox/day-digest.ts) and the assistant 'what you are behind on' exist, but there is no landing view in components/inbox/InboxApp.tsx that ranks open threads. A small team owner who opens the inbox in the morning wants three things to do first, not a list of 80. First scope: a Home card above the list with the top three threads that wait on you, ranked by VIP, age and unanswered question, with Open and Done buttons.",
     "product": "inbox",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-24-1721-lines-inbox-first-up"
   },
   {
     "title": "Inbox: Detect promises made in email and remind you when they are due",
     "description": "Superhuman Mail Home highlights promises you made to others and promises others made to you (https://techcrunch.com/2026/11/19/superhuman-pushes-its-go-assistant-everywhere/). Inbox has follow-up reminders (lib/inbox/auto-remind.ts) but only for threads without a reply, and nothing reads the text for commitments such as 'I will send it Friday'. Small teams lose deals and customers on these forgotten promises. First scope: after sending, extract at most one dated promise with the existing AI helper in lib/inbox/ai.ts, show it as a chip on the thread, and offer a reminder on that date.",
     "product": "inbox",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-25-lines-inbox-promise-cue"
   },
   {
     "title": "Inbox: Expose Inbox threads and drafts in the public API v1",
     "description": "Superhuman Mail ships an MCP to search, draft, schedule, send and triage from Claude and ChatGPT (https://blog.superhuman.com/). Our public API in app/api/v1 covers CRM, Track, Docs and others, but has no inbox folder, so a script or an agent cannot read or triage threads. First scope: GET /api/v1/inbox/threads with view and query filters, GET a thread, and POST an action (done, snooze, archive), scoped to the API key's workspace and listed in openapi.json.",
     "product": "inbox",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-25-0935-inbox-api-v1"
   },
   {
     "title": "Inbox: Add a Sent view for emails and WhatsApp messages you wrote",
@@ -4403,6 +4415,147 @@
     "title": "Inbox: Choose which address an email reply is sent from",
     "description": "Superhuman can send from any alias connected to a Gmail account (https://help.superhuman.com/). Inbox replies always go from the connected account address (lib/inbox/gmail.ts, lib/inbox/outlook-send.ts), so a founder with hello@ and sales@ aliases answers from the wrong one. First scope: read the Gmail sendAs list when the account connects, store it, and add a From select in the email composer that defaults to the address the thread was sent to.",
     "product": "inbox",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-24-2300-inbox-reply-from-alias"
+  },
+  {
+    "title": "Link: Add language targeting to redirect rules next to country and device",
+    "description": "Dub targets visitors by country and device (https://dub.co/docs/concepts/links/geo-targeting) and teams that run one campaign in several languages ask for the same by browser language. Today a targeting rule matches only countries and devices (lib/link-targeting.ts) and the redirect never reads Accept-Language (app/r/[slug]/route.ts). A small team with an English and a Spanish landing page needs one short link, not two. First scope: add a languages list (two-letter codes) to each rule, match it against the first Accept-Language entry, show it in components/link/TargetingPanel.tsx and accept it in the API.",
+    "product": "link",
     "kind": "idea"
+  },
+  {
+    "title": "Link: Ship a command-line tool to create, list and update links",
+    "description": "Dub publishes a CLI for working with links from the terminal (https://dub.co/docs/sdks/overview). We have a public API and an MCP server (app/api/v1/links, lib/link-mcp.ts) but no command-line tool, and the parity table lists it as missing (content/feature-parity/link.ts, row cli). Developers on a small team want to shorten a URL from a deploy script or a CI job without writing HTTP calls. First scope: an npm package with login by API key, create, list and stats commands, JSON output with a flag, and a docs page.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Link: Publish a Raycast extension to shorten the copied URL",
+    "description": "Dub has a Raycast extension that creates and searches short links from the launcher (https://dub.co/docs/integrations/raycast). We have nothing for launchers, and the parity table marks it missing (content/feature-parity/link.ts, row raycast-extension). A founder who pastes links all day wants a hotkey that shortens the clipboard and copies the result. First scope: an extension with Create link (from clipboard, optional slug) and Search links, using an API key against app/api/v1/links.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Link: Give tags a color shown in the list, filters and the bulk bar",
+    "description": "Dub tags have a color you pick, so a campaign tag is recognizable at a glance in the list and the filter (https://dub.co/docs/api-reference/endpoint/create-a-tag). Our tags are plain strings stored as JSON on each link (lib/links.ts, parseTags) and every chip looks the same in components/link/TagsInput.tsx and the list filter. With a dozen tags, a team cannot tell launch from partner at a glance. First scope: a small workspace table of tag name to one of eight palette tokens, a color picker in the tag filter, and the color on chips in the list and the link detail in light and dark mode.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Link: Offer a lite affiliate program with a referral link per partner and a payout report",
+    "description": "Dub Partners gives each partner a tracked link, a dashboard and commission payouts (https://dub.co/partners). We already record clicks, leads and sales per link (lib/link-conversions.ts) but cannot say which person brought them or what we owe them. A small SaaS or shop that pays referrals by hand in a spreadsheet needs this more than a full partner portal. First scope: a partner list with one auto-created link each, a fixed percent commission per workspace, a per-partner earnings table computed from sales, and CSV export. Payouts stay manual in this first version.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Find text inside the open note with Cmd+F and next/previous",
+    "description": "Evernote's desktop and web editor has Find in note that highlights every match and steps through them (https://help.evernote.com/hc/en-us/articles/208313808-Evernote-keyboard-shortcuts). Notes has search across notes but no search inside the open note (components/notes/NoteEditorPane.tsx). On a long note a small team ends up scrolling to find one line. First scope: a find bar over the editor with a match count and Enter or Shift+Enter to move between matches.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Color-code tags and show the color in the list and sidebar",
+    "description": "Evernote lets you organize with tags and filter them in the Tags and Filters panel (https://evernote.com/en-us/whats-new). Our tags are plain text with rename and delete (app/api/notes/tags/route.ts) and no color, so every tag looks the same in the note list. A color per tag helps a small team spot status tags like #urgent at a glance. First scope: a color field on the tag, a picker in the tag menu and a dot next to the tag in the list and sidebar.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Merge two tags into one from the tag menu",
+    "description": "Evernote tag management allows renaming and reorganizing tags (https://evernote.com/en-us/whats-new). Notes can rename a tag, which is a merge only by accident when the target exists, and the flow does not say so (app/api/notes/tags/route.ts). Teams that imported from Evernote end up with near duplicates like #meeting and #meetings. First scope: a Merge into option in the tag menu with a confirmation that shows how many notes change.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Open several notes in tabs and switch between them",
+    "description": "Evernote v11 added tab-based navigation so you can keep several notes open at once (https://evernote.com/blog/115-improvements-since-v11). Notes shows one note at a time and has no open tabs (components/notes/NotesApp.tsx). Comparing or copying between two notes means going back and forth through the list. First scope: a tab strip above the editor for the notes you opened, with close buttons, Ctrl+W and the open set kept in local storage.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Show the matching passage in the list when the hit is inside the body",
+    "description": "Evernote search shows Smart Results with the matching part of each note (https://evernote.com/en-us/whats-new). Our list shows the first lines of a note as the preview (lib/notes-types.ts makeSnippet), so a note found by a word deep in the body shows text that does not mention it. First scope: when the query has free terms, build the preview from the first passage that contains a term, and keep the highlight on it.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Notes: Pick an emoji icon for a note and show it in the list",
+    "description": "Evernote and similar note apps let you give a note a visual marker so important pages are easy to find. Notes has covers for a note (components/notes/NoteEditorPane.tsx) but no emoji icon, so the list is a column of text titles. First scope: an icon picker next to the title, stored on the note, shown in the list, Cmd+K and the sidebar.",
+    "product": "notes",
+    "kind": "idea"
+  },
+  {
+    "title": "Lines: @ button to jump to unread mentions in a group",
+    "description": "WhatsApp shows an @ above the scroll-to-bottom button when a group has unread messages that mention you or reply to you, and each tap jumps to the next one (https://faq.whatsapp.com/). Lines and Inbox only showed the @ on the chat row, so finding the mention among 40 unread messages meant scrolling and reading. First scope: the @ with how many are left, oldest first, cleared when seen, at the end of the chat or after sending; the same in Inbox.",
+    "product": "groups",
+    "kind": "idea",
+    "parity": "wa-mention-jump",
+    "status": "done",
+    "changelog": "2026-12-26-0249-wa-mention-jump"
+  },
+  {
+    "title": "Lines: Product catalog to send in a chat, like WhatsApp Business",
+    "description": "WhatsApp Business lets a business keep a catalog of products (photo, price, description, link) and send one from the chat as a card (https://faq.whatsapp.com/ , \"About catalogs\"). Lines has quick replies with saved media, but a sales team that answers \"how much is X?\" all day has no list of products to pick from. First scope: a catalog in Lines settings (name, price, photo, description, link), a Catalog option in the attach menu of Lines and Inbox that sends the photo with the name, price and link as the caption, and the products searchable from /.",
+    "product": "groups",
+    "kind": "idea"
+  },
+  {
+    "title": "People: Add a training log with due and expiry dates",
+    "description": "BambooHR tracks trainings per employee, with categories, completion dates and a cost, and shows who is overdue (https://documentation.bamboohr.com/docs/training-tracking). People has no training records: nothing in lib/people*.ts or components/people stores them. A small team still needs to know who finished the safety or compliance course and when a certificate expires. First scope: a Training section on the profile with name, completed date, optional expiry date and a file link, plus a Reports list of expired and expiring-in-30-days items for HR.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "training-tracking"
+  },
+  {
+    "title": "People: Add a skip-level reviewer to review cycles",
+    "description": "BambooHR performance reviews can include the manager's manager as an extra reviewer (https://documentation.bamboohr.com/docs/performance-management). People review cycles in lib/people-perf.ts and components/people/Reviews.tsx support self, manager and peer reviews only. In a small team the founder often wants to read what the lead wrote about someone two levels down. First scope: a cycle option that adds the manager's manager as a read and comment reviewer, derived from manager_id, off by default.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "review-skip-level"
+  },
+  {
+    "title": "People: Send time off emails with dates and leave type",
+    "description": "BambooHR time off emails to approvers and requesters include the dates, the policy and the days requested (https://documentation.bamboohr.com/docs/time-off). People sends a fixed short text with no dates or type (lib/people-email.ts), so the approver has to open the app to decide. For a small team, approving from the inbox saves a daily detour. First scope: add start and end date, days and policy name to the approver email and the decision email, keeping the leave type private for requests that use a private type.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "pto-notifications"
+  },
+  {
+    "title": "People: Add favorites and folders to saved reports",
+    "description": "BambooHR lets you star reports and group them in folders so the ones used every month are one click away (https://documentation.bamboohr.com/docs/reports). People saves custom reports (components/people/CustomReports.tsx, app/api/people/custom-reports) as a flat list. Once a team has ten saved reports the list stops being scannable. First scope: a star toggle that pins reports to the top, and a plain folder name per report with a grouped list.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "report-organize"
+  },
+  {
+    "title": "People: Show who has not signed a document yet",
+    "description": "BambooHR e-signature has a status report with who signed, who is pending and reminders for the pending ones (https://documentation.bamboohr.com/docs/e-signatures). People has policy acknowledgements and employee documents (lib/people-docs.ts) but HR cannot see one list of what is still unsigned. For a small team this is the weekly chase before an audit or a new policy. First scope: a Pending list in Reports with person, document and days waiting, and a Remind button that sends the existing short email.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "document-status-report"
+  },
+  {
+    "title": "People: Add an as-of date to the headcount report",
+    "description": "BambooHR reports can be run as of a past date to see the org the way it was, for example at the end of the last quarter (https://documentation.bamboohr.com/docs/reports). peopleReport in lib/people.ts accepts an asOf argument but the Reports page always calls it with today, so HR cannot pick a date. Board updates and budget reviews ask for headcount at a given date. First scope: a date input on Reports that reloads headcount, by department, by location and by type for that date, using start and end dates.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "point-in-time-report"
+  },
+  {
+    "title": "People: Count time off balances in hours",
+    "description": "BambooHR policies can track time off in hours as well as days, and requests can be a few hours long (https://documentation.bamboohr.com/docs/time-off). People balances and requests are in days with morning or afternoon half days only (lib/people-timeoff.ts). Part-time staff and contractors often take two hours for an appointment. First scope: a per-policy unit setting of days or hours, with the hours per day taken from the settings, and request and balance screens that show hours.",
+    "product": "people",
+    "kind": "idea",
+    "parity": "half-days"
+  },
+  {
+    "title": "Track: Notify subscribers when an issue is no longer blocked",
+    "description": "Linear lists changes to blocking relationships among the status change notifications a subscriber gets (https://linear.app/docs/notifications). Track showed the blocking relation on the issue but told nobody when the blocker was closed. First scope: when an issue that blocks others moves to a completed or canceled status, notify the subscribers of each blocked issue that has no other open blocker, in the Priority tab of the Inbox and through email, push and Slack under the status changes preference; never name a blocker from a private team to someone who cannot see it. Later: notify when an issue is marked as blocked or blocking, and when the relation is removed.",
+    "product": "track",
+    "kind": "idea",
+    "parity": "unblocked-notices",
+    "status": "done",
+    "changelog": "2026-12-26-2038-track-unblocked-notice"
   }
 ]

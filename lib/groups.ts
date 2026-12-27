@@ -88,6 +88,7 @@ import { delayNotice, restartableProvider } from './wa-delivery-delay';
 import { MUTE_ALWAYS, parseMuteUntil } from './mute';
 import { pinActive } from './wa-pins';
 import { ackApplies } from './wa-ack';
+import { lastReactionField, nextLastReaction, type LastReactionDto } from './wa-reaction-preview';
 
 export { mediaKind, propertyText };
 
@@ -644,6 +645,8 @@ export interface ChatRow {
   unread_count: number;
   last_message_at: string | null;
   last_message_preview: string;
+  /** La última reacción del chat, para la fila de la lista (JSON de lib/wa-reaction-preview.ts). */
+  last_reaction?: string | null;
   awaiting_since: string | null;
   flagged_at: string | null;
   pinned_at?: string | null;
@@ -763,6 +766,8 @@ export interface ChatDto {
   /** Duración (segundos) si el último fue audio o nota de voz; tipo de media o "deleted". */
   lastDuration?: number | null;
   lastKind?: string | null;
+  /** Lo último del chat es una reacción: la fila la muestra en lugar del último mensaje, como WhatsApp. */
+  lastReaction?: LastReactionDto;
   /** Fragmento del mensaje que coincide con la búsqueda. */
   match?: string;
   /** Los mensajes del chat que coinciden con la búsqueda, del más nuevo al más viejo (hasta SEARCH_HITS_PER_CHAT). */
@@ -1007,6 +1012,11 @@ export interface ChatQuery {
   folderId?: string;
   /** Líneas de las que esta persona es dueña. */
   ownerId?: string;
+  /**
+   * Cubrir una línea: los chats de `numberId` que su dueña puso en esa carpeta personal suya. Lo arma solo
+   * ownerFolderScope (lib/groups-cover.ts), que antes mira que quien pide vea la línea; nunca sale directo del pedido.
+   */
+  ownerFolder?: { numberId: string; ownerId: string; folderId: string };
   limit?: number;
   offset?: number;
   /** Quién mira: acceso por etiqueta y teléfonos ocultos (lib/groups-access.ts). */
@@ -1218,6 +1228,11 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
       args.push(ws, me, ...scope.ids);
     }
   }
+  if (query.ownerFolder) {
+    // Solo los de esa línea: una carpeta de la dueña con chats de otras líneas no los trae.
+    where.push('c.number_id = ?', 'c.id IN (SELECT zof.chat_id FROM groups_chat_folders zof WHERE zof.user_id = ? AND zof.person_id = ? AND zof.folder_id = ?)');
+    args.push(query.ownerFolder.numberId, ws, query.ownerFolder.ownerId, query.ownerFolder.folderId);
+  }
   if (query.teamId) {
     where.push('c.assigned_team_id = ?');
     args.push(query.teamId);
@@ -1322,7 +1337,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
     const keyRef = rank ? 'sort_key' : key;
     const keyArgs = rank?.args ?? [];
     const cursor = decodeChatCursor(query.cursor);
-    const smallSet = Boolean(query.folderId && query.folderId !== 'none');
+    const smallSet = Boolean((query.folderId && query.folderId !== 'none') || query.ownerFolder);
     // Los fijados y la página van juntos (no dependen uno del otro): una ida y vuelta menos por cada lista.
     const pinnedRead = cursor || rank
       ? Promise.resolve([] as ListRow[])
@@ -1460,6 +1475,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
         lastSender: sender || null,
         lastDuration: Number(dur) || null,
         lastKind: lastKind || null,
+        ...lastReactionField(r.last_reaction, r.last_message_at, r.kind === 'group'),
         ...(presences.has(r.id) ? { presence: presences.get(r.id) } : {}),
         ...(match ? { match: matchExcerpt(match, q) } : {}),
         ...(matches.length ? { matches } : {}),
@@ -2303,14 +2319,23 @@ export async function insertMessage(m: InsertMessage): Promise<MessageRow | null
   return row ?? null;
 }
 
-/** Después de responder: el chat deja de esperar y los tickets abiertos toman su primera respuesta. */
-export async function markAnswered(chatId: string, at: string): Promise<void> {
-  await dbBatch(answeredStatements(chatId, at));
+/**
+ * Después de responder: el chat deja de esperar y los tickets abiertos toman su primera respuesta. `fromWebhook`: la
+ * respuesta llegó de WhatsApp con su hora (desde el teléfono o de alguien del equipo); si es más vieja que el mensaje
+ * del cliente que hace esperar al chat (un eco que llegó tarde), no responde a ese mensaje y el chat sigue esperando.
+ */
+export async function markAnswered(chatId: string, at: string, opts: { fromWebhook?: boolean } = {}): Promise<void> {
+  await dbBatch(answeredStatements(chatId, at, opts.fromWebhook));
 }
 
-function answeredStatements(chatId: string, at: string): BatchStatement[] {
+function answeredStatements(chatId: string, at: string, onlyIfAfterWait = false): BatchStatement[] {
   return [
-    { sql: 'UPDATE groups_chats SET awaiting_since = NULL, flagged_at = NULL, updated_at = ? WHERE id = ?', args: [at, chatId] },
+    onlyIfAfterWait
+      ? {
+          sql: 'UPDATE groups_chats SET awaiting_since = NULL, flagged_at = NULL, updated_at = ? WHERE id = ? AND (awaiting_since IS NULL OR awaiting_since <= ?)',
+          args: [at, chatId, at],
+        }
+      : { sql: 'UPDATE groups_chats SET awaiting_since = NULL, flagged_at = NULL, updated_at = ? WHERE id = ?', args: [at, chatId] },
     {
       sql: "UPDATE groups_tickets SET first_response_at = ?, updated_at = ? WHERE chat_id = ? AND first_response_at IS NULL AND status IN ('open', 'in_progress')",
       args: [at, at, chatId],
@@ -3065,7 +3090,8 @@ export async function reactToMessage(ws: string, actor: string, messageId: strin
   } catch (err) {
     throw new GroupsError(providerErrorCode(err), 502);
   }
-  await applyReaction(msg, { emoji: clean, by: actor, fromMe: true, at: new Date().toISOString() });
+  const at = new Date().toISOString();
+  if (await applyReaction(msg, { emoji: clean, by: actor, fromMe: true, at })) await recordLastReaction(msg, { emoji: clean, by: 'me', name: '', at });
   if (clean) await maybeTicketFromReaction(ws, msg, clean, actor);
   return toMessageDto((await getMessageRow(ws, messageId)) as MessageRow);
 }
@@ -3084,6 +3110,29 @@ export async function applyReaction(msg: MessageRow, r: Reaction): Promise<boole
   if (r.emoji) list.push(r);
   await getDb().prepare('UPDATE groups_messages SET reactions = ? WHERE id = ?').run(JSON.stringify(list.slice(-50)), msg.id);
   return true;
+}
+
+/**
+ * La reacción pasa a la fila de la lista si es lo último del chat (lib/wa-reaction-preview.ts). Compare-and-set
+ * sobre el valor leído: dos reacciones a la vez no se pisan (la que pierde no cambia nada). `by`: "me" para la
+ * línea (desde la app o el teléfono), si no el teléfono de quien reaccionó.
+ */
+async function recordLastReaction(msg: MessageRow, r: { emoji: string; by: string; name: string; at: string }): Promise<void> {
+  const db = getDb();
+  const chat = (await db.prepare('SELECT last_reaction, last_message_at FROM groups_chats WHERE id = ?').get(msg.chat_id)) as
+    | { last_reaction: string | null; last_message_at: string | null }
+    | undefined;
+  if (!chat) return;
+  // Sin texto: el tipo ("[image]" → image) o el nombre del documento, como la vista previa de la lista.
+  const p = msg.body.trim() ? '' : previewOfRow(msg);
+  const token = /^\[([a-zA-Z]+)\]$/.exec(p);
+  const next = nextLastReaction(
+    chat.last_reaction,
+    { ...r, target: { body: msg.deleted_at ? '' : msg.body.trim() || (token ? '' : p), kind: msg.deleted_at ? 'deleted' : (token?.[1] ?? ''), fromMe: msg.direction === 'out' } },
+    chat.last_message_at,
+  );
+  if (next === undefined) return;
+  await db.prepare('UPDATE groups_chats SET last_reaction = ? WHERE id = ? AND last_reaction IS ?').run(next, msg.chat_id, chat.last_reaction);
 }
 
 async function maybeTicketFromReaction(ws: string, msg: MessageRow, emoji: string, actor: string | null): Promise<void> {
@@ -3458,7 +3507,7 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
             // cuenta como respuesta (el chat deja de esperar y los tickets abiertos toman su primera respuesta), y no
             // abre tickets ni pasa por el modo "preguntas".
             internal = fromInternal;
-            if (internal) await markAnswered(chat.id, at);
+            if (internal) await markAnswered(chat.id, at, { fromWebhook: true });
             // Modo "preguntas": el chat espera recién cuando la AI dice que el mensaje pide respuesta (lib/groups-flag.ts).
             else if (st.flagMode === 'questions') {
               await getDb().prepare('UPDATE groups_chats SET awaiting_since = NULL WHERE id = ? AND awaiting_since = ?').run(chat.id, at);
@@ -3472,8 +3521,9 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
               await createTicket(ws, null, { chatId: chat.id, messageId: row.id, source: 'keyword' });
             }
           } else {
-            // Respondido desde el teléfono: el chat deja de esperar. Antes de responder, por lo mismo.
-            await markAnswered(chat.id, at);
+            // Respondido desde el teléfono (o desde otra app con el mismo número): el chat deja de esperar. Antes de
+            // responder, por lo mismo.
+            await markAnswered(chat.id, at, { fromWebhook: true });
           }
         })().catch(logAfterError);
         post.push(async () => {
@@ -3518,6 +3568,7 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
           res.ignored++;
           continue;
         }
+        await recordLastReaction(msg, { emoji: ev.emoji, by: ev.fromMe ? 'me' : ev.senderPhone || ev.senderName || '?', name: ev.fromMe ? '' : ev.senderName ?? '', at: ev.at || new Date().toISOString() });
         if (ev.emoji) await maybeTicketFromReaction(ws, msg, ev.emoji, null);
       } else if (ev.type === 'poll_vote') {
         // Un voto por persona (el último reemplaza al anterior); el de la línea, también el eco de uno mandado desde

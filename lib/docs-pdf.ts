@@ -5,6 +5,7 @@ import { databaseTable } from './docs-database';
 import { flattenContainers } from './docs-columns';
 import { decodeEntities, inlineHtmlToText } from './docs-markdown';
 import { jpegSize } from './pdf-lite';
+import { textRows } from './docs-table-cells';
 
 /**
  * Página de Docs → PDF generado en el servidor (sin navegador ni
@@ -86,7 +87,7 @@ export function needsUnicodeFont(title: string, blocks: DocsBlock[]): boolean {
   const texts: string[] = [title];
   for (const b of blocks) {
     texts.push(b.content ?? '', b.caption ?? '', b.name ?? '', b.link?.title ?? '');
-    for (const r of b.rows ?? []) texts.push(...r);
+    for (const r of b.type === 'table' ? textRows(b) : (b.rows ?? [])) texts.push(...r);
   }
   for (const raw of texts) {
     const text = raw.replace(/<[^>]*>/g, '');
@@ -627,7 +628,7 @@ export async function blocksToPdf(input: DocsBlock[], title: string, opts: DocsP
         let header: string[];
         let rows: string[][];
         if (b.type === 'table') {
-          const all = (b.rows ?? []).map((r) => r.map((c) => inlineHtmlToText(c ?? '')));
+          const all = textRows(b);
           header = all[0] ?? [];
           rows = all.slice(1);
         } else {

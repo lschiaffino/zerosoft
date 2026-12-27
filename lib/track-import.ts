@@ -64,6 +64,7 @@ import { linkImportedDocument } from './track-documents';
 import type { ImportPerson, LinearDocumentItem, LinearInitiativeItem, LinearAttachmentItem, LinearCycleItem, LinearLabelItem, LinearPlanDependencyItem, LinearPlanItem, LinearRelationItem, LinearTeamItem, LinearUserItem } from './track-linear-import';
 import { convertLinearFilter, linearLayout, linearOrdering, linearTypeCategory, linearViewFilters, type LinearViewItem, type LinearViewResolver } from './track-linear-views';
 import { createLabel } from './track-labels';
+import { nfc } from './track-search-text';
 import type { LinearTemplateItem } from './track-linear-templates';
 import { createTemplate, getTemplate, updateTemplate } from './track-templates';
 
@@ -209,7 +210,7 @@ export async function trackPreview(job: ImportJob, items: StagedItem[]): Promise
     for (let i = 0; i < alreadyIds.length; i += 400) {
       const chunk = alreadyIds.slice(i, i + 400);
       const rows = (await getDb()
-        .prepare(`SELECT id, updated_at FROM track_issues WHERE id IN (${chunk.map(() => '?').join(',')})`)
+        .prepare(`SELECT id, updated_at FROM track_issues_live WHERE id IN (${chunk.map(() => '?').join(',')})`)
         .all(...chunk)) as Array<{ id: string; updated_at: string }>;
       for (const r of rows) updatedAt.set(r.id, r.updated_at);
     }
@@ -783,7 +784,7 @@ async function insertComment(ctx: WriteCtx, issueId: string, raw: NormalizedComm
   const c = { ...raw, body: await rehostUploads(ctx, raw.body) };
   const author = matchMember(ctx.members, { email: c.authorEmail, name: c.authorName });
   const original = (c.authorName || c.authorEmail || '').trim();
-  const body = (author || !original ? c.body : `**${original}**\n\n${c.body}`).slice(0, 5000);
+  const body = nfc((author || !original ? c.body : `**${original}**\n\n${c.body}`).slice(0, 5000));
   const db = getDb();
   const existing = await getExternalId(ctx.ws, ctx.src, 'comment', ext);
   if (existing) {
@@ -811,7 +812,7 @@ async function existingIssue(ctx: WriteCtx, extId: string, sourceId?: string | n
   for (const [kind, ext] of [['issue_uuid', sourceId], ['issue', extId]] as const) {
     if (!ext) continue;
     const mapped = await getExternalId(ctx.ws, ctx.src, kind, ext);
-    if (mapped && (await db.prepare('SELECT id FROM track_issues WHERE id = ?').get(mapped))) return mapped;
+    if (mapped && (await db.prepare('SELECT id FROM track_issues_live WHERE id = ?').get(mapped))) return mapped;
   }
   return null;
 }
@@ -881,7 +882,7 @@ async function upsertIssue(ctx: WriteCtx, issue: NormalizedIssue): Promise<void>
   if (existing) {
     // Mismo issue con otro identificador (cambió de team en la fuente): se recuerdan los dos.
     await setExternalId(ctx.ws, ctx.src, 'issue', issue.extId, existing);
-    const row = (await db.prepare('SELECT project_id, updated_at FROM track_issues WHERE id = ?').get(existing)) as { project_id: string; updated_at: string };
+    const row = (await db.prepare('SELECT project_id, updated_at FROM track_issues_live WHERE id = ?').get(existing)) as { project_id: string; updated_at: string };
     if (issue.updatedAt && issue.updatedAt > row.updated_at) {
       const f = await issueFields(ctx, issue, row.project_id);
       await db
@@ -891,8 +892,8 @@ async function upsertIssue(ctx: WriteCtx, issue: NormalizedIssue): Promise<void>
            WHERE id = ?`,
         )
         .run(
-          issue.title,
-          f.description,
+          nfc(issue.title),
+          nfc(f.description),
           f.statusId,
           issue.priority,
           f.assignee?.id ?? null,
@@ -942,8 +943,8 @@ async function upsertIssue(ctx: WriteCtx, issue: NormalizedIssue): Promise<void>
           id,
           projectId,
           identifier,
-          issue.title,
-          f.description,
+          nfc(issue.title),
+          nfc(f.description),
           f.statusId,
           issue.priority,
           f.assignee?.id ?? null,

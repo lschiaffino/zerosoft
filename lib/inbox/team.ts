@@ -104,6 +104,14 @@ export interface SharedItem {
   sharedAt: string;
   comments: number;
   lastCommentAt: string | null;
+  /**
+   * Cómo lo tiene organizado la dueña, solo de este hilo: si lo tiene fijado y en qué carpetas suyas lo puso a mano.
+   * De sus otras carpetas, de sus otros hilos y de sus notas no sale nada.
+   */
+  ownerPinned: boolean;
+  ownerFolders: string[];
+  /** El orden propio de quien mira: si se la fijó para sí (inbox_thread_shares.pinned_at). No toca nada de la dueña. */
+  myPinned: boolean;
 }
 
 export interface SharedMessage {
@@ -485,19 +493,31 @@ export async function deleteComment(viewer: string, commentId: string): Promise<
     .run(c.thread_id, c.id);
 }
 
+function folderNames(raw: string | null): string[] {
+  try {
+    const v = JSON.parse(raw ?? '[]') as unknown;
+    return Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x !== ''))].sort((a, b) => a.localeCompare(b)).slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Los hilos que compartieron con `viewer` y siguen valiendo, el de actividad más nueva primero. */
 export async function sharedWithMe(viewer: string): Promise<SharedItem[]> {
   const cache: PeopleCache = new Map();
   const rows = (await getDb()
     .prepare(
       `SELECT s.thread_id, s.user_id, s.owner_id, s.workspace_id, s.created_at, t.title, t.channel, t.kind, t.handle, t.preview, t.last_message_at,
+              t.pinned_at, s.pinned_at AS my_pinned_at,
+              (SELECT json_group_array(f.name) FROM inbox_thread_folders tf JOIN inbox_folders f ON f.id = tf.folder_id AND f.owner_id = s.owner_id
+                WHERE tf.thread_id = s.thread_id) AS owner_folders,
               (SELECT COUNT(*) FROM inbox_thread_comments c WHERE c.thread_id = s.thread_id) AS n_comments,
               (SELECT MAX(created_at) FROM inbox_thread_comments c WHERE c.thread_id = s.thread_id) AS last_comment_at
          FROM inbox_thread_shares s JOIN inbox_threads t ON t.id = s.thread_id AND t.owner_id = s.owner_id
         WHERE s.user_id = ?
         ORDER BY s.created_at DESC LIMIT 500`,
     )
-    .all(viewer)) as Array<ShareRow & { title: string; channel: string; kind: string; handle: string; preview: string; last_message_at: string | null; n_comments: number; last_comment_at: string | null }>;
+    .all(viewer)) as Array<ShareRow & { title: string; channel: string; kind: string; handle: string; preview: string; last_message_at: string | null; n_comments: number; last_comment_at: string | null; pinned_at: string | null; my_pinned_at: string | null; owner_folders: string | null }>;
   const owners = new Map<string, TeamPerson>();
   const out: SharedItem[] = [];
   for (const r of rows) {
@@ -519,10 +539,46 @@ export async function sharedWithMe(viewer: string): Promise<SharedItem[]> {
       sharedAt: r.created_at,
       comments: Number(r.n_comments) || 0,
       lastCommentAt: r.last_comment_at,
+      ownerPinned: Boolean(r.pinned_at),
+      ownerFolders: folderNames(r.owner_folders),
+      myPinned: Boolean(r.my_pinned_at),
     });
   }
   const at = (x: SharedItem) => [x.lastCommentAt ?? '', x.lastMessageAt ?? '', x.sharedAt].sort().pop() ?? '';
   return out.sort((a, b) => at(b).localeCompare(at(a)) || a.threadId.localeCompare(b.threadId));
+}
+
+/**
+ * El orden propio: `viewer` fija o suelta para sí una conversación que le compartieron. Escribe solo su fila de
+ * inbox_thread_shares; el fijado de la dueña (inbox_threads.pinned_at) no se toca. 404 si no la tiene compartida hoy.
+ */
+export async function pinSharedForMe(viewer: string, threadId: string, pinned: boolean): Promise<void> {
+  const a = await access(viewer, threadId, new Map());
+  if (a.role !== 'shared') throw new InboxError('not_found', 404);
+  await getDb()
+    .prepare('UPDATE inbox_thread_shares SET pinned_at = ? WHERE thread_id = ? AND user_id = ?')
+    .run(pinned ? new Date().toISOString() : null, threadId, viewer);
+}
+
+/**
+ * "Mi copia": deja el orden propio de `viewer` igual a como lo tiene hoy cada dueña (lo que ella tiene fijado queda
+ * fijado para `viewer`, lo demás suelto). Solo las conversaciones que le comparten hoy y solo sus filas de
+ * inbox_thread_shares. Devuelve cuántas quedaron fijadas. Después cambia lo que quiera con pinSharedForMe.
+ */
+export async function copyOwnerOrder(viewer: string): Promise<number> {
+  const items = await sharedWithMe(viewer);
+  const db = getDb();
+  const now = new Date().toISOString();
+  let pinned = 0;
+  for (const x of items) {
+    if (x.ownerPinned === x.myPinned) {
+      if (x.myPinned) pinned += 1;
+      continue;
+    }
+    await db.prepare('UPDATE inbox_thread_shares SET pinned_at = ? WHERE thread_id = ? AND user_id = ?').run(x.ownerPinned ? now : null, x.threadId, viewer);
+    if (x.ownerPinned) pinned += 1;
+  }
+  return pinned;
 }
 
 /** Solo los campos de presentación del archivo (nada de referencias internas del mensaje). */

@@ -197,10 +197,10 @@ export function Field({ label, htmlFor, children, hint }: { label: string; htmlF
 }
 
 /** Un dato de la ficha: etiqueta y valor (o "Solo HR" si quien mira no lo ve). */
-export function Fact({ label, value, hidden }: { label: string; value: ReactNode; hidden?: boolean }) {
+export function Fact({ label, value, hidden, testId }: { label: string; value: ReactNode; hidden?: boolean; testId?: string }) {
   const t = useTranslations('people.profile');
   return (
-    <div className="ppl-fact">
+    <div className="ppl-fact" data-testid={testId}>
       <dt>{label}</dt>
       <dd>{hidden ? <span className="ppl-muted">{t('restricted')}</span> : value || <span className="ppl-muted">{t('notSet')}</span>}</dd>
     </div>

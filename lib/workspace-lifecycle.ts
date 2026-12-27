@@ -51,11 +51,13 @@ const STEPS: Step[] = [
     },
   },
   {
-    // Crew: las tareas son de la persona (con su token de GitHub): se van con ella y sus VMs se detienen.
+    // Crew: las tareas y los workspaces son de la persona (con su token de GitHub): se van con ella y sus VMs también.
     name: 'crew',
     run: async (e) => {
       const { removePersonTasks } = await import('./crew/core');
       await removePersonTasks(e.ownerId, e.userId);
+      const { removePersonWorkspaces } = await import('./crew/workspaces');
+      await removePersonWorkspaces(e.ownerId, e.userId);
     },
   },
   {

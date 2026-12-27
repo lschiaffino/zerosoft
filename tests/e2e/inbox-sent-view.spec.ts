@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Inbox, la vista Enviados (como Enviados de Superhuman y Gmail): /app/inbox/v/sent lista los hilos donde escribiste,
@@ -74,7 +75,7 @@ test('sent view: threads you wrote in, newest first, also done, awaiting reply t
 
   // En los cinco aspectos, claro y oscuro, a 1280 y a 390.
   for (const look of LOOKS) {
-    expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+    await switchLook(page, look, request);
     for (const width of [1280, 390]) {
       for (const theme of ['light', 'dark'] as const) {
         await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);

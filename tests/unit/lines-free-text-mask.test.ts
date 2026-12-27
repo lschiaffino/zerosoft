@@ -282,8 +282,9 @@ describe('Lines: el mismo chat en varias líneas', () => {
     const masked = lineRefs(sibs, { mask: true });
     expect(masked.map((l) => l.chatId)).toEqual(['c1', 'c2']);
     expect(JSON.stringify(masked)).not.toMatch(/555010(4477|9999)/);
-    expect(lineRefs(sibs, { mask: false })[0].name).toBe('+15550104477');
-    expect(lineRefs(sibs)[0].name).toBe('+15550104477');
+    // Sin máscara, como en el selector de la bandeja (lib/line-label.ts): el teléfono con formato.
+    expect(lineRefs(sibs, { mask: false })[0].name).toBe('+1 555 010 4477');
+    expect(lineRefs(sibs)[0].name).toBe('+1 555 010 4477');
   });
 });
 

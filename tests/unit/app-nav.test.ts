@@ -142,6 +142,26 @@ describe('sidebar de la app', () => {
     for (const p of SWITCHER_PRODUCTS) expect(p.href, p.key).not.toBe('/app');
   });
 
+  it('Track: las listas del workspace no se marcan cuando la query las filtra por un team', () => {
+    const active = (pathname: string, search?: string) =>
+      buildNav('track', pathname, labels, { search })
+        .flatMap((g) => g.items)
+        .filter((i) => i.active)
+        .map((i) => i.href);
+    expect(active('/app/track/cycles')).toEqual(['/app/track/cycles']);
+    expect(active('/app/track/cycles', '')).toEqual(['/app/track/cycles']);
+    // "Cycles" de un team lo marca su rama (TrackBranch): acá no queda ninguno marcado.
+    expect(active('/app/track/cycles', 'team=ENG')).toEqual([]);
+    expect(active('/app/track/cycles', 'view=list&team=ENG')).toEqual([]);
+    // Otra query no cambia nada, ni un team vacío.
+    expect(active('/app/track/cycles', 'view=list')).toEqual(['/app/track/cycles']);
+    expect(active('/app/track/cycles', 'team=')).toEqual(['/app/track/cycles']);
+    expect(active('/app/track/projects')).toEqual(['/app/track/projects']);
+    expect(active('/app/track/projects', 'team=abc')).toEqual([]);
+    // Dentro de un project sigue marcado Projects, con o sin query.
+    expect(active('/app/track/projects/p1', 'team=abc')).toEqual(['/app/track/projects']);
+  });
+
   it('Ajustes globales están en el pie, no dentro de un producto', () => {
     for (const product of PRODUCTS) {
       const hrefs = buildNav(product, '/app/settings', labels).flatMap((g) => g.items.map((i) => i.href));
@@ -251,7 +271,8 @@ describe('base compartida del rediseño', () => {
     // Excepciones con significado propio: el bloque sugerido de Docs (como una barra de cambios)
     // y las citas de WhatsApp en Groups, que copian a WhatsApp.
     // Las citas (blockquote) llevan su filete neutro, y los triángulos CSS usan border-left.
-    const allowed = ['docs-block-outer.is-suggested-block', 'docs-diff-block', 'docs-comment-quote', 'gr-quote', 'wa-bq', 'bp-vote-caret', 'blockquote', 'talk-unfurl', 'track-toggle'];
+    // La línea de destino al arrastrar una columna de una tabla de Docs dura lo que dura el arrastre.
+    const allowed = ['docs-block-outer.is-suggested-block', 'docs-diff-block', 'docs-comment-quote', 'gr-quote', 'wa-bq', 'bp-vote-caret', 'blockquote', 'talk-unfurl', 'track-toggle', 'docs-table .drop-left'];
     const offenders: string[] = [];
     for (const f of readdirSync(dir).filter((n) => n.endsWith('.css'))) {
       readFileSync(join(dir, f), 'utf8').split('\n').forEach((line, i, all) => {

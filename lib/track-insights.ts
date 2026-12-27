@@ -78,7 +78,7 @@ export async function loadInsightIssues(scope: WorkspaceScope, filters: InsightF
             AND json_extract(a.meta, '$.toCategory') = 'in_progress') AS started_at,
          (SELECT MAX(a.created_at) FROM track_issue_activities a WHERE a.issue_id = i.id AND a.type = 'closed'
             AND json_extract(a.meta, '$.category') = 'done') AS completed_at
-       FROM track_issues i
+       FROM track_issues_live i
        JOIN track_projects p ON p.id = i.project_id
        LEFT JOIN track_statuses s ON s.id = i.status_id
        LEFT JOIN users u ON u.id = i.assignee_id

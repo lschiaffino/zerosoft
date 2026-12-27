@@ -6,6 +6,7 @@ import { DOCS_COLOR_NAMES, type DocsBlock, type DocsBlockColor, type DocsBlockTy
 import type { PageLinkCandidate } from '@/lib/docs-page-links';
 import DocsGlyph, { type DocsGlyphName } from './DocsGlyphs';
 import DocsPageIcon from './DocsPageIcon';
+import { turnIntoShortcut } from '@/lib/docs-shortcuts';
 
 export interface BlockMenuCommand {
   key: string;
@@ -199,6 +200,7 @@ const DocsBlockMenu = forwardRef<
                       <DocsGlyph name={p.commandIcon(cmd.type)} size={14} />
                     </span>
                     <span className="docs-command-label">{t(`editor.commands.${cmd.key}`)}</span>
+                    {turnIntoShortcut(cmd.key, MAC) && <span className="docs-bmenu-kbd">{turnIntoShortcut(cmd.key, MAC)}</span>}
                   </button>
                 ))}
               </div>

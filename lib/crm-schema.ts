@@ -432,6 +432,9 @@ export const meetingBulkSchema = z.discriminatedUnion('action', [
   }),
 ]);
 
+/** Llamadas en masa (CRM › Llamadas): las mismas acciones que Reuniones. El resultado es texto (los del workspace son libres). */
+export const callBulkSchema = meetingBulkSchema;
+
 // ---------- Lists ----------
 
 /** Regla del filtro avanzado (lib/crm.ts FilterRule): campo, operador y valores. */
@@ -839,13 +842,16 @@ export const importActivityRowSchema = z.object({
   outcome: z.string().trim().max(80).optional(),
   duration: z.string().trim().max(80).optional(),
   ownerEmail: shortText.optional(),
-  contactRecordId: z.string().trim().max(64).optional(),
-  contactEmail: shortText.optional(),
-  companyRecordId: z.string().trim().max(64).optional(),
-  companyName: shortText.optional(),
-  companyDomain: shortText.optional(),
-  dealRecordId: z.string().trim().max(64).optional(),
-  dealName: shortText.optional(),
+  /** Uno o varios, separados por ";", "," o espacios. */
+  contactRecordId: z.string().trim().max(2000).optional(),
+  contactEmail: z.string().trim().max(5000).optional(),
+  /** Uno o varios, separados por ";", "," o espacios. */
+  companyRecordId: z.string().trim().max(2000).optional(),
+  companyName: z.string().trim().max(5000).optional(),
+  companyDomain: z.string().trim().max(5000).optional(),
+  /** Uno o varios, separados por ";", "," o espacios. */
+  dealRecordId: z.string().trim().max(2000).optional(),
+  dealName: z.string().trim().max(5000).optional(),
 });
 
 export const importPresetCreateSchema = z.object({
@@ -899,8 +905,23 @@ export const visibilitySchema = z
     /** Qué editan y qué borran los members (lib/crm-record-access.ts); nunca más que lo que ven. */
     edit: z.enum(['all', 'team', 'mine', 'none']).optional(),
     delete: z.enum(['all', 'team', 'mine', 'none']).optional(),
+    /**
+     * Nivel propio de edición y borrado de un objeto, como los permisos por objeto de HubSpot
+     * (lib/crm-record-access.ts): null = volver al de todos; lo que no viene queda como estaba.
+     */
+    objects: z
+      .partialRecord(
+        z.enum(['contact', 'company', 'deal', 'lead', 'ticket']),
+        z.object({
+          edit: z.enum(['all', 'team', 'mine', 'none']).nullable().optional(),
+          delete: z.enum(['all', 'team', 'mine', 'none']).nullable().optional(),
+        }),
+      )
+      .optional(),
   })
-  .refine((v) => v.visibility !== undefined || v.edit !== undefined || v.delete !== undefined, { message: 'empty' });
+  .refine((v) => v.visibility !== undefined || v.edit !== undefined || v.delete !== undefined || (v.objects && Object.keys(v.objects).length > 0), {
+    message: 'empty',
+  });
 
 /**
  * Excepción de acceso de una persona (lib/crm-member-access.ts): cada nivel es

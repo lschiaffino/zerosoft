@@ -2,6 +2,7 @@
 
 import { lastOwnEditable } from '@/lib/wa-edit-last';
 import { type MouseEvent as ReactMouseEvent, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { PromiseCue } from '@/components/groups/wa/PromiseCue';
 import { useLocale, useTranslations } from 'next-intl';
 import { exportQuery } from '@/lib/chat-export-text';
 import ReplyFromSelect from '@/components/groups/ReplyFromSelect';
@@ -10,6 +11,7 @@ import { useRouter } from '@/i18n/navigation';
 import type { FolderDto, MessageDto, ScheduledDto, SnippetDto, ThreadDto, WaDetailsDto } from '@/lib/inbox/types';
 import { useScrollAnchor } from '@/components/ui/useScrollAnchor';
 import { atBottom as isAtBottom } from '@/lib/scroll-anchor';
+import { PhoneActionsProvider, type PhoneActions } from '@/components/groups/wa/PhoneLink';
 import Avatar from '@/components/groups/wa/Avatar';
 import { useNamedLidMembers } from '@/components/groups/wa/useNamedLidMembers';
 import RichText from '@/components/groups/wa/RichText';
@@ -30,7 +32,7 @@ import { groupAlbums } from '@/lib/wa-albums';
 import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/groups/wa/Menu';
 import { orderMessageMenu } from '@/components/groups/wa/message-menu-order';
 import { withMessageMenuIcons } from '@/components/groups/wa/message-menu-icons';
-import { colorIndex, dayLabel, firstUrl, lastSeenText, localDayKey, onlyEmoji } from '@/components/groups/wa/format';
+import { colorIndex, dayLabel, firstUrl, lastSeenText, localDayKey, emojiCount } from '@/components/groups/wa/format';
 import { ArchiveIcon, ArrowDown, ArrowLeft, Ban, Bell, ChatIcon, CheckCircle, Chevron, ClockIcon, CopyIcon, DisplayIcon, Download, FolderIcon, Forwarded, GroupIcon, HeartIcon, InfoIcon, LinkIcon, MuteIcon, Note, FlagIcon, PencilIcon, PinIcon, Plus, ReadIcon, Retry, Search as SearchIcon, Smiley, Sparkle, StarIcon, Ticks, Trash, UnreadIcon, UserPlus, VipIcon } from '@/components/groups/wa/icons';
 import { TEAM_TAB } from '../team-tab';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
@@ -94,6 +96,8 @@ import { groupSenderName } from '@/lib/wa-sender-name';
 import { unreadMarkShown, unseenAfter, type UnreadMark } from '@/lib/wa-unread-mark';
 import { useChatCommands } from '@/components/ui/useChatCommands';
 import { inboxThreadUrl } from '@/lib/chat-link';
+import { MentionJumpButton, useMentionJump } from '@/components/groups/wa/MentionJump';
+import { mentionsAccount } from '@/lib/wa-mention-jump';
 
 export interface WaThreadDetail {
   thread: ThreadDto;
@@ -149,6 +153,8 @@ const WaConversation = forwardRef<
     onBack: () => void;
     onAction: (action: string) => void;
     onSent: (messages: MessageDto[]) => void;
+    /** ⌘⌥Enter en el campo: el mensaje salió y el chat se marca hecho. */
+    onSendDone?: (threadId: string) => void;
     /** `file`: un archivo de la vista previa (sale con el texto como pie); `onScheduled` cierra la vista previa. */
     onSendLater: (text: string, mentions?: WaMentionPick[], withFile?: { file: File; onScheduled: () => void }) => void;
     onScheduledChange: () => void;
@@ -162,12 +168,14 @@ const WaConversation = forwardRef<
     /** Abrir otro chat de Inbox (el 1:1 de alguien del grupo, un grupo en común). */
     onOpenThread?: (id: string) => void;
     /** Abrir (o crear) el chat 1:1 con un teléfono. */
-    onStartChat?: (phone: string) => Promise<void>;
+    onStartChat?: (phone: string, accountId?: string) => Promise<void>;
     /** "Mensaje a <persona>" o "Responder en privado" (con la cita) desde un grupo. */
     onMessagePerson?: (phone: string, threadId: string | null, quote?: { message: MessageDto; chat: { id: string; title: string } }) => Promise<void>;
     /** Respuesta en privado pendiente: si es para este chat, se abre respondiendo al mensaje del grupo. */
     privateReply?: { threadId: string; message: MessageDto; chat: { id: string; title: string } } | null;
     onPrivateReplyUsed?: () => void;
+    /** Recordatorio del chat para la promesa del último mensaje mío (components/groups/wa/PromiseCue.tsx). */
+    onRemind?: (at: string) => Promise<boolean>;
     /** Ir a un mensaje que no está en la pantalla (un fijado viejo): se abre el chat alrededor de él. */
     onJumpToMessage?: (id: string) => void;
     /** El separador "N mensajes sin leer" (lo que estaba sin leer al abrir el chat), como WhatsApp y Lines. */
@@ -188,6 +196,24 @@ const WaConversation = forwardRef<
   const signature = signatureOf(chatDisplay);
   const locale = useLocale();
   const { thread, messages, scheduled } = detail;
+  // El último mensaje mío del chat, para la promesa con fecha (components/groups/wa/PromiseCue.tsx).
+  const lastMine = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.fromMe) return m.revoked || isTempId(m.id) || !m.body || m.meta?.autoReply ? null : { id: m.id, body: m.body, sentAt: m.sentAt };
+    }
+    return null;
+  }, [messages]);
+  // Lo que te prometieron: el último mensaje del chat 1:1, si es de la otra persona (en un grupo, no: ¿de quién?).
+  const lastTheirs = useMemo(() => {
+    if (thread.kind === 'group') return null;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.meta?.sys) continue;
+      return m.fromMe || m.revoked || !m.body ? null : { id: m.id, body: m.body, sentAt: m.sentAt };
+    }
+    return null;
+  }, [messages, thread.kind]);
   const wa = detail.wa ?? null;
   const group = thread.kind === 'group';
   // Ya no es miembro del grupo (salió o la sacaron): historial de solo lectura, como en WhatsApp.
@@ -477,7 +503,9 @@ const WaConversation = forwardRef<
     const sep = box.querySelector<HTMLElement>('#wa-unread');
     if (!sep) return;
     unreadJumped.current = key;
-    if (!isAtBottom(box)) return;
+    // Abajo de todo o todavía pegada abajo: algo que apareció mientras abría (la barra de "Prometiste" arriba del campo)
+    // achica la lista y la deja lejos del final un momento, sin que nadie la haya movido.
+    if (!isAtBottom(box) && !anchor.stuck()) return;
     const top = sep.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
     if (box.scrollHeight - top <= box.clientHeight) return;
     anchor.unstick();
@@ -502,6 +530,19 @@ const WaConversation = forwardRef<
     if (atBottom) setSeenId(lastId);
   }, [atBottom, lastId]);
   const unseen = atBottom ? 0 : unseenAfter(messages, seenId, (m) => !m.fromMe && m.mediaType !== 'system');
+  // El "@" de WhatsApp: las menciones a la cuenta (o respuestas a un mensaje tuyo) sin leer, de a una
+  // (components/groups/wa/MentionJump.tsx).
+  const myPhone = wa?.myPhone ?? '';
+  const mentionItems = useMemo(
+    () =>
+      messages.map((m) => ({
+        id: m.id,
+        own: m.fromMe && m.mediaType !== 'system',
+        mention: group && !m.fromMe && !m.revoked && m.mediaType !== 'system' && (Boolean(m.reply?.fromMe) || mentionsAccount({ body: m.body, mentions: m.meta?.mentions, mentionNames: m.mentionNames }, myPhone)),
+      })),
+    [messages, group, myPhone],
+  );
+  const mentionJump = useMentionJump({ chatKey: thread.id, markId: props.unreadMark?.id, items: mentionItems, atBottom, scroller });
 
 
   // La fecha fija arriba ("Hoy", "Ayer") se ve solo mientras se desplaza, como en WhatsApp y en Lines (styles/groups-wa.css).
@@ -1104,7 +1145,7 @@ const WaConversation = forwardRef<
     const meta = m.meta ?? {};
     const kind = m.mediaType;
     const sticker = kind === 'sticker';
-    const bigEmoji = !kind && !m.reply && !m.revoked && !meta.location && !meta.contacts && !meta.waEvent && onlyEmoji(m.body);
+    const bigEmoji = !kind && !m.reply && !m.revoked && !meta.location && !meta.contacts && !meta.waEvent ? emojiCount(m.body) : 0;
     const groupIn = group && !m.fromMe;
     // Como WhatsApp Web: el nombre agendado tal cual; si no, el de perfil con "~" adelante (lib/wa-sender-name.ts).
     const sender = groupIn ? groupSenderName(participantBy.get(m.senderHandle), m.senderName || '') : null;
@@ -1350,7 +1391,7 @@ const WaConversation = forwardRef<
             />
           )}
           {caption && !hidden && !(meta.location && body === [meta.location.name, meta.location.address].filter(Boolean).join(' · ')) && !(meta.contacts && body === meta.contacts.map((c) => c.name).join(', ')) && (
-            <p className={`gr-pre wa-text${bigEmoji ? ' is-emoji' : ''}${editing?.id === m.id ? ' is-editing' : ''}`} dir="auto">
+            <p className={`gr-pre wa-text${bigEmoji ? ` is-emoji is-emoji-${bigEmoji}` : ''}${editing?.id === m.id ? ' is-editing' : ''}`} dir="auto">
               <LongText text={body} mentions={mentionsFor(m)} label={w('readMore')} />
               <span className="wa-spacer" aria-hidden="true" style={{ width: `${spacer}px` }} />
             </p>
@@ -1473,10 +1514,16 @@ const WaConversation = forwardRef<
   ) : null;
 
   const targets = props.threads.filter((x) => x.channel === 'whatsapp' && x.id !== thread.id).slice(0, 50);
+  // Un teléfono escrito en un mensaje (groups/wa/PhoneLink.tsx): "Chatear con" abre su chat 1:1 en la cuenta de este chat.
+  const phoneActions: PhoneActions = {
+    chatWith: props.onStartChat ? (phone) => props.onStartChat?.(phone, thread.accountId) : undefined,
+    onCopied: () => props.onToast(gw('phoneCopied')),
+  };
 
   return (
+    <PhoneActionsProvider value={phoneActions}>
     <section
-      className={`gr-thread wa-thread ib-wa-thread${dragging ? ' is-dragging' : ''}`}
+      className={`gr-thread wa-thread ib-wa-thread${dragging ? ' is-dragging' : ''}${searchOpen ? ' has-search' : ''}`}
       aria-label={name}
       onDragEnter={(e) => {
         if (!connected || readOnly || !hasFiles(e.dataTransfer)) return;
@@ -1609,6 +1656,14 @@ const WaConversation = forwardRef<
             </section>
           ))}
         </div>
+        <MentionJumpButton
+          count={mentionJump.pending.length}
+          raised={!atBottom}
+          onJump={() => {
+            const id = mentionJump.take();
+            if (id) jumpTo(id);
+          }}
+        />
         {!atBottom && (
           <button type="button" className="wa-to-end" aria-label={w('toEnd')} onClick={() => anchor.toBottom()} data-testid="to-end">
             {unseen > 0 && (
@@ -1679,15 +1734,20 @@ const WaConversation = forwardRef<
           onEditLast={editLast}
           banner={banner}
           above={
-            !editing && sameLines.length > 1 ? (
-              <ReplyFromSelect
-                lines={sameLines}
-                value={replyLine}
-                onChange={(id) => setPickedFrom({ chat: thread.id, line: id })}
-                label={w('replyFrom')}
-                unavailable={w('lineUnavailable')}
-              />
-            ) : null
+            <>
+              {props.onRemind && !readOnly && (
+                <PromiseCue message={lastMine} theirs={lastTheirs} hidden={!!editing || !!selecting || !!thread.followUpAt} onRemind={(at) => props.onRemind!(at)} />
+              )}
+              {!editing && sameLines.length > 1 ? (
+                <ReplyFromSelect
+                  lines={sameLines}
+                  value={replyLine}
+                  onChange={(id) => setPickedFrom({ chat: thread.id, line: id })}
+                  label={w('replyFrom')}
+                  unavailable={w('lineUnavailable')}
+                />
+              ) : null}
+            </>
           }
           editing={editing}
           replyToId={replyTo?.id ?? null}
@@ -1715,6 +1775,7 @@ const WaConversation = forwardRef<
             setReplyTo(null);
           }}
           onSent={sentHere}
+          onSendDone={props.onSendDone}
           onSaveEdit={async (m, body) => act(m, { action: 'edit', body })}
           onSendLater={props.onSendLater}
           onError={onError}
@@ -1957,6 +2018,7 @@ const WaConversation = forwardRef<
         />
       )}
     </section>
+    </PhoneActionsProvider>
   );
 });
 

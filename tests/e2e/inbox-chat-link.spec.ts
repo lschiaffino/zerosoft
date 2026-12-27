@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { waLinkIp } from './helpers/wa-link';
+import { switchLook } from './helpers/look';
 
 /**
  * Inbox, link y código QR para chatear con el número de WhatsApp (el link corto de WhatsApp Business; lo mismo que
@@ -76,7 +77,7 @@ test('Inbox, link y QR para chatear: el link, el mensaje escrito, copiar, el QR,
 
   try {
     for (const [i, look] of LOOKS.entries()) {
-      expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look, request);
       for (const [j, width] of [1280, 390].entries()) {
         const theme = (i + j) % 2 === 0 ? 'light' : 'dark';
         await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);

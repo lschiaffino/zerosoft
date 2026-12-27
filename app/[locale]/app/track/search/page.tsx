@@ -1,12 +1,13 @@
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
-import { requireUser } from '@/lib/session';
+import { realUserId, requireUser } from '@/lib/session';
 import { searchIssues } from '@/lib/track-search';
 import { isSearchable, normalizeSearchQuery, type Excerpt } from '@/lib/track-search-text';
 import { formatDay, toIsoDay } from '@/lib/track-tasks';
 import EmptyState from '@/components/ui/EmptyState';
 import { StatusDot } from '@/components/track/glyphs';
 import TrackSearchBox from '@/components/track/TrackSearchBox';
+import TrackRecentIssues from '@/components/track/TrackRecentIssues';
 import '@/styles/track-search.css';
 
 export const dynamic = 'force-dynamic';
@@ -39,13 +40,21 @@ export default async function TrackSearchPage(props: { params: Promise<{ locale:
       <h1 className="track-list-title">{t('search.title')}</h1>
       <TrackSearchBox initial={query} />
       {!result ? (
-        <p className="ui-help track-find-hint" data-testid="track-search-hint">
-          {query ? t('search.tooShort') : t('search.hint')}
-        </p>
+        <>
+          <p className="ui-help track-find-hint" data-testid="track-search-hint">
+            {query ? t('search.tooShort') : t('search.hint')}
+          </p>
+          {query ? null : <TrackRecentIssues userId={realUserId(user)} />}
+        </>
       ) : result.hits.length === 0 ? (
         <EmptyState title={t('search.emptyTitle', { query })} body={t('search.emptyBody')} />
       ) : (
         <>
+          {result.fuzzy ? (
+            <p className="track-find-fuzzy" data-testid="track-search-fuzzy" role="status">
+              {t('search.fuzzy', { query })}
+            </p>
+          ) : null}
           <p className="ui-help track-find-count" data-testid="track-search-count" aria-live="polite">
             {result.total > result.hits.length ? t('search.countCapped', { shown: result.hits.length, total: result.total }) : t('search.count', { count: result.total })}
           </p>

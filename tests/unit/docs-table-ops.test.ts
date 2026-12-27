@@ -4,9 +4,15 @@ import {
   deleteCol,
   deleteColWidth,
   deleteRow,
+  duplicateCol,
+  duplicateColWidth,
+  duplicateRow,
   insertCol,
   insertColWidth,
   insertRow,
+  moveCol,
+  moveColWidth,
+  moveRow,
   normalizeColWidths,
   parseGrid,
   pasteGrid,
@@ -100,5 +106,51 @@ describe('docs table paste from a spreadsheet', () => {
     expect(pasteGrid([['a']], 0, 0, wide)[0]).toHaveLength(TABLE_MAX_COLS);
     const tall = Array.from({ length: TABLE_MAX_ROWS + 5 }, (_, i) => [String(i)]);
     expect(pasteGrid([['a']], 0, 0, tall)).toHaveLength(TABLE_MAX_ROWS);
+  });
+});
+
+describe('docs table: move and duplicate', () => {
+  const g = [['a', 'b', 'c'], ['d', 'e', 'f'], ['g', 'h', 'i']];
+  it('moves a row and leaves the rest in order', () => {
+    expect(moveRow(g, 0, 1)).toEqual([['d', 'e', 'f'], ['a', 'b', 'c'], ['g', 'h', 'i']]);
+    expect(moveRow(g, 2, 0)).toEqual([['g', 'h', 'i'], ['a', 'b', 'c'], ['d', 'e', 'f']]);
+  });
+  it('ignores a row move out of range', () => {
+    expect(moveRow(g, 0, -1)).toEqual(g);
+    expect(moveRow(g, 2, 3)).toEqual(g);
+    expect(moveRow(g, 1, 1)).toEqual(g);
+  });
+  it('moves a column in every row', () => {
+    expect(moveCol(g, 0, 2)).toEqual([['b', 'c', 'a'], ['e', 'f', 'd'], ['h', 'i', 'g']]);
+    expect(moveCol(g, 2, 1)).toEqual([['a', 'c', 'b'], ['d', 'f', 'e'], ['g', 'i', 'h']]);
+    expect(moveCol(g, 0, 3)).toEqual(g);
+  });
+  it('squares ragged rows before moving a column', () => {
+    expect(moveCol([['a', 'b'], ['c']], 0, 1)).toEqual([['b', 'a'], ['', 'c']]);
+  });
+  it('does not change the table it was given', () => {
+    const before = JSON.stringify(g);
+    moveRow(g, 0, 2);
+    moveCol(g, 0, 2);
+    duplicateRow(g, 0);
+    duplicateCol(g, 0);
+    expect(JSON.stringify(g)).toBe(before);
+  });
+  it('the width travels with the column', () => {
+    expect(moveColWidth([100, 200, 0], 3, 0, 2)).toEqual([200, 0, 100]);
+    expect(moveColWidth(undefined, 3, 0, 2)).toBeUndefined();
+    expect(moveColWidth([100, 200, 0], 3, 0, 5)).toEqual([100, 200, 0]);
+  });
+  it('duplicates a row below and a column to the right', () => {
+    expect(duplicateRow(g, 1)).toEqual([['a', 'b', 'c'], ['d', 'e', 'f'], ['d', 'e', 'f'], ['g', 'h', 'i']]);
+    expect(duplicateCol(g, 0)).toEqual([['a', 'a', 'b', 'c'], ['d', 'd', 'e', 'f'], ['g', 'g', 'h', 'i']]);
+    expect(duplicateColWidth([100, 0, 300], 3, 2)).toEqual([100, 0, 300, 300]);
+  });
+  it('does not duplicate past the table limits', () => {
+    const tall = Array.from({ length: TABLE_MAX_ROWS }, () => ['x']);
+    expect(duplicateRow(tall, 0)).toHaveLength(TABLE_MAX_ROWS);
+    const wide = [Array.from({ length: TABLE_MAX_COLS }, () => 'x')];
+    expect(duplicateCol(wide, 0)[0]).toHaveLength(TABLE_MAX_COLS);
+    expect(duplicateColWidth(Array.from({ length: TABLE_MAX_COLS }, () => 100), TABLE_MAX_COLS, 0)).toHaveLength(TABLE_MAX_COLS);
   });
 });

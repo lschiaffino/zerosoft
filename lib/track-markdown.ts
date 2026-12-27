@@ -189,6 +189,71 @@ export function blockExtensions(render: { toggle: BlockRender<ToggleToken>; call
   ];
 }
 
+/**
+ * Color y tamaño de un tramo de texto (el editor con barra fija del CRM: emails, firma, plantillas y notas).
+ * En markdown: `[texto]{color=red}`, `[texto]{size=large}` o `[texto]{color=red size=large}`, con una lista corta
+ * de valores (nada de colores ni tamaños libres). Lo que no calza con la lista queda como texto.
+ */
+export const TEXT_COLORS = ['red', 'orange', 'green', 'blue', 'purple', 'gray'] as const;
+export const TEXT_SIZES = ['small', 'large'] as const;
+export type TextColor = (typeof TEXT_COLORS)[number];
+export type TextSize = (typeof TEXT_SIZES)[number];
+
+const TEXT_STYLE_SRC = String.raw`\[((?:\\.|\[[^\]\n]*\]\([^)\n]*\)|[^\[\]\\\n]|\](?!\{))+)\]\{(?:color=(${TEXT_COLORS.join('|')}))?(?: ?size=(${TEXT_SIZES.join('|')}))?\}`;
+const TEXT_STYLE_AT = new RegExp(`^${TEXT_STYLE_SRC}`);
+/** Todos los tramos con color o tamaño de un markdown (para sacarlos en texto plano). */
+export const TEXT_STYLE_ALL = new RegExp(TEXT_STYLE_SRC, 'g');
+
+/** Un tramo con color o tamaño al principio de `src` (con al menos uno de los dos). */
+export function scanTextStyle(src: string): { raw: string; text: string; color: TextColor | null; size: TextSize | null } | null {
+  const m = TEXT_STYLE_AT.exec(src);
+  if (!m || (!m[2] && !m[3])) return null;
+  return { raw: m[0], text: m[1], color: (m[2] as TextColor | undefined) ?? null, size: (m[3] as TextSize | undefined) ?? null };
+}
+
+/** La marca de un tramo con color o tamaño (el orden es fijo: color y después tamaño). */
+export function textStyleMark(text: string, color: string | null | undefined, size: string | null | undefined): string {
+  const c = TEXT_COLORS.includes(color as TextColor) ? `color=${color}` : '';
+  const s = TEXT_SIZES.includes(size as TextSize) ? `size=${size}` : '';
+  if (!c && !s) return text;
+  return `[${text}]{${[c, s].filter(Boolean).join(' ')}}`;
+}
+
+/** El markdown sin las marcas de color y tamaño (queda el texto). */
+export function stripTextStyle(markdown: string): string {
+  let s = markdown;
+  for (let i = 0; i < 3; i++) {
+    const next = s.replace(TEXT_STYLE_ALL, (all, text: string, color?: string, size?: string) => (color || size ? text : all));
+    if (next === s) break;
+    s = next;
+  }
+  return s;
+}
+
+/** Extensión de marked para esos tramos: un <span> con clases (los colores los pone el tema; nunca un estilo libre). */
+export function textStyleExtension() {
+  return {
+    name: 'textStyle',
+    level: 'inline' as const,
+    start(src: string) {
+      const i = src.search(/\[[^\n]*?\]\{(?:color|size)=/);
+      return i < 0 ? undefined : i;
+    },
+    tokenizer(this: { lexer: { inlineTokens: (s: string) => Tokens.Generic[] } }, src: string) {
+      const hit = scanTextStyle(src);
+      if (!hit) return undefined;
+      return { type: 'textStyle', raw: hit.raw, color: hit.color, size: hit.size, tokens: this.lexer.inlineTokens(hit.text) };
+    },
+    renderer(this: { parser: { parseInline: (t: Tokens.Generic[]) => string } }, token: Tokens.Generic) {
+      const color = token.color as string | null;
+      const size = token.size as string | null;
+      const cls = [color ? `md-color-${color}` : '', size ? `md-size-${size}` : ''].filter(Boolean).join(' ');
+      const data = `${color ? ` data-color="${color}"` : ''}${size ? ` data-size="${size}"` : ''}`;
+      return `<span class="${cls}"${data}>${this.parser.parseInline(token.tokens ?? [])}</span>`;
+    },
+  };
+}
+
 // Contador de checkboxes del render en curso (para tildarlos desde la lectura).
 let taskIndex = 0;
 let interactiveTasks = false;
@@ -208,6 +273,7 @@ const md = new Marked({
         return `<div class="track-callout" data-kind="${token.kind}" role="note">${this.parser.parse(token.tokens)}</div>\n`;
       },
     }),
+    textStyleExtension() as never,
     {
       // ZER-12 (o @ZER-12) → referencia a issue; el cliente le pone estado y link.
       name: 'issueRef',

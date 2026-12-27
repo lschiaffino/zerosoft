@@ -2,6 +2,8 @@
   "someone": "Someone",
   "untitled": "Untitled",
   "statusChangedBody": "{actor} changed status from {from} to {to}",
+  "unblockedBody": "No longer blocked: {identifier} {title} was closed",
+  "unblockedBodyHidden": "No longer blocked: the issue that blocked it was closed",
   "chatNoteMention": "{actor} mentioned you in a conversation note",
   "inboxShared": "{actor} shared {title} with you",
   "inboxMention": "{actor} mentioned you in {title}",
@@ -33,6 +35,11 @@
   "formResponse": "New response to \"{name}\"",
   "agentWaiting": "{agent}: a visitor is waiting for a reply",
   "agentModelFailed": "{agent}: the AI model failed, a visitor needs a human",
+  "agentPublicFailed": "{agent} can't answer visitors on its public page: the AI model failed",
+  "agentPublicFailedCredits": "The AI provider refused the request: no credits or no access to this model. Add credits in the Vercel AI Gateway or pick another model in Instructions > Model.",
+  "agentPublicFailedAuth": "The AI provider rejected the server credentials. Check AI_GATEWAY_API_KEY in the server settings.",
+  "agentPublicFailedQuota": "This workspace used its AI quota for the month. Visitors see a message asking them to try again later.",
+  "agentPublicFailedOther": "Visitors see a message asking them to try again later. Turn on Hand off to a human so they reach your team when the model fails.",
   "agentNeedsHuman": "{agent}: a visitor needs a human",
   "agentNeedsApproval": "{agent}: an action needs your approval",
   "aiHandoff": "A visitor needs a human (AI handoff)",
@@ -58,6 +65,8 @@
   "paymentOverBody": "{method} charged {amount}; {applied} went to the invoice and {excess} is a customer credit to refund or apply.",
   "peopleOnboarding": "Onboarding tasks for {name}",
   "peopleOffboarding": "Offboarding tasks for {name}",
+  "peopleOnboardingReminder": "Reminder: onboarding tasks for {name} are waiting for you",
+  "peopleOffboardingReminder": "Reminder: offboarding tasks for {name} are waiting for you",
   "timeOffRequested": "{name} requested time off",
   "timeOffEdited": "{name} changed a time off request",
   "timeOffRequestedBody": "{range} · {days} day(s)",
@@ -134,5 +143,7 @@
   "crmFollowStage": "{actor} moved {record} to {stage}",
   "viewEnteredTitle": "{identifier} entered the view {view}",
   "crewTaskDone": "{title} is ready to review",
-  "crewTaskFailed": "{title} failed"
+  "crewTaskFailed": "{title} failed",
+  "crewWsWaiting": "{name}: the agent is waiting for you",
+  "crewWsDone": "{name}: the agent finished"
 }

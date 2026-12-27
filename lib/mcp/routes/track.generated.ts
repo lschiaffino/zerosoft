@@ -68,7 +68,9 @@ import * as r_track_issues_id_subscription_3416ae from "@/lib/routes/track/issue
 import * as r_track_issues_id_triage_2fc3b8 from "@/lib/routes/track/issues/[id]/triage/route";
 import * as r_track_issues_branch_copy_a30bea from "@/app/api/track/issues/branch-copy/route";
 import * as r_track_issues_bulk_dc1d08 from "@/app/api/track/issues/bulk/route";
+import * as r_track_issues_description_history_2d7ba8 from "@/app/api/track/issues/description-history/route";
 import * as r_track_issues_favorites_60c810 from "@/app/api/track/issues/favorites/route";
+import * as r_track_issues_recent_44dbd6 from "@/app/api/track/issues/recent/route";
 import * as r_track_labels_7c2978 from "@/app/api/track/labels/route";
 import * as r_track_labels_id_6c329a from "@/lib/routes/track/labels/[id]/route";
 import * as r_track_list_views_6a9fe7 from "@/app/api/track/list-views/route";
@@ -105,6 +107,7 @@ import * as r_track_projects_id_ai_issue_from_text_a50707 from "@/lib/routes/tra
 import * as r_track_projects_id_ai_summary_d4ee51 from "@/lib/routes/track/projects/[id]/ai/summary/route";
 import * as r_track_projects_id_automation_2554ba from "@/lib/routes/track/projects/[id]/automation/route";
 import * as r_track_projects_id_cycles_59db24 from "@/lib/routes/track/projects/[id]/cycles/route";
+import * as r_track_projects_id_deleted_issues_1941f0 from "@/lib/routes/track/projects/[id]/deleted-issues/route";
 import * as r_track_projects_id_documents_b01c31 from "@/lib/routes/track/projects/[id]/documents/route";
 import * as r_track_projects_id_documents_pageId_3ad26e from "@/lib/routes/track/projects/[id]/documents/[pageId]/route";
 import * as r_track_projects_id_email_intake_4b9d38 from "@/lib/routes/track/projects/[id]/email-intake/route";
@@ -206,7 +209,9 @@ export const routes: Record<string, unknown> = {
   "/api/track/issues/[id]/triage": r_track_issues_id_triage_2fc3b8,
   "/api/track/issues/branch-copy": r_track_issues_branch_copy_a30bea,
   "/api/track/issues/bulk": r_track_issues_bulk_dc1d08,
+  "/api/track/issues/description-history": r_track_issues_description_history_2d7ba8,
   "/api/track/issues/favorites": r_track_issues_favorites_60c810,
+  "/api/track/issues/recent": r_track_issues_recent_44dbd6,
   "/api/track/labels": r_track_labels_7c2978,
   "/api/track/labels/[id]": r_track_labels_id_6c329a,
   "/api/track/list-views": r_track_list_views_6a9fe7,
@@ -243,6 +248,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/projects/[id]/ai/summary": r_track_projects_id_ai_summary_d4ee51,
   "/api/track/projects/[id]/automation": r_track_projects_id_automation_2554ba,
   "/api/track/projects/[id]/cycles": r_track_projects_id_cycles_59db24,
+  "/api/track/projects/[id]/deleted-issues": r_track_projects_id_deleted_issues_1941f0,
   "/api/track/projects/[id]/documents": r_track_projects_id_documents_b01c31,
   "/api/track/projects/[id]/documents/[pageId]": r_track_projects_id_documents_pageId_3ad26e,
   "/api/track/projects/[id]/email-intake": r_track_projects_id_email_intake_4b9d38,

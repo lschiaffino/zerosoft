@@ -7,7 +7,7 @@ import { waLinkIp } from './helpers/wa-link';
  * El ⋯ de la cabecera del chat, con "Copiar link al chat" y "Exportar chat", en Lines y en Inbox, en los cinco
  * aspectos (Ajustes › Apariencia), claro y oscuro, a 1280 y a 390: el menú entra entero en la ventana, pasar el
  * mouse no lo mueve, Esc lo cierra y devuelve el foco al ⋯, el clic afuera lo cierra, y nada hace scroll de
- * costado. Con el WhatsApp falso; nombres y textos inventados. Por rol, data-key y testid.
+ * costado; si no entra entero, se nota que sigue (checkScrollCue). Con el WhatsApp falso; nombres y textos inventados. Por rol, data-key y testid.
  */
 
 test.describe.configure({ timeout: 480_000 });
@@ -41,12 +41,55 @@ const msg = (jid: string, p: string, name: string, body: string) => ({
   timestamp: new Date().toISOString(),
 });
 
+/**
+ * Abre el ⋯. Un clic antes de que la cabecera termine de hidratar se perdía (CI de main 2026-12-24, Lines a 390): si
+ * el menú no aparece, se vuelve a tocar; con el menú ya abierto no se toca, así no se cierra.
+ */
+async function openMenu(head: Locator, menu: Locator) {
+  await expect(async () => {
+    if (!(await menu.isVisible())) await head.click();
+    await expect(menu).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
+/**
+ * Si el menú no entra entero y se corre por dentro (el ⋯ de Inbox a 390 px), se nota: el corte cae a mitad de un ítem
+ * (no justo en el borde de uno, que parecía el final), lleva data-more="below" (el velo que se esfuma abajo) y, al
+ * correrlo hasta el final, el último ítem queda entero dentro del menú y de la ventana. Sin scroll, sin data-more.
+ */
+async function checkScrollCue(page: Page, menu: Locator, shot: string) {
+  const state = await menu.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const items = [...el.querySelectorAll('[role="menuitem"]')].map((it) => it.getBoundingClientRect());
+    const cut = items.find((b) => b.bottom > r.bottom + 0.5);
+    return { overflow: el.scrollHeight > el.clientHeight + 1, cutShown: cut ? (r.bottom - cut.top) / cut.height : null };
+  });
+  if (!state.overflow) {
+    await expect(menu).not.toHaveAttribute('data-more', /.+/);
+    return;
+  }
+  await expect(menu).toHaveAttribute('data-more', 'below');
+  // Asoma entre un cuarto y tres cuartos del ítem cortado.
+  expect(state.cutShown, `ítem cortado en ${shot}`).not.toBeNull();
+  expect(state.cutShown!).toBeGreaterThan(0.25);
+  expect(state.cutShown!).toBeLessThan(0.75);
+  await menu.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+  await expect(menu).toHaveAttribute('data-more', 'above');
+  const vp = page.viewportSize()!;
+  const last = (await menu.getByRole('menuitem').last().boundingBox())!;
+  const box = (await menu.boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual(box.y + box.height + 1);
+  expect(last.y + last.height).toBeLessThanOrEqual(vp.height + 1);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/wa-menus-${shot}-end.png`, animations: 'disabled' });
+  await menu.evaluate((el) => el.scrollTo({ top: 0 }));
+  await expect(menu).toHaveAttribute('data-more', 'below');
+}
+
 /** Abre el ⋯ y revisa el menú: entero en la ventana, con los dos ítems nuevos, hover estable, Esc y clic afuera. */
 async function checkHeadMenu(page: Page, head: Locator, shot: string) {
   const vp = page.viewportSize()!;
-  await head.click();
   const menu = page.getByRole('menu');
-  await expect(menu).toBeVisible();
+  await openMenu(head, menu);
   await expect(menu.locator('[role="menuitem"][data-key="copyLink"]')).toHaveCount(1);
   await expect(menu.locator('[role="menuitem"][data-key="export"]')).toHaveCount(1);
   // Ubicado (primero se dibuja fuera de la pantalla para medirlo) y entero dentro de la ventana.
@@ -58,6 +101,7 @@ async function checkHeadMenu(page: Page, head: Locator, shot: string) {
   expect(box.x + box.width).toBeLessThanOrEqual(vp.width + 1);
   expect(box.y + box.height).toBeLessThanOrEqual(vp.height + 1);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/wa-menus-${shot}.png`, animations: 'disabled' });
+  await checkScrollCue(page, menu, shot);
   // Pasar el mouse por un ítem no mueve ni agranda el menú.
   await menu.getByRole('menuitem').nth(1).hover();
   const after = (await menu.boundingBox())!;
@@ -69,8 +113,7 @@ async function checkHeadMenu(page: Page, head: Locator, shot: string) {
   await expect(head).toBeFocused();
   // Clic afuera (en la computadora: en el teléfono, afuera del menú hay otros botones que harían lo suyo).
   if (vp.width >= 1000) {
-    await head.click();
-    await expect(menu).toBeVisible();
+    await openMenu(head, menu);
     // A la izquierda del menú, sobre los mensajes.
     await page.mouse.click(Math.max(5, box.x - 60), box.y + Math.min(box.height, 300) / 2);
     await expect(menu).toBeHidden();
@@ -81,6 +124,8 @@ async function checkHeadMenu(page: Page, head: Locator, shot: string) {
 async function eachLook(page: Page, baseURL: string, run: (tag: string) => Promise<void>) {
   try {
     for (const [i, look] of LOOKS.entries()) {
+      // Fuera de la app antes de cambiar el aspecto: la página abierta se entera, se recarga sola y cortaba el goto siguiente.
+      await page.goto('about:blank');
       expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
       for (const [j, width] of [1280, 390].entries()) {
         const theme = (i + j) % 2 === 0 ? 'light' : 'dark';
@@ -111,7 +156,7 @@ test('Lines: el ⋯ del chat en los cinco aspectos', async ({ page, request, bas
   const chatId = String((await sql('SELECT id FROM groups_chats WHERE number_id = ? AND provider_chat_id = ?', [numberId, jid]))[0].id);
 
   await eachLook(page, baseURL!, async (tag) => {
-    await page.goto(`/en/app/lines/inbox/${chatId}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`/en/app/lines/inbox/${chatId}`, { waitUntil: 'networkidle' });
     const head = page.locator('.wa-head').getByRole('button', { name: 'More chat actions', exact: true });
     await expect(head).toBeVisible({ timeout: 90_000 });
     await checkHeadMenu(page, head, `lines-${tag}`);

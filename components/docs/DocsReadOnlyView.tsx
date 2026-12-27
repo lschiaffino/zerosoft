@@ -94,7 +94,9 @@ export default function DocsReadOnlyView({
 
   return (
     <div className={`docs-editor-wrap${versions ? ' has-side' : ''}`}>
-      <div className={`docs-editor docs-readonly${page.small_text ? ' docs-editor-small' : ''}${page.full_width ? ' docs-editor-full' : ''}`}>
+      <div
+        data-font={page.font && page.font !== 'default' ? page.font : undefined}
+        className={`docs-editor docs-readonly${page.small_text ? ' docs-editor-small' : ''}${page.full_width ? ' docs-editor-full' : ''}`}>
         <div className="docs-top-bar">
           <p className="docs-readonly-note">
             <span className="badge">{t('share.readOnly')}</span>

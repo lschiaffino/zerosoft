@@ -19,6 +19,7 @@ import { ASSISTANT_APPLIED_EVENT } from '@/components/assistant/client';
 import ChatRow from './wa/ChatRow';
 import WaConversation, { type WaThreadDetail } from './wa/WaConversation';
 import InboxAgenda, { AgendaButton } from './InboxAgenda';
+import InboxFirstUp from './InboxFirstUp';
 import { StarredAllButton } from '@/components/groups/wa/StarredAll';
 import { MarkAllReadBar } from '@/components/groups/wa/MarkAllRead';
 import { inBatches, markAllRead as markAllUnreadRead } from '@/lib/wa-mark-all-read';
@@ -917,6 +918,17 @@ export default function InboxApp(props: {
     },
     [q, folder, view, threads, openId, toast, errText, t, reloadList, reloadState, loadDetail],
   );
+  // Enviar y hecho en un chat de WhatsApp (⌘⌥Enter): se llama cuando el mensaje salió, que puede ser después (Deshacer
+  // envío) y con otro chat abierto; va por la última versión de runAction. Sale de la bandeja, con Deshacer.
+  const runActionRef = useRef(runAction);
+  runActionRef.current = runAction;
+  const sendDone = useCallback(
+    (id: string) =>
+      void runActionRef.current([id], { action: 'done' }, { silent: true }).then((ok) =>
+        toast(t('toast.sentDone'), ok ? { undo: () => void runActionRef.current([id], { action: 'undone' }, { silent: true }) } : {}),
+      ),
+    [toast, t],
+  );
 
   /**
    * "Marcar todo como leído" en No leídos (como el menú de la lista de WhatsApp Web, y lo mismo que en Lines): toda la
@@ -1207,8 +1219,8 @@ export default function InboxApp(props: {
     open(id);
   };
   /** Abre (o crea) el chat 1:1 de WhatsApp con un teléfono (participantes de un grupo, su ficha). */
-  const startChatWith = async (phone: string) => {
-    const r = await api<{ thread: ThreadDto }>('/api/inbox/compose', { method: 'POST', json: { channel: 'whatsapp', to: phone } });
+  const startChatWith = async (phone: string, accountId?: string) => {
+    const r = await api<{ thread: ThreadDto }>('/api/inbox/compose', { method: 'POST', json: { channel: 'whatsapp', to: phone, ...(accountId ? { accountId } : {}) } });
     if (!r.ok) {
       toast(errText(r.data.error), { bad: true });
       return;
@@ -2083,6 +2095,7 @@ export default function InboxApp(props: {
             onBack={closeConvo}
             onAction={act}
             onSent={sentTo(detail.thread.id)}
+            onSendDone={sendDone}
             onSendLater={(text, mentions, withFile) =>
               setPlan({ threadId: detail.thread.id, channel: detail.thread.channel, text, ...(mentions?.length ? { mentions } : {}), ...(withFile ? { file: withFile.file, onScheduled: withFile.onScheduled } : {}) })
             }
@@ -2113,11 +2126,13 @@ export default function InboxApp(props: {
             onMessagePerson={messagePerson}
             privateReply={privateReply}
             onPrivateReplyUsed={() => setPrivateReply(null)}
+            onRemind={(at) => runAction([detail.thread.id], { action: 'followUp', at })}
           />
         ) : detail && openId ? (
           <Conversation
             ref={composer}
             detail={detail}
+            onRemind={(at) => runAction([detail.thread.id], { action: 'followUp', at })}
             folders={state.folders}
             snippets={state.snippets}
             connected={detailAccount?.status === 'connected'}
@@ -2134,7 +2149,7 @@ export default function InboxApp(props: {
                 );
               } else if (info?.autoReminder) autoReminderToast(id, info.autoReminder);
             }}
-            onSendLater={(text, opts) => setPlan({ threadId: detail.thread.id, channel: detail.thread.channel, text, ...(opts?.replyAll === false ? { replyAll: false } : {}), ...(opts?.bcc?.length ? { bcc: opts.bcc } : {}) })}
+            onSendLater={(text, opts) => setPlan({ threadId: detail.thread.id, channel: detail.thread.channel, text, ...(opts?.replyAll === false ? { replyAll: false } : {}), ...(opts?.bcc?.length ? { bcc: opts.bcc } : {}), ...(opts?.from ? { from: opts.from } : {}) })}
             onScheduledChange={() => {
               void loadDetail(detail.thread.id, true);
               void reloadState();
@@ -2153,6 +2168,7 @@ export default function InboxApp(props: {
             mailProvider={detailAccount?.mail}
             readReceipts={!!detailAccount?.readReceipts}
             mailAddress={detailAccount?.address}
+            mailSendAs={detailAccount?.sendAs}
             onUnsubscribed={(name) => {
               // Como Superhuman: la baja también saca el hilo de la bandeja (Hecho), con Deshacer.
               const id = detail.thread.id;
@@ -2184,6 +2200,15 @@ export default function InboxApp(props: {
             <p className="ib-dim ib-keys-inline">
               <span className="kbd">J</span> <span className="kbd">K</span> {t('convo.keysMove')} · <span className="kbd">E</span> {t('convo.keysDone')} · <span className="kbd">H</span> {t('convo.keysSnooze')} · <span className="kbd">?</span>
             </p>
+            {/* Lo primero (como el Home de Superhuman Mail): los tres que más te esperan, de Por responder. */}
+            {!blankNoAccount && (
+              <InboxFirstUp
+                account={waNumber}
+                onOpen={open}
+                onDone={(id) => runAction([id], { action: 'done' }, { silent: true })}
+                onUndo={(id) => runAction([id], { action: 'undone' }, { silent: true })}
+              />
+            )}
             {/* Sin nada abierto, el día de la persona al lado de la bandeja (como Superhuman). */}
             <InboxAgenda variant="pane" />
           </div>

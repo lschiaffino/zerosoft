@@ -27,6 +27,11 @@ const RANK: Record<WriteLevel, number> = { none: 0, mine: 1, team: 2, all: 3 };
 type Visibility = 'all' | 'mine' | 'team';
 const VIS_RANK: Record<Visibility, number> = { mine: 1, team: 2, all: 3 };
 
+type ObjectEntity = 'contact' | 'company' | 'deal' | 'lead' | 'ticket';
+const OBJECT_ENTITIES: ObjectEntity[] = ['contact', 'company', 'deal', 'lead', 'ticket'];
+/** Nivel propio de un objeto (lib/crm-record-access.ts): null = el de todos los members. */
+type ObjectLevels = Partial<Record<ObjectEntity, { edit: WriteLevel | null; delete: WriteLevel | null }>>;
+
 /** Excepción de una persona (lib/crm-member-access.ts): null = el nivel de todos los members. */
 interface Override {
   personId: string;
@@ -40,6 +45,8 @@ interface Props {
   /** Qué editan y qué borran los members (lib/crm-record-access.ts); nunca más que lo que ven. */
   editLevel?: WriteLevel;
   deleteLevel?: WriteLevel;
+  /** Objetos con su propio nivel de edición o borrado, como los permisos por objeto de HubSpot. */
+  objectLevels?: ObjectLevels;
   teams: Team[];
   people: Person[];
   /** Personas con rol member: las únicas que pueden tener una excepción (admins y owner hacen todo). */
@@ -58,6 +65,7 @@ export default function AccessPanel({
   visibility: initialVisibility,
   editLevel = 'all',
   deleteLevel = 'all',
+  objectLevels: initialObjectLevels = {},
   teams: initialTeams,
   people,
   members = [],
@@ -71,6 +79,7 @@ export default function AccessPanel({
   /** Lo que vale: editar y borrar nunca pasan de lo que ve (como en el servidor). */
   const effective = (level: WriteLevel): WriteLevel => (RANK[level] <= RANK[visibility] ? level : visibility);
   const [overrides, setOverrides] = useState<Override[]>(initialOverrides);
+  const [objectLevels, setObjectLevels] = useState<ObjectLevels>(initialObjectLevels);
   const [adding, setAdding] = useState('');
   const memberName = (id: string) => members.find((m) => m.id === id)?.label ?? people.find((p) => p.id === id)?.label ?? '';
   const withoutOverride = members.filter((m) => !overrides.some((o) => o.personId === m.id));
@@ -106,6 +115,26 @@ export default function AccessPanel({
     }).catch(() => null);
     if (!res?.ok) {
       setLevels(before);
+      setError(t('errors.generic'));
+    } else router.refresh();
+  }
+
+  /** Cambia el nivel propio de un objeto para editar o borrar ('' = el de todos). */
+  async function saveObjectLevel(entity: ObjectEntity, action: 'edit' | 'delete', raw: string) {
+    const before = objectLevels;
+    const value = raw === '' ? null : (raw as WriteLevel);
+    setObjectLevels((prev) => {
+      const cur = prev[entity] ?? { edit: null, delete: null };
+      return { ...prev, [entity]: { ...cur, [action]: value } };
+    });
+    setError(null);
+    const res = await fetch('/api/crm/visibility', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ objects: { [entity]: { [action]: value } } }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setObjectLevels(before);
       setError(t('errors.generic'));
     } else router.refresh();
   }
@@ -262,6 +291,48 @@ export default function AccessPanel({
           </label>
         ))}
         <p className="muted access-note">{t('access.write.note')}</p>
+        <div className="access-objects" data-testid="crm-access-objects">
+          <p className="section-label">{t('access.write.objects.title')}</p>
+          <p className="muted access-note">{t('access.write.objects.desc')}</p>
+          <table className="access-objects-table">
+            <thead>
+              <tr>
+                <th scope="col">{t('access.write.objects.object')}</th>
+                <th scope="col">{t('access.write.edit')}</th>
+                <th scope="col">{t('access.write.delete')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {OBJECT_ENTITIES.map((entity) => (
+                <tr key={entity} data-testid="crm-access-object" data-entity={entity}>
+                  <th scope="row">{t(`access.write.objects.entity.${entity}`)}</th>
+                  {(['edit', 'delete'] as const).map((action) => {
+                    const own = objectLevels[entity]?.[action] ?? null;
+                    const objectName = t(`access.write.objects.entity.${entity}`);
+                    return (
+                      <td key={action} data-label={t(`access.write.${action}`)}>
+                        <select
+                          className="input"
+                          value={own ? effective(own) : ''}
+                          onChange={(e) => saveObjectLevel(entity, action, e.target.value)}
+                          aria-label={t(`access.write.objects.${action}For`, { object: objectName })}
+                          data-testid={`crm-access-object-${action}`}
+                        >
+                          <option value="">{t('access.write.objects.same', { level: t(`access.write.level.${effective(levels[action])}`) })}</option>
+                          {WRITE_LEVELS.map((level) => (
+                            <option key={level} value={level} disabled={RANK[level] > RANK[visibility]}>
+                              {t(`access.write.level.${level}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </fieldset>
 
       {canEdit && (

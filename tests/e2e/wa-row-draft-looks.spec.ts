@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { waLinkIp } from './helpers/wa-link';
+import { switchLook } from './helpers/look';
 
 /**
  * "Borrador:" en la fila del chat de Inbox se lee en los cinco aspectos (Ajustes › Apariencia), en claro y en oscuro,
@@ -82,7 +83,7 @@ test('Inbox: "Borrador:" en la fila se lee en los cinco aspectos, claro y oscuro
 
   try {
     for (const look of LOOKS) {
-      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look);
       for (const theme of ['light', 'dark'] as const) {
         for (const width of [1280, 390]) {
           await test.step(`${look} ${theme} ${width}`, async () => {

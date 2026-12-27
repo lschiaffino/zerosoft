@@ -57,7 +57,7 @@ export async function cycleAssigneeLoad(cycleId: string): Promise<CycleAssigneeL
       `SELECT i.assignee_id AS id, u.name AS name, COUNT(*) AS total,
          SUM(CASE WHEN s.category = 'in_progress' THEN 1 ELSE 0 END) AS started,
          SUM(CASE WHEN s.category = 'done' THEN 1 ELSE 0 END) AS done
-       FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id LEFT JOIN users u ON u.id = i.assignee_id
+       FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id LEFT JOIN users u ON u.id = i.assignee_id
        WHERE i.cycle_id = ? AND i.triage = 0 AND (s.category IS NULL OR s.category != 'cancelled')
        GROUP BY i.assignee_id, u.name`,
     )
@@ -100,7 +100,7 @@ async function histories(cycle: TrackCycleRow, statuses: TrackStatusRow[]): Prom
   const byName = new Map(statuses.map((s) => [s.name, s.category]));
   const issues = (await db
     .prepare(
-      `SELECT i.id, i.estimate, i.created_at, i.cycle_id, s.category FROM track_issues i
+      `SELECT i.id, i.estimate, i.created_at, i.cycle_id, s.category FROM track_issues_live i
        LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE i.project_id = ? AND i.triage = 0 AND (i.cycle_id = ? OR i.id IN (
          SELECT a.issue_id FROM track_issue_activities a
@@ -202,7 +202,7 @@ export async function cycleMetrics(cycle: TrackCycleRow, today: string): Promise
 async function upcomingScope(cycle: TrackCycleRow, byPoints: boolean): Promise<number> {
   const rows = (await getDb()
     .prepare(
-      `SELECT i.estimate, s.category FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id
+      `SELECT i.estimate, s.category FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE i.cycle_id = ? AND i.triage = 0`,
     )
     .all(cycle.id)) as Array<{ estimate: number | null; category: string | null }>;
@@ -232,11 +232,11 @@ export async function listWorkspaceCycles(scopeWhereSql: string, scopeArg: strin
   const rows = (await getDb()
     .prepare(
       `SELECT c.id, c.name, c.project_id, p.name AS project_name, p.icon AS project_icon, p.slug AS project_slug, c.start_at, c.end_at, c.completed_at,
-         (SELECT COUNT(*) FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id
+         (SELECT COUNT(*) FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id
             WHERE i.cycle_id = c.id AND i.triage = 0 AND (s.category IS NULL OR s.category != 'cancelled')) AS total,
-         (SELECT COUNT(*) FROM track_issues i JOIN track_statuses s ON s.id = i.status_id
+         (SELECT COUNT(*) FROM track_issues_live i JOIN track_statuses s ON s.id = i.status_id
             WHERE i.cycle_id = c.id AND i.triage = 0 AND s.category = 'done') AS done,
-         (SELECT COUNT(*) FROM track_issues i JOIN track_statuses s ON s.id = i.status_id
+         (SELECT COUNT(*) FROM track_issues_live i JOIN track_statuses s ON s.id = i.status_id
             WHERE i.cycle_id = c.id AND i.triage = 0 AND s.category = 'in_progress') AS started
        FROM track_cycles c JOIN track_projects p ON p.id = c.project_id
        WHERE ${scopeWhereSql} AND ${vis.sql} AND p.status = 'active'

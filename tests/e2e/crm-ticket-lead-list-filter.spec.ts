@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { expect as baseExpect, test, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { e2eDb } from './helpers/db';
+import { switchLook } from './helpers/look';
 
 /**
  * CRM: el filtro "Miembro de la lista" en los índices de Tickets y de Leads,
@@ -137,7 +138,7 @@ test('la barra con el filtro de lista en los cinco aspectos, claro y oscuro, 128
   try {
     const s = await seed(page, request);
     for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
-      expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look, request);
       for (const theme of ['light', 'dark'] as const) {
         await ctx.addCookies([{ name: 'zs_theme', value: theme, url: baseURL }]);
         for (const width of [1280, 390] as const) {

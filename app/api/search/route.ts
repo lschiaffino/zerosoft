@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, realUserId } from '@/lib/session';
 import { searchMeetings } from '@/lib/crm-meetings-index';
+import { searchCrmCalls } from '@/lib/crm-calls-index';
 import { appFromPath, userCanUseApp } from '@/lib/workspace';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
@@ -50,7 +51,8 @@ import { callsActorOf } from '@/lib/calls/actor';
 import { searchSessions as searchFleet } from '@/lib/fleet/sessions';
 import { fleetActorOf } from '@/lib/fleet/api';
 import { searchTime } from '@/lib/time/core';
-import { searchTasks as searchCrew } from '@/lib/crew/core';
+import { searchTasks as searchCrewTasks } from '@/lib/crew/core';
+import { searchWorkspaces as searchCrewWorkspaces } from '@/lib/crew/workspaces';
 import { crewActorOf } from '@/lib/crew/http';
 import { timeActorOf } from '@/lib/time/http';
 import { actorOf as formsActorOf } from '@/lib/forms/http';
@@ -88,6 +90,10 @@ async function getPrivate(req: NextRequest) {
   // Reuniones del CRM (también las que no tienen registro asociado), con las reglas de la página de Reuniones.
   const meetingsP = sessionChatReader(user, req.nextUrl.searchParams.get('locale'))
     .then((chatReader) => searchMeetings(q, { workspaceId: user.id, personId: realUserId(user), ownerScope: scope, chatReader, timeZone: 'UTC' }))
+    .catch(() => []);
+  // Llamadas del CRM (de cualquier canal), con las reglas de la página de Llamadas.
+  const crmCallsP = sessionChatReader(user, req.nextUrl.searchParams.get('locale'))
+    .then((chatReader) => searchCrmCalls(q, { workspaceId: user.id, personId: realUserId(user), ownerScope: scope, chatReader, timeZone: 'UTC' }))
     .catch(() => []);
   const [crm, links, docs, tasks, notes, apps, aiRuns, leads, tickets, records, objects, reports, media, planning, rec, designs, shop, hiring, people, books, sign, forms, send, inbox, calls, fleet, time, crew] = await Promise.all([
     searchAll(user.id, q, scope),
@@ -146,8 +152,10 @@ async function getPrivate(req: NextRequest) {
     userCanUseApp(user, 'fleet') && user.role !== 'guest' ? searchFleet(fleetActorOf(user), q).catch(() => []) : Promise.resolve([]),
     // Time: proyectos por nombre, código o cliente (todos los miembros los ven).
     userCanUseApp(user, 'time') && user.role !== 'guest' ? searchTime(timeActorOf(user), q).catch(() => []) : Promise.resolve([]),
-    // Crew: tus tareas y las compartidas que podés ver, por título, repo o rama.
-    userCanUseApp(user, 'crew') && user.role !== 'guest' ? searchCrew(crewActorOf(user), q).catch(() => []) : Promise.resolve([]),
+    // Crew: tus workspaces y tus tareas (y las compartidas que podés ver), por nombre, título, repo o rama.
+    userCanUseApp(user, 'crew') && user.role !== 'guest'
+      ? Promise.all([searchCrewWorkspaces(crewActorOf(user), q).catch(() => []), searchCrewTasks(crewActorOf(user), q).catch(() => [])]).then(([w, t]) => [...w, ...t].slice(0, 10))
+      : Promise.resolve([]),
   ]);
 
   const items: SearchResultItem[] = [];
@@ -346,6 +354,16 @@ async function getPrivate(req: NextRequest) {
       label: m.subject || 'Untitled meeting',
       meta: m.contact_name || m.contact_email || m.company_name || m.deal_name || '',
       href: `/app/crm/meetings?sv=all&meeting=${encodeURIComponent(m.id)}`,
+    });
+  }
+
+  for (const c of await crmCallsP) {
+    items.push({
+      id: c.id,
+      group: 'crmCalls',
+      label: c.subject || 'Untitled call',
+      meta: c.contact_name || c.contact_email || c.company_name || c.deal_name || '',
+      href: `/app/crm/calls?sv=all&call=${encodeURIComponent(c.id)}`,
     });
   }
 

@@ -1,12 +1,15 @@
 import { getTranslations } from 'next-intl/server';
 import WaShortcutList from '@/components/groups/wa/WaShortcutList';
+import LinesFirstUp from '@/components/groups/LinesFirstUp';
+import { getCurrentUser } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
-/** Sin chat elegido: cómo moverse con el teclado. En mobile se ve solo la lista. */
+/** Sin chat elegido: lo primero (los tres chats que más te esperan) y cómo moverse con el teclado. En mobile se ve solo la lista. */
 export default async function GroupsInboxPage(props: { params: Promise<{ locale: string }> }) {
   const { locale } = await props.params;
-  const t = await getTranslations({ locale, namespace: 'groups' });
+  const [t, user] = await Promise.all([getTranslations({ locale, namespace: 'groups' }), getCurrentUser()]);
+  const me = user ? (user.actingUser?.id ?? user.id) : '';
   const keys: Array<[string[], string]> = [
     [['J', 'K'], t('inbox.keysNav')],
     [['/'], t('inbox.keysSearch')],
@@ -25,6 +28,7 @@ export default async function GroupsInboxPage(props: { params: Promise<{ locale:
     <section className="gr-thread gr-thread-idle" aria-label={t('inbox.pickTitle')}>
       <div className="gr-idle">
         <h2 className="gr-idle-title">{t('inbox.pickTitle')}</h2>
+        {me && <LinesFirstUp me={me} />}
         <dl className="gr-keys">
           {keys.map(([k, label]) => (
             <div key={label}>

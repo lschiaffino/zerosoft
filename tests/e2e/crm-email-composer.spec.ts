@@ -56,12 +56,18 @@ test('firma en Ajustes, y email con varios destinatarios, CC, CCO, firma y tarea
     // La firma se guarda en Ajustes › Integraciones y queda al recargar.
     await page.goto('/en/app/crm/settings?tab=integrations', { waitUntil: 'networkidle' });
     const setting = page.getByTestId('crm-email-signature');
-    await setting.getByTestId('crm-email-signature-input').fill('  Ana Vendedora\nSales, Composer Inc.  \n\n');
+    // El editor de la firma tiene formato; cada línea escrita con Enter queda pegada a la anterior.
+    const sigInput = setting.getByTestId('crm-email-signature-input');
+    await sigInput.click();
+    await sigInput.pressSequentially('Ana Vendedora');
+    await sigInput.press('Enter');
+    await sigInput.pressSequentially('Sales, Composer Inc.');
     await setting.getByTestId('crm-email-signature-save').click();
-    await expect(setting.getByRole('status')).toBeVisible();
-    await expect(setting.getByTestId('crm-email-signature-input')).toHaveValue('Ana Vendedora\nSales, Composer Inc.');
+    await expect(setting.locator('.saved-note')).toBeVisible();
+    expect((await ok<{ signature: string }>(ws.ctx.request.get('/api/crm/email-settings/personal'))).signature).toBe('Ana Vendedora\nSales, Composer Inc.');
     await page.reload({ waitUntil: 'networkidle' });
-    await expect(page.getByTestId('crm-email-signature-input')).toHaveValue('Ana Vendedora\nSales, Composer Inc.');
+    await expect(page.getByTestId('crm-email-signature-input')).toContainText('Ana Vendedora');
+    await expect(page.getByTestId('crm-email-signature-input')).toContainText('Sales, Composer Inc.');
 
     await page.goto(`/en/app/crm/contacts/${ws.contact.id}?tab=activity&compose=email`, { waitUntil: 'networkidle' });
     const form = composer(page);
@@ -264,6 +270,13 @@ test('el composer de email en los cinco aspectos, claro y oscuro, a 1280 y 390',
         signature: form.getByTestId('timeline-email-signature-toggle').locator('xpath=ancestor::label'),
         followUp: form.getByTestId('timeline-follow-up-toggle').locator('xpath=ancestor::label'),
         when: form.getByTestId('timeline-follow-up-when'),
+        // La barra de formato del cuerpo (negrita, listas, link).
+        bold: form.getByTestId('rte-fixed-toolbar').locator('[data-format="bold"]'),
+        list: form.getByTestId('rte-fixed-toolbar').locator('[data-format="slash.bullet"]'),
+        link: form.getByTestId('rte-fixed-toolbar').locator('[data-format="link"]'),
+        body: form.getByTestId('timeline-email-editor'),
+        // Guardar borrador, al lado de Enviar.
+        saveDraft: form.getByTestId('timeline-email-save-draft'),
       };
       for (const [name, control] of Object.entries(controls)) {
         const box = (await control.boundingBox())!;

@@ -32,8 +32,9 @@
   padding: 24px 32px 104px;
 }
 
-/* La banda es sticky: el foco, los anclajes y scrollIntoView dejan su alto libre arriba. */
-html:has(.app-frame) { scroll-padding-top: calc(48px + 8px); }
+/* La banda es sticky: el foco, los anclajes y scrollIntoView dejan su alto libre arriba.
+   has-app-frame la pone el layout de la app (components/ui/RootClass.tsx). */
+html.has-app-frame { scroll-padding-top: calc(48px + 8px); }
 
 /* ---------- Banda ---------- */
 

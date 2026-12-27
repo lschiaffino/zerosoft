@@ -613,6 +613,7 @@ export default async function ContactDetailPage(props: {
             name: x.name,
             subject: x.subject,
             body: x.body,
+            bodyFormat: x.body_format === 'md' ? ('md' as const) : ('text' as const),
           })),
           aiEnabled: aiEnabled(),
           trackingDefault: emailSettings.trackingEnabled,

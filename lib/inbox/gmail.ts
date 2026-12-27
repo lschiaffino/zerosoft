@@ -31,6 +31,7 @@ import { InboxError } from './types';
 import { backFromBin, inInboxNow, type EmailBin } from './email-bin';
 import { wantsReceipts, type EmailComposeInput, type EmailSendOpts, type QuotedEmail } from './email-provider';
 import { moveToBcc, replyRecipients } from './reply-recipients';
+import { fromHeader, resolveFrom, sendAsAddresses, sendAsStale, serializeSendAs, type SendAsAddress } from './send-as';
 import { FAKE_GOOGLE_INVITE_UID } from '../google-calendar-fake';
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
@@ -141,6 +142,8 @@ export async function completeGmailConnect(owner: string, code: string): Promise
     scope: tok.scope ?? '',
   });
   await setAccountState(account.id, { status: 'connected', error: '', provider: 'google' });
+  // Los alias "Enviar como" (hola@, ventas@...): el campo de respuesta ofrece elegir desde cuál sale.
+  await refreshSendAs(account, tok.access_token).catch(() => null);
   // Cuenta nueva: además de la bandeja reciente, todo el correo viejo entra en segundo plano (una vez por cuenta).
   if (!existing) {
     const { ensureAutoImport } = await import('./import-jobs');
@@ -404,6 +407,20 @@ async function syncFake(account: AccountRow): Promise<number> {
 }
 
 /**
+ * Lee los alias "Enviar como" de la cuenta en Gmail (los verificados y la dirección principal) y los guarda
+ * (lib/inbox/send-as.ts). Alcanza con el permiso de lectura que ya se pide al conectar.
+ */
+export async function refreshSendAs(account: AccountRow, token: string, now = new Date()): Promise<void> {
+  const res = await gmail<{ sendAs?: Array<{ sendAsEmail?: string; displayName?: string; isPrimary?: boolean; verificationStatus?: string }> }>(token, '/settings/sendAs');
+  const list: SendAsAddress[] = (res.sendAs ?? [])
+    .filter((a) => a.isPrimary || !a.verificationStatus || a.verificationStatus === 'accepted')
+    .map((a) => ({ email: String(a.sendAsEmail ?? ''), name: String(a.displayName ?? '') }));
+  const raw = serializeSendAs(account.address, list, now.toISOString());
+  await getDb().prepare('UPDATE inbox_accounts SET send_as = ? WHERE id = ?').run(raw, account.id);
+  account.send_as = raw;
+}
+
+/**
  * Sincroniza una cuenta: la primera vez trae los hilos de la bandeja (últimos
  * 60 días, hasta 80); después, solo lo que cambió desde el último historyId.
  * Devuelve cuántos hilos tocó.
@@ -412,6 +429,8 @@ export async function syncGmail(account: AccountRow, opts: { maxThreads?: number
   if (account.kind !== 'gmail' || account.status === 'disconnected') return 0;
   if (account.provider === 'fake') return syncFake(account);
   const token = await accessToken(account);
+  // Una vez por día, los alias "Enviar como" (pudo sumar o sacar alguno en Gmail). Mejor esfuerzo.
+  if (sendAsStale(account.send_as)) await refreshSendAs(account, token).catch(() => null);
   const max = opts.maxThreads ?? 80;
   let ids: string[] = [];
   let historyId = '';
@@ -552,7 +571,7 @@ export async function binGmailThread(account: AccountRow, threadExternalId: stri
   else await modify(['SPAM'], ['INBOX']);
 }
 
-const fakeSent: Array<{ autoReply?: boolean; to: string; cc?: string; bcc?: string; subject: string; text: string; html?: string; attachments?: Array<{ filename: string; mimetype: string; size: number }>; inline?: Array<{ cid: string; filename: string; mimetype: string; size: number }> }> = ((globalThis as unknown as { __inboxGmailFake?: typeof fakeSent }).__inboxGmailFake ??= []);
+const fakeSent: Array<{ autoReply?: boolean; from?: string; to: string; cc?: string; bcc?: string; subject: string; text: string; html?: string; attachments?: Array<{ filename: string; mimetype: string; size: number }>; inline?: Array<{ cid: string; filename: string; mimetype: string; size: number }> }> = ((globalThis as unknown as { __inboxGmailFake?: typeof fakeSent }).__inboxGmailFake ??= []);
 
 /** Envíos de la cuenta falsa (tests). */
 export function fakeGmailSent(): ReadonlyArray<(typeof fakeSent)[number]> {
@@ -686,10 +705,15 @@ export async function sendGmailReply(account: AccountRow, thread: ThreadRow, tex
     .get(thread.id)) as { from_me: number; sender_handle: string; subject: string; email_to: string; email_cc: string; email_message_id: string } | undefined;
   // A todos (quien escribió, el resto de Para y Cc) salvo que se pida responder solo a quien escribió.
   // Quien se pasó a copia oculta sale de Para y Cc (lib/inbox/reply-recipients.ts › moveToBcc).
-  const rcpt = moveToBcc(replyRecipients(last ? { fromMe: !!last.from_me, senderHandle: last.sender_handle, emailTo: last.email_to, emailCc: last.email_cc ?? '' } : null, account.address, opts.replyAll !== false, thread.handle), opts.toBcc);
+  // Ninguna de mis direcciones (la de la cuenta y sus alias "Enviar como") recibe la respuesta.
+  const mine = sendAsAddresses(account);
+  const rcpt = moveToBcc(replyRecipients(last ? { fromMe: !!last.from_me, senderHandle: last.sender_handle, emailTo: last.email_to, emailCc: last.email_cc ?? '' } : null, mine.map((a) => a.email).join(', '), opts.replyAll !== false, thread.handle), opts.toBcc);
   if (!rcpt?.to.length) throw new InboxError('invalid_input', 400);
   const subject = last?.subject ? (/^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject}`) : '';
-  return sendGmail(account, { to: rcpt.to.join(', '), cc: rcpt.cc.join(', '), ...(rcpt.bcc.length ? { bcc: rcpt.bcc.join(', ') } : {}), subject, text, threadId: thread.external_id, inReplyTo: last?.email_message_id ?? '', uploads, receipts: !opts.autoReply && wantsReceipts(account, opts), ...(opts.autoReply ? { autoReply: true } : {}) }, thread);
+  // Desde un alias "Enviar como" de la cuenta (lib/inbox/send-as.ts); uno que no es de la cuenta no sale.
+  const from = resolveFrom(opts.from, mine);
+  if (from === null) throw new InboxError('invalid_from', 400);
+  return sendGmail(account, { ...(from ? { from } : {}), to: rcpt.to.join(', '), cc: rcpt.cc.join(', '), ...(rcpt.bcc.length ? { bcc: rcpt.bcc.join(', ') } : {}), subject, text, threadId: thread.external_id, inReplyTo: last?.email_message_id ?? '', uploads, receipts: !opts.autoReply && wantsReceipts(account, opts), ...(opts.autoReply ? { autoReply: true } : {}) }, thread);
 }
 
 /** Correo nuevo: crea el hilo con lo que devuelve Gmail. */
@@ -715,7 +739,7 @@ export function composeRecipients(input: { to: string; cc?: string; bcc?: string
 
 async function sendGmail(
   account: AccountRow,
-  input: { to: string; cc?: string; bcc?: string; subject: string; text: string; threadId: string; inReplyTo: string; uploads?: EmailUpload[]; files?: OutFile[]; receipts: boolean; quoted?: QuotedEmail; autoReply?: boolean },
+  input: { from?: SendAsAddress; to: string; cc?: string; bcc?: string; subject: string; text: string; threadId: string; inReplyTo: string; uploads?: EmailUpload[]; files?: OutFile[]; receipts: boolean; quoted?: QuotedEmail; autoReply?: boolean },
   thread: ThreadRow | null,
   localId?: string,
 ): Promise<string> {
@@ -731,7 +755,7 @@ async function sendGmail(
   const { parts, inline } = await outgoingBody(account.owner_id, input.text, account.signature ?? '', !!receipts, files, input.quoted);
   if (receipts && parts.html) parts.html = receipts.withOpenPixel(parts.html, openToken);
   const mime = buildMime({
-    from: account.address,
+    from: input.from ? fromHeader(input.from) : account.address,
     to: input.to,
     subject: input.subject,
     text: parts.text,
@@ -747,7 +771,7 @@ async function sendGmail(
   });
   let sent: { id: string; threadId: string };
   if (account.provider === 'fake') {
-    fakeSent.push({ ...(input.autoReply ? { autoReply: true } : {}), to: input.to, ...(input.cc ? { cc: input.cc } : {}), ...(input.bcc ? { bcc: input.bcc } : {}), subject: input.subject, text: parts.text, ...(parts.html ? { html: parts.html } : {}), ...(files.length ? { attachments: files.map((f) => ({ filename: f.filename, mimetype: f.mimetype, size: f.data.length })) } : {}), ...(inline.length ? { inline: inline.map((i) => ({ cid: i.cid, filename: i.filename, mimetype: i.mimetype, size: i.data.length })) } : {}) });
+    fakeSent.push({ ...(input.autoReply ? { autoReply: true } : {}), ...(input.from ? { from: input.from.email } : {}), to: input.to, ...(input.cc ? { cc: input.cc } : {}), ...(input.bcc ? { bcc: input.bcc } : {}), subject: input.subject, text: parts.text, ...(parts.html ? { html: parts.html } : {}), ...(files.length ? { attachments: files.map((f) => ({ filename: f.filename, mimetype: f.mimetype, size: f.data.length })) } : {}), ...(inline.length ? { inline: inline.map((i) => ({ cid: i.cid, filename: i.filename, mimetype: i.mimetype, size: i.data.length })) } : {}) });
     sent = { id: `fake-sent-${Date.now()}-${fakeSent.length}`, threadId: input.threadId || `fake-thread-${localId ?? Date.now()}` };
   } else {
     const token = await accessToken(account);
@@ -769,7 +793,7 @@ async function sendGmail(
   // También un reenvío con el HTML del original (se ve como lo vio quien lo recibe).
   const ownHtml = inline.length > 0 || !!input.quoted;
   // La copia oculta queda en el mensaje (solo en el nuestro: a los demás no les llega), como en Enviados de Gmail.
-  const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}), ...(input.bcc ? { bcc: input.bcc } : {}), ...(input.autoReply ? { away: true } : {}) };
+  const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}), ...(input.bcc ? { bcc: input.bcc } : {}), ...(input.autoReply ? { away: true } : {}), ...(input.from ? { from: input.from.email } : {}) };
   // Lo que se guarda es lo que leyó quien lo recibe en texto: sin las marcas y con la firma.
   await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(Object.keys(stored).length ? { meta: JSON.stringify(stored) } : {}) });
   await afterInlineSend(account.owner_id, t.id, sent.id, parts.html ?? '', inline, parts.images.map((i) => i.url), !!input.quoted);

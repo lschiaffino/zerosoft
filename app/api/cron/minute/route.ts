@@ -152,6 +152,8 @@ export async function GET(req: NextRequest) {
   // Crew: arranca las tareas en cola que el pedido no llegó a arrancar y cierra las que terminaron (compare-and-set por
   // tarea; solo lee mientras nada cambia).
   const crew = await import('@/lib/crew/core').then((m) => m.tickCrew({ limit: 20, deadline: Date.now() + 25_000 })).catch(() => null);
+  // Crew: workspaces que se quedaron creando (el after() del pedido se cortó); compare-and-set por workspace.
+  await import('@/lib/crew/workspaces').then((m) => m.tickWorkspaces({ limit: 3, deadline: Date.now() + 25_000 })).catch(() => null);
   // Voice: grabaciones colgadas y notas con IA en cola (claim por fila en notes_status).
   const voice = await runVoiceCron({ budgetMs: 20_000, cleanup: false }).catch(() => null);
   // Agentes de datos y prospección del CRM (claim por ítem en claimed_at).
@@ -186,8 +188,11 @@ export async function GET(req: NextRequest) {
     import('../../crm/export/route'),
     import('../../crm/tickets/export/route'),
     import('../../crm/meetings/export/route'),
+    import('../../crm/calls/export/route'),
   ])
-    .then(([m, view, tickets, meetings]) => m.processExportJobs({ view: view.GET, tickets: tickets.GET, meetings: meetings.GET }, { limit: 3, budgetMs: 60_000 }))
+    .then(([m, view, tickets, meetings, calls]) =>
+      m.processExportJobs({ view: view.GET, tickets: tickets.GET, meetings: meetings.GET, calls: calls.GET }, { limit: 3, budgetMs: 60_000 }),
+    )
     .catch(() => null);
   const crmImports = await processCrmImportJobs({ budgetMs: Math.max(0, CRM_IMPORT_BUDGET_MS - (Date.now() - start)) }).catch(() => null);
   // CRM › sync con HubSpot: la vista previa que alguien arrancó y dejó corriendo (solo lee; claim por fila).

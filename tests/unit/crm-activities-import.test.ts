@@ -9,6 +9,8 @@ import {
   importOutcome,
   importTaskStatus,
   parseImportDateTime,
+  splitNames,
+  splitRecordIds,
 } from '@/lib/crm-import-activities';
 import { listImportHistory, undoImport, type ImportHistoryViewer } from '@/lib/crm-import-history';
 import { setMemberVisibility } from '@/lib/crm-visibility';
@@ -113,6 +115,11 @@ describe('mapeo de columnas de actividades', () => {
     expect(
       hubspotMapping(['Record ID', 'Call title', 'Call notes', 'Activity date', 'Call outcome', 'Call duration (HH:mm:ss)', 'Associated Contact'], 'activities'),
     ).toEqual(['', 'subject', 'body', 'activityDate', 'outcome', 'duration', 'contactEmail']);
+    expect(guessMapping(['Associated Contact IDs', 'Associated Company IDs', 'Associated Deal IDs'], 'activities')).toEqual([
+      'contactRecordId',
+      'companyRecordId',
+      'dealRecordId',
+    ]);
   });
 });
 
@@ -170,6 +177,56 @@ describe('import de actividades', () => {
     // La fecha de actividad del contacto sale de la nota importada (o de una más nueva).
     const contact = (await getDb().prepare('SELECT last_activity_at FROM crm_contacts WHERE id = ?').get(ana.id)) as { last_activity_at: string | null };
     expect(contact.last_activity_at! >= '2026-03-04 14:30:00').toBe(true);
+  });
+
+  it('una celda con varios registros: el primero es el principal y los demás quedan asociados como extra', async () => {
+    const w = await workspaceWithMember('aci-multi');
+    const ana = await createContact(w.owner.id, { firstName: 'Ana', email: 'ana@multi.test' });
+    const bo = await createContact(w.owner.id, { firstName: 'Bo', email: 'bo@multi.test' });
+    const cy = await createContact(w.owner.id, { firstName: 'Cy', email: 'cy@multi.test' });
+    const acme = await createCompany(w.owner.id, { name: 'Acme, Inc.', domain: 'acme-multi.test' });
+    const globex = await createCompany(w.owner.id, { name: 'Globex', domain: 'globex-multi.test' });
+    const d1 = await dealNamed(w.owner.id, 'Multi one');
+    const d2 = await dealNamed(w.owner.id, 'Multi two');
+    session.user = asOwner(w.owner);
+    const res = await run({
+      entity: 'activities',
+      mode: 'skip',
+      rows: [
+        // Como el export de HubSpot: "Associated Contact" con nombre y email, separados por ";".
+        { activityType: 'Call', subject: 'Group call', contactEmail: 'Ana (ana@multi.test); Bo (bo@multi.test); Nobody (nobody@multi.test)', companyName: 'Acme, Inc.; Globex', dealRecordId: `${d1.id}; ${d2.id}` },
+        // Record IDs separados por comas y espacios.
+        { activityType: 'Note', body: 'By ids', contactRecordId: `${cy.id}, ${ana.id} missing-id` },
+      ],
+    });
+    expect(res.created).toBe(2);
+    const errs = res.errors.join('\n');
+    expect(errs).toMatch(/Row 1: 1 of 3 contact emails not found/);
+    expect(errs).not.toMatch(/nobody@multi\.test/);
+    expect(errs).toMatch(/Row 2: contact record ID "missing-id" not found/);
+
+    const rows = await activitiesOf(w.owner.id);
+    const links = async (id: string) =>
+      (
+        (await getDb().prepare('SELECT kind, record_id FROM crm_activity_links WHERE activity_id = ? ORDER BY kind, record_id').all(id)) as Array<{
+          kind: string;
+          record_id: string;
+        }>
+      ).map((l) => `${l.kind}:${l.record_id}`);
+    const call = rows.find((r) => r.subject === 'Group call')!;
+    expect(call.contact_id).toBe(ana.id);
+    expect(call.company_id).toBe(acme.id);
+    expect(call.deal_id).toBe(d1.id);
+    expect(await links(call.id)).toEqual([`company:${globex.id}`, `contact:${bo.id}`, `deal:${d2.id}`].sort());
+    const note = rows.find((r) => r.body === 'By ids')!;
+    expect(note.contact_id).toBe(cy.id);
+    expect(await links(note.id)).toEqual([`contact:${ana.id}`]);
+  });
+
+  it('separar varios valores de una celda', () => {
+    expect(splitRecordIds(' 101; 102,103  104 ;101 ')).toEqual(['101', '102', '103', '104']);
+    expect(splitRecordIds(undefined)).toEqual([]);
+    expect(splitNames('Acme, Inc.; Globex ;; Acme, Inc.')).toEqual(['Acme, Inc.', 'Globex']);
   });
 
   it('dos deals con el mismo nombre: no asocia ninguno y pide el Record ID', async () => {

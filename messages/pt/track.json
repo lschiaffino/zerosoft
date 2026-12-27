@@ -154,7 +154,7 @@
     "linkCopied": "Link copiado",
     "deleteIssue": "Excluir issue",
     "deleteTitle": "Excluir {identifier}?",
-    "deleteBody": "O issue e seus sub-issues são excluídos. Não é possível desfazer.",
+    "deleteBody": "O issue e seus sub-issues vão para Excluídos recentemente da equipe, onde podem ser restaurados por 30 dias.",
     "deleteError": "Não foi possível excluir o issue.",
     "startDate": "Início",
     "addSubtask": "Sub-issue",
@@ -162,7 +162,9 @@
     "addRelation": "Relação",
     "estimatePlaceholder": "Pontos",
     "estimateUnit": "pts",
-    "editDescription": "Editar descrição"
+    "editDescription": "Editar descrição",
+    "copyError": "Não foi possível criar a cópia.",
+    "copySubIssues": "Copiar também {count, plural, one {o seu # sub-issue} other {os seus # sub-issues}}"
   },
   "subtasks": {
     "title": "Sub-issues",
@@ -428,6 +430,7 @@
       "updated": "{actor} editou o issue",
       "subissue": "{actor} adicionou um sub-issue",
       "relation": "{actor} adicionou uma relação",
+      "unblocked": "Não está mais bloqueado",
       "reminder": "Lembrete que você definiu",
       "due_soon": "A data de vencimento está chegando",
       "overdue": "Passou a data de vencimento",
@@ -600,7 +603,8 @@
     "audit": "Track: audit log",
     "releases": "Releases",
     "newRelease": "Novo release",
-    "shortcuts": "Track: atalhos de teclado"
+    "shortcuts": "Track: atalhos de teclado",
+    "recentlyDeleted": "Excluídos recentemente em {team}"
   },
   "statusSettings": {
     "title": "Status do workflow",
@@ -895,7 +899,7 @@
     "labels": "Etiquetas",
     "cycle": "Ciclo",
     "delete": "Excluir",
-    "confirmDelete": "Excluir {count} issues? Não dá para desfazer.",
+    "confirmDelete": "Excluir {count} issues? Eles ficam 30 dias em Excluídos recentemente.",
     "unassign": "Sem responsável",
     "noCycle": "Sem ciclo",
     "addLabel": "Adicionar {name}",
@@ -990,7 +994,8 @@
       "planMilestone": "Milestone",
       "plan": "Project",
       "release": "Release",
-      "parent": "Issue pai"
+      "parent": "Issue pai",
+      "focus": "Foco"
     },
     "sorts": {
       "manual": "Manual",
@@ -1006,7 +1011,16 @@
       "status_time": "Tempo no status"
     },
     "noRelease": "Sem release",
-    "noParent": "Sem issue pai"
+    "noParent": "Sem issue pai",
+    "focus": {
+      "urgent": "Urgente",
+      "sla": "Com SLA",
+      "blocking": "Bloqueiam outros issues",
+      "cycle": "Cycle em andamento",
+      "active": "Outros issues ativos",
+      "backlog": "Backlog",
+      "done": "Concluídos"
+    }
   },
   "subscription": {
     "subscribe": "Inscrever-me",
@@ -1021,6 +1035,7 @@
     "dueTomorrow": "{identifier} vence amanhã",
     "dueToday": "{identifier} vence hoje",
     "overdue": "{identifier} já venceu",
+    "unblocked": "{identifier} não está mais bloqueado",
     "digestSubject": "Track: {count} não lidas",
     "immediateSubject": "Track: {count} novas",
     "digestHeading": "Seu resumo diário do Track",
@@ -1880,6 +1895,9 @@
       "issue_created": "criou",
       "issue_updated": "alterou",
       "issue_deleted": "excluiu",
+      "issue_restored": "restaurou",
+      "issue_purged": "excluiu de vez",
+      "issue_auto_purged": "removeu de Excluídos recentemente os issues que completaram 30 dias",
       "comment_created": "comentou em",
       "comment_updated": "editou um comentário em",
       "comment_deleted": "excluiu um comentário em",
@@ -1937,7 +1955,8 @@
       "labels": "Etiquetas",
       "templates": "Modelos",
       "members": "Membros",
-      "projects": "Teams"
+      "projects": "Teams",
+      "count": "Issues"
     },
     "values": {
       "owner": "Dono",
@@ -2069,7 +2088,10 @@
       "runFlowLimited": "O workspace chegou ao limite de execuções por hora. Tente mais tarde.",
       "runFlowLimitedSome": "O resto bateu no limite de execuções por hora.",
       "runFlowError": "Não foi possível rodar o flow. Tente de novo.",
-      "convertToProject": "Converter em project"
+      "convertToProject": "Converter em project",
+      "makeCopy": "Fazer uma cópia…",
+      "descriptionHistory": "Histórico da descrição…",
+      "copyCreated": "{id} foi criado como cópia de {from}"
     },
     "editor": {
       "todo": "Lista de tarefas",
@@ -2108,6 +2130,10 @@
       "tooLong": "Longo demais: o limite é de 200.000 caracteres. O resto não será salvo.",
       "comment": "Comentar a seleção",
       "mention": "Mencionar alguém da equipe",
+      "textColor": "Cor do texto",
+      "textSize": "Tamanho do texto",
+      "colors": {"default": "Padrão", "red": "Vermelho", "orange": "Laranja", "green": "Verde", "blue": "Azul", "purple": "Roxo", "gray": "Cinza"},
+      "sizes": {"small": "Pequeno", "normal": "Normal", "large": "Grande"},
       "docCreate": "Nova página “{title}”",
       "docUntitled": "Sem título"
     },
@@ -2919,6 +2945,7 @@
   "crew": {
     "title": "Crew",
     "start": "Começar no Crew",
+    "workspace": "Abrir um workspace do Crew",
     "again": "Nova tarefa",
     "pr": "PR #{n}",
     "status": {
@@ -3040,7 +3067,7 @@
   "prefs": {
     "tab": "Preferências",
     "title": "Automações e fluxo de trabalho",
-    "help": "O que o Track faz por você quando você cria ou move issues. Só afeta você, em todos os seus workspaces.",
+    "help": "Onde o Track abre e o que ele faz por você quando você cria ou move issues. Só afeta você, em todos os seus workspaces.",
     "error": "Não foi possível salvar. Tente de novo.",
     "loadError": "Não foi possível carregar suas preferências. Recarregue a página para tentar de novo.",
     "assignNewToMe": {
@@ -3058,6 +3085,66 @@
     "branchCopyAssign": {
       "label": "Atribuir o issue a mim ao copiar o branch do git",
       "help": "Copiar o nome do branch de um issue sem responsável o atribui a você."
+    },
+    "homeView": {
+      "label": "Visualização inicial",
+      "help": "A visualização em que o Track abre quando você entra: uma visualização fixa, o cycle em andamento de um team ou uma das suas visualizações favoritas. A visão geral dos teams continua na barra lateral, em Mais.",
+      "options": {
+        "overview": "Visão geral dos teams",
+        "my-issues": "Meus issues",
+        "inbox": "Inbox",
+        "issues": "Todos os issues"
+      },
+      "groups": {
+        "cycle": "Cycle em andamento",
+        "favorite": "Visualizações favoritas"
+      },
+      "missing": "Não está mais disponível (o Track abre na visão geral)",
+      "loading": "Carregando…"
     }
+  },
+  "descriptionHistory": {
+    "title": "Histórico da descrição",
+    "loading": "Carregando…",
+    "error": "Não foi possível carregar o histórico. Feche e tente de novo.",
+    "empty": "Ainda não há versões anteriores. A partir de agora, cada vez que a descrição mudar, o texto que ela tinha antes fica aqui.",
+    "versions": "Versões anteriores",
+    "text": "Texto desta versão",
+    "showChanges": "Mostrar mudanças",
+    "changes": "Mudanças entre esta versão e a descrição atual",
+    "removed": "Removido depois",
+    "added": "Adicionado depois",
+    "same": "O mesmo texto da descrição atual.",
+    "replacedBy": "Substituída por {name}",
+    "replaced": "Substituída",
+    "close": "Fechar",
+    "restore": "Restaurar esta versão"
+  },
+  "trash": {
+    "title": "Excluídos recentemente",
+    "desc": "Os issues excluídos ficam aqui por {days} dias. Depois são excluídos de vez.",
+    "emptyTitle": "Nada excluído",
+    "emptyBody": "Os issues excluídos nesta equipe aparecem aqui por {days} dias.",
+    "restore": "Restaurar",
+    "purge": "Excluir de vez",
+    "restoreLabel": "Restaurar {id}",
+    "purgeLabel": "Excluir {id} de vez",
+    "subIssues": "{count, plural, one {# sub-issue} other {# sub-issues}}",
+    "deletedBy": "Excluído {when} por {name}",
+    "deletedAt": "Excluído {when}",
+    "daysLeft": "{count, plural, =0 {Sai hoje} one {Resta # dia} other {Restam # dias}}",
+    "restored": "{id} voltou para a equipe.",
+    "purged": "{id} foi excluído de vez.",
+    "confirmTitle": "Excluir {id} de vez?",
+    "confirmBody": "Não dá para desfazer. Os comentários, anexos e sub-issues vão junto.",
+    "cancel": "Cancelar",
+    "error": "Não deu certo. Tente de novo.",
+    "forbidden": "Você não tem permissão para fazer isso.",
+    "back": "Voltar para {team}",
+    "more": "Mostrando os últimos {shown} de {total}.",
+    "listLabel": "Issues excluídos",
+    "goneTitle": "Este issue foi excluído",
+    "goneBody": "{id} {title} está em Excluídos recentemente de {team}. {count, plural, =0 {Hoje ele é excluído de vez.} one {Pode ser restaurado por mais # dia.} other {Pode ser restaurado por mais # dias.}}",
+    "goneAction": "Abrir Excluídos recentemente"
   }
 }

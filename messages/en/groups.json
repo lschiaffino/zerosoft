@@ -167,6 +167,7 @@
     "summaryBusy": "Reading the conversation...",
     "close": "Close",
     "reopen": "Reopen",
+    "sentClosed": "Sent and closed",
     "details": "Details",
     "flaggedBanner": "A customer message has waited longer than your limit.",
     "waitingBanner": "Waiting for a reply.",
@@ -1437,12 +1438,25 @@
     "exampleVar": "company",
     "exampleSuffix": "Support"
   },
+  "cover": {
+    "label": "How {name} organizes it",
+    "enter": "View as {name} organizes it",
+    "exit": "Back to my own setup",
+    "banner": "You are viewing this line the way {name} organizes it today: their lists and folders, read-only. To filter, move or edit your own way, make your copy: {name}'s setup stays as it is.",
+    "views": "{name}'s lists",
+    "folders": "{name}'s folders",
+    "readOnly": "{name}'s list, read-only.",
+    "copy": "Copy to my lists",
+    "copied": "Copied {name} to your lists.",
+    "copyAll": "Make my own copy to change it",
+    "copiedAll": "Your copy of {name}'s setup is ready: {lists, plural, =0 {no new lists} one {# list} other {# lists}} and {folders, plural, =0 {no folders} one {# folder} other {# folders}}. They are yours: change anything, {name}'s setup stays as it is."
+  },
   "lists": {
     "sidebar": "Saved lists",
     "pick": "Saved list",
     "allChats": "All chats",
     "sharedTag": "Shared with the team",
-    "privateTag": "Only you",
+    "privateTag": "Private",
     "saveChanges": "Save changes",
     "rename": "Rename",
     "moreFilters": "More filters",
@@ -1460,7 +1474,7 @@
     "name": "List name",
     "namePlaceholder": "Pro clients waiting",
     "shared": "Share with the team",
-    "saveHelp": "Saves the search and every filter that is on right now. The list shows in the sidebar and in ⌘K, and works as a broadcast audience.",
+    "saveHelp": "Saves the search and every filter that is on right now. The list shows in the sidebar and in ⌘K, and works as a broadcast audience. If a line is in your name, people with access to that line can see your private lists that are not about another line, to cover for you, without changing them.",
     "broadcast": "Broadcast"
   },
   "tasks": {
@@ -1929,6 +1943,32 @@
     "action": "Go to inbox"
   },
   "wa": {
+    "reactionPreview": {
+      "me": "You reacted {emoji} to \"{text}\"",
+      "named": "{name} reacted {emoji} to \"{text}\"",
+      "them": "Reacted {emoji} to \"{text}\"",
+      "message": "Message"
+    },
+    "firstUp": {
+      "title": "First up",
+      "subtitle": "The three chats waiting on you the most: oldest first, with VIPs and questions ahead.",
+      "empty": "Nobody is waiting on your reply.",
+      "error": "Could not load the chats waiting on you.",
+      "retry": "Try again",
+      "waiting": "Waiting {when}",
+      "reason": {
+        "vip": "VIP",
+        "question": "Question",
+        "mine": "Yours"
+      },
+      "done": "Done",
+      "doneLabel": "Mark {name} as done",
+      "close": "Close chat",
+      "closeLabel": "Close the chat with {name}",
+      "doneToast": "{name} marked as done.",
+      "closed": "Chat with {name} closed.",
+      "undo": "Undo"
+    },
     "tone": {
       "label": "Notification tone",
       "help": "Plays when a message arrives here with the tab in the background. Only in this browser.",
@@ -2067,6 +2107,8 @@
       "archive": "Archive or unarchive",
       "mute": "Mute or unmute",
       "editLast": "Edit your last message (with the message field empty)",
+      "sendDone": "Send and close the chat",
+      "sendDoneInbox": "Send and mark the chat done",
       "mac": "On a Mac, Ctrl+Option or Cmd+Ctrl."
     },
     "readMore": "Read more",
@@ -2171,6 +2213,7 @@
     "openInfo": "Info about {name}",
     "loadOlder": "Load older messages",
     "toEnd": "Go to the latest message",
+    "toMention": "{n, plural, one {Go to the unread mention} other {Go to the next of # unread mentions}}",
     "composeAs": "Write as",
     "typeMessage": "Type a message",
     "recording": "Recording voice note",
@@ -2327,6 +2370,7 @@
     "openNewWindow": "Open in new window",
     "contactInfo": "Contact info",
     "copyPhone": "Copy number",
+    "phoneChat": "Chat with {phone}",
     "phoneCopied": "Number copied",
     "groupInfo": "Group info",
     "exportChat": "Export chat",
@@ -2805,6 +2849,8 @@
   "lines": {
     "selectorLabel": "Line",
     "all": "All lines",
+    "unnamedLine": "New line",
+    "notConnected": "Not connected",
     "accessGroupNote": "This line is in the group {group}: the people and teams who have that group see it too.",
     "groupLines": "{n, plural, one {# line} other {# lines}}",
     "allChats": "All chats",

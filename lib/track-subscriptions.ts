@@ -55,7 +55,7 @@ export async function listIssueSubscriberIds(issueId: string): Promise<string[]>
     .prepare(
       `WITH issue AS (
          SELECT i.id, i.project_id, i.creator_id, i.assignee_id, p.team_id, p.owner_id
-         FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+         FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
          WHERE i.id = ?
        ),
        candidates(user_id) AS (

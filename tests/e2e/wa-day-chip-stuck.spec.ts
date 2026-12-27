@@ -127,7 +127,15 @@ async function openWithoutStuckDate(page: Page) {
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await page.mouse.wheel(0, -150);
   await expect(box).toHaveClass(/is-scrolling/);
-  await expect(box.locator('.wa-day.is-stuck').first()).toHaveCSS('opacity', '1');
+  // La fecha pegada se esconde a propósito mientras pasa sobre la hora de un mensaje (`is-covering`, stuck-days.ts).
+  // Dónde cae después de la rueda depende del layout (entre otras cosas, el nombre del día cambia con la fecha): en CI
+  // del 2026-12-25 quedaba justo sobre una hora. Se sigue girando de a poco hasta una posición libre y ahí tiene que verse.
+  await expect(async () => {
+    const free = box.locator('.wa-day.is-stuck:not(.is-covering)');
+    if (!(await free.count())) await page.mouse.wheel(0, -40);
+    await expect(box).toHaveClass(/is-scrolling/, { timeout: 1_000 });
+    await expect(free.first()).toHaveCSS('opacity', '1', { timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
 }
 
 for (const width of [1280, 390]) {

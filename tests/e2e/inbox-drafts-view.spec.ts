@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Inbox, la vista Borradores (como Borradores de Superhuman y Gmail): /app/inbox/v/drafts lista los chats con algo
@@ -80,7 +81,7 @@ test('drafts view: lists chats with an unsent draft (also archived), empty state
 
   // En los cinco aspectos, claro y oscuro, a 1280 y a 390.
   for (const [i, look] of LOOKS.entries()) {
-    expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+    await switchLook(page, look, request);
     for (const [j, width] of [1280, 390].entries()) {
       const theme = (i + j) % 2 === 0 ? 'light' : 'dark';
       await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);

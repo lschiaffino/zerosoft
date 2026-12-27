@@ -4,6 +4,8 @@ import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import QuickModal, { useKeyShortcut } from '@/components/app/QuickModal';
+import { noteMarkdownToText, plainToMarkdown } from '@/lib/crm-note-format';
+import NoteEditor, { RichNoteBody } from './RichNote';
 
 export interface TemplateRowView {
   id: string;
@@ -11,6 +13,8 @@ export interface TemplateRowView {
   name: string;
   subject: string;
   body: string;
+  /** 'md' = con formato (markdown); 'text' = los de antes, en texto plano. */
+  bodyFormat: 'text' | 'md';
   updated: string;
   canManage: boolean;
 }
@@ -23,6 +27,9 @@ interface Draft {
   body: string;
   canManage: boolean;
 }
+
+const NO_PEOPLE: never[] = [];
+const BODY_MAX = 20000;
 
 /** Variables disponibles (lib/crm-email.ts TEMPLATE_VARIABLES + custom). */
 const VARIABLES = [
@@ -57,7 +64,7 @@ export default function TemplatesView({
   const [previewContact, setPreviewContact] = useState('');
   const [preview, setPreview] = useState<{ subject: string; body: string; missing: string[] } | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const bodyWrap = useRef<HTMLDivElement>(null);
 
   const visible = rows.filter((r) => r.kind === tab);
 
@@ -69,7 +76,8 @@ export default function TemplatesView({
   useKeyShortcut('c', () => openNew(), draft === null);
 
   function openEdit(r: TemplateRowView) {
-    setDraft({ id: r.id, kind: r.kind, name: r.name, subject: r.subject, body: r.body, canManage: r.canManage });
+    // El editor escribe markdown: una plantilla de antes (texto plano) entra tal cual se lee y se guarda con formato.
+    setDraft({ id: r.id, kind: r.kind, name: r.name, subject: r.subject, body: r.bodyFormat === 'md' ? r.body : plainToMarkdown(r.body), canManage: r.canManage });
     setPreview(null);
     setError(null);
   }
@@ -77,19 +85,11 @@ export default function TemplatesView({
   function insertVar(v: string) {
     if (!draft) return;
     const token = `{{${v}}}`;
-    const el = bodyRef.current;
-    if (!el) {
-      setDraft({ ...draft, body: draft.body + token });
-      return;
-    }
-    const start = el.selectionStart ?? draft.body.length;
-    const end = el.selectionEnd ?? start;
-    const next = draft.body.slice(0, start) + token + draft.body.slice(end);
-    setDraft({ ...draft, body: next });
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(start + token.length, start + token.length);
-    });
+    // Donde está el cursor, si está en el cuerpo (los botones no le sacan el foco); si no, al final.
+    const sel = window.getSelection();
+    const inBody = !!sel && sel.rangeCount > 0 && !!bodyWrap.current?.querySelector('[contenteditable="true"]')?.contains(sel.anchorNode);
+    if (inBody && document.execCommand('insertText', false, token)) return;
+    setDraft({ ...draft, body: draft.body.trim() ? `${draft.body.replace(/\s+$/, '')} ${token}` : token });
   }
 
   async function runPreview(contactId: string) {
@@ -101,16 +101,16 @@ export default function TemplatesView({
     const res = await fetch('/api/crm/email-templates/preview', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ subject: draft.subject, body: draft.body, contactId }),
+      body: JSON.stringify({ subject: draft.subject, body: draft.body, bodyFormat: 'md', contactId }),
     }).catch(() => null);
     setPreview(res?.ok ? await res.json() : null);
   }
 
   async function save() {
-    if (!draft || !draft.name.trim() || busy) return;
+    if (!draft || !draft.name.trim() || busy || draft.body.length > BODY_MAX) return;
     setBusy(true);
     setError(null);
-    const payload = { name: draft.name.trim(), subject: draft.subject, body: draft.body };
+    const payload = { name: draft.name.trim(), subject: draft.subject, body: draft.body, bodyFormat: 'md' };
     const res = await fetch(draft.id ? `/api/crm/email-templates/${draft.id}` : '/api/crm/email-templates', {
       method: draft.id ? 'PATCH' : 'POST',
       headers: { 'content-type': 'application/json' },
@@ -195,7 +195,7 @@ export default function TemplatesView({
                       {r.name}
                     </button>
                   </td>
-                  <td className="muted tpl-snip">{tab === 'template' ? r.subject || '—' : r.body.slice(0, 120)}</td>
+                  <td className="muted tpl-snip">{tab === 'template' ? r.subject || '—' : (r.bodyFormat === 'md' ? noteMarkdownToText(r.body) : r.body).slice(0, 120)}</td>
                   <td className="mono muted cell-date">{r.updated}</td>
                   <td>
                     {r.canManage &&
@@ -243,7 +243,7 @@ export default function TemplatesView({
         onSubmit={save}
         submitLabel={draft?.id ? t('templates.save') : t('templates.create')}
         cancelLabel={t('common.cancel')}
-        submitDisabled={!draft?.name.trim() || readOnly}
+        submitDisabled={!draft?.name.trim() || readOnly || (draft?.body.length ?? 0) > BODY_MAX}
         busy={busy}
         error={error ?? (readOnly ? t('templates.readOnly') : null)}
         hint={t('quick.hint')}
@@ -270,21 +270,28 @@ export default function TemplatesView({
                 readOnly={readOnly}
               />
             )}
-            <textarea
-              ref={bodyRef}
-              className="qm-input tpl-body"
-              rows={9}
-              value={draft.body}
-              onChange={(e) => setDraft({ ...draft, body: e.target.value })}
-              placeholder={t('templates.body')}
-              maxLength={20000}
-              readOnly={readOnly}
-            />
+            {readOnly ? (
+              <div className="tpl-body-read" data-testid="template-body-read">
+                <RichNoteBody body={draft.body} format="md" people={NO_PEOPLE} />
+              </div>
+            ) : (
+              <div className="tpl-body-editor" ref={bodyWrap}>
+                <NoteEditor
+                  value={draft.body}
+                  onChange={(body) => setDraft((d) => (d ? { ...d, body } : d))}
+                  people={NO_PEOPLE}
+                  placeholder={t('templates.body')}
+                  ariaLabel={t('templates.body')}
+                  testId="template-body-editor"
+                />
+              </div>
+            )}
+            {draft.body.length > BODY_MAX && <p className="form-error">{t('email.bodyTooLong')}</p>}
             {!readOnly && (
               <div className="tpl-vars">
                 <span className="tpl-vars-label mono">{t('templates.variables')}</span>
                 {VARIABLES.map((v) => (
-                  <button key={v} type="button" className="tpl-var mono" onClick={() => insertVar(v)}>
+                  <button key={v} type="button" className="tpl-var mono" onMouseDown={(e) => e.preventDefault()} onClick={() => insertVar(v)}>
                     {v}
                   </button>
                 ))}
@@ -311,7 +318,9 @@ export default function TemplatesView({
                 {preview && (
                   <div className="tpl-preview-box">
                     {draft.kind === 'template' && <p className="tpl-preview-subject">{preview.subject || '—'}</p>}
-                    <p className="tpl-preview-body">{preview.body || '—'}</p>
+                    <div className="tpl-preview-body" data-testid="template-preview-body">
+                      {preview.body ? <RichNoteBody body={preview.body} format="md" people={NO_PEOPLE} /> : '—'}
+                    </div>
                     <p className={`mono ${preview.missing.length ? 'em-warn' : 'muted'}`}>
                       {preview.missing.length
                         ? t('templates.missing', { vars: preview.missing.join(', ') })

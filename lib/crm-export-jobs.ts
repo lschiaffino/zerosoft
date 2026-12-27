@@ -62,7 +62,7 @@ export class ExportJobError extends Error {
 }
 
 export type ExportJobStatus = 'queued' | 'running' | 'done' | 'failed' | 'expired';
-export type ExportJobEntity = 'contacts' | 'companies' | 'deals' | 'tickets' | 'meetings' | 'leads' | `obj:${string}`;
+export type ExportJobEntity = 'contacts' | 'companies' | 'deals' | 'tickets' | 'meetings' | 'calls' | 'leads' | `obj:${string}`;
 
 interface JobRow {
   id: string;
@@ -115,19 +115,21 @@ export type ExportHandler = (req: NextRequest) => Promise<Response>;
  * tickets y reuniones, que arman sus columnas aparte. Un handler solo (los
  * tests de siempre) vale para el primero.
  */
-export type ExportHandlers = ExportHandler | { view: ExportHandler; tickets?: ExportHandler; meetings?: ExportHandler };
+export type ExportHandlers = ExportHandler | { view: ExportHandler; tickets?: ExportHandler; meetings?: ExportHandler; calls?: ExportHandler };
 
 /** Path de la API que arma el archivo de cada entidad. */
 export function exportPathFor(entity: string): string {
   if (entity === 'tickets') return '/api/crm/tickets/export';
   if (entity === 'meetings') return '/api/crm/meetings/export';
+  if (entity === 'calls') return '/api/crm/calls/export';
   return '/api/crm/export';
 }
 
 function handlerFor(entity: string, handlers: ExportHandlers): ExportHandler | null {
-  if (typeof handlers === 'function') return entity === 'tickets' || entity === 'meetings' ? null : handlers;
+  if (typeof handlers === 'function') return entity === 'tickets' || entity === 'meetings' || entity === 'calls' ? null : handlers;
   if (entity === 'tickets') return handlers.tickets ?? null;
   if (entity === 'meetings') return handlers.meetings ?? null;
+  if (entity === 'calls') return handlers.calls ?? null;
   return handlers.view;
 }
 
@@ -160,7 +162,7 @@ function toDto(r: JobRow): ExportJobDto {
 }
 
 function isEntity(v: unknown): v is ExportJobEntity {
-  if (v === 'contacts' || v === 'companies' || v === 'deals' || v === 'tickets' || v === 'meetings') return true;
+  if (v === 'contacts' || v === 'companies' || v === 'deals' || v === 'tickets' || v === 'meetings' || v === 'calls') return true;
   return typeof v === 'string' && isRecordExportEntity(v) && hasRecordViewExport(v);
 }
 
@@ -169,8 +171,8 @@ function isEntity(v: unknown): v is ExportJobEntity {
  * vista" en el cliente (components/crm/ExportViewButton.tsx).
  */
 export function exportQuery(entity: ExportJobEntity, format: 'csv' | 'xlsx', list: string, columns: string[]): string {
-  // Reuniones: un CSV con sus columnas, solo con el estado del listado.
-  if (entity === 'meetings') return new URLSearchParams({ list }).toString();
+  // Reuniones y llamadas: un CSV con sus columnas, solo con el estado del listado.
+  if (entity === 'meetings' || entity === 'calls') return new URLSearchParams({ list }).toString();
   // Tickets: su export propio, con las columnas de la tabla en su orden.
   if (entity === 'tickets') {
     const p = new URLSearchParams({ format, list });
@@ -195,7 +197,7 @@ export async function createExportJob(
   const { entity, list } = input;
   if (!isEntity(entity) || (input.format !== 'csv' && input.format !== 'xlsx')) throw new ExportJobError('invalid_input', 400);
   // Reuniones solo salen en CSV (como su descarga directa).
-  const format: 'csv' | 'xlsx' = entity === 'meetings' ? 'csv' : input.format;
+  const format: 'csv' | 'xlsx' = entity === 'meetings' || entity === 'calls' ? 'csv' : input.format;
   if (typeof list !== 'string' || list.length > MAX_LIST) throw new ExportJobError('invalid_input', 400);
   let columns: string[] = [];
   if (input.columns !== undefined && input.columns !== null) {

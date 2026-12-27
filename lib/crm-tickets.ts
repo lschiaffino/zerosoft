@@ -404,13 +404,21 @@ function ticketWhere(workspaceId: string, f: TicketFilter): { where: string; arg
   // Filtrar por un asociado que la persona no ve no trae nada (no confirma el vínculo).
   if (f.contactId) {
     const fc = scopeAnd('fc', f.ownerScope);
-    where.push(`t.contact_id = ? AND EXISTS (SELECT 1 FROM crm_contacts fc WHERE fc.id = t.contact_id AND fc.user_id = t.user_id${fc.sql})`);
-    args.push(f.contactId, ...fc.args);
+    // El contacto principal del ticket o uno de los demás asociados (crm_ticket_contacts).
+    where.push(
+      `(t.contact_id = ? OR EXISTS (SELECT 1 FROM crm_ticket_contacts xtc WHERE xtc.ticket_id = t.id AND xtc.contact_id = ? AND xtc.user_id = t.user_id))
+       AND EXISTS (SELECT 1 FROM crm_contacts fc WHERE fc.id = ? AND fc.user_id = t.user_id${fc.sql})`,
+    );
+    args.push(f.contactId, f.contactId, f.contactId, ...fc.args);
   }
   if (f.companyId) {
     const fco = scopeAnd('fco', f.ownerScope);
-    where.push(`t.company_id = ? AND EXISTS (SELECT 1 FROM crm_companies fco WHERE fco.id = t.company_id AND fco.user_id = t.user_id${fco.sql})`);
-    args.push(f.companyId, ...fco.args);
+    // La empresa principal del ticket o una de las demás asociadas (crm_ticket_companies).
+    where.push(
+      `(t.company_id = ? OR EXISTS (SELECT 1 FROM crm_ticket_companies xtco WHERE xtco.ticket_id = t.id AND xtco.company_id = ? AND xtco.user_id = t.user_id))
+       AND EXISTS (SELECT 1 FROM crm_companies fco WHERE fco.id = ? AND fco.user_id = t.user_id${fco.sql})`,
+    );
+    args.push(f.companyId, f.companyId, f.companyId, ...fco.args);
   }
   if (f.dealId) {
     const fd = scopeAnd('fd', f.ownerScope);

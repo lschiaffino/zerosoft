@@ -50,6 +50,12 @@ export interface QuickIssueDefaults {
   cycleId?: string | null;
   /** Labels ya puestos: alta desde la página de un label. */
   labels?: Array<{ id: string; name: string; color: string }>;
+  /** Estimación ya puesta: copia de un issue (issueCopy.ts). */
+  estimate?: number | null;
+  /** El contenido viene dado (copia de un issue): no lo pisa el borrador que haya quedado en la pestaña. */
+  prefilled?: boolean;
+  /** Copia de un issue con sub-issues: ofrece copiarlos también (casilla; sin marcar no se copian). */
+  copySubIssues?: { from: string; count: number };
   /** Borrador guardado en el servidor que se abre (lista de borradores, lib/track-drafts). */
   draft?: { id: string; data: Record<string, unknown> };
 }
@@ -195,7 +201,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
       // entraba solo al cycle en curso y le inflaba el alcance.
       cycleId: !fixedParent && defaults?.cycleId && p?.cycles?.some((c) => c.id === defaults.cycleId) ? defaults.cycleId : '',
       milestoneId: '',
-      estimate: null,
+      estimate: defaults?.estimate ?? null,
       labels: defaults?.labels ?? [],
       planId: defaults?.planId ?? '',
       planName: defaults?.planName ?? '',
@@ -213,6 +219,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   const [templateId, setTemplateId] = useState('');
   const router = useRouter();
   const [createMore, setCreateMore] = useState(false);
+  const [copySubs, setCopySubs] = useState(false);
   // Adjuntos del composer (clip, como Linear): se suben al crear.
   const [attachments, setAttachments] = useState<File[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -227,7 +234,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   // Un borrador del servidor que se abre desde la lista manda sobre el de la pestaña.
   useEffect(() => {
     const server = defaults?.draft;
-    const saved: DraftState | null = server ? { ...fresh(initialProject), ...(server.data as Partial<DraftState>), draftId: server.id } : readDraft();
+    const saved: DraftState | null = server ? { ...fresh(initialProject), ...(server.data as Partial<DraftState>), draftId: server.id } : defaults?.prefilled ? null : readDraft();
     if (!saved || (!server && (saved.parentId ?? null) !== fixedParent)) return;
     if (!projects.some((p) => p.id === saved.projectId)) return;
     if (!saved.title.trim() && !saved.description.trim()) return;
@@ -543,6 +550,11 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   const close = () => {
     // Esc o clic afuera: el borrador queda guardado en la pestaña y en la lista de borradores del servidor (como Linear).
     const cur = dRef.current;
+    // Una copia que se cierra sin tocar no es un borrador: no pisa el que hubiera ni deja uno nuevo.
+    if (defaults?.prefilled && cur.title === (defaults.title ?? '') && cur.description === (defaults.description ?? '')) {
+      onClose();
+      return;
+    }
     const hasContent = Boolean(cur.title.trim() || cur.description.trim());
     writeDraft(hasContent ? cur : null);
     if (hasContent) {
@@ -594,6 +606,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
       labels: d.labels.map((l) => ({ id: l.id })),
       triage: d.triage || undefined,
       templateId: templateId || undefined,
+      copySubIssuesOf: copySubs && defaults?.copySubIssues ? defaults.copySubIssues.from : undefined,
     });
     // Adjuntos elegidos con el clip: se suben al issue cuando existe.
     if (files.length && created && typeof (created as Promise<unknown>).then === 'function') {
@@ -730,7 +743,9 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
                 <TrackIcon name="chevronDown" size={12} />
               </button>
             ) : (
-              <span className="track-qc-crumb">{project?.name}</span>
+              <span className="track-qc-crumb" data-testid="track-qc-crumb-team">
+                {project?.name}
+              </span>
             )}
             <span className="track-qc-sep" aria-hidden>
               ›
@@ -743,7 +758,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
                 </span>
               </>
             )}
-            <span id="track-qc-title" className="track-qc-crumb">
+            <span id="track-qc-title" className="track-qc-crumb is-title" data-testid="track-qc-crumb-title">
               {d.parentId ? labels.modal.subTitle : labels.modal.title}
             </span>
             {restored && (
@@ -794,6 +809,13 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
                 ))}
               </ul>
             </div>
+          )}
+
+          {defaults?.copySubIssues && (
+            <label className="ui-check track-qc-copy-subs" data-testid="track-qc-copy-subs">
+              <input type="checkbox" checked={copySubs} onChange={(e) => setCopySubs(e.target.checked)} />
+              {t('issues.copySubIssues', { count: defaults.copySubIssues.count })}
+            </label>
           )}
 
           <div className="track-qc-chips" role="group" aria-label={tq('properties')} data-testid="track-qc-chips">

@@ -173,7 +173,7 @@ function sqlValue(v: unknown): string | number | null {
 
 /** ¿El issue (como está en la base) cumple el WHERE? */
 async function issueMatches(issueId: string, whereSql: string, args: Array<string | number>): Promise<boolean> {
-  const row = await getDb().prepare(`SELECT 1 AS ok FROM track_issues i WHERE i.id = ? AND (${whereSql}) LIMIT 1`).get(issueId, ...args);
+  const row = await getDb().prepare(`SELECT 1 AS ok FROM track_issues_live i WHERE i.id = ? AND (${whereSql}) LIMIT 1`).get(issueId, ...args);
   return Boolean(row);
 }
 

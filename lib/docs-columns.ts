@@ -29,7 +29,8 @@ function shift(list: DocsBlock[], to: number): DocsBlock[] {
 /** Índice del bloque `column` que contiene a `i` (-1 si no está en columnas). */
 export function columnOf(blocks: DocsBlock[], i: number): number {
   let level = blockIndent(blocks[i]);
-  for (let j = i - 1; j >= 0; j--) {
+  // Sin sangría no hay columna que lo contenga (ver containerOf).
+  for (let j = i - 1; j >= 0 && level > 0; j--) {
     const d = blockIndent(blocks[j]);
     if (d < level) {
       if (blocks[j].type === 'column') return j;
@@ -262,7 +263,9 @@ export function columnRatio(b: Pick<DocsBlock, 'ratio'>): number {
 /** Contenedor más cercano de `i`: una columna o un bloque sincronizado (-1 si ninguno). */
 export function containerOf(blocks: DocsBlock[], i: number): number {
   let level = blockIndent(blocks[i]);
-  for (let j = i - 1; j >= 0; j--) {
+  // Sin sangría no hay contenedor: no hace falta recorrer hacia atrás. El editor pregunta esto por cada bloque
+  // en cada render, y en una página de 1000 bloques sin anidar eran un millón de pasos por tecla.
+  for (let j = i - 1; j >= 0 && level > 0; j--) {
     const d = blockIndent(blocks[j]);
     if (d < level) {
       if (blocks[j].type === 'column' || blocks[j].type === 'synced') return j;

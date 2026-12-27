@@ -38,7 +38,7 @@ export default function ExportViewButton({
   entity,
   columns,
 }: {
-  entity: 'contacts' | 'companies' | 'deals' | 'meetings' | 'tickets' | 'leads' | `obj:${string}`;
+  entity: 'contacts' | 'companies' | 'deals' | 'meetings' | 'calls' | 'tickets' | 'leads' | `obj:${string}`;
   columns?: string[];
 }) {
   const t = useTranslations('crm.listBar');
@@ -77,8 +77,9 @@ export default function ExportViewButton({
       : entity === 'leads' || entity.startsWith('obj:')
         ? `/api/crm/export?${new URLSearchParams({ entity, format, list: list.toString() }).toString()}`
         : `/api/crm/export?${new URLSearchParams({ entity, format, list: list.toString(), ...(cols?.order.length ? { columns: cols.order.join(',') } : { layout: 'readable' }) }).toString()}`;
-  // Reuniones tienen su propio export (sus columnas y sus filtros de fechas).
-  const href = entity === 'meetings' ? `/api/crm/meetings/export?${new URLSearchParams({ list: list.toString() }).toString()}` : hrefFor('csv');
+  // Reuniones y llamadas tienen su propio export (sus columnas y sus filtros de fechas), solo en CSV.
+  const ownCsv = entity === 'meetings' || entity === 'calls';
+  const href = ownCsv ? `/api/crm/${entity}/export?${new URLSearchParams({ list: list.toString() }).toString()}` : hrefFor('csv');
 
   function onLinkClick(e: React.MouseEvent<HTMLAnchorElement>, target: string, after?: () => void) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -131,7 +132,7 @@ export default function ExportViewButton({
         ? columns?.length
           ? { columns }
           : {}
-        : entity !== 'meetings' && entity !== 'leads' && !entity.startsWith('obj:') && cols?.order.length
+        : !ownCsv && entity !== 'leads' && !entity.startsWith('obj:') && cols?.order.length
           ? { columns: cols.order }
           : {}),
     };
@@ -154,7 +155,7 @@ export default function ExportViewButton({
 
   return (
     <span className="export-view-wrap" ref={wrapRef}>
-      {entity === 'meetings' ? (
+      {ownCsv ? (
         <a
           className="column-toggle-btn export-view-btn"
           href={href}

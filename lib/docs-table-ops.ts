@@ -1,4 +1,4 @@
-/** Operaciones puras sobre las filas de una tabla simple de Docs (insertar y borrar fila o columna). */
+/** Operaciones puras sobre las filas de una tabla simple de Docs (insertar, borrar, mover y duplicar fila o columna). */
 export const TABLE_MAX_ROWS = 200;
 export const TABLE_MAX_COLS = 20;
 
@@ -36,6 +36,50 @@ export function deleteCol(rows: string[][], at: number): string[][] {
   const base = square(rows);
   if ((base[0]?.length ?? 1) <= 1 || at < 0 || at >= base[0].length) return base;
   return base.map((r) => r.filter((_, c) => c !== at));
+}
+
+/** Mueve una fila de `from` a `to` (las demás se corren). Fuera de rango o sin cambio: la tabla igual. */
+export function moveRow(rows: string[][], from: number, to: number): string[][] {
+  const base = square(rows);
+  if (from === to || from < 0 || to < 0 || from >= base.length || to >= base.length) return base;
+  const [row] = base.splice(from, 1);
+  base.splice(to, 0, row);
+  return base;
+}
+
+function moveItem<T>(list: T[], from: number, to: number): T[] {
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
+/** Mueve una columna de `from` a `to` en todas las filas. */
+export function moveCol(rows: string[][], from: number, to: number): string[][] {
+  const base = square(rows);
+  const cols = base[0]?.length ?? 1;
+  if (from === to || from < 0 || to < 0 || from >= cols || to >= cols) return base;
+  return base.map((r) => moveItem(r, from, to));
+}
+
+/** Copia una fila y la deja debajo de la original. */
+export function duplicateRow(rows: string[][], at: number): string[][] {
+  const base = square(rows);
+  if (base.length >= TABLE_MAX_ROWS || at < 0 || at >= base.length) return base;
+  base.splice(at + 1, 0, [...base[at]]);
+  return base;
+}
+
+/** Copia una columna y la deja a la derecha de la original. */
+export function duplicateCol(rows: string[][], at: number): string[][] {
+  const base = square(rows);
+  const cols = base[0]?.length ?? 1;
+  if (cols >= TABLE_MAX_COLS || at < 0 || at >= cols) return base;
+  return base.map((r) => {
+    const next = [...r];
+    next.splice(at + 1, 0, r[at]);
+    return next;
+  });
 }
 
 /** Ancho de una columna con ancho propio (px). 0 en `col_widths` = sin ancho propio. */
@@ -77,6 +121,21 @@ export function deleteColWidth(widths: number[] | undefined, cols: number, at: n
   if (!base || cols <= 1 || at < 0 || at >= cols) return base;
   base.splice(at, 1);
   return normalizeColWidths(base, cols - 1);
+}
+
+/** El ancho viaja con la columna que se mueve. */
+export function moveColWidth(widths: number[] | undefined, cols: number, from: number, to: number): number[] | undefined {
+  const base = normalizeColWidths(widths, cols);
+  if (!base || from === to || from < 0 || to < 0 || from >= cols || to >= cols) return base;
+  return moveItem(base, from, to);
+}
+
+/** La copia de una columna nace con el ancho de la original. */
+export function duplicateColWidth(widths: number[] | undefined, cols: number, at: number): number[] | undefined {
+  const base = normalizeColWidths(widths, cols);
+  if (!base || cols >= TABLE_MAX_COLS || at < 0 || at >= cols) return base;
+  base.splice(at + 1, 0, base[at]);
+  return base;
 }
 
 /**

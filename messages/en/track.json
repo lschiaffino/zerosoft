@@ -154,7 +154,7 @@
     "linkCopied": "Link copied",
     "deleteIssue": "Delete issue",
     "deleteTitle": "Delete {identifier}?",
-    "deleteBody": "The issue and its sub-issues are deleted. This cannot be undone.",
+    "deleteBody": "The issue and its sub-issues go to Recently deleted in their team, where they can be restored for 30 days.",
     "deleteError": "Could not delete the issue.",
     "startDate": "Start",
     "addSubtask": "Sub-issue",
@@ -162,7 +162,9 @@
     "addRelation": "Relation",
     "estimatePlaceholder": "Points",
     "estimateUnit": "pts",
-    "editDescription": "Edit description"
+    "editDescription": "Edit description",
+    "copyError": "Could not create the copy.",
+    "copySubIssues": "Also copy {count, plural, one {its # sub-issue} other {its # sub-issues}}"
   },
   "subtasks": {
     "title": "Sub-issues",
@@ -428,6 +430,7 @@
       "updated": "{actor} updated the issue",
       "subissue": "{actor} added a sub-issue",
       "relation": "{actor} added a relation",
+      "unblocked": "No longer blocked",
       "reminder": "Reminder you set",
       "due_soon": "Due date coming up",
       "overdue": "Past its due date",
@@ -600,7 +603,8 @@
     "audit": "Track: audit log",
     "releases": "Releases",
     "newRelease": "New release",
-    "shortcuts": "Track: keyboard shortcuts"
+    "shortcuts": "Track: keyboard shortcuts",
+    "recentlyDeleted": "Recently deleted in {team}"
   },
   "statusSettings": {
     "title": "Workflow statuses",
@@ -895,7 +899,7 @@
     "labels": "Labels",
     "cycle": "Cycle",
     "delete": "Delete",
-    "confirmDelete": "Delete {count} issues? This cannot be undone.",
+    "confirmDelete": "Delete {count} issues? They stay in Recently deleted for 30 days.",
     "unassign": "Unassigned",
     "noCycle": "No cycle",
     "addLabel": "Add {name}",
@@ -990,7 +994,8 @@
       "planMilestone": "Milestone",
       "plan": "Project",
       "release": "Release",
-      "parent": "Parent issue"
+      "parent": "Parent issue",
+      "focus": "Focus"
     },
     "sorts": {
       "manual": "Manual",
@@ -1006,7 +1011,16 @@
       "status_time": "Time in status"
     },
     "noRelease": "No release",
-    "noParent": "No parent issue"
+    "noParent": "No parent issue",
+    "focus": {
+      "urgent": "Urgent",
+      "sla": "On an SLA",
+      "blocking": "Blocking other issues",
+      "cycle": "Current cycle",
+      "active": "Other active issues",
+      "backlog": "Backlog",
+      "done": "Completed"
+    }
   },
   "subscription": {
     "subscribe": "Subscribe",
@@ -1021,6 +1035,7 @@
     "dueTomorrow": "{identifier} is due tomorrow",
     "dueToday": "{identifier} is due today",
     "overdue": "{identifier} is past its due date",
+    "unblocked": "{identifier} is no longer blocked",
     "digestSubject": "Track: {count} unread",
     "immediateSubject": "Track: {count} new",
     "digestHeading": "Your daily Track digest",
@@ -1880,6 +1895,9 @@
       "issue_created": "created",
       "issue_updated": "changed",
       "issue_deleted": "deleted",
+      "issue_restored": "restored",
+      "issue_purged": "deleted for good",
+      "issue_auto_purged": "cleared issues that spent 30 days in Recently deleted",
       "comment_created": "commented on",
       "comment_updated": "edited a comment on",
       "comment_deleted": "deleted a comment on",
@@ -1937,7 +1955,8 @@
       "labels": "Labels",
       "templates": "Templates",
       "members": "Members",
-      "projects": "Teams"
+      "projects": "Teams",
+      "count": "Issues"
     },
     "values": {
       "owner": "Owner",
@@ -2069,7 +2088,10 @@
       "runFlowLimited": "The workspace reached its hourly flow runs. Try again later.",
       "runFlowLimitedSome": "The rest hit the hourly limit of flow runs.",
       "runFlowError": "Could not run the flow. Try again.",
-      "convertToProject": "Convert to project"
+      "convertToProject": "Convert to project",
+      "makeCopy": "Make a copy…",
+      "descriptionHistory": "Description history…",
+      "copyCreated": "Created {id} as a copy of {from}"
     },
     "editor": {
       "todo": "Checklist",
@@ -2108,6 +2130,10 @@
       "tooLong": "Too long: the limit is 200,000 characters. The rest will not be saved.",
       "comment": "Comment on selection",
       "mention": "Mention a teammate",
+      "textColor": "Text color",
+      "textSize": "Text size",
+      "colors": {"default": "Default", "red": "Red", "orange": "Orange", "green": "Green", "blue": "Blue", "purple": "Purple", "gray": "Gray"},
+      "sizes": {"small": "Small", "normal": "Normal", "large": "Large"},
       "docCreate": "New page “{title}”",
       "docUntitled": "Untitled"
     },
@@ -2919,6 +2945,7 @@
   "crew": {
     "title": "Crew",
     "start": "Start in Crew",
+    "workspace": "Open a Crew workspace",
     "again": "New task",
     "pr": "PR #{n}",
     "status": {
@@ -3040,7 +3067,7 @@
   "prefs": {
     "tab": "Preferences",
     "title": "Automations and workflows",
-    "help": "Things Track does for you when you create or move issues. They only affect you, in every workspace.",
+    "help": "Where Track opens and what it does for you when you create or move issues. They only affect you, in every workspace.",
     "error": "Could not save. Try again.",
     "loadError": "Could not load your preferences. Reload the page to try again.",
     "assignNewToMe": {
@@ -3058,6 +3085,66 @@
     "branchCopyAssign": {
       "label": "Assign the issue to me when I copy its git branch",
       "help": "Copying the branch name of an issue with no assignee assigns it to you."
+    },
+    "homeView": {
+      "label": "Home view",
+      "help": "The view Track opens on when you enter it: a fixed view, the current cycle of a team or one of your favorite views. The team overview stays in the sidebar, under More.",
+      "options": {
+        "overview": "Overview of teams",
+        "my-issues": "My issues",
+        "inbox": "Inbox",
+        "issues": "All issues"
+      },
+      "groups": {
+        "cycle": "Current cycle",
+        "favorite": "Favorite views"
+      },
+      "missing": "No longer available (Track opens on the overview)",
+      "loading": "Loading…"
     }
+  },
+  "descriptionHistory": {
+    "title": "Description history",
+    "loading": "Loading…",
+    "error": "The history could not be loaded. Close and try again.",
+    "empty": "No earlier versions yet. From now on, each time the description changes, the text it had before is kept here.",
+    "versions": "Earlier versions",
+    "text": "Text of this version",
+    "showChanges": "Show changes",
+    "changes": "Changes between this version and the current description",
+    "removed": "Removed since",
+    "added": "Added since",
+    "same": "Same text as the current description.",
+    "replacedBy": "Replaced by {name}",
+    "replaced": "Replaced",
+    "close": "Close",
+    "restore": "Restore this version"
+  },
+  "trash": {
+    "title": "Recently deleted",
+    "desc": "Deleted issues stay here for {days} days. After that they are deleted for good.",
+    "emptyTitle": "Nothing deleted",
+    "emptyBody": "Issues deleted in this team show up here for {days} days.",
+    "restore": "Restore",
+    "purge": "Delete forever",
+    "restoreLabel": "Restore {id}",
+    "purgeLabel": "Delete {id} forever",
+    "subIssues": "{count, plural, one {# sub-issue} other {# sub-issues}}",
+    "deletedBy": "Deleted {when} by {name}",
+    "deletedAt": "Deleted {when}",
+    "daysLeft": "{count, plural, =0 {Goes today} one {# day left} other {# days left}}",
+    "restored": "{id} is back in the team.",
+    "purged": "{id} was deleted for good.",
+    "confirmTitle": "Delete {id} forever?",
+    "confirmBody": "This can't be undone. Its comments, attachments and sub-issues go with it.",
+    "cancel": "Cancel",
+    "error": "That didn't work. Try again.",
+    "forbidden": "You don't have permission to do that.",
+    "back": "Back to {team}",
+    "more": "Showing the latest {shown} of {total}.",
+    "listLabel": "Deleted issues",
+    "goneTitle": "This issue was deleted",
+    "goneBody": "{id} {title} is in Recently deleted of {team}. {count, plural, =0 {It is deleted for good today.} one {It can be restored for # more day.} other {It can be restored for # more days.}}",
+    "goneAction": "Open Recently deleted"
   }
 }

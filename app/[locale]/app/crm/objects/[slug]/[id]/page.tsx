@@ -229,7 +229,7 @@ export default async function ObjectRecordPage(props: {
         recordId={record.id}
         items={items}
         emptyLabel={t('objects.emptyTimeline')}
-        mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: '' }))}
+        mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: o.email }))}
         locale={locale}
         currentPersonId={user.actingUser?.id ?? user.id}
       />

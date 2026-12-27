@@ -296,7 +296,12 @@
     "runDry": "Rodar a seco",
     "dryRunResult": "Execução a seco: {status}. Nada foi alterado.",
     "memberRunnable": "Membros podem rodar pelo Track",
-    "memberRunnableHint": "Membros do workspace que não são admins podem iniciar este flow nos issues que escolherem, com ⌘K › Rodar flow… no Track. Roda com o acesso deles. Só aparecem ali os flows com trigger manual ou de issue criado ou alterado."
+    "memberRunnableHint": "Membros do workspace que não são admins podem iniciar este flow nos issues que escolherem, com ⌘K › Rodar flow… no Track. Roda com o acesso deles. Só aparecem ali os flows com trigger manual ou de issue criado ou alterado.",
+    "pickCrewRepo": "Escolha um repositório",
+    "crewRepoMissing": "{repo} (não está nos seus repositórios do Crew)",
+    "noCrewRepos": "Você ainda não tem repositórios no Crew. Conecte uma conta do GitHub e escolha repositórios no Fleet.",
+    "crewRunsAs": "A tarefa é sua e privada, e você recebe o aviso quando ela termina.",
+    "openCrew": "Abrir o Crew"
   },
   "categories": {
     "trigger": "Gatilho",
@@ -632,6 +637,21 @@
       "fields": {
         "text": "Nota"
       }
+    },
+    "app_crew_task": {
+      "title": "Crew: iniciar uma tarefa",
+      "desc": "Coloca um agente de código para trabalhar em um dos seus repositórios, na própria VM e no próprio branch, como se você criasse a tarefa no Crew. Com o gatilho Agendado roda quando você quiser (por exemplo, todo dia às 9). Roda como quem editou este flow por último, com os repositórios e limites dessa pessoa.",
+      "fields": {
+        "repo": "Repositório",
+        "prompt": "O que o agente deve fazer",
+        "title": "Título da tarefa (opcional)",
+        "agent": "Agente",
+        "claudeModel": "Modelo",
+        "codexEffort": "Nível de raciocínio",
+        "geminiModel": "Modelo",
+        "baseBranch": "Branch base (vazio: o branch padrão)",
+        "githubIssue": "Número da issue do GitHub (opcional)"
+      }
     }
   },
   "fields": {
@@ -812,7 +832,17 @@
     "track_project": "Projeto",
     "track_initiative": "Iniciativa",
     "doc_append": "Adicionar ao final",
-    "doc_replace": "Substituir o conteúdo"
+    "doc_replace": "Substituir o conteúdo",
+    "claude-code": "Claude Code",
+    "codex": "Codex",
+    "gemini": "Gemini CLI",
+    "agent_default": "O padrão do agente",
+    "opus": "Opus",
+    "sonnet": "Sonnet",
+    "haiku": "Haiku",
+    "pro": "Pro",
+    "flash": "Flash",
+    "flash-lite": "Flash-Lite"
   },
   "handles": {
     "out": "Próximo",
@@ -1028,7 +1058,21 @@
     "subflow_other_owner": "Executar flow só chama flows criados pela mesma pessoa que este.",
     "ai_disabled": "A IA não está configurada neste workspace, então este passo de IA não pode rodar.",
     "quota_exceeded": "A cota de IA deste mês acabou. O passo volta a rodar quando renovar.",
-    "track_entity_not_found": "O projeto ou a iniciativa não existe ou quem criou o flow não consegue vê-lo. Use uma variável como '{{trigger.project.id}}'."
+    "track_entity_not_found": "O projeto ou a iniciativa não existe ou quem criou o flow não consegue vê-lo. Use uma variável como '{{trigger.project.id}}'.",
+    "crew_no_access": "Quem editou este flow por último não pode usar o Crew neste workspace.",
+    "crew_repo_not_connected": "Esse repositório não está escolhido nas contas do GitHub de quem editou este flow por último.",
+    "crew_repo_not_found": "Escreva o repositório como dono/nome.",
+    "crew_runner_not_configured": "O Crew ainda não está configurado: falta uma chave do modelo.",
+    "crew_agent_not_available": "Esse agente não tem chave do modelo neste workspace.",
+    "crew_model_not_available": "Esse modelo não combina com o agente escolhido.",
+    "crew_too_many_active": "Já há 6 tarefas do Crew trabalhando para esta pessoa. Tente de novo quando uma terminar.",
+    "crew_spend_limit_reached": "O Crew chegou ao limite de gasto do mês.",
+    "crew_branch_not_found": "O branch base não existe no repositório.",
+    "crew_invalid_branch": "O nome do branch base não é válido.",
+    "crew_gh_issue_not_found": "Essa issue do GitHub não está no repositório ou o token não a vê.",
+    "crew_github_unauthorized": "O GitHub rejeitou o token. Conecte a conta de novo no Fleet.",
+    "crew_rate_limited": "Muitas tarefas do Crew na última hora. Tente mais tarde.",
+    "crew_failed": "O Crew não conseguiu iniciar a tarefa ({code})."
   },
   "errors": {
     "not_flow_owner": "Só quem criou este flow pode fazer isso: usa os dados capturados com o acesso dessa pessoa.",

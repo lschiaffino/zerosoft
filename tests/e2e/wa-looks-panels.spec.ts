@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Los paneles del chat siguen el aspecto (Lines, con el WhatsApp falso): con Líneas y con Clásico el panel de
@@ -55,7 +56,7 @@ test('Lines: el panel de emojis y los segmentos de Ajustes siguen los aspectos L
       ['lines', '2px'],
       ['classic', '12px'],
     ] as const) {
-      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look);
       await page.goto(`/en/app/lines/inbox/${id}`, { waitUntil: 'networkidle' });
       await expect(page.locator('html')).toHaveAttribute('data-look', look);
       const thread = page.locator('.wa-thread');
@@ -80,7 +81,7 @@ test('Lines: el panel de emojis y los segmentos de Ajustes siguen los aspectos L
       ['classic', '8px'],
       ['retro', '0px'],
     ] as const) {
-      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look);
       await page.goto(`/en/app/lines/inbox/${id}`, { waitUntil: 'networkidle' });
       await expect(page.locator('html')).toHaveAttribute('data-look', look);
       const thread = page.locator('.wa-thread');
@@ -146,7 +147,7 @@ test('Lines: las iniciales del avatar grande del panel de detalles se leen sobre
   await page.setViewportSize({ width: 1500, height: 900 });
   try {
     for (const look of ['current', 'classic', 'liquid'] as const) {
-      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look);
       await page.goto(`/en/app/lines/inbox/${id}`, { waitUntil: 'networkidle' });
       await expect(page.locator('html')).toHaveAttribute('data-look', look);
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -206,7 +207,7 @@ test('Lines: quién reaccionó sigue los aspectos Líquido y Retro, en cuadro (1
   }
   try {
     for (const look of ['liquid', 'retro'] as const) {
-      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look);
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: width < 500 ? 844 : 800 });
         await page.goto(`/en/app/lines/inbox/${id}`, { waitUntil: 'networkidle' });

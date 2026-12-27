@@ -154,7 +154,7 @@
     "linkCopied": "Link copiado",
     "deleteIssue": "Borrar issue",
     "deleteTitle": "¿Borrar {identifier}?",
-    "deleteBody": "Se borran el issue y sus sub-issues. No se puede deshacer.",
+    "deleteBody": "El issue y sus sub-issues van a Borrados hace poco de su team, donde se pueden restaurar durante 30 días.",
     "deleteError": "No se pudo borrar el issue.",
     "startDate": "Inicio",
     "addSubtask": "Sub-issue",
@@ -162,7 +162,9 @@
     "addRelation": "Relación",
     "estimatePlaceholder": "Puntos",
     "estimateUnit": "pts",
-    "editDescription": "Editar descripción"
+    "editDescription": "Editar descripción",
+    "copyError": "No se pudo crear la copia.",
+    "copySubIssues": "Copiar también {count, plural, one {su # sub-issue} other {sus # sub-issues}}"
   },
   "subtasks": {
     "title": "Sub-issues",
@@ -428,6 +430,7 @@
       "updated": "{actor} editó el issue",
       "subissue": "{actor} agregó un sub-issue",
       "relation": "{actor} agregó una relación",
+      "unblocked": "Ya no está bloqueado",
       "reminder": "Recordatorio que pusiste",
       "due_soon": "Se acerca la fecha de vencimiento",
       "overdue": "Pasó la fecha de vencimiento",
@@ -600,7 +603,8 @@
     "audit": "Track: audit log",
     "releases": "Releases",
     "newRelease": "Nuevo release",
-    "shortcuts": "Track: atajos de teclado"
+    "shortcuts": "Track: atajos de teclado",
+    "recentlyDeleted": "Borrados hace poco en {team}"
   },
   "statusSettings": {
     "title": "Estados del flujo",
@@ -895,7 +899,7 @@
     "labels": "Etiquetas",
     "cycle": "Ciclo",
     "delete": "Borrar",
-    "confirmDelete": "¿Borrar {count} issues? No se puede deshacer.",
+    "confirmDelete": "¿Borrar {count} issues? Quedan 30 días en Borrados hace poco.",
     "unassign": "Sin asignar",
     "noCycle": "Sin ciclo",
     "addLabel": "Agregar {name}",
@@ -990,7 +994,8 @@
       "planMilestone": "Milestone",
       "plan": "Project",
       "release": "Release",
-      "parent": "Issue padre"
+      "parent": "Issue padre",
+      "focus": "Foco"
     },
     "sorts": {
       "manual": "Manual",
@@ -1006,7 +1011,16 @@
       "status_time": "Tiempo en el estado"
     },
     "noRelease": "Sin release",
-    "noParent": "Sin issue padre"
+    "noParent": "Sin issue padre",
+    "focus": {
+      "urgent": "Urgente",
+      "sla": "Con SLA",
+      "blocking": "Bloquean a otros issues",
+      "cycle": "Cycle en curso",
+      "active": "Otros issues activos",
+      "backlog": "Backlog",
+      "done": "Terminados"
+    }
   },
   "subscription": {
     "subscribe": "Suscribirme",
@@ -1021,6 +1035,7 @@
     "dueTomorrow": "{identifier} vence mañana",
     "dueToday": "{identifier} vence hoy",
     "overdue": "{identifier} ya venció",
+    "unblocked": "{identifier} ya no está bloqueado",
     "digestSubject": "Track: {count} sin leer",
     "immediateSubject": "Track: {count} nuevos",
     "digestHeading": "Tu resumen diario de Track",
@@ -1880,6 +1895,9 @@
       "issue_created": "creó",
       "issue_updated": "cambió",
       "issue_deleted": "borró",
+      "issue_restored": "restauró",
+      "issue_purged": "borró del todo",
+      "issue_auto_purged": "vació de Borrados hace poco los issues que cumplieron 30 días",
       "comment_created": "comentó en",
       "comment_updated": "editó un comentario en",
       "comment_deleted": "borró un comentario en",
@@ -1937,7 +1955,8 @@
       "labels": "Etiquetas",
       "templates": "Plantillas",
       "members": "Miembros",
-      "projects": "Teams"
+      "projects": "Teams",
+      "count": "Issues"
     },
     "values": {
       "owner": "Dueño",
@@ -2069,7 +2088,10 @@
       "runFlowLimited": "El workspace llegó al tope de corridas por hora. Probá más tarde.",
       "runFlowLimitedSome": "El resto chocó con el tope de corridas por hora.",
       "runFlowError": "No se pudo correr el flow. Probá de nuevo.",
-      "convertToProject": "Convertir en project"
+      "convertToProject": "Convertir en project",
+      "makeCopy": "Hacer una copia…",
+      "descriptionHistory": "Historial de la descripción…",
+      "copyCreated": "Se creó {id} como copia de {from}"
     },
     "editor": {
       "todo": "Lista de tareas",
@@ -2108,6 +2130,10 @@
       "tooLong": "Demasiado largo: el límite es de 200.000 caracteres. El resto no se va a guardar.",
       "comment": "Comentar la selección",
       "mention": "Mencionar a alguien del equipo",
+      "textColor": "Color del texto",
+      "textSize": "Tamaño del texto",
+      "colors": {"default": "Predeterminado", "red": "Rojo", "orange": "Naranja", "green": "Verde", "blue": "Azul", "purple": "Violeta", "gray": "Gris"},
+      "sizes": {"small": "Chico", "normal": "Normal", "large": "Grande"},
       "docCreate": "Nueva página “{title}”",
       "docUntitled": "Sin título"
     },
@@ -2919,6 +2945,7 @@
   "crew": {
     "title": "Crew",
     "start": "Empezar en Crew",
+    "workspace": "Abrir un workspace de Crew",
     "again": "Nueva tarea",
     "pr": "PR #{n}",
     "status": {
@@ -3040,7 +3067,7 @@
   "prefs": {
     "tab": "Preferencias",
     "title": "Automatizaciones y flujo de trabajo",
-    "help": "Lo que Track hace por vos cuando creás o movés issues. Solo te afecta a vos, en todos tus workspaces.",
+    "help": "Dónde abre Track y lo que hace por vos cuando creás o movés issues. Solo te afecta a vos, en todos tus workspaces.",
     "error": "No se pudo guardar. Probá de nuevo.",
     "loadError": "No se pudieron cargar tus preferencias. Recargá la página para probar de nuevo.",
     "assignNewToMe": {
@@ -3058,6 +3085,66 @@
     "branchCopyAssign": {
       "label": "Asignarme el issue al copiar su rama de git",
       "help": "Copiar el nombre de la rama de un issue sin asignar te lo asigna."
+    },
+    "homeView": {
+      "label": "Vista de inicio",
+      "help": "La vista en la que abre Track cuando entrás: una vista fija, el cycle en curso de un team o una de tus vistas favoritas. El resumen de teams sigue en el sidebar, en Más.",
+      "options": {
+        "overview": "Resumen de teams",
+        "my-issues": "Mis issues",
+        "inbox": "Inbox",
+        "issues": "Todos los issues"
+      },
+      "groups": {
+        "cycle": "Cycle en curso",
+        "favorite": "Vistas favoritas"
+      },
+      "missing": "Ya no está disponible (Track abre en el resumen)",
+      "loading": "Cargando…"
     }
+  },
+  "descriptionHistory": {
+    "title": "Historial de la descripción",
+    "loading": "Cargando…",
+    "error": "No se pudo cargar el historial. Cerrá y probá de nuevo.",
+    "empty": "Todavía no hay versiones anteriores. Desde ahora, cada vez que cambie la descripción, el texto que tenía antes queda acá.",
+    "versions": "Versiones anteriores",
+    "text": "Texto de esta versión",
+    "showChanges": "Mostrar cambios",
+    "changes": "Cambios entre esta versión y la descripción actual",
+    "removed": "Se quitó después",
+    "added": "Se agregó después",
+    "same": "El mismo texto que la descripción actual.",
+    "replacedBy": "La reemplazó {name}",
+    "replaced": "Reemplazada",
+    "close": "Cerrar",
+    "restore": "Restaurar esta versión"
+  },
+  "trash": {
+    "title": "Borrados hace poco",
+    "desc": "Los issues borrados quedan acá {days} días. Después se borran del todo.",
+    "emptyTitle": "No hay nada borrado",
+    "emptyBody": "Los issues que se borren en este team aparecen acá durante {days} días.",
+    "restore": "Restaurar",
+    "purge": "Borrar del todo",
+    "restoreLabel": "Restaurar {id}",
+    "purgeLabel": "Borrar {id} del todo",
+    "subIssues": "{count, plural, one {# sub-issue} other {# sub-issues}}",
+    "deletedBy": "Borrado {when} por {name}",
+    "deletedAt": "Borrado {when}",
+    "daysLeft": "{count, plural, =0 {Se va hoy} one {Queda # día} other {Quedan # días}}",
+    "restored": "{id} volvió al team.",
+    "purged": "{id} se borró del todo.",
+    "confirmTitle": "¿Borrar {id} del todo?",
+    "confirmBody": "No se puede deshacer. Se van también sus comentarios, adjuntos y sub-issues.",
+    "cancel": "Cancelar",
+    "error": "No se pudo. Probá de nuevo.",
+    "forbidden": "No tenés permiso para hacer eso.",
+    "back": "Volver a {team}",
+    "more": "Se muestran los últimos {shown} de {total}.",
+    "listLabel": "Issues borrados",
+    "goneTitle": "Este issue se borró",
+    "goneBody": "{id} {title} está en Borrados hace poco de {team}. {count, plural, =0 {Hoy se borra del todo.} one {Se puede restaurar durante # día más.} other {Se puede restaurar durante # días más.}}",
+    "goneAction": "Abrir Borrados hace poco"
   }
 }

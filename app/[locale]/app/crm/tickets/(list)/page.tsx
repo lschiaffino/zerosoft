@@ -227,7 +227,7 @@ export default async function TicketsPage(props: {
         )
       ) : (
         <>
-          <TicketsTable rows={tableRows(rows)} locale={locale} customColumns={customColumns(access.visible)} viewCols={state.cols} viewFreeze={state.freeze === '1' ? true : undefined} canExport={canExportCrm(user)} />
+          <TicketsTable rows={tableRows(rows)} locale={locale} customColumns={customColumns(access.visible)} viewCols={state.cols} viewFreeze={state.freeze === '1' ? true : undefined} canExport={canExportCrm(user)} lists={staticLists.map((l) => ({ id: l.id, name: l.name }))} />
           <CrmPager pathname="/app/crm/tickets" query={query} page={Math.min(page, pages)} pages={pages} total={total} locale={locale} />
         </>
       );

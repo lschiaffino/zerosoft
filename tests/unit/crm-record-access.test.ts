@@ -90,7 +90,7 @@ describe('niveles: reglas puras', () => {
 describe('niveles: datos', () => {
   it('por defecto quien ve edita y borra; owners y admins siempre', async () => {
     const { w, theirs } = await setup('ra-default');
-    expect(await getMemberAccess(w.owner.id)).toEqual({ visibility: 'all', edit: 'all', delete: 'all' });
+    expect(await getMemberAccess(w.owner.id)).toEqual({ visibility: 'all', edit: 'all', delete: 'all', objects: {} });
     const viewer = sessionViewer(asMember(w.owner, w.member));
     expect(await recordWriteAccess(viewer, 'contact', theirs.id)).toEqual({ edit: true, delete: true });
     await setMemberWriteLevels(w.owner.id, { edit: 'none', delete: 'none' });
@@ -206,9 +206,9 @@ describe('rutas', () => {
     expect((await visibilityRoute.PUT(json('http://x/api/crm/visibility', 'PUT', { edit: 'none' }))).status).toBe(403);
     session.user = asOwner(w.owner);
     const res = await visibilityRoute.PUT(json('http://x/api/crm/visibility', 'PUT', { edit: 'team' }));
-    expect(await res.json()).toEqual({ visibility: 'all', edit: 'team', delete: 'all' });
+    expect(await res.json()).toEqual({ visibility: 'all', edit: 'team', delete: 'all', objects: {} });
     await visibilityRoute.PUT(json('http://x/api/crm/visibility', 'PUT', { delete: 'mine' }));
-    expect(await getMemberAccess(w.owner.id)).toEqual({ visibility: 'all', edit: 'team', delete: 'mine' });
+    expect(await getMemberAccess(w.owner.id)).toEqual({ visibility: 'all', edit: 'team', delete: 'mine', objects: {} });
     expect((await visibilityRoute.PUT(json('http://x/api/crm/visibility', 'PUT', {}))).status).toBe(400);
   });
 });

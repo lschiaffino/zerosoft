@@ -1357,3 +1357,9 @@ a.crm-lf-item { text-decoration: none; }
   .table-wrap.table-stack.crm-lists-table .table tr.crm-lf-subrow > td.table-stack-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; }
   .crm-lf-subkind { font-size: 0.8125rem; padding-left: 24px; }
 }
+.assoc-hidden { font-size: 12px; margin: 6px 0 0; }
+@media (pointer: coarse) {
+  /* Quitar un asociado y "Hacer principal": 40px para el dedo. */
+  .assoc-row .assoc-remove { min-width: 40px; min-height: 40px; }
+  .assoc-row .assoc-row-meta .btn { min-height: 40px; }
+}

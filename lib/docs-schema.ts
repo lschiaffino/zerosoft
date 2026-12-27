@@ -2,7 +2,7 @@
  * Docs — schemas zod para payloads de rutas API.
  */
 import { z } from 'zod';
-import { DOCS_BLOCK_COLORS, DOCS_MAX_INDENT, type DocsBlockColor } from './docs-types';
+import { DOCS_BLOCK_COLORS, DOCS_MAX_INDENT, DOCS_PAGE_FONTS, type DocsBlockColor } from './docs-types';
 
 /** Topes de un PATCH de página: el editor los chequea antes de mandar. */
 export const DOCS_BLOCK_MAX = 20000;
@@ -43,6 +43,7 @@ const docsBlockType = z.enum([
   'toc',
   'button',
   'breadcrumb',
+  'subpage',
   'meeting',
 ]);
 
@@ -260,6 +261,9 @@ const docsBaseBlockSchema = z.object({
   header_row: z.boolean().optional(),
   header_col: z.boolean().optional(),
   col_widths: z.array(z.number().min(0).max(2000)).max(20).optional(),
+  // Tabla simple con celdas en HTML-lite; sin esto son texto plano (lib/docs-table-cells.ts).
+  cells: z.literal('html').optional(),
+  cell_bg: z.array(z.array(z.string().max(16)).max(20)).max(200).optional(),
   color: z.enum(DOCS_BLOCK_COLORS as [DocsBlockColor, ...DocsBlockColor[]]).optional(),
 });
 
@@ -413,10 +417,13 @@ export const docPageUpdateSchema = z.object({
   cover_url: shortText.nullish(),
   content: z.array(docsBlockSchema).optional(),
   parent_id: id.nullish(),
+  /** Con parent_id: el bloque de la página nueva después del cual va la fila de la subpágina ('' = arriba). */
+  subpage_after: z.string().max(64).regex(/^[A-Za-z0-9_-]*$/).optional(),
   is_public: z.boolean().optional(),
   published: z.boolean().optional(),
   archived: z.boolean().optional(),
   small_text: z.boolean().optional(),
+  font: z.enum(DOCS_PAGE_FONTS).optional(),
   full_width: z.boolean().optional(),
   inherit_shares: z.boolean().optional(),
   cover_position: z.number().min(0).max(100).optional(),

@@ -296,7 +296,12 @@
     "runDry": "Correr en seco",
     "dryRunResult": "Corrida en seco: {status}. No se cambió nada.",
     "memberRunnable": "Los miembros lo pueden correr desde Track",
-    "memberRunnableHint": "Los miembros del workspace que no son admins pueden arrancar este flow sobre los issues que elijan, con ⌘K › Correr flow… en Track. Corre con su acceso. Solo aparecen ahí los flows con trigger manual o de issue creado o cambiado."
+    "memberRunnableHint": "Los miembros del workspace que no son admins pueden arrancar este flow sobre los issues que elijan, con ⌘K › Correr flow… en Track. Corre con su acceso. Solo aparecen ahí los flows con trigger manual o de issue creado o cambiado.",
+    "pickCrewRepo": "Elegí un repo",
+    "crewRepoMissing": "{repo} (no está en tus repos de Crew)",
+    "noCrewRepos": "Todavía no tenés repos en Crew. Conectá una cuenta de GitHub y elegí repos en Fleet.",
+    "crewRunsAs": "La tarea es tuya y privada, y te llega el aviso cuando termina.",
+    "openCrew": "Abrir Crew"
   },
   "categories": {
     "trigger": "Disparador",
@@ -632,6 +637,21 @@
       "fields": {
         "text": "Nota"
       }
+    },
+    "app_crew_task": {
+      "title": "Crew: empezar una tarea",
+      "desc": "Pone a un agente de código a trabajar en uno de tus repos, en su propia VM y su propia rama, como si crearas la tarea en Crew. Con el disparador Programado corre cuando vos digas (por ejemplo, todos los días a las 9). Corre como quien editó este flow por última vez, con sus repos y sus topes.",
+      "fields": {
+        "repo": "Repo",
+        "prompt": "Qué tiene que hacer el agente",
+        "title": "Título de la tarea (opcional)",
+        "agent": "Agente",
+        "claudeModel": "Modelo",
+        "codexEffort": "Nivel de razonamiento",
+        "geminiModel": "Modelo",
+        "baseBranch": "Rama base (vacío: la rama por defecto)",
+        "githubIssue": "Número de issue de GitHub (opcional)"
+      }
     }
   },
   "fields": {
@@ -812,7 +832,17 @@
     "track_project": "Proyecto",
     "track_initiative": "Iniciativa",
     "doc_append": "Agregar al final",
-    "doc_replace": "Reemplazar el contenido"
+    "doc_replace": "Reemplazar el contenido",
+    "claude-code": "Claude Code",
+    "codex": "Codex",
+    "gemini": "Gemini CLI",
+    "agent_default": "El del agente",
+    "opus": "Opus",
+    "sonnet": "Sonnet",
+    "haiku": "Haiku",
+    "pro": "Pro",
+    "flash": "Flash",
+    "flash-lite": "Flash-Lite"
   },
   "handles": {
     "out": "Siguiente",
@@ -1028,7 +1058,21 @@
     "subflow_other_owner": "Correr flow solo llama a flows creados por la misma persona que este.",
     "ai_disabled": "La IA no está configurada en este workspace, así que este paso de IA no puede correr.",
     "quota_exceeded": "Se terminó la cuota de IA de este mes. El paso vuelve a correr cuando se renueve.",
-    "track_entity_not_found": "El proyecto o la iniciativa no existe o quien creó el flow no lo puede ver. Usá una variable como '{{trigger.project.id}}'."
+    "track_entity_not_found": "El proyecto o la iniciativa no existe o quien creó el flow no lo puede ver. Usá una variable como '{{trigger.project.id}}'.",
+    "crew_no_access": "Quien editó este flow por última vez no puede usar Crew en este workspace.",
+    "crew_repo_not_connected": "Ese repo no está elegido en las cuentas de GitHub de quien editó este flow por última vez.",
+    "crew_repo_not_found": "Escribí el repo como dueño/nombre.",
+    "crew_runner_not_configured": "Crew todavía no está configurada: falta una clave del modelo.",
+    "crew_agent_not_available": "Ese agente no tiene clave del modelo en este workspace.",
+    "crew_model_not_available": "Ese modelo no va con el agente elegido.",
+    "crew_too_many_active": "Ya hay 6 tareas de Crew trabajando para esta persona. Probá de nuevo cuando termine una.",
+    "crew_spend_limit_reached": "Crew llegó al tope de gasto del mes.",
+    "crew_branch_not_found": "La rama base no existe en el repo.",
+    "crew_invalid_branch": "El nombre de la rama base no es válido.",
+    "crew_gh_issue_not_found": "Ese issue de GitHub no está en el repo o el token no lo ve.",
+    "crew_github_unauthorized": "GitHub rechazó el token. Volvé a conectar la cuenta en Fleet.",
+    "crew_rate_limited": "Demasiadas tareas de Crew en la última hora. Probá más tarde.",
+    "crew_failed": "Crew no pudo empezar la tarea ({code})."
   },
   "errors": {
     "not_flow_owner": "Solo quien creó este flow puede hacer esto: usa los datos capturados con su acceso.",

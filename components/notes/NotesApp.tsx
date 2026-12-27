@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { highlightParts, parseNoteQuery } from '@/lib/notes-query';
 import { setTopbarLabel } from '@/components/app/AppTopbar';
 import NotesHome from './NotesHome';
 import { NotesTasksList } from './NoteTasks';
@@ -149,6 +150,14 @@ export default function NotesApp({
   const locale = useLocale();
   const [filter, setFilter] = useState<NotesFilter>(initialFilter ?? { kind: 'all' });
   const [q, setQ] = useState(initialQuery);
+  const { titleTerms, bodyTerms } = useMemo(() => {
+    const pq = parseNoteQuery(q);
+    return { titleTerms: [...pq.terms, ...pq.intitle], bodyTerms: pq.terms };
+  }, [q]);
+  const hl = (text: string, terms: string[]) =>
+    terms.length === 0
+      ? text
+      : highlightParts(text, terms).map((p, i) => (p.match ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>));
   const [sort, setSort] = useState<NotesSort>('updated');
   const [notes, setNotes] = useState<NoteSummary[]>(initialNotes);
   const [notebooks, setNotebooks] = useState<NotebookInfo[]>(initialNotebooks);
@@ -2088,9 +2097,9 @@ export default function NotesApp({
                         <span className="sr-only">{t('lock.itemLabel')}</span>
                       </span>
                     )}
-                    {n.title || <span className="notes-untitled">{t('untitled')}</span>}
+                    {n.title ? hl(n.title, titleTerms) : <span className="notes-untitled">{t('untitled')}</span>}
                   </span>
-                  {n.snippet && <span className="notes-item-snippet">{n.snippet}</span>}
+                  {n.snippet && <span className="notes-item-snippet">{hl(n.snippet, bodyTerms)}</span>}
                   <span className="notes-item-meta">
                     <time dateTime={n.updated_at}>{relTime(n.updated_at)}</time>
                     {n.shared_by && <span className="notes-item-owner">{t('list.sharedBy', { name: n.shared_by })}</span>}

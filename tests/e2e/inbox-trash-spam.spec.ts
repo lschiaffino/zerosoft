@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Inbox, papelera y spam de correo (lib/inbox/email-bin.ts) con la cuenta de Gmail de prueba: # manda el hilo a la
@@ -100,7 +101,7 @@ test('the More menu and Removed from Inbox in every look, light and dark, at 128
   for (const [i, look] of LOOKS.entries()) {
     const themes = SHOTS ? (['light', 'dark'] as const) : ([i % 2 === 0 ? 'light' : 'dark'] as const);
     for (const theme of themes) {
-      expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look, request);
       await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
       for (const width of [1280, 390]) {
         await test.step(`${look}/${theme}/${width}`, async () => {

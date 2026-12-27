@@ -95,7 +95,8 @@ test('calendario: eventos de Google con asistentes, brief, tomar notas y aviso p
   await expect(reminder).toContainText(/Starts in/);
   await reminder.getByRole('button', { name: 'Dismiss' }).click();
   await expect(reminder).toBeHidden();
-  await page.request.patch('/api/voice/settings', { data: { reminderMinutes: 2 } });
+  // Como estaba: en los e2e el aviso arranca apagado (lib/voice.ts) para no aparecer en los demás specs.
+  await page.request.patch('/api/voice/settings', { data: { reminders: false, reminderMinutes: 2 } });
 });
 
 test('carpetas: crear, subcarpeta, mover, filtrar, renombrar y borrar sin perder reuniones', async ({ page }) => {

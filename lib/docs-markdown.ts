@@ -2,6 +2,7 @@ import type { DocsBlock } from './docs-types';
 import { blockIndent, listNumbers } from './docs-blocks';
 import { databaseTable } from './docs-database';
 import { flattenContainers } from './docs-columns';
+import { isRichTable } from './docs-table-cells';
 
 /**
  * Bloques de Docs → Markdown (export). Puro, sin DB ni DOM: el contenido de
@@ -189,7 +190,8 @@ export function blocksToMarkdown(input: DocsBlock[], title?: string, opts: Block
         text = b.design_id ? `[Design](/app/design/${b.design_id})` : '';
         break;
       case 'table': {
-        const rows = b.rows ?? [];
+        // Con celdas en HTML-lite el formato sale en Markdown (negrita, links); si no, el texto tal cual.
+        const rows = isRichTable(b) ? (b.rows ?? []).map((r) => r.map((c) => inlineHtmlToMd(c))) : (b.rows ?? []);
         text = rows.length ? tableToMd(rows[0], rows.slice(1)) : '';
         break;
       }

@@ -3,9 +3,12 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { genFragments } from './scripts/gen-fragments.mjs';
+import { patchReactHydrationReplay } from './scripts/patch-react-hydration-replay.mjs';
 
 // Changelog y migraciones de a un archivo por cambio (scripts/gen-fragments.mjs).
 genFragments();
+// El arreglo de React para el #418 al hidratar (lo prueba tests/unit/react-hydration-replay.test.ts).
+patchReactHydrationReplay();
 
 // Cada corrida usa una base SQLite nueva en el tmp del sistema.
 const dbFile = path.join(os.tmpdir(), `zerosoft-test-${process.pid}-${Date.now()}.db`);

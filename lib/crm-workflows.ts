@@ -42,8 +42,12 @@ import {
   type BranchTaken,
   compareCondition,
   conditionsReachOtherEntity,
+  associationChanged,
   criteriaChanged,
   criteriaEntity,
+  relatedCriteriaChanged,
+  MAX_RELATED_RECHECK,
+  RELATED_RECHECK,
   matchesFilterGroups,
   matchesFilterGroupsSync,
   criteriaEventTypes,
@@ -68,11 +72,16 @@ import {
   CONDITION_ENTITIES,
   LIST_CHANGED,
   LIST_FIELD,
+  ACTIVITY_FIELD,
+  isActivityCondition,
+  parseActivityValue,
+  type ActivityCriteriaType,
   isListCondition,
   listEntityFor,
   memberListIds,
   type ActionLogEntry,
   type ConditionEntity,
+  type CriteriaEntity,
   type EnrollCondition,
   type WorkflowSettings,
 } from './crm-workflow-rules';
@@ -794,8 +803,8 @@ export async function enrollExistingRecords(
         entity,
         MAX_BACKFILL_SCAN - checked + 1,
       )) as Array<Record<string, unknown> & { id: string; created_at: string }>;
-    // Las de otra entidad y las de pertenencia a lista se revisan con la base, después del filtro en memoria.
-    const other = filters.some((f) => f.entity !== entity || isListCondition(f));
+    // Las de otra entidad, las de pertenencia a lista y las de actividad se revisan con la base, después del filtro en memoria.
+    const other = filters.some((f) => f.entity !== entity || isListCondition(f) || isActivityCondition(f));
     for (const row of rows) {
       if (checked >= MAX_BACKFILL_SCAN || enrolled >= Math.min(MAX_BACKFILL_ENROLL, room)) {
         // Sigue desde el registro anterior (este todavía no se revisó).
@@ -805,7 +814,14 @@ export async function enrollExistingRecords(
       lastCursor = { entity, createdAt: row.created_at, id: row.id };
       // Las condiciones de la propia entidad, en memoria (alcanza con un grupo); las de otra (la empresa
       // del contacto), con el contexto.
-      if (!matchesFilterGroupsSync(filters, (f) => f.entity !== entity || isListCondition(f) || compareCondition(rowValue(row, f.field), f.op, f.value))) continue;
+      if (
+        !matchesFilterGroupsSync(
+          filters,
+          (f) => f.entity !== entity || isListCondition(f) || isActivityCondition(f) || compareCondition(rowValue(row, f.field), f.op, f.value),
+        )
+      ) {
+        continue;
+      }
       const event: WorkflowEvent = { type: CRITERIA_TRIGGER, entity, entityId: row.id, payload: { existing: true } };
       if (other && !(await meetsConditions(workspaceId, filters, event, await loadContext(workspaceId, event)))) continue;
       const state: RunState = { event, branch: null, results: [], chain: { depth: 1, seen: [workflowId] } };
@@ -837,6 +853,76 @@ export async function enrollExistingRecords(
     }
   }
   return { checked, enrolled, capped: false };
+}
+
+/** Una pasada de criterios de actividad por workflow como mucho cada tanto (el cron corre cada hora). */
+export const ACTIVITY_SCAN_EVERY_MINUTES = 55;
+
+function parseBackfillCursor(raw: string | null | undefined): BackfillCursor | undefined {
+  if (!raw) return undefined;
+  try {
+    const v = JSON.parse(raw) as Partial<BackfillCursor>;
+    if (isRecordEntity(String(v.entity)) && typeof v.createdAt === 'string' && typeof v.id === 'string') {
+      return { entity: v.entity as RecordEntity, createdAt: v.createdAt, id: v.id };
+    }
+  } catch {
+    /* cursor roto: desde el principio */
+  }
+  return undefined;
+}
+
+/**
+ * Cron de cada hora: un criterio de actividad se puede cumplir con el paso
+ * del tiempo sin que el registro cambie ("sin llamadas en los últimos 30
+ * días"). Para cada workflow prendido con el disparador por criterios y un
+ * criterio de actividad, corre una pasada de "inscribir los que ya cumplen"
+ * (enrollExistingRecords: mismos topes, nunca un registro que ya estuvo en el
+ * workflow) desde donde quedó la anterior, así una base grande se recorre en
+ * varias horas y después vuelve a empezar. Claim por workflow
+ * (activity_scan_at con compare-and-set): dos crons a la vez no hacen la
+ * misma pasada.
+ */
+export async function recheckActivityCriteria(
+  opts: { limit?: number; budgetMs?: number; at?: Date } = {},
+): Promise<{ workflows: number; enrolled: number }> {
+  const db = getDb();
+  const start = Date.now();
+  const at = opts.at ?? new Date();
+  const claimBefore = dbTime(addMinutes(at, -ACTIVITY_SCAN_EVERY_MINUTES));
+  const rows = (await db
+    .prepare(
+      `SELECT DISTINCT w.id, w.user_id, w.activity_scan_at, w.activity_scan_cursor FROM crm_workflows w
+         JOIN crm_workflow_triggers t ON t.workflow_id = w.id
+        WHERE w.enabled = 1 AND t.type = ? AND instr(w.settings, '"${ACTIVITY_FIELD}"') > 0
+          AND (w.activity_scan_at IS NULL OR w.activity_scan_at <= ?)
+        ORDER BY w.activity_scan_at IS NOT NULL, w.activity_scan_at ASC, w.id ASC LIMIT ?`,
+    )
+    .all(CRITERIA_TRIGGER, claimBefore, opts.limit ?? 50)) as Array<{
+    id: string;
+    user_id: string;
+    activity_scan_at: string | null;
+    activity_scan_cursor: string;
+  }>;
+  let workflows = 0;
+  let enrolled = 0;
+  for (const row of rows) {
+    if (opts.budgetMs && Date.now() - start > opts.budgetMs) break;
+    const claim = await db
+      .prepare('UPDATE crm_workflows SET activity_scan_at = ? WHERE id = ? AND activity_scan_at IS ?')
+      .run(dbTime(at), row.id, row.activity_scan_at);
+    if (claim.changes === 0) continue;
+    try {
+      const res = await enrollExistingRecords(row.user_id, row.id, parseBackfillCursor(row.activity_scan_cursor));
+      if (!res) continue;
+      workflows++;
+      enrolled += res.enrolled;
+      // Con tope sigue desde ahí la próxima hora; si terminó, vuelve a empezar por los más nuevos.
+      await db.prepare('UPDATE crm_workflows SET activity_scan_cursor = ? WHERE id = ?').run(res.next ? JSON.stringify(res.next) : '', row.id);
+    } catch {
+      /* un workflow roto no frena a los demás */
+    }
+  }
+  return { workflows, enrolled };
 }
 
 /** Campos propios ocultos para la persona, de contactos, empresas y deals juntos. */
@@ -1968,9 +2054,54 @@ export async function evaluateBranch(
     const member = await recordInList(userId, safeString(cfg.value).trim(), listEntityFor(entity), id);
     return op === 'not_equals' ? !member : member;
   }
+  if (safeString(cfg.field).trim() === ACTIVITY_FIELD) {
+    // Actividad reciente del registro de esa entidad (el inscripto o su contacto, empresa, deal o ticket).
+    const window = parseActivityValue(cfg.value);
+    if (!window) return false;
+    const entity = (CONDITION_ENTITIES as readonly string[]).includes(safeString(cfg.entity)) ? (safeString(cfg.entity) as ConditionEntity) : 'contact';
+    const id = recordIdFor(entity, event, ctx);
+    if (!id) return false;
+    const had = await hadRecentActivity(userId, entity, id, window.type, window.days);
+    return op === 'not_equals' ? !had : had;
+  }
   const found = await branchValue(userId, cfg, event, ctx);
   if (!found) return false;
   return compareCondition(found.value, op, cfg.value);
+}
+
+/**
+ * ¿Tuvo el registro una actividad de ese tipo en los últimos `days` días?
+ * Cuenta como su "Última actividad" (lib/crm-activity-dates.ts): notas,
+ * llamadas, reuniones y emails por su alta, y las tareas cuando se
+ * completan; también las actividades donde el registro es uno de los
+ * asociados extra (crm_activity_links). Solo del workspace.
+ */
+export async function hadRecentActivity(
+  userId: string,
+  entity: ConditionEntity,
+  id: string,
+  type: ActivityCriteriaType,
+  days: number,
+  at: Date = new Date(),
+): Promise<boolean> {
+  const since = dbTime(new Date(at.getTime() - days * 24 * 60 * 60 * 1000));
+  const typeSql = type === 'any' ? '' : ' AND a.type = ?';
+  const typeArgs = type === 'any' ? [] : [type];
+  const when = "(CASE WHEN a.type = 'task' THEN a.done_at ELSE a.created_at END) >= ?";
+  const db = getDb();
+  // El registro principal de la actividad (una consulta por índice) y, si no, uno de los extra.
+  const own = await db
+    .prepare(`SELECT 1 FROM crm_activities a WHERE a.${entity}_id = ? AND a.user_id = ?${typeSql} AND ${when} LIMIT 1`)
+    .get(id, userId, ...typeArgs, since);
+  if (own) return true;
+  if (entity === 'ticket') return false;
+  const linked = await db
+    .prepare(
+      `SELECT 1 FROM crm_activity_links l JOIN crm_activities a ON a.id = l.activity_id AND a.user_id = l.user_id
+        WHERE l.user_id = ? AND l.kind = ? AND l.record_id = ?${typeSql} AND ${when} LIMIT 1`,
+    )
+    .get(userId, entity, id, ...typeArgs, since);
+  return !!linked;
 }
 
 /**
@@ -2558,6 +2689,9 @@ export async function runWorkflowsForEvent(userId: string, event: WorkflowEvent)
     wf.actions = actionGroups.get(wf.id) ?? [];
   }
 
+  // Criterios de otros registros que miran a este (su contacto, su empresa): se revisan también.
+  await recheckRelatedCriteria(userId, event, workflows, parent).catch(() => null);
+
   const candidates = workflows.filter((wf) => !parent?.seen.has(wf.id) && wf.triggers.some((t) => triggerMatches(t, event)));
   if (!candidates.length) return;
   const ctx = await loadContext(userId, event);
@@ -2594,7 +2728,9 @@ export async function runWorkflowsForEvent(userId: string, event: WorkflowEvent)
         // Volver a una lista activa que miran los criterios cuenta como volver a una estática (LIST_CHANGED).
         const changed = eventChangedFields(event.type, event.payload);
         const back = memberListIds(wf.settings.filters, event.entity).some((id) => rejoined.has(id));
-        reenroll = criteriaChanged(wf.settings.filters, event.entity, back ? [...changed, LIST_CHANGED] : changed);
+        reenroll =
+          criteriaChanged(wf.settings.filters, event.entity, back ? [...changed, LIST_CHANGED] : changed) ||
+          associationChanged(wf.settings.filters, event.entity, changed);
       }
     }
     matching.push({ wf, reenroll });
@@ -2609,6 +2745,94 @@ export async function runWorkflowsForEvent(userId: string, event: WorkflowEvent)
         .catch(() => null),
     ),
   );
+}
+
+/**
+ * Registros de `entity` cuyos criterios pueden mirar al registro que cambió
+ * (`changed`): los contactos de una empresa, los deals de una empresa o de un
+ * contacto, la empresa de un contacto. Es un superconjunto: después se
+ * confirma con el mismo contexto que usan las condiciones.
+ */
+async function relatedCandidates(userId: string, changed: ConditionEntity, changedId: string, entity: CriteriaEntity): Promise<string[]> {
+  const db = getDb();
+  const ids = (sql: string, ...args: string[]) =>
+    (db.prepare(sql).all(...args) as Promise<Array<{ id: string }>>).then((rows) => rows.map((r) => r.id));
+  if (changed === 'company' && entity === 'contact') {
+    return ids(`SELECT id FROM crm_contacts WHERE user_id = ? AND company_id = ? ORDER BY created_at LIMIT ${MAX_RELATED_RECHECK}`, userId, changedId);
+  }
+  if (changed === 'company' && entity === 'deal') {
+    return ids(
+      `SELECT d.id FROM crm_deals d WHERE d.user_id = ? AND (
+         d.id IN (SELECT deal_id FROM crm_deal_companies WHERE company_id = ?)
+         OR d.id IN (SELECT dc.deal_id FROM crm_deal_contacts dc JOIN crm_contacts c ON c.id = dc.contact_id WHERE c.company_id = ?))
+       ORDER BY d.created_at LIMIT ${MAX_RELATED_RECHECK}`,
+      userId,
+      changedId,
+      changedId,
+    );
+  }
+  if (changed === 'contact' && entity === 'company') {
+    return ids('SELECT co.id FROM crm_contacts c JOIN crm_companies co ON co.id = c.company_id AND co.user_id = c.user_id WHERE c.id = ? AND c.user_id = ?', changedId, userId);
+  }
+  if (changed === 'contact' && entity === 'deal') {
+    return ids(
+      `SELECT d.id FROM crm_deal_contacts dc JOIN crm_deals d ON d.id = dc.deal_id WHERE dc.contact_id = ? AND d.user_id = ? ORDER BY d.created_at LIMIT ${MAX_RELATED_RECHECK}`,
+      changedId,
+      userId,
+    );
+  }
+  return [];
+}
+
+/**
+ * Un contacto o una empresa cambió una propiedad (o entró o salió de una
+ * lista) que miran los criterios de un workflow sobre otra entidad, como en
+ * HubSpot cuando los criterios usan propiedades de un registro asociado: se
+ * revisan los criterios de cada registro que lo tiene como contacto o empresa
+ * (hasta MAX_RELATED_RECHECK). Con reinscripción, el registro vuelve a
+ * entrar porque cambió una propiedad de sus criterios. Las revisiones que
+ * esto dispara no revisan a su vez a otros (un solo salto). Nunca tira.
+ */
+async function recheckRelatedCriteria(
+  userId: string,
+  event: WorkflowEvent,
+  workflows: readonly Workflow[],
+  parent: { depth: number; seen: ReadonlySet<string> } | undefined,
+): Promise<void> {
+  const changedEntity = event.entity as ConditionEntity;
+  const targets = RELATED_RECHECK[changedEntity];
+  if (!targets || !event.entityId || event.payload?.relatedEntity || event.payload?.existing) return;
+  const own = criteriaEventTypes(changedEntity).filter((t) => t !== `${changedEntity}_created`);
+  if (!own.includes(event.type)) return;
+  const changed = eventChangedFields(event.type, event.payload);
+  for (const entity of targets) {
+    const watching = workflows.filter(
+      (wf) =>
+        !parent?.seen.has(wf.id) &&
+        wf.triggers.some((t) => t.type === CRITERIA_TRIGGER && criteriaEntity(t.config) === entity) &&
+        relatedCriteriaChanged(wf.settings.filters, entity, changedEntity, changed),
+    );
+    if (!watching.length) continue;
+    for (const id of await relatedCandidates(userId, changedEntity, event.entityId, entity)) {
+      const related: WorkflowEvent = {
+        type: CRITERIA_TRIGGER,
+        entity,
+        entityId: id,
+        payload: { changed, relatedEntity: changedEntity, relatedId: event.entityId },
+      };
+      const ctx = await loadContext(userId, related);
+      // Solo si sus condiciones miran a este registro (p. ej. el primer contacto de la empresa).
+      if (recordIdFor(changedEntity, related, ctx) !== event.entityId) continue;
+      for (const wf of watching) {
+        if (!(await meetsConditions(userId, wf.settings.filters, related, ctx))) continue;
+        await chain
+          .run({ depth: (parent?.depth ?? 0) + 1, seen: new Set([...(parent?.seen ?? []), wf.id]) }, () =>
+            runSingleWorkflow(userId, wf, related, ctx, wf.settings.reenroll),
+          )
+          .catch(() => null);
+      }
+    }
+  }
 }
 
 /** Ejecución manual desde la UI: corre solo este workflow (sin registro asociado). */
@@ -2782,17 +3006,29 @@ async function senderScope(workspaceId: string, senderId: string): Promise<Owner
 export async function emailRecordCheck(
   userId: string,
   senderId: string,
-  recordType: 'contact' | 'company' | 'deal',
+  recordType: 'contact' | 'company' | 'deal' | 'ticket',
   recordId: string,
+  to = '',
 ): Promise<'ok' | 'not_found' | 'missing_contact'> {
   const scope = await senderScope(userId, senderId);
+  if (recordType === 'ticket') {
+    if (!(await canSeeOwnedRow(userId, 'crm_tickets', recordId, scope ?? undefined))) return 'not_found';
+    const { ticketEmailContact } = await import('./crm-ticket-contacts');
+    return (await ticketEmailContact(userId, recordId, to, scope ?? undefined)) ? 'ok' : 'missing_contact';
+  }
   if (!(await visibleRecordIds(userId, RECORD_TABLE[recordType], [recordId], scope)).has(recordId)) return 'not_found';
   return (await resolveContactIdForEmail(userId, recordType, recordId, scope)) ? 'ok' : 'missing_contact';
 }
 
+/**
+ * Manda un email desde una ficha y lo deja registrado. Desde un ticket (como en la ficha de un ticket de HubSpot) va
+ * a uno de sus contactos (lib/crm-ticket-contacts.ts) y la actividad queda en el timeline del ticket y en el del
+ * contacto; los adjuntos son archivos del ticket.
+ */
 export async function sendCrmEmailAndSave(
   userId: string,
-  input: SendCrmEmailInput & {
+  input: Omit<SendCrmEmailInput, 'recordType'> & {
+    recordType: SendCrmEmailInput['recordType'] | 'ticket';
     senderId: string;
     tracking?: boolean;
     threadId?: string | null;
@@ -2800,6 +3036,9 @@ export async function sendCrmEmailAndSave(
     cc?: string | null;
     bcc?: string | null;
     signature?: boolean;
+    bodyFormat?: 'text' | 'md';
+    /** Ids de archivos del registro (su tarjeta Archivos) para adjuntar. */
+    attachments?: string[];
   },
 ): Promise<{ ok: boolean; email?: CrmEmailRow; via?: 'gmail' | 'outlook' | 'system'; error?: string }> {
   const { recordType, recordId, to, subject, body, fromEmail } = input;
@@ -2807,33 +3046,52 @@ export async function sendCrmEmailAndSave(
 
   // El registro desde el que se manda tiene que ser uno que la persona ve (si no, como si no existiera).
   const scope = await senderScope(userId, input.senderId);
-  if (!(await visibleRecordIds(userId, RECORD_TABLE[recordType], [recordId], scope)).has(recordId)) return { ok: false, error: 'not_found' };
-  const contactId = await resolveContactIdForEmail(userId, recordType, recordId, scope);
+  let contactId: string | null;
+  if (recordType === 'ticket') {
+    if (!(await canSeeOwnedRow(userId, 'crm_tickets', recordId, scope ?? undefined))) return { ok: false, error: 'not_found' };
+    const { ticketEmailContact } = await import('./crm-ticket-contacts');
+    contactId = await ticketEmailContact(userId, recordId, to, scope ?? undefined);
+  } else {
+    if (!(await visibleRecordIds(userId, RECORD_TABLE[recordType], [recordId], scope)).has(recordId)) return { ok: false, error: 'not_found' };
+    contactId = await resolveContactIdForEmail(userId, recordType, recordId, scope);
+  }
   if (!contactId) return { ok: false, error: 'missing_contact' };
 
   const { sendCrmEmail, threadReplyInfo } = await import('./crm-email');
   // Responder en un thread: solo uno cuyos emails ve todos quien envía (suyos o de contactos que ve);
   // si no, como si no existiera. El In-Reply-To sale del thread, no de quien llama.
-  let reply: { threadId: string; inReplyTo: string } | null = null;
+  let reply: { threadId: string; inReplyTo: string; references: string } | null = null;
   if (input.threadId) {
     reply = await threadReplyInfo(userId, input.threadId, scope ?? undefined, input.senderId);
     if (!reply) return { ok: false, error: 'not_found' };
+  }
+  // Adjuntos: archivos de ese mismo registro. Uno que no lo es corta el envío.
+  let attachments: { files: import('./crm-email-attachments').OutgoingAttachment[]; stored: import('./crm-email-attachments').StoredEmailAttachment[] } | undefined;
+  if (input.attachments?.length) {
+    const { resolveEmailAttachments } = await import('./crm-email-attachments');
+    const resolved = await resolveEmailAttachments(userId, { type: recordType, id: recordId }, input.attachments);
+    if (!resolved.ok) return { ok: false, error: resolved.error };
+    attachments = { files: resolved.files, stored: resolved.stored };
   }
   const res = await sendCrmEmail(userId, {
     senderId: input.senderId,
     senderEmail: fromEmail,
     contactId,
     to,
+    attachments,
     cc: input.cc ?? null,
     bcc: input.bcc ?? null,
     signature: input.signature === true,
     subject,
     body,
+    bodyFormat: input.bodyFormat === 'md' ? 'md' : 'text',
     tracking: input.tracking,
     threadId: reply?.threadId ?? null,
     inReplyTo: reply?.inReplyTo || null,
+    references: reply?.references || null,
     dealId: recordType === 'deal' ? recordId : null,
     companyId: recordType === 'company' ? recordId : null,
+    ticketId: recordType === 'ticket' ? recordId : null,
   });
   if (!res.ok) return { ok: false, error: res.error };
   return { ok: true, email: res.email, via: res.via };

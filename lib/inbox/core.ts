@@ -4,6 +4,7 @@
  * las consultas filtran por él: no hay forma de pedir datos de otra persona,
  * tampoco siendo admin del workspace.
  */
+import { resolveFrom, sendAsAddresses } from './send-as';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import { dbBatch, getDb, type BatchStatement } from '../db';
 import { inboxSortKey } from '../schema/inbox-lines-perf-migration';
@@ -25,6 +26,7 @@ import { awayActive } from './away-rules';
 import { MUTE_ALWAYS } from '../mute';
 import { pinActive, pinActiveSql } from '../wa-pins';
 import { mediaOf } from '../saved-reply-media';
+import { lastReactionField } from '../wa-reaction-preview';
 import {
   InboxError,
   LIMITS,
@@ -105,6 +107,8 @@ export interface AccountRow {
   away_from?: string | null;
   away_until?: string | null;
   away_since?: string | null;
+  /** Gmail: las direcciones "Enviar como" de la cuenta y cuándo se leyeron, JSON ('' = sin leer; lib/inbox/send-as.ts). */
+  send_as?: string;
 }
 
 /** Credenciales de la cuenta, descifradas. */
@@ -129,6 +133,12 @@ function awayDto(r: AccountRow): NonNullable<InboxAccountDto['away']> {
   return { ...away, active: awayActive(away, new Date()) };
 }
 
+/** Gmail: las direcciones desde las que puede salir una respuesta, solo si hay más de una (lib/inbox/send-as.ts). */
+function sendAsDto(r: AccountRow): Pick<InboxAccountDto, 'sendAs'> {
+  const list = sendAsAddresses(r);
+  return list.length > 1 ? { sendAs: list } : {};
+}
+
 export function accountDto(r: AccountRow): InboxAccountDto {
   let backfilling = false;
   try {
@@ -148,7 +158,7 @@ export function accountDto(r: AccountRow): InboxAccountDto {
     backfilling,
     archiveSyncBroken: r.kind === 'whatsapp' && !!r.archive_sync_error,
     ...(r.kind === 'whatsapp' ? { deliveryDelay: delayNotice(r.wa_delay, Date.now(), restartableProvider(r.provider)) } : {}),
-    ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1, autoRemindDays: Number(r.auto_remind_days ?? 0), autoDrafts: Number(r.auto_drafts ?? 0) === 1, away: awayDto(r) } : {}),
+    ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1, autoRemindDays: Number(r.auto_remind_days ?? 0), autoDrafts: Number(r.auto_drafts ?? 0) === 1, away: awayDto(r), ...sendAsDto(r) } : {}),
   };
 }
 
@@ -279,6 +289,8 @@ export interface ThreadRow {
   info_at?: string | null;
   last_sender?: string;
   last_kind?: string;
+  /** La última reacción del chat, para la fila de la lista (JSON de lib/wa-reaction-preview.ts). */
+  last_reaction?: string | null;
   last_status?: string;
   presence?: string;
   presence_who?: string;
@@ -677,7 +689,7 @@ const LAST_DURATION_SQL = `CASE WHEN t.last_kind = 'voice' THEN (SELECT json_ext
 const LIST_COLS = [
   'id', 'account_id', 'channel', 'kind', 'external_id', 'title', 'handle', 'preview', 'last_message_at', 'last_from_me', 'unread', 'pinned_at', 'favorite_at', 'done_at',
   'archived_at', 'keep_archived', 'snoozed_until', 'woke_at', 'woke_reason', 'follow_up_at', 'muted_until', 'draft', 'avatar_url', 'last_sender', 'last_kind', 'last_status',
-  'presence', 'presence_who', 'presence_at', 'last_seen_at',
+  'last_reaction', 'presence', 'presence_who', 'presence_at', 'last_seen_at',
 ]
   .map((c) => `t.${c}`)
   .join(', ');
@@ -1116,6 +1128,7 @@ export function threadDto(
     avatar: r.avatar_url ? `/api/inbox/avatar/${r.id}?v=${avatarVersion(r.avatar_url)}` : '',
     lastSender: r.last_sender ?? '',
     lastKind: r.last_kind ?? '',
+    ...(r.channel === 'whatsapp' ? lastReactionField(r.last_reaction, r.last_message_at, r.kind === 'group') : {}),
     lastStatus: r.last_status ?? '',
     // 1:1 con las confirmaciones de lectura apagadas en el teléfono: solo cambia la explicación de las tildes
     // azules (el estado sigue siendo el real; lib/wa-privacy.ts).
@@ -2280,6 +2293,19 @@ export interface ScheduledRow {
   reply_bcc?: string | null;
   /** "Cancelar si responde": desde cuándo cuenta una respuesta (ISO). NULL = sale igual. */
   stop_on_reply_since?: string | null;
+  /** Correo: el alias "Enviar como" desde el que sale ('' = la dirección de la cuenta; lib/inbox/send-as.ts). */
+  reply_from?: string | null;
+}
+
+/**
+ * Correo programado: la dirección pedida si es un alias "Enviar como" de la cuenta del hilo ('' = la de la cuenta o
+ * nada pedido; en WhatsApp siempre ''). Una dirección que no es de la cuenta: invalid_from.
+ */
+export async function scheduledFrom(owner: string, thread: Pick<ThreadRow, 'channel' | 'account_id'>, requested: string | undefined): Promise<string> {
+  if (thread.channel !== 'gmail' || !requested) return '';
+  const from = resolveFrom(requested, sendAsAddresses(await getAccount(owner, thread.account_id)));
+  if (from === null) throw new InboxError('invalid_from', 400);
+  return from ? from.email : '';
 }
 
 /** Las direcciones en Cco de un programado (columna reply_bcc). */
@@ -2320,6 +2346,7 @@ export async function listScheduled(owner: string, threadId?: string): Promise<S
     mentions: cleanWaMentionPicks(r.mentions),
     replyAll: Number(r.reply_all ?? 1) !== 0,
     bcc: scheduledBcc(r.reply_bcc),
+    ...(r.reply_from ? { from: r.reply_from } : {}),
     stopOnReply: !!r.stop_on_reply_since,
   }));
 }
@@ -2328,16 +2355,17 @@ export async function listScheduled(owner: string, threadId?: string): Promise<S
  * Programa un mensaje. `opts.replyAll: false` (correo): sale solo a quien escribió, como se eligió en el campo de
  * respuesta; sin él, a todos. `opts.bcc` (correo): quienes salen en Cco (moveToBcc). En WhatsApp no cambia nada.
  */
-export async function createScheduled(owner: string, threadId: string, body: string, sendAt: string, now = new Date(), opts: { replyAll?: boolean; bcc?: string[]; stopOnReply?: boolean } = {}): Promise<ScheduledDto> {
+export async function createScheduled(owner: string, threadId: string, body: string, sendAt: string, now = new Date(), opts: { replyAll?: boolean; bcc?: string[]; from?: string; stopOnReply?: boolean } = {}): Promise<ScheduledDto> {
   const thread = await getThreadRow(owner, threadId);
   const text = body.trim().slice(0, LIMITS.message);
   if (!text) throw new InboxError('invalid_input', 400);
   const at = futureIso(sendAt, now);
   const id = newId('ibq');
   const nowS = nowIso(now);
+  const from = await scheduledFrom(owner, thread, opts.from);
   await getDb()
-    .prepare("INSERT INTO inbox_scheduled (id, owner_id, thread_id, body, send_at, status, created_at, updated_at, reply_all, reply_bcc, stop_on_reply_since) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)")
-    .run(id, owner, threadId, text, at, nowS, nowS, thread.channel === 'gmail' && opts.replyAll === false ? 0 : 1, thread.channel === 'gmail' ? scheduledBcc((opts.bcc ?? []).join(',')).join(',') : '', opts.stopOnReply ? nowS : null);
+    .prepare("INSERT INTO inbox_scheduled (id, owner_id, thread_id, body, send_at, status, created_at, updated_at, reply_all, reply_bcc, stop_on_reply_since, reply_from) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)")
+    .run(id, owner, threadId, text, at, nowS, nowS, thread.channel === 'gmail' && opts.replyAll === false ? 0 : 1, thread.channel === 'gmail' ? scheduledBcc((opts.bcc ?? []).join(',')).join(',') : '', opts.stopOnReply ? nowS : null, from);
   return (await listScheduled(owner, threadId)).find((s) => s.id === id)!;
 }
 

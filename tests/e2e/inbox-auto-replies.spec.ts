@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { waLinkIp } from './helpers/wa-link';
+import { switchLook } from './helpers/look';
 
 /**
  * Inbox, mensajes automáticos del WhatsApp (bienvenida y ausencia, como WhatsApp Business; lo mismo que Lines): en
@@ -102,7 +103,7 @@ test('Inbox, mensajes automáticos del WhatsApp: editar, Esc, guardar, el envío
   // Ajustes y diálogo en los cinco aspectos, claro y oscuro, a 1280 y a 390, sin scroll de costado.
   try {
     for (const [i, look] of LOOKS.entries()) {
-      expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look, request);
       for (const [j, width] of [1280, 390].entries()) {
         const theme = (i + j) % 2 === 0 ? 'light' : 'dark';
         await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);

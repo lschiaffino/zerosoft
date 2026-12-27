@@ -297,7 +297,7 @@ export default async function LeadPage(props: {
         recordId={lead.id}
         items={items}
         emptyLabel={t('leads.emptyTimeline')}
-        mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: '' }))}
+        mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: o.email }))}
         locale={locale}
         currentPersonId={user.actingUser?.id ?? user.id}
       />

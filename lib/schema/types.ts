@@ -381,6 +381,7 @@ export interface CrmRecordFileRow {
   contact_id: string | null;
   company_id: string | null;
   deal_id: string | null;
+  ticket_id?: string | null;
   filename: string;
   content_type: string;
   size: number;
@@ -646,6 +647,10 @@ export interface CrmEmailRow {
   cc_emails: string;
   /** Copia oculta de un email mandado desde el CRM (vacío en los sincronizados). */
   bcc_emails: string;
+  /** Adjuntos de un email mandado desde el CRM: JSON de archivos del registro (lib/crm-email-attachments.ts). */
+  attachments?: string | null;
+  /** El cuerpo con formato (markdown) de un email mandado desde el composer con formato; vacío en los demás. */
+  body_md?: string | null;
   /** Persona dueña del buzón (sync) o que envió el email desde el CRM. */
   person_id: string | null;
   activity_id: string | null;
@@ -743,6 +748,8 @@ export interface CrmEmailTemplateRow {
   name: string;
   subject: string;
   body: string;
+  /** 'md' = el cuerpo es markdown (negrita, listas, links); 'text' = texto plano (los de antes). */
+  body_format: 'text' | 'md';
   created_at: string;
   updated_at: string;
 }
@@ -1067,12 +1074,16 @@ export interface DocsPageRow {
   synced_base?: string | null;
   /** Quién guardó el contenido por última vez (migración 094). */
   content_by?: string | null;
+  /** Quién creó la página (la persona). NULL en las páginas anteriores a la columna. */
+  created_by?: string | null;
   is_public: 0 | 1;
   archived: 0 | 1;
   /** Orden manual entre hermanos (NULL = sin orden manual). */
   position?: number | null;
   small_text?: 0 | 1;
   full_width?: 0 | 1;
+  /** Tipografía de la página: 'serif', 'mono' o NULL (la de siempre). */
+  font?: string | null;
   /** Publicada en el centro de ayuda (/h/<handle>/<slug>). */
   published?: 0 | 1;
   slug?: string | null;

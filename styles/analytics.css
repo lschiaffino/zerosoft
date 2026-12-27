@@ -372,6 +372,7 @@
 .an-alert-state.is-ok { color: var(--ok-ink); }
 .an-alert-hook.is-error, .an-alert-hook .is-error { color: var(--bad-ink); }
 .an-alert-hook-input { flex: 1 1 260px; min-width: 0; }
+.an-alert-threshold { display: inline-flex; align-items: center; gap: 4px; }
 .an-ok { margin: 0; color: var(--ok-ink); }
 .an-hook-foot { flex-wrap: wrap; }
 .an-alert-checks { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; max-height: min(60vh, 480px); overflow-y: auto; }

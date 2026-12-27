@@ -263,6 +263,13 @@ export async function mergeCompanies(
       .prepare("UPDATE crm_property_events SET entity_id = ? WHERE user_id = ? AND entity = 'company' AND entity_id = ?")
       .run(keepId, userId, dropId);
     await tdb.prepare('UPDATE crm_contacts SET company_id = ? WHERE user_id = ? AND company_id = ?').run(keepId, userId, dropId);
+    // Tickets: los de la descartada pasan a la que queda, como principal o como una de las demás (sin repetirla).
+    await tdb.prepare('UPDATE crm_tickets SET company_id = ? WHERE company_id = ? AND user_id = ?').run(keepId, dropId, userId);
+    await tdb.prepare('UPDATE OR IGNORE crm_ticket_companies SET company_id = ? WHERE company_id = ? AND user_id = ?').run(keepId, dropId, userId);
+    await tdb.prepare('DELETE FROM crm_ticket_companies WHERE company_id = ? AND user_id = ?').run(dropId, userId);
+    await tdb
+      .prepare('DELETE FROM crm_ticket_companies WHERE company_id = ? AND user_id = ? AND ticket_id IN (SELECT id FROM crm_tickets WHERE company_id = ? AND user_id = ?)')
+      .run(keepId, userId, keepId, userId);
 
     // 6) Borra la descartada (lo que no se pudo mover se va en cascada; está en el snapshot).
     await tdb.prepare('DELETE FROM crm_companies WHERE id = ? AND user_id = ?').run(dropId, userId);

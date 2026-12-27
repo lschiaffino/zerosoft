@@ -12,7 +12,7 @@ const PROVIDERS: Record<string, string> = { hubspot: 'HubSpot', pipedrive: 'Pipe
 /** Ajustes generales (crmSettingsSchema) que el detalle nombra. */
 export const SETTING_KEYS = ['baseCurrency', 'quoteAcceptMovesDeal', 'callOutcomes', 'whatsappOutcomes', 'lifecycleAuto', 'autoCreateCompany'] as const;
 
-const ENTITIES = ['contacts', 'companies', 'deals', 'activities', 'leads', 'tickets', 'products', 'quotes', 'meetings', 'object'] as const;
+const ENTITIES = ['contacts', 'companies', 'deals', 'activities', 'leads', 'tickets', 'products', 'quotes', 'meetings', 'calls', 'object'] as const;
 
 /** Objetos con nombre en singular ("el contacto Ana"): los que se borran o fusionan de a uno. */
 const ONE = ['contacts', 'companies', 'deals', 'leads', 'tickets'] as const;

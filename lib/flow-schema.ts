@@ -663,6 +663,8 @@ export type FieldKind =
   | 'tableRef'
   /** Un team (proyecto) de Track del workspace. */
   | 'trackProjectRef'
+  /** Un repo de las cuentas de GitHub de la persona en Fleet (owner/nombre), para Crew. */
+  | 'crewRepoRef'
   /** Un chat o grupo de Groups: buscador por nombre, o una variable ({{trigger.chat.id}}). */
   | 'groupsChatRef'
   /** Una página de Docs: buscador por título, o una variable ({{trigger.page.id}}). */
@@ -1018,6 +1020,28 @@ export const NODE_DEFS = {
       { key: 'comment', kind: 'textarea', template: true },
       { key: 'title', kind: 'text', template: true, advanced: true },
       { key: 'dueDate', kind: 'text', template: true, placeholder: '{{now | add_time:7,days | date:date}}', advanced: true },
+    ],
+  },
+  /**
+   * Crew: empieza una tarea de un agente de código en su VM y su rama, como quien editó el flow por última vez (sus
+   * repos de Fleet y sus topes). Con el disparador de horario es una corrida programada. lib/crew/flow.ts.
+   */
+  'app.crew_task': {
+    type: 'app.crew_task',
+    category: 'app',
+    outputs: ['out'],
+    fields: [
+      { key: 'repo', kind: 'crewRepoRef', template: true, placeholder: 'owner/repo' },
+      { key: 'prompt', kind: 'textarea', template: true },
+      { key: 'title', kind: 'text', template: true },
+      { key: 'agent', kind: 'select', options: ['claude-code', 'codex', 'gemini'], default: 'claude-code' },
+      { key: 'claudeModel', kind: 'select', options: ['agent_default', 'opus', 'sonnet', 'haiku'], default: 'agent_default', showIf: { key: 'agent', values: ['claude-code'] } },
+      { key: 'codexEffort', kind: 'select', options: ['agent_default', 'low', 'medium', 'high'], default: 'agent_default', showIf: { key: 'agent', values: ['codex'] } },
+      { key: 'geminiModel', kind: 'select', options: ['agent_default', 'pro', 'flash', 'flash-lite'], default: 'agent_default', showIf: { key: 'agent', values: ['gemini'] } },
+      /** Vacío = la rama por defecto del repo. */
+      { key: 'baseBranch', kind: 'text', template: true, placeholder: 'main', advanced: true },
+      /** Número de un issue de GitHub del mismo repo: sin pedido, el pedido es el issue, y el PR lo cierra. */
+      { key: 'githubIssue', kind: 'text', template: true, placeholder: '12', advanced: true },
     ],
   },
   /** Track: escribe en un documento de un project o una iniciativa (lo crea si no hay uno con ese título). */

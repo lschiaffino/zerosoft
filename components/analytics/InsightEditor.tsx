@@ -1345,7 +1345,8 @@ export default function InsightEditor({
       {insight && insight.kind === 'trends' && result?.kind === 'trends' && (
         <AlertsPanel projectId={projectId} insightId={insight.id} insightName={insight.name} seriesLabels={result.series.map((s) => s.label)} />
       )}
-      {insight && insight.kind !== 'trends' && <p className="an-note">{t('alertsTrendsOnly')}</p>}
+      {insight && insight.kind === 'funnel' && <AlertsPanel projectId={projectId} insightId={insight.id} insightName={insight.name} seriesLabels={[]} kind="funnel" />}
+      {insight && insight.kind !== 'trends' && insight.kind !== 'funnel' && <p className="an-note">{t('alertsTrendsOnly')}</p>}
       {insight && (
         <SubscribeDialog open={subscribing} onClose={() => setSubscribing(false)} projectId={projectId} insights={[{ id: insight.id, name: insight.name }]} dashboards={[]} target={{ insightId: insight.id }} />
       )}

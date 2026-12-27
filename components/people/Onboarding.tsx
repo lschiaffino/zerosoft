@@ -40,7 +40,12 @@ export default function Onboarding({ checklists, templates, hr }: { checklists: 
           ) : undefined
         }
       />
-      <h2 className="ppl-subtitle">{t('onboarding.inProgress')}</h2>
+      <div className="ppl-subtitle-block">
+        <h2 className="ppl-subtitle">{t('onboarding.inProgress')}</h2>
+        <p className="ppl-hint" data-testid="people-onboarding-auto-remind">
+          {t('onboarding.autoRemind')}
+        </p>
+      </div>
       {open.length === 0 ? (
         <EmptyState compact quiet body={t('onboarding.noneOpen')} />
       ) : (
@@ -50,6 +55,7 @@ export default function Onboarding({ checklists, templates, hr }: { checklists: 
               key={c.id}
               checklist={c}
               showPerson
+              canRemind={hr}
               onChange={() => {
                 push(t('common.saved'));
                 router.refresh();

@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { setTheme } from './responsive-audit';
+import { switchLook } from './helpers/look';
 
 /**
  * CRM › Espacio de ventas (como el Sales Workspace de HubSpot): en una página, la reunión de hoy, las
@@ -137,7 +138,7 @@ test('a 390 en oscuro y en los cinco aspectos: se lee y no hay scroll lateral', 
   const baseURL = test.info().project.use.baseURL as string;
   try {
     for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
-      expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look, request);
       for (const [size, viewport, theme] of [
         ['1280', DESKTOP, 'light'],
         ['390', PHONE, 'dark'],

@@ -187,7 +187,7 @@ async function sendScheduledPart(id: string, now: Date, force: boolean): Promise
       const out = thread.channel === 'whatsapp' && thread.kind === 'group' ? applyWaMentionPicks(row.body, row.mentions) : { body: row.body, mentions: [] };
       // Correo: a quien se eligió al programarlo (solo a quien escribió, o a todos).
       const bcc = scheduledBcc(row.reply_bcc);
-      await deliver(account, thread, out.body, undefined, out.mentions, [], { ...(Number(row.reply_all ?? 1) === 0 ? { replyAll: false } : {}), ...(bcc.length ? { toBcc: bcc } : {}) });
+      await deliver(account, thread, out.body, undefined, out.mentions, [], { ...(Number(row.reply_all ?? 1) === 0 ? { replyAll: false } : {}), ...(bcc.length ? { toBcc: bcc } : {}), ...(row.reply_from ? { from: row.reply_from } : {}) });
       // Un correo programado que pide respuesta también deja su recordatorio (desde la hora en que salió).
       await applyAutoReminder(account, thread, out.body, now);
     }

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import ClientMessages from '@/components/i18n/ClientMessages';
 import { requireUser } from '@/lib/session';
+import '@xterm/xterm/css/xterm.css';
 import '@/styles/crew.css';
 
 /** Crew: tareas de agentes de código en paralelo y ajustes. */

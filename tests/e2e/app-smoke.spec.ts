@@ -35,6 +35,11 @@ interface AppCase {
   display?: (name: string) => string;
   /** URL del detalle cuando no lleva el id (los teams de Track usan su clave: /track/team/WEB). */
   detailUrl?: (item: Created) => RegExp;
+  /**
+   * Hasta dónde esperar al navegar. Crew workspaces abre la terminal del workspace (xterm, pedidos mientras imprime):
+   * espera la carga y las aserciones esperan lo suyo. Que la red quede quieta lo prueba crew-ide.spec.ts.
+   */
+  waitUntil?: 'load';
 }
 
 async function ok<T = Record<string, unknown>>(res: Promise<import('@playwright/test').APIResponse>): Promise<T> {
@@ -514,8 +519,21 @@ const APPS: AppCase[] = [
     remove: async (request, i) => void (await ok(request.delete(`/api/shop/discounts/${i.id}`))),
   },
   {
-    app: 'Crew tasks',
+    app: 'Crew workspaces',
     list: '/en/app/crew',
+    create: async (request, name) => {
+      const repo = await crewRepo(request);
+      const { workspace } = await ok<{ workspace: { id: string } }>(request.post('/api/crew/workspaces', { data: { repo, name, agent: 'shell' } }));
+      return { id: workspace.id, name };
+    },
+    detail: (i) => `/en/app/crew?w=${i.id}`,
+    waitUntil: 'load',
+    rename: async (request, i, name) => void (await ok(request.patch(`/api/crew/workspaces/${i.id}`, { data: { name } }))),
+    remove: async (request, i) => void (await ok(request.delete(`/api/crew/workspaces/${i.id}`))),
+  },
+  {
+    app: 'Crew tasks',
+    list: '/en/app/crew/tasks',
     create: async (request, name) => {
       const repo = await crewRepo(request);
       const { task } = await ok<{ task: { id: string } }>(request.post('/api/crew/tasks', { data: { repo, title: name, prompt: `Smoke task ${name}` } }));
@@ -1093,7 +1111,7 @@ for (const c of APPS) {
     test('crear: aparece en la lista', async ({ page, request }) => {
       const errors = watchErrors(page);
       const item = await c.create(request, freshName());
-      await page.goto(c.list, { waitUntil: 'networkidle' });
+      await page.goto(c.list, { waitUntil: c.waitUntil ?? 'networkidle' });
       await expect(content(page).getByText(item.name).first()).toBeVisible();
       expect(errors, errors.join('\n')).toEqual([]);
     });
@@ -1101,17 +1119,17 @@ for (const c of APPS) {
     if (c.sidebar) {
       test('sidebar: lo lista y marca el abierto', async ({ page, request }) => {
         const item = await c.create(request, freshName());
-        await page.goto(c.list, { waitUntil: 'networkidle' });
+        await page.goto(c.list, { waitUntil: c.waitUntil ?? 'networkidle' });
         const link = sideBranch(page).getByRole('link', { name: item.name });
         await expect(link).toBeVisible();
-        await page.goto(c.detail(item), { waitUntil: 'networkidle' });
+        await page.goto(c.detail(item), { waitUntil: c.waitUntil ?? 'networkidle' });
         await expect(sideBranch(page).getByRole('link', { name: item.name })).toHaveAttribute('aria-current', 'page');
       });
     }
 
     test('⌘K: lo encuentra y lo abre', async ({ page, request }) => {
       const item = await c.create(request, freshName());
-      await page.goto(c.list, { waitUntil: 'networkidle' });
+      await page.goto(c.list, { waitUntil: c.waitUntil ?? 'networkidle' });
       await page.keyboard.press('ControlOrMeta+k');
       const dialog = page.getByRole('dialog', { name: 'Search' });
       await expect(dialog).toBeVisible();
@@ -1125,7 +1143,7 @@ for (const c of APPS) {
     test('detalle: abre sin errores', async ({ page, request }) => {
       const errors = watchErrors(page);
       const item = await c.create(request, freshName());
-      const res = await page.goto(c.detail(item), { waitUntil: 'networkidle' });
+      const res = await page.goto(c.detail(item), { waitUntil: c.waitUntil ?? 'networkidle' });
       expect(res?.status()).toBeLessThan(400);
       // Sin error boundary: el nombre del ítem está en la página.
       await expect
@@ -1143,7 +1161,7 @@ for (const c of APPS) {
     if (c.rename) {
       test('renombrar: la lista (y el sidebar) muestran el nombre nuevo', async ({ page, request }) => {
         const item = await c.create(request, freshName());
-        await page.goto(c.list, { waitUntil: 'networkidle' });
+        await page.goto(c.list, { waitUntil: c.waitUntil ?? 'networkidle' });
         await expect(content(page).getByText(item.name).first()).toBeVisible();
         const typed = freshName();
         await c.rename!(request, item, typed);
@@ -1155,8 +1173,8 @@ for (const c of APPS) {
           prompts.push(d.type());
           void d.accept();
         });
-        await page.goto(c.detail(item), { waitUntil: 'networkidle' });
-        await page.goto(c.list, { waitUntil: 'networkidle' });
+        await page.goto(c.detail(item), { waitUntil: c.waitUntil ?? 'networkidle' });
+        await page.goto(c.list, { waitUntil: c.waitUntil ?? 'networkidle' });
         expect(prompts, 'diálogo al salir del detalle sin cambios').toEqual([]);
         await expect(content(page).getByText(renamed).first()).toBeVisible();
         await expect(content(page).getByText(item.name)).toHaveCount(0);
@@ -1170,10 +1188,10 @@ for (const c of APPS) {
     if (c.remove) {
       test('borrar: sale de la lista (y del sidebar)', async ({ page, request }) => {
         const item = await c.create(request, freshName());
-        await page.goto(c.list, { waitUntil: 'networkidle' });
+        await page.goto(c.list, { waitUntil: c.waitUntil ?? 'networkidle' });
         await expect(content(page).getByText(item.name).first()).toBeVisible();
         await c.remove!(request, item);
-        await page.goto(c.list, { waitUntil: 'networkidle' });
+        await page.goto(c.list, { waitUntil: c.waitUntil ?? 'networkidle' });
         await expect(content(page).getByText(item.name)).toHaveCount(0);
         if (c.sidebar) await expect(sideBranch(page).getByRole('link', { name: item.name })).toHaveCount(0);
       });
@@ -1183,7 +1201,7 @@ for (const c of APPS) {
       test(`lista en tema ${theme} sin errores`, async ({ page, context, baseURL }) => {
         await context.addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
         const errors = watchErrors(page);
-        await page.goto(c.list, { waitUntil: 'networkidle' });
+        await page.goto(c.list, { waitUntil: c.waitUntil ?? 'networkidle' });
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await expect(content(page)).not.toBeEmpty();
         expect(errors, errors.join('\n')).toEqual([]);
@@ -1193,7 +1211,7 @@ for (const c of APPS) {
     test('390px: la lista no scrollea en horizontal', async ({ page, request }) => {
       await c.create(request, freshName());
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(c.list, { waitUntil: 'networkidle' });
+      await page.goto(c.list, { waitUntil: c.waitUntil ?? 'networkidle' });
       const { scroll, inner } = await page.evaluate(() => ({
         scroll: document.scrollingElement!.scrollWidth,
         inner: window.innerWidth,

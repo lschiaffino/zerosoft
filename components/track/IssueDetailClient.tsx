@@ -16,7 +16,7 @@ import { normalizeQuote, useInlineHighlights, type InlineAnchor } from './inline
 import IssueAttachments from './IssueAttachments';
 import dynamic from 'next/dynamic';
 import { IssueGithubPanel, useIssueGithub } from './IssueGithub';
-import IssueCrew, { crewStartHref } from './IssueCrew';
+import IssueCrew, { crewStartHref, crewWorkspaceHref } from './IssueCrew';
 import { IssueLinksPanel } from './IssueLinks';
 import { IssueRequesterPanel } from './IssueRequester';
 import { Popover, TrackToast, useToday } from './InlineEditors';
@@ -38,6 +38,7 @@ import { readListNav } from './trackNav';
 import { restoreCursorOnReturn } from './kbCursor';
 import { TRACK_ISSUE_SERVER_CHANGED, TRACK_VIEWS_CHANGED } from './trackEvents';
 import { dropUndo, pushNotice, pushUndo, scheduleDelete } from './trackUndo';
+import { issueCopyDefaults } from './issueCopy';
 import { requestRename } from './InlineTitleEdit';
 import { fetchDuplicateMark, requestMarkDuplicate, requestUnmarkDuplicate, undoMarkDuplicate } from './duplicateApi';
 import type { DuplicateMarkView } from '@/lib/track-duplicates';
@@ -61,6 +62,7 @@ import { TRACK_MARKDOWN_MAX } from '@/lib/track-markdown';
 import { offlineFetch, offlineOwner, pendingWrites } from '@/lib/offline-fetch';
 
 const QuickIssueModal = dynamic(() => import('./QuickIssueModal'));
+const DescriptionHistoryDialog = dynamic(() => import('./DescriptionHistoryDialog'));
 
 interface DetailLabels {
   back: string;
@@ -335,6 +337,9 @@ export default function IssueDetailClient({
   const [composerSignal, setComposerSignal] = useState(0);
   // Composer modal de sub-issue (⌘⇧O, "Crear sub-issue desde el comentario"): null = cerrado.
   const [subComposer, setSubComposer] = useState<{ title?: string; description?: string } | null>(null);
+  // "Make a copy…": el composer con lo de este issue; al crear se abre la copia.
+  const [copyComposer, setCopyComposer] = useState(false);
+  const [descHistory, setDescHistory] = useState(false);
   // Secciones que no se muestran vacías (como Linear): se abren desde el menú "+".
   const [linksSignal, setLinksSignal] = useState(0);
   // Marcar o quitar un duplicado mueve sus vínculos: el panel de Links se vuelve a pedir.
@@ -1151,6 +1156,9 @@ export default function IssueDetailClient({
         if (p.id === issueRef.current.id) setSubComposer({});
         else router.push(`/app/track/issues/${p.id}`);
       },
+      makeCopy: (target) => {
+        if (target.id === issueRef.current.id) setCopyComposer(true);
+      },
       remove: canDelete
         ? (targets) => {
             if (targets.some((x) => x.id === issueRef.current.id)) {
@@ -1428,6 +1436,8 @@ export default function IssueDetailClient({
               ariaLabel={labels.edit.more}
               className="btn btn-ghost btn-icon track-head-icon track-detail-more"
               width={300}
+              fit
+              testId="track-issue-more"
               trigger={<TrackIcon name="more" size={16} />}
             >
               {(close) => (
@@ -1450,6 +1460,14 @@ export default function IssueDetailClient({
                       close();
                       void patchIssue({ parentId: null });
                     }, undefined, { testId: 'track-remove-parent' })}
+                  {moreItem('make-copy', tc('makeCopy'), () => {
+                    close();
+                    setCopyComposer(true);
+                  }, undefined, { testId: 'track-menu-make-copy' })}
+                  {moreItem('description-history', tc('descriptionHistory'), () => {
+                    close();
+                    setDescHistory(true);
+                  }, undefined, { testId: 'track-menu-description-history' })}
                   {moreItem('dup', tc('markDuplicate'), () => {
                     close();
                     window.setTimeout(() => openCommandMenu('duplicate', { targetId: issue.id }), 0);
@@ -1495,6 +1513,11 @@ export default function IssueDetailClient({
                       close();
                       router.push(crewStartHref(issue.identifier));
                     }, undefined, { testId: 'track-start-crew' })}
+                  {crew &&
+                    moreItem('crew-ws', t('crew.workspace'), () => {
+                      close();
+                      router.push(crewWorkspaceHref(issue.identifier));
+                    }, undefined, { testId: 'track-crew-workspace' })}
                   {!issue.archived_at &&
                     moreItem('archive', tc('archive'), () => {
                       close();
@@ -1900,6 +1923,65 @@ export default function IssueDetailClient({
               return saved;
             })
           }
+          labels={ui}
+          today={today}
+          meId={userId}
+        />
+      )}
+      {descHistory && (
+        <DescriptionHistoryDialog
+          open
+          issueId={issue.id}
+          onClose={() => setDescHistory(false)}
+          onRestore={(text) => {
+            // El servidor ya la puso como descripción (y guardó la que había): la página muestra ese texto.
+            if (descTimer.current) window.clearTimeout(descTimer.current);
+            descTimer.current = null;
+            descLatest.current = text;
+            descSaved.current = text.trim();
+            setDescDraft(text);
+            void handleIssueChange();
+          }}
+        />
+      )}
+      {copyComposer && (
+        <QuickIssueModal
+          open
+          onClose={() => setCopyComposer(false)}
+          projects={[project]}
+          defaults={issueCopyDefaults(issue)}
+          onCreate={async (projectId, draft) => {
+            const res = await fetch(`/api/track/projects/${projectId}/issues`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                title: draft.title,
+                description: draft.description?.trim() ? [{ type: 'text', text: draft.description.trim() }] : [],
+                statusId: draft.statusId || undefined,
+                priority: draft.priority,
+                assigneeId: draft.assigneeId || undefined,
+                dueDate: draft.dueDate || undefined,
+                cycleId: draft.cycleId || undefined,
+                milestoneId: draft.milestoneId || undefined,
+                estimate: draft.estimate ?? undefined,
+                labels: draft.labels?.length ? draft.labels : undefined,
+                planId: draft.planId || undefined,
+                startDate: draft.startDate || undefined,
+                triage: draft.triage || undefined,
+                templateId: draft.templateId || undefined,
+                copySubIssuesOf: draft.copySubIssuesOf || undefined,
+              }),
+            }).catch(() => null);
+            if (!res?.ok) {
+              setSaveError(t('issues.copyError'));
+              return null;
+            }
+            const created = (await res.json()) as { id: string; identifier: string };
+            // La copia es otro issue: se abre, así se ve cuál es cuál.
+            pushNotice(tc('copyCreated', { id: created.identifier, from: issue.identifier }));
+            router.push(`/app/track/issues/${created.id}`);
+            return created;
+          }}
           labels={ui}
           today={today}
           meId={userId}

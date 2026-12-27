@@ -167,6 +167,7 @@
     "summaryBusy": "Leyendo la conversación...",
     "close": "Cerrar",
     "reopen": "Reabrir",
+    "sentClosed": "Enviado y cerrado",
     "details": "Detalles",
     "flaggedBanner": "Un mensaje de un cliente esperó más que tu límite.",
     "waitingBanner": "Esperando respuesta.",
@@ -1437,12 +1438,25 @@
     "exampleVar": "empresa",
     "exampleSuffix": "Soporte"
   },
+  "cover": {
+    "label": "Organización de {name}",
+    "enter": "Ver como la organiza {name}",
+    "exit": "Volver a mi organización",
+    "banner": "Estás viendo esta línea como la organiza {name} hoy: sus listas y sus carpetas, solo para leer. Para filtrar, mover o editar a tu manera, hacé tu copia: lo de {name} queda igual.",
+    "views": "Listas de {name}",
+    "folders": "Carpetas de {name}",
+    "readOnly": "Lista de {name}, solo lectura.",
+    "copy": "Copiar a mis listas",
+    "copied": "Copiaste {name} a tus listas.",
+    "copyAll": "Hacer mi copia para cambiarla",
+    "copiedAll": "Tu copia de la organización de {name} está lista: {lists, plural, =0 {ninguna lista nueva} one {# lista} other {# listas}} y {folders, plural, =0 {ninguna carpeta} one {# carpeta} other {# carpetas}}. Son tuyas: cambiá lo que quieras, lo de {name} no se toca."
+  },
   "lists": {
     "sidebar": "Listas guardadas",
     "pick": "Lista guardada",
     "allChats": "Todos los chats",
     "sharedTag": "Compartida con el equipo",
-    "privateTag": "Solo vos",
+    "privateTag": "Privada",
     "saveChanges": "Guardar cambios",
     "rename": "Renombrar",
     "moreFilters": "Más filtros",
@@ -1460,7 +1474,7 @@
     "name": "Nombre de la lista",
     "namePlaceholder": "Clientes Pro esperando",
     "shared": "Compartir con el equipo",
-    "saveHelp": "Guarda la búsqueda y todos los filtros que están puestos ahora. La lista aparece en el sidebar y en ⌘K, y sirve como audiencia de un envío masivo.",
+    "saveHelp": "Guarda la búsqueda y todos los filtros que están puestos ahora. La lista aparece en el sidebar y en ⌘K, y sirve como audiencia de un envío masivo. Si tenés una línea a tu nombre, quien tenga acceso a esa línea puede ver tus listas privadas que no son de otra línea, para cubrirte, sin poder cambiarlas.",
     "broadcast": "Envío masivo"
   },
   "tasks": {
@@ -1929,6 +1943,32 @@
     "action": "Ir a la bandeja"
   },
   "wa": {
+    "reactionPreview": {
+      "me": "Reaccionaste con {emoji} a \"{text}\"",
+      "named": "{name} reaccionó con {emoji} a \"{text}\"",
+      "them": "Reaccionó con {emoji} a \"{text}\"",
+      "message": "Mensaje"
+    },
+    "firstUp": {
+      "title": "Lo primero",
+      "subtitle": "Los tres chats que más te esperan: primero los que esperan hace más, con los VIP y las preguntas adelante.",
+      "empty": "Nadie espera tu respuesta.",
+      "error": "No se pudieron cargar los chats que te esperan.",
+      "retry": "Reintentar",
+      "waiting": "Esperando {when}",
+      "reason": {
+        "vip": "VIP",
+        "question": "Pregunta",
+        "mine": "Tuyo"
+      },
+      "done": "Hecho",
+      "doneLabel": "Marcar {name} como hecho",
+      "close": "Cerrar chat",
+      "closeLabel": "Cerrar el chat con {name}",
+      "doneToast": "{name} marcado como hecho.",
+      "closed": "Chat con {name} cerrado.",
+      "undo": "Deshacer"
+    },
     "tone": {
       "label": "Tono de notificación",
       "help": "Suena cuando llega un mensaje acá con la pestaña atrás. Solo en este navegador.",
@@ -2067,6 +2107,8 @@
       "archive": "Archivar o desarchivar",
       "mute": "Silenciar o quitar silencio",
       "editLast": "Editar tu último mensaje (con el campo del mensaje vacío)",
+      "sendDone": "Enviar y cerrar el chat",
+      "sendDoneInbox": "Enviar y marcar el chat como hecho",
       "mac": "En Mac, Ctrl+Option o Cmd+Ctrl."
     },
     "readMore": "Leer más",
@@ -2171,6 +2213,7 @@
     "openInfo": "Info de {name}",
     "loadOlder": "Cargar mensajes anteriores",
     "toEnd": "Ir al último mensaje",
+    "toMention": "{n, plural, one {Ir a la mención sin leer} other {Ir a la próxima de # menciones sin leer}}",
     "composeAs": "Escribir como",
     "typeMessage": "Escribí un mensaje",
     "recording": "Grabando nota de voz",
@@ -2327,6 +2370,7 @@
     "openNewWindow": "Abrir en otra ventana",
     "contactInfo": "Info del contacto",
     "copyPhone": "Copiar número",
+    "phoneChat": "Chatear con {phone}",
     "phoneCopied": "Número copiado",
     "groupInfo": "Info del grupo",
     "exportChat": "Exportar chat",
@@ -2805,6 +2849,8 @@
   "lines": {
     "selectorLabel": "Línea",
     "all": "Todas las líneas",
+    "unnamedLine": "Línea nueva",
+    "notConnected": "Sin conectar",
     "accessGroupNote": "Esta línea está en el grupo {group}: las personas y los equipos que tienen ese grupo también la ven.",
     "groupLines": "{n, plural, one {# línea} other {# líneas}}",
     "allChats": "Todos los chats",

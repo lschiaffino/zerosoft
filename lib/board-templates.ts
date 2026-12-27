@@ -45,6 +45,13 @@ const TINT_GRAY = '#f8f9fa';
 const FONT_HAND = 5; // Excalifont, la letra por defecto de Excalidraw 0.18
 const LINE_HEIGHT = 1.25;
 const CHAR_W = 0.55; // ancho medio de un carácter, en proporción al tamaño
+/**
+ * La estructura de la plantilla (columnas, cuadrantes, carriles, celdas y sus encabezados) nace
+ * bloqueada: arrastrar sobre una columna selecciona notas en vez de moverla, y nadie rompe el
+ * armado sin querer en medio de una retro. Se desbloquea con clic derecho o Cmd+Shift+L.
+ * Títulos, notas y formas del diagrama quedan libres.
+ */
+const FRAME = { locked: true } as const;
 
 type El = Record<string, unknown> & { id: string; type: string; x: number; y: number; width: number; height: number };
 
@@ -113,13 +120,14 @@ class Builder {
     y: number,
     width: number,
     height: number,
-    opts: { fill?: string; label?: string; fontSize?: number; stroke?: string; dashed?: boolean; rounded?: boolean; ink?: string } = {},
+    opts: { fill?: string; label?: string; fontSize?: number; stroke?: string; dashed?: boolean; rounded?: boolean; ink?: string; locked?: boolean } = {},
   ): El {
     const el = this.base(type, x, y, width, height, {
       backgroundColor: opts.fill ?? 'transparent',
       strokeColor: opts.stroke ?? INK,
       strokeStyle: opts.dashed ? 'dashed' : 'solid',
       roundness: opts.rounded === false ? null : type === 'rectangle' ? { type: 3 } : { type: 2 },
+      locked: opts.locked === true,
     });
     if (opts.label) this.label(el, opts.label, opts.fontSize ?? 20, opts.ink);
     return el;
@@ -144,6 +152,7 @@ class Builder {
       containerId: container.id,
       width,
       autoResize: true,
+      locked: container.locked === true,
       ...(ink ? { strokeColor: ink } : {}),
     });
     container.boundElements = [...((container.boundElements as unknown[] | null) ?? []), { type: 'text', id: t.id }];
@@ -231,8 +240,8 @@ function columns(b: Builder, t: TemplateText, prefix: string, cols: Array<{ key:
   const H = 600;
   cols.forEach((c, i) => {
     const x = i * (W + 24);
-    b.shape('rectangle', x, 0, W, H, { fill: c.tint, rounded: false });
-    b.text(x + 20, 20, t(`${prefix}.${c.key}`), 24);
+    b.shape('rectangle', x, 0, W, H, { fill: c.tint, rounded: false, ...FRAME });
+    b.text(x + 20, 20, t(`${prefix}.${c.key}`), 24, FRAME);
     for (let k = 0; k < c.notes; k++) {
       b.sticky(x + 20 + (k % 2) * 160, 80 + Math.floor(k / 2) * 140, t(`${prefix}.${c.note}`), noteColor(c.tint), 140, 120);
     }
@@ -301,7 +310,7 @@ const BUILDERS: Record<'retro' | 'brainstorm' | 'userFlow' | 'kanban' | 'roadmap
     const ROW_H = 160;
     const quarters = ['q1', 'q2', 'q3', 'q4'];
     quarters.forEach((q, i) => {
-      b.shape('rectangle', LANE_W + i * COL_W, -50, COL_W, 50, { fill: TINT_GRAY, label: t(`roadmap.${q}`), rounded: false });
+      b.shape('rectangle', LANE_W + i * COL_W, -50, COL_W, 50, { fill: TINT_GRAY, label: t(`roadmap.${q}`), rounded: false, ...FRAME });
     });
     const lanes: Array<{ key: string; fill: string; bars: Array<[number, number]> }> = [
       { key: 'product', fill: BLUE, bars: [[0, 2], [2, 4]] },
@@ -310,8 +319,8 @@ const BUILDERS: Record<'retro' | 'brainstorm' | 'userFlow' | 'kanban' | 'roadmap
     ];
     lanes.forEach((lane, r) => {
       const y = r * ROW_H;
-      b.shape('rectangle', 0, y, LANE_W + quarters.length * COL_W, ROW_H, { rounded: false, stroke: '#ced4da' });
-      b.text(20, y + 20, t(`roadmap.${lane.key}`), 22);
+      b.shape('rectangle', 0, y, LANE_W + quarters.length * COL_W, ROW_H, { rounded: false, stroke: '#ced4da', ...FRAME });
+      b.text(20, y + 20, t(`roadmap.${lane.key}`), 22, FRAME);
       for (const [from, to] of lane.bars) {
         b.shape('rectangle', LANE_W + from * COL_W + 12, y + 50, (to - from) * COL_W - 24, 70, { fill: lane.fill, label: t('roadmap.initiative'), fontSize: 18 });
       }
@@ -328,8 +337,8 @@ function quadrants(b: Builder, t: TemplateText, prefix: string, keys: string[], 
   keys.forEach((k, i) => {
     const x = (i % 2) * (W + 20);
     const y = Math.floor(i / 2) * (H + 20);
-    b.shape('rectangle', x, y, W, H, { fill: tints[i], rounded: false });
-    b.text(x + 20, y + 16, t(`${prefix}.${k}`), 24);
+    b.shape('rectangle', x, y, W, H, { fill: tints[i], rounded: false, ...FRAME });
+    b.text(x + 20, y + 16, t(`${prefix}.${k}`), 24, FRAME);
     b.sticky(x + 20, y + 70, t(`${prefix}.${note}`), noteColor(tints[i]), 160, 110);
   });
 }
@@ -369,8 +378,8 @@ const MORE_BUILDERS: Record<'swot' | 'mindMap' | 'priorityMatrix' | 'journey' | 
     const width = LANE + activities.length * 2 * COL;
     releases.forEach((r, j) => {
       const y = 260 + j * 220;
-      b.shape('rectangle', 0, y, width, 200, { rounded: false, stroke: '#ced4da', fill: j === 0 ? TINT_GREEN : TINT_GRAY, dashed: true });
-      b.text(20, y + 20, t(`storyMap.${r}`), 22);
+      b.shape('rectangle', 0, y, width, 200, { rounded: false, stroke: '#ced4da', fill: j === 0 ? TINT_GREEN : TINT_GRAY, dashed: true, ...FRAME });
+      b.text(20, y + 20, t(`storyMap.${r}`), 22, FRAME);
       activities.forEach((_, i) => {
         b.sticky(LANE + i * 2 * COL, y + 40, t('storyMap.story'), j === 0 ? GREEN : RED, COL - 24, 110);
       });
@@ -413,11 +422,11 @@ const MORE_BUILDERS: Record<'swot' | 'mindMap' | 'priorityMatrix' | 'journey' | 
     const ROW = 170;
     const LABEL = 180;
     stages.forEach((st, i) => {
-      b.shape('rectangle', LABEL + i * COL, -50, COL - 12, 44, { fill: BLUE, label: t(`journey.${st}`), rounded: false, fontSize: 18 });
+      b.shape('rectangle', LABEL + i * COL, -50, COL - 12, 44, { fill: BLUE, label: t(`journey.${st}`), rounded: false, fontSize: 18, ...FRAME });
     });
     rows.forEach((r, j) => {
       const y = j * ROW + 10;
-      b.text(0, y + 20, t(`journey.${r}`), 20);
+      b.text(0, y + 20, t(`journey.${r}`), 20, FRAME);
       stages.forEach((_, i) => {
         b.sticky(LABEL + i * COL + 20, y, t('journey.note'), j === 1 ? RED : j === 2 ? GREEN : YELLOW, 200, 130);
       });
@@ -440,8 +449,8 @@ const MORE_BUILDERS: Record<'swot' | 'mindMap' | 'priorityMatrix' | 'journey' | 
       ['revenue', (5 * W) / 2, H, (5 * W) / 2, 200],
     ];
     for (const [key, x, y, w, h] of cells) {
-      b.shape('rectangle', x, y, w, h, { fill: key === 'value' ? TINT_BLUE : TINT_GRAY, rounded: false });
-      b.text(x + 16, y + 14, t(`leanCanvas.${key}`), 20);
+      b.shape('rectangle', x, y, w, h, { fill: key === 'value' ? TINT_BLUE : TINT_GRAY, rounded: false, ...FRAME });
+      b.text(x + 16, y + 14, t(`leanCanvas.${key}`), 20, FRAME);
     }
   },
 };

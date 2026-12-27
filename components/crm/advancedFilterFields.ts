@@ -2,6 +2,7 @@ import type { CrmCustomFieldRow } from '@/lib/schema/types';
 import { fieldOptions, filterTypeFor } from '@/lib/crm-custom-fields';
 import { DEAL_TYPES } from '@/lib/crm-constants';
 import { COMPANY_TYPES } from '@/lib/crm-company-props';
+import { CRM_TICKET_PRIORITIES, CRM_TICKET_SOURCES, TICKET_STAGE_KINDS } from '@/lib/crm-tickets-shared';
 import { ASSOC_FILTER_KEYS, OWNER_ME, OWNER_UNASSIGNED, type AssocFilterKind, type FilterFieldShape, type FilterFieldType } from '@/lib/crm-filter-model';
 
 /**
@@ -250,14 +251,78 @@ export function dealFilterFields(
  * server sabe cruzar (ASSOC_FILTER_KEYS). El nombre lleva el objeto adelante
  * ("Empresa asociada: Industria") así el chip se entiende solo.
  */
-export function associatedFilterFields(t: T, kind: AssocFilterKind, fields: AdvFilterField[]): AdvFilterField[] {
+export function associatedFilterFields(
+  t: T,
+  kind: AssocFilterKind,
+  fields: AdvFilterField[],
+  labels?: AdvFilterOption[],
+  extra: { customDefs?: CrmCustomFieldRow[]; owners?: AdvFilterOption[] } = {},
+): AdvFilterField[] {
   const prefix = t(`filters.assoc.${kind}`);
   const group = t(`filters.groupAssoc.${kind}`);
   const byKey = new Map(fields.map((f) => [f.key, f]));
-  return ASSOC_FILTER_KEYS[kind].flatMap((key): AdvFilterField[] => {
+  const props = ASSOC_FILTER_KEYS[kind].flatMap((key): AdvFilterField[] => {
     const f = byKey.get(key);
     return f ? [{ ...f, key: `assoc.${kind}.${key}`, label: `${prefix}: ${f.label}`, group }] : [];
   });
+  // Etiqueta de asociación ("Empresa asociada: Etiqueta de asociación"), si el par tiene alguna.
+  const label: AdvFilterField[] = labels?.length
+    ? [{ key: `assoc.${kind}.label`, label: `${prefix}: ${t('filters.assocLabel')}`, type: 'select', group, options: labels }]
+    : [];
+  // Cuántos asociados tiene ("Cantidad de empresas asociadas").
+  const count: AdvFilterField = { key: `assoc.${kind}.count`, label: t(`filters.assocCount.${kind}`), type: 'number', group, ops: COUNT_OPS };
+  // Las propiedades propias del asociado que quien mira ve.
+  const custom = customFilterFields(extra.customDefs ?? [], extra.owners ?? [], group).map((f) => ({
+    ...f,
+    key: `assoc.${kind}.${f.key}`,
+    label: `${prefix}: ${f.label}`,
+  }));
+  return [...label, ...props, ...custom, count];
+}
+
+const COUNT_OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between'];
+
+/** Las propiedades de un lead asociado (las claves de LEAD_ASSOC_FIELDS en lib/crm.ts). */
+function leadFilterFields(t: T, o: { owners: AdvFilterOption[]; sources: AdvFilterOption[]; stages: AdvFilterOption[] }): AdvFilterField[] {
+  const group = '';
+  return [
+    { key: 'name', label: t('leads.form.name'), type: 'text', group },
+    { key: 'stage', label: t('leads.form.stage'), type: 'select', group, options: o.stages },
+    {
+      key: 'status',
+      label: t('listFilters.fields.status'),
+      type: 'select',
+      group,
+      options: (['open', 'qualified', 'disqualified'] as const).map((v) => ({ value: v, label: t(`leads.stageKinds.${v}`) })),
+      ops: ['is', 'isnot'],
+    },
+    { key: 'source', label: t('leads.form.source'), type: 'select', group, options: o.sources },
+    { key: 'owner', label: t('leads.form.owner'), type: 'select', group, options: ownerOptions(t, o.owners) },
+    { key: 'created', label: t('filters.field.created'), type: 'date', group },
+  ];
+}
+
+/** Las propiedades de un ticket asociado (las claves de TICKET_ASSOC_FIELDS en lib/crm.ts). */
+function ticketFilterFields(t: T, o: { owners: AdvFilterOption[]; pipelines: AssocFilterSources['pipelines'] }): AdvFilterField[] {
+  const group = '';
+  return [
+    { key: 'name', label: t('tickets.form.name'), type: 'text', group },
+    { key: 'pipeline', label: t('tickets.form.pipeline'), type: 'select', group, options: o.pipelines.map((p) => ({ value: p.id, label: p.name })) },
+    { key: 'stage', label: t('tickets.form.stage'), type: 'select', group, options: stageOptionsOf(o.pipelines) },
+    {
+      key: 'status',
+      label: t('listFilters.fields.status'),
+      type: 'select',
+      group,
+      options: TICKET_STAGE_KINDS.map((v) => ({ value: v, label: t(`tickets.status.${v}`) })),
+      ops: ['is', 'isnot'],
+    },
+    { key: 'priority', label: t('tickets.form.priority'), type: 'select', group, options: CRM_TICKET_PRIORITIES.map((v) => ({ value: v, label: t(`tickets.priority.${v}`) })) },
+    { key: 'source', label: t('tickets.form.source'), type: 'select', group, options: CRM_TICKET_SOURCES.map((v) => ({ value: v, label: t(`tickets.source.${v}`) })) },
+    { key: 'owner', label: t('tickets.form.owner'), type: 'select', group, options: ownerOptions(t, o.owners) },
+    { key: 'created', label: t('filters.field.created'), type: 'date', group },
+    { key: 'closedAt', label: t('tickets.columns.closed'), type: 'date', group },
+  ];
 }
 
 /** Etapas de todos los pipelines para un select ("Pipeline › Etapa"). */
@@ -277,6 +342,14 @@ export interface AssocFilterSources {
   industries: AdvFilterOption[];
   /** Pipelines que ve quien mira, con sus etapas. */
   pipelines: Array<{ id: string; name: string; stages: Array<{ id: string; name: string }> }>;
+  /** Etiquetas de asociación del vínculo con cada objeto (assocLabelOptions del par). */
+  labels?: Partial<Record<AssocFilterKind, AdvFilterOption[]>>;
+  /** Propiedades propias que quien mira ve en cada objeto asociado. */
+  customDefs?: Partial<Record<AssocFilterKind, CrmCustomFieldRow[]>>;
+  /** Etapas de leads (para los leads asociados). */
+  leadStages?: AdvFilterOption[];
+  /** Pipelines de tickets con sus etapas (para los tickets asociados). */
+  ticketPipelines?: AssocFilterSources['pipelines'];
 }
 
 /** Las propiedades de los objetos asociados de un listado, en el orden de `kinds`. */
@@ -296,8 +369,12 @@ export function associatedFilterSets(t: T, kinds: AssocFilterKind[], o: AssocFil
         forecastCategories: [],
         pipelines: o.pipelines.map((p) => ({ value: p.id, label: p.name })),
       }),
+    lead: () => leadFilterFields(t, { owners: o.owners, sources: o.sources, stages: o.leadStages ?? [] }),
+    ticket: () => ticketFilterFields(t, { owners: o.owners, pipelines: o.ticketPipelines ?? [] }),
   };
-  return kinds.flatMap((kind) => associatedFilterFields(t, kind, source[kind]()));
+  return kinds.flatMap((kind) =>
+    associatedFilterFields(t, kind, source[kind](), o.labels?.[kind], { customDefs: o.customDefs?.[kind], owners: o.owners }),
+  );
 }
 
 /** key → tipo y operadores, para validar el filtro de la URL contra lo que el panel ofrece. */

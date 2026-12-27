@@ -450,7 +450,7 @@ body:has(.cal-hide-powered) .powered-by {
 }
 /* Dibujado: en la vista se ve el diagrama; el código queda para el lector de pantalla y para copiar (y a la vista si no se pudo dibujar). */
 .track-mermaid[data-mermaid='ok'] > pre,
-.dbv-mermaid-block:has(> .zs-mermaid) > pre {
+.dbv-mermaid-block:has(> .zs-mermaid) > .dbv-mermaid-code {
   position: absolute;
   width: 1px;
   height: 1px;

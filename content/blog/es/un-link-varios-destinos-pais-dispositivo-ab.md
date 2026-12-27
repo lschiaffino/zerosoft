@@ -3,6 +3,7 @@ title: "Un link, varios destinos: país, dispositivo y test A/B"
 description: "Cómo mandar a cada visitante al destino correcto con un solo link corto: reglas por país y dispositivo, test A/B con pesos y deep links a tu app, con el orden exacto en que Link los resuelve."
 date: "2026-10-24"
 author: "zerosoft"
+updated: "2026-12-24"
 tags: ["link", "ruteo", "ab-testing"]
 ---
 
@@ -60,7 +61,7 @@ Querés que quien abre el link desde un celular entre a la app y que el resto va
 
 Con un esquema propio (`miapp://`), Link entrega una página mínima que intenta abrir la app y, si en un segundo y medio no pasó nada, redirige al fallback. Con un universal link `https`, el redirect es directo y el sistema operativo decide si abre la app.
 
-Lo que todavía no hace: deep linking diferido. Si la persona no tiene la app, va a la tienda, pero después de instalarla no vuelve sola al producto que tocó. Eso necesita un SDK en la app y no lo tenemos.
+El deep linking diferido (volver al producto tocado después de instalar la app) sí existe, pero necesita una llamada desde tu app: lo explicamos en [reemplazar Firebase Dynamic Links](/blog/alternativa-a-firebase-dynamic-links-con-deep-links-diferidos). Un SDK propio todavía no tenemos.
 
 Otra salvedad que el panel avisa: los iPad con Safari se identifican como Mac, así que reciben el destino de desktop.
 

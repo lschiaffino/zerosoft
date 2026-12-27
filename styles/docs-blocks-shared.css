@@ -45,10 +45,13 @@
 .docs-embed-frame iframe { display: block; width: 100%; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--brand-enamel); }
 /* Menciones de fecha y recordatorios. */
 .docs-editable .docs-date-mention,
+.docs-table-cell .docs-date-mention,
 .dbv span[data-date] { color: var(--brand-gray-1); white-space: nowrap; }
 .docs-editable .docs-date-mention::before,
+.docs-table-cell .docs-date-mention::before,
 .dbv span[data-date]::before { content: '@'; color: var(--brand-gray-3); }
 .docs-editable .docs-date-mention.has-reminder::after,
+.docs-table-cell .docs-date-mention.has-reminder::after,
 .dbv span[data-remind]::after {
   content: '';
   display: inline-block;
@@ -112,3 +115,27 @@
   color: var(--brand-gray-2);
   font-size: 0.875rem;
 }
+
+/* Colores de sintaxis de los bloques de código: en el editor se pintan con ::highlight (sin tocar el
+   texto editable, components/docs/codeHighlights.ts) y en la vista de lectura con <span class="tok-…">.
+   Los tonos son los de los colores de bloque de Docs, escritos acá porque esta hoja también se usa
+   donde no está la del editor (centro de ayuda, página compartida), mezclados con la tinta del lugar: se leen
+   en claro y en oscuro. */
+.docs-code::highlight(docs-tok-comment) { color: color-mix(in srgb, #8a8780 92%, var(--ink)); }
+.docs-code::highlight(docs-tok-string) { color: color-mix(in srgb, #448361 80%, var(--ink)); }
+.docs-code::highlight(docs-tok-number) { color: color-mix(in srgb, #d9730d 80%, var(--ink)); }
+.docs-code::highlight(docs-tok-keyword) { color: color-mix(in srgb, #9065b0 80%, var(--ink)); }
+.docs-code::highlight(docs-tok-literal) { color: color-mix(in srgb, #337ea9 80%, var(--ink)); }
+.docs-code::highlight(docs-tok-tag) { color: color-mix(in srgb, #d44c47 80%, var(--ink)); }
+.docs-code::highlight(docs-tok-attr) { color: color-mix(in srgb, #9f6b53 80%, var(--ink)); }
+.docs-code::highlight(docs-tok-key) { color: color-mix(in srgb, #337ea9 80%, var(--ink)); }
+.docs-code::highlight(docs-tok-meta) { color: color-mix(in srgb, #c14c8a 80%, var(--ink)); }
+.tok-comment { color: color-mix(in srgb, #8a8780 92%, var(--ink)); font-style: italic; }
+.tok-string { color: color-mix(in srgb, #448361 80%, var(--ink)); }
+.tok-number { color: color-mix(in srgb, #d9730d 80%, var(--ink)); }
+.tok-keyword { color: color-mix(in srgb, #9065b0 80%, var(--ink)); }
+.tok-literal { color: color-mix(in srgb, #337ea9 80%, var(--ink)); }
+.tok-tag { color: color-mix(in srgb, #d44c47 80%, var(--ink)); }
+.tok-attr { color: color-mix(in srgb, #9f6b53 80%, var(--ink)); }
+.tok-key { color: color-mix(in srgb, #337ea9 80%, var(--ink)); }
+.tok-meta { color: color-mix(in srgb, #c14c8a 80%, var(--ink)); }

@@ -6,9 +6,14 @@ describe('next.config: typecheck y lint dentro de next build', () => {
     expect(buildChecksConfig({ VERCEL: '1' })).toEqual({ eslint: { ignoreDuringBuilds: true }, typescript: { ignoreBuildErrors: true } });
   });
 
-  it('fuera de Vercel (CI, local, Docker) se siguen corriendo', () => {
+  it('en el job build del CI tampoco (los corre el job check)', () => {
+    expect(buildChecksConfig({ CI: 'true', NEXT_SKIP_BUILD_CHECKS: '1' })).toEqual({ eslint: { ignoreDuringBuilds: true }, typescript: { ignoreBuildErrors: true } });
+  });
+
+  it('fuera de eso (local, Docker, self-host) se siguen corriendo', () => {
     expect(buildChecksConfig({})).toEqual({});
     expect(buildChecksConfig({ CI: 'true' })).toEqual({});
     expect(buildChecksConfig({ VERCEL: '0' })).toEqual({});
+    expect(buildChecksConfig({ NEXT_SKIP_BUILD_CHECKS: '0' })).toEqual({});
   });
 });

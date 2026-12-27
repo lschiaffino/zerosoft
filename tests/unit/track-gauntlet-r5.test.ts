@@ -13,6 +13,7 @@ import {
   updateIssue,
   updateProject,
 } from '@/lib/track-data';
+import { purgeDeletedIssue } from '@/lib/track-trash';
 import { signGithubPayload } from '@/lib/track-github';
 import { makeUser } from './helpers';
 
@@ -171,7 +172,10 @@ describe('Track gauntlet r5: adjuntos', () => {
     expect(blob.deleted).toEqual(['https://blob.test/one']);
 
     await createIssueAttachment(child.id, a.id, file('https://blob.test/child'));
+    // Borrado, el issue queda 30 días en la papelera con sus archivos; se van al borrarlo del todo.
     await deleteIssue(issue.id);
+    expect(blob.deleted).not.toContain('https://blob.test/child');
+    expect(await purgeDeletedIssue(p.id, issue.id)).toBe(2);
     expect(blob.deleted).toContain('https://blob.test/child');
 
     const other = await createIssue(p.id, a.id, { title: 'otro', description: [] }, app);

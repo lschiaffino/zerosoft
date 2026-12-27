@@ -22,6 +22,7 @@ import { LeadNameLink, LeadsPreviewProvider } from '@/components/crm/LeadsPrevie
 import { resolveLeadCardLayout } from '@/lib/crm-layouts';
 import { fieldAccessFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { listsForViewer } from '@/lib/crm-list-access';
+import { RecordSelectionProvider, SelectAllHead, SelectableRow } from '@/components/crm/RecordSelection';
 
 export const dynamic = 'force-dynamic';
 
@@ -180,11 +181,13 @@ export default async function LeadsPage(props: {
       ) : (
         <>
           <CrmLiveList list="leads" ids={rows.map((l) => l.id)} />
+          <RecordSelectionProvider entity="leads" rowIds={rows.map((l) => l.id)} lists={staticLists.map((l) => ({ id: l.id, name: l.name }))}>
           <div className="table-wrap table-stack">
             <table className="table crm-table" data-testid="leads-table">
               <caption className="sr-only">{t('leads.title')}</caption>
               <thead>
                 <tr>
+                  <SelectAllHead />
                   <th scope="col">{t('leads.columns.name')}</th>
                   <th scope="col">{t('leads.columns.stage')}</th>
                   <th scope="col" className="hide-sm">
@@ -206,7 +209,7 @@ export default async function LeadsPage(props: {
               </thead>
               <tbody>
                 {rows.map((l) => (
-                  <tr key={l.id} data-testid="lead-row" data-record-id={l.id}>
+                  <SelectableRow key={l.id} id={l.id} label={l.name} testId="lead-row">
                     <td>
                       <LeadNameLink id={l.id} name={l.name} />
                       {l.deal_name && <span className="muted cell-sub">{t('leads.columns.deal')}: {l.deal_name}</span>}
@@ -240,11 +243,12 @@ export default async function LeadsPage(props: {
                     <td className="muted hide-sm" data-label={t('leads.columns.owner')}>{ownerName.get(l.owner_id ?? user.id) ?? l.owner_name ?? '—'}</td>
                     <td className="num muted cell-date hide-sm" data-label={t('leads.columns.lastActivity')}>{l.last_activity_at ? <LocalDate value={l.last_activity_at} locale={locale} kind="date" /> : '—'}</td>
                     <td className="num muted cell-date" data-label={t('leads.columns.created')}><LocalDate value={l.created_at} locale={locale} kind="date" /></td>
-                  </tr>
+                  </SelectableRow>
                 ))}
               </tbody>
             </table>
           </div>
+          </RecordSelectionProvider>
           <CrmPager pathname="/app/crm/leads" query={query} page={Math.min(page, pages)} pages={pages} total={total} locale={locale} />
         </>
       );
