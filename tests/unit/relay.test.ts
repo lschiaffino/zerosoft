@@ -9,6 +9,7 @@ import type { SessionUser } from '@/lib/session';
 import { createApiKey } from '@/lib/api-auth';
 import { connectNumber, createNumber } from '@/lib/groups';
 import { setLineAccess } from '@/lib/groups-lines';
+import { updatePlatformSettings } from '@/lib/groups-access';
 import { resetFakeProvider } from '@/lib/groups-provider-fake';
 import { createWebhook } from '@/lib/webhooks';
 import { listRelayMessages, listRelayNumbers, relayActorOf, relaySend, relayViewer, searchRelay } from '@/lib/relay/core';
@@ -192,6 +193,45 @@ describe('Cmd+K', () => {
     expect(await searchRelay(s.member, 'searchable')).toEqual([]);
     expect(await searchRelay(s.stranger, 'searchable')).toEqual([]);
     expect(await searchRelay(s.owner, 's')).toEqual([]);
+  });
+});
+
+describe('teléfonos ocultos y keys sin acceso', () => {
+  it('con los teléfonos ocultos para members, Relay no muestra ningún teléfono entero: ni el del número, ni el del chat, ni el de la respuesta', async () => {
+    const s = await setup('ry-mask');
+    await getDb().prepare('UPDATE groups_numbers SET phone = ? WHERE id = ?').run('15555550190', s.open.id);
+    const to = '+15555550191';
+    // El chat queda con el teléfono como nombre, como uno que todavía no tiene contacto.
+    await relaySend(await relayViewer(s.owner), s.owner.person, { from: s.open.id, to, body: 'hola [test]' });
+    await getDb().prepare('UPDATE groups_chats SET name = ? WHERE number_id = ?').run('+15555550191', s.open.id);
+    await updatePlatformSettings(s.w.owner.id, { maskRoles: ['member'] });
+
+    const digits = /5555550(190|191)/;
+    const numbers = await listRelayNumbers(s.member);
+    expect(numbers).toHaveLength(1);
+    expect(numbers[0].phone).not.toMatch(digits);
+    expect(numbers[0].phone).toContain('•••');
+    const log = await listRelayMessages(s.member);
+    expect(log).toHaveLength(1);
+    expect(JSON.stringify(log)).not.toMatch(digits);
+    // El dueño los sigue viendo.
+    expect((await listRelayNumbers(s.owner))[0].phone).toBe('+15555550190');
+
+    const key = await createApiKey(s.w.owner.id, 'member masked', s.w.member.id, ['groups:read', 'groups:write']);
+    const res = await v1Route.POST(post('/api/v1/groups/messages', { from: s.open.id, to, body: 'otra [test]' }, key.key));
+    expect(res.status).toBe(201);
+    expect(await res.text()).not.toMatch(digits);
+  });
+
+  it('la key de un member sin Lines, o de alguien que pasó a guest, no manda', async () => {
+    const s = await setup('ry-keys');
+    const body = { from: s.open.id, to: '+15555550192', body: 'no [test]' };
+    const key = await createApiKey(s.w.owner.id, 'member', s.w.member.id, ['groups:read', 'groups:write']);
+    await getDb().prepare('UPDATE team_members SET apps = ? WHERE team_id = ? AND user_id = ?').run('["docs"]', s.w.team.id, s.w.member.id);
+    expect((await v1Route.POST(post('/api/v1/groups/messages', body, key.key))).status).toBe(403);
+    await getDb().prepare("UPDATE team_members SET apps = '*', role = 'guest' WHERE team_id = ? AND user_id = ?").run(s.w.team.id, s.w.member.id);
+    expect([401, 403]).toContain((await v1Route.POST(post('/api/v1/groups/messages', body, key.key))).status);
+    expect(await listRelayMessages(s.owner)).toEqual([]);
   });
 });
 

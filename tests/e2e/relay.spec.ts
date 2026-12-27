@@ -237,11 +237,18 @@ test('un member no ve keys ni webhooks y solo usa los números que ve en Lines; 
 
   const guest = await person(browser, baseURL!, 'guest');
   try {
-    expect((await guest.request.get('/api/relay/messages')).status()).toBe(401);
-    expect((await guest.request.post('/api/relay/send', { data: { from: open, to: TO, body: 'x' } })).status()).toBe(401);
+    // Un guest no entra al workspace: su sesión cae en su propio espacio, vacío. Nada del workspace que lo invitó.
+    const log = await ok<{ messages: Array<{ numberId: string }> }>(guest.request.get('/api/relay/messages'));
+    expect(log.messages.filter((m) => m.numberId === open || m.numberId === closed)).toEqual([]);
+    expect(((await ok<{ messages: unknown[] }>(guest.request.get(`/api/relay/messages?number=${closed}`))).messages)).toEqual([]);
+    for (const from of [open, closed]) {
+      const sent = await ok<{ status: number }>(guest.request.post('/api/relay/send', { data: { from, to: TO, body: 'x' } }));
+      expect(sent.status).toBe(404);
+    }
     const p = await guest.newPage();
-    await p.goto('/en/app/relay', { waitUntil: 'domcontentloaded' });
-    await expect(p.getByTestId('relay-overview')).toHaveCount(0);
+    await p.goto('/en/app/relay', { waitUntil: 'networkidle' });
+    await expect(p.getByTestId('relay-number-id').filter({ hasText: open })).toHaveCount(0);
+    await expect(p.getByTestId('relay-number-id').filter({ hasText: closed })).toHaveCount(0);
   } finally {
     await guest.close();
   }

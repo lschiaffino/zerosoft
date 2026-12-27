@@ -12,7 +12,7 @@ import type { SessionUser } from '../session';
 import type { TeamRole } from '../teams';
 import { userCanUseApp } from '../workspace';
 import { GroupsError, listNumbers, sendMessage, type MessageDto } from '../groups';
-import { canSeeNumber, chatAccessSql, groupsViewer, maskMessage, maskPhone, maskedChatName, type GroupsViewer } from '../groups-access';
+import { canSeeNumber, chatAccessSql, groupsViewer, maskMessage, maskPhone, maskPhoneText, maskedChatName, type GroupsViewer } from '../groups-access';
 import { startChat } from '../groups-new-chat';
 import { ProviderError } from '../groups-provider';
 import { mediaKind } from '../groups-rules';
@@ -207,7 +207,10 @@ export async function listRelayMessages(
     direction: r.direction,
     numberId: r.number_id,
     numberName: r.number_name ?? '',
-    contact: maskedChatName(viewer, { name: r.chat_name, phone: r.chat_phone, provider_chat_id: r.provider_chat_id }),
+    // Un chat sin nombre de contacto puede llamarse como el teléfono ("+54 9 ..."): con teléfonos ocultos, también se enmascara.
+    contact: viewer.mask
+      ? maskPhoneText(maskedChatName(viewer, { name: r.chat_name, phone: r.chat_phone, provider_chat_id: r.provider_chat_id }))
+      : maskedChatName(viewer, { name: r.chat_name, phone: r.chat_phone, provider_chat_id: r.provider_chat_id }),
     source: r.direction === 'out' ? r.author_kind || 'person' : '',
     status: r.status,
     error: r.error ?? '',
