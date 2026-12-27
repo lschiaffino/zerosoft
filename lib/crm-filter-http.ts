@@ -8,6 +8,7 @@ import { filterTypeFor } from './crm-custom-fields';
 import { FIELD_ENTITY, fieldAccessFor, scoreSqlRules, type FieldViewer, type VisibleScoreRules } from './crm-field-perms';
 import { compileRule, FilterError, parseStrictFilter, type FilterEnv, type FilterFieldType, type FilterModel } from './crm-filters';
 import { ASSOC_KINDS_OF, MAX_FILTER_GROUPS, MAX_GROUP_RULES, parseFilterModel, sanitizeFilterModel, type FilterFieldShape } from './crm-filter-model';
+import { listObjects, objectEntity } from './crm-objects';
 import { isValidTimeZone } from './user-tz';
 
 export type FilterEntity = keyof typeof CRM_FILTER_FIELDS;
@@ -31,11 +32,15 @@ export interface RequestFilter {
  */
 export async function assocCustomTypesFor(viewer: FieldViewer, entity: FilterEntity): Promise<Record<string, Record<string, FilterFieldType>>> {
   const out: Record<string, Record<string, FilterFieldType>> = {};
+  // Los objetos propios del workspace van como `obj:<id>` (la entidad de sus propiedades).
+  const objectKinds = (await listObjects(viewer.workspaceId)).map((o) => objectEntity(o.id));
   await Promise.all(
-    ASSOC_KINDS_OF[entity].map(async (kind) => {
-      const access = await fieldAccessFor(viewer, FIELD_ENTITY[kind]);
-      out[kind] = Object.fromEntries(access.visible.map((d) => [d.name, filterTypeFor(d.type)]));
-    }),
+    [...ASSOC_KINDS_OF[entity].map((kind) => [kind, FIELD_ENTITY[kind]] as const), ...objectKinds.map((k) => [k, k] as const)].map(
+      async ([kind, fieldEntity]) => {
+        const access = await fieldAccessFor(viewer, fieldEntity);
+        out[kind] = Object.fromEntries(access.visible.map((d) => [d.name, filterTypeFor(d.type)]));
+      },
+    ),
   );
   return out;
 }
@@ -46,7 +51,7 @@ export async function assocCustomTypesIfNamed(
   entity: FilterEntity,
   raw: string | null | undefined,
 ): Promise<Record<string, Record<string, FilterFieldType>> | undefined> {
-  return raw && /assoc\.[a-z]+\.custom:/.test(raw) ? assocCustomTypesFor(viewer, entity) : undefined;
+  return raw && /assoc\.([a-z]+|obj:[A-Za-z0-9-]{1,64})\.custom:/.test(raw) ? assocCustomTypesFor(viewer, entity) : undefined;
 }
 
 /** Largo máximo del JSON del filtro en la URL. */

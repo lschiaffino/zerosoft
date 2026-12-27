@@ -2100,6 +2100,9 @@
       "ticket": "Associated ticket properties"
     },
     "assocLabel": "Association label",
+    "assocObject": "Associated {name}",
+    "groupAssocObject": "Associated {plural}",
+    "assocCountObject": "Number of associated {plural}",
     "assocCount": {
       "company": "Number of associated companies",
       "contact": "Number of associated contacts",
