@@ -54,8 +54,8 @@ for (const vp of [
     await expect(issues.first()).not.toContainText('falla');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/track-cmdk-exact-title-${vp.name}.png` });
 
-    // Al tocarlo abre ese issue.
+    // Al tocarlo abre ese issue (en su link canónico, /app/track/issue/<ID>/<slug>).
     await issues.first().click();
-    await expect(page).toHaveURL(new RegExp(`/app/track/issues/${exact.id}`));
+    await expect(page).toHaveURL(new RegExp(`/app/track/issue/${exact.identifier}(/|$)`));
   });
 }
