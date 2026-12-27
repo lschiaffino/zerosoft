@@ -76,7 +76,7 @@ function modalOpen(): boolean {
 }
 
 /** Las teclas de cada atajo, para la ayuda (en Mac también sirve Cmd+Ctrl). */
-export const WA_SHORTCUT_KEYS: ReadonlyArray<{ id: WaShortcut | 'editLast'; keys: string[] }> = [
+export const WA_SHORTCUT_KEYS: ReadonlyArray<{ id: WaShortcut | 'editLast' | 'sendDone'; keys: string[] }> = [
   { id: 'nextChat', keys: ['Ctrl', 'Alt', 'Tab'] },
   { id: 'prevChat', keys: ['Ctrl', 'Alt', '⇧', 'Tab'] },
   { id: 'search', keys: ['Ctrl', 'Alt', '/'] },
@@ -88,4 +88,7 @@ export const WA_SHORTCUT_KEYS: ReadonlyArray<{ id: WaShortcut | 'editLast'; keys
   { id: 'mute', keys: ['Ctrl', 'Alt', '⇧', 'M'] },
   // Sin Ctrl+Alt: con el campo del mensaje vacío (lib/wa-edit-last.ts).
   { id: 'editLast', keys: ['↑'] },
+  // Con el foco en el campo: manda y cierra el chat (en Inbox, lo marca hecho). No es de WhatsApp Web: como el
+  // "Enviar y archivar" de Front y el ⌘⌥Enter del correo de Inbox.
+  { id: 'sendDone', keys: ['Ctrl', 'Alt', 'Enter'] },
 ];

@@ -6,7 +6,7 @@ import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { getCrmSettings } from '@/lib/crm-currency';
 import { canExportCrm } from '@/lib/crm-export-access';
 import { channelOutcomes } from '@/lib/crm-calls';
-import { listCalls, type CallIndexRow } from '@/lib/crm-calls-index';
+import { getCallForIndex, listCalls, recordingsByActivity, type CallIndexRow } from '@/lib/crm-calls-index';
 import { CALL_DIRECTIONS, CALL_PAGE_SIZE, callQuery, parseCallFilter, type CallChannelFilter } from '@/lib/crm-calls-index-shared';
 import { MODIFIED_PARAM, SAVED_VIEW_PARAM } from '@/lib/crm-views-shared';
 import { listMembers } from '@/lib/teams';
@@ -52,7 +52,15 @@ export default async function CallsPage(props: CallsPageProps) {
   const keep: Record<string, string> = { ...views.keep, [SAVED_VIEW_PARAM]: views.activeKey, [MODIFIED_PARAM]: '1' };
   const now = new Date();
   const ctx = { workspaceId: user.id, personId: realUserId(user), ownerScope: scope, chatReader, timeZone, now };
-  const list = await listCalls(filter, ctx, page, CALL_PAGE_SIZE);
+  // `?call=<id>` (Cmd+K o un link): solo esa llamada, de cualquier canal y fecha, si quien mira la ve.
+  const focusId = typeof searchParams.call === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(searchParams.call) ? searchParams.call : null;
+  const focused = focusId ? await getCallForIndex(focusId, ctx) : null;
+  const list = focusId ? { rows: focused ? [focused] : [], total: focused ? 1 : 0 } : await listCalls(filter, ctx, page, CALL_PAGE_SIZE);
+  // La grabación de las llamadas hechas desde el navegador se escucha en la fila (no la de un chat oculto).
+  const recordings = await recordingsByActivity(
+    user.id,
+    list.rows.filter((a) => !a.chat_private).map((a) => a.id),
+  );
   const ownerMap = new Map(members.map((m) => [m.user_id, m.name ?? m.email]));
 
   // Los resultados de cada canal: los del workspace para llamadas y WhatsApp, los fijos para el resto.
@@ -93,6 +101,7 @@ export default async function CallsPage(props: CallsPageProps) {
       dealName: a.deal_name ?? undefined,
       created: fmtDay.format(parseDbUtc(a.created_at)),
       ownerName: ownerId ? ownerMap.get(ownerId) ?? '' : '',
+      recordingUrl: recordings.has(a.id) ? `/api/crm/voice/calls/${recordings.get(a.id)}/recording` : undefined,
     };
   };
 
@@ -109,6 +118,7 @@ export default async function CallsPage(props: CallsPageProps) {
         keep={keep}
         state={views.state}
         canExport={canExportCrm(user)}
+        focus={focusId ? { found: !!focused } : undefined}
         tabs={
           <ViewTabs
             entity="calls"
@@ -123,14 +133,16 @@ export default async function CallsPage(props: CallsPageProps) {
           />
         }
         pager={
-          <CrmPager
-            pathname="/app/crm/calls"
-            query={{ ...keep, ...callQuery(filter) }}
-            page={Math.min(page, pages)}
-            pages={pages}
-            total={list.total}
-            locale={locale}
-          />
+          focusId ? undefined : (
+            <CrmPager
+              pathname="/app/crm/calls"
+              query={{ ...keep, ...callQuery(filter) }}
+              page={Math.min(page, pages)}
+              pages={pages}
+              total={list.total}
+              locale={locale}
+            />
+          )
         }
       />
     </div>
