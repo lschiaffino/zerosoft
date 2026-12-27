@@ -406,13 +406,28 @@
         "col": "Columna",
         "none": "Sin fondo"
       },
-      "format": "Formato del texto"
+      "format": "Formato del texto",
+      "cellRange": "{from} a {to}",
+      "mergeCells": "Combinar celdas",
+      "mergeRight": "Combinar con la celda de la derecha",
+      "mergeDown": "Combinar con la celda de abajo",
+      "unmergeCells": "Separar celdas",
+      "mergeHint": "Shift+clic en otra celda para elegir un rango"
     },
     "font": {
       "title": "Tipografía",
       "default": "Predeterminada",
       "serif": "Serif",
       "mono": "Mono"
+    },
+    "find": {
+      "label": "Buscar en la página",
+      "placeholder": "Buscar en la página",
+      "count": "{current}/{total}",
+      "none": "Sin resultados",
+      "previous": "Resultado anterior",
+      "next": "Resultado siguiente",
+      "close": "Cerrar"
     }
   },
   "database": {

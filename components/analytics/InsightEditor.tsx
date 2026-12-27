@@ -1318,6 +1318,16 @@ export default function InsightEditor({
                   setError(err instanceof ApiError && t.has(`errors.${err.code}`) ? t(`errors.${err.code}`) : t('errors.request_failed'));
                 }
               }}
+              onPathDrill={async (cell) => {
+                try {
+                  const r = await runQuery(projectId, { ...(cleaned as PathsQuery), drill: cell });
+                  const ids = r.kind === 'paths' ? (r.drillPersons ?? []) : [];
+                  if (ids.length) router.push(`/app/pulse/persons?ids=${encodeURIComponent(ids.join(','))}&from=${'path' in cell ? 'path' : 'paths'}`);
+                  else setError(t('pathsDrillEmpty'));
+                } catch (err) {
+                  setError(err instanceof ApiError && t.has(`errors.${err.code}`) ? t(`errors.${err.code}`) : t('errors.request_failed'));
+                }
+              }}
               onRetentionCell={
                 insight || kind === 'retention'
                   ? (cell) => {

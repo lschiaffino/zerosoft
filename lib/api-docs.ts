@@ -2505,6 +2505,22 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     responseStatus: 201,
   },
   {
+    id: 'groups-messages-direct',
+    sectionId: 'groups',
+    method: 'POST',
+    path: '/api/v1/groups/messages',
+    titleKey: 'groupsMessagesDirectTitle',
+    descKey: 'groupsMessagesDirectDesc',
+    params: [
+      { name: 'from', type: 'string', required: true, descriptionKey: 'paramGroupsFrom' },
+      { name: 'to', type: 'string', required: true, descriptionKey: 'paramGroupsTo' },
+      { name: 'body', type: 'string', required: true, descriptionKey: 'paramGroupsBody' },
+    ],
+    request: { from: 'gn_1', to: '+5491155550000', body: 'Your order is on its way.' },
+    response: { data: { id: 'gm_4', chatId: 'gc_2', direction: 'out', authorKind: 'api', body: 'Your order is on its way.', status: 'sent', createdAt: '2026-12-25T15:00:00.000Z' } },
+    responseStatus: 201,
+  },
+  {
     id: 'groups-hubspot-send',
     sectionId: 'groups',
     method: 'POST',

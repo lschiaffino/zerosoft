@@ -44,7 +44,8 @@ export function formatForKey(e: { key: string; metaKey: boolean; ctrlKey: boolea
 const LINE_PREFIX: Record<'bullets' | 'numbers' | 'quote', RegExp> = {
   bullets: /^[-*•]\s+/,
   numbers: /^\d{1,3}\.\s+/,
-  quote: /^>\s?/,
+  // Como en WhatsApp, "> " (o un ">" solo en el renglón): ">50" o ">=18" no son una cita.
+  quote: /^>( |$)/,
 };
 
 /** Formato de la selección [start, end) de `text`. Sin nada elegido, el de texto no hace nada (null). */

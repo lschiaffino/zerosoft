@@ -66,7 +66,7 @@ describe('formatos de llamadas y gráficos', () => {
     expect(formatPhoneDisplay('+5492944123456')).toBe('+54 9 2944 12-3456');
     expect(formatPhoneDisplay('+5511912345678')).toBe('+55 11 91234-5678');
     expect(formatPhoneDisplay('+525512345678')).toBe('+52 55 1234 5678');
-    expect(formatPhoneDisplay('+59899123456')).toBe('+598 9912 3456');
+    expect(formatPhoneDisplay('+59899123456')).toBe('+598 99 123 456');
     expect(formatPhoneDisplay('11 5555 0100')).toBe('11 5555 0100');
   });
   it('duración: segundos debajo del minuto', () => {

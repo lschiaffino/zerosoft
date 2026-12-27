@@ -19,11 +19,12 @@ export const SIGNATURE_IMAGE_MAX_BYTES = 1024 * 1024;
 /** Imágenes por firma (un logo y, a lo sumo, una foto). */
 export const SIGNATURE_IMAGES_MAX = 2;
 
-const IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+/** Los tipos de imagen que entran en un email (firma y cuerpo). */
+export const IMAGE_MIMES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 const SCOPE = 'crm-signature';
 
 /** `![texto](destino)` con el destino sin espacios ni paréntesis (así lo escribe el editor). */
-const MD_IMAGE = /!\[([^\]\n]*)\]\(\s*<?([^()\s<>]+)>?(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)/g;
+export const MD_IMAGE = /!\[([^\]\n]*)\]\(\s*<?([^()\s<>]+)>?(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)/g;
 
 export class SignatureImageError extends Error {
   constructor(
@@ -115,10 +116,11 @@ export interface SignatureInlineImage {
 const SHOW_MAX_W = 240;
 const SHOW_MAX_H = 120;
 
-function shownSize(data: Buffer): { width: number; height: number } | null {
+/** Tamaño con el que se muestra una imagen para que entre en `maxW` × `maxH` sin deformarse (nunca se agranda). */
+export function shownSize(data: Buffer, maxW = SHOW_MAX_W, maxH = SHOW_MAX_H): { width: number; height: number } | null {
   const size = imageSize(data);
   if (!size || size.width <= 0 || size.height <= 0) return null;
-  const k = Math.min(1, SHOW_MAX_W / size.width, SHOW_MAX_H / size.height);
+  const k = Math.min(1, maxW / size.width, maxH / size.height);
   return { width: Math.max(1, Math.round(size.width * k)), height: Math.max(1, Math.round(size.height * k)) };
 }
 

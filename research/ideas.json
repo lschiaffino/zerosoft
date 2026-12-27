@@ -2773,7 +2773,10 @@
     "title": "Docs: Find text inside the open page with Cmd+F and accent-insensitive matches",
     "description": "Notion 3.2 ships in-page find that ignores accents, so searching 'cafe' matches 'café' (https://www.notion.com/releases/2026-01-20). Docs has a Cmd+P page switcher and content search across pages (lib/docs-search.ts), but nothing that highlights matches inside the page being edited, so the browser find misses text in collapsed toggles. This matters for long meeting notes and specs. First scope: a find bar on Cmd+F that highlights matches, expands toggles, steps with Enter and Shift+Enter, and reuses normalizeSearch for accents.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-27-1600-docs-find-in-page",
+    "parity": "find-in-page"
   },
   {
     "title": "Docs: Add a Tabs block to split a long page into tabs",
@@ -3657,7 +3660,9 @@
     "title": "Docs: Merge and split cells in simple tables",
     "description": "Notion added merging cells in simple tables in 2026 (https://www.notion.com/releases). Our tables in components/docs/DocsTableBlock.tsx store a plain string matrix (rows) with no span data, so a header spanning two columns is impossible. Teams use merged cells for grouped headers in pricing or schedule tables. First scope: select adjacent cells, merge them with colspan stored per cell, and keep the Notion sync and Markdown export falling back to the top-left text.\n\nPriority: medium. Effort: S. Compared with Notion.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-26-1136-docs-table-merge-cells"
   },
   {
     "title": "Docs: Reorder table rows and columns by dragging",
@@ -4557,5 +4562,41 @@
     "parity": "unblocked-notices",
     "status": "done",
     "changelog": "2026-12-26-2038-track-unblocked-notice"
+  },
+  {
+    "title": "Design: Flip shapes, icons and text horizontally and vertically",
+    "description": "Canva's Position panel has Flip horizontal and Flip vertical for any element (https://www.canva.com/help/flip-image/). Today only image elements carry flipX and flipY (lib/design-model.ts, components/design/Toolbar.tsx), so a drawn arrow icon or a half-circle shape cannot be mirrored. Teams reuse one shape on both sides of a layout and now have to redraw it. First scope: add flipX/flipY to shape and icon elements, render in PageSvg and the PNG exporter, and show the two buttons for those types.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Add a justified text alignment",
+    "description": "Canva offers left, center, right and justified alignment for text boxes (https://www.canva.com/help/text-formatting/). Our Align type only has left, center and right (lib/design-model.ts) and the toolbar cycles those three. Justified paragraphs matter for flyers and one-pagers with long copy. First scope: add 'justify' to the align enum, stretch word spacing on every line except the last in layoutText, the SVG renderer and the canvas exporter.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Add bulleted and numbered lists to text boxes",
+    "description": "Canva turns selected text into a bulleted or numbered list from the text toolbar (https://www.canva.com/help/text-formatting/). Text elements in components/design/Stage.tsx are plain strings with no list structure, so people type dashes by hand and wrapped lines do not hang under the bullet. A small team writing a price list or agenda loses time aligning it. First scope: a list mode on the text element (none, bullet, number) that adds a marker and a hanging indent per paragraph in layout and export.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Reorder pages by dragging them in the page strip",
+    "description": "Canva lets you drag page thumbnails to reorder them and shows a page grid view (https://www.canva.com/help/organize-pages/). We can duplicate and delete pages (components/design/useEditor.ts duplicatePage) but the order is fixed once created, so a carousel built out of order has to be rebuilt. First scope: drag and drop in the page strip plus Move page left and right in the page menu, with undo and keyboard support.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Find and replace text across all pages",
+    "description": "Canva has Find and replace in the Edit menu, with match case and Replace all (https://www.canva.com/help/find-and-replace/). Design only finds designs by text from Cmd+K, not inside the open design (components/design/DesignEditor.tsx). Renaming a product or a date across a 12 page deck means opening every text box. First scope: a Cmd/Ctrl+F panel listing matches with page numbers, Next, Replace and Replace all, one undo step for Replace all.",
+    "product": "design",
+    "kind": "idea"
+  },
+  {
+    "title": "Design: Add a table element with editable cells",
+    "description": "Canva's Tables element inserts a grid whose rows and columns can be added and resized, with text per cell (https://www.canva.com/help/tables/). Design has a grid of image frames (lib/design-factories.ts makeGrid) but no table, and parity lists charts and tables as missing (content/feature-parity/design.ts). Pricing sheets and schedules are common for small teams. First scope: a table element with 2 to 8 rows and columns, cell text, a header row style and border color, rendered in SVG and in export.",
+    "product": "design",
+    "kind": "idea"
   }
 ]

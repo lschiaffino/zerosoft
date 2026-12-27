@@ -353,6 +353,18 @@ describe('asignación, historial y acciones en masa', () => {
     expect((await listChats(user.id, user.id)).rows).toHaveLength(0);
     expect((await listChats(user.id, user.id, { filter: 'closed' })).rows).toHaveLength(3);
   });
+
+  it('en masa: archivar y desarchivar (Llegar a cero y su Deshacer)', async () => {
+    const { user, row } = await setup('inbox-bulk-archive');
+    await ingestEvents(row, [inbound('5491100000008@c.us', 'Y-1', 'uno'), inbound('5491100000009@c.us', 'Y-2', 'dos')]);
+    const ids = (await listChats(user.id, user.id)).rows.map((r) => r.id);
+    expect(ids).toHaveLength(2);
+    expect(await bulkChats(user.id, user.id, ids, 'archive')).toEqual({ updated: 2, failed: 0 });
+    expect((await listChats(user.id, user.id)).rows).toHaveLength(0);
+    expect((await listChats(user.id, user.id, { archived: true })).rows.map((r) => r.id).sort()).toEqual([...ids].sort());
+    expect(await bulkChats(user.id, user.id, ids, 'unarchive')).toEqual({ updated: 2, failed: 0 });
+    expect((await listChats(user.id, user.id)).rows.map((r) => r.id).sort()).toEqual([...ids].sort());
+  });
 });
 
 describe('etiquetas en masa', () => {
