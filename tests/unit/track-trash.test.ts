@@ -259,6 +259,71 @@ describe('Track: la papelera se vacía a los 30 días', () => {
     expect(await exists(s.other.id)).toBe(false);
   });
 
+  it('la purga deja una entrada por team en el audit log, con cuántos se fueron; sin nada vencido no escribe', async () => {
+    const s = await setup();
+    await deleteIssueTree(s.parent.id);
+    await deleteIssueTree(s.hidden.id);
+    await deleteIssueTree(s.other.id);
+    const db = getDb();
+    const old = new Date(Date.now() - (TRASH_DAYS + 1) * DAY).toISOString();
+    await db.prepare('UPDATE track_issues SET deleted_at = ? WHERE deleted_root_id IN (?, ?)').run(old, s.parent.id, s.hidden.id);
+    const entries = async () =>
+      (await db
+        .prepare(`SELECT actor_id, via, entity_type, entity_id, entity_label, project_id, data FROM track_audit_log WHERE workspace_id = ? AND action = 'issue.auto_purged' ORDER BY project_id`)
+        .all(s.team.id)) as Array<{ actor_id: string | null; via: string; entity_type: string; entity_id: string | null; entity_label: string | null; project_id: string; data: string }>;
+    expect(await entries()).toEqual([]);
+    expect(await purgeExpiredIssues(new Date())).toBeGreaterThanOrEqual(3);
+    const rows = await entries();
+    // Una por team, no una por issue: el padre y su sub-issue cuentan 2 en la misma entrada.
+    expect(rows.map((r) => [r.project_id, JSON.parse(r.data)]).sort()).toEqual(
+      [
+        [s.open.id, { count: 2 }],
+        [s.secret.id, { count: 1 }],
+      ].sort(),
+    );
+    for (const r of rows) {
+      expect(r.actor_id).toBeNull();
+      expect(r.via).toBe('system');
+      expect(r.entity_type).toBe('issue');
+      // Ni el título ni el identificador de lo que se fue.
+      expect(r.entity_id).toBeNull();
+      expect(r.entity_label).toBeNull();
+    }
+    expect(JSON.stringify(rows)).not.toContain(s.hidden.title);
+    // Nada vencido: ni borra ni escribe. Lo borrado hace poco sigue sin entrada.
+    expect(await purgeExpiredIssues(new Date())).toBe(0);
+    expect(await entries()).toHaveLength(2);
+    expect(await exists(s.other.id)).toBe(true);
+  });
+
+  it('la entrada de la purga de un team privado no la ve un admin que no entra; quien entra, sí', async () => {
+    const s = await setup();
+    await deleteIssueTree(s.parent.id);
+    await deleteIssueTree(s.hidden.id);
+    const db = getDb();
+    const old = new Date(Date.now() - (TRASH_DAYS + 1) * DAY).toISOString();
+    await db.prepare('UPDATE track_issues SET deleted_at = ? WHERE deleted_root_id IN (?, ?)').run(old, s.parent.id, s.hidden.id);
+    await purgeExpiredIssues(new Date());
+    const audit = await import('@/app/api/track/audit/route');
+    const seen = async (qs: string) => {
+      const r = await audit.GET(new NextRequest(`http://x/api/track/audit${qs}`) as never);
+      expect(r.status).toBe(200);
+      return r;
+    };
+    const teamsOf = async () =>
+      ((await (await seen('?action=issue.auto_purged')).json()) as { rows: Array<{ projectId: string | null }> }).rows.map((r) => r.projectId).sort();
+    s.as(s.admin, 'admin');
+    expect(await teamsOf()).toEqual([s.open.id]);
+    const csv = await (await seen('?action=issue.auto_purged&format=csv')).text();
+    expect(csv).toContain('Open');
+    expect(csv).not.toContain('Secret');
+    s.as(s.owner, 'owner');
+    expect(await teamsOf()).toEqual([s.open.id, s.secret.id].sort());
+    // Un miembro común no lee el audit log.
+    s.as(s.member, 'member');
+    expect((await audit.GET(new NextRequest('http://x/api/track/audit') as never)).status).toBe(403);
+  });
+
   it('la purga va con el housekeeping del día: la corrida que toma un team purga, las siguientes del día no', async () => {
     const s = await setup();
     await deleteIssueTree(s.parent.id);

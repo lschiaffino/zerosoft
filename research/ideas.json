@@ -1416,7 +1416,9 @@
     "title": "Agents: Fall back gracefully on the public page and API when the model fails",
     "description": "On the Chat channel a model failure falls back to the keyword bot (lib/agents-chat.ts), but on /a/<handle> the visitor sees the owner-facing error asking to load credits in the Vercel AI Gateway or choose a model in Instructions > Model (reproduced in the benchmark with ai_no_credits). Fin and Chatbase never show configuration errors to customers. First scope: map provider errors to a generic visitor message on the public page and API, offer handoff with an email field, record the error so the existing alerts notify the owner, and optionally retry with a fallback model.",
     "product": "agents",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-25-1653-agents-public-failure"
   },
   {
     "title": "Board: Generate a diagram from a text prompt with AI",

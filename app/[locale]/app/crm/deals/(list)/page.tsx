@@ -216,7 +216,7 @@ export default async function DealsPage(props: DealsPageProps) {
   // Filtrar por la empresa, los contactos y el lead asociados (industrias de las empresas que ve quien mira).
   const assocCtx = await assocFilterContext(sessionFieldViewer(user), user.id, 'deals');
   filterFields.push(
-    ...associatedFilterSets((k) => t(k), ['company', 'contact', 'lead'], {
+    ...associatedFilterSets((k) => t(k), ['company', 'contact', 'lead', 'ticket'], {
       owners,
       lifecycles: crmOpts.all('lifecycle'),
       leadStatuses: crmOpts.all('leadStatus'),
@@ -227,6 +227,7 @@ export default async function DealsPage(props: DealsPageProps) {
       labels: assocFilterLabelOptions('deals', await listAssociationLabels(user.id), (k) => t(`enums.contactCompanyLabel.${k}`)),
       customDefs: assocCtx.customDefs,
       leadStages: assocCtx.leadStages,
+      ticketPipelines: assocCtx.ticketPipelines,
     }),
   );
 
