@@ -494,24 +494,89 @@ function validYmd(y: number, m: number, d: number): string | null {
   return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
+/** Orden de una fecha con barras o puntos: mes primero (MM/DD) o día primero (DD/MM). */
+export type DateOrder = 'mdy' | 'dmy';
+
+const SLASH_DATE = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/;
+
 /**
  * Fecha → 'YYYY-MM-DD'. Acepta ISO (con hora), MM/DD/YYYY y DD/MM/YYYY cuando
- * no es ambiguo (un día > 12). Ambiguo → MM/DD (formato de los exports de HubSpot).
+ * no es ambiguo (un día > 12). Ambiguo → `order` (por defecto MM/DD, el formato
+ * de los exports de HubSpot; el import pasa el de la columna, detectDateOrder).
  */
-export function parseImportDate(raw: string | undefined): string | null {
+export function parseImportDate(raw: string | undefined, order: DateOrder = 'mdy'): string | null {
   const v = (raw ?? '').trim();
   if (!v) return null;
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(v);
   if (m) return validYmd(Number(m[1]), Number(m[2]), Number(m[3]));
-  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/.exec(v);
+  m = SLASH_DATE.exec(v);
   if (m) {
     const a = Number(m[1]);
     const b = Number(m[2]);
     const y = Number(m[3]);
     if (a > 12) return validYmd(y, b, a);
-    return validYmd(y, a, b);
+    if (b > 12) return validYmd(y, a, b);
+    return order === 'dmy' ? validYmd(y, b, a) : validYmd(y, a, b);
   }
   return null;
+}
+
+/**
+ * Orden día/mes de una columna mirando todo el archivo: si alguna fecha solo
+ * puede ser día primero (25/03/2026) y ninguna solo mes primero, la columna es
+ * DD/MM y "05/03/2026" es 5 de marzo. Sin pistas, o con pistas para los dos
+ * lados, MM/DD como siempre.
+ */
+export function detectDateOrder(values: Iterable<string | undefined>): DateOrder {
+  let dayFirst = false;
+  let monthFirst = false;
+  for (const raw of values) {
+    const m = SLASH_DATE.exec((raw ?? '').trim());
+    if (!m) continue;
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    if (a > 12 && b <= 12) dayFirst = true;
+    else if (b > 12 && a <= 12) monthFirst = true;
+  }
+  return dayFirst && !monthFirst ? 'dmy' : 'mdy';
+}
+
+/**
+ * Filas con las fechas de las columnas día primero ya en 'YYYY-MM-DD', así el
+ * resto del import (parseImportDate, coerceCustom, match por campo único) las
+ * lee bien. `fields`: columnas propias de fecha (closeDate); `customDates`:
+ * campos personalizados de tipo fecha o fecha y hora. Lo que no se puede leer
+ * queda igual, para que el aviso de la fila muestre lo que vino. No muta `rows`.
+ */
+export function normalizeImportDates<T extends { custom?: Record<string, string> }>(
+  rows: T[],
+  fields: ReadonlyArray<keyof T & string>,
+  customDates: readonly string[],
+): T[] {
+  const fix = (v: string | undefined): string | undefined => {
+    const t = (v ?? '').trim();
+    // Solo fechas sin hora: una fecha y hora en otro formato sigue con su aviso.
+    if (!/^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$/.test(t)) return v;
+    return parseImportDate(t, 'dmy') ?? v;
+  };
+  const dmyFields = fields.filter((f) => detectDateOrder(rows.map((r) => r[f] as string | undefined)) === 'dmy');
+  const dmyCustom = customDates.filter((n) => detectDateOrder(rows.map((r) => r.custom?.[n])) === 'dmy');
+  if (!dmyFields.length && !dmyCustom.length) return rows;
+  return rows.map((r) => {
+    const out = { ...r };
+    for (const f of dmyFields) if (typeof out[f] === 'string') (out as Record<string, unknown>)[f] = fix(out[f] as string);
+    if (out.custom && dmyCustom.some((n) => n in out.custom!)) {
+      const custom = { ...out.custom };
+      for (const n of dmyCustom) if (typeof custom[n] === 'string') custom[n] = fix(custom[n])!;
+      out.custom = custom;
+    }
+    return out;
+  });
+}
+
+/** Campos personalizados de fecha (o fecha y hora) de un objeto, para normalizeImportDates. */
+function customDateNames(defs: ReadonlyArray<Pick<CrmCustomFieldRow, 'name' | 'type'>>): string[] {
+  return defs.filter((d) => d.type === 'date' || d.type === 'datetime').map((d) => d.name);
 }
 
 /** Emails dentro de un texto ("Jane Doe (jane@x.com); bob@y.com"). */
@@ -813,6 +878,7 @@ export async function importContacts(
   const writeOpts: ContactWriteOpts = { linkScope: opts.linkScope, onCompanyCreated: (id) => log.add('company', id) };
   const people = await workspacePeople(userId, getDb());
   const defs = await listCustomFields(userId, 'contacts');
+  rows = normalizeImportDates(rows, [], customDateNames(defs));
   const matchDef = matchDefOf(defs, opts.matchField);
   const optionSets = await listOptionSets(userId);
   const unowned: string[] = [];
@@ -945,6 +1011,7 @@ export async function importCompanies(
   const log = new ImportLog();
   const people = await workspacePeople(userId, getDb());
   const defs = await listCustomFields(userId, 'companies');
+  rows = normalizeImportDates(rows, [], customDateNames(defs));
   const matchDef = matchDefOf(defs, opts.matchField);
   const optionSets = await listOptionSets(userId);
   const parents: Array<{ id: string; rowNo: number; name?: string; domain?: string }> = [];
@@ -1062,6 +1129,7 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
   const db = getDb();
   const people = await workspacePeople(userId, db);
   const defs = await listCustomFields(userId, 'deals');
+  rows = normalizeImportDates(rows, ['closeDate'], customDateNames(defs));
   const matchDef = matchDefOf(defs, opts.matchField);
   const pipelines = await listPipelinesWithStages(userId);
   const { baseCurrency } = await getCrmSettings(userId, db);
@@ -1296,6 +1364,7 @@ export async function importTickets(userId: string, rows: MappedTicketRow[], mod
   const pipelines = await ensureTicketPipelines(userId, {}, db);
   const ticketScope = ownerScopeSql('crm_tickets', opts.linkScope);
   const inTickets = ticketScope.sql ? { sql: ` AND ${ticketScope.sql}`, args: ticketScope.args } : { sql: '', args: [] as string[] };
+  rows = normalizeImportDates(rows, [], customDateNames(defs));
 
   for (const [i, raw] of rows.entries()) {
     const rowNo = opts.rowNumbers?.[i] ?? i + 1;
