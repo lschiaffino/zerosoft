@@ -56,6 +56,9 @@ function drawText(ctx: CanvasRenderingContext2D, el: Extract<DesignElement, { ty
     if (el.underline && line.text.trim()) {
       ctx.fillRect(x0, y + el.size * 0.1, line.width, Math.max(1, el.size / 16));
     }
+    if (el.strike && line.text.trim()) {
+      ctx.fillRect(x0, y - el.size * 0.3, line.width, Math.max(1, el.size / 16));
+    }
   });
 }
 

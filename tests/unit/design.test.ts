@@ -114,6 +114,15 @@ const image = (over: Partial<ImageEl> = {}): ImageEl => ({
 import { boxPatch, DEFAULT_SHADOW, scaleElement, shadowSigma } from '@/lib/design-model';
 
 describe('design model', () => {
+  it('keeps the strike flag on text and rejects a non-boolean value', () => {
+    const doc: DesignDoc = { v: 1, width: 1080, height: 1080, pages: [{ id: 'p1', background: { color: '#ffffff', image: null }, elements: [{ ...text(), strike: true }] }] };
+    const parsed = parseDoc(doc);
+    expect((parsed?.pages[0].elements[0] as TextEl).strike).toBe(true);
+    const bad = structuredClone(doc) as unknown as { pages: { elements: Record<string, unknown>[] }[] };
+    bad.pages[0].elements[0].strike = 'yes';
+    expect(parseDoc(bad as unknown as DesignDoc)).toBeNull();
+  });
+
   it('accepts a valid doc and rejects bad colors, duplicate ids and empty docs', () => {
     const doc: DesignDoc = { v: 1, width: 1080, height: 1080, pages: [{ id: 'p1', background: { color: '#ffffff', image: null }, elements: [text()] }] };
     expect(parseDoc(doc)).not.toBeNull();
