@@ -905,13 +905,13 @@ const parity: ProductParity = {
     {
       id: 'unblocked-notices',
       area: 'collaboration',
-      label: { en: 'Notification when an issue is no longer blocked', es: 'Aviso cuando un issue ya no está bloqueado', pt: 'Aviso quando um issue não está mais bloqueado' },
+      label: { en: 'Notifications when an issue is blocked or no longer blocked', es: 'Avisos cuando un issue queda bloqueado o deja de estarlo', pt: 'Avisos quando um issue fica bloqueado ou deixa de estar' },
       detail: {
-        en: 'When an issue that blocked others is completed or canceled, the subscribers of each issue left with no open blocker get an Inbox notice in Priority that names what was closed (not when the blocker is in a private team they cannot see); email, push and Slack follow their status changes preference. No notice yet when an issue is marked as blocked or blocking, or when the relation is removed, which Linear also sends',
-        es: 'Cuando un issue que bloqueaba a otros se termina o se cancela, los suscriptos de cada issue que quedó sin bloqueos abiertos reciben un aviso en Priority del Inbox que nombra lo que se cerró (no si el bloqueante es de un team privado que no ven); el email, el push y Slack siguen su preferencia de cambios de estado. Todavía sin aviso cuando un issue se marca como bloqueado o bloqueante, ni cuando se quita la relación, que Linear también manda',
-        pt: 'Quando um issue que bloqueava outros é concluído ou cancelado, os seguidores de cada issue que ficou sem bloqueios abertos recebem um aviso em Priority do Inbox que diz o que foi fechado (não se o bloqueador é de um team privado que não veem); e-mail, push e Slack seguem a preferência de mudanças de status. Ainda sem aviso quando um issue é marcado como bloqueado ou bloqueador, nem quando a relação é removida, que o Linear também envia',
+        en: 'Subscribers of an issue get an Inbox notice in Priority when someone marks it as blocked by an open issue, and when it is left with no open blocker: the blocker was completed or canceled, or the relation was removed. The notice names the blocker (not when it is in a private team they cannot see); email, push and Slack follow their status changes preference. Relations that arrive through the Linear sync send no notice',
+        es: 'Los suscriptos de un issue reciben un aviso en Priority del Inbox cuando alguien lo marca como bloqueado por un issue abierto, y cuando queda sin bloqueos abiertos: el bloqueante se terminó o se canceló, o se quitó la relación. El aviso nombra al bloqueante (no si es de un team privado que no ven); el email, el push y Slack siguen su preferencia de cambios de estado. Las relaciones que llegan por la sincronización con Linear no mandan aviso',
+        pt: 'Os seguidores de um issue recebem um aviso em Priority do Inbox quando alguém o marca como bloqueado por um issue aberto, e quando ele fica sem bloqueios abertos: o bloqueador foi concluído ou cancelado, ou a relação foi removida. O aviso diz qual é o bloqueador (não se é de um team privado que não veem); e-mail, push e Slack seguem a preferência de mudanças de status. As relações que chegam pela sincronização com o Linear não enviam aviso',
       },
-      status: 'partial',
+      status: 'have',
       competitorHas: true,
     },
     {
