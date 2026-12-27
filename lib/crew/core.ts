@@ -796,7 +796,7 @@ export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: b
   const conn = await ownConnection(actor, row);
   // Desde un issue de Track: "Fixes <id>" para que la integración de GitHub de Track lo vincule y lo cierre al mergear.
   const issue = row.track_issue_id
-    ? ((await db().prepare('SELECT identifier FROM track_issues WHERE id = ?').get(row.track_issue_id)) as { identifier: string } | undefined)
+    ? ((await db().prepare('SELECT identifier FROM track_issues_live WHERE id = ?').get(row.track_issue_id)) as { identifier: string } | undefined)
     : undefined;
   const body = prBodyFor({ prompt: row.prompt, agent: row.agent, branch: row.branch, baseBranch: row.base_branch, closes: issue?.identifier, ghIssue: row.gh_issue == null ? null : Number(row.gh_issue), text: opts.body });
   if (row.pr_url) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createContact, listTimeline } from '@/lib/crm';
 import { getDb, type CrmEmailRow } from '@/lib/db';
-import { listEmailThreads, sendCrmEmail } from '@/lib/crm-email';
+import { cleanMessageId, listEmailThreads, listTicketEmailThreads, sendCrmEmail, threadHeaders, threadReplyInfo } from '@/lib/crm-email';
 import { parseStoredAttachments } from '@/lib/crm-email-attachments';
 import { deleteEmailDraft, getEmailDraft, saveEmailDraft } from '@/lib/crm-email-drafts';
 import { listScheduledEmails, processScheduledEmails, scheduleCrmEmail } from '@/lib/crm-email-scheduled';
@@ -175,5 +175,81 @@ describe('email desde un ticket: adjuntos, programado y borrador', () => {
     expect(entry).toBeTruthy();
     await restoreTrash(u.id, entry!.id);
     expect((await listRecordFiles(u.id, 'ticket', ticket.id)).map((f) => [f.id, f.filename])).toEqual([[file.id, 'keep.txt']]);
+  });
+});
+
+/** Un email que llegó (como lo deja la sincronización de Gmail u Outlook) en un hilo que ya existe. */
+async function inbound(ws: string, contactId: string, threadId: string, n: number, messageId: string, from: string): Promise<string> {
+  const id = crypto.randomUUID();
+  const at = new Date(Date.now() + n * 60_000).toISOString().slice(0, 19).replace('T', ' ');
+  await getDb()
+    .prepare(
+      `INSERT INTO crm_emails (id, user_id, contact_id, gmail_id, thread_id, source, direction, from_email, to_emails, subject, snippet, body_text, sent_at, created_at, message_id)
+       VALUES (?, ?, ?, ?, ?, 'gmail', 'in', ?, 'me@team.test', 'Re: Printer', 'Thanks', 'Thanks', ?, ?, ?)`,
+    )
+    .run(id, ws, contactId, `g-${id}`, threadId, from, at, at, messageId);
+  await getDb().prepare('INSERT OR IGNORE INTO crm_email_contacts (email_id, contact_id, user_id) VALUES (?, ?, ?)').run(id, contactId, ws);
+  return id;
+}
+
+describe('responder dentro del hilo desde un ticket', () => {
+  it('In-Reply-To y References salen solo de Message-ID bien formados', () => {
+    expect(cleanMessageId('<a@x.test>')).toBe('<a@x.test>');
+    expect(cleanMessageId('a@x.test')).toBe('<a@x.test>');
+    expect(cleanMessageId('<a@x.test>\r\nBcc: other@x.test')).toBe('');
+    expect(cleanMessageId('<a b@x.test>')).toBe('');
+    expect(cleanMessageId('')).toBe('');
+    expect(cleanMessageId('X-Evil:')).toBe('');
+    expect(threadHeaders(null, '<a@x.test>')).toEqual({ inReplyTo: '', references: '' });
+    expect(threadHeaders('<c@x.test>', '<a@x.test> <b@x.test>\r\nX-Evil: 1 <c@x.test> <a@x.test>')).toEqual({
+      inReplyTo: '<c@x.test>',
+      references: '<a@x.test> <b@x.test> <c@x.test>',
+    });
+    // Un hilo largo: el primero y los últimos, terminando en el que se responde.
+    const many = Array.from({ length: 40 }, (_, i) => `<m${i}@x.test>`);
+    const long = threadHeaders('<last@x.test>', many.join(' ')).references.split(' ');
+    expect(long).toHaveLength(20);
+    expect(long[0]).toBe('<m0@x.test>');
+    expect(long.slice(-2)).toEqual(['<m39@x.test>', '<last@x.test>']);
+  });
+
+  it('el timeline del ticket muestra el hilo con la respuesta del contacto, y la respuesta lleva los headers del hilo', async () => {
+    const u = await makeUser('tke-thread');
+    const ana = await createContact(u.id, { firstName: 'Ana', email: 'ana-tkt@client.test', ownerId: u.id });
+    const ticket = await createTicket(u.id, { name: 'Printer' });
+    const elsewhere = await createTicket(u.id, { name: 'Another' });
+    await addTicketContact(u.id, ticket.id, ana.id);
+    const mail = { recordType: 'ticket' as const, recordId: ticket.id, to: 'ana-tkt@client.test', subject: 'Printer', body: 'Is it on?', fromEmail: u.email, senderId: u.id, tracking: false };
+    const first = await sendCrmEmailAndSave(u.id, mail);
+    if (!first.ok || !first.email) throw new Error(first.error);
+    const threadId = first.email.thread_id;
+    await inbound(u.id, ana.id, threadId, 1, '<r1@client.test>', 'ana-tkt@client.test');
+    await inbound(u.id, ana.id, threadId, 2, '<r2@client.test>', 'ana-tkt@client.test');
+
+    const emailActivities = async (ticketId: string) => (await listTimeline(u.id, { ticketId })).filter((a) => a.type === 'email').map((a) => a.id);
+    const onTicket = await listTicketEmailThreads(u.id, await emailActivities(ticket.id), undefined, u.id);
+    expect(onTicket.threads.map((t) => [t.threadId, t.messages.map((m) => m.direction)])).toEqual([[threadId, ['out', 'in', 'in']]]);
+    // La actividad del email ya sale dentro del hilo.
+    expect(onTicket.activityIds).toEqual(await emailActivities(ticket.id));
+    expect(await listTicketEmailThreads(u.id, await emailActivities(elsewhere.id), undefined, u.id)).toEqual({ threads: [], activityIds: [] });
+    // Quien no ve al contacto ni mandó el email no ve el hilo; quien lo mandó, sí.
+    expect((await listTicketEmailThreads(u.id, await emailActivities(ticket.id), makeScope(['otra-persona']), 'otra-persona')).threads).toEqual([]);
+    expect((await listTicketEmailThreads(u.id, await emailActivities(ticket.id), makeScope([u.id]), u.id)).threads).toHaveLength(1);
+
+    // Lo mandado por el envío del sistema no tiene Message-ID: se responde al último que sí.
+    expect(await threadReplyInfo(u.id, threadId, undefined, u.id)).toMatchObject({ inReplyTo: '<r2@client.test>', references: '<r1@client.test> <r2@client.test>' });
+    const reply = await sendCrmEmailAndSave(u.id, { ...mail, subject: 'Re: Printer', body: 'Try again', threadId });
+    if (!reply.ok || !reply.email) throw new Error(reply.error);
+    expect(reply.email.thread_id).toBe(threadId);
+    expect(reply.email.in_reply_to).toBe('<r2@client.test>');
+    // La respuesta queda en el timeline del ticket, dentro del mismo hilo.
+    const after = await listTicketEmailThreads(u.id, await emailActivities(ticket.id), undefined, u.id);
+    expect(after.threads).toHaveLength(1);
+    expect(after.threads[0].messages).toHaveLength(4);
+    expect(after.activityIds).toHaveLength(2);
+    // Un hilo que no existe (o de otro workspace) no se responde.
+    const other = await makeUser('tke-thread2');
+    expect(await threadReplyInfo(other.id, threadId, undefined, other.id)).toBeNull();
+    expect((await sendCrmEmailAndSave(u.id, { ...mail, threadId: 'no-such-thread' })).error).toBe('not_found');
   });
 });

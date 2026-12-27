@@ -89,7 +89,7 @@ async function plansForIssues(userId: string, issueIds: string[]): Promise<Map<s
     const rows = (await db
       .prepare(
         `SELECT i.id AS issue_id, p.id AS plan_id, p.name AS plan_name
-           FROM track_issues i JOIN track_plans p ON p.id = i.plan_id
+           FROM track_issues_live i JOIN track_plans p ON p.id = i.plan_id
           WHERE i.id IN (${part.map(() => '?').join(', ')})
             AND ${memberSql('p')}`,
       )

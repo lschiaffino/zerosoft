@@ -2242,14 +2242,6 @@
     "download": "Descargar",
     "dismiss": "Ahora no"
   },
-  "appUpdate": {
-    "title": "Hay una versión nueva de zerosoft.",
-    "body": "Recargá para usarla. Antes guardá lo que estés escribiendo.",
-    "reload": "Recargar",
-    "dismiss": "Ahora no",
-    "news": "Novedades: {titles}.",
-    "seeNews": "Ver novedades"
-  },
   "requests": {
     "desc": "Lo que pediste, al asistente o como idea, y cómo viene. Te llega un email cuando sale algo que pediste.",
     "emptyTitle": "Todavía no hay pedidos",

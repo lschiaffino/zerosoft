@@ -162,6 +162,7 @@ export async function withLinesMentions<M extends { body: string; meta: Record<s
   const map = await mentionTargets({ app: 'lines', accountId: numberId }, items);
   if (!Object.keys(map).length) return;
   await nameByPhone(numberId, chatId, map).catch(() => null);
+  await markSelf(numberId, map).catch(() => null);
   for (const m of messages) {
     if (!m.body || !m.body.includes('@')) continue;
     const own = ownMentions(map, { body: m.body, mentions: m.meta?.mentions });
@@ -190,6 +191,14 @@ async function nameByPhone(numberId: string, chatId: string | undefined, map: Me
   const name = (row?.name ?? '').trim();
   if (!name || !row?.phone) return;
   for (const t of nameless()) if (t.phone === row.phone) t.name = name;
+}
+
+/** Las menciones a la línea misma llevan `self` (con ese teléfono o con un lid que la libreta une a él). */
+async function markSelf(numberId: string, map: MentionMap): Promise<void> {
+  const row = (await getDb().prepare('SELECT phone FROM groups_numbers WHERE id = ?').get(numberId)) as { phone?: string } | undefined;
+  const me = String(row?.phone ?? '').replace(/\D/g, '');
+  if (!/^\d{6,16}$/.test(me)) return;
+  for (const t of Object.values(map)) if (t.phone.replace(/\D/g, '') === me) t.self = true;
 }
 
 export interface LinesTextOptions {

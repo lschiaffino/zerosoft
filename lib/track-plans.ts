@@ -633,7 +633,7 @@ export async function listPlans(scope: WorkspaceScope, opts: ListPlansOptions = 
       .all(...ids) as Promise<Array<{ plan_id: string; id: string; name: string }>>,
     db
       .prepare(
-        `SELECT i.plan_id, s.category, i.estimate, i.plan_milestone_id FROM track_issues i
+        `SELECT i.plan_id, s.category, i.estimate, i.plan_milestone_id FROM track_issues_live i
          LEFT JOIN track_statuses s ON s.id = i.status_id
          WHERE i.plan_id IN ${inIds} AND i.triage = 0 AND i.archived_at IS NULL`,
       )
@@ -695,7 +695,7 @@ export async function getPlanSummary(id: string, scope: WorkspaceScope): Promise
 const ISSUE_SELECT = `SELECT i.id, i.identifier, i.title, i.project_id, p.name AS project_name, i.status_id,
     s.name AS status_name, s.color AS status_color, s.category AS status_category, i.priority, i.assignee_id,
     u.name AS assignee_name, i.estimate, i.plan_milestone_id, i.due_date, i.created_at, i.updated_at
-  FROM track_issues i
+  FROM track_issues_live i
   JOIN track_projects p ON p.id = i.project_id
   LEFT JOIN track_statuses s ON s.id = i.status_id
   LEFT JOIN users u ON u.id = i.assignee_id`;
@@ -745,7 +745,7 @@ export async function setPlanIssues(
   const vis = await currentVisibleSql('p');
   const rows = (await db
     .prepare(
-      `SELECT i.id, i.project_id FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+      `SELECT i.id, i.project_id FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
        WHERE ${s.where} AND ${vis.sql} AND i.id IN ${inClause(issueIds.length)}`,
     )
     .all(s.arg, ...vis.args, ...issueIds)) as Array<{ id: string; project_id: string }>;
@@ -801,7 +801,7 @@ export async function listPlanMilestones(planId: string): Promise<PlanMilestone[
   if (!ms.length) return [];
   const stats = (await db
     .prepare(
-      `SELECT i.plan_milestone_id, s.category, i.estimate FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id
+      `SELECT i.plan_milestone_id, s.category, i.estimate FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE i.plan_id = ? AND i.plan_milestone_id IS NOT NULL AND i.triage = 0 AND i.archived_at IS NULL`,
     )
     .all(planId)) as Array<{ plan_milestone_id: string; category: StatusCategory | null; estimate: number | null }>;

@@ -99,11 +99,60 @@ export function listEntityFor(entity: ConditionEntity): 'contacts' | 'companies'
   return entity === 'company' ? 'companies' : entity === 'deal' ? 'deals' : 'contacts';
 }
 
+// ---------- Actividad reciente ----------
+
+/**
+ * Campo de una condición de actividad (como los criterios de actividad de
+ * HubSpot: "tuvo una llamada en los últimos 30 días"). `value` es
+ * `<tipo>:<días>` (ACTIVITY_CRITERIA_TYPES, de 1 a MAX_ACTIVITY_DAYS);
+ * `equals` es "tuvo al menos una" y `not_equals` "no tuvo ninguna" en esa
+ * ventana. Cuenta la fecha de la actividad como "Última actividad" del
+ * registro: la de alta, y la de completada en las tareas.
+ */
+export const ACTIVITY_FIELD = '@activity';
+/** Lo que se pone en `changed` cuando se registra una actividad del registro. */
+export const ACTIVITY_CHANGED = ACTIVITY_FIELD;
+export const ACTIVITY_CRITERIA_TYPES = ['any', 'call', 'meeting', 'email', 'note', 'task'] as const;
+export type ActivityCriteriaType = (typeof ACTIVITY_CRITERIA_TYPES)[number];
+export const MAX_ACTIVITY_DAYS = 365;
+export const DEFAULT_ACTIVITY_VALUE = 'any:30';
+
+export function isActivityCondition(c: Pick<EnrollCondition, 'field'>): boolean {
+  return c.field.trim() === ACTIVITY_FIELD;
+}
+
+/** `<tipo>:<días>` → tipo y días, o null si no es válido. Puro. */
+export function parseActivityValue(raw: unknown): { type: ActivityCriteriaType; days: number } | null {
+  const m = /^([a-z]+):(\d{1,3})$/.exec(str(raw).trim());
+  if (!m || !(ACTIVITY_CRITERIA_TYPES as readonly string[]).includes(m[1])) return null;
+  const days = Number(m[2]);
+  if (!Number.isInteger(days) || days < 1 || days > MAX_ACTIVITY_DAYS) return null;
+  return { type: m[1] as ActivityCriteriaType, days };
+}
+
+export function activityValue(type: ActivityCriteriaType, days: number): string {
+  return `${type}:${days}`;
+}
+
+/** ¿Algún filtro mira la actividad de un registro de `entity`? Puro. */
+export function filtersWatchActivity(filters: readonly EnrollCondition[], entity: ConditionEntity): boolean {
+  return filters.some((f) => f.entity === entity && isActivityCondition(f));
+}
+
 export function parseCondition(v: unknown): EnrollCondition | null {
   if (!isObject(v)) return null;
   const entity = (CONDITION_ENTITIES as readonly string[]).includes(str(v.entity)) ? (str(v.entity) as ConditionEntity) : 'contact';
   const field = str(v.field).trim().slice(0, 100);
   if (!field) return null;
+  if (field === ACTIVITY_FIELD) {
+    // "Tuvo" o "no tuvo", siempre con un tipo y una ventana válidos.
+    const parsed = parseActivityValue(v.value);
+    if (!parsed) return null;
+    const out: EnrollCondition = { entity, field, op: str(v.op) === 'not_equals' ? 'not_equals' : 'equals', value: activityValue(parsed.type, parsed.days) };
+    const g = Number(v.group);
+    if (Number.isInteger(g) && g > 0 && g < MAX_FILTER_GROUPS) out.group = g;
+    return out;
+  }
   if (field === LIST_FIELD) {
     // Solo "es miembro" o "no es miembro", y siempre con una lista (los tickets no tienen listas).
     const listId = str(v.value).trim().slice(0, 100);
@@ -475,8 +524,11 @@ export function eventChangedFields(eventType: string, payload: Record<string, un
 export function criteriaChanged(filters: readonly EnrollCondition[], entity: ConditionEntity, changed: readonly string[]): boolean {
   if (!changed.length) return false;
   const set = new Set(changed);
-  // Una condición de lista cuenta cuando el registro entró o salió de una lista (LIST_CHANGED).
-  return filters.some((f) => f.entity === entity && set.has(isListCondition(f) ? LIST_CHANGED : fieldColumn(f.field)));
+  // Una condición de lista cuenta cuando el registro entró o salió de una lista (LIST_CHANGED);
+  // una de actividad, cuando se registró una actividad suya (ACTIVITY_CHANGED).
+  return filters.some(
+    (f) => f.entity === entity && set.has(isListCondition(f) ? LIST_CHANGED : isActivityCondition(f) ? ACTIVITY_CHANGED : fieldColumn(f.field)),
+  );
 }
 
 /**

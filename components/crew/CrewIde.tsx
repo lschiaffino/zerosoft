@@ -34,6 +34,7 @@ import CrewTerminal, { termKey, terminals } from './CrewTerminal';
 import IdePanes from './IdePanes';
 import { ChangesTab, PrTab } from './WorkspaceReview';
 import PreviewTab from './PreviewTab';
+import FilesTab from './FilesTab';
 import ChatTab from './ChatTab';
 import GhIssuePicker, { type GhIssuePick } from './GhIssuePicker';
 import { api, CrewDialog, useErrorText } from './ui';
@@ -705,6 +706,7 @@ function WorkspaceView({
       return <CrewTerminal wsId={ws.id} tabId={x.id} kind={x.kind} resume={x.resume} fake={fake} visible={shown && visible} onActivity={(tabId, a) => onActivity(tabId, a, x.kind)} onShortcut={onShortcut} />;
     if (x.kind === 'changes') return <ChangesTab ws={ws} visible={shown && visible} sendToAgent={sendToAgent} />;
     if (x.kind === 'preview') return <PreviewTab ws={ws} visible={shown && visible} />;
+    if (x.kind === 'files') return <FilesTab ws={ws} visible={shown && visible} />;
     if (x.kind === 'chat')
       return (
         <ChatTab

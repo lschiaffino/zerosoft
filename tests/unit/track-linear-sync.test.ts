@@ -777,7 +777,8 @@ describe('linear sync: de punta a punta contra el fake', () => {
   describe('borrados', () => {
     const trashed = (id: string) =>
       (fakeLinearGraphql(token, `query { issue(id: "${id}") { id trashed archivedAt } }`, {}).body as { data?: { issue: { trashed: boolean | null } } }).data?.issue.trashed ?? null;
-    const exists = async (id: string) => Boolean(await getDb().prepare('SELECT 1 FROM track_issues WHERE id = ?').get(id));
+    // Vivo en Track: un issue borrado queda 30 días en la papelera (lib/track-trash.ts) y no cuenta.
+    const exists = async (id: string) => Boolean(await getDb().prepare('SELECT 1 FROM track_issues_live WHERE id = ?').get(id));
     /** Re-firma un webhook como lo haría Linear (para simular un "remove" de archivar). */
     const resign = async (body: string) => {
       const conn = await getLinearConnection(ws);
@@ -792,7 +793,7 @@ describe('linear sync: de punta a punta contra el fake', () => {
       // El "remove" que manda Linear no recrea nada ni rebota.
       await deliverAll();
       expect(await getExternalId(ws, 'linear', 'issue_uuid', 'i-9')).toBeNull();
-      const again = (await getDb().prepare("SELECT COUNT(*) AS n FROM track_issues WHERE identifier = 'ENG-9' AND project_id = ?").get((await getIssue(await issueIdOf('i-1')))!.project_id)) as { n: number };
+      const again = (await getDb().prepare("SELECT COUNT(*) AS n FROM track_issues_live WHERE identifier = 'ENG-9' AND project_id = ?").get((await getIssue(await issueIdOf('i-1')))!.project_id)) as { n: number };
       expect(Number(again.n)).toBe(0);
       expect((await linearSyncView(ws, true)).log.some((e) => e.kind === 'issue.deleted' && e.direction === 'out')).toBe(true);
     });

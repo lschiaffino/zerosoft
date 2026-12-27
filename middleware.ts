@@ -3,6 +3,7 @@ import { getToken } from 'next-auth/jwt';
 import { NextRequest, NextResponse } from 'next/server';
 import { routing } from './i18n/routing';
 import { isAppHost } from './lib/hosts';
+import { looksLikePreviewHost } from './lib/crew/preview-host';
 import { surfaceForHost, surfaceRewritePath } from './lib/host-rewrite';
 import { requestLocale } from './lib/request-locale';
 import { API_PATH_HEADER, RETURN_PATH_HEADER } from './lib/return-path';
@@ -149,6 +150,9 @@ function docsSiteRewrite(req: NextRequest, site: { handle: string; locale: strin
 }
 
 export default async function middleware(incoming: NextRequest) {
+  // Host de la vista previa privada de Crew: nada de la app (ni locale, ni cookies, ni CSP); next.config.mjs lo
+  // reescribe entero al proxy (lib/crew/preview-proxy.ts).
+  if (looksLikePreviewHost(incoming.headers.get('host'))) return NextResponse.next();
   // APIs de las apps: solo el path en un header interno (siempre pisado), para
   // el acceso por app de un workspace ajeno (lib/session.ts).
   if (incoming.nextUrl.pathname.startsWith('/api/')) {

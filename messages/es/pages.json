@@ -4237,7 +4237,7 @@
     "trackIssuesUpdateTitle": "Editar un issue",
     "trackIssuesUpdateDesc": "Mandá solo lo que cambia. Cambiar status o asignado acepta un issue que está en triage.",
     "trackIssuesDeleteTitle": "Borrar un issue",
-    "trackIssuesDeleteDesc": "Borra el issue y sus sub-issues.",
+    "trackIssuesDeleteDesc": "Borra el issue y sus sub-issues. Quedan 30 días en Borrados hace poco de Track, donde se pueden restaurar.",
     "trackCommentsListTitle": "Listar comentarios",
     "trackCommentsListDesc": "Comentarios de un issue, los más viejos primero.",
     "trackCommentsCreateTitle": "Comentar",

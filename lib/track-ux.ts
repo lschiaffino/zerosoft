@@ -255,9 +255,9 @@ export async function projectSignature(projectId: string): Promise<string> {
 export async function projectLiveSignatures(projectId: string): Promise<{ sig: string; rel: string }> {
   const row = (await getDb()
     .prepare(
-      `SELECT COUNT(*) AS n, MAX(updated_at) AS u, (SELECT COUNT(*) FROM track_issues WHERE project_id = ? AND triage = 1) AS t,
+      `SELECT COUNT(*) AS n, MAX(updated_at) AS u, (SELECT COUNT(*) FROM track_issues_live WHERE project_id = ? AND triage = 1) AS t,
          (SELECT COUNT(*) || '/' || COALESCE(MAX(updated_at), '') FROM track_releases WHERE project_id = ?) AS r
-       FROM track_issues WHERE project_id = ?`,
+       FROM track_issues_live WHERE project_id = ?`,
     )
     .get(projectId, projectId, projectId)) as { n: number; u: string | null; t: number; r: string | null };
   // Los releases del team también: crear, renombrar o borrar uno pone al día listas (sus grupos) y selectores.
@@ -289,7 +289,7 @@ export async function workspaceLiveSignatures(teamId: string | null, ownerId: st
     .prepare(
       `SELECT COUNT(*) AS n, MAX(i.updated_at) AS u,
          (SELECT COUNT(*) || '/' || COALESCE(MAX(r.updated_at), '') FROM track_releases r JOIN track_projects rp ON rp.id = r.project_id WHERE ${releases.where}) AS r
-       FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+       FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
        WHERE ${issues.where}`,
     )
     .get(...releases.args, ...issues.args)) as { n: number; u: string | null; r: string | null };
@@ -319,9 +319,9 @@ export async function issueSignature(issueId: string): Promise<string> {
   const row = (await getDb()
     .prepare(
       `SELECT
-         (SELECT updated_at FROM track_issues WHERE id = ?) AS u,
+         (SELECT updated_at FROM track_issues_live WHERE id = ?) AS u,
          (SELECT COUNT(*) || '/' || COALESCE(MAX(ch.updated_at), '') || '/' || COALESCE(SUM(COALESCE(ch.sub_order, 0)), 0)
-            FROM track_issues ch WHERE ch.parent_id = ?${seen('ch.project_id')}) AS ch,
+            FROM track_issues_live ch WHERE ch.parent_id = ?${seen('ch.project_id')}) AS ch,
          (SELECT COUNT(*) || '/' || COALESCE(MAX(created_at), '') FROM track_issue_activities WHERE issue_id = ?) AS a,
          (SELECT COUNT(*) || '/' || COALESCE(MAX(COALESCE(updated_at, created_at)), '') || '/' || COALESCE(MAX(resolved_at), '') || '/' || COUNT(resolved_at)
             FROM track_issue_comments WHERE issue_id = ?) AS c,
@@ -329,7 +329,7 @@ export async function issueSignature(issueId: string): Promise<string> {
             FROM track_comment_reactions r JOIN track_issue_comments c ON c.id = r.comment_id WHERE c.issue_id = ?) AS r,
          (SELECT COUNT(*) FROM track_issue_attachments WHERE issue_id = ?) AS f,
          (SELECT COUNT(*) FROM track_issue_relations rl
-            JOIN track_issues ri ON ri.id = CASE WHEN rl.issue_id = ? THEN rl.related_issue_id ELSE rl.issue_id END
+            JOIN track_issues_live ri ON ri.id = CASE WHEN rl.issue_id = ? THEN rl.related_issue_id ELSE rl.issue_id END
             WHERE (rl.issue_id = ? OR rl.related_issue_id = ?)${seen('ri.project_id')}) AS rel`,
     )
     .get(issueId, issueId, ...vArgs, issueId, issueId, issueId, issueId, issueId, issueId, issueId, ...vArgs)) as Record<string, string | number | null>;
@@ -369,7 +369,7 @@ export async function resolveIssueRefs(
   const rows = (await getDb()
     .prepare(
       `SELECT i.id, i.identifier, i.title, st.name AS status_name, st.color AS status_color, st.category AS status_category
-       FROM track_issues i
+       FROM track_issues_live i
        JOIN track_projects p ON p.id = i.project_id
        LEFT JOIN track_statuses st ON st.id = i.status_id
        WHERE ${s.where} AND (i.identifier IN (${ph}) OR i.id IN (${ph}))`,
@@ -384,7 +384,7 @@ export async function resolveIssueRefs(
       .prepare(
         `SELECT i.id, i.identifier, i.title, st.name AS status_name, st.color AS status_color, st.category AS status_category
          FROM track_issue_activities a
-         JOIN track_issues i ON i.id = a.issue_id
+         JOIN track_issues_live i ON i.id = a.issue_id
          JOIN track_projects p ON p.id = i.project_id
          LEFT JOIN track_statuses st ON st.id = i.status_id
          WHERE ${s.where} AND a.type = 'cycle_change' AND a.meta LIKE ? ORDER BY a.created_at DESC LIMIT 1`,

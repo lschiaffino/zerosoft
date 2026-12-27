@@ -3872,7 +3872,7 @@ a.track-board-card-title:hover {
 .track-group-more:hover { color: var(--ink); }
 
 /* Con la barra de selección abajo, el toast de Deshacer sube para no taparla. */
-body:has(.track-bulk-bar) .track-undo-toasts { bottom: 72px; }
+html.track-bulk-open .track-undo-toasts { bottom: 72px; }
 /* Pestañas que no entran (390px): se desvanecen a la derecha para avisar que hay más. */
 @media (max-width: 640px) {
   .track-list-tabs .track-list-pagetabs { mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }

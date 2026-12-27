@@ -60,11 +60,13 @@ async function seed(tag: string) {
 describe('filtro por propiedades de asociados', () => {
   it('cada objeto ofrece las propiedades de los otros dos, y nada más', () => {
     const keys = (e: keyof typeof CRM_FILTER_FIELDS) => Object.keys(CRM_FILTER_FIELDS[e].fields).filter((k) => k.startsWith('assoc.'));
-    expect(keys('contacts').every((k) => /^assoc\.(company|deal|lead)\./.test(k))).toBe(true);
-    expect(keys('companies').every((k) => /^assoc\.(contact|deal|lead)\./.test(k))).toBe(true);
-    expect(keys('deals').every((k) => /^assoc\.(company|contact|lead)\./.test(k))).toBe(true);
-    // Más, por cada asociado, el vínculo para sus propiedades propias y su cantidad, y la etiqueta (salvo los leads).
-    expect(keys('contacts')).toHaveLength(ASSOC_FILTER_KEYS.company.length + ASSOC_FILTER_KEYS.deal.length + ASSOC_FILTER_KEYS.lead.length + 3 * 2 + 2);
+    expect(keys('contacts').every((k) => /^assoc\.(company|deal|lead|ticket)\./.test(k))).toBe(true);
+    expect(keys('companies').every((k) => /^assoc\.(contact|deal|lead|ticket)\./.test(k))).toBe(true);
+    expect(keys('deals').every((k) => /^assoc\.(company|contact|lead|ticket)\./.test(k))).toBe(true);
+    // Más, por cada asociado, el vínculo para sus propiedades propias y su cantidad, y la etiqueta (salvo leads y tickets).
+    expect(keys('contacts')).toHaveLength(
+      ASSOC_FILTER_KEYS.company.length + ASSOC_FILTER_KEYS.deal.length + ASSOC_FILTER_KEYS.lead.length + ASSOC_FILTER_KEYS.ticket.length + 4 * 2 + 2,
+    );
     // Una regla de un asociado que no existe para ese objeto no compila.
     const C = CRM_FILTER_FIELDS.contacts;
     expect(compileRule({ alias: C.alias, fields: C.fields }, { f: 'assoc.contact.name', o: 'contains', v: ['x'] })).toBeNull();
