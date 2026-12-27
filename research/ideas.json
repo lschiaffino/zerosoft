@@ -3657,7 +3657,9 @@
     "title": "Docs: Merge and split cells in simple tables",
     "description": "Notion added merging cells in simple tables in 2026 (https://www.notion.com/releases). Our tables in components/docs/DocsTableBlock.tsx store a plain string matrix (rows) with no span data, so a header spanning two columns is impossible. Teams use merged cells for grouped headers in pricing or schedule tables. First scope: select adjacent cells, merge them with colspan stored per cell, and keep the Notion sync and Markdown export falling back to the top-left text.\n\nPriority: medium. Effort: S. Compared with Notion.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-26-1136-docs-table-merge-cells"
   },
   {
     "title": "Docs: Reorder table rows and columns by dragging",
@@ -4551,7 +4553,7 @@
   },
   {
     "title": "Track: Notify subscribers when an issue is no longer blocked",
-    "description": "Linear lists changes to blocking relationships among the status change notifications a subscriber gets (https://linear.app/docs/notifications). Track showed the blocking relation on the issue but told nobody when the blocker was closed. First scope: when an issue that blocks others moves to a completed or canceled status, notify the subscribers of each blocked issue that has no other open blocker, in the Priority tab of the Inbox and through email, push and Slack under the status changes preference; never name a blocker from a private team to someone who cannot see it. Later: notify when an issue is marked as blocked or blocking, and when the relation is removed.",
+    "description": "Linear lists changes to blocking relationships among the status change notifications a subscriber gets (https://linear.app/docs/notifications). Track showed the blocking relation on the issue but told nobody when the blocker was closed. First scope: when an issue that blocks others moves to a completed or canceled status, notify the subscribers of each blocked issue that has no other open blocker, in the Priority tab of the Inbox and through email, push and Slack under the status changes preference; never name a blocker from a private team to someone who cannot see it. A second change added the notice when someone marks an issue as blocked by an open one, and when the blocking relation is removed.",
     "product": "track",
     "kind": "idea",
     "parity": "unblocked-notices",
