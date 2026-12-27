@@ -32,8 +32,14 @@ function fold(s: string): string {
   return s.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
 }
 
-/** Raíz simple: "precios" → "precio", "prices" → "price" (solo la s final). */
+/**
+ * Raíz simple: "precios" → "precio", "prices" → "price" (la s final), y los
+ * plurales en -iones / -ções / -sões / -iões ("devoluciones" → "devolucion",
+ * "devoluções" → "devolucao") para que caigan con su singular.
+ */
 function stem(word: string): string {
+  if (word.length > 6 && word.endsWith('iones')) return word.slice(0, -2);
+  if (word.length > 4 && /[csi]oes$/.test(word)) return `${word.slice(0, -3)}ao`;
   return word.length > 4 && word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word;
 }
 

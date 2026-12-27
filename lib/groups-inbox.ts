@@ -528,7 +528,7 @@ export function forwardMedia(url: string, msg: Pick<MessageRow, 'media_type' | '
 // Acciones en masa sobre chats
 // ======================================================================
 
-export const BULK_ACTIONS = ['close', 'reopen', 'read', 'unread', 'pin', 'unpin', 'assign', 'label_add', 'label_remove'] as const;
+export const BULK_ACTIONS = ['close', 'reopen', 'read', 'unread', 'pin', 'unpin', 'archive', 'unarchive', 'assign', 'label_add', 'label_remove'] as const;
 export type BulkAction = (typeof BULK_ACTIONS)[number];
 
 export async function bulkChats(
@@ -558,7 +558,11 @@ export async function bulkChats(
               ? { pinned: true }
               : action === 'unpin'
                 ? { pinned: false }
-                : { assignedTo: value || null };
+                : action === 'archive'
+                  ? { archived: true }
+                  : action === 'unarchive'
+                    ? { archived: false }
+                    : { assignedTo: value || null };
   const MAX_LABELS = 20;
   let updated = 0;
   let failed = 0;

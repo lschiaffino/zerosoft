@@ -3,7 +3,7 @@ import { fieldOptions, filterTypeFor } from '@/lib/crm-custom-fields';
 import { DEAL_TYPES } from '@/lib/crm-constants';
 import { COMPANY_TYPES } from '@/lib/crm-company-props';
 import { CRM_TICKET_PRIORITIES, CRM_TICKET_SOURCES, TICKET_STAGE_KINDS } from '@/lib/crm-tickets-shared';
-import { ASSOC_FILTER_KEYS, OWNER_ME, OWNER_UNASSIGNED, type AssocFilterKind, type FilterFieldShape, type FilterFieldType } from '@/lib/crm-filter-model';
+import { ASSOC_FILTER_KEYS, objectAssocKey, OWNER_ME, OWNER_UNASSIGNED, type AssocFilterKind, type FilterFieldShape, type FilterFieldType } from '@/lib/crm-filter-model';
 
 /**
  * Propiedades que ofrece el panel de filtros avanzados de cada listado
@@ -375,6 +375,61 @@ export function associatedFilterSets(t: T, kinds: AssocFilterKind[], o: AssocFil
   return kinds.flatMap((kind) =>
     associatedFilterFields(t, kind, source[kind](), o.labels?.[kind], { customDefs: o.customDefs?.[kind], owners: o.owners }),
   );
+}
+
+/** Un objeto propio del workspace, con los textos ya traducidos con su nombre (el panel no sabe interpolar). */
+export interface ObjectAssocSource {
+  id: string;
+  /** "Vehículo asociado": va adelante de cada propiedad. */
+  prefix: string;
+  /** "Propiedades de vehículos asociados": el grupo del panel. */
+  group: string;
+  /** "Cantidad de vehículos asociados". */
+  countLabel: string;
+  /** Label de la propiedad primaria del objeto (vacío = el genérico "Nombre"). */
+  primaryLabel: string;
+  customDefs: CrmCustomFieldRow[];
+}
+
+/** Los textos de cada objeto propio para el panel, traducidos con su nombre (`tv` = el `t` de next-intl con valores). */
+export function objectAssocSources(
+  objects: Array<{ id: string; singular: string; plural: string; primaryLabel: string; customDefs: CrmCustomFieldRow[] }>,
+  tv: (key: string, values: Record<string, string>) => string,
+): ObjectAssocSource[] {
+  return objects.map((o) => {
+    const values = { name: o.singular, plural: o.plural };
+    return {
+      id: o.id,
+      prefix: tv('filters.assocObject', values),
+      group: tv('filters.groupAssocObject', values),
+      countLabel: tv('filters.assocCountObject', values),
+      primaryLabel: o.primaryLabel,
+      customDefs: o.customDefs,
+    };
+  });
+}
+
+/**
+ * Las propiedades de los registros de objetos propios asociados
+ * (`assoc.obj:<id>.<prop>`, lib/crm-filter-model.ts OBJECT_ASSOC_KEYS): nombre,
+ * owner, creación, actualización, las propiedades propias que quien mira ve y
+ * la cantidad, un grupo por objeto.
+ */
+export function objectAssocFilterFields(t: T, objects: ObjectAssocSource[], owners: AdvFilterOption[]): AdvFilterField[] {
+  return objects.flatMap((o): AdvFilterField[] => {
+    const { group, prefix } = o;
+    const props: AdvFilterField[] = [
+      { key: 'name', label: o.primaryLabel || t('filters.field.name'), type: 'text', group },
+      { key: 'owner', label: t('filters.field.owner'), type: 'select', group, options: ownerOptions(t, owners) },
+      { key: 'created', label: t('filters.field.created'), type: 'date', group },
+      { key: 'updated', label: t('filters.field.updated'), type: 'date', group },
+      ...customFilterFields(o.customDefs, owners, group),
+    ];
+    return [
+      ...props.map((f) => ({ ...f, key: objectAssocKey(o.id, f.key), label: `${prefix}: ${f.label}` })),
+      { key: objectAssocKey(o.id, 'count'), label: o.countLabel, type: 'number', group, ops: COUNT_OPS },
+    ];
+  });
 }
 
 /** key → tipo y operadores, para validar el filtro de la URL contra lo que el panel ofrece. */

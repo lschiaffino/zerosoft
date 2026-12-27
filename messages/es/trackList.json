@@ -20,5 +20,8 @@
     "fuzzy": "Ningún issue tiene “{query}” tal cual. Estos coinciden con un error de tipeo por palabra.",
     "recent": "Vistos hace poco",
     "recentClear": "Borrar"
+  },
+  "filterOnly": {
+    "hint": "{alt}-clic: solo este"
   }
 }

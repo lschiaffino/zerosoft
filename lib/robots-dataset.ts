@@ -53,6 +53,40 @@ export function rowsOf(value: unknown): Array<Record<string, unknown>> {
   return out;
 }
 
+/** Tope de robot_rows.data por fila. */
+const MAX_ROW_CHARS = 20_000;
+
+/**
+ * Fila como JSON de hasta MAX_ROW_CHARS caracteres, siempre válido: si no
+ * entra, recorta los valores largos (y, si aun así no entra, se queda con las
+ * primeras columnas). Cortar el JSON en sí lo dejaba ilegible y rompía la
+ * corrida siguiente.
+ */
+export function rowData(row: Record<string, unknown>): string {
+  const full = JSON.stringify(row);
+  if (full.length <= MAX_ROW_CHARS) return full;
+  const clip = (v: unknown, cap: number): unknown => {
+    if (typeof v === 'string') return v.length > cap ? `${v.slice(0, cap)}…` : v;
+    if (v === null || typeof v !== 'object') return v;
+    const s = JSON.stringify(v);
+    return s.length > cap ? `${s.slice(0, cap)}…` : v;
+  };
+  for (const cap of [4000, 1000, 250, 60]) {
+    const s = JSON.stringify(Object.fromEntries(Object.entries(row).map(([k, v]) => [k, clip(v, cap)])));
+    if (s.length <= MAX_ROW_CHARS) return s;
+  }
+  const out: Record<string, unknown> = {};
+  let size = 2; // {}
+  for (const [k, v] of Object.entries(row)) {
+    const val = clip(v, 60);
+    const add = JSON.stringify(k).length + 1 + (JSON.stringify(val) ?? 'null').length + (size > 2 ? 1 : 0);
+    if (size + add > MAX_ROW_CHARS) break;
+    out[k] = val;
+    size += add;
+  }
+  return JSON.stringify(out);
+}
+
 /** Clave estable de una fila: las columnas clave (si todas tienen valor) o la fila entera. */
 export function rowKey(row: Record<string, unknown>, keyFields: readonly string[]): string {
   const keyed = keyFields.length ? keyFields.map((k) => row[k]) : null;
@@ -89,7 +123,7 @@ export async function mergeDataset(opts: {
     const key = rowKey(row, opts.keyFields);
     if (seen.has(key)) continue;
     seen.add(key);
-    const data = JSON.stringify(row).slice(0, 20_000);
+    const data = rowData(row);
     const prev = byKey.get(key);
     if (!prev) {
       if (count >= MAX_DATASET_ROWS) {
@@ -109,7 +143,14 @@ export async function mergeDataset(opts: {
       result.fresh.push(row);
       continue;
     }
-    const changed = stableJson(JSON.parse(prev.data)) !== stableJson(JSON.parse(data));
+    // Una fila guardada ilegible (cortada antes de rowData) se reemplaza sin
+    // contarla como cambiada: ya salió a los envíos cuando entró.
+    let changed = false;
+    try {
+      changed = stableJson(JSON.parse(prev.data)) !== stableJson(JSON.parse(data));
+    } catch {
+      // ilegible: el UPDATE de abajo la deja bien
+    }
     await db
       .prepare(
         `UPDATE robot_rows SET data = ?, status = 'active', last_run_id = ?, last_seen_at = ?, removed_at = NULL,

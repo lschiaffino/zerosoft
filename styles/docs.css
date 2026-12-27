@@ -1032,6 +1032,11 @@
 /* Mientras se arrastra: lo que se lleva queda marcado y una línea muestra dónde va a caer. */
 .docs-table td.is-moving,
 .docs-table th.is-moving { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+/* Rango elegido con Shift+clic para combinar: un velo y un borde de tinta, sin tapar el color de la celda. */
+.docs-table td.is-in-range,
+.docs-table th.is-in-range { box-shadow: inset 0 0 0 2px var(--ink); }
+.docs-table td.is-in-range .docs-table-cell,
+.docs-table th.is-in-range .docs-table-cell { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .docs-table .drop-above { box-shadow: inset 0 2px 0 var(--ink); }
 .docs-table .drop-below { box-shadow: inset 0 -2px 0 var(--ink); }
 .docs-table .drop-left { box-shadow: inset 2px 0 0 var(--ink); }
