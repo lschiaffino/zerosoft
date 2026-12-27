@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { recordWriteAccess, sessionViewer } from '@/lib/crm-record-access';
+import { lockFields } from '@/lib/crm-record-access-shared';
 import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import RelatedTickets from '@/components/crm/RelatedTickets';
 import { getUserTimeZone } from '@/lib/user-tz';
@@ -32,12 +34,14 @@ import {
   setDealContactLabel,
   setDealCompanyLabel,
 } from '@/components/crm/associationActions';
-import { assocLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocLabelOptions, assocLabelsOf, listAssociationLabels } from '@/lib/crm-assoc-labels';
 import DealStagePanel from '@/components/crm/DealStagePanel';
-import { editRuleOf, pipelineRulesOf } from '@/lib/crm-pipeline-rules';
+import { editRuleForViewer, editRuleOf, pipelineRulesOf } from '@/lib/crm-pipeline-rules';
+import { editorTeams } from '@/lib/crm-object-rules';
 import LineItemsPanel from '@/components/crm/LineItemsPanel';
 import DealQuotesPanel from '@/components/crm/DealQuotesPanel';
-import { listLineItems, listProducts, listQuotes } from '@/lib/crm-products';
+import { listLineItems, listProducts, listQuotes, productPriceIn } from '@/lib/crm-products';
+import { listProductFolders } from '@/lib/crm-product-folders';
 import BookMeetingMenu from '@/components/crm/BookMeetingMenu';
 import PlaybookLauncher from '@/components/crm/PlaybookLauncher';
 import { listEventTypes } from '@/lib/calendar';
@@ -99,6 +103,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
 
   const rawDetail = await getDeal(user.id, id);
   if (!rawDetail || !canSeeDeal(scope, rawDetail.deal, user.id)) notFound();
+  // Lo ve; editar y borrar dependen de CRM › Ajustes › Acceso (sin permiso: propiedades de solo lectura y sin "Borrar").
+  const writeAccess = await recordWriteAccess(sessionViewer(user), 'deal', id);
   const detail = await maskDetailRefs(user.id, 'deal', scopeDealDetail(rawDetail, scope), scope);
   const { deal, pipeline, contacts, company, companies: dealCompanies } = detail;
   const base = `/app/crm/deals/${deal.id}`;
@@ -304,28 +310,40 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
                 },
               ]
             : []),
-          {
-            key: 'delete',
-            label: t('record.more.deleteDeal'),
-            title: t('deals.detail.deleteTitle'),
-            tone: 'danger',
-            content: (
-              <DangerDelete
-                bare
-                endpoint={`/api/crm/deals/${deal.id}`}
-                confirmToken={deal.name}
-                redirectTo="/app/crm/deals"
-                title={t('deals.detail.deleteTitle')}
-                desc={t('deals.detail.deleteDesc')}
-                buttonLabel={t('deals.detail.deleteButton')}
-                confirmLabel={t('record.confirmType', { token: deal.name })}
-                errorLabel={t('errors.generic')}
-              />
-            ),
-          },
+          ...(writeAccess.delete
+            ? [
+              {
+                key: 'delete',
+                label: t('record.more.deleteDeal'),
+                title: t('deals.detail.deleteTitle'),
+                tone: 'danger' as const,
+                content: (
+                  <DangerDelete
+                    bare
+                    endpoint={`/api/crm/deals/${deal.id}`}
+                    confirmToken={deal.name}
+                    redirectTo="/app/crm/deals"
+                    title={t('deals.detail.deleteTitle')}
+                    desc={t('deals.detail.deleteDesc')}
+                    buttonLabel={t('deals.detail.deleteButton')}
+                    confirmLabel={t('record.confirmType', { token: deal.name })}
+                    errorLabel={t('errors.generic')}
+                  />
+                ),
+              },
+              ]
+            : []),
         ]}
       />
     </>
+  );
+
+  // "Quién edita en estas etapas", resuelta para quien mira (sus equipos de venta incluidos).
+  const rawEditRule = isWorkspaceAdmin(user) ? null : editRuleOf(pipeline);
+  const viewerEditRule = editRuleForViewer(
+    rawEditRule,
+    realUserId(user),
+    rawEditRule ? await editorTeams(user.id, rawEditRule, realUserId(user)) : [],
   );
 
   // Etapa del deal: arriba de las pestañas, a la vista en todas.
@@ -336,8 +354,9 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
         stages={stages.map((s) => ({ id: s.id, name: s.name, is_won: s.is_won, is_lost: s.is_lost }))}
         currentStageId={deal.stage_id}
         rules={isWorkspaceAdmin(user) ? null : pipelineRulesOf(pipeline)}
-        editRule={isWorkspaceAdmin(user) ? null : editRuleOf(pipeline)}
+        editRule={viewerEditRule}
         me={realUserId(user)}
+        readOnly={!writeAccess.edit}
       />
       {approvalItem && <ApprovalBanner approval={approvalItem} me={realUserId(user)} />}
       {(deal.closed_at || deal.lost_reason) && (
@@ -389,7 +408,11 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     listRecordFiles(user.id, 'deal', deal.id),
     fieldAccessFor(sessionFieldViewer(user), 'deals'),
     listLineItems(user.id, id),
-    listProducts(user.id, { active: true, pageSize: 200 }),
+    // Con la carpeta de cada producto: el selector de line items los agrupa por carpeta.
+    Promise.all([listProducts(user.id, { active: true, pageSize: 200 }), listProductFolders(user.id)]).then(([p, folders]) => {
+      const names = new Map(folders.map((f) => [f.id, f.name]));
+      return { ...p, rows: p.rows.map((r) => ({ ...r, folder_name: (r.folder_id && names.get(r.folder_id)) || null })) };
+    }),
     listQuotes(user.id, { dealId: id, pageSize: 50 }),
     getDb()
       .prepare(
@@ -434,7 +457,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     timeZone: await getUserTimeZone(),
     calculated: t('calcProps.readOnlyNote'),
   });
-  const fields: PropField[] = [
+  const fields: PropField[] = lockFields(writeAccess.edit, t('recordAccess.readOnlyNote'), [
     { key: 'name', label: t('deals.form.name'), type: 'text', value: deal.name },
     {
       key: 'amount',
@@ -491,7 +514,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     // Record ID (como HubSpot): solo lectura; sirve para actualizar el registro desde un CSV.
     { key: 'recordId', label: t('recordId.label'), type: 'text', value: deal.id, readOnly: true },
     ...customFields,
-  ];
+  ]);
   // "Acerca de" muestra lo que eligió el admin, en su orden; lo de fábrica que sale de ahí queda en
   // "Otras propiedades" y cada sección pierde lo que ya está en "Acerca de".
   const restSections: Array<PropSection & { id: string }> = [
@@ -578,21 +601,27 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
             quantity: i.quantity,
             unit_price: i.unit_price,
             discount_pct: i.discount_pct,
+            discount_amount: i.discount_amount ?? 0,
+            term_months: i.term_months ?? null,
             tax_pct: i.tax_pct,
+            unit_cost: i.unit_cost,
             recurring: i.recurring,
             net: i.net,
             total: i.total,
             updated_at: i.updated_at,
           }))}
           totals={lineSummary?.totals ?? { subtotal: 0, discount: 0, net: 0, tax: 0, total: 0 }}
+          margin={lineSummary?.margin ?? null}
           amountOverride={!!deal.amount_override}
           dealAmount={deal.amount}
           products={activeProducts.rows.map((p) => ({
             id: p.id,
             name: p.name,
-            price: p.price,
-            currency: p.currency,
+            // Con precio cargado en la moneda del deal, el selector muestra ese (el que va a usar la línea).
+            price: productPriceIn(p, deal.currency) ?? p.price,
+            currency: productPriceIn(p, deal.currency) === null ? p.currency : deal.currency,
             recurring: p.recurring,
+            folder: p.folder_name,
           }))}
         />
       </section>
@@ -669,6 +698,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
         recordId={deal.id}
         items={timeline}
         hasMore={timelinePage.hasMore}
+        paging={{ nextOffset: timelinePage.nextOffset, nextEmailOffset: timelinePage.nextEmailOffset, totals: timelinePage.totals }}
         currentPersonId={user.actingUser?.id ?? user.id}
         changeLabels={{ fields: historyFields, values: historyValues }}
         emptyLabel={t('deals.detail.emptyTimeline')}
@@ -683,6 +713,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
             name: x.name,
             subject: x.subject,
             body: x.body,
+            bodyFormat: x.body_format === 'md' ? ('md' as const) : ('text' as const),
           })),
           aiEnabled: aiEnabled(),
           trackingDefault: emailSettings.trackingEnabled,
@@ -723,7 +754,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
             name: contactName(c),
             href: `/app/crm/contacts/${c.id}`,
             meta: c.email || undefined,
-            label: c.assoc_label,
+            labels: assocLabelsOf(c.assoc_label, c.assoc_labels),
           }))}
           onSetLabel={contactLabelOptions.length ? setDealContactLabel.bind(null, deal.id) : undefined}
           labelOptions={contactLabelOptions.length ? contactLabelOptions : undefined}
@@ -753,7 +784,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
             href: `/app/crm/companies/${c.id}`,
             meta: c.domain || undefined,
             primary: !!c.is_primary,
-            label: c.assoc_label,
+            labels: assocLabelsOf(c.assoc_label, c.assoc_labels),
           }))}
           onSetLabel={companyLabelOptions.length ? setDealCompanyLabel.bind(null, deal.id) : undefined}
           labelOptions={companyLabelOptions.length ? companyLabelOptions : undefined}
@@ -812,6 +843,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
   const ownCards = customCardNodes(recordLayout, {
     prefix: 'deal',
     endpoint: `/api/crm/deals/${deal.id}`,
+    record: { entity: 'deals', id: deal.id },
     fieldByKey,
     custom,
     conditions,

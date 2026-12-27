@@ -33,6 +33,7 @@ export default async function TemplatesPage(props: { params: Promise<{ locale: s
           name: x.name,
           subject: x.subject,
           body: x.body,
+          bodyFormat: x.body_format === 'md' ? ('md' as const) : ('text' as const),
           updated: formatDate(x.updated_at, locale),
           canManage: canManageOwned(actor, x.created_by),
         }))}

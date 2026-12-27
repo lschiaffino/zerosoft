@@ -14,6 +14,7 @@ import { clearLeadCompany, clearLeadContact, setLeadCompany, setLeadContact } fr
 import PhoneTouch from './PhoneTouch';
 import LeadActions from './LeadActions';
 import PropertiesPanel, { type PropField } from './PropertiesPanel';
+import { FULL_ACCESS, lockFields, type RecordWriteAccess } from '@/lib/crm-record-access-shared';
 import ContactEmailsControl from './ContactEmailsControl';
 import DealStagePanel, { type StageOption } from './DealStagePanel';
 import { customFieldSections, customPropFields, sectionsWithVisibleFields } from './customPropFields';
@@ -494,6 +495,9 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
 
   const customFields = customPropFields(defs, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners: ownerOptions, calculated: t('calcProps.readOnlyNote') });
 
+  // Lo que puede hacer con el registro (GET del registro): sin permiso de edición, todo de solo lectura.
+  const writeAccess = (payload as { access?: RecordWriteAccess } | null)?.access ?? FULL_ACCESS;
+
   function standardFields(): PropField[] {
     if (!payload) return [];
     if (type === 'contact') {
@@ -824,7 +828,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
       p.pipeline?.name ? `${t('deals.form.stage')} · ${p.pipeline.name}` : t('deals.form.stage'),
       undefined,
       <div className="preview-stage">
-        <DealStagePanel key={p.deal.stage_id} variant="select" dealId={p.deal.id} stages={stages} currentStageId={p.deal.stage_id} onMoved={reload} />
+        <DealStagePanel key={p.deal.stage_id} variant="select" dealId={p.deal.id} stages={stages} currentStageId={p.deal.stage_id} onMoved={reload} readOnly={!writeAccess.edit} />
       </div>,
     );
   }
@@ -1023,7 +1027,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
     if (!payload) return null;
     // Propias del objeto más las personalizadas configuradas acá (las demás van en su tarjeta: ninguna se repite).
     const configured = new Set(layout.properties);
-    const fields = [...standardFields(), ...customFields.filter((f) => configured.has(f.key))];
+    const fields = lockFields(writeAccess.edit, t('recordAccess.readOnlyNote'), [...standardFields(), ...customFields.filter((f) => configured.has(f.key))]);
     // Lo configurado en Ajustes, en ese orden; "Ver todas" abre el resto. Sin nada configurado
     // (o todo oculto para quien mira), lo de por defecto.
     let keys = layout.properties.filter((k) => fields.some((f) => f.key === k));
@@ -1046,7 +1050,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
   function renderCustom() {
     // Propiedades personalizadas agrupadas, sin las que ya están a la vista en "Acerca de".
     const inAbout = new Set(layout.properties.filter((k) => customLayoutName(k)));
-    const rest = customFields.filter((f) => !inAbout.has(f.key));
+    const rest = lockFields(writeAccess.edit, t('recordAccess.readOnlyNote'), customFields.filter((f) => !inAbout.has(f.key)));
     const restDefs = defs.filter((d) => !inAbout.has(`custom.${d.name}`));
     // Sin los grupos cuyas propiedades son todas dependientes ocultas por una regla condicional.
     const customSections = sectionsWithVisibleFields(customFieldSections(restDefs, rest, t('preview.customProps')), conditions, custom);

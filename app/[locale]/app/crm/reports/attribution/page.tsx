@@ -4,9 +4,9 @@ import { sessionScope } from '@/lib/crm-visibility';
 import { reportRange, type ReportRangeLabel } from '@/lib/crm-reports';
 import {
   ATTRIBUTION_DIMENSIONS,
-  ATTRIBUTION_MODELS,
   ATTRIBUTION_TYPES,
   attributionReport,
+  modelsFor,
   type AttributionDimension,
   type AttributionModel,
   type AttributionType,
@@ -34,7 +34,8 @@ export default async function CrmAttributionPage(props: {
   const scope = await sessionScope(user);
 
   const type = pick<AttributionType>(sp.type, ATTRIBUTION_TYPES, 'contact');
-  const model = pick<AttributionModel>(sp.model, ATTRIBUTION_MODELS, 'linear');
+  // Un modelo que este reporte no tiene (en W en contactos, por ejemplo) vuelve al lineal.
+  const model = pick<AttributionModel>(sp.model, modelsFor(type), 'linear');
   const dimension = pick<AttributionDimension>(sp.by, ATTRIBUTION_DIMENSIONS, 'channel');
   const rangeLabel = pick<ReportRangeLabel>(sp.range, RANGE_LABELS, '90d');
   const range = reportRange(rangeLabel);

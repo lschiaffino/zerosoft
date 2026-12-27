@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
+import type { StageKind } from '@/lib/crm-deal-close';
 import CreateFormFields, { missingFromResponse, useCreateForm, useMissingMessage, type CreateFormOption } from './CreateFormFields';
 import { createFormBody } from './formPayload';
 import { configuredFields, missingRequired } from '@/lib/crm-create-form-shared';
@@ -23,6 +24,8 @@ interface DealFormProps {
   stageId: string;
   /** Si viene, el deal se crea ya vinculado a este contacto (sin selector). */
   fixedContactId?: string;
+  /** Tipo de la etapa: propone la fecha de cierre (fin de mes si es abierta, hoy si es ganada o perdida). */
+  stageKind?: StageKind;
   onDone: () => void;
   onCancel: () => void;
 }
@@ -32,7 +35,7 @@ interface DealFormProps {
  * contacto (etapa preseleccionada): el nombre y las propiedades del
  * formulario de alta del workspace (Ajustes › Datos).
  */
-export default function DealForm({ pipelineId, stageId, fixedContactId, onDone, onCancel }: DealFormProps) {
+export default function DealForm({ pipelineId, stageId, fixedContactId, stageKind = 'open', onDone, onCancel }: DealFormProps) {
   const t = useTranslations('crm');
   const form = useCreateForm('deals');
   const missingMessage = useMissingMessage('deals');
@@ -122,7 +125,7 @@ export default function DealForm({ pipelineId, stageId, fixedContactId, onDone, 
           fields={configured}
           variant="full"
           idPrefix={`kb-${stageId}`}
-          ctx={{ contacts, people: form.people, me: form.me, baseCurrency: form.baseCurrency }}
+          ctx={{ contacts, people: form.people, me: form.me, baseCurrency: form.baseCurrency, dealStageKind: stageKind }}
         />
       )}
       {error && (

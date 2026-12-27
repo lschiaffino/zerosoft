@@ -312,6 +312,7 @@
     },
     "note": "Nota interna",
     "notePlaceholder": "Deixe uma nota para o time",
+    "mentionLabel": "Mencionar alguém do time na nota",
     "addNote": "Adicionar nota",
     "sendEmail": "Escrever ao candidato",
     "repliesOff": "As respostas por email não voltam para a linha do tempo até configurar um domínio de recebimento (CHAT_INBOUND_DOMAIN).",

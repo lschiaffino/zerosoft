@@ -19,7 +19,7 @@ import type { TeamRole } from './teams';
 import { getDb } from './db';
 import { aiKnowledgeFilterSql } from './docs-access';
 import type { AgentConversationRow, AgentMessageRow, AgentRow, AgentToolCallRow, AgentChannel } from './db';
-import { recordAiUsage } from './ai';
+import { AiError, recordAiUsage } from './ai';
 import { rateLimit } from './rate-limit';
 import { safeFetch, UnsafeUrlError } from './safe-fetch';
 import { open as openSecret, seal } from './secret-box';
@@ -1858,6 +1858,35 @@ async function publicModelFailureHandoff(
   return { status: 'handoff', text, handoff: true, runId, toolCalls: [], steps: 0 };
 }
 
+/**
+ * Falla del modelo en la página pública sin derivación: el visitante ve
+ * "probá más tarde" y el detalle no le llega. Avisa al dueño una vez (hasta que
+ * lo lea) con la causa y cómo resolverla, para que no se entere por un cliente.
+ */
+async function notifyPublicModelFailure(agent: AgentRow, conversation: AgentConversationRow, err: unknown): Promise<void> {
+  const { aiProviderErrorCode } = await import('./agents-http');
+  const code = err instanceof AiError ? err.code : aiProviderErrorCode(err);
+  const body =
+    code === 'ai_no_credits'
+      ? 'agentPublicFailedCredits'
+      : code === 'ai_auth'
+        ? 'agentPublicFailedAuth'
+        : code === 'quota_exceeded'
+          ? 'agentPublicFailedQuota'
+          : 'agentPublicFailedOther';
+  const { createNotificationUnlessUnread } = await import('./notifications');
+  await createNotificationUnlessUnread({
+    userId: agent.user_id,
+    type: 'chat_message',
+    title: localized('agentPublicFailed', { agent: agent.name }),
+    body: localized(body),
+    href: `/app/agents/${agent.id}?tab=conversations&c=${conversation.id}`,
+    sourceType: 'agent_public_failure',
+    sourceId: agent.id,
+    meta: { agentId: agent.id, code: code ?? 'generic' },
+  }).catch(() => {});
+}
+
 export interface SendAgentMessageOptions {
   agent: AgentRow;
   channel: Exclude<AgentChannel, 'chat'>;
@@ -2028,7 +2057,10 @@ export async function sendAgentMessage(opts: SendAgentMessageOptions): Promise<S
     // (créditos, credenciales, cuota). Si el agente deriva, pasa a una persona.
     if (channel !== 'public' || (err as Error)?.name === 'AbortError' || opts.abortSignal?.aborted) throw err;
     const fallback = await publicModelFailureHandoff(agent, conversation, text, err, opts.onEvent);
-    if (!fallback) throw err;
+    if (!fallback) {
+      await notifyPublicModelFailure(agent, conversation, err);
+      throw err;
+    }
     result = fallback;
   }
   const reply = result.text ? await addMessage(conversation.id, 'assistant', result.text, result.runId, null, result.ui ?? null) : null;

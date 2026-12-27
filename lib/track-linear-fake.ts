@@ -281,6 +281,11 @@ export function linearFakeWorkspace(token: string, now = Date.now()): Record<str
     teams: [eng, des],
     issueLabels: [bug, feature, perf],
     projects,
+    // Dependencias entre projects: el milestone Beta de Mobile bloquea a Billing, y otra entre los mismos dos con los projects enteros (en Track queda una sola, la primera, anclada a Beta).
+    projectRelations: [
+      { id: 'prel-1', type: 'dependency', anchorType: 'milestone', relatedAnchorType: 'start', createdAt: day(-8, base), project: { id: 'p-mobile' }, relatedProject: { id: 'p-billing' }, projectMilestone: { id: 'pm-beta' }, relatedProjectMilestone: null },
+      { id: 'prel-2', type: 'dependency', anchorType: 'end', relatedAnchorType: 'start', createdAt: day(-7, base), project: { id: 'p-mobile' }, relatedProject: { id: 'p-billing' }, projectMilestone: null, relatedProjectMilestone: null },
+    ],
     cycles,
     issues,
     comments,
@@ -305,6 +310,112 @@ export function linearFakeWorkspace(token: string, now = Date.now()): Record<str
         updatedAt: day(-6, base),
         initiative: { id: 'in-launch' },
       },
+    ],
+    // Vistas guardadas (custom views): de un team y del workspace, personales y compartidas, y una de projects (no se importa).
+    customViews: [
+      {
+        id: 'cv-bugs',
+        name: 'Open bugs',
+        modelName: 'Issue',
+        shared: true,
+        team: teamRef(eng),
+        owner: users.ana,
+        updatedAt: v2 ? day(0, base) : day(-4, base),
+        filterData: { and: [{ labels: { some: { id: { in: ['l-bug'] } } } }, { state: { type: { nin: ['completed', 'canceled'] } } }] },
+        viewPreferencesValues: { layout: 'board', issueGrouping: 'workflowState', issueSubGrouping: null, viewOrdering: 'priority', showSubIssues: true, showCompletedIssues: 'all' },
+      },
+      {
+        id: 'cv-mine',
+        name: 'My next two weeks',
+        modelName: 'Issue',
+        shared: false,
+        team: null,
+        owner: users.ana,
+        updatedAt: day(-3, base),
+        filterData: { assignee: { isMe: { eq: true } }, state: { type: { in: ['unstarted', 'started'] } }, dueDate: { lt: 'P2W' } },
+        viewPreferencesValues: { layout: 'list', issueGrouping: 'project', issueSubGrouping: null, viewOrdering: 'dueDate', showSubIssues: false, showCompletedIssues: 'none' },
+      },
+      {
+        id: 'cv-hot',
+        name: 'Urgent or mobile',
+        modelName: 'Issue',
+        shared: true,
+        team: null,
+        owner: users.bo,
+        updatedAt: day(-2, base),
+        filterData: { or: [{ priority: { eq: 1 } }, { project: { id: { eq: 'p-mobile' } } }] },
+        viewPreferencesValues: { layout: 'list', issueGrouping: 'team', issueSubGrouping: 'assignee', viewOrdering: 'createdAt', showSubIssues: true, showCompletedIssues: 'all' },
+      },
+      {
+        id: 'cv-beta',
+        name: 'Beta in this cycle',
+        modelName: 'Issue',
+        shared: true,
+        team: teamRef(eng),
+        owner: users.ana,
+        updatedAt: day(-2, base),
+        filterData: { projectMilestone: { id: { eq: 'pm-beta' } }, cycle: { id: { eq: 'c-42' } } },
+        viewPreferencesValues: { layout: 'list', issueGrouping: 'noGrouping', issueSubGrouping: null, viewOrdering: 'manual', showSubIssues: true, showCompletedIssues: 'all' },
+      },
+      {
+        id: 'cv-roadmap',
+        name: 'Roadmap',
+        modelName: 'Project',
+        shared: true,
+        team: null,
+        owner: users.ana,
+        updatedAt: day(-2, base),
+        filterData: {},
+        viewPreferencesValues: { layout: 'timeline' },
+      },
+    ],
+    // Plantillas: una de issue del team ENG (templateData como string JSON, descripción ProseMirror),
+    // una de issue del workspace (objeto, descripción markdown) y una de project (no se importa).
+    templates: [
+      {
+        id: 'tpl-bug',
+        name: 'Bug report',
+        type: 'issue',
+        description: 'For crashes and regressions',
+        updatedAt: day(-5, base),
+        team: teamRef(eng),
+        templateData: JSON.stringify({
+          title: 'Bug: ',
+          descriptionData: {
+            type: 'doc',
+            content: [
+              { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Steps' }] },
+              { type: 'orderedList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Open the app' }] }] }] },
+              { type: 'paragraph', content: [{ type: 'text', text: 'Expected and actual result.' }] },
+            ],
+          },
+          priority: 2,
+          estimate: 1,
+          stateId: 's-todo',
+          assigneeId: 'u-ana',
+          labelIds: ['l-bug'],
+          subIssues: [
+            { title: 'Reproduce the bug', priority: 1, assigneeId: 'u-ana' },
+            { templateData: { title: 'Add a regression test', estimate: 2, description: 'Cover the case in CI.' } },
+          ],
+        }),
+      },
+      {
+        id: 'tpl-feature',
+        name: 'Feature',
+        type: 'issue',
+        description: null,
+        updatedAt: v2 ? day(0, base) : day(-4, base),
+        team: null,
+        templateData: {
+          title: '',
+          description: '## Problem\n\n## Proposal',
+          priority: 0,
+          labelIds: ['l-feature'],
+          children: [{ title: 'Design review' }, ...(v2 ? [{ title: 'Write the docs' }] : [])],
+        },
+      },
+      { id: 'tpl-project', name: 'Launch project', type: 'project', description: null, updatedAt: day(-4, base), team: null, templateData: { name: 'Launch' } },
     ],
     initiatives: [
       {
@@ -744,6 +855,11 @@ export function fakeLinearGraphql(token: string, query: string, variables: Recor
       const row = (ws.issueRelations as Node[]).find((r) => r.id === f.args.id);
       if (!row) return gqlError('Entity not found: IssueRelation');
       data.issueRelation = shape(row, f.selection);
+      continue;
+    }
+    // Query.templates es una lista, no una conexión.
+    if (f.name === 'templates') {
+      data.templates = shape(ws.templates, f.selection);
       continue;
     }
     const src = ws[f.name];

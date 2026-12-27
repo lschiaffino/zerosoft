@@ -33,6 +33,8 @@ import {
   MAX_RUN_STEPS,
   changedFields,
   delayMinutes,
+  delayTooLong,
+  delayUnitMax,
   parseWorkflowSettings,
   pickRotation,
   propertyChangeMatches,
@@ -126,10 +128,16 @@ describe('W1: reglas puras', () => {
     expect(propertyChangeMatches({ field: 'city' }, undefined)).toBe(false);
   });
 
-  it('esperas: unidades, mínimo 1 minuto y tope de 30 días', () => {
+  it('esperas: unidades, mínimo 1 minuto y tope de un año', () => {
     expect(delayMinutes({ amount: 2, unit: 'hours' })).toBe(120);
     expect(delayMinutes({ amount: 0.001, unit: 'minutes' })).toBe(1);
-    expect(delayMinutes({ amount: 400, unit: 'days' })).toBe(60 * 24 * 30);
+    expect(delayMinutes({ amount: 90, unit: 'days' })).toBe(60 * 24 * 90);
+    expect(delayMinutes({ amount: 400, unit: 'days' })).toBe(60 * 24 * 365);
+    expect([delayUnitMax('days'), delayUnitMax('hours'), delayUnitMax('minutes'), delayUnitMax('weeks')]).toEqual([365, 8760, 525600, 365]);
+    expect(delayTooLong(365, 'days')).toBe(false);
+    expect(delayTooLong(366, 'days')).toBe(true);
+    expect(delayTooLong(9000, 'hours')).toBe(true);
+    expect(delayTooLong('', 'days')).toBe(false);
     expect(delayMinutes({ amount: 0 })).toBeNull();
     expect(delayMinutes({ amount: 'x' })).toBeNull();
     expect(actionMissing('delay', { amount: 0 })).toEqual(['amount']);

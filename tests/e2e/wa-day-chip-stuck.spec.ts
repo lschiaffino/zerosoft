@@ -8,6 +8,9 @@ import { waLinkIp } from './helpers/wa-link';
  * esa sí lleva fondo (si no, su texto se encima con el de los mensajes). En
  * Lines y en Inbox, a 1280 y a 390. El estilo se pone en la página, sin tocar
  * la cuenta demo compartida. Nombres y números inventados.
+ *
+ * La fecha pegada se ve solo mientras la persona desplaza: abrir el chat (que lo lleva abajo de todo) no la deja
+ * encima de los mensajes, como en WhatsApp Web.
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -89,6 +92,52 @@ async function inboxThread(request: APIRequestContext): Promise<string> {
   }
 }
 
+/**
+ * Anota si la conversación pasó alguna vez a `is-scrolling` (la clase que muestra la fecha pegada). Va antes de
+ * abrir la página, así ve también el scroll del primer render.
+ */
+async function watchScrolling(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __waScrolled: boolean };
+    w.__waScrolled = false;
+    new MutationObserver((list) => {
+      for (const m of list) {
+        const el = m.target as Element;
+        if (el.classList?.contains('wa-messages') && el.classList.contains('is-scrolling')) w.__waScrolled = true;
+      }
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  });
+}
+
+/**
+ * Abrir el chat lo lleva abajo de todo sin mostrar la fecha pegada encima de los mensajes (como WhatsApp Web); la
+ * rueda sí la muestra.
+ */
+async function openWithoutStuckDate(page: Page) {
+  const box = page.locator('.wa-messages').first();
+  await expect(box.locator('.wa-day')).toHaveCount(2, { timeout: 30_000 });
+  await expect.poll(() => box.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop), { timeout: 15_000 }).toBeLessThan(80);
+  await expect(box.locator('.wa-day.is-stuck')).toHaveCount(1);
+  // Dos cuadros: el scroll de abrir ya avisó.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(await page.evaluate(() => (window as unknown as { __waScrolled: boolean }).__waScrolled)).toBe(false);
+  await expect(box.locator('.wa-day.is-stuck')).toHaveCSS('opacity', '0');
+
+  const b = (await box.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.wheel(0, -150);
+  await expect(box).toHaveClass(/is-scrolling/);
+  // La fecha pegada se esconde a propósito mientras pasa sobre la hora de un mensaje (`is-covering`, stuck-days.ts).
+  // Dónde cae después de la rueda depende del layout (entre otras cosas, el nombre del día cambia con la fecha): en CI
+  // del 2026-12-25 quedaba justo sobre una hora. Se sigue girando de a poco hasta una posición libre y ahí tiene que verse.
+  await expect(async () => {
+    const free = box.locator('.wa-day.is-stuck:not(.is-covering)');
+    if (!(await free.count())) await page.mouse.wheel(0, -40);
+    await expect(box).toHaveClass(/is-scrolling/, { timeout: 1_000 });
+    await expect(free.first()).toHaveCSS('opacity', '1', { timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 for (const width of [1280, 390]) {
   test.describe(`a ${width}`, () => {
     test.beforeEach(async ({ page }) => {
@@ -113,6 +162,24 @@ for (const width of [1280, 390]) {
       const bg = await stuckChip(page);
       expect(transparent(bg.stuck), bg.stuck).toBe(false);
       expect(transparent(bg.loose), bg.loose).toBe(true);
+      expect(errors, errors.join('\n')).toEqual([]);
+    });
+
+    test('Lines: abrir el chat no deja la fecha pegada encima de los mensajes; la rueda la muestra', async ({ page, request }) => {
+      const errors = watchErrors(page);
+      const chatId = await linesChat(request);
+      await watchScrolling(page);
+      await page.goto(`/en/app/lines/inbox/${chatId}`, { waitUntil: 'networkidle' });
+      await openWithoutStuckDate(page);
+      expect(errors, errors.join('\n')).toEqual([]);
+    });
+
+    test('Inbox: abrir el chat no deja la fecha pegada encima de los mensajes; la rueda la muestra', async ({ page, request }) => {
+      const errors = watchErrors(page);
+      const threadId = await inboxThread(request);
+      await watchScrolling(page);
+      await page.goto(`/en/app/inbox?t=${threadId}`, { waitUntil: 'networkidle' });
+      await openWithoutStuckDate(page);
       expect(errors, errors.join('\n')).toEqual([]);
     });
   });

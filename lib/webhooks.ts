@@ -213,10 +213,10 @@ export interface WebhookDeliveryDto {
 /** Últimas entregas de un webhook del workspace (más nueva primero). null si el webhook no es suyo. */
 /**
  * Eventos cuyo contenido se arma con el acceso de quien creó el webhook
- * (Docs con teamspaces privados, canales privados, reuniones de Voice): su cuerpo solo lo ve esa persona.
+ * (Docs con teamspaces privados, canales privados, reuniones de Voice, pedidos de Shop): su cuerpo solo lo ve esa persona.
  */
 export function isRestrictedEvent(event: string): boolean {
-  return event.startsWith('page.') || event.startsWith('database.') || event.startsWith('talk.') || event.startsWith('voice.') || event.startsWith('call.');
+  return event.startsWith('page.') || event.startsWith('database.') || event.startsWith('talk.') || event.startsWith('voice.') || event.startsWith('call.') || event.startsWith('shop.');
 }
 
 /** Eventos de Track que pueden ser de un equipo privado (se mira el proyecto del cuerpo). */
@@ -375,6 +375,10 @@ async function attempt(deliveryId: string, opts: { force?: boolean } = {}): Prom
       // Voice: la reunión es de quien la grabó; solo su propio webhook la recibe.
       const { voiceDeliveryAllowed } = await import('./voice-events');
       allowed = await voiceDeliveryAllowed(row.w_user, row.w_creator, data);
+    } else if (allowed && row.event.startsWith('shop.')) {
+      // Shop: pedidos con datos del cliente; solo si quien creó el webhook todavía usa Shop.
+      const { personUsesShop } = await import('./shop-effects');
+      allowed = await personUsesShop(row.w_user, row.w_creator ?? row.w_user);
     } else if (allowed) {
       const pageId = String((data as { page?: { id?: string } } | null)?.page?.id ?? '');
       const { docsDeliveryAllowed } = await import('./docs-events');

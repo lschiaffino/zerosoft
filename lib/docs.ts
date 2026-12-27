@@ -14,19 +14,25 @@ import { persistSyncedBlocks } from './docs-synced';
 import { parseSyncedBase, stripSyncedChildren, syncedChildren, syncedIdsOf } from './docs-synced-refs';
 import { keepSyncedDatabases } from './docs-sync-guard';
 import { syncDocReminders } from './docs-reminders';
-import { pageLinkIds, type PageLinkCandidate } from './docs-page-links';
+import { blockLinkHtml, pageLinkIds, withSubpageBlock, withoutSubpageBlocks, type PageLinkCandidate } from './docs-page-links';
 import { databaseRowEntries } from './docs-database';
 import { applySamePageRows, prepareDatabaseSave, type DbEffect } from './docs-db-save';
 import { mergeBlocksDetailed, mergeField } from './docs-merge';
 import { getRevision, getRevisionAtOrBefore, nextUpdatedAt, recordRevisions } from './docs-revisions';
 import { neutralizeTextForSave } from './docs-coedit-shared';
 import {
+  bestBlockMatch,
   buildSnippet,
   matchesAll,
+  normalizeSearch,
   pageSearchText,
   prefilterTerm,
   rankHits,
+  NO_SEARCH_FILTERS,
+  searchPhrase,
+  searchSince,
   searchTokens,
+  type DocsSearchFilters,
   type DocsSearchHit,
 } from './docs-search';
 import { isActiveMember, listMembers, listOwnedTeams, type TeamRole } from './teams';
@@ -53,7 +59,9 @@ import {
   type DocsPageSummary,
   type DocsShareRole,
   type DocsWorkspaceTemplate,
+  type DocsPageFont,
   defaultBlocks,
+  docsPageFont,
   mergeInheritedShares,
   stringifyBlocks,
   withDatabaseBodies,
@@ -90,6 +98,7 @@ export function toDocPage(row: DocsPageRow): DocsPage {
     archived: row.archived === 1,
     small_text: row.small_text === 1,
     full_width: row.full_width === 1,
+    font: docsPageFont(row.font),
     position: row.position ?? null,
     inherit_shares: row.inherit_shares !== 0,
     cover_position: row.cover_position ?? undefined,
@@ -261,8 +270,7 @@ export async function readableLinkTitles(
 ): Promise<Map<string, string>> {
   const ids: string[] = [];
   for (const b of withDatabaseBodies(blocks)) {
-    if (!b.content) continue;
-    for (const id of pageLinkIds(b.content)) if (!ids.includes(id)) ids.push(id);
+    for (const id of pageLinkIds(blockLinkHtml(b))) if (!ids.includes(id)) ids.push(id);
   }
   const titles = new Map<string, string>();
   if (ids.length === 0) return titles;
@@ -288,8 +296,7 @@ export async function readableLinkTitles(
 export async function hiddenLinkIds(actor: DocsActor, host: Pick<DocsPageRow, 'user_id'>, blocks: DocsBlock[]): Promise<Set<string>> {
   const ids: string[] = [];
   for (const b of withDatabaseBodies(blocks)) {
-    if (!b.content) continue;
-    for (const id of pageLinkIds(b.content)) if (!ids.includes(id)) ids.push(id);
+    for (const id of pageLinkIds(blockLinkHtml(b))) if (!ids.includes(id)) ids.push(id);
   }
   const hidden = new Set<string>();
   if (ids.length === 0) return hidden;
@@ -400,7 +407,7 @@ export async function listDocBacklinks(
     )
     .all(ownerId, pageId, `%data-page=%${pageId}%`, ...ts.args)) as Array<Pick<DocsPageRow, 'id' | 'title' | 'icon' | 'content'>>;
   return rows
-    .filter((r) => withDatabaseBodies(parseBlocks(r.content)).some((b) => pageLinkIds(b.content).includes(pageId)))
+    .filter((r) => withDatabaseBodies(parseBlocks(r.content)).some((b) => pageLinkIds(blockLinkHtml(b)).includes(pageId)))
     .slice(0, 50)
     .map((r) => ({ id: r.id, title: r.title, icon: r.icon ?? null }));
 }
@@ -438,6 +445,8 @@ export interface CreateDocPageInput {
 export async function createDocPage(
   ownerId: string,
   input: CreateDocPageInput,
+  /** `actorId`: la persona que la crea (no el workspace). Queda en `created_by` para buscar por persona. */
+  opts: { actorId?: string | null } = {},
 ): Promise<DocsPage> {
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -465,10 +474,10 @@ export async function createDocPage(
 
   await getDb()
     .prepare(
-      `INSERT INTO docs_pages (id, user_id, parent_id, title, icon, cover_url, content, teamspace_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO docs_pages (id, user_id, parent_id, title, icon, cover_url, content, teamspace_id, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, ownerId, parentId, title, icon, coverUrl, content, teamspaceId, now, now);
+    .run(id, ownerId, parentId, title, icon, coverUrl, content, teamspaceId, opts.actorId ?? null, now, now);
 
   const row = (await getDb().prepare('SELECT * FROM docs_pages WHERE id = ?').get(id)) as DocsPageRow;
   // Subpágina de una página sincronizada con Notion: se crea allá también.
@@ -488,11 +497,14 @@ export interface UpdateDocPageInput {
   cover_url?: string | null;
   content?: DocsBlock[];
   parent_id?: string | null;
+  /** Al mudarla: el bloque de la página nueva después del cual va su fila ('' = arriba de todo; sin esto, al final). */
+  subpage_after?: string;
   is_public?: boolean;
   published?: boolean;
   archived?: boolean;
   small_text?: boolean;
   full_width?: boolean;
+  font?: DocsPageFont;
   /** Hereda los shares del padre (solo el dueño lo cambia). */
   inherit_shares?: boolean;
   /** Bloqueo de la página (quien bloquea queda en locked_by). */
@@ -552,6 +564,34 @@ export interface UpdateDocPageOptions {
   lockedSynced?: Set<string>;
   /** De esos, los que ni puede ver: pegados sabiendo el id, quedan como un bloque propio nuevo. */
   deniedSynced?: Set<string>;
+}
+
+/** Saca de `parentId` el bloque subpágina que apunta a `childId` (si lo tiene). */
+async function dropSubpageBlock(ownerId: string, parentId: string, childId: string, actorId: string | null): Promise<void> {
+  const parent = (await getDb().prepare('SELECT content FROM docs_pages WHERE id = ? AND user_id = ?').get(parentId, ownerId)) as
+    | { content: string | null }
+    | undefined;
+  // Sin el id en el contenido no hay nada que sacar (y no se parsea la página).
+  if (!parent?.content || !parent.content.includes(childId)) return;
+  const blocks = parseBlocks(parent.content);
+  const next = withoutSubpageBlocks(blocks, childId);
+  if (next === blocks) return;
+  await updateDocPage(ownerId, parentId, { content: next }, { actorId });
+}
+
+/**
+ * Deja la fila de la subpágina `childId` en `parentId` (si todavía no la tiene): después del bloque
+ * `after` si se soltó en un lugar de la página ('' = arriba de todo), o al final.
+ */
+async function addSubpageBlock(ownerId: string, parentId: string, childId: string, title: string, actorId: string | null, after?: string): Promise<void> {
+  const parent = (await getDb().prepare('SELECT content, archived FROM docs_pages WHERE id = ? AND user_id = ?').get(parentId, ownerId)) as
+    | { content: string | null; archived: number }
+    | undefined;
+  if (!parent || parent.archived === 1) return;
+  const blocks = parseBlocks(parent.content);
+  const next = withSubpageBlock(blocks, childId, title.trim() || 'Untitled', crypto.randomUUID(), after);
+  if (next === blocks) return;
+  await updateDocPage(ownerId, parentId, { content: next }, { actorId });
 }
 
 export async function updateDocPage(
@@ -724,6 +764,11 @@ export async function updateDocPage(
     updates.push('full_width = ?');
     args.push(input.full_width ? 1 : 0);
   }
+  if (input.font !== undefined) {
+    const font = docsPageFont(input.font);
+    updates.push('font = ?');
+    args.push(font === 'default' ? null : font);
+  }
   if (input.inherit_shares !== undefined) {
     updates.push('inherit_shares = ?');
     args.push(input.inherit_shares ? 1 : 0);
@@ -820,6 +865,16 @@ export async function updateDocPage(
     cover_url: fields.cover_url !== undefined ? fields.cover_url : row.cover_url,
     content: savedContent ? stringifyBlocks(savedContent) : row.content,
   }).catch(() => undefined);
+
+  // La página se mudó: su fila se va de la madre vieja y queda al final de la nueva. Un guardado por
+  // página tocada, una vez por mudanza; si alguno falla, la mudanza queda igual (la subpágina sigue en
+  // la lista del pie).
+  if (input.parent_id !== undefined && input.parent_id !== row.parent_id) {
+    if (row.parent_id) await dropSubpageBlock(ownerId, row.parent_id, pageId, opts.actorId ?? null).catch(() => undefined);
+    if (input.parent_id) {
+      await addSubpageBlock(ownerId, input.parent_id, pageId, fields.title ?? row.title, opts.actorId ?? null, input.subpage_after).catch(() => undefined);
+    }
+  }
 
   // Mover bajo otra página: el subárbol pasa al teamspace del nuevo padre.
   if (input.parent_id != null && input.parent_id !== row.parent_id) {
@@ -1606,13 +1661,14 @@ export async function renameDocWorkspaceTemplate(
 export async function createDocPageFromWorkspaceTemplate(
   workspaceId: string,
   templateId: string,
+  actorId?: string | null,
 ): Promise<DocsPage | null> {
   const row = (await getDb()
     .prepare('SELECT * FROM docs_templates WHERE id = ? AND workspace_id = ?')
     .get(templateId, workspaceId)) as DocsTemplateRow | undefined;
   if (!row) return null;
   const content = parseBlocks(row.content).map((b) => ({ ...b, id: crypto.randomUUID() }));
-  return createDocPage(workspaceId, { title: row.title, icon: row.icon, content });
+  return createDocPage(workspaceId, { title: row.title, icon: row.icon, content }, { actorId });
 }
 
 // ---------- Search / mentions ----------
@@ -1646,33 +1702,52 @@ export async function searchDocPagesContent(
   query: string,
   limit = 20,
   hide?: string[],
+  filters: DocsSearchFilters = NO_SEARCH_FILTERS,
 ): Promise<DocsSearchHit[]> {
   const tokens = searchTokens(query);
   if (tokens.length === 0) return [];
+  const phrase = searchPhrase(query);
   const like = (v: string) => `%${v.replace(/[\\%_]/g, '\\$&')}%`;
   const term = prefilterTerm(query);
-  const ts = teamspaceFilterSql(hide);
-  type Row = Pick<DocsPageRow, 'id' | 'parent_id' | 'title' | 'icon' | 'content' | 'updated_at' | 'verified_at' | 'verified_until'>;
-  const rows = (term
+  const hidden = teamspaceFilterSql(hide);
+  // Filtros de quien busca: se suman a lo que ya no puede ver (nunca lo reemplazan).
+  const since = searchSince(filters.days);
+  const ts = {
+    sql:
+      hidden.sql +
+      (since ? ' AND updated_at >= ?' : '') +
+      (filters.teamspace === 'none' ? ' AND teamspace_id IS NULL' : filters.teamspace ? ' AND teamspace_id = ?' : '') +
+      // Por persona: la que creó la página o la última que editó el texto.
+      (filters.person ? ' AND (created_by = ? OR content_by = ?)' : ''),
+    args: [
+      ...hidden.args,
+      ...(since ? [since] : []),
+      ...(filters.teamspace && filters.teamspace !== 'none' ? [filters.teamspace] : []),
+      ...(filters.person ? [filters.person, filters.person] : []),
+    ],
+  };
+  const titleOnly = filters.titleOnly;
+  type Row = Pick<DocsPageRow, 'id' | 'parent_id' | 'title' | 'icon' | 'content' | 'created_at' | 'updated_at' | 'verified_at' | 'verified_until'>;
+  const rows = (term && !titleOnly
     ? await getDb()
         .prepare(
-          `SELECT id, parent_id, title, icon, content, updated_at, verified_at, verified_until FROM docs_pages
+          `SELECT id, parent_id, title, icon, content, created_at, updated_at, verified_at, verified_until FROM docs_pages
            WHERE user_id = ? AND archived = 0 AND (title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\')${ts.sql}
            ORDER BY updated_at DESC LIMIT 300`,
         )
         .all(ownerId, like(term), like(term), ...ts.args)
     : await getDb()
         .prepare(
-          `SELECT id, parent_id, title, icon, content, updated_at, verified_at, verified_until FROM docs_pages
+          `SELECT id, parent_id, title, icon, content, created_at, updated_at, verified_at, verified_until FROM docs_pages
            WHERE user_id = ? AND archived = 0 AND title LIKE ? ESCAPE '\\'${ts.sql}
            ORDER BY updated_at DESC LIMIT 300`,
         )
-        .all(ownerId, like(query.trim()), ...ts.args)) as Row[];
+        .all(ownerId, like(term ?? query.trim()), ...ts.args)) as Row[];
 
   // Sincronizados: su texto cuenta en su página de origen (las que lo pegan
   // guardan solo la referencia y quien busca puede no poder abrir el origen).
   const own = new Map<string, string[]>();
-  if (term) {
+  if (term && !titleOnly) {
     const synced = (await getDb()
       .prepare(
         `SELECT id, source_page_id, content FROM docs_synced_blocks
@@ -1685,7 +1760,7 @@ export async function searchDocPagesContent(
       rows.push(
         ...((await getDb()
           .prepare(
-            `SELECT id, parent_id, title, icon, content, updated_at, verified_at, verified_until FROM docs_pages
+            `SELECT id, parent_id, title, icon, content, created_at, updated_at, verified_at, verified_until FROM docs_pages
              WHERE user_id = ? AND archived = 0 AND id IN (${missing.map(() => '?').join(',')})${ts.sql}`,
           )
           .all(ownerId, ...missing, ...ts.args)) as Row[]),
@@ -1707,6 +1782,7 @@ export async function searchDocPagesContent(
       parent_id: r.parent_id ?? null,
       title: r.title,
       icon: r.icon ?? null,
+      created_at: r.created_at,
       updated_at: r.updated_at,
       ...(verified ? { verified } : {}),
     };
@@ -1723,12 +1799,31 @@ export async function searchDocPagesContent(
       hits.push({ ...base, match: 'title', snippet: null });
       continue;
     }
+    if (titleOnly) continue;
     const text = [pageSearchText(blocks), ...(own.get(r.id) ?? []).map((c) => pageSearchText(stripSyncedChildren(parseBlocks(c))))].filter(Boolean).join(' ');
     if (matchesAll(`${r.title} ${text}`, tokens)) {
-      hits.push({ ...base, match: 'content', snippet: buildSnippet(text, tokens) });
+      hits.push({ ...base, match: 'content', ...contentHit(blocks, text, tokens, phrase) });
     }
   }
-  return rankHits(hits, limit);
+  return rankHits(hits, limit, filters.sort);
+}
+
+/**
+ * Fragmento y bloque de un resultado por contenido: el bloque donde mejor aparece lo buscado (abrir
+ * el resultado lleva ahí) y el fragmento de ese bloque. Si ningún bloque propio lo tiene (el texto es
+ * de un sincronizado), el fragmento sale del texto corrido y no hay bloque.
+ */
+function contentHit(blocks: DocsBlock[], text: string, tokens: string[], phrase: string | null): Pick<DocsSearchHit, 'snippet' | 'block_id' | 'phrase'> {
+  const best = bestBlockMatch(blocks, tokens, phrase);
+  const inPage = Boolean(phrase && normalizeSearch(text).includes(phrase));
+  // El mejor bloque tiene todo (o la frase): el fragmento es suyo. Si las palabras están repartidas
+  // en varios bloques, el fragmento sale del texto corrido, que las junta.
+  const whole = best && (best.phrase || best.count === tokens.length);
+  return {
+    snippet: buildSnippet(whole ? best.text : text, tokens, 60, phrase),
+    ...(best ? { block_id: best.blockId } : {}),
+    ...(inPage ? { phrase: true } : {}),
+  };
 }
 
 /**
@@ -1736,9 +1831,16 @@ export async function searchDocPagesContent(
  * título y por texto, solo las que puede abrir. Sin esto un invitado no
  * encontraba lo que le compartieron.
  */
-export async function searchSharedDocPages(actor: DocsActor, query: string, limit = 20): Promise<DocsSearchHit[]> {
+export async function searchSharedDocPages(
+  actor: DocsActor,
+  query: string,
+  limit = 20,
+  filters: DocsSearchFilters = NO_SEARCH_FILTERS,
+): Promise<DocsSearchHit[]> {
   const tokens = searchTokens(query);
-  if (tokens.length === 0) return [];
+  // Lo compartido desde otro workspace no está en ningún teamspace de este.
+  if (tokens.length === 0 || filters.teamspace) return [];
+  const since = searchSince(filters.days);
   const shared = await listSharedWithMe(actor.actingUser?.id ?? actor.id, actor.id);
   if (!shared.length) return [];
   const rows = (await getDb()
@@ -1746,16 +1848,20 @@ export async function searchSharedDocPages(actor: DocsActor, query: string, limi
     .all(...shared.map((p) => p.id))) as DocsPageRow[];
   const hits: DocsSearchHit[] = [];
   for (const r of rows) {
+    if (since && r.updated_at < since) continue;
+    if (filters.person && r.created_by !== filters.person && r.content_by !== filters.person) continue;
     if (!(await getDocAccess(r, actor))) continue;
-    const base = { id: r.id, parent_id: null, title: r.title, icon: r.icon ?? null, updated_at: r.updated_at };
+    const base = { id: r.id, parent_id: null, title: r.title, icon: r.icon ?? null, created_at: r.created_at, updated_at: r.updated_at };
     if (matchesAll(r.title, tokens)) {
       hits.push({ ...base, match: 'title', snippet: null });
       continue;
     }
-    const text = pageSearchText(stripSyncedChildren(parseBlocks(r.content)));
-    if (matchesAll(`${r.title} ${text}`, tokens)) hits.push({ ...base, match: 'content', snippet: buildSnippet(text, tokens) });
+    if (filters.titleOnly) continue;
+    const blocks = stripSyncedChildren(parseBlocks(r.content));
+    const text = pageSearchText(blocks);
+    if (matchesAll(`${r.title} ${text}`, tokens)) hits.push({ ...base, match: 'content', ...contentHit(blocks, text, tokens, searchPhrase(query)) });
   }
-  return rankHits(hits, limit);
+  return rankHits(hits, limit, filters.sort);
 }
 
 /**

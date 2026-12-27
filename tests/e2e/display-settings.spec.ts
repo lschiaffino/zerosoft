@@ -267,3 +267,102 @@ test('Visualización: capturas en 1280 y 390, claro y oscuro, sin scroll horizon
   await context.addCookies([{ name: 'zs_theme', value: 'light', url: baseURL! }]);
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+/** El aspecto es de la cuenta (users.ui_look manda sobre la cookie zs_look); el usuario demo es compartido. */
+async function setLook(request: APIRequestContext, look: string) {
+  const res = await request.put('/api/profile/look', { data: { look } });
+  expect(res.ok(), await res.text()).toBe(true);
+}
+
+const bgColor = (el: Element) => getComputedStyle(el).backgroundColor;
+const BLUE = { light: 'rgb(205, 220, 238)', dark: 'rgb(15, 31, 54)' };
+
+test('Visualización: color del fondo del chat, en la vista previa, en Lines y en Inbox, en los cinco aspectos', async ({ page, context, baseURL, request }) => {
+  test.setTimeout(420_000);
+  const errors = watchErrors(page);
+  await request.put('/api/chat-style', { data: { style: 'whatsapp', display: DEFAULTS } });
+  const name = await linesChat(request);
+  try {
+    await context.addCookies([{ name: 'zs_theme', value: 'light', url: baseURL! }]);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/en/app/lines/settings?tab=appearance', { waitUntil: 'networkidle' });
+    const section = page.locator('#chat-display');
+    const sample = section.getByTestId('display-sample');
+    const wall = sample.locator('.wa-messages');
+    const swatch = (v: string) => section.locator(`[data-option="wallpaperColor-${v}"]`);
+    await expect(swatch('default')).toHaveAttribute('aria-pressed', 'true');
+    await expect(section.locator('[data-option^="wallpaperColor-"]')).toHaveCount(9);
+    const beige = await wall.evaluate(bgColor);
+    expect(beige).toBe('rgb(239, 234, 226)');
+
+    // Elegir azul: la vista previa cambia, la muestra queda marcada y se guarda.
+    await swatch('blue').click();
+    await expect(swatch('blue')).toHaveAttribute('aria-pressed', 'true');
+    await expect(swatch('default')).toHaveAttribute('aria-pressed', 'false');
+    await expect(sample).toHaveAttribute('data-wallpaper-color', 'blue');
+    await expect.poll(() => wall.evaluate(bgColor)).toBe(BLUE.light);
+    // Guardado para la persona (el aviso "Saved" sale cuando contesta el servidor).
+    await expect
+      .poll(async () => ((await (await request.get('/api/chat-style')).json()) as { display: { wallpaperColor?: string } }).display.wallpaperColor, { timeout: 60_000 })
+      .toBe('blue');
+    await expect(section.getByRole('status')).toHaveText(/Saved/, { timeout: 30_000 });
+    // El dibujo sigue sobre el color.
+    expect(await wall.evaluate((el) => getComputedStyle(el).backgroundImage)).not.toBe('none');
+
+    // En un chat de Lines (al recargar: quedó guardado).
+    const db = e2eDb();
+    const chatUrl = await db
+      .execute({ sql: 'SELECT id FROM groups_chats WHERE name = ? LIMIT 1', args: [name] })
+      .then((r) => `/en/app/lines/inbox/${String(r.rows[0].id)}`)
+      .finally(() => db.close());
+    const chatWall = page.locator('.gr-inbox .wa-messages').first();
+    await page.goto(chatUrl, { waitUntil: 'networkidle' });
+    await expect(chatWall).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => chatWall.evaluate(bgColor)).toBe(BLUE.light);
+
+    // En los ajustes de Inbox, la misma elección.
+    await page.goto('/en/app/inbox/settings#chat-display', { waitUntil: 'networkidle' });
+    await expect(page.locator('#chat-display [data-option="wallpaperColor-blue"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => page.locator('#chat-display .wa-display-sample .wa-messages').evaluate(bgColor)).toBe(BLUE.light);
+
+    // Cinco aspectos, a 1280 en claro y a 390 en oscuro: las muestras y el chat con su color, sin scroll lateral.
+    for (const look of ['current', 'lines', 'classic', 'liquid', 'retro']) {
+      await setLook(request, look);
+      for (const [theme, w] of [
+        ['light', 1280],
+        ['dark', 390],
+      ] as const) {
+        await context.addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
+        await page.setViewportSize({ width: w, height: w > 500 ? 900 : 844 });
+        await page.goto('about:blank');
+        await page.goto('/en/app/lines/settings?tab=appearance#chat-display', { waitUntil: 'networkidle' });
+        await expect(page.locator('html')).toHaveAttribute('data-look', look);
+        const s = page.locator('#chat-display');
+        const blue = s.locator('[data-option="wallpaperColor-blue"]');
+        await blue.scrollIntoViewIfNeeded();
+        await expect(blue).toHaveAttribute('aria-pressed', 'true');
+        await expect.poll(() => s.locator('.wa-display-sample .wa-messages').evaluate(bgColor)).toBe(BLUE[theme]);
+        await noHorizontalScroll(page);
+        await shot(page, `wallpaper-${look}-${theme}-${w}`);
+        await page.goto(chatUrl, { waitUntil: 'networkidle' });
+        await expect(chatWall).toBeVisible({ timeout: 30_000 });
+        await expect.poll(() => chatWall.evaluate(bgColor)).toBe(BLUE[theme]);
+        await noHorizontalScroll(page);
+        await shot(page, `wallpaper-chat-${look}-${theme}-${w}`);
+      }
+    }
+
+    // Volver al de siempre.
+    await setLook(request, 'current');
+    await context.addCookies([{ name: 'zs_theme', value: 'light', url: baseURL! }]);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/en/app/lines/settings?tab=appearance', { waitUntil: 'networkidle' });
+    await page.locator('#chat-display [data-option="wallpaperColor-default"]').click();
+    await expect.poll(() => page.locator('#chat-display .wa-display-sample .wa-messages').evaluate(bgColor)).toBe(beige);
+  } finally {
+    await setLook(request, 'current');
+    await context.addCookies([{ name: 'zs_theme', value: 'light', url: baseURL! }]);
+    await request.put('/api/chat-style', { data: { style: 'whatsapp', display: DEFAULTS } });
+  }
+  expect(errors, errors.join('\n')).toEqual([]);
+});

@@ -8,18 +8,19 @@ const DESKTOP = '(min-width: 1024px)';
  * Hueco #side-branch del sidebar del shell, donde un producto cuelga su lista
  * (páginas de Docs, pizarras, proyectos de Track). Solo en ≥1024px y con el
  * sidebar abierto: colapsado (solo íconos) o en mobile (drawer) devuelve null.
+ * `id` elige otro hueco del mismo sidebar (los Favoritos de Track).
  */
-export function useShellBranch(): HTMLElement | null {
+export function useShellBranch(id = 'side-branch'): HTMLElement | null {
   const [el, setEl] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const mq = window.matchMedia(DESKTOP);
     const update = () => {
       const frame = document.querySelector('.app-frame');
       const collapsed = frame?.classList.contains('sidebar-collapsed') ?? false;
-      setEl(mq.matches && !collapsed ? document.getElementById('side-branch') : null);
+      setEl(mq.matches && !collapsed ? document.getElementById(id) : null);
     };
-    return watchShellBranch(mq, update);
-  }, []);
+    return watchShellBranch(mq, update, id);
+  }, [id]);
   return el;
 }
 
@@ -31,7 +32,7 @@ export function useShellBranch(): HTMLElement | null {
  * portal quedaba fuera de la página y "Your teams" de Track se veía vacío.
  * Los cambios del DOM se juntan en un frame.
  */
-function watchShellBranch(mq: MediaQueryList, update: () => void): () => void {
+function watchShellBranch(mq: MediaQueryList, update: () => void, id = 'side-branch'): () => void {
   let raf = 0;
   const schedule = () => {
     if (!raf) raf = requestAnimationFrame(() => {
@@ -49,7 +50,7 @@ function watchShellBranch(mq: MediaQueryList, update: () => void): () => void {
       }
       // Solo importa si entró o salió un nodo que es (o contiene) un hueco.
       for (const n of [...Array.from(r.addedNodes), ...Array.from(r.removedNodes)]) {
-        if (n instanceof Element && (n.id === 'side-branch' || n.querySelector('#side-branch') || n.classList.contains('app-frame'))) return schedule();
+        if (n instanceof Element && (n.id === id || n.querySelector(`#${id}`) || n.classList.contains('app-frame'))) return schedule();
       }
     }
   });

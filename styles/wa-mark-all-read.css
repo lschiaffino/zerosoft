@@ -1,0 +1,16 @@
+/* "Marcar todo como leído" arriba de la pestaña No leídos (components/groups/wa/MarkAllRead.tsx), en Lines y en Inbox.
+   La cargan app/[locale]/app/lines/layout.tsx y app/[locale]/app/inbox/layout.tsx. */
+
+.wa-allread {
+  display: flex;
+  justify-content: flex-end;
+  padding: 2px 8px 4px;
+  min-width: 0;
+}
+.wa-allread-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.wa-allread-btn svg { flex: none; }

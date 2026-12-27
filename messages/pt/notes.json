@@ -709,5 +709,14 @@
       "duplicateBlock": "Duplicar o bloco",
       "indent": "Recuar ou avançar o recuo"
     }
+  },
+  "defaultNotebook": {
+    "title": "Caderno padrão",
+    "lead": "Notas novas criadas sem um caderno aberto, recortes de páginas e notas por email vão para cá. Um email com @caderno no assunto continua indo para esse caderno.",
+    "label": "Caderno para notas novas",
+    "none": "Sem caderno",
+    "saved": "Salvo",
+    "error": "Não foi possível salvar. Tente de novo.",
+    "empty": "Você ainda não tem cadernos. Crie um no Notes para escolher aqui."
   }
 }

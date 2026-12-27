@@ -1,6 +1,8 @@
 'use client';
 
-import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import ComposeFormatBar from './ComposeFormatBar';
+import { formatForKey, formatSelection, type WaFormat } from '@/lib/wa-compose-format';
 
 /** Un tramo del texto a pintar como mención: [start, end). */
 export interface HighlightRange {
@@ -38,6 +40,39 @@ type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value'> & {
   adornment?: ReactNode;
 };
 
+/** Dónde cae la letra `index` del campo, en px desde su borde izquierdo (para poner la barra de formato encima). */
+function caretLeft(el: HTMLTextAreaElement, index: number): number {
+  const cs = window.getComputedStyle(el);
+  const probe = document.createElement('div');
+  for (const p of MIRRORED) probe.style[p] = cs[p];
+  probe.style.position = 'absolute';
+  probe.style.visibility = 'hidden';
+  probe.style.whiteSpace = 'pre-wrap';
+  probe.style.overflowWrap = 'break-word';
+  probe.style.width = `${el.clientWidth}px`;
+  probe.textContent = el.value.slice(0, index);
+  const mark = document.createElement('span');
+  mark.textContent = '​';
+  probe.appendChild(mark);
+  document.body.appendChild(probe);
+  const left = mark.offsetLeft;
+  probe.remove();
+  return el.offsetLeft + el.clientLeft + left - el.scrollLeft;
+}
+
+/**
+ * Reemplaza un tramo del campo como si se hubiera escrito: el cambio pasa por el onChange de siempre y Ctrl/⌘+Z lo
+ * deshace. Si el navegador no puede insertar texto así, el valor se pone a mano y se avisa con un evento input.
+ */
+function replaceRange(el: HTMLTextAreaElement, from: number, to: number, insert: string) {
+  el.focus();
+  el.setSelectionRange(from, to);
+  if (document.execCommand?.('insertText', false, insert)) return;
+  const next = el.value.slice(0, from) + insert + el.value.slice(to);
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(el, next);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 /**
  * Campo de texto con las @menciones en color, como el de WhatsApp Web. Un
  * textarea no puede pintar partes del texto: encima va una capa con el mismo
@@ -46,11 +81,46 @@ type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value'> & {
  * cursor y la selección siguen siendo los del textarea). La capa no recibe
  * clics. Solo aparece cuando hay alguna mención.
  */
-const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionTextarea({ value, highlights, adornment, className, onScroll, ...rest }, ref) {
+const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionTextarea({ value, highlights, adornment, className, onScroll, onKeyDown, onSelect, onBlur, ...rest }, ref) {
   const area = useRef<HTMLTextAreaElement>(null);
   const mirror = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => area.current as HTMLTextAreaElement);
   const on = highlights.length > 0;
+
+  // Formato como en WhatsApp Web: con texto elegido aparece la barra arriba del campo; los atajos andan siempre.
+  // `left`: dónde empieza lo elegido (la barra se alinea ahí). Esc la cierra hasta la próxima selección.
+  const [bar, setBar] = useState<{ start: number; end: number; left: number } | null>(null);
+  const editable = !rest.disabled && !rest.readOnly;
+  const readSelection = useCallback((el: HTMLTextAreaElement) => {
+    const { selectionStart: s, selectionEnd: e } = el;
+    if (el.disabled || el.readOnly || s === e || document.activeElement !== el) return setBar(null);
+    setBar((b) => (b && b.start === s && b.end === e ? b : { start: s, end: e, left: caretLeft(el, s) }));
+  }, []);
+  // Toda forma de elegir texto: mouse, teclado, "seleccionar todo" del menú, doble toque. El onSelect de React no se
+  // entera de todas (Chrome avisa el cambio de selección de un campo en el campo mismo, no en el documento).
+  useEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    const read = () => readSelection(el);
+    el.addEventListener('select', read);
+    el.addEventListener('selectionchange', read);
+    document.addEventListener('selectionchange', read);
+    return () => {
+      el.removeEventListener('select', read);
+      el.removeEventListener('selectionchange', read);
+      document.removeEventListener('selectionchange', read);
+    };
+  }, [readSelection]);
+  const applyFormat = (kind: WaFormat) => {
+    const el = area.current;
+    if (!el || !editable) return false;
+    const edit = formatSelection(el.value, el.selectionStart, el.selectionEnd, kind);
+    if (!edit) return false;
+    replaceRange(el, edit.from, edit.to, edit.insert);
+    el.setSelectionRange(edit.selStart, edit.selEnd);
+    readSelection(el);
+    return true;
+  };
 
   // La capa copia la letra y el relleno del campo, y su caja interna (sin el borde ni la barra de scroll).
   const sync = useCallback(() => {
@@ -110,8 +180,32 @@ const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function MentionT
           if (on) sync();
           onScroll?.(e);
         }}
+        onSelect={(e) => {
+          readSelection(e.currentTarget);
+          onSelect?.(e);
+        }}
+        onBlur={(e) => {
+          setBar(null);
+          onBlur?.(e);
+        }}
+        onKeyDown={(e) => {
+          const kind = formatForKey(e);
+          if (kind && editable && !e.nativeEvent.isComposing) {
+            // Sin nada elegido, Ctrl/⌘+B no hace nada (y tampoco lo que haría el navegador).
+            e.preventDefault();
+            applyFormat(kind);
+            return;
+          }
+          if (e.key === 'Escape' && bar) {
+            e.preventDefault();
+            setBar(null);
+            return;
+          }
+          onKeyDown?.(e);
+        }}
         {...rest}
       />
+      {bar && <ComposeFormatBar left={bar.left} onFormat={(kind) => void applyFormat(kind)} />}
       {on && (
         <div ref={mirror} className="wa-input-mirror" aria-hidden="true" data-testid="mention-mirror">
           {parts}

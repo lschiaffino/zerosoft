@@ -10,11 +10,13 @@ import RichEditor from '@/components/track/RichEditor';
 import type { InitiativeUpdate } from '@/lib/track-initiative-updates';
 import { PLAN_HEALTH, type PlanHealth } from '@/lib/track-planning-schema';
 import { api, fmtWhen, HealthDot, initialsOf, LoadingRows } from './shared';
+import { Comments, Reactions } from './PlanUpdates';
 
 /**
- * Updates de una initiative (como en Linear): salud y texto. El último update
- * fija la salud de la initiative. Solo el autor edita el suyo; lo borra el
- * autor o un admin.
+ * Updates de una initiative (como en Linear): salud y texto, con reacciones y
+ * comentarios (los mismos componentes que los updates de projects). El último
+ * update fija la salud de la initiative. Solo el autor edita el suyo; lo borra
+ * el autor o un admin.
  */
 export default function InitiativeUpdates({
   initiativeId,
@@ -186,6 +188,15 @@ export default function InitiativeUpdates({
                 ) : (
                   u.body && <MarkdownView source={u.body} className="tp-update-body" />
                 )}
+                <Reactions
+                  base="/api/track/initiative-updates"
+                  updateId={u.id}
+                  targetId={u.id}
+                  reactions={(u.reactions ?? []).filter((r) => r.target_id === u.id)}
+                  me={me}
+                  onChange={(all) => setRows((cur) => (cur ?? []).map((x) => (x.id === u.id ? { ...x, reactions: all } : x)))}
+                />
+                <Comments base="/api/track/initiative-updates" updateId={u.id} count={Number(u.comment_count)} />
               </li>
             );
           })}

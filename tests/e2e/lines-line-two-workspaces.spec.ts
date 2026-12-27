@@ -178,6 +178,10 @@ test('vincular en el equipo un número vivo en Personal: el diálogo ofrece qued
   await expect(twin).toContainText('also connected in Personal');
   await shot(page, 'connect-dialog');
   await twin.getByRole('button', { name: 'Keep it in Personal' }).click();
+  // Borrar esta copia se borra con sus chats: lo confirma en el mismo diálogo.
+  const confirm = page.getByTestId('line-twin-confirm');
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Delete this copy' }).click();
   await expect(twin).toBeHidden();
   await expect.poll(() => lineIds(req)).not.toContain(fresh.id);
   // La de Personal sigue conectada.

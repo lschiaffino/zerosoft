@@ -3,6 +3,7 @@ import * as r_groups_access_93aa29 from "@/app/api/groups/access/route";
 import * as r_groups_analytics_c1c04f from "@/app/api/groups/analytics/route";
 import * as r_groups_assignments_47dac0 from "@/app/api/groups/assignments/route";
 import * as r_groups_audit_a56d7c from "@/app/api/groups/audit/route";
+import * as r_groups_auto_replies_c29d51 from "@/app/api/groups/auto-replies/route";
 import * as r_groups_availability_4bd541 from "@/app/api/groups/availability/route";
 import * as r_groups_brief_30d29a from "@/app/api/groups/brief/route";
 import * as r_groups_broadcasts_0dfc18 from "@/app/api/groups/broadcasts/route";
@@ -15,8 +16,10 @@ import * as r_groups_chats_id_members_7bb1c4 from "@/lib/routes/groups/chats/[id
 import * as r_groups_chats_id_messages_98009b from "@/lib/routes/groups/chats/[id]/messages/route";
 import * as r_groups_chats_id_summary_af733f from "@/app/api/groups/chats/[id]/summary/route";
 import * as r_groups_chats_id_translate_a5b7ef from "@/app/api/groups/chats/[id]/translate/route";
+import * as r_groups_chats_id_viewers_3c4d09 from "@/lib/routes/groups/chats/[id]/viewers/route";
 import * as r_groups_chats_bulk_c964fc from "@/app/api/groups/chats/bulk/route";
 import * as r_groups_contacts_9f4855 from "@/app/api/groups/contacts/route";
+import * as r_groups_cover_d82566 from "@/app/api/groups/cover/route";
 import * as r_groups_create_d5726a from "@/app/api/groups/create/route";
 import * as r_groups_export_a5d057 from "@/app/api/groups/export/route";
 import * as r_groups_folders_71d524 from "@/app/api/groups/folders/route";
@@ -55,12 +58,15 @@ import * as r_groups_properties_402189 from "@/app/api/groups/properties/route";
 import * as r_groups_push_d7ad63 from "@/app/api/groups/push/route";
 import * as r_groups_push_test_482441 from "@/app/api/groups/push/test/route";
 import * as r_groups_quick_replies_cbfc7f from "@/app/api/groups/quick-replies/route";
+import * as r_groups_quick_replies_id_media_8f4640 from "@/lib/routes/groups/quick-replies/[id]/media/route";
 import * as r_groups_recurring_f57297 from "@/app/api/groups/recurring/route";
 import * as r_groups_recurring_id_5a1559 from "@/lib/routes/groups/recurring/[id]/route";
 import * as r_groups_rules_cc6d79 from "@/app/api/groups/rules/route";
 import * as r_groups_rules_id_59a856 from "@/lib/routes/groups/rules/[id]/route";
 import * as r_groups_sample_3d5284 from "@/app/api/groups/sample/route";
+import * as r_groups_sent_383fb0 from "@/app/api/groups/sent/route";
 import * as r_groups_settings_767928 from "@/app/api/groups/settings/route";
+import * as r_groups_starred_17231e from "@/app/api/groups/starred/route";
 import * as r_groups_stickers_1d09e1 from "@/app/api/groups/stickers/route";
 import * as r_groups_table_c8bd49 from "@/app/api/groups/table/route";
 import * as r_groups_tasks_17f029 from "@/app/api/groups/tasks/route";
@@ -80,6 +86,7 @@ export const routes: Record<string, unknown> = {
   "/api/groups/analytics": r_groups_analytics_c1c04f,
   "/api/groups/assignments": r_groups_assignments_47dac0,
   "/api/groups/audit": r_groups_audit_a56d7c,
+  "/api/groups/auto-replies": r_groups_auto_replies_c29d51,
   "/api/groups/availability": r_groups_availability_4bd541,
   "/api/groups/brief": r_groups_brief_30d29a,
   "/api/groups/broadcasts": r_groups_broadcasts_0dfc18,
@@ -92,8 +99,10 @@ export const routes: Record<string, unknown> = {
   "/api/groups/chats/[id]/messages": r_groups_chats_id_messages_98009b,
   "/api/groups/chats/[id]/summary": r_groups_chats_id_summary_af733f,
   "/api/groups/chats/[id]/translate": r_groups_chats_id_translate_a5b7ef,
+  "/api/groups/chats/[id]/viewers": r_groups_chats_id_viewers_3c4d09,
   "/api/groups/chats/bulk": r_groups_chats_bulk_c964fc,
   "/api/groups/contacts": r_groups_contacts_9f4855,
+  "/api/groups/cover": r_groups_cover_d82566,
   "/api/groups/create": r_groups_create_d5726a,
   "/api/groups/export": r_groups_export_a5d057,
   "/api/groups/folders": r_groups_folders_71d524,
@@ -132,12 +141,15 @@ export const routes: Record<string, unknown> = {
   "/api/groups/push": r_groups_push_d7ad63,
   "/api/groups/push/test": r_groups_push_test_482441,
   "/api/groups/quick-replies": r_groups_quick_replies_cbfc7f,
+  "/api/groups/quick-replies/[id]/media": r_groups_quick_replies_id_media_8f4640,
   "/api/groups/recurring": r_groups_recurring_f57297,
   "/api/groups/recurring/[id]": r_groups_recurring_id_5a1559,
   "/api/groups/rules": r_groups_rules_cc6d79,
   "/api/groups/rules/[id]": r_groups_rules_id_59a856,
   "/api/groups/sample": r_groups_sample_3d5284,
+  "/api/groups/sent": r_groups_sent_383fb0,
   "/api/groups/settings": r_groups_settings_767928,
+  "/api/groups/starred": r_groups_starred_17231e,
   "/api/groups/stickers": r_groups_stickers_1d09e1,
   "/api/groups/table": r_groups_table_c8bd49,
   "/api/groups/tasks": r_groups_tasks_17f029,

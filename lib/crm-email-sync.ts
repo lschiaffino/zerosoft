@@ -23,7 +23,8 @@ import {
 } from './gmail';
 import { BODY_TEXT_MAX, dbNow, htmlToText, sanitizeEmailHtml } from './crm-email';
 import { emitEvent } from './events';
-import { getNeverLog, neverLogFilter } from './crm-email-never-log';
+import { parseBounce } from './crm-email-bounce';
+import { getNeverLogFor, neverLogFilter } from './crm-email-never-log';
 import { contactsByEmails } from './crm-contact-email';
 
 const LOCK_MS = 10 * 60_000;
@@ -135,10 +136,23 @@ export async function storeGmailMessage(
     if (viaBcc) return false;
   }
 
-  // Lista "Nunca registrar" del workspace: sin esas direcciones (o nada, si el remitente está).
+  // Aviso de rebote (MAILER-DAEMON): saca al contacto que rebotó de sus secuencias.
+  if (!outbound) {
+    const failed = parseBounce({ from: msg.from, subject: msg.subject, text: msg.text || msg.snippet });
+    if (failed) {
+      const bouncedId = (await contactsByEmail(userId, [failed])).get(failed);
+      if (bouncedId) {
+        const { exitEnrollmentsForContacts } = await import('./crm-sequences');
+        await exitEnrollmentsForContacts(userId, [bouncedId], 'bounced', now);
+      }
+      return false;
+    }
+  }
+
+  // Lista "Nunca registrar" del workspace y la de la dueña del buzón: sin esas direcciones (o nada, si el remitente está).
   const participants = neverLogFilter(
     { from: from[0], outbound, participants: [...new Set([...from, ...to, ...cc])].filter((e) => e !== mailbox) },
-    await getNeverLog(userId),
+    await getNeverLogFor(userId, personId),
   );
   if (!participants) return false;
   const contacts = await contactsByEmail(userId, participants);

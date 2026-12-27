@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Inbox, responder a todos, Cc y Bcc (cuenta de Gmail de prueba, lib/inbox/reply-recipients.ts). Sobre el campo de
@@ -144,7 +145,7 @@ test('reply all by default, reply only to the sender with the toggle, Cc and Bcc
   // En los cinco aspectos, claro y oscuro, a 1280 y a 390: la línea y el botón se ven, dentro del campo, sin scroll de costado.
   for (const [i, look] of LOOKS.entries()) {
     const theme = i % 2 === 0 ? 'light' : 'dark';
-    expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+    await switchLook(page, look, request);
     await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
     for (const width of [1280, 390]) {
       await test.step(`${look}/${theme}/${width}`, async () => {

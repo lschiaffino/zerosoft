@@ -10,8 +10,8 @@
  * desconectada con chats viejos mientras la otra sigue recibiendo todo, y el
  * aviso de la bandeja solo ofrecía escanear el QR otra vez.
  *
- * Regla: un número, una conexión viva. Con una línea de QR (managed, WAHA,
- * Evolution) cuyo teléfono ya está conectado en otra:
+ * Regla: un número, una conexión viva. Con una línea del servidor administrado
+ * (managed) cuyo teléfono ya está conectado en otra:
  *
  * - `lineElsewhere`: dónde está la otra. El nombre del workspace solo a quien es
  *   parte de él (y usa Lines ahí); a los demás, "en otro workspace". Nunca su id,
@@ -52,7 +52,14 @@ export interface TwinActor {
 
 type TwinRow = Pick<NumberRow, 'id' | 'user_id' | 'provider' | 'phone' | 'status'>;
 
-const qrLine = (provider: ProviderKind | string) => PROVIDER_CAPS[provider as ProviderKind]?.qr === true;
+/**
+ * Solo cuentan las líneas cuyo teléfono lo dice nuestro servidor (managed, y las falsas de las pruebas). En una
+ * línea WAHA o Evolution propia el teléfono lo informa un servidor que elige quien la carga: con él podría
+ * "conectar" cualquier número, preguntar si está vivo en otro workspace y hacer que la copia caída de su dueño
+ * diga que está conectado en otro lado.
+ */
+const TRUSTED_PHONE = new Set<string>(['managed', 'fake']);
+const qrLine = (provider: ProviderKind | string) => TRUSTED_PHONE.has(provider) && PROVIDER_CAPS[provider as ProviderKind]?.qr === true;
 
 /** ¿Dos líneas con este teléfono son el mismo número? Sin teléfono, o el compartido de las falsas, no. */
 export function twinPhone(row: Pick<NumberRow, 'provider' | 'phone'>): string {

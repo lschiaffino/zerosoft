@@ -28,7 +28,7 @@ export function activeRouteTab(items: RouteTab[], pathname: string): string | un
   return best?.key;
 }
 
-export const SETTINGS_ADMIN_ROUTES = ['/app/settings/feedback', '/app/settings/roadmap', '/app/settings/changelog', '/app/settings/lifecycle', '/app/settings/waitlist'] as const;
+export const SETTINGS_ADMIN_ROUTES = ['/app/settings/feedback', '/app/settings/roadmap', '/app/settings/changelog', '/app/settings/lifecycle', '/app/settings/waitlist', '/app/settings/abuse'] as const;
 
 /**
  * Secciones de la plataforma, en el orden de la nav. Es la única lista: la
@@ -182,7 +182,8 @@ export type WebhookGroupKey =
   | 'page'
   | 'database'
   | 'talk'
-  | 'call';
+  | 'call'
+  | 'shop';
 
 /** Los eventos agrupados por recurso (el prefijo antes del primer punto), en el orden de WEBHOOK_EVENTS. */
 export function webhookEventGroups(

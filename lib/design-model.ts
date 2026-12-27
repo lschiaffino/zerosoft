@@ -93,6 +93,7 @@ export interface TextEl extends BaseEl {
   weight: number;
   italic?: boolean;
   underline?: boolean;
+  strike?: boolean;
   uppercase?: boolean;
   color: string;
   align: Align;
@@ -207,6 +208,7 @@ const textSchema = z.object({
   weight: num(100, 900),
   italic: z.boolean().optional(),
   underline: z.boolean().optional(),
+  strike: z.boolean().optional(),
   uppercase: z.boolean().optional(),
   color,
   align: z.enum(['left', 'center', 'right']),
@@ -377,6 +379,32 @@ export function bounds(el: Box & { rotation?: number }): Box {
   const x = Math.min(...xs);
   const y = Math.min(...ys);
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
+export type BoxField = 'x' | 'y' | 'w' | 'h' | 'rotation';
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * Cambio numérico de la posición, el tamaño o el giro de un elemento (los
+ * campos del panel Posición). Con `lockAspect` el otro lado sigue la
+ * proporción. El texto solo cambia de ancho (el alto sale del contenido) y
+ * la línea no tiene alto. Devuelve null si el valor no es un número.
+ */
+export function boxPatch(el: DesignElement, field: BoxField, value: number, lockAspect: boolean): Partial<Pick<DesignElement, 'x' | 'y' | 'w' | 'h' | 'rotation'>> | null {
+  if (!Number.isFinite(value)) return null;
+  if (field === 'x' || field === 'y') return { [field]: round1(Math.min(100_000, Math.max(-100_000, value))) };
+  if (field === 'rotation') return { rotation: round1(((value % 360) + 360) % 360) };
+  if (el.type === 'line' && field === 'h') return null;
+  const next = round1(Math.min(100_000, Math.max(1, value)));
+  const ratioable = el.type !== 'text' && el.type !== 'line';
+  if (field === 'w') {
+    if (lockAspect && ratioable) return { w: next, h: Math.max(1, round1((el.h * next) / el.w)) };
+    return { w: next };
+  }
+  if (el.type === 'text') return null;
+  if (lockAspect && ratioable) return { h: next, w: Math.max(1, round1((el.w * next) / el.h)) };
+  return { h: next };
 }
 
 export function unionBounds(boxes: Box[]): Box | null {

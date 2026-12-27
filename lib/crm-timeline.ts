@@ -5,7 +5,7 @@
  *   empresa ve las de sus contactos y deals; un deal, las de sus contactos y su empresa. Cada fila dice si
  *   es propia (`rollup` 0) o viene de un asociado (1); la ficha deja esconder las asociadas.
  * - Paginado sin tope (`offset`): la ficha trae 100 y "Ver más" pide las siguientes.
- * - Emails (threads de Gmail/Outlook/CRM) y, en contactos y empresas, los chats de Lines vinculados.
+ * - Emails (threads de Gmail/Outlook/CRM, de a 50 threads enteros con `emailOffset`) y, en contactos y empresas, los chats de Lines vinculados.
  *
  * Privacidad: todo pasa por la visibilidad por owner (activityScopeSql: cada registro vinculado a la
  * actividad tiene que verse), por la regla de tareas de chats de Lines (#593: sin el texto para quien no
@@ -16,6 +16,8 @@ import { getDb } from './db';
 import { activityScopeSql, canSeeOwner, canSeeRecord, ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { redactChatTasks, type ChatReader } from './crm-chat-privacy';
 import type { ActivityListRow } from './crm';
+import { activityOfRecordArgs, activityOfRecordSql, listActivityLinks, type ActivityLink } from './crm-activity-links';
+import type { TimelineTotals } from '@/components/crm/timelineModel';
 
 export type TimelineRecordKind = 'contact' | 'company' | 'deal';
 
@@ -32,6 +34,8 @@ export type RecordActivityRow = ActivityListRow & {
   /** Quién la registró o la tiene asignada (owner; sin owner, el dueño del workspace). */
   author_id: string;
   author_name: string | null;
+  /** Más contactos, empresas y deals que el principal de cada tipo, solo los que la persona ve. */
+  links?: ActivityLink[];
 };
 
 const SELECT = `
@@ -55,11 +59,14 @@ const SELECT = `
 
 /** Condición de "propia" y de "asociada" para el registro, con sus args (en el orden del SQL). */
 function recordConditions(ws: string, rec: TimelineRecordRef): { own: string; ownArgs: string[]; assoc: string | null; assocArgs: string[] } {
-  if (rec.kind === 'contact') return { own: 'a.contact_id = ?', ownArgs: [rec.id], assoc: null, assocArgs: [] };
+  // Propia: el registro es el principal de su tipo o uno de los extra (lib/crm-activity-links.ts).
+  const own = activityOfRecordSql('a', rec.kind);
+  const ownArgs = activityOfRecordArgs(ws, rec.id);
+  if (rec.kind === 'contact') return { own, ownArgs, assoc: null, assocArgs: [] };
   if (rec.kind === 'company') {
     return {
-      own: 'a.company_id = ?',
-      ownArgs: [rec.id],
+      own,
+      ownArgs,
       assoc: `(a.contact_id IN (SELECT cc.contact_id FROM crm_contact_companies cc WHERE cc.user_id = ? AND cc.company_id = ?)
         OR a.contact_id IN (SELECT pc.id FROM crm_contacts pc WHERE pc.user_id = ? AND pc.company_id = ?)
         OR a.deal_id IN (SELECT dc.deal_id FROM crm_deal_companies dc WHERE dc.user_id = ? AND dc.company_id = ?))`,
@@ -67,8 +74,8 @@ function recordConditions(ws: string, rec: TimelineRecordRef): { own: string; ow
     };
   }
   return {
-    own: 'a.deal_id = ?',
-    ownArgs: [rec.id],
+    own,
+    ownArgs,
     assoc: `(a.contact_id IN (SELECT dct.contact_id FROM crm_deal_contacts dct JOIN crm_deals dd ON dd.id = dct.deal_id WHERE dd.user_id = ? AND dct.deal_id = ?)
       OR a.company_id IN (SELECT dco.company_id FROM crm_deal_companies dco WHERE dco.user_id = ? AND dco.deal_id = ?))`,
     assocArgs: [ws, rec.id, ws, rec.id],
@@ -129,7 +136,67 @@ export async function listRecordActivities(
     reminder_at: null,
     reminder_sent_at: null,
   })) as RecordActivityRow[];
+  const links = await listActivityLinks(
+    ws,
+    page.map((r) => r.id),
+    opts.ownerScope,
+  );
+  for (const r of page) {
+    const l = links.get(r.id);
+    if (l?.length) r.links = l;
+  }
   return { rows: await redactChatTasks(ws, page, opts.chatReader), hasMore };
+}
+
+/** Totales del timeline por tipo: propias y de asociados, más los threads de email. */
+export type { TimelineTotals };
+
+/**
+ * Cuántas actividades tiene el timeline de un registro por tipo (propias y de asociados), con la misma
+ * visibilidad que la lista y sin las que registran un email (salen dentro de su thread). Los contadores de las
+ * pestañas cuentan así todo el historial, no solo lo cargado.
+ */
+export async function countRecordActivities(
+  ws: string,
+  rec: TimelineRecordRef,
+  opts: { ownerScope?: OwnerScope; emailContactIds?: string[] } = {},
+): Promise<{ own: Record<string, number>; assoc: Record<string, number> }> {
+  const cond = recordConditions(ws, rec);
+  const scope = activityScopeSql('a', opts.ownerScope);
+  const contacts = (opts.emailContactIds ?? []).slice(0, 2000);
+  const notEmail = contacts.length
+    ? `NOT EXISTS (SELECT 1 FROM crm_emails e JOIN crm_email_contacts ec ON ec.email_id = e.id
+         WHERE e.activity_id = a.id AND ec.user_id = ? AND ec.contact_id IN (${contacts.map(() => '?').join(',')}))`
+    : null;
+  const where = [
+    'a.user_id = ?',
+    cond.assoc !== null ? `(${cond.own} OR ${cond.assoc})` : cond.own,
+    ...(scope.sql ? [scope.sql] : []),
+    ...(notEmail ? [notEmail] : []),
+  ];
+  const args: Array<string | number> = [
+    ...cond.ownArgs, // el CASE de rollup
+    ws,
+    ...cond.ownArgs,
+    ...(cond.assoc !== null ? cond.assocArgs : []),
+    ...scope.args,
+    ...(notEmail ? [ws, ...contacts] : []),
+  ];
+  const rows = (await getDb()
+    .prepare(
+      `SELECT a.type AS type, CASE WHEN ${cond.own} THEN 0 ELSE 1 END AS rollup, COUNT(*) AS n
+       FROM crm_activities a
+       WHERE ${where.join(' AND ')}
+       GROUP BY a.type, rollup`,
+    )
+    .all(...args)) as Array<{ type: string; rollup: number; n: number }>;
+  const own: Record<string, number> = {};
+  const assoc: Record<string, number> = {};
+  for (const r of rows) {
+    const into = Number(r.rollup) ? assoc : own;
+    into[r.type] = (into[r.type] ?? 0) + Number(r.n);
+  }
+  return { own, assoc };
 }
 
 /**
@@ -431,19 +498,30 @@ export async function unpinSiblings(ws: string, activityId: string): Promise<voi
     .prepare('SELECT contact_id, company_id, deal_id FROM crm_activities WHERE id = ? AND user_id = ?')
     .get(activityId, ws)) as { contact_id: string | null; company_id: string | null; deal_id: string | null } | undefined;
   if (!row) return;
-  for (const [col, val] of [['contact_id', row.contact_id], ['company_id', row.company_id], ['deal_id', row.deal_id]] as const) {
-    if (!val) continue;
+  const extra = (await db
+    .prepare('SELECT kind, record_id FROM crm_activity_links WHERE user_id = ? AND activity_id = ?')
+    .all(ws, activityId)) as Array<{ kind: 'contact' | 'company' | 'deal'; record_id: string }>;
+  const records: Array<[TimelineRecordKind, string]> = [
+    ...(row.contact_id ? [['contact', row.contact_id] as [TimelineRecordKind, string]] : []),
+    ...(row.company_id ? [['company', row.company_id] as [TimelineRecordKind, string]] : []),
+    ...(row.deal_id ? [['deal', row.deal_id] as [TimelineRecordKind, string]] : []),
+    ...extra.map((e) => [e.kind, e.record_id] as [TimelineRecordKind, string]),
+  ];
+  for (const [kind, val] of records) {
     await db
-      .prepare(`UPDATE crm_activities SET pinned = 0, updated_at = datetime('now') WHERE user_id = ? AND ${col} = ? AND pinned = 1 AND id <> ?`)
-      .run(ws, val, activityId);
+      .prepare(
+        `UPDATE crm_activities SET pinned = 0, updated_at = datetime('now') WHERE user_id = ? AND ${activityOfRecordSql('crm_activities', kind)} AND pinned = 1 AND id <> ?`,
+      )
+      .run(ws, ...activityOfRecordArgs(ws, val), activityId);
   }
 }
 
 /** Fija (o desfija) una actividad propia del registro. false si la actividad no es propia del registro. */
 export async function pinOnRecord(ws: string, activityId: string, rec: TimelineRecordRef, pinned: boolean): Promise<boolean> {
   const db = getDb();
-  const col = rec.kind === 'contact' ? 'contact_id' : rec.kind === 'company' ? 'company_id' : 'deal_id';
-  const own = await db.prepare(`SELECT 1 FROM crm_activities WHERE id = ? AND user_id = ? AND ${col} = ?`).get(activityId, ws, rec.id);
+  const own = await db
+    .prepare(`SELECT 1 FROM crm_activities a WHERE a.id = ? AND a.user_id = ? AND ${activityOfRecordSql('a', rec.kind)}`)
+    .get(activityId, ws, ...activityOfRecordArgs(ws, rec.id));
   if (!own) return false;
   if (pinned) await unpinSiblings(ws, activityId);
   await db
@@ -453,37 +531,50 @@ export async function pinOnRecord(ws: string, activityId: string, rec: TimelineR
 }
 
 /**
- * El timeline completo de una página: actividades (con rollup), emails y chats de Lines (solo en la
- * primera página), con adjuntos, detalles de llamadas, resúmenes y el origen de las tareas. Lo usan la
+ * El timeline completo de una página: actividades (con rollup), emails, chats de Lines y eventos de apps
+ * (solo en la primera página), con adjuntos, detalles de llamadas, resúmenes y el origen de las tareas. Lo usan la
  * ficha (server) y "Ver más" (GET /api/crm/timeline).
  */
 export async function buildRecordTimeline(
   user: import('./session').SessionUser,
   rec: TimelineRecordRef,
-  opts: { ownerScope: OwnerScope; chatReader: ChatReader | null; offset?: number },
+  opts: { ownerScope: OwnerScope; chatReader: ChatReader | null; offset?: number | null; emailOffset?: number | null },
 ) {
   const offset = Math.max(opts.offset ?? 0, 0);
-  const { listEmailThreads, mergeTimelineWithThreads } = await import('./crm-email');
+  const first = offset === 0 && opts.emailOffset === undefined;
+  // Threads: la primera página trae los primeros; "Cargar más" pide los siguientes con emailOffset (null: ya
+  // están todos). Sin emailOffset en una página siguiente, ninguno.
+  const emailOffset = first ? 0 : (opts.emailOffset ?? null);
+  const { listEmailThreadPage, emailTimelineIndex, mergeTimelineWithThreads } = await import('./crm-email');
   const { withActivityFiles } = await import('./crm-files');
   const { withCallDetails } = await import('./crm-voice');
   const { withCallSummaries } = await import('./crm-ai');
   const { withTaskSources } = await import('./tasks');
-  const first = offset === 0;
-  const [acts, threads, chats, changes] = await Promise.all([
-    listRecordActivities(user.id, rec, { ownerScope: opts.ownerScope, chatReader: opts.chatReader, offset }),
-    // Los threads van en la primera página; en las siguientes solo se usan sus ids para no repetir como
-    // tarjeta suelta un email que ya está dentro de un thread.
-    visibleEmailContacts(user.id, rec, opts.ownerScope)
-      .then((contactIds) => listEmailThreads(user.id, { contactIds, limit: 100 }))
-      .then((t) => (first ? t : { threads: [], activityIds: t.activityIds })),
+  const { listAppEventItems } = await import('./crm-app-events');
+  const emailContacts = await visibleEmailContacts(user.id, rec, opts.ownerScope);
+  const [acts, emailPage, emailIndex, totals, chats, changes, appEvents] = await Promise.all([
+    opts.offset === null
+      ? Promise.resolve({ rows: [] as RecordActivityRow[], hasMore: false })
+      : listRecordActivities(user.id, rec, { ownerScope: opts.ownerScope, chatReader: opts.chatReader, offset }),
+    emailOffset === null
+      ? Promise.resolve({ threads: [], hasMore: false, nextOffset: 0 })
+      : listEmailThreadPage(user.id, emailContacts, { offset: emailOffset }),
+    // Las actividades que registran un email no van como tarjeta suelta: salen dentro de su thread, cargado o
+    // por cargar.
+    emailTimelineIndex(user.id, emailContacts),
+    first ? countRecordActivities(user.id, rec, { ownerScope: opts.ownerScope, emailContactIds: emailContacts }) : Promise.resolve(null),
     first
       ? listRecordChats(user.id, rec, { personId: user.actingUser?.id ?? user.id, role: user.role }, opts.chatReader).catch(() => [])
       : Promise.resolve([] as WhatsappTimelineItem[]),
     first ? listPropertyChanges(user, rec, opts.ownerScope).catch(() => []) : Promise.resolve([] as ChangeTimelineItem[]),
+    // Eventos de apps (lib/crm-app-events.ts): solo los del registro, en la primera página.
+    first ? listAppEventItems(user.id, rec.kind, rec.id).catch(() => []) : Promise.resolve([]),
   ]);
   // Los emails de los contactos cuentan como propios de su empresa y su deal (HubSpot los asocia solo).
-  const merged = mergeTimelineWithThreads(acts.rows, threads).map((i) => ('thread' in i && i.thread ? { ...i, rollup: 0 as const } : i));
-  const extra = [...chats, ...changes];
+  const merged = mergeTimelineWithThreads(acts.rows, { threads: emailPage.threads, activityIds: emailIndex.activityIds }).map((i) =>
+    'thread' in i && i.thread ? { ...i, rollup: 0 as const } : i,
+  );
+  const extra = [...chats, ...changes, ...appEvents];
   const withChats = extra.length ? mergeTimelineWithThreads([...merged, ...extra], { threads: [], activityIds: [] }) : merged;
   const { withCommentCounts } = await import('./crm-activity-comments');
   const items = await withCommentCounts(
@@ -491,5 +582,13 @@ export async function buildRecordTimeline(
     await withCallSummaries(user.id, await withCallDetails(user.id, await withTaskSources(user, await withActivityFiles(withChats)))),
     opts.ownerScope,
   );
-  return { items, hasMore: acts.hasMore, nextOffset: offset + TIMELINE_PAGE };
+  return {
+    items,
+    hasMore: acts.hasMore || emailPage.hasMore,
+    /** Siguiente página de actividades; null: no quedan. */
+    nextOffset: acts.hasMore ? offset + TIMELINE_PAGE : null,
+    /** Siguiente página de threads de email; null: no quedan. */
+    nextEmailOffset: emailPage.hasMore ? emailPage.nextOffset : null,
+    totals: totals ? ({ ...totals, threads: emailIndex.threadCount } satisfies TimelineTotals) : null,
+  };
 }

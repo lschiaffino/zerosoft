@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
-import ContactSheet, { type SheetSharedItem } from './wa/ContactSheet';
+import type { SheetSharedItem } from './wa/ContactSheet';
+import { ContactSheet } from './wa/lazy-dialogs';
 import { formatWaPhone } from './wa/format';
 import type { WaPersonCard } from '@/lib/wa-person';
 import { api } from './ui';

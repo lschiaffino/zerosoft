@@ -36,3 +36,33 @@ describe('Docs: celdas de tablas', () => {
     expect(twice[0].rows).toEqual([['R&D', 'x']]);
   });
 });
+
+describe('Docs: tablas, texto con "<" y anchos de columna', () => {
+  const table = (extra: Record<string, unknown>) => ({ id: 't', type: 'table', content: '', ...extra }) as unknown as Parameters<typeof sanitizeBlocks>[0][number];
+
+  it('un "<" suelto en una celda es texto y no corta lo que sigue', () => {
+    const [b] = sanitizeBlocks([table({ rows: [['a < b', 'x <3 y', '1 <2> 3', 'if (a<b) c', 'p<0.05 and q<=1']] })]);
+    expect(b.rows).toEqual([['a < b', 'x <3 y', '1 <2> 3', 'if (a<b) c', 'p<0.05 and q<=1']]);
+  });
+
+  it('lo que tiene forma de etiqueta se sigue sacando, cerrada o abierta al final', () => {
+    const [b] = sanitizeBlocks([
+      table({ rows: [['<b>x</b>', 'a<img src=x onerror=alert(1)', '<!-- c -->d', '</script>e', '<?php x ?>f', 'g<script', 'h<!--']] }),
+    ]);
+    expect(b.rows).toEqual([['x', 'a', 'd', 'e', 'f', 'g', 'h']]);
+  });
+
+  it('sacar una etiqueta no arma otra', () => {
+    const [b] = sanitizeBlocks([table({ rows: [['<<b>script>alert(1)<</b>/script>', '<scr<b>ipt>x', '<<<<<<<<<<i>i>i>i>i>i>i>i>i>i>img src=x>']] })]);
+    for (const cell of b.rows![0]) expect(cell).not.toMatch(/<\/?[a-zA-Z]/);
+  });
+
+  it('los anchos quedan uno por columna y dentro de los topes; fuera de una tabla se descartan', () => {
+    const [b] = sanitizeBlocks([table({ rows: [['a', 'b', 'c']], col_widths: [200, 0, 99999, 300] })]);
+    expect(b.col_widths).toEqual([200, 0, 800]);
+    const [none] = sanitizeBlocks([table({ rows: [['a', 'b']], col_widths: [0, 0] })]);
+    expect(none.col_widths).toBeUndefined();
+    const [para] = sanitizeBlocks([{ id: 'p', type: 'paragraph', content: 'x', col_widths: [200] }]);
+    expect(para.col_widths).toBeUndefined();
+  });
+});

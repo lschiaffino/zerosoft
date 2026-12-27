@@ -5,6 +5,7 @@ import * as r_people_changes_bfd202 from "@/app/api/people/changes/route";
 import * as r_people_changes_id_55051b from "@/lib/routes/people/changes/[id]/route";
 import * as r_people_checklists_1640d6 from "@/app/api/people/checklists/route";
 import * as r_people_checklists_id_6f9e2b from "@/lib/routes/people/checklists/[id]/route";
+import * as r_people_checklists_id_remind_b18680 from "@/lib/routes/people/checklists/[id]/remind/route";
 import * as r_people_custom_reports_0c4f56 from "@/app/api/people/custom-reports/route";
 import * as r_people_custom_reports_id_2c6b0e from "@/lib/routes/people/custom-reports/[id]/route";
 import * as r_people_cycles_0fc031 from "@/app/api/people/cycles/route";
@@ -62,6 +63,7 @@ export const routes: Record<string, unknown> = {
   "/api/people/changes/[id]": r_people_changes_id_55051b,
   "/api/people/checklists": r_people_checklists_1640d6,
   "/api/people/checklists/[id]": r_people_checklists_id_6f9e2b,
+  "/api/people/checklists/[id]/remind": r_people_checklists_id_remind_b18680,
   "/api/people/custom-reports": r_people_custom_reports_0c4f56,
   "/api/people/custom-reports/[id]": r_people_custom_reports_id_2c6b0e,
   "/api/people/cycles": r_people_cycles_0fc031,

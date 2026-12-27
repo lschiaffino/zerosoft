@@ -709,5 +709,14 @@
       "duplicateBlock": "Duplicar el bloque",
       "indent": "Sangrar o quitar sangría"
     }
+  },
+  "defaultNotebook": {
+    "title": "Libreta por defecto",
+    "lead": "Acá van las notas nuevas que creás sin una libreta abierta, los recortes de páginas y las notas por email. Un email con @libreta en el asunto sigue yendo a esa libreta.",
+    "label": "Libreta para notas nuevas",
+    "none": "Sin libreta",
+    "saved": "Guardado",
+    "error": "No se pudo guardar. Probá de nuevo.",
+    "empty": "Todavía no tenés libretas. Creá una en Notes para elegirla acá."
   }
 }

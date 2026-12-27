@@ -232,6 +232,12 @@ export const Forwarded = (p: P) => (
     <path d="M14 5l6 6-6 6M20 11H10a6 6 0 0 0-6 6v1" />
   </Svg>
 );
+/** Flecha curva a la izquierda: responder (el menú de un mensaje). */
+export const ReplyIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M10 5 4 11l6 6M4 11h10a6 6 0 0 1 6 6v1" />
+  </Svg>
+);
 export const MapPin = (p: P) => (
   <Svg {...p}>
     <path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" />
@@ -381,6 +387,13 @@ export const TranslateIcon = (p: P) => (
   <Svg {...p}>
     <path d="M4 6h9M8.5 4v2M6 6c.8 3.4 3 6 6 7.5M11 6c-.8 3.4-3 6-6 7.5" />
     <path d="m13 20 4-9 4 9M14.4 17h5.2" />
+  </Svg>
+);
+/** Etiqueta: una etiqueta colgante (el comando /label). */
+export const LabelIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M3.5 12.1V5a1.5 1.5 0 0 1 1.5-1.5h7.1l8.4 8.4a1.5 1.5 0 0 1 0 2.1l-6.5 6.5a1.5 1.5 0 0 1-2.1 0z" />
+    <circle cx="8" cy="8" r="1.3" />
   </Svg>
 );
 export const UnreadIcon = (p: P) => (

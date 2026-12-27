@@ -31,6 +31,8 @@ import { SaveTemplateDialog } from './PlanTemplates';
 import TitleInput from '@/components/ui/TitleInput';
 import EntityComments from '../EntityComments';
 import EntityDocuments, { createEntityDoc } from './EntityDocuments';
+import PlanDependencies from './PlanDependencies';
+import FavoriteStar from './FavoriteStar';
 
 type Tab = 'overview' | 'issues' | 'updates';
 
@@ -269,33 +271,37 @@ export default function PlanPage({ planId, panel = false }: { planId: string; pa
             <span aria-hidden="true">›</span>
             <span className="tp-crumb-current">{plan.name}</span>
           </nav>
-          <KeyPicker
-            ariaLabel={t('plan.more')}
-            className="btn btn-ghost btn-sm btn-icon tp-more"
-            testId="tp-plan-more"
-            options={[
-              { value: 'follow', label: data.following ? t('plan.unfollow') : t('plan.followAction'), icon: <TrackIcon name="bell" size={13} /> },
-              { value: 'update', label: t('plan.writeUpdate'), icon: <TrackIcon name="pencil" size={13} /> },
-              { value: 'copy', label: t('common.copyLink'), icon: <TrackIcon name="link" size={13} /> },
-              { value: 'template', label: t('templates.saveAction'), icon: <TrackIcon name="plans" size={13} /> },
-              plan.archived_at
-                ? { value: 'unarchive', label: t('plan.unarchive'), icon: <TrackIcon name="archive" size={13} /> }
-                : { value: 'archive', label: t('plan.archive'), icon: <TrackIcon name="archive" size={13} /> },
-              { value: 'delete', label: t('plan.delete'), icon: <TrackIcon name="close" size={13} /> },
-            ]}
-            onSelect={(v) => {
-              if (v === 'follow') void follow(!data.following);
-              else if (v === 'update') writeUpdate();
-              else if (v === 'copy')
-                void copyText(panel ? `${window.location.origin}/${locale}/app/track/projects/${planId}` : window.location.href.split('?')[0]).then((ok) =>
-                  setNotice(ok ? t('common.linkCopied') : null),
-                );
-              else if (v === 'template') setSavingTemplate(true);
-              else if (v === 'archive' || v === 'unarchive') void archive(v === 'archive');
-              else if (v === 'delete') setConfirmDelete(true);
-            }}
-            trigger={<TrackIcon name="more" size={14} />}
-          />
+          <span className="tp-topbar-actions">
+            {/* Un project archivado no sale en Favoritos: sin estrella hasta desarchivarlo. */}
+            {!plan.archived_at && <FavoriteStar kind="plan" id={plan.id} />}
+            <KeyPicker
+              ariaLabel={t('plan.more')}
+              className="btn btn-ghost btn-sm btn-icon tp-more"
+              testId="tp-plan-more"
+              options={[
+                { value: 'follow', label: data.following ? t('plan.unfollow') : t('plan.followAction'), icon: <TrackIcon name="bell" size={13} /> },
+                { value: 'update', label: t('plan.writeUpdate'), icon: <TrackIcon name="pencil" size={13} /> },
+                { value: 'copy', label: t('common.copyLink'), icon: <TrackIcon name="link" size={13} /> },
+                { value: 'template', label: t('templates.saveAction'), icon: <TrackIcon name="plans" size={13} /> },
+                plan.archived_at
+                  ? { value: 'unarchive', label: t('plan.unarchive'), icon: <TrackIcon name="archive" size={13} /> }
+                  : { value: 'archive', label: t('plan.archive'), icon: <TrackIcon name="archive" size={13} /> },
+                { value: 'delete', label: t('plan.delete'), icon: <TrackIcon name="close" size={13} /> },
+              ]}
+              onSelect={(v) => {
+                if (v === 'follow') void follow(!data.following);
+                else if (v === 'update') writeUpdate();
+                else if (v === 'copy')
+                  void copyText(panel ? `${window.location.origin}/${locale}/app/track/projects/${planId}` : window.location.href.split('?')[0]).then((ok) =>
+                    setNotice(ok ? t('common.linkCopied') : null),
+                  );
+                else if (v === 'template') setSavingTemplate(true);
+                else if (v === 'archive' || v === 'unarchive') void archive(v === 'archive');
+                else if (v === 'delete') setConfirmDelete(true);
+              }}
+              trigger={<TrackIcon name="more" size={14} />}
+            />
+          </span>
         </div>
         {plan.archived_at && (
           <div className="tp-archived-note" role="status" data-testid="tp-archived-note">
@@ -881,6 +887,8 @@ function Overview({
       </section>
 
       <Milestones planId={plan.id} milestones={milestones} locale={locale} onChanged={onReload} />
+
+      <PlanDependencies plan={plan} />
 
       <EntityComments type="plan" id={plan.id} />
     </div>

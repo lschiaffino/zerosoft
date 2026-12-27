@@ -30,7 +30,7 @@ import {
   type WidgetFormValues,
 } from './widget-form-model';
 
-const WIDGET_LOCALES = ['en', 'es', 'pt', 'fr', 'de', 'it', 'nl', 'pl', 'sv', 'ru', 'tr', 'ja', 'ko', 'zh', 'id'] as const;
+const WIDGET_LOCALES = ['en', 'es', 'pt', 'fr', 'de', 'it', 'nl', 'pl', 'sv', 'ru', 'tr', 'ja', 'ko', 'zh', 'id', 'ar', 'he'] as const;
 
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 /** Lunes primero en la grilla; el índice guardado sigue siendo Date.getDay. */
@@ -236,6 +236,7 @@ export default function WidgetSettings({
               <select
                 id={`${uid}-locale`}
                 className="select"
+                data-testid="chat-widget-locale"
                 value={values.locale}
                 onChange={(e) => set('locale', e.target.value as WidgetFormValues['locale'])}
               >

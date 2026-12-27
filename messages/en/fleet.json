@@ -88,6 +88,7 @@
     "draft": "Draft",
     "autoMerge": "Auto-merge on",
     "conflicts": "Conflicts",
+    "size": "{files, plural, one {# file changed} other {# files changed}}",
     "behind": "Behind the base branch",
     "runs": "Recent workflow runs",
     "noRuns": "No workflow runs.",

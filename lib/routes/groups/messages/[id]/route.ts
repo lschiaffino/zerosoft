@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getMessageRow, reactToMessage, type MessageDto } from '@/lib/groups';
 import { deleteMessage, editMessage, forwardMessage, pinMessage, reportMessage } from '@/lib/groups-inbox';
 import { createTicket } from '@/lib/groups-tickets';
+import { pinDuration } from '@/lib/wa-pins';
 import type { TicketPriority } from '@/lib/groups-rules';
 import { chatGuard, groupsError, groupsSession, handleGroupsError, readJson, str, strArr } from '@/lib/groups-http';
 import { canSeeChat, maskChatName, maskMessage, maskTicket, unmaskEdit } from '@/lib/groups-access';
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic';
 /**
  * Acciones sobre un mensaje: { action: 'react', emoji } (emoji vacío quita la
  * reacción), { action: 'ticket', title?, priority?, assigneeId? },
- * { action: 'edit', body } (nota o mensaje propio), { action: 'pin' | 'unpin' },
+ * { action: 'edit', body } (nota o mensaje propio), { action: 'pin', duration? } (segundos: 86400, 604800 o 2592000) | 'unpin',
  * { action: 'forward', chatIds }, { action: 'report', block?, leave? } y
  * { action: 'vote', options } (la línea vota en la encuesta; vacío saca el voto), { action: 'rsvp', response } (la
  * línea responde a un evento: 'going' | 'maybe' | 'not_going'), { action: 'event_edit', event } o
@@ -83,7 +84,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       }
       return NextResponse.json(maskMessage(guard.viewer, await editMessage(s.ws, { me: s.me, isAdmin: s.isAdmin }, id, text)));
     }
-    if (b.action === 'pin' || b.action === 'unpin') return NextResponse.json(mask(await pinMessage(s.ws, s.me, id, b.action === 'pin')));
+    // Fijar por 24 horas, 7 días (sin duration) o 30 días, como en WhatsApp.
+    if (b.action === 'pin' || b.action === 'unpin') return NextResponse.json(mask(await pinMessage(s.ws, s.me, id, b.action === 'pin', pinDuration(b.duration))));
     if (b.action === 'report') return NextResponse.json(mask(await reportMessage(s.ws, s.me, id, { block: b.block === true, leave: b.leave === true })));
     if (b.action === 'forward') {
       // Solo a chats que esta persona puede ver (acceso por etiqueta).

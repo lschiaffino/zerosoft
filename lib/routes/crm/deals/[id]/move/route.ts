@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { guardWrite, sessionViewer } from '@/lib/crm-record-access';
 import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { workspaceTeamId } from '@/lib/workspace';
 import { getDb, type CrmStageRow } from '@/lib/db';
@@ -13,6 +14,7 @@ import { fieldAccessFor, guardRecordCustomWrite, redactRow, sessionFieldViewer }
 import { listMembers } from '@/lib/teams';
 import { notifyFollowers } from '@/lib/crm-follows';
 import { requestLocale } from '@/lib/request-locale';
+import { logRecordEdit } from '@/lib/crm-audit';
 import type { SessionUser } from '@/lib/session';
 
 export const runtime = 'nodejs';
@@ -32,6 +34,9 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   const scope = await sessionScope(user);
   const hidden = await guardRecord(user.id, 'deal', params.id, scope);
   if (hidden) return hidden;
+  // Lo ve pero no lo puede editar (CRM › Ajustes › Acceso): 403.
+  const denied = await guardWrite(sessionViewer(user), 'edit', 'deal', params.id);
+  if (denied) return denied;
 
   const body: unknown = await req.json().catch(() => null);
   const parsed = dealMoveSchema.safeParse(body);
@@ -145,6 +150,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     if (result.reason === 'pipeline_rule') return crmError(409, result.violation);
     return result.reason === 'not_found' ? notFound() : crmError(400, 'invalid_stage');
   }
+  // Registro de auditoría: la etapa y lo que la etapa pidió completar, si cambiaron.
+  await logRecordEdit(user, 'deal', detail.deal, result.deal, ['stageId', 'lostReason', ...Object.keys(payload.fields ?? {})], req.headers);
   // Quienes siguen el deal: aviso del cambio de etapa (no a quien lo movió).
   if (detail.deal.stage_id !== stageId) {
     await notifyFollowers({

@@ -7,10 +7,23 @@ import { NEVER_LOG_MAX } from '@/lib/crm-email-never-log-shared';
 /**
  * Ajustes › Integraciones › Nunca registrar: direcciones y dominios cuyos
  * emails no se registran en el CRM (lib/crm-email-never-log.ts). Una entrada
- * por línea, como los resultados de llamadas; solo admins guardan.
+ * por línea, como los resultados de llamadas. La del workspace la guardan los
+ * admins; la personal (scope="personal") la guarda cada persona y vale solo
+ * para sus emails, sumada a la del workspace (como en HubSpot).
  */
-export default function NeverLogSetting({ initial, canEdit }: { initial: string[]; canEdit: boolean }) {
+export default function NeverLogSetting({
+  initial,
+  canEdit,
+  scope = 'workspace',
+}: {
+  initial: string[];
+  canEdit: boolean;
+  scope?: 'workspace' | 'personal';
+}) {
   const t = useTranslations('crm');
+  const personal = scope === 'personal';
+  const tid = personal ? 'crm-never-log-personal' : 'crm-never-log';
+  const endpoint = personal ? '/api/crm/email-settings/personal' : '/api/crm/email-settings';
   const [text, setText] = useState(initial.join('\n'));
   const [count, setCount] = useState(initial.length);
   const [busy, setBusy] = useState(false);
@@ -21,7 +34,7 @@ export default function NeverLogSetting({ initial, canEdit }: { initial: string[
     setBusy(true);
     setSaved(false);
     setError(null);
-    const res = await fetch('/api/crm/email-settings', {
+    const res = await fetch(endpoint, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ neverLog: text.split('\n') }),
@@ -41,14 +54,14 @@ export default function NeverLogSetting({ initial, canEdit }: { initial: string[
   }
 
   return (
-    <div className="ui-field" data-testid="crm-never-log">
-      <label className="label" htmlFor="crm-never-log-input">
+    <div className="ui-field" data-testid={tid}>
+      <label className="label" htmlFor={`${tid}-input`}>
         {t('settings.neverLogLabel')}
       </label>
       <textarea
-        id="crm-never-log-input"
+        id={`${tid}-input`}
         className="textarea"
-        rows={6}
+        rows={personal ? 4 : 6}
         value={text}
         disabled={!canEdit || busy}
         spellCheck={false}
@@ -58,16 +71,16 @@ export default function NeverLogSetting({ initial, canEdit }: { initial: string[
           setText(e.target.value);
           setSaved(false);
         }}
-        aria-describedby="crm-never-log-help"
+        aria-describedby={`${tid}-help`}
         aria-invalid={error ? true : undefined}
-        data-testid="crm-never-log-input"
+        data-testid={`${tid}-input`}
       />
-      <p className="ui-help" id="crm-never-log-help">
-        {t('settings.neverLogHelp', { max: NEVER_LOG_MAX })} <span data-testid="crm-never-log-count">{t('settings.neverLogCount', { count })}</span>
+      <p className="ui-help" id={`${tid}-help`}>
+        {t('settings.neverLogHelp', { max: NEVER_LOG_MAX })} <span data-testid={`${tid}-count`}>{t('settings.neverLogCount', { count })}</span>
       </p>
       {canEdit ? (
         <div className="form-actions">
-          <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void save()} data-testid="crm-never-log-save">
+          <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => void save()} data-testid={`${tid}-save`}>
             {t('common.save')}
           </button>
           {saved && (
@@ -80,7 +93,7 @@ export default function NeverLogSetting({ initial, canEdit }: { initial: string[
         <p className="ui-help">{t('settings.trackingAdminOnly')}</p>
       )}
       {error && (
-        <p className="form-error" role="alert" data-testid="crm-never-log-error">
+        <p className="form-error" role="alert" data-testid={`${tid}-error`}>
           {error}
         </p>
       )}

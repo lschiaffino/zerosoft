@@ -9,6 +9,7 @@ import ExportViewButton from './ExportViewButton';
 import PrivateRecord from './PrivateRecord';
 import { TicketNameLink } from './TicketsPreview';
 import type { CustomCell, CustomColumn } from './customFieldViews';
+import { RecordSelectionProvider, SelectAllHead, SelectableRow } from './RecordSelection';
 
 /** Un asociado del ticket: con link, o "Registro privado" si quien mira no lo ve. */
 export type TicketRef = { href: string; label: string } | { private: true } | null;
@@ -45,14 +46,17 @@ interface Props {
   viewFreeze?: boolean;
   /** "Exportar la vista" (admins o el permiso de exportar del CRM): el archivo sale con estas columnas. */
   canExport?: boolean;
+  /** Listas estáticas de tickets que la persona ve: con alguna, las filas se eligen para Agregar a lista. */
+  lists?: Array<{ id: string; name: string }>;
 }
 
 /**
  * Tabla de tickets con columnas elegibles, como el índice de HubSpot: el
  * nombre siempre primero; el resto se elige, se ordena y la vista guardada lo
- * recuerda (useTableColumns, igual que Reuniones).
+ * recuerda (useTableColumns, igual que Reuniones). Las filas se eligen con una
+ * casilla para agregarlas a una lista estática.
  */
-export default function TicketsTable({ rows, locale, customColumns, viewCols, viewFreeze, canExport }: Props) {
+export default function TicketsTable({ rows, locale, customColumns, viewCols, viewFreeze, canExport, lists = [] }: Props) {
   const t = useTranslations('crm');
   const columnDefs: ColumnDef[] = [
     { id: 'name', label: t('tickets.columns.name') },
@@ -141,7 +145,7 @@ export default function TicketsTable({ rows, locale, customColumns, viewCols, vi
   }
 
   return (
-    <>
+    <RecordSelectionProvider entity="tickets" rowIds={rows.map((r) => r.id)} lists={lists}>
       <div className="tickets-table-tools">
         <EditColumns columns={columnDefs} first="name" order={cols.order} freeze={cols.freeze} onApply={cols.apply} onReset={cols.reset} />
         {canExport && <ExportViewButton entity="tickets" columns={cols.order} />}
@@ -151,6 +155,7 @@ export default function TicketsTable({ rows, locale, customColumns, viewCols, vi
           <caption className="sr-only">{t('tickets.title')}</caption>
           <thead>
             <tr>
+              <SelectAllHead />
               {cols.order.map((id) => (
                 <th key={id} scope="col" className={numeric.has(id) ? 'num cell-date' : undefined} data-col={id}>
                   {labels.get(id)}
@@ -160,7 +165,7 @@ export default function TicketsTable({ rows, locale, customColumns, viewCols, vi
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} data-testid="ticket-row">
+              <SelectableRow key={r.id} id={r.id} label={r.name} testId="ticket-row">
                 {cols.order.map((id) => (
                   <td
                     key={id}
@@ -171,11 +176,11 @@ export default function TicketsTable({ rows, locale, customColumns, viewCols, vi
                     {body(id, r)}
                   </td>
                 ))}
-              </tr>
+              </SelectableRow>
             ))}
           </tbody>
         </table>
       </div>
-    </>
+    </RecordSelectionProvider>
   );
 }

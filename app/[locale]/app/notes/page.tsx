@@ -7,6 +7,7 @@ import { notesSemanticEnabled } from '@/lib/notes-semantic';
 import { listNotebooks, listNotes, listTags, noteOwner } from '@/lib/notes';
 import { getNoteForViewer, listSharedWithMe } from '@/lib/notes-shares';
 import { listNoteTemplates, listSavedSearches } from '@/lib/notes-library';
+import { getDefaultNotebookId } from '@/lib/notes-prefs';
 import NotesApp from '@/components/notes/NotesApp';
 
 export const dynamic = 'force-dynamic';
@@ -29,12 +30,13 @@ export default async function NotesPage(props: {
   const owner = noteOwner(user);
   // ?view=shared (aviso de una libreta compartida) abre "Compartidas conmigo".
   const shared = sp.view === 'shared';
-  const [notebooks, tags, note, searches] = await Promise.all([
+  const [notebooks, tags, note, searches, defaultNotebookId] = await Promise.all([
     listNotebooks(owner),
     listTags(owner),
     // Propia o compartida conmigo (link de un aviso).
     sp.note ? getNoteForViewer(owner, String(sp.note)) : Promise.resolve(null),
     listSavedSearches(owner),
+    getDefaultNotebookId(owner),
   ]);
   // ?search=<id> (⌘K) abre una búsqueda guardada; ?q= una búsqueda suelta.
   const savedSearch = sp.search ? (searches.find((s) => s.id === sp.search) ?? null) : null;
@@ -67,6 +69,7 @@ export default async function NotesPage(props: {
       initialTemplate={template ? { title: template.title, content: template.content } : null}
       offlineOwner={{ userId: owner.personId, ws: owner.workspaceId }}
       startNew={sp.new === '1'}
+      defaultNotebookId={defaultNotebookId}
       serverNow={Date.now()}
     />
   );

@@ -267,6 +267,10 @@ export interface PullDto {
   /** clean, blocked, behind, dirty, unstable, … (mergeStateStatus en minúsculas). */
   mergeState: string;
   checks: ChecksState;
+  /** Líneas agregadas y borradas, y archivos tocados (0 si GitHub no lo informó). */
+  additions: number;
+  deletions: number;
+  changedFiles: number;
   createdAt: string | null;
   updatedAt: string | null;
 }

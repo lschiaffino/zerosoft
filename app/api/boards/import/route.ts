@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/session';
 import { createBoard, deleteBoard, saveBoardScene } from '@/lib/boards';
 import { readExcalidrawFile } from '@/lib/board-import';
+import { schematicThumbnail } from '@/lib/board-templates';
 import { getBoardFolder } from '@/lib/board-folders';
 import { emitEventSoon } from '@/lib/events';
 import { logBoardAudit } from '@/lib/board-audit';
@@ -38,7 +39,8 @@ export async function POST(req: NextRequest) {
   const folderId = typeof body.folderId === 'string' && (await getBoardFolder(user.id, body.folderId)) ? body.folderId : null;
   const name = typeof body.name === 'string' ? body.name.replace(/\.(excalidraw|json)$/i, '').trim().slice(0, 120) : '';
   const board = await createBoard(user.id, personId, name || 'Imported board', { folderId });
-  const saved = await saveBoardScene(user.id, personId, board.id, scene, board.version);
+  // Miniatura esquemática: si se importan varias, las que nadie abre no quedan con la placa vacía.
+  const saved = await saveBoardScene(user.id, personId, board.id, scene, board.version, schematicThumbnail(scene));
   if (!saved.ok) {
     await deleteBoard(user.id, board.id);
     return saved.code === 'too_large' ? jsonError(413, 'scene_too_large') : jsonError(400, 'invalid_file');

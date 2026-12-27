@@ -312,52 +312,6 @@ for (const width of [1280, 390]) {
         expect(errors, errors.join('\n')).toEqual([]);
       });
 
-      test('aviso de versión nueva: dice qué trae y enlaza al changelog', async ({ page }) => {
-        const errors = watchErrors(page);
-        await page.addInitScript(() => window.sessionStorage.setItem('zs-app-build', 'build-vieja'));
-        await page.route('**/api/version**', async (route) => {
-          const res = await route.fetch();
-          const body = (await res.json()) as Record<string, unknown>;
-          await route.fulfill({ response: res, json: { ...body, build: 'build-nueva' } });
-        });
-        await page.goto(appName === 'inbox' ? '/en/app/inbox' : '/en/app/lines/inbox', { waitUntil: 'networkidle' });
-        await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-        const banner = page.getByTestId('app-update-banner');
-        await expect(banner).toBeVisible({ timeout: FIRST_MS });
-        const news = banner.getByTestId('app-update-news');
-        await expect(news).toContainText('New:');
-        const link = banner.getByRole('link', { name: 'See what’s new' });
-        await expect(link).toHaveAttribute('href', /\/changelog#/);
-        // El pie: el enlace y los botones en una fila, debajo del texto; los botones terminan contra el borde derecho.
-        const box = async (l: Locator) => (await l.boundingBox())!;
-        const [bb, nb, lb, rb, db] = await Promise.all([box(banner), box(news), box(link), box(banner.getByRole('button', { name: 'Reload' })), box(banner.getByRole('button', { name: 'Not now' }))]);
-        expect(rb.y).toBeGreaterThanOrEqual(nb.y + nb.height - 1);
-        expect(Math.abs(rb.y + rb.height / 2 - (db.y + db.height / 2))).toBeLessThan(2);
-        expect(Math.abs(lb.y + lb.height / 2 - (rb.y + rb.height / 2))).toBeLessThan(8);
-        expect(lb.x + lb.width).toBeLessThanOrEqual(rb.x);
-        expect(bb.x + bb.width - (db.x + db.width)).toBeLessThan(24);
-        // Sigue el aspecto elegido: en Líneas, esquinas chicas y sin sombra, como los menús.
-        const lookStyle = await page.evaluate(() => {
-          const el = document.querySelector<HTMLElement>('[data-testid="app-update-banner"]')!;
-          const prev = document.documentElement.dataset.look;
-          document.documentElement.dataset.look = 'lines';
-          const cs = getComputedStyle(el);
-          const out = { radius: cs.borderTopLeftRadius, shadow: cs.boxShadow };
-          if (prev === undefined) delete document.documentElement.dataset.look;
-          else document.documentElement.dataset.look = prev;
-          return out;
-        });
-        expect(lookStyle).toEqual({ radius: '2px', shadow: 'none' });
-        // Dos líneas como mucho.
-        const lines = await news.locator('.zs-app-update-news-text').evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
-        expect(lines).toBeLessThanOrEqual(2);
-        await noSideScroll(page);
-        await shot(page, `${appName}-version-news`, width);
-        await banner.getByRole('button', { name: 'Not now' }).click();
-        await expect(banner).toHaveCount(0);
-        expect(errors, errors.join('\n')).toEqual([]);
-      });
-
       if (width >= 1024) {
         test('sidebar colapsado: carpetas sin scroll de costado', async ({ page, request }) => {
           const errors = watchErrors(page);

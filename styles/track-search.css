@@ -1,0 +1,34 @@
+/* Track › Search: caja de búsqueda y resultados con el extracto que coincide. Clases track-find-*
+   (track-search es el campo de búsqueda de las listas). Solo tokens: anda en los cinco aspectos, claro y oscuro. */
+.track-find-page { display: flex; flex-direction: column; gap: 12px; max-width: 920px; min-width: 0; }
+.track-find-form { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.track-find-field { position: relative; display: flex; align-items: center; flex: 1 1 auto; min-width: 0; }
+.track-find-field > svg { position: absolute; left: 12px; color: var(--brand-gray-2); pointer-events: none; }
+.app-frame .track-find-field .input { width: 100%; min-height: 40px; padding-left: 36px; }
+.track-find-form .btn { min-height: 40px; flex: none; }
+.track-find-hint, .track-find-count { margin: 0; }
+.track-find-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.track-find-results > li { border-bottom: 1px solid var(--line); min-width: 0; }
+.track-find-hit { display: flex; flex-direction: column; gap: 4px; padding: 10px 8px; min-height: 44px; color: var(--ink); text-decoration: none; min-width: 0; }
+.track-find-hit:hover { background: var(--brand-enamel); }
+.track-find-hit:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; background: var(--brand-enamel); }
+.track-find-hit-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.track-find-hit-main > svg { flex: none; }
+.track-find-id { flex: none; font-size: 0.75rem; color: var(--brand-gray-1); }
+.track-find-title { min-width: 0; font-size: 0.875rem; font-weight: 500; overflow-wrap: anywhere; }
+.track-find-excerpt { font-size: 0.8125rem; line-height: 1.45; color: var(--brand-gray-1); overflow-wrap: anywhere; }
+.track-find-where { margin-right: 6px; font-weight: 600; color: var(--brand-gray-2); }
+.track-find-meta { font-size: 0.75rem; color: var(--brand-gray-2); overflow-wrap: anywhere; }
+.track-find-mark { padding: 0 1px; color: inherit; background: color-mix(in srgb, var(--accent) 26%, transparent); }
+@media (max-width: 480px) {
+  .track-find-hit { padding: 10px 2px; }
+}
+
+/* Nada coincidió tal cual: los resultados son con tolerancia a un error de tipeo. */
+.track-find-fuzzy { margin: 0; font-size: 0.875rem; color: var(--ink); }
+
+/* Sin búsqueda: los issues vistos hace poco en este navegador, con las mismas filas que los resultados. */
+.track-find-recent { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin-top: 8px; }
+.track-find-recent-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.track-find-recent-title { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--brand-gray-1); }
+.track-find-recent-clear { min-height: 40px; flex: none; }

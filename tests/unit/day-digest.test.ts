@@ -11,7 +11,7 @@ import { resetFakeProvider } from '@/lib/groups-provider-fake';
 import { connectNumber, createNumber, getNumberRowById, ingestEvents } from '@/lib/groups';
 import { updatePlatformSettings } from '@/lib/groups-access';
 import { setLineAccess } from '@/lib/groups-lines';
-import { linesBrief } from '@/lib/daily-brief';
+import { linesBrief, setBriefCard } from '@/lib/daily-brief';
 import { groupsViewer } from '@/lib/groups-access';
 import { addMessage, createAccount, upsertThread } from '@/lib/inbox/core';
 import { cleanDayStart, cleanDigest, digestLocale, digestPrompt, fakeDigest, fitDigest, type DayDigest, type DigestInput } from '@/lib/wa-day-digest';
@@ -190,6 +190,8 @@ describe('lo puro', () => {
 describe('Lines: el resumen del día', () => {
   async function setup(label: string) {
     const w = await workspaceWithMember(label);
+    // El resumen con IA sale de la tarjeta "Hoy", que arranca apagada: se prende para todos.
+    for (const u of [w.owner, w.member, w.friend, w.stranger]) await setBriefCard(u.id, true);
     const ws = w.owner.id;
     const pub = await line(ws, 'Pública demo');
     const priv = await line(ws, 'Privada demo');
@@ -291,6 +293,8 @@ describe('Lines: el resumen del día', () => {
 describe('Inbox: el resumen del día', () => {
   async function setup(label: string) {
     const w = await workspaceWithMember(label);
+    // El resumen con IA sale de la tarjeta "Hoy", que arranca apagada: se prende para todos.
+    for (const u of [w.owner, w.member, w.friend, w.stranger]) await setBriefCard(u.id, true);
     const acc = await createAccount(w.member.id, {
       kind: 'whatsapp',
       provider: 'fake',

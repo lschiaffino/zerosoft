@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 const TABLES = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' } as const;
 const kindSchema = z.enum(['contact', 'company', 'deal']);
 
-/** "Ver más" del timeline de una ficha: la página siguiente de actividades (con las de sus asociados). */
+/** "Ver más" del timeline de una ficha: la página siguiente de actividades (con las de sus asociados) y de threads de email. */
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
@@ -57,11 +57,16 @@ export async function GET(req: NextRequest) {
     }));
     return NextResponse.json({ items, hasMore: false, nextOffset: items.length });
   }
-  if (!kind.success || !id || !Number.isInteger(offset) || offset < 0 || offset > 100_000) return crmError(400, 'invalid_input');
+  // offset: la siguiente página de actividades ("none": ya están todas); emailOffset: la de threads de email.
+  const actOffset = sp.get('offset') === 'none' ? null : offset;
+  const rawEmail = sp.get('emailOffset');
+  const emailOffset = rawEmail === null ? undefined : rawEmail === 'none' ? null : Number(rawEmail);
+  const badOffset = (n: number | null | undefined) => n != null && (!Number.isInteger(n) || n < 0 || n > 100_000);
+  if (!kind.success || !id || badOffset(actOffset) || badOffset(emailOffset)) return crmError(400, 'invalid_input');
   const scope = await sessionScope(user);
   if (!(await canSeeRecord(user.id, TABLES[kind.data], id, scope))) return notFound();
   const chatReader = await sessionChatReader(user, requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language')));
-  const out = await buildRecordTimeline(user, { kind: kind.data, id }, { ownerScope: scope, chatReader, offset });
+  const out = await buildRecordTimeline(user, { kind: kind.data, id }, { ownerScope: scope, chatReader, offset: actOffset, emailOffset });
   return NextResponse.json(out);
 }
 

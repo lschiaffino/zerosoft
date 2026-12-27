@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page, type Response } from '@playwright/test';
 import { ownWorkspace } from './helpers/own-workspace';
 import { setTheme } from './responsive-audit';
+import { switchLook } from './helpers/look';
 
 /**
  * CRM › Reuniones, como el índice de reuniones de HubSpot: las del equipo en
@@ -35,13 +36,13 @@ function dayAt(offsetDays: number): { db: string; day: string } {
   return { db: `${day} 12:00`, day };
 }
 
-async function seed(request: APIRequestContext, tag: string) {
+async function seed(request: APIRequestContext, tag: string, soonAt = dayAt(1).db) {
   const contact = await ok<{ id: string }>(
     request.post('/api/crm/contacts', { data: { firstName: 'Mira', lastName: `Meeting ${tag}`, email: `mm-${tag}@meetings-e2e.io` } }),
   );
   const soon = await ok<{ id: string }>(
     request.post('/api/crm/activities', {
-      data: { type: 'meeting', subject: `Demo ${tag}`, dueAt: dayAt(1).db, durationMin: 45, contactId: contact.id },
+      data: { type: 'meeting', subject: `Demo ${tag}`, dueAt: soonAt, durationMin: 45, contactId: contact.id },
     }),
   );
   const past = await ok<{ id: string }>(
@@ -405,14 +406,22 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
 }
 
 test('lista y semana se leen en los cinco aspectos, claro y oscuro, a 1280 y a 390', async ({ page, request, context }) => {
-  test.setTimeout(600_000);
+  // Tarda unos 2 minutos; con 5 de límite, un cuelgue no se lleva 10 minutos de la parte de e2e antes del reintento.
+  test.setTimeout(300_000);
+  // Sin tope propio, una navegación que no llega a `networkidle` o un `evaluate` sobre algo que no aparece esperan
+  // hasta el límite del test. Con un minuto, falla ahí y dice dónde.
+  page.setDefaultNavigationTimeout(60_000);
+  page.setDefaultTimeout(60_000);
   const tag = uid();
-  const { soon } = await seed(request, tag);
+  // La casilla del mes muestra las tres primeras reuniones del día, por hora. Los tests de arriba dejan las suyas
+  // mañana a las 12:00 en el mismo workspace: esta va más temprano, así es siempre una de las que se ven
+  // (a la misma hora quedaba entre las tres solo a veces, y el test fallaba en el primer intento).
+  const { soon } = await seed(request, tag, `${dayAt(1).day} 09:00`);
   const baseURL = test.info().project.use.baseURL as string;
   try {
     for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
       for (const theme of ['light', 'dark'] as const) {
-        expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+        await switchLook(page, look, request);
         await setTheme(context, baseURL, theme);
         for (const [vw, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
           await page.setViewportSize(viewport);
@@ -439,7 +448,19 @@ test('lista y semana se leen en los cinco aspectos, claro y oscuro, a 1280 y a 3
             await expect(page.getByTestId('meeting-edit-subject')).toBeVisible({ timeout: 3_000 });
           }).toPass(NAV);
           await noHorizontalScroll(page);
-          await page.getByRole('dialog').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+          // La entrada del diálogo, con tope: una animación sin fin (un indicador de carga) o una pausada no termina
+          // nunca, y esperarla colgaba el test hasta su límite (10 minutos de la parte de e2e).
+          await page.getByRole('dialog').evaluate((el) =>
+            Promise.race([
+              Promise.all(
+                el
+                  .getAnimations({ subtree: true })
+                  .filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity))
+                  .map((a) => a.finished.catch(() => undefined)),
+              ),
+              new Promise((resolve) => setTimeout(resolve, 2_000)),
+            ]),
+          );
           await page.screenshot({ path: test.info().outputPath(`meetings-edit-${look}-${theme}-${vw}.png`) });
           await page.keyboard.press('Escape');
           await expect(page.getByTestId('meeting-edit-subject')).toHaveCount(0);

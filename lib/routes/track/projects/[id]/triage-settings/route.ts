@@ -17,6 +17,9 @@ const patchSchema = z.object({
   ownerAnchor: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   slaEnabled: z.boolean().optional(),
   slaHours: z.object({ urgent: hours, high: hours, medium: hours, low: hours }).partial().optional(),
+  /** Contar solo de lunes a viernes, con los fines de semana de `slaTimeZone` (IANA). */
+  slaBusinessDays: z.boolean().optional(),
+  slaTimeZone: z.string().trim().min(1).max(64).optional(),
   aiModes: z.object({ assignee: mode, labels: mode, priority: mode, duplicate: mode }).partial().optional(),
 });
 

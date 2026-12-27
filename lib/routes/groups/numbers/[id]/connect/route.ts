@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { connectNumber, disconnectNumber, getNumberRow, refreshNumber, syncGroups } from '@/lib/groups';
+import { connectNumber, disconnectNumber, getNumberRow, pairNumber, refreshNumber, syncGroups } from '@/lib/groups';
 import { auditLinesAdmin, groupsError, groupsSession, handleGroupsError, numberGuard, sessionViewer } from '@/lib/groups-http';
 import { canManageNumber, fullNumberControl } from '@/lib/groups-number-perms';
 import { canSeeNumber } from '@/lib/groups-access';
@@ -47,7 +47,7 @@ export async function GET(_req: Request, ctx: Ctx) {
   }
 }
 
-/** { action: 'connect' | 'disconnect' | 'sync' | 'import' }. Conectar registra el webhook en el proveedor. Con 'import', `perChat` son los últimos mensajes por chat (10 a 500); sin él o con 0 trae todo el historial que guardó el servidor de WhatsApp, en segundo plano. */
+/** { action: 'connect' | 'disconnect' | 'sync' | 'import' | 'pair' | 'move_here' }. 'move_here' trae acá la conexión viva del mismo número que está en otra línea; 'connect' en una línea caída cuyo número está vivo en otra devuelve `elsewhere` sin abrir sesión, salvo con `force: true` (lib/groups-line-twins.ts). 'pair' con `phone`: el código para vincular desde el teléfono en vez del QR (después de 'connect'). Conectar registra el webhook en el proveedor. Con 'import', `perChat` son los últimos mensajes por chat (10 a 500); sin él o con 0 trae todo el historial que guardó el servidor de WhatsApp, en segundo plano. */
 export async function POST(req: Request, ctx: Ctx) {
   const s = await groupsSession({ write: true });
   if (s instanceof NextResponse) return s;
@@ -55,7 +55,7 @@ export async function POST(req: Request, ctx: Ctx) {
   // Conectar, reconectar, traer grupos, importar o desconectar: admins, o el dueño de la línea con permiso para conectar números.
   const guard = await numberGuard(s, id);
   if (guard instanceof NextResponse) return guard;
-  const body = (await req.json().catch(() => ({}))) as { action?: string; force?: boolean };
+  const body = (await req.json().catch(() => ({}))) as { action?: string; phone?: unknown; force?: boolean };
   // Un admin de Lines en una línea ajena: solo traer grupos (queda en el registro). Desconectarla le cierra la
   // sesión al dueño, que es el único que la vuelve a vincular; eso, vincular de nuevo o importar historial lo hace
   // el dueño o un admin del workspace.
@@ -69,6 +69,7 @@ export async function POST(req: Request, ctx: Ctx) {
       return NextResponse.json({ status: 'disconnected' });
     }
     if (body.action === 'sync') return NextResponse.json(await syncGroups(s.ws, id));
+    if (body.action === 'pair') return NextResponse.json(await pairNumber(s.ws, id, typeof body.phone === 'string' ? body.phone.slice(0, 40) : ''));
     // Reimportar chats y mensajes desde el historial del gateway (lo que ya está no se duplica).
     if (body.action === 'import') {
       const st = await reimport(s.ws, id, (body as { perChat?: number }).perChat);

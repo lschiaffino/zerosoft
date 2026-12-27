@@ -10,6 +10,7 @@ import { formatTimezone, type PublicBrand } from './cal-utils';
 import { guestLimit, isValidPhone, parseQuestions, type Question } from '@/lib/calendar-questions';
 import { isJoinableLocation, locationKey, parseLocations, type LocationOption } from '@/lib/calendar-locations';
 import { trackCalEvent } from '@/lib/calendar-tracking';
+import { durationOptionsOf } from '@/lib/calendar-durations';
 
 interface Props {
   eventType: EventTypeWithRules;
@@ -22,8 +23,10 @@ interface Props {
   prefillEmail?: string;
   /** Respuestas pre-llenadas desde la URL (?<pregunta>=…), ya validadas en el server. */
   prefillAnswers?: Record<string, string | boolean | string[]>;
-  /** Modo reprogramar (link de gestión del invitado): elige solo el nuevo horario. */
-  reschedule?: { token: string; name: string; email: string };
+  /** Modo reprogramar (link de gestión del invitado): elige solo el nuevo horario, con el largo de su reserva. */
+  reschedule?: { token: string; name: string; email: string; durationMin?: number };
+  /** Duración preelegida (?duration=), ya validada en el server contra las que ofrece el evento. */
+  initialDuration?: number;
   /** Máximo de días para reservar ya resuelto en el server (regla del evento o del workspace). */
   maxFutureDays?: number;
   /** utm_* de la URL de la página (ya limpios en el server): se guardan con la reserva. */
@@ -131,6 +134,7 @@ export default function PublicBookingPage({
   utm,
   routingSubmissionId,
   hostId,
+  initialDuration,
 }: Props) {
   const t = useTranslations('calendar');
   const fields = useMemo(() => parseQuestions(eventType.fieldsParsed).filter((f) => f.name && f.label), [eventType]);
@@ -149,6 +153,13 @@ export default function PublicBookingPage({
     const rules = (eventType.bookingRulesParsed ?? {}) as Record<string, unknown>;
     return Math.max(1, Number(maxFutureDays ?? rules.maxFutureDays ?? 30));
   }, [eventType, maxFutureDays]);
+
+  // Varias duraciones (15, 30, 60…): el invitado elige antes del día; al reprogramar se mantiene la suya.
+  const durationOptions = useMemo(() => durationOptionsOf(eventType), [eventType]);
+  const pickDuration = !reschedule && durationOptions.length > 1;
+  const [duration, setDuration] = useState(() =>
+    reschedule?.durationMin ?? (initialDuration && durationOptions.includes(initialDuration) ? initialDuration : eventType.duration_min),
+  );
 
   const brandStyle = { '--bk': brand.color, '--bk-on': brand.on } as CSSProperties;
 
@@ -216,6 +227,7 @@ export default function PublicBookingPage({
 
   const rescheduleQs = reschedule ? `&reschedule=${encodeURIComponent(reschedule.token)}` : '';
   const hostQs = hostId ? `&host=${encodeURIComponent(hostId)}` : '';
+  const durationQs = pickDuration ? `&duration=${duration}` : '';
 
   useEffect(() => {
     if (!selectedDate) {
@@ -225,7 +237,7 @@ export default function PublicBookingPage({
     let cancelled = false;
     setLoadingSlots(true);
     setSlotsError(false);
-    fetch(`/api/calendar/event-types/${eventType.id}/slots?date=${selectedDate}&timezone=${encodeURIComponent(timezone)}${rescheduleQs}${hostQs}`)
+    fetch(`/api/calendar/event-types/${eventType.id}/slots?date=${selectedDate}&timezone=${encodeURIComponent(timezone)}${rescheduleQs}${hostQs}${durationQs}`)
       .then((res) => {
         if (!res.ok) throw new Error('slots');
         return res.json();
@@ -245,7 +257,7 @@ export default function PublicBookingPage({
     return () => {
       cancelled = true;
     };
-  }, [selectedDate, timezone, eventType.id, rescheduleQs, hostQs]);
+  }, [selectedDate, timezone, eventType.id, rescheduleQs, hostQs, durationQs]);
 
   // Embebido en un iframe (embed.js): avisar el alto y la reserva confirmada.
   const embedded = typeof window !== 'undefined' && window.parent !== window;
@@ -273,7 +285,7 @@ export default function PublicBookingPage({
   useEffect(() => {
     let cancelled = false;
     setOpenDays(null);
-    fetch(`/api/calendar/event-types/${eventType.id}/slots?month=${monthKey}&timezone=${encodeURIComponent(timezone)}${rescheduleQs}${hostQs}`)
+    fetch(`/api/calendar/event-types/${eventType.id}/slots?month=${monthKey}&timezone=${encodeURIComponent(timezone)}${rescheduleQs}${hostQs}${durationQs}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { days?: string[] } | null) => {
         if (!cancelled && data?.days) setOpenDays(new Set(data.days));
@@ -282,7 +294,7 @@ export default function PublicBookingPage({
     return () => {
       cancelled = true;
     };
-  }, [monthKey, timezone, eventType.id, rescheduleQs, hostQs]);
+  }, [monthKey, timezone, eventType.id, rescheduleQs, hostQs, durationQs]);
 
   // Foco al cambiar de paso: el lector de pantalla anuncia dónde está.
   useEffect(() => {
@@ -363,6 +375,7 @@ export default function PublicBookingPage({
             utm,
             ...(routingSubmissionId ? { routingSubmissionId } : {}),
             ...(hostId ? { hostId } : {}),
+            ...(pickDuration ? { durationMin: duration } : {}),
             guests: guests.map((g) => g.trim()).filter(Boolean),
             ...(locations.length > 0
               ? { location: { key: locKey, ...(chosenLocation?.kind === 'phone_host' ? { phone: locPhone.trim() } : {}) } }
@@ -439,7 +452,9 @@ export default function PublicBookingPage({
           hostName={brand.name}
           title={eventType.title}
           meta={[
-            { icon: 'clock', text: t('booking.minutes', { n: eventType.duration_min }) },
+            ...(pickDuration && step === 'date'
+              ? []
+              : [{ icon: 'clock' as const, text: t('booking.minutes', { n: duration }) }]),
             ...(locations.length > 0
               ? [{ icon: 'pin' as const, text: locations.map(locationLabel).join(' · ') }]
               : eventType.location
@@ -450,6 +465,47 @@ export default function PublicBookingPage({
           ]}
           welcome={eventType.welcome_message}
           description={eventType.description}
+          afterMeta={pickDuration && step === 'date' && (
+            <div className="bk-durations" role="radiogroup" aria-label={t('booking.durationLabel')} data-testid="bk-durations">
+              <CalIcon name="clock" size={16} />
+              {durationOptions.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={duration === n}
+                  className={`bk-duration${duration === n ? ' is-selected' : ''}`}
+                  onClick={() => {
+                    if (duration === n) return;
+                    setDuration(n);
+                    setSelectedSlot(null);
+                  }}
+                  onKeyDown={(e) => {
+                    // Flechas entre opciones, como un grupo de radios.
+                    const i = durationOptions.indexOf(n);
+                    const next =
+                      e.key === 'ArrowRight' || e.key === 'ArrowDown'
+                        ? durationOptions[(i + 1) % durationOptions.length]
+                        : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+                          ? durationOptions[(i - 1 + durationOptions.length) % durationOptions.length]
+                          : null;
+                    if (next === null) return;
+                    e.preventDefault();
+                    setDuration(next);
+                    setSelectedSlot(null);
+                    const group = e.currentTarget.parentElement;
+                    requestAnimationFrame(() =>
+                      group?.querySelector<HTMLButtonElement>(`[data-duration="${next}"]`)?.focus(),
+                    );
+                  }}
+                  tabIndex={duration === n ? 0 : -1}
+                  data-duration={n}
+                >
+                  {t('booking.minutes', { n })}
+                </button>
+              ))}
+            </div>
+          )}
         >
           {when && step !== 'date' && (
             <div className="bk-when">
@@ -477,7 +533,7 @@ export default function PublicBookingPage({
               <dl className="bk-summary">
                 <div>
                   <dt>{t('booking.when')}</dt>
-                  <dd>
+                  <dd className="bk-summary-when" data-testid="bk-summary-when">
                     {when.date}
                     <br />
                     <span className="data">{when.time}</span> <span className="bk-muted">{formatTimezone(timezone, locale)}</span>
@@ -485,7 +541,7 @@ export default function PublicBookingPage({
                 </div>
                 <div>
                   <dt>{t('booking.who')}</dt>
-                  <dd>
+                  <dd data-testid="bk-summary-who">
                     {name}
                     <br />
                     <span className="bk-muted">{email}</span>
@@ -494,8 +550,16 @@ export default function PublicBookingPage({
                 {(chosenLocation || eventType.location) && (
                   <div>
                     <dt>{t('booking.where')}</dt>
-                    <dd>
-                      {chosenLocation ? locationLabel(chosenLocation) : eventType.location}
+                    <dd data-testid="bk-summary-where">
+                      {chosenLocation ? (
+                        locationLabel(chosenLocation)
+                      ) : isJoinableLocation(eventType.location ?? '') ? (
+                        <a className="bk-link data" href={eventType.location ?? undefined} target="_blank" rel="noopener noreferrer">
+                          {eventType.location}
+                        </a>
+                      ) : (
+                        eventType.location
+                      )}
                       {chosenLocation && bookedLocation && !(chosenLocation.kind === 'in_person' && bookedLocation === chosenLocation.value) && (
                         <>
                           <br />
@@ -646,7 +710,7 @@ export default function PublicBookingPage({
                 <button type="button" className="btn btn-ghost" onClick={() => setStep('date')}>
                   {t('booking.back')}
                 </button>
-                <button type="submit" className="btn bk-cta" aria-busy={busy || undefined} disabled={!!checkoutUrl}>
+                <button type="submit" className="btn bk-cta" data-testid="bk-confirm" aria-busy={busy || undefined} disabled={!!checkoutUrl}>
                   {busy && priceLabel
                     ? t('booking.redirecting')
                     : reschedule
@@ -801,6 +865,7 @@ export function BookingInfo({
   meta = [],
   welcome,
   description,
+  afterMeta,
   children,
 }: {
   logoUrl?: string | null;
@@ -809,6 +874,8 @@ export function BookingInfo({
   meta?: Array<{ icon: 'clock' | 'pin' | 'card' | 'globe' | 'people'; text: string; data?: boolean }>;
   welcome?: string | null;
   description?: string | null;
+  /** Va justo debajo de los datos del evento (p. ej. el selector de duración). */
+  afterMeta?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -837,6 +904,7 @@ export function BookingInfo({
           ))}
         </ul>
       )}
+      {afterMeta}
       {welcome && <p className="bk-welcome">{welcome}</p>}
       {description && <p className="bk-desc">{description}</p>}
       {children}

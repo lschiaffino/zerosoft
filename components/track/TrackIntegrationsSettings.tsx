@@ -19,6 +19,7 @@ import type { TrackGuest, ProjectAccessMember } from '@/lib/track-access';
 import { CopyField } from './TrackSettingsClient';
 import WorkspaceInviteForm from './WorkspaceInviteForm';
 import LinearSyncSettings from './LinearSyncSettings';
+import MsteamsSection from './TrackMsteamsSettings';
 import { useRefetchOnReturn } from '@/lib/use-refetch-on-return';
 
 async function send<T>(url: string, method: string, body?: unknown): Promise<{ ok: boolean; status: number; data: T }> {
@@ -143,6 +144,7 @@ export function IntegrationsSettings({ locale }: { locale: string }) {
     <div className="ui-page" data-testid="track-integrations-settings">
       <LinearSyncSettings locale={locale} />
       <SlackSection data={data} projects={projects} reload={load} locale={locale} />
+      <MsteamsSection projects={projects} />
       <SentrySection data={data} projects={projects} reload={load} locale={locale} />
       <SupportSection provider="zendesk" data={data} reload={load} locale={locale} />
       <SupportSection provider="intercom" data={data} reload={load} locale={locale} />
@@ -317,7 +319,7 @@ function SlackSection({ data, projects, reload, locale }: { data: IntegrationsDa
           </ul>
         )}
         {isAdmin ? (
-          <form className="track-int-form" onSubmit={(e) => void addSub(e)} aria-label={t('integrations.slack.addChannel')}>
+          <form className="track-int-form" onSubmit={(e) => void addSub(e)} aria-label={t('integrations.slack.addChannel')} data-testid="track-slack-add-form">
             <div className="ui-fields-2">
               <div className="ui-field">
                 <label className="label" htmlFor="slack-sub-project">
@@ -697,16 +699,124 @@ interface MetaProject {
   statuses: Array<{ id: string; name: string; category: string }>;
 }
 
-interface RuleRow {
-  projectId: string;
+interface RuleTargets {
   onDraft: string | null;
   onOpen: string | null;
   onReview: string | null;
+  onApproved: string | null;
   onMerge: string | null;
-  syncRepo: string | null;
 }
 
-const RULE_KEYS = ['onDraft', 'onOpen', 'onReview', 'onMerge'] as const;
+interface BranchRule extends RuleTargets {
+  pattern: string;
+}
+
+interface RuleRow extends RuleTargets {
+  projectId: string;
+  syncRepo: string | null;
+  branchRules: BranchRule[];
+}
+
+const RULE_KEYS = ['onDraft', 'onOpen', 'onReview', 'onApproved', 'onMerge'] as const;
+/** Igual que MAX_BRANCH_RULES en lib/track-github. */
+const MAX_BRANCH_RULES = 10;
+
+/**
+ * Reglas por rama destino de un team (como las branch specific rules de
+ * Linear): cada una con su patrón y un status por momento del PR. Controlado;
+ * viaja al formulario del team en un input oculto (JSON).
+ */
+function GithubBranchRules({
+  projectId,
+  statuses,
+  initial,
+  disabled,
+}: {
+  projectId: string;
+  statuses: MetaProject['statuses'];
+  initial: BranchRule[];
+  disabled: boolean;
+}) {
+  const t = useTranslations('track');
+  const [rows, setRows] = useState<BranchRule[]>(initial);
+  const empty: BranchRule = { pattern: '', onDraft: null, onOpen: null, onReview: null, onApproved: null, onMerge: null };
+  const patch = (i: number, next: Partial<BranchRule>) => setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...next } : r)));
+  return (
+    <fieldset className="track-gh-branch-rules" data-testid="track-github-branch-rules">
+      <legend className="label">{t('github.branchTitle')}</legend>
+      <p className="ui-help">{t('github.branchHelp')}</p>
+      <input type="hidden" name="branchRules" value={JSON.stringify(rows.filter((r) => r.pattern.trim()))} />
+      {rows.map((r, i) => (
+        <div key={i} className="track-gh-branch-rule" data-testid="track-github-branch-rule">
+          <div className="track-int-row">
+            <div className="ui-field track-gh-branch-pattern">
+              <label className="label" htmlFor={`gh-branch-${projectId}-${i}`}>
+                {t('github.branchPattern')}
+              </label>
+              <input
+                id={`gh-branch-${projectId}-${i}`}
+                className="input data"
+                value={r.pattern}
+                placeholder="staging"
+                maxLength={120}
+                autoComplete="off"
+                spellCheck={false}
+                disabled={disabled}
+                data-testid="track-github-branch-pattern"
+                onChange={(e) => patch(i, { pattern: e.target.value.replace(/\s/g, '') })}
+              />
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={disabled}
+              data-testid="track-github-branch-remove"
+              aria-label={t('github.branchRemove', { pattern: r.pattern || '…' })}
+              onClick={() => setRows((prev) => prev.filter((_, j) => j !== i))}
+            >
+              {t('github.branchRemoveShort')}
+            </button>
+          </div>
+          <div className="track-gh-rules-grid">
+            {RULE_KEYS.map((k) => (
+              <div className="ui-field" key={k}>
+                <label className="label" htmlFor={`gh-branch-${k}-${projectId}-${i}`}>
+                  {t(`github.rule.${k}`)}
+                </label>
+                <select
+                  id={`gh-branch-${k}-${projectId}-${i}`}
+                  className="select"
+                  value={r[k] ?? ''}
+                  disabled={disabled}
+                  data-testid={`track-github-branch-${k}`}
+                  onChange={(e) => patch(i, { [k]: e.target.value || null })}
+                >
+                  <option value="">{t('github.doNothing')}</option>
+                  {statuses.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+      {rows.length < MAX_BRANCH_RULES ? (
+        <button
+          type="button"
+          className="btn"
+          disabled={disabled}
+          data-testid="track-github-branch-add"
+          onClick={() => setRows((prev) => [...prev, { ...empty }])}
+        >
+          {t('github.branchAdd')}
+        </button>
+      ) : null}
+    </fieldset>
+  );
+}
 
 /**
  * Instalar la GitHub App y, por proyecto, a qué status mueve cada momento del
@@ -753,7 +863,13 @@ export function GithubExtras({ isAdmin, repoAdmin, projectId: onlyProject }: { i
     setSaved(null);
     const res = await send<{ rows: RuleRow[]; error?: string }>('/api/track/github/rules', 'PUT', { projectId, ...body }).catch(() => null);
     if (!res?.ok) {
-      setError(res?.data.error === 'invalid_repo' ? t('github.invalidRepo') : t('github.error'));
+      setError(
+        res?.data.error === 'invalid_repo'
+          ? t('github.invalidRepo')
+          : res?.data.error === 'invalid_branch'
+            ? t('github.invalidBranch')
+            : t('github.error'),
+      );
       void load();
       return;
     }
@@ -810,7 +926,16 @@ export function GithubExtras({ isAdmin, repoAdmin, projectId: onlyProject }: { i
                           checked={Boolean(rule)}
                           disabled={!isAdmin}
                           onChange={(e) => {
-                            const next: RuleRow = { projectId: p.id, onDraft: null, onOpen: firstOf('in_progress'), onReview: null, onMerge: firstOf('done'), syncRepo: null };
+                            const next: RuleRow = {
+                              projectId: p.id,
+                              onDraft: null,
+                              onOpen: firstOf('in_progress'),
+                              onReview: null,
+                              onApproved: null,
+                              onMerge: firstOf('done'),
+                              syncRepo: null,
+                              branchRules: [],
+                            };
                             // Optimista: el formulario aparece (o se va) ya; la respuesta lo confirma.
                             setRules((prev) => (e.target.checked ? [...(prev ?? []).filter((r) => r.projectId !== p.id), next] : (prev ?? []).filter((r) => r.projectId !== p.id)));
                             void saveRule(p.id, e.target.checked ? next : { reset: true });
@@ -831,7 +956,21 @@ export function GithubExtras({ isAdmin, repoAdmin, projectId: onlyProject }: { i
                           e.preventDefault();
                           const f = new FormData(e.currentTarget);
                           const v = (k: string) => (String(f.get(k) ?? '') || null) as string | null;
-                          void saveRule(p.id, { onDraft: v('onDraft'), onOpen: v('onOpen'), onReview: v('onReview'), onMerge: v('onMerge'), syncRepo: v('syncRepo') });
+                          let branchRules: BranchRule[] = [];
+                          try {
+                            branchRules = JSON.parse(String(f.get('branchRules') ?? '[]')) as BranchRule[];
+                          } catch {
+                            branchRules = [];
+                          }
+                          void saveRule(p.id, {
+                            onDraft: v('onDraft'),
+                            onOpen: v('onOpen'),
+                            onReview: v('onReview'),
+                            onApproved: v('onApproved'),
+                            onMerge: v('onMerge'),
+                            syncRepo: v('syncRepo'),
+                            branchRules,
+                          });
                         }}
                       >
                         <div className="track-gh-rules-grid">
@@ -851,6 +990,13 @@ export function GithubExtras({ isAdmin, repoAdmin, projectId: onlyProject }: { i
                             </div>
                           ))}
                         </div>
+                        <GithubBranchRules
+                          key={JSON.stringify(rule.branchRules ?? [])}
+                          projectId={p.id}
+                          statuses={p.statuses}
+                          initial={rule.branchRules ?? []}
+                          disabled={!isAdmin}
+                        />
                         <div className="ui-field">
                           <label className="label" htmlFor={`gh-sync-${p.id}`}>
                             {t('github.syncRepo')}
@@ -865,7 +1011,7 @@ export function GithubExtras({ isAdmin, repoAdmin, projectId: onlyProject }: { i
                           />
                           <p className="ui-help">{t('github.syncRepoHelp')}</p>
                         </div>
-                        <button type="submit" className="btn" disabled={!isAdmin}>
+                        <button type="submit" className="btn" disabled={!isAdmin} data-testid="track-github-rule-save">
                           {t('github.save')}
                         </button>
                       </form>

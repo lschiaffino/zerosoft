@@ -47,7 +47,7 @@ import {
   type StoreSettings,
   type DiscountInput,
 } from './shop-schema';
-import { priceChangeError, repriceVariant, roundToCurrency, type DiscountRule, type PriceChange, type ShippingRate, type TaxRate } from './shop-money';
+import { normalizeRegion, priceChangeError, repriceVariant, roundToCurrency, type DiscountRule, type PriceChange, type ShippingRate, type TaxRate } from './shop-money';
 
 export { ShopError };
 
@@ -1490,7 +1490,20 @@ export async function listShippingRates(ws: string): Promise<ShippingRate[]> {
     minWeightG: r.min_weight_g == null ? null : Number(r.min_weight_g),
     maxWeightG: r.max_weight_g == null ? null : Number(r.max_weight_g),
     freeOverCents: r.free_over_cents == null ? null : Number(r.free_over_cents),
+    regions: parseJson<string[]>(r.regions, []),
+    postalCodes: parseJson<string[]>(r.postal_codes, []),
   }));
+}
+
+/** Sin repetidos según `key` (se queda la primera forma escrita). */
+function dedupeFold(list: string[], key: (s: string) => string): string[] {
+  const seen = new Set<string>();
+  return list.filter((s) => {
+    const k = key(s);
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }
 
 export async function replaceShippingRates(actor: ShopActor, raw: unknown): Promise<ShippingRate[]> {
@@ -1506,7 +1519,7 @@ export async function replaceShippingRates(actor: ShopActor, raw: unknown): Prom
   for (const [i, r] of parsed.data.entries()) {
     await db
       .prepare(
-        'INSERT INTO shop_shipping_rates (id, workspace_id, name, kind, countries, price_cents, min_weight_g, max_weight_g, free_over_cents, position, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO shop_shipping_rates (id, workspace_id, name, kind, countries, price_cents, min_weight_g, max_weight_g, free_over_cents, position, note, regions, postal_codes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
       .run(
         r.id && /^ship_[A-Za-z0-9_-]{6,20}$/.test(r.id) ? r.id : newId('ship'),
@@ -1520,6 +1533,9 @@ export async function replaceShippingRates(actor: ShopActor, raw: unknown): Prom
         r.freeOverCents == null ? null : roundToCurrency(r.freeOverCents, store.currency),
         i,
         r.kind === 'pickup' ? r.note : '',
+        // El retiro no tiene zona: se ofrece a cualquier dirección.
+        JSON.stringify(r.kind === 'pickup' ? [] : dedupeFold(r.regions, normalizeRegion)),
+        JSON.stringify(r.kind === 'pickup' ? [] : dedupeFold(r.postalCodes, (p) => p.toUpperCase().replace(/\s+/g, ''))),
       );
   }
   return listShippingRates(actor.ws);

@@ -11,6 +11,11 @@
  * Las mantienen triggers sobre crm_activities (cualquier alta, edición o baja,
  * venga de donde venga), así que listar y ordenar por ellas es una columna
  * más. Este módulo arma el SQL; no importa lib/db (lo usa la migración).
+ *
+ * Desde la versión 3 (migración 20261219_1201_crm_activity_links) cuentan
+ * también las actividades donde el registro es uno de los extra
+ * (crm_activity_links), y triggers sobre esa tabla recalculan al sumar o
+ * quitar un registro.
  */
 import { formatDate } from './utils';
 
@@ -34,8 +39,20 @@ const LAST_CONTACTED =
   "MAX(CASE WHEN a.type IN ('call', 'meeting') OR (a.type = 'email' AND a.direction <> 'inbound') THEN a.created_at" +
   " WHEN a.type = 'task' AND a.done = 1 AND a.task_kind IN ('call', 'email') THEN a.done_at END)";
 
-/** Versión del SQL: 1 = antes de task_kind (la usa la migración vieja, sobre una base sin esa columna). */
-export type ActivityDatesVersion = 1 | 2;
+/**
+ * Versión del SQL: 1 = antes de task_kind (la usa la migración vieja, sobre una base sin esa columna); 2 = solo el
+ * registro principal de cada actividad (la migración 077); 3 = también los registros extra (crm_activity_links).
+ */
+export type ActivityDatesVersion = 1 | 2 | 3;
+
+/** La versión vigente, para recalcular fuera de las migraciones. */
+export const ACTIVITY_DATES_CURRENT: ActivityDatesVersion = 3;
+
+const KIND_OF: Record<ActivityDateTable, 'contact' | 'company' | 'deal'> = {
+  crm_contacts: 'contact',
+  crm_companies: 'company',
+  crm_deals: 'deal',
+};
 const NEXT_ACTIVITY =
   "MIN(CASE WHEN a.done = 0 AND a.due_at IS NOT NULL AND a.type IN ('task', 'call', 'meeting') THEN a.due_at END)";
 
@@ -45,9 +62,13 @@ const NEXT_ACTIVITY =
  */
 export function activityDatesUpdateSql(table: ActivityDateTable, where?: string, version: ActivityDatesVersion = 2): string {
   const fk = ACTIVITY_DATE_TABLES.find((x) => x.table === table)!.fk;
+  const of =
+    version === 3
+      ? `(a.${fk} = ${table}.id OR a.id IN (SELECT al.activity_id FROM crm_activity_links al WHERE al.user_id = ${table}.user_id AND al.kind = '${KIND_OF[table]}' AND al.record_id = ${table}.id))`
+      : `a.${fk} = ${table}.id`;
   return `UPDATE ${table} SET (last_activity_at, last_contacted_at, next_activity_at) = (
     SELECT ${LAST_ACTIVITY}, ${version === 1 ? LAST_CONTACTED_V1 : LAST_CONTACTED}, ${NEXT_ACTIVITY}
-    FROM crm_activities a WHERE a.${fk} = ${table}.id
+    FROM crm_activities a WHERE ${of}
   )${where ? ` WHERE ${where}` : ''}`;
 }
 
@@ -55,13 +76,43 @@ export function activityDatesUpdateSql(table: ActivityDateTable, where?: string,
 const WATCHED = ['type', 'due_at', 'done', 'done_at', 'created_at', 'direction', 'contact_id', 'company_id', 'deal_id'];
 
 function body(refs: Array<'NEW' | 'OLD'>, version: ActivityDatesVersion): string {
-  return ACTIVITY_DATE_TABLES.flatMap(({ table, fk }) =>
+  const own = ACTIVITY_DATE_TABLES.flatMap(({ table, fk }) =>
     refs.map((ref) => `  ${activityDatesUpdateSql(table, `${ref}.${fk} IS NOT NULL AND id = ${ref}.${fk}`, version)};`),
-  ).join('\n');
+  );
+  // Versión 3: también los registros extra de la actividad (el id de la actividad no cambia).
+  const linked =
+    version === 3
+      ? ACTIVITY_DATE_TABLES.map(
+          ({ table }) =>
+            `  ${activityDatesUpdateSql(table, `id IN (SELECT record_id FROM crm_activity_links WHERE activity_id = ${refs[refs.length - 1]}.id AND kind = '${KIND_OF[table]}')`, version)};`,
+        )
+      : [];
+  return [...own, ...linked].join('\n');
 }
 
 /** Nombres de los triggers (la migración 077 los recrea con el SQL nuevo). */
 export const ACTIVITY_DATE_TRIGGERS = ['trg_crm_activity_dates_ai', 'trg_crm_activity_dates_au', 'trg_crm_activity_dates_ad'] as const;
+
+/** Triggers sobre crm_activity_links (versión 3): sumar, quitar o mover un registro extra recalcula sus fechas. */
+export const ACTIVITY_LINK_DATE_TRIGGERS = ['trg_crm_activity_links_dates_ai', 'trg_crm_activity_links_dates_au', 'trg_crm_activity_links_dates_ad'] as const;
+
+export function activityLinkDateTriggersSql(): string {
+  const of = (ref: 'NEW' | 'OLD') =>
+    ACTIVITY_DATE_TABLES.map(
+      ({ table }) => `  ${activityDatesUpdateSql(table, `${ref}.kind = '${KIND_OF[table]}' AND id = ${ref}.record_id`, 3)};`,
+    ).join('\n');
+  return `
+CREATE TRIGGER IF NOT EXISTS trg_crm_activity_links_dates_ai AFTER INSERT ON crm_activity_links BEGIN
+${of('NEW')}
+END;
+CREATE TRIGGER IF NOT EXISTS trg_crm_activity_links_dates_au AFTER UPDATE ON crm_activity_links BEGIN
+${of('OLD')}
+${of('NEW')}
+END;
+CREATE TRIGGER IF NOT EXISTS trg_crm_activity_links_dates_ad AFTER DELETE ON crm_activity_links BEGIN
+${of('OLD')}
+END;`;
+}
 
 /** DDL de los triggers (idempotente). */
 export function activityDateTriggersSql(version: ActivityDatesVersion = 2): string {

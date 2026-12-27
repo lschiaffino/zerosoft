@@ -3,7 +3,8 @@
     "documents": "Documentos",
     "spaces": "Espaços",
     "new": "Novo documento",
-    "analytics": "Análises"
+    "analytics": "Análises",
+    "contacts": "Contatos"
   },
   "common": {
     "cancel": "Cancelar",
@@ -301,6 +302,24 @@
     "numberedHelp": "Mostra 1, 2, 2.1 antes de cada pasta e documento, aqui e para quem abre um link, para que possam citá-los pelo número. Quem visita pode baixar o índice.",
     "downloadIndex": "Baixar índice"
   },
+  "contacts": {
+    "title": "Contatos",
+    "desc": "Cada pessoa que abriu um link com o email, em todos os seus documentos e espaços.",
+    "search": "Buscar por email",
+    "noMatch": "Nenhum contato corresponde a essa busca.",
+    "emptyTitle": "Ainda não há contatos",
+    "emptyBody": "Um contato aparece quando alguém abre um dos seus links e digita o email. Peça um email nas opções do link.",
+    "colContact": "Contato",
+    "colDocuments": "Documentos",
+    "lastOpened": "Último aberto: {title}",
+    "since": "Primeira visita em {date}",
+    "openCrm": "Abrir no CRM",
+    "totalTime": "Tempo total",
+    "documentsTitle": "Documentos que abriu",
+    "visitsTitle": "Últimas visitas",
+    "colWhere": "Dispositivo e lugar",
+    "completion": "{pct}% lido"
+  },
   "settings": {
     "title": "Ajustes do Send",
     "desc": "A marca que as pessoas veem ao abrir um link.",
@@ -369,7 +388,14 @@
     "agreeTitle": "Aceite o acordo para continuar",
     "agreeBody": "Leia antes de ver. Seu email e a hora em que você aceita ficam registrados.",
     "agreeAs": "Aceitando como {email}",
-    "agreeCta": "Aceito"
+    "agreeCta": "Aceito",
+    "jumpTo": "Página {page} de {total}. Ir para uma página",
+    "jumpTitle": "Ir para uma página",
+    "pageInput": "Número da página, de 1 a {total}",
+    "zoom": "Zoom",
+    "zoomIn": "Aproximar",
+    "zoomOut": "Afastar",
+    "zoomReset": "Ajustar à largura"
   },
   "errors": {
     "generic": "Algo deu errado. Tente de novo.",

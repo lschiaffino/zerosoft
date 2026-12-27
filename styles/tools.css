@@ -124,6 +124,14 @@
 .tool-faq-item p { padding: 0 0 22px; max-width: 72ch; color: var(--brand-gray-1); line-height: 1.65; }
 .tool-all { margin-top: 24px; }
 
+/* Guía opcional (items.<slug>.guide): pasos numerados en texto corrido. */
+.tool-guide-intro { margin-top: 16px; max-width: 72ch; color: var(--brand-gray-1); line-height: 1.65; }
+.tool-guide-steps { list-style: none; counter-reset: guide; display: grid; margin: 8px 0 0; padding: 0; }
+.tool-guide-steps li { counter-increment: guide; display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); column-gap: 8px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+.tool-guide-steps li::before { content: counter(guide) "."; grid-row: span 2; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--brand-gray-1); }
+.tool-guide-steps h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
+.tool-guide-steps p { margin-top: 6px; max-width: 72ch; color: var(--brand-gray-1); line-height: 1.65; overflow-wrap: anywhere; }
+
 /* ---------- Bloques comunes de las herramientas ---------- */
 
 .tl-split {

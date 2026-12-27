@@ -2218,7 +2218,8 @@ export async function listChatMessagesWithUsers(
 ): Promise<ChatMessageWithUser[]> {
   return (await getDb()
     .prepare(
-      `SELECT m.*, u.name AS user_name, u.email AS user_email, u.image AS user_image
+      // author_name: quien escribió un mensaje importado (no es una persona del workspace).
+      `SELECT m.*, COALESCE(u.name, m.author_name) AS user_name, u.email AS user_email, u.image AS user_image
        FROM chat_messages m
        LEFT JOIN users u ON u.id = m.user_id
        WHERE m.conversation_id = ?

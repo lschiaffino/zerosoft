@@ -362,7 +362,91 @@
     "whenEngage": "When your posts get engagement",
     "peak": "Most engagement on posts published {day} at {hour} ({n})",
     "postsN": "{n, plural, one {# post} other {# posts}}",
-    "impressionsN": "{n} impressions"
+    "impressionsN": "{n} impressions",
+    "reports": {
+      "button": "Email reports",
+      "title": "Email reports",
+      "intro": "A summary of these numbers by email, every week or every month. Each person gets only the accounts they can see.",
+      "loading": "Loading reports…",
+      "loadError": "Couldn't load the reports. Close and try again.",
+      "scheduled": "Scheduled",
+      "none": "No reports scheduled yet.",
+      "new": "New report",
+      "editing": "Edit report",
+      "cancelEdit": "Cancel",
+      "frequency": "How often",
+      "freq": {
+        "weekly": "Every week",
+        "monthly": "Every month"
+      },
+      "weekday": "Day",
+      "monthday": "Day of the month",
+      "hour": "Time",
+      "tz": "Time zone: {tz}",
+      "covers": {
+        "weekly": "Covers the 7 days before it is sent, compared with the 7 before that.",
+        "monthly": "Covers the previous calendar month, compared with the month before."
+      },
+      "recipients": "Send to",
+      "recipientsHint": "People who use Social in this workspace.",
+      "onlyYou": "You can schedule it for yourself. A Social admin can add teammates.",
+      "noRecipients": "Nobody here can receive it.",
+      "when": {
+        "weekly": "Every {day} at {time}",
+        "monthly": "Day {day} of each month at {time}"
+      },
+      "to": "To {names}",
+      "next": "Next: {when}",
+      "failed": "The last one didn't go out. It tries again on the next date.",
+      "edit": "Edit",
+      "stop": "Stop",
+      "editFor": "Edit the report {when}",
+      "stopFor": "Stop the report {when}",
+      "create": "Schedule",
+      "save": "Save",
+      "close": "Close",
+      "preview": "Preview email",
+      "created": "Report scheduled",
+      "saved": "Report saved",
+      "stopped": "Report stopped",
+      "errors": {
+        "generic": "Couldn't save. Try again.",
+        "recipient_not_allowed": "Someone in the list can't receive it. Close and try again.",
+        "too_many": "This workspace already has 10 reports scheduled.",
+        "rate": "Too many changes. Wait a minute and try again."
+      },
+      "email": {
+        "subject": {
+          "weekly": "Your weekly Social report",
+          "monthly": "Your monthly Social report"
+        },
+        "intro": {
+          "weekly": "What you published in the last 7 days and how it did.",
+          "monthly": "What you published last month and how it did."
+        },
+        "period": "{from} to {to}",
+        "kpi": {
+          "posts": "Posts",
+          "impressions": "Impressions",
+          "reach": "Reach",
+          "engagement": "Engagement",
+          "clicks": "Clicks",
+          "followers": "Followers"
+        },
+        "vsPrev": "{change} vs the previous period",
+        "same": "same as the previous period",
+        "topPosts": "Most engagement",
+        "byNetwork": "By network",
+        "nothing": "Nothing published in this period.",
+        "mediaOnly": "(photo or video only)",
+        "engagementN": "{n} engagement",
+        "postsN": "{n, plural, one {# post} other {# posts}}",
+        "open": "Open analytics",
+        "why": "You get this email because {who} scheduled it for you in Social.",
+        "whyPreview": "This is a preview. Nothing was sent.",
+        "unsubscribe": "Stop getting this email"
+      }
+    }
   },
   "library": {
     "title": "Library",

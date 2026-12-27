@@ -1,5 +1,6 @@
 {
   "sidebar": {
+    "search": "Buscar",
     "planning": "Planejamento",
     "plans": "Projetos",
     "initiatives": "Iniciativas",
@@ -11,6 +12,7 @@
     "dashboards": "Dashboards"
   },
   "cmdk": {
+    "searchIssues": "Buscar em descrições e comentários de issues",
     "newPlan": "Novo projeto",
     "newInitiative": "Nova iniciativa",
     "plans": "Projetos",
@@ -303,7 +305,35 @@
       "points": "{done} de {total} pontos concluídos · {percent}%"
     },
     "leadTeam": "Time líder",
-    "workspaceLabels": "Workspace"
+    "workspaceLabels": "Workspace",
+    "dependencies": "Dependências",
+    "depsEmpty": "Marque quais projects precisam terminar antes que este comece.",
+    "blockedBy": "Bloqueado por",
+    "blocking": "Bloqueia",
+    "addBlockedByLabel": "Adicionar um project que bloqueia este",
+    "addBlockingLabel": "Adicionar um project que este bloqueia",
+    "depSearch": "Buscar um project…",
+    "depNoProjects": "Não há outros projects",
+    "removeDependency": "Remover a dependência com {name}",
+    "depConflictBlockedBy": "Termina depois que este project começa",
+    "depConflictBlocking": "Começa antes que este project termine",
+    "depEnds": "Termina em {date}",
+    "depStarts": "Começa em {date}",
+    "depExists": "Estes projects já dependem um do outro.",
+    "depCycle": "Isso formaria um ciclo: o outro project já espera por este.",
+    "depLoading": "Carregando projects…",
+    "depAnchorButton": "Ancorar a um milestone a dependência com {name}",
+    "depAnchorBlocker": "{name} precisa chegar a",
+    "depAnchorBlocked": "antes que {name} chegue a",
+    "depAnchorEnd": "O fim",
+    "depAnchorStart": "O início",
+    "depAnchorEndShort": "fim",
+    "depAnchorStartShort": "início",
+    "depAnchorNoMilestones": "Nenhum dos dois projects tem milestones ainda. Adicione em Milestones para ancorar esta dependência.",
+    "depThisProject": "Este project",
+    "depMilestoneOption": "{name} · {date}",
+    "depMilestoneOn": "{name} · {date}",
+    "depConflictAnchored": "As datas não batem"
   },
   "updates": {
     "composerTitle": "Novo update",
@@ -332,7 +362,11 @@
       "archived": "{actor} arquivou o projeto",
       "unarchived": "{actor} desarquivou o projeto",
       "leadTeam": "{actor} definiu {team} como time líder",
-      "leadTeamRemoved": "{actor} removeu o time líder"
+      "leadTeamRemoved": "{actor} removeu o time líder",
+      "depBlockedBy": "{actor} marcou este project como bloqueado por {name}",
+      "depBlocking": "{actor} marcou que este project bloqueia {name}",
+      "depRemoved": "{actor} removeu a dependência com {name}",
+      "convertedFromIssue": "{actor} criou o project a partir de {id}"
     },
     "reactions": "Reações",
     "you": "Você",
@@ -371,7 +405,8 @@
     "deleteTitle": "Excluir {name}?",
     "deleteBody": "Os projetos ficam. As sub-iniciativas sobem um nível.",
     "notFound": "Esta iniciativa não existe ou você não pode vê-la.",
-    "back": "Todas as iniciativas"
+    "back": "Todas as iniciativas",
+    "remindersHelp": "Enquanto a iniciativa está ativa, o responsável recebe um aviso às 9:00 desse dia se nenhum update foi publicado no período."
   },
   "roadmap": {
     "title": "Roadmap",
@@ -394,7 +429,9 @@
     "unscheduledHelp": "Defina uma data-alvo para colocá-lo no roadmap.",
     "emptyTitle": "O roadmap está vazio",
     "emptyBody": "Os projetos com data-alvo aparecem aqui como barras que dá para arrastar.",
-    "updateError": "Não foi possível mudar as datas. Tente de novo."
+    "updateError": "Não foi possível mudar as datas. Tente de novo.",
+    "depLine": "{from} bloqueia {to}",
+    "depLineConflict": "{from} bloqueia {to}, mas termina depois que ele começa"
   },
   "cycles": {
     "title": "Cycles",
@@ -436,7 +473,26 @@
     "new": "Novo cycle",
     "newName": "Cycle {n}",
     "overlap": "Esse cycle se sobreporia a outro da equipe.",
-    "pickTeam": "Escolha uma equipe…"
+    "pickTeam": "Escolha uma equipe…",
+    "daysLeft": "{count, plural, =0 {Termina hoje} one {Falta # dia} other {Faltam # dias}}",
+    "startsIn": "{count, plural, one {Começa amanhã} other {Começa em # dias}}",
+    "previousCycle": "Cycle anterior: {name}",
+    "nextCycle": "Próximo cycle: {name}",
+    "tabIssues": "Issues",
+    "tabProgress": "Progresso",
+    "summaryDone": "{done} de {total} {unit} concluídos",
+    "summaryStarted": "{count, plural, one {# iniciado} other {# iniciados}}",
+    "summaryAdded": "{count, plural, one {# adicionado depois do início} other {# adicionados depois do início}}",
+    "noIssues": "Este cycle não tem issues",
+    "noIssuesBody": "Aperte C para criar um aqui, ou adicione issues de qualquer lista com ⇧C.",
+    "assignees": "Responsáveis",
+    "unassigned": "Sem responsável",
+    "unknownPerson": "Não está mais na equipe",
+    "personLoad": "{done} de {total} concluídos, {started} iniciados",
+    "panel": "Progresso do cycle",
+    "showPanel": "Mostrar o progresso do cycle",
+    "hidePanel": "Ocultar o progresso do cycle",
+    "panelMore": "Ver todo o progresso"
   },
   "insights": {
     "title": "Insights",

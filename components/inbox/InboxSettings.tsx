@@ -4,7 +4,10 @@ import SettingsSearch from '@/components/app/SettingsSearch';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import InternalContactsPanel from '@/components/groups/InternalContacts';
+import ScheduledExportsPanel from '@/components/groups/ScheduledExportsPanel';
 import { Link, useRouter } from '@/i18n/navigation';
+import { AUTO_REMIND_DAYS } from '@/lib/inbox/auto-remind-days';
+import { AWAY_TEXT_MAX, awayDayLabel, dayEndIso, dayStartIso, isoToDay } from '@/lib/inbox/away-rules';
 import { MAX_WHATSAPP_ACCOUNTS, SHORTCUTS, type FolderDto, type InboxAccountDto, type SnippetDto } from '@/lib/inbox/types';
 import { api, longWhen, notifyInboxChanged } from './api';
 import { FolderDialog, Modal } from './InboxDialogs';
@@ -15,6 +18,10 @@ import type { InboxStateDto } from './InboxApp';
 import ChatStyleSection from '@/components/chat-style/ChatStyleSection';
 import DisplaySection from '@/components/chat-style/DisplaySection';
 import { useRefetchOnReturn } from '@/lib/use-refetch-on-return';
+import AutoRepliesPanel from '@/components/groups/AutoRepliesPanel';
+import ChatLinkPanel from '@/components/groups/ChatLinkPanel';
+import PairByPhone from '@/components/groups/wa/PairByPhone';
+import SavedMediaField, { SavedMediaTag, appendSavedMedia, type SavedMediaValue } from '@/components/ui/SavedMediaField';
 
 interface ConnectState {
   status: 'pending' | 'qr' | 'connected' | 'disconnected' | 'error';
@@ -118,6 +125,14 @@ export function WhatsappQrDialog({
               <li>{t('qr3')}</li>
             </ol>
             <p className="ib-help">{t('qrRefresh')}</p>
+            <PairByPhone
+              request={async (phone) => {
+                const qs = new URLSearchParams({ pair: '1' });
+                if (target) qs.set('account', target);
+                const r = await api<{ code: string }>(`/api/inbox/whatsapp?${qs}`, { method: 'POST', json: { phone } });
+                return r.ok && r.data.code ? { code: r.data.code } : { error: r.data.error ?? 'generic' };
+              }}
+            />
           </div>
         ) : (
           <div>
@@ -141,7 +156,20 @@ export function WhatsappQrDialog({
  * Un número de WhatsApp de la persona (puede vincular varios, hasta MAX_WHATSAPP_ACCOUNTS). `canAdd`: el último
  * número conectado ofrece "Vincular otro número".
  */
-function WhatsappCard({ account, available, canAdd = false, onChange }: { account: InboxAccountDto | undefined; available: boolean; canAdd?: boolean; onChange: () => void }) {
+function WhatsappCard({
+  account,
+  available,
+  canAdd = false,
+  showPrivacy = true,
+  onChange,
+}: {
+  account: InboxAccountDto | undefined;
+  available: boolean;
+  canAdd?: boolean;
+  /** La nota de privacidad va una vez, en el primer número: es la misma para todos. */
+  showPrivacy?: boolean;
+  onChange: () => void;
+}) {
   const t = useTranslations('inbox.settings.whatsapp');
   const te = useTranslations('inbox.errors');
   const [linking, setLinking] = useState<false | 'link' | 'resync' | 'add'>(false);
@@ -174,12 +202,19 @@ function WhatsappCard({ account, available, canAdd = false, onChange }: { accoun
             {connected && account?.backfilling ? ` · ${t('backfilling')}` : ''}
           </p>
         </div>
-        <span className={`badge ${connected ? 'badge-ok' : 'badge-warn'}`}>{connected ? t('statusOn') : t('statusOff')}</span>
+        <span className="gr-status ib-wa-status" data-tone={connected ? 'ok' : 'warn'}>
+          <span className="gr-status-mark" aria-hidden="true" />
+          <span>{connected ? t('statusOn') : t('statusOff')}</span>
+        </span>
       </div>
+      {/* El aviso en una línea; el porqué y cómo arreglarlo, al abrirlo. */}
       {connected && account?.archiveSyncBroken && (
-        <p className="ui-error" role="status" data-testid="inbox-wa-archive-broken">
-          {t('archiveBroken')}
-        </p>
+        <details className="ib-wa-warn" data-testid="inbox-wa-archive-broken">
+          <summary>
+            {t('archiveShort')} <span className="ib-wa-warn-why">{t('archiveWhy')}</span>
+          </summary>
+          <p className="ib-help">{t('archiveBroken')}</p>
+        </details>
       )}
       {!available ? (
         <p className="ib-help">{t('unavailable')}</p>
@@ -217,7 +252,11 @@ function WhatsappCard({ account, available, canAdd = false, onChange }: { accoun
           {err}
         </p>
       )}
-      <p className="ib-help">{t('privacy')}</p>
+      {showPrivacy && (
+        <p className="ib-help" data-testid="inbox-wa-privacy">
+          {t('privacy')}
+        </p>
+      )}
       <WhatsappQrDialog
         // Una sesión por cuenta: agregar un número no reusa el estado del QR de este.
         key={linking === 'add' ? 'add' : 'own'}
@@ -398,6 +437,9 @@ function EmailCard({ provider, accounts, available, onChange }: { provider: 'gma
               </span>
               <SignatureField account={a} onSaved={onChange} />
               <ReadReceiptsField account={a} onSaved={onChange} />
+              <AutoRemindField account={a} onSaved={onChange} />
+              <AutoDraftsField account={a} onSaved={onChange} />
+              <AwayField account={a} onSaved={onChange} />
             </li>
           ))}
         </ul>
@@ -445,6 +487,10 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
   const [shortcut, setShortcut] = useState('');
   const [body, setBody] = useState('');
   const [shared, setShared] = useState(false);
+  // El archivo que sale con el texto (como las respuestas rápidas de WhatsApp Business o los snippets de Superhuman).
+  const [media, setMedia] = useState<SavedMediaValue>({ current: null, picked: null });
+  const [saving, setSaving] = useState(false);
+  const tm = useTranslations('common.savedMedia');
   const [err, setErr] = useState('');
   const [delId, setDelId] = useState<string | null>(null);
   useEffect(() => {
@@ -453,16 +499,36 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
     setShortcut(edit === 'new' ? '' : edit.shortcut);
     setBody(edit === 'new' ? '' : edit.body);
     setShared(edit === 'new' ? false : edit.shared);
+    setMedia({ current: edit !== 'new' && edit.media ? { name: edit.media.name, size: edit.media.size } : null, picked: null });
     setErr('');
   }, [edit]);
+  const hasMedia = !!(media.picked || media.current);
   // Los propios se editan; los del equipo (de otra persona) solo se usan.
   const mine = snippets.filter((s) => s.mine);
   const team = snippets.filter((s) => !s.mine);
   const save = async () => {
     const json = { title: title.trim(), shortcut, body, shared };
-    const r = edit === 'new' || !edit ? await api('/api/inbox/snippets', { method: 'POST', json }) : await api(`/api/inbox/snippets/${edit.id}`, { method: 'PATCH', json });
+    const isNew = edit === 'new' || !edit;
+    const had = !isNew && !!edit.media;
+    const url = isNew ? '/api/inbox/snippets' : `/api/inbox/snippets/${edit.id}`;
+    setSaving(true);
+    let r;
+    if (media.picked || (had && !media.current)) {
+      // Con un archivo nuevo, o sacando el que tenía: multipart.
+      const form = new FormData();
+      form.append('title', json.title);
+      form.append('shortcut', shortcut);
+      form.append('body', body);
+      form.append('shared', shared ? '1' : '0');
+      appendSavedMedia(form, media, had);
+      r = await api(url, { method: isNew ? 'POST' : 'PATCH', body: form });
+    } else {
+      r = await api(url, { method: isNew ? 'POST' : 'PATCH', json });
+    }
+    setSaving(false);
     if (!r.ok) {
-      setErr(te.has(r.data.error ?? '') ? te(r.data.error as string) : te('generic'));
+      const code = r.data.error ?? '';
+      setErr(code === 'too_large' ? tm('tooLarge') : te.has(code) ? te(code) : te('generic'));
       return;
     }
     setEdit(null);
@@ -497,6 +563,7 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
                 {s.shortcut && <span className="kbd">;{s.shortcut}</span>}
                 {s.shared && <span className="ib-snippet-team">{t('sharedBadge')}</span>}
                 <span className="ib-snippet-body">{s.body}</span>
+                {s.media && <SavedMediaTag name={s.media.name} />}
               </span>
               <span className="ib-row">
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(s)} data-testid="inbox-snippet-edit">
@@ -524,6 +591,7 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
                   {s.shortcut && <span className="kbd">;{s.shortcut}</span>}
                   {s.author && <span className="ib-snippet-team">{t('by', { name: s.author })}</span>}
                   <span className="ib-snippet-body">{s.body}</span>
+                  {s.media && <SavedMediaTag name={s.media.name} />}
                 </span>
               </li>
             ))}
@@ -555,9 +623,10 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
               <label className="label" htmlFor="ib-sn-body">
                 {t('body')}
               </label>
-              <textarea id="ib-sn-body" className="textarea" required rows={5} maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} />
+              <textarea id="ib-sn-body" className="textarea" required={!hasMedia} rows={5} maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} data-testid="inbox-snippet-body" />
               <p className="ui-help">{t('variables')}</p>
             </div>
+            <SavedMediaField value={media} onChange={setMedia} onError={setErr} testId="inbox-snippet-media" />
             <label className="ib-row ib-hs-auto">
               <span className="ui-switch">
                 <input type="checkbox" role="switch" checked={shared} onChange={(e) => setShared(e.target.checked)} data-testid="inbox-snippet-shared" />
@@ -575,7 +644,7 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(null)}>
               {t('cancel')}
             </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={!title.trim() || !body.trim()} data-testid="inbox-snippet-save">
+            <button type="submit" className="btn btn-primary btn-sm" disabled={!title.trim() || (!body.trim() && !hasMedia) || saving} data-testid="inbox-snippet-save">
               {t('save')}
             </button>
           </div>
@@ -663,6 +732,7 @@ export default function InboxSettings({
 }) {
   const t = useTranslations('inbox.settings');
   const ti = useTranslations('groups.wa.internal');
+  const te = useTranslations('groups.wa.exports');
   const th = useTranslations('inbox.help');
   const router = useRouter();
   const [state, setState] = useState(initial);
@@ -711,9 +781,17 @@ export default function InboxSettings({
           {t('accounts')}
         </h2>
         <div className="ib-cards">
-          {was.length === 0 && <WhatsappCard account={undefined} available={state.available.whatsapp} onChange={() => void reload()} />}
-          {was.map((a) => (
-            <WhatsappCard key={a.id} account={a} available={state.available.whatsapp} canAdd={canAddWa && a.id === lastLinked?.id} onChange={() => void reload()} />
+          {/* Una sola lista y la primera tarjeta con la misma clave con y sin cuenta: al vincular por primera vez la
+              cuenta aparece y la tarjeta (con el diálogo abierto, que muestra "Vinculado") no se desmonta. */}
+          {(was.length ? was : [undefined]).map((a, i) => (
+            <WhatsappCard
+              key={i === 0 || !a ? 'wa-first' : a.id}
+              account={a}
+              available={state.available.whatsapp}
+              canAdd={!!a && canAddWa && a.id === lastLinked?.id}
+              showPrivacy={i === 0}
+              onChange={() => void reload()}
+            />
           ))}
           <EmailCard provider="gmail" accounts={gmail} available={state.available.gmail} onChange={() => void reload()} />
           <EmailCard provider="outlook" accounts={outlookAccounts} available={!!state.available.outlook} onChange={() => void reload()} />
@@ -725,12 +803,20 @@ export default function InboxSettings({
       <DisplaySection variant="inbox" />
       <FoldersSection folders={state.folders} onChange={() => void reload()} />
       <SnippetsSection snippets={state.snippets} onChange={() => void reload()} />
+      {/* Bienvenida y ausencia de cada número de WhatsApp, como en WhatsApp Business (y en Lines, por línea). */}
+      <AutoRepliesPanel inbox />
+      {/* Link y QR para chatear con cada número de WhatsApp, como el link corto de WhatsApp Business. */}
+      <ChatLinkPanel lines={was.filter((a) => a.status === 'connected' || a.address).map((a) => ({ id: a.id, name: a.label || 'WhatsApp', phone: a.address }))} />
       <ImportPanel
         whatsappConnected={state.accounts.some((a) => a.kind === 'whatsapp' && a.status === 'connected')}
         gmailConnected={state.accounts.some((a) => a.kind === 'gmail' && a.mail !== 'outlook' && a.status === 'connected')}
         outlookConnected={state.accounts.some((a) => a.kind === 'gmail' && a.mail === 'outlook' && a.status === 'connected')}
         onDone={reloadQuiet}
       />
+      {/* Exportaciones programadas (lib/chat-exports.ts): sus chats o sus mensajes, por mail a la persona. */}
+      <section className="ib-section" id="exports" aria-label={te('title')} data-setting="inbox-exports">
+        <ScheduledExportsPanel app="inbox" />
+      </section>
       {/* Contactos internos del workspace (lib/internal-contacts.ts): los mismos que en Lines; los cambian los admins. */}
       <section className="ib-section" id="internal" aria-label={ti('title')} data-setting="inbox-internal">
         {canManageInternal ? (
@@ -800,6 +886,222 @@ function ReadReceiptsField({ account, onSaved }: { account: InboxAccountDto; onS
         <span>{t('readReceipts')}</span>
       </label>
       <p className="ib-help">{t('readReceiptsHelp')}</p>
+      {err && (
+        <p className="ui-error" role="alert">
+          {te('generic')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Borradores automáticos de una cuenta de correo (lib/inbox/auto-drafts.ts): apagados por defecto. Prendidos, un
+ * correo que llega y pide respuesta queda con un borrador de la IA en el hilo, que nunca sale solo.
+ */
+function AutoDraftsField({ account, onSaved }: { account: InboxAccountDto; onSaved: () => void }) {
+  const t = useTranslations('inbox.settings.gmail');
+  const te = useTranslations('inbox.errors');
+  const [on, setOn] = useState(!!account.autoDrafts);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  useEffect(() => setOn(!!account.autoDrafts), [account.autoDrafts]);
+  const toggle = async (next: boolean) => {
+    setOn(next);
+    setBusy(true);
+    setErr(false);
+    const r = await api('/api/inbox/accounts', { method: 'PATCH', json: { id: account.id, autoDrafts: next } });
+    setBusy(false);
+    if (!r.ok) {
+      setOn(!next);
+      setErr(true);
+      return;
+    }
+    onSaved();
+  };
+  const id = `ib-ad-${account.id}`;
+  return (
+    <div className="ib-signature ib-receipts">
+      <label className="ib-row" htmlFor={id}>
+        <span className="ui-switch">
+          <input id={id} type="checkbox" role="switch" checked={on} disabled={busy} onChange={(e) => void toggle(e.target.checked)} data-testid="email-auto-drafts" />
+        </span>
+        <span>{t('autoDrafts')}</span>
+      </label>
+      <p className="ib-help">{t('autoDraftsHelp')}</p>
+      {err && (
+        <p className="ui-error" role="alert">
+          {te('generic')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Respuesta automática de ausencia de una cuenta de correo (lib/inbox/away.ts): apagada por defecto. Prenderla abre
+ * el texto y las fechas (opcionales); se guarda con Guardar. Apagarla, si estaba guardada prendida, se guarda en el acto.
+ */
+function AwayField({ account, onSaved }: { account: InboxAccountDto; onSaved: () => void }) {
+  const t = useTranslations('inbox.settings.gmail');
+  const te = useTranslations('inbox.errors');
+  const locale = useLocale();
+  const saved = account.away ?? { on: false, text: '', from: null, until: null, active: false };
+  const [on, setOn] = useState(saved.on);
+  const [text, setText] = useState(saved.text);
+  const [from, setFrom] = useState(isoToDay(saved.from));
+  const [until, setUntil] = useState(isoToDay(saved.until, true));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    setOn(saved.on);
+    setText(saved.text);
+    setFrom(isoToDay(saved.from));
+    setUntil(isoToDay(saved.until, true));
+  }, [saved.on, saved.text, saved.from, saved.until]);
+  const save = async (next: { on: boolean; text: string; from: string; until: string }) => {
+    setBusy(true);
+    setErr('');
+    setDone(false);
+    const away = { on: next.on, text: next.text, from: next.from ? dayStartIso(next.from) : null, until: next.until ? dayEndIso(next.until) : null };
+    const r = await api('/api/inbox/accounts', { method: 'PATCH', json: { id: account.id, away } });
+    setBusy(false);
+    if (!r.ok) {
+      setErr(te.has(r.data.error ?? '') ? te(r.data.error as string) : te('generic'));
+      return false;
+    }
+    setDone(next.on);
+    onSaved();
+    notifyInboxChanged();
+    return true;
+  };
+  const toggle = (next: boolean) => {
+    setOn(next);
+    setDone(false);
+    // Apagarla cuando estaba guardada prendida: en el acto. Prenderla: se completa el texto y se guarda.
+    if (!next && saved.on) void save({ on: false, text, from, until }).then((ok) => ok || setOn(true));
+  };
+  const badDates = !!from && !!until && until < from;
+  const changed = on !== saved.on || text.trim() !== saved.text || from !== isoToDay(saved.from) || until !== isoToDay(saved.until, true);
+  const id = `ib-away-${account.id}`;
+  const status = !saved.on
+    ? ''
+    : saved.active
+      ? saved.until
+        ? t('awayActiveUntil', { when: awayDayLabel(saved.until, locale, true) })
+        : t('awayActive')
+      : saved.from && Date.parse(saved.from) > Date.now()
+        ? t('awayStarts', { when: awayDayLabel(saved.from, locale) })
+        : t('awayEnded');
+  return (
+    <div className="ib-signature ib-receipts ib-away" data-testid="email-away">
+      <label className="ib-row" htmlFor={id}>
+        <span className="ui-switch">
+          <input id={id} type="checkbox" role="switch" checked={on} disabled={busy} onChange={(e) => toggle(e.target.checked)} data-testid="email-away-toggle" />
+        </span>
+        <span>{t('away')}</span>
+      </label>
+      <p className="ib-help">{t('awayHelp')}</p>
+      {status && (
+        <p className="ib-help ib-away-status" data-testid="email-away-status" data-active={saved.active ? '1' : '0'}>
+          {status}
+        </p>
+      )}
+      {on && (
+        <form
+          className="ib-away-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!text.trim() || badDates) return;
+            void save({ on: true, text: text.trim(), from, until });
+          }}
+        >
+          <label className="label" htmlFor={`${id}-text`}>
+            {t('awayMessage')}
+          </label>
+          <textarea id={`${id}-text`} className="textarea" rows={4} maxLength={AWAY_TEXT_MAX} value={text} placeholder={t('awayPlaceholder')} onChange={(e) => setText(e.target.value)} data-testid="email-away-text" />
+          <div className="ib-away-dates">
+            <span className="ui-field">
+              <label className="label" htmlFor={`${id}-from`}>
+                {t('awayFrom')}
+              </label>
+              <input id={`${id}-from`} type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} data-testid="email-away-from" />
+            </span>
+            <span className="ui-field">
+              <label className="label" htmlFor={`${id}-until`}>
+                {t('awayUntil')}
+              </label>
+              <input id={`${id}-until`} type="date" className="input" value={until} min={from || undefined} onChange={(e) => setUntil(e.target.value)} data-testid="email-away-until" />
+            </span>
+          </div>
+          <p className="ib-help">{t('awayDatesHelp')}</p>
+          {badDates && (
+            <p className="ui-error" role="alert">
+              {t('awayBadDates')}
+            </p>
+          )}
+          <span className="ib-row">
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !text.trim() || badDates || !changed} data-testid="email-away-save">
+              {t('awaySave')}
+            </button>
+            {done && !changed && (
+              <span className="ib-help" role="status">
+                {t('awaySaved')}
+              </span>
+            )}
+          </span>
+        </form>
+      )}
+      {err && (
+        <p className="ui-error" role="alert">
+          {err}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Recordatorios automáticos de una cuenta de correo (lib/inbox/auto-remind.ts): apagados por defecto. Con días, un
+ * correo mandado que pide respuesta deja el hilo con "Recordame si no contesta".
+ */
+function AutoRemindField({ account, onSaved }: { account: InboxAccountDto; onSaved: () => void }) {
+  const t = useTranslations('inbox.settings.gmail');
+  const te = useTranslations('inbox.errors');
+  const saved = account.autoRemindDays ?? 0;
+  const [value, setValue] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  useEffect(() => setValue(saved), [saved]);
+  const change = async (next: number) => {
+    const prev = value;
+    setValue(next);
+    setBusy(true);
+    setErr(false);
+    const r = await api('/api/inbox/accounts', { method: 'PATCH', json: { id: account.id, autoRemindDays: next } });
+    setBusy(false);
+    if (!r.ok) {
+      setValue(prev);
+      setErr(true);
+      return;
+    }
+    onSaved();
+  };
+  const id = `ib-ar-${account.id}`;
+  return (
+    <div className="ib-signature ib-receipts">
+      <label className="label" htmlFor={id}>
+        {t('autoRemind')}
+      </label>
+      <select id={id} className="select ib-auto-remind" value={value} disabled={busy} onChange={(e) => void change(Number(e.target.value))} data-testid="email-auto-remind">
+        {AUTO_REMIND_DAYS.map((n) => (
+          <option key={n} value={n}>
+            {n === 0 ? t('autoRemindOff') : t('autoRemindDays', { n })}
+          </option>
+        ))}
+      </select>
+      <p className="ib-help">{t('autoRemindHelp')}</p>
       {err && (
         <p className="ui-error" role="alert">
           {te('generic')}

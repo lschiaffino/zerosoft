@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { apiViewer, guardWrite } from '@/lib/crm-record-access';
 import { requireApiUser, apiError } from '@/lib/api-auth';
 import { getDb, type CrmStageRow } from '@/lib/db';
 import { getDeal } from '@/lib/crm';
@@ -19,6 +20,9 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   if ('res' in auth) return auth.res;
   const hidden = await apiGuardRecord(auth.user.id, 'deal', params.id, await apiScope(auth));
   if (hidden) return hidden;
+  // Lo ve pero no lo puede editar (CRM › Ajustes › Acceso): 403.
+  const denied = await guardWrite(apiViewer(auth), 'edit', 'deal', params.id, 'api');
+  if (denied) return denied;
 
   const body: unknown = await req.json().catch(() => null);
   const parsed = dealMoveSchema.safeParse(body);

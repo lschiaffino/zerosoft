@@ -153,6 +153,8 @@ for (const [w, width] of [1280, 390].entries()) {
       const onb = await ctx.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'Digest', locale: 'en' } });
       expect(onb.ok(), await onb.text()).toBe(true);
       await ctx.request.post('/api/tours', { data: { kind: 'off', off: true } });
+      // La tarjeta "Hoy" arranca apagada: se prende (Ajustes › Avisos › Resumen del día › Avanzado).
+      expect((await ctx.request.patch('/api/daily-brief', { data: { card: true } })).ok()).toBe(true);
       const lines = await linesWebhook(ctx);
       const inbox = await inboxWebhook(ctx, email);
 

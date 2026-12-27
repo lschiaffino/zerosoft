@@ -25,6 +25,7 @@
  *   (como borrar una fila en Notion).
  */
 import type { DbProperty, DbRow, DocsBlock, DocsDatabase } from './docs-types';
+import { htmlRows, isRichTable } from './docs-table-cells';
 import { databasePatch, normalizeDatabase } from './docs-database';
 
 /** JSON con claves ordenadas (dos objetos iguales con otro orden de claves comparan igual). */
@@ -319,6 +320,15 @@ function mergeBlock(b: DocsBlock, t: DocsBlock, o: DocsBlock, conflicts: Set<str
     }
     const v = pick(vb, vt, vo, sink);
     if (v !== undefined) out[k] = v;
+  }
+  // Tabla simple: las filas y su formato (`cells`) se eligen por separado. Si quedaron filas de un lado
+  // y formato del otro, las filas pasan a HTML-lite: nunca se lee texto plano como HTML ni al revés.
+  if (o.type === 'table' && Array.isArray(out.rows)) {
+    const from = out.rows === ro.rows ? o : out.rows === rt.rows ? t : b;
+    if ((out.cells === 'html') !== isRichTable(from)) {
+      out.rows = htmlRows({ rows: out.rows as string[][], cells: from.cells });
+      out.cells = 'html';
+    }
   }
   if (ownDb) {
     const db = mergeDatabase(normalizeDatabase(b), normalizeDatabase(t), normalizeDatabase(o));

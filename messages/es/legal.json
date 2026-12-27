@@ -206,7 +206,8 @@
         "h": "Cookies y almacenamiento local",
         "p": [
           "Usamos solo lo necesario para que el servicio funcione: una cookie de sesión que te mantiene logueado, una cookie de preferencia de idioma, una cookie de corta duración que recuerda que desbloqueaste un link con contraseña (hasta 7 días), y el almacenamiento local del navegador para preferencias de interfaz, como una barra lateral colapsada. También usamos una cookie de zona horaria para mostrar las fechas en tu hora local, y una cookie con un hash de la cuenta que inició sesión para que las páginas guardadas para usar sin conexión solo se le muestren a quien las guardó.",
-          "El widget de Chat, cuando una empresa lo instala en su sitio, guarda un identificador de visitante aleatorio en el almacenamiento local de ese sitio. No sigue al visitante en otros sitios. Como son estrictamente necesarios para funciones que las personas pidieron, no mostramos un banner de cookies; las empresas que instalan el widget deberían mencionarlo en su propio aviso de privacidad."
+          "El widget de Chat, cuando una empresa lo instala en su sitio, guarda un identificador de visitante aleatorio en el almacenamiento local de ese sitio. No sigue al visitante en otros sitios. Como son estrictamente necesarios para funciones que las personas pidieron, no mostramos un banner de cookies; las empresas que instalan el widget deberían mencionarlo en su propio aviso de privacidad.",
+          "Mediciones de velocidad: en una de cada diez sesiones de la app, el navegador nos manda cuánto tardaron algunas acciones (abrir un chat, mandar un mensaje, cargar la página) y si es un celular o una computadora. No manda la dirección de la página, ids, textos ni nada que te identifique, y se suma enseguida a contadores por día que publicamos en status.zerosoft.ai. Con \"Do Not Track\" o Global Privacy Control prendidos en tu navegador no se mide nada."
         ]
       },
       "s06": {

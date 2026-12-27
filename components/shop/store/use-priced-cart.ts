@@ -5,7 +5,7 @@ import type { PricedCart } from '@/lib/shop-orders';
 import { onCartChange, readCart, type CartLine } from './cart-store';
 
 export interface PriceOpts {
-  address?: { country: string; region?: string } | null;
+  address?: { country: string; region?: string; postalCode?: string } | null;
   shippingRateId?: string | null;
   discountCode?: string | null;
 }

@@ -1,4 +1,5 @@
 import { ogMeta } from '@/lib/og/url';
+import { durationOptionsOf } from '@/lib/calendar-durations';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -104,7 +105,14 @@ export default async function BookPage(props: {
         utm={utm}
         routingSubmissionId={typeof searchParams.rsid === 'string' ? searchParams.rsid.slice(0, 64) : undefined}
         hostId={typeof searchParams.host === 'string' && parseHostToken(searchParams.host) ? searchParams.host : undefined}
+        initialDuration={durationParam(eventType, searchParams.duration)}
       />
     </>
   );
+}
+
+/** ?duration=60: preelige esa duración si el evento la ofrece (si no, la principal). */
+function durationParam(eventType: Parameters<typeof durationOptionsOf>[0], raw: string | string[] | undefined): number | undefined {
+  const n = typeof raw === 'string' && /^\d{1,4}$/.test(raw) ? Number(raw) : NaN;
+  return durationOptionsOf(eventType).includes(n) ? n : undefined;
 }

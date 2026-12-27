@@ -1,6 +1,7 @@
 import { e2eDb } from './helpers/db';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { waLinkIp } from './helpers/wa-link';
+import { openLine } from './helpers/lines-numbers';
 
 /**
  * Inbox y Lines con el WhatsApp falso (GROUPS_FAKE=1): desvincular y volver a
@@ -136,6 +137,7 @@ test('Lines: desconectar y volver a conectar la misma línea no duplica chats ni
   // Desconectar y volver a conectar desde Ajustes › Números.
   await page.goto('/en/app/lines/settings?tab=numbers', { waitUntil: 'networkidle' });
   const card = page.locator(`[data-number-id="${id}"]`);
+  await openLine(card);
   await card.getByTestId('line-disconnect-btn').click();
   await page.getByTestId('confirm-dialog-confirm').click();
   await expect.poll(status, { timeout: 20_000 }).toBe('disconnected');

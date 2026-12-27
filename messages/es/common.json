@@ -6,7 +6,7 @@
     "unavailable": "Este diagrama no se pudo dibujar ahora. Abajo está su código."
   },
   "meta": {
-    "tagline": "Veintiuna apps open source para tu equipo.",
+    "tagline": "Veintidós apps open source para tu equipo.",
     "description": "Apps open source para empresas: CRM, chat de soporte, agentes de IA, automatizaciones, docs y más. Corrélas en tu servidor por $0 o usá zerosoft Cloud.",
     "homeTitle": "zerosoft: apps open source para empresas, del CRM a los docs"
   },
@@ -58,7 +58,8 @@
       "calls": "Graba llamadas de venta y muestra qué mueve los deals",
       "fleet": "Mirá y respondé a tus agentes de código, PRs y deploys",
       "time": "Registrá horas por proyecto y mirá cuánto podés facturar",
-      "crew": "Corré agentes de código en paralelo, cada uno en su VM y su rama"
+      "crew": "Corré agentes de código en paralelo, cada uno en su VM y su rama",
+      "relay": "Mandá WhatsApp desde tu código con una API, webhooks y un registro"
     },
     "building": "Próximamente",
     "downloadMac": "Descargar para Mac",
@@ -170,6 +171,7 @@
     "groupCrmViews": "Vistas del CRM",
     "openForecast": "Abrir el forecast",
     "openMeetings": "Abrir reuniones",
+    "openCalls": "Abrir llamadas",
     "openApprovals": "Abrir aprobaciones",
     "openForms": "Abrir formularios",
     "openQuotes": "Abrir cotizaciones",
@@ -243,6 +245,7 @@
     "groupFleet": "Sesiones de agentes",
     "groupTimeProjects": "Proyectos de Time",
     "groupCrew": "Tareas de Crew",
+    "groupRelay": "Keys y webhooks de Relay",
     "preview": "Vista previa",
     "comingSoon": "Próximamente",
     "disabledApps": "Desactivadas para esta cuenta",
@@ -259,11 +262,13 @@
     "presenceStatus": "Estado en Lines",
     "presenceHelp": "Lines: solo quienes están en línea reciben chats nuevos. Ausente conserva sus chats; Desconectado puede pasarlos a otros si una regla lo pide.",
     "groupTrackReleases": "Releases",
-    "groupCrmMeetings": "Reuniones"
+    "groupCrmMeetings": "Reuniones",
+    "groupCrmCalls": "Llamadas del CRM",
+    "openWorkspace": "Abrir el espacio de ventas"
   },
   "manifesto": {
     "p1": "Un equipo de diez personas paga <strong>$6.000 al año</strong> por un CRM, $1.440 por agendar reuniones y $420 por acortar links. Esos precios se calculan por cabeza o por plan.",
-    "p2": "Correr ese software cuesta mucho menos. Las veintiuna apps de zerosoft entran en <strong>un contenedor y un archivo SQLite</strong>, en un servidor chico.",
+    "p2": "Correr ese software cuesta mucho menos. Las veintidós apps de zerosoft entran en <strong>un contenedor y un archivo SQLite</strong>, en un servidor chico.",
     "p3": "Por eso publicamos el código. El core de cada app es AGPLv3: lo podés leer, cambiar y correr en tu servidor sin pagarnos nada.",
     "final": "Por qué hacemos zerosoft.",
     "p4": "Si preferís que lo operemos nosotros, zerosoft Cloud cobra por workspace y por uso. Sumar a alguien al equipo no cambia la factura.",
@@ -361,7 +366,10 @@
       "desc": "Registrá horas con cronómetro o a mano, por proyecto y tarea, y sacá reportes de horas y montos facturables por cliente."
     },
     "crew": {
-      "desc": "Dale tareas a Claude Code o Codex sobre tus repositorios de GitHub: cada una corre en su propia VM y su propia rama, con terminal en vivo, el diff y un pull request."
+      "desc": "Dale tareas a Claude Code, Codex o Gemini CLI sobre tus repositorios de GitHub: cada una corre en su propia VM y su propia rama, con terminal en vivo, el diff y un pull request."
+    },
+    "relay": {
+      "desc": "Una API de mensajería sobre tus números de Lines: mandá WhatsApp desde tu código, recibí los eventos en tus webhooks y mirá cada entrega en el registro."
     }
   },
   "model": {
@@ -415,7 +423,8 @@
         "bad_code": "El código no es correcto o venció. Mirá el último email o pedí otro.",
         "daily_limit": "Demasiados intentos con este email hoy. Entrá con Google o probá de nuevo mañana.",
         "verify_rate_limited": "Se probaron demasiados códigos desde esta red. Esperá 15 minutos y probá de nuevo.",
-        "sso_required": "Tu workspace exige entrar con SSO. Usá Seguir con SSO."
+        "sso_required": "Tu workspace exige entrar con SSO. Usá Seguir con SSO.",
+        "suspended": "Esta cuenta está suspendida. Si creés que es un error, escribile a soporte."
       },
       "ssoFound": "Tu empresa entra a zerosoft con su proveedor de identidad.",
       "ssoContinue": "Seguir con SSO",
@@ -462,7 +471,8 @@
         "rate_limited": "Demasiados intentos. Esperá un minuto y probá de nuevo.",
         "generic": "Algo salió mal. Probá de nuevo."
       }
-    }
+    },
+    "suspended": "Esta cuenta está suspendida. Si creés que es un error, escribile a soporte."
   },
   "blog": {
     "label": "Blog",
@@ -516,6 +526,7 @@
     "blog": "Blog",
     "allProducts": "Todos los productos",
     "freeTools": "Herramientas gratis",
+    "allTools": "Todas las herramientas",
     "oss": "Open source bajo AGPLv3. Las funciones Enterprise de /ee van con licencia comercial.",
     "starCta": "Danos una estrella en GitHub",
     "feedback": "Feedback",
@@ -533,7 +544,7 @@
   },
   "home": {
     "hero": {
-      "title1": "Veintiuna apps para tu equipo.",
+      "title1": "Veintidós apps para tu equipo.",
       "title2": "Cero licencias.",
       "sub": "Alternativas open source a HubSpot, Calendly, Linear, Notion, Bitly y 14 productos más que tu equipo paga cada mes. Corrélas en tu servidor por $0 o usalas en zerosoft Cloud.",
       "ctaStart": "Empezá gratis",
@@ -590,7 +601,7 @@
         "b3": "Plantillas, comentarios y permisos"
       },
       "one": {
-        "title": "Una cuenta para las veintiuna apps.",
+        "title": "Una cuenta para las veintidós apps.",
         "desc": "Invitás a tu equipo una sola vez. Encontrás contactos, empresas, negocios, links, docs y tareas desde una sola barra de búsqueda, y saltás entre apps sin cambiar de herramienta."
       },
       "replaces": "Reemplaza a {rival}",
@@ -669,6 +680,9 @@
       "crew": {
         "line": "Corré agentes de código en paralelo y abrí sus pull requests."
       },
+      "relay": {
+        "line": "Mandá WhatsApp desde tu código y seguí cada entrega."
+      },
       "analytics": {
         "line": "Preguntas, SQL y tableros sobre tus datos."
       }
@@ -685,7 +699,7 @@
       "total": "Total por año",
       "zeroTitle": "zerosoft, en tu servidor",
       "footnote": "Precios de lista citados en nuestras páginas de producto, con facturación mensual, para 10 usuarios (Bitly Core es un plan fijo). Los proveedores cambian sus precios: chequeá sus sitios. zerosoft no está afiliado a ninguna de estas empresas.",
-      "rApps": "Las veintiuna apps",
+      "rApps": "Las veintidós apps",
       "rSeats": "Usuarios",
       "rLicense": "Licencia",
       "rData": "Tus datos",
@@ -830,7 +844,7 @@
   },
   "appHome": {
     "title": "Tus apps",
-    "lead": "Las veintiuna apps de tu workspace. Elegí una para empezar.",
+    "lead": "Las veintidós apps de tu workspace. Elegí una para empezar.",
     "apps": "Apps",
     "open": "Abrir {name}",
     "linkSummary": "Resumen de Link",
@@ -1015,7 +1029,7 @@
   "notFound": {
     "sign": "Error 404",
     "title": "Esta página no existe.",
-    "body": "El link puede tener un error o la página se mudó. Desde el inicio llegás a las veintiuna apps.",
+    "body": "El link puede tener un error o la página se mudó. Desde el inicio llegás a las veintidós apps.",
     "cta": "Ir al inicio",
     "meta": "Página no encontrada"
   },
@@ -1265,7 +1279,8 @@
       "noMessages": "Este chat todavía no tiene mensajes para responder. Describí lo que querés decir.",
       "offline": "Sin conexión. Revisá tu internet y probá de nuevo.",
       "gone": "Esta conversación ya no está disponible. Recargá la página.",
-      "failed": "La IA no pudo escribir esto. Probá de nuevo."
+      "failed": "La IA no pudo escribir esto. Probá de nuevo.",
+      "blocked": "Un admin te desactivó la IA en Lines."
     },
     "insertedShort": "Insertado"
   },
@@ -1279,6 +1294,7 @@
     "count": "{n, plural, =0 {Sin resultados} one {# resultado} other {# resultados}}",
     "checked": "puesto",
     "placeholder": "{base} o / para comandos",
+    "fieldsHelp": "Una palabra entre llaves, como '{fecha}', es un campo para completar: queda marcado al insertar la respuesta y Tab pasa al siguiente.",
     "menuItem": "Comandos",
     "aiCommands": {
       "write": {
@@ -2228,5 +2244,23 @@
         "body": "Podés volver a hacer este tour desde el menú de tu cuenta."
       }
     }
+  },
+  "reportAbuse": {
+    "title": "Reportar abuso",
+    "lead": "Contanos si este email no lo esperabas, parece phishing o te pide contraseñas o pagos. Revisamos cada reporte, y quien lo mandó deja de mandar emails si lo reportan varias personas.",
+    "reason": "¿Qué pasó? (opcional)",
+    "submit": "Mandar reporte",
+    "done": "Gracias. Recibimos tu reporte y lo vamos a revisar. Podés ignorar el email que te llegó.",
+    "invalid": "Este link no es válido. Usá el link del pie del email que te llegó.",
+    "rateLimited": "Se mandaron demasiados reportes desde esta red. Probá de nuevo en una hora."
+  },
+  "savedMedia": {
+    "attach": "Agregar foto, video o documento",
+    "help": "Sale junto con el texto, como las respuestas rápidas de WhatsApp Business. Hasta 4 MB.",
+    "change": "Cambiar",
+    "remove": "Quitar",
+    "tooLarge": "El archivo pesa más de 4 MB.",
+    "loadError": "No se pudo adjuntar el archivo de esa respuesta. Probá de nuevo.",
+    "withFile": "Con el archivo {name}"
   }
 }

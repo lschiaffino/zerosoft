@@ -40,9 +40,10 @@ export default function SlashMenu({
   onHover: (i: number) => void;
   onPick: (i: number) => void;
 }) {
-  const row = (i: number, key: string, name: string, body: ReactNode) => (
+  const row = (i: number, key: string, name: string, body: ReactNode, cmd?: string) => (
     <div
       key={key}
+      data-cmd={cmd}
       id={`${id}-o${i}`}
       role="option"
       aria-selected={i === index}
@@ -106,11 +107,12 @@ export default function SlashMenu({
                     </span>
                   )}
                 </>,
+                it.command.id,
               )
             : row(
                 i,
                 `i-${it.insert.id}`,
-                `${it.insert.shortcut ? `/${it.insert.shortcut}, ` : ''}${it.insert.title || it.insert.body.slice(0, 80)}`,
+                `${it.insert.shortcut ? `/${it.insert.shortcut}, ` : ''}${it.insert.title || it.insert.body.slice(0, 80)}${it.insert.media ? `, ${it.insert.media.name}` : ''}`,
                 <>
                   <span className="slash-icon" aria-hidden="true">
                     <span className="slash-glyph">↵</span>
@@ -119,6 +121,7 @@ export default function SlashMenu({
                     <strong>{it.insert.shortcut ? `/${it.insert.shortcut}` : it.insert.title}</strong>
                     <span className="slash-desc">{it.insert.title && it.insert.shortcut ? `${it.insert.title} · ${it.insert.body.slice(0, 80)}` : it.insert.body.slice(0, 100)}</span>
                   </span>
+                  {it.insert.media && <SavedFileTag name={it.insert.media.name} />}
                 </>,
               ),
         )}
@@ -180,5 +183,17 @@ export function SlashIcon({ size = 16 }: { size?: number }) {
       <rect x="3.5" y="3.5" width="17" height="17" rx="2" />
       <path d="M14 7.5l-4 9" />
     </svg>
+  );
+}
+
+/** El archivo que sale con una respuesta guardada: un clip y el nombre (cortado con puntos si es largo). */
+export function SavedFileTag({ name }: { name: string }) {
+  return (
+    <span className="slash-file" data-testid="slash-insert-file" title={name}>
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M10.5 4.5 5.8 9.2a1.4 1.4 0 0 0 2 2l5-5a2.8 2.8 0 0 0-4-4l-5 5a4.2 4.2 0 0 0 6 6l4.2-4.2" />
+      </svg>
+      <span className="slash-file-name">{name}</span>
+    </span>
   );
 }

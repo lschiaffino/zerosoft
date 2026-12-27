@@ -33,7 +33,8 @@ import {
   type InsightsOutput,
 } from './wa-insights';
 
-export type LinesAiState = 'ready' | 'off' | 'not_configured';
+/** `blocked`: un admin le apagó la IA de Lines a quien mira (Ajustes › Acceso). */
+export type LinesAiState = 'ready' | 'off' | 'not_configured' | 'blocked';
 
 /** ¿Hay IA para la pestaña? (antes de pedir nada; con el modelo falso de e2e, la cookie groups_ai_fake=off la apaga). */
 export async function linesAiState(): Promise<LinesAiState> {

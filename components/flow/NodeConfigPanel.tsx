@@ -41,6 +41,8 @@ export interface EditorRefs {
   tables?: Array<{ id: string; name: string; columns: Array<{ name: string; type: string }> }>;
   /** Teams de Track que ve la persona (nodo Track: crear issue). */
   trackProjects?: Array<{ id: string; name: string; slug: string }>;
+  /** Repos de la persona para Crew (sus cuentas de GitHub en Fleet). Sin Crew, undefined: el nodo no aparece. */
+  crewRepos?: string[];
   codeAvailable: boolean;
   flowId: string;
 }
@@ -605,6 +607,39 @@ export default function NodeConfigPanel({
                 </Link>
               </p>
             ) : null}
+          </>
+        );
+      }
+      case 'crewRepoRef': {
+        const repos = refs.crewRepos ?? [];
+        const current = String(value ?? '');
+        // Un repo que ya no está elegido en Fleet (o una {{variable}}): se muestra para no perderlo.
+        const missing = current !== '' && !repos.some((r) => r.toLowerCase() === current.toLowerCase());
+        return (
+          <>
+            <select
+              id={id}
+              className="select"
+              value={current}
+              disabled={readOnly}
+              aria-invalid={missing && !current.includes('{{') ? true : undefined}
+              data-testid="flow-crew-repo"
+              onChange={(e) => set(field.key, e.target.value)}
+            >
+              <option value="">{t('editor.pickCrewRepo')}</option>
+              {missing && <option value={current}>{current.includes('{{') ? current : t('editor.crewRepoMissing', { repo: current })}</option>}
+              {repos.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+            <p className="ui-help">
+              {repos.length === 0 ? `${t('editor.noCrewRepos')} ` : `${t('editor.crewRunsAs')} `}
+              <Link href="/app/crew/tasks" className="flow-link">
+                {t('editor.openCrew')}
+              </Link>
+            </p>
           </>
         );
       }

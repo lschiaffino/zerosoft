@@ -6,7 +6,7 @@ import { Link } from '@/i18n/navigation';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { api, useErrorText } from './ui';
 import { Close } from './wa/icons';
-import { lineShortLabel } from './line-short-label';
+import { useLineLabel } from './useLineLabel';
 import type { LineElsewhere } from '@/lib/groups-line-twins';
 
 export interface DroppedLine {
@@ -39,7 +39,9 @@ export default function LineDroppedBanner({
   const errText = useErrorText();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const name = lineShortLabel(line, t('wa.line'));
+  const lineText = useLineLabel();
+  // El nombre de la línea como en el resto de la app (lib/line-label.ts): nombre y últimos dígitos.
+  const name = lineText({ name: line.name, phone: line.phone, status: 'connected' }) || t('wa.line');
   const other = line.elsewhere;
   const workspace = other?.personal ? t('wa.personalWorkspace') : (other?.workspace ?? '');
 

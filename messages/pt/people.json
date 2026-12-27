@@ -123,6 +123,10 @@
     "noCountry": "Sem país",
     "edit": "Editar perfil",
     "editPersonal": "Editar dados pessoais",
+    "shareBirthday": "Compartilhar meu aniversário com a equipe",
+    "shareBirthdayOn": "Seu aniversário aparece no painel Em breve e no seu perfil, conforme o que o RH configurou. O ano nunca aparece.",
+    "shareBirthdayOff": "Seu aniversário não aparece no painel Em breve nem no seu perfil para os outros. O RH continua vendo sua data de nascimento.",
+    "birthdayHidden": "Esta pessoa não compartilha o aniversário com a equipe.",
     "changePhoto": "Trocar foto",
     "delete": "Excluir perfil",
     "deleteTitle": "Excluir este perfil?",
@@ -301,6 +305,9 @@
   },
   "onboarding": {
     "desc": "Checklists para quem entra ou sai, com tarefas para a pessoa, o gestor, TI e RH.",
+    "remind": "Enviar lembrete",
+    "reminded": "{count, plural, one {Lembrete enviado a # pessoa.} other {Lembrete enviado a # pessoas.}}",
+    "autoRemind": "Quem tem uma tarefa aberta recebe um lembrete no dia anterior ao vencimento, no dia do vencimento e no dia seguinte, às 9:00 do seu fuso horário.",
     "inProgress": "Em andamento",
     "noneOpen": "Nenhum checklist aberto.",
     "finished": "{count, plural, one {# checklist concluído} other {# checklists concluídos}}",
@@ -492,7 +499,21 @@
       "change": "Alterou",
       "export": "Exportou"
     },
-    "auditAll": "Ver todos os {count}"
+    "auditAll": "Ver todos os {count}",
+    "hygiene": "Verificação de dados",
+    "hygieneHint": "Perfis ativos com campos vazios que o diretório, o organograma e os relatórios usam.",
+    "hygieneClean": "Todos os perfis ativos têm o básico preenchido.",
+    "hygieneSummary": "{incomplete} de {total} perfis ativos têm algo faltando.",
+    "hygieneMore": " e mais {n}",
+    "hygieneChecks": {
+      "manager": "Sem gestor",
+      "department": "Sem área",
+      "location": "Sem localização",
+      "jobTitle": "Sem cargo",
+      "startDate": "Sem data de admissão",
+      "workEmail": "Sem email de trabalho",
+      "timezone": "Sem fuso horário"
+    }
   },
   "settings": {
     "title": "Configurações do People",
@@ -587,6 +608,8 @@
   },
   "errors": {
     "generic": "Algo deu errado. Tente de novo.",
+    "nothing_open": "Ninguém mais com conta tem tarefas abertas nesta checklist.",
+    "already_reminded_today": "Um lembrete desta checklist já foi enviado hoje. Você pode mandar outro amanhã.",
     "network": "Sem conexão. Tente de novo.",
     "unauthorized": "Você não tem acesso ao People neste workspace.",
     "forbidden": "Você não tem permissão para fazer isso.",

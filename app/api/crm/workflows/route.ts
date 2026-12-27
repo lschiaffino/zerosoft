@@ -5,6 +5,7 @@ import { sessionFieldViewer } from '@/lib/crm-field-perms';
 import { workflowCreateSchema } from '@/lib/crm-workflows-schema';
 import { redactActionsForMember } from '@/lib/crm-workflow-rules';
 import { invalidBody, unauthorized, forbidden } from '@/lib/crm-http';
+import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -32,5 +33,6 @@ export async function POST(req: NextRequest) {
   // Un workflow nuevo arranca sin reinscripción, como en HubSpot (los de antes de W1 la conservan).
   const data = { ...parsed.data, settings: { reenroll: false, ...(parsed.data.settings ?? {}) } };
   const workflow = await createWorkflow(user.id, data, realUserId(user));
+  await logCrmAudit(user, 'settings.workflow_created', { target: workflow.name, headers: req.headers });
   return NextResponse.json(workflow, { status: 201 });
 }

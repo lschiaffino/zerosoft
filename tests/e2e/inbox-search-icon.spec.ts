@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * El buscador de la lista de Inbox lleva la lupa a la izquierda, como WhatsApp Web y el de Lines: antes era un campo
@@ -26,7 +27,7 @@ test('la lupa del buscador de Inbox está adentro del campo, antes del texto', a
   test.setTimeout(240_000);
   try {
     for (const look of ['current', 'retro'] as const) {
-      expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look, request);
       for (const theme of ['light', 'dark'] as const) {
         await context.addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
         for (const width of [1280, 390]) {

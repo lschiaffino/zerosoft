@@ -1,0 +1,30 @@
+diff --git a/Dockerfile b/Dockerfile
+index 5bc0f55..b7953fe 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -83,6 +83,25 @@ RUN f=node_modules/baileys/lib/Socket/messages-recv.js && \
+     sed -i "s/const updateKey = status === proto.WebMessageInfo.Status.DELIVERY_ACK ? 'receiptTimestamp' : 'readTimestamp';/const updateKey = status === proto.WebMessageInfo.Status.DELIVERY_ACK ? 'receiptTimestamp' : status === proto.WebMessageInfo.Status.PLAYED ? 'playedTimestamp' : 'readTimestamp';/" "$f" && \
+     grep -q "Status.PLAYED ? 'playedTimestamp'" "$f"
+ 
++# zerosoft (0023): WhatsApp empezó a mandar los estados (historias) de los contactos a algunas cuentas como un nodo
++# <status> suelto, en vez de <message from="status@broadcast">. Baileys 7.0.0-rc.9 no tiene handler para <status> y
++# nunca lo confirma (ack): a los 50 minutos WhatsApp corta el stream ("stream errored out", <ack class="status"
++# type="media">), al reconectar lo vuelve a mandar, y mientras no se confirma retiene todo lo demás detrás (los
++# mensajes llegan en tandas cada 50 minutos con el socket "abierto"). Pasó en la línea de Inbox del dueño desde el
++# 7/12. Baileys #2858, arreglado en Baileys 7.0.1 (#2958); Evolution 2.3.8 sigue en rc.9. Acá solo se confirma el
++# <status> (sin leerlo ni guardarlo), también los que llegan en la tanda offline. Cuenta en globalThis.__zsStatusAcks.
++# Falla el build si cambian las líneas de referencia.
++RUN node -e ' \
++  const fs = require("fs"); const f = "node_modules/baileys/lib/Socket/messages-recv.js"; let s = fs.readFileSync(f, "utf8"); \
++  const rep = (a, b) => { if (s.split(a).length !== 2) { console.error("0023: ancla no encontrada: " + a); process.exit(1); } s = s.replace(a, b); }; \
++  rep("    const makeOfflineNodeProcessor = () => {\n", \
++      "    const zsHandleStatus = async (node) => { try { await sendMessageAck(node); globalThis.__zsStatusAcks = (globalThis.__zsStatusAcks || 0) + 1; } catch (error) { onUnexpectedError(error, \"acking status stanza\"); } };\n    const makeOfflineNodeProcessor = () => {\n"); \
++  rep("            [\x27notification\x27, handleNotification]\n", "            [\x27notification\x27, handleNotification],\n            [\x27status\x27, zsHandleStatus]\n"); \
++  rep("    ws.on(\x27CB:ack,class:message\x27, (node) => {\n", \
++      "    ws.on(\x27CB:status\x27, async (node) => {\n        await processNode(\x27status\x27, node, \x27acking status stanza\x27, zsHandleStatus);\n    });\n    ws.on(\x27CB:ack,class:message\x27, (node) => {\n"); \
++  fs.writeFileSync(f, s); \
++' && grep -q "ws.on('CB:status'" node_modules/baileys/lib/Socket/messages-recv.js
++
+ COPY ./src ./src
+ COPY ./public ./public
+ COPY ./prisma ./prisma

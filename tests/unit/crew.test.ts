@@ -92,6 +92,7 @@ describe('Crew: reglas puras', () => {
       ['setup.sh', SETUP_SCRIPT],
       ['run-claude.sh', runScript('claude-code')],
       ['run-codex.sh', runScript('codex')],
+      ['run-gemini.sh', runScript('gemini')],
     ] as const) {
       writeFileSync(join(dir, name), src);
       execFileSync('bash', ['-n', join(dir, name)]);
@@ -136,14 +137,15 @@ describe('Crew: corredor', () => {
     vi.stubEnv('CREW_RUNNER_FAKE', '');
     vi.stubEnv('CREW_ANTHROPIC_API_KEY', '');
     vi.stubEnv('CREW_OPENAI_API_KEY', '');
+    vi.stubEnv('CREW_GEMINI_API_KEY', '');
     vi.stubEnv('VERCEL', '');
     vi.stubEnv('VERCEL_OIDC_TOKEN', '');
     vi.stubEnv('VERCEL_TOKEN', '');
-    expect(runnerState()).toEqual({ ready: false, fake: false, missing: ['sandbox', 'agent_key'], agents: [] });
+    expect(runnerState()).toEqual({ ready: false, fake: false, missing: ['sandbox', 'agent_key'], agents: [], workspaceKeys: [] });
     vi.stubEnv('VERCEL', '1');
     vi.stubEnv('CREW_ANTHROPIC_API_KEY', 'sk-ant-secret-value-123456');
     const s = runnerState();
-    expect(s).toEqual({ ready: true, fake: false, missing: [], agents: ['claude-code'] });
+    expect(s).toEqual({ ready: true, fake: false, missing: [], agents: ['claude-code'], workspaceKeys: [] });
     expect(JSON.stringify(s)).not.toContain('secret');
   });
 });

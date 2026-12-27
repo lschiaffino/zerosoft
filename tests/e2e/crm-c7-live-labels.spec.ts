@@ -41,7 +41,7 @@ test('un nombre nuevo llega en vivo a la tabla y a los reportes', async ({ brows
     page.on('request', (r) => {
       if (r.url().endsWith('/api/crm/live') && (r.postData() ?? '').includes('"settings"')) settingsPolls.push(r.url());
     });
-    await page.goto('/en/app/crm/contacts', { waitUntil: 'networkidle' });
+    await page.goto('/en/app/crm/contacts?cols=name,lifecycle', { waitUntil: 'networkidle' });
     const head = page.locator('th[data-col="lifecycle"]');
     await expect(head).not.toContainText('Customer stage');
     await ok(ctx.request.post('/api/crm/property-labels', { data: { entity: 'contacts', property: 'lifecycleStage', label: 'Customer stage' } }));

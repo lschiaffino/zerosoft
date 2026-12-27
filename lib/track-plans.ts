@@ -197,7 +197,8 @@ async function validInitiativeIds(scope: WorkspaceScope, ids: string[]): Promise
   return rows.map((r) => r.id);
 }
 
-async function leadTimezone(leadId: string | null): Promise<string | null> {
+/** Zona horaria del lead (sus preferencias de avisos): los recordatorios salen a las 9 de su hora. */
+export async function leadTimezone(leadId: string | null): Promise<string | null> {
   if (!leadId) return null;
   const row = (await getDb().prepare('SELECT timezone FROM track_notify_prefs WHERE user_id = ?').get(leadId)) as
     | { timezone: string | null }
@@ -241,7 +242,7 @@ export async function getAccessiblePlan(id: string, scope: WorkspaceScope): Prom
   return (await planningClosed(scope)) ? undefined : plan;
 }
 
-async function logEvent(planId: string, userId: string | null, type: string, meta: Record<string, unknown>): Promise<void> {
+export async function logEvent(planId: string, userId: string | null, type: string, meta: Record<string, unknown>): Promise<void> {
   await getDb()
     .prepare('INSERT INTO track_plan_events (id, plan_id, user_id, type, meta, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .run(crypto.randomUUID(), planId, userId, type, JSON.stringify(meta), nowIso());
@@ -526,6 +527,8 @@ export async function deletePlan(id: string): Promise<boolean> {
   await db.prepare("DELETE FROM track_documents WHERE entity_type = 'plan' AND entity_id = ?").run(id);
   // Su canal de Slack deja de estar vinculado (el canal sigue en Slack).
   await db.prepare('DELETE FROM track_plan_slack_channels WHERE plan_id = ?').run(id);
+  // Sus dependencias con otros projects se van con él.
+  await db.prepare('DELETE FROM track_plan_dependencies WHERE blocker_id = ? OR blocked_id = ?').run(id, id);
   const res = await db.prepare('DELETE FROM track_plans WHERE id = ?').run(id);
   return res.changes > 0;
 }
@@ -630,7 +633,7 @@ export async function listPlans(scope: WorkspaceScope, opts: ListPlansOptions = 
       .all(...ids) as Promise<Array<{ plan_id: string; id: string; name: string }>>,
     db
       .prepare(
-        `SELECT i.plan_id, s.category, i.estimate, i.plan_milestone_id FROM track_issues i
+        `SELECT i.plan_id, s.category, i.estimate, i.plan_milestone_id FROM track_issues_live i
          LEFT JOIN track_statuses s ON s.id = i.status_id
          WHERE i.plan_id IN ${inIds} AND i.triage = 0 AND i.archived_at IS NULL`,
       )
@@ -692,7 +695,7 @@ export async function getPlanSummary(id: string, scope: WorkspaceScope): Promise
 const ISSUE_SELECT = `SELECT i.id, i.identifier, i.title, i.project_id, p.name AS project_name, i.status_id,
     s.name AS status_name, s.color AS status_color, s.category AS status_category, i.priority, i.assignee_id,
     u.name AS assignee_name, i.estimate, i.plan_milestone_id, i.due_date, i.created_at, i.updated_at
-  FROM track_issues i
+  FROM track_issues_live i
   JOIN track_projects p ON p.id = i.project_id
   LEFT JOIN track_statuses s ON s.id = i.status_id
   LEFT JOIN users u ON u.id = i.assignee_id`;
@@ -742,7 +745,7 @@ export async function setPlanIssues(
   const vis = await currentVisibleSql('p');
   const rows = (await db
     .prepare(
-      `SELECT i.id, i.project_id FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+      `SELECT i.id, i.project_id FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
        WHERE ${s.where} AND ${vis.sql} AND i.id IN ${inClause(issueIds.length)}`,
     )
     .all(s.arg, ...vis.args, ...issueIds)) as Array<{ id: string; project_id: string }>;
@@ -798,7 +801,7 @@ export async function listPlanMilestones(planId: string): Promise<PlanMilestone[
   if (!ms.length) return [];
   const stats = (await db
     .prepare(
-      `SELECT i.plan_milestone_id, s.category, i.estimate FROM track_issues i LEFT JOIN track_statuses s ON s.id = i.status_id
+      `SELECT i.plan_milestone_id, s.category, i.estimate FROM track_issues_live i LEFT JOIN track_statuses s ON s.id = i.status_id
        WHERE i.plan_id = ? AND i.plan_milestone_id IS NOT NULL AND i.triage = 0 AND i.archived_at IS NULL`,
     )
     .all(planId)) as Array<{ plan_milestone_id: string; category: StatusCategory | null; estimate: number | null }>;
@@ -860,6 +863,9 @@ export async function updatePlanMilestone(
 export async function deletePlanMilestone(id: string): Promise<void> {
   const db = getDb();
   await db.prepare('UPDATE track_issues SET plan_milestone_id = NULL WHERE plan_milestone_id = ?').run(id);
+  // Una dependencia anclada a este milestone vuelve al project entero.
+  await db.prepare('UPDATE track_plan_dependencies SET blocker_milestone_id = NULL WHERE blocker_milestone_id = ?').run(id);
+  await db.prepare('UPDATE track_plan_dependencies SET blocked_milestone_id = NULL WHERE blocked_milestone_id = ?').run(id);
   await db.prepare('DELETE FROM track_plan_milestones WHERE id = ?').run(id);
 }
 

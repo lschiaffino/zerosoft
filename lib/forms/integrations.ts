@@ -151,7 +151,7 @@ export async function afterResponse(row: FormRow, def: FormDefinition, r: Comple
           const { sendEmail } = await import('../email');
           const html = `<p>New response to <strong>${escapeHtml(row.name)}</strong>.</p><table>${def.questions
             .filter((q) => r.answers[q.id] !== undefined)
-            .map((q) => `<tr><td style="padding:4px 8px;color:#555">${escapeHtml(q.title || q.ref)}</td><td style="padding:4px 8px">${escapeHtml(answerDisplay(q, r.answers[q.id]))}</td></tr>`)
+            .map((q) => `<tr><td style="padding:4px 8px;color:#555">${escapeHtml(pipe(q.title, def, { answers: r.answers }) || q.ref)}</td><td style="padding:4px 8px">${escapeHtml(answerDisplay(q, r.answers[q.id]))}</td></tr>`)
             .join('')}</table><p><a href="${escapeHtml(`${baseUrl()}/en${href}`)}">Open in Forms</a></p>`;
           for (const to of s.notifyEmails) {
             if (!(await rateLimit(`forms-notify:${row.id}`, NOTIFY_EMAILS_PER_DAY, 86_400)).ok) break;

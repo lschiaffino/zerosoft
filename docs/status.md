@@ -83,6 +83,35 @@ are counters per day stored as JSON in `status_public.days` (4 rows): up
 minutes are added 10 at a time on minutes divisible by 10, degraded and down
 minutes every minute. The page caches its read for 30 seconds.
 
+## Speed section
+
+The page also publishes how fast Lines, Inbox and the app shell are
+(`components/status/SpeedSection.tsx`). Code: `lib/speed/`. Budgets and how to
+measure locally: `docs/perf-budgets.md`.
+
+- **What is measured.** A fixed catalog of interactions
+  (`lib/speed/catalog.ts`), each with a budget for its p75. Server timings come
+  from the hot route handlers (`speedTimer` / `timeServer`). Browser timings
+  come from `lib/speed/client.ts` in one in ten tab sessions: first byte and
+  first paint of an app page, list visible on first load, tap to chat painted,
+  Enter to bubble on screen, and the slowest interaction (INP-like) in Lines
+  and Inbox. Phones (coarse pointer or under 768 px) and computers are kept
+  apart. Do Not Track or Global Privacy Control turn it off. The browser
+  sends only `[metric, ms]` pairs and the device class to
+  `POST /api/status/speed` (session required).
+- **No per-request writes.** Each instance adds timings to in-memory
+  histograms (fixed buckets, `lib/speed/hist.ts`) and writes at most once
+  every 15 minutes: one row per UTC day in `speed_days`, merged with a
+  compare-and-set on `ver`. That is at most 96 rows per instance per day, and
+  only when something was measured. The status cron also flushes its own
+  instance. Rows older than 90 days are deleted by the hourly rollup.
+- **What is public.** Per metric (and device for browser timings): p50, p75
+  and p95 of the last 7 days, the budget, and the p75 of each of the last 30
+  days. A number with fewer than 20 measurements is not shown. Nothing names a
+  person, workspace, chat or URL. The page caches the read for 5 minutes.
+- **Speed log.** `content/speed-log.ts`: each improvement with its measured
+  before and after and its pull request.
+
 ## Watcher API
 
 All endpoints need `Authorization: Bearer <STATUS_AGENT_TOKEN>`. Wrong or

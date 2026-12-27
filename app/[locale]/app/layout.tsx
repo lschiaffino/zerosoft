@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import { DEMO_EMAIL, DEMO_MODE, requireUser } from '@/lib/session';
 import { RETURN_PATH_HEADER } from '@/lib/return-path';
 import { CSP_NONCE_HEADER } from '@/lib/csp';
+import RootClass from '@/components/ui/RootClass';
 import { appFromPath, isComingSoon, PRODUCT_KEYS } from '@/lib/products';
 import { isStaff, loadWorkspaceFeaturedApps } from '@/lib/workspace-apps';
 import PreviewBanner from '@/components/app/PreviewBanner';
@@ -30,6 +31,7 @@ import DictationHost from '@/components/voice/DictationHost';
 import MeetingReminders from '@/components/voice/MeetingReminders';
 import RecorderProvider from '@/components/voice/RecorderProvider';
 import TimezoneCookie from '@/components/app/TimezoneCookie';
+import SpeedBeacon from '@/components/app/SpeedBeacon';
 import ActiveTabIntoView from '@/components/app/ActiveTabIntoView';
 import { SupportIdentify } from '@/components/SupportWidget';
 import WorkspaceGuard from '@/components/app/WorkspaceGuard';
@@ -61,7 +63,6 @@ import { settingsNavGroups } from '@/lib/settings-nav-server';
 import PlatformSettingsNav from '@/components/app/PlatformSettingsNav';
 import SettingsEmbedGuard from '@/components/app/SettingsEmbedGuard';
 import DesktopUpdateBanner from '@/components/app/DesktopUpdateBanner';
-import AppUpdateBanner from '@/components/app/AppUpdateBanner';
 import NavProgress from '@/components/app/NavProgress';
 import RouterNudge from '@/components/app/RouterNudge';
 import IntentPrefetch from '@/components/app/IntentPrefetch';
@@ -110,7 +111,11 @@ export default async function AppLayout(
     // El onboarding va sin el chrome de la app.
     return (
       <ClientMessages locale={locale} namespaces={['settings.welcome', 'settings.switcher', 'link.common']}>
-        <main className="wl-page">{children}</main>
+        <main className="wl-page">
+          {/* Sin el botón de feedback ni el widget de soporte (styles/workspace.css). */}
+          <RootClass name="has-wl-page" nonce={nonce} />
+          {children}
+        </main>
       </ClientMessages>
     );
   }
@@ -171,7 +176,8 @@ export default async function AppLayout(
   const effective = user.actingUser ? (user.workspace?.id ?? null) : user.team ? (real.active_team_id ?? null) : null;
   // Las lecturas de la base arrancan juntas (en Turso cada query es un RTT): el switcher, el permiso
   // de crear en Docs y la firma del widget de soporte no esperan a las traducciones ni entre sí.
-  const workspacesP = listMyWorkspaces(real).catch(() => []);
+  // El espacio personal oculto no se lista, salvo que la sesión esté en él (lib/personal-space.ts).
+  const workspacesP = listMyWorkspaces(real, undefined, { current: effective }).catch(() => []);
   const docsCanCreateP = canCreateDocPage(user, {}).catch(() => true);
   // Widget de soporte: el email de la persona logueada va firmado (HMAC con el
   // secreto del widget, calculado acá) para que el inbox lo marque verificado.
@@ -185,7 +191,7 @@ export default async function AppLayout(
   const tAnalyticsMore = await getTranslations({ locale, namespace: 'analyticsMore' });
   const tBi = await getTranslations({ locale, namespace: 'bi' });
   // Lecturas independientes en paralelo (en Turso cada query es un RTT).
-  const [tSettings, tSide, tLink, tCrm, tDocs, tCalendar, tTrack, tChat, tFlow, tNotes, tBoard, tAgents, tRobots, tGroups, tVoice, tRec, tTalk, tDesign, tShop, tAnalytics, tSocial, tHiring, tPeople, tBooks, tSign, tForms, tSend, tInbox, tCalls, tFleet, tTime, tCrew, tasksDue, serverTz, tPlanning, mode, tCat, featuredApps] =
+  const [tSettings, tSide, tLink, tCrm, tDocs, tCalendar, tTrack, tChat, tFlow, tNotes, tBoard, tAgents, tRobots, tGroups, tVoice, tRec, tTalk, tDesign, tShop, tAnalytics, tSocial, tHiring, tPeople, tBooks, tSign, tForms, tSend, tInbox, tCalls, tFleet, tTime, tCrew, tRelay, tasksDue, serverTz, tPlanning, mode, tCat, featuredApps] =
     await Promise.all([
       getTranslations({ locale, namespace: 'settings' }),
       getTranslations({ locale, namespace: 'common.sidebar' }),
@@ -219,6 +225,7 @@ export default async function AppLayout(
       getTranslations({ locale, namespace: 'fleet' }),
       getTranslations({ locale, namespace: 'time' }),
       getTranslations({ locale, namespace: 'crew' }),
+      getTranslations({ locale, namespace: 'relay' }),
       // El badge no puede tirar todas las páginas de la app: sin la tabla o con un error, 0.
       sessionScope(user).then((scope) => countDueTasks(user.id, scope)).catch((err) => {
         console.error('[app layout] countDueTasks', err);
@@ -244,7 +251,7 @@ export default async function AppLayout(
   return (
     // Cliente: lo que usan el sidebar y Cmd+K de otras apps; cada app suma su
     // namespace en su layout.
-    <ClientMessages locale={locale} namespaces={['settings.switcher', 'board.list', 'notes.actions', 'notes.nav', 'track.cmdk', 'trackPlanning.cmdk', 'settings.sections', 'settings.cmdk', 'settings.keywords', 'settings.search', 'settings.desktopUpdate', 'settings.appUpdate', 'voice.host', 'voice.errors', 'voice.cmdk', 'voice.recorder', 'voice.reminders', 'voice.prompts', 'rec.signout', 'notes.signOut', 'assistant']}>
+    <ClientMessages locale={locale} namespaces={['settings.switcher', 'board.list', 'notes.actions', 'notes.nav', 'track.cmdk', 'trackPlanning.cmdk', 'settings.sections', 'settings.cmdk', 'settings.keywords', 'settings.search', 'settings.desktopUpdate', 'voice.host', 'voice.errors', 'voice.cmdk', 'voice.recorder', 'voice.reminders', 'voice.prompts', 'rec.signout', 'notes.signOut', 'assistant']}>
       <ThemeProvider initial={themePref}>
       <LookProvider initial={lookOf(real)}>
       {/* El aspecto de la cuenta (users.ui_look) antes del primer paint de la app, aunque este navegador no tenga la cookie. */}
@@ -256,6 +263,8 @@ export default async function AppLayout(
         {/* Una copia guardada para usar sin conexión no se muestra si la sesión del navegador ya no es la misma (lib/session-guard.ts). */}
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: sessionGuardScript(whoCookie, `/${locale}/auth/signin`) }} />
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: SIDEBAR_COLLAPSED_SCRIPT }} />
+        {/* La banda es sticky: <html> deja su alto libre al hacer scroll a un ancla (styles/app.css). */}
+        <RootClass name="has-app-frame" nonce={nonce} />
         <OfflineIdentity id={`${user.actingUser?.id ?? user.id}:${user.id}`} />
         <AppPwa />
         {/* La app de escritorio avisa una vez que se abrió con esta cuenta ("Primeros pasos"). */}
@@ -315,7 +324,9 @@ export default async function AppLayout(
                 { href: '/app/fleet/settings', label: tSide('appSettings') },
                 { href: '/app/time/settings', label: tSide('appSettings') },
                 { href: '/app/crew/settings', label: tSide('appSettings') },
+                { href: '/app/relay/settings', label: tSide('appSettings') },
                 { href: '/app/crm', label: tCrm('tabs.overview') },
+                { href: '/app/crm/workspace', label: tCrm('workspace.title') },
                 { href: '/app/crm/contacts', label: tCrm('tabs.contacts') },
                 { href: '/app/crm/contacts/duplicates', label: tCrm('contacts.dupes.title') },
                 { href: '/app/crm/companies', label: tCrm('tabs.companies') },
@@ -332,6 +343,7 @@ export default async function AppLayout(
                 { href: '/app/crm/videos', label: tCrm('tabs.videos') },
                 { href: '/app/crm/tasks', label: tCrm('tabs.tasks') },
                 { href: '/app/crm/meetings', label: tCrm('tabs.meetings') },
+                { href: '/app/crm/calls', label: tCrm('tabs.calls') },
                 { href: '/app/crm/sequences', label: tCrm('tabs.sequences') },
                 { href: '/app/crm/playbooks', label: tCrm('tabs.playbooks') },
                 { href: '/app/crm/approvals', label: tCrm('approvals.title') },
@@ -346,6 +358,9 @@ export default async function AppLayout(
                 { href: '/app/crm/agents', label: tCrm('tabs.agents') },
                 { href: '/app/crm/settings', label: tCrm('tabs.crmSettings') },
                 { href: '/app/crm/trash', label: tCrm('tabs.trash') },
+                { href: '/app/crm/data-quality', label: tCrm('dataQuality.title') },
+                { href: '/app/crm/exports', label: tCrm('exportJobs.title') },
+                { href: '/app/crm/audit', label: tCrm('audit.title') },
                 { href: '/app/crm/views', label: tCrm('views.all.title') },
                 { href: '/app/docs', label: tDocs('sidebar.pages') },
                 { href: '/app/docs/import', label: tDocs('notionImport.title') },
@@ -360,14 +375,20 @@ export default async function AppLayout(
                 { href: '/app/calendar/settings', label: tCalendar('sidebar.settings') },
                 { href: '/app/calendar/analytics', label: tCalendar('sidebar.analytics') },
                 { href: '/app/track', label: tTrack('sidebar.overview') },
+                { href: '/app/track/overview', label: tTrack('sidebar.overview') },
                 { href: '/app/track/my-tasks', label: tTrack('sidebar.myTasks') },
                 { href: '/app/track/drafts', label: tTrack('sidebar.drafts') },
                 { href: '/app/track/teams', label: tTrack('sidebar.projects') },
                 { href: '/app/track/team', label: tTrack('sidebar.projects') },
                 { href: '/app/track/issues', label: tTrack('sidebar.issues') },
+                // Sin estas la banda decía "Overview" en la página de un label y en un issue
+                // (en un issue, TrackBranch la cambia por el nombre del team cuando lo conoce).
+                { href: '/app/track/issue', label: tTrack('sidebar.issues') },
+                { href: '/app/track/labels', label: tTrack('labelsSettings.title') },
                 { href: '/app/track/customers', label: tTrack('sidebar.customers') },
                 { href: '/app/track/forms', label: tTrack('sidebar.forms') },
                 { href: '/app/track/inbox', label: tTrack('sidebar.inbox') },
+                { href: '/app/track/search', label: tPlanning('sidebar.search') },
                 { href: '/app/track/projects', label: tPlanning('sidebar.plans') },
                 { href: '/app/track/plans', label: tPlanning('sidebar.plans') },
                 { href: '/app/track/initiatives', label: tPlanning('sidebar.initiatives') },
@@ -402,6 +423,7 @@ export default async function AppLayout(
                 { href: '/app/robots', label: tRobots('sidebar.robots') },
                 { href: '/app/robots/recorder', label: tRobots('recorder.title') },
                 { href: '/app/lines/inbox', label: tGroups('sidebar.inbox') },
+                { href: '/app/lines/sent', label: tGroups('sidebar.sent') },
                 { href: '/app/lines/list', label: tGroups('sidebar.groups') },
                 { href: '/app/lines/tickets', label: tGroups('sidebar.tickets') },
                 { href: '/app/lines/tasks', label: tGroups('sidebar.tasks') },
@@ -504,6 +526,7 @@ export default async function AppLayout(
                 { href: '/app/forms/analytics', label: tForms('nav.analytics') },
                 { href: '/app/send', label: tSend('nav.documents') },
                 { href: '/app/send/spaces', label: tSend('nav.spaces') },
+                { href: '/app/send/contacts', label: tSend('nav.contacts') },
                 { href: '/app/send/analytics', label: tSend('nav.analytics') },
                 { href: '/app/time', label: tTime('nav.timesheet') },
                 { href: '/app/time/projects', label: tTime('nav.projects') },
@@ -514,6 +537,8 @@ export default async function AppLayout(
                 { href: '/app/inbox/v/waiting', label: tInbox('nav.waiting') },
                 { href: '/app/inbox/v/snoozed', label: tInbox('nav.snoozed') },
                 { href: '/app/inbox/v/scheduled', label: tInbox('nav.scheduled') },
+                { href: '/app/inbox/v/drafts', label: tInbox('nav.drafts') },
+                { href: '/app/inbox/v/sent', label: tInbox('nav.sent') },
                 { href: '/app/inbox/v/done', label: tInbox('nav.done') },
                 { href: '/app/inbox/v/removed', label: tInbox('nav.removed') },
                 { href: '/app/inbox/shared', label: tInbox('nav.shared') },
@@ -523,7 +548,13 @@ export default async function AppLayout(
                 { href: '/app/calls/deals', label: tCalls('nav.deals') },
                 { href: '/app/calls/ask', label: tCalls('nav.ask') },
                 { href: '/app/calls/analytics', label: tCalls('nav.analytics') },
-                { href: '/app/crew', label: tCrew('nav.tasks') },
+                { href: '/app/crew', label: tCrew('nav.workspaces') },
+                { href: '/app/crew/tasks', label: tCrew('nav.tasks') },
+                { href: '/app/relay', label: tRelay('nav.overview') },
+                { href: '/app/relay/keys', label: tRelay('nav.keys') },
+                { href: '/app/relay/playground', label: tRelay('nav.playground') },
+                { href: '/app/relay/webhooks', label: tRelay('nav.webhooks') },
+                { href: '/app/relay/logs', label: tRelay('nav.logs') },
                 { href: '/app/fleet', label: tFleet('nav.now') },
                 { href: '/app/fleet/chats', label: tFleet('nav.chats') },
                 { href: '/app/fleet/prs', label: tFleet('nav.prs') },
@@ -597,11 +628,13 @@ export default async function AppLayout(
             },
             crm: {
               overview: tCrm('tabs.overview'),
+              workspace: tCrm('tabs.workspace'),
               contacts: tCrm('tabs.contacts'),
               companies: tCrm('tabs.companies'),
               deals: tCrm('tabs.deals'),
               tasks: tCrm('tabs.tasks'),
               meetings: tCrm('tabs.meetings'),
+              calls: tCrm('tabs.calls'),
               lists: tCrm('tabs.lists'),
               leads: tCrm('tabs.leads'),
               tickets: tCrm('tabs.tickets'),
@@ -705,6 +738,8 @@ export default async function AppLayout(
               broadcasts: tGroups('sidebar.broadcasts'),
               analytics: tGroups('sidebar.analytics'),
               settings: tGroups('sidebar.settings'),
+              drafts: tGroups('sidebar.drafts'),
+              sent: tGroups('sidebar.sent'),
             },
             voice: { meetings: tVoice('nav.meetings'), dictation: tVoice('nav.dictation'), newMeeting: tVoice('meetings.new'), analytics: tVoice('report.nav') },
             rec: { home: tRec('sidebar.home'), workspace: tRec('sidebar.workspace'), newVideo: tRec('sidebar.newVideo'), later: tRec('sidebar.later'), archive: tRec('sidebar.archive') },
@@ -777,7 +812,7 @@ export default async function AppLayout(
               welcome: tPeople('nav.welcome'),
               newPerson: tPeople('directory.add'),
             },
-            send: { documents: tSend('nav.documents'), spaces: tSend('nav.spaces'), newDocument: tSend('nav.new'), analytics: tSend('nav.analytics') },
+            send: { documents: tSend('nav.documents'), spaces: tSend('nav.spaces'), newDocument: tSend('nav.new'), analytics: tSend('nav.analytics'), contacts: tSend('nav.contacts') },
             inbox: {
               inbox: tInbox('nav.inbox'),
               reply: tInbox('nav.reply'),
@@ -785,6 +820,8 @@ export default async function AppLayout(
               internal: tInbox('nav.internal'),
               snoozed: tInbox('nav.snoozed'),
               scheduled: tInbox('nav.scheduled'),
+              drafts: tInbox('nav.drafts'),
+              sent: tInbox('nav.sent'),
               done: tInbox('nav.done'),
               compose: tInbox('nav.compose'),
               analytics: tInbox('nav.analytics'),
@@ -792,7 +829,8 @@ export default async function AppLayout(
               shared: tInbox('nav.shared'),
             },
             time: { timesheet: tTime('nav.timesheet'), projects: tTime('nav.projects'), approvals: tTime('nav.approvals'), reports: tTime('nav.reports'), track: tTime('nav.track') },
-            crew: { tasks: tCrew('nav.tasks'), newTask: tCrew('nav.newTask') },
+            relay: { overview: tRelay('nav.overview'), keys: tRelay('nav.keys'), playground: tRelay('nav.playground'), webhooks: tRelay('nav.webhooks'), logs: tRelay('nav.logs'), newKey: tRelay('nav.newKey') },
+            crew: { tasks: tCrew('nav.tasks'), newTask: tCrew('nav.newTask'), workspaces: tCrew('nav.workspaces'), newWorkspace: tCrew('nav.newWorkspace') },
             fleet: { now: tFleet('nav.now'), chats: tFleet('nav.chats'), prs: tFleet('nav.prs'), deploys: tFleet('nav.deploys'), connect: tFleet('nav.connect') },
             calls: { library: tCalls('nav.library'), upcoming: tCalls('nav.upcoming'), deals: tCalls('nav.deals'), ask: tCalls('nav.ask'), newCall: tCalls('nav.new'), analytics: tCalls('nav.analytics') },
             forms: { forms: tForms('nav.forms'), templates: tForms('nav.templates'), newForm: tForms('list.new'), analytics: tForms('nav.analytics') },
@@ -860,6 +898,11 @@ export default async function AppLayout(
                   sla_risk: tTriage.raw('notifications.sla_risk') as string,
                   sla_breach: tTriage.raw('notifications.sla_breach') as string,
                   agent_update: tTriage.raw('notifications.agent_update') as string,
+                  due_tomorrow: tTriage.raw('notifications.due_tomorrow') as string,
+                  due_today: tTriage.raw('notifications.due_today') as string,
+                  overdue: tTriage.raw('notifications.overdue') as string,
+                  unblocked: tTriage.raw('notifications.unblocked') as string,
+                  blocked: tTriage.raw('notifications.blocked') as string,
                 },
                 groupsMention: tTrack.raw('notifications.groupsMention') as string,
                 groupsAssigned: tTrack.raw('notifications.groupsAssigned') as string,
@@ -905,7 +948,6 @@ export default async function AppLayout(
             )}
             {previewApp && <PreviewBanner app={previewApp} locale={locale} />}
             <DesktopUpdateBanner />
-            <AppUpdateBanner />
             {children}
           </main>
         </div>
@@ -927,6 +969,7 @@ export default async function AppLayout(
           </>
         )}
         <TimezoneCookie serverTz={serverTz} />
+        <SpeedBeacon />
         <Suspense fallback={null}>
           <ActiveTabIntoView />
         </Suspense>

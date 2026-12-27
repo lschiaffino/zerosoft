@@ -3,8 +3,10 @@
  *
  * Tres conversiones: contactos creados, deals creados y revenue (deals ganados).
  * Cada una reparte su crédito entre los puntos de contacto que la precedieron
- * según un modelo: primer toque, último toque, lineal, en U (40/20/40) o
- * decaimiento temporal (vida media de 7 días).
+ * según un modelo: primer toque, último toque, lineal, en U (40/20/40), en W
+ * (30 % al primer toque, a la creación del lead y a la del deal; deals y
+ * revenue), de recorrido completo (22,5 % a esos tres y al cierre ganado; solo
+ * revenue) o decaimiento temporal (vida media de 7 días).
  *
  * Puntos de contacto: los envíos de formularios del contacto (con sus utm_*,
  * referrer y formulario). Cuando una conversión no tiene ninguno, cuenta un
@@ -16,6 +18,8 @@ import { baseAmountSql } from './crm-currency';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
 import {
   attribute,
+  CREATE_SLACK_MS,
+  modelsFor,
   ms,
   parseUtm,
   touchChannel,
@@ -73,9 +77,6 @@ async function touchesOf(db: Db, workspaceId: string, contactIds: string[]): Pro
   return out;
 }
 
-/** Margen para el envío que crea al contacto (se guarda apenas después que él). */
-const CREATE_SLACK_MS = 5 * 60_000;
-
 function upTo(touches: Touch[], at: string, slack = 0): Touch[] {
   const end = ms(at) + slack;
   return touches.filter((t) => ms(t.at) <= end);
@@ -121,24 +122,24 @@ export async function attributionReport(workspaceId: string, input: AttributionI
     const atCol = won ? 'd.closed_at' : 'd.created_at';
     const rows = (await db
       .prepare(
-        `SELECT d.id, ${atCol} AS at, d.source, ${baseAmountSql('d')} AS amount FROM crm_deals d
+        `SELECT d.id, ${atCol} AS at, d.created_at, d.source, ${baseAmountSql('d')} AS amount FROM crm_deals d
          ${won ? 'JOIN crm_stages s ON s.id = d.stage_id AND s.is_won = 1' : ''}
          WHERE d.user_id = ? AND ${atCol} >= datetime(?) AND ${atCol} <= datetime(?, '23:59:59')${sc.sql}
          ORDER BY ${atCol} DESC LIMIT ${MAX_CONVERSIONS + 1}`,
       )
-      .all(workspaceId, from, to, ...sc.args)) as Array<{ id: string; at: string; source: string; amount: number }>;
+      .all(workspaceId, from, to, ...sc.args)) as Array<{ id: string; at: string; created_at: string; source: string; amount: number }>;
     truncated = rows.length > MAX_CONVERSIONS;
     const list = rows.slice(0, MAX_CONVERSIONS);
     // Contactos de cada deal (y su origen, para cuando el deal no tiene el suyo).
-    const links = new Map<string, Array<{ id: string; source: string }>>();
+    const links = new Map<string, Array<{ id: string; source: string; createdAt: string }>>();
     for (const part of chunks(list.map((r) => r.id))) {
       const lr = (await db
         .prepare(
-          `SELECT dc.deal_id, c.id, c.source FROM crm_deal_contacts dc JOIN crm_contacts c ON c.id = dc.contact_id
+          `SELECT dc.deal_id, c.id, c.source, c.created_at FROM crm_deal_contacts dc JOIN crm_contacts c ON c.id = dc.contact_id
            WHERE c.user_id = ? AND dc.deal_id IN (${part.map(() => '?').join(',')}) ORDER BY c.created_at ASC`,
         )
-        .all(workspaceId, ...part)) as Array<{ deal_id: string; id: string; source: string }>;
-      for (const l of lr) links.set(l.deal_id, [...(links.get(l.deal_id) ?? []), { id: l.id, source: l.source }]);
+        .all(workspaceId, ...part)) as Array<{ deal_id: string; id: string; source: string; created_at: string }>;
+      for (const l of lr) links.set(l.deal_id, [...(links.get(l.deal_id) ?? []), { id: l.id, source: l.source, createdAt: l.created_at }]);
     }
     const touches = await touchesOf(db, workspaceId, [...links.values()].flat().map((c) => c.id));
     for (const r of list) {
@@ -148,17 +149,21 @@ export async function attributionReport(workspaceId: string, input: AttributionI
         r.at,
       );
       const source = r.source || contacts.find((c) => c.source)?.source || '';
-      conversions.push({ at: r.at, value: Number(r.amount) || 0, touches: own.length ? own : [fallback(r.at, source)] });
+      // Hitos: el lead es el contacto más viejo del deal (vienen ordenados por creación).
+      const milestones = { lead: contacts[0]?.createdAt, deal: r.created_at, ...(won ? { won: r.at } : {}) };
+      conversions.push({ at: r.at, value: Number(r.amount) || 0, touches: own.length ? own : [fallback(r.at, source)], milestones });
     }
   }
 
+  const models = modelsFor(type);
   return {
     type,
     dimension,
     conversions: conversions.length,
     tracked: conversions.filter((c) => c.touches.some((t) => t.tracked)).length,
     totalValue: conversions.reduce((a, c) => a + c.value, 0),
-    rows: attribute(conversions, dimension),
+    rows: attribute(conversions, dimension, models),
+    models,
     truncated,
   };
 }

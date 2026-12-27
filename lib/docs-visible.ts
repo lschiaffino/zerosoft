@@ -16,7 +16,7 @@ import { knowledgeSyncedReader, publicSyncedReader, syncedReader } from './docs-
 import type { DocsBlock } from './docs-types';
 import { getDb } from './db';
 import { hiddenLinkIds } from './docs';
-import { maskPageLinks, pageLinkIds } from './docs-page-links';
+import { blockLinkHtml, maskPageLinks, pageLinkIds } from './docs-page-links';
 import { withDatabaseBodies } from './docs-types';
 import { requestHiddenLabel } from './docs-hidden-label';
 
@@ -45,7 +45,7 @@ export async function visibleBlocks(host: Host, content: string | DocsBlock[] | 
 /** Para el público: las páginas linkeadas que existen y no están publicadas. */
 async function publicHiddenIds(blocks: DocsBlock[]): Promise<Set<string>> {
   const ids = new Set<string>();
-  for (const b of withDatabaseBodies(blocks)) for (const id of pageLinkIds(b.content ?? '')) ids.add(id);
+  for (const b of withDatabaseBodies(blocks)) for (const id of pageLinkIds(blockLinkHtml(b))) ids.add(id);
   const hidden = new Set<string>();
   if (ids.size === 0) return hidden;
   const list = [...ids].slice(0, 500);

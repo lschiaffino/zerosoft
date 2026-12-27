@@ -20,23 +20,68 @@ function parseIds(raw: unknown): string[] {
   }
 }
 
-/** Reglas del workspace del owner. Sin la tabla (base vieja en un test) no hay reglas. */
-export async function loadWorkspaceAppRules(ownerId: string, db: Db = getDb()): Promise<WorkspaceAppRules> {
-  let rows: Array<{ app: string; mode: string; people: string; teams: string; denied?: string }>;
+/**
+ * Apps en pausa de la plataforma: no se abren a un workspace salvo que tenga la fila en workspace_platform_apps (los que
+ * ya las usaban, o los que habilita el staff desde Admin › Abuso). El staff las abre siempre, como las Próximamente.
+ */
+export const PLATFORM_GATED_APPS: readonly ProductKey[] = ['sign'];
+
+type RuleRow = { app: string; mode: string; people: string; teams: string; denied?: string };
+
+/**
+ * Reglas del workspace del owner y las apps en pausa que tiene habilitadas, en una sola ida a la base (esto corre en
+ * cada pedido). Sin las tablas (base vieja en un test) no hay reglas ni habilitaciones.
+ */
+export async function loadWorkspaceAppAccess(ownerId: string, db: Db = getDb()): Promise<{ rules: WorkspaceAppRules; grants: Set<string> }> {
+  let rows: RuleRow[];
   try {
-    rows = (await db.prepare('SELECT app, mode, people, teams, denied FROM workspace_apps WHERE owner_id = ?').all(ownerId)) as typeof rows;
+    rows = (await db
+      .prepare(
+        `SELECT app, mode, people, teams, denied FROM workspace_apps WHERE owner_id = ?
+         UNION ALL SELECT app, 'platform_grant' AS mode, '[]' AS people, '[]' AS teams, '[]' AS denied FROM workspace_platform_apps WHERE owner_id = ?`,
+      )
+      .all(ownerId, ownerId)) as RuleRow[];
   } catch (err) {
-    // Solo una base sin la tabla (tests viejos) cuenta como "sin reglas"; cualquier otro error no abre nada.
-    if (/no such table/i.test(String(err))) return {};
-    throw err;
+    if (!/no such table/i.test(String(err))) throw err;
+    // Solo una base sin las tablas (tests viejos) cuenta como "sin reglas"; cualquier otro error no abre nada.
+    try {
+      rows = (await db.prepare('SELECT app, mode, people, teams, denied FROM workspace_apps WHERE owner_id = ?').all(ownerId)) as RuleRow[];
+    } catch (inner) {
+      if (/no such table/i.test(String(inner))) return { rules: {}, grants: new Set() };
+      throw inner;
+    }
   }
-  const out: WorkspaceAppRules = {};
+  const rules: WorkspaceAppRules = {};
+  const grants = new Set<string>();
   for (const r of rows) {
+    if (r.mode === 'platform_grant') {
+      grants.add(r.app);
+      continue;
+    }
     if (!isRuleKey(r.app)) continue;
     const rule = parseRule({ mode: r.mode, people: parseIds(r.people), teams: parseIds(r.teams), denied: parseIds(r.denied) });
-    if (rule) out[r.app] = rule;
+    if (rule) rules[r.app] = rule;
   }
-  return out;
+  return { rules, grants };
+}
+
+/** Reglas del workspace del owner. Sin la tabla (base vieja en un test) no hay reglas. */
+export async function loadWorkspaceAppRules(ownerId: string, db: Db = getDb()): Promise<WorkspaceAppRules> {
+  return (await loadWorkspaceAppAccess(ownerId, db)).rules;
+}
+
+/** Apps en pausa que este workspace no abre (vacío para el staff). */
+export function platformGatedFor(grants: Set<string>, staff: boolean): ProductKey[] {
+  return staff ? [] : PLATFORM_GATED_APPS.filter((app) => !grants.has(app));
+}
+
+/** El staff habilita (o vuelve a cerrar) una app en pausa para un workspace. */
+export async function setPlatformApp(ownerId: string, app: ProductKey, on: boolean, staffId: string, db: Db = getDb()): Promise<boolean> {
+  if (!PLATFORM_GATED_APPS.includes(app)) return false;
+  const res = on
+    ? await db.prepare('INSERT OR IGNORE INTO workspace_platform_apps (owner_id, app, granted_by, granted_at) VALUES (?, ?, ?, ?)').run(ownerId, app, staffId, new Date().toISOString())
+    : await db.prepare('DELETE FROM workspace_platform_apps WHERE owner_id = ? AND app = ?').run(ownerId, app);
+  return res.changes > 0;
 }
 
 /** Guarda la regla de una app ('all' borra la fila: es lo de siempre). Devuelve la anterior. */
@@ -130,10 +175,14 @@ export async function blockedAppsFor(
   subject: { ownerId: string; personId: string; role: string | null | undefined; email: string | null | undefined; staff?: boolean },
   db: Db = getDb(),
 ): Promise<ProductKey[]> {
-  const rules = await loadWorkspaceAppRules(subject.ownerId, db);
+  const { rules, grants } = await loadWorkspaceAppAccess(subject.ownerId, db);
   const needsTeams = Object.values(rules).some((r) => r?.mode === 'some') && subject.role !== 'owner' && subject.role !== 'admin';
   const teamIds = needsTeams ? await personTeamIds(subject.ownerId, subject.personId, db) : [];
-  return blockedApps({ role: subject.role, personId: subject.personId, teamIds, staff: subject.staff ?? isStaff(subject.email) }, rules);
+  const staff = subject.staff ?? isStaff(subject.email);
+  const blocked = blockedApps({ role: subject.role, personId: subject.personId, teamIds, staff }, rules);
+  // Apps en pausa (Sign): solo los workspaces habilitados.
+  for (const app of platformGatedFor(grants, staff)) if (!blocked.includes(app)) blocked.push(app);
+  return blocked;
 }
 
 /**

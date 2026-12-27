@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { inboxAiState, inboxAiStream, inboxAiText } from '@/lib/inbox/ai';
+import { inboxAiState, inboxAiStream, inboxAiText, inboxQuickReplies } from '@/lib/inbox/ai';
 import { iJson, parseBody, withOwner } from '@/lib/inbox/http';
 import { aiSchema } from '@/lib/inbox/schemas';
 import { limitByIp } from '@/lib/rate-limit';
@@ -14,14 +14,17 @@ export async function GET() {
 }
 
 /**
- * Borrador de respuesta o reescritura. Nunca manda: devuelve el texto para el
+ * Borrador de respuesta, reescritura o respuestas rápidas (Instant Reply). Nunca manda: devuelve el texto para el
  * campo. Con `stream: true` responde texto plano que llega de a pedazos.
  */
 export async function POST(req: Request) {
   const limited = await limitByIp(req, 'inbox-ai', 60, 60).catch(() => null);
   if (limited) return limited;
   return withOwner(async (owner) => {
-    const { stream, ...ask } = await parseBody(req, aiSchema);
+    const body = await parseBody(req, aiSchema);
+    // Respuestas rápidas: una lista corta, sin stream.
+    if (body.action === 'quick') return iJson({ options: await inboxQuickReplies(owner, body.threadId) });
+    const { stream, ...ask } = body;
     if (!stream) return iJson({ text: await inboxAiText(owner, ask) });
     const out = await inboxAiStream(owner, ask);
     return new NextResponse(out, {

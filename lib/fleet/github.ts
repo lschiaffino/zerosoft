@@ -27,6 +27,9 @@ export interface ParsedPull {
   mergeable: string;
   mergeState: string;
   checks: ChecksState;
+  additions: number;
+  deletions: number;
+  changedFiles: number;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -71,6 +74,11 @@ function iso(v: unknown): string | null {
   return Number.isFinite(t) ? new Date(t).toISOString() : null;
 }
 
+/** Entero >= 0 (líneas o archivos); lo que no es un número es 0. */
+function count(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+}
+
 /** "owner/name" válido de GitHub. */
 export function isRepoName(v: unknown): v is string {
   // Dueño: letras, números y guiones (nunca '.' ni '..'); repo: también puntos y _, salvo '.' y '..'.
@@ -97,7 +105,7 @@ export const PULLS_QUERY = `query FleetPulls($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
     pullRequests(states: OPEN, first: 30, orderBy: { field: UPDATED_AT, direction: DESC }) {
       nodes {
-        id number title url isDraft createdAt updatedAt headRefName headRefOid mergeable mergeStateStatus
+        id number title url isDraft createdAt updatedAt headRefName headRefOid mergeable mergeStateStatus additions deletions changedFiles
         author { login }
         autoMergeRequest { enabledAt }
         commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
@@ -136,6 +144,9 @@ export function parsePullsGraphql(repo: string, body: unknown): ParsedPull[] {
       mergeable: s(n.mergeable, 20).toUpperCase(),
       mergeState: s(n.mergeStateStatus, 20).toLowerCase(),
       checks: checksFromRollup(obj(last.statusCheckRollup).state),
+      additions: count(n.additions),
+      deletions: count(n.deletions),
+      changedFiles: count(n.changedFiles),
       createdAt: iso(n.createdAt),
       updatedAt: iso(n.updatedAt),
     });

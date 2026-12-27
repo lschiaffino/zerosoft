@@ -4,8 +4,8 @@
  * Dos lugares, mismo almacenamiento (lib/uploads.ts, carpeta "tasks"):
  * - Actividades (tareas, notas, llamadas, reuniones): crm_task_files, por
  *   activity_id. Es la tabla que ya usaban las tareas.
- * - Registros (contactos, empresas, deals): crm_record_files, con una FK por
- *   entidad en cascada.
+ * - Registros (contactos, empresas, deals y tickets): crm_record_files, con
+ *   una FK por entidad en cascada.
  *
  * Las dos tablas cuelgan por FK ON DELETE CASCADE de su registro o actividad:
  * la papelera (lib/crm-trash.ts) las guarda en el snapshot al borrar y las
@@ -15,12 +15,13 @@
 import { getDb, type CrmRecordFileRow, type CrmTaskFileRow } from './db';
 import { deleteUploads, MAX_UPLOAD_SIZE, saveUpload, UploadError } from './uploads';
 
-export type FileEntity = 'contact' | 'company' | 'deal';
+export type FileEntity = 'contact' | 'company' | 'deal' | 'ticket';
 
-const ENTITY_COL: Record<FileEntity, 'contact_id' | 'company_id' | 'deal_id'> = {
+const ENTITY_COL: Record<FileEntity, 'contact_id' | 'company_id' | 'deal_id' | 'ticket_id'> = {
   contact: 'contact_id',
   company: 'company_id',
   deal: 'deal_id',
+  ticket: 'ticket_id',
 };
 
 /** Vista liviana de un adjunto para la UI (actividad o registro). */

@@ -32,6 +32,30 @@ interface UserMentionPopoverProps {
   onSelectPage?: (page: PageLinkCandidate) => void;
 }
 
+/**
+ * La gente de una página se pide una vez y se guarda un minuto: el buscador se cierra y se vuelve a abrir
+ * mientras se escribe ("@recordar mañana" pasa por un momento sin coincidencias) y cada vez pedía la lista de nuevo.
+ */
+const MEMBERS_TTL_MS = 60_000;
+const membersCache = new Map<string, { at: number; rows: Promise<DocsMentionableUser[]> }>();
+function membersOf(pageId: string): Promise<DocsMentionableUser[]> {
+  const hit = membersCache.get(pageId);
+  if (hit && Date.now() - hit.at < MEMBERS_TTL_MS) return hit.rows;
+  const rows = fetch(`/api/docs/members?page=${encodeURIComponent(pageId)}`)
+    .then((r) => {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json();
+    })
+    .then((data: { rows?: DocsMentionableUser[] }) => data.rows ?? [])
+    .catch(() => {
+      // Un pedido que falló no se guarda: el próximo vuelve a intentar.
+      membersCache.delete(pageId);
+      return [] as DocsMentionableUser[];
+    });
+  membersCache.set(pageId, { at: Date.now(), rows });
+  return rows;
+}
+
 /** Popover de @menciones: lista miembros del workspace y filtra por nombre/email. */
 export default function UserMentionPopover({ query, pageId, style, onSelect, onClose, dates = [], onSelectDate, onSelectPage }: UserMentionPopoverProps) {
   const t = useTranslations('docs');
@@ -41,14 +65,9 @@ export default function UserMentionPopover({ query, pageId, style, onSelect, onC
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/docs/members?page=${encodeURIComponent(pageId)}`)
-      .then((r) => (r.ok ? r.json() : { rows: [] }))
-      .then((data) => {
-        if (!cancelled) setMembers(data.rows ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setMembers([]);
-      });
+    membersOf(pageId).then((rows) => {
+      if (!cancelled) setMembers(rows);
+    });
     return () => {
       cancelled = true;
     };

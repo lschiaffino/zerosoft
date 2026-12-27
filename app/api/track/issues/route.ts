@@ -22,12 +22,16 @@ export async function GET(req: NextRequest) {
     filter: decodeFilter(sp.get('filter')),
     today: dayParam(sp.get('today')),
     topLevel: sp.get('topLevel') === '1',
-    // Lista compartida: ?mine=assigned|created|subscribed|activity (Mis issues), ?planId= (project), ?projectId= (team).
+    // Lista compartida: ?mine=assigned|created|subscribed|activity|reviews (Mis issues), ?planId= (project), ?projectId= (team).
     mine: (MY_ISSUES_TABS as readonly string[]).includes(sp.get('mine') ?? '') ? { userId: realUserId(user), tab: sp.get('mine') as MyIssuesTab } : undefined,
     planId: sp.get('planId') ?? undefined,
     projectId: sp.get('projectId') ?? undefined,
     // ?subTeams=1 con projectId: también los issues de sus sub-teams (vista de un team padre).
     subTeams: sp.get('subTeams') === '1',
+    // ?cycleId=: la vista de trabajo de un cycle (los issues que tiene hoy).
+    cycleId: sp.get('cycleId') || undefined,
+    // ?labelId=a,b: la página de un label (issues con alguno de esos labels).
+    labelIds: sp.get('labelId')?.split(',').map((v) => v.trim()).filter(Boolean).slice(0, 50) || undefined,
     // Pestañas del team (All / Active / Backlog): status permitidos.
     statusId: sp.get('statusId')?.split(',').map((v) => v.trim()).filter(Boolean) || undefined,
     // Totales reales por grupo y sub-grupo para los encabezados de la lista.

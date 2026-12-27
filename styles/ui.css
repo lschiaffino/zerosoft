@@ -1259,8 +1259,12 @@ section.ui-section { padding: 0; }
 .ximp-file-input { max-width: 100%; }
 .ximp-done { display: grid; gap: 12px; }
 .ximp-links { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
-.ximp-table td, .ximp-table th { white-space: normal; overflow-wrap: anywhere; }
+/* Las palabras no se cortan por la mitad ("Existin g"): solo los datos largos (emails) pueden partirse; los números no. */
+.ximp-table td, .ximp-table th { white-space: normal; overflow-wrap: break-word; }
+.ximp-table td.data { overflow-wrap: anywhere; }
+.ximp-table .num { white-space: nowrap; }
 @media (max-width: 520px) {
+  .ximp-table td, .ximp-table th { padding-left: 6px; padding-right: 6px; }
   .ximp-map { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .ximp-map > .select { margin-bottom: 8px; }
 }

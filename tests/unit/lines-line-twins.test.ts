@@ -14,7 +14,6 @@ import { createNumber, getNumberRowById, ingestEvents, listChats, providerFor, t
 import { FAKE_SELF_PHONE, fakeProvider, resetFakeProvider } from '@/lib/groups-provider-fake';
 import { lineElsewhere, liveTwin, moveLineHere, twinPhone } from '@/lib/groups-line-twins';
 import { seedChatPreview } from '@/lib/groups-import';
-import { lineShortLabel } from '@/components/groups/line-short-label';
 import type { SessionUser } from '@/lib/session';
 import { addMember, createTeam } from '@/lib/teams';
 import { ensureWorkspace } from '@/lib/workspace';
@@ -27,6 +26,8 @@ vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 
 const connectRoute = await import('@/lib/routes/groups/numbers/[id]/connect/route');
 const chatsRoute = await import('@/app/api/groups/chats/route');
+const chatRoute = await import('@/lib/routes/groups/chats/[id]/route');
+const messagesRoute = await import('@/lib/routes/groups/chats/[id]/messages/route');
 
 beforeEach(() => {
   session.user = null;
@@ -82,10 +83,14 @@ async function world() {
 }
 
 describe('twinPhone', () => {
-  it('solo cuenta líneas de QR con un teléfono real (no el compartido de las falsas)', () => {
+  it('solo cuenta líneas del servidor administrado con un teléfono real (no el compartido de las falsas)', () => {
     expect(twinPhone({ provider: 'managed', phone: '5491122221510' })).toBe('5491122221510');
     expect(twinPhone({ provider: 'fake', phone: FAKE_SELF_PHONE })).toBe('');
     expect(twinPhone({ provider: 'cloud', phone: '5491122221510' })).toBe('');
+    // El teléfono de un WAHA o Evolution propio lo informa un servidor de quien carga la línea: no cuenta, así
+    // nadie puede preguntar si un número ajeno está conectado en otro workspace ni marcar la copia de su dueño.
+    expect(twinPhone({ provider: 'evolution', phone: '5491122221510' })).toBe('');
+    expect(twinPhone({ provider: 'waha', phone: '5491122221510' })).toBe('');
     expect(twinPhone({ provider: 'managed', phone: '' })).toBe('');
     expect(twinPhone({ provider: 'managed', phone: '123' })).toBe('');
   });
@@ -227,6 +232,28 @@ describe('rutas', () => {
   });
 });
 
+describe('privacidad entre workspaces con el mismo número', () => {
+  it('quien está solo en el otro workspace no ve los chats, los mensajes ni la línea de este', async () => {
+    const { manu, boss } = await world();
+    const phone = newPhone();
+    const personal = await line(manu.id, phone, 'connected', 'personal');
+    await line(boss.id, phone, 'disconnected', 'darwin');
+    const theirs = (await listChats(manu.id, manu.id)).rows.find((c) => c.numberId === personal.id)!;
+    expect(theirs).toBeTruthy();
+    // El owner de Darwin (no es parte del personal de Manu), aunque su línea tenga el mismo número.
+    session.user = asOwner(boss);
+    const list = (await (await chatsRoute.GET(new Request('http://localhost/api/groups/chats'))).json()) as { rows: Array<{ id: string; name: string }>; dropped: unknown[] };
+    expect(list.rows.map((r) => r.id)).not.toContain(theirs.id);
+    expect(JSON.stringify(list)).not.toContain('Cliente personal');
+    expect(JSON.stringify(list)).not.toContain(personal.id);
+    expect((await chatRoute.GET(new Request(`http://localhost/api/groups/chats/${theirs.id}`), ctx(theirs.id))).status).toBe(404);
+    expect((await messagesRoute.GET(new Request(`http://localhost/api/groups/chats/${theirs.id}/messages`), ctx(theirs.id))).status).toBe(404);
+    // Tampoco puede tocar la línea del otro workspace por su id.
+    expect((await connectRoute.POST(post({ action: 'move_here' }), ctx(personal.id))).status).toBe(404);
+    expect((await connectRoute.GET(new Request('http://localhost/api/x'), ctx(personal.id))).status).toBe(404);
+  });
+});
+
 describe('vista previa de chats importados sin mensajes', () => {
   it('toma la hora y el texto del último mensaje de la lista del servidor, sin pisar lo que hay', async () => {
     const { boss } = await world();
@@ -249,15 +276,5 @@ describe('vista previa de chats importados sin mensajes', () => {
       .prepare("INSERT INTO groups_chats (id, user_id, number_id, provider_chat_id, kind, name, phone, created_at, updated_at) VALUES (?, ?, ?, '5491100003333@s.whatsapp.net', 'dm', 'Beto', '5491100003333', datetime('now'), datetime('now'))")
       .run(other, boss.id, n.id);
     expect(await seedChatPreview(other, { lastAt: 0 })).toBe(false);
-  });
-});
-
-describe('lineShortLabel', () => {
-  it('nombre y últimos 4 dígitos, sin repetirlos', () => {
-    expect(lineShortLabel({ name: 'WhatsApp', phone: '5491122221510' }, 'Tu línea')).toBe('WhatsApp ··1510');
-    expect(lineShortLabel({ name: 'Ventas 1510', phone: '5491122221510' }, 'Tu línea')).toBe('Ventas 1510');
-    expect(lineShortLabel({ name: 'WhatsApp', phone: '' }, 'Tu línea')).toBe('WhatsApp');
-    expect(lineShortLabel({ name: '', phone: '5491122221510' }, 'Tu línea')).toBe('+5491122221510');
-    expect(lineShortLabel({ name: '', phone: '' }, 'Tu línea')).toBe('Tu línea');
   });
 });

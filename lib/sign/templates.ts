@@ -272,6 +272,12 @@ export async function bulkSend(
   id: string,
   input: { csv: string; fixed?: Record<string, { name: string; email: string }>; locale?: string; bulkId?: string; offset?: number },
 ): Promise<{ bulkId: string; sent: number; skipped: number; errors: Array<{ row: number; error: string }> }> {
+  // Prevención de abuso: un workspace nuevo no manda en masa, y uno en pausa no manda (lib/outbound-guard.ts).
+  const { outboundStanding } = await import('../outbound-guard');
+  const standing = await outboundStanding(actor.ws);
+  if (standing.blocked) throw new SignError('outbound_paused', 403);
+  // remaining finito = los límites corren para este workspace (en producción, siempre).
+  if (standing.isNew && Number.isFinite(standing.remaining)) throw new SignError('bulk_new_workspace', 403);
   const t = await getTemplate(actor, id);
   const roles = parseJson<TemplateRole[]>(t.roles, []);
   if (!roles.some((r) => r.role === 'signer')) throw new SignError('no_signer_role');

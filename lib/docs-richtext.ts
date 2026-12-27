@@ -7,8 +7,8 @@
  * desenvuelve (span/div/styles) o se descarta (script/style/img…).
  *
  * El texto plano heredado (fases A/B) ya es válido: al cargar una página se
- * pasa por `upgradeToHtml`, que escapa lo plano y sanitiza lo que ya trae
- * tags del subset.
+ * pasa por `upgradeToHtml`, que escapa lo que quedó crudo (sin volver a escapar
+ * las entidades de lo ya guardado) y sanitiza lo que trae tags del subset.
  *
  * SIMPLIFICACIÓN documentada: las operaciones de bloque (Enter/split, merge,
  * markdown, slash, menciones) trabajan sobre el TEXTO PLANO (offsets que
@@ -357,13 +357,33 @@ export function htmlToFlatText(html: string): string {
   return doc.body.textContent ?? '';
 }
 
-/** Contenido viejo (texto plano) → HTML-lite escapado; si ya trae tags del
- * subset, se sanitiza. Heurística: contiene un tag del subset bien formado. */
-const HTML_TAG_RE = /<\/?(?:strong|em|u|s|code|a|span)(?:\s[^>]*)?>/i;
+/**
+ * Contenido con algún tag bien formado de los que el servidor deja guardar: se sanitiza (los que no
+ * son del subset, como <b> o <i> escritos por la API, quedan convertidos o desenvueltos).
+ */
+const HTML_TAG_RE = /<\/?(?:strong|b|em|i|u|s|strike|del|code|a|span|br)(?:\s[^>]*)?\/?>/i;
+/** Un "&" que NO empieza una entidad ("R&D"); "&amp;", "&lt;" o "&#39;" sí lo son y se dejan. */
+const BARE_AMP_RE = /&(?!(?:[a-zA-Z][a-zA-Z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});)/g;
 
+/**
+ * Texto sin tags a HTML-lite. Lo guardado ya viene escapado (el editor lo serializa así y el servidor
+ * lo sanea al guardar): "a &lt; b" se deja como está. Solo se escapa lo que quedó crudo en un
+ * contenido viejo o en una plantilla: un "<" o ">" sueltos y un "&" que no es una entidad.
+ * Aplicarlo dos veces da lo mismo.
+ */
+export function escapeLooseText(content: string): string {
+  return content.replace(BARE_AMP_RE, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/**
+ * Contenido de un bloque al cargarlo en el editor: con tags del subset se sanitiza; sin tags se
+ * escapa solo lo crudo. Antes se escapaba todo otra vez: un ">", un "<" o un "&" de un párrafo
+ * sin formato o de un bloque de código volvían de recargar como "&gt;", "&lt;" y "&amp;", y al
+ * editar la página quedaban guardados así.
+ */
 export function upgradeToHtml(content: string): string {
   if (!content) return '';
-  if (!HTML_TAG_RE.test(content)) return escapeHtml(content);
+  if (!HTML_TAG_RE.test(content)) return escapeLooseText(content);
   return sanitizeHtml(content);
 }
 

@@ -4,7 +4,10 @@
  * importadas), el asunto, el nombre del archivo y quien escribió, siempre
  * dentro de los mensajes de la persona. Filtros como en Gmail y WhatsApp:
  * from:ana, from:me, in:"Familia", has:media|image|video|audio|document|link,
- * before:2026-01-31, after:2025-12-01 y "frases exactas". Server-only.
+ * before:2026-01-31, after:2025-12-01 y "frases exactas". Y los de correo de
+ * Superhuman y Gmail: to:ana (Para o Cc; en WhatsApp, lo que mandaste a ese
+ * chat), cc:, subject:"factura", filename:pdf, has:attachment, is:unread y
+ * is:starred. Server-only.
  */
 import { getDb } from '../db';
 import { InboxError, type InboxChannel } from './types';
@@ -22,10 +25,21 @@ export interface ParsedQuery {
   has?: 'media' | 'image' | 'video' | 'audio' | 'document' | 'link';
   before?: string;
   after?: string;
+  to?: string;
+  cc?: string;
+  subject?: string;
+  filename?: string;
+  is?: 'unread' | 'starred';
 }
 
-const HAS = new Set(['media', 'image', 'video', 'audio', 'document', 'link', 'file', 'photo', 'voice', 'doc']);
-const HAS_ALIAS: Record<string, ParsedQuery['has']> = { file: 'media', photo: 'image', voice: 'audio', doc: 'document' };
+/** Algún filtro además del texto (from:, to:, has:, is:...). */
+export function hasFilters(p: ParsedQuery): boolean {
+  return !!(p.from || p.in || p.has || p.before || p.after || p.to || p.cc || p.subject || p.filename || p.is);
+}
+
+const HAS = new Set(['media', 'image', 'video', 'audio', 'document', 'link', 'file', 'photo', 'voice', 'doc', 'attachment']);
+const HAS_ALIAS: Record<string, ParsedQuery['has']> = { file: 'media', attachment: 'media', photo: 'image', voice: 'audio', doc: 'document' };
+const IS: Record<string, ParsedQuery['is']> = { unread: 'unread', starred: 'starred', noleido: 'unread', destacado: 'starred', naolido: 'unread', favorito: 'starred' };
 
 function isoDay(raw: string, end = false): string | undefined {
   const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(raw);
@@ -49,6 +63,11 @@ export function parseSearch(raw: string): ParsedQuery {
       else if (key === 'has' && HAS.has(val.toLowerCase())) out.has = HAS_ALIAS[val.toLowerCase()] ?? (val.toLowerCase() as ParsedQuery['has']);
       else if (key === 'before') out.before = isoDay(val);
       else if (key === 'after') out.after = isoDay(val);
+      else if (key === 'to' && val) out.to = val;
+      else if (key === 'cc' && val) out.cc = val;
+      else if (key === 'subject' && val) out.subject = val;
+      else if ((key === 'filename' || key === 'file') && val) out.filename = val;
+      else if (key === 'is' && IS[val.toLowerCase().replace(/[^a-z]/g, '')]) out.is = IS[val.toLowerCase().replace(/[^a-z]/g, '')];
       else out.terms.push(...words(`${key} ${val}`));
       continue;
     }
@@ -88,6 +107,62 @@ export interface MessageHit {
   mediaName: string;
   /** Texto alrededor de lo encontrado, con lo encontrado entre HIT_START y HIT_END. */
   snippet: string;
+}
+
+/** Condiciones SQL de los filtros, sobre inbox_messages m JOIN inbox_threads t. */
+function filterSql(p: ParsedQuery): { where: string[]; args: Array<string | number> } {
+  const where: string[] = [];
+  const args: Array<string | number> = [];
+  if (p.from) {
+    if (/^(me|yo|eu)$/i.test(p.from)) where.push('m.from_me = 1');
+    else {
+      where.push("m.from_me = 0 AND (m.sender_name LIKE ? ESCAPE '\\' OR m.sender_handle LIKE ? ESCAPE '\\' OR (t.kind <> 'group' AND (t.title LIKE ? ESCAPE '\\' OR t.handle LIKE ? ESCAPE '\\')))");
+      const l = like(p.from);
+      args.push(l, l, l, l);
+    }
+  }
+  if (p.in) {
+    where.push("(t.title LIKE ? ESCAPE '\\' OR t.handle LIKE ? ESCAPE '\\')");
+    args.push(like(p.in), like(p.in));
+  }
+  if (p.has === 'media') where.push("m.media_type <> ''");
+  else if (p.has === 'link') where.push("(m.body LIKE '%http://%' OR m.body LIKE '%https://%' OR m.body LIKE '%www.%')");
+  else if (p.has) {
+    where.push('m.media_type = ?');
+    args.push(p.has);
+  }
+  if (p.before) {
+    where.push('m.sent_at < ?');
+    args.push(p.before);
+  }
+  if (p.after) {
+    where.push('m.sent_at >= ?');
+    args.push(p.after);
+  }
+  if (p.to) {
+    // Para o Cc del correo; en WhatsApp, lo que mandaste a ese chat (o a ese número).
+    if (/^(me|yo|eu)$/i.test(p.to)) where.push('m.from_me = 0');
+    else {
+      where.push("(m.email_to LIKE ? ESCAPE '\\' OR m.email_cc LIKE ? ESCAPE '\\' OR (m.from_me = 1 AND t.channel <> 'gmail' AND (t.title LIKE ? ESCAPE '\\' OR t.handle LIKE ? ESCAPE '\\')))");
+      const l = like(p.to);
+      args.push(l, l, l, l);
+    }
+  }
+  if (p.cc) {
+    where.push("m.email_cc LIKE ? ESCAPE '\\'");
+    args.push(like(p.cc));
+  }
+  if (p.subject) {
+    where.push("m.subject LIKE ? ESCAPE '\\'");
+    args.push(like(p.subject));
+  }
+  if (p.filename) {
+    where.push("m.media_name LIKE ? ESCAPE '\\'");
+    args.push(like(p.filename));
+  }
+  if (p.is === 'unread') where.push('t.unread > 0');
+  else if (p.is === 'starred') where.push('m.starred_at IS NOT NULL');
+  return { where, args };
 }
 
 let ftsReady: boolean | null = null;
@@ -139,7 +214,7 @@ export async function searchMessages(
   const p = parseSearch(raw);
   const limit = Math.min(Math.max(opts.limit ?? 30, 1), 100);
   const text = p.terms.length > 0 || p.phrases.length > 0;
-  if (!text && !p.from && !p.in && !p.has && !p.before && !p.after) return { hits: [], more: false };
+  if (!text && !hasFilters(p)) return { hits: [], more: false };
   const where: string[] = ['m.owner_id = ?', 'm.hidden_at IS NULL', 't.removed_at IS NULL'];
   const args: Array<string | number> = [owner];
   const threads = [...new Set((opts.threads ?? []).filter(Boolean))].slice(0, 20);
@@ -147,32 +222,9 @@ export async function searchMessages(
     where.push(`m.thread_id IN (${threads.map(() => '?').join(',')})`);
     args.push(...threads);
   }
-  if (p.from) {
-    if (/^(me|yo|eu)$/i.test(p.from)) where.push('m.from_me = 1');
-    else {
-      where.push("m.from_me = 0 AND (m.sender_name LIKE ? ESCAPE '\\' OR m.sender_handle LIKE ? ESCAPE '\\' OR (t.kind <> 'group' AND (t.title LIKE ? ESCAPE '\\' OR t.handle LIKE ? ESCAPE '\\')))");
-      const l = like(p.from);
-      args.push(l, l, l, l);
-    }
-  }
-  if (p.in) {
-    where.push("(t.title LIKE ? ESCAPE '\\' OR t.handle LIKE ? ESCAPE '\\')");
-    args.push(like(p.in), like(p.in));
-  }
-  if (p.has === 'media') where.push("m.media_type <> ''");
-  else if (p.has === 'link') where.push("(m.body LIKE '%http://%' OR m.body LIKE '%https://%' OR m.body LIKE '%www.%')");
-  else if (p.has) {
-    where.push('m.media_type = ?');
-    args.push(p.has);
-  }
-  if (p.before) {
-    where.push('m.sent_at < ?');
-    args.push(p.before);
-  }
-  if (p.after) {
-    where.push('m.sent_at >= ?');
-    args.push(p.after);
-  }
+  const f = filterSql(p);
+  where.push(...f.where);
+  args.push(...f.args);
   const page = opts.before && !Number.isNaN(Date.parse(opts.before)) ? new Date(opts.before).toISOString() : null;
   if (page) {
     where.push('m.sent_at < ?');
@@ -258,19 +310,36 @@ export async function searchMessages(
   return { hits, more: rows.length > limit };
 }
 
-/** Chats con mensajes que coinciden (para la lista de chats al buscar). */
+/**
+ * Chats con mensajes que coinciden (para la lista de chats al buscar). Con filtros (from:, to:, is:...)
+ * cada mensaje tiene que cumplirlos todos; sin índice de texto y sin filtros devuelve null (la lista
+ * busca con LIKE).
+ */
 export async function threadIdsMatching(owner: string, raw: string, limit = 300): Promise<string[] | null> {
   const p = parseSearch(raw);
-  if (!p.terms.length && !p.phrases.length) return [];
-  if (!(await hasFts())) return null;
+  const text = p.terms.length > 0 || p.phrases.length > 0;
+  const filtered = hasFilters(p);
+  if (!text && !filtered) return [];
+  const fts = text && (await hasFts());
+  if (text && !fts && !filtered) return null;
+  const f = filterSql(p);
+  const where = ['m.owner_id = ?', 'm.hidden_at IS NULL', 't.removed_at IS NULL', ...f.where];
+  const args: Array<string | number> = [owner, ...f.args];
+  if (text && !fts) {
+    for (const w of [...p.phrases, ...p.terms]) {
+      where.push("(m.body LIKE ? ESCAPE '\\' OR m.subject LIKE ? ESCAPE '\\' OR m.media_name LIKE ? ESCAPE '\\')");
+      args.push(like(w), like(w), like(w));
+    }
+  }
   try {
     const rows = (await getDb()
       .prepare(
-        `SELECT DISTINCT m.thread_id FROM inbox_messages_fts f CROSS JOIN inbox_messages m ON m.rowid = f.rowid
-         WHERE inbox_messages_fts MATCH ? AND m.owner_id = ? AND m.hidden_at IS NULL
-           AND NOT EXISTS (SELECT 1 FROM inbox_threads t WHERE t.id = m.thread_id AND t.removed_at IS NOT NULL) LIMIT ?`,
+        fts
+          ? `SELECT DISTINCT m.thread_id FROM inbox_messages_fts f CROSS JOIN inbox_messages m ON m.rowid = f.rowid JOIN inbox_threads t ON t.id = m.thread_id
+             WHERE inbox_messages_fts MATCH ? AND ${where.join(' AND ')} LIMIT ?`
+          : `SELECT DISTINCT m.thread_id FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id WHERE ${where.join(' AND ')} LIMIT ?`,
       )
-      .all(ftsExpression(p), owner, limit)) as Array<{ thread_id: string }>;
+      .all(...(fts ? [ftsExpression(p)] : []), ...args, limit)) as Array<{ thread_id: string }>;
     return rows.map((r) => r.thread_id);
   } catch {
     return [];

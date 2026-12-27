@@ -83,6 +83,8 @@ providers.push(
       const { emailLoginEnabled, ipFromHeaders, verifyLoginCode } = await import('./email-login');
       if (!emailLoginEnabled()) return null;
       const res = await verifyLoginCode(credentials?.email, credentials?.code, ipFromHeaders(req?.headers as Record<string, unknown> | undefined));
+      // Con el código correcto (la persona es dueña del email) se le dice que la cuenta está suspendida.
+      if (res.ok && (await accountSuspended(res.email))) throw new Error('suspended');
       if (res.ok) return { id: res.email, email: res.email, name: null };
       // NextAuth devuelve el mensaje como `error`: el formulario muestra el aviso del límite.
       if (res.error === 'daily_limit' || res.error === 'rate_limited') throw new Error(res.error);
@@ -117,6 +119,14 @@ providers.push(
     },
   }),
 );
+
+/** Cuenta suspendida por el staff (lib/account-suspension.ts): no entra por ningún método. */
+async function accountSuspended(email: string): Promise<boolean> {
+  return Boolean((await getUserByEmail(email))?.suspended_at);
+}
+
+/** Adonde vuelve un login de una cuenta suspendida: el inicio de sesión con el aviso. */
+export const SUSPENDED_SIGNIN_PATH = '/en/auth/signin?error=suspended';
 
 /**
  * Login con Google o código de una persona de un workspace que exige SSO para su dominio: no
@@ -157,6 +167,8 @@ export const authOptions: NextAuthOptions = {
       if (!user.email) return false;
       // Google: solo con el email verificado por Google (si no, cualquiera podría declarar uno ajeno).
       if (account?.provider === 'google' && (profile as { email_verified?: unknown } | undefined)?.email_verified !== true) return false;
+      // Suspendida: ni Google, ni código, ni SSO (antes de crear o tocar nada).
+      if (await accountSuspended(user.email)) return SUSPENDED_SIGNIN_PATH;
       if (account?.provider !== 'saml') {
         const sso = await ssoRequiredRedirect(user.email);
         if (sso) return sso;

@@ -13,6 +13,8 @@ import type { InboundEvent, ChatInfo, MemberRole } from '../groups-provider';
 import { isLidJid, lidDigits, phoneDigits } from '../groups-provider';
 import { contactPhone } from '../wa-contact-phone';
 import { cleanEvent } from '../wa-event';
+import { quoteKind, quoteName } from '../wa-quote';
+import { nextLastReaction } from '../wa-reaction-preview';
 import { safeFetch } from '../safe-fetch';
 import { getDb } from '../db';
 import { listAccounts, nowIso, type AccountRow, type ThreadRow } from './core';
@@ -102,19 +104,64 @@ function readReactions(raw: string | null | undefined): MessageReaction[] {
 }
 
 /** Guarda una reacción sobre un mensaje del chat (por id del proveedor). */
+interface ReactionTargetRow {
+  id: string;
+  reactions: string;
+  thread_id: string;
+  body: string;
+  media_type: string;
+  media_name: string;
+  meta: string | null;
+  from_me: number;
+  revoked_at: string | null;
+}
+
+/**
+ * La reacción pasa a la fila de la lista si es lo último del chat, como WhatsApp y Lines (lib/wa-reaction-preview.ts).
+ * Compare-and-set sobre el valor leído: dos reacciones a la vez no se pisan (la que pierde no cambia nada).
+ */
+async function recordInboxLastReaction(msg: ReactionTargetRow, r: { emoji: string; by: string; name: string; at?: string }): Promise<void> {
+  const db = getDb();
+  const thread = (await db.prepare('SELECT last_reaction, last_message_at FROM inbox_threads WHERE id = ?').get(msg.thread_id)) as
+    | { last_reaction: string | null; last_message_at: string | null }
+    | undefined;
+  if (!thread) return;
+  let meta: { ptt?: boolean; animated?: boolean; poll?: { question?: string }; waEvent?: { name?: string }; location?: { name?: string; address?: string }; contacts?: Array<{ name?: string }> } = {};
+  try {
+    meta = msg.meta ? (JSON.parse(msg.meta) as typeof meta) : {};
+  } catch {
+    meta = {};
+  }
+  const src = { mediaType: msg.media_type, ptt: !!meta.ptt, animated: !!meta.animated, poll: meta.poll ?? null, waEvent: meta.waEvent ?? null, location: meta.location ?? null, contacts: Array.isArray(meta.contacts) ? meta.contacts : null };
+  const kind = msg.revoked_at ? 'deleted' : quoteKind(src);
+  // Sin texto: lo que nombra al mensaje (la pregunta, el lugar, el contacto, el archivo) o, si no, su tipo.
+  const body = msg.revoked_at ? '' : msg.body.trim() || quoteName(src) || (kind === 'document' ? msg.media_name.trim() : '');
+  const next = nextLastReaction(
+    thread.last_reaction,
+    { emoji: r.emoji, by: r.by === 'me' ? 'me' : r.by, name: r.name, at: r.at || nowIso(), target: { body, kind, fromMe: msg.from_me === 1 } },
+    thread.last_message_at,
+  );
+  if (next === undefined) return;
+  await db.prepare('UPDATE inbox_threads SET last_reaction = ? WHERE id = ? AND last_reaction IS ?').run(next, msg.thread_id, thread.last_reaction);
+}
+
 export async function storeReaction(account: Pick<AccountRow, 'id'>, chatId: string, target: string, r: { emoji: string; by: string; name: string; at?: string }): Promise<boolean> {
   const db = getDb();
   const row = (await db
     .prepare(
-      'SELECT m.id, m.reactions FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id WHERE t.account_id = ? AND t.external_id = ? AND m.external_id = ?',
+      `SELECT m.id, m.reactions, m.thread_id, m.body, m.media_type, m.media_name, m.meta, m.from_me, m.revoked_at
+       FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id WHERE t.account_id = ? AND t.external_id = ? AND m.external_id = ?`,
     )
-    .get(account.id, chatId, target)) as { id: string; reactions: string } | undefined;
+    .get(account.id, chatId, target)) as ReactionTargetRow | undefined;
   if (!row) return false;
   const next = applyReaction(readReactions(row.reactions), r);
   // Compare-and-set sobre el valor leído: dos reacciones a la vez no se pisan (la segunda reintenta).
   for (let i = 0; i < 3; i++) {
     const res = await db.prepare('UPDATE inbox_messages SET reactions = ? WHERE id = ? AND reactions = ?').run(JSON.stringify(next), row.id, row.reactions);
-    if (res.changes) return true;
+    if (res.changes) {
+      await recordInboxLastReaction(row, r);
+      return true;
+    }
     const fresh = (await db.prepare('SELECT reactions FROM inbox_messages WHERE id = ?').get(row.id)) as { reactions: string } | undefined;
     if (!fresh) return false;
     row.reactions = fresh.reactions;
@@ -404,9 +451,10 @@ export async function waDetails(owner: string, thread: ThreadRow, account: Accou
   const info = parseThreadInfo(thread.info);
   const myPhone = phoneDigits(account.address);
   // Lo que no depende entre sí va junto (en Turso cada consulta es una ida y vuelta).
-  const [participants, common, phone] = await Promise.all([
+  // Los grupos en común no van acá: recorren la info de cada grupo de la cuenta y frenaban abrir un 1:1. El panel
+  // de info los pide aparte (threadCommonGroups, ?part=common).
+  const [participants, phone] = await Promise.all([
     thread.kind === 'group' ? groupParticipants(owner, thread, myPhone).then((l) => l.slice(0, 1000)) : Promise.resolve([]),
-    thread.kind === 'dm' && thread.handle ? commonGroups(owner, thread) : Promise.resolve([]),
     thread.kind === 'dm' ? threadPhone(owner, thread) : Promise.resolve(''),
   ]);
   // Quienes solo se ven por su lid: se mencionan por su nombre, nunca con un teléfono (lib/wa-lid-members.ts).
@@ -424,7 +472,6 @@ export async function waDetails(owner: string, thread: ThreadRow, account: Accou
     ...(lidMembers.length ? { lidMembers } : {}),
     infoAt: thread.info_at ?? null,
     blocked: !!info.blocked,
-    commonGroups: common,
     phone,
     ...(thread.kind === 'group' ? { settings: (await import('./wa-group-members')).groupSettingsOf(thread, account) } : {}),
   };
@@ -435,6 +482,19 @@ async function threadPhone(owner: string, thread: Pick<ThreadRow, 'handle' | 'ex
   const lid = isLidJid(thread.external_id) ? lidDigits(thread.external_id) : '';
   const lidPhone = lid && !thread.handle ? await phoneForLid(inboxScope({ id: thread.account_id, owner_id: owner }), lid).catch(() => '') : '';
   return contactPhone({ phone: thread.handle, chatId: thread.external_id, lidPhone });
+}
+
+/**
+ * Los grupos en común de un chat 1:1 de la persona, para el panel de info (aparte de abrir el chat). Un grupo o
+ * un chat de correo: ninguno. Un chat que no es de la persona: 404.
+ */
+export async function threadCommonGroups(owner: string, threadId: string): Promise<NonNullable<WaDetailsDto['commonGroups']>> {
+  const thread = (await getDb()
+    .prepare('SELECT handle, account_id, kind, channel FROM inbox_threads WHERE id = ? AND owner_id = ? AND removed_at IS NULL')
+    .get(threadId, owner)) as Pick<ThreadRow, 'handle' | 'account_id' | 'kind' | 'channel'> | undefined;
+  if (!thread) throw new InboxError('not_found', 404);
+  if (thread.channel !== 'whatsapp' || thread.kind !== 'dm' || !thread.handle) return [];
+  return commonGroups(owner, thread);
 }
 
 /** Grupos en común: los grupos de la cuenta donde está este teléfono (según los participantes guardados). */

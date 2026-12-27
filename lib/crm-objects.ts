@@ -4,18 +4,20 @@
  * El admin define un objeto (nombre singular y plural, label de la propiedad
  * primaria) y sus propiedades son custom fields de entidad `obj:<id>` (mismos
  * tipos que los campos propios de contactos). Cada registro tiene nombre
- * (la propiedad primaria), owner y `custom`; se asocia a contactos, empresas
- * y deals (crm_object_links) y tiene notas y tareas en su timeline
+ * (la propiedad primaria), owner y `custom`; se asocia a contactos, empresas,
+ * deals, leads, tickets y otros registros (crm_object_links) y tiene notas y tareas en su timeline
  * (crm_activities.object_record_id).
  */
 import { getDb, type CrmContactRow, type CrmCustomFieldRow, type CrmObjectRecordRow, type CrmObjectRow, type Db } from './db';
 import { appendAdvancedFilters, parseCustom, type AdvancedFieldDef, type FilterFieldType, type FilterRule } from './crm';
 import { assertRefs, CrmRefError } from './crm-refs';
-import { filterByScope, ownerScopeSql, type OwnerScope } from './crm-visibility';
+import { canSeeEntity, canSeeOwnedRow, filterByScope, ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { deleteFieldPermissions } from './crm-field-perms';
 import { coerceCustomFieldValue } from './crm-custom-fields';
+import { purgeObjectTrash, trashRecords } from './crm-trash';
 
-export const OBJECT_LINK_ENTITIES = ['contact', 'company', 'deal'] as const;
+/** Con qué se asocia un registro: contactos, empresas, deals, leads, tickets y otros registros de objetos propios. */
+export const OBJECT_LINK_ENTITIES = ['contact', 'company', 'deal', 'lead', 'ticket', 'record'] as const;
 export type ObjectLinkEntity = (typeof OBJECT_LINK_ENTITIES)[number];
 
 /** Tope de objetos por workspace (HubSpot Enterprise permite 10). */
@@ -142,6 +144,10 @@ export async function deleteObject(workspaceId: string, id: string, db: Db = get
     .all(workspaceId, objectEntity(id))) as Array<{ id: string }>;
   await deleteFieldPermissions(workspaceId, fields.map((f) => f.id), db);
   await db.prepare('DELETE FROM crm_custom_fields WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
+  // Y sus propiedades archivadas (lib/crm-property-archive.ts): sin objeto no hay dónde restaurarlas.
+  await db.prepare('DELETE FROM crm_custom_fields_archived WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
+  // Sus registros en la papelera se descartan: sin objeto no tienen dónde volver.
+  await purgeObjectTrash(workspaceId, id, db);
   // La ficha configurada para el objeto (Ajustes › Datos › Ficha de registro) se va con él.
   await db.prepare('DELETE FROM crm_record_layouts WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
   await db
@@ -182,12 +188,7 @@ const RECORD_ORDER: Record<NonNullable<RecordFilter['sort']>, string> = {
   name_desc: 'r.name COLLATE NOCASE DESC, r.id',
 };
 
-export async function listRecords(
-  workspaceId: string,
-  objectId: string,
-  f: RecordFilter = {},
-  db: Db = getDb(),
-): Promise<{ rows: RecordListRow[]; total: number }> {
+function recordWhere(workspaceId: string, objectId: string, f: RecordFilter): { w: string; args: Array<string | number> } {
   const where: string[] = ['r.user_id = ?', 'r.object_id = ?'];
   const args: Array<string | number> = [workspaceId, objectId];
   if (f.q) {
@@ -204,7 +205,16 @@ export async function listRecords(
     where.push(scope.sql);
     args.push(...scope.args);
   }
-  const w = where.join(' AND ');
+  return { w: where.join(' AND '), args };
+}
+
+export async function listRecords(
+  workspaceId: string,
+  objectId: string,
+  f: RecordFilter = {},
+  db: Db = getDb(),
+): Promise<{ rows: RecordListRow[]; total: number }> {
+  const { w, args } = recordWhere(workspaceId, objectId, f);
   const total = ((await db.prepare(`SELECT COUNT(*) AS n FROM crm_object_records r WHERE ${w}`).get(...args)) as { n: number }).n;
   const pageSize = Math.min(Math.max(f.pageSize ?? 25, 1), 100);
   const pages = Math.max(Math.ceil(total / pageSize), 1);
@@ -217,6 +227,36 @@ export async function listRecords(
     )
     .all(...args, pageSize, (page - 1) * pageSize)) as RecordListRow[];
   return { rows, total };
+}
+
+/**
+ * "Exportar la vista" del listado de un objeto: los registros que la persona ve con la búsqueda, el owner, el
+ * filtro avanzado y el orden del listado, hasta `cap`, y cuántos son en total (puede pasar el tope).
+ */
+export async function listRecordsView(
+  workspaceId: string,
+  objectId: string,
+  f: Omit<RecordFilter, 'page' | 'pageSize'>,
+  cap: number,
+  db: Db = getDb(),
+): Promise<{ rows: CrmObjectRecordRow[]; total: number }> {
+  const { w, args } = recordWhere(workspaceId, objectId, f);
+  const total = ((await db.prepare(`SELECT COUNT(*) AS n FROM crm_object_records r WHERE ${w}`).get(...args)) as { n: number }).n;
+  const rows = (await db
+    .prepare(`SELECT r.* FROM crm_object_records r WHERE ${w} ORDER BY ${RECORD_ORDER[f.sort ?? 'newest'] ?? RECORD_ORDER.newest} LIMIT ?`)
+    .all(...args, cap)) as CrmObjectRecordRow[];
+  return { rows, total };
+}
+
+/** Todos los registros del objeto que la persona ve, para el export (lib/crm-export-records.ts). */
+export async function listRecordsForExport(workspaceId: string, objectId: string, ownerScope: OwnerScope | undefined, db: Db = getDb()): Promise<CrmObjectRecordRow[]> {
+  const scope = ownerScopeSql('r', ownerScope);
+  return (await db
+    .prepare(
+      `SELECT r.* FROM crm_object_records r WHERE r.user_id = ? AND r.object_id = ?${scope.sql ? ` AND ${scope.sql}` : ''}
+       ORDER BY ${RECORD_ORDER.newest}`,
+    )
+    .all(workspaceId, objectId, ...scope.args)) as CrmObjectRecordRow[];
 }
 
 export async function getRecord(workspaceId: string, id: string, db: Db = getDb()): Promise<CrmObjectRecordRow | null> {
@@ -296,18 +336,31 @@ export async function updateRecord(
   return getRecord(workspaceId, id, db);
 }
 
-export async function deleteRecord(workspaceId: string, id: string, db: Db = getDb()): Promise<boolean> {
+/** Manda el registro a la papelera (lib/crm-trash.ts) con sus vínculos y actividades. */
+export async function deleteRecord(workspaceId: string, id: string, db: Db = getDb(), actorEmail = ''): Promise<boolean> {
   const existing = await getRecord(workspaceId, id, db);
   if (!existing) return false;
-  await db.prepare('DELETE FROM crm_activities WHERE user_id = ? AND object_record_id = ?').run(workspaceId, id);
-  await db.prepare('DELETE FROM crm_object_records WHERE id = ? AND user_id = ?').run(id, workspaceId);
+  await trashRecords(workspaceId, 'object_record', [id], actorEmail, db);
   return true;
 }
 
 // ---------- Asociaciones ----------
 
-const LINK_TABLE: Record<ObjectLinkEntity, string> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' };
+const LINK_TABLE: Record<ObjectLinkEntity, string> = {
+  contact: 'crm_contacts',
+  company: 'crm_companies',
+  deal: 'crm_deals',
+  lead: 'crm_leads',
+  ticket: 'crm_tickets',
+  record: 'crm_object_records',
+};
 
+/**
+ * Asocia el registro con un contacto, empresa, deal, lead, ticket u otro
+ * registro de objeto propio. Un par de registros se guarda una sola vez (en la
+ * dirección en que se asoció) y se lee desde las dos puntas; un registro no se
+ * asocia consigo mismo.
+ */
 export async function linkRecord(
   workspaceId: string,
   recordId: string,
@@ -316,8 +369,17 @@ export async function linkRecord(
   db: Db = getDb(),
 ): Promise<boolean> {
   if (!(await getRecord(workspaceId, recordId, db))) return false;
+  if (entity === 'record' && entityId === recordId) throw new CrmRefError('invalid_record');
   const ref = await db.prepare(`SELECT 1 FROM ${LINK_TABLE[entity]} WHERE id = ? AND user_id = ?`).get(entityId, workspaceId);
   if (!ref) throw new CrmRefError(`invalid_${entity}`);
+  if (
+    entity === 'record' &&
+    (await db
+      .prepare("SELECT 1 FROM crm_object_links WHERE record_id = ? AND user_id = ? AND entity = 'record' AND entity_id = ?")
+      .get(entityId, workspaceId, recordId))
+  ) {
+    return true;
+  }
   await db
     .prepare('INSERT OR IGNORE INTO crm_object_links (record_id, user_id, entity, entity_id) VALUES (?, ?, ?, ?)')
     .run(recordId, workspaceId, entity, entityId);
@@ -331,24 +393,72 @@ export async function unlinkRecord(
   entityId: string,
   db: Db = getDb(),
 ): Promise<boolean> {
-  return (
-    (await db
+  // Un par de registros puede estar guardado en cualquiera de las dos direcciones.
+  const reverse =
+    entity === 'record'
+      ? (await db
+          .prepare("DELETE FROM crm_object_links WHERE record_id = ? AND user_id = ? AND entity = 'record' AND entity_id = ?")
+          .run(entityId, workspaceId, recordId)).changes
+      : 0;
+  const direct = (
+    await db
       .prepare('DELETE FROM crm_object_links WHERE record_id = ? AND user_id = ? AND entity = ? AND entity_id = ?')
-      .run(recordId, workspaceId, entity, entityId)).changes > 0
-  );
+      .run(recordId, workspaceId, entity, entityId)
+  ).changes;
+  return direct + reverse > 0;
 }
+
+/** ¿La persona ve la otra punta de una asociación? false si no existe en el workspace. */
+export async function canSeeLinkTarget(
+  workspaceId: string,
+  entity: ObjectLinkEntity,
+  entityId: string,
+  scope: OwnerScope | undefined,
+  db: Db = getDb(),
+): Promise<boolean> {
+  if (entity === 'contact' || entity === 'company' || entity === 'deal') return canSeeEntity(workspaceId, entity, entityId, scope);
+  if (!scope) return !!(await db.prepare(`SELECT 1 FROM ${LINK_TABLE[entity]} WHERE id = ? AND user_id = ?`).get(entityId, workspaceId));
+  return canSeeOwnedRow(workspaceId, LINK_TABLE[entity] as 'crm_leads' | 'crm_tickets' | 'crm_object_records', entityId, scope, db);
+}
+
+type LinkedOwnedRow ={ id: string; name: string; owner_id: string | null; user_id: string };
 
 export interface RecordLinks {
   contacts: Array<Pick<CrmContactRow, 'id' | 'first_name' | 'last_name' | 'email' | 'owner_id' | 'user_id'>>;
   companies: Array<{ id: string; name: string; domain: string; owner_id: string | null; user_id: string }>;
   deals: Array<{ id: string; name: string; amount: number; currency: string; owner_id: string | null; user_id: string }>;
+  leads: LinkedOwnedRow[];
+  tickets: LinkedOwnedRow[];
+  /** Otros registros de objetos propios, de cualquier objeto (con el slug para armar el link). */
+  records: Array<LinkedOwnedRow & { object_id: string; slug: string; singular: string }>;
 }
 
 /**
- * Contactos, empresas y deals vinculados al registro. Con `scope`, solo los
- * que la persona ve (los demás no salen ni por id ni por nombre).
+ * Contactos, empresas, deals, leads, tickets y registros vinculados al
+ * registro. Con `scope`, solo los que la persona ve (los demás no salen ni por
+ * id ni por nombre).
  */
 export async function recordLinks(workspaceId: string, recordId: string, scope?: OwnerScope, db: Db = getDb()): Promise<RecordLinks> {
+  const owned = (table: 'crm_leads' | 'crm_tickets', entity: 'lead' | 'ticket') =>
+    db
+      .prepare(
+        `SELECT x.id, x.name, x.owner_id, x.user_id FROM crm_object_links l
+         JOIN ${table} x ON x.id = l.entity_id AND x.user_id = l.user_id
+         WHERE l.record_id = ? AND l.user_id = ? AND l.entity = '${entity}' ORDER BY l.created_at, l.rowid`,
+      )
+      .all(recordId, workspaceId) as Promise<LinkedOwnedRow[]>;
+  const [leads, tickets, records] = await Promise.all([
+    owned('crm_leads', 'lead'),
+    owned('crm_tickets', 'ticket'),
+    db
+      .prepare(
+        `SELECT r.id, r.name, r.owner_id, r.user_id, r.object_id, o.slug, o.singular FROM crm_object_records r
+         JOIN crm_objects o ON o.id = r.object_id
+         WHERE r.user_id = ? AND r.id != ? AND r.id IN (${LINKED_RECORD_IDS})
+         ORDER BY r.name COLLATE NOCASE`,
+      )
+      .all(workspaceId, recordId, workspaceId, recordId, workspaceId, recordId) as Promise<RecordLinks['records']>,
+  ]);
   const [contacts, companies, deals] = await Promise.all([
     db
       .prepare(
@@ -372,9 +482,20 @@ export async function recordLinks(workspaceId: string, recordId: string, scope?:
       )
       .all(recordId, workspaceId) as Promise<RecordLinks['deals']>,
   ]);
-  if (!scope) return { contacts, companies, deals };
-  return { contacts: filterByScope(contacts, scope), companies: filterByScope(companies, scope), deals: filterByScope(deals, scope) };
+  if (!scope) return { contacts, companies, deals, leads, tickets, records };
+  return {
+    contacts: filterByScope(contacts, scope),
+    companies: filterByScope(companies, scope),
+    deals: filterByScope(deals, scope),
+    leads: filterByScope(leads, scope),
+    tickets: filterByScope(tickets, scope),
+    records: filterByScope(records, scope),
+  };
 }
+
+/** Ids de los registros asociados a uno (las dos direcciones de un par). Argumentos: workspace, registro, workspace, registro. */
+const LINKED_RECORD_IDS = `SELECT entity_id FROM crm_object_links WHERE user_id = ? AND record_id = ? AND entity = 'record'
+  UNION SELECT record_id FROM crm_object_links WHERE user_id = ? AND entity = 'record' AND entity_id = ?`;
 
 export interface LinkedRecord {
   id: string;
@@ -384,13 +505,22 @@ export interface LinkedRecord {
   user_id: string;
 }
 
-/** Registros de objetos propios asociados a un contacto, empresa o deal. */
+/** Registros de objetos propios asociados a un contacto, empresa, deal, lead, ticket u otro registro. */
 export async function recordsLinkedTo(
   workspaceId: string,
   entity: ObjectLinkEntity,
   entityId: string,
   db: Db = getDb(),
 ): Promise<LinkedRecord[]> {
+  if (entity === 'record') {
+    return (await db
+      .prepare(
+        `SELECT r.id, r.name, r.object_id, r.owner_id, r.user_id FROM crm_object_records r
+         WHERE r.user_id = ? AND r.id != ? AND r.id IN (${LINKED_RECORD_IDS})
+         ORDER BY r.name COLLATE NOCASE`,
+      )
+      .all(workspaceId, entityId, workspaceId, entityId, workspaceId, entityId)) as LinkedRecord[];
+  }
   return (await db
     .prepare(
       `SELECT r.id, r.name, r.object_id, r.owner_id, r.user_id FROM crm_object_links l

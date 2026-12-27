@@ -6,6 +6,7 @@ import { Link } from '@/i18n/navigation';
 import { KeyList, StatusLine, type LayoutCustomField, type Status } from './LayoutSettings';
 import {
   ABOUT_PROPERTIES,
+  cleanAppCardUrl,
   customTabCards,
   defaultRecordLayout,
   homeColumn,
@@ -14,6 +15,7 @@ import {
   MAX_ABOUT_PROPERTIES,
   MAX_CARD_NAME,
   MAX_CARD_PROPERTIES,
+  MAX_CARD_URL,
   MAX_CUSTOM_CARDS,
   newCustomCardId,
   reportCardsAllowed,
@@ -91,7 +93,8 @@ export default function RecordLayoutPanel({
   const [cardName, setCardName] = useState('');
   const [cardType, setCardType] = useState<CustomCardType>('properties');
   const [cardReport, setCardReport] = useState('');
-  const [cardError, setCardError] = useState<'name' | 'report' | null>(null);
+  const [cardUrl, setCardUrl] = useState('');
+  const [cardError, setCardError] = useState<'name' | 'report' | 'url' | null>(null);
   const [confirmCard, setConfirmCard] = useState<string | null>(null);
 
   const config = configs[entity] ?? { default: defaultRecordLayout(entity), views: [] };
@@ -225,7 +228,7 @@ export default function RecordLayoutPanel({
   function addCard(e: FormEvent) {
     e.preventDefault();
     const name = cardName.trim();
-    const type: CustomCardType = reportsAllowed ? cardType : 'properties';
+    const type: CustomCardType = cardType === 'report' && !reportsAllowed ? 'properties' : cardType;
     if (!name) {
       setCardError('name');
       return;
@@ -234,16 +237,29 @@ export default function RecordLayoutPanel({
       setCardError('report');
       return;
     }
-    const card: RecordCustomCard = { id: newCustomCardId(), name, type, properties: [], reportId: type === 'report' ? cardReport : null };
+    const url = type === 'app' ? cleanAppCardUrl(cardUrl) : null;
+    if (type === 'app' && !url) {
+      setCardError('url');
+      return;
+    }
+    const card: RecordCustomCard = {
+      id: newCustomCardId(),
+      name,
+      type,
+      properties: [],
+      reportId: type === 'report' ? cardReport : null,
+      ...(type === 'app' ? { url } : {}),
+    };
     // Las de propiedades arrancan a la izquierda, con las otras propiedades; las de reporte, a la derecha.
     const column: RecordColumn = type === 'properties' ? 'left' : 'right';
     setLayout({ ...layout, customCards: [...layout.customCards, card], [column]: [...layout[column], card.id] });
     setCardName('');
     setCardReport('');
+    setCardUrl('');
     setCardError(null);
   }
 
-  function patchCard(id: string, patch: Partial<Pick<RecordCustomCard, 'name' | 'properties' | 'reportId'>>) {
+  function patchCard(id: string, patch: Partial<Pick<RecordCustomCard, 'name' | 'properties' | 'reportId' | 'url'>>) {
     setLayout({ ...layout, customCards: layout.customCards.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
   }
 
@@ -619,6 +635,7 @@ export default function RecordLayoutPanel({
           {t('recordLayout.customCardsTitle')}
         </h3>
         <p className="ui-help layout-sub-help">{t(reportsAllowed ? 'recordLayout.customCardsHelp' : 'recordLayout.customCardsHelpNoReports')}</p>
+        <p className="ui-help layout-sub-help">{t('recordLayout.appCardsHelp')}</p>
         {layout.customCards.length === 0 && <p className="muted layout-empty">{t('recordLayout.noCustomCards')}</p>}
         {layout.customCards.map((card) => (
           <div key={card.id} className="rl-ctab" data-testid={`record-layout-ccard-${card.id}`}>
@@ -691,7 +708,15 @@ export default function RecordLayoutPanel({
                   ))}
               </div>
             </div>
-            {card.type === 'properties' ? (
+            {card.type === 'app' ? (
+              <AppCardSettings
+                key={`app-${entity}-${view?.id ?? DEFAULT_VIEW}-${card.id}-${card.url ?? ''}`}
+                card={card}
+                canEdit={canEdit}
+                busy={busy}
+                onUrl={(url) => patchCard(card.id, { url })}
+              />
+            ) : card.type === 'properties' ? (
               <KeyList
                 key={`ccard-${entity}-${view?.id ?? DEFAULT_VIEW}-${card.id}`}
                 id={`record-layout-ccard-${card.id}-props`}
@@ -757,23 +782,42 @@ export default function RecordLayoutPanel({
                 disabled={busy}
                 data-testid="record-layout-ccard-new-name"
               />
-              {reportsAllowed && (
-                <select
-                  className="select rl-ccard-type"
-                  value={cardType}
-                  aria-label={t('recordLayout.cardType')}
+              <select
+                className="select rl-ccard-type"
+                value={cardType}
+                aria-label={t('recordLayout.cardType')}
+                onChange={(e) => {
+                  setCardType(e.target.value as CustomCardType);
+                  setCardError(null);
+                }}
+                disabled={busy}
+                data-testid="record-layout-ccard-new-type"
+              >
+                <option value="properties">{t('recordLayout.cardTypes.properties')}</option>
+                {reportsAllowed && <option value="report">{t('recordLayout.cardTypes.report')}</option>}
+                <option value="app">{t('recordLayout.cardTypes.app')}</option>
+              </select>
+            </div>
+            {cardType === 'app' && (
+              <div className="rl-create-row">
+                <input
+                  className="input rl-ccard-url"
+                  type="url"
+                  inputMode="url"
+                  value={cardUrl}
+                  maxLength={MAX_CARD_URL}
+                  placeholder="https://"
+                  aria-label={t('recordLayout.cardUrl')}
+                  aria-invalid={cardError === 'url' || undefined}
                   onChange={(e) => {
-                    setCardType(e.target.value as CustomCardType);
+                    setCardUrl(e.target.value);
                     setCardError(null);
                   }}
                   disabled={busy}
-                  data-testid="record-layout-ccard-new-type"
-                >
-                  <option value="properties">{t('recordLayout.cardTypes.properties')}</option>
-                  <option value="report">{t('recordLayout.cardTypes.report')}</option>
-                </select>
-              )}
-            </div>
+                  data-testid="record-layout-ccard-new-url"
+                />
+              </div>
+            )}
             {reportsAllowed && cardType === 'report' && (
               <div className="rl-create-row">
                 {reports.length ? (
@@ -817,7 +861,13 @@ export default function RecordLayoutPanel({
             </div>
             {cardError && (
               <p className="ui-error" id="rl-ccard-new-error" role="alert">
-                {t(cardError === 'name' ? 'recordLayout.cardNameRequired' : 'recordLayout.cardReportRequired')}
+                {t(
+                  cardError === 'name'
+                    ? 'recordLayout.cardNameRequired'
+                    : cardError === 'url'
+                      ? 'recordLayout.cardUrlInvalid'
+                      : 'recordLayout.cardReportRequired',
+                )}
               </p>
             )}
           </form>
@@ -1075,6 +1125,159 @@ export default function RecordLayoutPanel({
         <p className="ui-help">{t('common.adminOnly')}</p>
       )}
       <StatusLine status={status} />
+    </div>
+  );
+}
+
+/**
+ * Ajustes de una tarjeta de app: la URL que sirve su contenido y el secreto con
+ * el que se firma cada pedido (solo owner y admins lo ven y lo cambian).
+ */
+function AppCardSettings({
+  card,
+  canEdit,
+  busy,
+  onUrl,
+}: {
+  card: RecordCustomCard;
+  canEdit: boolean;
+  busy: boolean;
+  onUrl: (url: string) => void;
+}) {
+  const t = useTranslations('crm');
+  const [urlError, setUrlError] = useState(false);
+  const [secret, setSecret] = useState<string | null>(null);
+  const [secretBusy, setSecretBusy] = useState(false);
+  const [secretError, setSecretError] = useState(false);
+  const [confirmRotate, setConfirmRotate] = useState(false);
+  const urlId = `rl-ccard-url-${card.id}`;
+
+  async function loadSecret(rotate: boolean) {
+    setSecretBusy(true);
+    setSecretError(false);
+    const res = await fetch(
+      rotate ? '/api/crm/app-cards/secret' : `/api/crm/app-cards/secret?card=${encodeURIComponent(card.id)}`,
+      rotate ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ card: card.id }) } : { cache: 'no-store' },
+    ).catch(() => null);
+    const body = res?.ok ? ((await res.json().catch(() => null)) as { secret?: string } | null) : null;
+    setSecretBusy(false);
+    setConfirmRotate(false);
+    if (body?.secret) setSecret(body.secret);
+    else setSecretError(true);
+  }
+
+  return (
+    <div className="rl-ccard-app" data-testid={`record-layout-ccard-app-${card.id}`}>
+      <div className="ui-field">
+        <label className="label" htmlFor={urlId}>
+          {t('recordLayout.cardUrl')}
+        </label>
+        <input
+          id={urlId}
+          className="input"
+          type="url"
+          inputMode="url"
+          defaultValue={card.url ?? ''}
+          maxLength={MAX_CARD_URL}
+          placeholder="https://"
+          disabled={!canEdit || busy}
+          aria-invalid={urlError || !card.url || undefined}
+          aria-describedby={`${urlId}-help`}
+          data-testid={`record-layout-ccard-url-${card.id}`}
+          onBlur={(e) => {
+            const raw = e.target.value.trim();
+            if (raw === (card.url ?? '')) return;
+            const url = cleanAppCardUrl(raw);
+            if (!url) {
+              setUrlError(true);
+              return;
+            }
+            setUrlError(false);
+            onUrl(url);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              e.currentTarget.value = card.url ?? '';
+              setUrlError(false);
+              e.currentTarget.blur();
+            }
+          }}
+        />
+        <p className={urlError ? 'ui-error' : 'ui-help'} id={`${urlId}-help`} role={urlError ? 'alert' : undefined}>
+          {urlError ? t('recordLayout.cardUrlInvalid') : t('recordLayout.appCardUrlHelp')}
+        </p>
+      </div>
+      {canEdit && (
+        <div className="ui-field rl-ccard-secret">
+          <span className="label">{t('recordLayout.appCardSecret')}</span>
+          {secret ? (
+            <input
+              className="input rl-ccard-secret-value"
+              readOnly
+              value={secret}
+              aria-label={t('recordLayout.appCardSecret')}
+              onFocus={(e) => e.currentTarget.select()}
+              data-testid={`record-layout-ccard-secret-${card.id}`}
+            />
+          ) : null}
+          <div className="rl-create-row">
+            {!secret && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => void loadSecret(false)}
+                disabled={secretBusy}
+                data-testid={`record-layout-ccard-secret-show-${card.id}`}
+              >
+                {t('recordLayout.appCardSecretShow')}
+              </button>
+            )}
+            {confirmRotate ? (
+              <span
+                className="rl-confirm"
+                role="group"
+                aria-label={t('recordLayout.appCardSecretRotate')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    setConfirmRotate(false);
+                  }
+                }}
+              >
+                <span className="ui-help">{t('recordLayout.appCardSecretRotateConfirm')}</span>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={() => void loadSecret(true)}
+                  disabled={secretBusy}
+                  autoFocus
+                  data-testid={`record-layout-ccard-secret-rotate-confirm-${card.id}`}
+                >
+                  {t('recordLayout.appCardSecretRotate')}
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmRotate(false)}>
+                  {t('recordLayout.cancel')}
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setConfirmRotate(true)}
+                disabled={secretBusy}
+                data-testid={`record-layout-ccard-secret-rotate-${card.id}`}
+              >
+                {t('recordLayout.appCardSecretRotate')}
+              </button>
+            )}
+          </div>
+          <p className={secretError ? 'ui-error' : 'ui-help'} role={secretError ? 'alert' : undefined}>
+            {secretError ? t('errors.generic') : t('recordLayout.appCardSecretHelp')}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

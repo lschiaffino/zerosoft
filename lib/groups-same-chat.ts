@@ -10,9 +10,9 @@
 import { getDb } from './db';
 import type { SearchRank } from './chat-search-rank';
 import { chatAccessSql, type GroupsViewer } from './groups-access';
-import { maskPhone, maskPhoneText } from './groups-mask';
 import { linesSortKey } from './schema/inbox-lines-perf-migration';
 import { lineColor } from './line-colors';
+import { lineLabelText } from './line-label';
 import { mergedUnread, sameChatKey, type ChatLineRef } from './same-chat';
 
 export interface SiblingRow {
@@ -94,8 +94,8 @@ export async function siblingsByKey(ws: string, viewer: GroupsViewer | null | un
 export function lineRefs(siblings: SiblingRow[] | undefined, viewer?: Pick<GroupsViewer, 'mask'> | null): ChatLineRef[] {
   if (!siblings || siblings.length < 2) return [];
   const mask = viewer?.mask === true;
-  const lineName = (s: SiblingRow) =>
-    s.line_name ? (mask ? maskPhoneText(s.line_name) : s.line_name) : s.line_phone ? (mask ? maskPhone(s.line_phone) : `+${s.line_phone}`) : '';
+  // Como en el selector de líneas (lib/line-label.ts); con la máscara, el nombre enmascarado o el número enmascarado.
+  const lineName = (s: SiblingRow) => lineLabelText({ name: s.line_name, phone: s.line_phone, status: s.line_status }, undefined, { mask });
   return [...siblings]
     .sort((a, b) => (b.sort_key ?? '').localeCompare(a.sort_key ?? '') || a.id.localeCompare(b.id))
     .map((s) => ({
@@ -134,11 +134,33 @@ export async function withSameChatLines<T extends { id: string; unread: number; 
 }
 
 /**
+ * Abrir un chat: las líneas donde también está (con los no leídos sumados) y los ids de esas filas para el hilo,
+ * con una sola lectura de las filas hermanas (withSameChatLines y sameChatIds la hacían cada una). null si está
+ * en una sola línea.
+ */
+export async function sameChatOpen(
+  ws: string,
+  viewer: GroupsViewer | null | undefined,
+  row: KeyRow & { id: string },
+): Promise<{ lines: ChatLineRef[]; unread: number; chatIds: string[] } | null> {
+  const key = chatKey(row);
+  if (!key) return null;
+  const sibs = (await siblingsByKey(ws, viewer, [row])).get(key);
+  const lines = lineRefs(sibs, viewer);
+  if (!lines.length) return null;
+  return {
+    lines,
+    unread: mergedUnread(row.kind, lines),
+    chatIds: [row.id, ...(sibs ?? []).map((s) => s.id).filter((id) => id !== row.id)],
+  };
+}
+
+/**
  * Lo que se hace sobre la fila de la bandeja vale para todas sus líneas (leído, archivar, posponer, cerrar,
  * silenciar, eliminar): si no, la fila de otra línea volvería a aparecer sola. Marcar como no leído y fijar quedan
  * en la fila que se tocó (una vez alcanza).
  */
-export const SAME_CHAT_PATCH_KEYS = ['archived', 'keepArchived', 'snoozedUntil', 'hidden', 'status', 'muted', 'favorite'] as const;
+export const SAME_CHAT_PATCH_KEYS = ['archived', 'keepArchived', 'snoozedUntil', 'hidden', 'status', 'muted', 'mutedUntil', 'favorite'] as const;
 
 /** Los chats pedidos más sus filas en otras líneas que quien mira ve (sin repetir). */
 export async function withSameChatIds(ws: string, viewer: GroupsViewer | null | undefined, ids: string[]): Promise<string[]> {

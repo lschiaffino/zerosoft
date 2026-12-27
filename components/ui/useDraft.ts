@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import { draftsVersion, forgetDraft, knownDraft, localDraft, pickDraft, savedDraft, settled, subscribeDrafts, typeDraft } from '@/lib/draft-store';
+import { asDraft, draftsVersion, forgetDraft, knownDraft, localDraft, pickDraft, savedDraft, settled, subscribeDrafts, typeDraft } from '@/lib/draft-store';
 
 /**
  * El borrador de un chat para mostrar en su fila (lib/draft-store.ts): lo que
@@ -15,7 +15,7 @@ export function useDraft(scope: string, id: string, server: string): string {
   useEffect(() => {
     if (local && settled(local, server, Date.now())) forgetDraft(scope, id);
   }, [local, server, scope, id]);
-  return shown;
+  return asDraft(shown);
 }
 
 /** El borrador con el que abre el composer de un chat: lo local si hay algo más nuevo que lo del servidor. */
@@ -33,7 +33,9 @@ export function initialDraft(scope: string, id: string, server: string): string 
  * Un composer por chat: quien lo usa lo monta con `key={id}`.
  */
 export function useDraftAutosave(o: { scope: string; id: string; text: string; saved: { current: string }; paused?: boolean; save: (id: string, text: string) => Promise<boolean>; delay?: number }) {
-  const { scope, id, text, saved, paused, save } = o;
+  const { scope, id, saved, paused, save } = o;
+  // Un "/comando" a medio escribir no es un borrador (asDraft): ni la fila lo muestra ni se guarda.
+  const text = asDraft(o.text);
   const delay = o.delay ?? 700;
   // Lo último que se vio, para guardarlo al irse (se actualiza después de cada render, no durante).
   const latest = useRef({ text, paused: !!paused });
@@ -58,7 +60,12 @@ export function useDraftAutosave(o: { scope: string; id: string; text: string; s
   // Cada tecla: la fila de la lista ya lo muestra.
   const timer = useRef(0);
   useEffect(() => {
-    if (paused || text === saved.current) return;
+    if (paused) return;
+    // Igual a lo guardado no hace nada, salvo que la fila muestre otra cosa: se borró lo escrito antes de que se
+    // guardara, o el composer volvió a abrir con un `saved` viejo (la lista todavía no traía el borrador). Si no, la
+    // fila quedaba con "Borrador: …" y el campo vacío.
+    const local = localDraft(scope, id);
+    if (text === saved.current && (!local || local.text === text)) return;
     typeDraft(scope, id, text);
     timer.current = window.setTimeout(() => persist(id, text), delay);
     return () => window.clearTimeout(timer.current);

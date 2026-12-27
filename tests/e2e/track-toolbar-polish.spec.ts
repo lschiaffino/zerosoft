@@ -59,3 +59,20 @@ test('1280: Tiempo en el estado y Agente con ícono, como las demás propiedades
     expect(await dt.getAttribute('title')).toBeTruthy();
   }
 });
+
+test('390: la búsqueda de issues ocupa su línea entera (en el team y en My issues)', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Phone ${uid()}` } }));
+  await ok(request.post(`/api/track/projects/${team.id}/issues`, { data: { title: 'Tres' } }));
+  for (const path of [`/en/app/track/team/${team.id}`, '/en/app/track/my-tasks']) {
+    await page.goto(path, { waitUntil: 'networkidle' });
+    const search = page.getByTestId('track-search');
+    await expect(search).toBeVisible({ timeout: 120_000 });
+    const main = (await page.locator('main').first().boundingBox())!;
+    const box = (await search.boundingBox())!;
+    // Antes compartía la línea con Vistas guardadas y Display y quedaba en ~110px ("Bu…").
+    expect(box.width, path).toBeGreaterThan(main.width * 0.7);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});

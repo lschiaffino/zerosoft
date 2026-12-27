@@ -26,7 +26,11 @@
 }
 .gr-later-strip .gr-later-body, .gr-later-strip .gr-later-tag { color: var(--wa-text-2, var(--ink-2)); }
 .gr-later-strip .gr-later-tag { border-color: var(--wa-border-strong, var(--line)); }
-.gr-later-actions { display: flex; flex-wrap: wrap; gap: 2px; margin-left: auto; }
+.gr-later-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-left: auto; }
+/* "Cancelar si responde": casilla chica al lado de las acciones. */
+.gr-later-stop { gap: 6px; padding: 2px 6px; font-size: 0.8125rem; color: var(--ink-2); white-space: nowrap; }
+.gr-later-strip .gr-later-stop { font-size: 0.75rem; color: var(--wa-text-2, var(--ink-2)); }
+.gr-later-stop .ui-check { margin: 0; }
 
 /* El mensaje dentro de un diálogo (elegir hora, cancelar): hasta tres renglones. */
 .gr-later-preview {
@@ -42,7 +46,7 @@
   .gr-later-strip { max-height: 38vh; margin: 6px 8px 0; padding: 4px 12px; }
   .gr-later-actions { width: 100%; margin-left: 0; }
   .gr-later-actions .btn, .gr-later-all .btn { min-height: 40px; }
-  .gr-later-chat, .gr-later-all .gr-check-label { display: inline-flex; align-items: center; min-height: 40px; }
+  .gr-later-chat, .gr-later-all .gr-check-label, .gr-later-stop { display: inline-flex; align-items: center; min-height: 40px; }
   /* "Deshacer" del aviso: que el dedo lo agarre. */
   .ui-toast .ui-toast-action { min-height: 40px; padding: 4px 12px; }
 }
@@ -54,3 +58,15 @@
   .gr-later-strip .gr-later-actions .btn { min-height: 0; height: auto; padding: 2px 6px; font-size: 0.75rem; font-weight: 400; color: var(--wa-text-2, var(--ink-2)); }
   .gr-later-strip .gr-later-actions .btn:hover:not(:disabled), .gr-later-strip .gr-later-actions .btn:focus-visible { color: var(--wa-text, var(--ink)); background: var(--ui-hover); }
 }
+
+/* Borradores (/app/lines/drafts, components/groups/LinesDrafts.tsx): la misma fila que los programados. */
+.gr-drafts-list { max-width: 880px; }
+.gr-drafts-list .gr-later-item { padding: 10px 0; font-size: 0.875rem; }
+.gr-drafts-when { color: var(--ink-3); font-size: 0.75rem; white-space: nowrap; }
+.gr-drafts-text .gr-row-draft { font-weight: 600; color: var(--ok-ink, var(--ink)); }
+.gr-drafts-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gr-drafts-error .ui-error { margin: 0; }
+
+/* Enviados (/app/lines/sent, components/groups/LinesSent.tsx): la misma fila; "Vos:" y "Espera respuesta" en texto. */
+.gr-drafts-text .gr-sent-you { font-weight: 500; color: var(--ink-3); }
+.gr-sent-awaiting { color: var(--ink-2); font-size: 0.75rem; white-space: nowrap; }

@@ -26,6 +26,20 @@ html[data-look='liquid'] .gr-inbox .wa-emoji {
   backdrop-filter: var(--pop-blur);
 }
 html[data-look='liquid'] .gr-inbox .wa-emoji-title { background: transparent; }
+/* Quién reaccionó (cuadro en la computadora, hoja desde abajo en el teléfono; va fuera de .gr-inbox, en Lines y en
+   Inbox): vidrio como el panel de emoji. Antes quedaba con el gris y la esquina de 16px de WhatsApp. */
+html[data-look='liquid'] .wa-rx-pop {
+  background-color: var(--pop-bg);
+  background-image: var(--glass-sheen);
+  border: 1px solid var(--pop-edge);
+  border-radius: var(--radius-modal);
+  box-shadow: var(--pop-shadow);
+  -webkit-backdrop-filter: var(--pop-blur);
+  backdrop-filter: var(--pop-blur);
+}
+html[data-look='liquid'] .wa-rx-pop.is-sheet { border-width: 1px 0 0; border-radius: var(--radius-modal) var(--radius-modal) 0 0; }
+html[data-look='liquid'] .wa-rx-tab { border-radius: 6px; }
+html[data-look='liquid'] .wa-rx-backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 /* Los buscadores de la lista (y la lista de vistas de Inbox en el teléfono) son campos sin borde: con el vidrio blanco
    de los campos de Líquido (styles/looks.css) desaparecían sobre el panel blanco en claro. El fondo del buscador. */
 html[data-look='liquid'] .gr-inbox :is(.gr-search, .ib-search .input, .ib-mobile-views .select):not(:disabled) { background-color: var(--wa-search-bg); }
@@ -108,8 +122,12 @@ html[data-look='retro'] .gr-inbox :is(.gr-row.is-active, li.ib-item.is-open > .i
   --wa-icon: var(--rt-select-fg);
   --wa-tick-blue: var(--rt-select-fg);
   --wa-meta-out: var(--rt-select-fg);
+  /* "Borrador:" (y las etiquetas marcadas) iban en el azul de la marca: sobre la selección azul no se leían. */
+  --wa-primary-ink: var(--rt-select-fg);
   color: var(--rt-select-fg);
 }
+/* "Escribiendo…" va en el color primario, que sobre la selección azul tampoco se leía. */
+html[data-look='retro'] .gr-inbox :is(.gr-row.is-active, li.ib-item.is-open > .ib-row-btn, li.ib-item.is-selected > .ib-row-btn) :is(.gr-row-typing, .wa-row-typing) { color: var(--rt-select-fg); }
 html[data-look='retro'] .gr-inbox :is(.gr-row.is-active, li.ib-item.is-open > .ib-row-btn) :is(.gr-line-badge, .badge) { color: var(--ink); background: var(--rt-face); }
 /* La hora de la fila va en los tokens --wa-time-* (arriba): sin leer en el color de selección como texto (en oscuro, el
    verde azulado #008080 daba 4,4:1 sobre negro y 2,8:1 sobre la fila gris), y en la fila abierta o marcada en blanco,
@@ -220,6 +238,17 @@ html[data-look='retro'] .gr-inbox .wa-xp-tabs button { color: var(--ink); backgr
 html[data-look='retro'] .gr-inbox .wa-xp-tabs button[aria-selected='true'] { color: var(--ink); background: var(--brand-enamel); box-shadow: var(--rt-pressed); font-weight: 700; }
 html[data-look='retro'] .gr-inbox .wa-emoji-search { background: var(--rt-field); box-shadow: var(--rt-sunken); }
 html[data-look='retro'] .gr-inbox :is(.wa-xp-tabs button, .wa-emoji-search):focus-visible { outline: 1px dotted var(--ink); outline-offset: -4px; }
+
+/* Quién reaccionó (Lines e Inbox, fuera de .gr-inbox): una ventana cuadrada en relieve, también como hoja en el
+   teléfono. Sus filtros por emoji son botones (el elegido, hundido y en negrita), Reaccionar un botón en relieve y el
+   esqueleto de carga gris (con el azul de selección parecía una fila elegida). */
+html[data-look='retro'] .wa-rx-pop,
+html[data-look='retro'] .wa-rx-pop.is-sheet { background: var(--rt-face); border: 0; border-radius: 0; box-shadow: var(--pop-shadow); }
+html[data-look='retro'] .wa-rx-grip { border-radius: 0; }
+html[data-look='retro'] :is(.wa-rx-tab, .wa-rx-react) { color: var(--ink); background: var(--rt-face); border: 0; border-radius: 0; box-shadow: var(--rt-raised); }
+html[data-look='retro'] .wa-rx-tab[aria-selected='true'] { color: var(--ink); background: var(--brand-enamel); box-shadow: var(--rt-pressed); font-weight: 700; }
+html[data-look='retro'] :is(.wa-rx-tab, .wa-rx-react):focus-visible { outline: 1px dotted var(--ink); outline-offset: -4px; }
+html[data-look='retro'] :is(.wa-rx-skel-avatar, .wa-rx-skel-line) { background: var(--rt-shadow); }
 
 /* ---------- Menús del chat (Líneas, Clásico, Líquido, Retro) ---------- */
 

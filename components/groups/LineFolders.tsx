@@ -3,6 +3,8 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import type { LineFolderDto } from '@/lib/groups-lines';
+import { lineLabel } from '@/lib/line-label';
+import { useLineLabelWords } from './useLineLabel';
 import { flattenTree } from '@/lib/inbox/folder-tree';
 import MenuSelect from '@/components/ui/MenuSelect';
 import { api, useErrorText } from './ui';
@@ -12,16 +14,12 @@ import { FolderIcon, GroupIcon } from './wa/icons';
 
 export { LineDot };
 
-/** Últimos 4 dígitos del teléfono, para distinguir líneas con nombres parecidos. */
-function phoneTail(phone: string): string {
-  const d = phone.replace(/\D/g, '');
-  return d.length > 4 ? `···${d.slice(-4)}` : d;
-}
-
 export interface LineOption {
   id: string;
   name: string;
   phone: string;
+  /** Estado de la conexión (groups_numbers.status): sin teléfono y sin conectar se marca "Sin conectar". */
+  status?: string;
   ownerId: string | null;
   ownerName: string;
   /** Color elegido en Ajustes › Números (lib/line-colors.ts); '' = sin color. */
@@ -49,8 +47,13 @@ export const lineGroupOf = (value: string) => (value.startsWith('g:') ? value.sl
  */
 export function LineSelector({ numbers, groups = [], value, onChange }: { numbers: LineOption[]; groups?: LineGroupOption[]; value: string; onChange: (v: string) => void }) {
   const t = useTranslations('groups.lines');
+  const words = useLineLabelWords();
   if (numbers.length < 2) return null;
-  const option = (n: LineOption, depth = 0) => ({ value: n.id, label: n.name, hint: n.phone ? phoneTail(n.phone) : undefined, lead: <LineDot color={n.color} />, depth });
+  // El nombre (o el teléfono) y, a la derecha, los últimos dígitos o "Sin conectar": igual en la lista y en el botón.
+  const option = (n: LineOption, depth = 0) => {
+    const l = lineLabel(n);
+    return { value: n.id, label: l.name || words.unnamed, hint: l.tail || (l.unconnected ? words.unconnected : undefined), lead: <LineDot color={n.color} />, depth };
+  };
   const shown = groups.filter((g) => numbers.some((n) => n.groupId === g.id));
   const inGroup = new Set(shown.map((g) => g.id));
   const grouped = shown.flatMap((g) => {
@@ -63,6 +66,7 @@ export function LineSelector({ numbers, groups = [], value, onChange }: { number
       className="gr-line-select"
       testId="lines-line-select"
       tour="lines-line-select"
+      hintInButton
       label={t('selectorLabel')}
       value={value}
       onChange={onChange}

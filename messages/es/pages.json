@@ -1,16 +1,16 @@
 {
   "products": {
     "meta": {
-      "title": "20 apps open source para empresas: CRM, docs, links y más",
-      "description": "Veintiuna apps open source, del CRM y los links a los docs, las firmas y los formularios. En tu servidor o en zerosoft Cloud con plan gratis."
+      "title": "22 apps open source para empresas: CRM, docs, links y más",
+      "description": "Veintidós apps open source, del CRM y los links a los docs, las firmas y los formularios. En tu servidor o en zerosoft Cloud con plan gratis."
     },
     "hero": {
-      "title1": "Veintiuna apps.",
+      "title1": "Veintidós apps.",
       "title2": "Un solo workspace.",
       "sub": "Para tu empresa: CRM, soporte, agentes de IA, automatizaciones, robots, proyectos y links. Para vos: docs, notas, agenda y pizarra. El core de cada una es open source y corre en tu servidor por $0."
     },
     "cta": {
-      "title1": "Probá las veintiuna apps.",
+      "title1": "Probá las veintidós apps.",
       "title2": "Con una sola cuenta.",
       "sub": "Entrá con Google, creá un workspace y empezá con el plan gratis. Si después preferís tu servidor, el código está en GitHub.",
       "button": "Abrir la app"
@@ -1592,7 +1592,7 @@
         },
         "f3": {
           "q": "¿Qué junta el autocapture?",
-          "a": "Clicks en links y botones con su texto, qué campo cambió (nunca lo que se escribió) y envíos de formularios. Se saltean los campos de contraseña y todo lo que tenga la clase zs-no-capture, y se descarta el texto que parece un email o un número largo."
+          "a": "Clicks en links y botones con su texto, qué campo cambió (nunca lo que se escribió), envíos de formularios y rage clicks (3 clics rápidos en el mismo lugar). Se saltean los campos de contraseña y todo lo que tenga la clase zs-no-capture, y se descarta el texto que parece un email o un número largo."
         },
         "f4": {
           "q": "¿Cuánto tráfico aguanta?",
@@ -2549,7 +2549,7 @@
     "crew": {
       "meta": {
         "title": "Crew: agentes de código en paralelo, cada uno en su VM y su rama",
-        "description": "Dale una tarea a Claude Code o Codex sobre un repositorio de GitHub. Cada tarea corre en su propia VM y en su propia rama, con la salida en vivo, el diff y un pull request cuando termina."
+        "description": "Dale una tarea a Claude Code, Codex o Gemini CLI sobre un repositorio de GitHub. Cada tarea corre en su propia VM y en su propia rama, con la salida en vivo, el diff y un pull request cuando termina."
       },
       "hero": {
         "sub": "Escribí lo que necesitás, elegí un repositorio y arrancá todas las tareas que quieras. Cada agente trabaja en un clon nuevo y en su propia rama, mirás su terminal en vivo, leés el diff y abrís el pull request con un clic."
@@ -2606,7 +2606,7 @@
       "faq": {
         "f1": {
           "q": "¿Qué agentes corre?",
-          "a": "Claude Code y Codex, cada uno con una clave de modelo configurada solo para Crew en el servidor. Orca corre cualquier agente de terminal en tu computadora."
+          "a": "Claude Code, Codex y Gemini CLI, cada uno con la clave de modelo propia de tu workspace o una configurada solo para Crew en el servidor. Orca corre cualquier agente de terminal en tu computadora."
         },
         "f2": {
           "q": "¿Dónde corre el código?",
@@ -2630,6 +2630,86 @@
         "title2": "Abrí el PR.",
         "sub": "Abrí Crew, elegí un repositorio y escribí qué tiene que hacer el agente.",
         "button": "Abrir Crew"
+      }
+    },
+    "relay": {
+      "meta": {
+        "title": "Relay: una API de mensajería open source para WhatsApp, alternativa a Twilio",
+        "description": "Mandá mensajes de WhatsApp desde tu código con un pedido HTTP. Webhooks firmados con reintentos, un playground y un registro de mensajes, sobre los números que ya usás en Lines."
+      },
+      "hero": {
+        "sub": "Conectá un número de WhatsApp, creá una API key y mandá tu primer mensaje con un pedido. Los mensajes que entran llegan a tu servidor por webhooks firmados, y cada entrega se puede leer en un registro."
+      },
+      "featuresTitle": "Una API de mensajería para WhatsApp.",
+      "featuresTitleDim": "Sobre los números que ya tenés.",
+      "f1": {
+        "t": "Un pedido para mandar",
+        "d": "Mandá por POST el id de tu número, el teléfono de quien lo recibe y el texto. La respuesta trae el mensaje y su estado."
+      },
+      "f2": {
+        "t": "Tus propios números",
+        "d": "Relay manda desde los números de WhatsApp conectados en Lines, por QR o con la Cloud API de Meta. El mismo número sigue andando en la bandeja del equipo."
+      },
+      "f3": {
+        "t": "Webhooks firmados",
+        "d": "Los mensajes que entran y salen, los chats nuevos, los miembros de un grupo y los votos de una encuesta llegan a tu URL con una firma HMAC-SHA256. Una entrega que falla se reintenta cinco veces."
+      },
+      "f4": {
+        "t": "Registro de entregas",
+        "d": "Cada entrega a tu servidor con su estado, sus intentos y el código de respuesta. Mandá un evento de prueba o reenviá cualquier entrega."
+      },
+      "f5": {
+        "t": "Playground",
+        "d": "Mandá un mensaje desde el navegador y mirá el pedido exacto, la respuesta y el curl equivalente."
+      },
+      "f6": {
+        "t": "Keys con el alcance de una persona",
+        "d": "Una API key actúa como la persona que la creó: manda solo desde los números que esa persona ve, y la podés revocar cuando quieras."
+      },
+      "steps": {
+        "s1": {
+          "t": "Conectá un número",
+          "d": "En Lines, escaneando un QR o con tus credenciales de la Cloud API de Meta."
+        },
+        "s2": {
+          "t": "Creá una API key",
+          "d": "Con acceso a Lines. La key se muestra una sola vez."
+        },
+        "s3": {
+          "t": "Mandá",
+          "d": "Copiá el ejemplo de curl, Node o Python y corrélo."
+        }
+      },
+      "compare": {
+        "rival": "Twilio"
+      },
+      "faq": {
+        "f1": {
+          "q": "¿Por qué canales manda?",
+          "a": "Por ahora solo WhatsApp. No hay SMS, voz ni email. Twilio cubre esos canales y más."
+        },
+        "f2": {
+          "q": "¿Necesito una cuenta de la API de WhatsApp Business?",
+          "a": "No. Podés conectar un número escaneando un QR, como en WhatsApp Web, o usar tus credenciales de la Cloud API de Meta si las tenés."
+        },
+        "f3": {
+          "q": "¿Cómo sé si un mensaje se entregó?",
+          "a": "El registro de mensajes muestra cada mensaje como enviado, entregado, leído o fallido. Los cambios de estado todavía no se mandan a tu webhook."
+        },
+        "f4": {
+          "q": "¿Cuáles son los límites?",
+          "a": "100 pedidos a la API por minuto por key y 40 mensajes por minuto por número."
+        },
+        "f5": {
+          "q": "¿Qué le falta comparado con Twilio?",
+          "a": "SMS, voz, email, comprar números de teléfono, SDKs oficiales, subcuentas y reportes de uso, entre otras cosas. La tabla de paridad de arriba tiene la lista completa."
+        }
+      },
+      "cta": {
+        "title1": "Mandá un WhatsApp.",
+        "title2": "Desde tu código.",
+        "sub": "Abrí Relay, copiá el ejemplo y corrélo.",
+        "button": "Abrir Relay"
       }
     },
     "analytics": {
@@ -2732,7 +2812,7 @@
     "apiDocs": "Docs de la API",
     "howTitle": "Cómo se usa.",
     "suiteTitle": "Un workspace.",
-    "suiteTitleDim": "Veintiuna apps, el mismo login.",
+    "suiteTitleDim": "Veintidós apps, el mismo login.",
     "shotTitle": "{name}, por dentro.",
     "crumbs": "Ubicación",
     "navLabel": "Secciones de {name}",
@@ -2833,7 +2913,8 @@
       "calls": "fig. 0 · dos voces, transcriptas línea por línea",
       "fleet": "fig. 0 · tarjetas de agentes que pasan de trabajando a listas",
       "time": "fig. 0 · una semana de horas, día por día",
-      "crew": "fig. 0 · agentes trabajando lado a lado, cada uno en su rama"
+      "crew": "fig. 0 · agentes trabajando lado a lado, cada uno en su rama",
+      "relay": "fig. 0 · un mensaje que sale y su acuse que vuelve"
     },
     "heroFigHint": "arrastrá para girar",
     "desktop": {
@@ -3466,6 +3547,12 @@
       "term2": "El loop viene de la URL de callback. Lo arreglo.",
       "term3": "$ npm test -- auth",
       "pr": "Abrir pull request"
+    },
+    "relay": {
+      "body": "Tu pedido está en camino",
+      "delivered": "Entregada",
+      "retrying": "Reintentando",
+      "send": "Mandar mensaje"
     }
   },
   "status": {
@@ -3535,7 +3622,67 @@
       "note": "Novedad"
     },
     "timeline": "Línea de tiempo",
-    "contact": "¿Algo roto que no aparece acá? Escribinos a hola@zerosoft.ai."
+    "contact": "¿Algo roto que no aparece acá? Escribinos a hola@zerosoft.ai.",
+    "speed": {
+      "title": "Velocidad",
+      "intro": "Cuánto tardan Lines, Inbox y la app: en el servidor, y en el navegador de una muestra de quienes la usan, en celular y en computadora por separado. Percentiles de los últimos 7 días contra el presupuesto de cada interacción.",
+      "apps": {
+        "lines": "Lines",
+        "inbox": "Inbox",
+        "shell": "La app (todas)"
+      },
+      "groups": {
+        "server": "En el servidor",
+        "mobile": "En el navegador, celular",
+        "desktop": "En el navegador, computadora"
+      },
+      "kinds": {
+        "server": "Servidor"
+      },
+      "devices": {
+        "mobile": "Celular",
+        "desktop": "Computadora"
+      },
+      "budget": "presupuesto {value}",
+      "state": {
+        "ok": "Dentro del presupuesto",
+        "over": "Pasado del presupuesto",
+        "none": "Sin datos"
+      },
+      "noData": "Todavía no hay mediciones suficientes.",
+      "unavailable": "Las mediciones no están disponibles en este momento.",
+      "trend": "p75 de cada uno de los últimos 30 días",
+      "trendDay": "p75: {value}",
+      "trendNone": "Sin mediciones suficientes ese día",
+      "ms": "{n} ms",
+      "s": "{n} s",
+      "overMax": "más de 15 s",
+      "logTitle": "Mejoras de velocidad",
+      "beforeAfter": "{before} → {after}",
+      "pr": "PR #{n}",
+      "how": "Cómo medimos: el servidor anota cuánto tarda cada pedido, y en una de cada diez sesiones el navegador manda cuánto tardó lo que se ve (sin la dirección de la página, sin ids y sin textos). Con \"Do Not Track\" o Global Privacy Control prendidos no se mide nada. Todo se suma en baldes por día; un número con menos de 20 mediciones no se publica.",
+      "metrics": {
+        "lines_list": "Traer la lista de chats",
+        "lines_open": "Abrir un chat",
+        "lines_poll": "Buscar mensajes nuevos del chat abierto",
+        "lines_send": "Mandar un mensaje",
+        "lines_folders": "Carpetas y contadores",
+        "inbox_list": "Traer la bandeja",
+        "inbox_open": "Abrir un chat",
+        "inbox_state": "Cuentas, carpetas y contadores",
+        "inbox_send": "Mandar un mensaje",
+        "lines_rum_list": "Lista a la vista al entrar",
+        "lines_rum_open": "Del toque al chat abierto",
+        "lines_rum_send": "De Enter al mensaje en pantalla",
+        "lines_rum_inp": "Respuesta a la interacción más lenta",
+        "inbox_rum_list": "Lista a la vista al entrar",
+        "inbox_rum_open": "Del toque al chat abierto",
+        "inbox_rum_send": "De Enter al mensaje en pantalla",
+        "inbox_rum_inp": "Respuesta a la interacción más lenta",
+        "shell_rum_ttfb": "Primer byte de la página",
+        "shell_rum_fcp": "Primer contenido en pantalla"
+      }
+    }
   },
   "docs": {
     "meta": {
@@ -3646,7 +3793,7 @@
     "paramPage": "Número de página.",
     "paramPageSize": "Items por página (máx 100).",
     "paramSearch": "Query de búsqueda.",
-    "paramCrmFilters": "Filtros avanzados en JSON: el valor que la app pone en el parámetro filters de la URL de un listado filtrado. Tiene grupos de reglas, cada regla con f (propiedad), o (operador) y v (valor). Las reglas de un grupo se unen con Y y los grupos con O (hasta 5). Una propiedad o un operador desconocido devuelve 400 invalid_filter.",
+    "paramCrmFilters": "Filtros avanzados en JSON: el valor que la app pone en el parámetro filters de la URL de un listado filtrado. Tiene grupos de reglas, cada regla con f (propiedad), o (operador) y v (valor). Las reglas de un grupo se unen con Y y los grupos con O (hasta 5). Una propiedad o un operador desconocido devuelve 400 invalid_filter. Una propiedad de un registro asociado va como assoc.company., assoc.contact. o assoc.deal. seguido de su nombre (por ejemplo assoc.company.industry) y se cumple cuando al menos un asociado que podés ver la cumple.",
     "paramCrmFiltersTz": "Zona horaria IANA para las fechas relativas de los filtros (today, this_week, last_days). Por defecto, UTC.",
     "paramFirstName": "Nombre.",
     "paramLastName": "Apellido.",
@@ -3746,7 +3893,7 @@
     "paramFlowInput": "Datos para el trigger, como '{{trigger.*}}' en los pasos. Opcional.",
     "paramFlowWait": "Esperar el resultado en la misma respuesta (hasta 5 minutos). Por defecto false.",
     "webhooksTitle": "Webhooks",
-    "webhooksDesc": "Agregá endpoints en Dashboard → Configuración → Webhooks. Eventos: booking.created, booking.rescheduled, booking.cancelled, booking.no_show, booking.requested, link.created, link.clicked, link.updated, link.deleted, contact.created, contact.updated, deal.created, deal.updated, deal.stage_changed, deal.won, deal.lost, robot.run.finished, robot.run.failed, robot.output.changed, chat.message.created, chat.conversation.created, chat.conversation.assigned, chat.conversation.tagged, chat.conversation.resolved, chat.csat.submitted. Los eventos de links se pueden limitar a algunos links, tags o dominios. link.updated trae el link y la lista de campos que cambiaron; link.deleted, el link como estaba. Cada request lleva Zerosoft-Signature: t=TIMESTAMP,v1=HEX, donde v1 = HMAC-SHA256(secret, \"TIMESTAMP.BODY_CRUDO\"). Rechazá timestamps viejos. Las entregas fallidas se reintentan con backoff durante ~15 horas.",
+    "webhooksDesc": "Agregá endpoints en Dashboard → Configuración → Webhooks. Eventos: booking.created, booking.rescheduled, booking.cancelled, booking.no_show, booking.requested, link.created, link.clicked, link.updated, link.deleted, contact.created, contact.updated, deal.created, deal.updated, deal.stage_changed, deal.won, deal.lost, robot.run.finished, robot.run.failed, robot.output.changed, chat.message.created, chat.conversation.created, chat.conversation.assigned, chat.conversation.tagged, chat.conversation.resolved, chat.csat.submitted, shop.order.created, shop.order.paid, shop.order.fulfilled, shop.inventory.low. Los eventos de links se pueden limitar a algunos links, tags o dominios. link.updated trae el link y la lista de campos que cambiaron; link.deleted, el link como estaba. Cada request lleva Zerosoft-Signature: t=TIMESTAMP,v1=HEX, donde v1 = HMAC-SHA256(secret, \"TIMESTAMP.BODY_CRUDO\"). Rechazá timestamps viejos. Las entregas fallidas se reintentan con backoff durante ~15 horas.",
     "webhooksPayloadTitle": "Payload del evento",
     "webhooksPayloadDesc": "Lo que recibe tu endpoint. Respondé 2xx en menos de 8 segundos.",
     "paramCalStatus": "Solo reservas con este estado.",
@@ -3778,6 +3925,23 @@
     "paramRecordFilter": "El registro cuyo timeline querés.",
     "paramActivityType": "Tipo de actividad.",
     "paramActivityBody": "Texto libre: notas, resumen de la llamada, cuerpo del email.",
+    "timelineEventsListTitle": "Listar los eventos de apps de un registro",
+    "timelineEventsListDesc": "Los eventos que tus apps escribieron en un contacto, una empresa o un deal, del más nuevo al más viejo.",
+    "timelineEventsCreateTitle": "Escribir un evento de app en el timeline",
+    "timelineEventsCreateDesc": "Muestra un evento de tu propia app (una factura pagada, un ticket abierto, un webinar al que fue) en el timeline de un contacto, una empresa o un deal, con el nombre de la app, un link de vuelta y hasta 20 datos. Mandar otra vez el mismo externalId actualiza el evento (200) en vez de sumar otro.",
+    "timelineEventsDeleteTitle": "Borrar un evento de app",
+    "timelineEventsDeleteDesc": "Lo pueden borrar el dueño del workspace, un admin o la persona que lo escribió.",
+    "paramEventObjectType": "El tipo de registro al que pertenece el evento.",
+    "paramEventRecordId": "Id del registro. En un contacto podés pasar email en su lugar.",
+    "paramEventEmail": "Email del contacto (principal o adicional), en lugar de recordId.",
+    "paramEventApp": "Nombre de la app, que se ve en el evento (hasta 80 caracteres).",
+    "paramEventTitle": "Qué pasó, en una línea (hasta 200 caracteres).",
+    "paramEventBody": "Más detalle en texto plano (hasta 5.000 caracteres).",
+    "paramEventType": "Tipo de evento en tu app, por ejemplo invoice.paid.",
+    "paramEventUrl": "Link al evento en tu app (http o https).",
+    "paramEventDetails": "Hasta 20 pares de etiqueta y valor que se ven debajo del evento.",
+    "paramEventExternalId": "Id del evento en tu app. Mandarlo otra vez actualiza el evento.",
+    "paramEventOccurredAt": "Cuándo pasó. Sin dato, ahora.",
     "openapiCta": "Descargar la spec OpenAPI 3.1",
     "crmEmailTitle": "CRM · Templates de email y secuencias",
     "crmEmailDesc": "Templates y snippets de email compartidos, y secuencias de ventas de varios pasos. Los emails de las secuencias salen del Gmail conectado de quien envía; los pasos corren con el programador de cada hora.",
@@ -3801,6 +3965,48 @@
     "crmAssociationsDesc": "Vínculos muchos a muchos entre contactos, empresas y deals. Un contacto o un deal puede tener varias empresas; una es la primaria. contact.company_id siempre refleja la empresa primaria.",
     "crmTagsTitle": "CRM · Tags",
     "crmTagsDesc": "Tags del workspace para contactos, empresas y deals.",
+    "crmListsTitle": "CRM · Listas",
+    "crmListsDesc": "Listas de contactos estáticas y dinámicas. Una key ve las listas y los contactos que ve la persona que la creó: una lista dinámica que filtra por una propiedad oculta para la key no existe para ella.",
+    "crmPropertiesTitle": "CRM · Propiedades y owners",
+    "crmPropertiesDesc": "Definiciones de propiedades de contactos, empresas, deals y leads, y las personas que pueden ser owner de un registro. Sirven para mapear campos y owners antes de un import o una sincronización.",
+    "crmBatchTitle": "Crear, leer, editar o borrar por lote",
+    "crmBatchDesc": "Corre hasta 100 operaciones del mismo tipo en una llamada, en orden, con las mismas reglas que una llamada por registro: visibilidad, propiedades de solo lectura, valores únicos, webhooks y workflows. Si una entrada falla, las demás siguen: cada resultado trae su índice, su status y su error. Responde 200 si todas salieron bien y 207 si alguna falló. El lote cuenta como un solo pedido para el límite por minuto. Leer pide crm:read; lo demás, crm:write.",
+    "paramBatchAction": "create, read, update o delete.",
+    "paramBatchInputs": "De 1 a 100 objetos. Para crear, el mismo cuerpo que un alta suelta. Para leer, editar o borrar, un id y, para editar, las propiedades a cambiar.",
+    "paramBatchActionUpsert": "create, read, update, delete o upsert (con idProperty: edita el registro con ese valor o lo crea).",
+    "paramBatchIdProperty": "Opcional. Una propiedad de valor único de contactos, empresas o deals. El id de cada entrada pasa a ser el valor de esa propiedad en vez del id del registro.",
+    "listsListTitle": "Listar listas",
+    "listsListDesc": "Las listas que ve la key, con cuántos de sus contactos ve.",
+    "listsCreateTitle": "Crear una lista",
+    "listsCreateDesc": "Crea una lista estática, o una dinámica con el mismo filtro que la app. Las reglas sobre propiedades ocultas para la key se descartan.",
+    "listsGetTitle": "Ver una lista",
+    "listsGetDesc": "La lista con sus contactos. Una lista dinámica devuelve hasta 500 contactos y el memberCount real.",
+    "listsPatchTitle": "Editar una lista",
+    "listsPatchDesc": "Renombra una lista, cambia su filtro o la mueve a una carpeta.",
+    "listsDeleteTitle": "Borrar una lista",
+    "listsDeleteDesc": "Borra la lista. Sus contactos quedan.",
+    "listsMembersTitle": "Sumar o sacar contactos",
+    "listsMembersDesc": "Suma contactos a una lista estática o los saca, hasta 1000 por llamada. Los contactos que la key no ve se ignoran. Una lista dinámica devuelve 400 list_is_dynamic. Devuelve cuántos contactos cambiaron.",
+    "paramListName": "Nombre de la lista.",
+    "paramListKind": "static (por defecto) o dynamic.",
+    "paramListFilter": "Filtro de una lista dinámica: las mismas reglas que el armado de listas de la app.",
+    "paramListFolderId": "Id de la carpeta, o null para dejarla sin carpeta.",
+    "paramListContactIds": "Ids de contactos, hasta 1000.",
+    "propertiesListTitle": "Listar propiedades",
+    "propertiesListDesc": "Las propiedades de fábrica y las propias de un objeto, con tipo, opciones, grupo y si la key las puede escribir. field es la clave a mandar: firstName para una de fábrica, custom.plan dentro de custom para una propia. Las propiedades ocultas para la key no salen.",
+    "paramPropertyObject": "contacts, companies, deals o leads.",
+    "propertiesCreateTitle": "Crear una propiedad",
+    "propertiesCreateDesc": "Crea una propiedad propia con las mismas reglas que Ajustes › Datos: solo owners y admins la pueden marcar como única. Las de cálculo y rollup se crean en la app. Un nombre ya usado en el objeto devuelve 409 property_exists.",
+    "paramPropertyName": "Nombre interno: minúsculas, números y guiones bajos, empezando con una letra. Es la clave dentro de custom.",
+    "paramPropertyLabel": "Nombre que ve la gente.",
+    "paramPropertyType": "text, textarea, number, date, datetime, select, multiselect, boolean, url, phone, currency o user.",
+    "paramPropertyOptions": "Opciones de un select o multiselect, o el código ISO de la moneda de una propiedad currency.",
+    "paramPropertyGroup": "Grupo de la propiedad; vacío para ninguno.",
+    "paramPropertyDescription": "Ayuda que se muestra junto al campo.",
+    "paramPropertyUnique": "Dos registros no pueden compartir un valor (texto, número, URL o teléfono). Solo owners y admins.",
+    "ownersListTitle": "Listar owners",
+    "ownersListDesc": "Las personas que pueden ser owner de un registro: el dueño del workspace y sus miembros, sin invitados. Su id va en ownerId.",
+    "paramOwnerEmail": "Solo la persona con este email.",
     "productsListTitle": "Listar productos",
     "productsListDesc": "Productos del catálogo, primero los activos, ordenados por nombre.",
     "productsCreateTitle": "Crear un producto",
@@ -3865,6 +4071,8 @@
     "paramQuantity": "Cantidad (puede tener decimales).",
     "paramUnitPrice": "Precio unitario en la moneda del deal.",
     "paramDiscountPct": "Porcentaje de descuento (0-100).",
+    "paramDiscountAmount": "Descuento fijo por unidad, en la moneda del deal. Una línea usa el porcentaje o el monto fijo: mandá el otro en 0.",
+    "paramTermMonths": "Plazo en meses de una línea recurrente (1-120); null es un solo período. El total de la línea cubre todos los períodos del plazo.",
     "paramQuoteDealFilter": "Solo las cotizaciones de este deal.",
     "paramQuoteStatus": "Filtrar por estado.",
     "paramQuoteDealId": "Deal cuyos line items arman la cotización.",
@@ -3959,6 +4167,8 @@
     "groupsMessagesListDesc": "Mensajes y notas internas de un chat, del más viejo al más nuevo.",
     "groupsMessagesSendTitle": "Mandar un mensaje",
     "groupsMessagesSendDesc": "Manda un WhatsApp al chat o grupo, o guarda una nota interna con note: true.",
+    "groupsMessagesDirectTitle": "Mandar un mensaje a un teléfono",
+    "groupsMessagesDirectDesc": "Manda un WhatsApp de texto desde uno de tus números a un teléfono, sin buscar antes el chat. Abre el chat 1:1, o lo crea si no existía.",
     "groupsHubspotSendTitle": "Mandar WhatsApp desde un workflow de HubSpot",
     "groupsHubspotSendDesc": "Para la acción \"Send a webhook\" de un workflow de HubSpot. Manda text a los chats y grupos vinculados al registro de HubSpot (companyId, dealId, contactId, o el cuerpo estándar de HubSpot con objectId y propiedades), o al chat 1:1 con el teléfono del contacto. El texto y las opciones también pueden ir en la URL (?text=&to=&line=). '{{propiedad}}' se completa con las propiedades del registro. Un webhook reintentado no manda dos veces.",
     "paramGroupsHubspotText": "Mensaje, con '{{propiedad}}' (en el cuerpo o ?text=)",
@@ -3972,6 +4182,8 @@
     "paramGroupsKind": "group o dm",
     "paramGroupsAfter": "Solo mensajes posteriores a esta fecha ISO",
     "paramGroupsBody": "Texto del mensaje (hasta 4096 caracteres)",
+    "paramGroupsFrom": "Id del número que manda (de la lista de números)",
+    "paramGroupsTo": "Teléfono de quien lo recibe con código de país, de 8 a 15 dígitos",
     "paramGroupsNote": "Guardar como nota interna en vez de mandar",
     "paramGroupsStatus": "active (por defecto), all, open, in_progress, resolved o closed",
     "paramGroupsChatId": "Id del chat o grupo",
@@ -3997,6 +4209,18 @@
     "groupsTicketGetDesc": "El ticket con sus tickets vinculados en Freshdesk o Zoho Desk, si hay.",
     "groupsTicketUpdateTitle": "Actualizar un ticket",
     "groupsTicketUpdateDesc": "Estado, prioridad, asignado o título. El estado nuevo se manda a los tickets vinculados de Freshdesk o Zoho Desk.",
+    "groupsTasksListTitle": "Listar tareas",
+    "groupsTasksListDesc": "Tareas creadas desde chats y mensajes, las abiertas primero por vencimiento. Solo de los chats que la key puede ver.",
+    "groupsTasksCreateTitle": "Crear una tarea",
+    "groupsTasksCreateDesc": "Crea una tarea en un chat, si querés desde un mensaje. También aparece en las tareas del CRM y avisa a quien la tiene a la hora del vencimiento.",
+    "groupsTaskUpdateTitle": "Actualizar una tarea",
+    "groupsTaskUpdateDesc": "Título, notas, vencimiento, responsable, prioridad o hecha. Mandá done: true para completarla.",
+    "groupsTaskDeleteTitle": "Borrar una tarea",
+    "groupsTaskDeleteDesc": "Borra una tarea que salió de un chat. Las tareas creadas en el CRM se borran ahí.",
+    "paramGroupsTaskStatus": "open (por defecto), done o all",
+    "paramGroupsTaskOwner": "me o el id de una persona del workspace",
+    "paramGroupsTaskDue": "Fecha y hora ISO, o null para quitarla",
+    "paramGroupsTaskDone": "true para completar la tarea, false para reabrirla",
     "groupsBroadcastsCreateTitle": "Mandar un envío masivo",
     "groupsBroadcastsCreateDesc": "Manda un mensaje o una encuesta a muchos chats y grupos desde un número, con el ritmo que elijas (perMinute). Con scheduledAt sale más tarde.",
     "groupsRecurringCreateTitle": "Crear un mensaje recurrente",
@@ -4104,7 +4328,7 @@
     "trackIssuesUpdateTitle": "Editar un issue",
     "trackIssuesUpdateDesc": "Mandá solo lo que cambia. Cambiar status o asignado acepta un issue que está en triage.",
     "trackIssuesDeleteTitle": "Borrar un issue",
-    "trackIssuesDeleteDesc": "Borra el issue y sus sub-issues.",
+    "trackIssuesDeleteDesc": "Borra el issue y sus sub-issues. Quedan 30 días en Borrados hace poco de Track, donde se pueden restaurar.",
     "trackCommentsListTitle": "Listar comentarios",
     "trackCommentsListDesc": "Comentarios de un issue, los más viejos primero.",
     "trackCommentsCreateTitle": "Comentar",
@@ -4253,6 +4477,21 @@
     "docsSearchDesc": "Páginas y filas de bases por título y contenido, con un fragmento.",
     "notesApiTitle": "Notes",
     "notesApiDesc": "Leé y escribí tus notas. Una key actúa como la persona que la creó y solo ve sus notas. Las notas bloqueadas no devuelven contenido.",
+    "inboxApiTitle": "Inbox",
+    "inboxApiDesc": "Leer y ordenar tus hilos de correo y chats de WhatsApp. El Inbox es personal: una key actúa como la persona que la creó y solo ve su bandeja. Las conexiones hechas por el inicio de sesión de MCP no pueden usar estas rutas.",
+    "inboxThreadsListTitle": "Listar hilos",
+    "inboxThreadsListDesc": "Hilos y chats de una vista, una carpeta o una búsqueda, los más nuevos primero, 50 por página por defecto (hasta 100). Pasá next como cursor para la página siguiente.",
+    "inboxThreadGetTitle": "Ver un hilo",
+    "inboxThreadGetDesc": "Un hilo o chat con sus últimos mensajes, del más viejo al más nuevo. Pasá cursor como before para traer los anteriores.",
+    "inboxThreadActionTitle": "Actuar sobre un hilo",
+    "inboxThreadActionDesc": "Marcarlo hecho o no, leído o no leído, fijarlo o soltarlo, archivarlo o sacarlo de archivados, posponerlo hasta una fecha o despertarlo. Devuelve el hilo actualizado. En Gmail, hecho y leído también cambian las etiquetas en Gmail.",
+    "paramInboxView": "inbox (por defecto), unread, reply, waiting, whatsapp, email, groups, favorites, vip, newsletters, internal, pinned, snoozed, scheduled, drafts, sent, done, archived o nofolder.",
+    "paramInboxFolder": "Solo los hilos de esta carpeta.",
+    "paramInboxAccount": "Solo los hilos de esta cuenta conectada.",
+    "paramInboxCursor": "El valor de next de la página anterior.",
+    "paramInboxBefore": "El cursor de la respuesta anterior: mensajes más viejos que ese.",
+    "paramInboxAction": "done, undone, read, unread, pin, unpin, archive, unarchive, snooze o unsnooze.",
+    "paramInboxUntil": "Con snooze: cuándo vuelve el hilo (ISO 8601, en el futuro).",
     "notesListTitle": "Listar notas",
     "notesListDesc": "Tus notas, primero las más recientes. q acepta los mismos operadores que la app (tag:, notebook:, intitle:, todo:).",
     "notesCreateTitle": "Crear una nota",
@@ -4389,6 +4628,8 @@
     "scope_forms_read": "Leer los formularios de Forms y sus respuestas, solo los que puede ver quien creó la key.",
     "scope_notes_read": "Leer las notas que puede ver quien creó la clave, y sus tareas.",
     "scope_notes_write": "Crear y editar las notas de quien creó la clave.",
+    "scope_inbox_read": "Leer los hilos y mensajes de la bandeja de quien creó la key.",
+    "scope_inbox_write": "Marcar hecho y leído, fijar, archivar y posponer hilos en la bandeja de quien creó la key.",
     "formsApiTitle": "Forms",
     "formsApiDesc": "Formularios y sus respuestas. La key actúa como la persona que la creó y solo ve los formularios que esa persona puede abrir. Scope forms:read.",
     "mcpCta": "Conectar Claude y la CLI",
@@ -4596,7 +4837,19 @@
       "partial": "parcial",
       "missing": "falta",
       "metaDescriptionCounts": "zerosoft {name} es una alternativa de código abierto a {competitor}: $0 en tu servidor, plan gratis en zerosoft Cloud. De {count} capacidades de su documentación, {have} están incluidas y {partial} son parciales.",
-      "leadCounts": "zerosoft {name} es una alternativa de código abierto a {competitor}. Corre en tu servidor por $0 bajo AGPLv3, o en zerosoft Cloud con un plan gratis y precio por uso, sin cobro por persona. De las {count} capacidades de la documentación de {competitor}, contamos {have} incluidas, {partial} parciales y {missing} que faltan."
+      "leadCounts": "zerosoft {name} es una alternativa de código abierto a {competitor}. Corre en tu servidor por $0 bajo AGPLv3, o en zerosoft Cloud con un plan gratis y precio por uso, sin cobro por persona. De las {count} capacidades de la documentación de {competitor}, contamos {have} incluidas, {partial} parciales y {missing} que faltan.",
+      "metaTitleOthers": "Alternativas a {competitor}: zerosoft {name} open source y {others} más",
+      "othersTitle": "Otras alternativas a {competitor}",
+      "othersLead": "zerosoft {name} no es la única opción. Estas son las otras herramientas de {category} que seguimos, agrupadas por licencia. No les ponemos puntaje: revisá la documentación y los precios de cada una antes de elegir.",
+      "othersGroups": {
+        "open": "Open source",
+        "sourceAvailable": "Código disponible: código público, licencia que no es open source",
+        "paid": "Pagas"
+      },
+      "othersLicense": "Licencia:",
+      "othersSource": "Código",
+      "othersProprietary": "Propietario, con planes pagos",
+      "othersDirectory": "Directorio completo: {category}"
     },
     "faqTitle": "Preguntas.",
     "relatedTitle": "Guías y posts",
@@ -4653,6 +4906,137 @@
       "comingSoon": "Próximamente: todavía no se puede usar.",
       "others": "Otras categorías",
       "all": "Todas las categorías"
-    }
+    },
+    "guides": {
+      "crm": {
+        "metaTitle": "Software de CRM: opciones open source y pagas, y cómo elegir",
+        "metaDescription": "Cómo elegir un software de CRM, con opciones open source (Twenty, SuiteCRM, EspoCRM) y pagas (HubSpot, Salesforce). zerosoft CRM: $0 en tu servidor.",
+        "title": "Cómo elegir un software de CRM",
+        "intro": "La mayoría de los equipos elige un CRM por una tabla de funciones y encuentra los problemas un mes después, cuando los vendedores dejan de cargarlo. Estas seis pruebas llevan una tarde y frenan la mayoría de esos problemas antes de que te comprometas.",
+        "steps": [
+          {
+            "h": "Empezá por tu proceso de venta",
+            "p": "Anotá las etapas por las que pasa de verdad un negocio, del primer contacto a la firma, y qué tiene que pasar para avanzarlo. Te sirve un CRM que pueda tener esas etapas y el motivo de cada negocio perdido. Uno que te impone su propio embudo no lo va a actualizar nadie."
+          },
+          {
+            "h": "Calculá el costo real de un año",
+            "p": "Multiplicá el precio por usuario por tus vendedores y por doce, y fijate qué plan trae lo que necesitás: las secuencias, los reportes a medida y los permisos suelen estar un plan más arriba. Un CRM open source no tiene licencia en tu servidor, pero alguien paga en horas el servidor, las actualizaciones y los backups. El plan alojado de un CRM open source queda en el medio."
+          },
+          {
+            "h": "Fijate cómo entra el email",
+            "p": "Los vendedores viven en su bandeja de entrada. Conectá una cuenta de Gmail u Outlook en la prueba y mirá si los mails enviados y recibidos caen solos en el contacto correcto, y si las secuencias de seguimiento se cortan cuando alguien responde. Si hay que copiar los mails a mano, el historial va a estar vacío en pocas semanas."
+          },
+          {
+            "h": "Asegurate de que tus datos entren y salgan",
+            "p": "Importá una planilla real o la exportación de tu CRM actual, con campos personalizados. Después probá la salida: una exportación completa a CSV y una API. Un CRM del que cuesta irse es el más caro a la larga, cueste lo que cueste hoy."
+          },
+          {
+            "h": "Definí quién ve qué",
+            "p": "Acordá si cada vendedor ve todos los registros, solo los suyos o los de su equipo, y revisá que la regla también aplique a la búsqueda, los reportes y las exportaciones. Después abrí los reportes que mirarías el lunes: el pipeline por etapa, el forecast y los motivos de los negocios perdidos."
+          },
+          {
+            "h": "Probalo una semana con datos reales",
+            "p": "Importá cien contactos y los negocios abiertos de hoy, y hacé una revisión semanal del pipeline en el CRM nuevo. Los datos de demo siempre se ven bien; los tuyos muestran lo que falta."
+          }
+        ],
+        "faqTitle": "Preguntas sobre software de CRM",
+        "faq": [
+          {
+            "q": "¿Qué es un software de CRM?",
+            "a": "Un software de CRM (gestión de la relación con clientes) guarda tus contactos, empresas y negocios en un solo lugar. Muestra cada negocio en un pipeline por etapa, registra cada mail, llamada y reunión en el contacto, y le recuerda al equipo el próximo paso. Los equipos de ventas lo usan para saber qué está abierto, qué hacer después y qué se cierra este mes."
+          },
+          {
+            "q": "¿Hay software de CRM gratis?",
+            "a": "Sí. Los CRM open source de esta página (Twenty, SuiteCRM, EspoCRM, Frappe CRM y Odoo Community) no cobran licencia si los corrés en tu servidor; pagás el servidor y el tiempo de mantenerlo. zerosoft CRM también es open source: $0 en tu servidor, y zerosoft Cloud tiene un plan gratis. Muchos CRM pagos también tienen un plan de entrada sin costo, con límites de usuarios o funciones."
+          },
+          {
+            "q": "¿CRM open source o pago: cuál elijo?",
+            "a": "Un CRM pago como HubSpot o Salesforce viene alojado, con soporte y un catálogo grande de integraciones; el costo crece con cada usuario y cada plan. Un CRM open source deja los datos en tu servidor y no cobra licencia por usuario, pero las actualizaciones y los backups corren por tu cuenta, o pagás un plan alojado. Los equipos chicos que quieren controlar sus datos y su costo suelen ir por open source; los que dependen de muchas integraciones de terceros suelen ir por uno pago."
+          },
+          {
+            "q": "¿Cómo paso mis datos desde HubSpot o Pipedrive?",
+            "a": "Casi todos los CRM importan archivos CSV, así que la exportación de tu CRM actual es el punto de partida. zerosoft CRM además se conecta a HubSpot o Pipedrive con un token de solo lectura y trae contactos, empresas, negocios, pipelines, responsables, propiedades personalizadas y el historial de actividad, con una vista previa antes y sin duplicados si lo corrés de nuevo."
+          }
+        ],
+        "readingTitle": "Para leer después",
+        "reading": [
+          {
+            "href": "/blog/zerosoft-crm-vs-hubspot",
+            "label": "CRM vs. HubSpot: qué hace cada uno hoy"
+          },
+          {
+            "href": "/blog/migrar-de-pipedrive-a-crm",
+            "label": "Cómo migrar de Pipedrive al CRM de zerosoft"
+          },
+          {
+            "href": "/blog/higiene-del-pipeline",
+            "label": "Ocho reglas para que el pipeline de un equipo chico diga la verdad"
+          }
+        ]
+      },
+      "hr": {
+        "metaTitle": "Software de recursos humanos: opciones open source y pagas",
+        "metaDescription": "Cómo elegir un software de RR. HH., con o sin nómina. Open source (OrangeHRM, Frappe HR) y pago (BambooHR, Rippling). zerosoft People: $0 en tu servidor.",
+        "title": "Cómo elegir un software de recursos humanos",
+        "intro": "En un equipo chico, RR. HH. suele vivir en una planilla, un calendario compartido y la memoria de alguien. El software sirve cuando esas tres cosas ya no alcanzan: cuando nadie sabe cuántos días le quedan a cada uno o un ingreso arranca sin cuenta ni computadora. Estas seis preguntas ayudan a elegir sin pagar por módulos que no vas a usar.",
+        "steps": [
+          {
+            "h": "Decidí si la nómina va adentro o afuera",
+            "p": "La liquidación de sueldos depende de las leyes y los impuestos de cada país, y muchas suites pagas la ofrecen solo en algunos países o como un plan aparte. Si ya tenés un estudio contable o un proveedor de nómina que funciona, buscá un software de RR. HH. sin nómina que le exporte lo que necesita: cada persona, su sueldo vigente y los cambios del mes. Si la querés adentro, pedí que te muestren una liquidación de tu país, no la de otro."
+          },
+          {
+            "h": "Empezá por el directorio",
+            "p": "Todo lo demás se apoya en la ficha de cada persona: puesto, área, manager, fecha de ingreso y los campos propios que uses. Fijate si las fichas se crean solas a partir de las cuentas del equipo o si hay que cargarlas dos veces, y si el organigrama se arma con los managers o hay que dibujarlo a mano."
+          },
+          {
+            "h": "Probá las licencias con tus reglas reales",
+            "p": "Cargá tu política de vacaciones tal como es: cuántos días, si se devengan por mes o por año, cuántos pasan al año siguiente, medio día y los feriados de los países donde trabaja tu gente. Después hacé la prueba difícil: alguien que entró a mitad de año, ¿cuántos días tiene hoy? Si el número no coincide con el de tu planilla, vas a terminar corrigiéndolo a mano."
+          },
+          {
+            "h": "Revisá quién ve qué",
+            "p": "Sueldos, documentos y evaluaciones no los ve cualquiera. Definí si los managers ven los sueldos de su equipo o solo RR. HH. y la persona, y revisá que la regla también aplique a la búsqueda, los reportes y las exportaciones. Un registro de quién miró un dato sensible te ahorra discusiones después."
+          },
+          {
+            "h": "Armá el onboarding y el offboarding como checklist",
+            "p": "Un ingreso o una salida son tareas para varias personas: la persona, su manager, IT y RR. HH., cada una con un plazo que cuenta desde la fecha de ingreso o de salida. Pedí plantillas que se reusen y que la baja corte el acceso a las herramientas el mismo día, no cuando alguien se acuerda."
+          },
+          {
+            "h": "Calculá el costo por empleado a tres años",
+            "p": "Casi todo el software de RR. HH. pago cobra por empleado por mes, así que multiplicá por la dotación que esperás tener en tres años, no por la de hoy. Uno open source no cobra licencia en tu servidor, pero alguien dedica horas al servidor, las actualizaciones y los backups. Y antes de firmar, exportá todos los datos para ver que te los podés llevar."
+          }
+        ],
+        "faqTitle": "Preguntas sobre software de recursos humanos",
+        "faq": [
+          {
+            "q": "¿Qué es un software de recursos humanos?",
+            "a": "Un software de recursos humanos (HRIS) guarda la ficha de cada persona del equipo y maneja lo que pasa alrededor: el pedido y la aprobación de vacaciones y licencias, el onboarding y el offboarding, los documentos, las evaluaciones de desempeño y los reportes de dotación y rotación. Algunos también liquidan sueldos y administran beneficios."
+          },
+          {
+            "q": "¿Hay software de recursos humanos sin nómina?",
+            "a": "Sí, y para muchos equipos chicos es lo que conviene: la nómina queda con el contador o el proveedor de liquidación, y el software maneja el resto. zerosoft People no liquida sueldos: exporta un CSV de nómina con cada persona y su sueldo vigente, listo para tu proveedor. Si más adelante querés nómina adentro, Frappe HR (open source) trae un módulo de liquidación, y varias suites pagas la ofrecen en algunos países."
+          },
+          {
+            "q": "¿Software de RR. HH. open source o pago: cuál elijo?",
+            "a": "Uno pago como BambooHR, Rippling, Personio o HiBob viene alojado, con soporte, y algunos incluyen nómina y beneficios en ciertos países; el costo crece con cada empleado. Uno open source como OrangeHRM o Frappe HR deja los datos de tu gente en tu servidor y no cobra por empleado, pero las actualizaciones y los backups corren por tu cuenta. zerosoft People es open source y $0 en tu servidor, y zerosoft Cloud tiene un plan gratis."
+          },
+          {
+            "q": "¿Qué le falta a zerosoft People frente a BambooHR?",
+            "a": "Liquidación de sueldos, beneficios, encuestas como eNPS, control horario, app móvil y firma electrónica desde People (para firmar, el PDF se manda desde Sign, otra app de la suite). Búsquedas y candidatos van a estar en Hiring, una app que todavía está por salir. Lo que sí trae: directorio y organigrama, licencias con saldos y aprobaciones, onboarding y offboarding, documentos privados, sueldos cifrados y evaluaciones."
+          }
+        ],
+        "readingTitle": "Para leer después",
+        "reading": [
+          {
+            "href": "/blog/politica-de-vacaciones-para-un-equipo-chico",
+            "label": "Política de vacaciones para un equipo chico: cuatro modelos"
+          },
+          {
+            "href": "/blog/checklist-de-offboarding-para-un-equipo-chico",
+            "label": "Checklist de offboarding para un equipo chico, con plantilla"
+          }
+        ]
+      }
+    },
+    "productLink": "{title}: todas las opciones"
   }
 }
