@@ -228,7 +228,8 @@
     "model_not_available": "Ese modelo no está disponible para este agente.",
     "plan_too_small": "Hacen falta al menos dos partes con pedido.",
     "file_changed": "El archivo cambió en el workspace desde que lo abriste (puede que lo haya editado el agente). Recargalo para ver la versión nueva.",
-    "file_not_found": "Ese archivo ya no está en el workspace."
+    "file_not_found": "Ese archivo ya no está en el workspace.",
+    "preview_not_configured": "La vista previa privada todavía no está configurada en este servidor. Un admin tiene que agregar el dominio de la vista previa."
   },
   "follow": {
     "label": "Seguir con el agente",
@@ -436,11 +437,12 @@
       "show": "Mostrar vista previa",
       "reload": "Recargar",
       "open": "Abrir en otra pestaña",
-      "stop": "Dejar de compartir",
+      "stop": "Apagar",
       "badPort": "Usá un puerto entre {min} y {max}.",
-      "publicNote": "Cualquiera con este link puede abrir la app mientras la vista previa está prendida. Dejá de compartir cuando termines.",
       "frameTitle": "Vista previa del puerto {port}",
-      "emptyBody": "Levantá el dev server en una pestaña de terminal, escuchando en todas las interfaces (por ejemplo npm run dev -- --host 0.0.0.0), y mostrá su puerto acá. Prender la vista previa hace que ese puerto se pueda abrir con un link público hasta que dejes de compartirlo."
+      "emptyBody": "Levantá el dev server en una pestaña de terminal (por ejemplo npm run dev) y mostrá su puerto acá. Solo vos ves la vista previa, adentro de este workspace.",
+      "privateNote": "Solo vos podés abrir esta vista previa. Pasa por zerosoft con tu sesión y la dirección de la VM queda oculta.",
+      "notConfigured": "La vista previa privada todavía no está configurada en este servidor. Un admin tiene que agregar el dominio de la vista previa."
     },
     "chat": {
       "label": "Conversación con el agente",
@@ -547,5 +549,14 @@
     "back": "Volver al pedido",
     "start": "{n, plural, one {Arrancar # tarea} other {Arrancar # tareas}}",
     "single": "El coordinador no encontró partes que se puedan hacer por separado. Arrancalo como una sola tarea."
+  },
+  "previewProxy": {
+    "title": "Vista previa de Crew",
+    "unauthorized": "Abrí esta vista previa desde su workspace en Crew. El link dura un minuto y sirve solo para vos.",
+    "forbidden": "Esta vista previa es de un workspace que no podés ver.",
+    "off": "La vista previa está apagada. Prendela desde el workspace en Crew.",
+    "down": "Todavía no contesta nada en el puerto elegido. Levantá el dev server en una pestaña de terminal y recargá.",
+    "limited": "Demasiados pedidos. Esperá un minuto y recargá.",
+    "notConfigured": "La vista previa privada no está configurada en este servidor."
   }
 }
