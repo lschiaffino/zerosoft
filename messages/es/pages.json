@@ -4973,7 +4973,70 @@
             "label": "Ocho reglas para que el pipeline de un equipo chico diga la verdad"
           }
         ]
+      },
+      "hr": {
+        "metaTitle": "Software de recursos humanos: opciones open source y pagas",
+        "metaDescription": "Cómo elegir un software de RR. HH., con o sin nómina. Open source (OrangeHRM, Frappe HR) y pago (BambooHR, Rippling). zerosoft People: $0 en tu servidor.",
+        "title": "Cómo elegir un software de recursos humanos",
+        "intro": "En un equipo chico, RR. HH. suele vivir en una planilla, un calendario compartido y la memoria de alguien. El software sirve cuando esas tres cosas ya no alcanzan: cuando nadie sabe cuántos días le quedan a cada uno o un ingreso arranca sin cuenta ni computadora. Estas seis preguntas ayudan a elegir sin pagar por módulos que no vas a usar.",
+        "steps": [
+          {
+            "h": "Decidí si la nómina va adentro o afuera",
+            "p": "La liquidación de sueldos depende de las leyes y los impuestos de cada país, y muchas suites pagas la ofrecen solo en algunos países o como un plan aparte. Si ya tenés un estudio contable o un proveedor de nómina que funciona, buscá un software de RR. HH. sin nómina que le exporte lo que necesita: cada persona, su sueldo vigente y los cambios del mes. Si la querés adentro, pedí que te muestren una liquidación de tu país, no la de otro."
+          },
+          {
+            "h": "Empezá por el directorio",
+            "p": "Todo lo demás se apoya en la ficha de cada persona: puesto, área, manager, fecha de ingreso y los campos propios que uses. Fijate si las fichas se crean solas a partir de las cuentas del equipo o si hay que cargarlas dos veces, y si el organigrama se arma con los managers o hay que dibujarlo a mano."
+          },
+          {
+            "h": "Probá las licencias con tus reglas reales",
+            "p": "Cargá tu política de vacaciones tal como es: cuántos días, si se devengan por mes o por año, cuántos pasan al año siguiente, medio día y los feriados de los países donde trabaja tu gente. Después hacé la prueba difícil: alguien que entró a mitad de año, ¿cuántos días tiene hoy? Si el número no coincide con el de tu planilla, vas a terminar corrigiéndolo a mano."
+          },
+          {
+            "h": "Revisá quién ve qué",
+            "p": "Sueldos, documentos y evaluaciones no los ve cualquiera. Definí si los managers ven los sueldos de su equipo o solo RR. HH. y la persona, y revisá que la regla también aplique a la búsqueda, los reportes y las exportaciones. Un registro de quién miró un dato sensible te ahorra discusiones después."
+          },
+          {
+            "h": "Armá el onboarding y el offboarding como checklist",
+            "p": "Un ingreso o una salida son tareas para varias personas: la persona, su manager, IT y RR. HH., cada una con un plazo que cuenta desde la fecha de ingreso o de salida. Pedí plantillas que se reusen y que la baja corte el acceso a las herramientas el mismo día, no cuando alguien se acuerda."
+          },
+          {
+            "h": "Calculá el costo por empleado a tres años",
+            "p": "Casi todo el software de RR. HH. pago cobra por empleado por mes, así que multiplicá por la dotación que esperás tener en tres años, no por la de hoy. Uno open source no cobra licencia en tu servidor, pero alguien dedica horas al servidor, las actualizaciones y los backups. Y antes de firmar, exportá todos los datos para ver que te los podés llevar."
+          }
+        ],
+        "faqTitle": "Preguntas sobre software de recursos humanos",
+        "faq": [
+          {
+            "q": "¿Qué es un software de recursos humanos?",
+            "a": "Un software de recursos humanos (HRIS) guarda la ficha de cada persona del equipo y maneja lo que pasa alrededor: el pedido y la aprobación de vacaciones y licencias, el onboarding y el offboarding, los documentos, las evaluaciones de desempeño y los reportes de dotación y rotación. Algunos también liquidan sueldos y administran beneficios."
+          },
+          {
+            "q": "¿Hay software de recursos humanos sin nómina?",
+            "a": "Sí, y para muchos equipos chicos es lo que conviene: la nómina queda con el contador o el proveedor de liquidación, y el software maneja el resto. zerosoft People no liquida sueldos: exporta un CSV de nómina con cada persona y su sueldo vigente, listo para tu proveedor. Si más adelante querés nómina adentro, Frappe HR (open source) trae un módulo de liquidación, y varias suites pagas la ofrecen en algunos países."
+          },
+          {
+            "q": "¿Software de RR. HH. open source o pago: cuál elijo?",
+            "a": "Uno pago como BambooHR, Rippling, Personio o HiBob viene alojado, con soporte, y algunos incluyen nómina y beneficios en ciertos países; el costo crece con cada empleado. Uno open source como OrangeHRM o Frappe HR deja los datos de tu gente en tu servidor y no cobra por empleado, pero las actualizaciones y los backups corren por tu cuenta. zerosoft People es open source y $0 en tu servidor, y zerosoft Cloud tiene un plan gratis."
+          },
+          {
+            "q": "¿Qué le falta a zerosoft People frente a BambooHR?",
+            "a": "Liquidación de sueldos, beneficios, encuestas como eNPS, control horario, app móvil y firma electrónica desde People (para firmar, el PDF se manda desde Sign, otra app de la suite). Búsquedas y candidatos van a estar en Hiring, una app que todavía está por salir. Lo que sí trae: directorio y organigrama, licencias con saldos y aprobaciones, onboarding y offboarding, documentos privados, sueldos cifrados y evaluaciones."
+          }
+        ],
+        "readingTitle": "Para leer después",
+        "reading": [
+          {
+            "href": "/blog/politica-de-vacaciones-para-un-equipo-chico",
+            "label": "Política de vacaciones para un equipo chico: cuatro modelos"
+          },
+          {
+            "href": "/blog/checklist-de-offboarding-para-un-equipo-chico",
+            "label": "Checklist de offboarding para un equipo chico, con plantilla"
+          }
+        ]
       }
-    }
+    },
+    "productLink": "{title}: todas las opciones"
   }
 }
