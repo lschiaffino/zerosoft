@@ -51,6 +51,15 @@ test('copiar los IDs y los links de varios issues seleccionados', async ({ page,
       .poll(async () => (await page.evaluate(() => navigator.clipboard.readText())).split('\n').map((u) => new URL(u).pathname.split('/')[4]))
       .toEqual([ids[0], ids[2]]);
 
+    // Clic derecho sobre una fila seleccionada: Copy ID copia toda la selección, igual que ⌘.
+    if (width === 1280) {
+      await page.evaluate(() => navigator.clipboard.writeText(''));
+      await rows.nth(2).click({ button: 'right' });
+      await page.getByTestId('track-context-menu').getByRole('menuitem', { name: /^Copy ID/ }).click();
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`${ids[0]}, ${ids[2]}`);
+      await expect(page.locator('tr[data-issue-row].is-selected')).toHaveCount(2);
+    }
+
     // ⌘K con la selección: las dos acciones con su cantidad. La rama no (es de un issue).
     await page.keyboard.press('ControlOrMeta+k');
     const palette = page.locator('.cmdk');
