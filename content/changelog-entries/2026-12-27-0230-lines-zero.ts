@@ -11,9 +11,9 @@ export default {
   items: [
     {
       product: 'groups',
-      en: 'The new button next to the search archives every chat in the list with no activity in more than a day, a week or a month, or all of them, and says how many first. It keeps the line, folder and filters you picked, pinned chats stay, and Undo brings them all back. The same Get to zero Inbox has, from Superhuman.',
-      es: 'El botón nuevo al lado de la búsqueda archiva todos los chats de la lista sin actividad hace más de un día, una semana o un mes, o todos, y antes dice cuántos. Respeta la línea, la carpeta y los filtros que elegiste, los fijados quedan y Deshacer los trae de vuelta. El mismo Llegar a cero que tiene Inbox, el de Superhuman.',
-      pt: 'O botão novo ao lado da busca arquiva todas as conversas da lista sem atividade há mais de um dia, uma semana ou um mês, ou todas, e antes diz quantas. Respeita a linha, a pasta e os filtros escolhidos, as fixadas ficam e Desfazer traz todas de volta. O mesmo Zerar a caixa que o Inbox tem, o do Superhuman.',
+      en: 'When you select chats, a new button archives every chat in the list with no activity in more than a day, a week or a month, or all of them, and says how many first. It keeps the line, folder and filters you picked, pinned chats stay, and Undo brings them all back. The same Get to zero Inbox has, from Superhuman.',
+      es: 'Al elegir chats, un botón nuevo archiva todos los chats de la lista sin actividad hace más de un día, una semana o un mes, o todos, y antes dice cuántos. Respeta la línea, la carpeta y los filtros que elegiste, los fijados quedan y Deshacer los trae de vuelta. El mismo Llegar a cero que tiene Inbox, el de Superhuman.',
+      pt: 'Ao selecionar conversas, um botão novo arquiva todas as conversas da lista sem atividade há mais de um dia, uma semana ou um mês, ou todas, e antes diz quantas. Respeita a linha, a pasta e os filtros escolhidos, as fixadas ficam e Desfazer traz todas de volta. O mesmo Zerar a caixa que o Inbox tem, o do Superhuman.',
     },
   ],
 } satisfies ChangelogEntry;

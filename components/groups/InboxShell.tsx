@@ -2007,18 +2007,13 @@ export default function InboxShell({
             <ScheduledAllButton />
             {/* Los destacados de todos los chats, como "Mensajes destacados" de WhatsApp Web. */}
             <StarredAllButton endpoint="/api/groups/starred" buttonClassName="wa-icon-btn wa-filter-btn" onOpen={(it) => jumpToLoadedMessage(it.id) || openChat(it.chatId, it.id)} unstar={unstarLinesMessage} />
-            {/* Llegar a cero: en la bandeja, sus carpetas y listas, sin búsqueda (en Archivados y Eliminados no hay nada que archivar). */}
-            {!archivedView && !deletedView && !debounced && (
-              <button type="button" className="wa-icon-btn wa-filter-btn" onClick={() => setZeroOpen(true)} aria-haspopup="dialog" aria-label={tZero('button')} title={tZero('button')} data-testid="lines-zero-button">
-                <ArchiveIcon size={20} />
-              </button>
-            )}
             <button
               type="button"
               className={`wa-icon-btn wa-filter-btn${selectMode ? ' is-on' : ''}`}
               aria-pressed={selectMode}
               aria-label={t('wa.selectChats')}
               title={t('wa.selectChats')}
+              data-testid="lines-select-mode"
               onClick={() => {
                 setSelectMode((v) => !v);
                 setSelected(new Set());
@@ -2045,6 +2040,16 @@ export default function InboxShell({
             </div>
             {/* En No leídos: "Marcar todo como leído", como el menú de la lista de WhatsApp Web. */}
             {filters.unread === 'yes' && !archivedView && !deletedView && rows.some((r) => r.unread > 0 || r.markedUnread) && <MarkAllReadBar onRun={markAllRead} />}
+            {/* Llegar a cero: al elegir chats (sin ninguno marcado todavía), en la bandeja, sus carpetas y listas, sin búsqueda.
+                Va en su propia fila para no achicar el buscador; en Archivados y Eliminados no hay nada que archivar. */}
+            {selectMode && visibleSelected.length === 0 && !archivedView && !deletedView && !debounced && (
+              <div className="wa-allread" data-testid="lines-zero-bar">
+                <button type="button" className="btn btn-ghost btn-sm wa-allread-btn" onClick={() => setZeroOpen(true)} aria-haspopup="dialog" data-testid="lines-zero-button">
+                  <ArchiveIcon size={16} />
+                  <span>{tZero('button')}</span>
+                </button>
+              </div>
+            )}
           </div>
           {visibleSelected.length > 0 && (
             <div className="gr-bulkbar" role="toolbar" aria-label={t('bulkInbox.label')}>

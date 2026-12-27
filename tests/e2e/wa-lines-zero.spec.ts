@@ -3,8 +3,8 @@ import { expect, test, type Browser, type BrowserContext, type Page, type TestIn
 import { e2eDb } from './helpers/db';
 
 /**
- * Llegar a cero en Lines (components/groups/wa/LinesZeroDialog.tsx), como el de Inbox: el botón al lado de la búsqueda
- * cuenta los chats de la lista más viejos que el corte (los fijados quedan), los archiva de una vez y el aviso trae
+ * Llegar a cero en Lines (components/groups/wa/LinesZeroDialog.tsx), como el de Inbox: el botón aparece al elegir chats (en su
+ * propia fila, sin achicar el buscador), cuenta los chats de la lista más viejos que el corte (los fijados quedan), los archiva de una vez y el aviso trae
  * Deshacer. Esc y un clic afuera cierran sin archivar. En los cinco aspectos, claro y oscuro, a 1280 y a 390, sin scroll
  * de costado. Una persona nueva con los datos de ejemplo (su propio workspace). Por testid y por la base.
  */
@@ -68,7 +68,12 @@ test('Lines: llegar a cero archiva lo viejo de la lista, deja los fijados, desha
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
     const button = page.getByTestId('lines-zero-button');
-    await expect(button).toBeVisible({ timeout: 60_000 });
+    const selectMode = page.getByTestId('lines-select-mode');
+    // Sin elegir chats no está (el buscador entra entero); al elegir, aparece en su fila.
+    await expect(selectMode).toBeVisible({ timeout: 60_000 });
+    await expect(button).toHaveCount(0);
+    await selectMode.click();
+    await expect(button).toBeVisible();
     const dialog = page.getByTestId('lines-zero-dialog');
     const count = page.getByTestId('lines-zero-count');
 
@@ -82,6 +87,8 @@ test('Lines: llegar a cero archiva lo viejo de la lista, deja los fijados, desha
     expect(await archivedAt(oldChat)).toBeNull();
 
     // Con "todos" entran más (el resto de la bandeja), con "más de un mes" ninguno; el fijado nunca.
+    // (Si el Esc también dejó de elegir chats, se vuelve a elegir.)
+    if ((await selectMode.getAttribute('aria-pressed')) !== 'true') await selectMode.click();
     await button.click();
     await expect(count).toHaveAttribute('data-n', '1', { timeout: 30_000 });
     await page.getByTestId('lines-zero-age-month').check();
@@ -115,6 +122,7 @@ test('Lines: llegar a cero archiva lo viejo de la lista, deja los fijados, desha
             await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
             await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
             await expect(page.locator('html')).toHaveAttribute('data-look', look);
+            await selectMode.click();
             await expect(button).toBeInViewport({ ratio: 1, timeout: 60_000 });
             expect(await noSideScroll(page)).toBeLessThanOrEqual(1);
             await button.click();
