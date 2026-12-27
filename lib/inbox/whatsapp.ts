@@ -343,7 +343,7 @@ async function ingestMessage(account: AccountRow, e: MessageEvent, history: bool
   if (added) pokeLive('inbox', account.owner_id);
   // Un mensaje nuevo de otro (no el historial): el aviso push, si la persona lo prendió (lib/inbox/push.ts).
   if (added && !e.fromMe && !history && !e.history) {
-    const msg = { threadId: thread.id, sentAt: e.timestamp ?? new Date().toISOString(), body, kind, sender: e.senderName || senderPhone };
+    const msg = { threadId: thread.id, sentAt: e.timestamp ?? new Date().toISOString(), body, kind, sender: e.senderName || senderPhone, messageId: savedId };
     await afterResponse(() => import('./push').then((p) => p.notifyInboxMessage(account.owner_id, msg)));
     // Etiquetas por IA (lib/inbox/ai-labels.ts): a la cola, si la persona tiene alguna; el cron la vacía.
     await import('./ai-labels')

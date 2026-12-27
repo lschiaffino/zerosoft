@@ -734,7 +734,7 @@ const parity: ProductParity = {
       id: 'cmdk-actions',
       area: 'ux',
       label: { en: 'Actions in Cmd+K', es: 'Acciones en Cmd+K', pt: 'Ações no Cmd+K' },
-      detail: { en: 'On the open issue, hovered row or selection: change status, priority, assignee, labels, estimate, due date, cycle, milestone, set or remove parent, create sub-issue, copy ID, URL and branch, open and delete', es: 'Sobre el issue abierto, la fila bajo el mouse o la selección: cambiar estado, prioridad, asignado, labels, estimación, vencimiento, cycle, milestone, elegir o quitar padre, crear sub-issue, copiar ID, URL y rama, abrir y borrar', pt: 'No issue aberto, na linha sob o mouse ou na seleção: mudar status, prioridade, responsável, labels, estimativa, prazo, cycle, milestone, escolher ou remover pai, criar sub-issue, copiar ID, URL e branch, abrir e excluir' },
+      detail: { en: 'On the open issue, hovered row or selection: change status, priority, assignee, labels, estimate, due date, cycle, milestone, set or remove parent, create sub-issue, copy ID, URL and branch, open and delete. On a team page or one of its issues, Recently deleted in that team', es: 'Sobre el issue abierto, la fila bajo el mouse o la selección: cambiar estado, prioridad, asignado, labels, estimación, vencimiento, cycle, milestone, elegir o quitar padre, crear sub-issue, copiar ID, URL y rama, abrir y borrar. En la página de un team o de uno de sus issues, Borrados hace poco de ese team', pt: 'No issue aberto, na linha sob o mouse ou na seleção: mudar status, prioridade, responsável, labels, estimativa, prazo, cycle, milestone, escolher ou remover pai, criar sub-issue, copiar ID, URL e branch, abrir e excluir. Na página de um team ou de um dos seus issues, Excluídos recentemente desse team' },
       status: 'have',
       competitorHas: true,
     },
@@ -900,6 +900,18 @@ const parity: ProductParity = {
       label: { en: 'Due soon and overdue notifications', es: 'Avisos de por vencer y vencido', pt: 'Avisos de para vencer e vencido' },
       detail: { en: 'Whoever is assigned an open issue with a due date gets an Inbox notice the day before (or on the day, if the date was set late) and another the day after if it is still open, in their own time zone; it follows their email and Slack preferences', es: 'Quien tiene asignado un issue abierto con fecha de vencimiento recibe un aviso en el Inbox el día anterior (o el mismo día, si la fecha se puso tarde) y otro al día siguiente si sigue abierto, en su zona horaria; sigue sus preferencias de email y Slack', pt: 'Quem é responsável por um issue aberto com data de vencimento recebe um aviso na Inbox no dia anterior (ou no mesmo dia, se a data foi definida tarde) e outro no dia seguinte se ainda estiver aberto, no seu fuso horário; segue suas preferências de email e Slack' },
       status: 'have',
+      competitorHas: true,
+    },
+    {
+      id: 'unblocked-notices',
+      area: 'collaboration',
+      label: { en: 'Notification when an issue is no longer blocked', es: 'Aviso cuando un issue ya no está bloqueado', pt: 'Aviso quando um issue não está mais bloqueado' },
+      detail: {
+        en: 'When an issue that blocked others is completed or canceled, the subscribers of each issue left with no open blocker get an Inbox notice in Priority that names what was closed (not when the blocker is in a private team they cannot see); email, push and Slack follow their status changes preference. No notice yet when an issue is marked as blocked or blocking, or when the relation is removed, which Linear also sends',
+        es: 'Cuando un issue que bloqueaba a otros se termina o se cancela, los suscriptos de cada issue que quedó sin bloqueos abiertos reciben un aviso en Priority del Inbox que nombra lo que se cerró (no si el bloqueante es de un team privado que no ven); el email, el push y Slack siguen su preferencia de cambios de estado. Todavía sin aviso cuando un issue se marca como bloqueado o bloqueante, ni cuando se quita la relación, que Linear también manda',
+        pt: 'Quando um issue que bloqueava outros é concluído ou cancelado, os seguidores de cada issue que ficou sem bloqueios abertos recebem um aviso em Priority do Inbox que diz o que foi fechado (não se o bloqueador é de um team privado que não veem); e-mail, push e Slack seguem a preferência de mudanças de status. Ainda sem aviso quando um issue é marcado como bloqueado ou bloqueador, nem quando a relação é removida, que o Linear também envia',
+      },
+      status: 'partial',
       competitorHas: true,
     },
     {
