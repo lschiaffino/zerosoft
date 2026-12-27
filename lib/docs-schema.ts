@@ -417,6 +417,8 @@ export const docPageUpdateSchema = z.object({
   cover_url: shortText.nullish(),
   content: z.array(docsBlockSchema).optional(),
   parent_id: id.nullish(),
+  /** Con parent_id: el bloque de la página nueva después del cual va la fila de la subpágina ('' = arriba). */
+  subpage_after: z.string().max(64).regex(/^[A-Za-z0-9_-]*$/).optional(),
   is_public: z.boolean().optional(),
   published: z.boolean().optional(),
   archived: z.boolean().optional(),
