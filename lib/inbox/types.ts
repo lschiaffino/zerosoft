@@ -3,6 +3,7 @@
  */
 
 import type { QuoteKind } from '../wa-quote';
+import type { LastReactionDto } from '../wa-reaction-preview';
 import type { WaEventInfo } from '../wa-event';
 import type { PublicUnsub, UnsubMethod } from './unsubscribe-header';
 
@@ -126,6 +127,8 @@ export interface ThreadDto {
   lastSender: string;
   /** Tipo de media del último mensaje (image, video, audio, voice, document, sticker, location, contact, poll). */
   lastKind: string;
+  /** Lo último del chat es una reacción: la fila la muestra en lugar del último mensaje, como WhatsApp (y Lines). */
+  lastReaction?: LastReactionDto;
   /** Tildes del último mensaje propio (sent, delivered, read, failed). */
   lastStatus: string;
   /**
