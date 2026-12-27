@@ -120,6 +120,10 @@
   --c-crew-ink: #38d9a9;
   --c-crew: #38d9a9;
   --c-crew-on: #111111;
+  /* Relay: el frambuesa base pierde contraste sobre el fondo oscuro. */
+  --c-relay-ink: #f783ac;
+  --c-relay: #f783ac;
+  --c-relay-on: #111111;
   --c-sign-ink: #ffb3b3;
   --c-sign: #ffb3b3;
   --c-sign-on: #111111;
@@ -269,6 +273,10 @@
   --c-crew-ink: #38d9a9;
   --c-crew: #38d9a9;
   --c-crew-on: #111111;
+  /* Relay: el frambuesa base pierde contraste sobre el fondo oscuro. */
+  --c-relay-ink: #f783ac;
+  --c-relay: #f783ac;
+  --c-relay-on: #111111;
   --c-sign-ink: #ffb3b3;
   --c-sign: #ffb3b3;
   --c-sign-on: #111111;
@@ -321,6 +329,7 @@
   :root:not([data-theme='light']) .card-fleet { --on-accent: #111111; }
   :root:not([data-theme='light']) .card-time { --on-accent: #111111; }
   :root:not([data-theme='light']) .card-crew { --on-accent: #111111; }
+  :root:not([data-theme='light']) .card-relay { --on-accent: #111111; }
   :root:not([data-theme='light']) .card-sign { --on-accent: #111111; }
 }
 :root[data-theme='dark'] .card-talk { --on-accent: #111111; }
@@ -333,4 +342,5 @@
 :root[data-theme='dark'] .card-fleet { --on-accent: #111111; }
 :root[data-theme='dark'] .card-time { --on-accent: #111111; }
 :root[data-theme='dark'] .card-crew { --on-accent: #111111; }
+:root[data-theme='dark'] .card-relay { --on-accent: #111111; }
 :root[data-theme='dark'] .card-sign { --on-accent: #111111; }

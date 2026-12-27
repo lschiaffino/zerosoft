@@ -175,6 +175,7 @@ function useGroupOrder() {
         'calls',
         'fleet',
         'crew',
+        'relay',
         'timeProjects',
         'links',
         'docs',
