@@ -63,6 +63,8 @@ interface RichEditorProps {
   /** ⌘↵ fuera de una tarea (en una tarea, ⌘↵ la tilda, como en Linear). */
   onSubmit?: () => void;
   onEscape?: () => void;
+  /** Backspace con el editor vacío (un solo párrafo sin texto): la descripción del issue vuelve al título, como Linear. */
+  onBackspaceEmpty?: () => void;
   onFocus?: () => void;
   /** El foco salió del editor entero (no a su menú o barra). */
   onBlur?: () => void;
@@ -175,6 +177,7 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     onUpload,
     onSubmit,
     onEscape,
+    onBackspaceEmpty,
     onFocus,
     onBlur,
     autoFocus,
@@ -1140,6 +1143,16 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
         onEscape();
       } else rootRef.current?.blur();
       return;
+    }
+    if (e.key === 'Backspace' && onBackspaceEmpty && !mod && !e.altKey && !e.shiftKey) {
+      const root = rootRef.current;
+      // Vacío de verdad: nada o un solo párrafo sin texto (una lista, cita o título vacíos se deshacen como siempre).
+      const kids = root ? Array.from(root.children) : [];
+      if (root && emptyBlock(root) && (kids.length === 0 || (kids.length === 1 && kids[0].tagName === 'P'))) {
+        e.preventDefault();
+        onBackspaceEmpty();
+        return;
+      }
     }
     if (e.key === 'Enter' && mod) {
       e.preventDefault();
