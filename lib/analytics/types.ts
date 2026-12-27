@@ -305,6 +305,17 @@ export const pathsQuerySchema = z.object({
   groups: z.array(z.string().trim().min(1).max(500)).max(20).optional(),
   /** Solo la gente de un paso de un embudo, y lo que hizo en relación a ese paso. */
   funnel: z.object({ query: funnelQuerySchema, step: z.number().int().min(0).max(9), mode: z.enum(FUNNEL_PATH_MODES) }).nullable().optional(),
+  /**
+   * Pedir quiénes hicieron un paso (en el paso `step`, desde 0, estaban en `from`
+   * y, si hay `to`, siguieron a `to`) o un camino entero (`path`). No se guarda.
+   */
+  drill: z
+    .union([
+      z.object({ step: z.number().int().min(0).max(5), from: z.string().max(500), to: z.string().max(500).nullable().optional() }),
+      z.object({ path: z.array(z.string().max(500)).min(1).max(6) }),
+    ])
+    .nullable()
+    .optional(),
 });
 export type PathsQuery = z.infer<typeof pathsQuerySchema>;
 
@@ -459,6 +470,8 @@ export interface PathsResult {
   topPaths: Array<{ path: string[]; count: number }>;
   sessions: number;
   truncated: boolean;
+  /** Quiénes hicieron el paso pedido con `drill` (hasta 200, los de más sesiones primero). No se manda a links públicos. */
+  drillPersons?: string[];
 }
 
 export interface SqlResult {
