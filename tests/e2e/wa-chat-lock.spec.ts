@@ -99,7 +99,8 @@ async function rowAction(page: Page, row: ReturnType<Page['locator']>, key: stri
 }
 
 async function enterPin(page: Page, pin: string) {
-  const dialog = page.getByTestId('chat-lock-pin-dialog');
+  // Con un chat bloqueado abierto hay dos modales del PIN en la página (el de la lista y el del candado): el abierto.
+  const dialog = page.getByTestId('chat-lock-pin-dialog').filter({ visible: true });
   await expect(dialog).toBeVisible();
   await dialog.getByTestId('chat-lock-pin').fill(pin);
   await dialog.getByTestId('chat-lock-submit').click();
