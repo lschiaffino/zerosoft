@@ -21,6 +21,7 @@ import { assertUniqueCustom, CrmUniqueValueError, findByUniqueValue, type Unique
 import { UNIQUE_FIELD_TYPES } from './crm-custom-fields';
 import { setParentCompany } from './crm-assoc';
 import { getCrmSettings } from './crm-currency';
+import { COMMA_DECIMAL_CURRENCIES } from './books-money';
 import { DEAL_TYPES, type DealType } from './crm-constants';
 import {
   createCompany,
@@ -132,10 +133,10 @@ function rowTimeZone(raw: string | undefined, rowNo: number, errors: string[]): 
 }
 
 /** Facturación anual de una fila: un número no negativo; otra cosa queda afuera con un aviso. */
-function rowAnnualRevenue(raw: string | number | null | undefined, rowNo: number, errors: string[]): number | undefined {
+function rowAnnualRevenue(raw: string | number | null | undefined, rowNo: number, errors: string[], currency?: string): number | undefined {
   if (raw === null || raw === undefined || String(raw).trim() === '') return undefined;
   // "1.234.567,50", "$1,200,000", "USD 2 000 000": el mismo lector que los montos de deals.
-  const n = cleanAnnualRevenue(parseAmount(typeof raw === 'number' ? raw : String(raw)));
+  const n = cleanAnnualRevenue(parseAmount(typeof raw === 'number' ? raw : String(raw), currency));
   if (n !== null) return n;
   errors.push(`Row ${rowNo}: annual revenue "${String(raw).slice(0, 60)}" is not a number, left out`);
   return undefined;
@@ -465,12 +466,20 @@ export function normalizeImportValue(field: string, value: string): string {
   return value;
 }
 
-/** "1,234.50", "1.234,50", "$1,234", "USD 1 234" → número (null si no es un monto). */
-export function parseAmount(raw: string | number | undefined): number | null {
+/**
+ * "1,234.50", "1.234,50", "$1,234", "USD 1 234" → número (null si no es un monto).
+ * Con `currency` de las que se escriben con punto de miles (ARS, BRL, EUR…),
+ * "1.500" es mil quinientos, como lo escribe la gente en esos países; con otra
+ * moneda, o sin moneda, sigue siendo 1,5.
+ */
+export function parseAmount(raw: string | number | undefined, currency?: string): number | null {
   if (raw === undefined || raw === null || raw === '') return null;
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
   let s = raw.replace(/[^\d.,-]/g, '');
   if (!/\d/.test(s)) return null;
+  if (currency && COMMA_DECIMAL_CURRENCIES.has(currency.toUpperCase()) && /^-?[1-9]\d{0,2}\.\d{3}$/.test(s)) {
+    s = s.replace('.', '');
+  }
   const lastComma = s.lastIndexOf(',');
   const lastDot = s.lastIndexOf('.');
   if (lastComma >= 0 && lastDot >= 0) {
@@ -604,6 +613,8 @@ export function coerceCustom(
   raw: Record<string, string> | undefined,
   rowNo: number,
   warnings: string[],
+  /** Moneda base del workspace: decide cómo se leen "1.500" en los campos de moneda. */
+  currency?: string,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (!raw) return out;
@@ -640,7 +651,7 @@ export function coerceCustom(
         break;
       }
       case 'currency': {
-        const n = parseAmount(v);
+        const n = parseAmount(v, currency);
         if (n === null) bad();
         else out[name] = n;
         break;
@@ -815,6 +826,7 @@ export async function importContacts(
   const defs = await listCustomFields(userId, 'contacts');
   const matchDef = matchDefOf(defs, opts.matchField);
   const optionSets = await listOptionSets(userId);
+  const { baseCurrency } = await getCrmSettings(userId);
   const unowned: string[] = [];
   await ensureMigrated();
   const tx = await getClient().transaction();
@@ -856,7 +868,7 @@ export async function importContacts(
         continue;
       }
       const ownerId = resolveOwner(people, ownerEmail, rowNo, result.errors);
-      const customVals = coerceCustom(defs, rawCustom, rowNo, result.errors);
+      const customVals = coerceCustom(defs, rawCustom, rowNo, result.errors, baseCurrency);
       row.lifecycleStage = rowOption(optionSets, 'lifecycle', row.lifecycleStage, rowNo, result.errors);
       row.leadStatus = rowOption(optionSets, 'leadStatus', row.leadStatus, rowNo, result.errors);
       row.source = rowSource(optionSets, row.source, rowNo, result.errors);
@@ -947,6 +959,7 @@ export async function importCompanies(
   const defs = await listCustomFields(userId, 'companies');
   const matchDef = matchDefOf(defs, opts.matchField);
   const optionSets = await listOptionSets(userId);
+  const { baseCurrency } = await getCrmSettings(userId);
   const parents: Array<{ id: string; rowNo: number; name?: string; domain?: string }> = [];
   await ensureMigrated();
   const tx = await getClient().transaction();
@@ -989,11 +1002,11 @@ export async function importCompanies(
         continue;
       }
       const ownerId = resolveOwner(people, ownerEmail, rowNo, result.errors);
-      const customVals = coerceCustom(defs, rawCustom, rowNo, result.errors);
+      const customVals = coerceCustom(defs, rawCustom, rowNo, result.errors, baseCurrency);
       row.lifecycleStage = rowOption(optionSets, 'lifecycle', row.lifecycleStage, rowNo, result.errors);
       const { annualRevenue: rawRevenue, companyType: rawType, timeZone: rawTz, ...rest } = row;
       const extras: CompanyInput = {
-        annualRevenue: rowAnnualRevenue(rawRevenue, rowNo, result.errors),
+        annualRevenue: rowAnnualRevenue(rawRevenue, rowNo, result.errors, baseCurrency),
         companyType: rowCompanyType(rawType, rowNo, result.errors),
         timeZone: rowTimeZone(rawTz, rowNo, result.errors),
       };
@@ -1113,20 +1126,20 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
         else result.errors.push(`Row ${rowNo}: stage "${raw.stage}" not found, used "${stage.name}"`);
       }
 
-      const amount = parseAmount(raw.amount);
-      if (raw.amount !== undefined && raw.amount !== '' && amount === null) {
-        result.errors.push(`Row ${rowNo}: invalid amount "${raw.amount}", skipped`);
-      }
       const currency = /^[A-Za-z]{3}$/.test((raw.currency ?? '').trim())
         ? raw.currency!.trim().toUpperCase()
         : undefined;
+      const amount = parseAmount(raw.amount, currency ?? baseCurrency);
+      if (raw.amount !== undefined && raw.amount !== '' && amount === null) {
+        result.errors.push(`Row ${rowNo}: invalid amount "${raw.amount}", skipped`);
+      }
       const closeDate = parseImportDate(raw.closeDate);
       if (raw.closeDate && !closeDate) result.errors.push(`Row ${rowNo}: invalid close date "${raw.closeDate}", skipped`);
       const priority = rowPriority(optionSets, raw.priority, rowNo, result.errors);
       const source = rowSource(optionSets, raw.source, rowNo, result.errors);
       const dealType = rowDealType(optionSets, raw.dealType, rowNo, result.errors);
       const ownerId = resolveOwner(people, raw.ownerEmail, rowNo, result.errors);
-      const customVals = coerceCustom(defs, raw.custom, rowNo, result.errors);
+      const customVals = coerceCustom(defs, raw.custom, rowNo, result.errors, baseCurrency);
 
       const dealScope = inScope('crm_deals', opts.linkScope);
       const existing = byId
@@ -1293,6 +1306,7 @@ export async function importTickets(userId: string, rows: MappedTicketRow[], mod
   const db = getDb();
   const people = await workspacePeople(userId, db);
   const defs = await listCustomFields(userId, 'tickets');
+  const { baseCurrency } = await getCrmSettings(userId, db);
   const pipelines = await ensureTicketPipelines(userId, {}, db);
   const ticketScope = ownerScopeSql('crm_tickets', opts.linkScope);
   const inTickets = ticketScope.sql ? { sql: ` AND ${ticketScope.sql}`, args: ticketScope.args } : { sql: '', args: [] as string[] };
@@ -1346,7 +1360,7 @@ export async function importTickets(userId: string, rows: MappedTicketRow[], mod
         if (!source) result.errors.push(`Row ${rowNo}: source "${raw.source}" not found, skipped`);
       }
       const ownerId = resolveOwner(people, raw.ownerEmail, rowNo, result.errors);
-      const customVals = coerceCustom(defs, raw.custom, rowNo, result.errors);
+      const customVals = coerceCustom(defs, raw.custom, rowNo, result.errors, baseCurrency);
 
       // Empresa (se crea si falta) y contacto por email (se crea si falta), solo entre los que la persona ve.
       const company =
