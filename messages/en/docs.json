@@ -419,6 +419,15 @@
       "default": "Default",
       "serif": "Serif",
       "mono": "Mono"
+    },
+    "find": {
+      "label": "Find in page",
+      "placeholder": "Find in page",
+      "count": "{current}/{total}",
+      "none": "No results",
+      "previous": "Previous match",
+      "next": "Next match",
+      "close": "Close"
     }
   },
   "database": {

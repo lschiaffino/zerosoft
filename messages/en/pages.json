@@ -1,16 +1,16 @@
 {
   "products": {
     "meta": {
-      "title": "21 open-source business apps: CRM, docs, links and more",
-      "description": "Twenty-one open-source apps, from CRM and short links to docs, e-signatures and forms. On your own server or on zerosoft Cloud with a free plan."
+      "title": "22 open-source business apps: CRM, docs, links and more",
+      "description": "Twenty-two open-source apps, from CRM and short links to docs, e-signatures and forms. On your own server or on zerosoft Cloud with a free plan."
     },
     "hero": {
-      "title1": "Twenty-one apps.",
+      "title1": "Twenty-two apps.",
       "title2": "One workspace.",
       "sub": "For your company: CRM, support, AI agents, automations, robots, projects and links. For you: docs, notes, scheduling and a whiteboard. The core of each one is open source and runs on your server for $0."
     },
     "cta": {
-      "title1": "Try all twenty-one apps.",
+      "title1": "Try all twenty-two apps.",
       "title2": "With one account.",
       "sub": "Sign in with Google, create a workspace and start on the free plan. If you later prefer your own server, the code is on GitHub.",
       "button": "Open the app"
@@ -2632,6 +2632,86 @@
         "button": "Open Crew"
       }
     },
+    "relay": {
+      "meta": {
+        "title": "Relay: an open source messaging API for WhatsApp, an alternative to Twilio",
+        "description": "Send WhatsApp messages from your code with one HTTP request. Signed webhooks with retries, a playground and a message log, on the numbers you already use in Lines."
+      },
+      "hero": {
+        "sub": "Connect a WhatsApp number, create an API key and send your first message with one request. Incoming messages reach your server through signed webhooks, and you can read every delivery in a log."
+      },
+      "featuresTitle": "A messaging API for WhatsApp.",
+      "featuresTitleDim": "On the numbers you already have.",
+      "f1": {
+        "t": "One request to send",
+        "d": "POST the id of your number, the recipient's phone and the text. The answer brings the message and its status."
+      },
+      "f2": {
+        "t": "Your own numbers",
+        "d": "Relay sends from the WhatsApp numbers connected in Lines, by QR or with the Meta Cloud API. The same number keeps working in the team inbox."
+      },
+      "f3": {
+        "t": "Signed webhooks",
+        "d": "Messages that come in and go out, new chats, group members and poll votes reach your URL with an HMAC-SHA256 signature. A failed delivery is retried five times."
+      },
+      "f4": {
+        "t": "Delivery log",
+        "d": "Each delivery to your server with its status, attempts and response code. Send a test event or resend any delivery."
+      },
+      "f5": {
+        "t": "Playground",
+        "d": "Send a message from the browser and see the exact request, the response and the equivalent curl."
+      },
+      "f6": {
+        "t": "Keys with the reach of a person",
+        "d": "An API key acts as the person who created it: it sends only from the numbers that person can see, and you can revoke it at any time."
+      },
+      "steps": {
+        "s1": {
+          "t": "Connect a number",
+          "d": "In Lines, by scanning a QR or with your Meta Cloud API credentials."
+        },
+        "s2": {
+          "t": "Create an API key",
+          "d": "With access to Lines. The key is shown once."
+        },
+        "s3": {
+          "t": "Send",
+          "d": "Copy the curl, Node or Python example and run it."
+        }
+      },
+      "compare": {
+        "rival": "Twilio"
+      },
+      "faq": {
+        "f1": {
+          "q": "Which channels does it send on?",
+          "a": "Only WhatsApp for now. There is no SMS, voice or email. Twilio covers those channels and more."
+        },
+        "f2": {
+          "q": "Do I need a WhatsApp Business API account?",
+          "a": "No. You can connect a number by scanning a QR, as in WhatsApp Web, or use your Meta Cloud API credentials if you have them."
+        },
+        "f3": {
+          "q": "How do I know if a message was delivered?",
+          "a": "The message log shows each message as sent, delivered, read or failed. Status changes are not sent to your webhook yet."
+        },
+        "f4": {
+          "q": "What are the limits?",
+          "a": "100 API requests per minute per key and 40 messages per minute per number."
+        },
+        "f5": {
+          "q": "What is missing compared to Twilio?",
+          "a": "SMS, voice, email, buying phone numbers, official SDKs, subaccounts and usage reports, among other things. The parity table above has the full list."
+        }
+      },
+      "cta": {
+        "title1": "Send a WhatsApp.",
+        "title2": "From your code.",
+        "sub": "Open Relay, copy the example and run it.",
+        "button": "Open Relay"
+      }
+    },
     "analytics": {
       "meta": {
         "title": "Analytics: open-source questions and dashboards over your data",
@@ -2732,7 +2812,7 @@
     "apiDocs": "API docs",
     "howTitle": "How it works.",
     "suiteTitle": "One workspace.",
-    "suiteTitleDim": "Twenty-one apps, same login.",
+    "suiteTitleDim": "Twenty-two apps, same login.",
     "shotTitle": "{name}, inside.",
     "crumbs": "Breadcrumb",
     "navLabel": "{name} sections",
@@ -2833,7 +2913,8 @@
       "calls": "fig. 0 · two voices, transcribed line by line",
       "fleet": "fig. 0 · agent cards that move from working to done",
       "time": "fig. 0 · a week of hours, day by day",
-      "crew": "fig. 0 · agents working side by side, each on its own branch"
+      "crew": "fig. 0 · agents working side by side, each on its own branch",
+      "relay": "fig. 0 · a message going out and its receipt coming back"
     },
     "heroFigHint": "drag to rotate",
     "desktop": {
@@ -3466,6 +3547,12 @@
       "term2": "The loop comes from the callback URL. Fixing it.",
       "term3": "$ npm test -- auth",
       "pr": "Open pull request"
+    },
+    "relay": {
+      "body": "Your order is on its way",
+      "delivered": "Delivered",
+      "retrying": "Retrying",
+      "send": "Send message"
     }
   },
   "status": {
@@ -4080,6 +4167,8 @@
     "groupsMessagesListDesc": "Messages and internal notes of a chat, oldest first.",
     "groupsMessagesSendTitle": "Send a message",
     "groupsMessagesSendDesc": "Sends a WhatsApp message to the chat or group, or saves an internal note with note: true.",
+    "groupsMessagesDirectTitle": "Send a message to a phone",
+    "groupsMessagesDirectDesc": "Sends a WhatsApp text from one of your numbers to a phone, without looking up the chat first. The 1:1 chat is opened, or created if it did not exist.",
     "groupsHubspotSendTitle": "Send WhatsApp from a HubSpot workflow",
     "groupsHubspotSendDesc": "For the \"Send a webhook\" action of a HubSpot workflow. Sends text to the chats and groups linked to the HubSpot record (companyId, dealId, contactId, or HubSpot's standard body with objectId and properties), or to the 1:1 chat with the contact's phone. Text and options can also go in the URL (?text=&to=&line=). '{{property}}' is filled in with the record's properties. A retried webhook does not send twice.",
     "paramGroupsHubspotText": "Message, with '{{property}}' placeholders (body or ?text=)",
@@ -4093,6 +4182,8 @@
     "paramGroupsKind": "group or dm",
     "paramGroupsAfter": "Only messages after this ISO date",
     "paramGroupsBody": "Message text (up to 4096 characters)",
+    "paramGroupsFrom": "Id of the number that sends (from the list of numbers)",
+    "paramGroupsTo": "Recipient's phone with country code, 8 to 15 digits",
     "paramGroupsNote": "Save as an internal note instead of sending",
     "paramGroupsStatus": "active (default), all, open, in_progress, resolved or closed",
     "paramGroupsChatId": "Chat or group id",
@@ -4882,7 +4973,70 @@
             "label": "Pipeline hygiene for small teams: eight rules for an accurate CRM"
           }
         ]
+      },
+      "hr": {
+        "metaTitle": "HR software: open-source and paid options, and how to choose",
+        "metaDescription": "How to choose HR software, with or without payroll. Open source (OrangeHRM, Frappe HR) and paid (BambooHR, Rippling). zerosoft People: $0 on your own server.",
+        "title": "How to choose HR software",
+        "intro": "On a small team, HR usually lives in a spreadsheet, a shared calendar and someone's memory. Software earns its place when those three stop being enough: when nobody knows how many days off each person has left, or a new hire starts without an account or a laptop. These six questions help you choose without paying for modules you will not use.",
+        "steps": [
+          {
+            "h": "Decide whether payroll goes inside or outside",
+            "p": "Payroll depends on each country's labor and tax rules, and many paid suites offer it only in some countries or as a separate plan. If you already have an accountant or a payroll provider that works, look for HR software without payroll that exports what they need: each person, their current salary and the month's changes. If you want payroll inside, ask to see a payroll run for your country, not someone else's."
+          },
+          {
+            "h": "Start with the directory",
+            "p": "Everything else rests on each person's profile: job title, department, manager, start date and any custom fields you use. Check whether profiles are created from your team's accounts or have to be entered twice, and whether the org chart builds itself from managers or has to be drawn by hand."
+          },
+          {
+            "h": "Test time off with your real rules",
+            "p": "Set up your leave policy exactly as it is: how many days, whether they accrue monthly or yearly, how many carry over, half days and the public holidays of the countries your people work in. Then run the hard test: someone who joined mid-year, how many days do they have today? If the number does not match your spreadsheet, you will end up fixing it by hand."
+          },
+          {
+            "h": "Check who sees what",
+            "p": "Salaries, documents and reviews are not for everyone. Decide whether managers see their team's salaries or only HR and the person do, and check that the rule also applies to search, reports and exports. A log of who viewed sensitive data saves arguments later."
+          },
+          {
+            "h": "Run onboarding and offboarding as checklists",
+            "p": "A new hire or a departure means tasks for several people: the person, their manager, IT and HR, each with a deadline counted from the start or end date. Ask for reusable templates, and make sure offboarding cuts access to your tools on the same day, not whenever someone remembers."
+          },
+          {
+            "h": "Work out the per-employee cost over three years",
+            "p": "Most paid HR software charges per employee per month, so multiply by the headcount you expect in three years, not today's. Open-source HR software has no license fee on your own server, but someone spends hours on the server, updates and backups. And before you sign, export all the data to make sure you can take it with you."
+          }
+        ],
+        "faqTitle": "Questions about HR software",
+        "faq": [
+          {
+            "q": "What is HR software?",
+            "a": "HR software (an HRIS) keeps a profile for each person on the team and handles what happens around it: requesting and approving time off, onboarding and offboarding, documents, performance reviews and headcount and turnover reports. Some also run payroll and manage benefits."
+          },
+          {
+            "q": "Is there HR software without payroll?",
+            "a": "Yes, and for many small teams it is the better fit: payroll stays with the accountant or payroll provider, and the software handles the rest. zerosoft People does not run payroll: it exports a payroll CSV with each person and their current salary, ready for your provider. If you want payroll inside later, Frappe HR (open source) has a payroll module, and several paid suites offer it in some countries."
+          },
+          {
+            "q": "Open-source or paid HR software: which should I choose?",
+            "a": "A paid one like BambooHR, Rippling, Personio or HiBob is hosted, comes with support, and some include payroll and benefits in certain countries; the cost grows with every employee. An open-source one like OrangeHRM or Frappe HR keeps your people's data on your server and does not charge per employee, but updates and backups are on you. zerosoft People is open source and $0 on your own server, and zerosoft Cloud has a free plan."
+          },
+          {
+            "q": "What does zerosoft People lack compared to BambooHR?",
+            "a": "Payroll, benefits, surveys like eNPS, time tracking, a mobile app and e-signatures from People (to get a signature, send the PDF from Sign, a separate app in the suite). Job openings and candidates will live in Hiring, an app that is still coming soon. What it does have: directory and org chart, time off with balances and approvals, onboarding and offboarding, private documents, encrypted salaries and reviews."
+          }
+        ],
+        "readingTitle": "Further reading",
+        "reading": [
+          {
+            "href": "/blog/politica-de-vacaciones-para-un-equipo-chico",
+            "label": "A time off policy for a small team: four models"
+          },
+          {
+            "href": "/blog/checklist-de-offboarding-para-un-equipo-chico",
+            "label": "An offboarding checklist for a small team, with a template"
+          }
+        ]
       }
-    }
+    },
+    "productLink": "{title}: all the options"
   }
 }

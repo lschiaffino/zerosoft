@@ -101,6 +101,12 @@ test('Lines: Ctrl+Alt+Enter manda y cierra el chat, con Deshacer, en los cinco a
             // El campo quedó vacío y no escribió nada de más.
             await expect(field).toHaveValue('');
             expect(await noSideScroll(page)).toBeLessThanOrEqual(1);
+            if (width < 500) {
+              // En el teléfono el aviso con Deshacer queda arriba de la caja de escribir, sin taparla.
+              const toastBox = (await action.boundingBox())!;
+              const composer = (await page.getByTestId('lines-composer').boundingBox())!;
+              expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(composer.y + 1);
+            }
             const shot = `lines-send-done-${look}-${theme}-${width}.png`;
             await page.screenshot({ path: SHOTS ? `${SHOTS}/${shot}` : testInfo.outputPath(shot) });
             await action.click();

@@ -106,6 +106,9 @@ export default function Toolbar({
           <button type="button" className={`btn btn-ghost btn-sm dz-tool${first.underline ? ' is-on' : ''}`} aria-pressed={!!first.underline} aria-label={t('underline')} title={t('underline')} onClick={() => patch({ underline: !first.underline })}>
             <Glyph d={G.underline} />
           </button>
+          <button type="button" data-testid="dz-strike" className={`btn btn-ghost btn-sm dz-tool${first.strike ? ' is-on' : ''}`} aria-pressed={!!first.strike} aria-label={t('strike')} title={t('strike')} onClick={() => patch({ strike: !first.strike })}>
+            <Glyph d={G.strike} />
+          </button>
           <button type="button" className={`btn btn-ghost btn-sm dz-tool${first.uppercase ? ' is-on' : ''}`} aria-pressed={!!first.uppercase} aria-label={t('uppercase')} title={t('uppercase')} onClick={() => patch({ uppercase: !first.uppercase })}>
             <Glyph d={G.caps} />
           </button>

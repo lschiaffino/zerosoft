@@ -82,7 +82,8 @@
     "calls": "Calls",
     "fleet": "Fleet",
     "time": "Time",
-    "crew": "Crew"
+    "crew": "Crew",
+    "relay": "Relay"
   },
   "empty": "Todavía no hay ideas. Proponé la primera.",
   "emptySearch": "Nada coincide con la búsqueda. Probá con otras palabras o proponé la idea.",
@@ -164,7 +165,8 @@
       "calls": "Calls",
       "fleet": "Fleet",
       "time": "Time",
-      "crew": "Crew"
+      "crew": "Crew",
+      "relay": "Relay"
     },
     "unread": "{count, plural, one {# novedad sin leer} other {# novedades sin leer}}",
     "searchPlaceholder": "Buscar ideas para votar",

@@ -20,7 +20,7 @@ import {
   StatusMenu,
 } from "./InlineEditors";
 import { isPendingIssue, type ProjectMap } from "./useIssueStore";
-import { nestIssues } from "@/lib/track-views";
+import { compareIdentifiers, nestIssues } from "@/lib/track-views";
 import { ProgressRing } from "./ProgressRing";
 import type { TrackUiLabels } from "./ui-labels";
 import type { IssueSelection } from "./BulkEdit";
@@ -136,7 +136,7 @@ export default function IssuesTable({
     const dir = sortDir === "asc" ? 1 : -1;
     return [...issues].sort((a, b) => {
       let cmp = 0;
-      if (sort === "identifier") cmp = a.identifier.localeCompare(b.identifier);
+      if (sort === "identifier") cmp = compareIdentifiers(a.identifier, b.identifier);
       else if (sort === "title") cmp = a.title.localeCompare(b.title);
       else if (sort === "priority") {
         const order = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 };
