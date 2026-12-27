@@ -175,6 +175,7 @@ export type InboxReason =
   | 'subissue'
   | 'relation'
   | 'unblocked'
+  | 'blocked'
   | 'reminder'
   | 'due_soon'
   | 'overdue'
@@ -232,8 +233,8 @@ export function inboxReason(n: ReasonInput): InboxReason {
     case 'comment':
       return 'commented';
     case 'status_change':
-      // Se cerró lo que lo bloqueaba (lib/track-unblocked.ts).
-      return kind === 'unblocked' ? 'unblocked' : 'status';
+      // Se cerró o se quitó lo que lo bloqueaba, o alguien lo marcó como bloqueado (lib/track-unblocked.ts).
+      return kind === 'unblocked' ? 'unblocked' : kind === 'blocked' ? 'blocked' : 'status';
     case 'issue_update':
       return changesOf(n.meta).includes('priority') ? 'priority' : 'updated';
     case 'subtask':
@@ -259,7 +260,7 @@ export function inboxReason(n: ReasonInput): InboxReason {
 export function inboxTab(n: ReasonInput): InboxTab {
   if (PRIORITY_TYPES.has(n.type)) return 'priority';
   const reason = inboxReason(n);
-  return reason === 'triage' || reason === 'sla_risk' || reason === 'sla_breach' || reason === 'status' || reason === 'unblocked' || reason === 'priority' || reason === 'approval'
+  return reason === 'triage' || reason === 'sla_risk' || reason === 'sla_breach' || reason === 'status' || reason === 'unblocked' || reason === 'blocked' || reason === 'priority' || reason === 'approval'
     ? 'priority'
     : 'other';
 }

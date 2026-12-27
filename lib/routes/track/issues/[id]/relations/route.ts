@@ -10,6 +10,7 @@ import {
 import { findWorkspaceIssueByIdentifier } from '@/lib/track-bulk';
 import { relationCreateSchema } from '@/lib/track-schema';
 import { invalidBody, notFound, trackError, unauthorized } from '@/lib/track-http';
+import { getBlockRelation, notifyBlockRemoved, notifyBlocked, type BlockActor } from '@/lib/track-unblocked';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,12 @@ async function accessibleIssue(id: string, teamId: string | null, ownerId: strin
   if (!project) return null;
   if (!(await canAccessTrackProject(project, teamId, ownerId))) return null;
   return issue;
+}
+
+/** Quien toca la relación: no recibe su propio aviso, y su nombre va en el de los demás. */
+function blockActor(user: { id: string; name?: string | null; email?: string | null; actingUser?: { id: string; name?: string | null; email?: string | null } }): BlockActor {
+  const me = user.actingUser ?? user;
+  return { id: me.id, name: me.name || me.email || '' };
 }
 
 export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
@@ -63,6 +70,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
 
   try {
     const rows = await createIssueRelation(params.id, realUserId(user), relatedIssueId, parsed.data.type);
+    // Como Linear: quien sigue el issue que quedó bloqueado se entera (lib/track-unblocked.ts).
+    if (parsed.data.type === 'blocks') await notifyBlocked(params.id, relatedIssueId, blockActor(user)).catch(() => 0);
     return NextResponse.json({ rows });
   } catch (err) {
     // Dos requests a la vez: el UNIQUE(issue_id, related_issue_id) gana.
@@ -83,7 +92,10 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ id: st
   const relationId = sp.get('relationId');
   if (!relationId) return NextResponse.json({ error: 'invalid_input' }, { status: 400 });
 
+  // Se lee antes de borrar: después no queda quién bloqueaba a quién.
+  const block = await getBlockRelation(relationId);
   if (!(await deleteIssueRelation(relationId, params.id, realUserId(user)))) return notFound();
+  if (block) await notifyBlockRemoved(block.blockerId, block.blockedId, blockActor(user)).catch(() => 0);
   const rows = await listIssueRelations(params.id);
   return NextResponse.json({ rows });
 }
