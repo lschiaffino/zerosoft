@@ -9,7 +9,7 @@
  * (crm_activities.object_record_id).
  */
 import { getDb, type CrmContactRow, type CrmCustomFieldRow, type CrmObjectRecordRow, type CrmObjectRow, type Db } from './db';
-import { appendAdvancedFilters, parseCustom, type AdvancedFieldDef, type FilterFieldType, type FilterRule } from './crm';
+import { appendAdvancedFilters, parseCustom, recordAssocFilterFields, type AdvancedFieldDef, type FilterFieldType, type FilterRule } from './crm';
 import { assertRefs, CrmRefError } from './crm-refs';
 import { canSeeEntity, canSeeOwnedRow, filterByScope, ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { deleteFieldPermissions } from './crm-field-perms';
@@ -199,7 +199,8 @@ function recordWhere(workspaceId: string, objectId: string, f: RecordFilter): { 
     where.push('r.owner_id = ?');
     args.push(f.owner);
   }
-  appendAdvancedFilters(where, args, 'r', RECORD_FIELDS, f.filters, f.customTypes);
+  // Además de las propias, las de sus asociados (`assoc.<objeto>.*`, `assoc.obj:<id>.*`): solo cuentan los que quien mira ve.
+  appendAdvancedFilters(where, args, 'r', { ...RECORD_FIELDS, ...recordAssocFilterFields(f.ownerScope) }, f.filters, f.customTypes);
   const scope = ownerScopeSql('r', f.ownerScope);
   if (scope.sql) {
     where.push(scope.sql);
