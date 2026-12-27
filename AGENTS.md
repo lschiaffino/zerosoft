@@ -177,6 +177,10 @@ it should be here too.
   carries the `SPDX-License-Identifier: LicenseRef-Zerosoft-EE` header.
 - **Design.** Reuse existing components and tokens. No pill shapes or large
   radii.
+- **Settings.** Complex or rarely used configuration goes behind a collapsed
+  "Advanced" section or a secondary page. The main settings screen shows only
+  what most people need, with sensible defaults. Simplify by hiding, never by
+  removing features.
 - **Copy.** Plain and concrete. No em dashes, no "it's not X, it's Y", no
   "no X, no Y, no Z" triads, no "free forever", no invented metrics or
   testimonials, and no claims about features that don't exist. Voice guide:

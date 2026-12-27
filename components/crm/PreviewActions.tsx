@@ -10,6 +10,8 @@ import { isQueuedResponse, announceQueued } from '@/lib/offline-queue';
 import type { Mentionable } from '@/lib/crm-mentions';
 import { NOTE_MD_MAX, noteMarkdownToText } from '@/lib/crm-note-format';
 import NoteEditor from './RichNote';
+import { SEND_LATER_OPTIONS, checkSendAt, isSendLaterOption, sendLaterAt, type SendLaterOption } from '@/lib/crm-email-schedule-shared';
+import { formatSendAt } from './ScheduledEmails';
 
 /** `objectRecord`: un registro de objeto propio (sin email, como su timeline). */
 export type PreviewRecordType = 'contact' | 'company' | 'deal' | 'lead' | 'ticket' | 'objectRecord';
@@ -44,6 +46,8 @@ interface PreviewActionsProps {
  * Llamada, Tarea y Reunión. Las cuatro primeras abren un composer corto acá
  * mismo y guardan por las mismas rutas que el timeline de la ficha
  * (POST /api/crm/activities y /api/crm/emails), con los mismos permisos.
+ * El email se puede programar ("Enviar más tarde", como en el timeline): queda
+ * en los emails programados de la ficha, donde se cancela o se le cambia la hora.
  * Reunión es el menú de links de reserva.
  */
 export default function PreviewActions({ type, id, locale, emailTo = '', meetingName, meetingEmail, onLogged, detailHref }: PreviewActionsProps) {
@@ -55,6 +59,9 @@ export default function PreviewActions({ type, id, locale, emailTo = '', meeting
   const [body, setBody] = useState('');
   const [to, setTo] = useState(emailTo);
   const [due, setDue] = useState('');
+  // Enviar más tarde: la opción elegida y, si es a elección, la fecha y hora (hora de quien escribe).
+  const [sendWhen, setSendWhen] = useState<SendLaterOption>('now');
+  const [sendAtCustom, setSendAtCustom] = useState('');
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -90,6 +97,8 @@ export default function PreviewActions({ type, id, locale, emailTo = '', meeting
     setSubject('');
     setBody('');
     setDue('');
+    setSendWhen('now');
+    setSendAtCustom('');
     setTo(emailTo);
   }
 
@@ -115,6 +124,20 @@ export default function PreviewActions({ type, id, locale, emailTo = '', meeting
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!kind || !canSubmit) return;
+    // La hora elegida para mandar más tarde; una que no sirve se avisa antes de mandar nada.
+    let sendAt: Date | null = null;
+    if (kind === 'email' && sendWhen !== 'now') {
+      if (sendWhen === 'custom') {
+        const check = checkSendAt(sendAtCustom ? new Date(sendAtCustom) : null);
+        if (!check.ok) {
+          setError(t(`errors.${check.error}`));
+          return;
+        }
+        sendAt = check.at;
+      } else {
+        sendAt = sendLaterAt(sendWhen);
+      }
+    }
     setPosting(true);
     setError(null);
     let res: Response | null;
@@ -122,7 +145,14 @@ export default function PreviewActions({ type, id, locale, emailTo = '', meeting
       res = await fetch('/api/crm/emails', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ recordType: type, recordId: id, to: to.trim(), subject: subject.trim(), body: body.trim() }),
+        body: JSON.stringify({
+          recordType: type,
+          recordId: id,
+          to: to.trim(),
+          subject: subject.trim(),
+          body: body.trim(),
+          ...(sendAt ? { sendAt: sendAt.toISOString() } : {}),
+        }),
       }).catch(() => null);
     } else {
       const payload: Record<string, unknown> = {
@@ -154,7 +184,8 @@ export default function PreviewActions({ type, id, locale, emailTo = '', meeting
       setError(code && t.has(`errors.${code}`) ? t(`errors.${code}` as 'errors.generic') : t('errors.generic'));
       return;
     }
-    setNotice(t(`previewActions.logged.${kind}`));
+    const data = kind === 'email' ? ((await res.json().catch(() => null)) as { scheduled?: { sendAt: string } } | null) : null;
+    setNotice(data?.scheduled ? t('previewActions.scheduled', { when: formatSendAt(data.scheduled.sendAt, locale) }) : t(`previewActions.logged.${kind}`));
     close();
     onLogged();
   }
@@ -264,6 +295,36 @@ export default function PreviewActions({ type, id, locale, emailTo = '', meeting
             />
           </label>
           )}
+          {kind === 'email' && (
+            <div className="preview-composer-when">
+              <label className="preview-composer-field">
+                <span>{t('email.sendWhen')}</span>
+                <select
+                  className="filter-select"
+                  value={sendWhen}
+                  onChange={(e) => setSendWhen(isSendLaterOption(e.target.value) ? e.target.value : 'now')}
+                  data-testid="preview-composer-when"
+                >
+                  {SEND_LATER_OPTIONS.map((o) => (
+                    <option key={o} value={o}>
+                      {t(`email.sendLater.${o}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {sendWhen === 'custom' && (
+                <label className="preview-composer-field">
+                  <span>{t('email.sendAt')}</span>
+                  <input className="input" type="datetime-local" value={sendAtCustom} onChange={(e) => setSendAtCustom(e.target.value)} data-testid="preview-composer-send-at" />
+                </label>
+              )}
+              {sendWhen !== 'now' && sendWhen !== 'custom' && (
+                <p className="preview-composer-hint" data-testid="preview-composer-send-hint">
+                  {t('email.sendsAt', { when: formatSendAt(sendLaterAt(sendWhen) ?? new Date(), locale) })}
+                </p>
+              )}
+            </div>
+          )}
           {error && (
             <p className="ui-error" role="alert">
               {error}
@@ -274,7 +335,7 @@ export default function PreviewActions({ type, id, locale, emailTo = '', meeting
               {t('common.cancel')}
             </button>
             <button type="submit" className="btn btn-primary btn-sm" disabled={!canSubmit} data-testid="preview-composer-save">
-              {posting ? t('common.saving') : kind === 'email' ? t('previewActions.send') : t('previewActions.save')}
+              {kind === 'email' && sendWhen !== 'now' ? (posting ? t('email.scheduling') : t('email.schedule')) : posting ? t('common.saving') : kind === 'email' ? t('previewActions.send') : t('previewActions.save')}
             </button>
           </div>
         </form>

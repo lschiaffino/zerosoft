@@ -72,6 +72,10 @@ import {
   CONDITION_ENTITIES,
   LIST_CHANGED,
   LIST_FIELD,
+  ACTIVITY_FIELD,
+  isActivityCondition,
+  parseActivityValue,
+  type ActivityCriteriaType,
   isListCondition,
   listEntityFor,
   memberListIds,
@@ -799,8 +803,8 @@ export async function enrollExistingRecords(
         entity,
         MAX_BACKFILL_SCAN - checked + 1,
       )) as Array<Record<string, unknown> & { id: string; created_at: string }>;
-    // Las de otra entidad y las de pertenencia a lista se revisan con la base, después del filtro en memoria.
-    const other = filters.some((f) => f.entity !== entity || isListCondition(f));
+    // Las de otra entidad, las de pertenencia a lista y las de actividad se revisan con la base, después del filtro en memoria.
+    const other = filters.some((f) => f.entity !== entity || isListCondition(f) || isActivityCondition(f));
     for (const row of rows) {
       if (checked >= MAX_BACKFILL_SCAN || enrolled >= Math.min(MAX_BACKFILL_ENROLL, room)) {
         // Sigue desde el registro anterior (este todavía no se revisó).
@@ -810,7 +814,14 @@ export async function enrollExistingRecords(
       lastCursor = { entity, createdAt: row.created_at, id: row.id };
       // Las condiciones de la propia entidad, en memoria (alcanza con un grupo); las de otra (la empresa
       // del contacto), con el contexto.
-      if (!matchesFilterGroupsSync(filters, (f) => f.entity !== entity || isListCondition(f) || compareCondition(rowValue(row, f.field), f.op, f.value))) continue;
+      if (
+        !matchesFilterGroupsSync(
+          filters,
+          (f) => f.entity !== entity || isListCondition(f) || isActivityCondition(f) || compareCondition(rowValue(row, f.field), f.op, f.value),
+        )
+      ) {
+        continue;
+      }
       const event: WorkflowEvent = { type: CRITERIA_TRIGGER, entity, entityId: row.id, payload: { existing: true } };
       if (other && !(await meetsConditions(workspaceId, filters, event, await loadContext(workspaceId, event)))) continue;
       const state: RunState = { event, branch: null, results: [], chain: { depth: 1, seen: [workflowId] } };
@@ -842,6 +853,76 @@ export async function enrollExistingRecords(
     }
   }
   return { checked, enrolled, capped: false };
+}
+
+/** Una pasada de criterios de actividad por workflow como mucho cada tanto (el cron corre cada hora). */
+export const ACTIVITY_SCAN_EVERY_MINUTES = 55;
+
+function parseBackfillCursor(raw: string | null | undefined): BackfillCursor | undefined {
+  if (!raw) return undefined;
+  try {
+    const v = JSON.parse(raw) as Partial<BackfillCursor>;
+    if (isRecordEntity(String(v.entity)) && typeof v.createdAt === 'string' && typeof v.id === 'string') {
+      return { entity: v.entity as RecordEntity, createdAt: v.createdAt, id: v.id };
+    }
+  } catch {
+    /* cursor roto: desde el principio */
+  }
+  return undefined;
+}
+
+/**
+ * Cron de cada hora: un criterio de actividad se puede cumplir con el paso
+ * del tiempo sin que el registro cambie ("sin llamadas en los últimos 30
+ * días"). Para cada workflow prendido con el disparador por criterios y un
+ * criterio de actividad, corre una pasada de "inscribir los que ya cumplen"
+ * (enrollExistingRecords: mismos topes, nunca un registro que ya estuvo en el
+ * workflow) desde donde quedó la anterior, así una base grande se recorre en
+ * varias horas y después vuelve a empezar. Claim por workflow
+ * (activity_scan_at con compare-and-set): dos crons a la vez no hacen la
+ * misma pasada.
+ */
+export async function recheckActivityCriteria(
+  opts: { limit?: number; budgetMs?: number; at?: Date } = {},
+): Promise<{ workflows: number; enrolled: number }> {
+  const db = getDb();
+  const start = Date.now();
+  const at = opts.at ?? new Date();
+  const claimBefore = dbTime(addMinutes(at, -ACTIVITY_SCAN_EVERY_MINUTES));
+  const rows = (await db
+    .prepare(
+      `SELECT DISTINCT w.id, w.user_id, w.activity_scan_at, w.activity_scan_cursor FROM crm_workflows w
+         JOIN crm_workflow_triggers t ON t.workflow_id = w.id
+        WHERE w.enabled = 1 AND t.type = ? AND instr(w.settings, '"${ACTIVITY_FIELD}"') > 0
+          AND (w.activity_scan_at IS NULL OR w.activity_scan_at <= ?)
+        ORDER BY w.activity_scan_at IS NOT NULL, w.activity_scan_at ASC, w.id ASC LIMIT ?`,
+    )
+    .all(CRITERIA_TRIGGER, claimBefore, opts.limit ?? 50)) as Array<{
+    id: string;
+    user_id: string;
+    activity_scan_at: string | null;
+    activity_scan_cursor: string;
+  }>;
+  let workflows = 0;
+  let enrolled = 0;
+  for (const row of rows) {
+    if (opts.budgetMs && Date.now() - start > opts.budgetMs) break;
+    const claim = await db
+      .prepare('UPDATE crm_workflows SET activity_scan_at = ? WHERE id = ? AND activity_scan_at IS ?')
+      .run(dbTime(at), row.id, row.activity_scan_at);
+    if (claim.changes === 0) continue;
+    try {
+      const res = await enrollExistingRecords(row.user_id, row.id, parseBackfillCursor(row.activity_scan_cursor));
+      if (!res) continue;
+      workflows++;
+      enrolled += res.enrolled;
+      // Con tope sigue desde ahí la próxima hora; si terminó, vuelve a empezar por los más nuevos.
+      await db.prepare('UPDATE crm_workflows SET activity_scan_cursor = ? WHERE id = ?').run(res.next ? JSON.stringify(res.next) : '', row.id);
+    } catch {
+      /* un workflow roto no frena a los demás */
+    }
+  }
+  return { workflows, enrolled };
 }
 
 /** Campos propios ocultos para la persona, de contactos, empresas y deals juntos. */
@@ -1973,9 +2054,54 @@ export async function evaluateBranch(
     const member = await recordInList(userId, safeString(cfg.value).trim(), listEntityFor(entity), id);
     return op === 'not_equals' ? !member : member;
   }
+  if (safeString(cfg.field).trim() === ACTIVITY_FIELD) {
+    // Actividad reciente del registro de esa entidad (el inscripto o su contacto, empresa, deal o ticket).
+    const window = parseActivityValue(cfg.value);
+    if (!window) return false;
+    const entity = (CONDITION_ENTITIES as readonly string[]).includes(safeString(cfg.entity)) ? (safeString(cfg.entity) as ConditionEntity) : 'contact';
+    const id = recordIdFor(entity, event, ctx);
+    if (!id) return false;
+    const had = await hadRecentActivity(userId, entity, id, window.type, window.days);
+    return op === 'not_equals' ? !had : had;
+  }
   const found = await branchValue(userId, cfg, event, ctx);
   if (!found) return false;
   return compareCondition(found.value, op, cfg.value);
+}
+
+/**
+ * ¿Tuvo el registro una actividad de ese tipo en los últimos `days` días?
+ * Cuenta como su "Última actividad" (lib/crm-activity-dates.ts): notas,
+ * llamadas, reuniones y emails por su alta, y las tareas cuando se
+ * completan; también las actividades donde el registro es uno de los
+ * asociados extra (crm_activity_links). Solo del workspace.
+ */
+export async function hadRecentActivity(
+  userId: string,
+  entity: ConditionEntity,
+  id: string,
+  type: ActivityCriteriaType,
+  days: number,
+  at: Date = new Date(),
+): Promise<boolean> {
+  const since = dbTime(new Date(at.getTime() - days * 24 * 60 * 60 * 1000));
+  const typeSql = type === 'any' ? '' : ' AND a.type = ?';
+  const typeArgs = type === 'any' ? [] : [type];
+  const when = "(CASE WHEN a.type = 'task' THEN a.done_at ELSE a.created_at END) >= ?";
+  const db = getDb();
+  // El registro principal de la actividad (una consulta por índice) y, si no, uno de los extra.
+  const own = await db
+    .prepare(`SELECT 1 FROM crm_activities a WHERE a.${entity}_id = ? AND a.user_id = ?${typeSql} AND ${when} LIMIT 1`)
+    .get(id, userId, ...typeArgs, since);
+  if (own) return true;
+  if (entity === 'ticket') return false;
+  const linked = await db
+    .prepare(
+      `SELECT 1 FROM crm_activity_links l JOIN crm_activities a ON a.id = l.activity_id AND a.user_id = l.user_id
+        WHERE l.user_id = ? AND l.kind = ? AND l.record_id = ?${typeSql} AND ${when} LIMIT 1`,
+    )
+    .get(userId, entity, id, ...typeArgs, since);
+  return !!linked;
 }
 
 /**
