@@ -874,7 +874,16 @@
       "results": "Results"
     },
     "groups": "Emoji groups",
-    "upload": "Upload image"
+    "upload": "Upload image",
+    "skinTone": "Skin tone",
+    "tones": {
+      "0": "Default",
+      "1": "Light",
+      "2": "Medium-light",
+      "3": "Medium",
+      "4": "Medium-dark",
+      "5": "Dark"
+    }
   },
   "share": {
     "title": "Share",

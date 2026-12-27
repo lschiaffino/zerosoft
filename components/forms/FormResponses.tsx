@@ -145,7 +145,12 @@ export default function FormResponses({ form, rows, total, filters, timeZone }: 
         filtered ? (
           <EmptyState compact body={t('noMatch')} />
         ) : (
-          <EmptyState product="forms" title={t('emptyTitle')} body={filters.status === 'partial' ? t('emptyPartial') : t('emptyBody')} action={{ label: t('share'), href: `/app/forms/${form.id}/share` }} />
+          filters.status === 'partial' && !form.settings.partials ? (
+            // Con las parciales apagadas no puede llegar ninguna: se dice y se lleva al ajuste.
+            <EmptyState product="forms" title={t('partialsOffTitle')} body={t('partialsOffBody')} action={{ label: t('openSettings'), href: `/app/forms/${form.id}?tab=settings` }} />
+          ) : (
+            <EmptyState product="forms" title={t('emptyTitle')} body={filters.status === 'partial' ? t('emptyPartial') : t('emptyBody')} action={{ label: t('share'), href: `/app/forms/${form.id}/share` }} />
+          )
         )
       ) : (
         <div className="table-wrap">

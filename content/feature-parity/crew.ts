@@ -159,9 +159,9 @@ const parity: ProductParity = {
     // Espacio de trabajo
     row('browser', 'workspace', ['Embedded browser and design mode', 'Navegador embebido y modo diseño', 'Navegador embutido e modo design'], 'partial', {
       detail: [
-        "A Preview tab shows the dev server running in the workspace's VM, on the port you choose, inside a pane (reload, open in a new tab, stop sharing). The link is public while it is on. No design mode yet",
-        'Una pestaña Vista previa muestra el dev server que corre en la VM del workspace, en el puerto que elijas, dentro de un panel (recargar, abrir en otra pestaña, dejar de compartir). El link es público mientras está prendida. Todavía sin modo diseño',
-        'Uma aba Pré-visualização mostra o dev server que roda na VM do workspace, na porta que você escolher, dentro de um painel (recarregar, abrir em outra aba, parar de compartilhar). O link é público enquanto está ligada. Ainda sem modo design',
+        "A Preview tab shows the dev server running in the workspace's VM, on the port you choose, inside a pane (reload, open in a new tab, turn off). It is private: only you can open it, through zerosoft with your session, and the VM address is never shown. No design mode yet",
+        'Una pestaña Vista previa muestra el dev server que corre en la VM del workspace, en el puerto que elijas, dentro de un panel (recargar, abrir en otra pestaña, apagar). Es privada: solo vos la abrís, por zerosoft con tu sesión, y la dirección de la VM nunca se muestra. Todavía sin modo diseño',
+        'Uma aba Pré-visualização mostra o dev server que roda na VM do workspace, na porta que você escolher, dentro de um painel (recarregar, abrir em outra aba, desligar). É privada: só você abre, pelo zerosoft com a sua sessão, e o endereço da VM nunca aparece. Ainda sem modo design',
       ],
     }),
     row('splits', 'workspace', ['Split panes for agents, terminals, browser and diffs', 'Paneles divididos para agentes, terminales, navegador y diffs', 'Painéis divididos para agentes, terminais, navegador e diffs'], 'have', {

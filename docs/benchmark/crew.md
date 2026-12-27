@@ -307,18 +307,35 @@ en la API (relativo, sin `..`, sin `.git/`) y otra vez en la VM, que resuelve en
 archivo cae fuera del repo. Solo se puede guardar un archivo que ya existe y no es un enlace. Base: cero escrituras.
 Falta: resaltado de sintaxis, crear y renombrar archivos, PDFs.
 
+### 2026-12-25: la vista previa pasa a ser privada
+
+La dirección `*.vercel.run` de la VM ya no llega nunca al navegador, y lo único que la VM publica es un portero
+(`lib/crew/preview-gate.ts`, un proxy chico de Node en el puerto 47613) que sin la clave de esa VM (derivada de
+`NEXTAUTH_SECRET`, solo la conoce el servidor) responde 404. El marco carga un host aparte, `CREW_PREVIEW_HOST`
+(`crew-preview.<dominio>`, o `*.crew-preview.<dominio>` con un subdominio por workspace), que solo sirve el proxy
+(`lib/crew/preview-proxy.ts`): la API del workspace le da a la dueña un pase firmado de un minuto y de un solo uso, el
+proxy lo cambia por una cookie propia de ese host (httpOnly, `__Host-`, 8 horas) y en cada pedido revisa en la base,
+con caché de 30 s y sin escribir, que el workspace sea de esa persona, que siga en el equipo y que su sesión de
+zerosoft.ai siga abierta. Afuera: 401; un compañero o alguien de otro workspace: 403. Aislamiento: la sesión de
+zerosoft.ai no llega a ese host; al dev server solo le llegan sus propias cookies (guardadas como `zsp_*`, sin
+Domain); toda respuesta va con `Content-Security-Policy: sandbox …` (origen opaco si el host es un subdominio de la
+app) y `private, no-store`. Pasa HTTP y WebSockets (HMR) con `upgradeWebSocket` de Vercel Functions; en `next dev`
+local, solo HTTP. Límite en memoria por instancia (3000 pedidos por minuto por persona, 120 por IP sin cookie). Base:
+cero escrituras por pedido. El dev server ya no necesita `--host 0.0.0.0` (el portero entra por localhost). Falta:
+compartir la vista previa con alguien del equipo, modo diseño y que el agente levante el dev server solo.
+
 ### 2026-12-26: notas sobre un rango de líneas del diff
 
 Como un comentario de revisión de varias líneas en GitHub. En Cambios (de una tarea o de un workspace), una nota puede
 abarcar líneas seguidas del mismo bloque: Shift + clic en el + de otra línea arma el rango desde la primera que
 tocaste, y dentro de la nota "Sumar la línea de arriba", "Sumar la línea de abajo" y "Solo una línea" lo cambian sin
-teclado (en el teléfono, botones de 40 px). Hasta 30 líneas por nota; las elegidas se marcan con una barra a la
-izquierda y la nota queda debajo de la última. La nota guarda la última línea (su identidad, como antes) y `from` con
+teclado (en el teléfono, botones de 40 px). Hasta 30 líneas por nota; las elegidas se marcan con el gris de selección
+en la columna de números y la nota queda debajo de la última. La nota guarda la última línea (su identidad, como antes) y `from` con
 la primera; el código viaja con su marca (`+`, `-` o espacio) línea por línea. Al agente le llega
 `README.md, from added line 4 to added line 7:` con cada línea citada. El servidor vuelve a validar el rango
 (`cleanNotes`: un comienzo inválido o igual al final deja una nota común) y lo recorta. Base: cero escrituras (siguen
 siendo un borrador del navegador hasta el seguimiento). De paso: la miga de arriba decía "Workspaces" en la página de
-una tarea; ahora dice "Tareas". Falta: arrastrar el + para elegir el rango, y notas en archivos sin cambios.
+una tarea; ahora dice "Tareas". Falta: arrastrar el + para elegir el rango.
 
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
@@ -342,6 +359,10 @@ una tarea; ahora dice "Tareas". Falta: arrastrar el + para elegir el rango, y no
    ~~Diffs de cada edición dentro del chat y retomar sesiones viejas~~ (2026-12-26).
 9. ~~Vista previa del dev server~~ (hecho el 2026-12-25, con link público mientras está prendida). Pendiente: proxy
    autenticado y modo diseño.
+
+   Pendiente: diffs de cada edición dentro del chat.
+9. ~~Vista previa del dev server~~ (hecho el 2026-12-25) y ~~privada, por un proxy con la sesión~~ (2026-12-25).
+   Pendiente: compartirla con alguien del equipo y modo diseño.
 10. ~~Programaciones y disparadores con Flow~~ (hecho el 2026-12-24: horario y cualquier disparador de Flow).
     Pendiente: disparar al abrirse un PR o al fallar un check, y esperar el resultado dentro del flow.
 11. ~~Coordinador que reparte el trabajo en varias tareas~~ (hecho el 2026-12-25: reparto con modelo, editable, en

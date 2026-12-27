@@ -45,6 +45,56 @@ export function mentionsMe(digits: string[], me: string, phoneOf: ReadonlyMap<st
   return digits.some((d) => d === me || phoneOf.get(d) === me);
 }
 
+/** Los dígitos del teléfono de la cuenta (la línea en Lines, la cuenta de WhatsApp en Inbox); vacío si no se sabe. */
+async function accountPhone(app: WaApp, accountId: string): Promise<string> {
+  const self = (await getDb()
+    .prepare(app === 'lines' ? 'SELECT phone AS phone FROM groups_numbers WHERE id = ?' : 'SELECT address AS phone FROM inbox_accounts WHERE id = ?')
+    .get(accountId)
+    .catch(() => undefined)) as { phone?: string | null } | undefined;
+  return String(self?.phone ?? '').replace(/\D/g, '');
+}
+
+/** El teléfono que la libreta de la cuenta conoce para cada uno de estos dígitos (un lid, por ejemplo). */
+async function phonesFor(app: WaApp, accountId: string, digits: string[]): Promise<Map<string, string>> {
+  const phoneOf = new Map<string, string>();
+  if (!digits.length) return phoneOf;
+  const { lookupContacts } = await import('./wa-contacts');
+  const book = await lookupContacts({ app, accountId }, digits).catch(() => new Map());
+  for (const [d, row] of book) if (row?.phone) phoneOf.set(d, String(row.phone));
+  return phoneOf;
+}
+
+/**
+ * ¿Este mensaje recibido en un grupo menciona a la cuenta o responde a un mensaje suyo? Es lo que pasa por encima
+ * del silencio de un grupo, como en WhatsApp (faq.whatsapp.com, "How to mention in a group"): el aviso push llega
+ * aunque el grupo esté silenciado. Un 1:1, un mensaje propio o uno que no es de la cuenta dan false. Nunca lanza.
+ */
+export async function messagePingsAccount(app: WaApp, messageId: string): Promise<boolean> {
+  try {
+    const row = (await getDb()
+      .prepare(
+        app === 'lines'
+          ? `SELECT m.meta AS meta, m.number_id AS account, CASE WHEN q.direction = 'out' THEN 1 ELSE 0 END AS mine
+             FROM groups_messages m JOIN groups_chats c ON c.id = m.chat_id LEFT JOIN groups_messages q ON q.id = m.reply_to_id
+             WHERE m.id = ? AND m.direction = 'in' AND c.kind = 'group'`
+          : `SELECT m.meta AS meta, t.account_id AS account,
+               CASE WHEN m.reply_to <> '' AND EXISTS (SELECT 1 FROM inbox_messages q WHERE q.thread_id = m.thread_id AND q.external_id = m.reply_to AND q.from_me = 1) THEN 1 ELSE 0 END AS mine
+             FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id
+             WHERE m.id = ? AND m.from_me = 0 AND t.kind = 'group'`,
+      )
+      .get(messageId)) as { meta: string | null; account: string | null; mine: number } | undefined;
+    if (!row) return false;
+    if (Number(row.mine) === 1) return true;
+    const digits = mentionDigits(row.meta);
+    if (!digits.length || !row.account) return false;
+    const me = await accountPhone(app, row.account);
+    if (!me) return false;
+    return mentionsMe(digits, me, await phonesFor(app, row.account, [...new Set(digits.filter((d) => d !== me))]));
+  } catch {
+    return false;
+  }
+}
+
 /** Qué chats de la lista tienen un mensaje sin leer que menciona a la cuenta o responde a uno suyo. */
 export async function unreadMentionChats(app: WaApp, candidates: UnreadMentionCandidate[]): Promise<Set<string>> {
   const list = candidates.filter((c) => c.unread > 0 && c.id && c.accountId).slice(0, MAX_CHATS);
@@ -79,19 +129,11 @@ export async function unreadMentionChats(app: WaApp, candidates: UnreadMentionCa
   }
   if (!pending.size) return out;
 
-  const { lookupContacts } = await import('./wa-contacts');
   for (const [accountId, items] of pending) {
-    const self = (await db
-      .prepare(app === 'lines' ? 'SELECT phone AS phone FROM groups_numbers WHERE id = ?' : 'SELECT address AS phone FROM inbox_accounts WHERE id = ?')
-      .get(accountId)
-      .catch(() => undefined)) as { phone?: string | null } | undefined;
-    const me = String(self?.phone ?? '').replace(/\D/g, '');
+    const me = await accountPhone(app, accountId);
     if (!me) continue;
     // La libreta solo hace falta para lo que no es el teléfono tal cual (un lid, por ejemplo).
-    const unknown = [...new Set(items.flatMap((i) => i.digits).filter((d) => d !== me))];
-    const book = unknown.length ? await lookupContacts({ app, accountId }, unknown).catch(() => new Map()) : new Map();
-    const phoneOf = new Map<string, string>();
-    for (const [d, row] of book) if (row?.phone) phoneOf.set(d, String(row.phone));
+    const phoneOf = await phonesFor(app, accountId, [...new Set(items.flatMap((i) => i.digits).filter((d) => d !== me))]);
     for (const i of items) if (!out.has(i.chat) && mentionsMe(i.digits, me, phoneOf)) out.add(i.chat);
   }
   return out;

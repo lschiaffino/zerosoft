@@ -10,6 +10,7 @@ import { Link } from '@/i18n/navigation';
 import DocsGlyph from './DocsGlyphs';
 import DocsPageIcon from './DocsPageIcon';
 import { pageLinkHref, subpageBlockTarget, subpageBlockTitle } from '@/lib/docs-page-links';
+import { DOCS_PAGE_DRAG_TYPE, encodePageDrag } from '@/lib/docs-drag';
 
 export { renderTex, texFromContent } from '@/lib/docs-math';
 
@@ -210,8 +211,13 @@ BreadcrumbBlock.displayName = 'BreadcrumbBlock';
  */
 export const SubpageBlock = forwardRef<
   HTMLDivElement,
-  CardProps & { page?: { id: string; title: string; icon: string | null } | null; onOpen?: (id: string) => void }
->(({ block, index, focused, onKeyDown, onFocus, page, onOpen }, ref) => {
+  CardProps & {
+    page?: { id: string; title: string; icon: string | null } | null;
+    onOpen?: (id: string) => void;
+    /** Página donde está la fila: con esto, la fila se arrastra a otra página abierta (en esta ventana o en otra). */
+    dragFrom?: string;
+  }
+>(({ block, index, focused, onKeyDown, onFocus, page, onOpen, dragFrom }, ref) => {
   const t = useTranslations('docs');
   const setRef = useCardRef(ref);
   const target = subpageBlockTarget(block);
@@ -240,7 +246,22 @@ export const SubpageBlock = forwardRef<
       }}
     >
       {target ? (
-        <Link href={pageLinkHref(target)} className="docs-subpage-link" tabIndex={-1} data-page={target}>
+        <Link
+          href={pageLinkHref(target)}
+          className="docs-subpage-link"
+          tabIndex={-1}
+          data-page={target}
+          // Arrastrar la fila lleva la página: soltada en otra página abierta (o en el árbol del costado) se muda ahí.
+          // El link también viaja como link (a otra app le llega la URL).
+          onDragStart={
+            dragFrom
+              ? (e) => {
+                  e.dataTransfer.setData(DOCS_PAGE_DRAG_TYPE, encodePageDrag({ id: target, from: dragFrom, title }));
+                  e.dataTransfer.effectAllowed = 'copyMove';
+                }
+              : undefined
+          }
+        >
           <DocsPageIcon icon={page?.icon ?? null} pageId={target} size={16} fallback />
           <span>{title}</span>
         </Link>
