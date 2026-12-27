@@ -1689,6 +1689,13 @@ export default function IssueDetailClient({
               testId="track-issue-description"
               members={initialMembers}
               onUpload={uploadInline}
+              onBackspaceEmpty={() => {
+                // Descripción vacía: Backspace vuelve al final del título (como Linear).
+                const el = titleRef.current;
+                if (!el) return;
+                el.focus();
+                el.setSelectionRange(el.value.length, el.value.length);
+              }}
               onFocus={() => (descOpen.current = true)}
               onBlur={() => {
                 descOpen.current = false;

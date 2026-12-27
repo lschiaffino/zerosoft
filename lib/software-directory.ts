@@ -1,6 +1,6 @@
 import { DIRECTORY_REVIEWED, SOFTWARE_DIRECTORY, licenseUrl, type DirectoryCategory, type DirectoryProduct } from '@/content/software-directory';
 import { loc } from '@/lib/feature-parity';
-import { PRODUCT_CONFIG, productHref } from '@/lib/products';
+import { PRODUCT_CONFIG, productHref, type ProductKey } from '@/lib/products';
 import { absoluteUrl, localePath, softwareLd } from '@/lib/seo';
 
 /**
@@ -93,6 +93,11 @@ export function categoryLd(c: DirectoryCategory, locale: string, text: { title: 
     },
   };
   return [page, ...apps];
+}
+
+/** La categoría del directorio donde aparece una app de zerosoft (la primera, si hay varias). */
+export function categoryForApp(app: ProductKey): DirectoryCategory | undefined {
+  return SOFTWARE_DIRECTORY.find((c) => c.apps.includes(app));
 }
 
 /** Todas las rutas /software/<slug>. */

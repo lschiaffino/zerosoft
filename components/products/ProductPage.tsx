@@ -19,6 +19,7 @@ import { PARITY } from '@/content/feature-parity';
 import { loc } from '@/lib/feature-parity';
 import { breadcrumbLd, faqLd, graphLd, jsonLdString, softwareLd } from '@/lib/seo';
 import { comparisonFor } from '@/lib/compare';
+import { categoryForApp, categoryPath } from '@/lib/software-directory';
 import VideoPlayer from '@/components/VideoPlayer';
 import LinkMockup from './mockups/LinkMockup';
 import TrackMockup from './mockups/TrackMockup';
@@ -45,6 +46,7 @@ import PeopleMockup from './mockups/PeopleMockup';
 import BooksMockup from './mockups/BooksMockup';
 import TimeMockup from './mockups/TimeMockup';
 import CrewMockup from './mockups/CrewMockup';
+import RelayMockup from './mockups/RelayMockup';
 import SignMockup from './mockups/SignMockup';
 import FormsMockup from './mockups/FormsMockup';
 import SendMockup from './mockups/SendMockup';
@@ -89,6 +91,7 @@ const MOCKUPS: Record<ProductKey, ComponentType> = {
   fleet: FleetMockup,
   time: TimeMockup,
   crew: CrewMockup,
+  relay: RelayMockup,
 };
 
 const STEP_IDS = ['s1', 's2', 's3'] as const;
@@ -112,6 +115,8 @@ export default async function ProductPage({ locale, product }: { locale: string;
   const tv = await getTranslations({ locale, namespace: 'videos' });
   const tc = await getTranslations({ locale, namespace: 'pages.compare' });
   const comparison = comparisonFor(product);
+  // La categoría del directorio (/software/<slug>) con las otras opciones, open source y pagas.
+  const category = categoryForApp(product);
 
   const cfg = PRODUCT_CONFIG[product];
   const spec = PRODUCT_PAGES[product];
@@ -189,6 +194,11 @@ export default async function ProductPage({ locale, product }: { locale: string;
           <Link href={`/compare/${comparison.altSlug}`} className="parity-link">
             {tc('index.altLink', { name: cfg.name, competitor: comparison.competitor })} <Icon name="arrow" size={14} />
           </Link>
+          {category && (
+            <Link href={categoryPath(category.slug)} className="parity-link" data-testid="product-directory-link">
+              {t('directory.productLink', { title: loc(category.title, locale) })} <Icon name="arrow" size={14} />
+            </Link>
+          )}
         </p>
       </section>
     ),

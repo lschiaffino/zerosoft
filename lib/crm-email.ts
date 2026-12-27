@@ -14,8 +14,9 @@ import { resolveRecipients } from './crm-email-recipients';
 import { parseStoredAttachments, type OutgoingAttachment, type StoredEmailAttachment } from './crm-email-attachments';
 import { withSignature } from './crm-email-signature-shared';
 import { signatureInlineImages, withoutMarkdownImages, type SignatureInlineImage } from './crm-email-signature-image';
+import { keepMarkdownImages } from './crm-email-body-images';
 import { noteMarkdownToText, plainToMarkdown, sanitizeNoteMarkdown } from './crm-note-format';
-import { renderTrackMarkdown } from './track-markdown';
+import { hexTextColor, renderTrackMarkdown, TEXT_FONT_STACKS, TEXT_FONTS, type TextFont } from './track-markdown';
 import { fieldsHiddenForAnyone, hiddenFieldsFor, redactCustomJson, type FieldViewer } from './crm-field-perms';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
 import { sendEmail } from './email';
@@ -454,7 +455,7 @@ const RICH_STYLES: Record<string, string> = {
   th: 'border:1px solid #ddd;padding:4px 8px;text-align:left',
   td: 'border:1px solid #ddd;padding:4px 8px',
 };
-/** Color y tamaño de un tramo ([texto]{color=red size=large}) en el email: valores fijos, legibles sobre blanco. */
+/** Color, tamaño y tipografía de un tramo ([texto]{color=red size=large font=georgia}) en el email: los de la lista, legibles sobre blanco, o un color libre (#rrggbb). */
 const EMAIL_TEXT_COLORS: Record<string, string> = { red: '#c62828', orange: '#b45309', green: '#0c7a3d', blue: '#1d4ed8', purple: '#7c3aed', gray: '#6b7280' };
 const EMAIL_TEXT_SIZES: Record<string, string> = { small: '12px', large: '18px' };
 const RICH_TAGS = ['p', 'br', 'span', 'strong', 'em', 'del', 'ul', 'ol', 'li', 'blockquote', 'a', 'h1', 'h2', 'h3', 'pre', 'code', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td'];
@@ -496,11 +497,12 @@ export function markdownToEmailHtml(
       b: 'strong',
       i: 'em',
       s: 'del',
-      // Un tramo con color o tamaño lleva su estilo en línea; cualquier otro <span> (una mención) queda sin atributos.
+      // Un tramo con color, tamaño o tipografía lleva su estilo en línea; cualquier otro <span> (una mención) queda sin atributos.
       span: (tagName, attribs) => {
-        const color = EMAIL_TEXT_COLORS[attribs['data-color'] ?? ''];
+        const color = EMAIL_TEXT_COLORS[attribs['data-color'] ?? ''] ?? hexTextColor(attribs['data-color']);
         const size = EMAIL_TEXT_SIZES[attribs['data-size'] ?? ''];
-        const style = [color ? `color:${color}` : '', size ? `font-size:${size}` : ''].filter(Boolean).join(';');
+        const font = TEXT_FONTS.includes(attribs['data-font'] as TextFont) ? TEXT_FONT_STACKS[attribs['data-font'] as TextFont] : '';
+        const style = [color ? `color:${color}` : '', size ? `font-size:${size}` : '', font ? `font-family:${font}` : ''].filter(Boolean).join(';');
         const out: sanitizeHtml.Attributes = style ? { style } : {};
         return { tagName, attribs: out };
       },
@@ -754,6 +756,11 @@ export interface SendCrmEmailInput {
   bodyFormat?: 'text' | 'md';
   /** Agrega al final la firma de quien envía (lib/crm-email-signature.ts). Las secuencias y los workflows no la piden. */
   signature?: boolean;
+  /**
+   * Imágenes del cuerpo ya resueltas (lib/crm-email-body-images.ts: las subidas para el registro desde el que se manda).
+   * Viajan dentro del email y quedan en lo registrado; cualquier otra imagen del cuerpo queda como su texto.
+   */
+  bodyImages?: SignatureInlineImage[];
   /** Archivos del registro ya resueltos (lib/crm-email-attachments.ts): los bytes para mandar y lo que queda guardado. */
   attachments?: { files: OutgoingAttachment[]; stored: StoredEmailAttachment[] };
   /** Override por email; además manda el setting del workspace. */
@@ -809,18 +816,21 @@ export async function sendCrmEmail(userId: string, input: SendCrmEmailInput): Pr
   // La imagen de la firma (un logo) viaja dentro del email con formato. En lo registrado y en el texto plano no va:
   // es de quien firma y nadie más la abre desde la app.
   const signatureFull = !saved?.body ? '' : saved.format === 'md' ? saved.body : plainToMarkdown(saved.body);
-  const inlineImages =
+  const signatureImages =
     saved?.format === 'md' && input.bodyFormat === 'md' && saved.body.includes('![') ? await signatureInlineImages(userId, input.senderId, saved.body) : [];
+  // Las imágenes del cuerpo también viajan adentro, pero esas sí quedan en lo registrado: son del registro, y las abre quien lo ve.
+  const bodyImages = input.bodyFormat === 'md' ? (input.bodyImages ?? []) : [];
+  const inlineImages = [...signatureImages, ...bodyImages];
   const signatureMd = saved?.format === 'md' ? withoutMarkdownImages(signatureFull) : signatureFull;
   const signature = !saved?.body ? '' : saved.format === 'md' ? emailMarkdownToText(signatureMd) : saved.body;
   // Con formato: el markdown (sin HTML crudo ni links peligrosos) es la fuente; de él salen el HTML y el texto plano.
-  const cleanBody = input.bodyFormat === 'md' ? sanitizeNoteMarkdown(input.body, BODY_MD_MAX) : '';
+  const cleanBody = input.bodyFormat === 'md' ? keepMarkdownImages(sanitizeNoteMarkdown(input.body, BODY_MD_MAX), new Set(bodyImages.map((img) => img.url))) : '';
   const bodyMd = input.bodyFormat === 'md' ? withSignature(cleanBody, signatureMd) : '';
   const bodyText = input.bodyFormat === 'md' ? withSignature(emailMarkdownToText(cleanBody), signature) : withSignature(input.body, signature);
   const htmlOpts = { token, tracking, unsubscribeLabel: input.unsubscribeLabel ?? null };
   const html =
     input.bodyFormat === 'md'
-      ? markdownToEmailHtml(inlineImages.length ? withSignature(cleanBody, signatureFull) : bodyMd, { ...htmlOpts, inlineImages })
+      ? markdownToEmailHtml(signatureImages.length ? withSignature(cleanBody, signatureFull) : bodyMd, { ...htmlOpts, inlineImages })
       : textToEmailHtml(bodyText, htmlOpts);
   const files = input.attachments?.files ?? [];
   const sentAt = dbNow();

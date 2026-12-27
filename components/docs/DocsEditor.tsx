@@ -100,6 +100,7 @@ import { DOCS_PAGE_DRAG_TYPE, isPageDrag, parsePageDrag } from '@/lib/docs-drag'
 import { databasePatch, defaultDatabase, normalizeDatabase } from '@/lib/docs-database';
 import {
   blockIndent,
+  collapsedAncestors,
   deleteRange,
   duplicateRange,
   expandRange,
@@ -145,6 +146,7 @@ import DbRowPanel, { type DbRowPanelMode } from './database/DbRowPanel';
 import { rememberUploadPreview, rememberUploadSize, uploadPreview } from './DocsEditorImage';
 import DocsEditorPlugins, { type DocsPluginApi, type DocsPluginHandle } from './DocsEditorPlugins';
 import EmojiShortcodePopover from './EmojiShortcodePopover';
+import DocsFindBar from './DocsFindBar';
 import { loadDocsEmoji } from '@/lib/docs-emoji';
 import { emojiSuggestions, matchEmojiQuery, matchEmojiShortcode, TURN_INTO_KEYS, turnIntoDigit, turnIntoShortcut } from '@/lib/docs-shortcuts';
 import { readSkinTone, withSkinTone } from '@/lib/emoji-skin';
@@ -4181,10 +4183,26 @@ export default function DocsEditor({
 
   // Link a un bloque (#<id>, "Copiar link al bloque", un resultado de la búsqueda): al abrir la página se
   // va a ese bloque y se marca un momento.
+  // Bloque al que ir cuando se terminen de abrir los toggles que lo esconden.
+  const pendingGoto = useRef<string | null>(null);
   const goToBlock = useCallback((id: string): boolean => {
     const el = document.querySelector<HTMLElement>(`[data-block-anchor="${CSS.escape(id)}"]`);
     if (!el) return false;
     const shown = (n: HTMLElement) => n.offsetParent !== null;
+    // Quien edita: se abren los toggles plegados que lo esconden (como en Notion) y se va al bloque.
+    if (!shown(el) && mode === 'edit') {
+      const i = blocks.findIndex((b) => b.id === id);
+      const open = new Set((i === -1 ? [] : collapsedAncestors(blocks, i)).map((k) => blocks[k].id));
+      if (open.size > 0) {
+        setBlocks((prev) => {
+          const next = prev.map((b) => (open.has(b.id) ? { ...b, collapsed: false } : b));
+          triggerSave(next);
+          return next;
+        });
+        pendingGoto.current = id;
+        return true;
+      }
+    }
     // Dentro de un toggle cerrado no se ve: se marca el bloque visible que lo contiene (el toggle),
     // que es un hermano anterior o un ancestro según cómo cuelgue.
     let target: HTMLElement | null = shown(el) ? el : null;
@@ -4202,7 +4220,78 @@ export default function DocsEditor({
     mark.classList.add('is-linked');
     window.setTimeout(() => mark.classList.remove('is-linked'), 2400);
     return true;
+  }, [blocks, mode, setBlocks, triggerSave]);
+  useEffect(() => {
+    const id = pendingGoto.current;
+    if (!id) return;
+    pendingGoto.current = null;
+    goToBlock(id);
+  }, [blocks, goToBlock]);
+
+  // Buscar en la página (Cmd+F), solo en la página completa de Docs (no embebida en Notes o Talk).
+  const [find, setFind] = useState<{ query: string; focus: number } | null>(null);
+  const findOpen = useRef(false);
+  findOpen.current = find !== null;
+  const [findStep, setFindStep] = useState<{ dir: 1 | -1; n: number } | null>(null);
+  /** Dónde estaba el cursor al abrir: al cerrar con Esc vuelve ahí. */
+  const findReturn = useRef<{ el: HTMLElement | null; range: Range | null } | null>(null);
+  useEffect(() => {
+    if (embedded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      // Adentro de un diálogo (compartir, Cmd+P) el atajo es del diálogo.
+      if (e.target instanceof Element && e.target.closest('dialog, [role="dialog"]')) return;
+      const key = e.key.toLowerCase();
+      if (key === 'f' && !e.shiftKey) {
+        e.preventDefault();
+        const sel = window.getSelection();
+        const inPage = !!sel && sel.rangeCount > 0 && !!rootRef.current?.contains(sel.anchorNode);
+        const picked = inPage ? sel!.toString().trim() : '';
+        if (!findOpen.current) {
+          const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          findReturn.current = { el: active, range: inPage ? sel!.getRangeAt(0).cloneRange() : null };
+        }
+        setFind((f) => ({
+          query: picked && !picked.includes('\n') && picked.length <= 200 ? picked : f?.query ?? '',
+          focus: (f?.focus ?? 0) + 1,
+        }));
+        return;
+      }
+      if (key === 'g' && findOpen.current) {
+        e.preventDefault();
+        setFindStep((s) => ({ dir: e.shiftKey ? -1 : 1, n: (s?.n ?? 0) + 1 }));
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [embedded]);
+  const closeFind = useCallback(() => {
+    setFind(null);
+    const back = findReturn.current;
+    findReturn.current = null;
+    if (back?.el?.isConnected) back.el.focus({ preventScroll: true });
+    if (back?.range && back.range.startContainer.isConnected) {
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(back.range);
+    }
   }, []);
+  /** Abre los toggles cerrados que esconden el bloque (como Notion); en edición queda guardado. */
+  const revealForFind = useCallback(
+    (id: string): boolean => {
+      const i = blocks.findIndex((b) => b.id === id);
+      const open = new Set((i === -1 ? [] : collapsedAncestors(blocks, i)).map((k) => blocks[k].id));
+      if (open.size === 0) return false;
+      setBlocks((prev) => {
+        const next = prev.map((b) => (open.has(b.id) ? { ...b, collapsed: false } : b));
+        if (mode === 'edit') triggerSave(next);
+        return next;
+      });
+      return true;
+    },
+    [blocks, mode, setBlocks, triggerSave],
+  );
+
   const hashDone = useRef(false);
   useEffect(() => {
     if (hashDone.current || embedded) return;
@@ -4215,7 +4304,8 @@ export default function DocsEditor({
     if (embedded) return;
     const onGoto = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
-      if (typeof id === 'string' && id) goToBlock(id);
+      // preventDefault: el índice de la página sabe que el editor se ocupó.
+      if (typeof id === 'string' && id && goToBlock(id)) e.preventDefault();
     };
     window.addEventListener(DOCS_GOTO_BLOCK_EVENT, onGoto);
     return () => window.removeEventListener(DOCS_GOTO_BLOCK_EVENT, onGoto);
@@ -4939,6 +5029,18 @@ export default function DocsEditor({
         </div>
       </div>
 
+      )}
+
+      {find && (
+        <DocsFindBar
+          rootRef={rootRef}
+          version={blocks}
+          initialQuery={find.query}
+          focusSignal={find.focus}
+          step={findStep}
+          reveal={revealForFind}
+          onClose={closeFind}
+        />
       )}
 
       {embedded ? null : coverUrl ? (

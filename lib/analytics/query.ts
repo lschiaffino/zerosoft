@@ -15,6 +15,7 @@ import {
   bucketSql,
   computeFunnel,
   computePaths,
+  pathsDrillPeople,
   computeRetention,
   periodSql,
   periodStartLocal,
@@ -999,8 +1000,10 @@ export async function runPaths(project: ProjectRow, q: PathsQuery, now = Date.no
       if (w) windows.set(person, w);
     }
   }
-  const owner = f ? `, ${PERSON_KEY} AS person` : '';
-  const ownerJoin = f ? personJoins(false) : '';
+  // La persona de cada fila: para quedarse con la gente del embudo o para el drill.
+  const withPerson = Boolean(f || q.drill);
+  const owner = withPerson ? `, ${PERSON_KEY} AS person` : '';
+  const ownerJoin = withPerson ? personJoins(false) : '';
   const rows = (await all(
     source === 'all'
       ? `SELECT e.session_id AS session, e.pathname AS path, e.event AS event, e.ts AS ts${owner} FROM analytics_events e ${ownerJoin}
@@ -1021,10 +1024,20 @@ export async function runPaths(project: ProjectRow, q: PathsQuery, now = Date.no
   const clean = pathCleaner({ groups: q.groups, exclude: q.exclude });
   const nodes = kept.map((x) => {
     const raw = String(x.event) === '$pageview' ? String(x.path ?? '') : String(x.event);
-    return { session: String(x.session), path: clean(q.collapseIds && String(x.event) === '$pageview' ? collapsePath(raw) : raw), ts: Number(x.ts) };
+    return {
+      session: String(x.session),
+      path: clean(q.collapseIds && String(x.event) === '$pageview' ? collapsePath(raw) : raw),
+      ts: Number(x.ts),
+      person: x.person == null ? null : String(x.person),
+    };
   });
+  const usable = nodes.filter((n): n is { session: string; path: string; ts: number; person: string | null } => Boolean(n.path));
+  if (q.drill) {
+    const drillPersons = pathsDrillPeople(usable, q.steps, q.startPath || null, q.endPath || null, q.drill);
+    return { kind: 'paths', links: [], topPaths: [], sessions: 0, truncated, drillPersons };
+  }
   const r = computePaths(
-    nodes.filter((n): n is { session: string; path: string; ts: number } => Boolean(n.path)),
+    usable,
     q.steps,
     q.startPath || null,
     30,
