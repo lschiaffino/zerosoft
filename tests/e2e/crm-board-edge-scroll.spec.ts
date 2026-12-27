@@ -61,13 +61,13 @@ for (const theme of ['light', 'dark'] as const) {
     await page.screenshot({ path: testInfo.outputPath(`edge-scroll-${theme}.png`) });
     const l = (await lastCol.boundingBox())!;
     await page.mouse.move(l.x + l.width / 2, l.y + 80, { steps: 8 });
+    const moved = page.waitForResponse((res) => res.url().endsWith(`/api/crm/deals/${deal.id}/move`) && res.request().method() === 'POST');
     await page.mouse.up();
 
     await expect(lastCol.locator(`.kb-card[data-deal-id="${deal.id}"]`)).toBeVisible();
     // Guardado: el deal quedó en la última etapa.
-    await expect
-      .poll(async () => (await ok<{ deal: { stage_id: string } }>(r.get(`/api/crm/deals/${deal.id}`))).deal.stage_id, { timeout: 60_000 })
-      .toBe(stages[7]);
+    expect((await moved).ok()).toBe(true);
+    expect((await ok<{ deal: { stage_id: string } }>(r.get(`/api/crm/deals/${deal.id}`))).deal.stage_id).toBe(stages[7]);
     await ctx.close();
   });
 }
