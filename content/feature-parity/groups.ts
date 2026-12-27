@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-12-26',
+  lastReviewed: '2026-12-27',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -324,6 +324,14 @@ const parity: ProductParity = {
         'Synced with the phone both ways. Sending a message to an archived chat unarchives it, like on WhatsApp, and Keep archived holds a chosen chat in Archived',
         'Sincronizado con el teléfono en los dos sentidos. Mandar un mensaje a un chat archivado lo desarchiva, como en WhatsApp, y Mantener archivado deja un chat elegido en Archivados',
         'Sincronizado com o celular nos dois sentidos. Enviar uma mensagem para uma conversa arquivada a desarquiva, como no WhatsApp, e Manter arquivada deixa uma conversa escolhida em Arquivadas',
+      ],
+    }),
+    row('get-to-zero', 'inbox', ['Get to zero (archive older chats at once)', 'Llegar a cero (archivar lo viejo de una vez)', 'Zerar a caixa (arquivar o antigo de uma vez)'], 'have', {
+      competitorHas: false,
+      detail: [
+        'The button next to the search archives every chat in the open list (with its line, folder and filters) older than a day, a week or a month, or all of them, saying how many first. Pinned chats stay. Up to 500 per run, with Undo; the phone gets the archives at the paced rate of Archive. The same as in Inbox, from Superhuman. Tested with the sample data and the fake WhatsApp',
+        'El botón al lado de la búsqueda archiva todos los chats de la lista abierta (con su línea, carpeta y filtros) más viejos que un día, una semana o un mes, o todos, y antes dice cuántos. Los fijados quedan. Hasta 500 por vez, con Deshacer; al teléfono le llegan al ritmo pausado de Archivar. Lo mismo que en Inbox, el de Superhuman. Probado con los datos de ejemplo y el WhatsApp de prueba',
+        'O botão ao lado da busca arquiva todas as conversas da lista aberta (com sua linha, pasta e filtros) mais antigas que um dia, uma semana ou um mês, ou todas, e antes diz quantas. As fixadas ficam. Até 500 por vez, com Desfazer; o celular recebe os arquivamentos no ritmo pausado de Arquivar. O mesmo que no Inbox, o do Superhuman. Testado com os dados de exemplo e o WhatsApp de teste',
       ],
     }),
     row('snooze', 'inbox', ['Snooze a chat', 'Posponer un chat', 'Adiar uma conversa'], 'have', {

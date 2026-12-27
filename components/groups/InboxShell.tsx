@@ -46,6 +46,7 @@ import { MuteDialog } from './wa/lazy-dialogs';
 import { ScheduledAllButton, useWhenLabels } from './Scheduled';
 import { StarredAllButton, jumpToLoadedMessage, unstarLinesMessage } from './wa/StarredAll';
 import { MarkAllReadBar } from './wa/MarkAllRead';
+import LinesZeroDialog from './wa/LinesZeroDialog';
 import { useMessageCue } from './wa/useMessageCue';
 import SearchHits from './wa/SearchHits';
 import { highlightParts, LINES_JUMP_EVENT } from '@/lib/lines-search-hits';
@@ -292,6 +293,7 @@ export default function InboxShell({
   const t = useTranslations('groups');
   const tf = useTranslations('common.ui.filter');
   const tAll = useTranslations('inboxWa.markAllRead');
+  const tZero = useTranslations('inbox.zero');
   // Las pestañas de filtro se deslizan de costado: el borde con más para ver se esfuma.
   const filtersEdges = useScrollEdges<HTMLDivElement>();
   const { style: chatStyle } = useChatStyle();
@@ -318,6 +320,8 @@ export default function InboxShell({
   const [muting, setMuting] = useState<ChatDto | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
+  // Llegar a cero (archivar lo viejo de la lista de una vez), como en Inbox.
+  const [zeroOpen, setZeroOpen] = useState(false);
   const [unreadTotal, setUnreadTotal] = useState<number | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const peopleById = useMemo(() => new Map(people.map((p) => [p.id, p.name || p.email])), [people]);
@@ -1015,6 +1019,26 @@ export default function InboxShell({
       void load(true);
     };
     showToast(res.complete ? tAll('done', { n: ids.length }) : tAll('more', { n: ids.length }), false, ids.length ? { label: t('swipe.undo'), onClick: () => void undo() } : undefined);
+  }
+
+  /**
+   * Llegar a cero (como el de Inbox): la lista abierta con sus filtros, página por página, para que el diálogo cuente y
+   * archive en tandas de 200 (app/api/groups/chats/bulk). Deshacer los desarchiva.
+   */
+  const zeroFetchPage = async (cursor: string) => {
+    const r = await api<ListData>(`/api/groups/chats?${query}&cursor=${encodeURIComponent(cursor)}&limit=200&meta=0`);
+    return r.data ? { rows: r.data.rows, next: r.data.next } : null;
+  };
+  function zeroDone(ids: string[], more: boolean, failed: boolean) {
+    setZeroOpen(false);
+    setSelected(new Set());
+    void load(true);
+    const undo = async () => {
+      for (const part of inBatches(ids, 200)) await api('/api/groups/chats/bulk', { body: { ids: part, action: 'unarchive' } });
+      void load(true);
+    };
+    const text = failed ? tZero('error') : more ? tZero('toastMore', { n: ids.length }) : tZero('toast', { n: ids.length });
+    showToast(text, failed, ids.length ? { label: t('swipe.undo'), onClick: () => void undo() } : undefined);
   }
 
 
@@ -1983,6 +2007,12 @@ export default function InboxShell({
             <ScheduledAllButton />
             {/* Los destacados de todos los chats, como "Mensajes destacados" de WhatsApp Web. */}
             <StarredAllButton endpoint="/api/groups/starred" buttonClassName="wa-icon-btn wa-filter-btn" onOpen={(it) => jumpToLoadedMessage(it.id) || openChat(it.chatId, it.id)} unstar={unstarLinesMessage} />
+            {/* Llegar a cero: en la bandeja, sus carpetas y listas, sin búsqueda (en Archivados y Eliminados no hay nada que archivar). */}
+            {!archivedView && !deletedView && !debounced && (
+              <button type="button" className="wa-icon-btn wa-filter-btn" onClick={() => setZeroOpen(true)} aria-haspopup="dialog" aria-label={tZero('button')} title={tZero('button')} data-testid="lines-zero-button">
+                <ArchiveIcon size={20} />
+              </button>
+            )}
             <button
               type="button"
               className={`wa-icon-btn wa-filter-btn${selectMode ? ' is-on' : ''}`}
@@ -2357,6 +2387,17 @@ export default function InboxShell({
       />
       {gestures.layer}
       <ContextMenu anchor={ctxMenu.open?.anchor ?? null} items={ctxMenu.open ? ctxItems(ctxMenu.open.id) : []} onClose={ctxMenu.close} />
+      {zeroOpen && (
+        <LinesZeroDialog
+          open
+          where={activeList ? activeList.name : t('inbox.title')}
+          listKey={query}
+          fetchPage={zeroFetchPage}
+          archive={async (ids) => Boolean((await api('/api/groups/chats/bulk', { body: { ids, action: 'archive' } })).data)}
+          onClose={() => setZeroOpen(false)}
+          onDone={zeroDone}
+        />
+      )}
       {toast}
     </Ctx.Provider>
   );
