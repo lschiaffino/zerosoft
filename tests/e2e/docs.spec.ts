@@ -17,10 +17,12 @@ test('Docs: el árbol es como Notion (flecha, ícono, sangría) y marca la pági
   await expect(active).toContainText(child.title);
   // Sin ícono elegido va el documento genérico (no un emoji de fábrica) y no hay estaciones.
   await expect(active.locator('.docs-tree-icon svg')).toBeVisible();
-  await expect(page.locator('.docs-tree')).not.toContainText('📄');
+  // Solo las filas de este test: otros specs dejan páginas con 📄 elegido en la base compartida.
+  const parentRow = page.locator('.docs-tree-row', { hasText: parent.title });
+  await expect(active).not.toContainText('📄');
+  await expect(parentRow).not.toContainText('📄');
   await expect(page.locator('.docs-tree-station')).toHaveCount(0);
   // La madre tiene flecha de plegado; la hija está sangrada un nivel más.
-  const parentRow = page.locator('.docs-tree-row', { hasText: parent.title });
   await expect(parentRow.locator('.docs-tree-chevron')).toHaveAttribute('aria-expanded', 'true');
   const [px, cx] = await Promise.all([
     parentRow.locator('.docs-tree-icon').boundingBox(),

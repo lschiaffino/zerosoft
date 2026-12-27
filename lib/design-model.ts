@@ -93,6 +93,7 @@ export interface TextEl extends BaseEl {
   weight: number;
   italic?: boolean;
   underline?: boolean;
+  strike?: boolean;
   uppercase?: boolean;
   color: string;
   align: Align;
@@ -207,6 +208,7 @@ const textSchema = z.object({
   weight: num(100, 900),
   italic: z.boolean().optional(),
   underline: z.boolean().optional(),
+  strike: z.boolean().optional(),
   uppercase: z.boolean().optional(),
   color,
   align: z.enum(['left', 'center', 'right']),

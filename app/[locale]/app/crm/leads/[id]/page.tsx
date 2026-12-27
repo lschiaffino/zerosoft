@@ -17,6 +17,7 @@ import { optionHelpersFor } from '@/lib/crm-property-options';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { ownerOptions } from '@/lib/crm-owners';
 import { withActivityFiles } from '@/lib/crm-files';
+import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import LocalDate from '@/components/ui/LocalDate';
 import { DATE_SLOT, TextAroundDate } from '@/components/ui/TextAroundDate';
 import RecordMoreMenu from '@/components/crm/RecordMoreMenu';
@@ -304,7 +305,7 @@ export default async function LeadPage(props: {
     </>
   );
 
-  // ---------- Derecha: contacto, empresa y deal del lead ----------
+  // ---------- Derecha: contacto, empresa, deal y registros de objetos propios del lead ----------
   const contactName = (c: { first_name: string; last_name: string; email: string }) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
   const rightCards: RecordCardNodes = {
     contact: (
@@ -352,6 +353,8 @@ export default async function LeadPage(props: {
         )}
       </RecordCard>
     ),
+    // Registros de objetos propios asociados al lead: una tarjeta por objeto.
+    objects: <RelatedObjectRecords workspaceId={user.id} entity="lead" entityId={lead.id} scope={scope} locale={locale} />,
   };
 
   // Cada tarjeta en la columna y el orden de la vista; las ocultas no se dibujan.

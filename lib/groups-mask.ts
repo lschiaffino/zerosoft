@@ -12,9 +12,20 @@ export function maskPhone(raw: string): string {
 /** Secuencias que pueden ser un teléfono: 8 o más dígitos con +, espacios o guiones. */
 const PHONE_RUN = /\+?\d[\d\s-]{6,}\d(@[\w.]+)?/g;
 
-/** Enmascara las secuencias de 8 o más dígitos (con +, espacios o guiones) dentro de un texto. */
+const MM = '(0?[1-9]|1[0-2])';
+const DD = '(0?[1-9]|[12]\\d|3[01])';
+const YYYY = '(19|20)\\d\\d';
+/** Una fecha (2026-12-27 o 27-12-2026), con la hora pegada si la hay ("2026-12-27 10" de "10:30"). */
+const DATE_RUN = new RegExp(`^(${YYYY}-${MM}-${DD}|${DD}-${MM}-${YYYY})( ([01]?\\d|2[0-3]))?$`);
+
+/** ¿Esta secuencia de PHONE_RUN es un teléfono? 8 o más dígitos y no una fecha. */
+function isPhoneRun(m: string): boolean {
+  return m.replace(/\D/g, '').length >= 8 && !DATE_RUN.test(m);
+}
+
+/** Enmascara las secuencias de 8 o más dígitos (con +, espacios o guiones) dentro de un texto, salvo las fechas. */
 export function maskPhoneText(text: string): string {
-  return String(text ?? '').replace(PHONE_RUN, (m) => (m.replace(/\D/g, '').length >= 8 ? maskPhone(m) : m));
+  return String(text ?? '').replace(PHONE_RUN, (m) => (isPhoneRun(m) ? maskPhone(m) : m));
 }
 
 /**
@@ -29,7 +40,7 @@ export function unmaskEdit(original: string, edited: string): string {
   if (!out.includes('•••')) return out;
   const byMask = new Map<string, string[]>();
   for (const m of String(original ?? '').match(PHONE_RUN) ?? []) {
-    if (m.replace(/\D/g, '').length < 8) continue;
+    if (!isPhoneRun(m)) continue;
     const k = maskPhone(m);
     byMask.set(k, [...(byMask.get(k) ?? []), m]);
   }

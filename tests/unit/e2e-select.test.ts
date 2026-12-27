@@ -91,18 +91,34 @@ describe('qué e2e corre un pull request (scripts/e2e-select.mjs)', () => {
     }
   });
 
-  it('un cambio en los workflows corre todo, con e2e-real, cuarentena y Docker', () => {
-    expect(plan(['.github/workflows/ci.yml'])).toMatchObject({ mode: 'full', shards: select.FULL_SHARDS, build: true, real: true, quarantine: true, docker: true });
-    expect(plan(['.github/workflows/security.yml'])).toMatchObject({ mode: 'full', shards: select.FULL_SHARDS });
+  it('ci.yml o una acción de .github/actions corre todo; ci.yml suma e2e-real, cuarentena y Docker', () => {
+    expect(plan(['.github/workflows/ci.yml'])).toMatchObject({ mode: 'full', shards: select.FULL_SHARDS, build: true, real: true, quarantine: true, docker: true, mac: false });
+    expect(plan(['.github/actions/x/action.yml'])).toMatchObject({ mode: 'full', shards: select.FULL_SHARDS, build: true, mac: false });
+  });
+
+  it('los demás workflows y la configuración de GitHub no corren e2e', () => {
+    for (const f of [
+      '.github/workflows/codeql.yml', '.github/workflows/cla.yml', '.github/workflows/security.yml', '.github/workflows/labels.yml',
+      '.github/workflows/dependency-audit.yml', '.github/workflows/evolution-image.yml', '.github/workflows/desktop.yml',
+      '.github/workflows/deploy-production.yml', '.github/dependabot.yml', '.github/CODEOWNERS', '.github/labels.yml',
+      '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/pull_request_template.md',
+    ]) {
+      expect(plan([f]), f).toMatchObject({ mode: 'none', specs: [], shards: 0, build: false, real: false, quarantine: false, docker: false, mac: false });
+    }
+    // Cada workflow que existe tiene su decisión: o es ci.yml (todo) o está en 'skip'. Uno nuevo sin anotar pide la suite completa.
+    for (const f of fs.readdirSync('.github/workflows')) {
+      if (f !== 'ci.yml') expect(compiled.skip(`.github/workflows/${f}`), f).toBe(true);
+    }
+    expect(plan(['.github/workflows/nuevo.yml']).mode).toBe('full');
   });
 
   it('la app de Mac en Swift corre (y CI result la espera) solo en un PR que toca lo suyo', () => {
-    for (const f of ['desktop-mac/App/AppDelegate.swift', '.github/workflows/desktop-mac.yml', '.github/workflows/ci.yml', 'lib/desktop-bridge.ts', 'desktop/privacy-facts.json']) {
+    for (const f of ['desktop-mac/App/AppDelegate.swift', '.github/workflows/desktop-mac.yml', 'lib/desktop-bridge.ts', 'desktop/privacy-facts.json']) {
       expect(plan([f]).mac, f).toBe(true);
     }
     // Solo la app de Mac: ningún e2e de la web.
     expect(plan(['desktop-mac/Sources/ZerosoftCore/DeepLink.swift'])).toMatchObject({ mode: 'none', build: false, mac: true });
-    for (const f of ['styles/inbox.css', 'lib/db.ts', 'desktop/src-tauri/src/lib.rs', 'components/auth/GoogleButton.tsx', 'docs/desktop-swift.md']) {
+    for (const f of ['styles/inbox.css', 'lib/db.ts', 'desktop/src-tauri/src/lib.rs', 'components/auth/GoogleButton.tsx', 'docs/desktop-swift.md', '.github/workflows/ci.yml']) {
       expect(plan([f]).mac, f).toBe(false);
     }
     // Fuera de un PR la corre su propio workflow; sin la lista de archivos, ante la duda, sí.

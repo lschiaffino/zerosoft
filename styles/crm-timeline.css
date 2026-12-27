@@ -154,6 +154,9 @@
 .em-signature-rich > :last-child { margin-bottom: 0; }
 .em-signature-rich p { margin: 0; }
 .em-signature-rich img { max-width: min(240px, 100%); max-height: 48px; width: auto; height: auto; display: block; }
+/* Imágenes dentro del cuerpo del email: en el editor y en el hilo nunca se salen de su columna. */
+.em-body-editor .track-rte-content img { max-width: 100%; max-height: 240px; width: auto; height: auto; }
+.em-body-rich img { max-width: 100%; max-height: 480px; width: auto; height: auto; display: block; }
 .em-attach { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
 .em-attach-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; flex: 1 1 100%; min-width: 0; }
 .em-attach-item { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; padding: 2px 0 2px 10px; border-left: 2px solid var(--line); }
@@ -197,7 +200,7 @@
   .em-signature-add { min-height: 40px; display: inline-flex; align-items: center; }
   .atl-followup .filter-select { min-height: 40px; }
   .em-scheduled-actions .btn, .em-scheduled-edit .btn, .em-scheduled-edit .input { min-height: 40px; }
-  .em-attach-btn { min-height: 40px; display: inline-flex; align-items: center; }
+  .em-attach-btn, .em-image-btn { min-height: 40px; display: inline-flex; align-items: center; }
   .em-attach-remove { min-width: 40px; min-height: 40px; }
   .em-attach-existing { min-height: 40px; }
   .em-replying .link-btn { min-height: 40px; }
