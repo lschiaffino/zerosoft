@@ -893,6 +893,7 @@ export default async function AppLayout(
                   due_tomorrow: tTriage.raw('notifications.due_tomorrow') as string,
                   due_today: tTriage.raw('notifications.due_today') as string,
                   overdue: tTriage.raw('notifications.overdue') as string,
+                  unblocked: tTriage.raw('notifications.unblocked') as string,
                 },
                 groupsMention: tTrack.raw('notifications.groupsMention') as string,
                 groupsAssigned: tTrack.raw('notifications.groupsAssigned') as string,

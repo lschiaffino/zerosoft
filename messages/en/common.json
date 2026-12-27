@@ -261,6 +261,7 @@
     "presenceHelp": "Lines: only people online get new chats. Away keeps their chats; Offline can hand them to others if a rule says so.",
     "groupTrackReleases": "Releases",
     "groupCrmMeetings": "Meetings",
+    "groupCrmCalls": "CRM calls",
     "openWorkspace": "Open the sales workspace"
   },
   "manifesto": {

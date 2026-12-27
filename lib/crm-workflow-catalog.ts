@@ -1,6 +1,6 @@
 // Solo tipos: este módulo lo usa el editor (cliente) y crm-workflows toca la DB.
 import type { ActionType, TriggerType, WorkflowInput } from './crm-workflows';
-import { LIST_FIELD, branchPathsMissing, createRecordMissing, delayMissing } from './crm-workflow-rules';
+import { ACTIVITY_FIELD, LIST_FIELD, branchPathsMissing, parseActivityValue, createRecordMissing, delayMissing } from './crm-workflow-rules';
 
 /**
  * Catálogo del editor de workflows: triggers y acciones agrupados (para los
@@ -216,7 +216,7 @@ export function actionMissing(type: ActionType, config: Record<string, unknown> 
   }
 }
 
-export type WorkflowProblem = 'name' | 'trigger' | 'criteria' | 'filterList' | 'action' | 'fields' | 'headers';
+export type WorkflowProblem = 'name' | 'trigger' | 'criteria' | 'filterList' | 'filterActivity' | 'action' | 'fields' | 'headers';
 
 /** Qué falta para poder guardar (el asistente no deja pasar sin esto). */
 export function workflowProblems(input: Pick<WorkflowInput, 'name' | 'triggers' | 'actions' | 'settings'>): WorkflowProblem[] {
@@ -240,6 +240,8 @@ export function triggerStepProblems(triggers: WorkflowInput['triggers'], setting
   if (triggers.some((t) => t.type === 'criteria_met') && !filters.some((f) => String(f.field ?? '').trim())) out.push('criteria');
   // Un filtro "es miembro de la lista" sin lista no se puede guardar (el servidor lo descartaría).
   if (filters.some((f) => String(f.field ?? '').trim() === LIST_FIELD && !String(f.value ?? '').trim())) out.push('filterList');
+  // Un filtro de actividad necesita un tipo y de 1 a 365 días (el servidor descartaría el resto).
+  if (filters.some((f) => String(f.field ?? '').trim() === ACTIVITY_FIELD && !parseActivityValue(f.value))) out.push('filterActivity');
   return out;
 }
 

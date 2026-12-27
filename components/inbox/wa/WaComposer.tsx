@@ -76,6 +76,8 @@ const WaComposer = forwardRef<
     attach?: (extra: MenuItem[]) => ReactNode;
     onCancelBanner: () => void;
     onSent: (messages: MessageDto[]) => void;
+    /** ⌘⌥Enter: el mensaje salió y el chat se marca hecho (lo hace la bandeja, con el id del chat al que se mandó). */
+    onSendDone?: (threadId: string) => void;
     /** "Responder desde": el chat de otra cuenta por el que sale (vacío: este). */
     via?: string;
     /** La cuenta de WhatsApp por la que sale la respuesta: la pestaña Stickers muestra los de esa. */
@@ -100,7 +102,7 @@ const WaComposer = forwardRef<
     /** Flecha arriba con el campo vacío: editar el último mensaje propio (lib/wa-edit-last.ts). true si empezó a editar. */
     onEditLast?: () => boolean;
   }
->(function WaComposer({ thread, via, stickerLine, snippets, disabled, paused, banner, above, editing, replyToId, attach, onCancelBanner, onSent, onSaveEdit, onSendLater, onError, onMic, onPasteFiles, mentionables, mentionAll, onTyping, commands, quickLast, onEditLast }, ref) {
+>(function WaComposer({ thread, via, stickerLine, snippets, disabled, paused, banner, above, editing, replyToId, attach, onCancelBanner, onSent, onSendDone, onSaveEdit, onSendLater, onError, onMic, onPasteFiles, mentionables, mentionAll, onTyping, commands, quickLast, onEditLast }, ref) {
   const t = useTranslations('inbox.composer');
   const w = useTranslations('inboxWa');
   const tav = useTranslations('groups.wa.availability');
@@ -251,7 +253,11 @@ const WaComposer = forwardRef<
     });
   };
 
-  const send = useCallback(async () => {
+  // ⌘⌥Enter: enviar y marcar hecho. Se marca cuando el mensaje salió: guardarlo saca el chat de Archivados (como
+  // WhatsApp), así que marcarlo antes lo volvería a traer.
+  const sendDone = useRef(onSendDone);
+  sendDone.current = onSendDone;
+  const send = useCallback(async (andDone = false) => {
     const body = text.trim();
     if (!body || busy || disabled || paused) return;
     if (editing) {
@@ -330,6 +336,7 @@ const WaComposer = forwardRef<
         }
         // Salió: la provisoria se va y entra la página del servidor de ese chat, que ya trae el mensaje guardado.
         pendingSends.emit({ type: 'sent', threadId, messages: r.data.messages, id: temp.id });
+        if (andDone) sendDone.current?.(threadId);
       });
       if (undoMs <= 0) {
         sendNow();
@@ -385,6 +392,7 @@ const WaComposer = forwardRef<
     ai.clearUndo();
     if (replyToId) onCancelBanner();
     onSent(r.data.messages);
+    if (andDone) sendDone.current?.(thread.id);
   }, [text, busy, disabled, editing, thread.id, via, replyToId, onSaveEdit, onCancelBanner, onSent, onError, ai.clearUndo, linkPv.linkPreview, linkPv.reset, mentionPool, undoMs, signature]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Un sticker del panel de emojis (pestaña Stickers): sale por la cola del chat, como respuesta si hay una cita. */
@@ -760,6 +768,12 @@ const WaComposer = forwardRef<
             if (e.key === 'Enter' && e.shiftKey && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
               e.preventDefault();
               if (!editing && !disabled && busy === '') later();
+              return;
+            }
+            // ⌘⌥Enter (Ctrl+Alt+Enter): enviar y marcar el chat como hecho, como en el correo.
+            if (e.key === 'Enter' && e.altKey && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              if (!editing) void send(true);
               return;
             }
             if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing) {
