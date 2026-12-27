@@ -1016,7 +1016,8 @@
       "required": "Fill in this field.",
       "fields": "Fill in the marked fields in the actions.",
       "criteria": "Add at least one criterion with a property.",
-      "filterList": "Pick the list of each list membership filter."
+      "filterList": "Pick the list of each list membership filter.",
+      "filterActivity": "Each activity filter needs a number of days from 1 to 365."
     },
     "saving": "Saving…",
     "saved": "Changes saved",
@@ -1120,7 +1121,20 @@
       "kindList": "List membership",
       "isMember": "is a member of",
       "isNotMember": "is not a member of",
-      "listUnavailable": "List not available"
+      "listUnavailable": "List not available",
+      "kindActivity": "Activity",
+      "hadActivity": "had",
+      "hadNoActivity": "had no",
+      "activityType": "Activity",
+      "activityDays": "In the last (days)",
+      "activityTypes": {
+        "any": "activity of any type",
+        "call": "call",
+        "meeting": "meeting",
+        "email": "email",
+        "note": "note",
+        "task": "completed task"
+      }
     },
     "notify": {
       "recipients": "Notify",
