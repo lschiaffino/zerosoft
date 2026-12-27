@@ -88,6 +88,7 @@ import * as r_crm_email_templates_id_f189f8 from "@/lib/routes/crm/email-templat
 import * as r_crm_email_templates_preview_86a0df from "@/app/api/crm/email-templates/preview/route";
 import * as r_crm_emails_d7a823 from "@/app/api/crm/emails/route";
 import * as r_crm_emails_draft_3af3c6 from "@/app/api/crm/emails/draft/route";
+import * as r_crm_emails_images_5ccff1 from "@/app/api/crm/emails/images/route";
 import * as r_crm_emails_scheduled_aa9f17 from "@/app/api/crm/emails/scheduled/route";
 import * as r_crm_exchange_rates_e5e3ee from "@/app/api/crm/exchange-rates/route";
 import * as r_crm_export_033fd1 from "@/app/api/crm/export/route";
@@ -319,6 +320,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/email-templates/preview": r_crm_email_templates_preview_86a0df,
   "/api/crm/emails": r_crm_emails_d7a823,
   "/api/crm/emails/draft": r_crm_emails_draft_3af3c6,
+  "/api/crm/emails/images": r_crm_emails_images_5ccff1,
   "/api/crm/emails/scheduled": r_crm_emails_scheduled_aa9f17,
   "/api/crm/exchange-rates": r_crm_exchange_rates_e5e3ee,
   "/api/crm/export": r_crm_export_033fd1,
