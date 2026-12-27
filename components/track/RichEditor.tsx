@@ -232,16 +232,23 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     const onDown = (e: PointerEvent) => {
       if (!styleRef.current?.contains(e.target as Node)) setStyleMenu(null);
     };
-    // Esc lo cierra aunque el foco no esté ni en el menú ni en el editor (el
-    // botón de la barra no se lleva el foco).
+    // Esc cierra el menú y nada más, esté donde esté el foco (el botón de la
+    // barra no se lo lleva): se atiende antes que nadie, así no cierra también
+    // el formulario o el panel que contiene al editor.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setStyleMenu(null);
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      const inMenu = styleRef.current?.contains(document.activeElement) ?? false;
+      setStyleMenu(null);
+      // El foco estaba en un campo del menú, que deja de existir: vuelve al texto.
+      if (inMenu) rootRef.current?.focus();
     };
     document.addEventListener('pointerdown', onDown, true);
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
     return () => {
       document.removeEventListener('pointerdown', onDown, true);
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
     };
   }, [styleMenu]);
   const [tooLong, setTooLong] = useState(false);
@@ -1603,7 +1610,7 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
               )}
             </span>
           )}
-          {linkInput && !toolbar && (
+          {linkInput && (
             <input
               className="input track-rte-link"
               autoFocus
@@ -1699,7 +1706,8 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
           ))}
         </div>
       )}
-      {(toolbar || (linkInput && !fixedToolbar)) && (
+      {/* Con la barra fija no hay barra flotante: saldría arriba de lo elegido, o sea encima de la fija, y taparía sus botones. */}
+      {!fixedToolbar && (toolbar || linkInput) && (
         <div
           className="track-rte-toolbar"
           role="toolbar"
