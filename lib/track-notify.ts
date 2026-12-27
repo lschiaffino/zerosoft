@@ -178,6 +178,7 @@ export function describeItem(item: TrackMailItem, locale: TrackMailLocale): stri
       return fill(a.commentedOn, vars);
     case 'status_change':
       if (meta.kind === 'unblocked') return fill(m.unblocked, vars);
+      if (meta.kind === 'blocked') return fill(m.blocked, vars);
       return fill(a.changedStatus, vars);
     case 'issue_update':
       return fill(a.updatedIssue, vars);
