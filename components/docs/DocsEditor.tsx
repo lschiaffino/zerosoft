@@ -146,6 +146,7 @@ import DocsEditorPlugins, { type DocsPluginApi, type DocsPluginHandle } from './
 import EmojiShortcodePopover from './EmojiShortcodePopover';
 import { loadDocsEmoji } from '@/lib/docs-emoji';
 import { emojiSuggestions, matchEmojiQuery, matchEmojiShortcode, TURN_INTO_KEYS, turnIntoDigit, turnIntoShortcut } from '@/lib/docs-shortcuts';
+import { readSkinTone, withSkinTone } from '@/lib/emoji-skin';
 
 /** Lo que el servidor fusionó (una automatización, una base, otra pestaña): se suma a lo que hay en pantalla. */
 export interface DocsRemoteMerge {
@@ -3186,8 +3187,10 @@ export default function DocsEditor({
       const shortcode = !isCode ? matchEmojiShortcode(beforeCaret) : null;
       if (shortcode) {
         const [before, after] = splitHtmlAt(removeHtmlRange(text, shortcode.start, caret), shortcode.start);
-        updateBlock(index, { content: `${before}${shortcode.emoji}${after}` });
-        pendingCaret.current = { index, offset: shortcode.start + shortcode.emoji.length };
+        // Con el tono de piel elegido en el selector de íconos (`:wave:` da la mano de ese tono).
+        const emoji = withSkinTone(shortcode.emoji, readSkinTone());
+        updateBlock(index, { content: `${before}${emoji}${after}` });
+        pendingCaret.current = { index, offset: shortcode.start + emoji.length };
         setFocusTick((v) => v + 1);
         setEmojiPick(null);
         closeSlash();

@@ -127,7 +127,7 @@ const INDEXED = new Set(EMOJI_INDEX.map((e) => e.emoji));
  * después de los de escribir, así `:fire`, `:+1` y `:tada` siguen dando lo de siempre. Llamarla dos veces
  * no repite nada.
  */
-export function extendEmojiIndex(rows: ReadonlyArray<readonly [emoji: string, name: string, keywords: string]>): void {
+export function extendEmojiIndex(rows: ReadonlyArray<readonly [emoji: string, name: string, keywords: string, ...rest: unknown[]]>): void {
   for (const [emoji, name, keywords] of rows) {
     if (INDEXED.has(emoji)) continue;
     INDEXED.add(emoji);
