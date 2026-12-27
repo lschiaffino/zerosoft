@@ -125,6 +125,8 @@ test('el composer de email del ticket en los cinco aspectos a 390: nada se sale 
   const ws = await workspace(browser, baseURL!, 'looks', true);
   try {
     await ok(ws.ctx.request.post(`/api/crm/tickets/${ws.ticket}/contacts`, { data: { contactId: ws.ana } }));
+    // Un email ya mandado: su hilo sale en el timeline con Responder y Reenviar.
+    await ok(ws.ctx.request.post('/api/crm/emails', { data: { recordType: 'ticket', recordId: ws.ticket, to: ws.anaEmail, subject: `A long subject for the thread card of the ticket ${ws.tag}`, body: 'Hello' } }));
     const page = await ws.ctx.newPage();
     for (const look of LOOKS) {
       await switchLook(page, look, ws.ctx.request);
@@ -142,6 +144,8 @@ test('el composer de email del ticket en los cinco aspectos a 390: nada se sale 
         when: form.getByTestId('timeline-email-when'),
         draft: form.getByTestId('timeline-email-save-draft'),
         submit: form.getByTestId('timeline-composer-submit'),
+        reply: page.locator('.em-thread').getByTestId('email-reply'),
+        forward: page.locator('.em-thread').getByTestId('email-forward'),
       };
       for (const [name, control] of Object.entries(controls)) {
         await control.scrollIntoViewIfNeeded();
@@ -353,6 +357,75 @@ test('plantillas y snippets en el composer del ticket: entran con los datos del 
     expect((await sent).status()).toBe(201);
     await expect(page.getByText('About your ticket, Ana').first()).toBeVisible();
   } finally {
+    await ws.ctx.close();
+  }
+});
+
+test('responder dentro del hilo desde el ticket: el email del ticket sale como hilo, con la respuesta del contacto, y la respuesta queda en el mismo hilo', async ({ browser, baseURL }) => {
+  const ws = await workspace(browser, baseURL!, 'reply');
+  const page = await ws.ctx.newPage();
+  const db = e2eDb();
+  try {
+    await ok(ws.ctx.request.post(`/api/crm/tickets/${ws.ticket}/contacts`, { data: { contactId: ws.ana } }));
+    const other = await ok<{ id: string }>(ws.ctx.request.post('/api/crm/tickets', { data: { name: `Another ticket ${ws.tag}` } }));
+    await ok(ws.ctx.request.post(`/api/crm/tickets/${other.id}/contacts`, { data: { contactId: ws.ana } }));
+    const subject = `Printer ${ws.tag}`;
+    const first = await ok<{ email: { id: string; user_id: string; thread_id: string } }>(
+      ws.ctx.request.post('/api/crm/emails', { data: { recordType: 'ticket', recordId: ws.ticket, to: ws.anaEmail, subject, body: 'Is it on?' } }),
+    );
+    // Lo que respondió el contacto, como lo deja la sincronización de Gmail u Outlook: en el mismo hilo.
+    const replyId = `<answer-${ws.tag}@client-e2e.test>`;
+    const at = new Date(Date.now() + 1000).toISOString().slice(0, 19).replace('T', ' ');
+    const inId = `in-${ws.tag}`;
+    await db.execute({
+      sql: `INSERT INTO crm_emails (id, user_id, contact_id, gmail_id, thread_id, source, direction, from_email, to_emails, subject, snippet, body_text, sent_at, created_at, message_id)
+            VALUES (?, ?, ?, ?, ?, 'gmail', 'in', ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [inId, first.email.user_id, ws.ana, `g-${inId}`, first.email.thread_id, ws.anaEmail, ws.email, `Re: ${subject}`, 'Yes, still broken', 'Yes, still broken', at, at, replyId],
+    });
+    await db.execute({ sql: 'INSERT INTO crm_email_contacts (email_id, contact_id, user_id) VALUES (?, ?, ?)', args: [inId, ws.ana, first.email.user_id] });
+
+    await page.goto(`/en/app/crm/tickets/${ws.ticket}?tab=activity`, { waitUntil: 'networkidle' });
+    // Un solo hilo con los dos mensajes (no una tarjeta suelta por email).
+    const thread = page.locator('.em-thread').filter({ hasText: subject });
+    await expect(thread).toHaveCount(1);
+    await expect(thread.locator('.em-count')).toContainText('2');
+    await expect(thread).toContainText('Yes, still broken');
+    await expect(page.locator('.tl-item').filter({ hasText: subject })).toHaveCount(1);
+
+    await thread.getByTestId('email-reply').click();
+    const form = page.locator('form.tl-composer');
+    await expect(form.locator('.em-replying')).toBeVisible();
+    await expect(form.getByTestId('timeline-email-to')).toHaveValue(ws.anaEmail);
+    await expect(form.getByTestId('timeline-subject')).toHaveValue(`Re: ${subject}`);
+    await form.getByRole('textbox', { name: 'Body' }).fill('Try turning it off and on.');
+    const sent = page.waitForResponse((r) => r.url().endsWith('/api/crm/emails') && r.request().method() === 'POST');
+    await form.getByTestId('timeline-composer-submit').click();
+    const res = await sent;
+    expect(res.status()).toBe(201);
+    const reply = ((await res.json()) as { email: { thread_id: string; in_reply_to: string } }).email;
+    // Mismo hilo, y en respuesta al mensaje del contacto (In-Reply-To): así queda agrupado en su programa de correo.
+    expect(reply.thread_id).toBe(first.email.thread_id);
+    expect(reply.in_reply_to).toBe(replyId);
+    await expect(form).toHaveCount(0);
+    await expect(thread).toHaveCount(1);
+    await expect(thread.locator('.em-count')).toContainText('3');
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(thread).toHaveCount(1);
+    await expect(thread.locator('.em-count')).toContainText('3');
+    await expect(thread).toContainText('Try turning it off and on.');
+    await expect(page.locator('.tl-item').filter({ hasText: subject })).toHaveCount(1);
+    // Las dos actividades quedan en el ticket.
+    const logged = await ok<{ rows: Array<{ ticket_id: string | null }> }>(ws.ctx.request.get(`/api/crm/activities?contactId=${ws.ana}&type=email`));
+    expect(logged.rows.map((a) => a.ticket_id)).toEqual([ws.ticket, ws.ticket]);
+
+    // Otro ticket del mismo contacto no muestra ese hilo.
+    await page.goto(`/en/app/crm/tickets/${other.id}?tab=activity`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('timeline-tab-note')).toBeVisible();
+    await expect(page.locator('.em-thread')).toHaveCount(0);
+    // Un hilo que no existe no se responde.
+    expect((await ws.ctx.request.post('/api/crm/emails', { data: { recordType: 'ticket', recordId: ws.ticket, to: ws.anaEmail, subject: 'x', body: 'y', threadId: 'no-such-thread' } })).status()).toBe(404);
+  } finally {
+    db.close();
     await ws.ctx.close();
   }
 });

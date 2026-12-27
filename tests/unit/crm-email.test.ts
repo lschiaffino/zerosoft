@@ -597,3 +597,34 @@ describe('Secuencias: ejecución', () => {
     expect((await listEnrollments(u.id, { contactId: c.id }))[0]).toMatchObject({ status: 'active', sender_id: u.id });
   });
 });
+
+// ---------- Responder en el hilo por Gmail ----------
+
+describe('respuesta en el hilo por Gmail', () => {
+  it('desde un ticket: el mismo thread de Gmail, In-Reply-To al último mensaje y References con todo el hilo', async () => {
+    const u = await makeUser('em-thread-headers');
+    await connectGmail(u.id);
+    const c = await createContact(u.id, { firstName: 'Gabi', email: 'gabi-hdr@client.test' });
+    const { createTicket } = await import('@/lib/crm-tickets');
+    const { addTicketContact } = await import('@/lib/crm-ticket-contacts');
+    const { sendCrmEmailAndSave } = await import('@/lib/crm-workflows');
+    const ticket = await createTicket(u.id, { name: 'Headers' });
+    await addTicketContact(u.id, ticket.id, c.id);
+    const mail = { recordType: 'ticket' as const, recordId: ticket.id, to: c.email, subject: 'Hola', body: 'Uno', fromEmail: u.email, senderId: u.id, tracking: false };
+    const first = await sendCrmEmailAndSave(u.id, mail);
+    expect(first).toMatchObject({ ok: true, via: 'gmail' });
+    expect(gmail.sent[0].raw).not.toContain('In-Reply-To:');
+    expect(gmail.sent[0].raw).not.toContain('References:');
+    // La respuesta del contacto, como la deja la sincronización.
+    gmail.add({ id: 'r1', threadId: 'thr-sent-1', from: `Gabi <${c.email}>`, to: 'me@acme.test', subject: 'Re: Hola', messageId: '<r1@client.test>', inReplyTo: '<sent-1@mail.gmail.com>', text: 'Dos' });
+    await syncMailbox(u.id, u.id);
+    // El primero salió antes que la respuesta (en el test caen en el mismo segundo y el orden quedaría al azar).
+    await getDb().prepare("UPDATE crm_emails SET sent_at = '2020-01-01T00:00:00.000Z' WHERE user_id = ? AND direction = 'out'").run(u.id);
+    const reply = await sendCrmEmailAndSave(u.id, { ...mail, subject: 'Re: Hola', body: 'Tres', threadId: 'thr-sent-1' });
+    expect(reply).toMatchObject({ ok: true, via: 'gmail' });
+    expect(gmail.sent[1].threadId).toBe('thr-sent-1');
+    expect(gmail.sent[1].raw).toContain('In-Reply-To: <r1@client.test>\r\n');
+    expect(gmail.sent[1].raw).toContain('References: <sent-1@mail.gmail.com> <r1@client.test>\r\n');
+    expect(reply.email).toMatchObject({ thread_id: 'thr-sent-1', in_reply_to: '<r1@client.test>' });
+  });
+});

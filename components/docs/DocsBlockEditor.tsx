@@ -70,6 +70,8 @@ interface DocsBlockEditorProps {
   /** Bloque subpágina: la página hija (título e ícono actuales) y cómo abrirla. */
   subpage?: { id: string; title: string; icon: string | null } | null;
   onOpenSubpage?: (id: string) => void;
+  /** Bloque subpágina en una página editable: la página donde está (la fila se puede arrastrar a otra página abierta). */
+  subpageDragFrom?: string;
   /** Clic en un bloque botón. */
   onRunButton?: (index: number, button: DocsButtonConfig) => void;
   /** Borra el bloque (con deshacer); lo usa el botón "Eliminar" de la configuración del bloque botón. */
@@ -115,7 +117,7 @@ function pastedBlocks(html: string, text: string, into: DocsBlockType): DocsBloc
 }
 
 const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
-  ({ readOnly = false, block, index, listIndex, listDepth = 0, onChange, onKeyDown, onFocus, focused, fileHref, pageLinks, cellPageLinks, cellMentionPage, onPasteFiles, onPasteBlocks, database, toc, trail, subpage, onOpenSubpage, onRunButton, onDeleteBlock, onInlineEquation, onPasteUrl, onPasteSynced }, ref) => {
+  ({ readOnly = false, block, index, listIndex, listDepth = 0, onChange, onKeyDown, onFocus, focused, fileHref, pageLinks, cellPageLinks, cellMentionPage, onPasteFiles, onPasteBlocks, database, toc, trail, subpage, onOpenSubpage, subpageDragFrom, onRunButton, onDeleteBlock, onInlineEquation, onPasteUrl, onPasteSynced }, ref) => {
     const t = useTranslations('docs');
     const locale = useLocale();
     const router = useRouter();
@@ -300,7 +302,7 @@ const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
     }
 
     if (block.type === 'subpage') {
-      return <SubpageBlock ref={setCardRef} block={block} index={index} focused={focused} onChange={onChange} onKeyDown={onKeyDown} onFocus={onFocus} page={subpage} onOpen={onOpenSubpage} />;
+      return <SubpageBlock ref={setCardRef} block={block} index={index} focused={focused} onChange={onChange} onKeyDown={onKeyDown} onFocus={onFocus} page={subpage} onOpen={onOpenSubpage} dragFrom={subpageDragFrom} />;
     }
 
     if (block.type === 'breadcrumb') {
