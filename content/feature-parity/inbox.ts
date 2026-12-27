@@ -302,6 +302,13 @@ const parity: ProductParity = {
       competitorHas: false,
       detail: ['Voice dictation in any field (Alt+Space) and from the reply field', 'Dictado de Voice en cualquier campo (Alt+Espacio) y desde el campo de respuesta', 'Ditado do Voice em qualquer campo (Alt+Espaço) e pelo campo de resposta'],
     }),
+    row('send-done', 'writing', ['Send and mark done', 'Enviar y marcar hecho', 'Enviar e marcar como feito'], 'have', {
+      detail: [
+        'Ctrl+Alt+Enter (⌘⌥Enter on a Mac) in the field sends and marks the thread done, in email and in WhatsApp chats. A WhatsApp chat is marked done once the message goes out (with Undo send on, after the countdown) and leaves the inbox like E, with Undo. In the shortcut help',
+        'Ctrl+Alt+Enter (⌘⌥Enter en Mac) en el campo manda y marca el hilo como hecho, en el correo y en los chats de WhatsApp. Un chat de WhatsApp se marca hecho cuando el mensaje sale (con Deshacer envío, al terminar la cuenta) y deja la bandeja como con E, con Deshacer. En la ayuda de atajos',
+        'Ctrl+Alt+Enter (⌘⌥Enter no Mac) no campo envia e marca a conversa como feita, no e-mail e nas conversas de WhatsApp. Uma conversa de WhatsApp é marcada como feita quando a mensagem sai (com Desfazer envio, ao fim da contagem) e deixa a caixa como com E, com Desfazer. Na ajuda de atalhos',
+      ],
+    }),
     row('undo-send', 'writing', ['Undo send', 'Deshacer envío', 'Desfazer envio'], 'have', {
       detail: [
         'Off by default; pick 5, 10, 20 or 30 seconds in Settings › Display (per person, the same in Lines). A WhatsApp text shows in the chat right away and waits; a reply or an email waits with the text in the field. A bar above the field counts down with Undo (the text goes back to the field and nothing is sent), Send now, and Ctrl or ⌘+Z with the field empty. Files, voice notes and stickers send right away. Esc on the bar sends right away. Closing the tab while something waits asks first; if you leave anyway, an email does not go out and its text stays as the thread draft',

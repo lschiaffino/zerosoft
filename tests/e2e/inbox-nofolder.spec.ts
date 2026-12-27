@@ -116,8 +116,9 @@ test('Lines: Sin carpeta arriba del árbol, filtra y sumar a una carpeta lo saca
   await expect(side.locator('.grf-ftree > li').first()).toHaveAttribute('data-testid', 'lines-nofolder', { timeout: 15_000 });
   await side.getByTestId('lines-nofolder').getByRole('link').click();
   await expect(page).toHaveURL(/folder=none/);
-  await expect(page.getByText(b).first()).toBeVisible();
-  await expect(page.getByText(a)).toHaveCount(0);
+  // Se mira la lista: el panel "Lo primero" del costado vacío muestra los chats que esperan sin importar la carpeta.
+  await expect(page.locator('.gr-row-item', { hasText: b })).toBeVisible();
+  await expect(page.locator('.gr-row-item', { hasText: a })).toHaveCount(0);
 
   // Menú de la fila, "Mover a carpeta": sale de la lista enseguida.
   await page.locator('.gr-row-item', { hasText: b }).click({ button: 'right' });

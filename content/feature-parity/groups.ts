@@ -197,6 +197,13 @@ const parity: ProductParity = {
         'Desligada por padrão; ative em Configurações › Aparência › Visualização (por pessoa, a mesma no Inbox). O que você envia pelo WhatsApp sai com seu nome em negrito na primeira linha ("*Ana:*"), assim o cliente sabe quem da equipe está respondendo: textos, legendas de arquivos e mensagens agendadas. O nome começa com seu primeiro nome e pode ser mudado ali; notas internas, figurinhas e notas de voz não são assinadas. Desfazer envio devolve o texto sem a assinatura',
       ],
     }),
+    row('send-close', 'inbox', ['Send and close a chat', 'Enviar y cerrar un chat', 'Enviar e fechar uma conversa'], 'have', {
+      detail: [
+        'Like Send and archive in Front: Ctrl+Alt+Enter (⌘⌥Enter on a Mac) in the field sends and closes the chat, with Undo in the notice. A chat already closed only sends. In the shortcut list. Tested with the fake provider',
+        'Como Enviar y archivar de Front: Ctrl+Alt+Enter (⌘⌥Enter en Mac) en el campo manda y cierra el chat, con Deshacer en el aviso. Un chat ya cerrado solo manda. En la lista de atajos. Probado con el proveedor falso',
+        'Como Enviar e arquivar do Front: Ctrl+Alt+Enter (⌘⌥Enter no Mac) no campo envia e fecha a conversa, com Desfazer no aviso. Uma conversa já fechada só envia. Na lista de atalhos. Testado com o provedor falso',
+      ],
+    }),
     row('undo-send', 'inbox', ['Undo send', 'Deshacer envío', 'Desfazer envio'], 'better', {
       competitorHas: false,
       detail: [
