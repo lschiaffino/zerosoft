@@ -2934,7 +2934,7 @@ export async function sendCrmEmailAndSave(
   const { sendCrmEmail, threadReplyInfo } = await import('./crm-email');
   // Responder en un thread: solo uno cuyos emails ve todos quien envía (suyos o de contactos que ve);
   // si no, como si no existiera. El In-Reply-To sale del thread, no de quien llama.
-  let reply: { threadId: string; inReplyTo: string } | null = null;
+  let reply: { threadId: string; inReplyTo: string; references: string } | null = null;
   if (input.threadId) {
     reply = await threadReplyInfo(userId, input.threadId, scope ?? undefined, input.senderId);
     if (!reply) return { ok: false, error: 'not_found' };
@@ -2962,6 +2962,7 @@ export async function sendCrmEmailAndSave(
     tracking: input.tracking,
     threadId: reply?.threadId ?? null,
     inReplyTo: reply?.inReplyTo || null,
+    references: reply?.references || null,
     dealId: recordType === 'deal' ? recordId : null,
     companyId: recordType === 'company' ? recordId : null,
     ticketId: recordType === 'ticket' ? recordId : null,

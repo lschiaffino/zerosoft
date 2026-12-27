@@ -2120,11 +2120,27 @@ const LEAD_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = {
   created: { expr: 'l.created_at', type: 'date', date: 'utc' },
 };
 
+/** Propiedades de un ticket asociado (alias tk), las del listado de tickets. */
+const TICKET_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = {
+  name: { expr: 'tk.name', type: 'text' },
+  pipeline: { expr: '(SELECT xts.pipeline_id FROM crm_ticket_stages xts WHERE xts.id = tk.stage_id)', type: 'select' },
+  stage: { expr: 'tk.stage_id', type: 'select' },
+  status: { expr: '(SELECT xts.kind FROM crm_ticket_stages xts WHERE xts.id = tk.stage_id)', type: 'select' },
+  priority: { expr: 'tk.priority', type: 'select' },
+  source: { expr: 'tk.source', type: 'select' },
+  owner: { expr: 'tk.owner_id', type: 'select', owner: true },
+  created: { expr: 'tk.created_at', type: 'date', date: 'utc' },
+  closedAt: { expr: 'tk.closed_at', type: 'date' },
+};
+
 /**
  * Cómo se llega del registro del listado (alias de afuera) a cada objeto
  * asociado (alias de adentro, el de su mapa de propiedades). La empresa de un
  * contacto cuenta la principal y las demás asociadas. Los leads son los del
  * contacto o la empresa, y el de un deal es el lead que se convirtió en él.
+ * Los tickets de un contacto o una empresa son aquellos donde es el principal
+ * o uno de los demás (crm_ticket_contacts, crm_ticket_companies); los de un
+ * deal, los que lo tienen como deal.
  */
 const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<AssocFilterKind, { alias: string; head: string }>>> = {
   contacts: {
@@ -2138,6 +2154,11 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<Ass
       head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xfa JOIN crm_deals d ON d.id = xfa.deal_id WHERE xfa.contact_id = c.id AND d.user_id = c.user_id',
     },
     lead: { alias: 'l', head: 'EXISTS (SELECT 1 FROM crm_leads l WHERE l.contact_id = c.id AND l.user_id = c.user_id' },
+    ticket: {
+      alias: 'tk',
+      head: `EXISTS (SELECT 1 FROM crm_tickets tk WHERE tk.user_id = c.user_id
+        AND (tk.contact_id = c.id OR tk.id IN (SELECT xfa.ticket_id FROM crm_ticket_contacts xfa WHERE xfa.contact_id = c.id AND xfa.user_id = c.user_id))`,
+    },
   },
   companies: {
     contact: {
@@ -2150,6 +2171,11 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<Ass
       head: 'EXISTS (SELECT 1 FROM crm_deal_companies xfa JOIN crm_deals d ON d.id = xfa.deal_id WHERE xfa.company_id = co.id AND d.user_id = co.user_id',
     },
     lead: { alias: 'l', head: 'EXISTS (SELECT 1 FROM crm_leads l WHERE l.company_id = co.id AND l.user_id = co.user_id' },
+    ticket: {
+      alias: 'tk',
+      head: `EXISTS (SELECT 1 FROM crm_tickets tk WHERE tk.user_id = co.user_id
+        AND (tk.company_id = co.id OR tk.id IN (SELECT xfa.ticket_id FROM crm_ticket_companies xfa WHERE xfa.company_id = co.id AND xfa.user_id = co.user_id))`,
+    },
   },
   deals: {
     company: {
@@ -2161,6 +2187,7 @@ const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<Ass
       head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xfa JOIN crm_contacts c ON c.id = xfa.contact_id WHERE xfa.deal_id = d.id AND c.user_id = d.user_id',
     },
     lead: { alias: 'l', head: 'EXISTS (SELECT 1 FROM crm_leads l WHERE l.deal_id = d.id AND l.user_id = d.user_id' },
+    ticket: { alias: 'tk', head: 'EXISTS (SELECT 1 FROM crm_tickets tk WHERE tk.deal_id = d.id AND tk.user_id = d.user_id' },
   },
 };
 
@@ -2169,6 +2196,7 @@ const ASSOC_BASE_FIELDS: Record<AssocFilterKind, Record<string, AdvancedFieldDef
   contact: CONTACT_ADV_FIELDS,
   deal: DEAL_ADV_FIELDS,
   lead: LEAD_ASSOC_FIELDS,
+  ticket: TICKET_ASSOC_FIELDS,
 };
 
 /**

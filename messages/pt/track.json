@@ -1894,6 +1894,7 @@
       "issue_deleted": "excluiu",
       "issue_restored": "restaurou",
       "issue_purged": "excluiu de vez",
+      "issue_auto_purged": "removeu de Excluídos recentemente os issues que completaram 30 dias",
       "comment_created": "comentou em",
       "comment_updated": "editou um comentário em",
       "comment_deleted": "excluiu um comentário em",
@@ -1951,7 +1952,8 @@
       "labels": "Etiquetas",
       "templates": "Modelos",
       "members": "Membros",
-      "projects": "Teams"
+      "projects": "Teams",
+      "count": "Issues"
     },
     "values": {
       "owner": "Dono",
