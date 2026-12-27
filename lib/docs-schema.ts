@@ -264,6 +264,8 @@ const docsBaseBlockSchema = z.object({
   // Tabla simple con celdas en HTML-lite; sin esto son texto plano (lib/docs-table-cells.ts).
   cells: z.literal('html').optional(),
   cell_bg: z.array(z.array(z.string().max(16)).max(20)).max(200).optional(),
+  // Celdas combinadas: [fila, columna, filas, columnas] (sanitizeBlocks descarta las que no entran o se pisan).
+  cell_merges: z.array(z.array(z.number().int().min(0).max(200)).length(4)).max(400).optional(),
   color: z.enum(DOCS_BLOCK_COLORS as [DocsBlockColor, ...DocsBlockColor[]]).optional(),
 });
 

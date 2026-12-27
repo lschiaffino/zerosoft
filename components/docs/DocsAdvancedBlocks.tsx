@@ -11,6 +11,7 @@ import DocsGlyph from './DocsGlyphs';
 import DocsPageIcon from './DocsPageIcon';
 import { pageLinkHref, subpageBlockTarget, subpageBlockTitle } from '@/lib/docs-page-links';
 import { DOCS_PAGE_DRAG_TYPE, encodePageDrag } from '@/lib/docs-drag';
+import { DOCS_GOTO_BLOCK_EVENT } from '@/lib/docs-search';
 
 export { renderTex, texFromContent } from '@/lib/docs-math';
 
@@ -146,7 +147,15 @@ export const TocBlock = forwardRef<HTMLDivElement, CardProps & { toc: TocEntry[]
                 href={`#${e.anchor}`}
                 onClick={(ev) => {
                   ev.preventDefault();
-                  const el = document.querySelector<HTMLElement>(`[data-block-anchor="${e.blockId}"]`);
+                  const anchor = `[data-block-anchor="${CSS.escape(e.blockId)}"]`;
+                  // El editor va al título y abre los toggles plegados que lo esconden.
+                  const handled = !window.dispatchEvent(new CustomEvent(DOCS_GOTO_BLOCK_EVENT, { detail: e.blockId, cancelable: true }));
+                  if (handled) {
+                    // Después de que se abran (un render): el foco al título, sin volver a mover la página.
+                    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(`${anchor} .docs-editable`)?.focus({ preventScroll: true })));
+                    return;
+                  }
+                  const el = document.querySelector<HTMLElement>(anchor);
                   el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   el?.querySelector<HTMLElement>('.docs-editable')?.focus();
                 }}

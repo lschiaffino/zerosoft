@@ -214,14 +214,15 @@ export async function listLinks(
   }
 
   const whereSql = where.join(' AND ');
-  const pageSize = Math.min(Math.max(params.pageSize ?? 10, 1), 50);
+  // Enteros: ?page=1.5 llegaba como LIMIT/OFFSET con decimales y SQLite cortaba (datatype mismatch).
+  const pageSize = Math.min(Math.max(Math.floor(params.pageSize ?? 10), 1), 50);
   const total = (
     (await db.prepare(`SELECT COUNT(*) AS c FROM links l WHERE ${whereSql}`).get(...args)) as {
       c: number;
     }
   ).c;
   const pages = Math.max(Math.ceil(total / pageSize), 1);
-  const page = Math.min(Math.max(params.page ?? 1, 1), pages);
+  const page = Math.min(Math.max(Math.floor(params.page ?? 1), 1), pages);
   const order = params.sort === 'clicks' ? 'l.clicks DESC, l.created_at DESC' : 'l.created_at DESC, l.id';
   const links = (await db
     .prepare(`${LINK_SELECT} WHERE ${whereSql} ORDER BY ${order} LIMIT ? OFFSET ?`)
