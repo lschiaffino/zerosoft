@@ -50,7 +50,7 @@ import {
   type FilterRule,
 } from './crm-filters';
 import { filterTypeFor, UNIQUE_FIELD_TYPES } from './crm-custom-fields';
-import { ASSOC_FILTER_KEYS, MAX_LIST_GROUPS, OWNER_UNASSIGNED, type AssocFilterKind, type NestedFilter } from './crm-filter-model';
+import { ASSOC_FILTER_KEYS, MAX_LIST_GROUPS, OBJECT_ASSOC_ID, OWNER_UNASSIGNED, type AssocFilterKind, type NestedFilter } from './crm-filter-model';
 export { ASSOC_FILTER_KEYS, type AssocFilterKind } from './crm-filter-model';
 import { assertUniqueCustom, hasDuplicateValues, isUniqueEntity } from './crm-unique';
 import { trashRecords } from './crm-trash';
@@ -2238,6 +2238,31 @@ const ASSOC_LABEL_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Reco
   },
 };
 
+/** Propiedades de un registro de objeto propio asociado (alias orc), las del listado del objeto. */
+const OBJECT_ASSOC_FIELDS: Record<string, AdvancedFieldDef> = {
+  name: { expr: 'orc.name', type: 'text' },
+  owner: { expr: 'orc.owner_id', type: 'select', owner: true },
+  created: { expr: 'orc.created_at', type: 'date', date: 'utc' },
+  updated: { expr: 'orc.updated_at', type: 'date', date: 'utc' },
+};
+
+/**
+ * Los registros de un objeto propio asociados al registro del listado
+ * (crm_object_links, del lado del registro del objeto), con OBJECT_ASSOC_ID en
+ * lugar del id del objeto (lib/crm-filters.ts fieldDefOf lo reemplaza).
+ */
+function objectAssocHead(entity: 'contact' | 'company' | 'deal', outer: string): string {
+  return `EXISTS (SELECT 1 FROM crm_object_links xol JOIN crm_object_records orc ON orc.id = xol.record_id
+        WHERE xol.user_id = ${outer}.user_id AND xol.entity = '${entity}' AND xol.entity_id = ${outer}.id
+        AND orc.user_id = ${outer}.user_id AND orc.object_id = '${OBJECT_ASSOC_ID}'`;
+}
+
+const OBJECT_ASSOC_LINKS: Record<keyof typeof ASSOC_LINKS, { alias: string; head: string }> = {
+  contacts: { alias: 'orc', head: objectAssocHead('contact', 'c') },
+  companies: { alias: 'orc', head: objectAssocHead('company', 'co') },
+  deals: { alias: 'orc', head: objectAssocHead('deal', 'd') },
+};
+
 function assocFilterFields(entity: keyof typeof ASSOC_LINKS): Record<string, AdvancedFieldDef> {
   const out: Record<string, AdvancedFieldDef> = {};
   for (const [kind, link] of Object.entries(ASSOC_LINKS[entity]) as Array<[AssocFilterKind, { alias: string; head: string }]>) {
@@ -2254,6 +2279,12 @@ function assocFilterFields(entity: keyof typeof ASSOC_LINKS): Record<string, Adv
   for (const [kind, link] of Object.entries(ASSOC_LABEL_LINKS[entity]) as Array<[AssocFilterKind, { alias: string; head: string }]>) {
     out[`assoc.${kind}.label`] = { expr: 'xal', type: 'select', assocLabels: true, exists: link.head, existsAlias: link.alias };
   }
+  // Registros de objetos propios (`assoc.obj:<id>.<prop>`): plantillas que fieldDefOf completa con el id del objeto.
+  const obj = OBJECT_ASSOC_LINKS[entity];
+  for (const [key, base] of Object.entries(OBJECT_ASSOC_FIELDS)) out[`assoc.obj:*.${key}`] = { ...base, exists: obj.head, existsAlias: obj.alias };
+  out['assoc.obj:*.custom'] = { expr: '', type: 'text', linkOnly: true, exists: obj.head, existsAlias: obj.alias };
+  const objCountHead = obj.head.replace(/^EXISTS \(SELECT 1 FROM/, '(SELECT COUNT(*) FROM');
+  out['assoc.obj:*.count'] = { expr: `${objCountHead})`, type: 'number', countHead: objCountHead, countAlias: obj.alias };
   return out;
 }
 

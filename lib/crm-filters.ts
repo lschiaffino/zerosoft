@@ -21,11 +21,13 @@ import {
   DATE_PERIOD_OPS,
   MAX_FILTER_GROUPS,
   MAX_GROUP_RULES,
+  OBJECT_ASSOC_ID,
   OWNER_ME,
   OWNER_UNASSIGNED,
   cleanFilterModel,
   isIsoDay,
   parseDays,
+  parseObjectAssocKey,
   ruleValues,
   type DatePeriodOp,
   type FilterCond,
@@ -157,6 +159,28 @@ const DAY_MS = 86_400_000;
 
 export function escapeLike(s: string): string {
   return s.replace(/[\\%_]/g, (m) => `\\${m}`);
+}
+
+/**
+ * La definición de una propiedad del filtro. Las de los registros asociados de
+ * un objeto propio (`assoc.obj:<id>.<prop>`) salen de su plantilla
+ * (`assoc.obj:*.<prop>`) con el id del objeto en el SQL: el id solo admite
+ * letras, números y guiones, así que va literal y no rompe la consulta.
+ */
+export function fieldDefOf(fields: Record<string, AdvancedFieldDef>, key: string): AdvancedFieldDef | undefined {
+  // La plantilla no es una propiedad que se pueda pedir.
+  if (key.startsWith('assoc.obj:*.')) return undefined;
+  if (Object.prototype.hasOwnProperty.call(fields, key)) return fields[key];
+  const obj = parseObjectAssocKey(key);
+  if (!obj) return undefined;
+  const tplKey = `assoc.obj:*.${obj.prop}`;
+  const tpl = Object.prototype.hasOwnProperty.call(fields, tplKey) ? fields[tplKey] : undefined;
+  if (!tpl) return undefined;
+  const put = (sql: string | undefined) => (sql === undefined ? undefined : sql.split(OBJECT_ASSOC_ID).join(obj.objectId));
+  const out: AdvancedFieldDef = { ...tpl, expr: put(tpl.expr)! };
+  if (tpl.exists !== undefined) out.exists = put(tpl.exists);
+  if (tpl.countHead !== undefined) out.countHead = put(tpl.countHead);
+  return out;
 }
 
 function marks(n: number): string {
@@ -418,11 +442,10 @@ export function compileRule(ctx: FilterContext, rule: FilterCond): SqlCondition 
   }
 
   // Propiedad propia de un asociado (`assoc.<objeto>.custom:<name>`): solo las que quien filtra ve en ese objeto.
-  const assocCustom = /^assoc\.([a-z]+)\.custom:(.+)$/.exec(rule.f);
+  const assocCustom = /^assoc\.([a-z]+|obj:[A-Za-z0-9-]{1,64})\.custom:(.+)$/.exec(rule.f);
   if (assocCustom) {
     const [, kind, name] = assocCustom;
-    const linkKey = `assoc.${kind}.custom`;
-    const link = Object.prototype.hasOwnProperty.call(ctx.fields, linkKey) ? ctx.fields[linkKey] : undefined;
+    const link = fieldDefOf(ctx.fields, `assoc.${kind}.custom`);
     const types = ctx.assocCustomTypes?.[kind];
     const type = types && Object.prototype.hasOwnProperty.call(types, name) ? types[name] : undefined;
     if (!link?.exists || !link.existsAlias || !type || !CUSTOM_NAME.test(name)) return null;
@@ -433,7 +456,7 @@ export function compileRule(ctx: FilterContext, rule: FilterCond): SqlCondition 
     return cond ? existsRule(link.exists, cond, rule.q === 'all') : null;
   }
 
-  let def: AdvancedFieldDef | undefined = Object.prototype.hasOwnProperty.call(ctx.fields, rule.f) ? ctx.fields[rule.f] : undefined;
+  let def: AdvancedFieldDef | undefined = fieldDefOf(ctx.fields, rule.f);
   if (def?.linkOnly) return null;
   // Etiqueta de asociación: sobre la fila del vínculo, no sobre el otro objeto.
   if (def?.assocLabels) return assocLabelCondition(def, op, values);

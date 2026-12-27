@@ -2082,6 +2082,9 @@
       "ticket": "Propiedades de los tickets asociados"
     },
     "assocLabel": "Etiqueta de asociación",
+    "assocObject": "Registros asociados de {plural}",
+    "groupAssocObject": "Registros asociados de {plural}",
+    "assocCountObject": "Cantidad de registros asociados de {plural}",
     "assocCount": {
       "company": "Cantidad de empresas asociadas",
       "contact": "Cantidad de contactos asociados",
