@@ -205,6 +205,11 @@
       "a": "Quais tarefas ainda estão rodando?",
       "b": "Quais tarefas falharam e por quê?",
       "c": "Quais tarefas terminadas ainda não têm pull request?"
+    },
+    "relay": {
+      "a": "De quais números posso enviar?",
+      "b": "Como envio um WhatsApp pela API?",
+      "c": "Quais webhooks este workspace tem?"
     }
   },
   "page": {

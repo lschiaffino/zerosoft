@@ -6,7 +6,7 @@
     "unavailable": "Este diagrama no se pudo dibujar ahora. Abajo está su código."
   },
   "meta": {
-    "tagline": "Veintiuna apps open source para tu equipo.",
+    "tagline": "Veintidós apps open source para tu equipo.",
     "description": "Apps open source para empresas: CRM, chat de soporte, agentes de IA, automatizaciones, docs y más. Corrélas en tu servidor por $0 o usá zerosoft Cloud.",
     "homeTitle": "zerosoft: apps open source para empresas, del CRM a los docs"
   },
@@ -58,7 +58,8 @@
       "calls": "Graba llamadas de venta y muestra qué mueve los deals",
       "fleet": "Mirá y respondé a tus agentes de código, PRs y deploys",
       "time": "Registrá horas por proyecto y mirá cuánto podés facturar",
-      "crew": "Corré agentes de código en paralelo, cada uno en su VM y su rama"
+      "crew": "Corré agentes de código en paralelo, cada uno en su VM y su rama",
+      "relay": "Mandá WhatsApp desde tu código con una API, webhooks y un registro"
     },
     "building": "Próximamente",
     "downloadMac": "Descargar para Mac",
@@ -244,6 +245,7 @@
     "groupFleet": "Sesiones de agentes",
     "groupTimeProjects": "Proyectos de Time",
     "groupCrew": "Tareas de Crew",
+    "groupRelay": "Keys y webhooks de Relay",
     "preview": "Vista previa",
     "comingSoon": "Próximamente",
     "disabledApps": "Desactivadas para esta cuenta",
@@ -266,7 +268,7 @@
   },
   "manifesto": {
     "p1": "Un equipo de diez personas paga <strong>$6.000 al año</strong> por un CRM, $1.440 por agendar reuniones y $420 por acortar links. Esos precios se calculan por cabeza o por plan.",
-    "p2": "Correr ese software cuesta mucho menos. Las veintiuna apps de zerosoft entran en <strong>un contenedor y un archivo SQLite</strong>, en un servidor chico.",
+    "p2": "Correr ese software cuesta mucho menos. Las veintidós apps de zerosoft entran en <strong>un contenedor y un archivo SQLite</strong>, en un servidor chico.",
     "p3": "Por eso publicamos el código. El core de cada app es AGPLv3: lo podés leer, cambiar y correr en tu servidor sin pagarnos nada.",
     "final": "Por qué hacemos zerosoft.",
     "p4": "Si preferís que lo operemos nosotros, zerosoft Cloud cobra por workspace y por uso. Sumar a alguien al equipo no cambia la factura.",
@@ -365,6 +367,9 @@
     },
     "crew": {
       "desc": "Dale tareas a Claude Code, Codex o Gemini CLI sobre tus repositorios de GitHub: cada una corre en su propia VM y su propia rama, con terminal en vivo, el diff y un pull request."
+    },
+    "relay": {
+      "desc": "Una API de mensajería sobre tus números de Lines: mandá WhatsApp desde tu código, recibí los eventos en tus webhooks y mirá cada entrega en el registro."
     }
   },
   "model": {
@@ -539,7 +544,7 @@
   },
   "home": {
     "hero": {
-      "title1": "Veintiuna apps para tu equipo.",
+      "title1": "Veintidós apps para tu equipo.",
       "title2": "Cero licencias.",
       "sub": "Alternativas open source a HubSpot, Calendly, Linear, Notion, Bitly y 14 productos más que tu equipo paga cada mes. Corrélas en tu servidor por $0 o usalas en zerosoft Cloud.",
       "ctaStart": "Empezá gratis",
@@ -596,7 +601,7 @@
         "b3": "Plantillas, comentarios y permisos"
       },
       "one": {
-        "title": "Una cuenta para las veintiuna apps.",
+        "title": "Una cuenta para las veintidós apps.",
         "desc": "Invitás a tu equipo una sola vez. Encontrás contactos, empresas, negocios, links, docs y tareas desde una sola barra de búsqueda, y saltás entre apps sin cambiar de herramienta."
       },
       "replaces": "Reemplaza a {rival}",
@@ -675,6 +680,9 @@
       "crew": {
         "line": "Corré agentes de código en paralelo y abrí sus pull requests."
       },
+      "relay": {
+        "line": "Mandá WhatsApp desde tu código y seguí cada entrega."
+      },
       "analytics": {
         "line": "Preguntas, SQL y tableros sobre tus datos."
       }
@@ -691,7 +699,7 @@
       "total": "Total por año",
       "zeroTitle": "zerosoft, en tu servidor",
       "footnote": "Precios de lista citados en nuestras páginas de producto, con facturación mensual, para 10 usuarios (Bitly Core es un plan fijo). Los proveedores cambian sus precios: chequeá sus sitios. zerosoft no está afiliado a ninguna de estas empresas.",
-      "rApps": "Las veintiuna apps",
+      "rApps": "Las veintidós apps",
       "rSeats": "Usuarios",
       "rLicense": "Licencia",
       "rData": "Tus datos",
@@ -836,7 +844,7 @@
   },
   "appHome": {
     "title": "Tus apps",
-    "lead": "Las veintiuna apps de tu workspace. Elegí una para empezar.",
+    "lead": "Las veintidós apps de tu workspace. Elegí una para empezar.",
     "apps": "Apps",
     "open": "Abrir {name}",
     "linkSummary": "Resumen de Link",
@@ -1021,7 +1029,7 @@
   "notFound": {
     "sign": "Error 404",
     "title": "Esta página no existe.",
-    "body": "El link puede tener un error o la página se mudó. Desde el inicio llegás a las veintiuna apps.",
+    "body": "El link puede tener un error o la página se mudó. Desde el inicio llegás a las veintidós apps.",
     "cta": "Ir al inicio",
     "meta": "Página no encontrada"
   },

@@ -56,6 +56,7 @@ export const GUARDS = [
   '@/lib/docs-v1#docsApi',
   '@/lib/crew/http#crewActor',
   '@/lib/crew/http#withCrew',
+  '@/lib/relay/http#relayActor',
   '@/lib/fleet/api#fleetActor',
   '@/lib/fleet/api#withFleet',
   '@/lib/forms/http#formsActor',

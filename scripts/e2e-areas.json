@@ -86,6 +86,7 @@
     "hr": { "names": ["hiring", "people"], "paths": ["lib/hr-*", "styles/careers.css", "app/careers/**"], "specs": ["hiring", "hiring-*", "hr-*", "people", "people-*"] },
     "fleet": { "names": ["fleet"], "specs": ["fleet"] },
     "crew": { "names": ["crew"], "specs": ["crew", "crew-flow", "crew-ide", "track-crew"] },
+    "relay": { "names": ["relay"], "specs": ["relay"] },
     "mcp": { "names": ["mcp"], "paths": ["scripts/mcp-catalog.mjs"], "specs": ["mcp"] },
     "status": { "names": ["status"], "specs": ["status-page"] },
     "settings": { "names": ["settings"], "specs": ["settings", "settings-*", "platform-settings", "privacy", "lifecycle-emails", "display-settings", "looks"] },
