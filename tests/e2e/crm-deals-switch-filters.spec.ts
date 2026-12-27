@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { PHONE, check, setTheme } from './responsive-audit';
+import { PHONE, setTheme } from './responsive-audit';
 
 /**
  * Deals: pasar de board a tabla (y volver) o cambiar de pipeline conserva la
@@ -45,16 +45,16 @@ test('board ↔ tabla y otro pipeline conservan la búsqueda', async ({ browser,
     // Board → tabla: la búsqueda sigue puesta y la tabla sale filtrada.
     const toggle = page.locator('nav.seg-toggle a');
     await toggle.nth(1).click();
-    await expect(page).toHaveURL(/view=table/, { timeout: 90_000 });
+    await expect(page).toHaveURL(/view=table/, { timeout: 30_000 });
     expect(new URL(page.url()).searchParams.get('q')).toBe(`Alpha ${tag}`);
     const rows = page.locator('tbody tr');
     await expect(rows.filter({ hasText: `Alpha ${tag}` })).toBeVisible();
     await expect(rows.filter({ hasText: `Beta ${tag}` })).toHaveCount(0);
-    await check(page, `deals-switch-table-${phone ? 390 : 1280}-${theme}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
     // Tabla → board: también.
     await toggle.nth(0).click();
-    await expect(page).not.toHaveURL(/view=table/, { timeout: 90_000 });
+    await expect(page).not.toHaveURL(/view=table/, { timeout: 30_000 });
     expect(new URL(page.url()).searchParams.get('q')).toBe(`Alpha ${tag}`);
     await expect(board.filter({ hasText: `Alpha ${tag}` })).toBeVisible();
     await expect(board.filter({ hasText: `Beta ${tag}` })).toHaveCount(0);
