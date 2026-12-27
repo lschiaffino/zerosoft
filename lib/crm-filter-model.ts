@@ -68,7 +68,8 @@ export const MAX_LIST_GROUPS = 10;
 export const MAX_FILTER_GROUPS = 5;
 export const MAX_GROUP_RULES = 20;
 export const MAX_RULE_VALUES = 50;
-const MAX_FIELD_LENGTH = 120;
+/** Alcanza para `assoc.obj:<uuid>.custom:<name>` (lib/crm-filters.ts CUSTOM_NAME admite hasta 100). */
+const MAX_FIELD_LENGTH = 200;
 const MAX_OP_LENGTH = 20;
 const MAX_VALUE_LENGTH = 500;
 
@@ -85,7 +86,30 @@ export const ASSOC_KINDS_OF: Record<'contacts' | 'companies' | 'deals', readonly
 
 /** Propiedad de asociado que admite "todos los asociados" (no las etiquetas ni los recuentos). */
 export function assocAllowsAll(field: string): boolean {
-  return /^assoc\.[a-z]+\./.test(field) && !/\.(label|count)$/.test(field);
+  return /^assoc\.([a-z]+|obj:[A-Za-z0-9-]{1,64})\./.test(field) && !/\.(label|count)$/.test(field);
+}
+
+/**
+ * Registros de un objeto propio asociados (`assoc.obj:<objectId>.<propiedad>`):
+ * el objeto va en la clave porque cada workspace define los suyos. Admiten
+ * estas propiedades de fábrica, las propias (`custom:<name>`, con
+ * FilterEnv.assocCustomTypes['obj:<id>']) y la cantidad (`count`). El SQL lo
+ * arma lib/crm.ts (OBJECT_ASSOC_LINKS) con el id en lugar de OBJECT_ASSOC_ID.
+ */
+export const OBJECT_ASSOC_KEYS = ['name', 'owner', 'created', 'updated'] as const;
+
+/** Lo que va en lugar del id del objeto en las definiciones de plantilla (`assoc.obj:*.<propiedad>`). */
+export const OBJECT_ASSOC_ID = '__OBJ__';
+
+/** Clave de una propiedad de los registros asociados de un objeto propio. */
+export function objectAssocKey(objectId: string, prop: string): string {
+  return `assoc.obj:${objectId}.${prop}`;
+}
+
+/** El objeto y la propiedad de `assoc.obj:<id>.<prop>`, o null si la clave no es de un objeto propio. */
+export function parseObjectAssocKey(field: string): { objectId: string; prop: string } | null {
+  const m = /^assoc\.obj:([A-Za-z0-9-]{1,64})\.(.+)$/.exec(field);
+  return m ? { objectId: m[1], prop: m[2] } : null;
 }
 
 /**

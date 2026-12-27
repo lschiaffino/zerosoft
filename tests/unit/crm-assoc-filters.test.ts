@@ -59,7 +59,9 @@ async function seed(tag: string) {
 
 describe('filtro por propiedades de asociados', () => {
   it('cada objeto ofrece las propiedades de los otros dos, y nada más', () => {
-    const keys = (e: keyof typeof CRM_FILTER_FIELDS) => Object.keys(CRM_FILTER_FIELDS[e].fields).filter((k) => k.startsWith('assoc.'));
+    // Las plantillas de los objetos propios (`assoc.obj:*.<prop>`) tienen su test (crm-assoc-filters-objects).
+    const keys = (e: keyof typeof CRM_FILTER_FIELDS) =>
+      Object.keys(CRM_FILTER_FIELDS[e].fields).filter((k) => k.startsWith('assoc.') && !k.startsWith('assoc.obj:*.'));
     expect(keys('contacts').every((k) => /^assoc\.(company|deal|lead|ticket)\./.test(k))).toBe(true);
     expect(keys('companies').every((k) => /^assoc\.(contact|deal|lead|ticket)\./.test(k))).toBe(true);
     expect(keys('deals').every((k) => /^assoc\.(company|contact|lead|ticket)\./.test(k))).toBe(true);
