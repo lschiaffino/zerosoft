@@ -164,8 +164,8 @@ async function expectHomeAppsStructure(page: import('@playwright/test').Page) {
   await page.keyboard.press('Enter');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   const more = groups.filter({ has: page.getByRole('button', { name: 'Más apps' }) }).locator('a.side-stop');
-  // Las 8 Próximamente van aparte, en su propio grupo: acá solo las 20 que se pueden usar.
-  expect(n + (await more.count())).toBe(21);
+  // Las 8 Próximamente van aparte, en su propio grupo: acá solo las que se pueden usar.
+  expect(n + (await more.count())).toBe(22);
 }
 
 test('sidebar del inicio: tus apps a la vista y el resto en "Más apps"', async ({ page }) => {
