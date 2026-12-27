@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
-import { PRODUCT_CONFIG, isComingSoon, type SiteProductKey as ProductKey, productHref } from '@/lib/products';
+import { PRODUCT_CONFIG, isComingSoon, isNativeApp, productSource, type SiteProductKey as ProductKey, productHref } from '@/lib/products';
 import Icon from '@/components/site/Icon';
 import WaitlistForm from '@/components/waitlist/WaitlistForm';
 import { waitlistLabels } from '@/components/waitlist/labels';
@@ -46,6 +46,7 @@ import BooksMockup from './mockups/BooksMockup';
 import TimeMockup from './mockups/TimeMockup';
 import CrewMockup from './mockups/CrewMockup';
 import RelayMockup from './mockups/RelayMockup';
+import BrowserMockup from './mockups/BrowserMockup';
 import SignMockup from './mockups/SignMockup';
 import FormsMockup from './mockups/FormsMockup';
 import SendMockup from './mockups/SendMockup';
@@ -91,7 +92,11 @@ const MOCKUPS: Record<ProductKey, ComponentType> = {
   time: TimeMockup,
   crew: CrewMockup,
   relay: RelayMockup,
+  browser: BrowserMockup,
 };
+
+/** URL de la barra en la vista del producto: las apps web van en zerosoft.ai; el navegador muestra una página cualquiera. */
+const SHOT_URL: Partial<Record<ProductKey, string>> = { browser: 'en.wikipedia.org/wiki/Web_browser' };
 
 const STEP_IDS = ['s1', 's2', 's3'] as const;
 
@@ -113,7 +118,13 @@ export default async function ProductPage({ locale, product }: { locale: string;
   const tcm = await getTranslations({ locale, namespace: 'common' });
   const tv = await getTranslations({ locale, namespace: 'videos' });
   const tc = await getTranslations({ locale, namespace: 'pages.compare' });
-  const comparison = comparisonFor(product);
+  // Las apps nativas (el navegador) no tienen páginas /compare: hablan de servidor propio y de zerosoft Cloud.
+  const native = isNativeApp(product);
+  const comparison = native ? null : comparisonFor(product);
+  // Su propio repositorio (el navegador) o el de zerosoft, para hostearlo vos.
+  const source = productSource(product);
+  const sourceHref = source ?? GITHUB_URL;
+  const sourceLabel = source ? t('product.source') : t('product.selfHost');
 
   const cfg = PRODUCT_CONFIG[product];
   const spec = PRODUCT_PAGES[product];
@@ -134,7 +145,7 @@ export default async function ProductPage({ locale, product }: { locale: string;
       <section className="lp-section" id={SECTION_IDS.shot} key="shot" aria-labelledby={`h-${SECTION_IDS.shot}`}>
         {sign('shot', t('product.shotTitle', { name: cfg.name }))}
         <div className="container">
-          <BrowserFrame url={`zerosoft.ai/app/${cfg.path}`}>
+          <BrowserFrame url={SHOT_URL[product] ?? `zerosoft.ai/app/${cfg.path}`}>
             <Mockup />
           </BrowserFrame>
           <p className="pd-shot-note lp-proof-foot">
@@ -184,14 +195,16 @@ export default async function ProductPage({ locale, product }: { locale: string;
         )}
         {building && <p className="container pd-parity-soon">{t('product.building.parityNote', { name: cfg.name })}</p>}
         <FeatureParity locale={locale} product={product} headingId={`h-${SECTION_IDS.parity}`} />
-        <p className="container pd-compare-links">
-          <Link href={`/compare/${comparison.vsSlug}`} className="parity-link">
-            {tc('index.vsLink', { name: cfg.name, competitor: comparison.competitor })} <Icon name="arrow" size={14} />
-          </Link>
-          <Link href={`/compare/${comparison.altSlug}`} className="parity-link">
-            {tc('index.altLink', { name: cfg.name, competitor: comparison.competitor })} <Icon name="arrow" size={14} />
-          </Link>
-        </p>
+        {comparison && (
+          <p className="container pd-compare-links">
+            <Link href={`/compare/${comparison.vsSlug}`} className="parity-link">
+              {tc('index.vsLink', { name: cfg.name, competitor: comparison.competitor })} <Icon name="arrow" size={14} />
+            </Link>
+            <Link href={`/compare/${comparison.altSlug}`} className="parity-link">
+              {tc('index.altLink', { name: cfg.name, competitor: comparison.competitor })} <Icon name="arrow" size={14} />
+            </Link>
+          </p>
+        )}
       </section>
     ),
 
@@ -375,15 +388,18 @@ export default async function ProductPage({ locale, product }: { locale: string;
   const sections = spec.sections.map((s) => ({ id: SECTION_IDS[s], label: t(`product.nav.${s}`) }));
 
   // JSON-LD: la app con su oferta real, las migas y las preguntas que se ven en la página.
+  const software = softwareLd({
+    locale,
+    name: `zerosoft ${cfg.name}`,
+    description: t(`${p}.meta.description`),
+    path: productHref(product),
+    image: `/api/og/product/${product}/${locale}`,
+    features: PARITY[product].rows.filter((r) => r.status !== 'missing').map((r) => loc(r.label, locale)),
+  });
+  // El navegador todavía no tiene versión para bajar: solo Mac, su repositorio y ninguna oferta.
+  const { offers, ...softwareBase } = software;
   const ld = graphLd([
-    softwareLd({
-      locale,
-      name: `zerosoft ${cfg.name}`,
-      description: t(`${p}.meta.description`),
-      path: productHref(product),
-      image: `/api/og/product/${product}/${locale}`,
-      features: PARITY[product].rows.filter((r) => r.status !== 'missing').map((r) => loc(r.label, locale)),
-    }),
+    native ? { ...softwareBase, applicationCategory: 'BrowserApplication', operatingSystem: 'macOS', codeRepository: sourceHref } : { ...softwareBase, offers },
     breadcrumbLd(locale, [
       { name: 'zerosoft', path: '' },
       { name: tcm('header.products'), path: '/products' },
@@ -421,6 +437,14 @@ export default async function ProductPage({ locale, product }: { locale: string;
                 <Link href="/feedback-board/roadmap" className="lp-textlink">
                   {t('product.building.roadmap')}
                 </Link>
+                {source && (
+                  <>
+                    {' · '}
+                    <a href={source} className="lp-textlink" target="_blank" rel="noreferrer">
+                      {sourceLabel}
+                    </a>
+                  </>
+                )}
               </p>
             </div>
           ) : (
@@ -428,8 +452,8 @@ export default async function ProductPage({ locale, product }: { locale: string;
               <Link className="btn btn-primary btn-lg" href={primaryHref}>
                 {t('product.launch', { name: cfg.name })}
               </Link>
-              <a className="btn btn-secondary btn-lg" href={GITHUB_URL} target="_blank" rel="noreferrer">
-                <Icon name="github" size={16} /> {t('product.selfHost')}
+              <a className="btn btn-secondary btn-lg" href={sourceHref} target="_blank" rel="noreferrer">
+                <Icon name="github" size={16} /> {sourceLabel}
               </a>
               {HAS_API.includes(product) && (
                 <Link className="btn btn-ghost btn-lg" href="/docs">
@@ -471,8 +495,8 @@ export default async function ProductPage({ locale, product }: { locale: string;
                 {t(`${p}.cta.button`)}
               </Link>
             )}
-            <a className="btn btn-invert btn-lg" href={GITHUB_URL} target="_blank" rel="noreferrer">
-              <Icon name="github" size={16} /> {t('product.selfHost')}
+            <a className="btn btn-invert btn-lg" href={sourceHref} target="_blank" rel="noreferrer" data-testid="product-source">
+              <Icon name="github" size={16} /> {sourceLabel}
             </a>
           </div>
           <ProductLinks label={tcm('header.products')} current={product} />

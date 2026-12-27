@@ -32,6 +32,7 @@ import fleet from './fleet';
 import time from './time';
 import crew from './crew';
 import relay from './relay';
+import browser from './browser';
 
 /**
  * Paridad de cada app contra su competidor principal. Al sumar o quitar una
@@ -71,6 +72,7 @@ export const PARITY: Record<ProductKey, ProductParity> = {
   time,
   crew,
   relay,
+  browser,
 };
 
 export type { ProductParity, ParityRow, ParityStatus, ParityArea, Localized } from './types';

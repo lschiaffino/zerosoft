@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { requireUser, userCanUseApp } from '@/lib/session';
-import { APP_SWITCHER_ORDER, comingSoonHref, isComingSoon, isProductKey, PRODUCT_CONFIG } from '@/lib/products';
+import { APP_SWITCHER_ORDER, comingSoonHref, isComingSoon, isNativeApp, isProductKey, PRODUCT_CONFIG } from '@/lib/products';
 import { isStaff } from '@/lib/workspace-apps';
 import { joinedApps } from '@/lib/waitlist';
 import ProductGlyph from '@/components/brand/ProductGlyph';
@@ -37,7 +37,8 @@ export default async function ComingSoonPage(props: { params: Promise<{ locale: 
     waitlistLabels(locale, name, person.email),
     joinedApps(person.email),
   ]);
-  const preview = isStaff(person.email) && userCanUseApp(user, app);
+  // El navegador es una app de Mac: no hay vista previa web que abrir.
+  const preview = !isNativeApp(app) && isStaff(person.email) && userCanUseApp(user, app);
   const others = APP_SWITCHER_ORDER.filter((k) => isComingSoon(k) && k !== app);
 
   return (

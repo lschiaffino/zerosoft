@@ -42,4 +42,6 @@ export const PRODUCT_FIGURES: Record<ProductKey, FigureRef> = {
   time: ['days', 'cal'],
   crew: ['paper', 'fleet'],
   relay: ['paper', 'fleet'],
+  // Browser: el agente lee la página de arriba abajo y se queda con lo leído como datos.
+  browser: ['paper', 'robots'],
 };

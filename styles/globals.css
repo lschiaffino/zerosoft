@@ -78,6 +78,7 @@
   --c-time: #c05621;
   --c-crew: #087f5b;
   --c-relay: #c2255c;
+  --c-browser: #8a50c8;
   --c-forms: #6e730d;
 
   /* Forma: la del tema (--radius-1). */
@@ -175,6 +176,7 @@ body {
 .card-time { --accent: var(--c-time); --on-accent: #ffffff; }
 .card-crew { --accent: var(--c-crew); --on-accent: #ffffff; }
 .card-relay { --accent: var(--c-relay); --on-accent: #ffffff; }
+.card-browser { --accent: var(--c-browser); --on-accent: #ffffff; }
 .card-forms { --accent: var(--c-forms); --on-accent: #ffffff; }
 /* El color del producto, oscurecido para usarlo como texto sobre blanco. */
 [class*='card-'] { --accent-ink: color-mix(in srgb, var(--accent) 74%, var(--ink)); }

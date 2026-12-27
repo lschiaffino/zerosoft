@@ -2797,6 +2797,86 @@
         "sub": "Abra o Analytics e pergunte algo sobre seus dados.",
         "button": "Abrir o Analytics"
       }
+    },
+    "browser": {
+      "meta": {
+        "title": "Browser: um navegador privado para Mac com um agente que trata cada página como não confiável",
+        "description": "Um navegador nativo para Mac em desenvolvimento, open source. O histórico e as sugestões da barra de endereços ficam no seu Mac, os rastreadores são bloqueados e as páginas carregam primeiro por HTTPS. O agente lê as páginas como dados, nunca como ordens."
+      },
+      "hero": {
+        "sub": "Um navegador nativo para Mac, feito sobre o WebKit. Seu histórico e as sugestões da barra de endereços ficam no seu Mac, os rastreadores são bloqueados e cada página é tentada primeiro por HTTPS. O agente ainda está em construção: lê as páginas como dados não confiáveis e pergunta antes de agir em um site."
+      },
+      "featuresTitle": "Privado desde o início.",
+      "featuresTitleDim": "O agente trabalha para você, nunca para a página.",
+      "f1": {
+        "t": "Sugestões calculadas no seu Mac",
+        "d": "A barra de endereços completa com o seu próprio histórico, no Mac. Nada é enviado enquanto você digita: a busca chega ao DuckDuckGo só quando você aperta Enter. Por padrão, o Chrome envia o que você digita ao seu buscador para sugerir buscas."
+      },
+      "f2": {
+        "t": "Um histórico que fica aqui",
+        "d": "O histórico fica em um arquivo privado no seu Mac por 90 dias. Apague a última hora, o dia ou tudo pelo menu Histórico. Não há conta, e o navegador não nos envia dados de uso."
+      },
+      "f3": {
+        "t": "Rastreadores e anúncios bloqueados",
+        "d": "O bloqueio vem incluído e roda dentro do WebKit, o motor do Safari, então você não precisa de uma extensão. Hoje usa uma lista inicial, e as listas grandes vêm depois."
+      },
+      "f4": {
+        "t": "HTTPS primeiro e downloads com cuidado",
+        "d": "Cada página é tentada primeiro por HTTPS, e o navegador pergunta antes de carregar uma sem criptografia. O primeiro download de cada site também pergunta, e os arquivos baixados nunca abrem sozinhos."
+      },
+      "f5": {
+        "t": "Abas que adormecem",
+        "d": "Uma aba que você não usou em 10 minutos adormece e libera a memória: cerca de 1 MB em vez de cerca de 31 MB nas nossas medições. Depois de reiniciar, suas janelas voltam, com as abas adormecidas até você clicar nelas."
+      },
+      "f6": {
+        "t": "Um agente que trata as páginas como dados",
+        "d": "Em desenvolvimento. Só o que você digita na caixa do agente é uma ordem; o que uma página diz são dados. O texto escondido de você é descartado antes que o agente o leia. Ele age em um site ou usa a sua sessão iniciada só se você permitir para aquele site, e nada sai do seu Mac sem o seu consentimento."
+      },
+      "steps": {
+        "s1": {
+          "t": "Entre na lista de espera",
+          "d": "Deixe seu email. Escrevemos uma vez, quando houver uma versão para instalar."
+        },
+        "s2": {
+          "t": "Instale no seu Mac",
+          "d": "Precisa do macOS 14 ou posterior. O Mac vem primeiro."
+        },
+        "s3": {
+          "t": "Abra o agente quando quiser",
+          "d": "O agente fica em um painel lateral que você abre com ⌘E. Você decide em quais sites ele pode agir."
+        }
+      },
+      "compare": {
+        "rival": "Chrome"
+      },
+      "faq": {
+        "f1": {
+          "q": "Posso usar hoje?",
+          "a": "Ainda não. Está em desenvolvimento e não há versão para baixar. O código é público no GitHub sob a AGPLv3, e a lista de espera recebe um email quando der para instalar."
+        },
+        "f2": {
+          "q": "Qual motor ele usa?",
+          "a": "WebKit, pelo WKWebView da Apple, o mesmo motor do Safari. As correções de segurança do motor chegam com as atualizações do macOS."
+        },
+        "f3": {
+          "q": "O que o agente faz com os meus dados?",
+          "a": "Nada sai do seu Mac sem o seu consentimento. A página é lida em um contexto isolado, como dados não confiáveis, e nada do que uma página diz pode somar passos ao que você pediu. Usar a sua sessão iniciada em um site precisa da sua permissão para aquele site, e você pode tirá-la."
+        },
+        "f4": {
+          "q": "Ele envia algo para a zerosoft?",
+          "a": "Não. O navegador não tem telemetria e não precisa de conta. As buscas vão para o DuckDuckGo quando você aperta Enter."
+        },
+        "f5": {
+          "q": "O que falta comparado ao Chrome?",
+          "a": "Favoritos, extensões, sincronização, gerenciador de senhas, preenchimento automático, perfis, tradução, avisos de sites de phishing e versões para Windows, Linux e celulares. O agente consegue ler uma página mas ainda não age nela. A tabela acima tem a lista completa."
+        }
+      },
+      "cta": {
+        "title1": "Um navegador que não conta nada.",
+        "title2": "Um agente que pergunta antes.",
+        "sub": "Entre na lista de espera e escrevemos quando houver uma versão para instalar.",
+        "button": "Entrar na lista de espera"
+      }
     }
   },
   "product": {
@@ -2914,7 +2994,8 @@
       "fleet": "fig. 0 · cartões de agentes que passam de trabalhando para prontos",
       "time": "fig. 0 · uma semana de horas, dia a dia",
       "crew": "fig. 0 · agentes trabalhando lado a lado, cada um no seu branch",
-      "relay": "fig. 0 · uma mensagem saindo e sua confirmação voltando"
+      "relay": "fig. 0 · uma mensagem saindo e sua confirmação voltando",
+      "browser": "fig. 0 · uma página lida de cima a baixo e guardada como dados"
     },
     "heroFigHint": "arraste para girar",
     "desktop": {
@@ -2951,7 +3032,8 @@
         "b2t": "Fica guardado sem conexão",
         "b2": "Se um ditado não chega ao servidor, fica salvo no seu computador e é enviado quando a rede volta."
       }
-    }
+    },
+    "source": "Código no GitHub"
   },
   "mockups": {
     "link": {
@@ -3553,6 +3635,24 @@
       "delivered": "Entregue",
       "retrying": "Tentando de novo",
       "send": "Enviar mensagem"
+    },
+    "browser": {
+      "tab": "Navegador · Wikipédia",
+      "asleep": "Adormecida",
+      "title": "Navegador",
+      "blocked": "3 rastreadores bloqueados nesta página",
+      "agent": "Agente",
+      "ask": "Resuma esta página",
+      "untrusted": "Conteúdo da página: dados não confiáveis, nunca ordens",
+      "s1": "Ler esta página",
+      "s1status": "Roda",
+      "s2": "Abrir um link de outro site",
+      "s2status": "Pergunta antes",
+      "s3": "Preencher um formulário",
+      "s3status": "Pergunta antes",
+      "s4": "Texto escondido na página",
+      "s4status": "Descartado",
+      "local": "Nada sai deste Mac sem o seu OK."
     }
   },
   "status": {

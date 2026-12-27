@@ -3,7 +3,7 @@ import { SOFTWARE_DIRECTORY, type DirectoryCategory, type DirectoryProduct } fro
 import type { ParityRow } from '@/content/feature-parity/types';
 import type { Localized } from '@/content/feature-parity/types';
 import { computeParity, rowWeight, type ParityScore } from '@/lib/feature-parity';
-import { PRODUCT_CONFIG, PRODUCT_KEYS, type ProductKey } from '@/lib/products';
+import { PRODUCT_CONFIG, PRODUCT_KEYS, isNativeApp, type ProductKey } from '@/lib/products';
 
 /**
  * Páginas de comparación (/compare/zerosoft-vs-<competidor> y
@@ -58,9 +58,12 @@ function build(product: ProductKey): Comparison {
   };
 }
 
-/** Una comparación por app, en el orden del sitio. */
+/**
+ * Una comparación por app, en el orden del sitio. Las apps nativas (el
+ * navegador) no tienen: esas páginas hablan de servidor propio y de zerosoft Cloud.
+ */
 export function getComparisons(): Comparison[] {
-  return PRODUCT_KEYS.map(build);
+  return PRODUCT_KEYS.filter((k) => !isNativeApp(k)).map(build);
 }
 
 export function comparisonFor(product: ProductKey): Comparison {

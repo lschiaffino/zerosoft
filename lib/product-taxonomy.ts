@@ -34,6 +34,7 @@ export const PRODUCT_KEYS = [
   'time',
   'crew',
   'relay',
+  'browser',
   'platform',
   'site',
   'other',
@@ -79,6 +80,7 @@ export const PRODUCT_COLOR: Record<ProductKey, string> = {
   time: 'var(--c-time)',
   crew: 'var(--c-crew)',
   relay: 'var(--c-relay)',
+  browser: 'var(--c-browser)',
   platform: 'var(--ink)',
   site: 'var(--ink)',
   other: 'var(--dim)',
@@ -160,6 +162,8 @@ export function productFromPath(pathname: string): ProductKey {
       return 'crew';
     case 'relay':
       return 'relay';
+    case 'browser':
+      return 'browser';
     default:
       return 'link';
   }
