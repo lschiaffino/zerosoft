@@ -1750,7 +1750,8 @@
       "companies": "As empresas são cruzadas pelo domínio. Uma coluna de empresa-mãe a vincula a uma empresa que já exista.",
       "deals": "O pipeline e a etapa são buscados pelo nome (senão, o primeiro pipeline e sua primeira etapa). As empresas são vinculadas ou criadas; os contatos são buscados pelo email e criados se faltarem.",
       "tickets": "Cada linha cria um ticket; com Record ID atualiza esse ticket. O pipeline é buscado pelo nome e a etapa pelo nome dentro dele (senão, sua primeira etapa aberta), e a prioridade e a origem pelo nome. O contato é buscado pelo email e criado se faltar; a empresa é vinculada ou criada.",
-      "activities": "Cada linha cria uma nota, ligação, reunião, tarefa ou email (pela coluna de tipo, ou uma nota se não houver); um Record ID atualiza essa atividade. Ela é associada a um contato (Record ID ou email), uma empresa (Record ID, domínio ou nome) e um negócio (Record ID ou nome) que já existem. Uma linha sem nenhum deles é pulada, exceto as tarefas. A data é quando aconteceu, quando a reunião começa ou quando a tarefa vence."
+      "activities": "Cada linha cria uma nota, ligação, reunião, tarefa ou email (pela coluna de tipo, ou uma nota se não houver); um Record ID atualiza essa atividade. Ela é associada a um contato (Record ID ou email), uma empresa (Record ID, domínio ou nome) e um negócio (Record ID ou nome) que já existem. Uma linha sem nenhum deles é pulada, exceto as tarefas. A data é quando aconteceu, quando a reunião começa ou quando a tarefa vence.",
+      "multi": "Associe cada coluna a uma propriedade de contato, empresa, negócio ou ticket. Cada linha cria ou atualiza esses registros e os associa: o contato, o negócio e o ticket com a empresa da linha, e o negócio e o ticket com o contato da linha. Os contatos são cruzados pelo email, as empresas pelo domínio ou nome e os negócios pelo nome; cada linha com colunas de ticket cria um ticket. Cada objeto fica como sua própria importação no histórico."
     },
     "stepsLabel": "Etapas da importação",
     "presets": {
@@ -1773,6 +1774,9 @@
     },
     "matchBy": "Encontrar registros existentes por",
     "matchHint": "Uma coluna de Record ID sempre vence. As linhas sem este valor usam a correspondência de sempre.",
+    "entityMulti": "Vários objetos (contatos, empresas, negócios e tickets)",
+    "multiField": "{object}: {field}",
+    "objectCounts": "{created} criados, {updated} atualizados, {skipped} pulados",
     "matchDefault": {
       "contacts": "Email",
       "companies": "Domínio da empresa",
