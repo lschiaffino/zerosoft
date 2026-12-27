@@ -2773,7 +2773,10 @@
     "title": "Docs: Find text inside the open page with Cmd+F and accent-insensitive matches",
     "description": "Notion 3.2 ships in-page find that ignores accents, so searching 'cafe' matches 'café' (https://www.notion.com/releases/2026-01-20). Docs has a Cmd+P page switcher and content search across pages (lib/docs-search.ts), but nothing that highlights matches inside the page being edited, so the browser find misses text in collapsed toggles. This matters for long meeting notes and specs. First scope: a find bar on Cmd+F that highlights matches, expands toggles, steps with Enter and Shift+Enter, and reuses normalizeSearch for accents.",
     "product": "docs",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-27-1600-docs-find-in-page",
+    "parity": "find-in-page"
   },
   {
     "title": "Docs: Add a Tabs block to split a long page into tabs",
