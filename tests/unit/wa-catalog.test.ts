@@ -58,6 +58,8 @@ describe('Catálogo de productos', () => {
     expect(() => cat.cleanLink('localhost')).toThrow('invalid_url');
     expect(cat.cleanLink('')).toBe('');
     expect(cat.cleanCatalogInput({ name: 'x'.repeat(500) }).name).toHaveLength(cat.CATALOG_LIMITS.name);
+    // Un multipart trae los saltos de línea como \r\n: se guardan como \n.
+    expect(cat.cleanCatalogInput({ name: 'Lamp', description: 'Warm\r\nlight\rLED' }).description).toBe('Warm\nlight\nLED');
   });
 
   it('el pie: el nombre en negrita y después precio, descripción y link, sin renglones vacíos', () => {

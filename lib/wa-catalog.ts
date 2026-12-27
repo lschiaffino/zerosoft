@@ -94,7 +94,8 @@ export function cleanCatalogInput(input: CatalogInput): Required<CatalogInput> {
   return {
     name,
     price: one(input.price, CATALOG_LIMITS.price),
-    description: String(input.description ?? '').trim().slice(0, CATALOG_LIMITS.description),
+    // Desde Ajustes llega en un multipart, que trae los saltos de línea como \r\n: se guardan como \n.
+    description: String(input.description ?? '').replace(/\r\n?/g, '\n').trim().slice(0, CATALOG_LIMITS.description),
     link: cleanLink(input.link),
   };
 }

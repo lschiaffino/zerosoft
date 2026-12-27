@@ -72,7 +72,21 @@ export default function CatalogPicker({
     >
       <div className="ui-fields wa-catalog-pick" data-testid="catalog-picker">
         {list && list.length > 0 && (
-          <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('search')} aria-label={t('search')} data-testid="catalog-search" />
+          <input
+            className="input"
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            // Chrome usa Esc en un campo de búsqueda con texto para borrarlo y el diálogo no se entera: Esc cierra siempre.
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape') return;
+              e.preventDefault();
+              onClose();
+            }}
+            placeholder={t('search')}
+            aria-label={t('search')}
+            data-testid="catalog-search"
+          />
         )}
         {loadError ? (
           <p className="ui-error" role="alert">

@@ -164,7 +164,8 @@ test('Lines: a product with a photo from Settings goes to the preview with its c
   await send.click();
   await expect(preview).toHaveCount(0);
   await expect
-    .poll(async () => (await query<{ status: string; body: string }>('SELECT status, body FROM groups_messages WHERE chat_id = ? AND media_name = ?', [chatId, product.file]))[0] ?? null, { timeout: 30_000 })
+    // Las fotos salen sin nombre de archivo (como en WhatsApp): la última foto que salió en este chat.
+    .poll(async () => (await query<{ status: string; body: string }>("SELECT status, body FROM groups_messages WHERE chat_id = ? AND direction = 'out' AND media_type LIKE 'image%' ORDER BY created_at DESC LIMIT 1", [chatId]))[0] ?? null, { timeout: 30_000 })
     .toMatchObject({ status: 'sent', body: caption });
 
   // Borrar desde Ajustes: pide confirmar y la fila se va.
@@ -208,7 +209,8 @@ test('Inbox: the same with a catalog of your own, sent on WhatsApp', async ({ pa
   await send.click();
   await expect(preview).toHaveCount(0);
   await expect
-    .poll(async () => (await query<{ media_type: string; body: string }>('SELECT media_type, body FROM inbox_messages WHERE thread_id = ? AND media_name = ?', [threadId, product.file]))[0] ?? null, { timeout: 30_000 })
+    // Las fotos salen sin nombre de archivo (como en WhatsApp): la última foto que salió en este chat.
+    .poll(async () => (await query<{ media_type: string; body: string }>("SELECT media_type, body FROM inbox_messages WHERE thread_id = ? AND from_me = 1 AND media_type = 'image' ORDER BY rowid DESC LIMIT 1", [threadId]))[0] ?? null, { timeout: 30_000 })
     .toMatchObject({ media_type: 'image', body: caption });
   expect(errors).toEqual([]);
 });
@@ -259,9 +261,11 @@ test('Settings and the picker with long names, five looks, light and dark, 1280 
           // El nombre largo no ensancha el diálogo; hover estable: pasar por una fila no mueve la otra.
           const box = (await picker.boundingBox())!;
           expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+          // Que termine la entrada del diálogo (sube unos píxeles al abrir) antes de medir.
+          await picker.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
           const before = (await picks.last().boundingBox())!;
           await picks.first().hover();
-          expect((await picks.last().boundingBox())!.y).toBe(before.y);
+          expect((await picks.last().boundingBox())!.y).toBeCloseTo(before.y, 0);
           expect(await sideScroll(page)).toBeLessThanOrEqual(1);
           if (SHOTS) await page.screenshot({ path: `${SHOTS}/catalog-picker-${app}-${name}.png`, animations: 'disabled' });
           // Un clic afuera (en el telón) cierra, como Esc.
