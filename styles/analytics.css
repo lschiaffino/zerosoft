@@ -244,6 +244,12 @@
 .an-path-link { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 4px 6px; font-size: 0.8125rem; align-items: center; }
 .an-path-from, .an-path-to { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); }
 .an-path-count { font-family: var(--mono); color: var(--dim); }
+.an-path-drill { all: unset; font-family: var(--mono); color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; padding: 0 2px; }
+.an-path-drill:hover { text-decoration-style: solid; }
+.an-path-drill:focus-visible { outline: 2px solid var(--c-pulse); outline-offset: 2px; }
+.an-path-drill:disabled { cursor: progress; }
+.an-path-drill[aria-busy='true'] { opacity: 0.6; }
+.an-td-action .an-path-drill { font-family: inherit; text-decoration: underline solid; }
 .an-path-bar { grid-column: 1 / -1; height: 4px; background: var(--brand-enamel); }
 .an-path-bar span { display: block; height: 100%; background: var(--c-pulse); }
 .an-path-cell { font-family: var(--mono); font-size: 0.8125rem; overflow-wrap: anywhere; }
