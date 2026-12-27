@@ -12,6 +12,7 @@ import { LOCATION_KINDS, MAX_LOCATIONS, locationProblem, type LocationKind, type
 import CalIcon from './cal-icons';
 import CalCopyButton from './CalCopyButton';
 import CalDeleteButton from './CalDeleteButton';
+import CalDuplicateButton from './CalDuplicateButton';
 import WeeklyHours, { type HourRule } from './WeeklyHours';
 import { mergeSaved, sameValue } from '@/lib/save-merge';
 import { DURATION_CHOICES, MAX_DURATION_OPTIONS, normalizeDurationOptions } from '@/lib/calendar-durations';
@@ -610,6 +611,11 @@ export default function EventTypeEditor(props: EventTypeEditorProps) {
               <CalIcon name="external" />
               {t('list.open')}
             </a>
+            <CalDuplicateButton
+              eventTypeId={et.id}
+              title={baseline.title}
+              disabledReason={dirty ? t('list.duplicateUnsaved') : null}
+            />
             <CalDeleteButton
               url={`/api/calendar/event-types/${et.id}`}
               confirmText={t('list.deleteConfirm', { title: baseline.title })}

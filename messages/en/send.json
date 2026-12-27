@@ -3,7 +3,8 @@
     "documents": "Documents",
     "spaces": "Spaces",
     "new": "New document",
-    "analytics": "Analytics"
+    "analytics": "Analytics",
+    "contacts": "Contacts"
   },
   "common": {
     "cancel": "Cancel",
@@ -300,6 +301,24 @@
     "numbered": "Number folders and documents",
     "numberedHelp": "Shows 1, 2, 2.1 before each folder and document, here and to whoever opens a link, so people can refer to them. Visitors can download the index.",
     "downloadIndex": "Download index"
+  },
+  "contacts": {
+    "title": "Contacts",
+    "desc": "Everyone who opened a link with their email, across all your documents and spaces.",
+    "search": "Search by email",
+    "noMatch": "No contact matches that search.",
+    "emptyTitle": "No contacts yet",
+    "emptyBody": "A contact appears when someone opens one of your links and enters their email. Ask for an email in the link settings.",
+    "colContact": "Contact",
+    "colDocuments": "Documents",
+    "lastOpened": "Last opened {title}",
+    "since": "First visit on {date}",
+    "openCrm": "Open in CRM",
+    "totalTime": "Total time",
+    "documentsTitle": "Documents they opened",
+    "visitsTitle": "Latest visits",
+    "colWhere": "Device and place",
+    "completion": "{pct}% read"
   },
   "settings": {
     "title": "Send settings",

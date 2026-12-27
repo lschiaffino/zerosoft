@@ -695,6 +695,77 @@ export async function deleteEventType(userId: string, id: string): Promise<boole
   return true;
 }
 
+/**
+ * Slug libre para una copia: `<slug>-copy`, `<slug>-copy-2`… (sin apilar
+ * "-copy-copy" al duplicar una copia). Corta la base para no pasar 64.
+ */
+export async function nextCopySlug(userId: string, slug: string): Promise<string> {
+  const base = slug.replace(/-copy(-\d+)?$/, '') || 'event';
+  for (let n = 1; n <= 50; n++) {
+    const suffix = n === 1 ? '-copy' : `-copy-${n}`;
+    const candidate = `${base.slice(0, 64 - suffix.length).replace(/-+$/, '')}${suffix}`;
+    if (!(await slugExists(userId, candidate))) return candidate;
+  }
+  return `${base.slice(0, 50)}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+// Columnas que la copia no hereda: identidad, URL, nombre y el estado de uso.
+const COPY_OVERRIDES = new Set(['id', 'slug', 'title', 'used_at', 'rr_cursor', 'created_at', 'updated_at']);
+
+/**
+ * Duplica un tipo de evento del workspace con todo lo que lo define: reglas,
+ * preguntas, ubicaciones, precio, marca, horario (el reutilizable o sus reglas
+ * propias), hosts y, si `withWorkflows`, los pasos de workflow. La copia tiene
+ * slug nuevo y queda sin usar (un link de un solo uso vuelve a estar libre).
+ * Las encuestas y las entrevistas de Hiring no se duplican desde acá.
+ */
+export async function duplicateEventType(
+  userId: string,
+  id: string,
+  opts: { title: string; withWorkflows: boolean },
+): Promise<EventTypeWithRules | undefined> {
+  const source = await getEventType(userId, id);
+  if (!source || source.kind === 'poll' || source.kind === 'hiring') return undefined;
+  const db = getDb();
+  const newId = crypto.randomUUID();
+  const ts = now();
+  const slug = await nextCopySlug(userId, source.slug);
+  // Todas las columnas (también las que se agreguen después) salvo las propias de la copia.
+  const cols = ((await db.prepare("SELECT name FROM pragma_table_info('calendar_event_types')").all()) as Array<{ name: string }>)
+    .map((c) => c.name)
+    .filter((c) => !COPY_OVERRIDES.has(c));
+  const quoted = cols.map((c) => `"${c}"`).join(', ');
+  await db
+    .prepare(
+      `INSERT INTO calendar_event_types (id, slug, title, used_at, rr_cursor, created_at, updated_at, ${quoted})
+       SELECT ?, ?, ?, NULL, 0, ?, ?, ${quoted} FROM calendar_event_types WHERE id = ? AND user_id = ?`,
+    )
+    .run(newId, slug, opts.title.slice(0, 200), ts, ts, id, userId);
+
+  for (const rule of await listAvailability(id)) {
+    await db
+      .prepare('INSERT INTO calendar_availability (id, event_type_id, day_of_week, start_time, end_time) VALUES (?, ?, ?, ?, ?)')
+      .run(crypto.randomUUID(), newId, rule.day_of_week, rule.start_time, rule.end_time);
+  }
+  const hosts = await listEventHosts(id);
+  if (hosts.length > 0) await setEventHosts(newId, hosts.map((h) => h.user_id));
+  if (opts.withWorkflows) {
+    const steps = (await db
+      .prepare('SELECT * FROM calendar_workflow_steps WHERE event_type_id = ? ORDER BY position, created_at')
+      .all(id)) as Array<Record<string, unknown>>;
+    for (const step of steps) {
+      const stepCols = Object.keys(step).filter((c) => c !== 'id' && c !== 'event_type_id' && c !== 'created_at');
+      await db
+        .prepare(
+          `INSERT INTO calendar_workflow_steps (id, event_type_id, ${stepCols.map((c) => `"${c}"`).join(', ')})
+           VALUES (?, ?, ${stepCols.map(() => '?').join(', ')})`,
+        )
+        .run(crypto.randomUUID(), newId, ...stepCols.map((c) => step[c] as string | number | null));
+    }
+  }
+  return getEventType(userId, newId);
+}
+
 // ---------- Hosts (team scheduling / round-robin) ----------
 
 /**

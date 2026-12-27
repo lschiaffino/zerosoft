@@ -1893,6 +1893,8 @@
       "issue_updated": "changed",
       "issue_deleted": "deleted",
       "issue_restored": "restored",
+      "issue_purged": "deleted for good",
+      "issue_auto_purged": "cleared issues that spent 30 days in Recently deleted",
       "comment_created": "commented on",
       "comment_updated": "edited a comment on",
       "comment_deleted": "deleted a comment on",
@@ -1950,7 +1952,8 @@
       "labels": "Labels",
       "templates": "Templates",
       "members": "Members",
-      "projects": "Teams"
+      "projects": "Teams",
+      "count": "Issues"
     },
     "values": {
       "owner": "Owner",
@@ -3136,6 +3139,9 @@
     "forbidden": "You don't have permission to do that.",
     "back": "Back to {team}",
     "more": "Showing the latest {shown} of {total}.",
-    "listLabel": "Deleted issues"
+    "listLabel": "Deleted issues",
+    "goneTitle": "This issue was deleted",
+    "goneBody": "{id} {title} is in Recently deleted of {team}. {count, plural, =0 {It is deleted for good today.} one {It can be restored for # more day.} other {It can be restored for # more days.}}",
+    "goneAction": "Open Recently deleted"
   }
 }

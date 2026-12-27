@@ -1893,6 +1893,8 @@
       "issue_updated": "alterou",
       "issue_deleted": "excluiu",
       "issue_restored": "restaurou",
+      "issue_purged": "excluiu de vez",
+      "issue_auto_purged": "removeu de Excluídos recentemente os issues que completaram 30 dias",
       "comment_created": "comentou em",
       "comment_updated": "editou um comentário em",
       "comment_deleted": "excluiu um comentário em",
@@ -1950,7 +1952,8 @@
       "labels": "Etiquetas",
       "templates": "Modelos",
       "members": "Membros",
-      "projects": "Teams"
+      "projects": "Teams",
+      "count": "Issues"
     },
     "values": {
       "owner": "Dono",
@@ -3136,6 +3139,9 @@
     "forbidden": "Você não tem permissão para fazer isso.",
     "back": "Voltar para {team}",
     "more": "Mostrando os últimos {shown} de {total}.",
-    "listLabel": "Issues excluídos"
+    "listLabel": "Issues excluídos",
+    "goneTitle": "Este issue foi excluído",
+    "goneBody": "{id} {title} está em Excluídos recentemente de {team}. {count, plural, =0 {Hoje ele é excluído de vez.} one {Pode ser restaurado por mais # dia.} other {Pode ser restaurado por mais # dias.}}",
+    "goneAction": "Abrir Excluídos recentemente"
   }
 }

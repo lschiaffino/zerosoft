@@ -142,7 +142,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
   // Filtrar por los contactos, los deals y los leads asociados (los pipelines que ve quien mira).
   const assocCtx = await assocFilterContext(sessionFieldViewer(user), user.id, 'companies');
   filterFields.push(
-    ...associatedFilterSets((k) => t(k), ['contact', 'deal', 'lead'], {
+    ...associatedFilterSets((k) => t(k), ['contact', 'deal', 'lead', 'ticket'], {
       owners,
       lifecycles,
       leadStatuses: crmOpts.all('leadStatus'),
@@ -153,6 +153,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
       labels: assocFilterLabelOptions('companies', await listAssociationLabels(user.id), (k) => t(`enums.contactCompanyLabel.${k}`)),
       customDefs: assocCtx.customDefs,
       leadStages: assocCtx.leadStages,
+      ticketPipelines: assocCtx.ticketPipelines,
     }),
   );
   // El mismo filtro que aplican "Seleccionar todos" y "Exportar la vista" (lib/crm-filter-http.ts).

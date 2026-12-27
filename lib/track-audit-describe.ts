@@ -11,6 +11,8 @@ export const AUDIT_FILTER_ACTIONS = [
   'issue.updated',
   'issue.deleted',
   'issue.restored',
+  'issue.purged',
+  'issue.auto_purged',
   'comment.created',
   'comment.updated',
   'comment.deleted',
@@ -48,6 +50,7 @@ export const AUDIT_DETAIL_KEYS = [
   'templates',
   'members',
   'projects',
+  'count',
 ] as const;
 
 /** Valores con traducción (track.audit.values.*): roles, tipos de relación, visibilidad, permisos. */

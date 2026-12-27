@@ -497,6 +497,8 @@ export interface UpdateDocPageInput {
   cover_url?: string | null;
   content?: DocsBlock[];
   parent_id?: string | null;
+  /** Al mudarla: el bloque de la página nueva después del cual va su fila ('' = arriba de todo; sin esto, al final). */
+  subpage_after?: string;
   is_public?: boolean;
   published?: boolean;
   archived?: boolean;
@@ -577,14 +579,17 @@ async function dropSubpageBlock(ownerId: string, parentId: string, childId: stri
   await updateDocPage(ownerId, parentId, { content: next }, { actorId });
 }
 
-/** Deja la fila de la subpágina `childId` al final de `parentId` (si todavía no la tiene). */
-async function addSubpageBlock(ownerId: string, parentId: string, childId: string, title: string, actorId: string | null): Promise<void> {
+/**
+ * Deja la fila de la subpágina `childId` en `parentId` (si todavía no la tiene): después del bloque
+ * `after` si se soltó en un lugar de la página ('' = arriba de todo), o al final.
+ */
+async function addSubpageBlock(ownerId: string, parentId: string, childId: string, title: string, actorId: string | null, after?: string): Promise<void> {
   const parent = (await getDb().prepare('SELECT content, archived FROM docs_pages WHERE id = ? AND user_id = ?').get(parentId, ownerId)) as
     | { content: string | null; archived: number }
     | undefined;
   if (!parent || parent.archived === 1) return;
   const blocks = parseBlocks(parent.content);
-  const next = withSubpageBlock(blocks, childId, title.trim() || 'Untitled', crypto.randomUUID());
+  const next = withSubpageBlock(blocks, childId, title.trim() || 'Untitled', crypto.randomUUID(), after);
   if (next === blocks) return;
   await updateDocPage(ownerId, parentId, { content: next }, { actorId });
 }
@@ -867,7 +872,7 @@ export async function updateDocPage(
   if (input.parent_id !== undefined && input.parent_id !== row.parent_id) {
     if (row.parent_id) await dropSubpageBlock(ownerId, row.parent_id, pageId, opts.actorId ?? null).catch(() => undefined);
     if (input.parent_id) {
-      await addSubpageBlock(ownerId, input.parent_id, pageId, fields.title ?? row.title, opts.actorId ?? null).catch(() => undefined);
+      await addSubpageBlock(ownerId, input.parent_id, pageId, fields.title ?? row.title, opts.actorId ?? null, input.subpage_after).catch(() => undefined);
     }
   }
 

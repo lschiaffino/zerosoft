@@ -65,7 +65,21 @@ export async function DELETE(req: NextRequest, props: Props) {
   if (!r.ctx.admin) return trackError(403, 'forbidden');
   const parsed = bodySchema.safeParse({ issueId: new URL(req.url).searchParams.get('issueId') ?? '' });
   if (!parsed.success) return invalidBody(parsed.error);
-  const purged = await purgeDeletedIssue(r.project.id, parsed.data.issueId);
+  // Se lee antes de borrar: después no queda de dónde sacar el identificador para el audit log.
+  const issue = await getDeletedIssue(r.project.id, parsed.data.issueId);
+  if (!issue) return notFound();
+  const purged = await purgeDeletedIssue(r.project.id, issue.id);
   if (!purged) return notFound();
+  // Borrar del todo no se deshace: queda quién lo hizo.
+  await recordAudit({
+    workspaceId: r.project.team_id ?? r.project.owner_id ?? '',
+    actorId: r.ctx.actorId,
+    action: 'issue.purged',
+    entityType: 'issue',
+    entityId: issue.id,
+    entityLabel: `${issue.identifier} ${issue.title}`,
+    projectId: r.project.id,
+    data: purged > 1 ? { withSubIssues: purged - 1 } : {},
+  });
   return NextResponse.json({ ok: true, purged });
 }

@@ -96,6 +96,7 @@ import {
   type DocsMarkTag,
 } from '@/lib/docs-richtext';
 import { blocksPageLinkIds, pageLinkHref, pageLinkHtml, subpageBlockTarget, type PageLinkCandidate, type PageLinkSource } from '@/lib/docs-page-links';
+import { DOCS_PAGE_DRAG_TYPE, isPageDrag, parsePageDrag } from '@/lib/docs-drag';
 import { databasePatch, defaultDatabase, normalizeDatabase } from '@/lib/docs-database';
 import {
   blockIndent,
@@ -146,6 +147,7 @@ import DocsEditorPlugins, { type DocsPluginApi, type DocsPluginHandle } from './
 import EmojiShortcodePopover from './EmojiShortcodePopover';
 import { loadDocsEmoji } from '@/lib/docs-emoji';
 import { emojiSuggestions, matchEmojiQuery, matchEmojiShortcode, TURN_INTO_KEYS, turnIntoDigit, turnIntoShortcut } from '@/lib/docs-shortcuts';
+import { readSkinTone, withSkinTone } from '@/lib/emoji-skin';
 
 /** Lo que el servidor fusionó (una automatización, una base, otra pestaña): se suma a lo que hay en pantalla. */
 export interface DocsRemoteMerge {
@@ -233,7 +235,8 @@ interface DocsEditorProps {
   /** Abre la subpágina recién creada con `/página` (como Notion: se entra a escribirla). */
   onOpenSubpage?: (id: string) => void;
   /** Muda una subpágina a otra página (soltar su fila sobre una página del árbol): true si se pudo. */
-  onMoveSubpage?: (id: string, parentId: string) => Promise<boolean>;
+  /** `after`: el bloque de la página nueva después del cual va su fila ('' = arriba; sin esto, al final). */
+  onMoveSubpage?: (id: string, parentId: string, after?: string) => Promise<boolean>;
   /** Docs: subpáginas directas de esta página. Debajo del texto se listan las que el texto todavía no linkea. */
   subpages?: Array<{ id: string; title: string; icon: string | null }>;
 }
@@ -3186,8 +3189,10 @@ export default function DocsEditor({
       const shortcode = !isCode ? matchEmojiShortcode(beforeCaret) : null;
       if (shortcode) {
         const [before, after] = splitHtmlAt(removeHtmlRange(text, shortcode.start, caret), shortcode.start);
-        updateBlock(index, { content: `${before}${shortcode.emoji}${after}` });
-        pendingCaret.current = { index, offset: shortcode.start + shortcode.emoji.length };
+        // Con el tono de piel elegido en el selector de íconos (`:wave:` da la mano de ese tono).
+        const emoji = withSkinTone(shortcode.emoji, readSkinTone());
+        updateBlock(index, { content: `${before}${emoji}${after}` });
+        pendingCaret.current = { index, offset: shortcode.start + emoji.length };
         setFocusTick((v) => v + 1);
         setEmojiPick(null);
         closeSlash();
@@ -4434,6 +4439,7 @@ export default function DocsEditor({
                   trail={block.type === 'breadcrumb' ? trail : undefined}
                   subpage={block.type === 'subpage' ? (subpageById.get(subpageBlockTarget(block) ?? '') ?? null) : undefined}
                   onOpenSubpage={block.type === 'subpage' ? onOpenSubpage : undefined}
+                  subpageDragFrom={block.type === 'subpage' && onMoveSubpage && mode === 'edit' ? page.id : undefined}
                   onRunButton={stable.onRunButton}
                   onDeleteBlock={mode === 'edit' ? stable.onDeleteBlock : undefined}
                   onInlineEquation={stable.onInlineEquation}
@@ -5089,6 +5095,14 @@ export default function DocsEditor({
           }
         }}
         onDragOver={(e) => {
+          // Una página arrastrada desde otra página abierta o del árbol: se muestra dónde cae su fila.
+          if (isPageDrag(e.dataTransfer.types)) {
+            if (!onMoveSubpage || mode !== 'edit') return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            setFileDropLine(computeDrop(e.clientX, e.clientY, false, blocks)?.line ?? null);
+            return;
+          }
           if (!uploadsEnabled || !Array.from(e.dataTransfer.types).includes('Files')) return;
           e.preventDefault();
           e.dataTransfer.dropEffect = 'copy';
@@ -5097,7 +5111,41 @@ export default function DocsEditor({
         onDragLeave={(e) => {
           if (!blocksWrapRef.current?.contains(e.relatedTarget as Node | null)) setFileDropLine(null);
         }}
+        onDragEnd={() => setFileDropLine(null)}
         onDrop={(e) => {
+          if (isPageDrag(e.dataTransfer.types)) {
+            // Nunca entra como texto en un bloque (el navegador pegaría el link).
+            e.preventDefault();
+            e.stopPropagation();
+            setFileDropLine(null);
+            if (!onMoveSubpage || mode !== 'edit') return;
+            const drag = parsePageDrag(e.dataTransfer.getData(DOCS_PAGE_DRAG_TYPE));
+            if (!drag || drag.id === page.id) return;
+            const target = computeDrop(e.clientX, e.clientY, false, blocks);
+            const own = blocks.findIndex((b) => subpageBlockTarget(b) === drag.id);
+            if (own >= 0) {
+              // Ya es de esta página: la fila cambia de lugar.
+              setBlocks((prev) => {
+                const i = prev.findIndex((b) => subpageBlockTarget(b) === drag.id);
+                if (i < 0) return prev;
+                let to = target ? target.index : prev.length;
+                if (to === i || to === i + 1) return prev;
+                if (i < to) to -= 1;
+                const rest = prev.filter((_, k) => k !== i);
+                rest.splice(to, 0, target?.indent !== undefined ? setIndent(prev[i], target.indent) : prev[i]);
+                const out = normalizeIndents(rest);
+                triggerSave(out);
+                return out;
+              });
+              return;
+            }
+            // De otra página: se muda acá, con su fila donde se soltó (el servidor chequea que se puedan editar las dos).
+            const at = target ? target.index - 1 : blocks.length - 1;
+            void onMoveSubpage(drag.id, page.id, at >= 0 ? (blocks[at]?.id ?? '') : '').then((ok) => {
+              if (!ok) setUploadError(t('editor.subpageMoveFailed'));
+            });
+            return;
+          }
           if (!uploadsEnabled || !Array.from(e.dataTransfer.types).includes('Files')) return;
           e.preventDefault();
           setFileDropLine(null);
