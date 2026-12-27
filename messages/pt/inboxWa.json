@@ -616,5 +616,51 @@
     "remind": "Lembrar {when}",
     "dismiss": "Descartar",
     "taskReminded": "Tarefa criada para {when}"
+  },
+  "chatLock": {
+    "folder": "Conversas trancadas",
+    "lockChat": "Trancar conversa",
+    "unlockChat": "Destrancar conversa",
+    "lockedToast": "Conversa trancada. Está em Conversas trancadas.",
+    "unlockedToast": "Conversa destrancada. Voltou para a lista.",
+    "relock": "Fechar conversas trancadas",
+    "changePin": "Mudar PIN",
+    "note": "Só você vê estas conversas aqui. Elas ficam fora da lista, da busca e dos contadores, e os avisos não mostram quem escreveu nem o quê. A equipe continua vendo as conversas compartilhadas como sempre.",
+    "empty": "Nenhuma conversa trancada. Tranque uma conversa pelo menu dela: ela sai da lista e só abre com o seu PIN.",
+    "gateTitle": "Esta conversa está trancada",
+    "gateBody": "Digite o seu PIN para abrir.",
+    "pin": "PIN",
+    "newPin": "Novo PIN",
+    "again": "Repita o PIN",
+    "current": "PIN atual",
+    "cancel": "Cancelar",
+    "forgot": "Esqueceu o PIN?",
+    "resetTitle": "Destrancar todas as conversas?",
+    "resetBody": "As suas conversas trancadas voltam para a lista e o seu PIN é apagado. Nada é apagado das conversas. Você pode trancá-las de novo com um PIN novo.",
+    "resetConfirm": "Destrancar todas",
+    "title": {
+      "set": "Defina um PIN para as conversas trancadas",
+      "unlock": "Conversas trancadas",
+      "change": "Mudar PIN"
+    },
+    "help": {
+      "set": "Use de 4 a 12 dígitos. Você vai precisar dele para abrir as suas conversas trancadas, no Lines e no Inbox.",
+      "unlock": "Digite o seu PIN para ver as suas conversas trancadas.",
+      "change": "Digite o seu PIN atual e o novo."
+    },
+    "submit": {
+      "set": "Salvar PIN",
+      "unlock": "Destrancar",
+      "change": "Salvar PIN"
+    },
+    "errors": {
+      "invalid_pin": "O PIN precisa ter de 4 a 12 dígitos.",
+      "mismatch": "Os dois PINs são diferentes.",
+      "wrong_pin": "PIN incorreto.",
+      "rate_limited": "Tentativas demais. Espere alguns minutos e tente de novo.",
+      "no_pin": "Defina um PIN primeiro.",
+      "pin_exists": "Você já tem um PIN. Mude em Conversas trancadas.",
+      "generic": "Algo deu errado. Tente de novo."
+    }
   }
 }

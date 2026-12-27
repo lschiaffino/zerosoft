@@ -88,6 +88,9 @@ export async function GET(req: Request, ctx: Ctx) {
     ]);
     // No existe o no es de la persona: el 404 de siempre.
     if (!key) await getThreadRow(owner, id);
+    // Un chat que la persona bloqueó se abre solo con la carpeta abierta con su PIN (lib/chat-lock.ts).
+    const { chatLockBlocks } = await import('@/lib/chat-lock-http');
+    if (await chatLockBlocks('inbox', owner, id)) return iJson({ error: 'locked' }, 423);
     // El mismo chat en otras cuentas: un mensaje en cualquiera cambia la conversación (y su versión).
     const siblings = key ? ((await timer.step('siblings', inboxSiblingsByKey(owner, [key]))).get(threadKey(key)) ?? []) : [];
     const others = siblings.filter((s) => s.id !== id).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

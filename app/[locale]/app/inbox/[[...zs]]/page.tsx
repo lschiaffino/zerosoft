@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { redirect } from '@/i18n/navigation';
+import { chatLockOpen } from '@/lib/chat-lock-http';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { realUserId, requireUser } from '@/lib/session';
 import { accountDto, inboxCounts, listAccounts, listFolders, listSnippets, listThreadsPage } from '@/lib/inbox/core';
@@ -94,6 +96,9 @@ export default async function InboxPage(props: Props) {
       return <InboxSettings initial={state} gmailResult={sp.gmail ?? null} outlookResult={sp.outlook ?? null} canManageInternal={roleAtLeast(user.role, 'admin')} />;
     case 'v':
       if (!isInboxView(id)) notFound();
+      // "Chats bloqueados" se ve solo con la carpeta abierta con el PIN en este navegador (lib/chat-lock.ts): si no,
+      // la bandeja (desde ahí la fila pide el PIN).
+      if (id === 'locked' && !(await chatLockOpen(owner))) redirect({ href: '/app/inbox', locale });
       view = id;
       break;
     case 'f':

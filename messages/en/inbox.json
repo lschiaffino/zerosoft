@@ -23,7 +23,8 @@
     "done": "Archived",
     "archived": "Archived",
     "nofolder": "No folder",
-    "removed": "Removed from Inbox"
+    "removed": "Removed from Inbox",
+    "locked": "Locked chats"
   },
   "tabs": { "inbox": "All", "whatsapp": "WhatsApp", "email": "Email", "groups": "Groups", "unread": "Unread", "favorites": "Favorites", "vip": "VIP", "calendar": "Calendar", "newsletters": "Newsletters" },
   "when": {
@@ -367,7 +368,8 @@
       "archived": "Nothing archived. Archive a chat from its menu.",
       "nofolder": "Every chat is in a folder",
       "folder": "This folder is empty. Press V on a chat to add it.",
-      "removed": "Nothing removed. Chats you remove from Inbox stay here for 30 days."
+      "removed": "Nothing removed. Chats you remove from Inbox stay here for 30 days.",
+      "locked": "No locked chats. Lock a chat from its menu: it leaves the list and opens only with your PIN."
     }
   },
   "help": {

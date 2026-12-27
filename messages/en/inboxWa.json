@@ -616,5 +616,51 @@
     "remind": "Remind me {when}",
     "dismiss": "Dismiss",
     "taskReminded": "Task created for {when}"
+  },
+  "chatLock": {
+    "folder": "Locked chats",
+    "lockChat": "Lock chat",
+    "unlockChat": "Unlock chat",
+    "lockedToast": "Chat locked. It is in Locked chats.",
+    "unlockedToast": "Chat unlocked. It is back in the list.",
+    "relock": "Close locked chats",
+    "changePin": "Change PIN",
+    "note": "Only you see these chats here. They stay out of the list, search and counters, and their notifications do not show who wrote or what. Teammates still see shared chats as usual.",
+    "empty": "No locked chats. Lock a chat from its menu: it leaves the list and opens only with your PIN.",
+    "gateTitle": "This chat is locked",
+    "gateBody": "Enter your PIN to open it.",
+    "pin": "PIN",
+    "newPin": "New PIN",
+    "again": "Repeat the PIN",
+    "current": "Current PIN",
+    "cancel": "Cancel",
+    "forgot": "Forgot PIN?",
+    "resetTitle": "Unlock all chats?",
+    "resetBody": "Your locked chats go back to the list and your PIN is deleted. Nothing is deleted from the chats. You can lock them again with a new PIN.",
+    "resetConfirm": "Unlock all",
+    "title": {
+      "set": "Set a PIN for locked chats",
+      "unlock": "Locked chats",
+      "change": "Change PIN"
+    },
+    "help": {
+      "set": "Use 4 to 12 digits. You will need it to open your locked chats, in Lines and in Inbox.",
+      "unlock": "Enter your PIN to see your locked chats.",
+      "change": "Enter your current PIN and the new one."
+    },
+    "submit": {
+      "set": "Save PIN",
+      "unlock": "Unlock",
+      "change": "Save PIN"
+    },
+    "errors": {
+      "invalid_pin": "The PIN has to be 4 to 12 digits.",
+      "mismatch": "The two PINs are different.",
+      "wrong_pin": "Wrong PIN.",
+      "rate_limited": "Too many tries. Wait a few minutes and try again.",
+      "no_pin": "Set a PIN first.",
+      "pin_exists": "You already have a PIN. Change it from Locked chats.",
+      "generic": "Something went wrong. Try again."
+    }
   }
 }

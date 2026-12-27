@@ -3,6 +3,7 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { useTranslations } from 'next-intl';
 import EmptyState from '@/components/ui/EmptyState';
+import ChatLockGate from '@/components/chat-lock/ChatLockGate';
 import { cachedChat, loadChat, type ChatPage } from './chat-cache';
 import { loadedThread, setLoadedThread } from './thread-loaded';
 
@@ -38,7 +39,7 @@ export function preloadChatThread(): Promise<Thread> {
 export default function ClientChat({ id, refresh = 0 }: { id: string; refresh?: number }) {
   const t = useTranslations('groups');
   const [data, setData] = useState<ChatPage | null>(() => cachedChat(id) ?? null);
-  const [problem, setProblem] = useState<'gone' | 'error' | null>(null);
+  const [problem, setProblem] = useState<'gone' | 'locked' | 'error' | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [Thread, setThread] = useState<Thread | null>(() => loadedThread());
   useEffect(() => {
@@ -60,6 +61,10 @@ export default function ClientChat({ id, refresh = 0 }: { id: string; refresh?: 
       if (res.state === 'ok') {
         setData(res.data);
         setProblem(null);
+      } else if (res.state === 'locked') {
+        // Bloqueado por quien mira y la carpeta cerrada: el candado en lugar del chat (lib/chat-lock.ts).
+        setData(null);
+        setProblem('locked');
       } else if (res.state === 'gone') {
         // Borrado o sin acceso: no queda a la vista la copia vieja.
         setData(null);
@@ -71,6 +76,17 @@ export default function ClientChat({ id, refresh = 0 }: { id: string; refresh?: 
     };
   }, [id, attempt, refresh]);
 
+  if (problem === 'locked') {
+    return (
+      <ChatLockGate
+        app="lines"
+        onUnlocked={() => {
+          setProblem(null);
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
+  }
   if (problem === 'gone') {
     return (
       <section className="gr-thread gr-thread-idle" data-testid="lines-chat-gone">

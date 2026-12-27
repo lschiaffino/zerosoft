@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-26',
+  lastReviewed: '2026-12-27',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -755,6 +755,13 @@ const parity: ProductParity = {
         'In the chat menu, like WhatsApp: the whole chat as a .txt in the WhatsApp format ("[19/12/26, 14:05:33] Name: text"), in your language and time zone, with mentions by name and files as "<attached: name>" (without the files themselves). The same in Lines',
         'En el menú del chat, como WhatsApp: todo el chat en un .txt con el formato de WhatsApp ("[19/12/26, 14:05:33] Nombre: texto"), en tu idioma y zona horaria, con las menciones por nombre y los archivos como "<adjunto: nombre>" (sin los archivos). Lo mismo en Lines',
         'No menu da conversa, como no WhatsApp: a conversa inteira num .txt no formato do WhatsApp ("[19/12/26, 14:05:33] Nome: texto"), no seu idioma e fuso horário, com as menções pelo nome e os arquivos como "<anexado: nome>" (sem os arquivos). O mesmo no Lines',
+      ],
+    }),
+    row('chat-lock', 'inbox', ['Lock a chat', 'Bloquear un chat', 'Trancar uma conversa'], 'partial', {
+      detail: [
+        'Like Chat lock in WhatsApp, for WhatsApp chats: from the chat menu (or More on the phone), a chat leaves the inbox, every view, search and the counters and goes to Locked chats, at the top of the inbox, which opens only with your PIN (4 to 12 digits, saved as a hash, the same one in Lines; 5 tries every 15 minutes). Opening a locked chat by its link asks for the PIN too, and its push notifications say neither who wrote nor what. Forgot PIN unlocks every chat and deletes the PIN, without deleting messages. It uses a PIN of its own, not a passkey or Face ID. Tested with the fake provider',
+        'Como Bloquear chat de WhatsApp, para los chats de WhatsApp: desde el menú del chat (o Más en el teléfono), el chat sale de la bandeja, de todas las vistas, de la búsqueda y de los contadores y va a Chats bloqueados, arriba de la bandeja, que se abre solo con tu PIN (de 4 a 12 dígitos, guardado con hash, el mismo que en Lines; 5 intentos cada 15 minutos). Abrir un chat bloqueado por su link también pide el PIN, y sus avisos push no dicen quién escribió ni qué. Olvidé el PIN desbloquea todos los chats y borra el PIN, sin borrar mensajes. Usa un PIN propio, no una passkey ni Face ID. Probado con el proveedor falso',
+        'Como Trancar conversa do WhatsApp, para as conversas do WhatsApp: pelo menu da conversa (ou Mais no celular), ela sai da caixa de entrada, de todas as visualizações, da busca e dos contadores e vai para Conversas trancadas, no topo da caixa, que só abre com o seu PIN (de 4 a 12 dígitos, salvo com hash, o mesmo do Lines; 5 tentativas a cada 15 minutos). Abrir uma conversa trancada pelo link também pede o PIN, e os avisos push não dizem quem escreveu nem o quê. Esqueci o PIN destranca todas as conversas e apaga o PIN, sem apagar mensagens. Usa um PIN próprio, não uma passkey nem Face ID. Testado com o provedor falso',
       ],
     }),
   ],

@@ -82,7 +82,8 @@ function fail(err: unknown): NextResponse {
 export async function listInboxThreadsV1(req: Request, a: InboxApiOwner): Promise<NextResponse> {
   const p = new URL(req.url).searchParams;
   const view = p.get('view') ?? 'inbox';
-  if (!isInboxView(view) || view === 'removed') return apiError(400, 'invalid_view', `view must be one of: ${INBOX_VIEWS.filter((v) => v !== 'removed').join(', ')}.`);
+  // "Chats bloqueados" pide el PIN de la persona en el navegador (lib/chat-lock.ts): por la API no se ven.
+  if (!isInboxView(view) || view === 'removed' || view === 'locked') return apiError(400, 'invalid_view', `view must be one of: ${INBOX_VIEWS.filter((v) => v !== 'removed' && v !== 'locked').join(', ')}.`);
   const limit = Math.min(100, Math.max(1, Number(p.get('limit')) || 50));
   const page = await listThreadsPage(a.owner, {
     view,

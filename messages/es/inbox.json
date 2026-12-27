@@ -23,7 +23,8 @@
     "done": "Archivados",
     "archived": "Archivados",
     "nofolder": "Sin carpeta",
-    "removed": "Sacados de Inbox"
+    "removed": "Sacados de Inbox",
+    "locked": "Chats bloqueados"
   },
   "tabs": { "inbox": "Todos", "whatsapp": "WhatsApp", "email": "Correo", "groups": "Grupos", "unread": "No leídos", "favorites": "Favoritos", "vip": "VIP", "calendar": "Calendario", "newsletters": "Boletines" },
   "when": {
@@ -367,7 +368,8 @@
       "archived": "No hay nada archivado. Archivá un chat desde su menú.",
       "nofolder": "Todos los chats están en una carpeta",
       "folder": "Esta carpeta está vacía. Apretá V en un chat para sumarlo.",
-      "removed": "No sacaste ningún chat. Los que sacás de Inbox quedan acá 30 días."
+      "removed": "No sacaste ningún chat. Los que sacás de Inbox quedan acá 30 días.",
+      "locked": "No hay chats bloqueados. Bloqueá un chat desde su menú: sale de la lista y se abre solo con tu PIN."
     }
   },
   "help": {

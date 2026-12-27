@@ -89,11 +89,18 @@ export async function GET(req: Request) {
       ownerFolder = scope;
     }
     const withMeta = p.get('meta') !== '0';
+    // "Chats bloqueados" (?locked=1): solo con la carpeta abierta con el PIN en este navegador (lib/chat-lock.ts).
+    const locked = p.get('locked') === '1';
+    if (locked) {
+      const { chatLockOpen } = await import('@/lib/chat-lock-http');
+      if (!(await chatLockOpen(s.me))) return groupsError(423, 'locked');
+    }
     const { activeImports, kickImport } = await import('@/lib/groups-import');
     const { countUnreadChats, countArchivedChats, countHiddenChats, droppedNumbers, delayedNumbers } = await import('@/lib/groups');
     const { hubspotConnected } = await import('@/lib/groups-hubspot');
     // La lista y lo que la acompaña van juntos: ninguna consulta espera a la otra.
-    const [res, imports, unreadChats, archived, dropped, hubspotOn, hidden, delayed] = await Promise.all([
+    const { lockedCount } = await import('@/lib/chat-lock');
+    const [res, imports, unreadChats, archived, dropped, hubspotOn, hidden, delayed, lockedChats] = await Promise.all([
       listChats(s.ws, s.me, {
         ...base,
         locale: pageLocale(req),
@@ -119,6 +126,7 @@ export async function GET(req: Request) {
         viewer,
         archived: p.get('archived') === '1',
         hidden: p.get('hidden') === '1',
+        locked,
         ...(paged ? { cursor: p.get('cursor') ?? '', count: false } : {}),
       }),
       // Importación en curso al conectar un número: la bandeja muestra el progreso.
@@ -133,14 +141,16 @@ export async function GET(req: Request) {
       withMeta ? countHiddenChats(s.ws, viewer).catch(() => 0) : Promise.resolve(0),
       // Líneas conectadas que reciben en tandas atrasadas y no se curaron solas: aviso para volver a vincularlas.
       withMeta ? delayedNumbers(s.ws, viewer).catch(() => []) : Promise.resolve([]),
+      // Cuántos bloqueó quien mira (la fila "Chats bloqueados").
+      withMeta ? lockedCount('lines', s.me, s.ws).catch(() => 0) : Promise.resolve(0),
     ]);
     // Mientras alguien mira la bandeja, la importación avanza sin esperar al cron (cada tanda reclama su fila).
     for (const im of imports) if (im.status === 'queued' || im.status === 'running') await kickImport(im.numberId);
     if (paged) {
       const page = { rows: res.rows, next: res.next ?? null, pinned: res.pinned ?? 0 };
-      return conditionalJson(req, withMeta ? { ...page, imports, unreadChats, archived, hidden, dropped, delayed, hubspot: hubspotOn } : page);
+      return conditionalJson(req, withMeta ? { ...page, imports, unreadChats, archived, hidden, dropped, delayed, hubspot: hubspotOn, locked: lockedChats } : page);
     }
-    return conditionalJson(req, withMeta ? { ...res, imports, unreadChats, archived, hidden, dropped, delayed, hubspot: hubspotOn } : res);
+    return conditionalJson(req, withMeta ? { ...res, imports, unreadChats, archived, hidden, dropped, delayed, hubspot: hubspotOn, locked: lockedChats } : res);
   })().finally(speed);
 }
 

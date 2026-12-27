@@ -23,7 +23,8 @@
     "done": "Arquivados",
     "archived": "Arquivadas",
     "nofolder": "Sem pasta",
-    "removed": "Removidos do Inbox"
+    "removed": "Removidos do Inbox",
+    "locked": "Conversas trancadas"
   },
   "tabs": { "inbox": "Todos", "whatsapp": "WhatsApp", "email": "E-mail", "groups": "Grupos", "unread": "Não lidos", "favorites": "Favoritos", "vip": "VIP", "calendar": "Calendário", "newsletters": "Newsletters" },
   "when": {
@@ -367,7 +368,8 @@
       "archived": "Nada arquivado. Arquive uma conversa pelo menu dela.",
       "nofolder": "Todas as conversas estão em uma pasta",
       "folder": "Esta pasta está vazia. Aperte V em uma conversa para adicioná-la.",
-      "removed": "Nada removido. As conversas que você remove do Inbox ficam aqui por 30 dias."
+      "removed": "Nada removido. As conversas que você remove do Inbox ficam aqui por 30 dias.",
+      "locked": "Nenhuma conversa trancada. Tranque uma conversa pelo menu dela: ela sai da lista e só abre com o seu PIN."
     }
   },
   "help": {

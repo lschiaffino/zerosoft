@@ -616,5 +616,51 @@
     "remind": "Recordarme el {when}",
     "dismiss": "Descartar",
     "taskReminded": "Tarea creada para el {when}"
+  },
+  "chatLock": {
+    "folder": "Chats bloqueados",
+    "lockChat": "Bloquear chat",
+    "unlockChat": "Desbloquear chat",
+    "lockedToast": "Chat bloqueado. Está en Chats bloqueados.",
+    "unlockedToast": "Chat desbloqueado. Volvió a la lista.",
+    "relock": "Cerrar chats bloqueados",
+    "changePin": "Cambiar PIN",
+    "note": "Solo vos ves estos chats acá. No salen en la lista, en la búsqueda ni en los contadores, y sus avisos no dicen quién escribió ni qué. El equipo sigue viendo los chats compartidos como siempre.",
+    "empty": "No hay chats bloqueados. Bloqueá un chat desde su menú: sale de la lista y se abre solo con tu PIN.",
+    "gateTitle": "Este chat está bloqueado",
+    "gateBody": "Ingresá tu PIN para abrirlo.",
+    "pin": "PIN",
+    "newPin": "PIN nuevo",
+    "again": "Repetí el PIN",
+    "current": "PIN actual",
+    "cancel": "Cancelar",
+    "forgot": "¿Olvidaste el PIN?",
+    "resetTitle": "¿Desbloquear todos los chats?",
+    "resetBody": "Tus chats bloqueados vuelven a la lista y se borra tu PIN. No se borra nada de los chats. Podés bloquearlos de nuevo con un PIN nuevo.",
+    "resetConfirm": "Desbloquear todos",
+    "title": {
+      "set": "Poné un PIN para los chats bloqueados",
+      "unlock": "Chats bloqueados",
+      "change": "Cambiar PIN"
+    },
+    "help": {
+      "set": "Usá de 4 a 12 dígitos. Lo vas a necesitar para abrir tus chats bloqueados, en Lines y en Inbox.",
+      "unlock": "Ingresá tu PIN para ver tus chats bloqueados.",
+      "change": "Ingresá tu PIN actual y el nuevo."
+    },
+    "submit": {
+      "set": "Guardar PIN",
+      "unlock": "Desbloquear",
+      "change": "Guardar PIN"
+    },
+    "errors": {
+      "invalid_pin": "El PIN tiene que tener de 4 a 12 dígitos.",
+      "mismatch": "Los dos PIN no coinciden.",
+      "wrong_pin": "PIN incorrecto.",
+      "rate_limited": "Demasiados intentos. Esperá unos minutos y probá de nuevo.",
+      "no_pin": "Primero poné un PIN.",
+      "pin_exists": "Ya tenés un PIN. Cambialo desde Chats bloqueados.",
+      "generic": "Algo salió mal. Probá de nuevo."
+    }
   }
 }
