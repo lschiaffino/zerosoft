@@ -2,6 +2,8 @@
   "someone": "Alguien",
   "untitled": "Sin título",
   "statusChangedBody": "{actor} cambió el estado de {from} a {to}",
+  "unblockedBody": "Ya no está bloqueado: {identifier} {title} se cerró",
+  "unblockedBodyHidden": "Ya no está bloqueado: se cerró el issue que lo bloqueaba",
   "chatNoteMention": "{actor} te mencionó en una nota de conversación",
   "inboxShared": "{actor} compartió {title} con vos",
   "inboxMention": "{actor} te mencionó en {title}",
