@@ -406,7 +406,13 @@
         "col": "Columna",
         "none": "Sin fondo"
       },
-      "format": "Formato del texto"
+      "format": "Formato del texto",
+      "cellRange": "{from} a {to}",
+      "mergeCells": "Combinar celdas",
+      "mergeRight": "Combinar con la celda de la derecha",
+      "mergeDown": "Combinar con la celda de abajo",
+      "unmergeCells": "Separar celdas",
+      "mergeHint": "Shift+clic en otra celda para elegir un rango"
     },
     "font": {
       "title": "Tipografía",

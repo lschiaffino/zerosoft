@@ -464,6 +464,8 @@ export interface DocsBlock {
   cells?: 'html';
   /** Tablas: color de fondo de cada celda, del tamaño de `rows` ('' = sin fondo). Ver lib/docs-table-colors.ts. */
   cell_bg?: string[][];
+  /** Tabla simple: celdas combinadas, `[fila, columna, filas, columnas]` desde su celda de arriba a la izquierda. Ver lib/docs-table-merge.ts. */
+  cell_merges?: number[][];
   /** Tabla simple: ancho de cada columna en px (0 = sin ancho propio). Sin esto, la tabla reparte el espacio. */
   col_widths?: number[];
   /** Color del bloque (como Notion): del texto, o de fondo con `_bg`. */
