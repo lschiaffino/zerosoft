@@ -5073,7 +5073,70 @@
             "label": "Higiene do pipeline para times pequenos: oito regras para o seu CRM não mentir"
           }
         ]
+      },
+      "hr": {
+        "metaTitle": "Software de RH: opções open source e pagas, e como escolher",
+        "metaDescription": "Como escolher um software de RH, com ou sem folha. Open source (OrangeHRM, Frappe HR) e pago (BambooHR, Rippling). zerosoft People: $0 no seu servidor.",
+        "title": "Como escolher um software de RH",
+        "intro": "Numa equipe pequena, o RH costuma morar numa planilha, num calendário compartilhado e na memória de alguém. O software vale a pena quando essas três coisas deixam de dar conta: quando ninguém sabe quantos dias de férias cada um ainda tem, ou alguém começa sem conta nem computador. Estas seis perguntas ajudam a escolher sem pagar por módulos que você não vai usar.",
+        "steps": [
+          {
+            "h": "Decida se a folha fica dentro ou fora",
+            "p": "A folha de pagamento depende das leis trabalhistas e dos impostos de cada país, e muitas suítes pagas a oferecem só em alguns países ou num plano à parte. Se você já tem um contador ou um provedor de folha que funciona, procure um software de RH sem folha que exporte o que eles precisam: cada pessoa, o salário vigente e as mudanças do mês. Se quiser a folha dentro, peça para ver um fechamento do seu país, não de outro."
+          },
+          {
+            "h": "Comece pelo diretório",
+            "p": "Todo o resto se apoia no perfil de cada pessoa: cargo, área, gestor, data de admissão e os campos próprios que você usa. Veja se os perfis são criados a partir das contas da equipe ou se é preciso cadastrar duas vezes, e se o organograma se monta pelos gestores ou tem que ser desenhado à mão."
+          },
+          {
+            "h": "Teste as férias com as suas regras reais",
+            "p": "Configure a sua política de férias e folgas como ela é: quantos dias, se acumulam por mês ou por ano, quantos passam para o ano seguinte, meio período e os feriados dos países onde sua equipe trabalha. Depois faça o teste difícil: alguém que entrou no meio do ano, quantos dias tem hoje? Se o número não bater com a sua planilha, você vai acabar corrigindo à mão."
+          },
+          {
+            "h": "Confira quem vê o quê",
+            "p": "Salários, documentos e avaliações não são para todo mundo. Defina se os gestores veem os salários da equipe ou só o RH e a pessoa, e confira se a regra também vale para a busca, os relatórios e as exportações. Um registro de quem viu um dado sensível evita discussões depois."
+          },
+          {
+            "h": "Monte o onboarding e o desligamento como checklist",
+            "p": "Uma admissão ou um desligamento são tarefas para várias pessoas: a própria pessoa, o gestor, TI e RH, cada uma com um prazo contado a partir da data de entrada ou de saída. Peça modelos reutilizáveis e que o desligamento corte o acesso às ferramentas no mesmo dia, não quando alguém lembrar."
+          },
+          {
+            "h": "Calcule o custo por funcionário em três anos",
+            "p": "Quase todo software de RH pago cobra por funcionário por mês, então multiplique pelo quadro que você espera ter em três anos, não pelo de hoje. Um open source não cobra licença no seu servidor, mas alguém dedica horas ao servidor, às atualizações e aos backups. E antes de assinar, exporte todos os dados para ver se dá para levá-los com você."
+          }
+        ],
+        "faqTitle": "Perguntas sobre software de RH",
+        "faq": [
+          {
+            "q": "O que é um software de RH?",
+            "a": "Um software de RH (HRIS) guarda o perfil de cada pessoa da equipe e cuida do que acontece em volta: pedido e aprovação de férias e folgas, onboarding e desligamento, documentos, avaliações de desempenho e relatórios de quadro e rotatividade. Alguns também processam a folha de pagamento e administram benefícios."
+          },
+          {
+            "q": "Existe software de RH sem folha de pagamento?",
+            "a": "Sim, e para muitas equipes pequenas é o que faz mais sentido: a folha fica com o contador ou o provedor de folha, e o software cuida do resto. O zerosoft People não processa a folha: exporta um CSV da folha com cada pessoa e o salário vigente, pronto para o seu provedor. Se depois você quiser a folha dentro, o Frappe HR (open source) tem um módulo de folha, e várias suítes pagas a oferecem em alguns países."
+          },
+          {
+            "q": "Software de RH open source ou pago: qual escolher?",
+            "a": "Um pago como BambooHR, Rippling, Personio ou HiBob vem hospedado, com suporte, e alguns incluem folha e benefícios em certos países; o custo cresce a cada funcionário. Um open source como OrangeHRM ou Frappe HR deixa os dados da sua equipe no seu servidor e não cobra por funcionário, mas as atualizações e os backups ficam por sua conta. O zerosoft People é open source e $0 no seu servidor, e o zerosoft Cloud tem um plano grátis."
+          },
+          {
+            "q": "O que falta no zerosoft People em relação ao BambooHR?",
+            "a": "Folha de pagamento, benefícios, pesquisas como eNPS, controle de ponto, app móvel e assinatura eletrônica pelo People (para assinar, o PDF é enviado pelo Sign, outro app da suíte). Vagas e candidatos vão ficar no Hiring, um app que ainda vai ser lançado. O que ele tem: diretório e organograma, férias com saldos e aprovações, onboarding e desligamento, documentos privados, salários criptografados e avaliações."
+          }
+        ],
+        "readingTitle": "Para ler depois",
+        "reading": [
+          {
+            "href": "/blog/politica-de-vacaciones-para-un-equipo-chico",
+            "label": "Política de férias para uma equipe pequena: quatro modelos"
+          },
+          {
+            "href": "/blog/checklist-de-offboarding-para-un-equipo-chico",
+            "label": "Checklist de desligamento para uma equipe pequena, com modelo"
+          }
+        ]
       }
-    }
+    },
+    "productLink": "{title}: todas as opções"
   }
 }

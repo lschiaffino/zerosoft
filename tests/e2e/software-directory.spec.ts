@@ -72,6 +72,21 @@ test('la categoría CRM trae la guía para elegir y las preguntas con FAQPage', 
   expect(await ldTypes(page)).toContain('FAQPage');
   await noSideScroll(page);
 
+  // RR. HH. también tiene guía, con la pregunta de software sin nómina.
+  await page.goto('/es/software/hr');
+  await expect(page).toHaveTitle(/^Software de recursos humanos: /);
+  await expect(page.getByTestId('software-guide').getByRole('heading', { level: 2 })).toHaveText('Cómo elegir un software de recursos humanos');
+  await expect(page.getByTestId('software-faq').locator('summary', { hasText: '¿Hay software de recursos humanos sin nómina?' })).toHaveCount(1);
+  expect(await ldTypes(page)).toContain('FAQPage');
+  await noSideScroll(page);
+
+  // La página del producto lleva a su categoría del directorio.
+  await page.goto('/es/products/people');
+  const toCategory = page.getByTestId('product-directory-link');
+  await expect(toCategory).toHaveAttribute('href', '/es/software/hr');
+  await expect(toCategory).toContainText('todas las opciones');
+  await noSideScroll(page);
+
   // Las categorías sin guía siguen con el título de siempre y sin FAQPage.
   await page.goto('/es/software/project-management');
   await expect(page.getByTestId('software-guide')).toHaveCount(0);

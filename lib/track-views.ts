@@ -70,8 +70,9 @@ export function issueOrderBy(sort: IssueSort | undefined): string {
     case 'due':
       // Sin fecha al final.
       return 'i.due_date IS NULL, i.due_date ASC, ' + `${PRIORITY_ORDER}, i.created_at DESC, i.id DESC`;
+    // Por prefijo y después por número (ENG-2 antes que ENG-10), como compareIdentifiers.
     case 'identifier':
-      return 'i.identifier ASC, i.id ASC';
+      return "rtrim(i.identifier, '0123456789') ASC, CAST(substr(i.identifier, length(rtrim(i.identifier, '0123456789')) + 1) AS INTEGER) ASC, i.identifier ASC, i.id ASC";
     case 'estimate':
       // Los más grandes primero; sin estimación al final.
       return 'i.estimate IS NULL, i.estimate DESC, i.created_at DESC, i.id DESC';
@@ -95,6 +96,22 @@ type SortableIssue = Pick<TrackIssueWithStatus, 'id' | 'created_at' | 'updated_a
 
 function cmp(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Prefijo y número de un ID (ENG-12 → ['ENG-', 12]); sin número al final, null. */
+function splitIdentifier(identifier: string): [string, number | null] {
+  const m = /^(.*?)(\d+)$/.exec(identifier);
+  return m ? [m[1], Number(m[2])] : [identifier, null];
+}
+
+/**
+ * Orden por ID como Linear: el prefijo del team y después el número
+ * (ENG-2 antes que ENG-10). Igual que el `identifier` de `issueOrderBy`.
+ */
+export function compareIdentifiers(a: string, b: string): number {
+  const [pa, na] = splitIdentifier(a);
+  const [pb, nb] = splitIdentifier(b);
+  return cmp(pa, pb) || (na ?? -1) - (nb ?? -1) || cmp(a, b);
 }
 
 /**
@@ -122,7 +139,7 @@ export function compareIssues(sort: IssueSort | undefined, a: SortableIssue, b: 
       return cmp(a.due_date ?? '', b.due_date ?? '') || prio() || newest();
     }
     case 'identifier':
-      return cmp(a.identifier, b.identifier) || cmp(a.id, b.id);
+      return compareIdentifiers(a.identifier, b.identifier) || cmp(a.id, b.id);
     case 'estimate': {
       const x = a.estimate ?? null;
       const y = b.estimate ?? null;

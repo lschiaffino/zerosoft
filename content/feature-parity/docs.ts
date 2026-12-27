@@ -567,6 +567,15 @@ const parity: ProductParity = {
       weight: 2,
     },
     {
+      id: 'find-in-page',
+      area: 'ux',
+      label: { en: 'Find in page', es: 'Buscar en la página', pt: 'Buscar na página' },
+      detail: { en: 'Cmd+F highlights every match in the title and the text, ignoring case and accents, steps with Enter and Shift+Enter (or Cmd+G) and opens closed toggles to reach a match. Not inside tables or databases yet', es: 'Cmd+F resalta cada coincidencia en el título y el texto, sin importar mayúsculas ni tildes, recorre con Enter y Shift+Enter (o Cmd+G) y abre los toggles cerrados para llegar a una coincidencia. Todavía no busca adentro de tablas ni bases', pt: 'Cmd+F destaca cada ocorrência no título e no texto, sem diferenciar maiúsculas nem acentos, percorre com Enter e Shift+Enter (ou Cmd+G) e abre os toggles fechados para chegar a uma ocorrência. Ainda não busca dentro de tabelas nem bancos' },
+      status: 'partial',
+      competitorHas: true,
+      weight: 1,
+    },
+    {
       id: 'quick-create',
       area: 'ux',
       label: { en: 'Create a page with one shortcut', es: 'Crear una página con un atajo', pt: 'Criar uma página com um atalho' },

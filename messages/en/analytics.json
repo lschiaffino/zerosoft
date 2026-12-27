@@ -221,7 +221,10 @@
     "drillSeries": "See the people behind {name} on {date}",
     "drillTotal": "See the people behind {name}",
     "drillNothing": "No series has events on this date.",
-    "drillClose": "Close"
+    "drillClose": "Close",
+    "pathsDrillHint": "Choose a count to see the people who took that step.",
+    "pathDrill": "See the people who went from {from} to {to} ({count, plural, one {# session} other {# sessions}})",
+    "topPathDrill": "See the people who followed {path}"
   },
   "filters": {
     "filterN": "Filter {n}",
@@ -572,7 +575,8 @@
     "pathAdd": "Add",
     "pathRemove": "Remove {value}",
     "pathListFull": "Up to 20.",
-    "drillEmpty": "No people behind this point. Its events may have been deleted."
+    "drillEmpty": "No people behind this point. Its events may have been deleted.",
+    "pathsDrillEmpty": "Nobody took this step. Its events may have been deleted."
   },
   "sql": {
     "title": "SQL",
@@ -756,7 +760,9 @@
     "flagOff": "Off",
     "flagDisabled": "Flag disabled",
     "flagVariant": "Variant {variant}",
-    "flagsFor": "Values for distinct_id {id}, with their current properties and cohorts."
+    "flagsFor": "Values for distinct_id {id}, with their current properties and cohorts.",
+    "fromPaths": "{count, plural, one {# person who took this path step} other {# people who took this path step}}, the ones with the most sessions first.",
+    "fromPath": "{count, plural, one {# person who followed this path} other {# people who followed this path}}, the ones with the most sessions first."
   },
   "cohorts": {
     "title": "Cohorts",

@@ -19,6 +19,7 @@ import { PARITY } from '@/content/feature-parity';
 import { loc } from '@/lib/feature-parity';
 import { breadcrumbLd, faqLd, graphLd, jsonLdString, softwareLd } from '@/lib/seo';
 import { comparisonFor } from '@/lib/compare';
+import { categoryForApp, categoryPath } from '@/lib/software-directory';
 import VideoPlayer from '@/components/VideoPlayer';
 import LinkMockup from './mockups/LinkMockup';
 import TrackMockup from './mockups/TrackMockup';
@@ -125,6 +126,8 @@ export default async function ProductPage({ locale, product }: { locale: string;
   const source = productSource(product);
   const sourceHref = source ?? GITHUB_URL;
   const sourceLabel = source ? t('product.source') : t('product.selfHost');
+  // La categoría del directorio (/software/<slug>) con las otras opciones, open source y pagas.
+  const category = categoryForApp(product);
 
   const cfg = PRODUCT_CONFIG[product];
   const spec = PRODUCT_PAGES[product];
@@ -195,14 +198,23 @@ export default async function ProductPage({ locale, product }: { locale: string;
         )}
         {building && <p className="container pd-parity-soon">{t('product.building.parityNote', { name: cfg.name })}</p>}
         <FeatureParity locale={locale} product={product} headingId={`h-${SECTION_IDS.parity}`} />
-        {comparison && (
+        {(comparison || category) && (
           <p className="container pd-compare-links">
-            <Link href={`/compare/${comparison.vsSlug}`} className="parity-link">
-              {tc('index.vsLink', { name: cfg.name, competitor: comparison.competitor })} <Icon name="arrow" size={14} />
-            </Link>
-            <Link href={`/compare/${comparison.altSlug}`} className="parity-link">
-              {tc('index.altLink', { name: cfg.name, competitor: comparison.competitor })} <Icon name="arrow" size={14} />
-            </Link>
+            {comparison && (
+              <>
+                <Link href={`/compare/${comparison.vsSlug}`} className="parity-link">
+                  {tc('index.vsLink', { name: cfg.name, competitor: comparison.competitor })} <Icon name="arrow" size={14} />
+                </Link>
+                <Link href={`/compare/${comparison.altSlug}`} className="parity-link">
+                  {tc('index.altLink', { name: cfg.name, competitor: comparison.competitor })} <Icon name="arrow" size={14} />
+                </Link>
+              </>
+            )}
+            {category && (
+              <Link href={categoryPath(category.slug)} className="parity-link" data-testid="product-directory-link">
+                {t('directory.productLink', { title: loc(category.title, locale) })} <Icon name="arrow" size={14} />
+              </Link>
+            )}
           </p>
         )}
       </section>
