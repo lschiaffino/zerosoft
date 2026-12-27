@@ -1,10 +1,11 @@
 import { getTranslations } from 'next-intl/server';
 import { midSentence } from '@/lib/crm-object-text';
-import { listObjects, listRecords, recordsLinkedTo, type ObjectLinkEntity } from '@/lib/crm-objects';
+import { getRecord, listObjects, listRecords, recordsLinkedTo, type ObjectLinkEntity } from '@/lib/crm-objects';
+import { assocLabelOptions, listAssociationLabels, objectLabelPair } from '@/lib/crm-assoc-labels';
 import { filterByScope, type OwnerScope } from '@/lib/crm-visibility';
 import AssociationPanel from './AssociationPanel';
 import RecordCard from './RecordCard';
-import { linkFromEntity, unlinkFromEntity } from './objectActions';
+import { linkFromEntity, setLinkLabelsFromEntity, unlinkFromEntity } from './objectActions';
 
 /**
  * Registros de objetos propios asociados a un contacto, empresa, deal, lead u
@@ -28,7 +29,15 @@ export default async function RelatedObjectRecords({
   const objects = await listObjects(workspaceId);
   if (!objects.length) return null;
   const t = await getTranslations({ locale, namespace: 'crm' });
-  const linked = filterByScope(await recordsLinkedTo(workspaceId, entity, entityId), scope);
+  const [linkedAll, labels, self] = await Promise.all([
+    recordsLinkedTo(workspaceId, entity, entityId),
+    listAssociationLabels(workspaceId),
+    entity === 'record' ? getRecord(workspaceId, entityId) : Promise.resolve(null),
+  ]);
+  const linked = filterByScope(linkedAll, scope);
+  // Etiquetas de cada vínculo: las del objeto y, entre dos registros, también las del objeto de esta ficha.
+  const labelOptionsFor = (objectId: string) =>
+    [...new Set([objectId, ...(self ? [self.object_id] : [])])].flatMap((id) => assocLabelOptions(objectLabelPair(id), labels, () => ''));
   const blocks = await Promise.all(
     objects.map(async (o) => {
       const mine = linked.filter((r) => r.object_id === o.id);
@@ -36,6 +45,10 @@ export default async function RelatedObjectRecords({
       return { o, mine, options: rows.filter((r) => r.id !== entityId && !mine.some((m) => m.id === r.id)) };
     }),
   );
+  const labelProps = (objectId: string) => {
+    const labelOptions = labelOptionsFor(objectId);
+    return labelOptions.length ? { labelOptions, onSetLabel: setLinkLabelsFromEntity.bind(null, entity, entityId) } : {};
+  };
   return (
     <>
       {blocks.map(({ o, mine, options }) => (
@@ -48,10 +61,11 @@ export default async function RelatedObjectRecords({
           testId={`related-object-${o.slug}`}
         >
           <AssociationPanel
-            records={mine.map((r) => ({ id: r.id, name: r.name, href: `/app/crm/objects/${o.slug}/${r.id}` }))}
+            records={mine.map((r) => ({ id: r.id, name: r.name, href: `/app/crm/objects/${o.slug}/${r.id}`, labels: r.labels }))}
             options={options.map((r) => ({ id: r.id, value: r.name }))}
             onAssociate={linkFromEntity.bind(null, entity, entityId)}
             onRemove={unlinkFromEntity.bind(null, entity, entityId)}
+            {...labelProps(o.id)}
             addLabel={t('objects.pickRecord', { singular: midSentence(o.singular, locale) })}
             emptyLabel={t('objects.noRecords', { plural: midSentence(o.plural, locale) })}
           />

@@ -15,6 +15,7 @@ import { canSeeEntity, canSeeOwnedRow, filterByScope, ownerScopeSql, type OwnerS
 import { deleteFieldPermissions } from './crm-field-perms';
 import { coerceCustomFieldValue } from './crm-custom-fields';
 import { purgeObjectTrash, trashRecords } from './crm-trash';
+import { customLabelIds, customLabelValue, MAX_LABELS_PER_ASSOC, objectLabelPair, parseLinkLabels } from './crm-assoc-labels';
 
 /** Con qué se asocia un registro: contactos, empresas, deals, leads, tickets y otros registros de objetos propios. */
 export const OBJECT_LINK_ENTITIES = ['contact', 'company', 'deal', 'lead', 'ticket', 'record'] as const;
@@ -408,6 +409,45 @@ export async function unlinkRecord(
   return direct + reverse > 0;
 }
 
+/**
+ * Cambia las etiquetas de un vínculo (como los labels de HubSpot). Valen las
+ * del objeto del registro y, entre dos registros, también las del objeto de la
+ * otra punta. Devuelve la lista guardada o null si el vínculo no existe. Lanza
+ * CrmRefError('invalid_label' | 'too_many_labels').
+ */
+export async function setRecordLinkLabels(
+  workspaceId: string,
+  recordId: string,
+  entity: ObjectLinkEntity,
+  entityId: string,
+  raw: readonly string[],
+  db: Db = getDb(),
+): Promise<string[] | null> {
+  const record = await getRecord(workspaceId, recordId, db);
+  if (!record) return null;
+  // Un par de registros se guarda en la dirección en que se asoció.
+  const link = (await db
+    .prepare(
+      `SELECT rowid AS rid FROM crm_object_links WHERE user_id = ? AND (
+         (record_id = ? AND entity = ? AND entity_id = ?)${entity === 'record' ? " OR (record_id = ? AND entity = 'record' AND entity_id = ?)" : ''}
+       ) LIMIT 1`,
+    )
+    .get(workspaceId, recordId, entity, entityId, ...(entity === 'record' ? [entityId, recordId] : []))) as { rid: number } | undefined;
+  if (!link) return null;
+  const values = [...new Set(raw.map((v) => v.trim()).filter(Boolean))];
+  if (values.length > MAX_LABELS_PER_ASSOC) throw new CrmRefError('too_many_labels');
+  const objectIds = new Set([record.object_id]);
+  if (entity === 'record') {
+    const other = await getRecord(workspaceId, entityId, db);
+    if (other) objectIds.add(other.object_id);
+  }
+  const allowed = new Set<string>();
+  for (const o of objectIds) for (const id of await customLabelIds(workspaceId, objectLabelPair(o), db)) allowed.add(customLabelValue(id));
+  for (const v of values) if (!allowed.has(v)) throw new CrmRefError('invalid_label');
+  await db.prepare('UPDATE crm_object_links SET labels = ? WHERE rowid = ?').run(values.length ? JSON.stringify(values) : '', link.rid);
+  return values;
+}
+
 /** ¿La persona ve la otra punta de una asociación? false si no existe en el workspace. */
 export async function canSeeLinkTarget(
   workspaceId: string,
@@ -421,12 +461,14 @@ export async function canSeeLinkTarget(
   return canSeeOwnedRow(workspaceId, LINK_TABLE[entity] as 'crm_leads' | 'crm_tickets' | 'crm_object_records', entityId, scope, db);
 }
 
-type LinkedOwnedRow ={ id: string; name: string; owner_id: string | null; user_id: string };
+/** Las etiquetas del vínculo (valores `custom:<id>`). */
+type WithLabels = { labels: string[] };
+type LinkedOwnedRow = { id: string; name: string; owner_id: string | null; user_id: string } & WithLabels;
 
 export interface RecordLinks {
-  contacts: Array<Pick<CrmContactRow, 'id' | 'first_name' | 'last_name' | 'email' | 'owner_id' | 'user_id'>>;
-  companies: Array<{ id: string; name: string; domain: string; owner_id: string | null; user_id: string }>;
-  deals: Array<{ id: string; name: string; amount: number; currency: string; owner_id: string | null; user_id: string }>;
+  contacts: Array<Pick<CrmContactRow, 'id' | 'first_name' | 'last_name' | 'email' | 'owner_id' | 'user_id'> & WithLabels>;
+  companies: Array<{ id: string; name: string; domain: string; owner_id: string | null; user_id: string } & WithLabels>;
+  deals: Array<{ id: string; name: string; amount: number; currency: string; owner_id: string | null; user_id: string } & WithLabels>;
   leads: LinkedOwnedRow[];
   tickets: LinkedOwnedRow[];
   /** Otros registros de objetos propios, de cualquier objeto (con el slug para armar el link). */
@@ -439,48 +481,51 @@ export interface RecordLinks {
  * id ni por nombre).
  */
 export async function recordLinks(workspaceId: string, recordId: string, scope?: OwnerScope, db: Db = getDb()): Promise<RecordLinks> {
+  // Las filas traen `labels` como la lista JSON guardada: sale como lista.
+  const labeled = async <T,>(p: Promise<unknown>): Promise<T[]> =>
+    ((await p) as Array<{ labels: string }>).map((r) => ({ ...r, labels: parseLinkLabels(r.labels) })) as unknown as T[];
   const owned = (table: 'crm_leads' | 'crm_tickets', entity: 'lead' | 'ticket') =>
-    db
+    labeled<LinkedOwnedRow>(db
       .prepare(
-        `SELECT x.id, x.name, x.owner_id, x.user_id FROM crm_object_links l
+        `SELECT x.id, x.name, x.owner_id, x.user_id, l.labels FROM crm_object_links l
          JOIN ${table} x ON x.id = l.entity_id AND x.user_id = l.user_id
          WHERE l.record_id = ? AND l.user_id = ? AND l.entity = '${entity}' ORDER BY l.created_at, l.rowid`,
       )
-      .all(recordId, workspaceId) as Promise<LinkedOwnedRow[]>;
+      .all(recordId, workspaceId));
   const [leads, tickets, records] = await Promise.all([
     owned('crm_leads', 'lead'),
     owned('crm_tickets', 'ticket'),
-    db
+    labeled<RecordLinks['records'][number]>(db
       .prepare(
-        `SELECT r.id, r.name, r.owner_id, r.user_id, r.object_id, o.slug, o.singular FROM crm_object_records r
+        `SELECT r.id, r.name, r.owner_id, r.user_id, r.object_id, o.slug, o.singular, ${PAIR_LABELS} AS labels FROM crm_object_records r
          JOIN crm_objects o ON o.id = r.object_id
          WHERE r.user_id = ? AND r.id != ? AND r.id IN (${LINKED_RECORD_IDS})
          ORDER BY r.name COLLATE NOCASE`,
       )
-      .all(workspaceId, recordId, workspaceId, recordId, workspaceId, recordId) as Promise<RecordLinks['records']>,
+      .all(recordId, recordId, workspaceId, recordId, workspaceId, recordId, workspaceId, recordId)),
   ]);
   const [contacts, companies, deals] = await Promise.all([
-    db
+    labeled<RecordLinks['contacts'][number]>(db
       .prepare(
-        `SELECT c.id, c.first_name, c.last_name, c.email, c.owner_id, c.user_id FROM crm_object_links l
+        `SELECT c.id, c.first_name, c.last_name, c.email, c.owner_id, c.user_id, l.labels FROM crm_object_links l
          JOIN crm_contacts c ON c.id = l.entity_id
          WHERE l.record_id = ? AND l.user_id = ? AND l.entity = 'contact' ORDER BY l.created_at`,
       )
-      .all(recordId, workspaceId) as Promise<RecordLinks['contacts']>,
-    db
+      .all(recordId, workspaceId)),
+    labeled<RecordLinks['companies'][number]>(db
       .prepare(
-        `SELECT co.id, co.name, co.domain, co.owner_id, co.user_id FROM crm_object_links l
+        `SELECT co.id, co.name, co.domain, co.owner_id, co.user_id, l.labels FROM crm_object_links l
          JOIN crm_companies co ON co.id = l.entity_id
          WHERE l.record_id = ? AND l.user_id = ? AND l.entity = 'company' ORDER BY l.created_at`,
       )
-      .all(recordId, workspaceId) as Promise<RecordLinks['companies']>,
-    db
+      .all(recordId, workspaceId)),
+    labeled<RecordLinks['deals'][number]>(db
       .prepare(
-        `SELECT d.id, d.name, d.amount, d.currency, d.owner_id, d.user_id FROM crm_object_links l
+        `SELECT d.id, d.name, d.amount, d.currency, d.owner_id, d.user_id, l.labels FROM crm_object_links l
          JOIN crm_deals d ON d.id = l.entity_id
          WHERE l.record_id = ? AND l.user_id = ? AND l.entity = 'deal' ORDER BY l.created_at`,
       )
-      .all(recordId, workspaceId) as Promise<RecordLinks['deals']>,
+      .all(recordId, workspaceId)),
   ]);
   if (!scope) return { contacts, companies, deals, leads, tickets, records };
   return {
@@ -497,12 +542,21 @@ export async function recordLinks(workspaceId: string, recordId: string, scope?:
 const LINKED_RECORD_IDS = `SELECT entity_id FROM crm_object_links WHERE user_id = ? AND record_id = ? AND entity = 'record'
   UNION SELECT record_id FROM crm_object_links WHERE user_id = ? AND entity = 'record' AND entity_id = ?`;
 
+/**
+ * Las etiquetas del vínculo entre el registro `r` y otro (dos argumentos: el
+ * otro registro, dos veces), en la dirección en que esté guardado.
+ */
+const PAIR_LABELS = `COALESCE((SELECT pl.labels FROM crm_object_links pl WHERE pl.user_id = r.user_id AND pl.entity = 'record'
+  AND ((pl.record_id = ? AND pl.entity_id = r.id) OR (pl.record_id = r.id AND pl.entity_id = ?)) LIMIT 1), '')`;
+
 export interface LinkedRecord {
   id: string;
   name: string;
   object_id: string;
   owner_id: string | null;
   user_id: string;
+  /** Las etiquetas del vínculo (valores `custom:<id>`). */
+  labels: string[];
 }
 
 /** Registros de objetos propios asociados a un contacto, empresa, deal, lead, ticket u otro registro. */
@@ -512,23 +566,28 @@ export async function recordsLinkedTo(
   entityId: string,
   db: Db = getDb(),
 ): Promise<LinkedRecord[]> {
+  const parse = (rows: unknown) => (rows as Array<Omit<LinkedRecord, 'labels'> & { labels: string }>).map((r) => ({ ...r, labels: parseLinkLabels(r.labels) }));
   if (entity === 'record') {
-    return (await db
+    return parse(
+      await db
+        .prepare(
+          `SELECT r.id, r.name, r.object_id, r.owner_id, r.user_id, ${PAIR_LABELS} AS labels FROM crm_object_records r
+           WHERE r.user_id = ? AND r.id != ? AND r.id IN (${LINKED_RECORD_IDS})
+           ORDER BY r.name COLLATE NOCASE`,
+        )
+        .all(entityId, entityId, workspaceId, entityId, workspaceId, entityId, workspaceId, entityId),
+    );
+  }
+  return parse(
+    await db
       .prepare(
-        `SELECT r.id, r.name, r.object_id, r.owner_id, r.user_id FROM crm_object_records r
-         WHERE r.user_id = ? AND r.id != ? AND r.id IN (${LINKED_RECORD_IDS})
+        `SELECT r.id, r.name, r.object_id, r.owner_id, r.user_id, l.labels FROM crm_object_links l
+         JOIN crm_object_records r ON r.id = l.record_id
+         WHERE l.user_id = ? AND l.entity = ? AND l.entity_id = ?
          ORDER BY r.name COLLATE NOCASE`,
       )
-      .all(workspaceId, entityId, workspaceId, entityId, workspaceId, entityId)) as LinkedRecord[];
-  }
-  return (await db
-    .prepare(
-      `SELECT r.id, r.name, r.object_id, r.owner_id, r.user_id FROM crm_object_links l
-       JOIN crm_object_records r ON r.id = l.record_id
-       WHERE l.user_id = ? AND l.entity = ? AND l.entity_id = ?
-       ORDER BY r.name COLLATE NOCASE`,
-    )
-    .all(workspaceId, entity, entityId)) as LinkedRecord[];
+      .all(workspaceId, entity, entityId),
+  );
 }
 
 /** Búsqueda de Cmd+K: registros de todos los objetos por nombre. */

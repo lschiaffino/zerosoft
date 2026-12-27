@@ -6052,8 +6052,10 @@
     "placeholders": {
       "contact_company": "For example, Billing contact",
       "deal_contact": "For example, Decision maker",
-      "deal_company": "For example, Reseller"
-    }
+      "deal_company": "For example, Reseller",
+      "object": "For example, Owner"
+    },
+    "objectPair": "{plural} to any record"
   },
   "createForm": {
     "title": "Create form",
