@@ -37,7 +37,7 @@ test('ficha en el teléfono: el nombre antes que los botones de la barra', async
 
   // En la compu, la barra queda arriba del nombre, como siempre.
   const desk = await setup.newPage();
-  await desk.goto(`/en/app/crm/contacts/${contact.id}`);
+  await desk.goto(`/en/app/crm/contacts/${contact.id}`, { waitUntil: 'networkidle' });
   await expect(desk.locator('.rec-name')).toBeVisible();
   expect(await top(desk, '.rec-topbar-actions')).toBeLessThan(await top(desk, '.rec-name'));
   await setup.close();
@@ -45,7 +45,7 @@ test('ficha en el teléfono: el nombre antes que los botones de la barra', async
   const ctx = await contextFor(browser, baseURL!, email, true);
   const page = await ctx.newPage();
   for (const url of [`/en/app/crm/contacts/${contact.id}`, `/en/app/crm/companies/${company.id}`]) {
-    await page.goto(url);
+    await page.goto(url, { waitUntil: 'networkidle' });
     await expect(page.locator('.rec-name')).toBeVisible();
     const nav = await top(page, '[data-testid="record-back"]');
     const name = await top(page, '.rec-name');
@@ -62,7 +62,7 @@ test('ficha en el teléfono: el nombre antes que los botones de la barra', async
   }
 
   // Desde la lista: volver y ‹ › comparten la primera línea, arriba del nombre.
-  await page.goto('/en/app/crm/contacts?sort=name');
+  await page.goto('/en/app/crm/contacts?sort=name', { waitUntil: 'networkidle' });
   await page.getByTestId('record-name').filter({ hasText: 'Header' }).first().click();
   const preview = page.getByTestId('preview-open-record');
   await expect(preview.or(page.locator('.rec-name'))).toBeVisible();
@@ -76,7 +76,7 @@ test('ficha en el teléfono: el nombre antes que los botones de la barra', async
   await check(page, 'crm record phone header from the list', { tap: true });
 
   // El menú Más abre dentro de la pantalla y Esc lo cierra.
-  await page.goto(`/en/app/crm/contacts/${contact.id}`);
+  await page.goto(`/en/app/crm/contacts/${contact.id}`, { waitUntil: 'networkidle' });
   await page.getByTestId('record-more').click();
   const menu = page.getByRole('menu');
   await expect(menu).toBeVisible();
@@ -89,7 +89,7 @@ test('ficha en el teléfono: el nombre antes que los botones de la barra', async
   // Los cinco aspectos, con el mismo orden y sin cortes.
   for (const look of LOOKS) {
     await ok(ctx.request.put('/api/profile/look', { data: { look } }));
-    await page.goto(`/en/app/crm/contacts/${contact.id}`);
+    await page.goto(`/en/app/crm/contacts/${contact.id}`, { waitUntil: 'networkidle' });
     await expect(page.locator('html')).toHaveAttribute('data-look', look);
     expect(await top(page, '.rec-name')).toBeLessThan(await top(page, '.rec-topbar-actions'));
     await check(page, `crm record phone header ${look}`, { tap: true });
