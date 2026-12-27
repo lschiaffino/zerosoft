@@ -499,7 +499,21 @@
       "change": "Cambió",
       "export": "Exportó"
     },
-    "auditAll": "Ver los {count}"
+    "auditAll": "Ver los {count}",
+    "hygiene": "Control de datos",
+    "hygieneHint": "Fichas activas con campos vacíos que usan el directorio, el organigrama y los reportes.",
+    "hygieneClean": "Todas las fichas activas tienen lo básico cargado.",
+    "hygieneSummary": "{incomplete} de {total} fichas activas tienen algo sin completar.",
+    "hygieneMore": " y {n} más",
+    "hygieneChecks": {
+      "manager": "Sin manager",
+      "department": "Sin área",
+      "location": "Sin ubicación",
+      "jobTitle": "Sin puesto",
+      "startDate": "Sin fecha de ingreso",
+      "workEmail": "Sin email laboral",
+      "timezone": "Sin zona horaria"
+    }
   },
   "settings": {
     "title": "Ajustes de People",

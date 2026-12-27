@@ -1016,7 +1016,8 @@
       "required": "Preencha este campo.",
       "fields": "Preencha os campos marcados nas ações.",
       "criteria": "Adicione pelo menos um critério com uma propriedade.",
-      "filterList": "Escolha a lista de cada filtro de participação em uma lista."
+      "filterList": "Escolha a lista de cada filtro de participação em uma lista.",
+      "filterActivity": "Cada filtro de atividade precisa de uma quantidade de dias de 1 a 365."
     },
     "saving": "Salvando…",
     "saved": "Alterações salvas",
@@ -1120,7 +1121,20 @@
       "kindList": "Participação em uma lista",
       "isMember": "é membro de",
       "isNotMember": "não é membro de",
-      "listUnavailable": "Lista indisponível"
+      "listUnavailable": "Lista indisponível",
+      "kindActivity": "Atividade",
+      "hadActivity": "teve",
+      "hadNoActivity": "não teve",
+      "activityType": "Atividade",
+      "activityDays": "Nos últimos (dias)",
+      "activityTypes": {
+        "any": "atividade de qualquer tipo",
+        "call": "ligação",
+        "meeting": "reunião",
+        "email": "e-mail",
+        "note": "nota",
+        "task": "tarefa concluída"
+      }
     },
     "notify": {
       "recipients": "Avisar",
@@ -1750,7 +1764,8 @@
       "companies": "As empresas são cruzadas pelo domínio. Uma coluna de empresa-mãe a vincula a uma empresa que já exista.",
       "deals": "O pipeline e a etapa são buscados pelo nome (senão, o primeiro pipeline e sua primeira etapa). As empresas são vinculadas ou criadas; os contatos são buscados pelo email e criados se faltarem.",
       "tickets": "Cada linha cria um ticket; com Record ID atualiza esse ticket. O pipeline é buscado pelo nome e a etapa pelo nome dentro dele (senão, sua primeira etapa aberta), e a prioridade e a origem pelo nome. O contato é buscado pelo email e criado se faltar; a empresa é vinculada ou criada.",
-      "activities": "Cada linha cria uma nota, ligação, reunião, tarefa ou email (pela coluna de tipo, ou uma nota se não houver); um Record ID atualiza essa atividade. Ela é associada a um contato (Record ID ou email), uma empresa (Record ID, domínio ou nome) e um negócio (Record ID ou nome) que já existem. Uma linha sem nenhum deles é pulada, exceto as tarefas. A data é quando aconteceu, quando a reunião começa ou quando a tarefa vence."
+      "activities": "Cada linha cria uma nota, ligação, reunião, tarefa ou email (pela coluna de tipo, ou uma nota se não houver); um Record ID atualiza essa atividade. Ela é associada a um contato (Record ID ou email), uma empresa (Record ID, domínio ou nome) e um negócio (Record ID ou nome) que já existem. Uma linha sem nenhum deles é pulada, exceto as tarefas. A data é quando aconteceu, quando a reunião começa ou quando a tarefa vence.",
+      "multi": "Associe cada coluna a uma propriedade de contato, empresa, negócio ou ticket. Cada linha cria ou atualiza esses registros e os associa: o contato, o negócio e o ticket com a empresa da linha, e o negócio e o ticket com o contato da linha. Os contatos são cruzados pelo email, as empresas pelo domínio ou nome e os negócios pelo nome; cada linha com colunas de ticket cria um ticket. Cada objeto fica como sua própria importação no histórico."
     },
     "stepsLabel": "Etapas da importação",
     "presets": {
@@ -1773,6 +1788,9 @@
     },
     "matchBy": "Encontrar registros existentes por",
     "matchHint": "Uma coluna de Record ID sempre vence. As linhas sem este valor usam a correspondência de sempre.",
+    "entityMulti": "Vários objetos (contatos, empresas, negócios e tickets)",
+    "multiField": "{object}: {field}",
+    "objectCounts": "{created} criados, {updated} atualizados, {skipped} pulados",
     "matchDefault": {
       "contacts": "Email",
       "companies": "Domínio da empresa",
@@ -2074,20 +2092,23 @@
       "company": "Empresa associada",
       "contact": "Contato associado",
       "deal": "Negócio associado",
-      "lead": "Lead associado"
+      "lead": "Lead associado",
+      "ticket": "Ticket associado"
     },
     "groupAssoc": {
       "company": "Propriedades da empresa associada",
       "contact": "Propriedades dos contatos associados",
       "deal": "Propriedades dos negócios associados",
-      "lead": "Propriedades dos leads associados"
+      "lead": "Propriedades dos leads associados",
+      "ticket": "Propriedades dos tickets associados"
     },
     "assocLabel": "Rótulo de associação",
     "assocCount": {
       "company": "Quantidade de empresas associadas",
       "contact": "Quantidade de contatos associados",
       "deal": "Quantidade de negócios associados",
-      "lead": "Quantidade de leads associados"
+      "lead": "Quantidade de leads associados",
+      "ticket": "Quantidade de tickets associados"
     },
     "quantifier": {
       "label": "Quais registros associados",
@@ -6697,6 +6718,7 @@
       "call": "O que foi conversado"
     },
     "send": "Enviar",
+    "scheduled": "Agendado para {when}. Cancele ou mude o horário na atividade do registro.",
     "save": "Salvar",
     "viewActivity": "Ver toda a atividade",
     "noActivity": "Ainda não há atividade.",
@@ -7788,6 +7810,12 @@
     "bulkLabel": "Chamadas escolhidas",
     "bulkSelected": "{count, plural, one {# chamada escolhida} other {# chamadas escolhidas}}",
     "bulkConfirmDelete": "{count, plural, one {Excluir # chamada?} other {Excluir # chamadas?}}",
-    "bulkExport": "Exportar"
+    "bulkExport": "Exportar",
+    "recordingPlay": "Ouvir a gravação",
+    "recordingClose": "Fechar a gravação",
+    "recordingRegion": "Gravação da chamada",
+    "focusOne": "Mostrando uma chamada.",
+    "focusMissing": "Esta chamada não existe ou você não pode vê-la.",
+    "focusShowAll": "Ver todas as chamadas"
   }
 }

@@ -148,16 +148,20 @@ const parity: ProductParity = {
         'Jobs do Actions falhando com o final do log, outros checks falhando e os comentários do PR; você escolhe quais vão com o próximo acompanhamento no mesmo branch',
       ],
     }),
-    row('edit-files', 'review', ['Edit files yourself in the workspace', 'Editar archivos vos mismo en el espacio', 'Editar arquivos você mesmo no espaço'], 'partial', {
-      detail: ['From a terminal tab (vi, sed, git). No editor tab yet', 'Desde una pestaña de terminal (vi, sed, git). Todavía sin pestaña de editor', 'Por uma aba de terminal (vi, sed, git). Ainda sem aba de editor'],
+    row('edit-files', 'review', ['Edit files yourself in the workspace', 'Editar archivos vos mismo en el espacio', 'Editar arquivos você mesmo no espaço'], 'have', {
+      detail: [
+        'A Files tab lists the repo, filters it and edits text files (Cmd/Ctrl+S saves). It never overwrites a file the agent changed after you opened it. Plain text area, no syntax highlighting yet',
+        'Una pestaña Archivos lista el repo, lo filtra y edita archivos de texto (Cmd/Ctrl+S guarda). Nunca pisa un archivo que el agente cambió después de que lo abriste. Un área de texto simple, todavía sin resaltado de sintaxis',
+        'Uma aba Arquivos lista o repo, filtra e edita arquivos de texto (Cmd/Ctrl+S salva). Nunca sobrescreve um arquivo que o agente mudou depois que você abriu. Uma área de texto simples, ainda sem destaque de sintaxe',
+      ],
     }),
 
     // Espacio de trabajo
     row('browser', 'workspace', ['Embedded browser and design mode', 'Navegador embebido y modo diseño', 'Navegador embutido e modo design'], 'partial', {
       detail: [
-        "A Preview tab shows the dev server running in the workspace's VM, on the port you choose, inside a pane (reload, open in a new tab, stop sharing). The link is public while it is on. No design mode yet",
-        'Una pestaña Vista previa muestra el dev server que corre en la VM del workspace, en el puerto que elijas, dentro de un panel (recargar, abrir en otra pestaña, dejar de compartir). El link es público mientras está prendida. Todavía sin modo diseño',
-        'Uma aba Pré-visualização mostra o dev server que roda na VM do workspace, na porta que você escolher, dentro de um painel (recarregar, abrir em outra aba, parar de compartilhar). O link é público enquanto está ligada. Ainda sem modo design',
+        "A Preview tab shows the dev server running in the workspace's VM, on the port you choose, inside a pane (reload, open in a new tab, turn off). It is private: only you can open it, through zerosoft with your session, and the VM address is never shown. No design mode yet",
+        'Una pestaña Vista previa muestra el dev server que corre en la VM del workspace, en el puerto que elijas, dentro de un panel (recargar, abrir en otra pestaña, apagar). Es privada: solo vos la abrís, por zerosoft con tu sesión, y la dirección de la VM nunca se muestra. Todavía sin modo diseño',
+        'Uma aba Pré-visualização mostra o dev server que roda na VM do workspace, na porta que você escolher, dentro de um painel (recarregar, abrir em outra aba, desligar). É privada: só você abre, pelo zerosoft com a sua sessão, e o endereço da VM nunca aparece. Ainda sem modo design',
       ],
     }),
     row('splits', 'workspace', ['Split panes for agents, terminals, browser and diffs', 'Paneles divididos para agentes, terminales, navegador y diffs', 'Painéis divididos para agentes, terminais, navegador e diffs'], 'have', {
@@ -178,7 +182,9 @@ const parity: ProductParity = {
     row('quick-open', 'workspace', ['Jump to any task', 'Saltar a cualquier tarea', 'Pular para qualquer tarefa'], 'have', {
       detail: ['Ctrl/Cmd+J jumps to a workspace, Cmd+K finds workspaces and tasks, Alt+Shift shortcuts for tabs, panes and workspaces', 'Ctrl/Cmd+J salta a un workspace, Cmd+K encuentra workspaces y tareas, atajos con Alt+Shift para pestañas, paneles y workspaces', 'Ctrl/Cmd+J vai para um workspace, Cmd+K encontra workspaces e tarefas, atalhos com Alt+Shift para abas, painéis e workspaces'],
     }),
-    row('previews', 'workspace', ['Previews of images, PDFs and Markdown', 'Vistas previas de imágenes, PDFs y Markdown', 'Pré-visualização de imagens, PDFs e Markdown'], 'missing'),
+    row('previews', 'workspace', ['Previews of images, PDFs and Markdown', 'Vistas previas de imágenes, PDFs y Markdown', 'Pré-visualização de imagens, PDFs e Markdown'], 'partial', {
+      detail: ['Images (up to 2 MB) and Markdown (rendered safely, with Edit and Preview) in the Files tab. No PDFs yet', 'Imágenes (hasta 2 MB) y Markdown (render seguro, con Editar y Vista previa) en la pestaña Archivos. Todavía sin PDFs', 'Imagens (até 2 MB) e Markdown (render seguro, com Editar e Pré-visualização) na aba Arquivos. Ainda sem PDFs'],
+    }),
     row('remote', 'workspace', ['Runs when your laptop sleeps', 'Sigue corriendo con la laptop dormida', 'Continua rodando com o laptop dormindo'], 'better', {
       detail: ['Every task runs in the cloud. Orca needs a remote server or an SSH host for that', 'Toda tarea corre en la nube. Orca necesita un servidor remoto o un host SSH para eso', 'Toda tarefa roda na nuvem. O Orca precisa de um servidor remoto ou um host SSH para isso'],
     }),

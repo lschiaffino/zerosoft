@@ -261,6 +261,7 @@
     "presenceHelp": "Lines: solo quienes están en línea reciben chats nuevos. Ausente conserva sus chats; Desconectado puede pasarlos a otros si una regla lo pide.",
     "groupTrackReleases": "Releases",
     "groupCrmMeetings": "Reuniones",
+    "groupCrmCalls": "Llamadas del CRM",
     "openWorkspace": "Abrir el espacio de ventas"
   },
   "manifesto": {
@@ -520,6 +521,7 @@
     "blog": "Blog",
     "allProducts": "Todos los productos",
     "freeTools": "Herramientas gratis",
+    "allTools": "Todas las herramientas",
     "oss": "Open source bajo AGPLv3. Las funciones Enterprise de /ee van con licencia comercial.",
     "starCta": "Danos una estrella en GitHub",
     "feedback": "Feedback",

@@ -499,7 +499,21 @@
       "change": "Changed",
       "export": "Exported"
     },
-    "auditAll": "Show all {count}"
+    "auditAll": "Show all {count}",
+    "hygiene": "Data check",
+    "hygieneHint": "Active profiles with empty fields that the directory, org chart and reports rely on.",
+    "hygieneClean": "Every active profile has the basics filled in.",
+    "hygieneSummary": "{incomplete} of {total} active profiles have something missing.",
+    "hygieneMore": " and {n} more",
+    "hygieneChecks": {
+      "manager": "No manager",
+      "department": "No department",
+      "location": "No location",
+      "jobTitle": "No job title",
+      "startDate": "No start date",
+      "workEmail": "No work email",
+      "timezone": "No time zone"
+    }
   },
   "settings": {
     "title": "People settings",

@@ -185,6 +185,8 @@ import { LINES_JUMP_EVENT } from '@/lib/lines-search-hits';
 import { isPlainArrowUp, lastOwnEditable } from '@/lib/wa-edit-last';
 import { setLoadedThread } from './thread-loaded';
 import { linesChatUrl } from '@/lib/chat-link';
+import { MentionJumpButton, useMentionJump } from './wa/MentionJump';
+import { mentionsAccount } from '@/lib/wa-mention-jump';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const TRANSLATE_STORE = 'zs-groups-translate';
@@ -1165,16 +1167,17 @@ export default function ChatThread(props: ThreadProps) {
    * un archivo que todavía se está subiendo se manda igual y sigue subiendo
    * desde su burbuja. El composer queda libre para lo próximo.
    */
-  async function send() {
+  /** Manda lo del campo y la bandeja. true si salió algo (o quedó en la cola sin red). */
+  async function send(): Promise<boolean> {
     const pending = mode === 'note' ? [] : tray.items;
     // Lo que falló al subirse queda en la bandeja (reintentar o sacar); lo demás sale, subido o subiéndose. Sin red
     // todo sale a la cola (la subida falló por la red): se guarda en el navegador y se sube cuando vuelva la conexión.
     const offline = isOffline();
     const files = pending.filter((f) => f.status !== 'error' || offline);
-    if (sending) return;
-    if (!text.trim() && files.length === 0) return;
+    if (sending) return false;
+    if (!text.trim() && files.length === 0) return false;
     // Ya se está abriendo otro chat: no se manda (el texto queda como borrador de este chat).
-    if (isLeavingChat(chat.id) || !window.location.pathname.includes(`/${chat.id}`)) return;
+    if (isLeavingChat(chat.id) || !window.location.pathname.includes(`/${chat.id}`)) return false;
     setSendError('');
     // Mandado a WhatsApp (no una nota interna): la lista sale de la búsqueda, como WhatsApp.
     if (mode !== 'note') notifyChatSent(chat.id);
@@ -1209,7 +1212,7 @@ export default function ChatThread(props: ThreadProps) {
       setSending(true);
       const ok = Boolean(await post({ ...base, body: text, media: null }));
       setSending(false);
-      if (!ok) return;
+      if (!ok) return false;
     } else {
       // Texto solo: la burbuja aparece ya y el envío sigue por detrás (el composer queda libre para el próximo).
       // En un grupo, "@Nombre" sale como "@<teléfono>" con la lista de mencionados: WhatsApp avisa y muestra el nombre.
@@ -1229,6 +1232,20 @@ export default function ChatThread(props: ThreadProps) {
     ai.clearUndo();
     refresh();
     inputRef.current?.focus();
+    return true;
+  }
+
+  /**
+   * ⌘⌥Enter (Ctrl+Alt+Enter): manda y cierra el chat, como "Enviar y archivar" de Front y "Enviar y hecho" del correo
+   * de Inbox. Mandar no reabre un chat (solo lo que entra), así que se cierra ya, sin esperar a que salga; el aviso
+   * trae Deshacer (lo reabre). Un chat ya cerrado solo manda.
+   */
+  async function sendAndClose() {
+    if (mode !== 'reply' || editing || sending) return;
+    const wasOpen = chat.status === 'open';
+    if (!(await send()) || !wasOpen) return;
+    const res = await patchChat({ status: 'closed' });
+    if (res) showToast(t('thread.sentClosed'), false, { label: t('drafts.undo'), onClick: () => void patchChat({ status: 'open' }) });
   }
 
   /**
@@ -1408,6 +1425,12 @@ export default function ChatThread(props: ThreadProps) {
         startEdit(last);
         return;
       }
+    }
+    // ⌘⌥Enter (Ctrl+Alt+Enter): enviar y cerrar el chat.
+    if (e.key === 'Enter' && e.altKey && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      if (!editing) void sendAndClose();
+      return;
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -2971,6 +2994,21 @@ export default function ChatThread(props: ThreadProps) {
 
   const canSend = Boolean(text.trim() || (mode === 'reply' && tray.items.length > 0));
   const unseen = atBottom ? 0 : messages.filter((m) => m.direction === 'in' && m.createdAt > bottomAt).length;
+  // El "@" de WhatsApp: las menciones a la línea (o respuestas a un mensaje suyo) sin leer, de a una (./wa/MentionJump.tsx).
+  const myPhone = chat.kind === 'group' ? (props.members.find((mb) => mb.me)?.phone ?? '') : '';
+  const mentionItems = useMemo(() => {
+    const outIds = new Set(messages.filter((m) => m.direction === 'out').map((m) => m.id));
+    return messages.map((m) => ({
+      id: m.id,
+      own: m.direction === 'out',
+      mention:
+        chat.kind === 'group' &&
+        m.direction === 'in' &&
+        !m.deletedAt &&
+        (Boolean(m.replyToId && outIds.has(m.replyToId)) || m.replyQuote?.direction === 'out' || mentionsAccount({ body: m.body, mentions: m.meta?.mentions, mentionNames: m.mentionNames }, myPhone)),
+    }));
+  }, [messages, chat.kind, myPhone]);
+  const mentionJump = useMentionJump({ chatKey: chat.id, markId: openUnreadMark?.id, items: mentionItems, atBottom, scroller: boxRef });
   const viewerItems = messages
     .filter((m) => m.media?.url && /^(image|video)\//.test(m.media.type) && m.media.kind !== 'sticker')
     .map((m) => {
@@ -3255,6 +3293,15 @@ export default function ChatThread(props: ThreadProps) {
             {rows}
             <div ref={endRef} />
           </div>
+          <MentionJumpButton
+            count={mentionJump.pending.length}
+            raised={!atBottom}
+            onJump={() => {
+              const id = mentionJump.take();
+              const target = id ? messages.find((x) => x.id === id) : undefined;
+              if (target) jumpTo(target);
+            }}
+          />
           {!atBottom && (
             <button type="button" className="wa-to-end" onClick={() => scrollToEnd(true)} aria-label={t('wa.toEnd')} title={t('wa.toEnd')} data-testid="to-end">
               {unseen > 0 && <span className="wa-to-end-n" data-testid="to-end-count">{unseen}</span>}

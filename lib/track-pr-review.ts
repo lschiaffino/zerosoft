@@ -176,7 +176,7 @@ export async function listReviewRequests(
   const links = (await getDb()
     .prepare(
       `SELECT lower(l.repo) || '#' || l.ref AS k, l.state, l.reviews, i.id, i.identifier FROM track_issue_links l
-       JOIN track_issues i ON i.id = l.issue_id
+       JOIN track_issues_live i ON i.id = l.issue_id
        WHERE l.kind = 'pr' AND lower(l.repo) || '#' || l.ref IN (${keys.map(() => '?').join(', ')}) AND ${whereSql}
        ORDER BY l.created_at`,
     )

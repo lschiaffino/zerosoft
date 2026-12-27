@@ -9,6 +9,7 @@ import type { WorkspaceLabel } from './LabelPicker';
 import { openCommandMenu } from '@/lib/cmdk-context';
 import { isTypingTarget as isTextTarget } from './trackCommands';
 import { isMacPlatform, platformKeyHint } from '@/lib/track-keys';
+import { useRootClass } from '@/components/ui/RootClass';
 
 // Casillas y botones no cuentan como tipeo: X sigue andando después de un clic.
 function isTypingTarget(el: EventTarget | null): boolean {
@@ -137,6 +138,8 @@ export function BulkBar({ count, cycles, canDelete, canRelease = false, onDelete
   // ⌘⇧P en Mac, Ctrl+Shift+P en el resto.
   const [mac, setMac] = useState(true);
   useEffect(() => setMac(isMacPlatform(navigator)), []);
+  // Con la barra a la vista: lugar abajo en la página, sin el botón de feedback, y el toast de Deshacer más arriba.
+  useRootClass('track-bulk-open', count > 0);
   if (count === 0) return null;
 
   const run = async (fn: () => Promise<void>) => {

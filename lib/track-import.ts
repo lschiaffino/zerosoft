@@ -210,7 +210,7 @@ export async function trackPreview(job: ImportJob, items: StagedItem[]): Promise
     for (let i = 0; i < alreadyIds.length; i += 400) {
       const chunk = alreadyIds.slice(i, i + 400);
       const rows = (await getDb()
-        .prepare(`SELECT id, updated_at FROM track_issues WHERE id IN (${chunk.map(() => '?').join(',')})`)
+        .prepare(`SELECT id, updated_at FROM track_issues_live WHERE id IN (${chunk.map(() => '?').join(',')})`)
         .all(...chunk)) as Array<{ id: string; updated_at: string }>;
       for (const r of rows) updatedAt.set(r.id, r.updated_at);
     }
@@ -812,7 +812,7 @@ async function existingIssue(ctx: WriteCtx, extId: string, sourceId?: string | n
   for (const [kind, ext] of [['issue_uuid', sourceId], ['issue', extId]] as const) {
     if (!ext) continue;
     const mapped = await getExternalId(ctx.ws, ctx.src, kind, ext);
-    if (mapped && (await db.prepare('SELECT id FROM track_issues WHERE id = ?').get(mapped))) return mapped;
+    if (mapped && (await db.prepare('SELECT id FROM track_issues_live WHERE id = ?').get(mapped))) return mapped;
   }
   return null;
 }
@@ -882,7 +882,7 @@ async function upsertIssue(ctx: WriteCtx, issue: NormalizedIssue): Promise<void>
   if (existing) {
     // Mismo issue con otro identificador (cambió de team en la fuente): se recuerdan los dos.
     await setExternalId(ctx.ws, ctx.src, 'issue', issue.extId, existing);
-    const row = (await db.prepare('SELECT project_id, updated_at FROM track_issues WHERE id = ?').get(existing)) as { project_id: string; updated_at: string };
+    const row = (await db.prepare('SELECT project_id, updated_at FROM track_issues_live WHERE id = ?').get(existing)) as { project_id: string; updated_at: string };
     if (issue.updatedAt && issue.updatedAt > row.updated_at) {
       const f = await issueFields(ctx, issue, row.project_id);
       await db

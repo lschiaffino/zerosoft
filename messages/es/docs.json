@@ -874,7 +874,16 @@
       "results": "Resultados"
     },
     "groups": "Grupos de emojis",
-    "upload": "Subir imagen"
+    "upload": "Subir imagen",
+    "skinTone": "Tono de piel",
+    "tones": {
+      "0": "Predeterminado",
+      "1": "Claro",
+      "2": "Claro medio",
+      "3": "Medio",
+      "4": "Oscuro medio",
+      "5": "Oscuro"
+    }
   },
   "share": {
     "title": "Compartir",

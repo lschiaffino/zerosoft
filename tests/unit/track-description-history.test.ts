@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 import { getDb } from '@/lib/db';
 import { addMember, createTeam } from '@/lib/teams';
 import { createIssue, createProject, deleteIssue, updateIssue } from '@/lib/track-data';
+import { purgeDeletedIssue } from '@/lib/track-trash';
 import { DESCRIPTION_VERSIONS_MAX, descriptionText, listDescriptionVersions, snapshotDescription } from '@/lib/track-description-history';
 import { diffText } from '@/lib/docs-diff';
 import { runsIntoPrevious } from '@/components/track/descriptionDiffGap';
@@ -176,12 +177,14 @@ describe('Track: historial de la descripción', () => {
     expect(await count(s.issue.id)).toBe(2);
   });
 
-  it('borrar el issue borra su historial', async () => {
+  it('borrar el issue guarda su historial mientras está en la papelera; borrarlo del todo se lo lleva', async () => {
     const s = await setup();
     session.user = { ...s.owner, team: s.team, role: 'owner' };
     await updateIssue(s.issue.id, { description: blocks('Second draft') }, s.owner.id);
     expect(await count(s.issue.id)).toBe(1);
     await deleteIssue(s.issue.id);
+    expect(await count(s.issue.id)).toBe(1);
+    expect(await purgeDeletedIssue(s.issue.project_id, s.issue.id)).toBe(1);
     expect(await count(s.issue.id)).toBe(0);
   });
 

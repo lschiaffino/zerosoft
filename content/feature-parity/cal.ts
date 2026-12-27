@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Calendly',
   alsoCompared: ['Cal.com'],
-  lastReviewed: '2026-12-20',
+  lastReviewed: '2026-12-26',
   areas: [
     { id: 'event-types', label: { en: 'Event types and availability', es: 'Tipos de evento y disponibilidad', pt: 'Tipos de evento e disponibilidade' } },
     { id: 'booking', label: { en: 'Booking page and payments', es: 'Página de reserva y cobros', pt: 'Página de reserva e cobranças' } },
@@ -114,6 +114,14 @@ const parity: ProductParity = {
       area: 'event-types',
       label: { en: 'Secret event types hidden from the profile', es: 'Tipos de evento ocultos del perfil', pt: 'Tipos de evento ocultos do perfil' },
       detail: { en: 'Bookable by link, hidden from the profile and the team page', es: 'Se reservan con el link, ocultos del perfil y de la página del equipo', pt: 'Reservados pelo link, ocultos do perfil e da página da equipe' },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
+      id: 'duplicate-event-types',
+      area: 'event-types',
+      label: { en: 'Duplicate an event type', es: 'Duplicar un tipo de evento', pt: 'Duplicar um tipo de evento' },
+      detail: { en: 'Copies rules, questions, locations, hours, hosts and workflow steps with a new URL', es: 'Copia reglas, preguntas, ubicaciones, horario, anfitriones y pasos de workflow con una URL nueva', pt: 'Copia regras, perguntas, locais, horário, anfitriões e etapas de workflow com uma URL nova' },
       status: 'have',
       competitorHas: true,
     },
