@@ -15,6 +15,7 @@
  */
 import { ensureMigrated, getClient, getDb, txDb, type CrmCompanyRow, type Db } from './db';
 import { syncContactPrimary, syncDealPrimary } from './crm-assoc';
+import { moveActivityLinks } from './crm-activity-links';
 import { trashRecords } from './crm-trash';
 import { parseCustom } from './crm';
 import { normalizeCompanyDomain } from './crm-domain';
@@ -251,14 +252,24 @@ export async function mergeCompanies(
       .prepare('UPDATE crm_companies SET parent_company_id = NULL WHERE id = ? AND parent_company_id = ?')
       .run(keepId, dropId);
     await tdb.prepare('UPDATE crm_activities SET company_id = ?, updated_at = ? WHERE company_id = ?').run(keepId, ts, dropId);
+    await moveActivityLinks(userId, 'company', dropId, keepId, tdb);
     await tdb
       .prepare("UPDATE OR IGNORE crm_record_tags SET record_id = ? WHERE entity = 'company' AND record_id = ?")
       .run(keepId, dropId);
+    // Sus listas estáticas pasan al que queda (las repetidas las borra el trigger al borrar el otro).
+    await tdb.prepare('UPDATE OR IGNORE crm_list_records SET record_id = ? WHERE record_id = ?').run(keepId, dropId);
     await tdb.prepare('UPDATE crm_record_files SET company_id = ? WHERE company_id = ?').run(keepId, dropId);
     await tdb
       .prepare("UPDATE crm_property_events SET entity_id = ? WHERE user_id = ? AND entity = 'company' AND entity_id = ?")
       .run(keepId, userId, dropId);
     await tdb.prepare('UPDATE crm_contacts SET company_id = ? WHERE user_id = ? AND company_id = ?').run(keepId, userId, dropId);
+    // Tickets: los de la descartada pasan a la que queda, como principal o como una de las demás (sin repetirla).
+    await tdb.prepare('UPDATE crm_tickets SET company_id = ? WHERE company_id = ? AND user_id = ?').run(keepId, dropId, userId);
+    await tdb.prepare('UPDATE OR IGNORE crm_ticket_companies SET company_id = ? WHERE company_id = ? AND user_id = ?').run(keepId, dropId, userId);
+    await tdb.prepare('DELETE FROM crm_ticket_companies WHERE company_id = ? AND user_id = ?').run(dropId, userId);
+    await tdb
+      .prepare('DELETE FROM crm_ticket_companies WHERE company_id = ? AND user_id = ? AND ticket_id IN (SELECT id FROM crm_tickets WHERE company_id = ? AND user_id = ?)')
+      .run(keepId, userId, keepId, userId);
 
     // 6) Borra la descartada (lo que no se pudo mover se va en cascada; está en el snapshot).
     await tdb.prepare('DELETE FROM crm_companies WHERE id = ? AND user_id = ?').run(dropId, userId);

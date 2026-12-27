@@ -73,6 +73,12 @@ export async function handleGroupsWebhook(req: Request, id: string, secret: stri
   // Historial que WhatsApp manda al vincular (Evolution MESSAGES_SET): se guarda sin avisos, reglas ni SLA.
   const history = /^messages[._]set$/i.test(String((body as { event?: unknown } | null)?.event ?? ''));
   const result = await ingestEvents(row, events, { history });
+  // Una línea que recibe en tandas atrasadas (lib/wa-delivery-delay.ts). Solo los gateways de WhatsApp Web: la Cloud
+  // API de Meta reintenta por horas y eso no es una línea trabada.
+  if (!history && (row.provider === 'managed' || row.provider === 'evolution' || row.provider === 'fake')) {
+    const { noteInboundBatch } = await import('./wa-delivery-delay');
+    await noteInboundBatch('lines', row, events);
+  }
   // Un mensaje en vivo que no se pudo guardar por algo pasajero (la base, la red): 500 para que el proveedor
   // reintente. Evolution reintenta lo que no es 2xx (hasta 10 veces, de 5 s a 5 min); la Cloud API de Meta reintenta
   // la tanda por más tiempo (horas). Reintentar es seguro: lo ya guardado no se duplica (índice único por id del

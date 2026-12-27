@@ -271,7 +271,11 @@
   background: var(--rt-select);
   box-shadow: none;
 }
-:root[data-look='retro'] :is([role='menuitem'], [role='option'], .zs-ctx-item, .cmdk-item, .band-menu-item):is(:hover, :focus-visible, .sel, .is-active, [aria-selected='true']) :is(svg, .cmdk-meta, .zs-ctx-icon, .zs-msel-hint) { color: inherit; }
+:root[data-look='retro'] :is([role='menuitem'], [role='option'], .zs-ctx-item, .cmdk-item, .band-menu-item):is(:hover, :focus-visible, .sel, .is-active, [aria-selected='true']) :is(svg, .cmdk-meta, .zs-ctx-icon, .zs-msel-hint, .slash-icon, .slash-desc, .slash-file, .slash-check) { color: inherit; }
+/* Snippets de Inbox (;atajo): el botón de adentro pintaba su gris encima de la selección y el título quedaba blanco
+   sobre gris. Seleccionado, toda la fila en la selección, con el texto, el atajo y el archivo en su color. */
+:root[data-look='retro'] .ib-snippet:is(:hover, .is-active) { color: var(--rt-select-fg); background: var(--rt-select); }
+:root[data-look='retro'] .ib-snippet:is(:hover, .is-active) :is(.ib-snippet-key, .ib-snippet-body, .saved-media-tag) { color: inherit; }
 
 /* La barra de título: el encabezado de cada modal, drawer y ⌘K. */
 :root[data-look='retro'] :is(.ui-modal-head, .ui-drawer-head, .qm-head) {

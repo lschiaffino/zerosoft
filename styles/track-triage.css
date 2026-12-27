@@ -121,6 +121,10 @@ a.track-request-customer:hover { text-decoration: underline; text-underline-offs
   overflow-wrap: anywhere;
 }
 .track-request-form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.track-chat-reply { margin-top: 8px; }
+.track-chat-reply-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; }
+.track-chat-reply-hint { flex: 1 1 220px; min-width: 0; margin: 0; }
+.track-chat-reply > .ui-help[role='status'] { margin: 6px 0 0; }
 .track-request-form-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .track-request-url { flex: 1 1 200px; min-width: 0; }
 .track-request-picker { position: relative; display: block; }

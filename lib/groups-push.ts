@@ -264,6 +264,15 @@ export async function takePending(ws: string, personId: string, limit = 5): Prom
         continue;
       }
     }
+    // Push de Track (lib/track-push.ts): chat_id guarda el id del aviso; solo si sigue sin leer y la persona todavía
+    // ve lo que nombra (pudo leerlo en la app o perder el acceso después de encolarse).
+    if (r.chat_id && /^\/(?:[a-z]{2}\/)?app\/track(?:\/|$)/.test(r.url)) {
+      const { trackPushStillWanted } = await import('./track-push');
+      if (!(await trackPushStillWanted(personId, r.chat_id).catch(() => false))) {
+        await db.prepare('DELETE FROM groups_notifications WHERE id = ?').run(r.id).catch(() => undefined);
+        continue;
+      }
+    }
     // Push de Talk: solo si la persona sigue en Talk de ese workspace (pudo perder la app o salir).
     if (r.url.startsWith('/app/talk/')) {
       const w = /[?&]w=([^&]+)/.exec(r.url)?.[1] ?? ws;

@@ -14,7 +14,7 @@
  */
 import { CrmRefError } from './crm-refs';
 import { baseAmountSql, getCrmSettings } from './crm-currency';
-import { normalizeAssocLabel } from './crm-assoc-labels';
+import { assocLabelsOf, encodeAssocLabels, normalizeAssocLabel, normalizeAssocLabels, type AssocLabelPair } from './crm-assoc-labels';
 import {
   getDb,
   type CrmCompanyRow,
@@ -87,8 +87,27 @@ export async function syncDealPrimary(dealId: string, db: Db = getDb()): Promise
 // CONTACT ↔ COMPANY
 // ============================================================
 
-export type ContactCompanyRow = CrmCompanyRow & { is_primary: number; label: string };
-export type CompanyContactRow = CrmContactRow & { is_primary: number; label: string };
+/** `label` es la primera etiqueta y `labels` la lista guardada (assocLabelsOf las lee juntas). */
+export type ContactCompanyRow = CrmCompanyRow & { is_primary: number; label: string; labels: string };
+export type CompanyContactRow = CrmContactRow & { is_primary: number; label: string; labels: string };
+
+/** Las etiquetas de una asociación al escribirla: `labels` (varias) o `label` (una, la API de antes). */
+export interface AssocLabelInput {
+  label?: string | null;
+  labels?: readonly string[] | null;
+}
+
+/**
+ * Las dos columnas a guardar, ya validadas contra el par; undefined si no se
+ * pide cambiar las etiquetas. `labels` reemplaza la lista entera; `label` solo
+ * deja esa (o ninguna con '').
+ */
+async function labelColumns(userId: string, pair: AssocLabelPair, input: AssocLabelInput, db: Db): Promise<{ label: string; labels: string } | undefined> {
+  if (input.labels !== undefined && input.labels !== null) return encodeAssocLabels(await normalizeAssocLabels(userId, pair, input.labels, db));
+  if (input.label === undefined) return undefined;
+  const one = await normalizeAssocLabel(userId, pair, input.label, db);
+  return encodeAssocLabels(one ? [one] : []);
+}
 
 export async function listContactCompanies(
   userId: string,
@@ -97,7 +116,7 @@ export async function listContactCompanies(
 ): Promise<ContactCompanyRow[]> {
   return (await db
     .prepare(
-      `SELECT co.*, cc.is_primary, cc.label FROM crm_contact_companies cc
+      `SELECT co.*, cc.is_primary, cc.label, cc.labels FROM crm_contact_companies cc
        JOIN crm_companies co ON co.id = cc.company_id AND co.user_id = cc.user_id
        WHERE cc.contact_id = ? AND cc.user_id = ?
        ORDER BY cc.is_primary DESC, cc.created_at ASC, cc.rowid ASC`,
@@ -112,7 +131,7 @@ export async function listCompanyContacts(
 ): Promise<CompanyContactRow[]> {
   return (await db
     .prepare(
-      `SELECT c.*, cc.is_primary, cc.label FROM crm_contact_companies cc
+      `SELECT c.*, cc.is_primary, cc.label, cc.labels FROM crm_contact_companies cc
        JOIN crm_contacts c ON c.id = cc.contact_id AND c.user_id = cc.user_id
        WHERE cc.company_id = ? AND cc.user_id = ?
        ORDER BY c.created_at DESC`,
@@ -128,12 +147,12 @@ export async function associateContactCompany(
   userId: string,
   contactId: string,
   companyId: string,
-  opts: { primary?: boolean; label?: string | null } = {},
+  opts: { primary?: boolean } & AssocLabelInput = {},
   db: Db = getDb(),
 ): Promise<void> {
   await assertOwned(db, 'contact', userId, contactId);
   await assertOwned(db, 'company', userId, companyId);
-  const label = opts.label === undefined ? undefined : await normalizeAssocLabel(userId, 'contact_company', opts.label, db);
+  const label = await labelColumns(userId, 'contact_company', opts, db);
   const existing = (await db
     .prepare('SELECT is_primary FROM crm_contact_companies WHERE contact_id = ? AND company_id = ?')
     .get(contactId, companyId)) as { is_primary: number } | undefined;
@@ -147,8 +166,8 @@ export async function associateContactCompany(
     const args: Array<string | number> = [];
     if (opts.primary) sets.push('is_primary = 1');
     if (label !== undefined) {
-      sets.push('label = ?');
-      args.push(label);
+      sets.push('label = ?', 'labels = ?');
+      args.push(label.label, label.labels);
     }
     if (sets.length) {
       await db
@@ -158,10 +177,10 @@ export async function associateContactCompany(
   } else {
     await db
       .prepare(
-        `INSERT INTO crm_contact_companies (contact_id, company_id, user_id, is_primary, label, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO crm_contact_companies (contact_id, company_id, user_id, is_primary, label, labels, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(contactId, companyId, userId, opts.primary ? 1 : 0, label ?? '', nowDb());
+      .run(contactId, companyId, userId, opts.primary ? 1 : 0, label?.label ?? '', label?.labels ?? '', nowDb());
   }
   await syncContactPrimary(contactId, db);
 }
@@ -204,14 +223,21 @@ export async function setContactPrimaryCompany(
 // DEAL ↔ COMPANY / CONTACT
 // ============================================================
 
-/** `assoc_label`: label de la asociación deal ↔ empresa ('' = sin label). */
-export type DealCompanyRow = CrmCompanyRow & { is_primary: number; assoc_label: string };
-export type CompanyDealRow = CrmDealRow & { is_primary: number; stage_name: string | null; is_won: number; is_lost: number; assoc_label: string };
+/** `assoc_label`: primera etiqueta de la asociación deal ↔ empresa ('' = sin label); `assoc_labels`, la lista guardada. */
+export type DealCompanyRow = CrmCompanyRow & { is_primary: number; assoc_label: string; assoc_labels: string };
+export type CompanyDealRow = CrmDealRow & {
+  is_primary: number;
+  stage_name: string | null;
+  is_won: number;
+  is_lost: number;
+  assoc_label: string;
+  assoc_labels: string;
+};
 
 export async function listDealCompanies(userId: string, dealId: string, db: Db = getDb()): Promise<DealCompanyRow[]> {
   return (await db
     .prepare(
-      `SELECT co.*, dc.is_primary, dc.label AS assoc_label FROM crm_deal_companies dc
+      `SELECT co.*, dc.is_primary, dc.label AS assoc_label, dc.labels AS assoc_labels FROM crm_deal_companies dc
        JOIN crm_companies co ON co.id = dc.company_id AND co.user_id = dc.user_id
        WHERE dc.deal_id = ? AND dc.user_id = ?
        ORDER BY dc.is_primary DESC, dc.created_at ASC, dc.rowid ASC`,
@@ -222,7 +248,7 @@ export async function listDealCompanies(userId: string, dealId: string, db: Db =
 export async function listCompanyDeals(userId: string, companyId: string, db: Db = getDb()): Promise<CompanyDealRow[]> {
   return (await db
     .prepare(
-      `SELECT d.*, dc.is_primary, dc.label AS assoc_label, s.name AS stage_name, COALESCE(s.is_won, 0) AS is_won, COALESCE(s.is_lost, 0) AS is_lost
+      `SELECT d.*, dc.is_primary, dc.label AS assoc_label, dc.labels AS assoc_labels, s.name AS stage_name, COALESCE(s.is_won, 0) AS is_won, COALESCE(s.is_lost, 0) AS is_lost
        FROM crm_deal_companies dc
        JOIN crm_deals d ON d.id = dc.deal_id AND d.user_id = dc.user_id
        LEFT JOIN crm_stages s ON s.id = d.stage_id
@@ -236,12 +262,12 @@ export async function associateDealCompany(
   userId: string,
   dealId: string,
   companyId: string,
-  opts: { primary?: boolean; label?: string | null } = {},
+  opts: { primary?: boolean } & AssocLabelInput = {},
   db: Db = getDb(),
 ): Promise<void> {
   await assertOwned(db, 'deal', userId, dealId);
   await assertOwned(db, 'company', userId, companyId);
-  const label = opts.label === undefined ? undefined : await normalizeAssocLabel(userId, 'deal_company', opts.label, db);
+  const label = await labelColumns(userId, 'deal_company', opts, db);
   if (opts.primary) {
     await db
       .prepare('UPDATE crm_deal_companies SET is_primary = 0 WHERE deal_id = ? AND company_id != ?')
@@ -256,8 +282,8 @@ export async function associateDealCompany(
     .run(dealId, companyId, userId, opts.primary ? 1 : 0, nowDb());
   if (label !== undefined) {
     await db
-      .prepare('UPDATE crm_deal_companies SET label = ? WHERE deal_id = ? AND company_id = ? AND user_id = ?')
-      .run(label, dealId, companyId, userId);
+      .prepare('UPDATE crm_deal_companies SET label = ?, labels = ? WHERE deal_id = ? AND company_id = ? AND user_id = ?')
+      .run(label.label, label.labels, dealId, companyId, userId);
   }
   await syncDealPrimary(dealId, db);
 }
@@ -309,16 +335,18 @@ export async function associateDealContact(
   dealId: string,
   contactId: string,
   db: Db = getDb(),
-  opts: { label?: string | null } = {},
+  opts: AssocLabelInput = {},
 ): Promise<void> {
   await assertOwned(db, 'deal', userId, dealId);
   await assertOwned(db, 'contact', userId, contactId);
-  const label = opts.label === undefined ? undefined : await normalizeAssocLabel(userId, 'deal_contact', opts.label, db);
+  const label = await labelColumns(userId, 'deal_contact', opts, db);
   const inserted = await db
     .prepare('INSERT OR IGNORE INTO crm_deal_contacts (deal_id, contact_id) VALUES (?, ?)')
     .run(dealId, contactId);
   if (label !== undefined) {
-    await db.prepare('UPDATE crm_deal_contacts SET label = ? WHERE deal_id = ? AND contact_id = ?').run(label, dealId, contactId);
+    await db
+      .prepare('UPDATE crm_deal_contacts SET label = ?, labels = ? WHERE deal_id = ? AND contact_id = ?')
+      .run(label.label, label.labels, dealId, contactId);
   }
   // Solo una asociación nueva suma la empresa del contacto: cambiar el label no
   // vuelve a poner una empresa que alguien sacó del deal.
@@ -350,6 +378,8 @@ export interface AssociationInput {
   toId: string;
   primary?: boolean;
   label?: string | null;
+  /** Varias etiquetas (reemplaza la lista); gana sobre `label`. */
+  labels?: string[] | null;
 }
 
 type Pair = 'contact-company' | 'deal-company' | 'deal-contact';
@@ -375,18 +405,18 @@ function normalizePair(a: AssociationInput): { pair: Pair; ids: [string, string]
 export async function associate(userId: string, a: AssociationInput, db: Db = getDb()): Promise<void> {
   const { pair, ids } = normalizePair(a);
   if (pair === 'contact-company') {
-    await associateContactCompany(userId, ids[0], ids[1], { primary: a.primary, label: a.label }, db);
+    await associateContactCompany(userId, ids[0], ids[1], { primary: a.primary, label: a.label, labels: a.labels }, db);
   } else if (pair === 'deal-company') {
-    await associateDealCompany(userId, ids[0], ids[1], { primary: a.primary, label: a.label }, db);
+    await associateDealCompany(userId, ids[0], ids[1], { primary: a.primary, label: a.label, labels: a.labels }, db);
   } else {
     if (a.primary) throw new CrmRefError('invalid_association');
-    await associateDealContact(userId, ids[0], ids[1], db, { label: a.label });
+    await associateDealContact(userId, ids[0], ids[1], db, { label: a.label, labels: a.labels });
   }
 }
 
 export async function dissociate(
   userId: string,
-  a: Omit<AssociationInput, 'primary' | 'label'>,
+  a: Omit<AssociationInput, 'primary' | 'label' | 'labels'>,
   db: Db = getDb(),
 ): Promise<boolean> {
   const { pair, ids } = normalizePair(a);
@@ -395,10 +425,11 @@ export async function dissociate(
   return removeDealContact(userId, ids[0], ids[1], db);
 }
 
+/** `label` es la primera etiqueta de la asociación y `labels` todas. */
 export interface AssociationList {
-  companies?: Array<{ id: string; name: string; domain: string; is_primary: boolean; label?: string }>;
-  contacts?: Array<{ id: string; name: string; email: string; is_primary?: boolean; label?: string }>;
-  deals?: Array<{ id: string; name: string; amount: number; currency: string; is_primary?: boolean; label?: string }>;
+  companies?: Array<{ id: string; name: string; domain: string; is_primary: boolean; label?: string; labels?: string[] }>;
+  contacts?: Array<{ id: string; name: string; email: string; is_primary?: boolean; label?: string; labels?: string[] }>;
+  deals?: Array<{ id: string; name: string; amount: number; currency: string; is_primary?: boolean; label?: string; labels?: string[] }>;
   parent?: { id: string; name: string } | null;
   children?: Array<{ id: string; name: string }>;
 }
@@ -419,28 +450,42 @@ export async function listAssociations(
     const companies = await listContactCompanies(userId, id, db);
     const deals = (await db
       .prepare(
-        `SELECT d.id, d.name, d.amount, d.currency, dc.label FROM crm_deals d
+        `SELECT d.id, d.name, d.amount, d.currency, dc.label, dc.labels FROM crm_deals d
          JOIN crm_deal_contacts dc ON dc.deal_id = d.id
          WHERE dc.contact_id = ? AND d.user_id = ? ORDER BY d.created_at DESC`,
       )
-      .all(id, userId)) as Array<{ id: string; name: string; amount: number; currency: string; label: string }>;
+      .all(id, userId)) as Array<{ id: string; name: string; amount: number; currency: string; label: string; labels: string }>;
     return {
-      companies: companies.map((c) => ({ id: c.id, name: c.name, domain: c.domain, is_primary: !!c.is_primary, label: c.label })),
-      deals,
+      companies: companies.map((c) => ({
+        id: c.id,
+        name: c.name,
+        domain: c.domain,
+        is_primary: !!c.is_primary,
+        label: c.label,
+        labels: assocLabelsOf(c.label, c.labels),
+      })),
+      deals: deals.map(({ labels, ...d }) => ({ ...d, labels: assocLabelsOf(d.label, labels) })),
     };
   }
   if (type === 'deal') {
     const companies = await listDealCompanies(userId, id, db);
     const contacts = (await db
       .prepare(
-        `SELECT c.id, c.first_name, c.last_name, c.email, dc.label FROM crm_contacts c
+        `SELECT c.id, c.first_name, c.last_name, c.email, dc.label, dc.labels FROM crm_contacts c
          JOIN crm_deal_contacts dc ON dc.contact_id = c.id
          WHERE dc.deal_id = ? AND c.user_id = ? ORDER BY dc.rowid ASC`,
       )
-      .all(id, userId)) as Array<{ id: string; first_name: string; last_name: string; email: string; label: string }>;
+      .all(id, userId)) as Array<{ id: string; first_name: string; last_name: string; email: string; label: string; labels: string }>;
     return {
-      companies: companies.map((c) => ({ id: c.id, name: c.name, domain: c.domain, is_primary: !!c.is_primary, label: c.assoc_label })),
-      contacts: contacts.map((c) => ({ id: c.id, name: personName(c), email: c.email, label: c.label })),
+      companies: companies.map((c) => ({
+        id: c.id,
+        name: c.name,
+        domain: c.domain,
+        is_primary: !!c.is_primary,
+        label: c.assoc_label,
+        labels: assocLabelsOf(c.assoc_label, c.assoc_labels),
+      })),
+      contacts: contacts.map((c) => ({ id: c.id, name: personName(c), email: c.email, label: c.label, labels: assocLabelsOf(c.label, c.labels) })),
     };
   }
   const contacts = await listCompanyContacts(userId, id, db);
@@ -454,8 +499,23 @@ export async function listAssociations(
         .get(company.parent_company_id, userId)) as { id: string; name: string } | undefined) ?? null)
     : null;
   return {
-    contacts: contacts.map((c) => ({ id: c.id, name: personName(c), email: c.email, is_primary: !!c.is_primary, label: c.label })),
-    deals: deals.map((d) => ({ id: d.id, name: d.name, amount: d.amount, currency: d.currency, is_primary: !!d.is_primary, label: d.assoc_label })),
+    contacts: contacts.map((c) => ({
+      id: c.id,
+      name: personName(c),
+      email: c.email,
+      is_primary: !!c.is_primary,
+      label: c.label,
+      labels: assocLabelsOf(c.label, c.labels),
+    })),
+    deals: deals.map((d) => ({
+      id: d.id,
+      name: d.name,
+      amount: d.amount,
+      currency: d.currency,
+      is_primary: !!d.is_primary,
+      label: d.assoc_label,
+      labels: assocLabelsOf(d.assoc_label, d.assoc_labels),
+    })),
     parent,
     children: (await listChildCompanies(userId, id, db)).map((c) => ({ id: c.id, name: c.name })),
   };

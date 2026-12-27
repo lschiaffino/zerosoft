@@ -9,6 +9,7 @@ import { addDays, type IssuePatch, type IssuePriority } from '@/lib/track-tasks'
 import { glyphColor, safeHexColor } from '@/lib/track-color';
 import { addLabelInGroup, labelGroupIds, labelPath } from '@/lib/track-label-groups';
 import { pushNotice } from './trackUndo';
+import { branchCopied } from './trackPrefs';
 import { activeRowElement } from './kbCursor';
 import { TRACK_DRAFTS_CHANGED } from './trackEvents';
 import { fetchAllTrackTeams } from './fetchAllTeams';
@@ -48,12 +49,16 @@ export interface CommandHandlers {
   /** Archivar (⌘K › Archive), como en Linear. */
   archive?: (targets: TrackIssueWithStatus[]) => void;
   createSubIssue?: (parent: TrackIssueWithStatus) => void;
+  /** "Make a copy…" (Linear): abre el composer con lo del issue (issueCopy.ts). */
+  makeCopy?: (issue: TrackIssueWithStatus) => void;
   /** Renombrar en el lugar (R), como Linear. */
   rename?: (issue: TrackIssueWithStatus) => void;
   remove?: (targets: TrackIssueWithStatus[]) => void;
   open?: (issue: TrackIssueWithStatus) => void;
   /** "Mark as duplicate": relación duplicates con el canónico y estado cancelado. */
   markDuplicate?: (issue: TrackIssueWithStatus, canonical: TrackIssueWithStatus) => void;
+  /** "Convert to project" (Linear): el issue pasa a ser un project con sus sub-issues adentro. */
+  convertToProject?: (issue: TrackIssueWithStatus) => void;
   /** Suscripción a los avisos del issue abierto. */
   subscription?: { subscribed: () => boolean; toggle: () => void };
 }
@@ -742,6 +747,16 @@ export function buildIssueActions(
       run: () => create(one),
     });
   }
+  if (one && handlers.makeCopy) {
+    const makeCopy = handlers.makeCopy;
+    actions.push({
+      id: 'make-copy',
+      label: t('makeCopy'),
+      keywords: 'copy duplicate clone copia copiar duplicar clonar cópia',
+      icon: { kind: 'glyph', name: 'copy' },
+      run: () => makeCopy(one),
+    });
+  }
   if (one && handlers.markDuplicate) {
     const mark = handlers.markDuplicate;
     actions.push({
@@ -759,6 +774,16 @@ export function buildIssueActions(
           icon: { kind: 'status' as const, color: r.status_color ?? null, category: r.status_category ?? null },
           run: () => mark(one, r),
         })),
+    });
+  }
+  if (one && handlers.convertToProject && !one.archived_at) {
+    const convert = handlers.convertToProject;
+    actions.push({
+      id: 'convert-project',
+      label: t('convertToProject'),
+      keywords: 'convert project convertir proyecto converter projeto',
+      icon: { kind: 'glyph', name: 'project' },
+      run: () => convert(one),
     });
   }
   if (one && handlers.subscription) {
@@ -805,6 +830,8 @@ export function buildIssueActions(
         run: () => {
           const branch = branchNameFor(one.identifier, one.title);
           copy(branch, branch);
+          // Preferencias de la persona: copiar la rama lo pasa a en curso y se lo asigna (como Linear).
+          void branchCopied(one.id);
         },
       },
     );

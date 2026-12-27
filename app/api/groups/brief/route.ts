@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { groupsError, groupsSession, handleGroupsError, readJson, sessionViewer } from '@/lib/groups-http';
-import { briefDismissed, briefEmailOn, briefKey, cleanDay, cleanDayEnd, dismissBrief, linesBrief, restoreBrief } from '@/lib/daily-brief';
+import { aiBlocked, groupsError, groupsSession, handleGroupsError, readJson, sessionViewer } from '@/lib/groups-http';
+import { briefCardOn, briefDismissed, briefEmailOn, briefKey, briefOff, cleanDay, cleanDayEnd, dismissBrief, linesBrief, restoreBrief } from '@/lib/daily-brief';
 import { linesDayDigest } from '@/lib/groups-day-digest';
 import { cleanDayStart, digestLocale } from '@/lib/wa-day-digest';
 
@@ -20,6 +20,8 @@ export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
   const day = cleanDay(sp.get('day'));
   if (!day) return groupsError(400, 'invalid_input');
+  // Apagada (como arranca): no se arma nada.
+  if (!(await briefCardOn(s.me))) return NextResponse.json(briefOff(day), { headers: NO_STORE });
   const dismissed = await briefDismissed(s.me, briefKey('lines', s.ws), day);
   // Cerrada por hoy: no hace falta armarla.
   if (dismissed) return NextResponse.json({ day, dismissed, email: false, brief: null }, { headers: NO_STORE });
@@ -37,8 +39,13 @@ export async function POST(req: Request) {
   if (s instanceof NextResponse) return s;
   const b = await readJson(req);
   if (b.action === 'digest') {
+    // Solo desde la tarjeta: apagada, no se gasta IA.
+    if (!(await briefCardOn(s.me))) return groupsError(403, 'brief_off');
+    const viewer = await sessionViewer(s);
+    const blocked = aiBlocked(viewer);
+    if (blocked) return blocked;
     try {
-      return NextResponse.json({ digest: await linesDayDigest(await sessionViewer(s), cleanDayStart(b.start), digestLocale(b.locale)) }, { headers: NO_STORE });
+      return NextResponse.json({ digest: await linesDayDigest(viewer, cleanDayStart(b.start), digestLocale(b.locale)) }, { headers: NO_STORE });
     } catch (err) {
       return handleGroupsError(err);
     }

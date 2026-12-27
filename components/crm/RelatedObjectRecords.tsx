@@ -7,9 +7,10 @@ import RecordCard from './RecordCard';
 import { linkFromEntity, unlinkFromEntity } from './objectActions';
 
 /**
- * Registros de objetos propios asociados a un contacto, empresa o deal: una
- * tarjeta plegable por objeto en la columna de asociaciones. Sin objetos no
- * muestra nada.
+ * Registros de objetos propios asociados a un contacto, empresa, deal, lead u
+ * otro registro: una tarjeta plegable por objeto en la columna de
+ * asociaciones. Sin objetos no muestra nada. Desde un registro, él mismo no se
+ * ofrece para asociar.
  */
 export default async function RelatedObjectRecords({
   workspaceId,
@@ -32,7 +33,7 @@ export default async function RelatedObjectRecords({
     objects.map(async (o) => {
       const mine = linked.filter((r) => r.object_id === o.id);
       const { rows } = await listRecords(workspaceId, o.id, { ownerScope: scope, sort: 'name', pageSize: 100 });
-      return { o, mine, options: rows.filter((r) => !mine.some((m) => m.id === r.id)) };
+      return { o, mine, options: rows.filter((r) => r.id !== entityId && !mine.some((m) => m.id === r.id)) };
     }),
   );
   return (

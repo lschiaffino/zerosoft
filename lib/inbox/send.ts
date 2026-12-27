@@ -5,10 +5,10 @@
 import { getDb } from '../db';
 import { ProviderError } from '../groups-provider';
 import { deleteOwnedUploads } from '../uploads';
-import { addMessage, applyThreadAction, sentWithClientId, claimScheduled, finishScheduled, getAccount, getMessageRow, getThreadRow, saveDraft, type AccountRow, type ScheduledRow, type ThreadAction, type ThreadRow } from './core';
+import { addMessage, applyThreadAction, sentWithClientId, claimScheduled, finishScheduled, getAccount, getMessageRow, getThreadRow, saveDraft, scheduledBcc, type AccountRow, type ScheduledRow, type ThreadAction, type ThreadRow } from './core';
 import type { EmailUpload } from './gmail';
 import { emailProvider, type EmailSendOpts } from './email-provider';
-import { BLOCKED_SQL, readInboxMedia, scheduleNextPart } from './schedule';
+import { BLOCKED_SQL, readInboxMedia, scheduleNextPart, stopReplied } from './schedule';
 import { sendWhatsappText, waProviderFor } from './whatsapp';
 import { InboxError, LIMITS, type WaMessageMeta } from './types';
 import { onceInFlight } from '../send-once';
@@ -16,6 +16,7 @@ import { applyWaMentionPicks } from '../wa-compose-mentions';
 import { mentionSendOpts } from '../wa-mention-all';
 import { captionMentions } from './wa-media';
 import { wireMimetype, type MediaKind } from '../groups-media';
+import { applyAutoReminder } from './auto-remind';
 
 async function deliver(account: AccountRow, thread: ThreadRow, text: string, clientId?: string, mentions: string[] = [], uploads: EmailUpload[] = [], email: EmailSendOpts = {}): Promise<void> {
   if (thread.channel === 'whatsapp') await sendWhatsappText(account, thread, text, { ...(clientId ? { clientId } : {}), ...(mentions.length ? { mentions } : {}) });
@@ -46,6 +47,7 @@ export async function threadWithAccount(owner: string, threadId: string, clientI
  * Manda ya. Si lo mandado es el borrador guardado, el borrador se limpia. Un reintento con el mismo clientId no sale
  * dos veces. `email.receipts` (correo): confirmación de lectura de este correo, si la persona la cambió al escribirlo.
  * `keepDraft`: lo manda un borrador del equipo (lib/inbox/team-drafts.ts), no el campo de la dueña: su borrador queda.
+ * Devuelve `autoReminder`: la hora del recordatorio que dejó un correo que pide respuesta (lib/inbox/auto-remind.ts).
  */
 export async function sendToThread(
   owner: string,
@@ -55,7 +57,7 @@ export async function sendToThread(
   uploads: EmailUpload[] = [],
   email: EmailSendOpts = {},
   opts: { keepDraft?: boolean } = {},
-): Promise<void> {
+): Promise<{ autoReminder: string | null }> {
   const text = body.trim();
   // Un correo puede salir solo con adjuntos; un mensaje de WhatsApp necesita texto (los archivos van por su ruta).
   if (!text && !uploads.length) throw new InboxError('invalid_input', 400);
@@ -63,7 +65,7 @@ export async function sendToThread(
   const { thread, account, sent } = await threadWithAccount(owner, threadId, clientId);
   if (uploads.length && thread.channel !== 'gmail') throw new InboxError('invalid_input', 400);
   if (!text && thread.channel !== 'gmail') throw new InboxError('invalid_input', 400);
-  if (sent) return;
+  if (sent) return { autoReminder: null };
   // Dos pedidos iguales casi a la vez (en esta instancia): el segundo espera al primero en vez de mandar otro.
   await onceInFlight(
     clientId ? `inbox:${threadId}:${clientId}` : null,
@@ -71,6 +73,7 @@ export async function sendToThread(
     async () => undefined,
   );
   if (!opts.keepDraft && thread.draft.trim()) await saveDraft(owner, threadId, '');
+  return { autoReminder: await applyAutoReminder(account, thread, text) };
 }
 
 function mediaKindOf(mime: string): string {
@@ -169,13 +172,24 @@ async function sendScheduledPart(id: string, now: Date, force: boolean): Promise
   if (!row) return { result: 'skipped', next: null };
   try {
     const thread = await getThreadRow(row.owner_id, row.thread_id);
+    // "Cancelar si responde": contestó desde que se programó. "Enviar ya" (force) lo manda igual: lo pidió la persona.
+    if (!force && row.stop_on_reply_since && thread.last_inbound_at && thread.last_inbound_at > row.stop_on_reply_since) {
+      await getDb().prepare("UPDATE inbox_scheduled SET status = 'cancelled', error = 'replied', claimed_until = NULL, updated_at = ? WHERE id = ? AND status = 'sending'").run(now.toISOString(), row.id);
+      if (row.media_url) await deleteOwnedUploads({ userId: row.owner_id }, [row.media_url], { folder: 'inbox' }).catch(() => undefined);
+      // Lo que falta de la secuencia tampoco sale.
+      await stopReplied(now, { threadId: row.thread_id });
+      return { result: 'skipped', next: null };
+    }
     const account = await getAccount(row.owner_id, thread.account_id);
     if (row.media_url) await deliverMedia(account, thread, row);
     else {
       // Menciones guardadas: "@Nombre" sale como "@<teléfono>" con la lista, igual que al mandar en el momento.
       const out = thread.channel === 'whatsapp' && thread.kind === 'group' ? applyWaMentionPicks(row.body, row.mentions) : { body: row.body, mentions: [] };
       // Correo: a quien se eligió al programarlo (solo a quien escribió, o a todos).
-      await deliver(account, thread, out.body, undefined, out.mentions, [], Number(row.reply_all ?? 1) === 0 ? { replyAll: false } : {});
+      const bcc = scheduledBcc(row.reply_bcc);
+      await deliver(account, thread, out.body, undefined, out.mentions, [], { ...(Number(row.reply_all ?? 1) === 0 ? { replyAll: false } : {}), ...(bcc.length ? { toBcc: bcc } : {}), ...(row.reply_from ? { from: row.reply_from } : {}) });
+      // Un correo programado que pide respuesta también deja su recordatorio (desde la hora en que salió).
+      await applyAutoReminder(account, thread, out.body, now);
     }
     await finishScheduled(id, true);
     if (row.media_url) await deleteOwnedUploads({ userId: row.owner_id }, [row.media_url], { folder: 'inbox' });
@@ -240,6 +254,8 @@ export async function sendDueScheduled(now = new Date(), deadline = Date.now() +
   const late = new Date(now.getTime() - 12 * 3600_000).toISOString();
   const missed = await db.prepare(`UPDATE inbox_scheduled AS s SET status = 'missed', updated_at = ? WHERE s.status = 'pending' AND s.send_at < ? AND NOT ${BLOCKED_SQL}`).run(nowS, late);
   out.missed = missed.changes;
+  // Los que piden cancelarse si responden y ya respondieron: fuera antes de mandar nada (también los que no vencen).
+  await stopReplied(now).catch(() => 0);
   const due = (await db
     // Los de un chat sacado de Inbox esperan: si lo recuperan a tiempo salen; si no, quedan como no enviados.
     .prepare(

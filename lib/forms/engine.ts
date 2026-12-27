@@ -188,6 +188,7 @@ export type AnswerError =
   | 'too_few'
   | 'too_many'
   | 'invalid_date'
+  | 'day_blocked'
   | 'invalid_option';
 
 /** Marca o desmarca una opción de una multiple: una exclusiva borra las demás y al revés. */
@@ -204,6 +205,16 @@ export function isEmptyAnswer(v: AnswerValue | undefined | null): boolean {
   if (Array.isArray(v)) return v.length === 0;
   if (typeof v === 'object') return 'fileId' in v ? !(v as FileAnswer).fileId : Object.keys(v).length === 0;
   return false;
+}
+
+/** Día de la semana (0 = domingo) de una fecha YYYY-MM-DD. */
+export function weekdayOf(date: string): number {
+  return new Date(`${date}T00:00:00Z`).getUTCDay();
+}
+
+/** La fecha cae en un día de la semana que la pregunta no acepta. */
+export function isBlockedDay(q: Pick<Question, 'blockedDays'>, date: string): boolean {
+  return !!q.blockedDays?.includes(weekdayOf(date));
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -257,6 +268,7 @@ export function checkAnswer(q: Question, raw: unknown): { value?: AnswerValue; e
       if (typeof raw !== 'string' || !validDate(raw)) return { error: 'invalid_date' };
       if (q.minDate && raw < q.minDate) return { error: 'too_small' };
       if (q.maxDate && raw > q.maxDate) return { error: 'too_large' };
+      if (isBlockedDay(q, raw)) return { error: 'day_blocked' };
       return { value: raw };
     }
     case 'choice':
@@ -590,6 +602,16 @@ export function pipe(text: string, def: FormDefinition, ctx: PipeContext): strin
 }
 
 /**
+ * Título de una pregunta o un final donde se leen muchas respuestas juntas
+ * (tabla, resumen, embudo, encabezado del CSV): cada {{ref}} queda como "…",
+ * así "How can we help, {{name}}?" se lee "How can we help, …?" y no muestra
+ * la plantilla. Para una respuesta sola, usar pipe() con sus respuestas.
+ */
+export function resultTitle(text: string): string {
+  return text.replace(PIPE_RE, '…');
+}
+
+/**
  * Un valor vacío (pregunta sin responder todavía, variable desconocida) no
  * deja restos: "How can we help, {{name}}?" queda "How can we help?" en lugar
  * de "How can we help, ?", y "Hi {{name}} there" queda con un solo espacio.
@@ -644,8 +666,11 @@ export interface CsvRow {
 export function responsesCsv(def: FormDefinition, rows: CsvRow[]): string {
   const qs = def.questions.filter((q) => !NO_ANSWER_TYPES.includes(q.type));
   const varNames = ['score', ...def.variables.map((v) => v.name).filter((n) => n !== 'score')];
-  const endingTitle = (id: string | null) => def.endings.find((e) => e.id === id)?.title ?? '';
-  const header = ['response_id', 'status', 'submitted_at', 'language', 'ending', ...qs.map((q) => q.title || q.ref), ...def.hidden, ...varNames];
+  const endingTitle = (r: CsvRow) => {
+    const title = def.endings.find((e) => e.id === r.endingId)?.title ?? '';
+    return pipe(title, def, { answers: r.answers, vars: r.vars, hidden: r.hidden });
+  };
+  const header = ['response_id', 'status', 'submitted_at', 'language', 'ending', ...qs.map((q) => resultTitle(q.title) || q.ref), ...def.hidden, ...varNames];
   const lines = [csvLine(header)];
   for (const r of rows) {
     lines.push(
@@ -654,7 +679,7 @@ export function responsesCsv(def: FormDefinition, rows: CsvRow[]): string {
         r.status,
         r.submittedAt ?? r.createdAt,
         r.lang,
-        endingTitle(r.endingId),
+        endingTitle(r),
         ...qs.map((q) => answerDisplay(q, r.answers[q.id])),
         ...def.hidden.map((h) => r.hidden[h] ?? ''),
         ...varNames.map((n) => (r.vars[n] === undefined ? '' : r.vars[n])),
@@ -696,7 +721,7 @@ export function summarize(def: FormDefinition, responses: Array<{ answers: Answe
     .filter((q) => !NO_ANSWER_TYPES.includes(q.type))
     .map((q) => {
       const vals = responses.map((r) => r.answers[q.id]).filter((v) => !isEmptyAnswer(v));
-      const base: QuestionSummary = { id: q.id, ref: q.ref, type: q.type, title: q.title, answered: vals.length };
+      const base: QuestionSummary = { id: q.id, ref: q.ref, type: q.type, title: resultTitle(q.title), answered: vals.length };
       const count = (keys: Array<{ key: string; label: string }>, pick: (v: AnswerValue) => string[]) => {
         const m = new Map(keys.map((k) => [k.key, 0]));
         for (const v of vals) for (const k of pick(v)) if (m.has(k)) m.set(k, (m.get(k) ?? 0) + 1);
@@ -760,7 +785,7 @@ export function summarize(def: FormDefinition, responses: Array<{ answers: Answe
 /** Abandono por pregunta: cuántas visitas llegaron a cada una (en el orden del form). */
 export function dropOff(def: FormDefinition, visits: number, reached: Record<string, number>, completed: number): Array<{ id: string; title: string; reached: number; rate: number }> {
   return [
-    ...def.questions.map((q) => ({ id: q.id, title: q.title, reached: reached[q.id] ?? 0 })),
+    ...def.questions.map((q) => ({ id: q.id, title: resultTitle(q.title) || q.ref, reached: reached[q.id] ?? 0 })),
     { id: '__completed', title: '', reached: completed },
   ].map((r) => ({ ...r, rate: visits ? Math.round((r.reached / visits) * 1000) / 10 : 0 }));
 }

@@ -156,11 +156,18 @@ export async function maskLeadRefs<T extends CrmLeadRow>(workspaceId: string, ro
   return (await maskPrivateRef(workspaceId, row, LEAD_REFS, scope, db)) as T & PrivateRefFlags;
 }
 
+/**
+ * Última actividad del lead. El ORDER BY repite la expresión: `last_activity_at` a secas es ambiguo ahí,
+ * porque contactos, empresas y deals (unidos en LEAD_SELECT) tienen una columna con ese nombre.
+ */
+const LEAD_LAST_ACTIVITY =
+  "(SELECT MAX(CASE WHEN a.type = 'task' THEN a.done_at ELSE a.created_at END) FROM crm_activities a WHERE a.lead_id = l.id)";
+
 const LEAD_SELECT = `
   SELECT l.*, s.name AS stage_name, s.kind AS stage_kind,
     NULLIF(trim(c.first_name || ' ' || c.last_name), '') AS contact_name, c.email AS contact_email,
     co.name AS company_name, co.domain AS company_domain, u.name AS owner_name, d.name AS deal_name,
-    (SELECT MAX(CASE WHEN a.type = 'task' THEN a.done_at ELSE a.created_at END) FROM crm_activities a WHERE a.lead_id = l.id) AS last_activity_at
+    ${LEAD_LAST_ACTIVITY} AS last_activity_at
   FROM crm_leads l
   LEFT JOIN crm_lead_stages s ON s.id = l.stage_id
   LEFT JOIN crm_contacts c ON c.id = l.contact_id
@@ -177,6 +184,8 @@ export interface LeadFilter {
   owner?: string;
   contactId?: string;
   companyId?: string;
+  /** Miembro de esta lista estática de leads (el filtro "Miembro de la lista" del índice). */
+  listId?: string;
   ownerScope?: OwnerScope;
   sort?: 'newest' | 'oldest' | 'name' | 'last_activity';
   page?: number;
@@ -187,7 +196,7 @@ const LEAD_ORDER: Record<NonNullable<LeadFilter['sort']>, string> = {
   newest: 'l.created_at DESC, l.id',
   oldest: 'l.created_at ASC, l.id',
   name: 'l.name COLLATE NOCASE ASC, l.id',
-  last_activity: 'last_activity_at IS NULL, last_activity_at DESC, l.created_at DESC',
+  last_activity: `${LEAD_LAST_ACTIVITY} IS NULL, ${LEAD_LAST_ACTIVITY} DESC, l.created_at DESC`,
 };
 
 function leadWhere(workspaceId: string, f: LeadFilter): { where: string; args: Array<string | number> } {
@@ -217,6 +226,11 @@ function leadWhere(workspaceId: string, f: LeadFilter): { where: string; args: A
   if (f.owner) {
     where.push('l.owner_id = ?');
     args.push(f.owner);
+  }
+  if (f.listId) {
+    where.push(`EXISTS (SELECT 1 FROM crm_list_records xlr JOIN crm_lists xl ON xl.id = xlr.list_id
+      WHERE xlr.record_id = l.id AND xlr.list_id = ? AND xl.user_id = l.user_id AND xl.kind = 'static' AND xl.entity = 'leads')`);
+    args.push(f.listId);
   }
   // Filtrar por un contacto o una empresa que la persona no ve no trae nada (no confirma el vínculo).
   if (f.contactId) {
@@ -261,6 +275,39 @@ export async function listLeads(
   return { rows: await maskLeads(workspaceId, rows, f.ownerScope, db), total };
 }
 
+/**
+ * "Exportar la vista" del listado de leads: los que la persona ve con los filtros y el orden del listado,
+ * hasta `cap`, y cuántos son en total (puede pasar el tope).
+ */
+export async function listLeadsView(
+  workspaceId: string,
+  f: Omit<LeadFilter, 'page' | 'pageSize' | 'contactId' | 'companyId'>,
+  cap: number,
+  db: Db = getDb(),
+): Promise<{ rows: LeadListRow[]; total: number }> {
+  const { where, args } = leadWhere(workspaceId, f);
+  const total = ((await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM crm_leads l
+       LEFT JOIN crm_lead_stages s ON s.id = l.stage_id
+       LEFT JOIN crm_contacts c ON c.id = l.contact_id
+       LEFT JOIN crm_companies co ON co.id = l.company_id
+       WHERE ${where}`,
+    )
+    .get(...args)) as { n: number }).n;
+  const rows = (await db
+    .prepare(`${LEAD_SELECT} WHERE ${where} ORDER BY ${LEAD_ORDER[f.sort ?? 'newest'] ?? LEAD_ORDER.newest} LIMIT ?`)
+    .all(...args, cap)) as LeadListRow[];
+  return { rows: await maskLeads(workspaceId, rows, f.ownerScope, db), total };
+}
+
+/** Todos los leads que la persona ve, para el export (lib/crm-export-records.ts), del más nuevo al más viejo. */
+export async function listLeadsForExport(workspaceId: string, ownerScope: OwnerScope | undefined, db: Db = getDb()): Promise<LeadListRow[]> {
+  const { where, args } = leadWhere(workspaceId, { ownerScope });
+  const rows = (await db.prepare(`${LEAD_SELECT} WHERE ${where} ORDER BY ${LEAD_ORDER.newest}`).all(...args)) as LeadListRow[];
+  return maskLeads(workspaceId, rows, ownerScope, db);
+}
+
 export interface LeadBoardStage extends CrmLeadStageRow {
   leads: LeadListRow[];
   count: number;
@@ -269,7 +316,7 @@ export interface LeadBoardStage extends CrmLeadStageRow {
 /** Board por etapa (hasta 100 leads por columna, por posición). */
 export async function listLeadsForBoard(
   workspaceId: string,
-  f: Pick<LeadFilter, 'q' | 'owner' | 'ownerScope'> = {},
+  f: Pick<LeadFilter, 'q' | 'owner' | 'ownerScope' | 'listId'> = {},
   db: Db = getDb(),
 ): Promise<LeadBoardStage[]> {
   const stages = await ensureLeadStages(workspaceId, {}, db);

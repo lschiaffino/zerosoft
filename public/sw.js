@@ -1006,9 +1006,12 @@ self.addEventListener('fetch', (event) => {
     // (?_rsc=) no se cachean: si fallan, Next hace una navegación completa.
     // Archivos (videos, PDFs) y pedidos con Range quedan afuera: una respuesta
     // parcial (206) no se puede guardar en la caché y el video no cargaba.
+    // Los exports (/api/crm/export y los de tickets y reuniones, .../export)
+    // tampoco: son descargas con datos de toda una vista, no lecturas para offline.
     if (
       url.pathname.startsWith('/api/crm/') &&
       !/^\/api\/crm\/(export|voice|extension)(\/|$)/.test(url.pathname) &&
+      !/\/export$/.test(url.pathname) &&
       !/\/file$/.test(url.pathname) &&
       !request.headers.has('range')
     ) {
@@ -1191,7 +1194,23 @@ self.addEventListener('push', (event) => {
         list = [];
       }
       if (list.length === 0) {
-        // El navegador exige mostrar algo por cada push.
+        // Varios mensajes juntos: cada pedido reclama hasta 5 avisos, así que el primer push ya mostró los de los
+        // siguientes. En vez de un "Lines" en blanco, se vuelve a mostrar el último a la vista en su lugar (mismo
+        // tag, sin sonar): cuenta como aviso para el navegador (Safari quita el permiso si un push no muestra nada).
+        const visible = await self.registration.getNotifications().catch(() => []);
+        const last = visible[visible.length - 1];
+        if (last && last.tag) {
+          await self.registration.showNotification(last.title, {
+            body: last.body,
+            tag: last.tag,
+            data: last.data,
+            icon: GROUPS_ICON,
+            badge: GROUPS_ICON,
+            silent: true,
+          });
+          return;
+        }
+        // Si no hay ninguno a la vista, el navegador exige mostrar algo por cada push.
         await self.registration.showNotification('Lines', { body: '', tag: 'groups', data: { url: GROUPS_INBOX }, icon: GROUPS_ICON });
         return;
       }

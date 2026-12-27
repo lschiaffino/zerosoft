@@ -183,13 +183,35 @@ if (QUERY_STATS) {
   setInterval(() => console.log(`[dbstats] t=${Date.now()} total=${queryCount}`), 5000).unref?.();
 }
 
+/**
+ * DB_QUERY_LOG=<archivo>: escribe cada consulta (hora, ms y el comienzo del SQL) en ese archivo, para contar
+ * las idas a la base de cada pedido (scripts/lines-perf.ts). Apagado no hace nada.
+ */
+const QUERY_LOG = process.env.DB_QUERY_LOG || '';
+/**
+ * DB_FAKE_LATENCY_MS=<ms> (solo con la base local): cada ida a la base espera eso antes, como la ida y vuelta a
+ * Turso desde una función. Sirve para ver en local las consultas en serie que en producción se suman.
+ */
+const FAKE_LATENCY = IS_REMOTE ? 0 : Number(process.env.DB_FAKE_LATENCY_MS) || 0;
+const fakeLatency = () => (FAKE_LATENCY > 0 ? new Promise((done) => setTimeout(done, FAKE_LATENCY)) : null);
+function logQuery(started: number, sql: string): void {
+  const ms = performance.now() - started;
+  fs.appendFileSync(QUERY_LOG, `${Date.now()}\t${ms.toFixed(2)}\t${sql.replace(/\s+/g, ' ').trim().slice(0, 160)}\n`);
+}
+
 function makeStatement(executor: Executor, sql: string, ready: () => Promise<void>): Statement {
   const exec = executor;
-  if (QUERY_STATS) {
+  if (QUERY_STATS || QUERY_LOG || FAKE_LATENCY) {
     executor = {
-      execute: (stmt) => {
+      execute: async (stmt) => {
         queryCount++;
-        return exec.execute(stmt);
+        const started = performance.now();
+        await fakeLatency();
+        try {
+          return await exec.execute(stmt);
+        } finally {
+          if (QUERY_LOG) logQuery(started, stmt.sql);
+        }
       },
     };
   }
@@ -252,8 +274,11 @@ export async function dbBatch(stmts: BatchStatement[]): Promise<BatchResult[]> {
   await ensureMigrated();
   const client = getClient();
   if (QUERY_STATS) queryCount++;
+  const started = performance.now();
+  await fakeLatency();
   // SQLite local: si otra escritura tiene tomada la base, el cliente reintenta (localClient).
   const res = await client.batch(stmts, 'write');
+  if (QUERY_LOG) logQuery(started, `BATCH(${stmts.length}) ${stmts[0]?.sql ?? ''}`);
   return res.map((r) => ({ rows: plainRows(r), changes: Number(r.rowsAffected) }));
 }
 

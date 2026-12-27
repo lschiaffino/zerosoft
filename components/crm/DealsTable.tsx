@@ -78,6 +78,8 @@ interface DealsTableProps {
   /** Borrar y exportar en masa: solo admins (el server lo vuelve a chequear). */
   canDelete?: boolean;
   canExport?: boolean;
+  /** Listas estáticas del objeto que la persona ve (Agregar a lista). */
+  lists?: Array<{ id: string; name: string }>;
   /** Cuántos deals muestra el listado (para "Seleccionar todos los que coinciden"). */
   total?: number;
 }
@@ -94,6 +96,7 @@ export default function DealsTable({
   owners = [],
   canDelete = false,
   canExport = false,
+  lists = [],
   total = 0,
 }: DealsTableProps) {
   const t = useTranslations('crm');
@@ -368,6 +371,7 @@ export default function DealsTable({
           owners={owners}
           bulkFields={bulkFields}
           allTags={allTags}
+          lists={lists}
           canDelete={canDelete}
           canExport={canExport}
           onClear={() => {

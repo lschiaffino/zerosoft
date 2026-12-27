@@ -17,6 +17,7 @@ import { mentionablePeople, mentionsNotNotified, notifyMentionsDetailed } from '
 import { notifyFollowers } from '@/lib/crm-follows';
 import { requestLocale } from '@/lib/request-locale';
 import { getQueue, maskQueueRefs, sessionQueueViewer } from '@/lib/crm-task-queues';
+import { cleanInvitees, cleanTimeZone, sendMeetingInvite } from '@/lib/crm-meeting-invite';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -66,6 +67,10 @@ export async function POST(req: NextRequest) {
   const parsed = activityCreateSchema.safeParse(body);
   if (!parsed.success) return invalidBody(parsed.error);
   if (bodyTooLong(parsed.data)) return crmError(400, 'invalid_input');
+  // Invitación de calendario: solo para una reunión con fecha, y con emails válidos.
+  const inviteTo = parsed.data.inviteTo?.length ? cleanInvitees(parsed.data.inviteTo) : [];
+  if (inviteTo === null) return crmError(400, 'invalid_email');
+  if (inviteTo.length && (parsed.data.type !== 'meeting' || !parsed.data.dueAt)) return crmError(400, 'invalid_input');
 
   const scope = await sessionScope(user);
   if (!(await canSeeActivityRefs(user.id, { contact_id: parsed.data.contactId, company_id: parsed.data.companyId, deal_id: parsed.data.dealId, owner_id: realUserId(user) }, scope))) {
@@ -84,6 +89,16 @@ export async function POST(req: NextRequest) {
   if (refsHidden instanceof CrmRefError) return crmError(400, refsHidden.code);
   const activity = await catchRef(createActivity(user.id, parsed.data));
   if (activity instanceof CrmRefError) return crmError(400, activity.code);
+  let invited = 0;
+  if (inviteTo.length) {
+    const person = user.actingUser ?? user;
+    invited = await sendMeetingInvite(user.id, activity, {
+      kind: 'new',
+      invite: { to: inviteTo, tz: cleanTimeZone(parsed.data.inviteTimeZone) },
+      organizer: { name: person.name ?? '', email: person.email },
+      locale: requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language')),
+    }).catch(() => 0);
+  }
   // @menciones: aviso in-app y por email a cada persona mencionada que puede ver la actividad. A quien
   // escribe se le dice quiénes no la ven (no reciben nada).
   const locale = requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language'));
@@ -99,5 +114,8 @@ export async function POST(req: NextRequest) {
   await notifyFollowers({ workspaceId: user.id, actor: user.actingUser ?? user, event: { kind: 'activity', activity }, exclude: mentions.notified, locale }).catch(
     () => null,
   );
-  return NextResponse.json({ ...activity, ...mentionsNotNotified(mentions.withoutAccess, people) }, { status: 201 });
+  return NextResponse.json(
+    { ...activity, ...(inviteTo.length ? { invites_sent: invited } : {}), ...mentionsNotNotified(mentions.withoutAccess, people) },
+    { status: 201 },
+  );
 }

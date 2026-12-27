@@ -106,17 +106,19 @@ export interface ProviderCaps {
   mentionAll: boolean;
   /** Sacar la foto de un grupo (WAHA sí; Evolution solo la cambia). */
   pictureRemove?: boolean;
+  /** Vincular con un código de 8 caracteres en el teléfono en vez del QR (WhatsApp › Vincular con el número de teléfono). */
+  pairing?: boolean;
 }
 
 export const PROVIDER_CAPS: Record<ProviderKind, ProviderCaps> = {
   // Cloud API: los mensajes no se editan ni se borran; las llamadas llegan por el webhook "calls" (Calling API).
   cloud: { groups: false, qr: false, templates: true, ephemeral: false, polls: false, pollVote: false, edit: false, deleteForAll: false, pin: false, forward: false, calls: true, contacts: false, mentionAll: false },
-  waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true },
+  waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true, pairing: true },
   // Evolution API v2 edita y borra; no tiene endpoint para fijar ni reenviar.
-  evolution: { events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
-  managed: { events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
+  evolution: { events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true },
+  managed: { events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pairing: true },
   sample: { events: true, groups: true, qr: false, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true, pictureRemove: true },
-  fake: { events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true },
+  fake: { events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true, pairing: true },
 };
 
 export type ConnectStatus = 'pending' | 'qr' | 'connected' | 'disconnected' | 'error';
@@ -295,6 +297,12 @@ export type InboundEvent =
   | { type: 'contact'; chatId: string; name?: string; pictureUrl?: string; lid?: string; phone?: string; saved?: string }
   /** El chat se archivó o se sacó de archivados en WhatsApp (Evolution: CHATS_UPDATE / CHATS_UPSERT con `archived`). */
   | { type: 'archive'; chatId: string; archived: boolean }
+  /**
+   * El chat se marcó como leído o como no leído en el teléfono (Evolution: CHATS_UPDATE con `unreadCount` 0 o -1).
+   * Abrir un chat 1:1 en el teléfono no pasa por acá: llega como el estado `read` de un mensaje recibido
+   * (lib/wa-phone-read.ts).
+   */
+  | { type: 'read'; chatId: string; read: boolean }
   /** El contacto escribe, graba un audio, está en línea o se fue (Evolution: PRESENCE_UPDATE). */
   | { type: 'presence'; chatId: string; who: string; state: 'composing' | 'recording' | 'available' | 'unavailable' | 'paused' }
   | {
@@ -321,7 +329,7 @@ export type InboundEvent =
    * Alguien fijó o desfijó un mensaje en el chat de WhatsApp (desde el teléfono, otra persona del chat o el eco de uno
    * de zerosoft): pinInChatMessage. `at`: cuándo, si el proveedor lo dice.
    */
-  | { type: 'pin'; chatId: string; providerMessageId: string; pinned: boolean; at?: string }
+  | { type: 'pin'; chatId: string; providerMessageId: string; pinned: boolean; at?: string; durationSec?: number }
   /**
    * WhatsApp entregó un mensaje que no se pudo descifrar (Evolution con el
    * parche 0002: MESSAGES_UPSERT con `zsUndecryptable`). Falta en el chat
@@ -546,6 +554,17 @@ export interface GroupsProvider {
   /** Presencia propia en un chat (escribiendo, grabando) y suscribirse a la del otro (escribiendo, en línea). */
   sendPresence?(chatId: string, state: 'composing' | 'recording' | 'paused', ms: number): Promise<void>;
   readonly caps: ProviderCaps;
+  /**
+   * Cierra y vuelve a abrir el socket de WhatsApp de la sesión, sin desvincularla (Evolution: /instance/restart).
+   * Al reconectar, WhatsApp entrega lo que tenía retenido. Lo usa lib/wa-delivery-delay.ts con una línea que recibe
+   * en tandas.
+   */
+  restart?(): Promise<void>;
+  /**
+   * Mensajes que el gateway guardó entre dos horas (segundos Unix), del más viejo al más nuevo, hasta `limit`, como
+   * eventos en vivo. Para recuperar lo que no llegó por el webhook mientras una línea recibía con demora.
+   */
+  recentMessages?(fromSec: number, toSec: number, limit: number): Promise<InboundEvent[]>;
   /** Historial guardado en el gateway (solo Evolution y el QR administrado). */
   history?: HistorySource;
   /**
@@ -578,6 +597,12 @@ export interface GroupsProvider {
    */
   setWebhook?(webhookUrl: string, headers: Record<string, string>): Promise<void>;
   state(): Promise<ConnectState>;
+  /**
+   * Código para vincular desde el teléfono sin escanear el QR (WhatsApp › Dispositivos vinculados › Vincular con el
+   * número de teléfono). La sesión tiene que estar arrancada (connect). `phone`: el número de ese teléfono, con
+   * código de país. Solo si caps.pairing.
+   */
+  pairingCode?(phone: string): Promise<string>;
   disconnect(): Promise<void>;
   /** `mentions`: teléfonos mencionados con "@teléfono" en el texto (grupos). */
   /** `linkPreview: false`: sin vista previa del link (la persona la sacó en el composer). */
@@ -684,6 +709,8 @@ export type ProviderErrorCode =
 export interface PinKey {
   fromMe: boolean;
   sender?: string;
+  /** Cuánto dura el pin en WhatsApp (segundos: 24 horas, 7 o 30 días). Sin él, 30 días. */
+  durationSec?: number;
 }
 
 export class ProviderError extends Error {

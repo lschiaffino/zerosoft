@@ -87,6 +87,9 @@ test('"/" en un chat de WhatsApp: lista las acciones, fija el chat, silencia con
   for (const cmd of ['/done', '/snooze', '/remind', '/folder', '/notes', '/unread', '/pin', '/archive', '/mute', '/later', '/dictate']) {
     await expect(list.getByRole('option', { name: new RegExp(`^${cmd},`) })).toBeVisible();
   }
+  // Cada acción con su ícono: /unread mostraba una "/" suelta entre las demás.
+  await expect(menu.locator('[data-testid="slash-item"][data-cmd] .slash-glyph')).toHaveCount(0);
+  await expect(menu.locator('[data-cmd="unread"] svg')).toHaveCount(1);
   await expect(list.getByRole('group', { name: 'Snippets' })).toBeVisible();
   await expect(list.getByRole('group', { name: 'Write with AI' }).getByRole('option', { name: /^\/suggest,/ })).toBeVisible();
   await expect(field).toBeFocused();

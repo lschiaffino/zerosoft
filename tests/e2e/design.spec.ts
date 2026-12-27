@@ -75,6 +75,16 @@ test('template → edit text → image → PNG → share → comment', async ({ 
   await page.getByTestId('design-redo').click();
   await expect(page.getByTestId('design-page').locator('g[data-el]').filter({ hasText: 'MEGA' })).toHaveCount(1);
 
+  // Tachado: el botón de la barra lo activa en el texto elegido y se guarda en el documento.
+  await page.getByTestId('design-page').locator('g[data-el]').filter({ hasText: 'MEGA' }).click();
+  const strike = page.getByTestId('dz-strike');
+  await strike.click();
+  await expect(strike).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('design-page').locator('g[data-el] text[text-decoration~="line-through"]')).toHaveCount(1);
+  await expect.poll(async () => JSON.stringify((await designDoc(page, id)).doc)).toContain('"strike":true');
+  await strike.click();
+  await expect(strike).toHaveAttribute('aria-pressed', 'false');
+
   // 3. Subir una imagen: queda en la página.
   await page.getByTestId('design-tab-uploads').click();
   await page.getByTestId('design-upload-input').setInputFiles({ name: 'dot.png', mimeType: 'image/png', buffer: PNG_1PX });
@@ -178,6 +188,14 @@ test('home: create from a preset, rename, star, folder, trash and restore', asyn
   await expect(page.getByTestId('design-page').locator('g[data-el]')).toHaveCount(0);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.getByTestId('design-page').locator('g[data-el]')).toHaveCount(1);
+  // Posición: escribir un ancho exacto en el panel.
+  await page.getByTestId('design-page').locator('g[data-el]').first().click();
+  await page.getByTestId('design-position').click();
+  const posW = page.getByTestId('design-pos-w');
+  await posW.fill('321');
+  await posW.press('Enter');
+  await expect(posW).toHaveValue('321');
+  await page.keyboard.press('Escape');
   // Páginas: agregar una segunda.
   await page.getByTestId('design-add-page').click();
   await expect(page.getByTestId('design-pages').locator('li')).toHaveCount(2);

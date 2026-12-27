@@ -137,12 +137,17 @@ test('API v1 de Track, webhook firmado con log de entregas y MCP', async ({ page
 test('Slack (fake): conectar, aviso a canal, /track firmado y vista en el log', async ({ page, request }) => {
   const project = await newProject(request, `Slack ${uid()}`);
   await page.goto('/en/app/track/settings?tab=integrations');
-  await page.getByTestId('track-slack-connect').click();
-  await expect(page.getByTestId('track-slack-settings')).toBeVisible();
+  // Un reintento encuentra Slack ya conectado: conectar solo si hace falta.
+  const settings = page.getByTestId('track-slack-settings');
+  const connect = page.getByTestId('track-slack-connect');
+  await expect(settings.or(connect).first()).toBeVisible();
+  if (await connect.isVisible()) await connect.click();
+  await expect(settings).toBeVisible();
 
-  const form = page.getByRole('form', { name: 'Add channel' });
-  await form.getByLabel('Team').selectOption(project.id);
-  await form.getByLabel('Channel').selectOption('C_ENG');
+  // Por testid: Teams también tiene un formulario para agregar canal.
+  const form = page.getByTestId('track-slack-add-form');
+  await form.getByLabel('Team', { exact: true }).selectOption(project.id);
+  await form.getByLabel('Channel', { exact: true }).selectOption('C_ENG');
   await page.getByTestId('track-slack-add-channel').click();
   await expect(page.getByTestId('track-slack-subs')).toContainText('#eng');
 
@@ -234,6 +239,75 @@ test('GitHub App (fake) y reglas por proyecto', async ({ page, request }) => {
   await rule.getByLabel('Custom rules').check();
   await expect(rule.getByLabel('PR merged')).toBeVisible();
   await expect(rule.getByRole('status')).toContainText('Saved');
+  const projectId = (await rule.locator('select').first().getAttribute('id'))!.replace(/^gh-onDraft-/, '');
+
+  // Como Linear: PR aprobado y una regla por rama destino (staging), guardadas y de vuelta al recargar.
+  const ruleOf = page.getByTestId('track-github-rule').filter({ has: page.locator(`#gh-onApproved-${projectId}`) });
+  await expect(ruleOf.locator(`#gh-onApproved-${projectId}`)).toBeVisible();
+  const branches = ruleOf.getByTestId('track-github-branch-rules');
+  // Arranca sin reglas de rama (un reintento en la misma base las pudo dejar).
+  await ok(request.put('/api/track/github/rules', { data: { projectId, onMerge: null } }));
+  await page.reload();
+  await expect(branches.getByTestId('track-github-branch-rule')).toHaveCount(0);
+  await branches.getByTestId('track-github-branch-add').click();
+  const branchRule = branches.getByTestId('track-github-branch-rule');
+  await expect(branchRule).toHaveCount(1);
+  await branchRule.getByTestId('track-github-branch-pattern').fill('release/*');
+  const mergeSelect = branchRule.getByTestId('track-github-branch-onMerge');
+  const statusValue = await mergeSelect.locator('option').nth(1).getAttribute('value');
+  await mergeSelect.selectOption(statusValue!);
+  const approvedValue = await ruleOf.locator(`#gh-onApproved-${projectId} option`).nth(1).getAttribute('value');
+  await ruleOf.locator(`#gh-onApproved-${projectId}`).selectOption(approvedValue!);
+  const saved = page.waitForResponse((r) => r.url().includes('/api/track/github/rules') && r.request().method() === 'PUT');
+  await ruleOf.getByTestId('track-github-rule-save').click();
+  expect((await saved).ok()).toBeTruthy();
+  const stored = (await ok<{ rows: Array<{ projectId: string; onApproved: string | null; branchRules: Array<{ pattern: string; onMerge: string | null }> }> }>(
+    request.get('/api/track/github/rules'),
+  )).rows.find((r) => r.projectId === projectId)!;
+  expect(stored.onApproved).toBe(approvedValue);
+  expect(stored.branchRules).toEqual([expect.objectContaining({ pattern: 'release/*', onMerge: statusValue })]);
+
+  await page.reload();
+  const reloaded = page.getByTestId('track-github-rule').filter({ has: page.locator(`#gh-onApproved-${projectId}`) });
+  await expect(reloaded.getByTestId('track-github-branch-pattern')).toHaveValue('release/*');
+  await expect(reloaded.getByTestId('track-github-branch-onMerge')).toHaveValue(statusValue!);
+  await expect(reloaded.locator(`#gh-onApproved-${projectId}`)).toHaveValue(approvedValue!);
+
+  // Un nombre de rama repetido: error claro y nada cambia.
+  await reloaded.getByTestId('track-github-branch-add').click();
+  await reloaded.getByTestId('track-github-branch-pattern').nth(1).fill('release/*');
+  await reloaded.getByTestId('track-github-rule-save').click();
+  await expect(page.getByTestId('track-github-rules').getByRole('alert')).toBeVisible();
+
+  // En los cinco aspectos, claro y oscuro, a 1280 y 390: sin scroll lateral, con capturas.
+  for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const look of LOOKS) {
+        await page.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
+        await settle(page);
+        await noHorizontalScroll(page);
+        await page.getByTestId('track-github-branch-rules').first().scrollIntoViewIfNeeded();
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/track-github-branch-rules-${size.width}-${look}-${scheme}.png` });
+      }
+    }
+  }
+  await page.evaluate(() => document.documentElement.removeAttribute('data-look'));
+  await page.emulateMedia({ colorScheme: 'light' });
+
+  // Quitar la regla la borra.
+  await page.reload();
+  const again = page.getByTestId('track-github-rule').filter({ has: page.locator(`#gh-onApproved-${projectId}`) });
+  await again.getByTestId('track-github-branch-remove').click();
+  await expect(again.getByTestId('track-github-branch-rule')).toHaveCount(0);
+  const removed = page.waitForResponse((r) => r.url().includes('/api/track/github/rules') && r.request().method() === 'PUT');
+  await again.getByTestId('track-github-rule-save').click();
+  expect((await removed).ok()).toBeTruthy();
+  const after = (await ok<{ rows: Array<{ projectId: string; branchRules: unknown[] }> }>(request.get('/api/track/github/rules'))).rows.find(
+    (r) => r.projectId === projectId,
+  )!;
+  expect(after.branchRules).toEqual([]);
   // Deja el workspace demo como estaba (otras suites esperan GitHub sin conectar).
   await request.delete('/api/track/github');
 });

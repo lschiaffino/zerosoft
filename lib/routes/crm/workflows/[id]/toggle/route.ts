@@ -3,6 +3,7 @@ import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { toggleWorkflow } from '@/lib/crm-workflows';
 import { workflowToggleSchema } from '@/lib/crm-workflows-schema';
 import { invalidBody, notFound, unauthorized, forbidden } from '@/lib/crm-http';
+import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,5 +20,6 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
 
   const workflow = await toggleWorkflow(user.id, params.id, parsed.data.enabled);
   if (!workflow) return notFound();
+  await logCrmAudit(user, parsed.data.enabled ? 'settings.workflow_enabled' : 'settings.workflow_disabled', { target: workflow.name, headers: req.headers });
   return NextResponse.json(workflow);
 }

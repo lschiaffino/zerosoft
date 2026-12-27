@@ -4,6 +4,68 @@ import { useCallback, useEffect, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { NotesAdminAuditEntry, NotesAdminLink, NotesAdminMember } from '@/lib/notes-admin';
 
+/** Libreta por defecto: se guarda al elegirla. */
+export function NotesDefaultNotebookPanel({ notebooks, initial }: { notebooks: Array<{ id: string; name: string; stack: string | null }>; initial: string | null }) {
+  const t = useTranslations('notes.defaultNotebook');
+  const [value, setValue] = useState(initial ?? '');
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  // Se guarda al elegir: antes de hidratar un cambio no llegaría al servidor y se perdería sin aviso.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+
+  async function change(next: string) {
+    const prev = value;
+    setValue(next);
+    setState('saving');
+    const res = await fetch('/api/notes/prefs', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ defaultNotebookId: next || null }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setValue(prev);
+      setState('error');
+      return;
+    }
+    setState('saved');
+  }
+
+  return (
+    <div className="st-stack notes-settings-panel">
+      <p className="ui-help">{t('lead')}</p>
+      {notebooks.length === 0 ? (
+        <p className="ui-help" data-testid="notes-default-notebook-empty">
+          {t('empty')}
+        </p>
+      ) : (
+        <div className="ui-field">
+          <label className="label" htmlFor="notes-default-notebook">
+            {t('label')}
+          </label>
+          <select
+            id="notes-default-notebook"
+            className="select"
+            data-testid="notes-default-notebook"
+            value={value}
+            disabled={!ready || state === 'saving'}
+            onChange={(e) => void change(e.target.value)}
+          >
+            <option value="">{t('none')}</option>
+            {notebooks.map((nb) => (
+              <option key={nb.id} value={nb.id}>
+                {nb.stack ? `${nb.stack} / ${nb.name}` : nb.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      <p className={state === 'error' ? 'ui-error' : 'ui-help'} role={state === 'error' ? 'alert' : 'status'} data-testid="notes-default-notebook-status">
+        {state === 'saved' ? t('saved') : state === 'error' ? t('error') : ''}
+      </p>
+    </div>
+  );
+}
+
 /** Dirección secreta para mandarse notas por email. */
 export function NotesEmailPanel() {
   const t = useTranslations('notes.email');

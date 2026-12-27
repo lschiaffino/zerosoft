@@ -50,6 +50,8 @@ export interface BroadcastRow {
   reply_to_id?: string | null;
   /** Menciones del programado, JSON `[{ phone, label }]` (lib/wa-compose-mentions.ts). */
   mentions?: string | null;
+  /** 1: no le sale a un chat que escribió después de programarlo (created_at). */
+  stop_on_reply?: number | null;
 }
 
 export interface BroadcastDto {
@@ -73,6 +75,8 @@ export interface BroadcastDto {
   poll: PollInput | null;
   /** Mensaje citado (solo un programado a un chat). */
   replyToId: string | null;
+  /** No le sale a un chat que escribió después de programarlo (como las secuencias de Front). */
+  stopOnReply: boolean;
 }
 
 export interface RecipientDto {
@@ -106,6 +110,7 @@ export function toBroadcastDto(r: BroadcastRow): BroadcastDto {
     recurringId: r.recurring_id ?? null,
     poll: parsePoll(r.poll),
     replyToId: r.reply_to_id ?? null,
+    stopOnReply: Number(r.stop_on_reply ?? 0) === 1,
   };
 }
 
@@ -138,6 +143,8 @@ export interface CreateBroadcastInput {
    * "@<teléfono>" con la lista de mencionados, como al mandar en el momento.
    */
   mentions?: unknown;
+  /** No mandarlo a un chat que escriba después de programarlo. */
+  stopOnReply?: boolean;
 }
 
 /**
@@ -209,8 +216,8 @@ export async function createBroadcast(ws: string, actor: string, input: CreateBr
   await db
     .prepare(
       `INSERT INTO groups_broadcasts (id, user_id, number_id, name, body, media_url, media_type, media_name, media_kind, media_duration, kind, status, scheduled_at,
-         per_minute, total, created_by, created_at, poll, reply_to_id, mentions)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?, ?, ?, ?, ?)`,
+         per_minute, total, created_by, created_at, poll, reply_to_id, mentions, stop_on_reply)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -232,6 +239,7 @@ export async function createBroadcast(ws: string, actor: string, input: CreateBr
       poll ? JSON.stringify(poll) : '',
       replyToId,
       picks.length ? JSON.stringify(picks) : '',
+      input.stopOnReply ? 1 : 0,
     );
   for (const c of mine) {
     await db.prepare('INSERT OR IGNORE INTO groups_broadcast_recipients (id, broadcast_id, chat_id) VALUES (?, ?, ?)').run(randomUUID(), id, c.id);
@@ -351,7 +359,7 @@ export async function getBroadcast(ws: string, id: string, opts: { mask?: boolea
 export async function updateBroadcast(
   ws: string,
   id: string,
-  patch: { name?: string; body?: string; scheduledAt?: string; perMinute?: number },
+  patch: { name?: string; body?: string; scheduledAt?: string; perMinute?: number; stopOnReply?: boolean },
   opts: { mask?: boolean } = {},
 ): Promise<BroadcastDto> {
   const row = await getBroadcastRow(ws, id);
@@ -385,6 +393,11 @@ export async function updateBroadcast(
   if (patch.perMinute !== undefined) {
     sets.push('per_minute = ?');
     args.push(clampPerMinute(patch.perMinute));
+  }
+  if (patch.stopOnReply !== undefined) {
+    // Cuenta lo que escriban desde que se programó (created_at), también si se activa después.
+    sets.push('stop_on_reply = ?');
+    args.push(patch.stopOnReply ? 1 : 0);
   }
   if (sets.length) {
     // Solo mientras sigue programado (el cron puede haberlo tomado).
@@ -514,6 +527,41 @@ export async function deleteBroadcast(ws: string, id: string): Promise<boolean> 
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Un mensaje que entró al chat (de la otra persona o de alguien del grupo) después de `since`. SQL sobre r.chat_id. */
+const REPLIED_SQL = "EXISTS (SELECT 1 FROM groups_messages m WHERE m.chat_id = r.chat_id AND m.direction = 'in' AND m.created_at > ?)";
+
+/**
+ * "Cancelar si responde": a los chats que escribieron desde que se programó no les sale; quedan como saltados
+ * con error 'replied'. `broadcastId` mira solo ese envío y `ws` solo los de ese workspace (la lista de programados
+ * lo corre antes de responder, así la tira no muestra uno que ya no va a salir). Un programado sin nadie más a quien mandarle
+ * queda cancelado (sale de la tira y de la lista). Cada paso es un UPDATE con su condición, así dos corridas a
+ * la vez no se pisan. Devuelve a cuántos chats no les va a salir.
+ */
+export async function skipReplied(opts: { broadcastId?: string; ws?: string } = {}): Promise<number> {
+  const db = getDb();
+  const only = `${opts.broadcastId ? 'AND b.id = ?' : ''} ${opts.ws ? 'AND b.user_id = ?' : ''}`;
+  const args = [...(opts.broadcastId ? [opts.broadcastId] : []), ...(opts.ws ? [opts.ws] : [])];
+  const rows = (await db
+    .prepare(`SELECT b.id, b.created_at FROM groups_broadcasts b WHERE b.stop_on_reply = 1 AND b.status IN ('scheduled', 'sending') ${only} LIMIT 500`)
+    .all(...args)) as Array<{ id: string; created_at: string }>;
+  let skipped = 0;
+  for (const b of rows) {
+    const r = await db
+      .prepare(`UPDATE groups_broadcast_recipients AS r SET status = 'skipped', error = 'replied' WHERE r.broadcast_id = ? AND r.status = 'pending' AND ${REPLIED_SQL}`)
+      .run(b.id, b.created_at);
+    if (r.changes === 0) continue;
+    skipped += r.changes;
+    await db
+      .prepare(
+        `UPDATE groups_broadcasts SET status = 'cancelled', finished_at = ? WHERE id = ? AND status = 'scheduled'
+         AND NOT EXISTS (SELECT 1 FROM groups_broadcast_recipients x WHERE x.broadcast_id = groups_broadcasts.id AND x.status IN ('pending', 'sending'))`,
+      )
+      .run(nowIso(), b.id);
+    await finishIfDone(b.id);
+  }
+  return skipped;
+}
+
 async function recentSends(sql: string, arg: string, since: string): Promise<number[]> {
   const rows = (await getDb().prepare(sql).all(arg, since)) as Array<{ sent_at: string }>;
   return rows.map((r) => Date.parse(r.sent_at)).filter(Number.isFinite);
@@ -537,6 +585,8 @@ export async function processBroadcasts(
   const budget = opts.budgetMs ?? 40_000;
   const out: ProcessResult = { broadcasts: 0, sent: 0, failed: 0 };
   const nowIsoStr = (opts.now ?? new Date()).toISOString();
+  // Los que piden cancelarse si responden: fuera los chats que ya escribieron (también los que todavía no vencen).
+  await skipReplied({ broadcastId: opts.broadcastId }).catch(() => 0);
   const due = (await db
     .prepare(
       `SELECT * FROM groups_broadcasts WHERE status IN ('scheduled', 'sending') AND scheduled_at <= ?
@@ -587,6 +637,14 @@ export async function processBroadcasts(
         if (still?.status === 'cancelled') {
           await db.prepare("UPDATE groups_broadcast_recipients SET status = 'skipped' WHERE id = ?").run(rec.id);
           break;
+        }
+        // Respondió justo antes de salir (entre el barrido de arriba y ahora): a este chat no le sale.
+        if (Number(b.stop_on_reply ?? 0) === 1) {
+          const replied = await db.prepare(`SELECT 1 FROM groups_broadcast_recipients r WHERE r.id = ? AND ${REPLIED_SQL}`).get(rec.id, b.created_at);
+          if (replied) {
+            await db.prepare("UPDATE groups_broadcast_recipients SET status = 'skipped', error = 'replied' WHERE id = ?").run(rec.id);
+            continue;
+          }
         }
         if (i > 0 && gap > 0) await sleep(gap);
         const chat = (await db.prepare('SELECT * FROM groups_chats WHERE id = ?').get(rec.chat_id)) as ChatRow | undefined;

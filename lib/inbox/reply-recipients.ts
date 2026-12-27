@@ -47,6 +47,34 @@ export function replyRecipients(last: ReplySource | null | undefined, own: strin
   return { to, cc };
 }
 
+/**
+ * Pasar a alguien a copia oculta en la respuesta (como el "Instant Intro" de Superhuman: quien presentó a dos
+ * personas sale de Para y Cc y recibe la respuesta sin que los demás la vean). Solo se mueven direcciones que ya
+ * estaban en la respuesta; si Para queda vacío, la copia pasa a Para. Devuelve null si no queda nadie visible: un
+ * correo necesita alguien en Para.
+ */
+export function moveToBcc(rcpt: ReplyRecipients, addresses: readonly string[] | undefined): (ReplyRecipients & { bcc: string[] }) | null {
+  const wanted = new Set((addresses ?? []).map((a) => a.trim().toLowerCase()).filter(Boolean));
+  if (!wanted.size) return { ...rcpt, bcc: [] };
+  const bcc = [...rcpt.to, ...rcpt.cc].filter((a) => wanted.has(a));
+  let to = rcpt.to.filter((a) => !wanted.has(a));
+  let cc = rcpt.cc.filter((a) => !wanted.has(a));
+  if (!to.length && cc.length) [to, cc] = [cc, []];
+  if (!to.length) return null;
+  return { to, cc, bcc };
+}
+
+/**
+ * El renglón que avisa en el cuerpo ("(Paso a Ana a Cco)"): al elegir a alguien va arriba de todo; al cambiar de
+ * persona o volver atrás, se saca el anterior si sigue igual al principio del texto (si la persona lo editó, queda).
+ */
+export function swapIntroLine(text: string, prev: string, next: string): string {
+  let body = text;
+  if (prev && body.startsWith(prev)) body = body.slice(prev.length).replace(/^[ \t]*\n(?:[ \t]*\n)?/, '');
+  if (!next || body.startsWith(next)) return body;
+  return body ? `${next}\n\n${body}` : `${next}\n\n`;
+}
+
 /** ¿Responder a todos suma a alguien? Si no, la pantalla no ofrece elegir. */
 export function replyAllAddsPeople(last: ReplySource | null | undefined, own: string): boolean {
   const one = replyRecipients(last, own, false);

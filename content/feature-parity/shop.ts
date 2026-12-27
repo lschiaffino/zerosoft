@@ -29,7 +29,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'Shopify',
-  lastReviewed: '2026-11-20',
+  lastReviewed: '2026-12-21',
   areas: [
     { id: 'catalog', label: loc(['Catalog', 'Catálogo', 'Catálogo']) },
     { id: 'inventory', label: loc(['Inventory', 'Inventario', 'Estoque']) },
@@ -263,8 +263,12 @@ const parity: ProductParity = {
         'Uma opção de retirada com endereço e horário; o cliente não deixa endereço de envio e o pedido mostra quem retira',
       ],
     }),
-    row('postal-zones', 'checkout', ['Shipping rates by postal code or province', 'Tarifas por código postal o provincia', 'Frete por CEP ou estado'], 'missing', {
-      detail: ['Zones are per country', 'Las zonas son por país', 'As zonas são por país'],
+    row('postal-zones', 'checkout', ['Shipping rates by postal code or province', 'Tarifas por código postal o provincia', 'Frete por CEP ou estado'], 'have', {
+      detail: [
+        'A rate can be limited to provinces or states and to postal codes (prefix or range of the first digits). When the address falls in a zone, its rates replace the ones for the whole country',
+        'Una tarifa puede limitarse a provincias o estados y a códigos postales (prefijo o rango de los primeros dígitos). Cuando la dirección cae en una zona, sus tarifas reemplazan a las de todo el país',
+        'Uma tarifa pode ser limitada a estados e a CEPs (prefixo ou faixa dos primeiros dígitos). Quando o endereço cai em uma zona, as tarifas dela substituem as do país inteiro',
+      ],
     }),
     row('payment-discount', 'checkout', ['Discount by payment method', 'Descuento por medio de pago', 'Desconto por forma de pagamento'], 'have', {
       detail: [
@@ -444,9 +448,9 @@ const parity: ProductParity = {
     }),
     row('api', 'platform', ['API', 'API', 'API'], 'partial', {
       detail: [
-        'List products and orders and create products with an API key; no webhooks of Shop events yet (use Flow)',
-        'Listar productos y pedidos y crear productos con una API key; todavía sin webhooks de eventos de Shop (usá Flow)',
-        'Listar produtos e pedidos e criar produtos com uma API key; ainda sem webhooks de eventos do Shop (use o Flow)',
+        'List products and orders and create products with an API key, plus signed webhooks for order placed, paid, fulfilled and low stock. No API to update orders, stock or customers yet',
+        'Listar productos y pedidos y crear productos con una API key, y webhooks firmados de pedido hecho, pagado, enviado y poco stock. Todavía sin API para cambiar pedidos, stock o clientes',
+        'Listar produtos e pedidos e criar produtos com uma API key, e webhooks assinados de pedido feito, pago, enviado e estoque baixo. Ainda sem API para alterar pedidos, estoque ou clientes',
       ],
     }),
     row('app-store', 'platform', ['App store', 'Tienda de apps', 'Loja de apps'], 'missing'),

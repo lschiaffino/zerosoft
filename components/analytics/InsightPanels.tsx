@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { AlertCheckDto, AlertDto, CorrelationResult, FunnelQuery, InsightResult } from '@/lib/analytics/types';
 import { csvLines, resultRows } from '@/lib/analytics/compute-more';
-import { ApiError, api, fmtNumber, fmtTime, notifyChanged } from './client';
+import { ApiError, api, fmtNumber, fmtPercent, fmtTime, notifyChanged } from './client';
 
 interface ShareRowDto {
   id: string;
@@ -243,16 +243,42 @@ export function downloadCsv(result: InsightResult, name: string): void {
 
 const CONDITIONS = ['above', 'below', 'increase_pct', 'decrease_pct'] as const;
 
-/** Alertas de un insight de tendencias guardado: cuándo avisar y estado actual. */
-export function AlertsPanel({ projectId, insightId, insightName, seriesLabels }: { projectId: string; insightId: string; insightName: string; seriesLabels: string[] }) {
+/**
+ * Un valor de alerta para leer. En un embudo el valor es la conversión en %
+ * (12,5 = 12,5 %); el umbral también, salvo en las condiciones de cambio
+ * porcentual, que ya dicen % en su nombre.
+ */
+export function alertValueLabel(kind: 'trends' | 'funnel', value: number, locale: string, condition?: AlertDto['condition']): string {
+  const pct = kind === 'funnel' && (condition === undefined || condition === 'above' || condition === 'below');
+  return pct ? fmtPercent(value / 100, locale) : fmtNumber(value, locale);
+}
+
+/**
+ * Alertas de un insight guardado de tendencias o de embudo: cuándo avisar y
+ * estado actual. En un embudo se vigila la conversión total en %.
+ */
+export function AlertsPanel({
+  projectId,
+  insightId,
+  insightName,
+  seriesLabels,
+  kind = 'trends',
+}: {
+  projectId: string;
+  insightId: string;
+  insightName: string;
+  seriesLabels: string[];
+  kind?: 'trends' | 'funnel';
+}) {
   const t = useTranslations('analytics.alerts');
   const tc = useTranslations('analytics.common');
   const locale = useLocale();
   const id = useId();
   const [alerts, setAlerts] = useState<AlertDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [condition, setCondition] = useState<(typeof CONDITIONS)[number]>('above');
-  const [threshold, setThreshold] = useState('100');
+  const funnel = kind === 'funnel';
+  const [condition, setCondition] = useState<(typeof CONDITIONS)[number]>(funnel ? 'below' : 'above');
+  const [threshold, setThreshold] = useState(funnel ? '10' : '100');
   const [frequency, setFrequency] = useState<'hourly' | 'daily'>('daily');
   const [seriesIndex, setSeriesIndex] = useState(0);
   const [email, setEmail] = useState(true);
@@ -284,8 +310,8 @@ export function AlertsPanel({ projectId, insightId, insightName, seriesLabels }:
         body: {
           projectId,
           insightId,
-          name: t('defaultName', { insight: insightName.slice(0, 120), condition: t(`conditions.${condition}`), value }),
-          seriesIndex,
+          name: t('defaultName', { insight: insightName.slice(0, 120), condition: t(`conditions.${condition}`), value: alertValueLabel(kind, value, locale, condition) }),
+          seriesIndex: funnel ? 0 : seriesIndex,
           condition,
           threshold: value,
           frequency,
@@ -321,7 +347,7 @@ export function AlertsPanel({ projectId, insightId, insightName, seriesLabels }:
       <h2 id={id} className="an-h3">
         {t('title')}
       </h2>
-      <p className="an-note">{t('help')}</p>
+      <p className="an-note">{funnel ? t('helpFunnel') : t('help')}</p>
       {error && (
         <p className="ui-error" role="alert">
           {error}
@@ -335,8 +361,8 @@ export function AlertsPanel({ projectId, insightId, insightName, seriesLabels }:
             <li key={a.id}>
               <span className={`an-alert-state is-${a.enabled ? a.state : 'off'}`}>{a.enabled ? t(`states.${a.state}`) : t('states.off')}</span>
               <span className="an-alert-text">
-                {t('line', { condition: t(`conditions.${a.condition}`), value: fmtNumber(a.threshold, locale), frequency: t(`frequencies.${a.frequency}`) })}
-                {a.lastValue !== null && <span className="an-muted"> · {t('lastValue', { value: fmtNumber(a.lastValue, locale) })}</span>}
+                {t('line', { condition: t(`conditions.${a.condition}`), value: alertValueLabel(a.insightKind, a.threshold, locale, a.condition), frequency: t(`frequencies.${a.frequency}`) })}
+                {a.lastValue !== null && <span className="an-muted"> · {t('lastValue', { value: alertValueLabel(a.insightKind, a.lastValue, locale) })}</span>}
                 {a.webhook && (
                   <span className={`an-alert-hook${a.webhookError ? ' is-error' : ''}`} data-testid="an-alert-hook">
                     {' · '}
@@ -370,7 +396,7 @@ export function AlertsPanel({ projectId, insightId, insightName, seriesLabels }:
           void add();
         }}
       >
-        {seriesLabels.length > 1 && (
+        {!funnel && seriesLabels.length > 1 && (
           <select className="select" aria-label={t('series')} value={seriesIndex} onChange={(e) => setSeriesIndex(Number(e.target.value))}>
             {seriesLabels.map((l, i) => (
               <option key={i} value={i}>
@@ -386,7 +412,23 @@ export function AlertsPanel({ projectId, insightId, insightName, seriesLabels }:
             </option>
           ))}
         </select>
-        <input className="input an-num-input" type="number" aria-label={t('threshold')} value={threshold} onChange={(e) => setThreshold(e.target.value)} required />
+        <span className="an-alert-threshold">
+          <input
+            className="input an-num-input"
+            type="number"
+            step="any"
+            data-testid="an-alert-threshold"
+            aria-label={funnel && (condition === 'above' || condition === 'below') ? t('thresholdConversion') : t('threshold')}
+            value={threshold}
+            onChange={(e) => setThreshold(e.target.value)}
+            required
+          />
+          {funnel && (condition === 'above' || condition === 'below') && (
+            <span className="an-muted" aria-hidden="true">
+              %
+            </span>
+          )}
+        </span>
         <select className="select" aria-label={t('frequency')} value={frequency} onChange={(e) => setFrequency(e.target.value as 'hourly' | 'daily')}>
           <option value="hourly">{t('frequencies.hourly')}</option>
           <option value="daily">{t('frequencies.daily')}</option>
@@ -666,8 +708,8 @@ function AlertHistoryDialog({ alert, onClose }: { alert: AlertDto | null; onClos
                     {c.value !== null && (
                       <p className="an-small an-flush">
                         {c.previous !== null
-                          ? t('historyValuePrev', { value: fmtNumber(c.value, locale), previous: fmtNumber(c.previous, locale) })
-                          : t('historyValue', { value: fmtNumber(c.value, locale) })}
+                          ? t('historyValuePrev', { value: alertValueLabel(alert.insightKind, c.value, locale), previous: alertValueLabel(alert.insightKind, c.previous, locale) })
+                          : t('historyValue', { value: alertValueLabel(alert.insightKind, c.value, locale) })}
                       </p>
                     )}
                     {c.outcome === 'fired' && (

@@ -1,5 +1,6 @@
 import { e2eDb } from './helpers/db';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { openLine } from './helpers/lines-numbers';
 
 /**
  * Lines › calentamiento de un número recién vinculado: en Números, una línea
@@ -59,8 +60,12 @@ test('línea nueva: nota en Números y aviso en el envío masivo cuando pasa el 
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/en/app/lines/settings?tab=numbers', { waitUntil: 'networkidle' });
+    // La nota va en el detalle de la línea, no en la fila.
+    await expect(lineRow(page, young).getByTestId('line-warmup-note')).toHaveCount(0);
+    await openLine(lineRow(page, young));
     await expect(lineRow(page, young).getByTestId('line-warmup-note')).toBeVisible();
-    await expect(lineRow(page, old)).toBeVisible();
+    await openLine(lineRow(page, old));
+    await expect(lineRow(page, old).getByTestId('line-detail')).toBeVisible();
     await expect(lineRow(page, old).getByTestId('line-warmup-note')).toHaveCount(0);
     expect(await overflow(page), `numbers ${width}`).toBeLessThanOrEqual(0);
   }

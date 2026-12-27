@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { openLine } from './helpers/lines-numbers';
 
 /**
  * Lines: dueño y visibilidad por línea, selector de línea ("Todas las líneas"),
@@ -37,7 +38,8 @@ test('dueño, selector de línea y carpetas', async ({ page, request }) => {
 
   // Dueño: la línea lo muestra y se filtra.
   const people = (await (await request.get('/api/groups/numbers')).json()) as { numbers: Array<{ id: string; ownerId: string | null }> };
-  expect(people.numbers.find((n) => n.id === a.id)?.ownerId).toBeNull();
+  // Una línea nueva queda a nombre de quien la agrega, también si es admin.
+  expect(people.numbers.find((n) => n.id === a.id)?.ownerId).toBeTruthy();
   const me = (await (await request.get('/api/groups/availability')).json()) as { me: boolean };
   expect(me).toBeTruthy();
   const patched = await request.patch(`/api/groups/numbers/${a.id}`, { data: { visibility: 'restricted', personIds: [], teamIds: [] } });
@@ -137,8 +139,11 @@ test('ajustes: dueño y acceso de una línea', async ({ page, request }) => {
   const n = await fakeNumber(request, `Linea Acceso ${tag}`);
   await page.goto('/en/app/lines/settings?tab=numbers', { waitUntil: 'networkidle' });
   const card = page.locator('.gr-number', { hasText: `Linea Acceso ${tag}` });
+  await openLine(card);
   await card.getByTestId('line-access-btn').click();
+  // La línea es del admin que la agregó: ve la nota común con su nombre, no la de un member dueño.
   await expect(page.getByTestId('line-owner-note')).toBeVisible();
+  await expect(page.getByTestId('line-owner-fixed')).toHaveCount(0);
   await page.getByTestId('line-restricted').check();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(card.getByTestId('line-restricted-tag')).toBeVisible();

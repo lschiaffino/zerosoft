@@ -11,6 +11,8 @@
 import { createHash, randomBytes } from 'crypto';
 import UAParser from 'ua-parser-js';
 import { getDb } from '../db';
+import { ownerSuspended } from '../account-suspension';
+import { abuseFooter } from '../abuse-reports';
 import { verifyPassword } from '../links';
 import { contextFromHeaders } from '../track';
 import { isBotUserAgent } from '../analytics/bots';
@@ -84,7 +86,8 @@ export async function resolveLink(token: string): Promise<LinkRow | null> {
   if (!TOKEN_RE.test(token)) return null;
   const db = getDb();
   const link = (await db.prepare('SELECT * FROM send_links WHERE token_hash = ? AND deleted_at IS NULL').get(hashToken(token))) as LinkRow | undefined;
-  if (!link) return null;
+  // Workspace suspendido (lib/account-suspension.ts): el link no existe.
+  if (!link || (await ownerSuspended(link.workspace_id))) return null;
   if (link.document_id) {
     const d = (await db.prepare('SELECT id FROM send_documents WHERE id = ? AND deleted_at IS NULL').get(link.document_id)) as { id: string } | undefined;
     if (!d) return null;
@@ -405,12 +408,16 @@ export async function sendEmailCode(link: LinkRow, session: SessionRow, locale: 
   const brand = await brandOf(link);
   const subject = sendCopy(locale, 'codeSubject', { code });
   const line = sendCopy(locale, 'codeLine', { minutes: String(CODE_MINUTES) });
+  // "Reportar abuso" en el pie (lib/abuse-reports.ts).
+  const abuse = abuseFooter(locale, { ownerId: link.workspace_id, source: 'send', ref: link.id });
   const res = await sendEmail({
     to: session.email,
     from: appSender(),
     subject,
-    text: `${code}\n\n${line}`,
-    html: renderBrandedHtml({ eyebrow: brand.name || 'zerosoft', heading: code, paragraphs: [escapeHtml(line)] }),
+    text: `${code}\n\n${line}${abuse ? `\n\n${abuse.text}` : ''}`,
+    html: renderBrandedHtml({ eyebrow: brand.name || 'zerosoft', heading: code, paragraphs: [escapeHtml(line)], note: abuse?.html ?? null }),
+    // A nombre del workspace del link: los límites de email a personas de afuera (lib/outbound-guard.ts).
+    outbound: { ownerId: link.workspace_id, source: 'send' },
   }).catch(() => EMAIL_THREW);
   if (!res.ok) {
     // No salió: el código nuevo se va y los anteriores siguen valiendo.

@@ -295,6 +295,7 @@ export default function WebhooksPanel({ initial, defaultDomain = '', linkDomains
           <button
             type="submit"
             className="btn btn-primary"
+            data-testid="webhook-create"
             disabled={!url.trim() || selected.length === 0}
             aria-busy={busy === 'create' || undefined}
           >

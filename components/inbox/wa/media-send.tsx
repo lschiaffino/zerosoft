@@ -16,6 +16,8 @@ import { discardInboxText, queueInboxMedia, retryInboxText } from './outbox';
 import { TEMP_PREFIX, isOffline, localPreviews, mediaKindOf, newClientId, uploadProgress, type UnsentMedia, type UnsentMediaKind } from '@/lib/optimistic-send';
 import { duration } from '@/components/groups/wa/format';
 import LiveWaveform from '@/components/groups/wa/LiveWaveform';
+import { useChatDisplay } from '@/components/chat-style/ChatStyle';
+import { signBody, signatureOf } from '@/lib/chat-display';
 
 const MAX_FILES = 30;
 let seq = 0;
@@ -138,10 +140,13 @@ export function useSendTray(threadId: string, onError?: (code: string) => void, 
   const [items, setItems] = useState<TrayItem[]>([]);
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  const signatureRef = useRef('');
+  signatureRef.current = signatureOf(useChatDisplay());
 
   const patch = (key: string, p: Partial<TrayItem>) => setItems((l) => l.map((x) => (x.key === key ? { ...x, ...p } : x)));
 
-  const add = useCallback(async (files: File[]) => {
+  /** `firstCaption`: el pie del primero (lo escrito en el campo, o el texto de un snippet con archivo). */
+  const add = useCallback(async (files: File[], firstCaption?: string) => {
     // Lo que ya está en la bandeja no entra otra vez (pegar la misma captura dos veces).
     const fresh = await newFiles(files, itemsRef.current.map((x) => x.print));
     const room = MAX_FILES - itemsRef.current.length;
@@ -157,6 +162,7 @@ export function useSendTray(threadId: string, onError?: (code: string) => void, 
       print,
     }));
     if (!next.length) return;
+    if (firstCaption) next[0].caption = firstCaption;
     setItems((l) => [...l, ...next]);
     for (const it of next) if (it.type.startsWith('image/')) void measureImage(it.preview).then((d) => d && patch(it.key, d));
   }, []);
@@ -183,6 +189,8 @@ export function useSendTray(threadId: string, onError?: (code: string) => void, 
   const sendAll = useCallback(
     (replyTo?: string) => {
       const list = itemsRef.current;
+      // Firma (Ajustes › Visualización): el pie de cada archivo lleva el nombre arriba, como un texto.
+      const sign = signatureRef.current;
       // Sin red cada archivo queda en la cola sin conexión (sendInboxMedia), como los textos.
       list.forEach((it, i) => {
         // En un grupo, "@Ana" del pie sale como "@<teléfono>" con la lista de mencionados (como un texto).
@@ -192,7 +200,7 @@ export function useSendTray(threadId: string, onError?: (code: string) => void, 
           ...(via ? { via } : {}),
           file: it.file,
           name: it.name,
-          caption: (out ? out.body : it.caption)?.trim(),
+          caption: signBody((out ? out.body : it.caption)?.trim() ?? '', sign) || undefined,
           ...(out ? { mentions: out.mentions } : {}),
           width: it.width,
           height: it.height,

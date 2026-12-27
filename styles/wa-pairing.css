@@ -1,0 +1,26 @@
+/* Vincular con el número de teléfono (components/groups/wa/PairByPhone.tsx), debajo del QR de Lines e Inbox. La
+   cargan app/[locale]/app/lines/layout.tsx y app/[locale]/app/inbox/layout.tsx. */
+.wa-pair { display: grid; gap: 12px; width: 100%; min-width: 0; text-align: start; }
+.wa-pair-form { display: grid; gap: 8px; min-width: 0; }
+.wa-pair-form .input { width: 100%; max-width: 320px; min-width: 0; }
+.wa-pair-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wa-pair-result { display: grid; gap: 8px; min-width: 0; }
+.wa-pair-code-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.wa-pair-code {
+  font-family: var(--mono);
+  font-feature-settings: "zero" 1, "tnum" 1;
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--bg-soft);
+  color: var(--ink);
+  user-select: all;
+  white-space: nowrap;
+}
+.wa-pair-steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; }
+@media (max-width: 480px) {
+  .wa-pair-code { font-size: 1.4rem; }
+}

@@ -166,7 +166,7 @@ describe('Lines: menciones en la conversación, la lista, los fijados y el grupo
     expect(m.mentionNames).toEqual({
       [LID_UNKNOWN]: { name: '', phone: '' },
       [LID_KNOWN]: { name: 'Beto Ejemplo', phone: PHONE_B },
-      [LID_PHONE_ONLY]: { name: 'Ventas', phone: PHONE_C },
+      [LID_PHONE_ONLY]: { name: 'Ventas', phone: PHONE_C, self: true },
     });
     // Lo que muestra la página del grupo y la conversación: sin ningún lid a la vista.
     const shown = replaceMentions(m.body, mentionLabels({}, m.mentionNames, fmt, 'alguien'));

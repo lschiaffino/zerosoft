@@ -1,4 +1,6 @@
 import { getTranslations } from 'next-intl/server';
+import { canExportCrm } from '@/lib/crm-export-access';
+import ExportViewButton from '@/components/crm/ExportViewButton';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { Link } from '@/i18n/navigation';
 import { realUserId, requireUser } from '@/lib/session';
@@ -19,6 +21,8 @@ import CrmLiveList from '@/components/crm/CrmLiveList';
 import { LeadNameLink, LeadsPreviewProvider } from '@/components/crm/LeadsPreview';
 import { resolveLeadCardLayout } from '@/lib/crm-layouts';
 import { fieldAccessFor, sessionFieldViewer } from '@/lib/crm-field-perms';
+import { listsForViewer } from '@/lib/crm-list-access';
+import { RecordSelectionProvider, SelectAllHead, SelectableRow } from '@/components/crm/RecordSelection';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,6 +63,9 @@ export default async function LeadsPage(props: {
   const sortParam = one(sp.sort) ?? '';
   const sort = (SORTS as readonly string[]).includes(sortParam) ? (sortParam as (typeof SORTS)[number]) : 'newest';
   const page = Number(one(sp.page) ?? '1') || 1;
+  // "Miembro de la lista": las listas estáticas de leads que la persona ve (otra id no filtra).
+  const staticLists = (await listsForViewer(sessionFieldViewer(user), scope, 'leads')).filter((l) => l.kind === 'static');
+  const listId = staticLists.some((l) => l.id === one(sp.list)) ? (one(sp.list) as string) : '';
 
   const db = getDb();
   const [owners, contactRows, companyRows] = await Promise.all([
@@ -72,11 +79,11 @@ export default async function LeadsPage(props: {
   ]);
   const ownerName = new Map(owners.map((o) => [o.value, o.label]));
   const query: Record<string, string> = Object.fromEntries(
-    Object.entries({ view: view === 'board' ? 'board' : '', q, stage: stageId, owner, status: status ?? '', sort: sort === 'newest' ? '' : sort }).filter(
+    Object.entries({ view: view === 'board' ? 'board' : '', q, stage: stageId, owner, list: listId, status: status ?? '', sort: sort === 'newest' ? '' : sort }).filter(
       ([, v]) => v,
     ),
   );
-  const hasFilters = !!(q || stageId || owner || status);
+  const hasFilters = !!(q || stageId || owner || status || listId);
   const contactName = (c: { first_name: string; last_name: string; email: string }) =>
     [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
 
@@ -104,7 +111,7 @@ export default async function LeadsPage(props: {
   // Leads en pantalla, en orden: la vista previa los recorre con ‹ › y j / k.
   let previewIds: string[] = [];
   if (view === 'board') {
-    const board = await listLeadsForBoard(user.id, { q: q || undefined, owner: owner || undefined, ownerScope: scope });
+    const board = await listLeadsForBoard(user.id, { q: q || undefined, owner: owner || undefined, listId: listId || undefined, ownerScope: scope });
     // Tarjetas del board (Ajustes › Ventas › Tarjetas del board): solo las propiedades personalizadas que la
     // tarjeta muestra y la persona ve viajan al navegador.
     const viewer = sessionFieldViewer(user);
@@ -156,6 +163,7 @@ export default async function LeadsPage(props: {
       stageId: stageId || undefined,
       owner: owner || undefined,
       status,
+      listId: listId || undefined,
       ownerScope: scope,
       sort,
       page,
@@ -173,11 +181,13 @@ export default async function LeadsPage(props: {
       ) : (
         <>
           <CrmLiveList list="leads" ids={rows.map((l) => l.id)} />
+          <RecordSelectionProvider entity="leads" rowIds={rows.map((l) => l.id)} lists={staticLists.map((l) => ({ id: l.id, name: l.name }))}>
           <div className="table-wrap table-stack">
             <table className="table crm-table" data-testid="leads-table">
               <caption className="sr-only">{t('leads.title')}</caption>
               <thead>
                 <tr>
+                  <SelectAllHead />
                   <th scope="col">{t('leads.columns.name')}</th>
                   <th scope="col">{t('leads.columns.stage')}</th>
                   <th scope="col" className="hide-sm">
@@ -199,7 +209,7 @@ export default async function LeadsPage(props: {
               </thead>
               <tbody>
                 {rows.map((l) => (
-                  <tr key={l.id}>
+                  <SelectableRow key={l.id} id={l.id} label={l.name} testId="lead-row">
                     <td>
                       <LeadNameLink id={l.id} name={l.name} />
                       {l.deal_name && <span className="muted cell-sub">{t('leads.columns.deal')}: {l.deal_name}</span>}
@@ -233,11 +243,12 @@ export default async function LeadsPage(props: {
                     <td className="muted hide-sm" data-label={t('leads.columns.owner')}>{ownerName.get(l.owner_id ?? user.id) ?? l.owner_name ?? '—'}</td>
                     <td className="num muted cell-date hide-sm" data-label={t('leads.columns.lastActivity')}>{l.last_activity_at ? <LocalDate value={l.last_activity_at} locale={locale} kind="date" /> : '—'}</td>
                     <td className="num muted cell-date" data-label={t('leads.columns.created')}><LocalDate value={l.created_at} locale={locale} kind="date" /></td>
-                  </tr>
+                  </SelectableRow>
                 ))}
               </tbody>
             </table>
           </div>
+          </RecordSelectionProvider>
           <CrmPager pathname="/app/crm/leads" query={query} page={Math.min(page, pages)} pages={pages} total={total} locale={locale} />
         </>
       );
@@ -285,8 +296,20 @@ export default async function LeadsPage(props: {
               value: owner,
               options: [{ value: '', label: t('leads.allOwners') }, ...owners],
             },
+            ...(staticLists.length
+              ? [
+                  {
+                    param: 'list',
+                    testId: 'leads-filter-list',
+                    label: t('leads.memberOfList'),
+                    value: listId,
+                    options: [{ value: '', label: t('leads.allLists') }, ...staticLists.map((l) => ({ value: l.id, label: l.name }))],
+                  },
+                ]
+              : []),
           ]}
         />
+        {canExportCrm(user) && <ExportViewButton entity="leads" />}
       </div>
       <LeadsPreviewProvider owners={owners} locale={locale} ids={previewIds}>
         {body}

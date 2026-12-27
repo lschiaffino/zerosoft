@@ -47,7 +47,7 @@ function TextSvg({ el, common }: { el: TextEl; common: { transform: string; opac
         fill={el.color}
         style={{ fontFamily: fontFamily(el.font), fontSize: el.size, fontWeight: el.weight, fontStyle: el.italic ? 'italic' : 'normal', whiteSpace: 'pre' }}
         letterSpacing={el.letterSpacing || undefined}
-        textDecoration={el.underline ? 'underline' : undefined}
+        textDecoration={[el.underline && 'underline', el.strike && 'line-through'].filter(Boolean).join(' ') || undefined}
       >
         {layout.lines.map((line, i) => (
           <tspan key={i} x={lineX(el.align, el.w, line.width)} y={baselineY(i, el.size, el.lineHeight)}>

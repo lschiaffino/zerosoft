@@ -66,6 +66,8 @@ for (const size of [
       await bubble.hover();
       await bubble.locator('.wa-chevron').click();
       await page.getByTestId('menu-pin').click();
+      // Cuánto dura (7 días por defecto, como WhatsApp): wa-pin-duration.spec.ts lo prueba entero.
+      await page.getByTestId('pin-confirm').click();
     } else {
       // En el teléfono el menú es el del toque largo (probado en otros specs): se fija por la API.
       const [m] = await sql('SELECT id FROM inbox_messages WHERE body = ?', [`la dirección ${tag}`]);

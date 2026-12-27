@@ -13,6 +13,7 @@ import { createActivity } from './crm';
 import { ownerScopeSql, type OwnerScope } from './crm-visibility';
 import {
   dbNow,
+  emailMarkdownToText,
   getEmailTemplate,
   mailSender,
   isUnsubscribed,
@@ -496,13 +497,13 @@ export async function unenrollContact(userId: string, sequenceId: string, contac
 }
 
 /**
- * Salida automática (respuesta, reunión, baja). Con 'replied' marca además
+ * Salida automática (respuesta, reunión, baja, rebote). Con 'replied' marca además
  * el último email de la secuencia como respondido (stats por paso).
  */
 export async function exitEnrollmentsForContacts(
   userId: string,
   contactIds: string[],
-  reason: 'replied' | 'meeting_booked' | 'unsubscribed',
+  reason: 'replied' | 'meeting_booked' | 'unsubscribed' | 'bounced',
   now = new Date(),
 ): Promise<number> {
   if (!contactIds.length) return 0;
@@ -663,18 +664,23 @@ export async function processEnrollment(
     const ctx = await loadTemplateContext(enr.user_id, { contactId: contact.id, senderId: enr.sender_id, access: await senderAccess(enr.user_id, enr.sender_id) });
     let subjectTpl = step.subject;
     let bodyTpl = step.body;
+    // El cuerpo sale de una plantilla con formato: se manda con ese formato (el texto propio del paso es plano).
+    let bodyMarkdown = false;
     if (step.template_id) {
       const tpl = await getEmailTemplate(enr.user_id, step.template_id);
       if (tpl) {
         subjectTpl = subjectTpl || tpl.subject;
-        bodyTpl = bodyTpl || tpl.body;
+        if (!bodyTpl) {
+          bodyTpl = tpl.body;
+          bodyMarkdown = tpl.body_format === 'md';
+        }
       }
     }
     if (step.type === 'task') {
       const task = await createActivity(enr.user_id, {
         type: 'task',
         subject: renderEmailTemplate(subjectTpl || seq.sequence.name, ctx).text.slice(0, 500),
-        body: renderEmailTemplate(bodyTpl, ctx).text.slice(0, 5000),
+        body: (bodyMarkdown ? emailMarkdownToText(renderEmailTemplate(bodyTpl, ctx, { markdown: true }).text) : renderEmailTemplate(bodyTpl, ctx).text).slice(0, 5000),
         dueAt: dbNow(now),
         contactId: contact.id,
         companyId: contact.company_id,
@@ -707,7 +713,8 @@ export async function processEnrollment(
       contactId: contact.id,
       to: contact.email,
       subject,
-      body: renderEmailTemplate(bodyTpl, ctx).text,
+      body: renderEmailTemplate(bodyTpl, ctx, { markdown: bodyMarkdown }).text,
+      ...(bodyMarkdown ? { bodyFormat: 'md' as const } : {}),
       threadId: reply ? state.thread_id : null,
       inReplyTo: reply ? state.last_message_id : null,
       requireGmail: true,

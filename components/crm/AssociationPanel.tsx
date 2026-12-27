@@ -14,8 +14,8 @@ export interface AssociationRecord {
   href?: string;
   /** Asociación primaria (se marca con texto, no con una pastilla). */
   primary?: boolean;
-  /** Label actual de la asociación ('' = sin label). */
-  label?: string;
+  /** Etiquetas de la asociación, en orden (la primera es la principal; [] = ninguna). */
+  labels?: string[];
 }
 
 export interface AssociationOption {
@@ -34,8 +34,8 @@ interface AssociationPanelProps {
   onRemove: (id: string) => ActionResult | Promise<ActionResult>;
   /** Si viene, las filas no primarias muestran "Make primary". */
   onSetPrimary?: (id: string) => ActionResult | Promise<ActionResult>;
-  /** Si viene junto con labelOptions, cada fila tiene un selector de label. */
-  onSetLabel?: (id: string, label: string) => ActionResult | Promise<ActionResult>;
+  /** Si viene junto con labelOptions, cada fila elige sus etiquetas (varias, como HubSpot). */
+  onSetLabel?: (id: string, labels: string[]) => ActionResult | Promise<ActionResult>;
   labelOptions?: Array<{ value: string; label: string }>;
   addLabel: string;
   removeLabel?: string;
@@ -138,19 +138,22 @@ export default function AssociationPanel({
   const available = options.filter((o) => !excluded.has(o.id));
   const canAdd = available.length > 0 || !!action || !!searchType;
 
-  async function wrap(action: () => ActionResult | Promise<ActionResult>, id: string) {
+  /** Corre la acción con la fila ocupada; true si salió bien. */
+  async function wrap(action: () => ActionResult | Promise<ActionResult>, id: string): Promise<boolean> {
     setError(null);
     setPending((prev) => new Set(prev).add(id));
     try {
       const res = await action();
       if (res && typeof res === 'object' && res.error) {
         setError(t.has(`errors.${res.error}`) ? t(`errors.${res.error}` as 'errors.generic') : t('errors.generic'));
-      } else {
-        router.refresh();
-        onChanged?.();
+        return false;
       }
+      router.refresh();
+      onChanged?.();
+      return true;
     } catch {
       setError(t('errors.generic'));
+      return false;
     } finally {
       setPending((prev) => {
         const next = new Set(prev);
@@ -200,23 +203,13 @@ export default function AssociationPanel({
                     </button>
                   ) : null}
                   {onSetLabel && labelOptions && (
-                    <select
-                      className="select assoc-label-select"
-                      value={r.label ?? ''}
+                    <AssocLabelsPicker
+                      name={r.name}
+                      value={r.labels ?? []}
+                      options={labelOptions}
                       disabled={busyNow}
-                      aria-label={`${t('assoc.label')} ${r.name}`}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        void wrap(() => onSetLabel(r.id, v), r.id);
-                      }}
-                    >
-                      <option value="">{t('assoc.noLabel')}</option>
-                      {labelOptions.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(next) => wrap(() => onSetLabel(r.id, next), r.id)}
+                    />
                   )}
                 </span>
               )}
@@ -482,5 +475,97 @@ function AssocPicker({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Etiquetas de una asociación, como en HubSpot: un botón con las elegidas y un
+ * panel con una casilla por etiqueta. Cada casilla guarda al tocarla (la
+ * primera elegida queda como principal). Esc o un clic afuera lo cierran.
+ */
+function AssocLabelsPicker({
+  name,
+  value,
+  options,
+  disabled,
+  onChange,
+}: {
+  name: string;
+  value: string[];
+  options: Array<{ value: string; label: string }>;
+  disabled?: boolean;
+  /** Guarda la lista entera; false si no se pudo. */
+  onChange: (next: string[]) => Promise<boolean>;
+}) {
+  const t = useTranslations('crm');
+  const [open, setOpen] = useState(false);
+  // Lo elegido hasta que la página trae lo guardado (así la casilla no parpadea mientras recarga).
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const valueKey = value.join('\n');
+  useEffect(() => setDraft(null), [valueKey]);
+  const btn = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const popId = useId();
+  const selected = draft ?? value;
+  const byValue = new Map(options.map((o) => [o.value, o.label]));
+  // Una etiqueta que ya no existe (o que no se puede leer) no se muestra.
+  const names = selected.map((v) => byValue.get(v)).filter((x): x is string => !!x);
+  const accessible = `${t('assoc.label')} ${name}`;
+
+  function close(reason?: string) {
+    setOpen(false);
+    if (reason === 'escape') btn.current?.focus();
+  }
+  useDismiss(open, (reason) => close(reason), [btn, pop]);
+
+  useEffect(() => {
+    if (open) pop.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+  }, [open]);
+
+  async function toggle(v: string, on: boolean) {
+    const next = on ? [...selected.filter((x) => x !== v), v] : selected.filter((x) => x !== v);
+    setDraft(next);
+    if (!(await onChange(next))) setDraft(null);
+  }
+
+  return (
+    <span className="assoc-labels">
+      <button
+        ref={btn}
+        type="button"
+        className="btn btn-ghost btn-sm assoc-labels-btn"
+        aria-label={accessible}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? popId : undefined}
+        disabled={disabled && !open}
+        onClick={() => (open ? close() : setOpen(true))}
+        data-testid="assoc-labels-btn"
+        data-labels={selected.join(' ')}
+      >
+        <span className="assoc-labels-text">{names.length ? names.join(', ') : t('assoc.noLabel')}</span>
+        <CrmIcon name="chevronDown" size={12} />
+      </button>
+      {open && (
+        <div ref={pop} id={popId} className="assoc-labels-pop" role="dialog" aria-label={accessible} data-testid="assoc-labels-pop">
+          <fieldset className="assoc-labels-set">
+            <legend className="sr-only">{accessible}</legend>
+            {options.map((o) => (
+              <label key={o.value} className="assoc-labels-option">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(o.value)}
+                  disabled={disabled}
+                  onChange={(e) => void toggle(o.value, e.target.checked)}
+                  data-testid="assoc-label-option"
+                  data-value={o.value}
+                />
+                <span>{o.label}</span>
+              </label>
+            ))}
+          </fieldset>
+        </div>
+      )}
+    </span>
   );
 }

@@ -245,9 +245,12 @@ export async function folderKindOf(ws: string, me: string, id: string): Promise<
 
 /** La carpeta y sus subcarpetas, con su tipo (null si quien pregunta no la ve). */
 export async function resolveFolderScope(ws: string, me: string, folderId: string): Promise<{ kind: FolderKind; ids: string[] } | null> {
-  const kind = await folderKindOf(ws, me, folderId);
+  if (!folderId) return null;
+  // El tipo de la carpeta y las carpetas de los dos tipos van juntos (abrir una carpeta es una lista más de la
+  // bandeja: en serie eran tres o cuatro idas a la base antes de leer los chats). Se usa la del tipo que resulte.
+  const [kind, personal, team] = await Promise.all([folderKindOf(ws, me, folderId), folderRows(ws, me), teamFolderRows(ws)]);
   if (!kind) return null;
-  const rows = await rowsOf(ws, me, kind);
+  const rows = kind === 'team' ? team : personal;
   if (!rows.some((r) => r.id === folderId)) return null;
   return { kind, ids: [folderId, ...descendantIds(asTree(rows), folderId)] };
 }

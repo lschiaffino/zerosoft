@@ -105,16 +105,20 @@ test('Lines: Sin carpeta arriba del árbol, filtra y sumar a una carpeta lo saca
   await send(a);
   await send(b);
   const folder = (await (await request.post('/api/groups/folders', { data: { name: `Folder ${tag}` } })).json()) as { id: string };
-  const found = (await (await request.get(`/api/groups/chats?q=${encodeURIComponent(a)}`)).json()) as { rows: Array<{ id: string }> };
-  await request.post('/api/groups/chats/bulk', { data: { ids: [found.rows[0].id], action: 'folder', folderId: folder.id } });
+  // La búsqueda también trae a B (mismas palabras); se elige el chat por su nombre, no el primero.
+  const found = (await (await request.get(`/api/groups/chats?q=${encodeURIComponent(a)}`)).json()) as { rows: Array<{ id: string; name: string }> };
+  const rowA = found.rows.find((r) => r.name === a);
+  expect(rowA, 'chat A en la búsqueda').toBeTruthy();
+  await request.post('/api/groups/chats/bulk', { data: { ids: [rowA!.id], action: 'folder', folderId: folder.id } });
 
   await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
   const side = page.locator('#side-branch').getByTestId('lines-folders');
   await expect(side.locator('.grf-ftree > li').first()).toHaveAttribute('data-testid', 'lines-nofolder', { timeout: 15_000 });
   await side.getByTestId('lines-nofolder').getByRole('link').click();
   await expect(page).toHaveURL(/folder=none/);
-  await expect(page.getByText(b).first()).toBeVisible();
-  await expect(page.getByText(a)).toHaveCount(0);
+  // Se mira la lista: el panel "Lo primero" del costado vacío muestra los chats que esperan sin importar la carpeta.
+  await expect(page.locator('.gr-row-item', { hasText: b })).toBeVisible();
+  await expect(page.locator('.gr-row-item', { hasText: a })).toHaveCount(0);
 
   // Menú de la fila, "Mover a carpeta": sale de la lista enseguida.
   await page.locator('.gr-row-item', { hasText: b }).click({ button: 'right' });

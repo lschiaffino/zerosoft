@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname, useRouter } from '@/i18n/navigation';
@@ -27,6 +27,7 @@ import { comingSoonHref, hrefAllowed, isComingSoon, PRODUCT_CONFIG, PRODUCT_KEYS
 import { RIVALS } from '@/components/site/catalog';
 import { IMPORT_SOURCES, importHubHref } from '@/lib/import-registry';
 import { focusReturnTarget, useLayer } from '@/lib/ui/layers';
+import { getCurrentTrackTeam, subscribeCurrentTrackTeam } from '@/lib/track-current-team';
 
 interface ResultItem {
   group: string;
@@ -174,6 +175,7 @@ function useGroupOrder() {
         'calls',
         'fleet',
         'crew',
+        'relay',
         'timeProjects',
         'links',
         'docs',
@@ -184,6 +186,7 @@ function useGroupOrder() {
         'designFolders',
         'tasks',
         'crmMeetings',
+        'crmCalls',
         'playbooks',
         'crmForms',
         'crmQuotes',
@@ -274,6 +277,8 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
   const inTrack = pathname.startsWith('/app/track');
   const inDocs = pathname.startsWith('/app/docs');
   const inCrm = pathname.startsWith('/app/crm');
+  // El team abierto en Track (su página o un issue suyo), solo si la persona lo ve (lib/track-current-team).
+  const trackTeam = useSyncExternalStore(subscribeCurrentTrackTeam, getCurrentTrackTeam, () => null);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [items, setItems] = useState<ResultItem[]>([]);
@@ -325,6 +330,8 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
       { group: 'track', label: tTrack('cmdk.newProject'), meta: '', href: '/app/track?newProject=1' },
       { group: 'track', label: tTrack('cmdk.myTasks'), meta: '', href: '/app/track/my-tasks' },
       { group: 'track', label: tTrack('cmdk.allIssues'), meta: '', href: '/app/track/issues' },
+      // Track › Search: issues por el texto de su descripción y sus comentarios (⌘K busca por título e ID).
+      { group: 'track', label: tPlanning('searchIssues'), meta: '', href: '/app/track/search', keywords: 'find,search,buscar,busca,description,comments' },
       { group: 'track', label: tTrack('cmdk.inbox'), meta: '', href: '/app/track/inbox' },
       // Planificación (como Linear): plans, initiatives, roadmap, cycles, insights y dashboards.
       // En un team, el project nuevo queda en ese team (como Linear).
@@ -350,6 +357,20 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
       { group: 'track', label: tTrack('cmdk.apiMcp'), meta: '', href: '/app/track/settings?tab=api' },
       { group: 'track', label: tTrack('cmdk.access'), meta: '', href: '/app/track/settings?tab=access' },
       { group: 'track', label: tTrack('cmdk.audit'), meta: '', href: '/app/track/settings?tab=audit' },
+      // "Borrados hace poco" del team abierto (como Linear): solo en Track y solo si la persona ve ese team.
+      ...(inTrack && trackTeam && pathname !== `${trackTeam.href}/deleted`
+        ? [
+            {
+              group: 'track',
+              label: tTrack('cmdk.recentlyDeleted', { team: trackTeam.name }),
+              meta: '',
+              href: `${trackTeam.href}/deleted`,
+              keywords: 'trash,bin,deleted,restore,papelera,borrados,restaurar,lixeira,excluídos',
+            },
+          ]
+        : []),
+      // La hoja de atajos (components/track/TrackShortcutsHelp) vive en el layout de Track: solo ahí.
+      ...(inTrack ? [{ group: 'track', label: tTrack('cmdk.shortcuts'), meta: '?', href: '/app/track', event: 'zs:track-shortcuts-help', keywords: 'keyboard shortcuts hotkeys keys help atajos teclado atalhos' }] : []),
     ];
     const rest: ResultItem[] = [
       { group, label: t('newContact'), meta: '', href: '/app/crm/contacts/new' },
@@ -358,6 +379,8 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
       { group, label: t('newTask'), meta: '', href: '/app/crm/tasks' },
       { group, label: t('startQueue'), meta: '', href: '/app/crm/tasks/queue' },
       { group, label: t('openMeetings'), meta: '', href: '/app/crm/meetings' },
+      { group, label: t('openCalls'), meta: '', href: '/app/crm/calls' },
+      { group, label: t('openWorkspace'), meta: '', href: '/app/crm/workspace' },
       { group, label: t('openForecast'), meta: '', href: '/app/crm/forecast' },
       { group, label: t('openApprovals'), meta: '', href: '/app/crm/approvals' },
       { group, label: t('openForms'), meta: '', href: '/app/crm/forms' },
@@ -394,7 +417,7 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
       { group, label: tVoice('dictation'), meta: '', href: '/app/voice/dictation' },
     ];
     return inTrack ? [...track, ...rest] : [...rest, ...track];
-  }, [t, tNotes, tBoard, tTrack, tPlanning, tVoice, inTrack, inCrm, inDocs, pathname]);
+  }, [t, tNotes, tBoard, tTrack, tPlanning, tVoice, inTrack, inCrm, inDocs, pathname, trackTeam]);
 
   // Las apps (y el inicio): "crm", "hubspot" o "vender" llevan a la app. Solo al buscar.
   const appItems = useMemo<ResultItem[]>(
@@ -853,6 +876,7 @@ export default function CommandSearch({ allowedApps = '*', staff = false }: { al
                     tabIndex={-1}
                     className={`cmdk-item${i === sel ? ' sel' : ''}`}
                     data-action={item.action?.id}
+                    data-event={item.event}
                     // Solo con el mouse en movimiento: una lista que cambia debajo del puntero quieto no cambia la elegida.
                     onMouseMove={() => (i === sel ? undefined : setSel(i))}
                     onClick={() => go(item)}

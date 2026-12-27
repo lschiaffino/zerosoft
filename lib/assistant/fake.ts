@@ -38,7 +38,7 @@ export function fakeAssistantStep(info: FakeCallInfo): FakeStep {
   if (DIG.test(asked)) return { tool: 'find_operations', input: { query: `folders ${info.toolResults.length}` } };
   // "Callado": el modelo termina sin texto después de una herramienta (el motor pide el cierre).
   if (done && /^(?:list|show) my inbox folders silently/i.test(asked)) return { text: '' };
-  const acts = chatActionsFlow(asked, done);
+  const acts = chatActionsFlow(asked, done, info.userTexts);
   if (acts) return acts;
   const chats = chatsFlow(asked, done, info.userTexts);
   if (chats) return chats;
@@ -322,13 +322,26 @@ function unwrap(v: unknown): unknown {
  */
 const CHAT_ACT = /^(lines|inbox) (note|schedule|assign|task|draft|label|close|archive|ticket) (.+?)(?::\s*(.+))?$/is;
 const FIND_CHAT = /^find (lines|inbox) chats? (.+)$/i;
+/** "search inbox <consulta>": inbox_search_messages (con permiso, como leer los chats). */
+const SEARCH_INBOX = /^search (?:my )?(?:inbox|mail|email|messages) (?:for )?(.+)$/i;
 
-function chatActionsFlow(asked: string, done: FakeCallInfo['toolResults'][number] | undefined): FakeStep | null {
+function chatActionsFlow(asked: string, done: FakeCallInfo['toolResults'][number] | undefined, said: string[] = []): FakeStep | null {
+  if (done?.tool === 'inbox_search_messages') {
+    const out = (done.output ?? {}) as { status?: string; chats?: unknown };
+    if (out.status === 'awaiting_permission') return { text: 'To search your messages I need your permission. Choose on the card.' };
+    const rows = (unwrap(out.chats) as Array<{ name: string; messages: Array<{ text: string; href: string }> }> | null) ?? [];
+    if (!rows.length) return { text: 'No message matches.' };
+    return { text: rows.map((c) => `- **${c.name}**: [${c.messages[0]?.text ?? ''}](${c.messages[0]?.href ?? ''})`).join('\n') };
+  }
   if (done?.tool === 'lines_find_chats' || done?.tool === 'inbox_find_chats') {
     const rows = ((unwrap((done.output as { chats?: unknown } | null)?.chats) as Array<{ name: string }> | null) ?? []).map((c) => c.name);
     return { text: rows.length ? `Found: ${rows.join(', ')}.` : 'No chat matches.' };
   }
   if (done) return null;
+  // "Permitido. Seguí." después de la tarjeta de permiso de una búsqueda: vuelve a buscar lo que se pidió antes.
+  const before = CONTINUE.test(asked) ? [...said].reverse().find((u) => !CONTINUE.test(u)) : undefined;
+  const search = SEARCH_INBOX.exec((before && SEARCH_INBOX.test(before.trim()) ? before : asked).trim());
+  if (search) return { tool: 'inbox_search_messages', input: { query: search[1].trim() } };
   const find = FIND_CHAT.exec(asked.trim());
   if (find) return { tool: find[1].toLowerCase() === 'lines' ? 'lines_find_chats' : 'inbox_find_chats', input: { query: find[2].trim() } };
   const m = CHAT_ACT.exec(asked.trim());

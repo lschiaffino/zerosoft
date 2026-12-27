@@ -24,7 +24,7 @@ import { BODY_TEXT_MAX, dbNow, emailVisibleSql, newTrackingToken, pixelUrl, thre
 import { parseAddressList } from './gmail';
 import { activityScopeSql, canSeeDeal, canSeeOwner, ownerScopeSql, scopeAnd, type OwnerScope } from './crm-visibility';
 import { emitEvent } from './events';
-import { getNeverLog, neverLogFilter } from './crm-email-never-log';
+import { getNeverLogFor, neverLogFilter } from './crm-email-never-log';
 
 export interface ExtensionActor {
   workspaceId: string;
@@ -220,7 +220,7 @@ export async function logExtensionEmail(actor: ExtensionActor, input: LogEmailIn
   const outbound = Boolean(mine) && from[0] === mine;
   const participants = neverLogFilter(
     { from: from[0], outbound, participants: [...new Set([...from, ...to, ...cc])].filter((e) => e !== mine) },
-    await getNeverLog(actor.workspaceId),
+    await getNeverLogFor(actor.workspaceId, actor.personId),
   );
   if (!participants) return { ok: false, error: 'never_log' };
   const contacts = await visibleContactsByEmail(actor, participants);
@@ -335,7 +335,7 @@ export async function trackExtensionEmail(actor: ExtensionActor, input: TrackEma
   const ccAll = parseAddressList(input.cc ?? '').filter((e) => e !== mine);
   if (!toAll.length && !ccAll.length) return { ok: false, error: 'missing_recipient' };
   // Lista "Nunca registrar": esos destinatarios no quedan asociados; si son todos, no se registra.
-  const allowed = neverLogFilter({ from: mine, outbound: true, participants: [...toAll, ...ccAll] }, await getNeverLog(actor.workspaceId));
+  const allowed = neverLogFilter({ from: mine, outbound: true, participants: [...toAll, ...ccAll] }, await getNeverLogFor(actor.workspaceId, actor.personId));
   if (!allowed) return { ok: false, error: 'never_log' };
   const to = toAll.filter((e) => allowed.includes(e));
   const cc = ccAll.filter((e) => allowed.includes(e));

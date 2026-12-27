@@ -1,7 +1,8 @@
 import { NextRequest } from 'next/server';
 import { crewActor } from '@/lib/crew/http';
-import { getTask, settleTask, taskForStream } from '@/lib/crew/core';
+import { agentOf, getTask, settleTask, taskForStream } from '@/lib/crew/core';
 import { runLogs } from '@/lib/crew/runner';
+import { workspaceModelKeys } from '@/lib/crew/keys';
 import { CrewError, isActive } from '@/lib/crew/types';
 import { SSE_HEADERS, sseFrame } from '@/lib/realtime';
 
@@ -74,7 +75,11 @@ export async function GET(req: NextRequest) {
           write(sseFrame('reset', {}));
           let buf = '';
           let last = Date.now();
-          for await (const chunk of runLogs({ branch: row.branch, prompt: row.prompt, sandboxName: row.sandbox_name, commandId: row.command_id }, abort.signal)) {
+          // Las claves propias del workspace también salen de la salida en vivo; el corredor de prueba dice con cuál corre.
+          const keys = await workspaceModelKeys(actor.ws).catch(() => ({}));
+          const keySource = row.key_source === 'workspace' || row.key_source === 'server' ? row.key_source : '';
+          const live = { branch: row.branch, prompt: row.follow_up || row.prompt, round: Number(row.round) || 0, setup: row.setup ?? '', keySource, keys, agent: agentOf(row.agent), model: row.model ?? '', sandboxName: row.sandbox_name, commandId: row.command_id } as const;
+          for await (const chunk of runLogs(live, abort.signal)) {
             buf += chunk.data;
             if (buf.length > 4000 || Date.now() - last > 250) {
               write(sseFrame('out', { text: buf }));

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser, realUserId } from '@/lib/session';
 import { getChatDisplay, getChatStyle, isChatStyle, setChatDisplay, setChatStyle } from '@/lib/chat-style';
-import { patchDisplay } from '@/lib/chat-display';
+import { defaultSignatureName, patchDisplay } from '@/lib/chat-display';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,8 +17,9 @@ export async function GET() {
 }
 
 /**
- * { style?: 'whatsapp' | 'zerosoft', display?: { textSize?, density?, linkPreviews?, mediaSize?, bubbleWidth?, wallpaper?, groupAvatars? } }.
- * `display` es un cambio parcial: lo que no viene queda como estaba y lo que no es válido se ignora.
+ * { style?: 'whatsapp' | 'zerosoft', display?: { textSize?, density?, linkPreviews?, mediaSize?, bubbleWidth?, wallpaper?, wallpaperColor?, undoSend?, signature?, signatureName?, groupAvatars? } }.
+ * `display` es un cambio parcial: lo que no viene queda como estaba y lo que no es válido se ignora. La firma
+ * prendida sin nombre toma el primer nombre de la cuenta (lo devuelve en `display`).
  */
 export async function PUT(req: Request) {
   const user = await getCurrentUser();
@@ -33,6 +34,14 @@ export async function PUT(req: Request) {
   }
   const id = realUserId(user);
   if (hasStyle && isChatStyle(body.style)) await setChatStyle(id, body.style);
-  const display = hasDisplay ? await setChatDisplay(id, patchDisplay(await getChatDisplay(id), body.display)) : await getChatDisplay(id);
+  let display = await getChatDisplay(id);
+  if (hasDisplay) {
+    const next = patchDisplay(display, body.display);
+    if (next.signature === 'on' && !next.signatureName) {
+      const me = user.actingUser ?? user;
+      next.signatureName = defaultSignatureName(me.name, me.email);
+    }
+    display = await setChatDisplay(id, next);
+  }
   return NextResponse.json({ style: await getChatStyle(id), display }, { headers: NO_STORE });
 }

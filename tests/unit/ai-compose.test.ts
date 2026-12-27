@@ -121,6 +121,7 @@ describe('"Ayudame a escribir": errores en palabras', () => {
   it('cada código de la API tiene su frase y lo desconocido cae en una genérica', () => {
     expect(composeErrorKey('ai_disabled')).toBe('off');
     expect(composeErrorKey('ai_not_configured')).toBe('notConfigured');
+    expect(composeErrorKey('ai_blocked')).toBe('blocked');
     expect(composeErrorKey('quota_exceeded')).toBe('quota');
     expect(composeErrorKey('rate_limited')).toBe('busy');
     expect(composeErrorKey('empty_result')).toBe('empty');
@@ -132,7 +133,7 @@ describe('"Ayudame a escribir": errores en palabras', () => {
   });
 
   it('las frases existen en los tres idiomas y ninguna muestra un código', () => {
-    const keys = ['off', 'notConfigured', 'quota', 'busy', 'empty', 'noMessages', 'offline', 'gone', 'failed'];
+    const keys = ['off', 'blocked', 'notConfigured', 'quota', 'busy', 'empty', 'noMessages', 'offline', 'gone', 'failed'];
     for (const [lang, d] of [['en', en], ['es', es], ['pt', pt]] as const) {
       const errors = d.aiCompose.errors as Record<string, string>;
       expect(Object.keys(errors).sort(), lang).toEqual([...keys].sort());

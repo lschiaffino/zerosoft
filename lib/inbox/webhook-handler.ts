@@ -51,7 +51,13 @@ export async function handleInboxWebhook(req: Request, id: string, secret: strin
   const history = event === 'messages.set';
   // CHATS_SET: los chats del historial entran a la lista aunque no tengan mensajes todavía.
   const chats = event === 'chats.set' ? await ingestHistoryChats(account, (body as { data?: unknown }).data) : 0;
-  const result = await ingestWhatsappEvents(account, provider.parseWebhook(body), { history });
+  const events = provider.parseWebhook(body);
+  const result = await ingestWhatsappEvents(account, events, { history });
+  // Una línea que recibe en tandas atrasadas (lib/wa-delivery-delay.ts): se anota solo si algo cambió.
+  if (!history) {
+    const { noteInboundBatch } = await import('../wa-delivery-delay');
+    await noteInboundBatch('inbox', account, events);
+  }
   // Llegó una tanda del historial: la importación desde el servidor corre cuando termine de llegar.
   if (history || event === 'chats.set') await scheduleWhatsappBackfill(account.id).catch(() => null);
   // Un mensaje que no se pudo guardar: 500 para que el servidor de WhatsApp lo reintente (lo ya guardado no se duplica).

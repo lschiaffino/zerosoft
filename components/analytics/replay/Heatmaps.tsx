@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import EmptyState from '@/components/ui/EmptyState';
-import { VIEWPORT_BUCKETS, type HeatPoint, type ViewportBucket } from '@/lib/analytics/heatmap-core';
+import { HEATMAP_KINDS, VIEWPORT_BUCKETS, type HeatmapKind, type HeatPoint, type ViewportBucket } from '@/lib/analytics/heatmap-core';
 import type { HeatmapPath, HeatmapResult } from '@/lib/analytics/heatmaps';
 import RangeSelect from '../RangeSelect';
 import { api, fmtNumber, fmtPercent } from '../client';
@@ -60,7 +60,7 @@ function draw(canvas: HTMLCanvasElement, points: HeatPoint[], maxCell: number, w
   ctx.putImageData(img, 0, 0);
 }
 
-/** Heatmap de una ruta: clics sobre la página real (si se deja enmarcar), elementos más clickeados y scroll. */
+/** Heatmap de una ruta: clics o rage clicks sobre la página real (si se deja enmarcar), elementos más clickeados y scroll. */
 export default function Heatmaps({ projectId, initialPaths }: { projectId: string; initialPaths: HeatmapPath[] }) {
   const t = useTranslations('analyticsReplay.heatmaps');
   const locale = useLocale();
@@ -68,6 +68,7 @@ export default function Heatmaps({ projectId, initialPaths }: { projectId: strin
   const [paths, setPaths] = useState(initialPaths);
   const [path, setPath] = useState(initialPaths[0]?.path ?? '');
   const [bucket, setBucket] = useState<ViewportBucket>('desktop');
+  const [kind, setKind] = useState<HeatmapKind>('clicks');
   const [result, setResult] = useState<HeatmapResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -103,7 +104,7 @@ export default function Heatmaps({ projectId, initialPaths }: { projectId: strin
     }
     const ctl = new AbortController();
     setLoading(true);
-    const sp = new URLSearchParams({ project: projectId, range, path, viewport: bucket });
+    const sp = new URLSearchParams({ project: projectId, range, path, viewport: bucket, kind });
     api<{ result: HeatmapResult }>(`/api/analytics/heatmaps?${sp}`, { signal: ctl.signal })
       .then((r) => {
         setResult(r.result);
@@ -116,7 +117,7 @@ export default function Heatmaps({ projectId, initialPaths }: { projectId: strin
         setLoading(false);
       });
     return () => ctl.abort();
-  }, [path, range, bucket, projectId]);
+  }, [path, range, bucket, kind, projectId]);
 
   const frameUrl = result?.frameUrl ?? null;
   useEffect(() => {
@@ -180,6 +181,16 @@ export default function Heatmaps({ projectId, initialPaths }: { projectId: strin
             ))}
           </select>
         </label>
+        <label className="an-replay-field">
+          <span className="an-small an-muted">{t('kind')}</span>
+          <select className="select an-range" value={kind} onChange={(e) => setKind(e.target.value as HeatmapKind)} data-testid="an-heat-kind">
+            {HEATMAP_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {t(`kinds.${k}`)}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="ui-check an-small">
           <input type="checkbox" checked={showPage} disabled={!frameUrl || frameRefused} onChange={(e) => setShowPage(e.target.checked)} /> {t('showPage')}
         </label>
@@ -191,7 +202,7 @@ export default function Heatmaps({ projectId, initialPaths }: { projectId: strin
       )}
       {result && (
         <p className="an-small an-muted" role="status" data-testid="an-heat-summary">
-          {t('summary', { clicks: fmtNumber(result.total, locale) })}
+          {result.kind === 'rage' ? `${t('rageSummary', { n: result.total })} ${t('rageHint')}` : t('summary', { clicks: fmtNumber(result.total, locale) })}
           {result.capped && ` ${t('capped')}`}
           {result.ignored > 0 && ` ${t('ignored', { n: result.ignored })}`}
           {frameUrl && (
@@ -235,7 +246,7 @@ export default function Heatmaps({ projectId, initialPaths }: { projectId: strin
                   data-testid="an-heat-frame"
                 />
               )}
-              <canvas ref={canvas} className="an-heat-canvas" role="img" aria-label={t('canvasLabel', { clicks: result.total })} data-testid="an-heat-canvas" />
+              <canvas ref={canvas} className="an-heat-canvas" role="img" aria-label={t(result.kind === 'rage' ? 'rageCanvasLabel' : 'canvasLabel', { clicks: result.total })} data-testid="an-heat-canvas" />
             </div>
           </div>
         </div>
@@ -244,10 +255,12 @@ export default function Heatmaps({ projectId, initialPaths }: { projectId: strin
         <div className="an-person-grid an-heat-grid">
           <section className="an-panel" aria-labelledby="an-heat-el-h">
             <h2 id="an-heat-el-h" className="an-h3">
-              {t('elements')}
+              {t(result.kind === 'rage' ? 'rageElements' : 'elements')}
             </h2>
             {result.elements.length === 0 ? (
-              <p className="an-muted an-small">{t('noClicks')}</p>
+              <p className="an-muted an-small" data-testid="an-heat-noclicks">
+                {t(result.kind === 'rage' ? 'noRage' : 'noClicks')}
+              </p>
             ) : (
               <div className="table-wrap table-stack">
                 <table className="table table-compact an-table" data-testid="an-heat-elements">
@@ -256,7 +269,7 @@ export default function Heatmaps({ projectId, initialPaths }: { projectId: strin
                       <th scope="col">{t('tag')}</th>
                       <th scope="col">{t('text')}</th>
                       <th scope="col">{t('href')}</th>
-                      <th scope="col">{t('count')}</th>
+                      <th scope="col">{t(result.kind === 'rage' ? 'rageCount' : 'count')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -269,7 +282,7 @@ export default function Heatmaps({ projectId, initialPaths }: { projectId: strin
                         <td className="an-muted" data-label={t('href')}>
                           <span className="an-replay-url">{el.href}</span>
                         </td>
-                        <td data-label={t('count')}>{fmtNumber(el.count, locale)}</td>
+                        <td data-label={t(result.kind === 'rage' ? 'rageCount' : 'count')}>{fmtNumber(el.count, locale)}</td>
                       </tr>
                     ))}
                   </tbody>

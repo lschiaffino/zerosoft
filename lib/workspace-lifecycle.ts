@@ -51,11 +51,13 @@ const STEPS: Step[] = [
     },
   },
   {
-    // Crew: las tareas son de la persona (con su token de GitHub): se van con ella y sus VMs se detienen.
+    // Crew: las tareas y los workspaces son de la persona (con su token de GitHub): se van con ella y sus VMs también.
     name: 'crew',
     run: async (e) => {
       const { removePersonTasks } = await import('./crew/core');
       await removePersonTasks(e.ownerId, e.userId);
+      const { removePersonWorkspaces } = await import('./crew/workspaces');
+      await removePersonWorkspaces(e.ownerId, e.userId);
     },
   },
   {
@@ -170,6 +172,9 @@ const STEPS: Step[] = [
         ['DELETE FROM chat_widget_access WHERE user_id = ? AND widget_id IN (SELECT id FROM chat_widgets WHERE user_id = ? OR team_id IN (SELECT id FROM teams WHERE owner_id = ?))', [e.userId, e.ownerId, e.ownerId]],
         ['DELETE FROM groups_label_access WHERE user_id = ? AND person_id = ?', [e.ownerId, e.userId]],
         ['DELETE FROM crm_sales_team_members WHERE user_id = ? AND person_id = ?', [e.ownerId, e.userId]],
+        ['DELETE FROM crm_sales_team_primary WHERE user_id = ? AND person_id = ?', [e.ownerId, e.userId]],
+        // Su excepción de acceso del CRM (lib/crm-member-access.ts): si vuelve, vuelve con la de todos.
+        ['DELETE FROM crm_member_access WHERE user_id = ? AND person_id = ?', [e.ownerId, e.userId]],
         ['DELETE FROM rec_space_members WHERE user_id = ? AND space_id IN (SELECT id FROM rec_spaces WHERE workspace_id = ?)', [e.userId, e.ownerId]],
         ['DELETE FROM hiring_job_members WHERE user_id = ? AND job_id IN (SELECT id FROM hiring_jobs WHERE workspace_id = ?)', [e.userId, e.ownerId]],
       ];

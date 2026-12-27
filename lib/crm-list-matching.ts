@@ -12,7 +12,7 @@
 import { CONTACT_PROP_SORTS } from './crm-contact-props';
 import { fieldAccessFor, scoreSqlRules, sessionFieldViewer } from './crm-field-perms';
 import { filterTypeFor } from './crm-custom-fields';
-import { listFilterModel } from './crm-filter-http';
+import { assocCustomTypesIfNamed, listFilterModel } from './crm-filter-http';
 import { sessionScope } from './crm-visibility';
 import { listViewContext, sessionViewViewer } from './crm-views';
 import { SAVED_VIEW_PARAM, resolveViewState, type ViewQuery } from './crm-views-shared';
@@ -95,7 +95,8 @@ export async function resolveMatching(user: MatchingUser, entity: MatchingEntity
 
   // El mismo filtro que aplica la página (lib/crm-filter-http.ts listFilterModel): lo que la página
   // descarta (una propiedad borrada o un campo oculto para quien pide) acá tampoco filtra ni da error.
-  const filterEnv = { viewerId: user.actingUser?.id ?? user.id, timeZone, strictCustom: true as const };
+  const assocCustomTypes = await assocCustomTypesIfNamed(viewer, entity, state.filters);
+  const filterEnv = { viewerId: user.actingUser?.id ?? user.id, timeZone, strictCustom: true as const, ...(assocCustomTypes ? { assocCustomTypes } : {}) };
   const advModel = listFilterModel(state.filters, entity, { customTypes, env: filterEnv });
   const common = {
     q: str(state.q?.trim()),

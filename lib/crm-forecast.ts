@@ -182,7 +182,8 @@ export async function getForecast(
   const teams = await listSalesTeams(workspaceId, db);
   let people = opts.people.filter((p) => scopeHasOwner(opts.scope, p.id));
   const team = opts.teamId ? teams.find((t) => t.id === opts.teamId) : null;
-  if (team) people = people.filter((p) => team.members.includes(p.id));
+  // Solo quien lo tiene de equipo principal: un equipo extra da acceso pero no cuenta en el reporte (como HubSpot).
+  if (team) people = people.filter((p) => team.primaryMembers.includes(p.id));
   const ids = people.map((p) => p.id);
 
   const startDay = range.start.slice(0, 10);

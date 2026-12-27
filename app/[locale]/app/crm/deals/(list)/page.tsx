@@ -12,6 +12,7 @@ import {
   ACTIVITY_DATE_SORTS,
   listDeals,
   listDealsForBoard,
+  listIndustries,
   listPipelinesWithStages,
   type BoardStage,
   parseCustom,
@@ -24,10 +25,11 @@ import DealsTable, { type DealRow } from '@/components/crm/DealsTable';
 import { TableColumnsProvider } from '@/components/crm/EditColumns';
 import { browserColumnsFor } from '@/lib/crm-columns-cookie';
 import AdvancedFilters, { AdvancedFilterChips } from '@/components/crm/AdvancedFilters';
-import { dealFilterFields, filterFieldShapes } from '@/components/crm/advancedFilterFields';
+import { associatedFilterSets, dealFilterFields, filterFieldShapes, objectAssocFilterFields, objectAssocSources } from '@/components/crm/advancedFilterFields';
 import { countFilterRules, serializeFilterModel } from '@/lib/crm-filter-model';
 import { listFilterModel } from '@/lib/crm-filter-http';
 import { getUserTimeZone } from '@/lib/user-tz';
+import { listsForViewer } from '@/lib/crm-list-access';
 import PipelineMenu from '@/components/crm/PipelineMenu';
 
 import CrmQuickCreate from '@/components/crm/CrmQuickCreate';
@@ -52,6 +54,8 @@ import { redactStagesFor } from '@/lib/crm-stage-move';
 import { createStageIdsFor } from '@/lib/crm-pipeline-rules';
 import { resolveCardLayout } from '@/lib/crm-layouts';
 import { crmTranslations } from '@/lib/crm-property-labels';
+import { assocFilterLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
+import { assocFilterContext } from '@/lib/crm-assoc-filter-context';
 
 export const dynamic = 'force-dynamic';
 
@@ -194,7 +198,10 @@ export default async function DealsPage(props: DealsPageProps) {
   const customTypes = customFilterTypes(customFieldDefs);
 
   // Propiedades del panel de filtros avanzados: propiedades del deal + las propias.
+  // Listas estáticas de deals que la persona ve: "Agregar a lista" y el filtro "Miembro de la lista".
+  const staticLists = (await listsForViewer(sessionFieldViewer(user), scope, 'deals')).filter((l) => l.kind === 'static');
   const filterFields = dealFilterFields({
+    staticLists: staticLists.map((l) => ({ value: l.id, label: l.name })),
     t: (k) => t(k),
     owners,
     tags: allTags.map((x) => ({ value: x.id, label: x.name })),
@@ -206,6 +213,25 @@ export default async function DealsPage(props: DealsPageProps) {
     forecastCategories: FORECAST_CATEGORIES.map((c) => ({ value: c as string, label: t(`forecast.category.${c}`) })),
     dealTypes: crmOpts.all('dealType'),
   });
+  // Filtrar por la empresa, los contactos y el lead asociados (industrias de las empresas que ve quien mira).
+  const assocCtx = await assocFilterContext(sessionFieldViewer(user), user.id, 'deals');
+  filterFields.push(
+    ...associatedFilterSets((k) => t(k), ['company', 'contact', 'lead', 'ticket'], {
+      owners,
+      lifecycles: crmOpts.all('lifecycle'),
+      leadStatuses: crmOpts.all('leadStatus'),
+      sources,
+      priorities,
+      industries: (await listIndustries(user.id, scope)).map((ind) => ({ value: ind, label: ind })),
+      pipelines: [],
+      labels: assocFilterLabelOptions('deals', await listAssociationLabels(user.id), (k) => t(`enums.contactCompanyLabel.${k}`)),
+      customDefs: assocCtx.customDefs,
+      leadStages: assocCtx.leadStages,
+      ticketPipelines: assocCtx.ticketPipelines,
+    }),
+  );
+  // Los registros de los objetos propios asociados (un grupo por objeto).
+  filterFields.push(...objectAssocFilterFields((k) => t(k), objectAssocSources(assocCtx.objects, (k, v) => t(k, v)), owners));
 
   // ---------- Vista activa (pestaña): la usan la tabla y el board ----------
   // Sus filtros, orden y columnas sirven de default y los params explícitos ganan. Lo que toca
@@ -240,7 +266,7 @@ export default async function DealsPage(props: DealsPageProps) {
   // El mismo filtro que aplican "Seleccionar todos" y "Exportar la vista" (lib/crm-filter-http.ts).
   const filterModel = listFilterModel(rawFilters, 'deals', {
     customTypes,
-    env: { viewerId: realUserId(user), timeZone: await getUserTimeZone(), strictCustom: true },
+    env: { viewerId: realUserId(user), timeZone: await getUserTimeZone(), strictCustom: true, assocCustomTypes: assocCtx.customTypes },
     shapes: filterFieldShapes(filterFields),
   });
   const advancedCount = countFilterRules(filterModel);
@@ -269,7 +295,7 @@ export default async function DealsPage(props: DealsPageProps) {
       ? Object.fromEntries(Object.entries(custom).filter(([k]) => customFieldDefs.some((d) => d.name === k)))
       : undefined,
     filters: advancedCount ? filterModel : undefined,
-    filterEnv: { viewerId: realUserId(user), timeZone: await getUserTimeZone(), strictCustom: true },
+    filterEnv: { viewerId: realUserId(user), timeZone: await getUserTimeZone(), strictCustom: true, assocCustomTypes: assocCtx.customTypes },
     customTypes,
   };
 
@@ -546,6 +572,7 @@ export default async function DealsPage(props: DealsPageProps) {
               owners={owners}
               canDelete={isWorkspaceAdmin(user)}
               canExport={canExportCrm(user)}
+              lists={staticLists.map((l) => ({ id: l.id, name: l.name }))}
               total={total}
             />
             <CrmPager pathname="/app/crm/deals" query={query} page={currentPage} pages={pages} total={total} locale={locale} />

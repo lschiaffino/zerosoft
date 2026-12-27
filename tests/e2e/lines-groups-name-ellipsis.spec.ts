@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { ownWorkspace } from './helpers/own-workspace';
+import { switchLook } from './helpers/look';
 
 /**
  * Lines › Grupos: un nombre de grupo largo termina en "…" dentro de su columna fija, en vez de cortarse seco contra
@@ -31,7 +32,7 @@ test('Lines › Grupos: un nombre largo termina en "…" dentro de su columna, e
   await page.setViewportSize({ width: 1280, height: 800 });
   const problems: string[] = [];
   for (const look of LOOKS) {
-    expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+    await switchLook(page, look);
     for (const theme of ['light', 'dark'] as const) {
       await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL }]);
       await page.goto('/en/app/lines/list', { waitUntil: 'networkidle' });

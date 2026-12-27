@@ -68,7 +68,7 @@ function useScheduled(query: string) {
 
 /**
  * La lista de programados con sus acciones: enviar ahora, cambiar la hora,
- * editar el texto y cancelar. `showChat` suma el chat de cada uno (la vista
+ * editar el texto, cancelar y "cancelar si responde". `showChat` suma el chat de cada uno (la vista
  * de todos los chats).
  */
 function ScheduledList({
@@ -92,6 +92,8 @@ function ScheduledList({
   const [retime, setRetime] = useState<ScheduledMessageDto | null>(null);
   const [edit, setEdit] = useState<{ item: ScheduledMessageDto; body: string; error: string } | null>(null);
   const [cancel, setCancel] = useState<ScheduledMessageDto | null>(null);
+  /** "Cancelar si responde" tildado o destildado recién: se ve en el acto, sin esperar a que vuelva la lista. */
+  const [stopNow, setStopNow] = useState<Record<string, boolean>>({});
   const voiceLabels = useMemo(() => ({ tag: (time: string) => t('voiceTag', { time }), play: t('voicePlay'), pause: t('voiceStop'), failed: t('voicePlayFailed') }), [t]);
   const isVoice = (s: ScheduledMessageDto) => s.media?.kind === 'voice';
 
@@ -153,6 +155,31 @@ function ScheduledList({
                 <button type="button" className="btn btn-ghost btn-sm" disabled={off} onClick={() => setCancel(s)}>
                   {t('cancelItem')}
                 </button>
+                {/* Como las secuencias de Front: si el chat escribe antes de la hora, no sale. */}
+                <label className="gr-check-label gr-later-stop" title={t('stopOnReplyHint')}>
+                  <input
+                    type="checkbox"
+                    className="ui-check"
+                    data-testid="lines-scheduled-stop-on-reply"
+                    checked={stopNow[s.id] ?? s.stopOnReply}
+                    disabled={off}
+                    onChange={(e) => {
+                      const on = e.target.checked;
+                      setStopNow((m) => ({ ...m, [s.id]: on }));
+                      void patch(s.id, { stopOnReply: on }, on ? t('stopOnReplyOn') : t('stopOnReplyOff')).then((error) => {
+                        // No se guardó: vuelve a lo que dice el servidor.
+                        if (!error) return;
+                        setStopNow((m) => {
+                          const next = { ...m };
+                          delete next[s.id];
+                          return next;
+                        });
+                        onToast(errText(error), true);
+                      });
+                    }}
+                  />
+                  {t('stopOnReply')}
+                </label>
               </div>
             </li>
           );

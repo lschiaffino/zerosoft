@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page, type Response } from '@playwright/test';
 import { ownWorkspace } from './helpers/own-workspace';
 import { setTheme } from './responsive-audit';
+import { switchLook } from './helpers/look';
 
 /**
  * Estado de la tarea como en HubSpot (No empezada, En curso, Esperando,
@@ -167,7 +168,7 @@ test('el selector de estado se lee en los cinco aspectos, claro y oscuro', async
   try {
     for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
       for (const theme of ['light', 'dark'] as const) {
-        expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+        await switchLook(page, look, request);
         await setTheme(context, baseURL, theme);
         await page.goto('/en/app/crm/tasks', { waitUntil: 'networkidle' });
         await expect(page.locator('html')).toHaveAttribute('data-look', look);

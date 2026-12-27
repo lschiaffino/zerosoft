@@ -825,6 +825,13 @@ section.ui-section { padding-top: 0; padding-bottom: 0; }
 }
 @keyframes folder-rail-tip-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .folder-rail-tip { animation: none; } }
+/* Ayuda corta al pasar el mouse o con foco (components/ui/useHoverTip.tsx): el mismo aspecto que el de FolderRail, con varias líneas. */
+.ui-tip {
+  position: fixed; z-index: var(--z-menu, 1000); padding: 6px 8px; font-size: 0.75rem; font-weight: 500; line-height: 1.4; white-space: normal; overflow-wrap: anywhere;
+  color: var(--bg); background: var(--ink); border-radius: 4px; pointer-events: none; animation: folder-rail-tip-in 0.1s ease-out;
+}
+.ui-tip[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .ui-tip { animation: none; } }
 
 /* HubSpot: ayuda para conseguir la clave y resumen de la clave conectada
    (components/hubspot/HubspotKeyHelp.tsx). Lo usan Lines › Integraciones y el

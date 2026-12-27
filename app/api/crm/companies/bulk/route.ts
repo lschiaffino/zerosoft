@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { sessionViewer, writableIds } from '@/lib/crm-record-access';
 import { fieldAccessFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { z } from 'zod';
 import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
@@ -10,6 +11,7 @@ import { bulkSetProperty } from '@/lib/crm-bulk';
 import { lifecycleAllowedIds } from '@/lib/crm-object-rules';
 import { BULK_TASKS_CAP, bulkCreateTasks, bulkTargetFields, bulkTargetIds, bulkTaskFields } from '@/lib/crm-bulk-target';
 import { getUserTimeZone } from '@/lib/user-tz';
+import { logBulkEdit, logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -61,20 +63,27 @@ export async function POST(req: NextRequest) {
       if (restricted.has(field.slice(7))) return crmError(403, 'field_readonly');
     }
     // Las reglas del lifecycle las cumplen las personas sin rol de admin (los que no pueden cambiar cuentan como bloqueados).
-    const res = await bulkSetProperty(user.id, 'company', ids, field, value, user.actingUser?.email ?? user.email, null, { pipelineRules: !isWorkspaceAdmin(user) });
+    // Solo los que la persona puede editar (CRM › Ajustes › Acceso); el resto se cuenta como sin permiso.
+    const editIds = await writableIds(sessionViewer(user), 'edit', 'crm_companies', ids);
+    const res = await bulkSetProperty(user.id, 'company', editIds, field, value, user.actingUser?.email ?? user.email, null, { pipelineRules: !isWorkspaceAdmin(user) });
     if (!res.ok) return crmError(400, res.code);
-    return NextResponse.json({ count: res.count, failed: res.failed, blocked: res.blocked });
+    await logBulkEdit(user, 'companies', field, res.count, req.headers);
+    return NextResponse.json({ count: res.count, failed: res.failed, blocked: res.blocked, noAccess: ids.length - editIds.length });
   }
   if (action === 'set_lifecycle') {
     if (typeof value !== 'string' || !value) return crmError(400, 'invalid_input');
     // Una opción activa del workspace (lib/crm-property-options.ts): si no, 400 invalid_option.
     // Reglas del lifecycle (personas sin rol de admin): los que no pueden pasar a ese valor quedan como estaban.
-    const allowed = isWorkspaceAdmin(user) ? ids : await lifecycleAllowedIds(user.id, 'company', ids, value);
+    const editIds = await writableIds(sessionViewer(user), 'edit', 'crm_companies', ids);
+    const allowed = isWorkspaceAdmin(user) ? editIds : await lifecycleAllowedIds(user.id, 'company', editIds, value);
     const count = await catchRef(bulkUpdateCompanies(user.id, allowed, { lifecycleStage: value }));
     if (count instanceof CrmRefError) return crmError(400, count.code);
-    return NextResponse.json({ count, blocked: ids.length - allowed.length });
+    await logBulkEdit(user, 'companies', 'lifecycleStage', count, req.headers);
+    return NextResponse.json({ count, blocked: editIds.length - allowed.length, noAccess: ids.length - editIds.length });
   }
   // Borrar en masa es solo para admins.
   if (!isWorkspaceAdmin(user)) return forbidden();
-  return NextResponse.json({ count: await bulkDeleteCompanies(user.id, ids, user.actingUser?.email ?? user.email) });
+  const deleted = await bulkDeleteCompanies(user.id, ids, user.actingUser?.email ?? user.email);
+  await logCrmAudit(user, 'delete.bulk', { entity: 'companies', count: deleted, headers: req.headers });
+  return NextResponse.json({ count: deleted });
 }

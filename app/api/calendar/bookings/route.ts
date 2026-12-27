@@ -96,7 +96,8 @@ export async function POST(req: NextRequest) {
     const guestTz = timezone ?? 'UTC';
     // Token opaco de "reservar con esta persona"; inválido o fuera del pool: el reparto de siempre.
     const hostId = parseHostToken(parsed.data.hostId);
-    const matching = await findOfferedSlot(eventTypeId, startDate, guestTz, { hostId });
+    const durationMin = parsed.data.durationMin;
+    const matching = await findOfferedSlot(eventTypeId, startDate, guestTz, { hostId, durationMin });
     if (!matching) return crmError(409, 'slot_unavailable');
 
     const paid = eventType.price_cents > 0;
@@ -115,6 +116,7 @@ export async function POST(req: NextRequest) {
         locale: parsed.data.locale,
         utm: sanitizeUtm(parsed.data.utm),
         routingSubmissionId: parsed.data.routingSubmissionId,
+        durationMin,
       },
       paid
         ? {

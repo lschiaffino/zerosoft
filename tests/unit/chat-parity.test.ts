@@ -34,6 +34,7 @@ import {
   listChatAgents,
   listChatConversations,
   countChatConversations,
+  updateChatConversation,
 } from '@/lib/chat-data';
 import {
   ChatCollabError,
@@ -71,7 +72,7 @@ import { parseReportRange } from '@/lib/chat-inbox';
 import { exportConversations, exportToCsv } from '@/lib/chat-export';
 import { runCopilot, visitorLanguage } from '@/lib/chat-copilot';
 import { AiError } from '@/lib/ai';
-import { createIssueFromConversation, linkConversationToIssue, linkedIssues } from '@/lib/chat-track';
+import { createIssueFromConversation, linkConversationToIssue, linkedConversationIds, linkedIssues, replyToLinkedConversations } from '@/lib/chat-track';
 import { createProject } from '@/lib/track-data';
 import { searchApps } from '@/lib/app-search';
 import { POST as visitorPost } from '@/app/api/chat/messages/route';
@@ -601,6 +602,37 @@ describe('Chat → Track y ⌘K', () => {
     expect(found.some((i) => i.group === 'chatPeople')).toBe(true);
     const foreign = await searchApps({ id: stranger.owner.id, team: null, role: 'owner' }, 'track1@visitor');
     expect(foreign.some((i) => i.group === 'chatConversations')).toBe(false);
+  });
+
+  it('responder a todos desde el issue: una respuesta del equipo por conversación, reabre las resueltas y saltea las ajenas', async () => {
+    const { owner, conversation } = await setup('track2');
+    const project = await createProject(owner.id, null, { name: 'Web', color: '#5e6ad2' });
+    const linked = await createIssueFromConversation({ conversation, projectId: project.id, title: 'Exportar a PDF', teamId: null, ownerId: owner.id, personId: owner.id });
+    const second = await createChatConversation(conversation.widget_id, conversation.visitor_id);
+    await linkConversationToIssue({ conversation: second, identifier: linked.identifier, teamId: null, ownerId: owner.id, personId: owner.id });
+    await updateChatConversation(second.id, { status: 'resolved' });
+    // Un pedido con origen Chat de otro workspace (link a mano) no se puede responder desde acá.
+    const stranger = await setup('track2b');
+    await getDb()
+      .prepare("INSERT INTO track_customer_requests (id, workspace_id, issue_id, customer_name, customer_email, important, body, source, source_url, created_at, updated_at) VALUES (?, ?, ?, 'X', '', 0, '', 'chat', ?, ?, ?)")
+      .run(crypto.randomUUID(), owner.id, linked.issueId, `/app/chat/inbox/${stranger.conversation.id}`, now(), now());
+
+    expect(await linkedConversationIds(linked.issueId)).toEqual([conversation.id, second.id, stranger.conversation.id]);
+    const user = { id: owner.id, team: null, role: 'owner' as const };
+    await expect(replyToLinkedConversations({ issueId: linked.issueId, user, personId: owner.id, body: '   ' })).rejects.toThrow('invalid_input');
+    const res = await replyToLinkedConversations({ issueId: linked.issueId, user, personId: owner.id, body: 'Ya está listo' });
+    expect(res).toEqual({ sent: 2, skipped: 1 });
+    for (const id of [conversation.id, second.id]) {
+      const replies = (await getDb().prepare("SELECT body, user_id, is_note FROM chat_messages WHERE conversation_id = ? AND sender_type = 'user'").all(id)) as Array<{ body: string; user_id: string; is_note: number }>;
+      expect(replies).toEqual([{ body: 'Ya está listo', user_id: owner.id, is_note: 0 }]);
+    }
+    expect((await getChatConversation(second.id))?.status).toBe('open');
+    expect(((await getDb().prepare("SELECT COUNT(*) AS c FROM chat_messages WHERE conversation_id = ? AND sender_type = 'user'").get(stranger.conversation.id)) as { c: number }).c).toBe(0);
+
+    // Un issue sin conversaciones de Chat vinculadas.
+    const other = await createIssueFromConversation({ conversation: stranger.conversation, projectId: (await createProject(stranger.owner.id, null, { name: 'B', color: '#5e6ad2' })).id, title: 'Otro', teamId: null, ownerId: stranger.owner.id, personId: stranger.owner.id });
+    await getDb().prepare('DELETE FROM track_customer_requests WHERE issue_id = ?').run(other.issueId);
+    await expect(replyToLinkedConversations({ issueId: other.issueId, user, personId: owner.id, body: 'Hola' })).rejects.toThrow('no_conversations');
   });
 });
 

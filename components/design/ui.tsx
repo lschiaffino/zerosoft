@@ -243,6 +243,7 @@ export const G = {
   bold: 'M7 4h6a4 4 0 0 1 0 8H7z M7 12h7a4 4 0 0 1 0 8H7z',
   italic: 'M10 4h8 M6 20h8 M15 4L9 20',
   underline: 'M7 4v7a5 5 0 0 0 10 0V4 M5 20h14',
+  strike: 'M4 12h16 M16 6.5C15 5 13.7 4.5 12 4.5c-2.5 0-4 1.2-4 3 0 1.5 1 2.4 4 3 M8.5 17.5c1 1.3 2.2 2 3.9 2 2.6 0 4.1-1.2 4.1-3.2',
   caps: 'M4 18L8 6l4 12 M5.5 14h5 M14 18l3-9 3 9 M15 15h4',
   alignLeft: 'M4 6h16 M4 10h10 M4 14h16 M4 18h10',
   alignCenter: 'M4 6h16 M7 10h10 M4 14h16 M7 18h10',

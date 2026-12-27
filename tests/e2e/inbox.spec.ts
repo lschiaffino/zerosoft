@@ -584,8 +584,9 @@ test('buscar en el texto de los mensajes: resaltado, filtros, ir al mensaje y Cm
   await expect(hit).toBeVisible();
   await expect(hit.locator('mark').first()).toHaveText(/presupuesto/i);
   await hit.click();
-  const target = page.locator('.ib-msg-hit');
-  await expect(target).toBeVisible();
+  // El mensaje del link queda marcado (data-focus-target); el resaltado .ib-msg-hit dura 3 s y no sirve para esperar.
+  const target = page.locator('[data-focus-target="true"]');
+  await expect(target).toBeInViewport();
   await expect(target).toContainText(`El presupuesto de la cocina ${tag}`);
 
   // Filtros: has:link trae solo el del link; from:me no trae nada.
@@ -606,7 +607,7 @@ test('buscar en el texto de los mensajes: resaltado, filtros, ir al mensaje y Cm
   await expect(option.first()).toBeVisible();
   await option.first().click();
   await expect(page).toHaveURL(/m=ibm_/);
-  await expect(page.locator('.ib-msg-hit')).toContainText(`presupuesto de la cocina ${tag}`);
+  await expect(page.locator('[data-focus-target="true"]')).toContainText(`presupuesto de la cocina ${tag}`);
   expect(errors, errors.join('\n')).toEqual([]);
 });
 

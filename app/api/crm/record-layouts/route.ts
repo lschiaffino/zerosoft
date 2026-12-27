@@ -9,6 +9,7 @@ import {
   CUSTOM_CARD_TYPES,
   MAX_CARD_NAME,
   MAX_CARD_PROPERTIES,
+  MAX_CARD_URL,
   MAX_CUSTOM_CARDS,
   isObjectRecordEntity,
   isRecordLayoutEntity,
@@ -41,7 +42,7 @@ const layout = z.object({
     .optional(),
   hidden: z.array(key).max(60),
   about: z.array(key).max(MAX_ABOUT_PROPERTIES + 10),
-  // Tarjetas armadas (de propiedades o de un reporte propio); lib/crm-record-layout-shared.ts las limpia.
+  // Tarjetas armadas (de propiedades, de un reporte propio o de una app); lib/crm-record-layout-shared.ts las limpia.
   customCards: z
     .array(
       z.object({
@@ -50,6 +51,8 @@ const layout = z.object({
         type: z.enum(CUSTOM_CARD_TYPES),
         properties: z.array(key).max(MAX_CARD_PROPERTIES * 2).optional(),
         reportId: z.string().max(64).nullable().optional(),
+        // Tarjeta de app: la URL que sirve su contenido (lib/crm-app-cards.ts).
+        url: z.string().max(MAX_CARD_URL * 2).nullable().optional(),
       }),
     )
     .max(MAX_CUSTOM_CARDS)

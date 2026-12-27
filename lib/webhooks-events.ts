@@ -68,6 +68,10 @@ export const WEBHOOK_EVENTS = [
   'voice.meeting.completed',
   'voice.notes.ready',
   'call.ready',
+  'shop.order.created',
+  'shop.order.paid',
+  'shop.order.fulfilled',
+  'shop.inventory.low',
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 

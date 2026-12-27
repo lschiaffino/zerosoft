@@ -2,9 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 
 /**
- * Lines: "Borrar para mí" en el menú de un mensaje, como WhatsApp Web e Inbox. El mensaje sale del hilo enseguida,
- * sigue sin verse al recargar y en la búsqueda del chat, y el resto del chat queda igual. En el menú va antes que
- * "Borrar para todos" (components/groups/wa/message-menu-order.ts). 1280 y 390, sin scroll lateral.
+ * Lines: "Borrar" en el menú de un mensaje, como WhatsApp Web e Inbox: un solo ítem que abre el diálogo de borrar
+ * (components/groups/wa/DeleteMessageDialog.tsx). Esc lo cierra sin borrar; un mensaje recibido solo ofrece "Borrar
+ * para mí". El mensaje sale del hilo enseguida, sigue sin verse al recargar y en la búsqueda del chat, y el resto del
+ * chat queda igual. 1280 y 390, sin scroll lateral.
  * El resto del equipo lo sigue viendo: tests/unit/groups-hide-for-me.test.ts. Nombres, números y textos inventados.
  */
 
@@ -63,10 +64,26 @@ for (const width of [1280, 390]) {
     const menu = page.locator('.gr-menu-list.is-portal[role="menu"]');
     await expect(menu).toBeVisible();
     const keys = await menu.getByRole('menuitem').evaluateAll((els) => els.map((el) => el.getAttribute('data-key')));
-    expect(keys).toContain('hide');
-    const saved = page.waitForResponse((r) => r.url().includes('/api/groups/messages/') && r.request().method() === 'POST');
-    await menu.getByTestId('menu-hide').click();
+    expect(keys).toContain('delete');
+    expect(keys).not.toContain('hide');
+    expect(keys).not.toContain('deleteAll');
+    await menu.getByTestId('menu-delete').click();
     await expect(menu).toHaveCount(0);
+    const ask = page.getByTestId('delete-message-dialog');
+    await expect(ask).toBeVisible();
+    // Un mensaje recibido no se borra para todos; el foco arranca en Cancelar y Esc cierra sin borrar.
+    await expect(ask.getByTestId('delete-message-for-everyone')).toHaveCount(0);
+    await expect(ask.getByTestId('delete-message-cancel')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(ask).toBeHidden();
+    await expect(gone).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+    await gone.locator('.gr-bubble').first().click({ button: 'right' });
+    await menu.getByTestId('menu-delete').click();
+    const saved = page.waitForResponse((r) => r.url().includes('/api/groups/messages/') && r.request().method() === 'POST');
+    await ask.getByTestId('delete-message-for-me').click();
+    await expect(ask).toBeHidden();
     await expect(gone).toHaveCount(0);
     expect((await saved).ok()).toBe(true);
     await expect(kept).toBeVisible();

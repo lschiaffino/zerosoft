@@ -12,6 +12,7 @@ import { warmNoteEmbeddings } from '@/lib/notes-semantic';
 import { fireDocReminders } from '@/lib/docs-reminders';
 import { fireIssueReminders, sendImmediateTrackEmails } from '@/lib/track-notify';
 import { sendSlackNotifications } from '@/lib/track-slack-dm';
+import { sendTrackPushNotifications } from '@/lib/track-push';
 import { processImportJobs as processCrmImportJobs } from '@/lib/crm-import-jobs';
 import { processHubspotPreviews } from '@/lib/crm-hubspot-sync/preview';
 import { processHubspotInbound } from '@/lib/crm-hubspot-sync/inbound';
@@ -90,6 +91,10 @@ export async function GET(req: NextRequest) {
   const crmWorkflowWaits = await import('@/lib/crm-workflows')
     .then((m) => m.resumeWaitingWorkflowRuns({ limit: 100, budgetMs: 30_000 }))
     .catch(() => null);
+  // CRM: emails 1:1 programados ("Enviar más tarde") cuya hora llegó (claim por fila en status).
+  const crmScheduledEmails = await import('@/lib/crm-email-scheduled')
+    .then((m) => m.processScheduledEmails({ limit: 100, budgetMs: 30_000 }))
+    .catch(() => null);
   await voiceWarm;
   // Send: descargas vencidas, resúmenes de avisos y sobras. El render va en /api/cron/send-render.
   // Y los emails de "alguien está leyendo" que no salieron y se pueden reintentar.
@@ -107,6 +112,9 @@ export async function GET(req: NextRequest) {
   // Inbox y Lines: los archivos de WhatsApp que no se pudieron bajar al llegar (reintentos espaciados, claim por fila).
   const waMedia = await import('@/lib/wa-media-jobs').then((m) => m.runMediaJobs({ limit: 8, deadline: Date.now() + 20_000 })).catch(() => null);
   await import('@/lib/wa-live').then((m) => m.pruneLiveEvents()).catch(() => null);
+  // Inbox y Lines: líneas que reciben en tandas atrasadas. Reinicio del socket con espera y tope, y recuperación de lo
+  // que se pudo perder (claim por fila con compare-and-set; lib/wa-delivery-delay.ts).
+  const waDelay = await import('@/lib/wa-delivery-delay').then((m) => m.runDelayHealing({ deadline: Date.now() + 20_000 })).catch(() => null);
   const noteReminders = await fireNoteReminders({ limit: 200 }).catch(() => null);
   const noteTasks = await fireNoteTasksDue({ limit: 200 }).catch(() => null);
   const noteEmbeddings = await warmNoteEmbeddings().catch(() => null);
@@ -115,6 +123,8 @@ export async function GET(req: NextRequest) {
   const trackEmails = await sendImmediateTrackEmails({ limit: 200 }).catch(() => null);
   // Track: avisos por DM de Slack, cada uno por el Slack del workspace dueño del aviso (claim por persona en slack_cursor_at).
   const trackSlackDms = await sendSlackNotifications({ limit: 200 }).catch(() => null);
+  // Track: avisos push a los navegadores de cada persona (claim por persona en push_cursor_at).
+  const trackPush = await sendTrackPushNotifications({ limit: 200 }).catch(() => null);
   // Track: avisos de SLA en riesgo / vencido (claim por fila) y trabajo pendiente de agentes (claim por sesión).
   const trackSla = await runSlaChecks({ limit: 200 }).catch(() => null);
   const trackAgents = await processPendingAgentSessions({ limit: 10, budgetMs: 20_000 }).catch(() => null);
@@ -127,6 +137,8 @@ export async function GET(req: NextRequest) {
   // Inbox (personal): pospuestos y "recordame si no contesta" que vencieron, envíos programados (claim pending → sending),
   // sync de Gmail (claim por cuenta en sync_claimed_until) e importación inicial de WhatsApp.
   const inbox = await import('@/lib/inbox/cron').then((m) => m.runInboxCron(new Date(), 30_000)).catch(() => null);
+  // Lines e Inbox: exportaciones programadas por mail (claim por fila con compare-and-set en next_run_at).
+  const chatExports = await import('@/lib/chat-exports').then((m) => m.runDueExports({ limit: 10, budgetMs: 20_000 })).catch(() => null);
   // Fleet: cuentas de GitHub y Vercel que no se sincronizan hace 5 minutos (claim por cuenta en sync_claimed_at), el
   // feed en vivo de más de un día y las sesiones "trabajando" sin eventos hace 2 horas.
   const fleet = await import('@/lib/fleet/core')
@@ -140,6 +152,8 @@ export async function GET(req: NextRequest) {
   // Crew: arranca las tareas en cola que el pedido no llegó a arrancar y cierra las que terminaron (compare-and-set por
   // tarea; solo lee mientras nada cambia).
   const crew = await import('@/lib/crew/core').then((m) => m.tickCrew({ limit: 20, deadline: Date.now() + 25_000 })).catch(() => null);
+  // Crew: workspaces que se quedaron creando (el after() del pedido se cortó); compare-and-set por workspace.
+  await import('@/lib/crew/workspaces').then((m) => m.tickWorkspaces({ limit: 3, deadline: Date.now() + 25_000 })).catch(() => null);
   // Voice: grabaciones colgadas y notas con IA en cola (claim por fila en notes_status).
   const voice = await runVoiceCron({ budgetMs: 20_000, cleanup: false }).catch(() => null);
   // Agentes de datos y prospección del CRM (claim por ítem en claimed_at).
@@ -168,6 +182,18 @@ export async function GET(req: NextRequest) {
   // Imports grandes (Track, Cal, Docs) que no entraron en el request de la pestaña.
   const imports = await processImportJobs({ budgetMs: Math.max(5_000, IMPORT_BUDGET_MS - (Date.now() - start)) }).catch(() => null);
   // Imports del CRM con lo que queda de los 300 s (dejando margen).
+  // CRM: exports por mail de vistas grandes que quedaron en cola o trabados, y archivos vencidos (claim por fila).
+  const crmExports = await Promise.all([
+    import('@/lib/crm-export-jobs'),
+    import('../../crm/export/route'),
+    import('../../crm/tickets/export/route'),
+    import('../../crm/meetings/export/route'),
+    import('../../crm/calls/export/route'),
+  ])
+    .then(([m, view, tickets, meetings, calls]) =>
+      m.processExportJobs({ view: view.GET, tickets: tickets.GET, meetings: meetings.GET, calls: calls.GET }, { limit: 3, budgetMs: 60_000 }),
+    )
+    .catch(() => null);
   const crmImports = await processCrmImportJobs({ budgetMs: Math.max(0, CRM_IMPORT_BUDGET_MS - (Date.now() - start)) }).catch(() => null);
   // CRM › sync con HubSpot: la vista previa que alguien arrancó y dejó corriendo (solo lee; claim por fila).
   const crmHubspotPreviews = await processHubspotPreviews({ budgetMs: Math.min(20_000, Math.max(0, CRM_IMPORT_BUDGET_MS - (Date.now() - start))) }).catch(() => null);
@@ -186,5 +212,5 @@ export async function GET(req: NextRequest) {
     .then((r) => r?.map(({ job, mode, status }) => ({ job, mode, status })) ?? null)
     .catch(() => null);
   const deployNotify = await deployNotifyRun;
-  return NextResponse.json({ status, deployNotify, maintenance, reminders: await reminders.json(), dueTasks, crmCalc, crmWorkflowWaits, taskReminders, webhookRetries, chatEmails, chatCampaigns, waArchive, waHistory, waMedia, noteReminders, noteTasks, noteFiles, noteEmbeddings, docReminders, trackReminders, trackEmails, trackSlackDms, trackSla, trackAgents, trackIntegrations, linearSync, groups, inbox, fleet, crew, voice, crmAiRuns, docsEvents, docsSync, notionSync, rec, shopExpired, talk, talkRecaps, social, agentSitemaps, agentPages, agentSources, agentEmbeddings, flow, imports, crmImports, crmHubspotPreviews, crmHubspotInbound, crmHubspotOutbound });
+  return NextResponse.json({ status, deployNotify, maintenance, reminders: await reminders.json(), dueTasks, crmCalc, crmWorkflowWaits, crmScheduledEmails, taskReminders, webhookRetries, chatEmails, chatCampaigns, waArchive, waHistory, waMedia, waDelay, noteReminders, noteTasks, noteFiles, noteEmbeddings, docReminders, trackReminders, trackEmails, trackSlackDms, trackPush, trackSla, trackAgents, trackIntegrations, linearSync, groups, inbox, chatExports, fleet, crew, voice, crmAiRuns, docsEvents, docsSync, notionSync, rec, shopExpired, talk, talkRecaps, social, agentSitemaps, agentPages, agentSources, agentEmbeddings, flow, imports, crmExports, crmImports, crmHubspotPreviews, crmHubspotInbound, crmHubspotOutbound });
 }

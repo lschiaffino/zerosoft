@@ -188,8 +188,10 @@ for (const width of [1280, 390]) {
       await page.evaluate(() => sessionStorage.setItem('zs-groups-inbox', JSON.stringify({ internal: 'yes' })));
       await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
     }
+    // El grupo del cliente también lleva "Equipo …" en la vista previa del último mensaje:
+    // primero esperar a que el filtro lo saque, después buscar la fila del 1:1.
+    await expect(page.locator('.gr-row', { hasText: title })).toHaveCount(0, { timeout: 60_000 });
     await expect(page.locator('.gr-row', { hasText: `Equipo ${tag}` })).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('.gr-row', { hasText: title })).toHaveCount(0);
     await shot(page, `lines-filter-${width}`);
     expect(errors, errors.join('\n')).toEqual([]);
   });

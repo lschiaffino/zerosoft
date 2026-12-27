@@ -376,6 +376,21 @@ export default function CandidateProfile({
                   {t('profile.note')}
                 </label>
                 <textarea id="hr-note" className="textarea" rows={2} placeholder={t('profile.notePlaceholder')} value={note} onChange={(e) => setNote(e.target.value)} maxLength={10000} />
+                {app.mentionable.length > 0 && (
+                  <div className="hr-mention-row" role="group" aria-label={t('profile.mentionLabel')} data-testid="hr-mention-row">
+                    {app.mentionable.map((p) => (
+                      <button
+                        key={p.userId}
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        data-testid="hr-mention-btn"
+                        onClick={() => setNote((n) => `${n}${n && !/\s$/.test(n) ? ' ' : ''}@${p.name} `)}
+                      >
+                        @{p.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="hr-actions-row">
                   <button type="submit" className="btn btn-secondary btn-sm" disabled={!note.trim() || busy}>
                     {t('profile.addNote')}

@@ -143,6 +143,9 @@ describe('Lines: presencia', () => {
     expect(await rowsWritten(() => ingestEvents(number, [presence(dm, 'paused')]))).toBeGreaterThan(0);
     expect(await liveEvents(chat.id)).toBeGreaterThan(live1);
     expect(((await getDb().prepare('SELECT presence FROM groups_chats WHERE id = ?').get(chat.id)) as { presence: string | null }).presence).toBeNull();
+    // Se fue: la primera vez guarda la hora de "últ. vez"; el mismo aviso dentro del minuto ya no escribe.
+    expect(await rowsWritten(() => ingestEvents(number, [presence(dm, 'unavailable')]))).toBeGreaterThan(0);
+    expect(((await getDb().prepare('SELECT last_seen_at FROM groups_chats WHERE id = ?').get(chat.id)) as { last_seen_at: string | null }).last_seen_at).not.toBeNull();
     expect(await rowsWritten(() => ingestEvents(number, [presence(dm, 'unavailable')]))).toBe(0);
   });
 });

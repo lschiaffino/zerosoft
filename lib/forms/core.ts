@@ -10,6 +10,7 @@
  */
 import { randomBytes } from 'crypto';
 import { getDb } from '../db';
+import { ownerSuspended } from '../account-suspension';
 import { seal, open } from '../secret-box';
 import { listOwnerSpacePeople } from '../workspace';
 import { checkDefinition, normalizeDefinition, emptyDefinition } from './engine';
@@ -434,7 +435,9 @@ export async function saveWorkspaceDefaults(actor: FormsActor, input: { retentio
 /** Form por slug para /f/<slug> (publicado o cerrado; un borrador no existe). */
 export async function getPublicFormRow(slug: string): Promise<FormRow | null> {
   if (!/^[a-z0-9-]{2,62}$/i.test(slug)) return null;
-  return ((await getDb().prepare("SELECT * FROM forms_forms WHERE slug = ? AND status != 'draft'").get(slug.toLowerCase())) as FormRow | undefined) ?? null;
+  const row = ((await getDb().prepare("SELECT * FROM forms_forms WHERE slug = ? AND status != 'draft'").get(slug.toLowerCase())) as FormRow | undefined) ?? null;
+  // Workspace suspendido (lib/account-suspension.ts): el form no existe.
+  return row && !(await ownerSuspended(row.workspace_id)) ? row : null;
 }
 
 /** Hook para otras apps (Hiring, People): el form público por id, si es del workspace. */

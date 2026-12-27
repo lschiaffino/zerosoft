@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { waLinkIp } from './helpers/wa-link';
+import { switchLook } from './helpers/look';
 
 /**
  * La hora a la derecha de cada fila de la lista de chats, en Lines y en Inbox, se lee: 4,5:1 como mínimo contra el
@@ -134,7 +135,7 @@ test('Lines e Inbox: la hora de la fila se lee en cada aspecto, claro y oscuro, 
   await page.setViewportSize({ width: 1280, height: 800 });
   try {
     for (const { look, style } of cases) {
-      expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await switchLook(page, look, request);
       expect((await request.put('/api/chat-style', { data: { style } })).ok()).toBe(true);
       for (const theme of ['light', 'dark'] as const) {
         await context.addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);

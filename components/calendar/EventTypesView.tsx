@@ -1,19 +1,23 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import QuickModal, { useKeyShortcut } from '@/components/app/QuickModal';
 import EmptyState from '@/components/ui/EmptyState';
 import CalIcon from './cal-icons';
 import { copyText } from './CalCopyButton';
+import CalDuplicateButton from './CalDuplicateButton';
 import { slugify } from './cal-utils';
+import { durationListLabel } from '@/lib/calendar-durations';
 
 export interface EventTypeListItem {
   id: string;
   title: string;
   slug: string;
   durationMin: number;
+  /** Duraciones que puede elegir el invitado (más de una: "15, 30 o 60 min"). */
+  durations?: number[];
   color: string;
   active: boolean;
   /** Secreto: no sale en el perfil público. */
@@ -44,6 +48,7 @@ const DURATIONS = [15, 30, 45, 60];
  */
 export default function EventTypesView({ items, handle, bookBase, openNew, limit }: EventTypesViewProps) {
   const t = useTranslations('calendar');
+  const locale = useLocale();
   const router = useRouter();
   const [rows, setRows] = useState(items);
   const [modalOpen, setModalOpen] = useState(!!openNew);
@@ -132,7 +137,7 @@ export default function EventTypesView({ items, handle, bookBase, openNew, limit
               <Link href={`/app/calendar/event-types/${et.id}`} className="cal-row-main">
                 <span className="cal-row-title">{et.title}</span>
                 <span className="cal-row-meta">
-                  <span>{t('editor.minutes', { n: et.durationMin })}</span>
+                  <span>{t('editor.minutes', { n: et.durations && et.durations.length > 1 ? durationListLabel(et.durations, locale) : et.durationMin })}</span>
                   <span className="data">
                     /{handle}/{et.slug}
                   </span>
@@ -157,6 +162,12 @@ export default function EventTypesView({ items, handle, bookBase, openNew, limit
                 >
                   <CalIcon name="external" />
                 </a>
+                <CalDuplicateButton
+                  eventTypeId={et.id}
+                  title={et.title}
+                  compact
+                  onError={(text) => setToast({ text, tone: 'error' })}
+                />
                 <button
                   type="button"
                   className="btn btn-ghost btn-icon btn-sm cal-danger-icon"

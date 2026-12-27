@@ -7,11 +7,24 @@ import type { Checklist } from '@/lib/people-onboarding';
 import { api, Bar, useDay, useErrorText } from './people-ui';
 
 /** Una checklist de onboarding u offboarding con sus tareas para marcar. */
-export default function ChecklistView({ checklist: c, onChange, showPerson = false }: { checklist: Checklist; onChange: () => void; showPerson?: boolean }) {
+export default function ChecklistView({
+  checklist: c,
+  onChange,
+  showPerson = false,
+  canRemind = false,
+}: {
+  checklist: Checklist;
+  onChange: () => void;
+  showPerson?: boolean;
+  /** HR: botón para recordar a quienes tienen tareas abiertas (una vez por día). */
+  canRemind?: boolean;
+}) {
   const t = useTranslations('people');
   const day = useDay();
   const errText = useErrorText();
   const [error, setError] = useState('');
+  const [reminded, setReminded] = useState('');
+  const [reminding, setReminding] = useState(false);
   // Marcado optimista: el tilde cambia al instante y vuelve atrás si la API falla.
   const [local, setLocal] = useState<Record<string, boolean>>({});
   const today = new Date().toISOString().slice(0, 10);
@@ -24,6 +37,15 @@ export default function ChecklistView({ checklist: c, onChange, showPerson = fal
       return setError(errText(res.data.error));
     }
     onChange();
+  };
+  const remind = async () => {
+    setError('');
+    setReminded('');
+    setReminding(true);
+    const res = await api<{ reminded: number }>(`/api/people/checklists/${c.id}/remind`, { method: 'POST' });
+    setReminding(false);
+    if (!res.ok) return setError(errText(res.data.error));
+    setReminded(t('onboarding.reminded', { count: res.data.reminded }));
   };
   const tasks = c.tasks.map((t) => (t.id in local ? { ...t, done: local[t.id] } : t));
   const doneCount = tasks.filter((t) => t.done).length;
@@ -41,7 +63,14 @@ export default function ChecklistView({ checklist: c, onChange, showPerson = fal
           )}
           <span className={`badge ${c.kind === 'offboarding' ? 'badge-warn' : 'badge-info'}`}>{t(`onboarding.kinds.${c.kind}`)}</span>
         </h2>
-        <span className="ppl-muted">{t('onboarding.progress', { done: doneCount, total: c.total })}</span>
+        <span className="ppl-checklist-meta">
+          <span className="ppl-muted">{t('onboarding.progress', { done: doneCount, total: c.total })}</span>
+          {canRemind && doneCount < c.total && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void remind()} disabled={reminding} data-testid="people-checklist-remind">
+              {t('onboarding.remind')}
+            </button>
+          )}
+        </span>
       </div>
       <Bar value={doneCount} max={c.total} label={t('onboarding.progress', { done: doneCount, total: c.total })} />
       <ul className="ppl-tasks">
@@ -70,6 +99,11 @@ export default function ChecklistView({ checklist: c, onChange, showPerson = fal
           );
         })}
       </ul>
+      {reminded && (
+        <p className="ppl-hint" role="status" data-testid="people-checklist-reminded">
+          {reminded}
+        </p>
+      )}
       {error && (
         <p className="ppl-error" role="alert">
           {error}

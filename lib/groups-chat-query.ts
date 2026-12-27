@@ -51,6 +51,16 @@ export async function chatQueryFromParams(ws: string, me: string, viewer: Groups
   const panel = p.get('f') ? linesFiltersFromParam(p.get('f')) : null;
   const filters = panel || base.filters ? parseLinesFilters({ ...base.filters, ...panel }) : undefined;
   const tz = Number(p.get('tz'));
+  // Cubrir una línea: ?number=<línea>&ofolder=<carpeta personal de su dueña>. Sin acceso a la línea, o si la carpeta
+  // no es de su dueña, es como una lista que no existe (lib/groups-cover.ts).
+  const ofolder = p.get('ofolder')?.slice(0, 100);
+  let ownerFolder: ChatQuery['ownerFolder'];
+  if (ofolder) {
+    const { ownerFolderScope } = await import('./groups-cover');
+    const scope = await ownerFolderScope(viewer, p.get('number')?.slice(0, 100) ?? '', ofolder);
+    if (!scope) return null;
+    ownerFolder = scope;
+  }
   return {
     ...base,
     filter: filter && filter !== 'all' ? filter : (base.filter ?? 'all'),
@@ -64,7 +74,8 @@ export async function chatQueryFromParams(ws: string, me: string, viewer: Groups
     teamId: p.get('team') || base.teamId,
     numberId: p.get('number') || base.numberId,
     lineGroupId: p.get('linegroup')?.slice(0, 100) || undefined,
-    folderId: p.get('folder') || base.folderId,
+    folderId: ownerFolder ? undefined : p.get('folder') || base.folderId,
+    ownerFolder,
     ownerId: p.get('owner') || base.ownerId,
     kind: kind ?? base.kind,
     hubspot: hubspot ?? panel?.hubspot ?? base.hubspot,

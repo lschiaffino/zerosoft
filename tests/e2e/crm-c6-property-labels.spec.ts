@@ -59,14 +59,14 @@ test('renombrar una propiedad de fábrica: ficha y tabla con el nombre nuevo, va
 
     // La columna de la tabla también.
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/en/app/crm/contacts', { waitUntil: 'networkidle' });
+    await page.goto('/en/app/crm/contacts?cols=name,lifecycle', { waitUntil: 'networkidle' });
     await expect(page.locator('th[data-col="lifecycle"]')).toContainText('Customer stage');
 
     // Vacío: vuelve al nombre de siempre.
     await ok(ctx.request.post('/api/crm/property-labels', { data: { entity: 'contacts', property: 'lifecycleStage', label: '' } }));
     await page.goto(`/en/app/crm/contacts/${contact.id}?tab=properties`, { waitUntil: 'networkidle' });
     await expect(page.locator('[data-prop="lifecycleStage"] .prop-label')).toHaveText(fallback);
-    await page.goto('/en/app/crm/contacts', { waitUntil: 'networkidle' });
+    await page.goto('/en/app/crm/contacts?cols=name,lifecycle', { waitUntil: 'networkidle' });
     await expect(page.locator('th[data-col="lifecycle"]')).not.toContainText('Customer stage');
   } finally {
     await ctx.close();

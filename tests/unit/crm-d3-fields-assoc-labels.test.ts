@@ -295,10 +295,10 @@ describe('labels de asociación: datos y permisos', () => {
       json('http://x/api/crm/associations', 'POST', { fromType: 'deal', fromId: hiddenDeal.id, toType: 'contact', toId: mine.id, label: value }),
     );
     expect(res.status).toBe(404);
-    expect(await rejection(actions.setDealContactLabel(hiddenDeal.id, mine.id, value))).toBeInstanceOf(Error);
+    expect(await rejection(actions.setDealContactLabel(hiddenDeal.id, mine.id, [value]))).toBeInstanceOf(Error);
     // Cambiar el label no crea una asociación que no existía.
-    expect(await rejection(actions.setDealContactLabel(myDeal.id, theirs.id, value))).toBeInstanceOf(Error);
-    await actions.setDealContactLabel(myDeal.id, mine.id, value);
+    expect(await rejection(actions.setDealContactLabel(myDeal.id, theirs.id, [value]))).toBeInstanceOf(Error);
+    await actions.setDealContactLabel(myDeal.id, mine.id, [value]);
 
     const rows = (await getDb()
       .prepare('SELECT deal_id, contact_id, label FROM crm_deal_contacts WHERE deal_id IN (?, ?) ORDER BY deal_id, contact_id')

@@ -35,7 +35,7 @@ import {
   setExchangeRate,
   updateCrmSettings,
 } from '@/lib/crm-currency';
-import { convertAmount, currencyDigits, lineTotals, roundMoney, sumLines, toBase } from '@/lib/crm-money';
+import { convertAmount, currencyDigits, lineMargin, linePeriods, lineTotals, roundMoney, sumLines, sumMargin, toBase } from '@/lib/crm-money';
 import {
   acceptQuote,
   addLineItem,
@@ -48,6 +48,7 @@ import {
   listLineItems,
   markQuoteSent,
   updateLineItem,
+  updateProduct,
   updateQuote,
 } from '@/lib/crm-products';
 import { createWorkflow, listWorkflowRuns } from '@/lib/crm-workflows';
@@ -357,6 +358,110 @@ describe('CRM modelo: dinero (line items)', () => {
     expect(deal.currency).toBe('USD');
     const item = await addLineItem(u.id, deal.id, { productId: product.id });
     expect(item.unit_price).toBe(100);
+  });
+
+  it('margen: neto menos cantidad × costo, solo con las líneas que tienen costo', () => {
+    // Sin costo no hay margen (no un 100% inventado).
+    expect(lineMargin({ quantity: 2, unit_price: 100, discount_pct: 0, tax_pct: 21 })).toBeNull();
+    expect(lineMargin({ quantity: 2, unit_price: 100, discount_pct: 0, tax_pct: 21, unit_cost: null })).toBeNull();
+    // El impuesto no cuenta; el descuento sí.
+    expect(lineMargin({ quantity: 3, unit_price: 100, discount_pct: 10, tax_pct: 21, unit_cost: 60 })).toEqual({ cost: 180, margin: 90, pct: 33.3 });
+    // Costo cero es un costo cargado.
+    expect(lineMargin({ quantity: 1, unit_price: 50, discount_pct: 0, tax_pct: 0, unit_cost: 0 })).toEqual({ cost: 0, margin: 50, pct: 100 });
+    // Margen negativo y neto cero.
+    expect(lineMargin({ quantity: 1, unit_price: 10, discount_pct: 0, tax_pct: 0, unit_cost: 12.5 })).toEqual({ cost: 12.5, margin: -2.5, pct: -25 });
+    expect(lineMargin({ quantity: 1, unit_price: 10, discount_pct: 100, tax_pct: 0, unit_cost: 1 })?.pct).toBeNull();
+    // El total: las líneas sin costo quedan afuera (también del neto del %).
+    expect(
+      sumMargin([
+        { quantity: 3, unit_price: 100, discount_pct: 10, tax_pct: 0, unit_cost: 60 },
+        { quantity: 1, unit_price: 500, discount_pct: 0, tax_pct: 0 },
+        { quantity: 2, unit_price: 25, discount_pct: 0, tax_pct: 0, unit_cost: 5 },
+      ]),
+    ).toEqual({ cost: 190, margin: 130, pct: 40.6, covered: 2 });
+    expect(sumMargin([{ quantity: 1, unit_price: 1, discount_pct: 0, tax_pct: 0 }])).toBeNull();
+  });
+
+  it('costo unitario: se copia del producto (convertido), se edita, se borra y no va al quote', async () => {
+    const u = await makeUser('cost');
+    await setExchangeRate(u.id, 'EUR', 1.25);
+    const product = await createProduct(u.id, { name: 'Plan EU', price: 80, currency: 'EUR', unitCost: 20 });
+    expect(product.unit_cost).toBe(20);
+    expect((await createProduct(u.id, { name: 'Sin costo', price: 1 })).unit_cost).toBeNull();
+    const { deal } = await dealFor(u.id, { currency: 'USD' });
+    const item = await addLineItem(u.id, deal.id, { productId: product.id, quantity: 2 });
+    expect(item).toMatchObject({ unit_price: 100, unit_cost: 25, margin: { cost: 50, margin: 150, pct: 75 } });
+    // Un costo dado gana sobre el del producto.
+    const own = await addLineItem(u.id, deal.id, { productId: product.id, unitCost: 90 });
+    expect(own.unit_cost).toBe(90);
+    // Una línea custom sin costo no entra en el margen del deal.
+    await addLineItem(u.id, deal.id, { name: 'Setup', unitPrice: 40 });
+    let summary = await listLineItems(u.id, deal.id);
+    expect(summary?.margin).toEqual({ cost: 140, margin: 160, pct: 53.3, covered: 2 });
+    // Editar y borrar el costo.
+    expect((await updateLineItem(u.id, deal.id, own.id, { unitCost: 100.004 }))?.unit_cost).toBe(100);
+    expect((await updateLineItem(u.id, deal.id, own.id, { unitCost: null }))?.margin).toBeNull();
+    summary = await listLineItems(u.id, deal.id);
+    expect(summary?.margin?.covered).toBe(1);
+    // El producto: editar y borrar el costo.
+    expect((await updateProduct(u.id, product.id, { unitCost: 30 }))?.unit_cost).toBe(30);
+    expect((await updateProduct(u.id, product.id, { unitCost: null }))?.unit_cost).toBeNull();
+    // El quote no lleva el costo (lo ve el cliente).
+    const quote = await createQuote(u.id, deal.id, { title: 'Q' });
+    expect(quote.ok).toBe(true);
+    if (quote.ok) {
+      expect(quote.quote.items).not.toMatch(/unit_cost|margin/);
+      for (const line of quote.quote.parsed_items) expect(line).not.toHaveProperty('unit_cost');
+    }
+  });
+
+  it('descuento fijo por unidad y plazo: las cuentas de la línea', () => {
+    // Descuento fijo: cantidad × monto; nunca más que el subtotal.
+    expect(lineTotals({ quantity: 3, unit_price: 100, discount_pct: 0, discount_amount: 15, tax_pct: 10 })).toEqual({
+      subtotal: 300,
+      discount: 45,
+      net: 255,
+      tax: 25.5,
+      total: 280.5,
+    });
+    expect(lineTotals({ quantity: 2, unit_price: 10, discount_pct: 0, discount_amount: 50, tax_pct: 0 }).net).toBe(0);
+    // Plazo: 12 meses de algo mensual son 12 cobros; 24 meses de algo anual, 2.
+    expect(linePeriods({ recurring: 'monthly', term_months: 12 })).toBe(12);
+    expect(linePeriods({ recurring: 'yearly', term_months: 24 })).toBe(2);
+    expect(linePeriods({ recurring: 'yearly', term_months: 18 })).toBe(1.5);
+    // Sin plazo, o en una línea de pago único, un período.
+    expect(linePeriods({ recurring: 'monthly', term_months: null })).toBe(1);
+    expect(linePeriods({ recurring: 'none', term_months: 12 })).toBe(1);
+    const termed = { quantity: 2, unit_price: 50, discount_pct: 0, discount_amount: 5, tax_pct: 0, recurring: 'monthly', term_months: 12 };
+    expect(lineTotals(termed)).toMatchObject({ subtotal: 1200, discount: 120, net: 1080 });
+    // El costo también cubre el plazo: el % de margen no cambia con él.
+    expect(lineMargin({ ...termed, unit_cost: 20 })).toEqual({ cost: 480, margin: 600, pct: 55.6 });
+    expect(lineMargin({ ...termed, term_months: null, unit_cost: 20 })?.pct).toBe(55.6);
+  });
+
+  it('descuento fijo y plazo: se guardan, mueven el amount del deal y van al quote', async () => {
+    const u = await makeUser('term');
+    const { deal } = await dealFor(u.id, { currency: 'USD' });
+    const seat = await addLineItem(u.id, deal.id, { name: 'Seat', unitPrice: 30, quantity: 10, recurring: 'monthly', termMonths: 12 });
+    expect(seat).toMatchObject({ term_months: 12, discount_amount: 0, subtotal: 3600, net: 3600 });
+    // Un descuento fijo de 5 por unidad: 10 × 5 × 12 = 600.
+    const fixed = await updateLineItem(u.id, deal.id, seat.id, { discountAmount: 5.004, discountPct: 0 });
+    expect(fixed).toMatchObject({ discount_amount: 5, discount: 600, net: 3000 });
+    let summary = await listLineItems(u.id, deal.id);
+    expect(summary?.totals.net).toBe(3000);
+    expect((await getDeal(u.id, deal.id))?.deal.amount).toBe(3000);
+    // Sacar el plazo vuelve a un período.
+    expect((await updateLineItem(u.id, deal.id, seat.id, { termMonths: null }))).toMatchObject({ term_months: null, net: 250 });
+    await updateLineItem(u.id, deal.id, seat.id, { termMonths: 24 });
+    summary = await listLineItems(u.id, deal.id);
+    expect(summary?.totals.net).toBe(6000);
+    // El quote lleva el descuento fijo y el plazo, con los mismos totales.
+    const quote = await createQuote(u.id, deal.id, { title: 'Q' });
+    expect(quote.ok).toBe(true);
+    if (quote.ok) {
+      expect(quote.quote.parsed_items[0]).toMatchObject({ discount_amount: 5, term_months: 24, net: 6000 });
+      expect(quote.quote.subtotal).toBe(7200);
+    }
   });
 
   it('line items: productos y deals de otro workspace no valen', async () => {

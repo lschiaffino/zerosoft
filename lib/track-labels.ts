@@ -82,7 +82,7 @@ export async function listLabels(workspaceId: string, withCounts = false): Promi
   if (!withCounts || rows.length === 0) return rows;
   const issues = (await db
     .prepare(
-      `SELECT i.labels FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+      `SELECT i.labels FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id
        WHERE COALESCE(p.team_id, p.owner_id) = ? AND i.labels != '[]' AND ${vis.sql}`,
     )
     .all(workspaceId, ...vis.args)) as Array<{ labels: string }>;

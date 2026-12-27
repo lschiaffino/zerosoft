@@ -15,18 +15,20 @@ import {
   checkDefinition,
   checkResponse,
   computePath,
+  dropOff,
   emptyDefinition,
   escapeHtml,
   evalCondition,
   localize,
   pipe,
   responsesCsv,
+  resultTitle,
   summarize,
   translatableStrings,
 } from '@/lib/forms/engine';
 import { templateDefinition, TEMPLATE_IDS } from '@/lib/forms/templates';
 import { canAccess, createForm, getForm, listForms, slugTaken, updateForm } from '@/lib/forms/core';
-import { deleteResponses, exportCsv, fileForMember, formSummary, getResponse, listResponses, MAX_OPEN_PARTIALS_PER_IP, purgeFormsRetention, savePartial, submitResponse as rawSubmit, trackVisit, uploadPublicFile, type SubmitBody } from '@/lib/forms/responses';
+import { deleteResponses, exportCsv, fileForMember, formSummary, getResponse, listResponses, MAX_OPEN_PARTIALS_PER_IP, PARTIALS_IP_WINDOW_HOURS, purgeFormsRetention, savePartial, withdrawPartial, submitResponse as rawSubmit, trackVisit, uploadPublicFile, type SubmitBody } from '@/lib/forms/responses';
 import { renderToken } from '@/lib/forms/render-token';
 import { createForm as createCrmFormRaw, getForm as getCrmForm, updateForm as updateCrmForm } from '@/lib/crm-forms';
 import { syncCrmContact } from '@/lib/forms/integrations';
@@ -239,8 +241,35 @@ describe('CSV', () => {
     const def = templateDefinition('contact', 'en');
     const csv = responsesCsv(def, [{ id: 'fmr_1', status: 'completed', submittedAt: '2026-10-30T10:00:00Z', createdAt: '2026-10-30T10:00:00Z', lang: 'en', endingId: 'end_thanks', answers: { q_name: '=cmd|calc', q_email: 'a@b.co', q_message: 'hi' }, hidden: {}, vars: { score: 0 } }]);
     const [header, row] = csv.split('\r\n');
-    expect(header).toBe('response_id,status,submitted_at,language,ending,What is your name?,What is your email?,"How can we help, {{name}}?",score');
+    expect(header).toBe('response_id,status,submitted_at,language,ending,What is your name?,What is your email?,"How can we help, …?",score');
     expect(row).toContain("'=cmd|calc");
+  });
+
+  it('el final de cada fila se lee con las respuestas de esa fila', () => {
+    const def = templateDefinition('contact', 'en');
+    const ending = def.endings[0];
+    ending.title = 'Thanks, {{name}}!';
+    const csv = responsesCsv(def, [{ id: 'fmr_1', status: 'completed', submittedAt: '2026-10-30T10:00:00Z', createdAt: '2026-10-30T10:00:00Z', lang: 'en', endingId: ending.id, answers: { q_name: 'Ana', q_email: 'a@b.co', q_message: 'hi' }, hidden: {}, vars: { score: 0 } }]);
+    const row = csv.split('\r\n')[1];
+    expect(row).toContain('"Thanks, Ana!"');
+    expect(row).not.toContain('{{');
+  });
+});
+
+describe('títulos con {{ref}} en los resultados', () => {
+  it('resultTitle deja "…" en lugar de cada variable', () => {
+    expect(resultTitle('How can we help, {{name}}?')).toBe('How can we help, …?');
+    expect(resultTitle('{{ name }} and {{score}}')).toBe('… and …');
+    expect(resultTitle('No variables')).toBe('No variables');
+  });
+
+  it('resumen y embudo no muestran la plantilla', () => {
+    const def = templateDefinition('contact', 'en');
+    const s = summarize(def, [{ answers: { q_name: 'Ana', q_message: 'hi' } }]);
+    expect(s.map((q) => q.title).join(' ')).not.toContain('{{');
+    expect(s.find((q) => q.id === 'q_message')!.title).toBe('How can we help, …?');
+    const d = dropOff(def, 1, { q_name: 1, q_email: 1, q_message: 1 }, 1);
+    expect(d.map((x) => x.title).join(' ')).not.toContain('{{');
   });
 });
 
@@ -307,7 +336,7 @@ describe('servidor: envío, límites, archivos y permisos', () => {
     expect((await listResponses(owner, f.id))!.total).toBe(1);
   });
 
-  it('parciales con topes: 3 abiertas por IP y 200 KB por parcial', async () => {
+  it('parciales con topes: nuevas por IP y 200 KB por parcial', async () => {
     const { owner } = await world();
     const f = await published(owner, 'contact');
     await updateForm(owner, f.id, { settings: { partials: true } });
@@ -323,6 +352,62 @@ describe('servidor: envío, límites, archivos y permisos', () => {
     await updateForm(owner, many.id, { status: 'published', settings: { partials: true } });
     const huge = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`q_l${i}`, 'w'.repeat(9_000)]));
     await expect(savePartial(many.slug, { answers: huge, consent: true }, { ip: '198.51.100.10' })).rejects.toMatchObject({ code: 'too_large' });
+  });
+
+  it('parciales: el mismo token actualiza su fila sin contar para el tope, y las viejas no cuentan', async () => {
+    const { owner } = await world();
+    const f = await published(owner, 'contact');
+    await updateForm(owner, f.id, { settings: { partials: true } });
+    const ip = '198.51.100.40';
+    // Alguien que reintenta con el mismo token (la misma pestaña) sigue en la misma fila.
+    const first = await savePartial(f.slug, { answers: { q_name: 'A' }, consent: true }, { ip });
+    for (let i = 0; i < MAX_OPEN_PARTIALS_PER_IP + 5; i++) {
+      expect(await savePartial(f.slug, { token: first!.token, answers: { q_name: `A${i}` }, consent: true }, { ip })).toEqual({ token: first!.token });
+    }
+    expect((await listResponses(owner, f.id, { status: 'partial' }))!.total).toBe(1);
+    // Llenar el tope con otras pestañas.
+    for (let i = 1; i < MAX_OPEN_PARTIALS_PER_IP; i++) await savePartial(f.slug, { answers: { q_name: `B${i}` }, consent: true }, { ip });
+    await expect(savePartial(f.slug, { answers: { q_name: 'over' }, consent: true }, { ip })).rejects.toMatchObject({ code: 'partials_full' });
+    // Las abiertas antes de la ventana ya no frenan a nadie.
+    const old = new Date(Date.now() - (PARTIALS_IP_WINDOW_HOURS + 1) * 3_600_000).toISOString();
+    await getDb().prepare("UPDATE forms_responses SET created_at = ? WHERE form_id = ? AND status = 'partial'").run(old, f.id);
+    expect(await savePartial(f.slug, { answers: { q_name: 'next day' }, consent: true }, { ip })).not.toBeNull();
+  });
+
+  it('parciales: destildar borra solo la parcial de ese token; sin publicar o cerrado no guarda', async () => {
+    const { owner } = await world();
+    const f = await published(owner, 'contact');
+    await updateForm(owner, f.id, { settings: { partials: true } });
+    const mine = await savePartial(f.slug, { answers: { q_name: 'Mine' }, consent: true });
+    const other = await savePartial(f.slug, { answers: { q_name: 'Other' }, consent: true });
+    expect(await withdrawPartial(f.slug, 'not-a-token')).toBe(false);
+    expect(await withdrawPartial(f.slug, mine!.token)).toBe(true);
+    expect(await withdrawPartial(f.slug, mine!.token)).toBe(false);
+    const left = (await listResponses(owner, f.id, { status: 'partial' }))!.rows;
+    expect(left.map((r) => r.answers.q_name)).toEqual(['Other']);
+    expect(other?.token).toMatch(/^[a-f0-9]{32}$/);
+    // Borrador: el form no existe para el público.
+    const draft = await createForm(owner, { name: `Draft ${uid()}`, template: 'contact', lang: 'en' });
+    await updateForm(owner, draft.id, { settings: { partials: true } });
+    await expect(savePartial(draft.slug, { answers: { q_name: 'x' }, consent: true })).rejects.toMatchObject({ code: 'not_found' });
+    // Cerrado: no guarda más.
+    await updateForm(owner, f.id, { status: 'closed' });
+    await expect(savePartial(f.slug, { token: other!.token, answers: { q_name: 'late' }, consent: true })).rejects.toMatchObject({ code: 'closed' });
+  });
+
+  it('parciales: al enviar, la parcial se reemplaza por la respuesta completa (sin duplicar)', async () => {
+    const { owner } = await world();
+    const f = await published(owner, 'contact');
+    await updateForm(owner, f.id, { settings: { partials: true } });
+    const saved = await savePartial(f.slug, { answers: { q_name: 'Ana' }, consent: true });
+    await savePartial(f.slug, { token: saved!.token, answers: { q_name: 'Ana', q_email: 'ana@example.com' }, consent: true });
+    const done = await submitResponse(f.slug, { answers: { q_name: 'Ana', q_email: 'ana@example.com', q_message: 'hi' }, resumeToken: saved!.token });
+    expect(done.ok).toBe(true);
+    expect((await listResponses(owner, f.id, { status: 'partial' }))!.total).toBe(0);
+    expect((await listResponses(owner, f.id))!.total).toBe(1);
+    // Un guardado tardío con el mismo token después del envío no revive nada (la fila ya no existe) y vacío no crea otra.
+    expect(await savePartial(f.slug, { token: saved!.token, answers: {}, consent: true })).toBeNull();
+    expect((await listResponses(owner, f.id, { status: 'partial' }))!.total).toBe(0);
   });
 
   it('las parciales abandonadas se borran a los 30 días aunque la retención sea "siempre"', async () => {

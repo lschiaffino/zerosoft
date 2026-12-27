@@ -2,7 +2,8 @@ import type { CrmCustomFieldRow } from '@/lib/schema/types';
 import { fieldOptions, filterTypeFor } from '@/lib/crm-custom-fields';
 import { DEAL_TYPES } from '@/lib/crm-constants';
 import { COMPANY_TYPES } from '@/lib/crm-company-props';
-import { OWNER_ME, OWNER_UNASSIGNED, type FilterFieldShape, type FilterFieldType } from '@/lib/crm-filter-model';
+import { CRM_TICKET_PRIORITIES, CRM_TICKET_SOURCES, TICKET_STAGE_KINDS } from '@/lib/crm-tickets-shared';
+import { ASSOC_FILTER_KEYS, objectAssocKey, OWNER_ME, OWNER_UNASSIGNED, type AssocFilterKind, type FilterFieldShape, type FilterFieldType } from '@/lib/crm-filter-model';
 
 /**
  * Propiedades que ofrece el panel de filtros avanzados de cada listado
@@ -137,8 +138,15 @@ export function contactFilterFields(
   ];
 }
 
+/** "Miembro de la lista" (listas estáticas del mismo objeto), si hay alguna. */
+function listField(t: T, lists: AdvFilterOption[] | undefined): AdvFilterField[] {
+  return lists?.length
+    ? [{ key: 'list', label: t('listFilters.fields.list'), type: 'select', group: t('filters.groupActivity'), options: lists, ops: ['is', 'isnot'] }]
+    : [];
+}
+
 export function companyFilterFields(
-  opts: Common & { industries: AdvFilterOption[]; lifecycles: AdvFilterOption[] },
+  opts: Common & { industries: AdvFilterOption[]; lifecycles: AdvFilterOption[]; staticLists?: AdvFilterOption[] },
 ): AdvFilterField[] {
   const { t } = opts;
   const group = t('filters.groupCompany');
@@ -174,6 +182,7 @@ export function companyFilterFields(
     { key: 'updated', label: t('filters.field.updated'), type: 'date', group },
     ...customFilterFields(opts.customDefs, opts.owners, t('filters.groupCustom')),
     ...activityFields(t),
+    ...listField(t, opts.staticLists),
   ];
 }
 
@@ -186,6 +195,10 @@ export function dealFilterFields(
     forecastCategories: AdvFilterOption[];
     /** Deal type: las opciones del workspace (archivadas incluidas, para filtrar); sin ellas, las de fábrica. */
     dealTypes?: AdvFilterOption[];
+    /** Listas estáticas de deals ("Miembro de la lista"). */
+    staticLists?: AdvFilterOption[];
+    /** Pipelines (solo para los deals asociados: el listado de deals ya está dentro de uno). */
+    pipelines?: AdvFilterOption[];
   },
 ): AdvFilterField[] {
   const { t } = opts;
@@ -193,6 +206,7 @@ export function dealFilterFields(
   return [
     { key: 'name', label: t('deals.form.name'), type: 'text', group },
     { key: 'amount', label: t('deals.form.amount'), type: 'number', group },
+    ...(opts.pipelines ? [{ key: 'pipeline', label: t('filters.field.pipeline'), type: 'select' as const, group, options: opts.pipelines }] : []),
     { key: 'stage', label: t('deals.form.stage'), type: 'select', group, options: opts.stages },
     {
       key: 'status',
@@ -227,7 +241,195 @@ export function dealFilterFields(
     { key: 'closedAt', label: t('filters.field.closedAt'), type: 'date', group },
     ...customFilterFields(opts.customDefs, opts.owners, t('filters.groupCustom')),
     ...activityFields(t),
+    ...listField(t, opts.staticLists),
   ];
+}
+
+/**
+ * Las propiedades de un objeto asociado (`assoc.<objeto>.<key>`), tomadas de
+ * las del propio objeto (`fields`, con sus opciones) y limitadas a las que el
+ * server sabe cruzar (ASSOC_FILTER_KEYS). El nombre lleva el objeto adelante
+ * ("Empresa asociada: Industria") así el chip se entiende solo.
+ */
+export function associatedFilterFields(
+  t: T,
+  kind: AssocFilterKind,
+  fields: AdvFilterField[],
+  labels?: AdvFilterOption[],
+  extra: { customDefs?: CrmCustomFieldRow[]; owners?: AdvFilterOption[] } = {},
+): AdvFilterField[] {
+  const prefix = t(`filters.assoc.${kind}`);
+  const group = t(`filters.groupAssoc.${kind}`);
+  const byKey = new Map(fields.map((f) => [f.key, f]));
+  const props = ASSOC_FILTER_KEYS[kind].flatMap((key): AdvFilterField[] => {
+    const f = byKey.get(key);
+    return f ? [{ ...f, key: `assoc.${kind}.${key}`, label: `${prefix}: ${f.label}`, group }] : [];
+  });
+  // Etiqueta de asociación ("Empresa asociada: Etiqueta de asociación"), si el par tiene alguna.
+  const label: AdvFilterField[] = labels?.length
+    ? [{ key: `assoc.${kind}.label`, label: `${prefix}: ${t('filters.assocLabel')}`, type: 'select', group, options: labels }]
+    : [];
+  // Cuántos asociados tiene ("Cantidad de empresas asociadas").
+  const count: AdvFilterField = { key: `assoc.${kind}.count`, label: t(`filters.assocCount.${kind}`), type: 'number', group, ops: COUNT_OPS };
+  // Las propiedades propias del asociado que quien mira ve.
+  const custom = customFilterFields(extra.customDefs ?? [], extra.owners ?? [], group).map((f) => ({
+    ...f,
+    key: `assoc.${kind}.${f.key}`,
+    label: `${prefix}: ${f.label}`,
+  }));
+  return [...label, ...props, ...custom, count];
+}
+
+const COUNT_OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between'];
+
+/** Las propiedades de un lead asociado (las claves de LEAD_ASSOC_FIELDS en lib/crm.ts). */
+function leadFilterFields(t: T, o: { owners: AdvFilterOption[]; sources: AdvFilterOption[]; stages: AdvFilterOption[] }): AdvFilterField[] {
+  const group = '';
+  return [
+    { key: 'name', label: t('leads.form.name'), type: 'text', group },
+    { key: 'stage', label: t('leads.form.stage'), type: 'select', group, options: o.stages },
+    {
+      key: 'status',
+      label: t('listFilters.fields.status'),
+      type: 'select',
+      group,
+      options: (['open', 'qualified', 'disqualified'] as const).map((v) => ({ value: v, label: t(`leads.stageKinds.${v}`) })),
+      ops: ['is', 'isnot'],
+    },
+    { key: 'source', label: t('leads.form.source'), type: 'select', group, options: o.sources },
+    { key: 'owner', label: t('leads.form.owner'), type: 'select', group, options: ownerOptions(t, o.owners) },
+    { key: 'created', label: t('filters.field.created'), type: 'date', group },
+  ];
+}
+
+/** Las propiedades de un ticket asociado (las claves de TICKET_ASSOC_FIELDS en lib/crm.ts). */
+function ticketFilterFields(t: T, o: { owners: AdvFilterOption[]; pipelines: AssocFilterSources['pipelines'] }): AdvFilterField[] {
+  const group = '';
+  return [
+    { key: 'name', label: t('tickets.form.name'), type: 'text', group },
+    { key: 'pipeline', label: t('tickets.form.pipeline'), type: 'select', group, options: o.pipelines.map((p) => ({ value: p.id, label: p.name })) },
+    { key: 'stage', label: t('tickets.form.stage'), type: 'select', group, options: stageOptionsOf(o.pipelines) },
+    {
+      key: 'status',
+      label: t('listFilters.fields.status'),
+      type: 'select',
+      group,
+      options: TICKET_STAGE_KINDS.map((v) => ({ value: v, label: t(`tickets.status.${v}`) })),
+      ops: ['is', 'isnot'],
+    },
+    { key: 'priority', label: t('tickets.form.priority'), type: 'select', group, options: CRM_TICKET_PRIORITIES.map((v) => ({ value: v, label: t(`tickets.priority.${v}`) })) },
+    { key: 'source', label: t('tickets.form.source'), type: 'select', group, options: CRM_TICKET_SOURCES.map((v) => ({ value: v, label: t(`tickets.source.${v}`) })) },
+    { key: 'owner', label: t('tickets.form.owner'), type: 'select', group, options: ownerOptions(t, o.owners) },
+    { key: 'created', label: t('filters.field.created'), type: 'date', group },
+    { key: 'closedAt', label: t('tickets.columns.closed'), type: 'date', group },
+  ];
+}
+
+/** Etapas de todos los pipelines para un select ("Pipeline › Etapa"). */
+export function stageOptionsOf(pipelines: Array<{ name: string; stages: Array<{ id: string; name: string }> }>): AdvFilterOption[] {
+  return pipelines.flatMap((p) => p.stages.map((s) => ({ value: s.id, label: pipelines.length > 1 ? `${p.name} › ${s.name}` : s.name })));
+}
+
+/** Lo que necesitan las propiedades de los objetos asociados para sus selects. */
+export interface AssocFilterSources {
+  owners: AdvFilterOption[];
+  /** Lifecycle, lead status, fuente y prioridad: las opciones del workspace. */
+  lifecycles: AdvFilterOption[];
+  leadStatuses: AdvFilterOption[];
+  sources: AdvFilterOption[];
+  priorities: AdvFilterOption[];
+  /** Industrias presentes en las empresas que ve quien mira. */
+  industries: AdvFilterOption[];
+  /** Pipelines que ve quien mira, con sus etapas. */
+  pipelines: Array<{ id: string; name: string; stages: Array<{ id: string; name: string }> }>;
+  /** Etiquetas de asociación del vínculo con cada objeto (assocLabelOptions del par). */
+  labels?: Partial<Record<AssocFilterKind, AdvFilterOption[]>>;
+  /** Propiedades propias que quien mira ve en cada objeto asociado. */
+  customDefs?: Partial<Record<AssocFilterKind, CrmCustomFieldRow[]>>;
+  /** Etapas de leads (para los leads asociados). */
+  leadStages?: AdvFilterOption[];
+  /** Pipelines de tickets con sus etapas (para los tickets asociados). */
+  ticketPipelines?: AssocFilterSources['pipelines'];
+}
+
+/** Las propiedades de los objetos asociados de un listado, en el orden de `kinds`. */
+export function associatedFilterSets(t: T, kinds: AssocFilterKind[], o: AssocFilterSources): AdvFilterField[] {
+  const common: Common = { t, owners: o.owners, tags: [], customDefs: [] };
+  const source: Record<AssocFilterKind, () => AdvFilterField[]> = {
+    company: () => companyFilterFields({ ...common, industries: o.industries, lifecycles: o.lifecycles }),
+    contact: () =>
+      contactFilterFields({ ...common, companies: [], lifecycles: o.lifecycles, leadStatuses: o.leadStatuses, sources: o.sources, scores: [] }),
+    deal: () =>
+      dealFilterFields({
+        ...common,
+        stages: stageOptionsOf(o.pipelines),
+        priorities: o.priorities,
+        sources: o.sources,
+        currencies: [],
+        forecastCategories: [],
+        pipelines: o.pipelines.map((p) => ({ value: p.id, label: p.name })),
+      }),
+    lead: () => leadFilterFields(t, { owners: o.owners, sources: o.sources, stages: o.leadStages ?? [] }),
+    ticket: () => ticketFilterFields(t, { owners: o.owners, pipelines: o.ticketPipelines ?? [] }),
+  };
+  return kinds.flatMap((kind) =>
+    associatedFilterFields(t, kind, source[kind](), o.labels?.[kind], { customDefs: o.customDefs?.[kind], owners: o.owners }),
+  );
+}
+
+/** Un objeto propio del workspace, con los textos ya traducidos con su nombre (el panel no sabe interpolar). */
+export interface ObjectAssocSource {
+  id: string;
+  /** "Vehículo asociado": va adelante de cada propiedad. */
+  prefix: string;
+  /** "Propiedades de vehículos asociados": el grupo del panel. */
+  group: string;
+  /** "Cantidad de vehículos asociados". */
+  countLabel: string;
+  /** Label de la propiedad primaria del objeto (vacío = el genérico "Nombre"). */
+  primaryLabel: string;
+  customDefs: CrmCustomFieldRow[];
+}
+
+/** Los textos de cada objeto propio para el panel, traducidos con su nombre (`tv` = el `t` de next-intl con valores). */
+export function objectAssocSources(
+  objects: Array<{ id: string; singular: string; plural: string; primaryLabel: string; customDefs: CrmCustomFieldRow[] }>,
+  tv: (key: string, values: Record<string, string>) => string,
+): ObjectAssocSource[] {
+  return objects.map((o) => {
+    const values = { name: o.singular, plural: o.plural };
+    return {
+      id: o.id,
+      prefix: tv('filters.assocObject', values),
+      group: tv('filters.groupAssocObject', values),
+      countLabel: tv('filters.assocCountObject', values),
+      primaryLabel: o.primaryLabel,
+      customDefs: o.customDefs,
+    };
+  });
+}
+
+/**
+ * Las propiedades de los registros de objetos propios asociados
+ * (`assoc.obj:<id>.<prop>`, lib/crm-filter-model.ts OBJECT_ASSOC_KEYS): nombre,
+ * owner, creación, actualización, las propiedades propias que quien mira ve y
+ * la cantidad, un grupo por objeto.
+ */
+export function objectAssocFilterFields(t: T, objects: ObjectAssocSource[], owners: AdvFilterOption[]): AdvFilterField[] {
+  return objects.flatMap((o): AdvFilterField[] => {
+    const { group, prefix } = o;
+    const props: AdvFilterField[] = [
+      { key: 'name', label: o.primaryLabel || t('filters.field.name'), type: 'text', group },
+      { key: 'owner', label: t('filters.field.owner'), type: 'select', group, options: ownerOptions(t, owners) },
+      { key: 'created', label: t('filters.field.created'), type: 'date', group },
+      { key: 'updated', label: t('filters.field.updated'), type: 'date', group },
+      ...customFilterFields(o.customDefs, owners, group),
+    ];
+    return [
+      ...props.map((f) => ({ ...f, key: objectAssocKey(o.id, f.key), label: `${prefix}: ${f.label}` })),
+      { key: objectAssocKey(o.id, 'count'), label: o.countLabel, type: 'number', group, ops: COUNT_OPS },
+    ];
+  });
 }
 
 /** key → tipo y operadores, para validar el filtro de la URL contra lo que el panel ofrece. */

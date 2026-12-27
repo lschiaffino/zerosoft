@@ -28,6 +28,7 @@ import {
   type FolderKey,
 } from './listFolders';
 import CrmIcon from './CrmIcon';
+import { listEntityOf, type ListEntity } from '@/lib/crm-list-shared';
 
 export interface ListRow {
   id: string;
@@ -53,8 +54,8 @@ interface ListsIndexProps {
   rows: ListRow[];
   /** Carpetas del workspace, por nombre. */
   folders: ListFolderOption[];
-  /** Campos del filtro de las listas dinámicas (listRuleFields). */
-  fields: RuleField[];
+  /** Campos del filtro de las listas dinámicas de cada objeto (listRuleFields). */
+  fields: Partial<Record<ListEntity, RuleField[]>>;
 }
 
 /** Carpetas plegadas en el árbol, por navegador. */
@@ -765,6 +766,7 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
                     <tr>
                       <th className="cell-check">{shown.length > 0 && selectAllBox('list-select-all')}</th>
                       <th>{t('lists.nameLabel')}</th>
+                      <th>{t('lists.object')}</th>
                       <th>{t('lists.kind')}</th>
                       {showFolderCol && <th>{tf('folder')}</th>}
                       <th className="num">{t('lists.membersTitle')}</th>
@@ -785,6 +787,7 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
                         <td className="crm-lf-subkind">
                           <span className="muted">{tf('subfolderKind', { count: totals.get(f.id) ?? 0 })}</span>
                         </td>
+                        <td className="crm-lf-subkind" />
                         <td className="num" />
                         <td className="num cell-date" />
                         <td className="table-stack-actions">
@@ -829,6 +832,9 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
                             <Link href={`/app/crm/lists/${row.id}`} className="cell-name">
                               {row.name}
                             </Link>
+                          </td>
+                          <td data-label={t('lists.object')} data-testid="list-row-object" data-entity={listEntityOf(row)}>
+                            {t(`lists.objects.${listEntityOf(row)}`)}
                           </td>
                           <td data-label={t('lists.kind')}>
                             <span className={`badge kind-${row.kind}`}>{t(`lists.${row.kind}`)}</span>

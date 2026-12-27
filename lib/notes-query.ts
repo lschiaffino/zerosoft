@@ -169,3 +169,30 @@ export function isEmptyNoteQuery(q: NoteQuery): boolean {
     !q.todo
   );
 }
+
+export interface HighlightPart {
+  text: string;
+  match: boolean;
+}
+
+/**
+ * Parte `text` en tramos marcando los que coinciden con alguno de `terms`
+ * (sin distinguir mayúsculas). Los términos salen de `parseNoteQuery`; la
+ * lista de notas los resalta en título y extracto.
+ */
+export function highlightParts(text: string, terms: readonly string[]): HighlightPart[] {
+  const uniq = [...new Set(terms.filter((t) => t.length > 0))].sort((a, b) => b.length - a.length);
+  if (!text || uniq.length === 0) return [{ text, match: false }];
+  const re = new RegExp(`(${uniq.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'giu');
+  const parts: HighlightPart[] = [];
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    const at = m.index ?? 0;
+    if (m[0].length === 0) continue;
+    if (at > last) parts.push({ text: text.slice(last, at), match: false });
+    parts.push({ text: m[0], match: true });
+    last = at + m[0].length;
+  }
+  if (last < text.length) parts.push({ text: text.slice(last), match: false });
+  return parts.length ? parts : [{ text, match: false }];
+}

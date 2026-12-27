@@ -743,7 +743,7 @@ async function localIssueFor(ws: string, linearId: string): Promise<string | nul
   const id = await getExternalId(ws, SOURCE, 'issue_uuid', linearId);
   if (!id) return null;
   const row = (await getDb()
-    .prepare('SELECT i.id, p.team_id, p.owner_id FROM track_issues i JOIN track_projects p ON p.id = i.project_id WHERE i.id = ?')
+    .prepare('SELECT i.id, p.team_id, p.owner_id FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id WHERE i.id = ?')
     .get(id)) as { id: string; team_id: string | null; owner_id: string | null } | undefined;
   return row && (row.team_id ?? row.owner_id) === ws ? row.id : null;
 }
@@ -1215,7 +1215,7 @@ async function pushComment(conn: LinearConnection, commentId: string): Promise<v
   const c = (await db
     .prepare(
       `SELECT c.id, c.issue_id, c.body, c.parent_id, u.name AS author_name, u.image AS author_image, p.team_id, p.owner_id
-       FROM track_issue_comments c JOIN track_issues i ON i.id = c.issue_id JOIN track_projects p ON p.id = i.project_id
+       FROM track_issue_comments c JOIN track_issues_live i ON i.id = c.issue_id JOIN track_projects p ON p.id = i.project_id
        LEFT JOIN users u ON u.id = c.user_id WHERE c.id = ?`,
     )
     .get(commentId)) as
@@ -1477,7 +1477,7 @@ async function pushIssueDelete(conn: LinearConnection, issueId: string, linearId
   const ws = conn.workspaceId;
   if (!copiesDeletes(conn.config)) throw new IntegrationSkip('deletes_off');
   // Sigue en Track (no debería pasar): no se borra en Linear.
-  if (await getDb().prepare('SELECT 1 FROM track_issues WHERE id = ?').get(issueId)) throw new IntegrationSkip('issue_exists');
+  if (await getDb().prepare('SELECT 1 FROM track_issues_live WHERE id = ?').get(issueId)) throw new IntegrationSkip('issue_exists');
   if ((await externalFor(ws, 'issue_uuid', issueId)) !== linearId) throw new IntegrationSkip('not_synced');
   const identifier = await externalFor(ws, 'issue', issueId);
   try {
@@ -1513,7 +1513,7 @@ async function pushCommentDelete(conn: LinearConnection, commentId: string, line
 async function removeLocalIssue(conn: LinearConnection, localId: string, identifier: string | null): Promise<void> {
   const ws = conn.workspaceId;
   const db = getDb();
-  const row = (await db.prepare('SELECT identifier, title FROM track_issues WHERE id = ?').get(localId)) as { identifier: string; title: string } | undefined;
+  const row = (await db.prepare('SELECT identifier, title FROM track_issues_live WHERE id = ?').get(localId)) as { identifier: string; title: string } | undefined;
   if (!row) return;
   await db.prepare('UPDATE track_issues SET parent_id = NULL WHERE parent_id = ?').run(localId);
   const { deleteIssueTree } = await import('./track-data');
@@ -1538,7 +1538,7 @@ async function removeLocalComment(conn: LinearConnection, linearId: string): Pro
     if (r.external_id.slice(issueId.length + 1) !== linearId) continue;
     // Solo un issue de este workspace.
     const owner = (await db
-      .prepare('SELECT p.team_id, p.owner_id FROM track_issues i JOIN track_projects p ON p.id = i.project_id WHERE i.id = ?')
+      .prepare('SELECT p.team_id, p.owner_id FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id WHERE i.id = ?')
       .get(issueId)) as { team_id: string | null; owner_id: string | null } | undefined;
     if (owner && (owner.team_id ?? owner.owner_id) === ws) {
       await removeIssueComment(issueId, r.local_id);
@@ -1633,7 +1633,7 @@ async function relationBetween(a: string, b: string): Promise<RelationRow | null
 /** Proyecto (team) de un issue de este workspace, o null. */
 async function issueProjectIn(ws: string, issueId: string): Promise<string | null> {
   const row = (await getDb()
-    .prepare('SELECT i.project_id, p.team_id, p.owner_id FROM track_issues i JOIN track_projects p ON p.id = i.project_id WHERE i.id = ?')
+    .prepare('SELECT i.project_id, p.team_id, p.owner_id FROM track_issues_live i JOIN track_projects p ON p.id = i.project_id WHERE i.id = ?')
     .get(issueId)) as { project_id: string; team_id: string | null; owner_id: string | null } | undefined;
   return row && (row.team_id ?? row.owner_id) === ws ? row.project_id : null;
 }
@@ -1684,7 +1684,7 @@ async function relationEnd(conn: LinearConnection, issueId: string): Promise<str
 }
 
 async function issueLabel(ws: string, issueId: string): Promise<string> {
-  return (await externalFor(ws, 'issue', issueId)) ?? ((await getDb().prepare('SELECT identifier FROM track_issues WHERE id = ?').get(issueId)) as { identifier: string } | undefined)?.identifier ?? '';
+  return (await externalFor(ws, 'issue', issueId)) ?? ((await getDb().prepare('SELECT identifier FROM track_issues_live WHERE id = ?').get(issueId)) as { identifier: string } | undefined)?.identifier ?? '';
 }
 
 /** Relación nueva en Track → issueRelationCreate (con el id elegido antes, así el webhook encuentra su par). */

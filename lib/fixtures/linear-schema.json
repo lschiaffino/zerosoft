@@ -369,6 +369,162 @@
    "type": "Boolean"
   }
  },
+ "CustomView": {
+  "archivedAt": {
+   "args": [],
+   "type": "DateTime"
+  },
+  "color": {
+   "args": [],
+   "type": "String"
+  },
+  "createdAt": {
+   "args": [],
+   "type": "DateTime"
+  },
+  "creator": {
+   "args": [],
+   "type": "User"
+  },
+  "description": {
+   "args": [],
+   "type": "String"
+  },
+  "feedItemFilterData": {
+   "args": [],
+   "type": "JSONObject"
+  },
+  "filterData": {
+   "args": [],
+   "type": "JSONObject"
+  },
+  "filterTimezone": {
+   "args": [],
+   "type": "String"
+  },
+  "filters": {
+   "args": [],
+   "type": "JSONObject"
+  },
+  "icon": {
+   "args": [],
+   "type": "String"
+  },
+  "id": {
+   "args": [],
+   "type": "ID"
+  },
+  "initiativeFilterData": {
+   "args": [],
+   "type": "JSONObject"
+  },
+  "initiatives": {
+   "args": [
+    "after",
+    "before",
+    "filter",
+    "first",
+    "includeArchived",
+    "last",
+    "orderBy"
+   ],
+   "type": "InitiativeConnection"
+  },
+  "issues": {
+   "args": [
+    "after",
+    "before",
+    "filter",
+    "first",
+    "includeArchived",
+    "includeSubTeams",
+    "last",
+    "orderBy",
+    "sort"
+   ],
+   "type": "IssueConnection"
+  },
+  "modelName": {
+   "args": [],
+   "type": "String"
+  },
+  "name": {
+   "args": [],
+   "type": "String"
+  },
+  "organization": {
+   "args": [],
+   "type": "Organization"
+  },
+  "organizationViewPreferences": {
+   "args": [],
+   "type": "ViewPreferences"
+  },
+  "owner": {
+   "args": [],
+   "type": "User"
+  },
+  "projectFilterData": {
+   "args": [],
+   "type": "JSONObject"
+  },
+  "projects": {
+   "args": [
+    "after",
+    "before",
+    "filter",
+    "first",
+    "includeArchived",
+    "includeSubTeams",
+    "last",
+    "orderBy",
+    "sort"
+   ],
+   "type": "ProjectConnection"
+  },
+  "shared": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "slugId": {
+   "args": [],
+   "type": "String"
+  },
+  "team": {
+   "args": [],
+   "type": "Team"
+  },
+  "updatedAt": {
+   "args": [],
+   "type": "DateTime"
+  },
+  "updatedBy": {
+   "args": [],
+   "type": "User"
+  },
+  "userViewPreferences": {
+   "args": [],
+   "type": "ViewPreferences"
+  },
+  "viewPreferencesValues": {
+   "args": [],
+   "type": "ViewPreferencesValues"
+  }
+ },
+ "CustomViewConnection": {
+  "edges": {
+   "args": [],
+   "type": "CustomViewEdge"
+  },
+  "nodes": {
+   "args": [],
+   "type": "CustomView"
+  },
+  "pageInfo": {
+   "args": [],
+   "type": "PageInfo"
+  }
+ },
  "CustomerNeedConnection": {
   "edges": {
    "args": [],
@@ -3041,6 +3197,56 @@
    "type": "PageInfo"
   }
  },
+ "ProjectRelation": {
+  "anchorType": {
+   "args": [],
+   "type": "String"
+  },
+  "archivedAt": {
+   "args": [],
+   "type": "DateTime"
+  },
+  "createdAt": {
+   "args": [],
+   "type": "DateTime"
+  },
+  "id": {
+   "args": [],
+   "type": "ID"
+  },
+  "project": {
+   "args": [],
+   "type": "Project"
+  },
+  "projectMilestone": {
+   "args": [],
+   "type": "ProjectMilestone"
+  },
+  "relatedAnchorType": {
+   "args": [],
+   "type": "String"
+  },
+  "relatedProject": {
+   "args": [],
+   "type": "Project"
+  },
+  "relatedProjectMilestone": {
+   "args": [],
+   "type": "ProjectMilestone"
+  },
+  "type": {
+   "args": [],
+   "type": "String"
+  },
+  "updatedAt": {
+   "args": [],
+   "type": "DateTime"
+  },
+  "user": {
+   "args": [],
+   "type": "User"
+  }
+ },
  "ProjectRelationConnection": {
   "edges": {
    "args": [],
@@ -3246,6 +3452,19 @@
    ],
    "type": "CommentConnection"
   },
+  "customViews": {
+   "args": [
+    "after",
+    "before",
+    "filter",
+    "first",
+    "includeArchived",
+    "last",
+    "orderBy",
+    "sort"
+   ],
+   "type": "CustomViewConnection"
+  },
   "cycles": {
    "args": [
     "after",
@@ -3348,6 +3567,17 @@
    ],
    "type": "ProjectMilestoneConnection"
   },
+  "projectRelations": {
+   "args": [
+    "after",
+    "before",
+    "first",
+    "includeArchived",
+    "last",
+    "orderBy"
+   ],
+   "type": "ProjectRelationConnection"
+  },
   "projectUpdates": {
    "args": [
     "after",
@@ -3384,6 +3614,16 @@
     "orderBy"
    ],
    "type": "TeamConnection"
+  },
+  "template": {
+   "args": [
+    "id"
+   ],
+   "type": "Template"
+  },
+  "templates": {
+   "args": [],
+   "type": "Template"
   },
   "users": {
    "args": [
@@ -3977,6 +4217,88 @@
    "type": "PageInfo"
   }
  },
+ "Template": {
+  "archivedAt": {
+   "args": [],
+   "type": "DateTime"
+  },
+  "color": {
+   "args": [],
+   "type": "String"
+  },
+  "content": {
+   "args": [],
+   "type": "String"
+  },
+  "createdAt": {
+   "args": [],
+   "type": "DateTime"
+  },
+  "creator": {
+   "args": [],
+   "type": "User"
+  },
+  "description": {
+   "args": [],
+   "type": "String"
+  },
+  "hasFormFields": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "icon": {
+   "args": [],
+   "type": "String"
+  },
+  "id": {
+   "args": [],
+   "type": "ID"
+  },
+  "inheritedFrom": {
+   "args": [],
+   "type": "Template"
+  },
+  "lastAppliedAt": {
+   "args": [],
+   "type": "DateTime"
+  },
+  "lastUpdatedBy": {
+   "args": [],
+   "type": "User"
+  },
+  "name": {
+   "args": [],
+   "type": "String"
+  },
+  "organization": {
+   "args": [],
+   "type": "Organization"
+  },
+  "pipeline": {
+   "args": [],
+   "type": "ReleasePipeline"
+  },
+  "sortOrder": {
+   "args": [],
+   "type": "Float"
+  },
+  "team": {
+   "args": [],
+   "type": "Team"
+  },
+  "templateData": {
+   "args": [],
+   "type": "JSON"
+  },
+  "type": {
+   "args": [],
+   "type": "String"
+  },
+  "updatedAt": {
+   "args": [],
+   "type": "DateTime"
+  }
+ },
  "TeamMembershipConnection": {
   "edges": {
    "args": [],
@@ -4257,6 +4579,1040 @@
   "pageInfo": {
    "args": [],
    "type": "PageInfo"
+  }
+ },
+ "ViewPreferencesValues": {
+  "automationFieldLastExecuted": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "automationFieldStats": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "automationFieldTeam": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "automationFieldTrigger": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "automationGrouping": {
+   "args": [],
+   "type": "String"
+  },
+  "automationOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "automationRunHistoryGroupNoChanges": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "automationRunHistoryShowChangeCount": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "automationRunHistoryShowDuration": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "automationRunHistoryShowInitiativeIdentifier": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "automationRunHistoryShowIssueIdentifier": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "automationRunHistoryShowProjectIdentifier": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "automationShowDescendants": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "automationShowDisabled": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "automationShowTemplates": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "automationStatsPeriod": {
+   "args": [],
+   "type": "String"
+  },
+  "closedIssuesOrderedByRecency": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "columnOrderBoard": {
+   "args": [],
+   "type": "String"
+  },
+  "columnOrderList": {
+   "args": [],
+   "type": "String"
+  },
+  "continuousPipelineReleaseFieldReleaseDate": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "continuousPipelineReleaseFieldReleaseNote": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "continuousPipelineReleaseFieldVersion": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "continuousPipelineReleasesViewGrouping": {
+   "args": [],
+   "type": "String"
+  },
+  "customViewFieldDateCreated": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customViewFieldDateUpdated": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customViewFieldOwner": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customViewFieldVisibility": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customViewsOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "customerFieldDomains": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customerFieldOwner": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customerFieldRequestCount": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customerFieldRevenue": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customerFieldSize": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customerFieldSource": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customerFieldStatus": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customerFieldTier": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customerPageNeedsFieldIssueIdentifier": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customerPageNeedsFieldIssuePriority": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customerPageNeedsFieldIssueStatus": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customerPageNeedsFieldIssueTargetDueDate": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customerPageNeedsShowCompletedIssuesAndProjects": {
+   "args": [],
+   "type": "String"
+  },
+  "customerPageNeedsShowImportantFirst": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "customerPageNeedsViewGrouping": {
+   "args": [],
+   "type": "String"
+  },
+  "customerPageNeedsViewOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "customersViewOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "dashboardFieldDateCreated": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "dashboardFieldDateUpdated": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "dashboardFieldOwner": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "dashboardsOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "documentFieldCreator": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "documentFieldDateCreated": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "documentFieldDateUpdated": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "documentFieldOwner": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "documentFieldParent": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "embeddedCustomerNeedsShowImportantFirst": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "embeddedCustomerNeedsViewOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "fieldAssignee": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldCustomerCount": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldCustomerRevenue": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldCycle": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldDateArchived": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldDateCreated": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldDateMyActivity": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldDateUpdated": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldDueDate": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldEstimate": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldId": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldLabels": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldLinkCount": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldMilestone": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldPreviewLinks": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldPriority": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldProject": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldPullRequests": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldRelease": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldSentryIssues": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldSla": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldStatus": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldTimeInCurrentStatus": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "fieldUserPresence": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "focusViewGrouping": {
+   "args": [],
+   "type": "String"
+  },
+  "focusViewOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "focusViewOrderingDirection": {
+   "args": [],
+   "type": "String"
+  },
+  "groupOrderingMode": {
+   "args": [],
+   "type": "String"
+  },
+  "hiddenColumns": {
+   "args": [],
+   "type": "String"
+  },
+  "hiddenGroupsList": {
+   "args": [],
+   "type": "String"
+  },
+  "hiddenRows": {
+   "args": [],
+   "type": "String"
+  },
+  "inboxViewGrouping": {
+   "args": [],
+   "type": "String"
+  },
+  "inboxViewOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "initiativeFieldActivity": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldDateCompleted": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldDateCreated": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldDateUpdated": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldDescription": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldHealth": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldId": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldInitiativeHealth": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldLabels": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldLeadTeam": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldOwner": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldPriority": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldProjects": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldStartDate": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldStatus": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldTargetDate": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeFieldTeams": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "initiativeGrouping": {
+   "args": [],
+   "type": "String"
+  },
+  "initiativeGroupingLabelGroupId": {
+   "args": [],
+   "type": "String"
+  },
+  "initiativeLabelGroupColumns": {
+   "args": [],
+   "type": "ViewPreferencesInitiativeLabelGroupColumn"
+  },
+  "initiativesViewOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "issueGrouping": {
+   "args": [],
+   "type": "String"
+  },
+  "issueGroupingLabelGroupId": {
+   "args": [],
+   "type": "String"
+  },
+  "issueNesting": {
+   "args": [],
+   "type": "String"
+  },
+  "issueSubGrouping": {
+   "args": [],
+   "type": "String"
+  },
+  "issueSubGroupingLabelGroupId": {
+   "args": [],
+   "type": "String"
+  },
+  "layout": {
+   "args": [],
+   "type": "String"
+  },
+  "memberFieldJoined": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "memberFieldStatus": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "memberFieldTeams": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "openInSplitView": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectCustomerNeedsShowCompletedIssuesLast": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectCustomerNeedsShowImportantFirst": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectCustomerNeedsViewGrouping": {
+   "args": [],
+   "type": "String"
+  },
+  "projectCustomerNeedsViewOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "projectFieldActivity": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldCustomerCount": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldCustomerRevenue": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldDateCompleted": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldDateCreated": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldDateUpdated": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldDescription": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldDescriptionBoard": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldHealth": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldHealthTimeline": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldId": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldInitiatives": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldIssues": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldLabels": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldLead": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldLeadTimeline": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldMembers": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldMembersBoard": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldMembersList": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldMembersTimeline": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldMilestone": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldMilestoneTimeline": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldPredictions": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldPredictionsTimeline": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldPriority": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldRelations": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldRelationsTimeline": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldRoadmaps": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldRoadmapsBoard": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldRoadmapsList": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldRoadmapsTimeline": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldRolloutStage": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldStartDate": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldStatus": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldStatusTimeline": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldTargetDate": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldTeams": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldTeamsBoard": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldTeamsList": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectFieldTeamsTimeline": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "projectGroupOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "projectGrouping": {
+   "args": [],
+   "type": "String"
+  },
+  "projectGroupingDateResolution": {
+   "args": [],
+   "type": "String"
+  },
+  "projectGroupingLabelGroupId": {
+   "args": [],
+   "type": "String"
+  },
+  "projectLabelGroupColumns": {
+   "args": [],
+   "type": "ViewPreferencesProjectLabelGroupColumn"
+  },
+  "projectLayout": {
+   "args": [],
+   "type": "String"
+  },
+  "projectShowEmptyGroups": {
+   "args": [],
+   "type": "String"
+  },
+  "projectShowEmptyGroupsBoard": {
+   "args": [],
+   "type": "String"
+  },
+  "projectShowEmptyGroupsList": {
+   "args": [],
+   "type": "String"
+  },
+  "projectShowEmptyGroupsTimeline": {
+   "args": [],
+   "type": "String"
+  },
+  "projectShowEmptySubGroups": {
+   "args": [],
+   "type": "String"
+  },
+  "projectShowEmptySubGroupsBoard": {
+   "args": [],
+   "type": "String"
+  },
+  "projectShowEmptySubGroupsList": {
+   "args": [],
+   "type": "String"
+  },
+  "projectShowEmptySubGroupsTimeline": {
+   "args": [],
+   "type": "String"
+  },
+  "projectSubGrouping": {
+   "args": [],
+   "type": "String"
+  },
+  "projectSubGroupingLabelGroupId": {
+   "args": [],
+   "type": "String"
+  },
+  "projectViewOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "projectZoomLevel": {
+   "args": [],
+   "type": "String"
+  },
+  "releasePipelineFieldLatestRelease": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "releasePipelineFieldReleases": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "releasePipelineFieldTeams": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "releasePipelineFieldType": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "releasePipelineGrouping": {
+   "args": [],
+   "type": "String"
+  },
+  "releasePipelinesViewOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "reviewFieldAgentActivity": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "reviewFieldAutopilot": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "reviewFieldAvatar": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "reviewFieldChecks": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "reviewFieldGithubTeam": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "reviewFieldIdentifier": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "reviewFieldLabels": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "reviewFieldOpenedAt": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "reviewFieldPreviewLinks": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "reviewFieldQuickToReview": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "reviewFieldRepository": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "reviewFieldReviewers": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "reviewFieldRisk": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "reviewFieldSla": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "reviewFieldStatusDetails": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "reviewGrouping": {
+   "args": [],
+   "type": "String"
+  },
+  "reviewViewOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "scheduledPipelineReleaseFieldCompletion": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "scheduledPipelineReleaseFieldDescription": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "scheduledPipelineReleaseFieldReleaseDate": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "scheduledPipelineReleaseFieldReleaseNote": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "scheduledPipelineReleaseFieldVersion": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "scheduledPipelineReleasesViewGrouping": {
+   "args": [],
+   "type": "String"
+  },
+  "scheduledPipelineReleasesViewOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "searchResultType": {
+   "args": [],
+   "type": "String"
+  },
+  "searchViewOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "showArchivedItems": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showCompletedAgentSessions": {
+   "args": [],
+   "type": "String"
+  },
+  "showCompletedIssues": {
+   "args": [],
+   "type": "String"
+  },
+  "showCompletedProjects": {
+   "args": [],
+   "type": "String"
+  },
+  "showCompletedReviews": {
+   "args": [],
+   "type": "String"
+  },
+  "showDraftReviews": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showEmptyGroups": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showEmptyGroupsBoard": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showEmptyGroupsList": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showEmptySubGroups": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showEmptySubGroupsBoard": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showEmptySubGroupsList": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showNestedInitiatives": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showOnlyLeadTeamProjects": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showOnlySnoozedItems": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showParents": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showReadItems": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showSnoozedItems": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showSubInitiativeProjects": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showSubIssues": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showSubTeamIssues": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showSubTeamProjects": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showSupervisedIssues": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showTeamInitiatives": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showTeamReviews": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showTriageIssues": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "showUnreadItemsFirst": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "teamFieldCycle": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "teamFieldDateCreated": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "teamFieldDateUpdated": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "teamFieldIdentifier": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "teamFieldMembers": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "teamFieldMembership": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "teamFieldOwner": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "teamFieldProjects": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "teamViewOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "timelineChronologyShowCycleTeamIds": {
+   "args": [],
+   "type": "String"
+  },
+  "timelineChronologyShowWeekNumbers": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "timelineShowProjectsAside": {
+   "args": [],
+   "type": "Boolean"
+  },
+  "timelineZoomScale": {
+   "args": [],
+   "type": "Float"
+  },
+  "triageViewOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "viewOrdering": {
+   "args": [],
+   "type": "String"
+  },
+  "viewOrderingDirection": {
+   "args": [],
+   "type": "String"
+  },
+  "workspaceMembersViewOrdering": {
+   "args": [],
+   "type": "String"
   }
  },
  "Webhook": {

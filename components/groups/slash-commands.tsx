@@ -7,7 +7,7 @@ import type { ProviderCaps } from '@/lib/groups-provider';
 import type { SlashCommand, SlashOption } from '@/lib/slash-commands';
 import type { AiCompose } from '@/components/ai/useAiCompose';
 import { useAiSlashCommands } from '@/components/ai/slash-commands';
-import { ArchiveIcon, CalendarCheck, CheckCircle, ClockIcon, DocIcon, GroupIcon, Lock, MuteIcon, Note, Panel, Person, PinIcon, PollIcon, Retry, SendIcon, Smiley, Sparkle, Ticket, UserPlus } from './wa/icons';
+import { ArchiveIcon, CalendarCheck, ChatIcon, CheckCircle, ClockIcon, DocIcon, GroupIcon, LabelIcon, Lock, MuteIcon, Note, Panel, Person, PinIcon, PollIcon, ReadIcon, Retry, SendIcon, Smiley, Sparkle, Ticket, TranslateIcon, UnreadIcon, UserPlus } from './wa/icons';
 
 /**
  * Lo que el hilo de Lines ya sabe hacer, para armar sus comandos con "/".
@@ -25,6 +25,8 @@ export interface LinesSlashContext {
   mode: 'reply' | 'note';
   messages: MessageDto[];
   translateOn: boolean;
+  /** false: un admin le apagó la IA de Lines a quien mira; sin resumen ni traducción. */
+  aiOn?: boolean;
   /** "Ayudame a escribir", o null si acá no se ofrece (nota interna, edición). */
   ai: AiCompose | null;
   patchChat: (body: Record<string, unknown>) => unknown;
@@ -123,6 +125,7 @@ export function useLinesSlashCommands(ctx: LinesSlashContext): SlashCommand[] {
       },
       {
         aliases: ['tag', 'labels'],
+        ...icon(<LabelIcon size={18} />),
         emptyText: t('label.empty'),
         args: () => ctx.labels.map((l) => ({ id: l.id, label: l.name, color: l.color, checked: chat.labels.some((x) => x.id === l.id) })),
       },
@@ -149,11 +152,11 @@ export function useLinesSlashCommands(ctx: LinesSlashContext): SlashCommand[] {
   add(chat.muted ? 'unmute' : 'mute', ctx.toggleMute, { aliases: chat.muted ? [] : ['silence'], ...icon(<MuteIcon size={18} />) });
   add(chat.pinned ? 'unpin' : 'pin', () => void ctx.patchChat({ pinned: !chat.pinned }), { shortcut: 'P', ...icon(<PinIcon size={18} />) });
   add(chat.archived ? 'unarchive' : 'archive', ctx.toggleArchived, icon(<ArchiveIcon size={18} />));
-  add(chat.unread > 0 ? 'read' : 'unread', ctx.toggleUnread, { shortcut: 'U' });
-  add('summary', ctx.summarize, { aliases: ['summarize', 'tldr'], ...icon(<Sparkle size={18} />) });
+  add(chat.unread > 0 ? 'read' : 'unread', ctx.toggleUnread, { shortcut: 'U', ...icon(chat.unread > 0 ? <ReadIcon size={18} /> : <UnreadIcon size={18} />) });
+  if (ctx.aiOn !== false) add('summary', ctx.summarize, { aliases: ['summarize', 'tldr'], ...icon(<Sparkle size={18} />) });
   // Traducir: los mensajes del cliente (lo del menú del chat, L) o, con AI, lo que se escribió (los idiomas de la barra).
   const aiTranslate = aiCommands.find((c) => c.id === 'translate');
-  add(
+  if (ctx.aiOn !== false) add(
     'translate',
     (o) => {
       if (!o) return;
@@ -162,6 +165,7 @@ export function useLinesSlashCommands(ctx: LinesSlashContext): SlashCommand[] {
     },
     {
       aliases: ['language'],
+      ...icon(<TranslateIcon size={18} />),
       emptyText: t('translate.empty'),
       args: (env) => [
         { id: 'chat', label: t('translate.chat'), hint: 'L', keywords: words(t('translate.chatKeys')), checked: ctx.translateOn },
@@ -170,7 +174,7 @@ export function useLinesSlashCommands(ctx: LinesSlashContext): SlashCommand[] {
     },
   );
   add('details', ctx.toggleDetails, { aliases: ['info'], ...icon(<Panel size={18} />) });
-  add('quick-replies', ctx.manageQuickReplies, { key: 'quick', aliases: ['replies', 'snippets'] });
+  add('quick-replies', ctx.manageQuickReplies, { key: 'quick', aliases: ['replies', 'snippets'], ...icon(<ChatIcon size={18} />) });
 
   // AI: lo mismo que la barra "Ayudame a escribir" (nunca manda: deja un borrador para revisar).
   return [...out, ...aiCommands.filter((c) => c !== aiTranslate)];

@@ -9,6 +9,8 @@
 export const BOARD_MAX_SCENE_BYTES = 4 * 1024 * 1024;
 /** Tope de la miniatura SVG de la grilla. */
 export const BOARD_MAX_THUMB_BYTES = 150 * 1024;
+/** Atributo de la miniatura esquemática que hace el servidor (lib/board-templates.ts): el editor la cambia por la real al abrir la pizarra. */
+export const SCHEMATIC_THUMB_MARK = 'data-zs-schematic';
 
 export interface BoardScene {
   elements: unknown[];

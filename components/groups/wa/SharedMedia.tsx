@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import MediaViewer, { type ViewerItem } from './MediaViewer';
+import type { ViewerItem } from './MediaViewer';
+import { MediaViewer } from './lazy-panels';
 import { DocIcon } from './icons';
 import { posterFrame } from './format';
 import type { SheetSharedItem } from './ContactSheet';

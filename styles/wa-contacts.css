@@ -38,10 +38,13 @@
 .wc-name-sub { font-size: 0.8125rem; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wc-name-sub:empty { display: none; }
 .wc-chips { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+/* Bloque en línea y no flex: en un flex el texto es un hijo anónimo y los puntos suspensivos no aparecen
+   (el nombre largo de una línea quedaba cortado a mitad de letra). */
 .wc-chip {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  vertical-align: middle;
   min-height: 24px;
+  line-height: 22px;
   max-width: 200px;
   padding: 0 6px;
   overflow: hidden;

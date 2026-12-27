@@ -16,7 +16,9 @@ import { redirect } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { listTags } from '@/lib/crm-tags';
 import { getCrmSettings, listExchangeRates, missingRates } from '@/lib/crm-currency';
-import { getMemberVisibility, listSalesTeams, sessionScope } from '@/lib/crm-visibility';
+import { listSalesTeams, sessionScope } from '@/lib/crm-visibility';
+import { getMemberAccess } from '@/lib/crm-record-access';
+import { listMemberAccessOverrides } from '@/lib/crm-member-access';
 import { getAssignmentRule, listAssignmentHistory, unavailablePeople } from '@/lib/crm-assignment';
 import { listScoreRules, listScores, scoreRulesForViewer } from '@/lib/crm-scoring';
 import { quotaProgress } from '@/lib/crm-quotas';
@@ -30,6 +32,8 @@ import PipelineRulesPanel from '@/components/crm/PipelineRulesPanel';
 import { redactStagesFor } from '@/lib/crm-stage-move';
 import CallOutcomesSettings from '@/components/crm/CallOutcomesSettings';
 import CustomFieldsPanel from '@/components/crm/CustomFieldsPanel';
+import PropertyGroupsPanel from '@/components/crm/PropertyGroupsPanel';
+import { listAllPropertyGroups, PROPERTY_GROUP_ENTITIES } from '@/lib/crm-property-groups';
 import CalcPropertiesPanel from '@/components/crm/CalcPropertiesPanel';
 import { CALC_ENTITIES } from '@/lib/crm-calc-shared';
 import ImportPanel from '@/components/crm/ImportPanel';
@@ -41,7 +45,9 @@ import OutlookPanel from '@/components/crm/OutlookPanel';
 import VoicePanel from '@/components/crm/VoicePanel';
 import EmailTrackingSetting from '@/components/crm/EmailTrackingSetting';
 import NeverLogSetting from '@/components/crm/NeverLogSetting';
-import { getNeverLog } from '@/lib/crm-email-never-log';
+import EmailSignatureSetting from '@/components/crm/EmailSignatureSetting';
+import { getEmailSignatureParts } from '@/lib/crm-email-signature';
+import { getNeverLog, getPersonalNeverLog } from '@/lib/crm-email-never-log';
 import BccAddressSetting from '@/components/crm/BccAddressSetting';
 import { getBccDeal, getBccUnknown, getCrmBccAddress } from '@/lib/crm-bcc';
 import ExtensionPanel from '@/components/crm/ExtensionPanel';
@@ -58,6 +64,7 @@ import ApprovalRulesPanel from '@/components/crm/ApprovalRulesPanel';
 import { listApprovalRules } from '@/lib/crm-approvals';
 import LegacySettingsAnchor from '@/components/crm/LegacySettingsAnchor';
 import LeadStagesEditor from '@/components/crm/LeadStagesEditor';
+import { customFieldUsage, listArchivedProperties } from '@/lib/crm-property-archive';
 import TicketPipelinesEditor from '@/components/crm/TicketPipelinesEditor';
 import FieldPermissionsPanel from '@/components/crm/FieldPermissionsPanel';
 import PropertyConditionsPanel from '@/components/crm/PropertyConditionsPanel';
@@ -99,8 +106,8 @@ type SessionUser = Awaited<ReturnType<typeof requireUser>>;
 async function workspacePeople(user: SessionUser) {
   const members = workspaceTeamId(user)
     ? await listMembers(workspaceTeamId(user)!)
-    : [{ user_id: user.id, email: user.email, name: user.name ?? null }];
-  return members.map((m) => ({ id: m.user_id, label: m.name || m.email }));
+    : [{ user_id: user.id, email: user.email, name: user.name ?? null, role: 'owner' }];
+  return members.map((m) => ({ id: m.user_id, label: m.name || m.email, role: m.role }));
 }
 
 /**
@@ -125,7 +132,12 @@ export default async function CrmSettingsPage(props: {
   let body: React.ReactNode = null;
 
   if (tab === 'access') {
-    const [people, visibility, salesTeams] = await Promise.all([workspacePeople(user), getMemberVisibility(user.id), listSalesTeams(user.id)]);
+    const [people, memberAccess, salesTeams, overrides] = await Promise.all([
+      workspacePeople(user),
+      getMemberAccess(user.id),
+      listSalesTeams(user.id),
+      admin ? listMemberAccessOverrides(user.id) : Promise.resolve([]),
+    ]);
     body = (
       <FormSection setting="crm-access"
         title={t('access.title')}
@@ -136,13 +148,26 @@ export default async function CrmSettingsPage(props: {
               members: (chunks) => <Link href="/app/settings/members">{chunks}</Link>,
               teams: (chunks) => <Link href="/app/settings/teams">{chunks}</Link>,
             })}
+            {/* Registro de auditoría del CRM (exports, imports, borrados masivos, ajustes): solo admins. */}
+            {admin && (
+              <span className="crm-audit-link-line">
+                <Link href="/app/crm/audit" data-testid="crm-audit-link">
+                  {t('access.auditLink')}
+                </Link>
+              </span>
+            )}
           </p>
         }
       >
         <AccessPanel
-          visibility={visibility}
-          teams={salesTeams.map((x) => ({ id: x.id, name: x.name, members: x.members, parentId: x.parentId }))}
-          people={people}
+          visibility={memberAccess.visibility}
+          editLevel={memberAccess.edit}
+          deleteLevel={memberAccess.delete}
+          objectLevels={memberAccess.objects}
+          teams={salesTeams.map((x) => ({ id: x.id, name: x.name, members: x.members, parentId: x.parentId, primaryMembers: x.primaryMembers }))}
+          people={people.map(({ id, label }) => ({ id, label }))}
+          members={people.filter((p) => p.role === 'member').map(({ id, label }) => ({ id, label }))}
+          overrides={overrides}
           canEdit={admin}
         />
       </FormSection>
@@ -240,6 +265,8 @@ export default async function CrmSettingsPage(props: {
               create_rule: p.create_rule ?? '',
               edit_rule: p.edit_rule ?? '',
               access_rule: p.access_rule ?? '',
+              close_date_auto: (p as { close_date_auto?: number | null }).close_date_auto ?? 1,
+              close_date_clear_on_reopen: (p as { close_date_clear_on_reopen?: number | null }).close_date_clear_on_reopen ?? 0,
               stages: p.stages.map((s) => ({ id: s.id, name: s.name, is_won: s.is_won, is_lost: s.is_lost })),
             }))}
             objects={ruleObjects}
@@ -321,6 +348,12 @@ export default async function CrmSettingsPage(props: {
       resolveCreateForm(viewer, 'companies'),
       resolveCreateForm(viewer, 'deals'),
     ]);
+    // Uso de cada propiedad y propiedades archivadas: cuentan todo el workspace, solo para owners y admins.
+    const listedFields = customFields.filter((f) => !f.entity.startsWith('obj:') && !f.calc);
+    const [fieldUsage, archivedFields] = await Promise.all([
+      admin ? customFieldUsage(user.id, listedFields) : Promise.resolve(undefined),
+      admin ? listArchivedProperties(user.id).then((rows) => rows.filter((r) => !r.entity.startsWith('obj:'))) : Promise.resolve([]),
+    ]);
     const [contactPreview, companyPreview, dealPreview, leadPreview] = await Promise.all(
       // La vista previa por defecto (las de equipo las pide el panel al elegirlas).
       LAYOUT_ENTITIES.map((e) => previewLayoutFor(viewer, e).then((r) => r.layout)),
@@ -347,9 +380,26 @@ export default async function CrmSettingsPage(props: {
     body = (
       <>
         <CrmDataSettingsLive />
+        {/* Calidad de datos (formato, duplicados, propiedades sin uso, imports): solo admins. */}
+        {admin && (
+          <FormSection setting="crm-data-quality" title={t('dataQuality.title')} description={t('dataQuality.description')}>
+            <Link href="/app/crm/data-quality" className="btn btn-secondary btn-sm" data-testid="crm-dq-settings-link">
+              {t('dataQuality.settingsLink')}
+            </Link>
+          </FormSection>
+        )}
         <FormSection setting="crm-custom-fields" title={t('settings.customFields')} description={t('settings.customFieldsDesc')}>
-          <CustomFieldsPanel initialFields={customFields.filter((f) => !f.entity.startsWith('obj:') && !f.calc)} canEditUnique={admin} />
+          <CustomFieldsPanel initialFields={listedFields} canEditUnique={admin} canArchive={admin} usage={fieldUsage} archived={archivedFields} />
         </FormSection>
+        {/* Grupos de propiedades en un solo lugar: renombrar, ordenar y borrar (solo admins). */}
+        {admin && (
+          <FormSection setting="crm-property-groups" title={t('propertyGroups.title')} description={t('propertyGroups.desc')}>
+            <PropertyGroupsPanel
+              initialGroups={await listAllPropertyGroups(user.id)}
+              entities={PROPERTY_GROUP_ENTITIES.map((value) => ({ value, label: t(`settings.entities.${value}`) }))}
+            />
+          </FormSection>
+        )}
         <FormSection setting="crm-calc-properties" title={t('calcProps.title')} description={t('calcProps.desc')}>
           <CalcPropertiesPanel
             fields={customFields.filter((f) => (CALC_ENTITIES as readonly string[]).includes(f.entity))}
@@ -497,17 +547,21 @@ export default async function CrmSettingsPage(props: {
     // Gmail es personal: el de la persona logueada (no el del dueño del workspace).
     const gmail = await getIntegration(realUserId(user), 'gmail');
     const outlook = await getIntegration(realUserId(user), OUTLOOK_PROVIDER);
-    const [mailbox, emailSettings, apps, outlookSync, voiceSettings, neverLog, bcc, bccUnknown, bccDeal] = await Promise.all([
+    const [mailbox, emailSettings, apps, outlookSync, voiceSettings, neverLog, myNeverLog, bcc, bccUnknown, bccDeal, mySignature] = await Promise.all([
       gmail ? getMailboxSync(user.id, realUserId(user)) : Promise.resolve(null),
       getEmailSettings(user.id),
       listApps(user.id),
       outlook ? getOutlookSync(user.id, realUserId(user)) : Promise.resolve(null),
       getVoiceSettings(user.id),
       getNeverLog(user.id),
+      // La lista personal es de quien está logueado, como su Gmail.
+      getPersonalNeverLog(user.id, realUserId(user)),
       // La dirección BCC es personal, como Gmail: la de la persona logueada.
       getCrmBccAddress(user.id, realUserId(user)),
       getBccUnknown(user.id),
       getBccDeal(user.id),
+      // La firma también es de quien está logueado.
+      getEmailSignatureParts(user.id, realUserId(user)),
     ]);
     const voiceMissing = missingVoiceEnv();
     const formatSync = (raw: string | null | undefined) =>
@@ -551,11 +605,17 @@ export default async function CrmSettingsPage(props: {
             redirectUri={outlookRedirectUri()}
           />
         </FormSection>
+        <FormSection setting="crm-email-signature" title={t('settings.signatureTitle')} description={t('settings.signatureDesc')}>
+          <EmailSignatureSetting initial={mySignature.body} initialFormat={mySignature.format} />
+        </FormSection>
         <FormSection setting="crm-email-tracking" title={t('settings.trackingTitle')} description={t('settings.trackingDesc')}>
           <EmailTrackingSetting enabled={emailSettings.trackingEnabled} canEdit={admin} />
         </FormSection>
         <FormSection setting="crm-never-log" title={t('settings.neverLogTitle')} description={t('settings.neverLogDesc')}>
           <NeverLogSetting initial={neverLog} canEdit={admin} />
+        </FormSection>
+        <FormSection setting="crm-never-log-personal" title={t('settings.neverLogPersonalTitle')} description={t('settings.neverLogPersonalDesc')}>
+          <NeverLogSetting initial={myNeverLog} canEdit scope="personal" />
         </FormSection>
         <FormSection setting="crm-bcc" title={t('settings.bccTitle')} description={t('settings.bccDesc')}>
           <BccAddressSetting address={bcc.address} unknown={bccUnknown} deal={bccDeal} canEdit={admin} />
@@ -592,7 +652,7 @@ export default async function CrmSettingsPage(props: {
           <ImportHistory />
         </FormSection>
         <FormSection setting="crm-export" title={t('settings.exportCta')} description={t('settings.exportTagline')}>
-          {canExportCrm(user) ? <ExportPanel locale={locale} /> : <p className="ui-help">{t('settings.exportNoPermission')}</p>}
+          {canExportCrm(user) ? <ExportPanel locale={locale} workspaceId={user.id} /> : <p className="ui-help">{t('settings.exportNoPermission')}</p>}
         </FormSection>
       </>
     );

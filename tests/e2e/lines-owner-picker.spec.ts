@@ -67,7 +67,10 @@ test('un admin elige el dueño de una línea en su fila; el member lo ve y no lo
   try {
     const created = await request.post('/api/groups/numbers', { data: { provider: 'fake', name: `Linea Dueño ${tag}` } });
     expect(created.status(), await created.text()).toBe(201);
-    const { id } = (await created.json()) as { id: string };
+    const { id, ownerId } = (await created.json()) as { id: string; ownerId: string | null };
+    // Una línea nueva queda a nombre de quien la agrega, también si es admin. Para elegir el dueño desde cero, se le quita.
+    expect(ownerId).toBeTruthy();
+    expect((await request.patch(`/api/groups/numbers/${id}`, { data: { ownerId: null } })).status()).toBe(200);
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/en/app/lines/settings?tab=numbers', { waitUntil: 'networkidle' });
@@ -75,7 +78,7 @@ test('un admin elige el dueño de una línea en su fila; el member lo ve y no lo
     await expect(page.getByTestId('lines-owner-help')).toContainText('always see');
     const line = page.locator(`[data-number-id="${id}"]`);
     const picker = line.getByTestId('line-owner');
-    await expect(picker).toHaveAccessibleName(`Owner of Linea Dueño ${tag}: No owner`);
+    await expect(picker).toHaveAccessibleName(new RegExp(`^Owner of Linea Dueño ${tag}( · Not connected| ···\\d{4})?: No owner$`));
 
     // Abre: buscador con foco, la lista y la explicación. Esc cierra y devuelve el foco.
     const panel = page.getByTestId('line-owner-panel');
@@ -99,7 +102,7 @@ test('un admin elige el dueño de una línea en su fila; el member lo ve y no lo
     const saved = page.waitForResponse((r) => r.url().includes(`/api/groups/numbers/${id}`) && r.request().method() === 'PATCH');
     await page.keyboard.press('Enter');
     expect((await saved).status()).toBe(200);
-    await expect(picker).toHaveAccessibleName(`Owner of Linea Dueño ${tag}: ${olga.name}`);
+    await expect(picker).toHaveAccessibleName(new RegExp(`^Owner of Linea Dueño ${tag}( · Not connected| ···\\d{4})?: ${olga.name}$`));
     await expect(picker).toContainText(olga.name);
     expect(((await (await request.get(`/api/groups/numbers/${id}`)).json()) as { ownerId: string }).ownerId).toBe(olga.id);
     await shot(page, 'owner-set-1280');
@@ -131,7 +134,7 @@ test('un admin elige el dueño de una línea en su fila; el member lo ve y no lo
     await shot(page, 'owner-picker-open-390');
     // Sin dueño otra vez.
     await panel.getByRole('option', { name: 'No owner', exact: true }).click();
-    await expect(picker).toHaveAccessibleName(`Owner of Linea Dueño ${tag}: No owner`);
+    await expect(picker).toHaveAccessibleName(new RegExp(`^Owner of Linea Dueño ${tag}( · Not connected| ···\\d{4})?: No owner$`));
     await request.delete(`/api/groups/numbers/${id}`);
   } finally {
     await olga.ctx.close();

@@ -50,6 +50,8 @@ const INITIATIVE_FIELDS: Array<[keyof TrackInitiativeRow, string]> = [
   ['lead_id', 'leadId'],
   ['target_date', 'targetDate'],
   ['parent_id', 'parentId'],
+  ['update_cadence', 'updateCadence'],
+  ['update_day', 'updateDay'],
 ];
 
 const CYCLE_FIELDS: Array<[keyof TrackCycleRow, string]> = [

@@ -35,6 +35,9 @@ export const STATUS_COMPONENTS: readonly StatusComponent[] = [
   { id: 'evolution-db', label: 'Evolution database', source: 'report', publicId: 'whatsapp', publicFrom: 'degraded' },
   { id: 'evolution-db-disk', label: 'Evolution database disk', source: 'report', publicId: 'whatsapp', publicFrom: 'down' },
   { id: 'email', label: 'Email (Resend)', source: 'cron', publicId: 'email', publicFrom: 'degraded' },
+  // Líneas de WhatsApp que reciben en tandas atrasadas (lib/wa-delivery-delay.ts). Es un aviso para nosotros: una
+  // línea trabada no es una caída del servicio, así que la página pública no lo muestra (nunca llega a down).
+  { id: 'whatsapp-delivery', label: 'WhatsApp lines receiving live', source: 'cron', publicId: 'whatsapp', publicFrom: 'down' },
 ];
 
 /** Orden de las filas públicas (el nombre visible sale de messages/<locale>/pages.json, status.components). */

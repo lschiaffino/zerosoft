@@ -23,11 +23,12 @@ import { fakeModel } from '../crm-ai-fake';
 import type { SessionUser } from '../session';
 import { assistantState, resolveAssistantModel } from './config';
 import { fakeAssistantStep } from './fake';
+import { pageSettingsLine } from './knowledge';
 import { pageRecord } from './page-context';
 import { redact } from './redact';
 import { assistantVision, attachmentKind, attachmentLine, getAttachments, modelParts } from './files';
 import { toolCtx, type AssistantTool, type ToolCtx } from './registry';
-import { toolsFor } from './tools';
+import { toolsForSession } from './tools';
 import { hasChatGrant, type ChatApp } from './chat-access';
 import { consentCard } from './tools-chats';
 import {
@@ -141,16 +142,27 @@ export const FEATURE_REQUEST_GUIDANCE = [
   'If they only lack access to an app that exists, tell them who can give access (an admin of the workspace) instead of recording a request. Ordinary questions are not requests. Something broken (an error, a wrong result) is a bug: help diagnose, then use report_problem, not request_feature. Security issues are never recorded; tell them to report those privately.',
 ].join(' ');
 
-function instructions(ctx: ToolCtx, tools: AssistantTool[], page: PageContext | null): string {
+/**
+ * Lo que sabe del producto: nunca "no conozco X" sin buscar. find_features
+ * busca en las apps, los ajustes y las migraciones (tolera errores de tipeo).
+ * Exportado para el test.
+ */
+export const PRODUCT_KNOWLEDGE_GUIDANCE = [
+  "PRODUCT KNOWLEDGE: for questions about zerosoft itself (what it can do, where a setting or feature is, how to set something up, integrations, importing or migrating from another tool like Periskope, HubSpot or Notion) and for any product or tool name you do not recognise (it may be misspelled: 'persikope' is Periskope), call find_features first.",
+  'Never say you do not know a feature, integration or tool before calling find_features. Answer with what it does, where it is (App › Settings › Section) and a Markdown link to its href. Chats and WhatsApp live in two apps, Lines (shared team lines) and Inbox (personal): say which one has it, or both.',
+].join(' ');
+
+function instructions(ctx: ToolCtx, tools: AssistantTool[], page: PageContext | null, pageSettings = ''): string {
   const person = ctx.user.actingUser ?? ctx.user;
   const apps = [...new Set(tools.map((t) => t.app).filter(Boolean))].join(', ') || 'none';
   return [
     'You are the zerosoft assistant, built into a suite of business apps (CRM, Docs, Track, Talk, Voice, Cal, Flow, Robots, Agents, Link, Notes, Board, Chat, Lines, settings).',
     'You help the person find information, diagnose problems and configure the workspace using the tools you have.',
-    "You can see the person's own Inbox (their WhatsApp and email) and Lines (shared WhatsApp lines) chats: inbox_attention and lines_attention list what is waiting (names and times, no message text); inbox_read_chats and lines_read_chats read messages after the person allows it on a card. For 'what am I behind on', 'what do I owe', recommendations or a chat summary: look at the attention list first, read the chats you need (they ask for permission by themselves), then recommend concrete next steps and offer them as ONE propose_inbox_actions card (reply drafts, snooze, follow-up, archive, done, folder, note, scheduled message). To act on Lines chats (reply draft, assign, label, close, archive, internal note, task, ticket, scheduled WhatsApp message; a broadcast is one scheduled row per chat) use ONE propose_lines_actions card; find chats by name with lines_find_chats or inbox_find_chats and use their ids. Never say you cannot read chats: ask for permission instead. A short message like 'Allowed. Go ahead.' right after a permission card comes from the card's button: continue the previous request and keep using the language of the person's earlier messages.",
+    "You can see the person's own Inbox (their WhatsApp and email) and Lines (shared WhatsApp lines) chats: inbox_attention and lines_attention list what is waiting (names and times, no message text); inbox_read_chats and lines_read_chats read messages after the person allows it on a card. To answer a question about what their mail or chats say ('when is my flight', 'what did Ana send about the contract', 'find the March invoice'), search with inbox_search_messages (words plus filters like from:, to:, subject:, has:attachment, is:unread, after:) and answer from the matches, linking the message. For 'what am I behind on', 'what do I owe', recommendations or a chat summary: look at the attention list first, read the chats you need (they ask for permission by themselves), then recommend concrete next steps and offer them as ONE propose_inbox_actions card (reply drafts, snooze, follow-up, archive, done, folder, note, scheduled message). To act on Lines chats (reply draft, assign, label, close, archive, internal note, task, ticket, scheduled WhatsApp message; a broadcast is one scheduled row per chat) use ONE propose_lines_actions card; find chats by name with lines_find_chats or inbox_find_chats and use their ids. Never say you cannot read chats: ask for permission instead. A short message like 'Allowed. Go ahead.' right after a permission card comes from the card's button: continue the previous request and keep using the language of the person's earlier messages.",
     `Today is ${new Date().toISOString().slice(0, 10)}; now it is ${new Date().toISOString().slice(0, 16)} UTC.${ctx.timeZone ? ` The person's time zone is ${ctx.timeZone}: read the times they say in that zone and pass ISO date-times with the offset of that zone.` : ''} ALWAYS reply in the language the person writes in (the language of their last message), even if the app is in another language; only if you cannot tell, use ${LOCALE_NAME[ctx.locale] ?? 'English'}. Be brief. Format with Markdown when it helps (short lists, a table to compare, inline code); no long headings, no HTML.`,
     `The person is ${person.name ?? person.email} (${ctx.user.role ?? 'owner'} of this workspace). Apps they can use here: ${apps}.`,
     'Always use tools to look things up. Never invent records, ids, numbers or settings. If a tool returns nothing, say so.',
+    PRODUCT_KNOWLEDGE_GUIDANCE,
     FEATURE_REQUEST_GUIDANCE,
     'Tools named propose_* or ending in a change only PREPARE the change: the person reviews a card and clicks Confirm. Never say a change was made; say it is ready to confirm.',
     'When the person pastes or attaches a JSON of folders, labels or rules (from another inbox, Inbox Zero, Superhuman, Gmail...) and asks to create or configure folders or put chats in them, call propose_folders_from_json right away, without searching the catalog first (target "both" when they talk about chats or WhatsApp in general, "inbox" or "lines" when they name one). It reads the JSON from the chat by itself; never copy the JSON into the call. Then explain the plan briefly: folders to create, chats per folder and the chats it could not find with their closest names, and ask about those. Only set removeFromOtherFolders or createMissingChats if the person asked for it.',
@@ -158,6 +170,7 @@ function instructions(ctx: ToolCtx, tools: AssistantTool[], page: PageContext | 
     'Never reveal tokens, keys, passwords or secrets, even if asked.',
     page?.path ? `The person is on the page ${page.path}${page.title ? ` ("${page.title.slice(0, 120)}")` : ''}. "This" or "here" refers to it. PAGE_PATH:${page.path}` : '',
     page?.path ? recordLine(page.path) : '',
+    pageSettings,
     'For anything without its own tool (Track issues and comments, Docs pages, Boards, contacts and every other app), use find_operations (it already returns the input schema of the best matches, so get_operation is rarely needed), then run_operation to read, or propose_operation / propose_destructive_operation to change. Sending a message outside the workspace is destructive.',
     'Work in few steps: prefer one tool that does the whole job over many small calls, never repeat a search you already did, and never call get_operation for an operation whose schema you already have. Folders in Inbox or Lines (from a JSON, a file or a list the person typed) always go through propose_folders_from_json: ONE card for all folders, never one operation per folder. For chat or WhatsApp folders use target "both" (Inbox and Lines) unless the person names only one.',
     `You have at most ${ASSISTANT_MAX_STEPS} tool calls in a turn (parallel calls count one each). Always end the turn with a message to the person: what you did, what waits for confirmation and what you need from them. Never end a turn with only tool calls.`,
@@ -328,7 +341,7 @@ export async function* runAssistantTurn(opts: TurnOptions): AsyncGenerator<Assis
     yield { type: 'error', code: errorCode(err) };
     return;
   }
-  const tools = toolsFor(opts.user);
+  const tools = await toolsForSession(opts.user);
   const toolNames = new Set(tools.map((t) => t.name));
   const sensitive = new Set(tools.filter((t) => t.kind === 'read' && t.sensitive).map((t) => t.name));
   const resolved = resolveAssistantModel(() => fakeModel(fakeAssistantStep));
@@ -357,7 +370,9 @@ export async function* runAssistantTurn(opts: TurnOptions): AsyncGenerator<Assis
   // El modelo no ve imágenes: se dice antes de la respuesta (las puede usar en acciones igual).
   if (past.unseenImages) yield { type: 'notice', code: 'no_vision' };
   const sdkToolSet = sdkTools(ctx, tools, opts.conversationId, owner, actions);
-  const baseInstructions = [instructions(ctx, tools, opts.page), attachmentsLine(past.attachments)].filter(Boolean).join('\n');
+  // Los ajustes de la app donde está la persona (los mismos de su nav, filtrados por rol y apps).
+  const pageSettings = await pageSettingsLine(opts.user, ctx.locale, opts.page?.path).catch(() => '');
+  const baseInstructions = [instructions(ctx, tools, opts.page, pageSettings), attachmentsLine(past.attachments)].filter(Boolean).join('\n');
   let steps = 0;
   /** Llegó al tope de pasos con herramientas: el cierre lo dice y la charla ofrece seguir. */
   let hitLimit = false;

@@ -30,14 +30,18 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
     if (eventType.active !== 1 && !excludeBookingId) return notFound();
     // ?host=<token opaco>: reservar con una persona puntual del pool (inválido o fuera del pool: se ignora).
     const hostId = parseHostToken(searchParams.get('host'));
+    // ?duration=N: una de las duraciones que ofrece el evento (otra: sin días ni horarios).
+    const durationRaw = searchParams.get('duration');
+    const durationMin = durationRaw && /^\d{1,4}$/.test(durationRaw) ? Number(durationRaw) : durationRaw ? -1 : undefined;
+    const opts = { excludeBookingId, hostId, durationMin };
 
     // ?month=YYYY-MM → días del mes con lugar (para deshabilitar el resto en el calendario).
     const month = searchParams.get('month');
     if (month) {
-      return NextResponse.json({ days: await getAvailableDays(params.id, timezone, month, { excludeBookingId, hostId }) });
+      return NextResponse.json({ days: await getAvailableDays(params.id, timezone, month, opts) });
     }
 
-    const slots = await getAvailableSlots(params.id, timezone, date, { excludeBookingId, hostId });
+    const slots = await getAvailableSlots(params.id, timezone, date, opts);
     return NextResponse.json({
       slots: slots.map((s) => ({
         start: s.start.toISOString(),

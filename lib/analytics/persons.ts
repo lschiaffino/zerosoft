@@ -5,10 +5,10 @@
  */
 import { getDb } from '../db';
 import { likeContains } from '../track-views';
-import { cohortSql, type Arg } from './sql-build';
+import { cohortSql, filtersSql, type Arg } from './sql-build';
 import { toLiveEvent } from './query';
 import { deleteRecordingsOf } from './replay';
-import { cohortDefinitionSchema, type CohortDefinition, type LiveEvent, type PersonRow } from './types';
+import { cohortDefinitionSchema, type CohortDefinition, type LiveEvent, type PersonRow, type PropertyFilter } from './types';
 
 type Row = Record<string, unknown>;
 
@@ -129,16 +129,63 @@ export async function personIdByDistinctId(projectId: string, distinctId: string
 }
 
 /** Eventos de la persona (todos sus distinct_ids), lo más nuevo primero. */
-export async function personEvents(projectId: string, personId: string, opts: { before?: number | null; limit?: number } = {}): Promise<LiveEvent[]> {
+/**
+ * Filtros de la línea de tiempo de una persona: nombre exacto del evento, texto
+ * en el evento, la ruta o la URL, y propiedades del evento (AND, como en Actividad).
+ */
+export interface PersonEventsFilter {
+  before?: number | null;
+  limit?: number;
+  event?: string | null;
+  q?: string | null;
+  filters?: ReadonlyArray<Pick<PropertyFilter, 'key' | 'op' | 'value' | 'type'>>;
+}
+
+export async function personEvents(projectId: string, personId: string, opts: PersonEventsFilter = {}): Promise<LiveEvent[]> {
   const limit = Math.min(Math.max(opts.limit ?? 100, 1), 500);
+  const parts: string[] = [];
+  const args: Arg[] = [projectId, projectId, personId];
+  if (opts.before) {
+    parts.push('AND e.ts < ?');
+    args.push(opts.before);
+  }
+  const event = opts.event?.trim().slice(0, 200);
+  if (event) {
+    parts.push('AND e.event = ?');
+    args.push(event);
+  }
+  const q = opts.q?.trim().slice(0, 200);
+  if (q) {
+    parts.push(`AND (e.event LIKE ? ESCAPE '\\' OR COALESCE(e.pathname, '') LIKE ? ESCAPE '\\' OR COALESCE(e.url, '') LIKE ? ESCAPE '\\')`);
+    args.push(likeContains(q), likeContains(q), likeContains(q));
+  }
+  // Solo propiedades del evento: las de la persona son las mismas en toda su línea de tiempo.
+  const f = filtersSql((opts.filters ?? []).filter((x) => (x.type ?? 'event') === 'event'));
+  if (f.sql) {
+    parts.push(`AND (${f.sql})`);
+    args.push(...f.args);
+  }
+  args.push(limit);
   const rows = (await getDb()
     .prepare(
-      `SELECT id, event, distinct_id, ts, url, pathname, browser, os, device, country, properties FROM analytics_events
-       WHERE project_id = ? AND distinct_id IN (SELECT distinct_id FROM analytics_person_ids WHERE project_id = ? AND person_id = ?)
-       ${opts.before ? 'AND ts < ?' : ''} ORDER BY ts DESC LIMIT ?`,
+      `SELECT e.id, e.event, e.distinct_id, e.ts, e.url, e.pathname, e.browser, e.os, e.device, e.country, e.properties FROM analytics_events e
+       WHERE e.project_id = ? AND e.distinct_id IN (SELECT distinct_id FROM analytics_person_ids WHERE project_id = ? AND person_id = ?)
+       ${parts.join(' ')} ORDER BY e.ts DESC LIMIT ?`,
     )
-    .all(...([projectId, projectId, personId, ...(opts.before ? [opts.before] : []), limit] as Arg[]))) as Row[];
+    .all(...args)) as Row[];
   return rows.map(toLiveEvent);
+}
+
+/** Los eventos que mandó la persona, con cuántas veces (los 50 más frecuentes), para el filtro de su línea de tiempo. */
+export async function personEventNames(projectId: string, personId: string): Promise<Array<{ event: string; count: number }>> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT event, COUNT(*) AS n FROM analytics_events
+       WHERE project_id = ? AND distinct_id IN (SELECT distinct_id FROM analytics_person_ids WHERE project_id = ? AND person_id = ?)
+       GROUP BY event ORDER BY n DESC, event ASC LIMIT 50`,
+    )
+    .all(projectId, projectId, personId)) as Row[];
+  return rows.map((r) => ({ event: String(r.event), count: Number(r.n) }));
 }
 
 /**
