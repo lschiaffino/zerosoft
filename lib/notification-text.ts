@@ -35,7 +35,7 @@ export interface NotificationTextLabels {
   planComment?: string;
   planReminder?: string;
   /** Track triage, SLAs y agentes (meta.kind): "{identifier} espera triage" y similares. */
-  trackKinds?: Partial<Record<'triage_owner' | 'sla_risk' | 'sla_breach' | 'agent_update' | 'due_tomorrow' | 'due_today' | 'overdue', string>>;
+  trackKinds?: Partial<Record<'triage_owner' | 'sla_risk' | 'sla_breach' | 'agent_update' | 'due_tomorrow' | 'due_today' | 'overdue' | 'unblocked' | 'blocked', string>>;
   /** Groups: "{actor} te mencionó en {title}", "{actor} te asignó {title}", "Chat nuevo para vos: {title}". */
   groupsMention?: string;
   groupsAssigned?: string;
@@ -120,6 +120,9 @@ export function notificationTitle(n: NotificationLike, L: NotificationTextLabels
       case 'comment':
         return fill(L.commentedOn, vars);
       case 'status_change':
+        // "Ya no está bloqueado" (lib/track-unblocked.ts): no lo hizo nadie sobre este issue.
+        if (meta.kind === 'unblocked' && L.trackKinds?.unblocked) return fill(L.trackKinds.unblocked, vars);
+        if (meta.kind === 'blocked' && L.trackKinds?.blocked) return fill(L.trackKinds.blocked, vars);
         return fill(L.changedStatus, vars);
       case 'issue_update':
         return fill(L.updatedIssue, vars);
