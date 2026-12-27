@@ -86,6 +86,8 @@ interface DocsBlockEditorProps {
 
 /** HTML pegado sin estructura semántica (VS Code, terminales): manda el texto plano. */
 const SEMANTIC_HTML_RE = /<(h[1-6]|ul|ol|li|blockquote|pre|table|hr)\b/i;
+/** Lista de Word de escritorio (párrafos con mso-list): su texto plano ("1.\tUno") parece Markdown, pero manda el HTML. */
+const OFFICE_LIST_RE = /mso-list\s*:\s*l\d+\s+level\d/i;
 
 /**
  * Bloques de un pegado, si el contenido tiene estructura; null si es un
@@ -98,7 +100,7 @@ function pastedBlocks(html: string, text: string, into: DocsBlockType): DocsBloc
     if (!/\n/.test(text.trim())) return null;
     return looksLikeMarkdown(text) ? markdownToBlocks(text, { sanitize: sanitizeHtml }) : plainTextToBlocks(text.replace(/^\n+|\s+$/g, ''), undefined, { as });
   };
-  if (html && SEMANTIC_HTML_RE.test(html)) {
+  if (html && (SEMANTIC_HTML_RE.test(html) || OFFICE_LIST_RE.test(html))) {
     const blocks = htmlToBlocks(html, { sanitize: sanitizeHtml });
     return shouldSplitPaste(blocks) ? blocks : null;
   }
