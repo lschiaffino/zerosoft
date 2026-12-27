@@ -30,7 +30,8 @@ describe('orden de fechas de una columna', () => {
   });
 
   it('normalizeImportDates reescribe solo las columnas de fecha que son día primero', () => {
-    const rows = [
+    type Row = { closeDate: string; name: string; custom?: Record<string, string> };
+    const rows: Row[] = [
       { closeDate: '05/03/2026', name: '05/03/2026', custom: { renewal: '01/02/2027', code: '01/02/2027' } },
       { closeDate: '25/03/2026', name: 'b', custom: { renewal: '13/02/2027' } },
     ];
@@ -40,7 +41,7 @@ describe('orden de fechas de una columna', () => {
     // Los originales no se tocan.
     expect(rows[0].closeDate).toBe('05/03/2026');
     // Una columna sin pistas queda igual (mes primero, como hasta ahora).
-    const mdy = normalizeImportDates([{ closeDate: '05/03/2026' }], ['closeDate'], []);
+    const mdy = normalizeImportDates<{ closeDate: string; custom?: Record<string, string> }>([{ closeDate: '05/03/2026' }], ['closeDate'], []);
     expect(mdy[0].closeDate).toBe('05/03/2026');
   });
 });
