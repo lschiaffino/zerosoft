@@ -24,7 +24,7 @@ function row(id: string, area: string, label: L, status: ParityStatus, opts: { d
 const parity: ProductParity = {
   competitor: 'Orca',
   alsoCompared: ['Conductor', 'Cursor background agents'],
-  lastReviewed: '2026-12-25',
+  lastReviewed: '2026-12-27',
   areas: [
     { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
     { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
@@ -182,8 +182,12 @@ const parity: ProductParity = {
     row('quick-open', 'workspace', ['Jump to any task', 'Saltar a cualquier tarea', 'Pular para qualquer tarefa'], 'have', {
       detail: ['Ctrl/Cmd+J jumps to a workspace, Cmd+K finds workspaces and tasks, Alt+Shift shortcuts for tabs, panes and workspaces', 'Ctrl/Cmd+J salta a un workspace, Cmd+K encuentra workspaces y tareas, atajos con Alt+Shift para pestañas, paneles y workspaces', 'Ctrl/Cmd+J vai para um workspace, Cmd+K encontra workspaces e tarefas, atalhos com Alt+Shift para abas, painéis e workspaces'],
     }),
-    row('previews', 'workspace', ['Previews of images, PDFs and Markdown', 'Vistas previas de imágenes, PDFs y Markdown', 'Pré-visualização de imagens, PDFs e Markdown'], 'partial', {
-      detail: ['Images (up to 2 MB) and Markdown (rendered safely, with Edit and Preview) in the Files tab. No PDFs yet', 'Imágenes (hasta 2 MB) y Markdown (render seguro, con Editar y Vista previa) en la pestaña Archivos. Todavía sin PDFs', 'Imagens (até 2 MB) e Markdown (render seguro, com Editar e Pré-visualização) na aba Arquivos. Ainda sem PDFs'],
+    row('previews', 'workspace', ['Previews of images, PDFs and Markdown', 'Vistas previas de imágenes, PDFs y Markdown', 'Pré-visualização de imagens, PDFs e Markdown'], 'have', {
+      detail: [
+        'In the Files tab: images (up to 2 MB), PDFs (up to 3 MB, every page, drawn without running anything in the file) and Markdown (rendered safely, with Edit and Preview)',
+        'En la pestaña Archivos: imágenes (hasta 2 MB), PDFs (hasta 3 MB, todas las páginas, dibujadas sin ejecutar nada del archivo) y Markdown (render seguro, con Editar y Vista previa)',
+        'Na aba Arquivos: imagens (até 2 MB), PDFs (até 3 MB, todas as páginas, desenhadas sem executar nada do arquivo) e Markdown (render seguro, com Editar e Pré-visualização)',
+      ],
     }),
     row('remote', 'workspace', ['Runs when your laptop sleeps', 'Sigue corriendo con la laptop dormida', 'Continua rodando com o laptop dormindo'], 'better', {
       detail: ['Every task runs in the cloud. Orca needs a remote server or an SSH host for that', 'Toda tarea corre en la nube. Orca necesita un servidor remoto o un host SSH para eso', 'Toda tarefa roda na nuvem. O Orca precisa de um servidor remoto ou um host SSH para isso'],

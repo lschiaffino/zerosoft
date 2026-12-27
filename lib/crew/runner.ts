@@ -678,19 +678,19 @@ export async function workspaceFileList(ws: FileWs): Promise<{ files: string[]; 
   }
 }
 
-/** Un archivo del repo: texto, imagen (data: URL), binario o demasiado grande. */
+/** Un archivo del repo: texto, imagen o PDF (data: URL), binario o demasiado grande. */
 export async function workspaceFileRead(ws: FileWs, path: string): Promise<import('./files').RepoFile> {
-  const { imageMime, isRepoPath } = await import('./files');
+  const { mediaOf, isRepoPath } = await import('./files');
   if (!isRepoPath(path)) throw new CrewError('invalid_input', 400);
   if (crewFake() || ws.sandboxName.startsWith('fake-')) return (await import('./files-fake')).fakeReadFile(ws.id, path);
-  const mime = imageMime(path);
-  const r = await filesScript(ws, { CREW_FILES_OP: 'read', CREW_FILE: path, CREW_IMAGE: mime ? '1' : '0' });
+  const media = mediaOf(path);
+  const r = await filesScript(ws, { CREW_FILES_OP: 'read', CREW_FILE: path, CREW_MEDIA: media?.kind ?? '' });
   if (r.code === 5) throw new CrewError('file_not_found', 404);
   if (r.code !== 0) throw new CrewError('invalid_input', 400);
   try {
     const o = JSON.parse(r.out) as { kind?: string; size?: number; sha?: string; text?: string; b64?: string };
     const base = { path, size: Number(o.size) || 0, sha: typeof o.sha === 'string' ? o.sha : '' };
-    if (o.kind === 'image' && mime && typeof o.b64 === 'string') return { ...base, kind: 'image', dataUrl: `data:${mime};base64,${o.b64}` };
+    if (media && o.kind === media.kind && typeof o.b64 === 'string') return { ...base, kind: media.kind, dataUrl: `data:${media.mime};base64,${o.b64}` };
     if (o.kind === 'text' && typeof o.text === 'string') return { ...base, kind: 'text', text: o.text };
     return { ...base, kind: o.kind === 'too_large' ? 'too_large' : 'binary' };
   } catch {

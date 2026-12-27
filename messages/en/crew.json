@@ -477,7 +477,10 @@
       "tooLarge": "This file is too large to open here ({size}). Use a terminal tab.",
       "unsaved": "You have unsaved changes in {file}. Discard them?",
       "editor": "Contents of {file}",
-      "loading": "Loading…"
+      "loading": "Loading…",
+      "pdfError": "This PDF could not be drawn. Download it to open it.",
+      "pdfPage": "Page {n} of {total}",
+      "download": "Download"
     }
   },
   "notify": {
