@@ -45,7 +45,7 @@ export default async function GroupsLayout(props: { children: ReactNode; params:
   const chatStyle: ChatStyle = user ? await getChatStyle(realUserId(user)) : 'whatsapp';
   const chatDisplay = user ? await getChatDisplay(realUserId(user)) : DEFAULT_DISPLAY;
   return (
-    <ClientMessages locale={locale} namespaces={['groups', 'inboxWa']}>
+    <ClientMessages locale={locale} namespaces={['groups', 'inboxWa', 'inbox.zero']}>
       <ChatStyleProvider initial={chatStyle} initialDisplay={chatDisplay}>
         <Suspense fallback={null}>
           <GroupsListsBranch />
