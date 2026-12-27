@@ -20,5 +20,8 @@
     "fuzzy": "No issue has “{query}” as written. These match with one typo per word.",
     "recent": "Recently viewed",
     "recentClear": "Clear"
+  },
+  "filterOnly": {
+    "hint": "{alt}-click: only this one"
   }
 }
