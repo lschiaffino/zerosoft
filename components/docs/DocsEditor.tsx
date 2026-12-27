@@ -98,6 +98,7 @@ import {
 import { blocksPageLinkIds, pageLinkHref, pageLinkHtml, subpageBlockTarget, type PageLinkCandidate, type PageLinkSource } from '@/lib/docs-page-links';
 import { DOCS_PAGE_DRAG_TYPE, isPageDrag, parsePageDrag } from '@/lib/docs-drag';
 import { databasePatch, defaultDatabase, normalizeDatabase } from '@/lib/docs-database';
+import { tableBlockToDatabase } from '@/lib/docs-table-to-database';
 import {
   blockIndent,
   collapsedAncestors,
@@ -2099,6 +2100,10 @@ export default function DocsEditor({
       setBlocks((prev) => {
         const next = prev.map((b, i) => {
           if (i !== index) return b;
+          // Tabla → base: las celdas pasan a filas y propiedades (no una base vacía que pisa la tabla).
+          if (b.type === 'table' && type === 'database' && !extra.linked) {
+            return tableBlockToDatabase(b, { name: t('database.defaults.name'), column: (n) => t('database.defaults.column', { n }) });
+          }
           const converted: DocsBlock = {
             ...b,
             type,
