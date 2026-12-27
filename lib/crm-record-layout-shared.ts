@@ -180,11 +180,11 @@ export const RECORD_CARDS: Record<RecordLayoutKind, Record<RecordColumn, readonl
   },
   leads: {
     left: ['about', 'ownership', 'customProps'],
-    right: ['contact', 'company', 'deal'],
+    right: ['contact', 'company', 'deal', 'objects'],
   },
   objects: {
     left: ['about', 'ownership', 'customProps'],
-    right: ['contacts', 'companies', 'deals'],
+    right: ['contacts', 'companies', 'deals', 'leads', 'tickets', 'objects'],
   },
 };
 

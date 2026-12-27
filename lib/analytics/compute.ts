@@ -385,19 +385,18 @@ export function periodSql(period: RetentionPeriod, shift = ''): string {
 // ---------- Caminos ----------
 
 /**
- * Caminos de páginas por sesión: las primeras `steps` páginas (sin repetir la
- * misma seguida), los enlaces de cada paso al siguiente y los caminos más
- * comunes. Con `startPath`, cada sesión arranca en la primera vez que pasa
- * por esa página.
+ * El tramo de camino de cada sesión: las primeras `steps` páginas (sin repetir
+ * la misma seguida). Con `startPath`, arranca en la primera vez que pasa por
+ * esa página; con `endPath`, solo las sesiones que llegan ahí, cortadas en esa
+ * página.
  */
-export function computePaths(
-  rows: Array<{ session: string; path: string; ts: number }>,
+function sessionPaths<R extends { session: string; path: string; ts: number }>(
+  rows: R[],
   steps: number,
   startPath: string | null,
-  limit = 30,
-  endPath: string | null = null,
-): { links: Array<{ step: number; from: string; to: string; count: number }>; topPaths: Array<{ path: string[]; count: number }>; sessions: number } {
-  const bySession = new Map<string, Array<{ path: string; ts: number }>>();
+  endPath: string | null,
+): Array<{ first: R; path: string[] }> {
+  const bySession = new Map<string, R[]>();
   for (const r of rows) {
     let arr = bySession.get(r.session);
     if (!arr) {
@@ -406,9 +405,7 @@ export function computePaths(
     }
     arr.push(r);
   }
-  const linkCount = new Map<string, number>();
-  const pathCount = new Map<string, number>();
-  let sessions = 0;
+  const out: Array<{ first: R; path: string[] }> = [];
   for (const list of bySession.values()) {
     list.sort((a, b) => a.ts - b.ts);
     const seq: string[] = [];
@@ -419,13 +416,31 @@ export function computePaths(
       if (from < 0) continue;
     }
     let path = seq.slice(from, from + steps);
-    // Con un final: solo las sesiones que llegan ahí, cortadas en esa página.
     if (endPath) {
       const end = seq.indexOf(endPath, from);
       if (end < 0) continue;
       path = seq.slice(Math.max(from, end - steps + 1), end + 1);
     }
-    if (!path.length) continue;
+    if (path.length) out.push({ first: list[0], path });
+  }
+  return out;
+}
+
+/**
+ * Caminos de páginas por sesión: los enlaces de cada paso al siguiente y los
+ * caminos más comunes (ver sessionPaths para el tramo que cuenta).
+ */
+export function computePaths(
+  rows: Array<{ session: string; path: string; ts: number }>,
+  steps: number,
+  startPath: string | null,
+  limit = 30,
+  endPath: string | null = null,
+): { links: Array<{ step: number; from: string; to: string; count: number }>; topPaths: Array<{ path: string[]; count: number }>; sessions: number } {
+  const linkCount = new Map<string, number>();
+  const pathCount = new Map<string, number>();
+  let sessions = 0;
+  for (const { path } of sessionPaths(rows, steps, startPath, endPath)) {
     sessions++;
     for (let s = 0; s + 1 < path.length; s++) {
       const k = `${s}\u0000${path[s]}\u0000${path[s + 1]}`;
@@ -452,4 +467,36 @@ export function computePaths(
     .sort((a, b) => b.count - a.count)
     .slice(0, limit);
   return { links: topLinks, topPaths, sessions };
+}
+
+/**
+ * Quiénes hicieron un paso de un camino (en el paso `step` estaban en `from`
+ * y, con `to`, siguieron a `to`) o un camino entero, igual a `path` como en
+ * los caminos más comunes. Una persona cuenta una vez; primero las de más
+ * sesiones.
+ */
+export function pathsDrillPeople(
+  rows: Array<{ session: string; path: string; ts: number; person?: string | null }>,
+  steps: number,
+  startPath: string | null,
+  endPath: string | null,
+  drill: { step: number; from: string; to?: string | null } | { path: string[] },
+  limit = 200,
+): string[] {
+  const count = new Map<string, number>();
+  for (const { first, path } of sessionPaths(rows, steps, startPath, endPath)) {
+    if ('path' in drill) {
+      if (path.length !== drill.path.length || path.some((p, i) => p !== drill.path[i])) continue;
+    } else {
+      if (path[drill.step] !== drill.from) continue;
+      if (drill.to != null && path[drill.step + 1] !== drill.to) continue;
+    }
+    const person = first.person;
+    if (!person) continue;
+    count.set(person, (count.get(person) ?? 0) + 1);
+  }
+  return [...count.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([p]) => p);
 }

@@ -70,6 +70,7 @@ import { speedSinceInput, speedSinceLoad } from '@/lib/speed/client';
 import { Conversation, ContactPanel, EmailPersonPanel, InboxNewChat, SubscriptionsDialog, ZeroDialog, preloadInboxParts } from './lazy-parts';
 import { HubspotDock, preloadChatDialogs } from '@/components/groups/wa/lazy-dialogs';
 import { inboxThreadUrl } from '@/lib/chat-link';
+import { useToastLift } from '@/lib/toast-lift';
 
 export interface InboxStateDto {
   accounts: InboxAccountDto[];
@@ -305,6 +306,8 @@ export default function InboxApp(props: {
   const [qrOpen, setQrOpen] = useState(false);
   const [folderEdit, setFolderEdit] = useState<FolderDto | 'new' | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  // En el teléfono, los avisos se paran arriba de la caja de escribir del chat abierto (no la tapan).
+  const toastLift = useToastLift<HTMLDivElement>(toasts, toasts.length > 0);
   const lastUndo = useRef<(() => void) | null>(null);
   const seq = useRef(0);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -2505,7 +2508,7 @@ export default function InboxApp(props: {
       />
       {gestures.layer}
       <ContextMenu anchor={rowMenu.open?.anchor ?? null} items={rowMenu.open ? rowMenuItems(rowMenu.open.id) : []} onClose={rowMenu.close} />
-      <div className="ui-toasts" role="status" aria-live="polite">
+      <div ref={toastLift} className="ui-toasts" role="status" aria-live="polite">
         {toasts.map((x) => (
           <div key={x.id} className={`ui-toast${x.bad ? ' ui-toast-bad' : ''} ib-toast`}>
             <span>{x.text}</span>
