@@ -55,6 +55,7 @@ import { LabelTag, Modal, api, markChatSwitch, useErrorText, useMediaText, useRe
 import Avatar from './wa/Avatar';
 import { useGroupEventText } from './wa/GroupEvent';
 import { decodeSysPreview } from '@/lib/wa-group-events';
+import ReactionPreview from './wa/ReactionPreview';
 import { chatLabel, duration, listTime } from './wa/format';
 import { nameOrPhone } from '@/components/inbox/wa/util';
 import { plainWa } from './wa/rich';
@@ -1412,6 +1413,9 @@ export default function InboxShell({
                       ? t(c.presence.state === 'recording' ? 'wa.recordingBy' : 'wa.typingBy', { name: c.presence.name })
                       : t(c.presence.state === 'recording' ? 'wa.recordingAudio' : 'wa.typing')}
                   </span>
+                ) : c.lastReaction ? (
+                  // Lo último del chat es una reacción: "Reaccionaste con 👍 a "…"", como WhatsApp (e Inbox).
+                  <ReactionPreview reaction={c.lastReaction} />
                 ) : decodeSysPreview(c.lastMessagePreview) ? (
                   <span className="gr-row-sys">{sysText(decodeSysPreview(c.lastMessagePreview)!)}</span>
                 ) : c.lastKind === 'deleted' || c.lastMessagePreview === '[deleted]' ? (

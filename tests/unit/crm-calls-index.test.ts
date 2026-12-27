@@ -8,7 +8,9 @@ import { createActivity, createCompany, createContact } from '@/lib/crm';
 import { ownerScopeFor, setMemberVisibility } from '@/lib/crm-visibility';
 import { createView, listViewContext, sessionViewViewer } from '@/lib/crm-views';
 import { DEFAULT_VIEWS } from '@/lib/crm-views-shared';
-import { listCalls, type CallIndexContext } from '@/lib/crm-calls-index';
+import { getCallForIndex, listCalls, recordingsByActivity, searchCrmCalls, type CallIndexContext } from '@/lib/crm-calls-index';
+import { createOutboundCall, saveRecording } from '@/lib/crm-voice';
+import { getDb } from '@/lib/db';
 import { callQuery, callRangeBoundsUtc, channelValues, parseCallFilter } from '@/lib/crm-calls-index-shared';
 import type { SessionUser } from '@/lib/session';
 import type { TeamRole } from '@/lib/teams';
@@ -147,6 +149,32 @@ describe('listado de llamadas', () => {
     expect(await subjects(member(s))).toEqual(['Discovery call', 'Browser call', 'Callback']);
     expect(await subjects(member(s), { q: 'Voicemail' })).toEqual([]);
     expect(await subjects(stranger(s), { channel: 'any' })).toEqual([]);
+  });
+
+  it('Cmd+K busca en todos los canales y fechas, y una llamada sola respeta la visibilidad', async () => {
+    const s = await setup('calls-search');
+    expect((await searchCrmCalls('ping', await ctxOf(owner(s)))).map((r) => r.subject)).toEqual(['WhatsApp ping']);
+    expect((await searchCrmCalls('Acme', await ctxOf(member(s)))).map((r) => r.subject)).toEqual(['Discovery call', 'WhatsApp ping', 'Browser call', 'Callback']);
+    expect((await searchCrmCalls('Voicemail', await ctxOf(owner(s)))).map((r) => r.subject)).toEqual(['Voicemail']);
+    expect(await searchCrmCalls('Voicemail', await ctxOf(member(s)))).toEqual([]);
+    expect(await searchCrmCalls('   ', await ctxOf(owner(s)))).toEqual([]);
+    expect(await searchCrmCalls('Voicemail', await ctxOf(stranger(s)))).toEqual([]);
+    expect((await getCallForIndex(s.whatsapp.id, await ctxOf(owner(s))))?.subject).toBe('WhatsApp ping');
+    expect(await getCallForIndex(s.voicemail.id, await ctxOf(member(s)))).toBeNull();
+    expect(await getCallForIndex(s.discovery.id, await ctxOf(stranger(s)))).toBeNull();
+  });
+
+  it('la grabación de una llamada desde el navegador va por actividad, solo con grabación y del mismo workspace', async () => {
+    const s = await setup('calls-recording');
+    const recorded = await createOutboundCall(s.ws, s.w.member.id, { to: '+5491155550101', from: '+14155550100', recorded: true });
+    const silent = await createOutboundCall(s.ws, s.w.member.id, { to: '+5491155550101', from: '+14155550100', recorded: false });
+    await getDb().prepare('UPDATE crm_calls SET activity_id = ? WHERE id = ?').run(s.browser.id, recorded.id);
+    await getDb().prepare('UPDATE crm_calls SET activity_id = ? WHERE id = ?').run(s.discovery.id, silent.id);
+    await saveRecording(recorded.id, 'REunit0000000000000000000000', 42);
+    const map = await recordingsByActivity(s.ws, [s.browser.id, s.discovery.id, s.callback.id]);
+    expect([...map.entries()]).toEqual([[s.browser.id, recorded.id]]);
+    expect((await recordingsByActivity(s.w.stranger.id, [s.browser.id])).size).toBe(0);
+    expect((await recordingsByActivity(s.ws, [])).size).toBe(0);
   });
 });
 
