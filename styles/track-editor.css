@@ -561,7 +561,7 @@
   border-top-right-radius: 0;
 }
 
-/* Color y tamaño de un tramo de texto ([texto]{color=red size=large}): una lista corta; el color se mezcla con el
+/* Color y tamaño de un tramo de texto ([texto]{color=red size=large}): una lista corta (más un color libre); el color se mezcla con el
    del texto, así se lee en claro y en oscuro y en cada aspecto. */
 .md-color-red { color: color-mix(in srgb, #e5342b 72%, var(--ink)); }
 .md-color-orange { color: color-mix(in srgb, #e07b00 72%, var(--ink)); }
@@ -571,8 +571,17 @@
 .md-color-gray { color: color-mix(in srgb, #8a8f98 72%, var(--ink)); }
 .md-size-small { font-size: 0.85em; }
 .md-size-large { font-size: 1.3em; }
+/* Un color libre ([texto]{color=#1a73e8}): llega en --md-c y se mezcla igual que los de la lista. */
+.md-color-custom { color: color-mix(in srgb, var(--md-c, currentColor) 72%, var(--ink)); }
+/* Tipografías ([texto]{font=georgia}): las que tiene cualquier programa de correo. */
+.md-font-arial { font-family: Arial, Helvetica, sans-serif; }
+.md-font-georgia { font-family: Georgia, serif; }
+.md-font-times { font-family: 'Times New Roman', Times, serif; }
+.md-font-courier { font-family: 'Courier New', Courier, monospace; }
+.md-font-verdana { font-family: Verdana, Geneva, sans-serif; }
+.md-font-trebuchet { font-family: 'Trebuchet MS', Tahoma, sans-serif; }
 
-/* Los dos botones de la barra fija (color y tamaño) y su menú. */
+/* Los botones de estilo de la barra fija (color, tamaño y tipografía) y su menú. */
 .track-rte-style {
   position: relative;
   display: inline-flex;
@@ -631,4 +640,45 @@
   flex: none;
   border-radius: 50%;
   background: currentColor;
+}
+
+.track-rte-glyph-font {
+  font-family: Georgia, serif;
+  font-style: italic;
+}
+
+/* El color libre, al pie del menú de color: el selector del sistema, su código y Aplicar. */
+.track-rte-customcolor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 6px 6px 2px;
+  border-top: 1px solid var(--line);
+}
+
+.track-rte-colorpick {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.track-rte-customcolor .track-rte-colorhex {
+  flex: 1 1 84px;
+  width: 84px;
+  min-width: 0;
+  min-height: 40px;
+  font-family: var(--font-data);
+}
+
+.track-rte-customcolor .btn {
+  flex: 1 1 100%;
+  min-height: 40px;
+  justify-content: center;
 }
