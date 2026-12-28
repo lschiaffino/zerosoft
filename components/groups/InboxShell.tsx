@@ -2103,9 +2103,12 @@ export default function InboxShell({
             </button>
             </div>
             <FilterChips chips={chips} onRemove={removeChip} onClear={() => applyFilters({})} onOpen={(id) => openPanel(id)}>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSaving('new')}>
-                {t('lists.save')}
-              </button>
+              {/* Mirando lo de la dueña, guardar va por Filtros › "Guardar en mis listas". */}
+              {!covering && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSaving('new')}>
+                  {t('lists.save')}
+                </button>
+              )}
             </FilterChips>
             {/* Cada pestaña es un atajo de un campo del panel: marcada cuando ese filtro está puesto, también si se puso desde el panel. */}
             <div ref={filtersEdges} className="gr-filters" role="tablist" aria-multiselectable="true" aria-label={t('inbox.filters')} data-tour="lines-filters">
