@@ -63,8 +63,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(sub.getByRole('menuitem', { name: 'Database' })).toBeVisible();
     await sub.getByRole('menuitem', { name: 'Database' }).click();
 
-    await expect(outer.getByText('Write spec')).toBeVisible();
-    await expect(outer.getByText('Review')).toBeVisible();
+    await expect(outer.getByText('Write spec', { exact: true })).toBeVisible();
+    await expect(outer.getByText('Review', { exact: true })).toBeVisible();
 
     await expect
       .poll(async () => {
@@ -94,7 +94,7 @@ for (const scheme of ['light', 'dark'] as const) {
     const dir = process.env.SHOTS_DIR;
     if (dir) await page.screenshot({ path: `${dir}/table-to-db-${scheme}-1280.png` });
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(outer.getByText('Write spec')).toBeVisible();
+    await expect(outer.getByText('Write spec', { exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     if (dir) await page.screenshot({ path: `${dir}/table-to-db-${scheme}-390.png` });
   });
