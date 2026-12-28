@@ -10,7 +10,8 @@
  * status del contacto siguen como estaban: son otra cosa.
  */
 import { getDb, type CrmLeadRow, type CrmLeadStageRow, type Db } from './db';
-import { createDeal, dealCreateStageAllowed, listPipelinesWithStages } from './crm';
+import { appendAdvancedFilters, createDeal, dealCreateStageAllowed, listPipelinesWithStages, scopedListFilterFields } from './crm';
+import type { FilterEnv, FilterFieldType, FilterModel } from './crm-filters';
 import { createRuleOf, creatableStageIds } from './crm-pipeline-rules';
 import { assertRefs, CrmRefError } from './crm-refs';
 import { trashRecords } from './crm-trash';
@@ -186,6 +187,10 @@ export interface LeadFilter {
   companyId?: string;
   /** Miembro de esta lista estática de leads (el filtro "Miembro de la lista" del índice). */
   listId?: string;
+  /** Filtro avanzado (grupos de reglas, lib/crm-filter-model.ts), ya validado contra lo que quien mira ve. */
+  filters?: FilterModel;
+  filterEnv?: FilterEnv & { strictCustom?: boolean };
+  customTypes?: Record<string, FilterFieldType>;
   ownerScope?: OwnerScope;
   sort?: 'newest' | 'oldest' | 'name' | 'last_activity';
   page?: number;
@@ -243,6 +248,8 @@ function leadWhere(workspaceId: string, f: LeadFilter): { where: string; args: A
     where.push(`l.company_id = ? AND EXISTS (SELECT 1 FROM crm_companies fco WHERE fco.id = l.company_id AND fco.user_id = l.user_id${fco.sql})`);
     args.push(f.companyId, ...fco.args);
   }
+  // Filtros avanzados: propiedades del lead, las propias y las de sus asociados (solo los que quien mira ve).
+  appendAdvancedFilters(where, args, 'l', scopedListFilterFields('leads', f.ownerScope), f.filters, f.customTypes, 'all', f.filterEnv);
   const scope = ownerScopeSql('l', f.ownerScope);
   if (scope.sql) {
     where.push(scope.sql);
@@ -316,7 +323,7 @@ export interface LeadBoardStage extends CrmLeadStageRow {
 /** Board por etapa (hasta 100 leads por columna, por posición). */
 export async function listLeadsForBoard(
   workspaceId: string,
-  f: Pick<LeadFilter, 'q' | 'owner' | 'ownerScope' | 'listId'> = {},
+  f: Pick<LeadFilter, 'q' | 'owner' | 'ownerScope' | 'listId' | 'filters' | 'filterEnv' | 'customTypes'> = {},
   db: Db = getDb(),
 ): Promise<LeadBoardStage[]> {
   const stages = await ensureLeadStages(workspaceId, {}, db);
