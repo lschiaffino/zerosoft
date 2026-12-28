@@ -134,6 +134,29 @@ describe('el chequeo de cada hora', () => {
     expect(row.archive_health).toBe('');
     expect(Date.now() - Date.parse(row.last_archive_event_at!)).toBeLessThan(60_000);
   });
+
+  it('mira todas las líneas, no solo la primera página (con muchas cuentas conectadas)', async () => {
+    const u = await makeUser('wa-health-e');
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const n = await createNumber(u.id, u.id, { provider: 'fake' });
+      await getDb().prepare("UPDATE groups_numbers SET status = 'connected' WHERE id = ?").run(n.id);
+      ids.push(n.id);
+    }
+    const seen = new Set<string>();
+    const r = await runArchiveHealth({
+      limit: 1,
+      provider: async (app, id) => {
+        if (app === 'lines') seen.add(id);
+        return { archiveHealth: async () => ({ ...healthy, hasKey: !ids.includes(id) }) };
+      },
+    });
+    for (const id of ids) {
+      expect(seen.has(id)).toBe(true);
+      expect((await getNumberRowById(id))!.archive_health).toBe('missing_key');
+    }
+    expect(r.checked).toBeGreaterThanOrEqual(3);
+  });
 });
 
 describe('noteArchiveEvents', () => {

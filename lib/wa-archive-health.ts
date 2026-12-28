@@ -156,8 +156,8 @@ async function defaultProvider(app: ArchiveApp, id: string): Promise<Pick<Groups
 }
 
 /**
- * Cron de cada hora: mira cada línea conectada que sincroniza el archivado y guarda lo que vio si cambió
- * (compare-and-set sobre el valor leído: dos corridas a la vez no se pisan).
+ * Cron de cada hora: mira cada línea conectada que sincroniza el archivado (todas, por páginas, hasta `deadline`) y
+ * guarda lo que vio si cambió (compare-and-set sobre el valor leído: dos corridas a la vez no se pisan).
  */
 export async function runArchiveHealth(
   opts: { now?: number; deadline?: number; limit?: number; provider?: ProviderResolver } = {},
@@ -171,43 +171,49 @@ export async function runArchiveHealth(
     [
       'inbox',
       `SELECT id, provider, archive_health, last_archive_event_at, wa_last_inbound_at, linked_at AS linked FROM inbox_accounts
-        WHERE kind = 'whatsapp' AND status = 'connected' AND provider IN ('managed', 'fake') LIMIT ?`,
+        WHERE kind = 'whatsapp' AND status = 'connected' AND provider IN ('managed', 'fake') AND id > ? ORDER BY id LIMIT ?`,
     ],
     [
       'lines',
       `SELECT id, provider, archive_health, last_archive_event_at, wa_last_inbound_at, COALESCE(status_since, created_at) AS linked FROM groups_numbers
-        WHERE status = 'connected' AND provider IN ('managed', 'evolution', 'fake') LIMIT ?`,
+        WHERE status = 'connected' AND provider IN ('managed', 'evolution', 'fake') AND id > ? ORDER BY id LIMIT ?`,
     ],
   ];
+  // Todas las líneas, de a `limit` por id (keyset): con un LIMIT suelto y sin orden, las que quedaban fuera de las
+  // primeras `limit` no se miraban nunca.
   for (const [app, sql] of sources) {
-    const rows = (await db.prepare(sql).all(limit)) as LineRow[];
-    for (const row of rows) {
-      if (opts.deadline && Date.now() > opts.deadline) return out;
-      let verdict: ArchiveHealth | null = null;
-      try {
-        const provider = await resolve(app, row.id);
-        const probe = provider?.archiveHealth ? await provider.archiveHealth() : null;
-        verdict = probeVerdict(probe, row.linked, now);
-      } catch {
-        verdict = null; // El gateway no respondió: esta hora no se juzga por eso.
+    for (let after = '', more = true; more; ) {
+      const rows = (await db.prepare(sql).all(after, limit)) as LineRow[];
+      more = rows.length === limit;
+      if (rows.length) after = rows[rows.length - 1].id;
+      for (const row of rows) {
+        if (opts.deadline && Date.now() > opts.deadline) return out;
+        let verdict: ArchiveHealth | null = null;
+        try {
+          const provider = await resolve(app, row.id);
+          const probe = provider?.archiveHealth ? await provider.archiveHealth() : null;
+          verdict = probeVerdict(probe, row.linked, now);
+        } catch {
+          verdict = null; // El gateway no respondió: esta hora no se juzga por eso.
+        }
+        const next = decideHealth({
+          verdict,
+          pushFailures: await pushFailureCount(app, row.id, now).catch(() => 0),
+          lastEventAt: row.last_archive_event_at,
+          lastInboundAt: row.wa_last_inbound_at,
+          linkedAt: row.linked,
+          now,
+        });
+        out.checked++;
+        const prev = row.archive_health ?? '';
+        if (next === prev) continue;
+        const res = await db.prepare(`UPDATE ${table(app)} SET archive_health = ? WHERE id = ? AND archive_health = ?`).run(next, row.id, prev);
+        if (res.changes !== 1) continue;
+        if (next) out.flagged++;
+        else out.cleared++;
+        // eslint-disable-next-line no-console
+        console.info('[wa-archive-health]', JSON.stringify({ app, from: prev || 'ok', to: next || 'ok' }));
       }
-      const next = decideHealth({
-        verdict,
-        pushFailures: await pushFailureCount(app, row.id, now).catch(() => 0),
-        lastEventAt: row.last_archive_event_at,
-        lastInboundAt: row.wa_last_inbound_at,
-        linkedAt: row.linked,
-        now,
-      });
-      out.checked++;
-      const prev = row.archive_health ?? '';
-      if (next === prev) continue;
-      const res = await db.prepare(`UPDATE ${table(app)} SET archive_health = ? WHERE id = ? AND archive_health = ?`).run(next, row.id, prev);
-      if (res.changes !== 1) continue;
-      if (next) out.flagged++;
-      else out.cleared++;
-      // eslint-disable-next-line no-console
-      console.info('[wa-archive-health]', JSON.stringify({ app, from: prev || 'ok', to: next || 'ok' }));
     }
   }
   return out;
