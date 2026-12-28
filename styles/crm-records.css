@@ -778,7 +778,11 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .assoc-labels-title { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--brand-ink); }
 .assoc-labels-empty { margin: 0; }
 .assoc-labels-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.assoc-labels-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.assoc-labels-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 8px; align-items: center; }
+/* Etiquetas pareadas: el nombre de cada lado en su columna, con su título arriba. */
+.assoc-labels-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 8px; font-size: 0.75rem; color: var(--dim); }
+.assoc-labels-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assoc-labels-paired { margin: 0; }
 .assoc-labels-add { display: flex; gap: 8px; flex-wrap: wrap; }
 .assoc-labels-add .input { flex: 1 1 200px; min-width: 0; }
 

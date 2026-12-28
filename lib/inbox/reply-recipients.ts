@@ -21,10 +21,19 @@ export interface ReplyRecipients {
 
 const ADDRESS = /[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
-/** Las direcciones de un encabezado ("Ana <ana@x.com>, bo@y.com"), en minúsculas y sin repetir. */
+/**
+ * Las direcciones de un encabezado ("Ana <ana@x.com>, bo@y.com"), en minúsculas y sin repetir. Una dirección que
+ * solo está en el nombre que se muestra ("Ana (ana@viejo.com)" <ana@x.com>, o "bo@y.com via Servicio" <avisos@...>)
+ * no cuenta: si la entrada tiene < >, vale lo de adentro.
+ */
 export function addressList(header: string): string[] {
   const out = new Set<string>();
-  for (const m of (header || '').matchAll(ADDRESS)) out.add(m[0].toLowerCase());
+  // Sin el texto entre comillas ni los comentarios entre paréntesis, las comas y punto y coma que quedan separan entradas.
+  const plain = (header || '').replace(/"(?:[^"\\]|\\.)*"?/g, ' ').replace(/\([^()]*\)/g, ' ');
+  for (const entry of plain.split(/[,;]/)) {
+    const angled = [...entry.matchAll(/<([^<>]*)>/g)].map((m) => m[1]);
+    for (const part of angled.length ? angled : [entry]) for (const m of part.matchAll(ADDRESS)) out.add(m[0].toLowerCase());
+  }
   return [...out];
 }
 

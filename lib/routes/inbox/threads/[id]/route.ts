@@ -83,12 +83,17 @@ export async function GET(req: Request, ctx: Ctx) {
     const around = new URL(req.url).searchParams.get('around')?.slice(0, 60) || undefined;
     // Sin cambios desde la última vez: 304 sin armar el chat. Quién es interno es del workspace
     // (lib/internal-contacts.ts): su versión va primero; lo interno se lee solo si hay que armar el chat.
-    const [key, iv] = await Promise.all([
+    // Un chat que la persona bloqueó se abre solo con la carpeta abierta con su PIN (lib/chat-lock.ts): se mira
+    // en la misma tanda que la versión, sin sumar una ida.
+    const { chatLockBlocks } = await import('@/lib/chat-lock-http');
+    const [key, iv, blocked] = await Promise.all([
       timer.step('key', getDb().prepare('SELECT id, rev, channel, kind, handle, external_id, account_id, info_at, removed_at, presence, presence_at FROM inbox_threads WHERE id = ? AND owner_id = ?').get(id, owner) as Promise<ThreadKey | undefined>),
       timer.step('internalVersion', internalVersion(ws, { inboxOwner: owner })),
+      chatLockBlocks('inbox', owner, id),
     ]);
     // No existe o no es de la persona: el 404 de siempre.
     if (!key) await getThreadRow(owner, id);
+    if (blocked) return iJson({ error: 'locked' }, 423);
     // El mismo chat en otras cuentas: un mensaje en cualquiera cambia la conversación (y su versión).
     const siblings = key ? ((await timer.step('siblings', inboxSiblingsByKey(owner, [key]))).get(threadKey(key)) ?? []) : [];
     const others = siblings.filter((s) => s.id !== id).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

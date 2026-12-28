@@ -186,8 +186,8 @@ const RECORD_FIELDS: Record<string, AdvancedFieldDef> = {
 };
 
 const RECORD_ORDER: Record<NonNullable<RecordFilter['sort']>, string> = {
-  newest: 'r.created_at DESC, r.id',
-  oldest: 'r.created_at ASC, r.id',
+  newest: 'r.created_at DESC, r.rowid DESC',
+  oldest: 'r.created_at ASC, r.rowid ASC',
   name: 'r.name COLLATE NOCASE ASC, r.id',
   name_desc: 'r.name COLLATE NOCASE DESC, r.id',
 };
@@ -561,6 +561,12 @@ export interface LinkedRecord {
   user_id: string;
   /** Las etiquetas del vínculo (valores `custom:<id>`). */
   labels: string[];
+  /**
+   * Entre dos registros: el vínculo sale del registro de la ficha (lo guardó
+   * él). Decide qué nombre de una etiqueta pareada ve cada punta cuando los
+   * dos son del mismo objeto (objectLabelSide).
+   */
+  outgoing?: boolean;
 }
 
 /** Registros de objetos propios asociados a un contacto, empresa, deal, lead, ticket u otro registro. */
@@ -572,15 +578,19 @@ export async function recordsLinkedTo(
 ): Promise<LinkedRecord[]> {
   const parse = (rows: unknown) => (rows as Array<Omit<LinkedRecord, 'labels'> & { labels: string }>).map((r) => ({ ...r, labels: parseLinkLabels(r.labels) }));
   if (entity === 'record') {
-    return parse(
-      await db
-        .prepare(
-          `SELECT r.id, r.name, r.object_id, r.owner_id, r.user_id, ${PAIR_LABELS} AS labels FROM crm_object_records r
-           WHERE r.user_id = ? AND r.id != ? AND r.id IN (${LINKED_RECORD_IDS})
-           ORDER BY r.name COLLATE NOCASE`,
-        )
-        .all(entityId, entityId, workspaceId, entityId, workspaceId, entityId, workspaceId, entityId),
-    );
+    return (
+      parse(
+        await db
+          .prepare(
+            `SELECT r.id, r.name, r.object_id, r.owner_id, r.user_id, ${PAIR_LABELS} AS labels,
+               EXISTS (SELECT 1 FROM crm_object_links ol WHERE ol.user_id = r.user_id AND ol.record_id = ? AND ol.entity = 'record' AND ol.entity_id = r.id) AS outgoing
+             FROM crm_object_records r
+             WHERE r.user_id = ? AND r.id != ? AND r.id IN (${LINKED_RECORD_IDS})
+             ORDER BY r.name COLLATE NOCASE`,
+          )
+          .all(entityId, entityId, entityId, workspaceId, entityId, workspaceId, entityId, workspaceId, entityId),
+      ) as Array<LinkedRecord & { outgoing: unknown }>
+    ).map((r) => ({ ...r, outgoing: Number(r.outgoing) === 1 }));
   }
   return parse(
     await db

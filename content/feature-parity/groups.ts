@@ -939,6 +939,13 @@ const parity: ProductParity = {
         'O app instalável (PWA) no Chrome ou Edge, com janela própria e avisos. O app do zerosoft para Mac e Windows aparece em /download com a primeira versão publicada',
       ],
     }),
+    row('chat-lock', 'inbox', ['Lock a chat', 'Bloquear un chat', 'Trancar uma conversa'], 'partial', {
+      detail: [
+        'Like Chat lock in WhatsApp: from the chat menu, a chat leaves your list, search and counters and goes to Locked chats, at the top of the list, which opens only with your PIN (4 to 12 digits, saved as a hash, the same one in Inbox; 5 tries every 15 minutes). Opening a locked chat by its link asks for the PIN too, and its push notifications say neither who wrote nor what. The lock is yours: teammates still see a shared chat as usual. Forgot PIN unlocks every chat and deletes the PIN, without deleting messages. It uses a PIN of its own, not a passkey or Face ID, and notices of an assignment still show the chat name. Tested with the fake provider',
+        'Como Bloquear chat de WhatsApp: desde el menú del chat, el chat sale de tu lista, de la búsqueda y de los contadores y va a Chats bloqueados, arriba de la lista, que se abre solo con tu PIN (de 4 a 12 dígitos, guardado con hash, el mismo que en Inbox; 5 intentos cada 15 minutos). Abrir un chat bloqueado por su link también pide el PIN, y sus avisos push no dicen quién escribió ni qué. El bloqueo es tuyo: el equipo sigue viendo un chat compartido como siempre. Olvidé el PIN desbloquea todos los chats y borra el PIN, sin borrar mensajes. Usa un PIN propio, no una passkey ni Face ID, y los avisos de una asignación siguen mostrando el nombre del chat. Probado con el proveedor falso',
+        'Como Trancar conversa do WhatsApp: pelo menu da conversa, ela sai da sua lista, da busca e dos contadores e vai para Conversas trancadas, no topo da lista, que só abre com o seu PIN (de 4 a 12 dígitos, salvo com hash, o mesmo do Inbox; 5 tentativas a cada 15 minutos). Abrir uma conversa trancada pelo link também pede o PIN, e os avisos push não dizem quem escreveu nem o quê. A trava é sua: a equipe continua vendo uma conversa compartilhada como sempre. Esqueci o PIN destranca todas as conversas e apaga o PIN, sem apagar mensagens. Usa um PIN próprio, não uma passkey nem Face ID, e os avisos de uma atribuição continuam mostrando o nome da conversa. Testado com o provedor falso',
+      ],
+    }),
   ],
 };
 

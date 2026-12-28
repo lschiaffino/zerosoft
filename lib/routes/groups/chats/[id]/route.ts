@@ -24,6 +24,9 @@ export async function GET(req: Request, ctx: Ctx) {
   const id = (await ctx.params).id;
   const guard = await chatGuard(s, id);
   if (guard instanceof NextResponse) return guard;
+  // Un chat que quien mira bloqueó se abre solo con la carpeta abierta con su PIN (lib/chat-lock.ts).
+  const { chatLockBlocks } = await import('@/lib/chat-lock-http');
+  if (await chatLockBlocks('lines', s.me, id)) return groupsError(423, 'locked');
   const params = new URL(req.url).searchParams;
   const shared = params.get('shared');
   if (shared) {
